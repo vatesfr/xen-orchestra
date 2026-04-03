@@ -52,4 +52,4 @@ export const IK_OVERLAY_ACCENT = Symbol('IK_OVERLAY_ACCENT') as InjectionKey<Com
 
 export const IK_INFO_SIZE = Symbol('IK_INFO_SIZE') as InjectionKey<InfoSize>
 
-export const IK_ACCORDION = Symbol('IK_ACCORDION') as InjectionKey<UiAccordionController>
+export const IK_ACCORDION = Symbol('IK_ACCORDION') as InjectionKey<ComputedRef<UiAccordionController | undefined>>
