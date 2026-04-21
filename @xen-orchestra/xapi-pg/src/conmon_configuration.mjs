@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { convertClassesToTables, createViewNames, createViewsDDL } from './db.mjs'
+import { convertClassesToTables, createViewNames } from './db.mjs'
 import { createEventModels } from './db_history.mjs'
 import { LifeCycleStates, loadXapiClasses } from './xapi.mjs'
 
@@ -17,41 +17,26 @@ const SKIP_XAPI_CLASSES = new Set(['event', 'user'])
 const XAPI_CLASS_FILTER = cls => !SKIP_XAPI_CLASSES.has(cls.name) && 'uuid' in cls.fields
 const lifecycleStates = new Set([LifeCycleStates.Published])
 
-export function getSchemaPrefixes() {
+export function getSchemaNames(schemaId) {
   return {
-    tableSchema: TABLE_SCHEMA_PREFIX,
-    viewSchema: VIEW_SCHEMA_PREFIX,
-    eventSchema: EVENT_SCHEMA_PREFIX,
+    tableSchema: TABLE_SCHEMA_PREFIX + `_${schemaId}`,
+    viewSchema: VIEW_SCHEMA_PREFIX + `_${schemaId}`,
+    eventSchema: EVENT_SCHEMA_PREFIX + `_${schemaId}`,
   }
 }
 
 /**
  * @import {XapiDBClass} from "./db.mjs"
  *  Reads the XAPI JSON file and create the set of representation objects.
- *  From the returned parameters, the caller can either run the DDL against the DB or read/write to an existing DB.
+ *  From the returned parameters, caller can either run the DDL against the DB or read/write to an existing DB.
  * @returns {Promise<{CLASSES_DICT: Object<string, TransformedClass>, XAPIDBCLASSES: Object<string, XapiDBClass>}>}
  */
-export async function getDbObjectsForSchemas(schemas) {
-  const { tableSchema, eventSchema, viewSchema } = schemas
-  const data = JSON.parse(await readFile(join(import.meta.dirname, '../xenapi.json'), 'utf8'))
+export async function getDbObjects(schemaId) {
+  const { tableSchema, eventSchema, viewSchema } = getSchemaNames(schemaId)
+  const data = JSON.parse(await readFile(join(import.meta.dirname, '/../xenapi.json'), 'utf8'))
   const CLASSES_DICT = loadXapiClasses(lifecycleStates, XAPI_CLASS_FILTER, data)
   const XAPIDBCLASSES = convertClassesToTables(CLASSES_DICT, tableSchema)
-  const EVENT_MODELS = createEventModels(eventSchema)
+  const EVENT_MODELS = await createEventModels(eventSchema)
   const VIEW_NAMES = createViewNames(viewSchema, Object.values(XAPIDBCLASSES))
-  function getAllTheDDL() {
-    const mainDDL = []
-    const indirectDDL = []
-    for (const cls of Object.values(XAPIDBCLASSES)) {
-      const { mainTableDDL, throughTablesDDL } = cls.getSplitDDL()
-      mainDDL.push(...mainTableDDL)
-      indirectDDL.push(...throughTablesDDL)
-    }
-    return [
-      ...mainDDL,
-      ...indirectDDL,
-      ...createViewsDDL(viewSchema, XAPIDBCLASSES, VIEW_NAMES).statements,
-      ...EVENT_MODELS.getDDL(),
-    ]
-  }
-  return { CLASSES_DICT, XAPIDBCLASSES, EVENT_MODELS, VIEW_NAMES, tableSchema, eventSchema, viewSchema, getAllTheDDL }
+  return { CLASSES_DICT, XAPIDBCLASSES, EVENT_MODELS, VIEW_NAMES, tableSchema, eventSchema, viewSchema }
 }

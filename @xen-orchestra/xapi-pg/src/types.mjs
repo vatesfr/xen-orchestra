@@ -13,7 +13,7 @@ export const TOKEN_TYPE = 'VARCHAR(42)'
 // very rarely used
 export const REF_TYPE = 'VARCHAR(50)'
 export const VARCHAR_255 = 'VARCHAR(255)'
-export const JSON_TYPE = 'JSONB'
+export const JSON_TYPE = 'JSON'
 
 // simple types are primitive or enum
 export function isSimpleType(xapiType) {
@@ -105,8 +105,7 @@ export function splitMapType(xapiType) {
   return null
 }
 
-/** unwrap "T option" to "T" or returns the input.
- *  Also not described in the official doc, `sr_stat.uuid` and `probe_result.sr` are typed option */
+/** unwrap "T option" to "T"  or returns the input */
 export function unwrapOption(xapiType) {
   const split = xapiType.split(' ')
   if (split[split.length - 1] === 'option') {
@@ -115,8 +114,7 @@ export function unwrapOption(xapiType) {
   return xapiType
 }
 
-/** unwrap "T record" to "T" or returns the input.
- * `probe_result.sr` is typed `sr_stat record option` */
+/** unwrap "T record" to "T"  or returns the input */
 export function unwrapRecord(xapiType) {
   const split = xapiType.split(' ')
   if (split[split.length - 1] === 'record') {
@@ -154,11 +152,10 @@ export function getRefFromType(xapiType) {
 
 /**
  *
- * @param {string|null} xapiTimestamp
- * @return {string|null}
+ * @param {string} xapiTimestamp
+ * @return {string}
  */
 export function datetimeXapi2Db(xapiTimestamp) {
-  if (xapiTimestamp == null || xapiTimestamp.length === 0) return null
   // xapi example:  '20200903T20:50:13Z'
   // JS requirement: '2020-09-03 20:50:13.000z'
   return (
@@ -174,11 +171,10 @@ export function datetimeXapi2Db(xapiTimestamp) {
 
 /**
  *
- * @param {Date|null} dbTimestamp
- * @return {string|null}
+ * @param {Date} dbTimestamp
+ * @return {string}
  */
 export function datetimeDb2Xapi(dbTimestamp) {
-  if (dbTimestamp == null) return null
   // xapi example:  '20200903T20:50:13Z'
   // JS requirement: '2020-09-03 20:50:13.000z'
   const msResult = dbTimestamp.toISOString().replaceAll('-', '').replace(' ', 'T').toUpperCase()
@@ -198,7 +194,6 @@ export const PRIMITIVE_TYPE_CONVERTERS = {
 
 export function converterForSimpleType(xapiType) {
   assert.ok(isSimpleType(xapiType), xapiType)
-  xapiType = unwrapOption(xapiType)
   return xapiType in PRIMITIVE_TYPE_CONVERTERS ? PRIMITIVE_TYPE_CONVERTERS[xapiType] : IDENT_CONVERTER
 }
 

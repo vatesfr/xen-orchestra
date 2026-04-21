@@ -327,17 +327,19 @@ export class XapiDbField {
     return code.immediate.concat(code.delayed)
   }
 
-  /** monkey-patched after instantiation */
   xapi2Db(jsonValue, _refConverter, _ownerUuid) {
     return jsonValue
   }
 
-  /** monkey-patched after instantiation */
   db2Xapi(dbValue, _refConverter) {
     return dbValue
   }
 
-  /** monkey-patched after instantiation */
+  /**
+   *
+   * @param _record
+   * @returns {string[]}
+   */
   getRefsFromRecord(_record) {
     return []
   }
@@ -427,22 +429,22 @@ function createRefSetDBField(xapiDbClass, fieldName, fieldDescription, xapiType)
   const fromName = xapiDbClass.name
   const linkingTableName = fromName + '_' + fieldName
   const throughTableAttributes = {
-    owner: {
+    [fromName]: {
       type: UUID_TYPE,
       primaryKey: true,
       references: { model: fromName, key: 'uuid' },
       onDelete: 'CASCADE',
     },
-    member: {
+    [fieldName]: {
       type: UUID_TYPE,
       primaryKey: true,
       references: { model: ref, key: 'uuid' },
       onDelete: 'CASCADE',
     },
   }
-  const throughTableIndexes = [{ fields: ['owner'] }]
+  const throughTableIndexes = [{ fields: [fromName] }]
   const linkTableEsc = absRelationEsc(xapiDbClass.schema, linkingTableName)
-  const customSaver = new SetFieldDbSaver(linkTableEsc, fieldName)
+  const customSaver = new SetFieldDbSaver(linkTableEsc, fieldName, fromName, fieldName)
   const dbField = new XapiDbField(fieldName, xapiType, null, fieldDescription, customSaver, linkingTableName)
   dbField.throughTableAttributes = throughTableAttributes
   dbField.throughTableIndexes = throughTableIndexes
@@ -452,7 +454,10 @@ function createRefSetDBField(xapiDbClass, fieldName, fieldDescription, xapiType)
     return value
       .map(refConverter)
       .filter(uuid => uuid != null)
-      .map(uuid => ({ owner: ownerUuid, member: uuid }))
+      .map(uuid => ({
+        [fromName]: ownerUuid,
+        [fieldName]: uuid,
+      }))
   }
   dbField.db2Xapi = (value, refConverter) => value.map(refConverter)
   dbField.getRefsFromRecord = record => (record[fieldName] == null ? [] : record[fieldName])
@@ -473,7 +478,7 @@ function createRefMapDBField(xapiDbClass, fieldName, fieldDescription, xapiType)
     return { type: convertSimpleType(type) }
   }
   const throughTableAttributes = {
-    owner: {
+    [from.name]: {
       type: UUID_TYPE,
       primaryKey: true,
       references: { model: from.name, key: 'uuid' },
@@ -483,7 +488,7 @@ function createRefMapDBField(xapiDbClass, fieldName, fieldDescription, xapiType)
     key: { ...transformField(kType), primaryKey: true },
     value: transformField(vType),
   }
-  const throughTableIndexes = [{ fields: ['owner'] }]
+  const throughTableIndexes = [{ fields: [from.name] }]
 
   let getRefsFromEntry
   let xapiEntry2Db
@@ -501,6 +506,7 @@ function createRefMapDBField(xapiDbClass, fieldName, fieldDescription, xapiType)
   const customSaver = new MapFieldDbSaver(
     linkingTableEsc,
     fieldName,
+    from.name,
     throughTableAttributes.key.type,
     throughTableAttributes.value.type
   )
@@ -521,9 +527,9 @@ function createRefMapDBField(xapiDbClass, fieldName, fieldDescription, xapiType)
     return entries
       .map(e => {
         const [key, value] = xapiEntry2Db(e, refConverter)
-        return { key, value, owner: ownerUuid }
+        return { key, value, [from.name]: ownerUuid }
       })
-      .filter(row => row.key && row.owner)
+      .filter(row => row.key && row[from.name])
   }
   dbField.db2Xapi = (value, refConverter) => {
     if (value == null) {
@@ -548,9 +554,6 @@ function createRefMapDBField(xapiDbClass, fieldName, fieldDescription, xapiType)
 export function xapi2DbRefField(xapiDbClass, fieldName, xapiType, fieldDescription, modelDict) {
   const ref = unwrapDirectRef(xapiType)
   if (ref) {
-    if (!modelDict[ref]) {
-      throw new Error(`ref field ${xapiDbClass.name}.${fieldName} (${xapiType}) points to unknown class ${ref}`)
-    }
     const def = {
       type: UUID_TYPE,
       references: { model: modelDict[ref].name, key: 'uuid' },
