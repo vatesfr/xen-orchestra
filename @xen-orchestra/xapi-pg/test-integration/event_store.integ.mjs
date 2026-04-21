@@ -1,10 +1,11 @@
 import * as assert from 'node:assert'
-import { after, afterEach, before, beforeEach, suite, test } from 'node:test'
+import { afterEach as teardown, beforeEach as setup, suite, test } from 'node:test'
 import { Client as DBClient, escapeIdentifier } from 'pg'
 import { convertClassesToTables, createViewsDDL, createViewNames } from '../src/db.mjs'
 import { createEventModels } from '../src/db_history.mjs'
 import { EventStore } from '../src/event_store.mjs'
-import { closeServer, createServer } from './pglite.mjs'
+
+const DB_URL = 'postgresql://localhost:5432/postgres'
 
 suite('EventStore tests', function () {
   const random_slug = (Math.random() + 1).toString(36).substring(2)
@@ -17,16 +18,8 @@ suite('EventStore tests', function () {
   let xapiDbClasses = null
   let historyTableName = null
 
-  let server
-  let socketPath
-  before(async () => {
-    ;({ server, socketPath } = await createServer())
-  })
-  after(async () => {
-    await closeServer(server)
-  })
-  beforeEach(async function () {
-    dbClient = new DBClient({ connectionString: socketPath })
+  setup(async function () {
+    dbClient = new DBClient({ connectionString: DB_URL })
     await dbClient.connect()
     await dbClient.query(`CREATE SCHEMA ${escapeIdentifier(TABLE_SCHEMA)}`)
     await dbClient.query(`CREATE SCHEMA ${escapeIdentifier(EVENT_SCHEMA)}`)
@@ -88,7 +81,7 @@ suite('EventStore tests', function () {
     )
   })
 
-  afterEach(async () => {
+  teardown(async () => {
     await dbClient.query(`DROP SCHEMA ${escapeIdentifier(TABLE_SCHEMA)} CASCADE`)
     await dbClient.query(`DROP SCHEMA ${escapeIdentifier(EVENT_SCHEMA)} CASCADE`)
     await dbClient.query(`DROP SCHEMA ${escapeIdentifier(VIEW_SCHEMA)} CASCADE`)
@@ -116,7 +109,7 @@ suite('EventStore tests', function () {
       valid_ref_counts: { VM: 1 },
     }
 
-    const unknownRefs = await eventStore.ingestEvents(dbClient, eventResult, 'session1')
+    const unknownRefs = await eventStore.ingestEvents(dbClient, eventResult, '', 'session1')
     assert.strictEqual(unknownRefs.size, 1) // Host ref is unknown
     assert.ok(unknownRefs.has('OpaqueRef:host1'))
 
@@ -150,6 +143,7 @@ suite('EventStore tests', function () {
         ],
         valid_ref_counts: { VM: 1 },
       },
+      '',
       'session1'
     )
 
@@ -173,7 +167,7 @@ suite('EventStore tests', function () {
       valid_ref_counts: { VM: 1 },
     }
 
-    await eventStore.ingestEvents(dbClient, modEventResult, 'session1')
+    await eventStore.ingestEvents(dbClient, modEventResult, 'token1', 'session1')
 
     const records = (await dbClient.query(`SELECT * FROM ${xapiDbClasses.VM.getTableNameEsc()}`)).rows
     assert.strictEqual(records.length, 1)
@@ -201,6 +195,7 @@ suite('EventStore tests', function () {
         ],
         valid_ref_counts: { VM: 1 },
       },
+      '',
       'session1'
     )
 
@@ -219,7 +214,7 @@ suite('EventStore tests', function () {
       valid_ref_counts: { VM: 0 },
     }
 
-    await eventStore.ingestEvents(dbClient, delEventResult, 'session1')
+    await eventStore.ingestEvents(dbClient, delEventResult, 'token1', 'session1')
 
     const records = (await dbClient.query(`SELECT * FROM ${xapiDbClasses.VM.getTableNameEsc()}`)).rows
     assert.strictEqual(records.length, 0)
@@ -244,6 +239,7 @@ suite('EventStore tests', function () {
         ],
         valid_ref_counts: { VM: 1 },
       },
+      '',
       'session1'
     )
 
@@ -262,6 +258,7 @@ suite('EventStore tests', function () {
         ],
         valid_ref_counts: { VM: 2 },
       },
+      'token1',
       'session1'
     )
 
@@ -296,7 +293,7 @@ suite('EventStore tests', function () {
       valid_ref_counts: { VM: 1 },
     }
 
-    await eventStore.ingestEvents(dbClient, eventResult, 'session1')
+    await eventStore.ingestEvents(dbClient, eventResult, '', 'session1')
 
     // VM should be ingested, UNKNOWN_CLASS should be ignored
     const records = (await dbClient.query(`SELECT * FROM ${xapiDbClasses.VM.getTableNameEsc()}`)).rows
@@ -356,6 +353,7 @@ suite('EventStore tests', function () {
         ],
         valid_ref_counts: { VM: 1 },
       },
+      '',
       'session-all'
     )
     const records = await eventStore.get_all_records(dbClient, 'VM')
@@ -383,6 +381,7 @@ suite('EventStore tests', function () {
         ],
         valid_ref_counts: { VM: 1 },
       },
+      '',
       'session-p1'
     )
     // 2. Mod record
@@ -401,6 +400,7 @@ suite('EventStore tests', function () {
         ],
         valid_ref_counts: { VM: 1 },
       },
+      'token-p1',
       'session-p1'
     )
     // Now check for mod event
@@ -424,6 +424,7 @@ suite('EventStore tests', function () {
         ],
         valid_ref_counts: { VM: 0 },
       },
+      'token-p2',
       'session-p1'
     )
     // Now check for del event

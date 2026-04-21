@@ -6,6 +6,7 @@ import { LifeCycleStates, loadXapiClasses } from './xapi.mjs'
 
 // Common code for both the reader and the writer process
 
+export const DB_URL = 'postgresql://localhost:5432/postgres'
 const TABLE_SCHEMA_PREFIX = 'test_xapi'
 const VIEW_SCHEMA_PREFIX = 'test_xapi_view'
 const EVENT_SCHEMA_PREFIX = 'test_xapi_events'
