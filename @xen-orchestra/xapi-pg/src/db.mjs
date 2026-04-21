@@ -327,17 +327,19 @@ export class XapiDbField {
     return code.immediate.concat(code.delayed)
   }
 
-  /** monkey-patched after instantiation */
   xapi2Db(jsonValue, _refConverter, _ownerUuid) {
     return jsonValue
   }
 
-  /** monkey-patched after instantiation */
   db2Xapi(dbValue, _refConverter) {
     return dbValue
   }
 
-  /** monkey-patched after instantiation */
+  /**
+   *
+   * @param _record
+   * @returns {string[]}
+   */
   getRefsFromRecord(_record) {
     return []
   }
@@ -552,9 +554,6 @@ function createRefMapDBField(xapiDbClass, fieldName, fieldDescription, xapiType)
 export function xapi2DbRefField(xapiDbClass, fieldName, xapiType, fieldDescription, modelDict) {
   const ref = unwrapDirectRef(xapiType)
   if (ref) {
-    if (!modelDict[ref]) {
-      throw new Error(`ref field ${xapiDbClass.name}.${fieldName} (${xapiType}) points to unknown class ${ref}`)
-    }
     const def = {
       type: UUID_TYPE,
       references: { model: modelDict[ref].name, key: 'uuid' },
