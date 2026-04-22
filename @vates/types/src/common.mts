@@ -835,3 +835,13 @@ export type XoaPackageUpdate = {
   /** undefined: the package is not installed yet */
   installedVersion?: string
 }
+
+export interface UpgradablePackage {
+  name: string
+  version: string
+  installedVersion: string
+  release: string
+  description: string
+  size: number
+  sourceRepository: string
+}
