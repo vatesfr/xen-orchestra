@@ -2,9 +2,9 @@
   "name": "xen-orchestra",
   "version": "0.0.0",
   "devDependencies": {
-    "@babel/core": "^7.29.0",
-    "@babel/eslint-parser": "^7.29.0",
-    "@babel/register": "^7.29.0",
+    "@babel/core": "^7.0.0",
+    "@babel/eslint-parser": "^7.13.8",
+    "@babel/register": "^7.0.0",
     "@commitlint/cli": "^19.4.1",
     "@commitlint/config-conventional": "^19.4.1",
     "@intlify/eslint-plugin-vue-i18n": "^3.0.0",
@@ -35,16 +35,12 @@
     "husky": "^8.0.2",
     "lint-staged": "^15.0.2",
     "lodash": "^4.18.0",
-    "pinia": "^3.0.1",
     "prettier": "^3.0.1",
     "promise-toolbox": "^0.21.0",
     "semver": "^7.3.6",
     "sorted-object": "^2.0.1",
     "turbo": "^2.0.3",
-    "vite": "^8.0.0",
-    "vitest": "^5.1.2",
-    "vue-eslint-parser": "^9.4.3",
-    "vue-router": "5.0.6"
+    "vue-eslint-parser": "^9.4.3"
   },
   "engines": {
     "node": ">=22",
@@ -59,13 +55,11 @@
       "eslint"
     ],
     ".USAGE.md": "scripts/usage-to-readme.js --git-add",
-    "@xen-orchestra/vmware-explorer/vectura/**/*.rs": "sh -c 'cd @xen-orchestra/vmware-explorer/vectura && cargo fmt --all --check' --",
     "./CHANGELOG.unreleased.md": "sh -c 'scripts/gen-deps-list.js --check-order' --"
   },
   "private": true,
   "scripts": {
-    "build": "TURBO_TELEMETRY_DISABLED=1 turbo run build --filter xo-server --filter xo-server-'*' --filter xo-web --filter @xen-orchestra/web --filter @xen-orchestra/backup-archive && yarn build:doc",
-    "build:doc": "yarn --cwd docs install && yarn --cwd docs build:xo-server",
+    "build": "TURBO_TELEMETRY_DISABLED=1 turbo run build --filter xo-server --filter xo-server-'*' --filter xo-web --filter @xen-orchestra/web",
     "build:xo-lite": "turbo run build --filter @xen-orchestra/lite",
     "clean": "scripts/run-script.js --parallel clean",
     "dev": "scripts/run-script.js --parallel --concurrency 0 --verbose dev",
@@ -74,14 +68,11 @@
     "test": "npm run test-lint && npm run test-unit",
     "test-integration": "scripts/run-script.js --parallel test-integration",
     "test-lint": "eslint --ignore-path .gitignore --ignore-pattern packages/xo-web .",
-    "test-unit": "node --test 'scripts/**/*.test.mjs' && scripts/run-script.js --bail test"
+    "test-unit": "scripts/run-script.js test"
   },
   "workspaces": [
     "@*/*",
     "packages/*"
   ],
-  "packageManager": "yarn@1.22.22",
-  "resolutions": {
-    "tar": "^7.5.19"
-  }
+  "packageManager": "yarn@1.22.22"
 }
