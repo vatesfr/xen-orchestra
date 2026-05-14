@@ -1,7 +1,7 @@
 {
   "private": false,
   "name": "xen-api",
-  "version": "6.0.0",
+  "version": "4.7.7",
   "license": "ISC",
   "description": "Connector to the Xen API",
   "keywords": [
@@ -28,20 +28,21 @@
     "xen-api": "./cli.mjs"
   },
   "engines": {
-    "node": ">=22.19"
+    "node": ">=18"
   },
   "dependencies": {
     "@vates/coalesce-calls": "^0.1.0",
     "@vates/compose": "^2.1.0",
     "@vates/decorate-with": "^2.1.0",
     "@vates/json-hash": "^0.2.0",
-    "@vates/obfuscate": "^0.2.0",
+    "@vates/obfuscate": "^0.1.0",
     "@vates/xml": "^2.0.0",
     "@vates/xml-rpc": "^1.0.0",
-    "@xen-orchestra/log": "^1.0.0",
+    "@xen-orchestra/log": "^0.7.2",
     "@xen-orchestra/xapi-pg": "^1.0.0",
     "bind-property-descriptor": "^2.0.0",
     "blocked": "^1.2.1",
+    "http-request-plus": "^1.0.2",
     "jest-diff": "^29.0.3",
     "json-rpc-protocol": "^0.13.1",
     "limit-concurrency-decorator": "^0.6.0",
@@ -52,9 +53,9 @@
     "proxy-agent": "^6.3.1",
     "promise-toolbox": "^0.21.0",
     "pw": "0.0.4",
-    "undici": "^8.10.0",
-    "xo-collection": "^1.0.1",
-    "xo-common": "^0.11.0"
+    "undici": "^6.2.1",
+    "xo-collection": "^0.6.1",
+    "xo-common": "^0.9.1"
   },
   "devDependencies": {
     "getopts": "^2.3.0",
@@ -68,11 +69,11 @@
     "source-map-support": "^0.5.21",
     "tap": "^18.7.0",
     "throttle": "^1.0.3",
-    "vhd-lib": "^4.17.1"
+    "vhd-lib": "^4.16.0"
   },
   "scripts": {
     "plot": "gnuplot -p memory-test.gnu",
     "postversion": "npm publish",
-    "test": "tap --allow-incomplete-coverage *.spec.mjs && node --test"
+    "test": "tap"
   }
 }
