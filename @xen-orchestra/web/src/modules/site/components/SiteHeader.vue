@@ -18,7 +18,7 @@
       </VtsActionsMenu>
     </template>
   </UiHeadBar>
-  <TabList :label="XOA_NAME">
+  <TabList v-if="!route.meta.hideTabs" :label="XOA_NAME">
     <RouterLink v-if="isAdmin" v-slot="{ isExactActive, href }" :to="{ name: '/(site)/dashboard' }" custom>
       <UiTabItem :active="isExactActive" :href tag="a">
         {{ t('dashboard') }}
@@ -52,8 +52,10 @@ import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiHeadBar from '@core/components/ui/head-bar/UiHeadBar.vue'
 import UiTabItem from '@core/components/ui/tab-item/UiTabItem.vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 
 const { t } = useI18n()
+const route = useRoute()
 
 const { openPoolConnectionDrawer, isConnectingPool, isConnectPoolRestricted } = usePoolConnection()
 
