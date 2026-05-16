@@ -877,4 +877,5 @@ export type XoApp = EventEmitter & {
     data?: Record<string, string>
   }): Promise<License>
   verifyUserOtp(userId: XoUser['id'], otp: string): Promise<boolean>
+  registerRestRoutes(routes: readonly unknown[], base?: string): () => void
 }
