@@ -28,7 +28,7 @@ function getSelectorFields(node: CM.Node): string[] {
 
 export class Privilege<T extends SupportedResource> {
   #action: TPrivilege<T>['action']
-  #selector?: (object: object) => boolean
+  #selector?: CM.Node
   #selectorFields: string[] = []
   #resource: TPrivilege<T>['resource']
   #effect: TPrivilege<T>['effect']
@@ -52,7 +52,7 @@ export class Privilege<T extends SupportedResource> {
 
     if (selector !== undefined) {
       const node = CM.parse(selector)
-      this.#selector = node.createPredicate()
+      this.#selector = node
       this.#selectorFields = getSelectorFields(node)
     }
   }
@@ -68,7 +68,7 @@ export class Privilege<T extends SupportedResource> {
     return this.#action === '*' || this.#action === action || action.startsWith(`${this.#action}:`)
   }
 
-  #matchSelector(object: object, knownFields?: string[]) {
+  #matchSelector(object: object, knownFields?: string[], resolver?: (id: string) => object | undefined) {
     if (this.#selector === undefined) {
       return true
     }
@@ -82,23 +82,26 @@ export class Privilege<T extends SupportedResource> {
       return UNKNOWN
     }
 
-    return this.#selector(object)
+    return this.#selector.createPredicate(resolver)(object)
   }
 
   #matchResource(resource: string): resource is SupportedResource {
     return resource === this.#resource
   }
 
-  match<Resource extends SupportedResource = T>(constraint: {
-    action: SupportedActions<Resource>
-    resource: Resource
-    object: object
-    knownFields?: string[]
-  }): boolean | typeof UNKNOWN {
+  match<Resource extends SupportedResource = T>(
+    constraint: {
+      action: SupportedActions<Resource>
+      resource: Resource
+      object: object
+      knownFields?: string[]
+    },
+    resolver?: (id: string) => object | undefined
+  ): boolean | typeof UNKNOWN {
     return (
       this.#matchResource(constraint.resource) &&
       this.#matchAction(constraint.action) &&
-      this.#matchSelector(constraint.object, constraint.knownFields)
+      this.#matchSelector(constraint.object, constraint.knownFields, resolver)
     )
   }
 
