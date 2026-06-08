@@ -28,22 +28,25 @@ function getSelectorFields(node: CM.Node): string[] {
 
 export class Privilege<T extends SupportedResource> {
   #action: TPrivilege<T>['action']
-  #selector?: CM.Node
+  #selector?: (object: object) => boolean
   #selectorFields: string[] = []
   #resource: TPrivilege<T>['resource']
   #effect: TPrivilege<T>['effect']
 
-  constructor({
-    action,
-    selector,
-    resource,
-    effect,
-  }: {
-    action: TPrivilege<T>['action']
-    selector?: TPrivilege<T>['selector']
-    resource: TPrivilege<T>['resource']
-    effect: TPrivilege<T>['effect']
-  }) {
+  constructor(
+    {
+      action,
+      selector,
+      resource,
+      effect,
+    }: {
+      action: TPrivilege<T>['action']
+      selector?: TPrivilege<T>['selector']
+      resource: TPrivilege<T>['resource']
+      effect: TPrivilege<T>['effect']
+    },
+    resolver?: (id: string) => object | undefined
+  ) {
     Privilege.checkActionIsValid(resource, action)
 
     this.#action = action
@@ -52,7 +55,7 @@ export class Privilege<T extends SupportedResource> {
 
     if (selector !== undefined) {
       const node = CM.parse(selector)
-      this.#selector = node
+      this.#selector = node.createPredicate(resolver)
       this.#selectorFields = getSelectorFields(node)
     }
   }
@@ -68,7 +71,7 @@ export class Privilege<T extends SupportedResource> {
     return this.#action === '*' || this.#action === action || action.startsWith(`${this.#action}:`)
   }
 
-  #matchSelector(object: object, knownFields?: string[], resolver?: (id: string) => object | undefined) {
+  #matchSelector(object: object, knownFields?: string[]) {
     if (this.#selector === undefined) {
       return true
     }
@@ -82,26 +85,23 @@ export class Privilege<T extends SupportedResource> {
       return UNKNOWN
     }
 
-    return this.#selector.createPredicate(resolver)(object)
+    return this.#selector(object)
   }
 
   #matchResource(resource: string): resource is SupportedResource {
     return resource === this.#resource
   }
 
-  match<Resource extends SupportedResource = T>(
-    constraint: {
-      action: SupportedActions<Resource>
-      resource: Resource
-      object: object
-      knownFields?: string[]
-    },
-    resolver?: (id: string) => object | undefined
-  ): boolean | typeof UNKNOWN {
+  match<Resource extends SupportedResource = T>(constraint: {
+    action: SupportedActions<Resource>
+    resource: Resource
+    object: object
+    knownFields?: string[]
+  }): boolean | typeof UNKNOWN {
     return (
       this.#matchResource(constraint.resource) &&
       this.#matchAction(constraint.action) &&
-      this.#matchSelector(constraint.object, constraint.knownFields, resolver)
+      this.#matchSelector(constraint.object, constraint.knownFields)
     )
   }
 
