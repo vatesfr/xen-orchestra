@@ -44,7 +44,11 @@ export async function updateVcpuFields(xapi, targetVm, vmRecord) {
   }
 }
 
-export async function exportIncrementalVm(vm, baseVdis = {}, { signal, nbdConcurrency = 1, preferNbd } = {}) {
+export async function exportIncrementalVm(
+  vm,
+  baseVdis = {},
+  { signal, nbdConcurrency = 1, preferNbd, exportFormat } = {}
+) {
   // refs of VM's VDIs → base's VDIs.
 
   // the disks are not opened here but just before their transfer
@@ -90,6 +94,7 @@ export async function exportIncrementalVm(vm, baseVdis = {}, { signal, nbdConcur
       nbdConcurrency,
       preferNbd,
       signal,
+      exportFormat,
     })
   })
 
@@ -100,6 +105,9 @@ export async function exportIncrementalVm(vm, baseVdis = {}, { signal, nbdConcur
       ...suspendVdi,
       $SR$uuid: suspendVdi.$SR.uuid,
     }
+    // exportFormat is deliberately not forwarded here: the suspend image is not guest data, and
+    // reading its sm_config is already known to fail on some SRs (see #getPreferedExportFormat),
+    // so a test-only format override must not be able to fail a whole backup over it.
     disks[vdiRef] = new XapiDiskSource({
       vdiRef: suspendVdi.$ref,
       xapi: vm.$xapi,
