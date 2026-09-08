@@ -3,13 +3,17 @@ import { type FrontXoPool, useXoPoolCollection } from '@/modules/pool/remote-res
 import { useFormSelect } from '@core/packages/form-select'
 import {
   type FormValidationConfig,
+  integer,
   mergeValidationConfigs,
+  outOfRange,
   required,
   withMessage,
 } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
 import { type MaybeRefOrGetter, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+const MTU_RANGE = { min: 1280, max: 9000 }
 
 export type NetworkNbdMode = 'none' | 'nbd' | 'insecure-nbd'
 
@@ -42,6 +46,18 @@ export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string
       onSubmit: () => ({
         pool: { required: withMessage(required, () => t('pool-required')) },
         name: { required: withMessage(required, () => t('name-required')) },
+      }),
+      onBlur: () => ({
+        mtu: { integer },
+      }),
+    },
+    warnings: {
+      onBlur: () => ({
+        mtu: {
+          outOfRange: withMessage(outOfRange(MTU_RANGE.min, MTU_RANGE.max), () =>
+            t('network-create:warning:mtu-out-of-range', MTU_RANGE)
+          ),
+        },
       }),
     },
   }
