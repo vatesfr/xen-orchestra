@@ -1,6 +1,6 @@
 import { noSuchObject } from 'xo-common/api-errors.js'
 import type { Readable } from 'node:stream'
-import type { XoApp, XoBackupDiskPartition, XoBackupRepository, XoVm, XoVmBackupArchive } from '@vates/types'
+import type { XoApp, XoBackupDiskPartition, XoBackupRepository, XoVmBackupArchive } from '@vates/types'
 
 import type { RestApi } from '../rest-api/rest-api.mjs'
 
@@ -46,19 +46,7 @@ export class BackupArchiveService {
   }
 
   async getBackupArchive(id: XoVmBackupArchive['id']): Promise<XoVmBackupArchive> {
-    const match = id.match(BACKUP_ARCHIVE_ID_REGEX)
-    if (match === null) {
-      throw noSuchObject(id, 'backup-archive')
-    }
-
-    const [, brId, vmId] = match as [XoVmBackupArchive['id'], XoBackupRepository['id'], XoVm['id'], string]
-
-    const backupArchive = (await this.#restApi.xoApp.listVmBackupsNg([brId]))[brId]?.[vmId]?.find(ba => ba.id === id)
-    if (backupArchive === undefined) {
-      throw noSuchObject(id, 'backup-archive')
-    }
-
-    return backupArchive
+    return this.#restApi.xoApp.getVmBackupArchive(id)
   }
 
   #getBackupRepositoryId(archiveId: XoVmBackupArchive['id']): XoBackupRepository['id'] {
