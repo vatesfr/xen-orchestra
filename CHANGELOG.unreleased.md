@@ -21,6 +21,7 @@
 - [REST API] Add `POST /rest/v0/vms/{id}/actions/convert_to_template` to convert a VM into a template (PR [#10661](https://github.com/vatesfr/xen-orchestra/pull/10661))
 - [Tasks] The task lists (Tasks tab of pools, hosts and VMs, Tasks page, backup runs) get the query builder, to filter the tasks by name, status, type or user (PR [#10972](https://github.com/vatesfr/xen-orchestra/pull/10972))
 - [Backups] Show the space actually used by each backup on its backup repository, compression and encryption included (XO6 VM dashboard, XOA dashboard backup usage, REST API) (PR [#10685](https://github.com/vatesfr/xen-orchestra/pull/10685))
+- [Complex-matcher] Add `[resolve]` for deep resolution, with `[some]` and `[every]` quantifiers (PR [#9911](https://github.com/vatesfr/xen-orchestra/pull/9911))
 
 ### Bug fixes
 
@@ -67,6 +68,7 @@
 - @xen-orchestra/web minor
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi minor
+- complex-matcher minor
 - vhd-lib major
 - xen-api minor
 - xo-server minor
