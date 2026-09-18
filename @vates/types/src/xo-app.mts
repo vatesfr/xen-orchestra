@@ -64,6 +64,7 @@ import {
   XoGroupRole,
   XoUserRole,
 } from './index.mjs'
+import { IncomingHttpHeaders } from 'node:http'
 
 type FeatureCode =
   | 'BACKUP.DELTA'
@@ -574,6 +575,18 @@ export type XoApp = EventEmitter & {
   getXoEventEmitterByType(type: string): EventEmitter
   hasFeatureAuthorization(featureCode: string): Promise<boolean>
   hasObject<T extends XapiXoRecord>(id: T['id'], type: T['type']): boolean
+  httpRequest(
+    url: string,
+    opts: {
+      auth?: string
+      body?: string | NodeJS.ArrayBufferView | Readable | null
+      bypassStatusCheck?: boolean
+      headers?: IncomingHttpHeaders
+      method: string
+      rejectUnauthorized?: boolean
+      timeout?: number
+    }
+  ): Promise<Response>
   listBackupNgDiskPartitions(remoteId: XoBackupRepository['id'], diskId: string): Promise<XoBackupDiskPartition[]>
   listBackupNgPartitionFiles(
     remoteId: XoBackupRepository['id'],
