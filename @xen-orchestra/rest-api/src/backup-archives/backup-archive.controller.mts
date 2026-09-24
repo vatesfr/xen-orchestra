@@ -103,7 +103,7 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
   }
 
   getCollectionObject(id: XoVmBackupArchive['id']): Promise<XoVmBackupArchive> {
-    return this.#backupArchiveService.getBackupArchive(id)
+    return this.restApi.xoApp.getVmBackupArchive(id)
   }
 
   /**
@@ -153,7 +153,7 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
       resource: 'backup-archive',
       action: 'read',
       objectId: 'params.id',
-      getObject: autoBindService(BackupArchiveService, 'getBackupArchive'),
+      getObject: ({ restApi }) => restApi.xoApp.getVmBackupArchive,
     })
   )
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
