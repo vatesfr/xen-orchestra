@@ -2,6 +2,8 @@ import { slash } from '@core/icons/custom-icons.ts'
 import { statusIcons } from '@core/icons/status-icons.ts'
 import { defineIcon, type IconSingleConfig } from '@core/packages/icon'
 import { defineIconPack } from '@core/packages/icon/define-icon-pack.ts'
+import { faKubernetes } from '@fortawesome/free-brands-svg-icons'
+import { faFolderOpen } from '@fortawesome/free-regular-svg-icons'
 import {
   faArchive,
   faArrowLeft,
@@ -26,6 +28,7 @@ import {
   faUserCircle,
   faUsers,
   faWindowMaximize,
+  faXRay,
   type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons'
 
@@ -308,4 +311,9 @@ export const objectIcons = defineIconPack({
   file: constructIcon(faPaperclip),
   'file:success': [constructIcon(faPaperclip), ...constructCircleStatus('success-circle')],
   'file:error': [constructIcon(faPaperclip), ...constructCircleStatus('danger-circle')],
+  kubernetes: constructIcon(faKubernetes),
+  cluster: constructIcon(faKubernetes),
+  node: constructIcon(faDesktop),
+  namespace: constructIcon(faFolderOpen),
+  pod: constructIcon(faXRay),
 })
