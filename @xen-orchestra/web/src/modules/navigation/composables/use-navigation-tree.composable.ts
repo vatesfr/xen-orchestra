@@ -1,3 +1,4 @@
+import { useXoKubernetesTreeDefinitions } from '@/modules/kubernetes/composables/xo-kubernetes-tree-definitions.composable.ts'
 import { usePoolServerStatus } from '@/modules/pool/composables/use-pool-server-status.composable.ts'
 import { useXoSiteTreeDefinitions } from '@/modules/site/composables/xo-site-tree-definitions.composable.ts'
 import type { HostBranch, PoolBranch, VmLeaf } from '@/modules/treeview/types/tree.type.ts'
@@ -5,12 +6,20 @@ import type { TreeNode } from '@core/packages/tree/types.ts'
 import { useTreeCollapse } from '@core/composables/tree-collapse.composable.ts'
 import { useTreeFilter } from '@core/composables/tree-filter.composable.ts'
 import { useTree } from '@core/packages/tree/use-tree.ts'
-import type { MaybeRefOrGetter } from 'vue'
+import { logicAnd } from '@vueuse/math'
+import { computed, type MaybeRefOrGetter } from 'vue'
 
 export function useNavigationTree(options: { frozen?: MaybeRefOrGetter<boolean> } = {}) {
   const { filter, predicate, isSearching, hasFilter } = useTreeFilter()
 
-  const { definitions, isReady } = useXoSiteTreeDefinitions(predicate)
+  const { definitions: siteDefinitions, isReady: isSiteTreeReady } = useXoSiteTreeDefinitions(predicate)
+
+  const { definitions: kubernetesDefinitions, isReady: areKubernetesObjectsReady } =
+    useXoKubernetesTreeDefinitions(predicate)
+
+  const definitions = computed(() => [...siteDefinitions.value, ...kubernetesDefinitions.value])
+
+  const isReady = logicAnd(isSiteTreeReady, areKubernetesObjectsReady)
 
   const { isPoolConnected } = usePoolServerStatus()
 
