@@ -70,10 +70,16 @@ export function useNewNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool['id'] | 
       return undefined
     }
 
+    const basePayload = buildBasePayload()
+
+    if (formData.pif === undefined || formData.vlan === undefined || basePayload === undefined) {
+      return undefined
+    }
+
     return {
-      ...buildBasePayload(),
-      pif: formData.pif!,
-      vlan: formData.vlan!,
+      ...basePayload,
+      pif: formData.pif,
+      vlan: formData.vlan,
     }
   }
 
