@@ -66,10 +66,16 @@ export function useNewBondedNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool['i
       return undefined
     }
 
+    const basePayload = buildBasePayload()
+
+    if (formData.bondMode === undefined || basePayload === undefined) {
+      return undefined
+    }
+
     return {
-      ...buildBasePayload(),
+      ...basePayload,
       pifIds: formData.pifs.map(pif => pif.id),
-      bondMode: formData.bondMode!,
+      bondMode: formData.bondMode,
     }
   }
 
