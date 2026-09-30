@@ -17,6 +17,7 @@ import { XAPI_TYPES, type XapiXoRecord, type XoUser } from '@vates/types'
 import { BackupJobService } from '../backup-jobs/backup-job.service.mjs'
 import { SUPPORTED_ACTIONS_BY_RESOURCE, type AnyPrivilege, type SupportedResource } from '@xen-orchestra/acl'
 import { getListenerType } from '../helpers/rbac.helper.mjs'
+import { KubernetesEventService } from '../kubernetes/kubernetes.event.mjs'
 
 const log = createLogger('xo:rest-api:event-service')
 
@@ -141,6 +142,9 @@ export class EventService {
         eventEmitter = this.#restApi.xoApp.tasks
       } else if (type === 'backup-log') {
         eventEmitter = this.#restApi.xoApp.backupLogsEe
+      } else if(type === 'kubernetes-cluster'){
+        // TODO: Stand in for registerCollection in xo-server
+        eventEmitter = this.#restApi.ioc.get(KubernetesEventService).emitter
       } else if (XAPI_TYPES.includes(isMessage ? 'message' : type)) {
         // alarm is purely XO-related; it doesn't exist at the XAPI level.
         // alarm is a message with parsed values. So, in the case of an alarm listener, it listens for message collection.

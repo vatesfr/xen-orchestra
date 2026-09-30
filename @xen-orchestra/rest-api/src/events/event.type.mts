@@ -21,6 +21,7 @@ export type NonXapiListenerType =
   | 'schedule'
   | 'authentication_token'
   | 'backup-log'
+  | 'kubernetes-cluster'
 
 export type XoListenerType = XapiListenerType | NonXapiListenerType
 
