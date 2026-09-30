@@ -21,6 +21,7 @@ import { BackupRepositoryService } from '../backup-repositories/backup-repositor
 import { V2vService } from '../v2v/v2v.service.mjs'
 import { KubernetesService } from '../kubernetes/kubernetes.service.mjs'
 import { KubernetesOpenApiService } from '../kubernetes/kubernetes.openapi.mjs'
+import { KubernetesEventService } from '../kubernetes/kubernetes.event.mjs'
 
 const iocContainer = new Container()
 
@@ -170,6 +171,14 @@ export function setupContainer(xoApp: XoApp) {
     .toDynamicValue(ctx => {
       const kubernetesService = ctx.container.get(KubernetesService)
       return new KubernetesOpenApiService(kubernetesService)
+    })
+    .inSingletonScope()
+
+  iocContainer
+    .bind(KubernetesEventService)
+    .toDynamicValue(ctx => {
+      const kubernetesService = ctx.container.get(KubernetesService)
+      return new KubernetesEventService(kubernetesService)
     })
     .inSingletonScope()
 }

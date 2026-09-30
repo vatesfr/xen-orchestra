@@ -584,7 +584,9 @@ export type XoApp = EventEmitter & {
       headers?: IncomingHttpHeaders
       method: string
       rejectUnauthorized?: boolean
-      timeout?: number
+      bodyTimeout?: number
+      headersTimeout?: number
+      signal?: AbortSignal
     }
   ): Promise<Response>
   listBackupNgDiskPartitions(remoteId: XoBackupRepository['id'], diskId: string): Promise<XoBackupDiskPartition[]>
