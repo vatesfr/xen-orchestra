@@ -5,9 +5,13 @@
 
 ### Security
 
+> Security fixes and new features should go in this section
+
 ### Enhancements
 
 > Users must be able to say: "Nice enhancement, I'm eager to test it"
+
+- [REST API] `POST /rest/v0/acl-roles` now supports a `privileges` property, allowing privileges to be directly associated with the newly created role (PR [#10470](https://github.com/vatesfr/xen-orchestra/pull/10470))
 
 ### Bug fixes
 
@@ -28,5 +32,11 @@
 > Keep this list alphabetically ordered to avoid merge conflicts
 
 <!--packages-start-->
+
+- @vates/types minor
+- @xen-orchestra/rest-api minor
+- @xen-orchestra/xapi-pg major
+- xen-api minor
+- xo-server minor
 
 <!--packages-end-->
