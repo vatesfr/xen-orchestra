@@ -4,6 +4,8 @@ import type { PanelActionsGroup } from '@core/components/panel/PanelActions.vue'
 import type { TaskListContext } from '@core/components/task/VtsTaskList.vue'
 import type { InfoSize } from '@core/components/ui/info/UiInfo.vue'
 import type { UiAccordionController } from '@core/components/ui/accordion/UiAccordionList.vue'
+import type { AccordionItemContext } from '@core/components/ui/accordion/accordion-item/UiAccordionItem.vue'
+import type { AccordionController } from '@core/components/ui/accordion/UiAccordion.vue'
 import type { ModalAccent } from '@core/components/ui/modal/UiModal.vue'
 import type { TreeItemLabelSize } from '@core/components/ui/tree-item-label/UiTreeItemLabel.vue'
 import type { MenuLevel } from '@core/composables/menu-level.composable.ts'
@@ -58,3 +60,7 @@ export type UiAccordionController = {
 }
 
 export const IK_ACCORDION = Symbol('IK_ACCORDION') as InjectionKey<ComputedRef<UiAccordionController | undefined>>
+
+export const IK_ACCORDION_CONTROLLER = Symbol('IK_ACCORDION_CONTROLLER') as InjectionKey<AccordionController>
+
+export const IK_ACCORDION_ITEM = Symbol('IK_ACCORDION_ITEM') as InjectionKey<AccordionItemContext>
