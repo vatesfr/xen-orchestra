@@ -8,4 +8,5 @@ export default {
     mode: true,
     netmask: true,
   },
+  delete: true,
 }
