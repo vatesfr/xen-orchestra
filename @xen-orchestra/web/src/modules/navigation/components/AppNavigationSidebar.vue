@@ -42,6 +42,7 @@
 
 <script lang="ts" setup>
 import AdministrationMenu from '@/modules/admin/components/AdministrationMenu.vue'
+import { KUBERNETES_ROOT_ID } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
 import { useNavigationTree } from '@/modules/navigation/composables/use-navigation-tree.composable.ts'
 import SiteTreeList from '@/modules/treeview/components/SiteTreeList.vue'
 import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
@@ -147,8 +148,8 @@ function getTreeNodeIdFromRoute() {
     return paramId
   }
 
-  if (route.path === '/kubernetes' || route.path === '/kubernetes/clusters') {
-    return 'kubernetes-root'
+  if (route.name === '/kubernetes' || route.name === '/kubernetes/clusters') {
+    return KUBERNETES_ROOT_ID
   }
 
   return undefined
