@@ -2,6 +2,7 @@
   <VtsSidePanel :has-selection="!!task" @close="emit('close')">
     <template v-if="task">
       <TaskQuickInfosCard :task />
+      <TaskReadSpeedCard v-if="readSamples.length > 1" :samples="readSamples" />
       <TaskInfosCard v-if="task.infos" :task />
       <TaskWarningsCard v-if="task.warnings" :task />
       <TaskErrorsCard v-if="isError" :task />
@@ -17,10 +18,12 @@ import TaskInfosCard from '@/modules/task/components/list/panel/cards/TaskInfosC
 import TaskObjectsCard from '@/modules/task/components/list/panel/cards/TaskObjectsCard.vue'
 import TaskPropertiesCard from '@/modules/task/components/list/panel/cards/TaskPropertiesCard.vue'
 import TaskQuickInfosCard from '@/modules/task/components/list/panel/cards/TaskQuickInfosCard.vue'
+import TaskReadSpeedCard from '@/modules/task/components/list/panel/cards/TaskReadSpeedCard.vue'
 import TaskWarningsCard from '@/modules/task/components/list/panel/cards/TaskWarningsCard.vue'
 import { useXoTaskPropertiesUtils } from '@/modules/task/composables/xo-task-properties-utils.composable.ts'
 import { useXoTasksUnread } from '@/modules/task/composables/xo-tasks-unread.composable.ts'
 import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
+import { getTaskReadSamples } from '@/modules/task/utils/task-read-history.util.ts'
 import VtsSidePanel from '@core/components/panel/VtsSidePanel.vue'
 import { computed } from 'vue'
 
@@ -33,6 +36,9 @@ const emit = defineEmits<{
 }>()
 
 const { properties } = useXoTaskPropertiesUtils(() => task)
+
+// bytes read from the sources of this task and its subtasks
+const readSamples = computed(() => (task === undefined ? [] : getTaskReadSamples(task)))
 
 const { trackOpenedTask } = useXoTasksUnread()
 
