@@ -14,7 +14,7 @@ import type { Branded, NonXapiXoRecord, XapiXoRecord, XoRecord } from '@vates/ty
 import { ServiceIdentifier, ValidateError } from 'tsoa'
 import { ApiError } from '../helpers/error.helper.mjs'
 import { XAPI_TYPE_BY_RBAC_RESOURCE } from '../helpers/rbac.helper.mjs'
-import { Resolver } from 'complex-matcher'
+import type { Resolver } from 'complex-matcher'
 
 export const ACL_MIDDLEWARE_NAME = '_aclMiddleware'
 
