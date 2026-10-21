@@ -963,6 +963,8 @@
   "key-backup-dynamic-info": "Une @.lower:key-backup est faite quand une exécution planifiée tombe sur l'un des jours sélectionnés (du mois ou de la semaine), à l'une des heures sélectionnées.",
   "key-backup-info": "Une key backup transfère tous les blocs alloués des disques.",
   "keywords": "Mots-clés",
+  "kubelet": "Kubelet",
+  "kubernetes-version": "Version de Kubernetes",
   "language": "Langue",
   "language-preferences": "Choix de la langue",
   "last": "Dernier",
