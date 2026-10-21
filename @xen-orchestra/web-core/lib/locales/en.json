@@ -981,6 +981,8 @@
   "key-backup-dynamic-info": "A @.lower:key-backup is made when a scheduled run falls on one of the selected days (of the month or of the week), at one of the selected hours.",
   "key-backup-info": "Key backup transfers all allocated disks' blocks.",
   "keywords": "Keywords",
+  "kubelet": "Kubelet",
+  "kubernetes-version": "Kubernetes version",
   "language": "Language",
   "language-preferences": "Language preferences",
   "last": "Last",
