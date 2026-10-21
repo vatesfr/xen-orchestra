@@ -26,7 +26,13 @@ import type { ModalAccent } from '@core/components/ui/modal/UiModal.vue'
 import UiModal from '@core/components/ui/modal/UiModal.vue'
 import type { IconName } from '@core/icons'
 import { useMapper } from '@core/packages/mapper/use-mapper.ts'
-import type { ActionsByObject, HostActions, ObjectType, VmActions } from '@core/types/object.type.ts'
+import type {
+  ActionsByObject,
+  HostActions,
+  KubernetesClusterActions,
+  ObjectType,
+  VmActions,
+} from '@core/types/object.type.ts'
 import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -45,6 +51,7 @@ type VtsActionModalVmProps = {
   action: VmActions
   vmCount: number
   hostName?: never
+  clusterName?: never
 }
 
 type VtsActionModalHostProps = {
@@ -52,6 +59,15 @@ type VtsActionModalHostProps = {
   action: HostActions
   vmCount?: never
   hostName: string
+  clusterName?: never
+}
+
+type VtsActionModalKubernetesClusterProps = {
+  object: 'kubernetes-cluster'
+  action: KubernetesClusterActions
+  vmCount?: never
+  hostName?: never
+  clusterName: string
 }
 
 const {
@@ -59,9 +75,10 @@ const {
   object,
   vmCount = 1,
   hostName,
+  clusterName,
   confirmationText,
 } = defineProps<
-  (VtsActionModalVmProps | VtsActionModalHostProps) & {
+  (VtsActionModalVmProps | VtsActionModalHostProps | VtsActionModalKubernetesClusterProps) & {
     accent: ModalAccent
     icon: IconName
     confirmationText?: string
@@ -76,6 +93,7 @@ const emit = defineEmits<{
 const defaultActionByObject: ActionsByObject = {
   vm: 'shutdown',
   host: 'disable',
+  'kubernetes-cluster': 'pause-reconciliation',
 }
 
 const { t } = useI18n()
@@ -172,6 +190,13 @@ const textMappingsByObject: TextMappingByObject = {
       title: t('modal:confirm-host-disable-ssh', { host: hostName }),
       message: t('modal:host-disable-ssh-message'),
       action: t('action:disable-ssh'),
+    },
+  },
+  'kubernetes-cluster': {
+    'pause-reconciliation': {
+      title: t('modal:confirm-cluster-pause-reconciliation?', { cluster: clusterName }),
+      message: t('modal:cluster-pause-reconciliation-message'),
+      action: t('action:pause-reconciliation'),
     },
   },
 }
