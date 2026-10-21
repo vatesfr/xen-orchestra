@@ -26,7 +26,14 @@ import type { ModalAccent } from '@core/components/ui/modal/UiModal.vue'
 import UiModal from '@core/components/ui/modal/UiModal.vue'
 import type { IconName } from '@core/icons'
 import { useMapper } from '@core/packages/mapper/use-mapper.ts'
-import type { ActionsByObject, HostActions, ObjectType, ProxyActions, VmActions } from '@core/types/object.type.ts'
+import type {
+  ActionsByObject,
+  HostActions,
+  KubernetesClusterActions,
+  ObjectType,
+  ProxyActions,
+  VmActions,
+} from '@core/types/object.type.ts'
 import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -47,6 +54,7 @@ type VtsActionModalVmProps = {
   hostName?: never
   proxyCount?: never
   proxyName?: never
+  clusterName?: never
 }
 
 type VtsActionModalHostProps = {
@@ -56,6 +64,7 @@ type VtsActionModalHostProps = {
   hostName: string
   proxyCount?: never
   proxyName?: never
+  clusterName?: never
 }
 
 type VtsActionModalProxyProps = {
@@ -65,6 +74,17 @@ type VtsActionModalProxyProps = {
   hostName?: never
   proxyCount: number
   proxyName?: string
+  clusterName?: never
+}
+
+type VtsActionModalKubernetesClusterProps = {
+  object: 'kubernetes-cluster'
+  action: KubernetesClusterActions
+  vmCount?: never
+  hostName?: never
+  proxyCount?: never
+  proxyName?: never
+  clusterName: string
 }
 
 const {
@@ -74,9 +94,15 @@ const {
   hostName,
   proxyCount = 1,
   proxyName,
+  clusterName,
   confirmationText,
 } = defineProps<
-  (VtsActionModalVmProps | VtsActionModalHostProps | VtsActionModalProxyProps) & {
+  (
+    | VtsActionModalVmProps
+    | VtsActionModalHostProps
+    | VtsActionModalProxyProps
+    | VtsActionModalKubernetesClusterProps
+  ) & {
     accent: ModalAccent
     icon: IconName
     confirmationText?: string
@@ -92,6 +118,7 @@ const defaultActionByObject: ActionsByObject = {
   vm: 'shutdown',
   host: 'disable',
   proxy: 'upgrade',
+  'kubernetes-cluster': 'pause-reconciliation',
 }
 
 const { t } = useI18n()
@@ -205,6 +232,13 @@ const textMappingsByObject: TextMappingByObject = {
       title: t('modal:proxy-running-jobs-title', { n: proxyCount, name: proxyName }),
       message: t('modal:proxy-running-jobs-message'),
       action: t('action:upgrade-anyway'),
+    },
+  },
+  'kubernetes-cluster': {
+    'pause-reconciliation': {
+      title: t('modal:confirm-cluster-pause-reconciliation?', { cluster: clusterName }),
+      message: t('modal:cluster-pause-reconciliation-message'),
+      action: t('action:pause-reconciliation'),
     },
   },
 }
