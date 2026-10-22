@@ -7,3 +7,10 @@ export const useXoCurrentUser = defineRemoteResource({
   initialData: () => undefined as XoUser | undefined,
   state: currentUser => ({ currentUser }),
 })
+
+export const useXoCurrentUserResource = defineRemoteResource({
+  url: `${BASE_URL}/users/me`,
+  pollingIntervalMs: false,
+  initialData: () => undefined as XoUser | undefined,
+  state: currentUser => ({ currentUser }),
+})
