@@ -1052,7 +1052,7 @@
   "modal:backup-job-delete-title": "Vous êtes sur le point de supprimer un job de sauvegarde | Vous êtes sur le point de supprimer {n} jobs de sauvegarde",
   "modal:backup-repository-forget-message": "Oublier ce dépôt de sauvegarde le supprimera définitivement du système. Les sauvegardes existantes stockées dans ce dépôt ne seront plus accessibles depuis la plateforme. Cette action ne peut pas être annulée. Procédez avec prudence. | Oublier ces dépôts de sauvegarde les supprimera définitivement du système. Les sauvegardes existantes stockées dans ces dépôts ne seront plus accessibles depuis la plateforme. Cette action ne peut pas être annulée. Procédez avec prudence.",
   "modal:backup-repository-forget-title": "Vous êtes sur le point d'oublier un dépôt de sauvegarde | Vous êtes sur le point d'oublier {n} dépôts de sauvegarde",
-  "modal:cluster-pause-reconciliation-message": "Cluster API cessera de réconcilier ce cluster : la mise à l'échelle, les mises à jour et la remédiation des nœuds ne seront pas appliquées tant que la réconciliation n'aura pas repris. Les VM et charges de travail en cours d'exécution ne sont pas affectées.",
+  "modal:cluster-pause-reconciliation-message": "La mise à l'échelle, les mises à jour et la remédiation des nœuds seront suspendues jusqu'à la reprise de la réconciliation. Les charges de travail en cours ne sont pas affectées.",
   "modal:confirm-cluster-pause-reconciliation?": "Êtes-vous sûr de vouloir mettre en pause la réconciliation de {cluster} ?",
   "modal:confirm-host-detach?": "Êtes-vous sûr de vouloir détacher {host} ?",
   "modal:confirm-host-disable-and-evacuate-vms?": "Êtes-vous sûr de vouloir désactiver {host} et évacuer ses VMs ?",

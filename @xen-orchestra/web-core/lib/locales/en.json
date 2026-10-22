@@ -1052,7 +1052,7 @@
   "modal:backup-job-delete-title": "You are about to delete a backup job | You are about to delete {n} backup jobs",
   "modal:backup-repository-forget-message": "Forgetting this backup repository will permanently remove it from the system. Existing backups stored in this repository will no longer be accessible through the platform. This action cannot be undone. Proceed with caution. | Forgetting these backup repositories will permanently remove them from the system. Existing backups stored in these repositories will no longer be accessible through the platform. This action cannot be undone. Proceed with caution.",
   "modal:backup-repository-forget-title": "You are about to forget a backup repository | You are about to forget {n} backup repositories",
-  "modal:cluster-pause-reconciliation-message": "Cluster API will stop reconciling this cluster: scaling, upgrades and node remediation will not be applied until reconciliation is resumed. Running VMs and workloads are not affected.",
+  "modal:cluster-pause-reconciliation-message": "Scaling, upgrades and node remediation will be on hold until reconciliation is resumed. Running workloads are not affected.",
   "modal:confirm-cluster-pause-reconciliation?": "Are you sure you want to pause the reconciliation of {cluster}?",
   "modal:confirm-host-detach?": "Are you sure you want to detach {host}?",
   "modal:confirm-host-disable-and-evacuate-vms?": "Are you sure you want to disable {host} and evacuate its VMs?",
