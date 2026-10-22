@@ -3,8 +3,8 @@ import {
   useCreateKubernetesClusterForm,
 } from '@/modules/kubernetes/form/create-cluster/use-create-kubernetes-cluster-form.ts'
 import { useKubernetesVersionOptions } from '@/modules/kubernetes/form/create-cluster/use-kubernetes-version-options.ts'
-import type {
-  KubernetesReleaseGroup,
+import {
+  type KubernetesReleaseGroup,
   useXoKubernetesReleaseCollection,
 } from '@/modules/kubernetes/remote-resources/use-xo-kubernetes-release-collection.ts'
 import {
@@ -14,26 +14,18 @@ import {
 } from '@/modules/kubernetes/utils/kubernetes-cluster-form.util.ts'
 import { createKubernetesCluster } from '@/test/create-kubernetes-cluster.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 
-const { kubernetesReleaseGroups, useReleaseCollection } = vi.hoisted(() => {
-  const kubernetesReleaseGroups = { value: [] as KubernetesReleaseGroup[] }
+const kubernetesReleaseGroups = { value: [] as KubernetesReleaseGroup[] }
 
-  return {
-    kubernetesReleaseGroups,
-    useReleaseCollection: vi.fn(() => ({ kubernetesReleaseGroups, areKubernetesReleasesReady: { value: true } })),
-  }
-})
-
-vi.mock(import('@/modules/kubernetes/remote-resources/use-xo-kubernetes-release-collection.ts'), () => ({
-  useXoKubernetesReleaseCollection: useReleaseCollection as unknown as typeof useXoKubernetesReleaseCollection,
-}))
+const useReleaseCollection = mockedExport(useXoKubernetesReleaseCollection)
 
 beforeEach(() => {
   kubernetesReleaseGroups.value = [
     { version: '1.37', releases: ['1.37.1'] },
     { version: '1.36', releases: ['1.36.5'] },
   ]
-  useReleaseCollection.mockClear()
+  useReleaseCollection.mockReturnValue({ kubernetesReleaseGroups, areKubernetesReleasesReady: { value: true } })
 })
 
 const clusterVersions = [{ replicas: 1, version: 'v1.36.5' }]
@@ -220,6 +212,7 @@ describe('edit mode', () => {
     const result = mountEditKubernetesClusterForm()
 
     await expect(result.validateAndBuildEditPayload()).resolves.toEqual({
+      description: '',
       control_plane_replicas: 1,
       worker_replicas: 2,
     })
