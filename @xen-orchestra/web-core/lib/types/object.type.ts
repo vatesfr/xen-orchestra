@@ -1,4 +1,4 @@
-export type ObjectType = 'vm' | 'host' | 'proxy' | 'kubernetes-cluster'
+export type ObjectType = 'vm' | 'host' | 'proxy' | 'kubernetes-cluster' | 'kubernetes-node'
 
 export type VmActions = 'reboot' | 'shutdown' | 'force-reboot' | 'force-shutdown'
 export type HostActions =
@@ -20,6 +20,8 @@ export type ProxyActions = 'upgrade' | 'force-upgrade' | 'upgrade-anyway'
 
 export type KubernetesClusterActions = 'pause-reconciliation'
 
+export type KubernetesNodeActions = 'pause-reconciliation'
+
 export type VmBlockedOperations =
   | 'clean_shutdown'
   | 'hard_shutdown'
@@ -35,4 +37,5 @@ export type ActionsByObject = {
   host: HostActions
   proxy: ProxyActions
   'kubernetes-cluster': KubernetesClusterActions
+  'kubernetes-node': KubernetesNodeActions
 }

@@ -30,6 +30,7 @@ import type {
   ActionsByObject,
   HostActions,
   KubernetesClusterActions,
+  KubernetesNodeActions,
   ObjectType,
   ProxyActions,
   VmActions,
@@ -55,6 +56,7 @@ type VtsActionModalVmProps = {
   proxyCount?: never
   proxyName?: never
   clusterName?: never
+  nodeName?: never
 }
 
 type VtsActionModalHostProps = {
@@ -65,6 +67,7 @@ type VtsActionModalHostProps = {
   proxyCount?: never
   proxyName?: never
   clusterName?: never
+  nodeName?: never
 }
 
 type VtsActionModalProxyProps = {
@@ -75,6 +78,7 @@ type VtsActionModalProxyProps = {
   proxyCount: number
   proxyName?: string
   clusterName?: never
+  nodeName?: never
 }
 
 type VtsActionModalKubernetesClusterProps = {
@@ -85,6 +89,18 @@ type VtsActionModalKubernetesClusterProps = {
   proxyCount?: never
   proxyName?: never
   clusterName: string
+  nodeName?: never
+}
+
+type VtsActionModalKubernetesNodeProps = {
+  object: 'kubernetes-node'
+  action: KubernetesNodeActions
+  vmCount?: never
+  hostName?: never
+  proxyCount?: never
+  proxyName?: never
+  clusterName?: never
+  nodeName: string
 }
 
 const {
@@ -95,6 +111,7 @@ const {
   proxyCount = 1,
   proxyName,
   clusterName,
+  nodeName,
   confirmationText,
 } = defineProps<
   (
@@ -102,6 +119,7 @@ const {
     | VtsActionModalHostProps
     | VtsActionModalProxyProps
     | VtsActionModalKubernetesClusterProps
+    | VtsActionModalKubernetesNodeProps
   ) & {
     accent: ModalAccent
     icon: IconName
@@ -119,6 +137,7 @@ const defaultActionByObject: ActionsByObject = {
   host: 'disable',
   proxy: 'upgrade',
   'kubernetes-cluster': 'pause-reconciliation',
+  'kubernetes-node': 'pause-reconciliation',
 }
 
 const { t } = useI18n()
@@ -238,6 +257,13 @@ const textMappingsByObject: TextMappingByObject = {
     'pause-reconciliation': {
       title: t('modal:confirm-cluster-pause-reconciliation?', { cluster: clusterName }),
       message: t('modal:cluster-pause-reconciliation-message'),
+      action: t('action:pause-reconciliation'),
+    },
+  },
+  'kubernetes-node': {
+    'pause-reconciliation': {
+      title: t('modal:confirm-node-pause-reconciliation?', { node: nodeName }),
+      message: t('modal:node-pause-reconciliation-message'),
       action: t('action:pause-reconciliation'),
     },
   },
