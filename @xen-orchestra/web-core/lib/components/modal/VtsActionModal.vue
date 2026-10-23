@@ -30,6 +30,7 @@ import type {
   ActionsByObject,
   HostActions,
   KubernetesClusterActions,
+  KubernetesNodeActions,
   ObjectType,
   VmActions,
 } from '@core/types/object.type.ts'
@@ -52,6 +53,7 @@ type VtsActionModalVmProps = {
   vmCount: number
   hostName?: never
   clusterName?: never
+  nodeName?: never
 }
 
 type VtsActionModalHostProps = {
@@ -60,6 +62,7 @@ type VtsActionModalHostProps = {
   vmCount?: never
   hostName: string
   clusterName?: never
+  nodeName?: never
 }
 
 type VtsActionModalKubernetesClusterProps = {
@@ -68,6 +71,16 @@ type VtsActionModalKubernetesClusterProps = {
   vmCount?: never
   hostName?: never
   clusterName: string
+  nodeName?: never
+}
+
+type VtsActionModalKubernetesNodeProps = {
+  object: 'kubernetes-node'
+  action: KubernetesNodeActions
+  vmCount?: never
+  hostName?: never
+  clusterName?: never
+  nodeName: string
 }
 
 const {
@@ -76,9 +89,15 @@ const {
   vmCount = 1,
   hostName,
   clusterName,
+  nodeName,
   confirmationText,
 } = defineProps<
-  (VtsActionModalVmProps | VtsActionModalHostProps | VtsActionModalKubernetesClusterProps) & {
+  (
+    | VtsActionModalVmProps
+    | VtsActionModalHostProps
+    | VtsActionModalKubernetesClusterProps
+    | VtsActionModalKubernetesNodeProps
+  ) & {
     accent: ModalAccent
     icon: IconName
     confirmationText?: string
@@ -94,6 +113,7 @@ const defaultActionByObject: ActionsByObject = {
   vm: 'shutdown',
   host: 'disable',
   'kubernetes-cluster': 'pause-reconciliation',
+  'kubernetes-node': 'pause-reconciliation',
 }
 
 const { t } = useI18n()
@@ -196,6 +216,13 @@ const textMappingsByObject: TextMappingByObject = {
     'pause-reconciliation': {
       title: t('modal:confirm-cluster-pause-reconciliation?', { cluster: clusterName }),
       message: t('modal:cluster-pause-reconciliation-message'),
+      action: t('action:pause-reconciliation'),
+    },
+  },
+  'kubernetes-node': {
+    'pause-reconciliation': {
+      title: t('modal:confirm-node-pause-reconciliation?', { node: nodeName }),
+      message: t('modal:node-pause-reconciliation-message'),
       action: t('action:pause-reconciliation'),
     },
   },
