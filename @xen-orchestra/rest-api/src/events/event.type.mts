@@ -1,4 +1,5 @@
 import type { Branded, XapiXoRecord } from '@vates/types'
+import { KubernetesCollections } from '../kubernetes/kubernetes.event.mjs'
 
 export type SubscriberId = Branded<'Subscriber'>
 
@@ -20,7 +21,7 @@ export type NonXapiListenerType =
   | 'schedule'
   | 'authentication_token'
   | 'backup-log'
-  | 'kubernetes-cluster'
+  | KubernetesCollections
 
 export type XoListenerType = XapiListenerType | NonXapiListenerType
 
