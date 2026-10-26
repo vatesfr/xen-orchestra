@@ -1118,7 +1118,7 @@
   "network": "Network",
   "network-adapters": "Network adapters",
   "network-block-device": "Network Block Device (NBD)",
-  "network-block-device-nbd": "@:network-block-device (NBD)",
+  "network-block-device-nbd": "@:network-block-device",
   "network-config": "Network config",
   "network-create:warning:mtu-out-of-range": "MTU should be between {min} and {max}.",
   "network-create:warning:vlan-out-of-range": "VLAN should be between 0 and {max}.",
