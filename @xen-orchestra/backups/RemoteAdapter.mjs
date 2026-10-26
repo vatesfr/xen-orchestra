@@ -687,7 +687,11 @@ export class RemoteAdapter {
     return path
   }
 
-  // `signal` stops the write once aborted: the partial disk is then removed
+  /**
+   *  `signal` stops the write once aborted: the partial disk is then removed
+   * 
+   * @returns {Promise<{size: number, sizeOnDisk: number}>}
+   */
   async writeVhd(path, disk, { signal, validator = noop, writeBlockConcurrency, uuid, parentUuid, parentPath } = {}) {
     const handler = this._handler
 
@@ -719,7 +723,8 @@ export class RemoteAdapter {
         checksum: false,
       })
       await validator(path)
-      return size
+      const sizeOnDisk = await this._handler.getSizeOnDisk(path)
+      return { size, sizeOnDisk }
     }
   }
 
