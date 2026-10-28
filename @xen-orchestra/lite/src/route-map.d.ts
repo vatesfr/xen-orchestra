@@ -702,16 +702,9 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/story/web-core/ui/accordion-item/ui-accordion-item': RouteRecordInfo<
-      '/story/web-core/ui/accordion-item/ui-accordion-item',
-      '/story/web-core/ui/accordion-item/ui-accordion-item',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
-    '/story/web-core/ui/accordion-list/ui-accordion-list': RouteRecordInfo<
-      '/story/web-core/ui/accordion-list/ui-accordion-list',
-      '/story/web-core/ui/accordion-list/ui-accordion-list',
+    '/story/web-core/ui/accordion/ui-accordion': RouteRecordInfo<
+      '/story/web-core/ui/accordion/ui-accordion',
+      '/story/web-core/ui/accordion/ui-accordion',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -1946,15 +1939,9 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
-    'src/stories/web-core/ui/accordion-item/ui-accordion-item.story.vue': {
+    'src/stories/web-core/ui/accordion/ui-accordion.story.vue': {
       routes:
-        | '/story/web-core/ui/accordion-item/ui-accordion-item'
-      views:
-        | never
-    }
-    'src/stories/web-core/ui/accordion-list/ui-accordion-list.story.vue': {
-      routes:
-        | '/story/web-core/ui/accordion-list/ui-accordion-list'
+        | '/story/web-core/ui/accordion/ui-accordion'
       views:
         | never
     }
