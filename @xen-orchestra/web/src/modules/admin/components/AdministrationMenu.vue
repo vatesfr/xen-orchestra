@@ -47,7 +47,10 @@ function closeSidebarOnSmallScreen() {
 }
 
 const settingsItems = computed(() => {
-  const items: AdminMenuSection['items'] = [{ label: t('plugins'), href: undefined, to: { name: '/admin/plugins' } }]
+  const items: AdminMenuSection['items'] = [
+    { label: t('plugins'), href: undefined, to: { name: '/admin/plugins' } },
+    { label: t('patches'), href: undefined, to: { name: '/admin/patches' } },
+  ]
 
   if (IS_XOA_BUILD) {
     items.push({ label: XOA_NAME, href: undefined, to: { name: '/admin/settings/xoa' } })
