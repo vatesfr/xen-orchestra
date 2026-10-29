@@ -239,7 +239,8 @@ describe('IncrementalRemoteWriter#transfer() after an abort', () => {
       settings: { diskPerVmConcurrency: 1 },
       vmUuid: 'vm',
     })
-    const disk = { close: async () => {} }
+    // the writer opens each disk just before its transfer
+    const disk = { init: async () => {}, isDifferencing: () => false, close: async () => {} }
     const deltaExport = {
       disks: { vdi1: disk, vdi2: disk },
       vbds: {},
@@ -253,7 +254,6 @@ describe('IncrementalRemoteWriter#transfer() after an abort', () => {
       .run(() =>
         writer.transfer({
           deltaExport,
-          isVhdDifferencing: { vdi1: false, vdi2: false },
           timestamp: 0,
           vm: { uuid: 'vm' },
           vmSnapshot: {},
