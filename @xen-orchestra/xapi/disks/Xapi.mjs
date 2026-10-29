@@ -64,6 +64,11 @@ export class XapiDiskSource extends DiskPassthrough {
 
   /** @type {AbortSignal | undefined} */
   #signal
+
+  /** @type {Promise<void> | undefined} */
+  #initPromise
+  #initialized = false
+  #closed = false
   /**
    * @param {Object} params
    * @param {any} params.xapi
@@ -100,39 +105,7 @@ export class XapiDiskSource extends DiskPassthrough {
     this.#signal = signal
   }
 
-  /**
-   * Closes the source as soon as the signal is aborted, whatever the source (stream export or NBD): this destroys the
-   * export stream or disconnects the NBD clients, which ends a read in progress.
-   *
-   * It is registered once the source is open, not when the first block is read: an abort between the two would
-   * otherwise leave the source open.
-   */
-  async init() {
-    await super.init()
-
-    const signal = this.#signal
-    if (signal === undefined) {
-      return
-    }
-
-    // a failing close must not replace the abort reason
-    const onAbort = () =>
-      this.close().catch(error => warn('error while closing an aborted disk source', { vdiRef: this.#vdiRef, error }))
-    if (signal.aborted) {
-      // stop here instead of going on with the other disks
-      await onAbort()
-      throw signal.reason
-    }
-    signal.addEventListener('abort', onAbort, { once: true })
-    this.#removeAbortListener = () => signal.removeEventListener('abort', onAbort)
-  }
-
   #removeAbortListener = () => {}
-
-  async close() {
-    this.#removeAbortListener()
-    await super.close()
-  }
 
   /**
    * Stops serving blocks once the signal is aborted.
@@ -365,6 +338,77 @@ export class XapiDiskSource extends DiskPassthrough {
       // Try without CBT on failure.
       return this.#openNbdStream()
     }
+  }
+
+  /**
+   * Opens the source only once: each call, even concurrent, gets the same promise.
+   *
+   * This disk can be shared by several consumers (e.g. the writers of a backup job), each of them
+   * initializing it, and opening it again would start another export on the host.
+   *
+   * Once open, the source is closed as soon as the signal is aborted, whatever the source (stream export or NBD): this
+   * destroys the export stream or disconnects the NBD clients, which ends a read in progress. It is registered once the
+   * source is open, not when the first block is read: an abort between the two would otherwise leave the source open.
+   *
+   * @returns {Promise<void>}
+   */
+  init() {
+    if (this.#initPromise === undefined) {
+      if (this.#closed) {
+        // it would open an export on the host that nobody would close
+        return Promise.reject(new Error(`Can't open the closed disk ${this.#vdiRef}`))
+      }
+      this.#initPromise = (async () => {
+        await super.init()
+
+        const signal = this.#signal
+        if (signal?.aborted) {
+          // not this.close(): it waits for this opening
+          this.#closed = true
+          // a failing close must not replace the abort reason
+          await super
+            .close()
+            .catch(error => warn('error while closing an aborted disk source', { vdiRef: this.#vdiRef, error }))
+          // stop here instead of going on with the other disks
+          throw signal.reason
+        }
+
+        this.#initialized = true
+
+        if (signal !== undefined) {
+          const onAbort = () =>
+            this.close().catch(error =>
+              warn('error while closing an aborted disk source', { vdiRef: this.#vdiRef, error })
+            )
+          signal.addEventListener('abort', onAbort, { once: true })
+          this.#removeAbortListener = () => signal.removeEventListener('abort', onAbort)
+        }
+      })()
+    }
+    return this.#initPromise
+  }
+
+  /**
+   * Waits for a pending opening: the source does not exist before, and the export opened on the host would be left
+   * open.
+   *
+   * @returns {Promise<void>}
+   */
+  async close() {
+    this.#closed = true
+    try {
+      await this.#initPromise
+    } catch (error) {
+      // the opening has failed, there is nothing to close
+      debug('close: opening failed', { vdiRef: this.#vdiRef, error })
+    }
+    this.#removeAbortListener()
+    await super.close()
+  }
+
+  /** @returns {boolean} */
+  isInitialized() {
+    return this.#initialized
   }
 
   /**
