@@ -18,6 +18,7 @@
 - [V2V] Fix the compatibility with ESXi 6: secure boot detection and snapshot creation (PR [#10968](https://github.com/vatesfr/xen-orchestra/pull/10968))
 - [REST API] Add `POST /rest/v0/vms/{id}/actions/convert_to_template` to convert a VM into a template (PR [#10661](https://github.com/vatesfr/xen-orchestra/pull/10661))
 - [Tasks] The task lists (Tasks tab of pools, hosts and VMs, Tasks page, backup runs) get the query builder, to filter the tasks by name, status, type or user (PR [#10972](https://github.com/vatesfr/xen-orchestra/pull/10972))
+- [Backups] Add `sizeOnDisk` information which indicates the space actually used on the backup-repository by each backup disk as well as the total, for more accurate backup usage (PR [#10685](https://github.com/vatesfr/xen-orchestra/pull/10685))
 
 ### Bug fixes
 
@@ -50,15 +51,20 @@
 - @vates/types minor
 - @xen-orchestra/acl minor
 - @xen-orchestra/backups minor
-- @xen-orchestra/disk-transform minor
+- @xen-orchestra/backup-archive major
+- @xen-orchestra/disk-cli minor
+- @xen-orchestra/fs minor
+- @xen-orchestra/qa-test minor
 - @xen-orchestra/rest-api minor
 - @xen-orchestra/vmware-explorer patch
 - @xen-orchestra/web minor
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi minor
+- vhd-lib minor
 - xo-server minor
 - xo-server-backup-reports minor
 - xo-server-sdn-controller patch
 - xo-web minor
+
 
 <!--packages-end-->
