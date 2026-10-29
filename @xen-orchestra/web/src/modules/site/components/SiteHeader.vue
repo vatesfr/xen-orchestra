@@ -14,7 +14,7 @@
       </UiButton>
     </template>
   </UiHeadBar>
-  <TabList v-if="!route.meta.hideTabs" :label="XOA_NAME">
+  <TabList :label="XOA_NAME">
     <RouterLink v-slot="{ isExactActive, href }" :to="{ name: '/(site)/dashboard' }" custom>
       <UiTabItem :active="isExactActive" :href tag="a">
         {{ t('dashboard') }}
@@ -34,9 +34,6 @@
     <RouterLink v-slot="{ isExactActive, href }" :to="{ name: '/(site)/vms' }" custom>
       <UiTabItem :active="isExactActive" :href tag="a">{{ t('vms') }}</UiTabItem>
     </RouterLink>
-    <RouterLink v-slot="{ isExactActive, href }" :to="{ name: '/(site)/xen-orchestra/patches' }" custom>
-      <TabItem :active="isExactActive" :href tag="a">{{ t('patches') }}</TabItem>
-    </RouterLink>
   </TabList>
 </template>
 
@@ -48,10 +45,8 @@ import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiHeadBar from '@core/components/ui/head-bar/UiHeadBar.vue'
 import UiTabItem from '@core/components/ui/tab-item/UiTabItem.vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
 
 const { t } = useI18n()
-const route = useRoute()
 
 const { openPoolConnectionDrawer, isConnectingPool } = usePoolConnection()
 </script>

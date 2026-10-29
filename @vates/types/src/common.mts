@@ -836,12 +836,11 @@ export type XoaPackageUpdate = {
   installedVersion?: string
 }
 
+/** a Debian package of the XO appliance with a newer version available */
 export interface UpgradablePackage {
   name: string
   version: string
   installedVersion: string
   release: string
   description: string
-  size: number
-  sourceRepository: string
 }
