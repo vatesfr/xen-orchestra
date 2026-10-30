@@ -3,7 +3,7 @@
     <UiTitle>
       {{ t('vdis') }}
     </UiTitle>
-    <UiQuerySearchBar v-bind="searchBindings" />
+    <VtsQueryBuilder v-model="filter" :schema />
     <div class="container">
       <VtsTable :state :pagination-bindings sticky="right">
         <thead>
@@ -23,11 +23,16 @@
 
 <script lang="ts" setup>
 import type { XenApiVbd, XenApiVdi } from '@/libs/xen-api/xen-api.types.ts'
+import {
+  type VdiFilterableData,
+  useVdiQueryBuilder,
+} from '@/modules/vdi/composables/use-vdi-query-builder.composable.ts'
+import { getVdiIcon } from '@/modules/vdi/utils/vdi.util.ts'
+import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import { getVdiFormat, getVdiIcon } from '@/modules/vdi/utils/vdi.util.ts'
 import { useVdiStore } from '@/stores/xen-api/vdi.store.ts'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
-import UiQuerySearchBar from '@core/components/ui/query-search-bar/UiQuerySearchBar.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
@@ -46,7 +51,7 @@ const { vdis, vbds, busy, error } = defineProps<{
 const { t } = useI18n()
 const { getChainPhysicalUsage } = useVdiStore().subscribe()
 const selectedVdiId = useRouteQuery('id')
-const { items: filteredVdis, searchBindings } = useSearchFilter(() => vdis)
+const { items: filteredVdis, filter, schema } = useVdiQueryBuilder('vdi', () => vdis)
 const state = useTableState({
   busy: () => busy,
   error: () => error,
@@ -56,11 +61,10 @@ const state = useTableState({
 const { pageRecords: paginatedVdis, paginationBindings } = usePagination('vdis', filteredVdis)
 const { HeadCells, BodyCells } = useVdiColumns({
   exclude: ['actions'],
-  body: (vdi: XenApiVdi) => {
+  body: (vdi: VdiFilterableData) => {
     const vdiVbds = computed(() => vbds.filter(vbd => vbd.VDI === vdi.$ref))
     const usedSpace = computed(() => formatSizeRaw(getChainPhysicalUsage(vdi), 2))
     const size = computed(() => formatSizeRaw(vdi.virtual_size, 2))
-    const format = computed(() => getVdiFormat(vdi.sm_config['image-format']))
     return {
       vdi: r =>
         r({
@@ -70,7 +74,7 @@ const { HeadCells, BodyCells } = useVdiColumns({
       description: r => r(vdi.name_description),
       usedSpace: r => r(usedSpace.value.value, usedSpace.value.prefix),
       size: r => r(size.value.value, size.value.prefix),
-      format: r => r(format.value),
+      format: r => r(vdi.format),
       selectItem: r => r(() => (selectedVdiId.value = vdi.uuid)),
     }
   },
