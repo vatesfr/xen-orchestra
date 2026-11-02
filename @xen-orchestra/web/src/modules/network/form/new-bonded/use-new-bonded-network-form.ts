@@ -55,9 +55,10 @@ export function useNewBondedNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool['i
     value: pif => ({ id: pif.id }),
   })
 
-  const { id: bondModeSelectId } = useFormSelect('bondMode', BOND_MODES, {
+  const { id: bondModeSelectId } = useFormSelect(BOND_MODES, {
     searchable: false,
     required: true,
+    model: toRef(formData, 'bondMode'),
   })
 
   async function validateAndBuildPayload(): Promise<NewBondedNetworkPayload | undefined> {
@@ -85,7 +86,7 @@ export function useNewBondedNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool['i
     mtuInputBindings,
     nbdRadioBindings,
     interfaceSelectBindings: useSelect(interfacesSelectId, 'pifs', () => ({ label: t('interfaces') })),
-    bondModeSelectBindings: useSelect(bondModeSelectId, () => ({ label: t('bond-mode') })),
+    bondModeSelectBindings: useSelect(bondModeSelectId, 'bondMode', () => ({ label: t('bond-mode') })),
     validateAndBuildPayload,
   }
 }

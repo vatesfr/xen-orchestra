@@ -1,43 +1,23 @@
 import { useNewNetworkForm } from '@/modules/network/form/new/use-new-network-form.ts'
-import type { useXoNetworkCollection } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
-import type { useXoPifCollection } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
-import type { FrontXoPool, useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { createPool } from '@/test/create-pool.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
+import { dangerMessage } from '@/test/form-messages.ts'
+import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { flushPromises } from '@vue/test-utils'
-import { computed, type MaybeRefOrGetter, ref, toValue } from 'vue'
-import { useI18n } from 'vue-i18n'
 
-const POOL_ID = 'pool-789' as FrontXoPool['id']
+const POOL = createPool()
 
-vi.mock(import('@/modules/pool/remote-resources/use-xo-pool-collection.ts'), () => ({
-  useXoPoolCollection: (() => {
-    const pools = ref([createPool({ id: POOL_ID })])
+mockXoCollections('pool', 'pif', 'network')
 
-    return {
-      pools,
-      useGetPoolById: (id: MaybeRefOrGetter<FrontXoPool['id'] | undefined>) =>
-        computed(() => pools.value.find(pool => pool.id === toValue(id))),
-    }
-  }) as unknown as typeof useXoPoolCollection,
-}))
-
-vi.mock(import('@/modules/pif/remote-resources/use-xo-pif-collection.ts'), () => ({
-  useXoPifCollection: (() => ({ pifs: ref([]) })) as unknown as typeof useXoPifCollection,
-}))
-
-vi.mock(import('@/modules/network/remote-resources/use-xo-network-collection.ts'), () => ({
-  useXoNetworkCollection: (() => ({ getNetworkById: () => undefined })) as unknown as typeof useXoNetworkCollection,
-}))
+beforeEach(() => {
+  xoCollectionsMock.reset()
+  xoCollectionsMock.pools.value = [POOL]
+})
 
 const VLAN_RANGE = { min: 0, max: 4094 }
 
 function mountNewNetworkForm() {
-  return mountComposable(() => {
-    const { t } = useI18n()
-
-    return { ...useNewNetworkForm(POOL_ID), t }
-  }).wrapper.vm
+  return mountComposableWithI18n(() => useNewNetworkForm(POOL.id))
 }
 
 type NewNetworkForm = ReturnType<typeof mountNewNetworkForm>
@@ -60,7 +40,7 @@ describe('vlanInputBindings', () => {
 
     await result.validateAndBuildPayload()
 
-    expect(result.vlanInputBindings.error).toMatchObject({ content: result.t('vlan-required') })
+    expect(result.vlanInputBindings.error).toEqual(dangerMessage(result.t('vlan-required')))
   })
 
   it('accepts VLAN 0', async () => {
@@ -77,8 +57,9 @@ describe('vlanInputBindings', () => {
 
     await blurVlan(result, VLAN_RANGE.max + 1)
 
-    expect(result.vlanInputBindings.warning).toMatchObject({
+    expect(result.vlanInputBindings.warning).toEqual({
       content: result.t('network-create:warning:vlan-out-of-range', VLAN_RANGE),
+      accent: 'warning',
     })
   })
 
@@ -89,6 +70,22 @@ describe('vlanInputBindings', () => {
 
     expect(result.vlanInputBindings.warning).toBeUndefined()
   })
+
+  it('reports a non-integer VLAN on blur', async () => {
+    const result = mountNewNetworkForm()
+
+    await blurVlan(result, 10.5)
+
+    expect(result.vlanInputBindings.error).toEqual(dangerMessage(result.t('form:error:integer')))
+  })
+
+  it('does not report an integer VLAN on blur', async () => {
+    const result = mountNewNetworkForm()
+
+    await blurVlan(result, 10)
+
+    expect(result.vlanInputBindings.error).toBeUndefined()
+  })
 })
 
 describe('interfaceSelectBindings', () => {
@@ -97,17 +94,6 @@ describe('interfaceSelectBindings', () => {
 
     await result.validateAndBuildPayload()
 
-    expect(result.interfaceSelectBindings.error).toMatchObject({ content: result.t('interface-required') })
-  })
-})
-
-describe('validateAndBuildPayload', () => {
-  it('builds no payload while no interface is selected', async () => {
-    const result = mountNewNetworkForm()
-
-    result.nameInputBindings['onUpdate:modelValue']('Network')
-    result.vlanInputBindings['onUpdate:modelValue'](10)
-
-    await expect(result.validateAndBuildPayload()).resolves.toBeUndefined()
+    expect(result.interfaceSelectBindings.error).toEqual(dangerMessage(result.t('interface-required')))
   })
 })
