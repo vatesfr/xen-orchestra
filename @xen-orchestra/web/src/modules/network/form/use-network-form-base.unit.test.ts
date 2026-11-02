@@ -1,32 +1,26 @@
 import { type BaseNetworkFormData, useNetworkFormBase } from '@/modules/network/form/use-network-form-base.ts'
-import type { FrontXoPool, useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import { createPool } from '@/test/create-pool.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
+import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { createPool, UNKNOWN_POOL_ID } from '@/test/create-pool.ts'
+import { dangerMessage } from '@/test/form-messages.ts'
+import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { flushPromises } from '@vue/test-utils'
-import { computed, type MaybeRefOrGetter, reactive, ref, toValue } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { reactive } from 'vue'
 
-const POOL_ID = 'pool-789' as FrontXoPool['id']
+const POOL = createPool()
 
-vi.mock(import('@/modules/pool/remote-resources/use-xo-pool-collection.ts'), () => ({
-  useXoPoolCollection: (() => {
-    const pools = ref([createPool({ id: POOL_ID })])
+mockXoCollections('pool')
 
-    return {
-      pools,
-      useGetPoolById: (id: MaybeRefOrGetter<FrontXoPool['id'] | undefined>) =>
-        computed(() => pools.value.find(pool => pool.id === toValue(id))),
-    }
-  }) as unknown as typeof useXoPoolCollection,
-}))
+beforeEach(() => {
+  xoCollectionsMock.reset()
+  xoCollectionsMock.pools.value = [POOL]
+})
 
 function mountNetworkFormBase(
-  poolId: FrontXoPool['id'] | undefined = POOL_ID,
+  poolId: FrontXoPool['id'] | undefined = POOL.id,
   initialData: Partial<BaseNetworkFormData> = {}
 ) {
-  return mountComposable(() => {
-    const { t } = useI18n()
-
+  return mountComposableWithI18n(() => {
     const formData = reactive<BaseNetworkFormData>({
       pool: undefined,
       name: '',
@@ -36,52 +30,59 @@ function mountNetworkFormBase(
       ...initialData,
     })
 
-    return { ...useNetworkFormBase(poolId, formData), t }
-  }).wrapper.vm
+    return useNetworkFormBase(poolId, formData)
+  })
 }
 
 describe('validate', () => {
   it('reports a missing name', async () => {
-    const result = mountNetworkFormBase(POOL_ID, { name: '' })
+    const result = mountNetworkFormBase(POOL.id, { name: '' })
 
     await expect(result.validate()).resolves.toBe(false)
-    expect(result.nameInputBindings.error).toMatchObject({ content: result.t('name-required') })
+    expect(result.nameInputBindings.error).toEqual(dangerMessage(result.t('name-required')))
   })
 
   it('reports a missing pool when the given pool is unknown', async () => {
-    const result = mountNetworkFormBase('unknown-pool' as FrontXoPool['id'], { name: 'Network' })
+    const result = mountNetworkFormBase(UNKNOWN_POOL_ID, { name: 'Network' })
 
     await expect(result.validate()).resolves.toBe(false)
-    expect(result.poolSelectBindings.error).toMatchObject({ content: result.t('pool-required') })
+    expect(result.poolSelectBindings.error).toEqual(dangerMessage(result.t('pool-required')))
   })
 
   it('passes with a pool and a name', async () => {
-    const result = mountNetworkFormBase(POOL_ID, { name: 'Network' })
+    const result = mountNetworkFormBase(POOL.id, { name: 'Network' })
 
     await expect(result.validate()).resolves.toBe(true)
   })
 
   it('does not block on an out-of-range MTU', async () => {
-    const result = mountNetworkFormBase(POOL_ID, { name: 'Network', mtu: 100 })
+    const result = mountNetworkFormBase(POOL.id, { name: 'Network', mtu: 100 })
 
     await expect(result.validate()).resolves.toBe(true)
+  })
+
+  it('blocks on a non-integer MTU', async () => {
+    const result = mountNetworkFormBase(POOL.id, { name: 'Network', mtu: 1500.5 })
+
+    await expect(result.validate()).resolves.toBe(false)
   })
 })
 
 describe('mtuInputBindings', () => {
   it('warns when the MTU is out of range', async () => {
-    const result = mountNetworkFormBase(POOL_ID, { mtu: 100 })
+    const result = mountNetworkFormBase(POOL.id, { mtu: 100 })
 
     result.mtuInputBindings.onBlur()
     await flushPromises()
 
-    expect(result.mtuInputBindings.warning).toMatchObject({
+    expect(result.mtuInputBindings.warning).toEqual({
       content: result.t('network-create:warning:mtu-out-of-range', { min: 1280, max: 9000 }),
+      accent: 'warning',
     })
   })
 
   it('does not warn for an MTU within range', async () => {
-    const result = mountNetworkFormBase(POOL_ID, { mtu: 9000 })
+    const result = mountNetworkFormBase(POOL.id, { mtu: 9000 })
 
     result.mtuInputBindings.onBlur()
     await flushPromises()
@@ -90,24 +91,42 @@ describe('mtuInputBindings', () => {
   })
 
   it('does not warn when the MTU is left empty', async () => {
-    const result = mountNetworkFormBase(POOL_ID, { mtu: undefined })
+    const result = mountNetworkFormBase(POOL.id, { mtu: undefined })
 
     result.mtuInputBindings.onBlur()
     await flushPromises()
 
     expect(result.mtuInputBindings.warning).toBeUndefined()
   })
+
+  it('reports a non-integer MTU on blur', async () => {
+    const result = mountNetworkFormBase(POOL.id, { mtu: 1500.5 })
+
+    result.mtuInputBindings.onBlur()
+    await flushPromises()
+
+    expect(result.mtuInputBindings.error).toEqual(dangerMessage(result.t('form:error:integer')))
+  })
+
+  it('does not report an integer MTU on blur', async () => {
+    const result = mountNetworkFormBase(POOL.id, { mtu: 1500 })
+
+    result.mtuInputBindings.onBlur()
+    await flushPromises()
+
+    expect(result.mtuInputBindings.error).toBeUndefined()
+  })
 })
 
 describe('buildBasePayload', () => {
   it('sends only the pool and the name when the optional fields are empty', () => {
-    const result = mountNetworkFormBase(POOL_ID, { name: 'Network' })
+    const result = mountNetworkFormBase(POOL.id, { name: 'Network' })
 
-    expect(result.buildBasePayload()).toEqual({ poolId: POOL_ID, name: 'Network' })
+    expect(result.buildBasePayload()).toEqual({ poolId: POOL.id, name: 'Network' })
   })
 
   it('adds the description, MTU and NBD when set', () => {
-    const result = mountNetworkFormBase(POOL_ID, {
+    const result = mountNetworkFormBase(POOL.id, {
       name: 'Network',
       description: 'Storage traffic',
       mtu: 9000,
@@ -115,7 +134,7 @@ describe('buildBasePayload', () => {
     })
 
     expect(result.buildBasePayload()).toEqual({
-      poolId: POOL_ID,
+      poolId: POOL.id,
       name: 'Network',
       description: 'Storage traffic',
       mtu: 9000,
@@ -124,7 +143,7 @@ describe('buildBasePayload', () => {
   })
 
   it('builds no payload when the given pool is unknown', () => {
-    const result = mountNetworkFormBase('unknown-pool' as FrontXoPool['id'], { name: 'Network' })
+    const result = mountNetworkFormBase(UNKNOWN_POOL_ID, { name: 'Network' })
 
     expect(result.buildBasePayload()).toBeUndefined()
   })
