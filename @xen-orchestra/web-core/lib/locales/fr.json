@@ -1158,6 +1158,7 @@
   "n-need-confirmation": "0 à confirmer | 1 à confirmer | {n} à confirmer",
   "n-networks": "0 réseau | 1 réseau | {n} réseaux",
   "n-nics": "0 carte réseau | 1 carte réseau | {n} cartes réseau",
+  "n-nodes-excluded": "1 nœud exclu | {n} nœuds exclus",
   "n-not-migrated": "0 non migrée | 1 non migrée | {n} non migrées",
   "n-partially-migrated": "0 partiellement migrée | 1 partiellement migrée | {n} partiellement migrées",
   "n-percent": "{n} %",

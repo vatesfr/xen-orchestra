@@ -1158,6 +1158,7 @@
   "n-need-confirmation": "1 needs confirmation | {n} need confirmation",
   "n-networks": "1 network | {n} networks",
   "n-nics": "1 NIC | {n} NICs",
+  "n-nodes-excluded": "1 node excluded | {n} nodes excluded",
   "n-not-migrated": "1 not migrated | {n} not migrated",
   "n-partially-migrated": "1 partially migrated | {n} partially migrated",
   "n-percent": "{n}%",
