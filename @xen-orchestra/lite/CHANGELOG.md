@@ -6,6 +6,7 @@
 - [Web-Core/VtsErrorModal] Add an optional details log viewer, unified icon (PR [#10536](https://github.com/vatesfr/xen-orchestra/pull/10536))
 - [VM/Network] Add a link to the pool network in the VIF side panel and table (PR [#10686](https://github.com/vatesfr/xen-orchestra/pull/10686))
 - [VIF] Add a VIF page with general and network information, linked from the VM network table and the VIF side panel (PR [#10686](https://github.com/vatesfr/xen-orchestra/pull/10686))
+- [Pool/Host/VM] Add query builder on networks, hosts, storage, PIFs, VIFs and VDIs tables (PR [#10692](https://github.com/vatesfr/xen-orchestra/pull/10692))
 
 ## **0.28.0** (2026/12/01)
 
@@ -47,7 +48,6 @@
 - [Pool/Hosts] Add a side panel displaying the selected host's details, and a search bar to filter the hosts table (PR [#10580](https://github.com/vatesfr/xen-orchestra/pull/10580))
 - [VM/Host] Add console clipboard management (PR [#10625](https://github.com/vatesfr/xen-orchestra/pull/10625))
 - [VM/Network] Add the possibility to edit a VIF (PR [#10505](https://github.com/vatesfr/xen-orchestra/pull/10505))
-- [Pool/Host/VM] Add query builder on networks, hosts, storage, PIFs, VIFs and VDIs tables (PR [#10692](https://github.com/vatesfr/xen-orchestra/pull/10692))
 
 ## **0.26.0** (2026-10-01)
 
