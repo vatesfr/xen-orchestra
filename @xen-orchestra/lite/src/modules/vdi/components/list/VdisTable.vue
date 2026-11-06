@@ -55,7 +55,7 @@ const { getChainPhysicalUsage } = useVdiStore().subscribe()
 
 const selectedVdiId = useRouteQuery('id')
 
-const { items: filteredVdis, filter, schema } = useVdiQueryBuilder('vdi', () => vdis)
+const { items: filteredVdis, filter, schema } = useVdiQueryBuilder('vdi', () => vdis, { vbds: () => vbds })
 
 const state = useTableState({
   busy: () => busy,
