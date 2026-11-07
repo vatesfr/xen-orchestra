@@ -3,7 +3,7 @@
 const { describe, it } = require('node:test')
 const assert = require('node:assert/strict')
 
-const { obfuscate, OBFUSCATED_VALUE, redact, redactUrlPath, redactUrls } = require('./')
+const { findLeaks, obfuscate, OBFUSCATED_VALUE, redact, redactUrlPath, redactUrls } = require('./')
 
 describe('redact()', () => {
   it('replaces sensitive entries at any depth, whatever their type, and keeps the keys', () => {
@@ -122,5 +122,36 @@ describe('redactUrlPath()', () => {
   it('returns paths without secrets as is', () => {
     assert.equal(redactUrlPath('/rest/v0/users/me/authentication_tokens'), '/rest/v0/users/me/authentication_tokens')
     assert.equal(redactUrlPath('/rest/v0/vms?filter=power_state:Running'), '/rest/v0/vms?filter=power_state:Running')
+  })
+})
+
+describe('findLeaks()', () => {
+  it('returns paths of values containing a secret', () => {
+    const taskLog = {
+      result: {
+        message: 'mount failed: smb://admin:hunter2@nas/share',
+        call: { params: ['* session id *', { device_config: { chappassword: 'chap-secret' } }] },
+      },
+      status: 'failure',
+    }
+
+    assert.deepEqual(findLeaks(taskLog, ['hunter2', 'chap-secret', 'unused']), [
+      'result.message',
+      'result.call.params.1.device_config.chappassword',
+    ])
+  })
+
+  it('checks keys too', () => {
+    assert.deepEqual(findLeaks({ other_config: { 'hunter2-key': 'x' } }, ['hunter2']), ['other_config.hunter2-key'])
+  })
+
+  it('ignores empty secrets, which would match everything', () => {
+    assert.deepEqual(findLeaks({ a: 'b' }, ['', undefined]), [])
+  })
+
+  it('finds nothing in redacted data', () => {
+    const server = { host: '10.0.0.1', username: 'root', password: 'hunter2' }
+
+    assert.deepEqual(findLeaks(redact(server), ['hunter2']), [])
   })
 })
