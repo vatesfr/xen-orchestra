@@ -48,6 +48,8 @@
 - [REST API] Expose `POST /rest/v0/backup-archives/:id/actions/health_check` to check that a backup archive restores and boots on a given SR (requires the `health-check` privilege on the archive and `import:vm` on the SR) (PR [#10985](https://github.com/vatesfr/xen-orchestra/pull/10985))
 - [REST API] Update the name, address and VM of a proxy: `PATCH /rest/v0/proxies/:id`. Only the name can be changed by non-admin users (PR [#10887](https://github.com/vatesfr/xen-orchestra/pull/10887))
 - [XO6/Groups] Add a groups list in the user management page (PR [#10272](https://github.com/vatesfr/xen-orchestra/pull/10272))
+- [XO6/Groups] Select a group in the list to see its details and the users it contains in a side panel (PR [#10291](https://github.com/vatesfr/xen-orchestra/pull/10291))
+- [XO6/Users] The groups listed in a user's side panel now open that group in XO 6, instead of linking to the XO 5 settings page (PR [#10291](https://github.com/vatesfr/xen-orchestra/pull/10291))
 
 ### Bug fixes
 
