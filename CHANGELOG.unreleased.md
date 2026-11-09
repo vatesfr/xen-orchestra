@@ -30,6 +30,8 @@
 - [XOA] Configure, edit and remove the proxy of the appliance from the XOA page (PR [#10931](https://github.com/vatesfr/xen-orchestra/pull/10931))
 - [REST API] `GET /rest/v0/gui-routes` returns `xo6AllowNonAdminUsers`, read from the new `allowNonAdminUsers` option in the `[xo6]` section of the xo-server configuration (PR [#11082](https://github.com/vatesfr/xen-orchestra/pull/11082))
 - [XO6/Groups] Add a groups list in the user management page (PR [#10272](https://github.com/vatesfr/xen-orchestra/pull/10272))
+- [XO6/Groups] Select a group in the list to see its details and the users it contains in a side panel (PR [#10291](https://github.com/vatesfr/xen-orchestra/pull/10291))
+- [XO6/Users] The groups listed in a user's side panel now open that group in XO 6, instead of linking to the XO 5 settings page (PR [#10291](https://github.com/vatesfr/xen-orchestra/pull/10291))
 
 ### Bug fixes
 
