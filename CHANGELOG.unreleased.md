@@ -17,6 +17,7 @@
 > Users must be able to say: "I had this issue, happy to know it's fixed"
 
 - [Backup reports] Aborted or interrupted VMs are no longer counted as failed (PR [#10875](https://github.com/vatesfr/xen-orchestra/pull/10875))
+- [Backup] Correctly cleanup the snapshot of a diskless VM with a CDROM (PR [#19782](https://github.com/vatesfr/xen-orchestra/pull/19782))
 
 ### Packages to release
 
