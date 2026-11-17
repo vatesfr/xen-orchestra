@@ -227,7 +227,9 @@ async function createExpressApp(config) {
 
   // Registers the body-parser middleware, necessary for Passport to
   // access the username and password from the sign in form.
-  app.use(bodyParser.urlencoded({ extended: false }))
+  const signInBodyParser = bodyParser.urlencoded({ extended: false })
+  app.use('/signin', signInBodyParser)
+  app.use('/signin-otp', signInBodyParser)
 
   // Registers Passport's middlewares.
   app.use(passport.initialize())
