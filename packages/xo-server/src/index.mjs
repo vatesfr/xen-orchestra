@@ -170,6 +170,13 @@ const DEFAULT_HELMET_CONFIG = {
 // `/v5/netdata` self-proxies to `/netdata` (see config.toml)
 const CSP_EXEMPT_PREFIXES = ['/v5/netdata', '/netdata']
 
+function cookieConfig(cookieCfg) {
+  return {
+    sameSite: 'lax',
+    ...cookieCfg,
+  }
+}
+
 async function createExpressApp(config) {
   const app = createExpress()
 
@@ -337,7 +344,7 @@ async function setUpPassport(express, xo, { authentication: authCfg, http: { coo
     if (clientId === undefined) {
       clientId = Math.random().toString(36).slice(2)
       res.cookie('clientId', clientId, {
-        ...cookieCfg,
+        ...cookieConfig(cookieCfg),
 
         // no reason for this entry to ever expire, can be set to a long duration
         maxAge: TEN_YEARS,
@@ -359,7 +366,7 @@ async function setUpPassport(express, xo, { authentication: authCfg, http: { coo
   }
   const saveToken = async (token, req, res, next) => {
     res.cookie('token', token.id, {
-      ...cookieCfg,
+      ...cookieConfig(cookieCfg),
 
       // a session (non-permanent) cookie must not have an expiration date
       // because it must not survive browser restart
