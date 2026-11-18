@@ -60,7 +60,7 @@ import { computed, ref, useAttrs } from 'vue'
 
 export type InputAccent = (typeof INPUT_WRAPPER_ACCENTS)[number]
 
-export type InputType = 'text' | 'number' | 'password' | 'search'
+export type InputType = 'text' | 'number' | 'password' | 'search' | 'date'
 
 defineOptions({
   inheritAttrs: false,
