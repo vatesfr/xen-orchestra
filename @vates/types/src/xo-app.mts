@@ -729,7 +729,7 @@ export type XoApp = EventEmitter & {
       name?: string
       password?: string
       permission?: string
-      preferences?: Record<string, string>
+      preferences?: Record<string, unknown>
       username?: string
     }
   ): Promise<void>
@@ -775,4 +775,5 @@ export type XoApp = EventEmitter & {
     licenseId: string
     data?: Record<string, string>
   }): Promise<License>
+  verifyUserOtp(userId: XoUser['id'], otp: string): Promise<boolean>
 }
