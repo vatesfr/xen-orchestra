@@ -204,7 +204,7 @@ With `force`, this action reboots the proxy VM without checking any privilege on
 
 | Resource        | Available actions                                                                                                                                                 |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `user`          | `read`, `create`, `delete`, `update:firstname`, `update:lastname`, `update:name`, `update:password`, `update:permission`, `update:preferences`, `update:username` |
+| `user`          | `read`, `create`, `delete`, `update:firstname`, `update:lastname`, `update:name`, `update:otp`, `update:password`, `update:permission`, `update:preferences`, `update:username` |
 | `group`         | `read`, `create`, `delete`, `update:name`, `update:users`                                                                                                         |
 | `acl-role`      | `read`, `create`, `delete`, `update:name`, `update:description`, `update:users`, `update:groups`                                                                  |
 | `acl-privilege` | `read`, `create`, `delete`, `update:action`, `update:effect`, `update:resource`, `update:selector`                                                                |
