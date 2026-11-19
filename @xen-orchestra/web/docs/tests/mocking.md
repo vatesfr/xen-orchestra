@@ -92,7 +92,7 @@ A job a single test file mocks needs no shared module: `createJobStub(useXJob)` 
 
 `mock-xo-routes.ts` stands for `useXoRoutes`, the XO 5 routes the app fetches: an XO 5 link reads `https://xo5.example.com/#<path>`.
 
-`mock-xo-user.ts` stands for `useXoUserResource`: `userResourceMock.user` is the user it fetches (`undefined` after a reset). It fetches no user while its `isEnabled` option is false.
+`mock-xo-user.ts` stands for `useXoUserResource`: `userResourceMock.user` is the user it fetches (`undefined` after a reset), and `userResourceMock.forceReload` the spy to read the reloads a caller asked for. It fetches no user while its `isEnabled` option is false.
 
 `mock-xo-current-user.ts` stands for `useXoCurrentUser` and `useXoCurrentUserPrivilegeCollection`, which the real `useCurrentUserPrivileges` reads. Every job checks the privileges of the current user, so `src/test/setup.ts` mocks both for every test file and resets the mock before each test: an admin is logged in unless a test says otherwise, and a test file only imports `currentUserMock`. `currentUserMock.currentUser` is who is logged in (`undefined` while not loaded), `currentUserMock.setAdmin(isAdmin)` logs in an admin or a non-admin user, `currentUserMock.logInUser(privileges?)` a non-admin user with those privileges only, and `currentUserMock.privileges` / `currentUserMock.arePrivilegesReady` (none and true after a reset) are the privileges of a non-admin user.
 

@@ -1,3 +1,4 @@
+import type { SshKey } from '@/modules/account/types/ssh-key.type.ts'
 import type { XoUser } from '@vates/types'
 
 /**
@@ -13,4 +14,8 @@ export function createUser(overrides: Partial<XoUser> = {}): XoUser {
     preferences: {},
     ...overrides,
   }
+}
+
+export function createUserWithSshKeys(sshKeys: SshKey[], overrides: Partial<XoUser> = {}): XoUser {
+  return createUser({ preferences: { sshKeys } as unknown as XoUser['preferences'], ...overrides })
 }
