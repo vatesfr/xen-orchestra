@@ -225,7 +225,7 @@ export default class {
     }
 
     const newPreferences = { ...user.preferences }
-    forEach(preferences, (value, name) => {
+    forEach(Obfuscate.merge(preferences, user.preferences), (value, name) => {
       if (value == null) {
         delete newPreferences[name]
       } else {
