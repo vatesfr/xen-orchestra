@@ -5,6 +5,8 @@
 
 ### Security
 
+- [REST API] The OTP secret and the XenServer API key (`xsCredentials`) of users are no longer returned by the REST API (PR [#10848](https://github.com/vatesfr/xen-orchestra/pull/10848))
+
 ### Enhancements
 
 > Users must be able to say: "Nice enhancement, I'm eager to test it"
@@ -41,8 +43,10 @@
 <!--packages-start-->
 
 - @vates/task minor
+- @vates/types patch
 - @xen-orchestra/acl minor
 - @xen-orchestra/backups minor
+- @xen-orchestra/rest-api patch
 - @xen-orchestra/vmware-explorer patch
 - @xen-orchestra/web minor
 - @xen-orchestra/web-core minor
