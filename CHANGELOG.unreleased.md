@@ -38,10 +38,10 @@
 <!--packages-start-->
 
 - @vates/task minor
+- @xen-orchestra/acl minor
 - @xen-orchestra/backups minor
 - @xen-orchestra/web minor
 - @xen-orchestra/xapi minor
-- complex-matcher minor
 - xo-server minor
 - xo-server-backup-reports minor
 - xo-server-sdn-controller patch
