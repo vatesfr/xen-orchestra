@@ -32,6 +32,8 @@
 - [REST API] Change a password with `POST /users/{id}/actions/change_password`: your own password requires the old one, and all the other sessions and API tokens of the user are revoked (PR [#10979](https://github.com/vatesfr/xen-orchestra/pull/10979))
 - [REST API] **Breaking:** `PATCH /users/{id}` no longer accepts `password`, use `POST /users/{id}/actions/change_password` instead (PR [#10979](https://github.com/vatesfr/xen-orchestra/pull/10979))
 - [REST API] Enable and disable OTP for a user with `POST /rest/v0/users/:id/actions/enable_otp` and `POST /rest/v0/users/:id/actions/disable_otp` (PR [#10848](https://github.com/vatesfr/xen-orchestra/pull/10848))
+- [Backups] The cleanup of an aborted backup job running in the xo-server process (removal of old snapshots, clean of the backup repository, merges) can itself be stopped with `skipCleanup` (`POST /rest/v0/tasks/:id/actions/abort` with `{ "skipCleanup": true }`): what is left is cleaned by the next run (PR [#10918](https://github.com/vatesfr/xen-orchestra/pull/10918))
+- [@vates/task] `task.abortCleanup()` stops the cleanup subtasks of a task, which follow `Task.cleanupSignal` (PR [#10918](https://github.com/vatesfr/xen-orchestra/pull/10918))
 
 ### Bug fixes
 
@@ -78,6 +80,7 @@
 - @xen-orchestra/disk-cli minor
 - @xen-orchestra/disk-transform minor
 - @xen-orchestra/fs minor
+- @xen-orchestra/mixins minor
 - @xen-orchestra/qa-test minor
 - @xen-orchestra/rest-api minor
 - @xen-orchestra/vmware-explorer patch
