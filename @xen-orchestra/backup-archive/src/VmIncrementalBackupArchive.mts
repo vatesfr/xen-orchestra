@@ -133,7 +133,11 @@ export class VmIncrementalBackupArchive implements VmBackupInterface {
    * size is set to the stream size of the merged disks, which the backup usage falls back to.
    * Actual disk merge/deletion is handled by RemoteDiskLineage.
    */
-  async clean({ remove = this.opts.remove ?? false, mergedDisks }: ArchiveCleanOptions = {}): Promise<CleanResult> {
+  async clean({
+    remove = this.opts.remove ?? false,
+    mergedDisks,
+    hasMergeLeft,
+  }: ArchiveCleanOptions = {}): Promise<CleanResult> {
     if (!this.#isChecked) {
       await this.check()
     }
@@ -155,7 +159,8 @@ export class VmIncrementalBackupArchive implements VmBackupInterface {
 
     const changedFiles: string[] = []
     const updates: Record<string, MergedDisk> = {}
-    if (mergedDisks !== undefined) {
+    // wait until none of the disks has a merge left: the next clean updates the metadata then
+    if (mergedDisks !== undefined && !this.diskPaths.some(diskPath => hasMergeLeft?.(diskPath))) {
       for (const [vdiRef, relPath] of Object.entries(this.metadata.vhds ?? {})) {
         const vhdPath = normalize(resolveFromFile(this.metadataPath, relPath))
         const mergedDisk = mergedDisks.get(vhdPath)
