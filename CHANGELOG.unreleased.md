@@ -5,6 +5,8 @@
 
 ### Security
 
+- [Auth/LDAP] Prevent signing in with an empty or null password on directories that accept unauthenticated binds (e.g. Active Directory)
+
 ### Enhancements
 
 > Users must be able to say: "Nice enhancement, I'm eager to test it"
@@ -41,5 +43,6 @@
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi minor
 - xo-server patch
+- xo-server-auth-ldap patch
 
 <!--packages-end-->
