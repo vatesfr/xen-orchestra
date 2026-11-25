@@ -56,6 +56,7 @@ const sections = computed<AdminMenuSection[]>(() => [
       },
       { label: t('archives'), href: buildXo5Route('/backup/restore'), to: undefined },
       { label: t('logs'), href: undefined, to: { name: '/admin/backup-and-replication/logs' } },
+      { label: t('proxies'), href: undefined, to: { name: '/admin/backup-and-replication/proxies' } },
     ],
   },
   {
