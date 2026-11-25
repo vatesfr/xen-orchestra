@@ -467,6 +467,8 @@ export type XoApp = EventEmitter & {
     opts?: { bypassAuthorization?: boolean; fromGroup?: boolean; fromUser?: boolean }
   ): Promise<XoAclRole[]>
   getAllGroups(): Promise<XoGroup[]>
+  /** Also destroys the VM of the proxy, if any */
+  destroyProxy(id: XoProxy['id']): Promise<void>
   getAllProxies(): Promise<XoProxy[]>
   getAllJobs<T extends AnyXoJob['type']>(type: T): Promise<Extract<AnyXoJob, { type: T }>[]>
   getAllJobs(type?: string): Promise<AnyXoJob[]>

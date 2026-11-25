@@ -67,3 +67,21 @@ for (const [method, xoAppMethod, xoAppResult, expected] of [
     })
   })
 }
+
+describe('ProxyController.deleteProxy', () => {
+  it('forwards the id to destroyProxy', async () => {
+    const calls: unknown[] = []
+    const restApi = {
+      xoApp: {
+        destroyProxy: async (id: string) => {
+          calls.push(['destroyProxy', id])
+        },
+      },
+    } as unknown as RestApi
+    const controller = new ProxyController(restApi)
+
+    await controller.deleteProxy(proxyId)
+
+    assert.deepEqual(calls, [['destroyProxy', proxyId]])
+  })
+})
