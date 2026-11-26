@@ -9,6 +9,7 @@
       :checked
       :disabled="isDisabled"
       :icon
+      :selected
       class="typo-body-bold-small"
       @click="handleClick()"
       @pointermove="(event: PointerEvent) => handlePointerMove(event)"
@@ -66,6 +67,7 @@ const {
   disabled?: boolean
   busy?: boolean
   checked?: boolean
+  selected?: boolean
   accent: MenuItemAccent
 }>()
 

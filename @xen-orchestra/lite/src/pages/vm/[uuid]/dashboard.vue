@@ -6,16 +6,7 @@
     <div class="vm-dashboard-view" :class="{ mobile: uiStore.isSmall }">
       <VmDashboardQuickInfo class="quick-info" :vm />
       <div v-if="data.stats === undefined" class="offline-hero-container">
-        <VtsStateHero format="page" type="offline" size="large" horizontal>
-          <span>
-            {{ t('all-quiet-launchpad') }}
-          </span>
-          <span class="title typo-h1">{{ t('vm-shutdown') }}</span>
-          <div class="description typo-body-bold">
-            <span>{{ t('vm-off') }}</span>
-            <span>{{ t('start-vm') }}</span>
-          </div>
-        </VtsStateHero>
+        <VtsObjectOffHero type="vm" />
       </div>
       <template v-else>
         <VmDashboardCpuUsageChart class="cpu-usage-chart" :data :error="!!lastError" :loading="isFetching" />
@@ -38,6 +29,7 @@ import { GRANULARITY } from '@/libs/xapi-stats.ts'
 import type { XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
 import { usePageTitleStore } from '@/stores/page-title.store.ts'
 import { useVmStore } from '@/stores/xen-api/vm.store.ts'
+import VtsObjectOffHero from '@core/components/object-off-hero/VtsObjectOffHero.vue'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import { useUiStore } from '@core/stores/ui.store.ts'
 import { computed, onUnmounted, watchEffect } from 'vue'
@@ -120,17 +112,6 @@ onUnmounted(() => setRegisteredVm(undefined))
 
   .vdi-usage-chart {
     grid-area: vdi-usage-chart;
-  }
-
-  .title {
-    color: var(--color-neutral-txt-primary);
-  }
-
-  .description {
-    display: flex;
-    flex-direction: column;
-    gap: 1.4rem;
-    color: var(--color-neutral-txt-secondary);
   }
 
   &.mobile {

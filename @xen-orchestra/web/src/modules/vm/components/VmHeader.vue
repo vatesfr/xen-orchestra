@@ -32,11 +32,11 @@
         {{ t('backups') }}
       </UiTabItem>
     </RouterLink>
-    <UiTabItem>
-      <UiLink :href="xo5VmStatsHref" size="medium">
+    <RouterLink v-slot="{ isActive, href }" :to="{ name: '/vm/[id]/stats', params: { id: vm.id } }" custom>
+      <UiTabItem :active="isActive" :href tag="a">
         {{ t('stats') }}
-      </UiLink>
-    </UiTabItem>
+      </UiTabItem>
+    </RouterLink>
     <RouterLink v-slot="{ isActive, href }" :to="{ name: '/vm/[id]/system', params: { id: vm.id } }" custom>
       <UiTabItem :active="isActive" :href tag="a">
         {{ t('system') }}
@@ -67,14 +67,12 @@
 
 <script lang="ts" setup>
 import VmHeaderActions from '@/modules/vm/components/actions/VmHeaderActions.vue'
-import { useXo5VmRoute } from '@/modules/vm/composables/xo-vm-route-xo5.composable.ts'
 import { useXoVmUtils } from '@/modules/vm/composables/xo-vm-utils.composable.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { getVmIcon } from '@/modules/vm/utils/xo-vm.util.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import TabList from '@core/components/tab-list/TabList.vue'
 import UiHeadBar from '@core/components/ui/head-bar/UiHeadBar.vue'
-import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiLoader from '@core/components/ui/loader/UiLoader.vue'
 import UiTabItem from '@core/components/ui/tab-item/UiTabItem.vue'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
@@ -84,8 +82,6 @@ import { useI18n } from 'vue-i18n'
 const { vm } = defineProps<{ vm: FrontXoVm }>()
 
 const { t } = useI18n()
-
-const { xo5VmStatsHref } = useXo5VmRoute(() => vm)
 
 const { hasPendingOperation, currentOperation, iconTooltip } = useXoVmUtils(() => vm)
 
