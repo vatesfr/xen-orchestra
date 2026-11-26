@@ -75,21 +75,13 @@ it('points every in-app tab at the page of that VM', async () => {
     '/vm/vm-42/dashboard',
     '/vm/vm-42/console',
     '/vm/vm-42/backups',
+    '/vm/vm-42/stats',
     '/vm/vm-42/system',
     '/vm/vm-42/networks',
     '/vm/vm-42/vdis',
     '/vm/vm-42/snapshots',
     '/vm/vm-42/tasks',
   ])
-})
-
-it('sends the stats tab to XO 5 rather than to an in-app page', async () => {
-  const wrapper = await mountHeader()
-
-  const statsTab = findTabs(wrapper).find(tab => tab.text() === t('stats'))!
-
-  expect(statsTab.element.tagName).not.toBe('A')
-  expect(statsTab.get('a').attributes('href')).toBe('https://xo5.example.com/#/vms/vm-42/stats')
 })
 
 it('marks the tab of the current route as the active one', async () => {
