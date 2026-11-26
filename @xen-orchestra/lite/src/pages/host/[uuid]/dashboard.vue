@@ -6,16 +6,7 @@
     <div class="host-dashboard-view" :class="{ mobile: uiStore.isSmall }">
       <HostDashboardQuickInfo class="quick-info" :host />
       <div v-if="data.stats === undefined" class="offline-hero-container">
-        <VtsStateHero format="page" type="offline" size="large" horizontal>
-          <span>
-            {{ t('engines-off') }}
-          </span>
-          <span class="title typo-h1">{{ t('host-off') }}</span>
-          <div class="description typo-body-bold">
-            <span>{{ t('host-currently-shutdown') }}</span>
-            <span>{{ t('start-host') }}</span>
-          </div>
-        </VtsStateHero>
+        <VtsObjectOffHero type="host" />
       </div>
       <template v-else>
         <HostDashboardVmsStatus class="vms-status" :host />
@@ -44,6 +35,7 @@ import { GRANULARITY } from '@/libs/xapi-stats.ts'
 import type { XenApiHost } from '@/libs/xen-api/xen-api.types.ts'
 import { usePageTitleStore } from '@/stores/page-title.store.ts'
 import { useHostStore } from '@/stores/xen-api/host.store.ts'
+import VtsObjectOffHero from '@core/components/object-off-hero/VtsObjectOffHero.vue'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import { useUiStore } from '@core/stores/ui.store.ts'
 import { computed, onUnmounted, watchEffect } from 'vue'
@@ -139,17 +131,6 @@ onUnmounted(() => setRegisteredHost(undefined))
 
   .load-average-chart {
     grid-area: load-average-chart;
-  }
-
-  .title {
-    color: var(--color-neutral-txt-primary);
-  }
-
-  .description {
-    display: flex;
-    flex-direction: column;
-    gap: 1.4rem;
-    color: var(--color-neutral-txt-secondary);
   }
 
   &.mobile {
