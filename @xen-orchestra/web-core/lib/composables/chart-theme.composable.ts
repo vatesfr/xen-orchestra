@@ -1,7 +1,10 @@
 import { useUiStore } from '@core/stores/ui.store.ts'
 import { storeToRefs, type Pinia } from 'pinia'
-import { computed, provide, ref, watch } from 'vue'
+import { computed, type ComputedRef, type InjectionKey, provide, ref, watch } from 'vue'
 import { THEME_KEY } from 'vue-echarts'
+
+// The colours of the charts giving each series its own style, along with a line type (see `VtsLinearChart`)
+export const CHART_SERIES_COLORS_KEY: InjectionKey<ComputedRef<string[]>> = Symbol('chart-series-colors')
 
 export const useChartTheme = (pinia?: Pinia) => {
   const { colorMode } = storeToRefs(useUiStore(pinia))
@@ -14,11 +17,18 @@ export const useChartTheme = (pinia?: Pinia) => {
     splitLine: style.getPropertyValue('--color-neutral-border'),
     primary: style.getPropertyValue('--color-brand-data'),
     secondary: style.getPropertyValue('--color-warning-data'),
+    info: style.getPropertyValue('--color-info-data'),
+    success: style.getPropertyValue('--color-success-data'),
   })
 
   const colors = ref(getColors())
 
   watch(colorMode, () => (colors.value = getColors()), { flush: 'post' })
+
+  provide(
+    CHART_SERIES_COLORS_KEY,
+    computed(() => [colors.value.info, colors.value.secondary, colors.value.primary, colors.value.success])
+  )
 
   provide(
     THEME_KEY,

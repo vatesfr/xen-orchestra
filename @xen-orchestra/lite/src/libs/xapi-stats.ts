@@ -1,6 +1,7 @@
 import type XenApi from '@/libs/xen-api/xen-api.ts'
 import type { XenApiHost } from '@/libs/xen-api/xen-api.types.ts'
 import type { XapiHostStatsRaw, XapiVmStatsRaw } from '@vates/types'
+import type { XapiStatsGranularity } from '@vates/types/common'
 import { synchronized } from 'decorator-synchronized'
 // eslint-disable-next-line import/default -- https://github.com/json5/json5/issues/287
 import JSON5 from 'json5'
@@ -32,7 +33,7 @@ export enum GRANULARITY {
   Days = 'days',
 }
 
-export const RRD_STEP_FROM_STRING: { [key in GRANULARITY]: RRD_STEP } = {
+export const RRD_STEP_FROM_STRING: Record<XapiStatsGranularity, RRD_STEP> = {
   [GRANULARITY.Seconds]: RRD_STEP.Seconds,
   [GRANULARITY.Minutes]: RRD_STEP.Minutes,
   [GRANULARITY.Hours]: RRD_STEP.Hours,
@@ -416,7 +417,7 @@ export default class XapiStats {
     host: XenApiHost
     ignoreExpired?: boolean
     uuid: any
-    granularity: GRANULARITY
+    granularity: XapiStatsGranularity
   }) {
     const step = granularity === undefined ? RRD_STEP.Seconds : RRD_STEP_FROM_STRING[granularity]
     if (step === undefined) {

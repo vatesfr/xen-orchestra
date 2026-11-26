@@ -52,6 +52,7 @@ declare module 'vue-router/auto-routes' {
       | '/host/[uuid]/console'
       | '/host/[uuid]/dashboard'
       | '/host/[uuid]/network'
+      | '/host/[uuid]/stats'
       | '/host/[uuid]/storage'
       | '/host/[uuid]/system'
       | '/host/[uuid]/tasks'
@@ -74,6 +75,13 @@ declare module 'vue-router/auto-routes' {
     '/host/[uuid]/network': RouteRecordInfo<
       '/host/[uuid]/network',
       '/host/:uuid/network',
+      { uuid: ParamValue<true> },
+      { uuid: ParamValue<false> },
+      | never
+    >,
+    '/host/[uuid]/stats': RouteRecordInfo<
+      '/host/[uuid]/stats',
+      '/host/:uuid/stats',
       { uuid: ParamValue<true> },
       { uuid: ParamValue<false> },
       | never
@@ -586,6 +594,20 @@ declare module 'vue-router/auto-routes' {
     '/story/web-core/state-hero/vts-state-hero': RouteRecordInfo<
       '/story/web-core/state-hero/vts-state-hero',
       '/story/web-core/state-hero/vts-state-hero',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/stats-charts/vts-stats-charts': RouteRecordInfo<
+      '/story/web-core/stats-charts/vts-stats-charts',
+      '/story/web-core/stats-charts/vts-stats-charts',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/stats-period-dropdown/vts-stats-period-dropdown': RouteRecordInfo<
+      '/story/web-core/stats-period-dropdown/vts-stats-period-dropdown',
+      '/story/web-core/stats-period-dropdown/vts-stats-period-dropdown',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -1349,6 +1371,7 @@ declare module 'vue-router/auto-routes' {
         | '/host/[uuid]/console'
         | '/host/[uuid]/dashboard'
         | '/host/[uuid]/network'
+        | '/host/[uuid]/stats'
         | '/host/[uuid]/storage'
         | '/host/[uuid]/system'
         | '/host/[uuid]/tasks'
@@ -1371,6 +1394,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/host/[uuid]/network.vue': {
       routes:
         | '/host/[uuid]/network'
+      views:
+        | never
+    }
+    'src/pages/host/[uuid]/stats.vue': {
+      routes:
+        | '/host/[uuid]/stats'
       views:
         | never
     }
@@ -1812,6 +1841,18 @@ declare module 'vue-router/auto-routes' {
     'src/stories/web-core/state-hero/vts-state-hero.story.vue': {
       routes:
         | '/story/web-core/state-hero/vts-state-hero'
+      views:
+        | never
+    }
+    'src/stories/web-core/stats-charts/vts-stats-charts.story.vue': {
+      routes:
+        | '/story/web-core/stats-charts/vts-stats-charts'
+      views:
+        | never
+    }
+    'src/stories/web-core/stats-period-dropdown/vts-stats-period-dropdown.story.vue': {
+      routes:
+        | '/story/web-core/stats-period-dropdown/vts-stats-period-dropdown'
       views:
         | never
     }

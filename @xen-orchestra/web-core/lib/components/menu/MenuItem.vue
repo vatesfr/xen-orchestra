@@ -8,6 +8,7 @@
       :busy="isBusy"
       :disabled="isDisabled"
       :icon
+      :selected
       class="typo-body-bold-small"
       @click="handleClick()"
       @pointermove="(event: PointerEvent) => handlePointerMove(event)"
@@ -59,6 +60,7 @@ const { onClick, disabled, busy } = defineProps<{
   onClick?: () => any
   disabled?: boolean
   busy?: boolean
+  selected?: boolean
   accent: MenuItemAccent
 }>()
 
