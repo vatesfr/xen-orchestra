@@ -5,9 +5,8 @@ import { createJobStub } from '@/test/create-job-result.ts'
 import { BONDED_NETWORK, INTERNAL_NETWORK, PHYSICAL_NETWORK, PRIVATE_NETWORK } from '@/test/create-network.ts'
 import { t } from '@/test/i18n.ts'
 import { deleteModalMock } from '@/test/mock-delete-modal.ts'
-import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
+import { findOpenedWith, mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { findCallArgs } from '@core-test/find-call-args.ts'
 
 // The job deletes the networks through the REST API
 const deleteJob = createJobStub(useXoNetworkDeleteJob)
@@ -24,7 +23,7 @@ beforeEach(() => {
 function getDeleteModalSubject(networks: FrontXoNetwork[]) {
   mountComposable(() => useNetworkDelete(networks)).wrapper.vm.deleteNetworks()
 
-  return findCallArgs(deleteModalMock.open)[0].props.subject
+  return findOpenedWith(deleteModalMock.open).props.subject
 }
 
 describe('deleteNetworks', () => {

@@ -8,14 +8,13 @@ import { fetchGet } from '@/shared/utils/fetch.util.ts'
 import { createJobStub, findJobArgs, findJobTarget } from '@/test/create-job-result.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { createServer } from '@/test/create-server.ts'
-import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
+import { findOpenedWith, mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 import type { ModelBinding } from '@core/packages/validated-form'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
-import { findCallArgs } from '@core-test/find-call-args.ts'
 import { flushPromises } from '@vue/test-utils'
 
 type NewHostDrawerOptions = {
@@ -74,7 +73,7 @@ function openDrawer() {
 
   result.addNewHost()
 
-  const props: NewHostDrawerProps = findCallArgs(drawer.open)[0].props
+  const props: NewHostDrawerProps = findOpenedWith(drawer.open).props
 
   return { result, drawer, props }
 }
@@ -99,7 +98,7 @@ describe('addNewHost', () => {
 
     result.addNewHost()
 
-    const reopenedProps: NewHostDrawerProps = findCallArgs(drawer.open)[0].props
+    const reopenedProps: NewHostDrawerProps = findOpenedWith(drawer.open).props
 
     expect(reopenedProps.hostInputBindings.modelValue).toBe('')
     expect(reopenedProps.usernameInputBindings.modelValue).toBe('')

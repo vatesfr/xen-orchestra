@@ -5,6 +5,7 @@ import { createPlugin, PLUGIN_CONFIGURATION } from '@/test/create-plugin.ts'
 import { t } from '@/test/i18n.ts'
 import { itExposesJobState } from '@/test/job-cases.ts'
 import { deleteModalMock } from '@/test/mock-delete-modal.ts'
+import { findOpenedWith } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 
 // The job deletes the configuration through the REST API
@@ -27,7 +28,7 @@ function mountDelete() {
 it('asks to confirm the deletion of the configuration of the plugin', () => {
   mountDelete().deleteConfiguration()
 
-  expect(deleteModalMock.open.mock.calls[0][0].props).toEqual({
+  expect(findOpenedWith(deleteModalMock.open).props).toEqual({
     subject: t('plugin:configuration-of', { name: 'transport-email' }),
     description: t('plugin:delete-configuration-info'),
     confirmLabel: t('action:delete-configuration'),

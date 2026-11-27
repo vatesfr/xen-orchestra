@@ -17,7 +17,7 @@ import {
 import { createVm } from '@/test/create-vm.ts'
 import { t } from '@/test/i18n.ts'
 import { createModalMock } from '@/test/mock-modal.ts'
-import { confirmOpenedModal } from '@/test/mock-overlay.ts'
+import { confirmOpenedModal, findOpenedWith } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { useActionModal } from '@core/composables/modals/use-action-modal.ts'
 import { VM_POWER_STATE } from '@vates/types'
@@ -135,7 +135,7 @@ describe('actions requiring a confirmation', () => {
   it.each(confirmedActions)('asks to confirm the $action of the only VM it targets', ({ name, action }) => {
     findActions([runningVm, haltedVm])[name].onClick()
 
-    expect(openModal.mock.calls[0][0].props).toStrictEqual({
+    expect(findOpenedWith(openModal).props).toStrictEqual({
       accent: 'info',
       action,
       object: 'vm',
@@ -149,7 +149,7 @@ describe('actions requiring a confirmation', () => {
   it.each(confirmedActions)('asks to type the number of VMs to $action when it targets several', ({ name }) => {
     findActions([runningVm, createVm({ id: 'vm-2' as FrontXoVm['id'] })])[name].onClick()
 
-    expect(openModal.mock.calls[0][0].props).toMatchObject({ vmCount: 2, confirmationText: t('n-vms', { n: 2 }) })
+    expect(findOpenedWith(openModal).props).toMatchObject({ vmCount: 2, confirmationText: t('n-vms', { n: 2 }) })
   })
 
   it.each(confirmedActions)('runs the $action in the background once confirmed', ({ name }) => {

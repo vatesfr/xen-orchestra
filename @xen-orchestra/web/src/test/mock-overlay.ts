@@ -10,6 +10,11 @@ type RecordedOverlay = Record<string, unknown> & { open: OverlayOpen }
 
 const overlays: RecordedOverlay[] = []
 
+// What an overlay or a modal was last opened with (its `props`, its `events`): the argument of its `open` spy
+export function findOpenedWith(open: OverlayOpen) {
+  return findCallArgs(open)[0]
+}
+
 /**
  * Runs the `onConfirm` event of the first of `modals` opened (overlays, or any modal mock with an `open` spy), given
  * when opening it or else declared with the modal.
@@ -17,9 +22,8 @@ const overlays: RecordedOverlay[] = []
 export function confirmOpenedModal(modals: { open: OverlayOpen; events?: OverlayEvents }[]) {
   const openedModal = modals.find(modal => modal.open.mock.calls.length > 0)
 
-  const openEvents: OverlayEvents | undefined = (
-    openedModal === undefined ? undefined : findCallArgs(openedModal.open)[0]
-  )?.events
+  const openEvents: OverlayEvents | undefined =
+    openedModal === undefined ? undefined : findOpenedWith(openedModal.open)?.events
 
   ;(openEvents?.onConfirm ?? openedModal?.events?.onConfirm)?.()
 }
