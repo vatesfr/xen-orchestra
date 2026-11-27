@@ -5,6 +5,14 @@ import { resetModuleSpies } from '@/test/spy-on-module.ts'
 // replaces exports with `mockModule` (same arguments as `vi.mock`); they are back to the real ones before each test.
 const { spyOnOriginal } = await vi.hoisted(() => import('@/test/spy-on-module.ts'))
 
+vi.mock(import('@/modules/appliance/composables/use-install-update.composable.ts'), spyOnOriginal)
+vi.mock(import('@/modules/appliance/composables/use-xoa-upgrade.composable.ts'), spyOnOriginal)
+vi.mock(import('@/modules/appliance/composables/use-xoa-vm.composable.ts'), spyOnOriginal)
+vi.mock(import('@/modules/appliance/jobs/xoa-snapshot.job.ts'), spyOnOriginal)
+vi.mock(import('@/modules/appliance/jobs/xoa-upgrade.job.ts'), spyOnOriginal)
+vi.mock(import('@/modules/appliance/remote-resources/use-xoa-appliance.ts'), spyOnOriginal)
+vi.mock(import('@/modules/appliance/remote-resources/use-xoa-packages.ts'), spyOnOriginal)
+vi.mock(import('@/modules/appliance/remote-resources/use-xoa-update-channel.ts'), spyOnOriginal)
 vi.mock(import('@/modules/backup-job/composables/use-backup-job-delete.composable.ts'), spyOnOriginal)
 vi.mock(import('@/modules/backup-job/composables/use-edit-backup-job.composable.ts'), spyOnOriginal)
 vi.mock(import('@/modules/backup-job/jobs/xo-backup-job-change-state.job.ts'), spyOnOriginal)
@@ -68,6 +76,7 @@ vi.mock(import('@/modules/snapshot/composables/xo-vm-snapshot-route-xo5.composab
 vi.mock(import('@/modules/storage-repository/composables/xo-sr-utils.composable.ts'), spyOnOriginal)
 vi.mock(import('@/modules/storage-repository/jobs/xo-sr-create.job.ts'), spyOnOriginal)
 vi.mock(import('@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'), spyOnOriginal)
+vi.mock(import('@/modules/task/composables/xo-running-task-count.composable.ts'), spyOnOriginal)
 vi.mock(import('@/modules/task/remote-resources/use-xo-task-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/traffic-rules/composables/use-new-traffic-rule.composable.ts'), spyOnOriginal)
 vi.mock(import('@/modules/traffic-rules/jobs/xo-traffic-rule-create.job.ts'), spyOnOriginal)
