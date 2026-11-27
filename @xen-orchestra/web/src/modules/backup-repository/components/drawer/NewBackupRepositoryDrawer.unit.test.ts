@@ -2,13 +2,16 @@ import NewBackupRepositoryDrawer from '@/modules/backup-repository/components/dr
 import BackupRepositoryDetailsStep from '@/modules/backup-repository/components/form/steps/BackupRepositoryDetailsStep.vue'
 import BackupRepositoryGeneralStep from '@/modules/backup-repository/components/form/steps/BackupRepositoryGeneralStep.vue'
 import NewBackupRepositoryReviewStep from '@/modules/backup-repository/components/form/steps/NewBackupRepositoryReviewStep.vue'
-import { findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
-import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
+import { mountSettled } from '@/test/mount-with-props.ts'
+import { itCancelsFromCancelButton, itConfirmsOnceSubmitted, itGoesBackToStep, itShowsStep } from '@core-test/drawer.ts'
+import { fillField, getInputWrapper } from '@core-test/find-input-labels.ts'
+import { findShownComponentNames } from '@core-test/find-shown-components.ts'
 import { getButton } from '@core-test/get-button.ts'
 import { chooseSelectOption } from '@core-test/select.ts'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { submitForm } from '@core-test/submit-form.ts'
+import type { VueWrapper } from '@vue/test-utils'
 
 mockXoProxyCollection()
 
@@ -22,51 +25,32 @@ const STEPS = {
   review: NewBackupRepositoryReviewStep,
 }
 
-async function mountDrawer() {
-  const wrapper = mount(NewBackupRepositoryDrawer, { global: createGlobalTestConfig(), attachTo: document.body })
-  await flushPromises()
-
-  return wrapper
+function mountDrawer() {
+  return mountSettled(NewBackupRepositoryDrawer, {}, { attachTo: document.body })
 }
 
 function findRenderedSteps(wrapper: VueWrapper) {
-  return (Object.keys(STEPS) as (keyof typeof STEPS)[]).filter(step => wrapper.findComponent(STEPS[step]).exists())
-}
-
-function getField(wrapper: VueWrapper, label: string) {
-  const field = wrapper.findAll('.vts-input-wrapper').find(field => field.get('.ui-label').text().includes(label))
-
-  if (field === undefined) {
-    throw new Error(`No field labelled "${label}"`)
-  }
-
-  return field
-}
-
-async function fill(wrapper: VueWrapper, label: string, value: string) {
-  await getField(wrapper, label).get('input').setValue(value)
-}
-
-async function clickButton(wrapper: VueWrapper, label: string) {
-  await getButton(wrapper, label).trigger('click')
-  await flushPromises()
+  return findShownComponentNames(wrapper, STEPS)
 }
 
 async function mountDrawerAtDetailsStep() {
   const wrapper = await mountDrawer()
-  await fill(wrapper, t('name'), 'My repository')
-  await chooseSelectOption(wrapper, t('nfs'), { container: getField(wrapper, t('type')) })
-  await chooseSelectOption(wrapper, t('vhd-file'), { container: getField(wrapper, t('backup-format')), detailed: true })
-  await submitDrawer(wrapper)
+  await fillField(wrapper, t('name'), 'My repository')
+  await chooseSelectOption(wrapper, t('nfs'), { container: getInputWrapper(wrapper, t('type')) })
+  await chooseSelectOption(wrapper, t('vhd-file'), {
+    container: getInputWrapper(wrapper, t('backup-format')),
+    detailed: true,
+  })
+  await submitForm(wrapper)
 
   return wrapper
 }
 
 async function mountDrawerAtReviewStep() {
   const wrapper = await mountDrawerAtDetailsStep()
-  await fill(wrapper, t('host-or-ip-address'), '192.168.1.10')
-  await fill(wrapper, t('path-on-share'), '/exports/backups')
-  await submitDrawer(wrapper)
+  await fillField(wrapper, t('host-or-ip-address'), '192.168.1.10')
+  await fillField(wrapper, t('path-on-share'), '/exports/backups')
+  await submitForm(wrapper)
 
   return wrapper
 }
@@ -77,66 +61,42 @@ it.each([
 ] as const)('stays on the %s step when it is submitted while invalid', async (step, mountDrawerAtStep) => {
   const wrapper = await mountDrawerAtStep()
 
-  await submitDrawer(wrapper)
+  await submitForm(wrapper)
 
   expect(findRenderedSteps(wrapper)).toEqual([step])
 })
 
 describe('general step', () => {
-  it('is the first step, offering to cancel or to continue', async () => {
-    const wrapper = await mountDrawer()
-
-    expect(findRenderedSteps(wrapper)).toEqual(['general'])
-    expect(findDrawerButtonLabels(wrapper)).toEqual([t('cancel'), t('action:continue')])
+  itShowsStep('is the first step, offering to cancel or to continue', mountDrawer, findRenderedSteps, {
+    step: ['general'],
+    buttons: [t('cancel'), t('action:continue')],
   })
 
-  it('cancels from the cancel button', async () => {
-    const wrapper = await mountDrawer()
-
-    await clickButton(wrapper, t('cancel'))
-
-    expect(wrapper.emitted('cancel')).toHaveLength(1)
-  })
+  itCancelsFromCancelButton(mountDrawer)
 })
 
 describe('details step', () => {
-  it('follows a valid general step, offering to go back or to continue', async () => {
-    const wrapper = await mountDrawerAtDetailsStep()
+  itShowsStep(
+    'follows a valid general step, offering to go back or to continue',
+    mountDrawerAtDetailsStep,
+    findRenderedSteps,
+    { step: ['details'], buttons: [t('action:back'), t('action:continue')] }
+  )
 
-    expect(findRenderedSteps(wrapper)).toEqual(['details'])
-    expect(findDrawerButtonLabels(wrapper)).toEqual([t('action:back'), t('action:continue')])
-  })
-
-  it('goes back to the general step, without cancelling', async () => {
-    const wrapper = await mountDrawerAtDetailsStep()
-
-    await clickButton(wrapper, t('action:back'))
-
-    expect(findRenderedSteps(wrapper)).toEqual(['general'])
-    expect(wrapper.emitted('cancel')).toBeUndefined()
-  })
+  itGoesBackToStep('goes back to the general step, without cancelling', mountDrawerAtDetailsStep, findRenderedSteps, [
+    'general',
+  ])
 })
 
 describe('review step', () => {
-  it('follows valid details, offering to go back or to create', async () => {
-    const wrapper = await mountDrawerAtReviewStep()
-
-    expect(findRenderedSteps(wrapper)).toEqual(['review'])
-    expect(findDrawerButtonLabels(wrapper)).toEqual([t('action:back'), t('action:create')])
+  itShowsStep('follows valid details, offering to go back or to create', mountDrawerAtReviewStep, findRenderedSteps, {
+    step: ['review'],
+    buttons: [t('action:back'), t('action:create')],
   })
 
-  it('does not confirm before it is submitted', async () => {
-    const wrapper = await mountDrawerAtReviewStep()
-
-    expect(wrapper.emitted('confirm')).toBeUndefined()
-  })
-
-  it('confirms with the repository to create when it is submitted', async () => {
-    const wrapper = await mountDrawerAtReviewStep()
-
-    await submitDrawer(wrapper)
-
-    expect(wrapper.emitted('confirm')).toEqual([[{ name: 'My repository', url: expect.any(String) }]])
+  itConfirmsOnceSubmitted('confirms with the repository to create when it is submitted', mountDrawerAtReviewStep, {
+    name: 'My repository',
+    url: expect.any(String),
   })
 
   it('goes back to the step a section asks to edit', async () => {

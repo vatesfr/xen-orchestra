@@ -5,12 +5,11 @@ import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-co
 import { createNetwork } from '@/test/create-network.ts'
 import { createPif } from '@/test/create-pif.ts'
 import { createPool, OTHER_POOL_ID } from '@/test/create-pool.ts'
-import { findAllGenericComponents } from '@/test/find-generic-components.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountWithSetup } from '@/test/mount-with-setup.ts'
 import { renderSelect } from '@core-test/mount-with-select.ts'
-import { findSelectOptionLabels, openSelect } from '@core-test/select.ts'
+import { findOptions, findSelectOptionLabels, openSelect } from '@core-test/select.ts'
 import { IP_CONFIGURATION_MODE } from '@vates/types'
 import { nextTick, type Ref, ref } from 'vue'
 
@@ -53,7 +52,7 @@ async function findOfferedPifIds(options: Partial<PifSelectOptions> = {}) {
   const { wrapper } = mountPifSelect(options)
   await openSelect(wrapper)
 
-  return findAllGenericComponents(wrapper, 'VtsOption').map(option => option.props('option').source.id)
+  return findOptions(wrapper).map(option => option.source.id)
 }
 
 describe('options', () => {
@@ -108,9 +107,10 @@ describe('options', () => {
 
     await openSelect(wrapper)
 
-    expect(
-      findAllGenericComponents(wrapper, 'VtsOption').map(option => option.props('option').properties.details)
-    ).toEqual(['eth0', t('pif-device-vlan', { device: 'eth0', vlan: 10 })])
+    expect(findOptions(wrapper).map(option => option.properties.details)).toEqual([
+      'eth0',
+      t('pif-device-vlan', { device: 'eth0', vlan: 10 }),
+    ])
   })
 })
 

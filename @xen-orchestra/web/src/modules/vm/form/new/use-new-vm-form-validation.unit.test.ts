@@ -1,5 +1,6 @@
 import { type NewVmUndersizedVdi, useNewVmFormValidation } from '@/modules/vm/form/new/use-new-vm-form-validation.ts'
 import type { Vdi, Vif, VmState } from '@/modules/vm/types/new-xo-vm.type.ts'
+import { requiredMessage } from '@/test/form-messages.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { createNewVmState, NEW_VM_ISO, NEW_VM_NETWORK, NEW_VM_SR } from '@/test/new-vm-fixtures.ts'
 import { type MaybeRefOrGetter, nextTick, reactive, ref } from 'vue'
@@ -81,7 +82,7 @@ describe('errorMessages', () => {
 
     await validation.validateStep('configuration')
 
-    expect(validation.errorMessages.name).toEqual({ content: validation.t('form:error:required'), accent: 'danger' })
+    expect(validation.errorMessages.name).toEqual(requiredMessage())
   })
 
   it('has no message for a valid field', async () => {

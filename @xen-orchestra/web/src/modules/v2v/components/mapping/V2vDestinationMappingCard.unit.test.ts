@@ -1,11 +1,11 @@
 import V2vDestinationMappingCard from '@/modules/v2v/components/mapping/V2vDestinationMappingCard.vue'
 import { DISKOR_POOL_NAME } from '@/test/create-pool.ts'
-import { findAllGenericComponents } from '@/test/find-generic-components.ts'
 import { findCardLabelledValues } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { describeV2vMappingCardLayout } from '@/test/v2v-mapping-card.ts'
 import { V2V_DISK_ROWS, V2V_NIC_ROWS, V2V_TARGET_OPTIONS } from '@/test/v2v-mapping-fixtures.ts'
+import { findAllGenericComponents } from '@core-test/find-generic-components.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
 function mountCard({ diskRows = V2V_DISK_ROWS, nicRows = V2V_NIC_ROWS, loading = false } = {}) {

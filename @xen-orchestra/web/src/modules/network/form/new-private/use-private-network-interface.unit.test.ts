@@ -6,11 +6,10 @@ import type { FrontXoPif } from '@/modules/pif/remote-resources/use-xo-pif-colle
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { createPif } from '@/test/create-pif.ts'
 import { createPool, OTHER_POOL_ID } from '@/test/create-pool.ts'
-import { findAllGenericComponents } from '@/test/find-generic-components.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountWithSetup } from '@/test/mount-with-setup.ts'
 import { renderSelect } from '@core-test/mount-with-select.ts'
-import { chooseSelectOption, findSelectOptionLabels, openSelect } from '@core-test/select.ts'
+import { chooseSelectOption, findOptions, findSelectOptionLabels, openSelect } from '@core-test/select.ts'
 import { h, nextTick, reactive, ref } from 'vue'
 
 mockXoCollections('pool', 'pif', 'network')
@@ -101,9 +100,7 @@ describe('pifSelectId', () => {
 
     await openSelect(wrapper.get('.pif'))
 
-    expect(findAllGenericComponents(wrapper, 'VtsOption').map(option => option.props('option').source.id)).toEqual([
-      VLAN_PIF.id,
-    ])
+    expect(findOptions(wrapper).map(option => option.source.id)).toEqual([VLAN_PIF.id])
   })
 
   it('sets the PIF of the interface by its id', async () => {

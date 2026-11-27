@@ -3,7 +3,6 @@ import V2vDiskMappingTable from '@/modules/v2v/components/mapping/V2vDiskMapping
 import V2vNicMappingTable from '@/modules/v2v/components/mapping/V2vNicMappingTable.vue'
 import V2vVmOptionsFields from '@/modules/v2v/components/mapping/V2vVmOptionsFields.vue'
 import type { V2vMigrationListVm } from '@/modules/v2v/types/v2v-migration-list.type.ts'
-import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
 import { findTitles } from '@/test/find-titles.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { HOLD_LOADING } from '@/test/hold-loading.ts'
@@ -33,6 +32,8 @@ import {
 } from '@/test/v2v-mapping-fixtures.ts'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
+import { findDrawerButtonLabels, itCancelsFromCancelButton } from '@core-test/drawer.ts'
+import { submitForm } from '@core-test/submit-form.ts'
 import type { XoV2vVm } from '@vates/types'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
@@ -170,18 +171,17 @@ it.each([
   const wrapper = await mountDrawer()
 
   change(wrapper)
-  await submitDrawer(wrapper)
+  await submitForm(wrapper)
 
   expect(wrapper.emitted('confirm')).toStrictEqual([[overrides]])
 })
 
-it.each([
-  ['from the cancel button', cancelDrawer],
-  ['once dismissed', (wrapper: VueWrapper) => wrapper.getComponent(UiDrawer).vm.$emit('dismiss')],
-])('cancels %s', async (_, cancel) => {
+itCancelsFromCancelButton(mountDrawer)
+
+it('cancels once dismissed', async () => {
   const wrapper = await mountDrawer()
 
-  await cancel(wrapper)
+  await wrapper.getComponent(UiDrawer).vm.$emit('dismiss')
 
   expect(wrapper.emitted('cancel')).toHaveLength(1)
   expect(wrapper.emitted('confirm')).toBeUndefined()

@@ -261,19 +261,14 @@ describe('details section', () => {
 })
 
 describe('edit', () => {
-  it('asks to edit the general step from the general section', async () => {
-    const { wrapper, generalSection } = await mountReviewStep()
+  it.each([
+    { step: 'general', section: 'generalSection' },
+    { step: 'details', section: 'detailsSection' },
+  ] as const)('asks to edit the $step step from the $step section', async ({ step, section }) => {
+    const { wrapper, [section]: sectionWrapper } = await mountReviewStep()
 
-    await getButton(generalSection, t('action:edit')).trigger('click')
+    await getButton(sectionWrapper, t('action:edit')).trigger('click')
 
-    expect(wrapper.emitted('edit')).toEqual([['general']])
-  })
-
-  it('asks to edit the details step from the details section', async () => {
-    const { wrapper, detailsSection } = await mountReviewStep()
-
-    await getButton(detailsSection, t('action:edit')).trigger('click')
-
-    expect(wrapper.emitted('edit')).toEqual([['details']])
+    expect(wrapper.emitted('edit')).toEqual([[step]])
   })
 })

@@ -12,6 +12,7 @@ import {
 import { mockBackupJobFormCollections, resetBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { findShownComponentNames } from '@core-test/find-shown-components.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref } from 'vue'
 
@@ -72,51 +73,36 @@ function mountTargetStep(dataSource: BackupJobDataSource, storageTargets: Backup
 }
 
 function findSections(wrapper: VueWrapper) {
-  return {
-    storageTargets: wrapper.findComponent(BackupJobFormCheckboxGroup).exists(),
-    backupRepository: wrapper.findComponent(BackupJobTargetBackupRepositorySection).exists(),
-    storageRepository: wrapper.findComponent(BackupJobTargetStorageRepositorySection).exists(),
-    healthCheck: wrapper.findComponent(BackupJobTargetHealthCheckSection).exists(),
-  }
+  return findShownComponentNames(wrapper, {
+    storageTargets: BackupJobFormCheckboxGroup,
+    backupRepository: BackupJobTargetBackupRepositorySection,
+    storageRepository: BackupJobTargetStorageRepositorySection,
+    healthCheck: BackupJobTargetHealthCheckSection,
+  })
 }
 
 it('lets a VM backup choose its storage targets', () => {
   const wrapper = mountTargetStep('vm')
 
-  expect(findSections(wrapper)).toEqual({
-    storageTargets: true,
-    backupRepository: false,
-    storageRepository: false,
-    healthCheck: true,
-  })
+  expect(findSections(wrapper)).toEqual(['storageTargets', 'healthCheck'])
   expect(wrapper.getComponent(BackupJobFormCheckboxGroup).get('.ui-label').text()).toBe(t('storage-target'))
 })
 
 it('shows a section for each storage target of a VM backup', () => {
-  expect(findSections(mountTargetStep('vm', ['backup-repository', 'storage-repository']))).toEqual({
-    storageTargets: true,
-    backupRepository: true,
-    storageRepository: true,
-    healthCheck: true,
-  })
+  expect(findSections(mountTargetStep('vm', ['backup-repository', 'storage-repository']))).toEqual([
+    'storageTargets',
+    'backupRepository',
+    'storageRepository',
+    'healthCheck',
+  ])
 })
 
 it('stores a mirror backup on backup repositories', () => {
-  expect(findSections(mountTargetStep('mirror'))).toEqual({
-    storageTargets: false,
-    backupRepository: true,
-    storageRepository: false,
-    healthCheck: true,
-  })
+  expect(findSections(mountTargetStep('mirror'))).toEqual(['backupRepository', 'healthCheck'])
 })
 
 it('stores a metadata backup on backup repositories, without health check', () => {
-  expect(findSections(mountTargetStep('metadata'))).toEqual({
-    storageTargets: false,
-    backupRepository: true,
-    storageRepository: false,
-    healthCheck: false,
-  })
+  expect(findSections(mountTargetStep('metadata'))).toEqual(['backupRepository'])
 })
 
 it('offers the retention strategy of a VM backup, with the strict GFS hierarchy', () => {

@@ -2,7 +2,7 @@ import V2vWizardStepActions from '@/modules/v2v/components/wizard/V2vWizardStepA
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import UiButton from '@core/components/ui/button/UiButton.vue'
-import { getButton } from '@core-test/get-button.ts'
+import { findButtonLabels, getButton } from '@core-test/get-button.ts'
 import { mount } from '@vue/test-utils'
 import { h } from 'vue'
 
@@ -18,7 +18,7 @@ function mountActions() {
 it('offers to go back, then the action of the step', () => {
   const wrapper = mountActions()
 
-  expect(wrapper.findAllComponents(UiButton).map(button => button.text())).toEqual([t('action:back'), NEXT_LABEL])
+  expect(findButtonLabels(wrapper)).toEqual([t('action:back'), NEXT_LABEL])
 })
 
 it('goes back', async () => {

@@ -32,7 +32,7 @@ import {
 import { V2V_EMPTY_LIST } from '@/test/v2v-wizard-fixtures.ts'
 import VtsContentSidePanel from '@core/components/layout/VtsContentSidePanel.vue'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
-import { getButton, getUiButton } from '@core-test/get-button.ts'
+import { clickButton, getUiButton } from '@core-test/get-button.ts'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 
 mockXoV2vVmRowsCollections()
@@ -291,8 +291,7 @@ describe('navigation', () => {
   it('goes back to the destination', async () => {
     const { wrapper, router } = await mountStep()
 
-    await getButton(wrapper, t('action:back')).trigger('click')
-    await flushPromises()
+    await clickButton(wrapper, t('action:back'))
 
     expect(findV2vRouteQuery(router).step).toBe('destination')
   })

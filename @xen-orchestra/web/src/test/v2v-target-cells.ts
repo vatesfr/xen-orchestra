@@ -1,8 +1,8 @@
 import V2vValueOrigin from '@/modules/v2v/components/mapping/V2vValueOrigin.vue'
 import type { V2vResolvedTarget, V2vTargetOption } from '@/modules/v2v/types/v2v-mapping.type.ts'
-import { getGenericComponent } from '@/test/find-generic-components.ts'
 import { findTableColumnCells } from '@/test/find-table-cells.ts'
 import { t } from '@/test/i18n.ts'
+import { getGenericComponent } from '@core-test/find-generic-components.ts'
 import { getButton } from '@core-test/get-button.ts'
 import type { VueWrapper } from '@vue/test-utils'
 

@@ -13,13 +13,13 @@ import {
   getHeadBarActions,
   getHeadBarIcon,
 } from '@/test/find-header.ts'
-import { findShownComponents } from '@/test/find-shown-components.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { benchmarkJobMock } from '@/test/mock-backup-repository-benchmark-job.ts'
 import { backupRepositoryForgetMock } from '@/test/mock-backup-repository-forget.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import { objectIcon } from '@core/icons'
+import { findShownComponents } from '@core-test/find-shown-components.ts'
 import { openMoreActions } from '@core-test/menu.ts'
 import { mount } from '@vue/test-utils'
 

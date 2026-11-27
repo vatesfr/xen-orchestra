@@ -4,9 +4,9 @@ import {
   SMB_DEFAULT_DOMAIN,
 } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
 import { createProxy, PROXY_ID } from '@/test/create-proxy.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { dangerMessage } from '@core-test/field-messages.ts'
 import { flushPromises } from '@vue/test-utils'
 import { type BackupRepositoryType, format as formatBackupRepositoryUrl } from 'xo-remote-parser'
 

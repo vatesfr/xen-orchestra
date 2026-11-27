@@ -4,7 +4,7 @@ import { useNewSrForm } from '@/modules/storage-repository/form/new/use-new-sr-f
 import type { NewSrType } from '@/modules/storage-repository/types/xo-sr-create.type.ts'
 import { createHost } from '@/test/create-host.ts'
 import { createPool, DISKOR_POOL_NAME, OTHER_POOL_ID, UNKNOWN_POOL_ID } from '@/test/create-pool.ts'
-import { dangerMessage, requiredMessage } from '@/test/form-messages.ts'
+import { requiredMessage } from '@/test/form-messages.ts'
 import { HOLD_LOADING } from '@/test/hold-loading.ts'
 import { t } from '@/test/i18n.ts'
 import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
@@ -12,10 +12,13 @@ import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { mountWithSetupResult } from '@/test/mount-with-setup.ts'
 import type { FormSelectId } from '@core/packages/form-select'
+import UiInput from '@core/components/ui/input/UiInput.vue'
+import { objectIcon } from '@core/icons'
 import { OVERLAY_ABORT_EVENT } from '@core/packages/overlay/symbols.ts'
 import { SR_ACCESS_MODE } from '@core/types/storage-repository.type.ts'
+import { dangerMessage, warningMessage } from '@core-test/field-messages.ts'
 import { renderSelect } from '@core-test/mount-with-select.ts'
-import { chooseSelectOption } from '@core-test/select.ts'
+import { chooseSelectOption, findOptions, openSelect } from '@core-test/select.ts'
 import { flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
@@ -44,7 +47,6 @@ function seedPools() {
 beforeEach(() => {
   xoCollectionsMock.reset()
   overlayMock.reset()
-  seedPools()
 })
 
 // The modal asking to erase the device of an ext or LVM SR: the form opens it on submit, closed with `event`
@@ -52,8 +54,19 @@ function answerEraseConfirm(event: 'onConfirm' | 'onCancel' | typeof OVERLAY_ABO
   overlayMock.getOverlay().open.mockResolvedValue({ event, payload: undefined })
 }
 
-// The Storage tab of a pool opens the drawer without host, the one of a host with that host
-function mountNewSrForm({ poolId = POOL.id, hostId }: { poolId?: FrontXoPool['id']; hostId?: FrontXoHost['id'] } = {}) {
+// The Storage tab of a pool opens the drawer without host, the one of a host with that host. `arePoolsLoading` mounts
+// it before the pools are loaded
+function mountNewSrForm({
+  poolId = POOL.id,
+  hostId,
+  arePoolsLoading = false,
+}: { poolId?: FrontXoPool['id']; hostId?: FrontXoHost['id']; arePoolsLoading?: boolean } = {}) {
+  if (arePoolsLoading) {
+    HOLD_LOADING.pools()
+  } else {
+    seedPools()
+  }
+
   const form = mountComposableWithI18n(() => useNewSrForm(poolId, hostId))
   answerEraseConfirm('onConfirm')
 
@@ -103,10 +116,12 @@ function fillSharedSr(form: UnwrappedNewSrForm) {
 // A select only reacts once rendered: renders the one of `getSelectId`
 function mountNewSrFormSelect(
   getSelectId: (form: ReturnType<typeof useNewSrForm>) => FormSelectId,
-  hostId?: FrontXoHost['id']
+  { poolId = POOL.id, hostId }: { poolId?: FrontXoPool['id']; hostId?: FrontXoHost['id'] } = {}
 ) {
+  seedPools()
+
   const { wrapper, result: form } = mountWithSetupResult(() => {
-    const form = useNewSrForm(POOL.id, hostId)
+    const form = useNewSrForm(poolId, hostId)
 
     return { result: form, render: () => renderSelect(getSelectId(form)) }
   })
@@ -191,8 +206,7 @@ describe('submit', () => {
   })
 
   it('selects the pool and its master once the pools are loaded', async () => {
-    HOLD_LOADING.pools()
-    const form = mountNewSrForm()
+    const form = mountNewSrForm({ arePoolsLoading: true })
 
     seedPools()
     await nextTick()
@@ -209,6 +223,14 @@ describe('submit', () => {
     expect(form.typeSelectBindings.error).toEqual(requiredMessage())
   })
 
+  it('requires the host when the one it was opened from is not on the pool', async () => {
+    const form = mountNewSrForm({ hostId: OTHER_MASTER.id })
+    await fillLocalSr(form)
+
+    expect(await form.submit()).toBeUndefined()
+    expect(form.hostSelectBindings.error).toEqual(dangerMessage(form.t('host-required')))
+  })
+
   it('requires the pool when the one it was opened from is unknown', async () => {
     const form = mountNewSrForm({ poolId: UNKNOWN_POOL_ID })
     await fillSharedSr(form)
@@ -218,11 +240,13 @@ describe('submit', () => {
   })
 
   it.each([
-    { type: 'ext', required: 'deviceInputBindings', notRequired: 'serverInputBindings' },
-    { type: 'smb', required: 'serverInputBindings', notRequired: 'deviceInputBindings' },
-    { type: 'local', required: 'pathInputBindings', notRequired: 'deviceInputBindings' },
-  ] as const)('requires only the location field of a $type SR', async ({ type, required, notRequired }) => {
-    const form = mountNewSrForm({ hostId: type === 'smb' ? undefined : SLAVE.id })
+    { type: 'ext', hostId: SLAVE.id, required: 'deviceInputBindings', notRequired: 'serverInputBindings' },
+    { type: 'lvm', hostId: SLAVE.id, required: 'deviceInputBindings', notRequired: 'serverInputBindings' },
+    { type: 'smb', hostId: undefined, required: 'serverInputBindings', notRequired: 'deviceInputBindings' },
+    { type: 'smbiso', hostId: undefined, required: 'serverInputBindings', notRequired: 'deviceInputBindings' },
+    { type: 'local', hostId: SLAVE.id, required: 'pathInputBindings', notRequired: 'deviceInputBindings' },
+  ] as const)('requires only the location field of a $type SR', async ({ type, hostId, required, notRequired }) => {
+    const form = mountNewSrForm({ hostId })
     form.nameInputBindings['onUpdate:modelValue']('My SR')
     await chooseType(form, type)
 
@@ -235,7 +259,7 @@ describe('submit', () => {
     { mode: 'local', hostId: SLAVE.id, fill: fillLocalSr },
     { mode: 'shared', hostId: undefined, fill: fillSharedSr },
   ])('creates the SR on the master of a pool chosen in $mode access mode', async ({ hostId, fill }) => {
-    const { wrapper, form } = mountNewSrFormSelect(form => form.poolSelectBindings.value.id, hostId)
+    const { wrapper, form } = mountNewSrFormSelect(form => form.poolSelectBindings.value.id, { hostId })
     await flushPromises()
 
     await chooseSelectOption(wrapper, DISKOR_POOL_NAME)
@@ -245,7 +269,9 @@ describe('submit', () => {
   })
 
   it('drops the preferred image formats of a type that does not take them', async () => {
-    const { wrapper, form } = mountNewSrFormSelect(form => form.preferredImageFormatsSelectBindings.value.id, SLAVE.id)
+    const { wrapper, form } = mountNewSrFormSelect(form => form.preferredImageFormatsSelectBindings.value.id, {
+      hostId: SLAVE.id,
+    })
     await fillLocalSr(form)
     await chooseSelectOption(wrapper, 'qcow2')
 
@@ -257,29 +283,107 @@ describe('submit', () => {
 })
 
 describe('preferredImageFormatsSelectBindings', () => {
-  it('warns that a format with qcow2 needs qcow2 support on the host', async () => {
-    const { wrapper, rawForm } = mountNewSrFormSelect(
-      form => form.preferredImageFormatsSelectBindings.value.id,
-      SLAVE.id
-    )
-
-    await chooseSelectOption(wrapper, 'vhd, qcow2')
-
-    expect(rawForm.preferredImageFormatsSelectBindings.value.warning).toEqual({
-      content: t('sr-preferred-image-formats-qcow2-warning'),
-      accent: 'warning',
+  it.each([
+    { formats: 'vhd, qcow2', outcome: 'warns', warning: warningMessage(t('sr-preferred-image-formats-qcow2-warning')) },
+    { formats: 'vhd', outcome: 'does not warn', warning: undefined },
+  ])('$outcome that qcow2 needs support on the host for $formats', async ({ formats, warning }) => {
+    const { wrapper, rawForm } = mountNewSrFormSelect(form => form.preferredImageFormatsSelectBindings.value.id, {
+      hostId: SLAVE.id,
     })
+
+    await chooseSelectOption(wrapper, formats)
+
+    expect(rawForm.preferredImageFormatsSelectBindings.value.warning).toEqual(warning)
+  })
+})
+
+describe('poolSelectBindings', () => {
+  it('offers every pool', async () => {
+    const { wrapper } = mountNewSrFormSelect(form => form.poolSelectBindings.value.id)
+
+    await openSelect(wrapper)
+
+    expect(findOptions(wrapper).map(({ properties: { label, icon } }) => ({ label, icon }))).toEqual([
+      { label: POOL.name_label, icon: 'object:pool' },
+      { label: DISKOR_POOL_NAME, icon: 'object:pool' },
+    ])
+  })
+})
+
+describe('hostSelectBindings', () => {
+  it.each([
+    { mode: 'shared', hostId: undefined, disabled: true },
+    { mode: 'local', hostId: SLAVE.id, disabled: false },
+  ])('is disabled: $disabled, in $mode access mode', ({ hostId, disabled }) => {
+    const { wrapper } = mountNewSrFormSelect(form => form.hostSelectBindings.value.id, { hostId })
+
+    expect(wrapper.getComponent(UiInput).props('disabled')).toBe(disabled)
   })
 
-  it('does not warn for VHD alone', async () => {
-    const { wrapper, rawForm } = mountNewSrFormSelect(
-      form => form.preferredImageFormatsSelectBindings.value.id,
-      SLAVE.id
-    )
+  it('offers no host while the pool is unknown', async () => {
+    const { wrapper } = mountNewSrFormSelect(form => form.hostSelectBindings.value.id, {
+      poolId: UNKNOWN_POOL_ID,
+      hostId: SLAVE.id,
+    })
 
-    await chooseSelectOption(wrapper, 'vhd')
+    await openSelect(wrapper)
 
-    expect(rawForm.preferredImageFormatsSelectBindings.value.warning).toBeUndefined()
+    expect(findOptions(wrapper)).toEqual([])
+  })
+
+  it('offers no host for a pool without hosts', async () => {
+    const { wrapper } = mountNewSrFormSelect(form => form.hostSelectBindings.value.id, { hostId: SLAVE.id })
+    xoCollectionsMock.hosts.value = []
+
+    await openSelect(wrapper)
+
+    expect(findOptions(wrapper)).toEqual([])
+  })
+
+  it('offers the hosts of the pool, each with the icon of its power state', async () => {
+    const { wrapper } = mountNewSrFormSelect(form => form.hostSelectBindings.value.id, { hostId: SLAVE.id })
+
+    await openSelect(wrapper)
+
+    expect(findOptions(wrapper).map(({ properties: { label, icon } }) => ({ label, icon }))).toEqual([
+      { label: MASTER.name_label, icon: objectIcon('host', 'running') },
+      { label: SLAVE.name_label, icon: objectIcon('host', 'running') },
+    ])
+  })
+})
+
+describe('typeSelectBindings', () => {
+  it.each([
+    {
+      mode: 'local',
+      hostId: SLAVE.id,
+      expected: [
+        { label: t('lvm'), icon: 'object:sr', group: 'vdi', isFirstInGroup: true },
+        { label: t('ext'), icon: 'object:sr', group: 'vdi', isFirstInGroup: false },
+        { label: t('local'), icon: 'object:sr', group: 'iso', isFirstInGroup: true },
+      ],
+    },
+    {
+      mode: 'shared',
+      hostId: undefined,
+      expected: [
+        { label: t('smb'), icon: 'object:sr', group: 'vdi', isFirstInGroup: true },
+        { label: t('smbiso'), icon: 'object:sr', group: 'iso', isFirstInGroup: true },
+      ],
+    },
+  ])('offers the SR types of the $mode access mode, by content group', async ({ hostId, expected }) => {
+    const { wrapper } = mountNewSrFormSelect(form => form.typeSelectBindings.value.id, { hostId })
+
+    await openSelect(wrapper)
+
+    expect(
+      findOptions(wrapper).map(({ properties: { label, icon, group, isFirstInGroup } }) => ({
+        label,
+        icon,
+        group,
+        isFirstInGroup,
+      }))
+    ).toEqual(expected)
   })
 })
 

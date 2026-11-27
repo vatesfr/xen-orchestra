@@ -7,7 +7,7 @@ import UiDropdown from '@core/components/ui/dropdown/UiDropdown.vue'
 import { createGlobalTestConfig } from '@core-test/create-global-test-config.ts'
 import { hasLoader } from '@core-test/expect-loader.ts'
 import { findTagProps } from '@core-test/find-accented-labels.ts'
-import { getButton, getUiButton } from '@core-test/get-button.ts'
+import { clickButton, getButton, getUiButton } from '@core-test/get-button.ts'
 import { t } from '@core-test/i18n.ts'
 import { setViewportWidth } from '@core-test/set-viewport-width.ts'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
@@ -31,11 +31,6 @@ function mountTagSelect({ tags = ['production', 'web'], suggestions = SUGGESTION
     props: { tags, suggestions, ...props },
     global: createGlobalTestConfig(),
   })
-}
-
-async function clickButton(wrapper: VueWrapper, label: string) {
-  await getButton(wrapper, label).trigger('click')
-  await flushPromises()
 }
 
 async function openTagSelect(wrapper: VueWrapper) {

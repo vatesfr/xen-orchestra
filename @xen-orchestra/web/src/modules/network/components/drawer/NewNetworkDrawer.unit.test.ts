@@ -2,14 +2,12 @@ import NewNetworkDrawer from '@/modules/network/components/drawer/NewNetworkDraw
 import type { FrontXoPif } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import { createPif } from '@/test/create-pif.ts'
 import { createPool } from '@/test/create-pool.ts'
-import { cancelDrawer, submitDrawer } from '@/test/drawer.ts'
-import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
-import { mountWithProps } from '@/test/mount-with-props.ts'
-import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
+import { mountSettled } from '@/test/mount-with-props.ts'
+import { itCancelsFromCancelButton, itConfirms, itDoesNotConfirm, itTellsRequiredFields } from '@core-test/drawer.ts'
+import { fillField, getInputWrapper } from '@core-test/find-input-labels.ts'
 import { chooseSelectOption } from '@core-test/select.ts'
-import { flushPromises, type VueWrapper } from '@vue/test-utils'
 
 mockXoCollections('pool', 'host', 'network', 'pif')
 
@@ -23,46 +21,30 @@ beforeEach(() => {
   xoCollectionsMock.pifs.value = [PIF]
 })
 
-async function mountDrawer() {
-  const wrapper = mountWithProps(NewNetworkDrawer, { poolId: POOL.id })
-  await flushPromises()
+function mountDrawer() {
+  return mountSettled(NewNetworkDrawer, { poolId: POOL.id })
+}
+
+async function mountFilledDrawer() {
+  const wrapper = await mountDrawer()
+  await chooseSelectOption(wrapper, PIF.device, { container: getInputWrapper(wrapper, t('interface')) })
+  await fillField(wrapper, t('name'), 'Network')
+  await fillField(wrapper, t('vlan'), '10')
 
   return wrapper
 }
 
-async function fillDrawer(wrapper: VueWrapper) {
-  await chooseSelectOption(wrapper, PIF.device, { container: getInputWrapper(wrapper, t('interface')) })
-  await getInputWrapper(wrapper, t('name')).get('input').setValue('Network')
-  await getInputWrapper(wrapper, t('vlan')).get('input').setValue('10')
-}
-
-it('tells which fields are required', async () => {
-  expect((await mountDrawer()).findComponent(VtsRequiredHint).exists()).toBe(true)
-})
+itTellsRequiredFields(mountDrawer)
 
 describe('confirm', () => {
-  it('does not confirm an incomplete network', async () => {
-    const wrapper = await mountDrawer()
+  itDoesNotConfirm('does not confirm an incomplete network', mountDrawer)
 
-    await submitDrawer(wrapper)
-
-    expect(wrapper.emitted('confirm')).toBeUndefined()
-  })
-
-  it('confirms with the network to create on the pool of the page', async () => {
-    const wrapper = await mountDrawer()
-    await fillDrawer(wrapper)
-
-    await submitDrawer(wrapper)
-
-    expect(wrapper.emitted('confirm')).toEqual([[{ poolId: POOL.id, name: 'Network', pif: PIF.id, vlan: 10 }]])
+  itConfirms('confirms with the network to create on the pool of the page', mountFilledDrawer, {
+    poolId: POOL.id,
+    name: 'Network',
+    pif: PIF.id,
+    vlan: 10,
   })
 })
 
-it('cancels from the cancel button', async () => {
-  const wrapper = await mountDrawer()
-
-  await cancelDrawer(wrapper)
-
-  expect(wrapper.emitted('cancel')).toHaveLength(1)
-})
+itCancelsFromCancelButton(mountDrawer)

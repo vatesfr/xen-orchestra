@@ -1,4 +1,5 @@
 import { formatErrorMessage } from '@/modules/backup-job/utils/backup-job-error-message.util.ts'
+import { dangerMessage } from '@core-test/field-messages.ts'
 
 describe('formatErrorMessage', () => {
   it('has no message without error', () => {
@@ -10,13 +11,11 @@ describe('formatErrorMessage', () => {
   })
 
   it('gives the content of an error with an accent', () => {
-    expect(formatErrorMessage({ content: 'Name is required.', accent: 'danger' })).toBe('Name is required.')
+    expect(formatErrorMessage(dangerMessage('Name is required.'))).toBe('Name is required.')
   })
 
   it('gives only the first error of a list', () => {
-    expect(formatErrorMessage(['Name is required.', { content: 'Invalid query', accent: 'danger' }])).toBe(
-      'Name is required.'
-    )
+    expect(formatErrorMessage(['Name is required.', dangerMessage('Invalid query')])).toBe('Name is required.')
   })
 
   it('has no message for an empty list', () => {

@@ -1,6 +1,5 @@
 import V2vVmOptionsCard from '@/modules/v2v/components/panel/V2vVmOptionsCard.vue'
 import { itRendersCardTitle } from '@/test/card-title.ts'
-import { getGenericComponent } from '@/test/find-generic-components.ts'
 import { findCardLabelledValues } from '@/test/find-rendered-values.ts'
 import { findPanelCardTitleLabel } from '@/test/find-titles.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
@@ -12,6 +11,7 @@ import {
   createV2vOfferedTarget,
 } from '@/test/v2v-mapping-fixtures.ts'
 import { findTagProps } from '@core-test/find-accented-labels.ts'
+import { getGenericComponent } from '@core-test/find-generic-components.ts'
 import { mount } from '@vue/test-utils'
 
 const TEMPLATE = createV2vOfferedTarget(V2V_DEBIAN_TEMPLATE.id, 'overridden')

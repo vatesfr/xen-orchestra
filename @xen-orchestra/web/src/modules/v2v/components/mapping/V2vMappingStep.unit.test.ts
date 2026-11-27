@@ -16,7 +16,7 @@ import { readV2vMigrationListVmIds } from '@/test/v2v-migration-list-storage.ts'
 import { V2V_DB_VM, V2V_WEB_VM } from '@/test/v2v-vms-fixtures.ts'
 import VtsContentSidePanel from '@core/components/layout/VtsContentSidePanel.vue'
 import { findStateHeroTypes } from '@core-test/find-state-hero-types.ts'
-import { getButton, getUiButton } from '@core-test/get-button.ts'
+import { clickButton, getUiButton } from '@core-test/get-button.ts'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 
 mockXoV2vVmRowsCollections()
@@ -148,8 +148,7 @@ describe('navigation', () => {
   it('goes back to the VMs', async () => {
     const { wrapper, router } = await mountStep(V2V_WEB_VM.id)
 
-    await getButton(wrapper, t('action:back')).trigger('click')
-    await flushPromises()
+    await clickButton(wrapper, t('action:back'))
 
     expect(findV2vRouteQuery(router).step).toBe('vms')
   })

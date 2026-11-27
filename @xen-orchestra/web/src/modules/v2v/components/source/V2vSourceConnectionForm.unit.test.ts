@@ -2,14 +2,15 @@ import V2vPrerequisiteStatus from '@/modules/v2v/components/source/V2vPrerequisi
 import V2vSourceConnectionForm from '@/modules/v2v/components/source/V2vSourceConnectionForm.vue'
 import { useV2vConnectionForm } from '@/modules/v2v/form/use-v2v-connection-form.ts'
 import FormTextInput from '@/shared/components/form/FormTextInput.vue'
-import { findInputLabels } from '@/test/find-input-labels.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiInput from '@core/components/ui/input/UiInput.vue'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
+import { findInputLabels } from '@core-test/find-input-labels.ts'
 import { getButton, getUiButton } from '@core-test/get-button.ts'
+import { submitForm } from '@core-test/submit-form.ts'
 import { flushPromises, mount } from '@vue/test-utils'
 import { reactive } from 'vue'
 
@@ -95,7 +96,7 @@ it('shows the connection error only when there is one', () => {
 it('submits the form', async () => {
   const wrapper = mountConnectionForm()
 
-  await wrapper.get('form').trigger('submit')
+  await submitForm(wrapper)
 
   expect(wrapper.emitted('submit')).toHaveLength(1)
 })

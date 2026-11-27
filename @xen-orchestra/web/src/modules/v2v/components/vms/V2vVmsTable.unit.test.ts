@@ -21,7 +21,7 @@ import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
 import UiTableSelection from '@core/components/ui/table-selection/UiTableSelection.vue'
 import UiTag from '@core/components/ui/tag/UiTag.vue'
 import { formatDateTime } from '@core/utils/time.util.ts'
-import { getButton } from '@core-test/get-button.ts'
+import { findButtonLabels, getButton } from '@core-test/get-button.ts'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 
@@ -111,11 +111,12 @@ describe('all VMs', () => {
   })
 
   it('lists the datastores of each VM', () => {
-    expect(
-      findTableColumnCells(mountTable(), t('datastores')).map(cell =>
-        cell.findAll('button').map(button => button.text())
-      )
-    ).toEqual([['ds-a'], ['ds-a', 'ds-b'], ['ds-b'], ['ds-b']])
+    expect(findTableColumnCells(mountTable(), t('datastores')).map(cell => findButtonLabels(cell))).toEqual([
+      ['ds-a'],
+      ['ds-a', 'ds-b'],
+      ['ds-b'],
+      ['ds-b'],
+    ])
   })
 
   it('filters by the datastore clicked', async () => {

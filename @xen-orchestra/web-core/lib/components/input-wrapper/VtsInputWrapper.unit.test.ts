@@ -4,6 +4,7 @@ import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiInput from '@core/components/ui/input/UiInput.vue'
 import UiLabel from '@core/components/ui/label/UiLabel.vue'
 import { createGlobalTestConfig } from '@core-test/create-global-test-config.ts'
+import { createFieldMessage, dangerMessage, successMessage, warningMessage } from '@core-test/field-messages.ts'
 import { findAccentedInfos, findInfoIds, findInfoLabels } from '@core-test/find-accented-labels.ts'
 import { mount } from '@vue/test-utils'
 import { h, nextTick, type VNode } from 'vue'
@@ -72,7 +73,7 @@ it('leaves the input undescribed and valid without message', () => {
 })
 
 it('describes the input with every message', () => {
-  const wrapper = mountInputWrapper({ props: { message: ['Info', { content: 'Warning', accent: 'warning' }] } })
+  const wrapper = mountInputWrapper({ props: { message: ['Info', warningMessage('Warning')] } })
   const messageIds = findInfoIds(wrapper)
 
   expect(messageIds).toHaveLength(2)
@@ -94,10 +95,7 @@ it.each([
 it('marks the input as invalid when a danger message sits beside other messages', () => {
   const input = mountInputWrapper({
     props: {
-      message: [
-        { content: 'Error', accent: 'danger' },
-        { content: 'Warning', accent: 'warning' },
-      ],
+      message: [dangerMessage('Error'), warningMessage('Warning')],
     },
   }).get('input')
 
@@ -115,7 +113,7 @@ it.each([
   'gives a $messageAccent message a $labelAccent label and a $inputAccent input',
   ({ messageAccent, labelAccent, inputAccent }) => {
     const wrapper = mountInputWrapper({
-      props: { message: messageAccent && { content: 'Message', accent: messageAccent } },
+      props: { message: messageAccent && createFieldMessage(messageAccent)('Message') },
     })
 
     expect(wrapper.getComponent(UiLabel).props('accent')).toBe(labelAccent)
@@ -125,7 +123,7 @@ it.each([
 
 it('lists the messages by rank, a plain string as info, and takes its accents from the highest', () => {
   const wrapper = mountInputWrapper({
-    props: { message: [{ content: 'Error', accent: 'danger' }, 'Info', { content: 'Valid', accent: 'success' }] },
+    props: { message: [dangerMessage('Error'), 'Info', successMessage('Valid')] },
   })
 
   expect(findAccentedInfos(wrapper)).toEqual([
@@ -138,7 +136,7 @@ it('lists the messages by rank, a plain string as info, and takes its accents fr
 
 it('renders the message slot with the content and the accent', () => {
   const wrapper = mountInputWrapper({
-    props: { message: { content: 'Message', accent: 'warning' } },
+    props: { message: warningMessage('Message') },
     slots: { message: '<template #message="{ content, accent }">{{ content }} ({{ accent }})</template>' },
   })
 
@@ -153,7 +151,7 @@ it.each([true, false])('passes wrapMessage %s to the messages', wrapMessage => {
 
 it('leaves a detached input out of the wrapper', async () => {
   const wrapper = mountInputWrapper({
-    props: { message: { content: 'Error', accent: 'danger' } },
+    props: { message: dangerMessage('Error') },
     input: { detached: true, required: true },
   })
   const input = wrapper.get('input')
@@ -178,7 +176,7 @@ it('describes the file uploader with its messages', () => {
 
 it('keeps the file uploader accent with a success message', () => {
   const wrapper = mountInputWrapper({
-    props: { message: { content: 'Valid', accent: 'success' } },
+    props: { message: successMessage('Valid') },
     field: () => h(UiFileUploader, { accent: 'neutral' }),
   })
 

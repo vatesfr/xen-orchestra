@@ -7,6 +7,7 @@ import {
 import ScheduleCronEditor from '@/modules/schedule/components/ScheduleCronEditor.vue'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { findComponentLabels } from '@core-test/find-input-labels.ts'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, reactive } from 'vue'
 
@@ -46,7 +47,7 @@ it('handles the failures of a VM backup', () => {
   const { wrapper } = mountPlanningStep()
 
   expect(wrapper.text()).toContain(t('failure-handling'))
-  expect(wrapper.findAllComponents(BackupJobFormNumberInput).map(input => input.props('label'))).toEqual([
+  expect(findComponentLabels(wrapper, BackupJobFormNumberInput)).toEqual([
     t('timeout'),
     t('vm-backup-failure-number-of-retries'),
   ])

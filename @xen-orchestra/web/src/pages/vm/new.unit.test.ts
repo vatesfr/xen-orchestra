@@ -1,7 +1,6 @@
 import { useNewVmForm } from '@/modules/vm/form/new/use-new-vm-form.ts'
 import NewVmPage from '@/pages/vm/new.vue'
 import type { JobResultState } from '@/test/create-job-result.ts'
-import { findShownComponents } from '@/test/find-shown-components.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { chooseNewVmTemplate, mockNewVmWizard } from '@/test/new-vm-fixtures.ts'
@@ -9,8 +8,10 @@ import VtsOperationErrorCard from '@core/components/operation-error-card/VtsOper
 import VtsOperationPendingCard from '@core/components/operation-pending-card/VtsOperationPendingCard.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiStepper from '@core/components/ui/stepper/UiStepper.vue'
-import { getButton } from '@core-test/get-button.ts'
-import { flushPromises, mount } from '@vue/test-utils'
+import { findShownComponents } from '@core-test/find-shown-components.ts'
+import { clickButton, getButton } from '@core-test/get-button.ts'
+import { submitForm } from '@core-test/submit-form.ts'
+import { mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 
 const seedNewVmWizard = mockNewVmWizard()
@@ -41,11 +42,6 @@ function mountPage({
   })
 }
 
-async function submit(wrapper: ReturnType<typeof mountPage>) {
-  await wrapper.get('form').trigger('submit')
-  await flushPromises()
-}
-
 function isFormHidden(wrapper: ReturnType<typeof mountPage>) {
   const formCard = wrapper.findAllComponents(UiCard).find(card => card.find('form').exists())
 
@@ -56,8 +52,8 @@ async function mountPageOnReview(job: Parameters<typeof mountPage>[0] = {}) {
   const wrapper = mountPage(job)
 
   await chooseNewVmTemplate(wrapper.getComponent(EnvironmentStep).vm.form)
-  await submit(wrapper)
-  await submit(wrapper)
+  await submitForm(wrapper)
+  await submitForm(wrapper)
 
   return wrapper
 }
@@ -72,7 +68,7 @@ it('opens on the environment step, the first of the stepper', () => {
 it('stays on the environment step when submitted without a pool and a template', async () => {
   const wrapper = mountPage()
 
-  await submit(wrapper)
+  await submitForm(wrapper)
 
   expect(findShownComponents(wrapper, STEPS)).toEqual([EnvironmentStep])
 })
@@ -81,7 +77,7 @@ it('shows the configuration step once the environment is submitted', async () =>
   const wrapper = mountPage()
   await chooseNewVmTemplate(wrapper.getComponent(EnvironmentStep).vm.form)
 
-  await submit(wrapper)
+  await submitForm(wrapper)
 
   expect(findShownComponents(wrapper, STEPS)).toEqual([ConfigurationStep])
   expect(wrapper.getComponent(UiStepper).props('currentStep')).toBe(1)
@@ -100,7 +96,7 @@ it('moves the keyboard focus from the submit button to the stepper when the step
   const submitButton = getButton(wrapper, t('action:continue')).element
   submitButton.focus()
 
-  await submit(wrapper)
+  await submitForm(wrapper)
 
   expect(document.activeElement).not.toBe(document.body)
   expect(document.activeElement?.contains(wrapper.getComponent(UiStepper).element)).toBe(true)
@@ -110,8 +106,7 @@ it('moves the keyboard focus from the submit button to the stepper when the step
 it('returns to the previous step when going back', async () => {
   const wrapper = await mountPageOnReview()
 
-  await getButton(wrapper, t('action:back')).trigger('click')
-  await flushPromises()
+  await clickButton(wrapper, t('action:back'))
 
   expect(findShownComponents(wrapper, STEPS)).toEqual([ConfigurationStep])
 })
@@ -119,7 +114,7 @@ it('returns to the previous step when going back', async () => {
 it('shows that the VM is being provisioned while it is created', async () => {
   const wrapper = await mountPageOnReview()
 
-  await submit(wrapper)
+  await submitForm(wrapper)
 
   expect(wrapper.getComponent(VtsOperationPendingCard).props('title')).toBe(t('new-vm:provisioning-n-vms', 1))
   expect(wrapper.findComponent(VtsOperationErrorCard).exists()).toBe(false)
@@ -137,7 +132,7 @@ it('shows why the creation failed when the review is submitted and the VM cannot
   const error = new Error('Not enough memory')
   const wrapper = await mountPageOnReview({ run: () => Promise.resolve([{ status: 'rejected', reason: error }]) })
 
-  await submit(wrapper)
+  await submitForm(wrapper)
 
   expect(wrapper.getComponent(VtsOperationErrorCard).props()).toMatchObject({
     title: t('unable-to-provision-new-vm'),
@@ -150,7 +145,7 @@ it('shows the review again once the failure is dismissed', async () => {
   const wrapper = await mountPageOnReview({
     run: () => Promise.resolve([{ status: 'rejected', reason: new Error('Not enough memory') }]),
   })
-  await submit(wrapper)
+  await submitForm(wrapper)
 
   await getButton(wrapper, t('action:go-back')).trigger('click')
 

@@ -1,6 +1,7 @@
 import BackupJobFormTextInput from '@/modules/backup-job/components/form/inputs/BackupJobFormTextInput.vue'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { blurField, setFieldValue } from '@core-test/field-events.ts'
+import { dangerMessage, warningMessage } from '@core-test/field-messages.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
 import { mount } from '@vue/test-utils'
 
@@ -22,15 +23,15 @@ it('shows no message without warning nor error', () => {
 })
 
 it('shows the error', () => {
-  const wrapper = mountTextInput({ error: { content: 'Name is required.', accent: 'danger' } })
+  const wrapper = mountTextInput({ error: dangerMessage('Name is required.') })
 
   expect(findInfoLabels(wrapper)).toEqual(['Name is required.'])
 })
 
 it('shows the warning along with the error', () => {
   const wrapper = mountTextInput({
-    warning: { content: 'This name is already used', accent: 'warning' },
-    error: { content: 'Name is required.', accent: 'danger' },
+    warning: warningMessage('This name is already used'),
+    error: dangerMessage('Name is required.'),
   })
 
   expect(findInfoLabels(wrapper)).toEqual(expect.arrayContaining(['This name is already used', 'Name is required.']))

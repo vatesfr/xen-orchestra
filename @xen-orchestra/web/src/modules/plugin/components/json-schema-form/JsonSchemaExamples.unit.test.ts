@@ -2,6 +2,7 @@ import JsonSchemaExamples from '@/modules/plugin/components/json-schema-form/Jso
 import type { JsonSchemaExampleGroup } from '@/modules/plugin/utils/json-schema-description.util.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { findButtonLabels } from '@core-test/get-button.ts'
 import { mount } from '@vue/test-utils'
 
 function mountExamples(groups: JsonSchemaExampleGroup[]) {
@@ -13,7 +14,7 @@ function findExampleButtons(wrapper: ReturnType<typeof mountExamples>) {
 }
 
 function findExamples(wrapper: ReturnType<typeof mountExamples>) {
-  return findExampleButtons(wrapper).map(button => button.text())
+  return findButtonLabels(wrapper, '.values button')
 }
 
 function findToggleButton(wrapper: ReturnType<typeof mountExamples>) {

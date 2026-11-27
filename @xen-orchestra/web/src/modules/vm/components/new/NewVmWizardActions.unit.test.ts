@@ -2,15 +2,11 @@ import NewVmWizardActions from '@/modules/vm/components/new/NewVmWizardActions.v
 import type { NewVmStep } from '@/modules/vm/composables/use-new-vm-wizard.composable.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { getButton, getUiButton } from '@core-test/get-button.ts'
+import { findButtonLabels, getButton, getUiButton } from '@core-test/get-button.ts'
 import { mount } from '@vue/test-utils'
 
 function mountActions(step: NewVmStep, canCreate = true, busy = false) {
   return mount(NewVmWizardActions, { props: { step, canCreate, busy }, global: createGlobalTestConfig() })
-}
-
-function findButtonLabels(wrapper: ReturnType<typeof mountActions>) {
-  return wrapper.findAll('button').map(button => button.text())
 }
 
 it('offers to cancel or continue on the environment step', () => {

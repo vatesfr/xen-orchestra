@@ -1,7 +1,8 @@
 import { useCredentialsError } from '@/shared/composables/credentials-error.composable.ts'
-import { dangerMessage, invalidCredentialsMessage } from '@/test/form-messages.ts'
+import { invalidCredentialsMessage } from '@/test/form-messages.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
+import { dangerMessage } from '@core-test/field-messages.ts'
 import { computed, nextTick, ref } from 'vue'
 
 function mountCredentialsError(fieldError?: InputWrapperMessage) {

@@ -1,4 +1,6 @@
 import VtsDetailedOption from '@core/components/select/VtsDetailedOption.vue'
+import type { FormOption } from '@core/packages/form-select'
+import { findAllGenericComponents } from '@core-test/find-generic-components.ts'
 import { isPlaceholderShown } from '@core-test/is-placeholder-shown.ts'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 
@@ -21,6 +23,11 @@ export function findShownSelections(wrapper: QueryableWrapper) {
 
 export function findSelectOptionLabels(wrapper: QueryableWrapper) {
   return wrapper.findAll('.ui-dropdown').map(option => option.text())
+}
+
+// The option each `VtsOption` of an open select is handed: its source, its label and its other properties
+export function findOptions(wrapper: Pick<VueWrapper, 'findAllComponents'>) {
+  return findAllGenericComponents(wrapper, 'VtsOption').map(option => option.props('option') as FormOption)
 }
 
 // Every `VtsDetailedOption` of an open select, as what it shows: its label, its icon and its tooltip, its details

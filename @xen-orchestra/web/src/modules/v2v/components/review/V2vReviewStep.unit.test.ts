@@ -27,7 +27,7 @@ import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
 import { findLink } from '@core-test/find-links.ts'
 import { findStateHeroTypes } from '@core-test/find-state-hero-types.ts'
-import { getButton, getUiButton } from '@core-test/get-button.ts'
+import { clickButton, getUiButton } from '@core-test/get-button.ts'
 import { getSuccessState } from '@core-test/get-success-state.ts'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 
@@ -62,8 +62,7 @@ function getGroup(wrapper: VueWrapper, headingKey: string) {
 const LAUNCH_2_VMS = t('action:launch-n-vms', { n: 2 })
 
 async function launch(wrapper: VueWrapper) {
-  await getButton(wrapper, LAUNCH_2_VMS).trigger('click')
-  await flushPromises()
+  await clickButton(wrapper, LAUNCH_2_VMS)
 }
 
 beforeEach(() => {
@@ -236,8 +235,7 @@ describe('once launched', () => {
   it('goes back to the VMs step', async () => {
     const { wrapper, router } = await mountLaunched()
 
-    await getButton(wrapper, t('action:back-to-vms')).trigger('click')
-    await flushPromises()
+    await clickButton(wrapper, t('action:back-to-vms'))
 
     expect(findV2vRouteQuery(router).step).toBe('vms')
   })
@@ -246,8 +244,7 @@ describe('once launched', () => {
 it('goes back to the mapping step', async () => {
   const { wrapper, router } = await mountStep()
 
-  await getButton(wrapper, t('action:back')).trigger('click')
-  await flushPromises()
+  await clickButton(wrapper, t('action:back'))
 
   expect(findV2vRouteQuery(router).step).toBe('mapping')
 })

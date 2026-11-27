@@ -10,6 +10,7 @@ import { mockModule } from '@/test/spy-on-module.ts'
 import { V2V_EXISTING_LIST } from '@/test/v2v-wizard-fixtures.ts'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import { getButton, getUiButton } from '@core-test/get-button.ts'
+import { submitForm } from '@core-test/submit-form.ts'
 import { mount } from '@vue/test-utils'
 import { reactive, ref } from 'vue'
 
@@ -98,7 +99,7 @@ it('lets the user continue while the list is readable', () => {
 })
 
 it('submits the destination', async () => {
-  await mountStep().get('form').trigger('submit')
+  await submitForm(mountStep())
 
   expect(destinationStepMock.submit).toHaveBeenCalledOnce()
 })

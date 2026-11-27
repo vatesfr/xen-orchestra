@@ -1,6 +1,7 @@
 import { createV2vLaunchSettings } from '@/test/create-v2v-launch.ts'
-import { dangerMessage, requiredMessage } from '@/test/form-messages.ts'
+import { requiredMessage } from '@/test/form-messages.ts'
 import { mountV2vLaunchForm } from '@/test/mount-v2v-launch-form.ts'
+import { dangerMessage } from '@core-test/field-messages.ts'
 
 async function validateConcurrency(concurrency: number) {
   const form = mountV2vLaunchForm()

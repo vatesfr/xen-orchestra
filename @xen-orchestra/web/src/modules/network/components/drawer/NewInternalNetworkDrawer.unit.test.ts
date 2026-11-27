@@ -1,12 +1,10 @@
 import NewInternalNetworkDrawer from '@/modules/network/components/drawer/NewInternalNetworkDrawer.vue'
 import { createPool } from '@/test/create-pool.ts'
-import { cancelDrawer, submitDrawer } from '@/test/drawer.ts'
-import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
-import { mountWithProps } from '@/test/mount-with-props.ts'
-import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
-import { flushPromises } from '@vue/test-utils'
+import { mountSettled } from '@/test/mount-with-props.ts'
+import { itCancelsFromCancelButton, itConfirms, itDoesNotConfirm, itTellsRequiredFields } from '@core-test/drawer.ts'
+import { fillField } from '@core-test/find-input-labels.ts'
 
 mockXoCollections('pool')
 
@@ -17,40 +15,26 @@ beforeEach(() => {
   xoCollectionsMock.pools.value = [POOL]
 })
 
-async function mountDrawer() {
-  const wrapper = mountWithProps(NewInternalNetworkDrawer, { poolId: POOL.id })
-  await flushPromises()
+function mountDrawer() {
+  return mountSettled(NewInternalNetworkDrawer, { poolId: POOL.id })
+}
+
+async function mountNamedDrawer() {
+  const wrapper = await mountDrawer()
+  await fillField(wrapper, t('name'), 'Internal network')
 
   return wrapper
 }
 
-it('tells which fields are required', async () => {
-  expect((await mountDrawer()).findComponent(VtsRequiredHint).exists()).toBe(true)
-})
+itTellsRequiredFields(mountDrawer)
 
 describe('confirm', () => {
-  it('does not confirm an internal network without a name', async () => {
-    const wrapper = await mountDrawer()
+  itDoesNotConfirm('does not confirm an internal network without a name', mountDrawer)
 
-    await submitDrawer(wrapper)
-
-    expect(wrapper.emitted('confirm')).toBeUndefined()
-  })
-
-  it('confirms with the internal network to create on the pool of the page', async () => {
-    const wrapper = await mountDrawer()
-    await getInputWrapper(wrapper, t('name')).get('input').setValue('Internal network')
-
-    await submitDrawer(wrapper)
-
-    expect(wrapper.emitted('confirm')).toEqual([[{ poolId: POOL.id, name: 'Internal network' }]])
+  itConfirms('confirms with the internal network to create on the pool of the page', mountNamedDrawer, {
+    poolId: POOL.id,
+    name: 'Internal network',
   })
 })
 
-it('cancels from the cancel button', async () => {
-  const wrapper = await mountDrawer()
-
-  await cancelDrawer(wrapper)
-
-  expect(wrapper.emitted('cancel')).toHaveLength(1)
-})
+itCancelsFromCancelButton(mountDrawer)

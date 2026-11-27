@@ -2,6 +2,7 @@ import ScheduleCronCard from '@/modules/schedule/components/ScheduleCronCard.vue
 import ScheduleCronEditor from '@/modules/schedule/components/ScheduleCronEditor.vue'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { getButton } from '@core-test/get-button.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
 function mountCronEditor(cron: string) {
@@ -71,11 +72,7 @@ it('selects every day again when switching between the days of the week and of t
 it('adds a toggled hour to the expression', async () => {
   const wrapper = mountCronEditor('0 0 * * *')
 
-  const hourButton = getCard(wrapper, t('hour'))
-    .findAll('.schedule-cron-value-button')
-    .find(button => button.text() === '06')
-
-  await hourButton!.trigger('click')
+  await getButton(getCard(wrapper, t('hour')), '06').trigger('click')
 
   expect(wrapper.emitted('update:modelValue')).toEqual([['0 0,6 * * *']])
 })

@@ -12,15 +12,14 @@ import { createPool, OTHER_POOL_ID } from '@/test/create-pool.ts'
 import { createSr } from '@/test/create-sr.ts'
 import { createV2vDestinationDefaults, createV2vMigrationList } from '@/test/create-v2v-migration-list.ts'
 import { createVmTemplate } from '@/test/create-vm-template.ts'
-import { findAllGenericComponents } from '@/test/find-generic-components.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { mountWithSetup } from '@/test/mount-with-setup.ts'
 import { seedV2vDestinationPools, V2V_MANAGEMENT_NETWORK_ID } from '@/test/seed-v2v-destination-pools.ts'
 import type { FormSelectId } from '@core/packages/form-select'
+import { dangerMessage } from '@core-test/field-messages.ts'
 import { renderSelect } from '@core-test/mount-with-select.ts'
-import { findSelectOptionLabels, findShownSelections, openSelect } from '@core-test/select.ts'
+import { findOptions, findSelectOptionLabels, findShownSelections, openSelect } from '@core-test/select.ts'
 import { flushPromises } from '@vue/test-utils'
 import { h, nextTick, ref } from 'vue'
 
@@ -307,9 +306,7 @@ describe('poolSelectBindings', () => {
 
     await openSelect(wrapper)
 
-    expect(
-      findAllGenericComponents(wrapper, 'VtsOption').map(option => option.props('option').properties.counts)
-    ).toEqual([
+    expect(findOptions(wrapper).map(option => option.properties.counts)).toEqual([
       { hosts: 1, srs: 1, networks: 1 },
       { hosts: 0, srs: 1, networks: 0 },
     ])

@@ -27,14 +27,17 @@ The table tells you when to extract. An existing registrar is always reused, how
 
 Each file below follows these docs and has no known duplication. Start a new test of the same kind from its structure.
 
-| Kind               | Reference                                                                        |
-| ------------------ | -------------------------------------------------------------------------------- |
-| web-core util      | `web-core/lib/utils/to-variants.util.unit.test.ts`                               |
-| web-core component | `web-core/lib/components/success-state-hero/VtsSuccessStateHero.unit.test.ts`    |
-| XO 6 util          | `web/src/modules/v2v/utils/v2v-prerequisite.util.unit.test.ts`                   |
-| XO 6 composable    | `web/src/modules/v2v/composables/use-v2v-source-stats.composable.unit.test.ts`   |
-| XO 6 card          | `web/src/modules/v2v/components/destination/V2vDestinationPoolCard.unit.test.ts` |
-| XO 6 table         | `web/src/modules/v2v/components/mapping/V2vDiskMappingTable.unit.test.ts`        |
-| XO 6 job           | `web/src/modules/v2v/jobs/xo-v2v-start.job.unit.test.ts`                         |
+| Kind                 | Reference                                                                        |
+| -------------------- | -------------------------------------------------------------------------------- |
+| web-core util        | `web-core/lib/utils/to-variants.util.unit.test.ts`                               |
+| web-core component   | `web-core/lib/components/success-state-hero/VtsSuccessStateHero.unit.test.ts`    |
+| XO 6 util            | `web/src/modules/v2v/utils/v2v-prerequisite.util.unit.test.ts`                   |
+| XO 6 composable      | `web/src/modules/v2v/composables/use-v2v-source-stats.composable.unit.test.ts`   |
+| XO 6 card            | `web/src/modules/v2v/components/destination/V2vDestinationPoolCard.unit.test.ts` |
+| XO 6 table           | `web/src/modules/v2v/components/mapping/V2vDiskMappingTable.unit.test.ts`        |
+| XO 6 job             | `web/src/modules/v2v/jobs/xo-v2v-start.job.unit.test.ts`                         |
+| XO 6 form composable | `web/src/modules/storage-repository/form/new/use-new-sr-form.unit.test.ts`       |
+| XO 6 form component  | `web/src/modules/v2v/components/mapping/V2vVmOptionsFields.unit.test.ts`         |
+| XO 6 drawer          | `web/src/modules/network/components/drawer/NewNetworkDrawer.unit.test.ts`        |
 
 If a change makes a reference file out of date with these docs, update that file, or replace it in this table, in the same change.

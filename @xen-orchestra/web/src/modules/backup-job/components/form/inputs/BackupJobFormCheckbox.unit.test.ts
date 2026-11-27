@@ -1,6 +1,7 @@
 import BackupJobFormCheckbox from '@/modules/backup-job/components/form/inputs/BackupJobFormCheckbox.vue'
 import { getCheckbox } from '@/test/get-checkbox.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
+import { dangerMessage } from '@core-test/field-messages.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
 import { mount } from '@vue/test-utils'
 
@@ -14,7 +15,7 @@ function mountCheckbox(props: Partial<CheckboxProps> = {}) {
 }
 
 it('shows its label', () => {
-  expect(mountCheckbox().get('.checkbox-label').text()).toBe('Offline backup')
+  expect(() => getCheckbox(mountCheckbox(), 'Offline backup')).not.toThrow()
 })
 
 it('shows no message without info nor error', () => {
@@ -24,7 +25,7 @@ it('shows no message without info nor error', () => {
 it('shows the info, then the error', () => {
   const wrapper = mountCheckbox({
     info: 'The VMs will be shut down',
-    error: { content: 'Select at least one option', accent: 'danger' },
+    error: dangerMessage('Select at least one option'),
   })
 
   expect(findInfoLabels(wrapper)).toEqual(['The VMs will be shut down', 'Select at least one option'])

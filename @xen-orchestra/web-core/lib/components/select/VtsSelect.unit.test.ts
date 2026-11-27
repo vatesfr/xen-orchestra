@@ -1,6 +1,7 @@
 import VtsSelect from '@core/components/select/VtsSelect.vue'
 import UiInput from '@core/components/ui/input/UiInput.vue'
 import type { IconName } from '@core/icons'
+import { successMessage } from '@core-test/field-messages.ts'
 import { findIconNames } from '@core-test/find-icon-names.ts'
 import { t } from '@core-test/i18n.ts'
 import { mountSelect, renderSelect } from '@core-test/mount-with-select.ts'
@@ -30,7 +31,7 @@ it('shows the success icon before the chevron with the success accent', () => {
 })
 
 it('shows the success icon with a success message from its wrapper', () => {
-  const wrapper = mountSelect({ message: { content: 'Valid', accent: 'success' } })
+  const wrapper = mountSelect({ message: successMessage('Valid') })
 
   expect(findTriggerIconNames(wrapper)).toEqual([SUCCESS_ICON, CHEVRON_ICON])
 })

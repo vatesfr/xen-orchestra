@@ -1,16 +1,10 @@
 import { t } from '@/test/i18n.ts'
-import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
+import { dangerMessage } from '@core-test/field-messages.ts'
 
-type FieldMessage = Extract<InputWrapperMessage, { content: string }>
-
-export function dangerMessage(content: string): FieldMessage {
-  return { content, accent: 'danger' }
-}
-
-export function invalidCredentialsMessage(): FieldMessage {
+export function invalidCredentialsMessage() {
   return dangerMessage(t('invalid-username-or-password'))
 }
 
-export function requiredMessage(): FieldMessage {
+export function requiredMessage() {
   return dangerMessage(t('form:error:required'))
 }
