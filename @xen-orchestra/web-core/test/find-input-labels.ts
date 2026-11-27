@@ -1,4 +1,5 @@
 import VtsInputWrapper from '@core/components/input-wrapper/VtsInputWrapper.vue'
+import { chooseSelectOption } from '@core-test/select.ts'
 import type { VueWrapper } from '@vue/test-utils'
 import type { Component } from 'vue'
 
@@ -23,6 +24,16 @@ export function getInputWrapper(wrapper: VueWrapper, label: string) {
 
 export async function fillField(wrapper: VueWrapper, label: string, value: string) {
   await getInputWrapper(wrapper, label).get('input').setValue(value)
+}
+
+// Opens the select of the field labelled `label`, then picks its option labelled `option`
+export async function chooseFieldOption(
+  wrapper: VueWrapper,
+  label: string,
+  option: string,
+  { detailed = false }: { detailed?: boolean } = {}
+) {
+  await chooseSelectOption(wrapper, option, { container: getInputWrapper(wrapper, label), detailed })
 }
 
 export function getFieldMessage(wrapper: VueWrapper, label: string) {

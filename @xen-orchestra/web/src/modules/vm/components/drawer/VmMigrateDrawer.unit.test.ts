@@ -22,10 +22,15 @@ import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { vmDeviceCollectionsMock, mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountSettled } from '@/test/mount-with-props.ts'
-import { itCancelsFromCancelButton, itConfirmsOnceSubmitted, itGoesBackToStep, itShowsStep } from '@core-test/drawer.ts'
-import { getInputWrapper } from '@core-test/find-input-labels.ts'
+import {
+  itCancelsFromCancelButton,
+  itConfirmsOnceSubmitted,
+  itGoesBackToStep,
+  itShowsStep,
+  itStaysOnStepWhenInvalid,
+} from '@core-test/drawer.ts'
+import { chooseFieldOption } from '@core-test/find-input-labels.ts'
 import { clickButton } from '@core-test/get-button.ts'
-import { chooseSelectOption } from '@core-test/select.ts'
 import { submitForm } from '@core-test/submit-form.ts'
 import type { VueWrapper } from '@vue/test-utils'
 
@@ -96,7 +101,7 @@ function isOnMappingStep(wrapper: VueWrapper) {
 
 async function mountDrawerAtMappingStep() {
   const wrapper = await mountDrawer()
-  await chooseSelectOption(wrapper, 'Target host', { container: getInputWrapper(wrapper, t('destination-host')) })
+  await chooseFieldOption(wrapper, t('destination-host'), 'Target host')
   await submitForm(wrapper)
 
   return wrapper
@@ -121,14 +126,12 @@ describe('general step', () => {
 
   itCancelsFromCancelButton(mountDrawer)
 
-  it('stays on the general step when it is submitted without a destination host', async () => {
-    const wrapper = await mountDrawer()
-
-    await submitForm(wrapper)
-
-    expect(isOnMappingStep(wrapper)).toBe(false)
-    expect(wrapper.emitted('confirm')).toBeUndefined()
-  })
+  itStaysOnStepWhenInvalid(
+    'stays on the general step when it is submitted without a destination host',
+    mountDrawer,
+    isOnMappingStep,
+    false
+  )
 })
 
 describe('mapping step', () => {

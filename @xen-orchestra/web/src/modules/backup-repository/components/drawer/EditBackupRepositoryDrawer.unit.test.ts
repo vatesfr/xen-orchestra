@@ -7,7 +7,7 @@ import { findTitles } from '@/test/find-titles.ts'
 import { t } from '@/test/i18n.ts'
 import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { mountSettled } from '@/test/mount-with-props.ts'
-import { findDrawerButtonLabels, itCancelsFromCancelButton, itDoesNotConfirm } from '@core-test/drawer.ts'
+import { itCancelsFromCancelButton, itDoesNotConfirm, itOffersDrawerButtons } from '@core-test/drawer.ts'
 import { fillField, getFieldValue } from '@core-test/find-input-labels.ts'
 import { submitForm } from '@core-test/submit-form.ts'
 import { parse as parseBackupRepositoryUrl } from 'xo-remote-parser'
@@ -50,11 +50,7 @@ it('fills the fields from the repository', async () => {
   expect(getFieldValue(wrapper, t('host-or-ip-address'))).toBe('192.168.1.10')
 })
 
-it('offers to cancel or to save', async () => {
-  const wrapper = await mountDrawer()
-
-  expect(findDrawerButtonLabels(wrapper)).toEqual([t('cancel'), t('action:save')])
-})
+itOffersDrawerButtons('offers to cancel or to save', mountDrawer, [t('cancel'), t('action:save')])
 
 itCancelsFromCancelButton(mountDrawer)
 

@@ -4,6 +4,7 @@ import type { JsonSchema } from '@/modules/plugin/utils/json-schema.util.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { OBFUSCATED_VALUE } from '@/shared/constants.ts'
 import { createVm } from '@/test/create-vm.ts'
+import { requiredMessage } from '@/test/form-messages.ts'
 import { getCheckbox } from '@/test/get-checkbox.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { HOLD_LOADING } from '@/test/hold-loading.ts'
@@ -19,6 +20,7 @@ import { findInfoLabels } from '@core-test/find-accented-labels.ts'
 import { getButton } from '@core-test/get-button.ts'
 import { findSelectOptionLabels, findShownSelections, openSelect, pickSelectOption } from '@core-test/select.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
+import { isEqual } from 'lodash-es'
 import { h, nextTick } from 'vue'
 
 mockXoCollections('host', 'pool', 'sr')
@@ -191,9 +193,9 @@ describe('validation', () => {
 
   function findFieldsInError(wrapper: VueWrapper) {
     return wrapper
-      .findAll('.vts-input-wrapper')
-      .filter(field => field.text().includes(t('form:error:required')))
-      .map(field => field.get('label').text())
+      .findAllComponents(VtsInputWrapper)
+      .filter(field => [field.props('message')].flat().some(message => isEqual(message, requiredMessage())))
+      .map(field => field.props('label'))
   }
 
   it('displays the error of a required field once the user left it', async () => {

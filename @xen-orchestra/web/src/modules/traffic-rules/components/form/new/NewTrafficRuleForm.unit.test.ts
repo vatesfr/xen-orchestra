@@ -9,8 +9,8 @@ import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import { vmDeviceCollectionsMock, mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
-import { getInputWrapper } from '@core-test/find-input-labels.ts'
-import { chooseSelectOption, findDetailedOptions, openSelect } from '@core-test/select.ts'
+import { chooseFieldOption, getInputWrapper } from '@core-test/find-input-labels.ts'
+import { findDetailedOptions, openSelect } from '@core-test/select.ts'
 import { SDN_CONTROLLER_OF_METHOD_KEY, VM_OPERATIONS } from '@vates/types'
 import { mount } from '@vue/test-utils'
 
@@ -79,7 +79,7 @@ describe('from VM', () => {
     ]
     const wrapper = mountForm(XAPI_PLUGIN_POOL)
 
-    await chooseSelectOption(wrapper, t('vif'), { container: getInputWrapper(wrapper, t('object')) })
+    await chooseFieldOption(wrapper, t('object'), t('vif'))
     await openSelect(getInputWrapper(wrapper, t('from-vm')))
 
     expect(findDetailedOptions(wrapper)).toMatchObject([

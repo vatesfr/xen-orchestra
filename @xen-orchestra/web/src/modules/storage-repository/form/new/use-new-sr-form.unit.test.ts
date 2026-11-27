@@ -18,7 +18,7 @@ import { OVERLAY_ABORT_EVENT } from '@core/packages/overlay/symbols.ts'
 import { SR_ACCESS_MODE } from '@core/types/storage-repository.type.ts'
 import { dangerMessage, warningMessage } from '@core-test/field-messages.ts'
 import { renderSelect } from '@core-test/mount-with-select.ts'
-import { chooseSelectOption, findOptions, openSelect } from '@core-test/select.ts'
+import { chooseSelectOption, findOptionProperties, findOptions, openSelect } from '@core-test/select.ts'
 import { flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
@@ -303,7 +303,7 @@ describe('poolSelectBindings', () => {
 
     await openSelect(wrapper)
 
-    expect(findOptions(wrapper).map(({ properties: { label, icon } }) => ({ label, icon }))).toEqual([
+    expect(findOptionProperties(wrapper, ['label', 'icon'])).toEqual([
       { label: POOL.name_label, icon: 'object:pool' },
       { label: DISKOR_POOL_NAME, icon: 'object:pool' },
     ])
@@ -345,7 +345,7 @@ describe('hostSelectBindings', () => {
 
     await openSelect(wrapper)
 
-    expect(findOptions(wrapper).map(({ properties: { label, icon } }) => ({ label, icon }))).toEqual([
+    expect(findOptionProperties(wrapper, ['label', 'icon'])).toEqual([
       { label: MASTER.name_label, icon: objectIcon('host', 'running') },
       { label: SLAVE.name_label, icon: objectIcon('host', 'running') },
     ])
@@ -376,14 +376,7 @@ describe('typeSelectBindings', () => {
 
     await openSelect(wrapper)
 
-    expect(
-      findOptions(wrapper).map(({ properties: { label, icon, group, isFirstInGroup } }) => ({
-        label,
-        icon,
-        group,
-        isFirstInGroup,
-      }))
-    ).toEqual(expected)
+    expect(findOptionProperties(wrapper, ['label', 'icon', 'group', 'isFirstInGroup'])).toEqual(expected)
   })
 })
 

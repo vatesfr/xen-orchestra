@@ -19,7 +19,7 @@ import { seedV2vDestinationPools, V2V_MANAGEMENT_NETWORK_ID } from '@/test/seed-
 import type { FormSelectId } from '@core/packages/form-select'
 import { dangerMessage } from '@core-test/field-messages.ts'
 import { renderSelect } from '@core-test/mount-with-select.ts'
-import { findOptions, findSelectOptionLabels, findShownSelections, openSelect } from '@core-test/select.ts'
+import { findOptionProperties, findSelectOptionLabels, findShownSelections, openSelect } from '@core-test/select.ts'
 import { flushPromises } from '@vue/test-utils'
 import { h, nextTick, ref } from 'vue'
 
@@ -306,9 +306,9 @@ describe('poolSelectBindings', () => {
 
     await openSelect(wrapper)
 
-    expect(findOptions(wrapper).map(option => option.properties.counts)).toEqual([
-      { hosts: 1, srs: 1, networks: 1 },
-      { hosts: 0, srs: 1, networks: 0 },
+    expect(findOptionProperties(wrapper, ['counts'])).toEqual([
+      { counts: { hosts: 1, srs: 1, networks: 1 } },
+      { counts: { hosts: 0, srs: 1, networks: 0 } },
     ])
   })
 })

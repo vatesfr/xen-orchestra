@@ -9,7 +9,7 @@ import { createPool, OTHER_POOL_ID } from '@/test/create-pool.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountWithSetup } from '@/test/mount-with-setup.ts'
 import { renderSelect } from '@core-test/mount-with-select.ts'
-import { chooseSelectOption, findOptions, findSelectOptionLabels, openSelect } from '@core-test/select.ts'
+import { chooseSelectOption, findOptionSourceIds, findSelectOptionLabels, openSelect } from '@core-test/select.ts'
 import { h, nextTick, reactive, ref } from 'vue'
 
 mockXoCollections('pool', 'pif', 'network')
@@ -100,7 +100,7 @@ describe('pifSelectId', () => {
 
     await openSelect(wrapper.get('.pif'))
 
-    expect(findOptions(wrapper).map(option => option.source.id)).toEqual([VLAN_PIF.id])
+    expect(findOptionSourceIds(wrapper)).toEqual([VLAN_PIF.id])
   })
 
   it('sets the PIF of the interface by its id', async () => {

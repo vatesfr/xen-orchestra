@@ -7,8 +7,7 @@ import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections
 import { mountSettled } from '@/test/mount-with-props.ts'
 import { itCancelsFromCancelButton, itConfirms, itDoesNotConfirm, itTellsRequiredFields } from '@core-test/drawer.ts'
 import { dangerMessage } from '@core-test/field-messages.ts'
-import { fillField, getInputWrapper } from '@core-test/find-input-labels.ts'
-import { chooseSelectOption } from '@core-test/select.ts'
+import { chooseFieldOption, fillField } from '@core-test/find-input-labels.ts'
 import { VM_POWER_STATE } from '@vates/types'
 
 mockXoCollections('pool', 'host', 'sr', 'pbd')
@@ -32,10 +31,7 @@ function mountDrawer(vm: FrontXoVm = VM) {
 async function mountDrawerOnSr() {
   const wrapper = await mountDrawer()
   // An SR option shows its free space and location after its name
-  await chooseSelectOption(wrapper, SR.name_label, {
-    container: getInputWrapper(wrapper, t('storage-repository')),
-    detailed: true,
-  })
+  await chooseFieldOption(wrapper, t('storage-repository'), SR.name_label, { detailed: true })
 
   return wrapper
 }

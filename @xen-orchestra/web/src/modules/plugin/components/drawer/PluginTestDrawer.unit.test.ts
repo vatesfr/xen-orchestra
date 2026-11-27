@@ -5,10 +5,9 @@ import type { JsonSchema } from '@/modules/plugin/utils/json-schema.util.ts'
 import { createPlugin } from '@/test/create-plugin.ts'
 import { t } from '@/test/i18n.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
-import VtsFormErrorSummary from '@core/components/form-error-summary/VtsFormErrorSummary.vue'
-import { findDrawerButtonLabels, itCancelsFromCancelButton, itConfirms } from '@core-test/drawer.ts'
+import { itCancelsFromCancelButton, itConfirms, itOffersDrawerButtons } from '@core-test/drawer.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
-import { submitForm } from '@core-test/submit-form.ts'
+import { submitFormForErrors } from '@core-test/submit-form.ts'
 
 const TEST_SCHEMA = {
   type: 'object',
@@ -44,9 +43,7 @@ it('displays no form when the test needs no data', () => {
   expect(wrapper.findComponent(JsonSchemaField).exists()).toBe(false)
 })
 
-it('offers to cancel or to test', () => {
-  expect(findDrawerButtonLabels(mountDrawer())).toEqual([t('cancel'), t('action:test')])
-})
+itOffersDrawerButtons('offers to cancel or to test', () => mountDrawer(), [t('cancel'), t('action:test')])
 
 itCancelsFromCancelButton(mountDrawer)
 
@@ -61,8 +58,6 @@ itConfirms(
 it('lists the missing fields instead of confirming', async () => {
   const wrapper = mountDrawer(createPlugin({ testable: true, testSchema: REQUIRED_TEST_SCHEMA }))
 
-  await submitForm(wrapper)
-
+  expect(await submitFormForErrors(wrapper)).toHaveLength(1)
   expect(wrapper.emitted('confirm')).toBeUndefined()
-  expect(wrapper.getComponent(VtsFormErrorSummary).props('errors')).toHaveLength(1)
 })

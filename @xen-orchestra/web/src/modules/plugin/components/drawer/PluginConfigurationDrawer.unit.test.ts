@@ -5,11 +5,10 @@ import type { JsonSchema } from '@/modules/plugin/utils/json-schema.util.ts'
 import { createPlugin } from '@/test/create-plugin.ts'
 import { t } from '@/test/i18n.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
-import VtsFormErrorSummary from '@core/components/form-error-summary/VtsFormErrorSummary.vue'
-import { findDrawerButtonLabels, itCancelsFromCancelButton, itConfirms } from '@core-test/drawer.ts'
+import { itCancelsFromCancelButton, itConfirms, itOffersDrawerButtons } from '@core-test/drawer.ts'
 import { getButton } from '@core-test/get-button.ts'
 import { chooseSelectOption } from '@core-test/select.ts'
-import { submitForm } from '@core-test/submit-form.ts'
+import { submitFormForErrors } from '@core-test/submit-form.ts'
 
 const SCHEMA = {
   type: 'object',
@@ -71,9 +70,7 @@ it('offers no preset for a plugin without presets', () => {
   expect(wrapper.text()).not.toContain(t('action:apply'))
 })
 
-it('offers to cancel or to save', () => {
-  expect(findDrawerButtonLabels(mountDrawer())).toEqual([t('cancel'), t('action:save')])
-})
+itOffersDrawerButtons('offers to cancel or to save', () => mountDrawer(), [t('cancel'), t('action:save')])
 
 itCancelsFromCancelButton(mountDrawer)
 
@@ -82,8 +79,6 @@ itConfirms('confirms with the edited configuration when it is submitted', mountE
 it('lists the missing fields instead of confirming', async () => {
   const wrapper = mountDrawer(createPlugin({ configurationSchema: SCHEMA, configuration: undefined }))
 
-  await submitForm(wrapper)
-
+  expect(await submitFormForErrors(wrapper)).toHaveLength(2)
   expect(wrapper.emitted('confirm')).toBeUndefined()
-  expect(wrapper.getComponent(VtsFormErrorSummary).props('errors')).toHaveLength(2)
 })

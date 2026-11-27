@@ -32,7 +32,7 @@ import {
 } from '@/test/v2v-mapping-fixtures.ts'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
-import { findDrawerButtonLabels, itCancelsFromCancelButton } from '@core-test/drawer.ts'
+import { itCancelsFromCancelButton, itOffersDrawerButtons } from '@core-test/drawer.ts'
 import { submitForm } from '@core-test/submit-form.ts'
 import type { XoV2vVm } from '@vates/types'
 import { mount, type VueWrapper } from '@vue/test-utils'
@@ -108,11 +108,7 @@ it('shows the options of the VM', async () => {
   })
 })
 
-it('offers to cancel or to save', async () => {
-  const wrapper = await mountDrawer()
-
-  expect(findDrawerButtonLabels(wrapper)).toEqual([t('cancel'), t('action:save')])
-})
+itOffersDrawerButtons('offers to cancel or to save', mountDrawer, [t('cancel'), t('action:save')])
 
 it('shows the targets loading and cannot be saved while the pool offers load', async () => {
   HOLD_LOADING.SRs()

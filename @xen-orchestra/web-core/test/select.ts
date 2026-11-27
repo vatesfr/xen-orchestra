@@ -30,6 +30,16 @@ export function findOptions(wrapper: Pick<VueWrapper, 'findAllComponents'>) {
   return findAllGenericComponents(wrapper, 'VtsOption').map(option => option.props('option') as FormOption)
 }
 
+// The id of the source of each `VtsOption` of an open select, for options built from objects
+export function findOptionSourceIds(wrapper: Pick<VueWrapper, 'findAllComponents'>) {
+  return findOptions(wrapper).map(option => option.source.id)
+}
+
+// The `keys` of the custom properties of each `VtsOption` of an open select
+export function findOptionProperties(wrapper: Pick<VueWrapper, 'findAllComponents'>, keys: string[]) {
+  return findOptions(wrapper).map(({ properties }) => Object.fromEntries(keys.map(key => [key, properties[key]])))
+}
+
 // Every `VtsDetailedOption` of an open select, as what it shows: its label, its icon and its tooltip, its details
 export function findDetailedOptions(wrapper: Pick<VueWrapper, 'findAllComponents'>) {
   return wrapper.findAllComponents(VtsDetailedOption).map(option => ({

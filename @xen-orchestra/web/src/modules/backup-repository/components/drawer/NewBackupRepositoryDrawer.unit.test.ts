@@ -5,11 +5,16 @@ import NewBackupRepositoryReviewStep from '@/modules/backup-repository/component
 import { t } from '@/test/i18n.ts'
 import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { mountSettled } from '@/test/mount-with-props.ts'
-import { itCancelsFromCancelButton, itConfirmsOnceSubmitted, itGoesBackToStep, itShowsStep } from '@core-test/drawer.ts'
-import { fillField, getInputWrapper } from '@core-test/find-input-labels.ts'
+import {
+  itCancelsFromCancelButton,
+  itConfirmsOnceSubmitted,
+  itGoesBackToStep,
+  itShowsStep,
+  itStaysOnStepWhenInvalid,
+} from '@core-test/drawer.ts'
+import { chooseFieldOption, fillField } from '@core-test/find-input-labels.ts'
 import { findShownComponentNames } from '@core-test/find-shown-components.ts'
 import { getButton } from '@core-test/get-button.ts'
-import { chooseSelectOption } from '@core-test/select.ts'
 import { submitForm } from '@core-test/submit-form.ts'
 import type { VueWrapper } from '@vue/test-utils'
 
@@ -36,11 +41,8 @@ function findRenderedSteps(wrapper: VueWrapper) {
 async function mountDrawerAtDetailsStep() {
   const wrapper = await mountDrawer()
   await fillField(wrapper, t('name'), 'My repository')
-  await chooseSelectOption(wrapper, t('nfs'), { container: getInputWrapper(wrapper, t('type')) })
-  await chooseSelectOption(wrapper, t('vhd-file'), {
-    container: getInputWrapper(wrapper, t('backup-format')),
-    detailed: true,
-  })
+  await chooseFieldOption(wrapper, t('type'), t('nfs'))
+  await chooseFieldOption(wrapper, t('backup-format'), t('vhd-file'), { detailed: true })
   await submitForm(wrapper)
 
   return wrapper
@@ -55,16 +57,19 @@ async function mountDrawerAtReviewStep() {
   return wrapper
 }
 
-it.each([
-  ['general', mountDrawer],
-  ['details', mountDrawerAtDetailsStep],
-] as const)('stays on the %s step when it is submitted while invalid', async (step, mountDrawerAtStep) => {
-  const wrapper = await mountDrawerAtStep()
+itStaysOnStepWhenInvalid(
+  'stays on the general step when it is submitted while invalid',
+  mountDrawer,
+  findRenderedSteps,
+  ['general']
+)
 
-  await submitForm(wrapper)
-
-  expect(findRenderedSteps(wrapper)).toEqual([step])
-})
+itStaysOnStepWhenInvalid(
+  'stays on the details step when it is submitted while invalid',
+  mountDrawerAtDetailsStep,
+  findRenderedSteps,
+  ['details']
+)
 
 describe('general step', () => {
   itShowsStep('is the first step, offering to cancel or to continue', mountDrawer, findRenderedSteps, {

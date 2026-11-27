@@ -8,7 +8,7 @@ import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountSettled } from '@/test/mount-with-props.ts'
 import { itCancelsFromCancelButton, itConfirms, itDoesNotConfirm } from '@core-test/drawer.ts'
-import { fillField, getInputWrapper } from '@core-test/find-input-labels.ts'
+import { chooseFieldOption, fillField } from '@core-test/find-input-labels.ts'
 import { chooseSelectOption } from '@core-test/select.ts'
 import { TUNNEL_PROTOCOL } from '@vates/types'
 
@@ -32,7 +32,7 @@ function mountDrawer() {
 async function mountFilledDrawer() {
   const wrapper = await mountDrawer()
   await fillField(wrapper, t('name'), 'Private network')
-  await chooseSelectOption(wrapper, 'GRE', { container: getInputWrapper(wrapper, t('encapsulation')) })
+  await chooseFieldOption(wrapper, t('encapsulation'), 'GRE')
   await chooseSelectOption(wrapper, PIF.device, {
     container: findTableCell(wrapper, t('pif')),
     detailed: true,

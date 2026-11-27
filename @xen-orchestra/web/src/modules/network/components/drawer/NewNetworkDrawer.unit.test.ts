@@ -6,8 +6,7 @@ import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountSettled } from '@/test/mount-with-props.ts'
 import { itCancelsFromCancelButton, itConfirms, itDoesNotConfirm, itTellsRequiredFields } from '@core-test/drawer.ts'
-import { fillField, getInputWrapper } from '@core-test/find-input-labels.ts'
-import { chooseSelectOption } from '@core-test/select.ts'
+import { chooseFieldOption, fillField } from '@core-test/find-input-labels.ts'
 
 mockXoCollections('pool', 'host', 'network', 'pif')
 
@@ -27,7 +26,7 @@ function mountDrawer() {
 
 async function mountFilledDrawer() {
   const wrapper = await mountDrawer()
-  await chooseSelectOption(wrapper, PIF.device, { container: getInputWrapper(wrapper, t('interface')) })
+  await chooseFieldOption(wrapper, t('interface'), PIF.device)
   await fillField(wrapper, t('name'), 'Network')
   await fillField(wrapper, t('vlan'), '10')
 

@@ -6,8 +6,8 @@ import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountSettled } from '@/test/mount-with-props.ts'
 import { itCancelsFromCancelButton, itConfirms, itDoesNotConfirm, itTellsRequiredFields } from '@core-test/drawer.ts'
-import { fillField, getInputWrapper } from '@core-test/find-input-labels.ts'
-import { chooseSelectOption, pickSelectOption } from '@core-test/select.ts'
+import { chooseFieldOption, fillField } from '@core-test/find-input-labels.ts'
+import { pickSelectOption } from '@core-test/select.ts'
 import { BOND_MODE } from '@vates/types'
 
 mockXoCollections('pool', 'host', 'network', 'pif')
@@ -31,9 +31,9 @@ function mountDrawer() {
 
 async function mountFilledDrawer() {
   const wrapper = await mountDrawer()
-  await chooseSelectOption(wrapper, 'eth0', { container: getInputWrapper(wrapper, t('interfaces')) })
+  await chooseFieldOption(wrapper, t('interfaces'), 'eth0')
   await pickSelectOption(wrapper, 'eth1')
-  await chooseSelectOption(wrapper, BOND_MODE.ACTIVE_BACKUP, { container: getInputWrapper(wrapper, t('bond-mode')) })
+  await chooseFieldOption(wrapper, t('bond-mode'), BOND_MODE.ACTIVE_BACKUP)
   await fillField(wrapper, t('name'), 'Bonded network')
 
   return wrapper

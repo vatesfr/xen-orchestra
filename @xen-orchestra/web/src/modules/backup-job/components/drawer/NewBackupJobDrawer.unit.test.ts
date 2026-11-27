@@ -7,7 +7,13 @@ import BackupJobTransferStep from '@/modules/backup-job/components/form/steps/Ba
 import { mockBackupJobFormCollections, resetBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
 import { t } from '@/test/i18n.ts'
 import { mountSettled } from '@/test/mount-with-props.ts'
-import { itCancelsFromCancelButton, itGoesBackToStep, itShowsStep } from '@core-test/drawer.ts'
+import {
+  itCancelsFromCancelButton,
+  itConfirms,
+  itGoesBackToStep,
+  itShowsStep,
+  itStaysOnStepWhenInvalid,
+} from '@core-test/drawer.ts'
 import { fillField } from '@core-test/find-input-labels.ts'
 import { findShownComponentNames } from '@core-test/find-shown-components.ts'
 import { submitForm } from '@core-test/submit-form.ts'
@@ -78,13 +84,9 @@ describe('source step', () => {
     buttons: [t('cancel'), t('action:continue')],
   })
 
-  it('stays on the step when it is submitted while invalid', async () => {
-    const wrapper = await mountDrawer()
-
-    await submitForm(wrapper)
-
-    expect(findRenderedSteps(wrapper)).toEqual(['source'])
-  })
+  itStaysOnStepWhenInvalid('stays on the step when it is submitted while invalid', mountDrawer, findRenderedSteps, [
+    'source',
+  ])
 
   itCancelsFromCancelButton(mountDrawer)
 })
@@ -114,15 +116,11 @@ describe('metadata backup', () => {
     buttons: [t('action:back'), t('action:create')],
   })
 
-  it('confirms the payload of the job once the review is submitted', async () => {
-    const wrapper = await mountMetadataDrawerAtReviewStep()
-
-    await submitForm(wrapper)
-
-    expect(wrapper.emitted('confirm')).toEqual([
-      [expect.objectContaining({ type: 'metadataBackup', name: 'Metadata backup' })],
-    ])
-  })
+  itConfirms(
+    'confirms the payload of the job once the review is submitted',
+    mountMetadataDrawerAtReviewStep,
+    expect.objectContaining({ type: 'metadataBackup', name: 'Metadata backup' })
+  )
 
   it('goes back to the edited step from the review', async () => {
     const wrapper = await mountMetadataDrawerAtReviewStep()

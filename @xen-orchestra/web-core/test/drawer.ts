@@ -18,6 +18,12 @@ export function findDrawerButtonLabels(wrapper: VueWrapper) {
   return findButtonLabels(wrapper, '.ui-drawer .buttons button')
 }
 
+export function itOffersDrawerButtons(name: string, mountDrawer: MountDrawer, buttons: string[]) {
+  it(name, async () => {
+    expect(findDrawerButtonLabels(await mountDrawer())).toEqual(buttons)
+  })
+}
+
 export function itTellsRequiredFields(mountDrawer: MountDrawer) {
   it('tells which fields are required', async () => {
     expect((await mountDrawer()).findComponent(VtsRequiredHint).exists()).toBe(true)
@@ -85,13 +91,34 @@ export function itShowsStep(
   })
 }
 
-export function itGoesBackToStep(name: string, mountAtStep: MountDrawer, readStep: ReadStep, previousStep: unknown) {
+// `act` moves the drawer from the step `mountAtStep` mounts it on, without emitting `notEmitted`
+function itMovesToStep(
+  name: string,
+  {
+    mountAtStep,
+    readStep,
+    act,
+  }: { mountAtStep: MountDrawer; readStep: ReadStep; act: (wrapper: VueWrapper) => Promise<void> },
+  { step, notEmitted }: { step: unknown; notEmitted: 'cancel' | 'confirm' }
+) {
   it(name, async () => {
     const wrapper = await mountAtStep()
 
-    await clickButton(wrapper, t('action:back'))
+    await act(wrapper)
 
-    expect(readStep(wrapper)).toEqual(previousStep)
-    expect(wrapper.emitted('cancel')).toBeUndefined()
+    expect(readStep(wrapper)).toEqual(step)
+    expect(wrapper.emitted(notEmitted)).toBeUndefined()
   })
+}
+
+export function itStaysOnStepWhenInvalid(name: string, mountAtStep: MountDrawer, readStep: ReadStep, step: unknown) {
+  itMovesToStep(name, { mountAtStep, readStep, act: submitForm }, { step, notEmitted: 'confirm' })
+}
+
+export function itGoesBackToStep(name: string, mountAtStep: MountDrawer, readStep: ReadStep, previousStep: unknown) {
+  itMovesToStep(
+    name,
+    { mountAtStep, readStep, act: wrapper => clickButton(wrapper, t('action:back')) },
+    { step: previousStep, notEmitted: 'cancel' }
+  )
 }

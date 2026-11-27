@@ -6,8 +6,7 @@ import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections
 import { mountSettled } from '@/test/mount-with-props.ts'
 import { itCancelsFromCancelButton, itConfirms, itDoesNotConfirm, itTellsRequiredFields } from '@core-test/drawer.ts'
 import { dangerMessage } from '@core-test/field-messages.ts'
-import { getInputWrapper } from '@core-test/find-input-labels.ts'
-import { chooseSelectOption } from '@core-test/select.ts'
+import { chooseFieldOption } from '@core-test/find-input-labels.ts'
 
 mockXoCollections('network', 'pif')
 
@@ -26,7 +25,7 @@ function mountDrawer() {
 
 async function mountDrawerOnNetwork() {
   const wrapper = await mountDrawer()
-  await chooseSelectOption(wrapper, NETWORK.name_label, { container: getInputWrapper(wrapper, t('network')) })
+  await chooseFieldOption(wrapper, t('network'), NETWORK.name_label)
 
   return wrapper
 }

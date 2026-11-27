@@ -9,7 +9,7 @@ import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountWithSetup } from '@/test/mount-with-setup.ts'
 import { renderSelect } from '@core-test/mount-with-select.ts'
-import { findOptions, findSelectOptionLabels, openSelect } from '@core-test/select.ts'
+import { findOptionProperties, findOptionSourceIds, findSelectOptionLabels, openSelect } from '@core-test/select.ts'
 import { IP_CONFIGURATION_MODE } from '@vates/types'
 import { nextTick, type Ref, ref } from 'vue'
 
@@ -52,7 +52,7 @@ async function findOfferedPifIds(options: Partial<PifSelectOptions> = {}) {
   const { wrapper } = mountPifSelect(options)
   await openSelect(wrapper)
 
-  return findOptions(wrapper).map(option => option.source.id)
+  return findOptionSourceIds(wrapper)
 }
 
 describe('options', () => {
@@ -107,9 +107,9 @@ describe('options', () => {
 
     await openSelect(wrapper)
 
-    expect(findOptions(wrapper).map(option => option.properties.details)).toEqual([
-      'eth0',
-      t('pif-device-vlan', { device: 'eth0', vlan: 10 }),
+    expect(findOptionProperties(wrapper, ['details'])).toEqual([
+      { details: 'eth0' },
+      { details: t('pif-device-vlan', { device: 'eth0', vlan: 10 }) },
     ])
   })
 })
