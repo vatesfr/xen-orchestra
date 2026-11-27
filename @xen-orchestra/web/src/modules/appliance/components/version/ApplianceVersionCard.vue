@@ -9,6 +9,14 @@
       </template>
       <template #description>
         <template v-if="checking">{{ t('appliance:channel-checking', { channel }) }}</template>
+        <template v-else-if="lastCheckedDate !== undefined">
+          <I18nT keypath="appliance:channel-last-check" scope="global" tag="span">
+            <template #channel>{{ channel }}</template>
+            <template #date>
+              <code>{{ lastCheckedDate }}</code>
+            </template>
+          </I18nT>
+        </template>
         <template v-else>{{ t('appliance:channel', { channel }) }}</template>
       </template>
     </UiCardTitle>
@@ -84,12 +92,14 @@ import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiTag, { type TagAccent } from '@core/components/ui/tag/UiTag.vue'
+import { formatDate, formatTime } from '@core/utils/time.util.ts'
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { I18nT, useI18n } from 'vue-i18n'
 
-const { checking, hasUpdates, registered, upgrade } = defineProps<{
+const { checking, hasUpdates, registered, upgrade, lastCheckedAt } = defineProps<{
   channel: string
   checking: boolean
+  lastCheckedAt?: number
   hasUpdates: boolean
   registered: boolean
   currentVersion?: string
@@ -118,6 +128,14 @@ const statusTag = computed<{ label: string; accent: TagAccent; icon?: IconName }
   }
 
   return { label: t('appliance:update-available'), accent: 'info', icon: 'action:download' }
+})
+
+const lastCheckedDate = computed(() => {
+  if (lastCheckedAt === undefined) {
+    return undefined
+  }
+
+  return `${formatDate(lastCheckedAt)} ${formatTime(lastCheckedAt)}`
 })
 
 const unknownNextVersionDetail = computed(() => {

@@ -75,7 +75,9 @@ describe('openInstallUpdateDrawer', () => {
   it('opens the drawer with the versions', () => {
     mountInstallUpdate().openInstallUpdateDrawer()
 
-    expect(getDrawer().open).toHaveBeenCalledWith({ props: expect.objectContaining(VERSIONS) })
+    expect(getDrawer().open).toHaveBeenCalledWith({
+      props: expect.objectContaining({ ...VERSIONS, channel: t('appliance:channel-stable') }),
+    })
   })
 
   it('names the channel as unknown while it is not known', () => {
