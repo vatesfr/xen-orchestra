@@ -5,6 +5,7 @@ import type {
 import { useXoBackupRepositoryForgetJob } from '@/modules/backup-repository/jobs/xo-backup-repository-forget.job.ts'
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
+import { createMirrorBackupJob, createVmBackupJob } from '@/test/create-backup-job.ts'
 import { createTwoBrs } from '@/test/create-br.ts'
 import { t } from '@/test/i18n.ts'
 import { itCanRun, itCannotRun, itMonitorsTaskPerTarget } from '@/test/job-cases.ts'
@@ -15,7 +16,7 @@ import { ref } from 'vue'
 
 const post = mockedExport(fetchPost)
 
-const backupJobs = { value: [] as unknown[] }
+const backupJobs = { value: [] as FrontAnyXoBackupJob[] }
 
 // The task and backup job collections would open SSE subscriptions
 mockXoTaskUtils()
@@ -33,10 +34,6 @@ beforeEach(() => {
 })
 
 const [firstBr, secondBr] = createTwoBrs()
-
-function createBackupJob(overrides: Record<string, unknown>) {
-  return { id: 'backup-job-1', name: 'Backup job', type: 'backup', ...overrides } as unknown as FrontAnyXoBackupJob
-}
 
 function mountForgetJob(brs: FrontXoBackupRepository[]) {
   return mountComposable(() => useXoBackupRepositoryForgetJob(() => brs)).wrapper.vm
@@ -60,7 +57,7 @@ describe('validate', () => {
     {
       name: 'can run with repositories used by no backup job',
       mountJob: () => {
-        backupJobs.value = [createBackupJob({ remotes: { id: 'backup-repository-456' } })]
+        backupJobs.value = [createVmBackupJob()]
 
         return mountForgetJob([firstBr])
       },
@@ -76,7 +73,7 @@ describe('validate', () => {
     {
       name: 'cannot run when a backup job uses a repository',
       mountJob: () => {
-        backupJobs.value = [createBackupJob({ remotes: { id: secondBr.id } })]
+        backupJobs.value = [createVmBackupJob({ remotes: { id: secondBr.id } })]
 
         return mountForgetJob([firstBr, secondBr])
       },
@@ -86,13 +83,8 @@ describe('validate', () => {
 
   it('counts once a backup job using several of the repositories', () => {
     backupJobs.value = [
-      createBackupJob({ id: 'targets-both', remotes: { id: { __or: [firstBr.id, secondBr.id] } } }),
-      createBackupJob({
-        id: 'mirror',
-        type: 'mirrorBackup',
-        sourceRemote: firstBr.id,
-        remotes: { id: 'backup-repository-456' },
-      }),
+      createVmBackupJob({ remotes: { id: { __or: [firstBr.id, secondBr.id] } } }),
+      createMirrorBackupJob({ sourceRemote: firstBr.id }),
     ]
 
     expect(mountForgetJob([firstBr, secondBr]).errorMessage).toBe(
