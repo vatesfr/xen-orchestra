@@ -12,6 +12,9 @@
       >
         {{ t('action:connect-pool') }}
       </UiButton>
+      <VtsActionsMenu :label="t('more-actions')" size="medium" no-section-title>
+        <SiteRestartXoServerButton />
+      </VtsActionsMenu>
     </template>
   </UiHeadBar>
   <TabList :label="XOA_NAME">
@@ -39,7 +42,9 @@
 
 <script lang="ts" setup>
 import { usePoolConnection } from '@/modules/pool/composables/use-pool-connection.composable.ts'
+import SiteRestartXoServerButton from '@/modules/site/components/actions/restart-xo-server/SiteRestartXoServerButton.vue'
 import { XOA_NAME } from '@/shared/constants.ts'
+import VtsActionsMenu from '@core/components/menu/VtsActionsMenu.vue'
 import TabList from '@core/components/tab-list/TabList.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiHeadBar from '@core/components/ui/head-bar/UiHeadBar.vue'
