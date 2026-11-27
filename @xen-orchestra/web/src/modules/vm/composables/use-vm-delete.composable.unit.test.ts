@@ -1,7 +1,7 @@
 import { useVmDelete } from '@/modules/vm/composables/use-vm-delete.composable.ts'
 import { useXoVmDeleteJob } from '@/modules/vm/jobs/xo-vm-delete.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { createJobResult } from '@/test/create-job-result.ts'
+import { createJobStub } from '@/test/create-job-result.ts'
 import { createVm } from '@/test/create-vm.ts'
 import {
   confirmModalOpening,
@@ -18,14 +18,14 @@ import { t } from '@/test/i18n.ts'
 import { deleteModalMock, mockDeleteModal } from '@/test/mock-delete-modal.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { routeQueryMock, mockRouteQuery } from '@/test/mock-route-query.ts'
-import { mockModule, mockedExport } from '@/test/spy-on-module.ts'
+import { mockModule } from '@/test/spy-on-module.ts'
 import type { useTypeToConfirmModal } from '@core/composables/modals/use-type-to-confirm-modal.ts'
 import { type MaybeRefOrGetter, ref, toValue } from 'vue'
 
 // The job deletes the VMs through the REST API
-const useDeleteJob = mockedExport(useXoVmDeleteJob)
+const deleteJob = createJobStub(useXoVmDeleteJob)
 
-const run = vi.fn()
+const { run } = deleteJob
 const detachedRun = createDetachedJobRun(run)
 const openTypeToConfirmModal = vi.fn()
 
@@ -41,8 +41,7 @@ mockOverlay()
 mockRouteQuery()
 
 beforeEach(() => {
-  run.mockReset()
-  useDeleteJob.mockReturnValue(createJobResult(run))
+  deleteJob.reset()
   deleteModalMock.reset()
   openTypeToConfirmModal.mockReset()
   overlayMock.reset()
@@ -107,7 +106,7 @@ describe('with protected VMs', () => {
   it('only hands the job the VMs not protected against deletion', () => {
     deleteAction.mount([firstVm, protectedVm, secondVm])
 
-    const jobVms = toValue(useDeleteJob.mock.calls[0][0] as MaybeRefOrGetter<FrontXoVm[]>)
+    const jobVms = toValue(deleteJob.use.mock.calls[0][0] as MaybeRefOrGetter<FrontXoVm[]>)
 
     expect(jobVms.map(vm => vm.id)).toEqual([firstVm.id, secondVm.id])
   })
@@ -153,7 +152,7 @@ describe('on confirm', () => {
 })
 
 it('exposes whether the VMs can be deleted, are being deleted, and why they cannot be', () => {
-  useDeleteJob.mockReturnValue(createJobResult(run, { canRun: false, isRunning: true, errorMessage: 'In progress' }))
+  deleteJob.setState({ canRun: false, isRunning: true, errorMessage: 'In progress' })
 
   const result = deleteAction.mount([firstVm])
 

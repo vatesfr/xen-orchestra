@@ -3,10 +3,10 @@ import {
   type NewBackupRepositoryPayload,
   useXoBackupRepositoryCreateJob,
 } from '@/modules/backup-repository/jobs/xo-backup-repository-create.job.ts'
+import { createJobStub } from '@/test/create-job-result.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
-import { mockedExport } from '@/test/spy-on-module.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import type { Ref } from 'vue'
 
@@ -17,9 +17,9 @@ type OverlayOptions = {
   }
 }
 
-const useCreateJob = mockedExport(useXoBackupRepositoryCreateJob)
+const createJob = createJobStub(useXoBackupRepositoryCreateJob)
 
-const run = vi.fn()
+const { run } = createJob
 
 mockOverlay()
 
@@ -29,12 +29,10 @@ const PAYLOAD: NewBackupRepositoryPayload = {
 }
 
 beforeEach(() => {
-  run.mockReset()
+  createJob.reset()
   overlayMock.reset()
 
   silenceConsoleError()
-
-  useCreateJob.mockReturnValue({ run })
 })
 
 function mountNewBackupRepository() {
@@ -42,7 +40,7 @@ function mountNewBackupRepository() {
 }
 
 function getJobPayload() {
-  return (useCreateJob.mock.calls[0] as [Ref<NewBackupRepositoryPayload | undefined>])[0]
+  return (createJob.use.mock.calls[0] as [Ref<NewBackupRepositoryPayload | undefined>])[0]
 }
 
 it('has no payload before the drawer is confirmed', () => {

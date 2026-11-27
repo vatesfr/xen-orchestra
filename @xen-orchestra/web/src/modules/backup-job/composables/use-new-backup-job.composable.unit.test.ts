@@ -1,11 +1,12 @@
 import { useNewBackupJob } from '@/modules/backup-job/composables/use-new-backup-job.composable.ts'
-import type {
-  NewBackupJobPayload,
+import {
+  type NewBackupJobPayload,
   useXoBackupJobCreateJob,
 } from '@/modules/backup-job/jobs/xo-backup-job-create.job.ts'
+import { createJobStub } from '@/test/create-job-result.ts'
+import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
-import type { useOverlay } from '@core/packages/overlay/use-overlay.ts'
+import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import type { Ref } from 'vue'
 
@@ -16,20 +17,11 @@ type OverlayOptions = {
   }
 }
 
-const { useCreateJob, run, useOverlayMock, open } = {
-  useCreateJob: vi.fn(),
-  run: vi.fn(),
-  useOverlayMock: vi.fn(),
-  open: vi.fn(),
-}
+const createJob = createJobStub(useXoBackupJobCreateJob)
 
-mockModule(import('@/modules/backup-job/jobs/xo-backup-job-create.job.ts'), () => ({
-  useXoBackupJobCreateJob: useCreateJob as unknown as typeof useXoBackupJobCreateJob,
-}))
+const { run } = createJob
 
-mockModule(import('@core/packages/overlay/use-overlay.ts'), () => ({
-  useOverlay: useOverlayMock as unknown as typeof useOverlay,
-}))
+mockOverlay()
 
 const PAYLOAD: NewBackupJobPayload = {
   type: 'metadataBackup',
@@ -43,27 +35,22 @@ const PAYLOAD: NewBackupJobPayload = {
 }
 
 beforeEach(() => {
-  useCreateJob.mockReset()
-  run.mockReset()
-  useOverlayMock.mockReset()
-  open.mockReset()
+  createJob.reset()
+  overlayMock.reset()
 
-  vi.spyOn(console, 'error').mockImplementation(() => {})
-
-  useCreateJob.mockReturnValue({ run })
-  useOverlayMock.mockReturnValue({ open, abort: vi.fn() })
+  silenceConsoleError()
 })
 
 function mountNewBackupJob() {
   return mountComposable(() => useNewBackupJob()).wrapper.vm
 }
 
-function getOverlayOptions(): OverlayOptions {
-  return useOverlayMock.mock.calls[0][0]
+function getOverlayOptions() {
+  return overlayMock.getOverlay<OverlayOptions>()
 }
 
 function getJobPayload() {
-  return (useCreateJob.mock.calls[0] as [Ref<NewBackupJobPayload | undefined>])[0]
+  return (createJob.use.mock.calls[0] as [Ref<NewBackupJobPayload | undefined>])[0]
 }
 
 it('has no payload before the drawer is confirmed', () => {
@@ -75,7 +62,7 @@ it('has no payload before the drawer is confirmed', () => {
 it('opens the drawer', () => {
   mountNewBackupJob().openNewBackupJobDrawer()
 
-  expect(open).toHaveBeenCalledOnce()
+  expect(getOverlayOptions().open).toHaveBeenCalledOnce()
 })
 
 it('closes the drawer when it is cancelled', () => {

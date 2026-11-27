@@ -2,21 +2,20 @@ import { useVmMigrate } from '@/modules/vm/composables/use-vm-migrate.composable
 import type { VmMigratePayload } from '@/modules/vm/form/migrate/use-vm-migrate-form.ts'
 import { useXoVmMigrateJob } from '@/modules/vm/jobs/xo-vm-migrate.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { createJobResult } from '@/test/create-job-result.ts'
+import { createJobStub } from '@/test/create-job-result.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { mockModule, mockedExport } from '@/test/spy-on-module.ts'
+import { mockModule } from '@/test/spy-on-module.ts'
 import type { useBlockedModal } from '@core/composables/modals/use-blocked-modal.ts'
 import { flushPromises } from '@vue/test-utils'
 import type { Ref } from 'vue'
 
 type OverlayEvents = Record<string, ((...args: unknown[]) => unknown) | true>
 
-const useXoVmMigrateJobMock = mockedExport(useXoVmMigrateJob)
+const migrateJob = createJobStub(useXoVmMigrateJob)
 
-const runMock = vi.fn()
 const openBlockedModalMock = vi.fn()
 
 mockOverlay()
@@ -44,18 +43,16 @@ function getOverlay(eventName: string) {
 }
 
 beforeEach(() => {
-  runMock.mockReset()
+  migrateJob.reset()
   overlayMock.reset()
   openBlockedModalMock.mockReset()
 
   runPayloads = []
 
-  useXoVmMigrateJobMock.mockImplementation((_vm: unknown, payloadRef: Ref<VmMigratePayload | undefined>) => {
-    runMock.mockImplementation(() => {
-      runPayloads.push(payloadRef.value)
-    })
+  migrateJob.run.mockImplementation(() => {
+    const [, payloadRef] = migrateJob.use.mock.lastCall as [unknown, Ref<VmMigratePayload | undefined>]
 
-    return createJobResult(runMock)
+    runPayloads.push(payloadRef.value)
   })
 })
 
@@ -107,6 +104,6 @@ describe('migrateVm', () => {
     await confirmDrawer()
 
     expect(runPayloads).toEqual([payload])
-    expect(runMock).toHaveBeenCalledWith({ detached: true })
+    expect(migrateJob.run).toHaveBeenCalledWith({ detached: true })
   })
 })

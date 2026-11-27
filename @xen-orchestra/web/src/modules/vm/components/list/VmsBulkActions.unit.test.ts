@@ -1,24 +1,21 @@
 import VmsBulkActions from '@/modules/vm/components/list/VmsBulkActions.vue'
 import type { useVmBulkPowerStateActions } from '@/modules/vm/composables/use-vm-bulk-power-state-actions.composable.ts'
-import type { useVmDelete } from '@/modules/vm/composables/use-vm-delete.composable.ts'
 import { useXoVmSnapshotJob } from '@/modules/vm/jobs/xo-vm-snapshot.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createActionItem } from '@/test/create-action-item.ts'
-import { createJobResult, toJobComposableResult } from '@/test/create-job-result.ts'
+import { createJobStub } from '@/test/create-job-result.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { mockModule, mockedExport } from '@/test/spy-on-module.ts'
+import { vmDeleteMock } from '@/test/mock-vm-delete.ts'
+import { mockModule } from '@/test/spy-on-module.ts'
 import type { ActionItem, GroupActionItem } from '@core/components/menu/VtsActionsMenu.vue'
 import VtsTableBulkActions from '@core/components/table/VtsTableBulkActions.vue'
 import { mount } from '@vue/test-utils'
 import { type MaybeRefOrGetter, ref, toValue } from 'vue'
 
-const useSnapshotJob = mockedExport(useXoVmSnapshotJob)
+const snapshotJob = createJobStub(useXoVmSnapshotJob)
 
-const snapshot = vi.fn()
-const deleteVms = vi.fn()
-const useDelete = vi.fn()
 const powerStateActions = [] as ActionItem[]
 
 // The jobs and composables call the REST API and open SSE subscriptions
@@ -28,16 +25,9 @@ mockModule(import('@/modules/vm/composables/use-vm-bulk-power-state-actions.comp
   })) as unknown as typeof useVmBulkPowerStateActions,
 }))
 
-mockModule(import('@/modules/vm/composables/use-vm-delete.composable.ts'), () => ({
-  useVmDelete: ((vms: unknown) =>
-    toJobComposableResult(useDelete(vms), 'deleteVms', 'isDeletingVms')) as unknown as typeof useVmDelete,
-}))
-
 beforeEach(() => {
-  snapshot.mockReset()
-  deleteVms.mockReset()
-  useSnapshotJob.mockReturnValue(createJobResult(snapshot))
-  useDelete.mockReset().mockReturnValue(createJobResult(deleteVms))
+  snapshotJob.reset()
+  vmDeleteMock.reset()
   powerStateActions.splice(0, Infinity, createActionItem({ label: 'Start' }), createActionItem({ label: 'Pause' }))
 })
 
@@ -61,7 +51,7 @@ function findActions(wrapper: ReturnType<typeof mountBulkActions>) {
   return { changeState, snapshotAction, deleteAction }
 }
 
-function getJobVmIds(useJob: typeof useSnapshotJob) {
+function getJobVmIds(useJob: { mock: { calls: unknown[][] } }) {
   return toValue(useJob.mock.calls[0][0] as MaybeRefOrGetter<FrontXoVm[]>).map(vm => vm.id)
 }
 
@@ -73,8 +63,8 @@ describe('without selection', () => {
   })
 
   it('explains why snapshot and delete cannot run', () => {
-    useSnapshotJob.mockReturnValue(createJobResult(snapshot, { canRun: false, errorMessage: 'No VMs to snapshot' }))
-    useDelete.mockReturnValue(createJobResult(deleteVms, { canRun: false, errorMessage: 'No VMs to delete' }))
+    snapshotJob.setState({ canRun: false, errorMessage: 'No VMs to snapshot' })
+    vmDeleteMock.setState({ canRun: false, errorMessage: 'No VMs to delete' })
 
     const { snapshotAction, deleteAction } = findActions(mountBulkActions([]))
 
@@ -93,8 +83,8 @@ describe('with a selection', () => {
   it('snapshots and deletes the whole selection', () => {
     mountBulkActions([firstVm, secondVm])
 
-    expect(getJobVmIds(useSnapshotJob)).toEqual([firstVm.id, secondVm.id])
-    expect(getJobVmIds(useDelete)).toEqual([firstVm.id, secondVm.id])
+    expect(getJobVmIds(snapshotJob.use)).toEqual([firstVm.id, secondVm.id])
+    expect(getJobVmIds(vmDeleteMock.use)).toEqual([firstVm.id, secondVm.id])
   })
 
   it('runs snapshot and delete in one click', () => {
@@ -103,15 +93,13 @@ describe('with a selection', () => {
     snapshotAction.onClick?.()
     deleteAction.onClick?.()
 
-    expect(snapshot).toHaveBeenCalledOnce()
-    expect(deleteVms).toHaveBeenCalledOnce()
+    expect(snapshotJob.run).toHaveBeenCalledOnce()
+    expect(vmDeleteMock.run).toHaveBeenCalledOnce()
   })
 
   it('reflects the state of the snapshot and delete jobs', () => {
-    useSnapshotJob.mockReturnValue(
-      createJobResult(snapshot, { canRun: false, isRunning: true, errorMessage: 'Snapshot in progress…' })
-    )
-    useDelete.mockReturnValue(createJobResult(deleteVms, { canRun: false, errorMessage: 'VM deletion is blocked' }))
+    snapshotJob.setState({ canRun: false, isRunning: true, errorMessage: 'Snapshot in progress…' })
+    vmDeleteMock.setState({ canRun: false, errorMessage: 'VM deletion is blocked' })
 
     const { snapshotAction, deleteAction } = findActions(mountBulkActions())
 

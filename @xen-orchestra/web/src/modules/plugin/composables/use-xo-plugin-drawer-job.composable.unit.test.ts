@@ -1,7 +1,7 @@
 import { useXoPluginDrawerJob } from '@/modules/plugin/composables/use-xo-plugin-drawer-job.composable.ts'
 import type { useXoPluginConfigureJob } from '@/modules/plugin/jobs/xo-plugin-configure.job.ts'
 import type { FrontXoPlugin } from '@/modules/plugin/remote-resources/use-xo-plugin-collection.ts'
-import { createJobResult } from '@/test/create-job-result.ts'
+import { createJobStub } from '@/test/create-job-result.ts'
 import { createPlugin } from '@/test/create-plugin.ts'
 import { itRunsJobFromDrawer } from '@/test/drawer-job.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
@@ -11,8 +11,10 @@ import type { Ref } from 'vue'
 
 type OverlayOptions = { component: unknown }
 
-const useJob = vi.fn()
-const run = vi.fn()
+// The job the composable is given
+const job = createJobStub()
+const { use: useJob, run } = job
+
 const drawer = vi.fn()
 
 mockOverlay()
@@ -20,13 +22,10 @@ mockOverlay()
 const PAYLOAD = { to: 'admin@example.org' }
 
 beforeEach(() => {
-  useJob.mockReset()
-  run.mockReset()
+  job.reset()
   overlayMock.reset()
 
   silenceConsoleError()
-
-  useJob.mockReturnValue(createJobResult(run))
 })
 
 function mountDrawerJob(plugin: FrontXoPlugin = createPlugin()) {
@@ -43,7 +42,7 @@ function findJobArgs() {
 
 describe('job', () => {
   it('exposes whether the job can run, is running, and why it cannot run', () => {
-    useJob.mockReturnValue(createJobResult(run, { canRun: false, isRunning: true, errorMessage: 'In progress' }))
+    job.setState({ canRun: false, isRunning: true, errorMessage: 'In progress' })
 
     expect(mountDrawerJob()).toMatchObject({ canRun: false, isRunning: true, errorMessage: 'In progress' })
   })
