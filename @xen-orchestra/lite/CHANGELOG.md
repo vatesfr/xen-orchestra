@@ -2,8 +2,8 @@
 
 ## **next**
 
-- [Pool/Host/VMs] Add a side panel and a per-VM actions menu to the VMs tables, add "Migrate" to the VM actions menu of the treeview, show the vCPUs of halted VMs, and fix the VMs actions bar no longer being displayed, on desktop and on mobile (PR [#XXXXX](https://github.com/vatesfr/xen-orchestra/pull/XXXXX))
-- [VM/SR] Add "Delete" to the "More actions" menu of the VM header and show the master host in the hosts card of the SR side panel, as XO 6 does (PR [#XXXXX](https://github.com/vatesfr/xen-orchestra/pull/XXXXX))
+- [Pool/Host/VMs] Add a side panel and a per-VM actions menu to the VMs tables, add "Migrate" to the VM actions menu of the treeview, show the vCPUs of halted VMs, and fix the VMs actions bar no longer being displayed, on desktop and on mobile (PR [#10936](https://github.com/vatesfr/xen-orchestra/pull/10936))
+- [VM/SR] Add "Delete" to the "More actions" menu of the VM header and show the master host in the hosts card of the SR side panel, as XO 6 does (PR [#10936](https://github.com/vatesfr/xen-orchestra/pull/10936))
 
 ## **0.28.1** (2026/12/04)
 
