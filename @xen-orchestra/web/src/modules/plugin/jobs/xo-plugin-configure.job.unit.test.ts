@@ -1,7 +1,7 @@
 import { useXoPluginConfigureJob } from '@/modules/plugin/jobs/xo-plugin-configure.job.ts'
 import type { FrontXoPlugin } from '@/modules/plugin/remote-resources/use-xo-plugin-collection.ts'
 import { fetchPut } from '@/shared/utils/fetch.util.ts'
-import { createPlugin } from '@/test/create-plugin.ts'
+import { createPlugin, PLUGIN_CONFIGURATION } from '@/test/create-plugin.ts'
 import { t } from '@/test/i18n.ts'
 import { itCanRun, itCannotRun, itRejectsWithRequestError, itReportsRunning } from '@/test/job-cases.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
@@ -21,7 +21,7 @@ function mountConfigureJob(plugin: FrontXoPlugin | undefined, configuration?: un
 
 describe('run', () => {
   it.each([
-    ['saves the configuration of the plugin', { host: 'smtp.example.org' }, { host: 'smtp.example.org' }],
+    ['saves the configuration of the plugin', PLUGIN_CONFIGURATION, PLUGIN_CONFIGURATION],
     ['saves an empty configuration when there is none', undefined, {}],
   ])('%s', async (_, configuration, savedConfiguration) => {
     await mountConfigureJob(configurablePlugin, configuration).run()

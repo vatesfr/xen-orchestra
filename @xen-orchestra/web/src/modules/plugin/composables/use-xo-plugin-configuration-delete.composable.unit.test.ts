@@ -1,7 +1,7 @@
 import { useXoPluginConfigurationDelete } from '@/modules/plugin/composables/use-xo-plugin-configuration-delete.composable.ts'
 import { useXoPluginDeleteConfigurationJob } from '@/modules/plugin/jobs/xo-plugin-delete-configuration.job.ts'
 import { createJobResult } from '@/test/create-job-result.ts'
-import { createPlugin } from '@/test/create-plugin.ts'
+import { createPlugin, PLUGIN_CONFIGURATION } from '@/test/create-plugin.ts'
 import { t } from '@/test/i18n.ts'
 import { deleteModalMock, mockDeleteModal } from '@/test/mock-delete-modal.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
@@ -22,7 +22,7 @@ beforeEach(() => {
 
 const plugin = createPlugin({
   loaded: false,
-  configuration: { from: { address: 'xo@example.org' }, transport: { host: 'smtp.example.org' } },
+  configuration: PLUGIN_CONFIGURATION,
 })
 
 function mountDelete() {

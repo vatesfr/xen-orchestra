@@ -1,7 +1,7 @@
 import PluginConfigurationDetail from '@/modules/plugin/components/detail/PluginConfigurationDetail.vue'
 import JsonSchemaValue from '@/modules/plugin/components/json-schema-form/JsonSchemaValue.vue'
 import type { FrontXoPlugin } from '@/modules/plugin/remote-resources/use-xo-plugin-collection.ts'
-import { createPlugin, PLUGIN_CONFIGURATION_SCHEMA } from '@/test/create-plugin.ts'
+import { createPlugin, PLUGIN_CONFIGURATION, PLUGIN_CONFIGURATION_SCHEMA } from '@/test/create-plugin.ts'
 import { findTitles } from '@/test/find-titles.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
@@ -20,12 +20,12 @@ it('titles the card as configuration', () => {
 it('shows the saved configuration of the plugin', () => {
   const plugin = createPlugin({
     configurationSchema: PLUGIN_CONFIGURATION_SCHEMA,
-    configuration: { host: 'smtp.example.org' },
+    configuration: PLUGIN_CONFIGURATION,
   })
 
   expect(mountCard(plugin).getComponent(JsonSchemaValue).props()).toEqual({
     schema: PLUGIN_CONFIGURATION_SCHEMA,
-    value: { host: 'smtp.example.org' },
+    value: PLUGIN_CONFIGURATION,
   })
 })
 
