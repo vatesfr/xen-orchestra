@@ -6,8 +6,8 @@ import { createVm } from '@/test/create-vm.ts'
 import { findTableCell } from '@/test/find-table-cells.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { backupJobCollectionMock, mockXoBackupJobCollection } from '@/test/mock-xo-backup-job-collection.ts'
-import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { mockXoBackupJobCollection } from '@/test/mock-xo-backup-job-collection.ts'
+import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import { seedBackupLogJob } from '@/test/seed-backup-log-job.ts'
@@ -25,10 +25,6 @@ mockXoVmCollection()
 mockXoCollections('host', 'pbd', 'sr')
 
 beforeEach(() => {
-  backupJobCollectionMock.reset()
-  vmCollectionMock.reset()
-  xoCollectionsMock.reset()
-
   seedBackupLogJob({ name: 'QA delta', type: 'backup' })
 })
 

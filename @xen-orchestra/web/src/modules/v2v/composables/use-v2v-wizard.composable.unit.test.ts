@@ -2,7 +2,7 @@ import { useV2vWizard } from '@/modules/v2v/composables/use-v2v-wizard.composabl
 import { UNKNOWN_POOL_ID } from '@/test/create-pool.ts'
 import { createV2vMigrationList } from '@/test/create-v2v-migration-list.ts'
 import { HOLD_LOADING } from '@/test/hold-loading.ts'
-import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mountOnV2vWizard, type V2vWizardSetup } from '@/test/mount-on-v2v-wizard.ts'
 import { seedV2vListPool } from '@/test/seed-v2v-list-pool.ts'
@@ -24,10 +24,6 @@ async function mountWizard(setup: V2vWizardSetup = {}) {
 
   return { wrapper, wizard: wrapper.vm, router }
 }
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
 
 describe('currentStep', () => {
   it.each<[string, V2vWizardSetup, string]>([

@@ -1,3 +1,4 @@
+import { resetSharedMocks } from '@/test/shared-mocks.ts'
 import { resetModuleSpies } from '@/test/spy-on-module.ts'
 
 // Every module a test replaces is mocked here, once for all test files, never in a test file: without test
@@ -120,6 +121,9 @@ vi.mock(import('@core/composables/route-query.composable.ts'), spyOnOriginal)
 vi.mock(import('@core/packages/form-select'), spyOnOriginal)
 vi.mock(import('@core/packages/overlay/use-overlay.ts'), spyOnOriginal)
 
+// Before the `beforeEach` of the test file: the spies back on the real exports, then the shared mocks of `src/test/`
+// back to their initial state, whatever test file imported them
 beforeEach(() => {
   resetModuleSpies()
+  resetSharedMocks()
 })

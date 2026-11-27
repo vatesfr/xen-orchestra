@@ -15,7 +15,6 @@ const POOL = createPool()
 const PIF = createPif({ id: 'pif-1' as FrontXoPif['id'], device: 'eth0', $host: POOL.master })
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
   xoCollectionsMock.pools.value = [POOL]
   xoCollectionsMock.pifs.value = [PIF]
 })

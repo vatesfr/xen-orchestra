@@ -12,7 +12,6 @@ import { writeLocalStorageFromAnotherTab } from '@/test/local-storage.ts'
 import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { v2vVmRowsCollectionsMock, mockXoV2vVmRowsCollections } from '@/test/mock-xo-v2v-vm-rows-collections.ts'
 import { mountV2vVmsStep } from '@/test/mount-v2v-vms-step.ts'
-import { resetV2vCollectionMocks } from '@/test/reset-v2v-collection-mocks.ts'
 import { readV2vMigrationListVmIds } from '@/test/v2v-migration-list-storage.ts'
 import {
   V2V_DATASTORE_A_FILTER,
@@ -65,10 +64,6 @@ function findPageRow(result: VmsStep, id: XoV2vVm['id']) {
 function expectedDatastoreBSummaryLabels(result: VmsStep) {
   return [result.t('n-vms', { n: 3 }), result.t('n-not-migrated', { n: 2 }), result.t('n-partially-migrated', { n: 1 })]
 }
-
-beforeEach(() => {
-  resetV2vCollectionMocks()
-})
 
 describe('tableView', () => {
   it('pages the rows matching the filter', async () => {

@@ -31,9 +31,6 @@ const vif = createVif({ id: 'vif-1' as FrontXoVif['id'], $network: network.id, o
 const otherVif = createVif({ id: 'vif-2' as FrontXoVif['id'], $network: otherNetwork.id, other_config: withRules(50) })
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
-  vmDeviceCollectionsMock.reset()
-  vmCollectionMock.reset()
   xoCollectionsMock.networks.value = [network, otherNetwork]
   vmDeviceCollectionsMock.vifs.value = [vif, otherVif]
   // The VM of every VIF

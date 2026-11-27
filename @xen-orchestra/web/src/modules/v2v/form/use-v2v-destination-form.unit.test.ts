@@ -115,10 +115,6 @@ async function mountCompleteDestinationWithout(collection: 'srs' | 'networks' | 
   return form
 }
 
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
-
 describe('formData', () => {
   it('starts empty', () => {
     expect(mountDestinationForm().formData).toEqual({

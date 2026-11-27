@@ -4,7 +4,7 @@ import BackupJobReviewStep from '@/modules/backup-job/components/form/steps/Back
 import BackupJobSourceStep from '@/modules/backup-job/components/form/steps/BackupJobSourceStep.vue'
 import BackupJobTargetStep from '@/modules/backup-job/components/form/steps/BackupJobTargetStep.vue'
 import BackupJobTransferStep from '@/modules/backup-job/components/form/steps/BackupJobTransferStep.vue'
-import { mockBackupJobFormCollections, resetBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
+import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
 import { t } from '@/test/i18n.ts'
 import { mountSettled } from '@/test/mount-with-props.ts'
 import {
@@ -20,10 +20,6 @@ import { submitForm } from '@core-test/submit-form.ts'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 
 mockBackupJobFormCollections()
-
-beforeEach(() => {
-  resetBackupJobFormCollections()
-})
 
 const STEPS = {
   source: BackupJobSourceStep,

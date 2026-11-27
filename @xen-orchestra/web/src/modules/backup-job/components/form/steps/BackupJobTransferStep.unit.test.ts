@@ -10,16 +10,12 @@ import {
 import { findTitles } from '@/test/find-titles.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
+import { mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import { findComponentLabels } from '@core-test/find-input-labels.ts'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref } from 'vue'
 
 mockXoVmCollection()
-
-beforeEach(() => {
-  vmCollectionMock.reset()
-})
 
 function mountTransferStep(
   formData: Partial<BackupJobTransferFormData> = {},

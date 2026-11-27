@@ -5,7 +5,7 @@ import { createPool } from '@/test/create-pool.ts'
 import { createVif } from '@/test/create-vif.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
-import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
+import { mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import { vmDeviceCollectionsMock, mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountSettled } from '@/test/mount-with-props.ts'
 import { itCancelsFromCancelButton, itConfirms, itDoesNotConfirm, itTellsRequiredFields } from '@core-test/drawer.ts'
@@ -28,9 +28,6 @@ const NETWORK = createNetwork({ $pool: POOL.id, PIFs: [PIF.id] })
 const VIF = createVif({ $pool: POOL.id, $network: NETWORK.id })
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
-  vmCollectionMock.reset()
-  vmDeviceCollectionsMock.reset()
   xoCollectionsMock.pools.value = [POOL]
   xoCollectionsMock.networks.value = [NETWORK]
   xoCollectionsMock.pifs.value = [PIF]

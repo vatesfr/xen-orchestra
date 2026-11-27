@@ -11,10 +11,6 @@ mockXoBackupLogCollection()
 
 const backupJob = createVmBackupJob()
 
-beforeEach(() => {
-  backupLogCollectionMock.reset()
-})
-
 function mountLastRuns(backupJob: FrontAnyXoBackupJob) {
   return mountComposableWithI18n(() => ({ lastRuns: useXoBackupJobLastRuns(backupJob) }))
 }

@@ -31,7 +31,6 @@ const VLAN_PIF = createPif({
 })
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
   xoCollectionsMock.pools.value = [POOL, OTHER_POOL]
   xoCollectionsMock.pifs.value = [VLAN_PIF]
 })

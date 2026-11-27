@@ -1,7 +1,7 @@
 import { useV2vVmMappingDraft } from '@/modules/v2v/composables/use-v2v-vm-mapping-draft.composable.ts'
 import { createV2vMigrationListVm } from '@/test/create-v2v-migration-list.ts'
 import { itIsReadyOnceLoaded } from '@/test/hold-loading.ts'
-import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import {
   mountV2vVmMapping,
   readV2vStoredListVm,
@@ -43,10 +43,6 @@ function mountVmMappingDraft(options?: MountV2vVmMappingOptions) {
     options
   )
 }
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
 
 describe('draft', () => {
   it('starts from the stored overrides of the VM', () => {

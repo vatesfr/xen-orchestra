@@ -20,7 +20,6 @@ const ISO_SR = createSr({ id: 'sr-iso' as FrontXoSr['id'], name_label: 'ISO libr
 mockXoCollections('sr', 'pool', 'pbd', 'host')
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
   xoCollectionsMock.srs.value = [LOCAL_SR, NFS_SR, ISO_SR]
   xoCollectionsMock.pools.value = [createPool({ id: POOL_ID, name_label: 'Main pool' })]
 })

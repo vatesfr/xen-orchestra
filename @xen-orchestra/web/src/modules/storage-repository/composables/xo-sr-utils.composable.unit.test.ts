@@ -14,7 +14,6 @@ const LOCAL_SR = createSr({ shared: false })
 const PBD_ON_UNKNOWN_HOST = createPbd({ SR: LOCAL_SR.id, host: 'unknown-host' as FrontXoHost['id'] })
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
   xoCollectionsMock.hosts.value = [HOST]
 })
 

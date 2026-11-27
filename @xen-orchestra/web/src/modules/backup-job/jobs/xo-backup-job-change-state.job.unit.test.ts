@@ -3,7 +3,7 @@ import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/
 import { fetchPatch } from '@/shared/utils/fetch.util.ts'
 import { t } from '@/test/i18n.ts'
 import { itCanRun, itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
-import { scheduleCollectionMock, mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
+import { mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { seedBackupJobWithSchedules } from '@/test/seed-backup-job-schedules.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -15,7 +15,6 @@ mockXoScheduleCollection()
 beforeEach(() => {
   vi.restoreAllMocks()
   patch.mockResolvedValue(undefined)
-  scheduleCollectionMock.reset()
 })
 
 function mountChangeStateJob(backupJobs: FrontAnyXoBackupJob[], enabled: boolean) {

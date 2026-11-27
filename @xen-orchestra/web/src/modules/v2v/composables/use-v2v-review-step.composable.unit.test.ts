@@ -14,7 +14,6 @@ import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoV2vVmRowsCollections } from '@/test/mock-xo-v2v-vm-rows-collections.ts'
 import { mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountV2vListStepComposable, type MountV2vListStepOptions } from '@/test/mount-v2v-list-step.ts'
-import { resetV2vCollectionMocks } from '@/test/reset-v2v-collection-mocks.ts'
 import {
   createV2vReviewStepList,
   V2V_REVIEW_START_ENDPOINT,
@@ -33,10 +32,6 @@ function mountReviewStep(options?: MountV2vListStepOptions) {
     options
   )
 }
-
-beforeEach(() => {
-  resetV2vCollectionMocks()
-})
 
 // Forwarded from `useV2vSelectedVms`, whose tests cover every collection it waits for
 describe('isBusy', () => {

@@ -19,10 +19,6 @@ const TASK_ID = 'task-1'
 
 const NETWORK_IDS = ['network-1', 'network-2'] as XoNetwork['id'][]
 
-beforeEach(() => {
-  taskUtilsMock.reset()
-})
-
 function createPayload(overrides: Partial<NewPrivateNetworkPayload> = {}): NewPrivateNetworkPayload {
   return {
     poolIds: [createPool().id, OTHER_POOL_ID],

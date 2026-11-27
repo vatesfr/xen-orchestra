@@ -6,16 +6,12 @@ import { createSr } from '@/test/create-sr.ts'
 import { findPanelCardCounter, findPanelCardTitleLabels } from '@/test/find-titles.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import VtsDivider from '@core/components/divider/VtsDivider.vue'
 import { findLinks } from '@core-test/find-links.ts'
 import { mount } from '@vue/test-utils'
 
 mockXoCollections('host', 'pbd')
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
 
 const sr = createSr({ id: 'sr-1' as FrontXoSr['id'], name_label: 'Replication SR' })
 const br = createBr({ id: 'br-1' as FrontXoBackupRepository['id'], name: 'Backup BR' })

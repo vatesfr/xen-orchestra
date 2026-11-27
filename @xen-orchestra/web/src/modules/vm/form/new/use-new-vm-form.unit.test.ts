@@ -24,16 +24,11 @@ import {
   NEW_VM_SR,
   NEW_VM_TEMPLATE_VDI,
   NEW_VM_TEMPLATE_VIF,
-  resetNewVmCollections,
   seedNewVmCollections,
 } from '@/test/new-vm-fixtures.ts'
 import { nextTick } from 'vue'
 
 mockNewVmCollections()
-
-beforeEach(() => {
-  resetNewVmCollections()
-})
 
 function mountForm(options: Parameters<typeof mountComposable>[1] = {}) {
   seedNewVmCollections()

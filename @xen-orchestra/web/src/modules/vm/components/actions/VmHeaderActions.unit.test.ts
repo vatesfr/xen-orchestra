@@ -10,9 +10,9 @@ import {
 } from '@/test/head-bar-actions.ts'
 import { t } from '@/test/i18n.ts'
 import { collapseOnOverflowMock, mockCollapseOnOverflow } from '@/test/mock-collapse-on-overflow.ts'
-import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
-import { taskCollectionMock, mockXoTaskCollection } from '@/test/mock-xo-task-collection.ts'
+import { mockXoTaskCollection } from '@/test/mock-xo-task-collection.ts'
 import UiDropdownButton from '@core/components/ui/dropdown-button/UiDropdownButton.vue'
 import { openMoreActions } from '@core-test/menu.ts'
 import { VM_POWER_STATE } from '@vates/types'
@@ -27,12 +27,6 @@ mockXoCollections('host', 'pool')
 mockXoTaskCollection()
 
 mockCollapseOnOverflow()
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-  taskCollectionMock.reset()
-  collapseOnOverflowMock.reset()
-})
 
 function mountActions(vm: FrontXoVm = createVm({ id: 'vm-42' as FrontXoVm['id'] })) {
   return mount(VmHeaderActions, { props: { vm }, global: createGlobalTestConfig() })

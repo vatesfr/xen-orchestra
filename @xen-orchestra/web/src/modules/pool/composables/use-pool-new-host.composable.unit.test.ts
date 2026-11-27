@@ -47,8 +47,6 @@ const PAYLOAD = { host: '192.168.1.10', username: 'root', password: 'secret', al
 
 beforeEach(() => {
   vi.restoreAllMocks()
-  overlayMock.reset()
-  xoCollectionsMock.reset()
   xoCollectionsMock.pools.value = [POOL]
   createServerJob.reset()
   connectServerJob.reset()

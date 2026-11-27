@@ -10,10 +10,6 @@ import { ref } from 'vue'
 
 mockXoVmDeviceCollections('vbd')
 
-beforeEach(() => {
-  vmDeviceCollectionsMock.reset()
-})
-
 describe('notCdDriveVbds', () => {
   it('filters out the CD-drive VBDs', () => {
     const vm = createVm({ $VBDs: seedVmDisks([{ vbd: { is_cd_drive: false } }, { vbd: { is_cd_drive: true } }]) })

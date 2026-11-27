@@ -1,38 +1,28 @@
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import type {
-  FrontXoServer,
-  useXoServerCollection as realUseXoServerCollection,
-} from '@/modules/server/remote-resources/use-xo-server-collection.ts'
-import { createMockCollection } from '@/test/find-by-id.ts'
-import { groupBy } from '@/test/group-by.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
-import { computed, ref } from 'vue'
+import type { FrontXoServer } from '@/modules/server/remote-resources/use-xo-server-collection.ts'
+import { defineCollectionMock } from '@/test/define-collection-mock.ts'
+import { computedGroupBy } from '@/test/group-by.ts'
 
-// Shared state of the mocked server collection: a test sets the servers it needs, reset it in `beforeEach`
-export const serverCollectionMock = {
-  servers: ref<FrontXoServer[]>([]),
-  areServersReady: ref(true),
-  reset() {
-    this.servers.value = []
-    this.areServersReady.value = true
-  },
-}
+// As in the real collection, a server of no pool is in no group
+const serverCollection = defineCollectionMock(
+  () => import('@/modules/server/remote-resources/use-xo-server-collection.ts'),
+  'useXoServerCollection',
+  {
+    singular: 'Server',
+    plural: 'Servers',
+    state: () => ({ servers: [] as FrontXoServer[], areServersReady: true }),
+    extra: ({ servers }) => ({
+      serverByPool: computedGroupBy(
+        servers,
+        server => server.poolId as FrontXoPool['id'],
+        server => server.poolId !== undefined
+      ),
+    }),
+  }
+)
 
-// Mocked with `mockXoServerCollection()`: as in the real collection, a server of no pool is in no group
-export const useXoServerCollection = (() => ({
-  ...createMockCollection('Server', 'Servers', serverCollectionMock.servers, serverCollectionMock.areServersReady),
-  serverByPool: computed(() =>
-    groupBy(
-      serverCollectionMock.servers.value.filter(server => server.poolId !== undefined),
-      server => server.poolId as FrontXoPool['id']
-    )
-  ),
-})) as unknown as typeof realUseXoServerCollection
+// Shared state of the mocked server collection: a test sets the servers it needs
+export const serverCollectionMock = serverCollection.state
 
 // Replaces the module in every test of the file: call it at the top level of the test file
-export function mockXoServerCollection() {
-  mockModule(
-    import('@/modules/server/remote-resources/use-xo-server-collection.ts'),
-    () => import('@/test/mock-xo-server-collection.ts')
-  )
-}
+export const mockXoServerCollection = serverCollection.mock

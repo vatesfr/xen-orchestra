@@ -9,7 +9,7 @@ import {
   type BackupJobTargetFormData,
   useBackupJobTargetForm,
 } from '@/modules/backup-job/form/use-backup-job-target-form.ts'
-import { mockBackupJobFormCollections, resetBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
+import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { findShownComponentNames } from '@core-test/find-shown-components.ts'
@@ -17,10 +17,6 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref } from 'vue'
 
 mockBackupJobFormCollections()
-
-beforeEach(() => {
-  resetBackupJobFormCollections()
-})
 
 function mountTargetStep(dataSource: BackupJobDataSource, storageTargets: BackupJobStorageTarget[] = []) {
   const data = reactive<BackupJobTargetFormData>({

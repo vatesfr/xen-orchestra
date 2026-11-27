@@ -13,7 +13,6 @@ const pool = createPool({ id: 'pool-42' as FrontXoPool['id'] })
 mockXoServerCollection()
 
 beforeEach(() => {
-  serverCollectionMock.reset()
   serverCollectionMock.servers.value = [createServer({ poolId: pool.id, host: '10.0.0.1' })]
 })
 

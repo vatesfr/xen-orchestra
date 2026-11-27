@@ -39,9 +39,6 @@ const SOURCE_SERVER = createServer({ id: 'server-2' as FrontXoServer['id'], pool
 
 beforeEach(() => {
   vi.restoreAllMocks()
-  overlayMock.reset()
-  xoCollectionsMock.reset()
-  serverCollectionMock.reset()
   xoCollectionsMock.hosts.value = [HOST]
   xoCollectionsMock.pools.value = [POOL]
   serverCollectionMock.servers.value = [SOURCE_SERVER]

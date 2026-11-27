@@ -5,7 +5,7 @@ import {
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import { createSr } from '@/test/create-sr.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
-import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
+import { mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -17,8 +17,6 @@ mockXoCollections('sr', 'pbd', 'host')
 mockXoVmCollection()
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
-  vmCollectionMock.reset()
   xoCollectionsMock.srs.value = [createSr({ id: SR_ID })]
 })
 

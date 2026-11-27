@@ -7,7 +7,6 @@ import {
   mountUnderNewVmForm,
   NEW_VM_DISK_TEMPLATE,
   NEW_VM_POOL,
-  resetNewVmCollections,
   seedNewVmCollections,
 } from '@/test/new-vm-fixtures.ts'
 import { findAccentedInfos } from '@core-test/find-accented-labels.ts'
@@ -17,10 +16,6 @@ import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref } from 'vue'
 
 mockNewVmCollections()
-
-beforeEach(() => {
-  resetNewVmCollections()
-})
 
 function mountStep() {
   seedNewVmCollections()

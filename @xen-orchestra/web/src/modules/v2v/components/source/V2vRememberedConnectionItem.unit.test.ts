@@ -17,10 +17,6 @@ import { omit } from 'lodash-es'
 
 mockXoVmCollection()
 
-beforeEach(() => {
-  vmCollectionMock.reset()
-})
-
 function mountItem(connection: V2vRememberedConnection = createV2vRememberedConnection(), disabled = false) {
   return mount(V2vRememberedConnectionItem, {
     props: { connection, disabled },

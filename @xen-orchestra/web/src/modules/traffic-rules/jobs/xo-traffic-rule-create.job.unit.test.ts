@@ -9,7 +9,7 @@ import {
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { t } from '@/test/i18n.ts'
 import { itCanRun, itCannotRun } from '@/test/job-cases.ts'
-import { answerPostsWithTask, taskUtilsMock, mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
+import { answerPostsWithTask, mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 import type { XoNetwork } from '@vates/types'
@@ -20,8 +20,6 @@ const post = mockedExport(fetchPost)
 mockXoTaskUtils()
 
 beforeEach(() => {
-  taskUtilsMock.reset()
-
   answerPostsWithTask(post)
 })
 

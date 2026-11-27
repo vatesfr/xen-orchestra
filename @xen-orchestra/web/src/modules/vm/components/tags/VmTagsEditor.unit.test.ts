@@ -18,7 +18,6 @@ const remove = mockedExport(fetchDelete)
 mockXoVmCollection()
 
 beforeEach(() => {
-  vmCollectionMock.reset()
   put.mockResolvedValue(undefined)
   remove.mockResolvedValue(undefined)
 })

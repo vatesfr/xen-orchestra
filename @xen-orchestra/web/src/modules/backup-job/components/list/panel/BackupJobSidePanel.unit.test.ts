@@ -15,7 +15,7 @@ import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import type { FrontXoSchedule } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
-import { mockBackupJobFormCollections, resetBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
+import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
 import { createMetadataBackupJob, createVmBackupJob } from '@/test/create-backup-job.ts'
 import { createBackupLog } from '@/test/create-backup-log.ts'
 import { createBr } from '@/test/create-br.ts'
@@ -56,9 +56,6 @@ const nfsSr = createSr({ id: 'sr-nfs' as FrontXoSr['id'], name_label: 'NFS SR' }
 const isoSr = createSr({ id: 'sr-iso' as FrontXoSr['id'], name_label: 'ISO SR', content_type: 'iso' })
 
 beforeEach(() => {
-  scheduleCollectionMock.reset()
-  backupLogCollectionMock.reset()
-  resetBackupJobFormCollections()
   xoCollectionsMock.srs.value = [localSr, nfsSr, isoSr]
   backupRepositoryCollectionMock.backupRepositories.value = [mainBr, otherBr, disabledBr, otherProxyBr]
 })

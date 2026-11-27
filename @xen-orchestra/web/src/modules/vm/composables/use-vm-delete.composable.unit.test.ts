@@ -38,8 +38,6 @@ beforeEach(() => {
   deleteJob.reset()
   deleteModalMock.reset()
   typeToConfirmModal.reset()
-  overlayMock.reset()
-  routeQueryMock.reset()
 })
 
 const firstVm = createVm({ id: 'vm-1' as FrontXoVm['id'], name_label: 'Web server' })

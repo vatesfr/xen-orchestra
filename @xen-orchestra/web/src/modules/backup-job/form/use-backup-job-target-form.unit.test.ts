@@ -6,7 +6,7 @@ import {
 } from '@/modules/backup-job/form/use-backup-job-target-form.ts'
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
-import { mockBackupJobFormCollections, resetBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
+import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
 import { createBr, PROXY_BR } from '@/test/create-br.ts'
 import { PROXY_ID } from '@/test/create-proxy.ts'
 import { backupRepositoryCollectionMock } from '@/test/mock-xo-backup-repository-collection.ts'
@@ -19,7 +19,6 @@ const NO_PROXY_BR = createBr({ id: 'br-no-proxy' as FrontXoBackupRepository['id'
 mockBackupJobFormCollections()
 
 beforeEach(() => {
-  resetBackupJobFormCollections()
   backupRepositoryCollectionMock.backupRepositories.value = [NO_PROXY_BR, PROXY_BR]
 })
 

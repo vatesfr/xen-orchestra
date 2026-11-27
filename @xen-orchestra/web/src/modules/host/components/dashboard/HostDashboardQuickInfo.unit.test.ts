@@ -6,7 +6,7 @@ import { findLabelledValues } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
-import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
+import { mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import { findLink } from '@core-test/find-links.ts'
 import { HOST_POWER_STATE } from '@vates/types'
 import { mount } from '@vue/test-utils'
@@ -14,11 +14,6 @@ import { mount } from '@vue/test-utils'
 mockXoCollections('host')
 
 mockXoVmCollection()
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-  vmCollectionMock.reset()
-})
 
 function mountQuickInfo(host: FrontXoHost = createHost()) {
   return mount(HostDashboardQuickInfo, {

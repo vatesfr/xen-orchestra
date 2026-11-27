@@ -5,9 +5,9 @@ import { createVm } from '@/test/create-vm.ts'
 import { findHeadBarIconTooltip, findHeadBarLabel, findHeadBarState, getHeadBarActions } from '@/test/find-header.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
-import { taskCollectionMock, mockXoTaskCollection } from '@/test/mock-xo-task-collection.ts'
+import { mockXoTaskCollection } from '@/test/mock-xo-task-collection.ts'
 import { objectIcon } from '@core/icons'
 import { findLink } from '@core-test/find-links.ts'
 import { findTab, findTabs } from '@core-test/find-tabs.ts'
@@ -20,11 +20,6 @@ mockXoRoutes()
 mockXoCollections('host')
 
 mockXoTaskCollection()
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-  taskCollectionMock.reset()
-})
 
 async function mountHeader(vm: FrontXoVm = createVm({ id: 'vm-42' as FrontXoVm['id'] }), initialPath?: string) {
   const router = createTestRouter()

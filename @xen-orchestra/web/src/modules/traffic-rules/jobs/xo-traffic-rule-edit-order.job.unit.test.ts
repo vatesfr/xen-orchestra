@@ -35,10 +35,8 @@ mockXoCollections('pool')
 
 beforeEach(() => {
   vi.restoreAllMocks()
-  taskUtilsMock.reset()
 
   answerPostsWithTask(post)
-  xoCollectionsMock.reset()
   givenPoolOtherConfig({ [SDN_CONTROLLER_OF_METHOD_KEY]: 'xapi-plugin' })
 })
 

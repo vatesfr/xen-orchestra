@@ -8,7 +8,7 @@ import { toPoolQueryPreviewItem } from '@/modules/pool/utils/xo-pool-query-previ
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { toVmQueryPreviewItem } from '@/modules/vm/utils/xo-vm-query-preview-item.util.ts'
 import { BACKUP_JOB_WEB_VM } from '@/test/backup-job-fixtures.ts'
-import { mockBackupJobFormCollections, resetBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
+import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
 import { createBr, PROXY_BR } from '@/test/create-br.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { createProxy, PROXY_ID } from '@/test/create-proxy.ts'
@@ -44,7 +44,6 @@ const TEST_POOL = createPool({ id: 'pool-test' as FrontXoPool['id'], name_label:
 mockBackupJobFormCollections()
 
 beforeEach(() => {
-  resetBackupJobFormCollections()
   proxyCollectionMock.proxies.value = [createProxy({ id: PROXY_ID })]
   backupRepositoryCollectionMock.backupRepositories.value = [SOURCE_BR, PROXY_BR]
   vmCollectionMock.vms.value = [BACKUP_JOB_WEB_VM, DB_VM]

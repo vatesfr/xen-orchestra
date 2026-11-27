@@ -1,3 +1,4 @@
+import { defineSharedMock } from '@/test/shared-mocks.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
 import type { useOverlay as realUseOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { findCallArgs } from '@core-test/find-call-args.ts'
@@ -29,8 +30,8 @@ export function confirmOpenedModal(modals: { open: OverlayOpen; events?: Overlay
 }
 
 // An overlay cannot be opened from a unit test: each `useOverlay` call is recorded here, in call order, as the options
-// it was given and the `open` it got back. Reset it in `beforeEach`
-export const overlayMock = {
+// it was given and the `open` it got back
+export const overlayMock = defineSharedMock({
   // `TOptions`: the options the caller passes, as the test reads them (its events typed for the payload they take)
   getOverlays<TOptions>() {
     return overlays as unknown as (TOptions & { open: OverlayOpen })[]
@@ -45,7 +46,7 @@ export const overlayMock = {
   reset() {
     overlays.length = 0
   },
-}
+})
 
 // Mocked with `mockOverlay()`
 export const useOverlay = ((options: Record<string, unknown>) => {

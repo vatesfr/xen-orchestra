@@ -9,10 +9,6 @@ mockXoTaskCollection()
 
 const TASK_ID = 'task-123' as FrontXoTask['id']
 
-beforeEach(() => {
-  taskCollectionMock.reset()
-})
-
 afterEach(() => {
   vi.useRealTimers()
 })

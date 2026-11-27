@@ -11,7 +11,6 @@ import { useI18n } from 'vue-i18n'
 mockXoVmCollection()
 
 beforeEach(() => {
-  vmCollectionMock.reset()
   vmCollectionMock.vms.value = [createVm({ tags: ['prod', 'web'] }), createVm({ tags: ['prod'] })]
 })
 

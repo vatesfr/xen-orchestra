@@ -4,7 +4,7 @@ import { useDuplicateVmForm } from '@/modules/vm/form/use-duplicate-vm-form.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createSr } from '@/test/create-sr.ts'
 import { createVm } from '@/test/create-vm.ts'
-import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { resetStubs } from '@/test/reset-stubs.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
@@ -21,7 +21,6 @@ mockModule(import('@/modules/storage-repository/composables/xo-sr-utils.composab
 }))
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
   resetStubs(getSrLocation, getSrSelectLabel)
 
   getSrLocation.mockReturnValue('Local')

@@ -20,7 +20,6 @@ const HALTED_VM = createVm({ power_state: VM_POWER_STATE.HALTED })
 const SR = createSr()
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
   xoCollectionsMock.srs.value = [SR]
 })
 

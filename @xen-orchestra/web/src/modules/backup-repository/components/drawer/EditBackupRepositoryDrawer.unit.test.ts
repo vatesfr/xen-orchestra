@@ -5,7 +5,7 @@ import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote
 import { createBr } from '@/test/create-br.ts'
 import { findTitles } from '@/test/find-titles.ts'
 import { t } from '@/test/i18n.ts'
-import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
+import { mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { mountSettled } from '@/test/mount-with-props.ts'
 import { itCancelsFromCancelButton, itDoesNotConfirm, itOffersDrawerButtons } from '@core-test/drawer.ts'
 import { fillField, getFieldValue } from '@core-test/find-input-labels.ts'
@@ -13,10 +13,6 @@ import { submitForm } from '@core-test/submit-form.ts'
 import { parse as parseBackupRepositoryUrl } from 'xo-remote-parser'
 
 mockXoProxyCollection()
-
-beforeEach(() => {
-  proxyCollectionMock.reset()
-})
 
 const NFS_BR = createBr({ name: 'Nightly backups', url: 'nfs://192.168.1.10:2049:/exports/backups' })
 

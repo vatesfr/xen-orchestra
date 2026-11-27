@@ -11,7 +11,6 @@ mockXoCollections('pool')
 const POOL = createPool()
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
   xoCollectionsMock.pools.value = [POOL]
 })
 

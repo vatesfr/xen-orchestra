@@ -8,7 +8,7 @@ import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
-import { vmDeviceCollectionsMock, mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
+import { mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
 import { chooseFieldOption, getInputWrapper } from '@core-test/find-input-labels.ts'
 import { findDetailedOptions, openSelect } from '@core-test/select.ts'
 import { SDN_CONTROLLER_OF_METHOD_KEY, VM_OPERATIONS } from '@vates/types'
@@ -23,12 +23,6 @@ mockXoVmCollection()
 const XAPI_PLUGIN_POOL = createPool({ otherConfig: { [SDN_CONTROLLER_OF_METHOD_KEY]: 'xapi-plugin' } })
 
 const OPENFLOW_POOL = createPool({ otherConfig: {} })
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-  vmCollectionMock.reset()
-  vmDeviceCollectionsMock.reset()
-})
 
 function mountForm(pool: FrontXoPool) {
   xoCollectionsMock.pools.value = [pool]

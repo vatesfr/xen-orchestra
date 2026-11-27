@@ -7,7 +7,7 @@ import { findTitles } from '@/test/find-titles.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { HOLD_LOADING } from '@/test/hold-loading.ts'
 import { t } from '@/test/i18n.ts'
-import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import {
   mountV2vVmMappingComponent,
   V2V_FULLY_OVERRIDDEN_LIST_VM,
@@ -59,10 +59,6 @@ function mountDrawer({ vm = V2V_MAPPED_VM, listVm }: { vm?: XoV2vVm; listVm?: V2
 function getOptionsFields(wrapper: VueWrapper) {
   return wrapper.getComponent(V2vVmOptionsFields)
 }
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
 
 it('names the VM in its title', async () => {
   const wrapper = await mountDrawer()

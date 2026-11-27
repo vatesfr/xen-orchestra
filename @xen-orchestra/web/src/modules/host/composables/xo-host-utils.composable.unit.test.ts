@@ -13,10 +13,6 @@ import { useI18n } from 'vue-i18n'
 
 mockXoVmCollection()
 
-beforeEach(() => {
-  vmCollectionMock.reset()
-})
-
 function setResidentVms(hostId: FrontXoHost['id'], vms: FrontXoVm[]) {
   vmCollectionMock.vms.value = vms.map(vm => ({ ...vm, $container: hostId }))
 }

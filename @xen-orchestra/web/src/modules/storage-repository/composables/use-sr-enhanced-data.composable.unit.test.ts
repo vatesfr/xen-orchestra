@@ -7,10 +7,6 @@ import { mountComposable } from '@/test/mount-composable.ts'
 
 mockXoCollections('pool')
 
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
-
 const POOL_ID = 'pool-1' as FrontXoPool['id']
 
 describe('filterableSrs', () => {

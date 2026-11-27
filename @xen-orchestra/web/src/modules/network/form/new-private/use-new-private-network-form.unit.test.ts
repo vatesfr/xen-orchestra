@@ -40,7 +40,6 @@ const OTHER_PIF_ID = 'pif-2' as FrontXoPif['id']
 const ENCAPSULATION_LABELS = { [TUNNEL_PROTOCOL.GRE]: 'GRE', [TUNNEL_PROTOCOL.VXLAN]: 'VxLAN' }
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
   xoCollectionsMock.pools.value = [POOL, OTHER_POOL]
   xoCollectionsMock.hosts.value = [HOST, OTHER_HOST]
 })

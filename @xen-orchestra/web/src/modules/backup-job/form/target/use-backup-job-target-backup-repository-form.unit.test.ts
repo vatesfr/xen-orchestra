@@ -24,8 +24,6 @@ mockXoProxyCollection()
 mockXoBackupRepositoryCollection()
 
 beforeEach(() => {
-  proxyCollectionMock.reset()
-  backupRepositoryCollectionMock.reset()
   proxyCollectionMock.proxies.value = [createProxy({ id: PROXY_ID })]
   backupRepositoryCollectionMock.backupRepositories.value = [NFS_BR, LOCAL_BR, PROXY_BR]
 })

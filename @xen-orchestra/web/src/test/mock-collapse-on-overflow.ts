@@ -1,10 +1,10 @@
+import { defineSharedMock } from '@/test/shared-mocks.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
 import type { useCollapseOnOverflow as realUseCollapseOnOverflow } from '@core/composables/collapse-on-overflow.composable.ts'
 import { ref } from 'vue'
 
-// No layout in a unit test, so nothing overflows on its own: a test sets how many items collapse, reset it in
-// `beforeEach`
-export const collapseOnOverflowMock = {
+// No layout in a unit test, so nothing overflows on its own: a test sets how many items collapse
+export const collapseOnOverflowMock = defineSharedMock({
   collapsedCount: ref(0),
   // The `reset` the component calls to measure its items again
   resetCollapsedCount: vi.fn(),
@@ -12,7 +12,7 @@ export const collapseOnOverflowMock = {
     this.collapsedCount.value = 0
     this.resetCollapsedCount.mockReset()
   },
-}
+})
 
 // Mocked with `mockCollapseOnOverflow()`
 export const useCollapseOnOverflow = (() => ({

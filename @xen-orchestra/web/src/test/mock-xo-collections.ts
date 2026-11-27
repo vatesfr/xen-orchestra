@@ -29,127 +29,112 @@ import type {
   useXoVmTemplateCollection as realUseXoVmTemplateCollection,
 } from '@/modules/vm/remote-resources/use-xo-vm-template-collection.ts'
 import { createPool } from '@/test/create-pool.ts'
-import { createMockCollection, findById } from '@/test/find-by-id.ts'
-import { groupBy } from '@/test/group-by.ts'
+import { createCollectionMock } from '@/test/define-collection-mock.ts'
+import { findById } from '@/test/find-by-id.ts'
+import { computedGroupBy } from '@/test/group-by.ts'
+import { defineMockState } from '@/test/shared-mocks.ts'
 import { defineModuleMocks } from '@/test/spy-on-module.ts'
 import { SDN_CONTROLLER_PRIVATE_NETWORK_UUID_KEY } from '@vates/types'
-import { computed, type MaybeRefOrGetter, ref } from 'vue'
+import { computed, ref } from 'vue'
 
-// Shared state of the mocked collections: a test sets the objects it needs, reset it in `beforeEach`
+const state = defineMockState(() => ({
+  pools: [] as FrontXoPool[],
+  arePoolsReady: true,
+  hasPoolFetchError: false,
+  hosts: [] as FrontXoHost[],
+  areHostsReady: true,
+  hasHostFetchError: false,
+  srs: [] as FrontXoSr[],
+  areSrsReady: true,
+  hasSrFetchError: false,
+  pbds: [] as FrontXoPbd[],
+  networks: [] as FrontXoNetwork[],
+  areNetworksReady: true,
+  pifs: [] as FrontXoPif[],
+  vdiIsosBySrName: {} as Record<string, FrontXoVdi[]>,
+  templates: [] as FrontXoVmTemplate[],
+  areTemplatesReady: true,
+}))
+
+// Shared state of the mocked collections: a test sets the objects it needs
 export const xoCollectionsMock = {
-  pools: ref<FrontXoPool[]>([]),
-  arePoolsReady: ref(true),
-  hasPoolFetchError: ref(false),
-  hosts: ref<FrontXoHost[]>([]),
-  areHostsReady: ref(true),
-  hasHostFetchError: ref(false),
-  srs: ref<FrontXoSr[]>([]),
-  areSrsReady: ref(true),
-  hasSrFetchError: ref(false),
-  pbds: ref<FrontXoPbd[]>([]),
-  networks: ref<FrontXoNetwork[]>([]),
-  areNetworksReady: ref(true),
-  pifs: ref<FrontXoPif[]>([]),
-  vdiIsosBySrName: ref<Record<string, FrontXoVdi[]>>({}),
-  templates: ref<FrontXoVmTemplate[]>([]),
-  areTemplatesReady: ref(true),
-  // The `isEnabled` option each collection was last called with
-  isEnabled: {} as Partial<Record<'pool' | 'host' | 'sr', MaybeRefOrGetter<boolean>>>,
-  reset() {
-    this.pools.value = []
-    this.arePoolsReady.value = true
-    this.hasPoolFetchError.value = false
-    this.hosts.value = []
-    this.areHostsReady.value = true
-    this.hasHostFetchError.value = false
-    this.srs.value = []
-    this.areSrsReady.value = true
-    this.hasSrFetchError.value = false
-    this.pbds.value = []
-    this.networks.value = []
-    this.areNetworksReady.value = true
-    this.pifs.value = []
-    this.vdiIsosBySrName.value = {}
-    this.templates.value = []
-    this.areTemplatesReady.value = true
-    this.isEnabled = {}
-  },
+  ...state,
   // A host leads its pool once that pool names it its master
   seedMasterHost(host: FrontXoHost) {
-    this.pools.value = [createPool({ id: host.$pool, master: host.id })]
+    state.pools.value = [createPool({ id: host.$pool, master: host.id })]
   },
-}
-
-type CollectionOptions = { isEnabled?: MaybeRefOrGetter<boolean> }
-
-// A collection that records the `isEnabled` option it is called with
-function recordingIsEnabled<TCollection>(
-  name: keyof typeof xoCollectionsMock.isEnabled,
-  getCollection: () => TCollection
-) {
-  return (options?: CollectionOptions) => {
-    xoCollectionsMock.isEnabled[name] = options?.isEnabled
-
-    return getCollection()
-  }
 }
 
 // Mocked with `mockXoCollections(...collections)`: every mocked module picks its own export
-export const useXoPoolCollection = recordingIsEnabled('pool', () => ({
-  ...createMockCollection('Pool', 'Pools', xoCollectionsMock.pools, xoCollectionsMock.arePoolsReady),
-  hasPoolFetchError: xoCollectionsMock.hasPoolFetchError,
-  hasPoolById: (id: FrontXoPool['id']) => findById(xoCollectionsMock.pools.value, id) !== undefined,
-})) as unknown as typeof realUseXoPoolCollection
+export const useXoPoolCollection = createCollectionMock(state, {
+  singular: 'Pool',
+  plural: 'Pools',
+  extra: ({ pools, hasPoolFetchError }) => ({
+    hasPoolFetchError,
+    hasPoolById: (id: FrontXoPool['id']) => findById(pools.value, id) !== undefined,
+  }),
+}) as unknown as typeof realUseXoPoolCollection
 
 // The master of a pool is the host its `master` names, as in the real collection
 function getMasterHostByPoolId(poolId: FrontXoPool['id']) {
-  const masterHostId = findById(xoCollectionsMock.pools.value, poolId)?.master
+  const masterHostId = findById(state.pools.value, poolId)?.master
 
-  return masterHostId === undefined ? undefined : findById(xoCollectionsMock.hosts.value, masterHostId)
+  return masterHostId === undefined ? undefined : findById(state.hosts.value, masterHostId)
 }
 
-export const useXoHostCollection = recordingIsEnabled('host', () => ({
-  ...createMockCollection('Host', 'Hosts', xoCollectionsMock.hosts, xoCollectionsMock.areHostsReady),
-  areHostsFetching: ref(false),
-  hasHostFetchError: xoCollectionsMock.hasHostFetchError,
-  hostsByPool: computed(() => groupBy(xoCollectionsMock.hosts.value, host => host.$pool)),
-  isMasterHost: (hostId: FrontXoHost['id']) => xoCollectionsMock.pools.value.some(pool => pool.master === hostId),
-  getMasterHostByPoolId,
-})) as unknown as typeof realUseXoHostCollection
+export const useXoHostCollection = createCollectionMock(state, {
+  singular: 'Host',
+  plural: 'Hosts',
+  extra: ({ hosts, pools, hasHostFetchError }) => ({
+    areHostsFetching: ref(false),
+    hasHostFetchError,
+    hostsByPool: computedGroupBy(hosts, host => host.$pool),
+    isMasterHost: (hostId: FrontXoHost['id']) => pools.value.some(pool => pool.master === hostId),
+    getMasterHostByPoolId,
+  }),
+}) as unknown as typeof realUseXoHostCollection
 
-export const useXoSrCollection = recordingIsEnabled('sr', () => ({
-  ...createMockCollection('Sr', 'Srs', xoCollectionsMock.srs, xoCollectionsMock.areSrsReady),
-  hasSrFetchError: xoCollectionsMock.hasSrFetchError,
-  vdiIsosBySrName: xoCollectionsMock.vdiIsosBySrName,
-})) as unknown as typeof realUseXoSrCollection
+export const useXoSrCollection = createCollectionMock(state, {
+  singular: 'Sr',
+  plural: 'Srs',
+  extra: ({ hasSrFetchError, vdiIsosBySrName }) => ({ hasSrFetchError, vdiIsosBySrName }),
+}) as unknown as typeof realUseXoSrCollection
 
-export const useXoNetworkCollection = (() => ({
-  ...createMockCollection('Network', 'Networks', xoCollectionsMock.networks, xoCollectionsMock.areNetworksReady),
-  encryptedEncapsulationsByPool: computed(() => getEncryptedEncapsulationsByPool(xoCollectionsMock.networks.value)),
-  privateNetworksByUuid: computed(() =>
-    groupBy(
-      xoCollectionsMock.networks.value.filter(isPrivateNetwork),
-      network => network.other_config[SDN_CONTROLLER_PRIVATE_NETWORK_UUID_KEY]
-    )
-  ),
-})) as unknown as typeof realUseXoNetworkCollection
+export const useXoNetworkCollection = createCollectionMock(state, {
+  singular: 'Network',
+  plural: 'Networks',
+  extra: ({ networks }) => ({
+    encryptedEncapsulationsByPool: computed(() => getEncryptedEncapsulationsByPool(networks.value)),
+    privateNetworksByUuid: computedGroupBy(
+      networks,
+      network => network.other_config[SDN_CONTROLLER_PRIVATE_NETWORK_UUID_KEY],
+      isPrivateNetwork
+    ),
+  }),
+}) as unknown as typeof realUseXoNetworkCollection
 
-export const useXoPbdCollection = (() => ({
-  pbdsBySr: computed(() => groupBy(xoCollectionsMock.pbds.value, pbd => pbd.SR)),
-  ...createMockCollection('Pbd', 'Pbds', xoCollectionsMock.pbds),
-})) as unknown as typeof realUseXoPbdCollection
+export const useXoPbdCollection = createCollectionMock(state, {
+  singular: 'Pbd',
+  plural: 'Pbds',
+  extra: ({ pbds }) => ({ pbdsBySr: computedGroupBy(pbds, pbd => pbd.SR) }),
+}) as unknown as typeof realUseXoPbdCollection
 
-export const useXoPifCollection = (() => ({
-  ...createMockCollection('Pif', 'Pifs', xoCollectionsMock.pifs),
-  pifsByHost: computed(() => groupBy(xoCollectionsMock.pifs.value, pif => pif.$host)),
-  getPifsByNetworkId: (networkId: FrontXoNetwork['id']) =>
-    xoCollectionsMock.pifs.value.filter(pif => pif.$network === networkId),
-})) as unknown as typeof realUseXoPifCollection
+export const useXoPifCollection = createCollectionMock(state, {
+  singular: 'Pif',
+  plural: 'Pifs',
+  extra: ({ pifs }) => ({
+    pifsByHost: computedGroupBy(pifs, pif => pif.$host),
+    getPifsByNetworkId: (networkId: FrontXoNetwork['id']) => pifs.value.filter(pif => pif.$network === networkId),
+  }),
+}) as unknown as typeof realUseXoPifCollection
 
-export const useXoVmTemplateCollection = (() => ({
-  ...createMockCollection('Template', 'Templates', xoCollectionsMock.templates, xoCollectionsMock.areTemplatesReady),
-  vmsTemplatesByPool: computed(() => groupBy(xoCollectionsMock.templates.value, template => template.$pool)),
-})) as unknown as typeof realUseXoVmTemplateCollection
+export const useXoVmTemplateCollection = createCollectionMock(state, {
+  singular: 'Template',
+  plural: 'Templates',
+  extra: ({ templates }) => ({
+    vmsTemplatesByPool: computedGroupBy(templates, template => template.$pool),
+  }),
+}) as unknown as typeof realUseXoVmTemplateCollection
 
 // Replaces the modules of the given collections in every test of the file: call it at the top level of the test file
 export const mockXoCollections = defineModuleMocks(

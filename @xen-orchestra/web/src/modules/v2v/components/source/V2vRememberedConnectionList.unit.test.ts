@@ -4,14 +4,10 @@ import type { V2vRememberedConnection } from '@/modules/v2v/types/v2v-remembered
 import { createV2vRememberedConnection } from '@/test/create-v2v-connection.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
+import { mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import { mount } from '@vue/test-utils'
 
 mockXoVmCollection()
-
-beforeEach(() => {
-  vmCollectionMock.reset()
-})
 
 function mountList(connections: V2vRememberedConnection[], disabled = false) {
   return mount(V2vRememberedConnectionList, {

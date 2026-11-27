@@ -15,7 +15,6 @@ const VM = createVm()
 const NETWORK = createNetwork({ $pool: VM.$pool })
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
   xoCollectionsMock.networks.value = [NETWORK]
 })
 

@@ -24,8 +24,6 @@ const untaggedVm = createVm({ id: 'vm-2' as FrontXoVm['id'], tags: [] })
 const noBakVm = createVm({ id: 'vm-3' as FrontXoVm['id'], tags: ['test', 'xo:no-bak'] })
 
 beforeEach(() => {
-  vmCollectionMock.reset()
-  xoCollectionsMock.reset()
   vmCollectionMock.vms.value = [taggedVm, untaggedVm, noBakVm]
   xoCollectionsMock.pools.value = [firstPool, secondPool]
 })

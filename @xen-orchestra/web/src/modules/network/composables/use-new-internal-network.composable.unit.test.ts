@@ -8,7 +8,7 @@ import { createJobStub } from '@/test/create-job-result.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { itOpensDrawer, itRunsJobFromDrawer } from '@/test/drawer-job.ts'
 import { itExposesJobState } from '@/test/job-cases.ts'
-import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
+import { mockOverlay } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 
@@ -22,7 +22,6 @@ const PAYLOAD: NewInternalNetworkPayload = { poolId: POOL.id, name: 'Internal ne
 
 beforeEach(() => {
   createJob.reset()
-  overlayMock.reset()
 
   silenceConsoleError()
 })

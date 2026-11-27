@@ -9,7 +9,7 @@ import { findTableCell } from '@/test/find-table-cells.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
-import { vmDeviceCollectionsMock, mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
+import { mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
 import { seedVmDisks } from '@/test/seed-vm-disks.ts'
 import { formatSizeRaw } from '@core/utils/size.util.ts'
 import { mount } from '@vue/test-utils'
@@ -17,11 +17,6 @@ import { mount } from '@vue/test-utils'
 mockXoVmCollection()
 
 mockXoVmDeviceCollections('vbd', 'vdi')
-
-beforeEach(() => {
-  vmCollectionMock.reset()
-  vmDeviceCollectionsMock.reset()
-})
 
 function mockVmWithDisks(disks: { vbd: Partial<FrontXoVbd>; vdi: Partial<FrontXoVdi> & Pick<FrontXoVdi, 'id'> }[]) {
   vmCollectionMock.vms.value = [createVm({ id: 'vm-1' as FrontXoVm['id'], $VBDs: seedVmDisks(disks) })]

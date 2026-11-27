@@ -20,7 +20,6 @@ const PIFS = [
 ]
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
   xoCollectionsMock.pools.value = [POOL]
   xoCollectionsMock.pifs.value = PIFS
 })

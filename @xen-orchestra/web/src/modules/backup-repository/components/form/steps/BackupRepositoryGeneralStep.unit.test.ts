@@ -4,17 +4,13 @@ import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
 import FormTextInput from '@/shared/components/form/FormTextInput.vue'
 import { findTitles } from '@/test/find-titles.ts'
 import { t } from '@/test/i18n.ts'
-import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
+import { mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { mountBrGeneralStep } from '@/test/mount-br-general-step.ts'
 import { findComponentLabels, getInputWrapper } from '@core-test/find-input-labels.ts'
 import { openSelect } from '@core-test/select.ts'
 import { flushPromises } from '@vue/test-utils'
 
 mockXoProxyCollection()
-
-beforeEach(() => {
-  proxyCollectionMock.reset()
-})
 
 it('splits the fields into a general information section and an options section', () => {
   const { wrapper } = mountBrGeneralStep()

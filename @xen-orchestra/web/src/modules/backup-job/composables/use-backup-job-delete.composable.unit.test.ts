@@ -12,8 +12,8 @@ import {
   itUnselectsOnSuccess,
 } from '@/test/detached-selection-job.ts'
 import { t } from '@/test/i18n.ts'
-import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
-import { routeQueryMock, mockRouteQuery } from '@/test/mock-route-query.ts'
+import { mockOverlay } from '@/test/mock-overlay.ts'
+import { mockRouteQuery } from '@/test/mock-route-query.ts'
 import { type MaybeRefOrGetter, toValue } from 'vue'
 
 const deleteJob = createJobStub(useXoBackupJobDeleteJob)
@@ -25,9 +25,7 @@ mockOverlay()
 
 beforeEach(() => {
   vi.restoreAllMocks()
-  overlayMock.reset()
   deleteJob.reset()
-  routeQueryMock.reset()
 })
 
 const [firstBackupJob, secondBackupJob] = createTwoVmBackupJobs()

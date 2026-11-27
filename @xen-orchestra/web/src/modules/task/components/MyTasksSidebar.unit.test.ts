@@ -15,7 +15,6 @@ mockXoTaskCollection()
 const LAST_SEEN_AT = 200
 
 beforeEach(() => {
-  taskCollectionMock.reset()
   localStorage.setItem('my-tasks.last-seen-at', String(LAST_SEEN_AT))
   localStorage.setItem('sidebar.right.expanded', 'true')
 })

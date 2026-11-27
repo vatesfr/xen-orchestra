@@ -1,15 +1,10 @@
+import { defineMockState } from '@/test/shared-mocks.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
 import type { useRouteQuery as realUseRouteQuery } from '@core/composables/route-query.composable.ts'
-import { ref } from 'vue'
 
-// Shared state of the mocked route query: a test sets the query value it needs, reset it in `beforeEach`. Every
-// `useRouteQuery` call answers this one query, whatever its name
-export const routeQueryMock = {
-  query: ref(''),
-  reset() {
-    this.query.value = ''
-  },
-}
+// Shared state of the mocked route query: a test sets the query value it needs. Every `useRouteQuery` call answers
+// this one query, whatever its name
+export const routeQueryMock = defineMockState(() => ({ query: '' }))
 
 // Mocked with `mockRouteQuery()`
 export const useRouteQuery = (() => routeQueryMock.query) as unknown as typeof realUseRouteQuery

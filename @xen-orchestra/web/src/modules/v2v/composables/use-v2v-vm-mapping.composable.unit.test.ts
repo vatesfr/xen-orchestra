@@ -4,7 +4,7 @@ import type { V2vAccentedLabel } from '@/modules/v2v/types/v2v-accented-label.ty
 import { createV2vDisk, createV2vVm } from '@/test/create-v2v-inventory.ts'
 import { createV2vMigrationListVm } from '@/test/create-v2v-migration-list.ts'
 import { itIsReadyOnceLoaded } from '@/test/hold-loading.ts'
-import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountV2vVmMapping, type MountV2vVmMappingOptions, V2V_OTHER_LIST_VM } from '@/test/mount-v2v-vm-mapping.ts'
 import {
   V2V_DATA_DISK,
@@ -38,10 +38,6 @@ function mountVmMapping({ vm = V2V_MAPPED_VM, listIssue, ...options }: MountOpti
     options
   )
 }
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
 
 describe('options', () => {
   it('offers the writable SRs of the list pool, labelled with their location and free space', () => {

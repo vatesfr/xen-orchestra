@@ -22,8 +22,6 @@ const VDI = createVdi()
 const SR = createSr({ id: VDI.$SR, $pool: VM.$pool, VDIs: [VDI.id] })
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
-  vmDeviceCollectionsMock.reset()
   xoCollectionsMock.srs.value = [SR]
   vmDeviceCollectionsMock.vdis.value = [VDI]
 })

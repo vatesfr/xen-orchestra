@@ -35,7 +35,6 @@ const PAYLOAD: PoolConnectionPayload = {
 }
 
 beforeEach(() => {
-  overlayMock.reset()
   createServerJob.reset()
   connectServerJob.reset()
   forgetServerJob.reset()

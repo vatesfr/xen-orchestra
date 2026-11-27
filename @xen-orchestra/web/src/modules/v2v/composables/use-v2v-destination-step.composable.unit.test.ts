@@ -39,10 +39,6 @@ async function mountDestinationStep(query: Record<string, string> = {}) {
   return { result, router }
 }
 
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
-
 describe('form', () => {
   it('opens on the pool of the route', async () => {
     const { result } = await mountDestinationStep({ pool: POOL.id })

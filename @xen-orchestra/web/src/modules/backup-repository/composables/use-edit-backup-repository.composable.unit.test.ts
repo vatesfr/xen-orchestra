@@ -5,7 +5,7 @@ import { createBr, createEditBrPayload } from '@/test/create-br.ts'
 import { createJobStub, getJobComposableStateNames } from '@/test/create-job-result.ts'
 import { itOpensDrawer, itRunsJobFromDrawer } from '@/test/drawer-job.ts'
 import { itExposesJobState } from '@/test/job-cases.ts'
-import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
+import { mockOverlay } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 
@@ -17,7 +17,6 @@ const PAYLOAD = createEditBrPayload()
 
 beforeEach(() => {
   editJob.reset()
-  overlayMock.reset()
 
   silenceConsoleError()
 })

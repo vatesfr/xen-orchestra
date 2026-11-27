@@ -5,6 +5,7 @@ import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collecti
 import { createHost } from '@/test/create-host.ts'
 import { createSr } from '@/test/create-sr.ts'
 import { createVm } from '@/test/create-vm.ts'
+import { collectionIsEnabledMock } from '@/test/define-collection-mock.ts'
 import { HOLD_LOADING } from '@/test/hold-loading.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
@@ -15,18 +16,13 @@ mockXoCollections('host', 'pool', 'sr')
 
 mockXoVmCollection()
 
-beforeEach(() => {
-  xoCollectionsMock.reset()
-  vmCollectionMock.reset()
-})
-
 function mountOptions(type: XoObjectType | undefined) {
   return mountComposable(() => useXoObjectOptions(type)).wrapper.vm
 }
 
 function findEnabledCollections() {
-  const { host, pool, sr } = xoCollectionsMock.isEnabled
-  const isEnabled = { host, pool, sr, vm: vmCollectionMock.isEnabled }
+  const { host, pool, sr, vm } = collectionIsEnabledMock.values
+  const isEnabled = { host, pool, sr, vm }
 
   return (Object.keys(isEnabled) as (keyof typeof isEnabled)[]).filter(name => toValue(isEnabled[name]) === true)
 }

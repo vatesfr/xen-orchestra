@@ -14,10 +14,6 @@ import { mount } from '@vue/test-utils'
 
 mockXoCollections('host')
 
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
-
 function mountManagement(vm: FrontXoVm = createVm()) {
   return mount(VmSystemManagement, {
     props: { vm },

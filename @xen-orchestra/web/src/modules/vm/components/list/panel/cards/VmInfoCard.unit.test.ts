@@ -16,8 +16,8 @@ import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
-import { userResourceMock, mockXoUser } from '@/test/mock-xo-user.ts'
-import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
+import { mockXoUser } from '@/test/mock-xo-user.ts'
+import { mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import { itShowsVmCreator } from '@/test/vm-creator.ts'
 import { objectIcon } from '@core/icons'
 import { HOST_POWER_STATE, VM_OPERATIONS, VM_POWER_STATE } from '@vates/types'
@@ -30,12 +30,6 @@ mockXoVmCollection()
 mockXoUser()
 
 mockXoRoutes()
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-  vmCollectionMock.reset()
-  userResourceMock.reset()
-})
 
 function mountInfoCard(vm: FrontXoVm = createVm()) {
   return mount(VmInfoCard, {

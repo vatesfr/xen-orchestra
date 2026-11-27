@@ -2,7 +2,7 @@ import AppHeaderMenu from '@/modules/navigation/components/AppHeaderMenu.vue'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
-import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
+import { mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import UiPanel from '@core/components/ui/panel/UiPanel.vue'
 import { findLinks } from '@core-test/find-links.ts'
 import { getButton } from '@core-test/get-button.ts'
@@ -14,10 +14,6 @@ import { nextTick } from 'vue'
 mockXoRoutes()
 
 mockXoVmCollection()
-
-beforeEach(() => {
-  vmCollectionMock.reset()
-})
 
 async function mountOpenedMenu() {
   const wrapper = mount(AppHeaderMenu, { global: createGlobalTestConfig() })

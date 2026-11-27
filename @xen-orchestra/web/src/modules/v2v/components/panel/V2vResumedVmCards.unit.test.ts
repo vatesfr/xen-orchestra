@@ -7,7 +7,6 @@ import { itIsReadyOnceLoaded } from '@/test/hold-loading.ts'
 import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountComponentOnV2vWizard } from '@/test/mount-on-v2v-wizard.ts'
-import { resetV2vCollectionMocks } from '@/test/reset-v2v-collection-mocks.ts'
 import { seedV2vResumedVmCollections } from '@/test/seed-v2v-resumed-vm.ts'
 import { V2V_MAPPING_SOURCE } from '@/test/v2v-connection-provide.ts'
 import { V2V_ACTIVE_DISK_ROWS, V2V_ACTIVE_NIC_ROWS, V2V_RESUMED_IMPORT_VM } from '@/test/v2v-mapping-fixtures.ts'
@@ -33,10 +32,6 @@ async function mountCards() {
 
   return wrapper
 }
-
-beforeEach(() => {
-  resetV2vCollectionMocks()
-})
 
 it('shows the import VM on the pool it was synced to', async () => {
   const card = (await mountCards()).getComponent(V2vDestinationVmCard)

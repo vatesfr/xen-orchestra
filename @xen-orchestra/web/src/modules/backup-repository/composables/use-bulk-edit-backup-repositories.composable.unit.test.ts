@@ -24,7 +24,6 @@ mockOverlay()
 
 beforeEach(() => {
   vi.restoreAllMocks()
-  overlayMock.reset()
   bulkEditJob.reset()
   bulkEditJob.run.mockResolvedValue([{ status: 'fulfilled', value: undefined }])
 })

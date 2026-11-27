@@ -21,11 +21,6 @@ const BR_ID = 'br-1' as FrontXoBackupRepository['id']
 
 const DB_VM = createVm({ id: 'vm-db' as FrontXoVm['id'], name_label: 'Database', tags: [] })
 
-beforeEach(() => {
-  vmBackupArchiveCollectionMock.reset()
-  vmCollectionMock.reset()
-})
-
 function mountMirrorVms({
   backupRepositoryId = BR_ID,
   mode = 'delta',

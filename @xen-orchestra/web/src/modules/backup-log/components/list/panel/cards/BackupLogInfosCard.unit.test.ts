@@ -17,7 +17,7 @@ import {
 import { findPanelCardTitleLink } from '@/test/find-titles.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { backupJobCollectionMock, mockXoBackupJobCollection } from '@/test/mock-xo-backup-job-collection.ts'
+import { mockXoBackupJobCollection } from '@/test/mock-xo-backup-job-collection.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
@@ -35,10 +35,6 @@ mockXoVmCollection()
 mockXoCollections('host', 'pbd', 'sr')
 
 beforeEach(() => {
-  backupJobCollectionMock.reset()
-  vmCollectionMock.reset()
-  xoCollectionsMock.reset()
-
   seedBackupLogJob({ name: 'QA delta' })
 })
 

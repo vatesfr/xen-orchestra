@@ -27,12 +27,6 @@ mockXoCollections('sr')
 
 mockXoBackupRepositoryCollection()
 
-beforeEach(() => {
-  vmCollectionMock.reset()
-  xoCollectionsMock.reset()
-  backupRepositoryCollectionMock.reset()
-})
-
 function mountTaskName() {
   return mountComposable(() => useXoBackupLogTaskName()).wrapper.vm
 }

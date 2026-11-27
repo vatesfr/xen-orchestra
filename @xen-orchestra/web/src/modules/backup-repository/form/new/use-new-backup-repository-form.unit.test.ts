@@ -15,7 +15,6 @@ const ENCRYPTION_KEY = '0123456789abcdef0123456789ABCDEF'
 mockXoProxyCollection()
 
 beforeEach(() => {
-  proxyCollectionMock.reset()
   proxyCollectionMock.proxies.value = [createProxy()]
 })
 

@@ -66,8 +66,6 @@ function mountMigrateJob(
 }
 
 beforeEach(() => {
-  taskUtilsMock.reset()
-  xoCollectionsMock.reset()
   xoCollectionsMock.hosts.value = hosts
 
   answerPostsWithTask(fetchPostMock)

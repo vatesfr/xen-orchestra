@@ -1,3 +1,4 @@
+import { lowerFirst } from 'lodash-es'
 import { computed, type MaybeRefOrGetter, type Ref, toValue } from 'vue'
 
 /**
@@ -29,7 +30,7 @@ export function createMockCollection<TRecord extends { id: string }>(
   isReady?: Ref<boolean>
 ) {
   return {
-    [plural.charAt(0).toLowerCase() + plural.slice(1)]: records,
+    [lowerFirst(plural)]: records,
     ...(isReady !== undefined && { [`are${plural}Ready`]: isReady }),
     [`get${singular}ById`]: (id: TRecord['id'] | undefined) => findById(records.value, id),
     [`useGet${singular}ById`]: (id: MaybeRefOrGetter<TRecord['id'] | undefined>) =>

@@ -21,7 +21,6 @@ import {
   NEW_VM_OTHER_SR,
   NEW_VM_POOL,
   NEW_VM_SR,
-  resetNewVmCollections,
   seedNewVmCollections,
 } from '@/test/new-vm-fixtures.ts'
 import VtsRow from '@core/components/table/VtsRow.vue'
@@ -33,10 +32,6 @@ import { findDetailedOptions, findSelectOptionLabels, findShownSelections, openS
 import { nextTick } from 'vue'
 
 mockNewVmCollections()
-
-beforeEach(() => {
-  resetNewVmCollections()
-})
 
 async function mountStep() {
   seedNewVmCollections()

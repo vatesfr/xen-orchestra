@@ -17,10 +17,10 @@ import VtsInputWrapper from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import { hasLoader } from '@core-test/expect-loader.ts'
 import { setFieldValue } from '@core-test/field-events.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
+import { findLabelsOfFieldsWithMessage } from '@core-test/find-input-labels.ts'
 import { getButton } from '@core-test/get-button.ts'
 import { findSelectOptionLabels, findShownSelections, openSelect, pickSelectOption } from '@core-test/select.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { isEqual } from 'lodash-es'
 import { h, nextTick } from 'vue'
 
 mockXoCollections('host', 'pool', 'sr')
@@ -28,8 +28,6 @@ mockXoCollections('host', 'pool', 'sr')
 mockXoVmCollection()
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
-  vmCollectionMock.reset()
   vmCollectionMock.vms.value = [createVm({ id: 'vm-1' as FrontXoVm['id'], name_label: 'Web server' })]
   // The pools fail to load, to test a field without options
   HOLD_LOADING.pools()
@@ -191,21 +189,14 @@ describe('validation', () => {
     required: ['uri'],
   }
 
-  function findFieldsInError(wrapper: VueWrapper) {
-    return wrapper
-      .findAllComponents(VtsInputWrapper)
-      .filter(field => [field.props('message')].flat().some(message => isEqual(message, requiredMessage())))
-      .map(field => field.props('label'))
-  }
-
   it('displays the error of a required field once the user left it', async () => {
     const { wrapper } = mountForm(schema, {})
 
-    expect(findFieldsInError(wrapper)).toEqual([])
+    expect(findLabelsOfFieldsWithMessage(wrapper, requiredMessage())).toEqual([])
 
     await wrapper.get('input[type="text"]').trigger('focusout')
 
-    expect(findFieldsInError(wrapper)).toEqual(['uri'])
+    expect(findLabelsOfFieldsWithMessage(wrapper, requiredMessage())).toEqual(['uri'])
   })
 
   it('displays all the errors once validated, with their count in the sections', async () => {
@@ -214,7 +205,7 @@ describe('validation', () => {
     form.submit()
     await nextTick()
 
-    expect(findFieldsInError(wrapper)).toEqual(['uri', 'dn'])
+    expect(findLabelsOfFieldsWithMessage(wrapper, requiredMessage())).toEqual(['uri', 'dn'])
     expect(wrapper.findAll('.ui-counter').map(counter => counter.text())).toEqual(['1'])
   })
 
@@ -239,7 +230,7 @@ describe('validation', () => {
     form.submit()
     await nextTick()
 
-    expect(findFieldsInError(wrapper)).toEqual(['sr'])
+    expect(findLabelsOfFieldsWithMessage(wrapper, requiredMessage())).toEqual(['sr'])
     expect(wrapper.find(`[id="${form.errors.value[0].id}"]`).exists()).toBe(true)
   })
 

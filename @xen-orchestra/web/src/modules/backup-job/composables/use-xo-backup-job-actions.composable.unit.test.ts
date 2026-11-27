@@ -23,7 +23,6 @@ beforeEach(() => {
   runJob.reset()
   duplicateJob.reset()
   backupJobDeleteMock.reset()
-  scheduleCollectionMock.reset()
 })
 
 function setSchedulesEnabled(...enabled: boolean[]) {

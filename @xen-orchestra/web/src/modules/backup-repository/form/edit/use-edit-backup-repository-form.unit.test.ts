@@ -10,7 +10,6 @@ import { parse as parseBackupRepositoryUrl } from 'xo-remote-parser'
 mockXoProxyCollection()
 
 beforeEach(() => {
-  proxyCollectionMock.reset()
   proxyCollectionMock.proxies.value = [createProxy()]
 })
 

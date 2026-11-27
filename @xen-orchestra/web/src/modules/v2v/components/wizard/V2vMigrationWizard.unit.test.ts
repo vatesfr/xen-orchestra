@@ -6,7 +6,7 @@ import V2vVmsStep from '@/modules/v2v/components/vms/V2vVmsStep.vue'
 import V2vMigrationWizard from '@/modules/v2v/components/wizard/V2vMigrationWizard.vue'
 import V2vWizardHeader from '@/modules/v2v/components/wizard/V2vWizardHeader.vue'
 import { t } from '@/test/i18n.ts'
-import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountComponentOnV2vWizard, type V2vWizardSetup } from '@/test/mount-on-v2v-wizard.ts'
 import { seedV2vListPool } from '@/test/seed-v2v-list-pool.ts'
 import { V2V_EMPTY_LIST, V2V_LIST_POOL, V2V_LIST_WITH_VMS, V2V_WIZARD_SOURCE } from '@/test/v2v-wizard-fixtures.ts'
@@ -34,10 +34,6 @@ async function mountWizard(setup: V2vWizardSetup = {}) {
 
   return wrapper
 }
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
 
 it('heads the wizard with its current step and summary', async () => {
   const wrapper = await mountWizard({ step: 'vms', source: V2V_WIZARD_SOURCE, list: V2V_EMPTY_LIST })

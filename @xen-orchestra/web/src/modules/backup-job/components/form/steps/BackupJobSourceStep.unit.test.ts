@@ -11,10 +11,10 @@ import {
   useBackupJobSourceForm,
 } from '@/modules/backup-job/form/use-backup-job-source-form.ts'
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
-import { mockBackupJobFormCollections, resetBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
+import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { backupLogCollectionMock, mockXoBackupLogCollection } from '@/test/mock-xo-backup-log-collection.ts'
+import { mockXoBackupLogCollection } from '@/test/mock-xo-backup-log-collection.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
 import { findComponentLabels } from '@core-test/find-input-labels.ts'
 import { findShownComponentNames } from '@core-test/find-shown-components.ts'
@@ -23,11 +23,6 @@ import { defineComponent, h, reactive } from 'vue'
 
 mockBackupJobFormCollections()
 mockXoBackupLogCollection()
-
-beforeEach(() => {
-  resetBackupJobFormCollections()
-  backupLogCollectionMock.reset()
-})
 
 function mountSourceStep(formData: Partial<BackupJobSourceFormData> = {}) {
   const data = reactive<BackupJobSourceFormData>({

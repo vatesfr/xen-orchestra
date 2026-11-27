@@ -1,28 +1,14 @@
-import type {
-  FrontAnyXoBackupJob,
-  useXoBackupJobCollection as realUseXoBackupJobCollection,
-} from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
-import { createMockCollection } from '@/test/find-by-id.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
-import { ref } from 'vue'
+import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
+import { defineCollectionMock } from '@/test/define-collection-mock.ts'
 
-// Shared state of the mocked backup job collection: a test sets the backup jobs it needs, reset it in `beforeEach`
-export const backupJobCollectionMock = {
-  backupJobs: ref<FrontAnyXoBackupJob[]>([]),
-  reset() {
-    this.backupJobs.value = []
-  },
-}
+const backupJobCollection = defineCollectionMock(
+  () => import('@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'),
+  'useXoBackupJobCollection',
+  { singular: 'BackupJob', plural: 'BackupJobs', state: () => ({ backupJobs: [] as FrontAnyXoBackupJob[] }) }
+)
 
-// Mocked with `mockXoBackupJobCollection()`
-export const useXoBackupJobCollection = (() => ({
-  ...createMockCollection('BackupJob', 'BackupJobs', backupJobCollectionMock.backupJobs),
-})) as unknown as typeof realUseXoBackupJobCollection
+// Shared state of the mocked backup job collection: a test sets the backup jobs it needs
+export const backupJobCollectionMock = backupJobCollection.state
 
 // Replaces the module in every test of the file: call it at the top level of the test file
-export function mockXoBackupJobCollection() {
-  mockModule(
-    import('@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'),
-    () => import('@/test/mock-xo-backup-job-collection.ts')
-  )
-}
+export const mockXoBackupJobCollection = backupJobCollection.mock

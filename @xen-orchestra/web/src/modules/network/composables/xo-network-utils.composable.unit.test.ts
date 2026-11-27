@@ -24,10 +24,6 @@ const { pifs, hosts } = xoCollectionsMock
 
 mockXoCollections('host', 'pif')
 
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
-
 function mountNetworkUtils(network: FrontXoNetwork | undefined) {
   return mountComposable(() => useXoNetworkUtils(network)).wrapper.vm
 }

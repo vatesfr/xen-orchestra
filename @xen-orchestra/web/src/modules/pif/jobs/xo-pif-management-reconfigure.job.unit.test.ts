@@ -32,8 +32,6 @@ const JUMBO_FRAMES_MTU = 9000
 const INVALID_MTU_MESSAGE = t('job:pif-management-reconfigure:invalid-mtu', { mtu: MANAGEMENT_MTU })
 
 beforeEach(() => {
-  taskUtilsMock.reset()
-  xoCollectionsMock.reset()
   xoCollectionsMock.hosts.value = [createHost({ id: PIF.$host })]
   setNetworkMtu(MANAGEMENT_MTU)
 

@@ -12,7 +12,6 @@ const TEST_POOL = createPool({ id: 'pool-test' as FrontXoPool['id'], name_label:
 mockXoCollections('pool')
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
   xoCollectionsMock.pools.value = [MAIN_POOL, TEST_POOL]
 })
 

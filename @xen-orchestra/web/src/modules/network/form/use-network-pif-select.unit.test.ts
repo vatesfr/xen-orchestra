@@ -21,10 +21,6 @@ const OTHER_POOL = createPool({ id: OTHER_POOL_ID, master: 'host-2' as FrontXoPo
 
 type PifSelectOptions = Parameters<typeof useNetworkPifSelect>[2]
 
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
-
 function createMasterPif(id: string, overrides: Partial<FrontXoPif> = {}) {
   return createPif({ id: id as FrontXoPif['id'], device: id, $host: POOL.master, ...overrides })
 }

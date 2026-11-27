@@ -77,9 +77,6 @@ const vdis = [createVdi({ id: VDI_ID, name_label: 'Disk', $SR: SR_ID, $pool: POO
 const vbds = [createVbd({ id: VBD_ID, VDI: VDI_ID })]
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
-  vmDeviceCollectionsMock.reset()
-
   xoCollectionsMock.pools.value = pools
   xoCollectionsMock.hosts.value = hosts
   xoCollectionsMock.networks.value = networks

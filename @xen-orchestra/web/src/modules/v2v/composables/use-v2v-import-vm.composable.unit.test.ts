@@ -3,7 +3,6 @@ import { createV2vImportVm } from '@/test/create-v2v-import-vm.ts'
 import { itIsReadyOnceLoaded } from '@/test/hold-loading.ts'
 import { mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { resetV2vCollectionMocks } from '@/test/reset-v2v-collection-mocks.ts'
 import { seedV2vResumedVmCollections } from '@/test/seed-v2v-resumed-vm.ts'
 import {
   V2V_DATA_DISK,
@@ -24,10 +23,6 @@ function mountImportVm() {
 
   return mountComposable(() => useV2vImportVm()).wrapper.vm
 }
-
-beforeEach(() => {
-  resetV2vCollectionMocks()
-})
 
 describe('getImportActiveMapping', () => {
   it('pairs the disks and the NICs of the source VM with the devices of its import VM', () => {

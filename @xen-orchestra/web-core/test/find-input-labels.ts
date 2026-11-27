@@ -1,6 +1,8 @@
-import VtsInputWrapper from '@core/components/input-wrapper/VtsInputWrapper.vue'
+import VtsInputWrapper, { type InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
+import { toArray } from '@core/utils/to-array.utils.ts'
 import { chooseSelectOption } from '@core-test/select.ts'
 import type { VueWrapper } from '@vue/test-utils'
+import { isEqual } from 'lodash-es'
 import type { Component } from 'vue'
 
 // The `label` prop each `component` of the wrapper is handed, in order: typed as any component, its props are not known
@@ -10,6 +12,14 @@ export function findComponentLabels(wrapper: Pick<VueWrapper, 'findAllComponents
 
 export function findInputLabels(wrapper: VueWrapper) {
   return findComponentLabels(wrapper, VtsInputWrapper)
+}
+
+// The labels of the fields showing `message`, alone or among their other messages, in order
+export function findLabelsOfFieldsWithMessage(wrapper: VueWrapper, message: InputWrapperMessage) {
+  return wrapper
+    .findAllComponents(VtsInputWrapper)
+    .filter(field => toArray(field.props('message')).some(fieldMessage => isEqual(fieldMessage, message)))
+    .map(field => field.props('label'))
 }
 
 export function getInputWrapper(wrapper: VueWrapper, label: string) {

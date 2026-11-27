@@ -30,8 +30,8 @@ export function findMenuEntryIndex(wrapper: VueWrapper, label: string) {
 
 /**
  * Registers the test of a header whose quick actions follow the power state of its object: it measures them again,
- * through the mocked `useCollapseOnOverflow` (`mock-collapse-on-overflow.ts`, reset by the test file before each
- * test). `mountActions` mounts it on a running object, `haltedProps` are the props of that object once halted.
+ * through the mocked `useCollapseOnOverflow` (`mock-collapse-on-overflow.ts`). `mountActions` mounts it on a running
+ * object, `haltedProps` are the props of that object once halted.
  */
 export function itMeasuresAgainOnPowerStateChange(
   mountActions: () => VueWrapper,

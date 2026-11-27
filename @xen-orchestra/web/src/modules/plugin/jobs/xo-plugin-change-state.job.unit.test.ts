@@ -26,7 +26,6 @@ mockXoTaskUtils()
 
 beforeEach(() => {
   vi.restoreAllMocks()
-  taskUtilsMock.reset()
 
   answerPostsWithTask(post)
   patch.mockResolvedValue(undefined)

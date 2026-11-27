@@ -3,7 +3,7 @@ import BackupRepositoryDetailsStep from '@/modules/backup-repository/components/
 import BackupRepositoryGeneralStep from '@/modules/backup-repository/components/form/steps/BackupRepositoryGeneralStep.vue'
 import NewBackupRepositoryReviewStep from '@/modules/backup-repository/components/form/steps/NewBackupRepositoryReviewStep.vue'
 import { t } from '@/test/i18n.ts'
-import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
+import { mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { mountSettled } from '@/test/mount-with-props.ts'
 import {
   itCancelsFromCancelButton,
@@ -19,10 +19,6 @@ import { submitForm } from '@core-test/submit-form.ts'
 import type { VueWrapper } from '@vue/test-utils'
 
 mockXoProxyCollection()
-
-beforeEach(() => {
-  proxyCollectionMock.reset()
-})
 
 const STEPS = {
   general: BackupRepositoryGeneralStep,

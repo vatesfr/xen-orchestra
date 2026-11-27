@@ -18,7 +18,6 @@ mockXoScheduleCollection()
 beforeEach(() => {
   vi.restoreAllMocks()
   post.mockResolvedValue({ id: 'new-backup-job' })
-  scheduleCollectionMock.reset()
 })
 
 const backupJob = createVmBackupJob({ id: 'backup-job-1' as FrontAnyXoBackupJob['id'], name: 'Nightly backup' })

@@ -7,7 +7,7 @@ import { createV2vHost } from '@/test/create-v2v-inventory.ts'
 import { createV2vNewMappingStepVm } from '@/test/create-v2v-mapping-step-vm.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { itIsReadyOnceLoaded } from '@/test/hold-loading.ts'
-import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountV2vVmMappingComponent } from '@/test/mount-v2v-vm-mapping.ts'
 import {
   V2V_DEFAULT_TEMPLATE,
@@ -48,10 +48,6 @@ function mountCards() {
     }
   })
 }
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
 
 it('shows the source VM on its host', async () => {
   const { vm, wrapper } = await mountCards()

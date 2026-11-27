@@ -21,8 +21,6 @@ mockXoBackupLogCollection()
 beforeEach(() => {
   vi.restoreAllMocks()
   post.mockResolvedValue(undefined)
-  scheduleCollectionMock.reset()
-  backupLogCollectionMock.reset()
 })
 
 function mountRunJob(backupJobs: FrontAnyXoBackupJob[]) {

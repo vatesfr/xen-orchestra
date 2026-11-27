@@ -40,7 +40,6 @@ function getOverlay(eventName: string) {
 
 beforeEach(() => {
   migrateJob.reset()
-  overlayMock.reset()
   blockedModal.reset()
 
   runPayloads = []

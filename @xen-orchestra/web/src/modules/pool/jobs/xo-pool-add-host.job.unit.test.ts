@@ -18,7 +18,6 @@ mockXoTaskUtils()
 
 beforeEach(() => {
   vi.restoreAllMocks()
-  taskUtilsMock.reset()
 
   answerPostsWithTask(post)
 })

@@ -25,7 +25,6 @@ beforeEach(() => {
   changeStateJob.reset()
   runJob.reset()
   duplicateJob.reset()
-  scheduleCollectionMock.reset()
 })
 
 function mountMoreActions(job: FrontAnyXoBackupJob = backupJob) {

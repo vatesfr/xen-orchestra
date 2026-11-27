@@ -20,7 +20,6 @@ mockXoCollections('pool', 'pif', 'network')
 const POOL = createPool()
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
   xoCollectionsMock.pools.value = [POOL, createPool({ id: OTHER_POOL_ID })]
 })
 

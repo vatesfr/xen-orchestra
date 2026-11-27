@@ -1,7 +1,7 @@
 import { useNewBackupJobForm } from '@/modules/backup-job/form/new/use-new-backup-job-form.ts'
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import { mockBackupJobFormCollections, resetBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
+import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
 import { createBr, PROXY_BR } from '@/test/create-br.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { backupRepositoryCollectionMock } from '@/test/mock-xo-backup-repository-collection.ts'
@@ -18,7 +18,6 @@ const POOL = createPool({ id: 'pool-1' as FrontXoPool['id'], name_label: 'Pool 1
 mockBackupJobFormCollections()
 
 beforeEach(() => {
-  resetBackupJobFormCollections()
   backupRepositoryCollectionMock.backupRepositories.value = [ENABLED_BR, DISABLED_BR, PROXY_BR]
   xoCollectionsMock.pools.value = [POOL]
 })

@@ -18,10 +18,6 @@ type OverlayOptions = {
 
 mockOverlay()
 
-beforeEach(() => {
-  overlayMock.reset()
-})
-
 function mountVmSettingsEdit() {
   const updateVm = vi.fn()
 

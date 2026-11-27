@@ -6,7 +6,7 @@ import { createTwoBrs } from '@/test/create-br.ts'
 import { t } from '@/test/i18n.ts'
 import { itCanRun, itCannotRun, itMonitorsTaskPerTarget } from '@/test/job-cases.ts'
 import { backupJobCollectionMock, mockXoBackupJobCollection } from '@/test/mock-xo-backup-job-collection.ts'
-import { taskUtilsMock, mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
+import { mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 
@@ -19,8 +19,6 @@ mockXoBackupJobCollection()
 
 beforeEach(() => {
   vi.restoreAllMocks()
-  taskUtilsMock.reset()
-  backupJobCollectionMock.reset()
 })
 
 const [firstBr, secondBr] = createTwoBrs()

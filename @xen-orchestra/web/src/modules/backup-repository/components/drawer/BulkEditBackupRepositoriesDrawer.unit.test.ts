@@ -7,7 +7,7 @@ import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
 import { createBr } from '@/test/create-br.ts'
 import { findTitles } from '@/test/find-titles.ts'
 import { t } from '@/test/i18n.ts'
-import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
+import { mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { mountSettled } from '@/test/mount-with-props.ts'
 import { itDoesNotConfirm } from '@core-test/drawer.ts'
 import { fillField, getFieldValue } from '@core-test/find-input-labels.ts'
@@ -15,10 +15,6 @@ import { submitForm } from '@core-test/submit-form.ts'
 import { parse as parseBackupRepositoryUrl } from 'xo-remote-parser'
 
 mockXoProxyCollection()
-
-beforeEach(() => {
-  proxyCollectionMock.reset()
-})
 
 const FIRST_NFS_BR = createBr({
   id: 'backup-repository-1' as FrontXoBackupRepository['id'],

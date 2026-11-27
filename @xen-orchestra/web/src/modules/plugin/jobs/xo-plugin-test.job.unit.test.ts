@@ -16,8 +16,6 @@ const { monitorTask } = taskUtilsMock
 mockXoTaskUtils()
 
 beforeEach(() => {
-  taskUtilsMock.reset()
-
   answerPostsWithTask(post)
 })
 

@@ -1,17 +1,13 @@
 import type { useXoV2vStatus as realUseXoV2vStatus } from '@/modules/v2v/remote-resources/use-xo-v2v-status.ts'
 import type { V2vPrerequisiteState } from '@/modules/v2v/utils/v2v-prerequisite.util.ts'
+import { defineMockState } from '@/test/shared-mocks.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
-import { ref } from 'vue'
 
-// Shared state of the mocked V2V status: a test sets the prerequisite it needs, reset it in `beforeEach`
-export const v2vStatusMock = {
-  canConnectV2vSource: ref(true),
-  v2vPrerequisite: ref<V2vPrerequisiteState>({ state: 'ok' }),
-  reset() {
-    this.canConnectV2vSource.value = true
-    this.v2vPrerequisite.value = { state: 'ok' }
-  },
-}
+// Shared state of the mocked V2V status: a test sets the prerequisite it needs
+export const v2vStatusMock = defineMockState(() => ({
+  canConnectV2vSource: true,
+  v2vPrerequisite: { state: 'ok' } as V2vPrerequisiteState,
+}))
 
 // Mocked with `mockXoV2vStatus()`
 export const useXoV2vStatus = (() => ({

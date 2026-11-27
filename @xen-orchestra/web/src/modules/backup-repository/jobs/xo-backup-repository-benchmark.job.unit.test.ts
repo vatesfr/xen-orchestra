@@ -17,7 +17,6 @@ mockXoTaskUtils()
 
 beforeEach(() => {
   vi.restoreAllMocks()
-  taskUtilsMock.reset()
 
   monitorTask.mockResolvedValue({ writeRate: 100_000_000, readRate: 200_000_000 })
 })

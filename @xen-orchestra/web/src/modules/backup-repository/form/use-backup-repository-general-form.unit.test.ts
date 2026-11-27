@@ -6,7 +6,7 @@ import {
 import { OBFUSCATED_VALUE } from '@/shared/constants.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
 import { t } from '@/test/i18n.ts'
-import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
+import { mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { mountBrGeneralStep, createBrGeneralFormData } from '@/test/mount-br-general-step.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import UiInput from '@core/components/ui/input/UiInput.vue'
@@ -16,10 +16,6 @@ import { reactive } from 'vue'
 import type { BackupRepositoryType } from 'xo-remote-parser'
 
 mockXoProxyCollection()
-
-beforeEach(() => {
-  proxyCollectionMock.reset()
-})
 
 const ENCRYPTION_KEY = '0123456789abcdef0123456789ABCDEF'
 

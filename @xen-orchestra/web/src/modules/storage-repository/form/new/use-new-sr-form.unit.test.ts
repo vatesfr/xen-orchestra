@@ -44,11 +44,6 @@ function seedPools() {
   xoCollectionsMock.hosts.value = [MASTER, SLAVE, OTHER_MASTER]
 }
 
-beforeEach(() => {
-  xoCollectionsMock.reset()
-  overlayMock.reset()
-})
-
 // The modal asking to erase the device of an ext or LVM SR: the form opens it on submit, closed with `event`
 function answerEraseConfirm(event: 'onConfirm' | 'onCancel' | typeof OVERLAY_ABORT_EVENT) {
   overlayMock.getOverlay().open.mockResolvedValue({ event, payload: undefined })

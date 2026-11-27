@@ -1,3 +1,5 @@
+import { computed, type Ref } from 'vue'
+
 /**
  * Groups `items` by the key `getKey` derives from each of them, preserving their order
  * inside each group. Meant to build the `xsByY` maps the remote-resource collections
@@ -16,4 +18,13 @@ export function groupBy<TItem, TKey>(items: TItem[], getKey: (item: TItem) => TK
   }
 
   return groups
+}
+
+// The `xsByY` map of a mocked collection: `groupBy` of its records, or of those `filter` keeps, kept in sync with them
+export function computedGroupBy<TItem, TKey>(
+  items: Readonly<Ref<TItem[]>>,
+  getKey: (item: TItem) => TKey,
+  filter?: (item: TItem) => boolean
+) {
+  return computed(() => groupBy(filter === undefined ? items.value : items.value.filter(filter), getKey))
 }

@@ -12,10 +12,6 @@ function mountPendingTasks() {
   return mountComposable(() => useXoTasksPending())
 }
 
-beforeEach(() => {
-  taskCollectionMock.reset()
-})
-
 describe('pendingCount', () => {
   it('counts the pending top-level tasks only', () => {
     lastDayTasks.value = [

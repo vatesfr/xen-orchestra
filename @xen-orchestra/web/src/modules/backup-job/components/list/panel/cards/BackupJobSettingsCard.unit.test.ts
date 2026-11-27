@@ -25,10 +25,6 @@ const recipients = [
   'f@example.com',
 ]
 
-beforeEach(() => {
-  proxyCollectionMock.reset()
-})
-
 function mountSettingsCard(backupJob: FrontAnyXoBackupJob) {
   return mount(BackupJobSettingsCard, {
     props: { backupJob },

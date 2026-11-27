@@ -1,15 +1,16 @@
 import type { useXoTaskUtils as realUseXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
+import { defineSharedMock } from '@/test/shared-mocks.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
 
 // `monitorTask` waits for a task of the task collection, which would open an SSE subscription: a test sets what it
-// answers (a task settling with no result after a reset), reset it in `beforeEach`
-export const taskUtilsMock = {
+// answers (a task settling with no result after a reset)
+export const taskUtilsMock = defineSharedMock({
   monitorTask: vi.fn(),
   reset() {
     this.monitorTask.mockReset()
     this.monitorTask.mockResolvedValue(undefined)
   },
-}
+})
 
 type MockedPost = {
   mockImplementation(implementation: (url: string) => Promise<{ taskId: string }>): unknown

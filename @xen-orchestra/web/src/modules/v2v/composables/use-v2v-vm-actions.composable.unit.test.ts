@@ -6,7 +6,7 @@ import {
 import { findJobArgs } from '@/test/create-job-result.ts'
 import { V2V_NEW_STEP_VM, V2V_RESUMED_STEP_VM, V2V_NOT_FOUND_STEP_VM } from '@/test/create-v2v-mapping-step-vm.ts'
 import { itOpensDrawer } from '@/test/drawer-job.ts'
-import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
+import { mockOverlay } from '@/test/mock-overlay.ts'
 import { vmDeleteMock } from '@/test/mock-vm-delete.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { v2vConnectionProvide } from '@/test/v2v-connection-provide.ts'
@@ -15,7 +15,6 @@ import { v2vConnectionProvide } from '@/test/v2v-connection-provide.ts'
 mockOverlay()
 
 beforeEach(() => {
-  overlayMock.reset()
   vmDeleteMock.reset()
 })
 

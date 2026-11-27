@@ -21,7 +21,6 @@ const PROXY = createProxy()
 mockXoProxyCollection()
 
 beforeEach(() => {
-  proxyCollectionMock.reset()
   proxyCollectionMock.proxies.value = [PROXY]
 })
 

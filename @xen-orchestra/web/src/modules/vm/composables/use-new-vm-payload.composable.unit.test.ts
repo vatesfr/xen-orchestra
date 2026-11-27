@@ -15,16 +15,11 @@ import {
   NEW_VM_POOL,
   NEW_VM_TEMPLATE_VDI,
   NEW_VM_TEMPLATE_VIF,
-  resetNewVmCollections,
   seedNewVmCollections,
 } from '@/test/new-vm-fixtures.ts'
 import { nextTick } from 'vue'
 
 mockNewVmCollections()
-
-beforeEach(() => {
-  resetNewVmCollections()
-})
 
 const GIB = 1024 ** 3
 

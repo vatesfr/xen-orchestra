@@ -16,7 +16,6 @@ import { mockXoV2vVmRowsCollections } from '@/test/mock-xo-v2v-vm-rows-collectio
 import { mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountComponentOnV2vWizard } from '@/test/mount-on-v2v-wizard.ts'
 import { mountV2vListStep, type MountV2vListStepOptions } from '@/test/mount-v2v-list-step.ts'
-import { resetV2vCollectionMocks } from '@/test/reset-v2v-collection-mocks.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { SERVER_ERROR_MESSAGE, stubFetchServerError } from '@/test/stub-fetch-response.ts'
 import { V2V_GONE_VM_ID } from '@/test/v2v-mapping-step-fixtures.ts'
@@ -64,10 +63,6 @@ const LAUNCH_2_VMS = t('action:launch-n-vms', { n: 2 })
 async function launch(wrapper: VueWrapper) {
   await clickButton(wrapper, LAUNCH_2_VMS)
 }
-
-beforeEach(() => {
-  resetV2vCollectionMocks()
-})
 
 it('shows the step busy while the VMs load', async () => {
   const { wrapper } = await mountStep()

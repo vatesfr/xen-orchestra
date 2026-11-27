@@ -11,10 +11,6 @@ import { useI18n } from 'vue-i18n'
 
 mockXoProxyCollection()
 
-beforeEach(() => {
-  proxyCollectionMock.reset()
-})
-
 function mountSettings(backupJob: FrontAnyXoBackupJob) {
   return mountComposable(() => {
     const { t, locale } = useI18n()

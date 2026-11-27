@@ -23,15 +23,11 @@ type BrGeneralInfoCase = {
 /**
  * Registers the tests every card of the general information of a backup repository shares (the component taking
  * the repository and its parsed url): the values of a plain repository, its status, the storage mode and encryption of an encrypted repository, an
- * unrecognized url and its proxy, read from the mocked proxy collection (`mock-xo-proxy-collection.ts`, which it
- * resets before each test). Returns the mount of the card, on a new repository by default.
+ * unrecognized url and its proxy, read from the mocked proxy collection (`mock-xo-proxy-collection.ts`). Returns the
+ * mount of the card, on a new repository by default.
  */
 export function itShowsBrGeneralInfo(component: Component, { kind, plain, unknownUrl, proxy }: BrGeneralInfoCase) {
   const { findValues } = BR_CARD_READERS[kind]
-
-  beforeEach(() => {
-    proxyCollectionMock.reset()
-  })
 
   function mountCard(br: FrontXoBackupRepository = createBr()) {
     return mountWithProps(component, { br, parsedBrUrl: parseBackupRepositoryUrl(br.url) })

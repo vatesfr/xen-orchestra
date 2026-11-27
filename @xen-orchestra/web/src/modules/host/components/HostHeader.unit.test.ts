@@ -15,7 +15,7 @@ import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
-import { taskCollectionMock, mockXoTaskCollection } from '@/test/mock-xo-task-collection.ts'
+import { mockXoTaskCollection } from '@/test/mock-xo-task-collection.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import { objectIcon } from '@core/icons'
@@ -29,12 +29,6 @@ mockXoTaskCollection()
 mockXoVmCollection()
 
 mockXoRoutes()
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-  taskCollectionMock.reset()
-  vmCollectionMock.reset()
-})
 
 function mountHeader(host: FrontXoHost = createHost()) {
   return mount(HostHeader, {

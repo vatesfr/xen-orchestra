@@ -6,7 +6,7 @@ XO 6 runs the same setup as web-core ([Setup in web-core](../../../web-core/docs
 
 ## Isolation and order
 
-The test files share their modules (`isolate: false`): a worker loads a module once for every file it runs, which makes the suite about 7 times faster than isolating each file. It holds because no test file mocks a module itself (see [Mocking dependencies](./mocking.md)) and every test resets the state it sets.
+The test files share their modules (`isolate: false`): a worker loads a module once for every file it runs, which makes the suite about 7 times faster than isolating each file. It holds because no test file mocks a module itself (see [Mocking dependencies](./mocking.md)) and the state a test sets is reset before the next test: the shared mocks by `global-module-mocks.ts` (see [Shared mocks reset before each test](./mocking.md#shared-mocks-reset-before-each-test)), the rest by the test file.
 
 The files run in a random order (`sequence.shuffle.files`), on 4 workers: a test leaking state into another file fails instead of passing by luck. Each run prints its seed (`Running tests with seed "…"`): replay a failing order with `yarn vitest run --sequence.seed=<seed>`.
 

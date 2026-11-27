@@ -23,7 +23,6 @@ import { omit } from 'lodash-es'
 mockXoV2vStatus()
 
 beforeEach(() => {
-  v2vStatusMock.reset()
   deleteModalMock.reset()
   vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
 })
