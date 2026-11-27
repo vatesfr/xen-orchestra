@@ -20,76 +20,39 @@ const EN_SUFFIXES = 'one:st, two:nd, few:rd, other:th'
 const FR_SUFFIXES = 'one:re, other:e'
 
 describe('getTrafficRulePriority', () => {
-  it('returns the priority of the rule', () => {
-    expect(getTrafficRulePriority(createTrafficRule({ priority: 65000 }))).toBe(65000)
-  })
-
-  it('keeps a priority of 0', () => {
-    expect(getTrafficRulePriority(createTrafficRule({ priority: 0 }))).toBe(0)
-  })
-
-  it('defaults to the OpenFlow priority when the rule has none', () => {
-    expect(getTrafficRulePriority(createTrafficRule({ priority: undefined }))).toBe(32768)
+  it.each([
+    ['returns the priority of the rule', 65000, 65000],
+    ['keeps a priority of 0', 0, 0],
+    ['defaults to the OpenFlow priority when the rule has none', undefined, 32768],
+  ])('%s', (_, priority, expected) => {
+    expect(getTrafficRulePriority(createTrafficRule({ priority }))).toBe(expected)
   })
 })
 
 describe('getNewTrafficRulePriority', () => {
-  it('goes below the OpenFlow default on a network without rules', () => {
-    expect(getNewTrafficRulePriority([])).toBe(32758)
-  })
-
-  it('goes below the rules without a priority', () => {
-    expect(getNewTrafficRulePriority([createTrafficRule({ priority: undefined })])).toBe(32758)
-  })
-
-  it('goes below the lowest priority of the network', () => {
-    const rules = [createTrafficRule({ priority: 120 }), createTrafficRule({ priority: 100 })]
-
-    expect(getNewTrafficRulePriority(rules)).toBe(90)
-  })
-
-  it('goes below the lowest priority even when it is above the OpenFlow default', () => {
-    expect(getNewTrafficRulePriority([createTrafficRule({ priority: 40000 })])).toBe(39990)
-  })
-
-  it('goes down to the lowest allowed priority', () => {
-    expect(getNewTrafficRulePriority([createTrafficRule({ priority: 11 })])).toBe(1)
-  })
-
-  it('goes below the lowest priority among rules with and without one', () => {
-    const rules = [
-      createTrafficRule({ priority: undefined }),
-      createTrafficRule({ priority: 40000 }),
-      createTrafficRule({ priority: 500 }),
-    ]
-
-    expect(getNewTrafficRulePriority(rules)).toBe(490)
-  })
-
-  it('steps down by one when there is no room for a step', () => {
-    expect(getNewTrafficRulePriority([createTrafficRule({ priority: 5 })])).toBe(4)
-  })
-
-  it('steps down by one to the lowest allowed priority', () => {
-    expect(getNewTrafficRulePriority([createTrafficRule({ priority: 2 })])).toBe(1)
-  })
-
-  it('returns undefined when a rule already has the lowest allowed priority', () => {
-    expect(getNewTrafficRulePriority([createTrafficRule({ priority: 1 })])).toBeUndefined()
-  })
-
-  it('returns undefined when a rule still has the priority 0 that XAPI reserves', () => {
-    expect(getNewTrafficRulePriority([createTrafficRule({ priority: 0 })])).toBeUndefined()
+  // `priorities`: the rules of the network
+  it.each([
+    ['goes below the OpenFlow default on a network without rules', [], 32758],
+    ['goes below the rules without a priority', [undefined], 32758],
+    ['goes below the lowest priority of the network', [120, 100], 90],
+    ['goes below the lowest priority even when it is above the OpenFlow default', [40000], 39990],
+    ['goes down to the lowest allowed priority', [11], 1],
+    ['goes below the lowest priority among rules with and without one', [undefined, 40000, 500], 490],
+    ['steps down by one when there is no room for a step', [5], 4],
+    ['steps down by one to the lowest allowed priority', [2], 1],
+    ['returns undefined when a rule already has the lowest allowed priority', [1], undefined],
+    ['returns undefined when a rule still has the priority 0 that XAPI reserves', [0], undefined],
+  ])('%s', (_, priorities: (number | undefined)[], expected) => {
+    expect(getNewTrafficRulePriority(createTrafficRulesWithPriorities(priorities))).toBe(expected)
   })
 })
 
 describe('getTrafficRuleProtocolLabel', () => {
-  it('returns the protocol alone when the rule has no port', () => {
-    expect(getTrafficRuleProtocolLabel(createTrafficRule({ protocol: 'ICMP', port: undefined }))).toBe('ICMP')
-  })
-
-  it('appends the port to the protocol', () => {
-    expect(getTrafficRuleProtocolLabel(createTrafficRule({ protocol: 'TCP', port: '443' }))).toBe('TCP:443')
+  it.each([
+    ['returns the protocol alone when the rule has no port', 'ICMP', undefined, 'ICMP'],
+    ['appends the port to the protocol', 'TCP', '443', 'TCP:443'],
+  ] as const)('%s', (_, protocol, port, expected) => {
+    expect(getTrafficRuleProtocolLabel(createTrafficRule({ protocol, port }))).toBe(expected)
   })
 })
 
@@ -101,12 +64,11 @@ describe('getNetworkRules', () => {
   const ruleB1 = createTrafficRule({ id: 'b1', networkId: networkB })
   const ruleA2 = createTrafficRule({ id: 'a2', networkId: networkA })
 
-  it('keeps only the rules of the given network, in their order', () => {
-    expect(getNetworkRules([ruleA1, ruleB1, ruleA2], networkA)).toEqual([ruleA1, ruleA2])
-  })
-
-  it('returns an empty list when the network has no rule', () => {
-    expect(getNetworkRules([ruleA1, ruleA2], networkB)).toEqual([])
+  it.each([
+    ['keeps only the rules of the given network, in their order', [ruleA1, ruleB1, ruleA2], networkA, [ruleA1, ruleA2]],
+    ['returns an empty list when the network has no rule', [ruleA1, ruleA2], networkB, []],
+  ])('%s', (_, rules, networkId, expected) => {
+    expect(getNetworkRules(rules, networkId)).toEqual(expected)
   })
 })
 
@@ -123,35 +85,41 @@ describe('rankTrafficRules', () => {
 
   const getNetworkLabel = (networkId: FrontXoNetwork['id']) => networkLabels.get(networkId) ?? ''
 
-  it('sorts by descending priority within a network', () => {
-    const low = createTrafficRule({ id: 'low', priority: 100 })
-    const high = createTrafficRule({ id: 'high', priority: 200 })
-
-    expect(getTrafficRuleIds(rankTrafficRules([low, high], getNetworkLabel))).toEqual(['high', 'low'])
-  })
-
-  it('places rules without priority at the default priority', () => {
-    const above = createTrafficRule({ id: 'above', priority: 40000 })
-    const none = createTrafficRule({ id: 'none', priority: undefined })
-    const below = createTrafficRule({ id: 'below', priority: 100 })
-
-    expect(getTrafficRuleIds(rankTrafficRules([below, none, above], getNetworkLabel))).toEqual([
-      'above',
-      'none',
-      'below',
-    ])
-  })
-
-  it('keeps input order for rules with equal priority', () => {
-    const networkRule = createTrafficRule({ id: 'network' })
-    const vifRuleA = createTrafficRule({ id: 'vif-a', type: 'VIF', sourceId: 'vif-a' as FrontXoVif['id'] })
-    const vifRuleB = createTrafficRule({ id: 'vif-b', type: 'VIF', sourceId: 'vif-b' as FrontXoVif['id'] })
-
-    expect(getTrafficRuleIds(rankTrafficRules([networkRule, vifRuleA, vifRuleB], getNetworkLabel))).toEqual([
-      'network',
-      'vif-a',
-      'vif-b',
-    ])
+  it.each([
+    [
+      'sorts by descending priority within a network',
+      [createTrafficRule({ id: 'low', priority: 100 }), createTrafficRule({ id: 'high', priority: 200 })],
+      ['high', 'low'],
+    ],
+    [
+      'places rules without priority at the default priority',
+      [
+        createTrafficRule({ id: 'below', priority: 100 }),
+        createTrafficRule({ id: 'none', priority: undefined }),
+        createTrafficRule({ id: 'above', priority: 40000 }),
+      ],
+      ['above', 'none', 'below'],
+    ],
+    [
+      'keeps input order for rules with equal priority',
+      [
+        createTrafficRule({ id: 'network' }),
+        createTrafficRule({ id: 'vif-a', type: 'VIF', sourceId: 'vif-a' as FrontXoVif['id'] }),
+        createTrafficRule({ id: 'vif-b', type: 'VIF', sourceId: 'vif-b' as FrontXoVif['id'] }),
+      ],
+      ['network', 'vif-a', 'vif-b'],
+    ],
+    [
+      'does not interleave two networks with the same label',
+      [
+        createTrafficRule({ id: 'n1-low', networkId: lanNetwork, priority: 100 }),
+        createTrafficRule({ id: 'n3-high', networkId: otherLanNetwork, priority: 300 }),
+        createTrafficRule({ id: 'n1-high', networkId: lanNetwork, priority: 200 }),
+      ],
+      ['n1-high', 'n1-low', 'n3-high'],
+    ],
+  ])('%s', (_, rules, expectedIds) => {
+    expect(getTrafficRuleIds(rankTrafficRules(rules, getNetworkLabel))).toEqual(expectedIds)
   })
 
   it('gives distinct ranks to rules with equal priority', () => {
@@ -168,16 +136,6 @@ describe('rankTrafficRules', () => {
       { id: 'dmz', rank: 1 },
       { id: 'lan', rank: 1 },
     ])
-  })
-
-  it('does not interleave two networks with the same label', () => {
-    const rules = [
-      createTrafficRule({ id: 'n1-low', networkId: lanNetwork, priority: 100 }),
-      createTrafficRule({ id: 'n3-high', networkId: otherLanNetwork, priority: 300 }),
-      createTrafficRule({ id: 'n1-high', networkId: lanNetwork, priority: 200 }),
-    ]
-
-    expect(getTrafficRuleIds(rankTrafficRules(rules, getNetworkLabel))).toEqual(['n1-high', 'n1-low', 'n3-high'])
   })
 
   it('does not mutate the input array', () => {
@@ -293,11 +251,10 @@ describe('getOrdinalSuffix', () => {
     expect(getOrdinalSuffix(FR_SUFFIXES, 'fr', position)).toBe(suffix)
   })
 
-  it('ignores the spaces around the entries', () => {
-    expect(getOrdinalSuffix('  one:st ,other:th  ', 'en', 1)).toBe('st')
-  })
-
-  it('returns undefined when the message has no suffix for the plural category', () => {
-    expect(getOrdinalSuffix('other:th', 'en', 1)).toBeUndefined()
+  it.each([
+    ['ignores the spaces around the entries', '  one:st ,other:th  ', 'st'],
+    ['returns undefined when the message has no suffix for the plural category', 'other:th', undefined],
+  ])('%s', (_, suffixes, expected) => {
+    expect(getOrdinalSuffix(suffixes, 'en', 1)).toBe(expected)
   })
 })
