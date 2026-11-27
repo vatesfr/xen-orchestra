@@ -5,7 +5,7 @@ import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-co
 import { useXoServerForgetJob } from '@/modules/server/jobs/xo-server-forget.job.ts'
 import type { FrontXoServer } from '@/modules/server/remote-resources/use-xo-server-collection.ts'
 import { createHost } from '@/test/create-host.ts'
-import { createJobStub, findJobArgs } from '@/test/create-job-result.ts'
+import { createJobStub, findJobArgs, findJobTarget } from '@/test/create-job-result.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { createServer } from '@/test/create-server.ts'
 import { itOpensDrawer } from '@/test/drawer-job.ts'
@@ -92,7 +92,7 @@ describe('on confirm', () => {
     drawer.events.onConfirm(HOST.id)
     await flushPromises()
 
-    expect(findJobArgs(forgetJob)[0][0]).toBe(SOURCE_SERVER.id)
+    expect(findJobTarget(forgetJob)).toBe(SOURCE_SERVER.id)
     expect(forgetJob.run).toHaveBeenCalledOnce()
   })
 

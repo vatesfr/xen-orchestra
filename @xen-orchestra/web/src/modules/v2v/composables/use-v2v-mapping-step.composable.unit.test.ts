@@ -48,7 +48,6 @@ async function removeOnceConfirmed({ result }: MappingStep, id: XoV2vVm['id']) {
 
 beforeEach(() => {
   resetV2vCollectionMocks()
-  deleteModalMock.reset()
 })
 
 describe('selectedVm', () => {

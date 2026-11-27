@@ -5,7 +5,6 @@ import { useV2vSelectedVmLabels } from '@/modules/v2v/composables/use-v2v-select
 import { useV2vSelectedVms } from '@/modules/v2v/composables/use-v2v-selected-vms.composable.ts'
 import { DISKOR_POOL_NAME } from '@/test/create-pool.ts'
 import { getV2vVmIds } from '@/test/create-v2v-vm-row.ts'
-import { deleteModalMock } from '@/test/mock-delete-modal.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { v2vVmRowsCollectionsMock, mockXoV2vVmRowsCollections } from '@/test/mock-xo-v2v-vm-rows-collections.ts'
 import { mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
@@ -61,7 +60,6 @@ function mountLaunchGroups(options?: MountV2vListStepOptions) {
 
 beforeEach(() => {
   resetV2vCollectionMocks()
-  deleteModalMock.reset()
 })
 
 describe('confirmSecondCopy', () => {

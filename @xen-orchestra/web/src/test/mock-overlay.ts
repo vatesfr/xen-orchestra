@@ -1,5 +1,6 @@
 import { mockModule } from '@/test/spy-on-module.ts'
 import type { useOverlay as realUseOverlay } from '@core/packages/overlay/use-overlay.ts'
+import { findCallArgs } from '@core-test/find-call-args.ts'
 
 type OverlayOpen = ReturnType<typeof vi.fn>
 
@@ -16,7 +17,9 @@ const overlays: RecordedOverlay[] = []
 export function confirmOpenedModal(modals: { open: OverlayOpen; events?: OverlayEvents }[]) {
   const openedModal = modals.find(modal => modal.open.mock.calls.length > 0)
 
-  const openEvents: OverlayEvents | undefined = openedModal?.open.mock.lastCall?.[0]?.events
+  const openEvents: OverlayEvents | undefined = (
+    openedModal === undefined ? undefined : findCallArgs(openedModal.open)[0]
+  )?.events
 
   ;(openEvents?.onConfirm ?? openedModal?.events?.onConfirm)?.()
 }

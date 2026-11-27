@@ -191,7 +191,7 @@ export function itOpensDrawer(
     if (props === undefined) {
       expect(overlay.open).toHaveBeenCalledOnce()
     } else {
-      expect(overlay.open.mock.lastCall?.[0].props).toEqual(props)
+      expect(overlay.open).toHaveBeenCalledWith({ props })
     }
   })
 }

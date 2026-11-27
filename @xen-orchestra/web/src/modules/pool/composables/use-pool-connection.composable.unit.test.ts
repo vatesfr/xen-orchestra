@@ -4,7 +4,7 @@ import type { PoolConnectionPayload } from '@/modules/pool/form/use-pool-connect
 import { useXoServerConnectJob } from '@/modules/server/jobs/xo-server-connect.job.ts'
 import { useXoServerCreateJob } from '@/modules/server/jobs/xo-server-create.job.ts'
 import { useXoServerForgetJob } from '@/modules/server/jobs/xo-server-forget.job.ts'
-import { createJobStub, findJobArgs } from '@/test/create-job-result.ts'
+import { createJobStub, findJobTarget } from '@/test/create-job-result.ts'
 import { createServer } from '@/test/create-server.ts'
 import { itClosesDrawerOnCancel, itOpensDrawer } from '@/test/drawer-job.ts'
 import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
@@ -94,8 +94,8 @@ describe('onConfirm', () => {
 
     await confirm()
 
-    expect(findJobArgs(createServerJob)[0][0]).toEqual(PAYLOAD)
-    expect(findJobArgs(connectServerJob)[0][0]).toBe(SERVER.id)
+    expect(findJobTarget(createServerJob)).toEqual(PAYLOAD)
+    expect(findJobTarget(connectServerJob)).toBe(SERVER.id)
     expect(createServerJob.run.mock.invocationCallOrder[0]).toBeLessThan(
       connectServerJob.run.mock.invocationCallOrder[0]
     )
@@ -111,7 +111,7 @@ describe('onConfirm', () => {
     await confirm()
 
     expect(forgetServerJob.run).toHaveBeenCalledOnce()
-    expect(findJobArgs(forgetServerJob)[0][0]).toBe(SERVER.id)
+    expect(findJobTarget(forgetServerJob)).toBe(SERVER.id)
     expect(consoleError).toHaveBeenCalledWith(`Failed to connect the pool ${PAYLOAD.host}`, error)
   })
 

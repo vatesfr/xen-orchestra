@@ -9,6 +9,7 @@ import {
   IK_MOBILE_MENU,
 } from '@core/utils/injection-keys.util.ts'
 import { createGlobalTestConfig } from '@core-test/create-global-test-config.ts'
+import { findCallArgs } from '@core-test/find-call-args.ts'
 import { findIconNames } from '@core-test/find-icon-names.ts'
 import { getFocusedLabel, press } from '@core-test/keyboard.ts'
 import { clickMenuItem, getMenuTrigger } from '@core-test/menu.ts'
@@ -212,7 +213,7 @@ describe('submenu in a mobile menu', () => {
 
     await clickMenuItem(wrapper)
 
-    const [{ title, content }] = openSubmenu.mock.lastCall!
+    const [{ title, content }] = findCallArgs(openSubmenu)
 
     expect([renderSlot(title), renderSlot(content)]).toEqual(['Item', 'Submenu'])
     expect(closeMenu).not.toHaveBeenCalled()

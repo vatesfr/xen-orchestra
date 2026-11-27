@@ -98,7 +98,6 @@ function findItemIds(result: SelectedVms) {
 
 beforeEach(() => {
   resetV2vCollectionMocks()
-  deleteModalMock.reset()
 })
 
 describe('items', () => {

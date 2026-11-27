@@ -5,7 +5,7 @@ import { useXoServerConnectJob } from '@/modules/server/jobs/xo-server-connect.j
 import { useXoServerCreateJob } from '@/modules/server/jobs/xo-server-create.job.ts'
 import { useXoServerForgetJob } from '@/modules/server/jobs/xo-server-forget.job.ts'
 import { fetchGet } from '@/shared/utils/fetch.util.ts'
-import { createJobStub, findJobArgs } from '@/test/create-job-result.ts'
+import { createJobStub, findJobArgs, findJobTarget } from '@/test/create-job-result.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { createServer } from '@/test/create-server.ts'
 import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
@@ -15,6 +15,7 @@ import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 import type { ModelBinding } from '@core/packages/validated-form'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
+import { findCallArgs } from '@core-test/find-call-args.ts'
 import { flushPromises } from '@vue/test-utils'
 
 type NewHostDrawerOptions = {
@@ -73,7 +74,7 @@ function openDrawer() {
 
   result.addNewHost()
 
-  const props: NewHostDrawerProps = drawer.open.mock.lastCall?.[0].props
+  const props: NewHostDrawerProps = findCallArgs(drawer.open)[0].props
 
   return { result, drawer, props }
 }
@@ -98,7 +99,7 @@ describe('addNewHost', () => {
 
     result.addNewHost()
 
-    const reopenedProps: NewHostDrawerProps = drawer.open.mock.lastCall?.[0].props
+    const reopenedProps: NewHostDrawerProps = findCallArgs(drawer.open)[0].props
 
     expect(reopenedProps.hostInputBindings.modelValue).toBe('')
     expect(reopenedProps.usernameInputBindings.modelValue).toBe('')
@@ -120,11 +121,11 @@ describe('on confirm', () => {
 
     expect(await confirm(drawer)).toBeUndefined()
 
-    expect(findJobArgs(createServerJob)[0][0]).toEqual(PAYLOAD)
-    expect(findJobArgs(connectServerJob)[0][0]).toBe(SERVER.id)
+    expect(findJobTarget(createServerJob)).toEqual(PAYLOAD)
+    expect(findJobTarget(connectServerJob)).toBe(SERVER.id)
     expect(get).toHaveBeenCalledWith(`servers/${SERVER.id}`)
     expect(findJobArgs(addHostJob)).toEqual([POOL, { hostId: SERVER.master }])
-    expect(findJobArgs(forgetServerJob)[0][0]).toBe(SERVER.id)
+    expect(findJobTarget(forgetServerJob)).toBe(SERVER.id)
 
     const callOrder = [createServerJob.run, connectServerJob.run, addHostJob.run, forgetServerJob.run].map(
       run => run.mock.invocationCallOrder[0]

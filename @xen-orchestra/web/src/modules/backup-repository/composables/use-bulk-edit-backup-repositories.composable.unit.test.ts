@@ -9,7 +9,6 @@ import { createJobStub, findJobArgs, getJobComposableStateNames } from '@/test/c
 import { createConfirmedAction, itOpensSeveralItemsModal, itOpensSingleModal } from '@/test/detached-selection-job.ts'
 import { itExposesJobState } from '@/test/job-cases.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 
@@ -34,10 +33,14 @@ const [firstBr, secondBr] = createTwoBrs()
 
 const PAYLOAD = createEditBrPayload()
 
-function mountBulkEdit(brs: FrontXoBackupRepository[]) {
-  const result = mountComposable(() => useBulkEditBackupRepositories(() => brs)).wrapper.vm
+// The composable declares the edit drawer of a single repository first, then the bulk edit one
+const editAction = createConfirmedAction({
+  use: useBulkEditBackupRepositories,
+  start: result => result.editBackupRepositories(),
+})
 
-  // The composable declares the edit drawer of a single repository first, then the bulk edit one
+function mountBulkEdit(brs: FrontXoBackupRepository[]) {
+  const result = editAction.mount(brs)
   const [editDrawer, bulkEditDrawer] = overlayMock.getOverlays<MockedOverlay>()
 
   return { result, editDrawer, bulkEditDrawer }
@@ -49,12 +52,6 @@ function findJobPayloads() {
 
   return payloads
 }
-
-// The composable declares the edit drawer of a single repository first, then the bulk edit one
-const editAction = createConfirmedAction({
-  use: useBulkEditBackupRepositories,
-  start: result => result.editBackupRepositories(),
-})
 
 describe('editBackupRepositories', () => {
   itOpensSingleModal('opens the edit drawer of the repository when only one is selected', editAction, firstBr, [

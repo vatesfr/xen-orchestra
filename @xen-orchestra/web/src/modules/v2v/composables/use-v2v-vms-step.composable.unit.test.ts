@@ -9,7 +9,6 @@ import { getV2vVmIds, getV2vVmNames } from '@/test/create-v2v-vm-row.ts'
 import { findV2vRouteQuery, getV2vVmsQuery, V2V_VMS_FILTER_QUERY_KEY } from '@/test/create-v2v-wizard-router.ts'
 import { HOLD_LOADING, itIsReadyOnceLoaded } from '@/test/hold-loading.ts'
 import { writeLocalStorageFromAnotherTab } from '@/test/local-storage.ts'
-import { deleteModalMock } from '@/test/mock-delete-modal.ts'
 import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { v2vVmRowsCollectionsMock, mockXoV2vVmRowsCollections } from '@/test/mock-xo-v2v-vm-rows-collections.ts'
 import { mountV2vVmsStep } from '@/test/mount-v2v-vms-step.ts'
@@ -69,7 +68,6 @@ function expectedDatastoreBSummaryLabels(result: VmsStep) {
 
 beforeEach(() => {
   resetV2vCollectionMocks()
-  deleteModalMock.reset()
 })
 
 describe('tableView', () => {

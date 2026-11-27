@@ -50,7 +50,6 @@ function getVmPanel(wrapper: VueWrapper) {
 
 beforeEach(() => {
   resetV2vCollectionMocks()
-  deleteModalMock.reset()
   deleteModalMock.answer('onConfirm')
 })
 

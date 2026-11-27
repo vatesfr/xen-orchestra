@@ -106,7 +106,6 @@ function getNextButton(wrapper: VueWrapper) {
 
 beforeEach(() => {
   resetV2vCollectionMocks()
-  deleteModalMock.reset()
 })
 
 describe('VMs', () => {

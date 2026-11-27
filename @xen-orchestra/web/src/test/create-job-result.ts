@@ -95,6 +95,13 @@ export function findJobArgs<TArgs extends unknown[] = any[]>(job: JobStubCalls) 
   return findCallArgs<TArgs>(job.use)
 }
 
+// The first item of the list the last call of a `createJobStub` job was given as its first argument: its target
+export function findJobTarget(job: JobStubCalls) {
+  const [targets] = findJobArgs<[unknown[]]>(job)
+
+  return targets[0]
+}
+
 /**
  * The ids of the objects the last call of a `createJobStub` job was given as its first argument, a list.
  */

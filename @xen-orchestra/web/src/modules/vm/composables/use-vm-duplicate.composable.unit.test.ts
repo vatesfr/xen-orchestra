@@ -26,20 +26,10 @@ function mountVmDuplicate(vm: FrontXoVm = VM) {
   return mountComposable(() => useVmDuplicate(vm)).wrapper.vm
 }
 
-describe('canDuplicateVm', () => {
-  it('is false when the duplication cannot run', () => {
-    createJob.setState({ canRun: false })
-
-    expect(mountVmDuplicate().canDuplicateVm).toBe(false)
-  })
-})
-
-describe('isDuplicatingVm', () => {
-  itExposesJobState('is true while the duplication runs', {
-    job: createJob,
-    mount: mountVmDuplicate,
-    stateNames: { isRunning: 'isDuplicatingVm' },
-  })
+itExposesJobState('exposes whether the VM can be duplicated and is being duplicated', {
+  job: createJob,
+  mount: mountVmDuplicate,
+  stateNames: { canRun: 'canDuplicateVm', isRunning: 'isDuplicatingVm' },
 })
 
 describe('duplicateVm', () => {
