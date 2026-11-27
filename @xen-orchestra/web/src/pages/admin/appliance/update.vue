@@ -9,6 +9,7 @@
         <ApplianceVersionCard
           :channel="channelLabel"
           :checking="isCheckingUpdates"
+          :last-checked-at="lastCheckedAt"
           :has-updates="hasUpdates"
           :current-version
           :next-version
@@ -19,6 +20,7 @@
         />
       </div>
       <div class="column">
+        <ApplianceUpdateSettingsCard :channel="channelLabel" />
         <ApplianceConnectionCard :proxy />
         <ApplianceRegistrationCard :registered />
       </div>
@@ -31,6 +33,7 @@
 import ApplianceConnectionCard from '@/modules/appliance/components/connection/ApplianceConnectionCard.vue'
 import AppliancePackagesCard from '@/modules/appliance/components/packages/AppliancePackagesCard.vue'
 import ApplianceRegistrationCard from '@/modules/appliance/components/registration/ApplianceRegistrationCard.vue'
+import ApplianceUpdateSettingsCard from '@/modules/appliance/components/settings/ApplianceUpdateSettingsCard.vue'
 import ApplianceVersionCard from '@/modules/appliance/components/version/ApplianceVersionCard.vue'
 import { useXoaUpgrade } from '@/modules/appliance/composables/use-xoa-upgrade.composable.ts'
 import { useXoaAppliance } from '@/modules/appliance/remote-resources/use-xoa-appliance.ts'
@@ -40,7 +43,7 @@ import { useXoaUpdateChannel } from '@/modules/appliance/remote-resources/use-xo
 import { useXoVmSnapshotCollection } from '@/modules/snapshot/components/remote-resources/use-xo-vm-snapshot-collection.ts'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import { useUiStore } from '@core/stores/ui.store.ts'
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 // name given by `snapshotBeforeUpgrade` in xo-server, the only snapshots its rotation applies to
@@ -52,8 +55,25 @@ const { t } = useI18n()
 
 const { channel } = useXoaUpdateChannel()
 
-const { packages, hasUpdates, currentVersion, nextVersion, isCheckingUpdates, hasCheckUpdatesError, checkUpdates } =
-  useXoaPackages()
+const {
+  packages,
+  hasUpdates,
+  currentVersion,
+  nextVersion,
+  lastCheckedAt,
+  isCheckingUpdates,
+  hasCheckUpdatesError,
+  checkUpdates,
+} = useXoaPackages()
+
+// App.vue keeps the packages subscribed (periodic check), so opening this page alone would not refetch them
+onMounted(() => {
+  if (isCheckingUpdates.value) {
+    return
+  }
+
+  void checkUpdates()
+})
 
 const { upgrade } = useXoaUpgrade()
 

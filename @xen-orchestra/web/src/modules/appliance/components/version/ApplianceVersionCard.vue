@@ -18,6 +18,14 @@
       </template>
       <template #description>
         <template v-if="checking">{{ t('appliance:channel-checking', { channel }) }}</template>
+        <template v-else-if="lastCheckedDate !== undefined">
+          <I18nT keypath="appliance:channel-last-check" scope="global" tag="span">
+            <template #channel>{{ channel }}</template>
+            <template #date>
+              <code>{{ lastCheckedDate }}</code>
+            </template>
+          </I18nT>
+        </template>
         <template v-else>{{ t('appliance:channel', { channel }) }}</template>
       </template>
     </UiCardTitle>
@@ -140,13 +148,14 @@ import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiTag from '@core/components/ui/tag/UiTag.vue'
 import { useUiStore } from '@core/stores/ui.store.ts'
-import { formatDateTime } from '@core/utils/time.util.ts'
+import { formatDate, formatDateTime, formatTime } from '@core/utils/time.util.ts'
 import { computed } from 'vue'
 import { I18nT, useI18n } from 'vue-i18n'
 
-const { currentVersion, registered, upgradeSnapshots } = defineProps<{
+const { currentVersion, registered, upgradeSnapshots, lastCheckedAt } = defineProps<{
   channel: string
   checking: boolean
+  lastCheckedAt?: number
   hasUpdates: boolean
   registered?: boolean
   currentVersion?: string
@@ -169,6 +178,14 @@ const installedVersionLabel = computed(() => {
   }
 
   return currentVersion
+})
+
+const lastCheckedDate = computed(() => {
+  if (lastCheckedAt === undefined) {
+    return undefined
+  }
+
+  return `${formatDate(lastCheckedAt)} ${formatTime(lastCheckedAt)}`
 })
 
 const lastUpgradeSnapshot = computed(() => {
