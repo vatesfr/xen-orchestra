@@ -5,9 +5,8 @@ import {
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import { createBr } from '@/test/create-br.ts'
+import { PROXY_ID } from '@/test/create-proxy.ts'
 import { createSr } from '@/test/create-sr.ts'
-
-const PROXY_ID = 'proxy-1' as FrontXoBackupRepository['proxy']
 
 const mainBr = createBr({ id: 'br-main' as FrontXoBackupRepository['id'], name: 'Main BR', proxy: PROXY_ID })
 const otherBr = createBr({ id: 'br-other' as FrontXoBackupRepository['id'], name: 'Other BR', proxy: PROXY_ID })

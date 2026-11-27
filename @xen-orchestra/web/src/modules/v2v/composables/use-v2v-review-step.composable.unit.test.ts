@@ -10,7 +10,7 @@ import {
 import { findV2vRouteQuery } from '@/test/create-v2v-wizard-router.ts'
 import { hasRequested } from '@/test/fetch-requests.ts'
 import { itIsReadyOnceLoaded } from '@/test/hold-loading.ts'
-import { mockDeleteModal } from '@/test/mock-delete-modal.ts'
+import { deleteModalMock } from '@/test/mock-delete-modal.ts'
 import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoV2vVmRowsCollections } from '@/test/mock-xo-v2v-vm-rows-collections.ts'
 import { mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
@@ -27,8 +27,6 @@ import { V2V_LIST_POOL } from '@/test/v2v-wizard-fixtures.ts'
 mockXoV2vVmRowsCollections()
 mockXoCollections('network', 'pool', 'sr', 'vmTemplate')
 mockXoVmDeviceCollections('vbd', 'vdi', 'vif')
-mockDeleteModal()
-
 function mountReviewStep(options?: MountV2vListStepOptions) {
   return mountV2vListStepComposable(
     'review',
@@ -39,6 +37,7 @@ function mountReviewStep(options?: MountV2vListStepOptions) {
 
 beforeEach(() => {
   resetV2vCollectionMocks()
+  deleteModalMock.reset()
 })
 
 // Forwarded from `useV2vSelectedVms`, whose tests cover every collection it waits for

@@ -38,22 +38,24 @@ type DetachedJobRun = ReturnType<typeof createDetachedJobRun>
 
 type ConfirmModal = { open: ReturnType<typeof vi.fn>; events?: { onConfirm?: () => void } }
 
-type ConfirmModals = { singleModal: ConfirmModal; typeToConfirmModal: ConfirmModal }
+// The modal (or drawer) of an action on a single item, and the one on several items
+type ConfirmModals = { singleModal: ConfirmModal; severalModal: ConfirmModal }
 
 type ConfirmedActionCase<TItem, TResult extends Record<string, unknown>> = {
   // The composable under test, on the items
   use: (items: MaybeRefOrGetter<TItem[]>) => TResult
-  // Starts its action, which opens its modal for a single item or its type to confirm modal for several
+  // Starts its action, which opens its modal for a single item or the one for several
   start: (result: VueWrapper<ShallowUnwrapRef<TResult>>['vm']) => void
-  detachedRun: DetachedJobRun
+  // The job it runs detached once confirmed, if any
+  detachedRun?: DetachedJobRun
   // Its two modals once mounted; by default the overlays of `mock-overlay.ts`, the single item one declared first
   getModals?: () => ConfirmModals
 }
 
 function getOverlayModals(): ConfirmModals {
-  const [singleModal, typeToConfirmModal] = overlayMock.getOverlays<{ events?: { onConfirm?: () => void } }>()
+  const [singleModal, severalModal] = overlayMock.getOverlays<{ events?: { onConfirm?: () => void } }>()
 
-  return { singleModal, typeToConfirmModal }
+  return { singleModal, severalModal }
 }
 
 /**
@@ -80,11 +82,11 @@ export function createConfirmedAction<TItem, TResult extends Record<string, unkn
   }
 
   async function confirm(items: MaybeRefOrGetter<TItem[]>, options?: ConfirmOptions) {
-    const { singleModal, typeToConfirmModal } = open(items, options)
+    const { singleModal, severalModal } = open(items, options)
 
-    confirmOpenedModal([singleModal, typeToConfirmModal])
+    confirmOpenedModal([singleModal, severalModal])
 
-    await detachedRun.settled()
+    await detachedRun?.settled()
   }
 
   return { mount, open, confirm }
@@ -99,8 +101,25 @@ export function confirmModalOpening(props: Record<string, unknown>) {
 
 type TypeToConfirmTexts = { title: string; description: string; confirmationText: string; confirmLabel: string }
 
+// Registers the test of a composable opening its `opened` modal with `openedWith` for `items`, not the other one
+function itOpensOnly<TItem>(
+  name: string,
+  action: ConfirmedAction<TItem>,
+  items: TItem[],
+  opened: keyof ConfirmModals,
+  openedWith: unknown[]
+) {
+  it(name, () => {
+    const modals = action.open(items)
+    const otherModal = opened === 'singleModal' ? modals.severalModal : modals.singleModal
+
+    expect(modals[opened].open.mock.calls).toEqual([openedWith])
+    expect(otherModal.open).not.toHaveBeenCalled()
+  })
+}
+
 /**
- * Registers the test of a composable opening its modal for a single item, not its type to confirm modal:
+ * Registers the test of a composable opening its modal (or drawer) for a single item, not the one for several:
  * `openedWith` is what it opens it with, none for an overlay declaring its own props and events.
  */
 export function itOpensSingleModal<TItem>(
@@ -109,12 +128,20 @@ export function itOpensSingleModal<TItem>(
   item: TItem,
   openedWith: unknown[]
 ) {
-  it(name, () => {
-    const { singleModal, typeToConfirmModal } = action.open([item])
+  itOpensOnly(name, action, [item], 'singleModal', openedWith)
+}
 
-    expect(singleModal.open.mock.calls).toEqual([openedWith])
-    expect(typeToConfirmModal.open).not.toHaveBeenCalled()
-  })
+/**
+ * Registers the test of a composable opening its modal (or drawer) for several items, not the one for a single item:
+ * `openedWith` is what it opens it with.
+ */
+export function itOpensSeveralItemsModal<TItem>(
+  name: string,
+  action: ConfirmedAction<TItem>,
+  items: TItem[],
+  openedWith: unknown[]
+) {
+  itOpensOnly(name, action, items, 'severalModal', openedWith)
 }
 
 /**
@@ -127,14 +154,9 @@ export function itAsksToTypeToConfirm<TItem>(
   items: TItem[],
   texts: TypeToConfirmTexts
 ) {
-  it(name, () => {
-    const { singleModal, typeToConfirmModal } = action.open(items)
-
-    expect(singleModal.open).not.toHaveBeenCalled()
-    expect(typeToConfirmModal.open).toHaveBeenCalledWith(
-      confirmModalOpening({ accent: 'danger', icon: 'status:danger-picto', ...texts })
-    )
-  })
+  itOpensSeveralItemsModal(name, action, items, [
+    confirmModalOpening({ accent: 'danger', icon: 'status:danger-picto', ...texts }),
+  ])
 }
 
 export async function createRouterOnPage(name: string, id: string) {
@@ -232,15 +254,18 @@ type RedirectionCase<TItem> = {
   itemPage: string
   // Where the page of an item redirects once the job succeeded on it, and how the test name says it
   redirection: { to: (item: TItem) => object; wording: string }
+  // Also tests the redirection when the item leaves the collection before the job is over
+  itemsChange?: boolean
 }
 
 /**
  * Registers the tests every composable running a detached job on the selected items shares when the current page
- * is the page of one of them: it leaves that page once the job succeeded on its item, and stays otherwise.
+ * is the page of one of them: it leaves that page once the job succeeded on its item, also when the item leaves the
+ * collection during the job with `itemsChange`, and stays otherwise.
  */
 export function itRedirectsOnSuccess<TItem extends { id: string }>(
   { wording, items: [firstItem, secondItem], detachedRun, confirm, errorMessage }: SelectionJobCase<TItem>,
-  { itemPage, redirection }: RedirectionCase<TItem>
+  { itemPage, redirection, itemsChange = false }: RedirectionCase<TItem>
 ) {
   it(`redirects ${redirection.wording} once the ${wording.item} of the current page is ${wording.done}`, async () => {
     detachedRun.mockSuccess([{ status: 'fulfilled', value: undefined }])
@@ -250,6 +275,20 @@ export function itRedirectsOnSuccess<TItem extends { id: string }>(
 
     expect(router.currentRoute.value).toMatchObject(redirection.to(firstItem))
   })
+
+  if (itemsChange) {
+    it(`redirects even when the ${wording.done} ${wording.item} leaves the collection before the job is over`, async () => {
+      const items = ref([firstItem])
+      detachedRun.mockSuccess([{ status: 'fulfilled', value: undefined }], () => {
+        items.value = []
+      })
+      const router = await createRouterOnPage(itemPage, firstItem.id)
+
+      await confirm(items as MaybeRefOrGetter<TItem[]>, { router })
+
+      expect(router.currentRoute.value).toMatchObject(redirection.to(firstItem))
+    })
+  }
 
   it(`stays on the ${wording.item} page when ${wording.doing} it failed`, async () => {
     detachedRun.mockSuccess([{ status: 'rejected', reason: new Error(errorMessage) }])

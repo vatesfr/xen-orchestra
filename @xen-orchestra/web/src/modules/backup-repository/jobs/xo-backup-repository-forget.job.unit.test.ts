@@ -1,7 +1,3 @@
-import type {
-  FrontAnyXoBackupJob,
-  useXoBackupJobCollection,
-} from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import { useXoBackupRepositoryForgetJob } from '@/modules/backup-repository/jobs/xo-backup-repository-forget.job.ts'
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
@@ -9,28 +5,22 @@ import { createMirrorBackupJob, createVmBackupJob } from '@/test/create-backup-j
 import { createTwoBrs } from '@/test/create-br.ts'
 import { t } from '@/test/i18n.ts'
 import { itCanRun, itCannotRun, itMonitorsTaskPerTarget } from '@/test/job-cases.ts'
+import { backupJobCollectionMock, mockXoBackupJobCollection } from '@/test/mock-xo-backup-job-collection.ts'
 import { taskUtilsMock, mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { mockModule, mockedExport } from '@/test/spy-on-module.ts'
-import { ref } from 'vue'
+import { mockedExport } from '@/test/spy-on-module.ts'
 
 const post = mockedExport(fetchPost)
-
-const backupJobs = { value: [] as FrontAnyXoBackupJob[] }
 
 // The task and backup job collections would open SSE subscriptions
 mockXoTaskUtils()
 
-mockModule(import('@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'), () => ({
-  useXoBackupJobCollection: (() => ({
-    backupJobs: ref(backupJobs.value),
-  })) as unknown as typeof useXoBackupJobCollection,
-}))
+mockXoBackupJobCollection()
 
 beforeEach(() => {
   vi.restoreAllMocks()
   taskUtilsMock.reset()
-  backupJobs.value = []
+  backupJobCollectionMock.reset()
 })
 
 const [firstBr, secondBr] = createTwoBrs()
@@ -57,7 +47,7 @@ describe('validate', () => {
     {
       name: 'can run with repositories used by no backup job',
       mountJob: () => {
-        backupJobs.value = [createVmBackupJob()]
+        backupJobCollectionMock.backupJobs.value = [createVmBackupJob()]
 
         return mountForgetJob([firstBr])
       },
@@ -73,7 +63,7 @@ describe('validate', () => {
     {
       name: 'cannot run when a backup job uses a repository',
       mountJob: () => {
-        backupJobs.value = [createVmBackupJob({ remotes: { id: secondBr.id } })]
+        backupJobCollectionMock.backupJobs.value = [createVmBackupJob({ remotes: { id: secondBr.id } })]
 
         return mountForgetJob([firstBr, secondBr])
       },
@@ -82,7 +72,7 @@ describe('validate', () => {
     {
       name: 'counts once a backup job using several of the repositories',
       mountJob: () => {
-        backupJobs.value = [
+        backupJobCollectionMock.backupJobs.value = [
           createVmBackupJob({ remotes: { id: { __or: [firstBr.id, secondBr.id] } } }),
           createMirrorBackupJob({ sourceRemote: firstBr.id }),
         ]

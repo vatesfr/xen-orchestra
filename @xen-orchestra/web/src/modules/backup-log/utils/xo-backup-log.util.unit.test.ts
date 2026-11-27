@@ -1,3 +1,5 @@
+import type { BackupLogTask } from '@/modules/backup-log/composables/use-xo-backup-log-utils.composable.ts'
+import type { FrontXoBackupLog } from '@/modules/backup-log/remote-resources/use-xo-backup-log-collection.ts'
 import {
   getBackupLogError,
   getBackupLogSrIds,
@@ -5,74 +7,78 @@ import {
 } from '@/modules/backup-log/utils/xo-backup-log.util.ts'
 import {
   createBackupLog,
+  createBackupLogBrTask,
   createBackupLogExportTask,
   createBackupLogSrTask,
   createBackupLogTask,
   createBackupLogVmTask,
 } from '@/test/create-backup-log.ts'
+import { toNamedRows } from '@core-test/named-rows.ts'
 
 const jobError = { message: 'no VMs match this pattern' }
 const taskError = { message: 'Disk write error' }
 
-describe('getBackupLogVmIds', () => {
-  it('returns the id of every backed up VM, in order', () => {
-    const backupLog = createBackupLog({ tasks: [createBackupLogVmTask('vm-1'), createBackupLogVmTask('vm-2')] })
+type IdsCase = { name: string; tasks: BackupLogTask[] | undefined; ids: string[] }
 
-    expect(getBackupLogVmIds(backupLog)).toEqual(['vm-1', 'vm-2'])
-  })
+type IdsGetterCase = [name: string, getIds: (backupLog: FrontXoBackupLog) => string[], cases: IdsCase[]]
 
-  it('ignores the tasks that are not about a VM', () => {
-    const backupLog = createBackupLog({
-      tasks: [createBackupLogTask({ data: { type: 'pool', id: 'pool-1' } }), createBackupLogVmTask('vm-1')],
-    })
+const EMPTY_LOG_CASE: IdsCase = { name: 'returns an empty list for a log without tasks', tasks: undefined, ids: [] }
 
-    expect(getBackupLogVmIds(backupLog)).toEqual(['vm-1'])
-  })
-
-  it('returns an empty list for a log without tasks', () => {
-    expect(getBackupLogVmIds(createBackupLog({ tasks: undefined }))).toEqual([])
-  })
-})
-
-describe('getBackupLogSrIds', () => {
-  it('returns the SR targets of every backed up VM', () => {
-    const backupLog = createBackupLog({
-      tasks: [
-        createBackupLogVmTask('vm-1', [createBackupLogSrTask('sr-1')]),
-        createBackupLogVmTask('vm-2', [createBackupLogSrTask('sr-2')]),
-      ],
-    })
-
-    expect(getBackupLogSrIds(backupLog)).toEqual(['sr-1', 'sr-2'])
-  })
-
-  it('lists only once an SR targeted by several VMs', () => {
-    const backupLog = createBackupLog({
-      tasks: [
-        createBackupLogVmTask('vm-1', [createBackupLogSrTask('sr-1')]),
-        createBackupLogVmTask('vm-2', [createBackupLogSrTask('sr-1')]),
-      ],
-    })
-
-    expect(getBackupLogSrIds(backupLog)).toEqual(['sr-1'])
-  })
-
-  it('ignores the targets that are not an SR', () => {
-    const backupLog = createBackupLog({
-      tasks: [
-        createBackupLogVmTask('vm-1', [
-          createBackupLogTask({ data: { type: 'remote', id: 'br-1' } }),
-          createBackupLogExportTask([]),
-          createBackupLogSrTask('sr-1'),
-        ]),
-      ],
-    })
-
-    expect(getBackupLogSrIds(backupLog)).toEqual(['sr-1'])
-  })
-
-  it('returns an empty list for a log without tasks', () => {
-    expect(getBackupLogSrIds(createBackupLog({ tasks: undefined }))).toEqual([])
+describe.each<IdsGetterCase>([
+  [
+    'getBackupLogVmIds',
+    getBackupLogVmIds,
+    [
+      {
+        name: 'returns the id of every backed up VM, in order',
+        tasks: [createBackupLogVmTask('vm-1'), createBackupLogVmTask('vm-2')],
+        ids: ['vm-1', 'vm-2'],
+      },
+      {
+        name: 'ignores the tasks that are not about a VM',
+        tasks: [createBackupLogTask({ data: { type: 'pool', id: 'pool-1' } }), createBackupLogVmTask('vm-1')],
+        ids: ['vm-1'],
+      },
+      EMPTY_LOG_CASE,
+    ],
+  ],
+  [
+    'getBackupLogSrIds',
+    getBackupLogSrIds,
+    [
+      {
+        name: 'returns the SR targets of every backed up VM',
+        tasks: [
+          createBackupLogVmTask('vm-1', [createBackupLogSrTask('sr-1')]),
+          createBackupLogVmTask('vm-2', [createBackupLogSrTask('sr-2')]),
+        ],
+        ids: ['sr-1', 'sr-2'],
+      },
+      {
+        name: 'lists only once an SR targeted by several VMs',
+        tasks: [
+          createBackupLogVmTask('vm-1', [createBackupLogSrTask('sr-1')]),
+          createBackupLogVmTask('vm-2', [createBackupLogSrTask('sr-1')]),
+        ],
+        ids: ['sr-1'],
+      },
+      {
+        name: 'ignores the targets that are not an SR',
+        tasks: [
+          createBackupLogVmTask('vm-1', [
+            createBackupLogBrTask('br-1'),
+            createBackupLogExportTask([]),
+            createBackupLogSrTask('sr-1'),
+          ]),
+        ],
+        ids: ['sr-1'],
+      },
+      EMPTY_LOG_CASE,
+    ],
+  ],
+])('%s', (_, getIds, cases) => {
+  it.each(toNamedRows(cases))('%s', (_name, { tasks, ids }) => {
+    expect(getIds(createBackupLog({ tasks }))).toEqual(ids)
   })
 })
 

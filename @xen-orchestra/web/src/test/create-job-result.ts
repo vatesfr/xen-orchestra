@@ -1,4 +1,5 @@
 import { mockedExport } from '@/test/spy-on-module.ts'
+import { findCallArgs } from '@core-test/find-call-args.ts'
 import { type Ref, ref } from 'vue'
 
 export type JobResultState = {
@@ -24,22 +25,33 @@ type JobComposableResult<TRun, TName extends string, TIsRunningName extends stri
   Record<`${TName}ErrorMessage`, Ref<string | undefined>>
 
 /**
- * What a composable wrapping a job returns: the job result under the names of its action, e.g. `deleteBackupJobs`,
- * `canDeleteBackupJobs`, `isDeletingBackupJobs` and `deleteBackupJobsErrorMessage` for `'deleteBackupJobs'` and
- * `'isDeletingBackupJobs'`.
+ * The names a composable wrapping a job gives the job state, after its action: e.g. `canDeleteBackupJobs`,
+ * `isDeletingBackupJobs` and `deleteBackupJobsErrorMessage` for `'deleteBackupJobs'` and `'isDeletingBackupJobs'`.
+ */
+export function getJobComposableStateNames(name: string, isRunningName: string) {
+  return {
+    canRun: `can${name.charAt(0).toUpperCase()}${name.slice(1)}`,
+    isRunning: isRunningName,
+    errorMessage: `${name}ErrorMessage`,
+  }
+}
+
+/**
+ * What a composable wrapping a job returns: the job result under the names of its action (`run` as `name`, the state
+ * as {@link getJobComposableStateNames} names it).
  */
 export function toJobComposableResult<TRun, TName extends string, TIsRunningName extends string>(
   { run, canRun, isRunning, errorMessage }: JobResult<TRun>,
   name: TName,
   isRunningName: TIsRunningName
 ) {
-  const capitalizedName = `${name.charAt(0).toUpperCase()}${name.slice(1)}`
+  const stateNames = getJobComposableStateNames(name, isRunningName)
 
   return {
     [name]: run,
-    [`can${capitalizedName}`]: canRun,
-    [isRunningName]: isRunning,
-    [`${name}ErrorMessage`]: errorMessage,
+    [stateNames.canRun]: canRun,
+    [stateNames.isRunning]: isRunning,
+    [stateNames.errorMessage]: errorMessage,
   } as JobComposableResult<TRun, TName, TIsRunningName>
 }
 
@@ -71,4 +83,23 @@ export function createJobStub<TResult = JobResult<RunSpy>>(
       this.setState()
     },
   }
+}
+
+export type JobStubCalls = { use: { mock: { lastCall?: unknown[] } } }
+
+/**
+ * The arguments the last call of a `createJobStub` job was given, unwrapped as `findCallArgs` does; none before the
+ * job is called. `any` args by default, as for a `vi.fn()`.
+ */
+export function findJobArgs<TArgs extends unknown[] = any[]>(job: JobStubCalls) {
+  return findCallArgs<TArgs>(job.use)
+}
+
+/**
+ * The ids of the objects the last call of a `createJobStub` job was given as its first argument, a list.
+ */
+export function findJobTargetIds(job: JobStubCalls) {
+  const [targets] = findJobArgs<[{ id: string }[]]>(job)
+
+  return targets.map(target => target.id)
 }

@@ -15,6 +15,7 @@ import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-co
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { PROXY_ID } from '@/test/create-proxy.ts'
 import { parse } from 'complex-matcher'
 
 const VM_ID = 'vm-1' as FrontXoVm['id']
@@ -22,7 +23,6 @@ const POOL_ID = 'pool-1' as FrontXoPool['id']
 const BR_ID = 'br-1' as FrontXoBackupRepository['id']
 const SOURCE_BR_ID = 'br-source' as FrontXoBackupRepository['id']
 const SR_ID = 'sr-1' as FrontXoSr['id']
-const PROXY_ID = 'proxy-1' as FrontXoProxy['id']
 const SOURCE_PROXY_ID = 'proxy-source' as FrontXoProxy['id']
 
 const SOURCE: BackupJobSourceFormData = {

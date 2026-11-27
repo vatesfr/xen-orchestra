@@ -1,5 +1,4 @@
 import BackupRepositoriesBulkActions from '@/modules/backup-repository/components/list/BackupRepositoriesBulkActions.vue'
-import { useBackupRepositoryForget } from '@/modules/backup-repository/composables/use-backup-repository-forget.composable.ts'
 import { useBulkEditBackupRepositories } from '@/modules/backup-repository/composables/use-bulk-edit-backup-repositories.composable.ts'
 import type { useXoBackupRepositoryChangeStateJob } from '@/modules/backup-repository/jobs/xo-backup-repository-change-state.job.ts'
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
@@ -9,6 +8,7 @@ import { createJobStub, toJobComposableResult } from '@/test/create-job-result.t
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { benchmarkJobMock } from '@/test/mock-backup-repository-benchmark-job.ts'
+import { backupRepositoryForgetMock } from '@/test/mock-backup-repository-forget.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
 import { mount } from '@vue/test-utils'
 
@@ -21,9 +21,7 @@ const jobs = {
     toJobComposableResult(result, 'editBackupRepositories', 'isEditingBackupRepositories')
   ),
   benchmark: benchmarkJobMock,
-  forget: createJobStub(useBackupRepositoryForget, result =>
-    toJobComposableResult(result, 'forgetBackupRepositories', 'isForgettingBackupRepositories')
-  ),
+  forget: backupRepositoryForgetMock,
 }
 
 // The jobs and the edit and forget composables call the REST API and open SSE subscriptions

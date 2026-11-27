@@ -13,7 +13,7 @@ import { getV2vVmIds, getV2vVmNames } from '@/test/create-v2v-vm-row.ts'
 import { findV2vRouteQuery, getV2vVmsQuery } from '@/test/create-v2v-wizard-router.ts'
 import { HOLD_LOADING, itIsReadyOnceLoaded } from '@/test/hold-loading.ts'
 import { t } from '@/test/i18n.ts'
-import { deleteModalMock, mockDeleteModal } from '@/test/mock-delete-modal.ts'
+import { deleteModalMock } from '@/test/mock-delete-modal.ts'
 import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoV2vVmRowsCollections } from '@/test/mock-xo-v2v-vm-rows-collections.ts'
 import { mountComponentOnV2vWizard } from '@/test/mount-on-v2v-wizard.ts'
@@ -37,8 +37,6 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 
 mockXoV2vVmRowsCollections()
 mockXoCollections('network', 'pool', 'sr', 'vmTemplate')
-mockDeleteModal()
-
 const DATASTORE_B_AND_NAME_FILTER = `${V2V_DATASTORE_B_FILTER} name:${V2V_LISTED_VM.name}`
 
 const SOURCE_HOST = createV2vConnection().host
@@ -108,6 +106,7 @@ function getNextButton(wrapper: VueWrapper) {
 
 beforeEach(() => {
   resetV2vCollectionMocks()
+  deleteModalMock.reset()
 })
 
 describe('VMs', () => {

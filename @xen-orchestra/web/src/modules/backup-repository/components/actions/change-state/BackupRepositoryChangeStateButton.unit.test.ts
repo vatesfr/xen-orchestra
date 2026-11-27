@@ -1,11 +1,10 @@
 import BackupRepositoryChangeStateButton from '@/modules/backup-repository/components/actions/change-state/BackupRepositoryChangeStateButton.vue'
 import { useXoBackupRepositoryChangeStateJob } from '@/modules/backup-repository/jobs/xo-backup-repository-change-state.job.ts'
 import { createBr } from '@/test/create-br.ts'
-import { createJobStub } from '@/test/create-job-result.ts'
+import { createJobStub, findJobArgs } from '@/test/create-job-result.ts'
 import { t } from '@/test/i18n.ts'
 import { itRunsJobFromButton } from '@/test/job-button.ts'
 import UiButton from '@core/components/ui/button/UiButton.vue'
-import { toValue } from 'vue'
 
 // The job patches the repositories through the REST API
 const changeStateJob = createJobStub(useXoBackupRepositoryChangeStateJob)
@@ -17,13 +16,6 @@ const mountButton = itRunsJobFromButton(BackupRepositoryChangeStateButton, {
   job: changeStateJob,
   toJobTarget: null,
 })
-
-// The job receives the repositories and the targeted state as getters
-function findJobArgs() {
-  const [brs, enabled] = changeStateJob.use.mock.lastCall ?? []
-
-  return { brs: toValue(brs), enabled: toValue(enabled) }
-}
 
 const STATE_CASES = [
   [
@@ -48,6 +40,8 @@ describe.each(STATE_CASES)('on %s repository', (_, { enabled, action, label, ico
     const br = createBr({ enabled })
     mountButton(br)
 
-    expect(findJobArgs()).toEqual({ brs: [br], enabled: targetedState })
+    const [jobBrs, jobState] = findJobArgs(changeStateJob)
+
+    expect({ brs: jobBrs, enabled: jobState }).toEqual({ brs: [br], enabled: targetedState })
   })
 })

@@ -3,12 +3,13 @@ import {
   useV2vNotFoundVmActions,
   useV2vResumedVmActions,
 } from '@/modules/v2v/composables/use-v2v-vm-actions.composable.ts'
+import { findJobArgs } from '@/test/create-job-result.ts'
 import { V2V_NEW_STEP_VM, V2V_RESUMED_STEP_VM, V2V_NOT_FOUND_STEP_VM } from '@/test/create-v2v-mapping-step-vm.ts'
+import { itOpensDrawer } from '@/test/drawer-job.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { vmDeleteMock } from '@/test/mock-vm-delete.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { v2vConnectionProvide } from '@/test/v2v-connection-provide.ts'
-import { toValue } from 'vue'
 
 // The settings drawer is an overlay of the app, out of reach of a unit test
 mockOverlay()
@@ -49,13 +50,7 @@ describe('useV2vNewVmActions', () => {
   })
 
   // What the drawer is opened with is told by the settings edit composable
-  it('opens the settings drawer', () => {
-    const { actions } = mountNewVmActions()
-
-    actions.editAction.onClick()
-
-    expect(overlayMock.getOverlay().open).toHaveBeenCalledOnce()
-  })
+  itOpensDrawer('opens the settings drawer', { open: () => mountNewVmActions().actions.editAction.onClick() })
 })
 
 describe('useV2vResumedVmActions', () => {
@@ -83,7 +78,7 @@ describe('useV2vResumedVmActions', () => {
 
     deleteAction.onClick()
 
-    expect(toValue(vmDeleteMock.use.mock.lastCall?.[0])).toEqual([V2V_RESUMED_STEP_VM.importVm])
+    expect(findJobArgs(vmDeleteMock)[0]).toEqual([V2V_RESUMED_STEP_VM.importVm])
     expect(vmDeleteMock.run).toHaveBeenCalledOnce()
   })
 

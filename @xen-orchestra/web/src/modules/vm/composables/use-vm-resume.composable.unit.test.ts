@@ -2,19 +2,19 @@ import { useVmResume } from '@/modules/vm/composables/use-vm-resume.composable.t
 import { useXoVmResumeJob } from '@/modules/vm/jobs/xo-vm-resume.job.ts'
 import { useXoVmUnpauseJob } from '@/modules/vm/jobs/xo-vm-unpause.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { createJobStub } from '@/test/create-job-result.ts'
+import { createJobStub, findJobTargetIds } from '@/test/create-job-result.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { t } from '@/test/i18n.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { VM_POWER_STATE } from '@vates/types'
-import { type MaybeRefOrGetter, ref, toValue } from 'vue'
+import { type MaybeRefOrGetter, ref } from 'vue'
 
 // The jobs call the REST API and subscribe to server events
 const unpauseJob = createJobStub(useXoVmUnpauseJob)
 const resumeJob = createJobStub(useXoVmResumeJob)
 
-const { run: unpause, use: useUnpauseJob } = unpauseJob
-const { run: resume, use: useResumeJob } = resumeJob
+const { run: unpause } = unpauseJob
+const { run: resume } = resumeJob
 
 beforeEach(() => {
   unpauseJob.reset()
@@ -29,18 +29,14 @@ function mountResume(vms: MaybeRefOrGetter<FrontXoVm[]>) {
   return mountComposable(() => useVmResume(vms)).wrapper.vm
 }
 
-function getJobVmIds(useJob: typeof useUnpauseJob) {
-  return toValue(useJob.mock.calls[0][0] as MaybeRefOrGetter<FrontXoVm[]>).map(vm => vm.id)
-}
-
 describe('resumeVms', () => {
   it('unpauses the paused VMs and resumes the suspended ones', () => {
     const result = mountResume([pausedVm, suspendedVm])
 
     result.resumeVms()
 
-    expect(getJobVmIds(useUnpauseJob)).toEqual([pausedVm.id])
-    expect(getJobVmIds(useResumeJob)).toEqual([suspendedVm.id])
+    expect(findJobTargetIds(unpauseJob)).toEqual([pausedVm.id])
+    expect(findJobTargetIds(resumeJob)).toEqual([suspendedVm.id])
     expect(unpause).toHaveBeenCalledOnce()
     expect(resume).toHaveBeenCalledOnce()
   })
@@ -48,8 +44,8 @@ describe('resumeVms', () => {
   it('leaves the VMs neither paused nor suspended untouched', () => {
     mountResume([pausedVm, runningVm, suspendedVm])
 
-    expect(getJobVmIds(useUnpauseJob)).toEqual([pausedVm.id])
-    expect(getJobVmIds(useResumeJob)).toEqual([suspendedVm.id])
+    expect(findJobTargetIds(unpauseJob)).toEqual([pausedVm.id])
+    expect(findJobTargetIds(resumeJob)).toEqual([suspendedVm.id])
   })
 
   it('only unpauses when every VM is paused', () => {
@@ -74,8 +70,8 @@ describe('resumeVms', () => {
 
     result.resumeVms()
 
-    expect(getJobVmIds(useUnpauseJob)).toEqual([])
-    expect(getJobVmIds(useResumeJob)).toEqual([suspendedVm.id])
+    expect(findJobTargetIds(unpauseJob)).toEqual([])
+    expect(findJobTargetIds(resumeJob)).toEqual([suspendedVm.id])
     expect(unpause).not.toHaveBeenCalled()
     expect(resume).toHaveBeenCalledOnce()
   })

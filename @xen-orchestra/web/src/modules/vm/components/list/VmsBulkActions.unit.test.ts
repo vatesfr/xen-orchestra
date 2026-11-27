@@ -3,7 +3,7 @@ import type { useVmBulkPowerStateActions } from '@/modules/vm/composables/use-vm
 import { useXoVmSnapshotJob } from '@/modules/vm/jobs/xo-vm-snapshot.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createActionItem } from '@/test/create-action-item.ts'
-import { createJobStub } from '@/test/create-job-result.ts'
+import { createJobStub, findJobTargetIds } from '@/test/create-job-result.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
@@ -12,7 +12,7 @@ import { mockModule } from '@/test/spy-on-module.ts'
 import type { ActionItem, GroupActionItem } from '@core/components/menu/VtsActionsMenu.vue'
 import VtsTableBulkActions from '@core/components/table/VtsTableBulkActions.vue'
 import { mount } from '@vue/test-utils'
-import { type MaybeRefOrGetter, ref, toValue } from 'vue'
+import { ref } from 'vue'
 
 const snapshotJob = createJobStub(useXoVmSnapshotJob)
 
@@ -51,10 +51,6 @@ function findActions(wrapper: ReturnType<typeof mountBulkActions>) {
   return { changeState, snapshotAction, deleteAction }
 }
 
-function getJobVmIds(useJob: { mock: { calls: unknown[][] } }) {
-  return toValue(useJob.mock.calls[0][0] as MaybeRefOrGetter<FrontXoVm[]>).map(vm => vm.id)
-}
-
 describe('without selection', () => {
   it('disables the change state menu and explains why', () => {
     const { changeState } = findActions(mountBulkActions([]))
@@ -83,8 +79,8 @@ describe('with a selection', () => {
   it('snapshots and deletes the whole selection', () => {
     mountBulkActions([firstVm, secondVm])
 
-    expect(getJobVmIds(snapshotJob.use)).toEqual([firstVm.id, secondVm.id])
-    expect(getJobVmIds(vmDeleteMock.use)).toEqual([firstVm.id, secondVm.id])
+    expect(findJobTargetIds(snapshotJob)).toEqual([firstVm.id, secondVm.id])
+    expect(findJobTargetIds(vmDeleteMock)).toEqual([firstVm.id, secondVm.id])
   })
 
   it('runs snapshot and delete in one click', () => {

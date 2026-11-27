@@ -1,86 +1,17 @@
 import BackupJobReviewSection from '@/modules/backup-job/components/form/review/BackupJobReviewSection.vue'
 import BackupJobReviewStep from '@/modules/backup-job/components/form/steps/BackupJobReviewStep.vue'
 import { useNewBackupJobForm } from '@/modules/backup-job/form/new/use-new-backup-job-form.ts'
-import type { useXoBackupRepositoryCollection } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
-import type { useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
-import type { useXoPbdCollection } from '@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'
-import type { useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import type { useXoProxyCollection } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
-import type { useXoSrCollection } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
-import type { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
-import type { useXoVdiCollection } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
-import type { useXoVmBackupArchiveCollection } from '@/modules/vm/remote-resources/use-xo-vm-backup-archive-collection.ts'
-import type { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { mockBackupJobFormCollections, resetBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { computed, defineComponent, h, ref } from 'vue'
+import { defineComponent, h } from 'vue'
 
-mockModule(import('@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'), () => ({
-  useXoProxyCollection: (() => ({
-    proxies: ref([]),
-    useGetProxyById: () => computed(() => undefined),
-  })) as unknown as typeof useXoProxyCollection,
-}))
+mockBackupJobFormCollections()
 
-mockModule(import('@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'), () => ({
-  useXoBackupRepositoryCollection: (() => ({
-    backupRepositories: ref([]),
-    areBackupRepositoriesReady: ref(true),
-    useGetBackupRepositoryById: () => computed(() => undefined),
-  })) as unknown as typeof useXoBackupRepositoryCollection,
-}))
-
-mockModule(import('@/modules/vm/remote-resources/use-xo-vm-collection.ts'), () => ({
-  useXoVmCollection: (() => ({
-    vms: ref([]),
-    areVmsReady: ref(true),
-    getVmById: () => undefined,
-  })) as unknown as typeof useXoVmCollection,
-}))
-
-mockModule(import('@/modules/pool/remote-resources/use-xo-pool-collection.ts'), () => ({
-  useXoPoolCollection: (() => ({
-    pools: ref([]),
-    arePoolsReady: ref(true),
-    getPoolById: () => undefined,
-  })) as unknown as typeof useXoPoolCollection,
-}))
-
-mockModule(import('@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'), () => ({
-  useXoPbdCollection: (() => ({
-    getPbdsByIds: () => [],
-    pbdsBySr: ref(new Map()),
-  })) as unknown as typeof useXoPbdCollection,
-}))
-
-mockModule(import('@/modules/host/remote-resources/use-xo-host-collection.ts'), () => ({
-  useXoHostCollection: (() => ({ getHostById: () => undefined })) as unknown as typeof useXoHostCollection,
-}))
-
-mockModule(import('@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'), () => ({
-  useXoSrCollection: (() => ({
-    srs: ref([]),
-    areSrsReady: ref(true),
-    getSrById: () => undefined,
-  })) as unknown as typeof useXoSrCollection,
-}))
-
-mockModule(import('@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'), () => ({
-  useXoVbdCollection: (() => ({ getVbdsByIds: () => [] })) as unknown as typeof useXoVbdCollection,
-}))
-
-mockModule(import('@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'), () => ({
-  useXoVdiCollection: (() => ({ getVdiById: () => undefined })) as unknown as typeof useXoVdiCollection,
-}))
-
-mockModule(import('@/modules/vm/remote-resources/use-xo-vm-backup-archive-collection.ts'), () => ({
-  useXoVmBackupArchiveCollection: (() => ({
-    backupArchives: ref([]),
-    areBackupArchivesReady: ref(true),
-  })) as unknown as typeof useXoVmBackupArchiveCollection,
-}))
+beforeEach(() => {
+  resetBackupJobFormCollections()
+})
 
 async function mountReviewStep({ isMetadata = false } = {}) {
   const wrapper = mount(

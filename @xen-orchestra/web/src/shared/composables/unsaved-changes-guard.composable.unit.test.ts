@@ -1,11 +1,9 @@
 import { useUnsavedChangesGuard } from '@/shared/composables/unsaved-changes-guard.composable.ts'
 import { createTestRouter } from '@/test/create-test-router.ts'
-import { discardChangesModalMock, mockDiscardChangesModal } from '@/test/mock-discard-changes-modal.ts'
+import { discardChangesModalMock } from '@/test/mock-discard-changes-modal.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
-
-mockDiscardChangesModal()
 
 beforeEach(() => {
   discardChangesModalMock.reset()

@@ -9,13 +9,12 @@ import { useXoPluginConfigureJob } from '@/modules/plugin/jobs/xo-plugin-configu
 import { useXoPluginTestJob } from '@/modules/plugin/jobs/xo-plugin-test.job.ts'
 import type { FrontXoPlugin } from '@/modules/plugin/remote-resources/use-xo-plugin-collection.ts'
 import { itRunsJobFromAction } from '@/test/action-item-job.ts'
-import { createJobStub, type JobResultState, toJobComposableResult } from '@/test/create-job-result.ts'
+import { createJobStub, findJobArgs, type JobResultState, toJobComposableResult } from '@/test/create-job-result.ts'
 import { createPlugin } from '@/test/create-plugin.ts'
 import { t } from '@/test/i18n.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 import type { LeafActionItem } from '@core/components/menu/VtsActionsMenu.vue'
-import { toValue } from 'vue'
 
 // The composables open overlays and run jobs, which call the REST API
 const changeStateJob = createJobStub(useXoPluginChangeStateJob)
@@ -55,22 +54,13 @@ function mountActions(plugin: FrontXoPlugin = createPlugin()) {
   return mountComposable(() => useXoPluginActions(plugin)).wrapper.vm
 }
 
-// The jobs receive the targeted state as a getter
-function findTargetedState(useJob: typeof changeStateJob.use) {
-  const [, state] = useJob.mock.lastCall ?? []
-
-  return toValue(state)
-}
-
 type StateActionCase = [
   action: 'loadAction' | 'autoloadAction',
   {
     field: 'loaded' | 'autoload'
     target: string
     targets: { value: boolean | undefined; label: string; icon: string; targetedState: boolean }[]
-    useJob: typeof changeStateJob.use
-    run: typeof changeStateJob.run
-    setJobState: (state: JobResultState) => void
+    job: typeof changeStateJob
     errorMessage: string
     disabledWhile: Record<string, () => void>
   },
@@ -87,9 +77,7 @@ const STATE_ACTIONS: StateActionCase[] = [
         { value: false, label: 'action:load', icon: 'action:connect', targetedState: true },
         { value: undefined, label: 'action:load', icon: 'action:connect', targetedState: true },
       ],
-      useJob: changeStateJob.use,
-      run: changeStateJob.run,
-      setJobState: state => changeStateJob.setState(state),
+      job: changeStateJob,
       errorMessage: 'not configured',
       disabledWhile: {
         'the autoload is being updated': () => autoloadJob.setState(RUNNING),
@@ -106,37 +94,34 @@ const STATE_ACTIONS: StateActionCase[] = [
         { value: true, label: 'action:disable-load-at-startup', icon: 'action:change-state', targetedState: false },
         { value: false, label: 'action:enable-load-at-startup', icon: 'action:change-state', targetedState: true },
       ],
-      useJob: autoloadJob.use,
-      run: autoloadJob.run,
-      setJobState: state => autoloadJob.setState(state),
+      job: autoloadJob,
       errorMessage: 'missing plugin',
       disabledWhile: { 'the plugin is being loaded or unloaded': () => changeStateJob.setState(RUNNING) },
     },
   ],
 ]
 
-describe.each(STATE_ACTIONS)(
-  '%s',
-  (action, { field, target, targets, useJob, run, setJobState, errorMessage, disabledWhile }) => {
-    it.each(targets)(
-      `targets the opposite ${target} of a plugin with $value as ${field}`,
-      ({ value, label, icon, targetedState }) => {
-        const actionItem = mountActions(createPlugin({ [field]: value }))[action]
+describe.each(STATE_ACTIONS)('%s', (action, { field, target, targets, job, errorMessage, disabledWhile }) => {
+  it.each(targets)(
+    `targets the opposite ${target} of a plugin with $value as ${field}`,
+    ({ value, label, icon, targetedState }) => {
+      const actionItem = mountActions(createPlugin({ [field]: value }))[action]
 
-        expect({ label: actionItem.label, icon: actionItem.icon }).toEqual({ label: t(label), icon })
-        expect(findTargetedState(useJob)).toBe(targetedState)
-      }
-    )
+      expect({ label: actionItem.label, icon: actionItem.icon }).toEqual({ label: t(label), icon })
+      const [, targetedJobState] = findJobArgs(job)
 
-    itRunsJobFromAction({
-      getAction: () => mountActions()[action],
-      setJobState,
-      errorMessage,
-      click: { run },
-      disabledWhile,
-    })
-  }
-)
+      expect(targetedJobState).toBe(targetedState)
+    }
+  )
+
+  itRunsJobFromAction({
+    getAction: () => mountActions()[action],
+    setJobState: state => job.setState(state),
+    errorMessage,
+    click: { run: job.run },
+    disabledWhile,
+  })
+})
 
 describe('drawers', () => {
   it.each([

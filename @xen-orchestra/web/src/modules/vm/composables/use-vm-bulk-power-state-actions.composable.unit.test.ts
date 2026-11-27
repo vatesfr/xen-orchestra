@@ -8,15 +8,19 @@ import { useXoVmShutdownJob } from '@/modules/vm/jobs/xo-vm-shutdown.job.ts'
 import { useXoVmStartJob } from '@/modules/vm/jobs/xo-vm-start.job.ts'
 import { useXoVmSuspendJob } from '@/modules/vm/jobs/xo-vm-suspend.jobs.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { createJobStub, type JobResultState, toJobComposableResult } from '@/test/create-job-result.ts'
+import {
+  createJobStub,
+  findJobTargetIds,
+  type JobResultState,
+  toJobComposableResult,
+} from '@/test/create-job-result.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { t } from '@/test/i18n.ts'
+import { createModalMock } from '@/test/mock-modal.ts'
 import { confirmOpenedModal } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
-import type { useActionModal } from '@core/composables/modals/use-action-modal.ts'
+import { useActionModal } from '@core/composables/modals/use-action-modal.ts'
 import { VM_POWER_STATE } from '@vates/types'
-import { type MaybeRefOrGetter, toValue } from 'vue'
 
 const JOB_NAMES = ['start', 'pause', 'resume', 'suspend', 'reboot', 'forceReboot', 'shutdown', 'forceShutdown'] as const
 
@@ -34,26 +38,19 @@ const jobs = {
   forceShutdown: createJobStub(useXoVmForceShutdownJob),
 } satisfies Record<JobName, unknown>
 
-const openModal = vi.fn()
-
-mockModule(import('@core/composables/modals/use-action-modal.ts'), () => ({
-  useActionModal: (() => ({ open: openModal })) as unknown as typeof useActionModal,
-}))
+const actionModal = createModalMock(useActionModal)
+const { open: openModal } = actionModal
 
 beforeEach(() => {
   for (const name of JOB_NAMES) {
     jobs[name].reset()
   }
 
-  openModal.mockReset()
+  actionModal.reset()
 })
 
 function setJobState(name: JobName, state: JobResultState) {
   jobs[name].setState(state)
-}
-
-function getTargetedVmIds(name: JobName) {
-  return toValue(jobs[name].use.mock.calls[0][0] as MaybeRefOrGetter<FrontXoVm[]>).map(vm => vm.id)
 }
 
 const haltedVm = createVm({ id: 'vm-halted' as FrontXoVm['id'], power_state: VM_POWER_STATE.HALTED })
@@ -117,13 +114,13 @@ describe('targeted VMs', () => {
   ] as const)('hands the $name job only the VMs able to reach its final state', ({ name, expectedVms }) => {
     findActions(selection)
 
-    expect(getTargetedVmIds(name)).toEqual(expectedVms.map(vm => vm.id))
+    expect(findJobTargetIds(jobs[name])).toEqual(expectedVms.map(vm => vm.id))
   })
 
   it('hands the resume action the whole selection', () => {
     findActions(selection)
 
-    expect(getTargetedVmIds('resume')).toEqual(selection.map(vm => vm.id))
+    expect(findJobTargetIds(jobs.resume)).toEqual(selection.map(vm => vm.id))
   })
 })
 

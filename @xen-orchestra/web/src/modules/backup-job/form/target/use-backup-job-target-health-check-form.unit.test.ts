@@ -2,39 +2,25 @@ import {
   type BackupJobTargetHealthCheckFormData,
   useBackupJobTargetHealthCheckForm,
 } from '@/modules/backup-job/form/target/use-backup-job-target-health-check-form.ts'
-import type { useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
-import type { useXoPbdCollection } from '@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'
-import type {
-  FrontXoSr,
-  useXoSrCollection,
-} from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
-import type { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import { createSr } from '@/test/create-sr.ts'
+import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
 import { reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const SR_ID = 'sr-1' as FrontXoSr['id']
 
-mockModule(import('@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'), () => ({
-  useXoSrCollection: (() => ({ srs: ref([createSr({ id: SR_ID })]) })) as unknown as typeof useXoSrCollection,
-}))
+mockXoCollections('sr', 'pbd', 'host')
 
-mockModule(import('@/modules/vm/remote-resources/use-xo-vm-collection.ts'), () => ({
-  useXoVmCollection: (() => ({ vms: ref([]) })) as unknown as typeof useXoVmCollection,
-}))
+mockXoVmCollection()
 
-mockModule(import('@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'), () => ({
-  useXoPbdCollection: (() => ({
-    getPbdsByIds: () => [],
-    pbdsBySr: ref(new Map()),
-  })) as unknown as typeof useXoPbdCollection,
-}))
-
-mockModule(import('@/modules/host/remote-resources/use-xo-host-collection.ts'), () => ({
-  useXoHostCollection: (() => ({ getHostById: () => undefined })) as unknown as typeof useXoHostCollection,
-}))
+beforeEach(() => {
+  xoCollectionsMock.reset()
+  vmCollectionMock.reset()
+  xoCollectionsMock.srs.value = [createSr({ id: SR_ID })]
+})
 
 function createHealthCheckFormData(): BackupJobTargetHealthCheckFormData {
   return {

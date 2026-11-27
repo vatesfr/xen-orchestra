@@ -1,14 +1,14 @@
 import BackupJobsBulkActions from '@/modules/backup-job/components/list/BackupJobsBulkActions.vue'
-import { useBackupJobDelete } from '@/modules/backup-job/composables/use-backup-job-delete.composable.ts'
 import type { useXoBackupJobChangeStateJob } from '@/modules/backup-job/jobs/xo-backup-job-change-state.job.ts'
 import { useXoBackupJobDuplicateJob } from '@/modules/backup-job/jobs/xo-backup-job-duplicate.job.ts'
 import { useXoBackupJobRunJob } from '@/modules/backup-job/jobs/xo-backup-job-run.job.ts'
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import { createChangeStateJobStubs, findBulkActions, itExplainsNoSelection } from '@/test/bulk-actions.ts'
 import { createVmBackupJob } from '@/test/create-backup-job.ts'
-import { createJobStub, toJobComposableResult } from '@/test/create-job-result.ts'
+import { createJobStub } from '@/test/create-job-result.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { backupJobDeleteMock } from '@/test/mock-backup-job-delete.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
 import { mount } from '@vue/test-utils'
 
@@ -19,9 +19,7 @@ const jobs = {
   disable: changeStateJobs.disable,
   run: createJobStub(useXoBackupJobRunJob),
   duplicate: createJobStub(useXoBackupJobDuplicateJob),
-  delete: createJobStub(useBackupJobDelete, result =>
-    toJobComposableResult(result, 'deleteBackupJobs', 'isDeletingBackupJobs')
-  ),
+  delete: backupJobDeleteMock,
 }
 
 mockModule(import('@/modules/backup-job/jobs/xo-backup-job-change-state.job.ts'), () => ({

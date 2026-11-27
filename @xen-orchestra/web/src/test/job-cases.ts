@@ -1,5 +1,7 @@
+import { type JobResultState } from '@/test/create-job-result.ts'
 import { answerPostsWithTask, taskUtilsMock } from '@/test/mock-xo-task-utils.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
+import { toNamedRows } from '@core-test/named-rows.ts'
 
 type ValidatedJob = { canRun: boolean; errorMessage: string | undefined }
 
@@ -9,11 +11,6 @@ type CannotRunCase<TJob extends ValidatedJob> = {
   mountJob: () => TJob
   // Or built from the mounted job, e.g. with the `t` a `mountComposableWithI18n` job returns
   errorMessage: string | ((job: TJob) => string)
-}
-
-// The rows of an `it.each` naming each test after its case (`'%s'`), with the rest of the case
-function toNamedRows<TCase extends { name: string }>(cases: TCase[]) {
-  return cases.map(({ name, ...rest }) => [name, rest] as const)
 }
 
 function resolveErrorMessage<TJob>(job: TJob, errorMessage: string | ((job: TJob) => string)) {
@@ -150,6 +147,40 @@ export function itReportsEachResult({
       { status: 'fulfilled', value: fulfilledValue },
     ])
     expectAfter?.()
+  })
+}
+
+type JobStateNames = Partial<Record<keyof typeof RUNNING_JOB_STATE, string>>
+
+type JobStateCase = {
+  // The `createJobStub` of the job the composable wraps
+  job: { setState: (state: JobResultState) => void }
+  // Mounts the composable, returning what it returns
+  mount: () => object
+  // The names under which the composable exposes the job state, only those it exposes (see
+  // `getJobComposableStateNames`); the job's own names by default
+  stateNames?: JobStateNames
+}
+
+const RUNNING_JOB_STATE = { canRun: false, isRunning: true, errorMessage: 'In progress' }
+
+/**
+ * Registers the test of a composable wrapping a job (a `createJobStub`): it exposes whether the job can run, is
+ * running, and why it cannot run, under `stateNames`.
+ */
+export function itExposesJobState(
+  name: string,
+  { job, mount, stateNames = { canRun: 'canRun', isRunning: 'isRunning', errorMessage: 'errorMessage' } }: JobStateCase
+) {
+  it(name, () => {
+    job.setState(RUNNING_JOB_STATE)
+
+    const result = mount() as Record<string, unknown>
+    const entries = Object.entries(stateNames) as [keyof typeof RUNNING_JOB_STATE, string][]
+
+    expect(Object.fromEntries(entries.map(([state, stateName]) => [state, result[stateName]]))).toEqual(
+      Object.fromEntries(entries.map(([state]) => [state, RUNNING_JOB_STATE[state]]))
+    )
   })
 }
 

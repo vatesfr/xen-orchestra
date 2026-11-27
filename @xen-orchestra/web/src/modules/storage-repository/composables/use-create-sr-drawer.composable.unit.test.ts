@@ -3,7 +3,7 @@ import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-co
 import { useCreateSrDrawer } from '@/modules/storage-repository/composables/use-create-sr-drawer.composable.ts'
 import { type NewSrRestPayload, useXoSrCreateJob } from '@/modules/storage-repository/jobs/xo-sr-create.job.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
-import { findCreationJobArgs, itRunsJobFromDrawer } from '@/test/drawer-job.ts'
+import { itOpensDrawer, itRunsJobFromDrawer } from '@/test/drawer-job.ts'
 import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
@@ -30,19 +30,17 @@ function mountCreateSrDrawer() {
   return mountComposable(() => useCreateSrDrawer()).wrapper.vm
 }
 
-it('opens the drawer on the given pool and host', () => {
-  const context = { poolId: 'pool-789' as FrontXoPool['id'], hostId: 'host-456' as FrontXoHost['id'] }
+const CONTEXT = { poolId: 'pool-789' as FrontXoPool['id'], hostId: 'host-456' as FrontXoHost['id'] }
 
-  mountCreateSrDrawer().openCreateSrDrawer(context)
-
-  expect(overlayMock.getOverlay().open).toHaveBeenCalledWith({ props: context })
+itOpensDrawer('opens the drawer on the given pool and host', {
+  open: () => mountCreateSrDrawer().openCreateSrDrawer(CONTEXT),
+  props: CONTEXT,
 })
 
 describe('drawer', () => {
   itRunsJobFromDrawer({
     mount: mountCreateSrDrawer,
-    run: createJob.run,
-    findJobArgs: () => findCreationJobArgs(createJob),
+    job: createJob,
     payload: PAYLOAD,
     result: 'sr-new',
     errorMessage: 'Job failed',

@@ -4,7 +4,7 @@ import {
   useXoBackupJobCreateJob,
 } from '@/modules/backup-job/jobs/xo-backup-job-create.job.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
-import { findCreationJobArgs, itRunsJobFromDrawer } from '@/test/drawer-job.ts'
+import { itOpensDrawer, itRunsJobFromDrawer } from '@/test/drawer-job.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
@@ -35,17 +35,12 @@ function mountNewBackupJob() {
   return mountComposable(() => useNewBackupJob()).wrapper.vm
 }
 
-it('opens the drawer', () => {
-  mountNewBackupJob().openNewBackupJobDrawer()
-
-  expect(overlayMock.getOverlay().open).toHaveBeenCalledOnce()
-})
+itOpensDrawer('opens the drawer', { open: () => mountNewBackupJob().openNewBackupJobDrawer() })
 
 describe('drawer', () => {
   itRunsJobFromDrawer({
     mount: mountNewBackupJob,
-    run: createJob.run,
-    findJobArgs: () => findCreationJobArgs(createJob),
+    job: createJob,
     payload: PAYLOAD,
     result: 'backup-job-123',
     errorMessage: 'Job failed',

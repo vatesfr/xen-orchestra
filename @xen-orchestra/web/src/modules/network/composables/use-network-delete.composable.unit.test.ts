@@ -4,14 +4,12 @@ import type { FrontXoNetwork } from '@/modules/network/remote-resources/use-xo-n
 import { createJobStub } from '@/test/create-job-result.ts'
 import { BONDED_NETWORK, INTERNAL_NETWORK, PHYSICAL_NETWORK, PRIVATE_NETWORK } from '@/test/create-network.ts'
 import { t } from '@/test/i18n.ts'
-import { deleteModalMock, mockDeleteModal } from '@/test/mock-delete-modal.ts'
+import { deleteModalMock } from '@/test/mock-delete-modal.ts'
 import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 
 // The job deletes the networks through the REST API
 const deleteJob = createJobStub(useXoNetworkDeleteJob)
-
-mockDeleteModal()
 
 // The error modal is the only overlay the composable opens directly
 mockOverlay()

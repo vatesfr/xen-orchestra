@@ -38,6 +38,10 @@ export function createBackupLogSrTask(srId: string): BackupLogTask {
   return createBackupLogTask({ message: 'export', data: { type: 'SR', id: srId } })
 }
 
+export function createBackupLogBrTask(brId: string): BackupLogTask {
+  return createBackupLogTask({ data: { type: 'remote', id: brId } })
+}
+
 export function createBackupLogExportTask(tasks: BackupLogTask[]): BackupLogTask {
   return createBackupLogTask({ message: 'export', tasks })
 }

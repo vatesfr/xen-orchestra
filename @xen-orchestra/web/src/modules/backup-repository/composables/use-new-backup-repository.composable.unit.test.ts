@@ -4,15 +4,10 @@ import {
   useXoBackupRepositoryCreateJob,
 } from '@/modules/backup-repository/jobs/xo-backup-repository-create.job.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
-import { findCreationJobArgs, itRunsJobFromDrawer } from '@/test/drawer-job.ts'
+import { itOpensDrawer, itRunsJobFromDrawer } from '@/test/drawer-job.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
-import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
-
-type OverlayOptions = {
-  events: { onConfirm: (payload: NewBackupRepositoryPayload) => Promise<unknown> }
-}
 
 const createJob = createJobStub(useXoBackupRepositoryCreateJob)
 
@@ -34,26 +29,18 @@ function mountNewBackupRepository() {
   return mountComposable(() => useNewBackupRepository()).wrapper.vm
 }
 
-it('opens the drawer', () => {
-  mountNewBackupRepository().openNewBackupRepositoryDrawer()
-
-  expect(overlayMock.getOverlay().open).toHaveBeenCalledOnce()
-})
+itOpensDrawer('opens the drawer', { open: () => mountNewBackupRepository().openNewBackupRepositoryDrawer() })
 
 describe('drawer', () => {
   itRunsJobFromDrawer({
     mount: mountNewBackupRepository,
-    run: createJob.run,
-    findJobArgs: () => findCreationJobArgs(createJob),
+    job: createJob,
     payload: PAYLOAD,
     result: [{ status: 'fulfilled', value: 'backup-repository-123' }],
+    rejectedResult: {
+      value: [{ status: 'rejected', reason: new Error('Creation failed') }],
+      wording: 'the creation is rejected',
+    },
     errorMessage: 'Job failed',
-  })
-
-  it('keeps the drawer open when the creation is rejected', async () => {
-    createJob.run.mockResolvedValue([{ status: 'rejected', reason: new Error('Creation failed') }])
-    mountNewBackupRepository()
-
-    expect(await overlayMock.getOverlay<OverlayOptions>().events.onConfirm(PAYLOAD)).toBe(KEEP_OVERLAY_OPEN)
   })
 })

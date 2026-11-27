@@ -2,18 +2,18 @@ import {
   type BackupJobTransferFormData,
   useBackupJobTransferForm,
 } from '@/modules/backup-job/form/use-backup-job-transfer-form.ts'
-import type { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createVm } from '@/test/create-vm.ts'
+import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
 import { reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-mockModule(import('@/modules/vm/remote-resources/use-xo-vm-collection.ts'), () => ({
-  useXoVmCollection: (() => ({
-    vms: ref([createVm({ tags: ['prod', 'web'] }), createVm({ tags: ['prod'] })]),
-  })) as unknown as typeof useXoVmCollection,
-}))
+mockXoVmCollection()
+
+beforeEach(() => {
+  vmCollectionMock.reset()
+  vmCollectionMock.vms.value = [createVm({ tags: ['prod', 'web'] }), createVm({ tags: ['prod'] })]
+})
 
 function createTransferFormData(): BackupJobTransferFormData {
   return {

@@ -14,7 +14,7 @@ import {
 import { createV2vListPair } from '@/test/create-v2v-selected-vms.ts'
 import { getV2vVmIds } from '@/test/create-v2v-vm-row.ts'
 import { HOLD_LOADING, itIsReadyOnceLoaded } from '@/test/hold-loading.ts'
-import { deleteModalMock, mockDeleteModal } from '@/test/mock-delete-modal.ts'
+import { deleteModalMock } from '@/test/mock-delete-modal.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { v2vVmRowsCollectionsMock, mockXoV2vVmRowsCollections } from '@/test/mock-xo-v2v-vm-rows-collections.ts'
 import { mountV2vVmsStep } from '@/test/mount-v2v-vms-step.ts'
@@ -29,8 +29,6 @@ import type { XoV2vVm } from '@vates/types'
 
 mockXoV2vVmRowsCollections()
 mockXoCollections('network', 'pool', 'sr', 'vmTemplate')
-mockDeleteModal()
-
 const LIST = createV2vMigrationList({ vms: createV2vMigrationListVmsOf([V2V_WEB_VM.id, V2V_DB_VM.id, V2V_RDM_VM.id]) })
 
 const LIST_IDS = getV2vVmIds(LIST.vms)
@@ -100,6 +98,7 @@ function findItemIds(result: SelectedVms) {
 
 beforeEach(() => {
   resetV2vCollectionMocks()
+  deleteModalMock.reset()
 })
 
 describe('items', () => {

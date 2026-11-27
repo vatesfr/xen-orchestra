@@ -1,4 +1,5 @@
 import type {
+  FrontAnyXoBackupJob,
   FrontXoMetadataBackupJob,
   FrontXoMirrorBackupJob,
   FrontXoVmBackupJob,
@@ -43,4 +44,12 @@ export function createMirrorBackupJob(overrides: Partial<FrontXoMirrorBackupJob>
     remotes: { id: 'br-456' as XoBackupRepository['id'] },
     ...overrides,
   }
+}
+
+// Two VM backup jobs told apart by their id, `backup-job-1` and `backup-job-2`
+export function createTwoVmBackupJobs() {
+  return [1, 2].map(index => createVmBackupJob({ id: `backup-job-${index}` as FrontAnyXoBackupJob['id'] })) as [
+    FrontXoVmBackupJob,
+    FrontXoVmBackupJob,
+  ]
 }

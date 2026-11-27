@@ -9,47 +9,20 @@ import {
   type BackupJobSourceFormData,
   useBackupJobSourceForm,
 } from '@/modules/backup-job/form/use-backup-job-source-form.ts'
-import type {
-  FrontXoBackupRepository,
-  useXoBackupRepositoryCollection,
-} from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
-import type { useXoVmBackupArchiveCollection } from '@/modules/vm/remote-resources/use-xo-vm-backup-archive-collection.ts'
+import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
+import { mockBackupJobFormCollections, resetBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { backupLogCollectionMock, mockXoBackupLogCollection } from '@/test/mock-xo-backup-log-collection.ts'
-import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
-import { mockXoProxyCollection, proxyCollectionMock } from '@/test/mock-xo-proxy-collection.ts'
-import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
-import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { defineComponent, h, reactive, ref } from 'vue'
+import { defineComponent, h, reactive } from 'vue'
 
-mockModule(import('@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'), () => ({
-  useXoBackupRepositoryCollection: (() => ({
-    backupRepositories: ref([]),
-  })) as unknown as typeof useXoBackupRepositoryCollection,
-}))
-
-mockModule(import('@/modules/vm/remote-resources/use-xo-vm-backup-archive-collection.ts'), () => ({
-  useXoVmBackupArchiveCollection: (() => ({
-    backupArchives: ref([]),
-    areBackupArchivesReady: ref(true),
-  })) as unknown as typeof useXoVmBackupArchiveCollection,
-}))
-
-mockXoProxyCollection()
-mockXoVmCollection()
-mockXoCollections('pool')
-mockXoVmDeviceCollections('vbd', 'vdi')
+mockBackupJobFormCollections()
 mockXoBackupLogCollection()
 
 beforeEach(() => {
-  proxyCollectionMock.reset()
-  vmCollectionMock.reset()
-  xoCollectionsMock.reset()
-  vmDeviceCollectionsMock.reset()
+  resetBackupJobFormCollections()
   backupLogCollectionMock.reset()
 })
 

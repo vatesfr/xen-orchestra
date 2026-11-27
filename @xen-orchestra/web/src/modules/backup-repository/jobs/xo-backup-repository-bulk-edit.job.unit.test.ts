@@ -2,9 +2,8 @@ import {
   type BulkEditBackupRepositoryPayloads,
   useXoBackupRepositoryBulkEditJob,
 } from '@/modules/backup-repository/jobs/xo-backup-repository-bulk-edit.job.ts'
-import type { EditBackupRepositoryPayload } from '@/modules/backup-repository/jobs/xo-backup-repository-edit.job.ts'
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
-import { createTwoBrs } from '@/test/create-br.ts'
+import { createEditBrPayload, createTwoBrs } from '@/test/create-br.ts'
 import { t } from '@/test/i18n.ts'
 import { itCanRun, itCannotRun, itRejectsWithoutRequest, itReportsEachResult } from '@/test/job-cases.ts'
 import { backupRepositoryPatchMock } from '@/test/mock-backup-repository-patch.ts'
@@ -19,13 +18,9 @@ beforeEach(() => {
 
 const [firstBr, secondBr] = createTwoBrs()
 
-function createPayload(name: string): EditBackupRepositoryPayload {
-  return { name, url: 'nfs://192.168.1.10:/exports/backups', options: null, proxy: null }
-}
-
 const PAYLOADS: BulkEditBackupRepositoryPayloads = new Map([
-  [firstBr.id, createPayload('First')],
-  [secondBr.id, createPayload('Second')],
+  [firstBr.id, createEditBrPayload({ name: 'First' })],
+  [secondBr.id, createEditBrPayload({ name: 'Second' })],
 ])
 
 function mountBulkEditJob(brs: FrontXoBackupRepository[], payloads?: BulkEditBackupRepositoryPayloads) {
@@ -42,8 +37,8 @@ describe('run', () => {
     await mountBulkEditJob([firstBr, secondBr], PAYLOADS).run()
 
     expect(patch.mock.calls).toEqual([
-      [`backup-repositories/${firstBr.id}`, createPayload('First')],
-      [`backup-repositories/${secondBr.id}`, createPayload('Second')],
+      [`backup-repositories/${firstBr.id}`, createEditBrPayload({ name: 'First' })],
+      [`backup-repositories/${secondBr.id}`, createEditBrPayload({ name: 'Second' })],
     ])
     expect(checkHealth.mock.calls).toEqual([[firstBr.id], [secondBr.id]])
   })
@@ -60,7 +55,8 @@ describe('run', () => {
     {
       name: 'refuses to run without the payload of every repository',
       errorMessage: t('job:backup-repository-bulk-edit:missing-payload'),
-      run: () => mountBulkEditJob([firstBr, secondBr], new Map([[firstBr.id, createPayload('First')]])).run(),
+      run: () =>
+        mountBulkEditJob([firstBr, secondBr], new Map([[firstBr.id, createEditBrPayload({ name: 'First' })]])).run(),
     },
   ])
 })

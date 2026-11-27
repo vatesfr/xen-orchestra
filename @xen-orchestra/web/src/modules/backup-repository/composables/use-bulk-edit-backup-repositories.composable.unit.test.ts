@@ -3,15 +3,15 @@ import {
   type BulkEditBackupRepositoryPayloads,
   useXoBackupRepositoryBulkEditJob,
 } from '@/modules/backup-repository/jobs/xo-backup-repository-bulk-edit.job.ts'
-import type { EditBackupRepositoryPayload } from '@/modules/backup-repository/jobs/xo-backup-repository-edit.job.ts'
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
-import { createTwoBrs } from '@/test/create-br.ts'
-import { createJobStub } from '@/test/create-job-result.ts'
+import { createEditBrPayload, createTwoBrs } from '@/test/create-br.ts'
+import { createJobStub, findJobArgs, getJobComposableStateNames } from '@/test/create-job-result.ts'
+import { createConfirmedAction, itOpensSeveralItemsModal, itOpensSingleModal } from '@/test/detached-selection-job.ts'
+import { itExposesJobState } from '@/test/job-cases.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
-import { toValue } from 'vue'
 
 type MockedOverlay = {
   open: ReturnType<typeof vi.fn>
@@ -32,12 +32,7 @@ beforeEach(() => {
 
 const [firstBr, secondBr] = createTwoBrs()
 
-const PAYLOAD: EditBackupRepositoryPayload = {
-  name: 'My repository',
-  url: 'nfs://192.168.1.10:/exports/backups',
-  options: null,
-  proxy: null,
-}
+const PAYLOAD = createEditBrPayload()
 
 function mountBulkEdit(brs: FrontXoBackupRepository[]) {
   const result = mountComposable(() => useBulkEditBackupRepositories(() => brs)).wrapper.vm
@@ -49,28 +44,29 @@ function mountBulkEdit(brs: FrontXoBackupRepository[]) {
 }
 
 // The job receives the payloads as a ref, filled when a drawer is confirmed
-function findJobPayloads(): BulkEditBackupRepositoryPayloads | undefined {
-  return toValue(bulkEditJob.use.mock.lastCall?.[1])
+function findJobPayloads() {
+  const [, payloads] = findJobArgs<[unknown, BulkEditBackupRepositoryPayloads | undefined]>(bulkEditJob)
+
+  return payloads
 }
 
+// The composable declares the edit drawer of a single repository first, then the bulk edit one
+const editAction = createConfirmedAction({
+  use: useBulkEditBackupRepositories,
+  start: result => result.editBackupRepositories(),
+})
+
 describe('editBackupRepositories', () => {
-  it('opens the edit drawer of the repository when only one is selected', () => {
-    const { result, editDrawer, bulkEditDrawer } = mountBulkEdit([firstBr])
+  itOpensSingleModal('opens the edit drawer of the repository when only one is selected', editAction, firstBr, [
+    { props: { br: firstBr } },
+  ])
 
-    result.editBackupRepositories()
-
-    expect(editDrawer.open).toHaveBeenCalledWith({ props: { br: firstBr } })
-    expect(bulkEditDrawer.open).not.toHaveBeenCalled()
-  })
-
-  it('opens the bulk edit drawer when several repositories are selected', () => {
-    const { result, editDrawer, bulkEditDrawer } = mountBulkEdit([firstBr, secondBr])
-
-    result.editBackupRepositories()
-
-    expect(bulkEditDrawer.open).toHaveBeenCalledWith({ props: { brs: [firstBr, secondBr] } })
-    expect(editDrawer.open).not.toHaveBeenCalled()
-  })
+  itOpensSeveralItemsModal(
+    'opens the bulk edit drawer when several repositories are selected',
+    editAction,
+    [firstBr, secondBr],
+    [{ props: { brs: [firstBr, secondBr] } }]
+  )
 })
 
 describe('on confirm', () => {
@@ -122,15 +118,9 @@ describe('on confirm', () => {
 })
 
 describe('job state', () => {
-  it('exposes whether the repositories can be edited, and why not', () => {
-    bulkEditJob.setState({ canRun: false, isRunning: true, errorMessage: 'Backup repositories edition in progress…' })
-
-    const { result } = mountBulkEdit([firstBr, secondBr])
-
-    expect(result).toMatchObject({
-      canEditBackupRepositories: false,
-      isEditingBackupRepositories: true,
-      editBackupRepositoriesErrorMessage: 'Backup repositories edition in progress…',
-    })
+  itExposesJobState('exposes whether the repositories can be edited, and why not', {
+    job: bulkEditJob,
+    mount: () => mountBulkEdit([firstBr, secondBr]).result,
+    stateNames: getJobComposableStateNames('editBackupRepositories', 'isEditingBackupRepositories'),
   })
 })

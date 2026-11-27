@@ -1,16 +1,16 @@
+import { createUser } from '@/test/create-user.ts'
 import { t } from '@/test/i18n.ts'
 import { userResourceMock } from '@/test/mock-xo-user.ts'
-import type { XoUser } from '@vates/types'
 
 const VM_CREATOR_CASES = [
   {
     name: 'shows the name of the user who created the VM',
-    user: { id: 'user-1', name: 'alice', email: 'alice@example.com' } as XoUser,
+    user: createUser(),
     createdBy: () => 'alice',
   },
   {
     name: 'falls back to the email of the user who created the VM',
-    user: { id: 'user-1', name: '', email: 'alice@example.com' } as XoUser,
+    user: createUser({ name: '' }),
     createdBy: () => 'alice@example.com',
     isEmailFallback: true,
   },

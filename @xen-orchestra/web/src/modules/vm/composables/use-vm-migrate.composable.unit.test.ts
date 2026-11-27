@@ -2,27 +2,23 @@ import { useVmMigrate } from '@/modules/vm/composables/use-vm-migrate.composable
 import type { VmMigratePayload } from '@/modules/vm/form/migrate/use-vm-migrate-form.ts'
 import { useXoVmMigrateJob } from '@/modules/vm/jobs/xo-vm-migrate.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { createJobStub } from '@/test/create-job-result.ts'
+import { createJobStub, findJobArgs } from '@/test/create-job-result.ts'
 import { createVm } from '@/test/create-vm.ts'
+import { createModalMock } from '@/test/mock-modal.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
-import type { useBlockedModal } from '@core/composables/modals/use-blocked-modal.ts'
+import { useBlockedModal } from '@core/composables/modals/use-blocked-modal.ts'
 import { flushPromises } from '@vue/test-utils'
-import type { Ref } from 'vue'
 
 type OverlayEvents = Record<string, ((...args: unknown[]) => unknown) | true>
 
 const migrateJob = createJobStub(useXoVmMigrateJob)
 
-const openBlockedModalMock = vi.fn()
+const blockedModal = createModalMock(useBlockedModal)
+const { open: openBlockedModalMock } = blockedModal
 
 mockOverlay()
-
-mockModule(import('@core/composables/modals/use-blocked-modal.ts'), () => ({
-  useBlockedModal: (() => ({ open: openBlockedModalMock })) as unknown as typeof useBlockedModal,
-}))
 
 mockXoRoutes()
 
@@ -45,14 +41,14 @@ function getOverlay(eventName: string) {
 beforeEach(() => {
   migrateJob.reset()
   overlayMock.reset()
-  openBlockedModalMock.mockReset()
+  blockedModal.reset()
 
   runPayloads = []
 
   migrateJob.run.mockImplementation(() => {
-    const [, payloadRef] = migrateJob.use.mock.lastCall as [unknown, Ref<VmMigratePayload | undefined>]
+    const [, jobPayload] = findJobArgs<[unknown, VmMigratePayload | undefined]>(migrateJob)
 
-    runPayloads.push(payloadRef.value)
+    runPayloads.push(jobPayload)
   })
 })
 

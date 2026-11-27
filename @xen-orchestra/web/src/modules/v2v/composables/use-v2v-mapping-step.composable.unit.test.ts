@@ -6,7 +6,7 @@ import { createV2vMigrationListVmsOf, createV2vMigrationList } from '@/test/crea
 import { getV2vVmIds } from '@/test/create-v2v-vm-row.ts'
 import { findV2vRouteQuery } from '@/test/create-v2v-wizard-router.ts'
 import { HOLD_LOADING, itIsReadyOnceLoaded } from '@/test/hold-loading.ts'
-import { deleteModalMock, mockDeleteModal } from '@/test/mock-delete-modal.ts'
+import { deleteModalMock } from '@/test/mock-delete-modal.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoV2vVmRowsCollections } from '@/test/mock-xo-v2v-vm-rows-collections.ts'
 import { mountV2vListStepComposable, type MountV2vListStepOptions } from '@/test/mount-v2v-list-step.ts'
@@ -27,8 +27,6 @@ import { flushPromises } from '@vue/test-utils'
 
 mockXoV2vVmRowsCollections()
 mockXoCollections('network', 'pool', 'sr', 'vmTemplate')
-mockDeleteModal()
-
 const SOURCE_HOST = createV2vConnection().host
 
 function mountMappingStep(options?: MountV2vListStepOptions) {
@@ -50,6 +48,7 @@ async function removeOnceConfirmed({ result }: MappingStep, id: XoV2vVm['id']) {
 
 beforeEach(() => {
   resetV2vCollectionMocks()
+  deleteModalMock.reset()
 })
 
 describe('selectedVm', () => {

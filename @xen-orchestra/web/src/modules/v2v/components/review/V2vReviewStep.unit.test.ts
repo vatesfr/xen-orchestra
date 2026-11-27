@@ -11,7 +11,7 @@ import { findInlineParts } from '@/test/find-parts.ts'
 import { findCardTitleLabel } from '@/test/find-titles.ts'
 import { HOLD_LOADING } from '@/test/hold-loading.ts'
 import { t } from '@/test/i18n.ts'
-import { mockDeleteModal } from '@/test/mock-delete-modal.ts'
+import { deleteModalMock } from '@/test/mock-delete-modal.ts'
 import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoV2vVmRowsCollections } from '@/test/mock-xo-v2v-vm-rows-collections.ts'
 import { mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
@@ -35,8 +35,6 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 mockXoV2vVmRowsCollections()
 mockXoCollections('network', 'pool', 'sr', 'vmTemplate')
 mockXoVmDeviceCollections('vbd', 'vdi', 'vif')
-mockDeleteModal()
-
 // What each group and line says belongs to useV2vReviewStep and the labels: here only the wiring matters
 async function mountStep(options?: MountV2vListStepOptions) {
   return mountV2vListStep(
@@ -71,6 +69,7 @@ async function launch(wrapper: VueWrapper) {
 
 beforeEach(() => {
   resetV2vCollectionMocks()
+  deleteModalMock.reset()
 })
 
 it('shows the step busy while the VMs load', async () => {

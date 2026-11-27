@@ -12,7 +12,7 @@ import { createVbd } from '@/test/create-vbd.ts'
 import { createVdi } from '@/test/create-vdi.ts'
 import { createVif } from '@/test/create-vif.ts'
 import { createVmTemplate } from '@/test/create-vm-template.ts'
-import { discardChangesModalMock, mockDiscardChangesModal } from '@/test/mock-discard-changes-modal.ts'
+import { discardChangesModalMock } from '@/test/mock-discard-changes-modal.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
 import type { MountComposableOptions } from '@/test/mount-composable.ts'
@@ -115,7 +115,6 @@ export function seedNewVmCollections() {
 export function mockNewVmWizard() {
   const createJob = createJobStub(useXoVmCreateJob)
 
-  mockDiscardChangesModal()
   mockNewVmCollections()
 
   beforeEach(() => {

@@ -13,7 +13,7 @@ import { findInlineParts } from '@/test/find-parts.ts'
 import { findTableColumn, findTableColumnCells, findTableHeaders } from '@/test/find-table-cells.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { v2vVmActionsMock, mockV2vVmActions } from '@/test/mock-v2v-vm-actions.ts'
+import { v2vVmActionsMock } from '@/test/mock-v2v-vm-actions.ts'
 import { getV2vVmKindActionList } from '@/test/v2v-vm-kind-actions.ts'
 import VtsActionItems from '@core/components/menu/VtsActionItems.vue'
 import VtsActionsMenu from '@core/components/menu/VtsActionsMenu.vue'
@@ -22,10 +22,9 @@ import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
 import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import { findAccentedInfos, findAccentedTags } from '@core-test/find-accented-labels.ts'
+import { findCallArgs } from '@core-test/find-call-args.ts'
 import type { XoV2vVm } from '@vates/types'
 import { mount, type VueWrapper } from '@vue/test-utils'
-
-mockV2vVmActions()
 
 beforeEach(() => {
   v2vVmActionsMock.reset()
@@ -170,7 +169,7 @@ describe('row menu', () => {
     const wrapper = mountTable()
 
     await openRowMenu(wrapper, 2)
-    v2vVmActionsMock.useV2vNotFoundVmActions.mock.lastCall?.[1].remove(V2V_NOT_FOUND_STEP_VM.id)
+    findCallArgs(v2vVmActionsMock.useV2vNotFoundVmActions)[1].remove(V2V_NOT_FOUND_STEP_VM.id)
 
     expect(wrapper.emitted('remove')).toEqual([[V2V_NOT_FOUND_STEP_VM.id]])
   })
