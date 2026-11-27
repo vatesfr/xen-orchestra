@@ -1,5 +1,5 @@
 <template>
-  <CoreLayout class="app-layout">
+  <CoreLayout :hide-connection-error="isRestartingXoServer" class="app-layout">
     <template #header-start>
       <RouterLink :class="{ mobile: uiStore.isSmall }" :to="{ name: '/(site)/dashboard' }" class="logo-link">
         <UiLogoText :text="t('xen-orchestra')" />
@@ -54,6 +54,7 @@
 <script lang="ts" setup>
 import AccountMenu from '@/modules/account/components/menu/AccountMenu.vue'
 import ApplianceUpgradeBanner from '@/modules/appliance/components/ApplianceUpgradeBanner.vue'
+import { useXoaRestartXoServerJob } from '@/modules/appliance/jobs/xoa-restart-xo-server.job.ts'
 import AppHeaderMenu from '@/modules/navigation/components/AppHeaderMenu.vue'
 import AppNavigationSidebar from '@/modules/navigation/components/AppNavigationSidebar.vue'
 import MyTasksButton from '@/modules/task/components/MyTasksButton.vue'
@@ -85,6 +86,8 @@ const leftSidebar = useLeftSidebarStore()
 const sseStore = useSseStore()
 
 const { isConnected } = storeToRefs(sseStore)
+
+const { isRunning: isRestartingXoServer } = useXoaRestartXoServerJob()
 
 const route = useRoute()
 
