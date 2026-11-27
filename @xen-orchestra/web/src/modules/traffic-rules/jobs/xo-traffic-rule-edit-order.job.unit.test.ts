@@ -11,7 +11,13 @@ import {
   createTrafficRulesWithPriorities,
 } from '@/test/create-traffic-rule.ts'
 import { t } from '@/test/i18n.ts'
-import { itCannotRun, itCanRun, itMonitorsTask, itRejectsWithoutRequest } from '@/test/job-cases.ts'
+import {
+  itCannotRun,
+  itCanRun,
+  itMonitorsTask,
+  itRejectsWithoutRequest,
+  itRejectsWithRequestError,
+} from '@/test/job-cases.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { answerPostsWithTask, taskUtilsMock, mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
@@ -117,14 +123,13 @@ describe('run', () => {
   ])
 
   // With no room between them, both rules get a new priority
-  it('applies the updates one at a time and stops at the first failure', async () => {
-    const [firstRule, secondRule] = createTrafficRulesWithPriorities([1, 0])
-    const error = new Error('Update failed')
-    monitorTask.mockRejectedValueOnce(error)
+  const [firstRule, secondRule] = createTrafficRulesWithPriorities([1, 0])
 
-    await expect(mountEditOrderJob([firstRule, secondRule], [secondRule, firstRule]).run()).rejects.toBe(error)
-
-    expect(post).toHaveBeenCalledTimes(1)
+  itRejectsWithRequestError('applies the updates one at a time and stops at the first failure', {
+    request: monitorTask,
+    errorMessage: 'Update failed',
+    run: () => mountEditOrderJob([firstRule, secondRule], [secondRule, firstRule]).run(),
+    expectAfter: () => expect(post).toHaveBeenCalledTimes(1),
   })
 })
 

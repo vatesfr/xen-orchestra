@@ -1,6 +1,7 @@
 import JsonSchemaValue from '@/modules/plugin/components/json-schema-form/JsonSchemaValue.vue'
 import { useXoObjectOptions } from '@/modules/plugin/composables/use-xo-object-options.composable.ts'
 import type { JsonSchema } from '@/modules/plugin/utils/json-schema.util.ts'
+import { PLUGIN_CONFIGURATION } from '@/test/create-plugin.ts'
 import { createTestRouter } from '@/test/create-test-router.ts'
 import { findLabelledValues, findTags } from '@/test/find-rendered-values.ts'
 import { findCardSubtitles } from '@/test/find-titles.ts'
@@ -33,10 +34,10 @@ function mountValue(properties: Record<string, JsonSchema>, value: unknown) {
 it('shows each property of the schema with its value', () => {
   const wrapper = mountValue(
     { host: { type: 'string', title: 'Host' }, port: { type: 'integer', title: 'Port' } },
-    { host: 'smtp.example.org' }
+    PLUGIN_CONFIGURATION
   )
 
-  expect(findLabelledValues(wrapper)).toEqual({ Host: 'smtp.example.org', Port: '' })
+  expect(findLabelledValues(wrapper)).toEqual({ Host: PLUGIN_CONFIGURATION.host, Port: '' })
 })
 
 it('titles a nested section with the labels of its parents', () => {
