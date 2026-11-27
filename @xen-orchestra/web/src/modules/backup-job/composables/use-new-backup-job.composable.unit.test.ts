@@ -4,22 +4,12 @@ import {
   useXoBackupJobCreateJob,
 } from '@/modules/backup-job/jobs/xo-backup-job-create.job.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
+import { findCreationJobArgs, itRunsJobFromDrawer } from '@/test/drawer-job.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
-import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
-import type { Ref } from 'vue'
-
-type OverlayOptions = {
-  events: {
-    onConfirm: (payload: NewBackupJobPayload) => Promise<unknown>
-    onCancel: true
-  }
-}
 
 const createJob = createJobStub(useXoBackupJobCreateJob)
-
-const { run } = createJob
 
 mockOverlay()
 
@@ -45,51 +35,19 @@ function mountNewBackupJob() {
   return mountComposable(() => useNewBackupJob()).wrapper.vm
 }
 
-function getOverlayOptions() {
-  return overlayMock.getOverlay<OverlayOptions>()
-}
-
-function getJobPayload() {
-  return (createJob.use.mock.calls[0] as [Ref<NewBackupJobPayload | undefined>])[0]
-}
-
-it('has no payload before the drawer is confirmed', () => {
-  mountNewBackupJob()
-
-  expect(getJobPayload().value).toBeUndefined()
-})
-
 it('opens the drawer', () => {
   mountNewBackupJob().openNewBackupJobDrawer()
 
-  expect(getOverlayOptions().open).toHaveBeenCalledOnce()
+  expect(overlayMock.getOverlay().open).toHaveBeenCalledOnce()
 })
 
-it('closes the drawer when it is cancelled', () => {
-  mountNewBackupJob()
-
-  expect(getOverlayOptions().events.onCancel).toBe(true)
-})
-
-describe('onConfirm', () => {
-  it('runs the job with the confirmed payload, and closes the drawer once created', async () => {
-    run.mockImplementation(async () => {
-      expect(getJobPayload().value).toEqual(PAYLOAD)
-
-      return 'backup-job-123'
-    })
-    mountNewBackupJob()
-
-    const response = await getOverlayOptions().events.onConfirm(PAYLOAD)
-
-    expect(run).toHaveBeenCalledOnce()
-    expect(response).toBeUndefined()
-  })
-
-  it('keeps the drawer open when the job fails', async () => {
-    run.mockRejectedValue(new Error('Job failed'))
-    mountNewBackupJob()
-
-    expect(await getOverlayOptions().events.onConfirm(PAYLOAD)).toBe(KEEP_OVERLAY_OPEN)
+describe('drawer', () => {
+  itRunsJobFromDrawer({
+    mount: mountNewBackupJob,
+    run: createJob.run,
+    findJobArgs: () => findCreationJobArgs(createJob),
+    payload: PAYLOAD,
+    result: 'backup-job-123',
+    errorMessage: 'Job failed',
   })
 })

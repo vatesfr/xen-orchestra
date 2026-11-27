@@ -64,8 +64,7 @@ describe('editBackupRepository', () => {
 
 describe('drawer', () => {
   itRunsJobFromDrawer({
-    subject: 'repository',
-    createTarget: () => createBr({ name: 'Nightly backups' }),
+    target: { subject: 'repository', create: () => createBr({ name: 'Nightly backups' }) },
     mount: mountEditBackupRepository,
     run: editJob.run,
     findJobArgs,

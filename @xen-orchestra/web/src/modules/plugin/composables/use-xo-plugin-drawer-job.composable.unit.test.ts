@@ -61,8 +61,7 @@ describe('openDrawer', () => {
 
 describe('drawer', () => {
   itRunsJobFromDrawer({
-    subject: 'plugin',
-    createTarget: () => createPlugin({ name: 'transport-slack' }),
+    target: { subject: 'plugin', create: () => createPlugin({ name: 'transport-slack' }) },
     mount: mountDrawerJob,
     run,
     findJobArgs,
