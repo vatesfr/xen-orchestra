@@ -9,6 +9,7 @@ import { t } from '@/test/i18n.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import { objectIcon } from '@core/icons'
+import { findLinks } from '@core-test/find-links.ts'
 import { mount } from '@vue/test-utils'
 
 mockXoCollections('host', 'pbd', 'pool', 'sr')
@@ -35,12 +36,8 @@ function createSrWithPbds(...attached: boolean[]) {
   return { ...sr, $PBDs: xoCollectionsMock.pbds.value.map(pbd => pbd.id) }
 }
 
-it('shows the name of the SR', () => {
-  expect(mountLink().text()).toBe('Local storage')
-})
-
-it('links to the general page of the SR', () => {
-  expect(mountLink().get('a.ui-link').attributes('href')).toBe('/sr/sr-42/general')
+it('links the name of the SR to its general page', () => {
+  expect(findLinks(mountLink())).toEqual([['Local storage', '/sr/sr-42/general']])
 })
 
 it.each([

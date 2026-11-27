@@ -7,6 +7,7 @@ import { VDI_PAGE_CONTEXT, type VdiPageContext } from '@/shared/constants.ts'
 import { createVbd } from '@/test/create-vbd.ts'
 import { createVdiSnapshot } from '@/test/create-vdi-snapshot.ts'
 import { createVdi } from '@/test/create-vdi.ts'
+import { findTitleLabel } from '@/test/find-card-title.ts'
 import { findLabelledValues } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
@@ -31,7 +32,7 @@ function mountConfiguration(props: {
 it('renders the card title', () => {
   const wrapper = mountConfiguration({ vdi: createVdi(), fromContext: VDI_PAGE_CONTEXT.VM })
 
-  expect(wrapper.get('.ui-title').text()).toBe(t('configuration'))
+  expect(findTitleLabel(wrapper)).toBe(t('configuration'))
 })
 
 describe('from a VM', () => {

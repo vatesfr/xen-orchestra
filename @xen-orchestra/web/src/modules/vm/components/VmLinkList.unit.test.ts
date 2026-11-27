@@ -4,6 +4,7 @@ import { createVm } from '@/test/create-vm.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import { objectIcon } from '@core/icons'
+import { findLinks } from '@core-test/find-links.ts'
 import { VM_OPERATIONS, VM_POWER_STATE } from '@vates/types'
 import { mount } from '@vue/test-utils'
 
@@ -19,18 +20,10 @@ const vms = [
   createVm({ id: 'vm-2' as FrontXoVm['id'], name_label: 'Database', power_state: VM_POWER_STATE.HALTED }),
 ]
 
-it('lists the name of every VM, in order', () => {
-  const wrapper = mountLinkList(vms)
-
-  expect(wrapper.findAll('.ui-link').map(link => link.text())).toEqual(['Web server', 'Database'])
-})
-
-it('links every VM to its dashboard', () => {
-  const wrapper = mountLinkList(vms)
-
-  expect(wrapper.findAll('.ui-link').map(link => link.attributes('href'))).toEqual([
-    '/vm/vm-1/dashboard',
-    '/vm/vm-2/dashboard',
+it('links the name of every VM to its dashboard, in order', () => {
+  expect(findLinks(mountLinkList(vms))).toEqual([
+    ['Web server', '/vm/vm-1/dashboard'],
+    ['Database', '/vm/vm-2/dashboard'],
   ])
 })
 
@@ -52,5 +45,5 @@ it('shows the busy icon while the power state of a VM is changing', () => {
 })
 
 it('renders no link when there is no VM', () => {
-  expect(mountLinkList([]).findAll('.ui-link')).toHaveLength(0)
+  expect(findLinks(mountLinkList([]))).toEqual([])
 })

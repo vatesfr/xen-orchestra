@@ -2,11 +2,11 @@ import SrHeader from '@/modules/storage-repository/components/header/SrHeader.vu
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import { createSr } from '@/test/create-sr.ts'
 import { createTestRouter } from '@/test/create-test-router.ts'
-import { findTabs } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { SR_SCOPE_TYPE, type SrScope } from '@core/types/storage-repository.type.ts'
+import { findTabs } from '@core-test/find-tabs.ts'
 import { mount } from '@vue/test-utils'
 
 mockXoCollections('host', 'pbd', 'pool', 'sr')
@@ -60,7 +60,7 @@ it('marks the VDIs tab as active on the VDIs page of the SR', async () => {
   const wrapper = await mountHeader(poolScope, '/sr/sr-42/vdis')
 
   const activeTabs = findTabs(wrapper)
-    .filter(tab => tab.classes('active'))
+    .filter(tab => tab.props('active'))
     .map(tab => tab.text())
 
   expect(activeTabs).toEqual([t('vdis')])

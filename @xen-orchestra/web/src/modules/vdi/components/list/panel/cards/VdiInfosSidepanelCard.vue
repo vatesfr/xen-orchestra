@@ -7,7 +7,7 @@
       :to="{
         name: '/vdi/[id]/general',
         params: { id: vdi.id },
-        query: { from: fromContext },
+        query: { from: fromContext, vm: vbd?.VM },
       }"
       :icon="vdiIcon"
     />

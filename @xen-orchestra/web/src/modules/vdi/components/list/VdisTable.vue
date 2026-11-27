@@ -184,7 +184,7 @@ const { HeadCells, BodyCells } = useVdiColumns({
           to: {
             name: '/vdi/[id]/general',
             params: { id: vdi.id },
-            query: { from: fromContext },
+            query: { from: fromContext, vm: vm?.id },
           },
           icon: getVdiIcon(getVbdsByIds(vdi.$VBDs)),
           busy: runningAction.value !== 'none',

@@ -36,9 +36,9 @@ export function mockVdiConfigurationCollections() {
  * that VDI.
  */
 export function seedVdiVms(...names: string[]): FrontXoVdi['$VBDs'] {
-  const vms = names.map((name, index) => createVm({ id: `vm-${index}` as FrontXoVm['id'], name_label: name }))
+  const vms = names.map((name, index) => createVm({ id: `vm-${index + 1}` as FrontXoVm['id'], name_label: name }))
 
-  const vbds = vms.map((vm, index) => createVbd({ id: `vbd-${index}` as FrontXoVbd['id'], VM: vm.id }))
+  const vbds = vms.map((vm, index) => createVbd({ id: `vbd-${index + 1}` as FrontXoVbd['id'], VM: vm.id }))
 
   vmCollectionMock.vms.value = vms
   vmDeviceCollectionsMock.vbds.value = vbds

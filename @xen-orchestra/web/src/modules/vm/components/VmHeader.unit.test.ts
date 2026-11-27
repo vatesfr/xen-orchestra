@@ -3,7 +3,6 @@ import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collecti
 import { createTestRouter } from '@/test/create-test-router.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { findHeadBarLabel, findHeadBarLoader, getHeadBarActions, getHeadBarIcon } from '@/test/find-header.ts'
-import { findTabs } from '@/test/find-rendered-values.ts'
 import { findTooltipContent } from '@/test/find-tooltip-content.ts'
 import { findButton } from '@/test/get-button.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
@@ -12,6 +11,7 @@ import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { taskCollectionMock, mockXoTaskCollection } from '@/test/mock-xo-task-collection.ts'
 import { objectIcon } from '@core/icons'
+import { findTabs } from '@core-test/find-tabs.ts'
 import { VM_OPERATIONS, VM_POWER_STATE } from '@vates/types'
 import { mount } from '@vue/test-utils'
 
@@ -93,7 +93,7 @@ it('marks the tab of the current route as the active one', async () => {
   const wrapper = await mountHeader(createVm({ id: 'vm-42' as FrontXoVm['id'] }), '/vm/vm-42/system')
 
   const activeTabs = findTabs(wrapper)
-    .filter(tab => tab.classes('active'))
+    .filter(tab => tab.props('active'))
     .map(tab => tab.text())
 
   expect(activeTabs).toEqual([t('system')])
@@ -102,7 +102,7 @@ it('marks the tab of the current route as the active one', async () => {
 it('marks no tab as active while no VM page is open', async () => {
   const wrapper = await mountHeader()
 
-  expect(findTabs(wrapper).filter(tab => tab.classes('active'))).toHaveLength(0)
+  expect(findTabs(wrapper).filter(tab => tab.props('active'))).toHaveLength(0)
 })
 
 it('offers the quick actions of the VM and the more-actions menu', async () => {

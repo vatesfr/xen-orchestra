@@ -5,6 +5,7 @@ import VmLinkList from '@/modules/vm/components/VmLinkList.vue'
 import { VDI_PAGE_CONTEXT, type VdiPageContext } from '@/shared/constants.ts'
 import { createVbd } from '@/test/create-vbd.ts'
 import { createVdi } from '@/test/create-vdi.ts'
+import { findPanelCardTitle } from '@/test/find-card-title.ts'
 import { findCardCopiedValues, findCardLabelledValues } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
@@ -22,7 +23,7 @@ function mountCard(fromContext: VdiPageContext, vdi: FrontXoVdi = createVdi(), v
 }
 
 it('renders the card title', () => {
-  expect(mountCard(VDI_PAGE_CONTEXT.VM).get('.ui-panel-card-title').text()).toBe(t('configuration'))
+  expect(findPanelCardTitle(mountCard(VDI_PAGE_CONTEXT.VM))).toBe(t('configuration'))
 })
 
 describe('from a VM', () => {

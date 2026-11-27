@@ -19,20 +19,24 @@ function mountConfiguration(vdi?: FrontXoVdi | FrontXoVdiSnapshot, vbd?: FrontXo
 }
 
 describe('sr', () => {
-  beforeEach(() => {
+  function seedSrs() {
     xoCollectionsMock.srs.value = [
       createSr({ id: 'sr-a' as FrontXoSr['id'], name_label: 'Local storage' }),
       createSr({ id: 'sr-b' as FrontXoSr['id'], name_label: 'NFS storage' }),
     ]
-  })
+  }
 
   it('resolves the SR the VDI lives on', () => {
+    seedSrs()
+
     const result = mountConfiguration(createVdi({ $SR: 'sr-b' as FrontXoVdi['$SR'] }))
 
     expect(result.sr?.name_label).toBe('NFS storage')
   })
 
   it('resolves the SR of a VDI snapshot', () => {
+    seedSrs()
+
     const result = mountConfiguration(createVdiSnapshot({ $SR: 'sr-a' as FrontXoVdi['$SR'] }))
 
     expect(result.sr?.name_label).toBe('Local storage')

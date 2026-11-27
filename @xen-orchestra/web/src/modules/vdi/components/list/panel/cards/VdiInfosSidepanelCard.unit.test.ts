@@ -70,6 +70,12 @@ it.each([
 })
 
 describe('from a VM', () => {
+  it('links the title to the VDI page of the VM the VDI is plugged into', () => {
+    const wrapper = mountCard(VDI_PAGE_CONTEXT.VM, createVbd({ VM: 'vm-7' as FrontXoVbd['VM'] }))
+
+    expect(findTitleLink(wrapper).attributes('href')).toBe('/vdi/vdi-42/general?from=vm&vm=vm-7')
+  })
+
   it('shows the description, the tags, the status and the device of the VDI', () => {
     const wrapper = mountCard(VDI_PAGE_CONTEXT.VM, createVbd({ device: 'xvdb' }), createVdiWithVbds(true))
 
