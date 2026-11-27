@@ -18,16 +18,13 @@ function mountAutoloadJob(plugin: FrontXoPlugin | undefined, autoload = true) {
 }
 
 describe('run', () => {
-  it('enables the autoload of the plugin', async () => {
-    await mountAutoloadJob(createPlugin({ autoload: false }), true).run()
+  it.each([
+    ['enables the autoload of the plugin', true],
+    ['disables the autoload of the plugin', false],
+  ])('%s', async (_, autoload) => {
+    await mountAutoloadJob(createPlugin({ autoload: !autoload }), autoload).run()
 
-    expect(patch).toHaveBeenCalledWith('plugins/transport-email', { autoload: true })
-  })
-
-  it('disables the autoload of the plugin', async () => {
-    await mountAutoloadJob(createPlugin({ autoload: true }), false).run()
-
-    expect(patch).toHaveBeenCalledWith('plugins/transport-email', { autoload: false })
+    expect(patch).toHaveBeenCalledWith('plugins/transport-email', { autoload })
   })
 
   itRejectsWithRequestError('propagates the error of the request', {

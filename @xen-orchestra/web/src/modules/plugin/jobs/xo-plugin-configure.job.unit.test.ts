@@ -20,16 +20,13 @@ function mountConfigureJob(plugin: FrontXoPlugin | undefined, configuration?: un
 }
 
 describe('run', () => {
-  it('saves the configuration of the plugin', async () => {
-    await mountConfigureJob(configurablePlugin, { host: 'smtp.example.org' }).run()
+  it.each([
+    ['saves the configuration of the plugin', { host: 'smtp.example.org' }, { host: 'smtp.example.org' }],
+    ['saves an empty configuration when there is none', undefined, {}],
+  ])('%s', async (_, configuration, savedConfiguration) => {
+    await mountConfigureJob(configurablePlugin, configuration).run()
 
-    expect(put).toHaveBeenCalledWith('plugins/transport-email/configuration', { host: 'smtp.example.org' })
-  })
-
-  it('saves an empty configuration when there is none', async () => {
-    await mountConfigureJob(configurablePlugin, undefined).run()
-
-    expect(put).toHaveBeenCalledWith('plugins/transport-email/configuration', {})
+    expect(put).toHaveBeenCalledWith('plugins/transport-email/configuration', savedConfiguration)
   })
 
   itRejectsWithRequestError('propagates the error of the request', {
