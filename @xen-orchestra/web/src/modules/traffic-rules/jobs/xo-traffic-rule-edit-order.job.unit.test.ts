@@ -5,7 +5,7 @@ import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { createTrafficRule } from '@/test/create-traffic-rule.ts'
 import { t } from '@/test/i18n.ts'
-import { itCannotRun, itCanRun } from '@/test/job-cases.ts'
+import { itCannotRun, itCanRun, itRejectsWithoutRequest } from '@/test/job-cases.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { answerPostsWithTask, taskUtilsMock, mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
@@ -129,15 +129,17 @@ describe('run', () => {
     expect(firstPriority).toBeGreaterThan(secondPriority)
   })
 
-  it('fails without updating anything when the network has no free priority left', async () => {
-    const networkRules = Array.from({ length: 65536 }, (_, priority) => createRule(`rule-${priority}`, priority))
+  itRejectsWithoutRequest(post, [
+    {
+      name: 'fails without updating anything when the network has no free priority left',
+      errorMessage: t('job:traffic-rule-edit-order:no-free-priority'),
+      run: () => {
+        const networkRules = Array.from({ length: 65536 }, (_, priority) => createRule(`rule-${priority}`, priority))
 
-    await expect(mountEditOrderJob(networkRules, [networkRules[0], networkRules[1]]).run()).rejects.toThrow(
-      t('job:traffic-rule-edit-order:no-free-priority')
-    )
-
-    expect(post).not.toHaveBeenCalled()
-  })
+        return mountEditOrderJob(networkRules, [networkRules[0], networkRules[1]]).run()
+      },
+    },
+  ])
 
   it('applies the updates one at a time and stops at the first failure', async () => {
     const [firstRule, secondRule] = [createRule('a', 1), createRule('b', 0)]

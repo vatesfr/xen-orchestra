@@ -6,7 +6,7 @@ import type { EditBackupRepositoryPayload } from '@/modules/backup-repository/jo
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import { createTwoBrs } from '@/test/create-br.ts'
 import { t } from '@/test/i18n.ts'
-import { itCanRun, itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
+import { itCanRun, itCannotRun, itRejectsWithoutRequest, itReportsEachResult } from '@/test/job-cases.ts'
 import { backupRepositoryPatchMock } from '@/test/mock-backup-repository-patch.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 
@@ -56,12 +56,13 @@ describe('run', () => {
     expectAfter: () => expect(checkHealth.mock.calls).toEqual([[secondBr.id]]),
   })
 
-  it('refuses to run without the payload of every repository', async () => {
-    const job = mountBulkEditJob([firstBr, secondBr], new Map([[firstBr.id, createPayload('First')]]))
-
-    await expect(job.run()).rejects.toThrow(t('job:backup-repository-bulk-edit:missing-payload'))
-    expect(patch).not.toHaveBeenCalled()
-  })
+  itRejectsWithoutRequest(patch, [
+    {
+      name: 'refuses to run without the payload of every repository',
+      errorMessage: t('job:backup-repository-bulk-edit:missing-payload'),
+      run: () => mountBulkEditJob([firstBr, secondBr], new Map([[firstBr.id, createPayload('First')]])).run(),
+    },
+  ])
 })
 
 describe('validate', () => {

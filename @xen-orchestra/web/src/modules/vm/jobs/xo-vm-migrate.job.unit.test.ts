@@ -9,7 +9,7 @@ import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createHost } from '@/test/create-host.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { t } from '@/test/i18n.ts'
-import { itCanRun, itCannotRun, itRejectsWithRequestError } from '@/test/job-cases.ts'
+import { itCanRun, itCannotRun, itRejectsWithoutRequest, itRejectsWithRequestError } from '@/test/job-cases.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { answerPostsWithTask, taskUtilsMock, mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
@@ -198,24 +198,21 @@ describe('run', () => {
     run: () => mountMigrateJob(createVm()).run(),
   })
 
-  it('rejects before posting when there is no payload', async () => {
-    const job = mountMigrateJob(createVm(), { payload: undefined })
-
-    await expect(job.run()).rejects.toThrow(t('job:vm-migrate:missing-host'))
-    expect(fetchPostMock).not.toHaveBeenCalled()
-  })
-
-  it('rejects before posting when the destination host is not in the collection', async () => {
-    const job = mountMigrateJob(createVm(), { payload: unknownHostPayload })
-
-    await expect(job.run()).rejects.toThrow(t('job:vm-migrate:missing-host'))
-    expect(fetchPostMock).not.toHaveBeenCalled()
-  })
-
-  it('rejects before posting when the VM cannot be migrated', async () => {
-    const job = mountMigrateJob(createVm({ power_state: VM_POWER_STATE.PAUSED }))
-
-    await expect(job.run()).rejects.toThrow(t('job:vm-migrate:paused'))
-    expect(fetchPostMock).not.toHaveBeenCalled()
-  })
+  itRejectsWithoutRequest(fetchPostMock, [
+    {
+      name: 'rejects before posting when there is no payload',
+      errorMessage: t('job:vm-migrate:missing-host'),
+      run: () => mountMigrateJob(createVm(), { payload: undefined }).run(),
+    },
+    {
+      name: 'rejects before posting when the destination host is not in the collection',
+      errorMessage: t('job:vm-migrate:missing-host'),
+      run: () => mountMigrateJob(createVm(), { payload: unknownHostPayload }).run(),
+    },
+    {
+      name: 'rejects before posting when the VM cannot be migrated',
+      errorMessage: t('job:vm-migrate:paused'),
+      run: () => mountMigrateJob(createVm({ power_state: VM_POWER_STATE.PAUSED })).run(),
+    },
+  ])
 })

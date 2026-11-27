@@ -88,6 +88,25 @@ export function itRejectsWithRequestError(name: string, { request, errorMessage,
   })
 }
 
+type RejectionCase = {
+  name: string
+  // The message the job rejects with
+  errorMessage: string
+  // Runs the job
+  run: () => Promise<unknown>
+}
+
+/**
+ * Registers one test per case where a job rejects with its error message before sending its request (the mocked
+ * `request`), e.g. when it cannot run.
+ */
+export function itRejectsWithoutRequest(request: { mock: { calls: unknown[][] } }, cases: RejectionCase[]) {
+  it.each(cases.map(({ name, ...rest }) => [name, rest] as const))('%s', async (_, { errorMessage, run }) => {
+    await expect(run()).rejects.toThrow(errorMessage)
+    expect(request).not.toHaveBeenCalled()
+  })
+}
+
 type EachResultCase = {
   // What the job runs on, in the test name
   subject: string
