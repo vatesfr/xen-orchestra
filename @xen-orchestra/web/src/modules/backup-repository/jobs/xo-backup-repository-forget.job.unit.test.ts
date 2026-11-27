@@ -79,16 +79,17 @@ describe('validate', () => {
       },
       errorMessage: t('job:backup-repository-forget:used-by-n-backup-jobs', { n: 1 }),
     },
+    {
+      name: 'counts once a backup job using several of the repositories',
+      mountJob: () => {
+        backupJobs.value = [
+          createVmBackupJob({ remotes: { id: { __or: [firstBr.id, secondBr.id] } } }),
+          createMirrorBackupJob({ sourceRemote: firstBr.id }),
+        ]
+
+        return mountForgetJob([firstBr, secondBr])
+      },
+      errorMessage: t('job:backup-repository-forget:used-by-n-backup-jobs', { n: 2 }),
+    },
   ])
-
-  it('counts once a backup job using several of the repositories', () => {
-    backupJobs.value = [
-      createVmBackupJob({ remotes: { id: { __or: [firstBr.id, secondBr.id] } } }),
-      createMirrorBackupJob({ sourceRemote: firstBr.id }),
-    ]
-
-    expect(mountForgetJob([firstBr, secondBr]).errorMessage).toBe(
-      t('job:backup-repository-forget:used-by-n-backup-jobs', { n: 2 })
-    )
-  })
 })
