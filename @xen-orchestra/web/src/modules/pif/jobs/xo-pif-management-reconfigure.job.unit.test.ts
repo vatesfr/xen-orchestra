@@ -5,7 +5,7 @@ import { createHost } from '@/test/create-host.ts'
 import { createNetwork } from '@/test/create-network.ts'
 import { createPif } from '@/test/create-pif.ts'
 import { t } from '@/test/i18n.ts'
-import { itCannotRun, itCanRun, itRejectsWithRequestError, itReportsRunning } from '@/test/job-cases.ts'
+import { itCannotRun, itCanRun, itMonitorsTask, itRejectsWithRequestError, itReportsRunning } from '@/test/job-cases.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { answerPostsWithTask, mockXoTaskUtils, taskUtilsMock } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
@@ -144,14 +144,14 @@ describe('validate', () => {
 })
 
 describe('run', () => {
-  it('posts the PIF to the management reconfigure action of its host and waits for the task', async () => {
-    await mountManagementReconfigureJob(PIF).run()
-
-    const url = `hosts/${PIF.$host}/actions/management_reconfigure`
-
-    expect(post).toHaveBeenCalledWith(url, { pif: PIF.id })
-    expect(monitorTask).toHaveBeenCalledWith(`task-of-${url}`)
-  })
+  itMonitorsTask(post, [
+    {
+      name: 'posts the PIF to the management reconfigure action of its host and waits for the task',
+      url: `hosts/${PIF.$host}/actions/management_reconfigure`,
+      body: { pif: PIF.id },
+      run: () => mountManagementReconfigureJob(PIF).run(),
+    },
+  ])
 
   itRejectsWithRequestError('rejects when the task fails', {
     request: monitorTask,

@@ -6,6 +6,7 @@ import { t } from '@/test/i18n.ts'
 import {
   itCanRun,
   itCannotRun,
+  itMonitorsTask,
   itRejectsWithoutRequest,
   itRejectsWithRequestError,
   itReportsRunning,
@@ -40,16 +41,18 @@ function mountChangeStateJob(plugin: FrontXoPlugin | undefined, loaded: boolean)
 }
 
 describe('run', () => {
-  it.each([
-    { plugin: unloadedPlugin, loaded: true, action: 'load' },
-    { plugin: loadedPlugin, loaded: false, action: 'unload' },
-  ])('runs the $action action, waits for the task and syncs the autoload', async ({ plugin, loaded, action }) => {
-    await mountChangeStateJob(plugin, loaded).run()
-
-    expect(post).toHaveBeenCalledWith(`plugins/transport-email/actions/${action}`)
-    expect(monitorTask).toHaveBeenCalledWith(`task-of-plugins/transport-email/actions/${action}`)
-    expect(patch).toHaveBeenCalledWith('plugins/transport-email', { autoload: loaded })
-  })
+  itMonitorsTask(
+    post,
+    [
+      { plugin: unloadedPlugin, loaded: true, action: 'load' },
+      { plugin: loadedPlugin, loaded: false, action: 'unload' },
+    ].map(({ plugin, loaded, action }) => ({
+      name: `runs the ${action} action, waits for the task and syncs the autoload`,
+      url: `plugins/transport-email/actions/${action}`,
+      run: () => mountChangeStateJob(plugin, loaded).run(),
+      expectAfter: () => expect(patch).toHaveBeenCalledWith('plugins/transport-email', { autoload: loaded }),
+    }))
+  )
 
   it('succeeds when only the autoload update fails', async () => {
     silenceConsoleError()

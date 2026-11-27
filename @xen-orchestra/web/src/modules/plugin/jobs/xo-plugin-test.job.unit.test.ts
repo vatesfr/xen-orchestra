@@ -3,7 +3,7 @@ import type { FrontXoPlugin } from '@/modules/plugin/remote-resources/use-xo-plu
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createPlugin } from '@/test/create-plugin.ts'
 import { t } from '@/test/i18n.ts'
-import { itCanRun, itCannotRun, itRejectsWithRequestError, itReportsRunning } from '@/test/job-cases.ts'
+import { itCanRun, itCannotRun, itMonitorsTask, itRejectsWithRequestError, itReportsRunning } from '@/test/job-cases.ts'
 import { answerPostsWithTask, taskUtilsMock, mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -28,14 +28,14 @@ function mountTestJob(plugin: FrontXoPlugin | undefined, data?: unknown) {
 }
 
 describe('run', () => {
-  it('tests the plugin with the data and waits for the task', async () => {
-    await mountTestJob(testablePlugin, { to: 'admin@example.org' }).run()
-
-    expect(post).toHaveBeenCalledWith('plugins/transport-email/actions/test', {
-      data: { to: 'admin@example.org' },
-    })
-    expect(monitorTask).toHaveBeenCalledWith('task-of-plugins/transport-email/actions/test')
-  })
+  itMonitorsTask(post, [
+    {
+      name: 'tests the plugin with the data and waits for the task',
+      url: 'plugins/transport-email/actions/test',
+      body: { data: { to: 'admin@example.org' } },
+      run: () => mountTestJob(testablePlugin, { to: 'admin@example.org' }).run(),
+    },
+  ])
 
   itRejectsWithRequestError('fails when the test task fails', {
     request: monitorTask,

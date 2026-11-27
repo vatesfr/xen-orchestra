@@ -148,11 +148,43 @@ export function itReportsEachResult({
   })
 }
 
+type MockedPost = Parameters<typeof answerPostsWithTask>[0] & { mock: { calls: unknown[][] } }
+
+// Each post sent once, in order, and the task `answerPostsWithTask` answered it with monitored
+function expectTaskPerPost(post: MockedPost, calls: [url: string, ...body: unknown[]][]) {
+  expect(post.mock.calls).toEqual(calls)
+  expect(taskUtilsMock.monitorTask.mock.calls).toEqual(calls.map(([url]) => [`task-of-${url}`]))
+}
+
+type TaskCase = {
+  name: string
+  // The URL the job posts to, and the body it posts, if any
+  url: string
+  body?: unknown
+  // Runs the job
+  run: () => Promise<unknown>
+  // More expectations once the job has run
+  expectAfter?: () => void
+}
+
+/**
+ * Registers one test per case where a job posts one request and waits for its task (the mocked `monitorTask` of
+ * `mock-xo-task-utils.ts`). The test file makes `post` answer with a task (`answerPostsWithTask`).
+ */
+export function itMonitorsTask(post: MockedPost, cases: TaskCase[]) {
+  it.each(cases.map(({ name, ...rest }) => [name, rest] as const))('%s', async (_, { url, body, run, expectAfter }) => {
+    await run()
+
+    expectTaskPerPost(post, [body === undefined ? [url] : [url, body]])
+    expectAfter?.()
+  })
+}
+
 type TaskPerTargetCase = Omit<EachResultCase, 'request'> & {
   // What the job does to every target, the name of the test of its requests
   name: string
   // The mocked `fetchPost`, made to answer with a task (`answerPostsWithTask`) before each test
-  post: Parameters<typeof answerPostsWithTask>[0] & { mock: { calls: unknown[][] } }
+  post: MockedPost
   // The two targets `run` runs the job on, and the action posted on each, at `<collection>/<id>/actions/<action>`
   targets: [{ id: string }, { id: string }]
   collection: string
@@ -173,8 +205,10 @@ export function itMonitorsTaskPerTarget({ name, post, targets, collection, actio
   it(name, async () => {
     await eachResult.run()
 
-    expect(post.mock.calls).toEqual(urls.map(url => [url]))
-    expect(taskUtilsMock.monitorTask.mock.calls).toEqual(urls.map(url => [`task-of-${url}`]))
+    expectTaskPerPost(
+      post,
+      urls.map(url => [url])
+    )
   })
 
   itReportsEachResult({ ...eachResult, request: taskUtilsMock.monitorTask })

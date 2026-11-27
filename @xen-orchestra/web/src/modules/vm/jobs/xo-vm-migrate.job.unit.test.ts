@@ -9,7 +9,13 @@ import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createHost } from '@/test/create-host.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { t } from '@/test/i18n.ts'
-import { itCanRun, itCannotRun, itRejectsWithoutRequest, itRejectsWithRequestError } from '@/test/job-cases.ts'
+import {
+  itCanRun,
+  itCannotRun,
+  itMonitorsTask,
+  itRejectsWithoutRequest,
+  itRejectsWithRequestError,
+} from '@/test/job-cases.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { answerPostsWithTask, taskUtilsMock, mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
@@ -182,15 +188,16 @@ describe('validate', () => {
 })
 
 describe('run', () => {
-  it('posts the payload to the migrate action and waits for the task', async () => {
-    const vm = createVm()
-    const job = mountMigrateJob(vm)
+  const migratedVm = createVm()
 
-    await job.run()
-
-    expect(fetchPostMock).toHaveBeenCalledWith(`vms/${vm.id}/actions/migrate`, payload)
-    expect(monitorTaskMock).toHaveBeenCalledWith(`task-of-vms/${vm.id}/actions/migrate`)
-  })
+  itMonitorsTask(fetchPostMock, [
+    {
+      name: 'posts the payload to the migrate action and waits for the task',
+      url: `vms/${migratedVm.id}/actions/migrate`,
+      body: payload,
+      run: () => mountMigrateJob(migratedVm).run(),
+    },
+  ])
 
   itRejectsWithRequestError('rejects when the task fails', {
     request: monitorTaskMock,
