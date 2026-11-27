@@ -9,7 +9,12 @@ import {
   rankTrafficRules,
 } from '@/modules/traffic-rules/utils/xo-traffic-rule.util.ts'
 import type { FrontXoVif } from '@/modules/vif/remote-resources/use-xo-vif-collection.ts'
-import { createTrafficRule, getTrafficRuleIds } from '@/test/create-traffic-rule.ts'
+import {
+  createTrafficRule,
+  createTrafficRulesTakingEveryPriority,
+  createTrafficRulesWithPriorities,
+  getTrafficRuleIds,
+} from '@/test/create-traffic-rule.ts'
 
 const EN_SUFFIXES = 'one:st, two:nd, few:rd, other:th'
 const FR_SUFFIXES = 'one:re, other:e'
@@ -215,28 +220,39 @@ describe('getTrafficRulePriorityUpdates', () => {
     expect(updates?.[0].priority).not.toBe(250)
   })
 
-  // `priorities`: the rules of the network, in their new order
+  // `priorities`: the rules of the network; `order`: their new order, as indexes; `forbidden`: the priorities no
+  // update may give
   it.each([
-    {
-      name: 'never gives the default priority while a rule of the network has none',
-      priorities: [32770, 40000, 32767, undefined],
-      forbidden: 32768,
-    },
-    { name: 'never gives the priority 0, which XAPI reserves', priorities: [3, 10, 20], forbidden: 0 },
-  ])('$name', ({ priorities, forbidden }) => {
-    const rules = priorities.map((priority, index) => createTrafficRule({ id: `rule-${index}`, priority }))
+    [
+      'never gives a priority a rule of the network already has',
+      [400, 300, 200, 100],
+      [1, 3, 0, 2],
+      [400, 300, 200, 100],
+    ],
+    [
+      'never gives the default priority while a rule of the network has none',
+      [32770, 40000, 32767, undefined],
+      [0, 1, 2, 3],
+      [32768],
+    ],
+    ['never gives the priority 0, which XAPI reserves', [3, 10, 20], [0, 1, 2], [0]],
+  ])('%s', (_, priorities, order, forbidden) => {
+    const rules = createTrafficRulesWithPriorities(priorities)
 
-    const updates = getTrafficRulePriorityUpdates(rules, rules)
+    const newPriorities = getTrafficRulePriorityUpdates(
+      order.map(index => rules[index]),
+      rules
+    )?.map(update => update.priority)
 
-    expect(updates?.map(update => update.priority)).not.toContain(forbidden)
+    forbidden.forEach(priority => expect(newPriorities).not.toContain(priority))
   })
 
   // `order`: the new order of the first and second rules, as their indexes
   it.each([
-    { name: 'gives a priority to the rules that have none', priorities: [undefined, undefined], order: [0, 1] },
-    { name: 'renumbers all the rules when there is no room between the kept ones', priorities: [1, 0], order: [1, 0] },
-  ])('$name', ({ priorities, order }) => {
-    const rules = priorities.map((priority, index) => createTrafficRule({ id: ['first', 'second'][index], priority }))
+    ['gives a priority to the rules that have none', [undefined, undefined], [0, 1]],
+    ['renumbers all the rules when there is no room between the kept ones', [1, 0], [1, 0]],
+  ])('%s', (_, priorities, order) => {
+    const rules = createTrafficRulesWithPriorities(priorities)
     const orderedRules = order.map(index => rules[index])
 
     const updates = getTrafficRulePriorityUpdates(orderedRules, rules)
@@ -246,9 +262,7 @@ describe('getTrafficRulePriorityUpdates', () => {
   })
 
   it('returns undefined when the network has no free priority left', () => {
-    const networkRules = Array.from({ length: 65536 }, (_, priority) =>
-      createTrafficRule({ id: `rule-${priority}`, priority })
-    )
+    const networkRules = createTrafficRulesTakingEveryPriority()
 
     expect(getTrafficRulePriorityUpdates([networkRules[0], networkRules[1]], networkRules)).toBeUndefined()
   })
