@@ -3,7 +3,7 @@ import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createBr, createTwoBrs } from '@/test/create-br.ts'
 import { t } from '@/test/i18n.ts'
-import { itCannotRun, itMonitorsTaskPerTarget } from '@/test/job-cases.ts'
+import { itCanRun, itCannotRun, itMonitorsTaskPerTarget } from '@/test/job-cases.ts'
 import { taskUtilsMock, mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -43,9 +43,7 @@ describe('run', () => {
 })
 
 describe('validate', () => {
-  it('can run with enabled repositories', () => {
-    expect(mountBenchmarkJob([firstBr, secondBr]).canRun).toBe(true)
-  })
+  itCanRun([{ name: 'can run with enabled repositories', mountJob: () => mountBenchmarkJob([firstBr, secondBr]) }])
 
   itCannotRun([
     {

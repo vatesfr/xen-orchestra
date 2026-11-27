@@ -2,7 +2,7 @@ import { useXoBackupRepositoryChangeStateJob } from '@/modules/backup-repository
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import { createTwoBrs } from '@/test/create-br.ts'
 import { t } from '@/test/i18n.ts'
-import { itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
+import { itCanRun, itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
 import { backupRepositoryPatchMock } from '@/test/mock-backup-repository-patch.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 
@@ -55,9 +55,7 @@ describe('run', () => {
 })
 
 describe('validate', () => {
-  it('can run with repositories', () => {
-    expect(mountChangeStateJob([firstBr], true).canRun).toBe(true)
-  })
+  itCanRun([{ name: 'can run with repositories', mountJob: () => mountChangeStateJob([firstBr], true) }])
 
   itCannotRun([
     {

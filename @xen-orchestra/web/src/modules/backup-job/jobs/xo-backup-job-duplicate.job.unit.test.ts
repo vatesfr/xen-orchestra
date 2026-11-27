@@ -5,7 +5,7 @@ import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createVmBackupJob } from '@/test/create-backup-job.ts'
 import { createSchedule } from '@/test/create-schedule.ts'
 import { t } from '@/test/i18n.ts'
-import { itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
+import { itCanRun, itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
 import { scheduleCollectionMock, mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -60,9 +60,7 @@ describe('run', () => {
 })
 
 describe('validate', () => {
-  it('can run with backup jobs', () => {
-    expect(mountDuplicateJob([backupJob]).canRun).toBe(true)
-  })
+  itCanRun([{ name: 'can run with backup jobs', mountJob: () => mountDuplicateJob([backupJob]) }])
 
   itCannotRun([
     {

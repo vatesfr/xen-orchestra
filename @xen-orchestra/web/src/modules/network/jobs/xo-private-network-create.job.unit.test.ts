@@ -5,7 +5,7 @@ import {
 import type { FrontXoPif } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import { createPool, OTHER_POOL_ID } from '@/test/create-pool.ts'
 import { hasRequested } from '@/test/fetch-requests.ts'
-import { itReportsRunning } from '@/test/job-cases.ts'
+import { itCanRun, itCannotRun, itReportsRunning } from '@/test/job-cases.ts'
 import { mockXoTaskUtils, taskUtilsMock } from '@/test/mock-xo-task-utils.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { stubFetchResponse } from '@/test/stub-fetch-response.ts'
@@ -67,9 +67,7 @@ describe('run', () => {
 })
 
 describe('errorMessage', () => {
-  it('can run with a complete payload', () => {
-    expect(mountCreateJob([createPayload()]).canRun).toBe(true)
-  })
+  itCanRun([{ name: 'can run with a complete payload', mountJob: () => mountCreateJob([createPayload()]) }])
 
   itReportsRunning([
     {
@@ -79,38 +77,31 @@ describe('errorMessage', () => {
     },
   ])
 
-  it('reports a missing payload', () => {
-    const job = mountCreateJob([])
-
-    expect(job.canRun).toBe(false)
-    expect(job.errorMessage).toBe(job.t('job:arg:missing-payload'))
-  })
-
-  it('reports a payload without pool', () => {
-    const job = mountCreateJob([createPayload({ poolIds: [], pifIds: [] })])
-
-    expect(job.canRun).toBe(false)
-    expect(job.errorMessage).toBe(job.t('job:arg:pool-id-required'))
-  })
-
-  it('reports a pool without PIF', () => {
-    const job = mountCreateJob([createPayload({ pifIds: ['pif-1'] as FrontXoPif['id'][] })])
-
-    expect(job.canRun).toBe(false)
-    expect(job.errorMessage).toBe(job.t('job:arg:pif-per-pool-required'))
-  })
-
-  it('reports a missing name', () => {
-    const job = mountCreateJob([createPayload({ name: '' })])
-
-    expect(job.canRun).toBe(false)
-    expect(job.errorMessage).toBe(job.t('job:arg:name-required'))
-  })
-
-  it('reports a missing encapsulation', () => {
-    const job = mountCreateJob([createPayload({ encapsulation: undefined })])
-
-    expect(job.canRun).toBe(false)
-    expect(job.errorMessage).toBe(job.t('job:arg:encapsulation-required'))
-  })
+  itCannotRun(
+    (
+      [
+        { case: 'a missing payload', payloads: [], key: 'job:arg:missing-payload' },
+        {
+          case: 'a payload without pool',
+          payloads: [createPayload({ poolIds: [], pifIds: [] })],
+          key: 'job:arg:pool-id-required',
+        },
+        {
+          case: 'a pool without PIF',
+          payloads: [createPayload({ pifIds: ['pif-1'] as FrontXoPif['id'][] })],
+          key: 'job:arg:pif-per-pool-required',
+        },
+        { case: 'a missing name', payloads: [createPayload({ name: '' })], key: 'job:arg:name-required' },
+        {
+          case: 'a missing encapsulation',
+          payloads: [createPayload({ encapsulation: undefined })],
+          key: 'job:arg:encapsulation-required',
+        },
+      ] as const
+    ).map(({ case: name, payloads, key }) => ({
+      name: `reports ${name}`,
+      mountJob: () => mountCreateJob([...payloads]),
+      errorMessage: (job: ReturnType<typeof mountCreateJob>) => job.t(key),
+    }))
+  )
 })

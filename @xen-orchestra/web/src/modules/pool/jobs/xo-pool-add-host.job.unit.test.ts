@@ -4,7 +4,7 @@ import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-co
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { t } from '@/test/i18n.ts'
-import { itReportsRunning } from '@/test/job-cases.ts'
+import { itCanRun, itCannotRun, itReportsRunning } from '@/test/job-cases.ts'
 import { mockXoTaskUtils, taskUtilsMock } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -55,23 +55,18 @@ describe('run', () => {
 })
 
 describe('validate', () => {
-  it('can run with a payload', () => {
-    expect(mountAddHostJob(POOL, PAYLOAD).canRun).toBe(true)
-  })
+  itCanRun([
+    { name: 'can run with a payload', mountJob: () => mountAddHostJob(POOL, PAYLOAD) },
+    { name: 'can run before the drawer is confirmed', mountJob: () => mountAddHostJob(POOL, undefined) },
+  ])
 
-  it('can run before the drawer is confirmed', () => {
-    const job = mountAddHostJob(POOL, undefined)
-
-    expect(job.canRun).toBe(true)
-    expect(job.errorMessage).toBeUndefined()
-  })
-
-  it('cannot run without pool', () => {
-    const job = mountAddHostJob(undefined, PAYLOAD)
-
-    expect(job.canRun).toBe(false)
-    expect(job.errorMessage).toBe(t('job:arg:pool-id-required'))
-  })
+  itCannotRun([
+    {
+      name: 'cannot run without pool',
+      mountJob: () => mountAddHostJob(undefined, PAYLOAD),
+      errorMessage: t('job:arg:pool-id-required'),
+    },
+  ])
 
   itReportsRunning([
     {

@@ -7,7 +7,7 @@ import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createTwoBrs } from '@/test/create-br.ts'
 import { t } from '@/test/i18n.ts'
-import { itCannotRun, itMonitorsTaskPerTarget } from '@/test/job-cases.ts'
+import { itCanRun, itCannotRun, itMonitorsTaskPerTarget } from '@/test/job-cases.ts'
 import { taskUtilsMock, mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockModule, mockedExport } from '@/test/spy-on-module.ts'
@@ -56,11 +56,16 @@ describe('run', () => {
 })
 
 describe('validate', () => {
-  it('can run with repositories used by no backup job', () => {
-    backupJobs.value = [createBackupJob({ remotes: { id: 'backup-repository-456' } })]
+  itCanRun([
+    {
+      name: 'can run with repositories used by no backup job',
+      mountJob: () => {
+        backupJobs.value = [createBackupJob({ remotes: { id: 'backup-repository-456' } })]
 
-    expect(mountForgetJob([firstBr]).canRun).toBe(true)
-  })
+        return mountForgetJob([firstBr])
+      },
+    },
+  ])
 
   itCannotRun([
     {

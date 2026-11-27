@@ -3,7 +3,7 @@ import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collecti
 import { fetchDelete, fetchPut } from '@/shared/utils/fetch.util.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { t } from '@/test/i18n.ts'
-import { itReportsRunning } from '@/test/job-cases.ts'
+import { itCanRun, itCannotRun, itReportsRunning } from '@/test/job-cases.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -62,33 +62,26 @@ describe('run', () => {
 })
 
 describe('validate', () => {
-  it('can run with tag changes', () => {
-    const job = mountEditTagsJob(vm, { added: ['db'], removed: ['web'] })
+  itCanRun([
+    { name: 'can run with tag changes', mountJob: () => mountEditTagsJob(vm, { added: ['db'], removed: ['web'] }) },
+    {
+      name: 'can remove a whitespace-only tag set from elsewhere',
+      mountJob: () => mountEditTagsJob(vm, { added: [], removed: ['   '] }),
+    },
+  ])
 
-    expect(job.canRun).toBe(true)
-    expect(job.errorMessage).toBeUndefined()
-  })
-
-  it('cannot run without changes', () => {
-    const job = mountEditTagsJob(vm, undefined)
-
-    expect(job.canRun).toBe(false)
-    expect(job.errorMessage).toBe(t('job:arg:missing-payload'))
-  })
-
-  it('cannot run with an empty tag', () => {
-    const job = mountEditTagsJob(vm, { added: ['db', ''], removed: [] })
-
-    expect(job.canRun).toBe(false)
-    expect(job.errorMessage).toBe(t('job:vm-edit-tags:missing-tag'))
-  })
-
-  it('can remove a whitespace-only tag set from elsewhere', () => {
-    const job = mountEditTagsJob(vm, { added: [], removed: ['   '] })
-
-    expect(job.canRun).toBe(true)
-    expect(job.errorMessage).toBeUndefined()
-  })
+  itCannotRun([
+    {
+      name: 'cannot run without changes',
+      mountJob: () => mountEditTagsJob(vm, undefined),
+      errorMessage: t('job:arg:missing-payload'),
+    },
+    {
+      name: 'cannot run with an empty tag',
+      mountJob: () => mountEditTagsJob(vm, { added: ['db', ''], removed: [] }),
+      errorMessage: t('job:vm-edit-tags:missing-tag'),
+    },
+  ])
 
   itReportsRunning([
     {

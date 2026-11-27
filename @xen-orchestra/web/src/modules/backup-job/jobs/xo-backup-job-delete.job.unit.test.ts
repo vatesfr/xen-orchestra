@@ -3,7 +3,7 @@ import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/
 import { fetchDelete } from '@/shared/utils/fetch.util.ts'
 import { createVmBackupJob } from '@/test/create-backup-job.ts'
 import { t } from '@/test/i18n.ts'
-import { itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
+import { itCanRun, itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 
@@ -37,9 +37,7 @@ describe('run', () => {
 })
 
 describe('validate', () => {
-  it('can run with backup jobs', () => {
-    expect(mountDeleteJob([firstBackupJob]).canRun).toBe(true)
-  })
+  itCanRun([{ name: 'can run with backup jobs', mountJob: () => mountDeleteJob([firstBackupJob]) }])
 
   itCannotRun([
     {

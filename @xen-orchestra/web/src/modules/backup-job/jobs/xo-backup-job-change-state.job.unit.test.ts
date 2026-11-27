@@ -2,7 +2,7 @@ import { useXoBackupJobChangeStateJob } from '@/modules/backup-job/jobs/xo-backu
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import { fetchPatch } from '@/shared/utils/fetch.util.ts'
 import { t } from '@/test/i18n.ts'
-import { itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
+import { itCanRun, itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
 import { scheduleCollectionMock, mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { seedBackupJobWithSchedules } from '@/test/seed-backup-job-schedules.ts'
@@ -48,9 +48,12 @@ describe('run', () => {
 })
 
 describe('validate', () => {
-  it('can change the state of backup jobs with a single schedule', () => {
-    expect(mountChangeStateJob([seedBackupJobWithSchedules('backup-job-1')], false).canRun).toBe(true)
-  })
+  itCanRun([
+    {
+      name: 'can change the state of backup jobs with a single schedule',
+      mountJob: () => mountChangeStateJob([seedBackupJobWithSchedules('backup-job-1')], false),
+    },
+  ])
 
   itCannotRun([
     {

@@ -6,7 +6,7 @@ import type { EditBackupRepositoryPayload } from '@/modules/backup-repository/jo
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import { createTwoBrs } from '@/test/create-br.ts'
 import { t } from '@/test/i18n.ts'
-import { itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
+import { itCanRun, itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
 import { backupRepositoryPatchMock } from '@/test/mock-backup-repository-patch.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 
@@ -66,9 +66,9 @@ describe('run', () => {
 
 describe('validate', () => {
   // The payloads only exist once the drawer is confirmed
-  it('can run with repositories, before the payloads exist', () => {
-    expect(mountBulkEditJob([firstBr]).canRun).toBe(true)
-  })
+  itCanRun([
+    { name: 'can run with repositories, before the payloads exist', mountJob: () => mountBulkEditJob([firstBr]) },
+  ])
 
   itCannotRun([
     {
