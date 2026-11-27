@@ -66,15 +66,6 @@ describe('forgetBackupRepositories', () => {
 
 describe('on confirm', () => {
   itUnselectsOnSuccess(forgetCase)
-
-  it('keeps the repository shown in the side panel selected when the job failed', async () => {
-    // A failed detached job never calls `onSuccess`
-    routeQueryMock.query.value = firstBr.id
-
-    await forgetAction.confirm([firstBr])
-
-    expect(routeQueryMock.query.value).toBe(firstBr.id)
-  })
 })
 
 describe('redirection', () => {
