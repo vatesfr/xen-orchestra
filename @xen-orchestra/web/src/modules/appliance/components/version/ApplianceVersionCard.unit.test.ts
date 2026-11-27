@@ -11,7 +11,7 @@ import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import VtsStateHeroIllustration from '@core/components/state-hero/VtsStateHeroIllustration.vue'
-import { formatDateTime } from '@core/utils/time.util.ts'
+import { formatDate, formatDateTime, formatTime } from '@core/utils/time.util.ts'
 import { findAccentedInfos, findAccentedTags } from '@core-test/find-accented-labels.ts'
 import { findLinks } from '@core-test/find-links.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
@@ -19,6 +19,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 type VersionCardProps = {
   channel: string
   checking: boolean
+  lastCheckedAt?: number
   hasUpdates: boolean
   registered: boolean
   currentVersion?: string
@@ -92,6 +93,21 @@ describe('description', () => {
 
   it('tells the channel is being checked', () => {
     expect(findDescription(mountCard({ checking: true }))).toBe(t('appliance:channel-checking', { channel: 'stable' }))
+  })
+
+  it('shows the date of the last check, in monospace', () => {
+    const lastCheckedAt = Date.UTC(2026, 11, 1, 9, 30)
+    const date = `${formatDate(lastCheckedAt)} ${formatTime(lastCheckedAt)}`
+    const wrapper = mountCard({ lastCheckedAt })
+
+    expect(findDescription(wrapper)).toBe(t('appliance:channel-last-check', { channel: 'stable', date }))
+    expect(wrapper.get('.ui-card-title .description code').text()).toBe(date)
+  })
+
+  it('tells the channel is being checked, even after a previous check', () => {
+    expect(findDescription(mountCard({ checking: true, lastCheckedAt: Date.UTC(2026, 11, 1, 9, 30) }))).toBe(
+      t('appliance:channel-checking', { channel: 'stable' })
+    )
   })
 })
 

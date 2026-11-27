@@ -7,11 +7,12 @@ export const useXoaUpdateChannel = defineRemoteResource({
   cacheExpirationMs: false,
   pollingIntervalMs: false,
   initialData: () => undefined as { channel?: string } | undefined,
-  state: data => {
+  state: (data, context) => {
     const channel = computed(() => data.value?.channel)
 
     return {
       channel,
+      reloadChannel: context.forceReload,
     }
   },
 })
