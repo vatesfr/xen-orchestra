@@ -19,8 +19,8 @@ function mountChannelLabel() {
 }
 
 describe('channelLabel', () => {
-  it('is the channel of the updates', () => {
-    expect(mountChannelLabel().channelLabel).toBe('stable')
+  it('is the label of the channel of the updates', () => {
+    expect(mountChannelLabel().channelLabel).toBe(t('appliance:channel-stable'))
   })
 
   it('is unknown while the channel is not known', () => {
@@ -34,6 +34,12 @@ describe('channelLabel', () => {
 
     channel.value = 'latest'
 
-    expect(composable.channelLabel).toBe('latest')
+    expect(composable.channelLabel).toBe(t('appliance:channel-latest'))
+  })
+
+  it('is the channel name for a custom channel', () => {
+    channel.value = 'fix-1234'
+
+    expect(mountChannelLabel().channelLabel).toBe('fix-1234')
   })
 })

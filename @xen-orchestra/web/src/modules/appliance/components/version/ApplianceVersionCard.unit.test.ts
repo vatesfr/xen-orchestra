@@ -21,7 +21,9 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 
 type VersionCardProps = {
   channel: string
+  changelogUrl: string
   checking: boolean
+  lastCheckedAt?: number
   hasUpdates: boolean
   packages: AppliancePackage[]
   registered: boolean
@@ -33,8 +35,11 @@ type VersionCardProps = {
 
 const PACKAGES: AppliancePackage[] = [{ name: 'xo-server', installedVersion: '5.100.0', availableVersion: '5.101.0' }]
 
+const CHANGELOG_URL = `${XO_LINKS.CHANGELOG}#stable`
+
 const UPDATE_AVAILABLE: VersionCardProps = {
   channel: 'stable',
+  changelogUrl: CHANGELOG_URL,
   checking: false,
   hasUpdates: true,
   packages: PACKAGES,
@@ -107,6 +112,27 @@ describe('description', () => {
       t('appliance:channel', { channel: 'stable' }),
       t('appliance:checking-now'),
     ])
+  })
+
+  it('shows the date of the last check, in monospace', () => {
+    const lastCheckedAt = Date.UTC(2026, 11, 1, 9, 30)
+    const date = formatDateTime(lastCheckedAt)
+    const wrapper = mountCard({ lastCheckedAt })
+
+    expect(findParts(wrapper, '.ui-card-title .description .vts-inline-parts')).toEqual([
+      t('appliance:channel', { channel: 'stable' }),
+      t('appliance:last-check', { date }),
+    ])
+    expect(wrapper.get('.ui-card-title .description code').text()).toBe(date)
+  })
+
+  it('tells the channel is being checked, even after a previous check', () => {
+    expect(
+      findParts(
+        mountCard({ checking: true, lastCheckedAt: Date.UTC(2026, 11, 1, 9, 30) }),
+        '.ui-card-title .description .vts-inline-parts'
+      )
+    ).toEqual([t('appliance:channel', { channel: 'stable' }), t('appliance:checking-now')])
   })
 })
 
@@ -249,7 +275,7 @@ describe('when up to date', () => {
 
   it('links to what is new in the installed version', () => {
     expect(findLinks(mountCard({ hasUpdates: false }))).toEqual([
-      [t('appliance:whats-new-in', { version: '5.100.0' }), XO_LINKS.CHANGELOG],
+      [t('appliance:whats-new-in', { version: '5.100.0' }), CHANGELOG_URL],
     ])
   })
 
@@ -294,7 +320,7 @@ describe('when an update is available', () => {
   it('links to what is new', () => {
     expect(findLinks(mountCard())).toEqual([
       [t('appliance:blog-post'), XO_LINKS.BLOG],
-      [t('appliance:changelog'), XO_LINKS.CHANGELOG],
+      [t('appliance:changelog'), CHANGELOG_URL],
     ])
   })
 

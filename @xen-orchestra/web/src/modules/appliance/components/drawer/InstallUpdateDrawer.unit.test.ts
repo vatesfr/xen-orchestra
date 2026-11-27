@@ -12,6 +12,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 
 type InstallUpdateDrawerProps = {
   channel: string
+  changelogUrl: string
   pendingTaskCount: number
   isPendingTaskCountKnown: boolean
   currentVersion?: string
@@ -19,8 +20,11 @@ type InstallUpdateDrawerProps = {
   snapshotErrorMessage?: string
 }
 
+const CHANGELOG_URL = `${XO_LINKS.CHANGELOG}#stable`
+
 const DEFAULT_PROPS: InstallUpdateDrawerProps = {
   channel: 'stable',
+  changelogUrl: CHANGELOG_URL,
   pendingTaskCount: 0,
   isPendingTaskCountKnown: true,
   currentVersion: '5.100.0',
@@ -98,9 +102,7 @@ describe('summary', () => {
   })
 
   it('links to what is new in the next version', () => {
-    expect(findLinks(mountDrawer())).toEqual([
-      [t('appliance:whats-new-in', { version: '5.101.0' }), XO_LINKS.CHANGELOG],
-    ])
+    expect(findLinks(mountDrawer())).toEqual([[t('appliance:whats-new-in', { version: '5.101.0' }), CHANGELOG_URL]])
   })
 
   it('offers no link while the next version is unknown', () => {
