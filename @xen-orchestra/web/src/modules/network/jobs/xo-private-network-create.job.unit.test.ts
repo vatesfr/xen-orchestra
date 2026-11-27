@@ -5,7 +5,7 @@ import {
 import type { FrontXoPif } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import { createPool, OTHER_POOL_ID } from '@/test/create-pool.ts'
 import { hasRequested } from '@/test/fetch-requests.ts'
-import { expectJobRunning } from '@/test/job-running.ts'
+import { itReportsRunning } from '@/test/job-cases.ts'
 import { mockXoTaskUtils, taskUtilsMock } from '@/test/mock-xo-task-utils.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { stubFetchResponse } from '@/test/stub-fetch-response.ts'
@@ -71,11 +71,13 @@ describe('errorMessage', () => {
     expect(mountCreateJob([createPayload()]).canRun).toBe(true)
   })
 
-  it('reports a creation in progress', () => {
-    const job = mountCreateJob([createPayload()])
-
-    expectJobRunning(job, job.t('job:create:in-progress'))
-  })
+  itReportsRunning([
+    {
+      name: 'reports a creation in progress',
+      mountJob: () => mountCreateJob([createPayload()]),
+      errorMessage: job => job.t('job:create:in-progress'),
+    },
+  ])
 
   it('reports a missing payload', () => {
     const job = mountCreateJob([])

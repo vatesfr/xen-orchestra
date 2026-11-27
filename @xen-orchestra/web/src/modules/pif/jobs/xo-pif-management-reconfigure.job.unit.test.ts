@@ -5,8 +5,7 @@ import { createHost } from '@/test/create-host.ts'
 import { createNetwork } from '@/test/create-network.ts'
 import { createPif } from '@/test/create-pif.ts'
 import { t } from '@/test/i18n.ts'
-import { itCannotRun, itCanRun, itRejectsWithRequestError } from '@/test/job-cases.ts'
-import { expectJobRunning } from '@/test/job-running.ts'
+import { itCannotRun, itCanRun, itRejectsWithRequestError, itReportsRunning } from '@/test/job-cases.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { answerPostsWithTask, mockXoTaskUtils, taskUtilsMock } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
@@ -134,11 +133,14 @@ describe('validate', () => {
     },
   ])
 
-  it('cannot run while the management interface is being reconfigured', () => {
-    monitorTask.mockReturnValue(new Promise(() => {}))
-
-    expectJobRunning(mountManagementReconfigureJob(PIF), t('job:pif-management-reconfigure:in-progress'))
-  })
+  itReportsRunning([
+    {
+      name: 'cannot run while the management interface is being reconfigured',
+      request: monitorTask,
+      mountJob: () => mountManagementReconfigureJob(PIF),
+      errorMessage: t('job:pif-management-reconfigure:in-progress'),
+    },
+  ])
 })
 
 describe('run', () => {

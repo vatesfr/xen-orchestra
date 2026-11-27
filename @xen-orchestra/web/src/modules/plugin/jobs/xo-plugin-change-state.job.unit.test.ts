@@ -3,8 +3,7 @@ import type { FrontXoPlugin } from '@/modules/plugin/remote-resources/use-xo-plu
 import { fetchPatch, fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createPlugin } from '@/test/create-plugin.ts'
 import { t } from '@/test/i18n.ts'
-import { itCanRun, itCannotRun, itRejectsWithRequestError } from '@/test/job-cases.ts'
-import { expectJobRunning } from '@/test/job-running.ts'
+import { itCanRun, itCannotRun, itRejectsWithRequestError, itReportsRunning } from '@/test/job-cases.ts'
 import { answerPostsWithTask, taskUtilsMock, mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
@@ -115,13 +114,17 @@ describe('validate', () => {
     }))
   )
 
-  it.each([
-    { plugin: unloadedPlugin, loaded: true, key: 'job:plugin-change-state:load-in-progress' },
-    { plugin: loadedPlugin, loaded: false, key: 'job:plugin-change-state:unload-in-progress' },
-  ] as const)('cannot run while it runs, with the $key message', ({ plugin, loaded, key }) => {
-    post.mockReturnValue(new Promise(() => {}))
-    const job = mountChangeStateJob(plugin, loaded)
-
-    expectJobRunning(job, t(key))
-  })
+  itReportsRunning(
+    (
+      [
+        { plugin: unloadedPlugin, loaded: true, key: 'job:plugin-change-state:load-in-progress' },
+        { plugin: loadedPlugin, loaded: false, key: 'job:plugin-change-state:unload-in-progress' },
+      ] as const
+    ).map(({ plugin, loaded, key }) => ({
+      name: `cannot run while it runs, with the ${key} message`,
+      request: post,
+      mountJob: () => mountChangeStateJob(plugin, loaded),
+      errorMessage: t(key),
+    }))
+  )
 })

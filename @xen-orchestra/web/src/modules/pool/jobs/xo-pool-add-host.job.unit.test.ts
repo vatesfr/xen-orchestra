@@ -4,7 +4,7 @@ import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-co
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { t } from '@/test/i18n.ts'
-import { expectJobRunning } from '@/test/job-running.ts'
+import { itReportsRunning } from '@/test/job-cases.ts'
 import { mockXoTaskUtils, taskUtilsMock } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -73,10 +73,12 @@ describe('validate', () => {
     expect(job.errorMessage).toBe(t('job:arg:pool-id-required'))
   })
 
-  it('cannot run while a host is being added to the pool', () => {
-    monitorTask.mockReturnValue(new Promise(() => {}))
-    const job = mountAddHostJob(POOL, PAYLOAD)
-
-    expectJobRunning(job, t('job:pool-add-host:in-progress'))
-  })
+  itReportsRunning([
+    {
+      name: 'cannot run while a host is being added to the pool',
+      request: monitorTask,
+      mountJob: () => mountAddHostJob(POOL, PAYLOAD),
+      errorMessage: t('job:pool-add-host:in-progress'),
+    },
+  ])
 })

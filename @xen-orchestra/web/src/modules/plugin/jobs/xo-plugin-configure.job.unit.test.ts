@@ -3,8 +3,7 @@ import type { FrontXoPlugin } from '@/modules/plugin/remote-resources/use-xo-plu
 import { fetchPut } from '@/shared/utils/fetch.util.ts'
 import { createPlugin } from '@/test/create-plugin.ts'
 import { t } from '@/test/i18n.ts'
-import { itCanRun, itCannotRun, itRejectsWithRequestError } from '@/test/job-cases.ts'
-import { expectJobRunning } from '@/test/job-running.ts'
+import { itCanRun, itCannotRun, itRejectsWithRequestError, itReportsRunning } from '@/test/job-cases.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 
@@ -58,10 +57,12 @@ describe('validate', () => {
     },
   ])
 
-  it('cannot run while the configuration is being saved', () => {
-    put.mockReturnValue(new Promise(() => {}))
-    const job = mountConfigureJob(configurablePlugin)
-
-    expectJobRunning(job, t('job:edit:in-progress'))
-  })
+  itReportsRunning([
+    {
+      name: 'cannot run while the configuration is being saved',
+      request: put,
+      mountJob: () => mountConfigureJob(configurablePlugin),
+      errorMessage: t('job:edit:in-progress'),
+    },
+  ])
 })

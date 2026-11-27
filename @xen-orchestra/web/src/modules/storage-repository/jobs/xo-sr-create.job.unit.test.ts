@@ -1,7 +1,7 @@
 import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import { type NewSrRestPayload, useXoSrCreateJob } from '@/modules/storage-repository/jobs/xo-sr-create.job.ts'
 import { hasRequested } from '@/test/fetch-requests.ts'
-import { expectJobRunning } from '@/test/job-running.ts'
+import { itReportsRunning } from '@/test/job-cases.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { stubFetchResponse } from '@/test/stub-fetch-response.ts'
 
@@ -26,11 +26,13 @@ describe('run', () => {
 })
 
 describe('errorMessage', () => {
-  it('reports a creation in progress', () => {
-    const job = mountCreateJob(PAYLOAD)
-
-    expectJobRunning(job, job.t('job:create:in-progress'))
-  })
+  itReportsRunning([
+    {
+      name: 'reports a creation in progress',
+      mountJob: () => mountCreateJob(PAYLOAD),
+      errorMessage: job => job.t('job:create:in-progress'),
+    },
+  ])
 
   it.each([
     { case: 'a missing payload', payload: undefined, key: 'job:arg:missing-payload' },

@@ -3,6 +3,7 @@ import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collecti
 import { fetchDelete, fetchPut } from '@/shared/utils/fetch.util.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { t } from '@/test/i18n.ts'
+import { itReportsRunning } from '@/test/job-cases.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -89,13 +90,12 @@ describe('validate', () => {
     expect(job.errorMessage).toBeUndefined()
   })
 
-  it('cannot run while the tags are being edited', () => {
-    put.mockReturnValue(new Promise(() => {}))
-    const job = mountEditTagsJob(vm, { added: ['db'], removed: [] })
-
-    void job.run()
-
-    expect(job.isRunning).toBe(true)
-    expect(job.errorMessage).toBe(t('job:edit:in-progress'))
-  })
+  itReportsRunning([
+    {
+      name: 'cannot run while the tags are being edited',
+      request: put,
+      mountJob: () => mountEditTagsJob(vm, { added: ['db'], removed: [] }),
+      errorMessage: t('job:edit:in-progress'),
+    },
+  ])
 })

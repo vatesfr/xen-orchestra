@@ -10,8 +10,7 @@ import {
   V2V_START_TASK_ID,
 } from '@/test/create-v2v-launch.ts'
 import { hasRequested } from '@/test/fetch-requests.ts'
-import { itCannotRun, itCanRun } from '@/test/job-cases.ts'
-import { expectJobRunning } from '@/test/job-running.ts'
+import { itCannotRun, itCanRun, itReportsRunning } from '@/test/job-cases.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import type { XoV2vStartPayload } from '@vates/types'
 
@@ -40,11 +39,13 @@ describe('run', () => {
 })
 
 describe('errorMessage', () => {
-  it('reports a launch in progress', () => {
-    const job = mountStartJob(POOL, PAYLOAD)
-
-    expectJobRunning(job, job.t('job:v2v-start:in-progress'))
-  })
+  itReportsRunning([
+    {
+      name: 'reports a launch in progress',
+      mountJob: () => mountStartJob(POOL, PAYLOAD),
+      errorMessage: job => job.t('job:v2v-start:in-progress'),
+    },
+  ])
 
   itCannotRun(
     [

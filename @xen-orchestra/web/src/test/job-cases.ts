@@ -11,6 +11,10 @@ type CannotRunCase<TJob extends ValidatedJob> = {
   errorMessage: string | ((job: TJob) => string)
 }
 
+function resolveErrorMessage<TJob>(job: TJob, errorMessage: string | ((job: TJob) => string)) {
+  return typeof errorMessage === 'function' ? errorMessage(job) : errorMessage
+}
+
 /**
  * Registers one test per case where a job (a mounted `defineJob` composable) cannot run, each expecting its error
  * message.
@@ -20,7 +24,30 @@ export function itCannotRun<TJob extends ValidatedJob>(cases: CannotRunCase<TJob
     const job = mountJob()
 
     expect(job.canRun).toBe(false)
-    expect(job.errorMessage).toBe(typeof errorMessage === 'function' ? errorMessage(job) : errorMessage)
+    expect(job.errorMessage).toBe(resolveErrorMessage(job, errorMessage))
+  })
+}
+
+type RunnableJob = ValidatedJob & { run: () => Promise<unknown>; isRunning: boolean }
+
+type RunningCase<TJob extends RunnableJob> = CannotRunCase<TJob> & {
+  // The mocked request the job sends, kept pending; without it, the pending `fetch` of `setup.ts` keeps the job running
+  request?: { mockReturnValue: (value: Promise<never>) => unknown }
+}
+
+/**
+ * Registers one test per case where a job (a mounted `defineJob` composable) is started and never settles, each
+ * expecting it running with its "in progress" error message.
+ */
+export function itReportsRunning<TJob extends RunnableJob>(cases: RunningCase<TJob>[]) {
+  it.each(cases.map(({ name, ...rest }) => [name, rest] as const))('%s', (_, { request, mountJob, errorMessage }) => {
+    request?.mockReturnValue(new Promise(() => {}))
+    const job = mountJob()
+
+    void job.run()
+
+    expect(job.isRunning).toBe(true)
+    expect(job.errorMessage).toBe(resolveErrorMessage(job, errorMessage))
   })
 }
 

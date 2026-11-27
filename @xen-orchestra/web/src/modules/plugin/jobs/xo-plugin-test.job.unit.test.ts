@@ -3,8 +3,7 @@ import type { FrontXoPlugin } from '@/modules/plugin/remote-resources/use-xo-plu
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createPlugin } from '@/test/create-plugin.ts'
 import { t } from '@/test/i18n.ts'
-import { itCanRun, itCannotRun, itRejectsWithRequestError } from '@/test/job-cases.ts'
-import { expectJobRunning } from '@/test/job-running.ts'
+import { itCanRun, itCannotRun, itRejectsWithRequestError, itReportsRunning } from '@/test/job-cases.ts'
 import { answerPostsWithTask, taskUtilsMock, mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -66,10 +65,12 @@ describe('validate', () => {
     },
   ])
 
-  it('cannot run while the test is running', () => {
-    post.mockReturnValue(new Promise(() => {}))
-    const job = mountTestJob(testablePlugin)
-
-    expectJobRunning(job, t('job:plugin-test:in-progress'))
-  })
+  itReportsRunning([
+    {
+      name: 'cannot run while the test is running',
+      request: post,
+      mountJob: () => mountTestJob(testablePlugin),
+      errorMessage: t('job:plugin-test:in-progress'),
+    },
+  ])
 })
