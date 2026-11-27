@@ -34,28 +34,28 @@ describe('errorMessage', () => {
     },
   ])
 
-  itCannotRun(
-    (
-      [
-        { case: 'a missing payload', payload: undefined, key: 'job:arg:missing-payload' },
-        {
-          case: 'a missing host',
-          payload: { ...PAYLOAD, hostId: '' as FrontXoHost['id'] },
-          key: 'job:arg:host-required',
-        },
-        { case: 'a missing name', payload: { ...PAYLOAD, name_label: '' }, key: 'job:arg:name-required' },
-        {
-          case: 'a missing SR type',
-          payload: { ...PAYLOAD, SR_type: '' as NewSrRestPayload['SR_type'] },
-          key: 'job:arg:sr-type-required',
-        },
-      ] as const
-    ).map(({ case: name, payload, key }) => ({
-      name: `reports ${name}`,
-      mountJob: () => mountCreateJob(payload),
-      errorMessage: (job: ReturnType<typeof mountCreateJob>) => job.t(key),
-    }))
-  )
+  itCannotRun([
+    {
+      name: 'reports a missing payload',
+      mountJob: () => mountCreateJob(),
+      errorMessage: job => job.t('job:arg:missing-payload'),
+    },
+    {
+      name: 'reports a missing host',
+      mountJob: () => mountCreateJob({ ...PAYLOAD, hostId: '' as FrontXoHost['id'] }),
+      errorMessage: job => job.t('job:arg:host-required'),
+    },
+    {
+      name: 'reports a missing name',
+      mountJob: () => mountCreateJob({ ...PAYLOAD, name_label: '' }),
+      errorMessage: job => job.t('job:arg:name-required'),
+    },
+    {
+      name: 'reports a missing SR type',
+      mountJob: () => mountCreateJob({ ...PAYLOAD, SR_type: '' as NewSrRestPayload['SR_type'] }),
+      errorMessage: job => job.t('job:arg:sr-type-required'),
+    },
+  ])
 
   itCanRun([{ name: 'can run with a complete payload', mountJob: () => mountCreateJob(PAYLOAD) }])
 })

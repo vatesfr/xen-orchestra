@@ -88,41 +88,33 @@ describe('validate', () => {
     }))
   )
 
-  itCannotRun(
-    (
-      [
-        { case: 'without plugin', plugin: undefined, loaded: true, key: 'job:plugin-change-state:missing-plugin' },
-        {
-          case: 'to load a loaded plugin',
-          plugin: loadedPlugin,
-          loaded: true,
-          key: 'job:plugin-change-state:already-loaded',
-        },
-        {
-          case: 'to load a plugin which is not configured',
-          plugin: createPlugin({ loaded: false, configured: false }),
-          loaded: true,
-          key: 'job:plugin-change-state:not-configured',
-        },
-        {
-          case: 'to unload an unloaded plugin',
-          plugin: unloadedPlugin,
-          loaded: false,
-          key: 'job:plugin-change-state:already-unloaded',
-        },
-        {
-          case: 'to unload a plugin which cannot be unloaded',
-          plugin: createPlugin({ loaded: true, unloadable: false }),
-          loaded: false,
-          key: 'job:plugin-change-state:not-unloadable',
-        },
-      ] as const
-    ).map(({ case: name, plugin, loaded, key }) => ({
-      name: `cannot run ${name}`,
-      mountJob: () => mountChangeStateJob(plugin, loaded),
-      errorMessage: t(key),
-    }))
-  )
+  itCannotRun([
+    {
+      name: 'cannot run without plugin',
+      mountJob: () => mountChangeStateJob(undefined, true),
+      errorMessage: t('job:plugin-change-state:missing-plugin'),
+    },
+    {
+      name: 'cannot run to load a loaded plugin',
+      mountJob: () => mountChangeStateJob(loadedPlugin, true),
+      errorMessage: t('job:plugin-change-state:already-loaded'),
+    },
+    {
+      name: 'cannot run to load a plugin which is not configured',
+      mountJob: () => mountChangeStateJob(createPlugin({ loaded: false, configured: false }), true),
+      errorMessage: t('job:plugin-change-state:not-configured'),
+    },
+    {
+      name: 'cannot run to unload an unloaded plugin',
+      mountJob: () => mountChangeStateJob(unloadedPlugin, false),
+      errorMessage: t('job:plugin-change-state:already-unloaded'),
+    },
+    {
+      name: 'cannot run to unload a plugin which cannot be unloaded',
+      mountJob: () => mountChangeStateJob(createPlugin({ loaded: true, unloadable: false }), false),
+      errorMessage: t('job:plugin-change-state:not-unloadable'),
+    },
+  ])
 
   itReportsRunning(
     (

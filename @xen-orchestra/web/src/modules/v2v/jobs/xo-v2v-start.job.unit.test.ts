@@ -47,17 +47,23 @@ describe('errorMessage', () => {
     },
   ])
 
-  itCannotRun(
-    [
-      { case: 'a missing pool', pool: undefined, payload: PAYLOAD, key: 'job:arg:pool-id-required' },
-      { case: 'a missing payload', pool: POOL, payload: undefined, key: 'job:arg:missing-payload' },
-      { case: 'a payload without VMs', pool: POOL, payload: { ...PAYLOAD, vms: [] }, key: 'job:v2v-start:missing-vm' },
-    ].map(({ case: name, pool, payload, key }) => ({
-      name: `reports ${name}`,
-      mountJob: () => mountStartJob(pool, payload),
-      errorMessage: (job: ReturnType<typeof mountStartJob>) => job.t(key),
-    }))
-  )
+  itCannotRun([
+    {
+      name: 'reports a missing pool',
+      mountJob: () => mountStartJob(undefined, PAYLOAD),
+      errorMessage: job => job.t('job:arg:pool-id-required'),
+    },
+    {
+      name: 'reports a missing payload',
+      mountJob: () => mountStartJob(POOL, undefined),
+      errorMessage: job => job.t('job:arg:missing-payload'),
+    },
+    {
+      name: 'reports a payload without VMs',
+      mountJob: () => mountStartJob(POOL, { ...PAYLOAD, vms: [] }),
+      errorMessage: job => job.t('job:v2v-start:missing-vm'),
+    },
+  ])
 
   itCanRun([{ name: 'can run with a pool and a payload of one VM', mountJob: () => mountStartJob(POOL, PAYLOAD) }])
 })

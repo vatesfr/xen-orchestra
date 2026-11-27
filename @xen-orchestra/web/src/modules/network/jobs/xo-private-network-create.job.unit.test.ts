@@ -77,31 +77,31 @@ describe('errorMessage', () => {
     },
   ])
 
-  itCannotRun(
-    (
-      [
-        { case: 'a missing payload', payloads: [], key: 'job:arg:missing-payload' },
-        {
-          case: 'a payload without pool',
-          payloads: [createPayload({ poolIds: [], pifIds: [] })],
-          key: 'job:arg:pool-id-required',
-        },
-        {
-          case: 'a pool without PIF',
-          payloads: [createPayload({ pifIds: ['pif-1'] as FrontXoPif['id'][] })],
-          key: 'job:arg:pif-per-pool-required',
-        },
-        { case: 'a missing name', payloads: [createPayload({ name: '' })], key: 'job:arg:name-required' },
-        {
-          case: 'a missing encapsulation',
-          payloads: [createPayload({ encapsulation: undefined })],
-          key: 'job:arg:encapsulation-required',
-        },
-      ] as const
-    ).map(({ case: name, payloads, key }) => ({
-      name: `reports ${name}`,
-      mountJob: () => mountCreateJob([...payloads]),
-      errorMessage: (job: ReturnType<typeof mountCreateJob>) => job.t(key),
-    }))
-  )
+  itCannotRun([
+    {
+      name: 'reports a missing payload',
+      mountJob: () => mountCreateJob([]),
+      errorMessage: job => job.t('job:arg:missing-payload'),
+    },
+    {
+      name: 'reports a payload without pool',
+      mountJob: () => mountCreateJob([createPayload({ poolIds: [], pifIds: [] })]),
+      errorMessage: job => job.t('job:arg:pool-id-required'),
+    },
+    {
+      name: 'reports a pool without PIF',
+      mountJob: () => mountCreateJob([createPayload({ pifIds: ['pif-1'] as FrontXoPif['id'][] })]),
+      errorMessage: job => job.t('job:arg:pif-per-pool-required'),
+    },
+    {
+      name: 'reports a missing name',
+      mountJob: () => mountCreateJob([createPayload({ name: '' })]),
+      errorMessage: job => job.t('job:arg:name-required'),
+    },
+    {
+      name: 'reports a missing encapsulation',
+      mountJob: () => mountCreateJob([createPayload({ encapsulation: undefined })]),
+      errorMessage: job => job.t('job:arg:encapsulation-required'),
+    },
+  ])
 })
