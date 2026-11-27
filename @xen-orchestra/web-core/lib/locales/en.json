@@ -331,6 +331,7 @@
   "appliance:way-back": "Way back",
   "appliance:whats-new": "What's new",
   "appliance:whats-new-in": "@:appliance:whats-new in {version}",
+  "appliance:xo-being-updated": "Xen Orchestra is being updated. Everyone will be disconnected for a few minutes, then the page reloads.",
   "appliance:you-run": "You run",
   "archives": "Archives",
   "are-you-sure-to-continue": "Are you sure you want to continue?",
