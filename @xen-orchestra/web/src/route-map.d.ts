@@ -83,6 +83,20 @@ declare module 'vue-router/auto-routes' {
       { path: ParamValue<false> },
       | never
     >,
+    '/admin/appliance': RouteRecordInfo<
+      '/admin/appliance',
+      '/admin/appliance',
+      Record<never, never>,
+      Record<never, never>,
+      | '/admin/appliance/update'
+    >,
+    '/admin/appliance/update': RouteRecordInfo<
+      '/admin/appliance/update',
+      '/admin/appliance/update',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/admin/backup-and-replication': RouteRecordInfo<
       '/admin/backup-and-replication',
       '/admin/backup-and-replication',
@@ -167,6 +181,13 @@ declare module 'vue-router/auto-routes' {
     '/admin/plugins': RouteRecordInfo<
       '/admin/plugins',
       '/admin/plugins',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/admin/settings/xoa': RouteRecordInfo<
+      '/admin/settings/xoa',
+      '/admin/settings/xoa',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -583,6 +604,19 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/pages/admin/appliance.vue': {
+      routes:
+        | '/admin/appliance'
+        | '/admin/appliance/update'
+      views:
+        | 'default'
+    }
+    'src/pages/admin/appliance/update.vue': {
+      routes:
+        | '/admin/appliance/update'
+      views:
+        | never
+    }
     'src/pages/admin/backup-and-replication.vue': {
       routes:
         | '/admin/backup-and-replication'
@@ -659,6 +693,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/admin/plugins.vue': {
       routes:
         | '/admin/plugins'
+      views:
+        | never
+    }
+    'src/pages/admin/settings/xoa.vue': {
+      routes:
+        | '/admin/settings/xoa'
       views:
         | never
     }
