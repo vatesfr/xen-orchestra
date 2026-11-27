@@ -18,17 +18,22 @@
           @upgraded="handleUpgraded()"
         />
       </div>
+      <div class="column">
+        <ApplianceConnectionCard :proxy />
+      </div>
       <AppliancePackagesCard :packages class="full-width" />
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
+import ApplianceConnectionCard from '@/modules/appliance/components/connection/ApplianceConnectionCard.vue'
 import AppliancePackagesCard from '@/modules/appliance/components/packages/AppliancePackagesCard.vue'
 import ApplianceVersionCard from '@/modules/appliance/components/version/ApplianceVersionCard.vue'
 import { useXoaUpgrade } from '@/modules/appliance/composables/use-xoa-upgrade.composable.ts'
 import { useXoaAppliance } from '@/modules/appliance/remote-resources/use-xoa-appliance.ts'
 import { useXoaPackages } from '@/modules/appliance/remote-resources/use-xoa-packages.ts'
+import { useXoaProxy } from '@/modules/appliance/remote-resources/use-xoa-proxy.ts'
 import { useXoaUpdateChannel } from '@/modules/appliance/remote-resources/use-xoa-update-channel.ts'
 import { useXoVmSnapshotCollection } from '@/modules/snapshot/components/remote-resources/use-xo-vm-snapshot-collection.ts'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
@@ -71,6 +76,8 @@ function handleUpgraded() {
 
 // TEMP: until there is a registration route, a 409 from the check means "not registered"
 const registered = computed(() => !hasCheckUpdatesError.value)
+
+const { proxy } = useXoaProxy()
 
 const channelLabel = computed(() => {
   if (channel.value === undefined) {
