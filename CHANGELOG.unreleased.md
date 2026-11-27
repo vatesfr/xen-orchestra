@@ -30,7 +30,7 @@
 - [Layout] The page no longer slides sideways to show the closed side panel or "My tasks" when the keyboard focus moves past the last element of the page, and their content can no longer be reached while they are closed (PR [#10973](https://github.com/vatesfr/xen-orchestra/pull/10973))
 - [VIF] Display the locking mode as a translated label in the VIF table, side panel and page, and name VIFs "VIF #0" instead of "VIF0" (PR [#10686](https://github.com/vatesfr/xen-orchestra/pull/10686))
 - [Query builder] Clicking the "…" button of a filter or a group shows its menu (Duplicate, Turn into group, Delete), which was hidden behind the query builder window (PR [#10975](https://github.com/vatesfr/xen-orchestra/pull/10975))
-- [Backups] After a merge in the middle of a delta chain, its disks are no longer reported as full. (PR [#10685](https://github.com/vatesfr/xen-orchestra/pull/10685))
+- [Backups] After a merge in the middle of a delta chain, its disks are no longer reported as full (PR [#10685](https://github.com/vatesfr/xen-orchestra/pull/10685))
 
 ### Packages to release
 
@@ -62,11 +62,10 @@
 - @xen-orchestra/web minor
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi minor
-- vhd-lib minor
+- vhd-lib major
 - xo-server minor
 - xo-server-backup-reports minor
 - xo-server-sdn-controller patch
 - xo-web minor
-
 
 <!--packages-end-->
