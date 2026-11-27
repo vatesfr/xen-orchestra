@@ -69,8 +69,7 @@ export const xoCollectionsMock = {
 export const useXoPoolCollection = createCollectionMock(state, {
   singular: 'Pool',
   plural: 'Pools',
-  extra: ({ pools, hasPoolFetchError }) => ({
-    hasPoolFetchError,
+  extra: ({ pools }) => ({
     hasPoolById: (id: FrontXoPool['id']) => findById(pools.value, id) !== undefined,
   }),
 }) as unknown as typeof realUseXoPoolCollection
@@ -85,9 +84,8 @@ function getMasterHostByPoolId(poolId: FrontXoPool['id']) {
 export const useXoHostCollection = createCollectionMock(state, {
   singular: 'Host',
   plural: 'Hosts',
-  extra: ({ hosts, pools, hasHostFetchError }) => ({
+  extra: ({ hosts, pools }) => ({
     areHostsFetching: ref(false),
-    hasHostFetchError,
     hostsByPool: computedGroupBy(hosts, host => host.$pool),
     isMasterHost: (hostId: FrontXoHost['id']) => pools.value.some(pool => pool.master === hostId),
     getMasterHostByPoolId,
@@ -97,7 +95,7 @@ export const useXoHostCollection = createCollectionMock(state, {
 export const useXoSrCollection = createCollectionMock(state, {
   singular: 'Sr',
   plural: 'Srs',
-  extra: ({ hasSrFetchError, vdiIsosBySrName }) => ({ hasSrFetchError, vdiIsosBySrName }),
+  extra: ({ vdiIsosBySrName }) => ({ vdiIsosBySrName }),
 }) as unknown as typeof realUseXoSrCollection
 
 export const useXoNetworkCollection = createCollectionMock(state, {

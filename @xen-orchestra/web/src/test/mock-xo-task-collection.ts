@@ -14,7 +14,7 @@ const taskCollection = defineCollectionMock(
       areTasksReady: true,
       hasTaskFetchError: false,
     }),
-    extra: ({ lastDayTasks, hasTaskFetchError }) => ({ lastDayTasks, hasTaskFetchError }),
+    extra: ({ lastDayTasks }) => ({ lastDayTasks }),
   }
 )
 

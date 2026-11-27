@@ -14,8 +14,7 @@ const vmCollection = defineCollectionMock(
     singular: 'Vm',
     plural: 'Vms',
     state: () => ({ vms: [] as FrontXoVm[], areVmsReady: true, hasVmFetchError: false }),
-    extra: ({ vms, hasVmFetchError }) => ({
-      hasVmFetchError,
+    extra: ({ vms }) => ({
       vmsByPool: computedGroupBy(vms, vm => vm.$pool),
       vmsByHost: computedGroupBy(
         vms,

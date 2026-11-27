@@ -91,8 +91,9 @@ export function itShowsStep(
   })
 }
 
-// `act` moves the drawer from the step `mountAtStep` mounts it on, without emitting `notEmitted`
-function itMovesToStep(
+// After `act`, the drawer mounted by `mountAtStep` shows `step` (the same step or another one), without emitting
+// `notEmitted`
+function itEndsOnStep(
   name: string,
   {
     mountAtStep,
@@ -112,11 +113,11 @@ function itMovesToStep(
 }
 
 export function itStaysOnStepWhenInvalid(name: string, mountAtStep: MountDrawer, readStep: ReadStep, step: unknown) {
-  itMovesToStep(name, { mountAtStep, readStep, act: submitForm }, { step, notEmitted: 'confirm' })
+  itEndsOnStep(name, { mountAtStep, readStep, act: submitForm }, { step, notEmitted: 'confirm' })
 }
 
 export function itGoesBackToStep(name: string, mountAtStep: MountDrawer, readStep: ReadStep, previousStep: unknown) {
-  itMovesToStep(
+  itEndsOnStep(
     name,
     { mountAtStep, readStep, act: wrapper => clickButton(wrapper, t('action:back')) },
     { step: previousStep, notEmitted: 'cancel' }
