@@ -24,6 +24,7 @@
       </div>
       <div class="column">
         <ApplianceUpdateSettingsCard :channel="channelLabel" />
+        <ApplianceConnectionCard :proxy />
       </div>
     </div>
   </div>
@@ -31,6 +32,7 @@
 
 <script lang="ts" setup>
 import ApplianceHeader from '@/modules/admin/components/ApplianceHeader.vue'
+import ApplianceConnectionCard from '@/modules/appliance/components/connection/ApplianceConnectionCard.vue'
 import ApplianceHealthCheckCard from '@/modules/appliance/components/health-check/ApplianceHealthCheckCard.vue'
 import ApplianceUpdateSettingsCard from '@/modules/appliance/components/settings/ApplianceUpdateSettingsCard.vue'
 import ApplianceVersionCard from '@/modules/appliance/components/version/ApplianceVersionCard.vue'
@@ -39,6 +41,7 @@ import { useXoaUpdateChannelLabel } from '@/modules/appliance/composables/use-xo
 import { useXoaUpgradeSnapshots } from '@/modules/appliance/composables/use-xoa-upgrade-snapshots.composable.ts'
 import { useXoaUpgrade } from '@/modules/appliance/composables/use-xoa-upgrade.composable.ts'
 import { useXoaPackages } from '@/modules/appliance/remote-resources/use-xoa-packages.ts'
+import { useXoaProxy } from '@/modules/appliance/remote-resources/use-xoa-proxy.ts'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import { useUiStore } from '@core/stores/ui.store.ts'
 import { onMounted } from 'vue'
@@ -75,6 +78,8 @@ onMounted(() => {
 const { upgrade } = useXoaUpgrade()
 
 const { upgradeSnapshots } = useXoaUpgradeSnapshots()
+
+const { proxy } = useXoaProxy()
 </script>
 
 <style lang="postcss" scoped>
