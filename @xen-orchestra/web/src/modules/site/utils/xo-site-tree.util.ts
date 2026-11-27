@@ -2,15 +2,24 @@ import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-co
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { extractVmHostId } from '@/modules/vm/utils/xo-vm.util.ts'
-import { safePushInMap } from '@/shared/utils/map.util.ts'
 
-export type XoSiteTreeOrphans = {
-  poolLessHosts: FrontXoHost[]
-  hostLessVmsByPool: Map<FrontXoPool['id'], FrontXoVm[]>
-  parentLessVms: FrontXoVm[]
+export type XoSiteTreePoolContent = {
+  restrictedHostVms: FrontXoVm[]
+  hosts: FrontXoHost[]
+  hostLessVms: FrontXoVm[]
 }
 
-export function findXoSiteTreeOrphans({
+export type XoSiteTreeLayout = {
+  hasPoolLevel: boolean
+  poolLessContent: XoSiteTreePoolContent
+  contentByPoolId: Map<FrontXoPool['id'], XoSiteTreePoolContent>
+}
+
+export function createXoSiteTreePoolContent(): XoSiteTreePoolContent {
+  return { restrictedHostVms: [], hosts: [], hostLessVms: [] }
+}
+
+export function buildXoSiteTreeLayout({
   pools,
   hosts,
   vms,
@@ -18,12 +27,17 @@ export function findXoSiteTreeOrphans({
   pools: FrontXoPool[]
   hosts: FrontXoHost[]
   vms: FrontXoVm[]
-}): XoSiteTreeOrphans {
-  const poolIds = new Set(pools.map(pool => pool.id))
+}): XoSiteTreeLayout {
+  const poolLessContent = createXoSiteTreePoolContent()
+  const contentByPoolId = new Map(pools.map(pool => [pool.id, createXoSiteTreePoolContent()]))
   const hostIds = new Set(hosts.map(host => host.id))
+  const hasHostLevel = hosts.length > 0
 
-  const hostLessVmsByPool = new Map<FrontXoPool['id'], FrontXoVm[]>()
-  const parentLessVms: FrontXoVm[] = []
+  function getContent(poolId: FrontXoPool['id']) {
+    return contentByPoolId.get(poolId) ?? poolLessContent
+  }
+
+  hosts.forEach(host => getContent(host.$pool).hosts.push(host))
 
   vms.forEach(vm => {
     const hostId = extractVmHostId(vm)
@@ -32,18 +46,20 @@ export function findXoSiteTreeOrphans({
       return
     }
 
-    if (poolIds.has(vm.$pool)) {
-      safePushInMap(hostLessVmsByPool, vm.$pool, vm)
+    const content = getContent(vm.$pool)
+
+    if (hostId !== undefined && hasHostLevel) {
+      content.restrictedHostVms.push(vm)
 
       return
     }
 
-    parentLessVms.push(vm)
+    content.hostLessVms.push(vm)
   })
 
   return {
-    poolLessHosts: hosts.filter(host => !poolIds.has(host.$pool)),
-    hostLessVmsByPool,
-    parentLessVms,
+    hasPoolLevel: pools.length > 0,
+    poolLessContent,
+    contentByPoolId,
   }
 }

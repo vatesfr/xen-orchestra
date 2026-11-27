@@ -1581,6 +1581,8 @@
   "resources": "Resources",
   "resources-overview": "Resources overview",
   "rest-api": "REST API",
+  "restricted-host": "Restricted host(s)",
+  "restricted-pool": "Restricted pool(s)",
   "resulting-expression": "Resulting expression",
   "resume": "Resume",
   "retention": "Retention",
