@@ -11,6 +11,11 @@ type CannotRunCase<TJob extends ValidatedJob> = {
   errorMessage: string | ((job: TJob) => string)
 }
 
+// The rows of an `it.each` naming each test after its case (`'%s'`), with the rest of the case
+function toNamedRows<TCase extends { name: string }>(cases: TCase[]) {
+  return cases.map(({ name, ...rest }) => [name, rest] as const)
+}
+
 function resolveErrorMessage<TJob>(job: TJob, errorMessage: string | ((job: TJob) => string)) {
   return typeof errorMessage === 'function' ? errorMessage(job) : errorMessage
 }
@@ -20,7 +25,7 @@ function resolveErrorMessage<TJob>(job: TJob, errorMessage: string | ((job: TJob
  * message.
  */
 export function itCannotRun<TJob extends ValidatedJob>(cases: CannotRunCase<TJob>[]) {
-  it.each(cases.map(({ name, ...rest }) => [name, rest] as const))('%s', (_, { mountJob, errorMessage }) => {
+  it.each(toNamedRows(cases))('%s', (_, { mountJob, errorMessage }) => {
     const job = mountJob()
 
     expect(job.canRun).toBe(false)
@@ -40,7 +45,7 @@ type RunningCase<TJob extends RunnableJob> = CannotRunCase<TJob> & {
  * expecting it running with its "in progress" error message.
  */
 export function itReportsRunning<TJob extends RunnableJob>(cases: RunningCase<TJob>[]) {
-  it.each(cases.map(({ name, ...rest }) => [name, rest] as const))('%s', (_, { request, mountJob, errorMessage }) => {
+  it.each(toNamedRows(cases))('%s', (_, { request, mountJob, errorMessage }) => {
     request?.mockReturnValue(new Promise(() => {}))
     const job = mountJob()
 
@@ -59,7 +64,7 @@ type CanRunCase = {
 
 // Registers one test per case where a job (a mounted `defineJob` composable) can run, without error message
 export function itCanRun(cases: CanRunCase[]) {
-  it.each(cases.map(({ name, mountJob }) => [name, mountJob] as const))('%s', (_, mountJob) => {
+  it.each(toNamedRows(cases))('%s', (_, { mountJob }) => {
     const job = mountJob()
 
     expect(job.canRun).toBe(true)
@@ -101,7 +106,7 @@ type RejectionCase = {
  * `request`), e.g. when it cannot run.
  */
 export function itRejectsWithoutRequest(request: { mock: { calls: unknown[][] } }, cases: RejectionCase[]) {
-  it.each(cases.map(({ name, ...rest }) => [name, rest] as const))('%s', async (_, { errorMessage, run }) => {
+  it.each(toNamedRows(cases))('%s', async (_, { errorMessage, run }) => {
     await expect(run()).rejects.toThrow(errorMessage)
     expect(request).not.toHaveBeenCalled()
   })
@@ -172,7 +177,7 @@ type TaskCase = {
  * `mock-xo-task-utils.ts`). The test file makes `post` answer with a task (`answerPostsWithTask`).
  */
 export function itMonitorsTask(post: MockedPost, cases: TaskCase[]) {
-  it.each(cases.map(({ name, ...rest }) => [name, rest] as const))('%s', async (_, { url, body, run, expectAfter }) => {
+  it.each(toNamedRows(cases))('%s', async (_, { url, body, run, expectAfter }) => {
     await run()
 
     expectTaskPerPost(post, [body === undefined ? [url] : [url, body]])
