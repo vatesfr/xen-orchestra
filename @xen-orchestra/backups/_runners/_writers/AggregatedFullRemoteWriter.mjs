@@ -1,6 +1,5 @@
-import { Task } from '@vates/task'
-
 import { AbstractAggregatedRemoteWriter } from './_AbstractAggregatedRemoteWriter.mjs'
+import { runCleanupStep } from '../_runCleanupStep.mjs'
 
 export class AggregatedFullRemoteWriter extends AbstractAggregatedRemoteWriter {
   async deleteOldBackupsOnAdapter(adapter, backups) {
@@ -25,11 +24,11 @@ export class AggregatedFullRemoteWriter extends AbstractAggregatedRemoteWriter {
     return this.mainWriter.run(props)
   }
 
-  // cleanup if deleteFirst is NOT selected, unless the cleanup has been skipped (level 2 abort): the next run does it
+  // cleanup if deleteFirst is NOT selected
   // release  the lock on every adapters with this VM
   async afterBackup() {
-    if (!this.props.settings.deleteFirst && Task.cleanupSignal?.aborted !== true) {
-      await this.deleteOldBackups()
+    if (!this.props.settings.deleteFirst) {
+      await runCleanupStep('retention', () => this.deleteOldBackups())
     }
     await Promise.all(this.writers.map(writer => writer.afterBackup()))
   }

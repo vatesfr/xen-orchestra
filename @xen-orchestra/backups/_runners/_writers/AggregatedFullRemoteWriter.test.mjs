@@ -24,7 +24,8 @@ describe('AggregatedFullRemoteWriter#afterBackup()', () => {
 
   it('does not delete the old backups once the cleanup is skipped', async () => {
     const { calls, writer } = createWriter()
-    const vmTask = new Task({ onProgress() {} })
+    // as the root task of a backup run: the cleanup subtasks created once the cleanup is skipped are skipped
+    const vmTask = new Task({ skipSubtasksAfterAbort: true, onProgress() {} })
 
     await vmTask.run(() => {
       vmTask.abort()
