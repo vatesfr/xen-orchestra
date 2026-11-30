@@ -270,6 +270,9 @@ job.start(data: { mode: Mode, reportWhen: ReportWhen })
   `@vates/task`), which the abort does not stop.
 - The metadata of an incremental backup is not written, so the aborted backup is never listed as restorable; its disks
   are removed by `clean-vm`.
+- The retention of the backups (or replicas) only applies once the new one has been written. When the abort arrives
+  after the transfer, the `export` task has already ended: the retention runs in a `retention` cleanup subtask of the VM
+  task, before `clean-vm`.
 - In the backup logs and reports, a task that failed after an abort was requested on it (`abortionRequested`) has the
   status `interrupted`, and does not make its parent `failure`.
 
