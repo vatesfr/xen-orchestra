@@ -39,15 +39,8 @@
 
 <!--packages-start-->
 
-- @vates/nbd-client patch
-- @vates/types minor
-- @xen-orchestra/backups patch
-- @xen-orchestra/rest-api minor
-- @xen-orchestra/web patch
-- @xen-orchestra/web-core patch
 - @xen-orchestra/xapi-pg major
 - xen-api minor
-- xo-collection patch
 - xo-server minor
 
 <!--packages-end-->
