@@ -8,8 +8,8 @@ import { findTableCell, findTableColumnCells } from '@/test/find-table-cells.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
-import VtsRow from '@core/components/table/VtsRow.vue'
 import { findAccentedInfos } from '@core-test/find-accented-labels.ts'
+import { findRowMarks } from '@core-test/find-row-marks.ts'
 import { getUiButton } from '@core-test/get-button.ts'
 import { findDetailedOptions, openSelect } from '@core-test/select.ts'
 import { mount } from '@vue/test-utils'
@@ -57,10 +57,6 @@ function findRemoveCells(wrapper: Table) {
 // A row in error is styled `.error` too: the errors are the items of the error list
 function findErrors(wrapper: Table) {
   return wrapper.findAll('li.error')
-}
-
-function findErroredRows(wrapper: Table) {
-  return wrapper.findAllComponents(VtsRow).map(row => row.props('error'))
 }
 
 describe('pif', () => {
@@ -123,7 +119,7 @@ describe('errors', () => {
     const wrapper = mountTable({ errors: [INTERFACE_ERROR] })
 
     expect(findErrors(wrapper)).toEqual([])
-    expect(findErroredRows(wrapper)).toEqual([false, false])
+    expect(findRowMarks(wrapper)).toEqual([undefined, undefined])
   })
 
   it('lists the errors of each interface by its number, and marks its row', () => {
@@ -137,6 +133,6 @@ describe('errors', () => {
       t('pool-required'),
       t('pif-required'),
     ])
-    expect(findErroredRows(wrapper)).toEqual([false, true])
+    expect(findRowMarks(wrapper)).toEqual([undefined, 'error'])
   })
 })

@@ -6,10 +6,10 @@ import BackupJobTargetStorageRepositorySection from '@/modules/backup-job/compon
 import type { BackupJobDataSource } from '@/modules/backup-job/form/use-backup-job-source-form.ts'
 import {
   type BackupJobStorageTarget,
-  type BackupJobTargetFormData,
   useBackupJobTargetForm,
 } from '@/modules/backup-job/form/use-backup-job-target-form.ts'
 import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
+import { createBackupJobTargetFormData } from '@/test/backup-job-form-data.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { findShownComponentNames } from '@core-test/find-shown-components.ts'
@@ -19,44 +19,7 @@ import { defineComponent, h, reactive, ref } from 'vue'
 mockBackupJobFormCollections()
 
 function mountTargetStep(dataSource: BackupJobDataSource, storageTargets: BackupJobStorageTarget[] = []) {
-  const data = reactive<BackupJobTargetFormData>({
-    storageTargets,
-    backupRepository: {
-      targetProxy: undefined,
-      backupRepositoryScopeType: 'all',
-      backupRepositoryIds: [],
-      backupRepositoryFilter: '',
-      backupDistribution: 'every',
-      exportRetention: undefined,
-      ltrDailyRetention: 0,
-      ltrDailyKeep: undefined,
-      ltrWeeklyRetention: 0,
-      ltrWeeklyKeep: undefined,
-      ltrMonthlyRetention: 0,
-      ltrMonthlyKeep: undefined,
-      ltrYearlyRetention: 0,
-      ltrYearlyKeep: undefined,
-      strictGfs: false,
-      mergeBackupsSynchronously: false,
-    },
-    storageRepository: {
-      storageRepositoryScopeType: 'all',
-      storageRepositoryIds: [],
-      storageRepositoryFilter: '',
-      replicaDistribution: 'every',
-      copyRetention: undefined,
-    },
-    healthCheck: {
-      healthCheckEnabled: false,
-      healthCheckSr: undefined,
-      healthCheckVmTags: [],
-      healthCheckTimeout: 10,
-      healthCheckSchedule: 'always',
-      healthCheckMonthDays: [],
-      healthCheckWeekDays: [],
-      healthCheckHours: [],
-    },
-  })
+  const data = reactive(createBackupJobTargetFormData({ storageTargets }))
 
   return mount(
     defineComponent(() => {

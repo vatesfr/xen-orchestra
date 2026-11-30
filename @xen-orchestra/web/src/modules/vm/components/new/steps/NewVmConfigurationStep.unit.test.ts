@@ -29,6 +29,7 @@ import { objectIcon } from '@core/icons'
 import { CONNECTION_STATUS } from '@core/types/connection.ts'
 import { findAccentedInfos } from '@core-test/find-accented-labels.ts'
 import { findElementById } from '@core-test/find-element-by-id.ts'
+import { readRowMark } from '@core-test/find-row-marks.ts'
 import { toNamedRows } from '@core-test/named-rows.ts'
 import { findDetailedOptions, findSelectOptionLabels, findShownSelections, openSelect } from '@core-test/select.ts'
 import { nextTick } from 'vue'
@@ -85,18 +86,17 @@ function isSizeInput(input: { props(name: 'type'): unknown }) {
   return input.props('type') === 'number'
 }
 
-const ROW_MARKS = ['error', 'warning'] as const
-
-function findRowMarks(table: Pick<Table, 'findAllComponents'>) {
+// The row adding a disk is a `VtsRow` too, but no disk
+function findItemRowMarks(table: Pick<Table, 'findAllComponents'>) {
   return table
     .findAllComponents(VtsRow)
     .filter(row => row.text() !== t('new'))
-    .map(row => ROW_MARKS.filter(mark => row.props(mark)).join(' ') || undefined)
+    .map(readRowMark)
 }
 
 // The marks of the rows of a table and the messages it shows under them
 function findTableIssues(table: Pick<Table, 'findAllComponents'>) {
-  return { marks: findRowMarks(table), messages: findAccentedInfos(table) }
+  return { marks: findItemRowMarks(table), messages: findAccentedInfos(table) }
 }
 
 async function validateConfiguration(form: Form) {
@@ -353,7 +353,7 @@ it('clears the error of a new disk as soon as a size of 1 GB or more is typed', 
   form.addVdi()
   await validateConfiguration(form)
 
-  expect(findRowMarks(srTable)).toEqual([undefined, 'error'])
+  expect(findItemRowMarks(srTable)).toEqual([undefined, 'error'])
 
   await srTable.findAll('tbody input[type="number"]').at(-1)?.setValue('2')
 
@@ -365,7 +365,7 @@ it('marks a network interface with an invalid MAC address as in error once the s
   form.vmState.vifs[0].mac = 'not-a-mac'
   await nextTick()
 
-  expect(findRowMarks(networkTable)).toEqual([undefined])
+  expect(findItemRowMarks(networkTable)).toEqual([undefined])
 
   await validateConfiguration(form)
 
@@ -411,7 +411,7 @@ it('clears the error of a network interface as soon as its MAC address is fixed'
   form.vmState.vifs[0].mac = 'not-a-mac'
   await validateConfiguration(form)
 
-  expect(findRowMarks(networkTable)).toEqual(['error'])
+  expect(findItemRowMarks(networkTable)).toEqual(['error'])
 
   await networkTable.get('tbody input:not([readonly])').setValue('00:16:3e:12:34:56')
 
@@ -429,7 +429,7 @@ it('moves the focus to the next network interface in error once the first is fix
   form.vmState.vifs[0].mac = ''
   await nextTick()
 
-  expect(findRowMarks(networkTable)).toEqual([undefined, 'error'])
+  expect(findItemRowMarks(networkTable)).toEqual([undefined, 'error'])
   expect(findElementById(wrapper, form.fieldIds.vifs).element).toBe(
     networkTable.findAll('tbody input:not([readonly])')[1].element
   )

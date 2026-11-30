@@ -1,10 +1,8 @@
 import BackupJobFormNumberInput from '@/modules/backup-job/components/form/inputs/BackupJobFormNumberInput.vue'
 import BackupJobPlanningStep from '@/modules/backup-job/components/form/steps/BackupJobPlanningStep.vue'
-import {
-  type BackupJobPlanningFormData,
-  useBackupJobPlanningForm,
-} from '@/modules/backup-job/form/use-backup-job-planning-form.ts'
+import { useBackupJobPlanningForm } from '@/modules/backup-job/form/use-backup-job-planning-form.ts'
 import ScheduleCronEditor from '@/modules/schedule/components/ScheduleCronEditor.vue'
+import { createBackupJobPlanningFormData } from '@/test/backup-job-form-data.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { findComponentLabels } from '@core-test/find-input-labels.ts'
@@ -12,15 +10,7 @@ import { mount } from '@vue/test-utils'
 import { defineComponent, h, reactive } from 'vue'
 
 function mountPlanningStep({ isMetadata = false } = {}) {
-  const data = reactive<BackupJobPlanningFormData>({
-    cron: '0 0 * * *',
-    timezone: 'Europe/Paris',
-    timeout: undefined,
-    nRetriesVmBackupFailures: undefined,
-    reportWhen: 'failure',
-    reportRecipients: [],
-    hideSuccessfulItems: false,
-  })
+  const data = reactive(createBackupJobPlanningFormData())
 
   const wrapper = mount(
     defineComponent(() => {

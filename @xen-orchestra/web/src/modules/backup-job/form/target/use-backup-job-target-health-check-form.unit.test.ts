@@ -3,13 +3,17 @@ import {
   useBackupJobTargetHealthCheckForm,
 } from '@/modules/backup-job/form/target/use-backup-job-target-health-check-form.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import { createBackupJobTargetHealthCheckFormData } from '@/test/backup-job-form-data.ts'
 import { createSr } from '@/test/create-sr.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
-import { mountComposableWithI18n } from '@/test/mount-composable.ts'
-import { reactive, ref } from 'vue'
+import { mountFormComposable } from '@/test/mount-composable.ts'
+import { ref } from 'vue'
 
 const SR_ID = 'sr-1' as FrontXoSr['id']
+
+// A health check run on every backup, on that SR
+const HEALTH_CHECK_ON_SR = { healthCheckEnabled: true, healthCheckSr: SR_ID }
 
 mockXoCollections('sr', 'pbd', 'host')
 
@@ -19,22 +23,11 @@ beforeEach(() => {
   xoCollectionsMock.srs.value = [createSr({ id: SR_ID })]
 })
 
-function createHealthCheckFormData(): BackupJobTargetHealthCheckFormData {
-  return {
-    healthCheckEnabled: true,
-    healthCheckSr: SR_ID,
-    healthCheckVmTags: [],
-    healthCheckTimeout: 10,
-    healthCheckSchedule: 'always',
-    healthCheckMonthDays: [],
-    healthCheckWeekDays: [],
-    healthCheckHours: [],
-  }
-}
-
 function mountHealthCheckForm(formData: Partial<BackupJobTargetHealthCheckFormData> = {}, isActive = true) {
-  return mountComposableWithI18n(() =>
-    useBackupJobTargetHealthCheckForm(reactive({ ...createHealthCheckFormData(), ...formData }), ref(isActive))
+  return mountFormComposable(
+    useBackupJobTargetHealthCheckForm,
+    createBackupJobTargetHealthCheckFormData({ ...HEALTH_CHECK_ON_SR, ...formData }),
+    ref(isActive)
   )
 }
 

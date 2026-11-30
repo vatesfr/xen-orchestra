@@ -2,10 +2,11 @@ import {
   type BackupJobTransferFormData,
   useBackupJobTransferForm,
 } from '@/modules/backup-job/form/use-backup-job-transfer-form.ts'
+import { createBackupJobTransferFormData } from '@/test/backup-job-form-data.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
-import { mountComposableWithI18n } from '@/test/mount-composable.ts'
-import { reactive, ref } from 'vue'
+import { mountFormComposable } from '@/test/mount-composable.ts'
+import { ref } from 'vue'
 
 mockXoVmCollection()
 
@@ -13,31 +14,15 @@ beforeEach(() => {
   vmCollectionMock.vms.value = [createVm({ tags: ['prod', 'web'] }), createVm({ tags: ['prod'] })]
 })
 
-function createTransferFormData(): BackupJobTransferFormData {
-  return {
-    maxExportRate: undefined,
-    concurrency: 2,
-    compression: '',
-    keyBackup: 'never',
-    keyBackupMonthDays: [],
-    keyBackupWeekDays: [],
-    keyBackupHours: [],
-    preferNbd: true,
-    nbdConcurrency: 1,
-    offlineBackup: false,
-    snapshotMode: 'default',
-    snapshotSync: 'none',
-    snapshotSyncTag: undefined,
-    snapshotRetention: 1,
-  }
-}
-
 function mountTransferForm(
   formData: Partial<BackupJobTransferFormData> = {},
   { isIncremental = true, isMirror = false } = {}
 ) {
-  return mountComposableWithI18n(() =>
-    useBackupJobTransferForm(reactive({ ...createTransferFormData(), ...formData }), ref(isIncremental), ref(isMirror))
+  return mountFormComposable(
+    useBackupJobTransferForm,
+    createBackupJobTransferFormData(formData),
+    ref(isIncremental),
+    ref(isMirror)
   )
 }
 

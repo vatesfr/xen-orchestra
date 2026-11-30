@@ -7,6 +7,7 @@ import {
   type BackupJobTransferFormData,
   useBackupJobTransferForm,
 } from '@/modules/backup-job/form/use-backup-job-transfer-form.ts'
+import { createBackupJobTransferFormData } from '@/test/backup-job-form-data.ts'
 import { findTitles } from '@/test/find-titles.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
@@ -21,23 +22,7 @@ function mountTransferStep(
   formData: Partial<BackupJobTransferFormData> = {},
   { isIncremental = true, isMirror = false } = {}
 ) {
-  const data = reactive<BackupJobTransferFormData>({
-    maxExportRate: undefined,
-    concurrency: 2,
-    compression: '',
-    keyBackup: 'never',
-    keyBackupMonthDays: [],
-    keyBackupWeekDays: [],
-    keyBackupHours: [],
-    preferNbd: true,
-    nbdConcurrency: 1,
-    offlineBackup: false,
-    snapshotMode: 'default',
-    snapshotSync: 'none',
-    snapshotSyncTag: undefined,
-    snapshotRetention: 1,
-    ...formData,
-  })
+  const data = reactive(createBackupJobTransferFormData(formData))
 
   return mount(
     defineComponent(() => {

@@ -17,4 +17,6 @@ expect(result.powerState.text).toBe(result.t('vm:status:running'))
 
 A test with its own mount (`mountComposableUnderNewVmForm`, `mountOnV2vWizard`, `mountWithSetupResult`…) wraps the composable in `withI18n(composable)` to get the same `t` and `locale`, instead of calling `useI18n()` itself.
 
+`mountFormComposable(useForm, formData, ...args)` mounts a form composable with `mountComposableWithI18n`, handing it its form data made reactive, as the form owning it does, then its other arguments.
+
 Both take the options of `createGlobalTestConfig()` as a second argument, e.g. `{ router }` for a composable that navigates (build it with `createTestRouter()` and assert on `router.currentRoute.value`), or `{ provide }` for a composable injecting what a parent component provides.

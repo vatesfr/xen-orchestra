@@ -4,11 +4,12 @@ import {
 } from '@/modules/backup-job/form/target/use-backup-job-target-storage-repository-form.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import { createBackupJobTargetStorageRepositoryFormData } from '@/test/backup-job-form-data.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { createSr } from '@/test/create-sr.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
-import { mountComposableWithI18n } from '@/test/mount-composable.ts'
-import { reactive, ref } from 'vue'
+import { mountFormComposable } from '@/test/mount-composable.ts'
+import { ref } from 'vue'
 
 const POOL_ID = 'pool-1' as FrontXoPool['id']
 
@@ -23,22 +24,11 @@ beforeEach(() => {
   xoCollectionsMock.pools.value = [createPool({ id: POOL_ID, name_label: 'Main pool' })]
 })
 
-function createStorageRepositoryFormData(): BackupJobTargetStorageRepositoryFormData {
-  return {
-    storageRepositoryScopeType: 'all',
-    storageRepositoryIds: [],
-    storageRepositoryFilter: '',
-    replicaDistribution: 'every',
-    copyRetention: 2,
-  }
-}
-
 function mountStorageRepositoryForm(formData: Partial<BackupJobTargetStorageRepositoryFormData> = {}, isActive = true) {
-  return mountComposableWithI18n(() =>
-    useBackupJobTargetStorageRepositoryForm(
-      reactive({ ...createStorageRepositoryFormData(), ...formData }),
-      ref(isActive)
-    )
+  return mountFormComposable(
+    useBackupJobTargetStorageRepositoryForm,
+    createBackupJobTargetStorageRepositoryFormData(formData),
+    ref(isActive)
   )
 }
 

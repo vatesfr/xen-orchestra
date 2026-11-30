@@ -8,11 +8,10 @@ import { requiredMessage } from '@/test/form-messages.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { mountBrGeneralStep, createBrGeneralFormData } from '@/test/mount-br-general-step.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
+import { mountFormComposable } from '@/test/mount-composable.ts'
 import UiInput from '@core/components/ui/input/UiInput.vue'
 import { findShownSelections } from '@core-test/select.ts'
 import { flushPromises } from '@vue/test-utils'
-import { reactive } from 'vue'
 import type { BackupRepositoryType } from 'xo-remote-parser'
 
 mockXoProxyCollection()
@@ -20,7 +19,7 @@ mockXoProxyCollection()
 const ENCRYPTION_KEY = '0123456789abcdef0123456789ABCDEF'
 
 async function mountGeneralForm(formData: Partial<BackupRepositoryGeneralFormData> = {}) {
-  const result = mountComposable(() => useBackupRepositoryGeneralForm(reactive(createBrGeneralFormData()))).wrapper.vm
+  const result = mountFormComposable(useBackupRepositoryGeneralForm, createBrGeneralFormData())
 
   const { type, ...otherFormData } = formData
 
@@ -33,14 +32,8 @@ async function mountGeneralForm(formData: Partial<BackupRepositoryGeneralFormDat
   return result
 }
 
-function createEditGeneralForm(formData: Partial<BackupRepositoryGeneralFormData>) {
-  return useBackupRepositoryGeneralForm(reactive(createBrGeneralFormData(formData)), {
-    isEditing: true,
-  })
-}
-
 function mountEditGeneralForm(formData: Partial<BackupRepositoryGeneralFormData>) {
-  return mountComposable(() => createEditGeneralForm(formData)).wrapper.vm
+  return mountFormComposable(useBackupRepositoryGeneralForm, createBrGeneralFormData(formData), { isEditing: true })
 }
 
 function findDisabledSelects(formData: Partial<BackupRepositoryGeneralFormData>) {
@@ -238,16 +231,6 @@ describe('multi-edit mode', () => {
     return { isEditing: true, isMultiEdit: true, mixedFields }
   }
 
-  function createMultiEditGeneralForm(
-    formData: Partial<BackupRepositoryGeneralFormData>,
-    mixedFields?: (keyof BackupRepositoryGeneralFormData)[]
-  ) {
-    return useBackupRepositoryGeneralForm(
-      reactive(createBrGeneralFormData(formData)),
-      createMultiEditOptions(mixedFields)
-    )
-  }
-
   // The type, the format and the proxy selects, in their order on the step
   function mountMultiEditStep(
     formData: Partial<BackupRepositoryGeneralFormData>,
@@ -275,9 +258,11 @@ describe('multi-edit mode', () => {
   })
 
   it('accepts a type and a format left mixed', async () => {
-    const result = mountComposable(() =>
-      createMultiEditGeneralForm({ name: 'My repository' }, ['type', 'backupFormat'])
-    ).wrapper.vm
+    const result = mountFormComposable(
+      useBackupRepositoryGeneralForm,
+      createBrGeneralFormData({ name: 'My repository' }),
+      createMultiEditOptions(['type', 'backupFormat'])
+    )
 
     expect(await result.validate()).toBe(true)
   })

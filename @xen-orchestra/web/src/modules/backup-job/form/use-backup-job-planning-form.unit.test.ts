@@ -1,24 +1,9 @@
-import {
-  type BackupJobPlanningFormData,
-  useBackupJobPlanningForm,
-} from '@/modules/backup-job/form/use-backup-job-planning-form.ts'
-import { mountComposableWithI18n } from '@/test/mount-composable.ts'
-import { reactive } from 'vue'
-
-function createPlanningFormData(): BackupJobPlanningFormData {
-  return {
-    cron: '0 0 * * *',
-    timezone: 'Europe/Paris',
-    timeout: undefined,
-    nRetriesVmBackupFailures: undefined,
-    reportWhen: 'failure',
-    reportRecipients: [],
-    hideSuccessfulItems: false,
-  }
-}
+import { useBackupJobPlanningForm } from '@/modules/backup-job/form/use-backup-job-planning-form.ts'
+import { createBackupJobPlanningFormData } from '@/test/backup-job-form-data.ts'
+import { mountFormComposable } from '@/test/mount-composable.ts'
 
 function mountPlanningForm() {
-  return mountComposableWithI18n(() => useBackupJobPlanningForm(reactive(createPlanningFormData())))
+  return mountFormComposable(useBackupJobPlanningForm, createBackupJobPlanningFormData())
 }
 
 describe('bindings', () => {

@@ -12,6 +12,7 @@ import {
 } from '@/modules/backup-job/form/use-backup-job-source-form.ts'
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
+import { createBackupJobSourceFormData } from '@/test/backup-job-form-data.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoBackupLogCollection } from '@/test/mock-xo-backup-log-collection.ts'
@@ -25,22 +26,7 @@ mockBackupJobFormCollections()
 mockXoBackupLogCollection()
 
 function mountSourceStep(formData: Partial<BackupJobSourceFormData> = {}) {
-  const data = reactive<BackupJobSourceFormData>({
-    name: '',
-    enabled: true,
-    dataSource: 'vm',
-    mode: 'delta',
-    saveXoConfig: false,
-    savePoolsMetadata: true,
-    proxy: undefined,
-    sourceBackupRepository: undefined,
-    scopeType: 'all',
-    vmIds: [],
-    vmFilter: '',
-    poolIds: [],
-    poolFilter: '',
-    ...formData,
-  })
+  const data = reactive(createBackupJobSourceFormData(formData))
 
   return mount(
     defineComponent(() => {

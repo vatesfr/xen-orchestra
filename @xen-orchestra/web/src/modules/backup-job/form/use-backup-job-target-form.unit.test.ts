@@ -7,11 +7,12 @@ import {
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
+import { createBackupJobTargetFormData } from '@/test/backup-job-form-data.ts'
 import { createBr, PROXY_BR } from '@/test/create-br.ts'
 import { PROXY_ID } from '@/test/create-proxy.ts'
 import { backupRepositoryCollectionMock } from '@/test/mock-xo-backup-repository-collection.ts'
-import { mountComposableWithI18n } from '@/test/mount-composable.ts'
-import { reactive, ref } from 'vue'
+import { mountFormComposable } from '@/test/mount-composable.ts'
+import { ref } from 'vue'
 
 const NO_PROXY_BR = createBr({ id: 'br-no-proxy' as FrontXoBackupRepository['id'] })
 
@@ -20,47 +21,6 @@ mockBackupJobFormCollections()
 beforeEach(() => {
   backupRepositoryCollectionMock.backupRepositories.value = [NO_PROXY_BR, PROXY_BR]
 })
-
-function createTargetFormData(): BackupJobTargetFormData {
-  return {
-    storageTargets: ['backup-repository'],
-    backupRepository: {
-      targetProxy: undefined,
-      backupRepositoryScopeType: 'all',
-      backupRepositoryIds: [],
-      backupRepositoryFilter: '',
-      backupDistribution: 'every',
-      exportRetention: 3,
-      ltrDailyRetention: 0,
-      ltrDailyKeep: undefined,
-      ltrWeeklyRetention: 0,
-      ltrWeeklyKeep: undefined,
-      ltrMonthlyRetention: 0,
-      ltrMonthlyKeep: undefined,
-      ltrYearlyRetention: 0,
-      ltrYearlyKeep: undefined,
-      strictGfs: false,
-      mergeBackupsSynchronously: false,
-    },
-    storageRepository: {
-      storageRepositoryScopeType: 'all',
-      storageRepositoryIds: [],
-      storageRepositoryFilter: '',
-      replicaDistribution: 'every',
-      copyRetention: undefined,
-    },
-    healthCheck: {
-      healthCheckEnabled: false,
-      healthCheckSr: undefined,
-      healthCheckVmTags: [],
-      healthCheckTimeout: 10,
-      healthCheckSchedule: 'always',
-      healthCheckMonthDays: [],
-      healthCheckWeekDays: [],
-      healthCheckHours: [],
-    },
-  }
-}
 
 function mountTargetForm(
   dataSource: BackupJobDataSource,
@@ -73,19 +33,18 @@ function mountTargetForm(
     sourceProxy?: FrontXoProxy['id']
   } = {}
 ) {
-  const formData = createTargetFormData()
+  const formData = createBackupJobTargetFormData()
 
-  return mountComposableWithI18n(() =>
-    useBackupJobTargetForm(
-      reactive({
-        ...formData,
-        storageTargets: storageTargets ?? formData.storageTargets,
-        backupRepository: { ...formData.backupRepository, ...backupRepository },
-      }),
-      ref(dataSource),
-      ref(undefined),
-      ref(sourceProxy)
-    )
+  return mountFormComposable(
+    useBackupJobTargetForm,
+    {
+      ...formData,
+      storageTargets: storageTargets ?? formData.storageTargets,
+      backupRepository: { ...formData.backupRepository, ...backupRepository },
+    },
+    ref(dataSource),
+    ref(undefined),
+    ref(sourceProxy)
   )
 }
 

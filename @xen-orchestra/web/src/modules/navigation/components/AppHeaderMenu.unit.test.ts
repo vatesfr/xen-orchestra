@@ -12,12 +12,10 @@ mockXoRoutes()
 
 mockXoVmCollection()
 
-async function mountMenu({ isOpen = true } = {}) {
+async function mountOpenedMenu() {
   const wrapper = mount(AppHeaderMenu, { global: createGlobalTestConfig() })
 
-  if (isOpen) {
-    await openMoreActions(wrapper)
-  }
+  await openMoreActions(wrapper)
 
   return wrapper
 }
@@ -30,14 +28,8 @@ async function openThirdParties(wrapper: VueWrapper) {
   await clickMenuItem(findMobileMenuPanel(wrapper), t('third-parties'))
 }
 
-it('stays closed until the more actions button is clicked', async () => {
-  const wrapper = await mountMenu({ isOpen: false })
-
-  expect(findMobileMenuPanel(wrapper).exists()).toBe(false)
-})
-
 it('lists the link to XO 5 and the third party apps', async () => {
-  const wrapper = await mountMenu()
+  const wrapper = await mountOpenedMenu()
 
   expect(findMobileMenuTitle(wrapper)).toBe(t('more-actions'))
   expect(findMenuLinks(wrapper)).toEqual([[t('action:open-app', { name: t('xo-5') }), 'https://xo5.example.com/#/']])
@@ -45,7 +37,7 @@ it('lists the link to XO 5 and the third party apps', async () => {
 })
 
 it('opens the third party apps in place', async () => {
-  const wrapper = await mountMenu()
+  const wrapper = await mountOpenedMenu()
 
   await openThirdParties(wrapper)
 

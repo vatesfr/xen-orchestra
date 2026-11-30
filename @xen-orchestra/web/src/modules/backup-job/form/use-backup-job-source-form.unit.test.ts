@@ -9,6 +9,7 @@ import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collecti
 import { toVmQueryPreviewItem } from '@/modules/vm/utils/xo-vm-query-preview-item.util.ts'
 import { BACKUP_JOB_WEB_VM } from '@/test/backup-job-fixtures.ts'
 import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
+import { createBackupJobSourceFormData } from '@/test/backup-job-form-data.ts'
 import { createBr, PROXY_BR } from '@/test/create-br.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { createProxy, PROXY_ID } from '@/test/create-proxy.ts'
@@ -19,10 +20,9 @@ import { xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { proxyCollectionMock } from '@/test/mock-xo-proxy-collection.ts'
 import { vmBackupArchiveCollectionMock } from '@/test/mock-xo-vm-backup-archive-collection.ts'
 import { vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
-import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { mountFormComposable } from '@/test/mount-composable.ts'
 import { VM_POWER_STATE } from '@vates/types'
 import { flushPromises } from '@vue/test-utils'
-import { reactive } from 'vue'
 
 const SOURCE_BR = createBr({ id: 'br-source' as FrontXoBackupRepository['id'] })
 
@@ -55,26 +55,8 @@ beforeEach(() => {
   ]
 })
 
-function createSourceFormData(): BackupJobSourceFormData {
-  return {
-    name: 'Daily backup',
-    enabled: true,
-    dataSource: 'vm',
-    mode: 'delta',
-    saveXoConfig: false,
-    savePoolsMetadata: true,
-    proxy: undefined,
-    sourceBackupRepository: undefined,
-    scopeType: 'all',
-    vmIds: [],
-    vmFilter: '',
-    poolIds: [],
-    poolFilter: '',
-  }
-}
-
 function mountSourceForm(formData: Partial<BackupJobSourceFormData> = {}) {
-  return mountComposableWithI18n(() => useBackupJobSourceForm(reactive({ ...createSourceFormData(), ...formData })))
+  return mountFormComposable(useBackupJobSourceForm, createBackupJobSourceFormData(formData))
 }
 
 const MIRROR_FORM_DATA: Partial<BackupJobSourceFormData> = {

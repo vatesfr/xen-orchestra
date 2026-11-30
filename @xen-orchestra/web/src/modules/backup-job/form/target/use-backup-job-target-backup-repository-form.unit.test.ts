@@ -4,6 +4,7 @@ import {
 } from '@/modules/backup-job/form/target/use-backup-job-target-backup-repository-form.ts'
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
+import { createBackupJobTargetBackupRepositoryFormData } from '@/test/backup-job-form-data.ts'
 import { createBr, PROXY_BR } from '@/test/create-br.ts'
 import { createProxy, PROXY_ID } from '@/test/create-proxy.ts'
 import {
@@ -11,9 +12,9 @@ import {
   mockXoBackupRepositoryCollection,
 } from '@/test/mock-xo-backup-repository-collection.ts'
 import { mockXoProxyCollection, proxyCollectionMock } from '@/test/mock-xo-proxy-collection.ts'
-import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { mountFormComposable } from '@/test/mount-composable.ts'
 import { flushPromises } from '@vue/test-utils'
-import { reactive, type Ref, ref } from 'vue'
+import { type Ref, ref } from 'vue'
 
 const NFS_BR = createBr({ id: 'br-nfs' as FrontXoBackupRepository['id'], url: 'nfs://192.168.1.10:/exports' })
 const LOCAL_BR = createBr({ id: 'br-local' as FrontXoBackupRepository['id'], url: 'file:///var/backups' })
@@ -26,27 +27,6 @@ beforeEach(() => {
   proxyCollectionMock.proxies.value = [createProxy({ id: PROXY_ID })]
   backupRepositoryCollectionMock.backupRepositories.value = [NFS_BR, LOCAL_BR, PROXY_BR]
 })
-
-function createBackupRepositoryFormData(): BackupJobTargetBackupRepositoryFormData {
-  return {
-    targetProxy: undefined,
-    backupRepositoryScopeType: 'all',
-    backupRepositoryIds: [],
-    backupRepositoryFilter: '',
-    backupDistribution: 'every',
-    exportRetention: 3,
-    ltrDailyRetention: 0,
-    ltrDailyKeep: undefined,
-    ltrWeeklyRetention: 0,
-    ltrWeeklyKeep: undefined,
-    ltrMonthlyRetention: 0,
-    ltrMonthlyKeep: undefined,
-    ltrYearlyRetention: 0,
-    ltrYearlyKeep: undefined,
-    strictGfs: false,
-    mergeBackupsSynchronously: false,
-  }
-}
 
 function mountBackupRepositoryForm(
   formData: Partial<BackupJobTargetBackupRepositoryFormData> = {},
@@ -62,14 +42,13 @@ function mountBackupRepositoryForm(
     proxy?: Ref<FrontXoProxy['id'] | undefined>
   } = {}
 ) {
-  return mountComposableWithI18n(() =>
-    useBackupJobTargetBackupRepositoryForm(
-      reactive({ ...createBackupRepositoryFormData(), ...formData }),
-      ref(isActive),
-      ref(hasRetentionStrategy),
-      ref(sourceBackupRepositoryId),
-      proxy
-    )
+  return mountFormComposable(
+    useBackupJobTargetBackupRepositoryForm,
+    createBackupJobTargetBackupRepositoryFormData(formData),
+    ref(isActive),
+    ref(hasRetentionStrategy),
+    ref(sourceBackupRepositoryId),
+    proxy
   )
 }
 
