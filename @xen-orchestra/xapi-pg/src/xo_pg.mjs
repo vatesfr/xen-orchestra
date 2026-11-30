@@ -10,6 +10,7 @@ const { info } = createLogger('xo-pg')
 /**
  * @typedef {object} PgTransportOptions
  * @property {boolean} [pgDropSchemaTables] Drop existing schema tables when preparing a pool.
+ * @property {number} [pgEventFromTimeout] Timeout in seconds for event.from() when running the worker.
  * @property {boolean} [pgReadRpcFromDB] Intercept the RPC call and answer from the DB if possible
  */
 
@@ -32,7 +33,7 @@ function getNonSessionMethods(classDict) {
  * @param classDict
  * @param {PgTransportOptions} [options]
  */
-async function prepareForPool(poolUuid, poolRef, dbPool, classDict, options = {}) {
+export async function prepareForPool(poolUuid, poolRef, dbPool, classDict, options = {}) {
   return await withClient(dbPool, async dbClient => {
     const schemas = await ensureSchemasExistsWithoutConflict(
       dbClient,
@@ -48,6 +49,30 @@ async function prepareForPool(poolUuid, poolRef, dbPool, classDict, options = {}
     const eventStore = new EventStore(dbObjects.XAPIDBCLASSES, dbObjects.EVENT_MODELS, poolRef, dbObjects.VIEW_NAMES)
     return { classNameFixer, eventStore, dbObjects }
   })
+}
+
+export async function refillDBEvents(
+  dbPool,
+  eventStore,
+  classNameFixer,
+  getBatch,
+  getSessionId,
+  timeout,
+  shouldIngest
+) {
+  // using separate db client for each action because event.from might be blocking
+  const lastTokenFromDB = await withClient(dbPool, async dbClient => await eventStore.getLastToken(dbClient))
+  info('refilling event store... ', { token: lastTokenFromDB, timeout })
+  const batch = await getBatch(lastTokenFromDB || '')
+  if (shouldIngest !== undefined && !shouldIngest()) {
+    return
+  }
+  const fixedNames = classNameFixer(batch)
+  await withClient(dbPool, async dbClient => {
+    await eventStore.ingestEvents(dbClient, fixedNames, getSessionId())
+    info('refill done', { token: fixedNames.token, changeCount: fixedNames.events.length })
+  })
+  return fixedNames
 }
 
 /**
@@ -78,19 +103,6 @@ export async function createPgTransport(pgUrl, createRealTransport, options = {}
     // classes we want to observe, xen-api discovers them with system.listMethods
     let observedClassesDict = null
     let observedClassNames = null
-    async function refillDBEvents(dbPool, sessionId, classNames, timeout = 0.0) {
-      // using separate db client for each action because event.from might be blocking
-      const lastTokenFromDB = await withClient(dbPool, async dbClient => await eventStore.getLastToken(dbClient))
-      // we need to do an initial load with events.from(), because pulling the objects class by class with
-      // get_all_records() doesn't allow keeping all the foreign constraints intact during the insert.
-      info('refilling event store... ', { token: lastTokenFromDB, timeout })
-      const batch = await realTransport('event.from', [sessionId, classNames, lastTokenFromDB || '', timeout])
-      const fixedNames = classNameFixer(batch)
-      await withClient(dbPool, async dbClient => {
-        await eventStore.ingestEvents(dbClient, fixedNames, sessionId)
-        info('refill done', { token: fixedNames.token, changeCount: fixedNames.events.length })
-      })
-    }
 
     /**
      * special function hijacking the first call to prepare the system
@@ -125,7 +137,14 @@ export async function createPgTransport(pgUrl, createRealTransport, options = {}
           const other = new Set(observedClassNames)
           info(`XO wants to get, but xo-pg doesn't track: `, paramClassesSet.difference(other))
           info(`xo-pg tracks but XO doesn't: `, other.difference(paramClassesSet))
-          await refillDBEvents(dbPool, sessionId, observedClassNames, timeout)
+          await refillDBEvents(
+            dbPool,
+            eventStore,
+            classNameFixer,
+            token => realTransport('event.from', [sessionId, observedClassNames, token, timeout]),
+            () => sessionId,
+            timeout
+          )
           const result = await withClient(dbPool, async dbClient => await eventStore.eventsFrom(dbClient, token))
           info('computed events between', { from: params[2], to: result.token, timeout: params[3] })
           return result
@@ -153,7 +172,7 @@ export async function createPgTransport(pgUrl, createRealTransport, options = {}
         }
       }
       if (method === 'pool.get_all_records') {
-        if (eventStore === null && Object.keys(result).length) {
+        if (eventStore === null && classNameFixer === null && Object.keys(result).length) {
           const [firstPoolRef, firstPoolRecord] = Object.entries(result)[0]
           ;({ classNameFixer, eventStore } = await prepareForPool(
             firstPoolRecord.uuid,
@@ -163,7 +182,14 @@ export async function createPgTransport(pgUrl, createRealTransport, options = {}
             options
           ))
           info(`observedClassNames ${observedClassNames}`)
-          await refillDBEvents(dbPool, params[0], observedClassNames)
+          await refillDBEvents(
+            dbPool,
+            eventStore,
+            classNameFixer,
+            token => realTransport('event.from', [params[0], observedClassNames, token, 0]),
+            () => params[0],
+            0
+          )
         }
       }
       return result

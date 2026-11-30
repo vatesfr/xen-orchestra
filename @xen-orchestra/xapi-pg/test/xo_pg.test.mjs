@@ -2,7 +2,7 @@ import * as assert from 'node:assert'
 import { test } from 'node:test'
 import { Pool } from 'pg'
 import { EventStore } from '../src/event_store.mjs'
-import { createPgTransport } from '../src/xo-pg.mjs'
+import { createPgTransport } from '../src/xo_pg.mjs'
 
 test('createPgTransport checks the connection and wraps the transport', async t => {
   const queries = []

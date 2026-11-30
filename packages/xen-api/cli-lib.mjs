@@ -1,5 +1,5 @@
 /* eslint-disable no-console */
-import { createPgTransport } from '@xen-orchestra/xapi-pg/src/xo-pg.mjs'
+import { createPgTransport } from '@xen-orchestra/xapi-pg/src/xo_pg.mjs'
 import blocked from 'blocked'
 import filter from 'lodash/filter.js'
 import find from 'lodash/find.js'
