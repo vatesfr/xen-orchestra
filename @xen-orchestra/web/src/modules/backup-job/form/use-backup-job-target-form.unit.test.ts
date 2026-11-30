@@ -10,9 +10,8 @@ import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections
 import { createBr, PROXY_BR } from '@/test/create-br.ts'
 import { PROXY_ID } from '@/test/create-proxy.ts'
 import { backupRepositoryCollectionMock } from '@/test/mock-xo-backup-repository-collection.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { reactive, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 const NO_PROXY_BR = createBr({ id: 'br-no-proxy' as FrontXoBackupRepository['id'] })
 
@@ -76,23 +75,18 @@ function mountTargetForm(
 ) {
   const formData = createTargetFormData()
 
-  return mountComposable(() => {
-    const { t } = useI18n()
-
-    return {
-      ...useBackupJobTargetForm(
-        reactive({
-          ...formData,
-          storageTargets: storageTargets ?? formData.storageTargets,
-          backupRepository: { ...formData.backupRepository, ...backupRepository },
-        }),
-        ref(dataSource),
-        ref(undefined),
-        ref(sourceProxy)
-      ),
-      t,
-    }
-  }).wrapper.vm
+  return mountComposableWithI18n(() =>
+    useBackupJobTargetForm(
+      reactive({
+        ...formData,
+        storageTargets: storageTargets ?? formData.storageTargets,
+        backupRepository: { ...formData.backupRepository, ...backupRepository },
+      }),
+      ref(dataSource),
+      ref(undefined),
+      ref(sourceProxy)
+    )
+  )
 }
 
 function getSections(form: ReturnType<typeof mountTargetForm>) {

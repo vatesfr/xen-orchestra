@@ -6,6 +6,7 @@ import { createHost } from '@/test/create-host.ts'
 import { createEncryptedNetwork } from '@/test/create-network.ts'
 import { createPool, OTHER_POOL_ID, UNKNOWN_POOL_ID } from '@/test/create-pool.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { withI18n } from '@/test/mount-composable.ts'
 import { mountWithSetupResult } from '@/test/mount-with-setup.ts'
 import { dangerMessage } from '@core-test/field-messages.ts'
 import { renderSelect } from '@core-test/mount-with-select.ts'
@@ -13,7 +14,6 @@ import { chooseSelectOption, findSelectOptionLabels, openSelect } from '@core-te
 import { TUNNEL_PROTOCOL } from '@vates/types'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { h, nextTick, reactive } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 mockXoCollections('pool', 'host', 'network')
 
@@ -46,14 +46,8 @@ beforeEach(() => {
 
 // The encapsulation and the preferred center are only chosen through their select, rendered here
 function mountForm(poolId: FrontXoPool['id'] = POOL.id) {
-  function createForm() {
-    const { t } = useI18n()
-
-    return reactive({ ...useNewPrivateNetworkForm(poolId), t })
-  }
-
   const { wrapper, result: form } = mountWithSetupResult(() => {
-    const form = createForm()
+    const form = reactive(withI18n(() => useNewPrivateNetworkForm(poolId))())
 
     return {
       result: form,

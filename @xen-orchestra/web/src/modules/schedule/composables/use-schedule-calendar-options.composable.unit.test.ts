@@ -2,15 +2,10 @@ import {
   type ScheduleCalendarOptionsConfig,
   useScheduleCalendarOptions,
 } from '@/modules/schedule/composables/use-schedule-calendar-options.composable.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
-import { useI18n } from 'vue-i18n'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 
 function mountCalendarOptions(config?: ScheduleCalendarOptionsConfig) {
-  return mountComposable(() => {
-    const { locale } = useI18n()
-
-    return { ...useScheduleCalendarOptions(config), locale }
-  }).wrapper.vm
+  return mountComposableWithI18n(() => useScheduleCalendarOptions(config))
 }
 
 describe('minuteOptions', () => {

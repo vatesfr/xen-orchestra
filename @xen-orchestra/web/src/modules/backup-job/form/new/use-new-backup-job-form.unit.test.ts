@@ -6,9 +6,8 @@ import { createBr, PROXY_BR } from '@/test/create-br.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { backupRepositoryCollectionMock } from '@/test/mock-xo-backup-repository-collection.ts'
 import { xoCollectionsMock } from '@/test/mock-xo-collections.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { flushPromises } from '@vue/test-utils'
-import { useI18n } from 'vue-i18n'
 
 const ENABLED_BR = createBr({ id: 'br-enabled' as FrontXoBackupRepository['id'] })
 const DISABLED_BR = createBr({ id: 'br-disabled' as FrontXoBackupRepository['id'], enabled: false })
@@ -23,11 +22,7 @@ beforeEach(() => {
 })
 
 function mountNewForm() {
-  return mountComposable(() => {
-    const { t } = useI18n()
-
-    return { ...useNewBackupJobForm(), t }
-  }).wrapper.vm
+  return mountComposableWithI18n(useNewBackupJobForm)
 }
 
 type NewForm = ReturnType<typeof mountNewForm>

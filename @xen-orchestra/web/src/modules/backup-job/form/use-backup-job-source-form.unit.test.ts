@@ -19,11 +19,10 @@ import { xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { proxyCollectionMock } from '@/test/mock-xo-proxy-collection.ts'
 import { vmBackupArchiveCollectionMock } from '@/test/mock-xo-vm-backup-archive-collection.ts'
 import { vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { VM_POWER_STATE } from '@vates/types'
 import { flushPromises } from '@vue/test-utils'
 import { reactive } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 const SOURCE_BR = createBr({ id: 'br-source' as FrontXoBackupRepository['id'] })
 
@@ -75,11 +74,7 @@ function createSourceFormData(): BackupJobSourceFormData {
 }
 
 function mountSourceForm(formData: Partial<BackupJobSourceFormData> = {}) {
-  return mountComposable(() => {
-    const { t } = useI18n()
-
-    return { ...useBackupJobSourceForm(reactive({ ...createSourceFormData(), ...formData })), t }
-  }).wrapper.vm
+  return mountComposableWithI18n(() => useBackupJobSourceForm(reactive({ ...createSourceFormData(), ...formData })))
 }
 
 const MIRROR_FORM_DATA: Partial<BackupJobSourceFormData> = {

@@ -7,9 +7,8 @@ import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/us
 import { createPool } from '@/test/create-pool.ts'
 import { createSr } from '@/test/create-sr.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { reactive, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 const POOL_ID = 'pool-1' as FrontXoPool['id']
 
@@ -35,17 +34,12 @@ function createStorageRepositoryFormData(): BackupJobTargetStorageRepositoryForm
 }
 
 function mountStorageRepositoryForm(formData: Partial<BackupJobTargetStorageRepositoryFormData> = {}, isActive = true) {
-  return mountComposable(() => {
-    const { t } = useI18n()
-
-    return {
-      ...useBackupJobTargetStorageRepositoryForm(
-        reactive({ ...createStorageRepositoryFormData(), ...formData }),
-        ref(isActive)
-      ),
-      t,
-    }
-  }).wrapper.vm
+  return mountComposableWithI18n(() =>
+    useBackupJobTargetStorageRepositoryForm(
+      reactive({ ...createStorageRepositoryFormData(), ...formData }),
+      ref(isActive)
+    )
+  )
 }
 
 describe('availableStorageRepositories', () => {

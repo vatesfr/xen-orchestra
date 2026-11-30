@@ -2,9 +2,8 @@ import {
   type BackupJobPlanningFormData,
   useBackupJobPlanningForm,
 } from '@/modules/backup-job/form/use-backup-job-planning-form.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { reactive } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 function createPlanningFormData(): BackupJobPlanningFormData {
   return {
@@ -19,11 +18,7 @@ function createPlanningFormData(): BackupJobPlanningFormData {
 }
 
 function mountPlanningForm() {
-  return mountComposable(() => {
-    const { t } = useI18n()
-
-    return { ...useBackupJobPlanningForm(reactive(createPlanningFormData())), t }
-  }).wrapper.vm
+  return mountComposableWithI18n(() => useBackupJobPlanningForm(reactive(createPlanningFormData())))
 }
 
 describe('bindings', () => {

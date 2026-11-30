@@ -6,9 +6,8 @@ import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/us
 import { createSr } from '@/test/create-sr.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { reactive, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 const SR_ID = 'sr-1' as FrontXoSr['id']
 
@@ -34,14 +33,9 @@ function createHealthCheckFormData(): BackupJobTargetHealthCheckFormData {
 }
 
 function mountHealthCheckForm(formData: Partial<BackupJobTargetHealthCheckFormData> = {}, isActive = true) {
-  return mountComposable(() => {
-    const { t } = useI18n()
-
-    return {
-      ...useBackupJobTargetHealthCheckForm(reactive({ ...createHealthCheckFormData(), ...formData }), ref(isActive)),
-      t,
-    }
-  }).wrapper.vm
+  return mountComposableWithI18n(() =>
+    useBackupJobTargetHealthCheckForm(reactive({ ...createHealthCheckFormData(), ...formData }), ref(isActive))
+  )
 }
 
 describe('validate', () => {

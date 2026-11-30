@@ -11,10 +11,9 @@ import {
   mockXoBackupRepositoryCollection,
 } from '@/test/mock-xo-backup-repository-collection.ts'
 import { mockXoProxyCollection, proxyCollectionMock } from '@/test/mock-xo-proxy-collection.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { flushPromises } from '@vue/test-utils'
 import { reactive, type Ref, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 const NFS_BR = createBr({ id: 'br-nfs' as FrontXoBackupRepository['id'], url: 'nfs://192.168.1.10:/exports' })
 const LOCAL_BR = createBr({ id: 'br-local' as FrontXoBackupRepository['id'], url: 'file:///var/backups' })
@@ -63,20 +62,15 @@ function mountBackupRepositoryForm(
     proxy?: Ref<FrontXoProxy['id'] | undefined>
   } = {}
 ) {
-  return mountComposable(() => {
-    const { t } = useI18n()
-
-    return {
-      ...useBackupJobTargetBackupRepositoryForm(
-        reactive({ ...createBackupRepositoryFormData(), ...formData }),
-        ref(isActive),
-        ref(hasRetentionStrategy),
-        ref(sourceBackupRepositoryId),
-        proxy
-      ),
-      t,
-    }
-  }).wrapper.vm
+  return mountComposableWithI18n(() =>
+    useBackupJobTargetBackupRepositoryForm(
+      reactive({ ...createBackupRepositoryFormData(), ...formData }),
+      ref(isActive),
+      ref(hasRetentionStrategy),
+      ref(sourceBackupRepositoryId),
+      proxy
+    )
+  )
 }
 
 describe('availableBackupRepositories', () => {

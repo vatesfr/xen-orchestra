@@ -4,9 +4,8 @@ import {
 } from '@/modules/backup-job/form/use-backup-job-transfer-form.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { reactive, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 mockXoVmCollection()
 
@@ -37,18 +36,9 @@ function mountTransferForm(
   formData: Partial<BackupJobTransferFormData> = {},
   { isIncremental = true, isMirror = false } = {}
 ) {
-  return mountComposable(() => {
-    const { t } = useI18n()
-
-    return {
-      ...useBackupJobTransferForm(
-        reactive({ ...createTransferFormData(), ...formData }),
-        ref(isIncremental),
-        ref(isMirror)
-      ),
-      t,
-    }
-  }).wrapper.vm
+  return mountComposableWithI18n(() =>
+    useBackupJobTransferForm(reactive({ ...createTransferFormData(), ...formData }), ref(isIncremental), ref(isMirror))
+  )
 }
 
 describe('validate', () => {
