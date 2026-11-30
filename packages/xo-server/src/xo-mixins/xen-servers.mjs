@@ -468,9 +468,10 @@ export default class XenServers {
     let { poolMarkingInterval, poolMarkingMaxAge, poolMarkingPrefix, ...xapiOptions } = config.get('xapiOptions')
     poolMarkingInterval = parseDuration(poolMarkingInterval)
     poolMarkingMaxAge = parseDuration(poolMarkingMaxAge)
-    const pgUrl = config.getOptional(['xo-pg', 'pgUrl'])
+    const pgOptions = config.getOptional(['xapiOptions', 'pg'])
+    const pgUrl = pgOptions?.pgUrl
     if (pgUrl) {
-      xapiOptions.transport = await createPgTransport(pgUrl, transports['json-rpc'], config.getOptional('xo-pg'))
+      xapiOptions.transport = await createPgTransport(pgUrl, transports['json-rpc'], pgOptions)
     }
     const xapi = (this._xapis[server.id] = new Xapi({
       allowUnauthorized: server.allowUnauthorized,
