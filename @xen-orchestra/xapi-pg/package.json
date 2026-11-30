@@ -3,15 +3,18 @@
   "version": "1.0.0",
   "description": "Save XAPI entities to PostgresSQL",
   "license": "AGPL-3.0-or-later",
-  "main": "index.js",
   "bugs": "https://github.com/vatesfr/xen-orchestra/issues",
   "repository": {
-    "directory": "@xen-orchestra/fs",
+    "directory": "@xen-orchestra/xapi-pg",
     "type": "git",
     "url": "https://github.com/vatesfr/xen-orchestra.git"
   },
-  "preferGlobal": true,
   "private": false,
+  "files": [
+    "src",
+    "xenapi.json",
+    "README.md"
+  ],
   "dependencies": {
     "@xen-orchestra/log": "^1.0.0",
     "pg": "^8.20.0"
