@@ -6,7 +6,6 @@ import {
   createNewerV2vMigrationList,
   createV2vDestinationDefaults,
   createV2vMigrationList,
-  createV2vMigrationListVms,
 } from '@/test/create-v2v-migration-list.ts'
 import { createV2vWizardRouter, findV2vRouteQuery } from '@/test/create-v2v-wizard-router.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
@@ -14,6 +13,7 @@ import { mountComposable } from '@/test/mount-composable.ts'
 import { seedV2vDestinationPools } from '@/test/seed-v2v-destination-pools.ts'
 import { createConnectedV2vContext, v2vConnectionProvide } from '@/test/v2v-connection-provide.ts'
 import { readV2vMigrationListStorage, seedV2vMigrationList } from '@/test/v2v-migration-list-storage.ts'
+import { V2V_EMPTY_LIST, V2V_LIST_WITH_VMS } from '@/test/v2v-wizard-fixtures.ts'
 import { flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
@@ -24,8 +24,6 @@ const POOL = createPool()
 const CONNECTION = createV2vConnection()
 
 const DEFAULTS = createV2vDestinationDefaults({ sr: POOL.default_SR })
-
-const LIST_WITH_VMS = createV2vMigrationList({ vms: createV2vMigrationListVms(4) })
 
 async function mountDestinationStep(query: Record<string, string> = {}) {
   seedV2vDestinationPools([{ pool: POOL, managementNetworkId: DEFAULTS.network }])
@@ -73,32 +71,31 @@ describe('form', () => {
   })
 
   it('prefills the defaults of the list stored for the chosen pool', async () => {
-    const storedList = createV2vMigrationList()
-    seedV2vMigrationList(storedList)
+    seedV2vMigrationList(V2V_EMPTY_LIST)
     const { result } = await mountDestinationStep()
 
     await chooseV2vDestinationPool(result.form, POOL.id)
 
-    expect(result.form.formData).toEqual({ pool: POOL.id, ...storedList.defaults })
+    expect(result.form.formData).toEqual({ pool: POOL.id, ...V2V_EMPTY_LIST.defaults })
   })
 })
 
 describe('existingList', () => {
   it('is the source, the pool and the VM count of the list stored for the chosen pool', async () => {
-    seedV2vMigrationList(LIST_WITH_VMS)
+    seedV2vMigrationList(V2V_LIST_WITH_VMS)
 
     const { result } = await mountDestinationStep({ pool: POOL.id })
 
     expect(result.existingList).toEqual({
       sourceHost: CONNECTION.host,
       poolName: POOL.name_label,
-      vmCount: LIST_WITH_VMS.vms.length,
+      vmCount: V2V_LIST_WITH_VMS.vms.length,
     })
   })
 
   it.each([
     ['no list is stored', undefined],
-    ['the stored list holds no VM', createV2vMigrationList()],
+    ['the stored list holds no VM', V2V_EMPTY_LIST],
   ])('is undefined when %s', async (_, storedList) => {
     if (storedList !== undefined) {
       seedV2vMigrationList(storedList)
@@ -110,7 +107,7 @@ describe('existingList', () => {
   })
 
   it('is undefined while the chosen pool is missing from the pools', async () => {
-    seedV2vMigrationList(LIST_WITH_VMS)
+    seedV2vMigrationList(V2V_LIST_WITH_VMS)
     const { result } = await mountDestinationStep({ pool: POOL.id })
 
     xoCollectionsMock.pools.value = []
@@ -120,7 +117,7 @@ describe('existingList', () => {
   })
 
   it('is undefined until a pool is chosen', async () => {
-    seedV2vMigrationList(LIST_WITH_VMS)
+    seedV2vMigrationList(V2V_LIST_WITH_VMS)
 
     const { result } = await mountDestinationStep()
 

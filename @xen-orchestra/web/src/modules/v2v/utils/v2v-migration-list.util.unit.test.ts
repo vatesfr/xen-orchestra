@@ -9,7 +9,6 @@ import {
   createNewerV2vMigrationList,
   createV2vMigrationList,
   createV2vMigrationListVm,
-  createV2vMigrationListVms,
 } from '@/test/create-v2v-migration-list.ts'
 import {
   V2V_DATA_DISK,
@@ -19,11 +18,10 @@ import {
   V2V_VLAN_NETWORK,
   V2V_VLAN_NIC,
 } from '@/test/v2v-mapping-fixtures.ts'
+import { V2V_LIST_WITH_VMS } from '@/test/v2v-wizard-fixtures.ts'
 import type { XoV2vVm } from '@vates/types'
 
-const STORED_LIST = createV2vMigrationList({ vms: createV2vMigrationListVms(2) })
-
-const KEY = { sourceId: STORED_LIST.sourceId, poolId: STORED_LIST.poolId }
+const KEY = { sourceId: V2V_LIST_WITH_VMS.sourceId, poolId: V2V_LIST_WITH_VMS.poolId }
 
 const OVERRIDDEN_VM = createV2vMigrationListVm({
   disks: V2V_DISK_OVERRIDES,
@@ -45,7 +43,7 @@ describe('getV2vMigrationListStorageKey', () => {
 
 describe('buildV2vMigrationList', () => {
   it('creates a list with the defaults and the VMs', () => {
-    expect(buildV2vMigrationList(KEY, STORED_LIST.defaults, STORED_LIST.vms)).toEqual(STORED_LIST)
+    expect(buildV2vMigrationList(KEY, V2V_LIST_WITH_VMS.defaults, V2V_LIST_WITH_VMS.vms)).toEqual(V2V_LIST_WITH_VMS)
   })
 })
 
@@ -61,17 +59,17 @@ describe('findV2vMigrationListVm', () => {
   it('reads a VM missing from the list as without override', () => {
     const vmId = 'vm-gone' as XoV2vVm['id']
 
-    expect(findV2vMigrationListVm(STORED_LIST, vmId)).toEqual({ id: vmId })
+    expect(findV2vMigrationListVm(V2V_LIST_WITH_VMS, vmId)).toEqual({ id: vmId })
   })
 })
 
 describe('parseV2vMigrationList', () => {
   it('keeps a valid list', () => {
-    expect(parse(STORED_LIST)).toEqual(STORED_LIST)
+    expect(parse(V2V_LIST_WITH_VMS)).toEqual(V2V_LIST_WITH_VMS)
   })
 
   it('keeps the overrides of a VM', () => {
-    const list = { ...STORED_LIST, vms: [OVERRIDDEN_VM] }
+    const list = { ...V2V_LIST_WITH_VMS, vms: [OVERRIDDEN_VM] }
 
     expect(parse(list)).toEqual(list)
   })
@@ -90,7 +88,7 @@ describe('parseV2vMigrationList', () => {
     ['a VM that is no object', { vms: [null] }],
     ['a VM without id', { vms: [{}] }],
   ])('returns no list for %s', (_, overrides) => {
-    expect(parse({ ...STORED_LIST, ...overrides })).toBeUndefined()
+    expect(parse({ ...V2V_LIST_WITH_VMS, ...overrides })).toBeUndefined()
   })
 
   it.each([
@@ -103,7 +101,7 @@ describe('parseV2vMigrationList', () => {
     ['tags that are no array', { tags: 'web' }],
     ['a tag that is no string', { tags: ['web', 42] }],
   ])('returns no list for a VM with %s', (_, overrides) => {
-    expect(parse({ ...STORED_LIST, vms: [{ ...OVERRIDDEN_VM, ...overrides }] })).toBeUndefined()
+    expect(parse({ ...V2V_LIST_WITH_VMS, vms: [{ ...OVERRIDDEN_VM, ...overrides }] })).toBeUndefined()
   })
 })
 
@@ -113,9 +111,9 @@ describe('isV2vMigrationListOfNewerVersion', () => {
   })
 
   it.each([
-    ['a list of this version', STORED_LIST],
-    ['a list of an older version', { ...STORED_LIST, version: 0 }],
-    ['a version that is no number', { ...STORED_LIST, version: '2' }],
+    ['a list of this version', V2V_LIST_WITH_VMS],
+    ['a list of an older version', { ...V2V_LIST_WITH_VMS, version: 0 }],
+    ['a version that is no number', { ...V2V_LIST_WITH_VMS, version: '2' }],
     ['an object without version', {}],
     ['a value that is no object', '{not json'],
     ['no value', undefined],
