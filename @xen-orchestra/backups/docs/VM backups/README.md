@@ -296,9 +296,8 @@ It stops, between two operations (an operation started completes):
 
 - the snapshot retention (`_removeUnusedSnapshots()`), before its destroys: they all start at once;
 - the removal of the snapshot data (`_removeSnapshotData()`), unless it has started;
-- the deletion of the old backups and replicas made after the transfer (`deleteFirst` not set) by a full backup or
-  replication job, and of the old replicas by a delta replication job. A delta backup job still removes the metadata
-  of its old backups: the merge of their disks is part of `clean-vm`;
+- the deletion of the old backups and replicas made after the transfer (`deleteFirst` not set), the retention. The
+  merge of the disks of the old delta backups is part of `clean-vm`;
 - `clean-vm` (removal of unused disks, merges, orphan directories), and the merges of VHD files between two blocks. A
   merge writes its state (`.<disk>.merge.json`) before it rejects, so the next clean resumes it. The end of a merge,
   from the write of the merged metadata to the removal of the merged disks and the rename of the result, is not
@@ -311,6 +310,11 @@ It stops, between two operations (an operation started completes):
   Once `clean-vm` updates the metadata of the backups (removal of incomplete backups, size of the merged ones), it runs
   to its end, so that the cache and the journal record these changes;
 - the merge worker is not queued.
+
+Once the run is aborted, the snapshot retention, the removal of the snapshot data and the retention run in cleanup
+subtasks (`snapshot retention`, `snapshot data removal`, `retention`, see `runCleanupStep()`): the skip of the cleanup
+ends such a subtask with a failure before it starts, and the run goes on with its next step. A run that is not aborted
+runs them inline, without a subtask.
 
 It does not stop: the restart of a VM shut down for an offline backup, the restore of the VM's blocked operations,
 and the release of the remote lock of the VM.
