@@ -7,6 +7,7 @@ import { mockModule } from '@/test/spy-on-module.ts'
 import MenuTrigger from '@core/components/menu/MenuTrigger.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import { IK_HIDE_ACTION_BUTTON_BUSY, IK_IN_MENU } from '@core/utils/injection-keys.util.ts'
+import { findEmDashPrefixedText } from '@core-test/find-em-dash-prefixed-text.ts'
 import { clickMenuItem, getMenuTrigger } from '@core-test/menu.ts'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
@@ -53,7 +54,7 @@ it('opens the migration when the VM can be migrated', async () => {
   await clickMenuItem(wrapper)
 
   expect(getMenuTrigger(wrapper).props('disabled')).toBe(false)
-  expect(wrapper.find('.em-dash-prefix').exists()).toBe(false)
+  expect(findEmDashPrefixedText(wrapper)).toBeUndefined()
   expect(migrateVm).toHaveBeenCalledOnce()
 })
 
@@ -66,7 +67,7 @@ it('is disabled with the reason when the VM cannot be migrated', async () => {
   await clickMenuItem(wrapper)
 
   expect(getMenuTrigger(wrapper).props('disabled')).toBe(true)
-  expect(wrapper.get('.em-dash-prefix').text()).toBe(t('job:vm-migrate:paused'))
+  expect(findEmDashPrefixedText(wrapper)).toBe(t('job:vm-migrate:paused'))
   expect(migrateVm).not.toHaveBeenCalled()
 })
 
@@ -80,7 +81,7 @@ it('stays enabled when the migration is blocked, so the blocked modal can open',
   await clickMenuItem(wrapper)
 
   expect(getMenuTrigger(wrapper).props('disabled')).toBe(false)
-  expect(wrapper.find('.em-dash-prefix').exists()).toBe(false)
+  expect(findEmDashPrefixedText(wrapper)).toBeUndefined()
   expect(migrateVm).toHaveBeenCalledOnce()
 })
 
@@ -95,7 +96,7 @@ it('is busy, not disabled, while the VM is being migrated', async () => {
 
   expect(getMenuTrigger(wrapper).props('disabled')).toBe(false)
   expect(getMenuTrigger(wrapper).props('busy')).toBe(true)
-  expect(wrapper.find('.em-dash-prefix').exists()).toBe(false)
+  expect(findEmDashPrefixedText(wrapper)).toBeUndefined()
   expect(migrateVm).not.toHaveBeenCalled()
 })
 
@@ -117,7 +118,7 @@ describe('outside of a menu', () => {
     const wrapper = mountButton({ isInMenu: false })
 
     expect(wrapper.getComponent(UiButton).props('disabled')).toBe(true)
-    expect(wrapper.find('.em-dash-prefix').exists()).toBe(false)
+    expect(findEmDashPrefixedText(wrapper)).toBeUndefined()
   })
 
   it('is disabled without a loader while the VM is being migrated, when the loader is hidden', () => {
