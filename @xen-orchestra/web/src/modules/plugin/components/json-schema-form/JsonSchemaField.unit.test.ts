@@ -17,6 +17,7 @@ import VtsInputWrapper from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import { hasLoader } from '@core-test/expect-loader.ts'
 import { setFieldValue } from '@core-test/field-events.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
+import { findElementById } from '@core-test/find-element-by-id.ts'
 import { findLabelsOfFieldsWithMessage } from '@core-test/find-input-labels.ts'
 import { getButton } from '@core-test/get-button.ts'
 import { findSelectOptionLabels, findShownSelections, openSelect, pickSelectOption } from '@core-test/select.ts'
@@ -218,7 +219,10 @@ describe('validation', () => {
   it('gives each field the ID of its error, so that the error summary can focus it', () => {
     const { wrapper, form } = mountForm(schema, { bind: {} })
 
-    expect(form.errors.value.map(error => wrapper.find(`[id="${error.id}"] input`).exists())).toEqual([true, true])
+    expect(form.errors.value.map(error => findElementById(wrapper, error.id).find('input').exists())).toEqual([
+      true,
+      true,
+    ])
   })
 
   it('displays the error of an XO object field whose options are loading, and gives it its ID', async () => {
@@ -231,7 +235,7 @@ describe('validation', () => {
     await nextTick()
 
     expect(findLabelsOfFieldsWithMessage(wrapper, requiredMessage())).toEqual(['sr'])
-    expect(wrapper.find(`[id="${form.errors.value[0].id}"]`).exists()).toBe(true)
+    expect(findElementById(wrapper, form.errors.value[0].id).exists()).toBe(true)
   })
 
   it('displays the error of a list under its section', async () => {
