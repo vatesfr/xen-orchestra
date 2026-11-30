@@ -136,6 +136,13 @@ class Task {
   //
   // `cleanup`: this subtask does not follow the abort of its parent, so that it still runs after an abort: it follows
   // its parent's cleanup signal instead, until the cleanup itself is stopped (see `abortCleanup()`).
+  /**
+   * @param {object} [opts]
+   * @param {object} [opts.properties]
+   * @param {(event: object) => void} [opts.onProgress]
+   * @param {boolean} [opts.cleanup]
+   * @param {boolean} [opts.skipSubtasksAfterAbort]
+   */
   constructor({ properties, onProgress, cleanup = false, skipSubtasksAfterAbort = false } = {}) {
     this.#startData = { properties }
 

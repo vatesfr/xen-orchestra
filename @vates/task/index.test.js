@@ -432,6 +432,32 @@ describe('Task', function () {
       )
     })
 
+    it('does not run a cleanup subtask created after the call, with skipSubtasksAfterAbort', async function () {
+      const task = createTask({ skipSubtasksAfterAbort: true })
+      const reason = {}
+      let called = false
+      let subtask
+
+      await task.run(async () => {
+        task.abortCleanup(reason)
+
+        subtask = new Task({ cleanup: true })
+        await assert.rejects(
+          subtask.run(() => {
+            called = true
+          }),
+          error => error === reason
+        )
+      })
+
+      assert.equal(called, false)
+      assert.equal(subtask.status, 'failure')
+      assert.deepEqual(
+        task.$events.filter(_ => _.id === subtask.id).map(_ => _.type),
+        ['start', 'abortionRequested', 'end']
+      )
+    })
+
     it('leaves a subtask that is not a cleanup subtask following the abort only', async function () {
       const task = createTask()
 
