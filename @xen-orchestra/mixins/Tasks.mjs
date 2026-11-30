@@ -57,7 +57,7 @@ export default class Tasks extends EventEmitter {
   // contains consolidated logs of all live and finished tasks
   #store
 
-  // contains instance of running tasks (required for interaction, e.g. aborting)
+  // abort handles of the running tasks, internal and external: `{ abort(reason, { skipCleanup }) }`
   #tasks = new Map()
 
   #onProgressBuffer = new Map()
@@ -412,15 +412,6 @@ export default class Tasks extends EventEmitter {
   async abort(id, reason, { skipCleanup = false } = {}) {
     const task = this.#tasks.get(id)
     if (task !== undefined) {
-      if (typeof task.abortCleanup === 'function') {
-        // internal task
-        task.abort(reason)
-        if (skipCleanup) {
-          task.abortCleanup()
-        }
-        return
-      }
-      // handle of an external task
       return task.abort(reason, { skipCleanup })
     }
 
@@ -455,7 +446,14 @@ export default class Tasks extends EventEmitter {
 
     const task = new Task({ properties: { ...props, name, objectId, userId, type }, onProgress: this.#onProgress })
 
-    tasks.set(task.id, task)
+    tasks.set(task.id, {
+      abort(reason, { skipCleanup = false } = {}) {
+        task.abort(reason)
+        if (skipCleanup) {
+          task.abortCleanup()
+        }
+      },
+    })
     if (clearLogOnSuccess) {
       this.#logsToClearOnSuccess.add(task.id)
     }
