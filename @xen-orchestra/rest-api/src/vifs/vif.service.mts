@@ -28,9 +28,27 @@ export class VifService {
     this.#restApi = restApi
   }
 
-  async #allocIpAddressesToNewVif(xapi: Xapi, vifRef: XenApiVif['$ref'], ipAddresses: string[]): Promise<XoVif['id']> {
+  /**
+   * The VIF already exists: failing to book its IP addresses must not lose its ID,
+   * so the error is logged with what is needed to fix the IP pools manually.
+   */
+  async #allocIpAddressesToNewVif(
+    xapi: Xapi,
+    vifRef: XenApiVif['$ref'],
+    ipAddresses: string[],
+    previousVifId: XoVif['id']
+  ): Promise<XoVif['id']> {
     const vifId = (await xapi.barrier<XenApiVif>(vifRef)).uuid as XoVif['id']
-    await this.#restApi.xoApp.allocIpAddresses(vifId, ipAddresses)
+    try {
+      await this.#restApi.xoApp.allocIpAddresses(vifId, ipAddresses)
+    } catch (error) {
+      log.error('the VIF has been recreated but its IP addresses could not be booked in the IP pools', {
+        error,
+        previousVifId,
+        vifId,
+        ipAddresses,
+      })
+    }
     return vifId
   }
 
@@ -59,6 +77,7 @@ export class VifService {
   /**
    * XAPI cannot modify a MAC address: the VIF is destroyed and recreated with the same settings.
    * If the recreation fails, the VIF is restored with its original MAC address and the error is rethrown.
+   * If the IP addresses cannot be booked in the IP pools of the recreated VIF, the error is only logged.
    *
    * @returns the ID of the recreated VIF, unchanged if the MAC address is already the requested one
    */
@@ -103,10 +122,9 @@ export class VifService {
     try {
       vifRef = await xapi.VIF_create(settings, { MAC: mac })
     } catch (error) {
+      let restoredVifRef: XenApiVif['$ref']
       try {
-        const restoredVifRef = await xapi.VIF_create(settings, { MAC: xapiVif.MAC })
-        const restoredVifId = await this.#allocIpAddressesToNewVif(xapi, restoredVifRef, ipAddresses)
-        log.warn('failed to change the MAC address, the VIF has been restored', { error, vifId: id, restoredVifId })
+        restoredVifRef = await xapi.VIF_create(settings, { MAC: xapiVif.MAC })
       } catch (restoreError) {
         log.error('failed to change the MAC address and to restore the VIF', {
           error: restoreError,
@@ -114,10 +132,13 @@ export class VifService {
           MAC: xapiVif.MAC,
           settings,
         })
+        throw error
       }
+      const restoredVifId = await this.#allocIpAddressesToNewVif(xapi, restoredVifRef, ipAddresses, id)
+      log.warn('failed to change the MAC address, the VIF has been restored', { error, vifId: id, restoredVifId })
       throw error
     }
 
-    return this.#allocIpAddressesToNewVif(xapi, vifRef, ipAddresses)
+    return this.#allocIpAddressesToNewVif(xapi, vifRef, ipAddresses, id)
   }
 }

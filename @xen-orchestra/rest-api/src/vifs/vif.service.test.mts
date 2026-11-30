@@ -92,7 +92,7 @@ function createRestApi({
       getXapi: () => xapi,
       allocIpAddresses: async (...args: unknown[]) => {
         calls.push(['allocIpAddresses', ...args])
-        if (failingAllocation && args[0] === NEW_VIF_ID) {
+        if (failingAllocation && args[0] !== VIF_ID) {
           throw new Error('allocIpAddresses failed')
         }
       },
@@ -175,11 +175,17 @@ describe('VifService.changeMac', () => {
     ])
   })
 
-  it('does not restore the VIF when it has been recreated but its IP addresses cannot be allocated', async () => {
+  it('returns the new VIF ID without restoring it when its IP addresses cannot be allocated', async () => {
     const { calls, service } = createRestApi({ failingAllocation: true })
 
-    await assert.rejects(service.changeMac(VIF_ID, NEW_MAC), { message: 'allocIpAddresses failed' })
+    assert.equal(await service.changeMac(VIF_ID, NEW_MAC), NEW_VIF_ID)
     assert.equal(calls.filter(([name]) => name === 'VIF_create').length, 1)
+  })
+
+  it('rethrows the original error when the VIF is restored but its IP addresses cannot be allocated', async () => {
+    const { service } = createRestApi({ failingMacs: [NEW_MAC], failingAllocation: true })
+
+    await assert.rejects(service.changeMac(VIF_ID, NEW_MAC), { message: `VIF_create failed for ${NEW_MAC}` })
   })
 
   it('rethrows the original error when the VIF cannot be restored either', async () => {
