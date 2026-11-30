@@ -4,11 +4,11 @@ import BackupJobReviewStep from '@/modules/backup-job/components/form/steps/Back
 import BackupJobSourceStep from '@/modules/backup-job/components/form/steps/BackupJobSourceStep.vue'
 import BackupJobTargetStep from '@/modules/backup-job/components/form/steps/BackupJobTargetStep.vue'
 import BackupJobTransferStep from '@/modules/backup-job/components/form/steps/BackupJobTransferStep.vue'
-import type { BackupJobFormDataStep } from '@/modules/backup-job/types/backup-job-form.type.ts'
 import type { FrontXoSchedule } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import { createMetadataBackupJob } from '@/test/create-backup-job.ts'
 import { createSchedule } from '@/test/create-schedule.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
+import { getButton } from '@/test/get-button.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { backupJobFormCollectionsMock, mockBackupJobFormCollections } from '@/test/mock-backup-job-form-collections.ts'
@@ -54,52 +54,80 @@ async function mountDrawer(backupJob = VALID_JOB) {
   return wrapper
 }
 
+async function mountDrawerAtReviewStep() {
+  const wrapper = await mountDrawer()
+  await submitDrawer(wrapper)
+  await submitDrawer(wrapper)
+  await submitDrawer(wrapper)
+
+  return wrapper
+}
+
 function findRenderedSteps(wrapper: VueWrapper) {
   return (Object.keys(STEPS) as (keyof typeof STEPS)[]).filter(step => wrapper.findComponent(STEPS[step]).exists())
 }
 
-async function editStep(wrapper: VueWrapper, step: BackupJobFormDataStep) {
-  wrapper.getComponent(BackupJobReviewStep).vm.$emit('edit', step)
+async function goBack(wrapper: VueWrapper) {
+  await getButton(wrapper, t('action:back')).trigger('click')
   await flushPromises()
 }
 
-async function cancel(wrapper: VueWrapper) {
-  await cancelDrawer(wrapper)
-  await flushPromises()
-}
-
-async function renameJob(wrapper: VueWrapper, name: string) {
-  await editStep(wrapper, 'source')
-  wrapper.getComponent(BackupJobSourceStep).props('form').formData.name = name
-}
-
-describe('review', () => {
-  it('is the first view, offering to cancel or to save', async () => {
+describe('source step', () => {
+  it('is the first step, prefilled with the job, offering to cancel or to continue', async () => {
     const wrapper = await mountDrawer()
 
-    expect(findRenderedSteps(wrapper)).toEqual(['review'])
-    expect(findDrawerButtonLabels(wrapper)).toEqual([t('cancel'), t('action:save')])
+    expect(findRenderedSteps(wrapper)).toEqual(['source'])
+    expect(wrapper.getComponent(BackupJobSourceStep).props('form').formData.name).toBe('Metadata job')
+    expect(findDrawerButtonLabels(wrapper)).toEqual([t('cancel'), t('action:continue')])
   })
 
   it('cancels from the cancel button', async () => {
     const wrapper = await mountDrawer()
 
-    await cancel(wrapper)
+    await cancelDrawer(wrapper)
 
     expect(wrapper.emitted('cancel')).toHaveLength(1)
     expect(wrapper.emitted('confirm')).toBeUndefined()
   })
 
-  it('opens the step to edit', async () => {
+  it('stays on the step when it is submitted while invalid', async () => {
+    const wrapper = await mountDrawer(createMetadataBackupJob({ name: '', settings: { '': {} } }))
+
+    await submitDrawer(wrapper)
+
+    expect(findRenderedSteps(wrapper)).toEqual(['source'])
+  })
+})
+
+describe('metadata backup', () => {
+  it('goes from the source step to the target step, offering to go back or to continue', async () => {
     const wrapper = await mountDrawer()
 
-    await editStep(wrapper, 'planning')
+    await submitDrawer(wrapper)
 
-    expect(findRenderedSteps(wrapper)).toEqual(['planning'])
+    expect(findRenderedSteps(wrapper)).toEqual(['target'])
+    expect(findDrawerButtonLabels(wrapper)).toEqual([t('action:back'), t('action:continue')])
   })
 
-  it('confirms the payload of the job when it is saved', async () => {
+  it('goes back to the previous step, without cancelling', async () => {
     const wrapper = await mountDrawer()
+    await submitDrawer(wrapper)
+
+    await goBack(wrapper)
+
+    expect(findRenderedSteps(wrapper)).toEqual(['source'])
+    expect(wrapper.emitted('cancel')).toBeUndefined()
+  })
+
+  it('reaches the review, offering to save the job', async () => {
+    const wrapper = await mountDrawerAtReviewStep()
+
+    expect(findRenderedSteps(wrapper)).toEqual(['review'])
+    expect(findDrawerButtonLabels(wrapper)).toEqual([t('action:back'), t('action:save')])
+  })
+
+  it('confirms the payload of the job once the review is submitted', async () => {
+    const wrapper = await mountDrawerAtReviewStep()
 
     await submitDrawer(wrapper)
 
@@ -114,71 +142,24 @@ describe('review', () => {
     ])
   })
 
-  it('does not confirm when a step is invalid', async () => {
-    const wrapper = await mountDrawer(createMetadataBackupJob({ name: 'Metadata job', settings: { '': {} } }))
+  it('goes back to the edited step from the review', async () => {
+    const wrapper = await mountDrawerAtReviewStep()
 
+    wrapper.getComponent(BackupJobReviewStep).vm.$emit('edit', 'target')
+    await flushPromises()
+
+    expect(findRenderedSteps(wrapper)).toEqual(['target'])
+  })
+
+  it('keeps the changes in the confirmed payload', async () => {
+    const wrapper = await mountDrawer()
+    wrapper.getComponent(BackupJobSourceStep).props('form').formData.name = 'Renamed job'
     await submitDrawer(wrapper)
-
-    expect(wrapper.emitted('confirm')).toBeUndefined()
-    expect(findRenderedSteps(wrapper)).toEqual(['review'])
-  })
-})
-
-describe('step', () => {
-  it('offers to cancel or to apply', async () => {
-    const wrapper = await mountDrawer()
-
-    await editStep(wrapper, 'planning')
-
-    expect(findDrawerButtonLabels(wrapper)).toEqual([t('cancel'), t('action:apply')])
-  })
-
-  it('goes back to the review from the cancel button, without cancelling the drawer', async () => {
-    const wrapper = await mountDrawer()
-    await editStep(wrapper, 'planning')
-
-    await cancel(wrapper)
-
-    expect(findRenderedSteps(wrapper)).toEqual(['review'])
-    expect(wrapper.emitted('cancel')).toBeUndefined()
-  })
-
-  it('goes back to the review when the step is applied', async () => {
-    const wrapper = await mountDrawer()
-    await editStep(wrapper, 'planning')
-
     await submitDrawer(wrapper)
-
-    expect(findRenderedSteps(wrapper)).toEqual(['review'])
-    expect(wrapper.emitted('confirm')).toBeUndefined()
-  })
-
-  it('stays on the step when it is applied while invalid', async () => {
-    const wrapper = await mountDrawer(createMetadataBackupJob({ name: '', settings: { '': {} } }))
-    await editStep(wrapper, 'source')
-
-    await submitDrawer(wrapper)
-
-    expect(findRenderedSteps(wrapper)).toEqual(['source'])
-  })
-
-  it('keeps the applied changes in the confirmed payload', async () => {
-    const wrapper = await mountDrawer()
-    await renameJob(wrapper, 'Renamed job')
     await submitDrawer(wrapper)
 
     await submitDrawer(wrapper)
 
     expect(wrapper.emitted('confirm')).toEqual([[expect.objectContaining({ name: 'Renamed job' })]])
-  })
-
-  it('drops the changes of a cancelled step', async () => {
-    const wrapper = await mountDrawer()
-    await renameJob(wrapper, 'Renamed job')
-    await cancel(wrapper)
-
-    await submitDrawer(wrapper)
-
-    expect(wrapper.emitted('confirm')).toEqual([[expect.objectContaining({ name: 'Metadata job' })]])
   })
 })
