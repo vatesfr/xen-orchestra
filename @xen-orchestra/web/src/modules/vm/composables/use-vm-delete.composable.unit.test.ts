@@ -13,6 +13,7 @@ import {
   itRedirectsOnSuccess,
   itUnselectsOnSuccess,
 } from '@/test/detached-selection-job.ts'
+import { itOpensDrawer } from '@/test/drawer-job.ts'
 import { t } from '@/test/i18n.ts'
 import { itExposesJobState } from '@/test/job-cases.ts'
 import { deleteModalMock } from '@/test/mock-delete-modal.ts'
@@ -101,12 +102,14 @@ describe('with protected VMs', () => {
     expect(findJobTargetIds(deleteJob)).toEqual([firstVm.id, secondVm.id])
   })
 
-  it('shows which VMs will be deleted and which are protected', () => {
+  itOpensDrawer('shows which VMs will be deleted and which are protected', {
+    open: () => deleteAction.open([firstVm, protectedVm]),
+    props: { deletableVms: [firstVm], protectedVms: [protectedVm] },
+  })
+
+  it('opens neither delete modal when some VMs are protected', () => {
     deleteAction.open([firstVm, protectedVm])
 
-    expect(overlayMock.getOverlay().open).toHaveBeenCalledWith({
-      props: { deletableVms: [firstVm], protectedVms: [protectedVm] },
-    })
     expect(deleteModalMock.open).not.toHaveBeenCalled()
     expect(openTypeToConfirmModal).not.toHaveBeenCalled()
   })
