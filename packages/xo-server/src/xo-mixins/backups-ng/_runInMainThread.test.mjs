@@ -490,6 +490,29 @@ describe('runInMainThread(), skipping the cleanup', () => {
     assert.deepEqual(messages(app.logs[0]), ['cleanup skip requested'])
   })
 
+  it('does not run the backup when the cleanup of the task it is called from is already skipped', async () => {
+    const app = createApp()
+    const action = new Task({ onProgress: noop })
+    let called = false
+
+    await action.run(async () => {
+      action.abortCleanup()
+      await assert.rejects(
+        runInMainThread({
+          app,
+          fn: () => {
+            called = true
+          },
+          properties,
+        }),
+        { name: 'AbortError' }
+      )
+    })
+
+    assert.equal(called, false)
+    assert.equal(app.logs[0].status, 'failure')
+  })
+
   it('does not stop the cleanup of another run', async () => {
     const app = createApp()
     const seen = {}

@@ -82,6 +82,7 @@ export async function runInMainThread({ app, fn, onRootTaskStart, onTaskUpdate, 
       if (followedCleanupSignal !== undefined) {
         if (followedCleanupSignal.aborted) {
           onFollowedCleanupSignalAbort()
+          Task.abortSignal.throwIfAborted()
         } else {
           followedCleanupSignal.addEventListener('abort', onFollowedCleanupSignalAbort, { once: true })
         }
