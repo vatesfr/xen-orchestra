@@ -6,9 +6,9 @@ import { t } from '@/test/i18n.ts'
 import { mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { mountSettled } from '@/test/mount-with-props.ts'
 import {
-  itCancelsFromCancelButton,
   itConfirmsOnceSubmitted,
-  itGoesBackToStep,
+  itFollowsPreviousStep,
+  itIsFirstStep,
   itShowsStep,
   itStaysOnStepWhenInvalid,
 } from '@core-test/drawer.ts'
@@ -53,40 +53,23 @@ async function mountDrawerAtReviewStep() {
   return wrapper
 }
 
-itStaysOnStepWhenInvalid(
-  'stays on the general step when it is submitted while invalid',
-  mountDrawer,
-  findRenderedSteps,
-  ['general']
-)
-
-itStaysOnStepWhenInvalid(
-  'stays on the details step when it is submitted while invalid',
-  mountDrawerAtDetailsStep,
-  findRenderedSteps,
-  ['details']
-)
-
 describe('general step', () => {
-  itShowsStep('is the first step, offering to cancel or to continue', mountDrawer, findRenderedSteps, {
-    step: ['general'],
-    buttons: [t('cancel'), t('action:continue')],
-  })
-
-  itCancelsFromCancelButton(mountDrawer)
+  itIsFirstStep(mountDrawer, findRenderedSteps, ['general'])
 })
 
 describe('details step', () => {
-  itShowsStep(
-    'follows a valid general step, offering to go back or to continue',
+  itFollowsPreviousStep(mountDrawerAtDetailsStep, findRenderedSteps, {
+    step: ['details'],
+    previousStep: ['general'],
+    nextButton: t('action:continue'),
+  })
+
+  itStaysOnStepWhenInvalid(
+    'stays on the details step when it is submitted while invalid',
     mountDrawerAtDetailsStep,
     findRenderedSteps,
-    { step: ['details'], buttons: [t('action:back'), t('action:continue')] }
+    ['details']
   )
-
-  itGoesBackToStep('goes back to the general step, without cancelling', mountDrawerAtDetailsStep, findRenderedSteps, [
-    'general',
-  ])
 })
 
 describe('review step', () => {

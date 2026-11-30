@@ -130,3 +130,30 @@ export function itGoesBackToStep(name: string, mountAtStep: MountDrawer, readSte
     { step: previousStep, notEmitted: 'cancel' }
   )
 }
+
+// The first step of a drawer of several steps, which `readStep` reads as `step` once `mountDrawer` resolves
+export function itIsFirstStep(mountDrawer: MountDrawer, readStep: ReadStep, step: unknown) {
+  itShowsStep('is the first step, offering to cancel or to continue', mountDrawer, readStep, {
+    step,
+    buttons: [t('cancel'), t('action:continue')],
+  })
+
+  itCancelsFromCancelButton(mountDrawer)
+
+  itStaysOnStepWhenInvalid('stays on the first step when it is submitted while invalid', mountDrawer, readStep, step)
+}
+
+// A step reached from a valid `previousStep`, which `readStep` reads as `step` once `mountAtStep` resolves; `nextButton`
+// is the label of the button that submits it
+export function itFollowsPreviousStep(
+  mountAtStep: MountDrawer,
+  readStep: ReadStep,
+  { step, previousStep, nextButton }: { step: unknown; previousStep: unknown; nextButton: string }
+) {
+  itShowsStep('follows a valid previous step, offering to go back or to go on', mountAtStep, readStep, {
+    step,
+    buttons: [t('action:back'), nextButton],
+  })
+
+  itGoesBackToStep('goes back to the previous step, without cancelling', mountAtStep, readStep, previousStep)
+}
