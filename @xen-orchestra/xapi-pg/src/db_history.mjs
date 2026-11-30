@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
+import TTLCache from '@isaacs/ttlcache'
 import { absRelationEsc } from './sql.mjs'
 import { REF_TYPE, TOKEN_TYPE, UUID_TYPE, VARCHAR_255 } from './types.mjs'
 import { NULL_REF } from './xapi.mjs'
+
+const REFERENCE_CACHE_MAX_SIZE = 10_000
+const REFERENCE_CACHE_TTL = 60 * 60 * 1_000
 
 /**
  *
@@ -172,10 +176,10 @@ export async function getValidRefCounts(dbClient, className, historyTableName) {
  * polluting the parent cache.
  */
 export class ReferenceStore {
-  /** @type {Map<string, string | null>} */
-  ref2Uuid = new Map([[NULL_REF, null]])
-  /** @type {Map<string | null, string>} */
-  uuid2Ref = new Map([[null, NULL_REF]])
+  /** @type {TTLCache<string, string | null>} */
+  ref2Uuid = new TTLCache({ max: REFERENCE_CACHE_MAX_SIZE, ttl: REFERENCE_CACHE_TTL, checkAgeOnGet: true })
+  /** @type {TTLCache<string | null, string>} */
+  uuid2Ref = new TTLCache({ max: REFERENCE_CACHE_MAX_SIZE, ttl: REFERENCE_CACHE_TTL, checkAgeOnGet: true })
 
   /**
    * @param {string} ref2UuidTableName
@@ -221,16 +225,18 @@ export class ReferenceStore {
   _recordInMemory(ref, uuid) {
     assert(ref !== undefined && uuid !== undefined, 'References and UUIDs cannot be undefined.')
     assert(!(ref === NULL_REF && uuid !== null), `Tried to associate ${NULL_REF} to ${uuid}.`)
-    this.ref2Uuid.set(ref, uuid)
-    this.uuid2Ref.set(uuid, ref)
+    if (ref !== NULL_REF) this.ref2Uuid.set(ref, uuid)
+    if (uuid !== null) this.uuid2Ref.set(uuid, ref)
   }
 
   _getCachedRef(ref) {
+    if (ref === NULL_REF) return null
     const uuid = this.ref2Uuid.get(ref)
     return uuid !== undefined ? uuid : this._parentStore?._getCachedRef(ref)
   }
 
   _getCachedUuid(uuid) {
+    if (uuid === null) return NULL_REF
     const ref = this.uuid2Ref.get(uuid)
     return ref !== undefined ? ref : this._parentStore?._getCachedUuid(uuid)
   }

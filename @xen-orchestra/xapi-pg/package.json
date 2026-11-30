@@ -16,6 +16,7 @@
     "README.md"
   ],
   "dependencies": {
+    "@isaacs/ttlcache": "^1.4.1",
     "@xen-orchestra/log": "^1.0.0",
     "pg": "^8.20.0"
   },
