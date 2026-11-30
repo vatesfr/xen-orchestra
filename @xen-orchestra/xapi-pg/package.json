@@ -21,10 +21,12 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.4.4",
-    "@electric-sql/pglite-socket": "^0.1.4"
+    "@electric-sql/pglite-socket": "^0.1.4",
+    "eslint-plugin-check-file": "^2.8.0"
   },
   "//": "--experimental-test-isolation=none is necessary because of the bug https://github.com/nodejs/node/issues/66860 , it causes the coverage to overestimate",
   "scripts": {
+    "test-lint": "eslint .",
     "test": "node --experimental-test-isolation=none --test --experimental-test-coverage  test/*.test.mjs",
     "test-integration": "node --test test-integration/*.integ.mjs",
     "test-all": "node --experimental-test-isolation=none --test --experimental-test-coverage --test-coverage-include=src/*.mjs test/*.test.mjs test-integration/*.integ.mjs"
