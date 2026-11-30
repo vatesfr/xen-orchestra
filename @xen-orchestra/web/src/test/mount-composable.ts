@@ -31,11 +31,15 @@ export function mountComposableWithI18n<TResult extends Record<string, unknown>>
   return mountComposable(withI18n(composable), options).wrapper.vm
 }
 
-// A form composable, handed its form data reactive as the form owning it does, then what else it takes
-export function mountFormComposable<
-  TFormData extends object,
-  TArgs extends unknown[],
-  TResult extends Record<string, unknown>,
->(useForm: (formData: TFormData, ...args: TArgs) => TResult, formData: TFormData, ...args: TArgs) {
-  return mountComposableWithI18n(() => useForm(reactive(formData) as TFormData, ...args))
+// A form composable, handed its form data reactive as the form owning it does; its other arguments go through `useForm`.
+// The result also holds that reactive `formData`, for the composables which do not return it.
+export function mountFormComposable<TFormData extends object, TResult extends Record<string, unknown>>(
+  useForm: (formData: TFormData) => TResult,
+  formData: TFormData
+) {
+  return mountComposableWithI18n(() => {
+    const data = reactive(formData) as TFormData
+
+    return { formData: data, ...useForm(data) }
+  })
 }

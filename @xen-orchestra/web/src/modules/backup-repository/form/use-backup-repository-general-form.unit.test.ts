@@ -33,7 +33,10 @@ async function mountGeneralForm(formData: Partial<BackupRepositoryGeneralFormDat
 }
 
 function mountEditGeneralForm(formData: Partial<BackupRepositoryGeneralFormData>) {
-  return mountFormComposable(useBackupRepositoryGeneralForm, createBrGeneralFormData(formData), { isEditing: true })
+  return mountFormComposable(
+    data => useBackupRepositoryGeneralForm(data, { isEditing: true }),
+    createBrGeneralFormData(formData)
+  )
 }
 
 function findDisabledSelects(formData: Partial<BackupRepositoryGeneralFormData>) {
@@ -259,9 +262,8 @@ describe('multi-edit mode', () => {
 
   it('accepts a type and a format left mixed', async () => {
     const result = mountFormComposable(
-      useBackupRepositoryGeneralForm,
-      createBrGeneralFormData({ name: 'My repository' }),
-      createMultiEditOptions(['type', 'backupFormat'])
+      data => useBackupRepositoryGeneralForm(data, createMultiEditOptions(['type', 'backupFormat'])),
+      createBrGeneralFormData({ name: 'My repository' })
     )
 
     expect(await result.validate()).toBe(true)

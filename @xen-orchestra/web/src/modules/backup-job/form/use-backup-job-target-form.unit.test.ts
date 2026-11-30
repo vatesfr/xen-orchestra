@@ -37,14 +37,11 @@ function mountTargetForm(
   } = {}
 ) {
   return mountFormComposable(
-    useBackupJobTargetForm,
+    data => useBackupJobTargetForm(data, ref(dataSource), ref(undefined), ref(sourceProxy)),
     createBackupJobTargetFormData({
       ...(storageTargets !== undefined && { storageTargets }),
       backupRepository: createBackupJobTargetBackupRepositoryFormData(backupRepository),
-    }),
-    ref(dataSource),
-    ref(undefined),
-    ref(sourceProxy)
+    })
   )
 }
 

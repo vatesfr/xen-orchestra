@@ -43,12 +43,15 @@ function mountBackupRepositoryForm(
   } = {}
 ) {
   return mountFormComposable(
-    useBackupJobTargetBackupRepositoryForm,
-    createBackupJobTargetBackupRepositoryFormData(formData),
-    ref(isActive),
-    ref(hasRetentionStrategy),
-    ref(sourceBackupRepositoryId),
-    proxy
+    data =>
+      useBackupJobTargetBackupRepositoryForm(
+        data,
+        ref(isActive),
+        ref(hasRetentionStrategy),
+        ref(sourceBackupRepositoryId),
+        proxy
+      ),
+    createBackupJobTargetBackupRepositoryFormData(formData)
   )
 }
 

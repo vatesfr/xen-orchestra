@@ -22,7 +22,7 @@ import VtsTable from '@core/components/table/VtsTable.vue'
 import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import { findAccentedInfos, findAccentedTags } from '@core-test/find-accented-labels.ts'
 import { findCallArgs } from '@core-test/find-call-args.ts'
-import { findSelectedRowFlags } from '@core-test/find-row-marks.ts'
+import { findSelectedRowFlags } from '@core-test/find-row-selection.ts'
 import type { XoV2vVm } from '@vates/types'
 import { mount, type VueWrapper } from '@vue/test-utils'
 

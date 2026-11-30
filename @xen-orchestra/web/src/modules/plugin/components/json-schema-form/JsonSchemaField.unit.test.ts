@@ -137,29 +137,29 @@ describe('string field', () => {
 })
 
 describe('string field helpers', () => {
-  itEmitsOnClick(
-    'fills the value with an example',
-    () => mountField({ schema: { type: 'string', description: 'ID attribute:\n\n- `dn`' } }),
-    'dn',
-    'update:modelValue',
-    ['dn']
-  )
-
-  itEmitsOnClick(
-    'fills a numeric value with an example as a number',
-    () => mountField({ schema: { type: 'integer', description: 'Port:\n\n- `587`' } }),
-    '587',
-    'update:modelValue',
-    [587]
-  )
-
-  itEmitsOnClick(
-    'resets a value to the default',
-    () => mountField({ schema: { type: 'string', default: '(uid={{name}})' }, modelValue: '(cn={{name}})' }),
-    t('action:reset-to-default'),
-    'update:modelValue',
-    ['(uid={{name}})']
-  )
+  for (const { name, mountCase, label, value } of [
+    {
+      name: 'fills the value with an example',
+      mountCase: () => mountField({ schema: { type: 'string', description: 'ID attribute:\n\n- `dn`' } }),
+      label: 'dn',
+      value: 'dn',
+    },
+    {
+      name: 'fills a numeric value with an example as a number',
+      mountCase: () => mountField({ schema: { type: 'integer', description: 'Port:\n\n- `587`' } }),
+      label: '587',
+      value: 587,
+    },
+    {
+      name: 'resets a value to the default',
+      mountCase: () =>
+        mountField({ schema: { type: 'string', default: '(uid={{name}})' }, modelValue: '(cn={{name}})' }),
+      label: t('action:reset-to-default'),
+      value: '(uid={{name}})',
+    },
+  ]) {
+    itEmitsOnClick(name, mountCase, label, 'update:modelValue', [value])
+  }
 
   it('does not offer to reset a value which is the default', () => {
     const wrapper = mountField({ schema: { type: 'string', default: 'foo' }, modelValue: 'foo' })
@@ -549,26 +549,25 @@ describe('array field', () => {
     expect(findLabels(wrapper)).toEqual([getNumberedItemLabel(1, 'URI')])
   })
 
-  itEmitsOnClick(
-    'adds an item',
-    () => mountField({ schema, required: true, modelValue: ['a'] }),
-    t('action:add'),
-    'update:modelValue',
-    [['a', undefined]]
-  )
-
-  itEmitsOnClick(
-    'adds an object item with its defaults',
-    () =>
-      mountField({
-        schema: { type: 'array', items: { type: 'object', properties: { port: { type: 'integer', default: 389 } } } },
-        required: true,
-        modelValue: [],
-      }),
-    t('action:add'),
-    'update:modelValue',
-    [[{ port: 389 }]]
-  )
+  for (const { name, mountCase, items } of [
+    {
+      name: 'adds an item',
+      mountCase: () => mountField({ schema, required: true, modelValue: ['a'] }),
+      items: ['a', undefined],
+    },
+    {
+      name: 'adds an object item with its defaults',
+      mountCase: () =>
+        mountField({
+          schema: { type: 'array', items: { type: 'object', properties: { port: { type: 'integer', default: 389 } } } },
+          required: true,
+          modelValue: [],
+        }),
+      items: [{ port: 389 }],
+    },
+  ]) {
+    itEmitsOnClick(name, mountCase, t('action:add'), 'update:modelValue', [items])
+  }
 
   it('does not mark simple items as required', async () => {
     const wrapper = mountField({ schema, required: true, modelValue: ['a'] })

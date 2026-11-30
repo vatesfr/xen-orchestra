@@ -19,10 +19,8 @@ function mountTransferForm(
   { isIncremental = true, isMirror = false } = {}
 ) {
   return mountFormComposable(
-    useBackupJobTransferForm,
-    createBackupJobTransferFormData(formData),
-    ref(isIncremental),
-    ref(isMirror)
+    data => useBackupJobTransferForm(data, ref(isIncremental), ref(isMirror)),
+    createBackupJobTransferFormData(formData)
   )
 }
 

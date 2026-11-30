@@ -1,9 +1,9 @@
 import { type NewVmUndersizedVdi, useNewVmFormValidation } from '@/modules/vm/form/new/use-new-vm-form-validation.ts'
 import type { Vdi, Vif, VmState } from '@/modules/vm/types/new-xo-vm.type.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
-import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { mountFormComposable } from '@/test/mount-composable.ts'
 import { createNewVmState, NEW_VM_ISO, NEW_VM_NETWORK, NEW_VM_SR } from '@/test/new-vm-fixtures.ts'
-import { type MaybeRefOrGetter, nextTick, reactive, ref } from 'vue'
+import { type MaybeRefOrGetter, nextTick, ref } from 'vue'
 
 const NEW_VDI: Vdi = { key: 'new-vdi', name_label: 'New disk', name_description: '', size: 1, sr: NEW_VM_SR.id }
 
@@ -17,11 +17,7 @@ function mountValidation(
   overrides: Partial<VmState> = {},
   undersizedVdis: MaybeRefOrGetter<NewVmUndersizedVdi[]> = []
 ) {
-  return mountComposableWithI18n(() => {
-    const vmState = reactive(createNewVmState(overrides))
-
-    return { vmState, ...useNewVmFormValidation(vmState, undersizedVdis) }
-  })
+  return mountFormComposable(vmState => useNewVmFormValidation(vmState, undersizedVdis), createNewVmState(overrides))
 }
 
 describe('errors', () => {
@@ -131,45 +127,18 @@ describe('vifsValidation.issues', () => {
     const validation = mountValidation({ vifs: [VIF] })
     await validation.validateStep('configuration')
 
-    validation.vmState.vifs.push({ ...VIF, key: 'vif-added', mac: 'not-a-mac' })
+    validation.formData.vifs.push({ ...VIF, key: 'vif-added', mac: 'not-a-mac' })
     await nextTick()
 
     expect([...validation.vifsValidation.issues.keys()]).toEqual(['vif-added'])
-  })
-
-  it('lists nothing again once the configuration step is reset', async () => {
-    const validation = mountValidation({ vifs: [{ ...VIF, mac: 'not-a-mac' }] })
-    await validation.validateStep('configuration')
-
-    validation.resetStep('configuration')
-
-    expect(validation.vifsValidation.issues.size).toBe(0)
-  })
-
-  it('forgets the issue of a network interface as soon as it is fixed', async () => {
-    const validation = mountValidation({ vifs: [{ ...VIF, mac: 'not-a-mac' }] })
-    await validation.validateStep('configuration')
-
-    validation.vmState.vifs[0].mac = '00:16:3e:12:34:56'
-    await nextTick()
-
-    expect(validation.vifsValidation.issues.size).toBe(0)
   })
 
   it('forgets a network interface once it is removed', async () => {
     const validation = mountValidation({ vifs: [VIF, { ...VIF, key: 'vif-invalid', mac: 'not-a-mac' }] })
     await validation.validateStep('configuration')
 
-    validation.vmState.vifs = validation.vmState.vifs.filter(vif => vif.key !== 'vif-invalid')
+    validation.formData.vifs = validation.formData.vifs.filter(vif => vif.key !== 'vif-invalid')
     await nextTick()
-
-    expect(validation.vifsValidation.issues.size).toBe(0)
-  })
-
-  it('lists nothing when only the environment step is validated', async () => {
-    const validation = mountValidation({ vifs: [{ ...VIF, mac: 'not-a-mac' }] })
-
-    await validation.validateStep('environment')
 
     expect(validation.vifsValidation.issues.size).toBe(0)
   })
@@ -181,6 +150,54 @@ describe('vifsValidation.issues', () => {
     validation.resetStep('environment')
 
     expect([...validation.vifsValidation.issues.keys()]).toEqual([VIF.key])
+  })
+})
+
+describe.each<{
+  collection: 'vifsValidation' | 'vdisValidation'
+  invalidState: Partial<VmState>
+  fix: (formData: VmState) => void
+}>([
+  {
+    collection: 'vifsValidation',
+    invalidState: { vifs: [{ ...VIF, mac: 'not-a-mac' }] },
+    fix: formData => {
+      formData.vifs[0].mac = '00:16:3e:12:34:56'
+    },
+  },
+  {
+    collection: 'vdisValidation',
+    invalidState: { vdis: [{ ...NEW_VDI, size: 0 }] },
+    fix: formData => {
+      formData.vdis[0].size = 5
+    },
+  },
+])('$collection.issues of an invalid item', ({ collection, invalidState, fix }) => {
+  it('lists nothing when only the environment step is validated', async () => {
+    const validation = mountValidation(invalidState)
+
+    await validation.validateStep('environment')
+
+    expect(validation[collection].issues.size).toBe(0)
+  })
+
+  it('lists nothing again once the configuration step is reset', async () => {
+    const validation = mountValidation(invalidState)
+    await validation.validateStep('configuration')
+
+    validation.resetStep('configuration')
+
+    expect(validation[collection].issues.size).toBe(0)
+  })
+
+  it('forgets the issue as soon as it is fixed', async () => {
+    const validation = mountValidation(invalidState)
+    await validation.validateStep('configuration')
+
+    fix(validation.formData)
+    await nextTick()
+
+    expect(validation[collection].issues.size).toBe(0)
   })
 })
 
@@ -225,7 +242,7 @@ describe('vdisValidation.issues', () => {
     const validation = mountValidation({ vdis: [NEW_VDI] })
     await validation.validateStep('configuration')
 
-    validation.vmState.vdis.push({ ...NEW_VDI, key: 'new-vdi-added', size: 0 })
+    validation.formData.vdis.push({ ...NEW_VDI, key: 'new-vdi-added', size: 0 })
     await nextTick()
 
     expect(validation.vdisValidation.issues.size).toBe(0)
@@ -235,38 +252,11 @@ describe('vdisValidation.issues', () => {
     expect([...validation.vdisValidation.issues.keys()]).toEqual(['new-vdi-added'])
   })
 
-  it('leaves the new disks alone again once the configuration step is reset', async () => {
-    const validation = mountValidation({ vdis: [{ ...NEW_VDI, size: 0 }] })
-    await validation.validateStep('configuration')
-
-    validation.resetStep('configuration')
-
-    expect(validation.vdisValidation.issues.size).toBe(0)
-  })
-
-  it('forgets the issue of a disk as soon as it is fixed', async () => {
-    const validation = mountValidation({ vdis: [{ ...NEW_VDI, size: 0 }] })
-    await validation.validateStep('configuration')
-
-    validation.vmState.vdis[0].size = 5
-    await nextTick()
-
-    expect(validation.vdisValidation.issues.size).toBe(0)
-  })
-
-  it('leaves the new disks alone when only the environment step is validated', async () => {
-    const validation = mountValidation({ vdis: [{ ...NEW_VDI, sr: undefined }] })
-
-    await validation.validateStep('environment')
-
-    expect(validation.vdisValidation.issues.size).toBe(0)
-  })
-
   it('tells a disk validated with an SR as soon as its SR is cleared', async () => {
     const validation = mountValidation({ vdis: [{ ...NEW_VDI }] })
     await validation.validateStep('configuration')
 
-    validation.vmState.vdis[0].sr = undefined
+    validation.formData.vdis[0].sr = undefined
     await nextTick()
 
     expect(validation.vdisValidation.issues).toEqual(
@@ -342,8 +332,8 @@ describe('warned rows', () => {
   it('stops warning once the network interfaces and the disks are back to 8', async () => {
     const validation = mountValidation({ vifs: vifs(9), vdis: vdis(9) })
 
-    validation.vmState.vifs.pop()
-    validation.vmState.vdis.shift()
+    validation.formData.vifs.pop()
+    validation.formData.vdis.shift()
     await nextTick()
 
     expect(validation.vifsValidation.warnedKeys.size).toBe(0)
@@ -388,7 +378,7 @@ describe('validateStep', () => {
     const validation = mountValidation({ vifs: [{ ...VIF }] })
     validation.resetStep('configuration')
 
-    validation.vmState.vifs[0].mac = 'not-a-mac'
+    validation.formData.vifs[0].mac = 'not-a-mac'
     await nextTick()
 
     expect(await validation.validateStep('configuration')).toBe(false)
@@ -397,7 +387,7 @@ describe('validateStep', () => {
   it('refuses the configuration step with an empty new disk once the disks were replaced', async () => {
     const validation = mountValidation()
 
-    validation.vmState.vdis = [{ ...NEW_VDI, size: 0 }]
+    validation.formData.vdis = [{ ...NEW_VDI, size: 0 }]
     await nextTick()
 
     expect(await validation.validateStep('configuration')).toBe(false)

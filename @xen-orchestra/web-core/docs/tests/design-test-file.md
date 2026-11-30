@@ -12,12 +12,13 @@ Plan a test file before you write its first `it`, in `@xen-orchestra/web-core` a
 
 ## Which shape removes a repetition
 
-| Repetition                                         | Shape                                                                                                      |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| The same setup, in one file                        | a local helper at the top of the file ([Setup](./setup-helpers.md))                                        |
-| The same test, only the values differ, in one file | `it.each`, one row per case                                                                                |
-| The same setup, query or fixture, in 2 files       | a shared helper, reader or fixture in the package's test directory; each file keeps its own explicit `it`s |
-| The same tests, in 3 files or more                 | a registrar in the package's test directory, called once per file with what differs                        |
+| Repetition                                                   | Shape                                                                                                      |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| The same setup, in one file                                  | a local helper at the top of the file ([Setup](./setup-helpers.md))                                        |
+| The same test, only the values differ, in one file           | `it.each`, one row per case                                                                                |
+| The same registrar call, only the values differ, in one file | a `for … of` over a table of cases, calling the registrar once in its body                                 |
+| The same setup, query or fixture, in 2 files                 | a shared helper, reader or fixture in the package's test directory; each file keeps its own explicit `it`s |
+| The same tests, in 3 files or more                           | a registrar in the package's test directory, called once per file with what differs                        |
 
 A registrar is a function that declares the tests for one behavior. `it<Behavior>(…)` adds its `it`s where you call it; `describe<Behavior>(…)` wraps them in a `describe`. Call it at the top level of a test file or inside a `describe`. Name it after the behavior it checks (`itCannotRun`, `describeV2vTargetCells`). Its arguments are what differs between callers, such as what to mount and the expected values. XO 6 registrars are listed in [Shared test cases](../../../web/docs/tests/helpers.md#shared-test-cases).
 

@@ -25,9 +25,8 @@ beforeEach(() => {
 
 function mountHealthCheckForm(formData: Partial<BackupJobTargetHealthCheckFormData> = {}, isActive = true) {
   return mountFormComposable(
-    useBackupJobTargetHealthCheckForm,
-    createBackupJobTargetHealthCheckFormData({ ...HEALTH_CHECK_ON_SR, ...formData }),
-    ref(isActive)
+    data => useBackupJobTargetHealthCheckForm(data, ref(isActive)),
+    createBackupJobTargetHealthCheckFormData({ ...HEALTH_CHECK_ON_SR, ...formData })
   )
 }
 

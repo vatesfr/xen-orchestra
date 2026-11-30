@@ -26,9 +26,8 @@ beforeEach(() => {
 
 function mountStorageRepositoryForm(formData: Partial<BackupJobTargetStorageRepositoryFormData> = {}, isActive = true) {
   return mountFormComposable(
-    useBackupJobTargetStorageRepositoryForm,
-    createBackupJobTargetStorageRepositoryFormData(formData),
-    ref(isActive)
+    data => useBackupJobTargetStorageRepositoryForm(data, ref(isActive)),
+    createBackupJobTargetStorageRepositoryFormData(formData)
   )
 }
 
