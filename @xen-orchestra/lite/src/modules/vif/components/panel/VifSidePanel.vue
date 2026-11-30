@@ -3,8 +3,6 @@
     <template v-if="vif" #actions>
       <VifEditButton :vif />
       <VifConnectionToggleButton v-if="vm" :vif :vm />
-    </template>
-    <template v-if="vif" #more-actions>
       <VifDeleteButton :vif />
     </template>
     <template v-if="vif" #default>

@@ -107,7 +107,7 @@ const { HeadCells, BodyCells } = useVifColumns({
       vm: () => vm,
     })
 
-    const { deleteVif, canDeleteVif, isDeletingVif, deleteVifErrorMessage } = useVifDelete(() => vif)
+    const { deleteVifs, canDeleteVifs, isDeletingVifs, deleteVifsErrorMessage } = useVifDelete(() => [vif])
 
     const connectionAction = useMapper(
       () => (vif.currently_attached ? CONNECTION_ACTION.DISCONNECT : CONNECTION_ACTION.CONNECT),
@@ -149,10 +149,11 @@ const { HeadCells, BodyCells } = useVifColumns({
             {
               label: t('action:delete'),
               icon: 'action:delete',
-              onClick: () => deleteVif(),
-              disabled: !canDeleteVif.value,
-              busy: isDeletingVif.value,
-              hint: canDeleteVif.value ? undefined : deleteVifErrorMessage.value,
+              onClick: () => deleteVifs(),
+              disabled: !canDeleteVifs.value,
+              busy: isDeletingVifs.value,
+              hint: canDeleteVifs.value ? undefined : deleteVifsErrorMessage.value,
+              accent: 'danger',
             } satisfies ActionItem,
           ],
         }),

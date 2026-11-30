@@ -1,35 +1,51 @@
 import type { XenApiVif } from '@/libs/xen-api/xen-api.types.ts'
 import { useVifDeleteJob } from '@/modules/vif/jobs/vif-delete.job.ts'
 import { useDeleteModal } from '@core/composables/modals/use-delete-modal.ts'
+import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import type { MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-export function useVifDelete(rawVif: MaybeRefOrGetter<XenApiVif>) {
-  const vif = toComputed(rawVif)
+export function useVifDelete(rawVifs: MaybeRefOrGetter<XenApiVif[]>) {
+  const vifs = toComputed(rawVifs)
 
   const { t } = useI18n()
 
+  const selectedVifId = useRouteQuery('id')
+
   const {
     run,
-    canRun: canDeleteVif,
-    isRunning: isDeletingVif,
-    errorMessage: deleteVifErrorMessage,
-  } = useVifDeleteJob(vif)
+    canRun: canDeleteVifs,
+    isRunning: isDeletingVifs,
+    errorMessage: deleteVifsErrorMessage,
+  } = useVifDeleteJob(vifs)
 
   const { open } = useDeleteModal()
 
-  function deleteVif() {
+  function deleteVifs() {
+    const count = vifs.value.length
+
     return open({
       props: {
-        subject: t('n-vifs', { n: 1 }),
-        confirmLabel: t('action:delete-n-vifs', { n: 1 }),
+        subject: t('n-vifs', { n: count }),
+        confirmLabel: t('action:delete-n-vifs', { n: count }),
       },
       events: {
-        onConfirm: () => run({ detached: true }),
+        onConfirm: () => {
+          const isSelectedVifDeleted = vifs.value.some(vif => vif.uuid === selectedVifId.value)
+
+          run({
+            detached: true,
+            onSuccess: () => {
+              if (isSelectedVifDeleted) {
+                selectedVifId.value = ''
+              }
+            },
+          })
+        },
       },
     })
   }
 
-  return { deleteVif, canDeleteVif, isDeletingVif, deleteVifErrorMessage }
+  return { deleteVifs, canDeleteVifs, isDeletingVifs, deleteVifsErrorMessage }
 }

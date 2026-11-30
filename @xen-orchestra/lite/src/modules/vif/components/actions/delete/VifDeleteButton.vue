@@ -1,21 +1,20 @@
 <template>
-  <MenuItem accent="danger" icon="action:delete" :disabled="!canDeleteVif" :busy="isDeletingVif" @click="deleteVif()">
-    {{ t('action:delete') }}
-    <i v-if="!canDeleteVif">{{ deleteVifErrorMessage }}</i>
-  </MenuItem>
+  <VtsDeleteButton
+    :hint="deleteVifsErrorMessage"
+    :disabled="!canDeleteVifs"
+    :busy="isDeletingVifs"
+    @click="deleteVifs()"
+  />
 </template>
 
 <script lang="ts" setup>
 import type { XenApiVif } from '@/libs/xen-api/xen-api.types.ts'
 import { useVifDelete } from '@/modules/vif/composables/use-vif-delete.composable.ts'
-import MenuItem from '@core/components/menu/MenuItem.vue'
-import { useI18n } from 'vue-i18n'
+import VtsDeleteButton from '@core/components/delete-button/VtsDeleteButton.vue'
 
 const { vif } = defineProps<{
   vif: XenApiVif
 }>()
 
-const { t } = useI18n()
-
-const { deleteVif, canDeleteVif, isDeletingVif, deleteVifErrorMessage } = useVifDelete(() => vif)
+const { deleteVifs, canDeleteVifs, isDeletingVifs, deleteVifsErrorMessage } = useVifDelete(() => [vif])
 </script>
