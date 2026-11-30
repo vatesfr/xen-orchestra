@@ -120,10 +120,7 @@ it('plots the load average of the host', () => {
   expect(findLinearChart(wrapper).props('data')).toEqual([
     {
       label: t('load-average'),
-      data: [
-        { timestamp: 990_000, value: 1.23 },
-        { timestamp: 1_000_000, value: 2.57 },
-      ],
+      data: toStatsSeries([1.23, 2.57]),
     },
   ])
 })

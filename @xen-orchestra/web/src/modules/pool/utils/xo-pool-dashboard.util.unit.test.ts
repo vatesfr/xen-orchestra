@@ -10,7 +10,8 @@ import {
   toVmRamProgressItem,
 } from '@/modules/pool/utils/xo-pool-dashboard.util.ts'
 import { ONE_GB } from '@/shared/constants.ts'
-import { createPoolStats } from '@/test/create-pool-stats.ts'
+import { createPoolStats, POOL_STATS_WITHOUT_SAMPLES } from '@/test/create-pool-stats.ts'
+import { toStatsSeries } from '@/test/stats-series.ts'
 
 type StorageUsage = NonNullable<NonNullable<XoPoolDashboard['srs']>['topFiveUsage']>[number]
 
@@ -25,6 +26,11 @@ function createStorageUsage(overrides: Partial<StorageUsage> = {}): StorageUsage
   }
 }
 
+// The stats no series can be built from, keyed by what they lack, as the end of a test name
+const STATS_WITHOUT_SAMPLES = { 'for stats that have not arrived yet': null, ...POOL_STATS_WITHOUT_SAMPLES }
+
+const FAILED_HOST = { error: { code: 'boom' } }
+
 describe('buildStackedCpuUsageSeries', () => {
   it('sums the cpu usage of every host at each index', () => {
     const data = createPoolStats({
@@ -32,40 +38,22 @@ describe('buildStackedCpuUsageSeries', () => {
       'host-2': { stats: { cpus: { '0': [1, 2] } } },
     })
 
-    expect(buildStackedCpuUsageSeries(data)).toEqual([
-      { timestamp: 990_000, value: 41 },
-      { timestamp: 1_000_000, value: 62 },
-    ])
+    expect(buildStackedCpuUsageSeries(data)).toEqual(toStatsSeries([41, 62]))
   })
 
   it('rounds the usage each host contributes to the nearest integer', () => {
     const data = createPoolStats({ 'host-1': { stats: { cpus: { '0': [10.4] } } } })
 
-    expect(buildStackedCpuUsageSeries(data)).toEqual([{ timestamp: 1_000_000, value: 10 }])
+    expect(buildStackedCpuUsageSeries(data)).toEqual(toStatsSeries([10]))
   })
 
-  it('leaves out the hosts whose stats failed', () => {
-    const data = createPoolStats({
-      'host-1': { stats: { cpus: { '0': [10, 20] } } },
-      'host-2': { error: { code: 'boom' } },
-    })
+  it.each([
+    ['whose stats failed', FAILED_HOST],
+    ['not reporting their cpus', { stats: { memory: [2048, 4096] } }],
+  ])('leaves out the hosts %s', (_, otherHost) => {
+    const data = createPoolStats({ 'host-1': { stats: { cpus: { '0': [10, 20] } } }, 'host-2': otherHost })
 
-    expect(buildStackedCpuUsageSeries(data)).toEqual([
-      { timestamp: 990_000, value: 10 },
-      { timestamp: 1_000_000, value: 20 },
-    ])
-  })
-
-  it('leaves out the hosts not reporting their cpus', () => {
-    const data = createPoolStats({
-      'host-1': { stats: { cpus: { '0': [10, 20] } } },
-      'host-2': { stats: { memory: [2048, 4096] } },
-    })
-
-    expect(buildStackedCpuUsageSeries(data)).toEqual([
-      { timestamp: 990_000, value: 10 },
-      { timestamp: 1_000_000, value: 20 },
-    ])
+    expect(buildStackedCpuUsageSeries(data)).toEqual(toStatsSeries([10, 20]))
   })
 
   it('sizes the series off the cpu samples, not off another stat the host reports', () => {
@@ -74,20 +62,14 @@ describe('buildStackedCpuUsageSeries', () => {
     expect(buildStackedCpuUsageSeries(data)).toHaveLength(3)
   })
 
-  it('returns an empty array when no host reports its cpus', () => {
-    expect(buildStackedCpuUsageSeries(createPoolStats({ 'host-1': { stats: { memory: [2048] } } }))).toEqual([])
-  })
-
-  it('returns an empty array when the cpus of every host hold no sample', () => {
-    expect(buildStackedCpuUsageSeries(createPoolStats({ 'host-1': { stats: { cpus: { '0': [] } } } }))).toEqual([])
-  })
-
-  it('returns an empty array for a pool without host', () => {
-    expect(buildStackedCpuUsageSeries(createPoolStats())).toEqual([])
-  })
-
-  it('returns an empty array for stats that have not arrived yet', () => {
-    expect(buildStackedCpuUsageSeries(null)).toEqual([])
+  it.each(
+    Object.entries({
+      ...STATS_WITHOUT_SAMPLES,
+      'when no host reports its cpus': createPoolStats({ 'host-1': { stats: { memory: [2048] } } }),
+      'when the cpus of every host hold no sample': createPoolStats({ 'host-1': { stats: { cpus: { '0': [] } } } }),
+    })
+  )('returns an empty array %s', (_, data) => {
+    expect(buildStackedCpuUsageSeries(data)).toEqual([])
   })
 })
 
@@ -98,40 +80,31 @@ describe('buildStackedRamUsageSeries', () => {
       'host-2': { stats: { memory: [1024, 1024], memoryFree: [512, 256] } },
     })
 
-    expect(buildStackedRamUsageSeries(data)).toEqual([
-      { timestamp: 990_000, value: 1536 },
-      { timestamp: 1_000_000, value: 2816 },
-    ])
+    expect(buildStackedRamUsageSeries(data)).toEqual(toStatsSeries([1536, 2816]))
   })
 
-  it('leaves out a host reporting its total memory but not its free memory', () => {
+  it.each([
+    ['whose stats failed', FAILED_HOST],
+    ['reporting their total memory but not their free memory', { stats: { memory: [1024, 1024] } }],
+  ])('leaves out the hosts %s', (_, otherHost) => {
     const data = createPoolStats({
       'host-1': { stats: { memory: [2048, 4096], memoryFree: [1024, 2048] } },
-      'host-2': { stats: { memory: [1024, 1024] } },
+      'host-2': otherHost,
     })
 
-    expect(buildStackedRamUsageSeries(data)).toEqual([
-      { timestamp: 990_000, value: 1024 },
-      { timestamp: 1_000_000, value: 2048 },
-    ])
+    expect(buildStackedRamUsageSeries(data)).toEqual(toStatsSeries([1024, 2048]))
   })
 
-  it('returns an empty array when no host reports its free memory', () => {
-    expect(buildStackedRamUsageSeries(createPoolStats({ 'host-1': { stats: { memory: [2048] } } }))).toEqual([])
-  })
-
-  it('returns an empty array when the memory of every host holds no sample', () => {
-    const data = createPoolStats({ 'host-1': { stats: { memory: [], memoryFree: [] } } })
-
+  it.each(
+    Object.entries({
+      ...STATS_WITHOUT_SAMPLES,
+      'when no host reports its free memory': createPoolStats({ 'host-1': { stats: { memory: [2048] } } }),
+      'when the memory of every host holds no sample': createPoolStats({
+        'host-1': { stats: { memory: [], memoryFree: [] } },
+      }),
+    })
+  )('returns an empty array %s', (_, data) => {
     expect(buildStackedRamUsageSeries(data)).toEqual([])
-  })
-
-  it('returns an empty array for a pool without host', () => {
-    expect(buildStackedRamUsageSeries(createPoolStats())).toEqual([])
-  })
-
-  it('returns an empty array for stats that have not arrived yet', () => {
-    expect(buildStackedRamUsageSeries(null)).toEqual([])
   })
 })
 
@@ -154,16 +127,15 @@ describe('getStackedRamUsageMaxValue', () => {
     expect(getStackedRamUsageMaxValue(data)).toBe(3072)
   })
 
-  it('falls back to 1 GiB when every memory sample is zero, which would flatten the axis', () => {
-    expect(getStackedRamUsageMaxValue(createPoolStats({ 'host-1': { stats: { memory: [0] } } }))).toBe(ONE_GB)
-  })
-
-  it('falls back to 1 GiB when no host reports its memory', () => {
-    expect(getStackedRamUsageMaxValue(createPoolStats())).toBe(ONE_GB)
-  })
-
-  it('falls back to 1 GiB for stats that have not arrived yet', () => {
-    expect(getStackedRamUsageMaxValue(null)).toBe(ONE_GB)
+  it.each(
+    Object.entries({
+      ...STATS_WITHOUT_SAMPLES,
+      'when every memory sample is zero, which would flatten the axis': createPoolStats({
+        'host-1': { stats: { memory: [0] } },
+      }),
+    })
+  )('falls back to 1 GiB %s', (_, data) => {
+    expect(getStackedRamUsageMaxValue(data)).toBe(ONE_GB)
   })
 })
 
@@ -174,31 +146,13 @@ describe('buildStackedNetworkUsageSeries', () => {
       'host-2': { stats: { pifs: { rx: { eth0: [1, 2] }, tx: { eth0: [3, 4] } } } },
     })
 
-    expect(buildStackedNetworkUsageSeries(data)).toEqual([
-      [
-        { timestamp: 990_000, value: 11 },
-        { timestamp: 1_000_000, value: 22 },
-      ],
-      [
-        { timestamp: 990_000, value: 33 },
-        { timestamp: 1_000_000, value: 44 },
-      ],
-    ])
+    expect(buildStackedNetworkUsageSeries(data)).toEqual([toStatsSeries([11, 22]), toStatsSeries([33, 44])])
   })
 
   it('reports zeroes for the reception when the hosts only report their transmission', () => {
     const data = createPoolStats({ 'host-1': { stats: { pifs: { rx: {}, tx: { eth0: [30, 40] } } } } })
 
-    expect(buildStackedNetworkUsageSeries(data)).toEqual([
-      [
-        { timestamp: 990_000, value: 0 },
-        { timestamp: 1_000_000, value: 0 },
-      ],
-      [
-        { timestamp: 990_000, value: 30 },
-        { timestamp: 1_000_000, value: 40 },
-      ],
-    ])
+    expect(buildStackedNetworkUsageSeries(data)).toEqual([toStatsSeries([0, 0]), toStatsSeries([30, 40])])
   })
 
   it('takes the sample count from whichever direction reports the most', () => {
@@ -210,21 +164,16 @@ describe('buildStackedNetworkUsageSeries', () => {
     expect(transmission.map(point => point.value)).toEqual([30, 40])
   })
 
-  it('returns empty series when no host reports its pifs', () => {
-    expect(buildStackedNetworkUsageSeries(createPoolStats({ 'host-1': { stats: { memory: [2048] } } }))).toEqual([
-      [],
-      [],
-    ])
-  })
-
-  it('returns empty series when the pifs of every host hold no sample', () => {
-    expect(
-      buildStackedNetworkUsageSeries(createPoolStats({ 'host-1': { stats: { pifs: { rx: {}, tx: {} } } } }))
-    ).toEqual([[], []])
-  })
-
-  it('returns empty series for stats that have not arrived yet', () => {
-    expect(buildStackedNetworkUsageSeries(null)).toEqual([[], []])
+  it.each(
+    Object.entries({
+      ...STATS_WITHOUT_SAMPLES,
+      'when no host reports its pifs': createPoolStats({ 'host-1': { stats: { memory: [2048] } } }),
+      'when the pifs of every host hold no sample': createPoolStats({
+        'host-1': { stats: { pifs: { rx: {}, tx: {} } } },
+      }),
+    })
+  )('returns empty series %s', (_, data) => {
+    expect(buildStackedNetworkUsageSeries(data)).toEqual([[], []])
   })
 })
 
