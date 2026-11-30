@@ -6,9 +6,12 @@ import { IncrementalRemoteWriter } from './IncrementalRemoteWriter.mjs'
 
 // a writer on a fake remote, whose transfer fails as an aborted transfer does
 function createWriter() {
-  const calls = { cleanVm: 0, cleanVmOptions: [], lockDisposed: false }
+  const calls = { cleanVm: 0, cleanVmOptions: [], deletedEntries: [], lockDisposed: false }
   const writer = new IncrementalRemoteWriter({
     adapter: {
+      deleteDeltaVmBackups: async backups => {
+        calls.deletedEntries.push(...backups.map(_ => _._filename))
+      },
       handler: {
         mktree: async () => {},
         lock: async () => ({
@@ -32,7 +35,10 @@ function createWriter() {
   })
 
   // what `prepare()` wraps in its "export" task
-  writer._prepare = async () => {}
+  writer._prepare = async () => {
+    // the backups past the retention
+    writer._oldEntries = [{ _filename: 'old1.json' }, { _filename: 'old2.json' }]
+  }
   writer.transfer = () =>
     new Promise((resolve, reject) => {
       const signal = Task.abortSignal
@@ -47,7 +53,7 @@ function createWriter() {
 }
 
 // the steps of a VM backup for this writer, in the order `_AbstractXapi#run()` calls them
-async function runSteps(writer, { abort }) {
+async function runSteps(writer, { abort, afterTransfer = () => {} }) {
   const events = []
   const vmTask = new Task({ skipSubtasksAfterAbort: true, onProgress: event => events.push(event) })
   let afterBackupError
@@ -60,6 +66,8 @@ async function runSteps(writer, { abort }) {
         const pTransfer = writer.transfer()
         abort(vmTask)
         await pTransfer
+        afterTransfer(vmTask)
+        await writer.cleanup()
       } finally {
         // `$defer` of `_AbstractXapi#run()`
         await writer.afterBackup().catch(error => {
@@ -156,6 +164,47 @@ describe('IncrementalRemoteWriter clean-vm and abort', () => {
     await vmTask.run(() => writer.beforeBackup())
 
     assert.equal(signal.aborted, true)
+  })
+})
+
+describe('IncrementalRemoteWriter#cleanup() and abort', () => {
+  it('applies the retention in the export task when the backup is not aborted', async () => {
+    const { calls, writer } = createWriter()
+    writer.transfer = async () => {}
+
+    const { events } = await runSteps(writer, { abort: () => {} })
+
+    assert.deepEqual(calls.deletedEntries, ['old2.json', 'old1.json'])
+    assert.equal(
+      events.some(_ => _.type === 'start' && _.properties?.name === 'retention'),
+      false,
+      'no retention subtask'
+    )
+  })
+
+  it('still applies the retention when the abort arrives after the transfer, in a retention subtask', async () => {
+    const { calls, writer } = createWriter()
+    writer.transfer = async () => {}
+
+    const { afterBackupError, events } = await runSteps(writer, {
+      abort: () => {},
+      afterTransfer: vmTask => vmTask.abort(),
+    })
+
+    assert.equal(afterBackupError, undefined)
+    assert.deepEqual(calls.deletedEntries, ['old2.json', 'old1.json'])
+    const retentionStart = events.find(_ => _.type === 'start' && _.properties?.name === 'retention')
+    assert.notEqual(retentionStart, undefined)
+    const retentionEnd = events.find(_ => _.type === 'end' && _.id === retentionStart.id)
+    assert.equal(retentionEnd.status, 'success')
+  })
+
+  it('does not apply the retention when the transfer is aborted', async () => {
+    const { calls, writer } = createWriter()
+
+    await runSteps(writer, { abort: vmTask => setImmediate(() => vmTask.abort()) })
+
+    assert.deepEqual(calls.deletedEntries, [])
   })
 })
 

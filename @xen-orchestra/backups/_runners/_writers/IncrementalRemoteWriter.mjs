@@ -161,7 +161,16 @@ export class IncrementalRemoteWriter extends MixinRemoteWriter(AbstractIncrement
     this._prepare = task.wrapInside(this._prepare)
     this.transfer = task.wrapInside(this.transfer)
     this.healthCheck = task.wrapInside(this.healthCheck)
-    this.cleanup = task.wrapInside(this.cleanup)
+
+    // `cleanup()` applies the retention once the backup has been written: an abort that arrives after the transfer
+    // has already ended the task, the retention then runs in a cleanup subtask, which the abort does not stop
+    const cleanupInTask = task.wrapInside(this.cleanup)
+    const cleanup = this.cleanup
+    this.cleanup = function () {
+      return task.status === 'pending'
+        ? cleanupInTask.apply(this, arguments)
+        : Task.run({ properties: { name: 'retention' }, cleanup: true }, () => cleanup.apply(this, arguments))
+    }
 
     // `afterBackup()` cleans the VM directory and releases its lock: it must run even when the task has already
     // ended because the transfer failed or was aborted, outside of it then

@@ -7,17 +7,11 @@ import { FullRemote } from './FullRemote.mjs'
 
 const makeRunner = props => Object.assign(Object.create(FullRemote.prototype), props)
 
-// resolves once `predicate()` is true, checked after each turn of the event loop
-const waitFor = async predicate => {
-  while (!predicate()) {
-    await new Promise(resolve => setImmediate(resolve))
-  }
-}
-
 describe('FullRemote#_run() after an abort', () => {
   it('stops reading the source backup', async () => {
     const source = new PassThrough()
-    let writing = false
+    // resolved once the writer reads the stream
+    const { promise: pWriting, resolve: onWriting } = Promise.withResolvers()
     const runner = makeRunner({
       _computeTransferList: async () => [{ timestamp: 0, vm: {}, vmSnapshot: {} }],
       _sourceRemoteAdapter: {
@@ -32,7 +26,7 @@ describe('FullRemote#_run() after an abort', () => {
           // a writer which writes until its input ends or fails
           run: ({ stream }) =>
             new Promise((resolve, reject) => {
-              writing = true
+              onWriting()
               stream.on('error', reject).on('end', resolve).resume()
             }),
         },
@@ -43,7 +37,7 @@ describe('FullRemote#_run() after an abort', () => {
     const result = await vmTask
       .run(async () => {
         const pRun = runner._run()
-        await waitFor(() => writing)
+        await pWriting
         vmTask.abort()
         return Promise.race([
           pRun.then(

@@ -305,20 +305,15 @@ describe('ImportVmBackup#_reuseNearestSnapshot()', () => {
   })
 })
 
-// resolves once `predicate()` is true, checked after each turn of the event loop
-const waitFor = async predicate => {
-  while (!predicate()) {
-    await new Promise(resolve => setImmediate(resolve))
-  }
-}
-
 describe('ImportVmBackup#run() after an abort', () => {
   // a full restore whose steps `xapi` and `adapter` are controlled by the test: it reads `xva` and imports it with
   // `VM_import()`, which, as the XAPI one does, reads its input until it ends and fails when the input fails
   async function makeFullRestore({ onOpen, onSrLookup } = {}) {
     const { PassThrough } = await import('node:stream')
     const xva = new PassThrough()
-    const state = { imported: false }
+    // `importing` is resolved once `VM_import()` reads the stream
+    const { promise: importing, resolve: onImport } = Promise.withResolvers()
+    const state = { imported: false, importing }
     const importer = new ImportVmBackup({
       adapter: {
         _handler: { _remote: {} },
@@ -337,6 +332,7 @@ describe('ImportVmBackup#run() after an abort', () => {
         VM_import: stream =>
           new Promise((resolve, reject) => {
             state.imported = true
+            onImport()
             stream.on('error', () => reject(new Error('premature close'))).resume()
           }),
       },
@@ -362,7 +358,7 @@ describe('ImportVmBackup#run() after an abort', () => {
     const result = await vmTask
       .run(async () => {
         const pRun = importer.run()
-        await waitFor(() => state.imported)
+        await state.importing
         vmTask.abort()
         return outcomeOf(pRun)
       })
