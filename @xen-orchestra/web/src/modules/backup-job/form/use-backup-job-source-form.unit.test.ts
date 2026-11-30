@@ -1,7 +1,10 @@
 import {
+  type BackupJobDataSource,
+  type BackupJobMode,
   type BackupJobSourceFormData,
   useBackupJobSourceForm,
 } from '@/modules/backup-job/form/use-backup-job-source-form.ts'
+import type { BackupJobScopeType } from '@/modules/backup-job/types/backup-job-form.type.ts'
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { toPoolQueryPreviewItem } from '@/modules/pool/utils/xo-pool-query-preview-item.util.ts'
@@ -15,12 +18,15 @@ import { createPool } from '@/test/create-pool.ts'
 import { createProxy, PROXY_ID } from '@/test/create-proxy.ts'
 import { createVmBackupArchive } from '@/test/create-vm-backup-archive.ts'
 import { createVm } from '@/test/create-vm.ts'
+import { itIsInvalid, itIsValid, itLabels } from '@/test/form-cases.ts'
+import { t } from '@/test/i18n.ts'
 import { backupRepositoryCollectionMock } from '@/test/mock-xo-backup-repository-collection.ts'
 import { xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { proxyCollectionMock } from '@/test/mock-xo-proxy-collection.ts'
 import { vmBackupArchiveCollectionMock } from '@/test/mock-xo-vm-backup-archive-collection.ts'
 import { vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import { mountFormComposable } from '@/test/mount-composable.ts'
+import { dangerMessage } from '@core-test/field-messages.ts'
 import { VM_POWER_STATE } from '@vates/types'
 import { flushPromises } from '@vue/test-utils'
 
@@ -192,90 +198,74 @@ describe('selectedPoolItems', () => {
 })
 
 describe('validate', () => {
-  it('accepts a backup of every VM', async () => {
-    const form = mountSourceForm()
+  itIsValid([{ name: 'accepts a backup of every VM', mountForm: () => mountSourceForm() }])
 
-    expect(await form.validate()).toBe(true)
-  })
-
-  it('requires the name', async () => {
-    const form = mountSourceForm({ name: '' })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.name.error).toMatchObject({ content: form.t('name-required') })
-  })
-
-  it('requires the source backup repository of a mirror backup', async () => {
-    const form = mountSourceForm({ dataSource: 'mirror' })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.sourceBackupRepository.error).toMatchObject({
-      content: form.t('source-backup-repository-mandatory'),
-    })
-  })
-
-  it('requires at least one manually selected VM', async () => {
-    const form = mountSourceForm({ scopeType: 'manual' })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.vmIds.error).toMatchObject({ content: form.t('select-at-least-one-object') })
-  })
-
-  it('requires the query of a dynamic VM selection', async () => {
-    const form = mountSourceForm({ scopeType: 'smart' })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.vmFilter.error).toMatchObject({ content: form.t('query-required') })
-  })
-
-  it('rejects an invalid query', async () => {
-    const form = mountSourceForm({ scopeType: 'smart', vmFilter: 'name_label:(' })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.vmFilter.error).toMatchObject({ content: form.t('invalid-query') })
-  })
-
-  it('requires the XO config or the pools metadata for a metadata backup', async () => {
-    const form = mountSourceForm({ dataSource: 'metadata', savePoolsMetadata: false })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.savePoolsMetadata.error).toMatchObject({ content: form.t('select-at-least-one-option') })
-  })
-
-  it('requires at least one manually selected pool', async () => {
-    const form = mountSourceForm({ dataSource: 'metadata', scopeType: 'manual' })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.poolIds.error).toMatchObject({ content: form.t('select-at-least-one-object') })
-  })
+  itIsInvalid([
+    {
+      name: 'requires the name',
+      mountForm: () => mountSourceForm({ name: '' }),
+      errors: { name: dangerMessage(t('name-required')) },
+    },
+    {
+      name: 'requires the source backup repository of a mirror backup',
+      mountForm: () => mountSourceForm({ dataSource: 'mirror' }),
+      errors: { sourceBackupRepository: dangerMessage(t('source-backup-repository-mandatory')) },
+    },
+    {
+      name: 'requires at least one manually selected VM',
+      mountForm: () => mountSourceForm({ scopeType: 'manual' }),
+      errors: { vmIds: dangerMessage(t('select-at-least-one-object')) },
+    },
+    {
+      name: 'requires the query of a dynamic VM selection',
+      mountForm: () => mountSourceForm({ scopeType: 'smart' }),
+      errors: { vmFilter: dangerMessage(t('query-required')) },
+    },
+    {
+      name: 'rejects an invalid query',
+      mountForm: () => mountSourceForm({ scopeType: 'smart', vmFilter: 'name_label:(' }),
+      errors: { vmFilter: dangerMessage(t('invalid-query')) },
+    },
+    {
+      name: 'requires the XO config or the pools metadata for a metadata backup',
+      mountForm: () => mountSourceForm({ dataSource: 'metadata', savePoolsMetadata: false }),
+      errors: { savePoolsMetadata: dangerMessage(t('select-at-least-one-option')) },
+    },
+    {
+      name: 'requires at least one manually selected pool',
+      mountForm: () => mountSourceForm({ dataSource: 'metadata', scopeType: 'manual' }),
+      errors: { poolIds: dangerMessage(t('select-at-least-one-object')) },
+    },
+  ])
 })
 
 describe('getDataSourceLabel', () => {
-  it('labels the data source', () => {
-    const form = mountSourceForm()
-
-    expect(form.getDataSourceLabel('mirror')).toBe(form.t('vms-on-br'))
-  })
+  itLabels(mountSourceForm, (form, dataSource: BackupJobDataSource) => form.getDataSourceLabel(dataSource), [
+    ['vm', t('vms-on-sr')],
+    ['mirror', t('vms-on-br')],
+    ['metadata', t('pool-metadata-and-xo-config')],
+  ])
 })
 
 describe('getModeLabel', () => {
-  it('labels the backup mode', () => {
-    const form = mountSourceForm()
-
-    expect(form.getModeLabel('delta')).toBe(form.t('incremental'))
-  })
+  itLabels(mountSourceForm, (form, mode: BackupJobMode) => form.getModeLabel(mode), [
+    ['delta', t('incremental')],
+    ['full', t('full')],
+  ])
 })
 
 describe('getScopeTypeLabel', () => {
-  it('labels the scope type with the VMs', () => {
-    const form = mountSourceForm()
-
-    expect(form.getScopeTypeLabel('all')).toBe(form.t('all-objects-vms'))
+  describe('of a VM backup', () => {
+    itLabels(mountSourceForm, (form, scopeType: BackupJobScopeType) => form.getScopeTypeLabel(scopeType), [
+      ['all', t('all-objects-vms')],
+    ])
   })
 
-  it('labels the scope type with the pools for a metadata backup', () => {
-    const form = mountSourceForm({ dataSource: 'metadata' })
-
-    expect(form.getScopeTypeLabel('all')).toBe(form.t('all-objects-pools'))
+  describe('of a metadata backup', () => {
+    itLabels(
+      () => mountSourceForm({ dataSource: 'metadata' }),
+      (form, scopeType: BackupJobScopeType) => form.getScopeTypeLabel(scopeType),
+      [['all', t('all-objects-pools')]]
+    )
   })
 })

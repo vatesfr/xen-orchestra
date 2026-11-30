@@ -2,12 +2,23 @@ import { useV2vConnectionForm } from '@/modules/v2v/form/use-v2v-connection-form
 import { createV2vRememberedConnection } from '@/test/create-v2v-connection.ts'
 import { describeCredentialsErrorWiring } from '@/test/credentials-error-wiring.ts'
 import { fillV2vConnectionForm } from '@/test/fill-v2v-connection-form.ts'
+import { itIsInvalid, itIsValid } from '@/test/form-cases.ts'
+import { t } from '@/test/i18n.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { dangerMessage } from '@core-test/field-messages.ts'
 import { nextTick } from 'vue'
 
 function mountConnectionForm() {
   return mountComposableWithI18n(() => useV2vConnectionForm())
+}
+
+// The form filled with a valid connection, then with `formData`
+function mountFilledConnectionForm(formData: Partial<ReturnType<typeof mountConnectionForm>['formData']> = {}) {
+  const form = mountConnectionForm()
+  fillV2vConnectionForm(form)
+  Object.assign(form.formData, formData)
+
+  return form
 }
 
 describe('formData', () => {
@@ -37,56 +48,46 @@ describe.each(['hostInputBindings', 'portInputBindings', 'usernameInputBindings'
 )
 
 describe('validate', () => {
-  it('reports each missing required field with its own message', async () => {
-    const form = mountConnectionForm()
-    form.formData.port = ''
+  itIsInvalid([
+    {
+      name: 'reports each missing required field with its own message',
+      mountForm: () => {
+        const form = mountConnectionForm()
+        form.formData.port = ''
 
-    expect(await form.validate()).toBe(false)
-    expect(form.hostInputBindings.error).toEqual(dangerMessage(form.t('host-required')))
-    expect(form.portInputBindings.error).toEqual(dangerMessage(form.t('port-required')))
-    expect(form.usernameInputBindings.error).toEqual(dangerMessage(form.t('username-required')))
-    expect(form.passwordInputBindings.error).toEqual(dangerMessage(form.t('password-required')))
-  })
+        return form
+      },
+      errors: {
+        hostInputBindings: dangerMessage(t('host-required')),
+        portInputBindings: dangerMessage(t('port-required')),
+        usernameInputBindings: dangerMessage(t('username-required')),
+        passwordInputBindings: dangerMessage(t('password-required')),
+      },
+    },
+    {
+      name: 'reports a host made of spaces only as missing',
+      mountForm: () => mountFilledConnectionForm({ host: '   ' }),
+      errors: { hostInputBindings: dangerMessage(t('host-required')) },
+    },
+    ...['0', '65536', 'abc'].map(port => ({
+      name: `reports the invalid port ${port}`,
+      mountForm: () => mountFilledConnectionForm({ port }),
+      errors: { portInputBindings: dangerMessage(t('invalid-port')) },
+    })),
+  ])
 
-  it('reports a host made of spaces only as missing', async () => {
-    const form = mountConnectionForm()
-    fillV2vConnectionForm(form)
-    form.formData.host = '   '
-
-    expect(await form.validate()).toBe(false)
-    expect(form.hostInputBindings.error).toEqual(dangerMessage(form.t('host-required')))
-  })
-
-  it.each(['0', '65536', 'abc'])('reports the invalid port %s', async port => {
-    const form = mountConnectionForm()
-    fillV2vConnectionForm(form)
-    form.formData.port = port
-
-    expect(await form.validate()).toBe(false)
-    expect(form.portInputBindings.error).toEqual(dangerMessage(form.t('invalid-port')))
-  })
-
-  it.each(['1', '65535'])('accepts the port %s', async port => {
-    const form = mountConnectionForm()
-    fillV2vConnectionForm(form)
-    form.formData.port = port
-
-    expect(await form.validate()).toBe(true)
-  })
-
-  it('accepts a form whose fields are all valid', async () => {
-    const form = mountConnectionForm()
-    fillV2vConnectionForm(form)
-
-    expect(await form.validate()).toBe(true)
-  })
+  itIsValid([
+    ...['1', '65535'].map(port => ({
+      name: `accepts the port ${port}`,
+      mountForm: () => mountFilledConnectionForm({ port }),
+    })),
+    { name: 'accepts a form whose fields are all valid', mountForm: () => mountFilledConnectionForm() },
+  ])
 })
 
 describe('connection', () => {
   it('builds the connection with a trimmed host and a numeric port', () => {
-    const form = mountConnectionForm()
-    fillV2vConnectionForm(form)
-    Object.assign(form.formData, { host: ' vcenter.lab ', port: '8443', skipSslCheck: false })
+    const form = mountFilledConnectionForm({ host: ' vcenter.lab ', port: '8443', skipSslCheck: false })
 
     expect(form.connection).toEqual({
       host: 'vcenter.lab',

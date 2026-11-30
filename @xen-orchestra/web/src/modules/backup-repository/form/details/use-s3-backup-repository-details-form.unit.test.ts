@@ -1,6 +1,7 @@
 import { useS3BackupRepositoryDetailsForm } from '@/modules/backup-repository/form/details/use-s3-backup-repository-details-form.ts'
+import { itIsInvalid, itIsValid, itResets } from '@/test/form-cases.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
+import { mountFilledFormComposable } from '@/test/mount-composable.ts'
 import { nextTick } from 'vue'
 
 type S3FormData = ReturnType<typeof useS3BackupRepositoryDetailsForm>['formData']
@@ -14,11 +15,7 @@ const VALID_FORM_DATA = {
 } satisfies Partial<S3FormData>
 
 function mountS3Form(formData: Partial<S3FormData> = {}) {
-  const result = mountComposable(() => useS3BackupRepositoryDetailsForm()).wrapper.vm
-
-  Object.assign(result.formData, formData)
-
-  return result
+  return mountFilledFormComposable(useS3BackupRepositoryDetailsForm, formData)
 }
 
 describe('formData', () => {
@@ -34,22 +31,23 @@ describe('formData', () => {
 })
 
 describe('validate', () => {
-  it('rejects empty required fields and reports them on their fields', async () => {
-    const result = mountS3Form()
+  itIsInvalid([
+    {
+      name: 'rejects empty required fields and reports them on their fields',
+      mountForm: () => mountS3Form(),
+      errors: {
+        endpoint: requiredMessage(),
+        region: requiredMessage(),
+        accessKeyId: requiredMessage(),
+        secret: requiredMessage(),
+        bucket: requiredMessage(),
+      },
+    },
+  ])
 
-    expect(await result.validate()).toBe(false)
-    expect(result.bindings.endpoint.error).toEqual(requiredMessage())
-    expect(result.bindings.region.error).toEqual(requiredMessage())
-    expect(result.bindings.accessKeyId.error).toEqual(requiredMessage())
-    expect(result.bindings.secret.error).toEqual(requiredMessage())
-    expect(result.bindings.bucket.error).toEqual(requiredMessage())
-  })
-
-  it('accepts the required fields without a path in the bucket', async () => {
-    const result = mountS3Form(VALID_FORM_DATA)
-
-    expect(await result.validate()).toBe(true)
-  })
+  itIsValid([
+    { name: 'accepts the required fields without a path in the bucket', mountForm: () => mountS3Form(VALID_FORM_DATA) },
+  ])
 })
 
 describe('buildPayload', () => {
@@ -88,24 +86,17 @@ describe('buildPayload', () => {
   })
 })
 
-describe('reset', () => {
-  it('restores the initial values and clears the errors', async () => {
-    const result = mountS3Form({ useHttps: true, allowUnauthorized: true, pathInBucket: 'xo' })
-    await result.validate()
-
-    result.reset()
-    await nextTick()
-
-    expect(result.formData).toEqual({
-      endpoint: '',
-      useHttps: false,
-      allowUnauthorized: false,
-      region: '',
-      accessKeyId: '',
-      secret: '',
-      bucket: '',
-      pathInBucket: '',
-    })
-    expect(result.bindings.endpoint.error).toBeUndefined()
-  })
+itResets('restores the initial values and clears the errors', {
+  mountForm: () => mountS3Form({ useHttps: true, allowUnauthorized: true, pathInBucket: 'xo' }),
+  formData: {
+    endpoint: '',
+    useHttps: false,
+    allowUnauthorized: false,
+    region: '',
+    accessKeyId: '',
+    secret: '',
+    bucket: '',
+    pathInBucket: '',
+  },
+  clearedErrors: ['endpoint'],
 })

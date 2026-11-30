@@ -1,18 +1,24 @@
 import {
+  type BackupJobBackupDistribution,
   type BackupJobTargetBackupRepositoryFormData,
   useBackupJobTargetBackupRepositoryForm,
 } from '@/modules/backup-job/form/target/use-backup-job-target-backup-repository-form.ts'
+import type { BackupJobScopeType } from '@/modules/backup-job/types/backup-job-form.type.ts'
+import type { LongTermRetentionPeriod } from '@/modules/backup-job/utils/backup-job-long-term-retention.util.ts'
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import { createBackupJobTargetBackupRepositoryFormData } from '@/test/backup-job-form-data.ts'
 import { createBr, PROXY_BR } from '@/test/create-br.ts'
 import { createProxy, PROXY_ID } from '@/test/create-proxy.ts'
+import { itIsInvalid, itIsValid, itLabels } from '@/test/form-cases.ts'
+import { t } from '@/test/i18n.ts'
 import {
   backupRepositoryCollectionMock,
   mockXoBackupRepositoryCollection,
 } from '@/test/mock-xo-backup-repository-collection.ts'
 import { mockXoProxyCollection, proxyCollectionMock } from '@/test/mock-xo-proxy-collection.ts'
 import { mountFormComposable } from '@/test/mount-composable.ts'
+import { dangerMessage } from '@core-test/field-messages.ts'
 import { flushPromises } from '@vue/test-utils'
 import { type Ref, ref } from 'vue'
 
@@ -118,107 +124,88 @@ describe('bindings', () => {
 })
 
 describe('validate', () => {
-  it('accepts every backup repository', async () => {
-    const form = mountBackupRepositoryForm()
+  itIsValid([
+    { name: 'accepts every backup repository', mountForm: () => mountBackupRepositoryForm() },
+    {
+      name: 'ignores the long term retention without retention strategy',
+      mountForm: () => mountBackupRepositoryForm({ ltrWeeklyRetention: -1 }, { hasRetentionStrategy: false }),
+    },
+    {
+      name: 'ignores the backup repositories when they are not a storage target',
+      mountForm: () =>
+        mountBackupRepositoryForm(
+          { backupRepositoryScopeType: 'manual', exportRetention: undefined },
+          { isActive: false }
+        ),
+    },
+  ])
 
-    expect(await form.validate()).toBe(true)
-  })
-
-  it('requires the minimum backups to retain', async () => {
-    const form = mountBackupRepositoryForm({ exportRetention: undefined })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.exportRetention.error).toMatchObject({
-      content: form.t('minimum-backups-to-retain-mandatory'),
-    })
-  })
-
-  it('requires at least 1 backup to retain', async () => {
-    const form = mountBackupRepositoryForm({ exportRetention: 0 })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.exportRetention.error).toMatchObject({ content: form.t('must-be-at-least-n', { n: 1 }) })
-  })
-
-  it('requires at least one manually selected backup repository', async () => {
-    const form = mountBackupRepositoryForm({ backupRepositoryScopeType: 'manual' })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.backupRepositoryIds.error).toMatchObject({
-      content: form.t('select-at-least-one-backup-repository'),
-    })
-  })
-
-  it('requires the query of a dynamic selection', async () => {
-    const form = mountBackupRepositoryForm({ backupRepositoryScopeType: 'smart' })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.backupRepositoryFilter.error).toMatchObject({ content: form.t('query-required') })
-  })
-
-  it('requires a query matching at least one backup repository', async () => {
-    const form = mountBackupRepositoryForm({
-      backupRepositoryScopeType: 'smart',
-      backupRepositoryFilter: 'type:s3',
-    })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.backupRepositoryFilter.error).toMatchObject({
-      content: form.t('query-matches-no-backup-repository'),
-    })
-  })
-
-  it('rejects a negative long term retention', async () => {
-    const form = mountBackupRepositoryForm({ ltrWeeklyRetention: -1 })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.ltrWeeklyRetention.error).toMatchObject({
-      content: form.t('must-be-at-least-n', { n: 0 }),
-    })
-  })
-
-  it('ignores the long term retention without retention strategy', async () => {
-    const form = mountBackupRepositoryForm({ ltrWeeklyRetention: -1 }, { hasRetentionStrategy: false })
-
-    expect(await form.validate()).toBe(true)
-  })
-
-  it('ignores the backup repositories when they are not a storage target', async () => {
-    const form = mountBackupRepositoryForm(
-      { backupRepositoryScopeType: 'manual', exportRetention: undefined },
-      { isActive: false }
-    )
-
-    expect(await form.validate()).toBe(true)
-  })
+  itIsInvalid([
+    {
+      name: 'requires the minimum backups to retain',
+      mountForm: () => mountBackupRepositoryForm({ exportRetention: undefined }),
+      errors: { exportRetention: dangerMessage(t('minimum-backups-to-retain-mandatory')) },
+    },
+    {
+      name: 'requires at least 1 backup to retain',
+      mountForm: () => mountBackupRepositoryForm({ exportRetention: 0 }),
+      errors: { exportRetention: dangerMessage(t('must-be-at-least-n', { n: 1 })) },
+    },
+    {
+      name: 'requires at least one manually selected backup repository',
+      mountForm: () => mountBackupRepositoryForm({ backupRepositoryScopeType: 'manual' }),
+      errors: { backupRepositoryIds: dangerMessage(t('select-at-least-one-backup-repository')) },
+    },
+    {
+      name: 'requires the query of a dynamic selection',
+      mountForm: () => mountBackupRepositoryForm({ backupRepositoryScopeType: 'smart' }),
+      errors: { backupRepositoryFilter: dangerMessage(t('query-required')) },
+    },
+    {
+      name: 'requires a query matching at least one backup repository',
+      mountForm: () =>
+        mountBackupRepositoryForm({ backupRepositoryScopeType: 'smart', backupRepositoryFilter: 'type:s3' }),
+      errors: { backupRepositoryFilter: dangerMessage(t('query-matches-no-backup-repository')) },
+    },
+    {
+      name: 'rejects a negative long term retention',
+      mountForm: () => mountBackupRepositoryForm({ ltrWeeklyRetention: -1 }),
+      errors: { ltrWeeklyRetention: dangerMessage(t('must-be-at-least-n', { n: 0 })) },
+    },
+  ])
 })
 
 describe('getKeepLabel', () => {
-  it('keeps the first backup of the period by default', () => {
-    const form = mountBackupRepositoryForm()
-
-    expect(form.getKeepLabel('daily', undefined)).toBe(form.t('first-of-day'))
-  })
-
-  it('labels the hour of the daily backup to keep', () => {
-    const form = mountBackupRepositoryForm()
-
-    expect(form.getKeepLabel('daily', 2)).toBe('02:00')
-  })
+  itLabels(
+    mountBackupRepositoryForm,
+    (form, [period, value]: [LongTermRetentionPeriod, number | undefined]) => form.getKeepLabel(period, value),
+    [
+      [['daily', undefined], t('first-of-day')],
+      [['weekly', undefined], t('first-of-week')],
+      [['monthly', undefined], t('first-of-month')],
+      [['yearly', undefined], t('first-of-year')],
+      [['daily', 2], '02:00'],
+      [['weekly', 1], 'Monday'],
+      [['monthly', 15], '15'],
+      [['yearly', 0], 'January'],
+      [['daily', 99], '99'],
+    ]
+  )
 })
 
 describe('getDistributionLabel', () => {
-  it('labels the backup distribution', () => {
-    const form = mountBackupRepositoryForm()
-
-    expect(form.getDistributionLabel('every')).toBe(form.t('store-backups-on-every-backup-repository'))
-  })
+  itLabels(
+    mountBackupRepositoryForm,
+    (form, distribution: BackupJobBackupDistribution) => form.getDistributionLabel(distribution),
+    [
+      ['every', t('store-backups-on-every-backup-repository')],
+      ['distribute', t('distribute-backups-across-backup-repositories')],
+    ]
+  )
 })
 
 describe('getScopeTypeLabel', () => {
-  it('labels the scope type with the backup repositories', () => {
-    const form = mountBackupRepositoryForm()
-
-    expect(form.getScopeTypeLabel('all')).toBe(form.t('all-objects-brs'))
-  })
+  itLabels(mountBackupRepositoryForm, (form, scopeType: BackupJobScopeType) => form.getScopeTypeLabel(scopeType), [
+    ['all', t('all-objects-brs')],
+  ])
 })

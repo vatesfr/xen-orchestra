@@ -1,6 +1,7 @@
 import { useLocalBackupRepositoryDetailsForm } from '@/modules/backup-repository/form/details/use-local-backup-repository-details-form.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import { PROXY_ID } from '@/test/create-proxy.ts'
+import { itIsInvalid, itResets } from '@/test/form-cases.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { type MaybeRefOrGetter, nextTick, ref } from 'vue'
@@ -32,12 +33,13 @@ describe('bindings', () => {
 })
 
 describe('validate', () => {
-  it('rejects an empty path and reports it on the field', async () => {
-    const result = mountLocalForm()
-
-    expect(await result.validate()).toBe(false)
-    expect(result.bindings.path.error).toEqual(requiredMessage())
-  })
+  itIsInvalid([
+    {
+      name: 'rejects an empty path and reports it on the field',
+      mountForm: () => mountLocalForm(),
+      errors: { path: requiredMessage() },
+    },
+  ])
 
   it('accepts a filled path', async () => {
     const result = mountLocalForm()
@@ -57,16 +59,9 @@ describe('buildPayload', () => {
   })
 })
 
-describe('reset', () => {
-  it('empties the path and clears its error', async () => {
-    const result = mountLocalForm()
-    await result.validate()
-    result.formData.path = '/var/lib/xoa/backups'
-
-    result.reset()
-    await nextTick()
-
-    expect(result.formData).toEqual({ path: '' })
-    expect(result.bindings.path.error).toBeUndefined()
-  })
+itResets('empties the path and clears its error', {
+  mountForm: () => mountLocalForm(),
+  edit: { path: '/var/lib/xoa/backups' },
+  formData: { path: '' },
+  clearedErrors: ['path'],
 })

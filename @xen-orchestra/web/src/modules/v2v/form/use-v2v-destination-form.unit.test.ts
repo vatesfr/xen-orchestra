@@ -12,6 +12,8 @@ import { createPool, OTHER_POOL_ID } from '@/test/create-pool.ts'
 import { createSr } from '@/test/create-sr.ts'
 import { createV2vDestinationDefaults } from '@/test/create-v2v-migration-list.ts'
 import { createVmTemplate } from '@/test/create-vm-template.ts'
+import { itIsInvalid, itIsValid } from '@/test/form-cases.ts'
+import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { mountWithSetup } from '@/test/mount-with-setup.ts'
@@ -256,30 +258,35 @@ describe('defaults', () => {
 })
 
 describe('validate', () => {
-  it('requires the pool, the SR, the network and the template', async () => {
-    const form = mountDestinationForm()
+  itIsInvalid([
+    {
+      name: 'requires the pool, the SR, the network and the template',
+      mountForm: () => mountDestinationForm(),
+      errors: {
+        poolSelectBindings: dangerMessage(t('pool-required')),
+        srSelectBindings: dangerMessage(t('sr-required')),
+        networkSelectBindings: dangerMessage(t('network-required')),
+        templateSelectBindings: dangerMessage(t('template-required')),
+      },
+    },
+    {
+      name: 'requires again an SR the pool no longer offers',
+      mountForm: () => mountCompleteDestinationWithout('srs'),
+      errors: { srSelectBindings: dangerMessage(t('sr-required')) },
+    },
+  ])
 
-    expect(await form.validate()).toBe(false)
-    expect(form.poolSelectBindings.error).toEqual(dangerMessage(form.t('pool-required')))
-    expect(form.srSelectBindings.error).toEqual(dangerMessage(form.t('sr-required')))
-    expect(form.networkSelectBindings.error).toEqual(dangerMessage(form.t('network-required')))
-    expect(form.templateSelectBindings.error).toEqual(dangerMessage(form.t('template-required')))
-  })
+  itIsValid([
+    {
+      name: 'accepts a complete destination',
+      mountForm: async () => {
+        const form = mountDestinationForm()
+        await chooseCompleteV2vDestination(form, POOL.id, CHOSEN_DEFAULTS.template)
 
-  it('accepts a complete destination', async () => {
-    const form = mountDestinationForm()
-
-    await chooseCompleteV2vDestination(form, POOL.id, CHOSEN_DEFAULTS.template)
-
-    expect(await form.validate()).toBe(true)
-  })
-
-  it('requires again an SR the pool no longer offers', async () => {
-    const form = await mountCompleteDestinationWithout('srs')
-
-    expect(await form.validate()).toBe(false)
-    expect(form.srSelectBindings.error).toEqual(dangerMessage(form.t('sr-required')))
-  })
+        return form
+      },
+    },
+  ])
 })
 
 describe('selectedPool', () => {

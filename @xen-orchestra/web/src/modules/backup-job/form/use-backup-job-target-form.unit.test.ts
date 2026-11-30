@@ -1,6 +1,7 @@
 import type { BackupJobTargetBackupRepositoryFormData } from '@/modules/backup-job/form/target/use-backup-job-target-backup-repository-form.ts'
 import type { BackupJobDataSource } from '@/modules/backup-job/form/use-backup-job-source-form.ts'
 import {
+  type BackupJobStorageTarget,
   type BackupJobTargetFormData,
   useBackupJobTargetForm,
 } from '@/modules/backup-job/form/use-backup-job-target-form.ts'
@@ -13,8 +14,11 @@ import {
 } from '@/test/backup-job-form-data.ts'
 import { createBr, PROXY_BR } from '@/test/create-br.ts'
 import { PROXY_ID } from '@/test/create-proxy.ts'
+import { itIsInvalid, itIsValid, itLabels } from '@/test/form-cases.ts'
+import { t } from '@/test/i18n.ts'
 import { backupRepositoryCollectionMock } from '@/test/mock-xo-backup-repository-collection.ts'
 import { mountFormComposable } from '@/test/mount-composable.ts'
+import { dangerMessage } from '@core-test/field-messages.ts'
 import { ref } from 'vue'
 
 const NO_PROXY_BR = createBr({ id: 'br-no-proxy' as FrontXoBackupRepository['id'] })
@@ -122,32 +126,29 @@ describe('backupRepository', () => {
 })
 
 describe('validate', () => {
-  it('accepts a VM backup on every backup repository', async () => {
-    const form = mountTargetForm('vm')
+  itIsValid([{ name: 'accepts a VM backup on every backup repository', mountForm: () => mountTargetForm('vm') }])
 
-    expect(await form.validate()).toBe(true)
-  })
-
-  it('requires a storage target for a VM backup', async () => {
-    const form = mountTargetForm('vm', { storageTargets: [] })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.storageTargets.error).toMatchObject({
-      content: form.t('select-at-least-one-storage-target'),
-    })
-  })
-
-  it('validates the backup repository section', async () => {
-    const form = mountTargetForm('mirror', { backupRepository: { exportRetention: undefined } })
-
-    expect(await form.validate()).toBe(false)
-  })
+  itIsInvalid([
+    {
+      name: 'requires a storage target for a VM backup',
+      mountForm: () => mountTargetForm('vm', { storageTargets: [] }),
+      errors: { storageTargets: dangerMessage(t('select-at-least-one-storage-target')) },
+    },
+    {
+      name: 'validates the backup repository section',
+      mountForm: () => mountTargetForm('mirror', { backupRepository: { exportRetention: undefined } }),
+      errors: {},
+    },
+  ])
 })
 
 describe('getStorageTargetLabel', () => {
-  it('labels the storage target', () => {
-    const form = mountTargetForm('vm')
-
-    expect(form.getStorageTargetLabel('storage-repository')).toBe(form.t('storage-repository'))
-  })
+  itLabels(
+    () => mountTargetForm('vm'),
+    (form, storageTarget: BackupJobStorageTarget) => form.getStorageTargetLabel(storageTarget),
+    [
+      ['backup-repository', t('backup-repository')],
+      ['storage-repository', t('storage-repository')],
+    ]
+  )
 })

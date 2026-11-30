@@ -1,4 +1,6 @@
 import { usePoolConnectionForm } from '@/modules/pool/form/use-pool-connection-form.ts'
+import { itIsInvalid } from '@/test/form-cases.ts'
+import { t } from '@/test/i18n.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { dangerMessage } from '@core-test/field-messages.ts'
 
@@ -13,14 +15,17 @@ function fillRequiredFields(form: PoolConnectionForm) {
 }
 
 describe('validate', () => {
-  it('reports each missing required field with its own message', async () => {
-    const form = mountPoolConnectionForm()
-
-    expect(await form.validate()).toBe(false)
-    expect(form.hostInputBindings.error).toEqual(dangerMessage(form.t('ip-address-required')))
-    expect(form.usernameInputBindings.error).toEqual(dangerMessage(form.t('username-required')))
-    expect(form.passwordInputBindings.error).toEqual(dangerMessage(form.t('password-required')))
-  })
+  itIsInvalid([
+    {
+      name: 'reports each missing required field with its own message',
+      mountForm: mountPoolConnectionForm,
+      errors: {
+        hostInputBindings: dangerMessage(t('ip-address-required')),
+        usernameInputBindings: dangerMessage(t('username-required')),
+        passwordInputBindings: dangerMessage(t('password-required')),
+      },
+    },
+  ])
 
   it('accepts a form whose required fields are filled', async () => {
     const form = mountPoolConnectionForm()

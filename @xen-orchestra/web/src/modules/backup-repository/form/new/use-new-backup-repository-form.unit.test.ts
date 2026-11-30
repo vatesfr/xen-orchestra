@@ -4,6 +4,8 @@ import {
   SMB_DEFAULT_DOMAIN,
 } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
 import { createProxy, PROXY_ID } from '@/test/create-proxy.ts'
+import { itIsInvalid, itIsValid } from '@/test/form-cases.ts'
+import { t } from '@/test/i18n.ts'
 import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { dangerMessage } from '@core-test/field-messages.ts'
@@ -94,31 +96,30 @@ describe('details', () => {
 })
 
 describe('general', () => {
-  async function fillEncryptedGeneralStep(form: NewForm, encryptionKey: string) {
+  // The general step of a new encrypted repository, with that key
+  async function mountEncryptedGeneralStep(encryptionKey: string) {
+    const form = mountNewForm()
     await fillGeneralStep(form, 's3')
     Object.assign(form.general.formData, { encrypted: true, encryptionKey })
     await flushPromises()
+
+    return form.general
   }
 
-  it.each(['0123456789abcdef', `${ENCRYPTION_KEY}0`, 'g123456789abcdef0123456789abcdef'])(
-    'rejects the malformed encryption key %s',
-    async encryptionKey => {
-      const form = mountNewForm()
-      await fillEncryptedGeneralStep(form, encryptionKey)
-
-      expect(await form.general.validate()).toBe(false)
-      expect(form.general.bindings.encryptionKey.error).toEqual(
-        dangerMessage(form.t('encryption-key-invalid', { n: 32 }))
-      )
-    }
+  itIsInvalid(
+    ['0123456789abcdef', `${ENCRYPTION_KEY}0`, 'g123456789abcdef0123456789abcdef'].map(encryptionKey => ({
+      name: `rejects the malformed encryption key ${encryptionKey}`,
+      mountForm: () => mountEncryptedGeneralStep(encryptionKey),
+      errors: { encryptionKey: dangerMessage(t('encryption-key-invalid', { n: 32 })) },
+    }))
   )
 
-  it('accepts a 32 hexadecimal characters encryption key, whatever its case', async () => {
-    const form = mountNewForm()
-    await fillEncryptedGeneralStep(form, ENCRYPTION_KEY)
-
-    expect(await form.general.validate()).toBe(true)
-  })
+  itIsValid([
+    {
+      name: 'accepts a 32 hexadecimal characters encryption key, whatever its case',
+      mountForm: () => mountEncryptedGeneralStep(ENCRYPTION_KEY),
+    },
+  ])
 })
 
 describe('next', () => {

@@ -1,7 +1,8 @@
 import { useAzureBackupRepositoryDetailsForm } from '@/modules/backup-repository/form/details/use-azure-backup-repository-details-form.ts'
+import { itIsInvalid, itIsValid, itResets } from '@/test/form-cases.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
-import { nextTick, ref } from 'vue'
+import { mountComposable, mountFilledFormComposable } from '@/test/mount-composable.ts'
+import { ref } from 'vue'
 import type { BackupRepositoryType } from 'xo-remote-parser'
 
 type AzureFormData = ReturnType<typeof useAzureBackupRepositoryDetailsForm>['formData']
@@ -14,29 +15,29 @@ const VALID_FORM_DATA = {
 } satisfies Partial<AzureFormData>
 
 function mountAzureForm(formData: Partial<AzureFormData> = {}, type: BackupRepositoryType = 'azure') {
-  const result = mountComposable(() => useAzureBackupRepositoryDetailsForm(type)).wrapper.vm
-
-  Object.assign(result.formData, formData)
-
-  return result
+  return mountFilledFormComposable(() => useAzureBackupRepositoryDetailsForm(type), formData)
 }
 
 describe('validate', () => {
-  it('rejects empty required fields and reports them on their fields', async () => {
-    const result = mountAzureForm()
+  itIsInvalid([
+    {
+      name: 'rejects empty required fields and reports them on their fields',
+      mountForm: () => mountAzureForm(),
+      errors: {
+        hostName: requiredMessage(),
+        accountName: requiredMessage(),
+        key: requiredMessage(),
+        containerName: requiredMessage(),
+      },
+    },
+  ])
 
-    expect(await result.validate()).toBe(false)
-    expect(result.bindings.hostName.error).toEqual(requiredMessage())
-    expect(result.bindings.accountName.error).toEqual(requiredMessage())
-    expect(result.bindings.key.error).toEqual(requiredMessage())
-    expect(result.bindings.containerName.error).toEqual(requiredMessage())
-  })
-
-  it('accepts the required fields without a path in the container', async () => {
-    const result = mountAzureForm(VALID_FORM_DATA)
-
-    expect(await result.validate()).toBe(true)
-  })
+  itIsValid([
+    {
+      name: 'accepts the required fields without a path in the container',
+      mountForm: () => mountAzureForm(VALID_FORM_DATA),
+    },
+  ])
 })
 
 describe('buildPayload', () => {
@@ -77,22 +78,8 @@ describe('buildPayload', () => {
   })
 })
 
-describe('reset', () => {
-  it('restores the initial values and clears the errors', async () => {
-    const result = mountAzureForm({ useHttps: false, pathInContainer: 'xo' })
-    await result.validate()
-
-    result.reset()
-    await nextTick()
-
-    expect(result.formData).toEqual({
-      hostName: '',
-      useHttps: true,
-      accountName: '',
-      key: '',
-      containerName: '',
-      pathInContainer: '',
-    })
-    expect(result.bindings.hostName.error).toBeUndefined()
-  })
+itResets('restores the initial values and clears the errors', {
+  mountForm: () => mountAzureForm({ useHttps: false, pathInContainer: 'xo' }),
+  formData: { hostName: '', useHttps: true, accountName: '', key: '', containerName: '', pathInContainer: '' },
+  clearedErrors: ['hostName'],
 })
