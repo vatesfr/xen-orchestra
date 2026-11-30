@@ -36,7 +36,7 @@
         v-if="!form.isMetadata.value || form.formData.savePoolsMetadata"
         :label="t('scope-type')"
         :value="scopeTypeLabel"
-        :overridden="isOverridden('scopeType')"
+        :overridden="hadScope && isOverridden('scopeType')"
       />
       <BackupJobReviewRow v-if="isManualVmSelection" :label="t('scope-preview')">
         <BackupJobReviewScopePreview
@@ -61,6 +61,7 @@
       :schema="poolSchema"
       :items="matchedPoolItems"
       :count-label="t('n-pools', { n: matchedPoolItems.length })"
+      :overridden="wasDynamicSelection && isOverridden('poolFilter')"
     />
     <VtsQueryBuilderPreview
       v-if="isDynamicVmSelection"
@@ -68,6 +69,7 @@
       :schema="vmSelectionSchema"
       :items="matchedSelectionItems"
       :count-label="t('n-vms', { n: matchedSelectionItems.length })"
+      :overridden="wasDynamicSelection && isOverridden('vmFilter')"
     />
   </div>
 </template>
@@ -120,9 +122,13 @@ const isDynamicVmSelection = computed(() => form.hasVmSelection.value && form.fo
 
 const isManualPoolSelection = computed(() => form.hasPoolSelection.value && form.formData.scopeType === 'manual')
 
+const hadScope = computed(() => !form.isMetadata.value || saved?.savePoolsMetadata === true)
+
+const wasDynamicSelection = computed(() => hadScope.value && saved?.scopeType === 'smart')
+
 const vmChanges = computed(() => getSelectionChanges('scopeType', 'vmIds'))
 
-const poolChanges = computed(() => getSelectionChanges('scopeType', 'poolIds'))
+const poolChanges = computed(() => (hadScope.value ? getSelectionChanges('scopeType', 'poolIds') : undefined))
 
 const isDynamicPoolSelection = computed(() => form.hasPoolSelection.value && form.formData.scopeType === 'smart')
 

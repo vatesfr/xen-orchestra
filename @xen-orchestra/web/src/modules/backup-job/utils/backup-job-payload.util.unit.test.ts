@@ -560,6 +560,76 @@ describe('toBackupJobPayload with a schedule key', () => {
   })
 })
 
+describe('toBackupJobPayload when editing', () => {
+  const SCHEDULE_ID = 'schedule-42'
+  const EMPTY_PATTERN = { id: { __or: [] } }
+
+  function toEditPayload(formDataSet: BackupJobFormDataSet) {
+    return toBackupJobPayload(formDataSet, SCHEDULE_ID, true)
+  }
+
+  it('removes the backup repositories of a VM backup with an empty pattern', () => {
+    const payload = toEditPayload(createFormDataSet({ target: { storageTargets: ['storage-repository'] } }))
+
+    expect(payload).toMatchObject({ remotes: EMPTY_PATTERN })
+  })
+
+  it('removes the storage repositories of a VM backup with an empty pattern', () => {
+    const payload = toEditPayload(createFormDataSet())
+
+    expect(payload).toMatchObject({ srs: EMPTY_PATTERN })
+  })
+
+  it('removes the pools of a metadata backup with an empty pattern', () => {
+    const payload = toEditPayload(
+      createFormDataSet({ source: { dataSource: 'metadata', saveXoConfig: true, savePoolsMetadata: false } })
+    )
+
+    expect(payload).toMatchObject({ pools: EMPTY_PATTERN })
+  })
+
+  it.each(['all', 'smart'] as const)('removes the filter of a mirror backup with the %s scope', scopeType => {
+    const payload = toEditPayload(createFormDataSet({ source: { dataSource: 'mirror', scopeType } }))
+
+    expect(payload).toMatchObject({ filter: null })
+  })
+
+  it('keeps the filter of a mirror backup with manually selected VMs', () => {
+    const payload = toEditPayload(
+      createFormDataSet({ source: { dataSource: 'mirror', scopeType: 'manual', vmIds: [VM_ID] } })
+    )
+
+    expect(payload).toMatchObject({ filter: { vm: { uuid: { __or: [VM_ID] } } } })
+  })
+
+  it('sends the settings of a disabled health check as undefined, so that they are removed', () => {
+    const payload = toEditPayload(createFormDataSet())
+
+    const scheduleKeys = ['healthCheckSr', 'healthCheckVmsWithTags']
+
+    expect('healthCheckTimeout' in payload.settings['']).toBe(true)
+    expect(payload.settings[''].healthCheckTimeout).toBeUndefined()
+    expect(
+      scheduleKeys.every(key => key in payload.settings[SCHEDULE_ID] && payload.settings[SCHEDULE_ID][key] === undefined)
+    ).toBe(true)
+  })
+
+  it('sends the retentions of removed backup repositories as undefined, so that they are removed', () => {
+    const payload = toEditPayload(
+      createFormDataSet({
+        target: { storageTargets: ['storage-repository'] },
+        backupRepository: { ltrDailyRetention: 2, mergeBackupsSynchronously: true, backupDistribution: 'distribute' },
+      })
+    )
+
+    const keys = ['longTermRetention', 'mergeBackupsSynchronously', 'distributeBackups']
+
+    expect(keys.every(key => key in payload.settings[''] && payload.settings[''][key] === undefined)).toBe(true)
+    expect('exportRetention' in payload.settings[SCHEDULE_ID]).toBe(true)
+    expect(payload.settings[SCHEDULE_ID].exportRetention).toBeUndefined()
+  })
+})
+
 describe('mergeBackupJobSettings', () => {
   const CURRENT_SETTINGS = {
     '': { backupReportTpl: 'mjml', concurrency: 1, timeout: 3600e3 },

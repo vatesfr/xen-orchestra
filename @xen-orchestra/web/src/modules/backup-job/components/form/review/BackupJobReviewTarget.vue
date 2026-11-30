@@ -44,6 +44,10 @@
         :schema="backupRepository.backupRepositorySchema"
         :items="matchedBackupRepositoryItems"
         :count-label="t('n-brs', { n: matchedBackupRepositoryItems.length })"
+        :overridden="
+          saved?.backupRepository.backupRepositoryScopeType === 'smart' &&
+          isBackupRepositoryOverridden('backupRepositoryFilter')
+        "
       />
       <VtsTabularKeyValueList>
         <BackupJobReviewRow
@@ -58,12 +62,12 @@
           :overridden="isBackupRepositoryOverridden('exportRetention')"
         />
         <template v-if="form.hasRetentionStrategy.value">
-          <BackupJobReviewRow
-            :label="t('long-term-retention')"
-            :overridden="isBackupRepositoryOverridden(...LONG_TERM_RETENTION_KEYS)"
-          >
+          <BackupJobReviewRow :label="t('long-term-retention')">
             <div class="lines">
-              <span v-for="line of longTermRetentionLines" :key="line">{{ line }}</span>
+              <span v-for="line of longTermRetentionLines" :key="line.label" class="line">
+                {{ line.label }}
+                <UiOverridden v-if="line.overridden">{{ t('overridden') }}</UiOverridden>
+              </span>
             </div>
           </BackupJobReviewRow>
           <BackupJobReviewRow
@@ -113,6 +117,10 @@
         :schema="storageRepository.storageRepositorySchema"
         :items="matchedStorageRepositoryItems"
         :count-label="t('n-srs', { n: matchedStorageRepositoryItems.length })"
+        :overridden="
+          saved?.storageRepository.storageRepositoryScopeType === 'smart' &&
+          isStorageRepositoryOverridden('storageRepositoryFilter')
+        "
       />
       <VtsTabularKeyValueList>
         <BackupJobReviewRow
@@ -141,31 +149,31 @@
           <BackupJobReviewRow
             :label="t('health-check-sr')"
             :value="healthCheckSrName"
-            :overridden="isHealthCheckOverridden('healthCheckSr')"
+            :overridden="wasHealthCheckEnabled && isHealthCheckOverridden('healthCheckSr')"
           />
           <BackupJobReviewRow
             :label="t('timeout')"
             :value="healthCheckTimeout"
-            :overridden="isHealthCheckOverridden('healthCheckTimeout')"
+            :overridden="wasHealthCheckEnabled && isHealthCheckOverridden('healthCheckTimeout')"
           />
           <BackupJobReviewRow
             :label="t('health-check-vm-tags')"
             :value="healthCheckVmTagsLabel"
-            :overridden="isHealthCheckOverridden('healthCheckVmTags')"
+            :overridden="wasHealthCheckEnabled && isHealthCheckOverridden('healthCheckVmTags')"
           />
           <BackupJobReviewRow
             :label="t('health-check-frequency')"
             :value="healthCheckScheduleLabel"
-            :overridden="isHealthCheckOverridden('healthCheckSchedule')"
+            :overridden="wasHealthCheckEnabled && isHealthCheckOverridden('healthCheckSchedule')"
           />
           <BackupJobReviewCalendarRows
             v-if="healthCheck.formData.healthCheckSchedule === 'dynamic'"
             :month-days="healthCheck.bindings.healthCheckMonthDays"
             :week-days="healthCheck.bindings.healthCheckWeekDays"
             :hours="healthCheck.bindings.healthCheckHours"
-            :month-days-overridden="isHealthCheckOverridden('healthCheckMonthDays')"
-            :week-days-overridden="isHealthCheckOverridden('healthCheckWeekDays')"
-            :hours-overridden="isHealthCheckOverridden('healthCheckHours')"
+            :month-days-overridden="wasHealthCheckScheduleDynamic && isHealthCheckOverridden('healthCheckMonthDays')"
+            :week-days-overridden="wasHealthCheckScheduleDynamic && isHealthCheckOverridden('healthCheckWeekDays')"
+            :hours-overridden="wasHealthCheckScheduleDynamic && isHealthCheckOverridden('healthCheckHours')"
           />
         </template>
       </VtsTabularKeyValueList>
@@ -185,6 +193,7 @@ import { useXoSrCollection } from '@/modules/storage-repository/remote-resources
 import VtsQueryBuilderPreview from '@core/components/query-builder/VtsQueryBuilderPreview.vue'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
 import VtsTabularKeyValueList from '@core/components/tabular-key-value-list/VtsTabularKeyValueList.vue'
+import UiOverridden from '@core/components/ui/overridden/UiOverridden.vue'
 import UiSubtitle from '@core/components/ui/subtitle/UiSubtitle.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -197,8 +206,6 @@ const { form, saved } = defineProps<{
 const { t } = useI18n()
 
 const { backupRepository, storageRepository, healthCheck } = form
-
-const LONG_TERM_RETENTION_KEYS = LONG_TERM_RETENTION_FIELDS.flatMap(({ retention, keep }) => [retention, keep])
 
 const { isOverridden: isTargetOverridden } = useBackupJobReviewChanges(
   () => form.formData,
@@ -220,6 +227,12 @@ const { isOverridden: isStorageRepositoryOverridden, getSelectionChanges: getSto
 const { isOverridden: isHealthCheckOverridden } = useBackupJobReviewChanges(
   () => healthCheck.formData,
   () => saved?.healthCheck
+)
+
+const wasHealthCheckEnabled = computed(() => saved?.healthCheck.healthCheckEnabled === true)
+
+const wasHealthCheckScheduleDynamic = computed(
+  () => wasHealthCheckEnabled.value && saved?.healthCheck.healthCheckSchedule === 'dynamic'
 )
 
 const backupRepositoryChanges = computed(() =>
@@ -281,16 +294,22 @@ const storageTargetsLabel = computed(() =>
 const longTermRetentionLines = computed(() =>
   LONG_TERM_RETENTION_FIELDS.map(
     ({ period, retention, keep }) =>
-      [period, backupRepository.formData[retention], backupRepository.formData[keep]] as const
+      [
+        period,
+        backupRepository.formData[retention],
+        backupRepository.formData[keep],
+        isBackupRepositoryOverridden(retention, keep),
+      ] as const
   )
     .filter(([, retention]) => retention !== undefined && retention > 0)
-    .map(([period, retention, keep]) =>
-      t('long-term-retention:row', {
+    .map(([period, retention, keep, overridden]) => ({
+      label: t('long-term-retention:row', {
         count: retention,
         period: t(`long-term-retention:${period}`),
         keep: backupRepository.getKeepLabel(period, keep),
-      })
-    )
+      }),
+      overridden,
+    }))
 )
 </script>
 
@@ -304,6 +323,13 @@ const longTermRetentionLines = computed(() =>
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
+  }
+
+  .line {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.8rem 1.6rem;
   }
 }
 </style>

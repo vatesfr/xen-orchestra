@@ -5,7 +5,12 @@
     <UiCard class="card">
       <div class="row">
         <span class="row-label typo-body-regular">{{ t('scope') }}</span>
-        <VtsQueryBuilderPreviewGroup v-if="isUsable" :group="rootGroup" :prefix="t('query-preview:where')" />
+        <VtsQueryBuilderPreviewGroup
+          v-if="isUsable"
+          :group="rootGroup"
+          :prefix="t('query-preview:where')"
+          :overridden
+        />
         <span v-else class="typo-body-regular">{{ t('query-preview:unable-to-display-scope') }}</span>
       </div>
 
@@ -70,6 +75,7 @@ const { filter, schema, items } = defineProps<{
   schema: QueryBuilderSchema
   items: QueryBuilderPreviewItem[]
   countLabel: string
+  overridden?: boolean
 }>()
 
 const { t } = useI18n()

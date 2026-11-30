@@ -31,9 +31,9 @@
         :month-days="form.bindings.keyBackupMonthDays"
         :week-days="form.bindings.keyBackupWeekDays"
         :hours="form.bindings.keyBackupHours"
-        :month-days-overridden="isOverridden('keyBackupMonthDays')"
-        :week-days-overridden="isOverridden('keyBackupWeekDays')"
-        :hours-overridden="isOverridden('keyBackupHours')"
+        :month-days-overridden="wasKeyBackupDynamic && isOverridden('keyBackupMonthDays')"
+        :week-days-overridden="wasKeyBackupDynamic && isOverridden('keyBackupWeekDays')"
+        :hours-overridden="wasKeyBackupDynamic && isOverridden('keyBackupHours')"
       />
       <BackupJobReviewRow :label="t('network-block-device-nbd')" :overridden="isOverridden('preferNbd')">
         <VtsStatus :status="form.bindings.preferNbd.modelValue" />
@@ -42,7 +42,7 @@
         v-if="form.bindings.preferNbd.modelValue"
         :label="t('nbd-concurrency-per-disk')"
         :value="form.formData.nbdConcurrency?.toString()"
-        :overridden="isOverridden('nbdConcurrency')"
+        :overridden="wasNbdPreferred && isOverridden('nbdConcurrency')"
       />
     </VtsTabularKeyValueList>
   </template>
@@ -53,17 +53,17 @@
       <BackupJobReviewRow
         :label="t('snapshot-mode')"
         :value="snapshotModeLabel"
-        :overridden="isOverridden('snapshotMode')"
+        :overridden="wasOnlineBackup && isOverridden('snapshotMode')"
       />
       <BackupJobReviewRow
         :label="t('snapshot-synchronisation')"
         :value="snapshotSyncLabel"
-        :overridden="isOverridden('snapshotSync', 'snapshotSyncTag')"
+        :overridden="wasOnlineBackup && isOverridden('snapshotSync', 'snapshotSyncTag')"
       />
       <BackupJobReviewRow
         :label="t('minimum-snapshots-to-retain')"
         :value="form.formData.snapshotRetention?.toString()"
-        :overridden="isOverridden('snapshotRetention')"
+        :overridden="wasOnlineBackup && isOverridden('snapshotRetention')"
       />
     </VtsTabularKeyValueList>
   </template>
@@ -96,6 +96,12 @@ const { isOverridden } = useBackupJobReviewChanges(
   () => form.formData,
   () => saved
 )
+
+const wasKeyBackupDynamic = computed(() => saved?.keyBackup === 'dynamic')
+
+const wasNbdPreferred = computed(() => saved?.preferNbd === true)
+
+const wasOnlineBackup = computed(() => saved?.offlineBackup === false)
 
 const speedLimit = computed(() =>
   form.bindings.maxExportRate.modelValue === undefined
