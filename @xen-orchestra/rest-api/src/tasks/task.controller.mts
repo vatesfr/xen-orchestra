@@ -277,6 +277,9 @@ export class TaskController extends XoController<XoTask> {
    * is restarted and unblocked, and the remote unlocked, in all cases. Snapshots, merges and files may be left, the
    * next run of the job cleans them. It can be sent after a first abort of the task.
    *
+   * A backup job can only be aborted when it runs in the xo-server process (`backups.disableWorkers`). Run in a worker,
+   * the default, or by a proxy, it answers `forbiddenOperation`, as any task that cannot be aborted.
+   *
    * @example id "0mdd1basu"
    * @example body { "skipCleanup": true }
    */
