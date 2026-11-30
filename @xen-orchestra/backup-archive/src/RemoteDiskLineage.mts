@@ -229,14 +229,18 @@ export class RemoteDiskLineage {
    * Deletes orphan merge state files (for missing disks) when opts.remove is true.
    *
    * Requires activeDiskPaths to be completed to have been called by all referencing archives before this.
+   *
+   * Once opts.signal is aborted, the removals and merges not started yet are skipped, and so is the clean of the
+   * orphan data files: the clean still resolves, with the merges it has not done in `mergesLeft`, and its caller
+   * decides whether to reject.
    * @returns Set of deleted disk paths.
    */
   async clean({
     remove = this.#opts.remove ?? false,
     merge = this.#opts.merge ?? false,
   }: { remove?: boolean; merge?: boolean } = {}): Promise<CleanResult> {
-    const { signal } = this.#opts
-    signal?.throwIfAborted()
+    // the planning below removes the merge states it drops, unless the clean has been stopped
+    const removeStates = () => remove && !this.#opts.signal?.aborted
 
     const orphanDisks = new Set([...this.#diskPaths].filter(p => !this.#activeDiskPaths.has(p)))
     const toDelete = new Set<string>()
@@ -304,7 +308,7 @@ export class RemoteDiskLineage {
     for (const [parentPath, { stateFilePath, chain: stateChain, step }] of this.#interruptedMerges) {
       if (!this.#diskPaths.has(parentPath)) {
         this.#opts.logWarn('orphan merge state', { stateFilePath, missingDisk: parentPath })
-        if (remove) {
+        if (removeStates()) {
           this.#opts.logInfo('deleting orphan merge state', { stateFilePath })
           await this.#handler.unlink(stateFilePath)
         }
@@ -344,7 +348,7 @@ export class RemoteDiskLineage {
             step,
             missing,
           })
-          if (remove) {
+          if (removeStates()) {
             this.#opts.logInfo('deleting merge state of orphaned lineage', { stateFilePath })
             await this.#handler.unlink(stateFilePath)
           }
@@ -361,7 +365,7 @@ export class RemoteDiskLineage {
           // only done when the chain was read successfully: an undefined `stateChain` also
           // covers a state file that is merely unreadable right now, which must be kept
           this.#opts.logWarn('merge state without a resumable chain', { stateFilePath, parentPath })
-          if (remove) {
+          if (removeStates()) {
             this.#opts.logInfo('deleting unresumable merge state', { stateFilePath })
             await this.#handler.unlink(stateFilePath)
           }
@@ -383,7 +387,7 @@ export class RemoteDiskLineage {
       // boundary of the run that created it and can be shorter than the real chain.
       if (getUsedChildChainOrDelete(parentPath) === undefined) {
         this.#opts.logWarn('merge state on a fully orphaned lineage', { stateFilePath, parentPath })
-        if (remove) {
+        if (removeStates()) {
           this.#opts.logInfo('deleting merge state of orphaned lineage', { stateFilePath })
           await this.#handler.unlink(stateFilePath)
         }
@@ -406,51 +410,101 @@ export class RemoteDiskLineage {
       }
     }
 
-    if (remove) {
-      await asyncEach(
-        Array.from(toDelete),
-        async path => {
-          // a removal already started completes, the next ones do not start. Throwing here would reject before the
-          // removals in flight have settled, and the caller would release the lock of the directory while they run:
-          // the check after the loop rejects instead.
-          if (signal?.aborted) {
-            return
-          }
-          this.#opts.logInfo('deleting unused disk', { path })
-          try {
-            const disk = await openDisk({ handler: this.#handler, path, ignoreBlockIndexes: true })
-            await disk.unlink({ force: true })
-            // Remove from tracking so #cleanOrphanDataFiles skips this now-deleted path
-            this.#unregisterDisk(path)
-          } catch (error) {
-            this.#opts.logWarn('failed to delete unused disk', { path, error })
-          }
-        },
-        { concurrency: DEFAULT_REMOVE_CONCURRENCY }
-      )
-    }
-
-    signal?.throwIfAborted()
+    // without `remove`, the disks that would have been removed
+    const removedFiles = remove ? await this.#removeDisks(toDelete) : Array.from(toDelete)
 
     if (toMerge.length > 0) {
       this.#opts.logInfo('Disk chain needs merging', { count: toMerge.length })
     }
 
-    // mergeTargetPath: final size of the disk everything was merged into
+    const { mergedSizes, mergesLeft } = merge
+      ? await this.#runMerges(toMerge)
+      : { mergedSizes: new Map<string, number>(), mergesLeft: [] }
+
+    if (!this.#opts.signal?.aborted) {
+      await this.#cleanOrphanDataFiles(remove)
+    }
+
+    return {
+      removedFiles,
+      merge: toMerge.length > 0,
+      size: [...mergedSizes.values()].reduce((total, subSize) => total + subSize, 0),
+      mergedSizes,
+      mergesLeft,
+    }
+  }
+
+  /**
+   * Removes the unused disks. Once the signal is aborted, a removal already started completes and the next ones do
+   * not start. It does not reject then: it would before the removals in flight have settled, and the caller would
+   * release the lock of the directory while they run.
+   *
+   * @returns the disks whose removal has been started, not the ones skipped once the signal is aborted
+   */
+  async #removeDisks(paths: Set<string>): Promise<string[]> {
+    const { signal } = this.#opts
+    const started: string[] = []
+    await asyncEach(
+      Array.from(paths),
+      async path => {
+        if (signal?.aborted) {
+          return
+        }
+        started.push(path)
+        this.#opts.logInfo('deleting unused disk', { path })
+        try {
+          const disk = await openDisk({ handler: this.#handler, path, ignoreBlockIndexes: true })
+          await disk.unlink({ force: true })
+          // Remove from tracking so #cleanOrphanDataFiles skips this now-deleted path
+          this.#unregisterDisk(path)
+        } catch (error) {
+          this.#opts.logWarn('failed to delete unused disk', { path, error })
+        }
+      },
+      { concurrency: DEFAULT_REMOVE_CONCURRENCY }
+    )
+    return started
+  }
+
+  /**
+   * Runs the merges in a `merge` task.
+   *
+   * Once the signal is aborted, a merge stopped, or not started, keeps its state for the next clean: its target is
+   * returned in `mergesLeft`, and the merge task fails, even if other merges have completed. The merges completed
+   * keep their sizes in `mergedSizes`.
+   *
+   * The same goes when the merge task is ended before it starts, as a subtask created after the abort of its parent
+   * (the clean that runs before the transfer of an aborted backup): all the merges are left to the next clean.
+   *
+   * mergedSizes: mergeTargetPath → final size of the disk everything was merged into
+   */
+  async #runMerges(
+    toMerge: { chain: string[]; isResuming: boolean }[]
+  ): Promise<{ mergedSizes: Map<string, number>; mergesLeft: string[] }> {
+    const { signal } = this.#opts
     const mergedSizes = new Map<string, number>()
-    // merge targets whose merge has been stopped by the signal, or not started
     const mergesLeft: string[] = []
-    if (merge) {
-      const limitedMergeChain = defaultMergeLimiter(this.#mergeChain.bind(this))
-      const doMerge = async () => {
-        await asyncEach(
+    if (toMerge.length === 0) {
+      return { mergedSizes, mergesLeft }
+    }
+    const allMergesLeft = () => ({ mergedSizes, mergesLeft: toMerge.map(({ chain }) => chain[chain.length - 1]) })
+    if (signal?.aborted) {
+      return allMergesLeft()
+    }
+
+    const limitedMergeChain = defaultMergeLimiter(this.#mergeChain.bind(this))
+    const task = new Task({ properties: { name: 'merge' } })
+    let isStarted = false
+    try {
+      await task.runInside(() => {
+        isStarted = true
+        return asyncEach(
           toMerge,
           async ({ chain, isResuming }) => {
             let result
             try {
               result = await limitedMergeChain([...chain], isResuming)
             } catch (error) {
-              // the merge keeps its state for the next clean, and the merges completed before it keep their sizes
               if (signal?.aborted && error === signal.reason) {
                 mergesLeft.push(chain[chain.length - 1])
                 return
@@ -469,39 +523,25 @@ export class RemoteDiskLineage {
           },
           { concurrency: this.#opts.mergeConcurrency ?? DEFAULT_MERGE_CONCURRENCY }
         )
-        // the merge task fails when a merge is left, even if others have completed
-        if (mergesLeft.length !== 0) {
-          signal?.throwIfAborted()
-        }
+      })
+    } catch (error) {
+      // ended by the abort before its function was called: it ran no merge, and has already ended
+      if (!isStarted && task.status === 'failure') {
+        return allMergesLeft()
       }
-      if (toMerge.length !== 0) {
-        try {
-          await Task.run({ properties: { name: 'merge' } }, doMerge)
-        } catch (error) {
-          if (!(signal?.aborted && error === signal.reason)) {
-            throw error
-          }
-        }
+      throw error
+    }
+
+    // as `Task#run()` does: an abort may have ended the task since its function returned
+    if (task.status === 'pending') {
+      if (mergesLeft.length === 0) {
+        task.success()
+      } else {
+        task.failure(signal!.reason)
       }
     }
 
-    if (signal?.aborted) {
-      // A completed merge has removed its state, so the next clean would not update the metadata of its backups: the
-      // clean resolves, for its caller to do it, without its last step
-      if (mergedSizes.size === 0) {
-        throw signal.reason
-      }
-    } else {
-      await this.#cleanOrphanDataFiles(remove)
-    }
-
-    return {
-      removedFiles: Array.from(toDelete),
-      merge: toMerge.length > 0,
-      size: [...mergedSizes.values()].reduce((total, subSize) => total + subSize, 0),
-      mergedSizes,
-      mergesLeft,
-    }
+    return { mergedSizes, mergesLeft }
   }
 
   /**

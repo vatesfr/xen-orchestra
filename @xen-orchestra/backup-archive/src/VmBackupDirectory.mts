@@ -1,5 +1,5 @@
 import { RemoteHandlerAbstract } from '@xen-orchestra/fs'
-import { basename, dirname, normalize } from '@xen-orchestra/fs/path'
+import { basename, normalize } from '@xen-orchestra/fs/path'
 import { resolve } from 'node:path'
 import { VmFullBackupArchive } from './VmFullBackupArchive.mjs'
 import { VmIncrementalBackupArchive } from './VmIncrementalBackupArchive.mjs'
@@ -147,26 +147,18 @@ export class VmBackupDirectory implements VmBackupInterface {
 
     // Merge/delete orphan disks in VDI directories covered by archives; collect merged sizes per disk path
     const allMergedSizes = new Map<string, number>()
-    // once the clean is stopped: the merges left, and the VDI directories whose merges are not known
+    // once the clean is stopped: the merges left by the lineages
     const mergesLeft = new Set<string>()
-    const stoppedVdiDirs = new Set<string>()
     await asyncEach(
       Array.from(this.#uniqueLineages!.entries()),
-      async ([vdiDir, lineage]) => {
-        let result
-        try {
-          result = await lineage.clean({ remove, merge })
-        } catch (error) {
-          // stopped before any of its merges has completed: the merges completed in the other directories keep their
-          // sizes
-          if (signal?.aborted && error === signal.reason) {
-            stoppedVdiDirs.add(vdiDir)
-            return
-          }
-          throw error
-        }
-        const { mergedSizes, removedFiles, merge: hasPendingMerge } = result
-        result.mergesLeft?.forEach(path => mergesLeft.add(path))
+      async ([_vdiDir, lineage]) => {
+        const {
+          mergedSizes,
+          mergesLeft: lineageMergesLeft,
+          removedFiles,
+          merge: hasPendingMerge,
+        } = await lineage.clean({ remove, merge })
+        lineageMergesLeft?.forEach(path => mergesLeft.add(path))
         if (removedFiles.length > 0) {
           cacheNeedsRegen = true
         }
@@ -190,14 +182,14 @@ export class VmBackupDirectory implements VmBackupInterface {
       })
     }
 
-    // Last point where the clean stops, unless a merge has completed: it has removed its state, so the next clean would
-    // not update the metadata of its backups. What follows is not stopped: the archive cleans remove metadata files and
-    // rewrite others, which the cache below and the journal written by the caller once the clean resolves must both
-    // record.
+    // The lineages resolve once stopped: the clean rejects here, unless a merge has completed. Such a merge has removed
+    // its state, so the next clean would not update the metadata of its backups. What follows is not stopped: the
+    // archive cleans remove metadata files and rewrite others, which the cache below and the journal written by the
+    // caller once the clean resolves must both record.
     if (signal?.aborted && allMergedSizes.size === 0) {
       throw signal.reason
     }
-    const hasMergeLeft = (diskPath: string) => mergesLeft.has(diskPath) || stoppedVdiDirs.has(dirname(diskPath))
+    const hasMergeLeft = (diskPath: string) => mergesLeft.has(diskPath)
 
     // Let each archive clean its own files (e.g. remove metadata for incomplete backups)
     // and update metadata with merged sizes if applicable
