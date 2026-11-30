@@ -297,6 +297,164 @@ suite('EventStore tests', function () {
     )
   })
 
+  test('ingestEvents reconciles a recovered snapshot with existing object history', async function () {
+    await ingest(
+      'token1',
+      [
+        vmEvent({ id: '1', ref: 'OpaqueRef:vm1', operation: 'add', snapshot: { uuid: 'uuid-vm1', name_label: 'VM1' } }),
+        vmEvent({ id: '2', ref: 'OpaqueRef:vm2', operation: 'add', snapshot: { uuid: 'uuid-vm2', name_label: 'VM2' } }),
+        vmEvent({ id: '3', ref: 'OpaqueRef:vm3', operation: 'add', snapshot: { uuid: 'uuid-vm3', name_label: 'VM3' } }),
+      ],
+      { VM: 3 },
+      'session1'
+    )
+
+    await eventStore.ingestEvents(
+      dbClient,
+      {
+        token: 'token2',
+        events: [
+          vmEvent({
+            id: '4',
+            ref: 'OpaqueRef:vm1',
+            operation: 'add',
+            snapshot: { uuid: 'uuid-vm1', name_label: 'Updated VM1' },
+          }),
+          vmEvent({
+            id: '5',
+            ref: 'OpaqueRef:vm4',
+            operation: 'add',
+            snapshot: { uuid: 'uuid-vm4', name_label: 'VM4' },
+          }),
+          vmEvent({ id: '6', ref: 'OpaqueRef:vm3', operation: 'del' }),
+        ],
+        valid_ref_counts: { VM: 2 },
+      },
+      'session1',
+      { expectedToken: 'token1' }
+    )
+
+    const records = (
+      await dbClient.query(`SELECT uuid, name_label FROM ${xapiDbClasses.VM.getTableNameEsc()} ORDER BY uuid`)
+    ).rows
+    assert.deepStrictEqual(records, [
+      { uuid: 'uuid-vm1', name_label: 'Updated VM1' },
+      { uuid: 'uuid-vm4', name_label: 'VM4' },
+    ])
+
+    const history = (
+      await dbClient.query(
+        `SELECT uuid, created_before_token, operation_before_token, last_operation FROM ${historyTableName} WHERE class = 'VM' ORDER BY uuid`
+      )
+    ).rows
+    assert.deepStrictEqual(history, [
+      { uuid: 'uuid-vm1', created_before_token: 'token1', operation_before_token: 'token2', last_operation: 'mod' },
+      { uuid: 'uuid-vm2', created_before_token: 'token1', operation_before_token: 'token2', last_operation: 'del' },
+      { uuid: 'uuid-vm3', created_before_token: 'token1', operation_before_token: 'token2', last_operation: 'del' },
+      { uuid: 'uuid-vm4', created_before_token: 'token2', operation_before_token: 'token2', last_operation: 'add' },
+    ])
+
+    const recovered = await eventStore.eventsFrom(dbClient, 'token1')
+    assert.deepStrictEqual(
+      recovered.events.map(event => `${event.operation}:${event.snapshot?.uuid ?? event.ref}`).sort(),
+      ['del:OpaqueRef:vm2', 'del:OpaqueRef:vm3', 'mod:uuid-vm1', 'add:uuid-vm4'].sort()
+    )
+    assert.strictEqual(recovered.valid_ref_counts.VM, 2)
+  })
+
+  test('ingestEvents reconciles an empty recovered snapshot as deletions', async function () {
+    await ingest(
+      'token1',
+      [vmEvent({ id: '1', ref: 'OpaqueRef:vm1', operation: 'add', snapshot: { uuid: 'uuid-vm1', name_label: 'VM1' } })],
+      { VM: 1 },
+      'session1'
+    )
+
+    await eventStore.ingestEvents(dbClient, { token: 'token2', events: [], valid_ref_counts: { VM: 0 } }, 'session1', {
+      expectedToken: 'token1',
+    })
+
+    const records = (await dbClient.query(`SELECT uuid FROM ${xapiDbClasses.VM.getTableNameEsc()}`)).rows
+    assert.deepStrictEqual(records, [])
+    const events = await eventStore.eventsFrom(dbClient, 'token1')
+    assert.deepStrictEqual(
+      events.events.map(event => [event.operation, event.ref]),
+      [['del', 'OpaqueRef:vm1']]
+    )
+    assert.strictEqual(events.valid_ref_counts.VM, 0)
+  })
+
+  test('ingestEvents ignores a recovered snapshot after the database token advances', async function () {
+    await ingest(
+      'token1',
+      [vmEvent({ id: '1', ref: 'OpaqueRef:vm1', operation: 'add', snapshot: { uuid: 'uuid-vm1', name_label: 'VM1' } })],
+      { VM: 1 },
+      'session1'
+    )
+    await ingest(
+      'token2',
+      [vmEvent({ id: '2', ref: 'OpaqueRef:vm2', operation: 'add', snapshot: { uuid: 'uuid-vm2', name_label: 'VM2' } })],
+      { VM: 2 },
+      'session1'
+    )
+
+    await eventStore.ingestEvents(
+      dbClient,
+      {
+        token: 'token3',
+        events: [
+          vmEvent({
+            id: '3',
+            ref: 'OpaqueRef:vm3',
+            operation: 'add',
+            snapshot: { uuid: 'uuid-vm3', name_label: 'VM3' },
+          }),
+        ],
+        valid_ref_counts: { VM: 1 },
+      },
+      'session1',
+      { expectedToken: 'token1' }
+    )
+
+    assert.strictEqual(await eventStore.getLastToken(dbClient), 'token2')
+    const records = (await dbClient.query(`SELECT uuid FROM ${xapiDbClasses.VM.getTableNameEsc()} ORDER BY uuid`)).rows
+    assert.deepStrictEqual(records, [{ uuid: 'uuid-vm1' }, { uuid: 'uuid-vm2' }])
+    const eventRows = (await dbClient.query(`SELECT token FROM ${eventStore.eventTableName} ORDER BY token`)).rows
+    assert.deepStrictEqual(eventRows, [{ token: 'token1' }, { token: 'token2' }])
+  })
+
+  test('ingestEvents rolls back snapshot reconciliation when deletion fails', async function (t) {
+    await ingest(
+      'token1',
+      [vmEvent({ id: '1', ref: 'OpaqueRef:vm1', operation: 'add', snapshot: { uuid: 'uuid-vm1', name_label: 'VM1' } })],
+      { VM: 1 },
+      'session1'
+    )
+
+    const deleteError = new Error('injected delete failure')
+    const query = dbClient.query.bind(dbClient)
+    t.mock.method(dbClient, 'query', async (statement, ...args) => {
+      if (typeof statement === 'string' && statement.startsWith(`DELETE FROM ${xapiDbClasses.VM.getTableNameEsc()}`)) {
+        throw deleteError
+      }
+      return await query(statement, ...args)
+    })
+
+    await assert.rejects(
+      eventStore.ingestEvents(dbClient, { token: 'token2', events: [], valid_ref_counts: { VM: 0 } }, 'session1', {
+        expectedToken: 'token1',
+      }),
+      error => error.cause === deleteError
+    )
+
+    assert.strictEqual(await eventStore.getLastToken(dbClient), 'token1')
+    const records = (await dbClient.query(`SELECT uuid FROM ${xapiDbClasses.VM.getTableNameEsc()}`)).rows
+    assert.deepStrictEqual(records, [{ uuid: 'uuid-vm1' }])
+    const history = (await dbClient.query(`SELECT last_operation FROM ${historyTableName} WHERE uuid = 'uuid-vm1'`))
+      .rows
+    assert.deepStrictEqual(history, [{ last_operation: 'add' }])
+  })
+
   test('eventsFrom can retrieve events', async function () {
     await ingest(
       'token1',

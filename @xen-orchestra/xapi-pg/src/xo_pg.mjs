@@ -51,25 +51,25 @@ export async function prepareForPool(poolUuid, poolRef, dbPool, classDict, optio
   })
 }
 
-export async function refillDBEvents(
-  dbPool,
-  eventStore,
-  classNameFixer,
-  getBatch,
-  getSessionId,
-  timeout,
-  shouldIngest
-) {
+export async function refillDBEvents(dbPool, eventStore, classNameFixer, getBatch, getSessionId, timeout) {
   // using separate db client for each action because event.from might be blocking
   const lastTokenFromDB = await withClient(dbPool, async dbClient => await eventStore.getLastToken(dbClient))
   info('refilling event store... ', { token: lastTokenFromDB, timeout })
-  const batch = await getBatch(lastTokenFromDB || '')
-  if (shouldIngest !== undefined && !shouldIngest()) {
-    return
+  const token = lastTokenFromDB || ''
+  let batch, brokenHistory
+  try {
+    batch = await getBatch(token)
+  } catch (error) {
+    if (token === '' || error?.code !== 'EVENTS_LOST') {
+      throw error
+    }
+    info('event history was lost (DB token too old); refilling from empty token', { token, timeout })
+    batch = await getBatch('')
+    brokenHistory = { expectedToken: lastTokenFromDB }
   }
   const fixedNames = classNameFixer(batch)
   await withClient(dbPool, async dbClient => {
-    await eventStore.ingestEvents(dbClient, fixedNames, getSessionId())
+    await eventStore.ingestEvents(dbClient, fixedNames, getSessionId(), brokenHistory)
     info('refill done', { token: fixedNames.token, changeCount: fixedNames.events.length })
   })
   return fixedNames

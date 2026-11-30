@@ -1,12 +1,18 @@
 import { escapeLiteral } from 'pg'
 import { eventsFrom, getValidRefCounts, recordEventsForClass, ReferenceStore } from './db_history.mjs'
 import { executeSerialized } from './sql.mjs'
+import { UUID_TYPE, VARCHAR_255 } from './types.mjs'
 import { NULL_REF } from './xapi.mjs'
 
 function groupByEntries(obj, keySelector) {
   return Object.entries(Object.groupBy(obj, keySelector))
 }
 
+/**
+ * if we receive both an add and a mod event in the same batch, coalesce
+ * @param events
+ * @return {*[]}
+ */
 function coalesceAddModEvents(events) {
   const coalescedEvents = []
   const addIndexesByClassAndRef = new Map()
@@ -28,7 +34,6 @@ function coalesceAddModEvents(events) {
       if (event.operation === 'del') addIndexesByRef?.delete(event.ref)
     }
   }
-
   return coalescedEvents
 }
 
@@ -69,21 +74,24 @@ export class EventStore {
    The events classes are supposed to be in the correct case.
    * @param {Client} dbClient
    * @param {{token, events:[FromEvent], valid_ref_counts}} eventBatch
-   * @param sessionId
+   * @param {string} sessionId
+   * @param {{expectedToken: string | null}} [brokenHistory] if XAPI returned EVENT_LOST, signals that the batch we got
+   * is from the empty token, and that we are missing a piece of history. The `expectedToken` content serves as a serialization check.
    * @return {Promise<Set<string>>} a set of the references we couldn't resolve
    */
-  async ingestEvents(dbClient, eventBatch, sessionId) {
+  async ingestEvents(dbClient, eventBatch, sessionId, brokenHistory) {
     const refStore = this.refStore
     const currentToken = eventBatch.token
     // some classes are ignored because of API filtering
     const events = coalesceAddModEvents(eventBatch.events.filter(event => event.class in this.classesDict))
     const survivingEvents = events.filter(e => e.operation === 'add' || e.operation === 'mod')
-    const newrefs2Uuid = survivingEvents.map(e => [e.ref, e.snapshot.uuid])
+    const newRefs2Uuid = survivingEvents.map(e => [e.ref, e.snapshot.uuid])
     const survivingEventsByClass = Object.groupBy(survivingEvents, e => e.class)
     /** a dict of class-> records for added or modified records, both cases will be handled by MERGE. */
     const survivingObjectsByClass = Object.fromEntries(
       Object.entries(survivingEventsByClass).map(([cl, evts]) => [cl, evts.map(e => e.snapshot)])
     )
+    const survivingUuids = newRefs2Uuid.map(([_ref, uuid]) => uuid)
     const preparedNonRefByClass = {}
     const linkedReferences = new Set()
     for (const [className, records] of Object.entries(survivingObjectsByClass)) {
@@ -99,29 +107,37 @@ export class EventStore {
       ...event,
       ...(event.snapshot === undefined ? {} : { snapshot: { ...event.snapshot } }),
     }))
-    const { unknownRef, attemptRefStore } = await executeSerialized(dbClient, async () => {
-      const attemptRefStore = refStore.createOverlay()
+    const { unknownRef, attemptRefStore, ignored } = await executeSerialized(dbClient, async () => {
       await dbClient.query('SET LOCAL synchronous_commit = off;')
+      const attemptRefStore = refStore.createOverlay()
+      if (brokenHistory) {
+        if ((await this.getLastToken(dbClient)) !== brokenHistory.expectedToken) {
+          // the DB has moved after the token used in event.from()
+          return { ignored: true }
+        }
+        await this._convertAddToModBrokenHistory(dbClient, survivingUuids, attemptEvents)
+      }
       for (const { sql, bind } of Object.values(preparedNonRefByClass)) {
         if (sql !== undefined) await dbClient.query(sql, bind)
       }
-      await attemptRefStore.bulkRecordUuid(newrefs2Uuid, dbClient)
+      await attemptRefStore.bulkRecordUuid(newRefs2Uuid, dbClient)
       const resolvedRefs = await attemptRefStore.bulkSearchUuid(linkedReferences, dbClient)
       const unknownRef = new Set()
       const ref2uuid = ref => {
-        if (!resolvedRefs.has(ref)) {
-          unknownRef.add(ref)
-        }
+        if (!resolvedRefs.has(ref)) unknownRef.add(ref)
         return resolvedRefs.get(ref)
       }
       for (const [className, records] of Object.entries(survivingObjectsByClass)) {
         await this.classesDict[className].persistRefRecordsToDB(dbClient, records, ref2uuid)
       }
-      const { events: filteredEvents, delEvents } = await this._prepareDelEvents(
-        dbClient,
-        attemptEvents,
-        attemptRefStore
-      )
+      const preparedDel = await this._prepareDelEvents(dbClient, attemptEvents, attemptRefStore)
+      const { events: filteredEvents, delEvents } = preparedDel
+      if (brokenHistory) {
+        const thisBatchUuid = survivingUuids.concat(preparedDel.delEventsUuids)
+        const newDelEvents = await this._createDelEventForUnknownObjectBrokenHistory(dbClient, thisBatchUuid)
+        delEvents.push(...newDelEvents)
+        filteredEvents.push(...newDelEvents)
+      }
       // record event history before deleting the corresponding objects
       await dbClient.query(
         `INSERT INTO ${this.eventTableName} (token, content)
@@ -142,8 +158,48 @@ export class EventStore {
       await dbClient.query(notification)
       return { unknownRef, attemptRefStore }
     })
-    attemptRefStore.mergeCache()
-    return unknownRef
+    if (!ignored) attemptRefStore.mergeCache()
+    return unknownRef ?? new Set()
+  }
+
+  /** Convert `add` operations to `mod` for all objects that have been deleted then re-created during the lost
+   * history.
+   * @param dbClient
+   * @param {string[]} survivingUuids list of the UUID that will survive this event (add and mod).
+   * @param attemptEvents records from all the events in this DB transaction attempt
+   * @return {Promise<void>}
+   * @private
+   */
+  async _convertAddToModBrokenHistory(dbClient, survivingUuids, attemptEvents) {
+    const existingSnapshotRows = await dbClient.query(
+      `SELECT uuid FROM ${this.historyTableName} WHERE uuid = ANY ($1::${UUID_TYPE}[]) AND last_operation <> 'del'`,
+      [survivingUuids]
+    )
+    const existingSnapshotUuids = new Set(existingSnapshotRows.rows.map(row => row.uuid))
+    for (const event of attemptEvents) {
+      if (event.operation === 'add' && existingSnapshotUuids.has(event.snapshot?.uuid)) {
+        event.operation = 'mod'
+      }
+    }
+  }
+
+  /** Create a `del` event for all the objects that we have in DB but whose uuid is not in the current event batch.
+   * @param dbClient
+   * @param {string[]} knownFutureUuids list of the UUID whose future we know.
+   * @return {Promise<*[]>} an array of `del` event
+   * @private
+   */
+  async _createDelEventForUnknownObjectBrokenHistory(dbClient, knownFutureUuids) {
+    const missingRows = await dbClient.query(
+      `SELECT uuid, class FROM ${this.historyTableName} WHERE class = ANY ($1::${VARCHAR_255}[]) AND last_operation <> 'del' 
+                                AND NOT (uuid = ANY ($2::${UUID_TYPE}[]))`,
+      [Object.keys(this.classesDict), knownFutureUuids]
+    )
+    const delEvents = []
+    for (const [className, rows] of groupByEntries(missingRows.rows, row => row.class)) {
+      delEvents.push(...rows.map(({ uuid }) => ({ class: className, operation: 'del', snapshot: { uuid } })))
+    }
+    return delEvents
   }
 
   /**
@@ -151,7 +207,7 @@ export class EventStore {
    * @param dbClient
    * @param events
    * @param {ReferenceStore} refStore
-   * @returns {Promise<{events, delEvents: *}>}
+   * @returns {Promise<{events, delEventsUuids: [string], delEvents: *}>}
    */
   async _prepareDelEvents(dbClient, events, refStore) {
     /* event= {
@@ -165,20 +221,21 @@ export class EventStore {
     let delEvents = events.filter(e => e.operation === 'del')
     // we need to get the uuid for the deleted objects, other events have it in the snapshot
     const delEventRefs = delEvents.map(e => e.ref)
-    const delEventUuids = await refStore.bulkSearchUuid(delEventRefs, dbClient)
+    const delEventUuidMap = await refStore.bulkSearchUuid(delEventRefs, dbClient)
+    const delEventsUuids = [...delEventUuidMap.values()]
     // if we received a delete event for an entity we don't have in DB, we just ignore it
     const lostDeletionEventIds = new Set()
     for (const event of delEvents) {
-      if (delEventUuids.has(event.ref)) {
+      if (delEventUuidMap.has(event.ref)) {
         // create a fake snapshot
-        event.snapshot = { uuid: delEventUuids.get(event.ref) }
+        event.snapshot = { uuid: delEventUuidMap.get(event.ref) }
       } else {
         lostDeletionEventIds.add(event.id)
       }
     }
     delEvents = delEvents.filter(e => !lostDeletionEventIds.has(e.id))
     events = events.filter(e => !lostDeletionEventIds.has(e.id))
-    return { events, delEvents }
+    return { events, delEvents, delEventsUuids }
   }
 
   async getViewRecordsForClass(dbClient, viewName, uuids) {
@@ -322,7 +379,7 @@ export class EventStore {
    * @return {Promise<null|string>} null if db is empty
    */
   async getLastToken(dbClient) {
-    const lastTokenRows = await dbClient.query(`SELECT token FROM ${this.eventTableName} ORDER BY token DESC LIMIT 1`)
+    const lastTokenRows = await dbClient.query(`SELECT max(token) AS token FROM ${this.eventTableName}`)
     return lastTokenRows.rows.length === 0 ? null : lastTokenRows.rows[0].token
   }
 }
