@@ -6,6 +6,8 @@
 ### Security
 
 - [Auth/LDAP] Prevent signing in with an empty or null password on directories that accept unauthenticated binds (e.g. Active Directory)
+- [REST API] Add CSRF protection
+- Cookies set by xo-server now default to `SameSite=Lax`, overridable with `[http.cookie] sameSite` in the xo-server configuration
 
 ### Enhancements
 
