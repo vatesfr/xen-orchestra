@@ -33,9 +33,16 @@ function mountTagSelect({ tags = ['production', 'web'], suggestions = SUGGESTION
   })
 }
 
+// The button opening the select: an icon button when icon-only, else a text button; labeled after its action
+function getTrigger(wrapper: VueWrapper) {
+  const iconButton = wrapper.findComponent(UiButtonIcon)
+
+  return iconButton.exists() ? iconButton : wrapper.getComponent(UiButton)
+}
+
 async function openTagSelect(wrapper: VueWrapper) {
   await flushPromises()
-  await wrapper.get('.ui-button, .ui-button-icon').trigger('click')
+  await getTrigger(wrapper).trigger('click')
   await flushPromises()
 }
 
@@ -137,6 +144,19 @@ describe('trigger', () => {
 
     expect(wrapper.getComponent(UiButtonIcon).props('disabled')).toBe(false)
     expect(hasLoader(wrapper)).toBe(false)
+  })
+
+  it.each([
+    ['text', false],
+    ['icon-only', true],
+  ])('opens the dropdown from the %s trigger', async (_, iconOnly) => {
+    const wrapper = mountTagSelect({ iconOnly })
+
+    expect(isDropdownOpen(wrapper)).toBe(false)
+
+    await openTagSelect(wrapper)
+
+    expect(isDropdownOpen(wrapper)).toBe(true)
   })
 })
 
