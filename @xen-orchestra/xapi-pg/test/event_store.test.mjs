@@ -389,14 +389,96 @@ suite('ReferenceStore', function () {
     assert.strictEqual(overlay._getCachedUuid('missing-uuid'), undefined)
   })
 
-  test('rejects undefined cache mappings without modifying either map', function () {
+  test('rejects undefined cache mappings without modifying either cache', function () {
     const refStore = new ReferenceStore('ref_uuid', 'pool-ref')
 
     assert.throws(() => refStore._recordInMemory(undefined, 'uuid-1'), /cannot be undefined/)
     assert.throws(() => refStore._recordInMemory('ref-1', undefined), /cannot be undefined/)
 
-    assert.deepStrictEqual([...refStore.ref2Uuid], [[NULL_REF, null]])
-    assert.deepStrictEqual([...refStore.uuid2Ref], [[null, NULL_REF]])
+    assert.deepStrictEqual([...refStore.ref2Uuid], [])
+    assert.deepStrictEqual([...refStore.uuid2Ref], [])
+  })
+
+  test('keeps the NULL_REF mapping independent from cache contents', async function () {
+    const refStore = new ReferenceStore('ref_uuid', 'pool-ref')
+    refStore.ref2Uuid.clear()
+    refStore.uuid2Ref.clear()
+    const queries = []
+    const dbClient = {
+      query: async (...args) => {
+        queries.push(args)
+        return { rowCount: 0, rows: [] }
+      },
+    }
+
+    assert.deepStrictEqual(await refStore.bulkSearchUuid([NULL_REF], dbClient), new Map([[NULL_REF, null]]))
+    assert.deepStrictEqual(await refStore.bulkSearchRef(dbClient, [null]), new Map([[null, NULL_REF]]))
+    assert.strictEqual(refStore._getCachedRef(NULL_REF), null)
+    assert.strictEqual(refStore._getCachedUuid(null), NULL_REF)
+    assert.deepStrictEqual(queries, [])
+  })
+
+  test('evicts entries over capacity and reloads them from the database in both directions', async function () {
+    const refStore = new ReferenceStore('ref_uuid', 'pool-ref')
+    refStore.ref2Uuid.max = 2
+    refStore.uuid2Ref.max = 2
+    refStore._recordInMemory('ref-1', 'uuid-1')
+    refStore._recordInMemory('ref-2', 'uuid-2')
+    refStore._recordInMemory('ref-3', 'uuid-3')
+    const uuidByRef = new Map([
+      ['ref-1', 'uuid-1'],
+      ['ref-2', 'uuid-2'],
+      ['ref-3', 'uuid-3'],
+    ])
+    const refByUuid = new Map([...uuidByRef].map(([ref, uuid]) => [uuid, ref]))
+    const queries = []
+    const dbClient = {
+      query: async (sql, params) => {
+        queries.push({ sql, params })
+        const key = params[1][0]
+        const ref = sql.includes('ref = ANY') ? key : refByUuid.get(key)
+        return { rowCount: 1, rows: [{ ref, uuid: uuidByRef.get(ref) }] }
+      },
+    }
+
+    assert.strictEqual(refStore.ref2Uuid.size, 2)
+    assert.strictEqual(refStore.uuid2Ref.size, 2)
+    const missingRef = ['ref-1', 'ref-2', 'ref-3'].find(ref => !refStore.ref2Uuid.has(ref))
+    const missingUuid = ['uuid-1', 'uuid-2', 'uuid-3'].find(uuid => !refStore.uuid2Ref.has(uuid))
+    const [byRef, byUuid] = await Promise.all([
+      refStore.bulkSearchUuid([missingRef], dbClient),
+      refStore.bulkSearchRef(dbClient, [missingUuid]),
+    ])
+
+    assert.deepStrictEqual(byRef, new Map([[missingRef, uuidByRef.get(missingRef)]]))
+    assert.deepStrictEqual(byUuid, new Map([[missingUuid, refByUuid.get(missingUuid)]]))
+    assert.strictEqual(queries.length, 2)
+  })
+
+  test('reloads expired entries from the database in both directions', async function () {
+    const refStore = new ReferenceStore('ref_uuid', 'pool-ref')
+    refStore._recordInMemory('expired-ref', 'expired-uuid')
+    refStore.ref2Uuid.setTTL('expired-ref', 1)
+    refStore.uuid2Ref.setTTL('expired-uuid', 1)
+    await new Promise(resolve => setTimeout(resolve, 10))
+    const queries = []
+    const dbClient = {
+      query: async (sql, params) => {
+        queries.push({ sql, params })
+        return { rowCount: 1, rows: [{ ref: 'expired-ref', uuid: 'expired-uuid' }] }
+      },
+    }
+
+    assert.strictEqual(refStore._getCachedRef('expired-ref'), undefined)
+    assert.strictEqual(refStore._getCachedUuid('expired-uuid'), undefined)
+    const [byRef, byUuid] = await Promise.all([
+      refStore.bulkSearchUuid(['expired-ref'], dbClient),
+      refStore.bulkSearchRef(dbClient, ['expired-uuid']),
+    ])
+
+    assert.deepStrictEqual(byRef, new Map([['expired-ref', 'expired-uuid']]))
+    assert.deepStrictEqual(byUuid, new Map([['expired-uuid', 'expired-ref']]))
+    assert.strictEqual(queries.length, 2)
   })
 
   test('stages new and database-loaded mappings until an overlay is merged', async function () {
@@ -455,8 +537,8 @@ suite('ReferenceStore', function () {
     assert.strictEqual(refStore.ref2Uuid.get('new-ref'), 'new-uuid-2')
     assert.strictEqual(refStore.ref2Uuid.get('loaded-ref'), 'loaded-uuid')
     assert.strictEqual(refStore.uuid2Ref.get('reverse-loaded-uuid'), 'reverse-loaded-ref')
-    assert.strictEqual(refStore.ref2Uuid.get(NULL_REF), null)
-    assert.strictEqual(refStore.uuid2Ref.get(null), NULL_REF)
+    assert.strictEqual(refStore._getCachedRef(NULL_REF), null)
+    assert.strictEqual(refStore._getCachedUuid(null), NULL_REF)
     assert.strictEqual(queries.length, 3)
   })
 })
