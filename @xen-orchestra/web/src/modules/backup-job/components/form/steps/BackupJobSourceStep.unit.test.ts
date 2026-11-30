@@ -13,14 +13,14 @@ import {
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
 import { createBackupJobSourceFormData } from '@/test/backup-job-form-data.ts'
-import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoBackupLogCollection } from '@/test/mock-xo-backup-log-collection.ts'
+import { mountWithSetup } from '@/test/mount-with-setup.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
 import { findComponentLabels } from '@core-test/find-input-labels.ts'
 import { findShownComponentNames } from '@core-test/find-shown-components.ts'
-import { mount, type VueWrapper } from '@vue/test-utils'
-import { defineComponent, h, reactive } from 'vue'
+import { type VueWrapper } from '@vue/test-utils'
+import { h, reactive } from 'vue'
 
 mockBackupJobFormCollections()
 mockXoBackupLogCollection()
@@ -28,14 +28,11 @@ mockXoBackupLogCollection()
 function mountSourceStep(formData: Partial<BackupJobSourceFormData> = {}) {
   const data = reactive(createBackupJobSourceFormData(formData))
 
-  return mount(
-    defineComponent(() => {
-      const form = useBackupJobSourceForm(data)
+  return mountWithSetup(() => {
+    const form = useBackupJobSourceForm(data)
 
-      return () => h(BackupJobSourceStep, { form })
-    }),
-    { global: createGlobalTestConfig() }
-  )
+    return () => h(BackupJobSourceStep, { form })
+  })
 }
 
 function findSelection(wrapper: VueWrapper) {

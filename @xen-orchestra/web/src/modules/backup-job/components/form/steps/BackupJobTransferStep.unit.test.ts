@@ -9,12 +9,11 @@ import {
 } from '@/modules/backup-job/form/use-backup-job-transfer-form.ts'
 import { createBackupJobTransferFormData } from '@/test/backup-job-form-data.ts'
 import { findTitles } from '@/test/find-titles.ts'
-import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
+import { mountWithSetup } from '@/test/mount-with-setup.ts'
 import { findComponentLabels } from '@core-test/find-input-labels.ts'
-import { mount } from '@vue/test-utils'
-import { defineComponent, h, reactive, ref } from 'vue'
+import { h, reactive, ref } from 'vue'
 
 mockXoVmCollection()
 
@@ -24,14 +23,11 @@ function mountTransferStep(
 ) {
   const data = reactive(createBackupJobTransferFormData(formData))
 
-  return mount(
-    defineComponent(() => {
-      const { bindings } = useBackupJobTransferForm(data, ref(isIncremental), ref(isMirror))
+  return mountWithSetup(() => {
+    const { bindings } = useBackupJobTransferForm(data, ref(isIncremental), ref(isMirror))
 
-      return () => h(BackupJobTransferStep, { bindings, isIncremental, isMirror })
-    }),
-    { global: createGlobalTestConfig() }
-  )
+    return () => h(BackupJobTransferStep, { bindings, isIncremental, isMirror })
+  })
 }
 
 it('shows the general information, the incremental specifics and the snapshot of an incremental backup', () => {

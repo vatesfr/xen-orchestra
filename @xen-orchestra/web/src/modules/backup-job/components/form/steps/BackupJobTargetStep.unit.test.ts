@@ -10,25 +10,22 @@ import {
 } from '@/modules/backup-job/form/use-backup-job-target-form.ts'
 import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
 import { createBackupJobTargetFormData } from '@/test/backup-job-form-data.ts'
-import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mountWithSetup } from '@/test/mount-with-setup.ts'
 import { findShownComponentNames } from '@core-test/find-shown-components.ts'
-import { mount, type VueWrapper } from '@vue/test-utils'
-import { defineComponent, h, reactive, ref } from 'vue'
+import { type VueWrapper } from '@vue/test-utils'
+import { h, reactive, ref } from 'vue'
 
 mockBackupJobFormCollections()
 
 function mountTargetStep(dataSource: BackupJobDataSource, storageTargets: BackupJobStorageTarget[] = []) {
   const data = reactive(createBackupJobTargetFormData({ storageTargets }))
 
-  return mount(
-    defineComponent(() => {
-      const form = useBackupJobTargetForm(data, ref(dataSource), ref(undefined), ref(undefined))
+  return mountWithSetup(() => {
+    const form = useBackupJobTargetForm(data, ref(dataSource), ref(undefined), ref(undefined))
 
-      return () => h(BackupJobTargetStep, { form })
-    }),
-    { global: createGlobalTestConfig() }
-  )
+    return () => h(BackupJobTargetStep, { form })
+  })
 }
 
 function findSections(wrapper: VueWrapper) {

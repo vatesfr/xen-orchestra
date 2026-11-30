@@ -7,7 +7,10 @@ import {
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
-import { createBackupJobTargetFormData } from '@/test/backup-job-form-data.ts'
+import {
+  createBackupJobTargetBackupRepositoryFormData,
+  createBackupJobTargetFormData,
+} from '@/test/backup-job-form-data.ts'
 import { createBr, PROXY_BR } from '@/test/create-br.ts'
 import { PROXY_ID } from '@/test/create-proxy.ts'
 import { backupRepositoryCollectionMock } from '@/test/mock-xo-backup-repository-collection.ts'
@@ -33,15 +36,12 @@ function mountTargetForm(
     sourceProxy?: FrontXoProxy['id']
   } = {}
 ) {
-  const formData = createBackupJobTargetFormData()
-
   return mountFormComposable(
     useBackupJobTargetForm,
-    {
-      ...formData,
-      storageTargets: storageTargets ?? formData.storageTargets,
-      backupRepository: { ...formData.backupRepository, ...backupRepository },
-    },
+    createBackupJobTargetFormData({
+      ...(storageTargets !== undefined && { storageTargets }),
+      backupRepository: createBackupJobTargetBackupRepositoryFormData(backupRepository),
+    }),
     ref(dataSource),
     ref(undefined),
     ref(sourceProxy)

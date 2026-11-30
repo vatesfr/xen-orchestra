@@ -3,23 +3,19 @@ import BackupJobPlanningStep from '@/modules/backup-job/components/form/steps/Ba
 import { useBackupJobPlanningForm } from '@/modules/backup-job/form/use-backup-job-planning-form.ts'
 import ScheduleCronEditor from '@/modules/schedule/components/ScheduleCronEditor.vue'
 import { createBackupJobPlanningFormData } from '@/test/backup-job-form-data.ts'
-import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mountWithSetup } from '@/test/mount-with-setup.ts'
 import { findComponentLabels } from '@core-test/find-input-labels.ts'
-import { mount } from '@vue/test-utils'
-import { defineComponent, h, reactive } from 'vue'
+import { h, reactive } from 'vue'
 
 function mountPlanningStep({ isMetadata = false } = {}) {
   const data = reactive(createBackupJobPlanningFormData())
 
-  const wrapper = mount(
-    defineComponent(() => {
-      const { bindings } = useBackupJobPlanningForm(data)
+  const wrapper = mountWithSetup(() => {
+    const { bindings } = useBackupJobPlanningForm(data)
 
-      return () => h(BackupJobPlanningStep, { bindings, isMetadata })
-    }),
-    { global: createGlobalTestConfig() }
-  )
+    return () => h(BackupJobPlanningStep, { bindings, isMetadata })
+  })
 
   return { wrapper, data }
 }
