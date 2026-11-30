@@ -48,7 +48,6 @@
 - @xen-orchestra/xapi-pg major
 - xen-api minor
 - xo-collection patch
-- xo-server patch
-- xo-web minor
+- xo-server minor
 
 <!--packages-end-->
