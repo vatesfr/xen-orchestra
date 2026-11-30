@@ -34,6 +34,7 @@
 
 - @vates/types minor
 - @xen-orchestra/rest-api patch
+- @xen-orchestra/web patch
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi minor
 - xo-server patch
