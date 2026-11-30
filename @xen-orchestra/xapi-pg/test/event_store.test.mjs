@@ -126,6 +126,90 @@ suite('EventStore.ingestEvents', function () {
     assert.strictEqual(queryCount(fixture.queries, 'COMMIT'), 2)
   })
 
+  test('coalesces modifications into prior adds without crossing deletions', async function () {
+    const batch = {
+      token: 'token-1',
+      events: [
+        {
+          id: 'event-add',
+          class: 'VM',
+          operation: 'add',
+          ref: 'ref-add',
+          snapshot: { uuid: 'uuid-add', value: 'add' },
+        },
+        {
+          id: 'event-mod-1',
+          class: 'VM',
+          operation: 'mod',
+          ref: 'ref-add',
+          snapshot: { uuid: 'uuid-add', value: 'first-mod' },
+        },
+        {
+          id: 'event-mod-2',
+          class: 'VM',
+          operation: 'mod',
+          ref: 'ref-add',
+          snapshot: { uuid: 'uuid-add', value: 'last-mod' },
+        },
+        {
+          id: 'event-unmatched-mod',
+          class: 'VM',
+          operation: 'mod',
+          ref: 'ref-unmatched',
+          snapshot: { uuid: 'uuid-unmatched', value: 'unmatched-mod' },
+        },
+        {
+          id: 'event-boundary-add',
+          class: 'VM',
+          operation: 'add',
+          ref: 'ref-boundary',
+          snapshot: { uuid: 'uuid-boundary', value: 'add' },
+        },
+        { id: 'event-boundary-del', class: 'VM', operation: 'del', ref: 'ref-boundary' },
+        {
+          id: 'event-after-delete-mod',
+          class: 'VM',
+          operation: 'mod',
+          ref: 'ref-boundary',
+          snapshot: { uuid: 'uuid-after-delete', value: 'after-delete-mod' },
+        },
+      ],
+    }
+    const originalBatch = structuredClone(batch)
+    const preparedRecords = []
+    const persistedRecords = []
+    const fixture = makeIngestFixture({
+      prepareNonRefRecords: records => {
+        preparedRecords.push(records)
+        return { references: [] }
+      },
+      persistRefRecordsToDB: async (_dbClient, records) => persistedRecords.push(records),
+      refStore: {
+        bulkRecordUuid: async () => {},
+        bulkSearchUuid: async () => new Map(),
+        clearCache: () => {},
+      },
+    })
+
+    await fixture.eventStore.ingestEvents(fixture.dbClient, batch, 'session-1')
+
+    const expectedSnapshots = [
+      { uuid: 'uuid-add', value: 'last-mod' },
+      { uuid: 'uuid-unmatched', value: 'unmatched-mod' },
+      { uuid: 'uuid-boundary', value: 'add' },
+      { uuid: 'uuid-after-delete', value: 'after-delete-mod' },
+    ]
+    assert.deepStrictEqual(preparedRecords[0], expectedSnapshots)
+    assert.deepStrictEqual(persistedRecords[0], expectedSnapshots)
+    assert.deepStrictEqual(batch, originalBatch)
+
+    const eventContentQuery = fixture.queries.find(({ sql }) => sql.startsWith('INSERT INTO events'))
+    assert.deepStrictEqual(JSON.parse(eventContentQuery.params[1]), { ...originalBatch, events: [] })
+    const historyQuery = fixture.queries.find(({ sql }) => sql.startsWith('INSERT INTO history'))
+    assert.deepStrictEqual(historyQuery.params[0], ['uuid-add', 'uuid-unmatched', 'uuid-boundary', 'uuid-after-delete'])
+    assert.deepStrictEqual(historyQuery.params[4], ['add', 'mod', 'add', 'mod'])
+  })
+
   test('retries serialization failures raised by statements', async function () {
     let setLocalAttempts = 0
     const fixture = makeIngestFixture({
