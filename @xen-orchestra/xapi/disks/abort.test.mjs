@@ -10,13 +10,6 @@ import { XapiVhdStreamSource } from './XapiVhdStreamSource.mjs'
 
 const BLOCK_SIZE = 2 * 1024 * 1024
 
-// resolves once `predicate()` is true, checked after each turn of the event loop
-const waitFor = async predicate => {
-  while (!predicate()) {
-    await new Promise(resolve => setImmediate(resolve))
-  }
-}
-
 // a source disk whose blocks are read one by one, as from an export stream or NBD
 function createSourceDisk() {
   const state = { closed: false, read: [] }
@@ -66,13 +59,17 @@ describe('XapiDiskSource with an abort signal', () => {
   it('fails with the abort reason when a read in progress is ended by the close', async () => {
     const controller = new AbortController()
     let rejectRead
-    let reading = false
+    // resolved once the read that only the close can end has started
+    let onReading
+    const pReading = new Promise(resolve => {
+      onReading = resolve
+    })
     const sourceDisk = {
       ...createSourceDisk(),
       async *buildDiskBlockGenerator() {
         yield { index: 0, data: Buffer.alloc(0) }
         // a read that only ends when the source is closed, as a stream export or an NBD read does
-        reading = true
+        onReading()
         await new Promise((resolve, reject) => {
           rejectRead = reject
         })
@@ -88,7 +85,7 @@ describe('XapiDiskSource with an abort signal', () => {
     const generator = await disk.buildDiskBlockGenerator()
     await generator.next()
     const pNext = generator.next()
-    await waitFor(() => reading)
+    await pReading
     controller.abort()
 
     await assert.rejects(pNext, { name: 'AbortError' })
