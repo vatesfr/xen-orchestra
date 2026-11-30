@@ -1,14 +1,9 @@
 import { createV2vLaunchSettings } from '@/test/create-v2v-launch.ts'
+import { itIsInvalid, itIsValid } from '@/test/form-cases.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
+import { t } from '@/test/i18n.ts'
 import { mountV2vLaunchForm } from '@/test/mount-v2v-launch-form.ts'
 import { dangerMessage } from '@core-test/field-messages.ts'
-
-async function validateConcurrency(concurrency: number) {
-  const form = mountV2vLaunchForm()
-  form.formData.concurrency = concurrency
-
-  return { form, isValid: await form.validate() }
-}
 
 // A cleared number input gives an empty string, whatever the type of its model
 const EMPTY_INPUT = '' as unknown as number
@@ -43,33 +38,29 @@ describe('concurrencyInputBindings', () => {
 })
 
 describe('validate', () => {
-  it.each([0, 9])('reports a concurrency of %s as out of the 1 to 8 range', async concurrency => {
-    const { form, isValid } = await validateConcurrency(concurrency)
+  itIsInvalid([
+    ...[0, 9].map(concurrency => ({
+      name: `reports a concurrency of ${concurrency} as out of the 1 to 8 range`,
+      mountForm: () => mountV2vLaunchForm({ concurrency }),
+      errors: { concurrencyInputBindings: dangerMessage(t('form:warning:out-of-range', { min: 1, max: 8 })) },
+    })),
+    {
+      name: 'reports a concurrency that is not an integer',
+      mountForm: () => mountV2vLaunchForm({ concurrency: 1.5 }),
+      errors: { concurrencyInputBindings: dangerMessage(t('form:error:integer')) },
+    },
+    {
+      name: 'reports a missing concurrency',
+      mountForm: () => mountV2vLaunchForm({ concurrency: EMPTY_INPUT }),
+      errors: { concurrencyInputBindings: requiredMessage() },
+    },
+  ])
 
-    expect(isValid).toBe(false)
-    expect(form.concurrencyInputBindings.error).toEqual(
-      dangerMessage(form.t('form:warning:out-of-range', { min: 1, max: 8 }))
-    )
-  })
-
-  it('reports a concurrency that is not an integer', async () => {
-    const { form, isValid } = await validateConcurrency(1.5)
-
-    expect(isValid).toBe(false)
-    expect(form.concurrencyInputBindings.error).toEqual(dangerMessage(form.t('form:error:integer')))
-  })
-
-  it('reports a missing concurrency', async () => {
-    const { form, isValid } = await validateConcurrency(EMPTY_INPUT)
-
-    expect(isValid).toBe(false)
-    expect(form.concurrencyInputBindings.error).toEqual(requiredMessage())
-  })
-
-  it.each([1, 8])('accepts a concurrency of %s', async concurrency => {
-    const { form, isValid } = await validateConcurrency(concurrency)
-
-    expect(isValid).toBe(true)
-    expect(form.concurrencyInputBindings.error).toBeUndefined()
-  })
+  itIsValid(
+    [1, 8].map(concurrency => ({
+      name: `accepts a concurrency of ${concurrency}`,
+      mountForm: () => mountV2vLaunchForm({ concurrency }),
+      withoutErrors: ['concurrencyInputBindings' as const],
+    }))
+  )
 })

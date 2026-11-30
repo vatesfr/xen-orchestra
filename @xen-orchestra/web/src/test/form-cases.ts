@@ -6,27 +6,37 @@ type ValidatedForm = { validate: () => Promise<boolean> }
 // The bindings of a form: its `bindings` member, or the form itself for a form returning each binding apart
 type FormBindings<TForm> = TForm extends { bindings: infer TBindings } ? TBindings : TForm
 
-function getBindings<TForm extends object>(form: TForm) {
-  return ('bindings' in form ? form.bindings : form) as Record<keyof FormBindings<TForm>, { error?: unknown }>
+// The error each binding of `bindingNames` shows
+function findErrors<TForm extends object>(form: TForm, bindingNames: (keyof FormBindings<TForm>)[]) {
+  const bindings = ('bindings' in form ? form.bindings : form) as Record<keyof FormBindings<TForm>, { error?: unknown }>
+
+  return bindingNames.map(bindingName => bindings[bindingName].error)
 }
 
-type ValidCase<TForm extends ValidatedForm = ValidatedForm> = {
+type FormCase<TForm extends ValidatedForm> = {
   name: string
   // Sets up the case, then mounts the form composable
   mountForm: () => TForm | Promise<TForm>
 }
 
-type InvalidCase<TForm extends ValidatedForm> = ValidCase<TForm> & {
+type ValidCase<TForm extends ValidatedForm> = FormCase<TForm> & {
+  // The bindings showing no error once the form is validated
+  withoutErrors?: (keyof FormBindings<TForm>)[]
+}
+
+type InvalidCase<TForm extends ValidatedForm> = FormCase<TForm> & {
   // The message each binding shows once the form is validated, keyed by binding
   errors: Partial<Record<keyof FormBindings<TForm>, unknown>>
 }
 
-// Registers one test per case where a form composable is valid: `validate` resolves `true`
-export function itIsValid(cases: ValidCase[]) {
-  it.each(toNamedRows(cases))('%s', async (_, { mountForm }) => {
+// Registers one test per case where a form composable is valid: `validate` resolves `true`, and no binding of
+// `withoutErrors` shows an error
+export function itIsValid<TForm extends ValidatedForm>(cases: ValidCase<TForm>[]) {
+  it.each(toNamedRows(cases))('%s', async (_, { mountForm, withoutErrors = [] }) => {
     const form = await mountForm()
 
     expect(await form.validate()).toBe(true)
+    expect(findErrors(form, withoutErrors)).toEqual(withoutErrors.map(() => undefined))
   })
 }
 
@@ -35,13 +45,9 @@ export function itIsValid(cases: ValidCase[]) {
 export function itIsInvalid<TForm extends ValidatedForm>(cases: InvalidCase<TForm>[]) {
   it.each(toNamedRows(cases))('%s', async (_, { mountForm, errors }) => {
     const form = await mountForm()
-    const bindings = getBindings(form) as Record<string, { error?: unknown }>
 
     expect(await form.validate()).toBe(false)
-
-    for (const [binding, message] of Object.entries(errors)) {
-      expect(bindings[binding].error).toEqual(message)
-    }
+    expect(findErrors(form, Object.keys(errors) as (keyof FormBindings<TForm>)[])).toEqual(Object.values(errors))
   })
 }
 
@@ -77,7 +83,6 @@ export function itResets<TForm extends ResettableForm>(
 ) {
   it(name, async () => {
     const form = mountForm()
-    const bindings = getBindings(form)
     await form.validate()
     Object.assign(form.formData, edit)
 
@@ -85,6 +90,6 @@ export function itResets<TForm extends ResettableForm>(
     await nextTick()
 
     expect(form.formData).toEqual(formData)
-    expect(clearedErrors.map(binding => bindings[binding].error)).toEqual(clearedErrors.map(() => undefined))
+    expect(findErrors(form, clearedErrors)).toEqual(clearedErrors.map(() => undefined))
   })
 }

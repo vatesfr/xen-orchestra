@@ -1,13 +1,15 @@
 import { useLocalBackupRepositoryDetailsForm } from '@/modules/backup-repository/form/details/use-local-backup-repository-details-form.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import { PROXY_ID } from '@/test/create-proxy.ts'
-import { itIsInvalid, itResets } from '@/test/form-cases.ts'
+import { itIsInvalid, itIsValid, itResets } from '@/test/form-cases.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
-import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { mountFilledFormComposable } from '@/test/mount-composable.ts'
 import { type MaybeRefOrGetter, nextTick, ref } from 'vue'
 
-function mountLocalForm(proxy?: MaybeRefOrGetter<FrontXoProxy['id'] | undefined>) {
-  return mountComposableWithI18n(() => useLocalBackupRepositoryDetailsForm(proxy))
+const PATH = '/var/lib/xoa/backups'
+
+function mountLocalForm(path = '', proxy?: MaybeRefOrGetter<FrontXoProxy['id'] | undefined>) {
+  return mountFilledFormComposable(() => useLocalBackupRepositoryDetailsForm(proxy), { path })
 }
 
 describe('bindings', () => {
@@ -16,14 +18,14 @@ describe('bindings', () => {
   })
 
   it('hints that the path is absolute on the proxy host when a proxy is selected', () => {
-    const result = mountLocalForm(PROXY_ID)
+    const result = mountLocalForm('', PROXY_ID)
 
     expect(result.bindings.path.info).toBe(result.t('path-must-be-absolute-on-proxy-host'))
   })
 
   it('follows the selected proxy', async () => {
     const proxy = ref<FrontXoProxy['id']>()
-    const result = mountLocalForm(proxy)
+    const result = mountLocalForm('', proxy)
 
     proxy.value = PROXY_ID
     await nextTick()
@@ -41,27 +43,18 @@ describe('validate', () => {
     },
   ])
 
-  it('accepts a filled path', async () => {
-    const result = mountLocalForm()
-    result.formData.path = '/var/lib/xoa/backups'
-
-    expect(await result.validate()).toBe(true)
-    expect(result.bindings.path.error).toBeUndefined()
-  })
+  itIsValid([{ name: 'accepts a filled path', mountForm: () => mountLocalForm(PATH), withoutErrors: ['path'] }])
 })
 
 describe('buildPayload', () => {
   it('describes a local repository at the given path', () => {
-    const result = mountLocalForm()
-    result.formData.path = '/var/lib/xoa/backups'
-
-    expect(result.buildPayload()).toEqual({ urlInfo: { type: 'file', path: '/var/lib/xoa/backups' } })
+    expect(mountLocalForm(PATH).buildPayload()).toEqual({ urlInfo: { type: 'file', path: PATH } })
   })
 })
 
 itResets('empties the path and clears its error', {
   mountForm: () => mountLocalForm(),
-  edit: { path: '/var/lib/xoa/backups' },
+  edit: { path: PATH },
   formData: { path: '' },
   clearedErrors: ['path'],
 })

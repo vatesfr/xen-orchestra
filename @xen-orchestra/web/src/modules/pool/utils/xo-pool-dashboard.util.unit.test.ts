@@ -10,7 +10,7 @@ import {
   toVmRamProgressItem,
 } from '@/modules/pool/utils/xo-pool-dashboard.util.ts'
 import { ONE_GB } from '@/shared/constants.ts'
-import { createPoolStats, POOL_STATS_WITHOUT_SAMPLES } from '@/test/create-pool-stats.ts'
+import { createPoolStats, FAILED_HOST_STATS, POOL_STATS_WITHOUT_SAMPLES } from '@/test/create-pool-stats.ts'
 import { toStatsSeries } from '@/test/stats-series.ts'
 
 type StorageUsage = NonNullable<NonNullable<XoPoolDashboard['srs']>['topFiveUsage']>[number]
@@ -29,8 +29,6 @@ function createStorageUsage(overrides: Partial<StorageUsage> = {}): StorageUsage
 // The stats no series can be built from, keyed by what they lack, as the end of a test name
 const STATS_WITHOUT_SAMPLES = { 'for stats that have not arrived yet': null, ...POOL_STATS_WITHOUT_SAMPLES }
 
-const FAILED_HOST = { error: { code: 'boom' } }
-
 describe('buildStackedCpuUsageSeries', () => {
   it('sums the cpu usage of every host at each index', () => {
     const data = createPoolStats({
@@ -48,7 +46,7 @@ describe('buildStackedCpuUsageSeries', () => {
   })
 
   it.each([
-    ['whose stats failed', FAILED_HOST],
+    ['whose stats failed', FAILED_HOST_STATS],
     ['not reporting their cpus', { stats: { memory: [2048, 4096] } }],
   ])('leaves out the hosts %s', (_, otherHost) => {
     const data = createPoolStats({ 'host-1': { stats: { cpus: { '0': [10, 20] } } }, 'host-2': otherHost })
@@ -84,7 +82,7 @@ describe('buildStackedRamUsageSeries', () => {
   })
 
   it.each([
-    ['whose stats failed', FAILED_HOST],
+    ['whose stats failed', FAILED_HOST_STATS],
     ['reporting their total memory but not their free memory', { stats: { memory: [1024, 1024] } }],
   ])('leaves out the hosts %s', (_, otherHost) => {
     const data = createPoolStats({
