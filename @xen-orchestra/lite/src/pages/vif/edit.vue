@@ -52,14 +52,14 @@ import { type RouteLocationRaw, useRoute, useRouter } from 'vue-router'
 const { t } = useI18n()
 
 const router = useRouter()
-const route = useRoute<'/vif/[uuid].edit'>()
+const route = useRoute()
 
 const { isReady: areVifsReady, getByUuid: getVifByUuid } = useVifStore().subscribe()
 const { getByOpaqueRef: getVmByOpaqueRef } = useVmStore().subscribe()
 
-const vifUuid = computed(() => route.params.uuid as XenApiVif['uuid'])
+const vifUuid = computed(() => route.query.vifUuid as XenApiVif['uuid'] | undefined)
 
-const vif = computed(() => getVifByUuid(vifUuid.value))
+const vif = computed(() => (vifUuid.value === undefined ? undefined : getVifByUuid(vifUuid.value)))
 
 const vm = computed(() => (vif.value === undefined ? undefined : getVmByOpaqueRef(vif.value.VM)))
 

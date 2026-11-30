@@ -1,5 +1,5 @@
 <template>
-  <VtsSidePanel :has-selection="!!vif" class="vm-vifs-side-panel" @close="emit('close')">
+  <VtsSidePanel :has-selection="!!vif" class="vif-side-panel" @close="emit('close')">
     <template v-if="vif" #actions>
       <VifEditButton :vif />
       <VifConnectionToggleButton v-if="vm" :vif :vm />
@@ -15,11 +15,11 @@
               {{ t('network') }}
             </template>
             <template #value>
-              <UiLink v-if="network" size="medium" :to="networkTo" icon="object:network">
+              <UiLink v-if="network" size="small" :to="networkTo" icon="object:network">
                 {{ network.name_label }}
               </UiLink>
             </template>
-            <template v-if="network?.name_label" #addons>
+            <template v-if="network" #addons>
               <VtsCopyButton :value="network.name_label" />
             </template>
           </VtsCardRowKeyValue>
@@ -80,12 +80,12 @@
               {{ t('check-summing') }}
             </template>
             <template #value>
-              {{ isTxChecksummingEnabled(vif) }}
+              {{ txChecksumming }}
             </template>
           </VtsCardRowKeyValue>
         </VtsCardRowList>
       </UiPanelCard>
-      <!-- VIF NETWORK INFORMATION -->
+      <!-- NETWORK INFORMATION -->
       <UiPanelCard>
         <UiPanelCardTitle size="medium" :label="t('network-information')" />
         <VtsCardRowList>
@@ -116,8 +116,8 @@ import type { XenApiVif } from '@/libs/xen-api/xen-api.types.ts'
 import { getPoolNetworkRoute } from '@/modules/network/utils/network.util.ts'
 import VifConnectionToggleButton from '@/modules/vif/components/actions/connection/VifConnectionToggleButton.vue'
 import VifEditButton from '@/modules/vif/components/actions/edit/VifEditButton.vue'
-import { isTxChecksummingEnabled } from '@/modules/vif/utils/vif-tx-checksumming.util.ts'
-import { getVifRateLimit, getVifRoute } from '@/modules/vif/utils/vif.util.ts'
+import { useVifUtils } from '@/modules/vif/composables/vif-utils.composable.ts'
+import { getVifRoute } from '@/modules/vif/utils/vif.util.ts'
 import { useNetworkStore } from '@/stores/xen-api/network.store.ts'
 import { usePoolStore } from '@/stores/xen-api/pool.store.ts'
 import { useVmGuestMetricsStore } from '@/stores/xen-api/vm-guest-metrics.store.ts'
@@ -130,7 +130,7 @@ import VtsStatus from '@core/components/status/VtsStatus.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiPanelCard from '@core/components/ui/panel-card/UiPanelCard.vue'
 import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
-import { useVifLockingModeLabel } from '@core/composables/vif-locking-mode-label.composable.ts'
+import { CONNECTION_STATUS } from '@core/types/connection.ts'
 import { getUniqueIpAddressesForDevice } from '@core/utils/ip-address.utils.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -149,12 +149,11 @@ const { getByOpaqueRef: getNetworkByOpaqueRef } = useNetworkStore().subscribe()
 const { getByOpaqueRef: getGuestMetricsByOpaqueRef } = useVmGuestMetricsStore().subscribe()
 const { getByOpaqueRef: getVmByOpaqueRef } = useVmStore().subscribe()
 const { pool } = usePoolStore().subscribe()
+const { lockingModeLabel, rateLimit, txChecksumming } = useVifUtils(() => vif)
 
 const vm = computed(() => (vif !== undefined ? getVmByOpaqueRef(vif.VM) : undefined))
 
 const vifTo = computed(() => (vif !== undefined ? getVifRoute(vif.uuid) : undefined))
-
-const lockingModeLabel = useVifLockingModeLabel(() => vif?.locking_mode)
 
 const ipAddresses = computed(() => {
   if (vif === undefined) {
@@ -176,13 +175,11 @@ const networkTo = computed(() =>
   pool.value && network.value ? getPoolNetworkRoute(pool.value.uuid, network.value.uuid) : undefined
 )
 
-const status = computed(() => (vif?.currently_attached ? 'connected' : 'disconnected'))
-
-const rateLimit = computed(() => (vif !== undefined ? getVifRateLimit(vif) : undefined))
+const status = computed(() => (vif?.currently_attached ? CONNECTION_STATUS.CONNECTED : CONNECTION_STATUS.DISCONNECTED))
 </script>
 
 <style scoped lang="postcss">
-.vm-vifs-side-panel {
+.vif-side-panel {
   .value:empty::before {
     content: '-';
   }

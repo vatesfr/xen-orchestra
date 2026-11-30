@@ -77,5 +77,5 @@ const vifStatus = computed(() => (vif.attached ? CONNECTION_STATUS.CONNECTED : C
 
 const vifDevice = computed(() => t('vif-device', { device: vif.device }))
 
-const rateLimit = computed(() => (vif.rateLimit !== undefined ? `${vif.rateLimit} kB/s` : undefined))
+const rateLimit = computed(() => (vif.rateLimit !== undefined ? `${vif.rateLimit} ${t('bytes:kbs')}` : undefined))
 </script>

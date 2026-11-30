@@ -1234,11 +1234,11 @@ declare module 'vue-router/auto-routes' {
       { uuid: ParamValue<false> },
       | never
     >,
-    '/vif/[uuid].edit': RouteRecordInfo<
-      '/vif/[uuid].edit',
-      '/vif/:uuid/edit',
-      { uuid: ParamValue<true> },
-      { uuid: ParamValue<false> },
+    '/vif/edit': RouteRecordInfo<
+      '/vif/edit',
+      '/vif/edit',
+      Record<never, never>,
+      Record<never, never>,
       | never
     >,
     '/vif/new': RouteRecordInfo<
@@ -2382,9 +2382,9 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
-    'src/pages/vif/[uuid].edit.vue': {
+    'src/pages/vif/edit.vue': {
       routes:
-        | '/vif/[uuid].edit'
+        | '/vif/edit'
       views:
         | never
     }
