@@ -7,6 +7,8 @@
 
 - [Auth/LDAP] Prevent signing in with an empty or null password on directories that accept unauthenticated binds (e.g. Active Directory)
 
+- [SBOM] Add CycloneDX generation script to check all dependencies in one json (PR [#10368](https://github.com/vatesfr/xen-orchestra/pull/10368))
+
 ### Enhancements
 
 > Users must be able to say: "Nice enhancement, I'm eager to test it"
