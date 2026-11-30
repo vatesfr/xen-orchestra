@@ -3,18 +3,14 @@ import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import { getFieldMessage } from '@core-test/find-input-labels.ts'
 import { clickButton, findButtonLabels } from '@core-test/get-button.ts'
 import { t } from '@core-test/i18n.ts'
-import { submitForm } from '@core-test/submit-form.ts'
+import { submitForm, submitFormForErrors } from '@core-test/submit-form.ts'
 import type { VueWrapper } from '@vue/test-utils'
 
 type MountDrawer = () => VueWrapper | Promise<VueWrapper>
 
 type ReadStep = (wrapper: VueWrapper) => unknown
 
-export async function cancelDrawer(wrapper: VueWrapper) {
-  await wrapper.getComponent(VtsOverlayCancelButton).trigger('click')
-}
-
-export function findDrawerButtonLabels(wrapper: VueWrapper) {
+function findDrawerButtonLabels(wrapper: VueWrapper) {
   return findButtonLabels(wrapper, '.ui-drawer .buttons button')
 }
 
@@ -34,7 +30,7 @@ export function itCancelsFromCancelButton(mountDrawer: MountDrawer) {
   it('cancels from the cancel button', async () => {
     const wrapper = await mountDrawer()
 
-    await cancelDrawer(wrapper)
+    await wrapper.getComponent(VtsOverlayCancelButton).trigger('click')
 
     expect(wrapper.emitted('cancel')).toHaveLength(1)
     expect(wrapper.emitted('confirm')).toBeUndefined()
@@ -72,6 +68,17 @@ export function itDoesNotConfirm(name: string, mountInvalid: MountDrawer, messag
     expect(Object.fromEntries(Object.keys(messages).map(label => [label, getFieldMessage(wrapper, label)]))).toEqual(
       messages
     )
+  })
+}
+
+// `mountInvalid` mounts a drawer whose form misses `count` required fields: submitted, it lists them in its
+// `VtsFormErrorSummary` instead of confirming
+export function itListsMissingFields(mountInvalid: MountDrawer, count: number) {
+  it('lists the missing fields instead of confirming', async () => {
+    const wrapper = await mountInvalid()
+
+    expect(await submitFormForErrors(wrapper)).toHaveLength(count)
+    expect(wrapper.emitted('confirm')).toBeUndefined()
   })
 }
 

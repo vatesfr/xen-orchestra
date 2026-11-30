@@ -7,7 +7,7 @@ import { computedGroupBy } from '@/test/group-by.ts'
 import { xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 
 // As in the real collection, a VM is on the host of its `$container`, read from the hosts of `mock-xo-collections.ts`
-const vmCollection = defineCollectionMock(
+export const { state: vmCollectionMock, mock: mockXoVmCollection } = defineCollectionMock(
   () => import('@/modules/vm/remote-resources/use-xo-vm-collection.ts'),
   'useXoVmCollection',
   {
@@ -25,9 +25,3 @@ const vmCollection = defineCollectionMock(
     }),
   }
 )
-
-// Shared state of the mocked VM collection: a test sets the VMs it needs
-export const vmCollectionMock = vmCollection.state
-
-// Replaces the module in every test of the file: call it at the top level of the test file
-export const mockXoVmCollection = vmCollection.mock

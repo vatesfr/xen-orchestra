@@ -4,11 +4,10 @@ import { type NewVdiPayload, useXoVdiCreateJob } from '@/modules/vdi/jobs/xo-vdi
 import { ONE_GB, VDI_SOURCE } from '@/shared/constants.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
 import { createVm } from '@/test/create-vm.ts'
-import { itOpensDrawer, itRunsJobFromDrawer } from '@/test/drawer-job.ts'
+import { itOpensDrawer, itRunsDetachedJobFromDrawer } from '@/test/drawer-job.ts'
 import { itExposesJobState } from '@/test/job-cases.ts'
 import { mockOverlay } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import type { XoSr } from '@vates/types'
 
 const createJob = createJobStub(useXoVdiCreateJob)
@@ -27,8 +26,6 @@ const PAYLOAD: NewVdiPayload = {
 
 beforeEach(() => {
   createJob.reset()
-
-  silenceConsoleError()
 })
 
 function mountNewVdi() {
@@ -52,16 +49,14 @@ describe('openNewVdiDrawer', () => {
 })
 
 describe('onConfirm', () => {
-  itRunsJobFromDrawer({
+  itRunsDetachedJobFromDrawer({
     mount: mountNewVdi,
     job: createJob,
     payload: PAYLOAD,
-    detached: {
-      loggedFailure: {
-        wording: 'the creation is rejected',
-        message: 'Failed to create VDI',
-        reason: new Error('Creation failed'),
-      },
+    loggedFailure: {
+      wording: 'the creation is rejected',
+      message: 'Failed to create VDI',
+      reason: new Error('Creation failed'),
     },
   })
 })

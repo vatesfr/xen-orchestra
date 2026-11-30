@@ -6,11 +6,10 @@ import {
 } from '@/modules/network/jobs/xo-bonded-network-create.job.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
 import { createPool } from '@/test/create-pool.ts'
-import { itOpensDrawer, itRunsJobFromDrawer } from '@/test/drawer-job.ts'
+import { itOpensDrawer, itRunsDetachedJobFromDrawer } from '@/test/drawer-job.ts'
 import { itExposesJobState } from '@/test/job-cases.ts'
 import { mockOverlay } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { BOND_MODE, type XoPif } from '@vates/types'
 
 const createJob = createJobStub(useXoBondedNetworkCreateJob)
@@ -28,8 +27,6 @@ const PAYLOAD: NewBondedNetworkPayload = {
 
 beforeEach(() => {
   createJob.reset()
-
-  silenceConsoleError()
 })
 
 function mountNewBondedNetwork() {
@@ -53,16 +50,14 @@ describe('openNewBondedNetworkDrawer', () => {
 })
 
 describe('onConfirm', () => {
-  itRunsJobFromDrawer({
+  itRunsDetachedJobFromDrawer({
     mount: mountNewBondedNetwork,
     job: createJob,
     payload: PAYLOAD,
-    detached: {
-      loggedFailure: {
-        wording: 'the creation is rejected',
-        message: 'Failed to create bonded network',
-        reason: new Error('Creation failed'),
-      },
+    loggedFailure: {
+      wording: 'the creation is rejected',
+      message: 'Failed to create bonded network',
+      reason: new Error('Creation failed'),
     },
   })
 })

@@ -19,47 +19,15 @@ type DrawerJobCase<TTarget> = {
   // The `createJobStub` of the job, given the target (if any) then the payload, both as refs
   job: JobStubCalls & { run: ReturnType<typeof vi.fn> }
   payload: unknown
-} & (
-  | {
-      detached?: undefined
-      // What the job resolves with, when the composable reads it
-      result?: unknown
-      // What the job resolves with when it reports a failure, and how the test name says it, for a composable keeping
-      // its drawer open then
-      rejectedResult?: { value: unknown; wording: string }
-      // The error of a job failing
-      errorMessage: string
-    }
-  | {
-      // For a composable running the job in the background, closing the drawer at once
-      detached: {
-        // What the composable logs, with the reason, when the job reports a failure to its `onSuccess` callback, and
-        // how the test name says it; left out for a composable not reading the result of the job
-        loggedFailure?: { wording: string; message: string; reason: Error }
-      }
-    }
-)
+}
 
-/**
- * Registers the tests every composable running a job from the drawer it opens shares: the job runs on the target of
- * the composable, if any, has a payload only once the drawer is confirmed, then runs with it and closes the drawer,
- * which stays open when the job fails (or, for a job run in the background, `detached`, closes at once and logs the
- * failure), and closes when cancelled.
- */
-export function itRunsJobFromDrawer<TTarget>(drawerJobCase: DrawerJobCase<TTarget>) {
-  const { target, mount, job, payload } = drawerJobCase
-  const { run } = job
-
+// Registers the tests both kinds of drawer job share, and returns how a test confirms the drawer and reads the payload
+function itRunsOnConfirmedPayload<TTarget>({ target, mount, job, payload }: DrawerJobCase<TTarget>) {
   // A job creating its object is only given the payload
-  function findArgs() {
+  function findPayload() {
     const args = findJobArgs(job)
-    const [jobTarget, jobPayload] = target !== undefined ? args : [undefined, ...args]
 
-    return { target: jobTarget, payload: jobPayload }
-  }
-
-  function confirmDrawer() {
-    return overlayMock.getOverlay<DrawerOverlay>().events.onConfirm(payload)
+    return target !== undefined ? args[1] : args[0]
   }
 
   if (target !== undefined) {
@@ -67,57 +35,47 @@ export function itRunsJobFromDrawer<TTarget>(drawerJobCase: DrawerJobCase<TTarge
       const jobTarget = target.create()
       mount(jobTarget)
 
-      expect(findArgs().target).toEqual(jobTarget)
+      expect(findJobArgs(job)[0]).toEqual(jobTarget)
     })
   }
 
   it('has no payload before the drawer is confirmed', () => {
     mount()
 
-    expect(findArgs().payload).toBeUndefined()
+    expect(findPayload()).toBeUndefined()
   })
 
   itClosesDrawerOnCancel(mount)
 
-  if (drawerJobCase.detached !== undefined) {
-    const { loggedFailure } = drawerJobCase.detached
-    const runOptions =
-      loggedFailure !== undefined ? { detached: true, onSuccess: expect.any(Function) } : { detached: true }
-
-    it('runs the job in the background with the confirmed payload, and closes the drawer', () => {
-      run.mockImplementation(() => {
-        expect(findArgs().payload).toEqual(payload)
-      })
-      mount()
-
-      const response = confirmDrawer()
-
-      expect(run).toHaveBeenCalledExactlyOnceWith(runOptions)
-      expect(response).toBeUndefined()
-    })
-
-    if (loggedFailure !== undefined) {
-      it(`logs the failure when ${loggedFailure.wording}`, () => {
-        const consoleError = silenceConsoleError()
-        run.mockImplementation(({ onSuccess }: { onSuccess: (results: PromiseSettledResult<unknown>[]) => void }) => {
-          onSuccess([{ status: 'rejected', reason: loggedFailure.reason }])
-        })
-        mount()
-
-        confirmDrawer()
-
-        expect(consoleError).toHaveBeenCalledWith(loggedFailure.message, loggedFailure.reason)
-      })
-    }
-
-    return
+  return {
+    findPayload,
+    confirmDrawer: () => overlayMock.getOverlay<DrawerOverlay>().events.onConfirm(payload),
   }
+}
 
-  const { result, rejectedResult, errorMessage } = drawerJobCase
+/**
+ * Registers the tests every composable running a job from the drawer it opens shares: the job runs on the target of
+ * the composable, if any, has a payload only once the drawer is confirmed, then runs with it and closes the drawer,
+ * which stays open when the job fails (or, with `rejectedResult`, resolves with a failure), and closes when cancelled.
+ */
+export function itRunsJobFromDrawer<TTarget>(
+  drawerJobCase: DrawerJobCase<TTarget> & {
+    // What the job resolves with, when the composable reads it
+    result?: unknown
+    // What the job resolves with when it reports a failure, and how the test name says it, for a composable keeping its
+    // drawer open then
+    rejectedResult?: { value: unknown; wording: string }
+    // The error of a job failing
+    errorMessage: string
+  }
+) {
+  const { mount, job, payload, result, rejectedResult, errorMessage } = drawerJobCase
+  const { run } = job
+  const { findPayload, confirmDrawer } = itRunsOnConfirmedPayload(drawerJobCase)
 
   it('runs the job with the confirmed payload, then closes the drawer', async () => {
     run.mockImplementation(async () => {
-      expect(findArgs().payload).toEqual(payload)
+      expect(findPayload()).toEqual(payload)
 
       return result
     })
@@ -130,6 +88,7 @@ export function itRunsJobFromDrawer<TTarget>(drawerJobCase: DrawerJobCase<TTarge
   })
 
   it('keeps the drawer open when the job fails', async () => {
+    silenceConsoleError()
     run.mockRejectedValue(new Error(errorMessage))
     mount()
 
@@ -140,12 +99,58 @@ export function itRunsJobFromDrawer<TTarget>(drawerJobCase: DrawerJobCase<TTarge
 
   if (rejectedResult !== undefined) {
     it(`keeps the drawer open when ${rejectedResult.wording}`, async () => {
+      silenceConsoleError()
       run.mockResolvedValue(rejectedResult.value)
       mount()
 
       const response = await confirmDrawer()
 
       expect(response).toBe(KEEP_OVERLAY_OPEN)
+    })
+  }
+}
+
+/**
+ * Registers the tests every composable running a job in the background from the drawer it opens shares: the job runs
+ * on the target of the composable, if any, has a payload only once the drawer is confirmed, then runs with it while the
+ * drawer closes at once, and logs the failure the job reports with `loggedFailure`; the drawer closes when cancelled.
+ */
+export function itRunsDetachedJobFromDrawer<TTarget>(
+  drawerJobCase: DrawerJobCase<TTarget> & {
+    // What the composable logs, with the reason, when the job reports a failure to its `onSuccess` callback, and how
+    // the test name says it; left out for a composable not reading the result of the job
+    loggedFailure?: { wording: string; message: string; reason: Error }
+  }
+) {
+  const { mount, job, payload, loggedFailure } = drawerJobCase
+  const { run } = job
+  const { findPayload, confirmDrawer } = itRunsOnConfirmedPayload(drawerJobCase)
+  const runOptions =
+    loggedFailure !== undefined ? { detached: true, onSuccess: expect.any(Function) } : { detached: true }
+
+  it('runs the job in the background with the confirmed payload, and closes the drawer', () => {
+    run.mockImplementation(() => {
+      expect(findPayload()).toEqual(payload)
+    })
+    mount()
+
+    const response = confirmDrawer()
+
+    expect(run).toHaveBeenCalledExactlyOnceWith(runOptions)
+    expect(response).toBeUndefined()
+  })
+
+  if (loggedFailure !== undefined) {
+    it(`logs the failure when ${loggedFailure.wording}`, () => {
+      const consoleError = silenceConsoleError()
+      run.mockImplementation(({ onSuccess }: { onSuccess: (results: PromiseSettledResult<unknown>[]) => void }) => {
+        onSuccess([{ status: 'rejected', reason: loggedFailure.reason }])
+      })
+      mount()
+
+      confirmDrawer()
+
+      expect(consoleError).toHaveBeenCalledWith(loggedFailure.message, loggedFailure.reason)
     })
   }
 }

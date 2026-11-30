@@ -3,11 +3,10 @@ import VdiAttachDrawer from '@/modules/vdi/components/drawer/VdiAttachDrawer.vue
 import { useVdiAttach } from '@/modules/vdi/composables/use-vdi-attach.composable.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
 import { createVm } from '@/test/create-vm.ts'
-import { itOpensDrawer, itRunsJobFromDrawer } from '@/test/drawer-job.ts'
+import { itOpensDrawer, itRunsDetachedJobFromDrawer } from '@/test/drawer-job.ts'
 import { itExposesJobState } from '@/test/job-cases.ts'
 import { mockOverlay } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { VBD_MODE, type XoVdi } from '@vates/types'
 
 const createJob = createJobStub(useXoVbdCreateJob)
@@ -24,8 +23,6 @@ const PAYLOAD: NewVbdPayload = {
 
 beforeEach(() => {
   createJob.reset()
-
-  silenceConsoleError()
 })
 
 function mountVdiAttach() {
@@ -49,16 +46,14 @@ describe('openVdiAttachDrawer', () => {
 })
 
 describe('onConfirm', () => {
-  itRunsJobFromDrawer({
+  itRunsDetachedJobFromDrawer({
     mount: mountVdiAttach,
     job: createJob,
     payload: PAYLOAD,
-    detached: {
-      loggedFailure: {
-        wording: 'the attachment is rejected',
-        message: 'Failed to attach VDI',
-        reason: new Error('Attachment failed'),
-      },
+    loggedFailure: {
+      wording: 'the attachment is rejected',
+      message: 'Failed to attach VDI',
+      reason: new Error('Attachment failed'),
     },
   })
 })

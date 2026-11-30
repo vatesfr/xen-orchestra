@@ -3,11 +3,10 @@ import { useNewNetwork } from '@/modules/network/composables/use-new-network.com
 import { type NewNetworkPayload, useXoNetworkCreateJob } from '@/modules/network/jobs/xo-network-create.job.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
 import { createPool } from '@/test/create-pool.ts'
-import { itOpensDrawer, itRunsJobFromDrawer } from '@/test/drawer-job.ts'
+import { itOpensDrawer, itRunsDetachedJobFromDrawer } from '@/test/drawer-job.ts'
 import { itExposesJobState } from '@/test/job-cases.ts'
 import { mockOverlay } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import type { XoPif } from '@vates/types'
 
 const createJob = createJobStub(useXoNetworkCreateJob)
@@ -25,8 +24,6 @@ const PAYLOAD: NewNetworkPayload = {
 
 beforeEach(() => {
   createJob.reset()
-
-  silenceConsoleError()
 })
 
 function mountNewNetwork() {
@@ -50,16 +47,14 @@ describe('openNewNetworkDrawer', () => {
 })
 
 describe('onConfirm', () => {
-  itRunsJobFromDrawer({
+  itRunsDetachedJobFromDrawer({
     mount: mountNewNetwork,
     job: createJob,
     payload: PAYLOAD,
-    detached: {
-      loggedFailure: {
-        wording: 'the creation is rejected',
-        message: 'Failed to create network',
-        reason: new Error('Creation failed'),
-      },
+    loggedFailure: {
+      wording: 'the creation is rejected',
+      message: 'Failed to create network',
+      reason: new Error('Creation failed'),
     },
   })
 })

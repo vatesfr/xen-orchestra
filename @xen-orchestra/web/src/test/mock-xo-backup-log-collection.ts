@@ -3,7 +3,7 @@ import { defineCollectionMock } from '@/test/define-collection-mock.ts'
 import { computedGroupBy } from '@/test/group-by.ts'
 import { computed } from 'vue'
 
-const backupLogCollection = defineCollectionMock(
+export const { state: backupLogCollectionMock, mock: mockXoBackupLogCollection } = defineCollectionMock(
   () => import('@/modules/backup-log/remote-resources/use-xo-backup-log-collection.ts'),
   'useXoBackupLogCollection',
   {
@@ -23,9 +23,3 @@ const backupLogCollection = defineCollectionMock(
     },
   }
 )
-
-// Shared state of the mocked backup log collection: a test sets the backup logs it needs
-export const backupLogCollectionMock = backupLogCollection.state
-
-// Replaces the module in every test of the file: call it at the top level of the test file
-export const mockXoBackupLogCollection = backupLogCollection.mock

@@ -1,6 +1,5 @@
 import { defineSharedMock } from '@/test/shared-mocks.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
-import type { useOverlay as realUseOverlay } from '@core/packages/overlay/use-overlay.ts'
+import { defineModuleMock } from '@/test/spy-on-module.ts'
 import { findCallArgs } from '@core-test/find-call-args.ts'
 
 type OverlayOpen = ReturnType<typeof vi.fn>
@@ -48,16 +47,15 @@ export const overlayMock = defineSharedMock({
   },
 })
 
-// Mocked with `mockOverlay()`
-export const useOverlay = ((options: Record<string, unknown>) => {
-  const open = vi.fn()
-
-  overlays.push({ ...options, open })
-
-  return { open, abort: vi.fn() }
-}) as unknown as typeof realUseOverlay
-
 // Replaces the module in every test of the file: call it at the top level of the test file
-export function mockOverlay() {
-  mockModule(import('@core/packages/overlay/use-overlay.ts'), () => import('@/test/mock-overlay.ts'))
-}
+export const mockOverlay = defineModuleMock(
+  () => import('@core/packages/overlay/use-overlay.ts'),
+  'useOverlay',
+  (options: Record<string, unknown>) => {
+    const open = vi.fn()
+
+    overlays.push({ ...options, open })
+
+    return { open, abort: vi.fn() }
+  }
+)

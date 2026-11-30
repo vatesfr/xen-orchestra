@@ -113,12 +113,21 @@ export function mockModule<TModule>(
 }
 
 /**
- * The helper of a shared mock module standing for several modules: called with the keys of the modules a test file
- * needs, at its top level, it points each one to the mock module's exports with `mockModule`.
+ * The helper of a shared mock replacing the `name` export of a module with `implementation`: called at the top level of
+ * a test file, it replaces it in every test of the file (`mockModule`).
  */
-export function defineModuleMocks<TKey extends string>(
-  modules: Record<TKey, () => Promise<object>>,
-  mockExports: () => Promise<object>
+export function defineModuleMock<TModule>(
+  module: () => Promise<TModule>,
+  name: keyof TModule & string,
+  implementation: Procedure
 ) {
-  return (...keys: TKey[]) => keys.forEach(key => mockModule(modules[key](), mockExports))
+  return () => mockModule(module(), () => ({ [name]: implementation }) as Partial<TModule>)
+}
+
+/**
+ * The helper of a shared mock standing for several modules, each mocked by its `defineModuleMock`: called with the keys
+ * of the modules a test file needs, at its top level.
+ */
+export function defineModuleMocks<TKey extends string>(mocks: Record<TKey, () => void>) {
+  return (...keys: TKey[]) => keys.forEach(key => mocks[key]())
 }

@@ -7,7 +7,6 @@ import { createJobStub } from '@/test/create-job-result.ts'
 import { itOpensDrawer, itRunsJobFromDrawer } from '@/test/drawer-job.ts'
 import { mockOverlay } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { silenceConsoleError } from '@/test/silence-console-error.ts'
 
 const createJob = createJobStub(useXoBackupRepositoryCreateJob)
 
@@ -20,8 +19,6 @@ const PAYLOAD: NewBackupRepositoryPayload = {
 
 beforeEach(() => {
   createJob.reset()
-
-  silenceConsoleError()
 })
 
 function mountNewBackupRepository() {

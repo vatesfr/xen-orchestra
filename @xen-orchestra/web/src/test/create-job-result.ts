@@ -8,7 +8,7 @@ export type JobResultState = {
   errorMessage?: string
 }
 
-export function createJobResult<TRun>(
+function createJobResult<TRun>(
   run: TRun,
   { canRun = true, isRunning = false, errorMessage = canRun ? undefined : 'The job cannot run' }: JobResultState = {}
 ) {

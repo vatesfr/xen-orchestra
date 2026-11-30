@@ -8,8 +8,7 @@ import { mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.
 import { mountSettled } from '@/test/mount-with-props.ts'
 import { itCancelsFromCancelButton, itConfirms, itDoesNotConfirm, itTellsRequiredFields } from '@core-test/drawer.ts'
 import { dangerMessage } from '@core-test/field-messages.ts'
-import { fillField, getInputWrapper } from '@core-test/find-input-labels.ts'
-import { findSelectOptionLabels, openSelect, pickSelectOption } from '@core-test/select.ts'
+import { chooseFieldOption, fillField } from '@core-test/find-input-labels.ts'
 
 mockXoCollections('pool', 'host', 'sr', 'pbd')
 mockXoVmDeviceCollections('vbd', 'vdi')
@@ -28,9 +27,7 @@ function mountDrawer() {
 
 async function mountFilledDrawer(allocatedSpace = '10') {
   const wrapper = await mountDrawer()
-  await openSelect(getInputWrapper(wrapper, t('storage-repository')))
-  // The only SR of the pool of the VM
-  await pickSelectOption(wrapper, findSelectOptionLabels(wrapper)[0])
+  await chooseFieldOption(wrapper, t('storage-repository'), SR.name_label, { detailed: true })
   await fillField(wrapper, t('vdi-name'), 'VDI')
   await fillField(wrapper, t('allocated-space'), allocatedSpace)
 

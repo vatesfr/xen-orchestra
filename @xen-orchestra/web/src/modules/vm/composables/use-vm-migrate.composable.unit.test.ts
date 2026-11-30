@@ -2,16 +2,14 @@ import { useVmMigrate } from '@/modules/vm/composables/use-vm-migrate.composable
 import type { VmMigratePayload } from '@/modules/vm/form/migrate/use-vm-migrate-form.ts'
 import { useXoVmMigrateJob } from '@/modules/vm/jobs/xo-vm-migrate.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { createJobStub, findJobArgs } from '@/test/create-job-result.ts'
+import { createJobStub } from '@/test/create-job-result.ts'
 import { createVm } from '@/test/create-vm.ts'
+import { itOpensDrawer, itRunsDetachedJobFromDrawer } from '@/test/drawer-job.ts'
 import { createModalMock } from '@/test/mock-modal.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { useBlockedModal } from '@core/composables/modals/use-blocked-modal.ts'
-import { flushPromises } from '@vue/test-utils'
-
-type OverlayEvents = Record<string, ((...args: unknown[]) => unknown) | true>
 
 const migrateJob = createJobStub(useXoVmMigrateJob)
 
@@ -24,57 +22,28 @@ mockXoRoutes()
 
 const payload: VmMigratePayload = { hostId: 'host-target' as VmMigratePayload['hostId'] }
 
-// Each `run()` records the payload the job was given at that moment
-let runPayloads: (VmMigratePayload | undefined)[]
-
-// The overlay the composable defines itself: the migrate drawer (`onConfirm`)
-function getOverlay(eventName: string) {
-  const overlay = overlayMock.getOverlays<{ events: OverlayEvents }>().find(overlay => eventName in overlay.events)
-
-  if (overlay === undefined) {
-    throw new Error(`No overlay handles "${eventName}"`)
-  }
-
-  return overlay
-}
-
 beforeEach(() => {
   migrateJob.reset()
   blockedModal.reset()
-
-  runPayloads = []
-
-  migrateJob.run.mockImplementation(() => {
-    const [, jobPayload] = findJobArgs<[unknown, VmMigratePayload | undefined]>(migrateJob)
-
-    runPayloads.push(jobPayload)
-  })
 })
 
-function mountVmMigrate(vm: FrontXoVm = createVm({ name_label: 'web-server' })) {
+const VM = createVm({ name_label: 'web-server' })
+
+function mountVmMigrate(vm: FrontXoVm = VM) {
   const { wrapper } = mountComposable(() => useVmMigrate(vm))
 
   return { vm, result: wrapper.vm }
 }
 
-async function confirmDrawer(migratePayload: VmMigratePayload = payload) {
-  const { events } = getOverlay('onConfirm')
-
-  if (events.onConfirm === true) {
-    throw new Error('The drawer confirmation is not handled')
-  }
-
-  events.onConfirm(migratePayload)
-  await flushPromises()
-}
-
 describe('migrateVm', () => {
-  it('opens the migrate drawer with the VM', () => {
-    const { vm, result } = mountVmMigrate()
+  itOpensDrawer('opens the migrate drawer with the VM', {
+    open: () => mountVmMigrate().result.migrateVm(),
+    props: { vm: VM },
+  })
 
-    result.migrateVm()
+  it('does not open the blocked modal when the VM is not protected against migration', () => {
+    mountVmMigrate().result.migrateVm()
 
-    expect(getOverlay('onConfirm').open).toHaveBeenCalledWith({ props: { vm } })
     expect(openBlockedModalMock).not.toHaveBeenCalled()
   })
 
@@ -89,16 +58,15 @@ describe('migrateVm', () => {
     expect(openBlockedModalMock).toHaveBeenCalledWith({
       props: { blockedOperation: 'migrate_send', href: `https://xo5.example.com/#/vms/${vm.id}/advanced` },
     })
-    expect(getOverlay('onConfirm').open).not.toHaveBeenCalled()
+    expect(overlayMock.getOverlay().open).not.toHaveBeenCalled()
   })
+})
 
-  it('runs the migration detached with the payload confirmed in the drawer', async () => {
-    const { result } = mountVmMigrate()
-
-    result.migrateVm()
-    await confirmDrawer()
-
-    expect(runPayloads).toEqual([payload])
-    expect(migrateJob.run).toHaveBeenCalledWith({ detached: true })
+describe('onConfirm', () => {
+  itRunsDetachedJobFromDrawer({
+    target: { subject: 'VM', create: createVm },
+    mount: vm => mountVmMigrate(vm),
+    job: migrateJob,
+    payload,
   })
 })

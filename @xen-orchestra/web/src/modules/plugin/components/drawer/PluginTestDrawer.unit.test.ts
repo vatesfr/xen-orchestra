@@ -5,9 +5,13 @@ import type { JsonSchema } from '@/modules/plugin/utils/json-schema.util.ts'
 import { createPlugin } from '@/test/create-plugin.ts'
 import { t } from '@/test/i18n.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
-import { itCancelsFromCancelButton, itConfirms, itOffersDrawerButtons } from '@core-test/drawer.ts'
+import {
+  itCancelsFromCancelButton,
+  itConfirms,
+  itListsMissingFields,
+  itOffersDrawerButtons,
+} from '@core-test/drawer.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
-import { submitFormForErrors } from '@core-test/submit-form.ts'
 
 const TEST_SCHEMA = {
   type: 'object',
@@ -55,9 +59,4 @@ itConfirms(
   undefined
 )
 
-it('lists the missing fields instead of confirming', async () => {
-  const wrapper = mountDrawer(createPlugin({ testable: true, testSchema: REQUIRED_TEST_SCHEMA }))
-
-  expect(await submitFormForErrors(wrapper)).toHaveLength(1)
-  expect(wrapper.emitted('confirm')).toBeUndefined()
-})
+itListsMissingFields(() => mountDrawer(createPlugin({ testable: true, testSchema: REQUIRED_TEST_SCHEMA })), 1)

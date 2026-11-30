@@ -159,7 +159,7 @@ export function itAsksToTypeToConfirm<TItem>(
   ])
 }
 
-export async function createRouterOnPage(name: string, id: string) {
+async function createRouterOnPage(name: string, id: string) {
   const router = createTestRouter()
 
   await router.push({ name, params: { id } } as RouteLocationRaw)

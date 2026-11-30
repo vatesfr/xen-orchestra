@@ -9,11 +9,10 @@ import type { FrontXoPlugin } from '@/modules/plugin/remote-resources/use-xo-plu
 import { createJobStub } from '@/test/create-job-result.ts'
 import { createPlugin } from '@/test/create-plugin.ts'
 import { createPool } from '@/test/create-pool.ts'
-import { itOpensDrawer, itRunsJobFromDrawer } from '@/test/drawer-job.ts'
+import { itOpensDrawer, itRunsDetachedJobFromDrawer } from '@/test/drawer-job.ts'
 import { mockOverlay } from '@/test/mock-overlay.ts'
 import { mockXoPluginCollection, pluginCollectionMock } from '@/test/mock-xo-plugin-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { TUNNEL_PROTOCOL } from '@vates/types'
 
 const createJob = createJobStub(useXoPrivateNetworkCreateJob)
@@ -40,8 +39,6 @@ function createSdnControllerPlugin(loaded: boolean) {
 beforeEach(() => {
   createJob.reset()
   pluginCollectionMock.plugins.value = [createSdnControllerPlugin(true)]
-
-  silenceConsoleError()
 })
 
 function mountNewPrivateNetwork() {
@@ -94,16 +91,14 @@ describe('openNewPrivateNetworkDrawer', () => {
 })
 
 describe('onConfirm', () => {
-  itRunsJobFromDrawer({
+  itRunsDetachedJobFromDrawer({
     mount: mountNewPrivateNetwork,
     job: createJob,
     payload: PAYLOAD,
-    detached: {
-      loggedFailure: {
-        wording: 'the creation is rejected',
-        message: 'Failed to create private network',
-        reason: new Error('Creation failed'),
-      },
+    loggedFailure: {
+      wording: 'the creation is rejected',
+      message: 'Failed to create private network',
+      reason: new Error('Creation failed'),
     },
   })
 })

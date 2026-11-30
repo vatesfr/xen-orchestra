@@ -8,8 +8,7 @@ import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-
 import { mountSettled } from '@/test/mount-with-props.ts'
 import { itCancelsFromCancelButton, itConfirms, itDoesNotConfirm, itTellsRequiredFields } from '@core-test/drawer.ts'
 import { dangerMessage } from '@core-test/field-messages.ts'
-import { getInputWrapper } from '@core-test/find-input-labels.ts'
-import { findSelectOptionLabels, openSelect, pickSelectOption } from '@core-test/select.ts'
+import { chooseFieldOption } from '@core-test/find-input-labels.ts'
 import { VBD_MODE } from '@vates/types'
 
 mockXoCollections('pool', 'host', 'sr', 'pbd')
@@ -32,11 +31,8 @@ function mountDrawer() {
 
 async function mountFilledDrawer() {
   const wrapper = await mountDrawer()
-  await openSelect(getInputWrapper(wrapper, t('storage-repository')))
-  // The only SR of the pool of the VM
-  await pickSelectOption(wrapper, findSelectOptionLabels(wrapper)[0])
-  await openSelect(getInputWrapper(wrapper, t('vdi')))
-  await pickSelectOption(wrapper, VDI.name_label)
+  await chooseFieldOption(wrapper, t('storage-repository'), SR.name_label, { detailed: true })
+  await chooseFieldOption(wrapper, t('vdi'), VDI.name_label)
 
   return wrapper
 }

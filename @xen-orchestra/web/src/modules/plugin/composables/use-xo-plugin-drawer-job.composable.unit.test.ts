@@ -7,7 +7,6 @@ import { itOpensDrawer, itRunsJobFromDrawer } from '@/test/drawer-job.ts'
 import { itExposesJobState } from '@/test/job-cases.ts'
 import { mockOverlay } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { silenceConsoleError } from '@/test/silence-console-error.ts'
 
 // The job the composable is given
 const job = createJobStub()
@@ -20,8 +19,6 @@ const PAYLOAD = { to: 'admin@example.org' }
 
 beforeEach(() => {
   job.reset()
-
-  silenceConsoleError()
 })
 
 function mountDrawerJob(plugin: FrontXoPlugin = createPlugin()) {

@@ -6,11 +6,10 @@ import {
 } from '@/modules/network/jobs/xo-internal-network-create.job.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
 import { createPool } from '@/test/create-pool.ts'
-import { itOpensDrawer, itRunsJobFromDrawer } from '@/test/drawer-job.ts'
+import { itOpensDrawer, itRunsDetachedJobFromDrawer } from '@/test/drawer-job.ts'
 import { itExposesJobState } from '@/test/job-cases.ts'
 import { mockOverlay } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { silenceConsoleError } from '@/test/silence-console-error.ts'
 
 const createJob = createJobStub(useXoInternalNetworkCreateJob)
 
@@ -22,8 +21,6 @@ const PAYLOAD: NewInternalNetworkPayload = { poolId: POOL.id, name: 'Internal ne
 
 beforeEach(() => {
   createJob.reset()
-
-  silenceConsoleError()
 })
 
 function mountNewInternalNetwork() {
@@ -47,16 +44,14 @@ describe('openNewInternalNetworkDrawer', () => {
 })
 
 describe('onConfirm', () => {
-  itRunsJobFromDrawer({
+  itRunsDetachedJobFromDrawer({
     mount: mountNewInternalNetwork,
     job: createJob,
     payload: PAYLOAD,
-    detached: {
-      loggedFailure: {
-        wording: 'the creation is rejected',
-        message: 'Failed to create internal network',
-        reason: new Error('Creation failed'),
-      },
+    loggedFailure: {
+      wording: 'the creation is rejected',
+      message: 'Failed to create internal network',
+      reason: new Error('Creation failed'),
     },
   })
 })

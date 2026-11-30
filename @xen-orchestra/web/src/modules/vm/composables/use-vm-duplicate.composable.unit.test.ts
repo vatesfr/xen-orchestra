@@ -4,7 +4,7 @@ import { type DuplicateVmPayload, useXoVmDuplicateJob } from '@/modules/vm/jobs/
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
 import { createVm } from '@/test/create-vm.ts'
-import { itOpensDrawer, itRunsJobFromDrawer } from '@/test/drawer-job.ts'
+import { itOpensDrawer, itRunsDetachedJobFromDrawer } from '@/test/drawer-job.ts'
 import { itExposesJobState } from '@/test/job-cases.ts'
 import { mockOverlay } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
@@ -40,11 +40,10 @@ describe('duplicateVm', () => {
 })
 
 describe('onConfirm', () => {
-  itRunsJobFromDrawer({
+  itRunsDetachedJobFromDrawer({
     target: { subject: 'VM', create: createVm },
     mount: mountVmDuplicate,
     job: createJob,
     payload: PAYLOAD,
-    detached: {},
   })
 })

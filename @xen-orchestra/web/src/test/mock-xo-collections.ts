@@ -1,39 +1,18 @@
-import type {
-  FrontXoHost,
-  useXoHostCollection as realUseXoHostCollection,
-} from '@/modules/host/remote-resources/use-xo-host-collection.ts'
-import type {
-  FrontXoNetwork,
-  useXoNetworkCollection as realUseXoNetworkCollection,
-} from '@/modules/network/remote-resources/use-xo-network-collection.ts'
+import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
+import type { FrontXoNetwork } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
 import { getEncryptedEncapsulationsByPool, isPrivateNetwork } from '@/modules/network/utils/xo-network.util.ts'
-import type {
-  FrontXoPbd,
-  useXoPbdCollection as realUseXoPbdCollection,
-} from '@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'
-import type {
-  FrontXoPif,
-  useXoPifCollection as realUseXoPifCollection,
-} from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
-import type {
-  FrontXoPool,
-  useXoPoolCollection as realUseXoPoolCollection,
-} from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import type {
-  FrontXoSr,
-  useXoSrCollection as realUseXoSrCollection,
-} from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import type { FrontXoPbd } from '@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'
+import type { FrontXoPif } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
+import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
-import type {
-  FrontXoVmTemplate,
-  useXoVmTemplateCollection as realUseXoVmTemplateCollection,
-} from '@/modules/vm/remote-resources/use-xo-vm-template-collection.ts'
+import type { FrontXoVmTemplate } from '@/modules/vm/remote-resources/use-xo-vm-template-collection.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { createCollectionMock } from '@/test/define-collection-mock.ts'
 import { findById } from '@/test/find-by-id.ts'
 import { computedGroupBy } from '@/test/group-by.ts'
 import { defineMockState } from '@/test/shared-mocks.ts'
-import { defineModuleMocks } from '@/test/spy-on-module.ts'
+import { defineModuleMock, defineModuleMocks } from '@/test/spy-on-module.ts'
 import { SDN_CONTROLLER_PRIVATE_NETWORK_UUID_KEY } from '@vates/types'
 import { computed, ref } from 'vue'
 
@@ -65,14 +44,13 @@ export const xoCollectionsMock = {
   },
 }
 
-// Mocked with `mockXoCollections(...collections)`: every mocked module picks its own export
-export const useXoPoolCollection = createCollectionMock(state, {
+const useXoPoolCollection = createCollectionMock(state, {
   singular: 'Pool',
   plural: 'Pools',
   extra: ({ pools }) => ({
     hasPoolById: (id: FrontXoPool['id']) => findById(pools.value, id) !== undefined,
   }),
-}) as unknown as typeof realUseXoPoolCollection
+})
 
 // The master of a pool is the host its `master` names, as in the real collection
 function getMasterHostByPoolId(poolId: FrontXoPool['id']) {
@@ -81,7 +59,7 @@ function getMasterHostByPoolId(poolId: FrontXoPool['id']) {
   return masterHostId === undefined ? undefined : findById(state.hosts.value, masterHostId)
 }
 
-export const useXoHostCollection = createCollectionMock(state, {
+const useXoHostCollection = createCollectionMock(state, {
   singular: 'Host',
   plural: 'Hosts',
   extra: ({ hosts, pools }) => ({
@@ -90,15 +68,15 @@ export const useXoHostCollection = createCollectionMock(state, {
     isMasterHost: (hostId: FrontXoHost['id']) => pools.value.some(pool => pool.master === hostId),
     getMasterHostByPoolId,
   }),
-}) as unknown as typeof realUseXoHostCollection
+})
 
-export const useXoSrCollection = createCollectionMock(state, {
+const useXoSrCollection = createCollectionMock(state, {
   singular: 'Sr',
   plural: 'Srs',
   extra: ({ vdiIsosBySrName }) => ({ vdiIsosBySrName }),
-}) as unknown as typeof realUseXoSrCollection
+})
 
-export const useXoNetworkCollection = createCollectionMock(state, {
+const useXoNetworkCollection = createCollectionMock(state, {
   singular: 'Network',
   plural: 'Networks',
   extra: ({ networks }) => ({
@@ -109,41 +87,66 @@ export const useXoNetworkCollection = createCollectionMock(state, {
       isPrivateNetwork
     ),
   }),
-}) as unknown as typeof realUseXoNetworkCollection
+})
 
-export const useXoPbdCollection = createCollectionMock(state, {
+const useXoPbdCollection = createCollectionMock(state, {
   singular: 'Pbd',
   plural: 'Pbds',
   extra: ({ pbds }) => ({ pbdsBySr: computedGroupBy(pbds, pbd => pbd.SR) }),
-}) as unknown as typeof realUseXoPbdCollection
+})
 
-export const useXoPifCollection = createCollectionMock(state, {
+const useXoPifCollection = createCollectionMock(state, {
   singular: 'Pif',
   plural: 'Pifs',
   extra: ({ pifs }) => ({
     pifsByHost: computedGroupBy(pifs, pif => pif.$host),
     getPifsByNetworkId: (networkId: FrontXoNetwork['id']) => pifs.value.filter(pif => pif.$network === networkId),
   }),
-}) as unknown as typeof realUseXoPifCollection
+})
 
-export const useXoVmTemplateCollection = createCollectionMock(state, {
+const useXoVmTemplateCollection = createCollectionMock(state, {
   singular: 'Template',
   plural: 'Templates',
   extra: ({ templates }) => ({
     vmsTemplatesByPool: computedGroupBy(templates, template => template.$pool),
   }),
-}) as unknown as typeof realUseXoVmTemplateCollection
+})
 
 // Replaces the modules of the given collections in every test of the file: call it at the top level of the test file
-export const mockXoCollections = defineModuleMocks(
-  {
-    host: () => import('@/modules/host/remote-resources/use-xo-host-collection.ts'),
-    network: () => import('@/modules/network/remote-resources/use-xo-network-collection.ts'),
-    pbd: () => import('@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'),
-    pif: () => import('@/modules/pif/remote-resources/use-xo-pif-collection.ts'),
-    pool: () => import('@/modules/pool/remote-resources/use-xo-pool-collection.ts'),
-    sr: () => import('@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'),
-    vmTemplate: () => import('@/modules/vm/remote-resources/use-xo-vm-template-collection.ts'),
-  },
-  () => import('@/test/mock-xo-collections.ts')
-)
+export const mockXoCollections = defineModuleMocks({
+  host: defineModuleMock(
+    () => import('@/modules/host/remote-resources/use-xo-host-collection.ts'),
+    'useXoHostCollection',
+    useXoHostCollection
+  ),
+  network: defineModuleMock(
+    () => import('@/modules/network/remote-resources/use-xo-network-collection.ts'),
+    'useXoNetworkCollection',
+    useXoNetworkCollection
+  ),
+  pbd: defineModuleMock(
+    () => import('@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'),
+    'useXoPbdCollection',
+    useXoPbdCollection
+  ),
+  pif: defineModuleMock(
+    () => import('@/modules/pif/remote-resources/use-xo-pif-collection.ts'),
+    'useXoPifCollection',
+    useXoPifCollection
+  ),
+  pool: defineModuleMock(
+    () => import('@/modules/pool/remote-resources/use-xo-pool-collection.ts'),
+    'useXoPoolCollection',
+    useXoPoolCollection
+  ),
+  sr: defineModuleMock(
+    () => import('@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'),
+    'useXoSrCollection',
+    useXoSrCollection
+  ),
+  vmTemplate: defineModuleMock(
+    () => import('@/modules/vm/remote-resources/use-xo-vm-template-collection.ts'),
+    'useXoVmTemplateCollection',
+    useXoVmTemplateCollection
+  ),
+})
