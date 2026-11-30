@@ -1,6 +1,5 @@
-import { Task } from '@vates/task'
-
 import { AbstractAggregatedXapiWriter } from './_AbstractAggregatedXapiWriter.mjs'
+import { runCleanupStep } from '../_runCleanupStep.mjs'
 
 export class AggregatedFullXapiWriter extends AbstractAggregatedXapiWriter {
   // delete replica if deleteFirst is selected
@@ -19,10 +18,10 @@ export class AggregatedFullXapiWriter extends AbstractAggregatedXapiWriter {
     await this.mainWriter.run(props)
   }
 
-  // delete replica if not using deleteFirst, unless the cleanup has been skipped (level 2 abort): the next run does it
+  // delete replica if not using deleteFirst
   async afterBackup() {
-    if (!this.props.settings.deleteFirst && Task.cleanupSignal?.aborted !== true) {
-      await this.deleteOldReplicas()
+    if (!this.props.settings.deleteFirst) {
+      await runCleanupStep('retention', () => this.deleteOldReplicas())
     }
     await Promise.all(this.writers.map(writer => writer.afterBackup()))
   }

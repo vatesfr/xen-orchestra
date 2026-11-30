@@ -902,11 +902,28 @@ describe('with the cleanup skipped', () => {
     return task.run(() => fn(task))
   }
 
-  // `count` old exported snapshots of the job, which a retention of 0 removes
+  // `count` old exported snapshots of the job, which a retention of 0 removes, plus an old snapshot of a VM without
+  // disks and a temporary snapshot left by a failed run
   const makeRetentionRunner = ({ count, onDestroy }) => {
     const destroyed = []
     const registry = {}
     const vdis = []
+    const disklessVm = {
+      $ref: 'diskless-vm',
+      other_config: {
+        [DATETIME]: '20231231T00:00:00Z',
+        [SCHEDULE_ID]: 'schedule-1',
+        [EXPORTED_SUCCESSFULLY]: 'true',
+      },
+    }
+    registry[disklessVm.$ref] = disklessVm
+    const tempSnapshot = {
+      // TEMP_SNAPSHOT_NAME of _AbstractXapi.mjs
+      name_label: 'xo-backup-temp-snapshot-name',
+      $destroy: async () => {
+        destroyed.push('temp-snapshot')
+      },
+    }
     for (let i = 0; i < count; i++) {
       const vm = { $ref: `vm-${i}`, name_label: `old-${i}`, is_control_domain: false, $snapshot_of: 'live-vm-ref' }
       const vdi = {
@@ -922,10 +939,10 @@ describe('with the cleanup skipped', () => {
       registry[vdi.$ref] = vdi
     }
     const runner = makeRunner({
-      _vm: { uuid: 'live-uuid', $snapshots: [] },
+      _vm: { uuid: 'live-uuid', $snapshots: [tempSnapshot] },
       _baseSettings: { snapshotRetention: 0 },
       _jobSnapshotVdis: vdis,
-      _disklessJobSnapshotVms: [],
+      _disklessJobSnapshotVms: [disklessVm],
       job: { mode: 'full', settings: {} },
       _xapi: {
         barrier: async () => {},
@@ -962,13 +979,17 @@ describe('with the cleanup skipped', () => {
       await runner._removeUnusedSnapshots()
     })
 
-    assert.equal(destroyed.length, 1, 'the destroy in progress is not cancelled, the others are not started')
+    assert.deepEqual(
+      destroyed,
+      ['vm-0'],
+      'the destroy in progress is not cancelled, the others, diskless and temporary snapshots included, are not started'
+    )
 
     // the next run applies the retention to what is left
     runner._xapi.VM_destroy = async ref => destroyed.push(ref)
     runner._jobSnapshotVdis = runner._jobSnapshotVdis.filter(vdi => !destroyed.includes(vdi.$VBDs[0].$VM.$ref))
     await runInTask(() => runner._removeUnusedSnapshots())
-    assert.equal(destroyed.length, 3)
+    assert.deepEqual(destroyed.sort(), ['diskless-vm', 'temp-snapshot', 'vm-0', 'vm-1', 'vm-2'])
   })
 
   it('_removeUnusedSnapshots() still removes everything when only the backup is aborted (level 1)', async () => {
@@ -979,7 +1000,7 @@ describe('with the cleanup skipped', () => {
       await runner._removeUnusedSnapshots()
     })
 
-    assert.equal(destroyed.length, 3)
+    assert.deepEqual(destroyed.sort(), ['diskless-vm', 'temp-snapshot', 'vm-0', 'vm-1', 'vm-2'])
   })
 
   const makeSnapshotDataRunner = ({ onVmDestroy } = {}) => {
@@ -1000,17 +1021,6 @@ describe('with the cleanup skipped', () => {
     })
     return { calls, runner }
   }
-
-  it('_removeSnapshotData() is skipped when the cleanup is already aborted', async () => {
-    const { calls, runner } = makeSnapshotDataRunner()
-
-    await runInTask(async task => {
-      task.abortCleanup()
-      await runner._removeSnapshotData()
-    })
-
-    assert.deepEqual(calls, { vmDestroyed: [], dataDestroyed: [] })
-  })
 
   it('_removeSnapshotData() completes once started, even if the cleanup is then skipped', async () => {
     let task
@@ -1068,19 +1078,20 @@ describe('with the cleanup skipped', () => {
 
   it('run() still restores the blocked operations and calls afterBackup() when the cleanup is skipped', async () => {
     const calls = []
-    const vmTask = new Task({ onProgress() {} })
+    const vmTask = new Task({ skipSubtasksAfterAbort: true, onProgress() {} })
     const runner = makeKeptStepsRunner({ calls, vmTask, offline: false })
 
     await vmTask.run(() => assert.rejects(runner.run(), { name: 'AbortError' })).catch(() => {})
 
     assert.ok(calls.includes('unblock'), 'the VM can be migrated again')
     assert.ok(calls.includes('afterBackup'), 'the writers release their locks')
+    assert.ok(!calls.includes('removeSnapshotData'), 'the snapshot data removal is skipped, the next run does it')
     assert.ok(!calls.includes('healthCheck'))
   })
 
   it('run() still starts again a VM shut down for an offline backup when the cleanup is skipped', async () => {
     const calls = []
-    const vmTask = new Task({ onProgress() {} })
+    const vmTask = new Task({ skipSubtasksAfterAbort: true, onProgress() {} })
     const runner = makeKeptStepsRunner({ calls, vmTask, offline: true })
 
     await vmTask.run(() => assert.rejects(runner.run(), { name: 'AbortError' })).catch(() => {})
