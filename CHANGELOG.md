@@ -1,6 +1,8 @@
 # ChangeLog
 
-## **next** (2026-11-24)
+## **6.11.0** (2026-11-30)
+
+<img id="latest" src="https://badgen.net/badge/channel/latest/yellow" alt="Channel: latest" />
 
 ### Security
 
@@ -184,9 +186,16 @@
 - xo-server 5.214.2
 - xo-server-auth-ldap 0.10.14
 
-## **6.10.0** (2026-10-29)
+## **6.10.2** (2026-11-30)
 
-<img id="latest" src="https://badgen.net/badge/channel/latest/yellow" alt="Channel: latest" />
+<img id="stable" src="https://badgen.net/badge/channel/stable/green" alt="Channel: stable" />
+
+### Security
+
+- [Auth/LDAP] Prevent signing in with an empty or null password on directories that accept unauthenticated binds (e.g. Active Directory)
+- [REST API] Add CSRF protection
+
+## **6.10.0** (2026-10-29)
 
 ### Security
 
@@ -338,8 +347,6 @@
 - @xen-orchestra/web 0.65.1
 
 ## **6.9.1** (2026-10-05)
-
-<img id="stable" src="https://badgen.net/badge/channel/stable/green" alt="Channel: stable" />
 
 ### Bug fixes
 
