@@ -1,9 +1,10 @@
 import BackupJobFormCalendarValuesCard from '@/modules/backup-job/components/form/inputs/BackupJobFormCalendarValuesCard.vue'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
+import { itEmitsOnClick } from '@core-test/emits-on-click.ts'
 import { dangerMessage } from '@core-test/field-messages.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
-import { findButtonLabels, getButton } from '@core-test/get-button.ts'
+import { findButtonLabels } from '@core-test/get-button.ts'
 import { mount } from '@vue/test-utils'
 
 const WEEK_DAY_OPTIONS = [
@@ -29,21 +30,15 @@ it('highlights the selected values', () => {
   expect(findButtonLabels(wrapper, '.schedule-cron-value-button.selected')).toEqual(['Mon', 'Wed'])
 })
 
-it('adds a value to the selection, keeping it sorted', async () => {
-  const wrapper = mountValuesCard([3])
+itEmitsOnClick(
+  'adds a value to the selection, keeping it sorted',
+  () => mountValuesCard([3]),
+  'Mon',
+  'update:modelValue',
+  [[1, 3]]
+)
 
-  await getButton(wrapper, 'Mon').trigger('click')
-
-  expect(wrapper.emitted('update:modelValue')).toEqual([[[1, 3]]])
-})
-
-it('removes a value from the selection', async () => {
-  const wrapper = mountValuesCard([1, 3])
-
-  await getButton(wrapper, 'Wed').trigger('click')
-
-  expect(wrapper.emitted('update:modelValue')).toEqual([[[1]]])
-})
+itEmitsOnClick('removes a value from the selection', () => mountValuesCard([1, 3]), 'Wed', 'update:modelValue', [[1]])
 
 it('shows no error by default', () => {
   const wrapper = mountValuesCard([])

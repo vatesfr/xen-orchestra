@@ -2,7 +2,8 @@ import V2vWizardStepActions from '@/modules/v2v/components/wizard/V2vWizardStepA
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import UiButton from '@core/components/ui/button/UiButton.vue'
-import { findButtonLabels, getButton } from '@core-test/get-button.ts'
+import { itEmitsOnClick } from '@core-test/emits-on-click.ts'
+import { findButtonLabels } from '@core-test/get-button.ts'
 import { mount } from '@vue/test-utils'
 import { h } from 'vue'
 
@@ -21,10 +22,4 @@ it('offers to go back, then the action of the step', () => {
   expect(findButtonLabels(wrapper)).toEqual([t('action:back'), NEXT_LABEL])
 })
 
-it('goes back', async () => {
-  const wrapper = mountActions()
-
-  await getButton(wrapper, t('action:back')).trigger('click')
-
-  expect(wrapper.emitted('back')).toEqual([[]])
-})
+itEmitsOnClick('goes back', mountActions, t('action:back'), 'back')

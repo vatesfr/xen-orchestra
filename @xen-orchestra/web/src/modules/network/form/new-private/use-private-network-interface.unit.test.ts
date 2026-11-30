@@ -7,10 +7,10 @@ import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-co
 import { createPif } from '@/test/create-pif.ts'
 import { createPool, OTHER_POOL_ID } from '@/test/create-pool.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
-import { mountWithSetup } from '@/test/mount-with-setup.ts'
+import { mountFormComponent } from '@/test/mount-with-setup.ts'
 import { renderSelect } from '@core-test/mount-with-select.ts'
 import { chooseSelectOption, findOptionSourceIds, findSelectOptionLabels, openSelect } from '@core-test/select.ts'
-import { h, nextTick, reactive, ref } from 'vue'
+import { h, nextTick, ref } from 'vue'
 
 mockXoCollections('pool', 'pif', 'network')
 
@@ -35,26 +35,24 @@ beforeEach(() => {
   xoCollectionsMock.pifs.value = [VLAN_PIF]
 })
 
-function createInterface(pool?: FrontXoPool['id']): PrivateNetworkInterface {
-  return reactive({ key: 'interface-1', pool, pif: undefined })
-}
-
 // The pool and the PIF of the interface are only chosen through their select, rendered here
-function mountInterface(networkInterface: PrivateNetworkInterface, excludedPoolIds = ref<FrontXoPool['id'][]>([])) {
-  return mountWithSetup(() => {
-    const { poolSelectId, pifSelectId } = usePrivateNetworkInterface(networkInterface, excludedPoolIds)
-
-    return () =>
+function mountInterface(pool?: FrontXoPool['id'], excludedPoolIds = ref<FrontXoPool['id'][]>([])) {
+  const { wrapper, data } = mountFormComponent(
+    (networkInterface: PrivateNetworkInterface) => usePrivateNetworkInterface(networkInterface, excludedPoolIds),
+    { key: 'interface-1', pool, pif: undefined },
+    ({ poolSelectId, pifSelectId }) =>
       h('div', [
         h('div', { class: 'pool' }, [renderSelect(poolSelectId)]),
         h('div', { class: 'pif' }, [renderSelect(pifSelectId)]),
       ])
-  })
+  )
+
+  return { wrapper, networkInterface: data }
 }
 
 describe('poolSelectId', () => {
   it('offers the pools the other interfaces have not taken', async () => {
-    const wrapper = mountInterface(createInterface(), ref([POOL.id]))
+    const { wrapper } = mountInterface(undefined, ref([POOL.id]))
 
     await openSelect(wrapper.get('.pool'))
 
@@ -62,8 +60,7 @@ describe('poolSelectId', () => {
   })
 
   it('sets the pool of the interface', async () => {
-    const networkInterface = createInterface()
-    const wrapper = mountInterface(networkInterface)
+    const { wrapper, networkInterface } = mountInterface()
 
     await chooseSelectOption(wrapper, OTHER_POOL.name_label, { container: wrapper.get('.pool') })
 
@@ -71,9 +68,8 @@ describe('poolSelectId', () => {
   })
 
   it('forgets the pool of the interface once another interface takes it', async () => {
-    const networkInterface = createInterface(POOL.id)
     const excludedPoolIds = ref<FrontXoPool['id'][]>([])
-    mountInterface(networkInterface, excludedPoolIds)
+    const { networkInterface } = mountInterface(POOL.id, excludedPoolIds)
 
     excludedPoolIds.value = [POOL.id]
     await nextTick()
@@ -82,9 +78,8 @@ describe('poolSelectId', () => {
   })
 
   it('keeps the pool of the interface when another interface takes another pool', async () => {
-    const networkInterface = createInterface(POOL.id)
     const excludedPoolIds = ref<FrontXoPool['id'][]>([])
-    mountInterface(networkInterface, excludedPoolIds)
+    const { networkInterface } = mountInterface(POOL.id, excludedPoolIds)
 
     excludedPoolIds.value = [OTHER_POOL_ID]
     await nextTick()
@@ -95,7 +90,7 @@ describe('poolSelectId', () => {
 
 describe('pifSelectId', () => {
   it('offers the PIFs of the pool of the interface that can carry a private network', async () => {
-    const wrapper = mountInterface(createInterface(POOL.id))
+    const { wrapper } = mountInterface(POOL.id)
 
     await openSelect(wrapper.get('.pif'))
 
@@ -103,8 +98,7 @@ describe('pifSelectId', () => {
   })
 
   it('sets the PIF of the interface by its id', async () => {
-    const networkInterface = createInterface(POOL.id)
-    const wrapper = mountInterface(networkInterface)
+    const { wrapper, networkInterface } = mountInterface(POOL.id)
 
     await chooseSelectOption(wrapper, VLAN_PIF.device, { container: wrapper.get('.pif') })
 

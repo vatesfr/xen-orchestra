@@ -15,12 +15,12 @@ import {
   V2V_VMS_INVENTORY,
   V2V_WEB_VM,
 } from '@/test/v2v-vms-fixtures.ts'
-import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
 import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
 import UiTableSelection from '@core/components/ui/table-selection/UiTableSelection.vue'
 import UiTag from '@core/components/ui/tag/UiTag.vue'
 import { formatDateTime } from '@core/utils/time.util.ts'
+import { findSelectedRowFlags } from '@core-test/find-row-marks.ts'
 import { findButtonLabels, getButton } from '@core-test/get-button.ts'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
@@ -188,7 +188,7 @@ describe('selection', () => {
     const wrapper = mountTable({ view: buildV2vVmsTableView(ROWS, undefined, id => id === V2V_DB_VM.id) })
 
     expect(findCheckboxes(wrapper).map(checkbox => checkbox.props('modelValue'))).toEqual([false, true, false, false])
-    expect(wrapper.findAllComponents(VtsRow).map(row => row.props('selected'))).toEqual([false, true, false, false])
+    expect(findSelectedRowFlags(wrapper)).toEqual([false, true, false, false])
   })
 
   it('toggles the VM checked', async () => {

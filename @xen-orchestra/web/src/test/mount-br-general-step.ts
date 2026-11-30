@@ -4,8 +4,8 @@ import {
   type BackupRepositoryGeneralFormOptions,
   useBackupRepositoryGeneralForm,
 } from '@/modules/backup-repository/form/use-backup-repository-general-form.ts'
-import { mountWithSetup } from '@/test/mount-with-setup.ts'
-import { h, reactive } from 'vue'
+import { mountFormComponent } from '@/test/mount-with-setup.ts'
+import { h } from 'vue'
 
 /** The general form data of a new backup repository, nothing filled in, with `overrides` applied. */
 export function createBrGeneralFormData(
@@ -30,16 +30,10 @@ export function mountBrGeneralStep(
   formData: Partial<BackupRepositoryGeneralFormData> = {},
   { hideEncryption = false, ...formOptions }: BackupRepositoryGeneralFormOptions & { hideEncryption?: boolean } = {}
 ) {
-  const data = reactive(createBrGeneralFormData(formData))
-
-  const wrapper = mountWithSetup(
-    () => {
-      const { bindings } = useBackupRepositoryGeneralForm(data, formOptions)
-
-      return () => h(BackupRepositoryGeneralStep, { bindings, hideEncryption })
-    },
+  return mountFormComponent(
+    data => useBackupRepositoryGeneralForm(data, formOptions),
+    createBrGeneralFormData(formData),
+    ({ bindings }) => h(BackupRepositoryGeneralStep, { bindings, hideEncryption }),
     { attachTo: document.body }
   )
-
-  return { wrapper, data }
 }

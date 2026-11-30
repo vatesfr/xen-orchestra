@@ -4,20 +4,14 @@ import { useBackupJobPlanningForm } from '@/modules/backup-job/form/use-backup-j
 import ScheduleCronEditor from '@/modules/schedule/components/ScheduleCronEditor.vue'
 import { createBackupJobPlanningFormData } from '@/test/backup-job-form-data.ts'
 import { t } from '@/test/i18n.ts'
-import { mountWithSetup } from '@/test/mount-with-setup.ts'
+import { mountFormComponent } from '@/test/mount-with-setup.ts'
 import { findComponentLabels } from '@core-test/find-input-labels.ts'
-import { h, reactive } from 'vue'
+import { h } from 'vue'
 
 function mountPlanningStep({ isMetadata = false } = {}) {
-  const data = reactive(createBackupJobPlanningFormData())
-
-  const wrapper = mountWithSetup(() => {
-    const { bindings } = useBackupJobPlanningForm(data)
-
-    return () => h(BackupJobPlanningStep, { bindings, isMetadata })
-  })
-
-  return { wrapper, data }
+  return mountFormComponent(useBackupJobPlanningForm, createBackupJobPlanningFormData(), ({ bindings }) =>
+    h(BackupJobPlanningStep, { bindings, isMetadata })
+  )
 }
 
 it('edits the schedule of the job in its timezone', () => {

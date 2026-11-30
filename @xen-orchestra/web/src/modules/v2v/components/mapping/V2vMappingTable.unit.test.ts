@@ -18,11 +18,11 @@ import { getV2vVmKindActionList } from '@/test/v2v-vm-kind-actions.ts'
 import VtsActionItems from '@core/components/menu/VtsActionItems.vue'
 import VtsActionsMenu from '@core/components/menu/VtsActionsMenu.vue'
 import VtsActionCell from '@core/components/table/cells/VtsActionCell.vue'
-import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
 import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import { findAccentedInfos, findAccentedTags } from '@core-test/find-accented-labels.ts'
 import { findCallArgs } from '@core-test/find-call-args.ts'
+import { findSelectedRowFlags } from '@core-test/find-row-marks.ts'
 import type { XoV2vVm } from '@vates/types'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
@@ -103,11 +103,7 @@ it('sums the mapping of each VM up in parts, none for a VM without', () => {
 })
 
 it('marks the row of the selected VM alone', () => {
-  expect(
-    mountTable()
-      .findAllComponents(VtsRow)
-      .map(row => row.props('selected'))
-  ).toEqual([false, true, false])
+  expect(findSelectedRowFlags(mountTable())).toEqual([false, true, false])
 })
 
 it('pages the VMs', () => {

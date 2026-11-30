@@ -15,24 +15,20 @@ import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections
 import { createBackupJobSourceFormData } from '@/test/backup-job-form-data.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoBackupLogCollection } from '@/test/mock-xo-backup-log-collection.ts'
-import { mountWithSetup } from '@/test/mount-with-setup.ts'
+import { mountFormComponent } from '@/test/mount-with-setup.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
 import { findComponentLabels } from '@core-test/find-input-labels.ts'
 import { findShownComponentNames } from '@core-test/find-shown-components.ts'
 import { type VueWrapper } from '@vue/test-utils'
-import { h, reactive } from 'vue'
+import { h } from 'vue'
 
 mockBackupJobFormCollections()
 mockXoBackupLogCollection()
 
 function mountSourceStep(formData: Partial<BackupJobSourceFormData> = {}) {
-  const data = reactive(createBackupJobSourceFormData(formData))
-
-  return mountWithSetup(() => {
-    const form = useBackupJobSourceForm(data)
-
-    return () => h(BackupJobSourceStep, { form })
-  })
+  return mountFormComponent(useBackupJobSourceForm, createBackupJobSourceFormData(formData), form =>
+    h(BackupJobSourceStep, { form })
+  ).wrapper
 }
 
 function findSelection(wrapper: VueWrapper) {

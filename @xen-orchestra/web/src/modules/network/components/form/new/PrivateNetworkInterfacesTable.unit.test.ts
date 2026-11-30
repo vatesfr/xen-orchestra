@@ -8,6 +8,7 @@ import { findTableCell, findTableColumnCells } from '@/test/find-table-cells.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { itEmitsOnClick } from '@core-test/emits-on-click.ts'
 import { findAccentedInfos } from '@core-test/find-accented-labels.ts'
 import { findRowMarks } from '@core-test/find-row-marks.ts'
 import { getUiButton } from '@core-test/get-button.ts'
@@ -91,13 +92,7 @@ describe('remove', () => {
 })
 
 describe('add', () => {
-  it('adds an interface', async () => {
-    const wrapper = mountTable()
-
-    await getUiButton(wrapper, t('new')).trigger('click')
-
-    expect(wrapper.emitted('add')).toHaveLength(1)
-  })
+  itEmitsOnClick('adds an interface', () => mountTable(), t('new'), 'add')
 
   it('lets an interface be added while some pools are left', () => {
     const wrapper = mountTable()

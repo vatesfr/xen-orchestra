@@ -11,9 +11,9 @@ import { createBackupJobTransferFormData } from '@/test/backup-job-form-data.ts'
 import { findTitles } from '@/test/find-titles.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
-import { mountWithSetup } from '@/test/mount-with-setup.ts'
+import { mountFormComponent } from '@/test/mount-with-setup.ts'
 import { findComponentLabels } from '@core-test/find-input-labels.ts'
-import { h, reactive, ref } from 'vue'
+import { h, ref } from 'vue'
 
 mockXoVmCollection()
 
@@ -21,13 +21,11 @@ function mountTransferStep(
   formData: Partial<BackupJobTransferFormData> = {},
   { isIncremental = true, isMirror = false } = {}
 ) {
-  const data = reactive(createBackupJobTransferFormData(formData))
-
-  return mountWithSetup(() => {
-    const { bindings } = useBackupJobTransferForm(data, ref(isIncremental), ref(isMirror))
-
-    return () => h(BackupJobTransferStep, { bindings, isIncremental, isMirror })
-  })
+  return mountFormComponent(
+    data => useBackupJobTransferForm(data, ref(isIncremental), ref(isMirror)),
+    createBackupJobTransferFormData(formData),
+    ({ bindings }) => h(BackupJobTransferStep, { bindings, isIncremental, isMirror })
+  ).wrapper
 }
 
 it('shows the general information, the incremental specifics and the snapshot of an incremental backup', () => {

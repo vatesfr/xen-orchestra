@@ -7,9 +7,10 @@ import { t } from '@/test/i18n.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiInput from '@core/components/ui/input/UiInput.vue'
+import { itEmitsOnClick } from '@core-test/emits-on-click.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
 import { findInputLabels } from '@core-test/find-input-labels.ts'
-import { getButton, getUiButton } from '@core-test/get-button.ts'
+import { getUiButton } from '@core-test/get-button.ts'
 import { submitForm } from '@core-test/submit-form.ts'
 import { flushPromises, mount } from '@vue/test-utils'
 import { reactive } from 'vue'
@@ -101,13 +102,7 @@ it('submits the form', async () => {
   expect(wrapper.emitted('submit')).toHaveLength(1)
 })
 
-it('cancels', async () => {
-  const wrapper = mountConnectionForm()
-
-  await getButton(wrapper, t('cancel')).trigger('click')
-
-  expect(wrapper.emitted('cancel')).toHaveLength(1)
-})
+itEmitsOnClick('cancels', () => mountConnectionForm(), t('cancel'), 'cancel')
 
 it('cannot connect while the prerequisites are not met', () => {
   expect(getConnectButton(mountConnectionForm({ canConnect: false })).props('disabled')).toBe(true)

@@ -1,5 +1,5 @@
 import { useMenuPopup } from '@core/composables/menu-popup.composable.ts'
-import { press } from '@core-test/keyboard.ts'
+import { pressEscape } from '@core-test/keyboard.ts'
 import { mountWithSetupResult } from '@core-test/mount-with-setup.ts'
 import { registerModal } from '@core-test/register-modal.ts'
 import { h, nextTick, ref, useTemplateRef } from 'vue'
@@ -51,8 +51,7 @@ describe('useMenuPopup', () => {
   it('closes on Escape and gives the focus back to its anchor', async () => {
     const { wrapper, onClosed, isOpen } = await mountOpenPopup()
 
-    const event = press('Escape', { target: window })
-    await nextTick()
+    const event = await pressEscape()
 
     expect(isOpen.value).toBe(false)
     expect(event.defaultPrevented).toBe(true)
@@ -63,8 +62,7 @@ describe('useMenuPopup', () => {
   it('leaves Escape to its open submenu', async () => {
     const { isOpen } = await mountOpenPopup({ hasOpenSubmenu: true })
 
-    press('Escape', { target: window })
-    await nextTick()
+    await pressEscape()
 
     expect(isOpen.value).toBe(true)
   })
@@ -74,8 +72,7 @@ describe('useMenuPopup', () => {
 
     registerModal()
 
-    const event = press('Escape', { target: window })
-    await nextTick()
+    const event = await pressEscape()
 
     expect(isOpen.value).toBe(true)
     expect(event.defaultPrevented).toBe(false)

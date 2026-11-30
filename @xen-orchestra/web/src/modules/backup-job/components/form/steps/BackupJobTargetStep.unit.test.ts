@@ -11,21 +11,19 @@ import {
 import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
 import { createBackupJobTargetFormData } from '@/test/backup-job-form-data.ts'
 import { t } from '@/test/i18n.ts'
-import { mountWithSetup } from '@/test/mount-with-setup.ts'
+import { mountFormComponent } from '@/test/mount-with-setup.ts'
 import { findShownComponentNames } from '@core-test/find-shown-components.ts'
 import { type VueWrapper } from '@vue/test-utils'
-import { h, reactive, ref } from 'vue'
+import { h, ref } from 'vue'
 
 mockBackupJobFormCollections()
 
 function mountTargetStep(dataSource: BackupJobDataSource, storageTargets: BackupJobStorageTarget[] = []) {
-  const data = reactive(createBackupJobTargetFormData({ storageTargets }))
-
-  return mountWithSetup(() => {
-    const form = useBackupJobTargetForm(data, ref(dataSource), ref(undefined), ref(undefined))
-
-    return () => h(BackupJobTargetStep, { form })
-  })
+  return mountFormComponent(
+    data => useBackupJobTargetForm(data, ref(dataSource), ref(undefined), ref(undefined)),
+    createBackupJobTargetFormData({ storageTargets }),
+    form => h(BackupJobTargetStep, { form })
+  ).wrapper
 }
 
 function findSections(wrapper: VueWrapper) {

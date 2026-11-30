@@ -4,15 +4,17 @@ import { IK_CLOSE_MENU, IK_MOBILE_MENU } from '@core/utils/injection-keys.util.t
 import { createGlobalTestConfig } from '@core-test/create-global-test-config.ts'
 import { clickButton, getButton } from '@core-test/get-button.ts'
 import { t } from '@core-test/i18n.ts'
-import { press } from '@core-test/keyboard.ts'
+import { pressEscape } from '@core-test/keyboard.ts'
 import { findMobileMenuPanel, findMobileMenuTitle } from '@core-test/mobile-menu.ts'
 import { registerModal } from '@core-test/register-modal.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { createTextVNode, defineComponent, h, inject, nextTick } from 'vue'
+import { createTextVNode, defineComponent, h, inject } from 'vue'
 
 const CLOSE = t('action:close')
 
 const GO_BACK = t('action:go-back')
+
+const CLOSED_TRIGGER = { hasPopup: 'dialog', isExpanded: 'false', controls: undefined, isOpen: 'false' }
 
 // What the items of a menu do with it: open a submenu in place, or close it after their action
 const MenuItems = defineComponent({
@@ -54,7 +56,11 @@ function mountMenu({ sectionTitle }: { sectionTitle?: string } = {}) {
     props: { title: 'Menu', sectionTitle },
     global: createGlobalTestConfig(),
     slots: {
-      trigger: ({ open, bindings }) => [h('button', { ...bindings, onClick: open }, 'Open'), h(CloseFromTrigger)],
+      trigger: ({ open, isOpen, bindings }) => [
+        h('button', { ...bindings, onClick: open }, 'Open'),
+        h('span', { class: 'is-open' }, String(isOpen)),
+        h(CloseFromTrigger),
+      ],
       default: () => h(MenuItems),
     },
   })
@@ -72,30 +78,26 @@ function findContent(wrapper: VueWrapper) {
   return findMobileMenuPanel(wrapper).get('.menu-level').text()
 }
 
-function findTriggerBindings(wrapper: VueWrapper) {
+// The bindings of the trigger, and the `isOpen` it is given
+function findTriggerState(wrapper: VueWrapper) {
   const {
     'aria-haspopup': hasPopup,
     'aria-expanded': isExpanded,
     'aria-controls': controls,
   } = getButton(wrapper, 'Open').attributes()
 
-  return { hasPopup, isExpanded, controls }
+  return { hasPopup, isExpanded, controls, isOpen: wrapper.get('.is-open').text() }
 }
 
 async function openSubmenu(wrapper: VueWrapper) {
   await clickButton(findMobileMenuPanel(wrapper), 'Open submenu')
 }
 
-async function pressEscape(target: EventTarget = window) {
-  press('Escape', { target })
-  await nextTick()
-}
-
 it('stays closed until its trigger opens it', () => {
   const wrapper = mountMenu()
 
   expect(findMobileMenuPanel(wrapper).exists()).toBe(false)
-  expect(findTriggerBindings(wrapper)).toEqual({ hasPopup: 'dialog', isExpanded: 'false', controls: undefined })
+  expect(findTriggerState(wrapper)).toEqual(CLOSED_TRIGGER)
 })
 
 it('opens as a modal dialog named after its title, which its trigger controls', async () => {
@@ -106,10 +108,11 @@ it('opens as a modal dialog named after its title, which its trigger controls', 
   expect(panel.attributes('aria-modal')).toBe('true')
   expect(findMobileMenuTitle(wrapper)).toBe('Menu')
   expect(findContent(wrapper)).toBe('Level 1')
-  expect(findTriggerBindings(wrapper)).toEqual({
+  expect(findTriggerState(wrapper)).toEqual({
     hasPopup: 'dialog',
     isExpanded: 'true',
     controls: panel.attributes('id'),
+    isOpen: 'true',
   })
 })
 
@@ -202,6 +205,7 @@ it('closes once an item has run its action, and tells it', async () => {
   await clickButton(findMobileMenuPanel(wrapper), 'Act')
 
   expect(findMobileMenuPanel(wrapper).exists()).toBe(false)
+  expect(findTriggerState(wrapper)).toEqual(CLOSED_TRIGGER)
   expect(wrapper.emitted('action')).toHaveLength(1)
 })
 

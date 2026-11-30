@@ -2,8 +2,9 @@ import V2vValueOrigin from '@/modules/v2v/components/mapping/V2vValueOrigin.vue'
 import type { V2vTargetOrigin } from '@/modules/v2v/types/v2v-mapping.type.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { itEmitsOnClick } from '@core-test/emits-on-click.ts'
 import { findAccentedTags } from '@core-test/find-accented-labels.ts'
-import { findButton, getButton } from '@core-test/get-button.ts'
+import { findButton } from '@core-test/get-button.ts'
 import { mount } from '@vue/test-utils'
 
 function mountOrigin(origin: V2vTargetOrigin, { readonly = false } = {}) {
@@ -21,13 +22,7 @@ it('offers no reset of a default value', () => {
   expect(findButton(mountOrigin('default'), t('action:reset-to-default'))).toBeUndefined()
 })
 
-it('resets an overridden value', async () => {
-  const wrapper = mountOrigin('overridden')
-
-  await getButton(wrapper, t('action:reset-to-default')).trigger('click')
-
-  expect(wrapper.emitted('reset')).toEqual([[]])
-})
+itEmitsOnClick('resets an overridden value', () => mountOrigin('overridden'), t('action:reset-to-default'), 'reset')
 
 it('offers no reset of a read-only overridden value', () => {
   expect(findButton(mountOrigin('overridden', { readonly: true }), t('action:reset-to-default'))).toBeUndefined()
