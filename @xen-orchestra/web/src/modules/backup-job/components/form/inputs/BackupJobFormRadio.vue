@@ -9,7 +9,7 @@
       <UiLabel accent="neutral" required>{{ label }}</UiLabel>
     </template>
     <div v-for="option of options" :key="option.value" class="option">
-      <UiRadioButton v-model="model" accent="brand" :value="option.value">
+      <UiRadioButton v-model="model" class="radio-button" accent="brand" :value="option.value">
         {{ option.label }}
       </UiRadioButton>
       <UiInfo v-if="option.description" accent="info" wrap>{{ option.description }}</UiInfo>
@@ -45,6 +45,15 @@ const uiStore = useUiStore()
 
 <style lang="postcss" scoped>
 .backup-job-form-radio {
+  :deep(.group.gap--wide) {
+    flex-wrap: wrap;
+    row-gap: 0.8rem;
+  }
+
+  .radio-button {
+    white-space: nowrap;
+  }
+
   .option {
     display: flex;
     flex-direction: column;

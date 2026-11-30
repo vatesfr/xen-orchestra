@@ -9,7 +9,7 @@
 
     <div class="messages">
       <UiInfo accent="info" wrap>{{ t('value-by-default', { value: 1 }) }}</UiInfo>
-      <div class="ephemeral typo-body-regular-small">
+      <div class="ephemeral typo-body-regular">
         <span>{{ t('ephemeral-snapshot-mode:title') }}</span>
         <ul>
           <li>{{ t('ephemeral-snapshot-mode:incremental') }}</li>
@@ -66,7 +66,6 @@ const hasError = computed(() => errorMessage.value !== undefined)
 
   .ephemeral {
     padding-inline-start: 2.4rem;
-    color: var(--color-neutral-txt-secondary);
 
     ul {
       padding-inline-start: 2rem;
