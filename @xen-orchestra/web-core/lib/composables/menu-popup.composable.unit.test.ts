@@ -1,7 +1,7 @@
 import { useMenuPopup } from '@core/composables/menu-popup.composable.ts'
-import { useOverlayStore } from '@core/packages/overlay/use-overlay-store.ts'
 import { press } from '@core-test/keyboard.ts'
 import { mountWithSetupResult } from '@core-test/mount-with-setup.ts'
+import { registerModal } from '@core-test/register-modal.ts'
 import { h, nextTick, ref, useTemplateRef } from 'vue'
 
 type PopupOptions = Partial<Pick<Parameters<typeof useMenuPopup>[1], 'closesOnClickOutside' | 'hasOpenSubmenu'>>
@@ -39,18 +39,6 @@ async function mountOpenPopup(options: PopupOptions = {}) {
   await nextTick()
 
   return { wrapper, onClosed, isOpen, popup }
-}
-
-function registerModal() {
-  useOverlayStore().register({
-    key: Symbol('modal'),
-    component: { render: () => null },
-    props: {},
-    status: 'idle',
-    lastTrigger: undefined,
-    returnFocusTarget: null,
-    abort: () => {},
-  })
 }
 
 describe('useMenuPopup', () => {
