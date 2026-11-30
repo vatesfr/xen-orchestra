@@ -271,7 +271,7 @@ export async function ensureSchemasExistsWithoutConflict(dbClient, poolUuid, pre
   }
   const shortId = generateHash(poolUuid)
   let result = {}
-  dbClient.query(`BEGIN TRANSACTION;`)
+  await dbClient.query(`BEGIN TRANSACTION;`)
   function createPrefixedSchemas(suffix) {
     return Object.fromEntries(Object.entries(prefixes).map(([type, p]) => [type, p + '_' + suffix]))
   }
