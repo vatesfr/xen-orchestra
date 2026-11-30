@@ -1,4 +1,4 @@
-<!-- v8 -->
+<!-- v7 -->
 <template>
   <label :class="variant" class="ui-radio-button typo-body-regular">
     <span class="radio">

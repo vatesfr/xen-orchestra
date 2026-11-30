@@ -1,4 +1,4 @@
-<!-- v10 -->
+<!-- v9 -->
 <template>
   <div class="ui-checkbox">
     <label :class="[classNames, { 'has-label': slots.default }]" class="checkbox-label" v-bind="wrapperAttrs">
