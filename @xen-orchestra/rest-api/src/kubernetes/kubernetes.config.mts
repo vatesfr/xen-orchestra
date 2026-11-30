@@ -4,18 +4,19 @@ import { RestApi } from '../rest-api/rest-api.mjs'
 
 const log = createLogger('xo:rest-api:kubernetes-config')
 
-const DEV_URL = 'http://10.30.138.1:30080/'
-
 /**
  * Returns the normalized kubernetes proxy CAPI URL.
  *
- * TODO: replace with dynamic URL stored in REDIS.
+ * TODO: replace with dynamic URL stored in REDIS ?
  */
 export async function getCAPIUrl(restApi: RestApi): Promise<string> {
-  let CAPIUrl = DEV_URL
-
   const configCAPIUrl = restApi.xoApp.config.getOptional<string>('rest-api.kubernetesProxyUrl')
-  if (configCAPIUrl !== undefined) CAPIUrl = configCAPIUrl
+
+  if (configCAPIUrl === undefined || configCAPIUrl.trim() === '') {
+    throw new ApiError('Missing kubernetes proxy URL (rest-api.kubernetesProxyUrl) in config file', 503)
+  }
+
+  const CAPIUrl = configCAPIUrl.trim()
 
   let url: URL
   try {
@@ -31,4 +32,14 @@ export async function getCAPIUrl(restApi: RestApi): Promise<string> {
   }
 
   return url.href.replace(/\/+$/, '')
+}
+
+export function getCAPIApiKey(restApi: RestApi): string {
+  const apiKey = restApi.xoApp.config.getOptional<string>('rest-api.kubernetesProxyKey')
+
+  if (apiKey === undefined || apiKey.trim() === '') {
+    throw new ApiError('Missing kubernetes proxy key (rest-api.kubernetesProxyKey) in config file', 503)
+  }
+
+  return apiKey.trim()
 }

@@ -1,6 +1,6 @@
 import { createLogger } from '@xen-orchestra/log'
 import { RestApi } from '../rest-api/rest-api.mjs'
-import { getCAPIUrl } from './kubernetes.config.mjs'
+import { getCAPIApiKey, getCAPIUrl } from './kubernetes.config.mjs'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { type Request as ExRequest, type Response as ExResponse } from 'express'
@@ -15,7 +15,7 @@ const CAPI_SPEC_PATH = 'swagger/openapi.json'
 
 const DEFAULT_TIMEOUT = 10e3
 
-const RELAYED_CAPI_STATUSES = new Set<number>([400, 401, 403, 404, 409, 422])
+const RELAYED_CAPI_STATUSES = new Set<number>([400, 404, 409, 422])
 
 function isRelayableStatus(status: number): status is HttpStatusCodeLiteral {
   return RELAYED_CAPI_STATUSES.has(status)
@@ -172,9 +172,14 @@ export class KubernetesService {
    */
   async #getResponse(CAPIUrl: string, reqOpts: NonNullable<Parameters<XoApp['httpRequest']>[1]>): Promise<Response> {
     const timeout = this.#restApi.xoApp.config.getOptionalDuration('rest-api.kubernetesProxyTimeout') ?? DEFAULT_TIMEOUT
+    const apiKey = getCAPIApiKey(this.#restApi)
 
     try {
-      return await this.#restApi.xoApp.httpRequest(CAPIUrl, { headersTimeout: timeout, ...reqOpts })
+      return await this.#restApi.xoApp.httpRequest(CAPIUrl, {
+        headersTimeout: timeout,
+        ...reqOpts,
+        headers: { ...reqOpts.headers, 'API-Key': apiKey },
+      })
     } catch (error) {
       if (error != null && typeof error === 'object' && 'response' in error) {
         return (error as { response: Response }).response
