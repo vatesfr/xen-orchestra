@@ -473,11 +473,13 @@ export class VifController extends XapiXoController<XoVif> {
    * XAPI cannot modify a MAC address: the VIF is destroyed and recreated with the same settings,
    * which briefly cuts the VM connection on this interface.
    *
-   * Required privilege:
+   * Required privileges:
    * - resource: vif, action: change-mac
+   * - resource: network, action: allow-vif (on the VIF's network)
    *
    * Note: The recreated VIF has a new ID. The new ID is returned in the response.
    * If the change fails, the VIF is restored with its original MAC address, under a new ID.
+   * If its IP addresses cannot be booked in the IP pools, the change still succeeds and the error is logged.
    *
    * @example id "f07ab729-c0e8-721c-45ec-f11276377030"
    * @example body { "MAC": "aa:bb:cc:dd:ee:ff" }
@@ -486,7 +488,17 @@ export class VifController extends XapiXoController<XoVif> {
   @Example(vifId)
   @Extension('x-mcp-exposure', 'confirm')
   @Post('{id}/actions/change_mac')
-  @Middlewares([json(), acl({ resource: 'vif', action: 'change-mac', objectId: 'params.id' })])
+  @Middlewares([
+    json(),
+    acl([
+      { resource: 'vif', action: 'change-mac', objectId: 'params.id' },
+      {
+        resource: 'network',
+        action: 'allow-vif',
+        objectId: ({ req, restApi }) => restApi.getObject<XoVif>(req.params.id as XoVif['id'], 'VIF').$network,
+      },
+    ]),
+  ])
   @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
   @Response(200, 'Ok')
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)

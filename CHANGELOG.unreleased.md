@@ -9,7 +9,7 @@
 
 > Users must be able to say: "Nice enhancement, I'm eager to test it"
 
-- [REST API] `PATCH /rest/v0/vifs/{id}` can now move a VIF to another network with `networkId` (requires the new `allow-vif` privilege on the target network), and `POST /rest/v0/vifs/{id}/actions/change_mac` changes the MAC address of a VIF (PR [#10743](https://github.com/vatesfr/xen-orchestra/pull/10743))
+- [REST API] `PATCH /rest/v0/vifs/{id}` can now move a VIF to another network with `networkId` (requires the new `allow-vif` privilege on the target network), and `POST /rest/v0/vifs/{id}/actions/change_mac` changes the MAC address of a VIF (requires `allow-vif` on the VIF's network) (PR [#10743](https://github.com/vatesfr/xen-orchestra/pull/10743))
 
 ### Bug fixes
 
@@ -30,5 +30,8 @@
 > Keep this list alphabetically ordered to avoid merge conflicts
 
 <!--packages-start-->
+
+- @xen-orchestra/acl minor
+- @xen-orchestra/rest-api minor
 
 <!--packages-end-->
