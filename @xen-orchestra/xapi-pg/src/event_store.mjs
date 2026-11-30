@@ -7,6 +7,31 @@ function groupByEntries(obj, keySelector) {
   return Object.entries(Object.groupBy(obj, keySelector))
 }
 
+function coalesceAddModEvents(events) {
+  const coalescedEvents = []
+  const addIndexesByClassAndRef = new Map()
+
+  for (const event of events) {
+    let addIndexesByRef = addIndexesByClassAndRef.get(event.class)
+    const addIndex = addIndexesByRef?.get(event.ref)
+    if (event.operation === 'add') {
+      coalescedEvents.push({ ...event })
+      if (addIndexesByRef === undefined) {
+        addIndexesByRef = new Map()
+        addIndexesByClassAndRef.set(event.class, addIndexesByRef)
+      }
+      addIndexesByRef.set(event.ref, coalescedEvents.length - 1)
+    } else if (event.operation === 'mod' && addIndex !== undefined) {
+      coalescedEvents[addIndex] = { ...coalescedEvents[addIndex], snapshot: event.snapshot }
+    } else {
+      coalescedEvents.push({ ...event })
+      if (event.operation === 'del') addIndexesByRef?.delete(event.ref)
+    }
+  }
+
+  return coalescedEvents
+}
+
 export class EventStore {
   /** @type {{[name:string]: XapiDBClass}} */
   classesDict
@@ -51,7 +76,7 @@ export class EventStore {
     const refStore = this.refStore
     const currentToken = eventBatch.token
     // some classes are ignored because of API filtering
-    const events = eventBatch.events.filter(event => event.class in this.classesDict)
+    const events = coalesceAddModEvents(eventBatch.events.filter(event => event.class in this.classesDict))
     const survivingEvents = events.filter(e => e.operation === 'add' || e.operation === 'mod')
     const newrefs2Uuid = survivingEvents.map(e => [e.ref, e.snapshot.uuid])
     const survivingEventsByClass = Object.groupBy(survivingEvents, e => e.class)

@@ -136,6 +136,46 @@ suite('EventStore tests', function () {
     assert.strictEqual(history[0].last_operation, 'add')
   })
 
+  test('ingestEvents coalesces modifications after an add in the same batch', async function () {
+    const eventBatch = {
+      token: 'token-add-mod',
+      events: [
+        vmEvent({
+          id: '1',
+          ref: 'OpaqueRef:vm-add-mod',
+          operation: 'add',
+          snapshot: { uuid: 'uuid-vm-add-mod', name_label: 'Initial VM', power_state: 'Halted' },
+        }),
+        vmEvent({
+          id: '2',
+          ref: 'OpaqueRef:vm-add-mod',
+          operation: 'mod',
+          snapshot: { uuid: 'uuid-vm-add-mod', name_label: 'Updated VM', power_state: 'Running' },
+        }),
+        vmEvent({
+          id: '3',
+          ref: 'OpaqueRef:vm-add-mod',
+          operation: 'mod',
+          snapshot: { uuid: 'uuid-vm-add-mod', name_label: 'Latest VM', power_state: 'Running' },
+        }),
+      ],
+      valid_ref_counts: { VM: 1 },
+    }
+
+    await ingest(eventBatch.token, eventBatch.events, eventBatch.valid_ref_counts, 'session1')
+
+    const records = (await dbClient.query(`SELECT * FROM ${xapiDbClasses.VM.getTableNameEsc()}`)).rows
+    assert.strictEqual(records.length, 1)
+    assert.strictEqual(records[0].uuid, 'uuid-vm-add-mod')
+    assert.strictEqual(records[0].name_label, 'Latest VM')
+    assert.strictEqual(records[0].power_state, 'Running')
+
+    const history = (await dbClient.query(`SELECT * FROM ${historyTableName} WHERE class = 'VM'`)).rows
+    assert.strictEqual(history.length, 1)
+    assert.strictEqual(history[0].uuid, 'uuid-vm-add-mod')
+    assert.strictEqual(history[0].last_operation, 'add')
+  })
+
   test('ingestEvents can modify an existing record', async function () {
     // First add
     await ingest(
