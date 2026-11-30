@@ -15,6 +15,24 @@ suite('sql.mjs integration tests', async function () {
     )
     assert.strictEqual(result.rows.length, 1)
   }
+  async function renameSchemasToCollisionSuffix(poolUuid) {
+    const prefixes = {
+      tableSchema: 'test_xapi',
+      viewSchema: 'test_xapi_view',
+      eventSchema: 'test_xapi_events',
+    }
+    const schemas = await ensureSchemasExistsWithoutConflict(database.dbClient, poolUuid, prefixes)
+    assert.match(schemas.tableSchema, /^test_xapi_f/)
+
+    const suffixedSchemas = {}
+    for (const [type, schema] of Object.entries(schemas)) {
+      suffixedSchemas[type] = `${schema}_2`
+      await database.dbClient.query(
+        `ALTER SCHEMA ${escapeIdentifier(schema)} RENAME TO ${escapeIdentifier(suffixedSchemas[type])}`
+      )
+    }
+    return { prefixes, schemas, suffixedSchemas }
+  }
   suite('ensureSchemasExistsWithoutConflict', function () {
     test('creates multiple schemas successfully', async function () {
       const prefixes = {
@@ -51,6 +69,30 @@ suite('sql.mjs integration tests', async function () {
       const result = await database.dbClient.query(
         'SELECT 1 FROM information_schema.tables WHERE table_schema = $1 AND table_name = $2',
         [recreated.tableSchema, 'existing_table']
+      )
+      assert.strictEqual(result.rows.length, 0)
+    })
+
+    test('reuses schemas with collision suffixes when schema prefixes overlap', async function () {
+      const { prefixes, suffixedSchemas } = await renameSchemasToCollisionSuffix('pool-56')
+
+      const existing = await ensureSchemasExistsWithoutConflict(database.dbClient, 'pool-56', prefixes)
+
+      assert.deepStrictEqual(existing, suffixedSchemas)
+    })
+
+    test('force drops the correct collision-suffixed table schema when prefixes overlap', async function () {
+      const { prefixes, schemas, suffixedSchemas } = await renameSchemasToCollisionSuffix('pool-56')
+      await database.dbClient.query(
+        `CREATE TABLE ${escapeIdentifier(suffixedSchemas.tableSchema)}.existing_table (id integer)`
+      )
+
+      const recreated = await ensureSchemasExistsWithoutConflict(database.dbClient, 'pool-56', prefixes, true)
+
+      assert.deepStrictEqual(recreated, schemas)
+      const result = await database.dbClient.query(
+        'SELECT 1 FROM information_schema.tables WHERE table_schema = $1 AND table_name = $2',
+        [suffixedSchemas.tableSchema, 'existing_table']
       )
       assert.strictEqual(result.rows.length, 0)
     })

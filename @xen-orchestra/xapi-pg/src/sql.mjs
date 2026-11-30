@@ -285,7 +285,12 @@ export async function ensureSchemasExistsWithoutConflict(dbClient, poolUuid, pre
     const schemasByComment = Object.groupBy(schemas, s => s.comment)
     if (schemasByComment[poolUuid]) {
       for (const [type, prefix] of Object.entries(prefixes)) {
-        const found = schemasByComment[poolUuid].find(s => s.nspname.startsWith(prefix))
+        const baseName = `${prefix}_${shortId}`
+        const found = schemasByComment[poolUuid].find(s => {
+          if (s.nspname === baseName) return true
+          if (!s.nspname.startsWith(`${baseName}_`)) return false
+          return /^_(?:[2-9]|[1-9]\d)$/.test(s.nspname.slice(baseName.length))
+        })
         if (found) {
           result[type] = found.nspname
         }
