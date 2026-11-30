@@ -28,7 +28,15 @@ async function fillMetadataJob(form: Form) {
 
 describe('steps', () => {
   it('goes through the source, the transfer, the target, the planning and the review', () => {
-    expect(mountForm().steps).toEqual(['source', 'transfer', 'target', 'planning', 'review'])
+    const form = mountForm()
+
+    expect(form.steps).toEqual([
+      { label: form.t('source') },
+      { label: form.t('transfer') },
+      { label: form.t('target') },
+      { label: form.t('planning') },
+      { label: form.t('review-and-confirm') },
+    ])
   })
 
   it('has no transfer for a metadata backup', async () => {
@@ -36,7 +44,8 @@ describe('steps', () => {
 
     await selectMetadata(form)
 
-    expect(form.steps).toEqual(['source', 'target', 'planning', 'review'])
+    expect(form.steps.map(step => step.label)).not.toContain(form.t('transfer'))
+    expect(form.steps).toHaveLength(4)
   })
 
   it('keeps the transfer of a mirror backup', async () => {
@@ -45,61 +54,68 @@ describe('steps', () => {
     form.source.formData.dataSource = 'mirror'
     await flushPromises()
 
-    expect(form.steps).toEqual(['source', 'transfer', 'target', 'planning', 'review'])
+    expect(form.steps.map(step => step.label)).toContain(form.t('transfer'))
   })
 })
 
-describe('stepLabels', () => {
-  it('labels every step', () => {
+describe('navigation', () => {
+  it('starts on the source', () => {
     const form = mountForm()
 
-    expect(form.stepLabels).toEqual({
-      source: form.t('source'),
-      transfer: form.t('transfer'),
-      target: form.t('target'),
-      planning: form.t('planning'),
-      review: form.t('review-and-confirm'),
-    })
-  })
-})
-
-describe('getInvalidSteps', () => {
-  it('is empty when every step is valid', async () => {
-    const form = mountForm()
-    await fillMetadataJob(form)
-
-    expect(await form.getInvalidSteps()).toEqual([])
+    expect(form.currentStep).toBe('source')
+    expect(form.currentStepIndex).toBe(0)
   })
 
-  it('lists the invalid steps in the order of the steps', async () => {
+  it('stays on the current step while it is invalid', async () => {
     const form = mountForm()
     await selectMetadata(form)
 
-    expect(await form.getInvalidSteps()).toEqual(['source', 'target'])
+    await form.next()
+
+    expect(form.currentStep).toBe('source')
   })
 
-  it('does not list the review', async () => {
-    const form = mountForm()
-
-    expect(await form.getInvalidSteps()).not.toContain('review')
-  })
-
-  it('does not validate the transfer of a metadata backup', async () => {
+  it('goes to the next step once the current one is valid', async () => {
     const form = mountForm()
     await fillMetadataJob(form)
-    form.transfer.formData.concurrency = undefined
 
-    expect(await form.getInvalidSteps()).toEqual([])
+    await form.next()
+
+    expect(form.currentStep).toBe('target')
   })
-})
 
-describe('validateStep', () => {
-  it('tells whether the given step is valid', async () => {
+  it('does not go past the review', async () => {
     const form = mountForm()
-    await selectMetadata(form)
+    form.goToStep('review')
 
-    expect(await form.validateStep('source')).toBe(false)
-    expect(await form.validateStep('planning')).toBe(true)
+    await form.next()
+
+    expect(form.currentStep).toBe('review')
+  })
+
+  it('goes to the given step', () => {
+    const form = mountForm()
+
+    form.goToStep('planning')
+
+    expect(form.currentStep).toBe('planning')
+  })
+
+  it('goes back to the previous step', () => {
+    const form = mountForm()
+    form.goToStep('target')
+
+    form.back()
+
+    expect(form.currentStep).toBe('transfer')
+  })
+
+  it('does not go back before the source', () => {
+    const form = mountForm()
+
+    form.back()
+
+    expect(form.currentStep).toBe('source')
   })
 })
 
@@ -117,6 +133,14 @@ describe('validateAndBuildPayload', () => {
     await fillMetadataJob(form)
 
     expect(await form.validateAndBuildPayload()).toMatchObject({ type: 'metadataBackup', name: 'Metadata backup' })
+  })
+
+  it('does not validate the transfer of a metadata backup', async () => {
+    const form = mountForm()
+    await fillMetadataJob(form)
+    form.transfer.formData.concurrency = undefined
+
+    expect(await form.validateAndBuildPayload()).toBeDefined()
   })
 
   it('keys the schedule by default', async () => {
@@ -153,5 +177,22 @@ describe('isEditing', () => {
 
     expect(form.source.bindings.dataSource.disabled).toBe(true)
     expect(form.source.bindings.mode.disabled).toBe(true)
+  })
+
+  it('keeps no saved data by default', () => {
+    expect(mountForm().savedFormDataSet).toBeUndefined()
+  })
+
+  it('keeps the saved data unchanged while the form is edited', async () => {
+    const form = mountForm({ isEditing: true })
+
+    expect(form.savedFormDataSet?.source.name).toBe('')
+
+    form.source.formData.name = 'Daily backup'
+    form.target.healthCheck.formData.healthCheckVmTags.push('prod')
+    await flushPromises()
+
+    expect(form.savedFormDataSet?.source.name).toBe('')
+    expect(form.savedFormDataSet?.target.healthCheck.healthCheckVmTags).toEqual([])
   })
 })
