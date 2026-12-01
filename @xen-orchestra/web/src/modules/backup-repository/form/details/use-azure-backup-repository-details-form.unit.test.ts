@@ -1,5 +1,10 @@
 import { useAzureBackupRepositoryDetailsForm } from '@/modules/backup-repository/form/details/use-azure-backup-repository-details-form.ts'
-import { itIsInvalid, itIsValid, itResets } from '@/test/form-cases.ts'
+import { buildAzureBackupRepositoryDetailsPayload } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
+import {
+  COMPLETE_BACKUP_REPOSITORY_DETAILS,
+  VALID_BACKUP_REPOSITORY_DETAILS,
+} from '@/test/backup-repository-details.ts'
+import { itBuildsPayload, itIsInvalid, itIsValid, itResets } from '@/test/form-cases.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
 import { mountComposable, mountFilledFormComposable } from '@/test/mount-composable.ts'
 import { ref } from 'vue'
@@ -7,12 +12,7 @@ import type { BackupRepositoryType } from 'xo-remote-parser'
 
 type AzureFormData = ReturnType<typeof useAzureBackupRepositoryDetailsForm>['formData']
 
-const VALID_FORM_DATA = {
-  hostName: 'account.blob.core.windows.net',
-  accountName: 'account',
-  key: 'account-key',
-  containerName: 'backups',
-} satisfies Partial<AzureFormData>
+const VALID_FORM_DATA = VALID_BACKUP_REPOSITORY_DETAILS.azure
 
 function mountAzureForm(formData: Partial<AzureFormData> = {}, type: BackupRepositoryType = 'azure') {
   return mountFilledFormComposable(() => useAzureBackupRepositoryDetailsForm(type), formData)
@@ -41,20 +41,10 @@ describe('validate', () => {
 })
 
 describe('buildPayload', () => {
-  it('describes an Azure repository over HTTPS by default', () => {
-    const result = mountAzureForm({ ...VALID_FORM_DATA, pathInContainer: 'xo/vms' })
-
-    expect(result.buildPayload()).toEqual({
-      urlInfo: {
-        type: 'azure',
-        protocol: 'https',
-        host: 'account.blob.core.windows.net',
-        path: 'backups/xo/vms',
-        username: 'account',
-        password: 'account-key',
-      },
-    })
-  })
+  itBuildsPayload(
+    () => mountAzureForm(COMPLETE_BACKUP_REPOSITORY_DETAILS.azure, 'azurite'),
+    formData => buildAzureBackupRepositoryDetailsPayload(formData, 'azurite')
+  )
 
   it('follows the selected type', () => {
     const type = ref<BackupRepositoryType>('azure')

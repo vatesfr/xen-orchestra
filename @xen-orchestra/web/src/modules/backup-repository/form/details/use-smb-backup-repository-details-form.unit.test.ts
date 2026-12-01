@@ -1,15 +1,16 @@
 import { useSmbBackupRepositoryDetailsForm } from '@/modules/backup-repository/form/details/use-smb-backup-repository-details-form.ts'
-import { itIsInvalid, itIsValid, itResets } from '@/test/form-cases.ts'
+import { buildSmbBackupRepositoryDetailsPayload } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
+import {
+  COMPLETE_BACKUP_REPOSITORY_DETAILS,
+  VALID_BACKUP_REPOSITORY_DETAILS,
+} from '@/test/backup-repository-details.ts'
+import { itBuildsPayload, itIsInvalid, itIsValid, itResets } from '@/test/form-cases.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
 import { mountFilledFormComposable } from '@/test/mount-composable.ts'
 
 type SmbFormData = ReturnType<typeof useSmbBackupRepositoryDetailsForm>['formData']
 
-const VALID_FORM_DATA = {
-  pathOnShare: 'nas\\backups',
-  username: 'admin',
-  password: 'secret',
-} satisfies Partial<SmbFormData>
+const VALID_FORM_DATA = VALID_BACKUP_REPOSITORY_DETAILS.smb
 
 function mountSmbForm(formData: Partial<SmbFormData> = {}) {
   return mountFilledFormComposable(useSmbBackupRepositoryDetailsForm, formData)
@@ -33,26 +34,7 @@ describe('validate', () => {
 })
 
 describe('buildPayload', () => {
-  it('describes an SMB repository with its domain and custom options', () => {
-    const result = mountSmbForm({
-      ...VALID_FORM_DATA,
-      subfolder: 'xo\\vms',
-      domain: 'CORP',
-      customOptions: 'vers=3.0',
-    })
-
-    expect(result.buildPayload()).toEqual({
-      urlInfo: {
-        type: 'smb',
-        host: 'nas\\backups',
-        path: 'xo\\vms',
-        domain: 'CORP',
-        username: 'admin',
-        password: 'secret',
-      },
-      options: 'vers=3.0',
-    })
-  })
+  itBuildsPayload(() => mountSmbForm(COMPLETE_BACKUP_REPOSITORY_DETAILS.smb), buildSmbBackupRepositoryDetailsPayload)
 })
 
 describe('reset', () => {

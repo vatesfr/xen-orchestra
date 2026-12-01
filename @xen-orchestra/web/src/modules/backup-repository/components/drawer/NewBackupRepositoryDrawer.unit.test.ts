@@ -2,6 +2,7 @@ import NewBackupRepositoryDrawer from '@/modules/backup-repository/components/dr
 import BackupRepositoryDetailsStep from '@/modules/backup-repository/components/form/steps/BackupRepositoryDetailsStep.vue'
 import BackupRepositoryGeneralStep from '@/modules/backup-repository/components/form/steps/BackupRepositoryGeneralStep.vue'
 import NewBackupRepositoryReviewStep from '@/modules/backup-repository/components/form/steps/NewBackupRepositoryReviewStep.vue'
+import { VALID_BACKUP_REPOSITORY_DETAILS } from '@/test/backup-repository-details.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { mountSettled } from '@/test/mount-with-props.ts'
@@ -45,8 +46,8 @@ async function mountDrawerAtDetailsStep() {
 
 async function mountDrawerAtReviewStep() {
   const wrapper = await mountDrawerAtDetailsStep()
-  await fillField(wrapper, t('host-or-ip-address'), '192.168.1.10')
-  await fillField(wrapper, t('path-on-share'), '/exports/backups')
+  await fillField(wrapper, t('host-or-ip-address'), VALID_BACKUP_REPOSITORY_DETAILS.nfs.host)
+  await fillField(wrapper, t('path-on-share'), VALID_BACKUP_REPOSITORY_DETAILS.nfs.path)
   await submitForm(wrapper)
 
   return wrapper

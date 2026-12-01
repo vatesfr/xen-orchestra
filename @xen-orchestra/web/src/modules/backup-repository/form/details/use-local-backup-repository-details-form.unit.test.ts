@@ -1,12 +1,14 @@
 import { useLocalBackupRepositoryDetailsForm } from '@/modules/backup-repository/form/details/use-local-backup-repository-details-form.ts'
+import { buildLocalBackupRepositoryDetailsPayload } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
+import { VALID_BACKUP_REPOSITORY_DETAILS } from '@/test/backup-repository-details.ts'
 import { PROXY_ID } from '@/test/create-proxy.ts'
-import { itIsInvalid, itIsValid, itResets } from '@/test/form-cases.ts'
+import { itBuildsPayload, itIsInvalid, itIsValid, itResets } from '@/test/form-cases.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
 import { mountFilledFormComposable } from '@/test/mount-composable.ts'
 import { type MaybeRefOrGetter, nextTick, ref } from 'vue'
 
-const PATH = '/var/lib/xoa/backups'
+const PATH = VALID_BACKUP_REPOSITORY_DETAILS.file.path
 
 function mountLocalForm(path = '', proxy?: MaybeRefOrGetter<FrontXoProxy['id'] | undefined>) {
   return mountFilledFormComposable(() => useLocalBackupRepositoryDetailsForm(proxy), { path })
@@ -47,9 +49,7 @@ describe('validate', () => {
 })
 
 describe('buildPayload', () => {
-  it('describes a local repository at the given path', () => {
-    expect(mountLocalForm(PATH).buildPayload()).toEqual({ urlInfo: { type: 'file', path: PATH } })
-  })
+  itBuildsPayload(() => mountLocalForm(PATH), buildLocalBackupRepositoryDetailsPayload)
 })
 
 describe('reset', () => {

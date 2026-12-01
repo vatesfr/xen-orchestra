@@ -5,6 +5,12 @@ import {
   SMB_DEFAULT_DOMAIN,
 } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
 import { MASKED_SECRET } from '@/modules/backup-repository/utils/xo-backup-repository.util.ts'
+import {
+  type BackupRepositoryDetailsFormData,
+  COMPLETE_BACKUP_REPOSITORY_DETAILS,
+  fillBackupRepositoryDetails,
+  VALID_BACKUP_REPOSITORY_DETAILS,
+} from '@/test/backup-repository-details.ts'
 import { createProxy } from '@/test/create-proxy.ts'
 import { findLabelledValues } from '@/test/find-rendered-values.ts'
 import { findTitleLabel } from '@/test/find-titles.ts'
@@ -26,14 +32,6 @@ beforeEach(() => {
 
 type NewForm = ReturnType<typeof useNewBackupRepositoryForm>
 
-const NFS_DETAILS = { host: '192.168.1.10', path: '/exports/backups' }
-
-const SMB_DETAILS = { pathOnShare: 'nas\\backups', username: 'admin', password: 'smb-password' }
-
-type DetailsFormData = {
-  [TKey in keyof NewForm['details']]?: Partial<NewForm['details'][TKey]['formData']>
-}
-
 async function mountReviewStep({
   type = 'nfs',
   general = {},
@@ -41,7 +39,7 @@ async function mountReviewStep({
 }: {
   type?: BackupRepositoryType
   general?: Partial<NewForm['general']['formData']>
-  details?: DetailsFormData
+  details?: BackupRepositoryDetailsFormData
 } = {}) {
   const form = mountComposable(() => useNewBackupRepositoryForm()).wrapper.vm
 
@@ -49,11 +47,7 @@ async function mountReviewStep({
   await flushPromises()
 
   Object.assign(form.general.formData, { name: 'My repository', ...general })
-  Object.assign(form.details.file.formData, details.file)
-  Object.assign(form.details.nfs.formData, details.nfs)
-  Object.assign(form.details.smb.formData, details.smb)
-  Object.assign(form.details.s3.formData, details.s3)
-  Object.assign(form.details.azure.formData, details.azure)
+  fillBackupRepositoryDetails(form, details)
   await flushPromises()
 
   const wrapper = mount(NewBackupRepositoryReviewStep, {
@@ -110,100 +104,99 @@ describe('details section', () => {
     expect(findTitleLabel(detailsSection)).toBe('Details')
   })
 
-  it('shows the path of a local repository', async () => {
-    const { detailsSection } = await mountReviewStep({
-      type: 'file',
-      details: { file: { path: '/var/lib/xoa/backups' } },
-    })
-
-    expect(findLabelledValues(detailsSection)).toEqual({ [t('path')]: '/var/lib/xoa/backups' })
-  })
-
-  it('shows the host, port, path and custom options of an NFS repository', async () => {
-    const { detailsSection } = await mountReviewStep({
-      type: 'nfs',
-      details: { nfs: { ...NFS_DETAILS, port: '2050', customOptions: 'vers=4' } },
-    })
-
-    expect(findLabelledValues(detailsSection)).toEqual({
-      [t('host')]: '192.168.1.10',
-      [t('port')]: '2050',
-      [t('path-on-share')]: '/exports/backups',
-      [t('custom-options')]: 'vers=4',
-    })
-  })
-
-  it('shows the default NFS port when none is given', async () => {
-    const { detailsSection } = await mountReviewStep({
-      type: 'nfs',
-      details: { nfs: NFS_DETAILS },
-    })
-
-    expect(findLabelledValues(detailsSection)).toMatchObject({ [t('port')]: NFS_DEFAULT_PORT })
-  })
-
-  it('shows the share with its subfolder, the credentials and the domain of an SMB repository', async () => {
-    const { detailsSection } = await mountReviewStep({
-      type: 'smb',
-      details: {
-        smb: {
-          ...SMB_DETAILS,
-          subfolder: 'xo',
-          domain: 'CORP',
-          customOptions: 'vers=3.0',
-        },
+  it.each([
+    [
+      'the path of a local repository',
+      'file',
+      { file: COMPLETE_BACKUP_REPOSITORY_DETAILS.file },
+      { [t('path')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.file.path },
+    ],
+    [
+      'the host, port, path and custom options of an NFS repository',
+      'nfs',
+      { nfs: COMPLETE_BACKUP_REPOSITORY_DETAILS.nfs },
+      {
+        [t('host')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.nfs.host,
+        [t('port')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.nfs.port,
+        [t('path-on-share')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.nfs.path,
+        [t('custom-options')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.nfs.customOptions,
       },
-    })
-
-    expect(findLabelledValues(detailsSection)).toEqual({
-      [t('path-on-share')]: '\\\\nas\\backups\\xo',
-      [t('username')]: 'admin',
-      [t('password')]: MASKED_SECRET,
-      [t('domain')]: 'CORP',
-      [t('custom-options')]: 'vers=3.0',
-    })
-  })
-
-  it('shows the share alone, and the default SMB domain, when no subfolder nor domain is given', async () => {
-    const { detailsSection } = await mountReviewStep({
-      type: 'smb',
-      details: { smb: SMB_DETAILS },
-    })
-
-    expect(findLabelledValues(detailsSection)).toMatchObject({
-      [t('path-on-share')]: '\\\\nas\\backups',
-      [t('domain')]: SMB_DEFAULT_DOMAIN,
-    })
-  })
-
-  it('shows the endpoint, security settings, credentials, bucket and path of an S3 repository', async () => {
-    const { detailsSection } = await mountReviewStep({
-      type: 's3',
-      details: {
-        s3: {
-          endpoint: 's3.us-east-2.amazonaws.com',
-          useHttps: true,
-          allowUnauthorized: true,
-          region: 'us-east-2',
-          accessKeyId: 'access-key',
-          secret: 's3-secret',
-          bucket: 'backups',
-          pathInBucket: 'xo',
-        },
+    ],
+    [
+      'the share with its subfolder, the credentials and the domain of an SMB repository',
+      'smb',
+      { smb: COMPLETE_BACKUP_REPOSITORY_DETAILS.smb },
+      {
+        [t('path-on-share')]: '\\\\nas\\backups\\xo',
+        [t('username')]: 'admin',
+        [t('password')]: MASKED_SECRET,
+        [t('domain')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.smb.domain,
+        [t('custom-options')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.smb.customOptions,
       },
-    })
+    ],
+    [
+      'the endpoint, security settings, credentials, bucket and path of an S3 repository',
+      's3',
+      { s3: COMPLETE_BACKUP_REPOSITORY_DETAILS.s3 },
+      {
+        [t('endpoint-url')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.s3.endpoint,
+        [t('https')]: t('enabled'),
+        [t('unauthorized')]: t('enabled'),
+        [t('region')]: 'us-east-2',
+        [t('access-key-id')]: 'access-key',
+        [t('secret')]: MASKED_SECRET,
+        [t('bucket-name')]: 'backups',
+        [t('path-in-bucket')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.s3.pathInBucket,
+      },
+    ],
+    [
+      'the host, credentials, container and path of an Azure repository, without the HTTPS setting',
+      'azure',
+      { azure: COMPLETE_BACKUP_REPOSITORY_DETAILS.azure },
+      {
+        [t('host')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.azure.hostName,
+        [t('account-name')]: 'account',
+        [t('key')]: MASKED_SECRET,
+        [t('container-name')]: 'backups',
+        [t('path-in-container')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.azure.pathInContainer,
+      },
+    ],
+  ] satisfies [string, BackupRepositoryType, BackupRepositoryDetailsFormData, Record<string, string>][])(
+    'shows %s',
+    async (_, type, details, labelledValues) => {
+      const { detailsSection } = await mountReviewStep({ type, details })
 
-    expect(findLabelledValues(detailsSection)).toEqual({
-      [t('endpoint-url')]: 's3.us-east-2.amazonaws.com',
-      [t('https')]: t('enabled'),
-      [t('unauthorized')]: t('enabled'),
-      [t('region')]: 'us-east-2',
-      [t('access-key-id')]: 'access-key',
-      [t('secret')]: MASKED_SECRET,
-      [t('bucket-name')]: 'backups',
-      [t('path-in-bucket')]: 'xo',
-    })
-  })
+      expect(findLabelledValues(detailsSection)).toEqual(labelledValues)
+    }
+  )
+
+  it.each([
+    [
+      'the default NFS port when none is given',
+      'nfs',
+      { nfs: VALID_BACKUP_REPOSITORY_DETAILS.nfs },
+      { [t('port')]: NFS_DEFAULT_PORT },
+    ],
+    [
+      'the share alone, and the default SMB domain, when no subfolder nor domain is given',
+      'smb',
+      { smb: VALID_BACKUP_REPOSITORY_DETAILS.smb },
+      { [t('path-on-share')]: '\\\\nas\\backups', [t('domain')]: SMB_DEFAULT_DOMAIN },
+    ],
+    [
+      'the HTTPS setting of an Azurite repository',
+      'azurite',
+      { azure: { useHttps: false } },
+      { [t('https')]: t('disabled') },
+    ],
+  ] satisfies [string, BackupRepositoryType, BackupRepositoryDetailsFormData, Record<string, string>][])(
+    'shows %s',
+    async (_, type, details, labelledValues) => {
+      const { detailsSection } = await mountReviewStep({ type, details })
+
+      expect(findLabelledValues(detailsSection)).toMatchObject(labelledValues)
+    }
+  )
 
   it('leaves the unauthorized certificates out for an S3 repository over HTTP', async () => {
     const { detailsSection } = await mountReviewStep({ type: 's3', details: { s3: { useHttps: false } } })
@@ -214,42 +207,13 @@ describe('details section', () => {
     expect(labelledValues).not.toHaveProperty(t('unauthorized'))
   })
 
-  it('shows the host, credentials, container and path of an Azure repository, without the HTTPS setting', async () => {
-    const { detailsSection } = await mountReviewStep({
-      type: 'azure',
-      details: {
-        azure: {
-          hostName: 'account.blob.core.windows.net',
-          accountName: 'account',
-          key: 'azure-key',
-          containerName: 'backups',
-          pathInContainer: 'xo',
-        },
-      },
-    })
-
-    expect(findLabelledValues(detailsSection)).toEqual({
-      [t('host')]: 'account.blob.core.windows.net',
-      [t('account-name')]: 'account',
-      [t('key')]: MASKED_SECRET,
-      [t('container-name')]: 'backups',
-      [t('path-in-container')]: 'xo',
-    })
-  })
-
-  it('shows the HTTPS setting of an Azurite repository', async () => {
-    const { detailsSection } = await mountReviewStep({ type: 'azurite', details: { azure: { useHttps: false } } })
-
-    expect(findLabelledValues(detailsSection)).toMatchObject({ [t('https')]: t('disabled') })
-  })
-
   it('never shows a secret', async () => {
     const { wrapper } = await mountReviewStep({
       type: 'smb',
-      details: { smb: SMB_DETAILS },
+      details: { smb: COMPLETE_BACKUP_REPOSITORY_DETAILS.smb },
     })
 
-    expect(wrapper.text()).not.toContain(SMB_DETAILS.password)
+    expect(wrapper.text()).not.toContain(COMPLETE_BACKUP_REPOSITORY_DETAILS.smb.password)
   })
 
   it('leaves a secret empty, rather than masked, when none is given', async () => {

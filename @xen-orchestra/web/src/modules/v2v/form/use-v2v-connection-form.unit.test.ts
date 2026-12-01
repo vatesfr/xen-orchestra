@@ -128,7 +128,7 @@ describe('fill', () => {
 
 describe('reset', () => {
   itResets('restores the initial values and clears the errors', {
-    mountForm: () => mountFilledConnectionForm({ password: '' }),
+    mountForm: () => mountFilledConnectionForm({ port: '8443', password: '', skipSslCheck: false, remember: true }),
     formData: INITIAL_FORM_DATA,
     clearedErrors: ['passwordInputBindings'],
   })

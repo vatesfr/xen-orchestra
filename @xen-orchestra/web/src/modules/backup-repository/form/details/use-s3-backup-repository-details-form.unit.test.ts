@@ -1,18 +1,17 @@
 import { useS3BackupRepositoryDetailsForm } from '@/modules/backup-repository/form/details/use-s3-backup-repository-details-form.ts'
-import { itIsInvalid, itIsValid, itResets } from '@/test/form-cases.ts'
+import { buildS3BackupRepositoryDetailsPayload } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
+import {
+  COMPLETE_BACKUP_REPOSITORY_DETAILS,
+  VALID_BACKUP_REPOSITORY_DETAILS,
+} from '@/test/backup-repository-details.ts'
+import { itBuildsPayload, itIsInvalid, itIsValid, itResets } from '@/test/form-cases.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
 import { mountFilledFormComposable } from '@/test/mount-composable.ts'
 import { nextTick } from 'vue'
 
 type S3FormData = ReturnType<typeof useS3BackupRepositoryDetailsForm>['formData']
 
-const VALID_FORM_DATA = {
-  endpoint: 's3.us-east-2.amazonaws.com',
-  region: 'us-east-2',
-  accessKeyId: 'access-key',
-  secret: 'secret-key',
-  bucket: 'backups',
-} satisfies Partial<S3FormData>
+const VALID_FORM_DATA = VALID_BACKUP_REPOSITORY_DETAILS.s3
 
 function mountS3Form(formData: Partial<S3FormData> = {}) {
   return mountFilledFormComposable(useS3BackupRepositoryDetailsForm, formData)
@@ -51,21 +50,7 @@ describe('validate', () => {
 })
 
 describe('buildPayload', () => {
-  it('describes an S3 repository over HTTP by default', () => {
-    const result = mountS3Form({ ...VALID_FORM_DATA, pathInBucket: 'xo/vms' })
-
-    expect(result.buildPayload()).toEqual({
-      urlInfo: {
-        type: 's3',
-        protocol: 'http',
-        host: 's3.us-east-2.amazonaws.com',
-        path: 'backups/xo/vms',
-        region: 'us-east-2',
-        username: 'access-key',
-        password: 'secret-key',
-      },
-    })
-  })
+  itBuildsPayload(() => mountS3Form(COMPLETE_BACKUP_REPOSITORY_DETAILS.s3), buildS3BackupRepositoryDetailsPayload)
 })
 
 describe('reset', () => {

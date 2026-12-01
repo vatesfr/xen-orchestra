@@ -1,8 +1,5 @@
 import { useNewBackupRepositoryForm } from '@/modules/backup-repository/form/new/use-new-backup-repository-form.ts'
-import {
-  NFS_DEFAULT_PORT,
-  SMB_DEFAULT_DOMAIN,
-} from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
+import { fillBackupRepositoryDetails, VALID_BACKUP_REPOSITORY_DETAILS } from '@/test/backup-repository-details.ts'
 import { createProxy, PROXY_ID } from '@/test/create-proxy.ts'
 import { itIsInvalid, itIsValid } from '@/test/form-cases.ts'
 import { t } from '@/test/i18n.ts'
@@ -40,7 +37,7 @@ async function fillGeneralStep(form: NewForm, type: BackupRepositoryType = 'nfs'
 }
 
 function fillNfsDetails(form: NewForm) {
-  Object.assign(form.details.nfs.formData, { host: '192.168.1.10', path: '/exports/backups' })
+  fillBackupRepositoryDetails(form, { nfs: VALID_BACKUP_REPOSITORY_DETAILS.nfs })
 }
 
 async function mountFormAtStep(step: 'details' | 'review') {
@@ -87,7 +84,7 @@ describe('details', () => {
   it('starts the details from scratch when switching between azure and azurite', async () => {
     const form = mountNewForm()
     await selectType(form, 'azure')
-    form.details.azure.formData.hostName = 'account.blob.core.windows.net'
+    form.details.azure.formData.hostName = VALID_BACKUP_REPOSITORY_DETAILS.azure.hostName
 
     await selectType(form, 'azurite')
 
@@ -216,107 +213,26 @@ describe('validateAndBuildPayload', () => {
     expect(await form.validateAndBuildPayload()).toBeUndefined()
   })
 
-  it('builds a local repository', async () => {
-    const form = mountNewForm()
-    await fillGeneralStep(form, 'file')
-    form.details.file.formData.path = '/var/lib/xoa/backups'
+  it.each([
+    { type: 'file', detailsType: 'file', storage: {} },
+    { type: 'nfs', detailsType: 'nfs', storage: {} },
+    { type: 'smb', detailsType: 'smb', storage: {} },
+    { type: 's3', detailsType: 's3', storage: { useVhdDirectory: true } },
+    { type: 'azure', detailsType: 'azure', storage: { useVhdDirectory: true } },
+    { type: 'azurite', detailsType: 'azure', storage: { useVhdDirectory: true } },
+  ] satisfies { type: BackupRepositoryType; detailsType: keyof NewForm['details']; storage: object }[])(
+    'builds a $type repository from its details, with its default storage mode',
+    async ({ type, detailsType, storage }) => {
+      const form = mountNewForm()
+      await fillGeneralStep(form, type)
+      fillBackupRepositoryDetails(form, VALID_BACKUP_REPOSITORY_DETAILS)
 
-    expect(await form.validateAndBuildPayload()).toEqual({
-      name: 'My repository',
-      url: formatBackupRepositoryUrl({ type: 'file', path: '/var/lib/xoa/backups' }),
-    })
-  })
-
-  it('builds an NFS repository', async () => {
-    const form = mountNewForm()
-    await fillGeneralStep(form, 'nfs')
-    fillNfsDetails(form)
-
-    expect(await form.validateAndBuildPayload()).toEqual({
-      name: 'My repository',
-      url: formatBackupRepositoryUrl({
-        type: 'nfs',
-        host: '192.168.1.10',
-        port: NFS_DEFAULT_PORT,
-        path: '/exports/backups',
-      }),
-    })
-  })
-
-  it('builds an SMB repository', async () => {
-    const form = mountNewForm()
-    await fillGeneralStep(form, 'smb')
-    Object.assign(form.details.smb.formData, {
-      pathOnShare: 'nas\\backups',
-      subfolder: 'xo',
-      username: 'admin',
-      password: 'secret',
-    })
-
-    expect(await form.validateAndBuildPayload()).toEqual({
-      name: 'My repository',
-      url: formatBackupRepositoryUrl({
-        type: 'smb',
-        host: 'nas\\backups',
-        path: 'xo',
-        domain: SMB_DEFAULT_DOMAIN,
-        username: 'admin',
-        password: 'secret',
-      }),
-    })
-  })
-
-  it('builds an S3 repository, stored in VHD directories', async () => {
-    const form = mountNewForm()
-    await fillGeneralStep(form, 's3')
-    Object.assign(form.details.s3.formData, {
-      endpoint: 's3.us-east-2.amazonaws.com',
-      useHttps: true,
-      region: 'us-east-2',
-      accessKeyId: 'access-key',
-      secret: 'secret-key',
-      bucket: 'backups',
-      pathInBucket: 'xo',
-    })
-
-    expect(await form.validateAndBuildPayload()).toEqual({
-      name: 'My repository',
-      url: formatBackupRepositoryUrl({
-        type: 's3',
-        protocol: 'https',
-        host: 's3.us-east-2.amazonaws.com',
-        path: 'backups/xo',
-        region: 'us-east-2',
-        username: 'access-key',
-        password: 'secret-key',
-        useVhdDirectory: true,
-      }),
-    })
-  })
-
-  it.each<BackupRepositoryType>(['azure', 'azurite'])('builds an %s repository', async type => {
-    const form = mountNewForm()
-    await fillGeneralStep(form, type)
-    Object.assign(form.details.azure.formData, {
-      hostName: 'account.blob.core.windows.net',
-      accountName: 'account',
-      key: 'account-key',
-      containerName: 'backups',
-    })
-
-    expect(await form.validateAndBuildPayload()).toEqual({
-      name: 'My repository',
-      url: formatBackupRepositoryUrl({
-        type,
-        protocol: 'https',
-        host: 'account.blob.core.windows.net',
-        path: 'backups/',
-        username: 'account',
-        password: 'account-key',
-        useVhdDirectory: true,
-      }),
-    })
-  })
+      expect(await form.validateAndBuildPayload()).toEqual({
+        name: 'My repository',
+        url: formatBackupRepositoryUrl({ ...form.details[detailsType].buildPayload().urlInfo, ...storage }),
+      })
+    }
+  )
 
   it('carries the custom mount options and the selected proxy', async () => {
     const form = mountNewForm()

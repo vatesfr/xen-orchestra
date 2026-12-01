@@ -1,5 +1,10 @@
 import { useNfsBackupRepositoryDetailsForm } from '@/modules/backup-repository/form/details/use-nfs-backup-repository-details-form.ts'
-import { itIsInvalid, itIsValid, itResets } from '@/test/form-cases.ts'
+import { buildNfsBackupRepositoryDetailsPayload } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
+import {
+  COMPLETE_BACKUP_REPOSITORY_DETAILS,
+  VALID_BACKUP_REPOSITORY_DETAILS,
+} from '@/test/backup-repository-details.ts'
+import { itBuildsPayload, itIsInvalid, itIsValid, itResets } from '@/test/form-cases.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
 import { t } from '@/test/i18n.ts'
 import { mountFilledFormComposable } from '@/test/mount-composable.ts'
@@ -7,10 +12,7 @@ import { dangerMessage } from '@core-test/field-messages.ts'
 
 type NfsFormData = ReturnType<typeof useNfsBackupRepositoryDetailsForm>['formData']
 
-const VALID_FORM_DATA = {
-  host: '192.168.1.10',
-  path: '/exports/backups',
-} satisfies Partial<NfsFormData>
+const VALID_FORM_DATA = VALID_BACKUP_REPOSITORY_DETAILS.nfs
 
 function mountNfsForm(formData: Partial<NfsFormData> = {}) {
   return mountFilledFormComposable(useNfsBackupRepositoryDetailsForm, formData)
@@ -44,14 +46,7 @@ describe('validate', () => {
 })
 
 describe('buildPayload', () => {
-  it('describes an NFS repository with its port and custom options', () => {
-    const result = mountNfsForm({ ...VALID_FORM_DATA, port: '2050', customOptions: 'vers=4' })
-
-    expect(result.buildPayload()).toEqual({
-      urlInfo: { type: 'nfs', host: '192.168.1.10', port: '2050', path: '/exports/backups' },
-      options: 'vers=4',
-    })
-  })
+  itBuildsPayload(() => mountNfsForm(COMPLETE_BACKUP_REPOSITORY_DETAILS.nfs), buildNfsBackupRepositoryDetailsPayload)
 })
 
 describe('reset', () => {

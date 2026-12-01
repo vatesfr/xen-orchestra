@@ -93,3 +93,17 @@ export function itResets<TForm extends ResettableForm>(
     expect(findErrors(form, clearedErrors)).toEqual(clearedErrors.map(() => undefined))
   })
 }
+
+// Registers the test of the `buildPayload` of a form composable that delegates to a payload builder: mounted by
+// `mountForm`, the form builds the payload `buildFormPayload` builds from its form data, the builder having tests
+// of its own
+export function itBuildsPayload<TForm extends { formData: object; buildPayload: () => unknown }>(
+  mountForm: () => TForm,
+  buildFormPayload: (formData: TForm['formData']) => unknown
+) {
+  it('builds its payload from its form data', () => {
+    const form = mountForm()
+
+    expect(form.buildPayload()).toEqual(buildFormPayload(form.formData))
+  })
+}
