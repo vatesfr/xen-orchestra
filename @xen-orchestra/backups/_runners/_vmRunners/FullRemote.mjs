@@ -3,6 +3,7 @@ import { createLogger } from '@xen-orchestra/log'
 import { AbstractRemote } from './_AbstractRemote.mjs'
 import { FullRemoteWriter } from '../_writers/FullRemoteWriter.mjs'
 import { forkStreamUnpipe } from '../_forkStreamUnpipe.mjs'
+import { destroyOnAbort } from '../../_destroyOnAbort.mjs'
 import { watchStreamSize } from '../../_watchStreamSize.mjs'
 import { AggregatedFullRemoteWriter } from '../_writers/AggregatedFullRemoteWriter.mjs'
 import { Task } from '@vates/task'
@@ -23,6 +24,7 @@ export const FullRemote = class FullRemoteVmBackupRunner extends AbstractRemote 
     const nbTransferrableVms = transferList.length
     let nbTransferredVms = 0
     for (const metadata of transferList) {
+      Task.abortSignal?.throwIfAborted()
       const stream = this._throttleStream(await this._sourceRemoteAdapter.readFullVmBackup(metadata))
       const sizeContainer = watchStreamSize(stream)
       let checksum
@@ -35,6 +37,9 @@ export const FullRemote = class FullRemoteVmBackupRunner extends AbstractRemote 
 
       // a single writer can consume the stream itself: no need to fork it
       const isForked = this._writers.size > 1
+
+      // the source is a plain stream: destroying it stops the reading and makes the writers fail
+      const stopDestroyOnAbort = destroyOnAbort(stream, Task.abortSignal)
 
       // @todo shouldn't transfer backup if it will be deleted by retention policy (higher retention on source than destination)
       await this._callWriters(
@@ -51,7 +56,7 @@ export const FullRemote = class FullRemoteVmBackupRunner extends AbstractRemote 
             sizeContainer,
           }),
         'writer.run()'
-      )
+      ).finally(stopDestroyOnAbort)
       // for healthcheck
       this._vm = metadata.vm
       nbTransferredVms++

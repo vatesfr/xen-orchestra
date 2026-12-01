@@ -11,6 +11,7 @@
   ],
   "exclude": ["../web-core/lib/**/*.unit.test.ts", "../web-core/lib/**/*.unit.spec.ts"],
   "compilerOptions": {
+    "composite": false,
     "types": ["vitest/globals"],
     "paths": {
       "@/*": ["./src/*"],

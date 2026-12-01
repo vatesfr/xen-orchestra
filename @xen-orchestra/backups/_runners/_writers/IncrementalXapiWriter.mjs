@@ -327,11 +327,20 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
     })
     this._prepare = task.wrapInside(this._prepare)
     this.transfer = task.wrapInside(this.transfer)
+    // `cleanup()` applies the retention once the backup has been written: an abort that arrives after the transfer
+    // has already ended the task, the retention then runs in a cleanup subtask, which the abort does not stop
+    let cleanupInTask
     if (this._healthCheckSr !== undefined) {
-      this.cleanup = task.wrapInside(this.cleanup)
+      cleanupInTask = task.wrapInside(this.cleanup)
       this.healthCheck = task.wrap(this.healthCheck)
     } else {
-      this.cleanup = task.wrap(this.cleanup)
+      cleanupInTask = task.wrap(this.cleanup)
+    }
+    const cleanup = this.cleanup
+    this.cleanup = function () {
+      return task.status === 'pending'
+        ? cleanupInTask.apply(this, arguments)
+        : Task.run({ properties: { name: 'retention' }, cleanup: true }, () => cleanup.apply(this, arguments))
     }
 
     return this._prepare(isFull)
@@ -504,6 +513,8 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
     let targetVmRef
     await Task.run({ properties: { name: 'transfer' } }, async () => {
       targetVmRef = await importIncrementalVm(this.#decorateVmMetadata(deltaExport, timestamp), sr, {
+        // the import is stopped once the backup is aborted, and the VM and VDIs it created are destroyed
+        signal: Task.abortSignal,
         targetRef: this._targetVmRef,
       })
       // this also ensure the data are up to date on the snapshot

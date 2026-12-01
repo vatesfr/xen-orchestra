@@ -9,10 +9,14 @@
 
 > Users must be able to say: "Nice enhancement, I'm eager to test it"
 
+- [Backups] A backup job running in the xo-server process (`backups.disableWorkers`) can be aborted from its task (tasks view, REST API, or the "run schedule" action): the reads and writes stop, the partial backups are removed and the VMs are reported as interrupted (PR [#10875](https://github.com/vatesfr/xen-orchestra/pull/10875))
+- [@vates/task] With the new `skipSubtasksAfterAbort` option of a root task, a subtask created after the abort fails without running, unless it is created with `cleanup: true`, which is meant for the cleanup steps of an aborted task (PR [#10875](https://github.com/vatesfr/xen-orchestra/pull/10875))
+
 ### Bug fixes
 
 > Users must be able to say: "I had this issue, happy to know it's fixed"
 
+- [Backup reports] Aborted or interrupted VMs are no longer counted as failed (PR [#10875](https://github.com/vatesfr/xen-orchestra/pull/10875))
 - [Backup/Merge worker] Fix the merge worker exiting with `ENOENT` when a queued task has already been removed (Issue [#10763](https://github.com/vatesfr/xen-orchestra/issues/10763))
 
 ### Packages to release
@@ -31,6 +35,10 @@
 
 <!--packages-start-->
 
-- @xen-orchestra/backups patch
+- @vates/task minor
+- @xen-orchestra/backups minor
+- @xen-orchestra/xapi minor
+- xo-server minor
+- xo-server-backup-reports minor
 
 <!--packages-end-->
