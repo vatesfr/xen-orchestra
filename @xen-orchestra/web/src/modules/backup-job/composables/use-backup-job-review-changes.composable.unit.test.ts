@@ -24,19 +24,19 @@ function mountReviewChanges(saved: FormData | undefined) {
   return { result, formData }
 }
 
-describe('isOverridden', () => {
-  it('is false when nothing changed', () => {
+describe('overridden', () => {
+  it('marks no field when nothing changed', () => {
     const { result } = mountReviewChanges(SAVED)
 
-    expect(result.isOverridden('name', 'tags', 'scopeType', 'ids')).toBe(false)
+    expect(result.overridden).toEqual({ name: false, tags: false, scopeType: false, ids: false })
   })
 
-  it('is true when the value changed', () => {
+  it('marks only the changed field', () => {
     const { result, formData } = mountReviewChanges(SAVED)
 
     formData.name = 'Weekly backup'
 
-    expect(result.isOverridden('name')).toBe(true)
+    expect(result.overridden).toEqual({ name: true, tags: false, scopeType: false, ids: false })
   })
 
   it('compares the arrays by value', () => {
@@ -44,27 +44,19 @@ describe('isOverridden', () => {
 
     formData.tags = ['prod']
 
-    expect(result.isOverridden('tags')).toBe(false)
+    expect(result.overridden.tags).toBe(false)
 
     formData.tags.push('test')
 
-    expect(result.isOverridden('tags')).toBe(true)
+    expect(result.overridden.tags).toBe(true)
   })
 
-  it('is true when one of the given keys changed', () => {
-    const { result, formData } = mountReviewChanges(SAVED)
-
-    formData.tags = []
-
-    expect(result.isOverridden('name', 'tags')).toBe(true)
-  })
-
-  it('is false without a saved job', () => {
+  it('marks no field without a saved job', () => {
     const { result, formData } = mountReviewChanges(undefined)
 
     formData.name = 'Weekly backup'
 
-    expect(result.isOverridden('name')).toBe(false)
+    expect(result.overridden.name).toBe(false)
   })
 })
 
