@@ -3,18 +3,18 @@
 </template>
 
 <script lang="ts" setup>
-import type { NewVmReviewMarker } from '@/modules/vm/composables/use-new-vm-review.composable.ts'
+import type { ReviewMarker } from '@/shared/types/review-marker.type.ts'
 import UiOverridden from '@core/components/ui/overridden/UiOverridden.vue'
 import { useMapper } from '@core/packages/mapper'
 import { useI18n } from 'vue-i18n'
 
 const { marker } = defineProps<{
-  marker: NewVmReviewMarker
+  marker: ReviewMarker
 }>()
 
 const { t } = useI18n()
 
-const label = useMapper<NonNullable<NewVmReviewMarker>, string>(
+const label = useMapper<NonNullable<ReviewMarker>, string>(
   () => marker,
   {
     added: t('added'),

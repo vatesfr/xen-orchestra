@@ -13,17 +13,16 @@ import {
   getExistingVifsDiff,
   getTemplateVmDefaults,
 } from '@/modules/vm/utils/new-vm.util.ts'
+import type { ReviewMarker } from '@/shared/types/review-marker.type.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-export type NewVmReviewMarker = 'added' | 'overridden' | undefined
 
 export type NewVmReviewVif = {
   key: string
   rank: number
   network: string
   mac: string
-  marker: NewVmReviewMarker
+  marker: ReviewMarker
 }
 
 export type NewVmReviewVdi = {
@@ -34,7 +33,7 @@ export type NewVmReviewVdi = {
   size: number
   description: string
   isCopiedFromTemplate: boolean
-  marker: NewVmReviewMarker
+  marker: ReviewMarker
 }
 
 export function useNewVmReview() {
@@ -132,7 +131,7 @@ export function useNewVmReview() {
     return sr === undefined ? '' : `${sr.name_label} (${getSrLocation(sr)})`
   }
 
-  function toReviewVdi(vdi: Vdi, isCopiedFromTemplate: boolean, marker: NewVmReviewMarker) {
+  function toReviewVdi(vdi: Vdi, isCopiedFromTemplate: boolean, marker: ReviewMarker) {
     return {
       key: vdi.key,
       sr: getSrLabel(vdi.sr),

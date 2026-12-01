@@ -3,17 +3,16 @@
     <template v-if="slots.default || overridden || hasValue" #value>
       <span class="review-row-value">
         <slot>{{ value }}</slot>
-        <UiOverridden v-if="overridden">{{ t('overridden') }}</UiOverridden>
+        <ReviewMarker :marker="overridden ? 'overridden' : undefined" />
       </span>
     </template>
   </VtsTabularKeyValueRow>
 </template>
 
 <script lang="ts" setup>
+import ReviewMarker from '@/shared/components/review/ReviewMarker.vue'
 import VtsTabularKeyValueRow from '@core/components/tabular-key-value-row/VtsTabularKeyValueRow.vue'
-import UiOverridden from '@core/components/ui/overridden/UiOverridden.vue'
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 const { value } = defineProps<{
   label: string
@@ -24,8 +23,6 @@ const { value } = defineProps<{
 const slots = defineSlots<{
   default?(): any
 }>()
-
-const { t } = useI18n()
 
 const hasValue = computed(() => value !== undefined && value !== '')
 </script>
