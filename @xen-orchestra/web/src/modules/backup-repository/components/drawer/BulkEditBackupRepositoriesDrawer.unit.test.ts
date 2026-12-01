@@ -6,6 +6,7 @@ import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote
 import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
 import { createBr } from '@/test/create-br.ts'
 import { submitDrawer } from '@/test/drawer.ts'
+import { findShownComponents } from '@/test/find-shown-components.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
@@ -69,8 +70,9 @@ it('shows the number of edited repositories in its title', async () => {
 it('shows the general information without the encryption', async () => {
   const wrapper = await mountDrawer()
 
-  expect(wrapper.findComponent(BackupRepositoryGeneralStep).exists()).toBe(true)
-  expect(wrapper.findComponent(FormCheckbox).exists()).toBe(false)
+  expect(findShownComponents(wrapper, [BackupRepositoryGeneralStep, FormCheckbox])).toEqual([
+    BackupRepositoryGeneralStep,
+  ])
 })
 
 it('shows the details of the repositories when they are of the same type', async () => {

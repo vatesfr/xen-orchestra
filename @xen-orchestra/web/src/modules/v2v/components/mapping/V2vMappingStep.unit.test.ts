@@ -2,6 +2,7 @@ import V2vMappingStep from '@/modules/v2v/components/mapping/V2vMappingStep.vue'
 import V2vMappingTable from '@/modules/v2v/components/mapping/V2vMappingTable.vue'
 import V2vVmSidePanel from '@/modules/v2v/components/panel/V2vVmSidePanel.vue'
 import { findV2vRouteQuery } from '@/test/create-v2v-wizard-router.ts'
+import { findShownComponents } from '@/test/find-shown-components.ts'
 import { findStateHeroTypes } from '@/test/find-state-hero-types.ts'
 import { getButton, getUiButton } from '@/test/get-button.ts'
 import { t } from '@/test/i18n.ts'
@@ -113,8 +114,7 @@ describe('VM panel', () => {
   it('lays the panel out as the side panel of the step, beside the table', async () => {
     const layout = (await mountStep()).wrapper.getComponent(VtsContentSidePanel)
 
-    expect(layout.findComponent(V2vVmSidePanel).exists()).toBe(true)
-    expect(layout.findComponent(V2vMappingTable).exists()).toBe(true)
+    expect(findShownComponents(layout, [V2vVmSidePanel, V2vMappingTable])).toEqual([V2vVmSidePanel, V2vMappingTable])
   })
 })
 

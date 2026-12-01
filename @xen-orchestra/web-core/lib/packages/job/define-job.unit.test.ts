@@ -5,15 +5,8 @@ import { flushPromises } from '@vue/test-utils'
 
 type PendingRun = { resolve: () => void; reject: (error: Error) => void }
 
-const pendingRuns: PendingRun[] = []
-
-afterEach(async () => {
-  // Each test gets a new Pinia, but the `beforeunload` listener of a previous store stays on `window`
-  pendingRuns.splice(0).forEach(pendingRun => pendingRun.resolve())
-  await flushPromises()
-})
-
 function mountJob(options?: DefineJobOptions) {
+  const pendingRuns: PendingRun[] = []
   const useTestJob = defineJob(
     'test',
     [],
@@ -24,18 +17,18 @@ function mountJob(options?: DefineJobOptions) {
     options
   )
 
-  return mountComposable(() => useTestJob()).wrapper.vm
+  return { job: mountComposable(() => useTestJob()).wrapper.vm, pendingRuns }
 }
 
 describe('warnBeforeUnload', () => {
   it('lets the page unload while a job without the option runs', () => {
-    void mountJob().run()
+    void mountJob().job.run()
 
     expect(isUnloadPrevented()).toBe(false)
   })
 
   it('prevents the page from unloading while a job with the option runs', () => {
-    void mountJob({ warnBeforeUnload: true }).run()
+    void mountJob({ warnBeforeUnload: true }).job.run()
 
     expect(isUnloadPrevented()).toBe(true)
   })
@@ -44,9 +37,8 @@ describe('warnBeforeUnload', () => {
     ['succeeded', (pendingRun: PendingRun) => pendingRun.resolve()],
     ['failed', (pendingRun: PendingRun) => pendingRun.reject(new Error('Run failed'))],
   ])('lets the page unload once the run %s', async (_, settle) => {
-    mountJob({ warnBeforeUnload: true })
-      .run()
-      .catch(() => {})
+    const { job, pendingRuns } = mountJob({ warnBeforeUnload: true })
+    job.run().catch(() => {})
 
     settle(pendingRuns[0])
     await flushPromises()
@@ -55,7 +47,7 @@ describe('warnBeforeUnload', () => {
   })
 
   it('keeps preventing the page from unloading while another run with the option lasts', async () => {
-    const job = mountJob({ warnBeforeUnload: true })
+    const { job, pendingRuns } = mountJob({ warnBeforeUnload: true })
     void job.run()
     void job.run()
 

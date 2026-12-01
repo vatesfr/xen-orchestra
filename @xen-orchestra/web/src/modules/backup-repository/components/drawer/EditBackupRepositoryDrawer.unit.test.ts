@@ -4,6 +4,7 @@ import BackupRepositoryGeneralStep from '@/modules/backup-repository/components/
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import { createBr } from '@/test/create-br.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
+import { findShownComponents } from '@/test/find-shown-components.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
@@ -46,8 +47,10 @@ async function fill(wrapper: VueWrapper, label: string, value: string) {
 it('shows the general information and the details of the repository type together', async () => {
   const wrapper = await mountDrawer()
 
-  expect(wrapper.findComponent(BackupRepositoryGeneralStep).exists()).toBe(true)
-  expect(wrapper.findComponent(BackupRepositoryDetailsStep).exists()).toBe(true)
+  expect(findShownComponents(wrapper, [BackupRepositoryGeneralStep, BackupRepositoryDetailsStep])).toEqual([
+    BackupRepositoryGeneralStep,
+    BackupRepositoryDetailsStep,
+  ])
   expect(wrapper.get('.details-section > .ui-title').text()).toBe(t('br-type-details', { type: t('nfs') }))
 })
 
