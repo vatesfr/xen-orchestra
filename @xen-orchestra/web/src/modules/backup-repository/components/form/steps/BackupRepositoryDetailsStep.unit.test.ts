@@ -4,7 +4,7 @@ import BackupRepositoryNfsFields from '@/modules/backup-repository/components/fo
 import BackupRepositoryS3Fields from '@/modules/backup-repository/components/form/fields/BackupRepositoryS3Fields.vue'
 import BackupRepositorySmbFields from '@/modules/backup-repository/components/form/fields/BackupRepositorySmbFields.vue'
 import BackupRepositoryDetailsStep from '@/modules/backup-repository/components/form/steps/BackupRepositoryDetailsStep.vue'
-import { mountNewBackupRepositoryForm } from '@/test/backup-repository-details.ts'
+import { mountNewBackupRepositoryForm } from '@/test/backup-repository-form.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { findShownComponentNames } from '@core-test/find-shown-components.ts'

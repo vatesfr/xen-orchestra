@@ -10,7 +10,7 @@ import {
   mountNewBackupRepositoryForm,
   VALID_BACKUP_REPOSITORY_DETAILS,
   type BackupRepositoryDetailsFormData,
-} from '@/test/backup-repository-details.ts'
+} from '@/test/backup-repository-form.ts'
 import { createProxy } from '@/test/create-proxy.ts'
 import { findLabelledValues } from '@/test/find-rendered-values.ts'
 import { findTitleLabel } from '@/test/find-titles.ts'

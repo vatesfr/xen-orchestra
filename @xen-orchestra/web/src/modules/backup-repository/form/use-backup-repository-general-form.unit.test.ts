@@ -4,7 +4,7 @@ import {
   useBackupRepositoryGeneralForm,
 } from '@/modules/backup-repository/form/use-backup-repository-general-form.ts'
 import { OBFUSCATED_VALUE } from '@/shared/constants.ts'
-import { fillBackupRepositoryGeneralForm, selectBackupRepositoryType } from '@/test/backup-repository-details.ts'
+import { fillBackupRepositoryGeneralForm, selectBackupRepositoryType } from '@/test/backup-repository-form.ts'
 import { itIsInvalid, itIsValid } from '@/test/form-cases.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
 import { t } from '@/test/i18n.ts'

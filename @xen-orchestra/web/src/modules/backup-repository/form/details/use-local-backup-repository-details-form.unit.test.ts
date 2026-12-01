@@ -1,7 +1,7 @@
 import { useLocalBackupRepositoryDetailsForm } from '@/modules/backup-repository/form/details/use-local-backup-repository-details-form.ts'
 import { buildLocalBackupRepositoryDetailsPayload } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
-import { VALID_BACKUP_REPOSITORY_DETAILS } from '@/test/backup-repository-details.ts'
+import { VALID_BACKUP_REPOSITORY_DETAILS } from '@/test/backup-repository-form.ts'
 import { PROXY_ID } from '@/test/create-proxy.ts'
 import { itBuildsPayload, itIsInvalid, itIsValid, itResets } from '@/test/form-cases.ts'
 import { requiredMessage } from '@/test/form-messages.ts'

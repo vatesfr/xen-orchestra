@@ -8,7 +8,7 @@ import {
   NFS_DEFAULT_PORT,
   SMB_DEFAULT_DOMAIN,
 } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
-import { COMPLETE_BACKUP_REPOSITORY_DETAILS } from '@/test/backup-repository-details.ts'
+import { COMPLETE_BACKUP_REPOSITORY_DETAILS } from '@/test/backup-repository-form.ts'
 import { parse as parseBackupRepositoryUrl } from 'xo-remote-parser'
 
 const { file: FILE, nfs: NFS, smb: SMB, s3: S3, azure: AZURE } = COMPLETE_BACKUP_REPOSITORY_DETAILS

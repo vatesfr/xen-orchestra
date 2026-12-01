@@ -4,7 +4,7 @@ import {
   mountNewBackupRepositoryForm,
   selectBackupRepositoryType,
   VALID_BACKUP_REPOSITORY_DETAILS,
-} from '@/test/backup-repository-details.ts'
+} from '@/test/backup-repository-form.ts'
 import { createProxy, PROXY_ID } from '@/test/create-proxy.ts'
 import { itIsInvalid, itIsValid } from '@/test/form-cases.ts'
 import { t } from '@/test/i18n.ts'

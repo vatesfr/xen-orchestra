@@ -3,10 +3,7 @@ import {
   useAzureBackupRepositoryDetailsForm,
 } from '@/modules/backup-repository/form/details/use-azure-backup-repository-details-form.ts'
 import { buildAzureBackupRepositoryDetailsPayload } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
-import {
-  COMPLETE_BACKUP_REPOSITORY_DETAILS,
-  VALID_BACKUP_REPOSITORY_DETAILS,
-} from '@/test/backup-repository-details.ts'
+import { COMPLETE_BACKUP_REPOSITORY_DETAILS, VALID_BACKUP_REPOSITORY_DETAILS } from '@/test/backup-repository-form.ts'
 import { itBuildsPayload, itIsInvalid, itIsValid, itResets } from '@/test/form-cases.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
 import { mountComposable, mountFilledFormComposable } from '@/test/mount-composable.ts'

@@ -1,4 +1,4 @@
-import { useV2vConnectionForm } from '@/modules/v2v/form/use-v2v-connection-form.ts'
+import { useV2vConnectionForm, type V2vConnectionForm } from '@/modules/v2v/form/use-v2v-connection-form.ts'
 import { createV2vRememberedConnection } from '@/test/create-v2v-connection.ts'
 import { describeCredentialsErrorWiring } from '@/test/credentials-error-wiring.ts'
 import { fillV2vConnectionForm, toV2vConnectionFormData } from '@/test/fill-v2v-connection-form.ts'
@@ -16,7 +16,7 @@ const INITIAL_FORM_DATA = {
   remember: false,
 }
 
-function mountConnectionForm(formData?: Partial<ReturnType<typeof useV2vConnectionForm>['formData']>) {
+function mountConnectionForm(formData?: Partial<V2vConnectionForm['formData']>) {
   return mountFilledFormComposable(useV2vConnectionForm, formData)
 }
 
