@@ -1,5 +1,6 @@
 ---
 unlisted: true
+slug: /getting-started/airgap
 ---
 
 # Airgap support and deployment
