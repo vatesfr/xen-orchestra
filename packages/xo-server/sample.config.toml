@@ -94,7 +94,7 @@
 #
 # See https://www.npmjs.com/package/cookie#options-1
 [http.cookies]
-#sameSite = true
+#sameSite = 'lax'
 #secure = true
 
 # Basic HTTP.
