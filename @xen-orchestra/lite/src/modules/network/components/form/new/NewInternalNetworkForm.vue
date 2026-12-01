@@ -11,7 +11,7 @@
     <div class="nbd">
       <NewNetworkNbdRadio v-bind="nbdRadioBindings" />
     </div>
-    <NewNetworkButtonsSection :cancel-to :submit-label="t('action:create-internal-network')" />
+    <NewNetworkButtonsSection :cancel-to :submit-label="t('action:create')" />
   </form>
 </template>
 

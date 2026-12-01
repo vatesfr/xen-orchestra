@@ -3,20 +3,21 @@
     <UiLink :to="cancelTo" size="medium">
       {{ t('cancel') }}
     </UiLink>
-    <UiButton type="submit" size="medium" accent="brand" variant="primary">
+    <UiButton type="submit" size="medium" :accent="submitAccent" variant="primary">
       {{ submitLabel }}
     </UiButton>
   </div>
 </template>
 
 <script lang="ts" setup>
-import UiButton from '@core/components/ui/button/UiButton.vue'
+import UiButton, { type ButtonAccent } from '@core/components/ui/button/UiButton.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import { useI18n } from 'vue-i18n'
 import type { RouteLocationRaw } from 'vue-router'
 
-defineProps<{
+const { submitAccent = 'brand' } = defineProps<{
   submitLabel: string
+  submitAccent?: ButtonAccent
   cancelTo: RouteLocationRaw
 }>()
 

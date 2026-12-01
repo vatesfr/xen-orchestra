@@ -1,6 +1,6 @@
 import NewInternalNetworkDrawer from '@/modules/network/components/drawer/NewInternalNetworkDrawer.vue'
 import { createPool } from '@/test/create-pool.ts'
-import { cancelDrawer, submitDrawer } from '@/test/drawer.ts'
+import { cancelDrawer, getDrawerConfirmButton, setDrawerFieldAndBlur, submitDrawer } from '@/test/drawer.ts'
 import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
@@ -44,6 +44,21 @@ describe('confirm', () => {
     await submitDrawer(wrapper)
 
     expect(wrapper.emitted('confirm')).toEqual([[{ poolId: POOL.id, name: 'Internal network' }]])
+  })
+})
+
+describe('confirm button', () => {
+  it('does not warn about an MTU out of the range of physical interfaces', async () => {
+    const wrapper = await mountDrawer()
+    await getInputWrapper(wrapper, t('name')).get('input').setValue('Internal network')
+
+    await setDrawerFieldAndBlur(wrapper, t('mtu'), '100')
+
+    expect(getInputWrapper(wrapper, t('mtu')).text()).not.toContain(
+      t('network-create:warning:mtu-out-of-range', { min: 1280, max: 9000 })
+    )
+    expect(getDrawerConfirmButton(wrapper).text()).toBe(t('action:create'))
+    expect(getDrawerConfirmButton(wrapper).props('accent')).toBeUndefined()
   })
 })
 
