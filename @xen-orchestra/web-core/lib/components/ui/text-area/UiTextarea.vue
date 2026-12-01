@@ -15,6 +15,9 @@
     <UiInfo v-if="slots.message && accent !== 'neutral'" :accent>
       <slot name="message" />
     </UiInfo>
+    <UiInfo v-if="slots.disabledReason || disabledReason !== undefined" accent="locked">
+      <slot name="disabledReason">{{ disabledReason }}</slot>
+    </UiInfo>
   </div>
 </template>
 
@@ -42,6 +45,7 @@ const {
   disabled?: boolean
   href?: string
   required?: boolean
+  disabledReason?: string
 }>()
 
 const model = defineModel<string>({ required: true })
@@ -50,6 +54,7 @@ const slots = defineSlots<{
   default?(): any
   info?(): any
   message?(): any
+  disabledReason?(): any
 }>()
 
 const { t } = useI18n()
