@@ -1,10 +1,10 @@
 <template>
   <VtsContentSidePanel class="updates">
     <div class="container">
-      <UiInfo v-if="actionError !== undefined" accent="danger" wrap>{{ actionError }}</UiInfo>
-      <UiInfo v-if="hasRecoveryError && recovery !== undefined" accent="warning" wrap>
+      <UiAlert v-if="actionError !== undefined" accent="danger">{{ actionError }}</UiAlert>
+      <UiAlert v-if="hasRecoveryError && recovery !== undefined" accent="warning">
         {{ t('rolling-update:stale-record') }}
-      </UiInfo>
+      </UiAlert>
       <VtsStateHero
         v-if="!isRecoveryReady || (isCheckingPatches && recovery === undefined)"
         format="page"
@@ -67,7 +67,7 @@ import TaskSidePanel from '@/modules/task/components/list/panel/TaskSidePanel.vu
 import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
 import VtsContentSidePanel from '@core/components/layout/VtsContentSidePanel.vue'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
-import UiInfo from '@core/components/ui/info/UiInfo.vue'
+import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
