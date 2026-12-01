@@ -1,6 +1,6 @@
 import { createLogger } from '@xen-orchestra/log'
 import { RestApi } from '../rest-api/rest-api.mjs'
-import { getCAPIApiKey, getCAPIUrl } from './kubernetes.config.mjs'
+import { getCAPIApiKey, getCAPIUrl, isCAPIConfigured } from './kubernetes.config.mjs'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { type Request as ExRequest, type Response as ExResponse } from 'express'
@@ -80,12 +80,24 @@ export class KubernetesService {
     return this.#callCAPI(CAPI_SPEC_PATH)
   }
 
+  isConfigured(): boolean {
+    return isCAPIConfigured(this.#restApi)
+  }
+
   async listClusters(): Promise<unknown> {
     return this.#callCAPI('kubernetes/clusters')
   }
 
+  async getCluster(id: string): Promise<unknown> {
+    return this.#callCAPI(`kubernetes/clusters/${id}`)
+  }
+
   async listNodes(): Promise<unknown> {
     return this.#callCAPI('kubernetes/nodes')
+  }
+
+  async getNode(id: string): Promise<unknown> {
+    return this.#callCAPI(`kubernetes/nodes/${id}`)
   }
 
   async openEventStream(CAPIPath: string, { signal }: { signal: AbortSignal }): Promise<NonNullable<Response['body']>> {

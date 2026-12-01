@@ -253,6 +253,29 @@ describe('openEventStream', () => {
   })
 })
 
+describe('isConfigured', () => {
+  // the event watcher only starts when this is true: a missing setting must not leave it
+  // retrying a request which cannot succeed until XO is restarted
+  const service = (config?: Record<string, string | undefined>) =>
+    makeService(() => assert.fail('CAPI must not be called'), config)
+
+  it('is true when both the URL and the API key are configured', () => {
+    assert.equal(service().isConfigured(), true)
+  })
+
+  it('is false when the URL is not configured', () => {
+    assert.equal(service({ 'rest-api.kubernetesProxyUrl': undefined }).isConfigured(), false)
+  })
+
+  it('is false when the API key is not configured', () => {
+    assert.equal(service({ 'rest-api.kubernetesProxyKey': undefined }).isConfigured(), false)
+  })
+
+  it('is false when a setting is blank', () => {
+    assert.equal(service({ 'rest-api.kubernetesProxyKey': ' \t ' }).isConfigured(), false)
+  })
+})
+
 describe('the CAPI URL', () => {
   it('fails before reaching CAPI when it is not configured', async () => {
     const service = makeService(() => assert.fail('CAPI must not be called without an URL'), {

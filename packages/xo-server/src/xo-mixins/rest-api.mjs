@@ -59,8 +59,15 @@ export default class RestApi {
     const api = subRouter(express, '/rest/v0')
     this.#api = api
     this.#app = app
-    const { mountExternalRoute } = setupRestApi(express, app)
+    const { mountExternalRoute, collections } = setupRestApi(express, app)
     this.#mountExternalRoute = mountExternalRoute
+
+    app.hooks.on('core started', () => {
+      for (const { type, collection, start } of collections) {
+        app.hooks.emit('registerCollection', { collection, type })
+        start?.()
+      }
+    })
   }
 
   registerRestRoutes(routes, base = '/') {

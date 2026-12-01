@@ -4,19 +4,50 @@ import { RestApi } from '../rest-api/rest-api.mjs'
 
 const log = createLogger('xo:rest-api:kubernetes-config')
 
+const CAPI_URL_SETTING = 'rest-api.kubernetesProxyUrl'
+const CAPI_KEY_SETTING = 'rest-api.kubernetesProxyKey'
+
+/**
+ * Returns a configured setting, trimmed, or `undefined` when it is missing or blank
+ *
+ * A blank value is treated as missing: the shipped configuration declares these settings
+ * commented out, and an installation script may leave one empty
+ */
+function getSetting(restApi: RestApi, path: string): string | undefined {
+  const value = restApi.xoApp.config.getOptional<string>(path)
+  if (value === undefined) {
+    return undefined
+  }
+
+  const trimmed = value.trim()
+
+  return trimmed === '' ? undefined : trimmed
+}
+
+/**
+ * Whether a kubernetes proxy is configured at all
+ *
+ * Both settings are required to reach the CAPI, so a missing key means XO must not watch
+ * its events: it would retry a request which cannot succeed until XO is restarted.
+ *
+ * Unlike `getCAPIUrl`, this does not throw: it answers whether XO should talk to a CAPI,
+ * not whether the configuration is usable
+ */
+export function isCAPIConfigured(restApi: RestApi): boolean {
+  return getSetting(restApi, CAPI_URL_SETTING) !== undefined && getSetting(restApi, CAPI_KEY_SETTING) !== undefined
+}
+
 /**
  * Returns the normalized kubernetes proxy CAPI URL.
  *
  * TODO: replace with dynamic URL stored in REDIS ?
  */
 export async function getCAPIUrl(restApi: RestApi): Promise<string> {
-  const configCAPIUrl = restApi.xoApp.config.getOptional<string>('rest-api.kubernetesProxyUrl')
+  const CAPIUrl = getSetting(restApi, CAPI_URL_SETTING)
 
-  if (configCAPIUrl === undefined || configCAPIUrl.trim() === '') {
-    throw new ApiError('Missing kubernetes proxy URL (rest-api.kubernetesProxyUrl) in config file', 503)
+  if (CAPIUrl === undefined) {
+    throw new ApiError(`Missing kubernetes proxy URL (${CAPI_URL_SETTING}) in config file`, 503)
   }
-
-  const CAPIUrl = configCAPIUrl.trim()
 
   let url: URL
   try {
@@ -35,11 +66,11 @@ export async function getCAPIUrl(restApi: RestApi): Promise<string> {
 }
 
 export function getCAPIApiKey(restApi: RestApi): string {
-  const apiKey = restApi.xoApp.config.getOptional<string>('rest-api.kubernetesProxyKey')
+  const apiKey = getSetting(restApi, CAPI_KEY_SETTING)
 
-  if (apiKey === undefined || apiKey.trim() === '') {
-    throw new ApiError('Missing kubernetes proxy key (rest-api.kubernetesProxyKey) in config file', 503)
+  if (apiKey === undefined) {
+    throw new ApiError(`Missing kubernetes proxy key (${CAPI_KEY_SETTING}) in config file`, 503)
   }
 
-  return apiKey.trim()
+  return apiKey
 }

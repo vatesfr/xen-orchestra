@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { EventEmitter } from 'node:events'
 import { createServer } from 'node:http'
 import express from 'express'
 import cookieParser from 'cookie-parser'
@@ -47,6 +48,8 @@ const createMockXoApp = ({
       return { user: { id: 'test-user', permission } }
     },
     runWithApiContext: (user, fn) => storage.run({ user }, fn),
+    // `RestApi` registers the collections contributed by the REST API on `core started`
+    hooks: new EventEmitter(),
     tasks: tasks ?? createMockTasks(),
     getAclV2UserPrivileges: async userId => {
       const extraUser = Object.values(extraUsers).find(u => u.id === userId)
