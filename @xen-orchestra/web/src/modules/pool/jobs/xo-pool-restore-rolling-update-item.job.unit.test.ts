@@ -43,19 +43,23 @@ beforeEach(() => {
 })
 
 describe('validate', () => {
-  itCanRun([
-    { name: 'can run for a pool', mountJob: () => mountJob(createPool()) },
-    {
-      name: 'can run before an item is chosen',
-      mountJob: () => mountJob(createPool(), { item: undefined }),
-    },
-  ])
+  itCanRun([{ name: 'can run for a pool', mountJob: () => mountJob(createPool()) }])
 
   itCannotRun([
     {
       name: 'cannot run without pool',
       mountJob: () => mountJob(undefined),
-      errorMessage: t('job:pool-rolling-update:missing-pool'),
+      errorMessage: t('job:pool-restore-rolling-update-item:missing-pool'),
+    },
+    {
+      name: 'cannot run before an item is chosen',
+      mountJob: () => mountJob(createPool(), { item: undefined }),
+      errorMessage: t('job:pool-restore-rolling-update-item:missing-item'),
+    },
+    {
+      name: 'cannot run on an item which cannot be restored',
+      mountJob: () => mountJob(createPool(), { item: { ...item, restorable: false } }),
+      errorMessage: t('job:pool-restore-rolling-update-item:not-restorable'),
     },
   ])
 

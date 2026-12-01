@@ -1,3 +1,4 @@
+import type { MissingPatch } from '@/modules/host/remote-resources/use-xo-host-missing-patches-collection.ts'
 import { useXoPoolRollingUpdateJob } from '@/modules/pool/jobs/xo-pool-rolling-update.job.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import type { RollingUpdateStartOptions } from '@/modules/pool/utils/rolling-update.util.ts'
@@ -8,6 +9,7 @@ import { itCanRun, itCannotRun, itRejectsWithRequestError } from '@/test/job-cas
 import { answerPostsWithTask, mockXoTaskUtils, taskUtilsMock } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
+import type { PoolRollingUpdatePrecheck } from '@vates/types'
 import { flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
 
@@ -18,8 +20,20 @@ const { monitorTask: monitorTaskMock } = taskUtilsMock
 // The task collection would open an SSE subscription
 mockXoTaskUtils()
 
-function mountJob(pool: FrontXoPool | undefined, options?: RollingUpdateStartOptions) {
-  const { wrapper } = mountComposable(() => useXoPoolRollingUpdateJob(() => pool, ref(options)))
+const MISSING_PATCHES: MissingPatch[] = [{ name: 'xapi', version: '25.6.0' }]
+
+type JobArgs = {
+  options?: RollingUpdateStartOptions
+  checks?: PoolRollingUpdatePrecheck[]
+  missingPatches?: MissingPatch[]
+}
+
+function mountJob(pool: FrontXoPool | undefined, overrides: JobArgs = {}) {
+  const { options, checks, missingPatches } = { checks: [], missingPatches: MISSING_PATCHES, ...overrides }
+
+  const { wrapper } = mountComposable(() =>
+    useXoPoolRollingUpdateJob(() => pool, ref(options), ref(checks), ref(missingPatches))
+  )
 
   return wrapper.vm
 }
@@ -31,13 +45,37 @@ beforeEach(() => {
 })
 
 describe('validate', () => {
-  itCanRun([{ name: 'can run for a pool', mountJob: () => mountJob(createPool()) }])
+  itCanRun([
+    { name: 'can run for a pool', mountJob: () => mountJob(createPool()) },
+    {
+      name: 'can run when an option of the start lifts the blocking check',
+      mountJob: () =>
+        mountJob(createPool(), {
+          checks: [{ id: 'pinnedVms', result: 'blocking', liftedBy: 'shutdownPinnedVms', objects: [] }],
+        }),
+    },
+  ])
 
   itCannotRun([
     {
       name: 'cannot run without pool',
       mountJob: () => mountJob(undefined),
       errorMessage: t('job:pool-rolling-update:missing-pool'),
+    },
+    {
+      name: 'cannot run without missing patch',
+      mountJob: () => mountJob(createPool(), { missingPatches: [] }),
+      errorMessage: t('job:pool-rolling-update:no-missing-patches'),
+    },
+    {
+      name: 'cannot run while the missing patches are unknown',
+      mountJob: () => mountJob(createPool(), { missingPatches: undefined }),
+      errorMessage: t('job:pool-rolling-update:missing-patches-unavailable'),
+    },
+    {
+      name: 'cannot run without precheck',
+      mountJob: () => mountJob(createPool(), { checks: undefined }),
+      errorMessage: t('job:pool-rolling-update:missing-precheck'),
     },
   ])
 
@@ -60,7 +98,7 @@ describe('run', () => {
     const pool = createPool()
     const options = { shutdownPinnedVms: true }
 
-    await mountJob(pool, options).run()
+    await mountJob(pool, { options }).run()
 
     expect(fetchPostMock).toHaveBeenCalledWith(`pools/${pool.id}/actions/rolling_update`, options)
     expect(monitorTaskMock).not.toHaveBeenCalled()

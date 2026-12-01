@@ -9,7 +9,7 @@
         <UiInfo accent="info" wrap>{{ t('rolling-update:resume-message') }}</UiInfo>
         <template v-if="operatorChanges.length > 0">
           <UiInfo v-for="change in operatorChanges" :key="getRollingUpdateItemKey(change)" accent="warning" wrap>
-            {{ getRollingUpdateOperatorChangeLabel(t, change) }}
+            {{ getOperatorChangeLabel(change) }}
           </UiInfo>
           <UiCheckbox v-model="options.acceptOperatorChanges" accent="brand">
             {{ t('rolling-update:accept-operator-changes') }}
@@ -31,26 +31,20 @@
 </template>
 
 <script lang="ts" setup>
-import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import { useXoPoolRollingUpdatePrecheck } from '@/modules/pool/remote-resources/use-xo-pool-rolling-update-precheck.ts'
-import {
-  getOfferedStartOptions,
-  getRollingUpdateItemKey,
-  getRollingUpdateOperatorChangeLabel,
-  type RollingUpdateResumeOptions,
-} from '@/modules/pool/utils/rolling-update.util.ts'
+import { usePoolRollingUpdateLabels } from '@/modules/pool/composables/use-pool-rolling-update-labels.composable.ts'
+import { getRollingUpdateItemKey, type RollingUpdateResumeOptions } from '@/modules/pool/utils/rolling-update.util.ts'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
 import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiModal from '@core/components/ui/modal/UiModal.vue'
 import type { PoolRollingUpdateRecoveryOperatorChange } from '@vates/types'
-import { computed, reactive } from 'vue'
+import { reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { poolId, operatorChanges } = defineProps<{
-  poolId: FrontXoPool['id']
+const { operatorChanges } = defineProps<{
   operatorChanges: PoolRollingUpdateRecoveryOperatorChange[]
+  canBypassBackupCheck: boolean
 }>()
 
 const emit = defineEmits<{
@@ -60,12 +54,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const { checks } = useXoPoolRollingUpdatePrecheck({}, () => poolId)
+const { getOperatorChangeLabel } = usePoolRollingUpdateLabels()
 
 const options = reactive<RollingUpdateResumeOptions>({})
-
-// A resume refuses to run over backups like a start does, and takes the same option to go on anyway
-const canBypassBackupCheck = computed(() => getOfferedStartOptions(checks.value).includes('bypassBackupCheck'))
 </script>
 
 <style lang="postcss" scoped>

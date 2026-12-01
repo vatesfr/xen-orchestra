@@ -1,13 +1,10 @@
 import type {
   PoolRollingUpdatePrecheck,
   PoolRollingUpdateRecovery,
-  PoolRollingUpdateRecoveryError,
   PoolRollingUpdateRecoveryHost,
-  PoolRollingUpdateRecoveryOperatorChange,
   PoolRollingUpdateRecoveryRun,
   PoolRollingUpdateRecoveryStep,
 } from '@vates/types'
-import { kebabCase } from 'lodash-es'
 
 export type RollingUpdatePageState = 'before-start' | 'running' | 'interrupted' | 'review' | 'blocked' | 'up-to-date'
 
@@ -46,6 +43,10 @@ const START_OPTIONS: ReadonlySet<string> = new Set<RollingUpdateStartOption>([
   'bypassBackupCheck',
   'shutdownPinnedVms',
 ])
+
+function isStartOption(option: string | undefined): option is RollingUpdateStartOption {
+  return option !== undefined && START_OPTIONS.has(option)
+}
 
 function isHostDone(host: PoolRollingUpdateRecoveryHost) {
   return host.status === 'succeeded' || host.status === 'not-needed'
@@ -132,8 +133,8 @@ export function getOfferedStartOptions(checks: PoolRollingUpdatePrecheck[]): Rol
   const options = new Set<RollingUpdateStartOption>()
 
   for (const { result, liftedBy } of checks) {
-    if (result === 'blocking' && liftedBy !== undefined && START_OPTIONS.has(liftedBy)) {
-      options.add(liftedBy as RollingUpdateStartOption)
+    if (result === 'blocking' && isStartOption(liftedBy)) {
+      options.add(liftedBy)
     }
   }
 
@@ -143,10 +144,18 @@ export function getOfferedStartOptions(checks: PoolRollingUpdatePrecheck[]): Rol
 /** Whether a blocking check remains which none of the selected options lifts */
 export function isRollingUpdateStartBlocked(checks: PoolRollingUpdatePrecheck[], options: RollingUpdateStartOptions) {
   return checks.some(
-    ({ result, liftedBy }) =>
-      result === 'blocking' &&
-      (liftedBy === undefined || !START_OPTIONS.has(liftedBy) || options[liftedBy as RollingUpdateStartOption] !== true)
+    ({ result, liftedBy }) => result === 'blocking' && (!isStartOption(liftedBy) || options[liftedBy] !== true)
   )
+}
+
+/** The blocking checks which no option of the start lifts: they must be fixed before the start */
+export function getRollingUpdateBlockingChecks(checks: PoolRollingUpdatePrecheck[]) {
+  return checks.filter(({ result, liftedBy }) => result === 'blocking' && !isStartOption(liftedBy))
+}
+
+/** A run which succeeded has nothing left to resume: it can only be closed */
+export function isRollingUpdateResumable(run: PoolRollingUpdateRecoveryRun) {
+  return run.status !== 'succeeded' && run.resumable !== false
 }
 
 /** A run can be closed once nothing which can be restored is left */
@@ -190,41 +199,6 @@ export function getRollingUpdateEstimatedEnd(run: PoolRollingUpdateRecoveryRun, 
 
 export function getRollingUpdateItemKey(item: { type: string; id: string }) {
   return `${item.type}/${item.id}`
-}
-
-type Translate = (key: string, named?: Record<string, unknown>) => string
-
-/** The kind and the name of an item of a run, e.g. "Schedule nightly" */
-export function getRollingUpdateItemLabel(t: Translate, item: { type: string; id: string; name?: string }) {
-  return `${t(`rolling-update:item-type:${kebabCase(item.type)}`)} ${item.name ?? item.id}`
-}
-
-export function getRollingUpdateOperatorChangeLabel(t: Translate, change: PoolRollingUpdateRecoveryOperatorChange) {
-  return t(`rolling-update:operator-change:${change.observed}`, { item: getRollingUpdateItemLabel(t, change) })
-}
-
-// The XAPI codes which tell why a VM cannot leave its host, and have a label
-const KNOWN_REASONS = new Set([
-  'HOST_NOT_ENOUGH_FREE_MEMORY',
-  'VM_LACKS_FEATURE',
-  'VM_REQUIRES_NETWORK',
-  'VM_REQUIRES_SR',
-])
-
-/** Why a VM cannot be migrated, in words when the XAPI code is known, e.g. "… (VM_REQUIRES_SR)" */
-export function getRollingUpdateReasonLabel(t: Translate, code: string) {
-  return KNOWN_REASONS.has(code) ? `${t(`rolling-update:reason:${kebabCase(code)}`)} (${code})` : code
-}
-
-/** One line for an error of a run: its details, stack included, are shown apart */
-export function getRollingUpdateErrorSummary(t: Translate, error: PoolRollingUpdateRecoveryError) {
-  const { code, message, params } = error
-
-  if (code === 'CANNOT_EVACUATE_HOST' && Array.isArray(params) && typeof params[0] === 'string') {
-    return t('rolling-update:error:cannot-evacuate-host', { reason: getRollingUpdateReasonLabel(t, params[0]) })
-  }
-
-  return message ?? (code !== undefined ? String(code) : t('error'))
 }
 
 /** Share of the steps which are done, among the steps the hosts need, from 0 to 100 */
