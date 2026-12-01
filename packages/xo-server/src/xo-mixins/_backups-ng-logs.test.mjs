@@ -46,6 +46,22 @@ describe('computeStatusAndSortSubtasks()', () => {
     )
   })
 
+  it('gives the status interrupted to the log of a job run whose backup worker was stopped with xo-server', () => {
+    for (const signal of ['SIGTERM', 'SIGINT']) {
+      const result = { name: 'Error', message: `backup worker killed by ${signal}`, exitCode: null, signal }
+      const backupTask = task('interrupted', { result })
+
+      assert.equal(computeStatusAndSortSubtasks(task('failure', { result, tasks: [backupTask] })), 'interrupted')
+    }
+  })
+
+  it('still gives the status failure to the log of a job run whose backup worker was killed by SIGKILL', () => {
+    const result = { name: 'Error', message: 'backup worker killed by SIGKILL', exitCode: null, signal: 'SIGKILL' }
+    const backupTask = task('failure', { result })
+
+    assert.equal(computeStatusAndSortSubtasks(task('failure', { result, tasks: [backupTask] })), 'failure')
+  })
+
   it('gives the status interrupted to an aborted VM, without failing its run', () => {
     const transfer = aborted('failure', { result: ABORT_ERROR })
     transfer.status = computeStatusAndSortSubtasks(transfer)

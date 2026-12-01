@@ -115,8 +115,20 @@ disableMergeWorker = false
 # Runs the backup jobs not handled by an XO Proxy inside the xo-server process, instead of a dedicated backup
 # worker process for each job
 #
-# Such a job shares the process with the rest of XO, and it can be aborted from its task.
+# Such a job shares the process with the rest of XO.
 #disableWorkers = false
+
+# Once the cleanup of an aborted job is skipped, its backup worker is killed when nothing has been received from it
+# during this delay (a merge reports its progress)
+#
+# A merge reports its progress at least every 30 seconds while it copies blocks: a shorter delay may kill a worker in the
+# middle of a merge.
+#
+# The cleanup steps that a skipped cleanup still runs without reporting anything (restart of a VM shut down for an
+# offline backup, restore of the blocked operations of the VM, end of a merge) may then not complete.
+#
+# 0 disables the kill.
+workerKillDelay = '5 min'
 
 # Mode to use for newly created backup directories
 #
