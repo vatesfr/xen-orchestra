@@ -883,6 +883,7 @@
   "job:host-start:in-progress": "Démarrage de l'hôte en cours…",
   "job:host-start:missing-host": "Pas d'hôte à démarrer",
   "job:host-start:power-on-disabled": "Démarrage désactivé",
+  "job:import:in-progress": "Import en cours…",
   "job:migrate:in-progress": "Migration en cours…",
   "job:network-delete:has-n-physical-pif-connected": "Le réseau a un PIF physique connecté | Le réseau a {n} PIFs physiques connectés",
   "job:network-delete:has-n-pif-connected": "Le réseau a un PIF connecté | Le réseau a {n} PIFs connectés",
