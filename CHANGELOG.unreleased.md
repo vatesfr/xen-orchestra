@@ -13,6 +13,8 @@
 
 > Users must be able to say: "I had this issue, happy to know it's fixed"
 
+- [Backups] Fix `Body Timeout Error` on incremental backups and replications of VMs with several large disks: the number of disks transferred in parallel per VM now also limits the number of exports opened on the host, and it can be set in the advanced settings of the job (PR [#10687](https://github.com/vatesfr/xen-orchestra/pull/10687))
+
 ### Packages to release
 
 > When modifying a package, add it here with its release type.
@@ -28,5 +30,11 @@
 > Keep this list alphabetically ordered to avoid merge conflicts
 
 <!--packages-start-->
+
+- @xen-orchestra/backups minor
+- @xen-orchestra/disk-transform minor
+- @xen-orchestra/xapi minor
+- xo-server minor
+- xo-web minor
 
 <!--packages-end-->
