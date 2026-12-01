@@ -34,7 +34,6 @@ export function usePoolRollingUpdateStart(
     run,
     canRun: canStartRollingUpdate,
     isRunning: isStartingRollingUpdate,
-    errorMessage: startRollingUpdateErrorMessage,
   } = useXoPoolRollingUpdateJob(
     pool,
     options,
@@ -71,5 +70,5 @@ export function usePoolRollingUpdateStart(
     return open({ props: { checks: checks.value } })
   }
 
-  return { startRollingUpdate, canStartRollingUpdate, isStartingRollingUpdate, startRollingUpdateErrorMessage }
+  return { startRollingUpdate, canStartRollingUpdate, isStartingRollingUpdate }
 }

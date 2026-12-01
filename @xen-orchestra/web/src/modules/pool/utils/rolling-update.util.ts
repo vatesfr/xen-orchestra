@@ -1,12 +1,9 @@
 import type {
   PoolRollingUpdatePrecheck,
   PoolRollingUpdateRecovery,
-  PoolRollingUpdateRecoveryError,
   PoolRollingUpdateRecoveryHost,
-  PoolRollingUpdateRecoveryOperatorChange,
   PoolRollingUpdateRecoveryRun,
   PoolRollingUpdateRecoveryStep,
-  PoolRollingUpdateRecoveryUnrestoredItem,
 } from '@vates/types'
 
 export type RollingUpdatePageState = 'before-start' | 'running' | 'interrupted' | 'review' | 'blocked' | 'up-to-date'
@@ -202,87 +199,6 @@ export function getRollingUpdateEstimatedEnd(run: PoolRollingUpdateRecoveryRun, 
 
 export function getRollingUpdateItemKey(item: { type: string; id: string }) {
   return `${item.type}/${item.id}`
-}
-
-type Translate = (key: string, named?: Record<string, unknown>) => string
-
-type RollingUpdateItemType =
-  | PoolRollingUpdateRecoveryUnrestoredItem['type']
-  | PoolRollingUpdateRecoveryOperatorChange['type']
-
-function getItemTypeLabel(t: Translate, type: RollingUpdateItemType) {
-  switch (type) {
-    case 'autoPowerOn':
-      return t('rolling-update:item-type:auto-power-on')
-    case 'ha':
-      return t('rolling-update:item-type:ha')
-    case 'haHeartbeatSr':
-      return t('rolling-update:item-type:ha-heartbeat-sr')
-    case 'haltedPinnedVm':
-      return t('rolling-update:item-type:halted-pinned-vm')
-    case 'host':
-      return t('rolling-update:item-type:host')
-    case 'loadBalancer':
-      return t('rolling-update:item-type:load-balancer')
-    case 'schedule':
-      return t('rolling-update:item-type:schedule')
-    case 'vm':
-      return t('rolling-update:item-type:vm')
-    case 'wlb':
-      return t('rolling-update:item-type:wlb')
-  }
-}
-
-/** The kind and the name of an item of a run, e.g. "Schedule nightly" */
-export function getRollingUpdateItemLabel(
-  t: Translate,
-  item: { type: RollingUpdateItemType; id: string; name?: string }
-) {
-  return `${getItemTypeLabel(t, item.type)} ${item.name ?? item.id}`
-}
-
-export function getRollingUpdateOperatorChangeLabel(t: Translate, change: PoolRollingUpdateRecoveryOperatorChange) {
-  const item = getRollingUpdateItemLabel(t, change)
-
-  return change.observed === 'enabled'
-    ? t('rolling-update:operator-change:enabled', { item })
-    : t('rolling-update:operator-change:missing', { item })
-}
-
-function getKnownReasonLabel(t: Translate, code: string) {
-  switch (code) {
-    case 'HOST_NOT_ENOUGH_FREE_MEMORY':
-      return t('rolling-update:reason:host-not-enough-free-memory')
-    case 'VM_LACKS_FEATURE':
-      return t('rolling-update:reason:vm-lacks-feature')
-    case 'VM_REQUIRES_NETWORK':
-      return t('rolling-update:reason:vm-requires-network')
-    case 'VM_REQUIRES_SR':
-      return t('rolling-update:reason:vm-requires-sr')
-    default:
-      return undefined
-  }
-}
-
-/** Why a VM cannot be migrated, in words when the XAPI code is known, e.g. "… (VM_REQUIRES_SR)" */
-export function getRollingUpdateReasonLabel(t: Translate, code: string) {
-  const label = getKnownReasonLabel(t, code)
-
-  return label === undefined ? code : `${label} (${code})`
-}
-
-/**
- * One line for an error of a run: its details are shown apart. The message of a command which fails on a host holds
- * its whole output, e.g. the one of `yum update`
- */
-export function getRollingUpdateErrorSummary(t: Translate, error: PoolRollingUpdateRecoveryError) {
-  const { code, message, params } = error
-
-  if (code === 'CANNOT_EVACUATE_HOST' && Array.isArray(params) && typeof params[0] === 'string') {
-    return t('rolling-update:error:cannot-evacuate-host', { reason: getRollingUpdateReasonLabel(t, params[0]) })
-  }
-
-  return message?.split('\n')[0] ?? (code !== undefined ? String(code) : t('error'))
 }
 
 /** Share of the steps which are done, among the steps the hosts need, from 0 to 100 */

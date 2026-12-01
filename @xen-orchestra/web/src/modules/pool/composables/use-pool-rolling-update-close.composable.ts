@@ -13,12 +13,11 @@ export function usePoolRollingUpdateClose(
     run,
     canRun: canCloseRollingUpdate,
     isRunning: isClosingRollingUpdate,
-    errorMessage: closeRollingUpdateErrorMessage,
   } = useXoPoolFinalizeRollingUpdateJob(rawPool, false, rawRecovery)
 
   function closeRollingUpdate() {
     return runAndReload(run)
   }
 
-  return { closeRollingUpdate, canCloseRollingUpdate, isClosingRollingUpdate, closeRollingUpdateErrorMessage }
+  return { closeRollingUpdate, canCloseRollingUpdate, isClosingRollingUpdate }
 }

@@ -24,7 +24,6 @@ export function usePoolRollingUpdateResume(
     run,
     canRun: canResumeRollingUpdate,
     isRunning: isResumingRollingUpdate,
-    errorMessage: resumeRollingUpdateErrorMessage,
   } = useXoPoolResumeRollingUpdateJob(pool, options, rollingUpdateRun)
 
   const { checks } = useXoPoolRollingUpdatePrecheck({ isEnabled: canResumeRollingUpdate }, () => pool.value.id)
@@ -53,5 +52,5 @@ export function usePoolRollingUpdateResume(
     return open({ props })
   }
 
-  return { resumeRollingUpdate, canResumeRollingUpdate, isResumingRollingUpdate, resumeRollingUpdateErrorMessage }
+  return { resumeRollingUpdate, canResumeRollingUpdate, isResumingRollingUpdate }
 }

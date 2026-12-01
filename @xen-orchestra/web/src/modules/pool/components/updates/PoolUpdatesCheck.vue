@@ -17,9 +17,8 @@
 
 <script lang="ts" setup>
 import { useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
-import { usePoolRollingUpdateCheckLabel } from '@/modules/pool/composables/use-pool-rolling-update-check-label.composable.ts'
+import { usePoolRollingUpdateLabels } from '@/modules/pool/composables/use-pool-rolling-update-labels.composable.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import { getRollingUpdateReasonLabel } from '@/modules/pool/utils/rolling-update.util.ts'
 import { useXoScheduleCollection } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
@@ -51,7 +50,7 @@ const { getScheduleById } = useXoScheduleCollection()
 
 const { buildXo5Route } = useXoRoutes()
 
-const getCheckLabel = usePoolRollingUpdateCheckLabel()
+const { getCheckLabel, getReasonLabel } = usePoolRollingUpdateLabels()
 
 const label = computed(() => getCheckLabel(check.id))
 
@@ -94,7 +93,7 @@ const objects = computed(() =>
     key: `${object.type}/${object.id}`,
     name: getObjectName(object),
     link: getObjectLink(object),
-    reason: object.reason === undefined ? undefined : getRollingUpdateReasonLabel(t, object.reason),
+    reason: object.reason === undefined ? undefined : getReasonLabel(object.reason),
   }))
 )
 </script>

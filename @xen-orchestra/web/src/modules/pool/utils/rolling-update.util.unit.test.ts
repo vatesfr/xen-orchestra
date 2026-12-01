@@ -2,20 +2,15 @@ import {
   canCloseRollingUpdate,
   getOfferedStartOptions,
   getRollingUpdateBlockingChecks,
-  getRollingUpdateErrorSummary,
   getRollingUpdateEstimatedEnd,
   getRollingUpdateHostStatus,
-  getRollingUpdateItemLabel,
-  getRollingUpdateOperatorChangeLabel,
   getRollingUpdatePageState,
   getRollingUpdateProgress,
-  getRollingUpdateReasonLabel,
   getRollingUpdateStepColumns,
   isRollingUpdateLive,
   isRollingUpdateResumable,
   isRollingUpdateStartBlocked,
 } from '@/modules/pool/utils/rolling-update.util.ts'
-import { t } from '@/test/i18n.ts'
 import type {
   PoolRollingUpdatePrecheck,
   PoolRollingUpdateRecovery,
@@ -317,84 +312,6 @@ describe('getRollingUpdateEstimatedEnd', () => {
     const run = createRun({ hosts: { a: createHost('succeeded'), b: createHost('pending') } })
 
     expect(getRollingUpdateEstimatedEnd(run, now)).toBeUndefined()
-  })
-})
-
-describe('labels', () => {
-  it('labels an item with its kind and its name', () => {
-    expect(getRollingUpdateItemLabel(t, { type: 'haltedPinnedVm', id: 'vm-1', name: 'db' })).toBe(
-      `${t('rolling-update:item-type:halted-pinned-vm')} db`
-    )
-  })
-
-  it('falls back to the id of an item without name', () => {
-    expect(getRollingUpdateItemLabel(t, { type: 'schedule', id: 'schedule-1' })).toBe(
-      `${t('rolling-update:item-type:schedule')} schedule-1`
-    )
-  })
-
-  it.each(['enabled', 'missing'] as const)('labels an operator change observed as %s', observed => {
-    const change = {
-      type: 'ha',
-      id: 'pool-789',
-      name: 'HA',
-      expected: observed === 'enabled' ? 'disabled' : 'present',
-      observed,
-    } as const
-
-    expect(getRollingUpdateOperatorChangeLabel(t, change)).toBe(
-      t(`rolling-update:operator-change:${observed}`, { item: getRollingUpdateItemLabel(t, change) })
-    )
-  })
-})
-
-describe('getRollingUpdateReasonLabel', () => {
-  it('explains a known XAPI code, and keeps the code', () => {
-    expect(getRollingUpdateReasonLabel(t, 'VM_REQUIRES_SR')).toBe(
-      `${t('rolling-update:reason:vm-requires-sr')} (VM_REQUIRES_SR)`
-    )
-  })
-
-  it('falls back to the code when it is not known', () => {
-    expect(getRollingUpdateReasonLabel(t, 'SOME_NEW_CODE')).toBe('SOME_NEW_CODE')
-  })
-})
-
-describe('getRollingUpdateErrorSummary', () => {
-  it('explains why a host cannot be evacuated', () => {
-    const error = {
-      code: 'CANNOT_EVACUATE_HOST',
-      params: ['VM_REQUIRES_SR', 'OpaqueRef:vm', 'OpaqueRef:sr'],
-      message: 'CANNOT_EVACUATE_HOST(VM_REQUIRES_SR, OpaqueRef:vm, OpaqueRef:sr)',
-      stack: 'XapiError: CANNOT_EVACUATE_HOST\n    at somewhere',
-    }
-
-    expect(getRollingUpdateErrorSummary(t, error)).toBe(
-      t('rolling-update:error:cannot-evacuate-host', { reason: getRollingUpdateReasonLabel(t, 'VM_REQUIRES_SR') })
-    )
-  })
-
-  it('is the message of any other error, without its stack', () => {
-    expect(
-      getRollingUpdateErrorSummary(t, { message: 'connection lost', stack: 'Error: connection lost\n    at x' })
-    ).toBe('connection lost')
-  })
-
-  it('is the first line of a message which holds the output of a command', () => {
-    const error = {
-      code: '1',
-      message:
-        "1(Command ['yum', 'update', '-y'] failed with code: 1, stdout: 'Loaded plugins: fastestmirror\nResolving Dependencies\n--> Running transaction check'",
-    }
-
-    expect(getRollingUpdateErrorSummary(t, error)).toBe(
-      "1(Command ['yum', 'update', '-y'] failed with code: 1, stdout: 'Loaded plugins: fastestmirror"
-    )
-  })
-
-  it('falls back to the code, then to a generic label', () => {
-    expect(getRollingUpdateErrorSummary(t, { code: 'HOST_OFFLINE' })).toBe('HOST_OFFLINE')
-    expect(getRollingUpdateErrorSummary(t, {})).toBe(t('error'))
   })
 })
 

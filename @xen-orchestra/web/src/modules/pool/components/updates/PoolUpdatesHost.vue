@@ -18,15 +18,15 @@
       </li>
     </ul>
     <UiInfo v-if="host.lastError !== null && !hideError" accent="danger" wrap>
-      {{ getRollingUpdateErrorSummary(t, host.lastError) }}
+      {{ getErrorSummary(host.lastError) }}
     </UiInfo>
   </div>
 </template>
 
 <script lang="ts" setup>
 import { type FrontXoHost, useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
+import { usePoolRollingUpdateLabels } from '@/modules/pool/composables/use-pool-rolling-update-labels.composable.ts'
 import {
-  getRollingUpdateErrorSummary,
   getRollingUpdateHostStatus,
   getRollingUpdateStepColumns,
   type RollingUpdateStepColumn,
@@ -61,6 +61,8 @@ const STEP_ACCENTS: Record<PoolRollingUpdateRecoveryStep['status'], InfoAccent> 
 const { t } = useI18n()
 
 const { getHostById } = useXoHostCollection()
+
+const { getErrorSummary } = usePoolRollingUpdateLabels()
 
 const status = useMapper<PoolRollingUpdateRecoveryHost['status'] | 'unknown', { label: string; accent: TagAccent }>(
   () => getRollingUpdateHostStatus(host),

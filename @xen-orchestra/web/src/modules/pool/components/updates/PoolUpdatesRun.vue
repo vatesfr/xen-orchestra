@@ -27,7 +27,7 @@
         {{ t('rolling-update:plan-change', { n: run.planChange.addedHostIds.length }) }}
       </UiInfo>
       <UiInfo v-if="lastError !== null && !isHostError" accent="danger" wrap>
-        {{ getRollingUpdateErrorSummary(t, lastError) }}
+        {{ getErrorSummary(lastError) }}
       </UiInfo>
       <template v-for="hostId in hostIds" :key="hostId">
         <VtsDivider type="stretch" />
@@ -77,12 +77,7 @@
         :accent="conflict.reason === 'migration-failed' ? 'danger' : 'warning'"
         wrap
       >
-        {{
-          t(`rolling-update:vm-conflict:${conflict.reason}`, {
-            vm: conflict.vmName ?? conflict.vmId,
-            host: getHostById(conflict.hostId)?.name_label ?? conflict.hostId,
-          })
-        }}
+        {{ getVmConflictLabel(conflict, getHostById(conflict.hostId)?.name_label ?? conflict.hostId) }}
         <template v-if="conflict.message !== undefined">{{ `: ${conflict.message}` }}</template>
       </UiInfo>
     </UiCard>
@@ -90,14 +85,14 @@
     <UiCard v-if="run.operatorChanges.length > 0">
       <UiCardTitle>{{ t('rolling-update:operator-changes') }}</UiCardTitle>
       <UiInfo v-for="change in run.operatorChanges" :key="getRollingUpdateItemKey(change)" accent="warning" wrap>
-        {{ getRollingUpdateOperatorChangeLabel(t, change) }}
+        {{ getOperatorChangeLabel(change) }}
       </UiInfo>
     </UiCard>
 
     <UiCard v-if="items.length > 0">
       <UiCardTitle>{{ t('rolling-update:unrestored-items') }}</UiCardTitle>
       <VtsCardRowKeyValue v-for="{ item, isRestored } in items" :key="getRollingUpdateItemKey(item)">
-        <template #key>{{ getRollingUpdateItemLabel(t, item) }}</template>
+        <template #key>{{ getItemLabel(item) }}</template>
         <template #value>
           <UiTag v-if="isRestored" accent="success" variant="secondary">{{ t('restored') }}</UiTag>
           <UiTag v-else-if="!item.restorable" accent="neutral" variant="secondary">
@@ -135,12 +130,10 @@
 <script lang="ts" setup>
 import { type FrontXoHost, useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import PoolUpdatesHost from '@/modules/pool/components/updates/PoolUpdatesHost.vue'
+import { usePoolRollingUpdateLabels } from '@/modules/pool/composables/use-pool-rolling-update-labels.composable.ts'
 import {
-  getRollingUpdateErrorSummary,
   getRollingUpdateEstimatedEnd,
   getRollingUpdateItemKey,
-  getRollingUpdateItemLabel,
-  getRollingUpdateOperatorChangeLabel,
   getRollingUpdateProgress,
   isRollingUpdateResumable,
   type RollingUpdatePageState,
@@ -190,6 +183,8 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const { getHostById } = useXoHostCollection()
+
+const { getItemLabel, getOperatorChangeLabel, getVmConflictLabel, getErrorSummary } = usePoolRollingUpdateLabels()
 
 const selectedTaskId = useRouteQuery('id')
 

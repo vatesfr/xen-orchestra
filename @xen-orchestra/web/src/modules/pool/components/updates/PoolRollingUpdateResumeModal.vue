@@ -9,7 +9,7 @@
         <UiInfo accent="info" wrap>{{ t('rolling-update:resume-message') }}</UiInfo>
         <template v-if="operatorChanges.length > 0">
           <UiInfo v-for="change in operatorChanges" :key="getRollingUpdateItemKey(change)" accent="warning" wrap>
-            {{ getRollingUpdateOperatorChangeLabel(t, change) }}
+            {{ getOperatorChangeLabel(change) }}
           </UiInfo>
           <UiCheckbox v-model="options.acceptOperatorChanges" accent="brand">
             {{ t('rolling-update:accept-operator-changes') }}
@@ -31,11 +31,8 @@
 </template>
 
 <script lang="ts" setup>
-import {
-  getRollingUpdateItemKey,
-  getRollingUpdateOperatorChangeLabel,
-  type RollingUpdateResumeOptions,
-} from '@/modules/pool/utils/rolling-update.util.ts'
+import { usePoolRollingUpdateLabels } from '@/modules/pool/composables/use-pool-rolling-update-labels.composable.ts'
+import { getRollingUpdateItemKey, type RollingUpdateResumeOptions } from '@/modules/pool/utils/rolling-update.util.ts'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
 import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
@@ -56,6 +53,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+const { getOperatorChangeLabel } = usePoolRollingUpdateLabels()
 
 const options = reactive<RollingUpdateResumeOptions>({})
 </script>

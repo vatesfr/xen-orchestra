@@ -16,12 +16,7 @@ export function usePoolRollingUpdateForceClose(
 
   const { t } = useI18n()
 
-  const {
-    run,
-    canRun: canForceCloseRollingUpdate,
-    isRunning: isForceClosingRollingUpdate,
-    errorMessage: forceCloseRollingUpdateErrorMessage,
-  } = useXoPoolFinalizeRollingUpdateJob(pool, true, rawRecovery)
+  const { run } = useXoPoolFinalizeRollingUpdateJob(pool, true, rawRecovery)
 
   const { open: openTypeToConfirmModal } = useTypeToConfirmModal()
 
@@ -44,10 +39,5 @@ export function usePoolRollingUpdateForceClose(
     })
   }
 
-  return {
-    forceCloseRollingUpdate,
-    canForceCloseRollingUpdate,
-    isForceClosingRollingUpdate,
-    forceCloseRollingUpdateErrorMessage,
-  }
+  return { forceCloseRollingUpdate }
 }
