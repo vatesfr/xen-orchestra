@@ -1,6 +1,7 @@
 import type { Branded, XapiXoRecord, XoUser } from '@vates/types'
 import type { AnyPrivilege } from '@xen-orchestra/acl'
-import { KubernetesCollections } from '../kubernetes/kubernetes.event.mjs'
+import type { KubernetesCollections } from '../kubernetes/kubernetes.event.mjs'
+import type { EventEmitter } from 'node:events'
 
 export type SubscriberId = Branded<'Subscriber'>
 
@@ -25,6 +26,18 @@ export type NonXapiListenerType =
   | KubernetesCollections
 
 export type XoListenerType = XapiListenerType | NonXapiListenerType
+
+export type XoCollection = EventEmitter & {
+  get(): Promise<unknown[]>
+  first(id: string): Promise<unknown>
+}
+
+/** a collection a feature of the REST API contributes, for `registerCollection` in xo-server */
+export type CollectionRegistration = {
+  type: XoListenerType
+  collection: XoCollection
+  start?: () => void
+}
 
 export type ListenerType = XoListenerType | 'ping'
 
