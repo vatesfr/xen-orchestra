@@ -96,7 +96,7 @@
   "action:duplicate": "Dupliquer",
   "action:duplicate-n-vms": "Dupliquer 1 VM | Dupliquer {n} VMs",
   "action:edit": "Modifier",
-  "action:edit-backup-job": "@:action:edit le job de sauvegarde",
+  "action:edit-backup-job": "@:action:edit le @.lower:backup-job",
   "action:edit-br": "@:action:edit le BR",
   "action:edit-config": "Modifier config",
   "action:edit-n-brs": "@:action:edit {n} BRs",

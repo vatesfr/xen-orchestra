@@ -1,28 +1,28 @@
 <template>
   <div class="backup-job-review-target">
     <VtsTabularKeyValueList v-if="form.hasStorageTargetChoice.value">
-      <BackupJobReviewRow
+      <ReviewRow
         :label="t('storage-target')"
         :value="storageTargetsLabel"
-        :overridden="isTargetOverridden('storageTargets')"
+        :overridden="targetOverridden.storageTargets"
       />
     </VtsTabularKeyValueList>
 
     <template v-if="form.hasBackupRepositorySection.value">
       <UiSubtitle>{{ t('backup-repositories') }}</UiSubtitle>
       <VtsTabularKeyValueList>
-        <BackupJobReviewRow
+        <ReviewRow
           v-if="form.hasTargetProxy.value"
           :label="t('target-proxy')"
           :value="targetProxy?.name"
-          :overridden="isBackupRepositoryOverridden('targetProxy')"
+          :overridden="backupRepositoryOverridden.targetProxy"
         />
-        <BackupJobReviewRow
+        <ReviewRow
           :label="t('scope-type')"
           :value="backupRepositoryScopeTypeLabel"
-          :overridden="isBackupRepositoryOverridden('backupRepositoryScopeType')"
+          :overridden="backupRepositoryOverridden.backupRepositoryScopeType"
         />
-        <BackupJobReviewRow
+        <ReviewRow
           v-if="backupRepository.formData.backupRepositoryScopeType === 'manual'"
           :label="t('scope-preview')"
         >
@@ -36,7 +36,7 @@
                 : undefined
             "
           />
-        </BackupJobReviewRow>
+        </ReviewRow>
       </VtsTabularKeyValueList>
       <VtsQueryBuilderPreview
         v-if="backupRepository.formData.backupRepositoryScopeType === 'smart'"
@@ -46,43 +46,43 @@
         :count-label="t('n-brs', { n: matchedBackupRepositoryItems.length })"
         :overridden="
           saved?.backupRepository.backupRepositoryScopeType === 'smart' &&
-          isBackupRepositoryOverridden('backupRepositoryFilter')
+          backupRepositoryOverridden.backupRepositoryFilter
         "
       />
       <VtsTabularKeyValueList>
-        <BackupJobReviewRow
+        <ReviewRow
           v-if="form.hasRetentionStrategy.value"
           :label="t('backup-distribution-strategy')"
           :value="backupDistributionLabel"
-          :overridden="isBackupRepositoryOverridden('backupDistribution')"
+          :overridden="backupRepositoryOverridden.backupDistribution"
         />
-        <BackupJobReviewRow
+        <ReviewRow
           :label="t('minimum-backups-to-retain')"
           :value="backupRepository.formData.exportRetention?.toString()"
-          :overridden="isBackupRepositoryOverridden('exportRetention')"
+          :overridden="backupRepositoryOverridden.exportRetention"
         />
         <template v-if="form.hasRetentionStrategy.value">
-          <BackupJobReviewRow :label="t('long-term-retention')">
+          <ReviewRow :label="t('long-term-retention')">
             <div class="lines">
               <span v-for="line of longTermRetentionLines" :key="line.label" class="line">
                 {{ line.label }}
                 <UiOverridden v-if="line.overridden">{{ t('overridden') }}</UiOverridden>
               </span>
             </div>
-          </BackupJobReviewRow>
-          <BackupJobReviewRow
+          </ReviewRow>
+          <ReviewRow
             v-if="form.hasStrictGfs.value"
             :label="t('enforce-strict-gfs-hierarchy')"
-            :overridden="isBackupRepositoryOverridden('strictGfs')"
+            :overridden="backupRepositoryOverridden.strictGfs"
           >
             <VtsStatus :status="backupRepository.formData.strictGfs" />
-          </BackupJobReviewRow>
-          <BackupJobReviewRow
+          </ReviewRow>
+          <ReviewRow
             :label="t('merge-backups-synchronously')"
-            :overridden="isBackupRepositoryOverridden('mergeBackupsSynchronously')"
+            :overridden="backupRepositoryOverridden.mergeBackupsSynchronously"
           >
             <VtsStatus :status="backupRepository.formData.mergeBackupsSynchronously" />
-          </BackupJobReviewRow>
+          </ReviewRow>
         </template>
       </VtsTabularKeyValueList>
     </template>
@@ -90,12 +90,12 @@
     <template v-if="form.hasStorageRepositorySection.value">
       <UiSubtitle>{{ t('storage-repositories') }}</UiSubtitle>
       <VtsTabularKeyValueList>
-        <BackupJobReviewRow
+        <ReviewRow
           :label="t('scope-type')"
           :value="storageRepositoryScopeTypeLabel"
-          :overridden="isStorageRepositoryOverridden('storageRepositoryScopeType')"
+          :overridden="storageRepositoryOverridden.storageRepositoryScopeType"
         />
-        <BackupJobReviewRow
+        <ReviewRow
           v-if="storageRepository.formData.storageRepositoryScopeType === 'manual'"
           :label="t('scope-preview')"
         >
@@ -109,7 +109,7 @@
                 : undefined
             "
           />
-        </BackupJobReviewRow>
+        </ReviewRow>
       </VtsTabularKeyValueList>
       <VtsQueryBuilderPreview
         v-if="storageRepository.formData.storageRepositoryScopeType === 'smart'"
@@ -119,19 +119,19 @@
         :count-label="t('n-srs', { n: matchedStorageRepositoryItems.length })"
         :overridden="
           saved?.storageRepository.storageRepositoryScopeType === 'smart' &&
-          isStorageRepositoryOverridden('storageRepositoryFilter')
+          storageRepositoryOverridden.storageRepositoryFilter
         "
       />
       <VtsTabularKeyValueList>
-        <BackupJobReviewRow
+        <ReviewRow
           :label="t('replica-distribution-strategy')"
           :value="replicaDistributionLabel"
-          :overridden="isStorageRepositoryOverridden('replicaDistribution')"
+          :overridden="storageRepositoryOverridden.replicaDistribution"
         />
-        <BackupJobReviewRow
+        <ReviewRow
           :label="t('minimum-replicas-to-retain')"
           :value="storageRepository.formData.copyRetention?.toString()"
-          :overridden="isStorageRepositoryOverridden('copyRetention')"
+          :overridden="storageRepositoryOverridden.copyRetention"
         />
       </VtsTabularKeyValueList>
     </template>
@@ -139,41 +139,41 @@
     <template v-if="form.hasHealthCheckSection.value">
       <UiSubtitle>{{ t('health-check') }}</UiSubtitle>
       <VtsTabularKeyValueList>
-        <BackupJobReviewRow
+        <ReviewRow
           :label="t('enable-health-check')"
-          :overridden="isHealthCheckOverridden('healthCheckEnabled')"
+          :overridden="healthCheckOverridden.healthCheckEnabled"
         >
           <VtsStatus :status="healthCheck.formData.healthCheckEnabled" />
-        </BackupJobReviewRow>
+        </ReviewRow>
         <template v-if="healthCheck.formData.healthCheckEnabled">
-          <BackupJobReviewRow
+          <ReviewRow
             :label="t('health-check-sr')"
             :value="healthCheckSrName"
-            :overridden="wasHealthCheckEnabled && isHealthCheckOverridden('healthCheckSr')"
+            :overridden="wasHealthCheckEnabled && healthCheckOverridden.healthCheckSr"
           />
-          <BackupJobReviewRow
+          <ReviewRow
             :label="t('timeout')"
             :value="healthCheckTimeout"
-            :overridden="wasHealthCheckEnabled && isHealthCheckOverridden('healthCheckTimeout')"
+            :overridden="wasHealthCheckEnabled && healthCheckOverridden.healthCheckTimeout"
           />
-          <BackupJobReviewRow
+          <ReviewRow
             :label="t('health-check-vm-tags')"
             :value="healthCheckVmTagsLabel"
-            :overridden="wasHealthCheckEnabled && isHealthCheckOverridden('healthCheckVmTags')"
+            :overridden="wasHealthCheckEnabled && healthCheckOverridden.healthCheckVmTags"
           />
-          <BackupJobReviewRow
+          <ReviewRow
             :label="t('health-check-frequency')"
             :value="healthCheckScheduleLabel"
-            :overridden="wasHealthCheckEnabled && isHealthCheckOverridden('healthCheckSchedule')"
+            :overridden="wasHealthCheckEnabled && healthCheckOverridden.healthCheckSchedule"
           />
           <BackupJobReviewCalendarRows
             v-if="healthCheck.formData.healthCheckSchedule === 'dynamic'"
             :month-days="healthCheck.bindings.healthCheckMonthDays"
             :week-days="healthCheck.bindings.healthCheckWeekDays"
             :hours="healthCheck.bindings.healthCheckHours"
-            :month-days-overridden="wasHealthCheckScheduleDynamic && isHealthCheckOverridden('healthCheckMonthDays')"
-            :week-days-overridden="wasHealthCheckScheduleDynamic && isHealthCheckOverridden('healthCheckWeekDays')"
-            :hours-overridden="wasHealthCheckScheduleDynamic && isHealthCheckOverridden('healthCheckHours')"
+            :month-days-overridden="wasHealthCheckScheduleDynamic && healthCheckOverridden.healthCheckMonthDays"
+            :week-days-overridden="wasHealthCheckScheduleDynamic && healthCheckOverridden.healthCheckWeekDays"
+            :hours-overridden="wasHealthCheckScheduleDynamic && healthCheckOverridden.healthCheckHours"
           />
         </template>
       </VtsTabularKeyValueList>
@@ -183,13 +183,13 @@
 
 <script lang="ts" setup>
 import BackupJobReviewCalendarRows from '@/modules/backup-job/components/form/review/BackupJobReviewCalendarRows.vue'
-import BackupJobReviewRow from '@/modules/backup-job/components/form/review/BackupJobReviewRow.vue'
 import BackupJobReviewScopePreview from '@/modules/backup-job/components/form/review/BackupJobReviewScopePreview.vue'
 import { useBackupJobReviewChanges } from '@/modules/backup-job/composables/use-backup-job-review-changes.composable.ts'
 import type { BackupJobTargetForm, BackupJobTargetFormData } from '@/modules/backup-job/form/use-backup-job-target-form.ts'
 import { LONG_TERM_RETENTION_FIELDS } from '@/modules/backup-job/utils/backup-job-long-term-retention.util.ts'
 import { useXoProxyCollection } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import { useXoSrCollection } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import ReviewRow from '@/shared/components/review/ReviewRow.vue'
 import VtsQueryBuilderPreview from '@core/components/query-builder/VtsQueryBuilderPreview.vue'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
 import VtsTabularKeyValueList from '@core/components/tabular-key-value-list/VtsTabularKeyValueList.vue'
@@ -207,24 +207,24 @@ const { t } = useI18n()
 
 const { backupRepository, storageRepository, healthCheck } = form
 
-const { isOverridden: isTargetOverridden } = useBackupJobReviewChanges(
+const { overridden: targetOverridden } = useBackupJobReviewChanges(
   () => form.formData,
   () => saved
 )
 
-const { isOverridden: isBackupRepositoryOverridden, getSelectionChanges: getBackupRepositorySelectionChanges } =
+const { overridden: backupRepositoryOverridden, getSelectionChanges: getBackupRepositorySelectionChanges } =
   useBackupJobReviewChanges(
     () => backupRepository.formData,
     () => saved?.backupRepository
   )
 
-const { isOverridden: isStorageRepositoryOverridden, getSelectionChanges: getStorageRepositorySelectionChanges } =
+const { overridden: storageRepositoryOverridden, getSelectionChanges: getStorageRepositorySelectionChanges } =
   useBackupJobReviewChanges(
     () => storageRepository.formData,
     () => saved?.storageRepository
   )
 
-const { isOverridden: isHealthCheckOverridden } = useBackupJobReviewChanges(
+const { overridden: healthCheckOverridden } = useBackupJobReviewChanges(
   () => healthCheck.formData,
   () => saved?.healthCheck
 )
@@ -298,7 +298,7 @@ const longTermRetentionLines = computed(() =>
         period,
         backupRepository.formData[retention],
         backupRepository.formData[keep],
-        isBackupRepositoryOverridden(retention, keep),
+        backupRepositoryOverridden.value[retention] || backupRepositoryOverridden.value[keep],
       ] as const
   )
     .filter(([, retention]) => retention !== undefined && retention > 0)

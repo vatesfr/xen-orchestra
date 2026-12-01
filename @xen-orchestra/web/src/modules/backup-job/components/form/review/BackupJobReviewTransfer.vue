@@ -1,48 +1,48 @@
 <template>
   <UiSubtitle>{{ t('general-information') }}</UiSubtitle>
   <VtsTabularKeyValueList>
-    <BackupJobReviewRow
+    <ReviewRow
       :label="t('source-speed-limit')"
       :value="speedLimit"
-      :overridden="isOverridden('maxExportRate')"
+      :overridden="overridden.maxExportRate"
     />
-    <BackupJobReviewRow
+    <ReviewRow
       :label="t('vm-read-concurrency')"
       :value="form.formData.concurrency?.toString()"
-      :overridden="isOverridden('concurrency')"
+      :overridden="overridden.concurrency"
     />
-    <BackupJobReviewRow
+    <ReviewRow
       v-if="!isIncremental && !isMirror"
       :label="t('compression-type')"
       :value="compressionLabel"
-      :overridden="isOverridden('compression')"
+      :overridden="overridden.compression"
     />
-    <BackupJobReviewRow v-if="!isMirror" :label="t('offline-backup')" :overridden="isOverridden('offlineBackup')">
+    <ReviewRow v-if="!isMirror" :label="t('offline-backup')" :overridden="overridden.offlineBackup">
       <VtsStatus :status="form.formData.offlineBackup" />
-    </BackupJobReviewRow>
+    </ReviewRow>
   </VtsTabularKeyValueList>
 
   <template v-if="isIncremental && !isMirror">
     <UiSubtitle>{{ t('incremental-specifics') }}</UiSubtitle>
     <VtsTabularKeyValueList>
-      <BackupJobReviewRow :label="t('key-backup')" :value="keyBackupLabel" :overridden="isOverridden('keyBackup')" />
+      <ReviewRow :label="t('key-backup')" :value="keyBackupLabel" :overridden="overridden.keyBackup" />
       <BackupJobReviewCalendarRows
         v-if="form.bindings.keyBackup.modelValue === 'dynamic'"
         :month-days="form.bindings.keyBackupMonthDays"
         :week-days="form.bindings.keyBackupWeekDays"
         :hours="form.bindings.keyBackupHours"
-        :month-days-overridden="wasKeyBackupDynamic && isOverridden('keyBackupMonthDays')"
-        :week-days-overridden="wasKeyBackupDynamic && isOverridden('keyBackupWeekDays')"
-        :hours-overridden="wasKeyBackupDynamic && isOverridden('keyBackupHours')"
+        :month-days-overridden="wasKeyBackupDynamic && overridden.keyBackupMonthDays"
+        :week-days-overridden="wasKeyBackupDynamic && overridden.keyBackupWeekDays"
+        :hours-overridden="wasKeyBackupDynamic && overridden.keyBackupHours"
       />
-      <BackupJobReviewRow :label="t('network-block-device-nbd')" :overridden="isOverridden('preferNbd')">
+      <ReviewRow :label="t('network-block-device-nbd')" :overridden="overridden.preferNbd">
         <VtsStatus :status="form.bindings.preferNbd.modelValue" />
-      </BackupJobReviewRow>
-      <BackupJobReviewRow
+      </ReviewRow>
+      <ReviewRow
         v-if="form.bindings.preferNbd.modelValue"
         :label="t('nbd-concurrency-per-disk')"
         :value="form.formData.nbdConcurrency?.toString()"
-        :overridden="wasNbdPreferred && isOverridden('nbdConcurrency')"
+        :overridden="wasNbdPreferred && overridden.nbdConcurrency"
       />
     </VtsTabularKeyValueList>
   </template>
@@ -50,20 +50,20 @@
   <template v-if="!isMirror && !form.formData.offlineBackup">
     <UiSubtitle>{{ t('snapshot') }}</UiSubtitle>
     <VtsTabularKeyValueList>
-      <BackupJobReviewRow
+      <ReviewRow
         :label="t('snapshot-mode')"
         :value="snapshotModeLabel"
-        :overridden="wasOnlineBackup && isOverridden('snapshotMode')"
+        :overridden="wasOnlineBackup && overridden.snapshotMode"
       />
-      <BackupJobReviewRow
+      <ReviewRow
         :label="t('snapshot-synchronisation')"
         :value="snapshotSyncLabel"
-        :overridden="wasOnlineBackup && isOverridden('snapshotSync', 'snapshotSyncTag')"
+        :overridden="wasOnlineBackup && (overridden.snapshotSync || overridden.snapshotSyncTag)"
       />
-      <BackupJobReviewRow
+      <ReviewRow
         :label="t('minimum-snapshots-to-retain')"
         :value="form.formData.snapshotRetention?.toString()"
-        :overridden="wasOnlineBackup && isOverridden('snapshotRetention')"
+        :overridden="wasOnlineBackup && overridden.snapshotRetention"
       />
     </VtsTabularKeyValueList>
   </template>
@@ -71,12 +71,12 @@
 
 <script lang="ts" setup>
 import BackupJobReviewCalendarRows from '@/modules/backup-job/components/form/review/BackupJobReviewCalendarRows.vue'
-import BackupJobReviewRow from '@/modules/backup-job/components/form/review/BackupJobReviewRow.vue'
 import { useBackupJobReviewChanges } from '@/modules/backup-job/composables/use-backup-job-review-changes.composable.ts'
 import type {
   BackupJobTransferForm,
   BackupJobTransferFormData,
 } from '@/modules/backup-job/form/use-backup-job-transfer-form.ts'
+import ReviewRow from '@/shared/components/review/ReviewRow.vue'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
 import VtsTabularKeyValueList from '@core/components/tabular-key-value-list/VtsTabularKeyValueList.vue'
 import UiSubtitle from '@core/components/ui/subtitle/UiSubtitle.vue'
@@ -92,7 +92,7 @@ const { form, saved } = defineProps<{
 
 const { t } = useI18n()
 
-const { isOverridden } = useBackupJobReviewChanges(
+const { overridden } = useBackupJobReviewChanges(
   () => form.formData,
   () => saved
 )

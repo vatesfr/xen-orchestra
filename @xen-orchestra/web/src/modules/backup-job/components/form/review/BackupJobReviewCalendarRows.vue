@@ -1,13 +1,13 @@
 <template>
-  <BackupJobReviewRow :label="t('days-of-the-month')" :value="monthDaysLabel" :overridden="monthDaysOverridden" />
-  <BackupJobReviewRow :label="t('days-of-the-week')" :value="weekDaysLabel" :overridden="weekDaysOverridden" />
-  <BackupJobReviewRow :label="t('hours')" :value="hoursLabel" :overridden="hoursOverridden" />
+  <ReviewRow :label="t('days-of-the-month')" :value="monthDaysLabel" :overridden="monthDaysOverridden" />
+  <ReviewRow :label="t('days-of-the-week')" :value="weekDaysLabel" :overridden="weekDaysOverridden" />
+  <ReviewRow :label="t('hours')" :value="hoursLabel" :overridden="hoursOverridden" />
 </template>
 
 <script lang="ts" setup>
 import type { BackupJobFormCalendarBinding } from '@/modules/backup-job/components/form/inputs/BackupJobFormCalendarCards.vue'
-import BackupJobReviewRow from '@/modules/backup-job/components/form/review/BackupJobReviewRow.vue'
 import { formatSelectedLabels } from '@/modules/backup-job/utils/backup-job-selected-labels.util.ts'
+import ReviewRow from '@/shared/components/review/ReviewRow.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
