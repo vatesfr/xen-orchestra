@@ -233,6 +233,7 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
         const snapshotRef = await vm[settings.checkpointSnapshot ? '$checkpoint' : '$snapshot']({
           ignoredVdisTag: '[NOBAK]',
           name_label: TEMP_SNAPSHOT_NAME,
+          signal: Task.abortSignal,
           unplugVusbs: true,
         })
         this.timestamp = Date.now()
@@ -381,7 +382,9 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
     const xapi = this._xapi
 
     const vdiCandidates = {}
-    const vdiUuids = this._vm.$VBDs.map(({ VDI }) => VDI)
+    // only disks: an empty CD drive has an empty VDI ref, which would match the
+    // snapshot_of of every VDI that is not a snapshot
+    const vdiUuids = this._vm.$VBDs.filter(({ type }) => type === 'Disk').map(({ VDI }) => VDI)
     Object.values(xapi.objects.indexes.type.VDI)
       .filter(_ => !!_) // filter nullish
       .filter(({ other_config, snapshot_of }) => {
@@ -400,21 +403,20 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
 
     this._jobSnapshotVdis = Object.values(vdiCandidates)
 
-    // For VMs with no disks, retention must be tracked directly on VM snapshots
-    // since there are no VDIs to anchor the discovery.
-    if (vdiUuids.length === 0) {
-      this._disklessJobSnapshotVms = this._vm.$snapshots
-        .filter(Boolean)
-        .filter(
-          ({ other_config, $snapshot_of }) =>
-            $snapshot_of !== undefined &&
-            other_config[JOB_ID] === jobId &&
-            other_config[VM_UUID] === this._vm.uuid &&
-            other_config[COPY_OF] === undefined
-        )
-    } else {
-      this._disklessJobSnapshotVms = []
-    }
+    // also harvest each of the snapshot chain without any disk
+    // a VBD missing from the cache may be a disk: such a snapshot is skipped
+    // here, since it could also be reachable (and destroyed) through its VDIs
+    const hasNoDisk = ({ $VBDs }) => $VBDs.every(vbd => vbd !== undefined && vbd.type !== 'Disk')
+    this._disklessJobSnapshotVms = this._vm.$snapshots
+      .filter(Boolean)
+      .filter(
+        snapshot =>
+          snapshot.$snapshot_of !== undefined &&
+          snapshot.other_config[JOB_ID] === jobId &&
+          snapshot.other_config[VM_UUID] === this._vm.uuid &&
+          snapshot.other_config[COPY_OF] === undefined &&
+          hasNoDisk(snapshot)
+      )
   }
 
   async _removeUnusedSnapshots() {
@@ -450,7 +452,13 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
       .pop()
 
     // remove older snapshot schedule per schedule
-    const snapshotsPerSchedule = groupBy(this._jobSnapshotVdis, _ => _.other_config[SCHEDULE_ID])
+    // a VM snapshot without any disk is not reachable via its VDIs: both kinds
+    // share the same retention, so they are grouped by datetime together
+    const jobSnapshots = [
+      ...this._jobSnapshotVdis.map(vdi => ({ other_config: vdi.other_config, vdi })),
+      ...disklessVmSnapshots.map(vm => ({ other_config: vm.other_config, vm })),
+    ]
+    const snapshotsPerSchedule = groupBy(jobSnapshots, _ => _.other_config[SCHEDULE_ID])
     await asyncMap(Object.entries(snapshotsPerSchedule), async ([scheduleId, snapshots]) => {
       const snapshotPerDatetime = groupBy(snapshots, _ => _.other_config[DATETIME])
 
@@ -473,7 +481,18 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
         ) {
           return
         }
-        const vdis = snapshotPerDatetime[datetime]
+        const entries = snapshotPerDatetime[datetime]
+        await asyncEach(
+          // VM snapshots without any disk: nothing to resolve, destroy them directly
+          entries.filter(({ vm }) => vm !== undefined),
+          async ({ vm: { $ref } }) => {
+            this._forgetExportedVm($ref)
+            await xapi.VM_destroy($ref)
+          }
+        )
+        // snapshots reached through their VDIs: resolve the VM snapshot via the
+        // VBDs, or destroy the VDIs alone when no VM is attached (CBT, orphans)
+        const vdis = entries.filter(({ vdi }) => vdi !== undefined).map(({ vdi }) => vdi)
         let vm
         // if there is an attached VM => destroy the VM (Non CBT backups)
         for (const vdi of vdis) {
@@ -526,34 +545,6 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
         }
       })
     })
-
-    // Retention for VMs with no disks: VM snapshots are not reachable via VDIs
-    if (disklessVmSnapshots.length > 0) {
-      const snapshotsPerSchedule = groupBy(disklessVmSnapshots, _ => _.other_config[SCHEDULE_ID])
-      await asyncEach(Object.entries(snapshotsPerSchedule), async ([scheduleId, snapshots]) => {
-        // we only have one snapshot per date time since it's at the VM level
-        const snapshotPerDatetime = Object.fromEntries(snapshots.map(s => [s.other_config[DATETIME], s.$ref]))
-        const datetimes = Object.keys(snapshotPerDatetime).sort()
-        const settings = {
-          ...baseSettings,
-          ...allSettings[scheduleId],
-          ...allSettings[this._vm.uuid],
-        }
-        const retention = settings.snapshotRetention ?? 0
-        await asyncEach(getOldEntries(retention, datetimes), async datetime => {
-          if (
-            this.job.mode === 'delta' &&
-            lastExportedSnapshotDateTime !== undefined &&
-            datetime === lastExportedSnapshotDateTime
-          ) {
-            return
-          }
-
-          this._forgetExportedVm(snapshotPerDatetime[datetime])
-          await xapi.VM_destroy(snapshotPerDatetime[datetime])
-        })
-      })
-    }
 
     // list and remove the snapshot were the jobs failed between
     // makesnapshot and update_other_config
