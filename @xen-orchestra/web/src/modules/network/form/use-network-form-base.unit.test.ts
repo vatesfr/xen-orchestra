@@ -9,6 +9,8 @@ import { reactive } from 'vue'
 
 const POOL = createPool()
 
+const MTU_RANGE = { min: 1280, max: 9000 }
+
 mockXoCollections('pool')
 
 beforeEach(() => {
@@ -76,13 +78,13 @@ describe('mtuInputBindings', () => {
     await flushPromises()
 
     expect(result.mtuInputBindings.warning).toEqual({
-      content: result.t('network-create:warning:mtu-out-of-range', { min: 1280, max: 9000 }),
+      content: result.t('network-create:warning:mtu-out-of-range', MTU_RANGE),
       accent: 'warning',
     })
   })
 
   it('does not warn for an MTU within range', async () => {
-    const result = mountNetworkFormBase(POOL.id, { mtu: 9000 })
+    const result = mountNetworkFormBase(POOL.id, { mtu: MTU_RANGE.max })
 
     result.mtuInputBindings.onBlur()
     await flushPromises()

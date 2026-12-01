@@ -259,7 +259,7 @@ export function useNewPrivateNetworkForm(poolId: MaybeRefOrGetter<FrontXoPool['i
     encryptionUnavailableMessage,
     nameInputBindings: useField('name', () => ({ label: t('name'), required: true })),
     descriptionInputBindings: useField('description'),
-    mtuInputBindings: useField('mtu', () => ({ label: t('mtu'), info: t('mtu-default-value-message') })),
+    mtuInputBindings: useField('mtu', () => ({ label: t('mtu'), info: t('mtu-management-network-info') })),
     encapsulationSelectBindings: useSelect(encapsulationSelectId, () => ({ label: t('encapsulation') })),
     preferredCenterSelectBindings: useSelect(preferredCenterSelectId, () => ({
       label: t('preferred-center'),
