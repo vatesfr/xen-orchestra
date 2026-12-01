@@ -8,7 +8,6 @@
     </UiTitle>
     <div class="container">
       <VtsQueryBuilder v-model="filter" :schema />
-      <UiQuerySearchBar v-bind="searchBindings" />
       <VtsTable :state :pagination-bindings sticky="right">
         <thead>
           <tr>
@@ -39,7 +38,6 @@ import VtsTable from '@core/components/table/VtsTable.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
-import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
 import { usePifColumns } from '@core/tables/column-sets/pif-columns.ts'

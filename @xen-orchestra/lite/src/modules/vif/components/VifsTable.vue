@@ -43,7 +43,6 @@ import VtsTable from '@core/components/table/VtsTable.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
-import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
 import { useMapper } from '@core/packages/mapper'
@@ -55,7 +54,6 @@ import { getUniqueIpAddressesForDevice } from '@core/utils/ip-address.utils.ts'
 import { useVifColumns } from '@core/tables/column-sets/vif-columns.ts'
 import { CONNECTION_ACTION } from '@core/types/connection.ts'
 import { logicNot } from '@vueuse/math'
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { vifs: rawVifs, vm } = defineProps<{
@@ -84,6 +82,7 @@ const { items: filteredVifs, searchBindings } = useSearchFilter(
   () => rawVifs,
   vif => [...Object.values(vif), getNetworkName(vif)]
 )
+const { items: filteredVifs, filter, schema } = useVifQueryBuilder('vif', () => vifs, { vm: () => vm })
 
 const state = useTableState({
   busy: logicNot(isReady),

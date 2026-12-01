@@ -35,7 +35,6 @@ import VtsTable from '@core/components/table/VtsTable.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
-import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
 import { useHostColumns } from '@core/tables/column-sets/host-columns.ts'
@@ -96,8 +95,7 @@ function getMasterIcon(host: HostFilterableData) {
 
 const { HeadCells, BodyCells } = useHostColumns({
   exclude: ['checkbox', 'srStatus', 'actions'],
-  body: (host: XenApiHost) => {
-    const ipAddresses = computed(() => getHostIpAddresses(host.address, pifsByHost.value.get(host.$ref)))
+  body: (host: HostFilterableData) => {
     const hostIcon = computed(() => getHostIcon(host, host.power_state))
     const rightIcon = computed(() => getMasterIcon(host))
 
