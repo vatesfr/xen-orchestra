@@ -340,9 +340,57 @@ suite('EventStore tests', function () {
     ])
 
     const recovered = await eventStore.eventsFrom(dbClient, 'token1')
+    const eventDetails = recovered.events.map(({ id, timestamp, class: className, operation, ref, snapshot }) => ({
+      id,
+      timestamp,
+      class: className,
+      operation,
+      ref,
+      uuid: snapshot?.uuid,
+      name_label: snapshot?.name_label,
+    }))
+    assert.deepStrictEqual(eventDetails.slice(0, 2), [
+      {
+        id: '0',
+        timestamp: '0.0',
+        class: 'VM',
+        operation: 'add',
+        ref: 'OpaqueRef:vm4',
+        uuid: 'uuid-vm4',
+        name_label: 'VM4',
+      },
+      {
+        id: '0',
+        timestamp: '0.0',
+        class: 'VM',
+        operation: 'mod',
+        ref: 'OpaqueRef:vm1',
+        uuid: 'uuid-vm1',
+        name_label: 'Updated VM1',
+      },
+    ])
     assert.deepStrictEqual(
-      recovered.events.map(event => `${event.operation}:${event.snapshot?.uuid ?? event.ref}`).sort(),
-      ['del:OpaqueRef:vm2', 'del:OpaqueRef:vm3', 'mod:uuid-vm1', 'add:uuid-vm4'].sort()
+      eventDetails.slice(2).sort((a, b) => a.ref.localeCompare(b.ref)),
+      [
+        {
+          id: '0',
+          timestamp: '0.0',
+          class: 'VM',
+          operation: 'del',
+          ref: 'OpaqueRef:vm2',
+          uuid: undefined,
+          name_label: undefined,
+        },
+        {
+          id: '0',
+          timestamp: '0.0',
+          class: 'VM',
+          operation: 'del',
+          ref: 'OpaqueRef:vm3',
+          uuid: undefined,
+          name_label: undefined,
+        },
+      ]
     )
     assert.strictEqual(recovered.valid_ref_counts.VM, 2)
   })

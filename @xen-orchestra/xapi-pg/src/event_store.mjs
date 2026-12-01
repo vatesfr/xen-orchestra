@@ -310,37 +310,11 @@ export class EventStore {
     const delResult = []
     for (const batch of changesPerClass) {
       const del = batch.delUuids.map(uuid => refs.get(uuid))
-      delResult.push(
-        ...del.map(ref => ({
-          id: 'lol',
-          timestamp: '0.0',
-          class: batch.class.name,
-          operation: 'del',
-          ref,
-        }))
-      )
+      delResult.push(...del.map(ref => evt('del', ref, batch.class.name)))
       const converter = uuid => (uuid == null ? NULL_REF : refs.get(uuid))
       batch.class.db2XapiRecords(batch.records, converter)
-      addResult.push(
-        ...batch.addRecords.map(rec => ({
-          id: 'lol',
-          timestamp: '0.0',
-          class: batch.class.name,
-          operation: 'add',
-          ref: refs.get(rec.uuid),
-          snapshot: rec,
-        }))
-      )
-      modResult.push(
-        ...batch.modRecords.map(rec => ({
-          id: 'lol',
-          timestamp: '0.0',
-          class: batch.class.name,
-          operation: 'mod',
-          ref: refs.get(rec.uuid),
-          snapshot: rec,
-        }))
-      )
+      addResult.push(...recordsToEvents(batch, refs, 'add', batch.addRecords))
+      modResult.push(...recordsToEvents(batch, refs, 'mod', batch.modRecords))
     }
     return { token: lastToken, events: addResult.concat(modResult).concat(delResult), valid_ref_counts }
   }
@@ -382,6 +356,23 @@ export class EventStore {
     const lastTokenRows = await dbClient.query(`SELECT max(token) AS token FROM ${this.eventTableName}`)
     return lastTokenRows.rows.length === 0 ? null : lastTokenRows.rows[0].token
   }
+}
+
+function evt(operation, ref, clz) {
+  return { id: '0', timestamp: '0.0', class: clz, operation, ref }
+}
+
+/**
+ * @param {{class: {name: string}}} batch
+ * @param {Map<string, string | undefined>} refs
+ * @param {'add' | 'mod'} operation
+ * @param records
+ * @returns {{id: string, timestamp: string, class: string, operation: 'add' | 'mod', ref: string | undefined, snapshot: {uuid: string}}[]}
+ */
+function recordsToEvents(batch, refs, operation, records) {
+  return records.map(snapshot => {
+    return { ...evt(operation, refs.get(snapshot.uuid), batch.class.name), snapshot }
+  })
 }
 
 /**

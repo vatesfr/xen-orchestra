@@ -163,6 +163,40 @@ suite('simple tests', function () {
     })
   })
 
+  test('getSplitDDL builds references for main and through-table columns', function () {
+    const source = createClass('source', {
+      uuid: { name: 'uuid', type: 'string', description: 'uuid' },
+      name: { name: 'name', type: 'string', description: 'name' },
+      reference: { name: 'reference', type: 'target ref', description: 'reference' },
+      entries: { name: 'entries', type: '(target ref -> int) map', description: 'entries' },
+    })
+    const target = createClass('target', {
+      uuid: { name: 'uuid', type: 'string', description: 'uuid' },
+    })
+    source.convertNonRefFieldsToDbModel()
+    source.convertRefFieldsToDBModel({ target })
+
+    const { mainTableDDL, throughTablesDDL } = source.getSplitDDL()
+
+    assert.ok(mainTableDDL[0].includes('"name"'))
+    assert.ok(throughTablesDDL.some(ddl => ddl.includes('"value"')))
+    for (const [column, reference, table] of [
+      ['reference', '"schema"."target"("uuid") ON UPDATE CASCADE ON DELETE SET NULL', 'ALTER TABLE "schema"."source"'],
+      ['key', '"schema"."target"("uuid") ON UPDATE CASCADE ON DELETE CASCADE'],
+      ['owner', '"schema"."source"("uuid") ON UPDATE CASCADE ON DELETE CASCADE'],
+    ]) {
+      const fragments = [
+        ...(table === undefined ? [] : [table]),
+        `ADD COLUMN IF NOT EXISTS "${column}"`,
+        `REFERENCES ${reference}`,
+      ]
+      assert.ok(
+        throughTablesDDL.some(ddl => fragments.every(fragment => ddl.includes(fragment))),
+        `Expected DDL containing ${fragments.join(', ')}`
+      )
+    }
+  })
+
   for (const [name, type] of [
     ['Set', 'cls ref set'],
     ['Map key', '(cls ref -> int) map'],

@@ -111,16 +111,7 @@ export class XapiDBClass {
     const creator = new TableCreator(this.schema, this.name, this.xapiClass.description)
     for (const f of this.fields) {
       if (!f.isSeparateTable) {
-        let reference = null
-        if (f.sequelizeDef.references) {
-          reference = {
-            schema: this.schema,
-            table: f.sequelizeDef.references.model,
-            column: f.sequelizeDef.references.key,
-            onUpdate: f.sequelizeDef.onUpdate,
-            onDelete: f.sequelizeDef.onDelete,
-          }
-        }
+        const reference = referenceForColumn(this.schema, f.sequelizeDef)
         creator.addColumn(f.name, f.sequelizeDef.type, f.sequelizeDef.defaultValue, reference, f.comment)
         if (f.sequelizeDef.primaryKey) creator.addPrimaryKey(f.name)
       }
@@ -310,15 +301,7 @@ export class XapiDbField {
     if (!this.isSeparateTable) return []
     const creator = new TableCreator(schema, this.throughTableName, this.comment)
     for (const [colName, colDef] of Object.entries(this.throughTableAttributes)) {
-      let reference = null
-      if (colDef.references)
-        reference = {
-          schema,
-          table: colDef.references.model,
-          column: colDef.references.key,
-          onUpdate: colDef.onUpdate,
-          onDelete: colDef.onDelete,
-        }
+      const reference = referenceForColumn(schema, colDef)
       creator.addColumn(colName, colDef.type, colDef.defaultValue, reference, null)
       if (colDef.primaryKey) creator.addPrimaryKey(colName)
     }
@@ -346,6 +329,16 @@ export class XapiDbField {
     return []
   }
   /* node:coverage enable */
+}
+
+/**
+ * @param {string} schema
+ * @param {{references?: {model: string, key: string} | null, onUpdate?: string, onDelete?: string}} columnDef
+ * @returns {{schema: string, table: string, column: string, onUpdate: string | undefined, onDelete: string | undefined} | null}
+ */
+function referenceForColumn(schema, { references, onUpdate, onDelete }) {
+  if (!references) return null
+  return { schema, table: references.model, column: references.key, onUpdate, onDelete }
 }
 
 /**
