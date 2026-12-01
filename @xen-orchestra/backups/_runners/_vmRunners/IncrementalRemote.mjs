@@ -85,6 +85,8 @@ class IncrementalRemoteVmBackupRunner extends AbstractRemote {
     const nbTransferrableVms = transferList.length
     let nbTransferredVms = 0
     for (const metadata of transferList) {
+      // an abort during the previous VM's writer steps: its disks would be opened and never closed
+      Task.abortSignal?.throwIfAborted()
       assert.strictEqual(metadata.mode, 'delta')
       const incrementalExport = await this._sourceRemoteAdapter.readIncrementalVmBackup(metadata, undefined, {
         useChain: false,

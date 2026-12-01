@@ -1,6 +1,6 @@
 {
   "name": "@xen-orchestra/xapi",
-  "version": "10.0.0",
+  "version": "10.1.0",
   "homepage": "https://github.com/vatesfr/xen-orchestra/tree/master/@xen-orchestra/xapi",
   "bugs": "https://github.com/vatesfr/xen-orchestra/issues",
   "repository": {
@@ -25,7 +25,7 @@
   "dependencies": {
     "@vates/async-each": "^1.0.3",
     "@vates/decorate-with": "^2.1.0",
-    "@vates/nbd-client": "^3.7.1",
+    "@vates/nbd-client": "^3.7.2",
     "@vates/parse-duration": "^0.1.1",
     "@vates/read-chunk": "^1.2.1",
     "@vates/task": "^0.7.0",
