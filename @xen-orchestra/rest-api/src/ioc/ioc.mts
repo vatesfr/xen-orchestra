@@ -15,6 +15,7 @@ import { BackupLogService } from '../backup-logs/backup-log.service.mjs'
 import { EventService } from '../events/event.service.mjs'
 import { NetworkService } from '../networks/network.service.mjs'
 import { BackupArchiveService } from '../backup-archives/backup-archive.service.mjs'
+import { XoConfigBackupArchiveService } from '../xo-config-backup-archives/xo-config-backup-archive.service.mjs'
 import { SrService } from '../srs/sr.service.mjs'
 import { LicenseService } from '../licenses/license.service.mjs'
 import { BackupRepositoryService } from '../backup-repositories/backup-repository.service.mjs'
@@ -120,6 +121,14 @@ export function setupContainer(xoApp: XoApp) {
     .toDynamicValue(ctx => {
       const restApi = ctx.container.get(RestApi)
       return new BackupArchiveService(restApi)
+    })
+    .inSingletonScope()
+
+  iocContainer
+    .bind(XoConfigBackupArchiveService)
+    .toDynamicValue(ctx => {
+      const restApi = ctx.container.get(RestApi)
+      return new XoConfigBackupArchiveService(restApi)
     })
     .inSingletonScope()
 

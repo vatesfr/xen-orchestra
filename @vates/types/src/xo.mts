@@ -212,7 +212,6 @@ export type XoVmBackupArchive = {
 }
 
 type XoMetadataBackupArchive = {
-  id: Branded<'metadata-backup-archive'>
   backupRepository: XoBackupRepository['id']
   jobId: XoVmBackupJob['id']
   jobName: XoVmBackupJob['name']
@@ -839,6 +838,7 @@ export type XoTask = {
       | 'server'
       | 'task'
       | 'user'
+      | 'xo-config-backup-archive'
       | 'acl-privilege'
       | 'acl-role'
     params?: Record<string, unknown>
