@@ -4,7 +4,7 @@
 
 <script lang="ts" setup>
 import type { LinearChartData, ValueFormatter } from '@core/types/chart.ts'
-import { timeFormat } from 'd3-time-format'
+import { timeFormat as createTimeFormatter } from 'd3-time-format'
 import type { EChartsOption } from 'echarts'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
@@ -17,15 +17,18 @@ const {
   data,
   valueFormatter: rawValueFormatter,
   maxValue,
+  timeFormat = '%a\n%H:%M',
 } = defineProps<{
   data: LinearChartData
   valueFormatter?: ValueFormatter
   maxValue?: number
+  // d3-time-format specifier for the X axis labels
+  timeFormat?: string
 }>()
 
 const Y_AXIS_MAX_VALUE = 200
 
-const xAxisLabelFormatter = timeFormat('%a\n%H:%M')
+const xAxisLabelFormatter = computed(() => createTimeFormatter(timeFormat))
 
 const valueFormatter = computed<ValueFormatter>(() => {
   const formatter = rawValueFormatter
@@ -47,6 +50,8 @@ use([CanvasRenderer, LineChart, GridComponent, TooltipComponent, LegendComponent
 
 const option = computed<EChartsOption>(() => ({
   legend: {
+    // A single scrollable row, so that many series (e.g. one per CPU) don't overflow onto the chart
+    type: 'scroll',
     data: data.map(series => series.label),
   },
   tooltip: {
@@ -58,9 +63,10 @@ const option = computed<EChartsOption>(() => ({
   xAxis: {
     type: 'time',
     axisLabel: {
-      formatter: (timestamp: number) => xAxisLabelFormatter(new Date(timestamp)),
+      formatter: (timestamp: number) => xAxisLabelFormatter.value(new Date(timestamp)),
       showMaxLabel: false,
       showMinLabel: false,
+      hideOverlap: true,
     },
   },
   yAxis: {
@@ -74,6 +80,7 @@ const option = computed<EChartsOption>(() => ({
     type: 'line',
     name: series.label,
     zlevel: index + 1,
+    lineStyle: series.dashed ? { type: 'dashed' } : undefined,
     data: series.data.map(item => [item.timestamp, isNaN(item.value ?? NaN) ? null : item.value]),
   })),
 }))
