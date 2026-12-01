@@ -13,6 +13,8 @@
 
 > Users must be able to say: "I had this issue, happy to know it's fixed"
 
+- [Disks/Import] Importing content into an existing disk no longer fails, fixes issue [#10784](https://github.com/vatesfr/xen-orchestra/issues/10784) (PR [#10912](https://github.com/vatesfr/xen-orchestra/pull/10912))
+
 ### Packages to release
 
 > When modifying a package, add it here with its release type.
