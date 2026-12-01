@@ -17,6 +17,8 @@ import { rejectCrossSiteMutation } from './middlewares/csrf.middleware.mjs'
 import { KUBERNETES_WILDCARD_ENDPOINT, kubernetesRoutes } from './kubernetes/kubernetes.routes.mjs'
 import { KubernetesOpenApiService } from './kubernetes/kubernetes.openapi.mjs'
 import { createLogger } from '@xen-orchestra/log'
+import { KubernetesEventService } from './kubernetes/kubernetes.event.mjs'
+import { CollectionRegistration } from './events/event.type.mjs'
 
 export { sendObjects }
 
@@ -93,5 +95,7 @@ export default function setupRestApi(express: Express, xoApp: XoApp) {
   express.use(BASE_URL, tsoaToXoErrorHandler)
   express.use(BASE_URL, genericErrorHandler)
 
-  return { mountExternalRoute }
+  const collections: CollectionRegistration[] = iocContainer.get(KubernetesEventService).registrations()
+
+  return { mountExternalRoute, collections }
 }
