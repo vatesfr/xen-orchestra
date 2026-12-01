@@ -33,6 +33,8 @@
 - [REST API] **Breaking:** `PATCH /users/{id}` no longer accepts `password`, use `POST /users/{id}/actions/change_password` instead (PR [#10979](https://github.com/vatesfr/xen-orchestra/pull/10979))
 - [REST API] Enable and disable OTP for a user with `POST /rest/v0/users/:id/actions/enable_otp` and `POST /rest/v0/users/:id/actions/disable_otp` (PR [#10848](https://github.com/vatesfr/xen-orchestra/pull/10848))
 - [Backups] An aborted backup job running in the xo-server process (`backups.disableWorkers`) can stop right away, without waiting for its cleanup: the old snapshots and backups, the unused data and the unfinished merges are then cleaned by the next run. From the REST API: `POST /rest/v0/tasks/{id}/actions/abort` with `{ "skipCleanup": true }` (PR [#10918](https://github.com/vatesfr/xen-orchestra/pull/10918))
+- [Backups] A backup job running in a backup worker, the default, can now be aborted from its task, and its cleanup skipped with `skipCleanup`, as in the xo-server process. Once its cleanup is skipped, a worker that sends nothing for `backups.workerKillDelay` (5 minutes by default) is killed (PR [#10980](https://github.com/vatesfr/xen-orchestra/pull/10980))
+- [Backups] A merge shows its progress in the backup log (PR [#10980](https://github.com/vatesfr/xen-orchestra/pull/10980))
 
 ### Bug fixes
 
@@ -55,6 +57,7 @@
 - [REST API] `PATCH /rest/v0/users/:id` now accepts the `defaultHomeFilters`, `filters`, `sshKeys` and `xsCredentials` preferences. `preferences` now replaces all the existing preferences (except `otp`) and `otp` or unknown keys are rejected (PR [#10848](https://github.com/vatesfr/xen-orchestra/pull/10848))
 - [MCP] Expose `PATCH /vms/{id}`, `POST /pools/{id}/actions/add_host` and `POST`/`PATCH /backup-repositories` as action tools, they were missing their MCP exposure policy (PR [#10954](https://github.com/vatesfr/xen-orchestra/pull/10954))
 - [VM/New] Creating a VM with a VTPM from a template that already has one no longer fails with `VTPM_MAX_AMOUNT_REACHED`: the VTPM copied from the template is replaced by a new one (PR [#10981](https://github.com/vatesfr/xen-orchestra/pull/10981))
+- [Backups] A backup worker of xo-server (not of an XO Proxy) that ends without its result, e.g. killed by the out-of-memory killer, no longer leaves its backup log pending until XO restarts, and the log says how the worker ended (PR [#10980](https://github.com/vatesfr/xen-orchestra/pull/10980))
 
 ### Packages to release
 
