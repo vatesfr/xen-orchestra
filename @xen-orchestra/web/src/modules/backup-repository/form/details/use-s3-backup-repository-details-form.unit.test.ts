@@ -66,37 +66,21 @@ describe('buildPayload', () => {
       },
     })
   })
-
-  it('uses HTTPS when it is turned on', () => {
-    const result = mountS3Form({ ...VALID_FORM_DATA, useHttps: true })
-
-    expect(result.buildPayload().urlInfo.protocol).toBe('https')
-  })
-
-  it('leaves allowUnauthorized out unless it is turned on', () => {
-    const result = mountS3Form({ ...VALID_FORM_DATA, useHttps: true })
-
-    expect(result.buildPayload().urlInfo).not.toHaveProperty('allowUnauthorized')
-  })
-
-  it('allows unauthorized certificates when it is turned on', () => {
-    const result = mountS3Form({ ...VALID_FORM_DATA, useHttps: true, allowUnauthorized: true })
-
-    expect(result.buildPayload().urlInfo.allowUnauthorized).toBe(true)
-  })
 })
 
-itResets('restores the initial values and clears the errors', {
-  mountForm: () => mountS3Form({ useHttps: true, allowUnauthorized: true, pathInBucket: 'xo' }),
-  formData: {
-    endpoint: '',
-    useHttps: false,
-    allowUnauthorized: false,
-    region: '',
-    accessKeyId: '',
-    secret: '',
-    bucket: '',
-    pathInBucket: '',
-  },
-  clearedErrors: ['endpoint'],
+describe('reset', () => {
+  itResets('restores the initial values and clears the errors', {
+    mountForm: () => mountS3Form({ useHttps: true, allowUnauthorized: true, pathInBucket: 'xo' }),
+    formData: {
+      endpoint: '',
+      useHttps: false,
+      allowUnauthorized: false,
+      region: '',
+      accessKeyId: '',
+      secret: '',
+      bucket: '',
+      pathInBucket: '',
+    },
+    clearedErrors: ['endpoint'],
+  })
 })

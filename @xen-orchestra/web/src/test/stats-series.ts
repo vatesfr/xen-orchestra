@@ -4,7 +4,9 @@ import type { ChartPoint } from '@/shared/utils/chart-stats.util.ts'
 export const STATS_WINDOW = { endTimestamp: 1000, interval: 10 }
 
 // The timestamps, in milliseconds, of the last two samples of `STATS_WINDOW`
-const LAST_SAMPLE_TIMESTAMPS = [990_000, 1_000_000]
+const LAST_SAMPLE_TIMESTAMPS = [STATS_WINDOW.endTimestamp - STATS_WINDOW.interval, STATS_WINDOW.endTimestamp].map(
+  timestamp => timestamp * 1000
+)
 
 // The series a chart builds from the last samples of `STATS_WINDOW`: one point per sample, the last one at its end
 export function toStatsSeries(values: [number] | [number, number]): ChartPoint[] {

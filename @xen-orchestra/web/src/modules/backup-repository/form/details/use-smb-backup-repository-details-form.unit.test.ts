@@ -1,5 +1,4 @@
 import { useSmbBackupRepositoryDetailsForm } from '@/modules/backup-repository/form/details/use-smb-backup-repository-details-form.ts'
-import { SMB_DEFAULT_DOMAIN } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
 import { itIsInvalid, itIsValid, itResets } from '@/test/form-cases.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
 import { mountFilledFormComposable } from '@/test/mount-composable.ts'
@@ -54,22 +53,12 @@ describe('buildPayload', () => {
       options: 'vers=3.0',
     })
   })
-
-  it('falls back to the default SMB domain when none is given', () => {
-    const result = mountSmbForm(VALID_FORM_DATA)
-
-    expect(result.buildPayload().urlInfo.domain).toBe(SMB_DEFAULT_DOMAIN)
-  })
-
-  it('leaves the options out when no custom option is given', () => {
-    const result = mountSmbForm(VALID_FORM_DATA)
-
-    expect(result.buildPayload()).not.toHaveProperty('options')
-  })
 })
 
-itResets('empties every field and clears the errors', {
-  mountForm: () => mountSmbForm({ subfolder: 'xo', domain: 'CORP', customOptions: 'vers=3.0' }),
-  formData: { pathOnShare: '', subfolder: '', username: '', password: '', domain: '', customOptions: '' },
-  clearedErrors: ['pathOnShare', 'username', 'password'],
+describe('reset', () => {
+  itResets('empties every field and clears the errors', {
+    mountForm: () => mountSmbForm({ subfolder: 'xo', domain: 'CORP', customOptions: 'vers=3.0' }),
+    formData: { pathOnShare: '', subfolder: '', username: '', password: '', domain: '', customOptions: '' },
+    clearedErrors: ['pathOnShare', 'username', 'password'],
+  })
 })

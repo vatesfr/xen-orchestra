@@ -62,30 +62,24 @@ function mountBackupRepositoryForm(
 }
 
 describe('availableBackupRepositories', () => {
-  it('offers every backup repository', () => {
-    const form = mountBackupRepositoryForm()
+  it.each([
+    ['offers every backup repository', undefined, [NFS_BR.id, LOCAL_BR.id, PROXY_BR.id]],
+    ['leaves out the source backup repository', NFS_BR.id, [LOCAL_BR.id, PROXY_BR.id]],
+  ])('%s', (_, sourceBackupRepositoryId, backupRepositoryIds) => {
+    const form = mountBackupRepositoryForm({}, { sourceBackupRepositoryId })
 
-    expect(form.availableBackupRepositories.map(br => br.id)).toEqual([NFS_BR.id, LOCAL_BR.id, PROXY_BR.id])
-  })
-
-  it('leaves out the source backup repository', () => {
-    const form = mountBackupRepositoryForm({}, { sourceBackupRepositoryId: NFS_BR.id })
-
-    expect(form.availableBackupRepositories.map(br => br.id)).toEqual([LOCAL_BR.id, PROXY_BR.id])
+    expect(form.availableBackupRepositories.map(br => br.id)).toEqual(backupRepositoryIds)
   })
 })
 
 describe('compatibleBackupRepositories', () => {
-  it('keeps the backup repositories without proxy when no proxy is given', () => {
-    const form = mountBackupRepositoryForm()
+  it.each([
+    ['keeps the backup repositories without proxy when no proxy is given', undefined, [NFS_BR.id, LOCAL_BR.id]],
+    ['keeps the backup repositories using the given proxy', PROXY_ID, [PROXY_BR.id]],
+  ])('%s', (_, proxyId, backupRepositoryIds) => {
+    const form = mountBackupRepositoryForm({}, { proxy: ref(proxyId) })
 
-    expect(form.compatibleBackupRepositories.map(br => br.id)).toEqual([NFS_BR.id, LOCAL_BR.id])
-  })
-
-  it('keeps the backup repositories using the given proxy', () => {
-    const form = mountBackupRepositoryForm({}, { proxy: ref(PROXY_ID) })
-
-    expect(form.compatibleBackupRepositories.map(br => br.id)).toEqual([PROXY_BR.id])
+    expect(form.compatibleBackupRepositories.map(br => br.id)).toEqual(backupRepositoryIds)
   })
 })
 
@@ -110,16 +104,13 @@ describe('formData', () => {
 })
 
 describe('bindings', () => {
-  it('explains which backup repositories can be selected without target proxy', () => {
-    const form = mountBackupRepositoryForm()
+  it.each([
+    ['without target proxy', undefined, t('only-backup-repositories-without-proxy')],
+    ['with a target proxy', PROXY_ID, t('only-backup-repositories-using-this-proxy')],
+  ])('explains which backup repositories can be selected %s', (_, targetProxy, info) => {
+    const form = mountBackupRepositoryForm({ targetProxy })
 
-    expect(form.bindings.targetProxy.info).toBe(form.t('only-backup-repositories-without-proxy'))
-  })
-
-  it('explains which backup repositories can be selected with a target proxy', () => {
-    const form = mountBackupRepositoryForm({ targetProxy: PROXY_ID })
-
-    expect(form.bindings.targetProxy.info).toBe(form.t('only-backup-repositories-using-this-proxy'))
+    expect(form.bindings.targetProxy.info).toBe(info)
   })
 })
 

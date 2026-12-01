@@ -133,6 +133,14 @@ describe('buildAzureBackupRepositoryDetailsPayload', () => {
       type: 'azurite',
     })
   })
+
+  it('uses HTTP when HTTPS is off', () => {
+    expect(
+      buildAzureBackupRepositoryDetailsPayload({ ...AZURE_FORM_DATA, useHttps: false }, 'azure').urlInfo
+    ).toMatchObject({
+      protocol: 'http',
+    })
+  })
 })
 
 describe('buildBackupRepositoryDetailsPayload', () => {

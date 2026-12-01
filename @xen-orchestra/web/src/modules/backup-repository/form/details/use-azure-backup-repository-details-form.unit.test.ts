@@ -56,18 +56,6 @@ describe('buildPayload', () => {
     })
   })
 
-  it('describes an Azurite repository when the type is azurite', () => {
-    const result = mountAzureForm(VALID_FORM_DATA, 'azurite')
-
-    expect(result.buildPayload().urlInfo.type).toBe('azurite')
-  })
-
-  it('uses HTTP when HTTPS is turned off', () => {
-    const result = mountAzureForm({ ...VALID_FORM_DATA, useHttps: false }, 'azurite')
-
-    expect(result.buildPayload().urlInfo.protocol).toBe('http')
-  })
-
   it('follows the selected type', () => {
     const type = ref<BackupRepositoryType>('azure')
     const { wrapper } = mountComposable(() => useAzureBackupRepositoryDetailsForm(type))
@@ -78,8 +66,10 @@ describe('buildPayload', () => {
   })
 })
 
-itResets('restores the initial values and clears the errors', {
-  mountForm: () => mountAzureForm({ useHttps: false, pathInContainer: 'xo' }),
-  formData: { hostName: '', useHttps: true, accountName: '', key: '', containerName: '', pathInContainer: '' },
-  clearedErrors: ['hostName'],
+describe('reset', () => {
+  itResets('restores the initial values and clears the errors', {
+    mountForm: () => mountAzureForm({ useHttps: false, pathInContainer: 'xo' }),
+    formData: { hostName: '', useHttps: true, accountName: '', key: '', containerName: '', pathInContainer: '' },
+    clearedErrors: ['hostName'],
+  })
 })

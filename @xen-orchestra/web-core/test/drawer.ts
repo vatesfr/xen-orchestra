@@ -84,7 +84,7 @@ export function itListsMissingFields(mountInvalid: MountDrawer, count: number) {
 
 // For a drawer of several steps: `readStep` reads the step it shows, `step` is what it reads once `mountAtStep` resolves,
 // `buttons` the labels of the buttons the drawer offers there
-export function itShowsStep(
+function itShowsStep(
   name: string,
   mountAtStep: MountDrawer,
   readStep: ReadStep,
@@ -123,7 +123,7 @@ export function itStaysOnStepWhenInvalid(name: string, mountAtStep: MountDrawer,
   itEndsOnStep(name, { mountAtStep, readStep, act: submitForm }, { step, notEmitted: 'confirm' })
 }
 
-export function itGoesBackToStep(name: string, mountAtStep: MountDrawer, readStep: ReadStep, previousStep: unknown) {
+function itGoesBackToStep(name: string, mountAtStep: MountDrawer, readStep: ReadStep, previousStep: unknown) {
   itEndsOnStep(
     name,
     { mountAtStep, readStep, act: wrapper => clickButton(wrapper, t('action:back')) },

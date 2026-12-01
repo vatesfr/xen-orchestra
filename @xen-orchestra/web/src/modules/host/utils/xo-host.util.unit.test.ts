@@ -16,28 +16,25 @@ import { formatSizeRaw } from '@core/utils/size.util.ts'
 import { HOST_ALLOWED_OPERATIONS, HOST_POWER_STATE, VM_OPERATIONS } from '@vates/types'
 
 describe('isHostOperationPending', () => {
-  it('matches a single operation', () => {
-    const host = createHost({ current_operations: { 'task-1': HOST_ALLOWED_OPERATIONS.REBOOT } })
+  const rebootOrShutdown = [HOST_ALLOWED_OPERATIONS.REBOOT, HOST_ALLOWED_OPERATIONS.SHUTDOWN]
 
-    expect(isHostOperationPending(host, HOST_ALLOWED_OPERATIONS.REBOOT)).toBe(true)
-  })
-
-  it('matches when given an array of operations', () => {
-    const host = createHost({ current_operations: { 'task-1': HOST_ALLOWED_OPERATIONS.SHUTDOWN } })
-
-    expect(isHostOperationPending(host, [HOST_ALLOWED_OPERATIONS.REBOOT, HOST_ALLOWED_OPERATIONS.SHUTDOWN])).toBe(true)
-  })
-
-  it('returns false when none of the current operations match', () => {
-    const host = createHost({ current_operations: { 'task-1': HOST_ALLOWED_OPERATIONS.ENABLE } })
-
-    expect(isHostOperationPending(host, [HOST_ALLOWED_OPERATIONS.REBOOT, HOST_ALLOWED_OPERATIONS.SHUTDOWN])).toBe(false)
-  })
-
-  it('returns false when there are no current operations', () => {
-    const host = createHost({ current_operations: {} })
-
-    expect(isHostOperationPending(host, HOST_ALLOWED_OPERATIONS.REBOOT)).toBe(false)
+  it.each([
+    ['matches a single operation', { 'task-1': HOST_ALLOWED_OPERATIONS.REBOOT }, HOST_ALLOWED_OPERATIONS.REBOOT, true],
+    [
+      'matches when given an array of operations',
+      { 'task-1': HOST_ALLOWED_OPERATIONS.SHUTDOWN },
+      rebootOrShutdown,
+      true,
+    ],
+    [
+      'returns false when none of the current operations match',
+      { 'task-1': HOST_ALLOWED_OPERATIONS.ENABLE },
+      rebootOrShutdown,
+      false,
+    ],
+    ['returns false when there are no current operations', {}, HOST_ALLOWED_OPERATIONS.REBOOT, false],
+  ])('%s', (_, currentOperations, operations, isPending) => {
+    expect(isHostOperationPending(createHost({ current_operations: currentOperations }), operations)).toBe(isPending)
   })
 })
 
@@ -65,16 +62,12 @@ describe('getHostSmartRebootVmOperation', () => {
     createVm({ current_operations: { 'task-2': VM_OPERATIONS.SUSPEND } }),
   ]
 
-  it('returns the operation suspending a resident VM once the host is disabled', () => {
-    expect(getHostSmartRebootVmOperation(createHost({ enabled: false }), residentVms)).toBe(VM_OPERATIONS.SUSPEND)
-  })
-
-  it('returns undefined while the host is enabled', () => {
-    expect(getHostSmartRebootVmOperation(createHost({ enabled: true }), residentVms)).toBeUndefined()
-  })
-
-  it('returns undefined when no resident VM is being suspended or shut down', () => {
-    expect(getHostSmartRebootVmOperation(createHost({ enabled: false }), residentVms.slice(0, 1))).toBeUndefined()
+  it.each([
+    ['the operation suspending a resident VM once the host is disabled', false, residentVms, VM_OPERATIONS.SUSPEND],
+    ['undefined while the host is enabled', true, residentVms, undefined],
+    ['undefined when no resident VM is being suspended or shut down', false, residentVms.slice(0, 1), undefined],
+  ])('returns %s', (_, enabled, vms, operation) => {
+    expect(getHostSmartRebootVmOperation(createHost({ enabled }), vms)).toBe(operation)
   })
 })
 

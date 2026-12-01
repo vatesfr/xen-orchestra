@@ -52,9 +52,11 @@ describe('buildPayload', () => {
   })
 })
 
-itResets('empties the path and clears its error', {
-  mountForm: () => mountLocalForm(),
-  edit: { path: PATH },
-  formData: { path: '' },
-  clearedErrors: ['path'],
+describe('reset', () => {
+  itResets('empties the path and clears its error', {
+    mountForm: () => mountLocalForm(),
+    edit: { path: PATH },
+    formData: { path: '' },
+    clearedErrors: ['path'],
+  })
 })

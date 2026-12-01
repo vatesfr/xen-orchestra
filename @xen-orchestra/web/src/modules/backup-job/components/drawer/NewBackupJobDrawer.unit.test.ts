@@ -7,7 +7,7 @@ import BackupJobTransferStep from '@/modules/backup-job/components/form/steps/Ba
 import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
 import { t } from '@/test/i18n.ts'
 import { mountSettled } from '@/test/mount-with-props.ts'
-import { itConfirms, itFollowsPreviousStep, itIsFirstStep, itShowsStep } from '@core-test/drawer.ts'
+import { itConfirms, itFollowsPreviousStep, itIsFirstStep } from '@core-test/drawer.ts'
 import { fillField } from '@core-test/find-input-labels.ts'
 import { findShownComponentNames } from '@core-test/find-shown-components.ts'
 import { submitForm } from '@core-test/submit-form.ts'
@@ -87,9 +87,10 @@ describe('metadata backup', () => {
     expect(findRenderedSteps(wrapper)).toEqual(['target'])
   })
 
-  itShowsStep('reaches the review, offering to create the job', mountMetadataDrawerAtReviewStep, findRenderedSteps, {
+  itFollowsPreviousStep(mountMetadataDrawerAtReviewStep, findRenderedSteps, {
     step: ['review'],
-    buttons: [t('action:back'), t('action:create')],
+    previousStep: ['planning'],
+    nextButton: t('action:create'),
   })
 
   itConfirms(

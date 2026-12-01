@@ -9,7 +9,6 @@ import {
   itConfirmsOnceSubmitted,
   itFollowsPreviousStep,
   itIsFirstStep,
-  itShowsStep,
   itStaysOnStepWhenInvalid,
 } from '@core-test/drawer.ts'
 import { chooseFieldOption, fillField } from '@core-test/find-input-labels.ts'
@@ -73,9 +72,10 @@ describe('details step', () => {
 })
 
 describe('review step', () => {
-  itShowsStep('follows valid details, offering to go back or to create', mountDrawerAtReviewStep, findRenderedSteps, {
+  itFollowsPreviousStep(mountDrawerAtReviewStep, findRenderedSteps, {
     step: ['review'],
-    buttons: [t('action:back'), t('action:create')],
+    previousStep: ['details'],
+    nextButton: t('action:create'),
   })
 
   itConfirmsOnceSubmitted('confirms with the repository to create when it is submitted', mountDrawerAtReviewStep, {

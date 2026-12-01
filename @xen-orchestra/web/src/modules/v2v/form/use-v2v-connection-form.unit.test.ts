@@ -2,11 +2,19 @@ import { useV2vConnectionForm } from '@/modules/v2v/form/use-v2v-connection-form
 import { createV2vRememberedConnection } from '@/test/create-v2v-connection.ts'
 import { describeCredentialsErrorWiring } from '@/test/credentials-error-wiring.ts'
 import { fillV2vConnectionForm } from '@/test/fill-v2v-connection-form.ts'
-import { itIsInvalid, itIsValid } from '@/test/form-cases.ts'
+import { itIsInvalid, itIsValid, itResets } from '@/test/form-cases.ts'
 import { t } from '@/test/i18n.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { dangerMessage } from '@core-test/field-messages.ts'
-import { nextTick } from 'vue'
+
+const INITIAL_FORM_DATA = {
+  host: '',
+  port: '443',
+  username: '',
+  password: '',
+  skipSslCheck: true,
+  remember: false,
+}
 
 function mountConnectionForm() {
   return mountComposableWithI18n(() => useV2vConnectionForm())
@@ -23,14 +31,7 @@ function mountFilledConnectionForm(formData: Partial<ReturnType<typeof mountConn
 
 describe('formData', () => {
   it('starts on port 443, skipping the SSL check, without remembering the connection', () => {
-    expect(mountConnectionForm().formData).toEqual({
-      host: '',
-      port: '443',
-      username: '',
-      password: '',
-      skipSslCheck: true,
-      remember: false,
-    })
+    expect(mountConnectionForm().formData).toEqual(INITIAL_FORM_DATA)
   })
 })
 
@@ -126,17 +127,10 @@ describe('fill', () => {
 })
 
 describe('reset', () => {
-  it('restores the initial values and clears the errors', async () => {
-    const form = mountConnectionForm()
-    form.fill(createV2vRememberedConnection())
-    form.formData.password = ''
-    await form.validate()
-
-    form.reset()
-    await nextTick()
-
-    expect(form.formData).toEqual(mountConnectionForm().formData)
-    expect(form.passwordInputBindings.error).toBeUndefined()
+  itResets('restores the initial values and clears the errors', {
+    mountForm: () => mountFilledConnectionForm({ password: '' }),
+    formData: INITIAL_FORM_DATA,
+    clearedErrors: ['passwordInputBindings'],
   })
 })
 

@@ -1,4 +1,3 @@
-import type { XoPoolDashboard } from '@/modules/pool/types/xo-pool-dashboard.type.ts'
 import {
   buildStackedCpuUsageSeries,
   buildStackedNetworkUsageSeries,
@@ -10,21 +9,13 @@ import {
   toVmRamProgressItem,
 } from '@/modules/pool/utils/xo-pool-dashboard.util.ts'
 import { ONE_GB } from '@/shared/constants.ts'
+import {
+  createHostTopFiveUsage,
+  createStorageTopFiveUsage,
+  createVmTopFiveUsage,
+} from '@/test/create-pool-dashboard.ts'
 import { createPoolStats, FAILED_HOST_STATS, POOL_STATS_WITHOUT_SAMPLES } from '@/test/create-pool-stats.ts'
 import { toStatsSeries } from '@/test/stats-series.ts'
-
-type StorageUsage = NonNullable<NonNullable<XoPoolDashboard['srs']>['topFiveUsage']>[number]
-
-function createStorageUsage(overrides: Partial<StorageUsage> = {}): StorageUsage {
-  return {
-    id: 'sr-1' as StorageUsage['id'],
-    name_label: 'Storage',
-    percent: 0,
-    physical_usage: 0,
-    size: 0,
-    ...overrides,
-  }
-}
 
 // The stats no series can be built from, keyed by what they lack, as the end of a test name
 const STATS_WITHOUT_SAMPLES = { 'for stats that have not arrived yet': null, ...POOL_STATS_WITHOUT_SAMPLES }
@@ -178,8 +169,8 @@ describe('buildStackedNetworkUsageSeries', () => {
 describe('getStoragesUsageTotals', () => {
   it('sums the physical usage and size across all storages', () => {
     const storages = [
-      createStorageUsage({ physical_usage: 100, size: 1000 }),
-      createStorageUsage({ physical_usage: 50, size: 500 }),
+      createStorageTopFiveUsage({ physical_usage: 100, size: 1000 }),
+      createStorageTopFiveUsage({ physical_usage: 50, size: 500 }),
     ]
 
     expect(getStoragesUsageTotals(storages)).toEqual({ totalUsage: 150, totalSize: 1500 })
@@ -191,25 +182,25 @@ describe('getStoragesUsageTotals', () => {
 })
 
 describe('toPercentProgressItem', () => {
-  it('maps a usage to a progress bar item out of 100', () => {
-    const storage = createStorageUsage({ id: 'sr-1' as StorageUsage['id'], name_label: 'Local storage', percent: 30 })
-
-    expect(toPercentProgressItem(storage)).toEqual({ id: 'sr-1', label: 'Local storage', current: 30, total: 100 })
-  })
-
-  it('keeps a fractional share as it is reported', () => {
-    expect(toPercentProgressItem({ id: 'host-1', name_label: 'Host 1', percent: 12.5 })).toEqual({
-      id: 'host-1',
-      label: 'Host 1',
-      current: 12.5,
-      total: 100,
-    })
+  it.each([
+    [
+      'maps a usage to a progress bar item out of 100',
+      createStorageTopFiveUsage({ percent: 30 }),
+      { id: 'sr-1', label: 'Local storage', current: 30, total: 100 },
+    ],
+    [
+      'keeps a fractional share as it is reported',
+      createHostTopFiveUsage('cpu', { percent: 12.5 }),
+      { id: 'host-1', label: 'Host 1', current: 12.5, total: 100 },
+    ],
+  ])('%s', (_, usage, item) => {
+    expect(toPercentProgressItem(usage)).toEqual(item)
   })
 })
 
 describe('toHostRamProgressItem', () => {
   it('maps a host to the memory it uses out of the memory it holds', () => {
-    expect(toHostRamProgressItem({ id: 'host-1', name_label: 'Host 1', usage: 400, size: 1000 })).toEqual({
+    expect(toHostRamProgressItem(createHostTopFiveUsage('ram', { usage: 400, size: 1000 }))).toEqual({
       id: 'host-1',
       label: 'Host 1',
       current: 400,
@@ -219,20 +210,14 @@ describe('toHostRamProgressItem', () => {
 })
 
 describe('toVmRamProgressItem', () => {
-  it('derives the memory a VM uses by taking its free memory off its total', () => {
-    expect(toVmRamProgressItem({ id: 'vm-1', name_label: 'VM 1', memory: 1000, memoryFree: 400 })).toEqual({
+  it.each([
+    ['derives the memory a VM uses by taking its free memory off its total', 400, 600],
+    ['reports no memory used for a VM whose memory is entirely free', 1000, 0],
+  ])('%s', (_, memoryFree, current) => {
+    expect(toVmRamProgressItem(createVmTopFiveUsage('ram', { memory: 1000, memoryFree }))).toEqual({
       id: 'vm-1',
       label: 'VM 1',
-      current: 600,
-      total: 1000,
-    })
-  })
-
-  it('reports no memory used for a VM whose memory is entirely free', () => {
-    expect(toVmRamProgressItem({ id: 'vm-1', name_label: 'VM 1', memory: 1000, memoryFree: 1000 })).toEqual({
-      id: 'vm-1',
-      label: 'VM 1',
-      current: 0,
+      current,
       total: 1000,
     })
   })

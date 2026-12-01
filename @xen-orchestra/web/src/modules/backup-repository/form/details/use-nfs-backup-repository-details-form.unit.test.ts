@@ -1,5 +1,4 @@
 import { useNfsBackupRepositoryDetailsForm } from '@/modules/backup-repository/form/details/use-nfs-backup-repository-details-form.ts'
-import { NFS_DEFAULT_PORT } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
 import { itIsInvalid, itIsValid, itResets } from '@/test/form-cases.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
 import { t } from '@/test/i18n.ts'
@@ -53,22 +52,12 @@ describe('buildPayload', () => {
       options: 'vers=4',
     })
   })
-
-  it('falls back to the default NFS port when none is given', () => {
-    const result = mountNfsForm(VALID_FORM_DATA)
-
-    expect(result.buildPayload().urlInfo.port).toBe(NFS_DEFAULT_PORT)
-  })
-
-  it('leaves the options out when no custom option is given', () => {
-    const result = mountNfsForm(VALID_FORM_DATA)
-
-    expect(result.buildPayload()).not.toHaveProperty('options')
-  })
 })
 
-itResets('empties every field and clears the errors', {
-  mountForm: () => mountNfsForm({ port: '70000', customOptions: 'vers=4' }),
-  formData: { host: '', port: '', path: '', customOptions: '' },
-  clearedErrors: ['host', 'port', 'path'],
+describe('reset', () => {
+  itResets('empties every field and clears the errors', {
+    mountForm: () => mountNfsForm({ port: '70000', customOptions: 'vers=4' }),
+    formData: { host: '', port: '', path: '', customOptions: '' },
+    clearedErrors: ['host', 'port', 'path'],
+  })
 })

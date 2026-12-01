@@ -116,20 +116,12 @@ describe('getUsedMemoryAtIndex', () => {
 })
 
 describe('buildTimestamps', () => {
-  it('returns evenly spaced millisecond timestamps ending at the end timestamp', () => {
-    const stats = createHostStats()
-
-    expect(buildTimestamps(stats, 3)).toEqual([980_000, 990_000, 1_000_000])
-  })
-
-  it('returns a single timestamp at the end timestamp when there is only one sample', () => {
-    const stats = createHostStats()
-
-    expect(buildTimestamps(stats, 1)).toEqual([1_000_000])
-  })
-
-  it('returns an empty array when there is no sample', () => {
-    expect(buildTimestamps(createHostStats(), 0)).toEqual([])
+  it.each([
+    ['evenly spaced millisecond timestamps ending at the end timestamp', 3, [1_990_000, 1_995_000, 2_000_000]],
+    ['a single timestamp at the end timestamp when there is only one sample', 1, [2_000_000]],
+    ['an empty array when there is no sample', 0, []],
+  ])('returns %s', (_, sampleCount, timestamps) => {
+    expect(buildTimestamps(createHostStats({ endTimestamp: 2000, interval: 5 }), sampleCount)).toEqual(timestamps)
   })
 })
 

@@ -45,22 +45,14 @@ describe('availableStorageRepositories', () => {
 })
 
 describe('matchedStorageRepositories', () => {
-  it('matches no SR without query', () => {
-    const form = mountStorageRepositoryForm()
+  it.each([
+    ['no SR without query', '', []],
+    ['the SRs by their type, as the backups resolve it', 'type:nfs', [NFS_SR.id]],
+    ['nothing on a property unknown to the backups', 'SR_type:nfs', []],
+  ])('matches %s', (_, storageRepositoryFilter, storageRepositoryIds) => {
+    const form = mountStorageRepositoryForm({ storageRepositoryFilter })
 
-    expect(form.matchedStorageRepositories).toEqual([])
-  })
-
-  it('matches the SRs by their type, as the backups resolve it', () => {
-    const form = mountStorageRepositoryForm({ storageRepositoryFilter: 'type:nfs' })
-
-    expect(form.matchedStorageRepositories.map(sr => sr.id)).toEqual([NFS_SR.id])
-  })
-
-  it('matches nothing on a property unknown to the backups', () => {
-    const form = mountStorageRepositoryForm({ storageRepositoryFilter: 'SR_type:nfs' })
-
-    expect(form.matchedStorageRepositories).toEqual([])
+    expect(form.matchedStorageRepositories.map(sr => sr.id)).toEqual(storageRepositoryIds)
   })
 })
 
