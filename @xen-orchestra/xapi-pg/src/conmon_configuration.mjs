@@ -1,5 +1,7 @@
-import { readFile } from 'node:fs/promises'
+import * as fs from 'node:fs'
 import { join } from 'node:path'
+import { text } from 'node:stream/consumers'
+import zlib from 'node:zlib'
 import { convertClassesToTables, createViewNames, createViewsDDL } from './db.mjs'
 import { createEventModels } from './db_history.mjs'
 import { LifeCycleStates, loadXapiClasses } from './xapi.mjs'
@@ -29,7 +31,8 @@ export function getSchemaPrefixes() {
  * @return {Promise<Record<string, {name: string, description: string, fields: Object<string, TransformedField>, enums: []}>>}
  */
 export async function loadXapiDefinition(lifeCycleStates = LIFECYCLE_STATES, xapiClassFilter = XAPI_CLASS_FILTER) {
-  const data = JSON.parse(await readFile(join(import.meta.dirname, '../xenapi.json'), 'utf8'))
+  const stream = fs.createReadStream(join(import.meta.dirname, '../xenapi.json.br')).pipe(zlib.createBrotliDecompress())
+  const data = JSON.parse(await text(stream))
   return loadXapiClasses(lifeCycleStates, xapiClassFilter, data)
 }
 
