@@ -37,6 +37,8 @@
 
 - @vates/task minor
 - @xen-orchestra/backups minor
+- @xen-orchestra/web patch
+- @xen-orchestra/web-core minor
 - @xen-orchestra/xapi minor
 - xo-server minor
 - xo-server-backup-reports minor
