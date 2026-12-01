@@ -6,7 +6,7 @@ export type BackupJobSelectionChanges = {
   deletedCount: number
 }
 
-export function useBackupJobReviewChanges<TFormData extends object>(
+export function useBackupJobReviewChanges<TFormData extends Record<string, unknown>>(
   rawFormData: MaybeRefOrGetter<TFormData>,
   rawSavedFormData: MaybeRefOrGetter<TFormData | undefined>
 ) {

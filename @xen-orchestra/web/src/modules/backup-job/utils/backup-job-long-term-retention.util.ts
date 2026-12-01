@@ -22,3 +22,28 @@ export function toLongTermRetentionKeepSettings(
 ): Record<string, unknown> {
   return keep === undefined ? {} : KEEP_SETTINGS[period](keep)
 }
+
+const KEEP_FROM_SETTINGS: Record<LongTermRetentionPeriod, { key: string; toKeep: (value: number) => number | undefined }> =
+  {
+    daily: { key: 'firstHourOfTheDay', toKeep: hour => hour },
+    weekly: { key: 'firstDayOfWeek', toKeep: weekDay => weekDay },
+    monthly: { key: 'firstDayOfMonth', toKeep: firstDayOfMonth => firstDayOfMonth + 1 },
+    yearly: {
+      key: 'firstDayOfYear',
+      toKeep: firstDayOfYear => {
+        const month = DAYS_BEFORE_MONTH.indexOf(firstDayOfYear)
+
+        return month === -1 ? undefined : month
+      },
+    },
+  }
+
+export function getLongTermRetentionKeep(
+  period: LongTermRetentionPeriod,
+  settings: Record<string, unknown>
+): number | undefined {
+  const { key, toKeep } = KEEP_FROM_SETTINGS[period]
+  const value = settings[key]
+
+  return typeof value === 'number' ? toKeep(value) : undefined
+}

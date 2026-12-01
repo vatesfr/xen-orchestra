@@ -43,7 +43,7 @@
           :items="selectedVmItems"
           :count-label="t('n-vms', { n: selectedVmItems.length })"
           :added-ids="vmChanges?.addedIds"
-          :deleted-label="vmChanges?.deletedCount ? t('n-vms-deleted', vmChanges.deletedCount) : undefined"
+          :deleted-label="deletedVmsLabel"
         />
       </ReviewRow>
       <ReviewRow v-if="isManualPoolSelection" :label="t('scope-preview')">
@@ -51,7 +51,7 @@
           :items="selectedPoolItems"
           :count-label="t('n-pools', { n: selectedPoolItems.length })"
           :added-ids="poolChanges?.addedIds"
-          :deleted-label="poolChanges?.deletedCount ? t('n-pools-deleted', poolChanges.deletedCount) : undefined"
+          :deleted-label="deletedPoolsLabel"
         />
       </ReviewRow>
     </VtsTabularKeyValueList>
@@ -129,6 +129,14 @@ const wasDynamicSelection = computed(() => hadScope.value && saved?.scopeType ==
 const vmChanges = computed(() => getSelectionChanges('scopeType', 'vmIds'))
 
 const poolChanges = computed(() => (hadScope.value ? getSelectionChanges('scopeType', 'poolIds') : undefined))
+
+const deletedVmsLabel = computed(() =>
+  vmChanges.value?.deletedCount ? t('n-vms-deleted', { n: vmChanges.value.deletedCount }) : undefined
+)
+
+const deletedPoolsLabel = computed(() =>
+  poolChanges.value?.deletedCount ? t('n-pools-deleted', { n: poolChanges.value.deletedCount }) : undefined
+)
 
 const isDynamicPoolSelection = computed(() => form.hasPoolSelection.value && form.formData.scopeType === 'smart')
 
