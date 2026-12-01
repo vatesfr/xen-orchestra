@@ -175,6 +175,213 @@ describe('Task', function () {
     })
   })
 
+  describe('subtask of an aborted task', function () {
+    // events of `subtask`, in the order they were emitted to the root task
+    const subtaskEventTypes = (task, subtask) => task.$events.filter(_ => _.id === subtask.id).map(_ => _.type)
+
+    describe('without skipSubtasksAfterAbort', function () {
+      it('runs when created after the abort, as before this option existed', async function () {
+        const task = createTask()
+
+        await task.run(async () => {
+          task.abort()
+
+          assert.equal(
+            await Task.run(() => {
+              assert.equal(Task.abortSignal.aborted, false)
+              return 'done'
+            }),
+            'done'
+          )
+        })
+      })
+
+      it('is aborted when its parent is aborted while it runs', async function () {
+        const task = createTask()
+
+        await task.run(() =>
+          Task.run(() => {
+            task.abort()
+            assert.equal(Task.abortSignal.aborted, true)
+          })
+        )
+      })
+    })
+
+    describe('with skipSubtasksAfterAbort', function () {
+      it('does not run when created after the abort', async function () {
+        const task = createTask({ skipSubtasksAfterAbort: true })
+        const reason = {}
+        let called = false
+        let subtask
+
+        await task.run(async () => {
+          task.abort(reason)
+
+          subtask = new Task()
+          await assert.rejects(
+            subtask.run(() => {
+              called = true
+            }),
+            error => error === reason
+          )
+        })
+
+        assert.equal(called, false)
+        assert.equal(subtask.status, 'failure')
+        assert.deepEqual(subtaskEventTypes(task, subtask), ['start', 'abortionRequested', 'end'])
+        const end = task.$events.findLast(_ => _.id === subtask.id)
+        assert.equal(end.status, 'failure')
+        assert.equal(end.result, reason)
+      })
+
+      it('does not run a step started with Task.run() after the abort', async function () {
+        const task = createTask({ skipSubtasksAfterAbort: true })
+        let called = false
+
+        await task.run(async () => {
+          task.abort()
+
+          await assert.rejects(
+            Task.run({ properties: { name: 'step' } }, () => {
+              called = true
+            }),
+            { name: 'AbortError' }
+          )
+        })
+
+        assert.equal(called, false)
+      })
+
+      it('does not run when created before the abort and run after it', async function () {
+        const task = createTask({ skipSubtasksAfterAbort: true })
+        const reason = {}
+        let called = false
+        let subtask
+
+        await task.run(async () => {
+          subtask = new Task()
+          task.abort(reason)
+
+          await assert.rejects(
+            subtask.run(() => {
+              called = true
+            }),
+            error => error === reason
+          )
+        })
+
+        assert.equal(called, false)
+        assert.equal(subtask.status, 'failure')
+        assert.deepEqual(subtaskEventTypes(task, subtask), ['start', 'abortionRequested', 'end'])
+      })
+
+      it('is inherited by the subtasks of the subtasks', async function () {
+        const task = createTask({ skipSubtasksAfterAbort: true })
+        let called = false
+
+        await task.run(() =>
+          Task.run(async () => {
+            task.abort()
+
+            await assert.rejects(
+              Task.run(() => {
+                called = true
+              }),
+              { name: 'AbortError' }
+            )
+          }).catch(noop)
+        )
+
+        assert.equal(called, false)
+      })
+
+      it('is ignored on a subtask', async function () {
+        const task = createTask()
+
+        await task.run(async () => {
+          task.abort()
+
+          assert.equal(await Task.run({ skipSubtasksAfterAbort: true }, () => Task.run(() => 'done')), 'done')
+        })
+      })
+    })
+
+    it('still throws when run after it ended for another reason', async function () {
+      const task = createTask()
+      task.start()
+      task.success()
+
+      await assert.rejects(task.run(noop), { name: 'AssertionError' })
+    })
+  })
+
+  describe('cleanup subtask', function () {
+    it('runs when created after the abort', async function () {
+      const task = createTask({ skipSubtasksAfterAbort: true })
+      let subtask
+
+      await task.run(async () => {
+        task.abort()
+
+        subtask = new Task({ cleanup: true })
+        const result = await subtask.run(() => {
+          assert.equal(Task.abortSignal.aborted, false)
+          return 'cleaned'
+        })
+        assert.equal(result, 'cleaned')
+      })
+
+      assert.equal(subtask.status, 'success')
+    })
+
+    it('runs through Task.run() with the cleanup option', async function () {
+      const task = createTask({ skipSubtasksAfterAbort: true })
+
+      await task.run(async () => {
+        task.abort()
+
+        assert.equal(await Task.run({ properties: { name: 'clean-vm' }, cleanup: true }, () => 'cleaned'), 'cleaned')
+      })
+    })
+
+    it('is not aborted when its parent is aborted while it runs', async function () {
+      const task = createTask({ skipSubtasksAfterAbort: true })
+
+      await task.run(() =>
+        Task.run({ cleanup: true }, () => {
+          task.abort()
+          assert.equal(Task.abortSignal.aborted, false)
+        })
+      )
+    })
+
+    it('lets its own subtasks run normally', async function () {
+      const task = createTask({ skipSubtasksAfterAbort: true })
+
+      await task.run(async () => {
+        task.abort()
+
+        const result = await Task.run({ cleanup: true }, () => Task.run(() => 'done'))
+        assert.equal(result, 'done')
+      })
+    })
+  })
+
+  describe('without abort', function () {
+    it('emits the same events for a task and its subtasks', async function () {
+      const task = createTask()
+
+      await task.run(() => Task.run({ properties: { name: 'step' } }, () => Task.run(() => 'foo')))
+
+      assert.deepEqual(
+        task.$events.map(_ => _.type),
+        ['start', 'start', 'start', 'end', 'end', 'end']
+      )
+      assert.equal(task.status, 'success')
+    })
+  })
+
   describe('#failure()', function () {
     const error = new Error()
 
