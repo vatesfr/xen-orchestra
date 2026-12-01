@@ -9,16 +9,24 @@ import type { RestApi } from '../rest-api/rest-api.mjs'
 import type { XoApp } from '@vates/types'
 
 const CAPI_URL = 'http://capi.invalid:30080'
+const CAPI_KEY = 'a-secret-key'
 
 type HttpRequest = XoApp['httpRequest']
 
 // A service backed by a fake `xoApp`: `httpRequest` is the only thing the tests need to
-// control, and the CAPI URL comes from the configuration to avoid depending on the
-// hardcoded development URL
-function makeService(httpRequest: HttpRequest): KubernetesService {
+// control, and the CAPI URL and API key come from the configuration to avoid depending on
+// the hardcoded development values. `config` overrides an entry, with an explicit
+// `undefined` standing for an entry which is not configured at all
+function makeService(httpRequest: HttpRequest, config: Record<string, string | undefined> = {}): KubernetesService {
+  const entries: Record<string, string | undefined> = {
+    'rest-api.kubernetesProxyUrl': CAPI_URL,
+    'rest-api.kubernetesProxyKey': CAPI_KEY,
+    ...config,
+  }
+
   const xoApp = {
     config: {
-      getOptional: (path: string) => (path === 'rest-api.kubernetesProxyUrl' ? CAPI_URL : undefined),
+      getOptional: (path: string) => entries[path],
       getOptionalDuration: () => undefined,
     },
     httpRequest,
@@ -242,5 +250,89 @@ describe('openEventStream', () => {
 
     assert.ok(!(error instanceof ApiError))
     assert.equal((error as Error).name, 'AbortError')
+  })
+})
+
+describe('isConfigured', () => {
+  // the event watcher only starts when this is true: a missing setting must not leave it
+  // retrying a request which cannot succeed until XO is restarted
+  const service = (config?: Record<string, string | undefined>) =>
+    makeService(() => assert.fail('CAPI must not be called'), config)
+
+  it('is true when both the URL and the API key are configured', () => {
+    assert.equal(service().isConfigured(), true)
+  })
+
+  it('is false when the URL is not configured', () => {
+    assert.equal(service({ 'rest-api.kubernetesProxyUrl': undefined }).isConfigured(), false)
+  })
+
+  it('is false when the API key is not configured', () => {
+    assert.equal(service({ 'rest-api.kubernetesProxyKey': undefined }).isConfigured(), false)
+  })
+
+  it('is false when a setting is blank', () => {
+    assert.equal(service({ 'rest-api.kubernetesProxyKey': ' \t ' }).isConfigured(), false)
+  })
+})
+
+describe('the CAPI URL', () => {
+  it('fails before reaching CAPI when it is not configured', async () => {
+    const service = makeService(() => assert.fail('CAPI must not be called without an URL'), {
+      'rest-api.kubernetesProxyUrl': undefined,
+    })
+
+    await assertApiError(service.getCAPISpec(), {
+      status: 503,
+      message: 'Missing kubernetes proxy URL (rest-api.kubernetesProxyUrl) in config file',
+    })
+  })
+})
+
+describe('the API key', () => {
+  // the key is added by `#getResponse`, through which every call to CAPI goes
+  it('is sent as a header, next to the headers of the request', async () => {
+    let opts: Parameters<HttpRequest>[1]
+    const service = makeService(async (_url, _opts) => {
+      opts = _opts
+      return jsonResponse({})
+    })
+
+    await service.getCAPISpec()
+
+    assert.equal(opts!.headers!['API-Key'], CAPI_KEY)
+    assert.equal(opts!.headers!.accept, 'application/json')
+  })
+
+  it('is sent on the event stream as well', async () => {
+    let opts: Parameters<HttpRequest>[1]
+    const service = makeService(async (_url, _opts) => {
+      opts = _opts
+      return new Response('', { headers: { 'content-type': 'text/event-stream' } })
+    })
+
+    await service.openEventStream('kubernetes/events', { signal: new AbortController().signal })
+
+    assert.equal(opts!.headers!['API-Key'], CAPI_KEY)
+    assert.equal(opts!.headers!.accept, 'text/event-stream')
+  })
+
+  it('fails before reaching CAPI when it is not configured', async () => {
+    const service = makeService(() => assert.fail('CAPI must not be called without an API key'), {
+      'rest-api.kubernetesProxyKey': undefined,
+    })
+
+    await assertApiError(service.getCAPISpec(), {
+      status: 503,
+      message: 'Missing kubernetes proxy key (rest-api.kubernetesProxyKey) in config file',
+    })
+  })
+
+  it('fails when it is configured but blank', async () => {
+    const service = makeService(() => assert.fail('CAPI must not be called without an API key'), {
+      'rest-api.kubernetesProxyKey': ' \t ',
+    })
+
+    await assertApiError(service.getCAPISpec(), { status: 503 })
   })
 })

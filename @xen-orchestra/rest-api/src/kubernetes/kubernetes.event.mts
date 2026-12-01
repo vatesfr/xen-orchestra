@@ -4,6 +4,7 @@ import { createLogger } from '@xen-orchestra/log'
 import { createSseParser, SseEvent } from './kubernetes.sse.helper.mjs'
 import { Readable } from 'node:stream'
 import { setTimeout as delay } from 'node:timers/promises'
+import type { CollectionRegistration, XoCollection } from '../events/event.type.mjs'
 
 const log = createLogger('xo:rest-api:kubernetes-event')
 
@@ -12,7 +13,7 @@ const RETRY_MIN = 1000
 const RETRY_MAX = 30000
 const HEALTHY_CONNECTION = 10000
 
-const KUBERNETES_COLLECTIONS = ['kubernetes-cluster', 'kubernetes-node'] as const
+export const KUBERNETES_COLLECTIONS = ['kubernetes-cluster', 'kubernetes-node'] as const
 export type KubernetesCollections = (typeof KUBERNETES_COLLECTIONS)[number]
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -21,28 +22,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export class KubernetesEventService {
   #kubernetesService: KubernetesService
-  #emitters: Map<KubernetesCollections, EventEmitter>
-  #watcher: { abortController: AbortController; lastKnown: Map<KubernetesCollections, Map<string, object>> } | undefined
+  #collections: Map<KubernetesCollections, XoCollection>
+  #watcher: { abortController: AbortController; knownIds: Map<KubernetesCollections, Set<string>> } | undefined
 
   constructor(kubernetesService: KubernetesService) {
     this.#kubernetesService = kubernetesService
-    this.#emitters = new Map()
+    this.#collections = new Map()
 
-    for (const collection of KUBERNETES_COLLECTIONS) {
-      const emitter = new EventEmitter()
-      this.#emitters.set(collection, emitter)
-
-      emitter.on('newListener', name => {
-        if (typeof name === 'string' && COLLECTION_EVENTS.includes(name) && this.#getListenerCount() === 0) {
-          this.#startWatching().catch(error => log.warn('Kubernetes watcher failed to start', { error }))
-        }
+    for (const type of KUBERNETES_COLLECTIONS) {
+      const collection: XoCollection = Object.assign(new EventEmitter(), {
+        // nothing is read at registration: the objects are fetched by the resynchronisation,
+        // when the first subscriber starts the watcher
+        get: async () => [],
+        first: async (id: string) =>
+          type === 'kubernetes-cluster' ? this.#kubernetesService.getCluster(id) : this.#kubernetesService.getNode(id),
       })
 
-      emitter.on('removeListener', name => {
-        if (typeof name === 'string' && COLLECTION_EVENTS.includes(name) && this.#getListenerCount() === 0) {
-          this.#stopWatching()
-        }
-      })
+      this.#collections.set(type, collection)
     }
 
     process.on('SIGTERM', () => {
@@ -50,8 +46,32 @@ export class KubernetesEventService {
     })
   }
 
-  emitterFor(collection: KubernetesCollections): EventEmitter {
-    const emitter = this.#emitters.get(collection)
+  start(): void {
+    if (this.#watcher !== undefined) return
+
+    // a restart is needed after configuring CAPI
+    if (!this.#kubernetesService.isConfigured()) {
+      log.debug('no kubernetes proxy configured, the collections stay empty')
+      return
+    }
+
+    this.#startWatching().catch(error => log.warn('Kubernetes watcher failed to start', { error }))
+  }
+
+  stop(): void {
+    this.#stopWatching()
+  }
+
+  registrations(): CollectionRegistration[] {
+    return KUBERNETES_COLLECTIONS.map(type => ({
+      type,
+      collection: this.collectionFor(type),
+      start: () => this.start(),
+    }))
+  }
+
+  collectionFor(collection: KubernetesCollections): XoCollection {
+    const emitter = this.#collections.get(collection)
     if (!emitter) {
       throw new Error(`collection ${collection} has no emitter`)
     }
@@ -62,10 +82,10 @@ export class KubernetesEventService {
   async #startWatching(): Promise<void> {
     const abortController = new AbortController()
 
-    const lastKnown = new Map()
-    for (const collection of KUBERNETES_COLLECTIONS) lastKnown.set(collection, new Map())
+    const knownIds = new Map()
+    for (const collection of KUBERNETES_COLLECTIONS) knownIds.set(collection, new Set())
 
-    this.#watcher = { abortController, lastKnown }
+    this.#watcher = { abortController, knownIds }
 
     this.#watch(abortController).catch(error => log.warn('CAPI watcher stopped', { error }))
   }
@@ -80,7 +100,6 @@ export class KubernetesEventService {
 
   async #watch(abortController: AbortController) {
     let attempt = 0
-    let firstConnection = true
 
     while (!abortController.signal.aborted) {
       let openedAt: number | undefined
@@ -91,11 +110,10 @@ export class KubernetesEventService {
         openedAt = Date.now()
 
         try {
-          await this.#resync(!firstConnection)
+          await this.#resync()
         } catch (error) {
           log.warn('could not resynchronise the kubernetes collections', { error })
         }
-        firstConnection = false
 
         const parser = createSseParser()
         for await (const chunk of Readable.fromWeb(stream)) {
@@ -160,8 +178,8 @@ export class KubernetesEventService {
 
     const { action = '', payloadKey = '' } = match.groups ?? {}
 
-    const collection = this.#getCollectionType(payloadKey)
-    if (collection === undefined) {
+    const type = this.#getCollectionType(payloadKey)
+    if (type === undefined) {
       log.debug('ignoring an event of an object which is not exposed by XO', { event })
       return
     }
@@ -177,17 +195,14 @@ export class KubernetesEventService {
       return
     }
 
-    const emitter = this.emitterFor(collection)
+    const collection = this.collectionFor(type)
 
-    // the objects are kept to be sent as the previous version of an updated or removed
-    // object, which the subscribers' privileges are checked against
-    const lastKnowns = this.#watcher?.lastKnown.get(collection)
+    // the objects are kept to work out what disappeared whild the stream was down
+    const knownIds = this.#watcher?.knownIds.get(type)
 
-    // the object of a removed event is not sent by the kubernetes API, only its last
-    // known version is available
     if (action === 'deleted') {
-      emitter.emit('remove', undefined, lastKnowns?.get(id))
-      lastKnowns?.delete(id)
+      collection.emit('remove', [id])
+      knownIds?.delete(id)
       return
     }
 
@@ -198,70 +213,55 @@ export class KubernetesEventService {
       return
     }
 
-    if (action === 'created') {
-      emitter.emit('add', object)
-    } else {
-      emitter.emit('update', object, lastKnowns?.get(id))
-    }
-
-    lastKnowns?.set(id, object)
+    // `add` and `update` are handled identically by `registerCollection`, which knows whether
+    // the object was already in the collection: we only announce its current state
+    collection.emit('update', [object])
+    knownIds?.add(id)
   }
 
-  async #resync(emit: boolean) {
+  async #resync() {
     const [clusters, nodes] = await Promise.all([
       this.#kubernetesService.listClusters(),
       this.#kubernetesService.listNodes(),
     ])
 
     if (Array.isArray(clusters)) {
-      this.#resyncCollection(emit, 'kubernetes-cluster', clusters)
+      this.#resyncCollection('kubernetes-cluster', clusters)
     }
 
     if (Array.isArray(nodes)) {
-      this.#resyncCollection(emit, 'kubernetes-node', nodes)
+      this.#resyncCollection('kubernetes-node', nodes)
     }
   }
 
-  #resyncCollection(emit: boolean, collection: KubernetesCollections, records: unknown[]) {
-    const emitter = this.emitterFor(collection)
-    const lastKnowns = this.#watcher?.lastKnown.get(collection)
+  #resyncCollection(type: KubernetesCollections, records: unknown[]) {
+    const collection = this.collectionFor(type)
+    const knownIds = this.#watcher?.knownIds.get(type)
 
+    const objects: unknown[] = []
+    const ids = new Set<string>()
     for (const record of records) {
-      if (isRecord(record) && typeof record['id'] === 'string') {
-        const recordId = record.id
-        if (emit) {
-          if (lastKnowns?.has(recordId)) {
-            emitter.emit('update', record, lastKnowns?.get(recordId))
-          } else {
-            emitter.emit('add', record)
-          }
-        }
-
-        lastKnowns?.set(record.id, record)
+      if (isRecord(record) && typeof record.id === 'string') {
+        objects.push(record)
+        ids.add(record.id)
       }
     }
 
-    if (lastKnowns) {
-      for (const [id, lastKnown] of lastKnowns) {
-        if (!records.find(record => isRecord(record) && record.id === id)) {
-          if (emit) emitter.emit('remove', undefined, lastKnown)
+    const removedIds = knownIds === undefined ? [] : [...knownIds].filter(id => !ids.has(id))
 
-          lastKnowns.delete(id)
-        }
-      }
+    if (objects.length > 0) {
+      collection.emit('update', objects)
     }
-  }
-
-  #getListenerCount(): number {
-    let listenerCount = 0
-
-    for (const emitter of this.#emitters.values()) {
-      for (const event of COLLECTION_EVENTS) {
-        listenerCount += emitter.listenerCount(event)
-      }
+    if (removedIds.length > 0) {
+      collection.emit('remove', removedIds)
     }
 
-    return listenerCount
+    if (knownIds !== undefined) {
+      knownIds.clear()
+      for (const id of ids) {
+        knownIds.add(id)
+      }
+    }
   }
 
   #getCollectionType(type: string): KubernetesCollections | undefined {
