@@ -1,4 +1,7 @@
-import { useAzureBackupRepositoryDetailsForm } from '@/modules/backup-repository/form/details/use-azure-backup-repository-details-form.ts'
+import {
+  type AzureBackupRepositoryDetailsFormData,
+  useAzureBackupRepositoryDetailsForm,
+} from '@/modules/backup-repository/form/details/use-azure-backup-repository-details-form.ts'
 import { buildAzureBackupRepositoryDetailsPayload } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
 import {
   COMPLETE_BACKUP_REPOSITORY_DETAILS,
@@ -10,11 +13,12 @@ import { mountComposable, mountFilledFormComposable } from '@/test/mount-composa
 import { ref } from 'vue'
 import type { BackupRepositoryType } from 'xo-remote-parser'
 
-type AzureFormData = ReturnType<typeof useAzureBackupRepositoryDetailsForm>['formData']
-
 const VALID_FORM_DATA = VALID_BACKUP_REPOSITORY_DETAILS.azure
 
-function mountAzureForm(formData: Partial<AzureFormData> = {}, type: BackupRepositoryType = 'azure') {
+function mountAzureForm(
+  formData?: Partial<AzureBackupRepositoryDetailsFormData>,
+  type: BackupRepositoryType = 'azure'
+) {
   return mountFilledFormComposable(() => useAzureBackupRepositoryDetailsForm(type), formData)
 }
 

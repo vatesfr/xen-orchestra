@@ -4,6 +4,7 @@ import {
   useBackupRepositoryGeneralForm,
 } from '@/modules/backup-repository/form/use-backup-repository-general-form.ts'
 import { OBFUSCATED_VALUE } from '@/shared/constants.ts'
+import { fillBackupRepositoryGeneralForm, selectBackupRepositoryType } from '@/test/backup-repository-details.ts'
 import { itIsInvalid, itIsValid } from '@/test/form-cases.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
 import { t } from '@/test/i18n.ts'
@@ -22,13 +23,7 @@ const ENCRYPTION_KEY = '0123456789abcdef0123456789ABCDEF'
 async function mountGeneralForm(formData: Partial<BackupRepositoryGeneralFormData> = {}) {
   const result = mountFormComposable(useBackupRepositoryGeneralForm, createBrGeneralFormData())
 
-  const { type, ...otherFormData } = formData
-
-  result.formData.type = type
-  await flushPromises()
-
-  Object.assign(result.formData, otherFormData)
-  await flushPromises()
+  await fillBackupRepositoryGeneralForm(result, formData)
 
   return result
 }
@@ -76,8 +71,7 @@ describe('formData', () => {
   it('asks for the format again when leaving a block-only type', async () => {
     const result = await mountGeneralForm({ type: 's3' })
 
-    result.formData.type = 'nfs'
-    await flushPromises()
+    await selectBackupRepositoryType(result, 'nfs')
 
     expect(result.formData.backupFormat).toBeUndefined()
   })

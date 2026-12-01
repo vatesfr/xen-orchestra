@@ -1,4 +1,7 @@
-import { useS3BackupRepositoryDetailsForm } from '@/modules/backup-repository/form/details/use-s3-backup-repository-details-form.ts'
+import {
+  type S3BackupRepositoryDetailsFormData,
+  useS3BackupRepositoryDetailsForm,
+} from '@/modules/backup-repository/form/details/use-s3-backup-repository-details-form.ts'
 import { buildS3BackupRepositoryDetailsPayload } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
 import {
   COMPLETE_BACKUP_REPOSITORY_DETAILS,
@@ -9,11 +12,9 @@ import { requiredMessage } from '@/test/form-messages.ts'
 import { mountFilledFormComposable } from '@/test/mount-composable.ts'
 import { nextTick } from 'vue'
 
-type S3FormData = ReturnType<typeof useS3BackupRepositoryDetailsForm>['formData']
-
 const VALID_FORM_DATA = VALID_BACKUP_REPOSITORY_DETAILS.s3
 
-function mountS3Form(formData: Partial<S3FormData> = {}) {
+function mountS3Form(formData?: Partial<S3BackupRepositoryDetailsFormData>) {
   return mountFilledFormComposable(useS3BackupRepositoryDetailsForm, formData)
 }
 

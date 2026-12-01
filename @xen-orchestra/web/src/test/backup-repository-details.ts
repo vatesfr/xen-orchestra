@@ -1,6 +1,12 @@
-import type { useNewBackupRepositoryForm } from '@/modules/backup-repository/form/new/use-new-backup-repository-form.ts'
+import { useNewBackupRepositoryForm } from '@/modules/backup-repository/form/new/use-new-backup-repository-form.ts'
+import type { BackupRepositoryGeneralFormData } from '@/modules/backup-repository/form/use-backup-repository-general-form.ts'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { flushPromises } from '@vue/test-utils'
+import type { BackupRepositoryType } from 'xo-remote-parser'
 
-type DetailsForms = ReturnType<typeof useNewBackupRepositoryForm>['details']
+type NewForm = ReturnType<typeof useNewBackupRepositoryForm>
+
+type DetailsForms = NewForm['details']
 
 export type BackupRepositoryDetailsFormData = {
   [TKey in keyof DetailsForms]?: Partial<DetailsForms[TKey]['formData']>
@@ -40,4 +46,45 @@ export function fillBackupRepositoryDetails(form: { details: DetailsForms }, det
   for (const type of Object.keys(details) as (keyof DetailsForms)[]) {
     Object.assign(form.details[type].formData, details[type])
   }
+}
+
+export function mountNewBackupRepositoryForm() {
+  return mountComposableWithI18n(() => useNewBackupRepositoryForm())
+}
+
+// Selects `type` in a repository general form, then lets the form react to it
+export async function selectBackupRepositoryType(
+  generalForm: { formData: Pick<BackupRepositoryGeneralFormData, 'type'> },
+  type: BackupRepositoryGeneralFormData['type']
+) {
+  generalForm.formData.type = type
+  await flushPromises()
+}
+
+// Fills a repository general form: selects its `type` first, as a user would, then types in the other fields
+export async function fillBackupRepositoryGeneralForm(
+  generalForm: { formData: BackupRepositoryGeneralFormData },
+  { type, ...formData }: Partial<BackupRepositoryGeneralFormData>
+) {
+  await selectBackupRepositoryType(generalForm, type)
+  Object.assign(generalForm.formData, formData)
+  await flushPromises()
+}
+
+// Fills the new repository form: selects `type`, names it `My repository`, then applies `general` and `details` on top
+export async function fillNewBackupRepositoryForm(
+  form: Pick<NewForm, 'general' | 'details'>,
+  {
+    type = 'nfs',
+    general = {},
+    details = {},
+  }: {
+    type?: BackupRepositoryType
+    general?: Partial<NewForm['general']['formData']>
+    details?: BackupRepositoryDetailsFormData
+  } = {}
+) {
+  await fillBackupRepositoryGeneralForm(form.general, { type, name: 'My repository', ...general })
+  fillBackupRepositoryDetails(form, details)
+  await flushPromises()
 }

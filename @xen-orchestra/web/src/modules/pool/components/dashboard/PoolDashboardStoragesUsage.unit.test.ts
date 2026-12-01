@@ -37,7 +37,7 @@ it('hands no item to its progress bars when the pool has no storage', () => {
 it('shows one progress bar per storage, the fullest first', () => {
   const wrapper = mountStoragesUsage({
     poolDashboard: withStorages([
-      createStorageTopFiveUsage({ id: 'sr-1' as StorageTopFiveUsage['id'], name_label: 'Local storage', percent: 30 }),
+      createStorageTopFiveUsage({ name_label: 'Local storage', percent: 30 }),
       createStorageTopFiveUsage({ id: 'sr-2' as StorageTopFiveUsage['id'], name_label: 'Shared storage', percent: 70 }),
     ]),
   })
@@ -51,11 +51,7 @@ it('shows one progress bar per storage, the fullest first', () => {
 it('sums the usage and the free space across the storages', () => {
   const wrapper = mountStoragesUsage({
     poolDashboard: withStorages([
-      createStorageTopFiveUsage({
-        id: 'sr-1' as StorageTopFiveUsage['id'],
-        physical_usage: 1073741824,
-        size: 4294967296,
-      }),
+      createStorageTopFiveUsage({ physical_usage: 1073741824, size: 4294967296 }),
       createStorageTopFiveUsage({
         id: 'sr-2' as StorageTopFiveUsage['id'],
         physical_usage: 2147483648,

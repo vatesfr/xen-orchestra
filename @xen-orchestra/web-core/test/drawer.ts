@@ -123,14 +123,6 @@ export function itStaysOnStepWhenInvalid(name: string, mountAtStep: MountDrawer,
   itEndsOnStep(name, { mountAtStep, readStep, act: submitForm }, { step, notEmitted: 'confirm' })
 }
 
-function itGoesBackToStep(name: string, mountAtStep: MountDrawer, readStep: ReadStep, previousStep: unknown) {
-  itEndsOnStep(
-    name,
-    { mountAtStep, readStep, act: wrapper => clickButton(wrapper, t('action:back')) },
-    { step: previousStep, notEmitted: 'cancel' }
-  )
-}
-
 // The first step of a drawer of several steps, which `readStep` reads as `step` once `mountDrawer` resolves
 export function itIsFirstStep(mountDrawer: MountDrawer, readStep: ReadStep, step: unknown) {
   itShowsStep('is the first step, offering to cancel or to continue', mountDrawer, readStep, {
@@ -155,5 +147,9 @@ export function itFollowsPreviousStep(
     buttons: [t('action:back'), nextButton],
   })
 
-  itGoesBackToStep('goes back to the previous step, without cancelling', mountAtStep, readStep, previousStep)
+  itEndsOnStep(
+    'goes back to the previous step, without cancelling',
+    { mountAtStep, readStep, act: wrapper => clickButton(wrapper, t('action:back')) },
+    { step: previousStep, notEmitted: 'cancel' }
+  )
 }

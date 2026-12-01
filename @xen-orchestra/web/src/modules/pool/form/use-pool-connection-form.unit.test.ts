@@ -1,4 +1,4 @@
-import { usePoolConnectionForm } from '@/modules/pool/form/use-pool-connection-form.ts'
+import { type PoolConnectionFormData, usePoolConnectionForm } from '@/modules/pool/form/use-pool-connection-form.ts'
 import { itIsInvalid, itIsValid } from '@/test/form-cases.ts'
 import { t } from '@/test/i18n.ts'
 import { mountFilledFormComposable } from '@/test/mount-composable.ts'
@@ -6,7 +6,7 @@ import { dangerMessage } from '@core-test/field-messages.ts'
 
 const REQUIRED_FIELDS = { host: '192.168.1.10', username: 'root', password: 'secret' }
 
-function mountPoolConnectionForm(formData: Partial<ReturnType<typeof usePoolConnectionForm>['formData']> = {}) {
+function mountPoolConnectionForm(formData?: Partial<PoolConnectionFormData>) {
   return mountFilledFormComposable(usePoolConnectionForm, formData)
 }
 

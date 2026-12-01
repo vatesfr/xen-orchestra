@@ -1,4 +1,7 @@
-import { useNfsBackupRepositoryDetailsForm } from '@/modules/backup-repository/form/details/use-nfs-backup-repository-details-form.ts'
+import {
+  type NfsBackupRepositoryDetailsFormData,
+  useNfsBackupRepositoryDetailsForm,
+} from '@/modules/backup-repository/form/details/use-nfs-backup-repository-details-form.ts'
 import { buildNfsBackupRepositoryDetailsPayload } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
 import {
   COMPLETE_BACKUP_REPOSITORY_DETAILS,
@@ -10,11 +13,9 @@ import { t } from '@/test/i18n.ts'
 import { mountFilledFormComposable } from '@/test/mount-composable.ts'
 import { dangerMessage } from '@core-test/field-messages.ts'
 
-type NfsFormData = ReturnType<typeof useNfsBackupRepositoryDetailsForm>['formData']
-
 const VALID_FORM_DATA = VALID_BACKUP_REPOSITORY_DETAILS.nfs
 
-function mountNfsForm(formData: Partial<NfsFormData> = {}) {
+function mountNfsForm(formData?: Partial<NfsBackupRepositoryDetailsFormData>) {
   return mountFilledFormComposable(useNfsBackupRepositoryDetailsForm, formData)
 }
 

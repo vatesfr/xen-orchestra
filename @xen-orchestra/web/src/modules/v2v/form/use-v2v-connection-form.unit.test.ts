@@ -1,10 +1,10 @@
 import { useV2vConnectionForm } from '@/modules/v2v/form/use-v2v-connection-form.ts'
 import { createV2vRememberedConnection } from '@/test/create-v2v-connection.ts'
 import { describeCredentialsErrorWiring } from '@/test/credentials-error-wiring.ts'
-import { fillV2vConnectionForm } from '@/test/fill-v2v-connection-form.ts'
+import { fillV2vConnectionForm, toV2vConnectionFormData } from '@/test/fill-v2v-connection-form.ts'
 import { itIsInvalid, itIsValid, itResets } from '@/test/form-cases.ts'
 import { t } from '@/test/i18n.ts'
-import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { mountFilledFormComposable } from '@/test/mount-composable.ts'
 import { dangerMessage } from '@core-test/field-messages.ts'
 
 const INITIAL_FORM_DATA = {
@@ -16,17 +16,13 @@ const INITIAL_FORM_DATA = {
   remember: false,
 }
 
-function mountConnectionForm() {
-  return mountComposableWithI18n(() => useV2vConnectionForm())
+function mountConnectionForm(formData?: Partial<ReturnType<typeof useV2vConnectionForm>['formData']>) {
+  return mountFilledFormComposable(useV2vConnectionForm, formData)
 }
 
 // The form filled with a valid connection, then with `formData`
-function mountFilledConnectionForm(formData: Partial<ReturnType<typeof mountConnectionForm>['formData']> = {}) {
-  const form = mountConnectionForm()
-  fillV2vConnectionForm(form)
-  Object.assign(form.formData, formData)
-
-  return form
+function mountFilledConnectionForm(formData?: Parameters<typeof mountConnectionForm>[0]) {
+  return mountConnectionForm({ ...toV2vConnectionFormData(), ...formData })
 }
 
 describe('formData', () => {
@@ -52,12 +48,7 @@ describe('validate', () => {
   itIsInvalid([
     {
       name: 'reports each missing required field with its own message',
-      mountForm: () => {
-        const form = mountConnectionForm()
-        form.formData.port = ''
-
-        return form
-      },
+      mountForm: () => mountConnectionForm({ port: '' }),
       errors: {
         hostInputBindings: dangerMessage(t('host-required')),
         portInputBindings: dangerMessage(t('port-required')),

@@ -1,4 +1,7 @@
-import { useSmbBackupRepositoryDetailsForm } from '@/modules/backup-repository/form/details/use-smb-backup-repository-details-form.ts'
+import {
+  type SmbBackupRepositoryDetailsFormData,
+  useSmbBackupRepositoryDetailsForm,
+} from '@/modules/backup-repository/form/details/use-smb-backup-repository-details-form.ts'
 import { buildSmbBackupRepositoryDetailsPayload } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
 import {
   COMPLETE_BACKUP_REPOSITORY_DETAILS,
@@ -8,11 +11,9 @@ import { itBuildsPayload, itIsInvalid, itIsValid, itResets } from '@/test/form-c
 import { requiredMessage } from '@/test/form-messages.ts'
 import { mountFilledFormComposable } from '@/test/mount-composable.ts'
 
-type SmbFormData = ReturnType<typeof useSmbBackupRepositoryDetailsForm>['formData']
-
 const VALID_FORM_DATA = VALID_BACKUP_REPOSITORY_DETAILS.smb
 
-function mountSmbForm(formData: Partial<SmbFormData> = {}) {
+function mountSmbForm(formData?: Partial<SmbBackupRepositoryDetailsFormData>) {
   return mountFilledFormComposable(useSmbBackupRepositoryDetailsForm, formData)
 }
 

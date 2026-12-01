@@ -1,15 +1,15 @@
 import NewBackupRepositoryReviewStep from '@/modules/backup-repository/components/form/steps/NewBackupRepositoryReviewStep.vue'
-import { useNewBackupRepositoryForm } from '@/modules/backup-repository/form/new/use-new-backup-repository-form.ts'
 import {
   NFS_DEFAULT_PORT,
   SMB_DEFAULT_DOMAIN,
 } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
 import { MASKED_SECRET } from '@/modules/backup-repository/utils/xo-backup-repository.util.ts'
 import {
-  type BackupRepositoryDetailsFormData,
   COMPLETE_BACKUP_REPOSITORY_DETAILS,
-  fillBackupRepositoryDetails,
+  fillNewBackupRepositoryForm,
+  mountNewBackupRepositoryForm,
   VALID_BACKUP_REPOSITORY_DETAILS,
+  type BackupRepositoryDetailsFormData,
 } from '@/test/backup-repository-details.ts'
 import { createProxy } from '@/test/create-proxy.ts'
 import { findLabelledValues } from '@/test/find-rendered-values.ts'
@@ -17,9 +17,8 @@ import { findTitleLabel } from '@/test/find-titles.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
 import { getButton } from '@core-test/get-button.ts'
-import { flushPromises, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import type { BackupRepositoryType } from 'xo-remote-parser'
 
 const PROXY = createProxy()
@@ -30,25 +29,10 @@ beforeEach(() => {
   proxyCollectionMock.proxies.value = [PROXY]
 })
 
-type NewForm = ReturnType<typeof useNewBackupRepositoryForm>
+async function mountReviewStep(filled: Parameters<typeof fillNewBackupRepositoryForm>[1] = {}) {
+  const form = mountNewBackupRepositoryForm()
 
-async function mountReviewStep({
-  type = 'nfs',
-  general = {},
-  details = {},
-}: {
-  type?: BackupRepositoryType
-  general?: Partial<NewForm['general']['formData']>
-  details?: BackupRepositoryDetailsFormData
-} = {}) {
-  const form = mountComposable(() => useNewBackupRepositoryForm()).wrapper.vm
-
-  form.general.formData.type = type
-  await flushPromises()
-
-  Object.assign(form.general.formData, { name: 'My repository', ...general })
-  fillBackupRepositoryDetails(form, details)
-  await flushPromises()
+  await fillNewBackupRepositoryForm(form, filled)
 
   const wrapper = mount(NewBackupRepositoryReviewStep, {
     props: { general: form.general, details: form.details, detailsTitle: 'Details' },
@@ -105,16 +89,10 @@ describe('details section', () => {
   })
 
   it.each([
-    [
-      'the path of a local repository',
-      'file',
-      { file: COMPLETE_BACKUP_REPOSITORY_DETAILS.file },
-      { [t('path')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.file.path },
-    ],
+    ['the path of a local repository', 'file', { [t('path')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.file.path }],
     [
       'the host, port, path and custom options of an NFS repository',
       'nfs',
-      { nfs: COMPLETE_BACKUP_REPOSITORY_DETAILS.nfs },
       {
         [t('host')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.nfs.host,
         [t('port')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.nfs.port,
@@ -125,7 +103,6 @@ describe('details section', () => {
     [
       'the share with its subfolder, the credentials and the domain of an SMB repository',
       'smb',
-      { smb: COMPLETE_BACKUP_REPOSITORY_DETAILS.smb },
       {
         [t('path-on-share')]: '\\\\nas\\backups\\xo',
         [t('username')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.smb.username,
@@ -137,7 +114,6 @@ describe('details section', () => {
     [
       'the endpoint, security settings, credentials, bucket and path of an S3 repository',
       's3',
-      { s3: COMPLETE_BACKUP_REPOSITORY_DETAILS.s3 },
       {
         [t('endpoint-url')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.s3.endpoint,
         [t('https')]: t('enabled'),
@@ -152,7 +128,6 @@ describe('details section', () => {
     [
       'the host, credentials, container and path of an Azure repository, without the HTTPS setting',
       'azure',
-      { azure: COMPLETE_BACKUP_REPOSITORY_DETAILS.azure },
       {
         [t('host')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.azure.hostName,
         [t('account-name')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.azure.accountName,
@@ -161,26 +136,23 @@ describe('details section', () => {
         [t('path-in-container')]: COMPLETE_BACKUP_REPOSITORY_DETAILS.azure.pathInContainer,
       },
     ],
-  ] satisfies [string, BackupRepositoryType, BackupRepositoryDetailsFormData, Record<string, string>][])(
-    'shows %s',
-    async (_, type, details, labelledValues) => {
-      const { detailsSection } = await mountReviewStep({ type, details })
+  ] satisfies [string, BackupRepositoryType, Record<string, string>][])('shows %s', async (_, type, labelledValues) => {
+    const { detailsSection } = await mountReviewStep({ type, details: COMPLETE_BACKUP_REPOSITORY_DETAILS })
 
-      expect(findLabelledValues(detailsSection)).toEqual(labelledValues)
-    }
-  )
+    expect(findLabelledValues(detailsSection)).toEqual(labelledValues)
+  })
 
   it.each([
     [
       'the default NFS port when none is given',
       'nfs',
-      { nfs: VALID_BACKUP_REPOSITORY_DETAILS.nfs },
+      VALID_BACKUP_REPOSITORY_DETAILS,
       { [t('port')]: NFS_DEFAULT_PORT },
     ],
     [
       'the share alone, and the default SMB domain, when no subfolder nor domain is given',
       'smb',
-      { smb: VALID_BACKUP_REPOSITORY_DETAILS.smb },
+      VALID_BACKUP_REPOSITORY_DETAILS,
       { [t('path-on-share')]: '\\\\nas\\backups', [t('domain')]: SMB_DEFAULT_DOMAIN },
     ],
     [
@@ -224,14 +196,14 @@ describe('details section', () => {
 })
 
 describe('edit', () => {
-  it.each([
-    { step: 'general', section: 'generalSection' },
-    { step: 'details', section: 'detailsSection' },
-  ] as const)('asks to edit the $step step from the $step section', async ({ step, section }) => {
-    const { wrapper, [section]: sectionWrapper } = await mountReviewStep()
+  it.each([{ step: 'general' }, { step: 'details' }] as const)(
+    'asks to edit the $step step from the $step section',
+    async ({ step }) => {
+      const { wrapper, [`${step}Section` as const]: sectionWrapper } = await mountReviewStep()
 
-    await getButton(sectionWrapper, t('action:edit')).trigger('click')
+      await getButton(sectionWrapper, t('action:edit')).trigger('click')
 
-    expect(wrapper.emitted('edit')).toEqual([[step]])
-  })
+      expect(wrapper.emitted('edit')).toEqual([[step]])
+    }
+  )
 })

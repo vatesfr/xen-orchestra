@@ -1,10 +1,14 @@
-import { useNewBackupRepositoryForm } from '@/modules/backup-repository/form/new/use-new-backup-repository-form.ts'
-import { fillBackupRepositoryDetails, VALID_BACKUP_REPOSITORY_DETAILS } from '@/test/backup-repository-details.ts'
+import {
+  fillBackupRepositoryDetails,
+  fillNewBackupRepositoryForm,
+  mountNewBackupRepositoryForm,
+  selectBackupRepositoryType,
+  VALID_BACKUP_REPOSITORY_DETAILS,
+} from '@/test/backup-repository-details.ts'
 import { createProxy, PROXY_ID } from '@/test/create-proxy.ts'
 import { itIsInvalid, itIsValid } from '@/test/form-cases.ts'
 import { t } from '@/test/i18n.ts'
 import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
-import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { dangerMessage } from '@core-test/field-messages.ts'
 import { flushPromises } from '@vue/test-utils'
 import { type BackupRepositoryType, format as formatBackupRepositoryUrl } from 'xo-remote-parser'
@@ -17,33 +21,25 @@ beforeEach(() => {
   proxyCollectionMock.proxies.value = [createProxy()]
 })
 
-function mountNewForm() {
-  return mountComposableWithI18n(() => useNewBackupRepositoryForm())
-}
+type NewForm = ReturnType<typeof mountNewBackupRepositoryForm>
 
-type NewForm = ReturnType<typeof mountNewForm>
-
-async function selectType(form: NewForm, type: BackupRepositoryType) {
-  form.general.formData.type = type
-  await flushPromises()
-}
-
-async function fillGeneralStep(form: NewForm, type: BackupRepositoryType = 'nfs') {
-  await selectType(form, type)
-  form.general.formData.name = 'My repository'
+// A type that does not lock the storage mode leaves it unset, which the general step requires
+async function fillForm(form: NewForm, filled?: Parameters<typeof fillNewBackupRepositoryForm>[1]) {
+  await fillNewBackupRepositoryForm(form, filled)
 
   form.general.formData.backupFormat ??= 'vhd'
   await flushPromises()
 }
 
+const NFS_DETAILS = { nfs: VALID_BACKUP_REPOSITORY_DETAILS.nfs }
+
 function fillNfsDetails(form: NewForm) {
-  fillBackupRepositoryDetails(form, { nfs: VALID_BACKUP_REPOSITORY_DETAILS.nfs })
+  fillBackupRepositoryDetails(form, NFS_DETAILS)
 }
 
 async function mountFormAtStep(step: 'details' | 'review') {
-  const form = mountNewForm()
-  await fillGeneralStep(form)
-  fillNfsDetails(form)
+  const form = mountNewBackupRepositoryForm()
+  await fillForm(form, { details: NFS_DETAILS })
   form.goToStep(step)
 
   return form
@@ -51,15 +47,15 @@ async function mountFormAtStep(step: 'details' | 'review') {
 
 describe('steps', () => {
   it('leaves the details step unlabelled until a type is selected', () => {
-    const form = mountNewForm()
+    const form = mountNewBackupRepositoryForm()
 
     expect(form.steps.map(step => step.label)).toEqual([form.t('br-details'), '', form.t('review-and-confirm')])
   })
 
   it('labels the details step after the selected type', async () => {
-    const form = mountNewForm()
+    const form = mountNewBackupRepositoryForm()
 
-    await selectType(form, 'nfs')
+    await selectBackupRepositoryType(form.general, 'nfs')
 
     expect(form.steps.map(step => step.label)).toEqual([
       form.t('br-details'),
@@ -71,22 +67,22 @@ describe('steps', () => {
 
 describe('details', () => {
   it('starts the details of a newly selected type from scratch', async () => {
-    const form = mountNewForm()
-    await selectType(form, 'nfs')
+    const form = mountNewBackupRepositoryForm()
+    await selectBackupRepositoryType(form.general, 'nfs')
     fillNfsDetails(form)
 
-    await selectType(form, 'smb')
-    await selectType(form, 'nfs')
+    await selectBackupRepositoryType(form.general, 'smb')
+    await selectBackupRepositoryType(form.general, 'nfs')
 
     expect(form.details.nfs.formData).toMatchObject({ host: '', path: '' })
   })
 
   it('starts the details from scratch when switching between azure and azurite', async () => {
-    const form = mountNewForm()
-    await selectType(form, 'azure')
+    const form = mountNewBackupRepositoryForm()
+    await selectBackupRepositoryType(form.general, 'azure')
     form.details.azure.formData.hostName = VALID_BACKUP_REPOSITORY_DETAILS.azure.hostName
 
-    await selectType(form, 'azurite')
+    await selectBackupRepositoryType(form.general, 'azurite')
 
     expect(form.details.azure.formData.hostName).toBe('')
   })
@@ -95,10 +91,8 @@ describe('details', () => {
 describe('general', () => {
   // The general step of a new encrypted repository, with that key
   async function mountEncryptedGeneralStep(encryptionKey: string) {
-    const form = mountNewForm()
-    await fillGeneralStep(form, 's3')
-    Object.assign(form.general.formData, { encrypted: true, encryptionKey })
-    await flushPromises()
+    const form = mountNewBackupRepositoryForm()
+    await fillForm(form, { type: 's3', general: { encrypted: true, encryptionKey } })
 
     return form.general
   }
@@ -121,27 +115,27 @@ describe('general', () => {
 
 describe('next', () => {
   it('starts on the general step', () => {
-    expect(mountNewForm().currentStep).toBe('general')
+    expect(mountNewBackupRepositoryForm().currentStep).toBe('general')
   })
 
   it('stays on the general step while it is invalid', async () => {
-    const form = mountNewForm()
+    const form = mountNewBackupRepositoryForm()
 
     expect(await form.next()).toBe(false)
     expect(form.currentStep).toBe('general')
   })
 
   it('moves to the details step once the general step is valid', async () => {
-    const form = mountNewForm()
-    await fillGeneralStep(form)
+    const form = mountNewBackupRepositoryForm()
+    await fillForm(form)
 
     expect(await form.next()).toBe(true)
     expect(form.currentStep).toBe('details')
   })
 
   it('stays on the details step while the details of the selected type are invalid', async () => {
-    const form = mountNewForm()
-    await fillGeneralStep(form)
+    const form = mountNewBackupRepositoryForm()
+    await fillForm(form)
     form.goToStep('details')
 
     expect(await form.next()).toBe(false)
@@ -174,7 +168,7 @@ describe('back', () => {
   })
 
   it('stays on the general step, which is the first one', () => {
-    const form = mountNewForm()
+    const form = mountNewBackupRepositoryForm()
 
     form.back()
 
@@ -195,20 +189,20 @@ describe('goToStep', () => {
 
 describe('validateAndBuildPayload', () => {
   it('is undefined while no type is selected', async () => {
-    expect(await mountNewForm().validateAndBuildPayload()).toBeUndefined()
+    expect(await mountNewBackupRepositoryForm().validateAndBuildPayload()).toBeUndefined()
   })
 
   it('is undefined when the general step is invalid', async () => {
-    const form = mountNewForm()
-    await selectType(form, 'nfs')
+    const form = mountNewBackupRepositoryForm()
+    await selectBackupRepositoryType(form.general, 'nfs')
     fillNfsDetails(form)
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
   })
 
   it('is undefined when the details of the selected type are invalid', async () => {
-    const form = mountNewForm()
-    await fillGeneralStep(form)
+    const form = mountNewBackupRepositoryForm()
+    await fillForm(form)
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
   })
@@ -223,9 +217,8 @@ describe('validateAndBuildPayload', () => {
   ] satisfies { type: BackupRepositoryType; detailsType: keyof NewForm['details']; storage: object }[])(
     'builds a $type repository from its details, with its default storage mode',
     async ({ type, detailsType, storage }) => {
-      const form = mountNewForm()
-      await fillGeneralStep(form, type)
-      fillBackupRepositoryDetails(form, VALID_BACKUP_REPOSITORY_DETAILS)
+      const form = mountNewBackupRepositoryForm()
+      await fillForm(form, { type, details: VALID_BACKUP_REPOSITORY_DETAILS })
 
       expect(await form.validateAndBuildPayload()).toEqual({
         name: 'My repository',
@@ -235,9 +228,8 @@ describe('validateAndBuildPayload', () => {
   )
 
   it('carries the custom mount options and the selected proxy', async () => {
-    const form = mountNewForm()
-    await fillGeneralStep(form, 'nfs')
-    fillNfsDetails(form)
+    const form = mountNewBackupRepositoryForm()
+    await fillForm(form, { details: NFS_DETAILS })
     form.details.nfs.formData.customOptions = 'vers=4'
     form.general.formData.proxy = PROXY_ID
 

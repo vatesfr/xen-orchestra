@@ -51,15 +51,15 @@ export function itIsInvalid<TForm extends ValidatedForm>(cases: InvalidCase<TFor
   })
 }
 
-// Registers one test per value a label getter of a form composable labels, each expecting its label: `getLabel` calls
-// the getter on the mounted form, `labels` lists each value with its label
-export function itLabels<TForm, TValue>(
-  mountForm: () => TForm,
-  getLabel: (form: TForm, value: TValue) => string,
+// Registers one test per value a label getter of a composable labels, each expecting its label: `getLabel` calls the
+// getter on the mounted composable, `labels` lists each value with its label
+export function itLabels<TResult, TValue>(
+  mount: () => TResult,
+  getLabel: (result: TResult, value: TValue) => string,
   labels: [value: TValue, label: string][]
 ) {
   it.each(labels)('labels %j as %s', (value, label) => {
-    expect(getLabel(mountForm(), value)).toBe(label)
+    expect(getLabel(mount(), value)).toBe(label)
   })
 }
 
