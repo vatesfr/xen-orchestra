@@ -54,7 +54,7 @@ beforeEach(() => {
 
 function mountObjects() {
   return mount(PoolUpdatesStart, {
-    props: { pool: createPool(), isStarting: false },
+    props: { pool: createPool(), isStarting: false, canStart: false },
     global: createGlobalTestConfig(),
   }).find('.objects')
 }

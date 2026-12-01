@@ -31,10 +31,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import { useXoPoolRollingUpdatePrecheck } from '@/modules/pool/remote-resources/use-xo-pool-rolling-update-precheck.ts'
 import {
-  getOfferedStartOptions,
   getRollingUpdateItemKey,
   getRollingUpdateOperatorChangeLabel,
   type RollingUpdateResumeOptions,
@@ -45,12 +42,12 @@ import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiModal from '@core/components/ui/modal/UiModal.vue'
 import type { PoolRollingUpdateRecoveryOperatorChange } from '@vates/types'
-import { computed, reactive } from 'vue'
+import { reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { poolId, operatorChanges } = defineProps<{
-  poolId: FrontXoPool['id']
+const { operatorChanges } = defineProps<{
   operatorChanges: PoolRollingUpdateRecoveryOperatorChange[]
+  canBypassBackupCheck: boolean
 }>()
 
 const emit = defineEmits<{
@@ -60,12 +57,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const { checks } = useXoPoolRollingUpdatePrecheck({}, () => poolId)
-
 const options = reactive<RollingUpdateResumeOptions>({})
-
-// A resume refuses to run over backups like a start does, and takes the same option to go on anyway
-const canBypassBackupCheck = computed(() => getOfferedStartOptions(checks.value).includes('bypassBackupCheck'))
 </script>
 
 <style lang="postcss" scoped>

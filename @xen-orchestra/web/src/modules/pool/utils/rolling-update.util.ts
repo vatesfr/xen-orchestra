@@ -6,8 +6,8 @@ import type {
   PoolRollingUpdateRecoveryOperatorChange,
   PoolRollingUpdateRecoveryRun,
   PoolRollingUpdateRecoveryStep,
+  PoolRollingUpdateRecoveryUnrestoredItem,
 } from '@vates/types'
-import { kebabCase } from 'lodash-es'
 
 export type RollingUpdatePageState = 'before-start' | 'running' | 'interrupted' | 'review' | 'blocked' | 'up-to-date'
 
@@ -46,6 +46,10 @@ const START_OPTIONS: ReadonlySet<string> = new Set<RollingUpdateStartOption>([
   'bypassBackupCheck',
   'shutdownPinnedVms',
 ])
+
+function isStartOption(option: string | undefined): option is RollingUpdateStartOption {
+  return option !== undefined && START_OPTIONS.has(option)
+}
 
 function isHostDone(host: PoolRollingUpdateRecoveryHost) {
   return host.status === 'succeeded' || host.status === 'not-needed'
@@ -132,8 +136,8 @@ export function getOfferedStartOptions(checks: PoolRollingUpdatePrecheck[]): Rol
   const options = new Set<RollingUpdateStartOption>()
 
   for (const { result, liftedBy } of checks) {
-    if (result === 'blocking' && liftedBy !== undefined && START_OPTIONS.has(liftedBy)) {
-      options.add(liftedBy as RollingUpdateStartOption)
+    if (result === 'blocking' && isStartOption(liftedBy)) {
+      options.add(liftedBy)
     }
   }
 
@@ -143,10 +147,18 @@ export function getOfferedStartOptions(checks: PoolRollingUpdatePrecheck[]): Rol
 /** Whether a blocking check remains which none of the selected options lifts */
 export function isRollingUpdateStartBlocked(checks: PoolRollingUpdatePrecheck[], options: RollingUpdateStartOptions) {
   return checks.some(
-    ({ result, liftedBy }) =>
-      result === 'blocking' &&
-      (liftedBy === undefined || !START_OPTIONS.has(liftedBy) || options[liftedBy as RollingUpdateStartOption] !== true)
+    ({ result, liftedBy }) => result === 'blocking' && (!isStartOption(liftedBy) || options[liftedBy] !== true)
   )
+}
+
+/** The blocking checks which no option of the start lifts: they must be fixed before the start */
+export function getRollingUpdateBlockingChecks(checks: PoolRollingUpdatePrecheck[]) {
+  return checks.filter(({ result, liftedBy }) => result === 'blocking' && !isStartOption(liftedBy))
+}
+
+/** A run which succeeded has nothing left to resume: it can only be closed */
+export function isRollingUpdateResumable(run: PoolRollingUpdateRecoveryRun) {
+  return run.status !== 'succeeded' && run.resumable !== false
 }
 
 /** A run can be closed once nothing which can be restored is left */
@@ -194,29 +206,75 @@ export function getRollingUpdateItemKey(item: { type: string; id: string }) {
 
 type Translate = (key: string, named?: Record<string, unknown>) => string
 
+type RollingUpdateItemType =
+  | PoolRollingUpdateRecoveryUnrestoredItem['type']
+  | PoolRollingUpdateRecoveryOperatorChange['type']
+
+function getItemTypeLabel(t: Translate, type: RollingUpdateItemType) {
+  switch (type) {
+    case 'autoPowerOn':
+      return t('rolling-update:item-type:auto-power-on')
+    case 'ha':
+      return t('rolling-update:item-type:ha')
+    case 'haHeartbeatSr':
+      return t('rolling-update:item-type:ha-heartbeat-sr')
+    case 'haltedPinnedVm':
+      return t('rolling-update:item-type:halted-pinned-vm')
+    case 'host':
+      return t('rolling-update:item-type:host')
+    case 'loadBalancer':
+      return t('rolling-update:item-type:load-balancer')
+    case 'schedule':
+      return t('rolling-update:item-type:schedule')
+    case 'vm':
+      return t('rolling-update:item-type:vm')
+    case 'wlb':
+      return t('rolling-update:item-type:wlb')
+  }
+}
+
 /** The kind and the name of an item of a run, e.g. "Schedule nightly" */
-export function getRollingUpdateItemLabel(t: Translate, item: { type: string; id: string; name?: string }) {
-  return `${t(`rolling-update:item-type:${kebabCase(item.type)}`)} ${item.name ?? item.id}`
+export function getRollingUpdateItemLabel(
+  t: Translate,
+  item: { type: RollingUpdateItemType; id: string; name?: string }
+) {
+  return `${getItemTypeLabel(t, item.type)} ${item.name ?? item.id}`
 }
 
 export function getRollingUpdateOperatorChangeLabel(t: Translate, change: PoolRollingUpdateRecoveryOperatorChange) {
-  return t(`rolling-update:operator-change:${change.observed}`, { item: getRollingUpdateItemLabel(t, change) })
+  const item = getRollingUpdateItemLabel(t, change)
+
+  return change.observed === 'enabled'
+    ? t('rolling-update:operator-change:enabled', { item })
+    : t('rolling-update:operator-change:missing', { item })
 }
 
-// The XAPI codes which tell why a VM cannot leave its host, and have a label
-const KNOWN_REASONS = new Set([
-  'HOST_NOT_ENOUGH_FREE_MEMORY',
-  'VM_LACKS_FEATURE',
-  'VM_REQUIRES_NETWORK',
-  'VM_REQUIRES_SR',
-])
+function getKnownReasonLabel(t: Translate, code: string) {
+  switch (code) {
+    case 'HOST_NOT_ENOUGH_FREE_MEMORY':
+      return t('rolling-update:reason:host-not-enough-free-memory')
+    case 'VM_LACKS_FEATURE':
+      return t('rolling-update:reason:vm-lacks-feature')
+    case 'VM_REQUIRES_NETWORK':
+      return t('rolling-update:reason:vm-requires-network')
+    case 'VM_REQUIRES_SR':
+      return t('rolling-update:reason:vm-requires-sr')
+    default:
+      return undefined
+  }
+}
 
 /** Why a VM cannot be migrated, in words when the XAPI code is known, e.g. "… (VM_REQUIRES_SR)" */
 export function getRollingUpdateReasonLabel(t: Translate, code: string) {
-  return KNOWN_REASONS.has(code) ? `${t(`rolling-update:reason:${kebabCase(code)}`)} (${code})` : code
+  const label = getKnownReasonLabel(t, code)
+
+  return label === undefined ? code : `${label} (${code})`
 }
 
-/** One line for an error of a run: its details, stack included, are shown apart */
+/**
+ * One line for an error of a run: its details are shown apart. The message of a command which fails on a host holds
+ * its whole output, e.g. the one of `yum update`
+ */
 export function getRollingUpdateErrorSummary(t: Translate, error: PoolRollingUpdateRecoveryError) {
   const { code, message, params } = error
 
@@ -224,7 +282,7 @@ export function getRollingUpdateErrorSummary(t: Translate, error: PoolRollingUpd
     return t('rolling-update:error:cannot-evacuate-host', { reason: getRollingUpdateReasonLabel(t, params[0]) })
   }
 
-  return message ?? (code !== undefined ? String(code) : t('error'))
+  return message?.split('\n')[0] ?? (code !== undefined ? String(code) : t('error'))
 }
 
 /** Share of the steps which are done, among the steps the hosts need, from 0 to 100 */

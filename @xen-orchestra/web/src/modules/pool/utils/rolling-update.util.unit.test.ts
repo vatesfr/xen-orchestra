@@ -1,6 +1,7 @@
 import {
   canCloseRollingUpdate,
   getOfferedStartOptions,
+  getRollingUpdateBlockingChecks,
   getRollingUpdateErrorSummary,
   getRollingUpdateEstimatedEnd,
   getRollingUpdateHostStatus,
@@ -11,6 +12,7 @@ import {
   getRollingUpdateReasonLabel,
   getRollingUpdateStepColumns,
   isRollingUpdateLive,
+  isRollingUpdateResumable,
   isRollingUpdateStartBlocked,
 } from '@/modules/pool/utils/rolling-update.util.ts'
 import { t } from '@/test/i18n.ts'
@@ -20,6 +22,7 @@ import type {
   PoolRollingUpdateRecoveryHost,
   PoolRollingUpdateRecoveryRun,
   PoolRollingUpdateRecoveryStep,
+  PoolRollingUpdateRecoveryVmConflict,
 } from '@vates/types'
 
 type StepStatus = PoolRollingUpdateRecoveryStep['status']
@@ -37,7 +40,12 @@ function createHost(
   } as PoolRollingUpdateRecoveryHost
 }
 
-function createRun(overrides: Partial<PoolRollingUpdateRecoveryRun> = {}) {
+type RunOverrides = Omit<Partial<PoolRollingUpdateRecoveryRun>, 'hosts' | 'vmConflicts'> & {
+  hosts?: Record<string, PoolRollingUpdateRecoveryHost>
+  vmConflicts?: { vmId: string; hostId: string; reason: PoolRollingUpdateRecoveryVmConflict['reason'] }[]
+}
+
+function createRun(overrides: RunOverrides = {}) {
   return {
     runId: 'run-1',
     poolId: 'pool-789',
@@ -50,7 +58,7 @@ function createRun(overrides: Partial<PoolRollingUpdateRecoveryRun> = {}) {
     vmConflicts: [],
     operatorChanges: [],
     ...overrides,
-  } as PoolRollingUpdateRecoveryRun
+  } as unknown as PoolRollingUpdateRecoveryRun
 }
 
 function createCheck(result: PoolRollingUpdatePrecheck['result'], liftedBy?: string) {
@@ -214,6 +222,34 @@ describe('isRollingUpdateStartBlocked', () => {
   })
 })
 
+describe('getRollingUpdateBlockingChecks', () => {
+  it('keeps the blocking checks which no option of the start lifts', () => {
+    const unlifted = createCheck('blocking')
+    const liftedByRebootVm = createCheck('blocking', 'rebootVm')
+
+    const checks = [createCheck('passed'), createCheck('info'), createCheck('blocking', 'bypassBackupCheck')]
+
+    expect(getRollingUpdateBlockingChecks([...checks, unlifted, liftedByRebootVm])).toEqual([
+      unlifted,
+      liftedByRebootVm,
+    ])
+  })
+})
+
+describe('isRollingUpdateResumable', () => {
+  it.each(['failed', 'interrupted', 'awaiting-acceptance'] as const)('is resumable when the run is %s', status => {
+    expect(isRollingUpdateResumable(createRun({ status }))).toBe(true)
+  })
+
+  it('is not resumable when the run succeeded', () => {
+    expect(isRollingUpdateResumable(createRun({ status: 'succeeded' }))).toBe(false)
+  })
+
+  it('is not resumable when the record says so', () => {
+    expect(isRollingUpdateResumable(createRun({ status: 'failed', resumable: false }))).toBe(false)
+  })
+})
+
 describe('canCloseRollingUpdate', () => {
   it('can close when nothing is left unrestored', () => {
     expect(canCloseRollingUpdate(createRun())).toBe(true)
@@ -342,6 +378,18 @@ describe('getRollingUpdateErrorSummary', () => {
     expect(
       getRollingUpdateErrorSummary(t, { message: 'connection lost', stack: 'Error: connection lost\n    at x' })
     ).toBe('connection lost')
+  })
+
+  it('is the first line of a message which holds the output of a command', () => {
+    const error = {
+      code: '1',
+      message:
+        "1(Command ['yum', 'update', '-y'] failed with code: 1, stdout: 'Loaded plugins: fastestmirror\nResolving Dependencies\n--> Running transaction check'",
+    }
+
+    expect(getRollingUpdateErrorSummary(t, error)).toBe(
+      "1(Command ['yum', 'update', '-y'] failed with code: 1, stdout: 'Loaded plugins: fastestmirror"
+    )
   })
 
   it('falls back to the code, then to a generic label', () => {
