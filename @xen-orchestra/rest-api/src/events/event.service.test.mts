@@ -164,7 +164,9 @@ describe('EventService', () => {
 
       return {
         state,
-        async change(type = 'acl-privilege', object: object | undefined = privilege('vm'), previousObject?: object) {
+        async change(type = 'acl-privilege', ...objects: [object?: object, previousObject?: object]) {
+          // without objects, a read privilege is added: an explicit `undefined` stays a removal
+          const [object, previousObject] = objects.length === 0 ? [privilege('vm'), undefined] : objects
           emit(type, object, previousObject)
           await flush()
           return res.destroyed
