@@ -77,3 +77,18 @@ export async function fetchGet<T>(endpoint: string): Promise<T> {
     method: 'GET',
   })
 }
+
+export async function fetchUpload<T>(
+  endpoint: string,
+  file: File,
+  { query = {} }: { query?: Record<string, string> } = {}
+): Promise<T> {
+  const params = new URLSearchParams(query)
+  const search = params.size > 0 ? `?${params}` : ''
+
+  return fetchRequest<T>(`${endpoint}${search}`, {
+    method: 'POST',
+    body: file,
+    headers: { 'Content-Type': 'application/octet-stream' },
+  })
+}
