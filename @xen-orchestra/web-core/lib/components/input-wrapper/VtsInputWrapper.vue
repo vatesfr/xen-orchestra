@@ -13,6 +13,9 @@
     >
       <slot name="message" :content :accent>{{ content }}</slot>
     </UiInfo>
+    <UiInfo v-if="slots.disabledReason || disabledReason !== undefined" accent="locked" :wrap="wrapMessage">
+      <slot name="disabledReason">{{ disabledReason }}</slot>
+    </UiInfo>
   </div>
 </template>
 
@@ -44,12 +47,14 @@ const { message: rawMessage } = defineProps<{
   learnMoreUrl?: string
   message?: InputWrapperMessage
   wrapMessage?: boolean
+  disabledReason?: string
 }>()
 
-defineSlots<{
+const slots = defineSlots<{
   default(): any
   label?(): any
   message?(props: { content: string; accent: InfoAccent }): any
+  disabledReason?(): any
 }>()
 
 const id = useId()
@@ -72,6 +77,7 @@ const messageAccent = useMapper<InfoAccent, InputWrapperAccent>(
     warning: 'warning',
     danger: 'danger',
     muted: 'neutral',
+    locked: 'neutral',
   },
   'info'
 )
