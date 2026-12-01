@@ -210,7 +210,8 @@ describe('EventService', () => {
       t.mock.timers.enable({ apis: ['setInterval'] })
 
       const connection = await connect([])
-      connection.state.privileges = [privilege('host'), privilege('vm', 'start')]
+      // `restore-log` has no listener at all
+      connection.state.privileges = [privilege('host'), privilege('restore-log'), privilege('vm', 'start')]
 
       assert.equal(await connection.change(), false)
     })
@@ -237,10 +238,10 @@ describe('EventService', () => {
 
       // `o1` is granted after the privileges of the connection were read
       const connection = await connect([], 'none', state => (state.privileges = [privilege('vm')]))
-      await flush()
+      assert.equal(connection.state.reads, 2)
 
       connection.state.privileges = []
-      assert.equal(await connection.change('acl-privilege', undefined, privilege('vm')), true)
+      assert.equal(await connection.change(), true)
     })
 
     it('reading the privileges at most twice for a burst of changes', async t => {
@@ -254,6 +255,45 @@ describe('EventService', () => {
       }
       assert.equal(await connection.change(), false)
       assert.equal(connection.state.reads, 2)
+    })
+
+    it('only for the users whose privileges changed, reading them once per user', async t => {
+      t.mock.timers.enable({ apis: ['setInterval'] })
+
+      const privilegesByUser: Record<string, object[]> = { 'user-2': [], 'user-3': [] }
+      const reads: string[] = []
+      let currentUserId: string
+      const restApi = createRestApi(new EventEmitter())
+      Object.assign(restApi, { getCurrentUser: () => ({ id: currentUserId, permission: 'none' }) })
+      Object.assign(restApi.xoApp, {
+        getAclV2UserPrivileges: async (userId: string) => {
+          reads.push(userId)
+          return privilegesByUser[userId]
+        },
+        getUser: async (id: string) => ({ id, permission: 'none' }),
+        objects: { allIndexes: { type: { getEventEmitterByType: () => new EventEmitter() } } },
+      })
+
+      const eventService = new EventService(restApi)
+      const open = async (userId: string) => {
+        currentUserId = userId
+        const { res } = createResponse()
+        eventService.addListenerFor(await eventService.createSseSubscriber(res), { type: 'VM' })
+        return res
+      }
+      // two tabs of `user-2` and one of `user-3`
+      const connections = [await open('user-2'), await open('user-2'), await open('user-3')]
+      reads.length = 0
+
+      privilegesByUser['user-2'] = [privilege('vm')]
+      restApi.xoApp.getXoEventEmitterByType('acl-privilege').emit('update', privilege('vm'), undefined)
+      await flush()
+
+      assert.deepEqual(reads, ['user-2', 'user-3'])
+      assert.deepEqual(
+        connections.map(res => res.destroyed),
+        [true, true, false]
+      )
     })
 
     it('or when the privileges cannot be read', async t => {

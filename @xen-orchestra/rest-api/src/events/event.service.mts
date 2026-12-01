@@ -1,5 +1,7 @@
+import groupBy from 'lodash/groupBy.js'
 import isEqual from 'lodash/isEqual.js'
 import xorWith from 'lodash/xorWith.js'
+import { asyncEach } from '@vates/async-each'
 import { createLogger } from '@xen-orchestra/log'
 import { noSuchObject } from 'xo-common/api-errors.js'
 import { PassThrough, pipeline } from 'node:stream'
@@ -7,14 +9,14 @@ import type { EventEmitter } from 'node:events'
 import type { Response } from 'express'
 
 import type { Listener } from '../abstract-classes/listener.mjs'
-import { PingListener, Subscriber, SubscriberManager, XoListener } from './event.class.mjs'
+import { PingListener, ResyncScheduler, Subscriber, SubscriberManager, XoListener } from './event.class.mjs'
 import type { ListenerType, SubscriberId, UserPrivileges, XoListenerType } from './event.type.mjs'
 import { AlarmService } from '../alarms/alarm.service.mjs'
 import type { RestApi } from '../rest-api/rest-api.mjs'
 import { XAPI_TYPES, type XapiXoRecord, type XoUser } from '@vates/types'
 import { BackupJobService } from '../backup-jobs/backup-job.service.mjs'
 import { SUPPORTED_ACTIONS_BY_RESOURCE, type AnyPrivilege, type SupportedResource } from '@xen-orchestra/acl'
-import { XAPI_TYPE_BY_ACL_RESOURCE } from '../middlewares/acl.middleware.mjs'
+import { getListenerType } from '../helpers/rbac.helper.mjs'
 
 const log = createLogger('xo:rest-api:event-service')
 
@@ -26,9 +28,7 @@ export class EventService {
   #restApi: RestApi
   #listeners: Map<string, Listener | Listener<XoListenerType>> = new Map()
   #subscriberManager = new SubscriberManager()
-  #privilegesBySubscriber = new WeakMap<Subscriber, UserPrivileges>()
-  #rbacChanges = 0
-  #isResyncing = false
+  #resyncScheduler = new ResyncScheduler(() => this.#resyncAll())
 
   constructor(restApi: RestApi) {
     process.on('SIGTERM', () => {
@@ -62,7 +62,7 @@ export class EventService {
     for (const event of ['add', 'update', 'remove']) {
       this.#restApi.xoApp.getXoEventEmitterByType(type).on(event, (object?: T, previousObject?: T) => {
         if (!isEqual(getFields(object), getFields(previousObject))) {
-          this.#resyncAll()
+          void this.#resyncScheduler.schedule()
         }
       })
     }
@@ -75,43 +75,26 @@ export class EventService {
     return { user, userPrivileges: userPrivileges as AnyPrivilege[] }
   }
 
-  // one round at a time, and one more if RBAC changed during it
   async #resyncAll() {
-    this.#rbacChanges++
-    if (this.#isResyncing) {
-      return
-    }
-    this.#isResyncing = true
-    try {
-      let handledChanges: number
-      do {
-        handledChanges = this.#rbacChanges
-        await Promise.all(
-          [...this.#subscriberManager.subscribers.values()].map(subscriber =>
-            this.#resync(subscriber).catch(error => {
-              // can be ignored because a role deleted during the read triggers a new round
-              if (noSuchObject.is(error, { type: 'role' })) {
-                return
-              }
+    const subscribersByUserId = groupBy([...this.#subscriberManager.subscribers.values()], 'userId')
+    await asyncEach(Object.values(subscribersByUserId), async subscribers => {
+      try {
+        const current = await this.#getUserPrivileges(subscribers[0].userId)
+        subscribers.forEach(subscriber => this.#resync(subscriber, current))
+      } catch (error) {
+        // can be ignored because a role deleted during the read triggers a new round
+        if (noSuchObject.is(error, { type: 'role' })) {
+          return
+        }
 
-              log.error('cannot resync the SSE connection after an RBAC change', { error })
-              subscriber.clear()
-            })
-          )
-        )
-      } while (handledChanges !== this.#rbacChanges)
-    } finally {
-      this.#isResyncing = false
-    }
+        log.error('cannot resync the SSE connection after an RBAC change', { error })
+        subscribers.forEach(subscriber => subscriber.clear())
+      }
+    })
   }
 
-  async #resync(subscriber: Subscriber) {
-    const previous = this.#privilegesBySubscriber.get(subscriber)
-    if (previous === undefined) {
-      throw new Error('calling the #resync without initializing SSE')
-    }
-
-    const current = await this.#getUserPrivileges(subscriber.userId)
+  #resync(subscriber: Subscriber, current: UserPrivileges) {
+    const previous = subscriber.privileges
     let resources: SupportedResource[] = []
     // if the user permission changes (e.g. from admin to non-admin), all the resources must be considered changed
     if (current.user.permission !== previous.user.permission) {
@@ -127,7 +110,8 @@ export class EventService {
     }
 
     for (const resource of new Set(resources)) {
-      const listener = this.#listeners.get(XAPI_TYPE_BY_ACL_RESOURCE[resource] ?? resource)
+      const type = getListenerType(resource)
+      const listener = type === undefined ? undefined : this.#listeners.get(type)
       if (listener?.subscribers.has(subscriber.id)) {
         // TODO: send `add`/`remove` for the objects whose visibility changed instead of closing the
         // connection. Be careful of the impact on performance for big infra
@@ -136,7 +120,8 @@ export class EventService {
         return
       }
     }
-    this.#privilegesBySubscriber.set(subscriber, current)
+
+    subscriber.privileges = current
   }
 
   #getListener<Type extends ListenerType>(type: Type): Listener | Listener<XoListenerType> {
@@ -176,10 +161,11 @@ export class EventService {
     return listener
   }
 
-  async createSseSubscriber(res: Response): Promise<SubscriberId> {
-    const user = this.#restApi.getCurrentUser()
-    const rbacChanges = this.#rbacChanges
-    const privileges = await this.#getUserPrivileges(user.id)
+  #tryRegisterSubscriber(res: Response, privileges: UserPrivileges, resyncVersion: number): Subscriber | undefined {
+    // RBAC changed during the read, so privileges may be out of date
+    if (resyncVersion !== this.#resyncScheduler.version) {
+      return
+    }
 
     const headers = new Headers({
       'Content-Type': 'text/event-stream',
@@ -198,12 +184,19 @@ export class EventService {
       }
     })
 
-    const subscriber = new Subscriber(connection, this.#subscriberManager, user.id)
-    this.#privilegesBySubscriber.set(subscriber, privileges)
-    if (rbacChanges !== this.#rbacChanges) {
-      // a sync started during the read may have missed this connection
-      this.#resyncAll()
-    }
+    return new Subscriber(connection, this.#subscriberManager, privileges)
+  }
+
+  async createSseSubscriber(res: Response): Promise<SubscriberId> {
+    const user = this.#restApi.getCurrentUser()
+    let subscriber: Subscriber | undefined
+
+    do {
+      const resyncVersion = this.#resyncScheduler.version
+      const privileges = await this.#getUserPrivileges(user.id)
+      subscriber = this.#tryRegisterSubscriber(res, privileges, resyncVersion)
+    } while (subscriber === undefined)
+
     subscriber.broadcast('init', { id: subscriber.id })
 
     this.addListenerFor(subscriber.id, { type: 'ping' })
