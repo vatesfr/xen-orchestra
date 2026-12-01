@@ -106,7 +106,7 @@ export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string
     poolSelectBindings: useSelect(poolSelectId, 'pool', () => ({ label: t('pool') })),
     nameInputBindings: useField('name', () => ({ label: t('name'), required: true })),
     descriptionInputBindings: useField('description', () => ({ label: t('description') })),
-    mtuInputBindings: useField('mtu', () => ({ label: t('mtu'), info: t('mtu-default-value-message') })),
+    mtuInputBindings: useField('mtu', () => ({ label: t('mtu'), info: t('mtu-management-network-info') })),
     nbdRadioBindings: useField('nbd'),
   }
 }

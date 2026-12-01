@@ -700,7 +700,6 @@
   "more-actions": "更多操作",
   "more-information": "更多信息",
   "mtu": "MTU",
-  "mtu-default-value-message": "默认1500",
   "multi-creation": "批量创建",
   "multi-pathing": "多路径",
   "n-bonded-networks": "1个绑定网络 | {n}个绑定网络",

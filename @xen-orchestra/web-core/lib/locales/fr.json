@@ -1059,7 +1059,7 @@
   "more-actions": "Plus d'actions",
   "more-information": "Plus d'informations",
   "mtu": "MTU",
-  "mtu-default-value-message": "1500 par défaut.",
+  "mtu-management-network-info": "1500 est requis pour le réseau de management.",
   "multi-creation": "Création multiple",
   "multi-edit-brs-different-types": "Les BRs sélectionnés sont de types différents. Les détails ne peuvent pas être modifiés en multi-édition.",
   "multi-pathing": "Multi-pathing",
