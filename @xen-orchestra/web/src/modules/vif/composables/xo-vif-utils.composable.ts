@@ -3,10 +3,10 @@ import { useVifLockingModeLabel } from '@core/composables/vif-locking-mode-label
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import type { MaybeRefOrGetter } from 'vue'
 
-export function useXoVifUtils(rawVif: MaybeRefOrGetter<FrontXoVif>) {
+export function useXoVifUtils(rawVif: MaybeRefOrGetter<FrontXoVif | undefined>) {
   const vif = toComputed(rawVif)
 
-  const lockingModeLabel = useVifLockingModeLabel(() => vif.value.lockingMode)
+  const lockingModeLabel = useVifLockingModeLabel(() => vif.value?.lockingMode)
 
   return {
     lockingModeLabel,

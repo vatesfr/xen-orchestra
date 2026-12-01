@@ -22,12 +22,13 @@
   </div>
 </template>
 
-<script lang="ts" setup>
-import type { XenApiNetwork, XenApiVif, XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
+<script setup lang="ts">
+import type { XenApiVif, XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
 import { getPoolNetworkRoute } from '@/modules/network/utils/network.util.ts'
 import { useVifConnection } from '@/modules/vif/composables/use-vif-connection.composable.ts'
 import { useVifDelete } from '@/modules/vif/composables/use-vif-delete.composable.ts'
 import { useVifEdit } from '@/modules/vif/composables/use-vif-edit.composable.ts'
+import { useVifUtils } from '@/modules/vif/composables/vif-utils.composable.ts'
 import { getVifRoute } from '@/modules/vif/utils/vif.util.ts'
 import { useNetworkStore } from '@/stores/xen-api/network.store.ts'
 import { usePoolStore } from '@/stores/xen-api/pool.store.ts'
@@ -41,19 +42,18 @@ import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
-import { useVifLockingModeLabel } from '@core/composables/vif-locking-mode-label.composable.ts'
 import { icon } from '@core/icons'
 import { useMapper } from '@core/packages/mapper'
 import { type ActionItem } from '@core/tables/column-definitions/action-column.ts'
 import { useVifNetworkColumns } from '@core/tables/column-sets/vif-network-columns.ts'
 import { renderBodyCell } from '@core/tables/helpers/render-body-cell.ts'
-import { CONNECTION_ACTION } from '@core/types/connection.ts'
+import { CONNECTION_ACTION, CONNECTION_STATUS } from '@core/types/connection.ts'
 import { getUniqueIpAddressesForDevice } from '@core/utils/ip-address.utils.ts'
 import { logicNot } from '@vueuse/math'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { vifs, vm } = defineProps<{
+const { vifs: rawVifs, vm } = defineProps<{
   vifs: XenApiVif[]
   vm: XenApiVm
 }>()
@@ -62,18 +62,29 @@ defineSlots<{
   'title-actions'(): any
 }>()
 
-const { isReady, hasError } = useVifStore().subscribe()
 const { getByOpaqueRef: getNetworkByOpaqueRef } = useNetworkStore().subscribe()
 const { getByOpaqueRef: getGuestMetricsByOpaqueRef } = useVmGuestMetricsStore().subscribe()
+const { isReady, hasError } = useVifStore().subscribe()
 const { pool } = usePoolStore().subscribe()
-
 const { t } = useI18n()
 
 const { goToVifEdit } = useVifEdit()
 
 const selectedVifId = useRouteQuery('id')
 
-const getNetworkName = (networkRef: XenApiNetwork['$ref']) => getNetworkByOpaqueRef(networkRef)?.name_label ?? ''
+const getNetworkName = (vif: XenApiVif) => getNetworkByOpaqueRef(vif.network)?.name_label ?? ''
+
+const { items: filteredVifs, searchBindings } = useSearchFilter(
+  () => rawVifs,
+  vif => [...Object.values(vif), getNetworkName(vif)]
+)
+
+const state = useTableState({
+  busy: logicNot(isReady),
+  error: hasError,
+  empty: () =>
+    rawVifs.length === 0 ? t('no-vif-detected') : filteredVifs.value.length === 0 ? { type: 'no-result' } : false,
+})
 
 const getIpAddresses = (vif: XenApiVif) => {
   const networks = getGuestMetricsByOpaqueRef(vm.guest_metrics)?.networks
@@ -81,31 +92,19 @@ const getIpAddresses = (vif: XenApiVif) => {
   return getUniqueIpAddressesForDevice(networks, vif.device)
 }
 
-const { items: filteredVifs, searchBindings } = useSearchFilter(
-  () => vifs,
-  vif => [...Object.values(vif), getNetworkName(vif.network)]
-)
-
-const state = useTableState({
-  busy: logicNot(isReady),
-  error: hasError,
-  empty: () =>
-    vifs.length === 0 ? t('no-vif-detected') : filteredVifs.value.length === 0 ? { type: 'no-result' } : false,
-})
-
 const { pageRecords: paginatedVifs, paginationBindings } = usePagination('vifs', filteredVifs)
 
 const { HeadCells, BodyCells } = useVifNetworkColumns({
   body: (vif: XenApiVif) => {
+    const ipAddresses = computed(() => getIpAddresses(vif))
+
     const network = computed(() => getNetworkByOpaqueRef(vif.network))
 
     const poolNetworkRoute = computed(() =>
       pool.value && network.value ? getPoolNetworkRoute(pool.value.uuid, network.value.uuid) : undefined
     )
 
-    const ipAddresses = computed(() => getIpAddresses(vif))
-
-    const lockingModeLabel = useVifLockingModeLabel(() => vif.locking_mode)
+    const { lockingModeLabel } = useVifUtils(() => vif)
 
     const {
       connectVifs,
@@ -162,7 +161,7 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
             })
           : renderBodyCell(),
       device: r => r(t('vif-device', { device: vif.device })),
-      status: r => r(vif.currently_attached ? 'connected' : 'disconnected'),
+      status: r => r(vif.currently_attached ? CONNECTION_STATUS.CONNECTED : CONNECTION_STATUS.DISCONNECTED),
       ipsAddresses: r => r(ipAddresses.value),
       macAddresses: r => r(vif.MAC),
       mtu: r => r(vif.MTU),

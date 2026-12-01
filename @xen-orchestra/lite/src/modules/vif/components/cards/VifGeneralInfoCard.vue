@@ -33,7 +33,7 @@
       </VtsTabularKeyValueRow>
       <VtsTabularKeyValueRow :label="t('check-summing')">
         <template #value>
-          <VtsStatus :status="isTxChecksummingEnabled(vif)" />
+          <VtsStatus :status="txChecksumming" />
         </template>
       </VtsTabularKeyValueRow>
     </VtsTabularKeyValueList>
@@ -42,11 +42,10 @@
 
 <script setup lang="ts">
 import type { XenApiVif } from '@/libs/xen-api/xen-api.types.ts'
+import { useNetworkUtils } from '@/modules/network/composables/network-utils.composable.ts'
 import { getPoolNetworkRoute } from '@/modules/network/utils/network.util.ts'
-import { isTxChecksummingEnabled } from '@/modules/vif/utils/vif-tx-checksumming.util.ts'
-import { getVifRateLimit } from '@/modules/vif/utils/vif.util.ts'
+import { useVifUtils } from '@/modules/vif/composables/vif-utils.composable.ts'
 import { useNetworkStore } from '@/stores/xen-api/network.store.ts'
-import { usePifStore } from '@/stores/xen-api/pif.store.ts'
 import { usePoolStore } from '@/stores/xen-api/pool.store.ts'
 import VtsCodeSnippet from '@core/components/code-snippet/VtsCodeSnippet.vue'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
@@ -55,7 +54,6 @@ import VtsTabularKeyValueRow from '@core/components/tabular-key-value-row/VtsTab
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
-import { useVifLockingModeLabel } from '@core/composables/vif-locking-mode-label.composable.ts'
 import { CONNECTION_STATUS } from '@core/types/connection.ts'
 import { VIF_LOCKING_MODE } from '@vates/types'
 import { computed } from 'vue'
@@ -66,10 +64,9 @@ const { vif } = defineProps<{ vif: XenApiVif }>()
 const { t } = useI18n()
 
 const { getByOpaqueRef: getNetworkByOpaqueRef } = useNetworkStore().subscribe()
-const { getPifsByNetworkRef } = usePifStore().subscribe()
 const { pool } = usePoolStore().subscribe()
-
-const lockingModeLabel = useVifLockingModeLabel(() => vif.locking_mode)
+const { lockingModeLabel, rateLimit: rawRateLimit, txChecksumming } = useVifUtils(() => vif)
+const { getNetworkVlan } = useNetworkUtils()
 
 const network = computed(() => getNetworkByOpaqueRef(vif.network))
 
@@ -77,15 +74,7 @@ const networkTo = computed(() =>
   pool.value && network.value ? getPoolNetworkRoute(pool.value.uuid, network.value.uuid) : undefined
 )
 
-const networkVlan = computed(() => {
-  const [pif] = getPifsByNetworkRef(vif.network)
-
-  if (pif === undefined) {
-    return
-  }
-
-  return pif.VLAN !== -1 ? String(pif.VLAN) : t('none')
-})
+const networkVlan = computed(() => (network.value !== undefined ? getNetworkVlan(network.value) : undefined))
 
 const vifStatus = computed(() =>
   vif.currently_attached ? CONNECTION_STATUS.CONNECTED : CONNECTION_STATUS.DISCONNECTED
@@ -93,9 +82,7 @@ const vifStatus = computed(() =>
 
 const vifDevice = computed(() => t('vif-device', { device: vif.device }))
 
-const rateLimit = computed(() => {
-  const kbps = getVifRateLimit(vif)
-
-  return kbps !== undefined ? `${kbps} ${t('bytes:kbs')}` : undefined
-})
+const rateLimit = computed(() =>
+  rawRateLimit.value !== undefined ? `${rawRateLimit.value} ${t('bytes:kbs')}` : undefined
+)
 </script>

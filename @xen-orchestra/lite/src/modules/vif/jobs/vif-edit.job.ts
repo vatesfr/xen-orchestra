@@ -3,6 +3,7 @@ import { vifArg } from '@/modules/vif/jobs/vif-args.ts'
 import type { VifPayload } from '@/modules/vif/jobs/vif-create.job.ts'
 import { editVifPayloadArg } from '@/modules/vif/jobs/vif-edit-args.ts'
 import { isTxChecksummingEnabled } from '@/modules/vif/utils/vif-tx-checksumming.util.ts'
+import { getVifRateLimit } from '@/modules/vif/utils/vif.util.ts'
 import { useXenApiStore } from '@/stores/xen-api.store.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { VIF_LOCKING_MODE } from '@vates/types'
@@ -91,7 +92,7 @@ export const useVifEditJob = defineJob('vif.edit', [vifArg, editVifPayloadArg], 
     }
 
     const kbps = payload.qos_algorithm_params?.kbps
-    const currentKbps = vif.qos_algorithm_type === 'ratelimit' ? vif.qos_algorithm_params.kbps : undefined
+    const currentKbps = getVifRateLimit(vif)
 
     if (kbps !== currentKbps) {
       await xapi.vif.setRateLimit(vif.$ref, kbps === undefined ? null : Number(kbps))
