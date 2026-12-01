@@ -6,7 +6,7 @@
         <UiObjectLink :route="item.route" :icon="item.icon">
           {{ item.label }}
         </UiObjectLink>
-        <UiOverridden v-if="addedIds?.includes(item.id)">{{ t('added') }}</UiOverridden>
+        <UiOverridden v-if="addedIdSet.has(item.id)">{{ t('added') }}</UiOverridden>
       </span>
     </UiCollapsibleList>
     <UiOverridden v-if="deletedLabel">{{ deletedLabel }}</UiOverridden>
@@ -18,9 +18,10 @@ import type { QueryBuilderPreviewItem } from '@core/components/query-builder/Vts
 import UiCollapsibleList from '@core/components/ui/collapsible-list/UiCollapsibleList.vue'
 import UiObjectLink from '@core/components/ui/object-link/UiObjectLink.vue'
 import UiOverridden from '@core/components/ui/overridden/UiOverridden.vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-defineProps<{
+const { addedIds } = defineProps<{
   items: QueryBuilderPreviewItem[]
   countLabel: string
   addedIds?: string[]
@@ -28,6 +29,8 @@ defineProps<{
 }>()
 
 const { t } = useI18n()
+
+const addedIdSet = computed(() => new Set(addedIds))
 </script>
 
 <style lang="postcss" scoped>
