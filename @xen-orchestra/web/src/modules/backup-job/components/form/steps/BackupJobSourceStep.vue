@@ -1,7 +1,7 @@
 <template>
   <div class="backup-job-source-step">
     <div class="general">
-      <BackupJobFormRow>
+      <BackupJobFormRow class="name-status">
         <BackupJobFormTextInput v-bind="bindings.name" />
         <BackupJobFormRadio
           :label="bindings.enabled.label"
@@ -139,6 +139,10 @@ const isSourceBackupRepositoryMissing = computed(
     display: flex;
     flex-direction: column;
     gap: 2.4rem;
+  }
+
+  .name-status {
+    column-gap: 8rem;
   }
 
   .mode {

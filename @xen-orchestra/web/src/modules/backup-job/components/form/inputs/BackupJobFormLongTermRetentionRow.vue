@@ -8,7 +8,7 @@
           </span>
         </template>
         <template #period>
-          <span class="typo-body-bold">{{ period }}</span>
+          <span class="period typo-body-bold">{{ period }}</span>
         </template>
         <template #keep>
           <span class="keep">
@@ -60,6 +60,10 @@ const errorMessage = computed(() => formatErrorMessage(error))
   .count {
     flex: 0 0 10rem;
     width: 10rem;
+  }
+
+  .period {
+    margin-inline-end: -1.2rem;
   }
 
   .keep {

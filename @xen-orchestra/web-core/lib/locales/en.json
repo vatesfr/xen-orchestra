@@ -1566,6 +1566,7 @@
   "snapshot-mode:with-memory-description": "Includes the VM's memory state. The VM will be briefly suspended during the snapshot.",
   "snapshot-revert-snapshot-before": "Take a snapshot of the VM before reverting",
   "snapshot-revert-warning": "This will restore the VM to the selected snapshot state. Any changes made since then (data, configuration, and disk state) will be lost. This action cannot be undone.",
+  "snapshot-settings-disabled-offline-backup": "Snapshot settings are disabled because offline backup shuts down the VMs instead of taking a snapshot.",
   "snapshot-synchronisation": "Snapshot synchronisation",
   "snapshot-vdis": "Snapshot VDIs",
   "snapshots": "Snapshots",

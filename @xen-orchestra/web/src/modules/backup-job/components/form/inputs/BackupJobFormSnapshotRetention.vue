@@ -3,7 +3,7 @@
     <BackupJobFormRow>
       <div class="field">
         <UiLabel :accent="hasError ? 'danger' : 'neutral'" required>{{ label }}</UiLabel>
-        <UiInput v-model.number="model" :accent="hasError ? 'danger' : 'neutral'" type="number" required />
+        <UiInput v-model.number="model" :accent="hasError ? 'danger' : 'neutral'" type="number" required :disabled />
       </div>
     </BackupJobFormRow>
 
@@ -34,6 +34,7 @@ import { useI18n } from 'vue-i18n'
 const { error } = defineProps<{
   label: string
   error?: InputWrapperMessage
+  disabled?: boolean
 }>()
 
 const model = defineModel<number | undefined>({ required: true })
