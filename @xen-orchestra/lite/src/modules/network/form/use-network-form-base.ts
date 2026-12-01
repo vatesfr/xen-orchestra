@@ -87,7 +87,7 @@ export function useNetworkFormBase<T extends BaseNetworkFormData>(formData: T, e
     validate,
     nameInputBindings: useField('name', () => ({ label: t('name'), required: true })),
     descriptionInputBindings: useField('description'),
-    mtuInputBindings: useField('mtu', () => ({ label: t('mtu'), info: t('mtu-default-value-message') })),
+    mtuInputBindings: useField('mtu', () => ({ label: t('mtu'), info: t('mtu-management-network-info') })),
     nbdRadioBindings: useField('nbd'),
   }
 }

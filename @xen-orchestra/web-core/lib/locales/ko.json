@@ -749,7 +749,6 @@
   "more-actions": "추가 작업",
   "more-information": "추가 정보",
   "mtu": "MTU",
-  "mtu-default-value-message": "기본값 1500",
   "multi-creation": "다중 생성",
   "multi-pathing": "다중 경로",
   "n-bonded-networks": "본딩된 네트워크 1개 | 본딩된 네트워크 {n}개",
