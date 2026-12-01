@@ -140,19 +140,17 @@ export class EventStore {
       }
       // record event history before deleting the corresponding objects
       await dbClient.query(
-        `INSERT INTO ${this.eventTableName} (token, content)
-                            VALUES ($1, $2) ON CONFLICT (token) DO NOTHING`,
+        `INSERT INTO ${this.eventTableName} (token, content) VALUES ($1, $2) ON CONFLICT (token) DO NOTHING`,
         [currentToken, eventContent]
       )
       for (const [className, evts] of groupByEntries(filteredEvents, e => e.class)) {
         await recordEventsForClass(dbClient, evts, className, this.historyTableName, currentToken)
       }
-      for (const event of delEvents) {
-        if (event.snapshot?.uuid) {
+      for (const [className, evts] of groupByEntries(delEvents, e => e.class)) {
+        if (evts.length > 0) {
           // let's hope all the "delete cascade" are well configured.
-          await dbClient.query(`DELETE FROM ${this.classesDict[event.class].getTableNameEsc()} WHERE uuid = $1`, [
-            event.snapshot.uuid,
-          ])
+          const tableNameEsc = this.classesDict[className].getTableNameEsc()
+          await dbClient.query(`DELETE FROM ${tableNameEsc} WHERE uuid = ANY($1)`, [evts.map(e => e.snapshot.uuid)])
         }
       }
       await dbClient.query(notification)
@@ -226,12 +224,8 @@ export class EventStore {
     // if we received a delete event for an entity we don't have in DB, we just ignore it
     const lostDeletionEventIds = new Set()
     for (const event of delEvents) {
-      if (delEventUuidMap.has(event.ref)) {
-        // create a fake snapshot
-        event.snapshot = { uuid: delEventUuidMap.get(event.ref) }
-      } else {
-        lostDeletionEventIds.add(event.id)
-      }
+      if (delEventUuidMap.has(event.ref)) event.snapshot = { uuid: delEventUuidMap.get(event.ref) }
+      else lostDeletionEventIds.add(event.id)
     }
     delEvents = delEvents.filter(e => !lostDeletionEventIds.has(e.id))
     events = events.filter(e => !lostDeletionEventIds.has(e.id))
@@ -249,7 +243,6 @@ export class EventStore {
   }
 
   /**
-   *
    * @param dbClient
    * @param token
    * @param xapiClass
@@ -305,9 +298,7 @@ export class EventStore {
       uuidToSearch.push(...batch.records.map(r => r.uuid))
     }
     const refs = await this.refStore.bulkSearchRef(dbClient, uuidToSearch)
-    const addResult = []
-    const modResult = []
-    const delResult = []
+    const [addResult, modResult, delResult] = [[], [], []]
     for (const batch of changesPerClass) {
       const del = batch.delUuids.map(uuid => refs.get(uuid))
       delResult.push(...del.map(ref => evt('del', ref, batch.class.name)))
@@ -377,24 +368,17 @@ function recordsToEvents(batch, refs, operation, records) {
 
 /**
  * Xapi's event.from() returns the classes in lower case, fixing it now.
- * The inner function returns a copy of the fixed object to avoid upsetting XO.
+ * The inner function returns a copy of the fixed objects to avoid upsetting XO.
  * @param classesDict
  */
 export function createClassNameFixer(classesDict) {
   const lowercase2XapiCase = Object.fromEntries(Object.entries(classesDict).map(([k, _v]) => [k.toLowerCase(), k]))
   return eventBatch => {
-    const copiedEvents = []
-    for (const e of eventBatch.events) {
-      const newEvent = { ...e, class: lowercase2XapiCase[e.class] }
-      copiedEvents.push(newEvent)
-    }
-    const entries = Object.entries(eventBatch.valid_ref_counts).map(([k, v]) => {
-      if (lowercase2XapiCase[k] === undefined) {
-        return undefined
-      }
-      return [lowercase2XapiCase[k], v]
-    })
-    const newValidCounts = Object.fromEntries(entries.filter(e => e !== undefined))
-    return { ...eventBatch, events: copiedEvents, valid_ref_counts: newValidCounts }
+    const events = eventBatch.events.map(e => ({ ...e, class: lowercase2XapiCase[e.class] }))
+    const entries = Object.entries(eventBatch.valid_ref_counts).map(([k, v]) =>
+      lowercase2XapiCase[k] === undefined ? undefined : [lowercase2XapiCase[k], v]
+    )
+    const valid_ref_counts = Object.fromEntries(entries.filter(e => e !== undefined))
+    return { ...eventBatch, events, valid_ref_counts }
   }
 }
