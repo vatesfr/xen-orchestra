@@ -1,11 +1,11 @@
 <template>
   <VtsTabularKeyValueList class="backup-job-review-planning">
-    <BackupJobReviewRow
+    <ReviewRow
       :label="t('resulting-expression')"
       :value="form.formData.cron"
-      :overridden="isOverridden('cron')"
+      :overridden="overridden.cron"
     />
-    <BackupJobReviewRow :label="t('timezone')" :value="form.formData.timezone" :overridden="isOverridden('timezone')" />
+    <ReviewRow :label="t('timezone')" :value="form.formData.timezone" :overridden="overridden.timezone" />
     <VtsTabularKeyValueRow :label="t('next-runs')">
       <template #value>
         <div class="lines">
@@ -14,33 +14,33 @@
       </template>
     </VtsTabularKeyValueRow>
     <template v-if="!isMetadata">
-      <BackupJobReviewRow :label="t('timeout')" :value="timeout" :overridden="isOverridden('timeout')" />
-      <BackupJobReviewRow
+      <ReviewRow :label="t('timeout')" :value="timeout" :overridden="overridden.timeout" />
+      <ReviewRow
         :label="t('vm-backup-failure-number-of-retries')"
         :value="form.formData.nRetriesVmBackupFailures?.toString()"
-        :overridden="isOverridden('nRetriesVmBackupFailures')"
+        :overridden="overridden.nRetriesVmBackupFailures"
       />
     </template>
-    <BackupJobReviewRow :label="t('report-when')" :value="reportWhenLabel" :overridden="isOverridden('reportWhen')" />
-    <BackupJobReviewRow :label="t('report-recipients')" :overridden="isOverridden('reportRecipients')">
+    <ReviewRow :label="t('report-when')" :value="reportWhenLabel" :overridden="overridden.reportWhen" />
+    <ReviewRow :label="t('report-recipients')" :overridden="overridden.reportRecipients">
       <div class="lines">
         <span v-for="recipient of form.formData.reportRecipients" :key="recipient">{{ recipient }}</span>
       </div>
-    </BackupJobReviewRow>
-    <BackupJobReviewRow :label="t('hide-successful-items')" :overridden="isOverridden('hideSuccessfulItems')">
+    </ReviewRow>
+    <ReviewRow :label="t('hide-successful-items')" :overridden="overridden.hideSuccessfulItems">
       <VtsStatus :status="form.formData.hideSuccessfulItems" />
-    </BackupJobReviewRow>
+    </ReviewRow>
   </VtsTabularKeyValueList>
 </template>
 
 <script lang="ts" setup>
-import BackupJobReviewRow from '@/modules/backup-job/components/form/review/BackupJobReviewRow.vue'
 import { useBackupJobReviewChanges } from '@/modules/backup-job/composables/use-backup-job-review-changes.composable.ts'
 import type {
   BackupJobPlanningForm,
   BackupJobPlanningFormData,
 } from '@/modules/backup-job/form/use-backup-job-planning-form.ts'
 import { useScheduleNextRuns } from '@/modules/schedule/composables/use-schedule-next-runs.composable.ts'
+import ReviewRow from '@/shared/components/review/ReviewRow.vue'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
 import VtsTabularKeyValueList from '@core/components/tabular-key-value-list/VtsTabularKeyValueList.vue'
 import VtsTabularKeyValueRow from '@core/components/tabular-key-value-row/VtsTabularKeyValueRow.vue'
@@ -56,7 +56,7 @@ const { form, saved } = defineProps<{
 
 const { t, locale } = useI18n()
 
-const { isOverridden } = useBackupJobReviewChanges(
+const { overridden } = useBackupJobReviewChanges(
   () => form.formData,
   () => saved
 )

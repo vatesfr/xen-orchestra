@@ -1,5 +1,5 @@
-import { isEqual } from 'lodash-es'
-import { type MaybeRefOrGetter, toValue } from 'vue'
+import { isEqual, mapValues } from 'lodash-es'
+import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 
 export type BackupJobSelectionChanges = {
   addedIds: string[]
@@ -10,12 +10,14 @@ export function useBackupJobReviewChanges<TFormData extends object>(
   rawFormData: MaybeRefOrGetter<TFormData>,
   rawSavedFormData: MaybeRefOrGetter<TFormData | undefined>
 ) {
-  function isOverridden(...keys: (keyof TFormData)[]): boolean {
-    const formData = toValue(rawFormData)
+  const overridden = computed(() => {
     const savedFormData = toValue(rawSavedFormData)
 
-    return savedFormData !== undefined && keys.some(key => !isEqual(formData[key], savedFormData[key]))
-  }
+    return mapValues(
+      toValue(rawFormData),
+      (value, key) => savedFormData !== undefined && !isEqual(value, savedFormData[key as keyof TFormData])
+    )
+  })
 
   function getSelectionChanges(
     scopeTypeKey: keyof TFormData,
@@ -38,7 +40,7 @@ export function useBackupJobReviewChanges<TFormData extends object>(
   }
 
   return {
-    isOverridden,
+    overridden,
     getSelectionChanges,
   }
 }

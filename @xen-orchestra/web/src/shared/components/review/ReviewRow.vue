@@ -1,7 +1,7 @@
 <template>
   <VtsTabularKeyValueRow :label>
     <template v-if="slots.default || overridden || hasValue" #value>
-      <span class="backup-job-review-row-value">
+      <span class="review-row-value">
         <slot>{{ value }}</slot>
         <UiOverridden v-if="overridden">{{ t('overridden') }}</UiOverridden>
       </span>
@@ -31,7 +31,7 @@ const hasValue = computed(() => value !== undefined && value !== '')
 </script>
 
 <style lang="postcss" scoped>
-.backup-job-review-row-value {
+.review-row-value {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
