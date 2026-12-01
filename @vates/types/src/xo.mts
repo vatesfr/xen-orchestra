@@ -33,6 +33,7 @@ import type {
   XoLoadBalancerPlugin,
   XoNetboxPlugin,
   XoOpenmetricsPlugin,
+  XoPackageManagerPlugin,
   XoPerfAlertPlugin,
   XoSdnControllerPlugin,
   XoTestPluginPlugin,
@@ -504,6 +505,7 @@ export type XoPlugin =
   | XoLoadBalancerPlugin
   | XoNetboxPlugin
   | XoOpenmetricsPlugin
+  | XoPackageManagerPlugin
   | XoPerfAlertPlugin
   | XoSdnControllerPlugin
   | XoTestPluginPlugin
