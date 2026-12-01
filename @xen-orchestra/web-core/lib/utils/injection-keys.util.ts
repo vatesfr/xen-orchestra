@@ -2,11 +2,9 @@ import type { InputWrapperController } from '@core/components/input-wrapper/VtsI
 import type { MobileMenuController } from '@core/components/menu/VtsMobileMenu.vue'
 import type { PanelActionsGroup } from '@core/components/panel/PanelActions.vue'
 import type { TaskListContext } from '@core/components/task/VtsTaskList.vue'
-import type { InfoSize } from '@core/components/ui/info/UiInfo.vue'
-import type { UiAccordionController } from '@core/components/ui/accordion/UiAccordionList.vue'
-import type { AccordionItemContext } from '@core/components/ui/accordion/accordion-item/UiAccordionItem.vue'
 import type { AccordionController } from '@core/components/ui/accordion/UiAccordion.vue'
 import type { AccordionItemContext } from '@core/components/ui/accordion-item/UiAccordionItem.vue'
+import type { InfoSize } from '@core/components/ui/info/UiInfo.vue'
 import type { ModalAccent } from '@core/components/ui/modal/UiModal.vue'
 import type { TreeItemLabelSize } from '@core/components/ui/tree-item-label/UiTreeItemLabel.vue'
 import type { MenuLevel } from '@core/composables/menu-level.composable.ts'
@@ -54,13 +52,6 @@ export const IK_INPUT_WRAPPER_CONTROLLER = Symbol('IK_INPUT_WRAPPER_CONTROLLER')
 export const IK_OVERLAY_ACCENT = Symbol('IK_OVERLAY_ACCENT') as InjectionKey<ComputedRef<ModalAccent>>
 
 export const IK_INFO_SIZE = Symbol('IK_INFO_SIZE') as InjectionKey<InfoSize>
-
-export type UiAccordionController = {
-  readonly expandedKey: string | null
-  toggle: (key: string) => void
-}
-
-export const IK_ACCORDION = Symbol('IK_ACCORDION') as InjectionKey<ComputedRef<UiAccordionController | undefined>>
 
 export const IK_ACCORDION_CONTROLLER = Symbol('IK_ACCORDION_CONTROLLER') as InjectionKey<AccordionController>
 
