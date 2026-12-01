@@ -1,10 +1,10 @@
 <template>
-  <div class="vdi-new-form">
+  <div class="vdi-create-or-import-form">
     <div class="new-form">
       <UiTitle>{{ t('general-information') }}</UiTitle>
       <VtsRequiredHint />
 
-      <NewVdiSourceSelector v-model="source" />
+      <VdiSourceSelector v-model="source" />
 
       <div class="row">
         <VdiFormTextInput v-bind="nameInputBindings" />
@@ -46,10 +46,10 @@
 </template>
 
 <script lang="ts" setup>
-import VdiFormTextInput from '@/modules/vdi/components/form/new/inputs/VdiFormTextInput.vue'
+import VdiFormTextInput from '@/modules/vdi/components/form/inputs/VdiFormTextInput.vue'
 import NewVdiAllocatedSpaceInput from '@/modules/vdi/components/form/new/NewVdiAllocatedSpaceInput.vue'
-import NewVdiSourceSelector from '@/modules/vdi/components/form/new/NewVdiSourceSelector.vue'
 import VdiFormSelect from '@/modules/vdi/components/form/shared/VdiFormSelect.vue'
+import VdiSourceSelector from '@/modules/vdi/components/form/VdiSourceSelector.vue'
 import { useNewVdiForm } from '@/modules/vdi/form/new/use-new-vdi-form.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import FormTextarea from '@/shared/components/form/FormTextarea.vue'
@@ -84,7 +84,7 @@ defineExpose({
 </script>
 
 <style lang="postcss" scoped>
-.vdi-new-form {
+.vdi-create-or-import-form {
   display: flex;
   flex-direction: column;
   gap: 4rem;

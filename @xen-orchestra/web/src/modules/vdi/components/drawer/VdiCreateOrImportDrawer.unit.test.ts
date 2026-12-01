@@ -1,4 +1,4 @@
-import NewVdiDrawer from '@/modules/vdi/components/drawer/NewVdiDrawer.vue'
+import VdiCreateOrImportDrawer from '@/modules/vdi/components/drawer/VdiCreateOrImportDrawer.vue'
 import { ONE_GB, VDI_SOURCE } from '@/shared/constants.ts'
 import { createSr } from '@/test/create-sr.ts'
 import { createVm } from '@/test/create-vm.ts'
@@ -27,7 +27,7 @@ beforeEach(() => {
 })
 
 async function mountDrawer() {
-  const wrapper = mountWithProps(NewVdiDrawer, { vm: VM })
+  const wrapper = mountWithProps(VdiCreateOrImportDrawer, { vm: VM })
   await flushPromises()
 
   return wrapper

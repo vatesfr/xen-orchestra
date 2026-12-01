@@ -1,5 +1,5 @@
-import NewVdiDrawer from '@/modules/vdi/components/drawer/NewVdiDrawer.vue'
-import { useNewVdi } from '@/modules/vdi/composables/use-new-vdi.composable.ts'
+import VdiCreateOrImportDrawer from '@/modules/vdi/components/drawer/VdiCreateOrImportDrawer.vue'
+import { useVdiCreateOrImport } from '@/modules/vdi/composables/use-vdi-create-or-import.composable.ts'
 import { type NewVdiPayload, useXoVdiCreateJob } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import { ONE_GB, VDI_SOURCE } from '@/shared/constants.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
@@ -41,7 +41,7 @@ beforeEach(() => {
 })
 
 function mountNewVdi() {
-  return mountComposable(() => useNewVdi(VM)).wrapper.vm
+  return mountComposable(() => useVdiCreateOrImport(VM)).wrapper.vm
 }
 
 function getJobPayload() {
@@ -64,7 +64,7 @@ describe('openNewVdiDrawer', () => {
   it('opens the VDI drawer on the VM', async () => {
     mountNewVdi().openNewVdiDrawer()
 
-    expect((await getOverlay().component()).default).toBe(NewVdiDrawer)
+    expect((await getOverlay().component()).default).toBe(VdiCreateOrImportDrawer)
     expect(getOverlay().open.mock.lastCall?.[0].props).toEqual({ vm: VM })
   })
 })

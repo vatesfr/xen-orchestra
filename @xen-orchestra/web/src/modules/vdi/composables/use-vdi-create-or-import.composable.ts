@@ -5,7 +5,7 @@ import { toComputed } from '@core/utils/to-computed.util.ts'
 import { reactiveComputed } from '@vueuse/core'
 import { type MaybeRefOrGetter, ref } from 'vue'
 
-export function useNewVdi(rawVm: MaybeRefOrGetter<FrontXoVm>) {
+export function useVdiCreateOrImport(rawVm: MaybeRefOrGetter<FrontXoVm>) {
   const vm = toComputed(rawVm)
 
   const payload = ref<NewVdiPayload>()
@@ -13,7 +13,7 @@ export function useNewVdi(rawVm: MaybeRefOrGetter<FrontXoVm>) {
   const { run, isRunning: isCreatingVdi } = useXoVdiCreateJob(payload)
 
   const { open } = useOverlay({
-    component: () => import('@/modules/vdi/components/drawer/NewVdiDrawer.vue'),
+    component: () => import('@/modules/vdi/components/drawer/VdiCreateOrImportDrawer.vue'),
     events: {
       onConfirm: (newPayload: NewVdiPayload) => {
         payload.value = newPayload

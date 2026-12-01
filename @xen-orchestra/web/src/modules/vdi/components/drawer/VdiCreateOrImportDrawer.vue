@@ -3,7 +3,7 @@
     <template #title>{{ t('create-new-vdi') }}</template>
 
     <template #content>
-      <NewVdiForm ref="form" :vm />
+      <VdiCreateOrImportForm ref="form" :vm />
     </template>
 
     <template #buttons>
@@ -14,7 +14,7 @@
 </template>
 
 <script lang="ts" setup>
-import NewVdiForm from '@/modules/vdi/components/form/new/NewVdiForm.vue'
+import VdiCreateOrImportForm from '@/modules/vdi/components/form/VdiCreateOrImportForm.vue'
 import type { NewVdiPayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'

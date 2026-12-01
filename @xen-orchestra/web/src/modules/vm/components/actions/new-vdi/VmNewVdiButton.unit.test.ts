@@ -1,4 +1,4 @@
-import { useNewVdi } from '@/modules/vdi/composables/use-new-vdi.composable.ts'
+import { useVdiCreateOrImport } from '@/modules/vdi/composables/use-vdi-create-or-import.composable.ts'
 import VmNewVdiButton from '@/modules/vm/components/actions/new-vdi/VmNewVdiButton.vue'
 import { createJobStub } from '@/test/create-job-result.ts'
 import { createVm } from '@/test/create-vm.ts'
@@ -7,7 +7,7 @@ import { itRunsJobFromButton } from '@/test/job-button.ts'
 import MenuTrigger from '@core/components/menu/MenuTrigger.vue'
 
 // The composable runs the creation job, which calls the REST API
-const newVdi = createJobStub(useNewVdi, result => ({
+const newVdi = createJobStub(useVdiCreateOrImport, result => ({
   openNewVdiDrawer: result.run,
   isCreatingVdi: result.isRunning,
 }))

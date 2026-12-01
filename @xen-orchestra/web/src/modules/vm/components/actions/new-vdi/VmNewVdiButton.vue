@@ -5,7 +5,7 @@
 </template>
 
 <script lang="ts" setup>
-import { useNewVdi } from '@/modules/vdi/composables/use-new-vdi.composable.ts'
+import { useVdiCreateOrImport } from '@/modules/vdi/composables/use-vdi-create-or-import.composable.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import MenuItem from '@core/components/menu/MenuItem.vue'
 import { useI18n } from 'vue-i18n'
@@ -16,5 +16,5 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { openNewVdiDrawer, isCreatingVdi } = useNewVdi(() => vm)
+const { openNewVdiDrawer, isCreatingVdi } = useVdiCreateOrImport(() => vm)
 </script>
