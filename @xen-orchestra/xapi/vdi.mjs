@@ -44,6 +44,25 @@ async function checkVdiExport(stream) {
   }
 }
 
+/**
+ * Returns the host on which a VM has this VDI attached.
+ *
+ * @param {object} xapi
+ * @param {string} vdiRef
+ * @returns {Promise<object | undefined>} the host record, `undefined` if the VDI is not attached
+ */
+async function getHostAttachingVdi(xapi, vdiRef) {
+  for (const vbdRef of await xapi.getField('VDI', vdiRef, 'VBDs')) {
+    const vbd = await xapi.getRecord('VBD', vbdRef)
+    if (vbd.currently_attached) {
+      const hostRef = await xapi.getField('VM', vbd.VM, 'resident_on')
+      if (hostRef !== 'OpaqueRef:NULL') {
+        return xapi.getRecord('host', hostRef)
+      }
+    }
+  }
+}
+
 const noop = Function.prototype
 class Vdi {
   async clone(vdiRef) {
@@ -232,11 +251,20 @@ class Vdi {
     }
     $defer.onFailure(() => this.VDI_disconnectFromControlDomain(ref))
 
+    let host
+    try {
+      host = await getHostAttachingVdi(this, ref)
+    } catch (error) {
+      // don't throw, the export may still work from the pool master
+      warn('exportContent: cannot find the host attaching the VDI', { vdiRef: ref, error })
+    }
+
     const label = await this.getField('VDI', ref, 'name_label')
     if (format === VDI_FORMAT_RAW) {
       // RAW export do not use NBD to simplify code
       assert.equal(baseRef, undefined)
       const { body } = await this.getResource(signal, '/export_raw_vdi/', {
+        host,
         query,
         task: await this.task_create(`Exporting content of VDI as raw stream`),
       })
@@ -251,6 +279,7 @@ class Vdi {
     }
     const stream = (
       await this.getResource(signal, '/export_raw_vdi/', {
+        host,
         query,
         task: await this.task_create(`Exporting content of VDI  ${label} as ${format} stream`),
       })
