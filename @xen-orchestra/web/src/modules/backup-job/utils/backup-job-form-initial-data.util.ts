@@ -14,9 +14,7 @@ import type {
   FrontXoMirrorBackupJob,
   FrontXoVmBackupJob,
 } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
-import type { BackupJobScopeType } from '@/modules/backup-job/types/backup-job-form.type.ts'
 import {
-  ALL_EXPRESSION,
   BACKUP_REPOSITORY_EXPRESSION_KEY,
   formatContextExpressionQuery,
   POOL_EXPRESSION_KEY,
@@ -24,128 +22,22 @@ import {
   VM_EXPRESSION_KEY,
 } from '@/modules/backup-job/utils/backup-job-expression-context.util.ts'
 import {
-  DAYS_BEFORE_MONTH,
+  getLongTermRetentionKeep,
   LONG_TERM_RETENTION_FIELDS,
-  type LongTermRetentionPeriod,
 } from '@/modules/backup-job/utils/backup-job-long-term-retention.util.ts'
 import type { BackupJobFormDataSet } from '@/modules/backup-job/utils/backup-job-payload.util.ts'
+import { parseHealthCheckVmTags, parseRunSelection } from '@/modules/backup-job/utils/backup-job-run-expression.util.ts'
+import { hasBackupJobTarget, toBackupJobScope } from '@/modules/backup-job/utils/backup-job-scope.util.ts'
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import type { FrontXoSchedule } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { extractIdsFromSimplePattern } from '@xen-orchestra/backups/extractIdsFromSimplePattern.mjs'
-import { type Node, NumberOrString, parse, Property, RegExp as RegExpNode } from 'complex-matcher'
 
 type Settings = Record<string, unknown>
 
-type Scope<TId extends string> = {
-  scopeType: BackupJobScopeType
-  ids: TId[]
-  filter: string
-}
-
-type RunSelection = {
-  monthDays: number[]
-  weekDays: number[]
-  hours: number[]
-}
-
-const RUN_SELECTION_PROPERTIES: Record<string, keyof RunSelection> = {
-  dayOfMonth: 'monthDays',
-  dayOfWeek: 'weekDays',
-  hour: 'hours',
-}
-
 function toNumber(value: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined
-}
-
-function toScope<TId extends string>(pattern: unknown, expressionKey: string): Scope<TId> {
-  if (typeof pattern === 'string') {
-    return pattern === ALL_EXPRESSION
-      ? { scopeType: 'all', ids: [], filter: '' }
-      : { scopeType: 'smart', ids: [], filter: formatContextExpressionQuery(expressionKey, pattern) }
-  }
-
-  if (typeof pattern === 'object' && pattern !== null && 'id' in pattern) {
-    return { scopeType: 'manual', ids: extractIdsFromSimplePattern<TId>(pattern as { id: TId }), filter: '' }
-  }
-
-  return { scopeType: 'all', ids: [], filter: '' }
-}
-
-function hasTarget(pattern: unknown): boolean {
-  if (pattern === undefined) {
-    return false
-  }
-
-  const { scopeType, ids } = toScope(pattern, '')
-
-  return scopeType !== 'manual' || ids.length > 0
-}
-
-function parseExpression(expression: string): Node | undefined {
-  try {
-    return parse(expression)
-  } catch {
-    return undefined
-  }
-}
-
-function getChildren(node: Node): Node[] {
-  if ('children' in node) {
-    return node.children as Node[]
-  }
-
-  return 'child' in node ? [node.child as Node] : []
-}
-
-function findProperty(node: Node, name: string): Node | undefined {
-  if (node instanceof Property && node.name === name) {
-    return node.child
-  }
-
-  for (const child of getChildren(node)) {
-    const found = findProperty(child, name)
-
-    if (found !== undefined) {
-      return found
-    }
-  }
-
-  return undefined
-}
-
-function collectRunSelection(node: Node, selection: RunSelection): RunSelection {
-  if (node instanceof Property && node.name in RUN_SELECTION_PROPERTIES && node.child instanceof NumberOrString) {
-    selection[RUN_SELECTION_PROPERTIES[node.name]].push(Number(node.child.value))
-
-    return selection
-  }
-
-  getChildren(node).forEach(child => collectRunSelection(child, selection))
-
-  return selection
-}
-
-function getRunSelection(node: Node | undefined): RunSelection {
-  const selection: RunSelection = { monthDays: [], weekDays: [], hours: [] }
-  const run = node === undefined ? undefined : findProperty(node, 'run')
-
-  return run === undefined ? selection : collectRunSelection(run, selection)
-}
-
-function collectTags(node: Node, tags: string[]): string[] {
-  if (node instanceof RegExpNode) {
-    tags.push(node.re.source.replace(/^\^/, '').replace(/\$$/, '').replace(/\\(.)/g, '$1'))
-
-    return tags
-  }
-
-  getChildren(node).forEach(child => collectTags(child, tags))
-
-  return tags
 }
 
 function getKeyBackup(
@@ -159,7 +51,7 @@ function getKeyBackup(
     return { keyBackup: 'never', keyBackupMonthDays: [], keyBackupWeekDays: [], keyBackupHours: [] }
   }
 
-  const { monthDays, weekDays, hours } = getRunSelection(parseExpression(fullInterval))
+  const { monthDays, weekDays, hours } = parseRunSelection(fullInterval)
 
   return { keyBackup: 'dynamic', keyBackupMonthDays: monthDays, keyBackupWeekDays: weekDays, keyBackupHours: hours }
 }
@@ -193,12 +85,10 @@ function getHealthCheck(general: Settings, schedule: Settings): BackupJobTargetH
   }
 
   if (typeof vmsWithTags === 'string') {
-    const node = parseExpression(vmsWithTags)
-    const tags = node === undefined ? undefined : findProperty(node, 'vm')
-    const { monthDays, weekDays, hours } = getRunSelection(node)
+    const { monthDays, weekDays, hours } = parseRunSelection(vmsWithTags)
 
     healthCheck.healthCheckSchedule = 'dynamic'
-    healthCheck.healthCheckVmTags = tags === undefined ? [] : collectTags(tags, [])
+    healthCheck.healthCheckVmTags = parseHealthCheckVmTags(vmsWithTags)
     healthCheck.healthCheckMonthDays = monthDays
     healthCheck.healthCheckWeekDays = weekDays
     healthCheck.healthCheckHours = hours
@@ -207,28 +97,13 @@ function getHealthCheck(general: Settings, schedule: Settings): BackupJobTargetH
   return healthCheck
 }
 
-const LONG_TERM_RETENTION_KEEP: Record<LongTermRetentionPeriod, (settings: Settings) => number | undefined> = {
-  daily: settings => toNumber(settings.firstHourOfTheDay),
-  weekly: settings => toNumber(settings.firstDayOfWeek),
-  monthly: settings => {
-    const firstDayOfMonth = toNumber(settings.firstDayOfMonth)
-
-    return firstDayOfMonth === undefined ? undefined : firstDayOfMonth + 1
-  },
-  yearly: settings => {
-    const month = DAYS_BEFORE_MONTH.indexOf(toNumber(settings.firstDayOfYear) ?? -1)
-
-    return month === -1 ? undefined : month
-  },
-}
-
 function getBackupRepositoryTarget(
   backupJob: FrontAnyXoBackupJob,
   general: Settings,
   schedule: Settings
 ): BackupJobFormDataSet['target']['backupRepository'] {
   const backupRepository = createTargetBackupRepositoryFormData()
-  const scope = toScope<FrontXoBackupRepository['id']>(backupJob.remotes, BACKUP_REPOSITORY_EXPRESSION_KEY)
+  const scope = toBackupJobScope<FrontXoBackupRepository['id']>(backupJob.remotes, BACKUP_REPOSITORY_EXPRESSION_KEY)
   const longTermRetention = (general.longTermRetention ?? {}) as Record<
     string,
     { retention: number; settings: Settings } | undefined
@@ -246,7 +121,7 @@ function getBackupRepositoryTarget(
 
     if (periodRetention !== undefined) {
       backupRepository[retention] = periodRetention.retention
-      backupRepository[keep] = LONG_TERM_RETENTION_KEEP[period](periodRetention.settings)
+      backupRepository[keep] = getLongTermRetentionKeep(period, periodRetention.settings)
     }
   }
 
@@ -309,15 +184,15 @@ function getVmBackupJobFormInitialData(
   schedule: Settings,
   formDataSet: BackupJobFormDataSet
 ): BackupJobFormDataSet {
-  const vms = toScope<FrontXoVm['id']>(backupJob.vms, VM_EXPRESSION_KEY)
-  const srs = toScope<FrontXoSr['id']>(backupJob.srs, STORAGE_REPOSITORY_EXPRESSION_KEY)
+  const vms = toBackupJobScope<FrontXoVm['id']>(backupJob.vms, VM_EXPRESSION_KEY)
+  const srs = toBackupJobScope<FrontXoSr['id']>(backupJob.srs, STORAGE_REPOSITORY_EXPRESSION_KEY)
   const storageTargets: BackupJobStorageTarget[] = []
 
-  if (hasTarget(backupJob.remotes)) {
+  if (hasBackupJobTarget(backupJob.remotes)) {
     storageTargets.push('backup-repository')
   }
 
-  if (hasTarget(backupJob.srs)) {
+  if (hasBackupJobTarget(backupJob.srs)) {
     storageTargets.push('storage-repository')
   }
 
@@ -384,12 +259,12 @@ function getMetadataBackupJobFormInitialData(
   schedule: Settings,
   formDataSet: BackupJobFormDataSet
 ): BackupJobFormDataSet {
-  const pools = toScope<FrontXoPool['id']>(backupJob.pools, POOL_EXPRESSION_KEY)
+  const pools = toBackupJobScope<FrontXoPool['id']>(backupJob.pools, POOL_EXPRESSION_KEY)
 
   Object.assign(formDataSet.source, {
     dataSource: 'metadata',
     saveXoConfig: backupJob.xoMetadata === true,
-    savePoolsMetadata: hasTarget(backupJob.pools),
+    savePoolsMetadata: hasBackupJobTarget(backupJob.pools),
     scopeType: pools.scopeType,
     poolIds: pools.ids,
     poolFilter: pools.filter,
