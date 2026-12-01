@@ -15,6 +15,7 @@
   - [During backup](#during-backup)
   - [Aborted backup](#aborted-backup)
   - [Skipped cleanup](#skipped-cleanup)
+  - [End of a backup worker](#end-of-a-backup-worker)
   - [During restoration](#during-restoration)
 - [API](#api)
   - [Run description object](#run-description-object)
@@ -244,8 +245,8 @@ job.start(data: { mode: Mode, reportWhen: ReportWhen })
 
 ### Aborted backup
 
-When the backup runs in the xo-server process (`backups.disableWorkers`), it can be aborted from its task. The abort is
-always an `AbortError`, and it changes the task log above as follows:
+A backup can be aborted from its task, whether it runs in a backup worker (the default) or in the xo-server process
+(`backups.disableWorkers`). The abort is always an `AbortError`, and it changes the task log above as follows:
 
 ```
 job.start(data: { mode: Mode, reportWhen: ReportWhen })
@@ -277,6 +278,8 @@ job.start(data: { mode: Mode, reportWhen: ReportWhen })
   task, before `clean-vm`.
 - In the backup logs and reports, a task that failed after an abort was requested on it (`abortionRequested`) has the
   status `interrupted`, and does not make its parent `failure`.
+- In a backup worker, the tasks live in the worker: xo-server sends it the abort (`{ action: 'abort', skipCleanup }`),
+  and records the infos of who requested it itself, once the worker has sent the start of the run task.
 
 ### Skipped cleanup
 
@@ -327,6 +330,40 @@ disks of a backup complete in different runs, its size only counts the disks mer
 The `clean-vm` that runs before the transfer (`beforeBackup()`) is stopped by the skip of the cleanup. A first abort
 does not stop a merge it is running, but a merge it has not started yet does not start (the clean after the transfer
 runs it).
+
+### End of a backup worker
+
+Once the cleanup of a run in a backup worker is skipped, xo-server kills the worker when it has received nothing from
+it for `backups.workerKillDelay` (5 minutes by default): SIGTERM, then SIGKILL 10 seconds later. A worker still there 10 seconds after SIGKILL (a process stuck in I/O on a network mount) is no longer waited for: the run ends as below, and the process is left to the system. A merge reports its
+progress (the `progress` property of the `merge` task, when the percentage changes and at least every 30 seconds while
+blocks are merged), so a worker that copies the blocks of a merge is not killed, even when the skip of the cleanup waits
+for a merge of VHD directories. The other steps of a merge (opening the chain, writing the metadata, removing the merged
+disks) report nothing. The kill is recorded before the worker is killed:
+
+```
+├─ task.info(message: 'backup worker killed: nothing received from it for 5 minutes after the skip of the cleanup', data: { type: 'workerKilled', delay: number })
+```
+
+The run then ends as an aborted run: xo-server ends the run task and the tasks the worker left open with the
+`AbortError`, shown as `interrupted`. The cleanup steps that report nothing may not have completed: the restart of a VM
+shut down for an offline backup, the restore of the VM's blocked operations, or the end of a merge. The lock of the VM's
+backup directory stays on the remote until it is stale (10 seconds on a local, NFS or SMB remote, 3 minutes on S3), so a
+run started right away may fail on that VM.
+
+A worker that ends without sending its result, and that xo-server did not kill, ends the run task and the tasks it left
+open as `failure`, with an error that names how it ended. A worker stopped by SIGTERM or SIGINT ends them as
+`interrupted`: it is a stop of xo-server, whose service manager or terminal signals the backup workers too.
+
+| End          | Message                                                                               |
+| ------------ | ------------------------------------------------------------------------------------- |
+| SIGKILL      | `backup worker killed by SIGKILL, possibly by the out-of-memory killer of the system` |
+| SIGABRT      | `backup worker ended by SIGABRT, possibly out of JavaScript heap memory`              |
+| other signal | `backup worker killed by <signal>`                                                    |
+| no signal    | `backup worker exited with code <code> before the end of the backup`                  |
+
+The events the worker sent before it ended are applied first, so the tasks that had ended keep their status; the
+events it had not sent yet are lost. If the run task had already ended, the log and the job keep its outcome: the job
+returns its result, or throws its error.
 
 ### During restoration
 
