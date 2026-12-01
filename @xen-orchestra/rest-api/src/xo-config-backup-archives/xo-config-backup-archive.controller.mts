@@ -109,13 +109,15 @@ export class XoConfigBackupArchiveController extends XoController<XoConfigBackup
   /**
    * Restricted to administrators.
    *
-   * Replace the whole configuration of this Xen Orchestra (users, groups, servers, backup
-   * repositories, jobs, settings…) with the one saved in this archive. The current configuration is
-   * not kept: back it up first if needed.
+   * Import the configuration saved in this archive (users, groups, servers, backup repositories,
+   * jobs, settings…) into this Xen Orchestra. The import is a merge: each entry of the archive
+   * overwrites the current entry that has the same id, and the entries created after the backup are
+   * kept. Back up the current configuration first if needed.
    *
-   * The users and authentication tokens are replaced too, so the session used for this request may
-   * no longer be valid once the configuration is imported, and the task of an asynchronous call may
-   * no longer be readable. Prefer `sync=true` to get the result in the response.
+   * A current user that has the same name as a user of the archive but another id is deleted.
+   *
+   * The import is not atomic: if a section of the archive cannot be imported, the request fails and
+   * the sections imported before it stay applied.
    *
    * @example id "1af95910-01b4-4e87-9c2f-d895cafe0776/xo-config-backups/8db1c2da-2635-436f-8f78-62079fea3aa6/20250918T132942Z"
    */
