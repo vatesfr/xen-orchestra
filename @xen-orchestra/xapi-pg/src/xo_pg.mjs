@@ -5,7 +5,7 @@ import { createClassNameFixer, EventStore } from './event_store.mjs'
 import { ensureSchemasExistsWithoutConflict, withClient } from './sql.mjs'
 import { ALL_LIFE_CYCLE_STATES } from './xapi.mjs'
 
-const { info } = createLogger('xo-pg')
+const { info, warn } = createLogger('xo-pg')
 
 /**
  * @typedef {object} PgTransportOptions
@@ -81,20 +81,31 @@ export async function refillDBEvents(dbPool, eventStore, classNameFixer, getBatc
  * @param pgUrl Postgres connection string, this function will create its own schemas and tables in it.
  * @param createRealTransport
  * @param {PgTransportOptions} [options]
- * @return {function(*): function(*, *): Promise<*>}
+ * @return {[function(*): function(*, *): Promise<*>, function(): Promise<void>]}
  * @param {string} pgUrl
  * @param {(function({dispatcher: *, url: *}): function(*, *): Promise<*|undefined>)|*} createRealTransport
  */
 export async function createPgTransport(pgUrl, createRealTransport, options = {}) {
   const dbPool = new Pool({ connectionString: pgUrl })
-  await withClient(dbPool, async dbClient => {
-    await dbClient.query("SELECT 'checking connection'")
-  })
+  let teardownPromise
+  const teardown = () => {
+    teardownPromise ??= new Promise(resolve => resolve(dbPool.end())).catch(error =>
+      warn('failed to close PostgreSQL pool', { error })
+    )
+    return teardownPromise
+  }
+  try {
+    await withClient(dbPool, async dbClient => {
+      await dbClient.query("SELECT 'checking connection'")
+    })
+  } catch (error) {
+    await teardown()
+    throw error
+  }
   info('created interceptor transport and connected to DB')
+  const nonSessionMethods = getNonSessionMethods(await loadXapiDefinition(ALL_LIFE_CYCLE_STATES, _cls => true))
   // classes loaded from the JSON file, will be different from what we find with system.listMethods
-  const fromJsonClassDict = await loadXapiDefinition(ALL_LIFE_CYCLE_STATES, _cls => true)
-  const nonSessionMethods = getNonSessionMethods(fromJsonClassDict)
-  return function (prm) {
+  const createTransport = function (prm) {
     const realTransport = createRealTransport(prm)
     let eventStore = null
     let classNameFixer = null
@@ -195,4 +206,5 @@ export async function createPgTransport(pgUrl, createRealTransport, options = {}
       return result
     }
   }
+  return [createTransport, teardown]
 }

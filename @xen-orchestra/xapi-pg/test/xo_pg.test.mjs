@@ -7,18 +7,22 @@ import { createPgTransport, refillDBEvents } from '../src/xo_pg.mjs'
 test('createPgTransport checks the connection and wraps the transport', async t => {
   const queries = []
   let released = false
+  let ended = false
   t.mock.method(Pool.prototype, 'connect', async () => ({
     query: async query => queries.push(query),
     release: () => {
       released = true
     },
   }))
+  t.mock.method(Pool.prototype, 'end', async () => {
+    ended = true
+  })
 
   const calls = []
   const methods = ['VM.get_all_records', 'session.login_with_password']
   const params = ['user', 'password']
   const transportOptions = { endpoint: 'xapi' }
-  const createTransport = await createPgTransport('postgres://localhost/test', options => {
+  const [createTransport, teardown] = await createPgTransport('postgres://localhost/test', options => {
     assert.strictEqual(options, transportOptions)
     return async (method, args) => {
       calls.push([method, args])
@@ -28,6 +32,7 @@ test('createPgTransport checks the connection and wraps the transport', async t 
 
   assert.deepStrictEqual(queries, ["SELECT 'checking connection'"])
   assert.strictEqual(released, true)
+  assert.strictEqual(ended, false)
   const transport = createTransport(transportOptions)
   assert.strictEqual(await transport('session.login_with_password', params), 'session-id')
   assert.strictEqual(await transport('system.listMethods'), methods)
@@ -35,11 +40,15 @@ test('createPgTransport checks the connection and wraps the transport', async t 
     ['system.listMethods', undefined],
     ['session.login_with_password', params],
   ])
+
+  await teardown()
+  assert.strictEqual(ended, true)
 })
 
 test('createPgTransport rejects when the connection check fails', async t => {
   const error = new Error('connection check failed')
   let released = false
+  let ended = false
   t.mock.method(Pool.prototype, 'connect', async () => ({
     query: async () => {
       throw error
@@ -48,13 +57,94 @@ test('createPgTransport rejects when the connection check fails', async t => {
       released = true
     },
   }))
+  t.mock.method(Pool.prototype, 'end', async () => {
+    ended = true
+  })
 
   await assert.rejects(
     createPgTransport('postgres://localhost/test', () => {}),
     error
   )
   assert.strictEqual(released, true)
+  assert.strictEqual(ended, true)
 })
+
+test('createPgTransport preserves the initialization error when pool teardown fails', async t => {
+  const initializationError = new Error('connection check failed')
+  t.mock.method(Pool.prototype, 'connect', async () => ({
+    query: async () => {
+      throw initializationError
+    },
+    release: () => {},
+  }))
+  t.mock.method(Pool.prototype, 'end', async () => {
+    throw new Error('pool teardown failed')
+  })
+
+  await assert.rejects(
+    createPgTransport('postgres://localhost/test', () => {}),
+    initializationError
+  )
+})
+
+test('createPgTransport teardown ends its pool only once', async t => {
+  t.mock.method(Pool.prototype, 'connect', async () => ({
+    query: async () => ({ rows: [] }),
+    release: () => {},
+  }))
+  let endCalls = 0
+  let resolveEnd
+  t.mock.method(Pool.prototype, 'end', () => {
+    endCalls++
+    return new Promise(resolve => {
+      resolveEnd = resolve
+    })
+  })
+
+  const [, teardown] = await createPgTransport('postgres://localhost/test', () => {})
+  const firstTeardown = teardown()
+  const secondTeardown = teardown()
+
+  assert.strictEqual(firstTeardown, secondTeardown)
+  assert.strictEqual(endCalls, 1)
+  resolveEnd()
+  await firstTeardown
+})
+
+for (const [description, end] of [
+  [
+    'rejects asynchronously',
+    async () => {
+      throw new Error('pool teardown failed')
+    },
+  ],
+  [
+    'throws synchronously',
+    () => {
+      throw new Error('pool teardown failed')
+    },
+  ],
+]) {
+  test(`createPgTransport teardown handles a pool that ${description}`, async t => {
+    t.mock.method(Pool.prototype, 'connect', async () => ({
+      query: async () => ({ rows: [] }),
+      release: () => {},
+    }))
+    let endCalls = 0
+    t.mock.method(Pool.prototype, 'end', () => {
+      endCalls++
+      return end()
+    })
+
+    const [, teardown] = await createPgTransport('postgres://localhost/test', () => {})
+    const firstTeardown = teardown()
+    const secondTeardown = teardown()
+
+    assert.strictEqual(firstTeardown, secondTeardown)
+    await firstTeardown
+    assert.strictEqual(endCalls, 1)
+  })
+}
 
 for (const options of [undefined, {}, { pgReadRpcFromDB: true }]) {
   test(`event.from refreshes from the database with options ${JSON.stringify(options)}`, async t => {
@@ -86,7 +176,12 @@ for (const options of [undefined, {}, { pgReadRpcFromDB: true }]) {
       }
       throw new Error(`unexpected RPC: ${method}`)
     }
-    const createTransport = await createPgTransport('postgres://localhost/test', createRealTransport, options)
+    const [createTransport, teardown] = await createPgTransport(
+      'postgres://localhost/test',
+      createRealTransport,
+      options
+    )
+    t.after(teardown)
     const transport = createTransport({})
     await transport('pool.get_all_records', ['session'])
     calls.length = 0
@@ -116,20 +211,24 @@ test('initial event refill retries from an empty token when the stored token is 
 
   const calls = []
   const batch = { token: 'fresh-token', events: [], valid_ref_counts: {} }
-  const createTransport = await createPgTransport('postgres://localhost/test', () => async (method, params) => {
-    if (method === 'system.listMethods') return ['pool.get_all_records']
-    if (method === 'pool.get_all_records') return { 'OpaqueRef:pool': { uuid: 'pool-uuid' } }
-    if (method === 'event.from') {
-      calls.push(params)
-      if (params[2] === 'stale-db-token') {
-        const error = new Error('events were lost')
-        error.code = 'EVENTS_LOST'
-        throw error
+  const [createTransport, teardown] = await createPgTransport(
+    'postgres://localhost/test',
+    () => async (method, params) => {
+      if (method === 'system.listMethods') return ['pool.get_all_records']
+      if (method === 'pool.get_all_records') return { 'OpaqueRef:pool': { uuid: 'pool-uuid' } }
+      if (method === 'event.from') {
+        calls.push(params)
+        if (params[2] === 'stale-db-token') {
+          const error = new Error('events were lost')
+          error.code = 'EVENTS_LOST'
+          throw error
+        }
+        return batch
       }
-      return batch
+      throw new Error(`unexpected RPC: ${method}`)
     }
-    throw new Error(`unexpected RPC: ${method}`)
-  })
+  )
+  t.after(teardown)
 
   const transport = createTransport({})
   await transport('pool.get_all_records', ['session'])
@@ -157,20 +256,24 @@ test('intercepted event.from retries its database refill from an empty token whe
   t.mock.method(EventStore.prototype, 'eventsFrom', async () => refreshed)
 
   const calls = []
-  const createTransport = await createPgTransport('postgres://localhost/test', () => async (method, params) => {
-    if (method === 'system.listMethods') return ['pool.get_all_records']
-    if (method === 'pool.get_all_records') return { 'OpaqueRef:pool': { uuid: 'pool-uuid' } }
-    if (method === 'event.from') {
-      calls.push(params)
-      if (params[2] === 'stale-db-token') {
-        const error = new Error('events were lost')
-        error.code = 'EVENTS_LOST'
-        throw error
+  const [createTransport, teardown] = await createPgTransport(
+    'postgres://localhost/test',
+    () => async (method, params) => {
+      if (method === 'system.listMethods') return ['pool.get_all_records']
+      if (method === 'pool.get_all_records') return { 'OpaqueRef:pool': { uuid: 'pool-uuid' } }
+      if (method === 'event.from') {
+        calls.push(params)
+        if (params[2] === 'stale-db-token') {
+          const error = new Error('events were lost')
+          error.code = 'EVENTS_LOST'
+          throw error
+        }
+        return { token: params[2] === '' ? 'recovered-token' : 'initial-token', events: [], valid_ref_counts: {} }
       }
-      return { token: params[2] === '' ? 'recovered-token' : 'initial-token', events: [], valid_ref_counts: {} }
+      throw new Error(`unexpected RPC: ${method}`)
     }
-    throw new Error(`unexpected RPC: ${method}`)
-  })
+  )
+  t.after(teardown)
 
   const transport = createTransport({})
   await transport('pool.get_all_records', ['session'])
@@ -254,7 +357,7 @@ test('event.from forwards the original request when database reads are disabled'
 
   const calls = []
   const batch = { token: 'next-token', events: [], valid_ref_counts: {} }
-  const createTransport = await createPgTransport(
+  const [createTransport, teardown] = await createPgTransport(
     'postgres://localhost/test',
     () => async (method, params) => {
       calls.push([method, params])
@@ -265,6 +368,7 @@ test('event.from forwards the original request when database reads are disabled'
     },
     { pgReadRpcFromDB: false }
   )
+  t.after(teardown)
   const transport = createTransport({})
   await transport('pool.get_all_records', ['session'])
   calls.length = 0

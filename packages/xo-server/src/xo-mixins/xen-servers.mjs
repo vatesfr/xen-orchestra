@@ -470,29 +470,38 @@ export default class XenServers {
     poolMarkingMaxAge = parseDuration(poolMarkingMaxAge)
     const pgOptions = config.getOptional(['xapiOptions', 'pg'])
     const pgUrl = pgOptions?.pgUrl
+    let pgPoolTeardown
     if (pgUrl) {
-      xapiOptions.transport = await createPgTransport(pgUrl, transports['json-rpc'], pgOptions)
+      ;[xapiOptions.transport, pgPoolTeardown] = await createPgTransport(pgUrl, transports['json-rpc'], pgOptions)
     }
-    const xapi = (this._xapis[server.id] = new Xapi({
-      allowUnauthorized: server.allowUnauthorized,
-      readOnly: server.readOnly,
 
-      ...xapiOptions,
-      httpProxy: server.httpProxy,
-      guessVhdSizeOnImport: config.get('guessVhdSizeOnImport'),
+    let xapi
+    try {
+      xapi = this._xapis[server.id] = new Xapi({
+        allowUnauthorized: server.allowUnauthorized,
+        readOnly: server.readOnly,
 
-      auth: {
-        user: server.username,
-        password: server.password,
-      },
-      // Persisted pool-member addresses so that, after an XO restart, the
-      // connection can still fail over to a surviving master even when the
-      // configured `host` is the dead one (e.g. XO is HA-restarted on the very
-      // pool whose master just died).
-      candidateHostnames: server.poolMembersAddresses,
-      url: server.host,
-      watchEvents: false,
-    }))
+        ...xapiOptions,
+        httpProxy: server.httpProxy,
+        guessVhdSizeOnImport: config.get('guessVhdSizeOnImport'),
+
+        auth: {
+          user: server.username,
+          password: server.password,
+        },
+        // Persisted pool-member addresses so that, after an XO restart, the
+        // connection can still fail over to a surviving master even when the
+        // configured `host` is the dead one (e.g. XO is HA-restarted on the very
+        // pool whose master just died).
+        candidateHostnames: server.poolMembersAddresses,
+        url: server.host,
+        watchEvents: false,
+      })
+    } catch (error) {
+      await pgPoolTeardown?.()
+      throw error
+    }
+    if (pgPoolTeardown !== undefined) xapi.once('disconnected', pgPoolTeardown)
 
     try {
       await xapi.connect()
@@ -713,6 +722,7 @@ export default class XenServers {
     } catch (error) {
       delete this._xapis[server.id]
       await xapi.disconnect()::ignoreErrors()
+      await pgPoolTeardown?.()
 
       // `_interruptOnDisconnect` rejects the pending call when the connection is
       // closed: the attempt was aborted, and the disconnection handles the status

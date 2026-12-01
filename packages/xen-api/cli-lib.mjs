@@ -93,52 +93,57 @@ export async function main(createClient) {
     })
   }
 
+  let pgPoolTeardown
   if (opts['pg-saver-url']) {
-    opts.transport = await createPgTransport(opts['pg-saver-url'], transports['json-rpc'])
+    ;[opts.transport, pgPoolTeardown] = await createPgTransport(opts['pg-saver-url'], transports['json-rpc'])
   }
-
-  const xapi = createClient({
-    url: opts._[0],
-    allowUnauthorized: opts.au,
-    auth,
-    debounce: opts.debounce != null ? +opts.debounce : null,
-    httpProxy: opts.proxy,
-    readOnly: opts.ro,
-    syncStackTraces: true,
-    transport: opts.transport || undefined,
-  })
-  await xapi.connect()
-
-  const repl = createRepl({
-    prompt: `${xapi._humanId}> `,
-  })
-
-  {
-    const ctx = repl.context
-    ctx.xapi = xapi
-
-    ctx.diff = (a, b) => console.log('%s', diff(a, b))
-    ctx.find = predicate => find(xapi.objects.all, predicate)
-    ctx.findAll = predicate => filter(xapi.objects.all, predicate)
-    ctx.L = L
-
-    Object.defineProperties(ctx, getAllBoundDescriptors(xapi))
-  }
-
-  // Make the REPL waits for promise completion.
-  repl.eval = (evaluate => (cmd, context, filename, cb) => {
-    asCallback.call(
-      fromCallback(cb => {
-        evaluate.call(repl, cmd, context, filename, cb)
-      }).then(value => (Array.isArray(value) ? Promise.all(value) : value)),
-      cb
-    )
-  })(repl.eval)
-
-  await fromEvent(repl, 'exit')
-
   try {
-    await xapi.disconnect()
-  } catch (error) {}
+    const xapi = createClient({
+      url: opts._[0],
+      allowUnauthorized: opts.au,
+      auth,
+      debounce: opts.debounce != null ? +opts.debounce : null,
+      httpProxy: opts.proxy,
+      readOnly: opts.ro,
+      syncStackTraces: true,
+      transport: opts.transport || undefined,
+    })
+    if (pgPoolTeardown !== undefined) xapi.once('disconnected', pgPoolTeardown)
+    await xapi.connect()
+
+    const repl = createRepl({
+      prompt: `${xapi._humanId}> `,
+    })
+
+    {
+      const ctx = repl.context
+      ctx.xapi = xapi
+
+      ctx.diff = (a, b) => console.log('%s', diff(a, b))
+      ctx.find = predicate => find(xapi.objects.all, predicate)
+      ctx.findAll = predicate => filter(xapi.objects.all, predicate)
+      ctx.L = L
+
+      Object.defineProperties(ctx, getAllBoundDescriptors(xapi))
+    }
+
+    // Make the REPL waits for promise completion.
+    repl.eval = (evaluate => (cmd, context, filename, cb) => {
+      asCallback.call(
+        fromCallback(cb => {
+          evaluate.call(repl, cmd, context, filename, cb)
+        }).then(value => (Array.isArray(value) ? Promise.all(value) : value)),
+        cb
+      )
+    })(repl.eval)
+
+    await fromEvent(repl, 'exit')
+
+    try {
+      await xapi.disconnect()
+    } catch (error) {}
+  } finally {
+    await pgPoolTeardown?.()
+  }
 }
 /* eslint-enable no-console */
