@@ -749,7 +749,6 @@
   "more-actions": "その他の操作",
   "more-information": "詳細情報",
   "mtu": "MTU",
-  "mtu-default-value-message": "デフォルトは 1500",
   "multi-creation": "複数作成",
   "multi-pathing": "マルチパス",
   "n-bonded-networks": "ボンドネットワーク 1 個 | ボンドネットワーク {n} 個",

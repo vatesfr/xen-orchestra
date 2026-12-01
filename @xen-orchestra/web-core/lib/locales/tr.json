@@ -697,7 +697,6 @@
   "mode": "Mod",
   "more-actions": "Diğer işlemler",
   "mtu": "MTU",
-  "mtu-default-value-message": "Varsayılan olarak 1500",
   "multi-creation": "Çoklu oluşturma",
   "multi-pathing": "Çoklu yol",
   "n-bonded-networks": "1 bağlı ağ | {n} bağlı ağ",

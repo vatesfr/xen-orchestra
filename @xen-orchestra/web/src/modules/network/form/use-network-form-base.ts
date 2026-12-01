@@ -3,13 +3,17 @@ import { type FrontXoPool, useXoPoolCollection } from '@/modules/pool/remote-res
 import { useFormSelect } from '@core/packages/form-select'
 import {
   type FormValidationConfig,
+  integer,
   mergeValidationConfigs,
+  outOfRange,
   required,
   withMessage,
 } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
 import { type MaybeRefOrGetter, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+const MTU_RANGE = { min: 1280, max: 9000 }
 
 export type NetworkNbdMode = 'none' | 'nbd' | 'insecure-nbd'
 
@@ -43,6 +47,18 @@ export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string
         pool: { required: withMessage(required, () => t('pool-required')) },
         name: { required: withMessage(required, () => t('name-required')) },
       }),
+      onBlur: () => ({
+        mtu: { integer },
+      }),
+    },
+    warnings: {
+      onBlur: () => ({
+        mtu: {
+          outOfRange: withMessage(outOfRange(MTU_RANGE.min, MTU_RANGE.max), () =>
+            t('network-create:warning:mtu-out-of-range', MTU_RANGE)
+          ),
+        },
+      }),
     },
   }
 
@@ -66,9 +82,13 @@ export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string
 
   const selectedPool = useGetPoolById(() => formData.pool)
 
-  function buildBasePayload(): BaseNetworkPayload {
+  function buildBasePayload(): BaseNetworkPayload | undefined {
+    if (formData.pool === undefined) {
+      return undefined
+    }
+
     return {
-      poolId: formData.pool!,
+      poolId: formData.pool,
       name: formData.name,
       ...(formData.description !== '' && { description: formData.description }),
       ...(typeof formData.mtu === 'number' && { mtu: formData.mtu }),
@@ -86,7 +106,7 @@ export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string
     poolSelectBindings: useSelect(poolSelectId, 'pool', () => ({ label: t('pool') })),
     nameInputBindings: useField('name', () => ({ label: t('name'), required: true })),
     descriptionInputBindings: useField('description', () => ({ label: t('description') })),
-    mtuInputBindings: useField('mtu', () => ({ label: t('mtu'), info: t('mtu-default-value-message') })),
+    mtuInputBindings: useField('mtu', () => ({ label: t('mtu'), info: t('mtu-management-network-info') })),
     nbdRadioBindings: useField('nbd'),
   }
 }
