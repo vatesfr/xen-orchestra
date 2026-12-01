@@ -1,6 +1,6 @@
 import type { XapiXoRecord } from '@vates/types'
 import type { SupportedResource } from '@xen-orchestra/acl'
-import type { XoListenerType } from '../events/event.type.mjs'
+import type { NonXapiListenerType, XoListenerType } from '../events/event.type.mjs'
 
 export const XAPI_TYPE_BY_RBAC_RESOURCE: Partial<Record<SupportedResource, XapiXoRecord['type']>> = {
   message: 'message',
@@ -29,8 +29,7 @@ export const XAPI_TYPE_BY_RBAC_RESOURCE: Partial<Record<SupportedResource, XapiX
 }
 
 // non-XAPI resources are listed explicitly instead of assuming they have the name of their listener type
-const LISTENER_TYPE_BY_RBAC_RESOURCE: Partial<Record<SupportedResource, XoListenerType>> = {
-  ...XAPI_TYPE_BY_RBAC_RESOURCE,
+const NON_XAPI_LISTENER_TYPE_BY_RBAC_RESOURCE = {
   'acl-privilege': 'acl-privilege',
   'acl-role': 'acl-role',
   alarm: 'alarm',
@@ -45,6 +44,11 @@ const LISTENER_TYPE_BY_RBAC_RESOURCE: Partial<Record<SupportedResource, XoListen
   server: 'server',
   task: 'task',
   user: 'user',
+} satisfies Record<Exclude<NonXapiListenerType, 'authentication_token'>, SupportedResource>
+
+const LISTENER_TYPE_BY_RBAC_RESOURCE: Partial<Record<SupportedResource, XoListenerType>> = {
+  ...XAPI_TYPE_BY_RBAC_RESOURCE,
+  ...NON_XAPI_LISTENER_TYPE_BY_RBAC_RESOURCE,
 }
 
 const RBAC_RESOURCE_BY_LISTENER_TYPE = Object.fromEntries(
