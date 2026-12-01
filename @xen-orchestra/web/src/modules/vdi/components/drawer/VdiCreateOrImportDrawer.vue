@@ -15,7 +15,7 @@
 
 <script lang="ts" setup>
 import VdiCreateOrImportForm from '@/modules/vdi/components/form/VdiCreateOrImportForm.vue'
-import type { NewVdiPayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
+import type { VdiCreateOrImportPayload } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
@@ -28,7 +28,7 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
-  confirm: [payload: NewVdiPayload]
+  confirm: [result: VdiCreateOrImportPayload]
   cancel: []
 }>()
 

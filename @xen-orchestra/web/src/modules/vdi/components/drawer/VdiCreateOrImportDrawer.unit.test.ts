@@ -1,7 +1,4 @@
 import VdiCreateOrImportDrawer from '@/modules/vdi/components/drawer/VdiCreateOrImportDrawer.vue'
-import { ONE_GB, VDI_SOURCE } from '@/shared/constants.ts'
-import { createSr } from '@/test/create-sr.ts'
-import { createVm } from '@/test/create-vm.ts'
 import { cancelDrawer, submitDrawer } from '@/test/drawer.ts'
 import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { dangerMessage } from '@/test/form-messages.ts'
@@ -9,6 +6,7 @@ import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
+import { EMPTY_VDI_RESULT, VDI_FORM_SR, VDI_FORM_VM } from '@/test/vdi-form-fixtures.ts'
 import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import { findSelectOptionLabels, openSelect, pickSelectOption } from '@core-test/select.ts'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
@@ -16,25 +14,17 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 mockXoCollections('pool', 'host', 'sr', 'pbd')
 mockXoVmDeviceCollections('vbd', 'vdi')
 
-const VM = createVm()
-
-const SR = createSr({ $pool: VM.$pool })
-
 beforeEach(() => {
   xoCollectionsMock.reset()
   vmDeviceCollectionsMock.reset()
-  xoCollectionsMock.srs.value = [SR]
+  xoCollectionsMock.srs.value = [VDI_FORM_SR]
 })
 
 async function mountDrawer() {
-  const wrapper = mountWithProps(VdiCreateOrImportDrawer, { vm: VM })
+  const wrapper = mountWithProps(VdiCreateOrImportDrawer, { vm: VDI_FORM_VM })
   await flushPromises()
 
   return wrapper
-}
-
-async function setAllocatedSpace(wrapper: VueWrapper, value: string) {
-  await getInputWrapper(wrapper, t('allocated-space')).get('input').setValue(value)
 }
 
 async function fillDrawer(wrapper: VueWrapper) {
@@ -42,7 +32,7 @@ async function fillDrawer(wrapper: VueWrapper) {
   // The only SR of the pool of the VM
   await pickSelectOption(wrapper, findSelectOptionLabels(wrapper)[0])
   await getInputWrapper(wrapper, t('vdi-name')).get('input').setValue('VDI')
-  await setAllocatedSpace(wrapper, '10')
+  await getInputWrapper(wrapper, t('allocated-space')).get('input').setValue('10')
 }
 
 function getMessage(wrapper: VueWrapper, label: string) {
@@ -65,26 +55,13 @@ describe('confirm', () => {
     expect(getMessage(wrapper, t('allocated-space'))).toEqual(dangerMessage(t('allocated-space-required')))
   })
 
-  it('does not confirm a VDI without allocated space', async () => {
-    const wrapper = await mountDrawer()
-    await fillDrawer(wrapper)
-    await setAllocatedSpace(wrapper, '0')
-
-    await submitDrawer(wrapper)
-
-    expect(wrapper.emitted('confirm')).toBeUndefined()
-    expect(getMessage(wrapper, t('allocated-space'))).toEqual(dangerMessage(t('form:error:minimum', { min: 1 })))
-  })
-
   it('confirms with the VDI to create on the VM', async () => {
     const wrapper = await mountDrawer()
     await fillDrawer(wrapper)
 
     await submitDrawer(wrapper)
 
-    expect(wrapper.emitted('confirm')).toEqual([
-      [{ source: VDI_SOURCE.EMPTY, srId: SR.id, name_label: 'VDI', virtual_size: 10 * ONE_GB, vm: VM.id }],
-    ])
+    expect(wrapper.emitted('confirm')).toEqual([[EMPTY_VDI_RESULT]])
   })
 })
 

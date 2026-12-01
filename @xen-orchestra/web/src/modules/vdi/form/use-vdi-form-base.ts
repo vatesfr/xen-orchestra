@@ -27,6 +27,14 @@ export type BaseVdiFormData = {
   sr: FrontXoSr['id'] | undefined
 }
 
+// What every source of a new VDI puts in its payload
+export type VdiSharedPayload = {
+  srId: FrontXoSr['id']
+  name_label: string
+  name_description?: string
+  vm: FrontXoVm['id']
+}
+
 export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknown>>(
   rawVm: MaybeRefOrGetter<FrontXoVm>,
   formData: T,

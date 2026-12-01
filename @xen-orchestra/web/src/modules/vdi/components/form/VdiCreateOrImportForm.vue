@@ -22,21 +22,21 @@
             </VtsOption>
           </template>
         </VdiFormSelect>
-        <NewVdiAllocatedSpaceInput v-bind="allocatedSpaceBindings" />
+        <NewVdiAllocatedSpaceInput v-bind="sourceForms.empty.allocatedSpaceBindings.value" />
       </div>
     </div>
 
     <div class="new-form">
       <UiTitle>{{ t('options') }}</UiTitle>
-      <UiCheckbox v-model="readOnly" accent="brand">
+      <UiCheckbox v-model="sourceForms.empty.readOnly.value" accent="brand">
         {{ t('read-only') }}
       </UiCheckbox>
       <div>
         <UiCheckbox
-          v-model="bootable"
+          v-model="sourceForms.empty.bootable.value"
           accent="brand"
-          :disabled="!isPv"
-          :disabled-reason="!isPv ? t('pv-vms-only') : undefined"
+          :disabled="!sourceForms.empty.isPv.value"
+          :disabled-reason="!sourceForms.empty.isPv.value ? t('pv-vms-only') : undefined"
         >
           {{ t('bootable') }}
         </UiCheckbox>
@@ -50,7 +50,7 @@ import VdiFormTextInput from '@/modules/vdi/components/form/inputs/VdiFormTextIn
 import NewVdiAllocatedSpaceInput from '@/modules/vdi/components/form/new/NewVdiAllocatedSpaceInput.vue'
 import VdiFormSelect from '@/modules/vdi/components/form/shared/VdiFormSelect.vue'
 import VdiSourceSelector from '@/modules/vdi/components/form/VdiSourceSelector.vue'
-import { useNewVdiForm } from '@/modules/vdi/form/new/use-new-vdi-form.ts'
+import { useVdiCreateOrImportForm } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import FormTextarea from '@/shared/components/form/FormTextarea.vue'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
@@ -66,17 +66,8 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const {
-  source,
-  srSelectBindings,
-  nameInputBindings,
-  descriptionInputBindings,
-  allocatedSpaceBindings,
-  readOnly,
-  bootable,
-  isPv,
-  validateAndBuildPayload,
-} = useNewVdiForm(() => vm)
+const { source, srSelectBindings, nameInputBindings, descriptionInputBindings, sourceForms, validateAndBuildPayload } =
+  useVdiCreateOrImportForm(() => vm)
 
 defineExpose({
   validate: validateAndBuildPayload,
