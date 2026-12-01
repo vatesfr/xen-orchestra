@@ -36,18 +36,14 @@ export function useNetworkFormBase<T extends BaseNetworkFormData>(formData: T, e
         mtu: { integer },
       }),
     },
-    warnings: {
-      onBlur: () => ({
-        mtu: {
-          outOfRange: withMessage(outOfRange(MTU_RANGE.min, MTU_RANGE.max), () =>
-            t('network-create:warning:mtu-out-of-range', MTU_RANGE)
-          ),
-        },
-      }),
-    },
   }
 
-  const { useField, useSelect, validate } = useValidatedForm(formData, mergeValidationConfigs(baseConfig, extraConfig))
+  const { useField, useSelect, validate, hasErrors, hasWarnings } = useValidatedForm(
+    formData,
+    mergeValidationConfigs(baseConfig, extraConfig)
+  )
+
+  const hasWarningsOnly = computed(() => hasWarnings.value && !hasErrors.value)
 
   const { pool } = usePoolStore().subscribe()
   const poolInputBindings = computed(() => ({
@@ -80,6 +76,7 @@ export function useNetworkFormBase<T extends BaseNetworkFormData>(formData: T, e
   }
 
   return {
+    hasWarningsOnly,
     buildBasePayload,
     poolInputBindings,
     useField,
@@ -90,4 +87,13 @@ export function useNetworkFormBase<T extends BaseNetworkFormData>(formData: T, e
     mtuInputBindings: useField('mtu', () => ({ label: t('mtu'), info: t('mtu-management-network-info') })),
     nbdRadioBindings: useField('nbd'),
   }
+}
+
+// Only for networks backed by physical interfaces, whose MTU they must support
+export function useMtuOutOfRangeWarning() {
+  const { t } = useI18n()
+
+  return withMessage(outOfRange(MTU_RANGE.min, MTU_RANGE.max), () =>
+    t('network-create:warning:mtu-out-of-range', MTU_RANGE)
+  )
 }

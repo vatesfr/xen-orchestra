@@ -93,6 +93,13 @@ Both overloads return a `ComputedRef` merging `{ id }`, `FieldMetadata`, and any
 | `reset`      | `() => void`                   | Resets all dirty flags and clears all messages                                   |
 | `handleBlur` | `(field: keyof TData) => void` | Marks a field dirty in the `onBlur` rule groups (called automatically by fields) |
 
+#### Form state
+
+| Property      | Type                   | Description                                                                                      |
+| ------------- | ---------------------- | ------------------------------------------------------------------------------------------------ |
+| `hasErrors`   | `ComputedRef<boolean>` | `true` when at least one error message is displayed                                              |
+| `hasWarnings` | `ComputedRef<boolean>` | `true` when at least one warning message is displayed (e.g. to turn a confirm button to warning) |
+
 ### Example: form with text inputs and a managed select
 
 ```typescript
