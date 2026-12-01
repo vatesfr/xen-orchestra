@@ -99,6 +99,42 @@ The merge is performed on the files stored on the BR: the hosts are not involved
 
 In the Backup view, create a new VM backup job and enable the **Delta Backup** mode: this is the incremental mode (the XO 5 interface still uses the historical Delta Backup name for this toggle). Everything else (VM selection, schedules, retention, choice of backup repository) works like a normal backup job.
 
+## Backup format: block-based or VHD file {#backup-format}
+
+The disks of an incremental backup can be stored in two formats on the backup repository (BR). The format is a setting of the **BR**, not of the backup job: in XO 6 it is the **Incremental backup format** field of the BR form, in XO 5 the **Store backup as multiple data blocks instead of a whole VHD file** option of the remote.
+
+| | Block-based | VHD file |
+| --- | --- | --- |
+| How a disk is stored | A directory of small data blocks (2 MiB each), plus the disk metadata | One `.vhd` file per disk and per backup |
+| Maximum disk size | No 2 TiB limit | **2 TiB** |
+| Merge of old deltas | Fast: blocks are moved, not copied | Slower: data is copied into the parent file |
+| Encryption | Supported | Not supported |
+| S3 and Azure BRs | Required (the only available format) | Not available |
+| Number of files | 500 to 1,000 files per GiB of backed up data | A few files per backup |
+
+**Use block-based** in most cases, and always if:
+
+- a disk is larger than 2 TiB,
+- you want to [encrypt the BR](../backup-features-and-settings.md#backup-encryption),
+- the BR is an S3 or Azure object storage (the format is forced).
+
+**Use VHD file** only if every disk is smaller than 2 TiB and the storage behind the BR handles a very large number of files poorly.
+
+### Requirements for block-based BRs
+
+On file system BRs (NFS, SMB, local), the storage must:
+
+- handle a large number of files: 500 to 1,000 files per GiB of backed up data, so millions of files for a few TiB of backups. Check the inode limits of the file system and the file count limits of your NAS.
+- support parallel access: up to 16 write processes per backup.
+
+:::warning
+The format can't be changed once the BR is created. To switch format, create a new BR and point your jobs to it: the next run is a full backup.
+:::
+
+:::note
+This setting only applies to incremental backups. [Full backups](./full_backups.md) are always stored as XVA files.
+:::
+
 ## Snapshots
 
 Incremental backups rely on a reference snapshot kept on the VM. Unlike other job types, which delete their snapshot once the export is done, an incremental job always keeps the latest snapshot of every VM in the job and uses it as the reference for the next delta. Do not delete these snapshots!
@@ -221,5 +257,5 @@ Sometimes, you might notice that incremental backups are surprisingly large, alm
 - Ensure your VM has enough memory to prevent excessive paging.
 - Create a separated disk with `[NOBAK]` in its name to handle temporary files. This disk won't be transferred.
   To know more on excluding disks from backup jobs, check out the [Exclude disks](../backup-features-and-settings.md#exclude-disks) section.
-- For disks larger than **2 TB**, store backups on a backup repository in **block mode**.
+- For disks larger than **2 TiB**, store backups on a [block-based backup repository](#backup-format).
 - For **qcow2** disks, [enable NBD](#nbd-enabled-backups): without it, each incremental run falls back to a full backup.
