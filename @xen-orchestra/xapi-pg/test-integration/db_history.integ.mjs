@@ -1,6 +1,6 @@
 import * as assert from 'node:assert'
 import { after, afterEach, before, beforeEach, suite, test } from 'node:test'
-import { Client as DBClient, escapeIdentifier } from 'pg'
+import { escapeIdentifier } from 'pg'
 import {
   createEventModels,
   eventsFrom,
@@ -8,30 +8,17 @@ import {
   recordEventsForClass,
   ReferenceStore,
 } from '../src/db_history.mjs'
-import { closeServer, createServer } from './database.mjs'
+import { setupDatabase } from './database.mjs'
 
 suite('db_history tests', async function () {
+  const database = setupDatabase({ after, afterEach, before, beforeEach })
   const random_slug = (Math.random() + 1).toString(36).substring(2)
   const schema_prefix = 'test_history_' + random_slug
   const EVENT_SCHEMA = schema_prefix + '_events'
   let dbClient = null
-  let server
-  let socketPath
-  before(async () => {
-    ;({ server, socketPath } = await createServer())
-  })
-  after(async () => {
-    await closeServer(server)
-  })
   beforeEach(async function () {
-    dbClient = new DBClient({ connectionString: socketPath })
-    await dbClient.connect()
+    dbClient = database.dbClient
     await dbClient.query(`CREATE SCHEMA ${escapeIdentifier(EVENT_SCHEMA)}`)
-  })
-
-  afterEach(async function () {
-    await dbClient.query(`DROP SCHEMA ${escapeIdentifier(EVENT_SCHEMA)} CASCADE`)
-    await dbClient.end()
   })
 
   test('createEventModels creates the required models', async function () {

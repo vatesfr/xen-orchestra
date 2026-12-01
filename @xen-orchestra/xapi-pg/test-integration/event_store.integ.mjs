@@ -1,12 +1,13 @@
 import * as assert from 'node:assert'
 import { after, afterEach, before, beforeEach, suite, test } from 'node:test'
-import { Client as DBClient, escapeIdentifier } from 'pg'
+import { escapeIdentifier } from 'pg'
 import { convertClassesToTables, createViewsDDL, createViewNames } from '../src/db.mjs'
 import { createEventModels } from '../src/db_history.mjs'
 import { EventStore } from '../src/event_store.mjs'
-import { closeServer, createServer } from './database.mjs'
+import { setupDatabase } from './database.mjs'
 
 suite('EventStore tests', function () {
+  const database = setupDatabase({ after, afterEach, before, beforeEach })
   const random_slug = (Math.random() + 1).toString(36).substring(2)
   const schema_prefix = 'test_es_' + random_slug
   const TABLE_SCHEMA = schema_prefix + '_xapi'
@@ -21,17 +22,8 @@ suite('EventStore tests', function () {
   const ingest = (token, events, counts, session) =>
     eventStore.ingestEvents(dbClient, { token, events, valid_ref_counts: counts }, session)
 
-  let server
-  let socketPath
-  before(async () => {
-    ;({ server, socketPath } = await createServer())
-  })
-  after(async () => {
-    await closeServer(server)
-  })
   beforeEach(async function () {
-    dbClient = new DBClient({ connectionString: socketPath })
-    await dbClient.connect()
+    dbClient = database.dbClient
     await dbClient.query(`CREATE SCHEMA ${escapeIdentifier(TABLE_SCHEMA)}`)
     await dbClient.query(`CREATE SCHEMA ${escapeIdentifier(EVENT_SCHEMA)}`)
     await dbClient.query(`CREATE SCHEMA ${escapeIdentifier(VIEW_SCHEMA)}`)
@@ -90,13 +82,6 @@ suite('EventStore tests', function () {
       'pool_ref_1',
       viewNames
     )
-  })
-
-  afterEach(async () => {
-    await dbClient.query(`DROP SCHEMA ${escapeIdentifier(TABLE_SCHEMA)} CASCADE`)
-    await dbClient.query(`DROP SCHEMA ${escapeIdentifier(EVENT_SCHEMA)} CASCADE`)
-    await dbClient.query(`DROP SCHEMA ${escapeIdentifier(VIEW_SCHEMA)} CASCADE`)
-    await dbClient.end()
   })
 
   test('ingestEvents can add a new record', async function () {

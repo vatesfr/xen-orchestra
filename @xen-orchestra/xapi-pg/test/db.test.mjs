@@ -163,31 +163,24 @@ suite('simple tests', function () {
     })
   })
 
-  test('xapi2DbRefField can transform a Set ref field', function () {
-    const { source: xdClazz, target: xdCls } = createClassesWithUuid()
+  for (const [name, type] of [
+    ['Set', 'cls ref set'],
+    ['Map key', '(cls ref -> int) map'],
+    ['Map value', '(int -> cls ref) map'],
+  ]) {
+    test(`xapi2DbRefField can transform a ${name} ref field`, function () {
+      const { source: xdClazz, target: xdCls } = createClassesWithUuid()
 
-    const actual2 = xapi2DbRefField(xdClazz, 'field', 'cls ref set', 'desc', { cls: xdCls })
-    assert.partialDeepStrictEqual(actual2, {
-      name: 'field',
-      type: 'cls ref set',
-      isRef: true,
-      isSeparateTable: true,
-      sequelizeDef: null,
+      const actual2 = xapi2DbRefField(xdClazz, 'field', type, 'desc', { cls: xdCls })
+      assert.partialDeepStrictEqual(actual2, {
+        name: 'field',
+        type,
+        isRef: true,
+        isSeparateTable: true,
+        sequelizeDef: null,
+      })
     })
-  })
-
-  test('xapi2DbRefField can transform Map key ref field', function () {
-    const { source: xdClazz, target: xdCls } = createClassesWithUuid()
-
-    const actual2 = xapi2DbRefField(xdClazz, 'field', '(cls ref -> int) map', 'desc', { cls: xdCls })
-    assert.partialDeepStrictEqual(actual2, {
-      name: 'field',
-      type: '(cls ref -> int) map',
-      isRef: true,
-      isSeparateTable: true, //   tableName: 'clz_field',
-      sequelizeDef: null,
-    })
-  })
+  }
 
   test('xapi2DbRefField rejects Map key and value ref field', function () {
     const clazz = createClass('clz')
@@ -219,19 +212,6 @@ suite('simple tests', function () {
         key: 'converted:ref',
       }
     )
-  })
-
-  test('xapi2DbRefField can transform Map value ref field', function () {
-    const { source: xdClazz, target: xdCls } = createClassesWithUuid()
-
-    const actual2 = xapi2DbRefField(xdClazz, 'field', '(int -> cls ref) map', 'desc', { cls: xdCls })
-    assert.partialDeepStrictEqual(actual2, {
-      name: 'field',
-      type: '(int -> cls ref) map',
-      isRef: true,
-      isSeparateTable: true, // throughModel: {name:'clz_field'},
-      sequelizeDef: null,
-    })
   })
 
   test('rows2Columns transforms rows to columns', function () {

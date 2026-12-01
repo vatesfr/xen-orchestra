@@ -189,6 +189,30 @@ suite('executeSerialized PGlite integration tests', function () {
     return { doctorsTable, preparedTransaction }
   }
 
+  function createTrackedClient() {
+    const serializationErrors = []
+    let rollbackCount = 0
+    const client = {
+      query: async (sql, ...args) => {
+        if (sql === 'ROLLBACK') rollbackCount++
+        try {
+          return await dbClient.query(sql, ...args)
+        } catch (error) {
+          if (error.code === '40001') serializationErrors.push({ sql, code: error.code })
+          throw error
+        }
+      },
+    }
+
+    return {
+      client,
+      serializationErrors,
+      get rollbackCount() {
+        return rollbackCount
+      },
+    }
+  }
+
   test('returns the callback result after committing its writes', async function () {
     await createRecordsTable()
     let callbackCount = 0
@@ -208,24 +232,11 @@ suite('executeSerialized PGlite integration tests', function () {
 
   test('retries a natural SSI serialization failure and commits the retried writes', async function () {
     const { doctorsTable, preparedTransaction } = await createPreparedSsiConflict()
-
-    const serializationErrors = []
-    let rollbackCount = 0
-    const serializedClient = {
-      query: async (sql, ...args) => {
-        if (sql === 'ROLLBACK') rollbackCount++
-        try {
-          return await dbClient.query(sql, ...args)
-        } catch (error) {
-          if (error.code === '40001') serializationErrors.push({ sql, code: error.code })
-          throw error
-        }
-      },
-    }
+    const trackedClient = createTrackedClient()
 
     let callbackCount = 0
     const result = await executeSerialized(
-      serializedClient,
+      trackedClient.client,
       async client => {
         callbackCount++
         // this read set intersects with the previous transaction
@@ -251,8 +262,8 @@ suite('executeSerialized PGlite integration tests', function () {
 
     assert.strictEqual(result, 'committed after retry')
     assert.strictEqual(callbackCount, 2)
-    assert.strictEqual(rollbackCount, 1)
-    assert.deepStrictEqual(serializationErrors, [
+    assert.strictEqual(trackedClient.rollbackCount, 1)
+    assert.deepStrictEqual(trackedClient.serializationErrors, [
       { sql: `UPDATE ${doctorsTable} SET on_call = false WHERE id = 2`, code: '40001' },
     ])
     assert.strictEqual((await dbClient.query('SELECT gid FROM pg_prepared_xacts;')).rows.length, 0)
@@ -267,22 +278,10 @@ suite('executeSerialized PGlite integration tests', function () {
     const { doctorsTable } = await createPreparedSsiConflict()
 
     let callbackCount = 0
-    const serializationErrors = []
-    let rollbackCount = 0
-    const serializedClient = {
-      query: async (sql, ...args) => {
-        if (sql === 'ROLLBACK') rollbackCount++
-        try {
-          return await dbClient.query(sql, ...args)
-        } catch (error) {
-          if (error.code === '40001') serializationErrors.push({ sql, code: error.code })
-          throw error
-        }
-      },
-    }
+    const trackedClient = createTrackedClient()
 
     await assert.rejects(
-      executeSerialized(serializedClient, async client => {
+      executeSerialized(trackedClient.client, async client => {
         callbackCount++
         await client.query(`SELECT count(*) FROM ${doctorsTable} WHERE on_call`)
         await client.query(`INSERT INTO ${recordsTable} VALUES (1, 'must roll back')`)
@@ -296,9 +295,9 @@ suite('executeSerialized PGlite integration tests', function () {
     )
 
     assert.strictEqual(callbackCount, 4)
-    assert.strictEqual(rollbackCount, 4)
+    assert.strictEqual(trackedClient.rollbackCount, 4)
     assert.deepStrictEqual(
-      serializationErrors,
+      trackedClient.serializationErrors,
       Array.from({ length: 4 }, () => ({
         sql: `UPDATE ${doctorsTable} SET on_call = false WHERE id = 2`,
         code: '40001',
