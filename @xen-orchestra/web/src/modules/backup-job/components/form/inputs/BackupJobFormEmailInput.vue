@@ -28,6 +28,7 @@ import UiChip from '@core/components/ui/chip/UiChip.vue'
 import UiInput from '@core/components/ui/input/UiInput.vue'
 import { email as emailRule } from '@core/packages/form-validation'
 import { useMapper } from '@core/packages/mapper'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -55,9 +56,7 @@ const errorLabel = useMapper<EmailErrorType, string>(
   'empty'
 )
 
-const errorMessage = computed(() =>
-  errorType.value === undefined ? undefined : { content: errorLabel.value, accent: 'danger' as const }
-)
+const errorMessage = computed(() => (errorType.value === undefined ? undefined : toDangerMessage(errorLabel.value)))
 
 function addEmail() {
   const value = email.value.trim()
