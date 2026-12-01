@@ -29,4 +29,8 @@
 
 <!--packages-start-->
 
+- @xen-orchestra/xapi-pg major
+- xen-api minor
+- xo-server minor
+
 <!--packages-end-->
