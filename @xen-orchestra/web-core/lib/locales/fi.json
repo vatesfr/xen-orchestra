@@ -315,7 +315,6 @@
   "cpu-weight": "CPU-painoarvo",
   "cpus": "CPU:t",
   "crash-dump-storage-repository": "Kaatumisvedosten tallennusvarasto",
-  "create-new-vdi": "Luo uusi VDI",
   "created-by": "Luonut",
   "created-on": "Luotu",
   "creating-new-network": "Luodaan uutta verkkoa",

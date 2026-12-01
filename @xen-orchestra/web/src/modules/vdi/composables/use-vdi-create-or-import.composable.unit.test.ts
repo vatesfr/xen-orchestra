@@ -1,12 +1,20 @@
 import VdiCreateOrImportDrawer from '@/modules/vdi/components/drawer/VdiCreateOrImportDrawer.vue'
 import { useVdiCreateOrImport } from '@/modules/vdi/composables/use-vdi-create-or-import.composable.ts'
 import type { VdiCreateOrImportPayload } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
-import { type NewVdiPayload, useXoVdiCreateJob } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
+import { useXoVdiCreateJob } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
+import { useXoVdiImportJob } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
+import { createDetachedJobRun } from '@/test/detached-selection-job.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
-import { EMPTY_VDI_PAYLOAD, EMPTY_VDI_RESULT, VDI_FORM_VM } from '@/test/vdi-form-fixtures.ts'
+import {
+  EMPTY_VDI_PAYLOAD,
+  EMPTY_VDI_RESULT,
+  IMPORT_VDI_PAYLOAD,
+  IMPORT_VDI_RESULT,
+  VDI_FORM_VM,
+} from '@/test/vdi-form-fixtures.ts'
 import type { Component, Ref } from 'vue'
 
 type OverlayOptions = {
@@ -18,12 +26,16 @@ type OverlayOptions = {
 }
 
 const createJob = createJobStub(useXoVdiCreateJob)
-const { run } = createJob
+
+const createRun = createDetachedJobRun(createJob.run)
+
+const importJob = createJobStub(useXoVdiImportJob)
 
 mockOverlay()
 
 beforeEach(() => {
   createJob.reset()
+  importJob.reset()
   overlayMock.reset()
 
   silenceConsoleError()
@@ -33,8 +45,9 @@ function mountNewVdi() {
   return mountComposable(() => useVdiCreateOrImport(VDI_FORM_VM)).wrapper.vm
 }
 
-function getJobPayload() {
-  return (createJob.use.mock.calls[0] as [Ref<NewVdiPayload | undefined>])[0]
+// The payload the job was given when the composable used it, read when the job runs
+function getJobPayload(job: typeof createJob | typeof importJob) {
+  return (job.use.mock.calls[0] as [Ref<unknown>])[0]
 }
 
 function getOverlay() {
@@ -54,7 +67,15 @@ describe('openNewVdiDrawer', () => {
     mountNewVdi().openNewVdiDrawer()
 
     expect((await getOverlay().component()).default).toBe(VdiCreateOrImportDrawer)
-    expect(getOverlay().open.mock.lastCall?.[0].props).toEqual({ vm: VDI_FORM_VM })
+    expect(getOverlay().open.mock.lastCall?.[0].props).toEqual({ vm: VDI_FORM_VM, isImportRunning: false })
+  })
+
+  it('tells the drawer that an import runs', () => {
+    importJob.setState({ isRunning: true })
+
+    mountNewVdi().openNewVdiDrawer()
+
+    expect(getOverlay().open.mock.lastCall?.[0].props).toMatchObject({ isImportRunning: true })
   })
 })
 
@@ -62,7 +83,7 @@ describe('onConfirm', () => {
   it('has no payload before the drawer is confirmed', () => {
     mountNewVdi()
 
-    expect(getJobPayload().value).toBeUndefined()
+    expect([getJobPayload(createJob).value, getJobPayload(importJob).value]).toEqual([undefined, undefined])
   })
 
   it('closes the drawer when it is cancelled', () => {
@@ -71,27 +92,38 @@ describe('onConfirm', () => {
     expect(getOverlay().events.onCancel).toBe(true)
   })
 
-  it('runs the job in the background with the confirmed payload, and closes the drawer', () => {
-    run.mockImplementation(() => {
-      expect(getJobPayload().value).toEqual(EMPTY_VDI_PAYLOAD)
+  it.each([
+    ['creates the empty VDI', EMPTY_VDI_RESULT, createJob, EMPTY_VDI_PAYLOAD, importJob],
+    ['imports the file', IMPORT_VDI_RESULT, importJob, IMPORT_VDI_PAYLOAD, createJob],
+  ])('%s in the background with the confirmed payload, and closes the drawer', (_, result, job, payload, otherJob) => {
+    job.run.mockImplementation(() => {
+      expect(getJobPayload(job).value).toEqual(payload)
     })
     mountNewVdi().openNewVdiDrawer()
 
-    const response = getOverlay().events.onConfirm(EMPTY_VDI_RESULT)
+    const response = getOverlay().events.onConfirm(result)
 
-    expect(run).toHaveBeenCalledExactlyOnceWith({ detached: true, onSuccess: expect.any(Function) })
+    expect(job.run).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ detached: true }))
+    expect(otherJob.run).not.toHaveBeenCalled()
     expect(response).toBeUndefined()
   })
 
-  it('logs the failure when the creation is rejected', () => {
+  const CREATION_ERROR = new Error('Creation failed')
+
+  it.each([
+    [
+      'logs the failure when the creation is rejected',
+      { status: 'rejected', reason: CREATION_ERROR },
+      [['Failed to create VDI', CREATION_ERROR]],
+    ],
+    ['logs nothing when the VDI is created', { status: 'fulfilled', value: 'vdi-1' }, []],
+  ])('%s', (_, settledResult, expectedLogs) => {
     const consoleError = silenceConsoleError()
-    run.mockImplementation(({ onSuccess }: { onSuccess: (results: PromiseSettledResult<unknown>[]) => void }) => {
-      onSuccess([{ status: 'rejected', reason: new Error('Creation failed') }])
-    })
+    createRun.mockSuccess([settledResult as PromiseSettledResult<unknown>])
     mountNewVdi().openNewVdiDrawer()
 
     getOverlay().events.onConfirm(EMPTY_VDI_RESULT)
 
-    expect(consoleError).toHaveBeenCalledWith('Failed to create VDI', new Error('Creation failed'))
+    expect(consoleError.mock.calls).toEqual(expectedLogs)
   })
 })

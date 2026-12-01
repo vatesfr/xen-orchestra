@@ -4,8 +4,12 @@ import {
 } from '@/modules/vdi/form/import/use-import-vdi-file-form.ts'
 import { dangerMessage } from '@/test/form-messages.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
-import { IMPORT_VDI_PAYLOAD, VDI_FORM_FILE, VDI_SHARED_PAYLOAD } from '@/test/vdi-form-fixtures.ts'
-import { createFile } from '@core-test/create-file.ts'
+import {
+  IMPORT_VDI_PAYLOAD,
+  VDI_FORM_FILE,
+  VDI_FORM_REPLACED_FILE,
+  VDI_SHARED_PAYLOAD,
+} from '@/test/vdi-form-fixtures.ts'
 import { ref } from 'vue'
 
 function mountFileForm(name = '') {
@@ -62,7 +66,7 @@ describe('validate', () => {
 describe('file', () => {
   it('is the last picked file', () => {
     const { form } = mountFileForm()
-    form.selectFile(createFile('first.raw'))
+    form.selectFile(VDI_FORM_REPLACED_FILE)
 
     form.selectFile(VDI_FORM_FILE)
 

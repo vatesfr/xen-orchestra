@@ -14,6 +14,9 @@ export const VDI_FORM_SR = createSr({ $pool: VDI_FORM_VM.$pool })
 
 export const VDI_FORM_FILE = createFile('my-disk.raw')
 
+// A file picked before the one above, which replaces it
+export const VDI_FORM_REPLACED_FILE = createFile('first.raw')
+
 // What every source of a new VDI puts in its payload, for a VDI named "VDI" on that SR
 export const VDI_SHARED_PAYLOAD: VdiSharedPayload = {
   srId: VDI_FORM_SR.id,
@@ -31,3 +34,5 @@ export const EMPTY_VDI_PAYLOAD: NewVdiPayload = {
 export const EMPTY_VDI_RESULT: VdiCreateOrImportPayload = { source: VDI_SOURCE.EMPTY, payload: EMPTY_VDI_PAYLOAD }
 
 export const IMPORT_VDI_PAYLOAD: ImportVdiPayload = { ...VDI_SHARED_PAYLOAD, file: VDI_FORM_FILE }
+
+export const IMPORT_VDI_RESULT: VdiCreateOrImportPayload = { source: VDI_SOURCE.FILE, payload: IMPORT_VDI_PAYLOAD }

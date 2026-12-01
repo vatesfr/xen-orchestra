@@ -1,9 +1,9 @@
 <template>
   <UiDrawer @confirm="handleConfirm()" @dismiss="emit('cancel')">
-    <template #title>{{ t('create-new-vdi') }}</template>
+    <template #title>{{ t('create-or-import-new-vdi') }}</template>
 
     <template #content>
-      <VdiCreateOrImportForm ref="form" :vm />
+      <VdiCreateOrImportForm ref="form" :vm :is-import-running />
     </template>
 
     <template #buttons>
@@ -25,6 +25,7 @@ import { useI18n } from 'vue-i18n'
 
 defineProps<{
   vm: FrontXoVm
+  isImportRunning: boolean
 }>()
 
 const emit = defineEmits<{
