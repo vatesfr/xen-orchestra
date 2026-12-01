@@ -17,6 +17,7 @@
 > Users must be able to say: "I had this issue, happy to know it's fixed"
 
 - [Backup reports] Aborted or interrupted VMs are no longer counted as failed (PR [#10875](https://github.com/vatesfr/xen-orchestra/pull/10875))
+- [MCP] Expose `PATCH /vms/{id}`, `POST /pools/{id}/actions/add_host` and `POST`/`PATCH /backup-repositories` as action tools, they were missing their MCP exposure policy (PR [#10954](https://github.com/vatesfr/xen-orchestra/pull/10954))
 
 ### Packages to release
 
@@ -36,6 +37,7 @@
 
 - @vates/task minor
 - @xen-orchestra/backups minor
+- @xen-orchestra/rest-api patch
 - @xen-orchestra/xapi minor
 - xo-server minor
 - xo-server-backup-reports minor
