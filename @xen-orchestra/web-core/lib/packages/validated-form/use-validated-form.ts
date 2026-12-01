@@ -12,7 +12,7 @@ import type {
 import { useFormValidation } from '@core/packages/form-validation'
 import type { FormValidationConfig } from '@core/packages/form-validation/types.ts'
 import type { EmptyObject, MaybeArray } from '@core/types/utility.type.ts'
-import { toRef, type MaybeRefOrGetter, type ComputedRef, type Ref } from 'vue'
+import { computed, toRef, type MaybeRefOrGetter, type ComputedRef, type Ref } from 'vue'
 
 export type ModelBinding<T> = { modelValue: T; 'onUpdate:modelValue': (value: T) => void }
 
@@ -60,6 +60,10 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
 ) {
   const { useField: useBindingField, useSelect: useBindingSelect } = useFormBindings(data)
   const { errors: rawErrors, warnings: rawWarnings, validate, reset, handleBlur } = useFormValidation(data, config)
+
+  const hasErrors = computed(() => Object.values(rawErrors.value).some(error => error !== undefined))
+
+  const hasWarnings = computed(() => Object.values(rawWarnings.value).some(warning => warning !== undefined))
 
   const selectRegistry = new Map<FormSelectId, keyof TData>()
 
@@ -176,5 +180,7 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
     validate,
     reset,
     handleBlur,
+    hasErrors,
+    hasWarnings,
   }
 }

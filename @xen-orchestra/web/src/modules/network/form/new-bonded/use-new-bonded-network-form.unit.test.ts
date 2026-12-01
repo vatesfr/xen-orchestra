@@ -20,7 +20,7 @@ describe('interfaceSelectBindings', () => {
 
     await result.validateAndBuildPayload()
 
-    expect(result.interfaceSelectBindings.error).toEqual(dangerMessage(result.t('interface-required')))
+    expect(result.interfaceSelectBindings.error).toEqual(dangerMessage(result.t('at-least-one-interface-required')))
   })
 })
 

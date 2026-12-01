@@ -2,6 +2,7 @@
 
 ## **next**
 
+- [Network] The network creation pages are now titled "Create network", "Create bonded network" and "Create host internal network", with a "General information" section, a required fields hint, a required VLAN and a "Create" button that turns to "Create anyway" when only warnings are displayed, like in XO 6 (PR [#10374](https://github.com/vatesfr/xen-orchestra/pull/10374))
 - [VDIs] The used space of a VDI now includes its whole snapshot chain instead of only its last layer, which showed almost 0% for disks with snapshots. It is shown as a size, without usage bar or free space (PR [#10116](https://github.com/vatesfr/xen-orchestra/pull/10116))
 - [Web-Core/UiCircleProgressBar] Add a brand accent and an option to hide the value (PR [#10849](https://github.com/vatesfr/xen-orchestra/pull/10849))
 - [Tables] Cells fit on one line: long names are cut in the middle, extra tags go under "+N" and long texts end with "…" (PR [#10850](https://github.com/vatesfr/xen-orchestra/pull/10850))

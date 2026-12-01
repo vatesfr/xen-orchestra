@@ -35,7 +35,6 @@
   "action:copy-info-json": "Copiar informação do objeto em JSON",
   "action:create": "Criar",
   "action:create-bonded-network": "Criar rede Bond",
-  "action:create-internal-network": "Criar rede interna",
   "action:create-network": "Criar rede",
   "action:create-traffic-rule": "Criar regra de tráfego",
   "action:create-vdi": "Criar VDI",

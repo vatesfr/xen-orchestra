@@ -41,7 +41,6 @@
   "action:copy-info-json": "Copiar información del objeto en JSON",
   "action:create": "Crear",
   "action:create-bonded-network": "Crear red enlazada",
-  "action:create-internal-network": "Crear red interna",
   "action:create-network": "Crear red",
   "action:create-new-br": "Crear nuevo repositorio de backup",
   "action:create-traffic-rule": "Crear regla de tráfico",

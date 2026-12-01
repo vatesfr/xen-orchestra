@@ -13,7 +13,7 @@
     </div>
     <VtsNumberInput v-bind="vlanInputBindings" class="vlan" />
     <NewNetworkNbdRadio class="nbd" v-bind="nbdRadioBindings" />
-    <NewNetworkButtonsSection :cancel-to :submit-label="t('action:create-network')" />
+    <NewNetworkButtonsSection :cancel-to :submit-label :submit-accent />
   </VtsForm>
 </template>
 
@@ -27,6 +27,7 @@ import { useNewNetworkForm } from '@/modules/network/form/new/use-new-network-fo
 import type { NewNetworkPayload } from '@/modules/network/jobs/network-create.job.ts'
 import VtsForm from '@core/components/form/VtsForm.vue'
 import VtsNumberInput from '@core/components/number-input/VtsNumberInput.vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RouteLocationRaw } from 'vue-router'
 
@@ -48,8 +49,13 @@ const {
   descriptionInputBindings,
   vlanInputBindings,
   nbdRadioBindings,
+  hasWarningsOnly,
   validateAndBuildPayload,
 } = useNewNetworkForm()
+
+const submitAccent = computed(() => (hasWarningsOnly.value ? 'warning' : 'brand'))
+
+const submitLabel = computed(() => (hasWarningsOnly.value ? t('action:create-anyway') : t('action:create')))
 
 async function onSubmit() {
   const payload = await validateAndBuildPayload()
