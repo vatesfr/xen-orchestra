@@ -22,11 +22,14 @@ const REBOOT_REQUIRED_PATH = '/var/run/reboot-required'
 
 // `apt-get update` fetches the indexes from the mirrors
 const UPDATE_TIMEOUT = 5 * 60e3
+// a stalled mirror is already covered by apt's own acquire timeout: this is for a hung maintainer script
+const UPGRADE_TIMEOUT = 60 * 60e3
 
 // Debian policy: lowercase alphanumerics, `+`, `-` and `.`, starting with an alphanumeric
 // apt names the packages of a foreign architecture `name:arch`
 const PACKAGE_NAME_RE = /^[a-z0-9][a-z0-9+.-]+(:[a-z0-9-]+)?$/
 
+// `LC_ALL=C`: `parseUpgradableList()` and `upgradePackages()` match apt's English output
 const APT_ENV = { ...process.env, DEBIAN_FRONTEND: 'noninteractive', LC_ALL: 'C' }
 
 async function exec(cmd: string, args: string[], { timeout = 0 } = {}): Promise<string> {
@@ -125,7 +128,12 @@ export async function upgradePackages({
   }
 
   // the full output is already logged by apt in /var/log/apt/term.log
-  const child = spawn(APT_GET_PATH, args, { env: APT_ENV, stdio: ['ignore', 'ignore', 'pipe', 'pipe'] })
+  const child = spawn(APT_GET_PATH, args, {
+    env: APT_ENV,
+    stdio: ['ignore', 'ignore', 'pipe', 'pipe'],
+    // SIGTERM after the timeout
+    timeout: UPGRADE_TIMEOUT,
+  })
 
   let stderr = ''
   child.stderr!.setEncoding('utf8').on('data', (chunk: string) => {
@@ -152,14 +160,24 @@ export async function upgradePackages({
   const exitCode = await new Promise<number | null>((resolve, reject) => {
     child.on('error', reject)
     child.on('close', resolve)
+    // killed by the timeout: the hung dpkg keeps the pipes open, `close` would never fire
+    child.on('exit', code => {
+      if (child.killed) {
+        resolve(code)
+      }
+    })
   })
 
   if (exitCode !== 0) {
-    const error = new Error(
-      stderr.includes('Could not get lock') || stderr.includes('Unable to acquire')
-        ? 'another package operation is in progress'
-        : `apt-get failed with exit code ${exitCode}`
-    )
+    let message: string
+    if (child.killed) {
+      message = `apt-get killed after ${UPGRADE_TIMEOUT / 60e3} minutes, run \`dpkg --configure -a\` on the appliance if it was interrupted`
+    } else if (stderr.includes('Could not get lock') || stderr.includes('Unable to acquire')) {
+      message = 'another package operation is in progress'
+    } else {
+      message = `apt-get failed with exit code ${exitCode}`
+    }
+    const error = new Error(message)
     Object.assign(error, { packageName, stderr })
     throw error
   }
