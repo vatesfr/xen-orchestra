@@ -28,6 +28,8 @@
 - [XO6/VMs] Choose the columns shown in the VMs table from the "Properties" button of its actions column, and keep this choice in the browser (PR [#11123](https://github.com/vatesfr/xen-orchestra/pull/11123))
 - [REST API] New WebSocket endpoints `GET /rest/v0/vms/{id}/console` and `GET /rest/v0/hosts/{id}/console` to open the console of a VM or of a host, with the new RBAC actions `vm: console` and `host: console` (PR [#11114](https://github.com/vatesfr/xen-orchestra/pull/11114))
 - [XO6/Pool] Network creation forms: new titles, VLAN and MTU validation, and a "Create anyway" button when a warning is displayed (PR [#10374](https://github.com/vatesfr/xen-orchestra/pull/10374))
+- [Plugins/package-manager] New plugin to list and upgrade the Debian packages of the XO appliance with apt: REST routes restricted to administrators, upgrades run in XO tasks, package indexes refreshed every 12 hours (PR [#9659](https://github.com/vatesfr/xen-orchestra/pull/9659))
+- [XO6/Patches] New "Patches" tab on the site page: update the package list, upgrade all packages or a single one, and see when the appliance needs a reboot, once the package-manager plugin is loaded (PR [#9659](https://github.com/vatesfr/xen-orchestra/pull/9659))
 
 ### Bug fixes
 
@@ -84,6 +86,7 @@
 - xo-server minor
 - xo-server-backup-reports patch
 - xo-server-load-balancer patch
+- xo-server-package-manager minor
 - xo-server-usage-report patch
 - xo-web minor
 
