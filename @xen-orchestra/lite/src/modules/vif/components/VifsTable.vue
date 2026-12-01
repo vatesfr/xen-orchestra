@@ -25,6 +25,7 @@
 <script lang="ts" setup>
 import type { XenApiNetwork, XenApiVif, XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
 import { useVifConnection } from '@/modules/vif/composables/use-vif-connection.composable.ts'
+import { useVifDelete } from '@/modules/vif/composables/use-vif-delete.composable.ts'
 import { useVifEdit } from '@/modules/vif/composables/use-vif-edit.composable.ts'
 import { useNetworkStore } from '@/stores/xen-api/network.store.ts'
 import { useVifStore } from '@/stores/xen-api/vif.store.ts'
@@ -106,6 +107,8 @@ const { HeadCells, BodyCells } = useVifColumns({
       vm: () => vm,
     })
 
+    const { deleteVifs, canDeleteVifs, isDeletingVifs, deleteVifsErrorMessage } = useVifDelete(() => [vif])
+
     const connectionAction = useMapper(
       () => (vif.currently_attached ? CONNECTION_ACTION.DISCONNECT : CONNECTION_ACTION.CONNECT),
       () => ({
@@ -143,6 +146,15 @@ const { HeadCells, BodyCells } = useVifColumns({
           actions: [
             { label: t('action:edit'), icon: 'action:edit', onClick: () => goToVifEdit(vif) } satisfies ActionItem,
             connectionAction.value,
+            {
+              label: t('action:delete'),
+              icon: 'action:delete',
+              onClick: () => deleteVifs(),
+              disabled: !canDeleteVifs.value,
+              busy: isDeletingVifs.value,
+              hint: canDeleteVifs.value ? undefined : deleteVifsErrorMessage.value,
+              accent: 'danger',
+            } satisfies ActionItem,
           ],
         }),
     }
