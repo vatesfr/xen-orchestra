@@ -5,7 +5,11 @@ sidebar_position: 8.5
 
 # Repair a broken incremental backup chain
 
-An [incremental backup](./backup-types/incremental_backups.md) is a chain: one full backup, then deltas that each depend on the previous one. If a disk file of the chain is missing or unreadable on the backup repository (BR), no restore point after it can be restored.
+An [incremental backup](./backup-types/incremental_backups.md) is a chain: one key backup, then deltas that each depend on the previous one. _Key_ is the current term: older versions, and settings such as **Force full backup** or **Full backup interval**, call it a _full_ backup. If a disk file of the chain is missing or unreadable on the backup repository (BR), no restore point after it can be restored.
+
+:::tip
+A [full backup interval](./backup-types/incremental_backups.md#key-backup-interval) caps the length of a chain, and so the number of restore points one broken file can take down, at the cost of a regular full export.
+:::
 
 This procedure only uses the XO web interface and its REST API, so it also works on an [air-gapped](../airgap.md) XOA.
 
@@ -17,7 +21,7 @@ Never delete, move or rename files on the BR by hand: that is how chains break.
 
 1. Read the job log to find the broken restore points.
 2. Run the job once: in most cases, XO repairs the chain by itself.
-3. If it doesn't, delete the broken restore points,
+3. If it doesn't, delete the broken restore points (from the break up to the next key backup),
 4. then force a full backup to start a new chain.
 5. Check that the new chain restores.
 
@@ -26,9 +30,8 @@ Never delete, move or rename files on the BR by hand: that is how chains break.
 - **An admin account**, and an [authentication token](../automation/restapi.md#creation) for the REST calls.
 - **Healthy storage**: fix a BR that is full, read-only or disconnecting first.
 - **Your XO version** (_About_ page in XO 5):
-  - 5.100.0 or later repairs a broken chain at the next run ([step 2](#run))
   - 6.9.0 or later is needed for [option A](#clean) of step 3
-  - 6.10.0 fixes merges that fail at every run: if you are older, [upgrade](../airgap.md#upgrade) first if you can
+  - 6.10.0 fixes merges that fail at every run: if you are older, [upgrade](../getting-started/updater.md) first if you can
 - **An XO Proxy**, if the BR uses one, at the same release as the XOA.
 
 ## 1. Read the job log {#identify}
@@ -44,7 +47,7 @@ In XO 5, open **Backup → Overview**, then the log of the last run (the button 
 | `incremental backup is incomplete`, `disk file missing`                 | `some VHDs linked to the backup are missing` | a restore point lost a disk |
 | `merge chain lost disks before its cleanup step…`, `orphan merge state` | `orphan merge state`                         | a merge was interrupted     |
 
-The file name in a warning is the date of its backup: `20261130T220012Z.vhd` is the run of 30 November 2026 at 22:00:12 UTC. The restore points from that date on are broken.
+The file name in a warning is the date of its backup: `20261130T220012Z.vhd` is the run of 30 November 2026 at 22:00:12 UTC. The restore points from that date up to the next key backup are broken: a key backup starts a new chain, which the break doesn't reach.
 
 :::tip
 Download the log first (the buttons at the top of the log window copy or download it): it is what Vates support needs if you open a ticket.
@@ -52,7 +55,7 @@ Download the log first (the buttons at the top of the log window copy or downloa
 
 ## 2. Run the job once {#run}
 
-Since XO 5.100.0, every run of an incremental backup job starts with this _Clean VM directory_ check, and repairs what it finds:
+Every run of an incremental backup job starts with this _Clean VM directory_ check, and repairs what it finds:
 
 - it deletes the restore points whose chain is broken
 - when no valid restore point is left to build on, the run exports a full backup (`Type: full` at the bottom of the log above), which starts a new chain
@@ -68,11 +71,10 @@ First, in **Backup → Overview**, disable every schedule of the job and wait fo
 
 ### Option A: let XO find them (XO 6.9.0 and later)
 
-The first call lists the BRs and their IDs. The second is a dry run: with `merge` and `remove` disabled, XO only reports. The third cleans for real:
+To find the ID of the BR, open it in XO 6 (**Administration → Backup & Replication → Backup repositories**): it is its **UUID**. The first call below is a dry run: with `merge` and `remove` disabled, XO only reports. The second cleans for real:
 
 <Terminal shell title="clean one VM's backups through the REST API">{`TOKEN=KQxQdm2vMiv7jBIK0hgkmgxKzemd8wSJ7ugFGKFkTbs
 XO=https://xoa.example.org
-curl -b authenticationToken=$TOKEN "$XO/rest/v0/backup-repositories?fields=id,name"
 BR=c4284e12-37c9-7967-b9e8-83ef229c3e03
 curl -X POST -b authenticationToken=$TOKEN -H 'Content-Type: application/json' -d '{"vmUuid":"9d0d04f7-bb1f-8292-3294-17c6371827c5","merge":false,"remove":false}' "$XO/rest/v0/backup-repositories/$BR/actions/reclaim-space"
 curl -X POST -b authenticationToken=$TOKEN -H 'Content-Type: application/json' -d '{"vmUuid":"9d0d04f7-bb1f-8292-3294-17c6371827c5"}' "$XO/rest/v0/backup-repositories/$BR/actions/reclaim-space"`}</Terminal>
@@ -87,7 +89,7 @@ curl -X POST -b authenticationToken=$TOKEN -H 'Content-Type: application/json' -
 
    <UiDetail src="/img/xo5/restore-health-check.png" alt="The Backup → Restore view: each VM row ends with three buttons, Restore health check (check mark), Restore (arrow) and Delete backups (trash)" width={620} />
 
-2. Select the restore points from the date of the break to the newest one, keep **Free delta disk space now** enabled, then click **OK**:
+2. Select the restore points from the date of the break up to the last one before the next key backup (the newest one if there is none), keep **Free delta disk space now** enabled, then click **OK**:
 
    <UiDetail src="/img/xo5/delete-vm-backups.png" alt="The Delete backups modal: the two most recent restore points, both differencing, are selected; the two key backups below are not; Free delta disk space now is enabled" width={600} />
 
@@ -117,7 +119,7 @@ The BR needs room for one more full backup: the valid restore points of the old 
 
 ## Special cases
 
-- **XO older than 5.100.0**: runs don't repair the chain, skip step 2.
-- **A merge fails at every run** (for example with `ENOENT`): fixed in XO 6.10.0. [Upgrade](../airgap.md#upgrade) the XOA and its proxies, then start over. If you can't, contact Vates support with the log before touching any file.
-- **[Immutable BR](./scale-and-security/immutability.md) or [S3 Object Lock](./scale-and-security/object-lock.md)**: protected files can't be deleted before their protection ends, so the broken restore points stay until then. Steps 4 and 5 still give you a healthy chain right away.
+- **A merge fails at every run** (for example with `ENOENT`): fixed in XO 6.10.0. [Upgrade](../getting-started/updater.md) the XOA and its proxies, then start over. If you can't, contact Vates support with the log before touching any file.
+- **[Immutable BR](./scale-and-security/immutability.md)**: protected files can't be deleted before their protection ends, so the broken restore points stay until then. Steps 4 and 5 still give you a healthy chain right away.
+- **[S3 Object Lock](./scale-and-security/object-lock.md)**: deleting doesn't fail: the broken restore points disappear from XO, but the bucket keeps a locked copy of their files, billed until its retention ends.
 - **Incremental replication**: the chain lives on the target SR, see [Could not find the base VM](./backup_troubleshooting.md#could-not-find-the-base-vm).
