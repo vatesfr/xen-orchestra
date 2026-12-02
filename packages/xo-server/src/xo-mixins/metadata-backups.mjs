@@ -231,7 +231,7 @@ export default class metadataBackup {
     })
     await app.updateJob({ id: jobId, settings: newSettings })
 
-    return job
+    return { ...job, settings: newSettings }
   }
 
   async deleteMetadataBackupJob(id) {

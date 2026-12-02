@@ -566,6 +566,8 @@ export default class BackupNg {
         delete newSettings[tmpId]
       })
       await app.updateJob({ id, settings: newSettings })
+
+      return { ...job, settings: newSettings }
     }
 
     return job
