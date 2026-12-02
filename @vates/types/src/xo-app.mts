@@ -439,6 +439,7 @@ export type XoApp = EventEmitter & {
   deleteGroup(id: XoGroup['id']): Promise<void>
   deleteSchedule(id: XoSchedule['id']): Promise<void>
   deleteUser(id: XoUser['id']): Promise<void>
+  deleteVmBackupsNg(ids: XoVmBackupArchive['id'][], immediate?: boolean): Promise<void>
   detachHostFromPool(hostId: XoHost['id']): Promise<void>
   createGroup(params: { name: string; provider?: string; providerGroup?: string }): Promise<XoGroup>
   disablePluginAutoload(id: XoPlugin['id']): Promise<void>
