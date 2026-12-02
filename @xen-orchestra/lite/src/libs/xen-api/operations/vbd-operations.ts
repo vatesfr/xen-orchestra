@@ -1,5 +1,6 @@
+import { VM_POWER_STATE } from '@/libs/xen-api/xen-api.enums.ts'
 import type XenApi from '@/libs/xen-api/xen-api.ts'
-import type { XenApiVbd, XenApiVdi, XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
+import type { XenApiError, XenApiVbd, XenApiVdi, XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
 import type { MaybeArray } from '@core/types/utility.type.ts'
 import { toArray } from '@core/utils/to-array.utils.ts'
 import { VBD_MODE, VBD_TYPE } from '@vates/types/common'
@@ -84,7 +85,16 @@ export function createVbdOperations(xenApi: XenApi) {
             qos_algorithm_type,
           }
 
-          return xenApi.call('VBD.create', [vbdRecord])
+          const vbdRef = await xenApi.call<XenApiVbd['$ref']>('VBD.create', [vbdRecord])
+
+          // A failed plug does not fail the creation: the VBD can be connected later
+          const powerState = await xenApi.call<VM_POWER_STATE>('VM.get_power_state', [vmRef])
+
+          if (powerState === VM_POWER_STATE.RUNNING || powerState === VM_POWER_STATE.PAUSED) {
+            await xenApi.call('VBD.plug', [vbdRef]).catch(error => console.warn('Failed to plug the new VBD:', error))
+          }
+
+          return vbdRef
         })
       )
     },
@@ -93,6 +103,24 @@ export function createVbdOperations(xenApi: XenApi) {
 
     insert: (vbdRefs: VbdRefs, vdiRef: VdiRef) =>
       Promise.all(toArray(vbdRefs).map(vbdRef => xenApi.call('VBD.insert', [vbdRef, vdiRef]))),
+
+    plug: (vbdRefs: VbdRefs) => Promise.all(toArray(vbdRefs).map(vbdRef => xenApi.call('VBD.plug', [vbdRef]))),
+
+    unplug: (vbdRefs: VbdRefs) =>
+      Promise.all(
+        toArray(vbdRefs).map(async vbdRef => {
+          try {
+            await xenApi.call('VBD.unplug_force', [vbdRef])
+          } catch (error) {
+            if ((error as XenApiError).message !== 'VBD_NOT_UNPLUGGABLE') {
+              throw error
+            }
+
+            await xenApi.call('VBD.set_unpluggable', [vbdRef, true])
+            await xenApi.call('VBD.unplug_force', [vbdRef])
+          }
+        })
+      ),
 
     setBootable: (vbdRefs: VbdRefs, bootable: boolean) =>
       Promise.all(toArray(vbdRefs).map(vbdRef => xenApi.call('VBD.set_bootable', [vbdRef, bootable]))),
