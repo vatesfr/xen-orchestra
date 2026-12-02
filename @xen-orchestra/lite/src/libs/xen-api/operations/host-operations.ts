@@ -20,6 +20,10 @@ export function createHostOperations(xenApi: XenApi) {
 
   const restartAgent = (hostRef: HostRef) => xenApi.call('host.restart_agent', [hostRef])
 
+  const enableSsh = (hostRef: HostRef) => xenApi.call('host.enable_ssh', [hostRef])
+
+  const setSshAutoMode = (hostRef: HostRef, value: boolean) => xenApi.call('host.set_ssh_auto_mode', [hostRef, value])
+
   const clearHost = async (hostRef: HostRef, force: boolean) => {
     await disable(hostRef)
 
@@ -41,6 +45,8 @@ export function createHostOperations(xenApi: XenApi) {
     powerOn,
     destroy,
     restartAgent,
+    enableSsh,
+    setSshAutoMode,
     cleanReboot: async (hostRef: HostRef, forceReboot: boolean) => {
       await clearHost(hostRef, forceReboot)
 
