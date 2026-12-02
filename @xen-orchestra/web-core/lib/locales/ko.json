@@ -43,7 +43,6 @@
   "action:create-network": "네트워크 생성",
   "action:create-new-br": "새 백업 저장소 생성",
   "action:create-traffic-rule": "트래픽 규칙 생성",
-  "action:create-vdi": "VDI 생성",
   "action:create-vif": "VIF 생성",
   "action:delete": "삭제",
   "action:delete-filter": "필터 삭제",

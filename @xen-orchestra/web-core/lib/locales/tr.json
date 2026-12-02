@@ -37,7 +37,6 @@
   "action:create-internal-network": "İç ağ oluştur",
   "action:create-network": "Ağ oluştur",
   "action:create-traffic-rule": "Trafik kuralı oluştur",
-  "action:create-vdi": "VDI oluştur",
   "action:create-vif": "VIF oluştur",
   "action:delete": "Sil",
   "action:delete-filter": "Filtreyi sil",

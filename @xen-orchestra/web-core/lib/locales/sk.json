@@ -40,7 +40,6 @@
   "action:create-internal-network": "Vytvoriť internú sieť",
   "action:create-network": "Vytvoriť sieť",
   "action:create-traffic-rule": "Vytvoriť pravidlo pre prevádzku",
-  "action:create-vdi": "Vytvoriť obraz virt. disku",
   "action:create-vif": "Vytvoriť virt. sieťové rozhranie",
   "action:delete": "Odstrániť",
   "action:delete-filter": "Odstrániť filter",

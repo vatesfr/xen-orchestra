@@ -43,7 +43,6 @@
   "action:create-network": "Luo verkko",
   "action:create-new-br": "Luo uusi varmuuskopiovarasto",
   "action:create-traffic-rule": "Luo liikennesääntö",
-  "action:create-vdi": "Luo VDI",
   "action:create-vif": "Luo VIF",
   "action:delete": "Poista",
   "action:delete-filter": "Poista suodatin",

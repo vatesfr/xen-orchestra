@@ -36,7 +36,6 @@
   "action:create-internal-network": "Skapa interna nätverk",
   "action:create-network": "Skapa nätverk",
   "action:create-traffic-rule": "Skapa trafikregel",
-  "action:create-vdi": "Skapa VDI",
   "action:create-vif": "Skapa VIF",
   "action:delete": "Radera",
   "action:delete-filter": "Radera filter",

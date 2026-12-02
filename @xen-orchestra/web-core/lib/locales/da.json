@@ -45,7 +45,6 @@
   "action:create-network": "Opret netværk",
   "action:create-new-br": "Opret nyt backup-repository",
   "action:create-traffic-rule": "Opret trafikregel",
-  "action:create-vdi": "Opret VDI",
   "action:create-vif": "Opret VIF",
   "action:delete": "Slet",
   "action:delete-configuration": "Slet konfiguration",

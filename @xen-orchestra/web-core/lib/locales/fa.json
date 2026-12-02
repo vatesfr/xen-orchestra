@@ -43,7 +43,6 @@
   "action:create-network": "ایجاد شبکه",
   "action:create-new-br": "ایجاد مخزن پشتیبان‌گیری جدید",
   "action:create-traffic-rule": "ایجاد قانون ترافیک",
-  "action:create-vdi": "ایجاد VDI",
   "action:create-vif": "ایجاد VIF",
   "action:delete": "حذف کردن",
   "action:delete-filter": "حذف فیلتر",

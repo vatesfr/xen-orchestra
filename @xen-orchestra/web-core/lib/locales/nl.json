@@ -45,7 +45,6 @@
   "action:create-network": "Maak netwerk",
   "action:create-new-br": "Maak een nieuwe back-upopslagplaats aan",
   "action:create-traffic-rule": "Verkeersregel aanmaken",
-  "action:create-vdi": "VDI aanmaken",
   "action:create-vif": "VIF aanmaken",
   "action:delete": "Verwijderen",
   "action:delete-configuration": "Configuratie verwijderen",

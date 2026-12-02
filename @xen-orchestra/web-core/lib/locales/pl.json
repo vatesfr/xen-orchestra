@@ -43,7 +43,6 @@
   "action:create-network": "Utwórz sieć",
   "action:create-new-br": "Utwórz nowe repozytorium kopii zapasowych",
   "action:create-traffic-rule": "Utwórz regułę ruchu",
-  "action:create-vdi": "Utwórz VDI",
   "action:create-vif": "Utwórz VIF",
   "action:delete": "Usuń",
   "action:delete-filter": "Usuń filtr",

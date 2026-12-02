@@ -1,6 +1,6 @@
 <template>
   <MenuItem :busy="isCreatingVdi" accent="neutral" icon="fa:plus" @click="openNewVdiDrawer()">
-    {{ t('action:create-vdi') }}
+    {{ t('action:create-or-import-new-vdi') }}
   </MenuItem>
 </template>
 

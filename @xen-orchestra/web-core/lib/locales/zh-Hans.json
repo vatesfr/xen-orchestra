@@ -38,7 +38,6 @@
   "action:create-internal-network": "创建内部网络",
   "action:create-network": "创建网络",
   "action:create-traffic-rule": "创建流量规则",
-  "action:create-vdi": "创建VDI",
   "action:create-vif": "创建VIF",
   "action:delete": "删除",
   "action:delete-filter": "删除筛选器",

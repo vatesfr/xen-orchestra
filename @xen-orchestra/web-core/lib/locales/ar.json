@@ -43,7 +43,6 @@
   "action:create-network": "إنشاء شبكة",
   "action:create-new-br": "إنشاء مستودع نسخ احتياطي جديد",
   "action:create-traffic-rule": "إنشاء قاعدة حركة مرور",
-  "action:create-vdi": "إنشاء VDI",
   "action:create-vif": "إنشاء VIF",
   "action:delete": "حذف",
   "action:delete-filter": "حذف عامل التصفية",

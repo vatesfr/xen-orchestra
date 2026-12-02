@@ -43,7 +43,6 @@
   "action:create-network": "Crea rete",
   "action:create-new-br": "Crea nuovo repository di backup",
   "action:create-traffic-rule": "Crea regola di traffico",
-  "action:create-vdi": "Crea VDI",
   "action:create-vif": "Crea VIF",
   "action:delete": "Cancella",
   "action:delete-filter": "Cancella filtro",

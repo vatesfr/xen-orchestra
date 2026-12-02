@@ -76,7 +76,7 @@ async function pickFile(wrapper: VueWrapper, file: File) {
 const SOURCE_FIELDS = [ImportVdiFileInput, NewVdiAllocatedSpaceInput, NewVdiOptions, ImportVdiOptions]
 
 it('is titled to create or import a VDI', async () => {
-  expect((await mountDrawer()).text()).toContain(t('create-or-import-new-vdi'))
+  expect((await mountDrawer()).text()).toContain(t('action:create-or-import-new-vdi'))
 })
 
 it('tells which fields are required', async () => {

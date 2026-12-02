@@ -45,7 +45,6 @@
   "action:create-network": "Vytvořit síť",
   "action:create-new-br": "Vytvořit nový repozitář záloh",
   "action:create-traffic-rule": "Vytvořit pravidlo pro provoz",
-  "action:create-vdi": "Vytvořit obraz virt. disku",
   "action:create-vif": "Vytvořit virt. síťové rozhraní",
   "action:delete": "Smazat",
   "action:delete-configuration": "Smazat nastavení",

@@ -43,7 +43,6 @@
   "action:create-network": "Opprett nettverk",
   "action:create-new-br": "Opprett nytt sikkerhetskopi-lager",
   "action:create-traffic-rule": "Opprett trafikkregel",
-  "action:create-vdi": "Opprett VDI",
   "action:create-vif": "Opprett VIF",
   "action:delete": "Slett",
   "action:delete-filter": "Slett filter",

@@ -43,7 +43,6 @@
   "action:create-network": "ネットワークを作成",
   "action:create-new-br": "新しいバックアップリポジトリを作成",
   "action:create-traffic-rule": "トラフィックルールを作成",
-  "action:create-vdi": "VDI を作成",
   "action:create-vif": "VIF を作成",
   "action:delete": "削除",
   "action:delete-filter": "フィルターを削除",

@@ -1,6 +1,6 @@
 <template>
   <UiDrawer @confirm="handleConfirm()" @dismiss="emit('cancel')">
-    <template #title>{{ t('create-or-import-new-vdi') }}</template>
+    <template #title>{{ t('action:create-or-import-new-vdi') }}</template>
 
     <template #content>
       <div class="vdi-create-or-import-form">

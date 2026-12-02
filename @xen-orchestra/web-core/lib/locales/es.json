@@ -44,7 +44,6 @@
   "action:create-network": "Crear red",
   "action:create-new-br": "Crear nuevo repositorio de backup",
   "action:create-traffic-rule": "Crear regla de tráfico",
-  "action:create-vdi": "Crear VDI",
   "action:create-vif": "Crear VIF",
   "action:delete": "Eliminar",
   "action:delete-configuration": "Borrar configuración",
