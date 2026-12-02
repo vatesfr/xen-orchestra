@@ -47,12 +47,22 @@ const { open } = useOverlay({
 
       return KEEP_OVERLAY_OPEN
     },
-    onConfirm: () => emit('confirm'),
+    onConfirm: true,
     onCancel: () => emit('cancel'),
   },
 })
 
 function openModal() {
-  return open({ props: { modelValue: rootGroup.value } })
+  const editedRootGroup = rootGroup.value
+
+  return open({
+    props: { modelValue: editedRootGroup },
+    events: {
+      onConfirm: () => {
+        rootGroup.value = editedRootGroup
+        emit('confirm')
+      },
+    },
+  })
 }
 </script>
