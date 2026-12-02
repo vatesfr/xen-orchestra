@@ -17,7 +17,16 @@ function createMixin({ importConfig, proxy = false }) {
   const app = {
     config: { getDuration: () => 0 },
     hooks: { on: () => {} },
-    tasks: { createExternalProgressHandler: () => () => {} },
+    tasks: {
+      // like the real handler, it gives the log of the task and its event to `onTaskUpdate`
+      createExternalProgressHandler:
+        ({ onTaskUpdate }) =>
+        event => {
+          const log = { ...event }
+          log.$root = log
+          onTaskUpdate(log, event)
+        },
+    },
     getRemoteWithCredentials: async () => ({ url: 'file:///backups', proxy: proxy ? 'proxy-1' : undefined }),
     getRemoteHandler: async () => ({
       readFile: async path => (path.endsWith('metadata.json') ? '{}' : Buffer.from(xoConfig)),
@@ -25,8 +34,8 @@ function createMixin({ importConfig, proxy = false }) {
     // the proxy streams the logs of its own restore task
     callProxyMethod: async () =>
       (async function* () {
-        yield { id: 'task-1', status: 'pending' }
-        yield { id: 'task-1', status: 'success', result: xoConfig }
+        yield { id: 'task-1', type: 'start', status: 'pending' }
+        yield { id: 'task-1', type: 'end', status: 'success', result: xoConfig }
       })(),
     importConfig,
   }

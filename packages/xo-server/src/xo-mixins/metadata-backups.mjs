@@ -458,8 +458,13 @@ export default class metadataBackup {
             assertType: 'iterator',
           }
         )
-        for await (const log of logsStream) {
-          await onLogFct(log)
+        try {
+          for await (const log of logsStream) {
+            await onLogFct(log)
+          }
+        } catch (error) {
+          // the log handler throws the serialized error of a failed root task: prefer the import error itself
+          throw importError ?? error
         }
       } else {
         const handler = await app.getRemoteHandler(remoteId)
