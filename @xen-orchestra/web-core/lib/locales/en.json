@@ -345,6 +345,7 @@
   "bonded-network": "Bonded network",
   "boot-firmware": "Boot firmware",
   "bootable": "Bootable",
+  "br": "BR",
   "br-details": "Backup repository details",
   "br-type-details": "{type} details",
   "bucket-name": "Bucket name",

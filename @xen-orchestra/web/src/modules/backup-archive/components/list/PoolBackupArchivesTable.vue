@@ -23,8 +23,8 @@
 </template>
 
 <script setup lang="ts">
+import type { FrontXoPoolBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-pool-backup-archive-collection.ts'
 import type { PoolBackupArchiveFilterableData } from '@/modules/backup-archive/types/xo-backup-archive.type.ts'
-import { useXoBackupJobCollection } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import { useXoBackupRepositoryParsedUrl } from '@/modules/backup-repository/composables/use-xo-backup-repository-parsed-url.composable.ts'
 import { useXoBackupRepositoryCollection } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import { getBackupRepositoryIcon } from '@/modules/backup-repository/utils/xo-backup-repository.util.ts'
@@ -40,12 +40,11 @@ import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-q
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
 import { usePoolBackupArchiveColumns } from '@core/tables/column-sets/pool-backup-archive-columns.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
-import type { XoPoolBackupArchive } from '@vates/types'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { backupArchives, busy, error } = defineProps<{
-  backupArchives: XoPoolBackupArchive[]
+  backupArchives: FrontXoPoolBackupArchive[]
   busy: boolean
   error: boolean
 }>()
@@ -55,8 +54,6 @@ const { t } = useI18n()
 const selectedBackupArchiveId = useRouteQuery('id')
 
 const { getPoolById } = useXoPoolCollection()
-
-const { getBackupJobById } = useXoBackupJobCollection()
 
 const { getBackupRepositoryById } = useXoBackupRepositoryCollection()
 
@@ -76,7 +73,6 @@ const { items: filteredBackupArchives, searchBindings } = useQueryBuilderFilter<
 const schema = useQueryBuilderSchema<PoolBackupArchiveFilterableData>({
   '': useStringSchema(t('any-property')),
   poolName: useStringSchema(t('pool')),
-  jobName: useStringSchema(t('job')),
   backupRepositoryName: useStringSchema(t('backup-repository')),
 })
 
@@ -100,8 +96,6 @@ const { HeadCells, BodyCells } = usePoolBackupArchiveColumns({
   body: (backupArchive: PoolBackupArchiveFilterableData) => {
     const pool = computed(() => getPoolById(backupArchive.pool.uuid as FrontXoPool['id']))
 
-    const job = computed(() => getBackupJobById(backupArchive.jobId))
-
     const br = computed(() => getBackupRepositoryById(backupArchive.backupRepository))
 
     const parsedBrUrl = useXoBackupRepositoryParsedUrl(() => br.value)
@@ -116,14 +110,6 @@ const { HeadCells, BodyCells } = usePoolBackupArchiveColumns({
               icon: 'object:pool',
             })
           : r({ label: backupArchive.poolName, icon: 'object:pool' }),
-      job: r =>
-        job.value !== undefined
-          ? r({
-              label: job.value.name ?? t('untitled'),
-              to: { name: '/admin/backup-and-replication/jobs', query: { id: job.value.id } },
-              icon: 'object:backup-job',
-            })
-          : r({ label: backupArchive.jobName ?? backupArchive.jobId, icon: 'object:backup-job' }),
       backupRepository: r =>
         br.value !== undefined
           ? r({

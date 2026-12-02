@@ -11,7 +11,7 @@ export const useConfigBackupArchiveColumns = defineColumns(() => {
   return {
     date: useDateColumn({ headerLabel: () => t('date') }),
     job: useLinkOrTextColumn({ headerLabel: () => t('job') }),
-    backupRepository: useLinkOrTextColumn({ headerLabel: () => t('backup-repository') }),
+    backupRepository: useLinkOrTextColumn({ headerLabel: () => t('br') }),
     tags: useTagColumn({ headerLabel: () => t('tags') }),
     selectItem: useSelectItemColumn(),
   }
