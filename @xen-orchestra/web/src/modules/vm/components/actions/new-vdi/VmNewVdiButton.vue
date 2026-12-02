@@ -1,5 +1,5 @@
 <template>
-  <MenuItem :busy="isCreatingVdi" accent="neutral" icon="fa:plus" @click="openNewVdiDrawer()">
+  <MenuItem :busy="isCreatingVdi" accent="neutral" icon="fa:plus" @click="openCreateOrImportDrawer()">
     {{ t('action:create-or-import-new-vdi') }}
   </MenuItem>
 </template>
@@ -16,5 +16,5 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { openNewVdiDrawer, isCreatingVdi } = useVdiCreateOrImport(() => vm)
+const { openCreateOrImportDrawer, isCreatingVdi } = useVdiCreateOrImport(() => vm)
 </script>

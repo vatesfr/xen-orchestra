@@ -58,12 +58,12 @@ export function useVdiCreateOrImport(rawVm: MaybeRefOrGetter<FrontXoVm>) {
     isImportRunning: isImportRunning.value,
   }))
 
-  function openNewVdiDrawer() {
+  function openCreateOrImportDrawer() {
     return open({ props })
   }
 
   return {
-    openNewVdiDrawer,
+    openCreateOrImportDrawer,
     isCreatingVdi,
   }
 }

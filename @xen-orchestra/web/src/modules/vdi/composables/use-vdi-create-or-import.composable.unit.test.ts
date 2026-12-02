@@ -41,7 +41,7 @@ beforeEach(() => {
   silenceConsoleError()
 })
 
-function mountNewVdi() {
+function mountVdiCreateOrImport() {
   return mountComposable(() => useVdiCreateOrImport(VDI_FORM_VM)).wrapper.vm
 }
 
@@ -58,13 +58,13 @@ describe('isCreatingVdi', () => {
   it('is true while the creation runs', () => {
     createJob.setState({ isRunning: true })
 
-    expect(mountNewVdi().isCreatingVdi).toBe(true)
+    expect(mountVdiCreateOrImport().isCreatingVdi).toBe(true)
   })
 })
 
-describe('openNewVdiDrawer', () => {
+describe('openCreateOrImportDrawer', () => {
   it('opens the VDI drawer on the VM', async () => {
-    mountNewVdi().openNewVdiDrawer()
+    mountVdiCreateOrImport().openCreateOrImportDrawer()
 
     expect((await getOverlay().component()).default).toBe(VdiCreateOrImportDrawer)
     expect(getOverlay().open.mock.lastCall?.[0].props).toEqual({ vm: VDI_FORM_VM, isImportRunning: false })
@@ -73,7 +73,7 @@ describe('openNewVdiDrawer', () => {
   it('tells the drawer that an import runs', () => {
     importJob.setState({ isRunning: true })
 
-    mountNewVdi().openNewVdiDrawer()
+    mountVdiCreateOrImport().openCreateOrImportDrawer()
 
     expect(getOverlay().open.mock.lastCall?.[0].props).toMatchObject({ isImportRunning: true })
   })
@@ -81,13 +81,13 @@ describe('openNewVdiDrawer', () => {
 
 describe('onConfirm', () => {
   it('has no payload before the drawer is confirmed', () => {
-    mountNewVdi()
+    mountVdiCreateOrImport()
 
     expect([getJobPayload(createJob).value, getJobPayload(importJob).value]).toEqual([undefined, undefined])
   })
 
   it('closes the drawer when it is cancelled', () => {
-    mountNewVdi()
+    mountVdiCreateOrImport()
 
     expect(getOverlay().events.onCancel).toBe(true)
   })
@@ -99,7 +99,7 @@ describe('onConfirm', () => {
     job.run.mockImplementation(() => {
       expect(getJobPayload(job).value).toEqual(payload)
     })
-    mountNewVdi().openNewVdiDrawer()
+    mountVdiCreateOrImport().openCreateOrImportDrawer()
 
     const response = getOverlay().events.onConfirm(result)
 
@@ -120,7 +120,7 @@ describe('onConfirm', () => {
   ])('%s', (_, settledResult, expectedLogs) => {
     const consoleError = silenceConsoleError()
     createRun.mockSuccess([settledResult as PromiseSettledResult<unknown>])
-    mountNewVdi().openNewVdiDrawer()
+    mountVdiCreateOrImport().openCreateOrImportDrawer()
 
     getOverlay().events.onConfirm(EMPTY_VDI_RESULT)
 

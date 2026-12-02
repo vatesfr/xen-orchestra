@@ -7,8 +7,8 @@ import { itRunsJobFromButton } from '@/test/job-button.ts'
 import MenuTrigger from '@core/components/menu/MenuTrigger.vue'
 
 // The composable runs the creation job, which calls the REST API
-const newVdi = createJobStub(useVdiCreateOrImport, result => ({
-  openNewVdiDrawer: result.run,
+const vdiCreateOrImport = createJobStub(useVdiCreateOrImport, result => ({
+  openCreateOrImportDrawer: result.run,
   isCreatingVdi: result.isRunning,
 }))
 
@@ -16,7 +16,7 @@ itRunsJobFromButton(VmNewVdiButton, {
   targetProp: 'vm',
   createTarget: createVm,
   getButton: wrapper => wrapper.getComponent(MenuTrigger),
-  job: newVdi,
+  job: vdiCreateOrImport,
   offer: { label: t('action:create-or-import-new-vdi'), icon: 'fa:plus' },
   // The composable receives the VM as a getter
   toJobTarget: vm => vm,
