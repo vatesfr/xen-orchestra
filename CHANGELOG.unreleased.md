@@ -40,6 +40,7 @@
 <!--packages-start-->
 
 - @vates/task minor
+- @xen-orchestra/acl minor
 - @xen-orchestra/backups minor
 - @xen-orchestra/web minor
 - @xen-orchestra/web-core minor
