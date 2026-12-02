@@ -623,7 +623,9 @@ export default class Esxi extends EventEmitter {
           'config.annotation',
           'config.instanceUuid',
           'config.firmware',
-          'config.bootOptions.efiSecureBootEnabled',
+          // the whole object rather than `config.bootOptions.efiSecureBootEnabled`: that property only
+          // exists since vSphere 6.5, and an unknown path fails the whole request (InvalidProperty)
+          'config.bootOptions',
           'config.template',
           'config.hardware.numCPU',
           'config.hardware.memoryMB',
