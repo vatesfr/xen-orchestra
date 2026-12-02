@@ -86,31 +86,38 @@ export function hasPrivilegeOn<T extends SupportedResource>({
     }
   }
 
-  if (
-    Array.from(effectsByObject.values()).some(effects => {
-      const hasEffects = effects.length !== 0
-      const hasknownDeny = effects.some(({ known, effect }) => effect === 'deny' && known)
-      const hasOnlyUnknownDeny = effects.every(({ known, effect }) => effect === 'deny')
+  let isUndecidable = false
+  for (const effects of effectsByObject.values()) {
+    let hasAllow = false
+    let hasKnownAllow = false
+    let hasUnknownDeny = false
 
-      return !hasEffects || hasknownDeny || hasOnlyUnknownDeny
-    })
-  ) {
-    return false
+    for (const { known, effect } of effects) {
+      if (effect === 'allow') {
+        hasAllow = true
+        hasKnownAllow ||= known
+      } else if (known) {
+        return false
+      } else {
+        hasUnknownDeny = true
+      }
+    }
+
+    if (!hasAllow) {
+      return false
+    }
+
+    // do not throw yet: another object may still be known to be denied
+    if (hasUnknownDeny || !hasKnownAllow) {
+      isUndecidable = true
+    }
   }
 
-  if (
-    Array.from(effectsByObject.values()).some(effects => {
-      const hasKnownAllow = effects.some(({ known, effect }) => effect === 'allow' && known)
-      const hasUnknownAllow = effects.some(({ known, effect }) => effect === 'allow' && !known)
-      const hasUnknownDeny = effects.some(({ known, effect }) => effect === 'deny' && !known)
-
-      return hasUnknownDeny || (hasUnknownAllow && !hasKnownAllow)
-    })
-  ) {
+  if (isUndecidable) {
     const error: Error & { code?: string } = new Error(
       `The privilege couldn't be decided because the object is missing fields the selectors need. action: ${action}, resource: ${resource}`
     )
-    error.code = 'ACL_UNKNOWN_RESULT'
+    error.code = 'RBAC_UNKNOWN_RESULT'
     throw error
   }
 

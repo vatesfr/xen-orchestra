@@ -501,7 +501,7 @@ suite('ACL V2 behavior', async () => {
   })
 
   suite('partial objects behavior', () => {
-    const UNKNOWN_RESULT = { code: 'ACL_UNKNOWN_RESULT' }
+    const UNKNOWN_RESULT = { code: 'RBAC_UNKNOWN_RESULT' }
 
     const vmReadAll = {
       id: privilegeId,
