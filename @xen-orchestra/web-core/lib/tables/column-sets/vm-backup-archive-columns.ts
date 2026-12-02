@@ -11,7 +11,7 @@ export const useVmBackupArchiveColumns = defineColumns(() => {
   return {
     date: useDateColumn({ headerLabel: () => t('date') }),
     vm: useLinkOrTextColumn({ headerLabel: () => t('vm') }),
-    backupRepository: useLinkOrTextColumn({ headerLabel: () => t('backup-repository') }),
+    backupRepository: useLinkOrTextColumn({ headerLabel: () => t('br') }),
     tags: useTagColumn({ headerLabel: () => t('tags') }),
     selectItem: useSelectItemColumn(),
   }

@@ -27,7 +27,7 @@ export const useXoVmBackupArchiveCollection = defineRemoteResource({
       .map(backupRepositoryId => `backup-repository=${backupRepositoryId}`)
       .join('&')
 
-    return `${BASE_URL}/backup-archives?fields=${vmBackupArchiveFields.join(',')}&ndjson=true&${queryParamBackupRepositoriesIds}`
+    return `${BASE_URL}/backup-archives?type=xo-vm-backup&fields=${vmBackupArchiveFields.join(',')}&ndjson=true&${queryParamBackupRepositoriesIds}`
   },
   stream: true,
   initWatchCollection: () =>
@@ -42,7 +42,7 @@ export const useXoVmBackupArchiveCollection = defineRemoteResource({
         const [ids] = context.args
         const backupRepositoriesIds = toValue(ids)
 
-        return backupRepositoriesIds.includes(obj.backupRepository)
+        return obj.type === 'xo-vm-backup' && backupRepositoriesIds.includes(obj.backupRepository)
       },
     }),
   initialData: () => [] as FrontXoVmBackupArchive[],

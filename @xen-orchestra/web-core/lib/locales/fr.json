@@ -338,6 +338,7 @@
   "bonded-network": "Réseau lié",
   "boot-firmware": "Firmware de démarrage",
   "bootable": "Amorçable",
+  "br": "BR",
   "br-details": "Détails du BR",
   "br-type-details": "Détails {type}",
   "bucket-name": "Nom du bucket",
