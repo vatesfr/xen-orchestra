@@ -3,6 +3,7 @@ import { VBD_MODE } from '@/libs/xen-api/xen-api.enums.ts'
 import type { XenApiVbd, XenApiVdi } from '@/libs/xen-api/xen-api.types.ts'
 import { getVdiFormat } from '@/modules/vdi/utils/vdi.util.ts'
 import { useSrStore } from '@/stores/xen-api/sr.store.ts'
+import { useVdiStore } from '@/stores/xen-api/vdi.store.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
 import { CONNECTION_STATUS } from '@core/types/connection.ts'
@@ -39,6 +40,7 @@ export function useVdiQueryBuilder(
   const { t } = useI18n()
 
   const { getByOpaqueRef: getSrByOpaqueRef } = useSrStore().subscribe()
+  const { getChainPhysicalUsage } = useVdiStore().subscribe()
 
   const vdis = toComputed(rawVdis)
   const vbds = toComputed(rawVbds)
@@ -51,7 +53,7 @@ export function useVdiQueryBuilder(
       return {
         ...vdi,
         format: getVdiFormat(vdi.sm_config['image-format']),
-        used_space: vdi.virtual_size === 0 ? 0 : percent(vdi.physical_utilisation, vdi.virtual_size, 0),
+        used_space: vdi.virtual_size === 0 ? 0 : percent(getChainPhysicalUsage(vdi), vdi.virtual_size, 0),
         status: getConnectionStatus(vdiVbds.map(vdiVbd => vdiVbd.currently_attached)),
         device: vbd?.device,
         sr_name: getSrByOpaqueRef(vdi.SR)?.name_label ?? '',
