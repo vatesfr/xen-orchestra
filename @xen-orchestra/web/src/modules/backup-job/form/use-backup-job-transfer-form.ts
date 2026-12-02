@@ -180,6 +180,7 @@ export function useBackupJobTransferForm(
   const { id: snapshotSyncTagSelectId } = useFormSelect('snapshotSyncTag', vmTags, {
     searchable: true,
     required: true,
+    disabled: () => formData.offlineBackup,
   })
 
   const bindings = reactive({
