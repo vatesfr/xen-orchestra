@@ -7,7 +7,7 @@ import { findCardNumbers, findLegends } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { itShowsHostDashboardCard } from '@/test/host-dashboard-card.ts'
 import { t } from '@/test/i18n.ts'
-import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import { vmStatusLegends } from '@/test/vm-status-legends.ts'
 import { VM_POWER_STATE } from '@vates/types'
@@ -23,11 +23,6 @@ const host = createHost({ id: 'host-1' as FrontXoHost['id'] })
 function createVmInState(id: string, powerState: FrontXoVm['power_state'], hostId = host.id) {
   return createVm({ id: id as FrontXoVm['id'], $container: hostId, power_state: powerState })
 }
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-  vmCollectionMock.reset()
-})
 
 function mountVmsStatus() {
   return mount(HostDashboardVmsStatus, {

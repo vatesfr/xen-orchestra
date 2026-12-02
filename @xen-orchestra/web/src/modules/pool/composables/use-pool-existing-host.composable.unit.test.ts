@@ -3,39 +3,29 @@ import { usePoolExistingHost } from '@/modules/pool/composables/use-pool-existin
 import { useXoPoolAddHostJob } from '@/modules/pool/jobs/xo-pool-add-host.job.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { useXoServerForgetJob } from '@/modules/server/jobs/xo-server-forget.job.ts'
-import type {
-  FrontXoServer,
-  useXoServerCollection,
-} from '@/modules/server/remote-resources/use-xo-server-collection.ts'
+import type { FrontXoServer } from '@/modules/server/remote-resources/use-xo-server-collection.ts'
 import { createHost } from '@/test/create-host.ts'
-import { createJobStub } from '@/test/create-job-result.ts'
+import { createJobStub, findJobArgs, findJobTarget } from '@/test/create-job-result.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { createServer } from '@/test/create-server.ts'
-import { groupBy } from '@/test/group-by.ts'
+import { itOpensDrawer } from '@/test/drawer-job.ts'
 import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { mockXoServerCollection, serverCollectionMock } from '@/test/mock-xo-server-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import { flushPromises } from '@vue/test-utils'
-import { computed, type MaybeRefOrGetter, ref, toValue } from 'vue'
 
 type ExistingHostDrawerOptions = {
   events: { onConfirm: (hostId: FrontXoHost['id'] | undefined) => unknown }
 }
-
-const servers = ref<FrontXoServer[]>([])
 
 const forgetJob = createJobStub(useXoServerForgetJob)
 const addHostJob = createJobStub(useXoPoolAddHostJob)
 
 mockXoCollections('host', 'pool')
 
-mockModule(import('@/modules/server/remote-resources/use-xo-server-collection.ts'), () => ({
-  useXoServerCollection: (() => ({
-    serverByPool: computed(() => groupBy(servers.value, server => server.poolId)),
-  })) as unknown as typeof useXoServerCollection,
-}))
+mockXoServerCollection()
 
 mockOverlay()
 
@@ -49,11 +39,9 @@ const SOURCE_SERVER = createServer({ id: 'server-2' as FrontXoServer['id'], pool
 
 beforeEach(() => {
   vi.restoreAllMocks()
-  overlayMock.reset()
-  xoCollectionsMock.reset()
   xoCollectionsMock.hosts.value = [HOST]
   xoCollectionsMock.pools.value = [POOL]
-  servers.value = [SOURCE_SERVER]
+  serverCollectionMock.servers.value = [SOURCE_SERVER]
   forgetJob.reset()
   addHostJob.reset()
   forgetJob.run.mockResolvedValue([{ status: 'fulfilled', value: undefined }])
@@ -71,12 +59,9 @@ function mountExistingHost() {
 }
 
 describe('addExistingHost', () => {
-  it('opens the drawer for the pool', () => {
-    const { result, drawer } = mountExistingHost()
-
-    result.addExistingHost()
-
-    expect(drawer.open.mock.lastCall?.[0].props.poolId).toBe(POOL.id)
+  itOpensDrawer('opens the drawer for the pool', {
+    open: () => mountExistingHost().result.addExistingHost(),
+    props: expect.objectContaining({ poolId: POOL.id }),
   })
 })
 
@@ -93,7 +78,7 @@ describe('on confirm', () => {
 
     drawer.events.onConfirm(HOST.id)
 
-    expect((addHostJob.use.mock.lastCall as MaybeRefOrGetter<unknown>[]).map(arg => toValue(arg))).toEqual([POOL, { hostId: HOST.id }])
+    expect(findJobArgs(addHostJob)).toEqual([POOL, { hostId: HOST.id }])
     expect(addHostJob.run).toHaveBeenCalledWith({ detached: true, onSuccess: expect.any(Function) })
   })
 
@@ -104,7 +89,7 @@ describe('on confirm', () => {
     drawer.events.onConfirm(HOST.id)
     await flushPromises()
 
-    expect(toValue((forgetJob.use.mock.lastCall?.[0] as MaybeRefOrGetter<unknown>[])[0])).toBe(SOURCE_SERVER.id)
+    expect(findJobTarget(forgetJob)).toBe(SOURCE_SERVER.id)
     expect(forgetJob.run).toHaveBeenCalledOnce()
   })
 

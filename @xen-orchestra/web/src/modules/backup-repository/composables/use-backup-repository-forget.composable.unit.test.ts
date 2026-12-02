@@ -13,8 +13,8 @@ import {
   itUnselectsOnSuccess,
 } from '@/test/detached-selection-job.ts'
 import { t } from '@/test/i18n.ts'
-import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
-import { routeQueryMock, mockRouteQuery } from '@/test/mock-route-query.ts'
+import { mockOverlay } from '@/test/mock-overlay.ts'
+import { mockRouteQuery } from '@/test/mock-route-query.ts'
 
 // The job subscribes to server events, unavailable in tests
 const forgetJob = createJobStub(useXoBackupRepositoryForgetJob)
@@ -26,9 +26,7 @@ mockOverlay()
 
 beforeEach(() => {
   vi.restoreAllMocks()
-  overlayMock.reset()
   forgetJob.reset()
-  routeQueryMock.reset()
 })
 
 const [firstBr, secondBr] = createTwoBrs()
@@ -66,15 +64,6 @@ describe('forgetBackupRepositories', () => {
 
 describe('on confirm', () => {
   itUnselectsOnSuccess(forgetCase)
-
-  it('keeps the repository shown in the side panel selected when the job failed', async () => {
-    // A failed detached job never calls `onSuccess`
-    routeQueryMock.query.value = firstBr.id
-
-    await forgetAction.confirm([firstBr])
-
-    expect(routeQueryMock.query.value).toBe(firstBr.id)
-  })
 })
 
 describe('redirection', () => {

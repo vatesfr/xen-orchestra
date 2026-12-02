@@ -9,75 +9,49 @@ import { useXoPluginConfigureJob } from '@/modules/plugin/jobs/xo-plugin-configu
 import { useXoPluginTestJob } from '@/modules/plugin/jobs/xo-plugin-test.job.ts'
 import type { FrontXoPlugin } from '@/modules/plugin/remote-resources/use-xo-plugin-collection.ts'
 import { itRunsJobFromAction } from '@/test/action-item-job.ts'
-import { createJobResult, type JobResultState, toJobComposableResult } from '@/test/create-job-result.ts'
+import { createJobStub, findJobArgs, type JobResultState, toJobComposableResult } from '@/test/create-job-result.ts'
 import { createPlugin } from '@/test/create-plugin.ts'
 import { t } from '@/test/i18n.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 import type { LeafActionItem } from '@core/components/menu/VtsActionsMenu.vue'
-import { toValue } from 'vue'
 
 // The composables open overlays and run jobs, which call the REST API
-const useChangeStateJob = mockedExport(useXoPluginChangeStateJob)
-const useAutoloadJob = mockedExport(useXoPluginAutoloadJob)
-const useDrawerJob = mockedExport(useXoPluginDrawerJob)
-const useDelete = mockedExport(useXoPluginConfigurationDelete)
-
-const changeState = vi.fn()
-const updateAutoload = vi.fn()
-const configurePlugin = vi.fn()
-const testPlugin = vi.fn()
-const deleteConfiguration = vi.fn()
+const changeStateJob = createJobStub(useXoPluginChangeStateJob)
+const autoloadJob = createJobStub(useXoPluginAutoloadJob)
+const deleteJob = createJobStub(useXoPluginConfigurationDelete, result =>
+  toJobComposableResult(result, 'deleteConfiguration', 'isDeletingConfiguration')
+)
 
 // Both drawer actions use the same composable, told apart by the job they run
-const drawerJobs = new Map<unknown, unknown>()
+const useDrawerJob = mockedExport(useXoPluginDrawerJob)
+
+function createDrawerJobStub() {
+  return createJobStub(undefined, ({ run, ...state }) => ({ openDrawer: run, ...state }))
+}
+
+const configureJob = createDrawerJobStub()
+const testJob = createDrawerJobStub()
+
+const drawerJobs = new Map<unknown, typeof configureJob>([
+  [useXoPluginConfigureJob, configureJob],
+  [useXoPluginTestJob, testJob],
+])
 
 beforeEach(() => {
-  changeState.mockReset()
-  updateAutoload.mockReset()
-  configurePlugin.mockReset()
-  testPlugin.mockReset()
-  deleteConfiguration.mockReset()
+  changeStateJob.reset()
+  autoloadJob.reset()
+  deleteJob.reset()
+  configureJob.reset()
+  testJob.reset()
 
-  mockChangeStateJob()
-  mockAutoloadJob()
-  useDrawerJob.mockImplementation((_plugin, { useJob }) => drawerJobs.get(useJob))
-  mockDrawerJob(useXoPluginConfigureJob, configurePlugin)
-  mockDrawerJob(useXoPluginTestJob, testPlugin)
-  mockDelete()
+  useDrawerJob.mockImplementation((_plugin, { useJob }) => drawerJobs.get(useJob)?.use())
 })
 
 const RUNNING: JobResultState = { canRun: false, isRunning: true }
 
-function mockChangeStateJob(state: JobResultState = {}) {
-  useChangeStateJob.mockReturnValue(createJobResult(changeState, state))
-}
-
-function mockAutoloadJob(state: JobResultState = {}) {
-  useAutoloadJob.mockReturnValue(createJobResult(updateAutoload, state))
-}
-
-function mockDrawerJob(useJob: unknown, openDrawer: () => void, state: Parameters<typeof createJobResult>[1] = {}) {
-  const { run, ...jobState } = createJobResult(openDrawer, state)
-
-  drawerJobs.set(useJob, { openDrawer: run, ...jobState })
-}
-
-function mockDelete(state: Parameters<typeof createJobResult>[1] = {}) {
-  useDelete.mockReturnValue(
-    toJobComposableResult(createJobResult(deleteConfiguration, state), 'deleteConfiguration', 'isDeletingConfiguration')
-  )
-}
-
 function mountActions(plugin: FrontXoPlugin = createPlugin()) {
   return mountComposable(() => useXoPluginActions(plugin)).wrapper.vm
-}
-
-// The jobs receive the targeted state as a getter
-function findTargetedState(useJob: typeof useChangeStateJob) {
-  const [, state] = useJob.mock.lastCall ?? []
-
-  return toValue(state)
 }
 
 type StateActionCase = [
@@ -86,9 +60,7 @@ type StateActionCase = [
     field: 'loaded' | 'autoload'
     target: string
     targets: { value: boolean | undefined; label: string; icon: string; targetedState: boolean }[]
-    useJob: typeof useChangeStateJob
-    run: typeof changeState
-    setJobState: (state: JobResultState) => void
+    job: typeof changeStateJob
     errorMessage: string
     disabledWhile: Record<string, () => void>
   },
@@ -105,13 +77,11 @@ const STATE_ACTIONS: StateActionCase[] = [
         { value: false, label: 'action:load', icon: 'action:connect', targetedState: true },
         { value: undefined, label: 'action:load', icon: 'action:connect', targetedState: true },
       ],
-      useJob: useChangeStateJob,
-      run: changeState,
-      setJobState: mockChangeStateJob,
+      job: changeStateJob,
       errorMessage: 'not configured',
       disabledWhile: {
-        'the autoload is being updated': () => mockAutoloadJob(RUNNING),
-        'the plugin is being tested': () => mockDrawerJob(useXoPluginTestJob, testPlugin, RUNNING),
+        'the autoload is being updated': () => autoloadJob.setState(RUNNING),
+        'the plugin is being tested': () => testJob.setState(RUNNING),
       },
     },
   ],
@@ -124,37 +94,34 @@ const STATE_ACTIONS: StateActionCase[] = [
         { value: true, label: 'action:disable-load-at-startup', icon: 'action:change-state', targetedState: false },
         { value: false, label: 'action:enable-load-at-startup', icon: 'action:change-state', targetedState: true },
       ],
-      useJob: useAutoloadJob,
-      run: updateAutoload,
-      setJobState: mockAutoloadJob,
+      job: autoloadJob,
       errorMessage: 'missing plugin',
-      disabledWhile: { 'the plugin is being loaded or unloaded': () => mockChangeStateJob(RUNNING) },
+      disabledWhile: { 'the plugin is being loaded or unloaded': () => changeStateJob.setState(RUNNING) },
     },
   ],
 ]
 
-describe.each(STATE_ACTIONS)(
-  '%s',
-  (action, { field, target, targets, useJob, run, setJobState, errorMessage, disabledWhile }) => {
-    it.each(targets)(
-      `targets the opposite ${target} of a plugin with $value as ${field}`,
-      ({ value, label, icon, targetedState }) => {
-        const actionItem = mountActions(createPlugin({ [field]: value }))[action]
+describe.each(STATE_ACTIONS)('%s', (action, { field, target, targets, job, errorMessage, disabledWhile }) => {
+  it.each(targets)(
+    `targets the opposite ${target} of a plugin with $value as ${field}`,
+    ({ value, label, icon, targetedState }) => {
+      const actionItem = mountActions(createPlugin({ [field]: value }))[action]
 
-        expect({ label: actionItem.label, icon: actionItem.icon }).toEqual({ label: t(label), icon })
-        expect(findTargetedState(useJob)).toBe(targetedState)
-      }
-    )
+      expect({ label: actionItem.label, icon: actionItem.icon }).toEqual({ label: t(label), icon })
+      const [, targetedJobState] = findJobArgs(job)
 
-    itRunsJobFromAction({
-      getAction: () => mountActions()[action],
-      setJobState,
-      errorMessage,
-      click: { run },
-      disabledWhile,
-    })
-  }
-)
+      expect(targetedJobState).toBe(targetedState)
+    }
+  )
+
+  itRunsJobFromAction({
+    getAction: () => mountActions()[action],
+    setJobState: state => job.setState(state),
+    errorMessage,
+    click: { run: job.run },
+    disabledWhile,
+  })
+})
 
 describe('drawers', () => {
   it.each([
@@ -172,8 +139,7 @@ describe('drawers', () => {
 type DrawerActionCase = [
   action: 'configureAction' | 'testAction',
   {
-    useJob: unknown
-    openDrawer: typeof configurePlugin
+    job: typeof configureJob
     drawer: string
     item: Partial<LeafActionItem>
     errorMessage: string
@@ -185,33 +151,31 @@ const DRAWER_ACTIONS: DrawerActionCase[] = [
   [
     'configureAction',
     {
-      useJob: useXoPluginConfigureJob,
-      openDrawer: configurePlugin,
+      job: configureJob,
       drawer: 'configuration',
       item: { label: t('action:configure'), icon: 'action:edit' },
       errorMessage: 'not configurable',
-      disabledWhile: { 'the configuration is being deleted': () => mockDelete(RUNNING) },
+      disabledWhile: { 'the configuration is being deleted': () => deleteJob.setState(RUNNING) },
     },
   ],
   [
     'testAction',
     {
-      useJob: useXoPluginTestJob,
-      openDrawer: testPlugin,
+      job: testJob,
       drawer: 'test',
       item: { label: t('action:test-plugin'), icon: 'action:scan' },
       errorMessage: 'not loaded',
-      disabledWhile: { 'the plugin is being loaded or unloaded': () => mockChangeStateJob(RUNNING) },
+      disabledWhile: { 'the plugin is being loaded or unloaded': () => changeStateJob.setState(RUNNING) },
     },
   ],
 ]
 
-describe.each(DRAWER_ACTIONS)('%s', (action, { useJob, openDrawer, drawer, item, errorMessage, disabledWhile }) => {
+describe.each(DRAWER_ACTIONS)('%s', (action, { job, drawer, item, errorMessage, disabledWhile }) => {
   itRunsJobFromAction({
     getAction: () => mountActions()[action],
-    setJobState: state => mockDrawerJob(useJob, openDrawer, state),
+    setJobState: state => job.setState(state),
     errorMessage,
-    click: { run: openDrawer, name: `opens the ${drawer} drawer on click`, item },
+    click: { run: job.run, name: `opens the ${drawer} drawer on click`, item },
     disabledWhile,
   })
 })
@@ -219,15 +183,15 @@ describe.each(DRAWER_ACTIONS)('%s', (action, { useJob, openDrawer, drawer, item,
 describe('deleteConfigurationAction', () => {
   itRunsJobFromAction({
     getAction: () => mountActions().deleteConfigurationAction,
-    setJobState: mockDelete,
+    setJobState: state => deleteJob.setState(state),
     errorMessage: 'plugin loaded',
     click: {
-      run: deleteConfiguration,
+      run: deleteJob.run,
       name: 'asks to delete the configuration on click, apart from the other actions',
       item: { label: t('action:delete-configuration'), icon: 'action:delete', accent: 'danger', separator: true },
     },
     disabledWhile: {
-      'the configuration is being saved': () => mockDrawerJob(useXoPluginConfigureJob, configurePlugin, RUNNING),
+      'the configuration is being saved': () => configureJob.setState(RUNNING),
     },
   })
 })

@@ -4,101 +4,26 @@ import {
   type BackupJobTargetFormData,
   useBackupJobTargetForm,
 } from '@/modules/backup-job/form/use-backup-job-target-form.ts'
-import type {
-  FrontXoBackupRepository,
-  useXoBackupRepositoryCollection,
-} from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
-import type { useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
-import type { useXoPbdCollection } from '@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'
-import type { useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import type { FrontXoProxy, useXoProxyCollection } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
-import type { useXoSrCollection } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
-import type { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { createBr } from '@/test/create-br.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
-import { reactive, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-const PROXY_ID = 'proxy-1' as FrontXoProxy['id']
+import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
+import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
+import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
+import {
+  createBackupJobTargetBackupRepositoryFormData,
+  createBackupJobTargetFormData,
+} from '@/test/backup-job-form-data.ts'
+import { createBr, PROXY_BR } from '@/test/create-br.ts'
+import { PROXY_ID } from '@/test/create-proxy.ts'
+import { backupRepositoryCollectionMock } from '@/test/mock-xo-backup-repository-collection.ts'
+import { mountFormComposable } from '@/test/mount-composable.ts'
+import { ref } from 'vue'
 
 const NO_PROXY_BR = createBr({ id: 'br-no-proxy' as FrontXoBackupRepository['id'] })
-const PROXY_BR = createBr({ id: 'br-proxy' as FrontXoBackupRepository['id'], proxy: PROXY_ID })
 
-mockModule(import('@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'), () => ({
-  useXoProxyCollection: (() => ({ proxies: ref([]) })) as unknown as typeof useXoProxyCollection,
-}))
+mockBackupJobFormCollections()
 
-mockModule(import('@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'), () => ({
-  useXoBackupRepositoryCollection: (() => ({
-    backupRepositories: ref([NO_PROXY_BR, PROXY_BR]),
-    areBackupRepositoriesReady: ref(true),
-  })) as unknown as typeof useXoBackupRepositoryCollection,
-}))
-
-mockModule(import('@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'), () => ({
-  useXoPbdCollection: (() => ({
-    getPbdsByIds: () => [],
-    pbdsBySr: ref(new Map()),
-  })) as unknown as typeof useXoPbdCollection,
-}))
-
-mockModule(import('@/modules/host/remote-resources/use-xo-host-collection.ts'), () => ({
-  useXoHostCollection: (() => ({ getHostById: () => undefined })) as unknown as typeof useXoHostCollection,
-}))
-
-mockModule(import('@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'), () => ({
-  useXoSrCollection: (() => ({ srs: ref([]), areSrsReady: ref(true) })) as unknown as typeof useXoSrCollection,
-}))
-
-mockModule(import('@/modules/pool/remote-resources/use-xo-pool-collection.ts'), () => ({
-  useXoPoolCollection: (() => ({ getPoolById: () => undefined })) as unknown as typeof useXoPoolCollection,
-}))
-
-mockModule(import('@/modules/vm/remote-resources/use-xo-vm-collection.ts'), () => ({
-  useXoVmCollection: (() => ({ vms: ref([]) })) as unknown as typeof useXoVmCollection,
-}))
-
-function createTargetFormData(): BackupJobTargetFormData {
-  return {
-    storageTargets: ['backup-repository'],
-    backupRepository: {
-      targetProxy: undefined,
-      backupRepositoryScopeType: 'all',
-      backupRepositoryIds: [],
-      backupRepositoryFilter: '',
-      backupDistribution: 'every',
-      exportRetention: 3,
-      ltrDailyRetention: 0,
-      ltrDailyKeep: undefined,
-      ltrWeeklyRetention: 0,
-      ltrWeeklyKeep: undefined,
-      ltrMonthlyRetention: 0,
-      ltrMonthlyKeep: undefined,
-      ltrYearlyRetention: 0,
-      ltrYearlyKeep: undefined,
-      strictGfs: false,
-      mergeBackupsSynchronously: false,
-    },
-    storageRepository: {
-      storageRepositoryScopeType: 'all',
-      storageRepositoryIds: [],
-      storageRepositoryFilter: '',
-      replicaDistribution: 'every',
-      copyRetention: undefined,
-    },
-    healthCheck: {
-      healthCheckEnabled: false,
-      healthCheckSr: undefined,
-      healthCheckVmTags: [],
-      healthCheckTimeout: 10,
-      healthCheckSchedule: 'always',
-      healthCheckMonthDays: [],
-      healthCheckWeekDays: [],
-      healthCheckHours: [],
-    },
-  }
-}
+beforeEach(() => {
+  backupRepositoryCollectionMock.backupRepositories.value = [NO_PROXY_BR, PROXY_BR]
+})
 
 function mountTargetForm(
   dataSource: BackupJobDataSource,
@@ -111,25 +36,13 @@ function mountTargetForm(
     sourceProxy?: FrontXoProxy['id']
   } = {}
 ) {
-  const formData = createTargetFormData()
-
-  return mountComposable(() => {
-    const { t } = useI18n()
-
-    return {
-      ...useBackupJobTargetForm(
-        reactive({
-          ...formData,
-          storageTargets: storageTargets ?? formData.storageTargets,
-          backupRepository: { ...formData.backupRepository, ...backupRepository },
-        }),
-        ref(dataSource),
-        ref(undefined),
-        ref(sourceProxy)
-      ),
-      t,
-    }
-  }).wrapper.vm
+  return mountFormComposable(
+    data => useBackupJobTargetForm(data, ref(dataSource), ref(undefined), ref(sourceProxy)),
+    createBackupJobTargetFormData({
+      ...(storageTargets !== undefined && { storageTargets }),
+      backupRepository: createBackupJobTargetBackupRepositoryFormData(backupRepository),
+    })
+  )
 }
 
 function getSections(form: ReturnType<typeof mountTargetForm>) {

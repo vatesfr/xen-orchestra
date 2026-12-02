@@ -2,26 +2,23 @@ import { useVmResume } from '@/modules/vm/composables/use-vm-resume.composable.t
 import { useXoVmResumeJob } from '@/modules/vm/jobs/xo-vm-resume.job.ts'
 import { useXoVmUnpauseJob } from '@/modules/vm/jobs/xo-vm-unpause.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { createJobResult } from '@/test/create-job-result.ts'
+import { createJobStub, findJobTargetIds } from '@/test/create-job-result.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { t } from '@/test/i18n.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { mockedExport } from '@/test/spy-on-module.ts'
 import { VM_POWER_STATE } from '@vates/types'
-import { type MaybeRefOrGetter, ref, toValue } from 'vue'
+import { type MaybeRefOrGetter, ref } from 'vue'
 
 // The jobs call the REST API and subscribe to server events
-const useUnpauseJob = mockedExport(useXoVmUnpauseJob)
-const useResumeJob = mockedExport(useXoVmResumeJob)
+const unpauseJob = createJobStub(useXoVmUnpauseJob)
+const resumeJob = createJobStub(useXoVmResumeJob)
 
-const unpause = vi.fn()
-const resume = vi.fn()
+const { run: unpause } = unpauseJob
+const { run: resume } = resumeJob
 
 beforeEach(() => {
-  unpause.mockReset()
-  resume.mockReset()
-  useUnpauseJob.mockReturnValue(createJobResult(unpause))
-  useResumeJob.mockReturnValue(createJobResult(resume))
+  unpauseJob.reset()
+  resumeJob.reset()
 })
 
 const pausedVm = createVm({ id: 'vm-paused' as FrontXoVm['id'], power_state: VM_POWER_STATE.PAUSED })
@@ -32,18 +29,14 @@ function mountResume(vms: MaybeRefOrGetter<FrontXoVm[]>) {
   return mountComposable(() => useVmResume(vms)).wrapper.vm
 }
 
-function getJobVmIds(useJob: typeof useUnpauseJob) {
-  return toValue(useJob.mock.calls[0][0] as MaybeRefOrGetter<FrontXoVm[]>).map(vm => vm.id)
-}
-
 describe('resumeVms', () => {
   it('unpauses the paused VMs and resumes the suspended ones', () => {
     const result = mountResume([pausedVm, suspendedVm])
 
     result.resumeVms()
 
-    expect(getJobVmIds(useUnpauseJob)).toEqual([pausedVm.id])
-    expect(getJobVmIds(useResumeJob)).toEqual([suspendedVm.id])
+    expect(findJobTargetIds(unpauseJob)).toEqual([pausedVm.id])
+    expect(findJobTargetIds(resumeJob)).toEqual([suspendedVm.id])
     expect(unpause).toHaveBeenCalledOnce()
     expect(resume).toHaveBeenCalledOnce()
   })
@@ -51,8 +44,8 @@ describe('resumeVms', () => {
   it('leaves the VMs neither paused nor suspended untouched', () => {
     mountResume([pausedVm, runningVm, suspendedVm])
 
-    expect(getJobVmIds(useUnpauseJob)).toEqual([pausedVm.id])
-    expect(getJobVmIds(useResumeJob)).toEqual([suspendedVm.id])
+    expect(findJobTargetIds(unpauseJob)).toEqual([pausedVm.id])
+    expect(findJobTargetIds(resumeJob)).toEqual([suspendedVm.id])
   })
 
   it('only unpauses when every VM is paused', () => {
@@ -77,8 +70,8 @@ describe('resumeVms', () => {
 
     result.resumeVms()
 
-    expect(getJobVmIds(useUnpauseJob)).toEqual([])
-    expect(getJobVmIds(useResumeJob)).toEqual([suspendedVm.id])
+    expect(findJobTargetIds(unpauseJob)).toEqual([])
+    expect(findJobTargetIds(resumeJob)).toEqual([suspendedVm.id])
     expect(unpause).not.toHaveBeenCalled()
     expect(resume).toHaveBeenCalledOnce()
   })
@@ -114,7 +107,7 @@ describe('canResumeVms', () => {
   })
 
   it('explains why the paused VMs cannot be unpaused', () => {
-    useUnpauseJob.mockReturnValue(createJobResult(unpause, { canRun: false, errorMessage: 'Resume in progress…' }))
+    unpauseJob.setState({ canRun: false, errorMessage: 'Resume in progress…' })
 
     const result = mountResume([pausedVm, suspendedVm])
 
@@ -123,7 +116,7 @@ describe('canResumeVms', () => {
   })
 
   it('explains why the suspended VMs cannot be resumed', () => {
-    useResumeJob.mockReturnValue(createJobResult(resume, { canRun: false, errorMessage: 'Resume in progress…' }))
+    resumeJob.setState({ canRun: false, errorMessage: 'Resume in progress…' })
 
     const result = mountResume([pausedVm, suspendedVm])
 
@@ -133,7 +126,7 @@ describe('canResumeVms', () => {
 
   it('ignores the job left without VMs', () => {
     // A job given no VMs cannot run, it must not block the other one
-    useUnpauseJob.mockReturnValue(createJobResult(unpause, { canRun: false, errorMessage: 'No VMs to resume' }))
+    unpauseJob.setState({ canRun: false, errorMessage: 'No VMs to resume' })
 
     const result = mountResume([suspendedVm])
 
@@ -148,13 +141,13 @@ describe('isResumingVms', () => {
   })
 
   it('is true while unpausing', () => {
-    useUnpauseJob.mockReturnValue(createJobResult(unpause, { isRunning: true }))
+    unpauseJob.setState({ isRunning: true })
 
     expect(mountResume([pausedVm]).isResumingVms).toBe(true)
   })
 
   it('is true while resuming', () => {
-    useResumeJob.mockReturnValue(createJobResult(resume, { isRunning: true }))
+    resumeJob.setState({ isRunning: true })
 
     expect(mountResume([suspendedVm]).isResumingVms).toBe(true)
   })

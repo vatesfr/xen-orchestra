@@ -1,6 +1,7 @@
 import VtsActionModal from '@core/components/modal/VtsActionModal.vue'
 import { createGlobalTestConfig } from '@core-test/create-global-test-config.ts'
 import { submitConfirmationText } from '@core-test/submit-confirmation-text.ts'
+import { submitForm } from '@core-test/submit-form.ts'
 import { mount } from '@vue/test-utils'
 
 function mountActionModal(confirmationText?: string) {
@@ -22,7 +23,7 @@ it('confirms directly when no confirmation text is asked', async () => {
 
   expect(wrapper.find('input').exists()).toBe(false)
 
-  await wrapper.get('form').trigger('submit')
+  await submitForm(wrapper)
 
   expect(wrapper.emitted('confirm')).toHaveLength(1)
 })

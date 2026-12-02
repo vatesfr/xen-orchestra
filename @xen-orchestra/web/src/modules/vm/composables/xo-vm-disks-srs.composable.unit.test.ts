@@ -33,9 +33,6 @@ const vbds = [
 ]
 
 beforeEach(() => {
-  vmDeviceCollectionsMock.reset()
-  xoCollectionsMock.reset()
-
   vmDeviceCollectionsMock.vbds.value = vbds
   vmDeviceCollectionsMock.vdis.value = [systemVdi, dataVdi, backupVdi, isoVdi]
   xoCollectionsMock.srs.value = [localSr, nfsSr, isoSr]

@@ -2,14 +2,10 @@ import { useVmQueryBuilder } from '@/modules/vm/composables/use-vm-query-builder
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { ONE_GB } from '@/shared/constants.ts'
 import { createVm } from '@/test/create-vm.ts'
-import { vmDeviceCollectionsMock, mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
+import { mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 
 mockXoVmDeviceCollections('vbd', 'vdi')
-
-beforeEach(() => {
-  vmDeviceCollectionsMock.reset()
-})
 
 function createVmWithRam(id: string, ramSize: number) {
   return createVm({

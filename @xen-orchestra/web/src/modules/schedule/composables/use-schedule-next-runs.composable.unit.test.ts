@@ -1,6 +1,5 @@
 import { useScheduleNextRuns } from '@/modules/schedule/composables/use-schedule-next-runs.composable.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
-import { useI18n } from 'vue-i18n'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -12,11 +11,7 @@ afterEach(() => {
 })
 
 function mountNextRuns(cron: string, timezone: string | undefined, count?: number) {
-  return mountComposable(() => {
-    const { locale } = useI18n()
-
-    return { nextRuns: useScheduleNextRuns(cron, timezone, count), locale }
-  }).wrapper.vm
+  return mountComposableWithI18n(() => ({ nextRuns: useScheduleNextRuns(cron, timezone, count) }))
 }
 
 function formatRun(locale: string, timezone: string, date: Date) {

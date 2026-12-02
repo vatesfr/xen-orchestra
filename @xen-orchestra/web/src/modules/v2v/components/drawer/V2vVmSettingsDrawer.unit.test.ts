@@ -3,12 +3,11 @@ import V2vDiskMappingTable from '@/modules/v2v/components/mapping/V2vDiskMapping
 import V2vNicMappingTable from '@/modules/v2v/components/mapping/V2vNicMappingTable.vue'
 import V2vVmOptionsFields from '@/modules/v2v/components/mapping/V2vVmOptionsFields.vue'
 import type { V2vMigrationListVm } from '@/modules/v2v/types/v2v-migration-list.type.ts'
-import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
 import { findTitles } from '@/test/find-titles.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { HOLD_LOADING } from '@/test/hold-loading.ts'
 import { t } from '@/test/i18n.ts'
-import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import {
   mountV2vVmMappingComponent,
   V2V_FULLY_OVERRIDDEN_LIST_VM,
@@ -33,6 +32,8 @@ import {
 } from '@/test/v2v-mapping-fixtures.ts'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
+import { itCancelsFromCancelButton, itOffersDrawerButtons } from '@core-test/drawer.ts'
+import { submitForm } from '@core-test/submit-form.ts'
 import type { XoV2vVm } from '@vates/types'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
@@ -58,10 +59,6 @@ function mountDrawer({ vm = V2V_MAPPED_VM, listVm }: { vm?: XoV2vVm; listVm?: V2
 function getOptionsFields(wrapper: VueWrapper) {
   return wrapper.getComponent(V2vVmOptionsFields)
 }
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
 
 it('names the VM in its title', async () => {
   const wrapper = await mountDrawer()
@@ -107,11 +104,7 @@ it('shows the options of the VM', async () => {
   })
 })
 
-it('offers to cancel or to save', async () => {
-  const wrapper = await mountDrawer()
-
-  expect(findDrawerButtonLabels(wrapper)).toEqual([t('cancel'), t('action:save')])
-})
+itOffersDrawerButtons('offers to cancel or to save', mountDrawer, [t('cancel'), t('action:save')])
 
 it('shows the targets loading and cannot be saved while the pool offers load', async () => {
   HOLD_LOADING.SRs()
@@ -170,18 +163,17 @@ it.each([
   const wrapper = await mountDrawer()
 
   change(wrapper)
-  await submitDrawer(wrapper)
+  await submitForm(wrapper)
 
   expect(wrapper.emitted('confirm')).toStrictEqual([[overrides]])
 })
 
-it.each([
-  ['from the cancel button', cancelDrawer],
-  ['once dismissed', (wrapper: VueWrapper) => wrapper.getComponent(UiDrawer).vm.$emit('dismiss')],
-])('cancels %s', async (_, cancel) => {
+itCancelsFromCancelButton(mountDrawer)
+
+it('cancels once dismissed', async () => {
   const wrapper = await mountDrawer()
 
-  await cancel(wrapper)
+  await wrapper.getComponent(UiDrawer).vm.$emit('dismiss')
 
   expect(wrapper.emitted('cancel')).toHaveLength(1)
   expect(wrapper.emitted('confirm')).toBeUndefined()

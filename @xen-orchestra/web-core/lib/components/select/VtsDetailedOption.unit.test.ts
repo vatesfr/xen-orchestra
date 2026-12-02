@@ -1,6 +1,7 @@
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsDetailedOption from '@core/components/select/VtsDetailedOption.vue'
 import type { IconName } from '@core/icons'
+import { findEmDashPrefixedText } from '@core-test/find-em-dash-prefixed-text.ts'
 import { mountSelect } from '@core-test/mount-with-select.ts'
 import { openSelect } from '@core-test/select.ts'
 import type { VueWrapper } from '@vue/test-utils'
@@ -44,13 +45,13 @@ it('renders the label of the option', async () => {
 it('renders the details after the label', async () => {
   const option = await mountDetailedOption({ details: 'eth0' })
 
-  expect(option.get('.em-dash-prefix').text()).toBe('eth0')
+  expect(findEmDashPrefixedText(option)).toBe('eth0')
 })
 
 it('renders no details when none are passed', async () => {
   const option = await mountDetailedOption()
 
-  expect(option.find('.em-dash-prefix').exists()).toBe(false)
+  expect(findEmDashPrefixedText(option)).toBeUndefined()
 })
 
 it('renders the icon with its tooltip', async () => {

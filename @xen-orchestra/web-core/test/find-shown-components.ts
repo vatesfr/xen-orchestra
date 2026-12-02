@@ -8,3 +8,12 @@ export function findShownComponents<TComponent extends Component>(
 ): TComponent[] {
   return components.filter(component => wrapper.findComponent(component).exists())
 }
+
+// The name of each component of `components` the wrapper renders, in the order of `components`, such as the steps of
+// a drawer
+export function findShownComponentNames<TName extends string>(
+  wrapper: Pick<VueWrapper, 'findComponent'>,
+  components: Record<TName, Component>
+) {
+  return (Object.keys(components) as TName[]).filter(name => wrapper.findComponent(components[name]).exists())
+}

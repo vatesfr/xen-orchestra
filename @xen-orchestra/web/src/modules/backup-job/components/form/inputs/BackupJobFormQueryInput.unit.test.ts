@@ -1,31 +1,30 @@
 import BackupJobFormQueryInput from '@/modules/backup-job/components/form/inputs/BackupJobFormQueryInput.vue'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
+import { mountWithSetup } from '@/test/mount-with-setup.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
+import { dangerMessage } from '@core-test/field-messages.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { defineComponent, h, ref } from 'vue'
+import { h, ref } from 'vue'
 
 function mountQueryInput(initialFilter = '') {
   const filter = ref(initialFilter)
 
-  const wrapper = mount(
-    defineComponent(() => {
-      const schema = useQueryBuilderSchema<{ name_label: string }>({
-        '': useStringSchema('Any property'),
-        name_label: useStringSchema('Name'),
-      })
+  const wrapper = mountWithSetup(() => {
+    const schema = useQueryBuilderSchema<{ name_label: string }>({
+      '': useStringSchema('Any property'),
+      name_label: useStringSchema('Name'),
+    })
 
-      return () =>
-        h(BackupJobFormQueryInput, {
-          label: 'Dynamic selection query',
-          schema,
-          modelValue: filter.value,
-          'onUpdate:modelValue': (value: string) => (filter.value = value),
-        })
-    }),
-    { global: createGlobalTestConfig() }
-  )
+    return () =>
+      h(BackupJobFormQueryInput, {
+        label: 'Dynamic selection query',
+        schema,
+        modelValue: filter.value,
+        'onUpdate:modelValue': (value: string) => (filter.value = value),
+      })
+  })
 
   return { wrapper, filter }
 }
@@ -71,7 +70,7 @@ it('shows the error', () => {
       label: 'Dynamic selection query',
       schema: {},
       modelValue: '',
-      error: { content: 'Query is mandatory.', accent: 'danger' },
+      error: dangerMessage('Query is mandatory.'),
     },
     global: createGlobalTestConfig(),
   })

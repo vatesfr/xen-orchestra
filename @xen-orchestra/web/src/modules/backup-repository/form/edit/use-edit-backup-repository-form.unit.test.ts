@@ -1,19 +1,15 @@
 import { useEditBackupRepositoryForm } from '@/modules/backup-repository/form/edit/use-edit-backup-repository-form.ts'
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
-import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import { OBFUSCATED_VALUE } from '@/shared/constants.ts'
 import { createBr } from '@/test/create-br.ts'
-import { createProxy } from '@/test/create-proxy.ts'
+import { createProxy, PROXY_ID } from '@/test/create-proxy.ts'
 import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { parse as parseBackupRepositoryUrl } from 'xo-remote-parser'
 
-const PROXY_ID = 'proxy-1' as FrontXoProxy['id']
-
 mockXoProxyCollection()
 
 beforeEach(() => {
-  proxyCollectionMock.reset()
   proxyCollectionMock.proxies.value = [createProxy()]
 })
 

@@ -2,10 +2,9 @@ import { useNewVmWizard } from '@/modules/vm/composables/use-new-vm-wizard.compo
 import { provideNewVmForm } from '@/modules/vm/form/new/use-new-vm-form.ts'
 import { createTestRouter } from '@/test/create-test-router.ts'
 import { discardChangesModalMock } from '@/test/mock-discard-changes-modal.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
+import { mountComposable, withI18n } from '@/test/mount-composable.ts'
 import { chooseNewVmTemplate, mockNewVmWizard, NEW_VM_DISK_TEMPLATE, NEW_VM_POOL } from '@/test/new-vm-fixtures.ts'
 import { flushPromises } from '@vue/test-utils'
-import { useI18n } from 'vue-i18n'
 import type { Router } from 'vue-router'
 
 const seedNewVmWizard = mockNewVmWizard()
@@ -32,17 +31,16 @@ function mountWizard({
   seedNewVmWizard(run, { canRun, isRunning })
 
   const { wrapper } = mountComposable(
-    () => {
+    withI18n(() => {
       const form = provideNewVmForm()
 
       return {
         vmState: form.vmState,
         errors: form.errors,
         fieldIds: form.fieldIds,
-        t: useI18n().t,
         ...useNewVmWizard(form),
       }
-    },
+    }),
     { router }
   )
 

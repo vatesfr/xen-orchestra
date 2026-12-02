@@ -7,7 +7,6 @@ import {
   mountUnderNewVmForm,
   NEW_VM_DISK_TEMPLATE,
   NEW_VM_DISKLESS_TEMPLATE,
-  resetNewVmCollections,
   seedNewVmCollections,
 } from '@/test/new-vm-fixtures.ts'
 import UiChip from '@core/components/ui/chip/UiChip.vue'
@@ -15,10 +14,6 @@ import UiRadioButton from '@core/components/ui/radio-button/UiRadioButton.vue'
 import { nextTick } from 'vue'
 
 mockNewVmCollections()
-
-beforeEach(() => {
-  resetNewVmCollections()
-})
 
 const LONG_SSH_KEY = `ssh-rsa ${'A'.repeat(300)} user@host`
 

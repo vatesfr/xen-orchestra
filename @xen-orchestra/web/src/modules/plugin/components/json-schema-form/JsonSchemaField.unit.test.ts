@@ -4,6 +4,7 @@ import type { JsonSchema } from '@/modules/plugin/utils/json-schema.util.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { OBFUSCATED_VALUE } from '@/shared/constants.ts'
 import { createVm } from '@/test/create-vm.ts'
+import { requiredMessage } from '@/test/form-messages.ts'
 import { getCheckbox } from '@/test/get-checkbox.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { HOLD_LOADING } from '@/test/hold-loading.ts'
@@ -13,10 +14,12 @@ import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import { mountJsonSchemaForm } from '@/test/mount-json-schema-form.ts'
 import VtsInputWrapper from '@core/components/input-wrapper/VtsInputWrapper.vue'
+import { itEmitsOnClick } from '@core-test/emits-on-click.ts'
 import { hasLoader } from '@core-test/expect-loader.ts'
 import { setFieldValue } from '@core-test/field-events.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
-import { getButton } from '@core-test/get-button.ts'
+import { findElementById } from '@core-test/find-element-by-id.ts'
+import { findLabelsOfFieldsWithMessage } from '@core-test/find-input-labels.ts'
 import { findSelectOptionLabels, findShownSelections, openSelect, pickSelectOption } from '@core-test/select.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { h, nextTick } from 'vue'
@@ -26,8 +29,6 @@ mockXoCollections('host', 'pool', 'sr')
 mockXoVmCollection()
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
-  vmCollectionMock.reset()
   vmCollectionMock.vms.value = [createVm({ id: 'vm-1' as FrontXoVm['id'], name_label: 'Web server' })]
   // The pools fail to load, to test a field without options
   HOLD_LOADING.pools()
@@ -136,29 +137,29 @@ describe('string field', () => {
 })
 
 describe('string field helpers', () => {
-  it('fills the value with an example', async () => {
-    const wrapper = mountField({ schema: { type: 'string', description: 'ID attribute:\n\n- `dn`' } })
-
-    await getButton(wrapper, 'dn').trigger('click')
-
-    expect(lastEmittedValue(wrapper)).toBe('dn')
-  })
-
-  it('fills a numeric value with an example as a number', async () => {
-    const wrapper = mountField({ schema: { type: 'integer', description: 'Port:\n\n- `587`' } })
-
-    await getButton(wrapper, '587').trigger('click')
-
-    expect(lastEmittedValue(wrapper)).toBe(587)
-  })
-
-  it('resets a value to the default', async () => {
-    const wrapper = mountField({ schema: { type: 'string', default: '(uid={{name}})' }, modelValue: '(cn={{name}})' })
-
-    await getButton(wrapper, t('action:reset-to-default')).trigger('click')
-
-    expect(lastEmittedValue(wrapper)).toBe('(uid={{name}})')
-  })
+  for (const { name, mountCase, label, value } of [
+    {
+      name: 'fills the value with an example',
+      mountCase: () => mountField({ schema: { type: 'string', description: 'ID attribute:\n\n- `dn`' } }),
+      label: 'dn',
+      value: 'dn',
+    },
+    {
+      name: 'fills a numeric value with an example as a number',
+      mountCase: () => mountField({ schema: { type: 'integer', description: 'Port:\n\n- `587`' } }),
+      label: '587',
+      value: 587,
+    },
+    {
+      name: 'resets a value to the default',
+      mountCase: () =>
+        mountField({ schema: { type: 'string', default: '(uid={{name}})' }, modelValue: '(cn={{name}})' }),
+      label: t('action:reset-to-default'),
+      value: '(uid={{name}})',
+    },
+  ]) {
+    itEmitsOnClick(name, mountCase, label, 'update:modelValue', [value])
+  }
 
   it('does not offer to reset a value which is the default', () => {
     const wrapper = mountField({ schema: { type: 'string', default: 'foo' }, modelValue: 'foo' })
@@ -189,21 +190,14 @@ describe('validation', () => {
     required: ['uri'],
   }
 
-  function findFieldsInError(wrapper: VueWrapper) {
-    return wrapper
-      .findAll('.vts-input-wrapper')
-      .filter(field => field.text().includes(t('form:error:required')))
-      .map(field => field.get('label').text())
-  }
-
   it('displays the error of a required field once the user left it', async () => {
     const { wrapper } = mountForm(schema, {})
 
-    expect(findFieldsInError(wrapper)).toEqual([])
+    expect(findLabelsOfFieldsWithMessage(wrapper, requiredMessage())).toEqual([])
 
     await wrapper.get('input[type="text"]').trigger('focusout')
 
-    expect(findFieldsInError(wrapper)).toEqual(['uri'])
+    expect(findLabelsOfFieldsWithMessage(wrapper, requiredMessage())).toEqual(['uri'])
   })
 
   it('displays all the errors once validated, with their count in the sections', async () => {
@@ -212,7 +206,7 @@ describe('validation', () => {
     form.submit()
     await nextTick()
 
-    expect(findFieldsInError(wrapper)).toEqual(['uri', 'dn'])
+    expect(findLabelsOfFieldsWithMessage(wrapper, requiredMessage())).toEqual(['uri', 'dn'])
     expect(wrapper.findAll('.ui-counter').map(counter => counter.text())).toEqual(['1'])
   })
 
@@ -225,7 +219,10 @@ describe('validation', () => {
   it('gives each field the ID of its error, so that the error summary can focus it', () => {
     const { wrapper, form } = mountForm(schema, { bind: {} })
 
-    expect(form.errors.value.map(error => wrapper.find(`[id="${error.id}"] input`).exists())).toEqual([true, true])
+    expect(form.errors.value.map(error => findElementById(wrapper, error.id).find('input').exists())).toEqual([
+      true,
+      true,
+    ])
   })
 
   it('displays the error of an XO object field whose options are loading, and gives it its ID', async () => {
@@ -237,8 +234,8 @@ describe('validation', () => {
     form.submit()
     await nextTick()
 
-    expect(findFieldsInError(wrapper)).toEqual(['sr'])
-    expect(wrapper.find(`[id="${form.errors.value[0].id}"]`).exists()).toBe(true)
+    expect(findLabelsOfFieldsWithMessage(wrapper, requiredMessage())).toEqual(['sr'])
+    expect(findElementById(wrapper, form.errors.value[0].id).exists()).toBe(true)
   })
 
   it('displays the error of a list under its section', async () => {
@@ -552,25 +549,25 @@ describe('array field', () => {
     expect(findLabels(wrapper)).toEqual([getNumberedItemLabel(1, 'URI')])
   })
 
-  it('adds an item', async () => {
-    const wrapper = mountField({ schema, required: true, modelValue: ['a'] })
-
-    await getButton(wrapper, t('action:add')).trigger('click')
-
-    expect(lastEmittedValue(wrapper)).toEqual(['a', undefined])
-  })
-
-  it('adds an object item with its defaults', async () => {
-    const wrapper = mountField({
-      schema: { type: 'array', items: { type: 'object', properties: { port: { type: 'integer', default: 389 } } } },
-      required: true,
-      modelValue: [],
-    })
-
-    await getButton(wrapper, t('action:add')).trigger('click')
-
-    expect(lastEmittedValue(wrapper)).toEqual([{ port: 389 }])
-  })
+  for (const { name, mountCase, items } of [
+    {
+      name: 'adds an item',
+      mountCase: () => mountField({ schema, required: true, modelValue: ['a'] }),
+      items: ['a', undefined],
+    },
+    {
+      name: 'adds an object item with its defaults',
+      mountCase: () =>
+        mountField({
+          schema: { type: 'array', items: { type: 'object', properties: { port: { type: 'integer', default: 389 } } } },
+          required: true,
+          modelValue: [],
+        }),
+      items: [{ port: 389 }],
+    },
+  ]) {
+    itEmitsOnClick(name, mountCase, t('action:add'), 'update:modelValue', [items])
+  }
 
   it('does not mark simple items as required', async () => {
     const wrapper = mountField({ schema, required: true, modelValue: ['a'] })
@@ -626,13 +623,13 @@ describe('array field', () => {
     expect(wrapper.findAll('input').map(input => input.element.type)).toEqual(['text'])
   })
 
-  it('adds an item to a list without item schema', async () => {
-    const wrapper = mountField({ schema: { type: 'array' }, required: true, modelValue: [] })
-
-    await getButton(wrapper, t('action:add')).trigger('click')
-
-    expect(lastEmittedValue(wrapper)).toEqual([undefined])
-  })
+  itEmitsOnClick(
+    'adds an item to a list without item schema',
+    () => mountField({ schema: { type: 'array' }, required: true, modelValue: [] }),
+    t('action:add'),
+    'update:modelValue',
+    [[undefined]]
+  )
 
   it('updates an item', async () => {
     const wrapper = mountField({ schema, required: true, modelValue: ['a', 'b'] })

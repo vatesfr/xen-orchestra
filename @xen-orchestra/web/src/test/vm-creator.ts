@@ -1,16 +1,16 @@
+import { createUser } from '@/test/create-user.ts'
 import { t } from '@/test/i18n.ts'
 import { userResourceMock } from '@/test/mock-xo-user.ts'
-import type { XoUser } from '@vates/types'
 
 const VM_CREATOR_CASES = [
   {
     name: 'shows the name of the user who created the VM',
-    user: { id: 'user-1', name: 'alice', email: 'alice@example.com' } as XoUser,
+    user: createUser(),
     createdBy: () => 'alice',
   },
   {
     name: 'falls back to the email of the user who created the VM',
-    user: { id: 'user-1', name: '', email: 'alice@example.com' } as XoUser,
+    user: createUser({ name: '' }),
     createdBy: () => 'alice@example.com',
     isEmailFallback: true,
   },
@@ -23,8 +23,8 @@ const VM_CREATOR_CASES = [
 
 /**
  * Registers the tests of the "created by" row of a VM card, the creator read from the mocked user resource
- * (`mock-xo-user.ts`, reset by the test file before each test). `findValues` mounts the card on a VM and reads its rows
- * by their label; `withEmailFallback` adds the case of a creator without a name.
+ * (`mock-xo-user.ts`). `findValues` mounts the card on a VM and reads its rows by their label; `withEmailFallback`
+ * adds the case of a creator without a name.
  */
 export function itShowsVmCreator(
   findValues: () => Record<string, string>,

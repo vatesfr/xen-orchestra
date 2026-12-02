@@ -4,14 +4,10 @@ import { createHost } from '@/test/create-host.ts'
 import { findCopiedValues } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mount } from '@vue/test-utils'
 
 mockXoCollections('host', 'pool')
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
 
 it('offers to copy the name and the UUID of the host', () => {
   const wrapper = mount(HostSystemGeneralInformation, {

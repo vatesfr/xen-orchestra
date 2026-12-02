@@ -32,10 +32,6 @@ function pickStatuses(rows: { name: string; migration: string }[]) {
   return rows.map(row => [row.name, row.migration])
 }
 
-beforeEach(() => {
-  v2vVmRowsCollectionsMock.reset()
-})
-
 describe('rows', () => {
   it('builds one row per inventory VM from its import, its tasks, its snapshots and the list', () => {
     v2vVmRowsCollectionsMock.vms.value = [createV2vImportVm({ isWarm: true, sourceVmId: VM_1.id })]

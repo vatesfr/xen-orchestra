@@ -112,9 +112,6 @@ const pifs = [
 const loadedVbds = ref<FrontXoVbd[]>([])
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
-  vmDeviceCollectionsMock.reset()
-
   loadedVbds.value = vbds
   vmDeviceCollectionsMock.vdis.value = vdis
   xoCollectionsMock.srs.value = srs

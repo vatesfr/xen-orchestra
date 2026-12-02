@@ -10,9 +10,9 @@ import {
 } from '@/test/head-bar-actions.ts'
 import { t } from '@/test/i18n.ts'
 import { collapseOnOverflowMock, mockCollapseOnOverflow } from '@/test/mock-collapse-on-overflow.ts'
-import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
-import { taskCollectionMock, mockXoTaskCollection } from '@/test/mock-xo-task-collection.ts'
-import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
+import { mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { mockXoTaskCollection } from '@/test/mock-xo-task-collection.ts'
+import { mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import { openMoreActions } from '@core-test/menu.ts'
 import { HOST_POWER_STATE } from '@vates/types'
 import { mount } from '@vue/test-utils'
@@ -26,13 +26,6 @@ mockXoTaskCollection()
 mockXoVmCollection()
 
 mockCollapseOnOverflow()
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-  taskCollectionMock.reset()
-  vmCollectionMock.reset()
-  collapseOnOverflowMock.reset()
-})
 
 function mountActions(host: FrontXoHost = createHost({ power_state: HOST_POWER_STATE.RUNNING, enabled: true })) {
   return mount(HostHeaderActions, { props: { host }, global: createGlobalTestConfig() })

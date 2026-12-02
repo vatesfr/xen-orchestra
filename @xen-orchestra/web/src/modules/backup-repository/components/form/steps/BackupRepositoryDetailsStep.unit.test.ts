@@ -6,16 +6,13 @@ import BackupRepositorySmbFields from '@/modules/backup-repository/components/fo
 import BackupRepositoryDetailsStep from '@/modules/backup-repository/components/form/steps/BackupRepositoryDetailsStep.vue'
 import { useNewBackupRepositoryForm } from '@/modules/backup-repository/form/new/use-new-backup-repository-form.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
-import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
+import { mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
+import { findShownComponentNames } from '@core-test/find-shown-components.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import type { BackupRepositoryType } from 'xo-remote-parser'
 
 mockXoProxyCollection()
-
-beforeEach(() => {
-  proxyCollectionMock.reset()
-})
 
 const FIELDS = {
   local: BackupRepositoryLocalFields,
@@ -37,7 +34,7 @@ function mountDetailsStep(type?: BackupRepositoryType) {
 }
 
 function findRenderedFields(wrapper: VueWrapper) {
-  return (Object.keys(FIELDS) as FieldsName[]).filter(name => wrapper.findComponent(FIELDS[name]).exists())
+  return findShownComponentNames(wrapper, FIELDS)
 }
 
 it('renders no field until a type is selected', () => {

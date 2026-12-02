@@ -22,7 +22,6 @@ const SEVERITY_OVERRIDES: Record<TaskSeverity, Partial<Task>> = {
 }
 
 beforeEach(() => {
-  taskCollectionMock.reset()
   localStorage.setItem('my-tasks.last-seen-at', String(LAST_SEEN_AT))
 })
 

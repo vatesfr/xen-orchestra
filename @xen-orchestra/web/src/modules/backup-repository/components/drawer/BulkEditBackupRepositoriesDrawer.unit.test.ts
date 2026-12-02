@@ -5,19 +5,16 @@ import type { BulkEditBackupRepositoryPayloads } from '@/modules/backup-reposito
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
 import { createBr } from '@/test/create-br.ts'
-import { submitDrawer } from '@/test/drawer.ts'
 import { findTitles } from '@/test/find-titles.ts'
-import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
+import { mountSettled } from '@/test/mount-with-props.ts'
+import { itDoesNotConfirm } from '@core-test/drawer.ts'
+import { fillField, getFieldValue } from '@core-test/find-input-labels.ts'
+import { submitForm } from '@core-test/submit-form.ts'
 import { parse as parseBackupRepositoryUrl } from 'xo-remote-parser'
 
 mockXoProxyCollection()
-
-beforeEach(() => {
-  proxyCollectionMock.reset()
-})
 
 const FIRST_NFS_BR = createBr({
   id: 'backup-repository-1' as FrontXoBackupRepository['id'],
@@ -36,29 +33,15 @@ const S3_BR = createBr({
   url: 's3+http://AKID:secret@minio.local:9000/bucket',
 })
 
-async function mountDrawer(brs: FrontXoBackupRepository[] = [FIRST_NFS_BR, SECOND_NFS_BR]) {
-  const wrapper = mount(BulkEditBackupRepositoriesDrawer, {
-    props: { brs },
-    global: createGlobalTestConfig(),
-    attachTo: document.body,
-  })
-  await flushPromises()
+function mountDrawer(brs: FrontXoBackupRepository[] = [FIRST_NFS_BR, SECOND_NFS_BR]) {
+  return mountSettled(BulkEditBackupRepositoriesDrawer, { brs }, { attachTo: document.body })
+}
+
+async function mountUnnamedDrawer() {
+  const wrapper = await mountDrawer()
+  await fillField(wrapper, t('name'), '')
 
   return wrapper
-}
-
-function getField(wrapper: VueWrapper, label: string) {
-  const field = wrapper.findAll('.vts-input-wrapper').find(field => field.get('.ui-label').text().includes(label))
-
-  if (field === undefined) {
-    throw new Error(`No field labelled "${label}"`)
-  }
-
-  return field
-}
-
-async function fill(wrapper: VueWrapper, label: string, value: string) {
-  await getField(wrapper, label).get('input').setValue(value)
 }
 
 it('shows the number of edited repositories in its title', async () => {
@@ -79,7 +62,7 @@ it('shows the details of the repositories when they are of the same type', async
 
   expect(wrapper.findComponent(BackupRepositoryDetailsStep).exists()).toBe(true)
   expect(findTitles(wrapper)).toEqual([t('general-information'), t('br-type-details', { type: t('nfs') })])
-  expect(getField(wrapper, t('host-or-ip-address')).get('input').element.value).toBe('192.168.1.10')
+  expect(getFieldValue(wrapper, t('host-or-ip-address'))).toBe('192.168.1.10')
 })
 
 it('explains that the details cannot be edited for repositories of different types', async () => {
@@ -91,9 +74,9 @@ it('explains that the details cannot be edited for repositories of different typ
 
 it('confirms with the payload of each repository when it is submitted', async () => {
   const wrapper = await mountDrawer()
-  await fill(wrapper, t('host-or-ip-address'), '192.168.1.20')
+  await fillField(wrapper, t('host-or-ip-address'), '192.168.1.20')
 
-  await submitDrawer(wrapper)
+  await submitForm(wrapper)
 
   const [[payloads]] = wrapper.emitted('confirm') as [[BulkEditBackupRepositoryPayloads]]
 
@@ -104,11 +87,4 @@ it('confirms with the payload of each repository when it is submitted', async ()
   ])
 })
 
-it('does not confirm when it is submitted while invalid', async () => {
-  const wrapper = await mountDrawer()
-  await fill(wrapper, t('name'), '')
-
-  await submitDrawer(wrapper)
-
-  expect(wrapper.emitted('confirm')).toBeUndefined()
-})
+itDoesNotConfirm('does not confirm when it is submitted while invalid', mountUnnamedDrawer)

@@ -5,10 +5,10 @@ import { useXoServerConnectJob } from '@/modules/server/jobs/xo-server-connect.j
 import { useXoServerCreateJob } from '@/modules/server/jobs/xo-server-create.job.ts'
 import { useXoServerForgetJob } from '@/modules/server/jobs/xo-server-forget.job.ts'
 import { fetchGet } from '@/shared/utils/fetch.util.ts'
-import { createJobStub } from '@/test/create-job-result.ts'
+import { createJobStub, findJobArgs, findJobTarget } from '@/test/create-job-result.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { createServer } from '@/test/create-server.ts'
-import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
+import { findOpenedWith, mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
@@ -16,9 +16,6 @@ import { mockedExport } from '@/test/spy-on-module.ts'
 import type { ModelBinding } from '@core/packages/validated-form'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import { flushPromises } from '@vue/test-utils'
-import { type MaybeRefOrGetter, toValue } from 'vue'
-
-type JobArgs = MaybeRefOrGetter<unknown>[]
 
 type NewHostDrawerOptions = {
   events: { onConfirm: () => Promise<unknown> }
@@ -50,8 +47,6 @@ const PAYLOAD = { host: '192.168.1.10', username: 'root', password: 'secret', al
 
 beforeEach(() => {
   vi.restoreAllMocks()
-  overlayMock.reset()
-  xoCollectionsMock.reset()
   xoCollectionsMock.pools.value = [POOL]
   createServerJob.reset()
   connectServerJob.reset()
@@ -76,7 +71,7 @@ function openDrawer() {
 
   result.addNewHost()
 
-  const props: NewHostDrawerProps = drawer.open.mock.lastCall?.[0].props
+  const props: NewHostDrawerProps = findOpenedWith(drawer.open).props
 
   return { result, drawer, props }
 }
@@ -101,7 +96,7 @@ describe('addNewHost', () => {
 
     result.addNewHost()
 
-    const reopenedProps: NewHostDrawerProps = drawer.open.mock.lastCall?.[0].props
+    const reopenedProps: NewHostDrawerProps = findOpenedWith(drawer.open).props
 
     expect(reopenedProps.hostInputBindings.modelValue).toBe('')
     expect(reopenedProps.usernameInputBindings.modelValue).toBe('')
@@ -123,11 +118,11 @@ describe('on confirm', () => {
 
     expect(await confirm(drawer)).toBeUndefined()
 
-    expect(toValue((createServerJob.use.mock.lastCall?.[0] as JobArgs)[0])).toEqual(PAYLOAD)
-    expect(toValue((connectServerJob.use.mock.lastCall?.[0] as JobArgs)[0])).toBe(SERVER.id)
+    expect(findJobTarget(createServerJob)).toEqual(PAYLOAD)
+    expect(findJobTarget(connectServerJob)).toBe(SERVER.id)
     expect(get).toHaveBeenCalledWith(`servers/${SERVER.id}`)
-    expect((addHostJob.use.mock.lastCall as JobArgs).map(arg => toValue(arg))).toEqual([POOL, { hostId: SERVER.master }])
-    expect(toValue((forgetServerJob.use.mock.lastCall?.[0] as JobArgs)[0])).toBe(SERVER.id)
+    expect(findJobArgs(addHostJob)).toEqual([POOL, { hostId: SERVER.master }])
+    expect(findJobTarget(forgetServerJob)).toBe(SERVER.id)
 
     const callOrder = [createServerJob.run, connectServerJob.run, addHostJob.run, forgetServerJob.run].map(
       run => run.mock.invocationCallOrder[0]

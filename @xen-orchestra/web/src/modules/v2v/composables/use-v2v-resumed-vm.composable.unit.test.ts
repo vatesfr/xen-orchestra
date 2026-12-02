@@ -4,7 +4,6 @@ import { itIsReadyOnceLoaded } from '@/test/hold-loading.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
-import { resetV2vCollectionMocks } from '@/test/reset-v2v-collection-mocks.ts'
 import { seedV2vResumedVmCollections } from '@/test/seed-v2v-resumed-vm.ts'
 import { v2vMappingConnectionProvide } from '@/test/v2v-connection-provide.ts'
 import {
@@ -30,10 +29,6 @@ function mountResumedVm(vm: XoV2vVm = V2V_MAPPED_VM, importVm: FrontXoVm = V2V_R
     provide: v2vMappingConnectionProvide(),
   })
 }
-
-beforeEach(() => {
-  resetV2vCollectionMocks()
-})
 
 describe('destinationVm', () => {
   it('names the import VM, with its power state', () => {

@@ -1,4 +1,3 @@
-import type { useXoBackupJobCollection } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import BackupLogInfosCard from '@/modules/backup-log/components/list/panel/cards/BackupLogInfosCard.vue'
 import type { FrontXoBackupLog } from '@/modules/backup-log/remote-resources/use-xo-backup-log-collection.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
@@ -18,38 +17,26 @@ import {
 import { findPanelCardTitleLink } from '@/test/find-titles.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockXoBackupJobCollection } from '@/test/mock-xo-backup-job-collection.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
+import { seedBackupLogJob } from '@/test/seed-backup-log-job.ts'
 import { objectIcon } from '@core/icons'
 import { formatDateTime } from '@core/utils/time.util.ts'
 import { mount } from '@vue/test-utils'
-import { computed } from 'vue'
-
-const useGetBackupJobById = vi.fn()
 
 mockXoRoutes()
 
-mockModule(import('@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'), () => ({
-  useXoBackupJobCollection: (() => ({ useGetBackupJobById })) as unknown as typeof useXoBackupJobCollection,
-}))
+mockXoBackupJobCollection()
 
 mockXoVmCollection()
 
 mockXoCollections('host', 'pbd', 'sr')
 
 beforeEach(() => {
-  useGetBackupJobById.mockReset()
-  vmCollectionMock.reset()
-  xoCollectionsMock.reset()
-
-  mockBackupJob({ name: 'QA delta' })
+  seedBackupLogJob({ name: 'QA delta' })
 })
-
-function mockBackupJob(backupJob: { name: string; type?: string } | undefined) {
-  useGetBackupJobById.mockReturnValue(computed(() => backupJob))
-}
 
 function mountCard(backupLog: FrontXoBackupLog = createBackupLog()) {
   return mount(BackupLogInfosCard, {
@@ -215,7 +202,7 @@ it.each([
     value: '',
   },
 ])('shows $label, not copyable', ({ backupJob, backupLog, row, value }) => {
-  mockBackupJob(backupJob)
+  seedBackupLogJob(backupJob)
 
   const wrapper = mountCard(backupLog)
 

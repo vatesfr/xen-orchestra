@@ -1,6 +1,6 @@
 import { usePoolConnectionForm } from '@/modules/pool/form/use-pool-connection-form.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { dangerMessage } from '@core-test/field-messages.ts'
 
 function mountPoolConnectionForm() {
   return mountComposableWithI18n(() => usePoolConnectionForm())

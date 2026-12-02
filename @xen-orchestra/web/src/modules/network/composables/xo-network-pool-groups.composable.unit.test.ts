@@ -58,10 +58,6 @@ function getVisiblePoolNames(result: ReturnType<typeof mountPoolGroups>) {
   return result.visiblePoolGroupItems.map(group => group.pool?.name_label)
 }
 
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
-
 describe('poolGroups', () => {
   it('is a single group for a network that is not private', () => {
     const pool = createPoolNamed('paris')

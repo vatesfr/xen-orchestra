@@ -13,9 +13,9 @@ import { createNetwork } from '@/test/create-network.ts'
 import { createManagementPif, createPif } from '@/test/create-pif.ts'
 import { createPool, OTHER_POOL_ID } from '@/test/create-pool.ts'
 import { createSr } from '@/test/create-sr.ts'
-import { createV2vMigrationList } from '@/test/create-v2v-migration-list.ts'
 import { createVmTemplate } from '@/test/create-vm-template.ts'
 import { V2V_MANAGEMENT_NETWORK_ID } from '@/test/seed-v2v-destination-pools.ts'
+import { V2V_EMPTY_LIST } from '@/test/v2v-wizard-fixtures.ts'
 
 const POOL = createPool()
 
@@ -93,7 +93,7 @@ describe('getV2vPoolManagementNetworkId', () => {
 })
 
 describe('getOfferedV2vDestinationPrefill', () => {
-  const DEFAULTS = createV2vMigrationList().defaults
+  const DEFAULTS = V2V_EMPTY_LIST.defaults
 
   const CHOICES = { srs: [createSr()], networks: [createNetwork()], templates: [createVmTemplate()] }
 
@@ -136,10 +136,8 @@ describe('getV2vDestinationPrefill', () => {
   })
 
   it('keeps the defaults of the list stored for the pool', () => {
-    const storedList = createV2vMigrationList()
-
-    expect(getV2vDestinationPrefill(POOL, { srs: [createSr()], pifs: [MANAGEMENT_PIF] }, storedList)).toEqual(
-      storedList.defaults
+    expect(getV2vDestinationPrefill(POOL, { srs: [createSr()], pifs: [MANAGEMENT_PIF] }, V2V_EMPTY_LIST)).toEqual(
+      V2V_EMPTY_LIST.defaults
     )
   })
 })

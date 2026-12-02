@@ -4,7 +4,7 @@ import { useXoBackupJobDuplicateJob } from '@/modules/backup-job/jobs/xo-backup-
 import { useXoBackupJobRunJob } from '@/modules/backup-job/jobs/xo-backup-job-run.job.ts'
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import { createVmBackupJob } from '@/test/create-backup-job.ts'
-import { createJobStub } from '@/test/create-job-result.ts'
+import { createJobStub, findJobArgs } from '@/test/create-job-result.ts'
 import { createSchedule } from '@/test/create-schedule.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
@@ -12,7 +12,6 @@ import { scheduleCollectionMock, mockXoScheduleCollection } from '@/test/mock-xo
 import type { ActionItem } from '@core/components/menu/VtsActionsMenu.vue'
 import VtsActionItems from '@core/components/menu/VtsActionItems.vue'
 import { mount } from '@vue/test-utils'
-import { toValue } from 'vue'
 
 const changeStateJob = createJobStub(useXoBackupJobChangeStateJob)
 const runJob = createJobStub(useXoBackupJobRunJob)
@@ -26,7 +25,6 @@ beforeEach(() => {
   changeStateJob.reset()
   runJob.reset()
   duplicateJob.reset()
-  scheduleCollectionMock.reset()
 })
 
 function mountMoreActions(job: FrontAnyXoBackupJob = backupJob) {
@@ -56,7 +54,7 @@ it('offers to disable an enabled backup job', () => {
   const [changeStateAction] = findActions(mountMoreActions())
 
   expect(changeStateAction).toMatchObject({ label: t('action:disable'), icon: 'action:disable' })
-  expect(toValue(changeStateJob.use.mock.calls[0]?.[1])).toBe(false)
+  expect(findJobArgs(changeStateJob)[1]).toBe(false)
 })
 
 it('offers to enable a disabled backup job', () => {
@@ -65,7 +63,7 @@ it('offers to enable a disabled backup job', () => {
   const [changeStateAction] = findActions(mountMoreActions())
 
   expect(changeStateAction).toMatchObject({ label: t('action:enable'), icon: 'status:success-circle' })
-  expect(toValue(changeStateJob.use.mock.calls[0]?.[1])).toBe(true)
+  expect(findJobArgs(changeStateJob)[1]).toBe(true)
 })
 
 it('runs each action on click', () => {

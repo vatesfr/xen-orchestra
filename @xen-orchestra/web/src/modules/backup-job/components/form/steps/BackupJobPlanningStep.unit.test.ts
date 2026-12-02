@@ -1,36 +1,17 @@
 import BackupJobFormNumberInput from '@/modules/backup-job/components/form/inputs/BackupJobFormNumberInput.vue'
 import BackupJobPlanningStep from '@/modules/backup-job/components/form/steps/BackupJobPlanningStep.vue'
-import {
-  type BackupJobPlanningFormData,
-  useBackupJobPlanningForm,
-} from '@/modules/backup-job/form/use-backup-job-planning-form.ts'
+import { useBackupJobPlanningForm } from '@/modules/backup-job/form/use-backup-job-planning-form.ts'
 import ScheduleCronEditor from '@/modules/schedule/components/ScheduleCronEditor.vue'
-import { createGlobalTestConfig } from '@/test/global-test-config.ts'
+import { createBackupJobPlanningFormData } from '@/test/backup-job-form-data.ts'
 import { t } from '@/test/i18n.ts'
-import { mount } from '@vue/test-utils'
-import { defineComponent, h, reactive } from 'vue'
+import { mountFormComponent } from '@/test/mount-with-setup.ts'
+import { findComponentLabels } from '@core-test/find-input-labels.ts'
+import { h } from 'vue'
 
 function mountPlanningStep({ isMetadata = false } = {}) {
-  const data = reactive<BackupJobPlanningFormData>({
-    cron: '0 0 * * *',
-    timezone: 'Europe/Paris',
-    timeout: undefined,
-    nRetriesVmBackupFailures: undefined,
-    reportWhen: 'failure',
-    reportRecipients: [],
-    hideSuccessfulItems: false,
-  })
-
-  const wrapper = mount(
-    defineComponent(() => {
-      const { bindings } = useBackupJobPlanningForm(data)
-
-      return () => h(BackupJobPlanningStep, { bindings, isMetadata })
-    }),
-    { global: createGlobalTestConfig() }
+  return mountFormComponent(useBackupJobPlanningForm, createBackupJobPlanningFormData(), ({ bindings }) =>
+    h(BackupJobPlanningStep, { bindings, isMetadata })
   )
-
-  return { wrapper, data }
 }
 
 it('edits the schedule of the job in its timezone', () => {
@@ -46,7 +27,7 @@ it('handles the failures of a VM backup', () => {
   const { wrapper } = mountPlanningStep()
 
   expect(wrapper.text()).toContain(t('failure-handling'))
-  expect(wrapper.findAllComponents(BackupJobFormNumberInput).map(input => input.props('label'))).toEqual([
+  expect(findComponentLabels(wrapper, BackupJobFormNumberInput)).toEqual([
     t('timeout'),
     t('vm-backup-failure-number-of-retries'),
   ])

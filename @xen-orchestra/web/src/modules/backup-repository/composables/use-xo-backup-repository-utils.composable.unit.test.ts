@@ -9,10 +9,6 @@ import { parse as parseBackupRepositoryUrl } from 'xo-remote-parser'
 
 mockXoProxyCollection()
 
-beforeEach(() => {
-  proxyCollectionMock.reset()
-})
-
 function mountUtils(br: FrontXoBackupRepository = createBr()) {
   return mountComposableWithI18n(() => useXoBackupRepositoryUtils(br, parseBackupRepositoryUrl(br.url)))
 }

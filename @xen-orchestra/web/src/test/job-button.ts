@@ -1,12 +1,11 @@
-import type { JobResultState } from '@/test/create-job-result.ts'
+import { findJobArgs, type JobResultState, type JobStubCalls } from '@/test/create-job-result.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
 import type { IconName } from '@core/icons'
 import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 import type { VueWrapper } from '@vue/test-utils'
-import { type Component, toValue } from 'vue'
+import type { Component } from 'vue'
 
-type ButtonJobStub = {
-  use: { mock: { lastCall?: unknown[] } }
+type ButtonJobStub = JobStubCalls & {
   run: ReturnType<typeof vi.fn>
   setState: (state?: JobResultState) => void
   reset: () => void
@@ -83,9 +82,9 @@ export function itRunsJobFromButton<TTarget>(
       const target = createTarget()
       mountButton(target)
 
-      const [jobTarget] = job.use.mock.lastCall ?? []
+      const [jobTarget] = findJobArgs(job)
 
-      expect(toValue(jobTarget)).toEqual(toJobTarget(target))
+      expect(jobTarget).toEqual(toJobTarget(target))
     })
   }
 

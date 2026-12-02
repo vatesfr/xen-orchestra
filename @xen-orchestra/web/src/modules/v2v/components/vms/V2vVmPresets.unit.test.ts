@@ -4,7 +4,7 @@ import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiCounter from '@core/components/ui/counter/UiCounter.vue'
-import { getButton } from '@core-test/get-button.ts'
+import { itEmitsOnClick } from '@core-test/emits-on-click.ts'
 import { mount } from '@vue/test-utils'
 
 const PRESETS: V2vVmPreset[] = [
@@ -42,10 +42,4 @@ it('fills the active preset only', () => {
   ])
 })
 
-it('applies the preset clicked', async () => {
-  const wrapper = mountPresets()
-
-  await getButton(wrapper, `${t('v2v:status:warm')} 0`).trigger('click')
-
-  expect(wrapper.emitted('apply')).toEqual([['warm']])
-})
+itEmitsOnClick('applies the preset clicked', () => mountPresets(), `${t('v2v:status:warm')} 0`, 'apply', ['warm'])

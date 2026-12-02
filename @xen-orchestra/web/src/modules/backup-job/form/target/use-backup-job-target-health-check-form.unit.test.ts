@@ -2,62 +2,32 @@ import {
   type BackupJobTargetHealthCheckFormData,
   useBackupJobTargetHealthCheckForm,
 } from '@/modules/backup-job/form/target/use-backup-job-target-health-check-form.ts'
-import type { useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
-import type { useXoPbdCollection } from '@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'
-import type {
-  FrontXoSr,
-  useXoSrCollection,
-} from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
-import type { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import { createBackupJobTargetHealthCheckFormData } from '@/test/backup-job-form-data.ts'
 import { createSr } from '@/test/create-sr.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
-import { reactive, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
+import { mountFormComposable } from '@/test/mount-composable.ts'
+import { ref } from 'vue'
 
 const SR_ID = 'sr-1' as FrontXoSr['id']
 
-mockModule(import('@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'), () => ({
-  useXoSrCollection: (() => ({ srs: ref([createSr({ id: SR_ID })]) })) as unknown as typeof useXoSrCollection,
-}))
+// A health check run on every backup, on that SR
+const HEALTH_CHECK_ON_SR = { healthCheckEnabled: true, healthCheckSr: SR_ID }
 
-mockModule(import('@/modules/vm/remote-resources/use-xo-vm-collection.ts'), () => ({
-  useXoVmCollection: (() => ({ vms: ref([]) })) as unknown as typeof useXoVmCollection,
-}))
+mockXoCollections('sr', 'pbd', 'host')
 
-mockModule(import('@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'), () => ({
-  useXoPbdCollection: (() => ({
-    getPbdsByIds: () => [],
-    pbdsBySr: ref(new Map()),
-  })) as unknown as typeof useXoPbdCollection,
-}))
+mockXoVmCollection()
 
-mockModule(import('@/modules/host/remote-resources/use-xo-host-collection.ts'), () => ({
-  useXoHostCollection: (() => ({ getHostById: () => undefined })) as unknown as typeof useXoHostCollection,
-}))
-
-function createHealthCheckFormData(): BackupJobTargetHealthCheckFormData {
-  return {
-    healthCheckEnabled: true,
-    healthCheckSr: SR_ID,
-    healthCheckVmTags: [],
-    healthCheckTimeout: 10,
-    healthCheckSchedule: 'always',
-    healthCheckMonthDays: [],
-    healthCheckWeekDays: [],
-    healthCheckHours: [],
-  }
-}
+beforeEach(() => {
+  xoCollectionsMock.srs.value = [createSr({ id: SR_ID })]
+})
 
 function mountHealthCheckForm(formData: Partial<BackupJobTargetHealthCheckFormData> = {}, isActive = true) {
-  return mountComposable(() => {
-    const { t } = useI18n()
-
-    return {
-      ...useBackupJobTargetHealthCheckForm(reactive({ ...createHealthCheckFormData(), ...formData }), ref(isActive)),
-      t,
-    }
-  }).wrapper.vm
+  return mountFormComposable(
+    data => useBackupJobTargetHealthCheckForm(data, ref(isActive)),
+    createBackupJobTargetHealthCheckFormData({ ...HEALTH_CHECK_ON_SR, ...formData })
+  )
 }
 
 describe('validate', () => {

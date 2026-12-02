@@ -1,5 +1,6 @@
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { mountComposable as mountCoreComposable } from '@core-test/mount-composable.ts'
+import { reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 export type MountComposableOptions = NonNullable<Parameters<typeof createGlobalTestConfig>[0]>
@@ -14,14 +15,31 @@ export function mountComposable<TResult extends Record<string, unknown>>(
   return mountCoreComposable(composable, createGlobalTestConfig(globalOptions))
 }
 
-// The expected labels of a composable test are built with the `t` of the mounted component (see testing-composables.md)
+// The expected labels and formatted values of a composable test are built with the `t` and `locale` of the mounted component (see testing-composables.md)
+export function withI18n<TResult extends Record<string, unknown>>(composable: () => TResult) {
+  return () => {
+    const { t, locale } = useI18n()
+
+    return { ...composable(), t, locale }
+  }
+}
+
 export function mountComposableWithI18n<TResult extends Record<string, unknown>>(
   composable: () => TResult,
   options?: MountComposableOptions
 ) {
-  return mountComposable(() => {
-    const { t } = useI18n()
+  return mountComposable(withI18n(composable), options).wrapper.vm
+}
 
-    return { ...composable(), t }
-  }, options).wrapper.vm
+// A form composable, handed its form data reactive as the form owning it does; its other arguments go through `useForm`.
+// The result also holds that reactive `formData`, for the composables which do not return it.
+export function mountFormComposable<TFormData extends object, TResult extends Record<string, unknown>>(
+  useForm: (formData: TFormData) => TResult,
+  formData: TFormData
+) {
+  return mountComposableWithI18n(() => {
+    const data = reactive(formData) as TFormData
+
+    return { formData: data, ...useForm(data) }
+  })
 }

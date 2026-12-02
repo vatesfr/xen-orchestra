@@ -7,10 +7,6 @@ import { mountComposable } from '@/test/mount-composable.ts'
 
 mockXoBackupLogCollection()
 
-beforeEach(() => {
-  backupLogCollectionMock.reset()
-})
-
 const VM_ID = 'vm-1' as FrontXoVm['id']
 
 function createVmTask(vmId: string, start: number, status: 'success' | 'failure' = 'success') {

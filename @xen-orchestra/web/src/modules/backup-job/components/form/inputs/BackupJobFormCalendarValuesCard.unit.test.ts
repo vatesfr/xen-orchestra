@@ -1,8 +1,11 @@
 import BackupJobFormCalendarValuesCard from '@/modules/backup-job/components/form/inputs/BackupJobFormCalendarValuesCard.vue'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
+import { itEmitsOnClick } from '@core-test/emits-on-click.ts'
+import { dangerMessage } from '@core-test/field-messages.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { findButtonLabels } from '@core-test/get-button.ts'
+import { mount } from '@vue/test-utils'
 
 const WEEK_DAY_OPTIONS = [
   { label: 'Mon', value: 1 },
@@ -17,16 +20,6 @@ function mountValuesCard(modelValue: number[], error?: InputWrapperMessage) {
   })
 }
 
-function getValueButton(wrapper: VueWrapper, label: string) {
-  const button = wrapper.findAll('.schedule-cron-value-button').find(button => button.text() === label)
-
-  if (button === undefined) {
-    throw new Error(`No value "${label}"`)
-  }
-
-  return button
-}
-
 it('shows its title', () => {
   expect(mountValuesCard([]).text()).toContain('Days of the week')
 })
@@ -34,24 +27,18 @@ it('shows its title', () => {
 it('highlights the selected values', () => {
   const wrapper = mountValuesCard([1, 3])
 
-  expect(wrapper.findAll('.schedule-cron-value-button.selected').map(button => button.text())).toEqual(['Mon', 'Wed'])
+  expect(findButtonLabels(wrapper, '.schedule-cron-value-button.selected')).toEqual(['Mon', 'Wed'])
 })
 
-it('adds a value to the selection, keeping it sorted', async () => {
-  const wrapper = mountValuesCard([3])
+itEmitsOnClick(
+  'adds a value to the selection, keeping it sorted',
+  () => mountValuesCard([3]),
+  'Mon',
+  'update:modelValue',
+  [[1, 3]]
+)
 
-  await getValueButton(wrapper, 'Mon').trigger('click')
-
-  expect(wrapper.emitted('update:modelValue')).toEqual([[[1, 3]]])
-})
-
-it('removes a value from the selection', async () => {
-  const wrapper = mountValuesCard([1, 3])
-
-  await getValueButton(wrapper, 'Wed').trigger('click')
-
-  expect(wrapper.emitted('update:modelValue')).toEqual([[[1]]])
-})
+itEmitsOnClick('removes a value from the selection', () => mountValuesCard([1, 3]), 'Wed', 'update:modelValue', [[1]])
 
 it('shows no error by default', () => {
   const wrapper = mountValuesCard([])
@@ -61,7 +48,7 @@ it('shows no error by default', () => {
 })
 
 it('shows the error, and highlights the card', () => {
-  const wrapper = mountValuesCard([], { content: 'Select at least one day.', accent: 'danger' })
+  const wrapper = mountValuesCard([], dangerMessage('Select at least one day.'))
 
   expect(findInfoLabels(wrapper)).toEqual(['Select at least one day.'])
   expect(wrapper.find('.schedule-values-card.error').exists()).toBe(true)

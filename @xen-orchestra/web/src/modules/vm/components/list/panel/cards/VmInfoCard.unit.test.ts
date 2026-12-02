@@ -1,9 +1,9 @@
 import VmInfoCard from '@/modules/vm/components/list/panel/cards/VmInfoCard.vue'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import type { FrontXoVmTemplate } from '@/modules/vm/remote-resources/use-xo-vm-template-collection.ts'
 import { itShowsNameAndIdTitle } from '@/test/card-title.ts'
 import { createHost } from '@/test/create-host.ts'
 import { createPool } from '@/test/create-pool.ts'
+import { createVmTemplate } from '@/test/create-vm-template.ts'
 import { createVm } from '@/test/create-vm.ts'
 import {
   findCardLabelledValues,
@@ -16,8 +16,8 @@ import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
-import { userResourceMock, mockXoUser } from '@/test/mock-xo-user.ts'
-import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
+import { mockXoUser } from '@/test/mock-xo-user.ts'
+import { mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import { itShowsVmCreator } from '@/test/vm-creator.ts'
 import { objectIcon } from '@core/icons'
 import { HOST_POWER_STATE, VM_OPERATIONS, VM_POWER_STATE } from '@vates/types'
@@ -30,22 +30,6 @@ mockXoVmCollection()
 mockXoUser()
 
 mockXoRoutes()
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-  vmCollectionMock.reset()
-  userResourceMock.reset()
-})
-
-function createTemplate(overrides: Partial<FrontXoVmTemplate> = {}) {
-  return {
-    id: 'template-1',
-    uuid: 'template-uuid-1',
-    name_label: 'Debian 12',
-    $pool: 'pool-789',
-    ...overrides,
-  } as FrontXoVmTemplate
-}
 
 function mountInfoCard(vm: FrontXoVm = createVm()) {
   return mount(VmInfoCard, {
@@ -152,12 +136,12 @@ it.each(POOL_AND_HOST_CASES)('%s', (_, label, value, seed) => {
 })
 
 it('shows the name of the template the VM was created from', () => {
-  xoCollectionsMock.templates.value = [createTemplate()]
+  xoCollectionsMock.templates.value = [createVmTemplate({ name_label: 'Debian 12' })]
 
   const wrapper = mountInfoCard(
     createVm({
       $pool: 'pool-789' as FrontXoVm['$pool'],
-      creation: { template: 'template-uuid-1' } as FrontXoVm['creation'],
+      creation: { template: 'template-123' } as FrontXoVm['creation'],
     })
   )
 
@@ -165,12 +149,12 @@ it('shows the name of the template the VM was created from', () => {
 })
 
 it('ignores a same-uuid template belonging to another pool', () => {
-  xoCollectionsMock.templates.value = [createTemplate({ $pool: 'pool-other' as FrontXoVmTemplate['$pool'] })]
+  xoCollectionsMock.templates.value = [createVmTemplate({ $pool: 'pool-other' as FrontXoVm['$pool'] })]
 
   const wrapper = mountInfoCard(
     createVm({
       $pool: 'pool-789' as FrontXoVm['$pool'],
-      creation: { template: 'template-uuid-1' } as FrontXoVm['creation'],
+      creation: { template: 'template-123' } as FrontXoVm['creation'],
       other: { base_template_name: 'Debian 12 (removed)' },
     })
   )

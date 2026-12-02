@@ -5,6 +5,7 @@ import { findTableRows } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { findTab } from '@core-test/find-tabs.ts'
+import { submitForm } from '@core-test/submit-form.ts'
 import { mount } from '@vue/test-utils'
 
 const webServer = createVm({ id: 'vm-1' as FrontXoVm['id'], name_label: 'Web server' })
@@ -54,7 +55,7 @@ it('names the number of VMs to delete on the confirm button', () => {
 it('confirms the deletion when submitted', async () => {
   const wrapper = mountDrawer()
 
-  await wrapper.get('form').trigger('submit')
+  await submitForm(wrapper)
 
   expect(wrapper.emitted('confirm')).toHaveLength(1)
 })

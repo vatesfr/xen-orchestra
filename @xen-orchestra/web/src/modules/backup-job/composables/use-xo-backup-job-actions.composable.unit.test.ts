@@ -1,25 +1,19 @@
-import { useBackupJobDelete } from '@/modules/backup-job/composables/use-backup-job-delete.composable.ts'
 import { useXoBackupJobActions } from '@/modules/backup-job/composables/use-xo-backup-job-actions.composable.ts'
 import { useXoBackupJobChangeStateJob } from '@/modules/backup-job/jobs/xo-backup-job-change-state.job.ts'
 import { useXoBackupJobDuplicateJob } from '@/modules/backup-job/jobs/xo-backup-job-duplicate.job.ts'
 import { useXoBackupJobRunJob } from '@/modules/backup-job/jobs/xo-backup-job-run.job.ts'
 import { itRunsJobFromAction } from '@/test/action-item-job.ts'
 import { createVmBackupJob } from '@/test/create-backup-job.ts'
-import { createJobStub, toJobComposableResult } from '@/test/create-job-result.ts'
+import { createJobStub, findJobArgs } from '@/test/create-job-result.ts'
 import { createSchedule } from '@/test/create-schedule.ts'
 import { t } from '@/test/i18n.ts'
+import { backupJobDeleteMock } from '@/test/mock-backup-job-delete.ts'
 import { scheduleCollectionMock, mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { toValue } from 'vue'
 
 const changeStateJob = createJobStub(useXoBackupJobChangeStateJob)
 const runJob = createJobStub(useXoBackupJobRunJob)
 const duplicateJob = createJobStub(useXoBackupJobDuplicateJob)
-// The composable opens the delete modals and runs the delete job, which calls the REST API
-const deleteJob = createJobStub(useBackupJobDelete, result =>
-  toJobComposableResult(result, 'deleteBackupJobs', 'isDeletingBackupJobs')
-)
-
 mockXoScheduleCollection()
 
 const backupJob = createVmBackupJob()
@@ -28,8 +22,7 @@ beforeEach(() => {
   changeStateJob.reset()
   runJob.reset()
   duplicateJob.reset()
-  deleteJob.reset()
-  scheduleCollectionMock.reset()
+  backupJobDeleteMock.reset()
 })
 
 function setSchedulesEnabled(...enabled: boolean[]) {
@@ -40,11 +33,6 @@ function setSchedulesEnabled(...enabled: boolean[]) {
 
 function mountActions() {
   return mountComposable(() => useXoBackupJobActions(backupJob)).wrapper.vm
-}
-
-// The jobs receive their arguments as getters
-function findLastArgs(useJob: ReturnType<typeof vi.fn>) {
-  return (useJob.mock.lastCall ?? []).map(arg => toValue(arg))
 }
 
 describe('isEnabled', () => {
@@ -77,7 +65,7 @@ describe('changeStateAction', () => {
       const { changeStateAction } = mountActions()
 
       expect({ label: changeStateAction.label, icon: changeStateAction.icon }).toEqual({ label: t(label), icon })
-      expect(findLastArgs(changeStateJob.use)).toEqual([[backupJob], targetedState])
+      expect(findJobArgs(changeStateJob)).toEqual([[backupJob], targetedState])
     }
   )
 
@@ -111,7 +99,7 @@ const JOB_ACTIONS = [
   [
     'deleteAction',
     {
-      job: deleteJob,
+      job: backupJobDeleteMock,
       clickCase: 'asks to delete the backup job on click, apart from the other actions',
       item: { label: 'action:delete', icon: 'action:delete', accent: 'danger', separator: true },
       errorMessage: 'in progress',
@@ -126,7 +114,7 @@ describe.each(JOB_ACTIONS)('%s', (action, { job, clickCase, item, errorMessage }
     actionItem.onClick()
 
     expect(actionItem).toMatchObject({ ...item, label: t(item.label) })
-    expect(findLastArgs(job.use)).toEqual([[backupJob]])
+    expect(findJobArgs(job)).toEqual([[backupJob]])
     expect(job.run).toHaveBeenCalledOnce()
   })
 

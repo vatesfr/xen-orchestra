@@ -9,10 +9,6 @@ import { type MaybeRefOrGetter, nextTick, ref } from 'vue'
 
 mockXoVmCollection()
 
-beforeEach(() => {
-  vmCollectionMock.reset()
-})
-
 function mountSourceStats(sourceId: MaybeRefOrGetter<string | undefined>) {
   return mountComposable(() => ({ stats: useV2vSourceStats(sourceId) })).wrapper.vm
 }

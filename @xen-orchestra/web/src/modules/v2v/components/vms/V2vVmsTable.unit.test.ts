@@ -15,13 +15,13 @@ import {
   V2V_VMS_INVENTORY,
   V2V_WEB_VM,
 } from '@/test/v2v-vms-fixtures.ts'
-import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
 import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
 import UiTableSelection from '@core/components/ui/table-selection/UiTableSelection.vue'
 import UiTag from '@core/components/ui/tag/UiTag.vue'
 import { formatDateTime } from '@core/utils/time.util.ts'
-import { getButton } from '@core-test/get-button.ts'
+import { findSelectedRowFlags } from '@core-test/find-row-selection.ts'
+import { findButtonLabels, getButton } from '@core-test/get-button.ts'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 
@@ -111,11 +111,12 @@ describe('all VMs', () => {
   })
 
   it('lists the datastores of each VM', () => {
-    expect(
-      findTableColumnCells(mountTable(), t('datastores')).map(cell =>
-        cell.findAll('button').map(button => button.text())
-      )
-    ).toEqual([['ds-a'], ['ds-a', 'ds-b'], ['ds-b'], ['ds-b']])
+    expect(findTableColumnCells(mountTable(), t('datastores')).map(cell => findButtonLabels(cell))).toEqual([
+      ['ds-a'],
+      ['ds-a', 'ds-b'],
+      ['ds-b'],
+      ['ds-b'],
+    ])
   })
 
   it('filters by the datastore clicked', async () => {
@@ -187,7 +188,7 @@ describe('selection', () => {
     const wrapper = mountTable({ view: buildV2vVmsTableView(ROWS, undefined, id => id === V2V_DB_VM.id) })
 
     expect(findCheckboxes(wrapper).map(checkbox => checkbox.props('modelValue'))).toEqual([false, true, false, false])
-    expect(wrapper.findAllComponents(VtsRow).map(row => row.props('selected'))).toEqual([false, true, false, false])
+    expect(findSelectedRowFlags(wrapper)).toEqual([false, true, false, false])
   })
 
   it('toggles the VM checked', async () => {

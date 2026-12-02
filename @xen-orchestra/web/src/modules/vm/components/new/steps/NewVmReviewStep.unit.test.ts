@@ -16,7 +16,6 @@ import {
   NEW_VM_POOL,
   NEW_VM_TEMPLATE_VDI,
   NEW_VM_TEMPLATE_VIF,
-  resetNewVmCollections,
   seedNewVmCollections,
 } from '@/test/new-vm-fixtures.ts'
 import VtsTable from '@core/components/table/VtsTable.vue'
@@ -24,10 +23,6 @@ import UiLogEntryViewer from '@core/components/ui/log-entry-viewer/UiLogEntryVie
 import { nextTick } from 'vue'
 
 mockNewVmCollections()
-
-beforeEach(() => {
-  resetNewVmCollections()
-})
 
 async function mountStep(template = NEW_VM_DISK_TEMPLATE) {
   seedNewVmCollections()

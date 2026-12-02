@@ -25,8 +25,6 @@ const firstPool = createPool({ id: 'pool-1' as FrontXoPool['id'], name_label: 'F
 const secondPool = createPool({ id: 'pool-2' as FrontXoPool['id'], name_label: 'Second pool' })
 
 beforeEach(() => {
-  vmCollectionMock.reset()
-  xoCollectionsMock.reset()
   vmCollectionMock.vms.value = Array.from({ length: 6 }, (_, index) =>
     createVm({ id: `vm-${index + 1}` as FrontXoVm['id'], name_label: `VM ${index + 1}`, tags: ['test'] })
   )

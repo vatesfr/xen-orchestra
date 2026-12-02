@@ -18,6 +18,16 @@ export function createTrafficRule(overrides: Partial<TrafficRule> = {}): Traffic
   } as TrafficRule
 }
 
+// One rule per priority, in their order, with the ids `rule-<index>`
+export function createTrafficRulesWithPriorities(priorities: (number | undefined)[]) {
+  return priorities.map((priority, index) => createTrafficRule({ id: `rule-${index}`, priority }))
+}
+
+// The rules of a network holding every priority, from 0 to 65535: there is no free priority left
+export function createTrafficRulesTakingEveryPriority() {
+  return createTrafficRulesWithPriorities(Array.from({ length: 65536 }, (_, priority) => priority))
+}
+
 // The ids of the rules, in their order
 export function getTrafficRuleIds(rules: Pick<TrafficRule, 'id'>[]) {
   return rules.map(rule => rule.id)

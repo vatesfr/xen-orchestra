@@ -45,6 +45,11 @@ export const V2V_OTHER_LIST_VM = createV2vMigrationListVm({
   disks: V2V_DISK_OVERRIDES,
 })
 
+/** The list `mountV2vVmMapping` stores, holding `listVm` (by default `V2V_OVERRIDDEN_LIST_VM`). */
+export function createV2vVmMappingList(listVm: V2vMigrationListVm = V2V_OVERRIDDEN_LIST_VM) {
+  return createV2vMigrationList({ poolId: V2V_LIST_POOL.id, vms: [listVm] })
+}
+
 // Stores the list holding `listVm`, on a pool offering the mapping fixtures (another pool offers one target of each kind)
 function seedV2vVmMappingList(listVm: V2vMigrationListVm) {
   seedV2vListPool({
@@ -61,7 +66,7 @@ function seedV2vVmMappingList(listVm: V2vMigrationListVm) {
     },
   })
 
-  const list = createV2vMigrationList({ poolId: V2V_LIST_POOL.id, vms: [listVm] })
+  const list = createV2vVmMappingList(listVm)
 
   seedV2vMigrationList(list)
 

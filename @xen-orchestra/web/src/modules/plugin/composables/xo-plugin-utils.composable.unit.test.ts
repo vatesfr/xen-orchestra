@@ -1,12 +1,11 @@
 import { useXoPluginUtils } from '@/modules/plugin/composables/xo-plugin-utils.composable.ts'
 import type { FrontXoPlugin } from '@/modules/plugin/remote-resources/use-xo-plugin-collection.ts'
 import { createPlugin } from '@/test/create-plugin.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 function mountUtils(plugin: FrontXoPlugin) {
-  return mountComposable(() => ({ ...useXoPluginUtils(plugin), t: useI18n().t })).wrapper.vm
+  return mountComposableWithI18n(() => useXoPluginUtils(plugin))
 }
 
 describe('description', () => {
@@ -62,10 +61,10 @@ describe('configurationStatus', () => {
 
   it('follows the changes of the plugin', () => {
     const plugin = ref(createPlugin({ configurationSchema: { type: 'object' }, configured: false }))
-    const { wrapper } = mountComposable(() => ({ ...useXoPluginUtils(plugin), t: useI18n().t }))
+    const utils = mountComposableWithI18n(() => useXoPluginUtils(plugin))
 
     plugin.value = createPlugin({ configurationSchema: { type: 'object' }, configured: true })
 
-    expect(wrapper.vm.configurationStatus).toBe(wrapper.vm.t('status:configured'))
+    expect(utils.configurationStatus).toBe(utils.t('status:configured'))
   })
 })

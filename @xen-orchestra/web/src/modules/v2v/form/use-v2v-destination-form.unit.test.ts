@@ -10,17 +10,17 @@ import { createNetwork } from '@/test/create-network.ts'
 import { createManagementPif } from '@/test/create-pif.ts'
 import { createPool, OTHER_POOL_ID } from '@/test/create-pool.ts'
 import { createSr } from '@/test/create-sr.ts'
-import { createV2vDestinationDefaults, createV2vMigrationList } from '@/test/create-v2v-migration-list.ts'
+import { createV2vDestinationDefaults } from '@/test/create-v2v-migration-list.ts'
 import { createVmTemplate } from '@/test/create-vm-template.ts'
-import { findAllGenericComponents } from '@/test/find-generic-components.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { mountWithSetup } from '@/test/mount-with-setup.ts'
 import { seedV2vDestinationPools, V2V_MANAGEMENT_NETWORK_ID } from '@/test/seed-v2v-destination-pools.ts'
+import { V2V_EMPTY_LIST } from '@/test/v2v-wizard-fixtures.ts'
 import type { FormSelectId } from '@core/packages/form-select'
+import { dangerMessage } from '@core-test/field-messages.ts'
 import { renderSelect } from '@core-test/mount-with-select.ts'
-import { findSelectOptionLabels, findShownSelections, openSelect } from '@core-test/select.ts'
+import { findOptionProperties, findSelectOptionLabels, findShownSelections, openSelect } from '@core-test/select.ts'
 import { flushPromises } from '@vue/test-utils'
 import { h, nextTick, ref } from 'vue'
 
@@ -35,8 +35,6 @@ const OTHER_POOL = createPool({
 })
 
 const OTHER_MANAGEMENT_NETWORK_ID = 'network-mgmt-2' as FrontXoNetwork['id']
-
-const STORED_LIST = createV2vMigrationList()
 
 const CHOSEN_DEFAULTS = {
   sr: POOL.default_SR,
@@ -116,10 +114,6 @@ async function mountCompleteDestinationWithout(collection: 'srs' | 'networks' | 
   return form
 }
 
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
-
 describe('formData', () => {
   it('starts empty', () => {
     expect(mountDestinationForm().formData).toEqual({
@@ -159,15 +153,15 @@ describe('formData', () => {
   })
 
   it('prefills the defaults of the list stored for the pool', async () => {
-    const form = mountDestinationForm({ storedList: STORED_LIST })
+    const form = mountDestinationForm({ storedList: V2V_EMPTY_LIST })
 
     await chooseV2vDestinationPool(form, POOL.id)
 
-    expect(form.formData).toEqual({ pool: POOL.id, ...STORED_LIST.defaults })
+    expect(form.formData).toEqual({ pool: POOL.id, ...V2V_EMPTY_LIST.defaults })
   })
 
   it.each([
-    ['the defaults of the list stored for the pool', STORED_LIST, STORED_LIST.defaults],
+    ['the defaults of the list stored for the pool', V2V_EMPTY_LIST, V2V_EMPTY_LIST.defaults],
     [
       'the pool default SR and the management network of its master',
       undefined,
@@ -181,7 +175,7 @@ describe('formData', () => {
 
   describe.each(LOADING_ORDERS)('on the pool of the route once the collections load %s', (_, order) => {
     it.each([
-      ['the defaults of the stored list', STORED_LIST, createNetwork().name_label, createVmTemplate().name_label],
+      ['the defaults of the stored list', V2V_EMPTY_LIST, createNetwork().name_label, createVmTemplate().name_label],
       [
         'the pool prefill without a stored list',
         undefined,
@@ -307,11 +301,9 @@ describe('poolSelectBindings', () => {
 
     await openSelect(wrapper)
 
-    expect(
-      findAllGenericComponents(wrapper, 'VtsOption').map(option => option.props('option').properties.counts)
-    ).toEqual([
-      { hosts: 1, srs: 1, networks: 1 },
-      { hosts: 0, srs: 1, networks: 0 },
+    expect(findOptionProperties(wrapper, ['counts'])).toEqual([
+      { counts: { hosts: 1, srs: 1, networks: 1 } },
+      { counts: { hosts: 0, srs: 1, networks: 0 } },
     ])
   })
 })

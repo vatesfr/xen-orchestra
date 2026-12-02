@@ -2,54 +2,26 @@ import {
   type BackupJobTransferFormData,
   useBackupJobTransferForm,
 } from '@/modules/backup-job/form/use-backup-job-transfer-form.ts'
-import type { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { createBackupJobTransferFormData } from '@/test/backup-job-form-data.ts'
 import { createVm } from '@/test/create-vm.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
-import { reactive, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
+import { mountFormComposable } from '@/test/mount-composable.ts'
+import { ref } from 'vue'
 
-mockModule(import('@/modules/vm/remote-resources/use-xo-vm-collection.ts'), () => ({
-  useXoVmCollection: (() => ({
-    vms: ref([createVm({ tags: ['prod', 'web'] }), createVm({ tags: ['prod'] })]),
-  })) as unknown as typeof useXoVmCollection,
-}))
+mockXoVmCollection()
 
-function createTransferFormData(): BackupJobTransferFormData {
-  return {
-    maxExportRate: undefined,
-    concurrency: 2,
-    compression: '',
-    keyBackup: 'never',
-    keyBackupMonthDays: [],
-    keyBackupWeekDays: [],
-    keyBackupHours: [],
-    preferNbd: true,
-    nbdConcurrency: 1,
-    offlineBackup: false,
-    snapshotMode: 'default',
-    snapshotSync: 'none',
-    snapshotSyncTag: undefined,
-    snapshotRetention: 1,
-  }
-}
+beforeEach(() => {
+  vmCollectionMock.vms.value = [createVm({ tags: ['prod', 'web'] }), createVm({ tags: ['prod'] })]
+})
 
 function mountTransferForm(
   formData: Partial<BackupJobTransferFormData> = {},
   { isIncremental = true, isMirror = false } = {}
 ) {
-  return mountComposable(() => {
-    const { t } = useI18n()
-
-    return {
-      ...useBackupJobTransferForm(
-        reactive({ ...createTransferFormData(), ...formData }),
-        ref(isIncremental),
-        ref(isMirror)
-      ),
-      t,
-    }
-  }).wrapper.vm
+  return mountFormComposable(
+    data => useBackupJobTransferForm(data, ref(isIncremental), ref(isMirror)),
+    createBackupJobTransferFormData(formData)
+  )
 }
 
 describe('validate', () => {

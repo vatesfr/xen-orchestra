@@ -1,39 +1,34 @@
 import { useVmDelete } from '@/modules/vm/composables/use-vm-delete.composable.ts'
 import { useXoVmDeleteJob } from '@/modules/vm/jobs/xo-vm-delete.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { createJobResult } from '@/test/create-job-result.ts'
+import { createJobStub, findJobTargetIds, getJobComposableStateNames } from '@/test/create-job-result.ts'
 import { createVm } from '@/test/create-vm.ts'
 import {
   confirmModalOpening,
   createConfirmedAction,
   createDetachedJobRun,
-  createRouterOnPage,
   type SelectionJobCase,
   itAsksToTypeToConfirm,
   itOpensSingleModal,
   itRedirectsOnSuccess,
   itUnselectsOnSuccess,
 } from '@/test/detached-selection-job.ts'
+import { itOpensDrawer } from '@/test/drawer-job.ts'
 import { t } from '@/test/i18n.ts'
-import { deleteModalMock, mockDeleteModal } from '@/test/mock-delete-modal.ts'
+import { itExposesJobState } from '@/test/job-cases.ts'
+import { deleteModalMock } from '@/test/mock-delete-modal.ts'
+import { createModalMock } from '@/test/mock-modal.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { routeQueryMock, mockRouteQuery } from '@/test/mock-route-query.ts'
-import { mockModule, mockedExport } from '@/test/spy-on-module.ts'
-import type { useTypeToConfirmModal } from '@core/composables/modals/use-type-to-confirm-modal.ts'
-import { type MaybeRefOrGetter, ref, toValue } from 'vue'
+import { useTypeToConfirmModal } from '@core/composables/modals/use-type-to-confirm-modal.ts'
 
 // The job deletes the VMs through the REST API
-const useDeleteJob = mockedExport(useXoVmDeleteJob)
+const deleteJob = createJobStub(useXoVmDeleteJob)
 
-const run = vi.fn()
+const { run } = deleteJob
 const detachedRun = createDetachedJobRun(run)
-const openTypeToConfirmModal = vi.fn()
-
-mockDeleteModal()
-
-mockModule(import('@core/composables/modals/use-type-to-confirm-modal.ts'), () => ({
-  useTypeToConfirmModal: (() => ({ open: openTypeToConfirmModal })) as unknown as typeof useTypeToConfirmModal,
-}))
+const typeToConfirmModal = createModalMock(useTypeToConfirmModal)
+const { open: openTypeToConfirmModal } = typeToConfirmModal
 
 // The partial deletion drawer is the only overlay the composable opens directly
 mockOverlay()
@@ -41,12 +36,9 @@ mockOverlay()
 mockRouteQuery()
 
 beforeEach(() => {
-  run.mockReset()
-  useDeleteJob.mockReturnValue(createJobResult(run))
+  deleteJob.reset()
   deleteModalMock.reset()
-  openTypeToConfirmModal.mockReset()
-  overlayMock.reset()
-  routeQueryMock.reset()
+  typeToConfirmModal.reset()
 })
 
 const firstVm = createVm({ id: 'vm-1' as FrontXoVm['id'], name_label: 'Web server' })
@@ -61,7 +53,7 @@ const deleteAction = createConfirmedAction({
   use: useVmDelete,
   start: result => result.deleteVms(),
   detachedRun,
-  getModals: () => ({ singleModal: deleteModalMock, typeToConfirmModal: { open: openTypeToConfirmModal } }),
+  getModals: () => ({ singleModal: deleteModalMock, severalModal: { open: openTypeToConfirmModal } }),
 })
 
 const VM_PAGE = '/vm/[id]/dashboard'
@@ -107,17 +99,17 @@ describe('with protected VMs', () => {
   it('only hands the job the VMs not protected against deletion', () => {
     deleteAction.mount([firstVm, protectedVm, secondVm])
 
-    const jobVms = toValue(useDeleteJob.mock.calls[0][0] as MaybeRefOrGetter<FrontXoVm[]>)
-
-    expect(jobVms.map(vm => vm.id)).toEqual([firstVm.id, secondVm.id])
+    expect(findJobTargetIds(deleteJob)).toEqual([firstVm.id, secondVm.id])
   })
 
-  it('shows which VMs will be deleted and which are protected', () => {
+  itOpensDrawer('shows which VMs will be deleted and which are protected', {
+    open: () => deleteAction.open([firstVm, protectedVm]),
+    props: { deletableVms: [firstVm], protectedVms: [protectedVm] },
+  })
+
+  it('opens neither delete modal when some VMs are protected', () => {
     deleteAction.open([firstVm, protectedVm])
 
-    expect(overlayMock.getOverlay().open).toHaveBeenCalledWith({
-      props: { deletableVms: [firstVm], protectedVms: [protectedVm] },
-    })
     expect(deleteModalMock.open).not.toHaveBeenCalled()
     expect(openTypeToConfirmModal).not.toHaveBeenCalled()
   })
@@ -152,14 +144,10 @@ describe('on confirm', () => {
   itUnselectsOnSuccess(deleteCase)
 })
 
-it('exposes whether the VMs can be deleted, are being deleted, and why they cannot be', () => {
-  useDeleteJob.mockReturnValue(createJobResult(run, { canRun: false, isRunning: true, errorMessage: 'In progress' }))
-
-  const result = deleteAction.mount([firstVm])
-
-  expect(result.canDeleteVms).toBe(false)
-  expect(result.isDeletingVms).toBe(true)
-  expect(result.deleteVmsErrorMessage).toBe('In progress')
+itExposesJobState('exposes whether the VMs can be deleted, are being deleted, and why they cannot be', {
+  job: deleteJob,
+  mount: () => deleteAction.mount([firstVm]),
+  stateNames: getJobComposableStateNames('deleteVms', 'isDeletingVms'),
 })
 
 describe('redirection', () => {
@@ -169,17 +157,6 @@ describe('redirection', () => {
       to: vm => ({ name: '/host/[id]/vms', params: { id: vm.$container } }),
       wording: 'to the VMs of its host',
     },
-  })
-
-  it('redirects even when the deleted VM leaves the collection before the job is over', async () => {
-    const vms = ref([firstVm])
-    detachedRun.mockSuccess([{ status: 'fulfilled', value: undefined }], () => {
-      vms.value = []
-    })
-    const router = await createRouterOnPage(VM_PAGE, firstVm.id)
-
-    await deleteAction.confirm(vms, { router })
-
-    expect(router.currentRoute.value).toMatchObject({ name: '/host/[id]/vms', params: { id: firstVm.$container } })
+    itemsChange: true,
   })
 })

@@ -14,7 +14,6 @@ import { hasRequested } from '@/test/fetch-requests.ts'
 import { HOLD_LOADING } from '@/test/hold-loading.ts'
 import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountV2vListStepComposable, type MountV2vListStepOptions } from '@/test/mount-v2v-list-step.ts'
-import { resetV2vCollectionMocks } from '@/test/reset-v2v-collection-mocks.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { SERVER_ERROR_MESSAGE, stubFetchServerError } from '@/test/stub-fetch-response.ts'
 import { V2V_DEFAULT_TEMPLATE } from '@/test/v2v-mapping-fixtures.ts'
@@ -59,10 +58,6 @@ function mountLaunch({
 }
 
 type Launch = Awaited<ReturnType<typeof mountLaunch>>['result']
-
-beforeEach(() => {
-  resetV2vCollectionMocks()
-})
 
 describe('vmLaunchOptionsRows', () => {
   it('lists the launchable VMs in list order, on the launch settings', async () => {

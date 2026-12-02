@@ -6,16 +6,14 @@ import V2vVmKindActions from '@/modules/v2v/components/panel/V2vVmKindActions.vu
 import V2vVmSidePanel from '@/modules/v2v/components/panel/V2vVmSidePanel.vue'
 import type { V2vMappingStepVm } from '@/modules/v2v/types/v2v-mapping-step.type.ts'
 import { V2V_NEW_STEP_VM, V2V_RESUMED_STEP_VM, V2V_NOT_FOUND_STEP_VM } from '@/test/create-v2v-mapping-step-vm.ts'
-import { findShownComponents } from '@/test/find-shown-components.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { v2vVmActionsMock, mockV2vVmActions } from '@/test/mock-v2v-vm-actions.ts'
+import { v2vVmActionsMock } from '@/test/mock-v2v-vm-actions.ts'
 import { getV2vVmKindActionList } from '@/test/v2v-vm-kind-actions.ts'
 import VtsSidePanel from '@core/components/panel/VtsSidePanel.vue'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
+import { findShownComponents } from '@core-test/find-shown-components.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
-
-mockV2vVmActions()
 
 beforeEach(() => {
   v2vVmActionsMock.reset()

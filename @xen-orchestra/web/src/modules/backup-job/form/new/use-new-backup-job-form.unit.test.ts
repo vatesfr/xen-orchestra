@@ -1,95 +1,28 @@
 import { useNewBackupJobForm } from '@/modules/backup-job/form/new/use-new-backup-job-form.ts'
-import type {
-  FrontXoBackupRepository,
-  useXoBackupRepositoryCollection,
-} from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
-import type { useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
-import type { useXoPbdCollection } from '@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'
-import type { FrontXoPool, useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import type { FrontXoProxy, useXoProxyCollection } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
-import type { useXoSrCollection } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
-import type { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
-import type { useXoVdiCollection } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
-import type { useXoVmBackupArchiveCollection } from '@/modules/vm/remote-resources/use-xo-vm-backup-archive-collection.ts'
-import type { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { createBr } from '@/test/create-br.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
+import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
+import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
+import { createBr, PROXY_BR } from '@/test/create-br.ts'
+import { createPool } from '@/test/create-pool.ts'
+import { backupRepositoryCollectionMock } from '@/test/mock-xo-backup-repository-collection.ts'
+import { xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { flushPromises } from '@vue/test-utils'
-import { ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-const PROXY_ID = 'proxy-1' as FrontXoProxy['id']
 
 const ENABLED_BR = createBr({ id: 'br-enabled' as FrontXoBackupRepository['id'] })
 const DISABLED_BR = createBr({ id: 'br-disabled' as FrontXoBackupRepository['id'], enabled: false })
-const PROXY_BR = createBr({ id: 'br-proxy' as FrontXoBackupRepository['id'], proxy: PROXY_ID })
 
-const POOL = { id: 'pool-1', name_label: 'Pool 1' } as FrontXoPool
+const POOL = createPool({ id: 'pool-1' as FrontXoPool['id'], name_label: 'Pool 1' })
 
-mockModule(import('@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'), () => ({
-  useXoProxyCollection: (() => ({ proxies: ref([]) })) as unknown as typeof useXoProxyCollection,
-}))
+mockBackupJobFormCollections()
 
-mockModule(import('@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'), () => ({
-  useXoBackupRepositoryCollection: (() => ({
-    backupRepositories: ref([ENABLED_BR, DISABLED_BR, PROXY_BR]),
-    areBackupRepositoriesReady: ref(true),
-  })) as unknown as typeof useXoBackupRepositoryCollection,
-}))
-
-mockModule(import('@/modules/vm/remote-resources/use-xo-vm-collection.ts'), () => ({
-  useXoVmCollection: (() => ({
-    vms: ref([]),
-    areVmsReady: ref(true),
-    getVmById: () => undefined,
-  })) as unknown as typeof useXoVmCollection,
-}))
-
-mockModule(import('@/modules/pool/remote-resources/use-xo-pool-collection.ts'), () => ({
-  useXoPoolCollection: (() => ({
-    pools: ref([POOL]),
-    arePoolsReady: ref(true),
-    getPoolById: () => undefined,
-  })) as unknown as typeof useXoPoolCollection,
-}))
-
-mockModule(import('@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'), () => ({
-  useXoSrCollection: (() => ({ srs: ref([]), areSrsReady: ref(true) })) as unknown as typeof useXoSrCollection,
-}))
-
-mockModule(import('@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'), () => ({
-  useXoPbdCollection: (() => ({
-    getPbdsByIds: () => [],
-    pbdsBySr: ref(new Map()),
-  })) as unknown as typeof useXoPbdCollection,
-}))
-
-mockModule(import('@/modules/host/remote-resources/use-xo-host-collection.ts'), () => ({
-  useXoHostCollection: (() => ({ getHostById: () => undefined })) as unknown as typeof useXoHostCollection,
-}))
-
-mockModule(import('@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'), () => ({
-  useXoVbdCollection: (() => ({ getVbdsByIds: () => [] })) as unknown as typeof useXoVbdCollection,
-}))
-
-mockModule(import('@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'), () => ({
-  useXoVdiCollection: (() => ({ getVdiById: () => undefined })) as unknown as typeof useXoVdiCollection,
-}))
-
-mockModule(import('@/modules/vm/remote-resources/use-xo-vm-backup-archive-collection.ts'), () => ({
-  useXoVmBackupArchiveCollection: (() => ({
-    backupArchives: ref([]),
-    areBackupArchivesReady: ref(true),
-  })) as unknown as typeof useXoVmBackupArchiveCollection,
-}))
+beforeEach(() => {
+  backupRepositoryCollectionMock.backupRepositories.value = [ENABLED_BR, DISABLED_BR, PROXY_BR]
+  xoCollectionsMock.pools.value = [POOL]
+})
 
 function mountNewForm() {
-  return mountComposable(() => {
-    const { t } = useI18n()
-
-    return { ...useNewBackupJobForm(), t }
-  }).wrapper.vm
+  return mountComposableWithI18n(useNewBackupJobForm)
 }
 
 type NewForm = ReturnType<typeof mountNewForm>

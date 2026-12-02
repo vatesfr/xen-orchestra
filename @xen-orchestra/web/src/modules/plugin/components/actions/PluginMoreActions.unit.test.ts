@@ -1,12 +1,10 @@
 import PluginMoreActions from '@/modules/plugin/components/actions/PluginMoreActions.vue'
 import { createPlugin } from '@/test/create-plugin.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
-import { pluginActionsMock, mockXoPluginActions } from '@/test/mock-xo-plugin-actions.ts'
+import { pluginActionsMock } from '@/test/mock-xo-plugin-actions.ts'
 import VtsActionItems from '@core/components/menu/VtsActionItems.vue'
+import { findCallArgs } from '@core-test/find-call-args.ts'
 import { mount } from '@vue/test-utils'
-import { toValue } from 'vue'
-
-mockXoPluginActions()
 
 beforeEach(() => {
   pluginActionsMock.reset()
@@ -24,7 +22,7 @@ it('runs the actions on its plugin', () => {
 
   mountMoreActions(plugin)
 
-  expect(toValue(pluginActionsMock.useXoPluginActions.mock.calls[0][0])).toEqual(plugin)
+  expect(findCallArgs(pluginActionsMock.useXoPluginActions)[0]).toEqual(plugin)
 })
 
 it('offers the secondary actions only, the main ones being buttons', () => {

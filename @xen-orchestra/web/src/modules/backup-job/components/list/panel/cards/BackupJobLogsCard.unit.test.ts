@@ -6,16 +6,12 @@ import { findPanelCardTitleLabels } from '@/test/find-titles.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
-import { scheduleCollectionMock, mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
+import { mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
 import { mount } from '@vue/test-utils'
 
 mockXoRoutes()
 
 mockXoScheduleCollection()
-
-beforeEach(() => {
-  scheduleCollectionMock.reset()
-})
 
 function mountLogsCard(backupLogs: FrontXoBackupLog[]) {
   return mount(BackupJobLogsCard, {

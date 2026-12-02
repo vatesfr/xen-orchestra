@@ -1,13 +1,13 @@
 import FormSelect from '@/shared/components/form/FormSelect.vue'
-import { findInputLabels } from '@/test/find-input-labels.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { mountWithSetup } from '@/test/mount-with-setup.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import { useFormSelect } from '@core/packages/form-select'
+import { dangerMessage, warningMessage } from '@core-test/field-messages.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
+import { findInputLabels } from '@core-test/find-input-labels.ts'
 import { h } from 'vue'
 
-const WARNING = { content: 'Slow storage', accent: 'warning' } as const
+const WARNING = warningMessage('Slow storage')
 
 function mountSelect(messages: { info?: string; error?: InputWrapperMessage; warning?: InputWrapperMessage } = {}) {
   return mountWithSetup(() => {

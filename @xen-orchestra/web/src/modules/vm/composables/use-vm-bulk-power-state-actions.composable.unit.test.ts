@@ -1,5 +1,5 @@
 import { useVmBulkPowerStateActions } from '@/modules/vm/composables/use-vm-bulk-power-state-actions.composable.ts'
-import type { useVmResume } from '@/modules/vm/composables/use-vm-resume.composable.ts'
+import { useVmResume } from '@/modules/vm/composables/use-vm-resume.composable.ts'
 import { useXoVmForceRebootJob } from '@/modules/vm/jobs/xo-vm-force-reboot.job.ts'
 import { useXoVmForceShutdownJob } from '@/modules/vm/jobs/xo-vm-force-shutdown.job.ts'
 import { useXoVmPauseJob } from '@/modules/vm/jobs/xo-vm-pause.job.ts'
@@ -8,63 +8,49 @@ import { useXoVmShutdownJob } from '@/modules/vm/jobs/xo-vm-shutdown.job.ts'
 import { useXoVmStartJob } from '@/modules/vm/jobs/xo-vm-start.job.ts'
 import { useXoVmSuspendJob } from '@/modules/vm/jobs/xo-vm-suspend.jobs.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { createJobResult, toJobComposableResult } from '@/test/create-job-result.ts'
+import {
+  createJobStub,
+  findJobTargetIds,
+  type JobResultState,
+  toJobComposableResult,
+} from '@/test/create-job-result.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { t } from '@/test/i18n.ts'
-import { confirmOpenedModal } from '@/test/mock-overlay.ts'
+import { createModalMock } from '@/test/mock-modal.ts'
+import { confirmOpenedModal, findOpenedWith } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { mockedExport, mockModule } from '@/test/spy-on-module.ts'
-import type { useActionModal } from '@core/composables/modals/use-action-modal.ts'
+import { useActionModal } from '@core/composables/modals/use-action-modal.ts'
 import { VM_POWER_STATE } from '@vates/types'
-import { type MaybeRefOrGetter, toValue } from 'vue'
 
 const JOB_NAMES = ['start', 'pause', 'resume', 'suspend', 'reboot', 'forceReboot', 'shutdown', 'forceShutdown'] as const
 
 type JobName = (typeof JOB_NAMES)[number]
 
-const runs = Object.fromEntries(JOB_NAMES.map(name => [name, vi.fn()])) as Record<
-  JobName,
-  ReturnType<typeof vi.fn<() => void>>
->
-
 // The jobs and the resume composable call the REST API and open SSE subscriptions
-const jobs: Record<JobName, ReturnType<typeof mockedExport>> = {
-  start: mockedExport(useXoVmStartJob),
-  pause: mockedExport(useXoVmPauseJob),
-  resume: vi.fn(),
-  suspend: mockedExport(useXoVmSuspendJob),
-  reboot: mockedExport(useXoVmRebootJob),
-  forceReboot: mockedExport(useXoVmForceRebootJob),
-  shutdown: mockedExport(useXoVmShutdownJob),
-  forceShutdown: mockedExport(useXoVmForceShutdownJob),
-}
+const jobs = {
+  start: createJobStub(useXoVmStartJob),
+  pause: createJobStub(useXoVmPauseJob),
+  resume: createJobStub(useVmResume, result => toJobComposableResult(result, 'resumeVms', 'isResumingVms')),
+  suspend: createJobStub(useXoVmSuspendJob),
+  reboot: createJobStub(useXoVmRebootJob),
+  forceReboot: createJobStub(useXoVmForceRebootJob),
+  shutdown: createJobStub(useXoVmShutdownJob),
+  forceShutdown: createJobStub(useXoVmForceShutdownJob),
+} satisfies Record<JobName, unknown>
 
-const openModal = vi.fn()
-
-mockModule(import('@/modules/vm/composables/use-vm-resume.composable.ts'), () => ({
-  useVmResume: ((vms: unknown) =>
-    toJobComposableResult(jobs.resume(vms), 'resumeVms', 'isResumingVms')) as unknown as typeof useVmResume,
-}))
-
-mockModule(import('@core/composables/modals/use-action-modal.ts'), () => ({
-  useActionModal: (() => ({ open: openModal })) as unknown as typeof useActionModal,
-}))
+const actionModal = createModalMock(useActionModal)
+const { open: openModal } = actionModal
 
 beforeEach(() => {
   for (const name of JOB_NAMES) {
-    runs[name].mockReset()
-    jobs[name].mockReset().mockReturnValue(createJobResult(runs[name]))
+    jobs[name].reset()
   }
 
-  openModal.mockReset()
+  actionModal.reset()
 })
 
-function setJobState(name: JobName, state: Parameters<typeof createJobResult>[1]) {
-  jobs[name].mockReturnValue(createJobResult(runs[name], state))
-}
-
-function getTargetedVmIds(name: JobName) {
-  return toValue(jobs[name].mock.calls[0][0] as MaybeRefOrGetter<FrontXoVm[]>).map(vm => vm.id)
+function setJobState(name: JobName, state: JobResultState) {
+  jobs[name].setState(state)
 }
 
 const haltedVm = createVm({ id: 'vm-halted' as FrontXoVm['id'], power_state: VM_POWER_STATE.HALTED })
@@ -97,7 +83,7 @@ describe('powerStateActions', () => {
   it.each(['start', 'pause', 'resume', 'suspend'] as const)('runs the %s action in one click', name => {
     findActions()[name].onClick()
 
-    expect(runs[name]).toHaveBeenCalledOnce()
+    expect(jobs[name].run).toHaveBeenCalledOnce()
     expect(openModal).not.toHaveBeenCalled()
   })
 
@@ -128,13 +114,13 @@ describe('targeted VMs', () => {
   ] as const)('hands the $name job only the VMs able to reach its final state', ({ name, expectedVms }) => {
     findActions(selection)
 
-    expect(getTargetedVmIds(name)).toEqual(expectedVms.map(vm => vm.id))
+    expect(findJobTargetIds(jobs[name])).toEqual(expectedVms.map(vm => vm.id))
   })
 
   it('hands the resume action the whole selection', () => {
     findActions(selection)
 
-    expect(getTargetedVmIds('resume')).toEqual(selection.map(vm => vm.id))
+    expect(findJobTargetIds(jobs.resume)).toEqual(selection.map(vm => vm.id))
   })
 })
 
@@ -149,7 +135,7 @@ describe('actions requiring a confirmation', () => {
   it.each(confirmedActions)('asks to confirm the $action of the only VM it targets', ({ name, action }) => {
     findActions([runningVm, haltedVm])[name].onClick()
 
-    expect(openModal.mock.calls[0][0].props).toStrictEqual({
+    expect(findOpenedWith(openModal).props).toStrictEqual({
       accent: 'info',
       action,
       object: 'vm',
@@ -157,13 +143,13 @@ describe('actions requiring a confirmation', () => {
       icon: 'status:info-picto',
       confirmationText: undefined,
     })
-    expect(runs[name]).not.toHaveBeenCalled()
+    expect(jobs[name].run).not.toHaveBeenCalled()
   })
 
   it.each(confirmedActions)('asks to type the number of VMs to $action when it targets several', ({ name }) => {
     findActions([runningVm, createVm({ id: 'vm-2' as FrontXoVm['id'] })])[name].onClick()
 
-    expect(openModal.mock.calls[0][0].props).toMatchObject({ vmCount: 2, confirmationText: t('n-vms', { n: 2 }) })
+    expect(findOpenedWith(openModal).props).toMatchObject({ vmCount: 2, confirmationText: t('n-vms', { n: 2 }) })
   })
 
   it.each(confirmedActions)('runs the $action in the background once confirmed', ({ name }) => {
@@ -171,7 +157,7 @@ describe('actions requiring a confirmation', () => {
 
     confirmOpenedModal([{ open: openModal }])
 
-    expect(runs[name]).toHaveBeenCalledWith({ detached: true })
+    expect(jobs[name].run).toHaveBeenCalledWith({ detached: true })
   })
 })
 

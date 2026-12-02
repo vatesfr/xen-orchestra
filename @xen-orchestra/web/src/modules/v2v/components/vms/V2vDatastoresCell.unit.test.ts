@@ -1,7 +1,7 @@
 import V2vDatastoresCell from '@/modules/v2v/components/vms/V2vDatastoresCell.vue'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
-import UiButton from '@core/components/ui/button/UiButton.vue'
-import { getButton } from '@core-test/get-button.ts'
+import { itEmitsOnClick } from '@core-test/emits-on-click.ts'
+import { findButtonLabels } from '@core-test/get-button.ts'
 import { mount } from '@vue/test-utils'
 
 function mountCell(names: string[]) {
@@ -9,21 +9,11 @@ function mountCell(names: string[]) {
 }
 
 it('offers each datastore name, in order', () => {
-  expect(
-    mountCell(['ds-b', 'ds-a'])
-      .findAllComponents(UiButton)
-      .map(button => button.text())
-  ).toEqual(['ds-b', 'ds-a'])
+  expect(findButtonLabels(mountCell(['ds-b', 'ds-a']))).toEqual(['ds-b', 'ds-a'])
 })
 
-it('filters by the datastore clicked', async () => {
-  const wrapper = mountCell(['ds-a', 'ds-b'])
-
-  await getButton(wrapper, 'ds-b').trigger('click')
-
-  expect(wrapper.emitted('filter')).toEqual([['ds-b']])
-})
+itEmitsOnClick('filters by the datastore clicked', () => mountCell(['ds-a', 'ds-b']), 'ds-b', 'filter', ['ds-b'])
 
 it('offers no datastore for a VM on none', () => {
-  expect(mountCell([]).findAllComponents(UiButton)).toEqual([])
+  expect(findButtonLabels(mountCell([]))).toEqual([])
 })

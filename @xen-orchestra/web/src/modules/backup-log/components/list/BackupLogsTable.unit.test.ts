@@ -1,4 +1,3 @@
-import type { useXoBackupJobCollection } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import BackupLogsTable from '@/modules/backup-log/components/list/BackupLogsTable.vue'
 import type { FrontXoBackupLog } from '@/modules/backup-log/remote-resources/use-xo-backup-log-collection.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
@@ -7,38 +6,27 @@ import { createVm } from '@/test/create-vm.ts'
 import { findTableCell } from '@/test/find-table-cells.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { mockXoBackupJobCollection } from '@/test/mock-xo-backup-job-collection.ts'
+import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
+import { seedBackupLogJob } from '@/test/seed-backup-log-job.ts'
 import { objectIcon } from '@core/icons'
 import { findExtraCount } from '@core-test/find-extra-count.ts'
 import { findLink, findLinks } from '@core-test/find-links.ts'
 import { mount } from '@vue/test-utils'
 
-const getBackupJobById = vi.fn()
-
 mockXoRoutes()
 
-mockModule(import('@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'), () => ({
-  useXoBackupJobCollection: (() => ({ getBackupJobById })) as unknown as typeof useXoBackupJobCollection,
-}))
+mockXoBackupJobCollection()
 
 mockXoVmCollection()
 
 mockXoCollections('host', 'pbd', 'sr')
 
 beforeEach(() => {
-  getBackupJobById.mockReset()
-  vmCollectionMock.reset()
-  xoCollectionsMock.reset()
-
-  mockBackupJob({ name: 'QA delta', type: 'backup' })
+  seedBackupLogJob({ name: 'QA delta', type: 'backup' })
 })
-
-function mockBackupJob(backupJob: { name: string; type: string } | undefined) {
-  getBackupJobById.mockReturnValue(backupJob)
-}
 
 function mountTable(backupLog: FrontXoBackupLog) {
   return mount(BackupLogsTable, {
@@ -82,7 +70,7 @@ describe('VM', () => {
   })
 
   it('leaves the VM empty for a log of a job without VM', () => {
-    mockBackupJob({ name: 'QA metadata', type: 'metadataBackup' })
+    seedBackupLogJob({ name: 'QA metadata', type: 'metadataBackup' })
 
     const vmCell = findVmCell(mountTable(createBackupLog({ tasks: [] })))
 

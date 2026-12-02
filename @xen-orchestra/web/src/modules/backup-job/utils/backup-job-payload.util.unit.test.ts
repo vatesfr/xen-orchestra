@@ -15,6 +15,16 @@ import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-co
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import {
+  createBackupJobPlanningFormData,
+  createBackupJobSourceFormData,
+  createBackupJobTargetBackupRepositoryFormData,
+  createBackupJobTargetFormData,
+  createBackupJobTargetHealthCheckFormData,
+  createBackupJobTargetStorageRepositoryFormData,
+  createBackupJobTransferFormData,
+} from '@/test/backup-job-form-data.ts'
+import { PROXY_ID } from '@/test/create-proxy.ts'
 import { parse } from 'complex-matcher'
 
 const VM_ID = 'vm-1' as FrontXoVm['id']
@@ -22,89 +32,7 @@ const POOL_ID = 'pool-1' as FrontXoPool['id']
 const BR_ID = 'br-1' as FrontXoBackupRepository['id']
 const SOURCE_BR_ID = 'br-source' as FrontXoBackupRepository['id']
 const SR_ID = 'sr-1' as FrontXoSr['id']
-const PROXY_ID = 'proxy-1' as FrontXoProxy['id']
 const SOURCE_PROXY_ID = 'proxy-source' as FrontXoProxy['id']
-
-const SOURCE: BackupJobSourceFormData = {
-  name: 'Daily backup',
-  enabled: true,
-  dataSource: 'vm',
-  mode: 'delta',
-  saveXoConfig: false,
-  savePoolsMetadata: true,
-  proxy: undefined,
-  sourceBackupRepository: undefined,
-  scopeType: 'all',
-  vmIds: [],
-  vmFilter: '',
-  poolIds: [],
-  poolFilter: '',
-}
-
-const TRANSFER: BackupJobTransferFormData = {
-  maxExportRate: undefined,
-  concurrency: 2,
-  compression: '',
-  keyBackup: 'never',
-  keyBackupMonthDays: [],
-  keyBackupWeekDays: [],
-  keyBackupHours: [],
-  preferNbd: true,
-  nbdConcurrency: 1,
-  offlineBackup: false,
-  snapshotMode: 'default',
-  snapshotSync: 'none',
-  snapshotSyncTag: undefined,
-  snapshotRetention: 1,
-}
-
-const BACKUP_REPOSITORY: BackupJobTargetBackupRepositoryFormData = {
-  targetProxy: undefined,
-  backupRepositoryScopeType: 'all',
-  backupRepositoryIds: [],
-  backupRepositoryFilter: '',
-  backupDistribution: 'every',
-  exportRetention: 3,
-  ltrDailyRetention: 0,
-  ltrDailyKeep: undefined,
-  ltrWeeklyRetention: 0,
-  ltrWeeklyKeep: undefined,
-  ltrMonthlyRetention: 0,
-  ltrMonthlyKeep: undefined,
-  ltrYearlyRetention: 0,
-  ltrYearlyKeep: undefined,
-  strictGfs: false,
-  mergeBackupsSynchronously: false,
-}
-
-const STORAGE_REPOSITORY: BackupJobTargetStorageRepositoryFormData = {
-  storageRepositoryScopeType: 'all',
-  storageRepositoryIds: [],
-  storageRepositoryFilter: '',
-  replicaDistribution: 'every',
-  copyRetention: 2,
-}
-
-const HEALTH_CHECK: BackupJobTargetHealthCheckFormData = {
-  healthCheckEnabled: false,
-  healthCheckSr: undefined,
-  healthCheckVmTags: [],
-  healthCheckTimeout: 10,
-  healthCheckSchedule: 'always',
-  healthCheckMonthDays: [],
-  healthCheckWeekDays: [],
-  healthCheckHours: [],
-}
-
-const PLANNING: BackupJobPlanningFormData = {
-  cron: '0 0 * * *',
-  timezone: 'Europe/Paris',
-  timeout: undefined,
-  nRetriesVmBackupFailures: undefined,
-  reportWhen: 'failure',
-  reportRecipients: [],
-  hideSuccessfulItems: false,
-}
 
 function createFormDataSet({
   source,
@@ -124,16 +52,15 @@ function createFormDataSet({
   planning?: Partial<BackupJobPlanningFormData>
 } = {}): BackupJobFormDataSet {
   return {
-    source: { ...SOURCE, ...source },
-    transfer: { ...TRANSFER, ...transfer },
-    target: {
-      storageTargets: ['backup-repository'],
+    source: createBackupJobSourceFormData(source),
+    transfer: createBackupJobTransferFormData(transfer),
+    target: createBackupJobTargetFormData({
       ...target,
-      backupRepository: { ...BACKUP_REPOSITORY, ...backupRepository },
-      storageRepository: { ...STORAGE_REPOSITORY, ...storageRepository },
-      healthCheck: { ...HEALTH_CHECK, ...healthCheck },
-    },
-    planning: { ...PLANNING, ...planning },
+      backupRepository: createBackupJobTargetBackupRepositoryFormData(backupRepository),
+      storageRepository: createBackupJobTargetStorageRepositoryFormData(storageRepository),
+      healthCheck: createBackupJobTargetHealthCheckFormData(healthCheck),
+    }),
+    planning: createBackupJobPlanningFormData(planning),
   }
 }
 

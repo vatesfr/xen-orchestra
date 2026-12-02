@@ -5,7 +5,7 @@ import V2vSourceStep from '@/modules/v2v/components/source/V2vSourceStep.vue'
 import type { useV2vSourceStep } from '@/modules/v2v/composables/use-v2v-source-step.composable.ts'
 import { createV2vRememberedConnection } from '@/test/create-v2v-connection.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
-import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
+import { mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import { resetStubs } from '@/test/reset-stubs.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -38,7 +38,6 @@ const REMEMBERED = createV2vRememberedConnection({ host: 'remembered.lab' })
 
 beforeEach(() => {
   resetStubs(...Object.values(sourceStepMock))
-  vmCollectionMock.reset()
   sourceStepMock.rememberedConnections.value = [REMEMBERED]
   sourceStepMock.canConnect.value = true
   sourceStepMock.isConnecting.value = false

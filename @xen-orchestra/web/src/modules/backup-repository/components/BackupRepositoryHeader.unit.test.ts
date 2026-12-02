@@ -2,11 +2,10 @@ import BackupRepositoryTestSpeedButton from '@/modules/backup-repository/compone
 import BackupRepositoryEditButton from '@/modules/backup-repository/components/actions/edit/BackupRepositoryEditButton.vue'
 import BackupRepositoryForgetButton from '@/modules/backup-repository/components/actions/forget/BackupRepositoryForgetButton.vue'
 import BackupRepositoryHeader from '@/modules/backup-repository/components/BackupRepositoryHeader.vue'
-import type { useBackupRepositoryForget } from '@/modules/backup-repository/composables/use-backup-repository-forget.composable.ts'
-import type { useXoBackupRepositoryChangeStateJob } from '@/modules/backup-repository/jobs/xo-backup-repository-change-state.job.ts'
+import { useXoBackupRepositoryChangeStateJob } from '@/modules/backup-repository/jobs/xo-backup-repository-change-state.job.ts'
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import { createBr } from '@/test/create-br.ts'
-import { createJobResult, toJobComposableResult } from '@/test/create-job-result.ts'
+import { createJobStub } from '@/test/create-job-result.ts'
 import {
   findBreadcrumbItems,
   findBreadcrumbLink,
@@ -14,33 +13,23 @@ import {
   getHeadBarActions,
   getHeadBarIcon,
 } from '@/test/find-header.ts'
-import { findShownComponents } from '@/test/find-shown-components.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { benchmarkJobMock } from '@/test/mock-backup-repository-benchmark-job.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
+import { backupRepositoryForgetMock } from '@/test/mock-backup-repository-forget.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import { objectIcon } from '@core/icons'
+import { findShownComponents } from '@core-test/find-shown-components.ts'
 import { openMoreActions } from '@core-test/menu.ts'
 import { mount } from '@vue/test-utils'
 
 // The action jobs subscribe to server events, unavailable in tests
-mockModule(import('@/modules/backup-repository/jobs/xo-backup-repository-change-state.job.ts'), () => ({
-  useXoBackupRepositoryChangeStateJob: (() =>
-    createJobResult(vi.fn())) as unknown as typeof useXoBackupRepositoryChangeStateJob,
-}))
-
-mockModule(import('@/modules/backup-repository/composables/use-backup-repository-forget.composable.ts'), () => ({
-  useBackupRepositoryForget: (() =>
-    toJobComposableResult(
-      createJobResult(vi.fn()),
-      'forgetBackupRepositories',
-      'isForgettingBackupRepositories'
-    )) as unknown as typeof useBackupRepositoryForget,
-}))
+const changeStateJob = createJobStub(useXoBackupRepositoryChangeStateJob)
 
 beforeEach(() => {
   benchmarkJobMock.reset()
+  changeStateJob.reset()
+  backupRepositoryForgetMock.reset()
 })
 
 function mountHeader(br: FrontXoBackupRepository = createBr()) {

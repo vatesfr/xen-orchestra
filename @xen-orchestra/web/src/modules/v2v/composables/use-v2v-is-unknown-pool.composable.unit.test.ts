@@ -16,10 +16,6 @@ function mountIsUnknownPool(poolId = ref<FrontXoPool['id'] | undefined>(UNKNOWN_
   return mountComposable(() => ({ isUnknownPool: useV2vIsUnknownPool(poolId) })).wrapper.vm
 }
 
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
-
 it('tells a pool this XO does not know', () => {
   expect(mountIsUnknownPool().isUnknownPool).toBe(true)
 })

@@ -1,7 +1,7 @@
 import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import { type NewSrRestPayload, useXoSrCreateJob } from '@/modules/storage-repository/jobs/xo-sr-create.job.ts'
 import { hasRequested } from '@/test/fetch-requests.ts'
-import { expectJobRunning } from '@/test/job-running.ts'
+import { itCanRun, itCannotRun, itReportsRunning } from '@/test/job-cases.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { stubFetchResponse } from '@/test/stub-fetch-response.ts'
 
@@ -26,29 +26,36 @@ describe('run', () => {
 })
 
 describe('errorMessage', () => {
-  it('reports a creation in progress', () => {
-    const job = mountCreateJob(PAYLOAD)
-
-    expectJobRunning(job, job.t('job:create:in-progress'))
-  })
-
-  it.each([
-    { case: 'a missing payload', payload: undefined, key: 'job:arg:missing-payload' },
-    { case: 'a missing host', payload: { ...PAYLOAD, hostId: '' as FrontXoHost['id'] }, key: 'job:arg:host-required' },
-    { case: 'a missing name', payload: { ...PAYLOAD, name_label: '' }, key: 'job:arg:name-required' },
+  itReportsRunning([
     {
-      case: 'a missing SR type',
-      payload: { ...PAYLOAD, SR_type: '' as NewSrRestPayload['SR_type'] },
-      key: 'job:arg:sr-type-required',
+      name: 'reports a creation in progress',
+      mountJob: () => mountCreateJob(PAYLOAD),
+      errorMessage: job => job.t('job:create:in-progress'),
     },
-  ])('reports $case', ({ payload, key }) => {
-    const job = mountCreateJob(payload)
+  ])
 
-    expect(job.canRun).toBe(false)
-    expect(job.errorMessage).toBe(job.t(key))
-  })
+  itCannotRun([
+    {
+      name: 'reports a missing payload',
+      mountJob: () => mountCreateJob(),
+      errorMessage: job => job.t('job:arg:missing-payload'),
+    },
+    {
+      name: 'reports a missing host',
+      mountJob: () => mountCreateJob({ ...PAYLOAD, hostId: '' as FrontXoHost['id'] }),
+      errorMessage: job => job.t('job:arg:host-required'),
+    },
+    {
+      name: 'reports a missing name',
+      mountJob: () => mountCreateJob({ ...PAYLOAD, name_label: '' }),
+      errorMessage: job => job.t('job:arg:name-required'),
+    },
+    {
+      name: 'reports a missing SR type',
+      mountJob: () => mountCreateJob({ ...PAYLOAD, SR_type: '' as NewSrRestPayload['SR_type'] }),
+      errorMessage: job => job.t('job:arg:sr-type-required'),
+    },
+  ])
 
-  it('can run with a complete payload', () => {
-    expect(mountCreateJob(PAYLOAD).canRun).toBe(true)
-  })
+  itCanRun([{ name: 'can run with a complete payload', mountJob: () => mountCreateJob(PAYLOAD) }])
 })

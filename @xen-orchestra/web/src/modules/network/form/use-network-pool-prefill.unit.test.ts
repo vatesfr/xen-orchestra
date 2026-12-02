@@ -10,10 +10,6 @@ mockXoCollections('pool')
 
 const POOL = createPool()
 
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
-
 function mountPrefill(poolId: FrontXoPool['id'], model = ref<FrontXoPool['id'] | undefined>()) {
   mountComposable(() => {
     useNetworkPoolPrefill(poolId, model)

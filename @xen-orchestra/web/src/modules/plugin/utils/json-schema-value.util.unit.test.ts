@@ -1,6 +1,7 @@
 import { getJsonSchemaValueSections } from '@/modules/plugin/utils/json-schema-value.util.ts'
 import type { JsonSchema } from '@/modules/plugin/utils/json-schema.util.ts'
 import { OBFUSCATED_VALUE } from '@/shared/constants.ts'
+import { PLUGIN_CONFIGURATION } from '@/test/create-plugin.ts'
 import { getItemLabel } from '@/test/json-schema-item-label.ts'
 
 function getSections(schema: JsonSchema, value: unknown) {
@@ -21,7 +22,7 @@ function getRow(schema: JsonSchema, value: unknown) {
 
 describe('getJsonSchemaValueSections', () => {
   it('has no section for a schema without properties', () => {
-    expect(getSections({ type: 'object' }, { host: 'smtp.example.org' })).toEqual([])
+    expect(getSections({ type: 'object' }, PLUGIN_CONFIGURATION)).toEqual([])
   })
 
   it('lists every property of the schema, in order and with its label, even when unset', () => {

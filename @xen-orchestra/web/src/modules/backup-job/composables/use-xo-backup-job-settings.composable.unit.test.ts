@@ -3,24 +3,15 @@ import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/
 import { createMetadataBackupJob, createVmBackupJob } from '@/test/create-backup-job.ts'
 import { createProxy } from '@/test/create-proxy.ts'
 import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { formatSpeed } from '@core/utils/speed.util.ts'
 import { formatTimeout } from '@core/utils/time.util.ts'
 import type { XoProxy } from '@vates/types'
-import { useI18n } from 'vue-i18n'
 
 mockXoProxyCollection()
 
-beforeEach(() => {
-  proxyCollectionMock.reset()
-})
-
 function mountSettings(backupJob: FrontAnyXoBackupJob) {
-  return mountComposable(() => {
-    const { t, locale } = useI18n()
-
-    return { ...useXoBackupJobSettings(backupJob), t, locale }
-  }).wrapper.vm
+  return mountComposableWithI18n(() => useXoBackupJobSettings(backupJob))
 }
 
 describe('useXoBackupJobSettings', () => {

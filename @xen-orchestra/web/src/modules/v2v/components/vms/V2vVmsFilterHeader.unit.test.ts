@@ -5,7 +5,7 @@ import { findCardTitleLabel } from '@/test/find-titles.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import UiChip from '@core/components/ui/chip/UiChip.vue'
-import { getButton } from '@core-test/get-button.ts'
+import { itEmitsOnClick } from '@core-test/emits-on-click.ts'
 import { mount } from '@vue/test-utils'
 
 const SOURCE_HOST = 'vcenter-prod.lab.local'
@@ -64,13 +64,7 @@ describe('datastore', () => {
     expect(findInlineParts(mountDatastoreHeader())).toEqual(DATASTORE_SUMMARY.summaryLabels)
   })
 
-  it('clears the filter', async () => {
-    const wrapper = mountDatastoreHeader()
-
-    await getButton(wrapper, t('action:clear-filter')).trigger('click')
-
-    expect(wrapper.emitted('clearFilter')).toEqual([[]])
-  })
+  itEmitsOnClick('clears the filter', mountDatastoreHeader, t('action:clear-filter'), 'clearFilter')
 
   it('does not explain how to filter', () => {
     expect(mountDatastoreHeader().text()).not.toContain(t('v2v:filter-vms-info'))

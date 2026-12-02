@@ -9,10 +9,6 @@ function mountNameGetters() {
   return mountComposable(() => useV2vTargetNameGetters()).wrapper.vm
 }
 
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
-
 it('names an SR and a network after their collection', () => {
   xoCollectionsMock.srs.value = [V2V_SSD_SR]
   xoCollectionsMock.networks.value = [V2V_VLAN_NETWORK]

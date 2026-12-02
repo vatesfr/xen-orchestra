@@ -10,10 +10,6 @@ import { h } from 'vue'
 
 mockXoCollections('host')
 
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
-
 const POOL_ID = 'pool-1' as FrontXoPool['id']
 
 const poolHost = createHost({ id: 'pool-host' as FrontXoHost['id'], name_label: 'Pool host', $pool: POOL_ID })

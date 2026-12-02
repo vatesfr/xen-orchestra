@@ -1,10 +1,9 @@
 import { useLocalBackupRepositoryDetailsForm } from '@/modules/backup-repository/form/details/use-local-backup-repository-details-form.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
+import { PROXY_ID } from '@/test/create-proxy.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { type MaybeRefOrGetter, nextTick, ref } from 'vue'
-
-const PROXY_ID = 'proxy-1' as FrontXoProxy['id']
 
 function mountLocalForm(proxy?: MaybeRefOrGetter<FrontXoProxy['id'] | undefined>) {
   return mountComposableWithI18n(() => useLocalBackupRepositoryDetailsForm(proxy))

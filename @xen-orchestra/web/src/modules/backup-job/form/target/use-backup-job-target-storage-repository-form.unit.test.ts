@@ -2,19 +2,14 @@ import {
   type BackupJobTargetStorageRepositoryFormData,
   useBackupJobTargetStorageRepositoryForm,
 } from '@/modules/backup-job/form/target/use-backup-job-target-storage-repository-form.ts'
-import type { useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
-import type { useXoPbdCollection } from '@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'
-import type { FrontXoPool, useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import type {
-  FrontXoSr,
-  useXoSrCollection,
-} from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import { createBackupJobTargetStorageRepositoryFormData } from '@/test/backup-job-form-data.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { createSr } from '@/test/create-sr.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
-import { reactive, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { mountFormComposable } from '@/test/mount-composable.ts'
+import { ref } from 'vue'
 
 const POOL_ID = 'pool-1' as FrontXoPool['id']
 
@@ -22,53 +17,18 @@ const LOCAL_SR = createSr({ id: 'sr-local' as FrontXoSr['id'], name_label: 'Loca
 const NFS_SR = createSr({ id: 'sr-nfs' as FrontXoSr['id'], name_label: 'NFS storage', SR_type: 'nfs' })
 const ISO_SR = createSr({ id: 'sr-iso' as FrontXoSr['id'], name_label: 'ISO library', content_type: 'iso' })
 
-mockModule(import('@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'), () => ({
-  useXoSrCollection: (() => ({
-    srs: ref([LOCAL_SR, NFS_SR, ISO_SR]),
-    areSrsReady: ref(true),
-  })) as unknown as typeof useXoSrCollection,
-}))
+mockXoCollections('sr', 'pool', 'pbd', 'host')
 
-mockModule(import('@/modules/pool/remote-resources/use-xo-pool-collection.ts'), () => ({
-  useXoPoolCollection: (() => ({
-    getPoolById: (id: FrontXoPool['id']) =>
-      id === POOL_ID ? createPool({ id: POOL_ID, name_label: 'Main pool' }) : undefined,
-  })) as unknown as typeof useXoPoolCollection,
-}))
-
-mockModule(import('@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'), () => ({
-  useXoPbdCollection: (() => ({
-    getPbdsByIds: () => [],
-    pbdsBySr: ref(new Map()),
-  })) as unknown as typeof useXoPbdCollection,
-}))
-
-mockModule(import('@/modules/host/remote-resources/use-xo-host-collection.ts'), () => ({
-  useXoHostCollection: (() => ({ getHostById: () => undefined })) as unknown as typeof useXoHostCollection,
-}))
-
-function createStorageRepositoryFormData(): BackupJobTargetStorageRepositoryFormData {
-  return {
-    storageRepositoryScopeType: 'all',
-    storageRepositoryIds: [],
-    storageRepositoryFilter: '',
-    replicaDistribution: 'every',
-    copyRetention: 2,
-  }
-}
+beforeEach(() => {
+  xoCollectionsMock.srs.value = [LOCAL_SR, NFS_SR, ISO_SR]
+  xoCollectionsMock.pools.value = [createPool({ id: POOL_ID, name_label: 'Main pool' })]
+})
 
 function mountStorageRepositoryForm(formData: Partial<BackupJobTargetStorageRepositoryFormData> = {}, isActive = true) {
-  return mountComposable(() => {
-    const { t } = useI18n()
-
-    return {
-      ...useBackupJobTargetStorageRepositoryForm(
-        reactive({ ...createStorageRepositoryFormData(), ...formData }),
-        ref(isActive)
-      ),
-      t,
-    }
-  }).wrapper.vm
+  return mountFormComposable(
+    data => useBackupJobTargetStorageRepositoryForm(data, ref(isActive)),
+    createBackupJobTargetStorageRepositoryFormData(formData)
+  )
 }
 
 describe('availableStorageRepositories', () => {

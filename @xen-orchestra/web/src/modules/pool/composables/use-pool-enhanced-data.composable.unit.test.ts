@@ -9,10 +9,6 @@ import { ref } from 'vue'
 
 mockXoCollections('host')
 
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
-
 const { mountEnhancedData, mountFirstFilterable, mountFirstDisplayData } = createEnhancedDataHelpers(
   usePoolEnhancedData,
   result => result.filterableServers,

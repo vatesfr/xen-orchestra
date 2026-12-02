@@ -2,15 +2,12 @@ import NewVmWizardActions from '@/modules/vm/components/new/NewVmWizardActions.v
 import type { NewVmStep } from '@/modules/vm/composables/use-new-vm-wizard.composable.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { getButton, getUiButton } from '@core-test/get-button.ts'
+import { itEmitsOnClick } from '@core-test/emits-on-click.ts'
+import { findButtonLabels, getButton, getUiButton } from '@core-test/get-button.ts'
 import { mount } from '@vue/test-utils'
 
 function mountActions(step: NewVmStep, canCreate = true, busy = false) {
   return mount(NewVmWizardActions, { props: { step, canCreate, busy }, global: createGlobalTestConfig() })
-}
-
-function findButtonLabels(wrapper: ReturnType<typeof mountActions>) {
-  return wrapper.findAll('button').map(button => button.text())
 }
 
 it('offers to cancel or continue on the environment step', () => {
@@ -43,18 +40,11 @@ it('shows the creation as busy while a VM is already being created', () => {
   expect(getUiButton(mountActions('review', false, true), t('action:create-n-vms', 1)).props('busy')).toBe(true)
 })
 
-it('emits back when going back', async () => {
-  const wrapper = mountActions('review')
+itEmitsOnClick('emits back when going back', () => mountActions('review'), t('action:back'), 'back')
 
-  await getButton(wrapper, t('action:back')).trigger('click')
-
-  expect(wrapper.emitted('back')).toHaveLength(1)
-})
-
-it('emits cancel when cancelling the environment step', async () => {
-  const wrapper = mountActions('environment')
-
-  await getButton(wrapper, t('cancel')).trigger('click')
-
-  expect(wrapper.emitted('cancel')).toHaveLength(1)
-})
+itEmitsOnClick(
+  'emits cancel when cancelling the environment step',
+  () => mountActions('environment'),
+  t('cancel'),
+  'cancel'
+)

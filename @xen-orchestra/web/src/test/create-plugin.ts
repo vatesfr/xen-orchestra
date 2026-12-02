@@ -21,6 +21,9 @@ export const PLUGIN_CONFIGURATION_SCHEMA = {
   properties: { host: { type: 'string' } },
 } satisfies JsonSchema
 
+// A configuration of `PLUGIN_CONFIGURATION_SCHEMA`
+export const PLUGIN_CONFIGURATION = { host: 'smtp.example.org' }
+
 /**
  * Builds a fully-populated FrontXoPlugin for use in tests. Pass overrides to
  * tweak only the fields relevant to the case under test.

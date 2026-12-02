@@ -5,8 +5,7 @@ import { createHost } from '@/test/create-host.ts'
 import { createNetwork } from '@/test/create-network.ts'
 import { createPif } from '@/test/create-pif.ts'
 import { t } from '@/test/i18n.ts'
-import { itCannotRun, itCanRun, itRejectsWithRequestError } from '@/test/job-cases.ts'
-import { expectJobRunning } from '@/test/job-running.ts'
+import { itCannotRun, itCanRun, itMonitorsTask, itRejectsWithRequestError, itReportsRunning } from '@/test/job-cases.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { answerPostsWithTask, mockXoTaskUtils, taskUtilsMock } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
@@ -33,8 +32,6 @@ const JUMBO_FRAMES_MTU = 9000
 const INVALID_MTU_MESSAGE = t('job:pif-management-reconfigure:invalid-mtu', { mtu: MANAGEMENT_MTU })
 
 beforeEach(() => {
-  taskUtilsMock.reset()
-  xoCollectionsMock.reset()
   xoCollectionsMock.hosts.value = [createHost({ id: PIF.$host })]
   setNetworkMtu(MANAGEMENT_MTU)
 
@@ -134,22 +131,25 @@ describe('validate', () => {
     },
   ])
 
-  it('cannot run while the management interface is being reconfigured', () => {
-    monitorTask.mockReturnValue(new Promise(() => {}))
-
-    expectJobRunning(mountManagementReconfigureJob(PIF), t('job:pif-management-reconfigure:in-progress'))
-  })
+  itReportsRunning([
+    {
+      name: 'cannot run while the management interface is being reconfigured',
+      request: monitorTask,
+      mountJob: () => mountManagementReconfigureJob(PIF),
+      errorMessage: t('job:pif-management-reconfigure:in-progress'),
+    },
+  ])
 })
 
 describe('run', () => {
-  it('posts the PIF to the management reconfigure action of its host and waits for the task', async () => {
-    await mountManagementReconfigureJob(PIF).run()
-
-    const url = `hosts/${PIF.$host}/actions/management_reconfigure`
-
-    expect(post).toHaveBeenCalledWith(url, { pif: PIF.id })
-    expect(monitorTask).toHaveBeenCalledWith(`task-of-${url}`)
-  })
+  itMonitorsTask(post, [
+    {
+      name: 'posts the PIF to the management reconfigure action of its host and waits for the task',
+      url: `hosts/${PIF.$host}/actions/management_reconfigure`,
+      body: { pif: PIF.id },
+      run: () => mountManagementReconfigureJob(PIF).run(),
+    },
+  ])
 
   itRejectsWithRequestError('rejects when the task fails', {
     request: monitorTask,

@@ -18,13 +18,21 @@ import { createSr } from '@/test/create-sr.ts'
 import { createVbd } from '@/test/create-vbd.ts'
 import { createVdi } from '@/test/create-vdi.ts'
 import { createVm } from '@/test/create-vm.ts'
-import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { vmDeviceCollectionsMock, mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
-import { getButton } from '@core-test/get-button.ts'
-import { chooseSelectOption } from '@core-test/select.ts'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { mountSettled } from '@/test/mount-with-props.ts'
+import {
+  itCancelsFromCancelButton,
+  itConfirmsOnceSubmitted,
+  itGoesBackToStep,
+  itShowsStep,
+  itStaysOnStepWhenInvalid,
+} from '@core-test/drawer.ts'
+import { chooseFieldOption } from '@core-test/find-input-labels.ts'
+import { clickButton } from '@core-test/get-button.ts'
+import { submitForm } from '@core-test/submit-form.ts'
+import type { VueWrapper } from '@vue/test-utils'
 
 mockXoCollections('host', 'network', 'pbd', 'pif', 'pool', 'sr')
 
@@ -69,9 +77,6 @@ const vdis = [createVdi({ id: VDI_ID, name_label: 'Disk', $SR: SR_ID, $pool: POO
 const vbds = [createVbd({ id: VBD_ID, VDI: VDI_ID })]
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
-  vmDeviceCollectionsMock.reset()
-
   xoCollectionsMock.pools.value = pools
   xoCollectionsMock.hosts.value = hosts
   xoCollectionsMock.networks.value = networks
@@ -83,128 +88,90 @@ beforeEach(() => {
   vmDeviceCollectionsMock.vdis.value = vdis
 })
 
-async function mountDrawer(vm: FrontXoVm = createVm({ $pool: POOL_ID, $container: SOURCE_HOST_ID, $VBDs: [VBD_ID] })) {
-  const wrapper = mount(VmMigrateDrawer, { props: { vm }, global: createGlobalTestConfig(), attachTo: document.body })
-  await flushPromises()
-
-  return wrapper
-}
-
-function findButtonLabels(wrapper: VueWrapper) {
-  return wrapper.findAll('.buttons button').map(button => button.text())
+function mountDrawer(vm: FrontXoVm = createVm({ $pool: POOL_ID, $container: SOURCE_HOST_ID, $VBDs: [VBD_ID] })) {
+  return mountSettled(VmMigrateDrawer, { vm }, { attachTo: document.body })
 }
 
 function isOnMappingStep(wrapper: VueWrapper) {
   return wrapper.findComponent(VmMigrateVdisTable).exists()
 }
 
-function getField(wrapper: VueWrapper, label: string) {
-  const field = wrapper.findAll('.vts-input-wrapper').find(field => field.get('.ui-label').text().includes(label))
-
-  if (field === undefined) {
-    throw new Error(`No field labelled "${label}"`)
-  }
-
-  return field
-}
-
-async function submit(wrapper: VueWrapper) {
-  await wrapper.get('form').trigger('submit')
-  await flushPromises()
-}
-
-async function clickButton(wrapper: VueWrapper, label: string) {
-  await getButton(wrapper, label).trigger('click')
-  await flushPromises()
-}
-
-async function mountDrawerAtMappingStep(vm?: FrontXoVm) {
-  const wrapper = await mountDrawer(vm)
-  await chooseSelectOption(wrapper, 'Target host', { container: getField(wrapper, t('destination-host')) })
-  await submit(wrapper)
+async function mountDrawerAtMappingStep() {
+  const wrapper = await mountDrawer()
+  await chooseFieldOption(wrapper, t('destination-host'), 'Target host')
+  await submitForm(wrapper)
 
   return wrapper
 }
 
+// The SR of the disk is not connected to the target host: the disk has no destination SR
+function mountDrawerWithoutDestinationSr() {
+  xoCollectionsMock.pbds.value = [sourceHostPbd]
+
+  return mountDrawerAtMappingStep()
+}
+
+function hasErrorList(wrapper: VueWrapper) {
+  return wrapper.find('.vts-error-list').exists()
+}
+
 describe('general step', () => {
-  it('is the first step, offering to cancel or to continue', async () => {
-    const wrapper = await mountDrawer()
-
-    expect(isOnMappingStep(wrapper)).toBe(false)
-    expect(findButtonLabels(wrapper)).toEqual([t('cancel'), t('action:continue')])
+  itShowsStep('is the first step, offering to cancel or to continue', mountDrawer, isOnMappingStep, {
+    step: false,
+    buttons: [t('cancel'), t('action:continue')],
   })
 
-  it('cancels from the cancel button', async () => {
-    const wrapper = await mountDrawer()
+  itCancelsFromCancelButton(mountDrawer)
 
-    await clickButton(wrapper, t('cancel'))
-
-    expect(wrapper.emitted('cancel')).toHaveLength(1)
-  })
-
-  it('stays on the general step when it is submitted without a destination host', async () => {
-    const wrapper = await mountDrawer()
-
-    await submit(wrapper)
-
-    expect(isOnMappingStep(wrapper)).toBe(false)
-    expect(wrapper.emitted('confirm')).toBeUndefined()
-  })
+  itStaysOnStepWhenInvalid(
+    'stays on the general step when it is submitted without a destination host',
+    mountDrawer,
+    isOnMappingStep,
+    false
+  )
 })
 
 describe('mapping step', () => {
-  it('follows a valid general step, offering to go back or to migrate', async () => {
-    const wrapper = await mountDrawerAtMappingStep()
+  itShowsStep(
+    'follows a valid general step, offering to go back or to migrate',
+    mountDrawerAtMappingStep,
+    isOnMappingStep,
+    { step: true, buttons: [t('action:back'), t('action:migrate')] }
+  )
 
-    expect(isOnMappingStep(wrapper)).toBe(true)
-    expect(findButtonLabels(wrapper)).toEqual([t('action:back'), t('action:migrate')])
-  })
+  itGoesBackToStep(
+    'goes back to the general step, without cancelling',
+    mountDrawerAtMappingStep,
+    isOnMappingStep,
+    false
+  )
 
-  it('goes back to the general step, without cancelling', async () => {
-    const wrapper = await mountDrawerAtMappingStep()
-
-    await clickButton(wrapper, t('action:back'))
-
-    expect(isOnMappingStep(wrapper)).toBe(false)
-    expect(wrapper.emitted('cancel')).toBeUndefined()
-  })
-
-  it('does not confirm before it is submitted', async () => {
-    const wrapper = await mountDrawerAtMappingStep()
-
-    expect(wrapper.emitted('confirm')).toBeUndefined()
-  })
-
-  it('confirms with the general and mapping payloads merged when it is submitted', async () => {
-    const wrapper = await mountDrawerAtMappingStep()
-
-    await submit(wrapper)
-
-    expect(wrapper.emitted('confirm')).toEqual([[{ hostId: TARGET_HOST_ID }]])
-  })
+  itConfirmsOnceSubmitted(
+    'confirms with the general and mapping payloads merged when it is submitted',
+    mountDrawerAtMappingStep,
+    {
+      hostId: TARGET_HOST_ID,
+    }
+  )
 
   it('stays on the mapping step and lists the errors when a disk has no destination SR', async () => {
-    xoCollectionsMock.pbds.value = [sourceHostPbd]
+    const wrapper = await mountDrawerWithoutDestinationSr()
 
-    const wrapper = await mountDrawerAtMappingStep()
+    expect(hasErrorList(wrapper)).toBe(false)
 
-    expect(wrapper.find('.vts-error-list').exists()).toBe(false)
-
-    await submit(wrapper)
+    await submitForm(wrapper)
 
     expect(isOnMappingStep(wrapper)).toBe(true)
-    expect(wrapper.find('.vts-error-list').exists()).toBe(true)
+    expect(hasErrorList(wrapper)).toBe(true)
     expect(wrapper.emitted('confirm')).toBeUndefined()
   })
 
   it('hides the errors again when going back to the general step', async () => {
-    xoCollectionsMock.pbds.value = [sourceHostPbd]
-
-    const wrapper = await mountDrawerAtMappingStep()
-    await submit(wrapper)
+    const wrapper = await mountDrawerWithoutDestinationSr()
+    await submitForm(wrapper)
     await clickButton(wrapper, t('action:back'))
-    await submit(wrapper)
+    await submitForm(wrapper)
 
-    expect(wrapper.find('.vts-error-list').exists()).toBe(false)
+    expect(hasErrorList(wrapper)).toBe(false)
   })
 })

@@ -10,8 +10,7 @@ import {
   V2V_START_TASK_ID,
 } from '@/test/create-v2v-launch.ts'
 import { hasRequested } from '@/test/fetch-requests.ts'
-import { itCannotRun, itCanRun } from '@/test/job-cases.ts'
-import { expectJobRunning } from '@/test/job-running.ts'
+import { itCannotRun, itCanRun, itReportsRunning } from '@/test/job-cases.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import type { XoV2vStartPayload } from '@vates/types'
 
@@ -40,23 +39,31 @@ describe('run', () => {
 })
 
 describe('errorMessage', () => {
-  it('reports a launch in progress', () => {
-    const job = mountStartJob(POOL, PAYLOAD)
+  itReportsRunning([
+    {
+      name: 'reports a launch in progress',
+      mountJob: () => mountStartJob(POOL, PAYLOAD),
+      errorMessage: job => job.t('job:v2v-start:in-progress'),
+    },
+  ])
 
-    expectJobRunning(job, job.t('job:v2v-start:in-progress'))
-  })
-
-  itCannotRun(
-    [
-      { case: 'a missing pool', pool: undefined, payload: PAYLOAD, key: 'job:arg:pool-id-required' },
-      { case: 'a missing payload', pool: POOL, payload: undefined, key: 'job:arg:missing-payload' },
-      { case: 'a payload without VMs', pool: POOL, payload: { ...PAYLOAD, vms: [] }, key: 'job:v2v-start:missing-vm' },
-    ].map(({ case: name, pool, payload, key }) => ({
-      name: `reports ${name}`,
-      mountJob: () => mountStartJob(pool, payload),
-      errorMessage: (job: ReturnType<typeof mountStartJob>) => job.t(key),
-    }))
-  )
+  itCannotRun([
+    {
+      name: 'reports a missing pool',
+      mountJob: () => mountStartJob(undefined, PAYLOAD),
+      errorMessage: job => job.t('job:arg:pool-id-required'),
+    },
+    {
+      name: 'reports a missing payload',
+      mountJob: () => mountStartJob(POOL, undefined),
+      errorMessage: job => job.t('job:arg:missing-payload'),
+    },
+    {
+      name: 'reports a payload without VMs',
+      mountJob: () => mountStartJob(POOL, { ...PAYLOAD, vms: [] }),
+      errorMessage: job => job.t('job:v2v-start:missing-vm'),
+    },
+  ])
 
   itCanRun([{ name: 'can run with a pool and a payload of one VM', mountJob: () => mountStartJob(POOL, PAYLOAD) }])
 })

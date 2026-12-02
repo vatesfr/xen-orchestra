@@ -1,12 +1,11 @@
 import { useXoVmUtils } from '@/modules/vm/composables/xo-vm-utils.composable.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createVm } from '@/test/create-vm.ts'
-import { mountComposable, mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { getRelativeTime } from '@core/composables/relative-time.composable.ts'
 import { formatDate } from '@core/utils/time.util.ts'
 import { VM_OPERATIONS, VM_POWER_STATE } from '@vates/types'
 import { ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 function mountVmUtils(overrides: Partial<FrontXoVm> = {}) {
   return mountComposableWithI18n(() => useXoVmUtils(createVm(overrides)))
@@ -43,19 +42,12 @@ describe('relativeStartTime', () => {
   it('reports the start time relative to now, reading it as seconds', () => {
     const startTimeInSeconds = 1660000000
 
-    const { wrapper } = mountComposable(() => {
-      const { locale } = useI18n()
-      const { relativeStartTime } = useXoVmUtils(
-        createVm({ power_state: VM_POWER_STATE.RUNNING, startTime: startTimeInSeconds })
-      )
-
-      return {
-        relativeStartTime,
-        expectedRelativeTime: getRelativeTime(new Date(startTimeInSeconds * 1000), locale.value),
-      }
+    const { relativeStartTime, locale } = mountVmUtils({
+      power_state: VM_POWER_STATE.RUNNING,
+      startTime: startTimeInSeconds,
     })
 
-    expect(wrapper.vm.relativeStartTime).toBe(wrapper.vm.expectedRelativeTime)
+    expect(relativeStartTime).toBe(getRelativeTime(new Date(startTimeInSeconds * 1000), locale))
   })
 })
 

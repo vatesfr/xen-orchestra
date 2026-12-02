@@ -1,7 +1,7 @@
 import { useMenuPopup } from '@core/composables/menu-popup.composable.ts'
-import { useOverlayStore } from '@core/packages/overlay/use-overlay-store.ts'
-import { press } from '@core-test/keyboard.ts'
+import { pressEscape } from '@core-test/keyboard.ts'
 import { mountWithSetupResult } from '@core-test/mount-with-setup.ts'
+import { registerModal } from '@core-test/register-modal.ts'
 import { h, nextTick, ref, useTemplateRef } from 'vue'
 
 type PopupOptions = Partial<Pick<Parameters<typeof useMenuPopup>[1], 'closesOnClickOutside' | 'hasOpenSubmenu'>>
@@ -41,18 +41,6 @@ async function mountOpenPopup(options: PopupOptions = {}) {
   return { wrapper, onClosed, isOpen, popup }
 }
 
-function registerModal() {
-  useOverlayStore().register({
-    key: Symbol('modal'),
-    component: { render: () => null },
-    props: {},
-    status: 'idle',
-    lastTrigger: undefined,
-    returnFocusTarget: null,
-    abort: () => {},
-  })
-}
-
 describe('useMenuPopup', () => {
   it('places the menu against its anchor and exposes the side it ends up on', async () => {
     const { popup } = await mountOpenPopup()
@@ -63,8 +51,7 @@ describe('useMenuPopup', () => {
   it('closes on Escape and gives the focus back to its anchor', async () => {
     const { wrapper, onClosed, isOpen } = await mountOpenPopup()
 
-    const event = press('Escape', { target: window })
-    await nextTick()
+    const event = await pressEscape()
 
     expect(isOpen.value).toBe(false)
     expect(event.defaultPrevented).toBe(true)
@@ -75,8 +62,7 @@ describe('useMenuPopup', () => {
   it('leaves Escape to its open submenu', async () => {
     const { isOpen } = await mountOpenPopup({ hasOpenSubmenu: true })
 
-    press('Escape', { target: window })
-    await nextTick()
+    await pressEscape()
 
     expect(isOpen.value).toBe(true)
   })
@@ -86,8 +72,7 @@ describe('useMenuPopup', () => {
 
     registerModal()
 
-    const event = press('Escape', { target: window })
-    await nextTick()
+    const event = await pressEscape()
 
     expect(isOpen.value).toBe(true)
     expect(event.defaultPrevented).toBe(false)

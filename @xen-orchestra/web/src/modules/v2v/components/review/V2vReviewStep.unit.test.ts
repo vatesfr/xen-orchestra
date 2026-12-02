@@ -11,13 +11,11 @@ import { findInlineParts } from '@/test/find-parts.ts'
 import { findCardTitleLabel } from '@/test/find-titles.ts'
 import { HOLD_LOADING } from '@/test/hold-loading.ts'
 import { t } from '@/test/i18n.ts'
-import { mockDeleteModal } from '@/test/mock-delete-modal.ts'
 import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoV2vVmRowsCollections } from '@/test/mock-xo-v2v-vm-rows-collections.ts'
 import { mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountComponentOnV2vWizard } from '@/test/mount-on-v2v-wizard.ts'
 import { mountV2vListStep, type MountV2vListStepOptions } from '@/test/mount-v2v-list-step.ts'
-import { resetV2vCollectionMocks } from '@/test/reset-v2v-collection-mocks.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { SERVER_ERROR_MESSAGE, stubFetchServerError } from '@/test/stub-fetch-response.ts'
 import { V2V_GONE_VM_ID } from '@/test/v2v-mapping-step-fixtures.ts'
@@ -28,15 +26,13 @@ import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
 import { findLink } from '@core-test/find-links.ts'
 import { findStateHeroTypes } from '@core-test/find-state-hero-types.ts'
-import { getButton, getUiButton } from '@core-test/get-button.ts'
+import { clickButton, getUiButton } from '@core-test/get-button.ts'
 import { getSuccessState } from '@core-test/get-success-state.ts'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 
 mockXoV2vVmRowsCollections()
 mockXoCollections('network', 'pool', 'sr', 'vmTemplate')
 mockXoVmDeviceCollections('vbd', 'vdi', 'vif')
-mockDeleteModal()
-
 // What each group and line says belongs to useV2vReviewStep and the labels: here only the wiring matters
 async function mountStep(options?: MountV2vListStepOptions) {
   return mountV2vListStep(
@@ -65,13 +61,8 @@ function getGroup(wrapper: VueWrapper, headingKey: string) {
 const LAUNCH_2_VMS = t('action:launch-n-vms', { n: 2 })
 
 async function launch(wrapper: VueWrapper) {
-  await getButton(wrapper, LAUNCH_2_VMS).trigger('click')
-  await flushPromises()
+  await clickButton(wrapper, LAUNCH_2_VMS)
 }
-
-beforeEach(() => {
-  resetV2vCollectionMocks()
-})
 
 it('shows the step busy while the VMs load', async () => {
   const { wrapper } = await mountStep()
@@ -239,8 +230,7 @@ describe('once launched', () => {
   it('goes back to the VMs step', async () => {
     const { wrapper, router } = await mountLaunched()
 
-    await getButton(wrapper, t('action:back-to-vms')).trigger('click')
-    await flushPromises()
+    await clickButton(wrapper, t('action:back-to-vms'))
 
     expect(findV2vRouteQuery(router).step).toBe('vms')
   })
@@ -249,8 +239,7 @@ describe('once launched', () => {
 it('goes back to the mapping step', async () => {
   const { wrapper, router } = await mountStep()
 
-  await getButton(wrapper, t('action:back')).trigger('click')
-  await flushPromises()
+  await clickButton(wrapper, t('action:back'))
 
   expect(findV2vRouteQuery(router).step).toBe('mapping')
 })

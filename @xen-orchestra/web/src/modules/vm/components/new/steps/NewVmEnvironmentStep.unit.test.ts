@@ -1,5 +1,4 @@
 import NewVmEnvironmentStep from '@/modules/vm/components/new/steps/NewVmEnvironmentStep.vue'
-import { findInputLabels } from '@/test/find-input-labels.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import {
@@ -8,19 +7,15 @@ import {
   mountUnderNewVmForm,
   NEW_VM_DISK_TEMPLATE,
   NEW_VM_POOL,
-  resetNewVmCollections,
   seedNewVmCollections,
 } from '@/test/new-vm-fixtures.ts'
 import { findAccentedInfos } from '@core-test/find-accented-labels.ts'
+import { findInputLabels } from '@core-test/find-input-labels.ts'
 import { findShownSelections } from '@core-test/select.ts'
 import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref } from 'vue'
 
 mockNewVmCollections()
-
-beforeEach(() => {
-  resetNewVmCollections()
-})
 
 function mountStep() {
   seedNewVmCollections()

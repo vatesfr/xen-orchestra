@@ -2,37 +2,30 @@ import {
   type BackupJobSourceFormData,
   useBackupJobSourceForm,
 } from '@/modules/backup-job/form/use-backup-job-source-form.ts'
-import type {
-  FrontXoBackupRepository,
-  useXoBackupRepositoryCollection,
-} from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
-import type { FrontXoPool, useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
+import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { toPoolQueryPreviewItem } from '@/modules/pool/utils/xo-pool-query-preview-item.util.ts'
-import type { FrontXoProxy, useXoProxyCollection } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
-import type { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
-import type { useXoVdiCollection } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
-import type {
-  FrontXoVmBackupArchive,
-  useXoVmBackupArchiveCollection,
-} from '@/modules/vm/remote-resources/use-xo-vm-backup-archive-collection.ts'
-import type { FrontXoVm, useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { toVmQueryPreviewItem } from '@/modules/vm/utils/xo-vm-query-preview-item.util.ts'
-import { createBr } from '@/test/create-br.ts'
+import { BACKUP_JOB_WEB_VM } from '@/test/backup-job-fixtures.ts'
+import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
+import { createBackupJobSourceFormData } from '@/test/backup-job-form-data.ts'
+import { createBr, PROXY_BR } from '@/test/create-br.ts'
 import { createPool } from '@/test/create-pool.ts'
+import { createProxy, PROXY_ID } from '@/test/create-proxy.ts'
+import { createVmBackupArchive } from '@/test/create-vm-backup-archive.ts'
 import { createVm } from '@/test/create-vm.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
+import { backupRepositoryCollectionMock } from '@/test/mock-xo-backup-repository-collection.ts'
+import { xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { proxyCollectionMock } from '@/test/mock-xo-proxy-collection.ts'
+import { vmBackupArchiveCollectionMock } from '@/test/mock-xo-vm-backup-archive-collection.ts'
+import { vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
+import { mountFormComposable } from '@/test/mount-composable.ts'
 import { VM_POWER_STATE } from '@vates/types'
 import { flushPromises } from '@vue/test-utils'
-import { reactive, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-const PROXY_ID = 'proxy-1' as FrontXoProxy['id']
 
 const SOURCE_BR = createBr({ id: 'br-source' as FrontXoBackupRepository['id'] })
-const PROXY_BR = createBr({ id: 'br-proxy' as FrontXoBackupRepository['id'], proxy: PROXY_ID })
 
-const WEB_VM = createVm({ id: 'vm-web' as FrontXoVm['id'], name_label: 'Web server', tags: ['prod'] })
 const DB_VM = createVm({
   id: 'vm-db' as FrontXoVm['id'],
   name_label: 'Database',
@@ -47,88 +40,23 @@ const MAIN_POOL = createPool({
 })
 const TEST_POOL = createPool({ id: 'pool-test' as FrontXoPool['id'], name_label: 'Test pool' })
 
-function createArchive(vm: FrontXoVm, mode: 'delta' | 'full', timestamp: number) {
-  return {
-    id: `archive-${vm.id}-${timestamp}`,
-    vm: { uuid: vm.id, name_label: vm.name_label, tags: vm.tags },
-    mode,
-    timestamp,
-  } as unknown as FrontXoVmBackupArchive
-}
+mockBackupJobFormCollections()
 
-const ARCHIVES = [
-  createArchive(WEB_VM, 'delta', 1000),
-  createArchive(WEB_VM, 'delta', 3000),
-  createArchive(WEB_VM, 'full', 5000),
-  createArchive(DB_VM, 'full', 2000),
-]
-
-mockModule(import('@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'), () => ({
-  useXoProxyCollection: (() => ({
-    proxies: ref([{ id: PROXY_ID, name: 'Proxy 1' }]),
-  })) as unknown as typeof useXoProxyCollection,
-}))
-
-mockModule(import('@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'), () => ({
-  useXoBackupRepositoryCollection: (() => ({
-    backupRepositories: ref([SOURCE_BR, PROXY_BR]),
-  })) as unknown as typeof useXoBackupRepositoryCollection,
-}))
-
-mockModule(import('@/modules/vm/remote-resources/use-xo-vm-collection.ts'), () => ({
-  useXoVmCollection: (() => ({
-    vms: ref([WEB_VM, DB_VM]),
-    areVmsReady: ref(true),
-    getVmById: (id: FrontXoVm['id']) => [WEB_VM, DB_VM].find(vm => vm.id === id),
-  })) as unknown as typeof useXoVmCollection,
-}))
-
-mockModule(import('@/modules/pool/remote-resources/use-xo-pool-collection.ts'), () => ({
-  useXoPoolCollection: (() => ({
-    pools: ref([MAIN_POOL, TEST_POOL]),
-    arePoolsReady: ref(true),
-  })) as unknown as typeof useXoPoolCollection,
-}))
-
-mockModule(import('@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'), () => ({
-  useXoVbdCollection: (() => ({ getVbdsByIds: () => [] })) as unknown as typeof useXoVbdCollection,
-}))
-
-mockModule(import('@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'), () => ({
-  useXoVdiCollection: (() => ({ getVdiById: () => undefined })) as unknown as typeof useXoVdiCollection,
-}))
-
-mockModule(import('@/modules/vm/remote-resources/use-xo-vm-backup-archive-collection.ts'), () => ({
-  useXoVmBackupArchiveCollection: (() => ({
-    backupArchives: ref(ARCHIVES),
-    areBackupArchivesReady: ref(true),
-  })) as unknown as typeof useXoVmBackupArchiveCollection,
-}))
-
-function createSourceFormData(): BackupJobSourceFormData {
-  return {
-    name: 'Daily backup',
-    enabled: true,
-    dataSource: 'vm',
-    mode: 'delta',
-    saveXoConfig: false,
-    savePoolsMetadata: true,
-    proxy: undefined,
-    sourceBackupRepository: undefined,
-    scopeType: 'all',
-    vmIds: [],
-    vmFilter: '',
-    poolIds: [],
-    poolFilter: '',
-  }
-}
+beforeEach(() => {
+  proxyCollectionMock.proxies.value = [createProxy({ id: PROXY_ID })]
+  backupRepositoryCollectionMock.backupRepositories.value = [SOURCE_BR, PROXY_BR]
+  vmCollectionMock.vms.value = [BACKUP_JOB_WEB_VM, DB_VM]
+  xoCollectionsMock.pools.value = [MAIN_POOL, TEST_POOL]
+  vmBackupArchiveCollectionMock.backupArchives.value = [
+    createVmBackupArchive(BACKUP_JOB_WEB_VM, 'delta', 1000),
+    createVmBackupArchive(BACKUP_JOB_WEB_VM, 'delta', 3000),
+    createVmBackupArchive(BACKUP_JOB_WEB_VM, 'full', 5000),
+    createVmBackupArchive(DB_VM, 'full', 2000),
+  ]
+})
 
 function mountSourceForm(formData: Partial<BackupJobSourceFormData> = {}) {
-  return mountComposable(() => {
-    const { t } = useI18n()
-
-    return { ...useBackupJobSourceForm(reactive({ ...createSourceFormData(), ...formData })), t }
-  }).wrapper.vm
+  return mountFormComposable(useBackupJobSourceForm, createBackupJobSourceFormData(formData))
 }
 
 const MIRROR_FORM_DATA: Partial<BackupJobSourceFormData> = {
@@ -164,16 +92,16 @@ describe('hasPoolSelection', () => {
 
 describe('formData', () => {
   it('keeps the selected VMs of a VM backup when its mode changes', async () => {
-    const form = mountSourceForm({ scopeType: 'manual', vmIds: [WEB_VM.id] })
+    const form = mountSourceForm({ scopeType: 'manual', vmIds: [BACKUP_JOB_WEB_VM.id] })
 
     form.formData.mode = 'full'
     await flushPromises()
 
-    expect(form.formData.vmIds).toEqual([WEB_VM.id])
+    expect(form.formData.vmIds).toEqual([BACKUP_JOB_WEB_VM.id])
   })
 
   it('clears the selected VMs of a mirror backup when its mode changes', async () => {
-    const form = mountSourceForm({ ...MIRROR_FORM_DATA, scopeType: 'manual', vmIds: [WEB_VM.id] })
+    const form = mountSourceForm({ ...MIRROR_FORM_DATA, scopeType: 'manual', vmIds: [BACKUP_JOB_WEB_VM.id] })
 
     form.formData.mode = 'full'
     await flushPromises()
@@ -206,10 +134,10 @@ describe('mirrorVms', () => {
 
     expect(form.mirrorVms).toEqual([
       {
-        id: WEB_VM.id,
-        name_label: WEB_VM.name_label,
-        tags: WEB_VM.tags,
-        powerState: WEB_VM.power_state,
+        id: BACKUP_JOB_WEB_VM.id,
+        name_label: BACKUP_JOB_WEB_VM.name_label,
+        tags: BACKUP_JOB_WEB_VM.tags,
+        powerState: BACKUP_JOB_WEB_VM.power_state,
         backupCount: 2,
         lastBackupDate: 3000,
       },
@@ -233,10 +161,10 @@ describe('matchedSelectionItems', () => {
 
 describe('selectedSelectionItems', () => {
   it('previews the manually selected VMs', () => {
-    const form = mountSourceForm({ scopeType: 'manual', vmIds: [WEB_VM.id] })
+    const form = mountSourceForm({ scopeType: 'manual', vmIds: [BACKUP_JOB_WEB_VM.id] })
 
     expect(form.selectedSelectionItems).toEqual([
-      toVmQueryPreviewItem(WEB_VM.id, WEB_VM.name_label, WEB_VM.power_state),
+      toVmQueryPreviewItem(BACKUP_JOB_WEB_VM.id, BACKUP_JOB_WEB_VM.name_label, BACKUP_JOB_WEB_VM.power_state),
     ])
   })
 })

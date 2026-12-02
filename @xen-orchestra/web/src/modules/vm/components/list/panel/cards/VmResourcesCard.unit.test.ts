@@ -6,15 +6,11 @@ import { findCardLabelledValues } from '@/test/find-rendered-values.ts'
 import { findPanelCardTitleLabel } from '@/test/find-titles.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { vmDeviceCollectionsMock, mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
+import { mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
 import { seedVmDisks } from '@/test/seed-vm-disks.ts'
 import { mount } from '@vue/test-utils'
 
 mockXoVmDeviceCollections('vbd', 'vdi')
-
-beforeEach(() => {
-  vmDeviceCollectionsMock.reset()
-})
 
 function mountResourcesCard(vm: FrontXoVm = createVm()) {
   return mount(VmResourcesCard, {

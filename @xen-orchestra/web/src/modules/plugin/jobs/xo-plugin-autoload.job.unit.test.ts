@@ -3,8 +3,7 @@ import type { FrontXoPlugin } from '@/modules/plugin/remote-resources/use-xo-plu
 import { fetchPatch } from '@/shared/utils/fetch.util.ts'
 import { createPlugin } from '@/test/create-plugin.ts'
 import { t } from '@/test/i18n.ts'
-import { itCanRun, itCannotRun, itRejectsWithRequestError } from '@/test/job-cases.ts'
-import { expectJobRunning } from '@/test/job-running.ts'
+import { itCanRun, itCannotRun, itRejectsWithRequestError, itReportsRunning } from '@/test/job-cases.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 
@@ -19,16 +18,13 @@ function mountAutoloadJob(plugin: FrontXoPlugin | undefined, autoload = true) {
 }
 
 describe('run', () => {
-  it('enables the autoload of the plugin', async () => {
-    await mountAutoloadJob(createPlugin({ autoload: false }), true).run()
+  it.each([
+    ['enables the autoload of the plugin', true],
+    ['disables the autoload of the plugin', false],
+  ])('%s', async (_, autoload) => {
+    await mountAutoloadJob(createPlugin({ autoload: !autoload }), autoload).run()
 
-    expect(patch).toHaveBeenCalledWith('plugins/transport-email', { autoload: true })
-  })
-
-  it('disables the autoload of the plugin', async () => {
-    await mountAutoloadJob(createPlugin({ autoload: true }), false).run()
-
-    expect(patch).toHaveBeenCalledWith('plugins/transport-email', { autoload: false })
+    expect(patch).toHaveBeenCalledWith('plugins/transport-email', { autoload })
   })
 
   itRejectsWithRequestError('propagates the error of the request', {
@@ -54,10 +50,12 @@ describe('validate', () => {
     },
   ])
 
-  it('cannot run while the autoload is being updated', () => {
-    patch.mockReturnValue(new Promise(() => {}))
-    const job = mountAutoloadJob(createPlugin())
-
-    expectJobRunning(job, t('job:edit:in-progress'))
-  })
+  itReportsRunning([
+    {
+      name: 'cannot run while the autoload is being updated',
+      request: patch,
+      mountJob: () => mountAutoloadJob(createPlugin()),
+      errorMessage: t('job:edit:in-progress'),
+    },
+  ])
 })

@@ -2,92 +2,66 @@ import VmDuplicateDrawer from '@/modules/vm/components/drawer/VmDuplicateDrawer.
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createSr } from '@/test/create-sr.ts'
 import { createVm } from '@/test/create-vm.ts'
-import { cancelDrawer, submitDrawer } from '@/test/drawer.ts'
-import { getInputWrapper } from '@/test/find-input-labels.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
-import { mountWithProps } from '@/test/mount-with-props.ts'
-import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
-import { chooseSelectOption } from '@core-test/select.ts'
+import { mountSettled } from '@/test/mount-with-props.ts'
+import { itCancelsFromCancelButton, itConfirms, itDoesNotConfirm, itTellsRequiredFields } from '@core-test/drawer.ts'
+import { dangerMessage } from '@core-test/field-messages.ts'
+import { chooseFieldOption, fillField } from '@core-test/find-input-labels.ts'
 import { VM_POWER_STATE } from '@vates/types'
-import { flushPromises, type VueWrapper } from '@vue/test-utils'
 
 mockXoCollections('pool', 'host', 'sr', 'pbd')
 
 // A running VM can only be fully copied, on a storage repository to pick
 const VM = createVm({ power_state: VM_POWER_STATE.RUNNING })
 
+const HALTED_VM = createVm({ power_state: VM_POWER_STATE.HALTED })
+
 const SR = createSr()
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
   xoCollectionsMock.srs.value = [SR]
 })
 
-async function mountDrawer(vm: FrontXoVm = VM) {
-  const wrapper = mountWithProps(VmDuplicateDrawer, { vm })
-  await flushPromises()
+function mountDrawer(vm: FrontXoVm = VM) {
+  return mountSettled(VmDuplicateDrawer, { vm })
+}
+
+async function mountDrawerOnSr() {
+  const wrapper = await mountDrawer()
+  // An SR option shows its free space and location after its name
+  await chooseFieldOption(wrapper, t('storage-repository'), SR.name_label, { detailed: true })
 
   return wrapper
 }
 
-async function pickSr(wrapper: VueWrapper) {
-  // An SR option shows its free space and location after its name
-  await chooseSelectOption(wrapper, SR.name_label, {
-    container: getInputWrapper(wrapper, t('storage-repository')),
-    detailed: true,
-  })
+async function mountUnnamedDrawer() {
+  const wrapper = await mountDrawerOnSr()
+  await fillField(wrapper, t('vm-name'), '')
+
+  return wrapper
 }
 
-it('tells which fields are required', async () => {
-  expect((await mountDrawer()).findComponent(VtsRequiredHint).exists()).toBe(true)
-})
+itTellsRequiredFields(mountDrawer)
 
 describe('confirm', () => {
-  it('does not confirm a full copy without a storage repository', async () => {
-    const wrapper = await mountDrawer()
-
-    await submitDrawer(wrapper)
-
-    expect(wrapper.emitted('confirm')).toBeUndefined()
-    expect(getInputWrapper(wrapper, t('storage-repository')).props('message')).toEqual(dangerMessage(t('sr-required')))
+  itDoesNotConfirm('does not confirm a full copy without a storage repository', mountDrawer, {
+    [t('storage-repository')]: dangerMessage(t('sr-required')),
   })
 
-  it('does not confirm a copy without a name', async () => {
-    const wrapper = await mountDrawer()
-    await pickSr(wrapper)
-    await getInputWrapper(wrapper, t('vm-name')).get('input').setValue('')
-
-    await submitDrawer(wrapper)
-
-    expect(wrapper.emitted('confirm')).toBeUndefined()
-    expect(getInputWrapper(wrapper, t('vm-name')).props('message')).toEqual(dangerMessage(t('vm-name-required')))
+  itDoesNotConfirm('does not confirm a copy without a name', mountUnnamedDrawer, {
+    [t('vm-name')]: dangerMessage(t('vm-name-required')),
   })
 
-  it('confirms with the full copy of the VM on the storage repository', async () => {
-    const wrapper = await mountDrawer()
-    await pickSr(wrapper)
-
-    await submitDrawer(wrapper)
-
-    expect(wrapper.emitted('confirm')).toEqual([[{ name_label: `${VM.name_label}_COPY`, srId: SR.id }]])
+  itConfirms('confirms with the full copy of the VM on the storage repository', mountDrawerOnSr, {
+    name_label: `${VM.name_label}_COPY`,
+    srId: SR.id,
   })
 
-  it('confirms with the fast clone of a halted VM', async () => {
-    const vm = createVm({ power_state: VM_POWER_STATE.HALTED })
-    const wrapper = await mountDrawer(vm)
-
-    await submitDrawer(wrapper)
-
-    expect(wrapper.emitted('confirm')).toEqual([[{ name_label: `${vm.name_label}_COPY`, fast: true }]])
+  itConfirms('confirms with the fast clone of a halted VM', () => mountDrawer(HALTED_VM), {
+    name_label: `${HALTED_VM.name_label}_COPY`,
+    fast: true,
   })
 })
 
-it('cancels from the cancel button', async () => {
-  const wrapper = await mountDrawer()
-
-  await cancelDrawer(wrapper)
-
-  expect(wrapper.emitted('cancel')).toHaveLength(1)
-})
+itCancelsFromCancelButton(mountDrawer)

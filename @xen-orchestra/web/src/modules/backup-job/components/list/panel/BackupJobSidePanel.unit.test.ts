@@ -11,32 +11,27 @@ import type {
   FrontAnyXoBackupJob,
   FrontXoVmBackupJob,
 } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
-import type {
-  FrontXoBackupRepository,
-  useXoBackupRepositoryCollection,
-} from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
+import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import type { FrontXoSchedule } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
 import { createMetadataBackupJob, createVmBackupJob } from '@/test/create-backup-job.ts'
 import { createBackupLog } from '@/test/create-backup-log.ts'
 import { createBr } from '@/test/create-br.ts'
+import { PROXY_ID } from '@/test/create-proxy.ts'
 import { createSchedule } from '@/test/create-schedule.ts'
 import { createSr } from '@/test/create-sr.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { backupLogCollectionMock, mockXoBackupLogCollection } from '@/test/mock-xo-backup-log-collection.ts'
-import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
-import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
+import { backupRepositoryCollectionMock } from '@/test/mock-xo-backup-repository-collection.ts'
+import { xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { scheduleCollectionMock, mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
-import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
-import { mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import { openMoreActions } from '@core-test/menu.ts'
 import { mount } from '@vue/test-utils'
-import { ref } from 'vue'
 
 mockXoRoutes()
 
@@ -44,26 +39,9 @@ mockXoScheduleCollection()
 
 mockXoBackupLogCollection()
 
-mockXoCollections('host', 'pbd', 'pool', 'sr')
-
-const backupRepositories: FrontXoBackupRepository[] = []
-
-mockModule(import('@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'), () => ({
-  useXoBackupRepositoryCollection: (() => ({
-    backupRepositories: ref(backupRepositories),
-    getBackupRepositoriesByIds: () => [],
-  })) as unknown as typeof useXoBackupRepositoryCollection,
-}))
-
-mockXoProxyCollection()
-
-mockXoVmCollection()
-
-mockXoVmDeviceCollections('vbd', 'vdi')
+mockBackupJobFormCollections()
 
 const vmBackupJob = createVmBackupJob()
-
-const PROXY_ID = 'proxy-1' as FrontXoProxy['id']
 
 const mainBr = createBr({ id: 'br-main' as FrontXoBackupRepository['id'], name: 'Main BR', proxy: PROXY_ID })
 const otherBr = createBr({ id: 'br-other' as FrontXoBackupRepository['id'], name: 'Other BR', proxy: PROXY_ID })
@@ -78,13 +56,8 @@ const nfsSr = createSr({ id: 'sr-nfs' as FrontXoSr['id'], name_label: 'NFS SR' }
 const isoSr = createSr({ id: 'sr-iso' as FrontXoSr['id'], name_label: 'ISO SR', content_type: 'iso' })
 
 beforeEach(() => {
-  scheduleCollectionMock.reset()
-  backupLogCollectionMock.reset()
-  proxyCollectionMock.reset()
-  xoCollectionsMock.reset()
-  vmCollectionMock.reset()
   xoCollectionsMock.srs.value = [localSr, nfsSr, isoSr]
-  backupRepositories.splice(0, backupRepositories.length, mainBr, otherBr, disabledBr, otherProxyBr)
+  backupRepositoryCollectionMock.backupRepositories.value = [mainBr, otherBr, disabledBr, otherProxyBr]
 })
 
 const global = { ...createGlobalTestConfig(), stubs: { BackupJobDeleteButton: true, BackupJobMoreActions: true } }

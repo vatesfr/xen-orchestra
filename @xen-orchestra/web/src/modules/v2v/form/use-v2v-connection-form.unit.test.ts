@@ -2,8 +2,8 @@ import { useV2vConnectionForm } from '@/modules/v2v/form/use-v2v-connection-form
 import { createV2vRememberedConnection } from '@/test/create-v2v-connection.ts'
 import { describeCredentialsErrorWiring } from '@/test/credentials-error-wiring.ts'
 import { fillV2vConnectionForm } from '@/test/fill-v2v-connection-form.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { dangerMessage } from '@core-test/field-messages.ts'
 import { nextTick } from 'vue'
 
 function mountConnectionForm() {

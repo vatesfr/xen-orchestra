@@ -5,15 +5,11 @@ import { findCardNumbers, findLegends } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { itShowsHostDashboardCard } from '@/test/host-dashboard-card.ts'
 import { t } from '@/test/i18n.ts'
-import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { findProgressBarFills } from '@core-test/find-progress-bars.ts'
 import { mount } from '@vue/test-utils'
 
 mockXoCollections('host')
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-})
 
 function mountProvisioning(host: FrontXoHost = createHost({ memory: { size: 4294967296, usage: 1073741824 } })) {
   return mount(HostDashboardRamProvisioning, {

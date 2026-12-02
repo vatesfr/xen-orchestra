@@ -1,9 +1,9 @@
 import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { getCheckbox } from '@/test/get-checkbox.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
 import { setFieldValue } from '@core-test/field-events.ts'
+import { dangerMessage, warningMessage } from '@core-test/field-messages.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
 import { readForwardedFlag } from '@core-test/read-forwarded-flag.ts'
 import { mount } from '@vue/test-utils'
@@ -58,7 +58,7 @@ it('shows no warning when none is given', () => {
 
 it.each<[string, CheckboxProps['warning']]>([
   ['a text', 'The data cannot be recovered'],
-  ['a message', { content: 'The data cannot be recovered', accent: 'warning' }],
+  ['a message', warningMessage('The data cannot be recovered')],
 ])('shows the warning given as %s', (_case, warning) => {
   expect(findInfoLabels(mountCheckbox({ warning }))).toEqual(['The data cannot be recovered'])
 })

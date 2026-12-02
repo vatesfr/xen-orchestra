@@ -4,20 +4,12 @@ import { type DuplicateVmPayload, useXoVmDuplicateJob } from '@/modules/vm/jobs/
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
 import { createVm } from '@/test/create-vm.ts'
-import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
+import { itOpensDrawer, itRunsDetachedJobFromDrawer } from '@/test/drawer-job.ts'
+import { itExposesJobState } from '@/test/job-cases.ts'
+import { mockOverlay } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { type Component, type MaybeRefOrGetter, type Ref, toValue } from 'vue'
-
-type OverlayOptions = {
-  component: () => Promise<{ default: Component }>
-  events: {
-    onConfirm: (payload: DuplicateVmPayload) => unknown
-    onCancel: true
-  }
-}
 
 const createJob = createJobStub(useXoVmDuplicateJob)
-const { run } = createJob
 
 mockOverlay()
 
@@ -27,79 +19,31 @@ const PAYLOAD: DuplicateVmPayload = { name_label: 'Test VM_COPY', fast: true }
 
 beforeEach(() => {
   createJob.reset()
-  overlayMock.reset()
 })
 
-function mountVmDuplicate() {
-  return mountComposable(() => useVmDuplicate(VM)).wrapper.vm
+function mountVmDuplicate(vm: FrontXoVm = VM) {
+  return mountComposable(() => useVmDuplicate(vm)).wrapper.vm
 }
 
-function getJobArgs() {
-  const [vm, payload] = createJob.use.mock.calls[0] as [
-    MaybeRefOrGetter<FrontXoVm>,
-    Ref<DuplicateVmPayload | undefined>,
-  ]
-
-  return { vm: toValue(vm), payload }
-}
-
-function getOverlay() {
-  return overlayMock.getOverlay<OverlayOptions>()
-}
-
-it('runs on the VM', () => {
-  mountVmDuplicate()
-
-  expect(getJobArgs().vm).toEqual(VM)
-})
-
-describe('canDuplicateVm', () => {
-  it('is false when the duplication cannot run', () => {
-    createJob.setState({ canRun: false })
-
-    expect(mountVmDuplicate().canDuplicateVm).toBe(false)
-  })
-})
-
-describe('isDuplicatingVm', () => {
-  it('is true while the duplication runs', () => {
-    createJob.setState({ isRunning: true })
-
-    expect(mountVmDuplicate().isDuplicatingVm).toBe(true)
-  })
+itExposesJobState('exposes whether the VM can be duplicated and is being duplicated', {
+  job: createJob,
+  mount: mountVmDuplicate,
+  stateNames: { canRun: 'canDuplicateVm', isRunning: 'isDuplicatingVm' },
 })
 
 describe('duplicateVm', () => {
-  it('opens the duplication drawer on the VM', async () => {
-    mountVmDuplicate().duplicateVm()
-
-    expect((await getOverlay().component()).default).toBe(VmDuplicateDrawer)
-    expect(getOverlay().open.mock.lastCall?.[0].props).toEqual({ vm: VM })
+  itOpensDrawer('opens the duplication drawer on the VM', {
+    open: () => mountVmDuplicate().duplicateVm(),
+    drawer: VmDuplicateDrawer,
+    props: { vm: VM },
   })
 })
 
 describe('onConfirm', () => {
-  it('has no payload before the drawer is confirmed', () => {
-    mountVmDuplicate()
-
-    expect(getJobArgs().payload.value).toBeUndefined()
-  })
-
-  it('closes the drawer when it is cancelled', () => {
-    mountVmDuplicate()
-
-    expect(getOverlay().events.onCancel).toBe(true)
-  })
-
-  it('runs the job in the background with the confirmed payload, and closes the drawer', () => {
-    run.mockImplementation(() => {
-      expect(getJobArgs().payload.value).toEqual(PAYLOAD)
-    })
-    mountVmDuplicate().duplicateVm()
-
-    const response = getOverlay().events.onConfirm(PAYLOAD)
-
-    expect(run).toHaveBeenCalledExactlyOnceWith({ detached: true })
-    expect(response).toBeUndefined()
+  itRunsDetachedJobFromDrawer({
+    target: { subject: 'VM', create: createVm },
+    mount: mountVmDuplicate,
+    job: createJob,
+    payload: PAYLOAD,
   })
 })

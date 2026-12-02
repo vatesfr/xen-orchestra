@@ -26,9 +26,6 @@ mockXoCollections('sr')
 mockXoVmCollection()
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
-  vmCollectionMock.reset()
-
   useXoSrUtilsMock.mockReturnValue({ srStatusIcon: computed(() => objectIcon('sr', 'connected')) })
 })
 

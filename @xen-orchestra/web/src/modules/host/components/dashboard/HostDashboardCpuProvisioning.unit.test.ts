@@ -8,7 +8,7 @@ import { findCardNumbers } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { itShowsHostDashboardCard } from '@/test/host-dashboard-card.ts'
 import { t } from '@/test/i18n.ts'
-import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import { findProgressBarFills } from '@core-test/find-progress-bars.ts'
 import { VM_POWER_STATE } from '@vates/types'
@@ -28,11 +28,6 @@ function createRunningVm(id: string, vCpus: number, hostId = host.id) {
     CPUs: { max: vCpus, number: vCpus },
   })
 }
-
-beforeEach(() => {
-  xoCollectionsMock.reset()
-  vmCollectionMock.reset()
-})
 
 function mountProvisioning(mountedHost = host) {
   return mount(HostDashboardCpuProvisioning, {

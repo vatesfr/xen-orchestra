@@ -4,25 +4,22 @@ import V2vVmSidePanel from '@/modules/v2v/components/panel/V2vVmSidePanel.vue'
 import { findV2vRouteQuery } from '@/test/create-v2v-wizard-router.ts'
 import { HOLD_LOADING } from '@/test/hold-loading.ts'
 import { t } from '@/test/i18n.ts'
-import { deleteModalMock, mockDeleteModal } from '@/test/mock-delete-modal.ts'
+import { deleteModalMock } from '@/test/mock-delete-modal.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoV2vVmRowsCollections } from '@/test/mock-xo-v2v-vm-rows-collections.ts'
 import { mountComponentOnV2vWizard } from '@/test/mount-on-v2v-wizard.ts'
 import { mountV2vListStep } from '@/test/mount-v2v-list-step.ts'
 import { readV2vStoredListVm } from '@/test/mount-v2v-vm-mapping.ts'
-import { resetV2vCollectionMocks } from '@/test/reset-v2v-collection-mocks.ts'
 import { V2V_GONE_VM_ID } from '@/test/v2v-mapping-step-fixtures.ts'
 import { readV2vMigrationListVmIds } from '@/test/v2v-migration-list-storage.ts'
 import { V2V_DB_VM, V2V_WEB_VM } from '@/test/v2v-vms-fixtures.ts'
 import VtsContentSidePanel from '@core/components/layout/VtsContentSidePanel.vue'
 import { findStateHeroTypes } from '@core-test/find-state-hero-types.ts'
-import { getButton, getUiButton } from '@core-test/get-button.ts'
+import { clickButton, getUiButton } from '@core-test/get-button.ts'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 
 mockXoV2vVmRowsCollections()
 mockXoCollections('network', 'pool', 'sr', 'vmTemplate')
-mockDeleteModal()
-
 // The children render what the step hands them, each covered by its own test: here only the wiring matters
 async function mountStep(vm?: string) {
   return mountV2vListStep(
@@ -51,7 +48,7 @@ function getVmPanel(wrapper: VueWrapper) {
 }
 
 beforeEach(() => {
-  resetV2vCollectionMocks()
+  deleteModalMock.reset()
   deleteModalMock.answer('onConfirm')
 })
 
@@ -150,8 +147,7 @@ describe('navigation', () => {
   it('goes back to the VMs', async () => {
     const { wrapper, router } = await mountStep(V2V_WEB_VM.id)
 
-    await getButton(wrapper, t('action:back')).trigger('click')
-    await flushPromises()
+    await clickButton(wrapper, t('action:back'))
 
     expect(findV2vRouteQuery(router).step).toBe('vms')
   })

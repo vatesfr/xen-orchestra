@@ -10,16 +10,13 @@ import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collecti
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsRelativeTime from '@core/components/relative-time/VtsRelativeTime.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
+import { itEmitsOnClick } from '@core-test/emits-on-click.ts'
 import { findTitle } from '@core-test/find-title.ts'
 import { clickMenuItem, findMoreActionLabels, openMoreActions } from '@core-test/menu.ts'
 import { mount } from '@vue/test-utils'
 import { omit } from 'lodash-es'
 
 mockXoVmCollection()
-
-beforeEach(() => {
-  vmCollectionMock.reset()
-})
 
 function mountItem(connection: V2vRememberedConnection = createV2vRememberedConnection(), disabled = false) {
   return mount(V2vRememberedConnectionItem, {
@@ -90,14 +87,11 @@ it('shows no stats for a source never connected to', () => {
   expect(wrapper.find('.stats').exists()).toBe(false)
 })
 
-it('emits connect with the connection', async () => {
-  const connection = createV2vRememberedConnection()
-  const wrapper = mountItem(connection)
+const CONNECTION = createV2vRememberedConnection()
 
-  await wrapper.getComponent(UiButton).trigger('click')
-
-  expect(wrapper.emitted('connect')).toEqual([[connection]])
-})
+itEmitsOnClick('emits connect with the connection', () => mountItem(CONNECTION), t('action:connect'), 'connect', [
+  CONNECTION,
+])
 
 it('cannot connect when disabled', () => {
   expect(mountItem(createV2vRememberedConnection(), true).getComponent(UiButton).props('disabled')).toBe(true)

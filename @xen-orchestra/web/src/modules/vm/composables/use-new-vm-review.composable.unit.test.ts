@@ -1,6 +1,7 @@
 import { useNewVmReview } from '@/modules/vm/composables/use-new-vm-review.composable.ts'
 import type { InstallMode } from '@/modules/vm/types/new-xo-vm.type.ts'
 import { createVmTemplate } from '@/test/create-vm-template.ts'
+import { withI18n } from '@/test/mount-composable.ts'
 import {
   chooseNewVmTemplate,
   mockNewVmCollections,
@@ -14,17 +15,11 @@ import {
   NEW_VM_NETWORK,
   NEW_VM_TEMPLATE_VDI,
   NEW_VM_TEMPLATE_VIF,
-  resetNewVmCollections,
   seedNewVmCollections,
 } from '@/test/new-vm-fixtures.ts'
 import { nextTick } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 mockNewVmCollections()
-
-beforeEach(() => {
-  resetNewVmCollections()
-})
 
 const GIB = 1024 ** 3
 
@@ -35,7 +30,7 @@ const TEMPLATE_WITH_DISK_TO_CREATE = createVmTemplate({
 async function mountReview(template = NEW_VM_DISK_TEMPLATE) {
   seedNewVmCollections()
 
-  const { form, vm } = mountComposableUnderNewVmForm(() => ({ ...useNewVmReview(), t: useI18n().t }))
+  const { form, vm } = mountComposableUnderNewVmForm(withI18n(useNewVmReview))
 
   await chooseNewVmTemplate(form, template)
 

@@ -97,8 +97,6 @@ const pifs = [
 ]
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
-
   xoCollectionsMock.pools.value = pools
   xoCollectionsMock.hosts.value = hosts
   xoCollectionsMock.networks.value = networks

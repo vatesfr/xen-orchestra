@@ -5,10 +5,11 @@ import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createVmBackupJob } from '@/test/create-backup-job.ts'
 import { createSchedule } from '@/test/create-schedule.ts'
 import { t } from '@/test/i18n.ts'
-import { itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
+import { itCanRun, itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
 import { scheduleCollectionMock, mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
+import { findCallArgs } from '@core-test/find-call-args.ts'
 
 const post = mockedExport(fetchPost)
 
@@ -17,7 +18,6 @@ mockXoScheduleCollection()
 beforeEach(() => {
   vi.restoreAllMocks()
   post.mockResolvedValue({ id: 'new-backup-job' })
-  scheduleCollectionMock.reset()
 })
 
 const backupJob = createVmBackupJob({ id: 'backup-job-1' as FrontAnyXoBackupJob['id'], name: 'Nightly backup' })
@@ -47,7 +47,7 @@ describe('run', () => {
   it('names the copy of a backup job without name after untitled', async () => {
     await mountDuplicateJob([createVmBackupJob({ name: undefined })]).run()
 
-    expect(post.mock.lastCall?.[1].name).toBe(t('backup-job-copy-name', { name: t('untitled') }))
+    expect(findCallArgs(post)[1].name).toBe(t('backup-job-copy-name', { name: t('untitled') }))
   })
 
   itReportsEachResult({
@@ -60,9 +60,7 @@ describe('run', () => {
 })
 
 describe('validate', () => {
-  it('can run with backup jobs', () => {
-    expect(mountDuplicateJob([backupJob]).canRun).toBe(true)
-  })
+  itCanRun([{ name: 'can run with backup jobs', mountJob: () => mountDuplicateJob([backupJob]) }])
 
   itCannotRun([
     {

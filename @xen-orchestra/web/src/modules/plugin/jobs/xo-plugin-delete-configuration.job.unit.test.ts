@@ -1,10 +1,9 @@
 import { useXoPluginDeleteConfigurationJob } from '@/modules/plugin/jobs/xo-plugin-delete-configuration.job.ts'
 import type { FrontXoPlugin } from '@/modules/plugin/remote-resources/use-xo-plugin-collection.ts'
 import { fetchDelete } from '@/shared/utils/fetch.util.ts'
-import { createPlugin } from '@/test/create-plugin.ts'
+import { createPlugin, PLUGIN_CONFIGURATION } from '@/test/create-plugin.ts'
 import { t } from '@/test/i18n.ts'
-import { itCanRun, itCannotRun, itRejectsWithRequestError } from '@/test/job-cases.ts'
-import { expectJobRunning } from '@/test/job-running.ts'
+import { itCanRun, itCannotRun, itRejectsWithRequestError, itReportsRunning } from '@/test/job-cases.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 
@@ -17,7 +16,7 @@ beforeEach(() => {
 const configuredPlugin = createPlugin({
   loaded: false,
   configurationSchema: { type: 'object' },
-  configuration: { from: { address: 'xo@example.org' }, transport: { host: 'smtp.example.org' } },
+  configuration: PLUGIN_CONFIGURATION,
 })
 
 function mountDeleteConfigurationJob(plugin: FrontXoPlugin | undefined) {
@@ -67,10 +66,12 @@ describe('validate', () => {
     },
   ])
 
-  it('cannot run while the configuration is being deleted', () => {
-    remove.mockReturnValue(new Promise(() => {}))
-    const job = mountDeleteConfigurationJob(configuredPlugin)
-
-    expectJobRunning(job, t('job:delete:in-progress'))
-  })
+  itReportsRunning([
+    {
+      name: 'cannot run while the configuration is being deleted',
+      request: remove,
+      mountJob: () => mountDeleteConfigurationJob(configuredPlugin),
+      errorMessage: t('job:delete:in-progress'),
+    },
+  ])
 })

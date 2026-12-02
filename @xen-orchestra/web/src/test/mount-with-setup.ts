@@ -6,7 +6,7 @@ import {
   mountWithSetupResult as mountCoreWithSetupResult,
 } from '@core-test/mount-with-setup.ts'
 import type { MountingOptions } from '@vue/test-utils'
-import type { VNodeChild } from 'vue'
+import { reactive, type VNodeChild } from 'vue'
 
 /**
  * The web-core `mountWithSetup`, on the XO 6 global test config.
@@ -16,6 +16,27 @@ export function mountWithSetup(
   { attachTo }: Pick<MountingOptions<object>, 'attachTo'> = {}
 ) {
   return mountCoreWithSetup(setup, { global: createGlobalTestConfig(), attachTo })
+}
+
+/**
+ * A component rendered from a form composable: `useForm` gets its form data made reactive, as the form owning
+ * it does, and `render` renders the component from the form. Returns the mount and the form data it edits.
+ */
+export function mountFormComponent<TFormData extends object, TForm>(
+  useForm: (formData: TFormData) => TForm,
+  formData: TFormData,
+  render: (form: TForm) => VNodeChild,
+  options: Pick<MountingOptions<object>, 'attachTo'> = {}
+) {
+  const data = reactive(formData) as TFormData
+
+  const wrapper = mountWithSetup(() => {
+    const form = useForm(data)
+
+    return () => render(form)
+  }, options)
+
+  return { wrapper, data }
 }
 
 /**

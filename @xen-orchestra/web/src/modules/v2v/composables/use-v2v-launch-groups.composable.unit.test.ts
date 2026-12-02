@@ -5,12 +5,10 @@ import { useV2vSelectedVmLabels } from '@/modules/v2v/composables/use-v2v-select
 import { useV2vSelectedVms } from '@/modules/v2v/composables/use-v2v-selected-vms.composable.ts'
 import { DISKOR_POOL_NAME } from '@/test/create-pool.ts'
 import { getV2vVmIds } from '@/test/create-v2v-vm-row.ts'
-import { mockDeleteModal } from '@/test/mock-delete-modal.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { v2vVmRowsCollectionsMock, mockXoV2vVmRowsCollections } from '@/test/mock-xo-v2v-vm-rows-collections.ts'
 import { mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountV2vListStepComposable, type MountV2vListStepOptions } from '@/test/mount-v2v-list-step.ts'
-import { resetV2vCollectionMocks } from '@/test/reset-v2v-collection-mocks.ts'
 import { V2V_DEFAULT_SR, V2V_SSD_SR } from '@/test/v2v-mapping-fixtures.ts'
 import { V2V_DB_SYNC_SNAPSHOT, V2V_GONE_VM_ID, V2V_MAPPING_STEP_INVENTORY } from '@/test/v2v-mapping-step-fixtures.ts'
 import {
@@ -28,8 +26,6 @@ import type { XoV2vDisk } from '@vates/types'
 mockXoV2vVmRowsCollections()
 mockXoCollections('network', 'pool', 'sr', 'vmTemplate')
 mockXoVmDeviceCollections('vbd', 'vdi', 'vif')
-mockDeleteModal()
-
 // The disks of the factory all share one key and chain: the DB VM gets two distinct ones, only the first held by its
 // import
 const DB_VM_DISTINCT_DISKS_INVENTORY = (() => {
@@ -60,10 +56,6 @@ function mountLaunchGroups(options?: MountV2vListStepOptions) {
     options
   )
 }
-
-beforeEach(() => {
-  resetV2vCollectionMocks()
-})
 
 describe('confirmSecondCopy', () => {
   it('launches an already migrated VM once confirmed, and no longer counts it as to confirm', async () => {

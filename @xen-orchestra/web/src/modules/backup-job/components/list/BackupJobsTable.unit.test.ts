@@ -30,11 +30,6 @@ mockXoBackupLogCollection()
 
 mockXoScheduleCollection()
 
-beforeEach(() => {
-  backupLogCollectionMock.reset()
-  scheduleCollectionMock.reset()
-})
-
 function mountTable(backupJobs: FrontAnyXoBackupJob[], router?: Router) {
   return mount(BackupJobsTable, {
     props: { backupJobs, busy: false, error: false },

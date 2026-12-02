@@ -5,17 +5,12 @@ import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collecti
 import { createHost } from '@/test/create-host.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
-import { mountComposable, mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { getRelativeTime } from '@core/composables/relative-time.composable.ts'
 import { HOST_ALLOWED_OPERATIONS, HOST_POWER_STATE, VM_OPERATIONS } from '@vates/types'
 import { type MaybeRefOrGetter, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 mockXoVmCollection()
-
-beforeEach(() => {
-  vmCollectionMock.reset()
-})
 
 function setResidentVms(hostId: FrontXoHost['id'], vms: FrontXoVm[]) {
   vmCollectionMock.vms.value = vms.map(vm => ({ ...vm, $container: hostId }))
@@ -82,16 +77,9 @@ describe('relativeStartTime', () => {
   it('reports the start time relative to now, reading it as seconds', () => {
     const startTimeInSeconds = 1660000000
 
-    const { wrapper } = mountComposable(() => {
-      const { locale } = useI18n()
+    const { relativeStartTime, locale } = mountHostUtils({ startTime: startTimeInSeconds })
 
-      return {
-        relativeStartTime: useXoHostUtils(createHost({ startTime: startTimeInSeconds })).relativeStartTime,
-        expectedRelativeTime: getRelativeTime(new Date(startTimeInSeconds * 1000), locale.value),
-      }
-    })
-
-    expect(wrapper.vm.relativeStartTime).toBe(wrapper.vm.expectedRelativeTime)
+    expect(relativeStartTime).toBe(getRelativeTime(new Date(startTimeInSeconds * 1000), locale))
   })
 })
 

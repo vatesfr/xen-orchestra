@@ -32,7 +32,6 @@ const secondScheduleId = 'schedule-2' as XoSchedule['id']
 const healthCheckSr = createSr({ id: 'sr-1' as FrontXoSr['id'], name_label: 'Health check SR' })
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
   xoCollectionsMock.srs.value = [healthCheckSr]
 })
 

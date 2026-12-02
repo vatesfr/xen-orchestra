@@ -1,10 +1,10 @@
 import FormTextInput from '@/shared/components/form/FormTextInput.vue'
-import { findInputLabels } from '@/test/find-input-labels.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import UiInput from '@core/components/ui/input/UiInput.vue'
 import { blurField, setFieldValue } from '@core-test/field-events.ts'
+import { dangerMessage } from '@core-test/field-messages.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
+import { findInputLabels } from '@core-test/find-input-labels.ts'
 import { readForwardedFlag } from '@core-test/read-forwarded-flag.ts'
 import { mount } from '@vue/test-utils'
 

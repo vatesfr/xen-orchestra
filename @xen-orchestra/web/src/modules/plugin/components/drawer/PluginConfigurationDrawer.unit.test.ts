@@ -3,13 +3,16 @@ import JsonSchemaField from '@/modules/plugin/components/json-schema-form/JsonSc
 import type { FrontXoPlugin } from '@/modules/plugin/remote-resources/use-xo-plugin-collection.ts'
 import type { JsonSchema } from '@/modules/plugin/utils/json-schema.util.ts'
 import { createPlugin } from '@/test/create-plugin.ts'
-import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
-import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import VtsFormErrorSummary from '@core/components/form-error-summary/VtsFormErrorSummary.vue'
+import { mountWithProps } from '@/test/mount-with-props.ts'
+import {
+  itCancelsFromCancelButton,
+  itConfirms,
+  itListsMissingFields,
+  itOffersDrawerButtons,
+} from '@core-test/drawer.ts'
 import { getButton } from '@core-test/get-button.ts'
 import { chooseSelectOption } from '@core-test/select.ts'
-import { mount } from '@vue/test-utils'
 
 const SCHEMA = {
   type: 'object',
@@ -29,11 +32,14 @@ const GMAIL_PRESET = { from: { address: 'xo@gmail.com' }, transport: { host: 'sm
 const configuredPlugin = createPlugin({ configurationSchema: SCHEMA, configuration: SAVED_CONFIGURATION })
 
 function mountDrawer(plugin: FrontXoPlugin = configuredPlugin) {
-  return mount(PluginConfigurationDrawer, {
-    props: { plugin },
-    global: createGlobalTestConfig(),
-    attachTo: document.body,
-  })
+  return mountWithProps(PluginConfigurationDrawer, { plugin }, { attachTo: document.body })
+}
+
+async function mountEditedDrawer() {
+  const wrapper = mountDrawer()
+  await wrapper.getComponent(JsonSchemaField).setValue(EDITED_CONFIGURATION)
+
+  return wrapper
 }
 
 it('edits the saved configuration in a required form', () => {
@@ -68,33 +74,10 @@ it('offers no preset for a plugin without presets', () => {
   expect(wrapper.text()).not.toContain(t('action:apply'))
 })
 
-it('offers to cancel or to save', () => {
-  expect(findDrawerButtonLabels(mountDrawer())).toEqual([t('cancel'), t('action:save')])
-})
+itOffersDrawerButtons('offers to cancel or to save', () => mountDrawer(), [t('cancel'), t('action:save')])
 
-it('cancels from the cancel button', async () => {
-  const wrapper = mountDrawer()
+itCancelsFromCancelButton(mountDrawer)
 
-  await cancelDrawer(wrapper)
+itConfirms('confirms with the edited configuration when it is submitted', mountEditedDrawer, EDITED_CONFIGURATION)
 
-  expect(wrapper.emitted('cancel')).toHaveLength(1)
-  expect(wrapper.emitted('confirm')).toBeUndefined()
-})
-
-it('confirms with the edited configuration when it is submitted', async () => {
-  const wrapper = mountDrawer()
-  await wrapper.getComponent(JsonSchemaField).setValue(EDITED_CONFIGURATION)
-
-  await submitDrawer(wrapper)
-
-  expect(wrapper.emitted('confirm')).toEqual([[EDITED_CONFIGURATION]])
-})
-
-it('lists the missing fields instead of confirming', async () => {
-  const wrapper = mountDrawer(createPlugin({ configurationSchema: SCHEMA, configuration: undefined }))
-
-  await submitDrawer(wrapper)
-
-  expect(wrapper.emitted('confirm')).toBeUndefined()
-  expect(wrapper.getComponent(VtsFormErrorSummary).props('errors')).toHaveLength(2)
-})
+itListsMissingFields(() => mountDrawer(createPlugin({ configurationSchema: SCHEMA, configuration: undefined })), 2)

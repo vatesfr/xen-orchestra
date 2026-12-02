@@ -8,8 +8,9 @@ import { findTableCell, findTableColumnCells } from '@/test/find-table-cells.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
-import VtsRow from '@core/components/table/VtsRow.vue'
+import { itEmitsOnClick } from '@core-test/emits-on-click.ts'
 import { findAccentedInfos } from '@core-test/find-accented-labels.ts'
+import { findRowMarks } from '@core-test/find-row-marks.ts'
 import { getUiButton } from '@core-test/get-button.ts'
 import { findDetailedOptions, openSelect } from '@core-test/select.ts'
 import { mount } from '@vue/test-utils'
@@ -20,7 +21,6 @@ mockXoCollections('pool', 'pif', 'network')
 const POOL = createPool()
 
 beforeEach(() => {
-  xoCollectionsMock.reset()
   xoCollectionsMock.pools.value = [POOL, createPool({ id: OTHER_POOL_ID })]
 })
 
@@ -60,10 +60,6 @@ function findErrors(wrapper: Table) {
   return wrapper.findAll('li.error')
 }
 
-function findErroredRows(wrapper: Table) {
-  return wrapper.findAllComponents(VtsRow).map(row => row.props('error'))
-}
-
 describe('pif', () => {
   it('offers the PIFs of the selected pool with the network icon and their device', async () => {
     xoCollectionsMock.pifs.value = [
@@ -96,13 +92,7 @@ describe('remove', () => {
 })
 
 describe('add', () => {
-  it('adds an interface', async () => {
-    const wrapper = mountTable()
-
-    await getUiButton(wrapper, t('new')).trigger('click')
-
-    expect(wrapper.emitted('add')).toHaveLength(1)
-  })
+  itEmitsOnClick('adds an interface', () => mountTable(), t('new'), 'add')
 
   it('lets an interface be added while some pools are left', () => {
     const wrapper = mountTable()
@@ -124,7 +114,7 @@ describe('errors', () => {
     const wrapper = mountTable({ errors: [INTERFACE_ERROR] })
 
     expect(findErrors(wrapper)).toEqual([])
-    expect(findErroredRows(wrapper)).toEqual([false, false])
+    expect(findRowMarks(wrapper)).toEqual([undefined, undefined])
   })
 
   it('lists the errors of each interface by its number, and marks its row', () => {
@@ -138,6 +128,6 @@ describe('errors', () => {
       t('pool-required'),
       t('pif-required'),
     ])
-    expect(findErroredRows(wrapper)).toEqual([false, true])
+    expect(findRowMarks(wrapper)).toEqual([undefined, 'error'])
   })
 })

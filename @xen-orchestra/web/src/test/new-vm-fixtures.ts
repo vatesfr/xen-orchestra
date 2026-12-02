@@ -12,7 +12,7 @@ import { createVbd } from '@/test/create-vbd.ts'
 import { createVdi } from '@/test/create-vdi.ts'
 import { createVif } from '@/test/create-vif.ts'
 import { createVmTemplate } from '@/test/create-vm-template.ts'
-import { discardChangesModalMock, mockDiscardChangesModal } from '@/test/mock-discard-changes-modal.ts'
+import { discardChangesModalMock } from '@/test/mock-discard-changes-modal.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
 import type { MountComposableOptions } from '@/test/mount-composable.ts'
@@ -87,11 +87,6 @@ export function mockNewVmCollections() {
   mockXoVmDeviceCollections('vbd', 'vdi', 'vdiSnapshot', 'vif')
 }
 
-export function resetNewVmCollections() {
-  xoCollectionsMock.reset()
-  vmDeviceCollectionsMock.reset()
-}
-
 export function seedNewVmCollections() {
   xoCollectionsMock.pools.value = [NEW_VM_POOL, createPool({ id: OTHER_POOL_ID, name_label: 'Other pool' })]
   xoCollectionsMock.hosts.value = [NEW_VM_HOST]
@@ -109,17 +104,15 @@ export function seedNewVmCollections() {
 
 /**
  * Mocks what the new VM wizard runs on, in every test of the file: the collections a new VM is built from, the discard
- * changes modal and the VM creation job, all reset before each test. Call it at the top level of the test file.
+ * changes modal and the VM creation job, reset before each test. Call it at the top level of the test file.
  * Returns `seedNewVmWizard(run, state?)`: seeds the collections, then sets the creation job, running `run`, in `state`.
  */
 export function mockNewVmWizard() {
   const createJob = createJobStub(useXoVmCreateJob)
 
-  mockDiscardChangesModal()
   mockNewVmCollections()
 
   beforeEach(() => {
-    resetNewVmCollections()
     createJob.reset()
     discardChangesModalMock.reset()
   })

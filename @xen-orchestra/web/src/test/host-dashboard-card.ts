@@ -12,7 +12,7 @@ type HostDashboardCardCase = {
 
 /**
  * Registers the tests every card of the host dashboard shares: its title, then a loader instead of its content while
- * each collection it waits for is still loading. The test file resets the collection mocks before each test.
+ * each collection it waits for is still loading.
  */
 export function itShowsHostDashboardCard(mountCard: () => VueWrapper, { title, loading }: HostDashboardCardCase) {
   itRendersCardTitle(mountCard, title)

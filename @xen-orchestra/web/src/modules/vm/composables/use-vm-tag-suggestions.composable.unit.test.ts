@@ -6,10 +6,6 @@ import { mountComposable } from '@/test/mount-composable.ts'
 
 mockXoVmCollection()
 
-beforeEach(() => {
-  vmCollectionMock.reset()
-})
-
 function mountTagSuggestions(vmsTags: string[][]) {
   vmCollectionMock.vms.value = vmsTags.map(tags => createVm({ tags }))
 

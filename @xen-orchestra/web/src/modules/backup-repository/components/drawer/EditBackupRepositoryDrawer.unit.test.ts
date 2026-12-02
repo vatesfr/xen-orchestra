@@ -3,45 +3,28 @@ import BackupRepositoryDetailsStep from '@/modules/backup-repository/components/
 import BackupRepositoryGeneralStep from '@/modules/backup-repository/components/form/steps/BackupRepositoryGeneralStep.vue'
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import { createBr } from '@/test/create-br.ts'
-import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
 import { findTitles } from '@/test/find-titles.ts'
-import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
+import { mountSettled } from '@/test/mount-with-props.ts'
+import { itCancelsFromCancelButton, itDoesNotConfirm, itOffersDrawerButtons } from '@core-test/drawer.ts'
+import { fillField, getFieldValue } from '@core-test/find-input-labels.ts'
+import { submitForm } from '@core-test/submit-form.ts'
 import { parse as parseBackupRepositoryUrl } from 'xo-remote-parser'
 
 mockXoProxyCollection()
 
-beforeEach(() => {
-  proxyCollectionMock.reset()
-})
-
 const NFS_BR = createBr({ name: 'Nightly backups', url: 'nfs://192.168.1.10:2049:/exports/backups' })
 
-async function mountDrawer(br: FrontXoBackupRepository = NFS_BR) {
-  const wrapper = mount(EditBackupRepositoryDrawer, {
-    props: { br },
-    global: createGlobalTestConfig(),
-    attachTo: document.body,
-  })
-  await flushPromises()
+function mountDrawer(br: FrontXoBackupRepository = NFS_BR) {
+  return mountSettled(EditBackupRepositoryDrawer, { br }, { attachTo: document.body })
+}
+
+async function mountUnnamedDrawer() {
+  const wrapper = await mountDrawer()
+  await fillField(wrapper, t('name'), '')
 
   return wrapper
-}
-
-function getField(wrapper: VueWrapper, label: string) {
-  const field = wrapper.findAll('.vts-input-wrapper').find(field => field.get('.ui-label').text().includes(label))
-
-  if (field === undefined) {
-    throw new Error(`No field labelled "${label}"`)
-  }
-
-  return field
-}
-
-async function fill(wrapper: VueWrapper, label: string, value: string) {
-  await getField(wrapper, label).get('input').setValue(value)
 }
 
 it('shows the general information and the details of the repository type together', async () => {
@@ -59,31 +42,20 @@ it('shows the general information and the details of the repository type togethe
 it('fills the fields from the repository', async () => {
   const wrapper = await mountDrawer()
 
-  expect(getField(wrapper, t('name')).get('input').element.value).toBe('Nightly backups')
-  expect(getField(wrapper, t('host-or-ip-address')).get('input').element.value).toBe('192.168.1.10')
+  expect(getFieldValue(wrapper, t('name'))).toBe('Nightly backups')
+  expect(getFieldValue(wrapper, t('host-or-ip-address'))).toBe('192.168.1.10')
 })
 
-it('offers to cancel or to save', async () => {
-  const wrapper = await mountDrawer()
+itOffersDrawerButtons('offers to cancel or to save', mountDrawer, [t('cancel'), t('action:save')])
 
-  expect(findDrawerButtonLabels(wrapper)).toEqual([t('cancel'), t('action:save')])
-})
-
-it('cancels from the cancel button', async () => {
-  const wrapper = await mountDrawer()
-
-  await cancelDrawer(wrapper)
-
-  expect(wrapper.emitted('cancel')).toHaveLength(1)
-  expect(wrapper.emitted('confirm')).toBeUndefined()
-})
+itCancelsFromCancelButton(mountDrawer)
 
 it('confirms with the edited repository when it is submitted', async () => {
   const wrapper = await mountDrawer()
-  await fill(wrapper, t('name'), 'Weekly backups')
-  await fill(wrapper, t('host-or-ip-address'), '192.168.1.20')
+  await fillField(wrapper, t('name'), 'Weekly backups')
+  await fillField(wrapper, t('host-or-ip-address'), '192.168.1.20')
 
-  await submitDrawer(wrapper)
+  await submitForm(wrapper)
 
   const [[payload]] = wrapper.emitted('confirm') as [[{ name: string; url: string }]]
 
@@ -91,11 +63,4 @@ it('confirms with the edited repository when it is submitted', async () => {
   expect(parseBackupRepositoryUrl(payload.url)).toMatchObject({ host: '192.168.1.20' })
 })
 
-it('does not confirm when it is submitted while invalid', async () => {
-  const wrapper = await mountDrawer()
-  await fill(wrapper, t('name'), '')
-
-  await submitDrawer(wrapper)
-
-  expect(wrapper.emitted('confirm')).toBeUndefined()
-})
+itDoesNotConfirm('does not confirm when it is submitted while invalid', mountUnnamedDrawer)

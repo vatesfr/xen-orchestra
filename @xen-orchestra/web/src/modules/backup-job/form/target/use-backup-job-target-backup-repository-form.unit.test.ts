@@ -2,57 +2,31 @@ import {
   type BackupJobTargetBackupRepositoryFormData,
   useBackupJobTargetBackupRepositoryForm,
 } from '@/modules/backup-job/form/target/use-backup-job-target-backup-repository-form.ts'
-import type {
-  FrontXoBackupRepository,
-  useXoBackupRepositoryCollection,
-} from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
-import type { FrontXoProxy, useXoProxyCollection } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
-import { createBr } from '@/test/create-br.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
+import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
+import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
+import { createBackupJobTargetBackupRepositoryFormData } from '@/test/backup-job-form-data.ts'
+import { createBr, PROXY_BR } from '@/test/create-br.ts'
+import { createProxy, PROXY_ID } from '@/test/create-proxy.ts'
+import {
+  backupRepositoryCollectionMock,
+  mockXoBackupRepositoryCollection,
+} from '@/test/mock-xo-backup-repository-collection.ts'
+import { mockXoProxyCollection, proxyCollectionMock } from '@/test/mock-xo-proxy-collection.ts'
+import { mountFormComposable } from '@/test/mount-composable.ts'
 import { flushPromises } from '@vue/test-utils'
-import { reactive, type Ref, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-const PROXY_ID = 'proxy-1' as FrontXoProxy['id']
+import { type Ref, ref } from 'vue'
 
 const NFS_BR = createBr({ id: 'br-nfs' as FrontXoBackupRepository['id'], url: 'nfs://192.168.1.10:/exports' })
 const LOCAL_BR = createBr({ id: 'br-local' as FrontXoBackupRepository['id'], url: 'file:///var/backups' })
-const PROXY_BR = createBr({ id: 'br-proxy' as FrontXoBackupRepository['id'], proxy: PROXY_ID })
 
-mockModule(import('@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'), () => ({
-  useXoProxyCollection: (() => ({
-    proxies: ref([{ id: PROXY_ID, name: 'Proxy 1' }]),
-  })) as unknown as typeof useXoProxyCollection,
-}))
+mockXoProxyCollection()
 
-mockModule(import('@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'), () => ({
-  useXoBackupRepositoryCollection: (() => ({
-    backupRepositories: ref([NFS_BR, LOCAL_BR, PROXY_BR]),
-    areBackupRepositoriesReady: ref(true),
-  })) as unknown as typeof useXoBackupRepositoryCollection,
-}))
+mockXoBackupRepositoryCollection()
 
-function createBackupRepositoryFormData(): BackupJobTargetBackupRepositoryFormData {
-  return {
-    targetProxy: undefined,
-    backupRepositoryScopeType: 'all',
-    backupRepositoryIds: [],
-    backupRepositoryFilter: '',
-    backupDistribution: 'every',
-    exportRetention: 3,
-    ltrDailyRetention: 0,
-    ltrDailyKeep: undefined,
-    ltrWeeklyRetention: 0,
-    ltrWeeklyKeep: undefined,
-    ltrMonthlyRetention: 0,
-    ltrMonthlyKeep: undefined,
-    ltrYearlyRetention: 0,
-    ltrYearlyKeep: undefined,
-    strictGfs: false,
-    mergeBackupsSynchronously: false,
-  }
-}
+beforeEach(() => {
+  proxyCollectionMock.proxies.value = [createProxy({ id: PROXY_ID })]
+  backupRepositoryCollectionMock.backupRepositories.value = [NFS_BR, LOCAL_BR, PROXY_BR]
+})
 
 function mountBackupRepositoryForm(
   formData: Partial<BackupJobTargetBackupRepositoryFormData> = {},
@@ -68,20 +42,17 @@ function mountBackupRepositoryForm(
     proxy?: Ref<FrontXoProxy['id'] | undefined>
   } = {}
 ) {
-  return mountComposable(() => {
-    const { t } = useI18n()
-
-    return {
-      ...useBackupJobTargetBackupRepositoryForm(
-        reactive({ ...createBackupRepositoryFormData(), ...formData }),
+  return mountFormComposable(
+    data =>
+      useBackupJobTargetBackupRepositoryForm(
+        data,
         ref(isActive),
         ref(hasRetentionStrategy),
         ref(sourceBackupRepositoryId),
         proxy
       ),
-      t,
-    }
-  }).wrapper.vm
+    createBackupJobTargetBackupRepositoryFormData(formData)
+  )
 }
 
 describe('availableBackupRepositories', () => {

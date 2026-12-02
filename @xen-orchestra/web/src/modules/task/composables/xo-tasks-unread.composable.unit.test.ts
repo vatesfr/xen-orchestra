@@ -35,7 +35,6 @@ function showInSidePanel(taskId: MaybeRefOrGetter<string | undefined>) {
 }
 
 beforeEach(() => {
-  taskCollectionMock.reset()
   localStorage.setItem('my-tasks.last-seen-at', String(LAST_SEEN_AT))
 })
 

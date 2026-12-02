@@ -7,8 +7,8 @@ import { V2V_DEBIAN_TEMPLATE, V2V_TARGET_OPTIONS, createV2vOfferedTarget } from 
 import { getV2vTargetSelect } from '@/test/v2v-target-cells.ts'
 import VtsTagsInput from '@core/components/tags-input/VtsTagsInput.vue'
 import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
+import { itEmitsOnClick } from '@core-test/emits-on-click.ts'
 import { findAccentedInfos } from '@core-test/find-accented-labels.ts'
-import { getButton } from '@core-test/get-button.ts'
 import { mount } from '@vue/test-utils'
 
 const TEMPLATE = createV2vOfferedTarget(V2V_DEBIAN_TEMPLATE.id, 'overridden')
@@ -62,13 +62,13 @@ describe('template', () => {
     expect(wrapper.emitted('changeTemplate')).toEqual([[V2V_TARGET_OPTIONS.templates[0].id]])
   })
 
-  it('emits the reset of the template', async () => {
-    const wrapper = mountFields()
-
-    await getButton(wrapper, t('action:reset-to-default')).trigger('click')
-
-    expect(wrapper.emitted('changeTemplate')).toEqual([[undefined]])
-  })
+  itEmitsOnClick(
+    'emits the reset of the template',
+    () => mountFields(),
+    t('action:reset-to-default'),
+    'changeTemplate',
+    [undefined]
+  )
 })
 
 describe('tags', () => {

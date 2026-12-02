@@ -5,7 +5,7 @@ import { createVmBackupJob } from '@/test/create-backup-job.ts'
 import { createBackupLog } from '@/test/create-backup-log.ts'
 import { createSchedule } from '@/test/create-schedule.ts'
 import { t } from '@/test/i18n.ts'
-import { itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
+import { itCanRun, itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
 import { backupLogCollectionMock, mockXoBackupLogCollection } from '@/test/mock-xo-backup-log-collection.ts'
 import { scheduleCollectionMock, mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
@@ -21,8 +21,6 @@ mockXoBackupLogCollection()
 beforeEach(() => {
   vi.restoreAllMocks()
   post.mockResolvedValue(undefined)
-  scheduleCollectionMock.reset()
-  backupLogCollectionMock.reset()
 })
 
 function mountRunJob(backupJobs: FrontAnyXoBackupJob[]) {
@@ -52,16 +50,30 @@ describe('run', () => {
 })
 
 describe('validate', () => {
-  it('can run backup jobs with a single schedule', () => {
-    expect(mountRunJob([seedBackupJobWithSchedules('backup-job-1')]).canRun).toBe(true)
-  })
+  itCanRun([
+    {
+      name: 'can run backup jobs with a single schedule',
+      mountJob: () => mountRunJob([seedBackupJobWithSchedules('backup-job-1')]),
+    },
+    {
+      name: 'can run a disabled backup job',
+      mountJob: () => {
+        const backupJob = createVmBackupJob()
+        scheduleCollectionMock.schedules.value = [createSchedule({ jobId: backupJob.id, enabled: false })]
 
-  it('can run a disabled backup job', () => {
-    const backupJob = createVmBackupJob()
-    scheduleCollectionMock.schedules.value = [createSchedule({ jobId: backupJob.id, enabled: false })]
+        return mountRunJob([backupJob])
+      },
+    },
+    {
+      name: 'can run a backup job whose last run is over',
+      mountJob: () => {
+        const backupJob = seedBackupJobWithSchedules('backup-job-1')
+        backupLogCollectionMock.backupLogs.value = [createBackupLog({ jobId: backupJob.id, status: 'success' })]
 
-    expect(mountRunJob([backupJob]).canRun).toBe(true)
-  })
+        return mountRunJob([backupJob])
+      },
+    },
+  ])
 
   itCannotRun([
     {
@@ -96,11 +108,4 @@ describe('validate', () => {
       errorMessage: t('job:backup-job-run:already-running', { n: 1 }),
     },
   ])
-
-  it('can run a backup job whose last run is over', () => {
-    const backupJob = seedBackupJobWithSchedules('backup-job-1')
-    backupLogCollectionMock.backupLogs.value = [createBackupLog({ jobId: backupJob.id, status: 'success' })]
-
-    expect(mountRunJob([backupJob]).canRun).toBe(true)
-  })
 })

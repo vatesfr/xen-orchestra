@@ -5,9 +5,9 @@ import { createV2vWizardRouter } from '@/test/create-v2v-wizard-router.ts'
 import { findParts } from '@/test/find-parts.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { itEmitsOnClick } from '@core-test/emits-on-click.ts'
 import { findAccentedInfos, findAccentedTags } from '@core-test/find-accented-labels.ts'
 import { findLink } from '@core-test/find-links.ts'
-import { getButton } from '@core-test/get-button.ts'
 import { mount } from '@vue/test-utils'
 
 const ITEM = createV2vSelectedVm()
@@ -54,10 +54,10 @@ it('does not mark its link as the current page', async () => {
   expect((await mountItem()).get('a').attributes('aria-current')).toBe('false')
 })
 
-it('removes the VM from the list', async () => {
-  const wrapper = await mountItem()
-
-  await getButton(wrapper, t('action:remove-name-from-list', { name: ITEM.name })).trigger('click')
-
-  expect(wrapper.emitted('remove')).toEqual([[ITEM.id]])
-})
+itEmitsOnClick(
+  'removes the VM from the list',
+  () => mountItem(),
+  t('action:remove-name-from-list', { name: ITEM.name }),
+  'remove',
+  [ITEM.id]
+)
