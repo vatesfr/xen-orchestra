@@ -1287,6 +1287,8 @@
   "on": "On",
   "on-object": "on {object}",
   "only-available-for-local-storage-repositories": "Only available for local storage repositories",
+  "only-available-when-ssh-account-enabled": "Only available when the SSH account is enabled",
+  "only-available-with-static-ip": "Only available with a static IP",
   "only-backup-repositories-using-this-proxy": "Only backup repositories using this proxy can be selected.",
   "only-backup-repositories-without-proxy": "Only backup repositories without a proxy can be selected.",
   "only-n-of-total-vms-will-be-deleted": "Only 1 out of {total} selected VMs will be deleted. | Only {n} out of {total} selected VMs will be deleted.",
