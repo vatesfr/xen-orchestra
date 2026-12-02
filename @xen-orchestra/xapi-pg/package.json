@@ -18,7 +18,7 @@
   "dependencies": {
     "@isaacs/ttlcache": "^1.4.1",
     "@xen-orchestra/log": "^1.0.0",
-    "pg": "^8.20.0"
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.4.4",
