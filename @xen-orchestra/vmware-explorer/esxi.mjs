@@ -1136,9 +1136,11 @@ export default class Esxi extends EventEmitter {
    * @returns {Promise<object>} the `info` of the successful task
    */
   async snapshot(vmId, name, description, { signal, timeout = 30 * 60e3 } = {}) {
+    // not `CreateSnapshotEx_Task`: it only exists since vSphere 8 (absent from the WSDL of older
+    // hosts), and its only addition, the quiesce spec, is not used
     return this.#runTask(
-      'CreateSnapshotEx_Task',
-      { _this: vmId, name, description, memory: false },
+      'CreateSnapshot_Task',
+      { _this: vmId, name, description, memory: false, quiesce: false },
       { signal, timeout }
     )
   }
