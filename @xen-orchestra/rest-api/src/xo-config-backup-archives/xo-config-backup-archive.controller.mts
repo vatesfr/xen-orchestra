@@ -114,7 +114,9 @@ export class XoConfigBackupArchiveController extends XoController<XoConfigBackup
    * overwrites the current entry that has the same id, and the entries created after the backup are
    * kept. Back up the current configuration first if needed.
    *
-   * A current user that has the same name as a user of the archive but another id is deleted.
+   * A current user that has the same `email` or `username` as a user of the archive but another id
+   * is deleted. If it is the user of this request, its session ends and the task of an asynchronous
+   * call may no longer be readable: prefer `sync=true`.
    *
    * The import is not atomic: if a section of the archive cannot be imported, the request fails and
    * the sections imported before it stay applied.
