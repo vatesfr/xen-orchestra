@@ -13,7 +13,7 @@
     >
       <slot name="message" :content :accent>{{ content }}</slot>
     </UiInfo>
-    <UiInfo v-if="slots.disabledReason || disabledReason !== undefined" accent="locked" :wrap="wrapMessage">
+    <UiInfo v-if="hasDisabledReason" :id="disabledReasonId" accent="locked" :wrap="wrapMessage">
       <slot name="disabledReason">{{ disabledReason }}</slot>
     </UiInfo>
   </div>
@@ -42,7 +42,7 @@ export type InputWrapperController = {
   invalid: boolean
 }
 
-const { message: rawMessage } = defineProps<{
+const { message: rawMessage, disabledReason } = defineProps<{
   label?: string
   learnMoreUrl?: string
   message?: InputWrapperMessage
@@ -86,7 +86,15 @@ const labelAccent = computed<LabelAccent>(() => (messageAccent.value === 'succes
 
 const messageIds = computed(() => messages.value.map((_, index) => `${id}-message-${index}`))
 
-const describedBy = computed(() => (messageIds.value.length > 0 ? messageIds.value.join(' ') : undefined))
+const disabledReasonId = `${id}-disabled-reason`
+
+const hasDisabledReason = computed(() => slots.disabledReason !== undefined || disabledReason !== undefined)
+
+const describedBy = computed(() => {
+  const ids = hasDisabledReason.value ? [...messageIds.value, disabledReasonId] : messageIds.value
+
+  return ids.length > 0 ? ids.join(' ') : undefined
+})
 
 const invalid = computed(() => messages.value.some(({ accent }) => accent === 'danger'))
 
