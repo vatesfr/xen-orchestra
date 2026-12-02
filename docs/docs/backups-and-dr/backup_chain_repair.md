@@ -22,7 +22,7 @@ Never delete, move or rename files on the BR by hand: that is how chains break.
 1. Read the job log to find the broken restore points.
 2. Run the job once: in most cases, XO repairs the chain by itself.
 3. If it doesn't, delete the broken restore points (from the break up to the next key backup),
-4. then force a full backup to start a new chain.
+4. then force a full backup of the VM, by deleting the job's snapshot on it, to start a new chain.
 5. Check that the new chain restores.
 
 ## Before you start
@@ -95,7 +95,27 @@ curl -X POST -b authenticationToken=$TOKEN -H 'Content-Type: application/json' -
 
 ## 4. Force a full backup {#full}
 
-The check of step 2 reads the headers of the disks, not their data: when the data of a disk is corrupted, the next delta would still build on it. A full backup starts a new chain that depends on nothing:
+The check of step 2 reads the headers of the disks, not their data: when the data of a disk is corrupted, the next delta would still build on it. A full backup starts a new chain that depends on nothing.
+
+### Option A: delete the job's snapshot on the VM (this VM only)
+
+A delta is built on the snapshot the job left on the VM at its previous run. Without it, the next run exports a full backup of this VM, and of this VM only:
+
+1. In XO 6, open the VM, then its **Snapshots** tab.
+2. For each snapshot named `[XO Backup <job name>] <VM name>`, open its **⋯** menu, then click **Delete**:
+
+   <UiDetail src="/img/xo6/vm-snapshot-delete.png" alt="The Snapshots tab of a VM in XO 6: the actions menu of the snapshot [XO Backup Nightly delta backup] KAN-qa-reference is open, with Revert VM here and Delete" width={620} />
+
+   A job can leave more than one snapshot on the VM: delete them all, or the next run builds on the one left.
+
+3. Enable the job's schedules again, and run it (or wait for its next run).
+4. In the log, check `Type: full` at the bottom.
+
+This works for backup jobs. An incremental replication job can also build on a snapshot left by another job, so it may still export a delta.
+
+### Option B: force a full backup of every VM of the schedule
+
+When several VMs of the job need a new chain:
 
 1. In **Backup → Overview**, edit the job. In its **Schedules** panel, click the edit (pencil) button of the schedule:
 
