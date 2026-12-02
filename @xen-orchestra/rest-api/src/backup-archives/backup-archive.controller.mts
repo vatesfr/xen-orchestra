@@ -52,7 +52,7 @@ import {
 import { taskLocation } from '../open-api/oa-examples/task.oa-example.mjs'
 import { SendObjects } from '../helpers/helper.type.mjs'
 import { BackupArchiveService } from './backup-archive.service.mjs'
-import type { MountLiveDiskBody } from './backup-archive.type.mjs'
+import type { DeleteBackupArchivesBody, MountLiveDiskBody } from './backup-archive.type.mjs'
 import { acl, autoBindService } from '../middlewares/acl.middleware.mjs'
 
 // MIME type of the archive streamed by the file-download routes, by requested format.
@@ -466,5 +466,42 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
       isFile: !name.endsWith('/'),
       size: info?.size,
     }))
+  }
+
+  /**
+   * Delete one or more backup archives: their metadata and all their disks.
+   *
+   * Other archives of the same chains remain restorable.
+   *
+   * Required privilege on each archive:
+   * - resource: backup-archive, action: delete
+   *
+   * @example body {
+   *  "ids": [
+   *    "231264c3-af43-4ec0-a3be-394c5b1fdbfc/xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
+   *  ]
+   * }
+   */
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('actions/delete')
+  @Middlewares([
+    json(),
+    acl({
+      resource: 'backup-archive',
+      action: 'delete',
+      // the body is validated by tsoa after the middlewares, so it may not be an array yet
+      objectIds: ({ req }) => (Array.isArray(req.body?.ids) ? req.body.ids : []),
+      getObject: autoBindService(BackupArchiveService, 'getBackupArchive'),
+    }),
+  ])
+  @SuccessResponse(noContentResp.status, noContentResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(invalidParameters.status, invalidParameters.description)
+  async deleteBackupArchives(@Body() body: DeleteBackupArchivesBody): Promise<void> {
+    const backupArchiveIds = body.ids as XoVmBackupArchive['id'][]
+    // throws noSuchObject (404) if any archive does not exist, before deleting anything
+    await Promise.all(backupArchiveIds.map(id => this.getObject(id)))
+    await this.restApi.xoApp.deleteVmBackupsNg(backupArchiveIds)
   }
 }
