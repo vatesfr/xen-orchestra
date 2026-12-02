@@ -1,5 +1,5 @@
 <template>
-  <div :class="className" class="vts-layout-sidebar">
+  <div :class="className" class="vts-layout-sidebar" :inert="!sidebar.isExpanded">
     <VtsResizeHandle v-if="showResizeHandle" :position="resizeHandlePosition" :resizable="sidebar" />
     <div v-if="slots.header || (showLock && !ui.isSmall)" class="header">
       <div v-if="slots.header" class="start">
