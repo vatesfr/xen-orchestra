@@ -1,5 +1,6 @@
 import BackupJobFormCalendarCards from '@/modules/backup-job/components/form/inputs/BackupJobFormCalendarCards.vue'
 import BackupJobFormNumberInput from '@/modules/backup-job/components/form/inputs/BackupJobFormNumberInput.vue'
+import BackupJobFormRadio from '@/modules/backup-job/components/form/inputs/BackupJobFormRadio.vue'
 import BackupJobFormSnapshotRetention from '@/modules/backup-job/components/form/inputs/BackupJobFormSnapshotRetention.vue'
 import BackupJobTransferStep from '@/modules/backup-job/components/form/steps/BackupJobTransferStep.vue'
 import {
@@ -106,9 +107,15 @@ it('offers the snapshot mode, its synchronisation and its retention', () => {
   expect(wrapper.findComponent(BackupJobFormSnapshotRetention).exists()).toBe(true)
 })
 
-it('takes no snapshot for an offline backup', () => {
+it('disables the snapshot settings of an offline backup', () => {
   const wrapper = mountTransferStep({ offlineBackup: true })
 
-  expect(findRadioLabels(wrapper)).not.toContain(t('snapshot-mode'))
-  expect(wrapper.findComponent(BackupJobFormSnapshotRetention).exists()).toBe(false)
+  const disabledRadioLabels = wrapper
+    .findAllComponents(BackupJobFormRadio)
+    .filter(radio => radio.props('disabled'))
+    .map(radio => radio.props('label'))
+
+  expect(wrapper.text()).toContain(t('snapshot-settings-disabled-offline-backup'))
+  expect(disabledRadioLabels).toEqual([t('snapshot-mode'), t('snapshot-synchronisation')])
+  expect(wrapper.findComponent(BackupJobFormSnapshotRetention).props('disabled')).toBe(true)
 })
