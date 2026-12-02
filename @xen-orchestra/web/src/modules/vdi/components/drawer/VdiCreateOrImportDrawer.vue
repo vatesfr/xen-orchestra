@@ -55,7 +55,7 @@
 
     <template #buttons>
       <VtsOverlayCancelButton @click="emit('cancel')" />
-      <VtsOverlayConfirmButton>{{ t('action:create') }}</VtsOverlayConfirmButton>
+      <VtsOverlayConfirmButton>{{ confirmLabel }}</VtsOverlayConfirmButton>
     </template>
   </UiDrawer>
 </template>
@@ -83,6 +83,7 @@ import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import VtsOption from '@core/components/select/VtsOption.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { vm } = defineProps<{
@@ -104,6 +105,9 @@ const { source, srSelectBindings, nameInputBindings, descriptionInputBindings, s
 const { allocatedSpaceBindings, readOnly, bootable, isPv } = sourceForms.empty
 
 const { file, fileBindings, selectFile, rejectFile, removeFile } = sourceForms.file
+
+// Every source but Empty imports existing content
+const confirmLabel = computed(() => (source.value === VDI_SOURCE.EMPTY ? t('action:create') : t('action:import')))
 
 async function handleConfirm() {
   const payload = await validateAndBuildPayload()

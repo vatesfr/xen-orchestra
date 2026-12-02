@@ -15,10 +15,12 @@ import type { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-v
 import type { useXoVdiCollection } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
 import type { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
+import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
 import { getButton } from '@core-test/get-button.ts'
+import { checkRadioButton } from '@core-test/radio-button.ts'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, ref } from 'vue'
 
@@ -106,29 +108,8 @@ function findRenderedSteps(wrapper: VueWrapper) {
   return (Object.keys(STEPS) as (keyof typeof STEPS)[]).filter(step => wrapper.findComponent(STEPS[step]).exists())
 }
 
-function getField(wrapper: VueWrapper, label: string) {
-  const field = wrapper.findAll('.vts-input-wrapper').find(field => field.get('.ui-label').text().includes(label))
-
-  if (field === undefined) {
-    throw new Error(`No field labelled "${label}"`)
-  }
-
-  return field
-}
-
 async function fill(wrapper: VueWrapper, label: string, value: string) {
-  await getField(wrapper, label).get('input').setValue(value)
-}
-
-async function selectRadio(wrapper: VueWrapper, label: string) {
-  const radio = wrapper.findAll('.ui-radio-button').find(radio => radio.text() === label)
-
-  if (radio === undefined) {
-    throw new Error(`No radio "${label}"`)
-  }
-
-  await radio.get('input').setValue()
-  await flushPromises()
+  await getInputWrapper(wrapper, label).get('input').setValue(value)
 }
 
 async function mountDrawerAtTransferStep() {
@@ -142,7 +123,7 @@ async function mountDrawerAtTransferStep() {
 async function mountMetadataDrawerAtTargetStep() {
   const wrapper = await mountDrawer()
   await fill(wrapper, t('name'), 'Metadata backup')
-  await selectRadio(wrapper, t('pool-metadata-and-xo-config'))
+  await checkRadioButton(wrapper, t('pool-metadata-and-xo-config'))
   await submitDrawer(wrapper)
 
   return wrapper

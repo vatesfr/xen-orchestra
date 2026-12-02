@@ -4,6 +4,7 @@ import BackupRepositoryGeneralStep from '@/modules/backup-repository/components/
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import { createBr } from '@/test/create-br.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
+import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { findShownComponents } from '@/test/find-shown-components.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
@@ -30,18 +31,8 @@ async function mountDrawer(br: FrontXoBackupRepository = NFS_BR) {
   return wrapper
 }
 
-function getField(wrapper: VueWrapper, label: string) {
-  const field = wrapper.findAll('.vts-input-wrapper').find(field => field.get('.ui-label').text().includes(label))
-
-  if (field === undefined) {
-    throw new Error(`No field labelled "${label}"`)
-  }
-
-  return field
-}
-
 async function fill(wrapper: VueWrapper, label: string, value: string) {
-  await getField(wrapper, label).get('input').setValue(value)
+  await getInputWrapper(wrapper, label).get('input').setValue(value)
 }
 
 it('shows the general information and the details of the repository type together', async () => {
@@ -57,8 +48,8 @@ it('shows the general information and the details of the repository type togethe
 it('fills the fields from the repository', async () => {
   const wrapper = await mountDrawer()
 
-  expect(getField(wrapper, t('name')).get('input').element.value).toBe('Nightly backups')
-  expect(getField(wrapper, t('host-or-ip-address')).get('input').element.value).toBe('192.168.1.10')
+  expect(getInputWrapper(wrapper, t('name')).get('input').element.value).toBe('Nightly backups')
+  expect(getInputWrapper(wrapper, t('host-or-ip-address')).get('input').element.value).toBe('192.168.1.10')
 })
 
 it('offers to cancel or to save', async () => {

@@ -4,7 +4,7 @@ import ImportVdiOptions from '@/modules/vdi/components/form/import/ImportVdiOpti
 import NewVdiAllocatedSpaceInput from '@/modules/vdi/components/form/new/NewVdiAllocatedSpaceInput.vue'
 import NewVdiOptions from '@/modules/vdi/components/form/new/NewVdiOptions.vue'
 import { IMPORT_VDI_ACCEPTED_FILE_TYPE } from '@/modules/vdi/form/import/use-import-vdi-file-form.ts'
-import { cancelDrawer, submitDrawer } from '@/test/drawer.ts'
+import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
 import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { findShownComponents } from '@/test/find-shown-components.ts'
 import { dangerMessage } from '@/test/form-messages.ts'
@@ -26,10 +26,10 @@ import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
 import UiFileItem from '@core/components/ui/file-item/UiFileItem.vue'
 import UiFileUploader from '@core/components/ui/file-uploader/UiFileUploader.vue'
-import UiRadioButton from '@core/components/ui/radio-button/UiRadioButton.vue'
 import UiRadioButtonGroup from '@core/components/ui/radio-button-group/UiRadioButtonGroup.vue'
 import { createFile } from '@core-test/create-file.ts'
 import { getComponentByLabel } from '@core-test/get-component-by-label.ts'
+import { checkRadioButton, getRadioButton } from '@core-test/radio-button.ts'
 import { findSelectOptionLabels, openSelect, pickSelectOption } from '@core-test/select.ts'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
@@ -62,12 +62,10 @@ function getMessage(wrapper: VueWrapper, label: string) {
   return getInputWrapper(wrapper, label).props('message')
 }
 
-function getSourceRadio(wrapper: VueWrapper, label: string) {
-  return getComponentByLabel(wrapper.findAllComponents(UiRadioButton), label)
-}
-
-async function chooseFileSource(wrapper: VueWrapper) {
-  await getSourceRadio(wrapper, t('file')).get('input').setValue()
+async function chooseSources(wrapper: VueWrapper, labels: string[]) {
+  for (const label of labels) {
+    await checkRadioButton(wrapper, label)
+  }
 }
 
 async function pickFile(wrapper: VueWrapper, file: File) {
@@ -89,15 +87,15 @@ describe('source', () => {
   it('offers the File source, the URL one coming later', async () => {
     const wrapper = await mountDrawer()
 
-    expect(getSourceRadio(wrapper, t('file')).props('disabled')).toBe(false)
-    expect(getSourceRadio(wrapper, t('url')).props('disabled')).toBe(true)
+    expect(getRadioButton(wrapper, t('file')).props('disabled')).toBe(false)
+    expect(getRadioButton(wrapper, t('url')).props('disabled')).toBe(true)
     expect(wrapper.getComponent(UiRadioButtonGroup).props('info')).toBeUndefined()
   })
 
   it('disables the File source and tells why while an import runs', async () => {
     const wrapper = await mountDrawer({ isImportRunning: true })
 
-    expect(getSourceRadio(wrapper, t('file')).props('disabled')).toBe(true)
+    expect(getRadioButton(wrapper, t('file')).props('disabled')).toBe(true)
     expect(wrapper.getComponent(UiRadioButtonGroup).props('info')).toBe(t('import-already-in-progress'))
   })
 
@@ -108,7 +106,7 @@ describe('source', () => {
   it('shows the file and the options of an import for the File source', async () => {
     const wrapper = await mountDrawer()
 
-    await chooseFileSource(wrapper)
+    await chooseSources(wrapper, [t('file')])
 
     expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([ImportVdiFileInput, ImportVdiOptions])
   })
@@ -118,7 +116,7 @@ describe('File source', () => {
   it('asks for a RAW file', async () => {
     const wrapper = await mountDrawer()
 
-    await chooseFileSource(wrapper)
+    await chooseSources(wrapper, [t('file')])
 
     expect(wrapper.getComponent(UiFileUploader).props()).toMatchObject({
       accept: IMPORT_VDI_ACCEPTED_FILE_TYPE,
@@ -130,7 +128,7 @@ describe('File source', () => {
     const wrapper = await mountDrawer()
     await getCheckbox(wrapper, t('read-only')).setValue(true)
 
-    await chooseFileSource(wrapper)
+    await chooseSources(wrapper, [t('file')])
 
     expect(getComponentByLabel(wrapper.findAllComponents(UiCheckbox), t('read-only')).props()).toMatchObject({
       modelValue: false,
@@ -140,7 +138,7 @@ describe('File source', () => {
 
   it('shows the picked file, replaced by the next one', async () => {
     const wrapper = await mountDrawer()
-    await chooseFileSource(wrapper)
+    await chooseSources(wrapper, [t('file')])
     await pickFile(wrapper, VDI_FORM_REPLACED_FILE)
 
     await pickFile(wrapper, VDI_FORM_FILE)
@@ -152,7 +150,7 @@ describe('File source', () => {
 
   it('removes the picked file on delete', async () => {
     const wrapper = await mountDrawer()
-    await chooseFileSource(wrapper)
+    await chooseSources(wrapper, [t('file')])
     await pickFile(wrapper, VDI_FORM_FILE)
 
     wrapper.getComponent(UiFileItem).vm.$emit('delete')
@@ -163,7 +161,7 @@ describe('File source', () => {
 
   it('tells under the uploader that a file of another type is rejected', async () => {
     const wrapper = await mountDrawer()
-    await chooseFileSource(wrapper)
+    await chooseSources(wrapper, [t('file')])
 
     wrapper.getComponent(UiFileUploader).vm.$emit('reject', [{ file: createFile('disk.vhd'), reason: 'type' }])
     await nextTick()
@@ -175,6 +173,18 @@ describe('File source', () => {
 })
 
 describe('confirm', () => {
+  it.each([
+    { sources: [], label: t('action:create') },
+    { sources: [t('file')], label: t('action:import') },
+    { sources: [t('file'), t('empty')], label: t('action:create') },
+  ])('is labeled $label after choosing the sources $sources', async ({ sources, label }) => {
+    const wrapper = await mountDrawer()
+
+    await chooseSources(wrapper, sources)
+
+    expect(findDrawerButtonLabels(wrapper)).toEqual([t('cancel'), label])
+  })
+
   it('does not confirm an incomplete VDI, and tells what is missing', async () => {
     const wrapper = await mountDrawer()
 
@@ -188,7 +198,7 @@ describe('confirm', () => {
 
   it('does not confirm an import without file, and tells it', async () => {
     const wrapper = await mountDrawer()
-    await chooseFileSource(wrapper)
+    await chooseSources(wrapper, [t('file')])
     await fillShared(wrapper)
 
     await submitDrawer(wrapper)
@@ -209,7 +219,7 @@ describe('confirm', () => {
 
   it('confirms with the file to import on the VM', async () => {
     const wrapper = await mountDrawer()
-    await chooseFileSource(wrapper)
+    await chooseSources(wrapper, [t('file')])
     await fillShared(wrapper)
     await pickFile(wrapper, VDI_FORM_FILE)
 

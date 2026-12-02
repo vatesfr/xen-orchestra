@@ -3,6 +3,7 @@ import BackupRepositoryDetailsStep from '@/modules/backup-repository/components/
 import BackupRepositoryGeneralStep from '@/modules/backup-repository/components/form/steps/BackupRepositoryGeneralStep.vue'
 import NewBackupRepositoryReviewStep from '@/modules/backup-repository/components/form/steps/NewBackupRepositoryReviewStep.vue'
 import { findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
+import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
@@ -33,18 +34,8 @@ function findRenderedSteps(wrapper: VueWrapper) {
   return (Object.keys(STEPS) as (keyof typeof STEPS)[]).filter(step => wrapper.findComponent(STEPS[step]).exists())
 }
 
-function getField(wrapper: VueWrapper, label: string) {
-  const field = wrapper.findAll('.vts-input-wrapper').find(field => field.get('.ui-label').text().includes(label))
-
-  if (field === undefined) {
-    throw new Error(`No field labelled "${label}"`)
-  }
-
-  return field
-}
-
 async function fill(wrapper: VueWrapper, label: string, value: string) {
-  await getField(wrapper, label).get('input').setValue(value)
+  await getInputWrapper(wrapper, label).get('input').setValue(value)
 }
 
 async function clickButton(wrapper: VueWrapper, label: string) {
@@ -55,8 +46,11 @@ async function clickButton(wrapper: VueWrapper, label: string) {
 async function mountDrawerAtDetailsStep() {
   const wrapper = await mountDrawer()
   await fill(wrapper, t('name'), 'My repository')
-  await chooseSelectOption(wrapper, t('nfs'), { container: getField(wrapper, t('type')) })
-  await chooseSelectOption(wrapper, t('vhd-file'), { container: getField(wrapper, t('backup-format')), detailed: true })
+  await chooseSelectOption(wrapper, t('nfs'), { container: getInputWrapper(wrapper, t('type')) })
+  await chooseSelectOption(wrapper, t('vhd-file'), {
+    container: getInputWrapper(wrapper, t('backup-format')),
+    detailed: true,
+  })
   await submitDrawer(wrapper)
 
   return wrapper
