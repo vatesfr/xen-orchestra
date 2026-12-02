@@ -3,13 +3,13 @@
     <BackupJobFormRow>
       <div class="field">
         <UiLabel :accent="hasError ? 'danger' : 'neutral'" required>{{ label }}</UiLabel>
-        <UiInput v-model.number="model" :accent="hasError ? 'danger' : 'neutral'" type="number" required />
+        <UiInput v-model.number="model" :accent="hasError ? 'danger' : 'neutral'" type="number" required :disabled />
       </div>
     </BackupJobFormRow>
 
     <div class="messages">
       <UiInfo accent="info" wrap>{{ t('value-by-default', { value: 1 }) }}</UiInfo>
-      <div class="ephemeral typo-body-regular-small">
+      <div class="ephemeral typo-body-regular">
         <span>{{ t('ephemeral-snapshot-mode:title') }}</span>
         <ul>
           <li>{{ t('ephemeral-snapshot-mode:incremental') }}</li>
@@ -34,6 +34,7 @@ import { useI18n } from 'vue-i18n'
 const { error } = defineProps<{
   label: string
   error?: InputWrapperMessage
+  disabled?: boolean
 }>()
 
 const model = defineModel<number | undefined>({ required: true })
@@ -66,7 +67,6 @@ const hasError = computed(() => errorMessage.value !== undefined)
 
   .ephemeral {
     padding-inline-start: 2.4rem;
-    color: var(--color-neutral-txt-secondary);
 
     ul {
       padding-inline-start: 2rem;

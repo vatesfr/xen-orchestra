@@ -1,7 +1,7 @@
 <!-- v9 -->
 <template>
   <div class="ui-checkbox">
-    <label :class="classNames" class="checkbox-label" v-bind="wrapperAttrs">
+    <label :class="[classNames, { 'has-label': slots.default }]" class="checkbox-label" v-bind="wrapperAttrs">
       <input
         v-model="checkboxModel"
         :disabled="isDisabled"
@@ -78,6 +78,14 @@ const attrs = useAttrs()
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
+
+    &.has-label {
+      align-items: flex-start;
+
+      .fake-checkbox {
+        margin-block-start: 0.4rem;
+      }
+    }
 
     .fake-checkbox {
       --checkbox-mark-color: var(--color-neutral-background-primary);

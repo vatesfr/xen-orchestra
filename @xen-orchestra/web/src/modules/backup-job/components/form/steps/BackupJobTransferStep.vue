@@ -9,6 +9,8 @@
       </BackupJobFormRow>
 
       <BackupJobFormRadio v-if="!isIncremental && !isMirror" v-bind="bindings.compression" />
+
+      <BackupJobFormCheckbox v-if="!isMirror" v-bind="bindings.offlineBackup" />
     </div>
 
     <div v-if="isIncremental && !isMirror" class="section">
@@ -40,19 +42,22 @@
     <div v-if="!isMirror" class="section">
       <UiTitle>{{ t('snapshot') }}</UiTitle>
 
-      <BackupJobFormCheckbox v-bind="bindings.offlineBackup" />
+      <UiInfo v-if="bindings.offlineBackup.modelValue" accent="warning" wrap>
+        {{ t('snapshot-settings-disabled-offline-backup') }}
+      </UiInfo>
 
-      <template v-if="!bindings.offlineBackup.modelValue">
-        <BackupJobFormRadio v-bind="bindings.snapshotMode" vertical />
+      <BackupJobFormRadio v-bind="bindings.snapshotMode" vertical :disabled="bindings.offlineBackup.modelValue" />
 
-        <BackupJobFormRadio v-bind="bindings.snapshotSync" />
+      <BackupJobFormRadio v-bind="bindings.snapshotSync" :disabled="bindings.offlineBackup.modelValue" />
 
-        <BackupJobFormRow v-if="bindings.snapshotSync.modelValue === 'smart'">
-          <BackupJobFormSelect v-bind="bindings.snapshotSyncTag" />
-        </BackupJobFormRow>
+      <BackupJobFormRow v-if="bindings.snapshotSync.modelValue === 'smart'">
+        <BackupJobFormSelect v-bind="bindings.snapshotSyncTag" />
+      </BackupJobFormRow>
 
-        <BackupJobFormSnapshotRetention v-bind="bindings.snapshotRetention" />
-      </template>
+      <BackupJobFormSnapshotRetention
+        v-bind="bindings.snapshotRetention"
+        :disabled="bindings.offlineBackup.modelValue"
+      />
     </div>
   </div>
 </template>

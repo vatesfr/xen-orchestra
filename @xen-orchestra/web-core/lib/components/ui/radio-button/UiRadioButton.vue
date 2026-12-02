@@ -36,13 +36,14 @@ const isDisabled = useDisabled(() => disabled)
 .ui-radio-button {
   --radio-dot-color: var(--color-neutral-background-primary);
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.8rem;
 
   .radio {
     position: relative;
     display: inline-flex;
     flex-shrink: 0;
+    margin-block-start: 0.4rem;
     border-radius: 50%;
     color: var(--radio-color);
     transition:
