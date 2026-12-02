@@ -11,7 +11,7 @@
 
 - [Backups] A backup job running in the xo-server process (`backups.disableWorkers`) can be aborted from its task (tasks view, REST API, or the "run schedule" action): the reads and writes stop, the partial backups are removed and the VMs are reported as interrupted (PR [#10875](https://github.com/vatesfr/xen-orchestra/pull/10875))
 - [Forms] Disabled fields can show why they are disabled, with a lock icon under the field (PR [#10958](https://github.com/vatesfr/xen-orchestra/pull/10958))
-- [Forms] The backup repository, storage repository, VM creation, VDI and private network forms show why a field is disabled (PR [#XXXXX](https://github.com/vatesfr/xen-orchestra/pull/XXXXX))
+- [Forms] The backup repository, storage repository, VM creation, VDI, private network and traffic rule forms show why a field is disabled (PR [#10962](https://github.com/vatesfr/xen-orchestra/pull/10962))
 - [@vates/task] With the new `skipSubtasksAfterAbort` option of a root task, a subtask created after the abort fails without running, unless it is created with `cleanup: true`, which is meant for the cleanup steps of an aborted task (PR [#10875](https://github.com/vatesfr/xen-orchestra/pull/10875))
 - [Pool] In the pool header, the "New VM" button comes before "Add host", in the same order as in the treeview (PR [#10897](https://github.com/vatesfr/xen-orchestra/pull/10897))
 - [Forms & backups] Checkboxes and radio buttons fix style, backup job form fix style (PR [#10940](https://github.com/vatesfr/xen-orchestra/pull/10940))
