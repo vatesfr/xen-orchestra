@@ -1045,7 +1045,7 @@
   "modal:pif-management-reconfigure-title": "Vous êtes sur le point de le définir comme PIF de gestion",
   "modal:pool-disconnect-message": "Le pool ne pourra plus être géré depuis XO. Vous pourrez le reconnecter ultérieurement.",
   "modal:vm-delete-title": "Vous êtes sur le point de supprimer une VM | Vous êtes sur le point de supprimer {n} VMs",
-  "modal:vm-force-reboot-message": "Cela redémarrera immédiatement la VM sans arrêt propre. Des pertes de données peuvent survenir et les processus en cours seront interrompus. | Cela redémarrera immédiatement ces VMs sans arrêt propre. Des pertes de données peuvent survenir et les processus en cours seront interrompus.",
+  "modal:vm-force-reboot-message": "Cela redémarrera immédiatement la VM sans arrêt propre. Des pertes de données peuvent survenir et les processus en cours seront interrompus.",
   "modal:vm-force-reboot-title": "Vous êtes sur le point de forcer le redémarrage d'une VM | Vous êtes sur le point de forcer le redémarrage de {n} VMs",
   "modal:vm-force-shutdown-message": "Cela éteindra immédiatement la VM sans arrêt propre. Des pertes de données peuvent survenir et les processus en cours seront interrompus.",
   "modal:vm-force-shutdown-title": "Vous êtes sur le point de forcer l'arrêt d'une VM | Vous êtes sur le point de forcer l'arrêt de {n} VMs",
