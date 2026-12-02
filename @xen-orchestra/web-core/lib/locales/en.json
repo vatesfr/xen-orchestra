@@ -162,7 +162,7 @@
   "action:reboot": "Reboot",
   "action:reboot-host": "@:action:reboot host",
   "action:reboot-n-vms": "@:action:reboot | @:action:reboot {n} VMs",
-  "action:reclaim-space": "Reclaim space",
+  "action:reclaim-space": "Reclaim @.lower:space",
   "action:reformat": "Reformat",
   "action:remove": "Remove",
   "action:remove-from-list": "Remove from list",
