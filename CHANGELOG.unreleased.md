@@ -46,5 +46,6 @@
 - xo-server minor
 - xo-server-backup-reports minor
 - xo-server-sdn-controller patch
+- xo-web minor
 
 <!--packages-end-->
