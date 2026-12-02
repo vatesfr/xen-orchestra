@@ -287,7 +287,7 @@ export default class {
   }
 
   #normalizeUser(user, { obfuscate = false } = {}) {
-    const normalizedUser = structuredClone(user)
+    const normalizedUser = obfuscate ? structuredClone(user) : { ...user }
 
     if (obfuscate) {
       if (normalizedUser.pw_hash !== undefined) {

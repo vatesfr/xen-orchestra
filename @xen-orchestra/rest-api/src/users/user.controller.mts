@@ -23,8 +23,7 @@ import {
   incorrectState,
   invalidParameters as invalidParametersError,
 } from 'xo-common/api-errors.js'
-import { verifyTotp } from '@vates/otp'
-import { merge } from '@vates/obfuscate'
+import { merge, OBFUSCATED_VALUE } from '@vates/obfuscate'
 import { inject } from 'inversify'
 import { json, type Request as ExRequest } from 'express'
 import { provide } from 'inversify-binding-decorators'
@@ -64,6 +63,7 @@ import { partialTasks, taskIds, taskLocation } from '../open-api/oa-examples/tas
 import { redirectMeAlias } from './user.middleware.mjs'
 import { aclPrivilegeIds, partialAclPrivileges } from '../open-api/oa-examples/acl-privilege.oa-example.mjs'
 import type { AnyPrivilege } from '@xen-orchestra/acl'
+import { UserService } from './user.service.mjs'
 
 const log = createLogger('xo:rest-api:user-controller')
 const aclMiddlewareGetUser =
@@ -79,8 +79,11 @@ const aclMiddlewareGetUser =
 @Tags('users')
 @provide(UserController)
 export class UserController extends XoController<XoUser> {
-  constructor(@inject(RestApi) restApi: RestApi) {
+  #userService: UserService
+
+  constructor(@inject(RestApi) restApi: RestApi, @inject(UserService) userService: UserService) {
     super('user', restApi)
+    this.#userService = userService
   }
 
   // --- abstract methods
@@ -146,7 +149,8 @@ export class UserController extends XoController<XoUser> {
   /**
    * You cannot change your own `permission` (even with the right privilege)
    *
-   * `preferences` replaces all the existing preferences, except OTP (see the `enable_otp` and `disable_otp` actions).
+   * `preferences` replaces all the existing preferences, except OTP, which is kept unchanged and must not be sent.
+   * use the `enable_otp` and `disable_otp` actions to manage it.
    * Obfuscated values (e.g. `xsCredentials.apikey`) can be sent back as is to keep them unchanged
    *
    * Required privileges:
@@ -287,10 +291,10 @@ export class UserController extends XoController<XoUser> {
   /**
    * You can only enable OTP for yourself, and only if it is not already enabled (disable it first to change it)
    *
-   * `token` must be a valid TOTP code generated from `secret`, to make sure it has been saved in an authenticator app
+   * `otp` must be a valid TOTP code generated from `secret`, to make sure it has been saved in an authenticator app
    *
    * @example id "me"
-   * @example body { "secret": "JBSWY3DPEHPK3PXP", "token": "123456" }
+   * @example body { "secret": "JBSWY3DPEHPK3PXP", "otp": "123456" }
    */
   @Example(taskLocation)
   @Extension('x-mcp-exposure', 'deny')
@@ -304,37 +308,27 @@ export class UserController extends XoController<XoUser> {
   @Response(invalidParameters.status, invalidParameters.description)
   async enableOtp(
     @Path() id: string,
-    @Body() body: { secret: string; token: string },
+    @Body() body: { secret: string; otp: string },
     @Query() sync?: boolean
   ): CreateActionReturnType<void> {
     const userId = id as XoUser['id']
-    if (this.restApi.getCurrentUser().id !== userId) {
+    const currentUser = this.restApi.getCurrentUser()
+    if (currentUser.id !== userId) {
       throw forbiddenOperation('enable OTP', 'you can only enable OTP for yourself')
     }
 
     return this.createAction<void>(
       async () => {
-        const user = await this.getObject(userId)
-        if (user.preferences.otp !== undefined) {
+        if (currentUser.preferences.otp !== undefined) {
           throw incorrectState({
-            actual: user.preferences.otp,
+            actual: OBFUSCATED_VALUE,
             expected: 'undefined',
             object: userId,
             property: 'preferences.otp',
           })
         }
 
-        let isTokenValid: boolean
-        try {
-          isTokenValid = await verifyTotp(body.token, { secret: body.secret })
-        } catch (error) {
-          throw invalidParametersError('invalid OTP secret', {
-            cause: error instanceof Error ? error.message : JSON.stringify(error),
-          })
-        }
-        if (!isTokenValid) {
-          throw invalidParametersError('invalid OTP token')
-        }
+        await this.#userService.assertTotp(body)
 
         await this.restApi.xoApp.updateUser(userId, { preferences: { otp: body.secret } })
       },
@@ -350,32 +344,65 @@ export class UserController extends XoController<XoUser> {
   }
 
   /**
+   * Only possible if OTP is enabled
+   *
+   * `otp` is required to disable your own OTP: it must be a valid TOTP code, to prove you still have access to it.
+   * It is ignored when disabling the OTP of another user
+   *
    * Required privilege:
    * - resource: user, action: update:otp (if not self)
    *
    * @example id "722d17b9-699b-49d2-8193-be1ac573d3de"
+   * @example body { "otp": "123456" }
    */
   @Example(taskLocation)
   @Extension('x-mcp-exposure', 'deny')
   @Post('{id}/actions/disable_otp')
-  @Middlewares(
+  @Middlewares([
+    json(),
     acl({
       resource: 'user',
       action: actionIfNotSelfUser<'user'>('update:otp'),
       objectId: 'params.id',
       getObject: aclMiddlewareGetUser,
-    })
-  )
+    }),
+  ])
   @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
   @Response(noContentResp.status, noContentResp.description)
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
   @Response(notFoundResp.status, notFoundResp.description)
-  disableOtp(@Path() id: string, @Query() sync?: boolean): CreateActionReturnType<void> {
+  @Response(incorrectStateResp.status, incorrectStateResp.description)
+  @Response(invalidParameters.status, invalidParameters.description)
+  async disableOtp(
+    @Path() id: string,
+    @Body() body?: { otp?: string },
+    @Query() sync?: boolean
+  ): CreateActionReturnType<void> {
     const userId = id as XoUser['id']
+    const currentUser = this.restApi.getCurrentUser()
+    const user = await this.getObject(userId)
+    const isSelf = currentUser.id === user.id
 
     return this.createAction<void>(
       async () => {
-        await this.restApi.xoApp.updateUser(userId, { preferences: { otp: null } })
+        const { otp: secret } = (isSelf ? currentUser : user).preferences
+        if (secret === undefined) {
+          throw incorrectState({
+            actual: secret,
+            expected: OBFUSCATED_VALUE,
+            object: user.id,
+            property: 'preferences.otp',
+          })
+        }
+
+        if (isSelf) {
+          if (body?.otp === undefined) {
+            throw invalidParametersError('otp is required to disable your own OTP')
+          }
+          await this.#userService.assertTotp({ otp: body.otp, secret })
+        }
+
+        await this.restApi.xoApp.updateUser(user.id, { preferences: { otp: null } })
       },
       {
         sync,
