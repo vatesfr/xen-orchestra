@@ -4,7 +4,7 @@
 
     <template #content>
       <div class="vdi-create-or-import-form">
-        <div class="new-form">
+        <div class="form">
           <UiTitle>{{ t('general-information') }}</UiTitle>
           <VtsRequiredHint />
 
@@ -40,7 +40,7 @@
           </div>
         </div>
 
-        <div class="new-form">
+        <div class="form">
           <UiTitle>{{ t('options') }}</UiTitle>
           <NewVdiOptions
             v-if="source === VDI_SOURCE.EMPTY"
@@ -124,7 +124,7 @@ async function handleConfirm() {
   flex-direction: column;
   gap: 4rem;
 
-  .new-form {
+  .form {
     display: flex;
     flex-direction: column;
     gap: 2.4rem;
