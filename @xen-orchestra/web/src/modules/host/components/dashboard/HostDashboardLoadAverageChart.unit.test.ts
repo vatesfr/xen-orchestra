@@ -3,6 +3,7 @@ import { createHostStats } from '@/test/create-host-stats.ts'
 import { t } from '@/test/i18n.ts'
 import { findLinearChart } from '@/test/linear-chart-stub.ts'
 import { itShowsChartCard, mountChartCard, type ChartCardProps } from '@/test/mount-chart-card.ts'
+import { toStatsSeries } from '@/test/stats-series.ts'
 import type { XapiHostStats } from '@vates/types/common'
 
 function mountChart(props: ChartCardProps<XapiHostStats>) {
@@ -26,10 +27,7 @@ it('plots the load average of the host', () => {
   expect(findLinearChart(wrapper).props('data')).toEqual([
     {
       label: t('load-average'),
-      data: [
-        { timestamp: 990_000, value: 1.23 },
-        { timestamp: 1_000_000, value: 2.57 },
-      ],
+      data: toStatsSeries([1.23, 2.57]),
     },
   ])
 })

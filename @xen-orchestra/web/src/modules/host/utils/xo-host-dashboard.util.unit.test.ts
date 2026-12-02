@@ -1,14 +1,12 @@
 import { buildHostLoadAverageSeries } from '@/modules/host/utils/xo-host-dashboard.util.ts'
 import { createHostStats } from '@/test/create-host-stats.ts'
+import { toStatsSeries } from '@/test/stats-series.ts'
 
 describe('buildHostLoadAverageSeries', () => {
   it('rounds each load sample to two decimals', () => {
     const data = createHostStats({ stats: { load: [1.234, 2.567] } })
 
-    expect(buildHostLoadAverageSeries(data)).toEqual([
-      { timestamp: 990_000, value: 1.23 },
-      { timestamp: 1_000_000, value: 2.57 },
-    ])
+    expect(buildHostLoadAverageSeries(data)).toEqual(toStatsSeries([1.23, 2.57]))
   })
 
   it('propagates NaN when a sample is missing', () => {

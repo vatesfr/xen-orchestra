@@ -1,42 +1,40 @@
-import { usePoolConnectionForm } from '@/modules/pool/form/use-pool-connection-form.ts'
-import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { type PoolConnectionFormData, usePoolConnectionForm } from '@/modules/pool/form/use-pool-connection-form.ts'
+import { itIsInvalid, itIsValid } from '@/test/form-cases.ts'
+import { t } from '@/test/i18n.ts'
+import { mountFilledFormComposable } from '@/test/mount-composable.ts'
 import { dangerMessage } from '@core-test/field-messages.ts'
 
-function mountPoolConnectionForm() {
-  return mountComposableWithI18n(() => usePoolConnectionForm())
-}
+const REQUIRED_FIELDS = { host: '192.168.1.10', username: 'root', password: 'secret' }
 
-type PoolConnectionForm = ReturnType<typeof mountPoolConnectionForm>
-
-function fillRequiredFields(form: PoolConnectionForm) {
-  Object.assign(form.formData, { host: '192.168.1.10', username: 'root', password: 'secret' })
+function mountPoolConnectionForm(formData?: Partial<PoolConnectionFormData>) {
+  return mountFilledFormComposable(usePoolConnectionForm, formData)
 }
 
 describe('validate', () => {
-  it('reports each missing required field with its own message', async () => {
-    const form = mountPoolConnectionForm()
+  itIsInvalid([
+    {
+      name: 'reports each missing required field with its own message',
+      mountForm: () => mountPoolConnectionForm(),
+      errors: {
+        hostInputBindings: dangerMessage(t('ip-address-required')),
+        usernameInputBindings: dangerMessage(t('username-required')),
+        passwordInputBindings: dangerMessage(t('password-required')),
+      },
+    },
+  ])
 
-    expect(await form.validate()).toBe(false)
-    expect(form.hostInputBindings.error).toEqual(dangerMessage(form.t('ip-address-required')))
-    expect(form.usernameInputBindings.error).toEqual(dangerMessage(form.t('username-required')))
-    expect(form.passwordInputBindings.error).toEqual(dangerMessage(form.t('password-required')))
-  })
-
-  it('accepts a form whose required fields are filled', async () => {
-    const form = mountPoolConnectionForm()
-    fillRequiredFields(form)
-
-    expect(await form.validate()).toBe(true)
-    expect(form.hostInputBindings.error).toBeUndefined()
-    expect(form.usernameInputBindings.error).toBeUndefined()
-    expect(form.passwordInputBindings.error).toBeUndefined()
-  })
+  itIsValid([
+    {
+      name: 'accepts a form whose required fields are filled',
+      mountForm: () => mountPoolConnectionForm(REQUIRED_FIELDS),
+      withoutErrors: ['hostInputBindings', 'usernameInputBindings', 'passwordInputBindings'],
+    },
+  ])
 })
 
 describe('payload', () => {
   it('carries every field and drops an empty http proxy', () => {
-    const form = mountPoolConnectionForm()
-    fillRequiredFields(form)
+    const form = mountPoolConnectionForm(REQUIRED_FIELDS)
 
     expect(form.payload).toEqual({
       host: '192.168.1.10',
@@ -49,9 +47,6 @@ describe('payload', () => {
   })
 
   it('keeps a filled http proxy', () => {
-    const form = mountPoolConnectionForm()
-    form.formData.httpProxy = 'http://proxy:3128'
-
-    expect(form.payload.httpProxy).toBe('http://proxy:3128')
+    expect(mountPoolConnectionForm({ httpProxy: 'http://proxy:3128' }).payload.httpProxy).toBe('http://proxy:3128')
   })
 })

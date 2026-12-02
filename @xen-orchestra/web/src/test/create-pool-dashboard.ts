@@ -4,6 +4,8 @@ type HostsTopFiveUsage = NonNullable<NonNullable<XoPoolDashboard['hosts']>['topF
 
 type VmsTopFiveUsage = NonNullable<NonNullable<XoPoolDashboard['vms']>['topFiveUsage']>
 
+export type StorageTopFiveUsage = NonNullable<NonNullable<XoPoolDashboard['srs']>['topFiveUsage']>[number]
+
 // The metric a top-five usage card of the pool dashboard reads
 export type PoolTopFiveMetric = 'cpu' | 'ram'
 
@@ -47,6 +49,18 @@ export function createVmTopFiveUsage<TMetric extends PoolTopFiveMetric>(
   overrides: Partial<VmTopFiveUsage<TMetric>> = {}
 ): VmTopFiveUsage<TMetric> {
   return { ...VM_TOP_FIVE_USAGE[metric], ...overrides }
+}
+
+// A storage of the top five: `Local storage`, 1 GiB used out of 4 GiB, with the given overrides
+export function createStorageTopFiveUsage(overrides: Partial<StorageTopFiveUsage> = {}): StorageTopFiveUsage {
+  return {
+    id: 'sr-1' as StorageTopFiveUsage['id'],
+    name_label: 'Local storage',
+    percent: 25,
+    physical_usage: 1073741824,
+    size: 4294967296,
+    ...overrides,
+  }
 }
 
 /**

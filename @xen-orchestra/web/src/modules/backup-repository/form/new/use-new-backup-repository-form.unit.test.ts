@@ -1,11 +1,14 @@
-import { useNewBackupRepositoryForm } from '@/modules/backup-repository/form/new/use-new-backup-repository-form.ts'
 import {
-  NFS_DEFAULT_PORT,
-  SMB_DEFAULT_DOMAIN,
-} from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
+  fillBackupRepositoryDetails,
+  fillNewBackupRepositoryForm,
+  mountNewBackupRepositoryForm,
+  selectBackupRepositoryType,
+  VALID_BACKUP_REPOSITORY_DETAILS,
+} from '@/test/backup-repository-form.ts'
 import { createProxy, PROXY_ID } from '@/test/create-proxy.ts'
+import { itIsInvalid, itIsValid } from '@/test/form-cases.ts'
+import { t } from '@/test/i18n.ts'
 import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
-import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { dangerMessage } from '@core-test/field-messages.ts'
 import { flushPromises } from '@vue/test-utils'
 import { type BackupRepositoryType, format as formatBackupRepositoryUrl } from 'xo-remote-parser'
@@ -18,33 +21,25 @@ beforeEach(() => {
   proxyCollectionMock.proxies.value = [createProxy()]
 })
 
-function mountNewForm() {
-  return mountComposableWithI18n(() => useNewBackupRepositoryForm())
-}
+type NewForm = ReturnType<typeof mountNewBackupRepositoryForm>
 
-type NewForm = ReturnType<typeof mountNewForm>
-
-async function selectType(form: NewForm, type: BackupRepositoryType) {
-  form.general.formData.type = type
-  await flushPromises()
-}
-
-async function fillGeneralStep(form: NewForm, type: BackupRepositoryType = 'nfs') {
-  await selectType(form, type)
-  form.general.formData.name = 'My repository'
+// A type that does not lock the storage mode leaves it unset, which the general step requires
+async function fillForm(form: NewForm, filled?: Parameters<typeof fillNewBackupRepositoryForm>[1]) {
+  await fillNewBackupRepositoryForm(form, filled)
 
   form.general.formData.backupFormat ??= 'vhd'
   await flushPromises()
 }
 
+const NFS_DETAILS = { nfs: VALID_BACKUP_REPOSITORY_DETAILS.nfs }
+
 function fillNfsDetails(form: NewForm) {
-  Object.assign(form.details.nfs.formData, { host: '192.168.1.10', path: '/exports/backups' })
+  fillBackupRepositoryDetails(form, NFS_DETAILS)
 }
 
 async function mountFormAtStep(step: 'details' | 'review') {
-  const form = mountNewForm()
-  await fillGeneralStep(form)
-  fillNfsDetails(form)
+  const form = mountNewBackupRepositoryForm()
+  await fillForm(form, { details: NFS_DETAILS })
   form.goToStep(step)
 
   return form
@@ -52,15 +47,15 @@ async function mountFormAtStep(step: 'details' | 'review') {
 
 describe('steps', () => {
   it('leaves the details step unlabelled until a type is selected', () => {
-    const form = mountNewForm()
+    const form = mountNewBackupRepositoryForm()
 
     expect(form.steps.map(step => step.label)).toEqual([form.t('br-details'), '', form.t('review-and-confirm')])
   })
 
   it('labels the details step after the selected type', async () => {
-    const form = mountNewForm()
+    const form = mountNewBackupRepositoryForm()
 
-    await selectType(form, 'nfs')
+    await selectBackupRepositoryType(form.general, 'nfs')
 
     expect(form.steps.map(step => step.label)).toEqual([
       form.t('br-details'),
@@ -72,78 +67,75 @@ describe('steps', () => {
 
 describe('details', () => {
   it('starts the details of a newly selected type from scratch', async () => {
-    const form = mountNewForm()
-    await selectType(form, 'nfs')
+    const form = mountNewBackupRepositoryForm()
+    await selectBackupRepositoryType(form.general, 'nfs')
     fillNfsDetails(form)
 
-    await selectType(form, 'smb')
-    await selectType(form, 'nfs')
+    await selectBackupRepositoryType(form.general, 'smb')
+    await selectBackupRepositoryType(form.general, 'nfs')
 
     expect(form.details.nfs.formData).toMatchObject({ host: '', path: '' })
   })
 
   it('starts the details from scratch when switching between azure and azurite', async () => {
-    const form = mountNewForm()
-    await selectType(form, 'azure')
-    form.details.azure.formData.hostName = 'account.blob.core.windows.net'
+    const form = mountNewBackupRepositoryForm()
+    await selectBackupRepositoryType(form.general, 'azure')
+    form.details.azure.formData.hostName = VALID_BACKUP_REPOSITORY_DETAILS.azure.hostName
 
-    await selectType(form, 'azurite')
+    await selectBackupRepositoryType(form.general, 'azurite')
 
     expect(form.details.azure.formData.hostName).toBe('')
   })
 })
 
 describe('general', () => {
-  async function fillEncryptedGeneralStep(form: NewForm, encryptionKey: string) {
-    await fillGeneralStep(form, 's3')
-    Object.assign(form.general.formData, { encrypted: true, encryptionKey })
-    await flushPromises()
+  // The general step of a new encrypted repository, with that key
+  async function mountEncryptedGeneralStep(encryptionKey: string) {
+    const form = mountNewBackupRepositoryForm()
+    await fillForm(form, { type: 's3', general: { encrypted: true, encryptionKey } })
+
+    return form.general
   }
 
-  it.each(['0123456789abcdef', `${ENCRYPTION_KEY}0`, 'g123456789abcdef0123456789abcdef'])(
-    'rejects the malformed encryption key %s',
-    async encryptionKey => {
-      const form = mountNewForm()
-      await fillEncryptedGeneralStep(form, encryptionKey)
-
-      expect(await form.general.validate()).toBe(false)
-      expect(form.general.bindings.encryptionKey.error).toEqual(
-        dangerMessage(form.t('encryption-key-invalid', { n: 32 }))
-      )
-    }
+  itIsInvalid(
+    ['0123456789abcdef', `${ENCRYPTION_KEY}0`, 'g123456789abcdef0123456789abcdef'].map(encryptionKey => ({
+      name: `rejects the malformed encryption key ${encryptionKey}`,
+      mountForm: () => mountEncryptedGeneralStep(encryptionKey),
+      errors: { encryptionKey: dangerMessage(t('encryption-key-invalid', { n: 32 })) },
+    }))
   )
 
-  it('accepts a 32 hexadecimal characters encryption key, whatever its case', async () => {
-    const form = mountNewForm()
-    await fillEncryptedGeneralStep(form, ENCRYPTION_KEY)
-
-    expect(await form.general.validate()).toBe(true)
-  })
+  itIsValid([
+    {
+      name: 'accepts a 32 hexadecimal characters encryption key, whatever its case',
+      mountForm: () => mountEncryptedGeneralStep(ENCRYPTION_KEY),
+    },
+  ])
 })
 
 describe('next', () => {
   it('starts on the general step', () => {
-    expect(mountNewForm().currentStep).toBe('general')
+    expect(mountNewBackupRepositoryForm().currentStep).toBe('general')
   })
 
   it('stays on the general step while it is invalid', async () => {
-    const form = mountNewForm()
+    const form = mountNewBackupRepositoryForm()
 
     expect(await form.next()).toBe(false)
     expect(form.currentStep).toBe('general')
   })
 
   it('moves to the details step once the general step is valid', async () => {
-    const form = mountNewForm()
-    await fillGeneralStep(form)
+    const form = mountNewBackupRepositoryForm()
+    await fillForm(form)
 
     expect(await form.next()).toBe(true)
     expect(form.currentStep).toBe('details')
   })
 
   it('stays on the details step while the details of the selected type are invalid', async () => {
-    const form = mountNewForm()
-    await fillGeneralStep(form)
+    const form = mountNewBackupRepositoryForm()
+    await fillForm(form)
     form.goToStep('details')
 
     expect(await form.next()).toBe(false)
@@ -176,7 +168,7 @@ describe('back', () => {
   })
 
   it('stays on the general step, which is the first one', () => {
-    const form = mountNewForm()
+    const form = mountNewBackupRepositoryForm()
 
     form.back()
 
@@ -197,130 +189,47 @@ describe('goToStep', () => {
 
 describe('validateAndBuildPayload', () => {
   it('is undefined while no type is selected', async () => {
-    expect(await mountNewForm().validateAndBuildPayload()).toBeUndefined()
+    expect(await mountNewBackupRepositoryForm().validateAndBuildPayload()).toBeUndefined()
   })
 
   it('is undefined when the general step is invalid', async () => {
-    const form = mountNewForm()
-    await selectType(form, 'nfs')
+    const form = mountNewBackupRepositoryForm()
+    await selectBackupRepositoryType(form.general, 'nfs')
     fillNfsDetails(form)
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
   })
 
   it('is undefined when the details of the selected type are invalid', async () => {
-    const form = mountNewForm()
-    await fillGeneralStep(form)
+    const form = mountNewBackupRepositoryForm()
+    await fillForm(form)
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
   })
 
-  it('builds a local repository', async () => {
-    const form = mountNewForm()
-    await fillGeneralStep(form, 'file')
-    form.details.file.formData.path = '/var/lib/xoa/backups'
+  it.each([
+    { type: 'file', detailsType: 'file', storage: {} },
+    { type: 'nfs', detailsType: 'nfs', storage: {} },
+    { type: 'smb', detailsType: 'smb', storage: {} },
+    { type: 's3', detailsType: 's3', storage: { useVhdDirectory: true } },
+    { type: 'azure', detailsType: 'azure', storage: { useVhdDirectory: true } },
+    { type: 'azurite', detailsType: 'azure', storage: { useVhdDirectory: true } },
+  ] satisfies { type: BackupRepositoryType; detailsType: keyof NewForm['details']; storage: object }[])(
+    'builds a $type repository from its details, with its default storage mode',
+    async ({ type, detailsType, storage }) => {
+      const form = mountNewBackupRepositoryForm()
+      await fillForm(form, { type, details: VALID_BACKUP_REPOSITORY_DETAILS })
 
-    expect(await form.validateAndBuildPayload()).toEqual({
-      name: 'My repository',
-      url: formatBackupRepositoryUrl({ type: 'file', path: '/var/lib/xoa/backups' }),
-    })
-  })
-
-  it('builds an NFS repository', async () => {
-    const form = mountNewForm()
-    await fillGeneralStep(form, 'nfs')
-    fillNfsDetails(form)
-
-    expect(await form.validateAndBuildPayload()).toEqual({
-      name: 'My repository',
-      url: formatBackupRepositoryUrl({
-        type: 'nfs',
-        host: '192.168.1.10',
-        port: NFS_DEFAULT_PORT,
-        path: '/exports/backups',
-      }),
-    })
-  })
-
-  it('builds an SMB repository', async () => {
-    const form = mountNewForm()
-    await fillGeneralStep(form, 'smb')
-    Object.assign(form.details.smb.formData, {
-      pathOnShare: 'nas\\backups',
-      subfolder: 'xo',
-      username: 'admin',
-      password: 'secret',
-    })
-
-    expect(await form.validateAndBuildPayload()).toEqual({
-      name: 'My repository',
-      url: formatBackupRepositoryUrl({
-        type: 'smb',
-        host: 'nas\\backups',
-        path: 'xo',
-        domain: SMB_DEFAULT_DOMAIN,
-        username: 'admin',
-        password: 'secret',
-      }),
-    })
-  })
-
-  it('builds an S3 repository, stored in VHD directories', async () => {
-    const form = mountNewForm()
-    await fillGeneralStep(form, 's3')
-    Object.assign(form.details.s3.formData, {
-      endpoint: 's3.us-east-2.amazonaws.com',
-      useHttps: true,
-      region: 'us-east-2',
-      accessKeyId: 'access-key',
-      secret: 'secret-key',
-      bucket: 'backups',
-      pathInBucket: 'xo',
-    })
-
-    expect(await form.validateAndBuildPayload()).toEqual({
-      name: 'My repository',
-      url: formatBackupRepositoryUrl({
-        type: 's3',
-        protocol: 'https',
-        host: 's3.us-east-2.amazonaws.com',
-        path: 'backups/xo',
-        region: 'us-east-2',
-        username: 'access-key',
-        password: 'secret-key',
-        useVhdDirectory: true,
-      }),
-    })
-  })
-
-  it.each<BackupRepositoryType>(['azure', 'azurite'])('builds an %s repository', async type => {
-    const form = mountNewForm()
-    await fillGeneralStep(form, type)
-    Object.assign(form.details.azure.formData, {
-      hostName: 'account.blob.core.windows.net',
-      accountName: 'account',
-      key: 'account-key',
-      containerName: 'backups',
-    })
-
-    expect(await form.validateAndBuildPayload()).toEqual({
-      name: 'My repository',
-      url: formatBackupRepositoryUrl({
-        type,
-        protocol: 'https',
-        host: 'account.blob.core.windows.net',
-        path: 'backups/',
-        username: 'account',
-        password: 'account-key',
-        useVhdDirectory: true,
-      }),
-    })
-  })
+      expect(await form.validateAndBuildPayload()).toEqual({
+        name: 'My repository',
+        url: formatBackupRepositoryUrl({ ...form.details[detailsType].buildPayload().urlInfo, ...storage }),
+      })
+    }
+  )
 
   it('carries the custom mount options and the selected proxy', async () => {
-    const form = mountNewForm()
-    await fillGeneralStep(form, 'nfs')
-    fillNfsDetails(form)
+    const form = mountNewBackupRepositoryForm()
+    await fillForm(form, { details: NFS_DETAILS })
     form.details.nfs.formData.customOptions = 'vers=4'
     form.general.formData.proxy = PROXY_ID
 

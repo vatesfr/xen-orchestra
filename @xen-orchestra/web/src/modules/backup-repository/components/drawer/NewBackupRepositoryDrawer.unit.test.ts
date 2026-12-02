@@ -2,14 +2,14 @@ import NewBackupRepositoryDrawer from '@/modules/backup-repository/components/dr
 import BackupRepositoryDetailsStep from '@/modules/backup-repository/components/form/steps/BackupRepositoryDetailsStep.vue'
 import BackupRepositoryGeneralStep from '@/modules/backup-repository/components/form/steps/BackupRepositoryGeneralStep.vue'
 import NewBackupRepositoryReviewStep from '@/modules/backup-repository/components/form/steps/NewBackupRepositoryReviewStep.vue'
+import { VALID_BACKUP_REPOSITORY_DETAILS } from '@/test/backup-repository-form.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { mountSettled } from '@/test/mount-with-props.ts'
 import {
-  itCancelsFromCancelButton,
   itConfirmsOnceSubmitted,
-  itGoesBackToStep,
-  itShowsStep,
+  itFollowsPreviousStep,
+  itIsFirstStep,
   itStaysOnStepWhenInvalid,
 } from '@core-test/drawer.ts'
 import { chooseFieldOption, fillField } from '@core-test/find-input-labels.ts'
@@ -46,53 +46,37 @@ async function mountDrawerAtDetailsStep() {
 
 async function mountDrawerAtReviewStep() {
   const wrapper = await mountDrawerAtDetailsStep()
-  await fillField(wrapper, t('host-or-ip-address'), '192.168.1.10')
-  await fillField(wrapper, t('path-on-share'), '/exports/backups')
+  await fillField(wrapper, t('host-or-ip-address'), VALID_BACKUP_REPOSITORY_DETAILS.nfs.host)
+  await fillField(wrapper, t('path-on-share'), VALID_BACKUP_REPOSITORY_DETAILS.nfs.path)
   await submitForm(wrapper)
 
   return wrapper
 }
 
-itStaysOnStepWhenInvalid(
-  'stays on the general step when it is submitted while invalid',
-  mountDrawer,
-  findRenderedSteps,
-  ['general']
-)
-
-itStaysOnStepWhenInvalid(
-  'stays on the details step when it is submitted while invalid',
-  mountDrawerAtDetailsStep,
-  findRenderedSteps,
-  ['details']
-)
-
 describe('general step', () => {
-  itShowsStep('is the first step, offering to cancel or to continue', mountDrawer, findRenderedSteps, {
-    step: ['general'],
-    buttons: [t('cancel'), t('action:continue')],
-  })
-
-  itCancelsFromCancelButton(mountDrawer)
+  itIsFirstStep(mountDrawer, findRenderedSteps, ['general'])
 })
 
 describe('details step', () => {
-  itShowsStep(
-    'follows a valid general step, offering to go back or to continue',
+  itFollowsPreviousStep(mountDrawerAtDetailsStep, findRenderedSteps, {
+    step: ['details'],
+    previousStep: ['general'],
+    nextButton: t('action:continue'),
+  })
+
+  itStaysOnStepWhenInvalid(
+    'stays on the details step when it is submitted while invalid',
     mountDrawerAtDetailsStep,
     findRenderedSteps,
-    { step: ['details'], buttons: [t('action:back'), t('action:continue')] }
+    ['details']
   )
-
-  itGoesBackToStep('goes back to the general step, without cancelling', mountDrawerAtDetailsStep, findRenderedSteps, [
-    'general',
-  ])
 })
 
 describe('review step', () => {
-  itShowsStep('follows valid details, offering to go back or to create', mountDrawerAtReviewStep, findRenderedSteps, {
+  itFollowsPreviousStep(mountDrawerAtReviewStep, findRenderedSteps, {
     step: ['review'],
-    buttons: [t('action:back'), t('action:create')],
+    previousStep: ['details'],
+    nextButton: t('action:create'),
   })
 
   itConfirmsOnceSubmitted('confirms with the repository to create when it is submitted', mountDrawerAtReviewStep, {

@@ -1,72 +1,97 @@
 import {
   getHostCoreSocketInfo,
   getHostIcon,
+  getHostPendingOperation,
   getHostQuickActions,
   getHostManufacturerInfo,
   getHostRamProvisioning,
+  getHostSmartRebootVmOperation,
   getHostState,
   isHostOperationPending,
 } from '@/modules/host/utils/xo-host.util.ts'
 import { createHost } from '@/test/create-host.ts'
+import { createVm } from '@/test/create-vm.ts'
 import { objectIcon } from '@core/icons'
 import { formatSizeRaw } from '@core/utils/size.util.ts'
-import { HOST_ALLOWED_OPERATIONS, HOST_POWER_STATE } from '@vates/types'
+import { HOST_ALLOWED_OPERATIONS, HOST_POWER_STATE, VM_OPERATIONS } from '@vates/types'
 
 describe('isHostOperationPending', () => {
-  it('matches a single operation', () => {
-    const host = createHost({ current_operations: { 'task-1': HOST_ALLOWED_OPERATIONS.REBOOT } })
+  const rebootOrShutdown = [HOST_ALLOWED_OPERATIONS.REBOOT, HOST_ALLOWED_OPERATIONS.SHUTDOWN]
 
-    expect(isHostOperationPending(host, HOST_ALLOWED_OPERATIONS.REBOOT)).toBe(true)
+  it.each([
+    ['matches a single operation', { 'task-1': HOST_ALLOWED_OPERATIONS.REBOOT }, HOST_ALLOWED_OPERATIONS.REBOOT, true],
+    [
+      'matches when given an array of operations',
+      { 'task-1': HOST_ALLOWED_OPERATIONS.SHUTDOWN },
+      rebootOrShutdown,
+      true,
+    ],
+    [
+      'returns false when none of the current operations match',
+      { 'task-1': HOST_ALLOWED_OPERATIONS.ENABLE },
+      rebootOrShutdown,
+      false,
+    ],
+    ['returns false when there are no current operations', {}, HOST_ALLOWED_OPERATIONS.REBOOT, false],
+  ])('%s', (_, currentOperations, operations, isPending) => {
+    expect(isHostOperationPending(createHost({ current_operations: currentOperations }), operations)).toBe(isPending)
+  })
+})
+
+describe('getHostPendingOperation', () => {
+  const host = createHost({
+    current_operations: { 'task-1': HOST_ALLOWED_OPERATIONS.REBOOT, 'task-2': HOST_ALLOWED_OPERATIONS.SHUTDOWN },
   })
 
-  it('matches when given an array of operations', () => {
-    const host = createHost({ current_operations: { 'task-1': HOST_ALLOWED_OPERATIONS.SHUTDOWN } })
-
-    expect(isHostOperationPending(host, [HOST_ALLOWED_OPERATIONS.REBOOT, HOST_ALLOWED_OPERATIONS.SHUTDOWN])).toBe(true)
+  it.each([
+    ['a single operation that is pending', HOST_ALLOWED_OPERATIONS.REBOOT, HOST_ALLOWED_OPERATIONS.REBOOT],
+    [
+      'the first given operation that is pending',
+      [HOST_ALLOWED_OPERATIONS.ENABLE, HOST_ALLOWED_OPERATIONS.SHUTDOWN, HOST_ALLOWED_OPERATIONS.REBOOT],
+      HOST_ALLOWED_OPERATIONS.SHUTDOWN,
+    ],
+    ['undefined when none of the given operations is pending', [HOST_ALLOWED_OPERATIONS.ENABLE], undefined],
+  ])('returns %s', (_, operations, expected) => {
+    expect(getHostPendingOperation(host, operations)).toBe(expected)
   })
+})
 
-  it('returns false when none of the current operations match', () => {
-    const host = createHost({ current_operations: { 'task-1': HOST_ALLOWED_OPERATIONS.ENABLE } })
+describe('getHostSmartRebootVmOperation', () => {
+  const residentVms = [
+    createVm({ current_operations: { 'task-1': VM_OPERATIONS.SNAPSHOT } }),
+    createVm({ current_operations: { 'task-2': VM_OPERATIONS.SUSPEND } }),
+  ]
 
-    expect(isHostOperationPending(host, [HOST_ALLOWED_OPERATIONS.REBOOT, HOST_ALLOWED_OPERATIONS.SHUTDOWN])).toBe(false)
-  })
-
-  it('returns false when there are no current operations', () => {
-    const host = createHost({ current_operations: {} })
-
-    expect(isHostOperationPending(host, HOST_ALLOWED_OPERATIONS.REBOOT)).toBe(false)
+  it.each([
+    ['the operation suspending a resident VM once the host is disabled', false, residentVms, VM_OPERATIONS.SUSPEND],
+    ['undefined while the host is enabled', true, residentVms, undefined],
+    ['undefined when no resident VM is being suspended or shut down', false, residentVms.slice(0, 1), undefined],
+  ])('returns %s', (_, enabled, vms, operation) => {
+    expect(getHostSmartRebootVmOperation(createHost({ enabled }), vms)).toBe(operation)
   })
 })
 
 describe('getHostState', () => {
-  it('reports a running host as running', () => {
-    const host = createHost({ power_state: HOST_POWER_STATE.RUNNING, enabled: true })
-
-    expect(getHostState(host)).toBe('running')
-  })
-
-  it('reports a running host that is not enabled as disabled', () => {
-    const host = createHost({ power_state: HOST_POWER_STATE.RUNNING, enabled: false })
-
-    expect(getHostState(host)).toBe('disabled')
-  })
-
-  it('reports a halted host as halted even when it is not enabled', () => {
-    const host = createHost({ power_state: HOST_POWER_STATE.HALTED, enabled: false })
-
-    expect(getHostState(host)).toBe('halted')
-  })
-
-  it('reports an unknown power state as unknown', () => {
-    const host = createHost({ power_state: HOST_POWER_STATE.UNKNOWN })
-
-    expect(getHostState(host)).toBe('unknown')
-  })
-
-  it('reports an unknown power state as unknown even when the host is not enabled', () => {
-    const host = createHost({ power_state: HOST_POWER_STATE.UNKNOWN, enabled: false })
-
-    expect(getHostState(host)).toBe('unknown')
+  it.each([
+    ['a running host as running', { power_state: HOST_POWER_STATE.RUNNING, enabled: true }, 'running'],
+    [
+      'a running host that is not enabled as disabled',
+      { power_state: HOST_POWER_STATE.RUNNING, enabled: false },
+      'disabled',
+    ],
+    [
+      'a halted host as halted even when it is not enabled',
+      { power_state: HOST_POWER_STATE.HALTED, enabled: false },
+      'halted',
+    ],
+    ['an unknown power state as unknown', { power_state: HOST_POWER_STATE.UNKNOWN, enabled: true }, 'unknown'],
+    [
+      'an unknown power state as unknown even when the host is not enabled',
+      { power_state: HOST_POWER_STATE.UNKNOWN, enabled: false },
+      'unknown',
+    ],
+  ])('reports %s', (_, overrides, expected) => {
+    expect(getHostState(createHost(overrides))).toBe(expected)
   })
 
   it('reports a missing host as unknown', () => {
@@ -75,38 +100,29 @@ describe('getHostState', () => {
 })
 
 describe('getHostCoreSocketInfo', () => {
-  it('formats the core count with its socket count', () => {
-    const host = createHost({ cpus: { cores: 8, sockets: 2 } })
-
-    expect(getHostCoreSocketInfo(host)).toBe('8 (2)')
-  })
-
-  it('falls back to zero for missing core and socket counts', () => {
-    const host = createHost({ cpus: {} })
-
-    expect(getHostCoreSocketInfo(host)).toBe('0 (0)')
+  it.each([
+    ['formats the core count with its socket count', { cores: 8, sockets: 2 }, '8 (2)'],
+    ['falls back to zero for missing core and socket counts', {}, '0 (0)'],
+  ])('%s', (_, cpus, expected) => {
+    expect(getHostCoreSocketInfo(createHost({ cpus }))).toBe(expected)
   })
 })
 
 describe('getHostManufacturerInfo', () => {
-  it('combines the manufacturer with the product name in parentheses', () => {
-    const host = createHost({
-      bios_strings: { 'system-manufacturer': 'Dell Inc.', 'system-product-name': 'PowerEdge R740' },
-    })
-
-    expect(getHostManufacturerInfo(host)).toBe('Dell Inc. (PowerEdge R740)')
-  })
-
-  it('returns only the manufacturer when there is no product name', () => {
-    const host = createHost({ bios_strings: { 'system-manufacturer': 'Dell Inc.' } })
-
-    expect(getHostManufacturerInfo(host)).toBe('Dell Inc.')
-  })
-
-  it('returns an empty string when the bios strings are missing', () => {
-    const host = createHost({ bios_strings: {} })
-
-    expect(getHostManufacturerInfo(host)).toBe('')
+  it.each([
+    [
+      'combines the manufacturer with the product name in parentheses',
+      { 'system-manufacturer': 'Dell Inc.', 'system-product-name': 'PowerEdge R740' },
+      'Dell Inc. (PowerEdge R740)',
+    ],
+    [
+      'returns only the manufacturer when there is no product name',
+      { 'system-manufacturer': 'Dell Inc.' },
+      'Dell Inc.',
+    ],
+    ['returns an empty string when the bios strings are missing', {}, ''],
+  ])('%s', (_, biosStrings, expected) => {
+    expect(getHostManufacturerInfo(createHost({ bios_strings: biosStrings }))).toBe(expected)
   })
 })
 
@@ -132,46 +148,49 @@ describe('getHostRamProvisioning', () => {
 })
 
 describe('getHostIcon', () => {
-  it('picks the host disabled icon', () => {
-    const host = createHost({ power_state: HOST_POWER_STATE.RUNNING, enabled: false })
-
-    expect(getHostIcon(host)).toBe(objectIcon('host', 'disabled'))
-  })
-
-  it('picks the host running icon', () => {
-    const host = createHost({ power_state: HOST_POWER_STATE.RUNNING, enabled: true })
-
-    expect(getHostIcon(host)).toBe(objectIcon('host', 'running'))
-  })
-
-  it('picks the host halted icon', () => {
-    const host = createHost({ power_state: HOST_POWER_STATE.HALTED, enabled: false })
-
-    expect(getHostIcon(host)).toBe(objectIcon('host', 'halted'))
-  })
-
   it('falls back to the unknown host icon when no host is provided', () => {
     expect(getHostIcon(undefined)).toBe(objectIcon('host', 'unknown'))
   })
 
-  it('picks the host busy icon while the host state is changing', () => {
-    const host = createHost({
-      power_state: HOST_POWER_STATE.RUNNING,
-      enabled: true,
-      current_operations: { 'task-1': HOST_ALLOWED_OPERATIONS.REBOOT },
-    })
-
-    expect(getHostIcon(host)).toBe(objectIcon('host', 'busy'))
-  })
-
-  it('keeps the host state icon while only a VM operation is pending on the host', () => {
-    const host = createHost({
-      power_state: HOST_POWER_STATE.RUNNING,
-      enabled: true,
-      current_operations: { 'task-1': HOST_ALLOWED_OPERATIONS.VM_START },
-    })
-
-    expect(getHostIcon(host)).toBe(objectIcon('host', 'running'))
+  it.each([
+    ['the running icon of a running host', { power_state: HOST_POWER_STATE.RUNNING, enabled: true }, 'running'],
+    [
+      'the disabled icon of a running host that is not enabled',
+      { power_state: HOST_POWER_STATE.RUNNING, enabled: false },
+      'disabled',
+    ],
+    ['the halted icon of a halted host', { power_state: HOST_POWER_STATE.HALTED, enabled: false }, 'halted'],
+    ['the unknown icon of a host of unknown power state', { power_state: HOST_POWER_STATE.UNKNOWN }, 'unknown'],
+    [
+      'the busy icon while a running host is changing state',
+      {
+        power_state: HOST_POWER_STATE.RUNNING,
+        enabled: true,
+        current_operations: { 'task-1': HOST_ALLOWED_OPERATIONS.REBOOT },
+      },
+      'busy',
+    ],
+    [
+      'the busy icon while a halted host is powering on',
+      { power_state: HOST_POWER_STATE.HALTED, current_operations: { 'task-1': HOST_ALLOWED_OPERATIONS.POWER_ON } },
+      'busy',
+    ],
+    [
+      'the state icon of a halted host while an operation of a running host is pending',
+      { power_state: HOST_POWER_STATE.HALTED, current_operations: { 'task-1': HOST_ALLOWED_OPERATIONS.REBOOT } },
+      'halted',
+    ],
+    [
+      'the state icon while only a VM operation is pending on the host',
+      {
+        power_state: HOST_POWER_STATE.RUNNING,
+        enabled: true,
+        current_operations: { 'task-1': HOST_ALLOWED_OPERATIONS.VM_START },
+      },
+      'running',
+    ],
+  ] as const)('picks %s', (_, overrides, state) => {
+    expect(getHostIcon(createHost(overrides))).toBe(objectIcon('host', state))
   })
 })
 

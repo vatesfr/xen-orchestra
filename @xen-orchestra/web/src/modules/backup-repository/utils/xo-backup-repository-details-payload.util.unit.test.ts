@@ -8,130 +8,108 @@ import {
   NFS_DEFAULT_PORT,
   SMB_DEFAULT_DOMAIN,
 } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
+import { COMPLETE_BACKUP_REPOSITORY_DETAILS } from '@/test/backup-repository-form.ts'
 import { parse as parseBackupRepositoryUrl } from 'xo-remote-parser'
 
-const NFS_FORM_DATA = { host: '192.168.1.10', port: '2050', path: '/exports/backups', customOptions: 'vers=4' }
+const { file: FILE, nfs: NFS, smb: SMB, s3: S3, azure: AZURE } = COMPLETE_BACKUP_REPOSITORY_DETAILS
 
-const SMB_FORM_DATA = {
-  pathOnShare: '192.168.1.10\\share',
-  subfolder: 'backups',
-  domain: 'CORP',
-  username: 'admin',
-  password: 'secret',
-  customOptions: 'vers=3.0',
-}
-
-const S3_FORM_DATA = {
-  endpoint: 's3.us-east-2.amazonaws.com',
-  useHttps: true,
-  allowUnauthorized: false,
-  region: 'us-east-2',
-  accessKeyId: 'AKID',
-  secret: 'secret',
-  bucket: 'bucket',
-  pathInBucket: 'backups',
-}
-
-const AZURE_FORM_DATA = {
-  hostName: 'account.blob.core.windows.net',
-  useHttps: true,
-  accountName: 'account',
-  key: 'key',
-  containerName: 'container',
-  pathInContainer: 'backups',
-}
-
-describe('buildLocalBackupRepositoryDetailsPayload', () => {
-  it('describes a local repository with its path', () => {
-    expect(buildLocalBackupRepositoryDetailsPayload({ path: '/var/backups' })).toEqual({
-      urlInfo: { type: 'file', path: '/var/backups' },
-    })
-  })
-})
-
-describe('buildNfsBackupRepositoryDetailsPayload', () => {
-  it('describes an NFS repository with its port and custom options', () => {
-    expect(buildNfsBackupRepositoryDetailsPayload(NFS_FORM_DATA)).toEqual({
-      urlInfo: { type: 'nfs', host: '192.168.1.10', port: '2050', path: '/exports/backups' },
-      options: 'vers=4',
-    })
-  })
-
-  it('falls back to the default port, without custom options', () => {
-    expect(buildNfsBackupRepositoryDetailsPayload({ ...NFS_FORM_DATA, port: '', customOptions: '' })).toEqual({
-      urlInfo: { type: 'nfs', host: '192.168.1.10', port: NFS_DEFAULT_PORT, path: '/exports/backups' },
-    })
-  })
-})
-
-describe('buildSmbBackupRepositoryDetailsPayload', () => {
-  it('describes an SMB repository with its credentials and custom options', () => {
-    expect(buildSmbBackupRepositoryDetailsPayload(SMB_FORM_DATA)).toEqual({
-      urlInfo: {
-        type: 'smb',
-        host: '192.168.1.10\\share',
-        path: 'backups',
-        domain: 'CORP',
-        username: 'admin',
-        password: 'secret',
+describe('the payload builder of each repository type', () => {
+  it.each([
+    [
+      'a local repository with its path',
+      () => buildLocalBackupRepositoryDetailsPayload(FILE),
+      { urlInfo: { type: 'file', path: FILE.path } },
+    ],
+    [
+      'an NFS repository with its port and custom options',
+      () => buildNfsBackupRepositoryDetailsPayload(NFS),
+      {
+        urlInfo: { type: 'nfs', host: NFS.host, port: NFS.port, path: NFS.path },
+        options: NFS.customOptions,
       },
-      options: 'vers=3.0',
-    })
-  })
-
-  it('falls back to the default domain, without custom options', () => {
-    expect(buildSmbBackupRepositoryDetailsPayload({ ...SMB_FORM_DATA, domain: '', customOptions: '' })).toEqual({
-      urlInfo: expect.objectContaining({ domain: SMB_DEFAULT_DOMAIN }),
-    })
-  })
-})
-
-describe('buildS3BackupRepositoryDetailsPayload', () => {
-  it('describes an S3 repository with its bucket and path in bucket', () => {
-    expect(buildS3BackupRepositoryDetailsPayload(S3_FORM_DATA)).toEqual({
-      urlInfo: {
-        type: 's3',
-        protocol: 'https',
-        host: 's3.us-east-2.amazonaws.com',
-        path: 'bucket/backups',
-        region: 'us-east-2',
-        username: 'AKID',
-        password: 'secret',
+    ],
+    [
+      'an NFS repository on the default port, without custom options',
+      () => buildNfsBackupRepositoryDetailsPayload({ ...NFS, port: '', customOptions: '' }),
+      { urlInfo: { type: 'nfs', host: NFS.host, port: NFS_DEFAULT_PORT, path: NFS.path } },
+    ],
+    [
+      'an SMB repository with its credentials and custom options',
+      () => buildSmbBackupRepositoryDetailsPayload(SMB),
+      {
+        urlInfo: {
+          type: 'smb',
+          host: SMB.pathOnShare,
+          path: SMB.subfolder,
+          domain: SMB.domain,
+          username: SMB.username,
+          password: SMB.password,
+        },
+        options: SMB.customOptions,
       },
-    })
-  })
-
-  it('allows unauthorized certificates when asked to', () => {
-    expect(buildS3BackupRepositoryDetailsPayload({ ...S3_FORM_DATA, allowUnauthorized: true }).urlInfo).toMatchObject({
-      allowUnauthorized: true,
-    })
-  })
-
-  it('uses HTTP when HTTPS is off', () => {
-    expect(buildS3BackupRepositoryDetailsPayload({ ...S3_FORM_DATA, useHttps: false }).urlInfo).toMatchObject({
-      protocol: 'http',
-    })
-  })
-})
-
-describe('buildAzureBackupRepositoryDetailsPayload', () => {
-  it('describes an Azure repository with its container and path in container', () => {
-    expect(buildAzureBackupRepositoryDetailsPayload(AZURE_FORM_DATA, 'azure')).toEqual({
-      urlInfo: {
-        type: 'azure',
-        protocol: 'https',
-        host: 'account.blob.core.windows.net',
-        path: 'container/backups',
-        username: 'account',
-        password: 'key',
+    ],
+    [
+      'an SMB repository on the default domain, without custom options',
+      () => buildSmbBackupRepositoryDetailsPayload({ ...SMB, domain: '', customOptions: '' }),
+      { urlInfo: expect.objectContaining({ domain: SMB_DEFAULT_DOMAIN }) },
+    ],
+    [
+      'an S3 repository with its bucket and path in bucket, allowing unauthorized certificates',
+      () => buildS3BackupRepositoryDetailsPayload(S3),
+      {
+        urlInfo: {
+          type: 's3',
+          protocol: 'https',
+          host: S3.endpoint,
+          path: 'backups/xo',
+          region: S3.region,
+          username: S3.accessKeyId,
+          password: S3.secret,
+          allowUnauthorized: true,
+        },
       },
-    })
+    ],
+    [
+      'an Azure repository with its container and path in container',
+      () => buildAzureBackupRepositoryDetailsPayload(AZURE, 'azure'),
+      {
+        urlInfo: {
+          type: 'azure',
+          protocol: 'https',
+          host: AZURE.hostName,
+          path: 'backups/xo',
+          username: AZURE.accountName,
+          password: AZURE.key,
+        },
+      },
+    ],
+  ])('describes %s', (_, buildPayload, payload) => {
+    expect(buildPayload()).toEqual(payload)
   })
 
-  it('keeps the Azurite type', () => {
-    expect(buildAzureBackupRepositoryDetailsPayload(AZURE_FORM_DATA, 'azurite').urlInfo).toMatchObject({
-      type: 'azurite',
-    })
+  it.each([
+    [
+      'leaves the unauthorized certificates out of S3 when not allowed',
+      () => buildS3BackupRepositoryDetailsPayload({ ...S3, allowUnauthorized: false }),
+      expect.not.objectContaining({ allowUnauthorized: expect.anything() }),
+    ],
+    [
+      'uses HTTP on S3 when HTTPS is off',
+      () => buildS3BackupRepositoryDetailsPayload({ ...S3, useHttps: false }),
+      expect.objectContaining({ protocol: 'http' }),
+    ],
+    [
+      'keeps the Azurite type',
+      () => buildAzureBackupRepositoryDetailsPayload(AZURE, 'azurite'),
+      expect.objectContaining({ type: 'azurite' }),
+    ],
+    [
+      'uses HTTP on Azure when HTTPS is off',
+      () => buildAzureBackupRepositoryDetailsPayload({ ...AZURE, useHttps: false }, 'azure'),
+      expect.objectContaining({ protocol: 'http' }),
+    ],
+  ])('%s', (_, buildPayload, urlInfo) => {
+    expect(buildPayload().urlInfo).toEqual(urlInfo)
   })
 })
 

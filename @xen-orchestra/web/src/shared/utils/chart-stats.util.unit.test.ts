@@ -17,6 +17,7 @@ import {
   type PairedUsageSeries,
 } from '@/shared/utils/chart-stats.util.ts'
 import { createHostStats } from '@/test/create-host-stats.ts'
+import { toStatsSeries } from '@/test/stats-series.ts'
 
 describe('sumAtIndex', () => {
   it('sums the sample every record holds at that index', () => {
@@ -115,20 +116,12 @@ describe('getUsedMemoryAtIndex', () => {
 })
 
 describe('buildTimestamps', () => {
-  it('returns evenly spaced millisecond timestamps ending at the end timestamp', () => {
-    const stats = createHostStats({ endTimestamp: 1000, interval: 10 })
-
-    expect(buildTimestamps(stats, 3)).toEqual([980_000, 990_000, 1_000_000])
-  })
-
-  it('returns a single timestamp at the end timestamp when there is only one sample', () => {
-    const stats = createHostStats({ endTimestamp: 1000, interval: 10 })
-
-    expect(buildTimestamps(stats, 1)).toEqual([1_000_000])
-  })
-
-  it('returns an empty array when there is no sample', () => {
-    expect(buildTimestamps(createHostStats(), 0)).toEqual([])
+  it.each([
+    ['evenly spaced millisecond timestamps ending at the end timestamp', 3, [1_990_000, 1_995_000, 2_000_000]],
+    ['a single timestamp at the end timestamp when there is only one sample', 1, [2_000_000]],
+    ['an empty array when there is no sample', 0, []],
+  ])('returns %s', (_, sampleCount, timestamps) => {
+    expect(buildTimestamps(createHostStats({ endTimestamp: 2000, interval: 5 }), sampleCount)).toEqual(timestamps)
   })
 })
 
@@ -136,16 +129,13 @@ describe('buildCpuUsageSeries', () => {
   it('averages the usage across all cpus at each index', () => {
     const data = createHostStats({ stats: { cpus: { cpu0: [10, 20], cpu1: [30, 40] } } })
 
-    expect(buildCpuUsageSeries(data)).toEqual([
-      { timestamp: 990_000, value: 20 },
-      { timestamp: 1_000_000, value: 30 },
-    ])
+    expect(buildCpuUsageSeries(data)).toEqual(toStatsSeries([20, 30]))
   })
 
   it('rounds the averaged usage to the nearest integer', () => {
     const data = createHostStats({ stats: { cpus: { cpu0: [1], cpu1: [2] } } })
 
-    expect(buildCpuUsageSeries(data)).toEqual([{ timestamp: 1_000_000, value: 2 }])
+    expect(buildCpuUsageSeries(data)).toEqual(toStatsSeries([2]))
   })
 
   it('propagates NaN when a sample is missing', () => {
@@ -176,10 +166,7 @@ describe('buildRamUsageSeries', () => {
   it('subtracts the free memory from the total memory at each index', () => {
     const data = createHostStats({ stats: { memory: [1000, 2000], memoryFree: [400, 500] } })
 
-    expect(buildRamUsageSeries(data)).toEqual([
-      { timestamp: 990_000, value: 600 },
-      { timestamp: 1_000_000, value: 1500 },
-    ])
+    expect(buildRamUsageSeries(data)).toEqual(toStatsSeries([600, 1500]))
   })
 
   it('propagates NaN when a sample is missing', () => {
@@ -211,14 +198,8 @@ describe('buildPairedUsageSeries', () => {
     const stats = createHostStats()
 
     expect(buildPairedUsageSeries(stats, { '0': [10, 20], '1': [1, 2] }, { '0': [30, 40] })).toEqual([
-      [
-        { timestamp: 990_000, value: 11 },
-        { timestamp: 1_000_000, value: 22 },
-      ],
-      [
-        { timestamp: 990_000, value: 30 },
-        { timestamp: 1_000_000, value: 40 },
-      ],
+      toStatsSeries([11, 22]),
+      toStatsSeries([30, 40]),
     ])
   })
 
@@ -231,22 +212,13 @@ describe('buildPairedUsageSeries', () => {
   it('reports zeroes for the second half when its records are missing', () => {
     const [, secondSeries] = buildPairedUsageSeries(createHostStats(), { '0': [10, 20] }, undefined)
 
-    expect(secondSeries).toEqual([
-      { timestamp: 990_000, value: 0 },
-      { timestamp: 1_000_000, value: 0 },
-    ])
+    expect(secondSeries).toEqual(toStatsSeries([0, 0]))
   })
 
   it('reports zeroes for the first half when its records are missing', () => {
     expect(buildPairedUsageSeries(createHostStats(), undefined, { '0': [10, 20] })).toEqual([
-      [
-        { timestamp: 990_000, value: 0 },
-        { timestamp: 1_000_000, value: 0 },
-      ],
-      [
-        { timestamp: 990_000, value: 10 },
-        { timestamp: 1_000_000, value: 20 },
-      ],
+      toStatsSeries([0, 0]),
+      toStatsSeries([10, 20]),
     ])
   })
 

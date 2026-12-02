@@ -3,6 +3,7 @@ import { createPoolStats, POOL_STATS_WITH_MEMORY_ONLY, POOL_STATS_WITHOUT_SAMPLE
 import { t } from '@/test/i18n.ts'
 import { findLinearChart } from '@/test/linear-chart-stub.ts'
 import { itShowsChartCard, mountChartCard, type ChartCardProps } from '@/test/mount-chart-card.ts'
+import { toStatsSeries } from '@/test/stats-series.ts'
 import type { XapiPoolStats } from '@vates/types/common'
 
 function mountChart(props: ChartCardProps<XapiPoolStats>) {
@@ -38,17 +39,11 @@ it('plots the upload above the download, stacked across every host of the pool',
   expect(findLinearChart(wrapper).props('data')).toEqual([
     {
       label: t('network-upload'),
-      data: [
-        { timestamp: 990_000, value: 33 },
-        { timestamp: 1_000_000, value: 44 },
-      ],
+      data: toStatsSeries([33, 44]),
     },
     {
       label: t('network-download'),
-      data: [
-        { timestamp: 990_000, value: 11 },
-        { timestamp: 1_000_000, value: 22 },
-      ],
+      data: toStatsSeries([11, 22]),
     },
   ])
 })

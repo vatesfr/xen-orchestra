@@ -3,6 +3,7 @@ import { createVmStats } from '@/test/create-vm-stats.ts'
 import { t } from '@/test/i18n.ts'
 import { findLinearChart } from '@/test/linear-chart-stub.ts'
 import { itShowsChartCard, mountChartCard, type ChartCardProps } from '@/test/mount-chart-card.ts'
+import { toStatsSeries } from '@/test/stats-series.ts'
 import type { XapiVmStats } from '@vates/types/common'
 
 function mountChart(props: ChartCardProps<XapiVmStats>) {
@@ -27,10 +28,7 @@ it('plots the average usage across the vcpus of the VM', () => {
   expect(findLinearChart(wrapper).props('data')).toEqual([
     {
       label: t('stacked-cpu-usage'),
-      data: [
-        { timestamp: 990_000, value: 20 },
-        { timestamp: 1_000_000, value: 30 },
-      ],
+      data: toStatsSeries([20, 30]),
     },
   ])
 })

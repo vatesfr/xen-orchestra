@@ -1,13 +1,17 @@
 import {
+  type BackupJobHealthCheckSchedule,
   type BackupJobTargetHealthCheckFormData,
   useBackupJobTargetHealthCheckForm,
 } from '@/modules/backup-job/form/target/use-backup-job-target-health-check-form.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import { createBackupJobTargetHealthCheckFormData } from '@/test/backup-job-form-data.ts'
 import { createSr } from '@/test/create-sr.ts'
+import { itIsInvalid, itIsValid, itLabels } from '@/test/form-cases.ts'
+import { t } from '@/test/i18n.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import { mountFormComposable } from '@/test/mount-composable.ts'
+import { dangerMessage } from '@core-test/field-messages.ts'
 import { ref } from 'vue'
 
 const SR_ID = 'sr-1' as FrontXoSr['id']
@@ -31,73 +35,53 @@ function mountHealthCheckForm(formData: Partial<BackupJobTargetHealthCheckFormDa
 }
 
 describe('validate', () => {
-  it('accepts a health check on every run', async () => {
-    const form = mountHealthCheckForm()
+  itIsValid([
+    { name: 'accepts a health check on every run', mountForm: () => mountHealthCheckForm() },
+    {
+      name: 'accepts a disabled health check without SR',
+      mountForm: () => mountHealthCheckForm({ healthCheckEnabled: false, healthCheckSr: undefined }),
+    },
+    {
+      name: 'ignores the health check when the section is hidden',
+      mountForm: () => mountHealthCheckForm({ healthCheckSr: undefined }, false),
+    },
+    {
+      name: 'accepts a dynamic health check on a day of the month',
+      mountForm: () =>
+        mountHealthCheckForm({ healthCheckSchedule: 'dynamic', healthCheckMonthDays: [1], healthCheckHours: [2] }),
+    },
+  ])
 
-    expect(await form.validate()).toBe(true)
-  })
-
-  it('accepts a disabled health check without SR', async () => {
-    const form = mountHealthCheckForm({ healthCheckEnabled: false, healthCheckSr: undefined })
-
-    expect(await form.validate()).toBe(true)
-  })
-
-  it('ignores the health check when the section is hidden', async () => {
-    const form = mountHealthCheckForm({ healthCheckSr: undefined }, false)
-
-    expect(await form.validate()).toBe(true)
-  })
-
-  it('requires the health check SR', async () => {
-    const form = mountHealthCheckForm({ healthCheckSr: undefined })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.healthCheckSr.error).toMatchObject({ content: form.t('health-check-sr-mandatory') })
-  })
-
-  it('requires the timeout', async () => {
-    const form = mountHealthCheckForm({ healthCheckTimeout: undefined })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.healthCheckTimeout.error).toMatchObject({
-      content: form.t('health-check-timeout-mandatory'),
-    })
-  })
-
-  it('requires a timeout of at least 1 minute', async () => {
-    const form = mountHealthCheckForm({ healthCheckTimeout: 0 })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.healthCheckTimeout.error).toMatchObject({
-      content: form.t('must-be-at-least-n', { n: 1 }),
-    })
-  })
-
-  it('requires an hour and a day for a dynamic health check', async () => {
-    const form = mountHealthCheckForm({ healthCheckSchedule: 'dynamic' })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.healthCheckMonthDays.error).toMatchObject({ content: form.t('select-at-least-one-day') })
-    expect(form.bindings.healthCheckHours.error).toMatchObject({ content: form.t('select-at-least-one-hour') })
-  })
-
-  it('accepts a dynamic health check on a day of the month', async () => {
-    const form = mountHealthCheckForm({
-      healthCheckSchedule: 'dynamic',
-      healthCheckMonthDays: [1],
-      healthCheckHours: [2],
-    })
-
-    expect(await form.validate()).toBe(true)
-  })
+  itIsInvalid([
+    {
+      name: 'requires the health check SR',
+      mountForm: () => mountHealthCheckForm({ healthCheckSr: undefined }),
+      errors: { healthCheckSr: dangerMessage(t('health-check-sr-mandatory')) },
+    },
+    {
+      name: 'requires the timeout',
+      mountForm: () => mountHealthCheckForm({ healthCheckTimeout: undefined }),
+      errors: { healthCheckTimeout: dangerMessage(t('health-check-timeout-mandatory')) },
+    },
+    {
+      name: 'requires a timeout of at least 1 minute',
+      mountForm: () => mountHealthCheckForm({ healthCheckTimeout: 0 }),
+      errors: { healthCheckTimeout: dangerMessage(t('must-be-at-least-n', { n: 1 })) },
+    },
+    {
+      name: 'requires an hour and a day for a dynamic health check',
+      mountForm: () => mountHealthCheckForm({ healthCheckSchedule: 'dynamic' }),
+      errors: {
+        healthCheckMonthDays: dangerMessage(t('select-at-least-one-day')),
+        healthCheckHours: dangerMessage(t('select-at-least-one-hour')),
+      },
+    },
+  ])
 })
 
 describe('getScheduleLabel', () => {
-  it('labels the health check frequency', () => {
-    const form = mountHealthCheckForm()
-
-    expect(form.getScheduleLabel('always')).toBe(form.t('always'))
-    expect(form.getScheduleLabel('dynamic')).toBe(form.t('dynamic-selection'))
-  })
+  itLabels(mountHealthCheckForm, (form, schedule: BackupJobHealthCheckSchedule) => form.getScheduleLabel(schedule), [
+    ['always', t('always')],
+    ['dynamic', t('dynamic-selection')],
+  ])
 })

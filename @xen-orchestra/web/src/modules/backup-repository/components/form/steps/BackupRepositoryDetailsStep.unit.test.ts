@@ -4,10 +4,9 @@ import BackupRepositoryNfsFields from '@/modules/backup-repository/components/fo
 import BackupRepositoryS3Fields from '@/modules/backup-repository/components/form/fields/BackupRepositoryS3Fields.vue'
 import BackupRepositorySmbFields from '@/modules/backup-repository/components/form/fields/BackupRepositorySmbFields.vue'
 import BackupRepositoryDetailsStep from '@/modules/backup-repository/components/form/steps/BackupRepositoryDetailsStep.vue'
-import { useNewBackupRepositoryForm } from '@/modules/backup-repository/form/new/use-new-backup-repository-form.ts'
+import { mountNewBackupRepositoryForm } from '@/test/backup-repository-form.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
 import { findShownComponentNames } from '@core-test/find-shown-components.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import type { BackupRepositoryType } from 'xo-remote-parser'
@@ -25,7 +24,7 @@ const FIELDS = {
 type FieldsName = keyof typeof FIELDS
 
 function mountDetailsStep(type?: BackupRepositoryType) {
-  const { details } = mountComposable(() => useNewBackupRepositoryForm()).wrapper.vm
+  const { details } = mountNewBackupRepositoryForm()
 
   return mount(BackupRepositoryDetailsStep, {
     props: { type, details },

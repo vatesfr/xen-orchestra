@@ -43,3 +43,15 @@ export function mountFormComposable<TFormData extends object, TResult extends Re
     return { formData: data, ...useForm(data) }
   })
 }
+
+// A form composable owning its form data, with `formData` typed in, as a user filling the form would
+export function mountFilledFormComposable<TResult extends { formData: object }>(
+  useForm: () => TResult,
+  formData: Partial<TResult['formData']> = {}
+) {
+  const result = mountComposableWithI18n(useForm)
+
+  Object.assign(result.formData, formData)
+
+  return result
+}

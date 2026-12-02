@@ -1,5 +1,8 @@
 import { useBackupJobPlanningForm } from '@/modules/backup-job/form/use-backup-job-planning-form.ts'
+import type { XoBackupJobReportWhen } from '@/modules/backup-job/types/xo-backup-job.type.ts'
 import { createBackupJobPlanningFormData } from '@/test/backup-job-form-data.ts'
+import { itIsValid, itLabels } from '@/test/form-cases.ts'
+import { t } from '@/test/i18n.ts'
 import { mountFormComposable } from '@/test/mount-composable.ts'
 
 function mountPlanningForm() {
@@ -28,17 +31,14 @@ describe('bindings', () => {
 })
 
 describe('getReportWhenLabel', () => {
-  it('labels the report when value', () => {
-    const form = mountPlanningForm()
-
-    expect(form.getReportWhenLabel('error')).toBe(form.t('report-when:error'))
-  })
+  itLabels(mountPlanningForm, (form, reportWhen: XoBackupJobReportWhen) => form.getReportWhenLabel(reportWhen), [
+    ['always', t('report-when:always')],
+    ['failure', t('report-when:skipped-and-failure')],
+    ['error', t('report-when:error')],
+    ['never', t('report-when:never')],
+  ])
 })
 
 describe('validate', () => {
-  it('accepts the default planning', async () => {
-    const form = mountPlanningForm()
-
-    expect(await form.validate()).toBe(true)
-  })
+  itIsValid([{ name: 'accepts the default planning', mountForm: mountPlanningForm }])
 })

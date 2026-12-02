@@ -3,6 +3,7 @@ import { createPoolStats, POOL_STATS_WITH_MEMORY_ONLY, POOL_STATS_WITHOUT_SAMPLE
 import { t } from '@/test/i18n.ts'
 import { findLinearChart } from '@/test/linear-chart-stub.ts'
 import { itShowsChartCard, mountChartCard, type ChartCardProps } from '@/test/mount-chart-card.ts'
+import { toStatsSeries } from '@/test/stats-series.ts'
 import type { XapiPoolStats } from '@vates/types/common'
 
 function mountChart(props: ChartCardProps<XapiPoolStats>) {
@@ -36,10 +37,7 @@ it('plots the usage stacked across every host of the pool', () => {
   expect(findLinearChart(wrapper).props('data')).toEqual([
     {
       label: t('stacked-cpu-usage'),
-      data: [
-        { timestamp: 990_000, value: 14 },
-        { timestamp: 1_000_000, value: 26 },
-      ],
+      data: toStatsSeries([14, 26]),
     },
   ])
 })

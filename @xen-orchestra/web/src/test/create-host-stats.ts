@@ -1,3 +1,4 @@
+import { STATS_WINDOW } from '@/test/stats-series.ts'
 import type { XapiHostStats } from '@vates/types/common'
 
 /**
@@ -6,8 +7,7 @@ import type { XapiHostStats } from '@vates/types/common'
  */
 export function createHostStats(overrides: Partial<XapiHostStats> = {}): XapiHostStats {
   return {
-    endTimestamp: 1000,
-    interval: 10,
+    ...STATS_WINDOW,
     stats: {},
     ...overrides,
   }

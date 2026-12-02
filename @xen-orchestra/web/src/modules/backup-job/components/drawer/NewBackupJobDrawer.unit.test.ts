@@ -7,13 +7,7 @@ import BackupJobTransferStep from '@/modules/backup-job/components/form/steps/Ba
 import { mockBackupJobFormCollections } from '@/test/backup-job-form-collections.ts'
 import { t } from '@/test/i18n.ts'
 import { mountSettled } from '@/test/mount-with-props.ts'
-import {
-  itCancelsFromCancelButton,
-  itConfirms,
-  itGoesBackToStep,
-  itShowsStep,
-  itStaysOnStepWhenInvalid,
-} from '@core-test/drawer.ts'
+import { itConfirms, itFollowsPreviousStep, itIsFirstStep } from '@core-test/drawer.ts'
 import { fillField } from '@core-test/find-input-labels.ts'
 import { findShownComponentNames } from '@core-test/find-shown-components.ts'
 import { submitForm } from '@core-test/submit-form.ts'
@@ -75,29 +69,15 @@ async function mountMetadataDrawerAtReviewStep() {
 }
 
 describe('source step', () => {
-  itShowsStep('is the first step, offering to cancel or to continue', mountDrawer, findRenderedSteps, {
-    step: ['source'],
-    buttons: [t('cancel'), t('action:continue')],
-  })
-
-  itStaysOnStepWhenInvalid('stays on the step when it is submitted while invalid', mountDrawer, findRenderedSteps, [
-    'source',
-  ])
-
-  itCancelsFromCancelButton(mountDrawer)
+  itIsFirstStep(mountDrawer, findRenderedSteps, ['source'])
 })
 
 describe('transfer step', () => {
-  itShowsStep(
-    'follows a valid source step, offering to go back or to continue',
-    mountDrawerAtTransferStep,
-    findRenderedSteps,
-    { step: ['transfer'], buttons: [t('action:back'), t('action:continue')] }
-  )
-
-  itGoesBackToStep('goes back to the source step, without cancelling', mountDrawerAtTransferStep, findRenderedSteps, [
-    'source',
-  ])
+  itFollowsPreviousStep(mountDrawerAtTransferStep, findRenderedSteps, {
+    step: ['transfer'],
+    previousStep: ['source'],
+    nextButton: t('action:continue'),
+  })
 })
 
 describe('metadata backup', () => {
@@ -107,9 +87,10 @@ describe('metadata backup', () => {
     expect(findRenderedSteps(wrapper)).toEqual(['target'])
   })
 
-  itShowsStep('reaches the review, offering to create the job', mountMetadataDrawerAtReviewStep, findRenderedSteps, {
+  itFollowsPreviousStep(mountMetadataDrawerAtReviewStep, findRenderedSteps, {
     step: ['review'],
-    buttons: [t('action:back'), t('action:create')],
+    previousStep: ['planning'],
+    nextButton: t('action:create'),
   })
 
   itConfirms(

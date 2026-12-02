@@ -22,13 +22,7 @@ import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { vmDeviceCollectionsMock, mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountSettled } from '@/test/mount-with-props.ts'
-import {
-  itCancelsFromCancelButton,
-  itConfirmsOnceSubmitted,
-  itGoesBackToStep,
-  itShowsStep,
-  itStaysOnStepWhenInvalid,
-} from '@core-test/drawer.ts'
+import { itConfirmsOnceSubmitted, itFollowsPreviousStep, itIsFirstStep } from '@core-test/drawer.ts'
 import { chooseFieldOption } from '@core-test/find-input-labels.ts'
 import { clickButton } from '@core-test/get-button.ts'
 import { submitForm } from '@core-test/submit-form.ts'
@@ -116,35 +110,15 @@ function hasErrorList(wrapper: VueWrapper) {
 }
 
 describe('general step', () => {
-  itShowsStep('is the first step, offering to cancel or to continue', mountDrawer, isOnMappingStep, {
-    step: false,
-    buttons: [t('cancel'), t('action:continue')],
-  })
-
-  itCancelsFromCancelButton(mountDrawer)
-
-  itStaysOnStepWhenInvalid(
-    'stays on the general step when it is submitted without a destination host',
-    mountDrawer,
-    isOnMappingStep,
-    false
-  )
+  itIsFirstStep(mountDrawer, isOnMappingStep, false)
 })
 
 describe('mapping step', () => {
-  itShowsStep(
-    'follows a valid general step, offering to go back or to migrate',
-    mountDrawerAtMappingStep,
-    isOnMappingStep,
-    { step: true, buttons: [t('action:back'), t('action:migrate')] }
-  )
-
-  itGoesBackToStep(
-    'goes back to the general step, without cancelling',
-    mountDrawerAtMappingStep,
-    isOnMappingStep,
-    false
-  )
+  itFollowsPreviousStep(mountDrawerAtMappingStep, isOnMappingStep, {
+    step: true,
+    previousStep: false,
+    nextButton: t('action:migrate'),
+  })
 
   itConfirmsOnceSubmitted(
     'confirms with the general and mapping payloads merged when it is submitted',

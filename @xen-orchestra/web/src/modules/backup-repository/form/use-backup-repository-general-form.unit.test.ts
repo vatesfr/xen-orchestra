@@ -4,6 +4,8 @@ import {
   useBackupRepositoryGeneralForm,
 } from '@/modules/backup-repository/form/use-backup-repository-general-form.ts'
 import { OBFUSCATED_VALUE } from '@/shared/constants.ts'
+import { fillBackupRepositoryGeneralForm, selectBackupRepositoryType } from '@/test/backup-repository-form.ts'
+import { itIsInvalid, itIsValid } from '@/test/form-cases.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
@@ -21,13 +23,7 @@ const ENCRYPTION_KEY = '0123456789abcdef0123456789ABCDEF'
 async function mountGeneralForm(formData: Partial<BackupRepositoryGeneralFormData> = {}) {
   const result = mountFormComposable(useBackupRepositoryGeneralForm, createBrGeneralFormData())
 
-  const { type, ...otherFormData } = formData
-
-  result.formData.type = type
-  await flushPromises()
-
-  Object.assign(result.formData, otherFormData)
-  await flushPromises()
+  await fillBackupRepositoryGeneralForm(result, formData)
 
   return result
 }
@@ -75,8 +71,7 @@ describe('formData', () => {
   it('asks for the format again when leaving a block-only type', async () => {
     const result = await mountGeneralForm({ type: 's3' })
 
-    result.formData.type = 'nfs'
-    await flushPromises()
+    await selectBackupRepositoryType(result, 'nfs')
 
     expect(result.formData.backupFormat).toBeUndefined()
   })
@@ -131,38 +126,30 @@ describe('bindings', () => {
 })
 
 describe('validate', () => {
-  it('rejects an empty name, type and format, and reports them on their fields', async () => {
-    const result = await mountGeneralForm()
+  itIsInvalid([
+    {
+      name: 'rejects an empty name, type and format, and reports them on their fields',
+      mountForm: () => mountGeneralForm(),
+      errors: { name: requiredMessage(), type: requiredMessage(), backupFormat: requiredMessage() },
+    },
+    {
+      name: 'rejects an encrypted repository without a key',
+      mountForm: () => mountGeneralForm({ name: 'My repository', type: 's3', encrypted: true }),
+      errors: { encryptionKey: requiredMessage() },
+    },
+  ])
 
-    expect(await result.validate()).toBe(false)
-    expect(result.bindings.name.error).toEqual(requiredMessage())
-    expect(result.bindings.type.error).toEqual(requiredMessage())
-    expect(result.bindings.backupFormat.error).toEqual(requiredMessage())
-  })
-
-  it('accepts a name, a type and a format, without proxy nor encryption', async () => {
-    const result = await mountGeneralForm({ name: 'My repository', type: 'nfs', backupFormat: 'vhd' })
-
-    expect(await result.validate()).toBe(true)
-  })
-
-  it('rejects an encrypted repository without a key', async () => {
-    const result = await mountGeneralForm({ name: 'My repository', type: 's3', encrypted: true })
-
-    expect(await result.validate()).toBe(false)
-    expect(result.bindings.encryptionKey.error).toEqual(requiredMessage())
-  })
-
-  it('accepts any encryption key, its format being checked by the form using it', async () => {
-    const result = await mountGeneralForm({
-      name: 'My repository',
-      type: 's3',
-      encrypted: true,
-      encryptionKey: '0123456789abcdef',
-    })
-
-    expect(await result.validate()).toBe(true)
-  })
+  itIsValid([
+    {
+      name: 'accepts a name, a type and a format, without proxy nor encryption',
+      mountForm: () => mountGeneralForm({ name: 'My repository', type: 'nfs', backupFormat: 'vhd' }),
+    },
+    {
+      name: 'accepts any encryption key, its format being checked by the form using it',
+      mountForm: () =>
+        mountGeneralForm({ name: 'My repository', type: 's3', encrypted: true, encryptionKey: '0123456789abcdef' }),
+    },
+  ])
 })
 
 describe('buildUrlOptions', () => {
@@ -216,11 +203,12 @@ describe('edit mode', () => {
     ])
   })
 
-  it('accepts the obfuscated key sent back by the API', async () => {
-    const result = mountEditGeneralForm(ENCRYPTED_NFS_FORM_DATA)
-
-    expect(await result.validate()).toBe(true)
-  })
+  itIsValid([
+    {
+      name: 'accepts the obfuscated key sent back by the API',
+      mountForm: () => mountEditGeneralForm(ENCRYPTED_NFS_FORM_DATA),
+    },
+  ])
 
   it('keeps the key of an encrypted repository', () => {
     const result = mountEditGeneralForm(ENCRYPTED_NFS_FORM_DATA)
@@ -260,12 +248,14 @@ describe('multi-edit mode', () => {
     expect(findShownSelections(wrapper).at(-1)).toBe(t('none'))
   })
 
-  it('accepts a type and a format left mixed', async () => {
-    const result = mountFormComposable(
-      data => useBackupRepositoryGeneralForm(data, createMultiEditOptions(['type', 'backupFormat'])),
-      createBrGeneralFormData({ name: 'My repository' })
-    )
-
-    expect(await result.validate()).toBe(true)
-  })
+  itIsValid([
+    {
+      name: 'accepts a type and a format left mixed',
+      mountForm: () =>
+        mountFormComposable(
+          data => useBackupRepositoryGeneralForm(data, createMultiEditOptions(['type', 'backupFormat'])),
+          createBrGeneralFormData({ name: 'My repository' })
+        ),
+    },
+  ])
 })

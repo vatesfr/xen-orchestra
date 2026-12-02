@@ -20,28 +20,20 @@ import { objectIcon } from '@core/icons'
 import { VM_OPERATIONS, VM_POWER_STATE } from '@vates/types'
 
 describe('isVmOperationPending', () => {
-  it('matches a single operation', () => {
-    const vm = createVm({ current_operations: { 'task-1': VM_OPERATIONS.START } })
+  const startOrSnapshot = [VM_OPERATIONS.START, VM_OPERATIONS.SNAPSHOT]
 
-    expect(isVmOperationPending(vm, VM_OPERATIONS.START)).toBe(true)
-  })
-
-  it('matches when given an array of operations', () => {
-    const vm = createVm({ current_operations: { 'task-1': VM_OPERATIONS.SNAPSHOT } })
-
-    expect(isVmOperationPending(vm, [VM_OPERATIONS.START, VM_OPERATIONS.SNAPSHOT])).toBe(true)
-  })
-
-  it('returns false when none of the current operations match', () => {
-    const vm = createVm({ current_operations: { 'task-1': VM_OPERATIONS.CLONE } })
-
-    expect(isVmOperationPending(vm, [VM_OPERATIONS.START, VM_OPERATIONS.SNAPSHOT])).toBe(false)
-  })
-
-  it('returns false when there are no current operations', () => {
-    const vm = createVm({ current_operations: {} })
-
-    expect(isVmOperationPending(vm, VM_OPERATIONS.START)).toBe(false)
+  it.each([
+    ['matches a single operation', { 'task-1': VM_OPERATIONS.START }, VM_OPERATIONS.START, true],
+    ['matches when given an array of operations', { 'task-1': VM_OPERATIONS.SNAPSHOT }, startOrSnapshot, true],
+    [
+      'returns false when none of the current operations match',
+      { 'task-1': VM_OPERATIONS.CLONE },
+      startOrSnapshot,
+      false,
+    ],
+    ['returns false when there are no current operations', {}, VM_OPERATIONS.START, false],
+  ])('%s', (_, currentOperations, operations, isPending) => {
+    expect(isVmOperationPending(createVm({ current_operations: currentOperations }), operations)).toBe(isPending)
   })
 })
 

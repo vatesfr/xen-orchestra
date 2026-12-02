@@ -1,11 +1,18 @@
 import {
+  type BackupJobCompression,
+  type BackupJobKeyBackup,
+  type BackupJobSnapshotMode,
+  type BackupJobSnapshotSync,
   type BackupJobTransferFormData,
   useBackupJobTransferForm,
 } from '@/modules/backup-job/form/use-backup-job-transfer-form.ts'
 import { createBackupJobTransferFormData } from '@/test/backup-job-form-data.ts'
 import { createVm } from '@/test/create-vm.ts'
+import { itIsInvalid, itIsValid, itLabels } from '@/test/form-cases.ts'
+import { t } from '@/test/i18n.ts'
 import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import { mountFormComposable } from '@/test/mount-composable.ts'
+import { dangerMessage } from '@core-test/field-messages.ts'
 import { ref } from 'vue'
 
 mockXoVmCollection()
@@ -25,123 +32,99 @@ function mountTransferForm(
 }
 
 describe('validate', () => {
-  it('accepts the default transfer settings', async () => {
-    const form = mountTransferForm()
+  itIsValid([
+    { name: 'accepts the default transfer settings', mountForm: () => mountTransferForm() },
+    {
+      name: 'ignores the NBD concurrency of a full backup',
+      mountForm: () => mountTransferForm({ nbdConcurrency: undefined }, { isIncremental: false }),
+    },
+    {
+      name: 'accepts a dynamic key backup on a day of the week',
+      mountForm: () => mountTransferForm({ keyBackup: 'dynamic', keyBackupWeekDays: [1], keyBackupHours: [2] }),
+    },
+    {
+      name: 'ignores the key backup days of a mirror backup',
+      mountForm: () => mountTransferForm({ keyBackup: 'dynamic' }, { isMirror: true }),
+    },
+    {
+      name: 'ignores the snapshot retention of an offline backup',
+      mountForm: () => mountTransferForm({ offlineBackup: true, snapshotRetention: undefined }),
+    },
+    {
+      name: 'accepts an ephemeral snapshot for an incremental backup using NBD',
+      mountForm: () => mountTransferForm({ snapshotRetention: 0 }),
+    },
+    {
+      name: 'accepts an ephemeral snapshot for a full backup',
+      mountForm: () => mountTransferForm({ snapshotRetention: 0, preferNbd: false }, { isIncremental: false }),
+    },
+  ])
 
-    expect(await form.validate()).toBe(true)
-  })
-
-  it('requires the VM read concurrency', async () => {
-    const form = mountTransferForm({ concurrency: undefined })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.concurrency.error).toMatchObject({ content: form.t('vm-read-concurrency-mandatory') })
-  })
-
-  it('requires a NBD concurrency of at least 1 for an incremental backup using NBD', async () => {
-    const form = mountTransferForm({ nbdConcurrency: 0 })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.nbdConcurrency.error).toMatchObject({ content: form.t('must-be-at-least-n', { n: 1 }) })
-  })
-
-  it('ignores the NBD concurrency of a full backup', async () => {
-    const form = mountTransferForm({ nbdConcurrency: undefined }, { isIncremental: false })
-
-    expect(await form.validate()).toBe(true)
-  })
-
-  it('requires an hour and a day for a dynamic key backup', async () => {
-    const form = mountTransferForm({ keyBackup: 'dynamic' })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.keyBackupMonthDays.error).toMatchObject({ content: form.t('select-at-least-one-day') })
-    expect(form.bindings.keyBackupHours.error).toMatchObject({ content: form.t('select-at-least-one-hour') })
-  })
-
-  it('accepts a dynamic key backup on a day of the week', async () => {
-    const form = mountTransferForm({ keyBackup: 'dynamic', keyBackupWeekDays: [1], keyBackupHours: [2] })
-
-    expect(await form.validate()).toBe(true)
-  })
-
-  it('ignores the key backup days of a mirror backup', async () => {
-    const form = mountTransferForm({ keyBackup: 'dynamic' }, { isMirror: true })
-
-    expect(await form.validate()).toBe(true)
-  })
-
-  it('requires a tag to synchronise the snapshots of tagged VMs', async () => {
-    const form = mountTransferForm({ snapshotSync: 'smart' })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.snapshotSyncTag.error).toMatchObject({ content: form.t('tag-mandatory') })
-  })
-
-  it('requires the minimum snapshots to retain', async () => {
-    const form = mountTransferForm({ snapshotRetention: undefined })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.snapshotRetention.error).toMatchObject({
-      content: form.t('minimum-snapshots-to-retain-mandatory'),
-    })
-  })
-
-  it('ignores the snapshot retention of an offline backup', async () => {
-    const form = mountTransferForm({ offlineBackup: true, snapshotRetention: undefined })
-
-    expect(await form.validate()).toBe(true)
-  })
-
-  it('accepts an ephemeral snapshot for an incremental backup using NBD', async () => {
-    const form = mountTransferForm({ snapshotRetention: 0 })
-
-    expect(await form.validate()).toBe(true)
-  })
-
-  it('rejects an ephemeral snapshot for an incremental backup without NBD', async () => {
-    const form = mountTransferForm({ snapshotRetention: 0, preferNbd: false })
-
-    expect(await form.validate()).toBe(false)
-    expect(form.bindings.snapshotRetention.error).toMatchObject({ content: form.t('ephemeral-snapshot-requires-nbd') })
-  })
-
-  it('accepts an ephemeral snapshot for a full backup', async () => {
-    const form = mountTransferForm({ snapshotRetention: 0, preferNbd: false }, { isIncremental: false })
-
-    expect(await form.validate()).toBe(true)
-  })
+  itIsInvalid([
+    {
+      name: 'requires the VM read concurrency',
+      mountForm: () => mountTransferForm({ concurrency: undefined }),
+      errors: { concurrency: dangerMessage(t('vm-read-concurrency-mandatory')) },
+    },
+    {
+      name: 'requires a NBD concurrency of at least 1 for an incremental backup using NBD',
+      mountForm: () => mountTransferForm({ nbdConcurrency: 0 }),
+      errors: { nbdConcurrency: dangerMessage(t('must-be-at-least-n', { n: 1 })) },
+    },
+    {
+      name: 'requires an hour and a day for a dynamic key backup',
+      mountForm: () => mountTransferForm({ keyBackup: 'dynamic' }),
+      errors: {
+        keyBackupMonthDays: dangerMessage(t('select-at-least-one-day')),
+        keyBackupHours: dangerMessage(t('select-at-least-one-hour')),
+      },
+    },
+    {
+      name: 'requires a tag to synchronise the snapshots of tagged VMs',
+      mountForm: () => mountTransferForm({ snapshotSync: 'smart' }),
+      errors: { snapshotSyncTag: dangerMessage(t('tag-mandatory')) },
+    },
+    {
+      name: 'requires the minimum snapshots to retain',
+      mountForm: () => mountTransferForm({ snapshotRetention: undefined }),
+      errors: { snapshotRetention: dangerMessage(t('minimum-snapshots-to-retain-mandatory')) },
+    },
+    {
+      name: 'rejects an ephemeral snapshot for an incremental backup without NBD',
+      mountForm: () => mountTransferForm({ snapshotRetention: 0, preferNbd: false }),
+      errors: { snapshotRetention: dangerMessage(t('ephemeral-snapshot-requires-nbd')) },
+    },
+  ])
 })
 
 describe('getCompressionLabel', () => {
-  it('labels the compression', () => {
-    const form = mountTransferForm()
-
-    expect(form.getCompressionLabel('')).toBe(form.t('none'))
-    expect(form.getCompressionLabel('native')).toBe(form.t('gzip'))
-  })
+  itLabels(mountTransferForm, (form, compression: BackupJobCompression) => form.getCompressionLabel(compression), [
+    ['', t('none')],
+    ['native', t('gzip')],
+    ['zstd', t('zstd')],
+  ])
 })
 
 describe('getKeyBackupLabel', () => {
-  it('labels the key backup', () => {
-    const form = mountTransferForm()
-
-    expect(form.getKeyBackupLabel('dynamic')).toBe(form.t('dynamic-selection'))
-  })
+  itLabels(mountTransferForm, (form, keyBackup: BackupJobKeyBackup) => form.getKeyBackupLabel(keyBackup), [
+    ['never', t('never')],
+    ['dynamic', t('dynamic-selection')],
+    ['always', t('always')],
+  ])
 })
 
 describe('getSnapshotModeLabel', () => {
-  it('labels the snapshot mode', () => {
-    const form = mountTransferForm()
-
-    expect(form.getSnapshotModeLabel('with-memory')).toBe(form.t('with-memory'))
-  })
+  itLabels(mountTransferForm, (form, snapshotMode: BackupJobSnapshotMode) => form.getSnapshotModeLabel(snapshotMode), [
+    ['default', t('default')],
+    ['with-memory', t('with-memory')],
+    ['offline', t('offline')],
+  ])
 })
 
 describe('getSnapshotSyncLabel', () => {
-  it('labels the snapshot synchronisation', () => {
-    const form = mountTransferForm()
-
-    expect(form.getSnapshotSyncLabel('all')).toBe(form.t('all-objects-vms'))
-  })
+  itLabels(mountTransferForm, (form, snapshotSync: BackupJobSnapshotSync) => form.getSnapshotSyncLabel(snapshotSync), [
+    ['none', t('none')],
+    ['all', t('all-objects-vms')],
+    ['smart', t('dynamic-selection')],
+  ])
 })
