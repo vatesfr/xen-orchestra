@@ -71,20 +71,15 @@ export function useNewNetworkForm() {
   async function validateAndBuildPayload(): Promise<NewNetworkPayload | undefined> {
     const valid = await validate()
 
-    if (!valid || formData.pifRef === undefined) {
+    if (!valid || formData.pifRef === undefined || formData.vlan === undefined) {
       return undefined
     }
 
-    const payload: NewNetworkPayload = {
+    return {
       ...buildBasePayload(),
       pifRef: formData.pifRef,
+      vlan: formData.vlan,
     }
-
-    if (typeof formData.vlan === 'number') {
-      payload.vlan = formData.vlan
-    }
-
-    return payload
   }
 
   return {

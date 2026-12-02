@@ -27,8 +27,7 @@ import { useNewNetworkForm } from '@/modules/network/form/new/use-new-network-fo
 import type { NewNetworkPayload } from '@/modules/network/jobs/network-create.job.ts'
 import VtsForm from '@core/components/form/VtsForm.vue'
 import VtsNumberInput from '@core/components/number-input/VtsNumberInput.vue'
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useCreateAnywayButton } from '@core/composables/create-anyway-button.composable.ts'
 import type { RouteLocationRaw } from 'vue-router'
 
 defineProps<{
@@ -38,8 +37,6 @@ defineProps<{
 const emit = defineEmits<{
   create: [data: NewNetworkPayload]
 }>()
-
-const { t } = useI18n()
 
 const {
   poolInputBindings,
@@ -53,9 +50,7 @@ const {
   validateAndBuildPayload,
 } = useNewNetworkForm()
 
-const submitAccent = computed(() => (hasWarningsOnly.value ? 'warning' : 'brand'))
-
-const submitLabel = computed(() => (hasWarningsOnly.value ? t('action:create-anyway') : t('action:create')))
+const { accent: submitAccent, label: submitLabel } = useCreateAnywayButton(hasWarningsOnly)
 
 async function onSubmit() {
   const payload = await validateAndBuildPayload()

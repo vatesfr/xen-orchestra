@@ -24,7 +24,8 @@ import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmB
 import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
-import { computed, useTemplateRef } from 'vue'
+import { useCreateAnywayButton } from '@core/composables/create-anyway-button.composable.ts'
+import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 defineProps<{
@@ -40,11 +41,7 @@ const { t } = useI18n()
 
 const form = useTemplateRef<InstanceType<typeof NewBondedNetworkForm>>('form')
 
-const hasWarningsOnly = computed(() => form.value?.hasWarningsOnly ?? false)
-
-const confirmAccent = computed(() => (hasWarningsOnly.value ? 'warning' : undefined))
-
-const confirmLabel = computed(() => (hasWarningsOnly.value ? t('action:create-anyway') : t('action:create')))
+const { accent: confirmAccent, label: confirmLabel } = useCreateAnywayButton(() => form.value?.hasWarningsOnly ?? false)
 
 async function handleConfirm() {
   const payload = await form.value?.validate()

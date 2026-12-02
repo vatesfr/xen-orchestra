@@ -9,13 +9,11 @@
 
 > Users must be able to say: "Nice enhancement, I'm eager to test it"
 
-- [XO6/Pool] Network creation forms: new titles, and a "Create anyway" button when only warnings are displayed (PR [#10374](https://github.com/vatesfr/xen-orchestra/pull/10374))
+- [XO6/Pool] Network creation forms: new titles, MTU and VLAN warnings, and a "Create anyway" button when only warnings are displayed (PR [#10374](https://github.com/vatesfr/xen-orchestra/pull/10374))
 
 ### Bug fixes
 
 > Users must be able to say: "I had this issue, happy to know it's fixed"
-
-- [XO6/Pool] Fix warnings when creating a network (PR [#10374](https://github.com/vatesfr/xen-orchestra/pull/10374))
 
 ### Packages to release
 
