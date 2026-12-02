@@ -110,10 +110,11 @@ export default class Xo extends EventEmitter {
 
       const onAddOrUpdate = objects => {
         for (const object of objects) {
+          const newObject = cloneDeep(object)
           serialize(object.id, async () => {
             const previous = cache.get(object.id)
             const newEntry = previous === undefined
-            const obj = await decorate(cloneDeep(object))
+            const obj = await decorate(newObject)
             if (obj === undefined) {
               if (!newEntry) {
                 cache.delete(object.id)
