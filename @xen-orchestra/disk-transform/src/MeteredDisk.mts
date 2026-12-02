@@ -2,6 +2,8 @@ import { Disk, DiskBlock } from './Disk.mjs'
 import { DiskPassthrough } from './DiskPassthrough.mjs'
 
 export type ReadMeter = {
+  /** called once, before the first read, with the number of bytes the source will produce */
+  setBytesToRead(length: number): void
   /** called for each block read from the source */
   onRead(length: number): void
   /** called once, when the source is exhausted, closed early by its consumer or failed (`error`) */
@@ -25,6 +27,8 @@ export class MeteredDisk extends DiskPassthrough {
   async buildDiskBlockGenerator(): Promise<AsyncGenerator<DiskBlock>> {
     const generator = await this.source.buildDiskBlockGenerator()
     const meter = this.#meter
+    // known once the source is initialized, which building its generator requires: each block is full sized
+    meter.setBytesToRead(this.source.getBlockIndexesCount() * this.source.getBlockSize())
     async function* meteredGenerator(): AsyncGenerator<DiskBlock> {
       let error: unknown
       try {

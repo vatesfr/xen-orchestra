@@ -21,6 +21,10 @@ export function watchStreamSize(stream, container = { size: 0 }) {
   })
 
   if (readTask !== undefined) {
+    // unknown for a XVA exported by XAPI or read from an encrypted remote: no progress then
+    if (stream.length > 0) {
+      readTask.setBytesToRead(stream.length)
+    }
     // no-op once the read task has ended
     stream.on('error', error => readTask.onEnd(error))
     stream.on('close', () => readTask.onEnd())

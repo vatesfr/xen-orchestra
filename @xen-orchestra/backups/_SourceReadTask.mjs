@@ -16,11 +16,15 @@ const SPEED_INTERVAL = 5e3
  * the source is stalled. The total number of bytes read is reported in the `bytesRead` property at the end, to compute
  * the average speed
  *
+ * When the number of bytes to read is known, the `progress` property (a percentage) is reported with the speed
+ *
  * Implements `ReadMeter` from `@xen-orchestra/disk-transform`
  */
 export class SourceReadTask {
   #bytesRead = 0
   #bytesReadSinceLastSpeed = 0
+  #bytesToRead
+  #lastProgress
   #lastSpeed
   #speedInterval
   #task
@@ -34,11 +38,19 @@ export class SourceReadTask {
   }
 
   /**
+   * @param {number} length number of bytes the source will produce
+   */
+  setBytesToRead(length) {
+    this.#bytesToRead = length
+  }
+
+  /**
    * @param {number} length number of bytes read
    */
   onRead(length) {
     if (this.#speedInterval === undefined) {
       this.#task.start()
+      this.#reportProgress()
       // on a timer instead of on read: a stalled source must report a speed of 0, not its last one
       this.#speedInterval = setInterval(() => this.#reportSpeed(), SPEED_INTERVAL)
       // must not keep the process alive if the source is never ended
@@ -58,6 +70,22 @@ export class SourceReadTask {
       this.#lastSpeed = speed
       this.#task.set('speed', speed)
     }
+    this.#reportProgress()
+  }
+
+  /**
+   * @param {number} [progress] defaults to the progress of the bytes read, never 100 before the end
+   */
+  #reportProgress(progress) {
+    const bytesToRead = this.#bytesToRead
+    if (!(bytesToRead > 0)) {
+      return
+    }
+    progress ??= Math.min(99, Math.floor((this.#bytesRead * 100) / bytesToRead))
+    if (progress !== this.#lastProgress) {
+      this.#lastProgress = progress
+      this.#task.set('progress', progress)
+    }
   }
 
   /**
@@ -74,6 +102,8 @@ export class SourceReadTask {
     clearInterval(this.#speedInterval)
     task.set('bytesRead', this.#bytesRead)
     if (error === undefined) {
+      // the UI shows the progress of an ended task: a success is complete, even a source producing less than expected
+      this.#reportProgress(100)
       task.success()
     } else {
       task.failure(error)

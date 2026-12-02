@@ -11,7 +11,11 @@ const nbBlocks = 20
 function createMeter() {
   const meter = {
     readSize: 0,
+    bytesToRead: [] as number[],
     ends: [] as unknown[],
+    setBytesToRead(length: number) {
+      meter.bytesToRead.push(length)
+    },
     onRead(length: number) {
       meter.readSize += length
     },
@@ -37,6 +41,7 @@ test('MeteredDisk', async t => {
       assert.strictEqual(block.data.length, blockSize)
     }
     assert.strictEqual(meter.readSize, nbBlocks * blockSize)
+    assert.deepStrictEqual(meter.bytesToRead, [nbBlocks * blockSize])
     assert.deepStrictEqual(meter.ends, [undefined])
     assert.strictEqual(disk.closeDone, true)
   })
@@ -88,6 +93,7 @@ test('MeteredDisk', async t => {
       })
     )
     assert.strictEqual(meter.readSize, nbBlocks * blockSize)
+    assert.deepStrictEqual(meter.bytesToRead, [nbBlocks * blockSize])
     assert.deepStrictEqual(meter.ends, [undefined])
   })
 
@@ -99,6 +105,8 @@ test('MeteredDisk', async t => {
       assert.strictEqual(block.data.length, blockSize)
     }
     assert.strictEqual(meter.readSize, disk.getBlockIndexesCount() * blockSize)
+    // only the blocks present are to read, not the virtual size
+    assert.deepStrictEqual(meter.bytesToRead, [disk.getBlockIndexesCount() * blockSize])
   })
 
   await t.test('reads nothing from a source without blocks', async () => {
@@ -109,6 +117,7 @@ test('MeteredDisk', async t => {
       assert.strictEqual(block.data.length, blockSize)
     }
     assert.strictEqual(meter.readSize, 0)
+    assert.deepStrictEqual(meter.bytesToRead, [0])
     assert.deepStrictEqual(meter.ends, [undefined])
   })
 })

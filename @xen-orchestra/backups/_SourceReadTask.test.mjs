@@ -46,7 +46,7 @@ async function collectTasks(fn) {
     onProgress(event) {
       if (event.type === 'start') {
         const { name, ...properties } = event.properties
-        tasksById.set(event.id, { id: event.id, name, parentId: event.parentId, properties, speeds: [] })
+        tasksById.set(event.id, { id: event.id, name, parentId: event.parentId, properties, progresses: [], speeds: [] })
         return
       }
       const task = tasksById.get(event.id)
@@ -57,6 +57,8 @@ async function collectTasks(fn) {
         task.properties[event.name] = event.value
         if (event.name === 'speed') {
           task.speeds.push(event.value)
+        } else if (event.name === 'progress') {
+          task.progresses.push(event.value)
         }
       } else if (event.type === 'end') {
         task.status = event.status
@@ -100,6 +102,8 @@ describe('SourceReadTask', () => {
       assert.deepEqual(tasks.read.speeds, [1e3, 2e3])
       assert.equal(tasks.read.properties.bytesRead, 15e3)
       assert.equal(tasks.read.status, 'success')
+      // the number of bytes to read is unknown (a XVA exported by XAPI)
+      assert.deepEqual(tasks.read.progresses, [])
     } finally {
       mock.timers.reset()
     }
@@ -141,6 +145,46 @@ describe('SourceReadTask', () => {
     }
   })
 
+  it('reports the progress with the speed, and 100 only at the end', async () => {
+    mock.timers.enable({ apis: ['setInterval'] })
+    try {
+      const tasks = await collectTasks(async () => {
+        const readTask = new SourceReadTask('read')
+        readTask.setBytesToRead(20e3)
+        readTask.onRead(5e3)
+        mock.timers.tick(5e3)
+        readTask.onRead(15e3)
+        mock.timers.tick(5e3)
+        // nothing more read: the progress does not change
+        mock.timers.tick(5e3)
+        readTask.onEnd()
+      })
+
+      assert.deepEqual(tasks.read.progresses, [0, 25, 99, 100])
+      assert.equal(tasks.read.status, 'success')
+    } finally {
+      mock.timers.reset()
+    }
+  })
+
+  it('keeps the last progress when the source fails', async () => {
+    mock.timers.enable({ apis: ['setInterval'] })
+    try {
+      const tasks = await collectTasks(async () => {
+        const readTask = new SourceReadTask('read')
+        readTask.setBytesToRead(10e3)
+        readTask.onRead(5e3)
+        mock.timers.tick(5e3)
+        readTask.onEnd(new Error('read failed'))
+      })
+
+      assert.deepEqual(tasks.read.progresses, [0, 50])
+      assert.equal(tasks.read.status, 'failure')
+    } finally {
+      mock.timers.reset()
+    }
+  })
+
   it('reports a disk read by multiple writers only in its own task', async () => {
     const tasks = await collectTasks(async () => {
       const synchronizedDisk = new SynchronizedDisk(createMeteredDisk())
@@ -165,6 +209,7 @@ describe('SourceReadTask', () => {
     const readTask = tasks['read disk']
     assert.equal(readTask.isRootChild, true)
     assert.equal(readTask.status, 'success')
+    assert.equal(readTask.properties.progress, 100)
     assert.deepEqual(tasks.backup.properties, {})
     assert.deepEqual(tasks.replication.properties, {})
   })
@@ -173,6 +218,8 @@ describe('SourceReadTask', () => {
     const chunks = Array.from({ length: NB_BLOCKS }, () => Buffer.alloc(BLOCK_SIZE))
     const tasks = await collectTasks(async () => {
       const stream = Readable.from(chunks)
+      // set by the remote handler on the stream of a backup file
+      stream.length = NB_BLOCKS * BLOCK_SIZE
       watchStreamSize(stream, { size: 0, readTask: new SourceReadTask('read') })
       const forks = [forkStreamUnpipe(stream), forkStreamUnpipe(stream)]
       const sink = () =>
@@ -190,6 +237,7 @@ describe('SourceReadTask', () => {
 
     assert.equal(tasks.read.isRootChild, true)
     assert.equal(tasks.read.status, 'success')
+    assert.equal(tasks.read.properties.progress, 100)
     assert.deepEqual(tasks.remote.properties, {})
     assert.deepEqual(tasks.sr.properties, {})
   })
