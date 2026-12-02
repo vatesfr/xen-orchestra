@@ -220,17 +220,18 @@ export default class metadataBackup {
     })
 
     const { id: jobId, settings } = job
+    const newSettings = { ...settings }
     await asyncMapSettled(schedules, async (schedule, tmpId) => {
       const { id: scheduleId } = await app.createSchedule({
         ...schedule,
         jobId,
       })
-      settings[scheduleId] = settings[tmpId]
-      delete settings[tmpId]
+      newSettings[scheduleId] = settings[tmpId]
+      delete newSettings[tmpId]
     })
-    await app.updateJob({ id: jobId, settings })
+    await app.updateJob({ id: jobId, settings: newSettings })
 
-    return job
+    return { ...job, settings: newSettings }
   }
 
   async deleteMetadataBackupJob(id) {

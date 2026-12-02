@@ -558,13 +558,16 @@ export default class BackupNg {
     if (schedules !== undefined) {
       const { id, settings } = job
       const tmpIds = Object.keys(schedules)
+      const newSettings = { ...settings }
       await asyncMapSettled(tmpIds, async tmpId => {
         const schedule = schedules[tmpId]
         schedule.jobId = id
-        settings[(await app.createSchedule(schedule)).id] = settings[tmpId]
-        delete settings[tmpId]
+        newSettings[(await app.createSchedule(schedule)).id] = settings[tmpId]
+        delete newSettings[tmpId]
       })
-      await app.updateJob({ id, settings })
+      await app.updateJob({ id, settings: newSettings })
+
+      return { ...job, settings: newSettings }
     }
 
     return job
