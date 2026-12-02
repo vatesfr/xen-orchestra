@@ -1,6 +1,6 @@
 <!-- v5 -->
 <template>
-  <div class="vts-side-panel" :class="{ mobile: uiStore.isSmall }">
+  <div class="vts-side-panel" :class="{ mobile: uiStore.isSmall }" :inert="!panelStore.isExpanded">
     <VtsResizeHandle v-if="showResizeHandle" position="start" :resizable="panelStore" />
     <VtsPanel
       :closable="isClosable"
