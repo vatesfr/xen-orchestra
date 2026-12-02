@@ -14,10 +14,12 @@ useDefaultTab('/admin/backup-and-replication/archives', 'vms')
 
 <style scoped lang="postcss">
 .archives {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  align-items: flex-start;
 
   .menu {
+    align-self: flex-start;
     flex-shrink: 0;
     margin-block: 0.8rem;
     margin-inline-start: 0.8rem;

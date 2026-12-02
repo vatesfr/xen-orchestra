@@ -43,7 +43,7 @@ export const useXoVmBackupArchiveCollection = defineRemoteResource({
         const [ids] = context.args
         const backupRepositoriesIds = toValue(ids)
 
-        return backupRepositoriesIds.includes(obj.backupRepository)
+        return obj.type === 'xo-vm-backup' && backupRepositoriesIds.includes(obj.backupRepository)
       },
     }),
   initialData: () => [] as FrontXoVmBackupArchive[],

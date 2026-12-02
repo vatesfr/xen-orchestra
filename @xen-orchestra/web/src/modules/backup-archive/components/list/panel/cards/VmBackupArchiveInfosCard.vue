@@ -1,6 +1,7 @@
 <template>
   <UiPanelCard>
     <UiPanelCardTitle
+      :id="backupArchive.id"
       size="medium"
       :label="vm?.name_label ?? backupArchive.vm.name_label"
       :to="vm !== undefined ? { name: '/vm/[id]/dashboard', params: { id: vm.id } } : undefined"
@@ -8,15 +9,6 @@
       :icon-tooltip="vm !== undefined ? getVmIconTooltip(vm) : undefined"
     />
     <VtsCardRowList>
-      <VtsCardRowKeyValue>
-        <template #key>{{ t('id') }}</template>
-        <template #value>
-          <div v-tooltip class="text-ellipsis">{{ backupArchive.id }}</div>
-        </template>
-        <template #addons>
-          <VtsCopyButton :value="backupArchive.id" />
-        </template>
-      </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>
         <template #key>{{ t('date') }}</template>
         <template #value>{{ formattedDate }}</template>
@@ -60,7 +52,7 @@
         </template>
       </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>
-        <template #key>{{ t('backup-repository') }}</template>
+        <template #key>{{ t('br') }}</template>
         <template #value>
           <UiLink
             v-if="br !== undefined"
@@ -122,7 +114,6 @@ import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiPanelCard from '@core/components/ui/panel-card/UiPanelCard.vue'
 import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
 import UiTagsList from '@core/components/ui/tag/UiTagsList.vue'
-import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { formatDateTime } from '@core/utils/time.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'

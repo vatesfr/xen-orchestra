@@ -64,7 +64,7 @@ describe('backup repository', () => {
     const br = createBr({ name: 'NFS repository' })
     brsById.set(br.id, br)
 
-    const brLink = findTableColumnCells(mountTable([createVmBackupArchive()]), t('backup-repository'))[0].getComponent(
+    const brLink = findTableColumnCells(mountTable([createVmBackupArchive()]), t('br'))[0].getComponent(
       UiLink
     )
 
@@ -73,7 +73,7 @@ describe('backup repository', () => {
   })
 
   it('shows the id, without link, for an unknown backup repository', () => {
-    const brCell = findTableColumnCells(mountTable([createVmBackupArchive()]), t('backup-repository'))[0]
+    const brCell = findTableColumnCells(mountTable([createVmBackupArchive()]), t('br'))[0]
 
     expect(brCell.text()).toBe('backup-repository-123')
     expect(brCell.find('a').exists()).toBe(false)

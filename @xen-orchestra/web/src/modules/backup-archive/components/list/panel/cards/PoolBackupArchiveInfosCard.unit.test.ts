@@ -1,0 +1,97 @@
+import PoolBackupArchiveInfosCard from '@/modules/backup-archive/components/list/panel/cards/PoolBackupArchiveInfosCard.vue'
+import type { FrontXoPoolBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-pool-backup-archive-collection.ts'
+import type { useXoBackupJobCollection } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
+import type {
+  FrontXoBackupRepository,
+  useXoBackupRepositoryCollection,
+} from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
+import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { createPoolBackupArchive } from '@/test/create-pool-backup-archive.ts'
+import { createPool } from '@/test/create-pool.ts'
+import { findPanelCardTitle } from '@/test/find-card-title.ts'
+import { findCardLabelledValues, findCardRowLabels } from '@/test/find-rendered-values.ts'
+import { createGlobalTestConfig } from '@/test/global-test-config.ts'
+import { t } from '@/test/i18n.ts'
+import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { mockModule } from '@/test/spy-on-module.ts'
+import UiLink from '@core/components/ui/link/UiLink.vue'
+import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
+import { formatDateTime } from '@core/utils/time.util.ts'
+import { mount } from '@vue/test-utils'
+import { computed, ref } from 'vue'
+
+const job = ref<{ id: string; name?: string }>()
+
+const br = ref<FrontXoBackupRepository>()
+
+mockXoCollections('pool')
+
+mockModule(import('@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'), () => ({
+  useXoBackupJobCollection: (() => ({
+    useGetBackupJobById: () => computed(() => job.value),
+  })) as unknown as typeof useXoBackupJobCollection,
+}))
+
+mockModule(import('@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'), () => ({
+  useXoBackupRepositoryCollection: (() => ({
+    useGetBackupRepositoryById: () => computed(() => br.value),
+  })) as unknown as typeof useXoBackupRepositoryCollection,
+}))
+
+beforeEach(() => {
+  xoCollectionsMock.reset()
+  job.value = undefined
+  br.value = undefined
+})
+
+function mountCard(backupArchive: FrontXoPoolBackupArchive = createPoolBackupArchive()) {
+  return mount(PoolBackupArchiveInfosCard, {
+    props: { backupArchive },
+    global: createGlobalTestConfig(),
+  })
+}
+
+describe('title', () => {
+  it('names the archive after the existing pool, links to its dashboard and shows the archive id', () => {
+    xoCollectionsMock.pools.value = [createPool({ id: 'pool-789' as FrontXoPool['id'], name_label: 'Current pool' })]
+
+    const wrapper = mountCard()
+
+    expect(findPanelCardTitle(wrapper)).toContain('Current pool')
+    expect(findPanelCardTitle(wrapper)).toContain('pool-backup-archive-123')
+    expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).attributes('href')).toBe(
+      '/pool/pool-789/dashboard'
+    )
+  })
+
+  it('uses the pool name kept in the archive, without link, for a pool no longer in XO', () => {
+    const wrapper = mountCard()
+
+    expect(findPanelCardTitle(wrapper)).toContain('Archived pool')
+    expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).exists()).toBe(false)
+  })
+})
+
+it('lists every row of the card, in order, without an id row', () => {
+  expect(findCardRowLabels(mountCard())).toEqual([
+    t('date'),
+    t('job'),
+    t('br'),
+    t('type'),
+    t('tags'),
+    t('immutable'),
+  ])
+})
+
+it('shows the information of the archive, with empty tags and immutability', () => {
+  const backupArchive = createPoolBackupArchive()
+
+  expect(findCardLabelledValues(mountCard(backupArchive))).toEqual({
+    [t('date')]: formatDateTime(backupArchive.timestamp),
+    [t('job')]: 'Archived job',
+    [t('br')]: 'backup-repository-123',
+    [t('type')]: t('backup:pool-metadata'),
+    [t('tags')]: '',
+    [t('immutable')]: '',
+  })
+})
