@@ -74,6 +74,7 @@ export class Privilege<T extends SupportedResource> {
     }
 
     // `*` is a term not bound to a property (e.g. `foo`), it may match any field, including missing ones
+    // The `*` check is there to handle the case where a `*` field would exist
     if (
       knownFields !== undefined &&
       this.#selectorFields.some(field => field === '*' || !(field in object || knownFields.includes(field)))
