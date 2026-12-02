@@ -1,5 +1,9 @@
 # ChangeLog
 
+## **next**
+
+- [VM/VDIs] Add VDI actions: create a new VDI, attach an existing VDI, connect/disconnect, migrate to another SR, export, detach and delete (PR [#10967](https://github.com/vatesfr/xen-orchestra/pull/10967))
+
 ## **0.28.1** (2026/12/04)
 
 - [VM/Network] Add possibility to delete a VIF (PR [#10726](https://github.com/vatesfr/xen-orchestra/pull/10726))

@@ -2,6 +2,9 @@
   <div class="vdis-table">
     <UiTitle>
       {{ t('vdis') }}
+      <template #action>
+        <slot name="title-actions" />
+      </template>
     </UiTitle>
     <UiQuerySearchBar v-bind="searchBindings" />
     <div class="container">
@@ -22,9 +25,15 @@
 </template>
 
 <script lang="ts" setup>
-import type { XenApiVbd, XenApiVdi } from '@/libs/xen-api/xen-api.types.ts'
+import type { XenApiVbd, XenApiVdi, XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
+import { useVbdConnection } from '@/modules/vbd/composables/use-vbd-connection.composable.ts'
+import { useVbdDetach } from '@/modules/vbd/composables/use-vbd-detach.composable.ts'
+import { useVdiDelete } from '@/modules/vdi/composables/use-vdi-delete.composable.ts'
+import { useVdiExport } from '@/modules/vdi/composables/use-vdi-export.composable.ts'
+import { useVdiMigrate } from '@/modules/vdi/composables/use-vdi-migrate.composable.ts'
 import { getVdiFormat, getVdiIcon } from '@/modules/vdi/utils/vdi.util.ts'
 import { useVdiStore } from '@/stores/xen-api/vdi.store.ts'
+import type { ActionItem } from '@core/tables/column-definitions/action-column.ts'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
 import UiQuerySearchBar from '@core/components/ui/query-search-bar/UiQuerySearchBar.vue'
@@ -37,11 +46,15 @@ import { useVdiColumns } from '@core/tables/column-sets/vdi-columns.ts'
 import { formatSizeRaw } from '@core/utils/size.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-const { vdis, vbds, busy, error } = defineProps<{
+const { vdis, vbds, vm, busy, error } = defineProps<{
   vdis: XenApiVdi[]
   vbds: XenApiVbd[]
+  vm: XenApiVm
   busy?: boolean
   error?: boolean
+}>()
+defineSlots<{
+  'title-actions'(): any
 }>()
 const { t } = useI18n()
 const { getChainPhysicalUsage } = useVdiStore().subscribe()
@@ -55,12 +68,25 @@ const state = useTableState({
 })
 const { pageRecords: paginatedVdis, paginationBindings } = usePagination('vdis', filteredVdis)
 const { HeadCells, BodyCells } = useVdiColumns({
-  exclude: ['actions'],
+  exclude: ['selectItem'],
   body: (vdi: XenApiVdi) => {
     const vdiVbds = computed(() => vbds.filter(vbd => vbd.VDI === vdi.$ref))
     const usedSpace = computed(() => formatSizeRaw(getChainPhysicalUsage(vdi), 2))
     const size = computed(() => formatSizeRaw(vdi.virtual_size, 2))
     const format = computed(() => getVdiFormat(vdi.sm_config['image-format']))
+
+    // `vbds` only contains this VM's VBDs, so the VDI has at most one here
+    const vbdList = () => vdiVbds.value.slice(0, 1)
+
+    const { connectionAction } = useVbdConnection({ vbds: vbdList, vm: () => vm })
+    const { migrateVdi, canMigrateVdi, isMigratingVdi, migrateVdiErrorMessage } = useVdiMigrate(
+      () => vdi,
+      () => vm
+    )
+    const { exportVdi } = useVdiExport(() => vdi)
+    const { detachVbds, canDetachVbds, isDetachingVbds, detachVbdsErrorMessage } = useVbdDetach(vbdList)
+    const { deleteVdis, canDeleteVdis, isDeletingVdis, deleteVdisErrorMessage } = useVdiDelete(() => [vdi])
+
     return {
       vdi: r =>
         r({
@@ -71,7 +97,43 @@ const { HeadCells, BodyCells } = useVdiColumns({
       usedSpace: r => r(usedSpace.value.value, usedSpace.value.prefix),
       size: r => r(size.value.value, size.value.prefix),
       format: r => r(format.value),
-      selectItem: r => r(() => (selectedVdiId.value = vdi.uuid)),
+      actions: r =>
+        r({
+          onClick: () => (selectedVdiId.value = vdi.uuid),
+          actions: [
+            connectionAction.value,
+            {
+              label: t('action:migrate-vdi-on-sr'),
+              icon: 'action:migrate',
+              onClick: () => migrateVdi(),
+              disabled: !canMigrateVdi.value,
+              busy: isMigratingVdi.value,
+              hint: canMigrateVdi.value ? undefined : migrateVdiErrorMessage.value,
+            },
+            {
+              label: t('action:import-export'),
+              icon: 'action:import-export',
+              children: [{ label: t('action:export-content'), icon: 'action:download', onClick: () => exportVdi() }],
+            },
+            {
+              label: t('action:detach'),
+              icon: 'action:detach',
+              onClick: () => detachVbds(),
+              disabled: !canDetachVbds.value,
+              busy: isDetachingVbds.value,
+              hint: canDetachVbds.value ? undefined : detachVbdsErrorMessage.value,
+            },
+            {
+              label: t('action:delete'),
+              icon: 'action:delete',
+              onClick: () => deleteVdis(),
+              disabled: !canDeleteVdis.value,
+              busy: isDeletingVdis.value,
+              hint: canDeleteVdis.value ? undefined : deleteVdisErrorMessage.value,
+              accent: 'danger',
+            },
+          ] satisfies ActionItem[],
+        }),
     }
   },
 })

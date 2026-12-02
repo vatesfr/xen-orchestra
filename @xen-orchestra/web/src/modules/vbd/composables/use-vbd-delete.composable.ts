@@ -20,7 +20,7 @@ export function useVbdDelete(options: { vbds: MaybeRefOrGetter<FrontXoVbd[]>; vm
   } = useXoVbdDeleteJob(vbds, vm)
 
   const { open } = useOverlay({
-    component: () => import('@/modules/vbd/components/modal/VbdDeleteModal.vue'),
+    component: () => import('@core/components/vbd-detach-modal/VtsVbdDetachModal.vue'),
     events: {
       onConfirm: () => {
         const deletedVdiId = selectedVdiId.value

@@ -94,6 +94,10 @@ export function createVbdOperations(xenApi: XenApi) {
     insert: (vbdRefs: VbdRefs, vdiRef: VdiRef) =>
       Promise.all(toArray(vbdRefs).map(vbdRef => xenApi.call('VBD.insert', [vbdRef, vdiRef]))),
 
+    plug: (vbdRefs: VbdRefs) => Promise.all(toArray(vbdRefs).map(vbdRef => xenApi.call('VBD.plug', [vbdRef]))),
+
+    unplug: (vbdRefs: VbdRefs) => Promise.all(toArray(vbdRefs).map(vbdRef => xenApi.call('VBD.unplug', [vbdRef]))),
+
     setBootable: (vbdRefs: VbdRefs, bootable: boolean) =>
       Promise.all(toArray(vbdRefs).map(vbdRef => xenApi.call('VBD.set_bootable', [vbdRef, bootable]))),
   }
