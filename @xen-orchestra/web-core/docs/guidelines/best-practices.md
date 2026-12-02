@@ -460,12 +460,14 @@ const vdiRoute = computed<RouteLocationAsRelative | undefined>(() => {
 
 ## Disabled form fields MUST explain why they are disabled
 
-When a form field is disabled, it MUST receive a `disabledReason` (prop or slot). The reason is displayed with a lock icon under the field messages.
+When a form field is disabled by a business rule (it depends on another field, an incompatibility, permissions, the state of a resource…), it MUST receive a `disabledReason` (prop or slot). The reason is displayed with a lock icon under the field messages.
 
-This applies to every component that supports it: `VtsInputWrapper` (and the fields it wraps: `UiInput`, `VtsSelect`, `VtsNumberInput`, `VtsTagsInput`, `VtsTagSelect`, `UiQuerySearchBar`, `UiFileUploader`), `UiTextarea`, `UiCheckbox`, `UiRichCheckbox`, `UiRichRadioButton` and the checkbox / radio button groups.
+Rule of thumb: if the user can act to unlock the field, or needs to understand why they can't, give a reason. If the field unlocks by itself (while data is loading or a form is being submitted), don't: the feedback belongs to the component that started the action.
 
-- When a whole group is disabled, disable the group and give the reason to the group, not to each option.
-- Fields that are only disabled while data is loading or a form is being submitted don't need a reason.
+This applies to every component that supports it: `VtsInputWrapper` (and the fields it wraps: `UiInput`, `VtsSelect`, `VtsNumberInput`, `VtsTagsInput`, `VtsTagSelect`, `UiQuerySearchBar`, `UiFileUploader`), `UiTextarea`, `UiCheckbox`, `UiRadioButton`, `UiRichCheckbox`, `UiRichRadioButton` and the checkbox / radio button groups.
+
+- When a whole group is disabled, disable the group and give the reason to the group: it is displayed once under the group, not under each option.
+- When only some options are disabled, disable them one by one and give each its own reason, displayed under the option.
 
 ❌ Bad
 
