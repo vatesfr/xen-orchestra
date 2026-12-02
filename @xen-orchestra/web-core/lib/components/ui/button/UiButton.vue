@@ -1,6 +1,12 @@
-<!-- v7 -->
+<!-- v9 -->
 <template>
-  <button :class="classNames" :disabled="busy || isDisabled || lockIcon" class="ui-button" type="button">
+  <button
+    v-restricted="restricted"
+    :class="classNames"
+    :disabled="busy || isDisabled || lockIcon"
+    class="ui-button"
+    type="button"
+  >
     <VtsIcon :name="leftIcon" class="icon" size="current" />
     <slot />
     <VtsIcon :name="rightIcon" class="icon" size="current" />
@@ -13,6 +19,7 @@
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import UiLoader from '@core/components/ui/loader/UiLoader.vue'
 import { useDisabled } from '@core/composables/disabled.composable.ts'
+import { vRestricted } from '@core/directives/restricted.directive.ts'
 import type { IconName } from '@core/icons'
 import { toVariants } from '@core/utils/to-variants.util.ts'
 import { computed } from 'vue'
@@ -27,12 +34,13 @@ export type ButtonProps = {
   size: ButtonSize
   busy?: boolean
   disabled?: boolean
+  restricted?: boolean
   lockIcon?: boolean
   leftIcon?: IconName
   rightIcon?: IconName
 }
 
-const { accent, variant, size, disabled, busy, lockIcon } = defineProps<ButtonProps>()
+const { accent, variant, size, disabled, restricted, busy, lockIcon } = defineProps<ButtonProps>()
 
 defineSlots<{
   default(): any
@@ -54,7 +62,7 @@ const classNames = computed(() => [
     size,
     busy,
     lock: lockIcon,
-    disabled: isDisabled.value,
+    disabled: isDisabled.value || restricted,
   }),
 ])
 </script>
