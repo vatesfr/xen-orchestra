@@ -1,6 +1,5 @@
 import BackupJobFormCalendarCards from '@/modules/backup-job/components/form/inputs/BackupJobFormCalendarCards.vue'
 import BackupJobFormNumberInput from '@/modules/backup-job/components/form/inputs/BackupJobFormNumberInput.vue'
-import BackupJobFormRadio from '@/modules/backup-job/components/form/inputs/BackupJobFormRadio.vue'
 import BackupJobFormSnapshotRetention from '@/modules/backup-job/components/form/inputs/BackupJobFormSnapshotRetention.vue'
 import BackupJobTransferStep from '@/modules/backup-job/components/form/steps/BackupJobTransferStep.vue'
 import {
@@ -8,6 +7,7 @@ import {
   useBackupJobTransferForm,
 } from '@/modules/backup-job/form/use-backup-job-transfer-form.ts'
 import type { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { findAllGenericComponents } from '@/test/find-generic-components.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
@@ -110,8 +110,7 @@ it('offers the snapshot mode, its synchronisation and its retention', () => {
 it('disables the snapshot settings of an offline backup', () => {
   const wrapper = mountTransferStep({ offlineBackup: true })
 
-  const disabledRadioLabels = wrapper
-    .findAllComponents(BackupJobFormRadio)
+  const disabledRadioLabels = findAllGenericComponents(wrapper, 'BackupJobFormRadio')
     .filter(radio => radio.props('disabled'))
     .map(radio => radio.props('label'))
 
