@@ -107,7 +107,7 @@
   "action:force-shutdown": "Tving nedlukning",
   "action:forget": "Glem",
   "action:forget-host": "Glem host",
-  "action:forget-n-brs": "@:action:forget 1 BR | @:action:forget {n} BRs",
+  "action:forget-n-brs": "@:action:glem 1 BR | @:action:glem {n} BRs",
   "action:forget-n-pifs": "Glem 1 PIF | Glem {n} PIFs",
   "action:go-back": "Gå tilbage",
   "action:group": "Gruppe",
