@@ -457,3 +457,33 @@ const vdiRoute = computed<RouteLocationAsRelative | undefined>(() => {
   </UiLink>
 </template>
 ```
+
+## Disabled form fields MUST explain why they are disabled
+
+When a form field is disabled, it MUST receive a `disabledReason` (prop or slot). The reason is displayed with a lock icon under the field messages.
+
+This applies to every component that supports it: `VtsInputWrapper` (and the fields it wraps: `UiInput`, `VtsSelect`, `VtsNumberInput`, `VtsTagsInput`, `VtsTagSelect`, `UiQuerySearchBar`, `UiFileUploader`), `UiTextarea`, `UiCheckbox`, `UiRichCheckbox`, `UiRichRadioButton` and the checkbox / radio button groups.
+
+- When a whole group is disabled, disable the group and give the reason to the group, not to each option.
+- Fields that are only disabled while data is loading or a form is being submitted don't need a reason.
+
+❌ Bad
+
+```vue
+<UiCheckbox v-model="offlineBackup" accent="brand" :disabled="isMirror">
+  {{ t('offline-backup') }}
+</UiCheckbox>
+```
+
+✅ Good
+
+```vue
+<UiCheckbox
+  v-model="offlineBackup"
+  accent="brand"
+  :disabled="isMirror"
+  :disabled-reason="t('offline-backup-unavailable-for-mirror')"
+>
+  {{ t('offline-backup') }}
+</UiCheckbox>
+```
