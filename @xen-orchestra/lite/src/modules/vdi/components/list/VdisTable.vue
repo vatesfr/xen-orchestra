@@ -27,8 +27,7 @@ import {
   type VdiFilterableData,
   useVdiQueryBuilder,
 } from '@/modules/vdi/composables/use-vdi-query-builder.composable.ts'
-import { getVdiIcon } from '@/modules/vdi/utils/vdi.util.ts'
-import { useVdiStore } from '@/stores/xen-api/vdi.store.ts'
+import { getVdiIconFromStatus } from '@/modules/vdi/utils/vdi.util.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
@@ -49,7 +48,6 @@ const { vdis, vbds, busy, error } = defineProps<{
 }>()
 
 const { t } = useI18n()
-const { getChainPhysicalUsage } = useVdiStore().subscribe()
 
 const selectedVdiId = useRouteQuery('id')
 
@@ -67,15 +65,14 @@ const { pageRecords: paginatedVdis, paginationBindings } = usePagination('vdis',
 const { HeadCells, BodyCells } = useVdiColumns({
   exclude: ['actions'],
   body: (vdi: VdiFilterableData) => {
-    const vdiVbds = computed(() => vbds.filter(vbd => vbd.VDI === vdi.$ref))
-    const usedSpace = computed(() => formatSizeRaw(getChainPhysicalUsage(vdi), 2))
+    const usedSpace = computed(() => formatSizeRaw(vdi.chain_physical_usage, 2))
     const size = computed(() => formatSizeRaw(vdi.virtual_size, 2))
 
     return {
       vdi: r =>
         r({
           label: vdi.name_label,
-          icon: getVdiIcon(vdiVbds.value),
+          icon: getVdiIconFromStatus(vdi.status),
         }),
       description: r => r(vdi.name_description),
       usedSpace: r => r(usedSpace.value.value, usedSpace.value.prefix),

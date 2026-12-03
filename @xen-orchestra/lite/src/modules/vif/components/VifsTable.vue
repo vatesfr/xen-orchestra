@@ -24,18 +24,18 @@
 
 <script setup lang="ts">
 import type { XenApiVif, XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
-import type { XenApiVif, XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
+import { getPoolNetworkRoute } from '@/modules/network/utils/network.util.ts'
 import { useVifConnection } from '@/modules/vif/composables/use-vif-connection.composable.ts'
 import { useVifDelete } from '@/modules/vif/composables/use-vif-delete.composable.ts'
 import { useVifEdit } from '@/modules/vif/composables/use-vif-edit.composable.ts'
-import { useVifUtils } from '@/modules/vif/composables/vif-utils.composable.ts'
-import { getVifRoute } from '@/modules/vif/utils/vif.util.ts'
-import { useNetworkStore } from '@/stores/xen-api/network.store.ts'
-import { usePoolStore } from '@/stores/xen-api/pool.store.ts'
 import {
   type VifFilterableData,
   useVifQueryBuilder,
 } from '@/modules/vif/composables/use-vif-query-builder.composable.ts'
+import { useVifUtils } from '@/modules/vif/composables/vif-utils.composable.ts'
+import { getVifRoute } from '@/modules/vif/utils/vif.util.ts'
+import { useNetworkStore } from '@/stores/xen-api/network.store.ts'
+import { usePoolStore } from '@/stores/xen-api/pool.store.ts'
 import { useVifStore } from '@/stores/xen-api/vif.store.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
@@ -50,10 +50,8 @@ import { type ActionItem } from '@core/tables/column-definitions/action-column.t
 import { useVifNetworkColumns } from '@core/tables/column-sets/vif-network-columns.ts'
 import { renderBodyCell } from '@core/tables/helpers/render-body-cell.ts'
 import { CONNECTION_ACTION, CONNECTION_STATUS } from '@core/types/connection.ts'
-import { getUniqueIpAddressesForDevice } from '@core/utils/ip-address.utils.ts'
-import { useVifColumns } from '@core/tables/column-sets/vif-columns.ts'
-import { CONNECTION_ACTION } from '@core/types/connection.ts'
 import { logicNot } from '@vueuse/math'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { vifs: rawVifs, vm } = defineProps<{
@@ -66,7 +64,6 @@ defineSlots<{
 }>()
 
 const { getByOpaqueRef: getNetworkByOpaqueRef } = useNetworkStore().subscribe()
-const { getByOpaqueRef: getGuestMetricsByOpaqueRef } = useVmGuestMetricsStore().subscribe()
 const { isReady, hasError } = useVifStore().subscribe()
 const { pool } = usePoolStore().subscribe()
 
@@ -76,13 +73,7 @@ const { goToVifEdit } = useVifEdit()
 
 const selectedVifId = useRouteQuery('id')
 
-const getNetworkName = (vif: XenApiVif) => getNetworkByOpaqueRef(vif.network)?.name_label ?? ''
-
-const { items: filteredVifs, searchBindings } = useSearchFilter(
-  () => rawVifs,
-  vif => [...Object.values(vif), getNetworkName(vif)]
-)
-const { items: filteredVifs, filter, schema } = useVifQueryBuilder('vif', () => vifs, { vm: () => vm })
+const { items: filteredVifs, filter, schema } = useVifQueryBuilder('vif', () => rawVifs, { vm: () => vm })
 
 const state = useTableState({
   busy: logicNot(isReady),
@@ -91,18 +82,10 @@ const state = useTableState({
     rawVifs.length === 0 ? t('no-vif-detected') : filteredVifs.value.length === 0 ? { type: 'no-result' } : false,
 })
 
-const getIpAddresses = (vif: XenApiVif) => {
-  const networks = getGuestMetricsByOpaqueRef(vm.guest_metrics)?.networks
-
-  return getUniqueIpAddressesForDevice(networks, vif.device)
-}
-
 const { pageRecords: paginatedVifs, paginationBindings } = usePagination('vifs', filteredVifs)
 
 const { HeadCells, BodyCells } = useVifNetworkColumns({
-  body: (vif: XenApiVif) => {
-    const ipAddresses = computed(() => getIpAddresses(vif))
-
+  body: (vif: VifFilterableData) => {
     const network = computed(() => getNetworkByOpaqueRef(vif.network))
 
     const poolNetworkRoute = computed(() =>
@@ -111,8 +94,6 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
 
     const { lockingModeLabel } = useVifUtils(() => vif)
 
-const { HeadCells, BodyCells } = useVifColumns({
-  body: (vif: VifFilterableData) => {
     const {
       connectVifs,
       disconnectVifs,
@@ -167,12 +148,8 @@ const { HeadCells, BodyCells } = useVifColumns({
               icon: icon('object:network'),
             })
           : renderBodyCell(),
-      device: r => r(t('vif-device', { device: vif.device })),
-      status: r => r(vif.currently_attached ? CONNECTION_STATUS.CONNECTED : CONNECTION_STATUS.DISCONNECTED),
-      ipsAddresses: r => r(ipAddresses.value),
-      network: r => r({ label: vif.network_name }),
       device: r => r(vif.device_label),
-      status: r => r(vif.currently_attached ? 'connected' : 'disconnected'),
+      status: r => r(vif.currently_attached ? CONNECTION_STATUS.CONNECTED : CONNECTION_STATUS.DISCONNECTED),
       ipsAddresses: r => r(vif.ip_addresses),
       macAddresses: r => r(vif.MAC),
       mtu: r => r(vif.MTU),

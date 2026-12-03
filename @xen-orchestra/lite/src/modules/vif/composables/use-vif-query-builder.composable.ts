@@ -1,5 +1,6 @@
 import type { XenApiVif, XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
 import { isTxChecksummingEnabled } from '@/modules/vif/utils/vif-tx-checksumming.util.ts'
+import { getVifRateLimit } from '@/modules/vif/utils/vif.util.ts'
 import { useNetworkStore } from '@/stores/xen-api/network.store.ts'
 import { useVmGuestMetricsStore } from '@/stores/xen-api/vm-guest-metrics.store.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
@@ -39,7 +40,7 @@ export function useVifQueryBuilder(
 
   const filterableVifs = computed(() =>
     vifs.value.map(vif => {
-      const { kbps } = vif.qos_algorithm_params
+      const kbps = getVifRateLimit(vif)
 
       return {
         ...vif,
@@ -47,7 +48,7 @@ export function useVifQueryBuilder(
         ip_addresses: getUniqueIpAddressesForDevice(guestNetworks.value, vif.device),
         device_label: t('vif-device', { device: vif.device }),
         allowed_ips: [...vif.ipv4_allowed, ...vif.ipv6_allowed],
-        rate_limit: vif.qos_algorithm_type === 'ratelimit' && kbps !== undefined ? Number(kbps) : undefined,
+        rate_limit: kbps !== undefined ? Number(kbps) : undefined,
         tx_checksumming: isTxChecksummingEnabled(vif),
       } satisfies VifFilterableData
     })

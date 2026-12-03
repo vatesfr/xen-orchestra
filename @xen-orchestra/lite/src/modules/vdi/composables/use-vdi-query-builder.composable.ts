@@ -21,6 +21,7 @@ type VdiStatus = ReturnType<typeof getConnectionStatus>
 
 export type VdiFilterableData = XenApiVdi & {
   format: string
+  chain_physical_usage: number
   used_space: number
   status: VdiStatus
   device: string | undefined
@@ -49,11 +50,13 @@ export function useVdiQueryBuilder(
     vdis.value.map(vdi => {
       const vdiVbds = vbds.value.filter(vbd => vbd.VDI === vdi.$ref)
       const vbd = vdiVbds[0]
+      const chainPhysicalUsage = getChainPhysicalUsage(vdi)
 
       return {
         ...vdi,
         format: getVdiFormat(vdi.sm_config['image-format']),
-        used_space: vdi.virtual_size === 0 ? 0 : percent(getChainPhysicalUsage(vdi), vdi.virtual_size, 0),
+        chain_physical_usage: chainPhysicalUsage,
+        used_space: vdi.virtual_size === 0 ? 0 : percent(chainPhysicalUsage, vdi.virtual_size, 0),
         status: getConnectionStatus(vdiVbds.map(vdiVbd => vdiVbd.currently_attached)),
         device: vbd?.device,
         sr_name: getSrByOpaqueRef(vdi.SR)?.name_label ?? '',
