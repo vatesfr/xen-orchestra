@@ -24,6 +24,7 @@ import type {
   XoBackupDiskPartition,
   XoBackupRepository,
   XoHost,
+  XoSr,
   XoVmBackupArchive,
 } from '@vates/types'
 
@@ -31,6 +32,7 @@ import {
   asynchronousActionResp,
   badRequestResp,
   createdResp,
+  featureUnauthorized,
   forbiddenOperationResp,
   invalidParameters,
   noContentResp,
@@ -52,7 +54,7 @@ import {
 import { taskLocation } from '../open-api/oa-examples/task.oa-example.mjs'
 import { SendObjects } from '../helpers/helper.type.mjs'
 import { BackupArchiveService } from './backup-archive.service.mjs'
-import type { MountLiveDiskBody } from './backup-archive.type.mjs'
+import type { HealthCheckBody, MountLiveDiskBody } from './backup-archive.type.mjs'
 import { acl, autoBindService } from '../middlewares/acl.middleware.mjs'
 
 // MIME type of the archive streamed by the file-download routes, by requested format.
@@ -466,5 +468,61 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
       isFile: !name.endsWith('/'),
       size: info?.size,
     }))
+  }
+
+  /**
+   * Required privileges:
+   * - resource: backup-archive, action: healthcheck
+   * - resource: backup-archive, action: read
+   * - resource: sr, action: import:vm (on `srId`)
+   *
+   * Runs a health check on this archive: the VM is restored on the given SR, started, and the check
+   * waits for it to report its guest tools (and the result of its health check script, if the VM has
+   * the `xo-backup-health-check-xenstore` tag). The restored VM is destroyed afterwards.
+   *
+   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc/xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
+   * @example body {
+   *  "srId": "c4284e12-37c9-7967-b9e8-83ef229c3e03"
+   * }
+   */
+  @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/health_check')
+  @Middlewares([
+    json(),
+    // the archive is restored as a VM on the SR for the duration of the check
+    acl([
+      {
+        resource: 'backup-archive',
+        actions: ['healthcheck', 'read'],
+        objectId: 'params.id',
+        getObject: autoBindService(BackupArchiveService, 'getBackupArchive'),
+      },
+      { resource: 'sr', action: 'import:vm', objectId: 'body.srId' },
+    ]),
+  ])
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(noContentResp.status, noContentResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(featureUnauthorized.status, featureUnauthorized.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(invalidParameters.status, invalidParameters.description)
+  healthCheckBackupArchive(
+    @Path() id: string,
+    @Body() body: HealthCheckBody,
+    @Query() sync?: boolean
+  ): CreateActionReturnType<void> {
+    const archiveId = id as XoVmBackupArchive['id']
+
+    const action = async () => {
+      await this.restApi.xoApp.checkFeatureAuthorization('BACKUP.HEALTHCHECK')
+      await this.restApi.xoApp.checkVmBackupNg(archiveId, body.srId as XoSr['id'])
+    }
+
+    return this.createAction<void>(action, {
+      sync,
+      statusCode: noContentResp.status,
+      taskProperties: { name: 'health check backup archive', objectId: archiveId, params: body },
+    })
   }
 }
