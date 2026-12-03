@@ -10,16 +10,25 @@ const { describe, it } = test
 const NETWORK_ID = '9fe12ca3-d75d-cfb0-492e-cfd2bc6c568f'
 
 // Fake XAPI: getObject returns a network whose methods record their calls, so that the tests
-// assert what reaches XAPI and nothing else
-function makeFakeXapi() {
+// assert what reaches XAPI and nothing else. fail(name, args) returns the error a call throws, if any
+function makeFakeXapi(fail = () => undefined) {
   const calls = []
   const record =
     name =>
     async (...args) => {
       calls.push([name, ...args])
+      const error = fail(name, args)
+      if (error !== undefined) {
+        throw error
+      }
     }
   const network = {
     MTU: 1500,
+    name_label: 'old label',
+    name_description: 'old description',
+    other_config: {},
+    default_locking_mode: 'unlocked',
+    purpose: [],
     update_other_config: record('update_other_config'),
     set_default_locking_mode: record('set_default_locking_mode'),
     $setMtu: record('$setMtu'),
@@ -78,7 +87,7 @@ describe('editNetwork', () => {
     assert.deepEqual(xapi.calls, [['remove_purpose', 'nbd']])
   })
 
-  it('applies every other field to its XAPI call', async () => {
+  it('applies every other field to its XAPI call, in order, MTU last', async () => {
     const xapi = makeFakeXapi()
 
     await edit(xapi, {
@@ -89,16 +98,13 @@ describe('editNetwork', () => {
       name_description: 'b',
     })
 
-    assert.deepEqual(
-      xapi.calls.sort(),
-      [
-        ['$setMtu', 9000],
-        ['set_default_locking_mode', 'disabled'],
-        ['set_name_description', 'b'],
-        ['set_name_label', 'a'],
-        ['update_other_config', 'automatic', null],
-      ].sort()
-    )
+    assert.deepEqual(xapi.calls, [
+      ['update_other_config', 'automatic', null],
+      ['set_default_locking_mode', 'disabled'],
+      ['set_name_description', 'b'],
+      ['set_name_label', 'a'],
+      ['$setMtu', 9000],
+    ])
   })
 
   it('does not replug PIFs and VIFs when the MTU is unchanged', async () => {
@@ -115,5 +121,45 @@ describe('editNetwork', () => {
     await edit(xapi, {})
 
     assert.deepEqual(xapi.calls, [])
+  })
+
+  it('restores the fields already applied, in reverse order, when a later write fails', async () => {
+    const boom = new Error('boom')
+    // $setMtu fails after set_MTU, so the MTU itself has changed and must be restored too
+    const xapi = makeFakeXapi((name, args) => (name === '$setMtu' && args[0] === 9000 ? boom : undefined))
+
+    await assert.rejects(edit(xapi, { name_description: 'b', name_label: 'a', MTU: 9000 }), error => error === boom)
+
+    assert.deepEqual(xapi.calls, [
+      ['set_name_description', 'b'],
+      ['set_name_label', 'a'],
+      ['$setMtu', 9000],
+      ['$setMtu', 1500],
+      ['set_name_label', 'old label'],
+      ['set_name_description', 'old description'],
+    ])
+  })
+
+  it('still rethrows the original error when a rollback itself fails', async () => {
+    const boom = new Error('boom')
+    const rollbackBoom = new Error('rollback boom')
+    const xapi = makeFakeXapi((name, args) => {
+      if (name === '$setMtu' && args[0] === 9000) {
+        return boom
+      }
+      if (name === 'set_name_label' && args[0] === 'old label') {
+        return rollbackBoom
+      }
+      return undefined
+    })
+
+    await assert.rejects(edit(xapi, { name_label: 'a', MTU: 9000 }), error => error === boom)
+
+    assert.deepEqual(xapi.calls, [
+      ['set_name_label', 'a'],
+      ['$setMtu', 9000],
+      ['$setMtu', 1500],
+      ['set_name_label', 'old label'],
+    ])
   })
 })
