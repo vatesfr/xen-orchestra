@@ -85,6 +85,7 @@
 <script setup lang="ts">
 import PifRow from '@/components/pif/PifRow.vue'
 import type { XenApiNetwork } from '@/libs/xen-api/xen-api.types.ts'
+import { useNetworkUtils } from '@/modules/network/composables/network-utils.composable.ts'
 import { useNetworkDelete } from '@/modules/network/composables/use-network-delete.composable.ts'
 import { usePifStore } from '@/stores/xen-api/pif.store.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
@@ -108,6 +109,7 @@ const emit = defineEmits<{
 }>()
 
 const { getPifsByNetworkRef } = usePifStore().subscribe()
+const { getNetworkVlan } = useNetworkUtils()
 
 const { t } = useI18n()
 
@@ -115,13 +117,7 @@ const { deleteNetworks, isDeletingNetworks } = useNetworkDelete(() => (network !
 
 const pifs = computed(() => (network !== undefined ? getPifsByNetworkRef(network.$ref) : []))
 
-const networkVlan = computed(() => {
-  if (pifs.value.length === 0) {
-    return
-  }
-
-  return pifs.value[0].VLAN !== -1 ? pifs.value[0].VLAN.toString() : t('none')
-})
+const networkVlan = computed(() => (network !== undefined ? getNetworkVlan(network) : undefined))
 
 const networkNbd = computed(() => (network?.purpose[0] ? t('on') : t('off')))
 
