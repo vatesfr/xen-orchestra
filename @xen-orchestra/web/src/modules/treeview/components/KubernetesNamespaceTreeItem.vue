@@ -1,7 +1,7 @@
 <template>
   <VtsTreeItem :expanded="!branch.isCollapsed" :node-id="branch.id" :has-children="branch.hasChildren">
     <UiTreeItemLabel
-      icon="object:namespace"
+      icon="object:kubernetes-namespace"
       :route="getKubernetesNamespaceRoute(branch.data.id)"
       @toggle="branch.toggleCollapse()"
     >

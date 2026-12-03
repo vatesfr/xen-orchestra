@@ -1,5 +1,5 @@
 <template>
-  <UiHeadBar icon="object:cluster">
+  <UiHeadBar icon="object:kubernetes-cluster">
     {{ cluster.name }}
     <template #actions>
       <ClusterUpgradeButton :cluster />

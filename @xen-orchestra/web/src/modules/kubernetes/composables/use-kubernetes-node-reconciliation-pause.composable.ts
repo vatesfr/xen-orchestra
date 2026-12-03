@@ -1,7 +1,6 @@
 import { useXoKubernetesNodeReconciliationPauseJob } from '@/modules/kubernetes/jobs/xo-kubernetes-node-reconciliation-pause.job.ts'
 import type { XoKubernetesNode } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
-import { useActionModal } from '@core/composables/modals/use-action-modal.ts'
-import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
+import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import type { MaybeRefOrGetter } from 'vue'
 
@@ -14,28 +13,17 @@ export function useKubernetesNodeReconciliationPause(rawNode: MaybeRefOrGetter<X
     isRunning: isPausingReconciliation,
   } = useXoKubernetesNodeReconciliationPauseJob(node)
 
-  const { open } = useActionModal()
+  const { open } = useOverlay({
+    component: () => import('@/modules/kubernetes/components/modal/KubernetesReconciliationPauseModal.vue'),
+    events: {
+      onConfirm: () => run({ detached: true }),
+      onCancel: true,
+    },
+  })
 
   function pauseReconciliation() {
     return open({
-      props: {
-        accent: 'warning',
-        action: 'pause-reconciliation',
-        object: 'kubernetes-node',
-        nodeName: node.value.name,
-        icon: 'status:warning-picto',
-      },
-      events: {
-        onConfirm: async () => {
-          try {
-            await run()
-          } catch (error) {
-            console.error(`Failed to pause reconciliation of node ${node.value.name}:`, error)
-
-            return KEEP_OVERLAY_OPEN
-          }
-        },
-      },
+      props: { object: 'node', name: node.value.name },
     })
   }
 

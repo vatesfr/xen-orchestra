@@ -1,5 +1,5 @@
 <template>
-  <UiHeadBar icon="object:namespace">
+  <UiHeadBar icon="object:kubernetes-namespace">
     {{ name }}
   </UiHeadBar>
 </template>

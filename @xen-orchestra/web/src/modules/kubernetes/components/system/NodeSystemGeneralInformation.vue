@@ -9,7 +9,7 @@
       <VtsTabularKeyValueRow :label="t('role')" :value="roleLabel" />
       <VtsTabularKeyValueRow :label="t('cluster')">
         <template #value>
-          <UiLink size="medium" :to="clusterRoute" icon="object:cluster">
+          <UiLink size="medium" :to="clusterRoute" icon="object:kubernetes-cluster">
             {{ clusterLabel }}
           </UiLink>
         </template>

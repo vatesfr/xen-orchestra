@@ -3,7 +3,7 @@
     <UiTreeItemLabel :route="getKubernetesNodeRoute(leaf.data.id)" no-indent>
       {{ leaf.data.name }}
       <template #icon>
-        <VtsObjectIcon v-tooltip="iconStateTooltip" :state="iconState" type="node" size="medium" />
+        <VtsObjectIcon v-tooltip="iconStateTooltip" :state="iconState" type="kubernetes-node" size="medium" />
       </template>
       <template #addons>
         <UiLoader
@@ -69,7 +69,7 @@ const { isChangingState, currentOperation } = useXoKubernetesNodeCluster(() => l
 
 const iconState = computed(() => nodeIconState(leaf.data))
 
-const iconStateTooltip = useMapper<ObjectState<'node'> | 'none', string | false>(
+const iconStateTooltip = useMapper<ObjectState<'kubernetes-node'> | 'none', string | false>(
   () => iconState.value,
   {
     cordoned: t('cordoned'),

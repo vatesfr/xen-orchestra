@@ -1,6 +1,12 @@
 <template>
   <UiPanelCard class="cluster-info-card">
-    <UiPanelCardTitle :id="cluster.id" size="medium" :label="cluster.name" :to="clusterRoute" icon="object:cluster" />
+    <UiPanelCardTitle
+      :id="cluster.id"
+      size="medium"
+      :label="cluster.name"
+      :to="clusterRoute"
+      icon="object:kubernetes-cluster"
+    />
     <div class="content">
       <VtsCardRowKeyValue>
         <template #key>{{ t('status') }}</template>

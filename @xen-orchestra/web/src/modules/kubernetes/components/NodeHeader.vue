@@ -1,5 +1,5 @@
 <template>
-  <UiHeadBar icon="object:node">
+  <UiHeadBar icon="object:kubernetes-node">
     {{ node.name }}
     <template v-if="isControlPlaneNode(node)" #status>
       <VtsIcon v-tooltip="t('control-plane')" name="status:primary-circle" size="medium" />
