@@ -33,6 +33,7 @@ import type {
   XoVdi,
   XoVm,
   XoVmSnapshot,
+  XoVmTemplate,
   XoMessage,
   XoNetwork,
   XoVif,
@@ -654,19 +655,28 @@ export class VmController extends XapiXoController<XoVm> {
   @Middlewares(acl({ resource: 'vm', action: 'convert-to-template', objectId: 'params.id' }))
   @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
-  @Response(noContentResp.status, noContentResp.description)
+  @Response(createdResp.status, 'Template created')
   @Response(notFoundResp.status, notFoundResp.description)
   @Response(incorrectStateResp.status, incorrectStateResp.description)
   @Response(internalServerErrorResp.status, internalServerErrorResp.description)
-  async convertVmToTemplate(@Path() id: string, @Query() sync?: boolean): CreateActionReturnType<void> {
+  async convertVmToTemplate(
+    @Path() id: string,
+    @Query() sync?: boolean
+  ): CreateActionReturnType<{ id: Unbrand<XoVmTemplate>['id'] }> {
     const vmId = id as XoVm['id']
     const action = async () => {
       await this.#vmService.convertToTemplate(vmId)
+
+      if (sync) {
+        this.setHeader('Location', `${BASE_URL}/vm-templates/${vmId}`)
+      }
+
+      return { id: vmId }
     }
 
-    return this.createAction<void>(action, {
+    return this.createAction<{ id: Unbrand<XoVmTemplate>['id'] }>(action, {
       sync,
-      statusCode: noContentResp.status,
+      statusCode: createdResp.status,
       taskProperties: {
         name: 'convert VM to template',
         objectId: vmId,
