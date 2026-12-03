@@ -15,6 +15,7 @@
 - [Forms & backups] Checkboxes and radio buttons fix style, backup job form fix style (PR [#10940](https://github.com/vatesfr/xen-orchestra/pull/10940))
 - [XO5/Backup] The backup job list no longer crashes on metadata jobs created in XO 6 with all or dynamically selected pools, and shows the modes of jobs targeting all or dynamically selected repositories (PR [#10933](https://github.com/vatesfr/xen-orchestra/pull/10933))
 - [V2V] Fix the compatibility with ESXi 6: secure boot detection and snapshot creation (PR [#10968](https://github.com/vatesfr/xen-orchestra/pull/10968))
+- [REST API] Change a password with `POST /users/{id}/actions/change_password`: your own password requires the old one, and all the other sessions and API tokens of the user are revoked (PR [#10979](https://github.com/vatesfr/xen-orchestra/pull/10979))
 
 ### Bug fixes
 
@@ -43,8 +44,10 @@
 <!--packages-start-->
 
 - @vates/task minor
+- @vates/types minor
 - @xen-orchestra/acl minor
 - @xen-orchestra/backups minor
+- @xen-orchestra/rest-api minor
 - @xen-orchestra/vmware-explorer patch
 - @xen-orchestra/web minor
 - @xen-orchestra/web-core minor
