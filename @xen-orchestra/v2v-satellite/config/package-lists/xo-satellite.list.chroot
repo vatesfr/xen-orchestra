@@ -1,0 +1,6 @@
+# what XO talks to: an SSH session, whose forced command serves a disk over NBD
+openssh-server
+nbdkit
+
+# the VM is configured by XO through cloud-init, see etc/cloud/cloud.cfg.d/90-xo-satellite.cfg
+cloud-init

@@ -1,0 +1,21 @@
+{
+  "private": true,
+  "name": "@xen-orchestra/v2v-satellite",
+  "version": "0.0.0",
+  "description": "Image of the VM deployed on a source hypervisor to serve the disks of the VMs to migrate over NBD",
+  "homepage": "https://github.com/vatesfr/xen-orchestra/tree/master/@xen-orchestra/v2v-satellite",
+  "bugs": "https://github.com/vatesfr/xen-orchestra/issues",
+  "repository": {
+    "directory": "@xen-orchestra/v2v-satellite",
+    "type": "git",
+    "url": "https://github.com/vatesfr/xen-orchestra.git"
+  },
+  "license": "AGPL-3.0-or-later",
+  "author": {
+    "name": "Vates SAS",
+    "url": "https://vates.fr"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

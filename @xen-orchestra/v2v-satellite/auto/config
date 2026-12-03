@@ -1,0 +1,23 @@
+#!/bin/sh
+# live-build configuration of the satellite image. Run through `lb config`.
+set -e
+
+# an hybrid ISO, like the docking ISO: it also boots when it is the content of a disk, which is how
+# scripts/build.sh turns it into a vmdk. BIOS only: XO creates the VM, with the firmware it wants
+lb config noauto \
+	--distribution trixie \
+	--archive-areas main \
+	--security true \
+	--updates true \
+	--apt-recommends false \
+	--binary-images iso-hybrid \
+	--bootloaders syslinux \
+	--debian-installer none \
+	--memtest none \
+	--firmware-binary false \
+	--firmware-chroot false \
+	--iso-volume XO-SATELLITE \
+	--iso-application "Xen Orchestra V2V satellite" \
+	--iso-publisher "Vates" \
+	--bootappend-live "boot=live quiet" \
+	"${@}"
