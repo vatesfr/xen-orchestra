@@ -134,7 +134,7 @@ function handleClose() {
   }
 
   &.mobile .panel {
-    z-index: 1010;
+    z-index: var(--z-index-panel);
     position: fixed;
     width: 100dvw;
     height: 100dvh;

@@ -68,7 +68,7 @@ watch(content, () => updatePlacement(), { flush: 'post' })
   color: var(--color-neutral-background-primary);
   border-radius: 0.4rem;
   background-color: var(--color-neutral-txt-primary);
-  z-index: 999999;
+  z-index: var(--z-index-tooltip);
 
   [data-placement^='top'] {
     margin-bottom: 0.7rem;
