@@ -16,7 +16,8 @@ export function getIpv6ConfigurationModes() {
 // Delete
 
 async function delete_({ pif }) {
-  await this.getXapi(pif).deletePif(pif._xapiId)
+  const xapi = this.getXapi(pif)
+  await (pif.physical ? xapi.PIF_forget(pif._xapiRef) : xapi.PIF_destroy(pif._xapiRef))
 }
 export { delete_ as delete }
 
