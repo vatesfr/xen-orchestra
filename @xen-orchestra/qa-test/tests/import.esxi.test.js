@@ -12,6 +12,7 @@ import { createResourceTracker } from '../utils/resourceTracker.js'
 import { getRequiredEnv, waitUntil } from '../utils/index.js'
 import { formatBytes } from '../utils/exportUtils.js'
 import {
+  assertNoDiskLeftOnSatellites,
   assertRawExportsAreIdentical,
   assertSourceIsRunningWithoutSnapshot,
   assertTransferSequence,
@@ -74,6 +75,9 @@ describe('ESXi migration (V2V)', { skip: getEsxiSkipReason() }, () => {
         template: await findTemplate(dispatchClient, poolId),
       },
       vms: [{ id: esxiConfig.vmId }],
+      // left out when unset: XO then reads the disks the way it does by default
+      ...(esxiConfig.transport !== undefined && { transport: esxiConfig.transport }),
+      ...(esxiConfig.satelliteNetwork !== undefined && { satellite: { network: esxiConfig.satelliteNetwork } }),
     }
 
     // the wizard lists the VMs to migrate from the inventory: the source VM must be in it
@@ -308,6 +312,10 @@ describe('ESXi migration (V2V)', { skip: getEsxiSkipReason() }, () => {
       assertTransferSequence(disk, ['base', 'snapshot'])
     }
     await waitForBlockedOperations(dispatchClient, resumedVmUuid, { blocked: false })
+
+    if (esxiConfig.transport === 'satellite') {
+      await assertNoDiskLeftOnSatellites(esxi)
+    }
   })
 
   /**
@@ -348,6 +356,16 @@ describe('ESXi migration (V2V)', { skip: getEsxiSkipReason() }, () => {
     // the front tells an import from its clones, restores and replicas by the UUID it records
     const vm = await dispatchClient.restApiClient.get(`/rest/v0/vms/${vmUuid}`)
     assert.equal(vm.other['xo:v2v:importedVmUuid'], vmUuid)
+
+    // XO records how it read each disk: a transport silently replaced by another one would pass
+    // every other assertion
+    for (const disk of await getOrderedDisks(dispatchClient, vmUuid)) {
+      assert.equal(
+        disk.other_config?.esxi_transport,
+        esxiConfig.transport ?? 'vectura',
+        `disk ${disk.position} should have been read through the configured transport`
+      )
+    }
     log.info('Migration done', { stopSource, vmUuid, durationSeconds: Math.round((Date.now() - startTime) / 1000) })
 
     return vmUuid
