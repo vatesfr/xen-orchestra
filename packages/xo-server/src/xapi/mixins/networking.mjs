@@ -127,7 +127,9 @@ export default {
     await Promise.all([
       automatic !== undefined && network.update_other_config('automatic', automatic ? 'true' : null),
       defaultIsLocked !== undefined && network.set_default_locking_mode(defaultIsLocked ? 'disabled' : 'unlocked'),
-      MTU !== undefined && network.$setMtu(MTU),
+      // $setMtu unplugs and replugs every PIF and VIF, even for an unchanged MTU: clients resending
+      // their whole state on each update (Terraform) must not interrupt traffic
+      MTU !== undefined && MTU !== +network.MTU && network.$setMtu(MTU),
       nameDescription !== undefined && network.set_name_description(nameDescription),
       nameLabel !== undefined && network.set_name_label(nameLabel),
       (nbd !== undefined || insecureNbd !== undefined) && setNbdPurposes(network, { nbd, insecureNbd }),
