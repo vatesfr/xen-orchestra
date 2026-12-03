@@ -71,7 +71,13 @@ export class V2vService {
 
   async start(
     task: VatesTask,
-    { connection, concurrency = DEFAULT_CONCURRENCY, stopOnError = false }: Readonly<V2vStartBody>,
+    {
+      connection,
+      concurrency = DEFAULT_CONCURRENCY,
+      satellite,
+      stopOnError = false,
+      transport,
+    }: Readonly<V2vStartBody>,
     plans: readonly V2vVmPlan[]
   ): Promise<V2vStartResult> {
     const connectionParams = V2vService.toConnectionParams(connection)
@@ -98,6 +104,8 @@ export class V2vService {
                 stopSource,
                 docking,
                 startVm,
+                transport,
+                satellite,
               })
             } finally {
               done++

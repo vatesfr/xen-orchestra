@@ -311,6 +311,15 @@ poolMarkingInterval = '6 hours'
 poolMarkingMaxAge = '48 hours'
 poolMarkingPrefix = 'xo:clientInfo:'
 
+# An import from VMware reads the disks through a satellite when asked to (`transport: 'satellite'`
+# of `POST /rest/v0/pools/{id}/actions/import_vms_from_vmware`): a VM of the VMware side, deployed
+# on first use. The SSH keys XO gives to its satellites are kept in `<datadir>/v2v-satellite`
+[vmware.satellite]
+# vmdk descriptor of the image of a satellite, built by `@xen-orchestra/v2v-satellite`. Its extent is
+# fetched next to it. Without it, no satellite can be deployed
+#
+# imageUrl = 'https://example.org/vates-v2v-satellite-20261202T171859Z-205ae679.vmdk'
+
 [xo-proxy]
 callTimeout = '1 min'
 

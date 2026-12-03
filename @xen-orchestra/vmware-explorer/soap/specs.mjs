@@ -26,7 +26,28 @@ export const QUERY_CHANGED_DISK_AREAS = Object.freeze(['_this', 'snapshot', 'dev
 
 // only the part of the sequence this package sends: the whole type counts dozens of elements, an
 // element added here must be inserted at its place in the schema
-export const VIRTUAL_MACHINE_CONFIG_SPEC = Object.freeze(['deviceChange', 'changeTrackingEnabled'])
+export const VIRTUAL_MACHINE_CONFIG_SPEC = Object.freeze([
+  'name',
+  'guestId',
+  'annotation',
+  'files',
+  'numCPUs',
+  'memoryMB',
+  'deviceChange',
+  'extraConfig',
+  'changeTrackingEnabled',
+])
+
+export const VIRTUAL_MACHINE_FILE_INFO = Object.freeze([
+  'vmPathName',
+  'snapshotDirectory',
+  'suspendDirectory',
+  'logDirectory',
+  'ftMetadataDirectory',
+])
+
+// the value is an `xsd:anyType`: it has to declare its own type
+export const OPTION_VALUE = Object.freeze(['key', 'value'])
 
 export const VIRTUAL_DEVICE_CONFIG_SPEC = Object.freeze([
   'operation',
@@ -36,6 +57,56 @@ export const VIRTUAL_DEVICE_CONFIG_SPEC = Object.freeze([
   'backing',
   'filterSpec',
   'changeMode',
+])
+
+// what every device starts with
+const VIRTUAL_DEVICE = Object.freeze([
+  'key',
+  'deviceInfo',
+  'backing',
+  'connectable',
+  'slotInfo',
+  'controllerKey',
+  'unitNumber',
+  'numaNode',
+  'deviceGroupInfo',
+])
+
+export const VIRTUAL_DEVICE_CONNECT_INFO = Object.freeze([
+  'migrateConnect',
+  'startConnected',
+  'allowGuestControl',
+  'connected',
+  'status',
+])
+
+// the elements of VirtualDevice, of VirtualController, then of VirtualSCSIController
+export const PARA_VIRTUAL_SCSI_CONTROLLER = Object.freeze([
+  ...VIRTUAL_DEVICE,
+  'busNumber',
+  'device',
+  'hotAddRemove',
+  'sharedBus',
+  'scsiCtlrUnitNumber',
+])
+
+// the elements of VirtualDevice, then of VirtualEthernetCard
+export const VIRTUAL_VMXNET3 = Object.freeze([
+  ...VIRTUAL_DEVICE,
+  'addressType',
+  'macAddress',
+  'wakeOnLanEnabled',
+  'resourceAllocation',
+  'externalId',
+  'uptCompatibilityEnabled',
+])
+
+// the elements of VirtualDeviceDeviceBackingInfo, then its own
+export const VIRTUAL_ETHERNET_CARD_NETWORK_BACKING_INFO = Object.freeze([
+  'deviceName',
+  'useAutoDetect',
+  'network',
+  'inPassthroughMode',
 ])
 
 // the elements of VirtualDevice, then the first ones of VirtualDisk: `capacityInKB` is not optional
@@ -163,4 +234,39 @@ export function virtualDisk(values) {
 
 export function virtualDiskFlatVer2BackingInfo(values) {
   return orderedChildren(VIRTUAL_DISK_FLAT_VER2_BACKING_INFO, 'VirtualDiskFlatVer2BackingInfo', values)
+}
+
+export function virtualMachineFileInfo(values) {
+  return orderedChildren(VIRTUAL_MACHINE_FILE_INFO, undefined, values)
+}
+
+/**
+ * An entry of `extraConfig`, whose value is always sent as a string.
+ *
+ * @param {string} key
+ * @param {string} value
+ * @returns {object}
+ */
+export function optionValue(key, value) {
+  return orderedChildren(OPTION_VALUE, undefined, {
+    key,
+    // the prefix is declared on the element itself: the envelope of the library does not have to
+    value: { attributes: { 'xsi:type': 'xsd:string', 'xmlns:xsd': 'http://www.w3.org/2001/XMLSchema' }, $value: value },
+  })
+}
+
+export function virtualDeviceConnectInfo(values) {
+  return orderedChildren(VIRTUAL_DEVICE_CONNECT_INFO, undefined, values)
+}
+
+export function paraVirtualScsiController(values) {
+  return orderedChildren(PARA_VIRTUAL_SCSI_CONTROLLER, 'ParaVirtualSCSIController', values)
+}
+
+export function virtualVmxnet3(values) {
+  return orderedChildren(VIRTUAL_VMXNET3, 'VirtualVmxnet3', values)
+}
+
+export function virtualEthernetCardNetworkBackingInfo(values) {
+  return orderedChildren(VIRTUAL_ETHERNET_CARD_NETWORK_BACKING_INFO, 'VirtualEthernetCardNetworkBackingInfo', values)
 }

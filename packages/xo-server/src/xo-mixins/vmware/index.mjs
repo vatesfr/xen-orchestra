@@ -16,6 +16,8 @@ import { getSourceId } from './_sourceId.mjs'
 import { findDockingIso, dockImportedVm } from './_docking.mjs'
 import { FIRST_BOOT_LEFT_TO_XO, isFirstBootLeftToXo } from './_dockingInputs.mjs'
 import { firstBootOfDockedVm } from './_firstBoot.mjs'
+import { acquireSatellite, getSatelliteIdentity, mountDiskOnSatellite } from './_satellite.mjs'
+import { join } from 'node:path'
 import { finished, PassThrough } from 'node:stream'
 import { Ref } from 'xen-api'
 
@@ -36,6 +38,9 @@ const withFirstBootHint = (message, reports = {}) =>
   isFirstBootLeftToXo(reports) ? `${message}. ${FIRST_BOOT_LEFT_TO_XO}` : message
 
 export default class MigrateVm {
+  // the SSH keys of this XO for its satellites, read once
+  #satelliteIdentity
+
   constructor(app) {
     this._app = app
   }
@@ -174,7 +179,44 @@ export default class MigrateVm {
     return vm
   }
 
-  async #importDisks($defer, { esxi, metadata, sourceId, sr, srsByNode, stopSource, vm, vmId }) {
+  // finds the satellite the disks of a VM are read through, deploying it when there is none. Before
+  // anything is created on the XCP-ng side: a source no satellite can read fails the import first
+  /** @returns {Promise<Function | undefined>} what attaches a disk to it, see `importStream` */
+  async #findSatellite({ esxi, metadata, network, sourceId }) {
+    const app = this._app
+    const fileNames = Object.values(buildDiskChainByNode(metadata.disks, metadata.snapshots))
+      .flat()
+      .map(({ datastore, diskPath }) => `[${datastore}] ${diskPath}`)
+    if (fileNames.length === 0) {
+      // nothing to read
+      return
+    }
+
+    this.#satelliteIdentity ??= getSatelliteIdentity(join(app.config.get('datadir'), 'v2v-satellite')).catch(error => {
+      // a failure must not be memoized
+      this.#satelliteIdentity = undefined
+      throw error
+    })
+    const identity = await this.#satelliteIdentity
+
+    let satellite
+    // returns nothing: what a step returns is kept as the result of its task
+    await Task.run({ properties: { name: 'looking for a satellite' } }, async () => {
+      satellite = await acquireSatellite({
+        esxi,
+        fileNames,
+        httpRequest: (url, options) => app.httpRequest(url, options),
+        identity,
+        imageUrl: app.config.getOptional('vmware.satellite.imageUrl'),
+        network,
+        signal: Task.abortSignal,
+        sourceId,
+      })
+    })
+    return (fileName, { signal }) => mountDiskOnSatellite({ esxi, fileName, identity, satellite, signal })
+  }
+
+  async #importDisks($defer, { esxi, metadata, mountDisk, sourceId, sr, srsByNode, stopSource, vm, vmId }) {
     const { disks, powerState, snapshots } = metadata
 
     const isRunning = powerState !== 'poweredOff'
@@ -208,6 +250,7 @@ export default class MigrateVm {
     await importDisksFromDatastore({
       chainsByNodes: coldChainsByNodes,
       esxi,
+      mountDisk,
       sr,
       srsByNode,
       vm,
@@ -237,6 +280,7 @@ export default class MigrateVm {
         await importDisksFromDatastore({
           chainsByNodes,
           esxi,
+          mountDisk,
           sr,
           srsByNode,
           vm,
@@ -321,6 +365,11 @@ export default class MigrateVm {
       docking = false,
       // start the VM once the import is complete, and follow the first boot of a docked guest. Off by default
       startVm = false,
+      // how the disks are read: `vectura`, from this machine, or `satellite`, through a VM of the source
+      // which is deployed when none can read them. A satellite which fails does not fall back on vectura
+      transport = 'vectura',
+      // `network`: the port group a deployed satellite is connected to, which must be reachable from here
+      satellite: { network: satelliteNetwork } = {},
     }
   ) {
     const app = this._app
@@ -427,12 +476,17 @@ export default class MigrateVm {
       }
     }
     Task.abortSignal?.throwIfAborted()
+    // the moref of a VM is only unique within its vCenter
+    const sourceId = getSourceId(esxi.instanceUuid, host)
+    const mountDisk =
+      transport === 'satellite'
+        ? await this.#findSatellite({ esxi, metadata, network: satelliteNetwork, sourceId })
+        : undefined
+    Task.abortSignal?.throwIfAborted()
     const vm = await this.#createVmAndNetworks($defer, { metadata, network, networksByNic, template, xapi })
     Task.abortSignal?.throwIfAborted()
     await xapi.barrier()
-    // the moref of a VM is only unique within its vCenter
-    const sourceId = getSourceId(esxi.instanceUuid, host)
-    await this.#importDisks($defer, { esxi, metadata, sourceId, stopSource, vm, sr, srsByNode, vmId })
+    await this.#importDisks($defer, { esxi, metadata, mountDisk, sourceId, stopSource, vm, sr, srsByNode, vmId })
     Task.abortSignal?.throwIfAborted()
     const isComplete = stopSource || metadata.powerState === 'poweredOff'
     // the guest is only docked, and the VM only started, once the import is complete

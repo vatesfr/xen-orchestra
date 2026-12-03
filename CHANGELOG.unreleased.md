@@ -15,6 +15,7 @@
 - [Forms & backups] Checkboxes and radio buttons fix style, backup job form fix style (PR [#10940](https://github.com/vatesfr/xen-orchestra/pull/10940))
 - [XO5/Backup] The backup job list no longer crashes on metadata jobs created in XO 6 with all or dynamically selected pools, and shows the modes of jobs targeting all or dynamically selected repositories (PR [#10933](https://github.com/vatesfr/xen-orchestra/pull/10933))
 - [V2V] Fix the compatibility with ESXi 6: secure boot detection and snapshot creation (PR [#10968](https://github.com/vatesfr/xen-orchestra/pull/10968))
+- [V2V] Experimental: an import from VMware can read the disks through a satellite, a small VM XO deploys on the VMware side and attaches the disks to, instead of reading them from XO: `transport: 'satellite'` of `POST /rest/v0/pools/{id}/actions/import_vms_from_vmware` (PR [#XXXXX](https://github.com/vatesfr/xen-orchestra/pull/XXXXX))
 
 ### Bug fixes
 
@@ -41,9 +42,11 @@
 <!--packages-start-->
 
 - @vates/task minor
+- @vates/types minor
 - @xen-orchestra/acl minor
 - @xen-orchestra/backups minor
-- @xen-orchestra/vmware-explorer patch
+- @xen-orchestra/rest-api minor
+- @xen-orchestra/vmware-explorer minor
 - @xen-orchestra/web minor
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi minor
