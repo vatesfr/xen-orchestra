@@ -67,6 +67,7 @@
 - [VMs] The disk space column of the VM lists shows its unit (MiB, GiB…) again (PR [#11018](https://github.com/vatesfr/xen-orchestra/pull/11018))
 - [Backups] Fix `Body Timeout Error` on incremental backups and replications of VMs with several large disks: the number of disks transferred in parallel per VM now also limits the number of exports opened on the host, and it can be set in the advanced settings of the job (PR [#10687](https://github.com/vatesfr/xen-orchestra/pull/10687))
 - [XO6/VDI] The "Migrate on SR" drawer opens again: it used to fail with an error and show nothing (PR [#11022](https://github.com/vatesfr/xen-orchestra/pull/11022))
+- [REST API] `POST /rest/v0/srs/:id/actions/import_vdi_from_url` now tracks the upload progress (PR [#10982](https://github.com/vatesfr/xen-orchestra/pull/10982))
 
 ### Packages to release
 
