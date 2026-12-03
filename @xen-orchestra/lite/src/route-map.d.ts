@@ -499,6 +499,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/modal/vts-error-modal': RouteRecordInfo<
+      '/story/web-core/modal/vts-error-modal',
+      '/story/web-core/modal/vts-error-modal',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/number-input/vts-number-input': RouteRecordInfo<
       '/story/web-core/number-input/vts-number-input',
       '/story/web-core/number-input/vts-number-input',
@@ -1220,11 +1227,25 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/vif/[uuid]/edit': RouteRecordInfo<
-      '/vif/[uuid]/edit',
-      '/vif/:uuid/edit',
+    '/vif/[uuid]': RouteRecordInfo<
+      '/vif/[uuid]',
+      '/vif/:uuid',
       { uuid: ParamValue<true> },
       { uuid: ParamValue<false> },
+      | '/vif/[uuid]/general'
+    >,
+    '/vif/[uuid]/general': RouteRecordInfo<
+      '/vif/[uuid]/general',
+      '/vif/:uuid/general',
+      { uuid: ParamValue<true> },
+      { uuid: ParamValue<false> },
+      | never
+    >,
+    '/vif/edit': RouteRecordInfo<
+      '/vif/edit',
+      '/vif/edit',
+      Record<never, never>,
+      Record<never, never>,
       | never
     >,
     '/vif/new': RouteRecordInfo<
@@ -1734,6 +1755,12 @@ declare module 'vue-router/auto-routes' {
     'src/stories/web-core/middle-ellipsis/vts-middle-ellipsis.story.vue': {
       routes:
         | '/story/web-core/middle-ellipsis/vts-middle-ellipsis'
+      views:
+        | never
+    }
+    'src/stories/web-core/modal/vts-error-modal.story.vue': {
+      routes:
+        | '/story/web-core/modal/vts-error-modal'
       views:
         | never
     }
@@ -2355,9 +2382,22 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
-    'src/pages/vif/[uuid]/edit.vue': {
+    'src/pages/vif/[uuid].vue': {
       routes:
-        | '/vif/[uuid]/edit'
+        | '/vif/[uuid]'
+        | '/vif/[uuid]/general'
+      views:
+        | 'default'
+    }
+    'src/pages/vif/[uuid]/general.vue': {
+      routes:
+        | '/vif/[uuid]/general'
+      views:
+        | never
+    }
+    'src/pages/vif/edit.vue': {
+      routes:
+        | '/vif/edit'
       views:
         | never
     }

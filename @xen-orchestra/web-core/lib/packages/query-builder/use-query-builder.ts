@@ -23,7 +23,7 @@ export function useQueryBuilder(
     }
   }
 
-  watch(filter, () => generateRootNode(), { immediate: true })
+  watch([filter, schema], () => generateRootNode(), { immediate: true })
 
   const isUsable = computed(() => rootNode.value !== undefined)
 
