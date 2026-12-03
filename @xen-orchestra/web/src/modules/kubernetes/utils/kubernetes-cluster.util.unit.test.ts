@@ -1,10 +1,12 @@
 import type { KubernetesClusterPhase, XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
 import {
   clusterCurrentOperation,
+  clusterIconState,
   clusterStatus,
   clusterVersion,
   formatNodesCount,
   getClusterUpdates,
+  getKubernetesClusterIcon,
   isClusterDeletable,
   isClusterDeleting,
   isClusterEditable,
@@ -241,23 +243,23 @@ describe('getClusterUpdates', () => {
   })
 })
 
+const settledNodesStatus: XoKubernetesCluster['control_plane_status'] = {
+  available_replicas: 1,
+  desired_replicas: 1,
+  ready_replicas: 1,
+  up_to_date_replicas: 1,
+  replicas: 1,
+  versions: [],
+}
+
+const createSettledCluster = (overrides: Partial<XoKubernetesCluster> = {}) =>
+  createKubernetesCluster({
+    control_plane_status: settledNodesStatus,
+    worker_status: settledNodesStatus,
+    ...overrides,
+  })
+
 describe('clusterCurrentOperation', () => {
-  const settledNodesStatus: XoKubernetesCluster['control_plane_status'] = {
-    available_replicas: 1,
-    desired_replicas: 1,
-    ready_replicas: 1,
-    up_to_date_replicas: 1,
-    replicas: 1,
-    versions: [],
-  }
-
-  const createSettledCluster = (overrides: Partial<XoKubernetesCluster> = {}) =>
-    createKubernetesCluster({
-      control_plane_status: settledNodesStatus,
-      worker_status: settledNodesStatus,
-      ...overrides,
-    })
-
   it('returns undefined when no operation is in progress', () => {
     expect(clusterCurrentOperation(createSettledCluster())).toBeUndefined()
   })
@@ -318,4 +320,40 @@ describe('clusterCurrentOperation', () => {
       expect(clusterCurrentOperation(createSettledCluster({ phase }))).toBeUndefined()
     }
   )
+})
+
+describe('clusterIconState', () => {
+  it('returns undefined when no operation is in progress and the reconciliation is running', () => {
+    expect(clusterIconState(createSettledCluster())).toBeUndefined()
+  })
+
+  it('returns paused when the cluster reconciliation is paused', () => {
+    expect(clusterIconState(createSettledCluster({ is_reconciliation_paused: true }))).toBe('paused')
+  })
+
+  it('returns busy when an operation is in progress, even when the reconciliation is paused', () => {
+    const cluster = createSettledCluster({ is_upgrading: true, is_reconciliation_paused: true })
+
+    expect(clusterIconState(cluster)).toBe('busy')
+  })
+})
+
+describe('getKubernetesClusterIcon', () => {
+  it('returns the plain cluster icon when the cluster has no state to show', () => {
+    expect(getKubernetesClusterIcon(createSettledCluster())).toBe('object:kubernetes-cluster')
+  })
+
+  it('returns the plain cluster icon when the cluster is not found', () => {
+    expect(getKubernetesClusterIcon(undefined)).toBe('object:kubernetes-cluster')
+  })
+
+  it('returns the icon of the cluster state', () => {
+    const cluster = createSettledCluster({ is_reconciliation_paused: true })
+
+    expect(getKubernetesClusterIcon(cluster)).toBe('object:kubernetes-cluster:paused')
+  })
+
+  it('returns the busy icon while an operation is in progress', () => {
+    expect(getKubernetesClusterIcon(createSettledCluster({ phase: 'Deleting' }))).toBe('object:kubernetes-cluster:busy')
+  })
 })

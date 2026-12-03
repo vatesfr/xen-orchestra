@@ -21,10 +21,16 @@
 
 <script setup lang="ts">
 import NodeActions from '@/modules/kubernetes/components/actions/node/NodeActions.vue'
+import { useXoKubernetesNodeOperationLabel } from '@/modules/kubernetes/composables/xo-kubernetes-node-operation-label.composable.ts'
 import { useXoKubernetesNodeUtils } from '@/modules/kubernetes/composables/xo-kubernetes-node-utils.composable.ts'
+import { useXoKubernetesClusterCollection } from '@/modules/kubernetes/remote-resources/use-xo-kubernetes-cluster-collection.ts'
 import { useKubernetesNodeColumns } from '@/modules/kubernetes/tables/kubernetes-node-columns.ts'
 import type { XoKubernetesNode } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
-import { isControlPlaneNode, nodeReadyStatus } from '@/modules/kubernetes/utils/kubernetes-node.util.ts'
+import {
+  getKubernetesNodeIcon,
+  isControlPlaneNode,
+  nodeReadyStatus,
+} from '@/modules/kubernetes/utils/kubernetes-node.util.ts'
 import { getKubernetesNodeRoute } from '@/modules/kubernetes/utils/kubernetes-routes.util.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
@@ -57,6 +63,10 @@ const { items: filteredNodes, filter } = useQueryBuilderFilter('kubernetes-nodes
 
 const { roleLabels } = useXoKubernetesNodeUtils()
 
+const { getClusterById } = useXoKubernetesClusterCollection()
+
+const { getNodeIconTooltip } = useXoKubernetesNodeOperationLabel()
+
 const schema = useQueryBuilderSchema<XoKubernetesNode>({
   '': useStringSchema(t('any-property')),
   name: useStringSchema(t('name')),
@@ -82,12 +92,15 @@ const { pageRecords: paginatedNodes, paginationBindings } = usePagination('kuber
 
 const { HeadCells, BodyCells } = useKubernetesNodeColumns({
   body: (node: XoKubernetesNode) => {
+    const cluster = getClusterById(node.$cluster)
+
     return {
       name: r =>
         r({
           label: node.name,
           to: getKubernetesNodeRoute(node.id),
-          icon: icon('object:kubernetes-node'),
+          icon: getKubernetesNodeIcon(node, cluster),
+          iconTooltip: getNodeIconTooltip(node, cluster),
           rightIcon: isControlPlaneNode(node)
             ? { icon: icon('status:primary-circle'), tooltip: t('control-plane') }
             : undefined,

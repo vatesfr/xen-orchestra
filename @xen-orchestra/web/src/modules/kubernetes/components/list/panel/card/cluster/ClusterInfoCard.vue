@@ -5,7 +5,8 @@
       size="medium"
       :label="cluster.name"
       :to="clusterRoute"
-      icon="object:kubernetes-cluster"
+      :icon="clusterIcon"
+      :icon-tooltip="currentOperation"
     />
     <div class="content">
       <VtsCardRowKeyValue>
@@ -57,7 +58,11 @@ import KubernetesStatus from '@/modules/kubernetes/components/KubernetesStatus.v
 import { useKubernetesClusterCreator } from '@/modules/kubernetes/composables/use-kubernetes-cluster-creator.composable.ts'
 import { useXoKubernetesClusterUtils } from '@/modules/kubernetes/composables/xo-kubernetes-cluster-utils.composable.ts'
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
-import { clusterStatus, clusterVersion } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
+import {
+  clusterStatus,
+  clusterVersion,
+  getKubernetesClusterIcon,
+} from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
 import { getKubernetesClusterRoute } from '@/modules/kubernetes/utils/kubernetes-routes.util.ts'
 import { kubernetesTagsToStrings } from '@/modules/kubernetes/utils/kubernetes-tags.util.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
@@ -76,7 +81,9 @@ const { cluster } = defineProps<{
 
 const { t } = useI18n()
 
-const { createdAtFormatted, createdAtTooltip } = useXoKubernetesClusterUtils(() => cluster)
+const { createdAtFormatted, createdAtTooltip, currentOperation } = useXoKubernetesClusterUtils(() => cluster)
+
+const clusterIcon = computed(() => getKubernetesClusterIcon(cluster))
 
 const { creatorLabel } = useKubernetesClusterCreator(() => cluster)
 

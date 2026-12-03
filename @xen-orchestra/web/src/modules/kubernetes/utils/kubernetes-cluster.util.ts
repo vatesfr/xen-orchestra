@@ -6,6 +6,7 @@ import type {
   XoKubernetesCluster,
   XoKubernetesNodesStatus,
 } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
+import { type IconName, objectIcon, type ObjectState } from '@core/icons'
 import { compareStrings } from '@core/utils/compare-strings.util.ts'
 
 export function formatNodesCount(status: XoKubernetesNodesStatus): string {
@@ -104,6 +105,24 @@ export function clusterCurrentOperation(cluster: XoKubernetesCluster): Kubernete
   }
 
   return undefined
+}
+
+export function clusterIconState(cluster: XoKubernetesCluster): ObjectState<'kubernetes-cluster'> | undefined {
+  if (clusterCurrentOperation(cluster) !== undefined) {
+    return 'busy'
+  }
+
+  if (cluster.is_reconciliation_paused) {
+    return 'paused'
+  }
+
+  return undefined
+}
+
+export function getKubernetesClusterIcon(cluster: XoKubernetesCluster | undefined): IconName {
+  const state = cluster === undefined ? undefined : clusterIconState(cluster)
+
+  return state === undefined ? 'object:kubernetes-cluster' : objectIcon('kubernetes-cluster', state)
 }
 
 export function clusterStatus(cluster: XoKubernetesCluster): KubernetesAvailabilityStatus {

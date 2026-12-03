@@ -24,9 +24,15 @@
 
 <script setup lang="ts">
 import ClusterActions from '@/modules/kubernetes/components/actions/ClusterActions.vue'
+import { useXoKubernetesClusterOperationLabel } from '@/modules/kubernetes/composables/xo-kubernetes-cluster-operation-label.composable.ts'
 import { useKubernetesClusterColumns } from '@/modules/kubernetes/tables/kubernetes-cluster-columns.ts'
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
-import { clusterStatus, clusterVersion, formatNodesCount } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
+import {
+  clusterStatus,
+  clusterVersion,
+  formatNodesCount,
+  getKubernetesClusterIcon,
+} from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
 import { getKubernetesClusterRoute } from '@/modules/kubernetes/utils/kubernetes-routes.util.ts'
 import { kubernetesTagsToStrings } from '@/modules/kubernetes/utils/kubernetes-tags.util.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
@@ -36,7 +42,6 @@ import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
-import { icon } from '@core/icons'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
@@ -59,6 +64,8 @@ defineSlots<{
 const { t } = useI18n()
 
 const selectedClusterId = useRouteQuery('id')
+
+const { getClusterIconTooltip } = useXoKubernetesClusterOperationLabel()
 
 const { items: filteredClusters, filter } = useQueryBuilderFilter('kubernetes-clusters', () => rawClusters)
 
@@ -88,7 +95,8 @@ const { HeadCells, BodyCells } = useKubernetesClusterColumns({
         r({
           label: cluster.name,
           to: getKubernetesClusterRoute(cluster.id),
-          icon: icon('object:kubernetes-cluster'),
+          icon: getKubernetesClusterIcon(cluster),
+          iconTooltip: getClusterIconTooltip(cluster),
         }),
       status: r => r(clusterStatus(cluster)),
       version: r => r(clusterVersion(cluster)),

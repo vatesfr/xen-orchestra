@@ -15,7 +15,7 @@ export function useKubernetesClusterDelete(rawClusters: MaybeRefOrGetter<XoKuber
 
   const { t } = useI18n()
 
-  const route = useRoute()
+  const route = useRoute<'/kubernetes/cluster/[id]'>()
 
   const selectedClusterId = useRouteQuery('id')
 
@@ -24,7 +24,7 @@ export function useKubernetesClusterDelete(rawClusters: MaybeRefOrGetter<XoKuber
   const canDeleteClusters = computed(() => canRun.value && clusters.value.every(cluster => isClusterDeletable(cluster)))
 
   const { redirectIfOnObjectPage } = useRedirectAfterDelete({
-    isOnObjectPage: () => route.name?.startsWith('/kubernetes/cluster/[id]') ?? false,
+    isOnObjectPage: () => clusters.value.some(cluster => cluster.id === route.params.id),
     redirectTo: { name: '/kubernetes/clusters' },
   })
 
