@@ -1,0 +1,110 @@
+import assert from 'assert/strict'
+import test from 'node:test'
+import { invalidParameters } from 'xo-common/api-errors.js'
+
+import networkingMethods from './networking.mjs'
+
+const { describe, it } = test
+
+// the XO id the REST route passes to editNetwork (a uuid, which xen-api's getObject resolves)
+const NETWORK_ID = '9fe12ca3-d75d-cfb0-492e-cfd2bc6c568f'
+
+// Fake XAPI: getObject returns a network whose methods record their calls, so that the tests
+// assert what reaches XAPI and nothing else
+function makeFakeXapi() {
+  const calls = []
+  const record =
+    name =>
+    async (...args) => {
+      calls.push([name, ...args])
+    }
+  const network = {
+    update_other_config: record('update_other_config'),
+    set_default_locking_mode: record('set_default_locking_mode'),
+    $setMtu: record('$setMtu'),
+    set_name_description: record('set_name_description'),
+    set_name_label: record('set_name_label'),
+    add_purpose: record('add_purpose'),
+    remove_purpose: record('remove_purpose'),
+  }
+  return {
+    calls,
+    getObject(id) {
+      assert.equal(id, NETWORK_ID)
+      return network
+    },
+    editNetwork: networkingMethods.editNetwork,
+  }
+}
+
+const edit = (xapi, props) => xapi.editNetwork(NETWORK_ID, props)
+
+describe('editNetwork', () => {
+  it('refuses nbd and insecureNbd together, before touching XAPI', async () => {
+    const xapi = makeFakeXapi()
+
+    await assert.rejects(edit(xapi, { nbd: true, insecureNbd: true }), error => invalidParameters.is(error))
+    assert.deepEqual(xapi.calls, [])
+  })
+
+  it('switches nbd on by removing insecure_nbd first', async () => {
+    const xapi = makeFakeXapi()
+
+    await edit(xapi, { nbd: true })
+
+    assert.deepEqual(xapi.calls, [
+      ['remove_purpose', 'insecure_nbd'],
+      ['add_purpose', 'nbd'],
+    ])
+  })
+
+  it('switches insecure_nbd on by removing nbd first', async () => {
+    const xapi = makeFakeXapi()
+
+    await edit(xapi, { insecureNbd: true })
+
+    assert.deepEqual(xapi.calls, [
+      ['remove_purpose', 'nbd'],
+      ['add_purpose', 'insecure_nbd'],
+    ])
+  })
+
+  it('only removes nbd on nbd: false, leaving insecure_nbd alone', async () => {
+    const xapi = makeFakeXapi()
+
+    await edit(xapi, { nbd: false })
+
+    assert.deepEqual(xapi.calls, [['remove_purpose', 'nbd']])
+  })
+
+  it('applies every other field to its XAPI call', async () => {
+    const xapi = makeFakeXapi()
+
+    await edit(xapi, {
+      automatic: false,
+      defaultIsLocked: true,
+      MTU: 9000,
+      name_label: 'a',
+      name_description: 'b',
+    })
+
+    assert.deepEqual(
+      xapi.calls.sort(),
+      [
+        ['$setMtu', 9000],
+        ['set_default_locking_mode', 'disabled'],
+        ['set_name_description', 'b'],
+        ['set_name_label', 'a'],
+        ['update_other_config', 'automatic', null],
+      ].sort()
+    )
+  })
+
+  it('does nothing for an empty edit', async () => {
+    const xapi = makeFakeXapi()
+
+    await edit(xapi, {})
+
+    assert.deepEqual(xapi.calls, [])
+  })
+})

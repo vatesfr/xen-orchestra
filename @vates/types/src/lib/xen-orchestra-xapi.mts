@@ -101,6 +101,21 @@ export interface EditVifProps {
   txChecksumming?: boolean
 }
 
+/**
+ * Properties accepted by {@link Xapi.editNetwork}: the fields of `XoNetwork` it can change.
+ *
+ * `nbd` and `insecureNbd` cannot both be true: `editNetwork` throws `invalidParameters` when they are.
+ */
+export interface EditNetworkProps {
+  automatic?: boolean
+  defaultIsLocked?: boolean
+  insecureNbd?: boolean
+  MTU?: number
+  name_description?: string
+  name_label?: string
+  nbd?: boolean
+}
+
 export type XcpPatches = {
   changelog?: {
     author: string
@@ -335,6 +350,7 @@ export interface Xapi {
     checkLimits?: (limits: Record<string, number>, vm: XenApiVmWrapped) => Promise<void>
   ): Promise<void>
   editVif(id: XoVif['id'], props: EditVifProps): Promise<void>
+  editNetwork(id: XoNetwork['id'], props: EditNetworkProps): Promise<void>
   startVm(
     id: XoVm['id'],
     opts?: {
