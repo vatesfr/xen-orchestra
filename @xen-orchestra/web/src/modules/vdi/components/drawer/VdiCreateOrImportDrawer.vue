@@ -10,7 +10,7 @@
 
           <VdiSourceSelector v-model="source" :is-import-running />
 
-          <FormFileInput v-if="source === VDI_SOURCE.FILE" v-bind="fileBindings" />
+          <VtsFileInput v-if="source === VDI_SOURCE.FILE" v-bind="fileBindings" />
 
           <div class="row">
             <VdiFormTextInput v-bind="nameInputBindings" />
@@ -64,9 +64,9 @@ import {
   useVdiCreateOrImportForm,
 } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import FormFileInput from '@/shared/components/form/FormFileInput.vue'
 import FormTextarea from '@/shared/components/form/FormTextarea.vue'
 import { VDI_SOURCE } from '@/shared/constants.ts'
+import VtsFileInput from '@core/components/file-input/VtsFileInput.vue'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'

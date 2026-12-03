@@ -3,7 +3,6 @@ import ImportVdiOptions from '@/modules/vdi/components/form/import/ImportVdiOpti
 import NewVdiAllocatedSpaceInput from '@/modules/vdi/components/form/new/NewVdiAllocatedSpaceInput.vue'
 import NewVdiOptions from '@/modules/vdi/components/form/new/NewVdiOptions.vue'
 import { IMPORT_VDI_ACCEPTED_FILE_TYPE } from '@/modules/vdi/form/import/use-import-vdi-file-form.ts'
-import FormFileInput from '@/shared/components/form/FormFileInput.vue'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
 import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { findShownComponents } from '@/test/find-shown-components.ts'
@@ -20,13 +19,11 @@ import {
   VDI_FORM_VM,
   VDI_SHARED_PAYLOAD,
 } from '@/test/vdi-form-fixtures.ts'
+import VtsFileInput from '@core/components/file-input/VtsFileInput.vue'
 import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
-import UiFileItem from '@core/components/ui/file-item/UiFileItem.vue'
-import UiFileUploader from '@core/components/ui/file-uploader/UiFileUploader.vue'
 import UiRadioButtonGroup from '@core/components/ui/radio-button-group/UiRadioButtonGroup.vue'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { getCheckbox, getUiCheckbox } from '@core-test/checkbox.ts'
-import { createFile } from '@core-test/create-file.ts'
 import { checkRadioButton, getRadioButton } from '@core-test/radio-button.ts'
 import { findSelectOptionLabels, openSelect, pickSelectOption } from '@core-test/select.ts'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
@@ -66,12 +63,16 @@ async function chooseSources(wrapper: VueWrapper, labels: string[]) {
   }
 }
 
+function getFileInput(wrapper: VueWrapper) {
+  return wrapper.getComponent(VtsFileInput)
+}
+
 async function pickFile(wrapper: VueWrapper, file: File) {
-  wrapper.getComponent(UiFileUploader).vm.$emit('select', [file])
+  getFileInput(wrapper).vm.$emit('select', file)
   await nextTick()
 }
 
-const SOURCE_FIELDS = [FormFileInput, NewVdiAllocatedSpaceInput, NewVdiOptions, ImportVdiOptions]
+const SOURCE_FIELDS = [VtsFileInput, NewVdiAllocatedSpaceInput, NewVdiOptions, ImportVdiOptions]
 
 it('is titled to create or import a VDI', async () => {
   expect((await mountDrawer()).text()).toContain(t('action:create-or-import-new-vdi'))
@@ -106,7 +107,7 @@ describe('source', () => {
 
     await chooseSources(wrapper, [t('file')])
 
-    expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([FormFileInput, ImportVdiOptions])
+    expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([VtsFileInput, ImportVdiOptions])
   })
 })
 
@@ -116,7 +117,7 @@ describe('File source', () => {
 
     await chooseSources(wrapper, [t('file')])
 
-    expect(wrapper.getComponent(UiFileUploader).props()).toMatchObject({
+    expect(getFileInput(wrapper).props()).toMatchObject({
       accept: IMPORT_VDI_ACCEPTED_FILE_TYPE,
       required: true,
     })
@@ -141,9 +142,7 @@ describe('File source', () => {
 
     await pickFile(wrapper, VDI_FORM_FILE)
 
-    expect(wrapper.findAllComponents(UiFileItem).map(item => item.props())).toEqual([
-      expect.objectContaining({ file: VDI_FORM_FILE, status: 'uploaded' }),
-    ])
+    expect(getFileInput(wrapper).props('file')).toBe(VDI_FORM_FILE)
   })
 
   it('removes the picked file on delete', async () => {
@@ -151,20 +150,20 @@ describe('File source', () => {
     await chooseSources(wrapper, [t('file')])
     await pickFile(wrapper, VDI_FORM_FILE)
 
-    wrapper.getComponent(UiFileItem).vm.$emit('delete')
+    getFileInput(wrapper).vm.$emit('remove')
     await nextTick()
 
-    expect(wrapper.findComponent(UiFileItem).exists()).toBe(false)
+    expect(getFileInput(wrapper).props('file')).toBeUndefined()
   })
 
   it('tells under the uploader that a file of another type is rejected', async () => {
     const wrapper = await mountDrawer()
     await chooseSources(wrapper, [t('file')])
 
-    wrapper.getComponent(UiFileUploader).vm.$emit('reject', [{ file: createFile('disk.vhd'), reason: 'type' }])
+    getFileInput(wrapper).vm.$emit('reject')
     await nextTick()
 
-    expect(getMessage(wrapper, t('file'))).toEqual(
+    expect(getFileInput(wrapper).props('error')).toEqual(
       toDangerMessage(t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPE }))
     )
   })
@@ -202,7 +201,7 @@ describe('confirm', () => {
     await submitDrawer(wrapper)
 
     expect(wrapper.emitted('confirm')).toBeUndefined()
-    expect(getMessage(wrapper, t('file'))).toEqual(toDangerMessage(t('file-required')))
+    expect(getFileInput(wrapper).props('error')).toEqual(toDangerMessage(t('file-required')))
   })
 
   it('confirms with the VDI to create on the VM', async () => {
