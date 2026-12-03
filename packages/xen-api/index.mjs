@@ -210,6 +210,7 @@ export class Xapi extends EventEmitter {
     this._httpInactivityTimeout = opts.httpInactivityTimeout ?? 5 * 60 * 1e3 // 5 mins
     this._eventPollDelay = opts.eventPollDelay ?? 60 * 1e3 // 1 min
     this._ignorePrematureClose = opts.ignorePrematureClose ?? true
+    this._methods = new Set()
     this._pool = null
     this._readOnly = Boolean(opts.readOnly)
     this._RecordsByType = { __proto__: null }
@@ -375,6 +376,14 @@ export class Xapi extends EventEmitter {
 
   get pool() {
     return this._pool
+  }
+
+  // Whether the XAPI knows this method (`VIF.set_trunks`): a feature check
+  // that doesn't depend on how XCP-ng or XenServer number their versions
+  //
+  // Always false before the first session is opened
+  hasMethod(name) {
+    return this._methods.has(name)
   }
 
   // Addresses of the known pool members (current target + every host seen on
@@ -1133,12 +1142,18 @@ export class Xapi extends EventEmitter {
 
     this.emit('sessionId', this._sessionId)
 
+    // Fetched on every session open, not only when the pool ref changes: an
+    // in-place XAPI upgrade keeps the pool ref, and `hasMethod` must see the
+    // methods it brings
+    const methods = await this._interruptOnDisconnect(this._call('system.listMethods'))
+    this._methods = new Set(methods)
+
     // if the pool ref has changed, it means that the XAPI has been restarted or
     // it's not the same XAPI, we need to refetch the available types and reset
     // the event loop in that case
     if (this._pool.$ref !== oldPoolRef) {
       // Uses introspection to list available types.
-      const types = (this._types = (await this._interruptOnDisconnect(this._call('system.listMethods')))
+      const types = (this._types = methods
         .filter(isGetAllRecordsMethod)
         .map(method => method.slice(0, method.indexOf('.'))))
       this._lcToTypes = { __proto__: null }

@@ -93,6 +93,7 @@
 - @xen-orchestra/web minor
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi minor
+- xen-api minor
 - xo-server minor
 - xo-server-audit minor
 - xo-server-load-balancer patch

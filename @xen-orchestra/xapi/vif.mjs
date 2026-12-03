@@ -1,13 +1,10 @@
-import { createLogger } from '@xen-orchestra/log'
 import { invalidParameters } from 'xo-common/api-errors.js'
 
 import isVmRunning from './_isVmRunning.mjs'
 
-const { warn } = createLogger('xo:xapi:vif')
-
 export default class Vif {
-  // A pool without VLAN filtering (xapi < 26.1.16) ignores the unknown `trunks` field, and its records lack it: the
-  // VIF would see every VLAN, the opposite of what was asked. Such a VIF is destroyed before it is plugged
+  // A pool without VLAN filtering (xapi < 26.1.16) ignores the unknown `trunks` field: the VIF would see every VLAN,
+  // the opposite of what was asked. Such a pool lacks `VIF.set_trunks`, so it's refused before anything is created
   async create(
     {
       currently_attached = true,
@@ -29,6 +26,12 @@ export default class Vif {
       MAC = '',
     } = {}
   ) {
+    if (trunks !== undefined && trunks.length !== 0 && !this.hasMethod('VIF.set_trunks')) {
+      throw invalidParameters('VLAN filtering needs XCP-ng 8.3 with xapi 26.1.16 or later', [
+        { field: 'trunks', message: `pool ${this.pool.uuid} has no VLAN filtering` },
+      ])
+    }
+
     if (device === undefined) {
       const allowedDevices = await this.call('VM.get_allowed_VIF_devices', VM)
       if (allowedDevices.length === 0) {
@@ -62,18 +65,6 @@ export default class Vif {
       trunks,
       VM,
     })
-
-    if (trunks !== undefined && trunks.length !== 0 && (await this.getRecord('VIF', vifRef)).trunks === undefined) {
-      // the caller needs to know why the VIF is refused: a failed destroy must not replace that error
-      try {
-        await this.call('VIF.destroy', vifRef)
-      } catch (error) {
-        warn('could not destroy the VIF created without VLAN filtering', { error, vifRef })
-      }
-      throw invalidParameters('VLAN filtering needs XCP-ng 8.3 with xapi 26.1.16 or later', [
-        { field: 'trunks', message: `pool ${this.pool.uuid} has no VLAN filtering` },
-      ])
-    }
 
     if (currently_attached && isVmRunning(powerState)) {
       await this.callAsync('VIF.plug', vifRef)
