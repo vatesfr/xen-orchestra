@@ -3,6 +3,7 @@
 ## **next**
 
 - [VM/Network] Add possibility to delete a VIF (PR [#10726](https://github.com/vatesfr/xen-orchestra/pull/10726))
+- [Web-Core/VtsErrorModal] Add an optional details log viewer, unified icon (PR [#10536](https://github.com/vatesfr/xen-orchestra/pull/10536))
 
 ## **0.28.0** (2026/12/01)
 
