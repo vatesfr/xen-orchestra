@@ -1,4 +1,11 @@
-import { filterTasksByName, filterTaskTree, findTask, getTaskLabel, hasSubtask } from '@core/utils/task.util.ts'
+import {
+  filterTasksByName,
+  filterTaskTree,
+  findTask,
+  flattenTaskTree,
+  getTaskLabel,
+  hasSubtask,
+} from '@core/utils/task.util.ts'
 import { createTaskItem } from '@core-test/create-task-item.ts'
 
 const grandchild = createTaskItem({ id: 'grandchild', name: 'Transfer' })
@@ -79,6 +86,12 @@ describe('filterTaskTree', () => {
     filterTaskTree(tasks, task => task.id === 'grandchild')
 
     expect(root.subtasks).toEqual([child, sibling])
+  })
+})
+
+describe('flattenTaskTree', () => {
+  it('lists every task followed by its subtasks, depth first', () => {
+    expect(flattenTaskTree(tasks)).toEqual([root, child, grandchild, sibling, other])
   })
 })
 

@@ -25,10 +25,10 @@
         <VtsDivider type="stretch" />
       </template>
       <VtsQueryBuilderButton
-        v-model="rootGroup"
+        :root-group
         :small="uiStore.isSmallOrMedium"
         :disabled="!isUsable"
-        @confirm="confirmQueryBuilder()"
+        @confirm="confirmQueryBuilder($event)"
         @cancel="resetFilter()"
       />
     </div>
@@ -66,11 +66,11 @@ const draft = ref('')
 
 watch(model, value => (draft.value = value), { immediate: true })
 
-const { rootGroup, isUsable, updateFilter, resetFilter } = useQueryBuilder(draft, () => schema)
+const { rootGroup, isUsable, resetFilter } = useQueryBuilder(draft, () => schema)
 
-function confirmQueryBuilder() {
-  updateFilter()
-  model.value = rootGroup.value.rawFilter
+function confirmQueryBuilder(editedFilter: string) {
+  draft.value = editedFilter
+  model.value = editedFilter
 }
 
 function handleEnterKey(event: KeyboardEvent) {
