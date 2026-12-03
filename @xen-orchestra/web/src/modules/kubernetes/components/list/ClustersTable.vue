@@ -88,7 +88,7 @@ const { HeadCells, BodyCells } = useKubernetesClusterColumns({
         r({
           label: cluster.name,
           to: getKubernetesClusterRoute(cluster.id),
-          icon: icon('object:cluster'),
+          icon: icon('object:kubernetes-cluster'),
         }),
       status: r => r(clusterStatus(cluster)),
       version: r => r(clusterVersion(cluster)),

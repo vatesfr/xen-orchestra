@@ -1,6 +1,6 @@
 <template>
   <UiPanelCard class="node-info-card">
-    <UiPanelCardTitle :id="node.id" size="medium" :label="node.name" :to="nodeRoute" icon="object:node" />
+    <UiPanelCardTitle :id="node.id" size="medium" :label="node.name" :to="nodeRoute" icon="object:kubernetes-node" />
     <div class="content">
       <VtsCardRowKeyValue>
         <template #key>{{ t('node-name') }}</template>
@@ -60,7 +60,7 @@
         <template #key>{{ t('cluster') }}</template>
         <template #value>
           <div class="value">
-            <UiLink size="small" :to="clusterRoute" icon="object:cluster">
+            <UiLink size="small" :to="clusterRoute" icon="object:kubernetes-cluster">
               {{ clusterLabel }}
             </UiLink>
           </div>
