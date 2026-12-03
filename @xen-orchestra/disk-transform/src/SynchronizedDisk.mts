@@ -14,6 +14,7 @@ class ForkedDisk extends DiskPassthrough {
     throw new ErrorEvent(' No need to open forked disk ')
   }
   async init(): Promise<void> {
+    await super.init()
     // the source is shared by all the forks: it must handle being initialized by each of them
     await this.source.init()
   }
