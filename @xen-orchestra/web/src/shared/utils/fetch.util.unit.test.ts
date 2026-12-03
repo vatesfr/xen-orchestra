@@ -1,20 +1,34 @@
 import { ApiError } from '@/shared/error/api.error.ts'
-import { fetchUpload } from '@/shared/utils/fetch.util.ts'
+import { fetchUpload, withQuery } from '@/shared/utils/fetch.util.ts'
 import { hasUploaded } from '@/test/fetch-requests.ts'
 import { SERVER_ERROR_MESSAGE, stubFetchResponse, stubFetchServerError } from '@/test/stub-fetch-response.ts'
 import { createFile } from '@core-test/create-file.ts'
 
 const FILE = createFile()
 
+describe('withQuery', () => {
+  it.each([
+    ['without query', undefined, 'srs/sr-1/vdis'],
+    ['with an empty query', {}, 'srs/sr-1/vdis'],
+    ['with only undefined values', { name_description: undefined }, 'srs/sr-1/vdis'],
+    [
+      'with its encoded query, undefined values left out',
+      { raw: 'true', name_label: 'My disk', name_description: undefined },
+      'srs/sr-1/vdis?raw=true&name_label=My+disk',
+    ],
+  ])('appends to the endpoint %s', (_, query, expectedEndpoint) => {
+    expect(withQuery('srs/sr-1/vdis', query)).toBe(expectedEndpoint)
+  })
+})
+
 describe('fetchUpload', () => {
   it.each([
     ['without query', undefined, 'srs/sr-1/vdis'],
-    ['with an empty query', { query: {} }, 'srs/sr-1/vdis'],
-    ['with its query', { query: { raw: 'true', name_label: 'My disk' } }, 'srs/sr-1/vdis?raw=true&name_label=My+disk'],
-  ])('posts the file as raw bytes to the endpoint %s', async (_, options, expectedEndpoint) => {
+    ['with its query', { raw: 'true' }, 'srs/sr-1/vdis?raw=true'],
+  ])('posts the file as raw bytes to the endpoint %s', async (_, query, expectedEndpoint) => {
     stubFetchResponse(201, { id: 'vdi-1' })
 
-    await fetchUpload('srs/sr-1/vdis', FILE, options)
+    await fetchUpload('srs/sr-1/vdis', FILE, query)
 
     expect(hasUploaded(expectedEndpoint, FILE)).toBe(true)
   })

@@ -4,13 +4,10 @@ import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 
 type FieldMessage = Extract<InputWrapperMessage, { content: string }>
 
-// The message of a field in error, as the forms build it
-export const dangerMessage = toDangerMessage
-
 export function invalidCredentialsMessage(): FieldMessage {
-  return dangerMessage(t('invalid-username-or-password'))
+  return toDangerMessage(t('invalid-username-or-password'))
 }
 
 export function requiredMessage(): FieldMessage {
-  return dangerMessage(t('form:error:required'))
+  return toDangerMessage(t('form:error:required'))
 }

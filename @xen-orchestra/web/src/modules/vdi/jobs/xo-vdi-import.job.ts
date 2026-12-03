@@ -1,19 +1,12 @@
-import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import type { VdiBasePayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import { payloadArg } from '@/modules/vdi/jobs/xo-vdi-import-args.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
-import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { fetchPost, fetchUpload } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { VBD_MODE } from '@vates/types'
 import { useI18n } from 'vue-i18n'
 
-export type ImportVdiPayload = {
-  srId: FrontXoSr['id']
-  file: File
-  name_label: string
-  name_description?: string
-  vm?: FrontXoVm['id']
-}
+export type ImportVdiPayload = VdiBasePayload & { file: File }
 
 export const useXoVdiImportJob = defineJob(
   'vdi.import',
@@ -24,12 +17,9 @@ export const useXoVdiImportJob = defineJob(
     return {
       async run(payload): Promise<FrontXoVdi['id']> {
         const { id } = await fetchUpload<{ id: FrontXoVdi['id'] }>(`srs/${payload.srId}/vdis`, payload.file, {
-          query: {
-            raw: 'true',
-            name_label: payload.name_label,
-            ...(payload.name_description !== undefined &&
-              payload.name_description !== '' && { name_description: payload.name_description }),
-          },
+          raw: 'true',
+          name_label: payload.name_label,
+          name_description: payload.name_description,
         })
 
         if (payload.vm !== undefined) {

@@ -1,8 +1,8 @@
 import { useNewVdiForm } from '@/modules/vdi/form/new/use-new-vdi-form.ts'
 import { createVm } from '@/test/create-vm.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { EMPTY_VDI_PAYLOAD, VDI_FORM_VM, VDI_SHARED_PAYLOAD } from '@/test/vdi-form-fixtures.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { DOMAIN_TYPE } from '@vates/types'
 
 const PV_VM = createVm({ virtualizationMode: DOMAIN_TYPE.PV })
@@ -33,7 +33,7 @@ describe('validate', () => {
     const form = mountNewVdiForm({ allocatedSpace })
 
     expect(await form.validate()).toBe(false)
-    expect(form.allocatedSpaceBindings.error).toEqual(dangerMessage(form.t(key, params)))
+    expect(form.allocatedSpaceBindings.error).toEqual(toDangerMessage(form.t(key, params)))
   })
 
   it('accepts an allocated space', async () => {

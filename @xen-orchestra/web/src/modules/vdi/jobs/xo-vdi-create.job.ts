@@ -2,22 +2,22 @@ import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/us
 import { payloadsArg } from '@/modules/vdi/jobs/xo-vdi-create-args.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { VDI_SOURCE } from '@/shared/constants.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { VBD_MODE } from '@vates/types'
 import { useI18n } from 'vue-i18n'
 
-export type VdiSource = (typeof VDI_SOURCE)[keyof typeof VDI_SOURCE]
-
-export type NewVdiPayload = {
-  source: VdiSource
+// What every new VDI payload holds, whatever its source
+export type VdiBasePayload = {
   srId: FrontXoSr['id']
   name_label: string
   name_description?: string
+  vm?: FrontXoVm['id']
+}
+
+export type NewVdiPayload = VdiBasePayload & {
   virtual_size: number
   read_only?: boolean
-  vm?: FrontXoVm['id']
   bootable?: boolean
 }
 
@@ -32,9 +32,8 @@ export const useXoVdiCreateJob = defineJob('vdi.create', [payloadsArg], () => {
             srId: payload.srId,
             name_label: payload.name_label,
             virtual_size: payload.virtual_size,
+            name_description: payload.name_description,
             other_config: {},
-            ...(payload.name_description !== undefined &&
-              payload.name_description !== '' && { name_description: payload.name_description }),
             ...(payload.read_only && { read_only: true }),
           })
 
@@ -70,7 +69,7 @@ export const useXoVdiCreateJob = defineJob('vdi.create', [payloadsArg], () => {
           throw new JobError(t('job:arg:name-required'))
         }
 
-        if (payload.source === VDI_SOURCE.EMPTY && !(payload.virtual_size > 0)) {
+        if (!(payload.virtual_size > 0)) {
           throw new JobError(t('job:arg:allocated-space-required'))
         }
       })

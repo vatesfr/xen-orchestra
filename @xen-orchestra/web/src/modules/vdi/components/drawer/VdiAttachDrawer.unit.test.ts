@@ -4,12 +4,12 @@ import { createVdi } from '@/test/create-vdi.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { cancelDrawer, submitDrawer } from '@/test/drawer.ts'
 import { getInputWrapper } from '@/test/find-input-labels.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
 import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { findSelectOptionLabels, openSelect, pickSelectOption } from '@core-test/select.ts'
 import { VBD_MODE } from '@vates/types'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
@@ -60,8 +60,8 @@ describe('confirm', () => {
     await submitDrawer(wrapper)
 
     expect(wrapper.emitted('confirm')).toBeUndefined()
-    expect(getMessage(wrapper, t('storage-repository'))).toEqual([dangerMessage(t('sr-required'))])
-    expect(getMessage(wrapper, t('vdi'))).toEqual([dangerMessage(t('vdi-required'))])
+    expect(getMessage(wrapper, t('storage-repository'))).toEqual([toDangerMessage(t('sr-required'))])
+    expect(getMessage(wrapper, t('vdi'))).toEqual([toDangerMessage(t('vdi-required'))])
   })
 
   it('confirms with the VDI to attach to the VM', async () => {

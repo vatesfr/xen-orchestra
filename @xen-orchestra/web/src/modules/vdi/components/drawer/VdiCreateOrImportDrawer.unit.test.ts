@@ -1,14 +1,12 @@
 import VdiCreateOrImportDrawer from '@/modules/vdi/components/drawer/VdiCreateOrImportDrawer.vue'
-import ImportVdiFileInput from '@/modules/vdi/components/form/import/ImportVdiFileInput.vue'
 import ImportVdiOptions from '@/modules/vdi/components/form/import/ImportVdiOptions.vue'
 import NewVdiAllocatedSpaceInput from '@/modules/vdi/components/form/new/NewVdiAllocatedSpaceInput.vue'
 import NewVdiOptions from '@/modules/vdi/components/form/new/NewVdiOptions.vue'
 import { IMPORT_VDI_ACCEPTED_FILE_TYPE } from '@/modules/vdi/form/import/use-import-vdi-file-form.ts'
+import FormFileInput from '@/shared/components/form/FormFileInput.vue'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
 import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { findShownComponents } from '@/test/find-shown-components.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
-import { getCheckbox } from '@/test/get-checkbox.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
@@ -23,12 +21,12 @@ import {
   VDI_SHARED_PAYLOAD,
 } from '@/test/vdi-form-fixtures.ts'
 import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
-import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
 import UiFileItem from '@core/components/ui/file-item/UiFileItem.vue'
 import UiFileUploader from '@core/components/ui/file-uploader/UiFileUploader.vue'
 import UiRadioButtonGroup from '@core/components/ui/radio-button-group/UiRadioButtonGroup.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
+import { getCheckbox, getUiCheckbox } from '@core-test/checkbox.ts'
 import { createFile } from '@core-test/create-file.ts'
-import { getComponentByLabel } from '@core-test/get-component-by-label.ts'
 import { checkRadioButton, getRadioButton } from '@core-test/radio-button.ts'
 import { findSelectOptionLabels, openSelect, pickSelectOption } from '@core-test/select.ts'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
@@ -73,7 +71,7 @@ async function pickFile(wrapper: VueWrapper, file: File) {
   await nextTick()
 }
 
-const SOURCE_FIELDS = [ImportVdiFileInput, NewVdiAllocatedSpaceInput, NewVdiOptions, ImportVdiOptions]
+const SOURCE_FIELDS = [FormFileInput, NewVdiAllocatedSpaceInput, NewVdiOptions, ImportVdiOptions]
 
 it('is titled to create or import a VDI', async () => {
   expect((await mountDrawer()).text()).toContain(t('action:create-or-import-new-vdi'))
@@ -108,7 +106,7 @@ describe('source', () => {
 
     await chooseSources(wrapper, [t('file')])
 
-    expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([ImportVdiFileInput, ImportVdiOptions])
+    expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([FormFileInput, ImportVdiOptions])
   })
 })
 
@@ -130,7 +128,7 @@ describe('File source', () => {
 
     await chooseSources(wrapper, [t('file')])
 
-    expect(getComponentByLabel(wrapper.findAllComponents(UiCheckbox), t('read-only')).props()).toMatchObject({
+    expect(getUiCheckbox(wrapper, t('read-only')).props()).toMatchObject({
       modelValue: false,
       disabled: true,
     })
@@ -167,7 +165,7 @@ describe('File source', () => {
     await nextTick()
 
     expect(getMessage(wrapper, t('file'))).toEqual(
-      dangerMessage(t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPE }))
+      toDangerMessage(t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPE }))
     )
   })
 })
@@ -191,9 +189,9 @@ describe('confirm', () => {
     await submitDrawer(wrapper)
 
     expect(wrapper.emitted('confirm')).toBeUndefined()
-    expect(getMessage(wrapper, t('storage-repository'))).toEqual([dangerMessage(t('sr-required'))])
-    expect(getMessage(wrapper, t('vdi-name'))).toEqual(dangerMessage(t('name-required')))
-    expect(getMessage(wrapper, t('allocated-space'))).toEqual(dangerMessage(t('allocated-space-required')))
+    expect(getMessage(wrapper, t('storage-repository'))).toEqual([toDangerMessage(t('sr-required'))])
+    expect(getMessage(wrapper, t('vdi-name'))).toEqual(toDangerMessage(t('name-required')))
+    expect(getMessage(wrapper, t('allocated-space'))).toEqual(toDangerMessage(t('allocated-space-required')))
   })
 
   it('does not confirm an import without file, and tells it', async () => {
@@ -204,7 +202,7 @@ describe('confirm', () => {
     await submitDrawer(wrapper)
 
     expect(wrapper.emitted('confirm')).toBeUndefined()
-    expect(getMessage(wrapper, t('file'))).toEqual(dangerMessage(t('file-required')))
+    expect(getMessage(wrapper, t('file'))).toEqual(toDangerMessage(t('file-required')))
   })
 
   it('confirms with the VDI to create on the VM', async () => {

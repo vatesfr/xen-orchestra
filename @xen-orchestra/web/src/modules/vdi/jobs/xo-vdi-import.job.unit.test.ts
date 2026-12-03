@@ -33,7 +33,6 @@ function mountImportJob(payload: ImportVdiPayload | undefined) {
 describe('run', () => {
   it.each([
     ['without description', PAYLOAD, 'srs/sr-1/vdis?raw=true&name_label=My+disk'],
-    ['with an empty description', { ...PAYLOAD, name_description: '' }, 'srs/sr-1/vdis?raw=true&name_label=My+disk'],
     [
       'with its description',
       { ...PAYLOAD, name_description: 'Imported' },

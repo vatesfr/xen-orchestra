@@ -1,25 +1,17 @@
+import { usePreventUnload } from '@core/composables/prevent-unload.composable.ts'
 import type { JobIdentity } from '@core/packages/job/define-job-arg.ts'
 import { toArray } from '@core/utils/to-array.utils.ts'
-import { useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { computed, shallowReactive } from 'vue'
+import { shallowReactive } from 'vue'
 
 export const useJobStore = defineStore('job', () => {
   const runningJobs = shallowReactive(
     new Map<symbol, { jobId: symbol; identities: JobIdentity[][]; warnBeforeUnload: boolean }>()
   )
 
-  const shouldWarnBeforeUnload = computed(() =>
-    Array.from(runningJobs.values()).some(runningJob => runningJob.warnBeforeUnload)
-  )
+  usePreventUnload(() => Array.from(runningJobs.values()).some(runningJob => runningJob.warnBeforeUnload))
 
-  useEventListener(window, 'beforeunload', (event: BeforeUnloadEvent) => {
-    if (shouldWarnBeforeUnload.value) {
-      event.preventDefault()
-    }
-  })
-
-  function start(id: symbol, identities: JobIdentity[][], { warnBeforeUnload }: { warnBeforeUnload: boolean }) {
+  function start(id: symbol, identities: JobIdentity[][], warnBeforeUnload: boolean) {
     const runId = Symbol(`Job run ID`)
 
     runningJobs.set(runId, {

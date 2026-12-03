@@ -33,14 +33,6 @@ export function useImportVdiFileForm(nameLabel: Ref<string>) {
 
   const fileField = useField('file')
 
-  const fileBindings = computed(() => ({
-    label: t('file'),
-    required: true,
-    error: isFileRejected.value
-      ? toDangerMessage(t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPE }))
-      : fileField.value.error,
-  }))
-
   function selectFile(file: File) {
     // The `File` itself must reach the upload, not a reactive proxy of it
     formData.file = markRaw(file)
@@ -63,12 +55,21 @@ export function useImportVdiFileForm(nameLabel: Ref<string>) {
     return { ...shared, file: formData.file! }
   }
 
+  const fileBindings = computed(() => ({
+    label: t('file'),
+    accept: IMPORT_VDI_ACCEPTED_FILE_TYPE,
+    required: true,
+    file: formData.file,
+    error: isFileRejected.value
+      ? toDangerMessage(t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPE }))
+      : fileField.value.error,
+    onSelect: selectFile,
+    onReject: rejectFile,
+    onRemove: removeFile,
+  }))
+
   return {
-    file: computed(() => formData.file),
     fileBindings,
-    selectFile,
-    rejectFile,
-    removeFile,
     validate,
     buildPayload,
   }

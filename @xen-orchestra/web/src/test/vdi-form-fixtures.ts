@@ -26,7 +26,6 @@ export const VDI_SHARED_PAYLOAD: VdiSharedPayload = {
 
 // An empty read-write VDI of 10 GiB
 export const EMPTY_VDI_PAYLOAD: NewVdiPayload = {
-  source: VDI_SOURCE.EMPTY,
   ...VDI_SHARED_PAYLOAD,
   virtual_size: 10 * ONE_GB,
 }

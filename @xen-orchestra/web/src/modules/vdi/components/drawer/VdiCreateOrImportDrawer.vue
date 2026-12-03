@@ -10,15 +10,7 @@
 
           <VdiSourceSelector v-model="source" :is-import-running />
 
-          <ImportVdiFileInput
-            v-if="source === VDI_SOURCE.FILE"
-            v-bind="fileBindings"
-            :file
-            :accept="IMPORT_VDI_ACCEPTED_FILE_TYPE"
-            @select="selectFile"
-            @reject="rejectFile()"
-            @remove="removeFile()"
-          />
+          <FormFileInput v-if="source === VDI_SOURCE.FILE" v-bind="fileBindings" />
 
           <div class="row">
             <VdiFormTextInput v-bind="nameInputBindings" />
@@ -61,19 +53,18 @@
 </template>
 
 <script lang="ts" setup>
-import ImportVdiFileInput from '@/modules/vdi/components/form/import/ImportVdiFileInput.vue'
 import ImportVdiOptions from '@/modules/vdi/components/form/import/ImportVdiOptions.vue'
 import VdiFormTextInput from '@/modules/vdi/components/form/inputs/VdiFormTextInput.vue'
 import NewVdiAllocatedSpaceInput from '@/modules/vdi/components/form/new/NewVdiAllocatedSpaceInput.vue'
 import NewVdiOptions from '@/modules/vdi/components/form/new/NewVdiOptions.vue'
 import VdiFormSelect from '@/modules/vdi/components/form/shared/VdiFormSelect.vue'
 import VdiSourceSelector from '@/modules/vdi/components/form/VdiSourceSelector.vue'
-import { IMPORT_VDI_ACCEPTED_FILE_TYPE } from '@/modules/vdi/form/import/use-import-vdi-file-form.ts'
 import {
   type VdiCreateOrImportPayload,
   useVdiCreateOrImportForm,
 } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import FormFileInput from '@/shared/components/form/FormFileInput.vue'
 import FormTextarea from '@/shared/components/form/FormTextarea.vue'
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
@@ -104,7 +95,7 @@ const { source, srSelectBindings, nameInputBindings, descriptionInputBindings, s
 // Destructured so the template unwraps their refs
 const { allocatedSpaceBindings, readOnly, bootable, isPv } = sourceForms.empty
 
-const { file, fileBindings, selectFile, rejectFile, removeFile } = sourceForms.file
+const { fileBindings } = sourceForms.file
 
 // Every source but Empty imports existing content
 const confirmLabel = computed(() => (source.value === VDI_SOURCE.EMPTY ? t('action:create') : t('action:import')))

@@ -7,7 +7,7 @@ import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collecti
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import { required, withMessage } from '@core/packages/form-validation'
 import { toComputed } from '@core/utils/to-computed.util.ts'
-import { computed, type MaybeRefOrGetter, reactive, toRef } from 'vue'
+import { type MaybeRefOrGetter, reactive, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 // The sources a VDI can be created or imported from, URL aside (not available yet)
@@ -51,10 +51,8 @@ export function useVdiCreateOrImportForm(rawVm: MaybeRefOrGetter<FrontXoVm>) {
     [VDI_SOURCE.FILE]: useImportVdiFileForm(nameLabel),
   }
 
-  const currentSourceForm = computed(() => sourceForms[formData.source])
-
   async function validateAndBuildPayload(): Promise<VdiCreateOrImportPayload | undefined> {
-    const [isValid, isSourceValid] = await Promise.all([validate(), currentSourceForm.value.validate()])
+    const [isValid, isSourceValid] = await Promise.all([validate(), sourceForms[formData.source].validate()])
 
     if (!isValid || !isSourceValid) {
       return undefined

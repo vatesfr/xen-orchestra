@@ -7,6 +7,7 @@ import {
 } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import { isWritableSrOfPool } from '@/modules/storage-repository/utils/xo-sr.util.ts'
 import { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
+import type { VdiBasePayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
 import { useXoVmDisksSrs } from '@/modules/vm/composables/xo-vm-disks-srs.composable.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
@@ -27,13 +28,8 @@ export type BaseVdiFormData = {
   sr: FrontXoSr['id'] | undefined
 }
 
-// What every source of a new VDI puts in its payload
-export type VdiSharedPayload = {
-  srId: FrontXoSr['id']
-  name_label: string
-  name_description?: string
-  vm: FrontXoVm['id']
-}
+// What every source of a new VDI puts in its payload: the form always attaches it to its VM
+export type VdiSharedPayload = VdiBasePayload & { vm: FrontXoVm['id'] }
 
 export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknown>>(
   rawVm: MaybeRefOrGetter<FrontXoVm>,

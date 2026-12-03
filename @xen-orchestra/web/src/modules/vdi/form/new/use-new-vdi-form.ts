@@ -1,7 +1,7 @@
 import type { VdiSharedPayload } from '@/modules/vdi/form/use-vdi-form-base.ts'
 import type { NewVdiPayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { ONE_GB, VDI_SOURCE } from '@/shared/constants.ts'
+import { ONE_GB } from '@/shared/constants.ts'
 import { minValue, required, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
 import { toComputed } from '@core/utils/to-computed.util.ts'
@@ -42,7 +42,6 @@ export function useNewVdiForm(rawVm: MaybeRefOrGetter<FrontXoVm>) {
 
   function buildPayload(shared: VdiSharedPayload): NewVdiPayload {
     return {
-      source: VDI_SOURCE.EMPTY,
       ...shared,
       virtual_size: formData.allocatedSpace! * ONE_GB,
       ...(formData.readOnly && { read_only: true }),

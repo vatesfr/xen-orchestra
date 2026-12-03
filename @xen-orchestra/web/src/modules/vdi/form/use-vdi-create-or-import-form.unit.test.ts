@@ -1,6 +1,5 @@
 import { useVdiCreateOrImportForm } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
 import { VDI_SOURCE } from '@/shared/constants.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
@@ -8,12 +7,13 @@ import { mountWithSetupResult } from '@/test/mount-with-setup.ts'
 import {
   EMPTY_VDI_PAYLOAD,
   EMPTY_VDI_RESULT,
-  IMPORT_VDI_PAYLOAD,
+  IMPORT_VDI_RESULT,
   VDI_FORM_FILE,
   VDI_FORM_SR,
   VDI_FORM_VM,
   VDI_SHARED_PAYLOAD,
 } from '@/test/vdi-form-fixtures.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { renderSelect } from '@core-test/mount-with-select.ts'
 import { findSelectOptionLabels, openSelect, pickSelectOption } from '@core-test/select.ts'
 import { flushPromises } from '@vue/test-utils'
@@ -62,10 +62,10 @@ describe('validateAndBuildPayload', () => {
     const { form } = await mountForm()
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
-    expect(form.srSelectBindings.value.error).toEqual(dangerMessage(t('sr-required')))
-    expect(form.nameInputBindings.value.error).toEqual(dangerMessage(t('name-required')))
+    expect(form.srSelectBindings.value.error).toEqual(toDangerMessage(t('sr-required')))
+    expect(form.nameInputBindings.value.error).toEqual(toDangerMessage(t('name-required')))
     expect(form.sourceForms.empty.allocatedSpaceBindings.value.error).toEqual(
-      dangerMessage(t('allocated-space-required'))
+      toDangerMessage(t('allocated-space-required'))
     )
   })
 
@@ -98,16 +98,12 @@ describe('validateAndBuildPayload', () => {
   })
 
   it('imports the file on the VM from the File source, without its allocated space', async () => {
-    const { form, fill } = await mountForm()
-    await fill()
-    form.sourceForms.empty.allocatedSpaceBindings.value['onUpdate:modelValue'](undefined)
+    const { form, fillShared } = await mountForm()
+    await fillShared()
     form.source.value = VDI_SOURCE.FILE
-    form.sourceForms.file.selectFile(VDI_FORM_FILE)
+    form.sourceForms.file.fileBindings.value.onSelect(VDI_FORM_FILE)
 
-    expect(await form.validateAndBuildPayload()).toEqual({
-      source: VDI_SOURCE.FILE,
-      payload: IMPORT_VDI_PAYLOAD,
-    })
+    expect(await form.validateAndBuildPayload()).toEqual(IMPORT_VDI_RESULT)
   })
 })
 
@@ -120,13 +116,13 @@ describe('source', () => {
     const { form, fill } = await mountForm()
     await fill()
     form.source.value = VDI_SOURCE.FILE
-    form.sourceForms.file.selectFile(VDI_FORM_FILE)
+    form.sourceForms.file.fileBindings.value.onSelect(VDI_FORM_FILE)
 
     form.source.value = VDI_SOURCE.EMPTY
     form.source.value = VDI_SOURCE.FILE
 
     expect(form.sourceForms.empty.allocatedSpaceBindings.value.modelValue).toBe(10)
-    expect(form.sourceForms.file.file.value).toBe(VDI_FORM_FILE)
+    expect(form.sourceForms.file.fileBindings.value.file).toBe(VDI_FORM_FILE)
   })
 })
 
@@ -134,7 +130,7 @@ describe('nameInputBindings', () => {
   it('takes the name of the file picked for an unnamed VDI', async () => {
     const { form } = await mountForm()
 
-    form.sourceForms.file.selectFile(VDI_FORM_FILE)
+    form.sourceForms.file.fileBindings.value.onSelect(VDI_FORM_FILE)
 
     expect(form.nameInputBindings.value.modelValue).toBe('my-disk')
   })

@@ -127,7 +127,7 @@ export function defineJob<const TJobArgs extends JobArg[], TRunResult>(
     async function execute() {
       validate()
 
-      const runId = jobStore.start(jobId, identities.value, { warnBeforeUnload })
+      const runId = jobStore.start(jobId, identities.value, warnBeforeUnload)
 
       try {
         return await config.run(...(args.value as JobRunArgs<TJobArgs>))
