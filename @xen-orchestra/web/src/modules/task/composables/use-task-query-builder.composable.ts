@@ -8,7 +8,7 @@ import { toComputed } from '@core/utils/to-computed.util.ts'
 import { computed, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-type TaskFilterableData = Pick<Task, 'id' | 'status' | 'tag' | 'userName'> & { name: string }
+type TaskFilterableData = Pick<Task, 'status' | 'tag' | 'userName'> & { name: string }
 
 export function useTaskQueryBuilder(
   id: string,
@@ -19,22 +19,26 @@ export function useTaskQueryBuilder(
 
   const tasks = toComputed(tasksRaw)
 
-  const filterableTasks = computed(() =>
-    flattenTaskTree(tasks.value).map<TaskFilterableData>(task => ({
-      id: task.id,
-      name: getTaskLabel(task),
-      status: task.status,
-      tag: task.tag,
-      userName: task.userName,
-    }))
+  const taskByFilterableTask = computed(
+    () =>
+      new Map(
+        flattenTaskTree(tasks.value).map<[TaskFilterableData, Task]>(task => [
+          { name: getTaskLabel(task), status: task.status, tag: task.tag, userName: task.userName },
+          task,
+        ])
+      )
   )
 
-  const { items: matchingTasks, filter, searchBindings } = useQueryBuilderFilter(id, filterableTasks, options)
+  const filterableTasks = computed(() => Array.from(taskByFilterableTask.value.keys()))
+
+  const { items: matchingFilterableTasks, filter, searchBindings } = useQueryBuilderFilter(id, filterableTasks, options)
 
   const items = computed(() => {
-    const matchingTaskIds = new Set(matchingTasks.value.map(task => task.id))
+    const matchingTasks = new Set(
+      matchingFilterableTasks.value.map(filterableTask => taskByFilterableTask.value.get(filterableTask))
+    )
 
-    return filterTaskTree(tasks.value, task => matchingTaskIds.has(task.id))
+    return filterTaskTree(tasks.value, task => matchingTasks.has(task))
   })
 
   const hasTaskTypes = computed(() => filterableTasks.value.some(task => task.tag !== undefined))
