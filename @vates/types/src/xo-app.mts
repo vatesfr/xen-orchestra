@@ -359,6 +359,12 @@ export type XoApp = EventEmitter & {
   checkEsxiDependencies(): Promise<XoV2vStatus>
   /* Throw if the proxy cannot be reached */
   checkProxyHealth(id: XoProxy['id']): Promise<void>
+  /** restores the archive on the SR, starts the restored VM to check it boots, then destroys it */
+  checkVmBackupNg(
+    backupId: XoVmBackupArchive['id'],
+    srId: XoSr['id'],
+    settings?: { mapVdisSrs?: Record<string, XoSr['id']> }
+  ): Promise<void>
   /* validate, apply and persist the configuration of a plugin */
   configurePlugin(id: string, configuration: unknown, mergeWithExisting?: boolean): Promise<void>
   /* connect a server (XCP-ng/XenServer) */
@@ -504,10 +510,7 @@ export type XoApp = EventEmitter & {
    * `assertBrowserMediaInsertable` reports the predictable failures synchronously, e.g. before
    * starting a task.
    */
-  insertBrowserMedia(params: {
-    id: XoBrowserMediaSession['id']
-    vmId: XoVm['id']
-  }): Promise<{ vdiId: XoVdi['id'] }>
+  insertBrowserMedia(params: { id: XoBrowserMediaSession['id']; vmId: XoVm['id'] }): Promise<{ vdiId: XoVdi['id'] }>
   assertBrowserMediaInsertable(params: { id: XoBrowserMediaSession['id']; vmId: XoVm['id'] }): void
   /** Eject the ISO of a browser media session, release its storage, and disconnect the browser */
   ejectBrowserMedia(id: XoBrowserMediaSession['id']): Promise<void>
