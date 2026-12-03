@@ -21,6 +21,7 @@ import {
   type XoVm,
   type XoVmTemplate,
 } from '@vates/types'
+import { incorrectState, invalidParameters } from 'xo-common/api-errors.js'
 import { Response as ExResponse } from 'express'
 import { Readable, Writable } from 'node:stream'
 
@@ -240,6 +241,61 @@ export class VmService {
     }
 
     await xoApp.getXapi(id).editVm(id, editProps)
+  }
+
+  /**
+   * Without `vbdIds`, eject the CD inserted in the VM, if any: when several are inserted, the ones to eject must be
+   * chosen with `vbdIds`
+   */
+  async ejectCd(id: XoVm['id'], vbdIds?: XoVbd['id'][]): Promise<void> {
+    const vm = this.#restApi.getObject<XoVm>(id, 'VM')
+
+    // XAPI only allows VBD.eject on a halted or running VM
+    if (vm.power_state !== VM_POWER_STATE.HALTED && vm.power_state !== VM_POWER_STATE.RUNNING) {
+      throw incorrectState({
+        actual: vm.power_state,
+        expected: [VM_POWER_STATE.HALTED, VM_POWER_STATE.RUNNING],
+        object: vm.id,
+        property: 'power_state',
+      })
+    }
+
+    if (vbdIds === undefined) {
+      // an empty CD drive has no VDI
+      const insertedCdIds = vm.$VBDs.filter(vbdId => {
+        const vbd = this.#restApi.getObject<XoVbd>(vbdId, 'VBD')
+        return vbd.is_cd_drive && vbd.VDI !== undefined
+      })
+
+      if (insertedCdIds.length > 1) {
+        throw invalidParameters(`several CDs are inserted in VM ${vm.id}, choose the ones to eject with vbdIds`, {
+          vbdIds: insertedCdIds,
+        })
+      }
+
+      vbdIds = insertedCdIds
+    } else {
+      // check all the VBDs before ejecting any of them
+      for (const vbdId of vbdIds) {
+        const vbd = this.#restApi.getObject<XoVbd>(vbdId, 'VBD')
+        if (vbd.VM !== vm.id) {
+          throw invalidParameters(`VBD ${vbdId} does not belong to VM ${vm.id}`)
+        }
+        if (!vbd.is_cd_drive) {
+          throw invalidParameters(`VBD ${vbdId} is not a CD drive`)
+        }
+      }
+    }
+
+    for (const vbdId of vbdIds) {
+      const xapiVbd = this.#restApi.getXapiObject<XoVbd>(vbdId, 'VBD')
+      await xapiVbd.$xapi.callAsync('VBD.eject', xapiVbd.$ref).catch(error => {
+        // the drive is already empty, which is the expected result
+        if (error.code !== 'VBD_IS_EMPTY') {
+          throw error
+        }
+      })
+    }
   }
 
   #getDashboardQuickInfo(id: XoVm['id']): VmDashboard['quickInfo'] {
