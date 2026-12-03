@@ -146,18 +146,15 @@ export class UserController extends XoController<XoUser> {
    * - resource: user, action: update:firstname (if firstname is passed)
    * - resource: user, action: update:lastname (if lastname is passed)
    * - resource: user, action: update:name (if name is passed)
-   * - resource: user, action: update:password (if password is passed)
    * - resource: user, action: update:permission (if permission is passed)
    * - resource: user, action: update:preferences (if preferences is passed)
    * - resource: user, action: update:username (if username is passed)
    *
-   * To change a password, prefer `POST /users/{id}/actions/change_password`:
-   * it checks the old password and revokes the authentication tokens of the user
+   * To change a password, use `POST /users/{id}/actions/change_password`
    *
    * @example id "722d17b9-699b-49d2-8193-be1ac573d3de"
    * @example body {
    *   "name": "updated user name",
-   *   "password": "newP4ssword",
    *   "permission": "admin",
    *   "preferences": {}
    *  }
@@ -172,7 +169,6 @@ export class UserController extends XoController<XoUser> {
         'update:firstname',
         'update:lastname',
         'update:name',
-        'update:password',
         'update:permission',
         'update:preferences',
         'update:username',
