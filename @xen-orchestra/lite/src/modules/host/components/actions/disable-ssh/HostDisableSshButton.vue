@@ -7,7 +7,8 @@
     icon="action:disable"
     @click="disableSsh()"
   >
-    {{ t('action:disable-ssh-auto-enable-if-xapi-down') }}
+    {{ t('action:disable-ssh') }}
+    <i class="em-dash-prefix">{{ t('auto-enable-if-xapi-goes-down') }}</i>
   </MenuItem>
 </template>
 
