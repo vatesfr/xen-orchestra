@@ -9,4 +9,5 @@ export default {
     netmask: true,
   },
   delete: true,
+  forget: true,
 }

@@ -4,6 +4,7 @@ import {
   XenApiHostWrapped,
   XenApiNetwork,
   XenApiNetworkWrapped,
+  XenApiPif,
   XenApiRecord,
   XenApiSr,
   XenApiTask,
@@ -188,7 +189,6 @@ export interface Xapi {
     mtu?: number
   }): Promise<XenApiNetworkWrapped>
   deleteNetwork(id: XoNetwork['id']): Promise<void>
-  deletePif(id: XoPif['id']): Promise<void>
   deleteVif(vifId: XoVif['id']): Promise<void>
   disconnectVif(vifId: XoVif['id']): Promise<void>
   exportVmOva(vmRef: XenApiVm['$ref'], opts?: { signal?: AbortSignal }): Promise<PassThrough>
@@ -420,6 +420,8 @@ export interface Xapi {
     srId: XenApiSr['$ref'] | XoSr['id'],
     opts?: { _failOnCbtError?: boolean }
   ): Promise<XenApiVdi>
+  PIF_destroy(ref: XenApiPif['$ref']): Promise<void>
+  PIF_forget(ref: XenApiPif['$ref']): Promise<void>
   VBD_create(params: {
     bootable?: boolean
     empty?: boolean
