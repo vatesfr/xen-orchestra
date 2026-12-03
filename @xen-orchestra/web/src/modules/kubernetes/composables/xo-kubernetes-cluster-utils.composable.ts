@@ -1,6 +1,6 @@
-import type { KubernetesClusterOperation, XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
+import { useXoKubernetesClusterOperationLabel } from '@/modules/kubernetes/composables/xo-kubernetes-cluster-operation-label.composable.ts'
+import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
 import { clusterCurrentOperation } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
-import { useMapper } from '@core/packages/mapper'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { computed, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -36,18 +36,9 @@ export function useXoKubernetesClusterUtils(rawCluster: MaybeRefOrGetter<XoKuber
 
   const isChangingState = computed(() => pendingOperation.value !== undefined)
 
-  const currentOperation = useMapper<KubernetesClusterOperation | 'unknown', string>(
-    () => pendingOperation.value,
-    {
-      deleting: t('deleting'),
-      upgrading: t('upgrading'),
-      scaling: t('scaling'),
-      updating: t('updating'),
-      provisioning: t('provisioning'),
-      unknown: '',
-    },
-    'unknown'
-  )
+  const { getClusterOperationLabel } = useXoKubernetesClusterOperationLabel()
+
+  const currentOperation = computed(() => getClusterOperationLabel(pendingOperation.value))
 
   return {
     createdAtFormatted,

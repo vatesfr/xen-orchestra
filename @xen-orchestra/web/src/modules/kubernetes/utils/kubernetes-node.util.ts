@@ -6,7 +6,7 @@ import type {
   XoKubernetesNode,
 } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
 import { clusterCurrentOperation } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
-import type { ObjectState } from '@core/icons'
+import { type IconName, objectIcon, type ObjectState } from '@core/icons'
 
 export function isControlPlaneNode(node: XoKubernetesNode): boolean {
   return node.role === 'control-plane'
@@ -36,21 +36,6 @@ export function nodeSchedulingStatus(node: XoKubernetesNode): KubernetesScheduli
 }
 
 /**
- * State displayed on the node icon: cordoned first as it prevents scheduling, then paused reconciliation
- */
-export function nodeIconState(node: XoKubernetesNode): ObjectState<'kubernetes-node'> | undefined {
-  if (nodeSchedulingStatus(node) !== 'schedulable') {
-    return 'cordoned'
-  }
-
-  if (node.is_reconciliation_paused) {
-    return 'paused'
-  }
-
-  return undefined
-}
-
-/**
  * Operation in progress on the node: its own drain first, then the cluster operations that affect its nodes
  */
 export function nodeCurrentOperation(
@@ -75,4 +60,32 @@ export function nodeCurrentOperation(
     default:
       return undefined
   }
+}
+
+/**
+ * Cordoned comes before paused reconciliation as it prevents scheduling
+ */
+export function nodeIconState(
+  node: XoKubernetesNode,
+  cluster: XoKubernetesCluster | undefined
+): ObjectState<'kubernetes-node'> | undefined {
+  if (nodeCurrentOperation(node, cluster) !== undefined) {
+    return 'busy'
+  }
+
+  if (nodeSchedulingStatus(node) !== 'schedulable') {
+    return 'cordoned'
+  }
+
+  if (node.is_reconciliation_paused) {
+    return 'paused'
+  }
+
+  return undefined
+}
+
+export function getKubernetesNodeIcon(node: XoKubernetesNode, cluster: XoKubernetesCluster | undefined): IconName {
+  const state = nodeIconState(node, cluster)
+
+  return state === undefined ? 'object:kubernetes-node' : objectIcon('kubernetes-node', state)
 }

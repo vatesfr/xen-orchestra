@@ -1,5 +1,6 @@
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
 import {
+  getKubernetesNodeIcon,
   nodeCurrentOperation,
   nodeIconState,
   nodeReadyStatus,
@@ -44,23 +45,49 @@ describe('nodeSchedulingStatus', () => {
 
 describe('nodeIconState', () => {
   it('returns undefined when the node is schedulable and its reconciliation is running', () => {
-    expect(nodeIconState(createKubernetesNode())).toBeUndefined()
+    expect(nodeIconState(createKubernetesNode(), undefined)).toBeUndefined()
   })
 
   it('returns paused when the node reconciliation is paused', () => {
-    expect(nodeIconState(createKubernetesNode({ is_reconciliation_paused: true }))).toBe('paused')
+    expect(nodeIconState(createKubernetesNode({ is_reconciliation_paused: true }), undefined)).toBe('paused')
   })
 
   it('returns cordoned when the node is cordoned', () => {
-    expect(nodeIconState(createKubernetesNode({ is_cordon: true }))).toBe('cordoned')
-  })
-
-  it('returns cordoned when the node is draining', () => {
-    expect(nodeIconState(createKubernetesNode({ is_draining: true }))).toBe('cordoned')
+    expect(nodeIconState(createKubernetesNode({ is_cordon: true }), undefined)).toBe('cordoned')
   })
 
   it('returns cordoned when the node is cordoned and its reconciliation is paused', () => {
-    expect(nodeIconState(createKubernetesNode({ is_cordon: true, is_reconciliation_paused: true }))).toBe('cordoned')
+    const node = createKubernetesNode({ is_cordon: true, is_reconciliation_paused: true })
+
+    expect(nodeIconState(node, undefined)).toBe('cordoned')
+  })
+
+  it('returns busy when the node is draining', () => {
+    expect(nodeIconState(createKubernetesNode({ is_cordon: true, is_draining: true }), undefined)).toBe('busy')
+  })
+
+  it('returns busy when a cluster operation affects the node, even when the node is cordoned', () => {
+    const node = createKubernetesNode({ is_cordon: true })
+
+    expect(nodeIconState(node, createKubernetesCluster({ is_upgrading: true }))).toBe('busy')
+  })
+})
+
+describe('getKubernetesNodeIcon', () => {
+  it('returns the plain node icon when the node has no state to show', () => {
+    expect(getKubernetesNodeIcon(createKubernetesNode(), undefined)).toBe('object:kubernetes-node')
+  })
+
+  it('returns the icon of the node state', () => {
+    const node = createKubernetesNode({ is_cordon: true })
+
+    expect(getKubernetesNodeIcon(node, undefined)).toBe('object:kubernetes-node:cordoned')
+  })
+
+  it('returns the busy icon while an operation is in progress', () => {
+    const node = createKubernetesNode({ is_draining: true })
+
+    expect(getKubernetesNodeIcon(node, undefined)).toBe('object:kubernetes-node:busy')
   })
 })
 

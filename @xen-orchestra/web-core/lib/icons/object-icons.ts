@@ -314,9 +314,11 @@ export const objectIcons = defineIconPack({
   kubernetes: constructIcon(faKubernetes),
   'kubernetes-cluster': constructIcon(faKubernetes),
   'kubernetes-cluster:paused': [constructIcon(faKubernetes), ...constructCircleStatus('paused-circle')],
+  'kubernetes-cluster:busy': [constructIcon(faKubernetes), { icon: busy }],
   'kubernetes-node': constructIcon(faDesktop),
   'kubernetes-node:paused': [constructIcon(faDesktop), ...constructCircleStatus('paused-circle')],
   'kubernetes-node:cordoned': [constructIcon(faDesktop), ...constructCircleStatus('host-disabled-circle')],
+  'kubernetes-node:busy': [constructIcon(faDesktop), { icon: busy }],
   'kubernetes-namespace': constructIcon(faFolderOpen),
   'kubernetes-pod': constructIcon(faXRay),
 })
