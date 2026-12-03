@@ -223,6 +223,11 @@ export const create = defer(async function ($defer, params) {
   }
 
   if (params.createVtpm) {
+    // the VM has inherited a copy of the VTPM of its template and cannot have a second one
+    for (const inheritedVtpmRef of await xapi.getField('VM', xapiVm.$ref, 'VTPMs')) {
+      await xapi.call('VTPM.destroy', inheritedVtpmRef)
+    }
+
     const vtpmRef = await xapi.VTPM_create({ VM: xapiVm.$ref })
     $defer.onFailure(() => xapi.call('VTPM.destroy', vtpmRef))
   }
