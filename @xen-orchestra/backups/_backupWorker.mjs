@@ -14,9 +14,9 @@ import { decorateMethodsWith } from '@vates/decorate-with'
 import { deduped } from '@vates/disposable/deduped.js'
 import { getHandler } from '@xen-orchestra/fs'
 import { parseDuration } from '@vates/parse-duration'
-import { Task } from '@vates/task'
 import { Xapi } from '@xen-orchestra/xapi'
 
+import { BackupWorkerJob } from './_backupWorkerJob.mjs'
 import { RemoteAdapter } from './RemoteAdapter.mjs'
 
 createCachedLookup().patchGlobal()
@@ -131,12 +131,19 @@ const emitMessage = message => {
   process.send(message)
 }
 
+const job = new BackupWorkerJob(emitMessage)
+
 // Received message:
 //
 // Message {
 //   action: 'run'
 //   data: object
 //   runWithLogs: boolean
+// }
+//
+// Message {
+//   action: 'abort'
+//   skipCleanup: boolean // also stop the cleanup of the run
 // }
 //
 // Sent message:
@@ -150,7 +157,9 @@ const emitMessage = message => {
 process.on('message', async message => {
   debug('message received', { message })
 
-  if (message.action === 'run') {
+  if (message.action === 'abort') {
+    job.abort(message)
+  } else if (message.action === 'run') {
     const resourceStart = process.resourceUsage()
     const timeStart = process.hrtime.bigint()
     info('starting backup')
@@ -174,33 +183,7 @@ process.on('message', async message => {
 
     const backupWorker = new BackupWorker(message.data)
     try {
-      const result = message.runWithLogs
-        ? await Task.run(
-            {
-              properties: { name: 'backup run', ...message.data.jobData },
-              // the steps of an aborted backup are skipped, as when the backup runs in the main thread
-              skipSubtasksAfterAbort: true,
-              onProgress: data =>
-                emitMessage({
-                  data,
-                  type: 'log',
-                }),
-            },
-            () => backupWorker.run()
-          )
-        : await backupWorker.run()
-
-      emitMessage({
-        type: 'result',
-        result,
-        status: 'success',
-      })
-    } catch (error) {
-      emitMessage({
-        type: 'result',
-        result: error,
-        status: 'failure',
-      })
+      await job.run(message, () => backupWorker.run())
     } finally {
       info('backup has ended')
       await ignoreErrors.call(backupWorker.debounceResource.flushAll())
