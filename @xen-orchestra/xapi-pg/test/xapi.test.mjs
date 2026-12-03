@@ -27,8 +27,8 @@ function xapiClass(name, fields, state, properties = {}) {
   }
 }
 
-suite('xapi JSON transformation tests', function () {
-  test('loadXapiClasses can do a simple parsing', function () {
+void suite('xapi JSON transformation tests', function () {
+  void test('loadXapiClasses can do a simple parsing', function () {
     const input = [
       xapiClass(
         'cls1',
@@ -56,7 +56,7 @@ suite('xapi JSON transformation tests', function () {
     assert.deepEqual(result, expected)
   })
 
-  test('loadXapiClasses cleans up the Json', function () {
+  void test('loadXapiClasses cleans up the Json', function () {
     const input = [
       xapiClass(
         'cls1',
@@ -93,7 +93,7 @@ suite('xapi JSON transformation tests', function () {
     assert.deepEqual(result, expected)
   })
 
-  test('loadXapiClasses removes published fields pointing to filtered out classes', function () {
+  void test('loadXapiClasses removes published fields pointing to filtered out classes', function () {
     const input = [
       xapiClass(
         'cls1',

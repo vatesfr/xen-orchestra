@@ -10,7 +10,7 @@ import {
 } from '../src/db_history.mjs'
 import { setupDatabase } from './database.mjs'
 
-suite('db_history tests', async function () {
+void suite('db_history tests', async function () {
   const database = setupDatabase({ after, afterEach, before, beforeEach })
   const random_slug = (Math.random() + 1).toString(36).substring(2)
   const schema_prefix = 'test_history_' + random_slug
@@ -21,7 +21,7 @@ suite('db_history tests', async function () {
     await dbClient.query(`CREATE SCHEMA ${escapeIdentifier(EVENT_SCHEMA)}`)
   })
 
-  test('createEventModels creates the required models', async function () {
+  void test('createEventModels creates the required models', async function () {
     const { historyTableName, eventTableName, ref2UuidTableName, getDDL } = await createEventModels(EVENT_SCHEMA)
     for (const statement of getDDL()) {
       await dbClient.query(statement)
@@ -39,7 +39,7 @@ suite('db_history tests', async function () {
     assert.ok(tables.has('ref_uuid_assoc'))
   })
 
-  test('recordEventsForClass and eventsFrom work together', async function () {
+  void test('recordEventsForClass and eventsFrom work together', async function () {
     const { historyTableName, eventTableName, getDDL } = await createEventModels(EVENT_SCHEMA)
     for (const statement of getDDL()) {
       await dbClient.query(statement)
@@ -51,21 +51,21 @@ suite('db_history tests', async function () {
     await dbClient.query(`INSERT INTO ${eventTableName} (token) VALUES ($1), ($2), ($3)`, [token1, token2, token3])
     await recordEventsForClass(
       dbClient,
-      [{ snapshot: { uuid: 'uuid1' }, operation: 'add' }],
+      [{ snapshot: { uuid: 'uuid1' }, operation: 'add', class: 'VM' }],
       'VM',
       historyTableName,
       token1
     )
     await recordEventsForClass(
       dbClient,
-      [{ snapshot: { uuid: 'uuid1' }, operation: 'mod' }],
+      [{ snapshot: { uuid: 'uuid1' }, operation: 'mod', class: 'VM' }],
       'VM',
       historyTableName,
       token2
     )
     await recordEventsForClass(
       dbClient,
-      [{ snapshot: { uuid: 'uuid2' }, operation: 'add' }],
+      [{ snapshot: { uuid: 'uuid2' }, operation: 'add', class: 'VM' }],
       'VM',
       historyTableName,
       token2
@@ -80,7 +80,7 @@ suite('db_history tests', async function () {
 
     await recordEventsForClass(
       dbClient,
-      [{ snapshot: { uuid: 'uuid1' }, operation: 'del' }],
+      [{ snapshot: { uuid: 'uuid1' }, operation: 'del', class: 'VM' }],
       'VM',
       historyTableName,
       token3
@@ -93,7 +93,7 @@ suite('db_history tests', async function () {
     assert.deepStrictEqual(result2.del, ['uuid1'])
   })
 
-  test('getValidRefCounts returns correct count', async function () {
+  void test('getValidRefCounts returns correct count', async function () {
     const { historyTableName, eventTableName, getDDL } = await createEventModels(EVENT_SCHEMA)
     for (const statement of getDDL()) {
       await dbClient.query(statement)
@@ -104,9 +104,9 @@ suite('db_history tests', async function () {
     await recordEventsForClass(
       dbClient,
       [
-        { snapshot: { uuid: 'uuid1' }, operation: 'add' },
-        { snapshot: { uuid: 'uuid2' }, operation: 'add' },
-        { snapshot: { uuid: 'uuid3' }, operation: 'del' },
+        { snapshot: { uuid: 'uuid1' }, operation: 'add', class: 'VM' },
+        { snapshot: { uuid: 'uuid2' }, operation: 'add', class: 'VM' },
+        { snapshot: { uuid: 'uuid3' }, operation: 'del', class: 'VM' },
       ],
       'VM',
       historyTableName,
@@ -117,7 +117,7 @@ suite('db_history tests', async function () {
     assert.strictEqual(count, 2)
   })
 
-  test('ReferenceStore stores and retrieves associations', async function () {
+  void test('ReferenceStore stores and retrieves associations', async function () {
     const { ref2UuidTableName, getDDL } = await createEventModels(EVENT_SCHEMA)
     for (const statement of getDDL()) {
       await dbClient.query(statement)
@@ -146,7 +146,7 @@ suite('db_history tests', async function () {
     assert.strictEqual(refs2.get('uuid2'), 'ref2')
   })
 
-  test('ReferenceStore handle NULL_REF', async function () {
+  void test('ReferenceStore handle NULL_REF', async function () {
     const { ref2UuidTableName } = await createEventModels(EVENT_SCHEMA)
     const store = new ReferenceStore(ref2UuidTableName, 'lifetime')
     const uuids = await store.bulkSearchUuid(['OpaqueRef:NULL'])

@@ -14,19 +14,19 @@ import {
 
 import { UUID_TYPE } from '../src/types.mjs'
 
-suite('sql.mjs unit tests', function () {
-  test('absRelationEsc escapes schema and table name', function () {
+void suite('sql.mjs unit tests', function () {
+  void test('absRelationEsc escapes schema and table name', function () {
     const actual = absRelationEsc('my_schema', 'my_table')
     assert.strictEqual(actual, '"my_schema"."my_table"')
   })
 
-  test('absReferenceEsc escapes schema, table, and column name', function () {
+  void test('absReferenceEsc escapes schema, table, and column name', function () {
     const actual = absReferenceEsc('my_schema', 'my_table', 'my_col')
     assert.strictEqual(actual, '"my_schema"."my_table"("my_col")')
   })
 
-  suite('TableCreator', function () {
-    test('addColumn adds basic column', function () {
+  void suite('TableCreator', function () {
+    void test('addColumn adds basic column', function () {
       const tc = new TableCreator('s', 't', 'table comment')
       tc.addColumn('col1', 'text')
       const ddl = tc.getDDL()
@@ -34,7 +34,7 @@ suite('sql.mjs unit tests', function () {
       assert.ok(ddl.delayed.some(s => s.includes('COMMENT ON TABLE "s"."t" IS \'table comment\'')))
     })
 
-    test('addColumn adds comment column', function () {
+    void test('addColumn adds comment column', function () {
       const tc = new TableCreator('s', 't', 'table comment')
       tc.addColumn('col1', 'text', undefined, null, 'test comment')
       const ddl = tc.getDDL()
@@ -42,14 +42,14 @@ suite('sql.mjs unit tests', function () {
       assert.ok(ddl.delayed.some(s => s.includes('COMMENT ON COLUMN "s"."t"."col1" IS \'test comment\'')))
     })
 
-    test('addColumn adds column with default value', function () {
+    void test('addColumn adds column with default value', function () {
       const tc = new TableCreator('s', 't')
       tc.addColumn('col1', 'text', 'default_val')
       const ddl = tc.getDDL()
       assert.ok(ddl.immediate[0].includes('"col1" text DEFAULT \'default_val\''))
     })
 
-    test('addColumn adds column with reference (delayed)', function () {
+    void test('addColumn adds column with reference (delayed)', function () {
       const tc = new TableCreator('s', 't')
       tc.addColumn('col1', 'uuid', null, { schema: 's2', table: 't2', column: 'uuid' })
       const ddl = tc.getDDL()
@@ -59,7 +59,7 @@ suite('sql.mjs unit tests', function () {
       assert.ok(ddl.delayed.some(s => s.includes('ADD COLUMN IF NOT EXISTS "col1" uuid REFERENCES "s2"."t2"("uuid")')))
     })
 
-    test('addPrimaryKey adds primary key to immediate DDL if columns are available', function () {
+    void test('addPrimaryKey adds primary key to immediate DDL if columns are available', function () {
       const tc = new TableCreator('s', 't')
       tc.addColumn('id', 'uuid')
       tc.addPrimaryKey('id')
@@ -67,7 +67,7 @@ suite('sql.mjs unit tests', function () {
       assert.ok(ddl.immediate[0].includes('PRIMARY KEY ("id")'))
     })
 
-    test('addPrimaryKey adds primary key to delayed DDL if some columns are references', function () {
+    void test('addPrimaryKey adds primary key to delayed DDL if some columns are references', function () {
       const tc = new TableCreator('s', 't')
       tc.addColumn('id', 'uuid', null, { schema: 's2', table: 't2', column: 'uuid' })
       tc.addPrimaryKey('id')
@@ -77,7 +77,7 @@ suite('sql.mjs unit tests', function () {
       assert.ok(ddl.delayed.some(s => s.includes('ADD PRIMARY KEY ("id")')))
     })
 
-    test('addIndex adds index to delayed DDL', function () {
+    void test('addIndex adds index to delayed DDL', function () {
       const tc = new TableCreator('s', 't')
       tc.addColumn('col1', 'text')
       tc.addIndex('idx_col1', ['col1'])
@@ -86,7 +86,7 @@ suite('sql.mjs unit tests', function () {
     })
   })
 
-  suite('createInsert', function () {
+  void suite('createInsert', function () {
     const mockXapiDbClass = {
       getTableNameEsc: () => '"s"."t"',
       getField: _name => ({
@@ -94,7 +94,7 @@ suite('sql.mjs unit tests', function () {
       }),
     }
 
-    test('generates correct SQL with NOTHING conflict action', function () {
+    void test('generates correct SQL with NOTHING conflict action', function () {
       const columns = ['uuid', 'name']
       const records = [{ uuid: 'u1', name: 'n1' }]
       const result = createInsert(mockXapiDbClass, [], columns, records)
@@ -104,7 +104,7 @@ suite('sql.mjs unit tests', function () {
       assert.deepStrictEqual(result.bind, [['u1'], ['n1']])
     })
 
-    test('generates correct SQL with UPDATE SET conflict action', function () {
+    void test('generates correct SQL with UPDATE SET conflict action', function () {
       const columns = ['uuid', 'name']
       const records = [{ uuid: 'u1', name: 'n1' }]
       const result = createInsert(mockXapiDbClass, ['name'], columns, records)
@@ -113,8 +113,8 @@ suite('sql.mjs unit tests', function () {
     })
   })
 
-  suite('SetFieldDbSaver', function () {
-    test('mergeStatement is correctly generated', function () {
+  void suite('SetFieldDbSaver', function () {
+    void test('mergeStatement is correctly generated', function () {
       const saver = new SetFieldDbSaver('"s"."t"', 'field')
       assert.ok(saver.mergeStatement.includes('MERGE INTO "s"."t" t'))
       assert.ok(saver.mergeStatement.includes(`USING UNNEST($1::${UUID_TYPE}[], $2::${UUID_TYPE}[])`))
@@ -125,8 +125,8 @@ suite('sql.mjs unit tests', function () {
     })
   })
 
-  suite('MapFieldDbSaver', function () {
-    test('mergeStatement is correctly generated', function () {
+  void suite('MapFieldDbSaver', function () {
+    void test('mergeStatement is correctly generated', function () {
       const saver = new MapFieldDbSaver('"s"."t"', 'field', 'text', 'uuid')
       assert.ok(saver.mergeStatement.includes('MERGE INTO "s"."t" t'))
       assert.ok(saver.mergeStatement.includes(`USING UNNEST($1::${UUID_TYPE}[], $2::text[], $3::uuid[])`))
@@ -136,8 +136,8 @@ suite('sql.mjs unit tests', function () {
     })
   })
 
-  suite('createViewDDL', function () {
-    test('generates CREATE OR REPLACE VIEW statement', function () {
+  void suite('createViewDDL', function () {
+    void test('generates CREATE OR REPLACE VIEW statement', function () {
       const mockCls = {
         getTableNameEsc: () => '"s"."t"',
         fields: [
@@ -166,8 +166,8 @@ suite('sql.mjs unit tests', function () {
     })
   })
 
-  describe('withClient', () => {
-    it('should get a client from the pool, run the task, and release it', async () => {
+  void describe('withClient', () => {
+    void it('should get a client from the pool, run the task, and release it', async () => {
       const pool = new Pool()
       const client = new Client()
 
@@ -189,7 +189,7 @@ suite('sql.mjs unit tests', function () {
       assert.strictEqual(client.release.mock.calls.length, 1)
     })
 
-    it('should just run the task if a client is passed', async () => {
+    void it('should just run the task if a client is passed', async () => {
       const client = new Client()
       client.release = () => {}
       mock.method(client, 'release', () => {})
@@ -207,7 +207,7 @@ suite('sql.mjs unit tests', function () {
       assert.strictEqual(client.release.mock.calls.length, 0)
     })
 
-    it('should throw an error if an unknown object is passed', async () => {
+    void it('should throw an error if an unknown object is passed', async () => {
       await assert.rejects(
         async () => {
           await withClient({}, async () => {})

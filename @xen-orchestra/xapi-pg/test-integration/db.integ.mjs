@@ -10,7 +10,7 @@ function normalizeSQLStatement(expectedMerge) {
   return expectedMerge.replace(/\n/g, '').replace(/\s+/g, ' ').trim()
 }
 
-suite('live DB tests', async function () {
+void suite('live DB tests', async function () {
   // https://stackoverflow.com/a/8084248
   const random_slug = (Math.random() + 1).toString(36).substring(2)
   const schema_prefix = 'test_' + random_slug
@@ -123,7 +123,7 @@ suite('live DB tests', async function () {
     assert.deepEqual(await getViewContent('cls'), expectedViewRows)
   })
 
-  test('default values work', async function () {
+  void test('default values work', async function () {
     const mapField = 'field1'
     const fieldType = 'string'
     const cls = {
@@ -149,7 +149,7 @@ suite('live DB tests', async function () {
     assert.deepEqual(await getViewContent('cls'), expectedViewRows)
   })
 
-  suite('map field work correctly', async function () {
+  void suite('map field work correctly', async function () {
     const networkClass = {
       name: 'network',
       fields: {
@@ -185,13 +185,13 @@ suite('live DB tests', async function () {
         )
       ).rows
     }
-    test('persistEntities() works', async () => {
+    void test('persistEntities() works', async () => {
       assert.deepEqual(await getViewContent('network'), [
         { uuid: '#network1', assigned_ips: { '#vif1': '192.168.0.1', '#vif2': '192.168.0.2' } },
         bystanderNetwork,
       ])
     })
-    test('persistEntities() can delete one map entry', async () => {
+    void test('persistEntities() can delete one map entry', async () => {
       const editedNetwork1 = { network: [{ uuid: '#network1', assigned_ips: { '#vif1': '192.168.0.1' } }] }
       await persistEntities(dbClient, editedNetwork1, xapiDbClasses, identityResolver)
       assert.deepEqual(await getViewContent('network'), [
@@ -199,7 +199,7 @@ suite('live DB tests', async function () {
         bystanderNetwork,
       ])
     })
-    test('persistEntities() can replace the whole map', async () => {
+    void test('persistEntities() can replace the whole map', async () => {
       const editedNetwork1 = { network: [{ uuid: '#network1', assigned_ips: { '#vif3': '192.168.0.3' } }] }
       await persistEntities(dbClient, editedNetwork1, xapiDbClasses, identityResolver)
       assert.deepEqual(await getViewContent('network'), [
@@ -207,24 +207,24 @@ suite('live DB tests', async function () {
         bystanderNetwork,
       ])
     })
-    test('can delete cascade on map owner', async () => {
+    void test('can delete cascade on map owner', async () => {
       await dbClient.query(`DELETE FROM ${xapiDbClasses.network.getTableNameEsc()} WHERE uuid = '#network1'`)
       assert.deepEqual(await getAllMapRows(), [{ owner: '#network2', key: '#vif4', value: '192.168.4.4' }])
     })
-    test('can delete cascade on map target', async () => {
+    void test('can delete cascade on map target', async () => {
       await dbClient.query(`DELETE FROM ${xapiDbClasses.VIF.getTableNameEsc()} WHERE uuid = '#vif2'`)
       assert.deepEqual(await getAllMapRows(), [
         { owner: '#network1', key: '#vif1', value: '192.168.0.1' },
         { owner: '#network2', key: '#vif4', value: '192.168.4.4' },
       ])
     })
-    test('persistEntities() can clear a whole map', async () => {
+    void test('persistEntities() can clear a whole map', async () => {
       const editedNetwork1 = { network: [{ uuid: '#network1', assigned_ips: {} }] }
       await persistEntities(dbClient, editedNetwork1, xapiDbClasses, identityResolver)
       assert.deepEqual(await getViewContent('network'), [{ uuid: '#network1', assigned_ips: {} }, bystanderNetwork])
     })
 
-    test('we get the correct MERGE statement', async () => {
+    void test('we get the correct MERGE statement', async () => {
       const expectedMerge = `
         MERGE INTO "${TABLE_SCHEMA}"."network_assigned_ips" t
               USING UNNEST($1::VARCHAR(40)[], $2::VARCHAR(40)[], $3::TEXT[]) AS src(owner, key, value)
@@ -266,7 +266,7 @@ suite('live DB tests', async function () {
         { owner: '#network2', key: '#vif4', value: '192.168.4.4' }, // bystander left untouched
       ])
     })
-    test('we get the correct CREATE VIEW statement', async () => {
+    void test('we get the correct CREATE VIEW statement', async () => {
       const ddl = createViewsDDL(VIEW_SCHEMA, xapiDbClasses, new Map([['network', viewNames.get('network')]]))
       /** - `LATERAL` allows us to run a query referencing the table in the `FROM` (the `WHERE linked."network"=uuid` would error otherwise)
        *  - `LEFT JOIN` forces the lateral query to run from every row of the table `network`, including the ones whose assigned_ips is empty
@@ -295,7 +295,7 @@ suite('live DB tests', async function () {
     })
   })
 
-  suite('set field work correctly', async function () {
+  void suite('set field work correctly', async function () {
     const networkClass = {
       name: 'network',
       fields: {
@@ -331,39 +331,39 @@ suite('live DB tests', async function () {
         )
       ).rows
     }
-    test('persistEntities() works', async () => {
+    void test('persistEntities() works', async () => {
       assert.deepEqual(await getViewContent('network'), [
         { uuid: '#network1', VIFs: ['#vif1', '#vif2'] },
         bystanderNetwork,
       ])
     })
-    test('persistEntities() can delete one set entry', async () => {
+    void test('persistEntities() can delete one set entry', async () => {
       const editedNetwork1 = { network: [{ uuid: '#network1', VIFs: ['#vif2'] }] }
       await persistEntities(dbClient, editedNetwork1, xapiDbClasses, identityResolver)
       assert.deepEqual(await getViewContent('network'), [{ uuid: '#network1', VIFs: ['#vif2'] }, bystanderNetwork])
     })
-    test('persistEntities() can replace the whole set', async () => {
+    void test('persistEntities() can replace the whole set', async () => {
       const editedNetwork1 = { network: [{ uuid: '#network1', VIFs: ['#vif3'] }] }
       await persistEntities(dbClient, editedNetwork1, xapiDbClasses, identityResolver)
       assert.deepEqual(await getViewContent('network'), [{ uuid: '#network1', VIFs: ['#vif3'] }, bystanderNetwork])
     })
-    test('can delete cascade on set owner', async () => {
+    void test('can delete cascade on set owner', async () => {
       await dbClient.query(`DELETE FROM ${xapiDbClasses.network.getTableNameEsc()} WHERE uuid = '#network1'`)
       assert.deepEqual(await getAllSetsRows(), [{ member: '#vif4', owner: '#network2' }])
     })
-    test('can delete cascade on set target', async () => {
+    void test('can delete cascade on set target', async () => {
       await dbClient.query(`DELETE FROM ${xapiDbClasses.VIF.getTableNameEsc()} WHERE uuid = '#vif2'`)
       assert.deepEqual(await getAllSetsRows(), [
         { member: '#vif1', owner: '#network1' },
         { member: '#vif4', owner: '#network2' },
       ])
     })
-    test('persistEntities() can clear a whole set', async () => {
+    void test('persistEntities() can clear a whole set', async () => {
       const editedNetwork1 = { network: [{ uuid: '#network1', VIFs: [] }] }
       await persistEntities(dbClient, editedNetwork1, xapiDbClasses, identityResolver)
       assert.deepEqual(await getViewContent('network'), [{ uuid: '#network1', VIFs: [] }, bystanderNetwork])
     })
-    test('we get the correct MERGE statement', async () => {
+    void test('we get the correct MERGE statement', async () => {
       const expectedMerge = `
         MERGE INTO "${TABLE_SCHEMA}"."network_VIFs" t
               USING UNNEST($1::VARCHAR(40)[], $2::VARCHAR(40)[]) AS src(owner, member)
@@ -404,7 +404,7 @@ suite('live DB tests', async function () {
         { owner: '#network2', member: '#vif4' }, // bystander left untouched
       ])
     })
-    test('we get the correct CREATE VIEW statement', async () => {
+    void test('we get the correct CREATE VIEW statement', async () => {
       const ddl = createViewsDDL(VIEW_SCHEMA, xapiDbClasses, new Map([['network', viewNames.get('network')]]))
       /** - `LATERAL` allows us to run a query referencing the table in the `FROM` (the `WHERE linked."network"=uuid` would error otherwise)
        *  - `LEFT JOIN` forces the lateral query to run from every row of the table `network`, including the ones whose VIFs is empty
@@ -433,7 +433,7 @@ suite('live DB tests', async function () {
     })
   })
 
-  test('ref field work correctly', async function () {
+  void test('ref field work correctly', async function () {
     const cls = {
       name: 'cls',
       fields: {
@@ -457,7 +457,7 @@ suite('live DB tests', async function () {
     assert.deepEqual(await getViewContent('cls'), recordsByClass.cls)
   })
 
-  test('persistNonRefRecordsToDB can save stuff', async function () {
+  void test('persistNonRefRecordsToDB can save stuff', async function () {
     const cls = {
       name: 'cls',
       fields: {

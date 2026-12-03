@@ -3,9 +3,9 @@ import { getDbObjectsForSchemas, getSchemaPrefixes } from '../src/conmon_configu
 import { ensureSchemasExistsWithoutConflict } from '../src/sql.mjs'
 import { setupDatabase } from './database.mjs'
 
-suite('sql.mjs integration tests', async function () {
+void suite('sql.mjs integration tests', async function () {
   const database = setupDatabase({ after, afterEach, before, beforeEach })
-  test('create the whole DDL successfully', async function () {
+  void test('create the whole DDL successfully', async function () {
     const prefixes = getSchemaPrefixes()
     const schemas = await ensureSchemasExistsWithoutConflict(database.dbClient, 'pool1', prefixes)
     const result = await getDbObjectsForSchemas(schemas)

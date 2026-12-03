@@ -5,7 +5,7 @@ import { Client as DBClient, escapeIdentifier, escapeLiteral } from 'pg'
 import { ensureSchemasExistsWithoutConflict, executeSerialized } from '../src/sql.mjs'
 import { closeServer, createServer, setupDatabase } from './database.mjs'
 
-suite('sql.mjs integration tests', async function () {
+void suite('sql.mjs integration tests', async function () {
   const database = setupDatabase({ after, afterEach, before, beforeEach })
 
   async function assertSchemaExists(schemaName) {
@@ -33,8 +33,8 @@ suite('sql.mjs integration tests', async function () {
     }
     return { prefixes, schemas, suffixedSchemas }
   }
-  suite('ensureSchemasExistsWithoutConflict', function () {
-    test('creates multiple schemas successfully', async function () {
+  void suite('ensureSchemasExistsWithoutConflict', function () {
+    void test('creates multiple schemas successfully', async function () {
       const prefixes = {
         tableSchema: 't',
         viewSchema: 'v',
@@ -45,7 +45,7 @@ suite('sql.mjs integration tests', async function () {
       }
     })
 
-    test('does not fail when schema already exists', async function () {
+    void test('does not fail when schema already exists', async function () {
       const prefixes = {
         tableSchema: 't',
       }
@@ -56,7 +56,7 @@ suite('sql.mjs integration tests', async function () {
       assert.deepStrictEqual(schemas, schemas2)
     })
 
-    test('force drops and recreates existing schemas', async function () {
+    void test('force drops and recreates existing schemas', async function () {
       const prefixes = { tableSchema: 't', viewSchema: 'v' }
       const schemas = await ensureSchemasExistsWithoutConflict(database.dbClient, 'pool1', prefixes)
       await database.dbClient.query(`CREATE TABLE ${escapeIdentifier(schemas.tableSchema)}.existing_table (id integer)`)
@@ -73,7 +73,7 @@ suite('sql.mjs integration tests', async function () {
       assert.strictEqual(result.rows.length, 0)
     })
 
-    test('reuses schemas with collision suffixes when schema prefixes overlap', async function () {
+    void test('reuses schemas with collision suffixes when schema prefixes overlap', async function () {
       const { prefixes, suffixedSchemas } = await renameSchemasToCollisionSuffix('pool-56')
 
       const existing = await ensureSchemasExistsWithoutConflict(database.dbClient, 'pool-56', prefixes)
@@ -81,7 +81,7 @@ suite('sql.mjs integration tests', async function () {
       assert.deepStrictEqual(existing, suffixedSchemas)
     })
 
-    test('force drops the correct collision-suffixed table schema when prefixes overlap', async function () {
+    void test('force drops the correct collision-suffixed table schema when prefixes overlap', async function () {
       const { prefixes, schemas, suffixedSchemas } = await renameSchemasToCollisionSuffix('pool-56')
       await database.dbClient.query(
         `CREATE TABLE ${escapeIdentifier(suffixedSchemas.tableSchema)}.existing_table (id integer)`
@@ -97,7 +97,7 @@ suite('sql.mjs integration tests', async function () {
       assert.strictEqual(result.rows.length, 0)
     })
 
-    test('does not fail when schema of the same name conflicts', async function () {
+    void test('does not fail when schema of the same name conflicts', async function () {
       const prefixes = {
         tableSchema: 't',
       }
@@ -108,7 +108,7 @@ suite('sql.mjs integration tests', async function () {
       await assertSchemaExists(schemas2.tableSchema)
       assert.notEqual(schemas.tableSchema, schemas2.tableSchema)
     })
-    test('all schemas get the same suffix even if one is in conflict', async function () {
+    void test('all schemas get the same suffix even if one is in conflict', async function () {
       const prefixes = {
         tableSchema: 't',
       }
@@ -127,7 +127,7 @@ suite('sql.mjs integration tests', async function () {
   })
 })
 
-suite('executeSerialized PGlite integration tests', function () {
+void suite('executeSerialized PGlite integration tests', function () {
   const schema = `test_transaction_${randomUUID().replaceAll('-', '')}`
   const schemaEsc = escapeIdentifier(schema)
   const recordsTable = `${schemaEsc}.records`
@@ -213,7 +213,7 @@ suite('executeSerialized PGlite integration tests', function () {
     }
   }
 
-  test('returns the callback result after committing its writes', async function () {
+  void test('returns the callback result after committing its writes', async function () {
     await createRecordsTable()
     let callbackCount = 0
 
@@ -230,7 +230,7 @@ suite('executeSerialized PGlite integration tests', function () {
     ])
   })
 
-  test('retries a natural SSI serialization failure and commits the retried writes', async function () {
+  void test('retries a natural SSI serialization failure and commits the retried writes', async function () {
     const { doctorsTable, preparedTransaction } = await createPreparedSsiConflict()
     const trackedClient = createTrackedClient()
 
@@ -273,7 +273,7 @@ suite('executeSerialized PGlite integration tests', function () {
     ])
   })
 
-  test('exhausts retries on repeated natural SSI serialization failures', async function () {
+  void test('exhausts retries on repeated natural SSI serialization failures', async function () {
     await createRecordsTable()
     const { doctorsTable } = await createPreparedSsiConflict()
 
@@ -310,7 +310,7 @@ suite('executeSerialized PGlite integration tests', function () {
     ])
   })
 
-  test('rolls back writes and wraps a non-serialization database error without retrying', async function () {
+  void test('rolls back writes and wraps a non-serialization database error without retrying', async function () {
     await createRecordsTable()
     let callbackCount = 0
 
@@ -330,7 +330,7 @@ suite('executeSerialized PGlite integration tests', function () {
     assert.deepStrictEqual((await dbClient.query(`SELECT * FROM ${recordsTable}`)).rows, [])
   })
 
-  test('does not call back or attempt rollback when BEGIN cannot reach PostgreSQL', async function () {
+  void test('does not call back or attempt rollback when BEGIN cannot reach PostgreSQL', async function () {
     await dbClient.end()
     let callbackCalled = false
     const queries = []
@@ -350,7 +350,7 @@ suite('executeSerialized PGlite integration tests', function () {
     assert.deepStrictEqual(queries, ['BEGIN ISOLATION LEVEL SERIALIZABLE READ WRITE DEFERRABLE'])
   })
 
-  test('propagates a real rollback connection failure without retrying', async function () {
+  void test('propagates a real rollback connection failure without retrying', async function () {
     let callbackCount = 0
     let queryFailure
     let rollbackFailure

@@ -15,7 +15,7 @@ function createClassesWithUuid() {
   return { source, target }
 }
 
-suite('simple tests', function () {
+void suite('simple tests', function () {
   for (const [name, type, sequelizeType] of [
     ['string', 'string', XAPI_PRIMITIVE_TYPES_MAP.string],
     ['enum', 'enum lol', VARCHAR_255],
@@ -24,7 +24,7 @@ suite('simple tests', function () {
     ['non-simple Set', 'string set set', JSON_TYPE],
     ['simple Map', '(string -> int) map', JSON_TYPE],
   ]) {
-    test(`xapi2DbField can transform a ${name} field`, function () {
+    void test(`xapi2DbField can transform a ${name} field`, function () {
       const actual = xapi2DbField('clz', 'field', type, 'desc')
       assert.partialDeepStrictEqual(actual, {
         name: 'field',
@@ -37,7 +37,7 @@ suite('simple tests', function () {
     })
   }
 
-  test('xapi2DbField can transform the uuid field', function () {
+  void test('xapi2DbField can transform the uuid field', function () {
     const actual2 = xapi2DbField('clz', 'uuid', 'string', 'desc')
     assert.partialDeepStrictEqual(actual2, {
       name: 'uuid',
@@ -49,7 +49,7 @@ suite('simple tests', function () {
     })
   })
 
-  test('prepareNonRefRecords builds reusable writes and persistNonRefRecordsToDB keeps its API', async function () {
+  void test('prepareNonRefRecords builds reusable writes and persistNonRefRecordsToDB keeps its API', async function () {
     const clazz = createClass('clz', {
       uuid: { name: 'uuid', type: 'string' },
       name_label: { name: 'name_label', type: 'string' },
@@ -68,7 +68,7 @@ suite('simple tests', function () {
     assert.deepStrictEqual(references, new Set())
   })
 
-  test('collectRefsFromRecords returns a new Set and appends to a supplied Set', function () {
+  void test('collectRefsFromRecords returns a new Set and appends to a supplied Set', function () {
     const source = createClass('clz', {
       reference: { name: 'reference', type: 'cls ref' },
       references: { name: 'references', type: 'cls ref set' },
@@ -89,12 +89,12 @@ suite('simple tests', function () {
     assert.deepStrictEqual(collector, new Set(['existing-ref', 'ref-1', 'ref-2', 'ref-3']))
   })
 
-  test('xapi2DbField returns undefined and logs an error for an unsupported field type', function () {
+  void test('xapi2DbField returns undefined and logs an error for an unsupported field type', function () {
     const actual = xapi2DbField('clz', 'field', 'unsupported', 'desc')
     assert.strictEqual(actual, undefined)
   })
 
-  test('convertNonRefFieldsToDbModel handles unsupported field types by skipping them', function () {
+  void test('convertNonRefFieldsToDbModel handles unsupported field types by skipping them', function () {
     const clazz = {
       name: 'clz',
       description: 'desc',
@@ -118,7 +118,7 @@ suite('simple tests', function () {
     assert.strictEqual(xdClazz.nonRefFields.length, 2)
   })
 
-  test('convertRefFieldsToDBModel adds converted reference fields', function () {
+  void test('convertRefFieldsToDBModel adds converted reference fields', function () {
     const clazz = new XapiDBClass(
       { name: 'clz', fields: { field: { name: 'field', type: 'cls ref', description: 'desc' } } },
       'schema'
@@ -133,7 +133,7 @@ suite('simple tests', function () {
     assert.strictEqual(clazz.refFields[0].name, 'field')
   })
 
-  test('convertRefFieldsToDBModel rejects a reference to an unknown class', function () {
+  void test('convertRefFieldsToDBModel rejects a reference to an unknown class', function () {
     const clazz = new XapiDBClass(
       { name: 'clz', fields: { field: { name: 'field', type: 'missing ref', description: 'desc' } } },
       'schema'
@@ -146,7 +146,7 @@ suite('simple tests', function () {
     assert.deepStrictEqual(clazz.refFields, [])
   })
 
-  test('xapi2DbRefField can transform a direct ref field', function () {
+  void test('xapi2DbRefField can transform a direct ref field', function () {
     const { source: xdClazz, target: xdCls } = createClassesWithUuid()
     const actual2 = xapi2DbRefField(xdClazz, 'field', 'cls ref', 'desc', { cls: xdCls })
     assert.partialDeepStrictEqual(actual2, {
@@ -163,7 +163,7 @@ suite('simple tests', function () {
     })
   })
 
-  test('getSplitDDL builds references for main and through-table columns', function () {
+  void test('getSplitDDL builds references for main and through-table columns', function () {
     const source = createClass('source', {
       uuid: { name: 'uuid', type: 'string', description: 'uuid' },
       name: { name: 'name', type: 'string', description: 'name' },
@@ -202,7 +202,7 @@ suite('simple tests', function () {
     ['Map key', '(cls ref -> int) map'],
     ['Map value', '(int -> cls ref) map'],
   ]) {
-    test(`xapi2DbRefField can transform a ${name} ref field`, function () {
+    void test(`xapi2DbRefField can transform a ${name} ref field`, function () {
       const { source: xdClazz, target: xdCls } = createClassesWithUuid()
 
       const actual2 = xapi2DbRefField(xdClazz, 'field', type, 'desc', { cls: xdCls })
@@ -216,14 +216,14 @@ suite('simple tests', function () {
     })
   }
 
-  test('xapi2DbRefField rejects Map key and value ref field', function () {
+  void test('xapi2DbRefField rejects Map key and value ref field', function () {
     const clazz = createClass('clz')
     assert.throws(() => xapi2DbRefField(clazz, 'field', '(keyCls ref -> valueCls ref) map', 'desc', {}), {
       message: 'isStorableRef was true but no supported set or map type found for (keyCls ref -> valueCls ref) map',
     })
   })
 
-  test('reference map db2Xapi handles nullish values and filters unresolved keys', function () {
+  void test('reference map db2Xapi handles nullish values and filters unresolved keys', function () {
     const clazz = createClass('clz')
     const field = xapi2DbRefField(clazz, 'field', '(cls ref -> string) map', 'desc', {})
     const refConverter = ref => (ref === 'missing' ? null : `converted:${ref}`)
@@ -236,7 +236,7 @@ suite('simple tests', function () {
     })
   })
 
-  test('reference map db2Xapi converts reference values', function () {
+  void test('reference map db2Xapi converts reference values', function () {
     const clazz = createClass('clz')
     const field = xapi2DbRefField(clazz, 'field', '(string -> cls ref) map', 'desc', {})
 
@@ -248,7 +248,7 @@ suite('simple tests', function () {
     )
   })
 
-  test('rows2Columns transforms rows to columns', function () {
+  void test('rows2Columns transforms rows to columns', function () {
     const records = [
       { f1: 'v1', f2: 10 },
       { f1: 'v2', f2: 11 },
@@ -258,7 +258,7 @@ suite('simple tests', function () {
     assert.deepStrictEqual(actual, expected)
   })
 
-  test('rows2Columns supports projection via columnList', function () {
+  void test('rows2Columns supports projection via columnList', function () {
     const records = [
       { f1: 'v1', f2: 10 },
       { f1: 'v2', f2: 11 },
@@ -268,7 +268,7 @@ suite('simple tests', function () {
     assert.deepStrictEqual(actual, expected)
   })
 
-  test('rows2Columns uses defaultValuesRecord for missing values', function () {
+  void test('rows2Columns uses defaultValuesRecord for missing values', function () {
     const records = [{ f1: 'v1' }, { f2: 11 }]
     const columnList = ['f1', 'f2']
     const defaultValuesRecord = { f1: 'defF1', f2: 'defF2' }
@@ -277,7 +277,7 @@ suite('simple tests', function () {
     assert.deepStrictEqual(actual, expected)
   })
 
-  test('rows2Columns handles missing values with undefined if no default provided', function () {
+  void test('rows2Columns handles missing values with undefined if no default provided', function () {
     const records = [{ f1: 'v1' }, { f2: 11 }]
     const expected = { f1: ['v1', undefined], f2: [undefined, 11] }
     const actual = rows2Columns(records)

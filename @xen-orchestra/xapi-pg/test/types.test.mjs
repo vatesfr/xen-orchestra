@@ -17,8 +17,8 @@ import {
   unwrapRecord,
   unwrapSet,
 } from '../src/types.mjs'
-suite('Types tests', function () {
-  test('getRefFromType test', function () {
+void suite('Types tests', function () {
+  void test('getRefFromType test', function () {
     const cases = [
       ['cls ref', 'cls'],
       ['cls ref set', 'cls'],
@@ -32,7 +32,7 @@ suite('Types tests', function () {
     }
   })
 
-  test('isNonRef test', function () {
+  void test('isNonRef test', function () {
     const cases = [
       ['cls ref', false],
       ['cls ref set', false],
@@ -52,12 +52,12 @@ suite('Types tests', function () {
     }
   })
 
-  test('splitMapType test', function () {
+  void test('splitMapType test', function () {
     assert.deepEqual(splitMapType('(int -> cls ref) map'), ['int', 'cls ref'])
     assert.deepEqual(splitMapType('int'), null)
   })
 
-  test('isSupportedMapType test', function () {
+  void test('isSupportedMapType test', function () {
     assert.ok(isSupportedMapType('(int -> cls ref) map'))
     assert.ok(isSupportedMapType('(cls ref -> int) map'))
     assert.ok(isSupportedMapType('(int -> int) map'))
@@ -69,31 +69,31 @@ suite('Types tests', function () {
     assert.ok(!isSupportedMapType('(int set -> cls ref) map'))
   })
 
-  test('unwrapSet test', function () {
+  void test('unwrapSet test', function () {
     assert.deepEqual(unwrapSet('int set'), 'int')
     assert.deepEqual(unwrapSet('cls ref set'), 'cls ref')
     assert.deepEqual(unwrapSet('int'), null)
   })
 
-  test('isNonRef with record', function () {
+  void test('isNonRef with record', function () {
     assert.strictEqual(isNonRef('my_record record'), false)
   })
 
-  test('isStorableRef with record', function () {
+  void test('isStorableRef with record', function () {
     assert.strictEqual(isStorableRef('my_record record'), false)
   })
 
-  test('unwrapOption', function () {
+  void test('unwrapOption', function () {
     assert.strictEqual(unwrapOption('string option'), 'string')
     assert.strictEqual(unwrapOption('string'), 'string')
   })
 
-  test('unwrapRecord', function () {
+  void test('unwrapRecord', function () {
     assert.strictEqual(unwrapRecord('my_record record'), 'my_record')
     assert.strictEqual(unwrapRecord('string'), null)
   })
 
-  test('datetimeDb2Xapi', function () {
+  void test('datetimeDb2Xapi', function () {
     assert.strictEqual(datetimeDb2Xapi(null), null)
     assert.strictEqual(datetimeDb2Xapi(undefined), null)
 
@@ -101,30 +101,30 @@ suite('Types tests', function () {
     assert.strictEqual(datetimeDb2Xapi(date), '20200903T20:50:13Z')
   })
 
-  test('datetimeXapi2Db', function () {
+  void test('datetimeXapi2Db', function () {
     assert.strictEqual(datetimeXapi2Db('20200903T20:50:13Z'), '2020-09-03 20:50:13Z')
     assert.strictEqual(datetimeXapi2Db(''), null)
     assert.strictEqual(datetimeXapi2Db(null), null)
   })
 
-  test('isSimpleType', function () {
+  void test('isSimpleType', function () {
     assert.strictEqual(isSimpleType('string option'), true)
     assert.strictEqual(isSimpleType('enum foo'), true)
     assert.strictEqual(isSimpleType('foo'), false)
   })
 
-  test('convertSimpleType', function () {
+  void test('convertSimpleType', function () {
     assert.strictEqual(convertSimpleType('string option'), 'TEXT')
     assert.strictEqual(convertSimpleType('foo'), 'VARCHAR(255)')
   })
 
-  test('isSupportedSetType', function () {
+  void test('isSupportedSetType', function () {
     assert.strictEqual(isSupportedSetType('cls ref set'), true)
     assert.strictEqual(isSupportedSetType('string set'), false)
     assert.strictEqual(isSupportedSetType('string'), null)
   })
 
-  test('converterForSimpleType', function () {
+  void test('converterForSimpleType', function () {
     assert.deepStrictEqual(converterForSimpleType('datetime'), [datetimeXapi2Db, datetimeDb2Xapi])
     assert.deepStrictEqual(converterForSimpleType('string'), [ident, ident])
     assert.throws(() => converterForSimpleType('foo'))

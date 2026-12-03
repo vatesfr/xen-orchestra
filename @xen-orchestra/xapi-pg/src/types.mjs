@@ -66,7 +66,7 @@ export function isStorableRef(xapiType) {
 
 /**
  * We want the key to be a simple type or a direct reference to avoid comparison issues.
- * We want the value to be either a direct ref or any non ref type, we'll store it as json.
+ * We want the value to be either a direct ref or any non ref type, we'll store it as JSON.
  */
 export function isSupportedMapType(xapiType) {
   const mapType = splitMapType(xapiType)
@@ -106,7 +106,7 @@ export function splitMapType(xapiType) {
 }
 
 /** unwrap "T option" to "T" or returns the input.
- *  Also not described in the official doc, `sr_stat.uuid` and `probe_result.sr` are typed option */
+ *  Albeit not described in the official doc, `sr_stat.uuid` and `probe_result.sr` are typed option */
 export function unwrapOption(xapiType) {
   const split = xapiType.split(' ')
   if (split[split.length - 1] === 'option') {

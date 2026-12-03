@@ -6,7 +6,7 @@ import { createEventModels } from '../src/db_history.mjs'
 import { EventStore } from '../src/event_store.mjs'
 import { setupDatabase } from './database.mjs'
 
-suite('EventStore tests', function () {
+void suite('EventStore tests', function () {
   const database = setupDatabase({ after, afterEach, before, beforeEach })
   const random_slug = (Math.random() + 1).toString(36).substring(2)
   const schema_prefix = 'test_es_' + random_slug
@@ -84,7 +84,7 @@ suite('EventStore tests', function () {
     )
   })
 
-  test('ingestEvents can add a new record', async function () {
+  void test('ingestEvents can add a new record', async function () {
     const eventBatch = {
       token: 'token1',
       events: [
@@ -121,7 +121,7 @@ suite('EventStore tests', function () {
     assert.strictEqual(history[0].last_operation, 'add')
   })
 
-  test('ingestEvents coalesces modifications after an add in the same batch', async function () {
+  void test('ingestEvents coalesces modifications after an add in the same batch', async function () {
     const eventBatch = {
       token: 'token-add-mod',
       events: [
@@ -161,7 +161,7 @@ suite('EventStore tests', function () {
     assert.strictEqual(history[0].last_operation, 'add')
   })
 
-  test('ingestEvents can modify an existing record', async function () {
+  void test('ingestEvents can modify an existing record', async function () {
     // First add
     await ingest(
       'token1',
@@ -207,7 +207,7 @@ suite('EventStore tests', function () {
     assert.strictEqual(history[0].last_operation, 'mod')
   })
 
-  test('ingestEvents can delete a record', async function () {
+  void test('ingestEvents can delete a record', async function () {
     // First add
     await ingest(
       'token1',
@@ -246,7 +246,7 @@ suite('EventStore tests', function () {
     assert.strictEqual(history[0].last_operation, 'del')
   })
 
-  test('ingestEvents ignores deletion events for unknown references', async function () {
+  void test('ingestEvents ignores deletion events for unknown references', async function () {
     await ingest(
       'token1',
       [vmEvent({ id: '1', ref: 'OpaqueRef:vm1', operation: 'add', snapshot: { uuid: 'uuid-vm1', name_label: 'VM1' } })],
@@ -282,7 +282,7 @@ suite('EventStore tests', function () {
     )
   })
 
-  test('ingestEvents reconciles a recovered snapshot with existing object history', async function () {
+  void test('ingestEvents reconciles a recovered snapshot with existing object history', async function () {
     await ingest(
       'token1',
       [
@@ -395,7 +395,7 @@ suite('EventStore tests', function () {
     assert.strictEqual(recovered.valid_ref_counts.VM, 2)
   })
 
-  test('ingestEvents reconciles an empty recovered snapshot as deletions', async function () {
+  void test('ingestEvents reconciles an empty recovered snapshot as deletions', async function () {
     await ingest(
       'token1',
       [vmEvent({ id: '1', ref: 'OpaqueRef:vm1', operation: 'add', snapshot: { uuid: 'uuid-vm1', name_label: 'VM1' } })],
@@ -417,7 +417,7 @@ suite('EventStore tests', function () {
     assert.strictEqual(events.valid_ref_counts.VM, 0)
   })
 
-  test('ingestEvents ignores a recovered snapshot after the database token advances', async function () {
+  void test('ingestEvents ignores a recovered snapshot after the database token advances', async function () {
     await ingest(
       'token1',
       [vmEvent({ id: '1', ref: 'OpaqueRef:vm1', operation: 'add', snapshot: { uuid: 'uuid-vm1', name_label: 'VM1' } })],
@@ -456,7 +456,7 @@ suite('EventStore tests', function () {
     assert.deepStrictEqual(eventRows, [{ token: 'token1' }, { token: 'token2' }])
   })
 
-  test('ingestEvents rolls back snapshot reconciliation when deletion fails', async function (t) {
+  void test('ingestEvents rolls back snapshot reconciliation when deletion fails', async function (t) {
     await ingest(
       'token1',
       [vmEvent({ id: '1', ref: 'OpaqueRef:vm1', operation: 'add', snapshot: { uuid: 'uuid-vm1', name_label: 'VM1' } })],
@@ -488,7 +488,7 @@ suite('EventStore tests', function () {
     assert.deepStrictEqual(history, [{ last_operation: 'add' }])
   })
 
-  test('eventsFrom can retrieve events', async function () {
+  void test('eventsFrom can retrieve events', async function () {
     await ingest(
       'token1',
       [
@@ -524,7 +524,7 @@ suite('EventStore tests', function () {
     assert.strictEqual(result.events[0].operation, 'add')
   })
 
-  test('ingestEvents filters events with unknown classes', async function () {
+  void test('ingestEvents filters events with unknown classes', async function () {
     const eventBatch = {
       token: 'token1',
       events: [
@@ -555,7 +555,7 @@ suite('EventStore tests', function () {
     assert.strictEqual(records[0].uuid, 'uuid-vm1')
   })
 
-  test('convertBatchOfViewRecords converts references', async function () {
+  void test('convertBatchOfViewRecords converts references', async function () {
     const vmUuid = 'uuid-vm1'
     const vmRef = 'OpaqueRef:vm1'
     const hostUuid = 'uuid-host1'
@@ -588,7 +588,7 @@ suite('EventStore tests', function () {
     assert.strictEqual(resultBatch.VM[0].host, hostRef)
   })
 
-  test('get_all_records returns all records for a class indexed by ref', async function () {
+  void test('get_all_records returns all records for a class indexed by ref', async function () {
     const vmUuid = 'uuid-vm-all-1'
     const vmRef = 'OpaqueRef:vm-all-1'
     // Ingest a record first
@@ -611,7 +611,7 @@ suite('EventStore tests', function () {
     assert.strictEqual(records[vmRef].name_label, 'VM ALL 1')
   })
 
-  test('eventsFrom covers mod and del events properly', async function () {
+  void test('eventsFrom covers mod and del events properly', async function () {
     const vmUuid = 'uuid-vm-events-proper'
     const vmRef = 'OpaqueRef:vm-events-proper'
     // 1. Add record

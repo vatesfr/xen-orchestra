@@ -14,5 +14,12 @@ module.exports = {
         ],
       },
     },
+    {
+      files: ['*.{integ,spec,test}.{,c,m}js'],
+      rules: {
+        // the void statement allows silencing floating promise warnings in test() it(), suite(), describe()
+        'no-void': ['error', { allowAsStatement: true }],
+      },
+    },
   ],
 }

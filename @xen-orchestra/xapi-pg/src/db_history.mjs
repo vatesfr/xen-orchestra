@@ -122,7 +122,7 @@ export async function recordEventsForClass(dbClient, events, className, historyT
   const historyRecords = events
     .map(evt => ({
       uuid: evt.snapshot.uuid,
-      class: className,
+      class: evt.class,
       created_before_token: currentToken,
       last_operation: evt.operation,
       operation_before_token: currentToken,
@@ -278,11 +278,9 @@ export class ReferenceStore {
         `SELECT ref, uuid FROM ${this.ref2UuidTableName} WHERE lifetime_ref = $1 AND ref = ANY($2)`,
         [this.lifetimeRef, missingFromMemory]
       )
-      if (fromDb.rowCount) {
-        for (const dbEntry of fromDb.rows) {
-          result.set(dbEntry.ref, dbEntry.uuid)
-          this._recordInMemory(dbEntry.ref, dbEntry.uuid)
-        }
+      for (const dbEntry of fromDb.rows) {
+        result.set(dbEntry.ref, dbEntry.uuid)
+        this._recordInMemory(dbEntry.ref, dbEntry.uuid)
       }
     }
     return result

@@ -11,7 +11,7 @@ function mockEmptyPoolConnect(t) {
   }))
 }
 
-test('createPgTransport checks the connection and wraps the transport', async t => {
+void test('createPgTransport checks the connection and wraps the transport', async t => {
   const queries = []
   let released = false
   let ended = false
@@ -52,7 +52,7 @@ test('createPgTransport checks the connection and wraps the transport', async t 
   assert.strictEqual(ended, true)
 })
 
-test('createPgTransport rejects when the connection check fails', async t => {
+void test('createPgTransport rejects when the connection check fails', async t => {
   const error = new Error('connection check failed')
   let released = false
   let ended = false
@@ -76,7 +76,7 @@ test('createPgTransport rejects when the connection check fails', async t => {
   assert.strictEqual(ended, true)
 })
 
-test('createPgTransport preserves the initialization error when pool teardown fails', async t => {
+void test('createPgTransport preserves the initialization error when pool teardown fails', async t => {
   const initializationError = new Error('connection check failed')
   t.mock.method(Pool.prototype, 'connect', async () => ({
     query: async () => {
@@ -94,7 +94,7 @@ test('createPgTransport preserves the initialization error when pool teardown fa
   )
 })
 
-test('createPgTransport teardown ends its pool only once', async t => {
+void test('createPgTransport teardown ends its pool only once', async t => {
   mockEmptyPoolConnect(t)
   let endCalls = 0
   let resolveEnd
@@ -129,7 +129,7 @@ for (const [description, end] of [
     },
   ],
 ]) {
-  test(`createPgTransport teardown handles a pool that ${description}`, async t => {
+  void test(`createPgTransport teardown handles a pool that ${description}`, async t => {
     mockEmptyPoolConnect(t)
     let endCalls = 0
     t.mock.method(Pool.prototype, 'end', () => {
@@ -148,7 +148,7 @@ for (const [description, end] of [
 }
 
 for (const options of [undefined, {}, { pgReadRpcFromDB: true }]) {
-  test(`event.from refreshes from the database with options ${JSON.stringify(options)}`, async t => {
+  void test(`event.from refreshes from the database with options ${JSON.stringify(options)}`, async t => {
     mockEmptyPoolConnect(t)
     let lastToken = '2'
     const steps = []
@@ -196,7 +196,7 @@ for (const options of [undefined, {}, { pgReadRpcFromDB: true }]) {
   })
 }
 
-test('initial event refill retries from an empty token when the stored token is lost', async t => {
+void test('initial event refill retries from an empty token when the stored token is lost', async t => {
   mockEmptyPoolConnect(t)
   t.mock.method(EventStore.prototype, 'getLastToken', async () => 'stale-db-token')
   const ingested = []
@@ -235,7 +235,7 @@ test('initial event refill retries from an empty token when the stored token is 
   assert.deepStrictEqual(ingested, [['fresh-token', 'session', { expectedToken: 'stale-db-token' }]])
 })
 
-test('intercepted event.from retries its database refill from an empty token when events are lost', async t => {
+void test('intercepted event.from retries its database refill from an empty token when events are lost', async t => {
   mockEmptyPoolConnect(t)
   let lastToken = ''
   t.mock.method(EventStore.prototype, 'getLastToken', async () => lastToken)
@@ -281,7 +281,7 @@ test('intercepted event.from retries its database refill from an empty token whe
   assert.deepStrictEqual(ingested, [['recovered-token', 'session', { expectedToken: 'stale-db-token' }]])
 })
 
-test('refillDBEvents propagates unrelated errors and does not retry failed recovery', async t => {
+void test('refillDBEvents propagates unrelated errors and does not retry failed recovery', async t => {
   mockEmptyPoolConnect(t)
 
   for (const scenario of [
@@ -330,7 +330,7 @@ test('refillDBEvents propagates unrelated errors and does not retry failed recov
   }
 })
 
-test('event.from forwards the original request when database reads are disabled', async t => {
+void test('event.from forwards the original request when database reads are disabled', async t => {
   mockEmptyPoolConnect(t)
   const ingested = []
   const getLastToken = t.mock.method(EventStore.prototype, 'getLastToken', async () => 'db-token')

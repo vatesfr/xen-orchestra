@@ -346,6 +346,7 @@ export async function ensureSchemasExistsWithoutConflict(dbClient, poolUuid, pre
  */
 export async function withClient(poolOrClient, task) {
   if (poolOrClient instanceof Pool) {
+    /** @type {Client} */
     const client = await poolOrClient.connect()
     try {
       return await task(client)
@@ -362,7 +363,8 @@ export async function withClient(poolOrClient, task) {
 }
 const MAX_RETRIES = 3
 
-/**
+/** Execute work() multiple times, until the transaction stops returning a serialization error at commit.
+ * All other errors will rollback and throw.
  * @template T
  * @param {*} dbClient
  * @param {function(Client): Promise<Awaited<T>>} work

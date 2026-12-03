@@ -40,7 +40,7 @@ export async function loadXapiDefinition(lifeCycleStates = LIFECYCLE_STATES, xap
  * @import {XapiDBClass} from "./db.mjs"
  *  Reads the XAPI JSON file and create the set of representation objects.
  *  From the returned parameters, the caller can either run the DDL against the DB or read/write to an existing DB.
- * @returns {Promise<{CLASSES_DICT: Object<string, TransformedClass>, XAPIDBCLASSES: Object<string, XapiDBClass>, getAllTheDDL:Function}>}
+ * @returns {Promise<{CLASSES_DICT: Object<string, TransformedClass>, XAPIDBCLASSES: Object<string, XapiDBClass>, EVENT_MODELS:{}, VIEW_NAMES:Map<string, string>, getAllTheDDL:Function}>}
  */
 export async function getDbObjectsForSchemas(schemas, classesDict = undefined) {
   const { tableSchema, eventSchema, viewSchema } = schemas

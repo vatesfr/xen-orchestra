@@ -69,6 +69,7 @@ export async function refillDBEvents(dbPool, eventStore, classNameFixer, getBatc
   }
   const fixedNames = classNameFixer(batch)
   await withClient(dbPool, async dbClient => {
+    info('ingesting', { changeCount: fixedNames.events.length })
     await eventStore.ingestEvents(dbClient, fixedNames, getSessionId(), brokenHistory)
     info('refill done', { token: fixedNames.token, changeCount: fixedNames.events.length })
   })
@@ -78,15 +79,13 @@ export async function refillDBEvents(dbPool, eventStore, classNameFixer, getBatc
 /**
  * Wraps a xen API transport and save the entities in a Postgres DB on the fly.
  * The Db connection is tested upon creation.
- * @param pgUrl Postgres connection string, this function will create its own schemas and tables in it.
- * @param createRealTransport
+ * @param {string} pgUrl Postgres connection string, this function will create its own schemas and tables in it.
+ * @param {(function({dispatcher: *, url: *}): function(*, *?): Promise<*|undefined>)|*} createRealTransport
  * @param {PgTransportOptions} [options]
  * @return {[function(*): function(*, *): Promise<*>, function(): Promise<void>]}
- * @param {string} pgUrl
- * @param {(function({dispatcher: *, url: *}): function(*, *): Promise<*|undefined>)|*} createRealTransport
  */
 export async function createPgTransport(pgUrl, createRealTransport, options = {}) {
-  const dbPool = new Pool({ connectionString: pgUrl })
+  const dbPool = new Pool({ connectionString: pgUrl, pipeline: true })
   let teardownPromise
   const teardown = () => {
     teardownPromise ??= new Promise(resolve => resolve(dbPool.end())).catch(error =>

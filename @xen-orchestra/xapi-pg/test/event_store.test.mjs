@@ -1,6 +1,6 @@
 import * as assert from 'node:assert'
 import { test, suite } from 'node:test'
-import { createClassNameFixer, EventStore } from '../src/event_store.mjs'
+import { createClassNameFixer, EventBatch, EventStore } from '../src/event_store.mjs'
 import { ReferenceStore } from '../src/db_history.mjs'
 import { NULL_REF } from '../src/xapi.mjs'
 
@@ -70,8 +70,211 @@ function queryCount(queries, sql) {
   return queries.filter(query => query.sql === sql).length
 }
 
-suite('EventStore.ingestEvents', function () {
-  test('prepares non-reference writes before the transaction and reuses them on retry', async function () {
+void suite('EventBatch', function () {
+  void test('iterates by operation and class without changing event order', function () {
+    const batch = new EventBatch([
+      { class: 'VM', operation: 'add', id: 'add-vm' },
+      { class: 'VBD', operation: 'add', id: 'add-vbd' },
+      { class: 'VM', operation: 'del', id: 'del-vm' },
+      { class: 'VM', operation: 'mod', id: 'mod-vm' },
+    ])
+
+    assert.deepStrictEqual(
+      [...batch.byOperation('add')].map(event => event.id),
+      ['add-vm', 'add-vbd']
+    )
+    assert.deepStrictEqual(
+      [...batch.byOperations('add', 'mod')].map(event => event.id),
+      ['add-vm', 'add-vbd', 'mod-vm']
+    )
+    assert.deepStrictEqual(
+      [...batch.byClassAndOperation('VM', 'add')].map(event => event.id),
+      ['add-vm']
+    )
+    assert.deepStrictEqual([...batch.byClassAndOperation('VBD', 'del')], [])
+    assert.deepStrictEqual(
+      [...batch.byClass()].map(([className, events]) => [className, events.map(event => event.id)]),
+      [
+        ['VM', ['add-vm', 'del-vm', 'mod-vm']],
+        ['VBD', ['add-vbd']],
+      ]
+    )
+  })
+
+  void test('accessors reflect event mutations and appended events', function () {
+    const event = { class: 'VM', operation: 'add', id: 'event-1' }
+    const batch = new EventBatch([event])
+    event.operation = 'mod'
+    batch.append([{ class: 'VM', operation: 'add', id: 'event-2' }])
+
+    assert.deepStrictEqual(
+      [...batch.byOperation('add')].map(event => event.id),
+      ['event-2']
+    )
+    assert.deepStrictEqual(
+      [...batch.byClassAndOperation('VM', 'mod')].map(event => event.id),
+      ['event-1']
+    )
+    assert.strictEqual([...batch.byClass()].length, 1)
+  })
+
+  void test('clones events and top-level snapshots while preserving optional snapshots', function () {
+    const nestedSnapshot = { value: 'shared' }
+    const batch = new EventBatch([
+      { class: 'VM', operation: 'add', id: 'with-snapshot', snapshot: { uuid: 'uuid-1', nestedSnapshot } },
+      { class: 'VM', operation: 'del', id: 'without-snapshot' },
+      { class: 'VM', operation: 'del', id: 'undefined-snapshot', snapshot: undefined },
+    ])
+
+    const clone = batch.clone()
+
+    assert.deepStrictEqual([...clone], [...batch])
+    assert.notStrictEqual(clone.events, batch.events)
+    for (let index = 0; index < batch.events.length; index++) {
+      assert.notStrictEqual(clone.events[index], batch.events[index])
+    }
+
+    assert.strictEqual(clone.events[0].snapshot.nestedSnapshot, nestedSnapshot)
+    assert.strictEqual(Object.hasOwn(clone.events[1], 'snapshot'), false)
+    assert.strictEqual(Object.hasOwn(clone.events[2], 'snapshot'), true)
+    assert.strictEqual(clone.events[2].snapshot, undefined)
+  })
+
+  void test('supports an empty batch', function () {
+    const batch = new EventBatch()
+
+    assert.deepStrictEqual([...batch], [])
+    assert.deepStrictEqual([...batch.coalesceAddMod()], [])
+    assert.deepStrictEqual([...batch.byOperation('add')], [])
+    assert.deepStrictEqual([...batch.byOperations('add', 'mod')], [])
+    assert.deepStrictEqual([...batch.byClassAndOperation('VM', 'add')], [])
+    assert.deepStrictEqual([...batch.byClass()], [])
+    assert.deepStrictEqual(batch.getUpsertData(), { refs2Uuid: [], uuids: [], snapshotsByClass: [] })
+  })
+
+  void test('derives upsert references and class snapshots in event order', function () {
+    const vmSnapshot = { uuid: 'uuid-vm' }
+    const vbdSnapshot = { uuid: 'uuid-vbd' }
+    const vmModSnapshot = { uuid: 'uuid-vm-mod' }
+    const batch = new EventBatch([
+      { class: 'VM', operation: 'add', ref: 'ref-shared', snapshot: vmSnapshot },
+      { class: 'VBD', operation: 'mod', ref: 'ref-shared', snapshot: vbdSnapshot },
+      { class: 'VM', operation: 'del', ref: 'ref-deleted' },
+      { class: 'VM', operation: 'mod', ref: 'ref-shared', snapshot: vmModSnapshot },
+    ])
+
+    const upsertData = batch.getUpsertData({ VM: 'VM', VBD: 'VBD' })
+    assert.deepStrictEqual(upsertData.refs2Uuid, [
+      ['ref-shared', 'uuid-vm'],
+      ['ref-shared', 'uuid-vbd'],
+      ['ref-shared', 'uuid-vm-mod'],
+    ])
+    assert.deepStrictEqual(upsertData.uuids, ['uuid-vm', 'uuid-vbd', 'uuid-vm-mod'])
+    assert.deepStrictEqual(upsertData.snapshotsByClass, [
+      ['VM', [vmSnapshot, vmModSnapshot]],
+      ['VBD', [vbdSnapshot]],
+    ])
+
+    vmSnapshot.uuid = 'uuid-vm-updated'
+    batch.events[1].operation = 'del'
+    const updatedUpsertData = batch.getUpsertData({ VM: 'VM' })
+    assert.deepStrictEqual(updatedUpsertData.refs2Uuid, [
+      ['ref-shared', 'uuid-vm-updated'],
+      ['ref-shared', 'uuid-vm-mod'],
+    ])
+    assert.deepStrictEqual(updatedUpsertData.uuids, ['uuid-vm-updated', 'uuid-vm-mod'])
+    assert.deepStrictEqual(updatedUpsertData.snapshotsByClass, [['VM', [vmSnapshot, vmModSnapshot]]])
+  })
+
+  void test('coalesces add and mod events by class and reference without mutating input', function () {
+    const events = [
+      { id: 'vm-add-a', class: 'VM', operation: 'add', ref: 'ref-a', snapshot: { uuid: 'uuid-vm-a', value: 'add' } },
+      { id: 'vbd-add-a', class: 'VBD', operation: 'add', ref: 'ref-a', snapshot: { uuid: 'uuid-vbd-a', value: 'add' } },
+      {
+        id: 'vm-mod-a-1',
+        class: 'VM',
+        operation: 'mod',
+        ref: 'ref-a',
+        snapshot: { uuid: 'uuid-vm-a', value: 'first-mod' },
+      },
+      { id: 'vm-add-b', class: 'VM', operation: 'add', ref: 'ref-b', snapshot: { uuid: 'uuid-vm-b', value: 'add' } },
+      { id: 'vbd-mod-a', class: 'VBD', operation: 'mod', ref: 'ref-a', snapshot: { uuid: 'uuid-vbd-a', value: 'mod' } },
+      {
+        id: 'vm-mod-a-2',
+        class: 'VM',
+        operation: 'mod',
+        ref: 'ref-a',
+        snapshot: { uuid: 'uuid-vm-a', value: 'last-mod' },
+      },
+      {
+        id: 'vm-add-a-2',
+        class: 'VM',
+        operation: 'add',
+        ref: 'ref-a',
+        snapshot: { uuid: 'uuid-vm-a', value: 'second-add' },
+      },
+      {
+        id: 'vm-mod-a-3',
+        class: 'VM',
+        operation: 'mod',
+        ref: 'ref-a',
+        snapshot: { uuid: 'uuid-vm-a', value: 'second-add-mod' },
+      },
+      { id: 'vm-del-b', class: 'VM', operation: 'del', ref: 'ref-b' },
+      {
+        id: 'vm-mod-b',
+        class: 'VM',
+        operation: 'mod',
+        ref: 'ref-b',
+        snapshot: { uuid: 'uuid-vm-b', value: 'unmatched-mod' },
+      },
+      {
+        id: 'vm-add-b-after-delete',
+        class: 'VM',
+        operation: 'add',
+        ref: 'ref-b',
+        snapshot: { uuid: 'uuid-vm-b', value: 're-add' },
+      },
+      {
+        id: 'vm-mod-b-after-delete',
+        class: 'VM',
+        operation: 'mod',
+        ref: 'ref-b',
+        snapshot: { uuid: 'uuid-vm-b', value: 're-add-mod' },
+      },
+      {
+        id: 'vm-unmatched-mod',
+        class: 'VM',
+        operation: 'mod',
+        ref: 'ref-unmatched',
+        snapshot: { uuid: 'uuid-unmatched' },
+      },
+    ]
+    const originalEvents = structuredClone(events)
+    const batch = new EventBatch(events)
+    const coalesced = batch.coalesceAddMod()
+
+    assert.notStrictEqual(coalesced, batch)
+    assert.notStrictEqual(coalesced.events[0], batch.events[0])
+    assert.deepStrictEqual(
+      [...coalesced],
+      [
+        { ...events[0], snapshot: { uuid: 'uuid-vm-a', value: 'last-mod' } },
+        { ...events[1], snapshot: { uuid: 'uuid-vbd-a', value: 'mod' } },
+        events[3],
+        { ...events[6], snapshot: { uuid: 'uuid-vm-a', value: 'second-add-mod' } },
+        events[8],
+        events[9],
+        { ...events[10], snapshot: { uuid: 'uuid-vm-b', value: 're-add-mod' } },
+        events[12],
+      ]
+    )
+    assert.deepStrictEqual(batch.events, originalEvents)
+  })
+})
+
+void suite('EventStore.ingestEvents', function () {
+  void test('prepares non-reference writes before the transaction and reuses them on retry', async function () {
     let commitAttempts = 0
     const refSearches = []
     let referencePersistenceAttempts = 0
@@ -109,10 +312,7 @@ suite('EventStore.ingestEvents', function () {
     )
 
     assert.deepStrictEqual(unknownRefs, new Set())
-    assert.deepStrictEqual(
-      refSearches.filter(refs => refs.length > 0),
-      [['reference-1'], ['reference-1']]
-    )
+    assert.deepStrictEqual(refSearches, [['reference-1'], ['reference-1']])
     assert.strictEqual(preparationCount, 1)
     assert.strictEqual(referencePersistenceAttempts, 2)
     assert.strictEqual(fixture.actions[0], 'prepare non-reference records')
@@ -126,7 +326,50 @@ suite('EventStore.ingestEvents', function () {
     assert.strictEqual(queryCount(fixture.queries, 'COMMIT'), 2)
   })
 
-  test('coalesces modifications into prior adds without crossing deletions', async function () {
+  void test('resolves linked and deleted references in one bulk search', async function () {
+    const refSearches = []
+    const fixture = makeIngestFixture({
+      collectRefsFromRecords: (_, collector) => {
+        collector.add('shared-ref')
+        collector.add('missing-linked-ref')
+        return collector
+      },
+      refStore: {
+        bulkRecordUuid: async () => {},
+        bulkSearchUuid: async refs => {
+          refSearches.push([...refs])
+          return new Map([
+            ['shared-ref', 'uuid-shared'],
+            ['deleted-ref', 'uuid-deleted'],
+          ])
+        },
+      },
+    })
+
+    const unknownRefs = await fixture.eventStore.ingestEvents(
+      fixture.dbClient,
+      {
+        token: 'token-1',
+        events: [
+          { id: 'event-add', class: 'VM', operation: 'add', ref: 'shared-ref', snapshot: { uuid: 'uuid-shared' } },
+          { id: 'event-del-shared', class: 'VM', operation: 'del', ref: 'shared-ref' },
+          { id: 'event-del', class: 'VM', operation: 'del', ref: 'deleted-ref' },
+          { id: 'event-del-missing', class: 'VM', operation: 'del', ref: 'missing-deletion-ref' },
+        ],
+      },
+      'session-1'
+    )
+
+    assert.deepStrictEqual(refSearches, [['shared-ref', 'missing-linked-ref', 'deleted-ref', 'missing-deletion-ref']])
+    assert.deepStrictEqual(unknownRefs, new Set(['missing-linked-ref', 'missing-deletion-ref']))
+    const historyQuery = fixture.queries.find(({ sql }) => sql.startsWith('INSERT INTO history'))
+    assert.deepStrictEqual(historyQuery.params[0], ['uuid-shared', 'uuid-shared', 'uuid-deleted'])
+    assert.deepStrictEqual(historyQuery.params[4], ['add', 'del', 'del'])
+    const deleteQuery = fixture.queries.find(({ sql }) => sql.startsWith('DELETE FROM'))
+    assert.deepStrictEqual(deleteQuery.params[0], ['uuid-shared', 'uuid-deleted'])
+  })
+
+  void test('coalesces modifications into prior adds and records known deletions', async function () {
     const batch = {
       token: 'token-1',
       events: [
@@ -158,37 +401,28 @@ suite('EventStore.ingestEvents', function () {
           ref: 'ref-unmatched',
           snapshot: { uuid: 'uuid-unmatched', value: 'unmatched-mod' },
         },
-        {
-          id: 'event-boundary-add',
-          class: 'VM',
-          operation: 'add',
-          ref: 'ref-boundary',
-          snapshot: { uuid: 'uuid-boundary', value: 'add' },
-        },
-        { id: 'event-boundary-del', class: 'VM', operation: 'del', ref: 'ref-boundary' },
-        {
-          id: 'event-after-delete-mod',
-          class: 'VM',
-          operation: 'mod',
-          ref: 'ref-boundary',
-          snapshot: { uuid: 'uuid-after-delete', value: 'after-delete-mod' },
-        },
+        { id: 'event-existing-del', class: 'VM', operation: 'del', ref: 'ref-existing-delete' },
       ],
     }
     const originalBatch = structuredClone(batch)
     const preparedRecords = []
     const persistedRecords = []
     const fixture = makeIngestFixture({
+      onQuery: (sql, params) =>
+        sql.startsWith('SELECT ref, uuid FROM ref_uuid')
+          ? {
+              rowCount: 1,
+              rows: params[1].includes('ref-existing-delete')
+                ? [{ ref: 'ref-existing-delete', uuid: 'uuid-deleted' }]
+                : [],
+            }
+          : { rowCount: 0, rows: [] },
       prepareNonRefRecords: records => {
         preparedRecords.push(records)
         return { references: [] }
       },
       persistRefRecordsToDB: async (_dbClient, records) => persistedRecords.push(records),
-      refStore: {
-        bulkRecordUuid: async () => {},
-        bulkSearchUuid: async () => new Map(),
-        clearCache: () => {},
-      },
+      refStore: new ReferenceStore(tableNames.ref2UuidTableName, 'pool-ref'),
     })
 
     await fixture.eventStore.ingestEvents(fixture.dbClient, batch, 'session-1')
@@ -196,8 +430,6 @@ suite('EventStore.ingestEvents', function () {
     const expectedSnapshots = [
       { uuid: 'uuid-add', value: 'last-mod' },
       { uuid: 'uuid-unmatched', value: 'unmatched-mod' },
-      { uuid: 'uuid-boundary', value: 'add' },
-      { uuid: 'uuid-after-delete', value: 'after-delete-mod' },
     ]
     assert.deepStrictEqual(preparedRecords[0], expectedSnapshots)
     assert.deepStrictEqual(persistedRecords[0], expectedSnapshots)
@@ -206,11 +438,13 @@ suite('EventStore.ingestEvents', function () {
     const eventContentQuery = fixture.queries.find(({ sql }) => sql.startsWith('INSERT INTO events'))
     assert.deepStrictEqual(JSON.parse(eventContentQuery.params[1]), { ...originalBatch, events: [] })
     const historyQuery = fixture.queries.find(({ sql }) => sql.startsWith('INSERT INTO history'))
-    assert.deepStrictEqual(historyQuery.params[0], ['uuid-add', 'uuid-unmatched', 'uuid-boundary', 'uuid-after-delete'])
-    assert.deepStrictEqual(historyQuery.params[4], ['add', 'mod', 'add', 'mod'])
+    assert.deepStrictEqual(historyQuery.params[0], ['uuid-add', 'uuid-unmatched', 'uuid-deleted'])
+    assert.deepStrictEqual(historyQuery.params[4], ['add', 'mod', 'del'])
+    const deleteQuery = fixture.queries.find(({ sql }) => sql.startsWith('DELETE FROM'))
+    assert.deepStrictEqual(deleteQuery.params[0], ['uuid-deleted'])
   })
 
-  test('retries serialization failures raised by statements', async function () {
+  void test('retries serialization failures raised by statements', async function () {
     let setLocalAttempts = 0
     const fixture = makeIngestFixture({
       onQuery: sql => {
@@ -226,7 +460,7 @@ suite('EventStore.ingestEvents', function () {
     assert.strictEqual(queryCount(fixture.queries, 'COMMIT'), 1)
   })
 
-  test('stops after the configured number of serialization retries', async function () {
+  void test('stops after the configured number of serialization retries', async function () {
     const fixture = makeIngestFixture({
       onQuery: sql => (sql === 'COMMIT' ? Promise.reject(serializationError()) : { rows: [] }),
     })
@@ -244,7 +478,7 @@ suite('EventStore.ingestEvents', function () {
     assert.strictEqual(queryCount(fixture.queries, 'COMMIT'), 4)
   })
 
-  test('does not retry non-serialization failures', async function () {
+  void test('does not retry non-serialization failures', async function () {
     const failure = new Error('database unavailable')
     const fixture = makeIngestFixture({
       onQuery: sql => (sql.startsWith('SET LOCAL') ? Promise.reject(failure) : { rows: [] }),
@@ -263,7 +497,7 @@ suite('EventStore.ingestEvents', function () {
     assert.deepStrictEqual(fixture.referenceCacheMerges, [])
   })
 
-  test('propagates rollback failures without retrying', async function () {
+  void test('propagates rollback failures without retrying', async function () {
     const rollbackFailure = new Error('connection lost during rollback')
     const fixture = makeIngestFixture({
       onQuery: sql => {
@@ -283,7 +517,7 @@ suite('EventStore.ingestEvents', function () {
     assert.deepStrictEqual(fixture.referenceCacheMerges, [])
   })
 
-  test('does not carry deletion snapshots into a retried attempt or mutate the input batch', async function () {
+  void test('does not carry deletion snapshots into a retried attempt or mutate the input batch', async function () {
     let deleteSearches = 0
     let commitAttempts = 0
     const originalEvent = { id: 'event-del', class: 'VM', operation: 'del', ref: 'ref-del' }
@@ -315,7 +549,74 @@ suite('EventStore.ingestEvents', function () {
     assert.strictEqual(fixture.referenceCacheMerges.length, 1)
   })
 
-  test('does not cache reference mappings when their database insertion fails', async function () {
+  void test('recomputes broken-history operations on retry and records synthetic deletions', async function () {
+    let addAlreadyExistsChecks = 0
+    let commitAttempts = 0
+    const refSearches = []
+    const fixture = makeIngestFixture({
+      onQuery: (sql, _params, _queries) => {
+        if (sql === 'COMMIT' && commitAttempts++ === 0) throw serializationError()
+        if (sql.startsWith('SELECT max(token)')) return { rows: [{ token: 'token-previous' }] }
+        if (sql.startsWith('SELECT uuid FROM history WHERE uuid = ANY')) {
+          return { rows: addAlreadyExistsChecks++ === 0 ? [{ uuid: 'uuid-add' }] : [] }
+        }
+        if (sql.startsWith('SELECT uuid, class FROM history')) return { rows: [{ uuid: 'uuid-missing', class: 'VM' }] }
+        return { rows: [] }
+      },
+      collectRefsFromRecords: (_, collector) => collector.add('reference-link'),
+      refStore: {
+        bulkRecordUuid: async () => {},
+        bulkSearchUuid: async refs => {
+          refSearches.push([...refs])
+          return new Map([
+            ['reference-link', 'uuid-linked'],
+            ['ref-del', 'uuid-del'],
+          ])
+        },
+      },
+    })
+    const batch = {
+      token: 'token-current',
+      events: [
+        { class: 'VM', operation: 'add', ref: 'ref-add', snapshot: { uuid: 'uuid-add' } },
+        { class: 'VM', operation: 'del', ref: 'ref-del' },
+      ],
+    }
+    const originalBatch = structuredClone(batch)
+
+    await fixture.eventStore.ingestEvents(fixture.dbClient, batch, 'session-1', { expectedToken: 'token-previous' })
+
+    const historyWrites = fixture.queries.filter(({ sql }) => sql.startsWith('INSERT INTO history'))
+    assert.deepStrictEqual(
+      historyWrites.map(({ params }) => [params[0], params[4]]),
+      [
+        [
+          ['uuid-add', 'uuid-del', 'uuid-missing'],
+          ['mod', 'del', 'del'],
+        ],
+        [
+          ['uuid-add', 'uuid-del', 'uuid-missing'],
+          ['add', 'del', 'del'],
+        ],
+      ]
+    )
+    assert.deepStrictEqual(refSearches, [
+      ['reference-link', 'ref-del'],
+      ['reference-link', 'ref-del'],
+    ])
+    const brokenHistoryQueries = fixture.queries.filter(({ sql }) => sql.startsWith('SELECT uuid, class FROM history'))
+    assert.deepStrictEqual(
+      brokenHistoryQueries.map(({ params }) => params[1]),
+      [
+        ['uuid-add', 'uuid-del'],
+        ['uuid-add', 'uuid-del'],
+      ]
+    )
+    assert.strictEqual(queryCount(fixture.queries, 'DELETE FROM "VM" WHERE uuid = ANY($1)'), 2)
+    assert.deepStrictEqual(batch, originalBatch)
+  })
+
+  void test('does not cache reference mappings when their database insertion fails', async function () {
     const refStore = new ReferenceStore('ref_uuid', 'pool-ref')
     refStore._recordInMemory('existing-ref', 'existing-uuid')
     const failure = new Error('reference insert failed')
@@ -346,7 +647,7 @@ suite('EventStore.ingestEvents', function () {
     assert.strictEqual(queryCount(fixture.queries, 'ROLLBACK'), 1)
   })
 
-  test('discards commit-failed mappings and merges only the successful retry', async function () {
+  void test('discards commit-failed mappings and merges only the successful retry', async function () {
     let commitAttempts = 0
     const cachedDuringRollback = []
     const refStore = new ReferenceStore('ref_uuid', 'pool-ref')
@@ -373,8 +674,8 @@ suite('EventStore.ingestEvents', function () {
   })
 })
 
-suite('ReferenceStore', function () {
-  test('returns undefined for cache misses and resolves cached values through overlays', function () {
+void suite('ReferenceStore', function () {
+  void test('returns undefined for cache misses and resolves cached values through overlays', function () {
     const refStore = new ReferenceStore('ref_uuid', 'pool-ref')
     refStore._recordInMemory('ref-1', 'uuid-1')
     const overlay = refStore.createOverlay()
@@ -389,7 +690,7 @@ suite('ReferenceStore', function () {
     assert.strictEqual(overlay._getCachedUuid('missing-uuid'), undefined)
   })
 
-  test('rejects undefined cache mappings without modifying either cache', function () {
+  void test('rejects undefined cache mappings without modifying either cache', function () {
     const refStore = new ReferenceStore('ref_uuid', 'pool-ref')
 
     assert.throws(() => refStore._recordInMemory(undefined, 'uuid-1'), /cannot be undefined/)
@@ -399,7 +700,7 @@ suite('ReferenceStore', function () {
     assert.deepStrictEqual([...refStore.uuid2Ref], [])
   })
 
-  test('keeps the NULL_REF mapping independent from cache contents', async function () {
+  void test('keeps the NULL_REF mapping independent from cache contents', async function () {
     const refStore = new ReferenceStore('ref_uuid', 'pool-ref')
     refStore.ref2Uuid.clear()
     refStore.uuid2Ref.clear()
@@ -418,7 +719,7 @@ suite('ReferenceStore', function () {
     assert.deepStrictEqual(queries, [])
   })
 
-  test('evicts entries over capacity and reloads them from the database in both directions', async function () {
+  void test('evicts entries over capacity and reloads them from the database in both directions', async function () {
     const refStore = new ReferenceStore('ref_uuid', 'pool-ref')
     refStore.ref2Uuid.max = 2
     refStore.uuid2Ref.max = 2
@@ -455,7 +756,7 @@ suite('ReferenceStore', function () {
     assert.strictEqual(queries.length, 2)
   })
 
-  test('reloads expired entries from the database in both directions', async function () {
+  void test('reloads expired entries from the database in both directions', async function () {
     const refStore = new ReferenceStore('ref_uuid', 'pool-ref')
     refStore._recordInMemory('expired-ref', 'expired-uuid')
     refStore.ref2Uuid.setTTL('expired-ref', 1)
@@ -481,7 +782,7 @@ suite('ReferenceStore', function () {
     assert.strictEqual(queries.length, 2)
   })
 
-  test('stages new and database-loaded mappings until an overlay is merged', async function () {
+  void test('stages new and database-loaded mappings until an overlay is merged', async function () {
     const refStore = new ReferenceStore('ref_uuid', 'pool-ref')
     refStore._recordInMemory('existing-ref', 'existing-uuid')
     refStore._recordInMemory('replace-ref', 'old-uuid')
@@ -543,8 +844,8 @@ suite('ReferenceStore', function () {
   })
 })
 
-suite('createClassNameFixer', function () {
-  test('restores class names and preserves event and batch fields without mutating the input', function () {
+void suite('createClassNameFixer', function () {
+  void test('restores class names and preserves event and batch fields without mutating the input', function () {
     const fix = createClassNameFixer({ VM: {}, VBD: {}, host: {} })
     const snapshot = { uuid: 'uuid-1' }
     const batch = {
@@ -579,7 +880,7 @@ suite('createClassNameFixer', function () {
     assert.strictEqual(result.events[0].snapshot, snapshot)
   })
 
-  test('retains unknown events with an undefined class and removes unknown counts', function () {
+  void test('retains unknown events with an undefined class and removes unknown counts', function () {
     const fix = createClassNameFixer({ VM: {} })
     const result = fix({
       events: [
@@ -598,7 +899,7 @@ suite('createClassNameFixer', function () {
     })
   })
 
-  test('handles empty batches and can be reused', function () {
+  void test('handles empty batches and can be reused', function () {
     const fix = createClassNameFixer({ VM: {} })
     assert.deepStrictEqual(fix({ token: 'empty', events: [], valid_ref_counts: {} }), {
       token: 'empty',
