@@ -1,9 +1,61 @@
 import { invalidParameters } from 'xo-common/api-errors.js'
 
 import type { CreateBondedNetworkBody, CreateInternalNetworkBody, CreateNetworkBody } from '../pools/pool.type.mjs'
-import type { ReplaceKey } from '../helpers/helper.type.mjs'
+import type { AuthenticatedRequest, ReplaceKey } from '../helpers/helper.type.mjs'
+import type { NextFunction, Response as ExResponse } from 'express'
 import type { RestApi } from '../rest-api/rest-api.mjs'
 import type { Xapi, XenApiNetworkWrapped, XoNetwork, XoPool } from '@vates/types'
+
+type NetworkCreateNames = Pick<
+  CreateNetworkBody,
+  'name' | 'name_label' | 'description' | 'name_description' | 'mtu' | 'MTU'
+>
+
+// maps the names the create routes accept to the ones xapi.createNetwork reads (name, description, mtu), and
+// refuses a body giving both spellings of one field or no name. The create routes call it before their task
+// starts, so the refusal is a 422 and not a failed task
+export function normalizeNetworkCreateBody<T extends NetworkCreateNames>(body: T) {
+  const { name, name_label, description, name_description, mtu, MTU, ...rest } = body
+
+  if (name !== undefined && name_label !== undefined) {
+    throw invalidParameters('give either name or name_label, not both')
+  }
+  if (description !== undefined && name_description !== undefined) {
+    throw invalidParameters('give either description or name_description, not both')
+  }
+  if (mtu !== undefined && MTU !== undefined) {
+    throw invalidParameters('give either mtu or MTU, not both')
+  }
+
+  const networkName = name_label ?? name
+  if (networkName === undefined) {
+    throw invalidParameters('name_label is required')
+  }
+
+  return {
+    ...rest,
+    name: networkName,
+    description: name_description ?? description,
+    mtu: MTU ?? mtu,
+  }
+}
+
+// runs before acl(): acl() awaits its object callback outside any try, and Express 4 does not catch that rejection,
+// so a refusal thrown there would hang the request. Checked here, the callback below can't throw
+export function refuseInvalidNetworkCreateBody(req: AuthenticatedRequest, _res: ExResponse, next: NextFunction) {
+  try {
+    normalizeNetworkCreateBody(req.body)
+  } catch (error) {
+    return next(error)
+  }
+  next()
+}
+
+// the ACL checks the privileges against the names xapi reads, so the selectors written on name, description and
+// mtu match whatever spelling the client used
+export function networkCreateAclObject({ req }: { req: AuthenticatedRequest }) {
+  return normalizeNetworkCreateBody(req.body)
+}
 
 export class NetworkService {
   #restApi: RestApi
@@ -12,9 +64,12 @@ export class NetworkService {
     this.#restApi = restApi
   }
 
+  // body must come from normalizeNetworkCreateBody
   async create(
     poolId: XoPool['id'],
-    body: ReplaceKey<CreateNetworkBody, 'pif', 'pifId'> | CreateBondedNetworkBody | CreateInternalNetworkBody
+    body: (ReplaceKey<CreateNetworkBody, 'pif', 'pifId'> | CreateBondedNetworkBody | CreateInternalNetworkBody) & {
+      name: string
+    }
   ): Promise<XoNetwork['id']> {
     const { nbd, insecureNbd, ...rest } = body
     if (nbd && insecureNbd) {

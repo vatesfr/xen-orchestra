@@ -95,7 +95,12 @@ import { PoolService } from './pool.service.mjs'
 import { BASE_URL, escapeUnsafeComplexMatcher, NDJSON_CONTENT_TYPE } from '../helpers/utils.helper.mjs'
 import { messageIds, partialMessages } from '../open-api/oa-examples/message.oa-example.mjs'
 import type { CreateActionReturnType } from '../abstract-classes/base-controller.mjs'
-import { NetworkService } from '../networks/network.service.mjs'
+import {
+  NetworkService,
+  networkCreateAclObject,
+  normalizeNetworkCreateBody,
+  refuseInvalidNetworkCreateBody,
+} from '../networks/network.service.mjs'
 import { v2vStartResult } from '../open-api/oa-examples/v2v.oa-example.mjs'
 import { V2V_TASK_PROPERTY } from '@vates/types'
 import { V2vService, V2V_TASK_NAME } from '../v2v/v2v.service.mjs'
@@ -180,8 +185,8 @@ export class PoolController extends XapiXoController<XoPool> {
    *
    * @example id "355ee47d-ff4c-4924-3db2-fd86ae629676"
    * @example body {
-   *    "name": "awes0me_network",
-   *    "description": "random description",
+   *    "name_label": "awes0me_network",
+   *    "name_description": "random description",
    *    "pif": "ad15b2c8-3d9a-194e-c43a-e3dcda74b256",
    *    "vlan": 0
    * }
@@ -192,10 +197,11 @@ export class PoolController extends XapiXoController<XoPool> {
   @Post('{id}/actions/create_network')
   @Middlewares([
     json(),
+    refuseInvalidNetworkCreateBody,
     acl([
       // these two rights are a bit redundant, but for now this is the only way to restrict network creation on a given pool
       { resource: 'pool', action: 'create:network', objectId: 'params.id' },
-      { resource: 'network', action: 'create', object: ({ req }) => req.body },
+      { resource: 'network', action: 'create', object: networkCreateAclObject },
     ]),
   ])
   @Tags('networks')
@@ -211,8 +217,8 @@ export class PoolController extends XapiXoController<XoPool> {
     @Query() sync?: boolean
   ): CreateActionReturnType<{ id: Unbrand<XoNetwork>['id'] }> {
     const poolId = id as XoPool['id']
+    const { pif, ...rest } = normalizeNetworkCreateBody(body)
     const action = async () => {
-      const { pif, ...rest } = body
       const networkId = await this.#networkService.create(poolId, { pifId: pif as XoPif['id'], ...rest })
 
       return { id: networkId }
@@ -236,8 +242,8 @@ export class PoolController extends XapiXoController<XoPool> {
    *
    * @example id "355ee47d-ff4c-4924-3db2-fd86ae629676"
    * @example body {
-   *    "name": "awes0me_bonded_network",
-   *    "description": "random description",
+   *    "name_label": "awes0me_bonded_network",
+   *    "name_description": "random description",
    *    "pifIds": ["ad15b2c8-3d9a-194e-c43a-e3dcda74b256", "7b6bed50-26b2-bd27-8f3a-1b5a81989a92"],
    *    "bondMode": "lacp"
    * }
@@ -248,9 +254,10 @@ export class PoolController extends XapiXoController<XoPool> {
   @Post('{id}/actions/create_bonded_network')
   @Middlewares([
     json(),
+    refuseInvalidNetworkCreateBody,
     acl([
       { resource: 'pool', action: 'create:network', objectId: 'params.id' },
-      { resource: 'network', action: 'create', object: ({ req }) => req.body },
+      { resource: 'network', action: 'create', object: networkCreateAclObject },
     ]),
   ])
   @Tags('networks')
@@ -266,8 +273,8 @@ export class PoolController extends XapiXoController<XoPool> {
     @Query() sync?: boolean
   ): CreateActionReturnType<{ id: Unbrand<XoNetwork>['id'] }> {
     const poolId = id as XoPool['id']
+    const { pifIds, ...rest } = normalizeNetworkCreateBody(body)
     const action = async () => {
-      const { pifIds, ...rest } = body
       const networkId = await this.#networkService.create(poolId, { pifIds: pifIds as XoPif['id'][], ...rest })
 
       return { id: networkId }
@@ -291,8 +298,8 @@ export class PoolController extends XapiXoController<XoPool> {
    *
    * @example id "355ee47d-ff4c-4924-3db2-fd86ae629676"
    * @example body {
-   *    "name": "awes0me_internal_network",
-   *    "description": "random description"
+   *    "name_label": "awes0me_internal_network",
+   *    "name_description": "random description"
    * }
    */
   @Example(taskLocation)
@@ -301,9 +308,10 @@ export class PoolController extends XapiXoController<XoPool> {
   @Post('{id}/actions/create_internal_network')
   @Middlewares([
     json(),
+    refuseInvalidNetworkCreateBody,
     acl([
       { resource: 'pool', action: 'create:network', objectId: 'params.id' },
-      { resource: 'network', action: 'create', object: ({ req }) => req.body },
+      { resource: 'network', action: 'create', object: networkCreateAclObject },
     ]),
   ])
   @Tags('networks')
@@ -319,8 +327,9 @@ export class PoolController extends XapiXoController<XoPool> {
     @Query() sync?: boolean
   ): CreateActionReturnType<{ id: Unbrand<XoNetwork>['id'] }> {
     const poolId = id as XoPool['id']
+    const networkBody = normalizeNetworkCreateBody(body)
     const action = async () => {
-      const networkId = await this.#networkService.create(poolId, body)
+      const networkId = await this.#networkService.create(poolId, networkBody)
 
       return { id: networkId }
     }
