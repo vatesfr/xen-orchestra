@@ -290,6 +290,7 @@ export interface Xapi {
       type?: XoVdi['type']
       virtual_size?: XoVdi['size']
       xenstore_data?: Record<string, string>
+      onProgress?: (progress: number) => void
     }
   ): Promise<XenApiVdi['$ref']>
   SR_reclaimSpace(ref: XenApiSr['$ref']): Promise<void>
