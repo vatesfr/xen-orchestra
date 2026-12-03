@@ -828,6 +828,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/ui/column-header/ui-column-header': RouteRecordInfo<
+      '/story/web-core/ui/column-header/ui-column-header',
+      '/story/web-core/ui/column-header/ui-column-header',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/ui/counter/ui-counter': RouteRecordInfo<
       '/story/web-core/ui/counter/ui-counter',
       '/story/web-core/ui/counter/ui-counter',
@@ -2037,6 +2044,12 @@ declare module 'vue-router/auto-routes' {
     'src/stories/web-core/ui/collapsible-list/ui-collapsible-list.story.vue': {
       routes:
         | '/story/web-core/ui/collapsible-list/ui-collapsible-list'
+      views:
+        | never
+    }
+    'src/stories/web-core/ui/column-header/ui-column-header.story.vue': {
+      routes:
+        | '/story/web-core/ui/column-header/ui-column-header'
       views:
         | never
     }

@@ -38,7 +38,7 @@ import { useXoBackupJobLastRuns } from '@/modules/backup-job/composables/use-xo-
 import { useXoBackupJobModeLabel } from '@/modules/backup-job/composables/use-xo-backup-job-mode-label.composable.ts'
 import { useXoBackupJobTypeLabels } from '@/modules/backup-job/composables/use-xo-backup-job-type-labels.composable.ts'
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
-import { getBackupJobHealthCheckStatus } from '@/modules/backup-job/utils/xo-backup-job.util.ts'
+import { getBackupJobHealthCheckStatus, isBackupJobEnabled } from '@/modules/backup-job/utils/xo-backup-job.util.ts'
 import { useXoBackupLogCollection } from '@/modules/backup-log/remote-resources/use-xo-backup-log-collection.ts'
 import { useXoScheduleCollection } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
@@ -48,12 +48,14 @@ import VtsTable from '@core/components/table/VtsTable.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
+import { useStatusLabel } from '@core/composables/status-label.composable.ts'
 import { useTableSelection } from '@core/composables/table-selection.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
 import { useBackupJobColumns } from '@core/tables/column-sets/backup-job-columns.ts'
 import { renderLoadingCell } from '@core/tables/helpers/render-loading-cell.ts'
+import { compareFirstStrings, compareStrings } from '@core/utils/compare-strings.util.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -88,8 +90,6 @@ const schema = useQueryBuilderSchema<FrontAnyXoBackupJob>({
 
 const selectedBackupJobId = useRouteQuery('id')
 
-const { pageRecords: paginatedBackupJobs, paginationBindings } = usePagination('backup-jobs', filteredBackupJobs)
-
 const {
   selectedItems: selectedBackupJobs,
   pageSelectionModel,
@@ -99,7 +99,7 @@ const {
 } = useTableSelection({
   items: () => backupJobs,
   filteredItems: filteredBackupJobs,
-  pageItems: paginatedBackupJobs,
+  pageItems: () => getPaginatedBackupJobs(),
   getItemId: backupJob => backupJob.id,
 })
 
@@ -116,13 +116,37 @@ const state = useTableState({
 
 const jobOverviewHref = computed(() => buildXo5Route('/backup/overview'))
 
-const { HeadCells, BodyCells } = useBackupJobColumns({
+const { getBackupJobTypeLabels } = useXoBackupJobTypeLabels()
+
+const { getBackupJobModeLabel } = useXoBackupJobModeLabel()
+
+const { getStatusLabel, compareStatuses } = useStatusLabel()
+
+const getEnabled = (backupJob: FrontAnyXoBackupJob) =>
+  isBackupJobEnabled(schedulesByJobId.value.get(backupJob.id) ?? [])
+
+// Same value as the "Health check" cell, a metadata job having none
+function getHealthCheckLabel(backupJob: FrontAnyXoBackupJob) {
+  const status = getBackupJobHealthCheckStatus(backupJob)
+
+  return status === undefined ? '' : getStatusLabel(status)
+}
+
+// Computed once per backup job, so that a sort doesn't resolve the job targets on each comparison
+const typeLabelsByBackupJob = computed(
+  () => new Map(filteredBackupJobs.value.map(backupJob => [backupJob, getBackupJobTypeLabels(backupJob)]))
+)
+
+const getTypeLabels = (backupJob: FrontAnyXoBackupJob) => typeLabelsByBackupJob.value.get(backupJob) ?? []
+
+const { HeadCells, BodyCells, sortItems } = useBackupJobColumns({
+  id: 'backup-jobs',
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),
   body: (backupJob: FrontAnyXoBackupJob) => {
-    const typeLabels = useXoBackupJobTypeLabels(() => backupJob)
-    const modeLabel = useXoBackupJobModeLabel(() => backupJob)
+    const typeLabels = computed(() => getBackupJobTypeLabels(backupJob))
+    const modeLabel = computed(() => getBackupJobModeLabel(backupJob))
     const lastRuns = useXoBackupJobLastRuns(() => backupJob)
     const healthCheckStatus = computed(() => getBackupJobHealthCheckStatus(backupJob))
     const hasMultipleSchedules = computed(() => (schedulesByJobId.value.get(backupJob.id)?.length ?? 0) > 1)
@@ -156,7 +180,27 @@ const { HeadCells, BodyCells } = useBackupJobColumns({
         }),
     }
   },
+  sort: {
+    backupJob: (backupJob1, backupJob2) =>
+      compareStrings(backupJob1.name ?? t('untitled'), backupJob2.name ?? t('untitled')),
+    type: (backupJob1, backupJob2) => compareFirstStrings(getTypeLabels(backupJob1), getTypeLabels(backupJob2)),
+    mode: (backupJob1, backupJob2) =>
+      compareStrings(getBackupJobModeLabel(backupJob1), getBackupJobModeLabel(backupJob2)),
+    status: (backupJob1, backupJob2) => compareStatuses(getEnabled(backupJob1), getEnabled(backupJob2)),
+    healthCheck: (backupJob1, backupJob2) =>
+      compareStrings(getHealthCheckLabel(backupJob1), getHealthCheckLabel(backupJob2)),
+  },
+  initialSort: { id: 'backupJob', direction: 'asc' },
 })
+
+const sortedBackupJobs = computed(() => sortItems(filteredBackupJobs.value))
+
+const { pageRecords: paginatedBackupJobs, paginationBindings } = usePagination('backup-jobs', sortedBackupJobs)
+
+// A function declaration, so that the selection, needed by the columns, can use the page rows sorted by these columns
+function getPaginatedBackupJobs(): FrontAnyXoBackupJob[] {
+  return paginatedBackupJobs.value
+}
 </script>
 
 <style scoped lang="postcss">

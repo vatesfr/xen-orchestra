@@ -38,13 +38,16 @@ import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
+import { useStatusLabel } from '@core/composables/status-label.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
+import { useVifLockingModeLabels } from '@core/composables/vif-locking-mode-label.composable.ts'
 import { icon } from '@core/icons'
 import { useMapper } from '@core/packages/mapper'
 import { type ActionItem } from '@core/tables/column-definitions/action-column.ts'
 import { useVifNetworkColumns } from '@core/tables/column-sets/vif-network-columns.ts'
 import { renderBodyCell } from '@core/tables/helpers/render-body-cell.ts'
 import { CONNECTION_ACTION, CONNECTION_STATUS } from '@core/types/connection.ts'
+import { compareFirstStrings, compareStrings } from '@core/utils/compare-strings.util.ts'
 import { getUniqueIpAddressesForDevice } from '@core/utils/ip-address.utils.ts'
 import { logicNot } from '@vueuse/math'
 import { computed } from 'vue'
@@ -86,9 +89,19 @@ const getIpAddresses = (vif: FrontXoVif) => {
   return getUniqueIpAddressesForDevice(addresses, vif.device)
 }
 
-const { pageRecords: paginatedVifs, paginationBindings } = usePagination('vifs', filteredVifs)
+// Computed once per VIF, so that a sort doesn't look up the VM addresses on each comparison
+const ipAddressesByVif = computed(() => new Map(filteredVifs.value.map(vif => [vif, getIpAddresses(vif)])))
 
-const { HeadCells, BodyCells } = useVifNetworkColumns({
+const getStatus = (vif: FrontXoVif) => (vif.attached ? CONNECTION_STATUS.CONNECTED : CONNECTION_STATUS.DISCONNECTED)
+
+const compareDevices = (vif1: FrontXoVif, vif2: FrontXoVif) => compareStrings(vif1.device, vif2.device)
+
+const { compareStatuses } = useStatusLabel()
+
+const { compareLockingModes } = useVifLockingModeLabels()
+
+const { HeadCells, BodyCells, sortItems } = useVifNetworkColumns({
+  id: 'vifs',
   body: (vif: FrontXoVif) => {
     const ipAddresses = computed(() => getIpAddresses(vif))
 
@@ -155,7 +168,7 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
             })
           : renderBodyCell(),
       device: r => r(t('vif-device', { device: vif.device })),
-      status: r => r(vif.attached ? CONNECTION_STATUS.CONNECTED : CONNECTION_STATUS.DISCONNECTED),
+      status: r => r(getStatus(vif)),
       ipsAddresses: r => r(ipAddresses.value),
       macAddresses: r => r(vif.MAC),
       mtu: r => r(vif.MTU),
@@ -178,7 +191,23 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
         }),
     }
   },
+  sort: {
+    // Every VIF row is labelled "VIF", they are told apart by their device
+    vif: compareDevices,
+    network: (vif1, vif2) => compareStrings(getNetworkName(vif1), getNetworkName(vif2)),
+    device: compareDevices,
+    status: (vif1, vif2) => compareStatuses(getStatus(vif1), getStatus(vif2)),
+    ipsAddresses: (vif1, vif2) =>
+      compareFirstStrings(ipAddressesByVif.value.get(vif1) ?? [], ipAddressesByVif.value.get(vif2) ?? []),
+    macAddresses: (vif1, vif2) => compareStrings(vif1.MAC, vif2.MAC),
+    mtu: (vif1, vif2) => vif1.MTU - vif2.MTU,
+    lockingMode: (vif1, vif2) => compareLockingModes(vif1.lockingMode, vif2.lockingMode),
+  },
 })
+
+const sortedVifs = computed(() => sortItems(filteredVifs.value))
+
+const { pageRecords: paginatedVifs, paginationBindings } = usePagination('vifs', sortedVifs)
 </script>
 
 <style scoped lang="postcss">
