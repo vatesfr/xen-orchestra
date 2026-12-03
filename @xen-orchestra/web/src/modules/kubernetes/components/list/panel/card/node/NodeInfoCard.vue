@@ -1,6 +1,13 @@
 <template>
   <UiPanelCard class="node-info-card">
-    <UiPanelCardTitle :id="node.id" size="medium" :label="node.name" :to="nodeRoute" icon="object:kubernetes-node" />
+    <UiPanelCardTitle
+      :id="node.id"
+      size="medium"
+      :label="node.name"
+      :to="nodeRoute"
+      :icon="nodeIcon"
+      :icon-tooltip="currentOperation"
+    />
     <div class="content">
       <VtsCardRowKeyValue>
         <template #key>{{ t('node-name') }}</template>
@@ -46,7 +53,12 @@
         <template #key>{{ t('vm') }}</template>
         <template #value>
           <div v-if="vm" class="value">
-            <UiLink size="small" :to="{ name: '/vm/[id]/dashboard', params: { id: vm.id } }" icon="object:vm">
+            <UiLink
+              size="small"
+              :to="{ name: '/vm/[id]/dashboard', params: { id: vm.id } }"
+              :icon="vmIcon"
+              :icon-tooltip="vmIconTooltip"
+            >
               {{ vm.name_label }}
             </UiLink>
           </div>
@@ -60,7 +72,7 @@
         <template #key>{{ t('cluster') }}</template>
         <template #value>
           <div class="value">
-            <UiLink size="small" :to="clusterRoute" icon="object:kubernetes-cluster">
+            <UiLink size="small" :to="clusterRoute" :icon="clusterIcon" :icon-tooltip="clusterIconTooltip">
               {{ clusterLabel }}
             </UiLink>
           </div>
@@ -76,12 +88,20 @@
 <script setup lang="ts">
 import KubernetesPausedStatus from '@/modules/kubernetes/components/KubernetesPausedStatus.vue'
 import KubernetesStatus from '@/modules/kubernetes/components/KubernetesStatus.vue'
+import { useXoKubernetesClusterOperationLabel } from '@/modules/kubernetes/composables/xo-kubernetes-cluster-operation-label.composable.ts'
 import { useXoKubernetesNodeCluster } from '@/modules/kubernetes/composables/xo-kubernetes-node-cluster.composable.ts'
 import { useXoKubernetesNodeUtils } from '@/modules/kubernetes/composables/xo-kubernetes-node-utils.composable.ts'
 import type { XoKubernetesNode } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
-import { isControlPlaneNode, nodeReadyStatus } from '@/modules/kubernetes/utils/kubernetes-node.util.ts'
+import { getKubernetesClusterIcon } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
+import {
+  getKubernetesNodeIcon,
+  isControlPlaneNode,
+  nodeReadyStatus,
+} from '@/modules/kubernetes/utils/kubernetes-node.util.ts'
 import { getKubernetesNodeRoute } from '@/modules/kubernetes/utils/kubernetes-routes.util.ts'
+import { useXoVmOperationLabel } from '@/modules/vm/composables/xo-vm-operation-label.composable.ts'
 import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { getVmIcon } from '@/modules/vm/utils/xo-vm.util.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
@@ -106,11 +126,25 @@ const { roleLabels } = useXoKubernetesNodeUtils()
 
 const roleLabel = computed(() => roleLabels.value[node.role])
 
-const { clusterRoute, clusterLabel } = useXoKubernetesNodeCluster(() => node)
+const { cluster, clusterRoute, clusterLabel, currentOperation } = useXoKubernetesNodeCluster(() => node)
+
+const nodeIcon = computed(() => getKubernetesNodeIcon(node, cluster.value))
+
+const { getClusterIconTooltip } = useXoKubernetesClusterOperationLabel()
+
+const clusterIcon = computed(() => getKubernetesClusterIcon(cluster.value))
+
+const clusterIconTooltip = computed(() => getClusterIconTooltip(cluster.value))
 
 const { getVmById } = useXoVmCollection()
 
 const vm = computed(() => getVmById(node.vm_id))
+
+const { getVmIconTooltip } = useXoVmOperationLabel()
+
+const vmIcon = computed(() => getVmIcon(vm.value))
+
+const vmIconTooltip = computed(() => getVmIconTooltip(vm.value))
 
 const vmLabel = computed(() => vm.value?.name_label ?? node.vm_id)
 </script>
