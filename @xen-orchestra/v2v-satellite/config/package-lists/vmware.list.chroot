@@ -1,0 +1,3 @@
+# cloud-init reads the guestinfo keys of the VM with the VMware tools, which also report the
+# addresses of the VM to vSphere and shut the guest down when asked. They only start on VMware
+open-vm-tools

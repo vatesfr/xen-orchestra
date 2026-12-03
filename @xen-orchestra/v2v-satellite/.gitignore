@@ -1,0 +1,25 @@
+# default hooks, linked by `lb config` from /usr/share/live/build/hooks: the
+# hooks of this project are regular files, named outside these patterns
+/config/hooks/live/
+/config/hooks/normal/[0-8]*
+/config/hooks/normal/90[0-2]0-remove-*
+
+# what live-build generates, see auto/clean. Anchored: `local/` alone would also ignore
+# config/includes.chroot/usr/local/
+/.build/
+/binary/
+/cache/
+/chroot/
+/local/
+/config/binary
+/config/bootstrap
+/config/build
+/config/chroot
+/config/common
+/config/source
+/build.log
+/build.status
+/binary.modified_timestamps
+/chroot.files
+/chroot.packages.*
+/live-image-*
