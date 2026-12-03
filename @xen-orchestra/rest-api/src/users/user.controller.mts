@@ -48,11 +48,12 @@ import {
 import { RestApi } from '../rest-api/rest-api.mjs'
 import type { SendObjects } from '../helpers/helper.type.mjs'
 import { limitAndFilterArray } from '../helpers/utils.helper.mjs'
-import type { UpdateUserRequestBody } from './user.type.mjs'
+import type { ChangeUserPasswordRequestBody, UpdateUserRequestBody } from './user.type.mjs'
 import { XoController } from '../abstract-classes/xo-controller.mjs'
 import { groupIds, partialGroups } from '../open-api/oa-examples/group.oa-example.mjs'
 import { partialTasks, taskIds } from '../open-api/oa-examples/task.oa-example.mjs'
 import { redirectMeAlias } from './user.middleware.mjs'
+import { UserService } from './user.service.mjs'
 import { aclPrivilegeIds, partialAclPrivileges } from '../open-api/oa-examples/acl-privilege.oa-example.mjs'
 import type { AnyPrivilege } from '@xen-orchestra/acl'
 
@@ -70,8 +71,11 @@ const aclMiddlewareGetUser =
 @Tags('users')
 @provide(UserController)
 export class UserController extends XoController<XoUser> {
-  constructor(@inject(RestApi) restApi: RestApi) {
+  #userService: UserService
+
+  constructor(@inject(RestApi) restApi: RestApi, @inject(UserService) userService: UserService) {
     super('user', restApi)
+    this.#userService = userService
   }
 
   // --- abstract methods
@@ -147,6 +151,9 @@ export class UserController extends XoController<XoUser> {
    * - resource: user, action: update:preferences (if preferences is passed)
    * - resource: user, action: update:username (if username is passed)
    *
+   * To change a password, prefer `POST /users/{id}/actions/change_password`:
+   * it checks the old password and revokes the authentication tokens of the user
+   *
    * @example id "722d17b9-699b-49d2-8193-be1ac573d3de"
    * @example body {
    *   "name": "updated user name",
@@ -196,6 +203,54 @@ export class UserController extends XoController<XoUser> {
     }
 
     await this.restApi.xoApp.updateUser(user.id, body)
+  }
+
+  /**
+   * Changing your own password requires no privilege, but `oldPassword` is required.
+   *
+   * Changing the password of another user does not require `oldPassword`.
+   * Only an admin can change the password of an admin.
+   *
+   * A wrong `oldPassword` counts as a failed sign-in attempt and is throttled like one.
+   *
+   * All the authentication tokens of the user are deleted, API tokens included.
+   * When changing your own password, the token used by the current request (cookie) is kept;
+   * with basic authentication, no token is kept.
+   *
+   * Required privilege:
+   * - resource: user, action: update:password (if not self)
+   *
+   * @example id "me"
+   * @example body {
+   *   "oldPassword": "oldP4ssword",
+   *   "newPassword": "newP4ssword"
+   *  }
+   */
+  @Extension('x-mcp-exposure', 'deny')
+  @Post('{id}/actions/change_password')
+  @Middlewares([
+    json(),
+    acl({
+      resource: 'user',
+      action: actionIfNotSelfUser<'user'>('update:password'),
+      objectId: 'params.id',
+      getObject: aclMiddlewareGetUser,
+    }),
+  ])
+  @SuccessResponse(noContentResp.status, noContentResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(invalidParameters.status, invalidParameters.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  async changeUserPassword(
+    @Request() req: ExRequest,
+    @Path() id: string,
+    @Body() body: ChangeUserPasswordRequestBody
+  ): Promise<void> {
+    const user = await this.getObject(id as XoUser['id'])
+    await this.#userService.changePassword(user, body, {
+      currentToken: req.cookies.authenticationToken ?? req.cookies.token,
+      ip: req.ip,
+    })
   }
 
   /**
