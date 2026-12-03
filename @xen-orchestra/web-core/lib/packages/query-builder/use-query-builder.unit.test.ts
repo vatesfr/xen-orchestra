@@ -1,7 +1,6 @@
-import type { QueryBuilderGroup } from '@core/packages/query-builder/types.ts'
 import { useQueryBuilder } from '@core/packages/query-builder/use-query-builder.ts'
 import { mountComposable } from '@core-test/mount-composable.ts'
-import { useSchemaWithOptionalTag } from '@core-test/query-builder.ts'
+import { findPropertyLabels, getFirstFilter, useSchemaWithOptionalTag } from '@core-test/query-builder.ts'
 import { nextTick, ref } from 'vue'
 
 function mountQueryBuilder(initialFilter: string) {
@@ -12,20 +11,6 @@ function mountQueryBuilder(initialFilter: string) {
 
     return { filter, hasTag, ...useQueryBuilder(filter, schema) }
   }).wrapper.vm
-}
-
-function getFirstFilter(rootGroup: QueryBuilderGroup) {
-  const [firstChild] = rootGroup.children
-
-  if (firstChild === undefined || firstChild.isGroup) {
-    throw new Error('The root group does not start with a filter')
-  }
-
-  return firstChild
-}
-
-function findPropertyLabels(rootGroup: QueryBuilderGroup) {
-  return getFirstFilter(rootGroup).propertyOptions.map(option => option.label)
 }
 
 describe('rootGroup', () => {
@@ -52,16 +37,13 @@ describe('rootGroup', () => {
 
     expect(queryBuilder.rootGroup.rawFilter).toBe('name:web')
   })
+})
 
-  it('takes back a group edited before a schema change, for updateFilter to apply it', async () => {
+describe('updateFilter', () => {
+  it('writes the edits of the root group to the filter', () => {
     const queryBuilder = mountQueryBuilder('name:web')
-    const editedGroup = queryBuilder.rootGroup
 
-    getFirstFilter(editedGroup).value = 'db'
-    queryBuilder.hasTag = true
-    await nextTick()
-
-    queryBuilder.rootGroup = editedGroup
+    getFirstFilter(queryBuilder.rootGroup).value = 'db'
     queryBuilder.updateFilter()
 
     expect(queryBuilder.filter).toBe('name:db')

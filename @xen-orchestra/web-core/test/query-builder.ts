@@ -1,5 +1,5 @@
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
-import type { QueryBuilderSchema } from '@core/packages/query-builder/types.ts'
+import type { QueryBuilderGroup, QueryBuilderSchema } from '@core/packages/query-builder/types.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { mapValues } from 'lodash-es'
 import { computed, ref } from 'vue'
@@ -22,4 +22,20 @@ export function useSchemaWithOptionalTag() {
   const schema = computed<QueryBuilderSchema>(() => (hasTag.value ? { ...staticSchema, tag } : staticSchema))
 
   return { hasTag, schema }
+}
+
+// The first child of a query builder group, throwing when it is not a filter
+export function getFirstFilter(rootGroup: QueryBuilderGroup) {
+  const [firstChild] = rootGroup.children
+
+  if (firstChild === undefined || firstChild.isGroup) {
+    throw new Error('The root group does not start with a filter')
+  }
+
+  return firstChild
+}
+
+// The label of each property offered by the first filter of a query builder group
+export function findPropertyLabels(rootGroup: QueryBuilderGroup) {
+  return getFirstFilter(rootGroup).propertyOptions.map(option => option.label)
 }

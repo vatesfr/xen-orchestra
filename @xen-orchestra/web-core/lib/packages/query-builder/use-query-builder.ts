@@ -1,12 +1,7 @@
 import { buildRootGroup } from '@core/packages/query-builder/group/build-root-group.ts'
 import { createQueryBuilderGroup } from '@core/packages/query-builder/group/create-query-builder-group.ts'
 import { handleNode } from '@core/packages/query-builder/node/handle-node.ts'
-import type {
-  QueryBuilderGroup,
-  QueryBuilderNode,
-  QueryBuilderSchema,
-  UseQueryBuilderReturn,
-} from '@core/packages/query-builder/types.ts'
+import type { QueryBuilderNode, QueryBuilderSchema, UseQueryBuilderReturn } from '@core/packages/query-builder/types.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { parse } from 'complex-matcher'
 
@@ -32,21 +27,16 @@ export function useQueryBuilder(
 
   const isUsable = computed(() => rootNode.value !== undefined)
 
-  const rootGroup = computed<QueryBuilderGroup>({
-    get: () => {
-      if (rootNode.value === undefined) {
-        return createQueryBuilderGroup({
-          operator: 'and',
-          children: [],
-          schema: schema.value,
-        })
-      }
+  const rootGroup = computed(() => {
+    if (rootNode.value === undefined) {
+      return createQueryBuilderGroup({
+        operator: 'and',
+        children: [],
+        schema: schema.value,
+      })
+    }
 
-      return buildRootGroup(rootNode.value, schema.value)
-    },
-    set: group => {
-      rootNode.value = group
-    },
+    return buildRootGroup(rootNode.value, schema.value)
   })
 
   function updateFilter() {
