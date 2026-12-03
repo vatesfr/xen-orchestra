@@ -2,8 +2,9 @@ import { asyncMap, asyncMapSettled } from '@xen-orchestra/async-map'
 import { createLogger } from '@xen-orchestra/log'
 import { decorateClass } from '@vates/decorate-with'
 import { defer } from 'golike-defer'
-import { incorrectState } from 'xo-common/api-errors.js'
-import { VDI_FORMAT_VHD } from './index.mjs'
+import { incorrectState, invalidParameters } from 'xo-common/api-errors.js'
+import { readChunkStrict } from '@vates/read-chunk'
+import { VDI_FORMAT_QCOW2, VDI_FORMAT_VHD } from './index.mjs'
 import { strict as assert } from 'node:assert'
 import peekFooterFromStream from 'vhd-lib/peekFooterFromVhdStream.js'
 
@@ -12,6 +13,17 @@ import AggregateError from './_AggregateError.mjs'
 const { error, warn } = createLogger('xo:xapi:sr')
 
 const OC_MAINTENANCE = 'xo:maintenanceState'
+
+const QCOW2_MAGIC = 0x514649fb
+
+async function peekQcow2VirtualSize(stream) {
+  const header = await readChunkStrict(stream, 32)
+  stream.unshift(header)
+  if (header.readUInt32BE(0) !== QCOW2_MAGIC) {
+    throw invalidParameters('not a qcow2 file: invalid header magic')
+  }
+  return Number(header.readBigUInt64BE(24))
+}
 
 class Sr {
   async create({
@@ -177,6 +189,8 @@ class Sr {
       if (format === VDI_FORMAT_VHD) {
         const footer = await peekFooterFromStream(stream)
         virtual_size = footer.currentSize
+      } else if (format === VDI_FORMAT_QCOW2) {
+        virtual_size = await peekQcow2VirtualSize(stream)
       } else {
         virtual_size = stream.length
         assert.notEqual(virtual_size, undefined)
