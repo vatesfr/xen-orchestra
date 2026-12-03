@@ -14,7 +14,7 @@ const poolBackupArchiveFields = [
   'jobId',
   'jobName',
   'pool',
-  'backupRepository', // `backupRepository` is needed by the predicate
+  'backupRepository',
 ] as const satisfies readonly (keyof XoPoolBackupArchive)[]
 
 export const useXoPoolBackupArchiveCollection = defineRemoteResource({
