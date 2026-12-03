@@ -30,6 +30,7 @@ import type {
   XoVmBackupJob,
   XoHost,
   XoTask,
+  XoVbd,
   XoVdi,
   XoVm,
   XoVmSnapshot,
@@ -639,28 +640,38 @@ export class VmController extends XapiXoController<XoVm> {
   }
 
   /**
-   * Eject the CD currently inserted in the VM's CD drive.
+   * Eject CDs from the VM's CD drives. The VM must be halted or running.
    *
-   * Does nothing if the VM has no CD drive or if the drive is already empty.
+   * - Without `vbdIds`: ejects the CD inserted in the VM. Does nothing if no CD is inserted, and fails listing the VBDs
+   *   that can be ejected if several CDs are inserted.
+   * - With `vbdIds`: ejects these VBDs, which must be CD drives of the VM, whatever the number of inserted CDs. An
+   *   already empty drive is ignored.
    *
    * Required privilege:
    * - resource: vm, action: eject-cd
    *
    * @example id "f07ab729-c0e8-721c-45ec-f11276377030"
+   * @example body { "vbdIds": ["5f9a4c0b-3548-6171-4396-699a0e56cc60"] }
    */
   @Example(taskLocation)
   @Extension('x-mcp-exposure', 'confirm')
   @Post('{id}/actions/eject_cd')
-  @Middlewares(acl({ resource: 'vm', action: 'eject-cd', objectId: 'params.id' }))
+  @Middlewares([json(), acl({ resource: 'vm', action: 'eject-cd', objectId: 'params.id' })])
   @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
   @Response(noContentResp.status, noContentResp.description)
   @Response(notFoundResp.status, notFoundResp.description)
+  @Response(incorrectStateResp.status, incorrectStateResp.description)
+  @Response(invalidParametersResp.status, invalidParametersResp.description)
   @Response(internalServerErrorResp.status, internalServerErrorResp.description)
-  async ejectCdVm(@Path() id: string, @Query() sync?: boolean): CreateActionReturnType<void> {
+  async ejectCdVm(
+    @Path() id: string,
+    @Body() body?: { vbdIds?: string[] },
+    @Query() sync?: boolean
+  ): CreateActionReturnType<void> {
     const vmId = id as XoVm['id']
     const action = async () => {
-      await this.getXapi(vmId).ejectCdFromVm(vmId)
+      await this.#vmService.ejectCd(vmId, body?.vbdIds as XoVbd['id'][] | undefined)
     }
 
     return this.createAction<void>(action, {
