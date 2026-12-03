@@ -19,11 +19,14 @@ class ForkedDisk extends DiskPassthrough {
   }
   async *diskBlocks(): AsyncGenerator<DiskBlock> {
     try {
-      if (this.#closed) {
-        // it has been closed while the source was being opened, it would look like an empty disk
-        throw new Error(`Can't read the blocks of a closed forked disk`)
-      }
-      for await (const block of this.#generator) {
+      while (true) {
+        this.#throwIfClosed()
+        const { done, value: block } = await this.#generator.next()
+        if (done) {
+          // a fork closed during its read ends like a complete disk
+          this.#throwIfClosed()
+          break
+        }
         this.#generatedDiskBlocks++
         yield block
       }
@@ -35,18 +38,78 @@ class ForkedDisk extends DiskPassthrough {
   getNbGeneratedBlock(): number {
     return this.#generatedDiskBlocks
   }
-  async close(): Promise<void> {
-    const alreadyClosed = this.#closed
-    this.#closed = true
-    try {
-      // closing the source first makes a pending read fail instead of ending like a complete disk
-      await super.close()
-    } finally {
-      if (!alreadyClosed) {
-        // the other forks are waiting for this one at each block, even if it has not been consumed at all
-        await this.#generator.return(undefined)
-      }
+  #throwIfClosed(): void {
+    if (this.#closed) {
+      throw new Error(`Can't read the blocks of a closed forked disk`)
     }
+  }
+  /**
+   * Does not close the source, which is shared with the other forks: it is closed by Synchronized when the last fork
+   * is removed.
+   */
+  async close(): Promise<void> {
+    if (this.#closed) {
+      return
+    }
+    this.#closed = true
+    // the other forks are waiting for this one at each block, even if it has not been consumed at all
+    await this.#generator.return(undefined)
+  }
+}
+
+/**
+ * Blocks of a disk, read only when they are first requested, that closes the disk when it is terminated even if it has
+ * not been started.
+ *
+ * Terminating a generator that has not been started does not run its `finally`, so Disk.diskBlocks would not close
+ * the disk if all the forks are removed before reading anything.
+ */
+class LazyDiskBlocks implements AsyncGenerator<DiskBlock, any, any> {
+  #disk: Disk
+  #generator: AsyncGenerator<DiskBlock> | undefined
+  #terminated = false
+
+  constructor(disk: Disk) {
+    this.#disk = disk
+  }
+
+  async next(): Promise<IteratorResult<DiskBlock>> {
+    if (this.#terminated) {
+      return { done: true, value: undefined }
+    }
+    this.#generator ??= this.#disk.diskBlocks()
+    return this.#generator.next()
+  }
+
+  async return(value?: any): Promise<IteratorResult<DiskBlock>> {
+    if (this.#terminated) {
+      return { done: true, value }
+    }
+    this.#terminated = true
+    if (this.#generator !== undefined) {
+      // its finally closes the disk
+      return this.#generator.return(value)
+    }
+    await this.#disk.close()
+    return { done: true, value }
+  }
+
+  async throw(error: Error): Promise<IteratorResult<DiskBlock>> {
+    if (this.#terminated) {
+      // like a generator that has already been terminated
+      throw error
+    }
+    this.#terminated = true
+    if (this.#generator !== undefined) {
+      // its finally closes the disk
+      return this.#generator.throw(error)
+    }
+    await this.#disk.close()
+    throw error
+  }
+
+  [Symbol.asyncIterator](): AsyncGenerator<DiskBlock, any, any> {
+    return this
   }
 }
 
@@ -60,8 +123,7 @@ export class SynchronizedDisk {
 
   fork(uid: string): ForkedDisk {
     if (this.#synchronized === undefined) {
-      const generator = this.#source.diskBlocks()
-      this.#synchronized = new Synchronized(generator)
+      this.#synchronized = new Synchronized(new LazyDiskBlocks(this.#source))
     }
     return new ForkedDisk(this.#source, this.#synchronized.fork(uid) as AsyncGenerator<DiskBlock, any, any>)
   }
