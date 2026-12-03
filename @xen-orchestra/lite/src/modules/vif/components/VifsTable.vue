@@ -101,6 +101,8 @@ const ipAddressesByVif = computed(() => new Map(filteredVifs.value.map(vif => [v
 const getStatus = (vif: XenApiVif) =>
   vif.currently_attached ? CONNECTION_STATUS.CONNECTED : CONNECTION_STATUS.DISCONNECTED
 
+const compareDevices = (vif1: XenApiVif, vif2: XenApiVif) => compareStrings(vif1.device, vif2.device)
+
 const { compareStatuses } = useStatusLabel()
 
 const { compareLockingModes } = useVifLockingModeLabels()
@@ -198,8 +200,10 @@ const { HeadCells, BodyCells, sortItems } = useVifNetworkColumns({
     }
   },
   sort: {
+    // Every VIF row is labelled "VIF", they are told apart by their device
+    vif: compareDevices,
     network: (vif1, vif2) => compareStrings(getNetworkName(vif1), getNetworkName(vif2)),
-    device: (vif1, vif2) => compareStrings(vif1.device, vif2.device),
+    device: compareDevices,
     status: (vif1, vif2) => compareStatuses(getStatus(vif1), getStatus(vif2)),
     ipsAddresses: (vif1, vif2) =>
       compareFirstStrings(ipAddressesByVif.value.get(vif1) ?? [], ipAddressesByVif.value.get(vif2) ?? []),
