@@ -16,6 +16,7 @@ import {
   XoVmController,
   XoVmSnapshot,
   type XenApiVdiWrapped,
+  type XenApiVm,
   type XoPool,
   type XoVdi,
   type XoVm,
@@ -66,6 +67,11 @@ export class VmService {
     const xoVm = this.#restApi.getObject<XoVm>(xapiVm.uuid as XoVm['id'], 'VM')
 
     if (createVtpm) {
+      // the VM has inherited a copy of the VTPM of its template and cannot have a second one
+      for (const inheritedVtpmRef of await xapi.getField<XenApiVm, 'VTPMs'>('VM', xapiVm.$ref, 'VTPMs')) {
+        await xapi.call('VTPM.destroy', inheritedVtpmRef)
+      }
+
       const vtpmRef = await xapi.VTPM_create({ VM: xapiVm.$ref })
       $defer.onFailure(() => xapi.call('VTPM.destroy', vtpmRef))
     }
