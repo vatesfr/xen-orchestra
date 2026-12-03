@@ -18,7 +18,7 @@ const vmBackupArchiveFields = [
   'isImmutable',
   'disks',
   'tags',
-  'backupRepository', // `backupRepository` is needed by the predicate
+  'backupRepository',
 ] as const satisfies readonly (keyof XoVmBackupArchive)[]
 
 export const useXoVmBackupArchiveCollection = defineRemoteResource({

@@ -10,7 +10,7 @@
 > Users must be able to say: "Nice enhancement, I'm eager to test it"
 
 - [REST API] Get the state of a proxy appliance updater: `GET /rest/v0/proxies/:id/appliance_updater_state` (PR [#10773](https://github.com/vatesfr/xen-orchestra/pull/10773))
-- [Backup/Archives] Lists of VM, XO configuration and pool metadata backup archives, with a side panel for each archive (PR [#10808](https://github.com/vatesfr/xen-orchestra/pull/10808))
+- [Backup/Archives] Lists of VM, XO configuration and pool metadata backup archives (PR [#10808](https://github.com/vatesfr/xen-orchestra/pull/10808))
 
 ### Bug fixes
 

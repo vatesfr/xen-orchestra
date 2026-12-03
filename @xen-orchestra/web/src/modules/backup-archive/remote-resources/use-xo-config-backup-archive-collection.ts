@@ -13,7 +13,7 @@ const configBackupArchiveFields = [
   'timestamp',
   'jobId',
   'jobName',
-  'backupRepository', // `backupRepository` is needed by the predicate
+  'backupRepository',
 ] as const satisfies readonly (keyof XoConfigBackupArchive)[]
 
 export const useXoConfigBackupArchiveCollection = defineRemoteResource({
