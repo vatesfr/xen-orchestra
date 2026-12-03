@@ -19,6 +19,7 @@ function makeFakeXapi() {
       calls.push([name, ...args])
     }
   const network = {
+    MTU: 1500,
     update_other_config: record('update_other_config'),
     set_default_locking_mode: record('set_default_locking_mode'),
     $setMtu: record('$setMtu'),
@@ -98,6 +99,14 @@ describe('editNetwork', () => {
         ['update_other_config', 'automatic', null],
       ].sort()
     )
+  })
+
+  it('does not replug PIFs and VIFs when the MTU is unchanged', async () => {
+    const xapi = makeFakeXapi()
+
+    await edit(xapi, { MTU: 1500 })
+
+    assert.deepEqual(xapi.calls, [])
   })
 
   it('does nothing for an empty edit', async () => {
