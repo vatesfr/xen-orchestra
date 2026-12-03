@@ -206,7 +206,6 @@ export class UserController extends XoController<XoUser> {
    * Changing your own password requires no privilege, but `oldPassword` is required.
    *
    * Changing the password of another user does not require `oldPassword`.
-   * Only an admin can change the password of an admin.
    *
    * A wrong `oldPassword` counts as a failed sign-in attempt and is throttled like one.
    *

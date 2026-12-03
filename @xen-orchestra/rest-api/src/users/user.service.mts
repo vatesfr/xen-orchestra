@@ -35,9 +35,6 @@ export class UserService {
 
     const currentUser = this.#restApi.getCurrentUser()
     const isSelf = currentUser.id === user.id
-    if (!isSelf && user.permission === 'admin' && currentUser.permission !== 'admin') {
-      throw forbiddenOperation('change password', 'only an admin can change the password of an admin')
-    }
     if (isSelf) {
       if (oldPassword === undefined) {
         throw invalidParametersError('oldPassword is required to change your own password')

@@ -145,15 +145,6 @@ describe('UserService.changePassword', () => {
     assert.deepEqual(calls[0], ['updateUser', 'user-2', { password: 'newP4ssword' }])
   })
 
-  it('refuses to let a non-admin change the password of an admin', async () => {
-    const { calls, service } = createService()
-
-    await assert.rejects(service.changePassword(getUser('user-4'), { newPassword: 'newP4ssword' }), error =>
-      forbiddenOperation.is(error)
-    )
-    assert.deepEqual(calls, [])
-  })
-
   it('lets an admin change the password of another admin', async () => {
     const { calls, service } = createService({ currentUserId: 'admin-2', currentUserPermission: 'admin' })
 
