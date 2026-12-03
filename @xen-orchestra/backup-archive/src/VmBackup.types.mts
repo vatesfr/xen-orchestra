@@ -6,7 +6,7 @@ export interface PartialBackupMetadata {
   vhds?: Record<string, string>
   vdis?: Record<string, unknown>
   isVhdDifferencing?: Record<string, boolean>
-  // Transferred size, never modified by merge
+  // Transferred size. A merge only rewrites it, with the merged disks' stream size, when their size on disk is unknown.
   size?: number
   // Space used by each disk, keyed by vdiRef, updated by merges
   vhdsSizeOnDisk?: Record<string, number>

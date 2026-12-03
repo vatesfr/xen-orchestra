@@ -1213,6 +1213,75 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
     )
   })
 
+  // the size on disk is only informative: failing to measure it must not fail the merge
+  for (const [failure, mockFailure] of [
+    [
+      'reading the size',
+      (t, parent) =>
+        t.mock.method(parent, 'readSizeOnDisk', async () => {
+          throw new Error('read failure')
+        }),
+    ],
+    [
+      'saving the size',
+      (t, parent) =>
+        t.mock.method(parent, 'saveSizeOnDisk', async () => {
+          throw new Error('save failure')
+        }),
+    ],
+    [
+      'measuring the alias',
+      t => {
+        const getSizeOnDisk = handler.getSizeOnDisk.bind(handler)
+        t.mock.method(handler, 'getSizeOnDisk', async path => {
+          if (path.endsWith('child.vhd.alias.vhd')) {
+            throw new Error('stat failure')
+          }
+          return getSizeOnDisk(path)
+        })
+      },
+    ],
+  ]) {
+    test(`mergeRemoteDisk merges and has undefined size when ${failure} fails`, async t => {
+      await generateVhd(`${basePath}/ancestor.vhd`, { blocks: [0, 1], mode: 'directory', useAlias: true })
+      await generateVhd(`${basePath}/child.vhd`, { blocks: [2, 3], mode: 'directory', useAlias: true })
+
+      const parent = new RemoteVhdDisk({ handler, path: `${basePath}/ancestor.vhd.alias.vhd` })
+      const child = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd.alias.vhd` })
+
+      const mergeRemoteDisk = new MergeRemoteDisk(handler, { removeUnused: true })
+
+      await parent.init()
+      await child.init()
+
+      mockFailure(t, parent)
+
+      const result = await mergeRemoteDisk.merge(parent, child)
+
+      if (failure === 'saving the size') {
+        // the size known in memory is still returned, but it is not stored
+        assert.equal(typeof result.finalSizeOnDisk, 'number')
+      } else {
+        assert.equal(result.finalSizeOnDisk, undefined)
+      }
+
+      t.mock.restoreAll()
+
+      const resultingDisk = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd.alias.vhd` })
+      await resultingDisk.init()
+      try {
+        for (const blockId of [0, 1, 2, 3]) {
+          assert.ok(resultingDisk.hasBlock(blockId), `block ${blockId} should be merged`)
+        }
+        if (failure !== 'measuring the alias') {
+          assert.equal(await resultingDisk.readSizeOnDisk(), undefined, 'no valid size.json should be stored')
+        }
+      } finally {
+        await resultingDisk.close()
+      }
+    })
+  }
+
   test('mergeRemoteDisk merge on a parent with a stale size has undefined size', async () => {
     await generateVhd(`${basePath}/ancestor.vhd`, { blocks: [0, 1], mode: 'directory', useAlias: true })
     await generateVhd(`${basePath}/child.vhd`, { blocks: [2, 3], mode: 'directory', useAlias: true })

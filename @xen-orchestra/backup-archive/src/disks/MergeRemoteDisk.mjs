@@ -224,7 +224,11 @@ export class MergeRemoteDisk {
 
     // Loads the stored size before the blocks are modified
     if (!this.#isResuming) {
-      await parentDisk.readSizeOnDisk()
+      try {
+        await parentDisk.readSizeOnDisk()
+      } catch (err) {
+        warn(`Unable to read sizeOnDisk on ${parentDisk.getPath()}`, { error: err })
+      }
     }
 
     await this.#mergeBlocks(parentDisk, childDisk)
@@ -234,7 +238,11 @@ export class MergeRemoteDisk {
     // A resumed merge has lost the size changes of the blocks moved before the interruption,
     // its size is unknown.
     if (!this.#isResuming) {
-      await parentDisk.saveSizeOnDisk()
+      try {
+        await parentDisk.saveSizeOnDisk()
+      } catch (err) {
+        warn(`Unable to save sizeOnDisk on ${parentDisk.getPath()}`, { error: err })
+      }
     }
   }
 
@@ -326,17 +334,23 @@ export class MergeRemoteDisk {
    * @returns {Promise<number | undefined>}
    */
   async #getFinalSizeOnDisk(parentDisk, mergeTargetPath) {
-    let sizeOnDisk = await parentDisk.readSizeOnDisk()
+    try {
+      let sizeOnDisk = await parentDisk.readSizeOnDisk()
 
-    if (sizeOnDisk === undefined) {
-      return undefined
+      if (sizeOnDisk === undefined) {
+        return undefined
+      }
+
+      if (isVhdAlias(mergeTargetPath)) {
+        sizeOnDisk += await this.#handler.getSizeOnDisk(mergeTargetPath)
+      }
+
+      return sizeOnDisk
+    } catch (err) {
+      warn(`Unable to get finalSizeOnDisk on ${parentDisk.getPath()}`, { error: err })
     }
 
-    if (isVhdAlias(mergeTargetPath)) {
-      sizeOnDisk += await this.#handler.getSizeOnDisk(mergeTargetPath)
-    }
-
-    return sizeOnDisk
+    return undefined
   }
 
   /**

@@ -8,7 +8,8 @@ import { getHandler } from '@xen-orchestra/fs'
 import { pFromCallback } from 'promise-toolbox'
 import { RemoteAdapter } from './RemoteAdapter.mjs'
 import { VHDFOOTER, VHDHEADER } from './tests.fixtures.mjs'
-import { VhdFile, Constants, VhdDirectory, VhdAbstract } from 'vhd-lib'
+import { VhdFile, Constants, VhdDirectory, VhdAbstract, openVhd } from 'vhd-lib'
+import Disposable from 'promise-toolbox/Disposable'
 import { dirname, basename } from 'node:path'
 import { rimraf } from 'rimraf'
 
@@ -33,6 +34,14 @@ afterEach(async () => {
   await rimraf(tempDir)
   await handler.forget()
 })
+
+// stream size of a disk, its block allocation table included
+async function getDiskStreamSize(diskPath) {
+  return Disposable.use(openVhd(handler, diskPath), async vhd => {
+    await vhd.readBlockAllocationTable()
+    return vhd.streamSize()
+  })
+}
 
 const uniqueId = () => uuid.v1()
 const uniqueIdBuffer = () => uuid.v1({}, Buffer.alloc(16))
@@ -453,8 +462,15 @@ describe('tests multiple combination ', { concurrency: 1 }, () => {
         await adapter.cleanVm(rootPath, { remove: true, merge: true, logWarn: () => {}, lock: false })
 
         const metadata = JSON.parse(await handler.readFile(`${rootPath}/metadata.json`))
-        // size is the sum of the merged chains' final on-disk sizes:
-        assert.deepEqual(metadata.size, undefined)
+        // merges record the size on disk of the disks they merged into, child and clean.
+        // Directory disks without `size.json` stay unknown, so size falls back to their stream size
+        assert.equal(
+          metadata.size,
+          vhdMode === 'directory'
+            ? (await getDiskStreamSize(`${basePath}/child.vhd.alias.vhd`)) +
+                (await getDiskStreamSize(`${basePath}/clean.vhd.alias.vhd`))
+            : undefined
+        )
 
         // broken vhd, non referenced, abandoned should be deleted ( alias and data)
         // ancestor and child should be merged
