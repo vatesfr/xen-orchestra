@@ -9,7 +9,7 @@
         <template #value>{{ nodesStatus.desired_replicas }}</template>
       </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>
-        <template #key>{{ t('ready') }}</template>
+        <template #key>{{ t('kubernetes-node:status:ready') }}</template>
         <template #value>{{ nodesStatus.ready_replicas }}</template>
       </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>

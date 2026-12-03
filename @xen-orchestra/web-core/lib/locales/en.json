@@ -1015,6 +1015,8 @@
   "key-backup-info": "Key backup transfers all allocated disks' blocks.",
   "keywords": "Keywords",
   "kubelet": "Kubelet",
+  "kubernetes-node:status:not-ready": "@:not-ready",
+  "kubernetes-node:status:ready": "@:ready",
   "kubernetes-version": "Kubernetes version",
   "language": "Language",
   "language-preferences": "Language preferences",
