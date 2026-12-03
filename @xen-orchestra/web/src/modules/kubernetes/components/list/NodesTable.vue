@@ -87,7 +87,7 @@ const { HeadCells, BodyCells } = useKubernetesNodeColumns({
         r({
           label: node.name,
           to: getKubernetesNodeRoute(node.id),
-          icon: icon('object:node'),
+          icon: icon('object:kubernetes-node'),
           rightIcon: isControlPlaneNode(node)
             ? { icon: icon('status:primary-circle'), tooltip: t('control-plane') }
             : undefined,

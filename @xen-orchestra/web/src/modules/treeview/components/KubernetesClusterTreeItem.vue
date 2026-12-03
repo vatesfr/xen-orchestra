@@ -6,7 +6,7 @@
         <VtsObjectIcon
           v-tooltip="branch.data.is_reconciliation_paused ? t('reconciliation-paused') : false"
           :state="branch.data.is_reconciliation_paused ? 'paused' : undefined"
-          type="cluster"
+          type="kubernetes-cluster"
           size="medium"
         />
       </template>

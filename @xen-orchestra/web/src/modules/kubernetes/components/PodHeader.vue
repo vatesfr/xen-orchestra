@@ -1,5 +1,5 @@
 <template>
-  <UiHeadBar icon="object:pod">
+  <UiHeadBar icon="object:kubernetes-pod">
     {{ name }}
   </UiHeadBar>
 </template>

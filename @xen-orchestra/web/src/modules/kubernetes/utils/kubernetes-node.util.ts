@@ -38,7 +38,7 @@ export function nodeSchedulingStatus(node: XoKubernetesNode): KubernetesScheduli
 /**
  * State displayed on the node icon: cordoned first as it prevents scheduling, then paused reconciliation
  */
-export function nodeIconState(node: XoKubernetesNode): ObjectState<'node'> | undefined {
+export function nodeIconState(node: XoKubernetesNode): ObjectState<'kubernetes-node'> | undefined {
   if (nodeSchedulingStatus(node) !== 'schedulable') {
     return 'cordoned'
   }
