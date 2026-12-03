@@ -687,6 +687,10 @@ export type XoApp = EventEmitter & {
       docking?: boolean
       /** start the VM once the import is complete, following the first boot of a docked guest, off by default */
       startVm?: boolean
+      /** how the disks are read: from this XO (`vectura`, the default), or through a VM of the source (`satellite`) */
+      transport?: 'vectura' | 'satellite'
+      /** `network`: port group a deployed satellite is connected to, needed when one has to be deployed */
+      satellite?: { network?: string }
     }
   ): Promise<XoVm['uuid']>
   /* moves the VIF to another network of its pool without changing its ID, then applies `props` to it */

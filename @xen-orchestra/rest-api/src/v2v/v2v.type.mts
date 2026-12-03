@@ -90,6 +90,27 @@ export type V2vStartBody = {
    * @maximum 8
    */
   concurrency?: number
+  /**
+   * how the disks are read from the source. `vectura`, the default: from this XO, through the management
+   * interface of the hosts. `satellite`: through a small VM of the source the disks are attached to, read-only,
+   * for as long as they are read. When no satellite of this XO runs on a host mounting the datastores of all the
+   * disks of a VM, one is deployed there, and left for the next imports. A satellite which fails does not fall
+   * back on `vectura`: the import of the VM fails
+   */
+  transport?: V2vTransport
+  /** only used by the `satellite` transport */
+  satellite?: V2vSatelliteOptions
+}
+
+export type V2vTransport = 'vectura' | 'satellite'
+
+export type V2vSatelliteOptions = {
+  /**
+   * name of the port group a deployed satellite is connected to: it must hand out addresses by DHCP, which this
+   * XO can reach. A distributed port group is not supported. Without it, a VM which needs a satellite to be
+   * deployed fails before anything is transferred
+   */
+  network?: string
 }
 
 /** UUID of the XCP-ng VM, by VMware VM id */

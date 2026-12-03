@@ -14,6 +14,7 @@ import {
   VDI_DATASTORE_KEY,
   VDI_DISK_PATH_KEY,
   VDI_LEGACY_CID_KEY,
+  VDI_TRANSPORT_KEY,
 } from './_diskIdentity.mjs'
 import { runDiskImports } from './_runDiskImports.mjs'
 
@@ -28,21 +29,26 @@ export async function importStream(
     dataMap = [{ offset: 0, length: disk.capacity, type: 0 }],
     vmId,
     format,
+    // instead of vectura: attaches the disk where it is served from, and resolves with the settings
+    // of the `NbdStdioClient` reading it, as a Disposable which detaches it
+    mountDisk,
   },
   consumerCallback
 ) {
   const signal = Task.abortSignal
   const { datastore: datastoreName, diskPath } = disk
+  const fileName = `[${datastoreName}] ${diskPath}`
 
-  // `NbdStdioClient` spawns vectura on connect and kills it on disconnect
+  // `NbdStdioClient` spawns its server on connect and kills it on disconnect
   // we read the data from the full chain to ensure we don't have partial blocks ( blocks with 0 when clusters are in parent only)
-  const vecturaSettings = await esxi.getVecturaSpawnSettings(vmId, `[${datastoreName}] ${diskPath}`)
+  const mount = await mountDisk?.(fileName, { signal })
+  const nbdSettings = mount?.value ?? (await esxi.getVecturaSpawnSettings(vmId, fileName))
 
   let vmdk
   let stream
   try {
     signal?.throwIfAborted()
-    vmdk = new NbdDisk(vecturaSettings, READ_BLOCK_SIZE, { dataMap, ClientClass: NbdStdioClient })
+    vmdk = new NbdDisk(nbdSettings, READ_BLOCK_SIZE, { dataMap, ClientClass: NbdStdioClient })
 
     await vmdk.init()
     signal?.throwIfAborted()
@@ -67,6 +73,7 @@ export async function importStream(
   } finally {
     // this is what stops the vectura process
     await vmdk?.close().catch(err => warn('error while closing source vmdk', err))
+    await mount?.dispose()
   }
 }
 
@@ -76,7 +83,7 @@ export async function importStream(
 // any block size conversion for transfer to VHD
 const READ_BLOCK_SIZE = VHD_BLOCK_SIZE
 
-async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, userdevice, vmDisks, vmId }) {
+async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, mountDisk, userdevice, vmDisks, vmId }) {
   if (chainByNode.length === 0) {
     Task.info('Empty chain')
     return
@@ -169,10 +176,13 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
       Task.info(`vbd created `, diskPath)
     }
 
-    const transferedBytes = await importStream({ esxi, dataMap, disk: activeDisk, vmId, format }, async stream => {
-      // the signal cuts the upload too: the stream only sees the abort when XAPI pulls its next block
-      await existingVdi.$importContent(stream, { format, signal: Task.abortSignal })
-    })
+    const transferedBytes = await importStream(
+      { esxi, dataMap, disk: activeDisk, vmId, format, mountDisk },
+      async stream => {
+        // the signal cuts the upload too: the stream only sees the abort when XAPI pulls its next block
+        await existingVdi.$importContent(stream, { format, signal: Task.abortSignal })
+      }
+    )
     const transfered = Math.round(transferedBytes / 1024 / 1024)
 
     Task.info(`import of ${diskPath} content done`, { datastoreName, diskPath, sourceVmId: vmId })
@@ -189,6 +199,8 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
       [VDI_DATASTORE_KEY]: datastoreUrl,
       [VDI_DISK_PATH_KEY]: diskPath,
       [VDI_LEGACY_CID_KEY]: uid,
+      // the only disks mounted for now are the ones read through a satellite
+      [VDI_TRANSPORT_KEY]: mountDisk === undefined ? 'vectura' : 'satellite',
     })
     // the progress follows the blocks read, a disk without any block to read never moves it
     Task.set('progress', 100)
@@ -212,6 +224,7 @@ export const importDisksFromDatastore = async function importDisksFromDatastore(
   vm,
   vmId,
   chainsByNodes,
+  mountDisk,
   sr,
   srsByNode = {},
 }) {
@@ -243,6 +256,7 @@ export const importDisksFromDatastore = async function importDisksFromDatastore(
           vm,
           chainByNode,
           changeTracking,
+          mountDisk,
           userdevice,
           sr: srsByNode[node] ?? sr,
           vmDisks,

@@ -36,6 +36,10 @@ export function importMarksOf(vdi) {
   return Object.fromEntries(IMPORT_MARK_KEYS.map(key => [key, vdi.other_config[key] ?? null]))
 }
 
+// how the last transfer read the disk from the source, `vectura` or `satellite`: only there to tell
+// afterwards, nothing reads it
+export const VDI_TRANSPORT_KEY = 'esxi_transport'
+
 /**
  * @param  {ReadonlyArray<{ other_config: Record<string, string> }>} existingVdis VDIs already attached to the target VM
  * @param  {Readonly<{ datastoreUrl?: string, diskPath: string, parentId: string, uid: string }>} vmdkDisk a disk of the VMware chain
