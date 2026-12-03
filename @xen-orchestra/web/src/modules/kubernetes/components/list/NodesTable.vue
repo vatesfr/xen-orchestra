@@ -75,8 +75,8 @@ const schema = useQueryBuilderSchema<XoKubernetesNode>({
     worker: t('worker'),
   }),
   status: useStringSchema(t('status'), {
-    Ready: t('ready'),
-    NotReady: t('not-ready'),
+    Ready: t('kubernetes-node:status:ready'),
+    NotReady: t('kubernetes-node:status:not-ready'),
     Unknown: t('unknown'),
   }),
 })

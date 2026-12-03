@@ -23,8 +23,8 @@ const currentStatus = useMapper<KubernetesStatus, { text: string; accent: InfoAc
   () => [
     ['available', { text: t('available'), accent: 'success' }],
     ['not-available', { text: t('not-available'), accent: 'danger' }],
-    ['ready', { text: t('ready'), accent: 'success' }],
-    ['not-ready', { text: t('not-ready'), accent: 'danger' }],
+    ['ready', { text: t('kubernetes-node:status:ready'), accent: 'success' }],
+    ['not-ready', { text: t('kubernetes-node:status:not-ready'), accent: 'danger' }],
     ['unknown', { text: t('unknown'), accent: 'muted' }],
     ['yes', { text: t('yes'), accent: 'success' }],
     ['no', { text: t('no'), accent: 'muted' }],
