@@ -5,11 +5,11 @@
 </template>
 
 <script lang="ts" setup>
-import { mergeInputMessages } from '@/modules/kubernetes/utils/kubernetes-form-input.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import type { IconName } from '@core/icons'
 import VtsInputWrapper from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import UiInput from '@core/components/ui/input/UiInput.vue'
+import { mergeInputWrapperMessages } from '@core/utils/input-wrapper-message.util.ts'
 import { computed } from 'vue'
 
 const { info, warning, error } = defineProps<{
@@ -26,5 +26,5 @@ const emit = defineEmits<{ blur: [] }>()
 
 const model = defineModel<string>({ required: true })
 
-const messages = computed(() => mergeInputMessages(info, warning, error))
+const messages = computed(() => mergeInputWrapperMessages(info, warning, error))
 </script>

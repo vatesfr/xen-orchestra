@@ -10,7 +10,6 @@
 </template>
 
 <script lang="ts" setup>
-import { mergeInputMessages } from '@/modules/kubernetes/utils/kubernetes-form-input.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import type { CollectionItemId, CollectionItemProperties } from '@core/packages/collection'
 import type { FormSelectId } from '@core/packages/form-select'
@@ -18,6 +17,7 @@ import VtsDropdownTitle from '@core/components/dropdown/VtsDropdownTitle.vue'
 import VtsInputWrapper from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import VtsOption from '@core/components/select/VtsOption.vue'
 import VtsSelect from '@core/components/select/VtsSelect.vue'
+import { mergeInputWrapperMessages } from '@core/utils/input-wrapper-message.util.ts'
 import { computed, inject } from 'vue'
 
 const { id, info, warning, error } = defineProps<{
@@ -29,7 +29,7 @@ const { id, info, warning, error } = defineProps<{
   error?: InputWrapperMessage
 }>()
 
-const messages = computed(() => mergeInputMessages(info, warning, error))
+const messages = computed(() => mergeInputWrapperMessages(info, warning, error))
 
 const select = inject(id)
 
