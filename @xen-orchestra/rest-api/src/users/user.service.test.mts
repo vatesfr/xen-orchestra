@@ -3,6 +3,7 @@ import { describe, it } from 'node:test'
 import type { XoUser } from '@vates/types'
 import { forbiddenOperation, invalidCredentials, invalidParameters } from 'xo-common/api-errors.js'
 
+import { ApiError } from '../helpers/error.helper.mjs'
 import { UserService } from './user.service.mjs'
 import type { RestApi } from '../rest-api/rest-api.mjs'
 
@@ -93,21 +94,15 @@ describe('UserService.changePassword', () => {
   })
 
   it('rejects throttled attempts without changing anything', async () => {
-    const { calls, service } = createService({ authenticateError: new Error('too fast authentication tries') })
+    const { calls, service } = createService({
+      authenticateError: Object.assign(new Error('too fast authentication tries'), {
+        code: 'TOO_FAST_AUTHENTICATION_TRIES',
+      }),
+    })
 
     await assert.rejects(
       service.changePassword(getUser('user-1'), { oldPassword: 'oldP4ssword', newPassword: 'newP4ssword' }),
-      error => forbiddenOperation.is(error)
-    )
-    assert.equal(calls.length, 1)
-  })
-
-  it('rejects an empty old password without changing anything', async () => {
-    const { calls, service } = createService({ authenticateError: new Error('empty password') })
-
-    await assert.rejects(
-      service.changePassword(getUser('user-1'), { oldPassword: '', newPassword: 'newP4ssword' }),
-      error => forbiddenOperation.is(error)
+      error => error instanceof ApiError && error.status === 429
     )
     assert.equal(calls.length, 1)
   })

@@ -10,7 +10,10 @@ export interface UpdateUserRequestBody {
 }
 
 export interface ChangeUserPasswordRequestBody {
-  /** Required when changing your own password */
+  /**
+   * Required when changing your own password
+   * @minLength 1
+   */
   oldPassword?: string
   /** @minLength 1 */
   newPassword: string

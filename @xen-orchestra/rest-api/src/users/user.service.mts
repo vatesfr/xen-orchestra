@@ -6,7 +6,9 @@ import {
   invalidParameters as invalidParametersError,
 } from 'xo-common/api-errors.js'
 
+import { ApiError } from '../helpers/error.helper.mjs'
 import type { RestApi } from '../rest-api/rest-api.mjs'
+import { tooManyRequestsResp } from '../open-api/common/response.common.mjs'
 
 const log = createLogger('xo:rest-api:user-service')
 
@@ -70,11 +72,11 @@ export class UserService {
         { bypassOtp: true }
       ))
     } catch (error) {
-      if (invalidCredentials.is(error) || (error as Error).message === 'empty password') {
+      if (invalidCredentials.is(error)) {
         throw forbiddenOperation('change password', 'invalid old password')
       }
-      if ((error as Error).message === 'too fast authentication tries') {
-        throw forbiddenOperation('change password', 'too many attempts, try again later')
+      if ((error as { code?: unknown }).code === 'TOO_FAST_AUTHENTICATION_TRIES') {
+        throw new ApiError('too many attempts, try again later', tooManyRequestsResp.status)
       }
       throw error
     }

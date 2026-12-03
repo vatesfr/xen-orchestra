@@ -34,6 +34,7 @@ import {
   noContentResp,
   notFoundResp,
   resourceAlreadyExists,
+  tooManyRequestsResp,
   unauthorizedResp,
   type Unbrand,
 } from '../open-api/common/response.common.mjs'
@@ -216,6 +217,9 @@ export class UserController extends XoController<XoUser> {
    * Required privilege:
    * - resource: user, action: update:password (if not self)
    *
+   * Not run through `createAction`: the change is immediate and does not need a task.
+   * MCP exposure is `deny` so that passwords never go through an MCP client.
+   *
    * @example id "me"
    * @example body {
    *   "oldPassword": "oldP4ssword",
@@ -235,8 +239,9 @@ export class UserController extends XoController<XoUser> {
   ])
   @SuccessResponse(noContentResp.status, noContentResp.description)
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
-  @Response(invalidParameters.status, invalidParameters.description)
   @Response(notFoundResp.status, notFoundResp.description)
+  @Response(invalidParameters.status, invalidParameters.description)
+  @Response(tooManyRequestsResp.status, tooManyRequestsResp.description)
   async changeUserPassword(
     @Request() req: ExRequest,
     @Path() id: string,
