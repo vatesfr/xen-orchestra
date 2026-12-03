@@ -47,6 +47,7 @@ import { messageIds, partialMessages } from '../open-api/oa-examples/message.oa-
 import { taskIds, partialTasks, taskLocation } from '../open-api/oa-examples/task.oa-example.mjs'
 import type { CreateActionReturnType } from '../abstract-classes/base-controller.mjs'
 import { SrService, type CreateSrBody, type ImportVdiFromUrlBody } from './sr.service.mjs'
+import type { VatesTask } from '@vates/types/lib/vates/task'
 
 @Route('srs')
 @Security('*')
@@ -204,23 +205,43 @@ export class SrController extends XapiXoController<XoSr> {
     @Query() name_description?: string,
     @Query() raw?: boolean
   ): Promise<{ id: Unbrand<XoVdi>['id'] }> {
-    const xapiSr = this.getXapiObject(id as XoSr['id'])
-    const xapi = xapiSr.$xapi
+    const srId = id as XoSr['id']
+    const fileSize = req.headers['content-length'] === undefined ? undefined : +req.headers['content-length']
 
-    if (req.headers['content-length'] !== undefined) {
-      req.length = +req.headers['content-length']
+    const fn = async (task: VatesTask) => {
+      const xapiSr = this.getXapiObject(srId)
+      const xapi = xapiSr.$xapi
+      if (fileSize !== undefined) {
+        req.length = fileSize
+      }
+
+      const vdiRef = await xapi.SR_importVdi(xapiSr.$ref, req, {
+        format: raw ? SUPPORTED_VDI_FORMAT.raw : SUPPORTED_VDI_FORMAT.vhd,
+        name_label,
+        name_description,
+        // XAPI still writes the data and detaches the VDI after the upload. Only reach 100 once the import is done
+        onProgress: progress => task.set('progress', Math.min(Math.round(progress * 100), 99)),
+      })
+      task.set('progress', 100)
+      const vdiId = await xapi.getField<XenApiVdi, 'uuid'>('VDI', vdiRef, 'uuid')
+
+      this.setHeader('Location', `${BASE_URL}/vdis/${vdiId}`)
+
+      return { id: vdiId }
     }
 
-    const vdiRef = await xapi.SR_importVdi(xapiSr.$ref, req, {
-      format: raw ? SUPPORTED_VDI_FORMAT.raw : SUPPORTED_VDI_FORMAT.vhd,
-      name_label,
-      name_description,
-    })
-    const vdiId = await xapi.getField<XenApiVdi, 'uuid'>('VDI', vdiRef, 'uuid')
-
-    this.setHeader('Location', `${BASE_URL}/vdis/${vdiId}`)
-
-    return { id: vdiId }
+    return this.runTask(fn, {
+      name: 'import VDI from file',
+      objectId: srId,
+      type: 'vdi:import',
+      params: {
+        name_label,
+        name_description,
+        raw,
+      },
+      progress: 0,
+      fileSize,
+    }).promise
   }
 
   /**
