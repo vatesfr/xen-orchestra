@@ -3,7 +3,7 @@ import { createLogger } from '@xen-orchestra/log'
 import { dirname } from 'node:path'
 import { EventEmitter } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
-import { Agent } from 'undici'
+import { Agent, request } from 'undici'
 
 import { parseDatastorePath, resolveDiskLocation } from './_paths.mjs'
 import { buildInventory, parseDevices, parseGuestNics, reachingHostIds } from './_inventory.mjs'
@@ -18,15 +18,21 @@ import { asArray, normalizeSoapValue } from './soap/normalize.mjs'
 import {
   moRef,
   objectSpec,
+  optionValue,
+  paraVirtualScsiController,
   propertyFilterSpec,
   propertySpec,
   queryChangedDiskAreasArgs,
   retrieveOptions,
   traversalSpec,
   virtualDeviceConfigSpec,
+  virtualDeviceConnectInfo,
   virtualDisk,
   virtualDiskFlatVer2BackingInfo,
+  virtualEthernetCardNetworkBackingInfo,
   virtualMachineConfigSpec,
+  virtualMachineFileInfo,
+  virtualVmxnet3,
 } from './soap/specs.mjs'
 import { VimClient } from './soap/VimClient.mjs'
 
@@ -41,6 +47,8 @@ const DESCRIPTOR_CONCURRENCY = 4
 // each datastore is two small property reads
 const DATASTORE_CONCURRENCY = 4
 const DEFAULT_HEADERS_TIMEOUT = 60e3
+// between two reads of the address the VMware tools of a VM report
+const GUEST_ADDRESS_POLL_DELAY = 3e3
 const DEFAULT_RETRY_DELAY = 2e3
 // every caller of `#waitForTaskEnd` passes its own deadline, this is only the guardrail for the
 // next one: the timeout is compared against, so an undefined one would poll for ever
@@ -199,6 +207,7 @@ const taskFaultMessage = error => error?.localizedMessage ?? error?.fault?.local
 export default class Esxi extends EventEmitter {
   #connected
   #cookies
+  #datacenterIds // map datastore name => managed object reference of its datacenter
   #datastoreIds // map datastore name => managed object reference
   #dcPaths // map datastore name => datacenter name
   #fetchImpl
@@ -281,7 +290,8 @@ export default class Esxi extends EventEmitter {
     ])
 
     const dcPaths = {}
-    for (const { datastore, name: datacenterName } of Object.values(datacenters)) {
+    const datacenterIds = {}
+    for (const [datacenterId, { datastore, name: datacenterName }] of Object.entries(datacenters)) {
       for (const reference of asArray(datastore?.ManagedObjectReference)) {
         const datastoreName = datastores[reference.$value]?.name
         if (datastoreName === undefined) {
@@ -289,9 +299,11 @@ export default class Esxi extends EventEmitter {
           continue
         }
         dcPaths[datastoreName] = datacenterName
+        datacenterIds[datastoreName] = datacenterId
       }
     }
     this.#dcPaths = dcPaths
+    this.#datacenterIds = datacenterIds
     this.#datastoreIds = Object.fromEntries(Object.entries(datastores).map(([id, { name }]) => [name, id]))
   }
 
@@ -456,6 +468,78 @@ export default class Esxi extends EventEmitter {
         )
         warn('download failed, will retry', { attempt: attempt + 1, dataStore, delay: wait, error, path, range })
         await delay(wait, undefined, { signal })
+      }
+    }
+  }
+
+  /**
+   * Uploads a file to a datastore, replacing it when it exists. Its folder must exist, see
+   * {@link makeDirectory}.
+   *
+   * Never retried: a body which is a stream cannot be read again.
+   *
+   * @param {string} dataStore - name of the datastore
+   * @param {string} path - path of the file in the datastore
+   * @param {import('node:stream').Readable | Buffer | string} body
+   * @param {object} options
+   * @param {number} options.size - in bytes, the host has to be told before the body is sent
+   * @param {number} [options.timeout] - in ms, for the whole upload
+   * @param {AbortSignal} [options.signal]
+   * @returns {Promise<void>}
+   */
+  async upload(dataStore, path, body, { size, signal, timeout = 60 * 60e3 }) {
+    // the datacenter of the datastore is only known once connected
+    await this.#connected
+    const url = new URL('https://localhost')
+    url.host = this.#host
+    url.pathname = '/folder/' + path
+    url.searchParams.set('dcPath', this.#findDatacenter(dataStore))
+    url.searchParams.set('dsName', dataStore)
+
+    const deadline = AbortSignal.timeout(timeout)
+    // not `fetch`: it sends a stream in chunks, without the length the host waits for
+    const response = await request(url, {
+      body,
+      dispatcher: this.#httpsAgent,
+      headers: {
+        // not the session of the downloads: it may expire during the upload, which cannot be retried
+        authorization: 'Basic ' + Buffer.from(this.#user + ':' + this.#password).toString('base64'),
+        'content-length': String(size),
+        'content-type': 'application/octet-stream',
+      },
+      method: 'PUT',
+      signal: signal === undefined ? deadline : AbortSignal.any([deadline, signal]),
+    })
+    // the body must be consumed or the connection is never released
+    const responseBody = await response.body.text().catch(() => undefined)
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      const error = new Error(`${response.statusCode} while uploading ${url}`)
+      error.cause = { status: response.statusCode, url: String(url), body: responseBody?.slice(0, 2048) }
+      throw error
+    }
+  }
+
+  /**
+   * Creates a folder of a datastore, with its parents. Does nothing when it exists.
+   *
+   * @param {string} dataStore - name of the datastore
+   * @param {string} path - path of the folder in the datastore
+   * @returns {Promise<void>}
+   */
+  async makeDirectory(dataStore, path) {
+    await this.#connected
+    // checks the datastore, with the same error as a download
+    this.#findDatacenter(dataStore)
+    try {
+      await this.#vimClient.call('MakeDirectory', {
+        _this: this.#vimClient.serviceContent.fileManager,
+        name: `[${dataStore}] ${path}`,
+        datacenter: moRef('Datacenter', this.#datacenterIds[dataStore]),
+        createParentDirectories: true,
+      })
+    } catch (error) {
+      if (error.code !== 'FileAlreadyExists') {
+        throw error
       }
     }
   }
@@ -1093,6 +1177,143 @@ export default class Esxi extends EventEmitter {
   }
 
   /**
+   * Waits for the VMware tools of a running VM to report its address.
+   *
+   * It is the address the guest considers its main one, and nothing tells that it can be reached
+   * from here.
+   *
+   * @param {string} vmId - id of the VM
+   * @param {object} [options]
+   * @param {number} [options.timeout] - in ms
+   * @param {AbortSignal} [options.signal]
+   * @returns {Promise<string>}
+   */
+  async waitForGuestAddress(vmId, { signal, timeout = 5 * 60e3 } = {}) {
+    const deadline = Date.now() + timeout
+    for (;;) {
+      const address = await this.#retrieveProperty('VirtualMachine', vmId, 'guest.ipAddress', { signal }).catch(
+        error => {
+          // absent as long as the tools have nothing to report
+          if (error.code !== 'NO_PROPERTY') {
+            throw error
+          }
+        }
+      )
+      if (address !== undefined) {
+        return address
+      }
+      if (Date.now() >= deadline) {
+        const error = new Error(`the VMware tools of the VM ${vmId} reported no address in ${timeout}ms`)
+        error.code = 'NO_GUEST_ADDRESS'
+        error.vmId = vmId
+        throw error
+      }
+      await delay(GUEST_ADDRESS_POLL_DELAY, undefined, { signal })
+    }
+  }
+
+  /**
+   * Creates a VM around an existing vmdk, in the folder of this vmdk: a PVSCSI controller with the
+   * disk at unit 0, and a network card. It is left powered off.
+   *
+   * @param {object} params
+   * @param {string} params.name
+   * @param {string} [params.annotation]
+   * @param {string} params.hostId - managed object reference of the host the VM runs on
+   * @param {string} params.fileName - datastore path of the descriptor, e.g. `[datastore1] vm/vm.vmdk`
+   * @param {string} params.network - name of a standard port group of the host, a distributed one
+   * is not supported
+   * @param {number} params.numCpus
+   * @param {number} params.memoryMb
+   * @param {Record<string, string>} [params.extraConfig] - e.g. the `guestinfo` keys its guest reads
+   * @param {object} [options]
+   * @param {number} [options.timeout] - in ms
+   * @param {AbortSignal} [options.signal]
+   * @returns {Promise<string>} id of the VM
+   */
+  async createVm(
+    { name, annotation, hostId, fileName, network, numCpus, memoryMb, extraConfig = {} },
+    { signal, timeout = 5 * 60e3 } = {}
+  ) {
+    await this.#connected
+    const { datastoreName } = this.#findDatastore(fileName)
+    const { path } = parseDatastorePath(fileName)
+
+    // where a VM is created: the VM folder of the datacenter, and the resource pool of the host
+    const [datacenters, hosts, computeResources] = await Promise.all([
+      this.search('Datacenter', ['vmFolder']),
+      this.search('HostSystem', ['parent']),
+      // a cluster is a compute resource too
+      this.search('ComputeResource', ['resourcePool']),
+    ])
+    const refOf = value => value?.$value ?? value
+    const vmFolderId = refOf(datacenters[this.#datacenterIds[datastoreName]]?.vmFolder)
+    const resourcePoolId = refOf(computeResources[refOf(hosts[hostId]?.parent)]?.resourcePool)
+    if (vmFolderId === undefined || resourcePoolId === undefined) {
+      const error = new Error(`no VM folder or no resource pool to create a VM on the host ${hostId}`)
+      error.code = 'NO_PLACEMENT'
+      error.hostId = hostId
+      error.dataStore = datastoreName
+      throw error
+    }
+
+    const controllerKey = 1000
+    const { result } = await this.#runTask(
+      'CreateVM_Task',
+      {
+        _this: moRef('Folder', vmFolderId),
+        config: virtualMachineConfigSpec({
+          name,
+          // known to every version of ESXi
+          guestId: 'otherLinux64Guest',
+          annotation,
+          files: virtualMachineFileInfo({ vmPathName: `[${datastoreName}] ${dirname(path)}/${name}.vmx` }),
+          numCPUs: numCpus,
+          memoryMB: memoryMb,
+          deviceChange: [
+            virtualDeviceConfigSpec({
+              operation: 'add',
+              device: paraVirtualScsiController({ key: controllerKey, busNumber: 0, sharedBus: 'noSharing' }),
+            }),
+            virtualDeviceConfigSpec({
+              operation: 'add',
+              // no `fileOperation`: the file already exists and must be used as is
+              device: virtualDisk({
+                key: -1,
+                backing: virtualDiskFlatVer2BackingInfo({ fileName, diskMode: 'persistent' }),
+                controllerKey,
+                unitNumber: 0,
+                // mandatory in the schema, the host reads the capacity from the file
+                capacityInKB: 0,
+              }),
+            }),
+            virtualDeviceConfigSpec({
+              operation: 'add',
+              device: virtualVmxnet3({
+                key: -2,
+                backing: virtualEthernetCardNetworkBackingInfo({ deviceName: network }),
+                connectable: virtualDeviceConnectInfo({
+                  startConnected: true,
+                  allowGuestControl: true,
+                  connected: true,
+                }),
+                addressType: 'generated',
+              }),
+            }),
+          ],
+          extraConfig: Object.entries(extraConfig).map(([key, value]) => optionValue(key, value)),
+        }),
+        pool: moRef('ResourcePool', resourcePoolId),
+        host: moRef('HostSystem', hostId),
+      },
+      { signal, timeout }
+    )
+    const vmId = refOf(result)
+    info('VM created', { fileName, hostId, name, vmId })
+    return vmId
+  }
+
+  /**
    * Hard resets a running VM, making its guest reboot.
    *
    * Unlike a powerOff/powerOn pair this keeps the VM powered on as far as the hypervisor is
@@ -1209,6 +1430,10 @@ export default class Esxi extends EventEmitter {
    * sitting on the lowest bus first. Two concurrent attachments to the same VM may pick the same
    * one, the second then fails.
    *
+   * Without a slot, a file which is already attached this way is not attached again, its slot is
+   * returned: the host would accept it a second time, leaving the first one behind for ever when it
+   * comes from a caller which could not detach it.
+   *
    * @param {string} vmId - id of the VM
    * @param {string} fileName - datastore path of the descriptor, e.g. `[datastore1] vm/vm.vmdk`
    * @param {object} [options]
@@ -1226,10 +1451,20 @@ export default class Esxi extends EventEmitter {
       throw error
     }
 
-    const slot =
-      controllerKey === undefined
-        ? findFreeScsiSlot(await this.#retrieveProperty('VirtualMachine', vmId, 'config.hardware.device', { signal }))
-        : { controllerKey, unitNumber }
+    let slot = { controllerKey, unitNumber }
+    if (controllerKey === undefined) {
+      const devices = await this.#retrieveProperty('VirtualMachine', vmId, 'config.hardware.device', { signal })
+      const attached = this.#findDiskBackedBy(devices, fileName)
+      if (attached?.backing?.diskMode === READ_ONLY_DISK_MODE) {
+        info('disk already attached', { fileName, vmId })
+        return {
+          controllerKey: Number(attached.controllerKey),
+          deviceKey: Number(attached.key),
+          unitNumber: Number(attached.unitNumber),
+        }
+      }
+      slot = findFreeScsiSlot(devices)
+    }
     if (slot === undefined) {
       const error = new Error(`no free SCSI slot on the VM ${vmId}`)
       error.code = 'NO_FREE_SLOT'

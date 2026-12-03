@@ -911,6 +911,17 @@ describe('attachDisk / detachDisk', function () {
     assert.deepEqual(await esxi.attachDisk('vm-1', FILE_NAME), { controllerKey: 1001, deviceKey: 2100, unitNumber: 0 })
   })
 
+  it('returns the slot of a disk which is already attached, instead of attaching it twice', async function () {
+    const left = disk({ key: 2001, controllerKey: 1000, unitNumber: 1, fileName: FILE_NAME })
+    left.backing.diskMode = 'independent_nonpersistent'
+    const { esxi, vimClient } = await reconfigEsxi({
+      before: [scsi(1000, 0), disk({ key: 2000, controllerKey: 1000, unitNumber: 0 }), left],
+    })
+
+    assert.deepEqual(await esxi.attachDisk('vm-1', FILE_NAME), { controllerKey: 1000, deviceKey: 2001, unitNumber: 1 })
+    assert.equal(vimClient.callsTo('ReconfigVM_Task').length, 0)
+  })
+
   it('reports a VM without any free SCSI slot', async function () {
     // an IDE controller is not a candidate
     const { esxi, vimClient } = await reconfigEsxi({

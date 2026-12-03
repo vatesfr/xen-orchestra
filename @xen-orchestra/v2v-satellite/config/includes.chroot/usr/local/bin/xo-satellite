@@ -1,0 +1,33 @@
+#!/bin/sh
+# Forced command of every SSH session, see /etc/ssh/sshd_config.d/xo-satellite.conf: serves one disk
+# of this VM over NBD, read-only, on the standard streams of the session.
+#
+# The command of the session names the disk. On VMware, the only hypervisor supported for now, it
+# is its unit number on the PVSCSI controller of the VM:
+#   ssh xo@<satellite> <unit number>
+set -eu
+
+unit="${SSH_ORIGINAL_COMMAND:-}"
+case "$unit" in
+'' | *[!0-9]*)
+	echo "xo-satellite: the command must be the unit number of a disk, got '$unit'" >&2
+	exit 1
+	;;
+esac
+
+# a disk which has just been hot added takes a moment to show up, then to be readable: udev gives
+# it to the disk group
+tries=50
+while [ "$tries" -gt 0 ]; do
+	for block in /sys/bus/pci/drivers/vmw_pvscsi/*/host*/target*:0:"$unit"/*:0:"$unit":0/block/*; do
+		device="/dev/${block##*/}"
+		if [ -r "$device" ]; then
+			exec nbdkit --single --readonly file "$device"
+		fi
+	done
+	tries=$((tries - 1))
+	sleep 0.2
+done
+
+echo "xo-satellite: no disk at unit $unit of the PVSCSI controller" >&2
+exit 1

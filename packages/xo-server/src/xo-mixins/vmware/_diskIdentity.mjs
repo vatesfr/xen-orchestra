@@ -15,6 +15,10 @@ export const VDI_DISK_PATH_KEY = 'esxi_diskPath'
 // only kept to resume a migration started by an XO that did not store the disk path yet
 export const VDI_LEGACY_CID_KEY = 'esxi_uuid'
 
+// how the last transfer read the disk from the source, `vectura` or `satellite`: only there to tell
+// afterwards, nothing reads it
+export const VDI_TRANSPORT_KEY = 'esxi_transport'
+
 /**
  * @param  {ReadonlyArray<{ other_config: Record<string, string> }>} existingVdis VDIs already attached to the target VM
  * @param  {Readonly<{ diskPath: string, uid: string }>} vmdkDisk a disk of the VMware chain

@@ -504,10 +504,7 @@ export type XoApp = EventEmitter & {
    * `assertBrowserMediaInsertable` reports the predictable failures synchronously, e.g. before
    * starting a task.
    */
-  insertBrowserMedia(params: {
-    id: XoBrowserMediaSession['id']
-    vmId: XoVm['id']
-  }): Promise<{ vdiId: XoVdi['id'] }>
+  insertBrowserMedia(params: { id: XoBrowserMediaSession['id']; vmId: XoVm['id'] }): Promise<{ vdiId: XoVdi['id'] }>
   assertBrowserMediaInsertable(params: { id: XoBrowserMediaSession['id']; vmId: XoVm['id'] }): void
   /** Eject the ISO of a browser media session, release its storage, and disconnect the browser */
   ejectBrowserMedia(id: XoBrowserMediaSession['id']): Promise<void>
@@ -617,6 +614,10 @@ export type XoApp = EventEmitter & {
       docking?: boolean
       /** start the VM once the import is complete, following the first boot of a docked guest, off by default */
       startVm?: boolean
+      /** how the disks are read: from this XO (`vectura`, the default), or through a VM of the source (`satellite`) */
+      transport?: 'vectura' | 'satellite'
+      /** `network`: port group a deployed satellite is connected to, needed when one has to be deployed */
+      satellite?: { network?: string }
     }
   ): Promise<XoVm['uuid']>
   /**

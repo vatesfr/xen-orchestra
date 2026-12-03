@@ -39,7 +39,7 @@ export function getEsxiSkipReason() {
  *
  * Only call this once `getEsxiSkipReason()` returned false.
  *
- * @returns {{ host: string, user: string, password: string, vmId: string, sslVerify: boolean, timeout: number }}
+ * @returns {{ host: string, user: string, password: string, vmId: string, sslVerify: boolean, timeout: number, transport: string | undefined, satelliteNetwork: string | undefined }}
  */
 export function getEsxiConfig() {
   return {
@@ -47,6 +47,10 @@ export function getEsxiConfig() {
     user: process.env.ESXI_USER,
     password: process.env.ESXI_PASSWORD,
     vmId: process.env.ESXI_VM_ID,
+    // how XO reads the disks of the source, its default one when unset
+    transport: optionalEnv('ESXI_TRANSPORT'),
+    // port group of the satellite XO deploys when it needs one
+    satelliteNetwork: optionalEnv('ESXI_SATELLITE_NETWORK'),
     // lab ESXi hosts serve a self-signed certificate, so this defaults to off
     sslVerify: process.env.ESXI_SSL_VERIFY === 'true',
     timeout: millisecondsFromEnv('ESXI_TEST_TIMEOUT_MS', 4 * 3600_000),
@@ -368,6 +372,34 @@ export function assertTransferSequence(vdi, expected) {
       `its description reads: ${JSON.stringify(vdi.name_description)}`
   )
   return reports
+}
+
+/**
+ * Asserts no satellite still holds a disk it was given to read.
+ *
+ * XO attaches a source disk to a satellite for as long as it reads it. One left attached keeps
+ * its file locked on the source: the VM it belongs to may not start, nor consolidate its
+ * snapshots.
+ *
+ * @param {import('@xen-orchestra/vmware-explorer/esxi.mjs').default} esxi
+ * @throws {assert.AssertionError} If a satellite has such a disk
+ */
+export async function assertNoDiskLeftOnSatellites(esxi) {
+  const vms = await esxi.search('VirtualMachine', ['name', 'config.annotation', 'config.hardware.device'])
+  for (const [vmId, vm] of Object.entries(vms)) {
+    // the annotation XO gives to its satellites
+    if (!/^xo-satellite:/m.test(vm['config.annotation'] ?? '')) {
+      continue
+    }
+    const devices = [vm['config.hardware.device']?.VirtualDevice ?? []].flat()
+    // the mode XO attaches a disk to read in, the disk of the satellite itself is persistent
+    const leftovers = devices
+      .filter(device => device.backing?.diskMode === 'independent_nonpersistent')
+      .map(device => device.backing.fileName)
+
+    log.debug('Disks held by a satellite', { satellite: vm.name, vmId, leftovers })
+    assert.deepEqual(leftovers, [], `the satellite ${vm.name} (${vmId}) still holds disks it was given to read`)
+  }
 }
 
 // =============================================================================
