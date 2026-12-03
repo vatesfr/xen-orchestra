@@ -12,9 +12,13 @@ const DELAY = 100
 
 const xapis = []
 
+// how the next connections fetch their objects
+const fetchObjects = () => Promise.resolve()
+let fetchObjectsOfNextConnections = fetchObjects
+
 class FakeXapi extends EventEmitter {
   objects = Object.assign(new EventEmitter(), { all: {} })
-  objectsFetched = Promise.resolve()
+  objectsFetched = fetchObjectsOfNextConnections()
   pool = { $id: 'pool-1', $ref: 'OpaqueRef:pool', master: 'OpaqueRef:master', other_config: {}, uuid: 'pool-1' }
   // avoids the pool marking
   readOnly = true
@@ -107,6 +111,7 @@ const createXenServers = () => {
 describe('grace period before marking a pool disconnected', function () {
   // stops the pool marking interval of the connections left open
   afterEach(async function () {
+    fetchObjectsOfNextConnections = fetchObjects
     for (const xapi of xapis) {
       if (xapi.status !== 'disconnected') {
         await xapi.disconnect()
@@ -213,6 +218,27 @@ describe('grace period before marking a pool disconnected', function () {
       assert.equal(xenServers._serverIdsByPool['pool-1'], undefined)
       assert.equal(xapi.objects.listenerCount('add'), 0, 'the objects of the closed connection must not be reinstalled')
     })
+  })
+
+  it('forgets the pool of a connection whose objects take too long to fetch', async function () {
+    const { getStatus, xenServers } = createXenServers()
+    fetchObjectsOfNextConnections = () => new Promise(() => {})
+
+    // the pool is registered before the objects are fetched
+    await assert.rejects(
+      xenServers.connectXenServer('server-1'),
+      error => error.data?.code === 'TIMEOUT_CONNECT_SERVER'
+    )
+
+    assert.equal(xenServers._serverIdsByPool['pool-1'], undefined)
+    assert.equal(getStatus(), 'disconnected')
+
+    // a pool left mapped would fail this one with `PoolAlreadyConnected`
+    fetchObjectsOfNextConnections = fetchObjects
+    await xenServers.connectXenServer('server-1', { enable: false })
+
+    assert.equal(getStatus(), 'connected')
+    assert.equal(xenServers._serverIdsByPool['pool-1'], 'server-1')
   })
 
   it('does not break the connection that replaced a disconnected one', async function () {

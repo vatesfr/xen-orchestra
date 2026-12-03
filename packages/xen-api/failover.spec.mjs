@@ -305,6 +305,39 @@ t.test('re-login after a failover', t => {
     t.equal(state.logins, 1)
   })
 
+  t.test('gives up after 3 logins when the connection keeps being refused', async t => {
+    const xapi = makeXapi()
+    const state = stubXapi(xapi, { failedLogins: Infinity, loginError: connError('ECONNREFUSED') })
+
+    await t.rejects(xapi._failoverToSurvivor(), { code: 'ECONNREFUSED' })
+
+    t.equal(state.logins, 3)
+  })
+
+  // `fetch` (undici) reports the socket error as the `cause` of a generic error
+  t.test('retries the login when the socket error is wrapped in the cause', async t => {
+    const xapi = makeXapi()
+    const loginError = new TypeError('fetch failed', { cause: connError('UND_ERR_SOCKET') })
+    const state = stubXapi(xapi, { failedLogins: 1, loginError })
+
+    await xapi._failoverToSurvivor()
+
+    t.equal(state.logins, 2)
+    t.equal(xapi._sessionId, NEW_SESSION)
+  })
+
+  t.test('retries the login on the master when the host is a slave', async t => {
+    const NEW_MASTER = '192.168.1.2'
+    const xapi = makeXapi()
+    const state = stubXapi(xapi, { failedLogins: 1, loginError: new XapiError('HOST_IS_SLAVE', [NEW_MASTER]) })
+
+    await xapi._failoverToSurvivor()
+
+    t.equal(state.logins, 2)
+    t.equal(xapi._url.hostname, NEW_MASTER)
+    t.equal(xapi._sessionId, NEW_SESSION)
+  })
+
   t.test('fails the calls made meanwhile with a no-session error', async t => {
     const xapi = makeXapi()
     const errors = []

@@ -66,7 +66,7 @@ export default class XenServers {
     const connectServers = async () => {
       // Connects to existing servers.
       for (const server of await this._servers.get()) {
-        if (server.enabled) {
+        if (server.enabled && this._getLiveStatus(server.id) === 'disconnected') {
           this.connectXenServer(server.id).catch(error => {
             log.warn('failed to connect to XenServer', {
               host: server.host,
@@ -93,8 +93,11 @@ export default class XenServers {
       app.addConfigManager(
         'xenServers',
         () => serversDb.get(),
-        // when importing an XO config, set all servers as disconnected
-        servers => serversDb.update(servers.map(server => ({ ...server, status: 'disconnected' }))).then(connectServers)
+        // An import happens while XO is running, so a server that is connected must keep its status
+        servers =>
+          serversDb
+            .update(servers.map(server => ({ ...server, status: this._getLiveStatus(server.id) })))
+            .then(connectServers)
       )
     })
     app.hooks.on('start', async () => {
@@ -477,11 +480,14 @@ export default class XenServers {
       watchEvents: false,
     }))
 
+    // A connection that was closed, or replaced by a newer one, must no longer change the state of its server.
+    const isCurrent = () => this._xapis[server.id] === xapi
+
     try {
       await xapi.connect()
 
       // requesting disconnection on the connecting server
-      if (this._xapis[server.id] === undefined) {
+      if (!isCurrent()) {
         await xapi.disconnect()::ignoreErrors()
         await this.updateXenServer(id, { status: 'disconnected' })
         return
@@ -637,6 +643,10 @@ export default class XenServers {
       // `disconnected`
       let markDisconnectedTimeout
       const onEventFetchingError = () => {
+        if (!isCurrent()) {
+          return
+        }
+
         markDisconnectedTimeout = setTimeout(() => {
           xapi.xo.uninstall()
 
@@ -645,7 +655,7 @@ export default class XenServers {
           _updateXenServer(server.id, { status: 'connecting' })
         }, this._xapiMarkDisconnectedDelay)
         xapi.once('eventFetchingSuccess', () => {
-          if (this._xapis[server.id] !== xapi) {
+          if (!isCurrent()) {
             return
           }
 
@@ -667,7 +677,7 @@ export default class XenServers {
         clearTimeout(markDisconnectedTimeout)
         xapi.xo.uninstall()
         this._app.emit('server:disconnected', { server, xapi })
-        if (this._xapis[server.id] !== xapi) {
+        if (!isCurrent()) {
           return
         }
 
@@ -703,6 +713,7 @@ export default class XenServers {
       await this.updateXenServer(id, { error: null, status: 'connected' })::ignoreErrors()
     } catch (error) {
       delete this._xapis[server.id]
+      this._forgetXenServerPool(server.id)
       await xapi.disconnect()::ignoreErrors()
 
       // `_interruptOnDisconnect` rejects the pending call when the connection is
@@ -743,6 +754,19 @@ export default class XenServers {
         delete serverIdsByPool[poolId]
       }
     }
+  }
+
+  _getLiveStatus(id) {
+    if (this._connectingXenServers.has(id)) {
+      return 'connecting'
+    }
+
+    if (this._xapis[id] !== undefined) {
+      // during the grace period, the connection is kept but its pool is forgotten
+      return Object.values(this._serverIdsByPool).includes(id) ? 'connected' : 'connecting'
+    }
+
+    return 'disconnected'
   }
 
   async disconnectXenServer(id) {

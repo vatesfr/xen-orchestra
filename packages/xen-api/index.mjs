@@ -1190,6 +1190,17 @@ export class Xapi extends EventEmitter {
     }
   }
 
+  // The login is retried on `HOST_IS_SLAVE`, to follow the redirect to the
+  // master, and on transient connection errors, as a toolstack restart refuses
+  // or resets connections for a few seconds
+  //
+  // Both share the tries because they happen in a row: the new master refuses
+  // the connection while its toolstack restarts. That also allows a second
+  // redirect, which is still bounded.
+  //
+  // Timeouts are not retried: `_sessionOpenWithFailover` must reach the other
+  // pool members quickly when this host is down
+  //
   // FIXME: (probably rare) race condition leading to unnecessary login when:
   // 1. two calls using an invalid session start
   // 2. one fails with SESSION_INVALID and renew the session by calling
