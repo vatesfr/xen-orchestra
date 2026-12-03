@@ -53,6 +53,51 @@ test('Disk class', async t => {
     assert.strictEqual(source.getNbGeneratedBlock(), 20)
   })
 
+  await t.test('closing a fork during its read does not close the source used by the other ones', async () => {
+    class CountingCloseDisk extends DebugDisk {
+      nbClose = 0
+      async close(): Promise<void> {
+        this.nbClose++
+        await super.close()
+      }
+    }
+    const source = new CountingCloseDisk({ nbBlocks: 20, blockSize: 1024, fillRate: 100 })
+    const disk = new SynchronizedDisk(source)
+    const forks = [disk.fork('generator_0'), disk.fork('generator_1')]
+    await Promise.all(forks.map(fork => fork.init()))
+
+    let nbBlocksReadByOther = 0
+    const readingOther = (async () => {
+      for await (const _ of forks[1].diskBlocks()) {
+        assert.strictEqual(source.nbClose, 0, 'the source is not closed while a fork is reading it')
+        nbBlocksReadByOther++
+      }
+    })()
+
+    const blocks = forks[0].diskBlocks()
+    await blocks.next()
+    await blocks.next()
+    await forks[0].close()
+    // it would look like a complete disk otherwise
+    await assert.rejects(blocks.next(), /closed forked disk/)
+
+    await readingOther
+    assert.strictEqual(nbBlocksReadByOther, 20)
+    assert.strictEqual(source.nbClose, 1, 'the source is closed once, after the last fork')
+  })
+
+  await t.test('closing all the forks before reading closes the source', async () => {
+    const source = new DebugDisk({ nbBlocks: 20, blockSize: 1024, fillRate: 100 })
+    const disk = new SynchronizedDisk(source)
+    const forks = [disk.fork('generator_0'), disk.fork('generator_1')]
+    await forks[0].init()
+    await forks[0].close()
+    assert.strictEqual(source.closeDone, false, 'the source is still used by the other fork')
+    await forks[1].close()
+    assert.strictEqual(source.closeDone, true)
+    assert.strictEqual(source.getNbGeneratedBlock(), 0)
+  })
+
   await t.test('a fork closed while its source was being opened cannot be read', async () => {
     class SlowToOpenDisk extends DebugDisk {
       async init(): Promise<void> {

@@ -9,6 +9,7 @@ export class ThrottledDisk extends DiskPassthrough {
     this.#throttle = throttle
   }
   async init(): Promise<void> {
+    await super.init()
     // nothing to open here, but the source may not be opened yet
     await this.source.init()
   }
