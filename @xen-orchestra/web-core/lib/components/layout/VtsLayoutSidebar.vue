@@ -99,7 +99,7 @@ const className = computed(() => [
   height: 100%;
   background-color: var(--color-neutral-background-secondary);
   width: v-bind('sidebar.cssWidth');
-  z-index: 1010;
+  z-index: var(--z-index-panel);
   transition: v-bind(slideTransition);
 
   &.bordered {

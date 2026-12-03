@@ -153,11 +153,11 @@ defineExpose({ focusFirstItem })
   color: var(--color-neutral-txt-primary);
   border-radius: 0.4rem;
   background-color: var(--color-neutral-background-primary);
-  z-index: 1011;
+  z-index: var(--z-index-popup);
   overflow: auto;
 
   &.in-current-overlay {
-    z-index: 1020;
+    z-index: var(--z-index-overlay-popup);
   }
 
   &.horizontal {
