@@ -185,6 +185,7 @@ class Sr {
       format = VDI_FORMAT_VHD,
       name_label = '[XO] Imported disk - ' + new Date().toISOString(),
       virtual_size,
+      onProgress,
       ...vdiCreateOpts
     } = {}
   ) {
@@ -202,7 +203,7 @@ class Sr {
 
     const vdiRef = await this.VDI_create({ ...vdiCreateOpts, name_label, SR: ref, virtual_size })
     $defer.onFailure.call(this, 'VDI_destroy', vdiRef)
-    await this.VDI_importContent(vdiRef, stream, { format })
+    await this.VDI_importContent(vdiRef, stream, { format, onProgress })
     return vdiRef
   }
 }
