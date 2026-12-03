@@ -20,6 +20,9 @@
       <VtsStateHero v-else-if="tasks.length === 0" format="table" type="no-data" size="small">
         {{ t('no-task-detected') }}
       </VtsStateHero>
+      <VtsStateHero v-else-if="hasNoSearchResult" format="table" type="no-result" size="small">
+        {{ t('no-result') }}
+      </VtsStateHero>
       <VtsTaskList
         v-else
         :tasks="tasksRecords"
@@ -29,9 +32,6 @@
         :expand-all="hasSearch"
         @select="id => (selectedTaskId = id)"
       />
-      <VtsStateHero v-if="hasNoSearchResult" format="table" type="no-result" size="small">
-        {{ t('no-result') }}
-      </VtsStateHero>
       <UiTableControlsBar :pagination-bindings />
     </div>
   </div>
