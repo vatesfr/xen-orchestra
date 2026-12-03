@@ -1,0 +1,129 @@
+import VmBackupArchiveInfosCard from '@/modules/backup-archive/components/list/panel/cards/VmBackupArchiveInfosCard.vue'
+import type { FrontXoVmBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
+import type { useXoBackupJobCollection } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
+import type {
+  FrontXoBackupRepository,
+  useXoBackupRepositoryCollection,
+} from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
+import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { createVmBackupArchive } from '@/test/create-vm-backup-archive.ts'
+import { createVm } from '@/test/create-vm.ts'
+import { findPanelCardTitle } from '@/test/find-card-title.ts'
+import { findCardLabelledValues, findCardRowLabels, findTags, hasCardRowCopy } from '@/test/find-rendered-values.ts'
+import { createGlobalTestConfig } from '@/test/global-test-config.ts'
+import { t } from '@/test/i18n.ts'
+import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
+import { mockModule } from '@/test/spy-on-module.ts'
+import UiLink from '@core/components/ui/link/UiLink.vue'
+import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
+import { formatDateTime } from '@core/utils/time.util.ts'
+import { mount } from '@vue/test-utils'
+import { computed, ref } from 'vue'
+
+const job = ref<{ id: string; name?: string }>()
+
+const br = ref<FrontXoBackupRepository>()
+
+mockXoVmCollection()
+
+mockModule(import('@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'), () => ({
+  useXoBackupJobCollection: (() => ({
+    useGetBackupJobById: () => computed(() => job.value),
+  })) as unknown as typeof useXoBackupJobCollection,
+}))
+
+mockModule(import('@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'), () => ({
+  useXoBackupRepositoryCollection: (() => ({
+    useGetBackupRepositoryById: () => computed(() => br.value),
+  })) as unknown as typeof useXoBackupRepositoryCollection,
+}))
+
+beforeEach(() => {
+  vmCollectionMock.reset()
+  job.value = undefined
+  br.value = undefined
+})
+
+function mountCard(backupArchive: FrontXoVmBackupArchive = createVmBackupArchive()) {
+  return mount(VmBackupArchiveInfosCard, {
+    props: { backupArchive },
+    global: createGlobalTestConfig(),
+  })
+}
+
+describe('title', () => {
+  it('names the archive after the existing VM, links to its dashboard and shows the archive id', () => {
+    vmCollectionMock.vms.value = [createVm({ id: 'vm-1' as FrontXoVm['id'], name_label: 'Current VM' })]
+
+    const wrapper = mountCard()
+
+    expect(findPanelCardTitle(wrapper)).toContain('Current VM')
+    expect(findPanelCardTitle(wrapper)).toContain('vm-backup-archive-123')
+    expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).attributes('href')).toBe(
+      '/vm/vm-1/dashboard'
+    )
+  })
+
+  it('uses the VM name kept in the archive, without link, for a deleted VM', () => {
+    const wrapper = mountCard()
+
+    expect(findPanelCardTitle(wrapper)).toContain('Archived VM')
+    expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).exists()).toBe(false)
+  })
+})
+
+it('lists every row of the card, in order', () => {
+  expect(findCardRowLabels(mountCard())).toEqual([
+    t('date'),
+    t('vm'),
+    t('job'),
+    t('br'),
+    t('type'),
+    t('tags'),
+    t('immutable'),
+  ])
+})
+
+it('shows the information kept in the archive when its VM, job and BR are no longer in XO', () => {
+  const backupArchive = createVmBackupArchive()
+
+  expect(findCardLabelledValues(mountCard(backupArchive))).toEqual({
+    [t('date')]: formatDateTime(backupArchive.timestamp),
+    [t('vm')]: 'Archived VM',
+    [t('job')]: 'backup-job-456',
+    [t('br')]: 'backup-repository-123',
+    [t('type')]: t('incremental'),
+    [t('tags')]: '',
+    [t('immutable')]: t('disabled'),
+  })
+})
+
+it('shows a full, immutable archive with its tags', () => {
+  const wrapper = mountCard(createVmBackupArchive({ mode: 'full', isImmutable: true, tags: ['daily', 'prod'] }))
+
+  expect(findCardLabelledValues(wrapper)).toMatchObject({
+    [t('type')]: t('full'),
+    [t('immutable')]: t('enabled'),
+  })
+  expect(findTags(wrapper)).toEqual(['daily', 'prod'])
+})
+
+describe('job', () => {
+  it('links an existing job to the job list, with its name to copy', () => {
+    job.value = { id: 'backup-job-456', name: 'Daily job' }
+
+    const wrapper = mountCard()
+
+    expect(findCardLabelledValues(wrapper)[t('job')]).toBe('Daily job')
+    expect(hasCardRowCopy(wrapper, t('job'))).toBe(true)
+  })
+
+  it('shows an untitled job without a name to copy', () => {
+    job.value = { id: 'backup-job-456' }
+
+    const wrapper = mountCard()
+
+    expect(findCardLabelledValues(wrapper)[t('job')]).toBe(t('untitled'))
+    expect(hasCardRowCopy(wrapper, t('job'))).toBe(false)
+  })
+})
