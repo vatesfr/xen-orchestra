@@ -514,8 +514,10 @@ export class SrController extends XapiXoController<XoSr> {
     // checked before creating the task, so that invalid parameters are rejected with a 422 even when not `sync`
     const url = this.#srService.validateImportVdiFromUrl(srId, body.url)
 
-    const action = async () => {
-      const vdiId = await this.#srService.importVdiFromUrl(srId, url, body)
+    const action = async (task: VatesTask) => {
+      const vdiId = await this.#srService.importVdiFromUrl(srId, url, body, {
+        onProgress: progress => task.set('progress', Math.round(progress * 100)),
+      })
 
       if (sync) {
         this.setHeader('Location', `${BASE_URL}/vdis/${vdiId}`)
@@ -532,6 +534,7 @@ export class SrController extends XapiXoController<XoSr> {
         // the full URL can contain secrets (e.g. `?token=…`) and tasks are readable with `task: read`,
         // only keep its origin and the name of the downloaded file
         params: { ...body, url: url.origin, fileName: getFileNameFromUrl(url) },
+        progres: 0,
       },
     })
   }
