@@ -10,7 +10,10 @@ const pool = { id: 'pool-1', name_label: 'pool 1' } as XoPool
 
 type RollingOpts = NonNullable<Parameters<XoApp['rollingPoolUpdate']>[1]>
 
-function createController({ v2vService = {} }: { v2vService?: object } = {}) {
+function createController({
+  v2vService = {},
+  networkService = {},
+}: { v2vService?: object; networkService?: object } = {}) {
   const calls: unknown[] = []
   const record =
     (orchestrator: string) =>
@@ -33,7 +36,7 @@ function createController({ v2vService = {} }: { v2vService?: object } = {}) {
     {} as never,
     {} as never,
     {} as never,
-    {} as never,
+    networkService as never,
     v2vService as never
   )
   return { calls, controller }
@@ -123,5 +126,24 @@ describe('PoolController.importVmsFromVmware', () => {
         plans,
       },
     ])
+  })
+})
+
+describe('PoolController.createNetwork', () => {
+  it('creates the network with the deprecated mtu, and with 1500 when no MTU is given', async () => {
+    const mtus: unknown[] = []
+    const networkService = {
+      create: async (_poolId: string, body: { mtu?: number }) => {
+        mtus.push(body.mtu)
+        return 'network-1'
+      },
+    }
+    const { controller } = createController({ networkService })
+
+    // the body as the validator hands it over: it no longer fills in MTU, so a body with only mtu is not refused
+    await controller.createNetwork('pool-1', { pif: 'pif-1', vlan: 0, name: 'label', mtu: 9000 }, true)
+    await controller.createNetwork('pool-1', { pif: 'pif-1', vlan: 0, name: 'label' }, true)
+
+    assert.deepEqual(mtus, [9000, 1500])
   })
 })

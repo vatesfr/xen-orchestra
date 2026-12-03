@@ -12,13 +12,30 @@ import type {
 } from '@vates/types'
 import { Unbrand } from '../open-api/common/response.common.mjs'
 
+// the names are the ones PATCH /networks/{id} takes (name_label, name_description, MTU); name, description and mtu
+// are the names these routes took before and still work. tsoa cannot express "exactly one of", so name and
+// name_label are both optional here and normalizeNetworkCreateBody (network.service.mts) refuses a body with neither
 type BaseCreateNetworkBody = {
-  name: string
-  description?: string
   /**
-   * @default 1500
+   * @deprecated use `name_label`
+   */
+  name?: string
+  name_label?: string
+  /**
+   * @deprecated use `name_description`
+   */
+  description?: string
+  name_description?: string
+  /**
+   * @deprecated use `MTU`
    */
   mtu?: number
+  // no @default here: tsoa would fill it in before the controller runs, so a body giving only the deprecated mtu would
+  // also carry MTU and be refused. normalizeNetworkCreateBody applies the 1500 instead
+  /**
+   * MTU of the network, 1500 when neither MTU nor mtu is given
+   */
+  MTU?: number
   nbd?: boolean
   /**
    * NBD in clear, only on a network dedicated to backups. Mutually exclusive with `nbd`
