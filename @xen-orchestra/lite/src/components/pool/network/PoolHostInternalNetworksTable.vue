@@ -7,7 +7,7 @@
       </template>
     </UiTitle>
     <div class="container">
-      <UiQuerySearchBar v-bind="searchBindings" />
+      <VtsQueryBuilder v-model="filter" :schema />
       <VtsTable :state :pagination-bindings sticky="right">
         <thead>
           <tr>
@@ -31,14 +31,14 @@
 <script setup lang="ts">
 import type { XenApiNetwork } from '@/libs/xen-api/xen-api.types.ts'
 import NetworkDeleteButton from '@/modules/network/components/actions/delete/NetworkDeleteButton.vue'
+import { useNetworkQueryBuilder } from '@/modules/network/composables/use-network-query-builder.composable.ts'
 import { useNetworkStore } from '@/stores/xen-api/network.store.ts'
+import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
-import UiQuerySearchBar from '@core/components/ui/query-search-bar/UiQuerySearchBar.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
-import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useNetworkColumns } from '@core/tables/column-sets/network-columns.ts'
 import { logicNot } from '@vueuse/math'
@@ -60,7 +60,7 @@ const selectedNetworkId = useRouteQuery('id')
 
 const getLockingMode = (lockingMode: string) => (lockingMode === 'disabled' ? t('disabled') : t('unlocked'))
 
-const { items: filteredNetworks, searchBindings } = useSearchFilter(() => networks)
+const { items: filteredNetworks, filter, schema } = useNetworkQueryBuilder('inw', () => networks, { internal: true })
 
 const { pageRecords: paginatedNetworks, paginationBindings } = usePagination('internal-networks', filteredNetworks)
 
