@@ -1,11 +1,9 @@
 <template>
   <VtsSidePanel :has-selection="!!pif" class="pif-side-panel" @close="emit('close')">
     <template v-if="pif" #actions>
+      <PifForgetButton :pif />
       <PifSetManagementButton :pif />
       <PifMoveManagementButton :pif />
-    </template>
-    <template v-if="pif" #more-actions>
-      <PifForgetButton :pif />
     </template>
     <template v-if="pif">
       <!-- PIF -->
