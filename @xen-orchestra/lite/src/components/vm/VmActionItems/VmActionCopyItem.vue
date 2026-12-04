@@ -1,21 +1,19 @@
 <template>
   <MenuItem
-    v-tooltip="!isHalted && t('vm-is-running')"
+    v-tooltip="isDisabled && copyVmErrorMessage"
     accent="neutral"
-    :busy="isCloning"
-    :disabled="!isHalted"
+    :busy="isCopyingVm"
+    :disabled="isDisabled"
     icon="action:duplicate"
-    @click="handleCopy"
+    @click="copyVm({ detached: true })"
   >
     {{ t('action:copy') }}
   </MenuItem>
 </template>
 
 <script lang="ts" setup>
-import { isVmOperationPending } from '@/libs/vm.ts'
-import { VM_OPERATION, VM_POWER_STATE } from '@/libs/xen-api/xen-api.enums.ts'
+import { useVmCopyJob } from '@/jobs/vm-copy.job.ts'
 import type { XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
-import { useXenApiStore } from '@/stores/xen-api.store.ts'
 import MenuItem from '@core/components/menu/MenuItem.vue'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { computed } from 'vue'
@@ -27,13 +25,12 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const isHalted = computed(() => vm.power_state === VM_POWER_STATE.HALTED)
+const {
+  run: copyVm,
+  canRun: canCopyVm,
+  isRunning: isCopyingVm,
+  errorMessage: copyVmErrorMessage,
+} = useVmCopyJob(() => [vm])
 
-const isCloning = computed(() => isVmOperationPending(vm, VM_OPERATION.CLONE))
-
-const handleCopy = async () => {
-  await useXenApiStore()
-    .getXapi()
-    .vm.clone({ [vm.$ref]: `${vm.name_label} (COPY)` })
-}
+const isDisabled = computed(() => !canCopyVm.value && !isCopyingVm.value)
 </script>
