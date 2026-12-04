@@ -26,7 +26,7 @@ export function useVbdConnection(options: { vbds: MaybeRefOrGetter<FrontXoVbd[]>
   } = useXoVbdDisconnectJob(vbds, vm)
 
   const { open } = useOverlay({
-    component: () => import('@/modules/vbd/components/modal/VbdConnectionModal.vue'),
+    component: () => import('@core/components/vbd-connection-modal/VtsVbdConnectionModal.vue'),
     events: {
       onConfirm: true,
       onCancel: true,
