@@ -6,8 +6,12 @@ import { ONE_GB, VDI_SOURCE } from '@/shared/constants.ts'
 import { createSr } from '@/test/create-sr.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { createFile } from '@core-test/create-file.ts'
+import { DOMAIN_TYPE } from '@vates/types'
 
 export const VDI_FORM_VM = createVm()
+
+// The same VM, booting in PV mode: only its VDIs can be bootable
+export const VDI_FORM_PV_VM = createVm({ virtualizationMode: DOMAIN_TYPE.PV })
 
 // The only SR of the pool of the VM
 export const VDI_FORM_SR = createSr({ $pool: VDI_FORM_VM.$pool })

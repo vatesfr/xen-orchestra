@@ -13,7 +13,9 @@ import { mountWithProps } from '@/test/mount-with-props.ts'
 import {
   EMPTY_VDI_RESULT,
   IMPORT_VDI_RESULT,
+  EMPTY_VDI_PAYLOAD,
   VDI_FORM_FILE,
+  VDI_FORM_PV_VM,
   VDI_FORM_REPLACED_FILE,
   VDI_FORM_SR,
   VDI_FORM_VM,
@@ -38,8 +40,11 @@ beforeEach(() => {
   xoCollectionsMock.srs.value = [VDI_FORM_SR]
 })
 
-async function mountDrawer({ isImportRunning = false }: { isImportRunning?: boolean } = {}) {
-  const wrapper = mountWithProps(VdiCreateOrImportDrawer, { vm: VDI_FORM_VM, isImportRunning })
+async function mountDrawer({
+  vm = VDI_FORM_VM,
+  isImportRunning = false,
+}: { vm?: typeof VDI_FORM_VM; isImportRunning?: boolean } = {}) {
+  const wrapper = mountWithProps(VdiCreateOrImportDrawer, { vm, isImportRunning })
   await flushPromises()
 
   return wrapper
@@ -53,8 +58,19 @@ async function fillShared(wrapper: VueWrapper) {
   await getInputWrapper(wrapper, t('vdi-name')).get('input').setValue(VDI_SHARED_PAYLOAD.name_label)
 }
 
+// The fields of an empty VDI of 10 GiB
+async function fillEmptyVdi(wrapper: VueWrapper) {
+  await fillShared(wrapper)
+  await getInputWrapper(wrapper, t('allocated-space')).get('input').setValue('10')
+}
+
 function getMessage(wrapper: VueWrapper, label: string) {
   return getInputWrapper(wrapper, label).props('message')
+}
+
+async function checkOptions(wrapper: VueWrapper) {
+  await getCheckbox(wrapper, t('read-only')).setValue(true)
+  await getCheckbox(wrapper, t('bootable')).setValue(true)
 }
 
 async function chooseSources(wrapper: VueWrapper, labels: string[]) {
@@ -108,6 +124,25 @@ describe('source', () => {
     await chooseSources(wrapper, [t('file')])
 
     expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([VtsFileInput, ImportVdiOptions])
+  })
+})
+
+describe('Empty source', () => {
+  it.each([
+    [true, 'an HVM VM', VDI_FORM_VM],
+    [false, 'a PV VM', VDI_FORM_PV_VM],
+  ])('disables Bootable: %s for %s', async (disabled, _, vm) => {
+    expect(getUiCheckbox(await mountDrawer({ vm }), t('bootable')).props('disabled')).toBe(disabled)
+  })
+
+  it('keeps the checked options after an import source was chosen', async () => {
+    const wrapper = await mountDrawer({ vm: VDI_FORM_PV_VM })
+    await checkOptions(wrapper)
+
+    await chooseSources(wrapper, [t('file'), t('empty')])
+
+    expect(getUiCheckbox(wrapper, t('read-only')).props('modelValue')).toBe(true)
+    expect(getUiCheckbox(wrapper, t('bootable')).props('modelValue')).toBe(true)
   })
 })
 
@@ -206,12 +241,23 @@ describe('confirm', () => {
 
   it('confirms with the VDI to create on the VM', async () => {
     const wrapper = await mountDrawer()
-    await fillShared(wrapper)
-    await getInputWrapper(wrapper, t('allocated-space')).get('input').setValue('10')
+    await fillEmptyVdi(wrapper)
 
     await submitDrawer(wrapper)
 
     expect(wrapper.emitted('confirm')).toEqual([[EMPTY_VDI_RESULT]])
+  })
+
+  it('confirms with the checked options of the VDI to create', async () => {
+    const wrapper = await mountDrawer({ vm: VDI_FORM_PV_VM })
+    await fillEmptyVdi(wrapper)
+    await checkOptions(wrapper)
+
+    await submitDrawer(wrapper)
+
+    expect(wrapper.emitted('confirm')).toEqual([
+      [{ ...EMPTY_VDI_RESULT, payload: { ...EMPTY_VDI_PAYLOAD, read_only: true, bootable: true } }],
+    ])
   })
 
   it('confirms with the file to import on the VM', async () => {

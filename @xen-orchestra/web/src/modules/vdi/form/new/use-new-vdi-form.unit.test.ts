@@ -1,11 +1,7 @@
 import { useNewVdiForm } from '@/modules/vdi/form/new/use-new-vdi-form.ts'
-import { createVm } from '@/test/create-vm.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
-import { EMPTY_VDI_PAYLOAD, VDI_FORM_VM, VDI_SHARED_PAYLOAD } from '@/test/vdi-form-fixtures.ts'
+import { EMPTY_VDI_PAYLOAD, VDI_FORM_PV_VM, VDI_FORM_VM, VDI_SHARED_PAYLOAD } from '@/test/vdi-form-fixtures.ts'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
-import { DOMAIN_TYPE } from '@vates/types'
-
-const PV_VM = createVm({ virtualizationMode: DOMAIN_TYPE.PV })
 
 function mountNewVdiForm({
   vm = VDI_FORM_VM,
@@ -46,7 +42,7 @@ describe('validate', () => {
 
 describe('isPv', () => {
   it.each([
-    [true, 'a PV VM', PV_VM],
+    [true, 'a PV VM', VDI_FORM_PV_VM],
     [false, 'an HVM VM', VDI_FORM_VM],
   ])('is %s for %s', (isPv, _, vm) => {
     expect(mountNewVdiForm({ vm }).isPv).toBe(isPv)
@@ -66,7 +62,7 @@ describe('buildPayload', () => {
   })
 
   it.each([true, false])('tells whether a PV VM boots on the VDI: %s', bootable => {
-    const form = mountNewVdiForm({ vm: PV_VM, allocatedSpace: 10 })
+    const form = mountNewVdiForm({ vm: VDI_FORM_PV_VM, allocatedSpace: 10 })
     form.bootable = bootable
 
     expect(form.buildPayload(VDI_SHARED_PAYLOAD)).toMatchObject({ bootable })
