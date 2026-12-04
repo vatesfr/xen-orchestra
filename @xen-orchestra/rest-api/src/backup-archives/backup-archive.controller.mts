@@ -472,7 +472,7 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
 
   /**
    * Required privileges:
-   * - resource: backup-archive, action: healthcheck
+   * - resource: backup-archive, action: health-check
    * - resource: backup-archive, action: read
    * - resource: sr, action: import:vm (on `srId`)
    *
@@ -494,7 +494,7 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
     acl([
       {
         resource: 'backup-archive',
-        actions: ['healthcheck', 'read'],
+        actions: ['health-check', 'read'],
         objectId: 'params.id',
         getObject: autoBindService(BackupArchiveService, 'getBackupArchive'),
       },
