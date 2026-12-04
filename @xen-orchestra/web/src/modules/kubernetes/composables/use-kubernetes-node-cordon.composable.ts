@@ -7,7 +7,12 @@ import type { MaybeRefOrGetter } from 'vue'
 export function useKubernetesNodeCordon(rawNode: MaybeRefOrGetter<XoKubernetesNode>) {
   const node = toComputed(rawNode)
 
-  const { run, canRun: canCordonNode, isRunning: isCordoningNode } = useXoKubernetesNodeCordonJob(node)
+  const {
+    run,
+    canRun: canCordonNode,
+    isRunning: isCordoningNode,
+    errorMessage: cordonNodeErrorMessage,
+  } = useXoKubernetesNodeCordonJob(node)
 
   const { $context } = useXoKubernetesNodeCollection()
 
@@ -22,5 +27,5 @@ export function useKubernetesNodeCordon(rawNode: MaybeRefOrGetter<XoKubernetesNo
     }
   }
 
-  return { cordonNode, canCordonNode, isCordoningNode }
+  return { cordonNode, canCordonNode, isCordoningNode, cordonNodeErrorMessage }
 }

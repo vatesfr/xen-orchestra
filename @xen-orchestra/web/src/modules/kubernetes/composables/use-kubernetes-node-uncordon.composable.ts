@@ -7,7 +7,12 @@ import type { MaybeRefOrGetter } from 'vue'
 export function useKubernetesNodeUncordon(rawNode: MaybeRefOrGetter<XoKubernetesNode>) {
   const node = toComputed(rawNode)
 
-  const { run, canRun: canUncordonNode, isRunning: isUncordoningNode } = useXoKubernetesNodeUncordonJob(node)
+  const {
+    run,
+    canRun: canUncordonNode,
+    isRunning: isUncordoningNode,
+    errorMessage: uncordonNodeErrorMessage,
+  } = useXoKubernetesNodeUncordonJob(node)
 
   const { $context } = useXoKubernetesNodeCollection()
 
@@ -22,5 +27,5 @@ export function useKubernetesNodeUncordon(rawNode: MaybeRefOrGetter<XoKubernetes
     }
   }
 
-  return { uncordonNode, canUncordonNode, isUncordoningNode }
+  return { uncordonNode, canUncordonNode, isUncordoningNode, uncordonNodeErrorMessage }
 }

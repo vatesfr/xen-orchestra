@@ -1,15 +1,17 @@
 import { useXoKubernetesClusterKubeconfigDownloadJob } from '@/modules/kubernetes/jobs/xo-kubernetes-cluster-kubeconfig-download.job.ts'
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
-import { isClusterPhaseReady } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
-import { computed, type MaybeRefOrGetter } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
 
 export function useKubernetesClusterKubeconfigDownload(rawCluster: MaybeRefOrGetter<XoKubernetesCluster>) {
   const cluster = toComputed(rawCluster)
 
-  const { run, canRun, isRunning: isDownloadingKubeconfig } = useXoKubernetesClusterKubeconfigDownloadJob(cluster)
-
-  const canDownloadKubeconfig = computed(() => canRun.value && isClusterPhaseReady(cluster.value.phase))
+  const {
+    run,
+    canRun: canDownloadKubeconfig,
+    isRunning: isDownloadingKubeconfig,
+    errorMessage: downloadKubeconfigErrorMessage,
+  } = useXoKubernetesClusterKubeconfigDownloadJob(cluster)
 
   async function downloadKubeconfig() {
     try {
@@ -19,5 +21,5 @@ export function useKubernetesClusterKubeconfigDownload(rawCluster: MaybeRefOrGet
     }
   }
 
-  return { downloadKubeconfig, canDownloadKubeconfig, isDownloadingKubeconfig }
+  return { downloadKubeconfig, canDownloadKubeconfig, isDownloadingKubeconfig, downloadKubeconfigErrorMessage }
 }

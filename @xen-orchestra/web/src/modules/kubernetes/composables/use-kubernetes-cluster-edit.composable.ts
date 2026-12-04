@@ -1,21 +1,23 @@
 import { useXoKubernetesClusterEditJob } from '@/modules/kubernetes/jobs/xo-kubernetes-cluster-edit.job.ts'
 import type { KubernetesClusterEditPayload } from '@/modules/kubernetes/jobs/xo-kubernetes-cluster-edit.job.ts'
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
-import { isClusterEditable } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { reactiveComputed } from '@vueuse/core'
-import { computed, type MaybeRefOrGetter, ref } from 'vue'
+import { type MaybeRefOrGetter, ref } from 'vue'
 
 export function useKubernetesClusterEdit(rawCluster: MaybeRefOrGetter<XoKubernetesCluster>) {
   const cluster = toComputed(rawCluster)
 
   const payload = ref<KubernetesClusterEditPayload>()
 
-  const { run, canRun, isRunning: isEditingCluster } = useXoKubernetesClusterEditJob(cluster, payload)
-
-  const canEditCluster = computed(() => canRun.value && isClusterEditable(cluster.value))
+  const {
+    run,
+    canRun: canEditCluster,
+    isRunning: isEditingCluster,
+    errorMessage: editClusterErrorMessage,
+  } = useXoKubernetesClusterEditJob(cluster, payload)
 
   const { open } = useOverlay({
     component: () => import('@/modules/kubernetes/components/drawer/CreateClusterDrawer.vue'),
@@ -43,5 +45,5 @@ export function useKubernetesClusterEdit(rawCluster: MaybeRefOrGetter<XoKubernet
     return open({ props })
   }
 
-  return { editCluster, canEditCluster, isEditingCluster }
+  return { editCluster, canEditCluster, isEditingCluster, editClusterErrorMessage }
 }

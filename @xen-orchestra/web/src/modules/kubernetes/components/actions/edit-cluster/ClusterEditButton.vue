@@ -1,5 +1,6 @@
 <template>
   <VtsActionButton
+    :hint="editClusterErrorMessage"
     variant="tertiary"
     accent="brand"
     icon="action:edit"
@@ -23,5 +24,7 @@ const { cluster } = defineProps<{
 
 const { t } = useI18n()
 
-const { editCluster, canEditCluster, isEditingCluster } = useKubernetesClusterEdit(() => cluster)
+const { editCluster, canEditCluster, isEditingCluster, editClusterErrorMessage } = useKubernetesClusterEdit(
+  () => cluster
+)
 </script>

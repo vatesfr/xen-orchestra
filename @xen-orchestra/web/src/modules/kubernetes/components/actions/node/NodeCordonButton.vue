@@ -1,6 +1,7 @@
 <template>
   <MenuItem
     v-if="!node.is_cordon"
+    v-tooltip="!canCordonNode && cordonNodeErrorMessage"
     icon="fa:pause"
     accent="neutral"
     :disabled="!canCordonNode"
@@ -15,6 +16,7 @@
 import { useKubernetesNodeCordon } from '@/modules/kubernetes/composables/use-kubernetes-node-cordon.composable.ts'
 import type { XoKubernetesNode } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
 import MenuItem from '@core/components/menu/MenuItem.vue'
+import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { useI18n } from 'vue-i18n'
 
 const { node } = defineProps<{
@@ -23,5 +25,5 @@ const { node } = defineProps<{
 
 const { t } = useI18n()
 
-const { cordonNode, canCordonNode, isCordoningNode } = useKubernetesNodeCordon(() => node)
+const { cordonNode, canCordonNode, isCordoningNode, cordonNodeErrorMessage } = useKubernetesNodeCordon(() => node)
 </script>

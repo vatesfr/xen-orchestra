@@ -1,5 +1,6 @@
 import { xoKubernetesClusterArg } from '@/modules/kubernetes/jobs/xo-kubernetes-cluster-args.ts'
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
+import { isClusterReconciliationToggleable } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
@@ -22,6 +23,10 @@ export const useXoKubernetesClusterReconciliationResumeJob = defineJob(
 
         if (isRunning) {
           throw new JobRunningError(t('job:cluster-resume-reconciliation:in-progress'))
+        }
+
+        if (!isClusterReconciliationToggleable(cluster)) {
+          throw new JobError(t('cluster-being-deleted'))
         }
 
         if (!cluster.is_reconciliation_paused) {

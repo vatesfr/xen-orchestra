@@ -7,7 +7,12 @@ import type { MaybeRefOrGetter } from 'vue'
 export function useKubernetesNodeDrain(rawNode: MaybeRefOrGetter<XoKubernetesNode>) {
   const node = toComputed(rawNode)
 
-  const { run, canRun: canDrainNode, isRunning: isDrainingNode } = useXoKubernetesNodeDrainJob(node)
+  const {
+    run,
+    canRun: canDrainNode,
+    isRunning: isDrainingNode,
+    errorMessage: drainNodeErrorMessage,
+  } = useXoKubernetesNodeDrainJob(node)
 
   const { $context } = useXoKubernetesNodeCollection()
 
@@ -22,5 +27,5 @@ export function useKubernetesNodeDrain(rawNode: MaybeRefOrGetter<XoKubernetesNod
     }
   }
 
-  return { drainNode, canDrainNode, isDrainingNode }
+  return { drainNode, canDrainNode, isDrainingNode, drainNodeErrorMessage }
 }

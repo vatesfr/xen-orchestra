@@ -1,5 +1,6 @@
 <template>
   <MenuItem
+    v-tooltip="!canDeleteClusters && deleteClustersErrorMessage"
     icon="action:delete"
     accent="danger"
     :disabled="!canDeleteClusters"
@@ -14,6 +15,7 @@
 import { useKubernetesClusterDelete } from '@/modules/kubernetes/composables/use-kubernetes-cluster-delete.composable.ts'
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
 import MenuItem from '@core/components/menu/MenuItem.vue'
+import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { useI18n } from 'vue-i18n'
 
 const { cluster } = defineProps<{
@@ -22,5 +24,6 @@ const { cluster } = defineProps<{
 
 const { t } = useI18n()
 
-const { deleteClusters, canDeleteClusters, isDeletingClusters } = useKubernetesClusterDelete(() => [cluster])
+const { deleteClusters, canDeleteClusters, isDeletingClusters, deleteClustersErrorMessage } =
+  useKubernetesClusterDelete(() => [cluster])
 </script>

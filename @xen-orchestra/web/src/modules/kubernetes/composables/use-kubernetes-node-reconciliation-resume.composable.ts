@@ -10,6 +10,7 @@ export function useKubernetesNodeReconciliationResume(rawNode: MaybeRefOrGetter<
     run,
     canRun: canResumeReconciliation,
     isRunning: isResumingReconciliation,
+    errorMessage: resumeReconciliationErrorMessage,
   } = useXoKubernetesNodeReconciliationResumeJob(node)
 
   async function resumeReconciliation() {
@@ -20,5 +21,5 @@ export function useKubernetesNodeReconciliationResume(rawNode: MaybeRefOrGetter<
     }
   }
 
-  return { resumeReconciliation, canResumeReconciliation, isResumingReconciliation }
+  return { resumeReconciliation, canResumeReconciliation, isResumingReconciliation, resumeReconciliationErrorMessage }
 }

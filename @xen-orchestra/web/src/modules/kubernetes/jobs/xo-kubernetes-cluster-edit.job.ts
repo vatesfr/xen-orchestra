@@ -1,7 +1,11 @@
 import { xoKubernetesClusterArg } from '@/modules/kubernetes/jobs/xo-kubernetes-cluster-args.ts'
 import { editPayloadArg } from '@/modules/kubernetes/jobs/xo-kubernetes-cluster-edit-args.ts'
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
-import { getClusterUpdates } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
+import {
+  getClusterUpdates,
+  isClusterDeleting,
+  isClusterEditable,
+} from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
 import { fetchPut } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
@@ -51,6 +55,14 @@ export const useXoKubernetesClusterEditJob = defineJob(
 
         if (!cluster) {
           throw new JobError(t('job:cluster-edit:missing-cluster'))
+        }
+
+        if (isClusterDeleting(cluster)) {
+          throw new JobError(t('cluster-being-deleted'))
+        }
+
+        if (!isClusterEditable(cluster)) {
+          throw new JobError(t('cluster:bad-phase'))
         }
       },
     }

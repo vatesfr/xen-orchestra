@@ -74,4 +74,17 @@ describe('when the quick actions do not fit', () => {
     expect(upgradeEntry).toContain(t('action:upgrade'))
     expect(upgradeEntry).toContain(t('job:cluster-upgrade:not-upgradable'))
   })
+
+  it('says why a failed cluster cannot be edited', async () => {
+    collapsedCount.value = 1
+
+    const wrapper = mountActions(createKubernetesCluster({ phase: 'Failed' }))
+
+    await openMoreActions(wrapper)
+
+    const [editEntry] = findMenuEntries(wrapper)
+
+    expect(editEntry).toContain(t('action:edit-and-scale'))
+    expect(editEntry).toContain(t('cluster:bad-phase'))
+  })
 })

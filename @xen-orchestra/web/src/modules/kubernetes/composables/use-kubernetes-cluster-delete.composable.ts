@@ -1,12 +1,11 @@
 import { useXoKubernetesClusterDeleteJob } from '@/modules/kubernetes/jobs/xo-kubernetes-cluster-delete.job.ts'
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
-import { isClusterDeletable } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
 import { useDeleteModal } from '@core/composables/modals/use-delete-modal.ts'
 import { useRedirectAfterDelete } from '@core/composables/redirect-after-delete.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
-import { computed, type MaybeRefOrGetter } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
@@ -19,9 +18,12 @@ export function useKubernetesClusterDelete(rawClusters: MaybeRefOrGetter<XoKuber
 
   const selectedClusterId = useRouteQuery('id')
 
-  const { run, canRun, isRunning: isDeletingClusters } = useXoKubernetesClusterDeleteJob(clusters)
-
-  const canDeleteClusters = computed(() => canRun.value && clusters.value.every(cluster => isClusterDeletable(cluster)))
+  const {
+    run,
+    canRun: canDeleteClusters,
+    isRunning: isDeletingClusters,
+    errorMessage: deleteClustersErrorMessage,
+  } = useXoKubernetesClusterDeleteJob(clusters)
 
   const { redirectIfOnObjectPage } = useRedirectAfterDelete({
     isOnObjectPage: () => clusters.value.some(cluster => cluster.id === route.params.id),
@@ -66,5 +68,5 @@ export function useKubernetesClusterDelete(rawClusters: MaybeRefOrGetter<XoKuber
     })
   }
 
-  return { deleteClusters, canDeleteClusters, isDeletingClusters }
+  return { deleteClusters, canDeleteClusters, isDeletingClusters, deleteClustersErrorMessage }
 }
