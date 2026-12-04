@@ -74,6 +74,8 @@ export function isClusterUpgradable(cluster: XoKubernetesCluster): boolean {
   )
 }
 
+export type KubernetesClusterQuickAction = 'upgrade' | 'edit'
+
 function isScalingNodes(status: XoKubernetesNodesStatus): boolean {
   return status.replicas !== status.desired_replicas
 }

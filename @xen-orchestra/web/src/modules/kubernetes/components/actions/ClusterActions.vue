@@ -13,9 +13,10 @@ import ClusterEditButton from '@/modules/kubernetes/components/actions/edit-clus
 import ClusterReconciliationPauseButton from '@/modules/kubernetes/components/actions/reconciliation/ClusterReconciliationPauseButton.vue'
 import ClusterReconciliationResumeButton from '@/modules/kubernetes/components/actions/reconciliation/ClusterReconciliationResumeButton.vue'
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
+import type { KubernetesClusterQuickAction } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
 
 const { exclude = {} } = defineProps<{
   cluster: XoKubernetesCluster
-  exclude?: Partial<Record<'edit', boolean>>
+  exclude?: Partial<Record<KubernetesClusterQuickAction, boolean>>
 }>()
 </script>

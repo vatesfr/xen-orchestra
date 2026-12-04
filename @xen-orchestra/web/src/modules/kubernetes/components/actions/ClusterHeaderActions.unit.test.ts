@@ -1,0 +1,77 @@
+import ClusterHeaderActions from '@/modules/kubernetes/components/actions/ClusterHeaderActions.vue'
+import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
+import { createKubernetesCluster } from '@/test/create-kubernetes-cluster.ts'
+import { createGlobalTestConfig } from '@/test/global-test-config.ts'
+import { findHeadBarActionLabels, findMenuEntries, openMoreActions } from '@/test/head-bar-actions.ts'
+import { t } from '@/test/i18n.ts'
+import { collapseOnOverflowMock, mockCollapseOnOverflow } from '@/test/mock-collapse-on-overflow.ts'
+import { mount } from '@vue/test-utils'
+
+const { collapsedCount } = collapseOnOverflowMock
+
+mockCollapseOnOverflow()
+
+beforeEach(() => {
+  collapseOnOverflowMock.reset()
+})
+
+function mountActions(cluster: XoKubernetesCluster = createKubernetesCluster()) {
+  return mount(ClusterHeaderActions, { props: { cluster }, global: createGlobalTestConfig() })
+}
+
+describe('when every quick action fits', () => {
+  it('shows the upgrade and edit actions in the header', () => {
+    const wrapper = mountActions()
+
+    expect(findHeadBarActionLabels(wrapper)).toEqual([t('action:upgrade'), t('action:edit-and-scale')])
+  })
+
+  it('lists only the other actions in the more actions menu', async () => {
+    const wrapper = mountActions()
+
+    await openMoreActions(wrapper)
+
+    expect(findMenuEntries(wrapper)).toEqual([
+      t('action:pause-reconciliation'),
+      t('action:download-kubeconfig-admin-file'),
+      t('action:delete'),
+    ])
+  })
+})
+
+describe('when the quick actions do not fit', () => {
+  it('moves the edit action first in the more actions menu', async () => {
+    collapsedCount.value = 1
+
+    const wrapper = mountActions()
+
+    await openMoreActions(wrapper)
+
+    expect(findHeadBarActionLabels(wrapper)).toEqual([t('action:upgrade')])
+    expect(findMenuEntries(wrapper)[0]).toBe(t('action:edit-and-scale'))
+  })
+
+  it('moves the upgrade action before the edit action in the more actions menu', async () => {
+    collapsedCount.value = 2
+
+    const wrapper = mountActions()
+
+    await openMoreActions(wrapper)
+
+    expect(findHeadBarActionLabels(wrapper)).toEqual([])
+    expect(findMenuEntries(wrapper).slice(0, 2)).toEqual([t('action:upgrade'), t('action:edit-and-scale')])
+  })
+
+  it('says why a cluster whose reconciliation is paused cannot be upgraded', async () => {
+    collapsedCount.value = 2
+
+    const wrapper = mountActions(createKubernetesCluster({ is_reconciliation_paused: true }))
+
+    await openMoreActions(wrapper)
+
+    const [upgradeEntry] = findMenuEntries(wrapper)
+
+    expect(upgradeEntry).toContain(t('action:upgrade'))
+    expect(upgradeEntry).toContain(t('job:cluster-upgrade:not-upgradable'))
+  })
+})

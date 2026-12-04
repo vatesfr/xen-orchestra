@@ -16,6 +16,7 @@ export function useKubernetesClusterUpgrade(rawCluster: MaybeRefOrGetter<XoKuber
     run,
     canRun: canUpgradeCluster,
     isRunning: isUpgradingCluster,
+    errorMessage: upgradeClusterErrorMessage,
   } = useXoKubernetesClusterUpgradeJob(cluster, payload)
 
   const { open } = useOverlay({
@@ -44,5 +45,5 @@ export function useKubernetesClusterUpgrade(rawCluster: MaybeRefOrGetter<XoKuber
     return open({ props })
   }
 
-  return { upgradeCluster, canUpgradeCluster, isUpgradingCluster }
+  return { upgradeCluster, canUpgradeCluster, isUpgradingCluster, upgradeClusterErrorMessage }
 }

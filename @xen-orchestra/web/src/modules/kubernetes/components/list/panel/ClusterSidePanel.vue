@@ -2,9 +2,10 @@
   <VtsSidePanel :has-selection="!!cluster" @close="emit('close')">
     <template v-if="cluster" #actions>
       <ClusterUpgradeButton :cluster />
+      <ClusterEditButton :cluster />
     </template>
     <template v-if="cluster" #more-actions>
-      <ClusterActions :cluster />
+      <ClusterActions :cluster :exclude="{ edit: true }" />
     </template>
     <template v-if="cluster">
       <ClusterInfoCard :cluster />
@@ -18,6 +19,7 @@
 
 <script setup lang="ts">
 import ClusterActions from '@/modules/kubernetes/components/actions/ClusterActions.vue'
+import ClusterEditButton from '@/modules/kubernetes/components/actions/edit-cluster/ClusterEditButton.vue'
 import ClusterUpgradeButton from '@/modules/kubernetes/components/actions/upgrade-cluster/ClusterUpgradeButton.vue'
 import ClusterInfoCard from '@/modules/kubernetes/components/list/panel/card/cluster/ClusterInfoCard.vue'
 import ClusterNetworkingCard from '@/modules/kubernetes/components/list/panel/card/cluster/ClusterNetworkingCard.vue'
