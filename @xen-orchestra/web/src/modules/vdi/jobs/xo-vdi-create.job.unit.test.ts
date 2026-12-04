@@ -24,8 +24,8 @@ function vdiBody({ name_description, read_only }: { name_description?: string; r
     srId: EMPTY_VDI_PAYLOAD.srId,
     name_label: EMPTY_VDI_PAYLOAD.name_label,
     virtual_size: EMPTY_VDI_PAYLOAD.virtual_size,
-    name_description,
     other_config: {},
+    name_description,
     read_only,
   }
 }
