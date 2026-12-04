@@ -272,7 +272,7 @@ describe('HeadCells', () => {
 })
 
 describe('defaultSort', () => {
-  it('only accepts a column of sortBy, which an excluded column cannot be in', () => {
+  it('only accepts a column of sortBy', () => {
     const { result } = mountWithSetupResult(() => {
       const { HeadCells, sortItems } = useVmColumns({
         exclude: ['vcpus'],
@@ -281,7 +281,7 @@ describe('defaultSort', () => {
           description: r => r(vm.description),
         }),
         sortBy: { name: (vm: Vm) => vm.name },
-        // @ts-expect-error `vcpus` is excluded, so not sortable
+        // @ts-expect-error `vcpus` isn't in sortBy
         defaultSort: { columnId: 'vcpus', direction: 'asc' },
       })
 

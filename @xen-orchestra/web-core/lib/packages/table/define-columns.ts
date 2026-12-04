@@ -23,7 +23,7 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
     THeadItem,
     TBodyItem,
     TExcludedId extends keyof TColumns = never,
-    TSortableId extends Extract<Exclude<keyof TColumns, TExcludedId>, string> = never,
+    TSortableId extends Extract<keyof TColumns, string> = never,
   >(
     config: {
       exclude?: TExcludedId[]
