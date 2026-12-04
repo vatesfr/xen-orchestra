@@ -18,6 +18,7 @@
           :upgrade
           :upgrade-snapshots
         />
+        <ApplianceHealthCheckCard />
       </div>
       <div class="column">
         <ApplianceUpdateSettingsCard :channel="channelLabel" />
@@ -29,6 +30,7 @@
 
 <script lang="ts" setup>
 import ApplianceHeader from '@/modules/admin/components/ApplianceHeader.vue'
+import ApplianceHealthCheckCard from '@/modules/appliance/components/health-check/ApplianceHealthCheckCard.vue'
 import AppliancePackagesCard from '@/modules/appliance/components/packages/AppliancePackagesCard.vue'
 import ApplianceUpdateSettingsCard from '@/modules/appliance/components/settings/ApplianceUpdateSettingsCard.vue'
 import ApplianceVersionCard from '@/modules/appliance/components/version/ApplianceVersionCard.vue'
