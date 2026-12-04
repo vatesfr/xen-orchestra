@@ -38,13 +38,14 @@ function mountTable(backupArchives: FrontXoPoolBackupArchive[]) {
   })
 }
 
-it('shows the date, pool, BR and tags columns, without the job', () => {
+it('shows the date, pool and BR columns, without the job and tags', () => {
   const headers = mountTable([createPoolBackupArchive()])
     .findAll('thead th')
     .map(header => header.text())
 
-  expect(headers).toEqual(expect.arrayContaining([t('date'), t('pool'), t('br'), t('tags')]))
+  expect(headers).toEqual(expect.arrayContaining([t('date'), t('pool'), t('br')]))
   expect(headers).not.toContain(t('job'))
+  expect(headers).not.toContain(t('tags'))
 })
 
 describe('pool', () => {

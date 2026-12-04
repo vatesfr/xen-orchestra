@@ -56,12 +56,6 @@
           <VtsCopyButton :value="t('backup:pool-metadata')" />
         </template>
       </VtsCardRowKeyValue>
-      <VtsCardRowKeyValue>
-        <template #key>{{ t('tags') }}</template>
-      </VtsCardRowKeyValue>
-      <VtsCardRowKeyValue>
-        <template #key>{{ t('immutable') }}</template>
-      </VtsCardRowKeyValue>
     </VtsCardRowList>
   </UiPanelCard>
 </template>

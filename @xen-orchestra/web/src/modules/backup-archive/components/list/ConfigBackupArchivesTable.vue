@@ -117,7 +117,6 @@ const { HeadCells, BodyCells } = useConfigBackupArchiveColumns({
               icon: getBackupRepositoryIcon(br.value, parsedBrUrl.value?.type),
             })
           : r({ label: backupArchive.backupRepository }),
-      tags: r => r([]),
       selectItem: r => r(() => (selectedBackupArchiveId.value = backupArchive.id)),
     }
   },
