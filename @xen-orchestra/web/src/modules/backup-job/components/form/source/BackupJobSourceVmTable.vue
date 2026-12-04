@@ -22,6 +22,7 @@
 <script lang="ts" setup>
 import { useBackupJobIdSelection } from '@/modules/backup-job/composables/use-backup-job-id-selection.composable.ts'
 import { formatErrorMessage } from '@/modules/backup-job/utils/backup-job-error-message.util.ts'
+import { useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import type { VmFilterableData } from '@/modules/vm/composables/use-vm-enhanced-data.composable.ts'
 import { useVmLastBackupDates } from '@/modules/vm/composables/use-vm-last-backup-dates.composable.ts'
 import { useVmQueryBuilder } from '@/modules/vm/composables/use-vm-query-builder.composable.ts'
@@ -68,6 +69,8 @@ const { isSelected, toggleSelection, pageSelectionModel, selectionBindings } = u
 
 const { getVmLastBackupDate, areBackupLogsReady } = useVmLastBackupDates()
 
+const { getPoolById } = useXoPoolCollection()
+
 const state = useTableState({
   busy: () => busy,
   empty: () =>
@@ -84,6 +87,8 @@ const { HeadCells, BodyCells } = useVmColumns({
   body: (vm: VmFilterableData) => ({
     checkbox: r => r({ selected: isSelected(vm.id), onToggle: () => toggleSelection(vm.id) }),
     vm: r => r({ label: vm.name_label, to: `/vm/${vm.id}/dashboard`, icon: getDisplayData(vm).vmIcon }),
+    pool: r =>
+      r({ label: getPoolById(vm.$pool)?.name_label ?? vm.$pool, to: `/pool/${vm.$pool}/dashboard`, icon: 'object:pool' }),
     tags: r => r(vm.tags),
     lastBackupDate: r => (areBackupLogsReady.value ? r(getVmLastBackupDate(vm.id)) : renderLoadingCell()),
   }),

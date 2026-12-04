@@ -13,6 +13,7 @@ export const useVmColumns = defineColumns(() => {
   return {
     checkbox: useCheckboxColumn(),
     vm: useLinkColumn({ headerLabel: () => t('vm'), flexible: true }),
+    pool: useLinkColumn({ headerLabel: () => t('pool') }),
     ipAddresses: useAddressColumn({ headerLabel: () => t('ip-addresses') }),
     vcpus: useNumberColumn({ headerLabel: () => t('vcpus') }),
     ram: useNumberColumn({ headerLabel: () => t('ram') }),
