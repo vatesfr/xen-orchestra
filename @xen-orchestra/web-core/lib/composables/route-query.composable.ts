@@ -5,7 +5,16 @@ import { handleToggle } from '@core/composables/route-query/actions/handle-toggl
 import type { Actions, Options, RouteQuery, Transformers } from '@core/composables/route-query/types.ts'
 import { extendRef } from '@vueuse/core'
 import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { type LocationQueryValue, useRoute, useRouter } from 'vue-router'
+
+// A repeated param (`?name=a&name=b`) is parsed by vue-router as an array, keep its first value
+function toSingleQuery(value: LocationQueryValue | LocationQueryValue[] | undefined) {
+  if (Array.isArray(value)) {
+    return value.find(item => item !== null) ?? undefined
+  }
+
+  return value ?? undefined
+}
 
 export function useRouteQuery<TData extends string>(name: string): RouteQuery<TData>
 export function useRouteQuery<TData extends string>(name: string, options: Options): RouteQuery<TData>
@@ -22,7 +31,7 @@ export function useRouteQuery<TData>(name: string, options: Partial<Options & Tr
 
   const source = computed<TData>({
     get() {
-      return toData((route.query[name] as string | undefined) ?? defaultQuery)
+      return toData(toSingleQuery(route.query[name]) ?? defaultQuery)
     },
     set(newData) {
       const query = toQuery(newData)
