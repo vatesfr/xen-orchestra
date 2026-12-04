@@ -1843,6 +1843,8 @@
   "resources-overview": "Vue d'ensemble des ressources",
   "rest-api": "API REST",
   "restored": "Restauré",
+  "restricted-host": "Hôte(s) restreint(s)",
+  "restricted-pool": "Pool(s) restreint(s)",
   "resulting-expression": "Expression résultante",
   "resume": "Reprise",
   "resume-vm": "Reprenez-la pour accéder à sa console et à ses paramètres de configuration.",

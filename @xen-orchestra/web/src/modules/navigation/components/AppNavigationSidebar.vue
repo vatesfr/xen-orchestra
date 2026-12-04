@@ -42,7 +42,7 @@
 
 <script lang="ts" setup>
 import AdministrationMenu from '@/modules/admin/components/AdministrationMenu.vue'
-import { useXoSiteTree } from '@/modules/site/composables/xo-site-tree.composable.ts'
+import { useNavigationTree } from '@/modules/navigation/composables/use-navigation-tree.composable.ts'
 import SiteTreeList from '@/modules/treeview/components/SiteTreeList.vue'
 import type { SidebarSide } from '@core/packages/sidebar'
 import VtsLayoutSidebar from '@core/components/layout/VtsLayoutSidebar.vue'
@@ -82,7 +82,7 @@ const siteTreeList = useTemplateRef('siteTreeList')
 
 const isTreeFrozen = useTreeFreeze(siteTreeList)
 
-const { treeItems, treeItemIndexById, isReady, filter, isSearching, expandToNode } = useXoSiteTree({
+const { treeItems, treeItemIndexById, isReady, filter, isSearching, expandToNode } = useNavigationTree({
   frozen: isTreeFrozen,
 })
 
