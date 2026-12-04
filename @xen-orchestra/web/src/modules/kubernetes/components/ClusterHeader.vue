@@ -14,21 +14,10 @@
     </template>
     <template #actions>
       <ClusterUpgradeButton :cluster />
-      <MenuList placement="bottom-end">
-        <template #trigger="{ open }">
-          <UiButtonIcon
-            v-tooltip="{
-              placement: 'left',
-              content: t('more-actions'),
-            }"
-            icon="action:more-actions"
-            accent="brand"
-            size="medium"
-            @click="open($event)"
-          />
-        </template>
-        <ClusterActions :cluster />
-      </MenuList>
+      <ClusterEditButton :cluster />
+      <VtsActionsMenu :label="t('more-actions')" size="medium">
+        <ClusterActions :cluster :exclude="{ edit: true }" />
+      </VtsActionsMenu>
     </template>
   </UiHeadBar>
   <TabList>
@@ -64,14 +53,14 @@
 
 <script setup lang="ts">
 import ClusterActions from '@/modules/kubernetes/components/actions/ClusterActions.vue'
+import ClusterEditButton from '@/modules/kubernetes/components/actions/edit-cluster/ClusterEditButton.vue'
 import ClusterUpgradeButton from '@/modules/kubernetes/components/actions/upgrade-cluster/ClusterUpgradeButton.vue'
 import { useXoKubernetesClusterUtils } from '@/modules/kubernetes/composables/xo-kubernetes-cluster-utils.composable.ts'
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
 import { getKubernetesClusterIcon } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
-import MenuList from '@core/components/menu/MenuList.vue'
+import VtsActionsMenu from '@core/components/menu/VtsActionsMenu.vue'
 import TabList from '@core/components/tab-list/TabList.vue'
-import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import UiHeadBar from '@core/components/ui/head-bar/UiHeadBar.vue'
 import UiLoader from '@core/components/ui/loader/UiLoader.vue'
 import UiTabItem from '@core/components/ui/tab-item/UiTabItem.vue'

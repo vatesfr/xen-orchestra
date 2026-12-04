@@ -1,5 +1,5 @@
 <template>
-  <ClusterEditButton :cluster />
+  <ClusterEditButton v-if="!exclude.edit" :cluster />
   <ClusterReconciliationPauseButton :cluster />
   <ClusterReconciliationResumeButton :cluster />
   <ClusterKubeconfigDownloadButton :cluster />
@@ -14,7 +14,8 @@ import ClusterReconciliationPauseButton from '@/modules/kubernetes/components/ac
 import ClusterReconciliationResumeButton from '@/modules/kubernetes/components/actions/reconciliation/ClusterReconciliationResumeButton.vue'
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
 
-defineProps<{
+const { exclude = {} } = defineProps<{
   cluster: XoKubernetesCluster
+  exclude?: Partial<Record<'edit', boolean>>
 }>()
 </script>

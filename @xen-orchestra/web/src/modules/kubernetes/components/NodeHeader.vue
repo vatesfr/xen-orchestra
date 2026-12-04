@@ -20,21 +20,9 @@
       />
     </template>
     <template #actions>
-      <MenuList placement="bottom-end">
-        <template #trigger="{ open }">
-          <UiButtonIcon
-            v-tooltip="{
-              placement: 'left',
-              content: t('more-actions'),
-            }"
-            icon="action:more-actions"
-            accent="brand"
-            size="medium"
-            @click="open($event)"
-          />
-        </template>
+      <VtsActionsMenu :label="t('more-actions')" size="medium">
         <NodeActions :node />
-      </MenuList>
+      </VtsActionsMenu>
     </template>
   </UiHeadBar>
   <TabList>
@@ -65,9 +53,8 @@ import { useXoKubernetesNodeCluster } from '@/modules/kubernetes/composables/xo-
 import type { XoKubernetesNode } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
 import { getKubernetesNodeIcon, isControlPlaneNode } from '@/modules/kubernetes/utils/kubernetes-node.util.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
-import MenuList from '@core/components/menu/MenuList.vue'
+import VtsActionsMenu from '@core/components/menu/VtsActionsMenu.vue'
 import TabList from '@core/components/tab-list/TabList.vue'
-import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import UiHeadBar from '@core/components/ui/head-bar/UiHeadBar.vue'
 import UiLoader from '@core/components/ui/loader/UiLoader.vue'
 import UiTabItem from '@core/components/ui/tab-item/UiTabItem.vue'

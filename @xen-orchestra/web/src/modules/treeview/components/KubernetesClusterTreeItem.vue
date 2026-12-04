@@ -13,22 +13,9 @@
             content: currentOperation,
           }"
         />
-        <MenuList placement="bottom-start">
-          <template #trigger="{ open, isOpen }">
-            <UiButtonIcon
-              v-tooltip="{
-                placement: 'top',
-                content: t('quick-actions'),
-              }"
-              icon="action:more-actions"
-              accent="brand"
-              size="small"
-              :selected="isOpen"
-              @click="open($event)"
-            />
-          </template>
+        <VtsActionsMenu placement="bottom-start">
           <ClusterActions :cluster="branch.data" />
-        </MenuList>
+        </VtsActionsMenu>
       </template>
     </UiTreeItemLabel>
   </VtsTreeItem>
@@ -41,9 +28,8 @@ import { getKubernetesClusterIcon } from '@/modules/kubernetes/utils/kubernetes-
 import { getKubernetesClusterRoute } from '@/modules/kubernetes/utils/kubernetes-routes.util.ts'
 import type { KubernetesClusterBranch } from '@/modules/treeview/types/tree.type.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
-import MenuList from '@core/components/menu/MenuList.vue'
+import VtsActionsMenu from '@core/components/menu/VtsActionsMenu.vue'
 import VtsTreeItem from '@core/components/tree/VtsTreeItem.vue'
-import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import UiLoader from '@core/components/ui/loader/UiLoader.vue'
 import UiTreeItemLabel from '@core/components/ui/tree-item-label/UiTreeItemLabel.vue'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
