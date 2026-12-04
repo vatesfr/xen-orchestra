@@ -611,7 +611,6 @@
   "job:vm-copy:in-progress": "Copia in corso…",
   "job:vm-copy:missing-vm": "Nessuna VM da copiare",
   "job:vm-create:incomplete-install-mode": "La modalità di installazione è incompleta",
-  "job:vm-delete:bad-power-state": "La VM deve essere spenta",
   "job:vm-delete:blocked-operation": "La cancellazione della VM è bloccata",
   "job:vm-delete:missing-vm": "Nessuna VM da eliminare",
   "job:vm-export:in-progress": "Esportazione in corso…",

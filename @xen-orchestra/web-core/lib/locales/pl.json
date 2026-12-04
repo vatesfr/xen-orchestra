@@ -611,7 +611,6 @@
   "job:vm-copy:in-progress": "Kopiowanie w toku…",
   "job:vm-copy:missing-vm": "Brak VM do skopiowania",
   "job:vm-create:incomplete-install-mode": "Tryb instalacji jest niekompletny",
-  "job:vm-delete:bad-power-state": "VM musi być zatrzymana",
   "job:vm-delete:blocked-operation": "Usuwanie VM jest zablokowane",
   "job:vm-delete:missing-vm": "Brak VM do usunięcia",
   "job:vm-export:in-progress": "Eksport w toku…",

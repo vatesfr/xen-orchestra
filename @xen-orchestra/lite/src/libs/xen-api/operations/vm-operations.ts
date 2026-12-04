@@ -1,4 +1,4 @@
-import { type VM_COMPRESSION_TYPE, VM_POWER_STATE } from '@/libs/xen-api/xen-api.enums.ts'
+import { type VM_COMPRESSION_TYPE, VM_OPERATION, VM_POWER_STATE } from '@/libs/xen-api/xen-api.enums.ts'
 import type XenApi from '@/libs/xen-api/xen-api.ts'
 import type { XenApiHost, XenApiSr, XenApiVbd, XenApiVdi, XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
 import type { MaybeArray } from '@core/types/utility.type.ts'
@@ -58,7 +58,14 @@ export function createVmOperations(xenApi: XenApi) {
    * @see https://github.com/vatesfr/xen-orchestra/blob/master/@xen-orchestra/xapi/vm.mjs
    */
   async function destroyVm(vmRef: VmRef, deleteDisks: boolean): Promise<void> {
-    const vm = await xenApi.call<Pick<XenApiVm, 'power_state' | 'snapshots' | 'VBDs'>>('VM.get_record', [vmRef])
+    const vm = await xenApi.call<Pick<XenApiVm, 'blocked_operations' | 'power_state' | 'snapshots' | 'VBDs'>>(
+      'VM.get_record',
+      [vmRef]
+    )
+
+    if (vm.blocked_operations[VM_OPERATION.DESTROY] !== undefined) {
+      throw new Error('VM deletion is blocked')
+    }
 
     if (vm.power_state !== VM_POWER_STATE.HALTED) {
       await xenApi.call('VM.hard_shutdown', [vmRef])

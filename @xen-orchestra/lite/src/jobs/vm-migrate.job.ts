@@ -1,8 +1,6 @@
 import { vmsArg } from '@/jobs/args.ts'
-import { isVmOperationPending } from '@/libs/vm.ts'
-import { VM_POWER_STATE } from '@/libs/xen-api/xen-api.enums.ts'
 import { hostArg } from '@/modules/host/jobs/host-args.ts'
-import { isVmMigratable, isVmMigrationBlocked, MIGRATION_OPERATIONS } from '@/modules/vm/utils/vm.util.ts'
+import { getVmMigrationBlocker } from '@/modules/vm/utils/vm.util.ts'
 import { useXenApiStore } from '@/stores/xen-api.store.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
@@ -27,19 +25,21 @@ export const useVmMigrateJob = defineJob('vm.migrate', [vmsArg, hostArg], () => 
         throw new JobError(t('job:vm-migrate:missing-vm'))
       }
 
-      if (isRunning || vms.some(vm => isVmOperationPending(vm, MIGRATION_OPERATIONS))) {
+      const blockers = new Set(vms.map(vm => getVmMigrationBlocker(vm)))
+
+      if (isRunning || blockers.has('in-progress')) {
         throw new JobRunningError(t('job:vm-migrate:in-progress'))
       }
 
-      if (vms.some(vm => isVmMigrationBlocked(vm))) {
+      if (blockers.has('blocked-operation')) {
         throw new JobError(t('job:vm-migrate:blocked-operation'))
       }
 
-      if (!vms.every(vm => vm.power_state === VM_POWER_STATE.RUNNING)) {
+      if (blockers.has('bad-power-state')) {
         throw new JobError(t('job:vm-migrate:bad-power-state'))
       }
 
-      if (!vms.every(vm => isVmMigratable(vm))) {
+      if (blockers.has('not-allowed')) {
         throw new JobError(t('job:vm-migrate:not-allowed'))
       }
     },

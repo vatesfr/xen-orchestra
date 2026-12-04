@@ -399,7 +399,6 @@
   "job:vm-copy:in-progress": "Kopiervorgang läuft…",
   "job:vm-copy:missing-vm": "Keine VM zu kopieren",
   "job:vm-create:incomplete-install-mode": "Installationsmodus ist unvollständig",
-  "job:vm-delete:bad-power-state": "Die VM muss gestoppt werden",
   "job:vm-delete:blocked-operation": "VM Löschung ist gesperrt",
   "job:vm-delete:missing-vm": "Keine VM zu löschen",
   "job:vm-export:in-progress": "Export läuft…",

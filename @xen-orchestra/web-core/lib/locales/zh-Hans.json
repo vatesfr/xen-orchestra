@@ -566,7 +566,6 @@
   "job:vm-copy:in-progress": "复制中…",
   "job:vm-copy:missing-vm": "无虚拟机可复制",
   "job:vm-create:incomplete-install-mode": "安装模式配置不完整",
-  "job:vm-delete:bad-power-state": "虚拟机必须关机",
   "job:vm-delete:blocked-operation": "禁止删除虚拟机",
   "job:vm-delete:missing-vm": "无虚拟机可删除",
   "job:vm-export:in-progress": "导出中…",

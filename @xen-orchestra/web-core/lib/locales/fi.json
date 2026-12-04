@@ -611,7 +611,6 @@
   "job:vm-copy:in-progress": "Kopiointi käynnissä…",
   "job:vm-copy:missing-vm": "Ei kopioitavia VM:iä",
   "job:vm-create:incomplete-install-mode": "Asennustila on puutteellinen",
-  "job:vm-delete:bad-power-state": "VM:n on oltava pysäytetty",
   "job:vm-delete:blocked-operation": "VM:n poisto on estetty",
   "job:vm-delete:missing-vm": "Ei poistettavia VM:iä",
   "job:vm-export:in-progress": "Vienti käynnissä…",

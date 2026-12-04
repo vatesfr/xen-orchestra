@@ -42,5 +42,5 @@ const areToolsDetected = computed(() => areVmToolsDetected(getGuestMetrics(vm.gu
 
 const quickActions = computed(() => getVmQuickActions(vm, areToolsDetected.value))
 
-const { actions: powerStateActions } = useVmPowerStateActions(vmRefs)
+const { actions: powerStateActions } = useVmPowerStateActions(() => [vm])
 </script>

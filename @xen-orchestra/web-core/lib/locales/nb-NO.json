@@ -611,7 +611,6 @@
   "job:vm-copy:in-progress": "Kopiering pågår…",
   "job:vm-copy:missing-vm": "Ingen VM-er å kopiere",
   "job:vm-create:incomplete-install-mode": "Installasjonsmodus er ufullstendig",
-  "job:vm-delete:bad-power-state": "VM-en må være stanset",
   "job:vm-delete:blocked-operation": "Sletting av VM er blokkert",
   "job:vm-delete:missing-vm": "Ingen VM-er å slette",
   "job:vm-export:in-progress": "Eksport pågår…",

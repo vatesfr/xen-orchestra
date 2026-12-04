@@ -1,4 +1,4 @@
-import { areSomeVmOperationAllowed } from '@/libs/vm.ts'
+import { areSomeVmOperationAllowed, isVmOperationPending } from '@/libs/vm.ts'
 import { VM_OPERATION, VM_POWER_STATE } from '@/libs/xen-api/xen-api.enums.ts'
 import type {
   XenApiVbd,
@@ -54,12 +54,34 @@ export function areVmToolsDetected(guestMetrics: XenApiVmGuestMetrics | undefine
   return managementAgentDetected && pvDriversDetected
 }
 
-export function isVmMigratable(vm: XenApiVm) {
-  return areSomeVmOperationAllowed(vm, VM_OPERATION.POOL_MIGRATE)
-}
-
 export function isVmMigrationBlocked(vm: XenApiVm) {
   return MIGRATION_OPERATIONS.some(operation => vm.blocked_operations[operation] !== undefined)
+}
+
+export type VmMigrationBlocker = 'in-progress' | 'blocked-operation' | 'bad-power-state' | 'not-allowed'
+
+export function getVmMigrationBlocker(vm: XenApiVm): VmMigrationBlocker | undefined {
+  if (isVmOperationPending(vm, MIGRATION_OPERATIONS)) {
+    return 'in-progress'
+  }
+
+  if (isVmMigrationBlocked(vm)) {
+    return 'blocked-operation'
+  }
+
+  if (vm.power_state !== VM_POWER_STATE.RUNNING) {
+    return 'bad-power-state'
+  }
+
+  if (!areSomeVmOperationAllowed(vm, VM_OPERATION.POOL_MIGRATE)) {
+    return 'not-allowed'
+  }
+
+  return undefined
+}
+
+export function isVmMigratable(vm: XenApiVm) {
+  return getVmMigrationBlocker(vm) === undefined
 }
 
 export function isVmDeletionBlocked(vm: XenApiVm) {
@@ -129,8 +151,16 @@ const POWER_STATES_BY_VM_POWER_STATE_ACTION: Record<VmPowerStateAction, VM_POWER
   'force-shutdown': [VM_POWER_STATE.RUNNING, VM_POWER_STATE.SUSPENDED, VM_POWER_STATE.PAUSED],
 }
 
+export function isVmAllowingPowerStateAction(vm: XenApiVm, action: VmPowerStateAction) {
+  return POWER_STATES_BY_VM_POWER_STATE_ACTION[action].includes(vm.power_state)
+}
+
+export function areAllVmsAllowingPowerStateAction(vms: XenApiVm[], action: VmPowerStateAction) {
+  return vms.every(vm => isVmAllowingPowerStateAction(vm, action))
+}
+
 export function getVmsAllowingPowerStateAction(vms: XenApiVm[], action: VmPowerStateAction) {
-  return vms.filter(vm => POWER_STATES_BY_VM_POWER_STATE_ACTION[action].includes(vm.power_state))
+  return vms.filter(vm => isVmAllowingPowerStateAction(vm, action))
 }
 
 type VmPowerStateQuickAction = Exclude<VmPowerStateAction, 'pause' | 'suspend'>

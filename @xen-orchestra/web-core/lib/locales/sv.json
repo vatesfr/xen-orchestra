@@ -554,7 +554,6 @@
   "job:vm-copy:in-progress": "Kopiering pågår…",
   "job:vm-copy:missing-vm": "Ingen VM att kopiera",
   "job:vm-create:incomplete-install-mode": "Installationsläget är inkomplett",
-  "job:vm-delete:bad-power-state": "VMen måste vara stoppad",
   "job:vm-delete:blocked-operation": "VM-radering är blockerad",
   "job:vm-delete:missing-vm": "Ingen VM att radera",
   "job:vm-export:in-progress": "Export pågår…",

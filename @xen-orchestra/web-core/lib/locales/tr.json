@@ -564,7 +564,6 @@
   "job:vm-copy:in-progress": "Kopyalama devam ediyor…",
   "job:vm-copy:missing-vm": "Kopyalanacak VM yok",
   "job:vm-create:incomplete-install-mode": "Kurulum kipi tamamlanmamış",
-  "job:vm-delete:bad-power-state": "VM durdurulmuş olmalı",
   "job:vm-delete:blocked-operation": "VM silme işlemi engellendi",
   "job:vm-delete:missing-vm": "Silinecek VM yok",
   "job:vm-export:in-progress": "Dışa aktarma devam ediyor…",

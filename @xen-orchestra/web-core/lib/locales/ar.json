@@ -611,7 +611,6 @@
   "job:vm-copy:in-progress": "النسخ قيد التنفيذ…",
   "job:vm-copy:missing-vm": "لا توجد VM لنسخها",
   "job:vm-create:incomplete-install-mode": "وضع التثبيت غير مكتمل",
-  "job:vm-delete:bad-power-state": "يجب أن يكون VM متوقفًا",
   "job:vm-delete:blocked-operation": "حذف VM محظور",
   "job:vm-delete:missing-vm": "لا توجد VM لحذفها",
   "job:vm-export:in-progress": "التصدير قيد التنفيذ…",

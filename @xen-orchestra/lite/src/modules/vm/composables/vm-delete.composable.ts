@@ -45,7 +45,7 @@ export function useVmDelete(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
   const { open: openTypeToConfirmModal } = useTypeToConfirmModal()
 
   const { open: openPartialDeletionDrawer } = useOverlay({
-    component: () => import('@/modules/vm/components/drawer/VmPartialDeletionDrawer.vue'),
+    component: () => import('@/modules/vm/components/drawer/VmPartialActionDrawer.vue'),
     events: {
       onConfirm: deleteSelectedVms,
       onCancel: true,
@@ -57,16 +57,25 @@ export function useVmDelete(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
       return openBlockedModal({ props: { blockedOperation: 'destroy' } })
     }
 
+    const count = deletableVms.value.length
+
     if (protectedVms.value.length > 0) {
       return openPartialDeletionDrawer({
         props: {
-          deletableVms: deletableVms.value,
-          protectedVms: protectedVms.value,
+          title: t('partial-deletion'),
+          summary: [
+            t('n-vms-protected-against-deletion', { n: protectedVms.value.length }),
+            t('only-n-of-total-vms-will-be-deleted', { n: count, total: vms.value.length }),
+          ],
+          info: t('protected-vms-delete-info', { n: protectedVms.value.length }),
+          actionableVms: deletableVms.value,
+          blockedVms: protectedVms.value,
+          actionableLabel: t('deletable-vms'),
+          blockedLabel: t('protected-vms'),
+          confirmLabel: t('action:delete-n-vms', { n: count }),
         },
       })
     }
-
-    const count = deletableVms.value.length
 
     if (count === 1) {
       return openDeleteModal({

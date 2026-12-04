@@ -611,7 +611,6 @@
   "job:vm-copy:in-progress": "コピー中…",
   "job:vm-copy:missing-vm": "コピーする VM がありません",
   "job:vm-create:incomplete-install-mode": "インストールモードが不完全です",
-  "job:vm-delete:bad-power-state": "VM は停止している必要があります",
   "job:vm-delete:blocked-operation": "VM の削除はブロックされています",
   "job:vm-delete:missing-vm": "削除する VM がありません",
   "job:vm-export:in-progress": "エクスポート中…",

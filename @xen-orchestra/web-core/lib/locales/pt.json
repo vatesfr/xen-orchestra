@@ -410,7 +410,6 @@
   "job:vm-copy:in-progress": "Cópia em curso…",
   "job:vm-copy:missing-vm": "Não há máquinas virtuais para copiar",
   "job:vm-create:incomplete-install-mode": "O modo de instalação está incompleto",
-  "job:vm-delete:bad-power-state": "A VM deve ser desligada",
   "job:vm-delete:blocked-operation": "A eliminação da VM está bloqueada",
   "job:vm-delete:missing-vm": "Não há máquinas virtuais para eliminar",
   "job:vm-export:in-progress": "Exportação em curso…",

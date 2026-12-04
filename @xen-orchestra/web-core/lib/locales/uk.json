@@ -611,7 +611,6 @@
   "job:vm-copy:in-progress": "Копіювання триває…",
   "job:vm-copy:missing-vm": "Немає ВМ для копіювання",
   "job:vm-create:incomplete-install-mode": "Режим встановлення неповний",
-  "job:vm-delete:bad-power-state": "ВМ має бути зупинена",
   "job:vm-delete:blocked-operation": "Видалення ВМ заблоковано",
   "job:vm-delete:missing-vm": "Немає ВМ для видалення",
   "job:vm-export:in-progress": "Експорт триває…",

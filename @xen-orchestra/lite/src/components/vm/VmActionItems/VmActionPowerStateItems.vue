@@ -33,6 +33,7 @@ import type { VmPowerStateAction } from '@/modules/vm/utils/vm.util.ts'
 import { useHostMetricsStore } from '@/stores/xen-api/host-metrics.store.ts'
 import { useHostStore } from '@/stores/xen-api/host.store.ts'
 import { usePoolStore } from '@/stores/xen-api/pool.store.ts'
+import { useVmStore } from '@/stores/xen-api/vm.store.ts'
 import { useXenApiStore } from '@/stores/xen-api.store.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import MenuItem from '@core/components/menu/MenuItem.vue'
@@ -49,6 +50,7 @@ const { t } = useI18n()
 const { records: hosts } = useHostStore().subscribe()
 const { pool } = usePoolStore().subscribe()
 const { isHostRunning } = useHostMetricsStore().subscribe()
+const { getByOpaqueRefs } = useVmStore().subscribe()
 
 const xenApi = useXenApiStore().getXapi()
 
@@ -62,7 +64,7 @@ const MENU_ACTIONS: VmPowerStateAction[] = [
   'force-shutdown',
 ]
 
-const { actions, areVmsHalted, isStartingOnHost } = useVmPowerStateActions(() => vmRefs)
+const { actions, areVmsHalted, isStartingOnHost } = useVmPowerStateActions(() => getByOpaqueRefs(vmRefs))
 
 const menuActions = computed(() => MENU_ACTIONS.filter(action => !exclude[action]))
 

@@ -7,9 +7,9 @@ import { useVmCopyJob } from '@/jobs/vm-copy.job.ts'
 import { useVmSnapshotJob } from '@/jobs/vm-snapshot.job.ts'
 import type { XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
 import { useVmBulkExportActions } from '@/modules/vm/composables/vm-bulk-export-actions.composable.ts'
-import { useVmBulkPowerStateActions } from '@/modules/vm/composables/vm-bulk-power-state-actions.composable.ts'
 import { useVmDelete } from '@/modules/vm/composables/vm-delete.composable.ts'
 import { useVmMigrate } from '@/modules/vm/composables/vm-migrate.composable.ts'
+import { useVmPowerStateActions } from '@/modules/vm/composables/vm-power-state-actions.composable.ts'
 import VtsTableBulkActions, { type TableBulkAction } from '@core/components/table/VtsTableBulkActions.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -20,7 +20,7 @@ const { vms } = defineProps<{
 
 const { t } = useI18n()
 
-const { powerStateActions } = useVmBulkPowerStateActions(() => vms)
+const { actions: powerStateActions } = useVmPowerStateActions(() => vms)
 
 const { migrateVms, canMigrateVms, isMigratingVms } = useVmMigrate(() => vms)
 
@@ -52,7 +52,7 @@ const bulkActions = computed<TableBulkAction[]>(() => [
     icon: 'action:change-state',
     disabled: isSelectionEmpty.value,
     hint: getHint(),
-    children: powerStateActions.value,
+    children: Object.values(powerStateActions.value),
     pinned: true,
   },
   {

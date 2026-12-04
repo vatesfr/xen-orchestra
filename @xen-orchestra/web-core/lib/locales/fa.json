@@ -611,7 +611,6 @@
   "job:vm-copy:in-progress": "کپی در حال انجام است…",
   "job:vm-copy:missing-vm": "ماشین مجازی‌ای برای کپی وجود ندارد",
   "job:vm-create:incomplete-install-mode": "حالت نصب ناقص است",
-  "job:vm-delete:bad-power-state": "ماشین مجازی باید متوقف شود",
   "job:vm-delete:blocked-operation": "حذف ماشین مجازی مسدود شده است",
   "job:vm-delete:missing-vm": "ماشین مجازی‌ای برای حذف وجود ندارد",
   "job:vm-export:in-progress": "صدور در حال انجام است…",
