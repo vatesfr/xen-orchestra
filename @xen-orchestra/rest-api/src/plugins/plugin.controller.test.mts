@@ -22,6 +22,8 @@ function createController() {
     }
   const restApi = {
     getCurrentUser: () => ({ id: 'user-1', permission: 'admin' }),
+    buildPrivilegeResolver: async () => undefined,
+    buildResolver: async () => undefined,
     tasks: {
       create: (properties: unknown) => {
         tasks.push(properties)
