@@ -75,6 +75,22 @@ export function getBackupJobHealthCheckSrIds(backupJob: FrontAnyXoBackupJob): Xo
   return Array.from(srIds)
 }
 
+export function getBackupJobHealthCheckVmTags(backupJob: FrontAnyXoBackupJob): string[] {
+  if (backupJob.type === 'metadataBackup') {
+    return []
+  }
+
+  const tags = new Set<string>()
+
+  Object.entries(backupJob.settings).forEach(([scheduleId, settings]) => {
+    if (scheduleId !== '' && Array.isArray(settings?.healthCheckVmsWithTags)) {
+      settings.healthCheckVmsWithTags.forEach(tag => tags.add(tag))
+    }
+  })
+
+  return Array.from(tags)
+}
+
 export function hasBackupJobSnapshotRetention(backupJob: FrontXoVmBackupJob): boolean {
   return Object.values(backupJob.settings).some(
     settings => typeof settings?.snapshotRetention === 'number' && settings.snapshotRetention > 0

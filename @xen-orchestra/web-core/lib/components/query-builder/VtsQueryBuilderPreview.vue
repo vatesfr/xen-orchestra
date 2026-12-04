@@ -32,11 +32,13 @@
         <span v-else-if="items.length === 0" class="typo-body-regular">{{ t('query-preview:no-match') }}</span>
         <div v-else class="items">
           <span class="count typo-body-regular-small">{{ countLabel }}</span>
-          <UiCollapsibleList tag="div" :total-items="items.length">
-            <UiObjectLink v-for="item of items" :key="item.id" :route="item.route" :icon="item.icon">
-              {{ item.label }}
-            </UiObjectLink>
-          </UiCollapsibleList>
+          <slot name="items">
+            <UiCollapsibleList tag="div" :total-items="items.length">
+              <UiObjectLink v-for="item of items" :key="item.id" :route="item.route" :icon="item.icon">
+                {{ item.label }}
+              </UiObjectLink>
+            </UiCollapsibleList>
+          </slot>
         </div>
       </div>
     </UiCard>
@@ -70,6 +72,10 @@ const { filter, schema, items } = defineProps<{
   schema: QueryBuilderSchema
   items: QueryBuilderPreviewItem[]
   countLabel: string
+}>()
+
+defineSlots<{
+  items?(): any
 }>()
 
 const { t } = useI18n()

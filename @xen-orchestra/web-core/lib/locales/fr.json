@@ -612,6 +612,7 @@
   "health-check-info": "Après chaque backup, la VM est restaurée sur le SR choisi, démarrée pour vérifier qu’elle boote, puis supprimée.",
   "health-check-sr": "SR du @.lower:health-check",
   "health-check-sr-mandatory": "Le @:health-check-sr est obligatoire.",
+  "health-check-tags": "Tags du @.lower:health-check",
   "health-check-timeout-mandatory": "Le timeout est obligatoire.",
   "health-check-vm-tags": "Ne vérifier que les VMs portant ces tags",
   "health-check-vm-tags-info": "Sans tag, toutes les VMs du job sont vérifiées.",

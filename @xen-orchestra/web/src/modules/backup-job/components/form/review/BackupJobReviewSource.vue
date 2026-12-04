@@ -60,11 +60,16 @@
       :schema="vmSelectionSchema"
       :items="matchedSelectionItems"
       :count-label="t('n-vms', { n: matchedSelectionItems.length })"
-    />
+    >
+      <template #items>
+        <BackupJobFormScopePreviewList :items="matchedSelectionItems" />
+      </template>
+    </VtsQueryBuilderPreview>
   </div>
 </template>
 
 <script lang="ts" setup>
+import BackupJobFormScopePreviewList from '@/modules/backup-job/components/form/BackupJobFormScopePreviewList.vue'
 import BackupJobReviewScopePreview from '@/modules/backup-job/components/form/review/BackupJobReviewScopePreview.vue'
 import type { BackupJobSourceForm } from '@/modules/backup-job/form/use-backup-job-source-form.ts'
 import { useXoBackupRepositoryCollection } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'

@@ -84,7 +84,7 @@ const {
 })
 
 const { HeadCells, BodyCells } = useVmColumns({
-  exclude: ['lastBackupDate'],
+  exclude: ['pool', 'lastBackupDate'],
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),
