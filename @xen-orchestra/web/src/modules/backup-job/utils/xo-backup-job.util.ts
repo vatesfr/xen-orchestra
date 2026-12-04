@@ -5,7 +5,7 @@ import type {
 import type { FrontXoBackupLog } from '@/modules/backup-log/remote-resources/use-xo-backup-log-collection.ts'
 import type { FrontXoSchedule } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import type { Status } from '@core/components/status/VtsStatus.vue'
-import type { VM_POWER_STATE, XoSr } from '@vates/types'
+import type { VM_POWER_STATE, XoSr, XoVmBackupJobScheduleSettings } from '@vates/types'
 import { extractIdsFromSimplePattern } from '@xen-orchestra/backups/extractIdsFromSimplePattern.mjs'
 
 export const BACKUP_JOB_LAST_RUNS_COUNT = 3
@@ -83,8 +83,10 @@ export function getBackupJobHealthCheckVmTags(backupJob: FrontAnyXoBackupJob): s
   const tags = new Set<string>()
 
   Object.entries(backupJob.settings).forEach(([scheduleId, settings]) => {
-    if (scheduleId !== '' && Array.isArray(settings?.healthCheckVmsWithTags)) {
-      settings.healthCheckVmsWithTags.forEach(tag => tags.add(tag))
+    const vmTags: XoVmBackupJobScheduleSettings['healthCheckVmsWithTags'] = settings?.healthCheckVmsWithTags
+
+    if (scheduleId !== '' && vmTags !== undefined && typeof vmTags !== 'string') {
+      vmTags.forEach(tag => tags.add(tag))
     }
   })
 
