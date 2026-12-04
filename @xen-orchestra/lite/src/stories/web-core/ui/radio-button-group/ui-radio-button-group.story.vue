@@ -6,10 +6,13 @@
       prop('label').str().widget().preset('Label'),
       prop('info').str().widget().preset('message'),
       prop('vertical').bool().widget(),
+      prop('disabled').bool().widget().help('Disables every option of the group'),
+      prop('disabledReason').str().widget().help('Displayed with a lock icon under the messages when filled'),
       prop('gap').required().enum('narrow', 'wide').preset('wide').widget(),
       slot().help('Meant to receive a list of radio button components'),
       slot('label').help('Meant to receive a label UiLabel component or another component'),
       slot('info').help('Meant to receive a message info or UiInfo component or another component'),
+      slot('disabledReason').help('Meant to receive a UiInfo component or another component'),
       setting('imageRadioButton').widget(boolean()),
     ]"
   >
@@ -19,7 +22,9 @@
         v-for="(label, index) in labels"
         :key="index"
         v-model="selectedRadio"
-        v-bind="imageButtonProps(properties, settings.imageRadioButton)"
+        v-bind="
+          imageButtonProps({ ...properties, disabled: undefined, disabledReason: undefined }, settings.imageRadioButton)
+        "
         :value="`radio-${index}`"
       >
         {{ label }}
