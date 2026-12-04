@@ -61,7 +61,7 @@ const { t } = useI18n()
 
 const { vcpus, vdis, diskSize } = useVmResources(() => vm)
 
-const formattedRam = computed(() => formatSize(vm.memory_dynamic_max, 0))
+const formattedRam = computed(() => formatSize(vm.memory_dynamic_max, 1))
 
 const formattedDiskSpace = computed(() => formatSize(diskSize.value, 1))
 </script>

@@ -27,7 +27,7 @@ import { useI18n } from 'vue-i18n'
 
 const { vms, getReason } = defineProps<{
   vms: XenApiVm[]
-  getReason?: (vm: XenApiVm) => string
+  getReason?: (vm: XenApiVm) => string | undefined
 }>()
 
 const { t } = useI18n()

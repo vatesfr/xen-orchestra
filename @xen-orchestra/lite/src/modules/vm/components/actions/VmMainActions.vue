@@ -1,6 +1,6 @@
 <template>
   <VtsChangeStateMenu v-if="!isCompact" placement="bottom-start">
-    <VmActionPowerStateItems :vm-refs />
+    <VmActionPowerStateItems :vm />
   </VtsChangeStateMenu>
   <VtsActionsMenu :label="t('more-actions')" size="medium">
     <VmMoreActions :vm :layout="isCompact ? 'change-state-submenu' : 'actions-only'" />
@@ -32,6 +32,4 @@ const arePanelActionsCompact = inject(
 )
 
 const isCompact = computed(() => uiStore.isSmall || arePanelActionsCompact.value)
-
-const vmRefs = computed(() => [vm.$ref])
 </script>

@@ -32,7 +32,10 @@ import type { VmFilterableData } from '@/modules/vm/composables/vm-enhanced-data
 import { useVmQueryBuilder } from '@/modules/vm/composables/vm-query-builder.composable.ts'
 import { getVmIcon } from '@/modules/vm/utils/vm.util.ts'
 import { usePageTitleStore } from '@/stores/page-title.store.ts'
+import { useVbdStore } from '@/stores/xen-api/vbd.store.ts'
+import { useVdiStore } from '@/stores/xen-api/vdi.store.ts'
 import { useVmGuestMetricsStore } from '@/stores/xen-api/vm-guest-metrics.store.ts'
+import { useVmMetricsStore } from '@/stores/xen-api/vm-metrics.store.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
@@ -43,8 +46,8 @@ import { useTableSelection } from '@core/composables/table-selection.composable.
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useVmColumns } from '@core/tables/column-sets/vm-columns.ts'
 import { renderBodyCell } from '@core/tables/helpers/render-body-cell.ts'
-import { renderLoadingCell } from '@core/tables/helpers/render-loading-cell.ts'
 import { formatSizeRaw } from '@core/utils/size.util.ts'
+import { logicAnd, logicNot, logicOr } from '@vueuse/math'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -54,7 +57,14 @@ const { vms, busy, error } = defineProps<{
   error?: boolean
 }>()
 
-const { isReady: areGuestMetricsReady } = useVmGuestMetricsStore().subscribe()
+const { isReady: areVmMetricsReady, hasError: hasVmMetricsError } = useVmMetricsStore().subscribe()
+const { isReady: areGuestMetricsReady, hasError: hasGuestMetricsError } = useVmGuestMetricsStore().subscribe()
+const { isReady: areVbdsReady, hasError: hasVbdError } = useVbdStore().subscribe()
+const { isReady: areVdisReady, hasError: hasVdiError } = useVdiStore().subscribe()
+
+const isReady = logicAnd(() => !busy, areVmMetricsReady, areGuestMetricsReady, areVbdsReady, areVdisReady)
+
+const hasError = logicOr(() => error, hasVmMetricsError, hasGuestMetricsError, hasVbdError, hasVdiError)
 
 const { t } = useI18n()
 const titleStore = usePageTitleStore()
@@ -81,8 +91,8 @@ const {
 titleStore.setCount(() => selectedVms.value.length)
 
 const state = useTableState({
-  busy: () => busy,
-  error: () => error,
+  busy: logicNot(isReady),
+  error: hasError,
   empty: () =>
     vms.length === 0 ? t('no-vm-detected') : filteredVms.value.length === 0 ? { type: 'no-result' } : false,
 })
@@ -93,7 +103,7 @@ const { HeadCells, BodyCells } = useVmColumns({
     checkbox: r => r(pageSelectionModel),
   }),
   body: (vm: VmFilterableData) => {
-    const ram = computed(() => formatSizeRaw(vm.ramSize, 0))
+    const ram = computed(() => formatSizeRaw(vm.ramSize, 1))
     const diskSpace = computed(() => formatSizeRaw(vm.diskSpaceSize, 1))
 
     return {
@@ -108,7 +118,7 @@ const { HeadCells, BodyCells } = useVmColumns({
           to: { name: '/vm/[uuid]/dashboard', params: { uuid: vm.uuid } },
           icon: getVmIcon(vm),
         }),
-      ipAddresses: r => (areGuestMetricsReady.value ? r(vm.ipAddresses) : renderLoadingCell()),
+      ipAddresses: r => r(vm.ipAddresses),
       vcpus: r => (vm.vcpus ? r(vm.vcpus) : renderBodyCell()),
       ram: r => (ram.value.value ? r(ram.value.value, ram.value.prefix) : renderBodyCell()),
       diskSpace: r => r(diskSpace.value.value, diskSpace.value.prefix),

@@ -54,8 +54,12 @@ export function areVmToolsDetected(guestMetrics: XenApiVmGuestMetrics | undefine
   return managementAgentDetected && pvDriversDetected
 }
 
+export function isVmOperationBlocked(vm: XenApiVm, operation: VM_OPERATION) {
+  return vm.blocked_operations[operation] !== undefined
+}
+
 export function isVmMigrationBlocked(vm: XenApiVm) {
-  return MIGRATION_OPERATIONS.some(operation => vm.blocked_operations[operation] !== undefined)
+  return MIGRATION_OPERATIONS.some(operation => isVmOperationBlocked(vm, operation))
 }
 
 export type VmMigrationBlocker = 'in-progress' | 'blocked-operation' | 'bad-power-state' | 'not-allowed'
@@ -85,7 +89,7 @@ export function isVmMigratable(vm: XenApiVm) {
 }
 
 export function isVmDeletionBlocked(vm: XenApiVm) {
-  return vm.blocked_operations[VM_OPERATION.DESTROY] !== undefined
+  return isVmOperationBlocked(vm, VM_OPERATION.DESTROY)
 }
 
 export function getVmIcon(vm: XenApiVm) {

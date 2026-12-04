@@ -1,14 +1,9 @@
 import { useVmMigrateJob } from '@/jobs/vm-migrate.job.ts'
 import { isVmOperationPending } from '@/libs/vm.ts'
 import type { XenApiHost, XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
-import {
-  getVmMigrationBlocker,
-  isVmMigratable,
-  isVmMigrationBlocked,
-  MIGRATION_OPERATIONS,
-} from '@/modules/vm/utils/vm.util.ts'
+import { useVmMigrationBlockerMessage } from '@/modules/vm/composables/vm-migration-blocker-message.composable.ts'
+import { isVmMigratable, MIGRATION_OPERATIONS } from '@/modules/vm/utils/vm.util.ts'
 import { useHostStore } from '@/stores/xen-api/host.store.ts'
-import { useBlockedModal } from '@core/composables/modals/use-blocked-modal.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { sortByNameLabel } from '@core/utils/sort-by-name-label.util.ts'
@@ -30,13 +25,9 @@ export function useVmMigrate(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
 
   const destinationHost = ref<XenApiHost>()
 
-  const { run, canRun, isRunning } = useVmMigrateJob(migratableVms, destinationHost)
+  const { run, canRun: canMigrateVms, isRunning } = useVmMigrateJob(migratableVms, destinationHost)
 
-  const isMigrationBlocked = computed(
-    () => migratableVms.value.length === 0 && vms.value.some(vm => isVmMigrationBlocked(vm))
-  )
-
-  const canMigrateVms = computed(() => canRun.value || isMigrationBlocked.value)
+  const { getVmMigrationBlockerMessage } = useVmMigrationBlockerMessage()
 
   const isMigratingVms = computed(
     () => isRunning.value || vms.value.some(vm => isVmOperationPending(vm, MIGRATION_OPERATIONS))
@@ -46,19 +37,17 @@ export function useVmMigrate(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
     hosts.value.filter(host => migratableVms.value.some(vm => vm.resident_on !== host.$ref)).sort(sortByNameLabel)
   )
 
-  const { open: openBlockedModal } = useBlockedModal()
-
   const { open: openMigrateModal } = useOverlay({
     component: () => import('@/components/modals/VmMigrateModal.vue'),
     events: {
-      onConfirm: async host => {
+      onConfirm: host => {
         destinationHost.value = host
 
-        if (host === undefined || !canRun.value) {
+        if (host === undefined || !canMigrateVms.value) {
           return KEEP_OVERLAY_OPEN
         }
 
-        await run()
+        run({ detached: true })
       },
       onCancel: true,
     },
@@ -68,19 +57,6 @@ export function useVmMigrate(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
     count: migratableVms.value.length,
     availableHosts: availableHosts.value,
   }))
-
-  function getMigrationBlockerMessage(vm: XenApiVm) {
-    switch (getVmMigrationBlocker(vm)) {
-      case 'in-progress':
-        return t('job:vm-migrate:in-progress')
-      case 'blocked-operation':
-        return t('job:vm-migrate:blocked-operation')
-      case 'bad-power-state':
-        return t('job:vm-migrate:bad-power-state')
-      default:
-        return t('this-vm-cant-be-migrated')
-    }
-  }
 
   const { open: openPartialMigrationDrawer } = useOverlay({
     component: () => import('@/modules/vm/components/drawer/VmPartialActionDrawer.vue'),
@@ -93,10 +69,6 @@ export function useVmMigrate(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
   })
 
   function migrateVms() {
-    if (isMigrationBlocked.value) {
-      return openBlockedModal({ props: { blockedOperation: 'migrate_send' } })
-    }
-
     if (nonMigratableVms.value.length > 0) {
       return openPartialMigrationDrawer({
         props: {
@@ -110,7 +82,7 @@ export function useVmMigrate(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
           actionableLabel: t('migratable-vms'),
           blockedLabel: t('non-migratable-vms'),
           confirmLabel: t('action:migrate-n-vms', { n: migratableVms.value.length }),
-          getBlockedReason: getMigrationBlockerMessage,
+          getBlockedReason: getVmMigrationBlockerMessage,
         },
       })
     }

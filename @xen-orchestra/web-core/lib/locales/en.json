@@ -1749,7 +1749,6 @@
   "this-host": "This host",
   "this-pool": "This pool",
   "this-rule": "This rule",
-  "this-vm-cant-be-migrated": "This VM can't be migrated",
   "timeout": "Timeout",
   "timeout-info": "Number of hours after which a job is considered failed.",
   "timezone": "Timezone",

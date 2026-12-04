@@ -6,12 +6,9 @@ import { useVmResumeJob } from '@/jobs/vm-resume.job.ts'
 import { useVmShutdownJob } from '@/jobs/vm-shutdown.job.ts'
 import { useVmStartJob } from '@/jobs/vm-start.job.ts'
 import { useVmSuspendJob } from '@/jobs/vm-suspend.job.ts'
-import { isVmOperationPending } from '@/libs/vm.ts'
-import { VM_OPERATION } from '@/libs/xen-api/xen-api.enums.ts'
 import type { XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
 import { useVmActionModal } from '@/modules/vm/composables/vm-action-modal.composable.ts'
 import {
-  areAllVmsAllowingPowerStateAction,
   areVmToolsDetected,
   getVmsAllowingPowerStateAction,
   type VmPowerStateAction,
@@ -199,9 +196,5 @@ export function useVmPowerStateActions(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
     })
   )
 
-  const areVmsHalted = computed(() => areAllVmsAllowingPowerStateAction(vms.value, 'start'))
-
-  const isStartingOnHost = computed(() => vms.value.some(vm => isVmOperationPending(vm, VM_OPERATION.START_ON)))
-
-  return { actions, areVmsHalted, isStartingOnHost }
+  return { actions }
 }

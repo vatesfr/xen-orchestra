@@ -1,14 +1,17 @@
 import { useVmDeleteJob } from '@/jobs/vm-delete.job.ts'
 import type { XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
 import { isVmDeletionBlocked } from '@/modules/vm/utils/vm.util.ts'
-import { useBlockedModal } from '@core/composables/modals/use-blocked-modal.ts'
+import { usePoolStore } from '@/stores/xen-api/pool.store.ts'
+import { useVmStore } from '@/stores/xen-api/vm.store.ts'
 import { useDeleteModal } from '@core/composables/modals/use-delete-modal.ts'
 import { useTypeToConfirmModal } from '@core/composables/modals/use-type-to-confirm-modal.ts'
+import { useRedirectAfterDelete } from '@core/composables/redirect-after-delete.composable.ts'
 import { useUnselectAfterDelete } from '@core/composables/unselect-after-delete.composable.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { computed, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { type RouteLocationRaw, useRoute } from 'vue-router'
 
 export function useVmDelete(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
   const vms = toComputed(rawVms)
@@ -23,22 +26,55 @@ export function useVmDelete(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
 
   const { run, isRunning: isDeletingVms, errorMessage } = useVmDeleteJob(deletableVms)
 
-  const isDeletionBlocked = computed(() => vms.value.length > 0 && deletableVms.value.length === 0)
+  const route = useRoute<'/vm/[uuid]'>()
 
-  const deleteVmsErrorMessage = computed(() => (isDeletionBlocked.value ? undefined : errorMessage.value))
+  const { getVmHost } = useVmStore().subscribe()
+
+  const { pool } = usePoolStore().subscribe()
+
+  let vmsPageOfDeletedVm: RouteLocationRaw | undefined
+
+  const { redirectIfOnObjectPage } = useRedirectAfterDelete({
+    isOnObjectPage: () => vmsPageOfDeletedVm !== undefined,
+    redirectTo: () => vmsPageOfDeletedVm,
+  })
+
+  function getVmsPage(vm: XenApiVm): RouteLocationRaw {
+    const host = getVmHost(vm)
+
+    if (host !== undefined) {
+      return { name: '/host/[uuid]/vms', params: { uuid: host.uuid } }
+    }
+
+    if (pool.value === undefined) {
+      return { name: '/' }
+    }
+
+    return { name: '/pool/[uuid]/vms', params: { uuid: pool.value.uuid } }
+  }
+
+  const deleteVmsErrorMessage = computed(() =>
+    vms.value.length > 0 && deletableVms.value.length === 0 ? t('job:vm-delete:blocked-operation') : errorMessage.value
+  )
 
   const canDeleteVms = computed(() => deleteVmsErrorMessage.value === undefined)
 
   function deleteSelectedVms() {
     const vmUuids = deletableVms.value.map(vm => vm.uuid)
 
+    const vmOfCurrentPage = deletableVms.value.find(vm => vm.uuid === route.params.uuid)
+
+    vmsPageOfDeletedVm = vmOfCurrentPage === undefined ? undefined : getVmsPage(vmOfCurrentPage)
+
     run({
       detached: true,
-      onSuccess: results => unselectIfDeleted(vmUuids, results),
+      onSuccess: async results => {
+        unselectIfDeleted(vmUuids, results)
+
+        await redirectIfOnObjectPage(results)
+      },
     })
   }
-
-  const { open: openBlockedModal } = useBlockedModal()
 
   const { open: openDeleteModal } = useDeleteModal()
 
@@ -53,10 +89,6 @@ export function useVmDelete(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
   })
 
   function deleteVms() {
-    if (isDeletionBlocked.value) {
-      return openBlockedModal({ props: { blockedOperation: 'destroy' } })
-    }
-
     const count = deletableVms.value.length
 
     if (protectedVms.value.length > 0) {

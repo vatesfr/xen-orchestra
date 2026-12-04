@@ -1,18 +1,18 @@
 <template>
   <template v-if="layout === 'sections'">
     <VtsMenuTitle>{{ t('action:change-state') }}</VtsMenuTitle>
-    <VmActionPowerStateItems :vm-refs :exclude />
+    <VmActionPowerStateItems :vm :exclude />
     <VtsMenuTitle>{{ t('actions') }}</VtsMenuTitle>
   </template>
   <VtsChangeStateMenuItem v-else-if="layout === 'change-state-submenu'">
-    <VmActionPowerStateItems :vm-refs />
+    <VmActionPowerStateItems :vm />
   </VtsChangeStateMenuItem>
-  <VmActionMigrateItem v-if="!exclude.migrate" :selected-refs="vmRefs" is-single-action />
+  <VmActionMigrateItem v-if="!exclude.migrate" :vm />
   <VmActionSnapshotItem v-if="!exclude.snapshot" :vm-refs />
   <VmActionCopyItem :selected-refs="vmRefs" is-single-action />
   <VmActionExportItem :vm-refs is-single-action />
   <MenuSeparator v-if="layout !== 'sections'" />
-  <VmActionDeleteItem :vm-refs />
+  <VmActionDeleteItem :vm />
 </template>
 
 <script lang="ts" setup>

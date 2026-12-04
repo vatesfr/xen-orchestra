@@ -6,7 +6,7 @@
     <VmPowerStateActionButton v-if="isInline['force-shutdown']" :action="powerStateActions['force-shutdown']" />
     <VmPowerStateActionButton v-if="isInline.reboot" :action="powerStateActions.reboot" />
     <VmPowerStateActionButton v-if="isInline['force-reboot']" :action="powerStateActions['force-reboot']" />
-    <VmActionMigrateItem v-if="isInline.migrate" :selected-refs="vmRefs" is-single-action />
+    <VmActionMigrateItem v-if="isInline.migrate" :vm />
     <VmActionSnapshotItem v-if="isInline.snapshot" :vm-refs />
     <VtsActionsMenu :label="t('more-actions')" size="medium" no-section-title>
       <VmMoreActions :vm layout="sections" :exclude="isInline" />

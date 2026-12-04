@@ -1749,7 +1749,6 @@
   "this-host": "Cet hôte",
   "this-pool": "Ce pool",
   "this-rule": "Cette règle",
-  "this-vm-cant-be-migrated": "Cette VM ne peut pas être migrée",
   "timeout": "Délai d'attente",
   "timeout-info": "Nombre d'heures au bout duquel un job est considéré en échec.",
   "timezone": "Fuseau horaire",

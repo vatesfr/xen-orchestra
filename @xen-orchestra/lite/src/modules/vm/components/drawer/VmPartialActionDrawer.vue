@@ -53,7 +53,7 @@ const { actionableVms, blockedVms, getBlockedReason } = defineProps<{
   actionableLabel: string
   blockedLabel: string
   confirmLabel: string
-  getBlockedReason?: (vm: XenApiVm) => string
+  getBlockedReason?: (vm: XenApiVm) => string | undefined
 }>()
 
 const emit = defineEmits<{

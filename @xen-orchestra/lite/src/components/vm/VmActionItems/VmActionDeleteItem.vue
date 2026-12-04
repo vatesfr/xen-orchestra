@@ -1,23 +1,31 @@
 <template>
-  <MenuItem accent="danger" :busy="isDeletingVms" icon="fa:trash" @click="deleteVms()">
+  <VtsActionButton
+    variant="tertiary"
+    accent="danger"
+    :busy="isDeletingVms"
+    :disabled="isDisabled"
+    icon="fa:trash"
+    :hint="deleteVmsErrorMessage"
+    @click="deleteVms()"
+  >
     {{ t('action:delete') }}
-  </MenuItem>
+  </VtsActionButton>
 </template>
 
 <script lang="ts" setup>
 import type { XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
 import { useVmDelete } from '@/modules/vm/composables/vm-delete.composable.ts'
-import { useVmStore } from '@/stores/xen-api/vm.store.ts'
-import MenuItem from '@core/components/menu/MenuItem.vue'
+import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
+import { useDisabled } from '@core/composables/disabled.composable.ts'
 import { useI18n } from 'vue-i18n'
 
-const { vmRefs } = defineProps<{
-  vmRefs: XenApiVm['$ref'][]
+const { vm } = defineProps<{
+  vm: XenApiVm
 }>()
 
 const { t } = useI18n()
 
-const { getByOpaqueRefs } = useVmStore().subscribe()
+const { deleteVms, canDeleteVms, isDeletingVms, deleteVmsErrorMessage } = useVmDelete(() => [vm])
 
-const { deleteVms, isDeletingVms } = useVmDelete(() => getByOpaqueRefs(vmRefs))
+const isDisabled = useDisabled(() => !canDeleteVms.value && !isDeletingVms.value)
 </script>

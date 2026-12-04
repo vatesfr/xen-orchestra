@@ -1,7 +1,7 @@
 import { vmsArg } from '@/jobs/args.ts'
 import { isVmOperationPending } from '@/libs/vm.ts'
 import { VM_OPERATION } from '@/libs/xen-api/xen-api.enums.ts'
-import { areAllVmsAllowingPowerStateAction } from '@/modules/vm/utils/vm.util.ts'
+import { areAllVmsAllowingPowerStateAction, isVmOperationBlocked } from '@/modules/vm/utils/vm.util.ts'
 import { useXenApiStore } from '@/stores/xen-api.store.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
@@ -23,6 +23,10 @@ export const useVmPauseJob = defineJob('vm.pause', [vmsArg], () => {
 
       if (!areAllVmsAllowingPowerStateAction(vms, 'pause')) {
         throw new JobError(t('job:vm-pause:bad-power-state'))
+      }
+
+      if (vms.some(vm => isVmOperationBlocked(vm, VM_OPERATION.PAUSE))) {
+        throw new JobError(t('job:vm-pause:blocked-operation'))
       }
     },
   }

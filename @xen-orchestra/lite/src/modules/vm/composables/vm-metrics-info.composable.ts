@@ -1,3 +1,4 @@
+import { VM_POWER_STATE } from '@/libs/xen-api/xen-api.enums.ts'
 import type { XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
 import { useVmGuestMetricsStore } from '@/stores/xen-api/vm-guest-metrics.store.ts'
 import { useVmMetricsStore } from '@/stores/xen-api/vm-metrics.store.ts'
@@ -38,6 +39,10 @@ export function useVmMetricsInfo(rawVm: MaybeRefOrGetter<XenApiVm>) {
   })
 
   const startTime = computed(() => {
+    if (vm.value.power_state === VM_POWER_STATE.HALTED) {
+      return undefined
+    }
+
     const dateTime = getValidDateTime(vmMetrics.value?.start_time)
 
     return dateTime ? new Date(parseDateTime(dateTime)) : undefined
