@@ -92,12 +92,14 @@
               <VtsInputWrapper
                 :label="t('xoa-ip')"
                 learn-more-url="https://docs.xen-orchestra.com/xoa#network-configuration"
+                :disabled-reason="staticIpDisabledReason"
               >
                 <FormInput v-model="ip" :disabled="!requireIpConf" placeholder="xxx.xxx.xxx.xxx" />
               </VtsInputWrapper>
               <VtsInputWrapper
                 :label="t('netmask')"
                 learn-more-url="https://docs.xen-orchestra.com/xoa#network-configuration"
+                :disabled-reason="staticIpDisabledReason"
               >
                 <FormInput v-model="netmask" :disabled="!requireIpConf" placeholder="255.255.255.0" />
               </VtsInputWrapper>
@@ -106,12 +108,14 @@
               <VtsInputWrapper
                 :label="t('dns')"
                 learn-more-url="https://docs.xen-orchestra.com/xoa#network-configuration"
+                :disabled-reason="staticIpDisabledReason"
               >
                 <FormInput v-model="dns" :disabled="!requireIpConf" placeholder="8.8.8.8" />
               </VtsInputWrapper>
               <VtsInputWrapper
                 :label="t('gateway')"
                 learn-more-url="https://docs.xen-orchestra.com/xoa#network-configuration"
+                :disabled-reason="staticIpDisabledReason"
               >
                 <FormInput v-model="gateway" :disabled="!requireIpConf" placeholder="xxx.xxx.xxx.xxx" />
               </VtsInputWrapper>
@@ -149,11 +153,11 @@
             </div>
             <div class="row">
               <VtsInputWrapper :label="t('ssh-login')">
-                <FormInput value="xoa" placeholder="xoa" disabled />
+                <UiInput model-value="xoa" accent="neutral" readonly />
               </VtsInputWrapper>
             </div>
             <div class="row">
-              <VtsInputWrapper :label="t('ssh-password')">
+              <VtsInputWrapper :label="t('ssh-password')" :disabled-reason="sshPasswordDisabledReason">
                 <FormInput
                   v-model="sshPwd"
                   type="password"
@@ -162,7 +166,7 @@
                   :required="enableSshAccount"
                 />
               </VtsInputWrapper>
-              <VtsInputWrapper :label="t('ssh-password-confirm')">
+              <VtsInputWrapper :label="t('ssh-password-confirm')" :disabled-reason="sshPasswordDisabledReason">
                 <FormInput
                   v-model="sshPwdConfirm"
                   type="password"
@@ -202,6 +206,7 @@ import VtsInputWrapper from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import VtsSelect from '@core/components/select/VtsSelect.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
+import UiInput from '@core/components/ui/input/UiInput.vue'
 import UiLogEntryViewer from '@core/components/ui/log-entry-viewer/UiLogEntryViewer.vue'
 import UiRadioButton from '@core/components/ui/radio-button/UiRadioButton.vue'
 import UiRadioButtonGroup from '@core/components/ui/radio-button-group/UiRadioButtonGroup.vue'
@@ -345,6 +350,8 @@ const ntp = ref('')
 const ipStrategy = ref<'static' | 'dhcp'>('dhcp')
 const requireIpConf = computed(() => ipStrategy.value === 'static')
 
+const staticIpDisabledReason = computed(() => (requireIpConf.value ? undefined : t('only-available-with-static-ip')))
+
 const ip = ref('')
 const netmask = ref('')
 const dns = ref('')
@@ -353,6 +360,10 @@ const xoaUser = ref('')
 const xoaPwd = ref('')
 const xoaPwdConfirm = ref('')
 const enableSshAccount = ref(true)
+
+const sshPasswordDisabledReason = computed(() =>
+  enableSshAccount.value ? undefined : t('only-available-when-ssh-account-enabled')
+)
 const sshPwd = ref('')
 const sshPwdConfirm = ref('')
 
