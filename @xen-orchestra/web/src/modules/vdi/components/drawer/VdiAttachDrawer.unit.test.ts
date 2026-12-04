@@ -1,13 +1,13 @@
 import VdiAttachDrawer from '@/modules/vdi/components/drawer/VdiAttachDrawer.vue'
 import { createSr } from '@/test/create-sr.ts'
 import { createVdi } from '@/test/create-vdi.ts'
-import { createVm } from '@/test/create-vm.ts'
 import { cancelDrawer, submitDrawer } from '@/test/drawer.ts'
 import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
+import { getVdiAttachBody, VDI_FORM_VM } from '@/test/vdi-form-fixtures.ts'
 import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { findSelectOptionLabels, openSelect, pickSelectOption } from '@core-test/select.ts'
@@ -17,11 +17,9 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 mockXoCollections('pool', 'host', 'sr', 'pbd')
 mockXoVmDeviceCollections('vbd', 'vdi')
 
-const VM = createVm()
-
 const VDI = createVdi()
 
-const SR = createSr({ id: VDI.$SR, $pool: VM.$pool, VDIs: [VDI.id] })
+const SR = createSr({ id: VDI.$SR, $pool: VDI_FORM_VM.$pool, VDIs: [VDI.id] })
 
 beforeEach(() => {
   xoCollectionsMock.reset()
@@ -31,7 +29,7 @@ beforeEach(() => {
 })
 
 async function mountDrawer() {
-  const wrapper = mountWithProps(VdiAttachDrawer, { vm: VM })
+  const wrapper = mountWithProps(VdiAttachDrawer, { vm: VDI_FORM_VM })
   await flushPromises()
 
   return wrapper
@@ -70,7 +68,7 @@ describe('confirm', () => {
 
     await submitDrawer(wrapper)
 
-    expect(wrapper.emitted('confirm')).toEqual([[{ VM: VM.id, VDI: VDI.id, mode: VBD_MODE.RW }]])
+    expect(wrapper.emitted('confirm')).toEqual([[getVdiAttachBody(VBD_MODE.RW)]])
   })
 })
 

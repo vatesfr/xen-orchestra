@@ -1,12 +1,20 @@
+import type { NewVbdPayload } from '@/modules/vbd/jobs/xo-vbd-create.job.ts'
 import type { VdiCreateOrImportPayload } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
 import type { VdiSharedPayload } from '@/modules/vdi/form/use-vdi-form-base.ts'
 import type { NewVdiPayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import type { ImportVdiPayload } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
 import { ONE_GB, VDI_SOURCE } from '@/shared/constants.ts'
 import { createSr } from '@/test/create-sr.ts'
+import { createVdi } from '@/test/create-vdi.ts'
 import { createVm } from '@/test/create-vm.ts'
+import {
+  SERVER_ERROR_RESPONSE,
+  type StubbedResponse,
+  stubFetchResponses,
+  stubFetchServerError,
+} from '@/test/stub-fetch-response.ts'
 import { createFile } from '@core-test/create-file.ts'
-import { DOMAIN_TYPE } from '@vates/types'
+import { DOMAIN_TYPE, VBD_MODE } from '@vates/types'
 
 export const VDI_FORM_VM = createVm()
 
@@ -34,8 +42,37 @@ export const EMPTY_VDI_PAYLOAD: NewVdiPayload = {
   virtual_size: 10 * ONE_GB,
 }
 
+// The same VDI, attached to no VM
+export const DETACHED_EMPTY_VDI_PAYLOAD: NewVdiPayload = { ...EMPTY_VDI_PAYLOAD, vm: undefined }
+
 export const EMPTY_VDI_RESULT: VdiCreateOrImportPayload = { source: VDI_SOURCE.EMPTY, payload: EMPTY_VDI_PAYLOAD }
 
 export const IMPORT_VDI_PAYLOAD: ImportVdiPayload = { ...VDI_SHARED_PAYLOAD, file: VDI_FORM_FILE }
+
+// The same import, attached to no VM
+export const DETACHED_IMPORT_VDI_PAYLOAD: ImportVdiPayload = { ...IMPORT_VDI_PAYLOAD, vm: undefined }
+
+// The id the server gives the created or imported VDI
+export const VDI_FORM_VDI_ID = createVdi().id
+
+// The server answer to the creation or the import of that VDI
+export const VDI_CREATED_RESPONSE: StubbedResponse = [201, { id: VDI_FORM_VDI_ID }]
+
+// Makes the stubbed `fetch` answer every request with that answer
+export function stubVdiCreated() {
+  return stubFetchResponses(VDI_CREATED_RESPONSE)
+}
+
+// Makes the stubbed `fetch` fail the creation of the VDI, or else its attachment to the VM once created
+export function stubVdiJobFailure(failingRequest: 'creation' | 'attachment') {
+  return failingRequest === 'creation'
+    ? stubFetchServerError()
+    : stubFetchResponses(VDI_CREATED_RESPONSE, SERVER_ERROR_RESPONSE)
+}
+
+// The VBD attaching that VDI to the VM, as the jobs post it to `vbds`
+export function getVdiAttachBody(mode: VBD_MODE, bootable?: boolean): NewVbdPayload {
+  return { VM: VDI_FORM_VM.id, VDI: VDI_FORM_VDI_ID, mode, bootable }
+}
 
 export const IMPORT_VDI_RESULT: VdiCreateOrImportPayload = { source: VDI_SOURCE.FILE, payload: IMPORT_VDI_PAYLOAD }

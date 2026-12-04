@@ -32,7 +32,8 @@ export const useXoVdiCreateJob = defineJob('vdi.create', [payloadsArg], () => {
             srId: payload.srId,
             name_label: payload.name_label,
             virtual_size: payload.virtual_size,
-            name_description: payload.name_description,
+            // An empty description is no description
+            name_description: payload.name_description || undefined,
             other_config: {},
             ...(payload.read_only && { read_only: true }),
           })

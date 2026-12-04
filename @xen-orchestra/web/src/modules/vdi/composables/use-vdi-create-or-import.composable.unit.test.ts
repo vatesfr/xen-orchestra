@@ -13,6 +13,7 @@ import {
   EMPTY_VDI_RESULT,
   IMPORT_VDI_PAYLOAD,
   IMPORT_VDI_RESULT,
+  VDI_FORM_VDI_ID,
   VDI_FORM_VM,
 } from '@/test/vdi-form-fixtures.ts'
 import type { Component, Ref } from 'vue'
@@ -116,7 +117,7 @@ describe('onConfirm', () => {
       { status: 'rejected', reason: CREATION_ERROR },
       [['Failed to create VDI', CREATION_ERROR]],
     ],
-    ['logs nothing when the VDI is created', { status: 'fulfilled', value: 'vdi-1' }, []],
+    ['logs nothing when the VDI is created', { status: 'fulfilled', value: VDI_FORM_VDI_ID }, []],
   ])('%s', (_, settledResult, expectedLogs) => {
     const consoleError = silenceConsoleError()
     createRun.mockSuccess([settledResult as PromiseSettledResult<unknown>])

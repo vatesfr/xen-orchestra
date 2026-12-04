@@ -1,30 +1,24 @@
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import { type ImportVdiPayload, useXoVdiImportJob } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
-import { createVm } from '@/test/create-vm.ts'
 import { hasRequested, hasUploaded } from '@/test/fetch-requests.ts'
 import { itCannotRun, itCanRun } from '@/test/job-cases.ts'
 import { expectJobRunning } from '@/test/job-running.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import {
-  SERVER_ERROR_RESPONSE,
-  stubFetchResponse,
-  stubFetchResponses,
-  stubFetchServerError,
-} from '@/test/stub-fetch-response.ts'
+  DETACHED_IMPORT_VDI_PAYLOAD,
+  getVdiAttachBody,
+  IMPORT_VDI_PAYLOAD,
+  stubVdiCreated,
+  stubVdiJobFailure,
+  VDI_FORM_SR,
+  VDI_FORM_VDI_ID,
+} from '@/test/vdi-form-fixtures.ts'
 import { createFile } from '@core-test/create-file.ts'
 import { isUnloadPrevented } from '@core-test/is-unload-prevented.ts'
 import { VBD_MODE } from '@vates/types'
 import { reactive } from 'vue'
 
-const VM = createVm()
-
-const PAYLOAD: ImportVdiPayload = {
-  srId: 'sr-1' as FrontXoSr['id'],
-  file: createFile(),
-  name_label: 'My disk',
-}
-
-const VDI_ID = 'vdi-1'
+const UPLOAD_ENDPOINT = `srs/${VDI_FORM_SR.id}/vdis?raw=true&name_label=VDI`
 
 function mountImportJob(payload: ImportVdiPayload | undefined) {
   return mountComposableWithI18n(() => useXoVdiImportJob(payload))
@@ -32,51 +26,48 @@ function mountImportJob(payload: ImportVdiPayload | undefined) {
 
 describe('run', () => {
   it.each([
-    ['without description', PAYLOAD, 'srs/sr-1/vdis?raw=true&name_label=My+disk'],
+    ['without description', DETACHED_IMPORT_VDI_PAYLOAD, UPLOAD_ENDPOINT],
+    ['with an empty description, left out', { ...DETACHED_IMPORT_VDI_PAYLOAD, name_description: '' }, UPLOAD_ENDPOINT],
     [
       'with its description',
-      { ...PAYLOAD, name_description: 'Imported' },
-      'srs/sr-1/vdis?raw=true&name_label=My+disk&name_description=Imported',
+      { ...DETACHED_IMPORT_VDI_PAYLOAD, name_description: 'Imported' },
+      `${UPLOAD_ENDPOINT}&name_description=Imported`,
     ],
   ])('uploads the file as a RAW VDI of the SR %s, and resolves its id', async (_, payload, endpoint) => {
-    stubFetchResponse(201, { id: VDI_ID })
+    stubVdiCreated()
 
-    await expect(mountImportJob(payload).run()).resolves.toBe(VDI_ID)
-    expect(hasUploaded(endpoint, PAYLOAD.file)).toBe(true)
+    await expect(mountImportJob(payload).run()).resolves.toBe(VDI_FORM_VDI_ID)
+    expect(hasUploaded(endpoint, IMPORT_VDI_PAYLOAD.file)).toBe(true)
   })
 
   it('attaches the imported VDI to the VM read-write', async () => {
-    stubFetchResponse(201, { id: VDI_ID })
+    stubVdiCreated()
 
-    await mountImportJob({ ...PAYLOAD, vm: VM.id }).run()
+    await mountImportJob(IMPORT_VDI_PAYLOAD).run()
 
-    expect(hasRequested('POST', 'vbds', { VM: VM.id, VDI: VDI_ID, mode: VBD_MODE.RW })).toBe(true)
+    expect(hasRequested('POST', 'vbds', getVdiAttachBody(VBD_MODE.RW))).toBe(true)
   })
 
   it('attaches the imported VDI to no VM without one', async () => {
-    stubFetchResponse(201, { id: VDI_ID })
+    stubVdiCreated()
 
-    await mountImportJob(PAYLOAD).run()
+    await mountImportJob(DETACHED_IMPORT_VDI_PAYLOAD).run()
 
     expect(hasRequested('POST', 'vbds')).toBe(false)
   })
 
-  it('rejects with the upload error, without attaching the VDI', async () => {
-    stubFetchServerError()
+  it.each([
+    ['the upload error, without attaching the VDI', 'creation', false],
+    ['the attach error once the VDI is imported', 'attachment', true],
+  ] as const)('rejects with %s', async (_, failingRequest, isAttachPosted) => {
+    stubVdiJobFailure(failingRequest)
 
-    await expect(mountImportJob({ ...PAYLOAD, vm: VM.id }).run()).rejects.toMatchObject({ status: 500 })
-    expect(hasRequested('POST', 'vbds')).toBe(false)
-  })
-
-  it('rejects with the attach error once the VDI is imported', async () => {
-    stubFetchResponses([201, { id: VDI_ID }], SERVER_ERROR_RESPONSE)
-
-    await expect(mountImportJob({ ...PAYLOAD, vm: VM.id }).run()).rejects.toMatchObject({ status: 500 })
-    expect(hasRequested('POST', 'vbds')).toBe(true)
+    await expect(mountImportJob(IMPORT_VDI_PAYLOAD).run()).rejects.toMatchObject({ status: 500 })
+    expect(hasRequested('POST', 'vbds')).toBe(isAttachPosted)
   })
 
   it('warns before the page unloads while the upload lasts', () => {
-    void mountImportJob(PAYLOAD).run()
+    void mountImportJob(IMPORT_VDI_PAYLOAD).run()
 
     expect(isUnloadPrevented()).toBe(true)
   })
@@ -84,7 +75,7 @@ describe('run', () => {
 
 describe('errorMessage', () => {
   it('reports an import in progress', () => {
-    const job = mountImportJob(PAYLOAD)
+    const job = mountImportJob(IMPORT_VDI_PAYLOAD)
 
     expectJobRunning(job, job.t('job:import:in-progress'))
   })
@@ -92,8 +83,10 @@ describe('errorMessage', () => {
   it('reports an import of another file in progress', () => {
     // Both imports share the job store of one app
     const { running, other, t } = mountComposableWithI18n(() => ({
-      running: reactive(useXoVdiImportJob(PAYLOAD)),
-      other: reactive(useXoVdiImportJob({ ...PAYLOAD, file: createFile('other.raw'), name_label: 'Other disk' })),
+      running: reactive(useXoVdiImportJob(IMPORT_VDI_PAYLOAD)),
+      other: reactive(
+        useXoVdiImportJob({ ...IMPORT_VDI_PAYLOAD, file: createFile('other.raw'), name_label: 'Other disk' })
+      ),
     }))
 
     void running.run()
@@ -110,20 +103,20 @@ describe('errorMessage', () => {
     },
     {
       name: 'reports a missing SR',
-      mountJob: () => mountImportJob({ ...PAYLOAD, srId: '' as FrontXoSr['id'] }),
+      mountJob: () => mountImportJob({ ...IMPORT_VDI_PAYLOAD, srId: '' as FrontXoSr['id'] }),
       errorMessage: job => job.t('job:arg:sr-id-required'),
     },
     {
       name: 'reports a missing name',
-      mountJob: () => mountImportJob({ ...PAYLOAD, name_label: '' }),
+      mountJob: () => mountImportJob({ ...IMPORT_VDI_PAYLOAD, name_label: '' }),
       errorMessage: job => job.t('job:arg:name-required'),
     },
     {
       name: 'reports a missing file',
-      mountJob: () => mountImportJob({ ...PAYLOAD, file: undefined as unknown as File }),
+      mountJob: () => mountImportJob({ ...IMPORT_VDI_PAYLOAD, file: undefined as unknown as File }),
       errorMessage: job => job.t('job:arg:file-required'),
     },
   ])
 
-  itCanRun([{ name: 'can run with a complete payload', mountJob: () => mountImportJob(PAYLOAD) }])
+  itCanRun([{ name: 'can run with a complete payload', mountJob: () => mountImportJob(IMPORT_VDI_PAYLOAD) }])
 })
