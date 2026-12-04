@@ -15,6 +15,7 @@
       @pointerleave="(event: PointerEvent) => handlePointerLeave(event)"
     >
       <slot />
+      <i v-if="restricted" class="em-dash-prefix">{{ t('permission-required') }}</i>
       <VtsIcon v-if="slots.submenu" name="fa:angle-right" size="medium" />
     </MenuTrigger>
     <MenuList v-else ref="submenu" v-model:open="isSubmenuOpen" :anchor="triggerElement" :disabled="isDisabled">
@@ -34,6 +35,7 @@
           @pointerleave="(event: PointerEvent) => handlePointerLeave(event)"
         >
           <slot />
+          <i v-if="restricted" class="em-dash-prefix">{{ t('permission-required') }}</i>
           <VtsIcon :name="submenuIcon" size="medium" class="submenu-icon" />
         </MenuTrigger>
       </template>
@@ -52,18 +54,21 @@ import type { IconName } from '@core/icons'
 import { IK_CLOSE_MENU, IK_MENU_HORIZONTAL, IK_MENU_LEVEL, IK_MOBILE_MENU } from '@core/utils/injection-keys.util.ts'
 import { unrefElement } from '@vueuse/core'
 import { computed, inject, nextTick, ref, useId, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 export type MenuItemAccent = 'neutral' | 'brand' | 'danger' | 'warning'
 
 const {
   onClick,
   disabled,
+  restricted,
   busy,
   checked = undefined,
 } = defineProps<{
   icon?: IconName
   onClick?: () => any
   disabled?: boolean
+  restricted?: boolean
   busy?: boolean
   checked?: boolean
   accent: MenuItemAccent
@@ -74,11 +79,13 @@ const slots = defineSlots<{
   submenu?(): any
 }>()
 
+const { t } = useI18n()
+
 const isParentHorizontal = inject(
   IK_MENU_HORIZONTAL,
   computed(() => false)
 )
-const isDisabled = useDisabled(() => disabled)
+const isDisabled = useDisabled(() => disabled || restricted)
 
 const submenuIcon = computed((): IconName => (isParentHorizontal.value ? 'fa:angle-down' : 'fa:angle-right'))
 
