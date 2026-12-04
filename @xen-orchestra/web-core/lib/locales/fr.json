@@ -815,6 +815,7 @@
   "job:pif-forget:in-progress": "Oubli PIF en cours…",
   "job:pif-forget:is-management-interface": "Impossible d'oublier l'interface de gestion d'un hôte",
   "job:pif-forget:missing-pif": "Aucun PIF à oublier",
+  "job:pif-forget:not-physical": "Seules les interfaces physiques peuvent être oubliées",
   "job:pif-management-reconfigure:bad-power-state": "L'hôte n'est pas lancé",
   "job:pif-management-reconfigure:current-pif": "PIF actuel",
   "job:pif-management-reconfigure:in-progress": "Reconfiguration de l'interface de gestion en cours…",

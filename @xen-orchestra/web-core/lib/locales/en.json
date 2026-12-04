@@ -815,6 +815,7 @@
   "job:pif-forget:in-progress": "Forget PIF in progress…",
   "job:pif-forget:is-management-interface": "Cannot forget a host's management interface",
   "job:pif-forget:missing-pif": "No PIFs to forget",
+  "job:pif-forget:not-physical": "Only physical interfaces can be forgotten",
   "job:pif-management-reconfigure:bad-power-state": "@:host-not-running",
   "job:pif-management-reconfigure:current-pif": "Current PIF",
   "job:pif-management-reconfigure:in-progress": "Management interface reconfiguration in progress…",
