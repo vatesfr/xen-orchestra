@@ -1,37 +1,30 @@
 import BackupRepositoryFormSelect from '@/modules/backup-repository/components/form/inputs/BackupRepositoryFormSelect.vue'
-import BackupRepositoryGeneralStep from '@/modules/backup-repository/components/form/steps/BackupRepositoryGeneralStep.vue'
 import {
   type BackupRepositoryGeneralFormData,
   useBackupRepositoryGeneralForm,
 } from '@/modules/backup-repository/form/use-backup-repository-general-form.ts'
-import type { useXoProxyCollection } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
-import { createGlobalTestConfig } from '@/test/global-test-config.ts'
+import { OBFUSCATED_VALUE } from '@/shared/constants.ts'
+import { requiredMessage } from '@/test/form-messages.ts'
 import { t } from '@/test/i18n.ts'
+import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
+import { mountBrGeneralStep, createBrGeneralFormData } from '@/test/mount-br-general-step.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import UiInput from '@core/components/ui/input/UiInput.vue'
-import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, h, reactive, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { findShownSelections } from '@core-test/select.ts'
+import { flushPromises } from '@vue/test-utils'
+import { reactive } from 'vue'
 import type { BackupRepositoryType } from 'xo-remote-parser'
 
-vi.mock(import('@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'), () => ({
-  useXoProxyCollection: (() => ({ proxies: ref([]) })) as unknown as typeof useXoProxyCollection,
-}))
+mockXoProxyCollection()
+
+beforeEach(() => {
+  proxyCollectionMock.reset()
+})
 
 const ENCRYPTION_KEY = '0123456789abcdef0123456789ABCDEF'
 
-const OBFUSCATED_VALUE = 'obfuscated-q3oi6d9X8uenGvdLnHk2'
-
-function createGeneralFormData(): BackupRepositoryGeneralFormData {
-  return { name: '', type: undefined, backupFormat: undefined, proxy: undefined, encrypted: false, encryptionKey: '' }
-}
-
 async function mountGeneralForm(formData: Partial<BackupRepositoryGeneralFormData> = {}) {
-  const result = mountComposable(() => {
-    const { t } = useI18n()
-
-    return { ...useBackupRepositoryGeneralForm(reactive(createGeneralFormData())), t }
-  }).wrapper.vm
+  const result = mountComposable(() => useBackupRepositoryGeneralForm(reactive(createBrGeneralFormData()))).wrapper.vm
 
   const { type, ...otherFormData } = formData
 
@@ -45,7 +38,7 @@ async function mountGeneralForm(formData: Partial<BackupRepositoryGeneralFormDat
 }
 
 function createEditGeneralForm(formData: Partial<BackupRepositoryGeneralFormData>) {
-  return useBackupRepositoryGeneralForm(reactive({ ...createGeneralFormData(), ...formData }), {
+  return useBackupRepositoryGeneralForm(reactive(createBrGeneralFormData(formData)), {
     isEditing: true,
   })
 }
@@ -55,14 +48,7 @@ function mountEditGeneralForm(formData: Partial<BackupRepositoryGeneralFormData>
 }
 
 function findDisabledSelects(formData: Partial<BackupRepositoryGeneralFormData>) {
-  const wrapper = mount(
-    defineComponent(() => {
-      const { bindings } = createEditGeneralForm(formData)
-
-      return () => h(BackupRepositoryGeneralStep, { bindings })
-    }),
-    { global: createGlobalTestConfig() }
-  )
+  const { wrapper } = mountBrGeneralStep(formData, { isEditing: true })
 
   return wrapper
     .findAllComponents(BackupRepositoryFormSelect)
@@ -157,9 +143,9 @@ describe('validate', () => {
     const result = await mountGeneralForm()
 
     expect(await result.validate()).toBe(false)
-    expect(result.bindings.name.error).toBeDefined()
-    expect(result.bindings.type.error).toBeDefined()
-    expect(result.bindings.backupFormat.error).toBeDefined()
+    expect(result.bindings.name.error).toEqual(requiredMessage())
+    expect(result.bindings.type.error).toEqual(requiredMessage())
+    expect(result.bindings.backupFormat.error).toEqual(requiredMessage())
   })
 
   it('accepts a name, a type and a format, without proxy nor encryption', async () => {
@@ -172,7 +158,7 @@ describe('validate', () => {
     const result = await mountGeneralForm({ name: 'My repository', type: 's3', encrypted: true })
 
     expect(await result.validate()).toBe(false)
-    expect(result.bindings.encryptionKey.error).toBeDefined()
+    expect(result.bindings.encryptionKey.error).toEqual(requiredMessage())
   })
 
   it('accepts any encryption key, its format being checked by the form using it', async () => {
@@ -227,12 +213,15 @@ describe('edit mode', () => {
     expect(result.bindings.encrypted.disabled).toBe(true)
   })
 
-  it('locks the type and the format of an encrypted repository, as the encryption requires the block based one', () => {
+  it('locks the type and the format of an encrypted repository', () => {
     expect(findDisabledSelects(ENCRYPTED_NFS_FORM_DATA)).toEqual([t('type'), t('backup-format')])
   })
 
-  it('locks only the type of an unencrypted repository', () => {
-    expect(findDisabledSelects({ name: 'My repository', type: 'nfs', backupFormat: 'block' })).toEqual([t('type')])
+  it('locks the type and the format of an unencrypted repository', () => {
+    expect(findDisabledSelects({ name: 'My repository', type: 'nfs', backupFormat: 'block' })).toEqual([
+      t('type'),
+      t('backup-format'),
+    ])
   })
 
   it('accepts the obfuscated key sent back by the API', async () => {
@@ -245,5 +234,55 @@ describe('edit mode', () => {
     const result = mountEditGeneralForm(ENCRYPTED_NFS_FORM_DATA)
 
     expect(result.buildUrlOptions()).toEqual({ useVhdDirectory: true, encryptionKey: OBFUSCATED_VALUE })
+  })
+})
+
+describe('multi-edit mode', () => {
+  function createMultiEditOptions(mixedFields: (keyof BackupRepositoryGeneralFormData)[] = []) {
+    return { isEditing: true, isMultiEdit: true, mixedFields }
+  }
+
+  function createMultiEditGeneralForm(
+    formData: Partial<BackupRepositoryGeneralFormData>,
+    mixedFields?: (keyof BackupRepositoryGeneralFormData)[]
+  ) {
+    return useBackupRepositoryGeneralForm(
+      reactive(createBrGeneralFormData(formData)),
+      createMultiEditOptions(mixedFields)
+    )
+  }
+
+  // The type, the format and the proxy selects, in their order on the step
+  function mountMultiEditStep(
+    formData: Partial<BackupRepositoryGeneralFormData>,
+    mixedFields?: (keyof BackupRepositoryGeneralFormData)[]
+  ) {
+    return mountBrGeneralStep(formData, createMultiEditOptions(mixedFields)).wrapper
+  }
+
+  it('shows the mixed value on the type, the format and the proxy which differ between the repositories', () => {
+    const wrapper = mountMultiEditStep({ name: 'My repository' }, ['type', 'backupFormat', 'proxy'])
+
+    expect(findShownSelections(wrapper)).toEqual([t('mixed-value'), t('mixed-value'), t('mixed-value')])
+  })
+
+  it('shows the values shared by all the repositories', () => {
+    const wrapper = mountMultiEditStep({ name: 'My repository', type: 'nfs', backupFormat: 'block', proxy: null })
+
+    expect(findShownSelections(wrapper)).toEqual([t('nfs'), t('block-based'), t('none')])
+  })
+
+  it('removes the proxy of all the repositories with "None"', () => {
+    const wrapper = mountMultiEditStep({ name: 'My repository', proxy: null }, ['proxy'])
+
+    expect(findShownSelections(wrapper).at(-1)).toBe(t('none'))
+  })
+
+  it('accepts a type and a format left mixed', async () => {
+    const result = mountComposable(() =>
+      createMultiEditGeneralForm({ name: 'My repository' }, ['type', 'backupFormat'])
+    ).wrapper.vm
+
+    expect(await result.validate()).toBe(true)
   })
 })

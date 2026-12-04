@@ -5,6 +5,7 @@
  * @typedef {import('vhd-lib/Vhd/VhdFile.js').VhdFile} VhdFile
  * @typedef {import('vhd-lib/_createFooterHeader.js').VhdFooter} VhdFooter
  * @typedef {import('@xen-orchestra/disk-transform').DiskBlock} DiskBlock
+ * @typedef {import('vhd-lib/disk-consumer/compressedBlock.mjs').CompressedDiskBlock} CompressedDiskBlock
  * @typedef {import('@xen-orchestra/fs').RemoteHandlerAbstract} RemoteHandlerAbstract
  *
 
@@ -15,7 +16,7 @@ import { RemoteDisk } from './RemoteDisk.mjs'
 import { DISK_TYPES } from 'vhd-lib/_constants.js'
 import { isVhdAlias, resolveVhdAlias } from 'vhd-lib/aliases.js'
 import { stringify } from 'uuid'
-import { dirname, join } from 'node:path'
+import { dirname, join, basename } from 'node:path'
 import { RemoteVhdDiskChain } from './RemoteVhdDiskChain.mjs'
 import { normalize } from '@xen-orchestra/fs/path'
 
@@ -51,15 +52,30 @@ export class RemoteVhdDisk extends RemoteDisk {
   #dispose = () => {}
 
   /**
+   * @type {string | undefined}
+   */
+  #rawBlocksCompression
+
+  /**
+   * set in init(): this disk is a VHD directory using #rawBlocksCompression
+   * @type {boolean}
+   */
+  #rawBlocks = false
+
+  /**
    * @param {Object} params
    * @param {RemoteHandlerAbstract} params.handler
    * @param {string} params.path
+   * @param {string} [params.rawBlocksCompression] if this disk is a VHD directory using this compression, its blocks
+   *   are read as stored (see CompressedDiskBlock), to be written as is in a VHD directory using the same compression.
+   *   Otherwise (plain VHD, other compression), they are read normally
    */
-  constructor({ handler, path }) {
+  constructor({ handler, path, rawBlocksCompression }) {
     super()
     // @todo : ensure this is the full path from the root of the remote
     this.#path = path
     this.#handler = handler
+    this.#rawBlocksCompression = rawBlocksCompression
   }
 
   /**
@@ -82,6 +98,9 @@ export class RemoteVhdDisk extends RemoteDisk {
           this.#vhd = undefined
           throw Object.assign(new Error("Can't init vhd directory without using alias"), { code: 'NOT_SUPPORTED' })
         }
+        // the disk may predate a change of the remote configuration: only use its raw blocks if they match
+        this.#rawBlocks =
+          this.#rawBlocksCompression !== undefined && this.#getCompressionType() === this.#rawBlocksCompression
 
         if (!options.ignoreBlockIndexes) {
           await this.#vhd.readBlockAllocationTable()
@@ -119,9 +138,9 @@ export class RemoteVhdDisk extends RemoteDisk {
   /**
    * @returns {number} size
    */
-  getSizeOnDisk() {
+  getStreamSize() {
     if (this.#vhd === undefined) {
-      throw new Error(`can't call getVirtualSize of a RemoteVhdDisk before init`)
+      throw new Error(`can't call getStreamSize of a RemoteVhdDisk before init`)
     }
 
     return this.#vhd.streamSize()
@@ -266,11 +285,21 @@ export class RemoteVhdDisk extends RemoteDisk {
   /**
    * Reads a specific block from the VHD.
    * @param {number} index
-   * @returns {Promise<DiskBlock>} diskBlock
+   * @returns {Promise<DiskBlock | CompressedDiskBlock>} diskBlock
    */
   async readBlock(index) {
     if (this.#vhd === undefined) {
       throw new Error(`can't call readBlock of a RemoteVhdDisk before init`)
+    }
+    if (this.#rawBlocks) {
+      /** @type {CompressedDiskBlock} */
+      const block = {
+        index,
+        // only a VHD directory has a compression, checked in init()
+        data: await /** @type {VhdDirectory} */ (this.#vhd).readCompressedBlock(index),
+        compression: /** @type {string} */ (this.#rawBlocksCompression),
+      }
+      return block
     }
     const { data } = await this.#vhd.readBlock(index)
     return {
@@ -293,9 +322,7 @@ export class RemoteVhdDisk extends RemoteDisk {
       (await childDisk.isDirectory())
     ) {
       try {
-        await this.#handler.rename(childDisk.getBlockPath(index), this.getBlockPath(index))
-
-        this.setAllocatedBlocks([index])
+        await /** @type {VhdDirectory} */ (this.#vhd).moveBlockFrom(index, childDisk.getBlockPath(index))
       } catch (error) {
         // @ts-ignore
         if (error.code === 'ENOENT' && isResumingMerge === true) {
@@ -304,9 +331,6 @@ export class RemoteVhdDisk extends RemoteDisk {
 
           // it will throw an error if block is missing in parent
           // won't detect if the block was already in parent and is broken/missing in child
-
-          // since we can't know the initial size, this will create a discrepancy
-          // on the size
           const { data } = await this.readBlock(index)
           if (data.length !== this.getBlockSize()) {
             throw error
@@ -364,6 +388,39 @@ export class RemoteVhdDisk extends RemoteDisk {
 
     // Checks that the BAT is at least as big as the provided block count, if not, increases it and shift the blocks position
     await this.#vhd.ensureBatSize(blockCount)
+  }
+
+  /**
+   * Write the disk size to its size.json metadata file, if it is known.
+   * Does nothing to a VHD file
+   *
+   * @returns  {Promise<void>}
+   */
+  async saveSizeOnDisk() {
+    if (this.#vhd === undefined) {
+      throw new Error(`can't call saveSizeOnDisk of a RemoteVhdDisk before init`)
+    }
+
+    if (this.#vhd instanceof VhdDirectory) {
+      await this.#vhd.saveSize()
+    }
+  }
+
+  /**
+   * Returns the space used by the data and undefined if unknown
+   *
+   * @returns  {Promise<number|undefined>}
+   */
+  async readSizeOnDisk() {
+    if (this.#vhd === undefined) {
+      throw new Error(`can't call readSizeOnDisk of a RemoteVhdDisk before init`)
+    }
+
+    if (this.#vhd instanceof VhdDirectory) {
+      return this.#vhd.readSizeOnDisk()
+    } else {
+      return this.#handler.getSizeOnDisk(await resolveVhdAlias(this.#handler, this.#path))
+    }
   }
 
   /**
@@ -458,15 +515,29 @@ export class RemoteVhdDisk extends RemoteDisk {
 
   /**
    * Rename alias/disk
+   *
+   * A plain VHD file renamed to an alias is moved to the `data` directory next to the alias, which then points to it.
    * @param {string} newPath
    */
   async rename(newPath) {
     if (isVhdAlias(newPath)) {
-      const dataPath = await resolveVhdAlias(this.#handler, this.#path)
+      if (isVhdAlias(this.#path)) {
+        const dataPath = await resolveVhdAlias(this.#handler, this.#path)
 
-      await this.#handler.unlink(newPath)
-      await VhdAbstract.createAlias(this.#handler, newPath, dataPath)
-      await this.#handler.unlink(this.#path)
+        await this.#handler.unlink(newPath)
+        await VhdAbstract.createAlias(this.#handler, newPath, dataPath)
+        await this.#handler.unlink(this.#path)
+      } else {
+        // the file is the data itself: keep it, under `data` to be claimed by the alias
+        //
+        // if interrupted before the alias is created, the data stays in `data` without any alias, like when
+        // interrupted after `newPath` has been removed in the other case
+        const dataPath = join(dirname(newPath), 'data', basename(this.#path))
+        await this.#handler.rename(this.#path, dataPath)
+
+        await this.#handler.unlink(newPath)
+        await VhdAbstract.createAlias(this.#handler, newPath, dataPath)
+      }
 
       this.#path = newPath
     } else {

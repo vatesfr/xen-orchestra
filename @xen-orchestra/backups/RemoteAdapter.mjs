@@ -3,6 +3,7 @@ import { asyncMap, asyncMapSettled } from '@xen-orchestra/async-map'
 import { createLogger } from '@xen-orchestra/log'
 import { stringify } from 'uuid'
 import { decorateMethodsWith } from '@vates/decorate-with'
+import assert from 'node:assert'
 import { basename, dirname, join, resolve } from 'node:path'
 import { normalize } from '@xen-orchestra/fs/path'
 import { synchronized } from 'decorator-synchronized'
@@ -26,6 +27,7 @@ import { formatFilenameDate } from './_filenameDate.mjs'
 import { isMetadataFile } from './_backupType.mjs'
 import {
   isKnownJournalEvent,
+  purgeBackupJournal,
   readBackupJournal,
   writeBackupJournalEntries,
   writeBackupJournalEntry,
@@ -36,6 +38,7 @@ import { watchStreamSize } from './_watchStreamSize.mjs'
 import { RemoteVhdDisk, openDiskChain, openDisposableDisk } from '@xen-orchestra/backup-archive/disks'
 import { toVhdStream, writeToVhdDirectory } from 'vhd-lib/disk-consumer/index.mjs'
 import { ReadAhead } from '@xen-orchestra/disk-transform'
+import { getVmBackupSizeOnDisk } from './formatVmBackups.mjs'
 
 export const DIR_XO_CONFIG_BACKUPS = 'xo-config-backups'
 
@@ -64,6 +67,10 @@ export class RemoteAdapter {
     this._handler = handler
     this._readCacheListVmBackups = synchronized.withKey()(this._readCacheListVmBackups)
     this._useGetDiskLegacy = useGetDiskLegacy
+
+    // Cache of the partition list per diskId, populated by listPartitions and evicted by
+    // getDisk when the disk is unmounted
+    this._partitionsCache = new Map()
   }
 
   get handler() {
@@ -317,6 +324,14 @@ export class RemoteAdapter {
     return this.handler.getConfig('useVhdDirectory')
   }
 
+  /**
+   * @returns {string | undefined} the compression of the VHD directories written on this remote ('none' if not
+   *   compressed), undefined if this remote writes plain VHD files
+   */
+  getVhdDirectoryCompression() {
+    return this.useVhdDirectory() ? (this.handler.getConfig('compressionType') ?? 'brotli') : undefined // compatibility layer
+  }
+
   #useAlias() {
     return this.useVhdDirectory()
   }
@@ -546,6 +561,14 @@ export class RemoteAdapter {
     return readBackupJournal(this._handler, cursor, opts)
   }
 
+  /**
+   * @param {number} before timestamp in ms, the journal days before its own are removed
+   * @returns {Promise<void>}
+   */
+  async purgeBackupJournal(before) {
+    return purgeBackupJournal(this._handler, before)
+  }
+
   // Same as `readBackupJournal()`, with the current metadata of the added and changed backups
   // attached, so that a listing can be brought up to date from the result alone, in a single
   // round-trip for a caller which is not on this host.
@@ -665,25 +688,35 @@ export class RemoteAdapter {
     return path
   }
 
-  async writeVhd(path, disk, { validator = noop, writeBlockConcurrency, uuid, parentUuid, parentPath } = {}) {
+  /**
+   *  `signal` stops the write once aborted: the partial disk is then removed
+   * 
+   * @returns {Promise<{size: number, sizeOnDisk: number}>}
+   */
+  async writeVhd(path, disk, { signal, validator = noop, writeBlockConcurrency, uuid, parentUuid, parentPath } = {}) {
     const handler = this._handler
 
     if (this.useVhdDirectory()) {
       return await writeToVhdDirectory({
         disk,
+        signal,
         target: {
           handler,
           path,
           concurrency: writeBlockConcurrency,
           validator,
-          compression: handler.getConfig('compressionType') ?? 'brotli', // compatibility layer
+          compression: this.getVhdDirectoryCompression(),
           uuid,
           parentUuid,
           parentPath,
         },
       })
     } else {
-      const stream = await toVhdStream(disk, { uuid, parentUuid, parentPath })
+      const stream = await toVhdStream(disk, { signal, uuid, parentUuid, parentPath })
+      // the stream starts reading the disk before the output stream is piped (`outputStream()` creates it first): an
+      // error in between (an abort, a read error) must not be emitted without listener, which would crash the process
+      // the pipeline still fails with this error, kept by the stream
+      stream.on('error', noop)
       const size = await this.outputStream(path, stream, {
         validator,
         // no checksum for VHDs, because they will be invalidated by
@@ -691,7 +724,8 @@ export class RemoteAdapter {
         checksum: false,
       })
       await validator(path)
-      return size
+      const sizeOnDisk = await this._handler.getSizeOnDisk(path)
+      return { size, sizeOnDisk }
     }
   }
 
@@ -716,19 +750,24 @@ export class RemoteAdapter {
   }
 
   // open the  hierarchy of ancestors until we find a full one
-  async _createVhdDisk(handler, path, { useChain }) {
+  async _createVhdDisk(handler, path, { useChain, rawBlocksCompression }) {
     let disk
     if (useChain) {
+      assert.strictEqual(rawBlocksCompression, undefined, `can't read raw blocks of a disk chain`)
       disk = await openDiskChain({ handler, path })
     } else {
-      disk = new RemoteVhdDisk({ handler, path })
+      disk = new RemoteVhdDisk({ handler, path, rawBlocksCompression })
       await disk.init()
     }
     disk = new ReadAhead(disk)
     return disk
   }
 
-  async readIncrementalVmBackup(metadata, ignoredVdis, { useChain = true } = {}) {
+  /**
+   * `rawBlocksCompression`: the blocks of the VHD directories using this compression are read as stored (see
+   * RemoteVhdDisk), to be written as is in a remote using the same compression
+   */
+  async readIncrementalVmBackup(metadata, ignoredVdis, { useChain = true, rawBlocksCompression } = {}) {
     const handler = this._handler
     const { vbds, vhds, vifs, vm, vmSnapshot, vtpms } = metadata
     const dir = dirname(metadata._filename)
@@ -736,7 +775,7 @@ export class RemoteAdapter {
     const disks = {}
     await asyncMapSettled(Object.keys(vdis), async ref => {
       delete vdis[ref].baseVdi
-      disks[ref] = await this._createVhdDisk(handler, join(dir, vhds[ref]), { useChain })
+      disks[ref] = await this._createVhdDisk(handler, join(dir, vhds[ref]), { useChain, rawBlocksCompression })
     })
 
     return {
@@ -856,9 +895,11 @@ export class RemoteAdapter {
     return reduce(
       backups,
       (prev, backup) => {
-        const _backup = Array.isArray(backup) ? this.#computeTotalBackupSizeRecursively(backup) : backup
+        const size = Array.isArray(backup)
+          ? this.#computeTotalBackupSizeRecursively(backup).onDisk
+          : (getVmBackupSizeOnDisk(backup) ?? backup.size)
         return {
-          onDisk: prev.onDisk + (_backup.onDisk ?? _backup.size),
+          onDisk: prev.onDisk + size,
         }
       },
       { onDisk: 0 }

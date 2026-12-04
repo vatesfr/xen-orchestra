@@ -172,6 +172,18 @@ These classes MUST be used to ensure the typography is consistent across all com
 >
 > `<div class="typo-body-regular` />
 
+## Component MUST use the z-index variables
+
+A z-index only means something compared to the others: a menu, a select dropdown and a modal can all show at the same time. To keep them in the right order, each layer is a variable of the [z-index file](../../lib/assets/css/_z-indexes.pcss), from bottom to top:
+
+- `--z-index-panel`: the sidebar, the side panels and the mobile menu laid over the page, and the backdrop under them
+- `--z-index-popup`: the popups opened from the page (menus), which stay under an overlay opened from one of their items
+- `--z-index-overlay-backdrop` and `--z-index-overlay`: the overlays (modals, drawers) and their backdrop
+- `--z-index-overlay-popup`: the popups above the overlays: the menus opened from the current overlay, and the select dropdowns, which close as soon as something else is clicked
+- `--z-index-tooltip`: the tooltips, above everything
+
+Use the variable of the layer the element belongs to rather than a number. If none fits, add a layer to the file.
+
 ## New CSS features support
 
 We try to keep up to date with new CSS features and use them when they address a problem or specific integration use case.
@@ -211,3 +223,14 @@ So, a small utility can be used to add this style on the element that needs it:
 ```
 
 Then, you can tweak the `inset` property to get the desired result.
+
+## `•` separator utility
+
+To separate inline parts with an interpunct (`•`), wrap them in `VtsInlineParts` (`@core/components/inline-parts/VtsInlineParts.vue`) with `separator="bullet"`: each rendered child after the first gets the separator, so a child hidden by `v-if` leaves no stray one. It renders a `<span>` with the global `interpunct-list` class, which a container that must stay another element can carry itself.
+
+```html
+<VtsInlineParts separator="bullet">
+  <span>{{ t('n-hosts', { n: hostCount }) }}</span>
+  <span v-if="srCount !== undefined">{{ t('n-srs', { n: srCount }) }}</span>
+</VtsInlineParts>
+```

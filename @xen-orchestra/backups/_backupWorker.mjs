@@ -75,7 +75,6 @@ class BackupWorker {
       yield new RemoteAdapter(handler, {
         debounceResource: this.debounceResource,
         dirMode: this.#config.dirMode,
-        vhdDirectoryCompression: this.#config.vhdDirectoryCompression,
       })
     } finally {
       await handler.forget()
@@ -179,6 +178,8 @@ process.on('message', async message => {
         ? await Task.run(
             {
               properties: { name: 'backup run', ...message.data.jobData },
+              // the steps of an aborted backup are skipped, as when the backup runs in the main thread
+              skipSubtasksAfterAbort: true,
               onProgress: data =>
                 emitMessage({
                   data,

@@ -35,6 +35,17 @@ function define(object, property, value) {
 
 const noop = Function.prototype
 
+// aborts `controller` when `signal` is aborted, right away if it already is
+//
+// `signal.aborted` must be checked: the abort event of an already aborted signal is never dispatched again
+function followSignal(signal, controller) {
+  if (signal.aborted) {
+    controller.abort(signal.reason)
+  } else {
+    signal.addEventListener('abort', () => controller.abort(signal.reason), { once: true })
+  }
+}
+
 const FAILURE = 'failure'
 const PENDING = 'pending'
 const SUCCESS = 'success'
@@ -86,11 +97,12 @@ class Task {
     }
   }
 
-  // These two properties should not be used outside the class
+  // These properties should not be used outside the class
   //
   // To ensure compatibility between multiple versions of this lib, they are kept public for now
   _abortController = new AbortController()
   _onProgress
+  _skipSubtasksAfterAbort = false
 
   get id() {
     // Use a compact, sortable, string representation of the creation date,
@@ -110,18 +122,26 @@ class Task {
     return this.#status
   }
 
-  constructor({ properties, onProgress } = {}) {
+  // `skipSubtasksAfterAbort` (root task only, inherited by its subtasks): a subtask created after the abort is
+  // aborted right away, so the steps of an aborted task are skipped.
+  //
+  // `cleanup`: this subtask does not follow the abort of its parent, so that it still runs after an abort.
+  constructor({ properties, onProgress, cleanup = false, skipSubtasksAfterAbort = false } = {}) {
     this.#startData = { properties }
 
+    // the parent signal this task's abort follows, once its own listener is registered
+    let parentSignal
     if (onProgress !== undefined) {
       this._onProgress = onProgress
+      this._skipSubtasksAfterAbort = skipSubtasksAfterAbort
     } else {
       const parent = getTask()
       if (parent !== undefined) {
-        const { signal } = parent._abortController
-        signal.addEventListener('abort', () => {
-          this._abortController.abort(signal.reason)
-        })
+        // `_skipSubtasksAfterAbort` is missing on a task created by an older version of this library
+        this._skipSubtasksAfterAbort = parent._skipSubtasksAfterAbort === true
+        if (!cleanup) {
+          parentSignal = parent._abortController.signal
+        }
 
         this._onProgress = parent._onProgress
         this.#startData.parentId = parent.id
@@ -138,10 +158,23 @@ class Task {
         this.#emit('abortionRequested', { reason: signal.reason })
 
         if (!this.#running) {
+          this.#endedByAbort = true
           this.#end(FAILURE, signal.reason)
         }
       }
     })
+
+    if (parentSignal !== undefined) {
+      if (this._skipSubtasksAfterAbort) {
+        // after the listener above: a task created under an aborted parent is aborted, and ended, right away (its
+        // `run()` then rejects without calling its function), as if its parent had been aborted just after its creation
+        followSignal(parentSignal, this._abortController)
+      } else {
+        parentSignal.addEventListener('abort', () => {
+          this._abortController.abort(parentSignal.reason)
+        })
+      }
+    }
   }
 
   abort(reason) {
@@ -192,8 +225,14 @@ class Task {
     return result
   }
 
+  #endedByAbort = false
   #running = false
   async runInside(fn) {
+    // aborted before it could run, either directly or because it was created under an aborted parent
+    if (this.#endedByAbort) {
+      throw this._abortController.signal.reason
+    }
+
     assert.equal(this.status, PENDING)
     assert.equal(this.#running, false)
     this.#running = true

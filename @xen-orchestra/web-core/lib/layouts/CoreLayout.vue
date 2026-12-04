@@ -95,7 +95,7 @@ function handleBackdropClick() {
     display: flex;
     flex: 1;
     min-height: 0;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   .header {

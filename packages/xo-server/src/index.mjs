@@ -17,6 +17,7 @@ import once from 'lodash/once.js'
 import proxyAddr from 'proxy-addr'
 import proxyConsole from './proxy-console.mjs'
 import { getProxyTargetUrl } from './_getProxyTargetUrl.mjs'
+import { createProxyUpgradeHandler } from './_updaterProxy.mjs'
 import pw from 'pw'
 import serveStatic from 'serve-static'
 import stoppable from 'stoppable'
@@ -169,6 +170,13 @@ const DEFAULT_HELMET_CONFIG = {
 // `/v5/netdata` self-proxies to `/netdata` (see config.toml)
 const CSP_EXEMPT_PREFIXES = ['/v5/netdata', '/netdata']
 
+function cookieConfig(cookieCfg) {
+  return {
+    sameSite: 'lax',
+    ...cookieCfg,
+  }
+}
+
 async function createExpressApp(config) {
   const app = createExpress()
 
@@ -226,7 +234,9 @@ async function createExpressApp(config) {
 
   // Registers the body-parser middleware, necessary for Passport to
   // access the username and password from the sign in form.
-  app.use(bodyParser.urlencoded({ extended: false }))
+  const signInBodyParser = bodyParser.urlencoded({ extended: false })
+  app.use('/signin', signInBodyParser)
+  app.use('/signin-otp', signInBodyParser)
 
   // Registers Passport's middlewares.
   app.use(passport.initialize())
@@ -334,7 +344,7 @@ async function setUpPassport(express, xo, { authentication: authCfg, http: { coo
     if (clientId === undefined) {
       clientId = Math.random().toString(36).slice(2)
       res.cookie('clientId', clientId, {
-        ...cookieCfg,
+        ...cookieConfig(cookieCfg),
 
         // no reason for this entry to ever expire, can be set to a long duration
         maxAge: TEN_YEARS,
@@ -356,7 +366,7 @@ async function setUpPassport(express, xo, { authentication: authCfg, http: { coo
   }
   const saveToken = async (token, req, res, next) => {
     res.cookie('token', token.id, {
-      ...cookieCfg,
+      ...cookieConfig(cookieCfg),
 
       // a session (non-permanent) cookie must not have an expiration date
       // because it must not survive browser restart
@@ -655,7 +665,7 @@ async function createWebServer({ listen, listenOptions }) {
 
 // ===================================================================
 
-const setUpProxies = (express, opts, xo) => {
+const setUpProxies = (express, opts, xo, useForwardedHeaders) => {
   if (!opts) {
     return
   }
@@ -744,22 +754,7 @@ const setUpProxies = (express, opts, xo) => {
   })
   xo.hooks.on('stop', () => fromCallback.call(webSocketServer, 'close'))
 
-  express.on('upgrade', (req, socket, head) => {
-    const { url } = req
-
-    for (const prefix in opts) {
-      if (url.startsWith(prefix)) {
-        const { targetUrl, isLocal } = getProxyTargetUrl(opts[prefix], 'ws:', userHttpConfig)
-
-        proxy.ws(req, socket, head, {
-          agent: isLocal ? undefined : xo.httpAgent,
-          target: targetUrl.href + url.slice(prefix.length),
-        })
-
-        return
-      }
-    }
-  })
+  express.on('upgrade', createProxyUpgradeHandler({ log, opts, proxy, useForwardedHeaders, userHttpConfig, xo }))
 }
 
 // ===================================================================
@@ -1078,6 +1073,11 @@ export default async function main(args) {
   // Must be set up before the API.
   express.use(xo._handleHttpRequest.bind(xo))
 
+  // the browser serving an ISO, see the browser-media mixin
+  webServer.on('upgrade', (req, socket, head) => {
+    xo.handleBrowserMediaUpgrade(req, socket, head, proxyAddr(req, useForwardedHeaders))
+  })
+
   setUpStaticFiles(express, config.http.publicMounts)
 
   // Everything above is not protected by the sign in, allowing xo-cli
@@ -1087,7 +1087,7 @@ export default async function main(args) {
   // Must be set up before the static files.
   setUpApi(webServer, xo, config, useForwardedHeaders)
 
-  setUpProxies(express, config.http.proxies, xo)
+  setUpProxies(express, config.http.proxies, xo, useForwardedHeaders)
 
   if (!safeMode) {
     await registerPlugins(xo)

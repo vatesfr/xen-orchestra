@@ -13,6 +13,7 @@ import { SynchronizedDisk, ThrottledDisk } from '@xen-orchestra/disk-transform'
 import { AggregatedIncrementalRemoteWriter } from '../_writers/AggregatedIncrementalRemoteWriter.mjs'
 import { Task } from '@vates/task'
 import { TaskProgressHandler } from './_TaskProgressHandler.mjs'
+import { meterDisk } from '../../_SourceReadTask.mjs'
 
 const { warn } = createLogger('xo:backups:Incrementalremote')
 class IncrementalRemoteVmBackupRunner extends AbstractRemote {
@@ -62,14 +63,35 @@ class IncrementalRemoteVmBackupRunner extends AbstractRemote {
     })
     // yeah , let's go
   }
+
+  /**
+   * the block files can be copied as stored, never decompressed nor recompressed, if all the writers write VHD
+   * directories with the same compression (the source disks must also use it, checked per disk when reading)
+   * @returns {string | undefined} the common compression, undefined if a writer writes plain VHD files or if they differ
+   */
+  #getRawBlocksCompression() {
+    const compressions = new Set([...this._writers].map(writer => writer.getVhdDirectoryCompression()))
+    // a single undefined value means plain VHD files on every writer: no raw blocks either
+    return compressions.size === 1 ? [...compressions][0] : undefined
+  }
+
   async _run() {
     const transferList = await this._computeTransferList(({ mode }) => mode === 'delta')
+    // the source remote writes with the same compression as all the writers: the blocks can be copied as stored
+    // this is based on the remote configurations, each source disk checks its own compression since it may predate a
+    // configuration change, and falls back to a normal read
+    const writersCompression = this.#getRawBlocksCompression()
+    const rawBlocksCompression =
+      writersCompression === this._sourceRemoteAdapter.getVhdDirectoryCompression() ? writersCompression : undefined
     const nbTransferrableVms = transferList.length
     let nbTransferredVms = 0
     for (const metadata of transferList) {
+      // an abort during the previous VM's writer steps: its disks would be opened and never closed
+      Task.abortSignal?.throwIfAborted()
       assert.strictEqual(metadata.mode, 'delta')
       const incrementalExport = await this._sourceRemoteAdapter.readIncrementalVmBackup(metadata, undefined, {
         useChain: false,
+        rawBlocksCompression,
       })
       // don't trust metadata too much
       // recompute if it's a base backup
@@ -80,6 +102,8 @@ class IncrementalRemoteVmBackupRunner extends AbstractRemote {
         let disk = incrementalExport.disks[key]
         isVhdDifferencing[key] = disk.isDifferencing()
         disk.addProgressHandler(new TaskProgressHandler())
+        // each disk is read once, whatever the number of writers
+        disk = meterDisk(disk, incrementalExport.vdis[key])
         disk = new ThrottledDisk(disk, this._throttleGenerator)
         incrementalExport.disks[key] = new SynchronizedDisk(disk)
       }
@@ -112,7 +136,7 @@ class IncrementalRemoteVmBackupRunner extends AbstractRemote {
 
       await this._callWriters(writer => writer.cleanup(), 'writer.cleanup()')
       // for healthcheck
-      this._tags = metadata.vm.tags
+      this._vm = metadata.vm
       nbTransferredVms++
       Task.set('progress', Math.round((nbTransferredVms * 100) / nbTransferrableVms))
     }

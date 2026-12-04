@@ -1,9 +1,11 @@
 import { createLogger } from '@xen-orchestra/log'
+import { Task } from '@vates/task'
 
 import { forkStreamUnpipe } from '../_forkStreamUnpipe.mjs'
 import { FullRemoteWriter } from '../_writers/FullRemoteWriter.mjs'
 import { FullXapiWriter } from '../_writers/FullXapiWriter.mjs'
 import { watchStreamSize } from '../../_watchStreamSize.mjs'
+import { SourceReadTask } from '../../_SourceReadTask.mjs'
 import { AbstractXapi } from './_AbstractXapi.mjs'
 import { AggregatedFullRemoteWriter } from '../_writers/AggregatedFullRemoteWriter.mjs'
 import { AggregatedFullXapiWriter } from '../_writers/AggregatedFullXapiWriter.mjs'
@@ -55,6 +57,8 @@ export const FullXapi = class FullXapiVmBackupRunner extends AbstractXapi {
       (
         await this._xapi.VM_export(exportedVm.$ref, {
           compress: Boolean(compression) && (compression === 'native' ? 'gzip' : 'zstd'),
+          // the export stream fails once the backup is aborted, which stops the writers
+          signal: Task.abortSignal,
           useSnapshot: false,
         })
       ).body
@@ -78,7 +82,8 @@ export const FullXapi = class FullXapiVmBackupRunner extends AbstractXapi {
       maxStreamLength += XVA_BLOCK_SIZE * nbBlocks + headersSize
     }
 
-    const sizeContainer = watchStreamSize(stream)
+    // the export is read once, whatever the number of writers
+    const sizeContainer = watchStreamSize(stream, { size: 0, readTask: new SourceReadTask('read') })
 
     const transferStart = Date.now()
     await this._callWriters(
