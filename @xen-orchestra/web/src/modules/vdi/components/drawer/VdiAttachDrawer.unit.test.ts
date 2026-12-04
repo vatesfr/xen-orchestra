@@ -7,7 +7,7 @@ import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
-import { getVdiAttachBody, VDI_FORM_VM } from '@/test/vdi-form-fixtures.ts'
+import { getVdiAttachBody, VDI_FORM_VDI_ID, VDI_FORM_VM } from '@/test/vdi-form-fixtures.ts'
 import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { findSelectOptionLabels, openSelect, pickSelectOption } from '@core-test/select.ts'
@@ -17,7 +17,8 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 mockXoCollections('pool', 'host', 'sr', 'pbd')
 mockXoVmDeviceCollections('vbd', 'vdi')
 
-const VDI = createVdi()
+// The VDI the drawer attaches
+const VDI = createVdi({ id: VDI_FORM_VDI_ID })
 
 const SR = createSr({ id: VDI.$SR, $pool: VDI_FORM_VM.$pool, VDIs: [VDI.id] })
 

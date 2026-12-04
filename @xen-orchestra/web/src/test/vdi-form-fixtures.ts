@@ -18,7 +18,7 @@ import { DOMAIN_TYPE, VBD_MODE } from '@vates/types'
 
 export const VDI_FORM_VM = createVm()
 
-// The same VM, booting in PV mode: only its VDIs can be bootable
+// A copy of that VM (same id and pool), booting in PV mode: only its VDIs can be bootable
 export const VDI_FORM_PV_VM = createVm({ virtualizationMode: DOMAIN_TYPE.PV })
 
 // The only SR of the pool of the VM
@@ -52,11 +52,11 @@ export const IMPORT_VDI_PAYLOAD: ImportVdiPayload = { ...VDI_SHARED_PAYLOAD, fil
 // The same import, attached to no VM
 export const DETACHED_IMPORT_VDI_PAYLOAD: ImportVdiPayload = { ...IMPORT_VDI_PAYLOAD, vm: undefined }
 
-// The id the server gives the created or imported VDI
+// The id of the VDI to attach: the one the server gives a created or imported VDI, or an existing one
 export const VDI_FORM_VDI_ID = createVdi().id
 
 // The server answer to the creation or the import of that VDI
-export const VDI_CREATED_RESPONSE: StubbedResponse = [201, { id: VDI_FORM_VDI_ID }]
+const VDI_CREATED_RESPONSE: StubbedResponse = [201, { id: VDI_FORM_VDI_ID }]
 
 // Makes the stubbed `fetch` answer every request with that answer
 export function stubVdiCreated() {
@@ -70,7 +70,7 @@ export function stubVdiJobFailure(failingRequest: 'creation' | 'attachment') {
     : stubFetchResponses(VDI_CREATED_RESPONSE, SERVER_ERROR_RESPONSE)
 }
 
-// The VBD attaching that VDI to the VM, as the jobs post it to `vbds`
+// The VBD attaching that VDI to the VM, as posted to `vbds`
 export function getVdiAttachBody(mode: VBD_MODE, bootable?: boolean): NewVbdPayload {
   return { VM: VDI_FORM_VM.id, VDI: VDI_FORM_VDI_ID, mode, bootable }
 }
