@@ -12,9 +12,11 @@ import { findCardTitleLabel } from '@/test/find-card-title.ts'
 import { findInlineParts } from '@/test/find-parts.ts'
 import { findStateHeroTypes } from '@/test/find-state-hero-types.ts'
 import { getButton, getUiButton } from '@/test/get-button.ts'
-import { getSuccessState } from '@/test/get-success-state.ts'
 import { t } from '@/test/i18n.ts'
-import { v2vVmRowsCollectionsMock } from '@/test/mock-xo-v2v-vm-rows-collections.ts'
+import { mockDeleteModal } from '@/test/mock-delete-modal.ts'
+import { mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { v2vVmRowsCollectionsMock, mockXoV2vVmRowsCollections } from '@/test/mock-xo-v2v-vm-rows-collections.ts'
+import { mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountComponentOnV2vWizard } from '@/test/mount-on-v2v-wizard.ts'
 import { mountV2vListStep, type MountV2vListStepOptions } from '@/test/mount-v2v-list-step.ts'
 import { resetV2vCollectionMocks } from '@/test/reset-v2v-collection-mocks.ts'
@@ -27,49 +29,13 @@ import { V2V_LIST_POOL } from '@/test/v2v-wizard-fixtures.ts'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
+import { getSuccessState } from '@core-test/get-success-state.ts'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 
-vi.mock(
-  import('@/modules/vm/remote-resources/use-xo-vm-collection.ts'),
-  () => import('@/test/mock-xo-v2v-vm-rows-collections.ts')
-)
-vi.mock(
-  import('@/modules/task/remote-resources/use-xo-task-collection.ts'),
-  () => import('@/test/mock-xo-v2v-vm-rows-collections.ts')
-)
-vi.mock(
-  import('@/modules/snapshot/components/remote-resources/use-xo-vm-snapshot-collection.ts'),
-  () => import('@/test/mock-xo-v2v-vm-rows-collections.ts')
-)
-vi.mock(
-  import('@/modules/pool/remote-resources/use-xo-pool-collection.ts'),
-  () => import('@/test/mock-xo-collections.ts')
-)
-vi.mock(
-  import('@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'),
-  () => import('@/test/mock-xo-collections.ts')
-)
-vi.mock(
-  import('@/modules/network/remote-resources/use-xo-network-collection.ts'),
-  () => import('@/test/mock-xo-collections.ts')
-)
-vi.mock(
-  import('@/modules/vm/remote-resources/use-xo-vm-template-collection.ts'),
-  () => import('@/test/mock-xo-collections.ts')
-)
-vi.mock(
-  import('@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'),
-  () => import('@/test/mock-xo-vm-device-collections.ts')
-)
-vi.mock(
-  import('@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'),
-  () => import('@/test/mock-xo-vm-device-collections.ts')
-)
-vi.mock(
-  import('@/modules/vif/remote-resources/use-xo-vif-collection.ts'),
-  () => import('@/test/mock-xo-vm-device-collections.ts')
-)
-vi.mock(import('@core/composables/modals/use-delete-modal.ts'), () => import('@/test/mock-delete-modal.ts'))
+mockXoV2vVmRowsCollections()
+mockXoCollections('network', 'pool', 'sr', 'vmTemplate')
+mockXoVmDeviceCollections('vbd', 'vdi', 'vif')
+mockDeleteModal()
 
 // What each group and line says belongs to useV2vReviewStep and the labels: here only the wiring matters
 async function mountStep(options?: MountV2vListStepOptions) {
@@ -132,7 +98,7 @@ it('shows the default options, then the options of each launchable VM', async ()
   })
   expect(wrapper.getComponent(V2vVmLaunchOptionsTable).props()).toMatchObject({
     rows: [{ id: V2V_WEB_VM.id }, { id: V2V_DB_VM.id }],
-    defaultStopSource: true,
+    defaults: { stopSource: true, docking: false, startVm: false },
   })
 })
 
@@ -140,7 +106,7 @@ it('overrides stopping the source of a VM from its row', async () => {
   const { wrapper } = await mountStep()
   const table = wrapper.getComponent(V2vVmLaunchOptionsTable)
 
-  table.vm.$emit('changeStopSource', V2V_DB_VM.id, false)
+  table.vm.$emit('changeOption', V2V_DB_VM.id, 'stopSource', false)
   await flushPromises()
 
   expect(table.props('rows')[1].overrides).toEqual({ stopSource: false })

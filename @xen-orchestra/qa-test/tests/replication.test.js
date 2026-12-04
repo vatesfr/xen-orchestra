@@ -9,6 +9,7 @@ import {
   generateBackupJobName,
   getBackupTransferredBytes,
   getDefaultSchedule,
+  TEMPORARY_SCHEDULE_ID,
   getScheduleKey,
   waitUntil,
 } from '../utils/index.js'
@@ -96,9 +97,10 @@ describe('Incremental Replication', () => {
     const config = {
       name,
       mode: 'delta',
-      schedules: { '': schedule },
+      schedules: { [TEMPORARY_SCHEDULE_ID]: schedule },
       settings: {
-        '': {
+        '': {},
+        [TEMPORARY_SCHEDULE_ID]: {
           timezone: 'Europe/Paris',
           copyRetention: 3,
           preferNbd: true,

@@ -1,6 +1,15 @@
 <template>
-  <VtsInputWrapper :label :message="messages" wrap-message>
-    <UiInput v-model.trim="model" accent="brand" :type :required :disabled :placeholder :prefix @blur="emit('blur')" />
+  <VtsInputWrapper :label :message="messages" wrap-message :disabled-reason>
+    <UiInput
+      v-model.trim="model"
+      accent="neutral"
+      :type
+      :required
+      :disabled
+      :placeholder
+      :prefix
+      @blur="emit('blur')"
+    />
   </VtsInputWrapper>
 </template>
 
@@ -18,6 +27,7 @@ const { info, error } = defineProps<{
   error?: InputWrapperMessage
   required?: boolean
   disabled?: boolean
+  disabledReason?: string
   placeholder?: string
   prefix?: string
   type?: InputType

@@ -10,8 +10,11 @@ export type FrontXoVmBackupArchive = Pick<XoVmBackupArchive, (typeof vmBackupArc
 const vmBackupArchiveFields = [
   'id',
   'size',
+  'sizeOnDisk',
   'vm',
   'type',
+  'mode',
+  'timestamp',
   'backupRepository', // `backupRepository` is needed by the predicate
 ] as const satisfies readonly (keyof XoVmBackupArchive)[]
 

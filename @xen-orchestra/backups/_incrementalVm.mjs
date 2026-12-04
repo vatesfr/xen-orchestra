@@ -1,12 +1,11 @@
 import groupBy from 'lodash/groupBy.js'
 import ignoreErrors from 'promise-toolbox/ignoreErrors'
 import { asyncMap } from '@xen-orchestra/async-map'
-import { CancelToken } from 'promise-toolbox'
 import { compareVersions } from 'compare-versions'
 import { defer } from 'golike-defer'
 import { Task } from '@vates/task'
 
-import { cancelableMap } from './_cancelableMap.mjs'
+import { abortableMap } from './_abortableMap.mjs'
 import { createVif } from './_createVif.mjs'
 import pick from 'lodash/pick.js'
 import { BASE_DELTA_VDI, CONTENT_KEY, COPY_OF, VM_UUID } from './_otherConfig.mjs'
@@ -28,17 +27,15 @@ export async function updateMemoryFields(xapi, targetVm, vmRecord) {
   await xapi.call('VM.set_memory_limits', targetVm.$ref, staticMin, staticMax, dynamicMin, dynamicMax)
 }
 
-export async function exportIncrementalVm(
-  vm,
-  baseVdis = {},
-  { cancelToken = CancelToken.none, nbdConcurrency = 1, preferNbd } = {}
-) {
+export async function exportIncrementalVm(vm, baseVdis = {}, { signal, nbdConcurrency = 1, preferNbd } = {}) {
   // refs of VM's VDIs → base's VDIs.
 
   const disks = {}
   const vdis = {}
   const vbds = {}
-  await cancelableMap(cancelToken, vm.$VBDs, async (cancelToken, vbd) => {
+  // the signal given to the callback stops the other initializations when one fails; the disks keep `signal`, which
+  // must keep reaching them once the export is built
+  await abortableMap(signal, vm.$VBDs, async (_initSignal, vbd) => {
     let vdi
     if (vbd.type !== 'Disk' || !(vdi = vbd.$VDI)) {
       // Ignore this VBD.
@@ -74,6 +71,7 @@ export async function exportIncrementalVm(
       baseRef: baseVdi?.$ref,
       nbdConcurrency,
       preferNbd,
+      signal,
     })
     await disks[vdiRef].init()
   })
@@ -90,6 +88,7 @@ export async function exportIncrementalVm(
       xapi: vm.$xapi,
       nbdConcurrency,
       preferNbd,
+      signal,
     })
     await disks[vdiRef].init()
   }
@@ -136,12 +135,7 @@ export const importIncrementalVm = defer(async function importIncrementalVm(
   $defer,
   incrementalVm,
   sr,
-  {
-    cancelToken = CancelToken.none,
-    newMacAddresses = false,
-    targetRef = undefined,
-    vmNamePrefix = '[Importing…] ',
-  } = {}
+  { signal, newMacAddresses = false, targetRef = undefined, vmNamePrefix = '[Importing…] ' } = {}
 ) {
   const { version } = incrementalVm
   if (compareVersions(version, '1.0.0') < 0) {
@@ -342,7 +336,7 @@ export const importIncrementalVm = defer(async function importIncrementalVm(
   const { disks } = incrementalVm
   await Promise.all([
     // Import VDI contents.
-    cancelableMap(cancelToken, Object.entries(newVdis), async (cancelToken, [id, vdi]) => {
+    abortableMap(signal, Object.entries(newVdis), async (signal, [id, vdi]) => {
       for (const disk of ensureArray(disks[id])) {
         if (disk === null) {
           // we restore a backup and reuse completely a local snapshot
@@ -359,7 +353,7 @@ export const importIncrementalVm = defer(async function importIncrementalVm(
           format = 'vhd'
         }
 
-        await vdi.$importContent(stream, { cancelToken, format })
+        await vdi.$importContent(stream, { signal, format })
 
         await xapi.setField('VDI', vdi.$ref, 'name_label', vdiRecords[id].name_label)
       }

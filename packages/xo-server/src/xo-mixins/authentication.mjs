@@ -171,9 +171,9 @@ export default class {
     }
 
     const auth = async () => {
-      // don't even attempt to authenticate with empty password
+      // don't even attempt to authenticate with an empty or non-string password
       const { password } = credentials
-      if (password === '') {
+      if (password !== undefined && (typeof password !== 'string' || password === '')) {
         throw new Error('empty password')
       }
 

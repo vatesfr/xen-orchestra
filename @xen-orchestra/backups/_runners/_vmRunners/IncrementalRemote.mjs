@@ -13,6 +13,7 @@ import { SynchronizedDisk, ThrottledDisk } from '@xen-orchestra/disk-transform'
 import { AggregatedIncrementalRemoteWriter } from '../_writers/AggregatedIncrementalRemoteWriter.mjs'
 import { Task } from '@vates/task'
 import { TaskProgressHandler } from './_TaskProgressHandler.mjs'
+import { meterDisk } from '../../_SourceReadTask.mjs'
 
 const { warn } = createLogger('xo:backups:Incrementalremote')
 class IncrementalRemoteVmBackupRunner extends AbstractRemote {
@@ -85,6 +86,8 @@ class IncrementalRemoteVmBackupRunner extends AbstractRemote {
     const nbTransferrableVms = transferList.length
     let nbTransferredVms = 0
     for (const metadata of transferList) {
+      // an abort during the previous VM's writer steps: its disks would be opened and never closed
+      Task.abortSignal?.throwIfAborted()
       assert.strictEqual(metadata.mode, 'delta')
       const incrementalExport = await this._sourceRemoteAdapter.readIncrementalVmBackup(metadata, undefined, {
         useChain: false,
@@ -99,6 +102,8 @@ class IncrementalRemoteVmBackupRunner extends AbstractRemote {
         let disk = incrementalExport.disks[key]
         isVhdDifferencing[key] = disk.isDifferencing()
         disk.addProgressHandler(new TaskProgressHandler())
+        // each disk is read once, whatever the number of writers
+        disk = meterDisk(disk, incrementalExport.vdis[key])
         disk = new ThrottledDisk(disk, this._throttleGenerator)
         incrementalExport.disks[key] = new SynchronizedDisk(disk)
       }

@@ -193,12 +193,21 @@ export type XoVmBackupArchive = {
   id: Branded<'vm-backup-archive'>
   type: 'xo-vm-backup'
   backupRepository: XoBackupRepository['id']
-  disks: { id: string; name: string; uuid: XoVdiSnapshot['uuid'] }[]
+  disks: {
+    id: string
+    name: string
+    uuid: XoVdiSnapshot['uuid']
+    sizeOnDisk?: number
+    isDifferencing?: boolean
+  }[]
   isImmutable?: boolean
   jobId: XoVmBackupJob['id']
   mode: XoVmBackupJob['mode']
   scheduleId: XoSchedule['id']
+  /** Transferred size */
   size: number
+  /** Space used on the backup repository, if known */
+  sizeOnDisk?: number
   timestamp: number
   vm: {
     uuid: XoVm['uuid']
@@ -209,6 +218,7 @@ export type XoVmBackupArchive = {
   differencingVhds?: number
   dynamicVhds?: number
   withMemory: boolean
+  tags: string[]
 }
 
 type XoMetadataBackupArchive = {
@@ -579,6 +589,9 @@ export type XoBrowserMediaSession = {
 
 export type XoProxy = {
   id: Branded<'proxy'>
+  /**
+   * @deprecated no replacement for this field
+   */
   url: string
   version?: string
   name: string
@@ -643,7 +656,7 @@ export type XoVmBackupJob = BaseXoJob & {
   proxy?: XoProxy['id']
   mode: 'full' | 'delta'
   remotes?: CMType.IdOr<XoBackupRepository['id']> | string
-  vms: CMType.IdOr<XoVm['id']> | Record<string, unknown>
+  vms: CMType.IdOr<XoVm['id']> | Record<string, unknown> | string
   srs?: CMType.IdOr<XoSr['id']> | string
   type: 'backup'
   settings: {
@@ -660,7 +673,7 @@ export type XoMetadataBackupJobScheduleSettings = {
 }
 export type XoMetadataBackupJob = BaseXoJob & {
   type: 'metadataBackup'
-  pools?: CMType.IdOr<XoPool['id']>
+  pools?: CMType.IdOr<XoPool['id']> | string
   remotes: CMType.IdOr<XoBackupRepository['id']>
   settings: {
     ''?: XoMetadataBackupJobGeneralSettings
@@ -693,6 +706,7 @@ export type XoMirrorBackupJob = BaseXoJob & {
   sourceRemote: XoBackupRepository['id']
   remotes: CMType.IdOr<XoBackupRepository['id']>
   proxy?: XoProxy['id']
+  filter?: { vm: { uuid: { __or: XoVm['id'][] } } } | null
   settings: {
     '': XoMirrorBackupGeneralSettings
     [scheduleId: XoSchedule['id']]: XoMirrorBackupScheduleSettings | undefined

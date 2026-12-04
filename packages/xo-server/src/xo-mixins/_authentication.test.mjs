@@ -160,3 +160,25 @@ describe('Authentication token provider', () => {
     assert.equal(typeof token.last_uses['192.0.2.1'].timestamp, 'number')
   })
 })
+
+describe('Authentication password guard', () => {
+  for (const password of [null, '', 42, {}]) {
+    it(`rejects ${format(password)} without calling any provider`, async () => {
+      const { authentication } = createAuthentication()
+      const providerCalls = []
+      authentication.registerAuthenticationProvider(async credentials => {
+        providerCalls.push(credentials)
+      })
+
+      await assert.rejects(
+        authentication.authenticateUser(
+          { username: 'alice', password },
+          { ip: '192.0.2.1' },
+          { bypassTaskCreation: true }
+        ),
+        /empty password/
+      )
+      assert.equal(providerCalls.length, 0)
+    })
+  }
+})

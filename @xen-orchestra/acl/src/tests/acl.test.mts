@@ -3,7 +3,7 @@ import assert from 'node:assert'
 import type { Branded } from '@vates/types/common'
 import type { XoUser } from '@vates/types/xo'
 
-import { Privilege } from '../class/privilege.mjs'
+import { Privilege, UNKNOWN } from '../class/privilege.mjs'
 import type { Privilege as TPrivilege } from '../index.mjs'
 import {
   filterObjectsWithPrivilege,
@@ -26,6 +26,12 @@ suite('Privilege.checkActionIsValid behavior', () => {
 
   test('should work', () => {
     assert.doesNotThrow(() => Privilege.checkActionIsValid('vm', 'read'))
+  })
+
+  test('should work with 3-level actions', () => {
+    assert.doesNotThrow(() => Privilege.checkActionIsValid('sr', 'import:vdi:url'))
+    // @ts-expect-error test invalid action
+    assert.throws(() => Privilege.checkActionIsValid('sr', 'import:vdi:foo'))
   })
 })
 
@@ -58,6 +64,124 @@ suite('Privilege.match behavior', () => {
   test('Should not match due to insufficient privilege', () => {
     const cleanShutdownPrivilege = new Privilege({ action: 'shutdown:clean', resource: 'vm', effect: 'allow' })
     assert.strictEqual(cleanShutdownPrivilege.match({ resource: 'vm', action: 'shutdown', object }), false)
+  })
+
+  test('Should match 3-level actions with any parent action', () => {
+    for (const action of ['*', 'import', 'import:vdi', 'import:vdi:url'] as const) {
+      const srPrivilege = new Privilege({ action, resource: 'sr', effect: 'allow' })
+      assert.strictEqual(srPrivilege.match({ resource: 'sr', action: 'import:vdi:url', object }), true, action)
+    }
+  })
+
+  test('Should not match 3-level actions with a sibling or a child action', () => {
+    const uploadPrivilege = new Privilege({ action: 'import:vdi:upload', resource: 'sr', effect: 'allow' })
+    assert.strictEqual(uploadPrivilege.match({ resource: 'sr', action: 'import:vdi:url', object }), false)
+    assert.strictEqual(uploadPrivilege.match({ resource: 'sr', action: 'import:vdi', object }), false)
+
+    const vmImportPrivilege = new Privilege({ action: 'import:vm', resource: 'sr', effect: 'allow' })
+    assert.strictEqual(vmImportPrivilege.match({ resource: 'sr', action: 'import:vdi:url', object }), false)
+  })
+
+  suite('on a partial object', () => {
+    const ownVmPrivilege = new Privilege({
+      action: 'read',
+      resource: 'vm',
+      selector: 'creation:creator:2',
+      effect: 'allow',
+    })
+    const partialObject = { id: 'alma' }
+
+    test('Should not match a missing property if known fields are not provided', () => {
+      assert.strictEqual(ownVmPrivilege.match({ resource: 'vm', action: 'read', object: partialObject }), false)
+    })
+
+    test('Should not match a missing property if it is a known field', () => {
+      assert.strictEqual(
+        ownVmPrivilege.match({
+          resource: 'vm',
+          action: 'read',
+          object: partialObject,
+          knownFields: ['id', 'creation'],
+        }),
+        false
+      )
+    })
+
+    test('Should return UNKNOWN if the selector uses an unknown field', () => {
+      assert.strictEqual(
+        ownVmPrivilege.match({ resource: 'vm', action: 'read', object: partialObject, knownFields: ['id'] }),
+        UNKNOWN
+      )
+    })
+
+    test('Should not match because of the resource even if the selector is unknown', () => {
+      assert.strictEqual(
+        ownVmPrivilege.match({ resource: 'host', action: 'read', object: partialObject, knownFields: ['id'] }),
+        false
+      )
+    })
+
+    test('Should not match because of the action even if the selector is unknown', () => {
+      assert.strictEqual(
+        ownVmPrivilege.match({ resource: 'vm', action: 'start', object: partialObject, knownFields: ['id'] }),
+        false
+      )
+    })
+
+    test('Should match without selector', () => {
+      assert.strictEqual(
+        privilege.match({ resource: 'vm', action: 'read', object: partialObject, knownFields: [] }),
+        true
+      )
+    })
+
+    test('Should resolve a field present on the object even if it is not listed', () => {
+      assert.strictEqual(
+        ownVmPrivilege.match({
+          resource: 'vm',
+          action: 'read',
+          object: { creation: { creator: '2' } },
+          knownFields: [],
+        }),
+        true
+      )
+    })
+
+    test('Should resolve a field provided by a getter', () => {
+      class Vm {
+        get creation() {
+          return { creator: '2' }
+        }
+      }
+
+      assert.strictEqual(
+        ownVmPrivilege.match({ resource: 'vm', action: 'read', object: new Vm(), knownFields: [] }),
+        true
+      )
+    })
+
+    test('Should return UNKNOWN on a term not bound to a property', () => {
+      const bareTermPrivilege = new Privilege({ action: 'read', resource: 'vm', selector: 'alma', effect: 'allow' })
+
+      assert.strictEqual(
+        bareTermPrivilege.match({ resource: 'vm', action: 'read', object: partialObject, knownFields: ['id'] }),
+        UNKNOWN
+      )
+    })
+
+    test('Should return UNKNOWN if one of the fields is unknown, even if the others decide the result', () => {
+      const orPrivilege = new Privilege({
+        action: 'read',
+        resource: 'vm',
+        selector: '|(id:alma creation:creator:2)',
+        effect: 'allow',
+      })
+
+      assert.strictEqual(
+        orPrivilege.match({ resource: 'vm', action: 'read', object: partialObject, knownFields: ['id'] }),
+        UNKNOWN
+      )
+    })
   })
 })
 
@@ -258,6 +382,23 @@ suite('ACL V2 behavior', async () => {
         false
       )
     })
+
+    test('Should allow VDI upload but not URL import with import:vdi allowed and import:vdi:url denied', () => {
+      const sr = { id: 'sr-id' }
+      const userPrivileges = [
+        { id: privilegeId, action: 'import:vdi', resource: 'sr', effect: 'allow', roleId },
+        { id: privilegeId, action: 'import:vdi:url', resource: 'sr', effect: 'deny', roleId },
+      ] satisfies TPrivilege<'sr'>[]
+
+      assert.strictEqual(
+        hasPrivilegeOn({ user, action: 'import:vdi:upload', resource: 'sr', objects: sr, userPrivileges }),
+        true
+      )
+      assert.strictEqual(
+        hasPrivilegeOn({ user, action: 'import:vdi:url', resource: 'sr', objects: sr, userPrivileges }),
+        false
+      )
+    })
   })
 
   suite('getMissingPrivileges behavior', () => {
@@ -358,6 +499,205 @@ suite('ACL V2 behavior', async () => {
       assert.strictEqual(vms.length, 2)
     })
   })
+
+  suite('partial objects behavior', () => {
+    const UNKNOWN_RESULT = { code: 'RBAC_UNKNOWN_RESULT' }
+
+    const vmReadAll = {
+      id: privilegeId,
+      action: 'read',
+      resource: 'vm',
+      effect: 'allow',
+      roleId,
+    } satisfies TPrivilege<'vm'>
+    const vmReadOwn = {
+      id: privilegeId,
+      action: 'read',
+      resource: 'vm',
+      selector: `creation:creator:${user.id}`,
+      effect: 'allow',
+      roleId,
+    } satisfies TPrivilege<'vm'>
+    const vmDenyReadOnPool = {
+      id: privilegeId,
+      action: 'read',
+      resource: 'vm',
+      selector: '$pool:2',
+      effect: 'deny',
+      roleId,
+    } satisfies TPrivilege<'vm'>
+
+    const partialVm = { id: 'partial-vm' }
+    const partialVmOnDeniedPool = { id: 'partial-vm-denied', $pool: '2' }
+
+    suite('hasPrivilegeOn', () => {
+      test('Should always return true for admin', () => {
+        assert.strictEqual(
+          hasPrivilegeOn({
+            user: admin,
+            action: 'read',
+            resource: 'vm',
+            objects: partialVm,
+            knownFields: ['id'],
+            userPrivileges: [vmReadOwn],
+          }),
+          true
+        )
+      })
+
+      test('Should keep the current behavior if known fields are not provided', () => {
+        assert.strictEqual(
+          hasPrivilegeOn({ user, action: 'read', resource: 'vm', objects: partialVm, userPrivileges: [vmReadOwn] }),
+          false
+        )
+      })
+
+      test('Should throw if the only allow privilege is unknown', () => {
+        assert.throws(
+          () =>
+            hasPrivilegeOn({
+              user,
+              action: 'read',
+              resource: 'vm',
+              objects: partialVm,
+              knownFields: ['id'],
+              userPrivileges: [vmReadOwn],
+            }),
+          UNKNOWN_RESULT
+        )
+      })
+
+      test('Should return false if the unknown field is known to be absent', () => {
+        assert.strictEqual(
+          hasPrivilegeOn({
+            user,
+            action: 'read',
+            resource: 'vm',
+            objects: partialVm,
+            knownFields: ['id', 'creation'],
+            userPrivileges: [vmReadOwn],
+          }),
+          false
+        )
+      })
+
+      test('Should return true if an allow privilege is known even if another one is unknown', () => {
+        assert.strictEqual(
+          hasPrivilegeOn({
+            user,
+            action: 'read',
+            resource: 'vm',
+            objects: partialVm,
+            knownFields: ['id'],
+            userPrivileges: [vmReadOwn, vmReadAll],
+          }),
+          true
+        )
+      })
+
+      test('Should throw if a deny privilege is unknown, even with a known allow privilege', () => {
+        assert.throws(
+          () =>
+            hasPrivilegeOn({
+              user,
+              action: 'read',
+              resource: 'vm',
+              objects: partialVm,
+              knownFields: ['id'],
+              userPrivileges: [vmReadAll, vmDenyReadOnPool],
+            }),
+          UNKNOWN_RESULT
+        )
+      })
+
+      test('Should return true if a deny privilege is known not to match', () => {
+        assert.strictEqual(
+          hasPrivilegeOn({
+            user,
+            action: 'read',
+            resource: 'vm',
+            objects: partialVm,
+            knownFields: ['id', '$pool'],
+            userPrivileges: [vmReadAll, vmDenyReadOnPool],
+          }),
+          true
+        )
+      })
+
+      test('Should return false if a deny privilege is known to match, even with an unknown allow privilege', () => {
+        assert.strictEqual(
+          hasPrivilegeOn({
+            user,
+            action: 'read',
+            resource: 'vm',
+            objects: partialVmOnDeniedPool,
+            knownFields: ['id', '$pool'],
+            userPrivileges: [vmReadOwn, vmDenyReadOnPool],
+          }),
+          false
+        )
+      })
+
+      test('Should return false if one of the objects is known to be denied, even if another one is unknown', () => {
+        assert.strictEqual(
+          hasPrivilegeOn({
+            user,
+            action: 'read',
+            resource: 'vm',
+            objects: [partialVm, partialVmOnDeniedPool],
+            knownFields: ['id'],
+            userPrivileges: [vmReadAll, vmDenyReadOnPool],
+          }),
+          false
+        )
+      })
+
+      test('Should throw if the other objects are allowed and one is unknown', () => {
+        assert.throws(
+          () =>
+            hasPrivilegeOn({
+              user,
+              action: 'read',
+              resource: 'vm',
+              objects: [{ id: 'allowed-vm', $pool: '1' }, partialVm],
+              knownFields: ['id'],
+              userPrivileges: [vmReadAll, vmDenyReadOnPool],
+            }),
+          UNKNOWN_RESULT
+        )
+      })
+    })
+
+    suite('getMissingPrivileges', () => {
+      test('Should throw if a privilege is unknown', () => {
+        assert.throws(
+          () =>
+            getMissingPrivileges(
+              [{ user, action: 'read', resource: 'vm', objects: partialVm, knownFields: ['id'] }],
+              [vmReadOwn]
+            ),
+          UNKNOWN_RESULT
+        )
+      })
+    })
+
+    suite('filterObjectsWithPrivilege', () => {
+      test('Should throw if a privilege is unknown on one of the objects', () => {
+        assert.throws(
+          () =>
+            filterObjectsWithPrivilege({
+              user,
+              action: 'read',
+              resource: 'vm',
+              objects: [partialVm],
+              knownFields: ['id'],
+              userPrivileges: [vmReadOwn],
+            }),
+          UNKNOWN_RESULT
+        )
+      })
+    })
+  })
 })
 
 suite('getActionStrings', () => {
@@ -374,5 +714,13 @@ suite('getActionStrings', () => {
     assert.ok(actions.includes('shutdown'))
     assert.ok(actions.includes('shutdown:clean'))
     assert.ok(actions.includes('shutdown:hard'))
+  })
+
+  test('3-level actions are included alongside their parents', () => {
+    const actions = getActionStrings('sr')
+    assert.ok(actions.includes('import'))
+    assert.ok(actions.includes('import:vdi'))
+    assert.ok(actions.includes('import:vdi:upload'))
+    assert.ok(actions.includes('import:vdi:url'))
   })
 })

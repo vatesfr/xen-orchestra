@@ -192,7 +192,7 @@ export interface Xapi {
   deleteNetwork(id: XoNetwork['id']): Promise<void>
   deleteVif(vifId: XoVif['id']): Promise<void>
   disconnectVif(vifId: XoVif['id']): Promise<void>
-  exportVmOva(vmRef: XenApiVm['$ref']): Promise<PassThrough>
+  exportVmOva(vmRef: XenApiVm['$ref'], opts?: { signal?: AbortSignal }): Promise<PassThrough>
   emergencyShutdownHost(hostId: XoHost['id']): Promise<void>
   ejectHostFromPool(hostId: XoHost['id']): Promise<void>
   host_smartReboot(
@@ -354,7 +354,7 @@ export interface Xapi {
   ): Promise<void>
   VM_export(
     vmRef: XenApiVm['$ref'],
-    opts?: { cancelToken?: unknown; compress?: boolean | 'zstd' | 'gzip'; useSnapshot?: boolean }
+    opts?: { signal?: AbortSignal; compress?: boolean | 'zstd' | 'gzip'; useSnapshot?: boolean }
   ): ReturnType<Xapi['getResource']>
   VM_import(
     stream: Readable,
@@ -457,13 +457,14 @@ export interface Xapi {
   VDI_destroyCloudInitConfig(vdiRef: XenApiVdi['$ref'], opts?: { timeLimit?: number }): Promise<void>
   VDI_exportContent(
     vdiRef: XenApiVdi['$ref'],
-    opts: { baseRef?: string; cancelToken?: unknown; format: SUPPORTED_VDI_FORMAT }
+    opts: { baseRef?: string; signal?: AbortSignal; format: SUPPORTED_VDI_FORMAT }
   ): Promise<Readable & { length?: number }>
   VDI_importContent(
     vdiRef: XenApiVdi['$ref'],
     stream: Readable | Buffer,
-    opts: { cancelToken?: unknown; format: SUPPORTED_VDI_FORMAT }
+    opts: { signal?: AbortSignal; format: SUPPORTED_VDI_FORMAT }
   ): Promise<void>
+  VDI_resize(vdiRef: XenApiVdi['$ref'], size: number): Promise<void>
   VIF_create(
     options: {
       currently_attached?: boolean
@@ -483,6 +484,8 @@ export interface Xapi {
       MAC?: string
     }
   ): Promise<XenApiVif['$ref']>
+  /** ejects all removable media (e.g. CDs) then flags the VM as a template */
+  VM_convertToTemplate(vmRef: XenApiVm['$ref']): Promise<void>
   VM_createCloudInitConfig(
     vmRef: XenApiVm['$ref'],
     cloudConfig: string,

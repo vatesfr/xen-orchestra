@@ -11,7 +11,7 @@ import {
   V2V_START_TASK_ID,
 } from '@/test/create-v2v-launch.ts'
 import { hasRequested } from '@/test/fetch-requests.ts'
-import { xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountV2vListStepComposable, type MountV2vListStepOptions } from '@/test/mount-v2v-list-step.ts'
 import { resetV2vCollectionMocks } from '@/test/reset-v2v-collection-mocks.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
@@ -26,10 +26,7 @@ import { V2V_DB_VM, V2V_WEB_VM } from '@/test/v2v-vms-fixtures.ts'
 import { V2V_LIST_POOL } from '@/test/v2v-wizard-fixtures.ts'
 import { flushPromises } from '@vue/test-utils'
 
-vi.mock(
-  import('@/modules/pool/remote-resources/use-xo-pool-collection.ts'),
-  () => import('@/test/mock-xo-collections.ts')
-)
+mockXoCollections('pool')
 
 const [NEW_VM, RESUMED_VM] = V2V_REVIEW_START_VMS
 
@@ -80,16 +77,26 @@ describe('vmLaunchOptionsRows', () => {
   it('overrides stopping the source of a VM', async () => {
     const { result } = await mountLaunch()
 
-    result.changeStopSource(V2V_DB_VM.id, false)
+    result.changeVmLaunchOption(V2V_DB_VM.id, 'stopSource', false)
 
     expect(result.vmLaunchOptionsRows[1].overrides).toEqual({ stopSource: false })
+  })
+
+  it('overrides docking the guest and starting a VM, next to its other overrides', async () => {
+    const { result } = await mountLaunch()
+
+    result.changeVmLaunchOption(V2V_DB_VM.id, 'stopSource', false)
+    result.changeVmLaunchOption(V2V_DB_VM.id, 'docking', true)
+    result.changeVmLaunchOption(V2V_DB_VM.id, 'startVm', true)
+
+    expect(result.vmLaunchOptionsRows[1].overrides).toEqual({ stopSource: false, docking: true, startVm: true })
   })
 
   it('clears the override of a VM set back to the launch settings', async () => {
     const { result } = await mountLaunch()
 
-    result.changeStopSource(V2V_DB_VM.id, false)
-    result.changeStopSource(V2V_DB_VM.id, true)
+    result.changeVmLaunchOption(V2V_DB_VM.id, 'stopSource', false)
+    result.changeVmLaunchOption(V2V_DB_VM.id, 'stopSource', true)
 
     expect(result.vmLaunchOptionsRows[1].overrides).toBeUndefined()
   })
@@ -130,7 +137,7 @@ describe('launch', () => {
     ])
     const { result } = await mountLaunch({ list })
 
-    result.changeStopSource(V2V_DB_VM.id, false)
+    result.changeVmLaunchOption(V2V_DB_VM.id, 'stopSource', false)
     await settleV2vLaunch(result.launch)
 
     const payload = createV2vStartPayload({
