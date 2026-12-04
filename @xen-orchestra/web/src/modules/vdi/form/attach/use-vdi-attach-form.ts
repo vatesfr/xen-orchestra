@@ -112,6 +112,7 @@ export function useVdiAttachForm(rawVm: MaybeRefOrGetter<FrontXoVm>) {
     srSelectBindings,
     vdiSelectBindings: useSelect(vdiSelectId, () => ({
       label: t('vdi'),
+      disabledReason: formData.sr === undefined ? t('select-storage-repository-first') : undefined,
       ...(vdiWarning.value !== undefined && { warning: vdiWarning.value }),
     })),
     readOnly,
