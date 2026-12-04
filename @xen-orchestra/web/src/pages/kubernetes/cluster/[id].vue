@@ -35,7 +35,7 @@ const cluster = useGetClusterById(() => route.params.id)
 
 watch(cluster, (newCluster, oldCluster) => {
   if (newCluster === undefined && oldCluster?.id === route.params.id) {
-    void router.replace({ name: '/kubernetes/clusters' })
+    void router.replace({ name: '/kubernetes/(kubernetes)/clusters' })
   }
 })
 </script>
