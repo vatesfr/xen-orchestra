@@ -1,15 +1,17 @@
 import { useXoKubernetesClusterReconciliationResumeJob } from '@/modules/kubernetes/jobs/xo-kubernetes-cluster-reconciliation-resume.job.ts'
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
-import { isClusterReconciliationToggleable } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
-import { computed, type MaybeRefOrGetter } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
 
 export function useKubernetesClusterReconciliationResume(rawCluster: MaybeRefOrGetter<XoKubernetesCluster>) {
   const cluster = toComputed(rawCluster)
 
-  const { run, canRun, isRunning: isResumingReconciliation } = useXoKubernetesClusterReconciliationResumeJob(cluster)
-
-  const canResumeReconciliation = computed(() => canRun.value && isClusterReconciliationToggleable(cluster.value))
+  const {
+    run,
+    canRun: canResumeReconciliation,
+    isRunning: isResumingReconciliation,
+    errorMessage: resumeReconciliationErrorMessage,
+  } = useXoKubernetesClusterReconciliationResumeJob(cluster)
 
   async function resumeReconciliation() {
     try {
@@ -19,5 +21,5 @@ export function useKubernetesClusterReconciliationResume(rawCluster: MaybeRefOrG
     }
   }
 
-  return { resumeReconciliation, canResumeReconciliation, isResumingReconciliation }
+  return { resumeReconciliation, canResumeReconciliation, isResumingReconciliation, resumeReconciliationErrorMessage }
 }

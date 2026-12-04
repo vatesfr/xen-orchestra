@@ -1,6 +1,7 @@
 <template>
   <MenuItem
     v-if="node.is_reconciliation_paused"
+    v-tooltip="!canResumeReconciliation && resumeReconciliationErrorMessage"
     icon="fa:play"
     accent="neutral"
     :disabled="!canResumeReconciliation"
@@ -15,6 +16,7 @@
 import { useKubernetesNodeReconciliationResume } from '@/modules/kubernetes/composables/use-kubernetes-node-reconciliation-resume.composable.ts'
 import type { XoKubernetesNode } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
 import MenuItem from '@core/components/menu/MenuItem.vue'
+import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { useI18n } from 'vue-i18n'
 
 const { node } = defineProps<{
@@ -23,6 +25,6 @@ const { node } = defineProps<{
 
 const { t } = useI18n()
 
-const { resumeReconciliation, canResumeReconciliation, isResumingReconciliation } =
+const { resumeReconciliation, canResumeReconciliation, isResumingReconciliation, resumeReconciliationErrorMessage } =
   useKubernetesNodeReconciliationResume(() => node)
 </script>
