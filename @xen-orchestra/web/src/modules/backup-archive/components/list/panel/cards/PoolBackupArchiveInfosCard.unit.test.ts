@@ -73,17 +73,10 @@ describe('title', () => {
 })
 
 it('lists every row of the card, in order, without an id row', () => {
-  expect(findCardRowLabels(mountCard())).toEqual([
-    t('date'),
-    t('job'),
-    t('br'),
-    t('type'),
-    t('tags'),
-    t('immutable'),
-  ])
+  expect(findCardRowLabels(mountCard())).toEqual([t('date'), t('job'), t('br'), t('type')])
 })
 
-it('shows the information of the archive, with empty tags and immutability', () => {
+it('shows the information of the archive', () => {
   const backupArchive = createPoolBackupArchive()
 
   expect(findCardLabelledValues(mountCard(backupArchive))).toEqual({
@@ -91,7 +84,5 @@ it('shows the information of the archive, with empty tags and immutability', () 
     [t('job')]: 'Archived job',
     [t('br')]: 'backup-repository-123',
     [t('type')]: t('backup:pool-metadata'),
-    [t('tags')]: '',
-    [t('immutable')]: '',
   })
 })
