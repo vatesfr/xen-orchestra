@@ -1,6 +1,8 @@
 import VtsSelect from '@core/components/select/VtsSelect.vue'
 import VtsSizeInput from '@core/components/size-input/VtsSizeInput.vue'
 import UiInput from '@core/components/ui/input/UiInput.vue'
+import type { SizeUnit } from '@core/utils/size.util.ts'
+import { GIB, MIB, TIB } from '@core-test/byte-sizes.ts'
 import { createGlobalTestConfig } from '@core-test/create-global-test-config.ts'
 import { setFieldValue } from '@core-test/field-events.ts'
 import { findAccentedInfos } from '@core-test/find-accented-labels.ts'
@@ -11,8 +13,6 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 type SizeInputProps = InstanceType<typeof VtsSizeInput>['$props']
 
 const NUMBER_INPUT = 'input[type="number"]'
-
-const GIB = 1024 ** 3
 
 // The parent updates the model on each emit, as `v-model` does, so the component sees its own echo
 function mountSizeInput(props: Partial<SizeInputProps> = {}) {
@@ -44,9 +44,9 @@ describe('VtsSizeInput', () => {
 
   it.each([
     { label: 'GiB', units: undefined, expected: ['GiB'] },
-    { label: 'the first unit without GiB', units: ['TiB', 'MiB'] as const, expected: ['TiB'] },
+    { label: 'the first unit without GiB', units: ['TiB', 'MiB'] as SizeUnit[], expected: ['TiB'] },
   ])('shows an empty field with $label preselected without model', ({ units, expected }) => {
-    expect(readSize(mountSizeInput({ units: units && [...units] }))).toEqual({ value: '', units: expected })
+    expect(readSize(mountSizeInput({ units }))).toEqual({ value: '', units: expected })
   })
 
   it('lists the units as options', async () => {
@@ -73,7 +73,7 @@ describe('VtsSizeInput', () => {
 
     await chooseSelectOption(wrapper, 'MiB')
 
-    expect(wrapper.emitted('update:modelValue')).toEqual([[1.5 * 1024 ** 2]])
+    expect(wrapper.emitted('update:modelValue')).toEqual([[1.5 * MIB]])
     expect(readSize(wrapper)).toEqual({ value: '1.5', units: ['MiB'] })
   })
 
@@ -88,7 +88,7 @@ describe('VtsSizeInput', () => {
   })
 
   it.each([
-    { label: 'a new size', modelValue: 2 * 1024 ** 4, expected: { value: '2', units: ['TiB'] } },
+    { label: 'a new size', modelValue: 2 * TIB, expected: { value: '2', units: ['TiB'] } },
     { label: 'no size', modelValue: undefined, expected: { value: '', units: ['GiB'] } },
   ])('shows $label set by the parent', async ({ modelValue, expected }) => {
     const wrapper = mountSizeInput({ modelValue: 1.5 * GIB })

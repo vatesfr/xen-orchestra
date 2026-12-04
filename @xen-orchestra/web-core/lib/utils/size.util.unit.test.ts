@@ -1,10 +1,5 @@
 import { bytesToSize, sizeToBytes } from '@core/utils/size.util.ts'
-
-const MIB = 1024 ** 2
-
-const GIB = 1024 ** 3
-
-const TIB = 1024 ** 4
+import { GIB, MIB, TIB } from '@core-test/byte-sizes.ts'
 
 describe('sizeToBytes', () => {
   it.each([
@@ -26,6 +21,7 @@ describe('bytesToSize', () => {
     { label: 'the smallest unit below 1 of it', bytes: 0.5 * MIB, expected: { value: 0.5, unit: 'MiB' } },
     { label: 'the smallest unit for zero', bytes: 0, expected: { value: 0, unit: 'MiB' } },
     { label: 'the largest unit above 1024 of it', bytes: 2048 * TIB, expected: { value: 2048, unit: 'TiB' } },
+    { label: 'the next unit once rounded to it', bytes: GIB - 1024, expected: { value: 1, unit: 'GiB' } },
   ])('picks $label', ({ bytes, expected }) => {
     expect(bytesToSize(bytes, ['MiB', 'GiB', 'TiB'])).toEqual(expected)
   })
