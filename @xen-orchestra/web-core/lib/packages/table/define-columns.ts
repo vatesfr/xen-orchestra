@@ -1,6 +1,8 @@
-import type { AreAllPropertiesOptional, Columns } from '@core/packages/table/types.ts'
+import { provideColumnSortControl } from '@core/packages/table/column-sort-control.ts'
+import type { AreAllPropertiesOptional, Columns, ColumnSort, ColumnSortValue } from '@core/packages/table/types.ts'
+import { useColumnSort } from '@core/packages/table/use-column-sort.ts'
 import { objectOmit, toReactive } from '@vueuse/shared'
-import { type Component, computed, defineComponent, Fragment, h, ref, type Ref, type VNode } from 'vue'
+import { type Component, computed, defineComponent, Fragment, h, onMounted, ref, type Ref, type VNode } from 'vue'
 
 export function defineColumns<TSetupArgs extends any[], TColumns extends Columns>(
   setup: (...args: TSetupArgs) => TColumns
@@ -21,10 +23,14 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
     THeadItem,
     TBodyItem,
     TExcludedId extends keyof TColumns = never,
+    TSortableId extends Extract<keyof TColumns, string> = never,
   >(
     config: {
       exclude?: TExcludedId[]
       body: (item: TBodyItem) => Omit<TBodyRenderers, TExcludedId>
+      sortBy?: { [K in TSortableId]: (item: TBodyItem) => ColumnSortValue }
+      defaultSort?: ColumnSort<NoInfer<TSortableId>>
+      sortQueryParam?: string
     } & (AreAllPropertiesOptional<Omit<THeadRenderers, TExcludedId>> extends true
       ? { head?: (item: THeadItem) => Omit<THeadRenderers, TExcludedId> }
       : { head: (item: THeadItem) => Omit<THeadRenderers, TExcludedId> }),
@@ -47,6 +53,46 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
     )
 
     const colspan = computed(() => visibleColumnIds.value.length)
+
+    const { activeSort, isSortable, setSort, sortItems } = useColumnSort({
+      queryParam: config.sortQueryParam,
+      sortBy: config.sortBy,
+      defaultSort: config.defaultSort,
+      isColumnVisible: columnId => visibleColumnIds.value.includes(columnId as $TAvailableColumnId),
+    })
+
+    const SortableHeadCell = defineComponent({
+      props: {
+        columnId: {
+          type: String,
+          required: true,
+        },
+      },
+      setup(props, { slots }) {
+        const { isRendered } = provideColumnSortControl({
+          direction: computed(() =>
+            activeSort.value?.columnId === props.columnId ? activeSort.value.direction : undefined
+          ),
+          sort: direction => {
+            if (isSortable(props.columnId)) {
+              setSort(props.columnId, direction)
+            }
+          },
+        })
+
+        if (import.meta.env.DEV) {
+          onMounted(() => {
+            if (!isRendered()) {
+              console.warn(
+                `defineColumns: the head of the sortable column "${props.columnId}" doesn't render a sort control (VtsHeaderCell), so its sort can't be changed`
+              )
+            }
+          })
+        }
+
+        return () => slots.default?.()
+      },
+    })
 
     function toggle(columnId: $TAvailableColumnId, visible: boolean = hiddenColumnIds.value.has(columnId)) {
       if (visible) {
@@ -72,7 +118,13 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
 
             const headCellRenderer = headCellRenderers[columnId as keyof typeof headCellRenderers]
 
-            return h(Fragment, { key: columnId }, [headCellRenderer ? headCellRenderer(renderHead) : renderHead()])
+            const renderHeadCell = () => (headCellRenderer ? headCellRenderer(renderHead) : renderHead())
+
+            return h(Fragment, { key: columnId }, [
+              isSortable(columnId as string)
+                ? h(SortableHeadCell, { columnId: columnId as string }, renderHeadCell)
+                : renderHeadCell(),
+            ])
           })
       },
     })
@@ -110,6 +162,8 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
       BodyCells: BodyCells as Component<{ item: TBodyItem }>,
       toggle,
       colspan,
+      activeSort,
+      sortItems,
     }
   }
 
