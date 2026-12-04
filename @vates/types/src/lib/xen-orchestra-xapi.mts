@@ -4,6 +4,7 @@ import {
   XenApiHostWrapped,
   XenApiNetwork,
   XenApiNetworkWrapped,
+  XenApiPif,
   XenApiRecord,
   XenApiSr,
   XenApiTask,
@@ -419,6 +420,8 @@ export interface Xapi {
     srId: XenApiSr['$ref'] | XoSr['id'],
     opts?: { _failOnCbtError?: boolean }
   ): Promise<XenApiVdi>
+  PIF_destroy(ref: XenApiPif['$ref']): Promise<void>
+  PIF_forget(ref: XenApiPif['$ref']): Promise<void>
   VBD_create(params: {
     bootable?: boolean
     empty?: boolean
