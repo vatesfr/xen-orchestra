@@ -1,28 +1,17 @@
 <template>
   <div class="backup-job-review-scope-preview">
     <span class="count typo-body-regular-small">{{ countLabel }}</span>
-    <UiCollapsibleList tag="div" :total-items="items.length">
-      <span v-for="item of items" :key="item.id" class="item">
-        <UiObjectLink :route="item.route" :icon="item.icon">
-          {{ item.label }}
-        </UiObjectLink>
-        <UiOverridden v-if="addedIdSet.has(item.id)">{{ t('added') }}</UiOverridden>
-      </span>
-    </UiCollapsibleList>
-    <UiOverridden v-if="deletedLabel">{{ deletedLabel }}</UiOverridden>
+    <BackupJobFormScopePreviewList :items />
   </div>
 </template>
 
 <script lang="ts" setup>
-import type { QueryBuilderPreviewItem } from '@core/components/query-builder/VtsQueryBuilderPreview.vue'
-import UiCollapsibleList from '@core/components/ui/collapsible-list/UiCollapsibleList.vue'
-import UiObjectLink from '@core/components/ui/object-link/UiObjectLink.vue'
-import UiOverridden from '@core/components/ui/overridden/UiOverridden.vue'
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import BackupJobFormScopePreviewList, {
+  type ScopePreviewItem,
+} from '@/modules/backup-job/components/form/BackupJobFormScopePreviewList.vue'
 
-const { addedIds } = defineProps<{
-  items: QueryBuilderPreviewItem[]
+defineProps<{
+  items: ScopePreviewItem[]
   countLabel: string
   addedIds?: string[]
   deletedLabel?: string
