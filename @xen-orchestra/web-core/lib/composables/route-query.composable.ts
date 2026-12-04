@@ -7,7 +7,6 @@ import { extendRef } from '@vueuse/core'
 import { computed } from 'vue'
 import { type LocationQueryValue, useRoute, useRouter } from 'vue-router'
 
-// A repeated param (`?name=a&name=b`) is parsed by vue-router as an array, keep its first value
 function toSingleQuery(value: LocationQueryValue | LocationQueryValue[] | undefined) {
   if (Array.isArray(value)) {
     return value.find(item => item !== null) ?? undefined
