@@ -3,7 +3,7 @@
     <UiTitle>
       {{ t('nodes') }}
     </UiTitle>
-    <VtsQueryBuilder v-model="filter" :schema />
+    <VtsQueryBuilder v-bind="searchBindings" :schema />
     <div class="container">
       <VtsTable :state :pagination-bindings sticky="right">
         <thead>
@@ -59,7 +59,7 @@ const { t } = useI18n()
 
 const selectedNodeId = useRouteQuery('id')
 
-const { items: filteredNodes, filter } = useQueryBuilderFilter('kubernetes-nodes', () => rawNodes)
+const { items: filteredNodes, searchBindings } = useQueryBuilderFilter('kubernetes-nodes', () => rawNodes)
 
 const { roleLabels } = useXoKubernetesNodeUtils()
 
