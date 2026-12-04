@@ -34,6 +34,11 @@ const { debug } = createLogger('xen-api')
 
 export const DISCONNECTED_ERROR_CODE = 'XEN_API_DISCONNECTED'
 
+export const NO_SESSION_ERROR_CODE = 'XEN_API_NO_SESSION'
+const TRANSIENT_CONNECTION_ERROR_CODES = new Set(['ECONNREFUSED', 'ECONNRESET', 'EPIPE', 'UND_ERR_SOCKET'])
+const isTransientConnectionError = error =>
+  TRANSIENT_CONNECTION_ERROR_CODES.has(error?.code) || TRANSIENT_CONNECTION_ERROR_CODES.has(error?.cause?.code)
+
 // ===================================================================
 // Minimal `node:http(s)` request helper used by `putResource`.
 // `fetch`/`undici` cannot be used here because `putResource` relies on a hack
@@ -1163,7 +1168,11 @@ export class Xapi extends EventEmitter {
     try {
       return await pRetry(() => {
         const sessionId = this._sessionId
-        assert.notStrictEqual(sessionId, undefined)
+        if (sessionId === undefined) {
+          const error = new Error('no session, the connection to XAPI is being re-established')
+          error.code = NO_SESSION_ERROR_CODE
+          throw error
+        }
 
         const newArgs = [sessionId]
         if (args !== undefined) {
@@ -1181,6 +1190,17 @@ export class Xapi extends EventEmitter {
     }
   }
 
+  // The login is retried on `HOST_IS_SLAVE`, to follow the redirect to the
+  // master, and on transient connection errors, as a toolstack restart refuses
+  // or resets connections for a few seconds
+  //
+  // Both share the tries because they happen in a row: the new master refuses
+  // the connection while its toolstack restarts. That also allows a second
+  // redirect, which is still bounded.
+  //
+  // Timeouts are not retried: `_sessionOpenWithFailover` must reach the other
+  // pool members quickly when this host is down
+  //
   // FIXME: (probably rare) race condition leading to unnecessary login when:
   // 1. two calls using an invalid session start
   // 2. one fails with SESSION_INVALID and renew the session by calling
@@ -1189,10 +1209,12 @@ export class Xapi extends EventEmitter {
   // 4. the second call fails with SESSION_INVALID which leads to a new
   //    unnecessary renewal
   _sessionOpenRetryOptions = {
-    tries: 2,
-    when: { code: 'HOST_IS_SLAVE' },
+    tries: 3,
+    when: error => error?.code === 'HOST_IS_SLAVE' || isTransientConnectionError(error),
     onRetry: error => {
-      this._setUrl({ ...this._url, hostname: formatHostname(error.params[0]) })
+      if (error.code === 'HOST_IS_SLAVE') {
+        this._setUrl({ ...this._url, hostname: formatHostname(error.params[0]) })
+      }
     },
   }
   _sessionOpen = coalesceCalls(this._sessionOpen)
