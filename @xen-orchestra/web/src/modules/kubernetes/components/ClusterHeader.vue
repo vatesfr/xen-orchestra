@@ -13,11 +13,7 @@
       />
     </template>
     <template #actions>
-      <ClusterUpgradeButton :cluster />
-      <ClusterEditButton :cluster />
-      <VtsActionsMenu :label="t('more-actions')" size="medium">
-        <ClusterActions :cluster :exclude="{ edit: true }" />
-      </VtsActionsMenu>
+      <ClusterHeaderActions :cluster />
     </template>
   </UiHeadBar>
   <TabList>
@@ -52,14 +48,11 @@
 </template>
 
 <script setup lang="ts">
-import ClusterActions from '@/modules/kubernetes/components/actions/ClusterActions.vue'
-import ClusterEditButton from '@/modules/kubernetes/components/actions/edit-cluster/ClusterEditButton.vue'
-import ClusterUpgradeButton from '@/modules/kubernetes/components/actions/upgrade-cluster/ClusterUpgradeButton.vue'
+import ClusterHeaderActions from '@/modules/kubernetes/components/actions/ClusterHeaderActions.vue'
 import { useXoKubernetesClusterUtils } from '@/modules/kubernetes/composables/xo-kubernetes-cluster-utils.composable.ts'
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
 import { getKubernetesClusterIcon } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
-import VtsActionsMenu from '@core/components/menu/VtsActionsMenu.vue'
 import TabList from '@core/components/tab-list/TabList.vue'
 import UiHeadBar from '@core/components/ui/head-bar/UiHeadBar.vue'
 import UiLoader from '@core/components/ui/loader/UiLoader.vue'
