@@ -69,11 +69,11 @@ const getDefaultUnit = () => (units.includes('GiB') ? 'GiB' : units[0])
 
 const fieldUnit = ref<SizeUnit>(getDefaultUnit())
 
-let emittedBytes: number | undefined
+const getFieldBytes = () =>
+  typeof fieldValue.value === 'number' ? sizeToBytes(fieldValue.value, fieldUnit.value) : undefined
 
 function emitBytes() {
-  emittedBytes = typeof fieldValue.value === 'number' ? sizeToBytes(fieldValue.value, fieldUnit.value) : undefined
-  bytes.value = emittedBytes
+  bytes.value = getFieldBytes()
 }
 
 const typedValue = computed({
@@ -118,7 +118,8 @@ function showBytes(newBytes: number | undefined) {
 watch(
   bytes,
   newBytes => {
-    if (newBytes !== emittedBytes) {
+    // The echo of what the user typed matches the field: reformatting it would undo their unit choice
+    if (newBytes !== getFieldBytes()) {
       showBytes(newBytes)
     }
   },
