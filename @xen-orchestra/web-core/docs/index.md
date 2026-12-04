@@ -18,6 +18,7 @@
 
 # Directives
 
+- [vRestricted](../lib/directives/restricted.directive.md)
 - [vTooltip](../lib/directives/tooltip.directive.md)
 
 # Utils

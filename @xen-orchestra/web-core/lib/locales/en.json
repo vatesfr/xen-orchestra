@@ -1403,6 +1403,7 @@
   "pending": "Pending",
   "per-vm-options": "Per-VM options",
   "permission": "Permission",
+  "permission-required": "Permission required",
   "physical-interface-status": "Physical interface status",
   "physical-network": "Physical network",
   "pif": "PIF",
