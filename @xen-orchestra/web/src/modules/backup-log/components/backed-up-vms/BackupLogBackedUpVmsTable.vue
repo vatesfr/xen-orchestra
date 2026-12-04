@@ -87,14 +87,12 @@ const schema = useQueryBuilderSchema<BackupLogVmFilterableData>({
   name: useStringSchema(t('vm')),
 })
 
-const { pageRecords: paginatedVms, paginationBindings } = usePagination('backup-log-vms', filteredVms)
-
 const state = useTableState({
   empty: () =>
     vms.value.length === 0 ? t('no-vm-detected') : filteredVms.value.length === 0 ? { type: 'no-result' } : false,
 })
 
-const { HeadCells, BodyCells } = useBackupLogVmColumns({
+const { HeadCells, BodyCells, sortItems } = useBackupLogVmColumns({
   body: (vm: BackupLogVmFilterableData) => {
     const xoVm = computed(() => getVmById(vm.id))
 
@@ -112,7 +110,16 @@ const { HeadCells, BodyCells } = useBackupLogVmColumns({
       virtualSize: r => r(size.value?.value, size.value?.prefix),
     }
   },
+  sortBy: {
+    vm: (vm: BackupLogVmFilterableData) => vm.name,
+    virtualSize: (vm: BackupLogVmFilterableData) => vm.size ?? 0,
+  },
+  sortQueryParam: 'backup-log-vms.sort',
 })
+
+const sortedVms = computed(() => sortItems(filteredVms.value))
+
+const { pageRecords: paginatedVms, paginationBindings } = usePagination('backup-log-vms', sortedVms)
 </script>
 
 <style scoped lang="postcss">

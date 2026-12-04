@@ -36,6 +36,7 @@ import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
+import { useStatusLabel } from '@core/composables/status-label.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
 import { usePifColumns } from '@core/tables/column-sets/pif-columns.ts'
@@ -88,7 +89,7 @@ const state = useTableState({
     pifs.length === 0 ? t('no-pif-detected') : filteredPifs.value.length === 0 ? { type: 'no-result' } : false,
 })
 
-const { pageRecords: paginatedPifs, paginationBindings } = usePagination('pifs', filteredPifs)
+const { getStatusLabel } = useStatusLabel()
 
 function getManagementIcon(pif: XenApiPif) {
   if (!pif.management) {
@@ -101,7 +102,8 @@ function getManagementIcon(pif: XenApiPif) {
   }
 }
 
-const { HeadCells, BodyCells } = usePifColumns({
+const { HeadCells, BodyCells, sortItems } = usePifColumns({
+  sortQueryParam: 'pifs.sort',
   exclude: ['selectItem'],
   body: (pif: XenApiPif) => {
     const name = computed(() => getNetworkName(pif.network))
@@ -138,7 +140,20 @@ const { HeadCells, BodyCells } = usePifColumns({
         }),
     }
   },
+  sortBy: {
+    network: (pif: XenApiPif) => getNetworkName(pif.network),
+    device: (pif: XenApiPif) => pif.device,
+    status: (pif: XenApiPif) => getStatusLabel(getPifStatus(pif)),
+    vlan: (pif: XenApiPif) => pif.VLAN,
+    ip: (pif: XenApiPif) => getIpAddresses(pif)[0] ?? '',
+    mac: (pif: XenApiPif) => pif.MAC,
+    mode: (pif: XenApiPif) => getIpConfigurationMode(pif.ip_configuration_mode),
+  },
 })
+
+const sortedPifs = computed(() => sortItems(filteredPifs.value))
+
+const { pageRecords: paginatedPifs, paginationBindings } = usePagination('pifs', sortedPifs)
 </script>
 
 <style scoped lang="postcss">

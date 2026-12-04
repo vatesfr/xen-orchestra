@@ -82,8 +82,6 @@ const state = useTableState({
   },
 })
 
-const { pageRecords: paginatedHosts, paginationBindings } = usePagination('hosts', filteredHosts)
-
 function getMasterIcon(host: XenApiHost) {
   if (!isMasterHost(host.$ref)) {
     return undefined
@@ -95,10 +93,13 @@ function getMasterIcon(host: XenApiHost) {
   }
 }
 
-const { HeadCells, BodyCells } = useHostColumns({
+const getIpAddresses = (host: XenApiHost) => getHostIpAddresses(host.address, pifsByHost.value.get(host.$ref))
+
+const { HeadCells, BodyCells, sortItems } = useHostColumns({
+  sortQueryParam: 'hosts.sort',
   exclude: ['checkbox', 'srStatus', 'actions'],
   body: (host: XenApiHost) => {
-    const ipAddresses = computed(() => getHostIpAddresses(host.address, pifsByHost.value.get(host.$ref)))
+    const ipAddresses = computed(() => getIpAddresses(host))
     const hostIcon = computed(() => getHostIcon(host, getHostPowerState(host)))
     const rightIcon = computed(() => getMasterIcon(host))
 
@@ -116,7 +117,18 @@ const { HeadCells, BodyCells } = useHostColumns({
       selectItem: r => r(() => (selectedHostId.value = host.uuid)),
     }
   },
+  sortBy: {
+    host: (host: XenApiHost) => host.name_label,
+    description: (host: XenApiHost) => host.name_description,
+    ipAddresses: (host: XenApiHost) => getIpAddresses(host)[0] ?? '',
+    tags: (host: XenApiHost) => host.tags[0] ?? '',
+  },
+  defaultSort: { columnId: 'host', direction: 'asc' },
 })
+
+const sortedHosts = computed(() => sortItems(filteredHosts.value))
+
+const { pageRecords: paginatedHosts, paginationBindings } = usePagination('hosts', sortedHosts)
 </script>
 
 <style lang="postcss" scoped>

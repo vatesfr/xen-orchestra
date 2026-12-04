@@ -77,9 +77,7 @@ const state = useTableState({
     vdis.length === 0 ? t('no-vdi-detected') : filteredVdis.value.length === 0 ? { type: 'no-result' } : false,
 })
 
-const { pageRecords: paginatedVdis, paginationBindings } = usePagination('vdis', filteredVdis)
-
-const { HeadCells, BodyCells } = useVdiColumns({
+const { HeadCells, BodyCells, sortItems } = useVdiColumns({
   exclude: ['selectItem'],
   body: (vdi: FrontXoVdi) => {
     const vbds = useGetVbdsByIds(vdi.$VBDs)
@@ -232,7 +230,19 @@ const { HeadCells, BodyCells } = useVdiColumns({
         }),
     }
   },
+  sortBy: {
+    vdi: (vdi: FrontXoVdi) => vdi.name_label,
+    description: (vdi: FrontXoVdi) => vdi.name_description,
+    usedSpace: (vdi: FrontXoVdi) => vdi.chainPhysicalUsage,
+    size: (vdi: FrontXoVdi) => vdi.size,
+    format: (vdi: FrontXoVdi) => getVdiFormat(vdi.image_format),
+  },
+  sortQueryParam: 'vdis.sort',
 })
+
+const sortedVdis = computed(() => sortItems(filteredVdis.value))
+
+const { pageRecords: paginatedVdis, paginationBindings } = usePagination('vdis', sortedVdis)
 </script>
 
 <style scoped lang="postcss">

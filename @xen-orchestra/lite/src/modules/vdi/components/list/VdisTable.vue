@@ -37,30 +37,40 @@ import { useVdiColumns } from '@core/tables/column-sets/vdi-columns.ts'
 import { formatSizeRaw } from '@core/utils/size.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+
 const { vdis, vbds, busy, error } = defineProps<{
   vdis: XenApiVdi[]
   vbds: XenApiVbd[]
   busy?: boolean
   error?: boolean
 }>()
+
 const { t } = useI18n()
+
 const { getChainPhysicalUsage } = useVdiStore().subscribe()
+
 const selectedVdiId = useRouteQuery('id')
+
 const { items: filteredVdis, searchBindings } = useSearchFilter(() => vdis)
+
 const state = useTableState({
   busy: () => busy,
   error: () => error,
   empty: () =>
     vdis.length === 0 ? t('no-vdi-detected') : filteredVdis.value.length === 0 ? { type: 'no-result' } : false,
 })
-const { pageRecords: paginatedVdis, paginationBindings } = usePagination('vdis', filteredVdis)
-const { HeadCells, BodyCells } = useVdiColumns({
+
+const getFormat = (vdi: XenApiVdi) => getVdiFormat(vdi.sm_config['image-format'])
+
+const { HeadCells, BodyCells, sortItems } = useVdiColumns({
+  sortQueryParam: 'vdis.sort',
   exclude: ['actions'],
   body: (vdi: XenApiVdi) => {
     const vdiVbds = computed(() => vbds.filter(vbd => vbd.VDI === vdi.$ref))
     const usedSpace = computed(() => formatSizeRaw(getChainPhysicalUsage(vdi), 2))
     const size = computed(() => formatSizeRaw(vdi.virtual_size, 2))
-    const format = computed(() => getVdiFormat(vdi.sm_config['image-format']))
+    const format = computed(() => getFormat(vdi))
+
     return {
       vdi: r =>
         r({
@@ -74,7 +84,18 @@ const { HeadCells, BodyCells } = useVdiColumns({
       selectItem: r => r(() => (selectedVdiId.value = vdi.uuid)),
     }
   },
+  sortBy: {
+    vdi: (vdi: XenApiVdi) => vdi.name_label,
+    description: (vdi: XenApiVdi) => vdi.name_description,
+    usedSpace: (vdi: XenApiVdi) => getChainPhysicalUsage(vdi),
+    size: (vdi: XenApiVdi) => vdi.virtual_size,
+    format: (vdi: XenApiVdi) => getFormat(vdi),
+  },
 })
+
+const sortedVdis = computed(() => sortItems(filteredVdis.value))
+
+const { pageRecords: paginatedVdis, paginationBindings } = usePagination('vdis', sortedVdis)
 </script>
 
 <style scoped lang="postcss">

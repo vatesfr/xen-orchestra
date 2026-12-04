@@ -68,8 +68,6 @@ const state = useTableState({
 
 const displayVms = computed(() => filteredVms.value.map(vm => getDisplayData(vm)))
 
-const { pageRecords: paginatedVms, paginationBindings } = usePagination('vms', displayVms)
-
 const {
   selectedItems: selectedVms,
   pageSelectionModel,
@@ -79,11 +77,11 @@ const {
 } = useTableSelection({
   items: () => rawVms,
   filteredItems: filteredVms,
-  pageItems: paginatedVms,
+  pageItems: () => getPaginatedVms(),
   getItemId: vm => vm.id,
 })
 
-const { HeadCells, BodyCells } = useVmColumns({
+const { HeadCells, BodyCells, sortItems } = useVmColumns({
   exclude: ['lastBackupDate'],
   head: () => ({
     checkbox: r => r(pageSelectionModel),
@@ -110,7 +108,25 @@ const { HeadCells, BodyCells } = useVmColumns({
         }),
     }
   },
+  sortBy: {
+    vm: (vm: VmDisplayData) => vm.name_label,
+    ipAddresses: (vm: VmDisplayData) => vm.ipAddresses[0] ?? '',
+    vcpus: (vm: VmDisplayData) => vm.CPUs.number,
+    ram: (vm: VmDisplayData) => vm.ramSize,
+    diskSpace: (vm: VmDisplayData) => vm.diskSpaceSize,
+    tags: (vm: VmDisplayData) => sortTags(vm.tags)[0] ?? '',
+  },
+  defaultSort: { columnId: 'vm', direction: 'asc' },
+  sortQueryParam: 'vms.sort',
 })
+
+const sortedVms = computed(() => sortItems(displayVms.value))
+
+const { pageRecords: paginatedVms, paginationBindings } = usePagination('vms', sortedVms)
+
+function getPaginatedVms(): VmDisplayData[] {
+  return paginatedVms.value
+}
 </script>
 
 <style scoped lang="postcss">

@@ -35,6 +35,7 @@ import VtsTable from '@core/components/table/VtsTable.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
+import { useStatusLabel } from '@core/composables/status-label.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
@@ -86,8 +87,6 @@ const schema = useQueryBuilderSchema<BackupLogFilterableData>({
   }),
 })
 
-const { pageRecords: paginatedBackupLogs, paginationBindings } = usePagination('backup-logs', filteredBackupLogs)
-
 const state = useTableState({
   busy: () => busy,
   error: () => error,
@@ -99,7 +98,31 @@ const state = useTableState({
         : false,
 })
 
-const { HeadCells, BodyCells } = useBackupLogColumns({
+const { getStatusLabel } = useStatusLabel()
+
+const getFirstVmName = (log: BackupLogFilterableData) => {
+  const vmIds = getBackupLogVmIds(log)
+
+  const firstVm = getVmById(vmIds[0])
+
+  if (firstVm !== undefined) {
+    return firstVm.name_label
+  }
+
+  return vmIds.length > 0 || getBackupJobById(log.jobId)?.type === 'backup' ? t('vm-not-found') : ''
+}
+
+const getFirstSrName = (log: BackupLogFilterableData) => {
+  const firstSrId = getBackupLogSrIds(log)[0]
+
+  if (firstSrId === undefined) {
+    return ''
+  }
+
+  return getSrById(firstSrId)?.name_label ?? firstSrId
+}
+
+const { HeadCells, BodyCells, sortItems } = useBackupLogColumns({
   body: (log: BackupLogFilterableData) => {
     const href = computed(() => buildXo5Route(`/backup/${log.jobId}/edit`))
 
@@ -148,5 +171,18 @@ const { HeadCells, BodyCells } = useBackupLogColumns({
       selectItem: r => r(() => (selectedBackupLogId.value = log.id)),
     }
   },
+  sortBy: {
+    job: (log: BackupLogFilterableData) => log.jobName ?? t('untitled'),
+    backupDate: (log: BackupLogFilterableData) => log.start,
+    vm: (log: BackupLogFilterableData) => getFirstVmName(log),
+    sr: (log: BackupLogFilterableData) => getFirstSrName(log),
+    status: (log: BackupLogFilterableData) => getStatusLabel(log.status),
+  },
+  defaultSort: { columnId: 'backupDate', direction: 'desc' },
+  sortQueryParam: 'backup-logs.sort',
 })
+
+const sortedBackupLogs = computed(() => sortItems(filteredBackupLogs.value))
+
+const { pageRecords: paginatedBackupLogs, paginationBindings } = usePagination('backup-logs', sortedBackupLogs)
 </script>

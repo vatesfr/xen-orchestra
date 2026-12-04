@@ -6,11 +6,11 @@
       </tr>
     </thead>
     <tbody>
-      <VtsRow v-for="task of pendingTasks" :key="task.uuid">
-        <BodyCells :item="{ task, pending: true }" />
+      <VtsRow v-for="item of sortedPendingTasks" :key="item.task.uuid">
+        <BodyCells :item />
       </VtsRow>
-      <VtsRow v-for="task of finishedTasks" :key="task.uuid" class="finished">
-        <BodyCells :item="{ task, pending: false }" />
+      <VtsRow v-for="item of sortedFinishedTasks" :key="item.task.uuid" class="finished">
+        <BodyCells :item />
       </VtsRow>
     </tbody>
   </VtsTable>
@@ -67,12 +67,33 @@ const useTaskColumns = defineColumns(() => {
   }
 })
 
-const { HeadCells, BodyCells } = useTaskColumns({
-  body: ({ task, pending }: { task: XenApiTask; pending: boolean }) => {
+type TaskItem = { task: XenApiTask; pending: boolean }
+
+const getHostName = (task: XenApiTask) => getHost(task.resident_on)?.name_label ?? ''
+
+const getEstimatedEnd = (task: XenApiTask) => {
+  const createdAt = parseDateTime(task.created)
+
+  return createdAt + (Date.now() - createdAt) / task.progress
+}
+
+const getEnd = ({ task, pending }: TaskItem) => {
+  if (!pending) {
+    return parseDateTime(task.finished)
+  }
+
+  const estimatedEnd = getEstimatedEnd(task)
+
+  return Number.isFinite(estimatedEnd) ? estimatedEnd : Number.MAX_VALUE
+}
+
+const { HeadCells, BodyCells, sortItems } = useTaskColumns({
+  sortQueryParam: 'tasks.sort',
+  body: ({ task, pending }: TaskItem) => {
     const host = computed(() => getHost(task.resident_on))
     const createdAt = computed(() => parseDateTime(task.created))
     const finishedAt = computed(() => (pending ? undefined : parseDateTime(task.finished)))
-    const estimatedEndAt = computed(() => createdAt.value + (new Date().getTime() - createdAt.value) / task.progress)
+    const estimatedEndAt = computed(() => getEstimatedEnd(task))
 
     return {
       name: r => r(task.name_label),
@@ -88,7 +109,21 @@ const { HeadCells, BodyCells } = useTaskColumns({
             : renderBodyCell(),
     }
   },
+  sortBy: {
+    name: ({ task }: TaskItem) => task.name_label,
+    host: ({ task }: TaskItem) => getHostName(task),
+    progress: ({ task }: TaskItem) => task.progress,
+    started: ({ task }: TaskItem) => parseDateTime(task.created),
+    estimatedEnd: getEnd,
+  },
+  defaultSort: { columnId: 'started', direction: 'desc' },
 })
+
+const sortedPendingTasks = computed(() => sortItems(props.pendingTasks.map(task => ({ task, pending: true }))))
+
+const sortedFinishedTasks = computed(() =>
+  sortItems((props.finishedTasks ?? []).map(task => ({ task, pending: false })))
+)
 </script>
 
 <style lang="postcss" scoped>

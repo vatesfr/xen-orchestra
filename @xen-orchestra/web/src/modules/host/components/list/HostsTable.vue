@@ -34,6 +34,7 @@ import VtsTable from '@core/components/table/VtsTable.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
+import { useStatusLabel } from '@core/composables/status-label.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
 import { useHostColumns } from '@core/tables/column-sets/host-columns.ts'
@@ -78,14 +79,22 @@ const state = useTableState({
     rawHosts.length === 0 ? t('no-host-detected') : filteredHosts.value.length === 0 ? { type: 'no-result' } : false,
 })
 
-const { pageRecords: paginatedHosts, paginationBindings } = usePagination('hosts', filteredHosts)
-
 const { getPbdsInScope } = useGetPbdsInScope()
+
+const { getStatusLabel } = useStatusLabel()
 
 function getSrConnectionStatus(sr: FrontXoSr, host: FrontXoHost) {
   const scope: SrScope = { type: SR_SCOPE_TYPE.HOST, hostId: host.id }
 
   return getPbdsConnectionStatus(getPbdsInScope(sr, scope))
+}
+
+function getIpAddresses(host: FrontXoHost) {
+  return getHostIpAddresses(host.address, pifsByHost.value.get(host.id))
+}
+
+function getHostSrConnectionStatus(host: FrontXoHost) {
+  return sr === undefined ? CONNECTION_STATUS.DISCONNECTED : getSrConnectionStatus(sr, host)
 }
 
 function getMasterIcon(host: FrontXoHost) {
@@ -99,15 +108,13 @@ function getMasterIcon(host: FrontXoHost) {
   }
 }
 
-const { HeadCells, BodyCells } = useHostColumns({
+const { HeadCells, BodyCells, sortItems } = useHostColumns({
   exclude: sr === undefined ? ['checkbox', 'srStatus', 'selectItem'] : ['checkbox', 'selectItem'],
   body: (host: FrontXoHost) => {
-    const ipAddresses = computed(() => getHostIpAddresses(host.address, pifsByHost.value.get(host.id)))
+    const ipAddresses = computed(() => getIpAddresses(host))
     const hostIcon = computed(() => getHostIcon(host))
     const rightIcon = computed(() => getMasterIcon(host))
-    const srConnectionStatus = computed(() =>
-      sr === undefined ? CONNECTION_STATUS.DISCONNECTED : getSrConnectionStatus(sr, host)
-    )
+    const srConnectionStatus = computed(() => getHostSrConnectionStatus(host))
 
     return {
       host: r =>
@@ -130,7 +137,20 @@ const { HeadCells, BodyCells } = useHostColumns({
         }),
     }
   },
+  sortBy: {
+    host: (host: FrontXoHost) => host.name_label,
+    description: (host: FrontXoHost) => host.name_description,
+    ipAddresses: (host: FrontXoHost) => getIpAddresses(host)[0] ?? '',
+    tags: (host: FrontXoHost) => host.tags[0] ?? '',
+    srStatus: (host: FrontXoHost) => getStatusLabel(getHostSrConnectionStatus(host)),
+  },
+  defaultSort: { columnId: 'host', direction: 'asc' },
+  sortQueryParam: 'hosts.sort',
 })
+
+const sortedHosts = computed(() => sortItems(filteredHosts.value))
+
+const { pageRecords: paginatedHosts, paginationBindings } = usePagination('hosts', sortedHosts)
 </script>
 
 <style lang="postcss" scoped>

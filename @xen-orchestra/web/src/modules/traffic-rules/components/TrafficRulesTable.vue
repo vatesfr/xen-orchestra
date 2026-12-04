@@ -131,8 +131,6 @@ const enrichedRules = computed(() =>
 )
 const { searchBindings, items: filteredRules } = useQueryBuilderFilter('trafficRule', () => enrichedRules.value)
 
-const { pageRecords: paginatedRules, paginationBindings } = usePagination('trafficRules', filteredRules)
-
 const schema = useQueryBuilderSchema<EnrichedTrafficRule>({
   '': useStringSchema(t('any-property')),
   networkLabel: useStringSchema(t('network')),
@@ -159,7 +157,7 @@ const state = useTableState({
         : false,
 })
 
-const { HeadCells, BodyCells } = useTrafficRulesColumns({
+const { HeadCells, BodyCells, sortItems } = useTrafficRulesColumns({
   exclude: showPriority ? [] : ['priority'],
   body: (rule: EnrichedTrafficRule) => {
     const network = useGetNetworkById(() => rule.networkId)
@@ -194,7 +192,22 @@ const { HeadCells, BodyCells } = useTrafficRulesColumns({
         }),
     }
   },
+  sortBy: {
+    network: (rule: EnrichedTrafficRule) => rule.networkLabel,
+    priority: (rule: EnrichedTrafficRule) => rule.rank,
+    policy: (rule: EnrichedTrafficRule) => getPolicy(rule).label,
+    protocol: (rule: EnrichedTrafficRule) => getTrafficRuleProtocolLabel(rule),
+    directionA: (rule: EnrichedTrafficRule) => rule.directionA,
+    target: (rule: EnrichedTrafficRule) => rule.ipRange,
+    directionB: (rule: EnrichedTrafficRule) => rule.directionB,
+    object: (rule: EnrichedTrafficRule) => rule.objectLabel,
+  },
+  sortQueryParam: 'trafficRules.sort',
 })
+
+const sortedRules = computed(() => sortItems(filteredRules.value))
+
+const { pageRecords: paginatedRules, paginationBindings } = usePagination('trafficRules', sortedRules)
 </script>
 
 <style lang="postcss" scoped>

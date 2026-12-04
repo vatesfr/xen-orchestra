@@ -36,6 +36,7 @@ import VtsTable from '@core/components/table/VtsTable.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
+import { useStatusLabel } from '@core/composables/status-label.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
@@ -59,7 +60,7 @@ defineSlots<{
 }>()
 
 const { arePifsReady, hasPifFetchError } = useXoPifCollection()
-const { useGetNetworkById, areNetworksReady, hasNetworkFetchError } = useXoNetworkCollection()
+const { getNetworkById, useGetNetworkById, areNetworksReady, hasNetworkFetchError } = useXoNetworkCollection()
 
 const isReady = logicAnd(arePifsReady, areNetworksReady)
 
@@ -110,7 +111,9 @@ const getIpConfigurationMode = (ipMode: IP_CONFIGURATION_MODE) => {
   }
 }
 
-const { pageRecords: paginatedPifs, paginationBindings } = usePagination('pifs', filteredPifs)
+const getNetworkName = (pif: FrontXoPif) => getNetworkById(pif.$network)?.name_label ?? ''
+
+const { getStatusLabel } = useStatusLabel()
 
 function getManagementIcon(pif: FrontXoPif) {
   if (!pif.management) {
@@ -123,7 +126,7 @@ function getManagementIcon(pif: FrontXoPif) {
   }
 }
 
-const { HeadCells, BodyCells } = usePifColumns({
+const { HeadCells, BodyCells, sortItems } = usePifColumns({
   exclude: ['selectItem'],
   body: (pif: FrontXoPif) => {
     const status = computed(() => getPifStatus(pif))
@@ -176,7 +179,22 @@ const { HeadCells, BodyCells } = usePifColumns({
         }),
     }
   },
+  sortBy: {
+    network: (pif: FrontXoPif) => getNetworkName(pif),
+    device: (pif: FrontXoPif) => pif.device,
+    status: (pif: FrontXoPif) => getStatusLabel(getPifStatus(pif)),
+    vlan: (pif: FrontXoPif) => pif.vlan,
+    ip: (pif: FrontXoPif) => getIpAddresses(pif)[0] ?? '',
+    mac: (pif: FrontXoPif) => pif.mac,
+    mode: (pif: FrontXoPif) => getIpConfigurationMode(pif.mode),
+  },
+  defaultSort: { columnId: 'network', direction: 'asc' },
+  sortQueryParam: 'pifs.sort',
 })
+
+const sortedPifs = computed(() => sortItems(filteredPifs.value))
+
+const { pageRecords: paginatedPifs, paginationBindings } = usePagination('pifs', sortedPifs)
 </script>
 
 <style scoped lang="postcss">

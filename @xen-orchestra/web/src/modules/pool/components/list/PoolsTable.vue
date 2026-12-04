@@ -41,6 +41,7 @@ import VtsTable from '@core/components/table/VtsTable.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
+import { useStatusLabel } from '@core/composables/status-label.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
@@ -94,9 +95,9 @@ const state = useTableState({
 
 const displayServers = computed(() => filteredServers.value.map(server => getDisplayData(server)))
 
-const { pageRecords: paginatedServers, paginationBindings } = usePagination('servers', displayServers)
+const { getStatusLabel } = useStatusLabel()
 
-const { HeadCells, BodyCells } = useServerColumns({
+const { HeadCells, BodyCells, sortItems } = useServerColumns({
   body: (server: PoolDisplayData) => {
     const poolInfo = computed(() => ({
       label: server.poolName,
@@ -193,7 +194,18 @@ const { HeadCells, BodyCells } = useServerColumns({
         }),
     }
   },
+  sortBy: {
+    pool: (server: PoolDisplayData) => server.poolName,
+    hostIp: (server: PoolDisplayData) => server.masterHostIp,
+    status: (server: PoolDisplayData) => getStatusLabel(server.poolStatus),
+    primaryHost: (server: PoolDisplayData) => server.primaryHostName,
+  },
+  sortQueryParam: 'servers.sort',
 })
+
+const sortedServers = computed(() => sortItems(displayServers.value))
+
+const { pageRecords: paginatedServers, paginationBindings } = usePagination('servers', sortedServers)
 </script>
 
 <style scoped lang="postcss">

@@ -46,13 +46,16 @@ import VtsTable from '@core/components/table/VtsTable.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
+import { useStatusLabel } from '@core/composables/status-label.composable.ts'
 import { useTableSelection } from '@core/composables/table-selection.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
 import { useBackupRepositoryColumns } from '@core/tables/column-sets/backup-repository-columns.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { parse as parseBackupRepositoryUrl } from 'xo-remote-parser'
 
 const { brs, busy, error } = defineProps<{
   brs: FrontXoBackupRepository[]
@@ -66,13 +69,11 @@ defineSlots<{
 
 const { t } = useI18n()
 
-const { useGetProxyById } = useXoProxyCollection()
+const { getProxyById, useGetProxyById } = useXoProxyCollection()
 
 const { items: filteredBrs, searchBindings } = useQueryBuilderFilter('brs', () => brs)
 
 const selectedBrId = useRouteQuery('id')
-
-const { pageRecords: paginatedBrs, paginationBindings } = usePagination('brs', filteredBrs)
 
 const {
   selectedItems: selectedBrs,
@@ -83,7 +84,7 @@ const {
 } = useTableSelection({
   items: () => brs,
   filteredItems: filteredBrs,
-  pageItems: paginatedBrs,
+  pageItems: () => getPaginatedBrs(),
   getItemId: br => br.id,
 })
 
@@ -104,14 +105,23 @@ const state = useTableState({
         : false,
 })
 
-const { HeadCells, BodyCells } = useBackupRepositoryColumns({
+const { getStatusLabel } = useStatusLabel()
+
+const { getBackupRepositoryTypeLabel } = useXoBackupRepositoryTypeLabel()
+
+const getBrTypeLabel = (br: FrontXoBackupRepository) =>
+  getBackupRepositoryTypeLabel(parseBackupRepositoryUrl(br.url).type)
+
+const getProxyName = (br: FrontXoBackupRepository) => (br.proxy ? (getProxyById(br.proxy)?.name ?? '') : '')
+
+const { HeadCells, BodyCells, sortItems } = useBackupRepositoryColumns({
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),
   body: (br: FrontXoBackupRepository) => {
     const parsedBrUrl = useXoBackupRepositoryParsedUrl(() => br)
 
-    const typeLabel = useXoBackupRepositoryTypeLabel(() => parsedBrUrl.value?.type)
+    const typeLabel = computed(() => getBackupRepositoryTypeLabel(parsedBrUrl.value?.type))
 
     const proxy = useGetProxyById(() => br.proxy)
 
@@ -207,7 +217,22 @@ const { HeadCells, BodyCells } = useBackupRepositoryColumns({
         }),
     }
   },
+  sortBy: {
+    backupRepository: (br: FrontXoBackupRepository) => br.name,
+    status: (br: FrontXoBackupRepository) => getStatusLabel(getBackupRepositoryStatus(br)),
+    type: (br: FrontXoBackupRepository) => getBrTypeLabel(br),
+    proxy: (br: FrontXoBackupRepository) => getProxyName(br),
+  },
+  sortQueryParam: 'brs.sort',
 })
+
+const sortedBrs = computed(() => sortItems(filteredBrs.value))
+
+const { pageRecords: paginatedBrs, paginationBindings } = usePagination('brs', sortedBrs)
+
+function getPaginatedBrs(): FrontXoBackupRepository[] {
+  return paginatedBrs.value
+}
 </script>
 
 <style scoped lang="postcss">

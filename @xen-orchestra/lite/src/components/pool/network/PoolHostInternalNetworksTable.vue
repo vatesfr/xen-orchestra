@@ -42,6 +42,7 @@ import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useNetworkColumns } from '@core/tables/column-sets/network-columns.ts'
 import { logicNot } from '@vueuse/math'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { networks } = defineProps<{
@@ -62,8 +63,6 @@ const getLockingMode = (lockingMode: string) => (lockingMode === 'disabled' ? t(
 
 const { items: filteredNetworks, searchBindings } = useSearchFilter(() => networks)
 
-const { pageRecords: paginatedNetworks, paginationBindings } = usePagination('internal-networks', filteredNetworks)
-
 const state = useTableState({
   busy: logicNot(isReady),
   error: hasError,
@@ -75,7 +74,8 @@ const state = useTableState({
         : false,
 })
 
-const { HeadCells, BodyCells } = useNetworkColumns({
+const { HeadCells, BodyCells, sortItems } = useNetworkColumns({
+  sortQueryParam: 'internal-networks.sort',
   exclude: ['status', 'vlan', 'selectItem'],
   body: (network: XenApiNetwork) => ({
     network: r => r({ label: network.name_label }),
@@ -89,7 +89,18 @@ const { HeadCells, BodyCells } = useNetworkColumns({
         props: { network },
       }),
   }),
+  sortBy: {
+    network: (network: XenApiNetwork) => network.name_label,
+    description: (network: XenApiNetwork) => network.name_description,
+    mtu: (network: XenApiNetwork) => network.MTU,
+    defaultLockingMode: (network: XenApiNetwork) => getLockingMode(network.default_locking_mode),
+  },
+  defaultSort: { columnId: 'network', direction: 'asc' },
 })
+
+const sortedNetworks = computed(() => sortItems(filteredNetworks.value))
+
+const { pageRecords: paginatedNetworks, paginationBindings } = usePagination('internal-networks', sortedNetworks)
 </script>
 
 <style scoped lang="postcss">

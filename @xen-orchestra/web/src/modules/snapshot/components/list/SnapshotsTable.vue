@@ -48,7 +48,6 @@ import { useSnapshotTrigger } from '@/modules/snapshot/composables/xo-snapshot-t
 import { useXo5VmSnapshotRoute } from '@/modules/snapshot/composables/xo-vm-snapshot-route-xo5.composable.ts'
 import { useXoVmSnapshotJob } from '@/modules/vm/jobs/xo-vm-snapshot.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { useSorted } from '@vueuse/core'
 import { logicNot } from '@vueuse/math'
 import VtsRow from '@xen-orchestra/web-core/components/table/VtsRow.vue'
 import VtsTable from '@xen-orchestra/web-core/components/table/VtsTable.vue'
@@ -60,6 +59,7 @@ import { useRouteQuery } from '@xen-orchestra/web-core/composables/route-query.c
 import { useSearchFilter } from '@xen-orchestra/web-core/composables/search-filter.composable.ts'
 import { useTableState } from '@xen-orchestra/web-core/composables/table-state.composable.ts'
 import { useSnapshotColumns } from '@xen-orchestra/web-core/tables/column-sets/snapshot-columns.ts'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { snapshots: rawSnapshots, vm } = defineProps<{
@@ -81,13 +81,6 @@ const selectedSnapshotId = useRouteQuery('id')
 
 const { items: filteredSnapshots, searchBindings } = useSearchFilter(() => rawSnapshots)
 
-const sortedSnapshots = useSorted(
-  filteredSnapshots,
-  (snapshot1, snapshot2) => snapshot2.snapshot_time - snapshot1.snapshot_time
-)
-
-const { pageRecords: paginatedSnapshots, paginationBindings } = usePagination('snapshots', sortedSnapshots)
-
 const state = useTableState({
   busy: logicNot(areSnapshotsReady),
   error: hasSnapshotFetchError,
@@ -99,7 +92,7 @@ const state = useTableState({
         : false,
 })
 
-const { HeadCells, BodyCells } = useSnapshotColumns({
+const { HeadCells, BodyCells, sortItems } = useSnapshotColumns({
   body: (snapshot: FrontXoVmSnapshot) => {
     const { deleteVmSnapshots, canDeleteVmSnapshots, isDeletingVmSnapshots } = useVmSnapshotDelete(() => [snapshot])
 
@@ -138,7 +131,19 @@ const { HeadCells, BodyCells } = useSnapshotColumns({
         }),
     }
   },
+  sortBy: {
+    name: (snapshot: FrontXoVmSnapshot) => snapshot.name_label,
+    description: (snapshot: FrontXoVmSnapshot) => snapshot.name_description,
+    creationDate: (snapshot: FrontXoVmSnapshot) => snapshot.snapshot_time,
+    trigger: (snapshot: FrontXoVmSnapshot) => getSnapshotTrigger(snapshot).label,
+  },
+  defaultSort: { columnId: 'creationDate', direction: 'desc' },
+  sortQueryParam: 'snapshots.sort',
 })
+
+const sortedSnapshots = computed(() => sortItems(filteredSnapshots.value))
+
+const { pageRecords: paginatedSnapshots, paginationBindings } = usePagination('snapshots', sortedSnapshots)
 </script>
 
 <style scoped lang="postcss">

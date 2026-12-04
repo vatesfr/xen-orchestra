@@ -39,6 +39,7 @@ import { icon } from '@core/icons'
 import { useSrColumns } from '@core/tables/column-sets/sr-columns.ts'
 import { type SrScope } from '@core/types/storage-repository.type.ts'
 import { shouldShowTargetCount } from '@core/utils/sr.utils.ts'
+import { getUsageRatio } from '@core/utils/usage-ratio.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -80,8 +81,6 @@ const state = useTableState({
   },
 })
 
-const { pageRecords: paginatedSrs, paginationBindings } = usePagination('srs', filteredSrs)
-
 const { getSrPbdsSignature } = useGetPbdsInScope()
 
 function getPrimaryIcon(sr: XenApiSr) {
@@ -95,7 +94,8 @@ function getPrimaryIcon(sr: XenApiSr) {
   }
 }
 
-const { HeadCells, BodyCells } = useSrColumns({
+const { HeadCells, BodyCells, sortItems } = useSrColumns({
+  sortQueryParam: 'srs.sort',
   exclude: ['checkbox'],
   body: (sr: XenApiSr) => {
     const rightIcon = computed(() => getPrimaryIcon(sr))
@@ -176,7 +176,19 @@ const { HeadCells, BodyCells } = useSrColumns({
         }),
     }
   },
+  sortBy: {
+    storageRepository: (sr: XenApiSr) => sr.name_label,
+    description: (sr: XenApiSr) => sr.name_description,
+    storageFormat: (sr: XenApiSr) => sr.type,
+    accessMode: (sr: XenApiSr) => Number(sr.shared),
+    usedSpace: (sr: XenApiSr) => getUsageRatio(sr.physical_utilisation, sr.physical_size),
+  },
+  defaultSort: { columnId: 'storageRepository', direction: 'asc' },
 })
+
+const sortedSrs = computed(() => sortItems(filteredSrs.value))
+
+const { pageRecords: paginatedSrs, paginationBindings } = usePagination('srs', sortedSrs)
 </script>
 
 <style scoped lang="postcss">

@@ -48,6 +48,7 @@ import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
 import { useSrColumns } from '@core/tables/column-sets/sr-columns.ts'
 import { shouldShowTargetCount } from '@core/utils/sr.utils.ts'
+import { getUsageRatio } from '@core/utils/usage-ratio.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -89,8 +90,6 @@ const state = useTableState({
         : false,
 })
 
-const { pageRecords: paginatedSrs, paginationBindings } = usePagination('srs', filteredSrs)
-
 const { getSrPbdsSignature } = useGetPbdsInScope()
 
 function getPrimaryIcon(sr: FrontXoSr) {
@@ -104,7 +103,7 @@ function getPrimaryIcon(sr: FrontXoSr) {
   }
 }
 
-const { HeadCells, BodyCells } = useSrColumns({
+const { HeadCells, BodyCells, sortItems } = useSrColumns({
   exclude: ['checkbox'],
   body: (sr: FrontXoSr) => {
     const rightIcon = computed(() => getPrimaryIcon(sr))
@@ -185,7 +184,20 @@ const { HeadCells, BodyCells } = useSrColumns({
         }),
     }
   },
+  sortBy: {
+    storageRepository: (sr: FrontXoSr) => sr.name_label,
+    description: (sr: FrontXoSr) => sr.name_description,
+    storageFormat: (sr: FrontXoSr) => sr.SR_type,
+    accessMode: (sr: FrontXoSr) => Number(sr.shared),
+    usedSpace: (sr: FrontXoSr) => getUsageRatio(sr.physical_usage, sr.size),
+  },
+  defaultSort: { columnId: 'storageRepository', direction: 'asc' },
+  sortQueryParam: 'srs.sort',
 })
+
+const sortedSrs = computed(() => sortItems(filteredSrs.value))
+
+const { pageRecords: paginatedSrs, paginationBindings } = usePagination('srs', sortedSrs)
 </script>
 
 <style scoped lang="postcss">
