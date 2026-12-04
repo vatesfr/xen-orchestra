@@ -17,6 +17,7 @@
         </ul>
       </div>
       <UiInfo v-if="errorMessage !== undefined" accent="danger" wrap>{{ errorMessage }}</UiInfo>
+      <UiInfo v-if="disabledReason !== undefined" accent="locked" wrap>{{ disabledReason }}</UiInfo>
     </div>
   </div>
 </template>
@@ -35,6 +36,7 @@ const { error } = defineProps<{
   label: string
   error?: InputWrapperMessage
   disabled?: boolean
+  disabledReason?: string
 }>()
 
 const model = defineModel<number | undefined>({ required: true })

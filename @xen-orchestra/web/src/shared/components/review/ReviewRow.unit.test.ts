@@ -1,4 +1,4 @@
-import NewVmReviewRow from '@/modules/vm/components/new/review/NewVmReviewRow.vue'
+import ReviewRow from '@/shared/components/review/ReviewRow.vue'
 import { findOverriddenLabels } from '@/test/find-overridden-labels.ts'
 import { findLabelledValues } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
@@ -6,7 +6,7 @@ import { t } from '@/test/i18n.ts'
 import { mount } from '@vue/test-utils'
 
 function mountRow(props: { value?: string | number; overridden?: boolean }, slot?: string) {
-  return mount(NewVmReviewRow, {
+  return mount(ReviewRow, {
     props: { label: 'vCPUs', ...props },
     slots: slot === undefined ? {} : { default: slot },
     global: createGlobalTestConfig(),

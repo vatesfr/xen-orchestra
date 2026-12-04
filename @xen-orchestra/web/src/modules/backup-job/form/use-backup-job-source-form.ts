@@ -54,7 +54,10 @@ export type BackupJobSourceFormData = {
 
 export type BackupJobSourceForm = ReturnType<typeof useBackupJobSourceForm>
 
-export function useBackupJobSourceForm(formData: BackupJobSourceFormData) {
+export function useBackupJobSourceForm(
+  formData: BackupJobSourceFormData,
+  { isEditing = false }: { isEditing?: boolean } = {}
+) {
   const { t } = useI18n()
 
   const { proxies } = useXoProxyCollection()
@@ -226,6 +229,7 @@ export function useBackupJobSourceForm(formData: BackupJobSourceFormData) {
 
   const { id: proxySelectId } = useFormSelect('proxy', proxies, {
     searchable: true,
+    disabled: () => isEditing,
     emptyOption: { label: t('none'), value: undefined },
     option: { label: 'name', value: 'id' },
   })
@@ -261,12 +265,23 @@ export function useBackupJobSourceForm(formData: BackupJobSourceFormData) {
   const bindings = reactive({
     name: useField('name', () => ({ label: t('name'), required: true })),
     enabled: useField('enabled', () => ({ label: t('status'), options: statusOptions.value })),
-    dataSource: useField('dataSource', () => ({ label: t('data-source'), options: dataSourceOptions.value })),
-    mode: useField('mode', () => ({ label: t('backup-mode'), options: modeOptions.value })),
+    dataSource: useField('dataSource', () => ({
+      label: t('data-source'),
+      options: dataSourceOptions.value,
+      disabled: isEditing,
+      disabledReason: isEditing ? t('data-source-cannot-be-changed-after-creation') : undefined,
+    })),
+    mode: useField('mode', () => ({
+      label: t('backup-mode'),
+      options: modeOptions.value,
+      disabled: isEditing,
+      disabledReason: isEditing ? t('backup-mode-cannot-be-changed-after-creation') : undefined,
+    })),
     saveXoConfig: useField('saveXoConfig', () => ({ label: t('save-xo-config') })),
     savePoolsMetadata: useField('savePoolsMetadata', () => ({ label: t('save-pools-metadata') })),
     proxy: useSelect(proxySelectId, () => ({
       label: t('source-proxy'),
+      disabledReason: isEditing ? t('proxy-cannot-be-changed-after-creation') : undefined,
       info:
         formData.proxy !== undefined
           ? t('only-backup-repositories-using-this-proxy')
