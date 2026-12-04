@@ -1,12 +1,12 @@
 import { createLogger } from '@xen-orchestra/log'
 import type { EventEmitter } from 'node:events'
-import { AnyPrivilege, hasPrivilegeOn, SupportedResource } from '@xen-orchestra/acl'
-import { XAPI_TYPES, type XapiXoRecord, type XoUser } from '@vates/types'
-import type { CollectionEventType, EventType, NonXapiListenerType, XoListenerType } from '../events/event.type.mjs'
+import { type AnyPrivilege, hasPrivilegeOn } from '@xen-orchestra/acl'
+import type { XoUser } from '@vates/types'
+import type { CollectionEventType, EventType, XoListenerType } from '../events/event.type.mjs'
 import { iocContainer } from '../ioc/ioc.mjs'
 import { RestApi } from '../rest-api/rest-api.mjs'
 import type { Subscriber } from '../events/event.class.mjs'
-import { XAPI_TYPE_BY_ACL_RESOURCE } from '../middlewares/acl.middleware.mjs'
+import { getRbacResource } from '../helpers/rbac.helper.mjs'
 
 const log = createLogger('xo:rest-api:listener')
 
@@ -148,18 +148,7 @@ export abstract class Listener<Type extends XoListenerType | undefined = undefin
     }
 
     const userPrivileges = (await restApi.xoApp.getAclV2UserPrivileges(user.id)) as AnyPrivilege[]
-    let resource: SupportedResource | undefined
-
-    if (!XAPI_TYPES.includes(this.type)) {
-      resource = this.type as Exclude<NonXapiListenerType, 'authentication_token' | 'plugin'>
-    } else {
-      const resourceXapiType = Object.entries(XAPI_TYPE_BY_ACL_RESOURCE).find(([, xapiType]) => xapiType === this.type)
-      if (resourceXapiType === undefined) {
-        throw new Error(`No resource found for ${this.type} listener type`)
-      }
-      // cast is necessary because `Object.entries` loses inference on the key (it transforms it into a simple string).
-      ;[resource] = resourceXapiType as [keyof typeof XAPI_TYPE_BY_ACL_RESOURCE, XapiXoRecord['type']]
-    }
+    const resource = getRbacResource(this.type)
 
     switch (event) {
       case 'add':
