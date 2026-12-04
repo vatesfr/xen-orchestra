@@ -2,12 +2,7 @@
   <div class="backup-job-review-target-backup-repository">
     <UiSubtitle>{{ t('backup-repositories') }}</UiSubtitle>
     <VtsTabularKeyValueList>
-      <ReviewRow
-        v-if="hasTargetProxy"
-        :label="t('target-proxy')"
-        :value="targetProxy?.name"
-        :overridden="overridden.targetProxy"
-      />
+      <ReviewRow v-if="hasTargetProxy" :label="t('target-proxy')" :value="targetProxy?.name" />
       <ReviewRow :label="t('scope-type')" :value="scopeTypeLabel" :overridden="overridden.backupRepositoryScopeType" />
       <ReviewRow v-if="form.formData.backupRepositoryScopeType === 'manual'" :label="t('scope-preview')">
         <BackupJobReviewScopePreview

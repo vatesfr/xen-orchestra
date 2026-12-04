@@ -1,9 +1,9 @@
-import { createTransferFormData } from '@/modules/backup-job/form/use-backup-job-form-base.ts'
 import type { BackupJobTransferFormData } from '@/modules/backup-job/form/use-backup-job-transfer-form.ts'
 import type {
   FrontXoMirrorBackupJob,
   FrontXoVmBackupJob,
 } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
+import { createTransferFormData } from '@/modules/backup-job/utils/backup-job-form-default-data.util.ts'
 import { parseRunSelection } from '@/modules/backup-job/utils/backup-job-run-expression.util.ts'
 import { type RawBackupJobSettings, toNumber } from '@/modules/backup-job/utils/backup-job-settings.util.ts'
 

@@ -5,19 +5,10 @@
       <ReviewRow :label="t('enabled')" :overridden="overridden.enabled">
         <VtsStatus :status="form.formData.enabled" />
       </ReviewRow>
-      <ReviewRow
-        :label="t('data-source')"
-        :value="dataSourceLabel"
-        :overridden="overridden.dataSource"
-      />
-      <ReviewRow
-        v-if="!form.isMetadata.value"
-        :label="t('backup-mode')"
-        :value="modeLabel"
-        :overridden="overridden.mode"
-      />
+      <ReviewRow :label="t('data-source')" :value="dataSourceLabel" />
+      <ReviewRow v-if="!form.isMetadata.value" :label="t('backup-mode')" :value="modeLabel" />
       <template v-if="form.isMirror.value">
-        <ReviewRow :label="t('source-proxy')" :value="sourceProxy?.name" :overridden="overridden.proxy" />
+        <ReviewRow :label="t('source-proxy')" :value="sourceProxy?.name" />
         <ReviewRow
           :label="t('source-backup-repository')"
           :value="sourceBackupRepository?.name"

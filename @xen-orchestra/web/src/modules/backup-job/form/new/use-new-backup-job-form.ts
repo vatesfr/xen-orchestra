@@ -1,3 +1,4 @@
+import { useBackupJobFormBase } from '@/modules/backup-job/form/use-backup-job-form-base.ts'
 import {
   createBackupJobFormDataSet,
   createPlanningFormData,
@@ -6,8 +7,7 @@ import {
   createTargetHealthCheckFormData,
   createTargetStorageRepositoryFormData,
   createTransferFormData,
-  useBackupJobFormBase,
-} from '@/modules/backup-job/form/use-backup-job-form-base.ts'
+} from '@/modules/backup-job/utils/backup-job-form-default-data.util.ts'
 import { watch } from 'vue'
 
 export function useNewBackupJobForm() {

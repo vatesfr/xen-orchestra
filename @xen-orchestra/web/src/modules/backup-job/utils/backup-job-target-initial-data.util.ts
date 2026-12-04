@@ -1,11 +1,6 @@
 import type { BackupJobTargetBackupRepositoryFormData } from '@/modules/backup-job/form/target/use-backup-job-target-backup-repository-form.ts'
 import type { BackupJobTargetHealthCheckFormData } from '@/modules/backup-job/form/target/use-backup-job-target-health-check-form.ts'
 import type { BackupJobTargetStorageRepositoryFormData } from '@/modules/backup-job/form/target/use-backup-job-target-storage-repository-form.ts'
-import {
-  createTargetBackupRepositoryFormData,
-  createTargetHealthCheckFormData,
-  createTargetStorageRepositoryFormData,
-} from '@/modules/backup-job/form/use-backup-job-form-base.ts'
 import type {
   FrontAnyXoBackupJob,
   FrontXoVmBackupJob,
@@ -14,6 +9,11 @@ import {
   BACKUP_REPOSITORY_EXPRESSION_KEY,
   STORAGE_REPOSITORY_EXPRESSION_KEY,
 } from '@/modules/backup-job/utils/backup-job-expression-context.util.ts'
+import {
+  createTargetBackupRepositoryFormData,
+  createTargetHealthCheckFormData,
+  createTargetStorageRepositoryFormData,
+} from '@/modules/backup-job/utils/backup-job-form-default-data.util.ts'
 import {
   getLongTermRetentionKeep,
   LONG_TERM_RETENTION_FIELDS,
