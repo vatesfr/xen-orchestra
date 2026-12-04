@@ -1,5 +1,6 @@
 import { xoKubernetesClusterArg } from '@/modules/kubernetes/jobs/xo-kubernetes-cluster-args.ts'
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
+import { isClusterPhaseReady } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
 import { fetchRequest } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { downloadFile } from '@core/utils/download-file.utils.ts'
@@ -28,6 +29,10 @@ export const useXoKubernetesClusterKubeconfigDownloadJob = defineJob(
 
         if (isRunning) {
           throw new JobRunningError(t('job:download:in-progress'))
+        }
+
+        if (!isClusterPhaseReady(cluster.phase)) {
+          throw new JobError(t('cluster:bad-phase'))
         }
       },
     }
