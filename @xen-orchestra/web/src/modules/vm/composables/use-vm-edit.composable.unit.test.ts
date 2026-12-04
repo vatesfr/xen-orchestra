@@ -60,6 +60,12 @@ describe('editVm', () => {
     expect((await overlayMock.getOverlay<OverlayOptions>().component()).default).toBe(VmEditDrawer)
     expect(overlayMock.getOverlay().open).toHaveBeenCalledWith({ props: expect.objectContaining({ vm }) })
   })
+
+  it('does not open the drawer without a VM', () => {
+    mountComposable(() => useVmEdit(undefined)).wrapper.vm.editVm()
+
+    expect(overlayMock.getOverlay().open).not.toHaveBeenCalled()
+  })
 })
 
 describe('drawer', () => {

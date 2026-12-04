@@ -22,7 +22,7 @@ const payload: EditVmPayload = {
   tags: ['production', 'web'],
 }
 
-function mountEditJob(targetVm: FrontXoVm, editPayload: EditVmPayload | undefined) {
+function mountEditJob(targetVm: FrontXoVm | undefined, editPayload: EditVmPayload | undefined) {
   return mountComposable(() => useXoVmEditJob(targetVm, editPayload)).wrapper.vm
 }
 
@@ -47,6 +47,11 @@ describe('validate', () => {
   ])
 
   itCannotRun([
+    {
+      name: 'cannot run without a VM',
+      mountJob: () => mountEditJob(undefined, payload),
+      errorMessage: t('job:vm-edit:missing-vm'),
+    },
     {
       name: 'cannot run with an empty name',
       mountJob: () => mountEditJob(vm, { ...payload, nameLabel: '' }),

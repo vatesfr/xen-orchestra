@@ -1,7 +1,7 @@
-import { xoVmEditPayloadArg, xoVmArg } from '@/modules/vm/jobs/xo-vm-args.ts'
+import { xoVmArg } from '@/modules/vm/jobs/xo-vm-args.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { fetchPatch } from '@/shared/utils/fetch.util.ts'
-import { defineJob, JobError, JobRunningError } from '@core/packages/job'
+import { defineJob, defineJobArg, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
 
 export type EditVmPayload = {
@@ -9,6 +9,11 @@ export type EditVmPayload = {
   nameDescription: string
   tags: string[]
 }
+
+const xoVmEditPayloadArg = defineJobArg<EditVmPayload>({
+  identify: false,
+  toArray: false,
+})
 
 export const useXoVmEditJob = defineJob('vm.edit', [xoVmArg, xoVmEditPayloadArg], () => {
   const { t } = useI18n()

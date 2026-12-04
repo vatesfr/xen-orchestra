@@ -5,6 +5,7 @@
 <script lang="ts" setup>
 import { useVmBulkPowerStateActions } from '@/modules/vm/composables/use-vm-bulk-power-state-actions.composable.ts'
 import { useVmDelete } from '@/modules/vm/composables/use-vm-delete.composable.ts'
+import { useVmEdit } from '@/modules/vm/composables/use-vm-edit.composable.ts'
 import { useXoVmSnapshotJob } from '@/modules/vm/jobs/xo-vm-snapshot.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import type { ActionItem } from '@core/components/menu/VtsActionsMenu.vue'
@@ -29,9 +30,13 @@ const {
 
 const { deleteVms, canDeleteVms, isDeletingVms, deleteVmsErrorMessage } = useVmDelete(() => vms)
 
+const { editVm, canEditVm, isEditingVm, editVmErrorMessage } = useVmEdit(() => (vms.length === 1 ? vms[0] : undefined))
+
 const isSelectionEmpty = computed(() => vms.length === 0)
 
 const getHint = (errorMessage?: string) => (isSelectionEmpty.value ? t('no-vm-selected') : errorMessage)
+
+const getEditHint = () => (vms.length > 1 ? t('select-only-one-vm') : getHint(editVmErrorMessage.value))
 
 const bulkActions = computed<ActionItem[]>(() => [
   {
@@ -40,6 +45,14 @@ const bulkActions = computed<ActionItem[]>(() => [
     disabled: isSelectionEmpty.value,
     hint: getHint(),
     children: powerStateActions.value,
+  },
+  {
+    label: t('action:edit'),
+    icon: 'action:edit',
+    onClick: () => editVm(),
+    disabled: !canEditVm.value,
+    busy: isEditingVm.value,
+    hint: getEditHint(),
   },
   {
     label: t('snapshot'),

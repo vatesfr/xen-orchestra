@@ -1545,6 +1545,7 @@
   "select-destination-host": "Sélectionnez un hôte de destination",
   "select-format": "Sélectionner le format",
   "select-host": "Sélectionnez un hôte",
+  "select-only-one-vm": "Sélectionnez une seule VM.",
   "select-pool": "Sélectionnez un pool",
   "select-preset": "Sélectionner une configuration prédéfinie",
   "select-source-backup-repository-first": "Sélectionnez un backup repository source pour choisir des VMs.",

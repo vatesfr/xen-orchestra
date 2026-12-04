@@ -3,10 +3,9 @@ import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collecti
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
-import { reactiveComputed } from '@vueuse/core'
 import { type MaybeRefOrGetter, ref } from 'vue'
 
-export function useVmEdit(rawVm: MaybeRefOrGetter<FrontXoVm>) {
+export function useVmEdit(rawVm: MaybeRefOrGetter<FrontXoVm | undefined>) {
   const vm = toComputed(rawVm)
 
   const payload = ref<EditVmPayload>()
@@ -35,12 +34,12 @@ export function useVmEdit(rawVm: MaybeRefOrGetter<FrontXoVm>) {
     },
   })
 
-  const props = reactiveComputed(() => ({
-    vm: vm.value,
-  }))
-
   function editVm() {
-    return open({ props })
+    if (vm.value === undefined) {
+      return
+    }
+
+    return open({ props: { vm: vm.value } })
   }
 
   return {
