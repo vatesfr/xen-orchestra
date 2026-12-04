@@ -1,27 +1,29 @@
 <template>
-  <div class="dashboard" :class="{ mobile: uiStore.isSmall }">
-    <ClusterDashboardQuickInfo class="quick-info" :cluster />
-    <ClusterDashboardCpuUsageChart
-      class="cpu-usage-chart"
-      :data="vmsStats"
-      :excluded-node-count
-      :loading="isFetching"
-      :error="hasError"
-    />
-    <ClusterDashboardRamUsageChart
-      class="ram-usage-chart"
-      :data="vmsStats"
-      :excluded-node-count
-      :loading="isFetching"
-      :error="hasError"
-    />
-    <ClusterDashboardNetworkUsageChart
-      class="network-usage-chart"
-      :data="vmsStats"
-      :excluded-node-count
-      :loading="isFetching"
-      :error="hasError"
-    />
+  <div class="scroll-container">
+    <div class="dashboard" :class="{ mobile: uiStore.isSmall }">
+      <ClusterDashboardQuickInfo class="quick-info" :cluster />
+      <ClusterDashboardCpuUsageChart
+        class="cpu-usage-chart"
+        :data="vmsStats"
+        :excluded-node-count
+        :loading="isFetching"
+        :error="hasError"
+      />
+      <ClusterDashboardRamUsageChart
+        class="ram-usage-chart"
+        :data="vmsStats"
+        :excluded-node-count
+        :loading="isFetching"
+        :error="hasError"
+      />
+      <ClusterDashboardNetworkUsageChart
+        class="network-usage-chart"
+        :data="vmsStats"
+        :excluded-node-count
+        :loading="isFetching"
+        :error="hasError"
+      />
+    </div>
   </div>
 </template>
 
@@ -44,6 +46,12 @@ const uiStore = useUiStore()
 </script>
 
 <style lang="postcss" scoped>
+.scroll-container {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
 .dashboard {
   display: grid;
   margin: 0.8rem;

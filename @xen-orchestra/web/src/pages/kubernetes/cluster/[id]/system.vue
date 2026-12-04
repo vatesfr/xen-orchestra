@@ -1,13 +1,15 @@
 <template>
-  <VtsColumns extra-space-around>
-    <VtsColumn>
-      <ClusterSystemGeneralInformation :cluster />
-    </VtsColumn>
-    <VtsColumn>
-      <ClusterSystemStatus :cluster />
-      <ClusterSystemNetworking :cluster />
-    </VtsColumn>
-  </VtsColumns>
+  <div class="scroll-container">
+    <VtsColumns extra-space-around>
+      <VtsColumn>
+        <ClusterSystemGeneralInformation :cluster />
+      </VtsColumn>
+      <VtsColumn>
+        <ClusterSystemStatus :cluster />
+        <ClusterSystemNetworking :cluster />
+      </VtsColumn>
+    </VtsColumns>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -22,3 +24,11 @@ defineProps<{
   cluster: XoKubernetesCluster
 }>()
 </script>
+
+<style lang="postcss" scoped>
+.scroll-container {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+</style>

@@ -25,7 +25,7 @@
       </VtsActionsMenu>
     </template>
   </UiHeadBar>
-  <TabList>
+  <TabList :label="node.name">
     <RouterLink
       v-slot="{ isActive, href }"
       :to="{ name: '/kubernetes/node/[id]/dashboard', params: { id: node.id } }"
