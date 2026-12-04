@@ -1642,6 +1642,7 @@
   "per-vcpu": "Par vCPU",
   "per-vm-options": "Options par VM",
   "permission": "Permission",
+  "permission-required": "Permission requise",
   "physical-interface-status": "Statut de l'interface physique",
   "physical-network": "Réseau physique",
   "pif": "PIF",
