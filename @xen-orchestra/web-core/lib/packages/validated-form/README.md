@@ -42,10 +42,11 @@ const { useField, useFormSelect, useSelect, validate, reset, handleBlur } = useV
 
 ### Parameters
 
-|          | Required | Type                          | Description                                                               |
-| -------- | :------: | ----------------------------- | ------------------------------------------------------------------------- |
-| `data`   |    ✓     | `TData`                       | A reactive object holding the form field values                           |
-| `config` |    ✓     | `FormValidationConfig<TData>` | Validation rule configuration — same shape as `useFormValidation` accepts |
+|           | Required | Type                          | Description                                                               |
+| --------- | :------: | ----------------------------- | ------------------------------------------------------------------------- |
+| `data`    |    ✓     | `TData`                       | A reactive object holding the form field values                           |
+| `config`  |    ✓     | `FormValidationConfig<TData>` | Validation rule configuration — same shape as `useFormValidation` accepts |
+| `options` |          | `UseValidatedFormOptions`     | See [Highlighting the changes](#highlighting-the-changes)                 |
 
 `FormValidationConfig` is documented in detail in `@core/packages/form-validation`.
 
@@ -65,6 +66,7 @@ Returns a `ComputedRef` merging:
 
 - `modelValue` / `onUpdate:modelValue` — the v-model pair for the field
 - `error`, `warning`, `onBlur` — from `FieldMetadata`
+- `edited` — with the `highlightChanges` option only, see [Highlighting the changes](#highlighting-the-changes)
 - Any additional props returned by the optional `extras` factory (e.g. `label`, `required`, `info`)
 
 ##### `useFormSelect(key, sources, config?)`
@@ -92,6 +94,16 @@ Both overloads return a `ComputedRef` merging `{ id }`, `FieldMetadata`, and any
 | `validate`   | `() => Promise<boolean>`       | Validates all error rules and touches warning fields. Returns `true` when valid  |
 | `reset`      | `() => void`                   | Resets all dirty flags and clears all messages                                   |
 | `handleBlur` | `(field: keyof TData) => void` | Marks a field dirty in the `onBlur` rule groups (called automatically by fields) |
+
+### Highlighting the changes
+
+An edit form can show which fields the user changed: with `{ highlightChanges: true }` as third parameter, every field binding gets an `edited` flag, `true` once the user left the field with a value different from its initial one (compared deeply), and no error nor warning. It is `false` again when the value goes back to its initial one, and after `reset()`. A field component displays it with the `success` accent: every component the bindings of such a form are given to must declare the `edited` prop.
+
+```typescript
+const { useField, validate } = useValidatedForm(formData, config, { highlightChanges: true })
+```
+
+Without the option, the bindings have no `edited` key: a component not declaring it would render it as an HTML attribute.
 
 ### Example: form with text inputs and a managed select
 

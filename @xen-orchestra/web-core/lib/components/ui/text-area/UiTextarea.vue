@@ -1,10 +1,13 @@
-<!-- v6 -->
+<!-- v7 -->
 <template>
-  <div class="ui-textarea" :class="toVariants({ accent: isExceedingMaxCharacters ? 'danger' : accent })">
-    <UiLabel v-if="slots.default" :accent :required :href :for="id">
+  <div class="ui-textarea" :class="className">
+    <UiLabel v-if="slots.default" :accent="labelAccent" :required :href :for="id">
       <slot />
     </UiLabel>
-    <textarea v-bind="attrs" :id ref="textarea" v-model="model" :disabled class="textarea typo-body-regular" />
+    <div class="field">
+      <textarea v-bind="attrs" :id ref="textarea" v-model="model" :disabled class="textarea typo-body-regular" />
+      <VtsIcon v-if="isSuccessIconVisible" class="success-icon" name="status:success-circle" size="medium" />
+    </div>
     <UiCharacterLimit v-if="maxCharacters" :count="model.trim().length" :max="maxCharacters" />
     <UiInfo v-if="slots.info" accent="info">
       <slot name="info" />
@@ -22,9 +25,10 @@
 </template>
 
 <script lang="ts" setup>
+import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import UiCharacterLimit from '@core/components/ui/character-limit/UiCharacterLimit.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
-import UiLabel from '@core/components/ui/label/UiLabel.vue'
+import UiLabel, { type LabelAccent } from '@core/components/ui/label/UiLabel.vue'
 import { toVariants } from '@core/utils/to-variants.util.ts'
 import { useFocus } from '@vueuse/core'
 import { computed, useAttrs, useId, useTemplateRef } from 'vue'
@@ -38,8 +42,9 @@ const {
   accent,
   maxCharacters,
   id = useId(),
+  disabled,
 } = defineProps<{
-  accent: 'neutral' | 'warning' | 'danger'
+  accent: 'neutral' | 'success' | 'warning' | 'danger'
   id?: string
   maxCharacters?: number
   disabled?: boolean
@@ -69,6 +74,14 @@ const { focused } = useFocus(textAreaElement)
 const isExceedingMaxCharacters = computed(() =>
   maxCharacters ? !focused.value && model.value.trim().length > maxCharacters : false
 )
+
+const resolvedAccent = computed(() => (isExceedingMaxCharacters.value ? 'danger' : accent))
+
+const className = computed(() => toVariants({ accent: resolvedAccent.value }))
+
+const labelAccent = computed<LabelAccent>(() => (accent === 'success' ? 'neutral' : accent))
+
+const isSuccessIconVisible = computed(() => resolvedAccent.value === 'success' && !disabled)
 </script>
 
 <style lang="postcss" scoped>
@@ -86,6 +99,13 @@ const isExceedingMaxCharacters = computed(() =>
     --selected-color: var(--color-brand-txt-base);
   }
 
+  &.accent--success {
+    --idle-color: var(--color-success-txt-base);
+    --hover-color: var(--color-success-txt-hover);
+    --active-color: var(--color-success-txt-active);
+    --selected-color: var(--color-success-txt-base);
+  }
+
   &.accent--warning {
     --idle-color: var(--color-warning-txt-base);
     --hover-color: var(--color-warning-txt-hover);
@@ -98,6 +118,18 @@ const isExceedingMaxCharacters = computed(() =>
     --hover-color: var(--color-danger-txt-hover);
     --active-color: var(--color-danger-txt-active);
     --selected-color: var(--color-danger-txt-base);
+  }
+
+  .field {
+    position: relative;
+  }
+
+  /* Centered on the first line: 0.8rem of padding + (2.4rem of a line - 1.6rem of the icon) / 2 */
+  .success-icon {
+    position: absolute;
+    inset-block-start: 1.2rem;
+    inset-inline-end: 1.6rem;
+    pointer-events: none;
   }
 
   .textarea {
@@ -128,6 +160,15 @@ const isExceedingMaxCharacters = computed(() =>
       border-color: var(--selected-color);
       border-width: 0.2rem;
       padding: 0.7rem 1.5rem;
+    }
+  }
+
+  /* The text wraps before the icon */
+  &.accent--success .textarea {
+    padding-inline-end: 4.8rem;
+
+    &:focus {
+      padding-inline-end: 4.7rem;
     }
   }
 }

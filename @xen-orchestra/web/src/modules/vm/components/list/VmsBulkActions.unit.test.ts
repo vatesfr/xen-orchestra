@@ -1,10 +1,11 @@
 import VmsBulkActions from '@/modules/vm/components/list/VmsBulkActions.vue'
 import type { useVmBulkPowerStateActions } from '@/modules/vm/composables/use-vm-bulk-power-state-actions.composable.ts'
 import type { useVmDelete } from '@/modules/vm/composables/use-vm-delete.composable.ts'
+import { useVmEdit } from '@/modules/vm/composables/use-vm-edit.composable.ts'
 import { useXoVmSnapshotJob } from '@/modules/vm/jobs/xo-vm-snapshot.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createActionItem } from '@/test/create-action-item.ts'
-import { createJobResult, toJobComposableResult } from '@/test/create-job-result.ts'
+import { createJobResult, createJobStub, toJobComposableResult } from '@/test/create-job-result.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
@@ -15,6 +16,9 @@ import { mount } from '@vue/test-utils'
 import { type MaybeRefOrGetter, ref, toValue } from 'vue'
 
 const useSnapshotJob = mockedExport(useXoVmSnapshotJob)
+
+// The composable runs the edit job, which calls the REST API, from a drawer
+const vmEdit = createJobStub(useVmEdit, result => toJobComposableResult(result, 'editVm', 'isEditingVm'))
 
 const snapshot = vi.fn()
 const deleteVms = vi.fn()
@@ -35,6 +39,7 @@ mockModule(import('@/modules/vm/composables/use-vm-delete.composable.ts'), () =>
 
 beforeEach(() => {
   snapshot.mockReset()
+  vmEdit.reset()
   deleteVms.mockReset()
   useSnapshotJob.mockReturnValue(createJobResult(snapshot))
   useDelete.mockReset().mockReturnValue(createJobResult(deleteVms))
@@ -52,13 +57,15 @@ function mountBulkActions(vms: FrontXoVm[] = [firstVm]) {
 }
 
 function findActions(wrapper: ReturnType<typeof mountBulkActions>) {
-  const [changeState, snapshotAction, deleteAction] = wrapper.getComponent(VtsTableBulkActions).props('actions') as [
-    TableBulkAction,
-    TableBulkAction,
-    TableBulkAction,
-  ]
+  const [changeState, editAction, snapshotAction, deleteAction] = wrapper
+    .getComponent(VtsTableBulkActions)
+    .props('actions') as [TableBulkAction, TableBulkAction, TableBulkAction, TableBulkAction]
 
-  return { changeState, snapshotAction, deleteAction }
+  return { changeState, editAction, snapshotAction, deleteAction }
+}
+
+function getEditedVm() {
+  return toValue(vmEdit.use.mock.calls[0][0] as MaybeRefOrGetter<FrontXoVm | undefined>)
 }
 
 function getJobVmIds(useJob: typeof useSnapshotJob) {
@@ -123,5 +130,49 @@ describe('with a selection', () => {
 
     expect(snapshotAction).toMatchObject({ busy: true, disabled: true, hint: 'Snapshot in progress…' })
     expect(deleteAction).toMatchObject({ disabled: true, hint: 'VM deletion is blocked', accent: 'danger' })
+  })
+})
+
+describe('edit', () => {
+  it('offers to edit right after the change state menu', () => {
+    const { editAction } = findActions(mountBulkActions())
+
+    expect(editAction).toMatchObject({ label: t('action:edit'), icon: 'action:edit' })
+  })
+
+  it('explains why a VM cannot be edited without selection', () => {
+    vmEdit.setState({ canRun: false, errorMessage: 'No VM to edit' })
+
+    const { editAction } = findActions(mountBulkActions([]))
+
+    expect(getEditedVm()).toBeUndefined()
+    expect(editAction).toMatchObject({ disabled: true, hint: t('no-vm-selected') })
+  })
+
+  it('edits the selected VM when only one is selected', () => {
+    const { editAction } = findActions(mountBulkActions([firstVm]))
+
+    editAction.onClick?.()
+
+    expect(getEditedVm()).toEqual(firstVm)
+    expect(editAction).toMatchObject({ disabled: false, hint: undefined })
+    expect(vmEdit.run).toHaveBeenCalledOnce()
+  })
+
+  it('asks to select only one VM when several are selected', () => {
+    vmEdit.setState({ canRun: false, errorMessage: 'No VM to edit' })
+
+    const { editAction } = findActions(mountBulkActions([firstVm, secondVm]))
+
+    expect(getEditedVm()).toBeUndefined()
+    expect(editAction).toMatchObject({ disabled: true, hint: t('select-only-one-vm') })
+  })
+
+  it('reflects the state of the edit job', () => {
+    vmEdit.setState({ canRun: false, isRunning: true, errorMessage: 'Edit in progress' })
+
+    const { editAction } = findActions(mountBulkActions())
+
+    expect(editAction).toMatchObject({ busy: true, disabled: true, hint: 'Edit in progress' })
   })
 })
