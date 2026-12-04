@@ -35,7 +35,7 @@ const node = useGetNodeById(() => route.params.id)
 
 watch(node, (newNode, oldNode) => {
   if (newNode === undefined && oldNode?.id === route.params.id) {
-    void router.replace({ name: '/kubernetes/nodes' })
+    void router.replace({ name: '/kubernetes/(kubernetes)/nodes' })
   }
 })
 </script>

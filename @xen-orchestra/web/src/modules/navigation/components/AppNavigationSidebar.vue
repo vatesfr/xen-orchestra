@@ -99,8 +99,8 @@ const route = useRoute<
   | '/pool/[id]'
   | '/host/[id]'
   | '/vm/[id]'
-  | '/kubernetes'
-  | '/kubernetes/clusters'
+  | '/kubernetes/(kubernetes)'
+  | '/kubernetes/(kubernetes)/clusters'
   | '/kubernetes/cluster/[id]'
   | '/kubernetes/node/[id]'
   | '/kubernetes/namespace/[id]'
@@ -148,7 +148,7 @@ function getTreeNodeIdFromRoute() {
     return paramId
   }
 
-  if (route.name === '/kubernetes' || route.name === '/kubernetes/clusters') {
+  if (route.name === '/kubernetes/(kubernetes)' || route.name === '/kubernetes/(kubernetes)/clusters') {
     return KUBERNETES_ROOT_ID
   }
 

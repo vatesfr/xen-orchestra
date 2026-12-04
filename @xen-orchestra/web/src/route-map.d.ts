@@ -556,22 +556,27 @@ declare module 'vue-router/auto-routes' {
       { id: ParamValue<false> },
       | never
     >,
-    '/kubernetes': RouteRecordInfo<
-      '/kubernetes',
+    '/kubernetes/(kubernetes)': RouteRecordInfo<
+      '/kubernetes/(kubernetes)',
       '/kubernetes',
       Record<never, never>,
       Record<never, never>,
-      | '/kubernetes/cluster/[id]'
-      | '/kubernetes/cluster/[id]/dashboard'
-      | '/kubernetes/cluster/[id]/nodes'
-      | '/kubernetes/cluster/[id]/system'
-      | '/kubernetes/clusters'
-      | '/kubernetes/namespace/[id]'
-      | '/kubernetes/node/[id]'
-      | '/kubernetes/node/[id]/dashboard'
-      | '/kubernetes/node/[id]/system'
-      | '/kubernetes/nodes'
-      | '/kubernetes/pod/[id]'
+      | '/kubernetes/(kubernetes)/clusters'
+      | '/kubernetes/(kubernetes)/nodes'
+    >,
+    '/kubernetes/(kubernetes)/clusters': RouteRecordInfo<
+      '/kubernetes/(kubernetes)/clusters',
+      '/kubernetes/clusters',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/kubernetes/(kubernetes)/nodes': RouteRecordInfo<
+      '/kubernetes/(kubernetes)/nodes',
+      '/kubernetes/nodes',
+      Record<never, never>,
+      Record<never, never>,
+      | never
     >,
     '/kubernetes/cluster/[id]': RouteRecordInfo<
       '/kubernetes/cluster/[id]',
@@ -603,13 +608,6 @@ declare module 'vue-router/auto-routes' {
       { id: ParamValue<false> },
       | never
     >,
-    '/kubernetes/clusters': RouteRecordInfo<
-      '/kubernetes/clusters',
-      '/kubernetes/clusters',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
     '/kubernetes/namespace/[id]': RouteRecordInfo<
       '/kubernetes/namespace/[id]',
       '/kubernetes/namespace/:id',
@@ -637,13 +635,6 @@ declare module 'vue-router/auto-routes' {
       '/kubernetes/node/:id/system',
       { id: ParamValue<true> },
       { id: ParamValue<false> },
-      | never
-    >,
-    '/kubernetes/nodes': RouteRecordInfo<
-      '/kubernetes/nodes',
-      '/kubernetes/nodes',
-      Record<never, never>,
-      Record<never, never>,
       | never
     >,
     '/kubernetes/pod/[id]': RouteRecordInfo<
@@ -1401,22 +1392,25 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
-    'src/pages/kubernetes.vue': {
+    'src/pages/kubernetes/(kubernetes).vue': {
       routes:
-        | '/kubernetes'
-        | '/kubernetes/cluster/[id]'
-        | '/kubernetes/cluster/[id]/dashboard'
-        | '/kubernetes/cluster/[id]/nodes'
-        | '/kubernetes/cluster/[id]/system'
-        | '/kubernetes/clusters'
-        | '/kubernetes/namespace/[id]'
-        | '/kubernetes/node/[id]'
-        | '/kubernetes/node/[id]/dashboard'
-        | '/kubernetes/node/[id]/system'
-        | '/kubernetes/nodes'
-        | '/kubernetes/pod/[id]'
+        | '/kubernetes/(kubernetes)'
+        | '/kubernetes/(kubernetes)/clusters'
+        | '/kubernetes/(kubernetes)/nodes'
       views:
         | 'default'
+    }
+    'src/pages/kubernetes/(kubernetes)/clusters.vue': {
+      routes:
+        | '/kubernetes/(kubernetes)/clusters'
+      views:
+        | never
+    }
+    'src/pages/kubernetes/(kubernetes)/nodes.vue': {
+      routes:
+        | '/kubernetes/(kubernetes)/nodes'
+      views:
+        | never
     }
     'src/pages/kubernetes/cluster/[id].vue': {
       routes:
@@ -1445,12 +1439,6 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
-    'src/pages/kubernetes/clusters.vue': {
-      routes:
-        | '/kubernetes/clusters'
-      views:
-        | never
-    }
     'src/pages/kubernetes/namespace/[id].vue': {
       routes:
         | '/kubernetes/namespace/[id]'
@@ -1474,12 +1462,6 @@ declare module 'vue-router/auto-routes' {
     'src/pages/kubernetes/node/[id]/system.vue': {
       routes:
         | '/kubernetes/node/[id]/system'
-      views:
-        | never
-    }
-    'src/pages/kubernetes/nodes.vue': {
-      routes:
-        | '/kubernetes/nodes'
       views:
         | never
     }

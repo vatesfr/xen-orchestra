@@ -1,5 +1,4 @@
 <template>
-  <KubernetesHeader />
   <VtsContentSidePanel class="nodes">
     <UiCard class="container">
       <NodesTable :nodes :busy="!areNodesReady" :error="hasNodesFetchError" />
@@ -11,7 +10,6 @@
 </template>
 
 <script setup lang="ts">
-import KubernetesHeader from '@/modules/kubernetes/components/KubernetesHeader.vue'
 import NodesTable from '@/modules/kubernetes/components/list/NodesTable.vue'
 import NodeSidePanel from '@/modules/kubernetes/components/list/panel/NodeSidePanel.vue'
 import { useXoKubernetesNodeCollection } from '@/modules/kubernetes/remote-resources/use-xo-kubernetes-node-collection.ts'

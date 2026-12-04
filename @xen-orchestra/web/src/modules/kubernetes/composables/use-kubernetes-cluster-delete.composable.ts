@@ -27,7 +27,7 @@ export function useKubernetesClusterDelete(rawClusters: MaybeRefOrGetter<XoKuber
 
   const { redirectIfOnObjectPage } = useRedirectAfterDelete({
     isOnObjectPage: () => clusters.value.some(cluster => cluster.id === route.params.id),
-    redirectTo: { name: '/kubernetes/clusters' },
+    redirectTo: { name: '/kubernetes/(kubernetes)/clusters' },
   })
 
   const { open } = useDeleteModal()

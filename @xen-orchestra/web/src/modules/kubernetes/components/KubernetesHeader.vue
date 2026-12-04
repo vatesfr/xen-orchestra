@@ -6,12 +6,12 @@
     </template>
   </UiHeadBar>
   <TabList :label="KUBERNETES_NAME">
-    <RouterLink v-slot="{ isExactActive, href }" :to="{ name: '/kubernetes/clusters' }" custom>
+    <RouterLink v-slot="{ isExactActive, href }" :to="{ name: '/kubernetes/(kubernetes)/clusters' }" custom>
       <UiTabItem :active="isExactActive" :href tag="a">
         {{ t('clusters') }}
       </UiTabItem>
     </RouterLink>
-    <RouterLink v-slot="{ isExactActive, href }" :to="{ name: '/kubernetes/nodes' }" custom>
+    <RouterLink v-slot="{ isExactActive, href }" :to="{ name: '/kubernetes/(kubernetes)/nodes' }" custom>
       <UiTabItem :active="isExactActive" :href tag="a">
         {{ t('nodes') }}
       </UiTabItem>

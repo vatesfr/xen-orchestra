@@ -2,7 +2,7 @@
   <VtsTreeItem :expanded="!branch.isCollapsed" :node-id="branch.id" :has-children="branch.hasChildren">
     <UiTreeItemLabel
       icon="object:kubernetes"
-      :route="{ name: '/kubernetes/clusters' }"
+      :route="{ name: '/kubernetes/(kubernetes)/clusters' }"
       @toggle="branch.toggleCollapse()"
     >
       {{ branch.data.name }}
