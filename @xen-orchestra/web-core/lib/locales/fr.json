@@ -355,6 +355,7 @@
   "bytes:ki": "Kio",
   "bytes:mi": "Mio",
   "bytes:mibs": "Mio/s",
+  "bytes:ti": "Tio",
   "cancel": "Annuler",
   "change-block-tracking": "Change block tracking (CBT)",
   "character-limit": "{count}/{max} caractère | {count}/{max} caractères",

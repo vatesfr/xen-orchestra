@@ -355,6 +355,7 @@
   "bytes:ki": "KiB",
   "bytes:mi": "MiB",
   "bytes:mibs": "MiB/s",
+  "bytes:ti": "TiB",
   "cancel": "Cancel",
   "change-block-tracking": "Change block tracking (CBT)",
   "character-limit": "{count}/{max} character | {count}/{max} characters",

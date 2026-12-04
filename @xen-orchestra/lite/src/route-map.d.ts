@@ -226,13 +226,6 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/story/form/form-byte-size': RouteRecordInfo<
-      '/story/form/form-byte-size',
-      '/story/form/form-byte-size',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
     '/story/form/form-input': RouteRecordInfo<
       '/story/form/form-input',
       '/story/form/form-input',
@@ -579,6 +572,13 @@ declare module 'vue-router/auto-routes' {
     '/story/web-core/select/vts-select': RouteRecordInfo<
       '/story/web-core/select/vts-select',
       '/story/web-core/select/vts-select',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/size-input/vts-size-input': RouteRecordInfo<
+      '/story/web-core/size-input/vts-size-input',
+      '/story/web-core/size-input/vts-size-input',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -1531,12 +1531,6 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
-    'src/stories/form/form-byte-size.story.vue': {
-      routes:
-        | '/story/form/form-byte-size'
-      views:
-        | never
-    }
     'src/stories/form/form-input.story.vue': {
       routes:
         | '/story/form/form-input'
@@ -1834,6 +1828,12 @@ declare module 'vue-router/auto-routes' {
     'src/stories/web-core/select/vts-select.story.vue': {
       routes:
         | '/story/web-core/select/vts-select'
+      views:
+        | never
+    }
+    'src/stories/web-core/size-input/vts-size-input.story.vue': {
+      routes:
+        | '/story/web-core/size-input/vts-size-input'
       views:
         | never
     }

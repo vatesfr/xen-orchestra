@@ -4,6 +4,7 @@
     :params="[
       prop('accent').required().enum('neutral', 'success', 'warning', 'danger').preset('neutral').widget(),
       prop('id').required().obj('FormSelectId').preset(id),
+      prop('detached').bool().help('Ignores the accent of a surrounding input wrapper').widget(),
       slot(),
     ]"
   >
