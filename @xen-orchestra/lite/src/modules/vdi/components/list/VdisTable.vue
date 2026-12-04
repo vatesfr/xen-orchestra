@@ -34,10 +34,7 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useVdiColumns } from '@core/tables/column-sets/vdi-columns.ts'
-import { compareStrings } from '@core/utils/compare-strings.util.ts'
 import { formatSizeRaw } from '@core/utils/size.util.ts'
-import { sortByNameDescription } from '@core/utils/sort-by-name-description.util.ts'
-import { sortByNameLabel } from '@core/utils/sort-by-name-label.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -66,7 +63,7 @@ const state = useTableState({
 const getFormat = (vdi: XenApiVdi) => getVdiFormat(vdi.sm_config['image-format'])
 
 const { HeadCells, BodyCells, sortItems } = useVdiColumns({
-  id: 'vdis',
+  sortQueryParam: 'vdis.sort',
   exclude: ['actions'],
   body: (vdi: XenApiVdi) => {
     const vdiVbds = computed(() => vbds.filter(vbd => vbd.VDI === vdi.$ref))
@@ -87,12 +84,12 @@ const { HeadCells, BodyCells, sortItems } = useVdiColumns({
       selectItem: r => r(() => (selectedVdiId.value = vdi.uuid)),
     }
   },
-  sort: {
-    vdi: sortByNameLabel,
-    description: sortByNameDescription,
-    usedSpace: (vdi1, vdi2) => getChainPhysicalUsage(vdi1) - getChainPhysicalUsage(vdi2),
-    size: (vdi1, vdi2) => vdi1.virtual_size - vdi2.virtual_size,
-    format: (vdi1, vdi2) => compareStrings(getFormat(vdi1), getFormat(vdi2)),
+  sortBy: {
+    vdi: (vdi: XenApiVdi) => vdi.name_label,
+    description: (vdi: XenApiVdi) => vdi.name_description,
+    usedSpace: (vdi: XenApiVdi) => getChainPhysicalUsage(vdi),
+    size: (vdi: XenApiVdi) => vdi.virtual_size,
+    format: (vdi: XenApiVdi) => getFormat(vdi),
   },
 })
 

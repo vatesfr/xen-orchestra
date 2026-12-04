@@ -50,7 +50,6 @@ import { type ActionItem } from '@core/tables/column-definitions/action-column.t
 import { useVifNetworkColumns } from '@core/tables/column-sets/vif-network-columns.ts'
 import { renderBodyCell } from '@core/tables/helpers/render-body-cell.ts'
 import { CONNECTION_ACTION, CONNECTION_STATUS } from '@core/types/connection.ts'
-import { compareFirstStrings, compareStrings } from '@core/utils/compare-strings.util.ts'
 import { getUniqueIpAddressesForDevice } from '@core/utils/ip-address.utils.ts'
 import { logicNot } from '@vueuse/math'
 import { computed } from 'vue'
@@ -95,20 +94,15 @@ const getIpAddresses = (vif: XenApiVif) => {
   return getUniqueIpAddressesForDevice(networks, vif.device)
 }
 
-// Computed once per VIF, so that a sort doesn't look up the guest metrics on each comparison
-const ipAddressesByVif = computed(() => new Map(filteredVifs.value.map(vif => [vif, getIpAddresses(vif)])))
-
 const getStatus = (vif: XenApiVif) =>
   vif.currently_attached ? CONNECTION_STATUS.CONNECTED : CONNECTION_STATUS.DISCONNECTED
 
-const compareDevices = (vif1: XenApiVif, vif2: XenApiVif) => compareStrings(vif1.device, vif2.device)
+const { getStatusLabel } = useStatusLabel()
 
-const { compareStatuses } = useStatusLabel()
-
-const { compareLockingModes } = useVifLockingModeLabels()
+const { getLockingModeLabel } = useVifLockingModeLabels()
 
 const { HeadCells, BodyCells, sortItems } = useVifNetworkColumns({
-  id: 'vifs',
+  sortQueryParam: 'vifs.sort',
   body: (vif: XenApiVif) => {
     const ipAddresses = computed(() => getIpAddresses(vif))
 
@@ -199,17 +193,16 @@ const { HeadCells, BodyCells, sortItems } = useVifNetworkColumns({
         }),
     }
   },
-  sort: {
+  sortBy: {
     // Every VIF row is labelled "VIF", they are told apart by their device
-    vif: compareDevices,
-    network: (vif1, vif2) => compareStrings(getNetworkName(vif1), getNetworkName(vif2)),
-    device: compareDevices,
-    status: (vif1, vif2) => compareStatuses(getStatus(vif1), getStatus(vif2)),
-    ipsAddresses: (vif1, vif2) =>
-      compareFirstStrings(ipAddressesByVif.value.get(vif1) ?? [], ipAddressesByVif.value.get(vif2) ?? []),
-    macAddresses: (vif1, vif2) => compareStrings(vif1.MAC, vif2.MAC),
-    mtu: (vif1, vif2) => vif1.MTU - vif2.MTU,
-    lockingMode: (vif1, vif2) => compareLockingModes(vif1.locking_mode, vif2.locking_mode),
+    vif: (vif: XenApiVif) => vif.device,
+    network: (vif: XenApiVif) => getNetworkName(vif),
+    device: (vif: XenApiVif) => vif.device,
+    status: (vif: XenApiVif) => getStatusLabel(getStatus(vif)),
+    ipsAddresses: (vif: XenApiVif) => getIpAddresses(vif)[0] ?? '',
+    macAddresses: (vif: XenApiVif) => vif.MAC,
+    mtu: (vif: XenApiVif) => vif.MTU,
+    lockingMode: (vif: XenApiVif) => getLockingModeLabel(vif.locking_mode),
   },
 })
 

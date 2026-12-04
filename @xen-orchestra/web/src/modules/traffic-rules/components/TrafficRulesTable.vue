@@ -65,7 +65,6 @@ import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
 import { useTrafficRulesColumns } from '@core/tables/column-sets/traffic-rules-columns.ts'
-import { compareStrings } from '@core/utils/compare-strings.util.ts'
 import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
 import { useNumberSchema } from '@core/utils/query-builder/use-number-schema.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
@@ -159,7 +158,6 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells, sortItems } = useTrafficRulesColumns({
-  id: 'trafficRules',
   exclude: showPriority ? [] : ['priority'],
   body: (rule: EnrichedTrafficRule) => {
     const network = useGetNetworkById(() => rule.networkId)
@@ -194,16 +192,17 @@ const { HeadCells, BodyCells, sortItems } = useTrafficRulesColumns({
         }),
     }
   },
-  sort: {
-    network: (rule1, rule2) => compareStrings(rule1.networkLabel, rule2.networkLabel),
-    priority: (rule1, rule2) => rule1.rank - rule2.rank,
-    policy: (rule1, rule2) => compareStrings(getPolicy(rule1).label, getPolicy(rule2).label),
-    protocol: (rule1, rule2) => compareStrings(getTrafficRuleProtocolLabel(rule1), getTrafficRuleProtocolLabel(rule2)),
-    directionA: (rule1, rule2) => compareStrings(rule1.directionA, rule2.directionA),
-    target: (rule1, rule2) => compareStrings(rule1.ipRange, rule2.ipRange),
-    directionB: (rule1, rule2) => compareStrings(rule1.directionB, rule2.directionB),
-    object: (rule1, rule2) => compareStrings(rule1.objectLabel, rule2.objectLabel),
+  sortBy: {
+    network: (rule: EnrichedTrafficRule) => rule.networkLabel,
+    priority: (rule: EnrichedTrafficRule) => rule.rank,
+    policy: (rule: EnrichedTrafficRule) => getPolicy(rule).label,
+    protocol: (rule: EnrichedTrafficRule) => getTrafficRuleProtocolLabel(rule),
+    directionA: (rule: EnrichedTrafficRule) => rule.directionA,
+    target: (rule: EnrichedTrafficRule) => rule.ipRange,
+    directionB: (rule: EnrichedTrafficRule) => rule.directionB,
+    object: (rule: EnrichedTrafficRule) => rule.objectLabel,
   },
+  sortQueryParam: 'trafficRules.sort',
 })
 
 const sortedRules = computed(() => sortItems(filteredRules.value))

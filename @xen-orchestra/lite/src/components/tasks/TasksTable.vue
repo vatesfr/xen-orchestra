@@ -29,7 +29,6 @@ import { useLinkColumn } from '@core/tables/column-definitions/link-column.ts'
 import { useProgressBarColumn } from '@core/tables/column-definitions/progress-bar-column.ts'
 import { useTextColumn } from '@core/tables/column-definitions/text-column.ts'
 import { renderBodyCell } from '@core/tables/helpers/render-body-cell.ts'
-import { compareStrings } from '@core/utils/compare-strings.util.ts'
 import { parseDateTime } from '@core/utils/time.util.ts'
 import { logicNot } from '@vueuse/math'
 import { computed } from 'vue'
@@ -72,34 +71,26 @@ type TaskItem = { task: XenApiTask; pending: boolean }
 
 const getHostName = (task: XenApiTask) => getHost(task.resident_on)?.name_label ?? ''
 
-const getEstimatedEnd = (task: XenApiTask, now = Date.now()) => {
+const getEstimatedEnd = (task: XenApiTask) => {
   const createdAt = parseDateTime(task.created)
 
-  return createdAt + (now - createdAt) / task.progress
+  return createdAt + (Date.now() - createdAt) / task.progress
 }
 
-// Computed once per pending task from a single "now", so that a sort compares stable values
-const estimatedEndByTask = computed(() => {
-  const now = Date.now()
-
-  return new Map(props.pendingTasks.map(task => [task, getEstimatedEnd(task, now)]))
-})
-
 // Same value as the "Estimated end" cell: the end of a finished task, the estimated end of a pending one
-// A pending task with no progress yet has an `Infinity` estimated end
-const getEnd = ({ task, pending }: TaskItem) =>
-  pending ? (estimatedEndByTask.value.get(task) ?? Infinity) : parseDateTime(task.finished)
+const getEnd = ({ task, pending }: TaskItem) => {
+  if (!pending) {
+    return parseDateTime(task.finished)
+  }
 
-// `Infinity - Infinity` is NaN, so equal values are handled first
-const compareEnds = (item1: TaskItem, item2: TaskItem) => {
-  const end1 = getEnd(item1)
-  const end2 = getEnd(item2)
+  const estimatedEnd = getEstimatedEnd(task)
 
-  return end1 === end2 ? 0 : end1 - end2
+  // A pending task with no progress yet has no estimated end (`Infinity` or `NaN`): it is sorted as the latest end
+  return Number.isFinite(estimatedEnd) ? estimatedEnd : Number.MAX_VALUE
 }
 
 const { HeadCells, BodyCells, sortItems } = useTaskColumns({
-  id: 'tasks',
+  sortQueryParam: 'tasks.sort',
   body: ({ task, pending }: TaskItem) => {
     const host = computed(() => getHost(task.resident_on))
     const createdAt = computed(() => parseDateTime(task.created))
@@ -120,14 +111,14 @@ const { HeadCells, BodyCells, sortItems } = useTaskColumns({
             : renderBodyCell(),
     }
   },
-  sort: {
-    name: (item1, item2) => compareStrings(item1.task.name_label, item2.task.name_label),
-    host: (item1, item2) => compareStrings(getHostName(item1.task), getHostName(item2.task)),
-    progress: (item1, item2) => item1.task.progress - item2.task.progress,
-    started: (item1, item2) => parseDateTime(item1.task.created) - parseDateTime(item2.task.created),
-    estimatedEnd: compareEnds,
+  sortBy: {
+    name: ({ task }: TaskItem) => task.name_label,
+    host: ({ task }: TaskItem) => getHostName(task),
+    progress: ({ task }: TaskItem) => task.progress,
+    started: ({ task }: TaskItem) => parseDateTime(task.created),
+    estimatedEnd: getEnd,
   },
-  initialSort: { id: 'started', direction: 'desc' },
+  defaultSort: { columnId: 'started', direction: 'desc' },
 })
 
 // Pending tasks stay above the finished ones, each group being sorted on its own

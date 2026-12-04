@@ -36,7 +36,6 @@ import { objectIcon } from '@core/icons'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
 import { useBackupLogVmColumns } from '@core/tables/column-sets/backup-log-vm-columns.ts'
-import { compareStrings } from '@core/utils/compare-strings.util.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { formatSizeRaw } from '@core/utils/size.util.ts'
 import { toLower } from 'lodash-es'
@@ -94,7 +93,6 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells, sortItems } = useBackupLogVmColumns({
-  id: 'backup-log-vms',
   body: (vm: BackupLogVmFilterableData) => {
     const xoVm = computed(() => getVmById(vm.id))
 
@@ -112,11 +110,12 @@ const { HeadCells, BodyCells, sortItems } = useBackupLogVmColumns({
       virtualSize: r => r(size.value?.value, size.value?.prefix),
     }
   },
-  sort: {
-    vm: (vm1, vm2) => compareStrings(vm1.name, vm2.name),
+  sortBy: {
+    vm: (vm: BackupLogVmFilterableData) => vm.name,
     // A VM no longer in XO has an unknown size, sorted as 0
-    virtualSize: (vm1, vm2) => (vm1.size ?? 0) - (vm2.size ?? 0),
+    virtualSize: (vm: BackupLogVmFilterableData) => vm.size ?? 0,
   },
+  sortQueryParam: 'backup-log-vms.sort',
 })
 
 const sortedVms = computed(() => sortItems(filteredVms.value))

@@ -52,7 +52,6 @@ import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
 import { useBackupRepositoryColumns } from '@core/tables/column-sets/backup-repository-columns.ts'
-import { compareStrings } from '@core/utils/compare-strings.util.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -106,21 +105,16 @@ const state = useTableState({
         : false,
 })
 
-const { compareStatuses } = useStatusLabel()
+const { getStatusLabel } = useStatusLabel()
 
 const { getBackupRepositoryTypeLabel } = useXoBackupRepositoryTypeLabel()
 
-// Computed once per backup repository, so that a sort doesn't parse the URLs on each comparison
-const typeLabelByBr = computed(
-  () => new Map(filteredBrs.value.map(br => [br, getBackupRepositoryTypeLabel(parseBackupRepositoryUrl(br.url).type)]))
-)
-
-const getBrTypeLabel = (br: FrontXoBackupRepository) => typeLabelByBr.value.get(br) ?? ''
+const getBrTypeLabel = (br: FrontXoBackupRepository) =>
+  getBackupRepositoryTypeLabel(parseBackupRepositoryUrl(br.url).type)
 
 const getProxyName = (br: FrontXoBackupRepository) => (br.proxy ? (getProxyById(br.proxy)?.name ?? '') : '')
 
 const { HeadCells, BodyCells, sortItems } = useBackupRepositoryColumns({
-  id: 'brs',
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),
@@ -223,12 +217,13 @@ const { HeadCells, BodyCells, sortItems } = useBackupRepositoryColumns({
         }),
     }
   },
-  sort: {
-    backupRepository: (br1, br2) => compareStrings(br1.name, br2.name),
-    status: (br1, br2) => compareStatuses(getBackupRepositoryStatus(br1), getBackupRepositoryStatus(br2)),
-    type: (br1, br2) => compareStrings(getBrTypeLabel(br1), getBrTypeLabel(br2)),
-    proxy: (br1, br2) => compareStrings(getProxyName(br1), getProxyName(br2)),
+  sortBy: {
+    backupRepository: (br: FrontXoBackupRepository) => br.name,
+    status: (br: FrontXoBackupRepository) => getStatusLabel(getBackupRepositoryStatus(br)),
+    type: (br: FrontXoBackupRepository) => getBrTypeLabel(br),
+    proxy: (br: FrontXoBackupRepository) => getProxyName(br),
   },
+  sortQueryParam: 'brs.sort',
 })
 
 const sortedBrs = computed(() => sortItems(filteredBrs.value))

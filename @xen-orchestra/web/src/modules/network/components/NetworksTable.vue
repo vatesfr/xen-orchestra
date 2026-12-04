@@ -49,12 +49,9 @@ import { icon } from '@core/icons'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
 import { useNetworkColumns } from '@core/tables/column-sets/network-columns.ts'
-import { compareStrings } from '@core/utils/compare-strings.util.ts'
 import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
 import { useNumberSchema } from '@core/utils/query-builder/use-number-schema.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
-import { sortByNameDescription } from '@core/utils/sort-by-name-description.util.ts'
-import { sortByNameLabel } from '@core/utils/sort-by-name-label.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -125,24 +122,11 @@ const getNetworkVlanNumber = (network: FrontXoNetwork) => getNetworkVlan(getPifs
 
 const getDefaultLockingMode = (network: FrontXoNetwork) => t(getNetworkDefaultLockingModeKey(network))
 
-const { compareStatuses } = useStatusLabel()
+const { getStatusLabel } = useStatusLabel()
 
 const getStatus = (network: FrontXoNetwork) => getNetworkStatus(getPifsByIds(network.PIFs))
 
-// Computed once per network, so that a sort doesn't look up the PIFs on each comparison
-const statusByNetwork = computed(() => new Map(filteredNetworks.value.map(network => [network, getStatus(network)])))
-
-const vlanNumberByNetwork = computed(
-  () => new Map(filteredNetworks.value.map(network => [network, getNetworkVlanNumber(network)]))
-)
-
-const getSortStatus = (network: FrontXoNetwork) => statusByNetwork.value.get(network) ?? getStatus(network)
-
-const getSortVlanNumber = (network: FrontXoNetwork) =>
-  vlanNumberByNetwork.value.get(network) ?? getNetworkVlanNumber(network)
-
 const { HeadCells, BodyCells, sortItems } = useNetworkColumns({
-  id: tableConfig.paginationId,
   exclude: type === 'internal' ? ['vlan', 'status', 'selectItem'] : ['selectItem'],
   body: (network: FrontXoNetwork) => {
     const status = computed(() => getStatus(network))
@@ -177,16 +161,16 @@ const { HeadCells, BodyCells, sortItems } = useNetworkColumns({
         }),
     }
   },
-  sort: {
-    network: sortByNameLabel,
-    description: sortByNameDescription,
-    status: (network1, network2) => compareStatuses(getSortStatus(network1), getSortStatus(network2)),
-    vlan: (network1, network2) => getSortVlanNumber(network1) - getSortVlanNumber(network2),
-    mtu: (network1, network2) => network1.MTU - network2.MTU,
-    defaultLockingMode: (network1, network2) =>
-      compareStrings(getDefaultLockingMode(network1), getDefaultLockingMode(network2)),
+  sortBy: {
+    network: (network: FrontXoNetwork) => network.name_label,
+    description: (network: FrontXoNetwork) => network.name_description,
+    status: (network: FrontXoNetwork) => getStatusLabel(getStatus(network)),
+    vlan: (network: FrontXoNetwork) => getNetworkVlanNumber(network),
+    mtu: (network: FrontXoNetwork) => network.MTU,
+    defaultLockingMode: (network: FrontXoNetwork) => getDefaultLockingMode(network),
   },
-  initialSort: { id: 'network', direction: 'asc' },
+  defaultSort: { columnId: 'network', direction: 'asc' },
+  sortQueryParam: `${tableConfig.paginationId}.sort`,
 })
 
 const sortedNetworks = computed(() => sortItems(filteredNetworks.value))

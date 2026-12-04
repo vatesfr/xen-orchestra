@@ -38,9 +38,6 @@ import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
 import { useSrColumns } from '@core/tables/column-sets/sr-columns.ts'
 import { type SrScope } from '@core/types/storage-repository.type.ts'
-import { compareStrings } from '@core/utils/compare-strings.util.ts'
-import { sortByNameDescription } from '@core/utils/sort-by-name-description.util.ts'
-import { sortByNameLabel } from '@core/utils/sort-by-name-label.util.ts'
 import { shouldShowTargetCount } from '@core/utils/sr.utils.ts'
 import { getUsageRatio } from '@core/utils/usage-ratio.util.ts'
 import { computed } from 'vue'
@@ -98,7 +95,7 @@ function getPrimaryIcon(sr: XenApiSr) {
 }
 
 const { HeadCells, BodyCells, sortItems } = useSrColumns({
-  id: 'srs',
+  sortQueryParam: 'srs.sort',
   exclude: ['checkbox'],
   body: (sr: XenApiSr) => {
     const rightIcon = computed(() => getPrimaryIcon(sr))
@@ -179,16 +176,14 @@ const { HeadCells, BodyCells, sortItems } = useSrColumns({
         }),
     }
   },
-  sort: {
-    storageRepository: sortByNameLabel,
-    description: sortByNameDescription,
-    storageFormat: (sr1, sr2) => compareStrings(sr1.type, sr2.type),
-    accessMode: (sr1, sr2) => Number(sr1.shared) - Number(sr2.shared),
-    usedSpace: (sr1, sr2) =>
-      getUsageRatio(sr1.physical_utilisation, sr1.physical_size) -
-      getUsageRatio(sr2.physical_utilisation, sr2.physical_size),
+  sortBy: {
+    storageRepository: (sr: XenApiSr) => sr.name_label,
+    description: (sr: XenApiSr) => sr.name_description,
+    storageFormat: (sr: XenApiSr) => sr.type,
+    accessMode: (sr: XenApiSr) => Number(sr.shared),
+    usedSpace: (sr: XenApiSr) => getUsageRatio(sr.physical_utilisation, sr.physical_size),
   },
-  initialSort: { id: 'storageRepository', direction: 'asc' },
+  defaultSort: { columnId: 'storageRepository', direction: 'asc' },
 })
 
 const sortedSrs = computed(() => sortItems(filteredSrs.value))

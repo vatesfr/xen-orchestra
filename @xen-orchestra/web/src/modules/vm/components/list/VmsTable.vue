@@ -39,8 +39,6 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableSelection } from '@core/composables/table-selection.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useVmColumns } from '@core/tables/column-sets/vm-columns.ts'
-import { compareFirstStrings } from '@core/utils/compare-strings.util.ts'
-import { sortByNameLabel } from '@core/utils/sort-by-name-label.util.ts'
 import { sortTags } from '@core/utils/sort-tags.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -70,11 +68,6 @@ const state = useTableState({
 
 const displayVms = computed(() => filteredVms.value.map(vm => getDisplayData(vm)))
 
-// Computed once per VM, so that a sort doesn't recompute them on each comparison
-const sortedTagsByVm = computed(() => new Map(displayVms.value.map(vm => [vm, sortTags(vm.tags)])))
-
-const getSortedTags = (vm: VmDisplayData) => sortedTagsByVm.value.get(vm) ?? []
-
 const {
   selectedItems: selectedVms,
   pageSelectionModel,
@@ -89,7 +82,6 @@ const {
 })
 
 const { HeadCells, BodyCells, sortItems } = useVmColumns({
-  id: 'vms',
   exclude: ['lastBackupDate'],
   head: () => ({
     checkbox: r => r(pageSelectionModel),
@@ -116,15 +108,16 @@ const { HeadCells, BodyCells, sortItems } = useVmColumns({
         }),
     }
   },
-  sort: {
-    vm: sortByNameLabel,
-    ipAddresses: (vm1, vm2) => compareFirstStrings(vm1.ipAddresses, vm2.ipAddresses),
-    vcpus: (vm1, vm2) => vm1.CPUs.number - vm2.CPUs.number,
-    ram: (vm1, vm2) => vm1.ramSize - vm2.ramSize,
-    diskSpace: (vm1, vm2) => vm1.diskSpaceSize - vm2.diskSpaceSize,
-    tags: (vm1, vm2) => compareFirstStrings(getSortedTags(vm1), getSortedTags(vm2)),
+  sortBy: {
+    vm: (vm: VmDisplayData) => vm.name_label,
+    ipAddresses: (vm: VmDisplayData) => vm.ipAddresses[0] ?? '',
+    vcpus: (vm: VmDisplayData) => vm.CPUs.number,
+    ram: (vm: VmDisplayData) => vm.ramSize,
+    diskSpace: (vm: VmDisplayData) => vm.diskSpaceSize,
+    tags: (vm: VmDisplayData) => sortTags(vm.tags)[0] ?? '',
   },
-  initialSort: { id: 'vm', direction: 'asc' },
+  defaultSort: { columnId: 'vm', direction: 'asc' },
+  sortQueryParam: 'vms.sort',
 })
 
 const sortedVms = computed(() => sortItems(displayVms.value))

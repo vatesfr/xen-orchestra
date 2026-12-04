@@ -59,9 +59,6 @@ import { useRouteQuery } from '@xen-orchestra/web-core/composables/route-query.c
 import { useSearchFilter } from '@xen-orchestra/web-core/composables/search-filter.composable.ts'
 import { useTableState } from '@xen-orchestra/web-core/composables/table-state.composable.ts'
 import { useSnapshotColumns } from '@xen-orchestra/web-core/tables/column-sets/snapshot-columns.ts'
-import { compareStrings } from '@xen-orchestra/web-core/utils/compare-strings.util.ts'
-import { sortByNameDescription } from '@xen-orchestra/web-core/utils/sort-by-name-description.util.ts'
-import { sortByNameLabel } from '@xen-orchestra/web-core/utils/sort-by-name-label.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -96,7 +93,6 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells, sortItems } = useSnapshotColumns({
-  id: 'snapshots',
   body: (snapshot: FrontXoVmSnapshot) => {
     const { deleteVmSnapshots, canDeleteVmSnapshots, isDeletingVmSnapshots } = useVmSnapshotDelete(() => [snapshot])
 
@@ -135,14 +131,14 @@ const { HeadCells, BodyCells, sortItems } = useSnapshotColumns({
         }),
     }
   },
-  sort: {
-    name: sortByNameLabel,
-    description: sortByNameDescription,
-    creationDate: (snapshot1, snapshot2) => snapshot1.snapshot_time - snapshot2.snapshot_time,
-    trigger: (snapshot1, snapshot2) =>
-      compareStrings(getSnapshotTrigger(snapshot1).label, getSnapshotTrigger(snapshot2).label),
+  sortBy: {
+    name: (snapshot: FrontXoVmSnapshot) => snapshot.name_label,
+    description: (snapshot: FrontXoVmSnapshot) => snapshot.name_description,
+    creationDate: (snapshot: FrontXoVmSnapshot) => snapshot.snapshot_time,
+    trigger: (snapshot: FrontXoVmSnapshot) => getSnapshotTrigger(snapshot).label,
   },
-  initialSort: { id: 'creationDate', direction: 'desc' },
+  defaultSort: { columnId: 'creationDate', direction: 'desc' },
+  sortQueryParam: 'snapshots.sort',
 })
 
 const sortedSnapshots = computed(() => sortItems(filteredSnapshots.value))

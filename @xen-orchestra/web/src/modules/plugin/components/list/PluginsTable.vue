@@ -31,7 +31,6 @@ import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
 import { usePluginColumns } from '@core/tables/column-sets/plugin-columns.ts'
-import { compareStrings } from '@core/utils/compare-strings.util.ts'
 import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { computed } from 'vue'
@@ -65,10 +64,9 @@ const state = useTableState({
     plugins.length === 0 ? t('no-plugin-detected') : filteredPlugins.value.length === 0 ? { type: 'no-result' } : false,
 })
 
-const { compareStatuses } = useStatusLabel()
+const { getStatusLabel } = useStatusLabel()
 
 const { HeadCells, BodyCells, sortItems } = usePluginColumns({
-  id: 'plugins',
   body: (plugin: FrontXoPlugin) => {
     const { configureAction, loadAction, moreActions } = useXoPluginActions(() => plugin)
 
@@ -90,15 +88,15 @@ const { HeadCells, BodyCells, sortItems } = usePluginColumns({
         }),
     }
   },
-  sort: {
-    plugin: (plugin1, plugin2) => compareStrings(plugin1.name, plugin2.name),
-    version: (plugin1, plugin2) => compareStrings(plugin1.version ?? '', plugin2.version ?? ''),
-    description: (plugin1, plugin2) =>
-      compareStrings(getPluginDescription(plugin1) ?? '', getPluginDescription(plugin2) ?? ''),
-    loaded: (plugin1, plugin2) => compareStatuses(isPluginLoaded(plugin1), isPluginLoaded(plugin2)),
-    autoload: (plugin1, plugin2) => compareStatuses(plugin1.autoload, plugin2.autoload),
+  sortBy: {
+    plugin: (plugin: FrontXoPlugin) => plugin.name,
+    version: (plugin: FrontXoPlugin) => plugin.version ?? '',
+    description: (plugin: FrontXoPlugin) => getPluginDescription(plugin) ?? '',
+    loaded: (plugin: FrontXoPlugin) => getStatusLabel(isPluginLoaded(plugin)),
+    autoload: (plugin: FrontXoPlugin) => getStatusLabel(plugin.autoload),
   },
-  initialSort: { id: 'plugin', direction: 'asc' },
+  defaultSort: { columnId: 'plugin', direction: 'asc' },
+  sortQueryParam: 'plugins.sort',
 })
 
 const sortedPlugins = computed(() => sortItems(filteredPlugins.value))

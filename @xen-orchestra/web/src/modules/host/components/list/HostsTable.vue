@@ -40,9 +40,6 @@ import { icon } from '@core/icons'
 import { useHostColumns } from '@core/tables/column-sets/host-columns.ts'
 import { CONNECTION_STATUS } from '@core/types/connection.ts'
 import { SR_SCOPE_TYPE, type SrScope } from '@core/types/storage-repository.type.ts'
-import { compareFirstStrings } from '@core/utils/compare-strings.util.ts'
-import { sortByNameDescription } from '@core/utils/sort-by-name-description.util.ts'
-import { sortByNameLabel } from '@core/utils/sort-by-name-label.util.ts'
 import { logicAnd, logicNot, logicOr } from '@vueuse/math'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -84,7 +81,7 @@ const state = useTableState({
 
 const { getPbdsInScope } = useGetPbdsInScope()
 
-const { compareStatuses } = useStatusLabel()
+const { getStatusLabel } = useStatusLabel()
 
 function getSrConnectionStatus(sr: FrontXoSr, host: FrontXoHost) {
   const scope: SrScope = { type: SR_SCOPE_TYPE.HOST, hostId: host.id }
@@ -96,20 +93,9 @@ function getIpAddresses(host: FrontXoHost) {
   return getHostIpAddresses(host.address, pifsByHost.value.get(host.id))
 }
 
-// Computed once per host, so that a sort doesn't gather the PIF addresses on each comparison
-const ipAddressesByHost = computed(() => new Map(filteredHosts.value.map(host => [host, getIpAddresses(host)])))
-
 function getHostSrConnectionStatus(host: FrontXoHost) {
   return sr === undefined ? CONNECTION_STATUS.DISCONNECTED : getSrConnectionStatus(sr, host)
 }
-
-// Computed once per host, so that a sort doesn't look up the PBDs on each comparison
-const srConnectionStatusByHost = computed(
-  () => new Map(filteredHosts.value.map(host => [host, getHostSrConnectionStatus(host)]))
-)
-
-const getSortSrConnectionStatus = (host: FrontXoHost) =>
-  srConnectionStatusByHost.value.get(host) ?? getHostSrConnectionStatus(host)
 
 function getMasterIcon(host: FrontXoHost) {
   if (!isMasterHost(host.id)) {
@@ -123,7 +109,6 @@ function getMasterIcon(host: FrontXoHost) {
 }
 
 const { HeadCells, BodyCells, sortItems } = useHostColumns({
-  id: 'hosts',
   exclude: sr === undefined ? ['checkbox', 'srStatus', 'selectItem'] : ['checkbox', 'selectItem'],
   body: (host: FrontXoHost) => {
     const ipAddresses = computed(() => getIpAddresses(host))
@@ -152,15 +137,15 @@ const { HeadCells, BodyCells, sortItems } = useHostColumns({
         }),
     }
   },
-  sort: {
-    host: sortByNameLabel,
-    description: sortByNameDescription,
-    ipAddresses: (host1, host2) =>
-      compareFirstStrings(ipAddressesByHost.value.get(host1) ?? [], ipAddressesByHost.value.get(host2) ?? []),
-    tags: (host1, host2) => compareFirstStrings(host1.tags, host2.tags),
-    srStatus: (host1, host2) => compareStatuses(getSortSrConnectionStatus(host1), getSortSrConnectionStatus(host2)),
+  sortBy: {
+    host: (host: FrontXoHost) => host.name_label,
+    description: (host: FrontXoHost) => host.name_description,
+    ipAddresses: (host: FrontXoHost) => getIpAddresses(host)[0] ?? '',
+    tags: (host: FrontXoHost) => host.tags[0] ?? '',
+    srStatus: (host: FrontXoHost) => getStatusLabel(getHostSrConnectionStatus(host)),
   },
-  initialSort: { id: 'host', direction: 'asc' },
+  defaultSort: { columnId: 'host', direction: 'asc' },
+  sortQueryParam: 'hosts.sort',
 })
 
 const sortedHosts = computed(() => sortItems(filteredHosts.value))

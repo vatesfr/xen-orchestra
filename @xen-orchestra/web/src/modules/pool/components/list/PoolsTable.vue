@@ -46,7 +46,6 @@ import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
 import { useServerColumns } from '@core/tables/column-sets/server-columns.ts'
-import { compareStrings } from '@core/utils/compare-strings.util.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { logicNot } from '@vueuse/math'
 import { computed } from 'vue'
@@ -96,10 +95,9 @@ const state = useTableState({
 
 const displayServers = computed(() => filteredServers.value.map(server => getDisplayData(server)))
 
-const { compareStatuses } = useStatusLabel()
+const { getStatusLabel } = useStatusLabel()
 
 const { HeadCells, BodyCells, sortItems } = useServerColumns({
-  id: 'servers',
   body: (server: PoolDisplayData) => {
     const poolInfo = computed(() => ({
       label: server.poolName,
@@ -196,12 +194,13 @@ const { HeadCells, BodyCells, sortItems } = useServerColumns({
         }),
     }
   },
-  sort: {
-    pool: (server1, server2) => compareStrings(server1.poolName, server2.poolName),
-    hostIp: (server1, server2) => compareStrings(server1.masterHostIp, server2.masterHostIp),
-    status: (server1, server2) => compareStatuses(server1.poolStatus, server2.poolStatus),
-    primaryHost: (server1, server2) => compareStrings(server1.primaryHostName, server2.primaryHostName),
+  sortBy: {
+    pool: (server: PoolDisplayData) => server.poolName,
+    hostIp: (server: PoolDisplayData) => server.masterHostIp,
+    status: (server: PoolDisplayData) => getStatusLabel(server.poolStatus),
+    primaryHost: (server: PoolDisplayData) => server.primaryHostName,
   },
+  sortQueryParam: 'servers.sort',
 })
 
 const sortedServers = computed(() => sortItems(displayServers.value))

@@ -40,7 +40,6 @@ import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
 import { useBackupLogColumns } from '@core/tables/column-sets/backup-log-columns.ts'
-import { compareStrings } from '@core/utils/compare-strings.util.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -99,7 +98,7 @@ const state = useTableState({
         : false,
 })
 
-const { compareStatuses } = useStatusLabel()
+const { getStatusLabel } = useStatusLabel()
 
 // Same values as the ones displayed in the VM and SR cells: the first VM/SR of the run
 const getFirstVmName = (log: BackupLogFilterableData) => {
@@ -124,13 +123,7 @@ const getFirstSrName = (log: BackupLogFilterableData) => {
   return getSrById(firstSrId)?.name_label ?? firstSrId
 }
 
-// Computed once per log, so that a sort doesn't walk the log tasks on each comparison
-const vmNameByLog = computed(() => new Map(filteredBackupLogs.value.map(log => [log, getFirstVmName(log)])))
-
-const srNameByLog = computed(() => new Map(filteredBackupLogs.value.map(log => [log, getFirstSrName(log)])))
-
 const { HeadCells, BodyCells, sortItems } = useBackupLogColumns({
-  id: 'backup-logs',
   body: (log: BackupLogFilterableData) => {
     const href = computed(() => buildXo5Route(`/backup/${log.jobId}/edit`))
 
@@ -179,14 +172,15 @@ const { HeadCells, BodyCells, sortItems } = useBackupLogColumns({
       selectItem: r => r(() => (selectedBackupLogId.value = log.id)),
     }
   },
-  sort: {
-    job: (log1, log2) => compareStrings(log1.jobName ?? t('untitled'), log2.jobName ?? t('untitled')),
-    backupDate: (log1, log2) => log1.start - log2.start,
-    vm: (log1, log2) => compareStrings(vmNameByLog.value.get(log1) ?? '', vmNameByLog.value.get(log2) ?? ''),
-    sr: (log1, log2) => compareStrings(srNameByLog.value.get(log1) ?? '', srNameByLog.value.get(log2) ?? ''),
-    status: (log1, log2) => compareStatuses(log1.status, log2.status),
+  sortBy: {
+    job: (log: BackupLogFilterableData) => log.jobName ?? t('untitled'),
+    backupDate: (log: BackupLogFilterableData) => log.start,
+    vm: (log: BackupLogFilterableData) => getFirstVmName(log),
+    sr: (log: BackupLogFilterableData) => getFirstSrName(log),
+    status: (log: BackupLogFilterableData) => getStatusLabel(log.status),
   },
-  initialSort: { id: 'backupDate', direction: 'desc' },
+  defaultSort: { columnId: 'backupDate', direction: 'desc' },
+  sortQueryParam: 'backup-logs.sort',
 })
 
 const sortedBackupLogs = computed(() => sortItems(filteredBackupLogs.value))

@@ -63,9 +63,7 @@ import { useUiStore } from '@core/stores/ui.store.ts'
 import { useVmColumns } from '@core/tables/column-sets/vm-columns.ts'
 import { renderBodyCell } from '@core/tables/helpers/render-body-cell.ts'
 import { renderLoadingCell } from '@core/tables/helpers/render-loading-cell.ts'
-import { compareFirstStrings } from '@core/utils/compare-strings.util.ts'
 import { formatSizeRaw } from '@core/utils/size.util.ts'
-import { sortByNameLabel } from '@core/utils/sort-by-name-label.util.ts'
 import { VM_POWER_STATE } from '@vates/types'
 import { useArrayFilter } from '@vueuse/shared'
 import { toLower } from 'lodash-es'
@@ -128,17 +126,8 @@ const getDiskSpace = (vm: XenApiVm) => {
   return getVdis(vbds.map(vbd => vbd.VDI)).reduce((total, vdi) => total + (vdi.virtual_size ?? 0), 0)
 }
 
-// Computed once per VM, so that a sort doesn't recompute them on each comparison
-const ipAddressesByVm = computed(() => new Map(filteredVms.value.map(vm => [vm, getIpAddresses(vm)])))
-
-const diskSpaceByVm = computed(() => new Map(filteredVms.value.map(vm => [vm, getDiskSpace(vm)])))
-
-const getSortIpAddresses = (vm: XenApiVm) => ipAddressesByVm.value.get(vm) ?? []
-
-const getSortDiskSpace = (vm: XenApiVm) => diskSpaceByVm.value.get(vm) ?? 0
-
 const { HeadCells, BodyCells, sortItems } = useVmColumns({
-  id: 'vms',
+  sortQueryParam: 'vms.sort',
   exclude: ['actions', 'checkbox', 'lastBackupDate'],
   body: (vm: XenApiVm) => {
     const ips = computed(() => getIpAddresses(vm))
@@ -156,15 +145,15 @@ const { HeadCells, BodyCells, sortItems } = useVmColumns({
       tags: r => r(vm.tags),
     }
   },
-  sort: {
-    vm: sortByNameLabel,
-    ipAddresses: (vm1, vm2) => compareFirstStrings(getSortIpAddresses(vm1), getSortIpAddresses(vm2)),
-    vcpus: (vm1, vm2) => getVcpus(vm1) - getVcpus(vm2),
-    ram: (vm1, vm2) => vm1.memory_dynamic_max - vm2.memory_dynamic_max,
-    diskSpace: (vm1, vm2) => getSortDiskSpace(vm1) - getSortDiskSpace(vm2),
-    tags: (vm1, vm2) => compareFirstStrings(vm1.tags, vm2.tags),
+  sortBy: {
+    vm: (vm: XenApiVm) => vm.name_label,
+    ipAddresses: (vm: XenApiVm) => getIpAddresses(vm)[0] ?? '',
+    vcpus: (vm: XenApiVm) => getVcpus(vm),
+    ram: (vm: XenApiVm) => vm.memory_dynamic_max,
+    diskSpace: (vm: XenApiVm) => getDiskSpace(vm),
+    tags: (vm: XenApiVm) => vm.tags[0] ?? '',
   },
-  initialSort: { id: 'vm', direction: 'asc' },
+  defaultSort: { columnId: 'vm', direction: 'asc' },
 })
 
 const sortedVms = computed(() => sortItems(filteredVms.value))

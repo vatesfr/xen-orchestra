@@ -33,7 +33,6 @@ import VtsTable from '@xen-orchestra/web-core/components/table/VtsTable.vue'
 import UiTitle from '@xen-orchestra/web-core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@xen-orchestra/web-core/composables/pagination.composable.ts'
 import { useUserColumns } from '@xen-orchestra/web-core/tables/column-sets/user-columns.ts'
-import { compareStrings } from '@xen-orchestra/web-core/utils/compare-strings.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -67,7 +66,6 @@ const getProviders = (user: FrontXoUser) => {
 }
 
 const { HeadCells, BodyCells, sortItems } = useUserColumns({
-  id: 'users',
   body: (user: FrontXoUser) => {
     return {
       username: r => r(user.name ?? '', { href: xo5UsersHref.value }),
@@ -76,11 +74,12 @@ const { HeadCells, BodyCells, sortItems } = useUserColumns({
       selectItem: r => r(() => (selectedUserId.value = user.id)),
     }
   },
-  sort: {
-    username: (user1, user2) => compareStrings(user1.name ?? '', user2.name ?? ''),
-    email: (user1, user2) => compareStrings(user1.email, user2.email),
-    providers: (user1, user2) => compareStrings(getProviders(user1), getProviders(user2)),
+  sortBy: {
+    username: (user: FrontXoUser) => user.name ?? '',
+    email: (user: FrontXoUser) => user.email,
+    providers: (user: FrontXoUser) => getProviders(user),
   },
+  sortQueryParam: 'users.sort',
 })
 
 const sortedUsers = computed(() => sortItems(filteredUsers.value))

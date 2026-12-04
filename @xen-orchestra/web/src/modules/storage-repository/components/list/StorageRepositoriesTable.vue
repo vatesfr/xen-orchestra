@@ -34,12 +34,7 @@ import {
   useXoSrCollection,
   type FrontXoSr,
 } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
-import {
-  compareSrAccessModes,
-  compareSrFormats,
-  compareSrUsages,
-  getSrPageLocation,
-} from '@/modules/storage-repository/utils/xo-sr.util.ts'
+import { getSrPageLocation } from '@/modules/storage-repository/utils/xo-sr.util.ts'
 import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import type { SrScope } from '@core/types/storage-repository.type.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
@@ -52,9 +47,8 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
 import { useSrColumns } from '@core/tables/column-sets/sr-columns.ts'
-import { sortByNameDescription } from '@core/utils/sort-by-name-description.util.ts'
-import { sortByNameLabel } from '@core/utils/sort-by-name-label.util.ts'
 import { shouldShowTargetCount } from '@core/utils/sr.utils.ts'
+import { getUsageRatio } from '@core/utils/usage-ratio.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -110,7 +104,6 @@ function getPrimaryIcon(sr: FrontXoSr) {
 }
 
 const { HeadCells, BodyCells, sortItems } = useSrColumns({
-  id: 'srs',
   exclude: ['checkbox'],
   body: (sr: FrontXoSr) => {
     const rightIcon = computed(() => getPrimaryIcon(sr))
@@ -191,14 +184,15 @@ const { HeadCells, BodyCells, sortItems } = useSrColumns({
         }),
     }
   },
-  sort: {
-    storageRepository: sortByNameLabel,
-    description: sortByNameDescription,
-    storageFormat: compareSrFormats,
-    accessMode: compareSrAccessModes,
-    usedSpace: compareSrUsages,
+  sortBy: {
+    storageRepository: (sr: FrontXoSr) => sr.name_label,
+    description: (sr: FrontXoSr) => sr.name_description,
+    storageFormat: (sr: FrontXoSr) => sr.SR_type,
+    accessMode: (sr: FrontXoSr) => Number(sr.shared),
+    usedSpace: (sr: FrontXoSr) => getUsageRatio(sr.physical_usage, sr.size),
   },
-  initialSort: { id: 'storageRepository', direction: 'asc' },
+  defaultSort: { columnId: 'storageRepository', direction: 'asc' },
+  sortQueryParam: 'srs.sort',
 })
 
 const sortedSrs = computed(() => sortItems(filteredSrs.value))

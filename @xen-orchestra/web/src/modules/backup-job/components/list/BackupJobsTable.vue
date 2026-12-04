@@ -55,7 +55,6 @@ import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-q
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
 import { useBackupJobColumns } from '@core/tables/column-sets/backup-job-columns.ts'
 import { renderLoadingCell } from '@core/tables/helpers/render-loading-cell.ts'
-import { compareFirstStrings, compareStrings } from '@core/utils/compare-strings.util.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -120,7 +119,7 @@ const { getBackupJobTypeLabels } = useXoBackupJobTypeLabels()
 
 const { getBackupJobModeLabel } = useXoBackupJobModeLabel()
 
-const { getStatusLabel, compareStatuses } = useStatusLabel()
+const { getStatusLabel } = useStatusLabel()
 
 const getEnabled = (backupJob: FrontAnyXoBackupJob) =>
   isBackupJobEnabled(schedulesByJobId.value.get(backupJob.id) ?? [])
@@ -132,15 +131,7 @@ function getHealthCheckLabel(backupJob: FrontAnyXoBackupJob) {
   return status === undefined ? '' : getStatusLabel(status)
 }
 
-// Computed once per backup job, so that a sort doesn't resolve the job targets on each comparison
-const typeLabelsByBackupJob = computed(
-  () => new Map(filteredBackupJobs.value.map(backupJob => [backupJob, getBackupJobTypeLabels(backupJob)]))
-)
-
-const getTypeLabels = (backupJob: FrontAnyXoBackupJob) => typeLabelsByBackupJob.value.get(backupJob) ?? []
-
 const { HeadCells, BodyCells, sortItems } = useBackupJobColumns({
-  id: 'backup-jobs',
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),
@@ -180,17 +171,15 @@ const { HeadCells, BodyCells, sortItems } = useBackupJobColumns({
         }),
     }
   },
-  sort: {
-    backupJob: (backupJob1, backupJob2) =>
-      compareStrings(backupJob1.name ?? t('untitled'), backupJob2.name ?? t('untitled')),
-    type: (backupJob1, backupJob2) => compareFirstStrings(getTypeLabels(backupJob1), getTypeLabels(backupJob2)),
-    mode: (backupJob1, backupJob2) =>
-      compareStrings(getBackupJobModeLabel(backupJob1), getBackupJobModeLabel(backupJob2)),
-    status: (backupJob1, backupJob2) => compareStatuses(getEnabled(backupJob1), getEnabled(backupJob2)),
-    healthCheck: (backupJob1, backupJob2) =>
-      compareStrings(getHealthCheckLabel(backupJob1), getHealthCheckLabel(backupJob2)),
+  sortBy: {
+    backupJob: (backupJob: FrontAnyXoBackupJob) => backupJob.name ?? t('untitled'),
+    type: (backupJob: FrontAnyXoBackupJob) => getBackupJobTypeLabels(backupJob)[0] ?? '',
+    mode: (backupJob: FrontAnyXoBackupJob) => getBackupJobModeLabel(backupJob),
+    status: (backupJob: FrontAnyXoBackupJob) => getStatusLabel(getEnabled(backupJob)),
+    healthCheck: (backupJob: FrontAnyXoBackupJob) => getHealthCheckLabel(backupJob),
   },
-  initialSort: { id: 'backupJob', direction: 'asc' },
+  defaultSort: { columnId: 'backupJob', direction: 'asc' },
+  sortQueryParam: 'backup-jobs.sort',
 })
 
 const sortedBackupJobs = computed(() => sortItems(filteredBackupJobs.value))

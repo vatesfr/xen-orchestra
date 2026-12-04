@@ -42,9 +42,6 @@ import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useStatusLabel } from '@core/composables/status-label.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useNetworkColumns } from '@core/tables/column-sets/network-columns.ts'
-import { compareStrings } from '@core/utils/compare-strings.util.ts'
-import { sortByNameDescription } from '@core/utils/sort-by-name-description.util.ts'
-import { sortByNameLabel } from '@core/utils/sort-by-name-label.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -95,24 +92,10 @@ const state = useTableState({
         : false,
 })
 
-const { compareStatuses } = useStatusLabel()
-
-// Computed once per network, so that a sort doesn't scan the PIFs on each comparison
-const statusByNetwork = computed(
-  () => new Map(filteredNetworks.value.map(network => [network, getNetworkStatus(network)]))
-)
-
-const vlanNumberByNetwork = computed(
-  () => new Map(filteredNetworks.value.map(network => [network, getNetworkVlanNumber(network)]))
-)
-
-const getSortStatus = (network: XenApiNetwork) => statusByNetwork.value.get(network) ?? getNetworkStatus(network)
-
-const getSortVlanNumber = (network: XenApiNetwork) =>
-  vlanNumberByNetwork.value.get(network) ?? getNetworkVlanNumber(network)
+const { getStatusLabel } = useStatusLabel()
 
 const { HeadCells, BodyCells, sortItems } = useNetworkColumns({
-  id: 'networks',
+  sortQueryParam: 'networks.sort',
   exclude: ['actions'],
   body: (network: XenApiNetwork) => {
     const status = computed(() => getNetworkStatus(network))
@@ -129,16 +112,15 @@ const { HeadCells, BodyCells, sortItems } = useNetworkColumns({
       selectItem: r => r(() => (selectedNetworkId.value = network.uuid)),
     }
   },
-  sort: {
-    network: sortByNameLabel,
-    description: sortByNameDescription,
-    status: (network1, network2) => compareStatuses(getSortStatus(network1), getSortStatus(network2)),
-    vlan: (network1, network2) => getSortVlanNumber(network1) - getSortVlanNumber(network2),
-    mtu: (network1, network2) => network1.MTU - network2.MTU,
-    defaultLockingMode: (network1, network2) =>
-      compareStrings(getLockingMode(network1.default_locking_mode), getLockingMode(network2.default_locking_mode)),
+  sortBy: {
+    network: (network: XenApiNetwork) => network.name_label,
+    description: (network: XenApiNetwork) => network.name_description,
+    status: (network: XenApiNetwork) => getStatusLabel(getNetworkStatus(network)),
+    vlan: (network: XenApiNetwork) => getNetworkVlanNumber(network),
+    mtu: (network: XenApiNetwork) => network.MTU,
+    defaultLockingMode: (network: XenApiNetwork) => getLockingMode(network.default_locking_mode),
   },
-  initialSort: { id: 'network', direction: 'asc' },
+  defaultSort: { columnId: 'network', direction: 'asc' },
 })
 
 const sortedNetworks = computed(() => sortItems(filteredNetworks.value))

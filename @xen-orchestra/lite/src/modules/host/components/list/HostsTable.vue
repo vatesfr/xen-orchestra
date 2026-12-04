@@ -38,9 +38,6 @@ import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
 import { useHostColumns } from '@core/tables/column-sets/host-columns.ts'
-import { compareFirstStrings } from '@core/utils/compare-strings.util.ts'
-import { sortByNameDescription } from '@core/utils/sort-by-name-description.util.ts'
-import { sortByNameLabel } from '@core/utils/sort-by-name-label.util.ts'
 import { logicAnd, logicNot, logicOr } from '@vueuse/math'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -98,11 +95,8 @@ function getMasterIcon(host: XenApiHost) {
 
 const getIpAddresses = (host: XenApiHost) => getHostIpAddresses(host.address, pifsByHost.value.get(host.$ref))
 
-// Computed once per host, so that a sort doesn't gather the PIF addresses on each comparison
-const ipAddressesByHost = computed(() => new Map(filteredHosts.value.map(host => [host, getIpAddresses(host)])))
-
 const { HeadCells, BodyCells, sortItems } = useHostColumns({
-  id: 'hosts',
+  sortQueryParam: 'hosts.sort',
   exclude: ['checkbox', 'srStatus', 'actions'],
   body: (host: XenApiHost) => {
     const ipAddresses = computed(() => getIpAddresses(host))
@@ -123,14 +117,13 @@ const { HeadCells, BodyCells, sortItems } = useHostColumns({
       selectItem: r => r(() => (selectedHostId.value = host.uuid)),
     }
   },
-  sort: {
-    host: sortByNameLabel,
-    description: sortByNameDescription,
-    ipAddresses: (host1, host2) =>
-      compareFirstStrings(ipAddressesByHost.value.get(host1) ?? [], ipAddressesByHost.value.get(host2) ?? []),
-    tags: (host1, host2) => compareFirstStrings(host1.tags, host2.tags),
+  sortBy: {
+    host: (host: XenApiHost) => host.name_label,
+    description: (host: XenApiHost) => host.name_description,
+    ipAddresses: (host: XenApiHost) => getIpAddresses(host)[0] ?? '',
+    tags: (host: XenApiHost) => host.tags[0] ?? '',
   },
-  initialSort: { id: 'host', direction: 'asc' },
+  defaultSort: { columnId: 'host', direction: 'asc' },
 })
 
 const sortedHosts = computed(() => sortItems(filteredHosts.value))
