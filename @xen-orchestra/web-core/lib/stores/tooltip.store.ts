@@ -14,61 +14,101 @@ export type TooltipOptions = {
 
 export type TooltipEvents = { on: WindowEventName; off: WindowEventName }
 
+export type TooltipRegistration = {
+  target: HTMLElement
+  options: TooltipOptions
+  events: TooltipEvents[]
+  isPrioritized?: boolean
+}
+
+type Tooltip = {
+  key: string
+  target: HTMLElement
+  options: TooltipOptions
+  isPrioritized: boolean
+}
+
+export const TOOLTIP_HOVER_EVENTS: TooltipEvents = { on: 'mouseenter', off: 'mouseleave' }
+
+export const TOOLTIP_FOCUS_EVENTS: TooltipEvents = { on: 'focusin', off: 'focusout' }
+
+const isPointerFocus = (eventName: WindowEventName, target: HTMLElement) =>
+  eventName === TOOLTIP_FOCUS_EVENTS.on && !target.matches(':focus-visible')
+
 export const useTooltipStore = defineStore('tooltip', () => {
-  const targetsScopes = new WeakMap<HTMLElement, EffectScope>()
-  const targets = ref(new Set<HTMLElement>())
-  const targetsOptions = ref(new Map<HTMLElement, TooltipOptions>())
-  const targetsIds = ref(new Map<HTMLElement, string>())
+  const scopes = new Map<string, EffectScope>()
+  const registeredTooltips = ref(new Map<string, Tooltip>())
+  const activeKeys = ref(new Set<string>())
 
-  const register = (target: HTMLElement, options: TooltipOptions, events: TooltipEvents) => {
+  const register = ({ target, options, events, isPrioritized = false }: TooltipRegistration) => {
+    const key = uniqueId('tooltip-')
     const scope = effectScope()
+    const activeOnEvents = new Set<WindowEventName>()
 
-    targetsScopes.set(target, scope)
-    targetsOptions.value.set(target, options)
-    targetsIds.value.set(target, uniqueId('tooltip-'))
+    scopes.set(key, scope)
+    registeredTooltips.value.set(key, { key, target, options, isPrioritized })
 
     scope.run(() => {
-      useEventListener(target, events.on, () => {
-        targets.value.add(target)
+      events.forEach(({ on, off }) => {
+        useEventListener(target, on, () => {
+          if (isPointerFocus(on, target)) {
+            return
+          }
 
-        scope.run(() => {
-          useEventListener(
-            target,
-            events.off,
-            () => {
-              targets.value.delete(target)
-            },
-            { once: true }
-          )
+          activeOnEvents.add(on)
+          activeKeys.value.add(key)
+        })
+
+        useEventListener(target, off, () => {
+          activeOnEvents.delete(on)
+
+          if (activeOnEvents.size === 0) {
+            activeKeys.value.delete(key)
+          }
         })
       })
     })
+
+    return key
   }
 
-  const updateOptions = (target: HTMLElement, options: TooltipOptions) => {
-    targetsOptions.value.set(target, options)
+  const updateOptions = (key: string, options: TooltipOptions) => {
+    const tooltip = registeredTooltips.value.get(key)
+
+    if (tooltip === undefined) {
+      return
+    }
+
+    tooltip.options = options
   }
 
-  const unregister = (target: HTMLElement) => {
-    targets.value.delete(target)
-    targetsOptions.value.delete(target)
-    targetsScopes.get(target)?.stop()
-    targetsScopes.delete(target)
-    targetsIds.value.delete(target)
+  const unregister = (key: string) => {
+    activeKeys.value.delete(key)
+    registeredTooltips.value.delete(key)
+    scopes.get(key)?.stop()
+    scopes.delete(key)
+  }
+
+  const activeTooltips = computed(() =>
+    Array.from(activeKeys.value)
+      .map(key => registeredTooltips.value.get(key))
+      .filter(tooltip => tooltip !== undefined)
+  )
+
+  const isOverridden = (tooltip: Tooltip) => {
+    if (tooltip.isPrioritized) {
+      return false
+    }
+
+    return activeTooltips.value.some(
+      activeTooltip => activeTooltip.isPrioritized && activeTooltip.target === tooltip.target
+    )
   }
 
   return {
     register,
     unregister,
     updateOptions,
-    tooltips: computed(() => {
-      return Array.from(targets.value.values()).map(target => {
-        return {
-          target,
-          options: targetsOptions.value.get(target)!,
-          key: targetsIds.value.get(target)!,
-        }
-      })
-    }),
+    tooltips: computed(() => activeTooltips.value.filter(tooltip => !isOverridden(tooltip))),
   }
 })

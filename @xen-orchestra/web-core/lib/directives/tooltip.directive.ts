@@ -1,5 +1,5 @@
-import type { TooltipEvents, TooltipOptions } from '@core/stores/tooltip.store.ts'
-import { useTooltipStore } from '@core/stores/tooltip.store.ts'
+import type { TooltipOptions } from '@core/stores/tooltip.store.ts'
+import { TOOLTIP_FOCUS_EVENTS, TOOLTIP_HOVER_EVENTS, useTooltipStore } from '@core/stores/tooltip.store.ts'
 import { isObject } from 'lodash-es'
 import type { Options } from 'placement.js'
 import type { Directive } from 'vue'
@@ -15,7 +15,7 @@ type TooltipDirectiveOptions =
       vertical?: boolean
     }
 
-const parseOptions = (options: TooltipDirectiveOptions): TooltipOptions => {
+export const parseTooltipOptions = (options: TooltipDirectiveOptions): TooltipOptions => {
   const {
     placement,
     content,
@@ -31,22 +31,41 @@ const parseOptions = (options: TooltipDirectiveOptions): TooltipOptions => {
   }
 }
 
+const tooltipKeys = new WeakMap<HTMLElement, string>()
+
+const unregisterTooltip = (target: HTMLElement) => {
+  const tooltipKey = tooltipKeys.get(target)
+
+  if (tooltipKey === undefined) {
+    return
+  }
+
+  useTooltipStore().unregister(tooltipKey)
+  tooltipKeys.delete(target)
+}
+
 export const vTooltip: Directive<HTMLElement, TooltipDirectiveOptions> = {
   mounted(target, binding) {
-    const store = useTooltipStore()
+    unregisterTooltip(target)
 
-    const events: TooltipEvents = binding.modifiers.focus
-      ? { on: 'focusin', off: 'focusout' }
-      : { on: 'mouseenter', off: 'mouseleave' }
+    const tooltipKey = useTooltipStore().register({
+      target,
+      options: parseTooltipOptions(binding.value),
+      events: [binding.modifiers.focus ? TOOLTIP_FOCUS_EVENTS : TOOLTIP_HOVER_EVENTS],
+    })
 
-    store.register(target, parseOptions(binding.value), events)
+    tooltipKeys.set(target, tooltipKey)
   },
   updated(target, binding) {
-    const store = useTooltipStore()
-    store.updateOptions(target, parseOptions(binding.value))
+    const tooltipKey = tooltipKeys.get(target)
+
+    if (tooltipKey === undefined) {
+      return
+    }
+
+    useTooltipStore().updateOptions(tooltipKey, parseTooltipOptions(binding.value))
   },
   beforeUnmount(target) {
-    const store = useTooltipStore()
-    store.unregister(target)
+    unregisterTooltip(target)
   },
 }

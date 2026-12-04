@@ -1,8 +1,8 @@
 <template>
   <Teleport v-if="isInMenu || collapsedMenu" :to="collapsedMenu?.target" :disabled="isInMenu">
-    <MenuItem :accent="menuItemAccent" :icon :disabled :busy :on-click="handleMenuItemClick">
+    <MenuItem :accent="menuItemAccent" :icon :disabled :restricted :busy :on-click="handleMenuItemClick">
       <slot />
-      <i v-if="disabled && hint" class="em-dash-prefix">{{ hint }}</i>
+      <i v-if="disabled && hint && !restricted" class="em-dash-prefix">{{ hint }}</i>
     </MenuItem>
   </Teleport>
   <UiButton
@@ -13,6 +13,7 @@
     :accent
     :left-icon="icon"
     :disabled="disabled || (busy && isBusyHidden)"
+    :restricted
     :busy="busy && !isBusyHidden"
     @click="onClick?.()"
   >
@@ -35,6 +36,7 @@ const { accent, busy, onClick } = defineProps<{
   accent: ButtonAccent
   icon?: IconName
   disabled?: boolean
+  restricted?: boolean
   busy?: boolean
   hint?: string
   onClick?: () => unknown
