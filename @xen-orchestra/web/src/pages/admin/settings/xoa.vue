@@ -23,6 +23,7 @@
       <div class="column">
         <ApplianceUpdateSettingsCard :channel="channelLabel" />
         <ApplianceConnectionCard :proxy />
+        <ApplianceRegistrationCard :registered="isRegistered" />
       </div>
       <AppliancePackagesCard :packages :busy="isCheckingUpdates" :error="hasCheckUpdatesError" class="full-width" />
     </div>
@@ -34,6 +35,7 @@ import ApplianceHeader from '@/modules/admin/components/ApplianceHeader.vue'
 import ApplianceConnectionCard from '@/modules/appliance/components/connection/ApplianceConnectionCard.vue'
 import ApplianceHealthCheckCard from '@/modules/appliance/components/health-check/ApplianceHealthCheckCard.vue'
 import AppliancePackagesCard from '@/modules/appliance/components/packages/AppliancePackagesCard.vue'
+import ApplianceRegistrationCard from '@/modules/appliance/components/registration/ApplianceRegistrationCard.vue'
 import ApplianceUpdateSettingsCard from '@/modules/appliance/components/settings/ApplianceUpdateSettingsCard.vue'
 import ApplianceVersionCard from '@/modules/appliance/components/version/ApplianceVersionCard.vue'
 import { useXoaUpdateChannelLabel } from '@/modules/appliance/composables/use-xoa-update-channel-label.composable.ts'
