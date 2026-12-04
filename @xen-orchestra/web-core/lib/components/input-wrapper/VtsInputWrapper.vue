@@ -67,12 +67,20 @@ const unsortedMessages = useArrayMap(
   })
 )
 
-const messages = useRanked(unsortedMessages, ({ accent }) => accent, ['muted', 'info', 'success', 'warning', 'danger'])
+const messages = useRanked(unsortedMessages, ({ accent }) => accent, [
+  'muted',
+  'brand',
+  'info',
+  'success',
+  'warning',
+  'danger',
+])
 
 const messageAccent = useMapper<InfoAccent, InputWrapperAccent>(
   () => messages.value.at(-1)?.accent,
   {
     info: 'neutral',
+    brand: 'neutral',
     success: 'success',
     warning: 'warning',
     danger: 'danger',

@@ -25,11 +25,11 @@
 
 <script setup lang="ts">
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import VifAllowedIpsTextarea from '@/modules/vif/components/form/new/inputs/VifAllowedIpsTextarea.vue'
-import VifMacInput from '@/modules/vif/components/form/new/inputs/VifMacInput.vue'
-import VifNetworkSelect from '@/modules/vif/components/form/new/inputs/VifNetworkSelect.vue'
-import VifRateLimitInput from '@/modules/vif/components/form/new/inputs/VifRateLimitInput.vue'
-import VifTxChecksummingCheckbox from '@/modules/vif/components/form/new/inputs/VifTxChecksummingCheckbox.vue'
+import VifAllowedIpsTextarea from '@/modules/vif/components/form/inputs/VifAllowedIpsTextarea.vue'
+import VifMacInput from '@/modules/vif/components/form/inputs/VifMacInput.vue'
+import VifNetworkSelect from '@/modules/vif/components/form/inputs/VifNetworkSelect.vue'
+import VifRateLimitInput from '@/modules/vif/components/form/inputs/VifRateLimitInput.vue'
+import VifTxChecksummingCheckbox from '@/modules/vif/components/form/inputs/VifTxChecksummingCheckbox.vue'
 import { useNewVifForm } from '@/modules/vif/form/new/use-new-vif-form.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
