@@ -25,6 +25,13 @@ it.each(['required', 'disabled'] as const)('forwards %s to the input when asked 
   expect(readForwardedFlag(mountTextInput, UiInput, flag)).toEqual([true, false])
 })
 
+it.each([
+  { edited: true, accent: 'success' },
+  { edited: false, accent: 'neutral' },
+])('gives the input the $accent accent when edited is $edited', ({ edited, accent }) => {
+  expect(mountTextInput({ edited }).getComponent(UiInput).props('accent')).toBe(accent)
+})
+
 it('shows its placeholder', () => {
   expect(mountTextInput({ placeholder: '192.168.1.10' }).get('input').attributes('placeholder')).toBe('192.168.1.10')
 })

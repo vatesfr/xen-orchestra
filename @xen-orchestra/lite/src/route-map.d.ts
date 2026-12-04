@@ -954,6 +954,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/ui/input-tag/ui-input-tag': RouteRecordInfo<
+      '/story/web-core/ui/input-tag/ui-input-tag',
+      '/story/web-core/ui/input-tag/ui-input-tag',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/ui/label/ui-label': RouteRecordInfo<
       '/story/web-core/ui/label/ui-label',
       '/story/web-core/ui/label/ui-label',
@@ -2159,6 +2166,12 @@ declare module 'vue-router/auto-routes' {
     'src/stories/web-core/ui/input/ui-textarea.story.vue': {
       routes:
         | '/story/web-core/ui/input/ui-textarea'
+      views:
+        | never
+    }
+    'src/stories/web-core/ui/input-tag/ui-input-tag.story.vue': {
+      routes:
+        | '/story/web-core/ui/input-tag/ui-input-tag'
       views:
         | never
     }

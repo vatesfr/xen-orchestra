@@ -22,11 +22,18 @@ type TagSelectProps = {
   suggestions?: TagSelectSuggestion[]
   iconOnly?: boolean
   busy?: boolean
+  autoSave?: boolean
 }
 
-function mountTagSelect({ tags = ['production', 'web'], suggestions = SUGGESTIONS, ...props }: TagSelectProps = {}) {
+function mountTagSelect({
+  tags = ['production', 'web'],
+  suggestions = SUGGESTIONS,
+  withTrigger = false,
+  ...props
+}: TagSelectProps & { withTrigger?: boolean } = {}) {
   return mount(VtsTagSelect, {
     props: { tags, suggestions, ...props },
+    slots: withTrigger ? { trigger: '<span class="custom-trigger">Tags</span>' } : {},
     global: createGlobalTestConfig(),
   })
 }
@@ -127,6 +134,21 @@ function isDropdownOpen(wrapper: VueWrapper) {
 
 const DEFAULT_VIEWPORT_WIDTH = 1024
 
+// No layout in happy-dom: the trigger is given the size a field would have, and the root element, where floating-ui
+// measures the viewport, room below it, so the dropdown does not flip above it
+async function openOnMeasuredTrigger(wrapper: VueWrapper, triggerSelector: string) {
+  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(DEFAULT_VIEWPORT_WIDTH)
+  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(1000)
+  await flushPromises()
+
+  const trigger = wrapper.get(triggerSelector)
+  trigger.element.getBoundingClientRect = () => new DOMRect(0, 100, 300, 40)
+  await trigger.trigger('click')
+  await flushPromises()
+
+  return wrapper.get<HTMLElement>('.dropdown-list').element
+}
+
 function setViewportWidth(width: number) {
   ;(window as unknown as HappyDomWindow).happyDOM.setViewport({ width })
 }
@@ -169,6 +191,18 @@ describe('trigger', () => {
 
     expect(wrapper.getComponent(UiButtonIcon).props('disabled')).toBe(false)
     expect(wrapper.findComponent(UiLoader).exists()).toBe(false)
+  })
+
+  it('replaces the button with the trigger slot, which opens the dropdown', async () => {
+    const wrapper = mountTagSelect({ withTrigger: true })
+
+    expect(wrapper.findAll('button')).toHaveLength(0)
+
+    await flushPromises()
+    await wrapper.get('.custom-trigger').trigger('click')
+    await flushPromises()
+
+    expect(findOptionTags(wrapper)).toEqual(['analytics', 'db', 'production', 'web'])
   })
 })
 
@@ -400,6 +434,60 @@ describe('saving', () => {
   })
 })
 
+describe('closing', () => {
+  it('emits close once the dropdown is closed, not when it opens', async () => {
+    const wrapper = mountTagSelect()
+
+    await openTagSelect(wrapper)
+
+    expect(wrapper.emitted('close')).toBeUndefined()
+
+    await clickButton(wrapper, t('cancel'))
+
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+})
+
+describe('saving automatically', () => {
+  it('offers neither to cancel nor to save', async () => {
+    const wrapper = mountTagSelect({ autoSave: true })
+
+    await openTagSelect(wrapper)
+
+    const buttonLabels = wrapper.findAll('button').map(button => button.text())
+
+    expect(buttonLabels).not.toContain(t('cancel'))
+    expect(buttonLabels).not.toContain(t('action:save'))
+  })
+
+  it('emits each addition and removal at once, keeping the dropdown open', async () => {
+    const wrapper = mountTagSelect({ autoSave: true })
+
+    await openTagSelect(wrapper)
+    await clickTagOption(wrapper, 'db')
+    await removeCurrentTag(wrapper, 'web')
+
+    expect(findSavedChanges(wrapper)).toEqual([
+      { added: ['db'], removed: [] },
+      { added: [], removed: ['web'] },
+    ])
+    expect(isDropdownOpen(wrapper)).toBe(true)
+  })
+
+  it('emits the removal of a tag selected then deselected', async () => {
+    const wrapper = mountTagSelect({ autoSave: true })
+
+    await openTagSelect(wrapper)
+    await clickTagOption(wrapper, 'db')
+    await clickTagOption(wrapper, 'db')
+
+    expect(findSavedChanges(wrapper)).toEqual([
+      { added: ['db'], removed: [] },
+      { added: [], removed: ['db'] },
+    ])
+  })
+})
+
 describe('selecting all the tags', () => {
   it('adds all the listed tags missing from the current tags', async () => {
     const wrapper = mountTagSelect()
@@ -526,7 +614,10 @@ describe('empty tag', () => {
 })
 
 describe('dropdown layout', () => {
-  afterEach(() => setViewportWidth(DEFAULT_VIEWPORT_WIDTH))
+  afterEach(() => {
+    setViewportWidth(DEFAULT_VIEWPORT_WIDTH)
+    vi.restoreAllMocks()
+  })
 
   it('floats the dropdown next to its trigger on a large screen', async () => {
     const wrapper = mountTagSelect()
@@ -537,6 +628,20 @@ describe('dropdown layout', () => {
 
     expect(dropdown.classes('fullscreen')).toBe(false)
     expect(dropdown.element.style.position).toBe('fixed')
+  })
+
+  it('covers a trigger slot, at the same width', async () => {
+    const dropdown = await openOnMeasuredTrigger(mountTagSelect({ withTrigger: true }), '.trigger')
+
+    expect(dropdown.style.width).toBe('300px')
+    expect(dropdown.style.transform).toBe('translate(0px, 100px)')
+  })
+
+  it('floats below a trigger button, at its own width', async () => {
+    const dropdown = await openOnMeasuredTrigger(mountTagSelect(), '.ui-button')
+
+    expect(dropdown.style.width).toBe('')
+    expect(dropdown.style.transform).toBe('translate(0px, 140px)')
   })
 
   it('opens the dropdown fullscreen on a small screen', async () => {
