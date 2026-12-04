@@ -72,7 +72,7 @@ const fieldUnit = ref<SizeUnit>(getDefaultUnit())
 const getFieldBytes = () =>
   typeof fieldValue.value === 'number' ? sizeToBytes(fieldValue.value, fieldUnit.value) : undefined
 
-function emitBytes() {
+function setBytesFromField() {
   bytes.value = getFieldBytes()
 }
 
@@ -80,7 +80,7 @@ const typedValue = computed({
   get: () => fieldValue.value,
   set: value => {
     fieldValue.value = value
-    emitBytes()
+    setBytesFromField()
   },
 })
 
@@ -88,7 +88,7 @@ const selectedUnit = computed({
   get: () => fieldUnit.value,
   set: unit => {
     fieldUnit.value = unit
-    emitBytes()
+    setBytesFromField()
   },
 })
 
