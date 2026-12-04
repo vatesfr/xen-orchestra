@@ -28,12 +28,14 @@ type BaseCreateNetworkBody = {
   name_description?: string
   /**
    * @deprecated use `MTU`
+   * @minimum 68 the MTU must be at least 68 (RFC 791)
    */
   mtu?: number
   // no @default here: tsoa would fill it in before the controller runs, so a body giving only the deprecated mtu would
   // also carry MTU and be refused. normalizeNetworkCreateBody applies the 1500 instead
   /**
    * MTU of the network, 1500 when neither MTU nor mtu is given
+   * @minimum 68 the MTU must be at least 68 (RFC 791)
    */
   MTU?: number
   nbd?: boolean
