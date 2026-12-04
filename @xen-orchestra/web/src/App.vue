@@ -8,6 +8,7 @@
 
 <script lang="ts" setup>
 import AppLayout from '@/layouts/AppLayout.vue'
+import { useXoaPackages } from '@/modules/appliance/remote-resources/use-xoa-packages.ts'
 import { useTheme } from '@/shared/composables/theme.composable.ts'
 import VtsOverlayList from '@core/components/overlay/VtsOverlayList.vue'
 import VtsTooltipList from '@core/components/tooltip-list/VtsTooltipList.vue'
@@ -27,6 +28,9 @@ const { get } = useCookies()
 
 // Initialize theme on app load
 useTheme()
+
+// Checks for XOA updates on app load, then every 12 hours
+useXoaPackages()
 
 // TODO: Remove when we consider XO6 in more advanced state
 const isFirstConnection = useLocalStorage('first-connection', true)

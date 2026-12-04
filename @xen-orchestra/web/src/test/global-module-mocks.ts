@@ -5,10 +5,12 @@ import { resetModuleSpies } from '@/test/spy-on-module.ts'
 // replaces exports with `mockModule` (same arguments as `vi.mock`); they are back to the real ones before each test.
 const { spyOnOriginal } = await vi.hoisted(() => import('@/test/spy-on-module.ts'))
 
+vi.mock(import('@/modules/appliance/composables/use-edit-update-settings.composable.ts'), spyOnOriginal)
 vi.mock(import('@/modules/appliance/composables/use-install-update.composable.ts'), spyOnOriginal)
 vi.mock(import('@/modules/appliance/composables/use-xoa-upgrade.composable.ts'), spyOnOriginal)
 vi.mock(import('@/modules/appliance/composables/use-xoa-vm.composable.ts'), spyOnOriginal)
 vi.mock(import('@/modules/appliance/jobs/xoa-snapshot.job.ts'), spyOnOriginal)
+vi.mock(import('@/modules/appliance/jobs/xoa-update-settings-edit.job.ts'), spyOnOriginal)
 vi.mock(import('@/modules/appliance/jobs/xoa-upgrade.job.ts'), spyOnOriginal)
 vi.mock(import('@/modules/appliance/remote-resources/use-xoa-appliance.ts'), spyOnOriginal)
 vi.mock(import('@/modules/appliance/remote-resources/use-xoa-packages.ts'), spyOnOriginal)
