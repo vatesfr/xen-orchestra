@@ -6,7 +6,9 @@
   <VtsStateHero v-else-if="!isVmRunning" format="page" type="offline" size="large">
     {{ t('vm-not-running') }}
   </VtsStateHero>
-  <NodeDashboardUsageCharts v-else :vm />
+  <div v-else class="scroll-container">
+    <NodeDashboardUsageCharts :vm />
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -30,3 +32,11 @@ const vm = computed(() => getVmById(node.vm_id))
 
 const isVmRunning = computed(() => vm.value?.power_state === VM_POWER_STATE.RUNNING)
 </script>
+
+<style lang="postcss" scoped>
+.scroll-container {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+</style>
