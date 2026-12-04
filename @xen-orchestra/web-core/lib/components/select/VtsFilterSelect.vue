@@ -79,7 +79,7 @@ function toggleSelectAll(value: boolean) {
 .dropdown-list {
   max-height: 36.2rem;
   overflow: auto;
-  z-index: 1020;
+  z-index: var(--z-index-overlay-popup);
 
   .select-all-buttons {
     display: flex;

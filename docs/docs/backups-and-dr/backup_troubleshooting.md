@@ -24,7 +24,7 @@ Nevertheless, there are several reasons for XO to trigger a key (full) export in
 - the _Force full backup_ option is enabled for the current schedule
 - a new disk has been added to the VM (only this disk is completely exported)
 - the reference snapshot for this backup job is missing on the source VM
-- the previously exported backup/replication is missing or corrupted
+- the previously exported backup/replication is missing or corrupted (see [Repair a broken incremental backup chain](./backup_chain_repair.md))
 - XO could not compute a safe delta for a disk (for example a qcow2 disk exported without NBD): it forces a full rather than risking a broken chain
 
 :::tip

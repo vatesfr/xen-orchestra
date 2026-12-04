@@ -33,7 +33,7 @@ it('asks for the pool, then the template', () => {
 })
 
 it('shows no error before the step is validated', () => {
-  expect(findAccentedInfos(mountStep().wrapper)).toEqual([])
+  expect(findAccentedInfos(mountStep().wrapper)).toEqual([{ label: t('select-pool-first'), accent: 'locked' }])
 })
 
 it('tells that the pool and the template are required once the step is validated', async () => {
@@ -45,6 +45,7 @@ it('tells that the pool and the template are required once the step is validated
   expect(findAccentedInfos(wrapper)).toEqual([
     { label: t('form:error:required'), accent: 'danger' },
     { label: t('form:error:required'), accent: 'danger' },
+    { label: t('select-pool-first'), accent: 'locked' },
   ])
 })
 

@@ -8,6 +8,11 @@
       :label="t('compression-type')"
       :value="compressionLabel"
     />
+    <VtsTabularKeyValueRow v-if="!isMirror" :label="t('offline-backup')">
+      <template #value>
+        <VtsStatus :status="form.formData.offlineBackup" />
+      </template>
+    </VtsTabularKeyValueRow>
   </VtsTabularKeyValueList>
 
   <template v-if="isIncremental && !isMirror">
@@ -33,22 +38,15 @@
     </VtsTabularKeyValueList>
   </template>
 
-  <template v-if="!isMirror">
+  <template v-if="!isMirror && !form.formData.offlineBackup">
     <UiSubtitle>{{ t('snapshot') }}</UiSubtitle>
     <VtsTabularKeyValueList>
-      <VtsTabularKeyValueRow :label="t('offline-backup')">
-        <template #value>
-          <VtsStatus :status="form.formData.offlineBackup" />
-        </template>
-      </VtsTabularKeyValueRow>
-      <template v-if="!form.formData.offlineBackup">
-        <VtsTabularKeyValueRow :label="t('snapshot-mode')" :value="snapshotModeLabel" />
-        <VtsTabularKeyValueRow :label="t('snapshot-synchronisation')" :value="snapshotSyncLabel" />
-        <VtsTabularKeyValueRow
-          :label="t('minimum-snapshots-to-retain')"
-          :value="form.formData.snapshotRetention?.toString()"
-        />
-      </template>
+      <VtsTabularKeyValueRow :label="t('snapshot-mode')" :value="snapshotModeLabel" />
+      <VtsTabularKeyValueRow :label="t('snapshot-synchronisation')" :value="snapshotSyncLabel" />
+      <VtsTabularKeyValueRow
+        :label="t('minimum-snapshots-to-retain')"
+        :value="form.formData.snapshotRetention?.toString()"
+      />
     </VtsTabularKeyValueList>
   </template>
 </template>

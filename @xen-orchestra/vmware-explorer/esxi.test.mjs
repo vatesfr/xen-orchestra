@@ -696,7 +696,7 @@ describe('tasks', function () {
     const controller = new AbortController()
     const { esxi, vimClient } = await connectedEsxi({
       responses: {
-        CreateSnapshotEx_Task: () => startedTask(),
+        CreateSnapshot_Task: () => startedTask(),
         RetrievePropertiesEx: () => {
           controller.abort()
           return taskInfo('running')

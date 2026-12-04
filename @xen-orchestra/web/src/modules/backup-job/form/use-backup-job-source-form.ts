@@ -205,6 +205,11 @@ export function useBackupJobSourceForm(formData: BackupJobSourceFormData) {
     { label: dataSourceLabels.value.metadata, value: 'metadata' },
   ])
 
+  const statusOptions = computed<BackupJobFormOption<'enabled' | 'disabled'>[]>(() => [
+    { label: t('action:enable'), value: 'enabled' },
+    { label: t('action:disable'), value: 'disabled' },
+  ])
+
   const modeLabels = computed<Record<BackupJobMode, string>>(() => ({
     delta: t('incremental'),
     full: t('full'),
@@ -255,7 +260,7 @@ export function useBackupJobSourceForm(formData: BackupJobSourceFormData) {
 
   const bindings = reactive({
     name: useField('name', () => ({ label: t('name'), required: true })),
-    enabled: useField('enabled'),
+    enabled: useField('enabled', () => ({ label: t('status'), options: statusOptions.value })),
     dataSource: useField('dataSource', () => ({ label: t('data-source'), options: dataSourceOptions.value })),
     mode: useField('mode', () => ({ label: t('backup-mode'), options: modeOptions.value })),
     saveXoConfig: useField('saveXoConfig', () => ({ label: t('save-xo-config') })),
