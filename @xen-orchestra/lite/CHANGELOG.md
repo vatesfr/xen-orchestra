@@ -4,6 +4,7 @@
 
 - [Pool/Host/VMs] Add a side panel and a per-VM actions menu to the VMs tables, add "Migrate" to the VM actions menu of the treeview, show the vCPUs of halted VMs, and fix the VMs actions bar no longer being displayed, on desktop and on mobile (PR [#10936](https://github.com/vatesfr/xen-orchestra/pull/10936))
 - [VM/SR] Add "Delete" to the "More actions" menu of the VM header and show the master host in the hosts card of the SR side panel, as XO 6 does (PR [#10936](https://github.com/vatesfr/xen-orchestra/pull/10936))
+- [Pool/Host/VMs] The VMs tables are searched with the query builder, which replaces the "Add filter" and "Add sort" buttons, and their bulk actions work as in XO 6: "Table actions" buttons, a selection that can be extended to every VM, "Change state" actions applied to the selected VMs that are in the right state, and a confirmation before rebooting or shutting down (PR [#10936](https://github.com/vatesfr/xen-orchestra/pull/10936))
 
 ## **0.28.1** (2026/12/04)
 

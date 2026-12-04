@@ -1,5 +1,5 @@
 import type { XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
-import { getVmVcpus } from '@/modules/vm/utils/vm.util.ts'
+import { getDiskVdiRefs, getVdisTotalSize, getVmVcpus } from '@/modules/vm/utils/vm.util.ts'
 import { useVbdStore } from '@/stores/xen-api/vbd.store.ts'
 import { useVdiStore } from '@/stores/xen-api/vdi.store.ts'
 import { useVmGuestMetricsStore } from '@/stores/xen-api/vm-guest-metrics.store.ts'
@@ -19,15 +19,9 @@ export function useVmResources(rawVm: MaybeRefOrGetter<XenApiVm>) {
     getVmVcpus(vm.value, getVmMetrics(vm.value.metrics), getGuestMetrics(vm.value.guest_metrics))
   )
 
-  const vdis = computed(() =>
-    getVdis(
-      getVbds(vm.value.VBDs)
-        .filter(vbd => vbd.type === 'Disk')
-        .map(vbd => vbd.VDI)
-    )
-  )
+  const vdis = computed(() => getVdis(getDiskVdiRefs(getVbds(vm.value.VBDs))))
 
-  const diskSize = computed(() => vdis.value.reduce((total, vdi) => total + (vdi.virtual_size ?? 0), 0))
+  const diskSize = computed(() => getVdisTotalSize(vdis.value))
 
   return {
     vcpus,
