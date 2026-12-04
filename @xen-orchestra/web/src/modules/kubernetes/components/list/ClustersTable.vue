@@ -6,7 +6,7 @@
         <slot name="title-actions" />
       </template>
     </UiTitle>
-    <VtsQueryBuilder v-model="filter" :schema />
+    <VtsQueryBuilder v-bind="searchBindings" :schema />
     <div class="container">
       <VtsTable :state :pagination-bindings sticky="right">
         <thead>
@@ -67,7 +67,7 @@ const selectedClusterId = useRouteQuery('id')
 
 const { getClusterIconTooltip } = useXoKubernetesClusterOperationLabel()
 
-const { items: filteredClusters, filter } = useQueryBuilderFilter('kubernetes-clusters', () => rawClusters)
+const { items: filteredClusters, searchBindings } = useQueryBuilderFilter('kubernetes-clusters', () => rawClusters)
 
 const schema = useQueryBuilderSchema<XoKubernetesCluster>({
   '': useStringSchema(t('any-property')),
