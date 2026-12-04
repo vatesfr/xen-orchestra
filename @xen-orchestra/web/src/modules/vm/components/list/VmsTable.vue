@@ -124,7 +124,6 @@ const sortedVms = computed(() => sortItems(displayVms.value))
 
 const { pageRecords: paginatedVms, paginationBindings } = usePagination('vms', sortedVms)
 
-// A function declaration, so that the selection, needed by the columns, can use the page rows sorted by these columns
 function getPaginatedVms(): VmDisplayData[] {
   return paginatedVms.value
 }

@@ -112,7 +112,6 @@ const { HeadCells, BodyCells, sortItems } = useBackupLogVmColumns({
   },
   sortBy: {
     vm: (vm: BackupLogVmFilterableData) => vm.name,
-    // A VM no longer in XO has an unknown size, sorted as 0
     virtualSize: (vm: BackupLogVmFilterableData) => vm.size ?? 0,
   },
   sortQueryParam: 'backup-log-vms.sort',

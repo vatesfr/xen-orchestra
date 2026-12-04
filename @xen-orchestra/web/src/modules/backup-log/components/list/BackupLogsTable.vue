@@ -100,7 +100,6 @@ const state = useTableState({
 
 const { getStatusLabel } = useStatusLabel()
 
-// Same values as the ones displayed in the VM and SR cells: the first VM/SR of the run
 const getFirstVmName = (log: BackupLogFilterableData) => {
   const vmIds = getBackupLogVmIds(log)
 

@@ -124,7 +124,6 @@ const { getStatusLabel } = useStatusLabel()
 const getEnabled = (backupJob: FrontAnyXoBackupJob) =>
   isBackupJobEnabled(schedulesByJobId.value.get(backupJob.id) ?? [])
 
-// Same value as the "Health check" cell, a metadata job having none
 function getHealthCheckLabel(backupJob: FrontAnyXoBackupJob) {
   const status = getBackupJobHealthCheckStatus(backupJob)
 
@@ -186,7 +185,6 @@ const sortedBackupJobs = computed(() => sortItems(filteredBackupJobs.value))
 
 const { pageRecords: paginatedBackupJobs, paginationBindings } = usePagination('backup-jobs', sortedBackupJobs)
 
-// A function declaration, so that the selection, needed by the columns, can use the page rows sorted by these columns
 function getPaginatedBackupJobs(): FrontAnyXoBackupJob[] {
   return paginatedBackupJobs.value
 }

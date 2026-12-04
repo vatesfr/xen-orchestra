@@ -194,7 +194,6 @@ const { HeadCells, BodyCells, sortItems } = useVifNetworkColumns({
     }
   },
   sortBy: {
-    // Every VIF row is labelled "VIF", they are told apart by their device
     vif: (vif: XenApiVif) => vif.device,
     network: (vif: XenApiVif) => getNetworkName(vif),
     device: (vif: XenApiVif) => vif.device,

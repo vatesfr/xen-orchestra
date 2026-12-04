@@ -77,7 +77,6 @@ const getEstimatedEnd = (task: XenApiTask) => {
   return createdAt + (Date.now() - createdAt) / task.progress
 }
 
-// Same value as the "Estimated end" cell: the end of a finished task, the estimated end of a pending one
 const getEnd = ({ task, pending }: TaskItem) => {
   if (!pending) {
     return parseDateTime(task.finished)
@@ -85,7 +84,6 @@ const getEnd = ({ task, pending }: TaskItem) => {
 
   const estimatedEnd = getEstimatedEnd(task)
 
-  // A pending task with no progress yet has no estimated end (`Infinity` or `NaN`): it is sorted as the latest end
   return Number.isFinite(estimatedEnd) ? estimatedEnd : Number.MAX_VALUE
 }
 
@@ -121,7 +119,6 @@ const { HeadCells, BodyCells, sortItems } = useTaskColumns({
   defaultSort: { columnId: 'started', direction: 'desc' },
 })
 
-// Pending tasks stay above the finished ones, each group being sorted on its own
 const sortedPendingTasks = computed(() => sortItems(props.pendingTasks.map(task => ({ task, pending: true }))))
 
 const sortedFinishedTasks = computed(() =>

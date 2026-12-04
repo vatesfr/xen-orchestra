@@ -230,7 +230,6 @@ const sortedBrs = computed(() => sortItems(filteredBrs.value))
 
 const { pageRecords: paginatedBrs, paginationBindings } = usePagination('brs', sortedBrs)
 
-// A function declaration, so that the selection, needed by the columns, can use the page rows sorted by these columns
 function getPaginatedBrs(): FrontXoBackupRepository[] {
   return paginatedBrs.value
 }
