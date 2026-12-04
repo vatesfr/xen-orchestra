@@ -5,7 +5,7 @@
       <CreateClusterButton />
     </template>
   </UiHeadBar>
-  <TabList>
+  <TabList :label="KUBERNETES_NAME">
     <RouterLink v-slot="{ isExactActive, href }" :to="{ name: '/kubernetes/clusters' }" custom>
       <UiTabItem :active="isExactActive" :href tag="a">
         {{ t('clusters') }}

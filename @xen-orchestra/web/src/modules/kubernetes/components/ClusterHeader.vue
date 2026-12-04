@@ -16,7 +16,7 @@
       <ClusterHeaderActions :cluster />
     </template>
   </UiHeadBar>
-  <TabList>
+  <TabList :label="cluster.name">
     <RouterLink
       v-slot="{ isActive, href }"
       :to="{ name: '/kubernetes/cluster/[id]/dashboard', params: { id: cluster.id } }"
