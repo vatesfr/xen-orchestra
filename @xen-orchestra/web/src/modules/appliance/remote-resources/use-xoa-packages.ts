@@ -2,9 +2,11 @@ import type { AppliancePackage } from '@/modules/appliance/types/appliance-packa
 import type { XoaPackage } from '@/modules/appliance/types/xoa-package.type.ts'
 import { BASE_URL } from '@/shared/utils/fetch.util.ts'
 import { defineRemoteResource } from '@core/packages/remote-resource/define-remote-resource.ts'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 const XOA_PACKAGE_NAME = 'xen-orchestra'
+
+const UPDATES_CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000
 
 function toAppliancePackage(xoaPackage: XoaPackage): AppliancePackage {
   return {
@@ -21,7 +23,7 @@ function isPackageChanged(appliancePackage: AppliancePackage) {
 export const useXoaPackages = defineRemoteResource({
   url: `${BASE_URL}/plugins/xoa/packages`,
   cacheExpirationMs: false,
-  pollingIntervalMs: false,
+  pollingIntervalMs: UPDATES_CHECK_INTERVAL_MS,
   initialData: () => undefined as { packages: XoaPackage[] } | undefined,
   onDataReceived: async (data, receivedData) => {
     data.value = receivedData
@@ -54,12 +56,28 @@ export const useXoaPackages = defineRemoteResource({
     // is not registered cannot be told apart, the remote resource does not keep the status of a failed request
     const isRegistered = computed(() => !context.hasError.value)
 
+    // timestamp of the last successful check, done by this browser tab
+    const lastCheckedAt = ref<number>()
+
+    watch(context.isFetching, (isFetching, wasFetching) => {
+      if (isFetching || !wasFetching) {
+        return
+      }
+
+      if (context.hasError.value) {
+        return
+      }
+
+      lastCheckedAt.value = Date.now()
+    })
+
     return {
       packages,
       hasUpdates,
       currentVersion,
       nextVersion,
       isRegistered,
+      lastCheckedAt,
       isCheckingUpdates: context.isFetching,
       hasCheckUpdatesError: context.hasError,
       checkUpdates: context.forceReload,
