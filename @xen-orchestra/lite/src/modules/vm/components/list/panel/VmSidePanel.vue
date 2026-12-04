@@ -4,7 +4,8 @@
       <VmMainActions :vm />
     </template>
     <template v-if="vm" #default>
-      <VtsStateHero v-if="!isReady" format="panel" type="busy" size="medium" />
+      <VtsStateHero v-if="hasError" format="panel" type="error" size="medium">{{ t('error-no-data') }}</VtsStateHero>
+      <VtsStateHero v-else-if="!isReady" format="panel" type="busy" size="medium" />
       <template v-else>
         <VmInfoCard :vm />
         <VmNetworkCard :vm />
@@ -26,7 +27,8 @@ import { useVmGuestMetricsStore } from '@/stores/xen-api/vm-guest-metrics.store.
 import { useVmMetricsStore } from '@/stores/xen-api/vm-metrics.store.ts'
 import VtsSidePanel from '@core/components/panel/VtsSidePanel.vue'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
-import { logicAnd } from '@vueuse/math'
+import { logicAnd, logicOr } from '@vueuse/math'
+import { useI18n } from 'vue-i18n'
 
 defineProps<{
   vm?: XenApiVm
@@ -36,10 +38,14 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const { isReady: areVmMetricsReady } = useVmMetricsStore().subscribe()
-const { isReady: areGuestMetricsReady } = useVmGuestMetricsStore().subscribe()
-const { isReady: areVbdsReady } = useVbdStore().subscribe()
-const { isReady: areVdisReady } = useVdiStore().subscribe()
+const { t } = useI18n()
+
+const { isReady: areVmMetricsReady, hasError: hasVmMetricsError } = useVmMetricsStore().subscribe()
+const { isReady: areGuestMetricsReady, hasError: hasGuestMetricsError } = useVmGuestMetricsStore().subscribe()
+const { isReady: areVbdsReady, hasError: hasVbdError } = useVbdStore().subscribe()
+const { isReady: areVdisReady, hasError: hasVdiError } = useVdiStore().subscribe()
 
 const isReady = logicAnd(areVmMetricsReady, areGuestMetricsReady, areVbdsReady, areVdisReady)
+
+const hasError = logicOr(hasVmMetricsError, hasGuestMetricsError, hasVbdError, hasVdiError)
 </script>

@@ -66,7 +66,7 @@ const bulkActions = computed<TableBulkAction[]>(() => [
   {
     label: t('action:copy'),
     icon: 'action:duplicate',
-    onClick: () => copyVms(),
+    onClick: () => copyVms({ detached: true }),
     disabled: !canCopyVms.value,
     busy: isCopyingVms.value,
     hint: getHint(copyVmsErrorMessage.value),
@@ -74,7 +74,7 @@ const bulkActions = computed<TableBulkAction[]>(() => [
   {
     label: t('snapshot'),
     icon: 'action:snapshot',
-    onClick: () => snapshotVms(),
+    onClick: () => snapshotVms({ detached: true }),
     disabled: !canSnapshotVms.value,
     busy: isSnapshottingVms.value,
     hint: getHint(snapshotVmsErrorMessage.value),

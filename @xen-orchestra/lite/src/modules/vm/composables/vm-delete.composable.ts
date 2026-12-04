@@ -9,7 +9,7 @@ import { useRedirectAfterDelete } from '@core/composables/redirect-after-delete.
 import { useUnselectAfterDelete } from '@core/composables/unselect-after-delete.composable.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
-import { computed, type MaybeRefOrGetter } from 'vue'
+import { computed, type MaybeRefOrGetter, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type RouteLocationRaw, useRoute } from 'vue-router'
 
@@ -24,7 +24,11 @@ export function useVmDelete(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
 
   const deletableVms = computed(() => vms.value.filter(vm => !isVmDeletionBlocked(vm)))
 
-  const { run, isRunning: isDeletingVms, errorMessage } = useVmDeleteJob(deletableVms)
+  const { isRunning: isDeletingVms, errorMessage } = useVmDeleteJob(deletableVms)
+
+  const confirmedVms = shallowRef<XenApiVm[]>([])
+
+  const { run } = useVmDeleteJob(confirmedVms)
 
   const route = useRoute<'/vm/[uuid]'>()
 
@@ -32,11 +36,11 @@ export function useVmDelete(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
 
   const { pool } = usePoolStore().subscribe()
 
-  let vmsPageOfDeletedVm: RouteLocationRaw | undefined
+  let redirection: { vmUuid: XenApiVm['uuid']; to: RouteLocationRaw } | undefined
 
   const { redirectIfOnObjectPage } = useRedirectAfterDelete({
-    isOnObjectPage: () => vmsPageOfDeletedVm !== undefined,
-    redirectTo: () => vmsPageOfDeletedVm,
+    isOnObjectPage: () => redirection !== undefined && route.params.uuid === redirection.vmUuid,
+    redirectTo: () => redirection?.to,
   })
 
   function getVmsPage(vm: XenApiVm): RouteLocationRaw {
@@ -60,11 +64,12 @@ export function useVmDelete(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
   const canDeleteVms = computed(() => deleteVmsErrorMessage.value === undefined)
 
   function deleteSelectedVms() {
-    const vmUuids = deletableVms.value.map(vm => vm.uuid)
+    const vmUuids = confirmedVms.value.map(vm => vm.uuid)
 
-    const vmOfCurrentPage = deletableVms.value.find(vm => vm.uuid === route.params.uuid)
+    const vmOfCurrentPage = confirmedVms.value.find(vm => vm.uuid === route.params.uuid)
 
-    vmsPageOfDeletedVm = vmOfCurrentPage === undefined ? undefined : getVmsPage(vmOfCurrentPage)
+    redirection =
+      vmOfCurrentPage === undefined ? undefined : { vmUuid: vmOfCurrentPage.uuid, to: getVmsPage(vmOfCurrentPage) }
 
     run({
       detached: true,
@@ -89,7 +94,9 @@ export function useVmDelete(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
   })
 
   function deleteVms() {
-    const count = deletableVms.value.length
+    confirmedVms.value = deletableVms.value
+
+    const count = confirmedVms.value.length
 
     if (protectedVms.value.length > 0) {
       return openPartialDeletionDrawer({
@@ -100,7 +107,7 @@ export function useVmDelete(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
             t('only-n-of-total-vms-will-be-deleted', { n: count, total: vms.value.length }),
           ],
           info: t('protected-vms-delete-info', { n: protectedVms.value.length }),
-          actionableVms: deletableVms.value,
+          actionableVms: confirmedVms.value,
           blockedVms: protectedVms.value,
           actionableLabel: t('deletable-vms'),
           blockedLabel: t('protected-vms'),
@@ -113,7 +120,7 @@ export function useVmDelete(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
       return openDeleteModal({
         props: {
           accent: 'danger',
-          subject: deletableVms.value[0].name_label,
+          subject: confirmedVms.value[0].name_label,
           description: t('vm-delete-warning'),
           confirmLabel: t('action:delete-n-vms', { n: 1 }),
         },

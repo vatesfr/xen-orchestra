@@ -15,8 +15,9 @@ import {
 } from '@/modules/vm/utils/vm.util.ts'
 import { useVmGuestMetricsStore } from '@/stores/xen-api/vm-guest-metrics.store.ts'
 import type { LeafActionItem } from '@core/components/menu/VtsActionsMenu.vue'
+import type { VmActions } from '@core/types/object.type.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
-import { computed, type MaybeRefOrGetter } from 'vue'
+import { computed, type MaybeRefOrGetter, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 export type VmPowerStateActionItem = LeafActionItem & {
@@ -48,7 +49,19 @@ export function useVmPowerStateActions(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
     const getHint = (errorMessage: string | undefined) =>
       areGuestToolsMissing.value ? t('vm-tools-missing') : errorMessage
 
-    return { targetedVms, areGuestToolsMissing, getHint }
+    const confirmedVms = shallowRef<XenApiVm[]>([])
+
+    return { targetedVms, confirmedVms, areGuestToolsMissing, getHint }
+  }
+
+  function openConfirmation(
+    action: VmActions,
+    { targetedVms, confirmedVms }: ReturnType<typeof useTargetedVms>,
+    runOnConfirmedVms: () => void
+  ) {
+    confirmedVms.value = targetedVms.value
+
+    openVmActionModal(action, confirmedVms.value, runOnConfirmedVms)
   }
 
   const startableVms = useTargetedVms('start')
@@ -89,39 +102,40 @@ export function useVmPowerStateActions(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
   } = useVmResumeJob(resumableVms.targetedVms)
 
   const {
-    run: rebootVms,
     canRun: canRebootVms,
     isRunning: isRebootingVms,
     errorMessage: rebootVmsErrorMessage,
   } = useVmRebootJob(rebootableVms.targetedVms)
 
   const {
-    run: forceRebootVms,
     canRun: canForceRebootVms,
     isRunning: isForceRebootingVms,
     errorMessage: forceRebootVmsErrorMessage,
   } = useVmForceRebootJob(forceRebootableVms.targetedVms)
 
   const {
-    run: shutdownVms,
     canRun: canShutdownVms,
     isRunning: isShuttingDownVms,
     errorMessage: shutdownVmsErrorMessage,
   } = useVmShutdownJob(shutdownableVms.targetedVms)
 
   const {
-    run: forceShutdownVms,
     canRun: canForceShutdownVms,
     isRunning: isForceShuttingDownVms,
     errorMessage: forceShutdownVmsErrorMessage,
   } = useVmForceShutdownJob(forceShutdownableVms.targetedVms)
+
+  const { run: rebootConfirmedVms } = useVmRebootJob(rebootableVms.confirmedVms)
+  const { run: forceRebootConfirmedVms } = useVmForceRebootJob(forceRebootableVms.confirmedVms)
+  const { run: shutdownConfirmedVms } = useVmShutdownJob(shutdownableVms.confirmedVms)
+  const { run: forceShutdownConfirmedVms } = useVmForceShutdownJob(forceShutdownableVms.confirmedVms)
 
   const actions = computed(
     (): Record<VmPowerStateAction, VmPowerStateActionItem> => ({
       start: {
         label: t('action:start'),
         icon: 'fa:play',
-        onClick: () => startVms(),
+        onClick: () => startVms({ detached: true }),
         disabled: !canStartVms.value,
         busy: isStartingVms.value,
         hint: startVmsErrorMessage.value,
@@ -129,7 +143,7 @@ export function useVmPowerStateActions(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
       pause: {
         label: t('pause'),
         icon: 'fa:pause',
-        onClick: () => pauseVms(),
+        onClick: () => pauseVms({ detached: true }),
         disabled: !canPauseVms.value,
         busy: isPausingVms.value,
         hint: pauseVmsErrorMessage.value,
@@ -137,7 +151,7 @@ export function useVmPowerStateActions(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
       resume: {
         label: t('action:resume'),
         icon: 'fa:play',
-        onClick: () => resumeVms(),
+        onClick: () => resumeVms({ detached: true }),
         disabled: !canResumeVms.value,
         busy: isResumingVms.value,
         hint: resumeVmsErrorMessage.value,
@@ -145,7 +159,7 @@ export function useVmPowerStateActions(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
       suspend: {
         label: t('action:suspend'),
         icon: 'fa:moon',
-        onClick: () => suspendVms(),
+        onClick: () => suspendVms({ detached: true }),
         disabled: !canSuspendVms.value,
         busy: isSuspendingVms.value,
         hint: suspendableVms.getHint(suspendVmsErrorMessage.value),
@@ -154,8 +168,7 @@ export function useVmPowerStateActions(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
       reboot: {
         label: t('action:reboot'),
         icon: 'action:reboot',
-        onClick: () =>
-          openVmActionModal('reboot', rebootableVms.targetedVms.value, () => rebootVms({ detached: true })),
+        onClick: () => openConfirmation('reboot', rebootableVms, () => rebootConfirmedVms({ detached: true })),
         disabled: !canRebootVms.value,
         busy: isRebootingVms.value,
         hint: rebootableVms.getHint(rebootVmsErrorMessage.value),
@@ -165,9 +178,7 @@ export function useVmPowerStateActions(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
         label: t('action:force-reboot'),
         icon: 'action:force-reboot',
         onClick: () =>
-          openVmActionModal('force-reboot', forceRebootableVms.targetedVms.value, () =>
-            forceRebootVms({ detached: true })
-          ),
+          openConfirmation('force-reboot', forceRebootableVms, () => forceRebootConfirmedVms({ detached: true })),
         disabled: !canForceRebootVms.value,
         busy: isForceRebootingVms.value,
         hint: forceRebootVmsErrorMessage.value,
@@ -175,8 +186,7 @@ export function useVmPowerStateActions(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
       shutdown: {
         label: t('action:shutdown'),
         icon: 'action:shutdown',
-        onClick: () =>
-          openVmActionModal('shutdown', shutdownableVms.targetedVms.value, () => shutdownVms({ detached: true })),
+        onClick: () => openConfirmation('shutdown', shutdownableVms, () => shutdownConfirmedVms({ detached: true })),
         disabled: !canShutdownVms.value,
         busy: isShuttingDownVms.value,
         hint: shutdownableVms.getHint(shutdownVmsErrorMessage.value),
@@ -186,9 +196,7 @@ export function useVmPowerStateActions(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
         label: t('action:force-shutdown'),
         icon: 'action:force-shutdown',
         onClick: () =>
-          openVmActionModal('force-shutdown', forceShutdownableVms.targetedVms.value, () =>
-            forceShutdownVms({ detached: true })
-          ),
+          openConfirmation('force-shutdown', forceShutdownableVms, () => forceShutdownConfirmedVms({ detached: true })),
         disabled: !canForceShutdownVms.value,
         busy: isForceShuttingDownVms.value,
         hint: forceShutdownVmsErrorMessage.value,
