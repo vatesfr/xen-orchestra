@@ -1,5 +1,9 @@
 # ChangeLog
 
+## **next**
+
+- [VMs] The VMs tables work like in XO 6: side panel, per-VM actions menu, query builder search and bulk actions (PR [#10936](https://github.com/vatesfr/xen-orchestra/pull/10936))
+
 ## **0.28.1** (2026/12/04)
 
 - [VM/Network] Add possibility to delete a VIF (PR [#10726](https://github.com/vatesfr/xen-orchestra/pull/10726))
