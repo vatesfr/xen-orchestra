@@ -1,4 +1,5 @@
-import { createBackupJobFormDataSet, useBackupJobFormBase } from '@/modules/backup-job/form/use-backup-job-form-base.ts'
+import { useBackupJobFormBase } from '@/modules/backup-job/form/use-backup-job-form-base.ts'
+import { createBackupJobFormDataSet } from '@/modules/backup-job/utils/backup-job-form-default-data.util.ts'
 import { backupJobFormCollectionsMock, mockBackupJobFormCollections } from '@/test/mock-backup-job-form-collections.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { flushPromises } from '@vue/test-utils'
