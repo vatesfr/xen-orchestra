@@ -184,7 +184,7 @@ This action makes the XO server send a GET request to the given URL, so the hold
 | Resource            | Available actions                                                                                                         |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `backup-job`        | `read`                                                                                                                    |
-| `backup-archive`    | `read`, `healthcheck`                                                                                                                    |
+| `backup-archive`    | `read`, `health-check`                                                                                                                    |
 | `backup-log`        | `read`                                                                                                                    |
 | `backup-repository` | `benchmark`, `create`, `read`, `forget`, `update:enabled`, `update:name`, `update:options`, `update:proxy`, `update:url`, |
 |                     | `reclaim-space`,                                                                                                          |
