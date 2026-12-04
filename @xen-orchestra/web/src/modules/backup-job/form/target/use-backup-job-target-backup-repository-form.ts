@@ -211,6 +211,7 @@ export function useBackupJobTargetBackupRepositoryForm(
   const bindings = reactive({
     targetProxy: useSelect(targetProxySelectId, () => ({
       label: t('target-proxy'),
+      disabledReason: isEditing ? t('proxy-cannot-be-changed-after-creation') : undefined,
       info:
         formData.targetProxy !== undefined
           ? t('only-backup-repositories-using-this-proxy')

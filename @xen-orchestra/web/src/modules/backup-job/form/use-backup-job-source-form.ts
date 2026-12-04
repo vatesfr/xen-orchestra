@@ -269,12 +269,19 @@ export function useBackupJobSourceForm(
       label: t('data-source'),
       options: dataSourceOptions.value,
       disabled: isEditing,
+      disabledReason: isEditing ? t('data-source-cannot-be-changed-after-creation') : undefined,
     })),
-    mode: useField('mode', () => ({ label: t('backup-mode'), options: modeOptions.value, disabled: isEditing })),
+    mode: useField('mode', () => ({
+      label: t('backup-mode'),
+      options: modeOptions.value,
+      disabled: isEditing,
+      disabledReason: isEditing ? t('backup-mode-cannot-be-changed-after-creation') : undefined,
+    })),
     saveXoConfig: useField('saveXoConfig', () => ({ label: t('save-xo-config') })),
     savePoolsMetadata: useField('savePoolsMetadata', () => ({ label: t('save-pools-metadata') })),
     proxy: useSelect(proxySelectId, () => ({
       label: t('source-proxy'),
+      disabledReason: isEditing ? t('proxy-cannot-be-changed-after-creation') : undefined,
       info:
         formData.proxy !== undefined
           ? t('only-backup-repositories-using-this-proxy')
