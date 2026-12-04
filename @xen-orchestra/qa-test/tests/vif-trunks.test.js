@@ -155,7 +155,7 @@ describe('VIF VLAN filtering (trunks)', () => {
 
     await assert.rejects(
       dispatchClient.xoClient.call('vif.set', { id, network: vlanNetworkId }),
-      /remove the VLANs .* before moving it to a network with a VLAN/
+      /is restricted to some VLANs, which a network with a VLAN refuses/
     )
     await assertTrunks(id, [10])
   })
