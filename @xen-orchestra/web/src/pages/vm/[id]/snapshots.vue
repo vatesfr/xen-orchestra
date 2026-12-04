@@ -26,6 +26,7 @@ import {
   type FrontXoVmSnapshot,
   useXoVmSnapshotCollection,
 } from '@/modules/snapshot/components/remote-resources/use-xo-vm-snapshot-collection.ts'
+import { getLatestVmSnapshot } from '@/modules/snapshot/utils/xo-vm-snapshot.util.ts'
 import VmSnapshotCard from '@/modules/vm/components/snapshot/cards/VmSnapshotCard.vue'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import VtsColumn from '@core/components/column/VtsColumn.vue'
@@ -52,15 +53,7 @@ const selectedSnapshot = useRouteQuery<FrontXoVmSnapshot | undefined>('id', {
   toQuery: snapshot => snapshot?.id ?? '',
 })
 
-const lastSnapshot = computed(() => {
-  if (snapshots.value.length === 0) {
-    return undefined
-  }
-
-  return snapshots.value.reduce((latest, current) => {
-    return current.snapshot_time > latest.snapshot_time ? current : latest
-  })
-})
+const lastSnapshot = computed(() => getLatestVmSnapshot(snapshots.value))
 
 const lastRevertSnapshot = computed(() => {
   if (snapshots.value.length === 0 || !vm.parent) {
