@@ -1,19 +1,20 @@
 <template>
-  <MenuItem
+  <VtsActionButton
+    variant="tertiary"
+    accent="brand"
     icon="action:edit"
-    accent="neutral"
     :disabled="!canEditCluster"
     :busy="isEditingCluster"
     @click="editCluster()"
   >
     {{ t('action:edit-and-scale') }}
-  </MenuItem>
+  </VtsActionButton>
 </template>
 
 <script lang="ts" setup>
 import { useKubernetesClusterEdit } from '@/modules/kubernetes/composables/use-kubernetes-cluster-edit.composable.ts'
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
-import MenuItem from '@core/components/menu/MenuItem.vue'
+import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 import { useI18n } from 'vue-i18n'
 
 const { cluster } = defineProps<{
