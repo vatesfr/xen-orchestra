@@ -7,7 +7,7 @@
     <VmPowerStateActionButton v-if="isInline.reboot" :action="powerStateActions.reboot" />
     <VmPowerStateActionButton v-if="isInline['force-reboot']" :action="powerStateActions['force-reboot']" />
     <VmActionMigrateItem v-if="isInline.migrate" :vm />
-    <VmActionSnapshotItem v-if="isInline.snapshot" :vm-refs />
+    <VmActionSnapshotItem v-if="isInline.snapshot" :vm />
     <VtsActionsMenu :label="t('more-actions')" size="medium" no-section-title>
       <VmMoreActions :vm layout="sections" :exclude="isInline" />
     </VtsActionsMenu>
@@ -33,8 +33,6 @@ const { vm } = defineProps<{
 }>()
 
 const { t } = useI18n()
-
-const vmRefs = computed(() => [vm.$ref])
 
 const { getByOpaqueRef: getGuestMetrics } = useVmGuestMetricsStore().subscribe()
 

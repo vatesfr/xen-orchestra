@@ -21,12 +21,12 @@ export const useVmStartOnJob = defineJob('vm.start-on', [vmsArg, hostArg], () =>
         throw new JobError(t('job:vm-start-on:missing-vm'))
       }
 
-      if (!host) {
-        throw new JobError(t('job:vm-start-on:missing-host'))
-      }
-
       if (isRunning || vms.some(vm => isVmOperationPending(vm, VM_OPERATION.START_ON))) {
         throw new JobRunningError(t('job:vm-start-on:in-progress'))
+      }
+
+      if (!host) {
+        throw new JobError(t('job:vm-start-on:missing-host'))
       }
 
       if (!vms.every(vm => vm.power_state === VM_POWER_STATE.HALTED)) {

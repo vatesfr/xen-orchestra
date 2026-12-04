@@ -25,9 +25,19 @@ export function useVmMigrate(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
 
   const destinationHost = ref<XenApiHost>()
 
-  const { run, canRun: canMigrateVms, isRunning } = useVmMigrateJob(migratableVms, destinationHost)
+  const { run, canRun: canMigrateVms, isRunning, errorMessage } = useVmMigrateJob(migratableVms, destinationHost)
 
   const { getVmMigrationBlockerMessage } = useVmMigrationBlockerMessage()
+
+  const migrateVmsErrorMessage = computed(() => {
+    if (vms.value.length === 0 || migratableVms.value.length > 0) {
+      return errorMessage.value
+    }
+
+    const blockerMessages = new Set(vms.value.map(vm => getVmMigrationBlockerMessage(vm)))
+
+    return blockerMessages.size === 1 ? [...blockerMessages][0] : t('no-selected-vm-can-be-migrated')
+  })
 
   const isMigratingVms = computed(
     () => isRunning.value || vms.value.some(vm => isVmOperationPending(vm, MIGRATION_OPERATIONS))
@@ -94,5 +104,6 @@ export function useVmMigrate(rawVms: MaybeRefOrGetter<XenApiVm[]>) {
     migrateVms,
     canMigrateVms,
     isMigratingVms,
+    migrateVmsErrorMessage,
   }
 }

@@ -17,7 +17,7 @@
       <VtsKeyValueRow :label="t('uuid')" :value="vm.uuid" copy />
       <VtsKeyValueRow :label="t('host')">
         <template #value>
-          <HostLink v-if="host" :host :to="`/host/${host.uuid}`" size="medium" />
+          <HostLink v-if="host" :host size="medium" />
           <span v-else>
             {{ t('none') }}
           </span>
@@ -31,7 +31,7 @@
       <VtsKeyValueRow :label="t('guest-tools')" :value="guestTools" />
     </VtsKeyValueList>
     <VtsKeyValueList>
-      <VtsKeyValueRow :label="t('vcpus')" :value="String(vm.VCPUs_at_startup)" />
+      <VtsKeyValueRow :label="t('vcpus')" :value="String(vcpus)" />
       <VtsKeyValueRow :label="t('ram')" :value="`${ram.value} ${ram.prefix}`" />
       <VtsKeyValueRow :label="t('tags')">
         <template #value>
@@ -49,8 +49,9 @@ import type { XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
 import HostLink from '@/modules/host/components/HostLink.vue'
 import { useVmMetricsInfo } from '@/modules/vm/composables/vm-metrics-info.composable.ts'
 import { useVmUtils } from '@/modules/vm/composables/vm-utils.composable.ts'
-import { getVmDomainType, getVmIpAddresses } from '@/modules/vm/utils/vm.util.ts'
+import { getVmDomainType, getVmIpAddresses, getVmVcpus } from '@/modules/vm/utils/vm.util.ts'
 import { useVmGuestMetricsStore } from '@/stores/xen-api/vm-guest-metrics.store.ts'
+import { useVmMetricsStore } from '@/stores/xen-api/vm-metrics.store.ts'
 import { useVmStore } from '@/stores/xen-api/vm.store.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsKeyValueList from '@core/components/key-value-list/VtsKeyValueList.vue'
@@ -70,8 +71,11 @@ const { t } = useI18n()
 
 const { isReady, getVmHost } = useVmStore().subscribe()
 const { getByOpaqueRef: getGuestMetricsByOpaqueRef } = useVmGuestMetricsStore().subscribe()
+const { getByOpaqueRef: getVmMetrics } = useVmMetricsStore().subscribe()
 
 const guestMetrics = computed(() => getGuestMetricsByOpaqueRef(vm.guest_metrics))
+
+const vcpus = computed(() => getVmVcpus(vm, getVmMetrics(vm.metrics), guestMetrics.value))
 
 const host = computed(() => getVmHost(vm))
 
@@ -79,7 +83,7 @@ const { powerState } = useVmUtils(() => vm)
 
 const { osName, guestTools, relativeStartTime, installDateFormatted } = useVmMetricsInfo(() => vm)
 
-const ram = computed(() => formatSizeRaw(vm.memory_dynamic_max, 0))
+const ram = computed(() => formatSizeRaw(vm.memory_dynamic_max, 1))
 
 const domainType = computed(() => getVmDomainType(vm))
 

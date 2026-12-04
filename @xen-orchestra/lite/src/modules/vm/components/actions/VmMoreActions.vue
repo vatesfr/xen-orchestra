@@ -8,9 +8,9 @@
     <VmActionPowerStateItems :vm />
   </VtsChangeStateMenuItem>
   <VmActionMigrateItem v-if="!exclude.migrate" :vm />
-  <VmActionSnapshotItem v-if="!exclude.snapshot" :vm-refs />
-  <VmActionCopyItem :selected-refs="vmRefs" is-single-action />
-  <VmActionExportItem :vm-refs is-single-action />
+  <VmActionSnapshotItem v-if="!exclude.snapshot" :vm />
+  <VmActionCopyItem :vm />
+  <VmActionExportItem :vm />
   <MenuSeparator v-if="layout !== 'sections'" />
   <VmActionDeleteItem :vm />
 </template>
@@ -27,20 +27,13 @@ import type { VmQuickAction } from '@/modules/vm/utils/vm.util.ts'
 import MenuSeparator from '@core/components/menu/MenuSeparator.vue'
 import VtsChangeStateMenuItem from '@core/components/menu/VtsChangeStateMenuItem.vue'
 import VtsMenuTitle from '@core/components/menu/VtsMenuTitle.vue'
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const {
-  vm,
-  layout = 'actions-only',
-  exclude = {},
-} = defineProps<{
+const { layout = 'actions-only', exclude = {} } = defineProps<{
   vm: XenApiVm
   layout?: 'actions-only' | 'change-state-submenu' | 'sections'
   exclude?: Partial<Record<VmQuickAction, boolean>>
 }>()
 
 const { t } = useI18n()
-
-const vmRefs = computed(() => [vm.$ref])
 </script>

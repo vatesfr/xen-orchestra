@@ -1564,7 +1564,6 @@
   "select-type-first": "Sélectionnez d'abord un @.lower:type",
   "select-vm-first": "Sélectionnez d'abord une @:vm",
   "selected-vms": "VMs sélectionnées",
-  "selected-vms-in-execution": "Certaines VMs sélectionnées sont en cours d'exécution",
   "selected-vms-n": "VMs sélectionnées ({n})",
   "selector": "Sélecteur",
   "self-signed-certificates": "Certificats auto-signés",

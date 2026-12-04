@@ -22,7 +22,7 @@ const { t } = useI18n()
 
 const { actions: powerStateActions } = useVmPowerStateActions(() => vms)
 
-const { migrateVms, canMigrateVms, isMigratingVms } = useVmMigrate(() => vms)
+const { migrateVms, canMigrateVms, isMigratingVms, migrateVmsErrorMessage } = useVmMigrate(() => vms)
 
 const {
   run: copyVms,
@@ -61,7 +61,7 @@ const bulkActions = computed<TableBulkAction[]>(() => [
     onClick: () => migrateVms(),
     disabled: !canMigrateVms.value,
     busy: isMigratingVms.value,
-    hint: getHint(canMigrateVms.value ? undefined : t('no-selected-vm-can-be-migrated')),
+    hint: getHint(migrateVmsErrorMessage.value),
   },
   {
     label: t('action:copy'),
