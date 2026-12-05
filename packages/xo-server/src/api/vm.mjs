@@ -1586,9 +1586,18 @@ importMultipleFromEsxi.resolve = {
 export const attachDisk = defer(async function ($defer, { vm, vdi, position, mode, bootable }) {
   const { resourceSet } = vm
   if (resourceSet != null) {
-    await this.checkResourceSetConstraints(resourceSet, this.apiContext.user.id, [vdi.$SR])
-    await this.allocateLimitsInResourceSet({ disk: vdi.size }, resourceSet)
-    $defer.onFailure(() => this.releaseLimitsInResourceSet({ disk: vdi.size }, resourceSet))
+    try {
+      await this.checkResourceSetConstraints(resourceSet, this.apiContext.user.id, [vdi.$SR])
+      await this.allocateLimitsInResourceSet({ disk: vdi.size }, resourceSet)
+      $defer.onFailure(() => this.releaseLimitsInResourceSet({ disk: vdi.size }, resourceSet))
+    } catch (error) {
+      if (!noSuchObject.is(error, { id: resourceSet })) {
+        throw error
+      }
+
+      // the resource set does not exist, falls back to the normal permission
+      // check (administrate on the VM and the VDI, done by attachDisk.resolve)
+    }
   }
 
   await this.getXapi(vm).VBD_create({
