@@ -1815,6 +1815,7 @@ createCloudInitConfigDrive.params = {
   vm: { type: 'string' },
   sr: { type: 'string' },
   config: { type: 'string' },
+  coreos: { type: 'boolean', optional: true },
   networkConfig: { type: 'string', optional: true },
 }
 
