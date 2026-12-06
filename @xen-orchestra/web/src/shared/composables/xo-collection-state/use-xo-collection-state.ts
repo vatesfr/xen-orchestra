@@ -3,7 +3,7 @@ import type { BaseName, CollectionState, NameConfig } from '@/shared/composables
 import type { ResourceContext } from '@core/packages/remote-resource/types.ts'
 import type { XoRecord } from '@vates/types'
 import { reactify } from '@vueuse/shared'
-import { type Ref } from 'vue'
+import { computed, type Ref } from 'vue'
 
 export function useXoCollectionState<TRecord extends Partial<XoRecord>, const TBaseName extends string>(
   collection: Ref<TRecord[]>,
@@ -66,17 +66,30 @@ export function useXoCollectionState<TRecord extends XoRecord, TNameConfig exten
     baseName: TNameConfig
   }
 ) {
+  // Index rebuilt only when the collection changes, so lookups are O(1) instead of scanning the whole collection.
+  const indexById = computed(() => new Map(collection.value.map((record, index) => [record.id, index] as const)))
+
   function getById(id: TRecord['id'] | undefined) {
     if (id === undefined) {
       return undefined
     }
 
-    return collection.value.find(record => record.id === id)
+    const index = indexById.value.get(id)
+
+    return index === undefined ? undefined : collection.value[index]
   }
 
   function getByIds(ids: TRecord['id'][]) {
-    const idSet = new Set(ids)
-    return collection.value.filter(record => idSet.has(record.id))
+    // Deduplicated ids -> indexes in the collection, sorted so the records keep the collection order.
+    const indexes = new Set<number>()
+    for (const id of ids) {
+      const index = indexById.value.get(id)
+      if (index !== undefined) {
+        indexes.add(index)
+      }
+    }
+
+    return [...indexes].sort((a, b) => a - b).map(index => collection.value[index]!)
   }
 
   function hasById(id: TRecord['id'] | undefined) {
@@ -84,7 +97,7 @@ export function useXoCollectionState<TRecord extends XoRecord, TNameConfig exten
       return false
     }
 
-    return collection.value.some(record => record.id === id)
+    return indexById.value.has(id)
   }
 
   const names = toNameConfig(config.baseName)
