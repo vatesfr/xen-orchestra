@@ -64,6 +64,7 @@ const main = Disposable.wrap(async function* main(args) {
           // there is nothing more that can be done
           if (error.code === 'ENAMETOOLONG') {
             await handler.unlink(previousTaskFile)
+            return
           }
 
           // the task has been removed since the queue was listed, nothing to do
