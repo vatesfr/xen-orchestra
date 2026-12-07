@@ -97,7 +97,7 @@ describe('VtsSizeInput', () => {
     { label: 'a new size', modelValue: 2 * TIB, expected: { value: '2', units: [t('bytes:ti')] } },
     { label: 'no size', modelValue: undefined, expected: { value: '', units: [t('bytes:gi')] } },
   ])('shows $label set by the parent', async ({ modelValue, expected }) => {
-    const wrapper = mountSizeInput({ modelValue: 1.5 * GIB })
+    const wrapper = mountSizeInput({ modelValue: 512 * MIB })
 
     await wrapper.setProps({ modelValue })
 
