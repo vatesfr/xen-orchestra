@@ -44,6 +44,7 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { useI18n } from 'vue-i18n'
 
@@ -72,7 +73,21 @@ const { items: filteredClusters, searchBindings } = useQueryBuilderFilter('kuber
 const schema = useQueryBuilderSchema<XoKubernetesCluster>({
   '': useStringSchema(t('any-property')),
   name: useStringSchema(t('name')),
-  phase: useStringSchema(t('status')),
+  is_available: useBooleanSchema(t('status'), {
+    true: t('available'),
+    false: t('not-available'),
+  }),
+  phase: useStringSchema(t('phase'), {
+    Pending: t('pending'),
+    Provisioning: t('provisioning'),
+    Provisioned: t('provisioned'),
+    Running: t('running'),
+    Updating: t('updating'),
+    Deleting: t('deleting'),
+    Deleted: t('deleted'),
+    Failed: t('failed'),
+    Unknown: t('unknown'),
+  }),
 })
 
 const state = useTableState({
