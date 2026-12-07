@@ -67,29 +67,31 @@ export function useXoCollectionState<TRecord extends XoRecord, TNameConfig exten
   }
 ) {
   // Index rebuilt only when the collection changes, so lookups are O(1) instead of scanning the whole collection.
-  const indexById = computed(() => new Map(collection.value.map((record, index) => [record.id, index] as const)))
+  const recordsById = computed(
+    () => new Map(collection.value.map((record, position) => [record.id, { record, position }] as const))
+  )
 
   function getById(id: TRecord['id'] | undefined) {
     if (id === undefined) {
       return undefined
     }
 
-    const index = indexById.value.get(id)
-
-    return index === undefined ? undefined : collection.value[index]
+    return recordsById.value.get(id)?.record
   }
 
   function getByIds(ids: TRecord['id'][]) {
-    // Deduplicated ids -> indexes in the collection, sorted so the records keep the collection order.
-    const indexes = new Set<number>()
+    // Deduplicated entries, sorted by position so the records keep the collection order.
+    const entries = new Set<{ record: TRecord; position: number }>()
+
     for (const id of ids) {
-      const index = indexById.value.get(id)
-      if (index !== undefined) {
-        indexes.add(index)
+      const entry = recordsById.value.get(id)
+
+      if (entry !== undefined) {
+        entries.add(entry)
       }
     }
 
-    return [...indexes].sort((a, b) => a - b).map(index => collection.value[index]!)
+    return [...entries].sort((first, second) => first.position - second.position).map(entry => entry.record)
   }
 
   function hasById(id: TRecord['id'] | undefined) {
@@ -97,7 +99,7 @@ export function useXoCollectionState<TRecord extends XoRecord, TNameConfig exten
       return false
     }
 
-    return indexById.value.has(id)
+    return recordsById.value.has(id)
   }
 
   const names = toNameConfig(config.baseName)

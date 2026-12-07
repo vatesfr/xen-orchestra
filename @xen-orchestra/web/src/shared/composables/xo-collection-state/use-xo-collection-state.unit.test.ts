@@ -64,6 +64,15 @@ describe('useXoCollectionState', () => {
     expect(state.hasVmById('d')).toBe(true)
   })
 
+  it('returns the right records while an in-place removal has not been notified yet', () => {
+    const { state } = setup(data)
+    const collection = state.vms.value
+    state.getVmById('a')
+    collection.splice(0, 1)
+    expect(state.getVmById('b').name).toBe('B')
+    expect(state.getVmsByIds(['c', 'b']).map((r: Rec) => r.name)).toEqual(['B', 'C'])
+  })
+
   it('does not scan the whole collection on every lookup', () => {
     const { state, idAccesses } = setup(data)
     state.getVmById('a')
