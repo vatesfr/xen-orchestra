@@ -20,9 +20,9 @@ export function useKubernetesClusterEdit(rawCluster: MaybeRefOrGetter<XoKubernet
   } = useXoKubernetesClusterEditJob(cluster, payload)
 
   const { open } = useOverlay({
-    component: () => import('@/modules/kubernetes/components/drawer/CreateClusterDrawer.vue'),
+    component: () => import('@/modules/kubernetes/components/drawer/EditClusterDrawer.vue'),
     events: {
-      onEdit: async (editPayload: KubernetesClusterEditPayload) => {
+      onConfirm: async (editPayload: KubernetesClusterEditPayload) => {
         payload.value = editPayload
 
         try {

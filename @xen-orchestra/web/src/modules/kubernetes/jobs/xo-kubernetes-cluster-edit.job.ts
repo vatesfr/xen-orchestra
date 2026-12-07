@@ -24,26 +24,9 @@ export const useXoKubernetesClusterEditJob = defineJob(
 
     return {
       async run(cluster: XoKubernetesCluster, payload: KubernetesClusterEditPayload): Promise<void> {
-        const updates = getClusterUpdates(cluster, payload)
-
-        const results = await Promise.allSettled(updates.map(({ endpoint, body }) => fetchPut(endpoint, body)))
-
-        const errors = results.flatMap((result, index) => {
-          if (result.status === 'fulfilled') {
-            return []
-          }
-
-          console.error(`Failed to update ${updates[index]?.endpoint} of cluster ${cluster.name}:`, result.reason)
-
-          return [result.reason]
-        })
-
-        if (errors.length === 1) {
-          throw errors[0]
-        }
-
-        if (errors.length > 1) {
-          throw new AggregateError(errors, `Failed to edit cluster ${cluster.name}`)
+        // One at a time: each replicas update locks the cluster, so updates sent together answer 409 Conflict
+        for (const { endpoint, body } of getClusterUpdates(cluster, payload)) {
+          await fetchPut(endpoint, body)
         }
       },
 

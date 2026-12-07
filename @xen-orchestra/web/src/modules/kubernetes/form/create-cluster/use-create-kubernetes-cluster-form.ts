@@ -14,6 +14,8 @@ import { useI18n } from 'vue-i18n'
 
 export const DESCRIPTION_MAX_LENGTH = 4000
 
+export type KubernetesClusterForm = ReturnType<typeof useCreateKubernetesClusterForm>
+
 /**
  * When a cluster is provided, the form is in edit mode: it is prefilled with the cluster data
  * and only the description and replicas fields are editable and validated
@@ -79,51 +81,6 @@ export function useCreateKubernetesClusterForm(cluster?: XoKubernetesCluster) {
     },
   })
 
-  const nameInputBindings = useField('name', () => ({
-    label: t('cluster-name'),
-    required: true,
-    disabled: isEditMode,
-  }))
-
-  const descriptionInputBindings = useField('description', () => ({
-    label: t('description'),
-    maxCharacters: DESCRIPTION_MAX_LENGTH,
-  }))
-
-  const tagsInputBindings = useField('tagsRaw', () => ({
-    label: t('tags'),
-    info: t('tags-syntax-hint'),
-    rightIcon: 'fa:tags' as const,
-  }))
-
-  const controlPlaneReplicasInputBindings = useField('control_plane_replicas', () => ({
-    label: t('control-plane-replicas'),
-    required: true,
-    suffix: t('replicas'),
-    info: t('one-by-default'),
-    min: 1,
-  }))
-
-  const workerReplicasInputBindings = useField('worker_replicas', () => ({
-    label: t('worker-replicas'),
-    required: true,
-    suffix: t('replicas'),
-    info: t('one-by-default'),
-    min: 1,
-  }))
-
-  const controlPlaneIPInputBindings = useField('control_plane_ip', () => ({
-    label: t('control-plane-ip'),
-    required: true,
-    disabled: isEditMode,
-  }))
-
-  const vmNamePrefixInputBindings = useField('vm_name_prefix', () => ({
-    label: t('vm-name-prefix'),
-    required: true,
-    disabled: isEditMode,
-  }))
-
   const { id: versionSelectId } = useFormSelect('kubernetes_version', versionOptions, {
     required: !isEditMode,
     disabled: isEditMode,
@@ -132,13 +89,53 @@ export function useCreateKubernetesClusterForm(cluster?: XoKubernetesCluster) {
     option: { id: 'value', label: 'label', value: 'value' },
   })
 
-  const versionSelectBindings = useSelect(versionSelectId, () => ({
-    label: t('version'),
-    info:
-      defaultVersionOption.value === undefined
-        ? undefined
-        : t('value-by-default', { value: defaultVersionOption.value.label }),
-  }))
+  const bindings = reactive({
+    name: useField('name', () => ({
+      label: t('cluster-name'),
+      required: true,
+      disabled: isEditMode,
+    })),
+    description: useField('description', () => ({
+      label: t('description'),
+      maxCharacters: DESCRIPTION_MAX_LENGTH,
+    })),
+    tags: useField('tagsRaw', () => ({
+      label: t('tags'),
+      info: t('tags-syntax-hint'),
+      rightIcon: 'fa:tags' as const,
+    })),
+    controlPlaneReplicas: useField('control_plane_replicas', () => ({
+      label: t('control-plane-replicas'),
+      required: true,
+      suffix: t('replicas'),
+      info: t('one-by-default'),
+      min: 1,
+    })),
+    workerReplicas: useField('worker_replicas', () => ({
+      label: t('worker-replicas'),
+      required: true,
+      suffix: t('replicas'),
+      info: t('one-by-default'),
+      min: 1,
+    })),
+    controlPlaneIp: useField('control_plane_ip', () => ({
+      label: t('control-plane-ip'),
+      required: true,
+      disabled: isEditMode,
+    })),
+    vmNamePrefix: useField('vm_name_prefix', () => ({
+      label: t('vm-name-prefix'),
+      required: true,
+      disabled: isEditMode,
+    })),
+    version: useSelect(versionSelectId, () => ({
+      label: t('version'),
+      info:
+        defaultVersionOption.value === undefined
+          ? undefined
+          : t('value-by-default', { value: defaultVersionOption.value.label }),
+    })),
+  })
 
   async function validateAndBuild<TPayload>(
     build: (form: CreateKubernetesClusterFormData) => TPayload
@@ -166,14 +163,7 @@ export function useCreateKubernetesClusterForm(cluster?: XoKubernetesCluster) {
   }
 
   return {
-    nameInputBindings,
-    descriptionInputBindings,
-    tagsInputBindings,
-    controlPlaneReplicasInputBindings,
-    workerReplicasInputBindings,
-    controlPlaneIPInputBindings,
-    vmNamePrefixInputBindings,
-    versionSelectBindings,
+    bindings,
     validateAndBuildPayload,
     validateAndBuildEditPayload,
   }
