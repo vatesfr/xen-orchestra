@@ -41,7 +41,6 @@ import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/
 import { getBackupJobHealthCheckStatus, isBackupJobEnabled } from '@/modules/backup-job/utils/xo-backup-job.util.ts'
 import { useXoBackupLogCollection } from '@/modules/backup-log/remote-resources/use-xo-backup-log-collection.ts'
 import { useXoScheduleCollection } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
-import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
@@ -72,8 +71,6 @@ defineSlots<{
 
 const { t } = useI18n()
 
-const { buildXo5Route } = useXoRoutes()
-
 const { areBackupLogsReady } = useXoBackupLogCollection()
 
 const { schedulesByJobId } = useXoScheduleCollection()
@@ -100,8 +97,6 @@ const state = useTableState({
         ? { type: 'no-result' }
         : false,
 })
-
-const jobOverviewHref = computed(() => buildXo5Route('/backup/overview'))
 
 const { getBackupJobTypeLabels } = useXoBackupJobTypeLabels()
 
@@ -161,7 +156,7 @@ const { HeadCells, BodyCells } = useBackupJobColumns({
       backupJob: r =>
         r({
           label: backupJob.name ?? t('untitled'),
-          href: jobOverviewHref.value,
+          to: { name: '/admin/backup-job/[id]/logs', params: { id: backupJob.id } },
           icon: 'object:backup-job',
           rightIcon: hasMultipleSchedules.value
             ? { icon: 'status:warning-circle', tooltip: t('multiple-schedules-split-in-xo5') }

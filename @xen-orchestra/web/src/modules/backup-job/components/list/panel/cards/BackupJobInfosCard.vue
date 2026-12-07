@@ -4,7 +4,7 @@
       :id="backupJob.id"
       size="medium"
       :label="backupJob.name ?? t('untitled')"
-      :href="jobOverviewHref"
+      :to="{ name: '/admin/backup-job/[id]/logs', params: { id: backupJob.id } }"
       icon="object:backup-job"
     />
     <VtsCardRowList>
@@ -73,7 +73,6 @@ import {
 import type { FrontXoSchedule } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import { useXoSrUtils } from '@/modules/storage-repository/composables/xo-sr-utils.composable.ts'
 import { useXoSrCollection } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
-import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
 import VtsCardRowList from '@core/components/card/VtsCardRowList.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
@@ -91,13 +90,9 @@ const { backupJob, schedules } = defineProps<{
 
 const { t } = useI18n()
 
-const { buildXo5Route } = useXoRoutes()
-
 const { getSrById } = useXoSrCollection()
 
 const { getSrStatusIcon } = useXoSrUtils()
-
-const jobOverviewHref = computed(() => buildXo5Route('/backup/overview'))
 
 const { getBackupJobTypeLabels } = useXoBackupJobTypeLabels()
 
