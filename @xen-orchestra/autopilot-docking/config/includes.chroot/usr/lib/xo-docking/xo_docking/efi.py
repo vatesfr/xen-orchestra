@@ -3,7 +3,8 @@
 The VM's NVRAM is new on XCP-ng, so the boot entries created on VMware are
 gone. Instead of writing NVRAM, make sure the removable-media path
 \\EFI\\BOOT\\BOOTX64.EFI exists on the ESP: the firmware always tries it, and
-shim's fallback (RHEL, Ubuntu...) recreates proper entries on first boot.
+shim's fallback (fbx64.efi, copied when the vendor directory has it)
+recreates proper entries on first boot.
 This is what `grub-install --force-extra-removable` does.
 """
 
@@ -64,6 +65,11 @@ def fallback_copies(efi_dir: Path, kind: str, os_ids: list[str]) -> dict[Path, s
         mok = find_ci(vendor, "mmx64.efi")
         if mok:
             copies[mok] = "mmx64.efi"
+        # shim started from EFI/BOOT runs fbx64.efi when it is next to it: it creates the NVRAM entry
+        # listed in the vendor's BOOTX64.CSV, so the firmware then boots the loader the updates refresh
+        fallback = find_ci(vendor, "fbx64.efi")
+        if fallback and find_ci(vendor, "BOOTX64.CSV"):
+            copies[fallback] = "fbx64.efi"
     else:
         copies[grub] = "BOOTX64.EFI"
     config = find_ci(vendor, "grub.cfg")
