@@ -63,9 +63,11 @@ export default class RestApi {
     this.#mountExternalRoute = mountExternalRoute
 
     app.hooks.on('core started', () => {
-      for (const { type, collection, start } of collections) {
+      for (const { type, collection, start, stop } of collections) {
         app.hooks.emit('registerCollection', { collection, type })
         start?.()
+
+        if (stop !== undefined) app.hooks.on('stop', stop)
       }
     })
   }

@@ -37,6 +37,7 @@ export type CollectionRegistration = {
   type: XoListenerType
   collection: XoCollection
   start?: () => void
+  stop?: () => void
 }
 
 export type ListenerType = XoListenerType | 'ping'
