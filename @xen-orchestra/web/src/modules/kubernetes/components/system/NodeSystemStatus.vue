@@ -14,7 +14,7 @@
           <KubernetesStatus :status="schedulingStatus" />
         </template>
       </VtsTabularKeyValueRow>
-      <VtsTabularKeyValueRow :label="t('paused')">
+      <VtsTabularKeyValueRow :label="t('status:paused')">
         <template #value>
           <KubernetesPausedStatus :paused="node.is_reconciliation_paused" />
         </template>

@@ -110,14 +110,14 @@ export function useCreateKubernetesClusterForm(cluster?: XoKubernetesCluster) {
       label: t('control-plane-replicas'),
       required: true,
       suffix: t('replicas'),
-      info: t('one-by-default'),
+      info: t('value-by-default', { value: 1 }),
       min: 1,
     })),
     workerReplicas: useField('worker_replicas', () => ({
       label: t('worker-replicas'),
       required: true,
       suffix: t('replicas'),
-      info: t('one-by-default'),
+      info: t('value-by-default', { value: 1 }),
       min: 1,
     })),
     controlPlaneIp: useField('control_plane_ip', () => ({

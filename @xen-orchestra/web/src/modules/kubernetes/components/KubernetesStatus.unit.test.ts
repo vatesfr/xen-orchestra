@@ -16,7 +16,7 @@ it('maps paused to the paused label with a warning accent', () => {
   const wrapper = mountKubernetesStatus('paused')
   const info = wrapper.getComponent(UiInfo)
 
-  expect(info.text()).toBe(t('paused'))
+  expect(info.text()).toBe(t('status:paused'))
   expect(info.props('accent')).toBe('warning')
 })
 
