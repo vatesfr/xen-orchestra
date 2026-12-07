@@ -1,5 +1,6 @@
 import {
   getMissingPrivileges,
+  XAPI_TYPE_BY_ACL_RESOURCE,
   type AnyPrivilegeOnParam,
   type AnyPrivilege,
   type SupportedActions,
@@ -115,6 +116,10 @@ export type AclEntry = {
         }
     )
 }[SupportedResource]
+
+// re-exported for the modules which already import it from here; it is defined in
+// @xen-orchestra/acl so that xo-server can use it without pulling in express/tsoa
+export { XAPI_TYPE_BY_ACL_RESOURCE }
 
 function normalizeAclEntry(acl: AclEntry) {
   const aclAction = acl.action

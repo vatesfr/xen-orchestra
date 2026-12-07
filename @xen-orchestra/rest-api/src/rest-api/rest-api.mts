@@ -56,8 +56,16 @@ export class RestApi {
     return this.#xoApp.getObject(id, type)
   }
 
-  buildResolver(...args: Parameters<XoApp['buildResolver']>) {
-    return this.#xoApp.buildResolver(...args)
+  /**
+   * Only resolves the objects the caller may read.
+   */
+  async buildResolver(objects: object | object[], node: CM.Node) {
+    const user = this.getCurrentUser()
+    // an admin short-circuits `hasPrivilegeOn`, so their privileges are never read
+    const userPrivileges =
+      user.permission === 'admin' ? [] : ((await this.#xoApp.getAclV2UserPrivileges(user.id)) as AnyPrivilege[])
+
+    return this.#xoApp.buildResolver(objects, node, { user, userPrivileges })
   }
 
   async buildPrivilegeResolver(
@@ -76,7 +84,7 @@ export class RestApi {
       return undefined
     }
 
-    return this.buildResolver(objects, new CM.And(nodes))
+    return this.#xoApp.buildResolver(objects, new CM.And(nodes))
   }
 
   getObjectsByType<T extends XapiXoRecord>(

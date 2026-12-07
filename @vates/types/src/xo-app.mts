@@ -772,7 +772,11 @@ export type XoApp = EventEmitter & {
   getObjects(opts?: { filter?: Record<string, unknown>; limit?: number }): Record<string, XapiXoRecord>
   getAnyObject<T extends XoRecord>(id: T['id']): Promise<T>
   /** Can't be narrower as buildResolver will be asked to walk objects */
-  buildResolver(objects: object | object[], node: CmNode): Promise<Resolver>
+  buildResolver(
+    objects: object | object[],
+    node: CmNode,
+    privilegeContext?: { user: XoUser; userPrivileges: object[] }
+  ): Promise<Resolver>
   xapiObjectResolver: Resolver
   getLicenses(params?: { productType?: LicenseProductType }): Promise<License[]>
   bindLicense(params: { licenseId: string; boundObjectId: string }): Promise<License>

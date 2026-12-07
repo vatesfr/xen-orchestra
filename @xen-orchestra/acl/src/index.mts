@@ -16,6 +16,9 @@ export { SUPPORTED_ACTIONS_BY_RESOURCE }
 
 export type * from './generated/privilege-types.mjs'
 
+export { ACL_RESOURCE_BY_XAPI_TYPE, XAPI_TYPE_BY_ACL_RESOURCE } from './xapi-resource.mjs'
+export type { XapiAclResource } from './xapi-resource.mjs'
+
 import { AnyPrivilege } from './generated/privilege-types.mjs'
 import type { Resolver } from 'complex-matcher'
 

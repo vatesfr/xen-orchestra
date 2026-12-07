@@ -189,6 +189,203 @@ describe('ObjectResolver', function () {
     })
   })
 
+  // RBAC guarantees the answer only holds objects the caller may read, but says nothing
+  // about which objects the *question* was evaluated against.
+  // Resolving through an object the caller cannot read turns their own objects into an oracle:
+  // whether their object comes back answers a yes/no question about a host they cannot see.
+  describe('buildResolver privilege filtering', function () {
+    const objects = {
+      vm1: { id: 'vm1', type: 'VM', $container: 'host1', name_label: 'contractor-vm' },
+      // the contractor holds no privilege on this host, nor on the VM beside theirs
+      host1: {
+        id: 'host1',
+        type: 'host',
+        address: '10.42.7.19',
+        name_label: 'esx-prod-03',
+        residentVms: ['vm1', 'vm2'],
+      },
+      vm2: { id: 'vm2', type: 'VM', $container: 'host1', name_label: 'db-finance-prod' },
+      host2: { id: 'host2', type: 'host', name_label: 'esx-dev-01', residentVms: ['vm3'] },
+      vm3: { id: 'vm3', type: 'VM', $container: 'host2', name_label: 'dev-vm' },
+    }
+
+    const makeApp = (over = {}) => ({
+      getObject: id => {
+        const object = objects[id]
+        if (object === undefined) {
+          throw noSuchObject(id)
+        }
+        return object
+      },
+      getAnyObject: async id => {
+        const object = objects[id]
+        if (object === undefined) {
+          throw noSuchObject(id)
+        }
+        return object
+      },
+      ...over,
+    })
+
+    // read on vm1 and nothing else: not on the host it runs on, not on its co-tenant
+    const asContractor = {
+      user: { id: 'contractor', permission: 'none' },
+      userPrivileges: [{ id: 'p1', roleId: 'r1', resource: 'vm', action: 'read', effect: 'allow', selector: 'id:vm1' }],
+    }
+
+    it('does not resolve an object the caller cannot read', async function () {
+      const objectResolver = new ObjectResolver(makeApp())
+      const node = CM.parse('$container:[resolve]:address:/^10\\./')
+
+      const resolver = await objectResolver.buildResolver([objects.vm1], node, asContractor)
+
+      assert.equal(resolver('host1'), undefined)
+    })
+
+    it('still resolves the objects the caller can read', async function () {
+      const objectResolver = new ObjectResolver(makeApp())
+      const node = CM.parse('residentVms:[resolve]:name_label:contractor-vm')
+
+      const resolver = await objectResolver.buildResolver([objects.host1], node, asContractor)
+
+      assert.deepEqual(resolver('vm1'), objects.vm1)
+      assert.equal(resolver('vm2'), undefined)
+    })
+
+    it('cannot probe a field of an object the caller cannot read', async function () {
+      const objectResolver = new ObjectResolver(makeApp())
+      // bisecting the host IP: the answer is carried by whether vm1 comes back
+      const node = CM.parse('$container:[resolve]:address:/^10\\./')
+
+      const resolver = await objectResolver.buildResolver([objects.vm1], node, asContractor)
+
+      assert.equal(node.createPredicate(resolver)(objects.vm1), false)
+    })
+
+    it('cannot enumerate co-tenant VMs through an unreadable host', async function () {
+      const objectResolver = new ObjectResolver(makeApp())
+      const node = CM.parse('$container:[resolve]:residentVms:[resolve]:name_label:/^db/')
+
+      const resolver = await objectResolver.buildResolver([objects.vm1], node, asContractor)
+
+      assert.equal(node.createPredicate(resolver)(objects.vm1), false)
+    })
+
+    it('makes a denied object indistinguishable from a missing one', async function () {
+      const objectResolver = new ObjectResolver(makeApp())
+      const node = CM.parse('$container:[resolve]:address:/^10\\./')
+      const ghost = { id: 'vm3', type: 'VM', $container: 'ghost' }
+
+      const resolver = await objectResolver.buildResolver([objects.vm1, ghost], node, asContractor)
+
+      assert.equal(resolver('host1'), resolver('ghost'))
+    })
+
+    it('does not prefetch through a denied object', async function () {
+      const fetched = []
+      const objectResolver = new ObjectResolver(
+        makeApp({
+          getAnyObject: async id => {
+            fetched.push(id)
+            const object = objects[id]
+            if (object === undefined) {
+              throw noSuchObject(id)
+            }
+            return object
+          },
+        })
+      )
+      const node = CM.parse('$container:[resolve]:residentVms:[resolve]:name_label:/^db/')
+
+      await objectResolver.buildResolver([objects.vm1], node, asContractor)
+
+      // the host is denied, so walking its residentVms is both a leak and a waste
+      assert.deepEqual(fetched, ['host1'])
+    })
+
+    it('denies an object whose resource cannot be determined', async function () {
+      // fail closed: a record which cannot be mapped to an ACL resource cannot be
+      // privilege-checked, so it must not be handed to the filter
+      const objectResolver = new ObjectResolver(makeApp({ getAnyObject: async () => ({ id: 'mystery' }) }))
+      const node = CM.parse('$container:[resolve]:id:mystery')
+
+      const resolver = await objectResolver.buildResolver([objects.vm1], node, asContractor)
+
+      assert.equal(resolver('host1'), undefined)
+    })
+
+    it('an admin resolves everything', async function () {
+      const objectResolver = new ObjectResolver(makeApp())
+      const node = CM.parse('$container:[resolve]:address:/^10\\./')
+      const asAdmin = { user: { id: 'admin', permission: 'admin' }, userPrivileges: [] }
+
+      const resolver = await objectResolver.buildResolver([objects.vm1], node, asAdmin)
+
+      assert.deepEqual(resolver('host1'), objects.host1)
+      assert(node.createPredicate(resolver)(objects.vm1))
+    })
+
+    it('is unfiltered when no privilege context is given', async function () {
+      // `buildPrivilegeResolver` resolves admin-authored selectors on behalf of the
+      // system: filtering those by the caller's privileges would require knowing the
+      // privileges before they can be computed
+      const objectResolver = new ObjectResolver(makeApp())
+      const node = CM.parse('$container:[resolve]:address:/^10\\./')
+
+      const resolver = await objectResolver.buildResolver([objects.vm1], node)
+
+      assert.deepEqual(resolver('host1'), objects.host1)
+    })
+
+    // a privilege selector may itself use `[resolve]` — that is what this PR
+    // enables — and `Resolve.match()` throws without a resolver
+    const asContractorByHost = {
+      user: { id: 'contractor', permission: 'none' },
+      userPrivileges: [
+        {
+          id: 'p1',
+          roleId: 'r1',
+          resource: 'vm',
+          action: 'read',
+          effect: 'allow',
+          selector: '$container:[resolve]:name_label:esx-prod-03',
+        },
+      ],
+    }
+
+    it('applies a privilege whose selector uses [resolve]', async function () {
+      const objectResolver = new ObjectResolver(makeApp())
+      const node = CM.parse('residentVms:[resolve]:[some]:name_label:/./')
+
+      const resolver = await objectResolver.buildResolver([objects.host1, objects.host2], node, asContractorByHost)
+
+      // vm1 and vm2 run on esx-prod-03, so the selector allows them
+      assert.deepEqual(resolver('vm1'), objects.vm1)
+      assert.deepEqual(resolver('vm2'), objects.vm2)
+      // vm3 runs on esx-dev-01: the selector does not match, it stays a hole
+      assert.equal(resolver('vm3'), undefined)
+    })
+
+    it('does not build a selector resolver when no selector resolves', async function () {
+      // the common case must pay nothing: only `vm1` and `vm2` are fetched, no
+      // extra round trip for the selectors
+      const fetched = []
+      const app = makeApp()
+      const objectResolver = new ObjectResolver({
+        ...app,
+        getAnyObject: async id => {
+          fetched.push(id)
+          return app.getAnyObject(id)
+        },
+      })
+      const node = CM.parse('residentVms:[resolve]:[some]:name_label:/./')
+
+      await objectResolver.buildResolver([objects.host1], node, asContractor)
+
+      assert.deepEqual(fetched, ['vm1', 'vm2'])
+    })
+  })
+
   describe('getAnyObject', function () {
     const notFound = async () => {
       throw noSuchObject()

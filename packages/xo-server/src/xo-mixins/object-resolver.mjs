@@ -2,6 +2,7 @@ import * as CM from 'complex-matcher'
 import { asyncEach } from '@vates/async-each'
 import { featureUnauthorized, noSuchObject } from 'xo-common/api-errors.js'
 import { BACKUP_ARCHIVE_ID_REGEX } from './backups-ng/_backupArchiveId.mjs'
+import { ACL_RESOURCE_BY_XAPI_TYPE, hasPrivilegeOn } from '@xen-orchestra/acl'
 
 class AggregateError extends Error {
   constructor(errors, message) {
@@ -25,6 +26,118 @@ export default class ObjectResolver {
    */
   constructor(app) {
     this._app = app
+    this._resourceByObject = new WeakMap()
+  }
+
+  /**
+   * Record the ACL resource an object was fetched as.
+   *
+   * XAPI records are recognised by their `type`, but no `NonXapiXoRecord` carries
+   * a discriminator, so for those the resource is only knowable here, where the
+   * getter which produced the object is known.
+   *
+   * @template {XoRecord} Record
+   * @param {Record} object
+   * @param {string} [resource]
+   * @returns {Record} `object`, to be used inline in a `return`
+   */
+  _label(object, resource) {
+    if (resource !== undefined && typeof object === 'object' && object !== null) {
+      this._resourceByObject.set(object, resource)
+    }
+    return object
+  }
+
+  /**
+   * @param {unknown} object
+   * @returns {string | undefined} `undefined` when the object has no ACL resource
+   */
+  _getResource(object) {
+    if (typeof object !== 'object' || object === null) {
+      return undefined
+    }
+    return this._resourceByObject.get(object) ?? ACL_RESOURCE_BY_XAPI_TYPE[object.type]
+  }
+
+  /**
+   * Whether `privilegeContext`'s user may read this object.
+   *
+   * An object whose resource cannot be determined is refused: `hasPrivilegeOn`
+   * validates the resource before its admin shortcut and throws on an unknown
+   * one, so guessing would turn a filter into a 500 instead of a refusal.
+   *
+   * @param {object} object
+   * @param {{ user: object, userPrivileges: object[] } | undefined} privilegeContext
+   * @param {CmResolver} [selectorResolver] resolver for the `[resolve]` of the selectors
+   * @returns {boolean}
+   */
+  _mayRead(object, privilegeContext, selectorResolver) {
+    if (privilegeContext === undefined) {
+      return true
+    }
+
+    const resource = this._getResource(object)
+    if (resource === undefined) {
+      return false
+    }
+
+    const { user, userPrivileges } = privilegeContext
+    return hasPrivilegeOn({ user, userPrivileges, resource, action: 'read', objects: object }, selectorResolver)
+  }
+
+  /**
+   * The selectors of `userPrivileges` which dereference ids, parsed.
+   *
+   * Empty when no selector uses `[resolve]`, which is the common case: callers
+   * then skip building a resolver for them entirely.
+   *
+   * @param {{ userPrivileges: { selector?: string }[] } | undefined} privilegeContext
+   * @returns {CmNode[]}
+   */
+  _resolvingSelectorNodes(privilegeContext) {
+    if (privilegeContext === undefined) {
+      return []
+    }
+
+    const nodes = []
+    for (const { selector } of privilegeContext.userPrivileges) {
+      if (selector !== undefined) {
+        const node = CM.parse(selector)
+        if (CM.getResolveFields(node).length > 0) {
+          nodes.push(node)
+        }
+      }
+    }
+    return nodes
+  }
+
+  /**
+   * Resolver for the ids a privilege *selector* dereferences, built over the
+   * objects that selector is about to be matched against.
+   *
+   * A selector may itself use `[resolve]` — that is what this PR enables — and
+   * `Resolve.match()` throws without a resolver. So deciding whether the caller
+   * may read a batch needs its own resolver, one level down.
+   *
+   * It is deliberately built *without* a privilege context: whether the caller
+   * may read these objects is precisely what the selectors are being resolved
+   * for, so filtering them by that same decision would be circular. This is the
+   * same trade-off `buildPrivilegeResolver()` already makes in the REST layer,
+   * and the selectors are administrator-authored, not caller-supplied.
+   *
+   * Having no context also terminates the recursion: the inner call cannot
+   * build a selector resolver of its own.
+   *
+   * @param {XoRecord[]} objects
+   * @param {CmNode[]} selectorNodes from {@link _resolvingSelectorNodes}
+   * @returns {Promise<CmResolver | undefined>}
+   */
+  async _buildSelectorResolver(objects, selectorNodes) {
+    if (selectorNodes.length === 0) {
+      return undefined
+    }
+
+    return this.buildResolver(objects, new CM.And(selectorNodes))
   }
 
   /**
@@ -57,11 +170,17 @@ export default class ObjectResolver {
    * once the previous one has been fetched, and each id is fetched at most once
    * for the whole filter run.
    *
+   * Objects the caller may not read are left out, so that they resolve to
+   * `undefined` exactly like an id which holds nothing. Without this a filter is
+   * an oracle: which of the caller's *own* objects come back answers questions
+   * about objects they cannot see.
+   *
    * @param {XoRecord | XoRecord[]} objects the objects the filter will be matched against
    * @param {CmNode} filterNode
+   * @param {{ user: object, userPrivileges: object[] }} [privilegeContext]
    * @returns {Promise<CmResolver>}
    */
-  async buildResolver(objects, filterNode) {
+  async buildResolver(objects, filterNode, privilegeContext) {
     /** @type {XoRecord[]} */
     let objectArray
     if (!Array.isArray(objects)) {
@@ -78,6 +197,11 @@ export default class ObjectResolver {
     // getter chain again
     /** @type {Set<XoRecord['id']>} */
     const unresolvableIds = new Set()
+
+    // parsed once for the whole run: a selector is re-parsed per object by
+    // `hasPrivilegeOn` anyway, but this one only decides whether a resolver is
+    // needed at all
+    const selectorNodes = this._resolvingSelectorNodes(privilegeContext)
 
     /**
      * @param {XoRecord[]} objectsToProcess
@@ -101,6 +225,12 @@ export default class ObjectResolver {
           }
         }
 
+        // fetched first, authorized second: the privilege check of a whole batch
+        // may itself need a resolver, which can only be built once the batch is
+        // known
+        /** @type {Map<XoRecord['id'], XoRecord>} */
+        const fetchedObjects = new Map()
+
         await asyncEach(
           objectIds,
           async objectId => {
@@ -115,7 +245,7 @@ export default class ObjectResolver {
               }
 
               if (fetchedObject !== undefined) {
-                anyObjects.set(objectId, fetchedObject)
+                fetchedObjects.set(objectId, fetchedObject)
               } else {
                 unresolvableIds.add(objectId)
               }
@@ -123,6 +253,21 @@ export default class ObjectResolver {
           },
           { concurrency: getAnyObjectsConcurrency }
         )
+
+        if (fetchedObjects.size > 0) {
+          const selectorResolver = await this._buildSelectorResolver(Array.from(fetchedObjects.values()), selectorNodes)
+
+          for (const [objectId, fetchedObject] of fetchedObjects) {
+            // a denied object is remembered as unresolvable: the resolver then
+            // cannot tell the filter apart from a dangling id, and `process()`
+            // does not walk into it
+            if (this._mayRead(fetchedObject, privilegeContext, selectorResolver)) {
+              anyObjects.set(objectId, fetchedObject)
+            } else {
+              unresolvableIds.add(objectId)
+            }
+          }
+        }
 
         /** @type {XoRecord[]} */
         const resolvedObjects = []
@@ -165,17 +310,19 @@ export default class ObjectResolver {
     }
 
     // Then the cheap getters in parallel
+    // paired with the ACL resource they hold: this is the only place a non-XAPI
+    // record can be classified, since none of them carries a type discriminator
     const parallelGetters = [
-      () => this._app.getAclV2Privilege(id),
-      () => this._app.getAclV2Role(id),
-      () => this._app.getGroup(id),
-      () => this._app.getJob(id),
-      () => this._app.getProxy(id),
-      () => this._app.getRemote(id),
-      () => this._app.getSchedule(id),
-      () => this._app.tasks.get(id),
-      () => this._app.getUser(id, { obfuscatePassword: true }),
-      () => this._app.getXenServer(id),
+      ['acl-privilege', () => this._app.getAclV2Privilege(id)],
+      ['acl-role', () => this._app.getAclV2Role(id)],
+      ['group', () => this._app.getGroup(id)],
+      ['backup-job', () => this._app.getJob(id)],
+      ['proxy', () => this._app.getProxy(id)],
+      ['backup-repository', () => this._app.getRemote(id)],
+      ['schedule', () => this._app.getSchedule(id)],
+      ['task', () => this._app.tasks.get(id)],
+      ['user', () => this._app.getUser(id, { obfuscatePassword: true })],
+      ['server', () => this._app.getXenServer(id)],
     ]
 
     // the thunks and the `async` are both deliberate: a getter which throws
@@ -185,7 +332,7 @@ export default class ObjectResolver {
     // inside the executor below, lets such a throw escape it: the promise then
     // rejects with that error instead of the `errors` array — so the `catch`
     // iterates an `Error` and reports `errors is not iterable` rather than the real cause.
-    const parallelPromises = parallelGetters.map(async getter => getter())
+    const parallelPromises = parallelGetters.map(async ([resource, getter]) => this._label(await getter(), resource))
     try {
       return await new Promise((resolve, reject) => {
         let pending = parallelPromises.length
@@ -213,16 +360,16 @@ export default class ObjectResolver {
       const getters = []
 
       if (id.match(BACKUP_ARCHIVE_ID_REGEX)) {
-        getters.push(() => this._app.getVmBackupArchive(id))
+        getters.push(['backup-archive', () => this._app.getVmBackupArchive(id)])
       }
 
       if (/^\d+$/.test(id)) {
-        getters.push(async () => (await this._app.getBackupNgLogs())[id])
+        getters.push(['backup-log', async () => (await this._app.getBackupNgLogs())[id]])
       }
 
-      for (const getter of getters) {
+      for (const [resource, getter] of getters) {
         try {
-          return await getter()
+          return this._label(await getter(), resource)
         } catch (error) {
           if (!noSuchObject.is(error) && !featureUnauthorized.is(error)) {
             throw error
