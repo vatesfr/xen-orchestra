@@ -4,8 +4,8 @@
       {{ t('general-information') }}
     </UiTitle>
     <VtsTabularKeyValueList>
-      <VtsTabularKeyValueRow :label="t('name')" :value="node.name" />
-      <VtsTabularKeyValueRow :label="t('uuid')" :value="node.id" />
+      <VtsTabularKeyValueRow :label="t('name')" :value="node.name" copy />
+      <VtsTabularKeyValueRow :label="t('uuid')" :value="node.id" copy />
       <VtsTabularKeyValueRow :label="t('role')" :value="roleLabel" />
       <VtsTabularKeyValueRow :label="t('cluster')">
         <template #value>

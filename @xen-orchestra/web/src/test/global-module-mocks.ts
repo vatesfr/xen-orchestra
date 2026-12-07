@@ -33,6 +33,7 @@ vi.mock(import('@/modules/backup-repository/utils/xo-backup-repository-health.ut
 vi.mock(import('@/modules/host/remote-resources/use-xo-host-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/host/remote-resources/use-xo-host-missing-patches-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/kubernetes/jobs/xo-kubernetes-cluster-delete.job.ts'), spyOnOriginal)
+vi.mock(import('@/modules/kubernetes/remote-resources/use-xo-kubernetes-cluster-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/kubernetes/remote-resources/use-xo-kubernetes-node-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/kubernetes/remote-resources/use-xo-kubernetes-release-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/network/composables/use-new-bonded-network.composable.ts'), spyOnOriginal)

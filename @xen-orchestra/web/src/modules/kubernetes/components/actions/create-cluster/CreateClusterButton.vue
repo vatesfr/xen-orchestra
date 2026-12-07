@@ -1,7 +1,7 @@
 <template>
   <UiButton
     size="medium"
-    variant="secondary"
+    variant="tertiary"
     accent="brand"
     left-icon="action:add"
     :busy="isCreatingCluster"
