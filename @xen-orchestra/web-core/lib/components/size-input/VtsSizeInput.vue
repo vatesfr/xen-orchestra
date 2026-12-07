@@ -139,7 +139,6 @@ watch(
       return
     }
 
-    fieldUnit.value = getDefaultUnit()
     showBytes(bytes.value)
   }
 )
