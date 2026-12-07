@@ -279,8 +279,12 @@ export class TaskController extends XoController<XoTask> {
    *
    * In a backup worker, the default, a worker that sends nothing for `backups.workerKillDelay` after the skip of the
    * cleanup is killed: the restart of a VM shut down for an offline backup and the restore of its blocked operations
-   * may then not complete, and the lock of the remote stays until it is stale (up to 3 minutes on S3). A backup job
-   * run by a proxy cannot be aborted: it answers `forbiddenOperation`.
+   * may then not complete, and the lock of the remote stays until it is stale (up to 3 minutes on S3).
+   *
+   * A backup job run by a proxy is aborted on the proxy, and with backup workers on the proxy, the default, its worker
+   * is killed after the `backups.workerKillDelay` of the proxy. On a proxy too old to abort a backup, the abort fails
+   * with `forbiddenOperation`, whose reason is `the proxy … is too old to abort a backup, upgrade it`, and the job goes
+   * on.
    *
    * @example id "0mdd1basu"
    * @example body { "skipCleanup": true }
