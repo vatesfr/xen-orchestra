@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { incorrectState } from 'xo-common/api-errors.js'
 
 import { ApiError } from '../helpers/error.helper.mjs'
 import { ProxyController } from './proxy.controller.mjs'
@@ -14,8 +15,14 @@ const unreachableErrors = [
   Object.assign(new Error('cannot get the proxy address'), { code: 'PROXY_UNREACHABLE' }),
 ]
 
-function createController(result: () => Promise<unknown>) {
+const vmUuid = '9b4b3a5a-1d2c-4f6e-8a7b-0c1d2e3f4a5b'
+
+function createController(
+  result: () => Promise<unknown>,
+  { proxy = { id: proxyId, vmUuid }, knownVm = true }: { proxy?: unknown; knownVm?: boolean } = {}
+) {
   const calls: unknown[] = []
+  const tasks: unknown[] = []
   const record =
     (method: string) =>
     async (...args: unknown[]) => {
@@ -23,13 +30,22 @@ function createController(result: () => Promise<unknown>) {
       return result()
     }
   const restApi = {
+    tasks: {
+      create: (properties: unknown) => {
+        tasks.push(properties)
+        return { id: 'task-1', properties, run: (fn: () => unknown) => fn() }
+      },
+    },
     xoApp: {
       checkProxyHealth: record('checkProxyHealth'),
+      getProxy: async () => proxy,
       getProxyApplianceUpdaterState: record('getProxyApplianceUpdaterState'),
+      hasObject: () => knownVm,
+      upgradeProxyAppliance: record('upgradeProxyAppliance'),
     },
   } as unknown as RestApi
   const controller = new ProxyController(restApi)
-  return { calls, controller }
+  return { calls, controller, tasks }
 }
 
 for (const [method, xoAppMethod, xoAppResult, expected] of [
@@ -67,3 +83,92 @@ for (const [method, xoAppMethod, xoAppResult, expected] of [
     })
   })
 }
+
+describe('ProxyController.upgradeProxy', () => {
+  it('upgrades in a task, leaving defaults to upgradeProxyAppliance', async () => {
+    const { calls, controller, tasks } = createController(async () => undefined)
+
+    await controller.upgradeProxy(proxyId, undefined, true)
+
+    assert.deepEqual(calls, [['upgradeProxyAppliance', proxyId, {}]])
+    assert.deepEqual(tasks, [
+      {
+        name: 'REST API: upgrade proxy appliance',
+        objectId: proxyId,
+        objectType: 'proxy',
+        params: undefined,
+        type: 'xo:rest-api:action',
+      },
+    ])
+    assert.equal(controller.getStatus(), 204)
+  })
+
+  it('forwards the body as-is', async () => {
+    const { calls, controller } = createController(async () => undefined)
+
+    await controller.upgradeProxy(proxyId, { force: true, ignoreRunningJobs: false }, true)
+
+    assert.deepEqual(calls, [['upgradeProxyAppliance', proxyId, { force: true, ignoreRunningJobs: false }]])
+  })
+
+  for (const [description, options] of [
+    ['has no VM', { proxy: { id: proxyId, address: '192.0.2.1' } }],
+    ['VM is not known by XO', { knownVm: false }],
+  ] as const) {
+    it(`throws an incorrect state error when forced and the proxy ${description}`, async () => {
+      const { calls, controller } = createController(async () => undefined, options)
+
+      await assert.rejects(controller.upgradeProxy(proxyId, { force: true }, true), error =>
+        incorrectState.is(error, { object: proxyId, property: 'vmUuid' })
+      )
+      assert.deepEqual(calls, [])
+    })
+  }
+
+  it('does not check the VM when not forced', async () => {
+    const { calls, controller } = createController(async () => undefined, { knownVm: false })
+
+    await controller.upgradeProxy(proxyId, { force: false }, true)
+
+    assert.deepEqual(calls, [['upgradeProxyAppliance', proxyId, { force: false }]])
+  })
+
+  it('rethrows the running jobs error unchanged', async () => {
+    const { controller } = createController(async () =>
+      incorrectState({ actual: ['job-1'], expected: [], object: 'runningJobs' })
+    )
+
+    await assert.rejects(controller.upgradeProxy(proxyId, undefined, true), error =>
+      incorrectState.is(error, { actual: ['job-1'], object: 'runningJobs' })
+    )
+  })
+
+  it('rethrows unrelated errors unchanged', async () => {
+    const unrelatedError = new Error('401 Unauthorized')
+    const { controller } = createController(async () => {
+      throw unrelatedError
+    })
+
+    await assert.rejects(controller.upgradeProxy(proxyId, undefined, true), error => error === unrelatedError)
+  })
+
+  it('returns the task id when not synchronous', async () => {
+    const { controller } = createController(async () => undefined)
+
+    assert.deepEqual(await controller.upgradeProxy(proxyId), { taskId: 'task-1' })
+    assert.equal(controller.getStatus(), 202)
+  })
+
+  for (const unreachableError of unreachableErrors) {
+    it(`throws a 502 ApiError on "${unreachableError.message}"`, async () => {
+      const { controller } = createController(async () => {
+        throw unreachableError
+      })
+
+      await assert.rejects(
+        controller.upgradeProxy(proxyId, undefined, true),
+        error => error instanceof ApiError && error.status === 502 && error.message === 'Proxy unreachable'
+      )
+    })
+  }
+})

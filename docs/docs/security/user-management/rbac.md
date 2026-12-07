@@ -190,11 +190,15 @@ This action makes the XO server send a GET request to the given URL, so the hold
 |                     | `reclaim-space`,                                                                                                          |
 | `schedule`          | `read`, `run`                                                                                                             |
 | `restore-log`       | `read`                                                                                                                    |
-| `proxy`             | `read`                                                                                                                    |
+| `proxy`             | `read`, `upgrade`                                                                                                         |
 | `server`            | `read`, `create`, `delete`, `connect`, `disconnect`                                                                       |
 | `task`              | `read`, `abort`, `delete`                                                                                                 |
 | `alarm`             | `read`                                                                                                                    |
 | `message`           | `read`                                                                                                                    |
+
+:::warning `proxy: upgrade`
+With `force`, this action reboots the proxy VM without checking any privilege on the VM, which interrupts the backups running on the proxy. It is also covered by `proxy: *`: only grant these to trusted users.
+:::
 
 ### User management resources
 
