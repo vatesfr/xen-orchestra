@@ -11,6 +11,37 @@ const { debug, info } = createLogger('xo:mixins:LiveMount')
 const TRANSIENT_OPEN_ERRORS = ['EBUSY', 'ENOENT', 'ENOMEDIUM', 'ENXIO']
 
 /**
+ * Unplug the cache VBD from this appliance's VM, then destroy it.
+ *
+ * Not `xapi.VBD_destroy`, which unplugs with `VBD.unplug_force`: closing the cache device makes
+ * udev re-read it, and a forced unplug removes the backend under those reads. They never
+ * complete: a udev worker and `xenwatch` hang in D state, and this VM gets no hot-plugged disk
+ * anymore until it is rebooted. A clean unplug lets the kernel close the device first.
+ *
+ * Never falls back to a forced unplug: a leaked VDI is better than a hung kernel.
+ *
+ * @param {Xapi} xapi
+ * @param {import('@vates/types').XenApiVbd['$ref']} vbdRef
+ */
+export async function destroyCacheVbd(xapi, vbdRef) {
+  try {
+    await pRetry(() => xapi.call('VBD.unplug', vbdRef), {
+      delay: 1e3,
+      tries: 10,
+      // the kernel refuses while the device is still in use, e.g. by udev
+      when: error => error?.code === 'DEVICE_DETACH_REJECTED',
+      onRetry: error => debug('cache VBD still in use, retrying the unplug', { error, vbdRef }),
+    })
+  } catch (error) {
+    // a VBD whose plug failed is already detached
+    if (error?.code !== 'DEVICE_ALREADY_DETACHED') {
+      throw error
+    }
+  }
+  await xapi.call('VBD.destroy', vbdRef)
+}
+
+/**
  * @typedef {import('@vates/types').Xapi} Xapi
  * @typedef {import('@vates/types').XenApiSr} XenApiSr
  * @typedef {import('@vates/types').XenApiVm} XenApiVm
@@ -87,7 +118,7 @@ export async function createCache($defer, { xapi, disk, diskPath, id, nameLabel,
   // VBDs are looked up from the VDI instead, and destroyed before it, which they could keep in use
   $defer.onFailure(async () => {
     for (const vbdRef of await xapi.getField('VDI', vdiRef, 'VBDs')) {
-      await xapi.VBD_destroy(vbdRef)
+      await destroyCacheVbd(xapi, vbdRef)
     }
   })
 
