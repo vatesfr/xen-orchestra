@@ -2,8 +2,7 @@ import { useXoKubernetesClusterDeleteJob } from '@/modules/kubernetes/jobs/xo-ku
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
 import { useDeleteModal } from '@core/composables/modals/use-delete-modal.ts'
 import { useRedirectAfterDelete } from '@core/composables/redirect-after-delete.composable.ts'
-import { useRouteQuery } from '@core/composables/route-query.composable.ts'
-import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
+import { useUnselectAfterDelete } from '@core/composables/unselect-after-delete.composable.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import type { MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -14,9 +13,14 @@ export function useKubernetesClusterDelete(rawClusters: MaybeRefOrGetter<XoKuber
 
   const { t } = useI18n()
 
+  const { unselectIfDeleted } = useUnselectAfterDelete()
+
   const route = useRoute<'/kubernetes/cluster/[id]'>()
 
-  const selectedClusterId = useRouteQuery('id')
+  const { redirectIfOnObjectPage } = useRedirectAfterDelete({
+    isOnObjectPage: () => clusters.value.some(cluster => cluster.id === route.params.id),
+    redirectTo: { name: '/kubernetes/(kubernetes)/clusters' },
+  })
 
   const {
     run,
@@ -25,45 +29,32 @@ export function useKubernetesClusterDelete(rawClusters: MaybeRefOrGetter<XoKuber
     errorMessage: deleteClustersErrorMessage,
   } = useXoKubernetesClusterDeleteJob(clusters)
 
-  const { redirectIfOnObjectPage } = useRedirectAfterDelete({
-    isOnObjectPage: () => clusters.value.some(cluster => cluster.id === route.params.id),
-    redirectTo: { name: '/kubernetes/(kubernetes)/clusters' },
-  })
+  function runDelete() {
+    const clusterIds = clusters.value.map(cluster => cluster.id)
+
+    run({
+      detached: true,
+      onSuccess: async results => {
+        unselectIfDeleted(clusterIds, results)
+
+        await redirectIfOnObjectPage(results)
+      },
+    })
+  }
 
   const { open } = useDeleteModal()
 
   function deleteClusters() {
     const count = clusters.value.length
-    const isSingleCluster = count === 1
 
     return open({
-      events: {
-        onConfirm: async () => {
-          let result
-
-          try {
-            result = await run()
-          } catch (error) {
-            console.error('Error when deleting cluster:', error)
-
-            return KEEP_OVERLAY_OPEN
-          }
-
-          if (result.some(({ status }) => status === 'rejected')) {
-            return KEEP_OVERLAY_OPEN
-          }
-
-          if (clusters.value.some(cluster => cluster.id === selectedClusterId.value)) {
-            selectedClusterId.value = ''
-          }
-
-          await redirectIfOnObjectPage(result)
-        },
-      },
       props: {
         subject: t('n-clusters', { n: count }),
         description: t('cluster-delete-warning', { n: count }),
-        confirmLabel: isSingleCluster ? t('action:delete') : t('action:delete-n-clusters', { n: count }),
+        confirmLabel: count === 1 ? t('action:delete') : t('action:delete-n-clusters', { n: count }),
+      },
+      events: {
+        onConfirm: runDelete,
       },
     })
   }
