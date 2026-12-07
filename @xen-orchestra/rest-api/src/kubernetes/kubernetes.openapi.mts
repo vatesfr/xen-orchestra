@@ -29,6 +29,8 @@ export class KubernetesOpenApiService {
    * Completes XO's specification with CAPI's own specification
    */
   async apply(targetSpec: OpenAPIV3.Document): Promise<void> {
+    if (!this.#kubernetesService.isConfigured()) return
+
     const result = await getFromAsyncCache(
       this.#cache,
       CAPI_SPEC_CACHE_KEY,
