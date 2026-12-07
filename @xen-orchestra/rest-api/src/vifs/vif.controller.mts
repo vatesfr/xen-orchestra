@@ -104,13 +104,31 @@ export class VifController extends XapiXoController<XoVif> {
     this.#alarmService = alarmService
   }
 
-  // A VIF of a pool without VLAN filtering (xapi < 26.1.16) has no `trunks`, and XAPI would answer a trunks call with
-  // MESSAGE_METHOD_UNKNOWN, which the client would get as a 500
+  #noVlanFiltering(vif: XoVif) {
+    return invalidParameters('VLAN filtering needs XCP-ng 8.3 with xapi 26.1.16 or later', [
+      { field: 'trunks', message: `pool ${vif.$pool} has no VLAN filtering` },
+    ])
+  }
+
+  // A VIF of a pool without VLAN filtering (xapi < 26.1.16) has no `trunks`. PATCH checks it before the call: it
+  // updates the IP pools and several fields before `trunks`, and a MESSAGE_METHOD_UNKNOWN from XAPI would come once
+  // part of the update is applied
   #assertVlanFiltering(vif: XoVif) {
     if (vif.trunks === undefined) {
-      throw invalidParameters('VLAN filtering needs XCP-ng 8.3 with xapi 26.1.16 or later', [
-        { field: 'trunks', message: `pool ${vif.$pool} has no VLAN filtering` },
-      ])
+      throw this.#noVlanFiltering(vif)
+    }
+  }
+
+  // A pool without VLAN filtering answers a trunks call with MESSAGE_METHOD_UNKNOWN, which the client would get as a
+  // 500. Calling is the reliable check (a XAPI can declare a method it doesn't serve), and this call writes nothing else
+  async #callTrunks(vif: XoVif, call: () => Promise<void>) {
+    try {
+      await call()
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'MESSAGE_METHOD_UNKNOWN') {
+        throw this.#noVlanFiltering(vif)
+      }
+      throw error
     }
   }
 
@@ -257,9 +275,8 @@ export class VifController extends XapiXoController<XoVif> {
   async putVifTrunk(@Path() id: string, @Path() vlan: VlanTag): Promise<void> {
     const vifId = id as XoVif['id']
     const vif = this.getObject(vifId)
-    this.#assertVlanFiltering(vif)
     this.#assertTrunksAllowed(vif.$network)
-    await this.getXapiObject(vifId).$call('add_trunks', vlan)
+    await this.#callTrunks(vif, () => this.getXapiObject(vifId).$call('add_trunks', vlan))
   }
 
   /**
@@ -281,8 +298,7 @@ export class VifController extends XapiXoController<XoVif> {
   @Response(invalidParametersResp.status, invalidParametersResp.description)
   async deleteVifTrunk(@Path() id: string, @Path() vlan: VlanTag): Promise<void> {
     const vifId = id as XoVif['id']
-    this.#assertVlanFiltering(this.getObject(vifId))
-    await this.getXapiObject(vifId).$call('remove_trunks', vlan)
+    await this.#callTrunks(this.getObject(vifId), () => this.getXapiObject(vifId).$call('remove_trunks', vlan))
   }
 
   /**

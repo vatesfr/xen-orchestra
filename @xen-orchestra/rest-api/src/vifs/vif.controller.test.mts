@@ -17,7 +17,10 @@ const objects: Record<string, object> = {
   'vm-1': { id: 'vm-1', $pool: 'pool-1' },
 }
 
-function createController() {
+// what XAPI answers to a trunks call on a pool without VLAN filtering
+const methodUnknown = Object.assign(new Error('MESSAGE_METHOD_UNKNOWN'), { code: 'MESSAGE_METHOD_UNKNOWN' })
+
+function createController({ callError }: { callError?: Error } = {}) {
   const xapiCalls: unknown[] = []
   const record =
     (method: string) =>
@@ -26,7 +29,14 @@ function createController() {
     }
   const restApi = {
     getObject: (id: string) => objects[id],
-    getXapiObject: () => ({ $call: record('$call') }),
+    getXapiObject: () => ({
+      $call: async (...args: unknown[]) => {
+        xapiCalls.push(['$call', ...args])
+        if (callError !== undefined) {
+          throw callError
+        }
+      },
+    }),
     xoApp: {
       allocIpAddresses: record('allocIpAddresses'),
       getXapi: () => ({ editVif: record('editVif'), VIF_create: record('VIF_create') }),
@@ -51,14 +61,31 @@ describe('VifController trunks', () => {
     assert.deepEqual(xapiCalls, [])
   })
 
-  it('refuses any trunks change on a pool without VLAN filtering before any XAPI call', async () => {
+  it('refuses a PATCH of the trunks on a pool without VLAN filtering before any XAPI call', async () => {
     const { controller, xapiCalls } = createController()
 
     await assert.rejects(controller.updateVif('vif-2', { trunks: [] }), invalidParameters.is)
+
+    assert.deepEqual(xapiCalls, [])
+  })
+
+  it('answers 422 when XAPI does not know the trunks method of PUT and DELETE', async () => {
+    const { controller, xapiCalls } = createController({ callError: methodUnknown })
+
     await assert.rejects(controller.putVifTrunk('vif-2', 10), invalidParameters.is)
     await assert.rejects(controller.deleteVifTrunk('vif-2', 10), invalidParameters.is)
 
-    assert.deepEqual(xapiCalls, [])
+    assert.deepEqual(xapiCalls, [
+      ['$call', 'add_trunks', 10],
+      ['$call', 'remove_trunks', 10],
+    ])
+  })
+
+  it('rethrows any other error of the trunks method', async () => {
+    const error = Object.assign(new Error('HANDLE_INVALID'), { code: 'HANDLE_INVALID' })
+    const { controller } = createController({ callError: error })
+
+    await assert.rejects(controller.deleteVifTrunk('vif-2', 10), error)
   })
 
   it('clears trunks on a network with a VLAN', async () => {
