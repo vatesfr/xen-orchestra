@@ -21,7 +21,7 @@
         </template>
       </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>
-        <template #key>{{ t('paused') }}</template>
+        <template #key>{{ t('status:paused') }}</template>
         <template #value>
           <KubernetesPausedStatus :paused="cluster.is_reconciliation_paused" />
         </template>

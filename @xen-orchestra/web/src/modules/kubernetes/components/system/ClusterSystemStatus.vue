@@ -19,7 +19,7 @@
           <KubernetesStatus :status="isInfrastructureProvisioned" />
         </template>
       </VtsTabularKeyValueRow>
-      <VtsTabularKeyValueRow :label="t('paused')">
+      <VtsTabularKeyValueRow :label="t('status:paused')">
         <template #value>
           <KubernetesPausedStatus :paused="cluster.is_reconciliation_paused" />
         </template>

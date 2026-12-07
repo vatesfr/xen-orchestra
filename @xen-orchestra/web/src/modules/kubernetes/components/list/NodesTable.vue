@@ -85,7 +85,7 @@ const state = useTableState({
   busy: () => busy,
   error: () => error,
   empty: () =>
-    rawNodes.length === 0 ? t('no-nodes-detected') : filteredNodes.value.length === 0 ? { type: 'no-result' } : false,
+    rawNodes.length === 0 ? t('no-node-detected') : filteredNodes.value.length === 0 ? { type: 'no-result' } : false,
 })
 
 const { pageRecords: paginatedNodes, paginationBindings } = usePagination('kubernetes-nodes', filteredNodes)

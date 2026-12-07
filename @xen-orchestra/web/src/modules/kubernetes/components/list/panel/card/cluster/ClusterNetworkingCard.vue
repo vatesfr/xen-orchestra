@@ -3,7 +3,7 @@
     <UiPanelCardTitle :label="t('networking')" size="medium" />
     <VtsCardRowList>
       <VtsCardRowKeyValue>
-        <template #key>{{ t('cp-endpoint') }}</template>
+        <template #key>{{ t('control-plane-endpoint') }}</template>
         <template v-if="cluster.control_plane_endpoint" #value>{{ cluster.control_plane_endpoint }}</template>
         <template v-if="cluster.control_plane_endpoint" #addons>
           <VtsCopyButton :value="cluster.control_plane_endpoint" />
