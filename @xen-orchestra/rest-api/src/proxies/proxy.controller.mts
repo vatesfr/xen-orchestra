@@ -30,10 +30,11 @@ import {
   forbiddenOperationResp,
   incorrectStateResp,
   internalServerErrorResp,
-  invalidParameters,
+  invalidParameters as invalidParametersResp,
   noContentResp,
   notFoundResp,
   proxyUnreachableResp,
+  resourceAlreadyExists,
   unauthorizedResp,
   type Unbrand,
 } from '../open-api/common/response.common.mjs'
@@ -265,12 +266,11 @@ export class ProxyController extends XoController<XoProxy> {
   /**
    * Updates a proxy
    *
-   * Set `address` or `vmUuid` to `null` to remove it.
+   * Set `address` or `vmUuid` to `null` to remove it. The proxy must keep at least one of them.
    *
    * Only an administrator can change `address` or `vmUuid`
    *
    * Required privileges:
-   * - resource: proxy, action: update (grants all fields)
    * - resource: proxy, action: update:name (if name is passed)
    *
    * @example id "e625ea0c-a876-405a-b838-109d762efe88"
@@ -290,7 +290,8 @@ export class ProxyController extends XoController<XoProxy> {
   @SuccessResponse(noContentResp.status, noContentResp.description)
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
   @Response(notFoundResp.status, notFoundResp.description)
-  @Response(invalidParameters.status, invalidParameters.description)
+  @Response(resourceAlreadyExists.status, resourceAlreadyExists.description)
+  @Response(invalidParametersResp.status, invalidParametersResp.description)
   @Response(internalServerErrorResp.status, internalServerErrorResp.description)
   async updateProxy(
     @Path() id: string,
@@ -301,13 +302,14 @@ export class ProxyController extends XoController<XoProxy> {
       throw forbiddenOperation('update proxy', 'only an administrator can change address or vmUuid')
     }
 
-    if (typeof body.vmUuid === 'string') {
-      this.restApi.getObject<XoVm>(body.vmUuid as XoVm['id'], 'VM')
+    const proxyId = id as XoProxy['id']
+    const { address, name } = body
+    const vmUuid = body.vmUuid as XoVm['id'] | null | undefined
+
+    if (typeof vmUuid === 'string') {
+      this.restApi.getObject<XoVm>(vmUuid, 'VM')
     }
 
-    await this.restApi.xoApp.updateProxy(id as XoProxy['id'], {
-      ...body,
-      vmUuid: body.vmUuid as XoVm['id'] | null | undefined,
-    })
+    await this.restApi.xoApp.updateProxy(proxyId, { address, name, vmUuid }, { requireAddressOrVm: true })
   }
 }

@@ -199,16 +199,34 @@ describe('ProxyController.updateProxy', () => {
 
     assert.deepEqual(calls, [
       ['getObject', vmUuid, 'VM'],
-      ['updateProxy', proxyId, body],
+      ['updateProxy', proxyId, body, { requireAddressOrVm: true }],
     ])
   })
 
-  it('forwards null to remove address or vmUuid', async () => {
+  it('only forwards address, name and vmUuid', async () => {
+    const { calls, controller } = createUpdateController()
+    const body = { name: 'My proxy', authenticationToken: 'token' }
+
+    await controller.updateProxy(proxyId, body)
+
+    assert.deepEqual(calls, [
+      [
+        'updateProxy',
+        proxyId,
+        { address: undefined, name: 'My proxy', vmUuid: undefined },
+        { requireAddressOrVm: true },
+      ],
+    ])
+  })
+
+  it('forwards null to remove address or vmUuid, requiring the proxy to keep one of them', async () => {
     const { calls, controller } = createUpdateController()
 
-    await controller.updateProxy(proxyId, { address: null, vmUuid: null })
+    await controller.updateProxy(proxyId, { address: null })
 
-    assert.deepEqual(calls, [['updateProxy', proxyId, { address: null, vmUuid: null }]])
+    assert.deepEqual(calls, [
+      ['updateProxy', proxyId, { address: null, name: undefined, vmUuid: undefined }, { requireAddressOrVm: true }],
+    ])
   })
 
   it('lets a non-admin change the name', async () => {
@@ -216,7 +234,14 @@ describe('ProxyController.updateProxy', () => {
 
     await controller.updateProxy(proxyId, { name: 'My proxy' })
 
-    assert.deepEqual(calls, [['updateProxy', proxyId, { name: 'My proxy', vmUuid: undefined }]])
+    assert.deepEqual(calls, [
+      [
+        'updateProxy',
+        proxyId,
+        { address: undefined, name: 'My proxy', vmUuid: undefined },
+        { requireAddressOrVm: true },
+      ],
+    ])
   })
 
   for (const body of [{ address: 'attacker:443' }, { address: null }, { vmUuid }, { vmUuid: null }]) {

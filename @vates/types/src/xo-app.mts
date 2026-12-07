@@ -482,7 +482,8 @@ export type XoApp = EventEmitter & {
   getProxyApplianceUpdaterState(id: XoProxy['id']): Promise<{ level: string; message: string; state: string }>
   updateProxy(
     id: XoProxy['id'],
-    updates: { address?: string | null; authenticationToken?: string; name?: string; vmUuid?: XoVm['id'] | null }
+    updates: { address?: string | null; authenticationToken?: string; name?: string; vmUuid?: XoVm['id'] | null },
+    opts?: { requireAddressOrVm?: boolean }
   ): Promise<XoProxy>
   getRemote(id: XoBackupRepository['id']): Promise<XoBackupRepository>
   getAllRemotes(): Promise<XoBackupRepository[]>
