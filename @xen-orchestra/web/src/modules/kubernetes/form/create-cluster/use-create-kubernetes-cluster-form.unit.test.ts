@@ -62,11 +62,11 @@ function updateField<T>(binding: { 'onUpdate:modelValue': (value: T) => void }, 
 }
 
 function fillValidForm(result: ReturnType<typeof mountCreateKubernetesClusterForm>) {
-  updateField(result.nameInputBindings, 'prod-cluster')
-  updateField(result.controlPlaneIPInputBindings, '10.0.0.1')
-  updateField(result.vmNamePrefixInputBindings, 'k8s-')
-  updateField(result.controlPlaneReplicasInputBindings, 1)
-  updateField(result.workerReplicasInputBindings, 2)
+  updateField(result.bindings.name, 'prod-cluster')
+  updateField(result.bindings.controlPlaneIp, '10.0.0.1')
+  updateField(result.bindings.vmNamePrefix, 'k8s-')
+  updateField(result.bindings.controlPlaneReplicas, 1)
+  updateField(result.bindings.workerReplicas, 2)
 }
 
 describe('buildKubernetesClusterCreatePayload', () => {
@@ -107,8 +107,8 @@ describe('validateAndBuildPayload', () => {
     const result = mountCreateKubernetesClusterForm()
 
     fillValidForm(result)
-    updateField(result.descriptionInputBindings, 'Production cluster')
-    updateField(result.tagsInputBindings, 'env=prod')
+    updateField(result.bindings.description, 'Production cluster')
+    updateField(result.bindings.tags, 'env=prod')
 
     await expect(result.validateAndBuildPayload()).resolves.toEqual({
       name: 'prod-cluster',
@@ -136,7 +136,7 @@ describe('validateAndBuildPayload', () => {
     const result = mountCreateKubernetesClusterForm()
 
     fillValidForm(result)
-    updateField(result.nameInputBindings, '')
+    updateField(result.bindings.name, '')
 
     await expect(result.validateAndBuildPayload()).resolves.toBeUndefined()
   })
@@ -145,7 +145,7 @@ describe('validateAndBuildPayload', () => {
     const result = mountCreateKubernetesClusterForm()
 
     fillValidForm(result)
-    updateField(result.controlPlaneIPInputBindings, 'not-an-ip')
+    updateField(result.bindings.controlPlaneIp, 'not-an-ip')
 
     await expect(result.validateAndBuildPayload()).resolves.toBeUndefined()
   })
@@ -154,7 +154,7 @@ describe('validateAndBuildPayload', () => {
     const result = mountCreateKubernetesClusterForm()
 
     fillValidForm(result)
-    updateField(result.vmNamePrefixInputBindings, '')
+    updateField(result.bindings.vmNamePrefix, '')
 
     await expect(result.validateAndBuildPayload()).resolves.toBeUndefined()
   })
@@ -163,7 +163,7 @@ describe('validateAndBuildPayload', () => {
     const result = mountCreateKubernetesClusterForm()
 
     fillValidForm(result)
-    updateField(result.controlPlaneReplicasInputBindings, 0)
+    updateField(result.bindings.controlPlaneReplicas, 0)
 
     await expect(result.validateAndBuildPayload()).resolves.toBeUndefined()
   })
@@ -172,7 +172,7 @@ describe('validateAndBuildPayload', () => {
     const result = mountCreateKubernetesClusterForm()
 
     fillValidForm(result)
-    updateField(result.tagsInputBindings, 'invalid-tag')
+    updateField(result.bindings.tags, 'invalid-tag')
 
     await expect(result.validateAndBuildPayload()).resolves.toBeUndefined()
   })
@@ -181,7 +181,7 @@ describe('validateAndBuildPayload', () => {
     const result = mountCreateKubernetesClusterForm()
 
     fillValidForm(result)
-    updateField(result.descriptionInputBindings, 'a'.repeat(DESCRIPTION_MAX_LENGTH + 1))
+    updateField(result.bindings.description, 'a'.repeat(DESCRIPTION_MAX_LENGTH + 1))
 
     await expect(result.validateAndBuildPayload()).resolves.toBeUndefined()
   })

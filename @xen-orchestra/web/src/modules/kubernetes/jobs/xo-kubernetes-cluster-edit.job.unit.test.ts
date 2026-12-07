@@ -1,13 +1,53 @@
-import { useXoKubernetesClusterEditJob } from '@/modules/kubernetes/jobs/xo-kubernetes-cluster-edit.job.ts'
+import {
+  type KubernetesClusterEditPayload,
+  useXoKubernetesClusterEditJob,
+} from '@/modules/kubernetes/jobs/xo-kubernetes-cluster-edit.job.ts'
 import type { KubernetesClusterPhase, XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
+import { fetchPut } from '@/shared/utils/fetch.util.ts'
 import { createKubernetesCluster } from '@/test/create-kubernetes-cluster.ts'
 import { t } from '@/test/i18n.ts'
 import { itCanRun, itCannotRun } from '@/test/job-cases.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 
-function mountEditJob(cluster: XoKubernetesCluster) {
-  return mountComposable(() => useXoKubernetesClusterEditJob(cluster, undefined)).wrapper.vm
+const put = mockedExport(fetchPut)
+
+beforeEach(() => {
+  put.mockResolvedValue(undefined)
+})
+
+function mountEditJob(cluster: XoKubernetesCluster, payload?: KubernetesClusterEditPayload) {
+  return mountComposable(() => useXoKubernetesClusterEditJob(cluster, payload)).wrapper.vm
 }
+
+describe('run', () => {
+  const cluster = createKubernetesCluster({ description: 'Production cluster' })
+
+  const changedPayload: KubernetesClusterEditPayload = {
+    description: 'Staging cluster',
+    control_plane_replicas: cluster.control_plane_status.desired_replicas + 2,
+    worker_replicas: cluster.worker_status.desired_replicas + 1,
+  }
+
+  it('sends the description, then the control plane replicas, then the worker replicas', async () => {
+    await mountEditJob(cluster, changedPayload).run()
+
+    expect(put.mock.calls.map(([endpoint]) => endpoint)).toEqual([
+      'kubernetes/clusters/cluster-1/description',
+      'kubernetes/clusters/cluster-1/control-plane/replicas',
+      'kubernetes/clusters/cluster-1/workers/replicas',
+    ])
+  })
+
+  it('sends the updates one at a time and stops at the first failure', async () => {
+    const error = new Error('Conflict')
+    put.mockRejectedValueOnce(error)
+
+    await expect(mountEditJob(cluster, changedPayload).run()).rejects.toBe(error)
+
+    expect(put).toHaveBeenCalledTimes(1)
+  })
+})
 
 describe('validate', () => {
   itCanRun(
