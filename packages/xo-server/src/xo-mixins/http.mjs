@@ -59,8 +59,9 @@ export default class Http {
       bypassStatusCheck = false,
       headers,
       rejectUnauthorized = true,
-      bodyTimeout = 0,
-      headersTimeout = 0,
+      timeout = 0,
+      bodyTimeout = timeout,
+      headersTimeout = timeout,
       ...opts
     } = {}
   ) {
