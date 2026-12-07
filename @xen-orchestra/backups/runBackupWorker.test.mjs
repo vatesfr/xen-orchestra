@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-import { runBackupWorker, workerExitError } from './runBackupWorker.mjs'
+import { isWorkerStopError, runBackupWorker, workerExitError } from './runBackupWorker.mjs'
 
 const WORKER_PATH = new URL('fixtures/fakeBackupWorker.mjs', import.meta.url).pathname
 
@@ -348,5 +348,19 @@ describe('runBackupWorker()', () => {
 
       await assert.rejects(worker.promise, { signal: 'SIGKILL', message: /out-of-memory/ })
     })
+  })
+})
+
+describe('isWorkerStopError()', () => {
+  it('is true for a worker stopped by SIGTERM or SIGINT, as the service manager does on a stop', () => {
+    assert.equal(isWorkerStopError(workerExitError(null, 'SIGTERM')), true)
+    assert.equal(isWorkerStopError(workerExitError(null, 'SIGINT')), true)
+  })
+
+  it('is false for any other end of the worker, and for an abort', () => {
+    assert.equal(isWorkerStopError(workerExitError(null, 'SIGKILL')), false)
+    assert.equal(isWorkerStopError(workerExitError(1, null)), false)
+    assert.equal(isWorkerStopError(new DOMException('This operation was aborted', 'AbortError')), false)
+    assert.equal(isWorkerStopError(undefined), false)
   })
 })
