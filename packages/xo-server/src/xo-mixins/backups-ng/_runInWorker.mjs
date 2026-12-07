@@ -1,48 +1,15 @@
-import ms from 'ms'
 import { createLogger } from '@xen-orchestra/log'
-import { runBackupWorker as defaultRunBackupWorker } from '@xen-orchestra/backups/runBackupWorker.mjs'
+import {
+  isWorkerStopError,
+  runBackupWorker as defaultRunBackupWorker,
+} from '@xen-orchestra/backups/runBackupWorker.mjs'
+import { getKillDelay, workerKilledInfo } from '@xen-orchestra/backups/_workerKill.mjs'
 import { Task } from '@vates/task'
 
 import { createAbortRequests } from './_abortRequests.mjs'
 import { forwardResult } from '../../_handleBackupLog.mjs'
-import { isWorkerStopError } from '../backups-ng-logs.mjs'
 
 const { warn } = createLogger('xo:xo-mixins:backups-ng')
-
-// the longest delay of `setTimeout()`, which fires at once for a longer one
-const MAX_KILL_DELAY = 2 ** 31 - 1
-
-// the default of `backups.workerKillDelay` in config.toml, used in place of an invalid value: a mistake in this setting
-// does not stop the backups
-const DEFAULT_KILL_DELAY = 5 * 60e3
-
-// `backups.workerKillDelay`, undefined when it is 0: the worker is then never killed
-function getKillDelay(config) {
-  let delay
-  try {
-    delay = config.getDuration('backups.workerKillDelay')
-  } catch (error) {
-    warn(`invalid backups.workerKillDelay, ${formatDelay(DEFAULT_KILL_DELAY)} used`, { error })
-    return DEFAULT_KILL_DELAY
-  }
-  if (delay === 0) {
-    return
-  }
-  if (!(delay > 0 && delay <= MAX_KILL_DELAY)) {
-    warn(
-      `backups.workerKillDelay must be 0 or between 1 ms and ${MAX_KILL_DELAY} ms, ${formatDelay(DEFAULT_KILL_DELAY)} used`,
-      { delay }
-    )
-    return DEFAULT_KILL_DELAY
-  }
-  return delay
-}
-
-// `ms()` rounds the delay: 90 seconds would read "2 minutes"
-function formatDelay(delay) {
-  const long = ms(delay, { long: true })
-  return ms(long) === delay ? long : `${delay / 1e3} seconds`
-}
 
 /**
  * Runs a backup in a backup worker process, as an abortable XO task.
@@ -127,14 +94,10 @@ export async function runInWorker({
       signal: abortController.signal,
       cleanupSignal: cleanupController.signal,
       killDelay,
-      onKill: () =>
-        info(
-          `backup worker killed: nothing received from it for ${formatDelay(killDelay)} after the skip of the cleanup`,
-          {
-            type: 'workerKilled',
-            delay: killDelay,
-          }
-        ),
+      onKill: () => {
+        const { message, data } = workerKilledInfo(killDelay)
+        info(message, data)
+      },
     })
     return result
   } catch (error) {
