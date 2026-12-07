@@ -106,6 +106,7 @@ const { id: unitSelectId } = useFormSelect(() => units, {
 function showBytes(newBytes: number | undefined) {
   if (newBytes === undefined) {
     fieldValue.value = undefined
+    fieldUnit.value = getDefaultUnit()
 
     return
   }
