@@ -66,6 +66,31 @@ export function autoBindService<Service extends object, Method extends keyof Ser
   }
 }
 
+/**
+ * The fields of the objects which are known to the ACL check
+ *
+ * A selector reading any other field cannot be decided: the privilege is reported as
+ * undecidable instead of silently failing to match, which would drop a `deny`. Declare it
+ * whenever the objects handed to the check are partial, together with `resolveObjects`
+ */
+export type KnownFieldsResolver =
+  | string[]
+  | ((opts: { req: AuthenticatedRequest; restApi: RestApi }) => MaybePromise<string[]>)
+
+/**
+ * Fetches the complete objects, called only when the check could not be decided from the
+ * partial ones
+ */
+export type ObjectsResolver = (opts: {
+  req: AuthenticatedRequest
+  restApi: RestApi
+  objects: object[]
+}) => MaybePromise<object[]>
+
+function isUndecidable(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === 'RBAC_UNKNOWN_RESULT'
+}
+
 export type AclEntry = {
   [Resource in SupportedResource]: {
     resource: Resource
@@ -89,12 +114,16 @@ export type AclEntry = {
           getObject?:
             | ((opts: { restApi: RestApi }) => (id: Branded<any>) => Promise<NonXapiXoRecord>)
             | ((opts: { restApi: RestApi }) => (id: Branded<any>) => XapiXoRecord)
+          knownFields?: never
+          resolveObjects?: never
         }
       | {
           objectId: string | ((opts: { req: AuthenticatedRequest; restApi: RestApi }) => XoRecord['id'])
           getObject?:
             | ((opts: { restApi: RestApi }) => (id: Branded<any>) => Promise<NonXapiXoRecord>)
             | ((opts: { restApi: RestApi }) => (id: Branded<any>) => XapiXoRecord)
+          knownFields?: never
+          resolveObjects?: never
         }
       | {
           objectIds?: never
@@ -104,6 +133,8 @@ export type AclEntry = {
             | object[]
             | ((opts: { req: AuthenticatedRequest; restApi: RestApi }) => MaybePromise<object[]> | undefined)
           object?: never
+          knownFields?: KnownFieldsResolver
+          resolveObjects?: ObjectsResolver
         }
       | {
           objectIds?: never
@@ -111,6 +142,8 @@ export type AclEntry = {
           getObject?: never
           objects?: never
           object: object | ((opts: { req: AuthenticatedRequest; restApi: RestApi }) => MaybePromise<object> | undefined)
+          knownFields?: KnownFieldsResolver
+          resolveObjects?: ObjectsResolver
         }
     )
 }[SupportedResource]
@@ -129,7 +162,13 @@ function normalizeAclEntry(acl: AclEntry) {
       ? (req: AuthenticatedRequest, restApi: RestApi) => aclActions({ req, restApi })
       : () => aclActions
 
-  const base = { resource: acl.resource, actionsResolver, getObject: acl.getObject }
+  const base = {
+    resource: acl.resource,
+    actionsResolver,
+    getObject: acl.getObject,
+    knownFields: acl.knownFields,
+    resolveObjects: acl.resolveObjects,
+  }
 
   if ('objects' in acl && acl.objects !== undefined) {
     return { ...base, objects: acl.objects }
@@ -181,6 +220,8 @@ export function acl(acls: AclEntry | AclEntry[]) {
     }
     const invalidFields: { [key: string]: { message: string; value: unknown } } = {}
     const missingPrivilegeParams: AnyPrivilegeOnParam[] = []
+    // the entry each param comes from, to resolve its objects if the check cannot be decided
+    const aclByParam: ReturnType<typeof normalizeAclEntry>[] = []
 
     for (const acl of _acls) {
       let objects: object[] = []
@@ -242,13 +283,27 @@ export function acl(acls: AclEntry | AclEntry[]) {
       //   { resource: SupportedResource, action: SupportedAction<SupportedResource> }
       // This loses the original correlation (e.g. it would allow invalid pairs like { resource: 'vgpu', action: 'snapshot' }).
       // The `as` cast re-asserts the discriminated union member type.
+      let knownFields: string[] | undefined
+      try {
+        knownFields = typeof acl.knownFields === 'function' ? await acl.knownFields({ req, restApi }) : acl.knownFields
+      } catch (error) {
+        return next(error)
+      }
+
       for (const action of acl.actionsResolver(req, restApi)) {
         if (action === undefined) {
           // action can be undefined, if the action is created from `actionFromBody` or `actionIfNotSelfUser`
           continue
         }
 
-        missingPrivilegeParams.push({ action, resource: acl.resource, objects, user } as AnyPrivilegeOnParam)
+        missingPrivilegeParams.push({
+          action,
+          resource: acl.resource,
+          objects,
+          user,
+          knownFields,
+        } as AnyPrivilegeOnParam)
+        aclByParam.push(acl)
       }
     }
 
@@ -268,7 +323,56 @@ export function acl(acls: AclEntry | AclEntry[]) {
       return next(error)
     }
 
-    const missingPrivileges = getMissingPrivileges(missingPrivilegeParams, userPrivileges)
+    let missingPrivileges: ReturnType<typeof getMissingPrivileges>
+    try {
+      missingPrivileges = getMissingPrivileges(missingPrivilegeParams, userPrivileges)
+    } catch (error) {
+      if (!isUndecidable(error)) {
+        return next(error)
+      }
+
+      // a privilege selects on a field the objects at hand do not carry: fetch the complete
+      // objects from the entries which know how, and decide again
+      try {
+        const resolving = new Map<ReturnType<typeof normalizeAclEntry>, MaybePromise<object[]>>()
+
+        await Promise.all(
+          missingPrivilegeParams.map(async (param, i) => {
+            const entry = aclByParam[i]
+            const { resolveObjects } = entry
+            if (resolveObjects === undefined) {
+              return
+            }
+
+            // the same entry may have produced several params: its objects are fetched once
+            let objects = resolving.get(entry)
+            if (objects === undefined) {
+              objects = resolveObjects({
+                req,
+                restApi,
+                objects: Array.isArray(param.objects) ? param.objects : [param.objects],
+              })
+              resolving.set(entry, objects)
+            }
+
+            param.objects = await objects
+            delete param.knownFields
+          })
+        )
+
+        missingPrivileges = getMissingPrivileges(missingPrivilegeParams, userPrivileges)
+      } catch (error) {
+        if (!isUndecidable(error)) {
+          return next(error)
+        }
+
+        // an undecidable privilege must never grant access
+        log.warn('the privileges of a request could not be decided', { error })
+
+        return next(new ApiError('not enough privileges', 403))
+      }
+    }
+
     if (missingPrivileges.length > 0) {
       return next(
         new ApiError('not enough privileges', 403, {

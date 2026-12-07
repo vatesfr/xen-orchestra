@@ -30,8 +30,18 @@ export class KubernetesService {
 
   /**
    * Forwards a REST request to CAPI and parsing the result
+   *
+   * `transformBody` rewrites the answer before it reaches the client, which is how a list
+   * is filtered down to the objects its reader is allowed to see. The body is then read
+   * whole instead of being streamed, so it is only used where the answer is known to be a
+   * small JSON document
    */
-  async forwardRequest(CAPIPath: string, req: ExRequest, res: ExResponse): Promise<void> {
+  async forwardRequest(
+    CAPIPath: string,
+    req: ExRequest,
+    res: ExResponse,
+    transformBody?: (body: unknown) => unknown
+  ): Promise<void> {
     let CAPIUrl = await this.#getTargetUrl(CAPIPath)
     const queryStart = req.url.indexOf('?')
     if (queryStart !== -1) CAPIUrl += req.url.slice(queryStart)
@@ -66,11 +76,17 @@ export class KubernetesService {
     const CAPIResContentType = CAPIRes.headers.get('content-type')
     if (CAPIResContentType !== null) res.contentType(CAPIResContentType)
 
-    if (CAPIRes.body) {
-      await pipeline(Readable.fromWeb(CAPIRes.body), res)
-    } else {
+    if (CAPIRes.body === null) {
       res.end()
+      return
     }
+
+    if (transformBody !== undefined) {
+      res.json(transformBody(await CAPIRes.json()))
+      return
+    }
+
+    await pipeline(Readable.fromWeb(CAPIRes.body), res)
   }
 
   /**

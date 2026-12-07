@@ -1,9 +1,17 @@
 import { unauthorized } from 'xo-common/api-errors.js'
 
 import { ApiError } from '../helpers/error.helper.mjs'
+import { createLogger } from '@xen-orchestra/log'
+import { hasPrivilegeOn, SupportedActions, type AnyPrivilege } from '@xen-orchestra/acl'
 import { KubernetesService } from './kubernetes.service.mjs'
+import type { RestApi } from '../rest-api/rest-api.mjs'
 import type { RouteDefinition } from '../router/types.mjs'
-import { SupportedActions } from '@xen-orchestra/acl'
+
+const log = createLogger('xo:rest-api:kubernetes-routes')
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 // Every CAPI endpoint is proxied, the routes are mounted on a wildcard endpoint
 export const KUBERNETES_WILDCARD_ENDPOINT = '/kubernetes/*'
@@ -27,6 +35,11 @@ export type KubernetesAclRule = {
   method: RouteDefinition['method']
   endpoint: string
   privilege: { resource: typeof KUBERNETES_ACL_RESOURCE; action: SupportedActions<typeof KUBERNETES_ACL_RESOURCE> }
+  /**
+   * The endpoint answers a list, and enforces the privilege by dropping the objects the
+   * user may not read instead of refusing the whole request
+   */
+  filtersResponse?: boolean
 }
 
 /**
@@ -41,6 +54,7 @@ export const KUBERNETES_ACL_RULES: KubernetesAclRule[] = [
       resource: 'kubernetes-cluster',
       action: 'read',
     },
+    filtersResponse: true,
   },
   {
     method: 'post',
@@ -171,10 +185,105 @@ export function getAclAction(
 /**
  * Returns the objects the privileges are checked against
  *
+ * These objects are the parameters of the endpoint, not the clusters themselves: the
+ * complete cluster is only fetched when a privilege needs a field it does not carry (see
+ * `resolveAclObjects`).
+ *
+ * An endpoint which filters its own response is checked against no object at all: every
+ * user who may read a cluster may call it, and only sees the clusters they may read.
+ *
  * Exported for testing
  */
-export function getAclObjects(method: RouteDefinition['method'], req: { url: string }): [Record<string, string>] {
-  return [findAclRule(method, getRequestPath(req))?.params ?? {}]
+export function getAclObjects(method: RouteDefinition['method'], req: { url: string }): Record<string, string>[] {
+  const match = findAclRule(method, getRequestPath(req))
+
+  if (match?.rule.filtersResponse === true) {
+    return []
+  }
+
+  return [match?.params ?? {}]
+}
+
+/**
+ * Returns the fields of the objects of `getAclObjects`, so that a selector reading any
+ * other field is reported as undecidable instead of silently failing to match
+ *
+ * Exported for testing
+ */
+export function getAclKnownFields(method: RouteDefinition['method'], req: { url: string }): string[] {
+  return Object.keys(getAclObjects(method, req)[0] ?? {})
+}
+
+/**
+ * Fetches the clusters the request is about, to decide a privilege which the parameters of
+ * the endpoint were not enough for
+ *
+ * Exported for testing
+ */
+export async function resolveAclObjects(restApi: RestApi, objects: object[]): Promise<object[]> {
+  const kubernetesService = restApi.ioc.get(KubernetesService)
+
+  return Promise.all(
+    objects.map(async object => {
+      const { id } = object as { id?: unknown }
+      if (typeof id !== 'string') {
+        return object
+      }
+
+      const cluster = await kubernetesService.getCluster(id)
+
+      return isRecord(cluster) ? cluster : object
+    })
+  )
+}
+
+/**
+ * Builds the filter which drops, from a list answered by CAPI, the clusters the user may
+ * not read, or `undefined` when the whole list may be answered as is
+ *
+ * Exported for testing
+ */
+export async function createResponseFilter(
+  restApi: RestApi,
+  privilege: KubernetesAclRule['privilege']
+): Promise<((body: unknown) => unknown) | undefined> {
+  const user = restApi.getCurrentUser()
+
+  if (user.permission === 'admin') {
+    return undefined
+  }
+
+  const userPrivileges = (await restApi.xoApp.getAclV2UserPrivileges(user.id)) as AnyPrivilege[]
+
+  return body => {
+    if (!Array.isArray(body)) {
+      // the list cannot be filtered, so it must not be answered: CAPI changed its shape
+      log.warn('cannot filter a kubernetes list which is not an array', { type: typeof body })
+
+      throw new ApiError('unexpected answer from the kubernetes proxy', 502)
+    }
+
+    return body.filter(object => {
+      if (!isRecord(object)) {
+        return false
+      }
+
+      try {
+        return hasPrivilegeOn({
+          user,
+          resource: privilege.resource,
+          action: privilege.action,
+          objects: object,
+          userPrivileges,
+        })
+      } catch (error) {
+        // an undecidable privilege must never grant access
+        log.warn('could not decide the privileges on a kubernetes object', { error })
+
+        return false
+      }
+    })
+  }
 }
 
 export const kubernetesRoutes: RouteDefinition[] = PROXIED_METHODS.map(method => ({
@@ -188,14 +297,17 @@ export const kubernetesRoutes: RouteDefinition[] = PROXIED_METHODS.map(method =>
         resource: KUBERNETES_ACL_RESOURCE,
         action: ({ req }) => getAclAction(method, req),
         objects: ({ req }) => getAclObjects(method, req),
+        knownFields: ({ req }) => getAclKnownFields(method, req),
+        resolveObjects: ({ restApi, objects }) => resolveAclObjects(restApi, objects),
       },
     },
   ],
   callback: async ({ req, res, restApi }) => {
     const path = getRequestPath(req)
+    const match = findAclRule(method, path)
 
     // an endpoint without privilege can only be used by an administrator
-    if (findAclRule(method, path) === undefined && restApi.getCurrentUser().permission !== 'admin') {
+    if (match === undefined && restApi.getCurrentUser().permission !== 'admin') {
       throw unauthorized()
     }
 
@@ -203,6 +315,11 @@ export const kubernetesRoutes: RouteDefinition[] = PROXIED_METHODS.map(method =>
 
     checkCAPISubPath(CAPISubPath)
 
-    await restApi.ioc.get(KubernetesService).forwardRequest(`${CAPI_PATH_PREFIX}${CAPISubPath}`, req, res)
+    const transformBody =
+      match?.rule.filtersResponse === true ? await createResponseFilter(restApi, match.rule.privilege) : undefined
+
+    await restApi.ioc
+      .get(KubernetesService)
+      .forwardRequest(`${CAPI_PATH_PREFIX}${CAPISubPath}`, req, res, transformBody)
   },
 }))
