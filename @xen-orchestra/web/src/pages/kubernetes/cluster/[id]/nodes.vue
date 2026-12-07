@@ -1,7 +1,7 @@
 <template>
   <VtsContentSidePanel class="nodes">
     <UiCard class="container">
-      <NodesTable :nodes :busy="!areNodesReady" :error="hasNodesFetchError" />
+      <NodesTable :nodes :busy="!areNodesReady" :error="hasNodeFetchError" />
     </UiCard>
     <template #panel>
       <NodeSidePanel :node="selectedNode" @close="selectedNode = undefined" />
@@ -23,7 +23,7 @@ const { cluster } = defineProps<{
   cluster: XoKubernetesCluster
 }>()
 
-const { areNodesReady, hasNodesFetchError, nodesByCluster } = useXoKubernetesNodeCollection()
+const { areNodesReady, hasNodeFetchError, nodesByCluster } = useXoKubernetesNodeCollection()
 
 const nodes = computed(() => nodesByCluster.value.get(cluster.id) ?? [])
 
