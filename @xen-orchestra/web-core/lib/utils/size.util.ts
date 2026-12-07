@@ -47,7 +47,9 @@ export function formatSize(bytes: number, decimals: number): string {
 
 export type SizeUnit = 'MiB' | 'GiB' | 'TiB'
 
-export const SIZE_UNITS: SizeUnit[] = ['MiB', 'GiB', 'TiB']
+export type SizeUnits = [SizeUnit, ...SizeUnit[]]
+
+export const SIZE_UNITS: SizeUnits = ['MiB', 'GiB', 'TiB']
 
 export function sizeToBytes(value: number, unit: SizeUnit): number {
   return Math.round(value * SIZE_UNIT_BYTES[unit])

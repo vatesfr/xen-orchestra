@@ -29,7 +29,7 @@ import VtsSelect from '@core/components/select/VtsSelect.vue'
 import UiInput from '@core/components/ui/input/UiInput.vue'
 import { useFormSelect } from '@core/packages/form-select'
 import { mergeInputWrapperMessages } from '@core/utils/input-wrapper-message.util.ts'
-import { bytesToSize, SIZE_UNITS, type SizeUnit, sizeToBytes } from '@core/utils/size.util.ts'
+import { bytesToSize, SIZE_UNITS, type SizeUnit, type SizeUnits, sizeToBytes } from '@core/utils/size.util.ts'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -41,7 +41,7 @@ const {
   error,
 } = defineProps<{
   label: string
-  units?: SizeUnit[]
+  units?: SizeUnits
   required?: boolean
   disabled?: boolean
   disabledReason?: string

@@ -1,7 +1,7 @@
 import VtsSelect from '@core/components/select/VtsSelect.vue'
 import VtsSizeInput from '@core/components/size-input/VtsSizeInput.vue'
 import UiInput from '@core/components/ui/input/UiInput.vue'
-import type { SizeUnit } from '@core/utils/size.util.ts'
+import type { SizeUnits } from '@core/utils/size.util.ts'
 import { GIB, MIB, TIB } from '@core-test/byte-sizes.ts'
 import { createGlobalTestConfig } from '@core-test/create-global-test-config.ts'
 import { setFieldValue } from '@core-test/field-events.ts'
@@ -39,13 +39,18 @@ function readSize(wrapper: VueWrapper) {
 }
 
 describe('VtsSizeInput', () => {
+  it('rejects an empty unit list at compile time', () => {
+    // @ts-expect-error A size needs a unit to be shown in
+    assertType<SizeInputProps>({ label: 'Size', units: [] })
+  })
+
   it('shows the model in the unit that fits best', () => {
     expect(readSize(mountSizeInput({ modelValue: 1.5 * GIB }))).toEqual({ value: '1.5', units: [t('bytes:gi')] })
   })
 
   it.each([
     { label: 'GiB', units: undefined, expected: [t('bytes:gi')] },
-    { label: 'the first unit without GiB', units: ['TiB', 'MiB'] as SizeUnit[], expected: [t('bytes:ti')] },
+    { label: 'the first unit without GiB', units: ['TiB', 'MiB'] as SizeUnits, expected: [t('bytes:ti')] },
   ])('shows an empty field with $label preselected without model', ({ units, expected }) => {
     expect(readSize(mountSizeInput({ units }))).toEqual({ value: '', units: expected })
   })
