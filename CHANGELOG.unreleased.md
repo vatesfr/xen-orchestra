@@ -41,6 +41,7 @@
 - [xo-server] Fix a server that could no longer be enabled (`incorrect state`) until xo-server was restarted (PR [#10834](https://github.com/vatesfr/xen-orchestra/pull/10834))
 - [xo-server] Fix XO taking up to a minute to reconnect to a pool after its toolstack restarts, with actions failing with `AssertionError` (PR [#10834](https://github.com/vatesfr/xen-orchestra/pull/10834))
 - [Backups] After a merge in the middle of a delta chain, its disks are no longer reported as full (PR [#10685](https://github.com/vatesfr/xen-orchestra/pull/10685))
+- [V2V] better hanlding of efi VMs (PR [#11001](https://github.com/vatesfr/xen-orchestra/pull/11001))
 
 ### Packages to release
 
@@ -61,6 +62,7 @@
 - @vates/task minor
 - @vates/types minor
 - @xen-orchestra/acl minor
+- @xen-orchestra/autopilot-docking patch
 - @xen-orchestra/backup-archive major
 - @xen-orchestra/backups minor
 - @xen-orchestra/disk-cli minor
