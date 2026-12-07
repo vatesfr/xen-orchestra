@@ -16,7 +16,8 @@ import {
 import { inject } from 'inversify'
 import { provide } from 'inversify-binding-decorators'
 import type { Request as ExRequest } from 'express'
-import type { XoApp, XoProxy } from '@vates/types'
+import type { XoApp, XoProxy, XoVm } from '@vates/types'
+import { noSuchObject } from 'xo-common/api-errors.js'
 
 import { acl } from '../middlewares/acl.middleware.mjs'
 import { ApiError } from '../helpers/error.helper.mjs'
@@ -40,6 +41,26 @@ import {
 import type { SendObjects } from '../helpers/helper.type.mjs'
 import { XoController } from '../abstract-classes/xo-controller.mjs'
 import { RestApi } from '../rest-api/rest-api.mjs'
+
+/**
+ * The vm destroyed along with the proxy for the ACL middleware: empty
+ * when the proxy has no vm, or when its VM no longer exists
+ */
+export async function getProxyVms(restApi: RestApi, id: XoProxy['id']): Promise<XoVm[]> {
+  const { vmUuid } = await restApi.xoApp.getProxy(id)
+  if (vmUuid === undefined) {
+    return []
+  }
+
+  try {
+    return [restApi.getObject<XoVm>(vmUuid, 'VM')]
+  } catch (error) {
+    if (noSuchObject.is(error)) {
+      return []
+    }
+    throw error
+  }
+}
 
 function isProxyUnreachable(error: unknown): boolean {
   return error instanceof Error && 'code' in error && error.code === 'PROXY_UNREACHABLE'
@@ -191,22 +212,28 @@ export class ProxyController extends XoController<XoProxy> {
    *
    * Destroys the VM of the proxy, if it has one, with its disks and snapshots, then removes the proxy from Xen Orchestra.
    *
-   * Required privilege:
+   * Required privileges:
    * - resource: proxy, action: delete
-   *
-   * This privilege is enough to destroy the VM of the proxy: no privilege on that VM is checked.
+   * - resource: vm, action: delete (on the VM of the proxy, if it has one)
    *
    * @example id "e625ea0c-a876-405a-b838-109d762efe88"
    */
   @Extension('x-mcp-exposure', 'confirm')
   @Delete('{id}')
   @Middlewares(
-    acl({
-      resource: 'proxy',
-      action: 'delete',
-      objectId: 'params.id',
-      getObject: ({ restApi }) => restApi.xoApp.getProxy,
-    })
+    acl([
+      {
+        resource: 'proxy',
+        action: 'delete',
+        objectId: 'params.id',
+        getObject: ({ restApi }) => restApi.xoApp.getProxy,
+      },
+      {
+        resource: 'vm',
+        action: 'delete',
+        objects: ({ req, restApi }) => getProxyVms(restApi, req.params.id as XoProxy['id']),
+      },
+    ])
   )
   @SuccessResponse(noContentResp.status, noContentResp.description)
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)

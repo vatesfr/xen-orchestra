@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
+import { noSuchObject } from 'xo-common/api-errors.js'
+
 import { ApiError } from '../helpers/error.helper.mjs'
-import { ProxyController } from './proxy.controller.mjs'
+import { getProxyVms, ProxyController } from './proxy.controller.mjs'
 import type { RestApi } from '../rest-api/rest-api.mjs'
 
 const proxyId = 'e625ea0c-a876-405a-b838-109d762efe88'
@@ -83,5 +85,49 @@ describe('ProxyController.deleteProxy', () => {
     await controller.deleteProxy(proxyId)
 
     assert.deepEqual(calls, [['destroyProxy', proxyId]])
+  })
+})
+
+describe('getProxyVms', () => {
+  const vmId = '613f541c-4bed-fc77-7ca8-2db6b68f079c'
+  const vm = { id: vmId, type: 'VM' }
+
+  function createRestApi(proxy: { vmUuid?: string }, getObject: (id: string, type: string) => unknown) {
+    return {
+      xoApp: { getProxy: async () => proxy },
+      getObject,
+    } as unknown as RestApi
+  }
+
+  it('returns the VM of the proxy', async () => {
+    const restApi = createRestApi({ vmUuid: vmId }, (id, type) => {
+      assert.deepEqual([id, type], [vmId, 'VM'])
+      return vm
+    })
+
+    assert.deepEqual(await getProxyVms(restApi, proxyId as never), [vm])
+  })
+
+  it('returns no VM when the proxy has none', async () => {
+    const restApi = createRestApi({}, () => assert.fail('getObject must not be called'))
+
+    assert.deepEqual(await getProxyVms(restApi, proxyId as never), [])
+  })
+
+  it('returns no VM when the VM of the proxy no longer exists', async () => {
+    const restApi = createRestApi({ vmUuid: vmId }, id => {
+      throw noSuchObject(id, 'VM')
+    })
+
+    assert.deepEqual(await getProxyVms(restApi, proxyId as never), [])
+  })
+
+  it('rethrows unrelated errors', async () => {
+    const unrelatedError = new Error('unexpected')
+    const restApi = createRestApi({ vmUuid: vmId }, () => {
+      throw unrelatedError
+    })
+
+    await assert.rejects(getProxyVms(restApi, proxyId as never), error => error === unrelatedError)
   })
 })
