@@ -4,8 +4,6 @@
 //   - `'ignore'` (default): nothing, as a worker stuck in a step;
 //   - `'result'`: sends a failure result, then disconnects, and exits;
 //   - `'result-then-linger'`: sends a failure result, and disconnects only after `lingerMs`;
-//   - `'heartbeat'`: sends the log `{ beat: i }` every `heartbeatMs`, `heartbeatCount` times, then nothing, as a worker
-//     that merges, then gets stuck;
 // - `end`, what it does once it has sent its PID:
 //   - `'stay'` (default): nothing, it runs until killed or aborted;
 //   - `'success'`: sends a success result, then disconnects after `lingerMs`;
@@ -19,8 +17,6 @@
 const send = message => new Promise(resolve => process.send(message, resolve))
 
 // the options of the `run` message used by the `abort` messages
-let heartbeatCount = 0
-let heartbeatMs = 0
 let lingerMs = 0
 let onAbort = 'ignore'
 
@@ -29,7 +25,7 @@ process.on('message', async message => {
 
   if (message.action === 'run') {
     const { end = 'stay', ignoreSigterm = false } = message.data
-    ;({ heartbeatCount = 0, heartbeatMs = 0, lingerMs = 0, onAbort = 'ignore' } = message.data)
+    ;({ lingerMs = 0, onAbort = 'ignore' } = message.data)
 
     if (ignoreSigterm) {
       process.on('SIGTERM', () => {})
@@ -52,11 +48,6 @@ process.on('message', async message => {
     if (onAbort === 'result' || onAbort === 'result-then-linger') {
       await send({ type: 'result', result: { name: 'AbortError' }, status: 'failure' })
       setTimeout(() => process.disconnect(), onAbort === 'result' ? 0 : lingerMs)
-    } else if (onAbort === 'heartbeat') {
-      for (let i = 0; i < heartbeatCount; ++i) {
-        await new Promise(resolve => setTimeout(resolve, heartbeatMs))
-        await send({ type: 'log', data: { beat: i } })
-      }
     }
   }
 })

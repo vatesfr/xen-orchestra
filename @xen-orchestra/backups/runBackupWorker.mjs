@@ -91,7 +91,7 @@ export function runBackupWorker(
       // with a callback, a failure is passed to it instead of being emitted as an `error` event
       worker.send(message, error => {
         if (error != null) {
-          warn('message could not be sent to the backup worker', { error, message })
+          warn('message could not be sent to the backup worker', { action: message.action, error })
         }
       })
     }
@@ -114,8 +114,17 @@ export function runBackupWorker(
         giveUpTimeout = setTimeout(() => {
           warn('backup worker still there after SIGKILL, not waiting for it anymore', { pid: worker.pid })
           settle(reject, getAbortReason())
+          if (worker.connected) {
+            worker.disconnect()
+          }
         }, _giveUpDelay)
       }, _sigkillDelay)
+    }
+
+    // not `refresh()`, which does nothing on the timers of `mock.timers` used by the tests
+    const startKillTimeout = () => {
+      clearTimeout(killTimeout)
+      killTimeout = setTimeout(kill, killDelay)
     }
 
     // the worker is killed only when it sends nothing anymore: a merge, which the skip of the cleanup may not stop,
@@ -123,7 +132,7 @@ export function runBackupWorker(
     const onCleanupAbort = () => {
       send({ action: 'abort', skipCleanup: true })
       if (killDelay !== undefined && !settled) {
-        killTimeout = setTimeout(kill, killDelay)
+        startKillTimeout()
       }
     }
 
@@ -159,7 +168,9 @@ export function runBackupWorker(
             settle(reject, message.result)
           }
         } else if (message.type === 'log') {
-          killTimeout?.refresh()
+          if (killTimeout !== undefined) {
+            startKillTimeout()
+          }
           onLog(message.data)
         }
       } catch (error) {

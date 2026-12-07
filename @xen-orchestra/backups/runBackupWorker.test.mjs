@@ -35,6 +35,21 @@ function run(data, opts) {
   }
 }
 
+function fakeWorker() {
+  const calls = []
+  const worker = Object.assign(new EventEmitter(), {
+    calls,
+    connected: true,
+    disconnect: () => {
+      calls.push('disconnect')
+      worker.connected = false
+    },
+    kill: signal => calls.push(signal),
+    send: () => {},
+  })
+  return worker
+}
+
 const isAlive = pid => {
   try {
     process.kill(pid, 0)
@@ -110,22 +125,30 @@ describe('runBackupWorker()', () => {
   })
 
   describe('kill', () => {
-    it('does not kill a worker while it sends logs, and kills it once it stops', async () => {
+    it('does not kill a worker while it sends logs, and kills it once it stops', async t => {
+      t.mock.timers.enable({ apis: ['setTimeout'] })
+      const worker = fakeWorker()
       const controller = new AbortController()
-      let killedAfter
-      const worker = run(
-        { heartbeatCount: 6, heartbeatMs: 50, onAbort: 'heartbeat' },
-        // killDelay is well above heartbeatMs, so that a slow machine does not kill the worker between two logs
-        { cleanupSignal: controller.signal, killDelay: 400, onKill: () => (killedAfter = Date.now() - start) }
-      )
+      const promise = runBackupWorker({}, noop, {
+        cleanupSignal: controller.signal,
+        killDelay: 400,
+        _fork: () => worker,
+      })
 
-      await worker.pid
-      const start = Date.now()
       controller.abort()
+      for (let i = 0; i < 6; ++i) {
+        t.mock.timers.tick(399)
+        worker.emit('message', { type: 'log', data: {} })
+      }
+      assert.deepEqual(worker.calls, [], 'not killed while it sends logs')
 
-      await assert.rejects(worker.promise, { name: 'AbortError' })
-      assert.equal(worker.logs.filter(_ => _.beat !== undefined).length, 6, 'not killed while it sends logs')
-      assert.ok(killedAfter >= 300 + 400, `killed killDelay after its last log (${killedAfter} ms)`)
+      t.mock.timers.tick(399)
+      assert.deepEqual(worker.calls, [])
+      t.mock.timers.tick(1)
+      assert.deepEqual(worker.calls, ['SIGTERM'], 'killed killDelay after its last log')
+
+      worker.emit('close', null, 'SIGTERM')
+      await assert.rejects(promise, error => error === controller.signal.reason)
     })
 
     it('kills a worker that does not stop after the skip of its cleanup', async () => {
@@ -185,14 +208,9 @@ describe('runBackupWorker()', () => {
       assert.equal(isAlive(pid), false)
     })
 
-    it('stops waiting for a worker that is still there after SIGKILL', async () => {
+    it('stops waiting for a worker that is still there after SIGKILL, and disconnects from it', async () => {
       // as a process in uninterruptible I/O: it never closes
-      const kills = []
-      const worker = Object.assign(new EventEmitter(), {
-        connected: true,
-        kill: signal => kills.push(signal),
-        send: () => {},
-      })
+      const worker = fakeWorker()
       const controller = new AbortController()
       const promise = runBackupWorker({}, noop, {
         cleanupSignal: controller.signal,
@@ -205,7 +223,7 @@ describe('runBackupWorker()', () => {
       controller.abort()
 
       await assert.rejects(promise, error => error === controller.signal.reason)
-      assert.deepEqual(kills, ['SIGTERM', 'SIGKILL'])
+      assert.deepEqual(worker.calls, ['SIGTERM', 'SIGKILL', 'disconnect'])
     })
 
     it('does not kill the worker after an abort without the skip of its cleanup', async () => {
