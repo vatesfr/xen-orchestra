@@ -7,13 +7,14 @@ import {
   badRequestResp,
   forbiddenOperationResp,
   invalidParameters,
+  notFoundResp,
+  resourceAlreadyExists,
   serviceUnavailableResp,
   unauthorizedResp,
 } from '../open-api/common/response.common.mjs'
 
 const log = createLogger('xo:rest-api:kubernetes-openapi-helper')
 
-const CAPI_IGNORED_PATHS = new Set(['/ping'])
 const CAPI_SCHEMA_PREFIX = 'Kubernetes'
 const SCHEMA_REF_PREFIX = '#/components/schemas/'
 
@@ -21,12 +22,14 @@ const SCHEMA_REF_PREFIX = '#/components/schemas/'
 const IMPORTED_OPERATION_FIELDS = ['parameters', 'requestBody', 'responses', 'summary'] as const
 
 // Header parameters describing the HTTP protocol itself
-const IGNORED_HEADER_PARAMETERS = new Set(['accept', 'content-type'])
+const IGNORED_HEADER_PARAMETERS = new Set(['accept', 'content-type', 'api-key'])
 
 const XO_ERROR_RESPONSES = {
   [badRequestResp.status]: { description: badRequestResp.description },
   [unauthorizedResp.status]: { description: unauthorizedResp.description },
   [forbiddenOperationResp.status]: { description: forbiddenOperationResp.description },
+  [notFoundResp.status]: { description: notFoundResp.description },
+  [resourceAlreadyExists.status]: { description: resourceAlreadyExists.description },
   [invalidParameters.status]: { description: invalidParameters.description },
   [badGatewayResp.status]: { description: badGatewayResp.description },
   [serviceUnavailableResp.status]: { description: serviceUnavailableResp.description },
@@ -194,7 +197,7 @@ export function transformCapiSpec(spec: unknown, aclRules: KubernetesAclRule[] =
   prefixSchemaRefs(source)
 
   for (const [CAPIPath, pathItem] of Object.entries(source.paths as Record<string, unknown>)) {
-    if (CAPI_IGNORED_PATHS.has(CAPIPath) || !isRecord(pathItem)) {
+    if ((CAPIPath !== '/kubernetes' && !CAPIPath.startsWith('/kubernetes/')) || !isRecord(pathItem)) {
       continue
     }
 
