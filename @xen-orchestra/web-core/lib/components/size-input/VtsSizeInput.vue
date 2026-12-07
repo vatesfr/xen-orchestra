@@ -87,6 +87,11 @@ const typedValue = computed({
 const selectedUnit = computed({
   get: () => fieldUnit.value,
   set: unit => {
+    // The select writes back the unit `showBytes` just set: emitting would round the parent's size
+    if (unit === fieldUnit.value) {
+      return
+    }
+
     fieldUnit.value = unit
     setBytesFromField()
   },

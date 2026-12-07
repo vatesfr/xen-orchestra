@@ -9,7 +9,7 @@ import { findAccentedInfos } from '@core-test/find-accented-labels.ts'
 import { t } from '@core-test/i18n.ts'
 import { readForwardedFlag } from '@core-test/read-forwarded-flag.ts'
 import { chooseSelectOption, findSelectOptionLabels, findShownSelections, openSelect } from '@core-test/select.ts'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 
 type SizeInputProps = InstanceType<typeof VtsSizeInput>['$props']
 
@@ -102,6 +102,28 @@ describe('VtsSizeInput', () => {
     await wrapper.setProps({ modelValue })
 
     expect(readSize(wrapper)).toEqual(expected)
+  })
+
+  // Shown as 1.23 TiB: emitting the shown value would round the size away
+  const UNROUNDED_SIZE = 1.23456 * TIB
+
+  it.each([
+    { label: 'at mount', mountWithSize: () => mountSizeInput({ modelValue: UNROUNDED_SIZE }) },
+    {
+      label: 'when the parent sets it',
+      mountWithSize: async () => {
+        const wrapper = mountSizeInput({ modelValue: GIB })
+        await wrapper.setProps({ modelValue: UNROUNDED_SIZE })
+
+        return wrapper
+      },
+    },
+  ])('emits nothing when it shows a size in another unit $label', async ({ mountWithSize }) => {
+    const wrapper = await mountWithSize()
+    await flushPromises()
+
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    expect(readSize(wrapper)).toEqual({ value: '1.23', units: [t('bytes:ti')] })
   })
 
   it('shows the size the parent sets back after the user typed it', async () => {
