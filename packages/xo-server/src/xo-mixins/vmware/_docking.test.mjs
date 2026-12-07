@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { Task } from '@xen-orchestra/mixins/Tasks.mjs'
 
 import { diagnoseOffline, findDockingIso, dockImportedVm } from './_docking.mjs'
+import { LATEST_DOCKING_ISO_VERSION } from './_dockingInputs.mjs'
 
 const VM_REF = 'OpaqueRef:vm'
 const CONTEXT = { vmId: 'vm-uuid', sourceVmId: '54' }
@@ -44,7 +45,7 @@ function fakeXapi({ failingRestores = new Set(), firmware = 'bios', platform = {
   }
   const iso = {
     $ref: 'OpaqueRef:iso',
-    name_label: 'vates-autopilot-docking-20261112T084512Z-abcdef12.iso',
+    name_label: `vates-autopilot-docking-${LATEST_DOCKING_ISO_VERSION}.iso`,
     $SR: { content_type: 'iso' },
   }
   return {
@@ -197,6 +198,22 @@ test('findDockingIso', async t => {
     assert.throws(() => findDockingIso(poolWith('vates-autopilot-docking-latest.iso'), CONTEXT), {
       code: 'DOCKING_ISO_NOT_FOUND',
     })
+  })
+
+  await t.test('warns when the ISO is older than the latest Vates build, and uses it anyway', async () => {
+    const { task, steps } = recordSteps()
+    const name = 'vates-autopilot-docking-20261101T120000Z-12345678.iso'
+    assert.equal((await task.run(() => findDockingIso(poolWith(name), CONTEXT))).name_label, name)
+    assert.deepEqual(steps, [
+      `warning: the docking ISO ${name} is older than the latest one, vates-autopilot-docking-${LATEST_DOCKING_ISO_VERSION}.iso: deploy it on the pool`,
+      'import: success',
+    ])
+  })
+
+  await t.test('does not warn for the latest Vates build', async () => {
+    const { task, steps } = recordSteps()
+    await task.run(() => findDockingIso(poolWith(`vates-autopilot-docking-${LATEST_DOCKING_ISO_VERSION}.iso`), CONTEXT))
+    assert.deepEqual(steps, ['import: success'])
   })
 })
 
