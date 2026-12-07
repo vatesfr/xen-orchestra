@@ -72,7 +72,7 @@ const getIpConfigurationMode = (ipMode: string) => {
   }
 }
 
-const { items: filteredPifs, filter, schema } = usePifQueryBuilder('pif', () => pifs)
+const { items: filteredPifs, filter, schema } = usePifQueryBuilder('pifs', () => pifs)
 
 const state = useTableState({
   busy: logicNot(isReady),

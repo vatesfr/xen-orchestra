@@ -69,7 +69,7 @@ const {
   items: filteredSrs,
   filter,
   schema,
-} = useSrQueryBuilder('sr', () => rawSrs, {
+} = useSrQueryBuilder('srs', () => rawSrs, {
   pool: () => pool,
   scope: () => scope,
 })

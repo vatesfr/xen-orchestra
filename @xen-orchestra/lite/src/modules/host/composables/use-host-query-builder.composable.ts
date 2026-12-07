@@ -89,7 +89,7 @@ export function useHostQueryBuilder(
     }),
     version: useStringSchema(t('version')),
     manufacturerInfo: useStringSchema(t('manufacturer-info')),
-    cpuCount: useNumberSchema(t('cpus')),
+    cpuCount: useNumberSchema(t('total-cpus')),
     srNames: useStringSchema(t('connected-srs')),
     uuid: useStringSchema(t('uuid')),
   })

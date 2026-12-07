@@ -30,9 +30,6 @@ export type PifFilterableData = XenApiPif & {
   tags: string[]
 }
 
-// In Mb/s, like the speed reported by the PIF metrics
-const SPEEDS = [100, 1000, 10000, 25000, 40000, 100000]
-
 export function usePifQueryBuilder(
   id: string,
   rawPifs: MaybeRefOrGetter<XenApiPif[]>,
@@ -82,7 +79,7 @@ export function usePifQueryBuilder(
     VLAN: useNumberSchema(t('vlan')),
     ipAddresses: useStringSchema(t('ip-address')),
     MAC: useStringSchema(t('mac-address')),
-    ip_configuration_mode: useStringSchema(t('mode'), {
+    ip_configuration_mode: useStringSchema(t('ip-mode'), {
       [IP_CONFIGURATION_MODE.STATIC]: t('static'),
       [IP_CONFIGURATION_MODE.DHCP]: t('dhcp'),
       [IP_CONFIGURATION_MODE.NONE]: t('none'),
@@ -96,10 +93,15 @@ export function usePifQueryBuilder(
     DNS: useStringSchema(t('dns')),
     gateway: useStringSchema(t('gateway')),
     MTU: useNumberSchema(t('mtu')),
-    speed: useNumberSchema(
-      t('speed'),
-      Object.fromEntries(SPEEDS.map(speed => [speed, humanFormat(speed * 1000000, { scale: 'SI', unit: 'b/s' })]))
-    ),
+    // In Mb/s, like the speed reported by the PIF metrics
+    speed: useNumberSchema(t('speed'), {
+      100: humanFormat(100 * 1000000, { scale: 'SI', unit: 'b/s' }),
+      1000: humanFormat(1000 * 1000000, { scale: 'SI', unit: 'b/s' }),
+      10000: humanFormat(10000 * 1000000, { scale: 'SI', unit: 'b/s' }),
+      25000: humanFormat(25000 * 1000000, { scale: 'SI', unit: 'b/s' }),
+      40000: humanFormat(40000 * 1000000, { scale: 'SI', unit: 'b/s' }),
+      100000: humanFormat(100000 * 1000000, { scale: 'SI', unit: 'b/s' }),
+    }),
     nbd: useBooleanSchema(t('network-block-device'), {
       true: t('on'),
       false: t('off'),

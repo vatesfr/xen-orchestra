@@ -62,7 +62,7 @@ const hasError = logicOr(() => error, hasPifError)
 
 const selectedHostId = useRouteQuery('id')
 
-const { items: filteredHosts, filter, schema } = useHostQueryBuilder('host', () => rawHosts)
+const { items: filteredHosts, filter, schema } = useHostQueryBuilder('hosts', () => rawHosts)
 
 const state = useTableState({
   busy: logicNot(isReady),

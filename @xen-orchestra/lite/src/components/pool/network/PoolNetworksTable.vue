@@ -69,7 +69,7 @@ const getVlanLabel = (vlan: number | undefined) => {
 
 const getLockingMode = (lockingMode: string) => (lockingMode === 'disabled' ? t('disabled') : t('unlocked'))
 
-const { items: filteredNetworks, filter, schema } = useNetworkQueryBuilder('nw', () => networks)
+const { items: filteredNetworks, filter, schema } = useNetworkQueryBuilder('networks', () => networks)
 
 const { pageRecords: paginatedNetworks, paginationBindings } = usePagination('networks', filteredNetworks)
 

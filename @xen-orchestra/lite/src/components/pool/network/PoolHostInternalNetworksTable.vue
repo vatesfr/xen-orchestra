@@ -60,7 +60,11 @@ const selectedNetworkId = useRouteQuery('id')
 
 const getLockingMode = (lockingMode: string) => (lockingMode === 'disabled' ? t('disabled') : t('unlocked'))
 
-const { items: filteredNetworks, filter, schema } = useNetworkQueryBuilder('inw', () => networks, { internal: true })
+const {
+  items: filteredNetworks,
+  filter,
+  schema,
+} = useNetworkQueryBuilder('internal-networks', () => networks, { internal: true })
 
 const { pageRecords: paginatedNetworks, paginationBindings } = usePagination('internal-networks', filteredNetworks)
 

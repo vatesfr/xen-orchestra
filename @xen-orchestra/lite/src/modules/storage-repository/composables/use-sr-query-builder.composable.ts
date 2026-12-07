@@ -96,25 +96,38 @@ export function useSrQueryBuilder(
       true: t('shared'),
       false: t('local'),
     }),
-    usedSpace: useNumberSchema(
-      t('used-space'),
-      Object.fromEntries([10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map(n => [n, t('n-percent', { n })]))
-    ),
+    usedSpace: useNumberSchema(t('used-space'), {
+      10: t('n-percent', { n: 10 }),
+      20: t('n-percent', { n: 20 }),
+      30: t('n-percent', { n: 30 }),
+      40: t('n-percent', { n: 40 }),
+      50: t('n-percent', { n: 50 }),
+      60: t('n-percent', { n: 60 }),
+      70: t('n-percent', { n: 70 }),
+      80: t('n-percent', { n: 80 }),
+      90: t('n-percent', { n: 90 }),
+      100: t('n-percent', { n: 100 }),
+    }),
     tags: useStringSchema(t('tags')),
     // "thin" and "thick" are technical names, not translated
     provisioning: useStringSchema(t('provisioning'), {
-      thin: 'Thin',
-      thick: 'Thick',
+      thin: 'thin',
+      thick: 'thick',
       unknown: t('unknown'),
     } satisfies Record<SrAllocationStrategy, string>),
     isHa: useBooleanSchema(t('high-availability'), {
       true: t('enabled'),
       false: t('disabled'),
     }),
-    physical_size: useNumberSchema(
-      t('total-space'),
-      Object.fromEntries([64, 128, 256, 512, 1024, 2048, 4096].map(n => [n * ONE_GB, t('n-gb', { n })]))
-    ),
+    physical_size: useNumberSchema(t('total-space'), {
+      [64 * ONE_GB]: t('n-gb', { n: 64 }),
+      [128 * ONE_GB]: t('n-gb', { n: 128 }),
+      [256 * ONE_GB]: t('n-gb', { n: 256 }),
+      [512 * ONE_GB]: t('n-gb', { n: 512 }),
+      [1024 * ONE_GB]: t('n-gb', { n: 1024 }),
+      [2048 * ONE_GB]: t('n-gb', { n: 2048 }),
+      [4096 * ONE_GB]: t('n-gb', { n: 4096 }),
+    }),
     hostNames: useStringSchema(t('hosts')),
     vdisCount: useNumberSchema(t('vdis')),
     snapshotVdisCount: useNumberSchema(t('snapshot-vdis')),

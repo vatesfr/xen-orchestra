@@ -61,16 +61,14 @@ export function useNetworkQueryBuilder(
     '': useStringSchema(t('any-property')),
     name_label: useStringSchema(t('name')),
     name_description: useStringSchema(t('description')),
-    ...(internal
-      ? {}
-      : {
-          status: useStringSchema(t('status'), {
-            [CONNECTION_STATUS.CONNECTED]: t('connected'),
-            [CONNECTION_STATUS.PARTIALLY_CONNECTED]: t('partially-connected'),
-            [CONNECTION_STATUS.DISCONNECTED]: t('disconnected'),
-          } satisfies Record<NetworkStatus, string>),
-          vlan: useNumberSchema(t('vlan')),
-        }),
+    ...(!internal && {
+      status: useStringSchema(t('status'), {
+        [CONNECTION_STATUS.CONNECTED]: t('connected'),
+        [CONNECTION_STATUS.PARTIALLY_CONNECTED]: t('partially-connected'),
+        [CONNECTION_STATUS.DISCONNECTED]: t('disconnected'),
+      } satisfies Record<NetworkStatus, string>),
+      vlan: useNumberSchema(t('vlan')),
+    }),
     MTU: useNumberSchema(t('mtu')),
     default_locking_mode: useStringSchema(t('default-locking-mode'), {
       [NETWORK_DEFAULT_LOCKING_MODE.DISABLED]: t('disabled'),
@@ -80,13 +78,11 @@ export function useNetworkQueryBuilder(
       true: t('on'),
       false: t('off'),
     }),
-    ...(internal
-      ? {}
-      : {
-          pifsCount: useNumberSchema(t('pifs')),
-          pifDevices: useStringSchema(t('device')),
-          hostNames: useStringSchema(t('host')),
-        }),
+    ...(!internal && {
+      pifsCount: useNumberSchema(t('pifs')),
+      pifDevices: useStringSchema(t('device')),
+      hostNames: useStringSchema(t('host')),
+    }),
     tags: useStringSchema(t('tags')),
     uuid: useStringSchema(t('uuid')),
   })

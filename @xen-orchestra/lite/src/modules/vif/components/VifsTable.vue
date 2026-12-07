@@ -73,7 +73,7 @@ const { goToVifEdit } = useVifEdit()
 
 const selectedVifId = useRouteQuery('id')
 
-const { items: filteredVifs, filter, schema } = useVifQueryBuilder('vif', () => rawVifs, { vm: () => vm })
+const { items: filteredVifs, filter, schema } = useVifQueryBuilder('vifs', () => rawVifs, { vm: () => vm })
 
 const state = useTableState({
   busy: logicNot(isReady),
