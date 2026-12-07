@@ -24,6 +24,7 @@ import { createAbortRequests } from './_abortRequests.mjs'
  * @param {(log: object, event: object) => void} [params.onTaskUpdate]
  * @param {object} params.properties properties of the root task
  * @param {AbortSignal} [params.signal] the signal of the job run
+ * @returns {Promise<unknown>} the result of `fn`
  */
 export async function runInMainThread({ app, fn, onRootTaskStart, onTaskUpdate, properties, signal }) {
   // the caller's signals are read before creating the backup task, which is not a subtask of the caller's task
@@ -63,5 +64,31 @@ export async function runInMainThread({ app, fn, onRootTaskStart, onTaskUpdate, 
     })
   } finally {
     unfollow?.()
+  }
+}
+
+/**
+ * A run already aborted by one of the signals `runInMainThread()` follows is not run: its run task is recorded as
+ * `runInMainThread()` does, so that its job is `interrupted` wherever it would have run. Called by the other runners
+ * before they start the run.
+ *
+ * @param {object} params
+ * @param {object} params.app
+ * @param {object} params.jobData
+ * @param {(log: object, event: object) => void} [params.onRootTaskStart]
+ * @param {(log: object, event: object) => void} [params.onTaskUpdate]
+ * @param {AbortSignal} [params.signal] the signal of the job run
+ * @returns {Promise<never> | undefined} rejects with the abort, `undefined` when the run is not aborted
+ */
+export function recordAbortedRun({ app, jobData, onRootTaskStart, onTaskUpdate, signal }) {
+  if ([Task.abortSignal, Task.cleanupSignal, signal].some(signal => signal?.aborted)) {
+    return runInMainThread({
+      app,
+      fn: async () => {},
+      onRootTaskStart,
+      onTaskUpdate,
+      properties: { name: 'backup run', ...jobData },
+      signal,
+    })
   }
 }

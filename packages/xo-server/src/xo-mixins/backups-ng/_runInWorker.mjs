@@ -8,6 +8,7 @@ import { Task } from '@vates/task'
 
 import { createAbortRequests } from './_abortRequests.mjs'
 import { forwardResult } from '../../_handleBackupLog.mjs'
+import { recordAbortedRun } from './_runInMainThread.mjs'
 
 const { warn } = createLogger('xo:xo-mixins:backups-ng')
 
@@ -16,7 +17,8 @@ const { warn } = createLogger('xo:xo-mixins:backups-ng')
  *
  * The run is aborted by the same requests as in the xo-server process (see `runInMainThread()`), which reach the worker
  * through the signals of `runBackupWorker()`. The task lives in the worker: the user who requested the abort is
- * recorded here, through the progress handler, once the worker has sent the start of the run task.
+ * recorded here, through the progress handler, once the worker has sent the start of the run task. A run already
+ * aborted forks no worker: `recordAbortedRun()` records its run task, as in the xo-server process.
  *
  * When the worker ends without sending its result (killed after the skip of its cleanup, or by something else), the
  * run task and the tasks it left open are ended: `interrupted` when it was killed on abort or stopped with xo-server
@@ -29,6 +31,7 @@ const { warn } = createLogger('xo:xo-mixins:backups-ng')
  * @param {object} params.params parameters of the worker
  * @param {typeof defaultRunBackupWorker} [params.runBackupWorker] for the tests
  * @param {AbortSignal} [params.signal] the signal of the job run
+ * @returns {Promise<unknown>} the result of the run task, as the worker sent it
  */
 export async function runInWorker({
   app,
@@ -42,16 +45,35 @@ export async function runInWorker({
   const followedSignals = [Task.abortSignal, signal].filter(signal => signal !== undefined)
   const followedCleanupSignal = Task.cleanupSignal
 
+  const aborted = recordAbortedRun({ app, jobData: params.jobData, onRootTaskStart, onTaskUpdate, signal })
+  if (aborted !== undefined) {
+    return aborted
+  }
+
   const abortController = new AbortController()
   const cleanupController = new AbortController()
 
-  // the log of the run task, once the worker has sent its start
+  /**
+   * the log of the run task, once the worker has sent its start
+   *
+   * @type {{ id: string, result?: unknown } | undefined}
+   */
   let rootLog
-  // the end of the run task as the worker sent it: the backup log may then compute another status, e.g. `skipped`
+  /**
+   * the end of the run task as the worker sent it: the backup log may then compute another status, e.g. `skipped`
+   *
+   * @type {{ status: string, result: unknown } | undefined}
+   */
   let rootEnd
+  /** @type {unknown} */
   let result
 
+  /** @type {{ message: string, data: object }[]} */
   const pendingInfos = []
+  /**
+   * @param {string} message
+   * @param {object} data
+   */
   const info = (message, data) => {
     if (rootLog === undefined) {
       pendingInfos.push({ message, data })
@@ -87,9 +109,6 @@ export async function runInWorker({
 
   const unfollow = follow({ signals: followedSignals, cleanupSignal: followedCleanupSignal })
   try {
-    // a run aborted before it starts forks no worker, as `runInMainThread()` runs nothing
-    abortController.signal.throwIfAborted()
-
     await runBackupWorker(params, onLogFct, {
       signal: abortController.signal,
       cleanupSignal: cleanupController.signal,

@@ -329,13 +329,16 @@ describe('runInWorker()', () => {
       assert.equal(worker.opts.cleanupSignal.aborted, true)
     })
 
-    it('forks no worker when the job run is already cancelled', async () => {
+    it('forks no worker when the job run is already cancelled, and records its run task', async () => {
       const app = await createApp()
       const worker = createWorker({ backup: () => assert.fail('the backup must not run') })
-      const { pRun } = run(app, worker, { signal: AbortSignal.abort() })
+      const { pRoot, pRun } = run(app, worker, { signal: AbortSignal.abort() })
 
       await assert.rejects(pRun, { name: 'AbortError' })
       assert.equal(worker.opts, undefined, 'runBackupWorker() is not called')
+      const log = await app.tasks.get((await pRoot).id)
+      assert.deepEqual(log.properties, { name: 'backup run', jobId: 'job' })
+      assert.equal(log.status, 'interrupted')
     })
 
     it('records an abort requested before the first event of the worker once the run task starts', async () => {
