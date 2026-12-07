@@ -4,7 +4,9 @@ import type { FrontXoVbd } from '@/modules/vbd/remote-resources/use-xo-vbd-colle
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createBackupLog, createBackupLogVmTask } from '@/test/create-backup-log.ts'
+import { createTestRouter } from '@/test/create-test-router.ts'
 import { createVm } from '@/test/create-vm.ts'
+import { findTableColumn } from '@/test/find-table-cells.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
@@ -68,5 +70,28 @@ describe('virtual size', () => {
 
   it('leaves the virtual size empty for a VM that no longer exists', () => {
     expect(findVirtualSizeCell(createBackupLog({ tasks: [createBackupLogVmTask('vm-1')] })).text()).toBe('')
+  })
+})
+
+describe('sort', () => {
+  it('sorts a VM that no longer exists after the others', async () => {
+    vmCollectionMock.vms.value = [
+      createVm({
+        id: 'vm-1' as FrontXoVm['id'],
+        name_label: 'Alpha VM',
+        $VBDs: seedVmDisks([{ vbd: {}, vdi: { id: 'vdi-1' as FrontXoVdi['id'], size: 1_073_741_824 } }]),
+      }),
+    ]
+
+    const router = createTestRouter()
+
+    await router.push({ path: '/', query: { 'backup-log-vms.sort': 'virtualSize,asc' } })
+
+    const wrapper = mount(BackupLogBackedUpVmsTable, {
+      props: { backupLog: createBackupLog({ tasks: [createBackupLogVmTask('vm-1'), createBackupLogVmTask('vm-2')] }) },
+      global: createGlobalTestConfig({ router }),
+    })
+
+    expect(findTableColumn(wrapper, t('vm'))).toEqual(['Alpha VM', 'vm-2'])
   })
 })

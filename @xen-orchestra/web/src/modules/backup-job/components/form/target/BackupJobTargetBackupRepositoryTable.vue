@@ -52,6 +52,8 @@ const selectedIds = defineModel<FrontXoBackupRepository['id'][]>({ required: tru
 
 const { t } = useI18n()
 
+const { getBackupRepositoryTypeLabel } = useXoBackupRepositoryTypeLabel()
+
 const {
   items: displayedBrs,
   searchBindings,
@@ -94,7 +96,7 @@ const { HeadCells, BodyCells } = useBackupRepositoryColumns({
   }),
   body: (br: FrontXoBackupRepository) => {
     const parsedBrUrl = useXoBackupRepositoryParsedUrl(() => br)
-    const typeLabel = useXoBackupRepositoryTypeLabel(() => parsedBrUrl.value?.type)
+    const typeLabel = computed(() => getBackupRepositoryTypeLabel(parsedBrUrl.value?.type))
 
     return {
       checkbox: r =>
