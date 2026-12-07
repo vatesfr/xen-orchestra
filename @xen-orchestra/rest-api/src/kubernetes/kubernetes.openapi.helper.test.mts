@@ -278,7 +278,7 @@ describe('transformCAPISpec', () => {
     // this endpoint only declares a `200` in CAPI's specification
     const { responses } = transformFixture().paths['/kubernetes/clusters']!.post!
 
-    assert.deepEqual(Object.keys(responses).sort(), ['200', '400', '401', '403', '422', '502', '503'])
+    assert.deepEqual(Object.keys(responses).sort(), ['200', '400', '401', '403', '404', '409', '422', '502', '503'])
   })
 
   it('does not document a status which is not answered by XO', () => {
