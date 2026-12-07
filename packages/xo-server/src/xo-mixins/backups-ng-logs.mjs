@@ -2,6 +2,7 @@ import isEmpty from 'lodash/isEmpty.js'
 import iteratee from 'lodash/iteratee.js'
 import ms from 'ms'
 import sortedIndexBy from 'lodash/sortedIndexBy.js'
+import { isWorkerStopError } from '@xen-orchestra/backups/runBackupWorker.mjs'
 import { noSuchObject } from 'xo-common/api-errors.js'
 
 import { debounceWithKey } from '../_pDebounceWithKey.mjs'
@@ -14,10 +15,6 @@ const isSkippedError = error =>
 
 // the error of a task stopped by `AbortController#abort()`, serialized or not
 const isAbortError = error => error?.name === 'AbortError'
-
-// the error of a backup worker stopped by SIGTERM or SIGINT, serialized or not (see `workerExitError()`): a stop of
-// xo-server, whose service manager or terminal signals the backup workers too
-export const isWorkerStopError = error => error?.signal === 'SIGTERM' || error?.signal === 'SIGINT'
 
 // a failed task is interrupted when an abort was requested on it (`abortionRequested` event), whatever its error:
 // an `AbortError` alone may come from a pipeline or a timeout
