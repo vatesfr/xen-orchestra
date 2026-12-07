@@ -57,6 +57,11 @@ export const notImplementedResp = {
   description: 'Not implemented',
 } as const
 
+export const proxyUnreachableResp = {
+  status: 502,
+  description: 'Proxy unreachable',
+} as const
+
 export const resourceAlreadyExists = {
   status: 409,
   description: 'Resource already exists',
@@ -70,6 +75,11 @@ export const invalidParameters = {
 export const forbiddenOperationResp = {
   status: 403,
   description: 'Forbidden',
+} as const
+
+export const tooManyRequestsResp = {
+  status: 429,
+  description: 'Too many requests',
 } as const
 
 export const badRequestResp = {

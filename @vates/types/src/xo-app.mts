@@ -3,26 +3,40 @@ import type {
   AnyXoJob,
   AnyXoLog,
   NonXapiXoRecord,
+  XoBackupDiskPartition,
   XapiXoRecord,
   XoAuthenticationToken,
   XoBackupRepository,
+  XoBrowserMediaSession,
   XoConfigBackupArchive,
   XoGroup,
   XoHost,
+  XoMetadataBackupJob,
+  XoMirrorBackupJob,
+  XoNetwork,
+  XoPlugin,
   XoPool,
   XoPoolBackupArchive,
   XoProxy,
+  XoRecord,
   XoSchedule,
   XoServer,
+  XoSr,
   XoTask,
   XoUser,
+  XoVdi,
   XoVif,
   XoVm,
   XoVmBackupArchive,
+  XoVmBackupJob,
+  XoVmTemplate,
 } from './xo.mjs'
 import { VatesTask } from './lib/vates-task.mjs'
 import type { PluginRestRouteDefinition } from './lib/rest-api.mjs'
+import type { VmwareInventory } from './lib/xen-orchestra-vmware-explorer.mjs'
+import type { XoV2vStatus } from './lib/xen-orchestra-v2v.mjs'
 import type { RPU_RECOVERY_STEP_NAME } from './common.mjs'
+import type { Node as CmNode, Resolver } from 'complex-matcher'
 import {
   Xapi,
   XapiHostStats,
@@ -143,26 +157,80 @@ export type PoolRollingUpdateRecoveryError = {
 }
 
 export type PoolRollingUpdateRecoveryHost = {
-  status: 'pending' | 'running' | 'succeeded' | 'failed' | 'not-needed'
+  /** `interrupted`: left in progress by a run that is over */
+  status: 'pending' | 'running' | 'interrupted' | 'succeeded' | 'failed' | 'not-needed'
   steps: Record<RPU_RECOVERY_STEP_NAME, PoolRollingUpdateRecoveryStep>
   lastError: PoolRollingUpdateRecoveryError | null
+}
+
+/** a VM the last migrate back of the run could not bring to its original host */
+export type PoolRollingUpdateRecoveryVmConflict = {
+  vmId: string
+  /** unknown for a VM deleted before the run could read it */
+  vmName?: string
+  /** UUID of the host the VM was running on before the run */
+  hostId: string
+  /** `stopped` and `deleted`: left to the operator; `migration-failed`: retried by a resume */
+  reason: 'stopped' | 'deleted' | 'migration-failed'
+  /** XAPI error of the last migration, `migration-failed` only */
+  message?: string
+}
+
+/** what an operator changed, since the run, on a setting the run left changed or on an object of the run */
+export type PoolRollingUpdateRecoveryOperatorChange = {
+  /** `haHeartbeatSr`: a heartbeat SR needed to enable HA again no longer exists */
+  type: 'ha' | 'autoPowerOn' | 'wlb' | 'schedule' | 'haHeartbeatSr' | 'host' | 'vm'
+  /** pool, schedule, SR, host or VM UUID */
+  id: string
+  /** schedules enabled again only */
+  name?: string
+  /** `disabled` as the run left it, `present` for a heartbeat SR, a host or a VM */
+  expected: 'disabled' | 'present'
+  /** `missing` for a deleted schedule, heartbeat SR, host or VM */
+  observed: 'enabled' | 'missing'
+}
+
+/** hosts resumes added to the plan of the run: patches released since it started, or hosts new to the pool */
+export type PoolRollingUpdateRecoveryPlanChange = {
+  /** the last resume which added hosts */
+  attempt: number
+  /** UUIDs of hosts the run did not plan to update, or had finished, added by any resume */
+  addedHostIds: string[]
 }
 
 export type PoolRollingUpdateRecoveryRun = {
   runId: string
   poolId: string
-  status: 'preparing' | 'running' | 'interrupted' | 'resuming' | 'failed' | 'cleaning' | 'succeeded'
+  /** `awaiting-acceptance`: a resume found operator changes and waits for them to be accepted */
+  status:
+    | 'preparing'
+    | 'running'
+    | 'interrupted'
+    | 'resuming'
+    | 'failed'
+    | 'cleaning'
+    | 'succeeded'
+    | 'awaiting-acceptance'
   startedAt: string
   updatedAt: string
   finishedAt?: string
   interruptedAt?: string
   taskId?: string
   variant?: 'xcp' | 'xs-cdn'
+  /** 1 for the first attempt, incremented by each resume of the run */
+  attempt?: number
+  /** whether a resume would be accepted: run failed, interrupted or awaiting the acceptance of operator changes */
+  resumable?: boolean
   hostOrder?: string[]
   hosts: Record<string, PoolRollingUpdateRecoveryHost>
   lastError: PoolRollingUpdateRecoveryError | null
   /** VM UUID -> UUID of the host it must be started on */
   haltedPinnedVms: Record<string, string>
+  vmConflicts: PoolRollingUpdateRecoveryVmConflict[]
+  /** found by the last resume, the run stays `awaiting-acceptance` until they are accepted */
+  operatorChanges: PoolRollingUpdateRecoveryOperatorChange[]
+  /** absent when no resume changed the plan */
+  planChange?: PoolRollingUpdateRecoveryPlanChange
 }
 
 /** record unreadable or of an unknown schema version: recovery needs a human */
@@ -175,13 +243,13 @@ export type PoolRollingUpdateRecoveryBlocked = {
 
 export type PoolRollingUpdateRecovery = PoolRollingUpdateRecoveryRun | PoolRollingUpdateRecoveryBlocked
 
-/** A disk of a backup archive currently served as a read-only iSCSI LUN */
+/** A disk of a backup archive currently served as an iSCSI LUN */
 export type BackupArchiveDiskMount = {
   /** Handle to pass to `unmountBackupArchiveDisk` */
   id: string
   /** UUID of the SR introduced on the host */
   srUuid: string
-  /** UUID of the read-only VDI exposing the backup disk */
+  /** UUID of the VDI exposing the backup disk, read-only unless it is cached */
   vdiUuid: string
   /** IQN of the target serving the disk */
   iqn: string
@@ -198,6 +266,15 @@ type XoStoreRangeOptions = {
   lte?: string
   limit?: number
   reverse?: boolean
+}
+
+// `@xen-orchestra/vmware-explorer` is not typed
+export type EsxiConnectionParams = {
+  /** `host` or `host:port` */
+  host: string
+  user: string
+  password: string
+  sslVerify: boolean
 }
 
 export type XoApp = EventEmitter & {
@@ -242,12 +319,6 @@ export type XoApp = EventEmitter & {
     }
   }
 
-  /**
-   * the VM backup archives of the backup repositories, as a collection: `add`, `update` and
-   * `remove` events carrying the archive and its previous value
-   */
-  vmBackupArchives: EventEmitter
-
   tasks: EventEmitter & {
     abort(id: XoTask['id'], reason?: string): Promise<void>
     clearLogs(): Promise<void>
@@ -286,6 +357,10 @@ export type XoApp = EventEmitter & {
   backupGuard(objectId: XapiXoRecord['id'], opts?: { bypassBackupCheck?: boolean; operation: string }): Promise<void>
   /* Throw if no authorization */
   checkFeatureAuthorization(featureCode: FeatureCode): Promise<void>
+  /* whether this machine can run the tools of an import from VMware */
+  checkEsxiDependencies(): Promise<XoV2vStatus>
+  /* Throw if the proxy cannot be reached */
+  checkProxyHealth(id: XoProxy['id']): Promise<void>
   /* validate, apply and persist the configuration of a plugin */
   configurePlugin(id: string, configuration: unknown, mergeWithExisting?: boolean): Promise<void>
   /* connect a server (XCP-ng/XenServer) */
@@ -313,6 +388,17 @@ export type XoApp = EventEmitter & {
     set(key: string, value: unknown): void
     unset(key: string): void
   }
+  createBackupNgJob<T extends XoVmBackupJob | XoMirrorBackupJob>(
+    type: T['type'],
+    props: Omit<T, 'id' | 'type'>,
+    /** keyed by temporary IDs, which can be used as keys in `props.settings` */
+    schedules?: Record<string, Pick<XoSchedule, 'cron' | 'enabled' | 'name' | 'timezone'>>
+  ): Promise<T>
+  createMetadataBackupJob(
+    props: Omit<XoMetadataBackupJob, 'id' | 'type'>,
+    /** keyed by temporary IDs, which can be used as keys in `props.settings` */
+    schedules: Record<string, Pick<XoSchedule, 'cron' | 'enabled' | 'name' | 'timezone'>>
+  ): Promise<XoMetadataBackupJob>
   createAuthenticationToken(opts: {
     client?: {
       id?: string
@@ -328,6 +414,14 @@ export type XoApp = EventEmitter & {
     proxy?: XoProxy['id']
     url: string
   }): Promise<XoBackupRepository>
+  createSchedule(params: {
+    cron: XoSchedule['cron']
+    enabled: XoSchedule['enabled']
+    jobId: XoSchedule['jobId']
+    name?: XoSchedule['name']
+    timezone?: XoSchedule['timezone']
+    userId?: XoUser['id']
+  }): Promise<XoSchedule>
   createUser(params: {
     firstname?: string
     lastname?: string
@@ -343,12 +437,16 @@ export type XoApp = EventEmitter & {
   ): Promise<boolean>
   deleteAclV2Privilege(privilegeId: XoAclBasePrivilege['id'], options?: { force?: boolean }): Promise<boolean>
   deleteAclV2Role(roleId: XoAclRole['id'], options?: { force?: boolean }): Promise<boolean>
+  deleteAuthenticationTokens(opts: { filter: Record<string, unknown> }): Promise<void>
   deleteGroup(id: XoGroup['id']): Promise<void>
+  deleteSchedule(id: XoSchedule['id']): Promise<void>
   deleteUser(id: XoUser['id']): Promise<void>
   detachHostFromPool(hostId: XoHost['id']): Promise<void>
   createGroup(params: { name: string; provider?: string; providerGroup?: string }): Promise<XoGroup>
+  disablePluginAutoload(id: XoPlugin['id']): Promise<void>
   /* disconnect a server (XCP-ng/XenServer) */
   disconnectXenServer(id: XoServer['id']): Promise<void>
+  enablePluginAutoload(id: XoPlugin['id']): Promise<void>
   findEnabledScheduleSequenceFromSchedule(id: XoSchedule['id']): Promise<XoSchedule | undefined>
   getAclV2Privilege(id: XoAclBasePrivilege['id']): Promise<XoAclBasePrivilege>
   getAclV2Privileges(): Promise<XoAclBasePrivilege[]>
@@ -374,10 +472,15 @@ export type XoApp = EventEmitter & {
   getAllProxies(): Promise<XoProxy[]>
   getAllJobs<T extends AnyXoJob['type']>(type: T): Promise<Extract<AnyXoJob, { type: T }>[]>
   getAllJobs(type?: string): Promise<AnyXoJob[]>
+  getPlugin(id: XoPlugin['id']): Promise<XoPlugin>
+  getPlugins(): Promise<XoPlugin[]>
   getProxy(id: XoProxy['id']): Promise<XoProxy>
+  getProxyApplianceUpdaterState(id: XoProxy['id']): Promise<{ level: string; message: string; state: string }>
   getRemote(id: XoBackupRepository['id']): Promise<XoBackupRepository>
   getAllRemotes(): Promise<XoBackupRepository[]>
   removeRemote(id: XoBackupRepository['id']): Promise<void>
+  /** Also deletes the schedules of the job */
+  removeJob(id: AnyXoJob['id']): Promise<void>
   getAllRemotesInfo(): Promise<
     Record<
       XoBackupRepository['id'],
@@ -394,6 +497,20 @@ export type XoApp = EventEmitter & {
     >
   >
   getAllSchedules(): Promise<XoSchedule[]>
+  /** Every browser media session, whoever owns it; empty when the feature is disabled */
+  getAllBrowserMediaSessions(): XoBrowserMediaSession[]
+  getBrowserMediaSession(id: XoBrowserMediaSession['id']): XoBrowserMediaSession
+  /**
+   * Insert the ISO of a browser media session in the CD drive of a VM. Undone by `ejectBrowserMedia`,
+   * or when the browser disconnects.
+   *
+   * `assertBrowserMediaInsertable` reports the predictable failures synchronously, e.g. before
+   * starting a task.
+   */
+  insertBrowserMedia(params: { id: XoBrowserMediaSession['id']; vmId: XoVm['id'] }): Promise<{ vdiId: XoVdi['id'] }>
+  assertBrowserMediaInsertable(params: { id: XoBrowserMediaSession['id']; vmId: XoVm['id'] }): void
+  /** Eject the ISO of a browser media session, release its storage, and disconnect the browser */
+  ejectBrowserMedia(id: XoBrowserMediaSession['id']): Promise<void>
   getAllUsers(opts?: { obfuscatePassword?: boolean }): Promise<XoUser[]>
   getAllXenServers(): Promise<XoServer[]>
   getAuthenticationTokensForUser(userId: XoUser['id']): Promise<XoAuthenticationToken[]>
@@ -441,6 +558,7 @@ export type XoApp = EventEmitter & {
   }>
   getUser: (id: XoUser['id'], opts?: { obfuscatePassword?: boolean }) => Promise<XoUser>
   getUserIdentityFields(): string[]
+  getEsxiInventory(params: EsxiConnectionParams): Promise<VmwareInventory>
   getXapi(maybeId: XapiXoRecord['id'] | XapiXoRecord): Xapi
   getXapiHostStats: (hostId: XoHost['id'], granularity?: XapiStatsGranularity) => Promise<XapiHostStats>
   getXapiObject: <T extends XapiXoRecord>(
@@ -450,31 +568,83 @@ export type XoApp = EventEmitter & {
   getXapiPoolStats(poolId: XoPool['id'], granularity?: XapiStatsGranularity): Promise<XapiPoolStats>
   getXapiVmStats: (vmId: XoVm['id'], granularity?: XapiStatsGranularity) => Promise<XapiVmStats>
   getXenServer(id: XoServer['id']): Promise<XoServer>
+  /** the connection of the pool holding this object, which may not be connected */
+  getXenServerIdByObject<T extends XapiXoRecord>(maybeId: T['id'] | T, type?: T['type'] | T['type'][]): XoServer['id']
+  getXenServerWithCredentials(id: XoServer['id']): Promise<XoServer & { password: string }>
   getXoEventEmitterByType(type: string): EventEmitter
   hasFeatureAuthorization(featureCode: string): Promise<boolean>
   hasObject<T extends XapiXoRecord>(id: T['id'], type: T['type']): boolean
+  listBackupNgDiskPartitions(remoteId: XoBackupRepository['id'], diskId: string): Promise<XoBackupDiskPartition[]>
+  listBackupNgPartitionFiles(
+    remoteId: XoBackupRepository['id'],
+    diskId: string,
+    partitionId: string | undefined,
+    path: string
+    // keys ending in "/" are directories; files carry size (bytes) and mtime (epoch ms).
+    // Values may be empty ({}) for directories or when served by an older proxy.
+  ): Promise<Record<string, { size?: number; mtime?: number }>>
+  fetchBackupNgPartitionFiles(
+    remoteId: XoBackupRepository['id'],
+    diskId: string,
+    partitionId: string | undefined,
+    paths: string[],
+    format: string
+  ): Promise<Readable>
+  loadPlugin(id: XoPlugin['id']): Promise<void>
   listMetadataBackups(backupRepositoryIds: XoBackupRepository['id'][]): Promise<{
     xo: Record<XoBackupRepository['id'], XoConfigBackupArchive[]>
     pool: Record<XoBackupRepository['id'], Record<XoPool['id'], XoPoolBackupArchive[]>>
   }>
+  /** restores the XO config or the metadata of a pool, depending on the archive; rejects if the XO config cannot be imported */
+  restoreMetadataBackup(params: {
+    id: XoConfigBackupArchive['id'] | XoPoolBackupArchive['id']
+    poolUuid?: XoPool['uuid']
+  }): Promise<void>
   /** `null` when the listing of a backup repository failed */
   listVmBackupsNg(
     backupRepositoryIds: XoBackupRepository['id'][],
     opts?: { _forceRefresh?: boolean; vmId?: XoVm['id'] }
   ): Promise<Record<XoBackupRepository['id'], Record<XoVm['id'], XoVmBackupArchive[]> | null>>
+  /** imports one VM from VMware, resuming a previous partial import when possible, returns the UUID of the XCP-ng VM */
+  migrationfromEsxi(
+    params: EsxiConnectionParams & {
+      sr: XoSr['id']
+      network: XoNetwork['id']
+      /** overrides `sr`, by disk node (e.g. `scsi0:0`) */
+      disks?: Record<string, XoSr['id']>
+      /** overrides `network`, by NIC device key (e.g. `4000`) */
+      nics?: Record<string, XoNetwork['id']>
+      template: XoVmTemplate['id']
+      stopSource: boolean
+      /** VMware moref of the VM */
+      vm: string
+      /** dock the guest once the import is complete, off by default. A failed docking does not fail the import */
+      docking?: boolean
+      /** start the VM once the import is complete, following the first boot of a docked guest, off by default */
+      startVm?: boolean
+    }
+  ): Promise<XoVm['uuid']>
   /**
-   * Serve one disk of a backup archive as a read-only iSCSI LUN and attach it to
-   * `host` as an SR. Undone by `unmountBackupArchiveDisk`.
+   * Serve one disk of a backup archive as an iSCSI LUN and attach it to `host`
+   * as an SR, read-only unless `cacheSrId` is set. Undone by `unmountBackupArchiveDisk`.
    *
    * The LUN is served by whoever can read the backup repository: this appliance, or the proxy the
    * repository is linked to.
    */
   mountBackupArchiveDisk(params: {
     archiveId: XoVmBackupArchive['id']
+    /**
+     * SR of a VDI of the serving appliance, which the disk is materialized into as it is read and
+     * which holds the writes; unset, nothing is cached and the mount is read-only. On a local SR,
+     * the serving appliance must not be migrated while the mount lasts: the VDI cannot follow it
+     */
+    cacheSrId?: XoSr['id']
     /** One of the archive's `disks[].id` */
     diskId: string
     hostId: XoHost['id']
   }): Promise<BackupArchiveDiskMount>
+  purgePluginConfiguration(id: XoPlugin['id']): Promise<void>
+  getVmBackupArchive(id: XoVmBackupArchive['id']): Promise<XoVmBackupArchive>
   pingRemote(id: XoBackupRepository['id']): Promise<{ success: true }>
   /**
    * Record the live mounts a proxy created by itself, while running a restore: they never went
@@ -510,11 +680,16 @@ export type XoApp = EventEmitter & {
   ): Promise<void>
   getRollingUpdateRecovery(poolId: XoPool['id']): Promise<PoolRollingUpdateRecovery | undefined>
   finalizeRollingUpdate(pool: XoPool, opts?: { force?: boolean; parentTask?: VatesTask }): Promise<void>
+  resumeRollingPoolUpdate(
+    pool: XoPool,
+    opts?: { acceptOperatorChanges?: boolean; bypassBackupCheck?: boolean; parentTask?: VatesTask }
+  ): Promise<void>
   setVmResourceSet(vmId: XoVm['id'], resourceSetId: string | null, force?: boolean): Promise<void>
   shareVmResourceSet(vmId: XoVm['id']): Promise<void>
   removeUserFromGroup(userId: XoUser['id'], id: XoGroup['id']): Promise<void>
   runJob(job: AnyXoJob, schedule: XoSchedule): void
   runWithApiContext: (user: XoUser | undefined, fn: () => void) => Promise<unknown>
+  testPlugin(id: XoPlugin['id'], data?: unknown): Promise<void>
   testRemote(
     id: XoBackupRepository['id']
   ): Promise<
@@ -524,12 +699,26 @@ export type XoApp = EventEmitter & {
   touchXoObject(type: string, id: NonXapiXoRecord['id']): Promise<void>
   /** Detach a disk mounted by `mountBackupArchiveDisk` and stop serving it */
   unmountBackupArchiveDisk(id: BackupArchiveDiskMount['id']): Promise<void>
+  unloadPlugin(id: XoPlugin['id']): Promise<void>
   reclaimSpace(
     remoteId: XoBackupRepository['id'],
     opts?: { vmUuid?: XoVm['id']; merge?: boolean; remove?: boolean }
   ): Promise<{ vmUuid: string; success: boolean; merge?: boolean; size?: number; error?: string }[]>
   /** Remove a server from the DB (XCP-ng/XenServer) */
   unregisterXenServer(id: XoServer['id']): Promise<void>
+  /**
+   * Shallow merge of the properties into the existing job, a `null` value removes the property.
+   */
+  updateJob(job: { id: AnyXoJob['id']; [key: string]: unknown }, merge?: boolean): Promise<void>
+  updateSchedule(params: {
+    id: XoSchedule['id']
+    cron?: XoSchedule['cron']
+    enabled?: XoSchedule['enabled']
+    jobId?: XoSchedule['jobId']
+    name?: XoSchedule['name']
+    timezone?: XoSchedule['timezone']
+    userId?: XoUser['id']
+  }): Promise<void>
   updateUser(
     id: XoUser['id'],
     updates: {
@@ -577,8 +766,18 @@ export type XoApp = EventEmitter & {
       url?: string
     }
   ): Promise<XoBackupRepository>
+  /** Throw if backup jobs are running on the proxy, unless ignored; `force` reboots the proxy VM */
+  upgradeProxyAppliance(id: XoProxy['id'], opts: { force?: boolean; ignoreRunningJobs?: boolean }): Promise<void>
   getAllXapis(): Record<string, Xapi>
   getObjects(opts?: { filter?: Record<string, unknown>; limit?: number }): Record<string, XapiXoRecord>
+  getAnyObject<T extends XoRecord>(id: T['id']): Promise<T>
+  /** Can't be narrower as buildResolver will be asked to walk objects */
+  buildResolver(
+    objects: object | object[],
+    node: CmNode,
+    privilegeContext?: { user: XoUser; userPrivileges: object[] }
+  ): Promise<Resolver>
+  xapiObjectResolver: Resolver
   getLicenses(params?: { productType?: LicenseProductType }): Promise<License[]>
   bindLicense(params: { licenseId: string; boundObjectId: string }): Promise<License>
   unbindLicense(params: {

@@ -9,7 +9,7 @@
       <VtsIcon v-tooltip="t('default-storage-repository')" name="status:primary-circle" size="medium" />
     </template>
   </UiHeadBar>
-  <TabList>
+  <TabList :label="sr.name_label">
     <RouterLink
       v-slot="{ isActive, href }"
       :to="{ name: '/sr/[id]/general', params: { id: sr.id }, query: scopeQuery }"
@@ -26,6 +26,15 @@
     >
       <UiTabItem :active="isActive" :href tag="a">
         {{ t('hosts') }}
+      </UiTabItem>
+    </RouterLink>
+    <RouterLink
+      v-slot="{ isActive, href }"
+      :to="{ name: '/sr/[id]/vdis', params: { id: sr.id }, query: scopeQuery }"
+      custom
+    >
+      <UiTabItem :active="isActive" :href tag="a">
+        {{ t('vdis') }}
       </UiTabItem>
     </RouterLink>
   </TabList>

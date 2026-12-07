@@ -1,5 +1,5 @@
 <template>
-  <VtsQuickInfoCard class="vm-dashboard-quick-info" :loading="!isReady">
+  <VtsQuickInfoCard :loading="!isReady" class="vm-dashboard-quick-info">
     <VtsKeyValueList>
       <VtsKeyValueRow :label="t('state')">
         <template #value>
@@ -17,16 +17,7 @@
       <VtsKeyValueRow :label="t('uuid')" :value="vm.uuid" copy />
       <VtsKeyValueRow :label="t('host')">
         <template #value>
-          <UiLink
-            v-if="host"
-            :to="`/host/${host.uuid}`"
-            size="medium"
-            :icon="`object:host:${hostPowerState}`"
-            :is-primary="isPoolMaster"
-            :primary-tooltip="t('master')"
-          >
-            {{ host.name_label }}
-          </UiLink>
+          <HostLink v-if="host" :host size="medium" />
           <span v-else>
             {{ t('none') }}
           </span>
@@ -35,12 +26,12 @@
     </VtsKeyValueList>
     <VtsKeyValueList>
       <VtsKeyValueRow :label="t('description')" :value="vm.name_description" />
-      <VtsKeyValueRow :label="t('os-name')" :value="osVersion" />
+      <VtsKeyValueRow :label="t('os-name')" :value="osName" />
       <VtsKeyValueRow :label="t('virtualization-type')" :value="virtualizationType" />
       <VtsKeyValueRow :label="t('guest-tools')" :value="guestTools" />
     </VtsKeyValueList>
     <VtsKeyValueList>
-      <VtsKeyValueRow :label="t('vcpus')" :value="String(vm.VCPUs_at_startup)" />
+      <VtsKeyValueRow :label="t('vcpus')" :value="String(vcpus)" />
       <VtsKeyValueRow :label="t('ram')" :value="`${ram.value} ${ram.prefix}`" />
       <VtsKeyValueRow :label="t('tags')">
         <template #value>
@@ -54,10 +45,11 @@
 </template>
 
 <script lang="ts" setup>
-import { VM_POWER_STATE } from '@/libs/xen-api/xen-api.enums.ts'
 import type { XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
-import { useHostMetricsStore } from '@/stores/xen-api/host-metrics.store.ts'
-import { usePoolStore } from '@/stores/xen-api/pool.store.ts'
+import HostLink from '@/modules/host/components/HostLink.vue'
+import { useVmMetricsInfo } from '@/modules/vm/composables/vm-metrics-info.composable.ts'
+import { useVmUtils } from '@/modules/vm/composables/vm-utils.composable.ts'
+import { getVmDomainType, getVmIpAddresses, getVmVcpus } from '@/modules/vm/utils/vm.util.ts'
 import { useVmGuestMetricsStore } from '@/stores/xen-api/vm-guest-metrics.store.ts'
 import { useVmMetricsStore } from '@/stores/xen-api/vm-metrics.store.ts'
 import { useVmStore } from '@/stores/xen-api/vm.store.ts'
@@ -66,12 +58,8 @@ import VtsKeyValueList from '@core/components/key-value-list/VtsKeyValueList.vue
 import VtsKeyValueRow from '@core/components/key-value-row/VtsKeyValueRow.vue'
 import VtsQuickInfoCard from '@core/components/quick-info-card/VtsQuickInfoCard.vue'
 import VtsTag from '@core/components/tag/VtsTag.vue'
-import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiTagsList from '@core/components/ui/tag/UiTagsList.vue'
-import { useTimeAgo } from '@core/composables/locale-time-ago.composable.ts'
-import { useMapper } from '@core/packages/mapper'
 import { formatSizeRaw } from '@core/utils/size.util.ts'
-import { parseDateTime } from '@core/utils/time.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -79,111 +67,31 @@ const { vm } = defineProps<{
   vm: XenApiVm
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 
 const { isReady, getVmHost } = useVmStore().subscribe()
 const { getByOpaqueRef: getGuestMetricsByOpaqueRef } = useVmGuestMetricsStore().subscribe()
-const { getByOpaqueRef: getMetricsByOpaqueRef } = useVmMetricsStore().subscribe()
-const { isHostRunning } = useHostMetricsStore().subscribe()
-const { pool } = usePoolStore().subscribe()
+const { getByOpaqueRef: getVmMetrics } = useVmMetricsStore().subscribe()
 
 const guestMetrics = computed(() => getGuestMetricsByOpaqueRef(vm.guest_metrics))
 
-const metrics = computed(() => getMetricsByOpaqueRef(vm.metrics))
+const vcpus = computed(() => getVmVcpus(vm, getVmMetrics(vm.metrics), guestMetrics.value))
 
 const host = computed(() => getVmHost(vm))
 
-const isPoolMaster = computed(() => pool.value?.master === host.value?.$ref)
+const { powerState } = useVmUtils(() => vm)
 
-const hostPowerState = computed(() => {
-  if (host.value === undefined) {
-    return 'unknown'
-  }
+const { osName, guestTools, relativeStartTime, installDateFormatted } = useVmMetricsInfo(() => vm)
 
-  return isHostRunning(host.value) ? 'running' : 'halted'
-})
+const ram = computed(() => formatSizeRaw(vm.memory_dynamic_max, 1))
 
-const powerState = useMapper(
-  () => vm.power_state,
-  {
-    [VM_POWER_STATE.RUNNING]: { icon: 'status:running-circle', text: t('vm:status:running') },
-    [VM_POWER_STATE.HALTED]: { icon: 'status:halted-circle', text: t('vm:status:halted') },
-    [VM_POWER_STATE.PAUSED]: { icon: 'status:paused-circle', text: t('vm:status:paused') },
-    [VM_POWER_STATE.SUSPENDED]: { icon: 'status:suspended-circle', text: t('vm:status:suspended') },
-  },
-  VM_POWER_STATE.RUNNING
-)
-
-function getValidDateTime(dateTime: string | undefined): string | undefined {
-  return dateTime === '19700101T00:00:00Z' ? undefined : dateTime
-}
-
-const startTime = computed(() => {
-  const dateTime = getValidDateTime(metrics.value?.start_time)
-
-  return dateTime ? new Date(parseDateTime(dateTime)) : undefined
-})
-
-const vmTimeAgo = useTimeAgo(() => startTime.value ?? 0)
-
-const relativeStartTime = computed(() => {
-  if (startTime.value === undefined) {
-    return t('not-running')
-  }
-
-  return vmTimeAgo.value
-})
-
-const installDateFormatted = computed(() => {
-  const installTime = getValidDateTime(metrics.value?.install_time)
-
-  if (installTime === undefined) {
-    return t('unknown')
-  }
-
-  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'long' }).format(new Date(parseDateTime(installTime)))
-})
-
-const ram = computed(() => formatSizeRaw(vm.memory_dynamic_max, 0))
-
-const osVersion = computed(() => guestMetrics.value?.os_version.name)
-
-const domainType = computed(() => {
-  if (
-    vm.domain_type !== undefined && // XS < 7.5
-    vm.domain_type !== 'unspecified' // detection failed
-  ) {
-    return vm.domain_type
-  }
-
-  return vm.HVM_boot_policy === '' ? 'pv' : 'hvm'
-})
+const domainType = computed(() => getVmDomainType(vm))
 
 const virtualizationType = computed(() =>
   domainType.value === 'hvm' && guestMetrics.value?.PV_drivers_detected ? 'pvhvm' : domainType.value
 )
 
-const guestTools = computed(() => {
-  const version = guestMetrics.value?.PV_drivers_version
-
-  if (!guestMetrics.value?.PV_drivers_detected || !version) {
-    return ''
-  }
-
-  if (Object.entries(version).length === 0) {
-    return ''
-  }
-
-  return `${version.major}.${version.minor}.${version.micro}-${version.build}`
-})
-
-const mainIpAddress = computed(() => {
-  if (!guestMetrics.value?.networks) {
-    return undefined
-  }
-
-  return [...new Set(Object.values(guestMetrics.value.networks).sort())][0]
-})
+const mainIpAddress = computed(() => getVmIpAddresses(guestMetrics.value)[0])
 </script>
 
 <style lang="postcss" scoped>

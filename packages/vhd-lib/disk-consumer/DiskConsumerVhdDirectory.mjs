@@ -12,6 +12,7 @@ import { VhdDirectory, VhdAbstract } from 'vhd-lib'
 import { unpackFooter, unpackHeader } from 'vhd-lib/Vhd/_utils.js'
 import { DEFAULT_BLOCK_SIZE } from '../_constants.js'
 import assert from 'node:assert'
+import { isCompressedBlock } from './compressedBlock.mjs'
 
 /**
  * @typedef {Object} VhdRemoteTarget
@@ -44,7 +45,7 @@ export class DiskConsumerVhdDirectory extends BaseVhd {
 
   /**
    * @param {AbortSignal} [signal]
-   * @returns {Promise<number>}
+   * @returns {Promise<{ size: number, sizeOnDisk: number }>}
    */
   async write(signal) {
     const { handler, path, compression, flags, validator, concurrency, uuid, parentUuid, parentPath } = this.#target
@@ -76,8 +77,20 @@ export class DiskConsumerVhdDirectory extends BaseVhd {
       let truncatedBlock = null
       await asyncEach(
         generator,
-        async ({ index, data }) => {
+        async block => {
           signal?.throwIfAborted()
+          const { index, data } = block
+          if (isCompressedBlock(block)) {
+            // writing it with another compression would produce an unreadable block
+            assert.strictEqual(
+              block.compression,
+              compression,
+              `can't write a ${block.compression} compressed block ${index} in ${dataPath}`
+            )
+            // the size of a compressed block is not related to the block size
+            await vhd.writeCompressedBlock(index, data)
+            return
+          }
           if (truncatedBlock !== null) {
             throw new Error(
               `Expecting a ${DEFAULT_BLOCK_SIZE} bytes block, got a ${truncatedBlock.data.length}, for index ${truncatedBlock.index}`
@@ -95,11 +108,13 @@ export class DiskConsumerVhdDirectory extends BaseVhd {
         { concurrency }
       )
       await Promise.all([vhd.writeFooter(), vhd.writeHeader(), vhd.writeBlockAllocationTable()])
+      const sizeOnDisk = await vhd.saveSize()
       // a VHD directory can only be opened through its alias.
-      await VhdAbstract.createAlias(handler, path, dataPath)
+      const aliasSize = await VhdAbstract.createAlias(handler, path, dataPath)
       await validator(path)
       // this will return VHD metadata size + block size, even for disk bigger than bigger than 2TB
-      return vhd.streamSize()
+      // As well as the size of the disk on the remote, alias included
+      return { size: vhd.streamSize(), sizeOnDisk: sizeOnDisk + aliasSize }
     } catch (err) {
       await this.source.close().catch(() => {}) // close this disk in error
       await handler.unlink(path).catch(() => {}) // alias

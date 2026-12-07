@@ -10,21 +10,26 @@ import { createLogger } from '@xen-orchestra/log'
 import { inject } from 'inversify'
 import { noSuchObject } from 'xo-common/api-errors.js'
 import {
+  Body,
+  Delete,
   Deprecated,
   Example,
   Extension,
   Get,
   Hidden,
   Middlewares,
+  Patch,
   Path,
+  Post,
   Query,
   Request,
   Response,
   Route,
   Security,
+  SuccessResponse,
   Tags,
 } from 'tsoa'
-import type { Request as ExRequest, Response as ExResponse } from 'express'
+import { json, type Request as ExRequest, type Response as ExResponse } from 'express'
 import { provide } from 'inversify-binding-decorators'
 
 import { acl, autoBindService } from '../middlewares/acl.middleware.mjs'
@@ -32,15 +37,20 @@ import { backupLog, backupLogIds, partialBackupLogs } from '../open-api/oa-examp
 import { BackupLogService } from '../backup-logs/backup-log.service.mjs'
 import {
   badRequestResp,
+  createdResp,
   forbiddenOperationResp,
+  invalidParameters,
+  noContentResp,
   notFoundResp,
   unauthorizedResp,
   Unbrand,
 } from '../open-api/common/response.common.mjs'
 import { RestApi } from '../rest-api/rest-api.mjs'
-import { BASE_URL, limitAndFilterArray, safeParseComplexMatcher } from '../helpers/utils.helper.mjs'
+import { BASE_URL, limitAndFilterArray } from '../helpers/utils.helper.mjs'
 import type {
+  CreateBackupJobBody,
   UnbrandAnyXoBackupJob,
+  UpdateBackupJobBody,
   UnbrandXoMetadataBackupJob,
   UnbrandXoMirrorBackupJob,
   UnbrandXoVmBackupJob,
@@ -48,6 +58,7 @@ import type {
 import { SendObjects } from '../helpers/helper.type.mjs'
 import { XoController } from '../abstract-classes/xo-controller.mjs'
 import {
+  backupJobId,
   metadataBackupJob,
   metadataBackupJobIds,
   mirrorBackupJob,
@@ -138,6 +149,79 @@ export class BackupJobController extends XoController<AnyXoBackupJob> {
   getBackupJob(@Path() id: string): Promise<UnbrandAnyXoBackupJob> {
     return this.getObject(id as AnyXoBackupJob['id'])
   }
+
+  /**
+   * Create a backup job, and optionally its schedules.
+   *
+   * `schedules` are keyed by temporary IDs that can be used as keys in `settings`,
+   * they are replaced by the IDs of the created schedules.
+   *
+   * Only usable by administrators.
+   *
+   * @example body {
+   *   "type": "backup",
+   *   "name": "Daily delta backup",
+   *   "mode": "delta",
+   *   "vms": { "id": "613f541c-4bed-fc77-7ca8-2db6b68f079c" },
+   *   "remotes": { "id": "b2b8a8d8-a7cd-4ac2-8a1b-a3e9ec9a7fe1" },
+   *   "settings": {
+   *     "": { "reportWhen": "failure" },
+   *     "tmp-schedule": { "exportRetention": 7 }
+   *   },
+   *   "schedules": {
+   *     "tmp-schedule": { "cron": "0 0 * * *", "enabled": true, "name": "daily", "timezone": "Europe/Paris" }
+   *   }
+   * }
+   */
+  @Example(backupJobId)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('')
+  @Middlewares(json())
+  @SuccessResponse(createdResp.status, createdResp.description)
+  @Response(invalidParameters.status, invalidParameters.description)
+  async createBackupJob(@Body() body: CreateBackupJobBody): Promise<{ id: Unbrand<AnyXoBackupJob>['id'] }> {
+    const job = await this.#backupJobService.createBackupJob(body)
+    return { id: job.id }
+  }
+
+  /**
+   * Update a backup job.
+   *
+   * Root properties are replaced (`settings` must be passed entirely).
+   * The type of a job cannot be changed.
+   *
+   * Only usable by administrators.
+   *
+   * @example id "d33f3dc1-92b4-469c-ad58-4c2a106a4721"
+   * @example body { "name": "new backup job name" }
+   */
+  @Extension('x-mcp-exposure', 'confirm')
+  @Patch('{id}')
+  @Middlewares(json())
+  @SuccessResponse(noContentResp.status, noContentResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(invalidParameters.status, invalidParameters.description)
+  async updateBackupJob(@Path() id: string, @Body() body: UpdateBackupJobBody): Promise<void> {
+    const job = await this.getObject(id as AnyXoBackupJob['id'])
+    this.#backupJobService.assertJobHasValidExpressions(job.type, body)
+    await this.restApi.xoApp.updateJob({ ...body, id: job.id })
+  }
+
+  /**
+   * Delete a backup job and its schedules.
+   *
+   * Only usable by administrators.
+   *
+   * @example id "d33f3dc1-92b4-469c-ad58-4c2a106a4721"
+   */
+  @Extension('x-mcp-exposure', 'confirm')
+  @Delete('{id}')
+  @SuccessResponse(noContentResp.status, noContentResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  async deleteBackupJob(@Path() id: string): Promise<void> {
+    const job = await this.getObject(id as AnyXoBackupJob['id'])
+    await this.restApi.xoApp.removeJob(job.id)
+  }
 }
 
 // ----------- DEPRECATED TO BE REMOVED IN ONE YEAR  (09-12-2026)--------------------
@@ -218,7 +302,8 @@ export class DeprecatedBackupController extends XoController<AnyXoBackupJob> {
     @Query() limit?: number
   ): SendObjects<Partial<UnbrandXoVmBackupJob>> {
     const vmBackupJobs = await this.restApi.xoApp.getAllJobs('backup')
-    return this.sendObjects(limitAndFilterArray(vmBackupJobs, { filter }), req, {
+
+    return this.sendObjects(await limitAndFilterArray(vmBackupJobs, { filter }, this.restApi), req, {
       path: 'backup-jobs',
       limit,
       privilege: { action: 'read', resource: 'backup-job' },
@@ -272,7 +357,8 @@ export class DeprecatedBackupController extends XoController<AnyXoBackupJob> {
     @Query() limit?: number
   ): SendObjects<Partial<UnbrandXoMetadataBackupJob>> {
     const metadataBackupJobs = await this.restApi.xoApp.getAllJobs('metadataBackup')
-    return this.sendObjects(limitAndFilterArray(metadataBackupJobs, { filter }), req, {
+
+    return this.sendObjects(await limitAndFilterArray(metadataBackupJobs, { filter }, this.restApi), req, {
       path: 'backup-jobs',
       limit,
       privilege: { action: 'read', resource: 'backup-job' },
@@ -316,7 +402,8 @@ export class DeprecatedBackupController extends XoController<AnyXoBackupJob> {
     @Query() limit?: number
   ): SendObjects<Partial<UnbrandXoMirrorBackupJob>> {
     const mirrorBackupJobs = await this.restApi.xoApp.getAllJobs('mirrorBackup')
-    return this.sendObjects(limitAndFilterArray(mirrorBackupJobs, { filter }), req, {
+
+    return this.sendObjects(await limitAndFilterArray(mirrorBackupJobs, { filter }, this.restApi), req, {
       path: 'backup-jobs',
       limit,
       privilege: { action: 'read', resource: 'backup-job' },
@@ -359,17 +446,11 @@ export class DeprecatedBackupController extends XoController<AnyXoBackupJob> {
     @Query() filter?: string,
     @Query() limit?: number
   ): SendObjects<Partial<Unbrand<XoBackupLog>>> {
-    const userFilter = filter === undefined ? () => true : safeParseComplexMatcher(filter).createPredicate()
+    const logs = (await this.restApi.xoApp.getBackupNgLogsSorted({
+      filter: (log: AnyXoLog) => this.#backupLogService.isBackupLog(log),
+    })) as XoBackupLog[]
 
-    const predicate = (log: AnyXoLog) => {
-      if (!this.#backupLogService.isBackupLog(log)) {
-        return false
-      }
-
-      return userFilter(log)
-    }
-    const logs = (await this.restApi.xoApp.getBackupNgLogsSorted({ filter: predicate })) as XoBackupLog[]
-    return this.sendObjects(logs, req, {
+    return this.sendObjects(await limitAndFilterArray(logs, { filter }, this.restApi), req, {
       path: 'backup-logs',
       limit,
       privilege: { action: 'read', resource: 'backup-log' },

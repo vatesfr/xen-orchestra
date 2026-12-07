@@ -34,6 +34,7 @@ import {
   noContentResp,
   notFoundResp,
   resourceAlreadyExists,
+  tooManyRequestsResp,
   unauthorizedResp,
   type Unbrand,
 } from '../open-api/common/response.common.mjs'
@@ -48,11 +49,12 @@ import {
 import { RestApi } from '../rest-api/rest-api.mjs'
 import type { SendObjects } from '../helpers/helper.type.mjs'
 import { limitAndFilterArray } from '../helpers/utils.helper.mjs'
-import type { UpdateUserRequestBody } from './user.type.mjs'
+import type { ChangeUserPasswordRequestBody, UpdateUserRequestBody } from './user.type.mjs'
 import { XoController } from '../abstract-classes/xo-controller.mjs'
 import { groupIds, partialGroups } from '../open-api/oa-examples/group.oa-example.mjs'
 import { partialTasks, taskIds } from '../open-api/oa-examples/task.oa-example.mjs'
 import { redirectMeAlias } from './user.middleware.mjs'
+import { UserService } from './user.service.mjs'
 import { aclPrivilegeIds, partialAclPrivileges } from '../open-api/oa-examples/acl-privilege.oa-example.mjs'
 import type { AnyPrivilege } from '@xen-orchestra/acl'
 
@@ -70,8 +72,11 @@ const aclMiddlewareGetUser =
 @Tags('users')
 @provide(UserController)
 export class UserController extends XoController<XoUser> {
-  constructor(@inject(RestApi) restApi: RestApi) {
+  #userService: UserService
+
+  constructor(@inject(RestApi) restApi: RestApi, @inject(UserService) userService: UserService) {
     super('user', restApi)
+    this.#userService = userService
   }
 
   // --- abstract methods
@@ -142,15 +147,15 @@ export class UserController extends XoController<XoUser> {
    * - resource: user, action: update:firstname (if firstname is passed)
    * - resource: user, action: update:lastname (if lastname is passed)
    * - resource: user, action: update:name (if name is passed)
-   * - resource: user, action: update:password (if password is passed)
    * - resource: user, action: update:permission (if permission is passed)
    * - resource: user, action: update:preferences (if preferences is passed)
    * - resource: user, action: update:username (if username is passed)
    *
+   * To change a password, use `POST /users/{id}/actions/change_password`
+   *
    * @example id "722d17b9-699b-49d2-8193-be1ac573d3de"
    * @example body {
    *   "name": "updated user name",
-   *   "password": "newP4ssword",
    *   "permission": "admin",
    *   "preferences": {}
    *  }
@@ -165,7 +170,6 @@ export class UserController extends XoController<XoUser> {
         'update:firstname',
         'update:lastname',
         'update:name',
-        'update:password',
         'update:permission',
         'update:preferences',
         'update:username',
@@ -196,6 +200,57 @@ export class UserController extends XoController<XoUser> {
     }
 
     await this.restApi.xoApp.updateUser(user.id, body)
+  }
+
+  /**
+   * Changing your own password requires no privilege, but `oldPassword` is required.
+   *
+   * Changing the password of another user does not require `oldPassword`.
+   *
+   * A wrong `oldPassword` counts as a failed sign-in attempt and is throttled like one.
+   *
+   * All the authentication tokens of the user are deleted, API tokens included.
+   * When changing your own password, the token used by the current request (cookie) is kept;
+   * with basic authentication, no token is kept.
+   *
+   * Required privilege:
+   * - resource: user, action: update:password (if not self)
+   *
+   * Not run through `createAction`: the change is immediate and does not need a task.
+   * MCP exposure is `deny` so that passwords never go through an MCP client.
+   *
+   * @example id "me"
+   * @example body {
+   *   "oldPassword": "oldP4ssword",
+   *   "newPassword": "newP4ssword"
+   *  }
+   */
+  @Extension('x-mcp-exposure', 'deny')
+  @Post('{id}/actions/change_password')
+  @Middlewares([
+    json(),
+    acl({
+      resource: 'user',
+      action: actionIfNotSelfUser<'user'>('update:password'),
+      objectId: 'params.id',
+      getObject: aclMiddlewareGetUser,
+    }),
+  ])
+  @SuccessResponse(noContentResp.status, noContentResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(invalidParameters.status, invalidParameters.description)
+  @Response(tooManyRequestsResp.status, tooManyRequestsResp.description)
+  async changeUserPassword(
+    @Request() req: ExRequest,
+    @Path() id: string,
+    @Body() body: ChangeUserPasswordRequestBody
+  ): Promise<void> {
+    const user = await this.getObject(id as XoUser['id'])
+    await this.#userService.changePassword(user, body, {
+      currentToken: req.cookies.authenticationToken ?? req.cookies.token,
+      ip: req.ip,
+    })
   }
 
   /**
@@ -286,7 +341,7 @@ export class UserController extends XoController<XoUser> {
     const user = await this.getObject(id as XoUser['id'])
     const groups = await Promise.all(user.groups.map(group => this.restApi.xoApp.getGroup(group)))
 
-    return this.sendObjects(limitAndFilterArray(groups, { filter }), req, {
+    return this.sendObjects(await limitAndFilterArray(groups, { filter }, this.restApi), req, {
       path: 'groups',
       limit,
       privilege: { action: 'read', resource: 'group' },
@@ -320,8 +375,7 @@ export class UserController extends XoController<XoUser> {
     }
 
     const tokens = await this.restApi.xoApp.getAuthenticationTokensForUser(user.id)
-
-    return limitAndFilterArray(tokens, { filter, limit })
+    return limitAndFilterArray(tokens, { filter, limit }, this.restApi)
   }
 
   /**
@@ -432,6 +486,8 @@ export class UserController extends XoController<XoUser> {
   }
 
   /**
+   * An admin has no privileges listed as RBAC does not apply to them
+   *
    * Returns all ACL privileges that match the following privilege:
    * - resource: acl-privilege, action: read (if not self)
    *
@@ -455,15 +511,14 @@ export class UserController extends XoController<XoUser> {
     @Query() filter?: string,
     @Query() limit?: number
   ): SendObjects<Partial<Unbrand<AnyPrivilege>>> {
-    const user = await this.getObject(id as XoUser['id'])
+    const userId = id as XoUser['id']
     const currentUser = this.restApi.getCurrentUser()
 
-    const userPrivileges = (await this.restApi.xoApp.getAclV2UserPrivileges(user.id)) as AnyPrivilege[]
-
-    return this.sendObjects(limitAndFilterArray(userPrivileges, { filter }), req, {
+    const userPrivileges = (await this.restApi.xoApp.getAclV2UserPrivileges(userId)) as AnyPrivilege[]
+    return this.sendObjects(await limitAndFilterArray(userPrivileges, { filter }, this.restApi), req, {
       path: 'acl-privileges',
       limit,
-      privilege: currentUser.id === user.id ? undefined : { action: 'read', resource: 'acl-privilege' },
+      privilege: currentUser.id === userId ? undefined : { action: 'read', resource: 'acl-privilege' },
     })
   }
 }

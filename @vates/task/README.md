@@ -41,6 +41,17 @@ const task = new Task({
       const { reason } = event
     }
   },
+
+  // only for a detached task, inherited by its subtasks
+  //
+  // if true, a subtask created after the abort of its parent is aborted, and ended, right away: running it rejects
+  // with the abort reason without calling its function, so the remaining steps of an aborted task are skipped
+  skipSubtasksAfterAbort: false,
+
+  // if true, this subtask does not follow the abort of its parent, so that it still runs after an abort
+  //
+  // meant for the cleanup steps of an aborted task
+  cleanup: false,
 })
 
 // this field is settable once before being observed
@@ -54,9 +65,12 @@ task.id
 // - failure
 task.status
 
-// Triggers the abort signal associated to the task.
+// Triggers the abort signal associated to the task, and the ones of its subtasks.
 //
-// This simply requests the task to abort, it will be up to the task to handle or not this signal.
+// A running task is only requested to abort: it is up to its function to handle or not this signal.
+//
+// A task that is not running ends right away as failed, with `reason` as result, and running it afterwards rejects
+// with `reason` without calling its function. See `skipSubtasksAfterAbort` for the subtasks created after the abort.
 task.abort(reason)
 
 // if fn rejects, the task will be marked as failed

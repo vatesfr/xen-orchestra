@@ -1,10 +1,10 @@
-import CancelToken from 'promise-toolbox/CancelToken'
 import ignoreErrors from 'promise-toolbox/ignoreErrors'
 import pCatch from 'promise-toolbox/catch'
 import pRetry from 'promise-toolbox/retry'
 import { createLogger } from '@xen-orchestra/log'
 import { decorateClass } from '@vates/decorate-with'
 import { defer } from 'golike-defer'
+import { invalidParameters } from 'xo-common/api-errors.js'
 import { readChunk } from '@vates/read-chunk'
 import { strict as assert } from 'node:assert'
 
@@ -220,7 +220,7 @@ class Vdi {
     )
   }
 
-  async exportContent($defer, ref, { baseRef, cancelToken = CancelToken.none, format }) {
+  async exportContent($defer, ref, { baseRef, signal, format }) {
     const query = {
       format,
       vdi: ref,
@@ -236,7 +236,7 @@ class Vdi {
     if (format === VDI_FORMAT_RAW) {
       // RAW export do not use NBD to simplify code
       assert.equal(baseRef, undefined)
-      const { body } = await this.getResource(cancelToken, '/export_raw_vdi/', {
+      const { body } = await this.getResource(signal, '/export_raw_vdi/', {
         query,
         task: await this.task_create(`Exporting content of VDI as raw stream`),
       })
@@ -250,7 +250,7 @@ class Vdi {
       query.base = baseRef
     }
     const stream = (
-      await this.getResource(cancelToken, '/export_raw_vdi/', {
+      await this.getResource(signal, '/export_raw_vdi/', {
         query,
         task: await this.task_create(`Exporting content of VDI  ${label} as ${format} stream`),
       })
@@ -266,6 +266,49 @@ class Vdi {
   }
 
   /**
+   * Grow a VDI to a new virtual size.
+   *
+   * If the VDI is attached to a running VM, the resize is done online when the
+   * XAPI and the SR support it.
+   *
+   * @param {string} vdiRef - reference of the VDI to resize
+   * @param {number} size - new virtual size in bytes, cannot be below the current one
+   * @returns {Promise<void>}
+   * @throws invalid parameters error if `size` is below the current virtual size
+   * @throws `VDI_IN_USE` if the VDI is attached to a running VM and the XAPI
+   * or the SR does not support online resize
+   */
+  async resize(vdiRef, size) {
+    // XAPI may return int64 fields as strings
+    const currentSize = Number(await this.getField('VDI', vdiRef, 'virtual_size'))
+    if (size < currentSize) {
+      throw invalidParameters(`cannot set new size (${size}) below the current size (${currentSize})`)
+    }
+    try {
+      await this.callAsync('VDI.resize', vdiRef, size)
+    } catch (resizeError) {
+      if (resizeError.code !== 'VDI_IN_USE') {
+        throw resizeError
+      }
+      // the VDI is attached to a running VM: resize_online only exists on recent XAPI versions
+      try {
+        await this.callAsync('VDI.resize_online', vdiRef, size)
+      } catch (resizeOnlineError) {
+        const knownFailureOnlineResize = [
+          'MESSAGE_METHOD_UNKNOWN', // older version , no suppport
+          'MESSAGE_REMOVED', // XCP-ng 8.3 still declares the method but marks it as removed
+          'SR_OPERATION_NOT_SUPPORTED', // xapi support it , but not this SR
+        ]
+        if (knownFailureOnlineResize.includes(resizeOnlineError.code)) {
+          // in this case the base error is more useful
+          throw resizeError
+        }
+        throw resizeOnlineError
+      }
+    }
+  }
+
+  /**
    * Write the content of a disk into an existing VDI.
    *
    * A XAPI task is created for the transfer and linked to the VDI through its
@@ -278,12 +321,12 @@ class Vdi {
    * `length` (in bytes) must be known: a stream must carry it as a property, a
    * Buffer (e.g. the cloud config drive) has it natively
    * @param {object} opts
-   * @param {import('promise-toolbox').CancelToken} [opts.cancelToken]
+   * @param {AbortSignal} [opts.signal]
    * @param {'raw' | 'vhd' | 'qcow2'} opts.format - format of `content`, must be
    * one of `SUPPORTED_VDI_FORMAT`
    * @returns {Promise<void>}
    */
-  async importContent(ref, content, { cancelToken = CancelToken.none, format }) {
+  async importContent(ref, content, { signal, format }) {
     assert.notEqual(format, undefined)
     // now we'll handle the VHD and qcow2 export
     if (!SUPPORTED_VDI_FORMAT.includes(format)) {
@@ -312,7 +355,7 @@ class Vdi {
         })
       }
 
-      await this.putResource(cancelToken, content, '/import_raw_vdi/', {
+      await this.putResource(signal, content, '/import_raw_vdi/', {
         query: {
           format,
           vdi: ref,

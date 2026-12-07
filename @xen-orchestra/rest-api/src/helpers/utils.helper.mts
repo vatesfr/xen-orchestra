@@ -1,6 +1,8 @@
 import * as CM from 'complex-matcher'
 import { AnyXoVm, XoSr } from '@vates/types'
 import { createLogger } from '@xen-orchestra/log'
+import { createSchedule } from '@xen-orchestra/cron'
+import { invalidParameters } from 'xo-common/api-errors.js'
 import { isPromise } from 'node:util/types'
 
 import { MaybePromise, PromiseWriteInStreamError } from './helper.type.mjs'
@@ -8,6 +10,7 @@ import { Writable } from 'node:stream'
 import { ApiError } from './error.helper.mjs'
 import { XMLParser } from 'fast-xml-parser'
 
+import type { RestApi } from '../rest-api/rest-api.mjs'
 export const BASE_URL = '/rest/v0'
 export { default as forEach } from 'lodash/forEach.js'
 export const NDJSON_CONTENT_TYPE = 'application/x-ndjson'
@@ -18,6 +21,19 @@ export const isSrWritable = (sr: XoSr) => isSrWritableOrIso(sr) && sr.content_ty
 export const isSrWritableOrIso = (sr: XoSr) => sr.size > 0
 export const isReplicaVm = (vm: AnyXoVm) => 'start' in vm.blockedOperations && vm.other['xo:backup:job'] !== undefined
 export const vmContainsNoBakTag = (vm: AnyXoVm) => vm.tags.some(t => t.split('=', 1)[0] === 'xo:no-bak')
+
+/**
+ * xo-server only parses the cron when starting the schedule, after saving it:
+ * check it before any write to answer 400 instead of saving a broken schedule
+ */
+export const assertValidCron = (cron: string, timezone?: string) => {
+  try {
+    createSchedule(cron, timezone).next(1)
+  } catch (error) {
+    throw invalidParameters(`invalid cron "${cron}": ${(error as Error).message}`)
+  }
+}
+
 export const getTopPerProperty = <T,>(
   array: T[],
   { length = Infinity, prop }: { length?: number; prop: keyof T & string }
@@ -142,13 +158,18 @@ export function safeParseComplexMatcher(string: string) {
   }
 }
 
-export function limitAndFilterArray<T>(
+export async function limitAndFilterArray<T>(
   array: T[],
-  { filter, limit = Infinity }: { filter?: string | ((obj: T) => boolean); limit?: number } = {}
-): T[] {
-  if (filter !== undefined) {
-    const predicate = typeof filter === 'string' ? safeParseComplexMatcher(filter).createPredicate() : filter
-    array = array.filter(predicate)
+  { filter, limit = Infinity }: { filter?: string | ((obj: T) => boolean); limit?: number },
+  restApi: RestApi
+): Promise<T[]> {
+  if (typeof filter === 'string') {
+    const parsedFilter = safeParseComplexMatcher(filter)
+    const userFilter = parsedFilter.createPredicate(await restApi.buildResolver(array, parsedFilter))
+
+    array = array.filter(userFilter)
+  } else if (filter !== undefined) {
+    array = array.filter(filter)
   }
 
   if (limit < array.length) {
@@ -179,4 +200,13 @@ export const parseXml = (function () {
 
 export function ensureArray<T>(value: T | T[] | undefined): T[] {
   return value === undefined ? [] : Array.isArray(value) ? value : [value]
+}
+
+export function getFileNameFromUrl(url: URL): string {
+  const fileName = url.pathname.slice(url.pathname.lastIndexOf('/') + 1)
+  try {
+    return decodeURIComponent(fileName)
+  } catch {
+    return fileName
+  }
 }

@@ -5,6 +5,9 @@ import { createLogger } from '@xen-orchestra/log'
 import { createRunner } from '@xen-orchestra/backups/Backup.mjs'
 import { parseMetadataBackupId } from '@xen-orchestra/backups/parseMetadataBackupId.mjs'
 import { RestoreMetadataBackup } from '@xen-orchestra/backups/RestoreMetadataBackup.mjs'
+import { isExpression } from '@xen-orchestra/backups/_expressionPredicate.mjs'
+import { resolveBackupPools, resolveBackupRepositories } from './backups-ng/_resolveBackupTargets.mjs'
+import { buildRunContext } from '@xen-orchestra/backups/_buildContext.mjs'
 import { Task } from '@vates/task'
 
 import { debounceWithKey, REMOVE_CACHE_ENTRY } from '../_pDebounceWithKey.mjs'
@@ -34,7 +37,7 @@ export default class metadataBackup {
     })
   }
 
-  async _executor({ cancelToken, job: job_, jobData, jobUpdateFct, logger: jobsLogger, runJobId, schedule }) {
+  async _executor({ signal, job: job_, jobData, jobUpdateFct, logger: jobsLogger, runJobId, schedule }) {
     const job = cloneDeep(job_)
     const scheduleSettings = job.settings[schedule.id]
 
@@ -48,10 +51,60 @@ export default class metadataBackup {
     }
 
     const app = this._app
+    const runContext = buildRunContext(
+      new Date(),
+      job.settings[schedule.id]?.timezone ?? job.settings['']?.timezone ?? schedule.timezone
+    )
 
     if (job.xoMetadata) {
       const config = await app.exportConfig()
       job.xoMetadata = typeof config === 'string' ? config : { encoding: 'base64', data: config.toString('base64') }
+    }
+
+    if (isExpression(job.remotes)) {
+      const {
+        backupRepositoryIds: remoteIds,
+        proxySkippedIds,
+        invalidUrlIds,
+      } = resolveBackupRepositories(job, await app.getAllRemotes(), runContext)
+
+      if (proxySkippedIds.length > 0) {
+        jobsLogger.warning(
+          'some backup repositories matched the expression but are not linked to the proxy of this job, they are skipped',
+          {
+            event: 'task.warning',
+            taskId: runJobId,
+            data: { backupRepositories: proxySkippedIds, proxy: job.proxy },
+          }
+        )
+      }
+
+      if (invalidUrlIds.length > 0) {
+        jobsLogger.warning(
+          'some backup repositories matched the expression but have an invalid URL, they are skipped',
+          {
+            event: 'task.warning',
+            taskId: runJobId,
+            data: { backupRepositories: invalidUrlIds },
+          }
+        )
+      }
+
+      job.remotes = { id: { __or: remoteIds } }
+    }
+
+    if (isExpression(job.pools)) {
+      const poolIds = resolveBackupPools(job, Object.values(app.getObjectsByType('pool')), runContext)
+
+      if (poolIds.length === 0) {
+        jobsLogger.warning('no matching pool found', {
+          event: 'task.warning',
+          taskId: runJobId,
+          data: { pools: job.pools },
+        })
+      }
+
+      job.pools = { id: { __or: poolIds } }
     }
 
     const remoteIds = unboxIdsFromPattern(job.remotes)
@@ -123,7 +176,7 @@ export default class metadataBackup {
         }
         return result
       } else {
-        cancelToken.throwIfRequested()
+        signal.throwIfAborted()
 
         const onLogFct = app.tasks.createExternalProgressHandler({
           onRootTaskStart: log => {
@@ -358,6 +411,7 @@ export default class metadataBackup {
         handleBackupLog(log, event)
       },
     })
+    let importError
     const onLogFct = async event => {
       if (type === 'xoConfig' && event.status === 'success' && event.parentId === undefined) {
         try {
@@ -367,6 +421,7 @@ export default class metadataBackup {
           // don't log the XO config
           event.result = undefined
         } catch (error) {
+          importError = error
           event.result = serializeError(error)
           event.status = 'failure'
         }
@@ -403,11 +458,17 @@ export default class metadataBackup {
             assertType: 'iterator',
           }
         )
-        for await (const log of logsStream) {
-          await onLogFct(log)
+        try {
+          for await (const log of logsStream) {
+            await onLogFct(log)
+          }
+        } catch (error) {
+          // the log handler throws the serialized error of a failed root task: prefer the import error itself
+          throw importError ?? error
         }
       } else {
         const handler = await app.getRemoteHandler(remoteId)
+        const pendingLogs = []
         await Task.run(
           {
             properties: {
@@ -415,7 +476,7 @@ export default class metadataBackup {
               metadata: JSON.parse(String(await handler.readFile(`${backupId}/metadata.json`))),
             },
             onProgress: event => {
-              onLogFct(event).catch(logger.warn)
+              pendingLogs.push(onLogFct(event).catch(logger.warn))
             },
           },
           async () =>
@@ -425,6 +486,12 @@ export default class metadataBackup {
               xapi: poolUuid !== undefined ? await app.getXapi(poolUuid) : undefined,
             }).run()
         )
+        // the XO config is imported by the log handler, after the task itself is done
+        await Promise.all(pendingLogs)
+      }
+
+      if (importError !== undefined) {
+        throw importError
       }
     } finally {
       this._runningMetadataRestores.delete(rootTaskId)

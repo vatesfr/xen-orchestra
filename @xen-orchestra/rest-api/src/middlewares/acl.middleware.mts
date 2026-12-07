@@ -1,5 +1,6 @@
 import {
   getMissingPrivileges,
+  XAPI_TYPE_BY_RBAC_RESOURCE,
   type AnyPrivilegeOnParam,
   type AnyPrivilege,
   type SupportedActions,
@@ -13,6 +14,7 @@ import { iocContainer } from '../ioc/ioc.mjs'
 import type { Branded, NonXapiXoRecord, XapiXoRecord, XoRecord } from '@vates/types'
 import { ServiceIdentifier, ValidateError } from 'tsoa'
 import { ApiError } from '../helpers/error.helper.mjs'
+import type { Resolver } from 'complex-matcher'
 
 export const ACL_MIDDLEWARE_NAME = '_aclMiddleware'
 
@@ -114,32 +116,6 @@ export type AclEntry = {
     )
 }[SupportedResource]
 
-export const XAPI_TYPE_BY_ACL_RESOURCE = {
-  message: 'message',
-  gpuGroup: 'gpuGroup',
-  host: 'host',
-  network: 'network',
-  pbd: 'PBD',
-  pci: 'PCI',
-  pgpu: 'PGPU',
-  pif: 'PIF',
-  pool: 'pool',
-  sr: 'SR',
-  vbd: 'VBD',
-  vdi: 'VDI',
-  'vdi-snapshot': 'VDI-snapshot',
-  'vdi-unmanaged': 'VDI-unmanaged',
-  vgpu: 'vgpu',
-  vgpuType: 'vgpuType',
-  vif: 'VIF',
-  vm: 'VM',
-  'vm-controller': 'VM-controller',
-  'vm-snapshot': 'VM-snapshot',
-  'vm-template': 'VM-template',
-  vtpm: 'VTPM',
-  sm: 'SM',
-} satisfies Partial<Record<SupportedResource, XapiXoRecord['type']>>
-
 function normalizeAclEntry(acl: AclEntry) {
   const aclAction = acl.action
   const aclActions =
@@ -206,6 +182,7 @@ export function acl(acls: AclEntry | AclEntry[]) {
     }
     const invalidFields: { [key: string]: { message: string; value: unknown } } = {}
     const missingPrivilegeParams: AnyPrivilegeOnParam[] = []
+    const objectsToResolve: object[] = []
 
     for (const acl of _acls) {
       let objects: object[] = []
@@ -244,7 +221,7 @@ export function acl(acls: AclEntry | AclEntry[]) {
           try {
             const object =
               (await acl.getObject?.({ restApi })(id as XoRecord['id'])) ??
-              restApi.getObject(id as XapiXoRecord['id'], XAPI_TYPE_BY_ACL_RESOURCE[acl.resource])
+              restApi.getObject(id as XapiXoRecord['id'], XAPI_TYPE_BY_RBAC_RESOURCE[acl.resource])
             objects.push(object)
           } catch (error) {
             return next(error)
@@ -261,6 +238,8 @@ export function acl(acls: AclEntry | AclEntry[]) {
           objects = acl.objects
         }
       }
+
+      objectsToResolve.push(...objects)
 
       // We cast here to restore the discriminated union correlation between `resource` and `action`.
       // When rebuilding an object from individual properties of a discriminated union, TypeScript transform it into an union type
@@ -293,7 +272,14 @@ export function acl(acls: AclEntry | AclEntry[]) {
       return next(error)
     }
 
-    const missingPrivileges = getMissingPrivileges(missingPrivilegeParams, userPrivileges)
+    let privilegeResolver: Resolver | undefined
+    try {
+      privilegeResolver = await restApi.buildPrivilegeResolver(objectsToResolve, userPrivileges)
+    } catch (error) {
+      return next(error)
+    }
+
+    const missingPrivileges = getMissingPrivileges(missingPrivilegeParams, userPrivileges, privilegeResolver)
     if (missingPrivileges.length > 0) {
       return next(
         new ApiError('not enough privileges', 403, {

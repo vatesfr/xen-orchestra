@@ -1,12 +1,12 @@
 import { createLogger } from '@xen-orchestra/log'
 import type { EventEmitter } from 'node:events'
-import { AnyPrivilege, hasPrivilegeOn, SupportedResource } from '@xen-orchestra/acl'
-import { XAPI_TYPES, type XapiXoRecord, type XoUser } from '@vates/types'
-import type { CollectionEventType, EventType, NonXapiListenerType, XoListenerType } from '../events/event.type.mjs'
+import { type AnyPrivilege, hasPrivilegeOn } from '@xen-orchestra/acl'
+import type { XoRecord, XoUser } from '@vates/types'
+import type { CollectionEventType, EventType, XoListenerType } from '../events/event.type.mjs'
 import { iocContainer } from '../ioc/ioc.mjs'
 import { RestApi } from '../rest-api/rest-api.mjs'
 import type { Subscriber } from '../events/event.class.mjs'
-import { XAPI_TYPE_BY_ACL_RESOURCE } from '../middlewares/acl.middleware.mjs'
+import { getRbacResource } from '../helpers/rbac.helper.mjs'
 
 const log = createLogger('xo:rest-api:listener')
 
@@ -124,8 +124,8 @@ export abstract class Listener<Type extends XoListenerType | undefined = undefin
     userId,
   }: {
     event: CollectionEventType
-    object: object | undefined
-    previousObject: object | undefined
+    object: Partial<XoRecord> | undefined
+    previousObject: Partial<XoRecord> | undefined
     userId: XoUser['id']
   }): Promise<CollectionEventType | undefined> {
     if (this.type === undefined || (object === undefined && previousObject === undefined)) {
@@ -142,19 +142,18 @@ export abstract class Listener<Type extends XoListenerType | undefined = undefin
       return event
     }
 
-    const userPrivileges = (await restApi.xoApp.getAclV2UserPrivileges(user.id)) as AnyPrivilege[]
-    let resource: SupportedResource | undefined
-
-    if (!XAPI_TYPES.includes(this.type)) {
-      resource = this.type as Exclude<NonXapiListenerType, 'authentication_token'>
-    } else {
-      const resourceXapiType = Object.entries(XAPI_TYPE_BY_ACL_RESOURCE).find(([, xapiType]) => xapiType === this.type)
-      if (resourceXapiType === undefined) {
-        throw new Error(`No resource found for ${this.type} listener type`)
-      }
-      // cast is necessary because `Object.entries` loses inference on the key (it transforms it into a simple string).
-      ;[resource] = resourceXapiType as [keyof typeof XAPI_TYPE_BY_ACL_RESOURCE, XapiXoRecord['type']]
+    // like the plugin routes, plugin events are restricted to administrators
+    if (this.type === 'plugin') {
+      return
     }
+
+    const userPrivileges = (await restApi.xoApp.getAclV2UserPrivileges(user.id)) as AnyPrivilege[]
+    const resource = getRbacResource(this.type)
+    const privilegeResolver = await restApi.buildPrivilegeResolver(
+      [object, previousObject].filter(o => o !== undefined),
+      userPrivileges,
+      resource
+    )
 
     switch (event) {
       case 'add':
@@ -162,30 +161,47 @@ export abstract class Listener<Type extends XoListenerType | undefined = undefin
           return
         }
 
-        if (!hasPrivilegeOn({ user, userPrivileges, action: 'read', objects: object, resource })) {
+        if (
+          !hasPrivilegeOn(
+            {
+              user,
+              userPrivileges,
+              action: 'read',
+              objects: object,
+              resource,
+            },
+            privilegeResolver
+          )
+        ) {
           return
         }
         return 'add'
       case 'update': {
         const canSeeObject =
           object !== undefined &&
-          hasPrivilegeOn({
-            user,
-            userPrivileges,
-            action: 'read',
-            objects: object,
-            resource,
-          })
+          hasPrivilegeOn(
+            {
+              user,
+              userPrivileges,
+              action: 'read',
+              objects: object,
+              resource,
+            },
+            privilegeResolver
+          )
 
         const canSeePreviousObject =
           previousObject !== undefined &&
-          hasPrivilegeOn({
-            user,
-            userPrivileges,
-            action: 'read',
-            objects: previousObject,
-            resource,
-          })
+          hasPrivilegeOn(
+            {
+              user,
+              userPrivileges,
+              action: 'read',
+              objects: previousObject,
+              resource,
+            },
+            privilegeResolver
+          )
 
         if (canSeeObject && canSeePreviousObject) {
           return 'update'
@@ -203,13 +219,16 @@ export abstract class Listener<Type extends XoListenerType | undefined = undefin
       }
       case 'remove':
         if (
-          !hasPrivilegeOn({
-            user,
-            userPrivileges,
-            action: 'read',
-            objects: object ?? previousObject!,
-            resource,
-          })
+          !hasPrivilegeOn(
+            {
+              user,
+              userPrivileges,
+              action: 'read',
+              objects: object ?? previousObject!,
+              resource,
+            },
+            privilegeResolver
+          )
         ) {
           return
         }
