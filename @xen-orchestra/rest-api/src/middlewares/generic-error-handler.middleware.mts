@@ -16,6 +16,7 @@ import { NextFunction, Request, Response } from 'express'
 
 import { ApiError } from '../helpers/error.helper.mjs'
 import type { XoError } from '../helpers/helper.type.mjs'
+import { redactUrl } from './redact-url.helper.mjs'
 
 const log = createLogger('xo:rest-api:error-handler')
 
@@ -63,7 +64,7 @@ export default function genericErrorHandler(error: unknown, req: Request, res: R
     log.error(error)
   }
 
-  log.info(`[${req.method}] ${req.path} (${statusCode})`)
+  log.info(`[${req.method}] ${redactUrl(req.path)} (${statusCode})`)
 
   if (res.headersSent) {
     return
