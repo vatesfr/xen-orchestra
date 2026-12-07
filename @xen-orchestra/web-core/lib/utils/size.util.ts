@@ -1,6 +1,9 @@
 import { parse, raw, Scale, type Info } from 'human-format'
 
-const scale = Scale.create(['', 'KiB', 'MiB', 'GiB', 'TiB'], 1024)
+// The empty unit is human-format's plain byte count, shown as `B` by `formatSizeRaw`
+const SIZE_UNIT_BYTES = { '': 1, KiB: 1024, MiB: 1024 ** 2, GiB: 1024 ** 3, TiB: 1024 ** 4 }
+
+const scale = new Scale(SIZE_UNIT_BYTES)
 
 export type SizeInfo = Info<Scale<'B' | 'KiB' | 'MiB' | 'GiB' | 'TiB'>>
 
@@ -45,8 +48,6 @@ export function formatSize(bytes: number, decimals: number): string {
 export type SizeUnit = 'MiB' | 'GiB' | 'TiB'
 
 export const SIZE_UNITS: SizeUnit[] = ['MiB', 'GiB', 'TiB']
-
-const SIZE_UNIT_BYTES: Record<SizeUnit, number> = { MiB: 1024 ** 2, GiB: 1024 ** 3, TiB: 1024 ** 4 }
 
 export function sizeToBytes(value: number, unit: SizeUnit): number {
   return Math.round(value * SIZE_UNIT_BYTES[unit])
