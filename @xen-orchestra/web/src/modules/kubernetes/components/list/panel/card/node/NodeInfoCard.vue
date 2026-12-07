@@ -8,7 +8,7 @@
       :icon="nodeIcon"
       :icon-tooltip="currentOperation"
     />
-    <div class="content">
+    <VtsCardRowList class="content">
       <VtsCardRowKeyValue>
         <template #key>{{ t('node-name') }}</template>
         <template #value>{{ node.node_name }}</template>
@@ -81,7 +81,7 @@
           <VtsCopyButton :value="clusterLabel" />
         </template>
       </VtsCardRowKeyValue>
-    </div>
+    </VtsCardRowList>
   </UiPanelCard>
 </template>
 
@@ -103,6 +103,7 @@ import { useXoVmOperationLabel } from '@/modules/vm/composables/xo-vm-operation-
 import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { getVmIcon } from '@/modules/vm/utils/xo-vm.util.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
+import VtsCardRowList from '@core/components/card/VtsCardRowList.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
@@ -152,10 +153,6 @@ const vmLabel = computed(() => vm.value?.name_label ?? node.vm_id)
 <style scoped lang="postcss">
 .node-info-card {
   .content {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-
     .value {
       display: flex;
       align-items: center;
