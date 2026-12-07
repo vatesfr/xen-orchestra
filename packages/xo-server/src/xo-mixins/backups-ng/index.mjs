@@ -26,6 +26,7 @@ import { buildRunContext, buildVmContext } from '@xen-orchestra/backups/_buildCo
 import { resolveBackupSrs, resolveBackupRepositories } from './_resolveBackupTargets.mjs'
 import { runInMainThread } from './_runInMainThread.mjs'
 import { runInWorker } from './_runInWorker.mjs'
+import { runOnProxy } from './_runOnProxy.mjs'
 
 const logger = createLogger('xo:xo-mixins:backups-ng')
 
@@ -482,41 +483,17 @@ export default class BackupNg {
           }
 
           if (useXoProxy) {
-            try {
-              const logsStream = await app.callProxyMethod(
-                proxyId,
-                'backup.run',
-                {
-                  ...params,
-                  streamLogs: true,
-                },
-                {
-                  assertType: 'iterator',
-                }
-              )
-
-              let result
-              const onLogFct = app.tasks.createExternalProgressHandler({
-                onRootTaskStart: log => {
-                  jobUpdateFct(log.id).catch(logger.warn) // is async, but makeOnProgress doesn't await onRootTaskXXX functions
-                },
-                onRootTaskEnd: log => {
-                  result = forwardResult(log)
-                },
-                onTaskUpdate,
-              })
-
-              for await (const log of logsStream) {
-                onLogFct(log)
-              }
-              return result
-            } catch (error) {
-              if (invalidParameters.is(error)) {
-                // wait for the result to properly reset backup listing cache in `finally`
-                return await app.callProxyMethod(proxyId, 'backup.run', params)
-              }
-              throw error
-            }
+            return await runOnProxy({
+              app,
+              onRootTaskStart: log => {
+                jobUpdateFct(log.id).catch(logger.warn) // is async, but makeOnProgress doesn't await onRootTaskXXX functions
+              },
+              onTaskUpdate,
+              params,
+              proxyId,
+              // the cancellation of the job run (`jobs.cancelJobRun()`)
+              signal,
+            })
           } else {
             return await runInWorker({
               app,

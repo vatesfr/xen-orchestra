@@ -29,6 +29,7 @@ const { warn } = createLogger('xo:xo-mixins:backups-ng')
  * @param {object} params.params parameters of the worker
  * @param {typeof defaultRunBackupWorker} [params.runBackupWorker] for the tests
  * @param {AbortSignal} [params.signal] the signal of the job run
+ * @returns {Promise<unknown>} the result of the run task, as the worker sent it
  */
 export async function runInWorker({
   app,
@@ -45,13 +46,27 @@ export async function runInWorker({
   const abortController = new AbortController()
   const cleanupController = new AbortController()
 
-  // the log of the run task, once the worker has sent its start
+  /**
+   * the log of the run task, once the worker has sent its start
+   *
+   * @type {{ id: string, result?: unknown } | undefined}
+   */
   let rootLog
-  // the end of the run task as the worker sent it: the backup log may then compute another status, e.g. `skipped`
+  /**
+   * the end of the run task as the worker sent it: the backup log may then compute another status, e.g. `skipped`
+   *
+   * @type {{ status: string, result: unknown } | undefined}
+   */
   let rootEnd
+  /** @type {unknown} */
   let result
 
+  /** @type {{ message: string, data: object }[]} */
   const pendingInfos = []
+  /**
+   * @param {string} message
+   * @param {object} data
+   */
   const info = (message, data) => {
     if (rootLog === undefined) {
       pendingInfos.push({ message, data })
