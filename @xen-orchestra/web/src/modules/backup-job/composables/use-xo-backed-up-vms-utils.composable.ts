@@ -57,10 +57,6 @@ export function useXoBackedUpVmsUtils(rawBackedUpVmsConfig: MaybeRefOrGetter<Fro
 
     const poolIds = destructSmartPattern(backedUpVmsConfig.value.$pool)
 
-    if (!poolIds) {
-      return undefined
-    }
-
     return {
       included: getPoolsByIds(poolIds.values),
       excluded: getPoolsByIds(poolIds.notValues),
@@ -75,8 +71,8 @@ export function useXoBackedUpVmsUtils(rawBackedUpVmsConfig: MaybeRefOrGetter<Fro
     const tags = destructSmartPattern(backedUpVmsConfig.value.tags)
 
     return {
-      included: tags.values?.flat() ?? [],
-      excluded: [...(tags.notValues?.flat() ?? []), 'xo:no-bak'],
+      included: tags.values.flat(),
+      excluded: [...tags.notValues.flat(), 'xo:no-bak'],
     }
   })
 
