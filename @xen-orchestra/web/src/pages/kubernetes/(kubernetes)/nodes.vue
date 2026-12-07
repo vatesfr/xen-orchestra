@@ -1,7 +1,7 @@
 <template>
   <VtsContentSidePanel class="nodes">
     <UiCard class="container">
-      <NodesTable :nodes :busy="!areNodesReady" :error="hasNodesFetchError" />
+      <NodesTable :nodes :busy="!areNodesReady" :error="hasNodeFetchError" />
     </UiCard>
     <template #panel>
       <NodeSidePanel :node="selectedNode" @close="selectedNode = undefined" />
@@ -18,7 +18,7 @@ import VtsContentSidePanel from '@core/components/layout/VtsContentSidePanel.vue
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 
-const { nodes, areNodesReady, hasNodesFetchError, getNodeById } = useXoKubernetesNodeCollection()
+const { nodes, areNodesReady, hasNodeFetchError, getNodeById } = useXoKubernetesNodeCollection()
 
 const selectedNode = useRouteQuery<XoKubernetesNode | undefined>('id', {
   toData: id => getNodeById(id),

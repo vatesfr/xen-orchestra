@@ -16,6 +16,7 @@ function toXoCluster(cluster: ApiKubernetesCluster): XoKubernetesCluster {
   }
 }
 
+// Not `useXoCollectionState`: it only takes `@vates/types` records, and the Kubernetes ones live in web
 export const useXoKubernetesClusterCollection = defineRemoteResource({
   url: `${BASE_URL}/kubernetes/clusters`,
   initWatchCollection: () => useWatchKubernetesCollection('kubernetes-cluster'),
