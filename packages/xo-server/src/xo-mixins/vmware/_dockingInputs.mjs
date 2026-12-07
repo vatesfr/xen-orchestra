@@ -5,7 +5,13 @@
 // `vates-autopilot-docking-<build date and time>-<suffix>.iso`, as `scripts/build.sh` names its builds: the date
 // and time in UTC, the suffix is the commit, maybe `-dirty`, or the version of a release. The date first: the most
 // recent ISO is the last one by name
-const DOCKING_ISO_NAME_RE = /^vates-autopilot-docking-\d{8}T\d{6}Z-(?:[0-9a-f]{8}(?:-dirty)?|\d+\.\d+\.\d+)\.iso$/
+const DOCKING_ISO_NAME_RE = /^vates-autopilot-docking-(\d{8}T\d{6}Z)-(?:[0-9a-f]{8}(?:-dirty)?|\d+\.\d+\.\d+)\.iso$/
+
+/**
+ * The last docking ISO built by Vates, as `scripts/build.sh` versions it: update it with each new build. An older
+ * ISO still works, the import only warns about it.
+ */
+export const LATEST_DOCKING_ISO_VERSION = '20261116T173627Z-8c206149'
 
 /**
  * Whether a VDI is the docking ISO: `vates-autopilot-docking-20261018T084512Z-0d5f013b.iso` or
@@ -14,6 +20,25 @@ const DOCKING_ISO_NAME_RE = /^vates-autopilot-docking-\d{8}T\d{6}Z-(?:[0-9a-f]{8
  * @param {string} name - `name_label` of the VDI
  */
 export const isDockingIsoName = name => DOCKING_ISO_NAME_RE.test(name)
+
+/**
+ * Whether a docking ISO was built before the latest Vates build. Only the build date and time are compared:
+ * the suffix, a commit or a version, does not order the builds.
+ *
+ * Never throws: it only decides a warning, which must not stop an import. A name which is not a docking ISO name
+ * is not outdated.
+ *
+ * @param {string} name - `name_label` of the VDI
+ */
+export function isDockingIsoOutdated(name) {
+  const match = DOCKING_ISO_NAME_RE.exec(name)
+  if (match === null) {
+    return false
+  }
+  const [, buildDate] = match
+  const [latestBuildDate] = LATEST_DOCKING_ISO_VERSION.split('-')
+  return buildDate < latestBuildDate
+}
 
 const PREFIX = 'vm-data/xo-docking/'
 const OUTPUT_PREFIX = PREFIX + 'out/'
