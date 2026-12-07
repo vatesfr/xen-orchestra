@@ -14,6 +14,8 @@ export type HostActions =
   | 'restart-toolstack'
   | 'detach'
   | 'emergency-shutdown'
+  | 'enable-ssh'
+  | 'disable-ssh'
 
 export type VmBlockedOperations =
   | 'clean_shutdown'

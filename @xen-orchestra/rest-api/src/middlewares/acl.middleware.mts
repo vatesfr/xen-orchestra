@@ -13,6 +13,7 @@ import { iocContainer } from '../ioc/ioc.mjs'
 import type { Branded, NonXapiXoRecord, XapiXoRecord, XoRecord } from '@vates/types'
 import { ServiceIdentifier, ValidateError } from 'tsoa'
 import { ApiError } from '../helpers/error.helper.mjs'
+import { XAPI_TYPE_BY_RBAC_RESOURCE } from '../helpers/rbac.helper.mjs'
 
 export const ACL_MIDDLEWARE_NAME = '_aclMiddleware'
 
@@ -113,32 +114,6 @@ export type AclEntry = {
         }
     )
 }[SupportedResource]
-
-export const XAPI_TYPE_BY_ACL_RESOURCE = {
-  message: 'message',
-  gpuGroup: 'gpuGroup',
-  host: 'host',
-  network: 'network',
-  pbd: 'PBD',
-  pci: 'PCI',
-  pgpu: 'PGPU',
-  pif: 'PIF',
-  pool: 'pool',
-  sr: 'SR',
-  vbd: 'VBD',
-  vdi: 'VDI',
-  'vdi-snapshot': 'VDI-snapshot',
-  'vdi-unmanaged': 'VDI-unmanaged',
-  vgpu: 'vgpu',
-  vgpuType: 'vgpuType',
-  vif: 'VIF',
-  vm: 'VM',
-  'vm-controller': 'VM-controller',
-  'vm-snapshot': 'VM-snapshot',
-  'vm-template': 'VM-template',
-  vtpm: 'VTPM',
-  sm: 'SM',
-} satisfies Partial<Record<SupportedResource, XapiXoRecord['type']>>
 
 function normalizeAclEntry(acl: AclEntry) {
   const aclAction = acl.action
@@ -244,7 +219,7 @@ export function acl(acls: AclEntry | AclEntry[]) {
           try {
             const object =
               (await acl.getObject?.({ restApi })(id as XoRecord['id'])) ??
-              restApi.getObject(id as XapiXoRecord['id'], XAPI_TYPE_BY_ACL_RESOURCE[acl.resource])
+              restApi.getObject(id as XapiXoRecord['id'], XAPI_TYPE_BY_RBAC_RESOURCE[acl.resource])
             objects.push(object)
           } catch (error) {
             return next(error)

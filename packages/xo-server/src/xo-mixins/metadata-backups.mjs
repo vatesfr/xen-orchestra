@@ -411,6 +411,7 @@ export default class metadataBackup {
         handleBackupLog(log, event)
       },
     })
+    let importError
     const onLogFct = async event => {
       if (type === 'xoConfig' && event.status === 'success' && event.parentId === undefined) {
         try {
@@ -420,6 +421,7 @@ export default class metadataBackup {
           // don't log the XO config
           event.result = undefined
         } catch (error) {
+          importError = error
           event.result = serializeError(error)
           event.status = 'failure'
         }
@@ -456,11 +458,17 @@ export default class metadataBackup {
             assertType: 'iterator',
           }
         )
-        for await (const log of logsStream) {
-          await onLogFct(log)
+        try {
+          for await (const log of logsStream) {
+            await onLogFct(log)
+          }
+        } catch (error) {
+          // the log handler throws the serialized error of a failed root task: prefer the import error itself
+          throw importError ?? error
         }
       } else {
         const handler = await app.getRemoteHandler(remoteId)
+        const pendingLogs = []
         await Task.run(
           {
             properties: {
@@ -468,7 +476,7 @@ export default class metadataBackup {
               metadata: JSON.parse(String(await handler.readFile(`${backupId}/metadata.json`))),
             },
             onProgress: event => {
-              onLogFct(event).catch(logger.warn)
+              pendingLogs.push(onLogFct(event).catch(logger.warn))
             },
           },
           async () =>
@@ -478,6 +486,12 @@ export default class metadataBackup {
               xapi: poolUuid !== undefined ? await app.getXapi(poolUuid) : undefined,
             }).run()
         )
+        // the XO config is imported by the log handler, after the task itself is done
+        await Promise.all(pendingLogs)
+      }
+
+      if (importError !== undefined) {
+        throw importError
       }
     } finally {
       this._runningMetadataRestores.delete(rootTaskId)

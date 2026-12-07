@@ -27,8 +27,9 @@ import { useXoNetworkCollection } from '@/modules/network/remote-resources/use-x
 import { getPoolNetworkRoute } from '@/modules/network/utils/xo-network.util.ts'
 import { useVifConnection } from '@/modules/vif/composables/use-vif-connection.composable.ts'
 import { useVifDelete } from '@/modules/vif/composables/use-vif-delete.composable.ts'
+import { useXoVifUtils } from '@/modules/vif/composables/xo-vif-utils.composable.ts'
 import { type FrontXoVif, useXoVifCollection } from '@/modules/vif/remote-resources/use-xo-vif-collection.ts'
-import { getVifTrafficRoute } from '@/modules/vif/utils/xo-vif.util.ts'
+import { getVifRoute } from '@/modules/vif/utils/xo-vif.util.ts'
 import { type FrontXoVm, useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
@@ -97,6 +98,8 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
       network.value ? getPoolNetworkRoute(network.value.$pool, network.value.id) : undefined
     )
 
+    const { lockingModeLabel } = useXoVifUtils(() => vif)
+
     const { deleteVifs, canDeleteVifs, isDeletingVifs } = useVifDelete(() => [vif])
 
     const {
@@ -140,7 +143,7 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
       vif: r =>
         r({
           label: t('vif'),
-          to: getVifTrafficRoute(vif.id),
+          to: getVifRoute(vif.id),
           icon: icon('object:vif'),
         }),
       network: r =>
@@ -156,7 +159,7 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
       ipsAddresses: r => r(ipAddresses.value),
       macAddresses: r => r(vif.MAC),
       mtu: r => r(vif.MTU),
-      lockingMode: r => r(vif.lockingMode),
+      lockingMode: r => r(lockingModeLabel.value),
       actions: r =>
         r({
           onClick: () => (selectedVifId.value = vif.id),

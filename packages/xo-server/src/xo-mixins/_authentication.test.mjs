@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { invalidCredentials, noSuchObject } from 'xo-common/api-errors.js'
+import { forbiddenOperation, invalidCredentials, noSuchObject } from 'xo-common/api-errors.js'
+import { generateTotp } from '@vates/otp'
 
 import Authentication from './authentication.mjs'
 
@@ -181,4 +182,59 @@ describe('Authentication password guard', () => {
       assert.equal(providerCalls.length, 0)
     })
   }
+})
+
+describe('Authentication.verifyUserOtp', () => {
+  const SECRET = 'BPHVIHDE6VXIXYTP2JA53RIOC54GS2RE'
+  const isThrottled = error => forbiddenOperation.is(error)
+
+  const createOtpAuthentication = () => {
+    const { app, authentication } = createAuthentication()
+    app.getUser = async id => ({ id, name: 'alice', preferences: { otp: SECRET } })
+    return authentication
+  }
+
+  it('returns true for a valid code', async () => {
+    const authentication = createOtpAuthentication()
+
+    assert.equal(await authentication.verifyUserOtp('user-1', await generateTotp({ secret: SECRET })), true)
+  })
+
+  it('returns false for a wrong code, then throttles the next tries', async () => {
+    const authentication = createOtpAuthentication()
+
+    assert.equal(await authentication.verifyUserOtp('user-1', 'wrong'), false)
+    await assert.rejects(authentication.verifyUserOtp('user-1', await generateTotp({ secret: SECRET })), isThrottled)
+  })
+
+  it('accepts a new try after the throttling delay', async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+    const authentication = createOtpAuthentication()
+
+    await authentication.verifyUserOtp('user-1', 'wrong')
+    t.mock.timers.tick(1e3)
+
+    assert.equal(await authentication.verifyUserOtp('user-1', await generateTotp({ secret: SECRET })), true)
+  })
+
+  it('does not throttle after a valid code', async () => {
+    const authentication = createOtpAuthentication()
+
+    await authentication.verifyUserOtp('user-1', await generateTotp({ secret: SECRET }))
+
+    assert.equal(await authentication.verifyUserOtp('user-1', 'wrong'), false)
+  })
+
+  it('shares the throttling with the user authentication', async () => {
+    const authentication = createOtpAuthentication()
+
+    await authentication.verifyUserOtp('user-1', 'wrong')
+
+    await assert.rejects(
+      authentication.authenticateUser({ username: 'alice', password: 'password' }, undefined, {
+        bypassTaskCreation: true,
+      }),
+      /too fast authentication tries/
+    )
+  })
 })

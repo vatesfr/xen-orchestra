@@ -6,8 +6,8 @@
         <slot name="title-actions" />
       </template>
     </UiTitle>
+    <UiQuerySearchBar v-bind="searchBindings" />
     <div class="container">
-      <UiQuerySearchBar v-bind="searchBindings" />
       <VtsTable :state :pagination-bindings sticky="right">
         <thead>
           <tr>
