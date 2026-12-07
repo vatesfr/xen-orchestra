@@ -33,4 +33,8 @@ describe('bytesToSize', () => {
   it('rounds the value to two decimals', () => {
     expect(bytesToSize(1.234 * GIB, ['GiB'])).toEqual({ value: 1.23, unit: 'GiB' })
   })
+
+  it('rounds a size under 0.005 of the smallest unit to zero', () => {
+    expect(bytesToSize(0.004 * MIB, ['MiB', 'GiB', 'TiB'])).toEqual({ value: 0, unit: 'MiB' })
+  })
 })
