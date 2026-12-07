@@ -83,7 +83,7 @@ const state = useTableState({
 const { pageRecords: paginatedHosts, paginationBindings } = usePagination('hosts', filteredHosts)
 
 function getMasterIcon(host: HostFilterableData) {
-  if (!host.is_master) {
+  if (!host.isMaster) {
     return undefined
   }
 
@@ -108,7 +108,7 @@ const { HeadCells, BodyCells } = useHostColumns({
           rightIcon: rightIcon.value,
         }),
       description: r => r(host.name_description),
-      ipAddresses: r => r(host.ip_addresses),
+      ipAddresses: r => r(host.ipAddresses),
       tags: r => r(host.tags),
       selectItem: r => r(() => (selectedHostId.value = host.uuid)),
     }

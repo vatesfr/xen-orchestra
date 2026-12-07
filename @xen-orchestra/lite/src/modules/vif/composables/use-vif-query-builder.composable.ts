@@ -15,12 +15,12 @@ import { computed, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 export type VifFilterableData = XenApiVif & {
-  network_name: string
-  ip_addresses: string[]
-  device_label: string
-  allowed_ips: string[]
-  rate_limit: number | undefined
-  tx_checksumming: boolean
+  networkName: string
+  ipAddresses: string[]
+  deviceLabel: string
+  allowedIps: string[]
+  rateLimit: number | undefined
+  txChecksumming: boolean
 }
 
 export function useVifQueryBuilder(
@@ -44,12 +44,12 @@ export function useVifQueryBuilder(
 
       return {
         ...vif,
-        network_name: getNetworkByOpaqueRef(vif.network)?.name_label ?? '',
-        ip_addresses: getUniqueIpAddressesForDevice(guestNetworks.value, vif.device),
-        device_label: t('vif-device', { device: vif.device }),
-        allowed_ips: [...vif.ipv4_allowed, ...vif.ipv6_allowed],
-        rate_limit: kbps !== undefined ? Number(kbps) : undefined,
-        tx_checksumming: isTxChecksummingEnabled(vif),
+        networkName: getNetworkByOpaqueRef(vif.network)?.name_label ?? '',
+        ipAddresses: getUniqueIpAddressesForDevice(guestNetworks.value, vif.device),
+        deviceLabel: t('vif-device', { device: vif.device }),
+        allowedIps: [...vif.ipv4_allowed, ...vif.ipv6_allowed],
+        rateLimit: kbps !== undefined ? Number(kbps) : undefined,
+        txChecksumming: isTxChecksummingEnabled(vif),
       } satisfies VifFilterableData
     })
   )
@@ -58,13 +58,13 @@ export function useVifQueryBuilder(
 
   const schema = useQueryBuilderSchema<VifFilterableData>({
     '': useStringSchema(t('any-property')),
-    network_name: useStringSchema(t('network')),
-    device_label: useStringSchema(t('device')),
+    networkName: useStringSchema(t('network')),
+    deviceLabel: useStringSchema(t('device')),
     currently_attached: useBooleanSchema(t('status'), {
       true: t('connected'),
       false: t('disconnected'),
     }),
-    ip_addresses: useStringSchema(t('ip-addresses')),
+    ipAddresses: useStringSchema(t('ip-addresses')),
     MAC: useStringSchema(t('mac-addresses')),
     MTU: useNumberSchema(t('mtu')),
     locking_mode: useStringSchema(t('locking-mode'), {
@@ -73,9 +73,9 @@ export function useVifQueryBuilder(
       [VIF_LOCKING_MODE.UNLOCKED]: t('unlocked'),
       [VIF_LOCKING_MODE.DISABLED]: t('disabled'),
     } satisfies Record<VIF_LOCKING_MODE, string>),
-    allowed_ips: useStringSchema(t('allowed-ips')),
-    rate_limit: useNumberSchema(t('rate-limit')),
-    tx_checksumming: useBooleanSchema(t('check-summing'), {
+    allowedIps: useStringSchema(t('allowed-ips')),
+    rateLimit: useNumberSchema(t('rate-limit')),
+    txChecksumming: useBooleanSchema(t('check-summing'), {
       true: t('enabled'),
       false: t('disabled'),
     }),

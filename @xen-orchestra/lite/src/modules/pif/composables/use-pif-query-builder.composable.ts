@@ -20,11 +20,11 @@ type PifStatus =
   | typeof CONNECTION_STATUS.DISCONNECTED_FROM_PHYSICAL_DEVICE
 
 export type PifFilterableData = XenApiPif & {
-  network_name: string
+  networkName: string
   status: PifStatus
-  ip_addresses: string[]
-  is_bond: boolean
-  bond_devices: string[]
+  ipAddresses: string[]
+  isBond: boolean
+  bondDevices: string[]
   speed: number
   nbd: boolean
   tags: string[]
@@ -52,11 +52,11 @@ export function usePifQueryBuilder(
 
       return {
         ...pif,
-        network_name: network?.name_label ?? '',
+        networkName: network?.name_label ?? '',
         status: getPifStatus(pif),
-        ip_addresses: [pif.IP, ...pif.IPv6].filter(ip => ip),
-        is_bond: isBondMaster(pif),
-        bond_devices: getBondsDevices(pif).filter(device => device !== undefined),
+        ipAddresses: [pif.IP, ...pif.IPv6].filter(ip => ip),
+        isBond: isBondMaster(pif),
+        bondDevices: getBondsDevices(pif).filter(device => device !== undefined),
         speed: getPifMetricsByOpaqueRef(pif.metrics)?.speed ?? 0,
         nbd: network?.purpose?.[0] !== undefined,
         tags: network?.tags ?? [],
@@ -68,7 +68,7 @@ export function usePifQueryBuilder(
 
   const schema = useQueryBuilderSchema<PifFilterableData>({
     '': useStringSchema(t('any-property')),
-    network_name: useStringSchema(t('network')),
+    networkName: useStringSchema(t('network')),
     device: useStringSchema(t('device')),
     management: useBooleanSchema(t('management'), {
       true: t('yes'),
@@ -80,18 +80,18 @@ export function usePifQueryBuilder(
       [CONNECTION_STATUS.DISCONNECTED_FROM_PHYSICAL_DEVICE]: t('disconnected-from-physical-device'),
     } satisfies Record<PifStatus, string>),
     VLAN: useNumberSchema(t('vlan')),
-    ip_addresses: useStringSchema(t('ip-address')),
+    ipAddresses: useStringSchema(t('ip-address')),
     MAC: useStringSchema(t('mac-address')),
     ip_configuration_mode: useStringSchema(t('mode'), {
       [IP_CONFIGURATION_MODE.STATIC]: t('static'),
       [IP_CONFIGURATION_MODE.DHCP]: t('dhcp'),
       [IP_CONFIGURATION_MODE.NONE]: t('none'),
     } satisfies Record<IP_CONFIGURATION_MODE, string>),
-    is_bond: useBooleanSchema(t('bond'), {
+    isBond: useBooleanSchema(t('bond'), {
       true: t('yes'),
       false: t('no'),
     }),
-    bond_devices: useStringSchema(t('bond-devices')),
+    bondDevices: useStringSchema(t('bond-devices')),
     netmask: useStringSchema(t('netmask')),
     DNS: useStringSchema(t('dns')),
     gateway: useStringSchema(t('gateway')),

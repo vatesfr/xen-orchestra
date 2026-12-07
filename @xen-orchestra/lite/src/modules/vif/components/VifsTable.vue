@@ -148,9 +148,9 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
               icon: icon('object:network'),
             })
           : renderBodyCell(),
-      device: r => r(vif.device_label),
+      device: r => r(vif.deviceLabel),
       status: r => r(vif.currently_attached ? CONNECTION_STATUS.CONNECTED : CONNECTION_STATUS.DISCONNECTED),
-      ipsAddresses: r => r(vif.ip_addresses),
+      ipsAddresses: r => r(vif.ipAddresses),
       macAddresses: r => r(vif.MAC),
       mtu: r => r(vif.MTU),
       lockingMode: r => r(lockingModeLabel.value),

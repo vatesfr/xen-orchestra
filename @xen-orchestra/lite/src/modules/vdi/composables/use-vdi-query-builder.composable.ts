@@ -21,13 +21,13 @@ type VdiStatus = ReturnType<typeof getConnectionStatus>
 
 export type VdiFilterableData = XenApiVdi & {
   format: string
-  chain_physical_usage: number
-  used_space: number
+  chainPhysicalUsage: number
+  usedSpace: number
   status: VdiStatus
   device: string | undefined
-  sr_name: string
-  is_read_only: boolean
-  is_bootable: boolean
+  srName: string
+  isReadOnly: boolean
+  isBootable: boolean
 }
 
 export function useVdiQueryBuilder(
@@ -55,13 +55,13 @@ export function useVdiQueryBuilder(
       return {
         ...vdi,
         format: getVdiFormat(vdi.sm_config['image-format']),
-        chain_physical_usage: chainPhysicalUsage,
-        used_space: vdi.virtual_size === 0 ? 0 : percent(chainPhysicalUsage, vdi.virtual_size, 0),
+        chainPhysicalUsage,
+        usedSpace: vdi.virtual_size === 0 ? 0 : percent(chainPhysicalUsage, vdi.virtual_size, 0),
         status: getConnectionStatus(vdiVbds.map(vdiVbd => vdiVbd.currently_attached)),
         device: vbd?.device,
-        sr_name: getSrByOpaqueRef(vdi.SR)?.name_label ?? '',
-        is_read_only: vbd?.mode === VBD_MODE.RO,
-        is_bootable: vbd?.bootable ?? false,
+        srName: getSrByOpaqueRef(vdi.SR)?.name_label ?? '',
+        isReadOnly: vbd?.mode === VBD_MODE.RO,
+        isBootable: vbd?.bootable ?? false,
       } satisfies VdiFilterableData
     })
   )
@@ -72,7 +72,7 @@ export function useVdiQueryBuilder(
     '': useStringSchema(t('any-property')),
     name_label: useStringSchema(t('name')),
     name_description: useStringSchema(t('description')),
-    used_space: useNumberSchema(
+    usedSpace: useNumberSchema(
       t('used-space'),
       Object.fromEntries([10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map(n => [n, t('n-percent', { n })]))
     ),
@@ -99,8 +99,8 @@ export function useVdiQueryBuilder(
       [CONNECTION_STATUS.DISCONNECTED]: t('disconnected'),
     } satisfies Record<VdiStatus, string>),
     device: useStringSchema(t('device')),
-    sr_name: useStringSchema(t('storage')),
-    is_read_only: useBooleanSchema(t('read-only'), {
+    srName: useStringSchema(t('storage')),
+    isReadOnly: useBooleanSchema(t('read-only'), {
       true: t('enabled'),
       false: t('disabled'),
     }),
@@ -108,7 +108,7 @@ export function useVdiQueryBuilder(
       true: t('enabled'),
       false: t('disabled'),
     }),
-    is_bootable: useBooleanSchema(t('bootable'), {
+    isBootable: useBooleanSchema(t('bootable'), {
       true: t('enabled'),
       false: t('disabled'),
     }),

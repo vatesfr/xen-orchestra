@@ -24,13 +24,13 @@ type SrStatus = ReturnType<typeof getPbdsConnectionStatus>
 
 export type SrFilterableData = XenApiSr & {
   status: SrStatus
-  is_default: boolean
-  used_space: number
+  isDefault: boolean
+  usedSpace: number
   provisioning: SrAllocationStrategy
-  is_ha: boolean
-  host_names: string[]
-  vdis_count: number
-  snapshot_vdis_count: number
+  isHa: boolean
+  hostNames: string[]
+  vdisCount: number
+  snapshotVdisCount: number
 }
 
 export function useSrQueryBuilder(
@@ -65,13 +65,13 @@ export function useSrQueryBuilder(
       return {
         ...sr,
         status: getPbdsConnectionStatus(getPbdsInScope(sr, scope.value)),
-        is_default: isDefaultSr(sr, pool.value),
-        used_space: sr.physical_size === 0 ? 0 : percent(sr.physical_utilisation, sr.physical_size, 0),
+        isDefault: isDefaultSr(sr, pool.value),
+        usedSpace: sr.physical_size === 0 ? 0 : percent(sr.physical_utilisation, sr.physical_size, 0),
         provisioning: getAllocationStrategy(sr) ?? 'unknown',
-        is_ha: isHaSr(sr, pool.value),
-        host_names: getPbdsForSr(sr.$ref).map(pbd => getHostByOpaqueRef(pbd.host)?.name_label ?? ''),
-        vdis_count: vdisCount,
-        snapshot_vdis_count: vdis.length - vdisCount,
+        isHa: isHaSr(sr, pool.value),
+        hostNames: getPbdsForSr(sr.$ref).map(pbd => getHostByOpaqueRef(pbd.host)?.name_label ?? ''),
+        vdisCount,
+        snapshotVdisCount: vdis.length - vdisCount,
       } satisfies SrFilterableData
     })
   )
@@ -86,7 +86,7 @@ export function useSrQueryBuilder(
       [CONNECTION_STATUS.PARTIALLY_CONNECTED]: t('partially-connected'),
       [CONNECTION_STATUS.DISCONNECTED]: t('disconnected'),
     } satisfies Record<SrStatus, string>),
-    is_default: useBooleanSchema(t('default-storage-repository'), {
+    isDefault: useBooleanSchema(t('default-storage-repository'), {
       true: t('yes'),
       false: t('no'),
     }),
@@ -96,7 +96,7 @@ export function useSrQueryBuilder(
       true: t('shared'),
       false: t('local'),
     }),
-    used_space: useNumberSchema(
+    usedSpace: useNumberSchema(
       t('used-space'),
       Object.fromEntries([10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map(n => [n, t('n-percent', { n })]))
     ),
@@ -107,7 +107,7 @@ export function useSrQueryBuilder(
       thick: 'Thick',
       unknown: t('unknown'),
     } satisfies Record<SrAllocationStrategy, string>),
-    is_ha: useBooleanSchema(t('high-availability'), {
+    isHa: useBooleanSchema(t('high-availability'), {
       true: t('enabled'),
       false: t('disabled'),
     }),
@@ -115,9 +115,9 @@ export function useSrQueryBuilder(
       t('total-space'),
       Object.fromEntries([64, 128, 256, 512, 1024, 2048, 4096].map(n => [n * ONE_GB, t('n-gb', { n })]))
     ),
-    host_names: useStringSchema(t('hosts')),
-    vdis_count: useNumberSchema(t('vdis')),
-    snapshot_vdis_count: useNumberSchema(t('snapshot-vdis')),
+    hostNames: useStringSchema(t('hosts')),
+    vdisCount: useNumberSchema(t('vdis')),
+    snapshotVdisCount: useNumberSchema(t('snapshot-vdis')),
     uuid: useStringSchema(t('uuid')),
   })
 

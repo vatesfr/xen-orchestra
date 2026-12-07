@@ -104,11 +104,11 @@ const { HeadCells, BodyCells } = usePifColumns({
     const { forgetPifs, canForgetPifs, isForgettingPifs, forgetPifsErrorMessage } = usePifForget(() => [pif])
 
     return {
-      network: r => r({ label: pif.network_name }),
+      network: r => r({ label: pif.networkName }),
       device: r => r(pif.device, { rightIcon: rightIcon.value }),
       status: r => r(pif.status),
       vlan: r => r(vlan.value),
-      ip: r => r(pif.ip_addresses),
+      ip: r => r(pif.ipAddresses),
       mac: r => r(pif.MAC),
       mode: r => r(ipMode.value),
       actions: r =>

@@ -21,9 +21,9 @@ export type NetworkFilterableData = XenApiNetwork & {
   // VLAN of the first PIF of the network (-1 when there is no VLAN, undefined when there is no PIF)
   vlan: number | undefined
   nbd: boolean
-  pifs_count: number
-  pif_devices: string[]
-  host_names: string[]
+  pifsCount: number
+  pifDevices: string[]
+  hostNames: string[]
 }
 
 export function useNetworkQueryBuilder(
@@ -48,9 +48,9 @@ export function useNetworkQueryBuilder(
         status: getNetworkStatus(network),
         vlan: networkPifs[0]?.VLAN,
         nbd: network.purpose?.[0] !== undefined,
-        pifs_count: networkPifs.length,
-        pif_devices: networkPifs.map(pif => pif.device),
-        host_names: networkPifs.map(pif => getHostByOpaqueRef(pif.host)?.name_label ?? ''),
+        pifsCount: networkPifs.length,
+        pifDevices: networkPifs.map(pif => pif.device),
+        hostNames: networkPifs.map(pif => getHostByOpaqueRef(pif.host)?.name_label ?? ''),
       } satisfies NetworkFilterableData
     })
   )
@@ -83,9 +83,9 @@ export function useNetworkQueryBuilder(
     ...(internal
       ? {}
       : {
-          pifs_count: useNumberSchema(t('pifs')),
-          pif_devices: useStringSchema(t('device')),
-          host_names: useStringSchema(t('host')),
+          pifsCount: useNumberSchema(t('pifs')),
+          pifDevices: useStringSchema(t('device')),
+          hostNames: useStringSchema(t('host')),
         }),
     tags: useStringSchema(t('tags')),
     uuid: useStringSchema(t('uuid')),

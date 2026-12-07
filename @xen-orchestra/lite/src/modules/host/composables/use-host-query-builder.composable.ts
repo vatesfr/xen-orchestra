@@ -19,12 +19,12 @@ import { useI18n } from 'vue-i18n'
 
 export type HostFilterableData = XenApiHost & {
   power_state: HOST_POWER_STATE
-  is_master: boolean
-  ip_addresses: string[]
+  isMaster: boolean
+  ipAddresses: string[]
   version: string
-  manufacturer_info: string
-  cpu_count: number
-  sr_names: string[]
+  manufacturerInfo: string
+  cpuCount: number
+  srNames: string[]
 }
 
 export function useHostQueryBuilder(
@@ -56,12 +56,12 @@ export function useHostQueryBuilder(
         ({
           ...host,
           power_state: getHostPowerState(host),
-          is_master: isMasterHost(host.$ref),
-          ip_addresses: getHostIpAddresses(host.address, pifsByHost.value.get(host.$ref)),
+          isMaster: isMasterHost(host.$ref),
+          ipAddresses: getHostIpAddresses(host.address, pifsByHost.value.get(host.$ref)),
           version: host.software_version.product_version,
-          manufacturer_info: getHostManufacturerInfo(host),
-          cpu_count: Number(host.cpu_info.cpu_count),
-          sr_names: getConnectedSrNames(host),
+          manufacturerInfo: getHostManufacturerInfo(host),
+          cpuCount: Number(host.cpu_info.cpu_count),
+          srNames: getConnectedSrNames(host),
         }) satisfies HostFilterableData
     )
   )
@@ -76,21 +76,21 @@ export function useHostQueryBuilder(
       [HOST_POWER_STATE.HALTED]: t('status:halted'),
       [HOST_POWER_STATE.UNKNOWN]: t('status:unknown'),
     } satisfies Record<HOST_POWER_STATE, string>),
-    is_master: useBooleanSchema(t('master'), {
+    isMaster: useBooleanSchema(t('master'), {
       true: t('yes'),
       false: t('no'),
     }),
     name_description: useStringSchema(t('description')),
-    ip_addresses: useStringSchema(t('management-ip')),
+    ipAddresses: useStringSchema(t('management-ip')),
     tags: useStringSchema(t('tags')),
     enabled: useBooleanSchema(t('status'), {
       true: t('enabled'),
       false: t('disabled'),
     }),
     version: useStringSchema(t('version')),
-    manufacturer_info: useStringSchema(t('manufacturer-info')),
-    cpu_count: useNumberSchema(t('cpus')),
-    sr_names: useStringSchema(t('connected-srs')),
+    manufacturerInfo: useStringSchema(t('manufacturer-info')),
+    cpuCount: useNumberSchema(t('cpus')),
+    srNames: useStringSchema(t('connected-srs')),
     uuid: useStringSchema(t('uuid')),
   })
 

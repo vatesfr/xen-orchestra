@@ -95,7 +95,7 @@ const { pageRecords: paginatedSrs, paginationBindings } = usePagination('srs', f
 const { getSrPbdsSignature } = useGetPbdsInScope()
 
 function getPrimaryIcon(sr: SrFilterableData) {
-  if (!sr.is_default) {
+  if (!sr.isDefault) {
     return undefined
   }
 

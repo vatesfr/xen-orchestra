@@ -65,7 +65,7 @@ const { pageRecords: paginatedVdis, paginationBindings } = usePagination('vdis',
 const { HeadCells, BodyCells } = useVdiColumns({
   exclude: ['actions'],
   body: (vdi: VdiFilterableData) => {
-    const usedSpace = computed(() => formatSizeRaw(vdi.chain_physical_usage, 2))
+    const usedSpace = computed(() => formatSizeRaw(vdi.chainPhysicalUsage, 2))
     const size = computed(() => formatSizeRaw(vdi.virtual_size, 2))
 
     return {
