@@ -4,7 +4,7 @@
       {{ t('networking') }}
     </UiTitle>
     <VtsTabularKeyValueList>
-      <VtsTabularKeyValueRow :label="t('control-plane-endpoint')" :value="cluster.control_plane_endpoint" />
+      <VtsTabularKeyValueRow :label="t('control-plane-endpoint')" :value="cluster.control_plane_endpoint" copy />
       <VtsTabularKeyValueRow :label="t('api-server-port')" :value="String(cluster.api_server_port)" />
       <VtsTabularKeyValueRow :label="t('pod-cidr-blocks')">
         <template v-if="podCidrBlocks.length > 0" #value>
