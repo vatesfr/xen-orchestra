@@ -30,7 +30,7 @@ it('lists each kind of CIDR block under a single label', () => {
   const wrapper = mountNetworkingCard(clusterWithCidrBlocks)
 
   expect(findCardLabelledValueLists(wrapper)).toEqual({
-    [t('cp-endpoint')]: ['10.0.0.1'],
+    [t('control-plane-endpoint')]: ['10.0.0.1'],
     [t('api-server-port')]: ['6443'],
     [t('pod-cidr-blocks')]: ['192.168.0.0/16', '10.244.0.0/16'],
     [t('service-cidr-blocks')]: ['10.96.0.0/12'],

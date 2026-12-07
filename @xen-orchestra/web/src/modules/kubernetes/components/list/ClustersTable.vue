@@ -81,7 +81,7 @@ const schema = useQueryBuilderSchema<XoKubernetesCluster>({
     Pending: t('pending'),
     Provisioning: t('provisioning'),
     Provisioned: t('provisioned'),
-    Running: t('running'),
+    Running: t('status:running'),
     Updating: t('updating'),
     Deleting: t('deleting'),
     Deleted: t('deleted'),
@@ -95,7 +95,7 @@ const state = useTableState({
   error: () => error,
   empty: () =>
     rawClusters.length === 0
-      ? t('no-clusters-detected')
+      ? t('no-cluster-detected')
       : filteredClusters.value.length === 0
         ? { type: 'no-result' }
         : false,
