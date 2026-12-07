@@ -18,8 +18,8 @@
 </template>
 
 <script lang="ts" setup>
-import NewVmReviewMarker from '@/modules/vm/components/new/review/NewVmReviewMarker.vue'
 import type { NewVmReviewVif } from '@/modules/vm/composables/use-new-vm-review.composable.ts'
+import ReviewMarker from '@/shared/components/review/ReviewMarker.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
 import UiOverridden from '@core/components/ui/overridden/UiOverridden.vue'
@@ -39,7 +39,7 @@ const { HeadCells, BodyCells } = useNewVmReviewVifColumns({
     rank: r => r(vif.rank),
     network: r => r(vif.network),
     mac: r => r(vif.mac),
-    marker: r => r(h(NewVmReviewMarker, { marker: vif.marker })),
+    marker: r => r(h(ReviewMarker, { marker: vif.marker })),
   }),
 })
 </script>
