@@ -67,6 +67,7 @@
 
 - @vates/task minor
 - @vates/types minor
+- @vates/types patch
 - @xen-orchestra/acl minor
 - @xen-orchestra/backup-archive major
 - @xen-orchestra/backups minor
