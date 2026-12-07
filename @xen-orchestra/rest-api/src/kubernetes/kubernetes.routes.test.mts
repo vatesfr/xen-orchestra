@@ -4,11 +4,16 @@ import { describe, it } from 'node:test'
 import {
   checkCAPISubPath,
   createAclRuleMatcher,
+  createResponseFilter,
   getAclAction,
+  getAclKnownFields,
   getAclObjects,
   KUBERNETES_ACL_RULES,
+  resolveAclObjects,
   type KubernetesAclRule,
 } from './kubernetes.routes.mjs'
+import { ApiError } from '../helpers/error.helper.mjs'
+import type { RestApi } from '../rest-api/rest-api.mjs'
 
 const READ_CLUSTERS: KubernetesAclRule = {
   method: 'get',
@@ -123,13 +128,128 @@ describe('getAclObjects', () => {
   })
 
   it('returns a single empty object for an endpoint without parameter', () => {
-    assert.deepEqual(getAclObjects('get', { url: '/kubernetes/clusters' }), [{}])
+    assert.deepEqual(getAclObjects('post', { url: '/kubernetes/clusters' }), [{}])
   })
 
-  it('never returns an empty array, even when no rule matches', () => {
+  it('returns no object for an endpoint which filters its own answer', () => {
+    // the privilege is enforced on each cluster of the answer instead, so that a user who
+    // may read one cluster may call the endpoint and sees only that one
+    assert.deepEqual(getAclObjects('get', { url: '/kubernetes/clusters' }), [])
+  })
+
+  it('never returns an empty array for an endpoint which does not filter its answer', () => {
     // an empty array would make the privileges not be checked at all
     assert.deepEqual(getAclObjects('get', { url: '/kubernetes/quotas' }), [{}])
     assert.equal(getAclObjects('patch', { url: '/kubernetes/clusters' }).length, 1)
+  })
+
+  it('only the rules which filter their answer are checked against no object', () => {
+    for (const rule of KUBERNETES_ACL_RULES) {
+      if (rule.filtersResponse === true) {
+        continue
+      }
+
+      const url = rule.endpoint.replace(/\{\w+\}/g, 'an-id')
+      assert.equal(getAclObjects(rule.method, { url }).length, 1, `${rule.method} ${rule.endpoint}`)
+    }
+  })
+})
+
+describe('getAclKnownFields', () => {
+  it('declares the parameters of the endpoint as the only known fields', () => {
+    // a privilege selecting on any other field is then reported as undecidable rather than
+    // silently failing to match, which would drop a `deny`
+    assert.deepEqual(getAclKnownFields('get', { url: '/kubernetes/clusters/cluster-1' }), ['id'])
+  })
+
+  it('declares no known field for an endpoint without parameter', () => {
+    assert.deepEqual(getAclKnownFields('post', { url: '/kubernetes/clusters' }), [])
+  })
+})
+
+const makeRestApi = ({
+  permission = 'user',
+  privileges = [],
+  getCluster = async () => assert.fail('no cluster should be fetched'),
+}: {
+  permission?: string
+  privileges?: unknown[]
+  getCluster?: (id: string) => Promise<unknown>
+} = {}) =>
+  ({
+    getCurrentUser: () => ({ id: 'user-1', permission }),
+    ioc: { get: () => ({ getCluster }) },
+    xoApp: { getAclV2UserPrivileges: async () => privileges },
+  }) as unknown as RestApi
+
+const READ_ALL = { action: 'read', resource: 'kubernetes-cluster', effect: 'allow' }
+
+describe('resolveAclObjects', () => {
+  it('replaces each object by the cluster its id names', async () => {
+    const restApi = makeRestApi({ getCluster: async id => ({ id, name: 'prod' }) })
+
+    assert.deepEqual(await resolveAclObjects(restApi, [{ id: 'cluster-1' }]), [{ id: 'cluster-1', name: 'prod' }])
+  })
+
+  it('keeps an object which has no id, as there is nothing to fetch', async () => {
+    assert.deepEqual(await resolveAclObjects(makeRestApi(), [{}]), [{}])
+  })
+
+  it('keeps the object when CAPI does not answer one', async () => {
+    const restApi = makeRestApi({ getCluster: async () => 'nope' })
+
+    assert.deepEqual(await resolveAclObjects(restApi, [{ id: 'cluster-1' }]), [{ id: 'cluster-1' }])
+  })
+})
+
+describe('createResponseFilter', () => {
+  const privilege = { resource: 'kubernetes-cluster', action: 'read' } as KubernetesAclRule['privilege']
+
+  it('does not filter the answer of an administrator', async () => {
+    const filter = await createResponseFilter(makeRestApi({ permission: 'admin' }), privilege)
+
+    assert.equal(filter, undefined)
+  })
+
+  it('keeps the clusters the user may read', async () => {
+    const filter = await createResponseFilter(makeRestApi({ privileges: [READ_ALL] }), privilege)
+
+    assert.deepEqual(filter!([{ id: 'cluster-1' }, { id: 'cluster-2' }]), [{ id: 'cluster-1' }, { id: 'cluster-2' }])
+  })
+
+  it('drops the clusters a deny applies to', async () => {
+    // the whole point of the item: the deny selects on `name`, which the endpoint parameters
+    // never carry, so it can only be applied to the objects of the answer
+    const privileges = [READ_ALL, { ...READ_ALL, effect: 'deny', selector: 'name:prod' }]
+    const filter = await createResponseFilter(makeRestApi({ privileges }), privilege)
+
+    assert.deepEqual(
+      filter!([
+        { id: 'cluster-1', name: 'prod' },
+        { id: 'cluster-2', name: 'dev' },
+      ]),
+      [{ id: 'cluster-2', name: 'dev' }]
+    )
+  })
+
+  it('answers an empty list to a user with no privilege at all', async () => {
+    const filter = await createResponseFilter(makeRestApi(), privilege)
+
+    assert.deepEqual(filter!([{ id: 'cluster-1' }]), [])
+  })
+
+  it('refuses to answer a list it cannot filter', async () => {
+    // a different shape would be answered unfiltered, which would leak every cluster
+    const filter = await createResponseFilter(makeRestApi({ privileges: [READ_ALL] }), privilege)
+
+    assert.throws(
+      () => filter!({ items: [{ id: 'cluster-1' }] }),
+      (error: unknown) => {
+        assert.ok(error instanceof ApiError)
+        assert.equal(error.status, 502)
+        return true
+      }
+    )
   })
 })
 
