@@ -6,10 +6,10 @@ import { KUBERNETES_ACL_RULES } from './kubernetes.routes.mjs'
 import { MaybePromise } from '../helpers/helper.type.mjs'
 import { KubernetesService } from './kubernetes.service.mjs'
 import {
-  type CAPISpecFragment,
+  type CapiSpecFragment,
   findUnknownAclRules,
   mergeFragment,
-  transformCAPISpec,
+  transformCapiSpec,
 } from './kubernetes.openapi.helper.mjs'
 
 const log = createLogger('xo:rest-api:kubernetes-openapi')
@@ -18,7 +18,7 @@ const CAPI_SPEC_CACHE_KEY = 'capiSpec'
 
 export class KubernetesOpenApiService {
   #kubernetesService: KubernetesService
-  #cache = new Map<string, AsyncCacheEntry<MaybePromise<CAPISpecFragment>>>()
+  #cache = new Map<string, AsyncCacheEntry<MaybePromise<CapiSpecFragment>>>()
   #lastUnknownAclEndpoints: string | undefined
 
   constructor(kubernetesService: KubernetesService) {
@@ -32,7 +32,7 @@ export class KubernetesOpenApiService {
     const result = await getFromAsyncCache(
       this.#cache,
       CAPI_SPEC_CACHE_KEY,
-      async () => transformCAPISpec(await this.#kubernetesService.getCAPISpec(), KUBERNETES_ACL_RULES),
+      async () => transformCapiSpec(await this.#kubernetesService.getCapiSpec(), KUBERNETES_ACL_RULES),
       {
         expiresIn: 10 * 60 * 1e3,
         timeout: 5e3,
@@ -52,7 +52,7 @@ export class KubernetesOpenApiService {
    * The rules are logged only when they change, as the specification is applied on every
    * request made to the documentation
    */
-  #logUnknownAclEndpoints({ paths }: CAPISpecFragment): void {
+  #logUnknownAclEndpoints({ paths }: CapiSpecFragment): void {
     const unknownRules = findUnknownAclRules(paths, KUBERNETES_ACL_RULES)
 
     const endpoints = unknownRules.map(({ endpoint, method }) => `${method.toUpperCase()} ${endpoint}`).join(', ')

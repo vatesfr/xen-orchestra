@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
 import {
-  checkCAPISubPath,
+  checkCapiSubPath,
   createAclRuleMatcher,
   createResponseFilter,
   getAclAction,
@@ -253,26 +253,26 @@ describe('createResponseFilter', () => {
   })
 })
 
-describe('checkCAPISubPath', () => {
+describe('checkCapiSubPath', () => {
   it('accepts a regular path', () => {
-    checkCAPISubPath('/clusters')
-    checkCAPISubPath('/clusters/cluster-1/nodes')
-    checkCAPISubPath('/clusters/my%20cluster')
+    checkCapiSubPath('/clusters')
+    checkCapiSubPath('/clusters/cluster-1/nodes')
+    checkCapiSubPath('/clusters/my%20cluster')
   })
 
   it('refuses a parent directory segment', () => {
-    assert.throws(() => checkCAPISubPath('/clusters/../../ping'), { status: 400 })
+    assert.throws(() => checkCapiSubPath('/clusters/../../ping'), { status: 400 })
   })
 
   it('refuses an encoded parent directory segment', () => {
-    assert.throws(() => checkCAPISubPath('/clusters/%2e%2e/ping'), { status: 400 })
+    assert.throws(() => checkCapiSubPath('/clusters/%2e%2e/ping'), { status: 400 })
   })
 
   it('refuses an encoded path separator', () => {
-    assert.throws(() => checkCAPISubPath('/clusters/cluster%2f..%2fping'), { status: 400 })
+    assert.throws(() => checkCapiSubPath('/clusters/cluster%2f..%2fping'), { status: 400 })
   })
 
   it('refuses a malformed encoding', () => {
-    assert.throws(() => checkCAPISubPath('/clusters/%zz'), { status: 400 })
+    assert.throws(() => checkCapiSubPath('/clusters/%zz'), { status: 400 })
   })
 })

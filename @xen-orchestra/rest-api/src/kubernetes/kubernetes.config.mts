@@ -1,6 +1,6 @@
 import { createLogger } from '@xen-orchestra/log'
-import { ApiError } from '../helpers/error.helper.mjs'
 import { RestApi } from '../rest-api/rest-api.mjs'
+import { serviceUnavailable } from 'xo-common/api-errors.js'
 
 const log = createLogger('xo:rest-api:kubernetes-config')
 
@@ -30,10 +30,10 @@ function getSetting(restApi: RestApi, path: string): string | undefined {
  * Both settings are required to reach the CAPI, so a missing key means XO must not watch
  * its events: it would retry a request which cannot succeed until XO is restarted.
  *
- * Unlike `getCAPIUrl`, this does not throw: it answers whether XO should talk to a CAPI,
+ * Unlike `getCapiUrl`, this does not throw: it answers whether XO should talk to a CAPI,
  * not whether the configuration is usable
  */
-export function isCAPIConfigured(restApi: RestApi): boolean {
+export function isCapiConfigured(restApi: RestApi): boolean {
   return getSetting(restApi, CAPI_URL_SETTING) !== undefined && getSetting(restApi, CAPI_KEY_SETTING) !== undefined
 }
 
@@ -42,34 +42,40 @@ export function isCAPIConfigured(restApi: RestApi): boolean {
  *
  * TODO: replace with dynamic URL stored in REDIS ?
  */
-export async function getCAPIUrl(restApi: RestApi): Promise<string> {
-  const CAPIUrl = getSetting(restApi, CAPI_URL_SETTING)
+export async function getCapiUrl(restApi: RestApi): Promise<string> {
+  const capiUrl = getSetting(restApi, CAPI_URL_SETTING)
 
-  if (CAPIUrl === undefined) {
-    throw new ApiError(`Missing kubernetes proxy URL (${CAPI_URL_SETTING}) in config file`, 503)
+  if (capiUrl === undefined) {
+    log.debug(`Missing kubernetes proxy URL (${CAPI_URL_SETTING}) in config file`)
+
+    throw serviceUnavailable({ serviceName: 'kubernetes' })
   }
 
   let url: URL
   try {
-    url = new URL(CAPIUrl)
+    url = new URL(capiUrl)
   } catch (error) {
-    log.warn(`CAPI proxy URL at ${CAPIUrl} malformed`, error)
+    log.warn(`CAPI proxy URL at ${capiUrl} malformed`, error)
 
-    throw new ApiError(`CAPI proxy URL "${CAPIUrl}" malformed`, 503)
+    throw serviceUnavailable({ serviceName: 'kubernetes' })
   }
 
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new ApiError(`CAPI proxy URL "${CAPIUrl}" unsupported protocol`, 503)
+    log.warn(`CAPI proxy URL "${capiUrl}" unsupported protocol`)
+
+    throw serviceUnavailable({ serviceName: 'kubernetes' })
   }
 
   return url.href.replace(/\/+$/, '')
 }
 
-export function getCAPIApiKey(restApi: RestApi): string {
+export function getCapiApiKey(restApi: RestApi): string {
   const apiKey = getSetting(restApi, CAPI_KEY_SETTING)
 
   if (apiKey === undefined) {
-    throw new ApiError(`Missing kubernetes proxy key (${CAPI_KEY_SETTING}) in config file`, 503)
+    log.debug(`Missing kubernetes proxy key (${CAPI_KEY_SETTING}) in config file`)
+
+    throw serviceUnavailable({ serviceName: 'kubernetes' })
   }
 
   return apiKey

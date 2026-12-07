@@ -101,7 +101,7 @@ export const KUBERNETES_ACL_RULES: KubernetesAclRule[] = [
 /**
  * Throws if the path cannot be safely forwarded to CAPI
  */
-export function checkCAPISubPath(subPath: string): void {
+export function checkCapiSubPath(subPath: string): void {
   for (const segment of subPath.split('/')) {
     let decodedSegment
     try {
@@ -313,7 +313,7 @@ export const kubernetesRoutes: RouteDefinition[] = PROXIED_METHODS.map(method =>
 
     const CAPISubPath = path.slice(XO_PATH_PREFIX.length)
 
-    checkCAPISubPath(CAPISubPath)
+    checkCapiSubPath(CAPISubPath)
 
     const transformBody =
       match?.rule.filtersResponse === true ? await createResponseFilter(restApi, match.rule.privilege) : undefined
