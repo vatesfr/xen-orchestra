@@ -15,11 +15,7 @@
         </template>
       </VtsTabularKeyValueRow>
       <VtsTabularKeyValueRow :label="t('version')" :value="version" />
-      <VtsTabularKeyValueRow :label="t('created-on')">
-        <template #value>
-          <span v-tooltip="createdAtTooltip">{{ createdAtFormatted }}</span>
-        </template>
-      </VtsTabularKeyValueRow>
+      <VtsTabularKeyValueRow :label="t('created-on')" :value="createdAtFormatted" />
       <VtsTabularKeyValueRow :label="t('created-by')" :value="creatorLabel" />
     </VtsTabularKeyValueList>
   </UiCard>
@@ -37,7 +33,6 @@ import VtsTag from '@core/components/tag/VtsTag.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiTagsList from '@core/components/ui/tag/UiTagsList.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
-import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -47,7 +42,7 @@ const { cluster } = defineProps<{
 
 const { t } = useI18n()
 
-const { createdAtFormatted, createdAtTooltip } = useXoKubernetesClusterUtils(() => cluster)
+const { createdAtFormatted } = useXoKubernetesClusterUtils(() => cluster)
 
 const { creatorLabel } = useKubernetesClusterCreator(() => cluster)
 

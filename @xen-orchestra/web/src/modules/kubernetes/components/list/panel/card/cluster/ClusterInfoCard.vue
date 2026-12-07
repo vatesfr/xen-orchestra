@@ -35,11 +35,9 @@
       </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>
         <template #key>{{ t('created-on') }}</template>
-        <template #value>
-          <span v-tooltip="createdAtTooltip">{{ createdAtFormatted }}</span>
-        </template>
+        <template #value>{{ createdAtFormatted }}</template>
         <template v-if="cluster.created_at" #addons>
-          <VtsCopyButton :value="cluster.created_at" />
+          <VtsCopyButton :value="createdAtFormatted" />
         </template>
       </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>
@@ -72,7 +70,6 @@ import VtsTag from '@core/components/tag/VtsTag.vue'
 import UiPanelCard from '@core/components/ui/panel-card/UiPanelCard.vue'
 import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
 import UiTagsList from '@core/components/ui/tag/UiTagsList.vue'
-import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -82,7 +79,7 @@ const { cluster } = defineProps<{
 
 const { t } = useI18n()
 
-const { createdAtFormatted, createdAtTooltip, currentOperation } = useXoKubernetesClusterUtils(() => cluster)
+const { createdAtFormatted, currentOperation } = useXoKubernetesClusterUtils(() => cluster)
 
 const clusterIcon = computed(() => getKubernetesClusterIcon(cluster))
 

@@ -7,11 +7,7 @@
         </template>
       </VtsKeyValueRow>
       <VtsKeyValueRow :label="t('version')" :value="version" />
-      <VtsKeyValueRow :label="t('created-on')">
-        <template #value>
-          <span v-tooltip="createdAtTooltip">{{ createdAtFormatted }}</span>
-        </template>
-      </VtsKeyValueRow>
+      <VtsKeyValueRow :label="t('created-on')" :value="createdAtFormatted" />
       <VtsKeyValueRow :label="t('created-by')" :value="creatorLabel" />
     </VtsKeyValueList>
     <VtsKeyValueList>
@@ -35,7 +31,6 @@ import { clusterStatus, clusterVersion, formatNodesCount } from '@/modules/kuber
 import VtsKeyValueList from '@core/components/key-value-list/VtsKeyValueList.vue'
 import VtsKeyValueRow from '@core/components/key-value-row/VtsKeyValueRow.vue'
 import VtsQuickInfoCard from '@core/components/quick-info-card/VtsQuickInfoCard.vue'
-import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -47,7 +42,7 @@ const { t } = useI18n()
 
 const { areClustersReady } = useXoKubernetesClusterCollection()
 
-const { createdAtFormatted, createdAtTooltip } = useXoKubernetesClusterUtils(() => cluster)
+const { createdAtFormatted } = useXoKubernetesClusterUtils(() => cluster)
 
 const { creatorLabel } = useKubernetesClusterCreator(() => cluster)
 
