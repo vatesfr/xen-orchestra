@@ -78,7 +78,7 @@ export default function setupRestApi(express: Express, xoApp: XoApp) {
     try {
       await iocContainer.get(KubernetesOpenApiService).apply(swaggerOpenApiSpec)
     } catch (error) {
-      log.warn('An error occured while fetching the CAPI schema', { error })
+      log.warn("An error occurred while fetching the kubernetes proxy's schema", { error })
     }
     res.setHeader('Content-Type', 'application/json')
     res.json(swaggerOpenApiSpec)
