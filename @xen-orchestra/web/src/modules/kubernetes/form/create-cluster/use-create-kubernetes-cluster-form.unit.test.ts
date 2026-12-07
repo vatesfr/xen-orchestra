@@ -13,6 +13,8 @@ import {
   kubernetesClusterToFormData,
 } from '@/modules/kubernetes/utils/kubernetes-cluster-form.util.ts'
 import { createKubernetesCluster } from '@/test/create-kubernetes-cluster.ts'
+import { dangerMessage } from '@/test/form-messages.ts'
+import { t } from '@/test/i18n.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 
@@ -159,14 +161,18 @@ describe('validateAndBuildPayload', () => {
     await expect(result.validateAndBuildPayload()).resolves.toBeUndefined()
   })
 
-  it('builds no payload when control plane replicas is below 1', async () => {
-    const result = mountCreateKubernetesClusterForm()
+  it.each(['controlPlaneReplicas', 'workerReplicas'] as const)(
+    'builds no payload and tells the minimum when %s is below 1',
+    async field => {
+      const result = mountCreateKubernetesClusterForm()
 
-    fillValidForm(result)
-    updateField(result.bindings.controlPlaneReplicas, 0)
+      fillValidForm(result)
+      updateField(result.bindings[field], 0)
 
-    await expect(result.validateAndBuildPayload()).resolves.toBeUndefined()
-  })
+      await expect(result.validateAndBuildPayload()).resolves.toBeUndefined()
+      expect(result.bindings[field].error).toEqual(dangerMessage(t('form:error:minimum', { min: 1 })))
+    }
+  )
 
   it('builds no payload when tags syntax is invalid', async () => {
     const result = mountCreateKubernetesClusterForm()

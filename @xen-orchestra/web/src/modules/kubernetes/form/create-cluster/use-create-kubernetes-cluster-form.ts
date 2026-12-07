@@ -56,11 +56,13 @@ export function useCreateKubernetesClusterForm(cluster?: XoKubernetesCluster) {
     { immediate: true }
   )
 
+  const minReplicas = withMessage(minValue(1), () => t('form:error:minimum', { min: 1 }))
+
   const { useField, useFormSelect, useSelect, validate } = useValidatedForm(formData, {
     errors: {
       onSubmit: () => ({
-        control_plane_replicas: { required, integer, minValue: minValue(1) },
-        worker_replicas: { required, integer, minValue: minValue(1) },
+        control_plane_replicas: { required, integer, minValue: minReplicas },
+        worker_replicas: { required, integer, minValue: minReplicas },
         description: {
           maxLength: withMessage(maxLength(DESCRIPTION_MAX_LENGTH), () =>
             t('field:exceeds-max-characters', { max: DESCRIPTION_MAX_LENGTH })
