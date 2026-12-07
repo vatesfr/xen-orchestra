@@ -29,6 +29,7 @@
 - [REST API] Upgrade a proxy appliance: `POST /rest/v0/proxies/:id/actions/upgrade` (PR [#10872](https://github.com/vatesfr/xen-orchestra/pull/10872))
 - [REST API] Change a password with `POST /users/{id}/actions/change_password`: your own password requires the old one, and all the other sessions and API tokens of the user are revoked (PR [#10979](https://github.com/vatesfr/xen-orchestra/pull/10979))
 - [REST API] **Breaking:** `PATCH /users/{id}` no longer accepts `password`, use `POST /users/{id}/actions/change_password` instead (PR [#10979](https://github.com/vatesfr/xen-orchestra/pull/10979))
+- [REST API] Restore the metadata of a pool from a metadata backup with `POST /rest/v0/pool-metadata-backup-archives/{id}/actions/restore`, on its original pool or on another one, and list the available archives with `GET /rest/v0/pool-metadata-backup-archives` (PR [#11004](https://github.com/vatesfr/xen-orchestra/pull/11004))
 
 ### Bug fixes
 
