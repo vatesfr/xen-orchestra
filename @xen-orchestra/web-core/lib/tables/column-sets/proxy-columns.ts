@@ -11,11 +11,11 @@ export const useProxyColumns = defineColumns(() => {
 
   return {
     proxy: useTextColumn({ headerLabel: () => t('name'), flexible: true }),
+    version: useTextColumn({ headerLabel: () => t('version') }),
+    updates: useTagColumn({ headerLabel: () => t('updates') }),
+    status: useInfoColumn({ headerLabel: () => t('status') }),
     address: useTextColumn({ headerLabel: () => t('address') }),
     vm: useLinkOrTextColumn({ headerLabel: () => t('vm') }),
-    version: useTextColumn({ headerLabel: () => t('version') }),
-    status: useInfoColumn({ headerLabel: () => t('status') }),
-    updates: useTagColumn({ headerLabel: () => t('updates') }),
     actions: useActionColumn({}),
   }
 })

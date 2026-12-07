@@ -2,7 +2,7 @@
   <UiPanelCard>
     <UiPanelCardTitle :label="t('status')" size="medium">
       <template #action>
-        <UiButton variant="secondary" accent="brand" size="small" @click="reloadProxyHealth()">
+        <UiButton variant="tertiary" accent="brand" size="small" left-icon="action:reboot" @click="reloadProxyHealth()">
           {{ t('action:check-again') }}
         </UiButton>
       </template>
