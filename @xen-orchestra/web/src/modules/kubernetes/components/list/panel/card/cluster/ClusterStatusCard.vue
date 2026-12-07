@@ -1,9 +1,7 @@
 <template>
-  <UiPanelCard class="cluster-status-card">
-    <UiCardTitle>
-      {{ t('status') }}
-    </UiCardTitle>
-    <div class="content">
+  <UiPanelCard>
+    <UiPanelCardTitle :label="t('status')" size="medium" />
+    <VtsCardRowList>
       <VtsCardRowKeyValue>
         <template #key>{{ t('phase') }}</template>
         <template #value>
@@ -28,7 +26,7 @@
           <KubernetesPausedStatus :paused="cluster.is_reconciliation_paused" />
         </template>
       </VtsCardRowKeyValue>
-    </div>
+    </VtsCardRowList>
   </UiPanelCard>
 </template>
 
@@ -38,8 +36,9 @@ import KubernetesStatus from '@/modules/kubernetes/components/KubernetesStatus.v
 import { useXoKubernetesClusterUtils } from '@/modules/kubernetes/composables/xo-kubernetes-cluster-utils.composable.ts'
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
-import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
+import VtsCardRowList from '@core/components/card/VtsCardRowList.vue'
 import UiPanelCard from '@core/components/ui/panel-card/UiPanelCard.vue'
+import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
 import { useI18n } from 'vue-i18n'
 
 const { cluster } = defineProps<{
@@ -50,13 +49,3 @@ const { t } = useI18n()
 
 const { isControlPlaneInitialized, isInfrastructureProvisioned } = useXoKubernetesClusterUtils(() => cluster)
 </script>
-
-<style scoped lang="postcss">
-.cluster-status-card {
-  .content {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-  }
-}
-</style>
