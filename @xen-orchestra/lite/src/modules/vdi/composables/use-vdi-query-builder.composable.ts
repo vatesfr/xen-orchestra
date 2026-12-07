@@ -1,4 +1,3 @@
-import { percent } from '@/libs/utils.ts'
 import { VBD_MODE } from '@/libs/xen-api/xen-api.enums.ts'
 import type { XenApiVbd, XenApiVdi } from '@/libs/xen-api/xen-api.types.ts'
 import { getVdiFormat } from '@/modules/vdi/utils/vdi.util.ts'
@@ -22,7 +21,6 @@ type VdiStatus = ReturnType<typeof getConnectionStatus>
 export type VdiFilterableData = XenApiVdi & {
   format: string
   chainPhysicalUsage: number
-  usedSpace: number
   status: VdiStatus
   device: string | undefined
   srName: string
@@ -56,7 +54,6 @@ export function useVdiQueryBuilder(
         ...vdi,
         format: getVdiFormat(vdi.sm_config['image-format']),
         chainPhysicalUsage,
-        usedSpace: vdi.virtual_size === 0 ? 0 : percent(chainPhysicalUsage, vdi.virtual_size, 0),
         status: getConnectionStatus(vdiVbds.map(vdiVbd => vdiVbd.currently_attached)),
         device: vbd?.device,
         srName: getSrByOpaqueRef(vdi.SR)?.name_label ?? '',
@@ -68,26 +65,26 @@ export function useVdiQueryBuilder(
 
   const { items, filter } = useQueryBuilderFilter(id, filterableVdis, filterOptions)
 
+  const sizeLabels = {
+    [ONE_GB]: t('n-gb', { n: 1 }),
+    [2 * ONE_GB]: t('n-gb', { n: 2 }),
+    [4 * ONE_GB]: t('n-gb', { n: 4 }),
+    [8 * ONE_GB]: t('n-gb', { n: 8 }),
+    [16 * ONE_GB]: t('n-gb', { n: 16 }),
+    [32 * ONE_GB]: t('n-gb', { n: 32 }),
+    [64 * ONE_GB]: t('n-gb', { n: 64 }),
+    [128 * ONE_GB]: t('n-gb', { n: 128 }),
+    [256 * ONE_GB]: t('n-gb', { n: 256 }),
+    [512 * ONE_GB]: t('n-gb', { n: 512 }),
+  }
+
   const schema = useQueryBuilderSchema<VdiFilterableData>({
     '': useStringSchema(t('any-property')),
     name_label: useStringSchema(t('name')),
     name_description: useStringSchema(t('description')),
-    usedSpace: useNumberSchema(
-      t('used-space'),
-      Object.fromEntries([10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map(n => [n, t('n-percent', { n })]))
-    ),
-    virtual_size: useNumberSchema(t('size'), {
-      [ONE_GB]: t('n-gb', { n: 1 }),
-      [2 * ONE_GB]: t('n-gb', { n: 2 }),
-      [4 * ONE_GB]: t('n-gb', { n: 4 }),
-      [8 * ONE_GB]: t('n-gb', { n: 8 }),
-      [16 * ONE_GB]: t('n-gb', { n: 16 }),
-      [32 * ONE_GB]: t('n-gb', { n: 32 }),
-      [64 * ONE_GB]: t('n-gb', { n: 64 }),
-      [128 * ONE_GB]: t('n-gb', { n: 128 }),
-      [256 * ONE_GB]: t('n-gb', { n: 256 }),
-      [512 * ONE_GB]: t('n-gb', { n: 512 }),
-    }),
+    // The used space includes the whole snapshot chain, which can exceed the size: a size, not a percentage
+    chainPhysicalUsage: useNumberSchema(t('used-space'), sizeLabels),
+    virtual_size: useNumberSchema(t('size'), sizeLabels),
     // technical names, not translated
     format: useStringSchema(t('format'), {
       VHD: 'VHD',
