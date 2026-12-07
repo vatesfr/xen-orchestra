@@ -34,7 +34,7 @@ const XO_ERROR_RESPONSES = {
 
 const TAG = 'kubernetes'
 
-export type CAPISpecFragment = {
+export type CapiSpecFragment = {
   paths: OpenAPIV3.PathsObject
   schemas: Record<string, OpenAPIV3.SchemaObject>
 }
@@ -48,7 +48,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  *
  * `/kubernetes/clusters/` -> `/kubernetes/clusters`
  */
-export function CAPIPathToXoPath(path: string): string {
+export function capiPathToXoPath(path: string): string {
   return path.length > 1 ? path.replace(/\/+$/, '') : path
 }
 
@@ -173,8 +173,8 @@ export function findUnknownAclRules(paths: OpenAPIV3.PathsObject, aclRules: Kube
 /**
  * Extracts from CAPI's OpenAPI specification the paths and schemas to merge into XO's specification
  */
-export function transformCAPISpec(spec: unknown, aclRules: KubernetesAclRule[] = []): CAPISpecFragment {
-  const fragment: CAPISpecFragment = { paths: {}, schemas: {} }
+export function transformCapiSpec(spec: unknown, aclRules: KubernetesAclRule[] = []): CapiSpecFragment {
+  const fragment: CapiSpecFragment = { paths: {}, schemas: {} }
 
   if (!isRecord(spec) || !isRecord(spec.paths)) {
     log.warn('CAPI specification is malformed and is ignored')
@@ -198,7 +198,7 @@ export function transformCAPISpec(spec: unknown, aclRules: KubernetesAclRule[] =
       continue
     }
 
-    const xoPath = CAPIPathToXoPath(CAPIPath)
+    const xoPath = capiPathToXoPath(CAPIPath)
 
     const operations: Record<string, unknown> = {}
     for (const method of PROXIED_METHODS) {
@@ -247,7 +247,7 @@ export function transformCAPISpec(spec: unknown, aclRules: KubernetesAclRule[] =
 /**
  * Merges a CAPI fragment into XO's specification
  */
-export function mergeFragment(targetSpec: OpenAPIV3.Document, { paths, schemas }: CAPISpecFragment): void {
+export function mergeFragment(targetSpec: OpenAPIV3.Document, { paths, schemas }: CapiSpecFragment): void {
   Object.assign(targetSpec.paths, paths)
 
   const components = (targetSpec.components ??= {})

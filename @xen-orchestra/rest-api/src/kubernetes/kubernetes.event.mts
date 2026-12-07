@@ -16,7 +16,7 @@ const HEALTHY_CONNECTION = 10000
 export const KUBERNETES_COLLECTIONS = ['kubernetes-cluster', 'kubernetes-node'] as const
 export type KubernetesCollections = (typeof KUBERNETES_COLLECTIONS)[number]
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 

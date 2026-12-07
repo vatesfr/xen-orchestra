@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { invalidParameters } from 'xo-common/api-errors.js'
+import { invalidParameters, serviceUnavailable } from 'xo-common/api-errors.js'
 
 import { ApiError } from '../helpers/error.helper.mjs'
 import { KubernetesService } from './kubernetes.service.mjs'
@@ -78,17 +78,32 @@ async function assertInvalidParameters(
   assert.deepEqual((error as { data: { errors: unknown } }).data.errors, errors)
 }
 
-describe('getCAPISpec', () => {
+// the kubernetes proxy being unusable is reported with the shared `serviceUnavailable` of
+// `xo-common`, which says which service is down and nothing else: why it is down belongs
+// to the logs, not to the answer
+async function assertServiceUnavailable(promise: Promise<unknown>) {
+  const error = await promise.then(
+    () => assert.fail('expected the promise to be rejected'),
+    (error: unknown) => error
+  )
+
+  assert.ok(serviceUnavailable.is(error), `expected a serviceUnavailable error, got ${String(error)}`)
+  assert.deepEqual((error as { data: { serviceName: unknown } }).data, { serviceName: 'kubernetes' })
+
+  return error
+}
+
+describe('getCapiSpec', () => {
   it('returns the parsed specification', async () => {
     const service = makeService(async () => jsonResponse({ openapi: '3.1.0', paths: {} }))
 
-    assert.deepEqual(await service.getCAPISpec(), { openapi: '3.1.0', paths: {} })
+    assert.deepEqual(await service.getCapiSpec(), { openapi: '3.1.0', paths: {} })
   })
 
   it('returns undefined when the response has no content', async () => {
     const service = makeService(async () => new Response(null, { status: 204 }))
 
-    assert.equal(await service.getCAPISpec(), undefined)
+    assert.equal(await service.getCapiSpec(), undefined)
   })
 
   it('requests the specification of the configured CAPI', async () => {
@@ -100,7 +115,7 @@ describe('getCAPISpec', () => {
       return jsonResponse({})
     })
 
-    await service.getCAPISpec()
+    await service.getCapiSpec()
 
     assert.equal(url, `${CAPI_URL}/swagger/openapi.json`)
     assert.equal(opts!.method, 'GET')
@@ -111,42 +126,72 @@ describe('getCAPISpec', () => {
   it('relays the status of the CAPI error', async () => {
     const service = makeService(throwingHttpRequest(jsonResponse({ title: 'not found' }, 404)))
 
-    await assertApiError(service.getCAPISpec(), { status: 404 })
+    await assertApiError(service.getCapiSpec(), { status: 404 })
   })
 
   it('uses a bad gateway status when the CAPI status cannot be relayed', async () => {
     const service = makeService(throwingHttpRequest(jsonResponse({ title: 'teapot' }, 418)))
 
-    await assertApiError(service.getCAPISpec(), { status: 502 })
+    await assertApiError(service.getCapiSpec(), { status: 502 })
   })
 
   it('uses the detail of the CAPI error as message', async () => {
     const service = makeService(throwingHttpRequest(jsonResponse({ detail: 'workerReplicas must be >= 1' }, 400)))
 
-    const error = await assertApiError(service.getCAPISpec(), {
+    const error = await assertApiError(service.getCapiSpec(), {
       status: 400,
       message: 'workerReplicas must be >= 1',
     })
-    assert.deepEqual(error.data, { CAPIError: { detail: 'workerReplicas must be >= 1' } })
+    assert.deepEqual(error.data, { kubernetesProxyError: { detail: 'workerReplicas must be >= 1' } })
   })
 
   it('falls back on the title of the CAPI error as message', async () => {
     const service = makeService(throwingHttpRequest(jsonResponse({ title: 'Bad Request' }, 400)))
 
-    await assertApiError(service.getCAPISpec(), {
+    await assertApiError(service.getCapiSpec(), {
       status: 400,
       message: 'Bad Request',
     })
   })
 
-  it('keeps the body of a CAPI error which is not JSON', async () => {
-    const service = makeService(throwingHttpRequest(new Response('<html>Bad Gateway</html>', { status: 500 })))
+  it('keeps the body of a relayed CAPI error which is not JSON', async () => {
+    const service = makeService(throwingHttpRequest(new Response('nope', { status: 404 })))
 
-    const error = await assertApiError(service.getCAPISpec(), {
-      status: 502,
-      message: 'CAPI answered with the status 500',
+    const error = await assertApiError(service.getCapiSpec(), {
+      status: 404,
+      message: 'the kubernetes proxy answered with the status 404',
     })
-    assert.deepEqual(error.data, { CAPIError: '<html>Bad Gateway</html>' })
+    assert.deepEqual(error.data, { kubernetesProxyError: 'nope' })
+  })
+
+  it('answers nothing of the body of an error it does not relay', async () => {
+    // the answer of a CAPI which is itself failing describes the proxy, not the request:
+    // relaying it would hand an internal error of another service to the XO client
+    const service = makeService(throwingHttpRequest(new Response('<html>db-prod-2 refused</html>', { status: 500 })))
+
+    const error = await assertApiError(service.getCapiSpec(), {
+      status: 502,
+      message: 'the kubernetes proxy answered an error',
+    })
+    assert.equal(error.data, undefined)
+  })
+
+  it('answers nothing of the message of an error it does not relay', async () => {
+    const service = makeService(throwingHttpRequest(jsonResponse({ detail: 'connection to db-prod-2 refused' }, 503)))
+
+    const error = await assertApiError(service.getCapiSpec(), {
+      status: 502,
+      message: 'the kubernetes proxy answered an error',
+    })
+    assert.equal(error.data, undefined)
+  })
+
+  it('keeps a long validation error whole, instead of truncating it before parsing it', async () => {
+    // a body over 1 KiB used to be cut before `JSON.parse`, which lost its `errors`
+    const errors = Array.from({ length: 40 }, (_, i) => ({ name: `field-${i}`, reason: 'is required' }))
+    const service = makeService(throwingHttpRequest(jsonResponse({ detail: 'invalid cluster', errors }, 422)))
+
+    await assertInvalidParameters(service.getCapiSpec(), { message: 'invalid cluster', errors })
   })
 
   it('translates the validation errors of CAPI into invalid parameters', async () => {
@@ -155,7 +200,7 @@ describe('getCAPISpec', () => {
       throwingHttpRequest(jsonResponse({ detail: 'workerReplicas must be >= 1', errors }, 422))
     )
 
-    await assertInvalidParameters(service.getCAPISpec(), { message: 'workerReplicas must be >= 1', errors })
+    await assertInvalidParameters(service.getCapiSpec(), { message: 'workerReplicas must be >= 1', errors })
   })
 
   it('also translates the validation errors answered with a bad request status', async () => {
@@ -163,20 +208,20 @@ describe('getCAPISpec', () => {
     const errors = [{ name: 'name', reason: 'is required' }]
     const service = makeService(throwingHttpRequest(jsonResponse({ errors }, 400)))
 
-    await assertInvalidParameters(service.getCAPISpec(), { message: 'invalid parameters', errors })
+    await assertInvalidParameters(service.getCapiSpec(), { message: 'invalid parameters', errors })
   })
 
   it('does not translate an error which has no validation error', async () => {
     // e.g. CAPI answers a bad request when a cluster does not exist
     const service = makeService(throwingHttpRequest(jsonResponse({ detail: 'unknown cluster' }, 400)))
 
-    await assertApiError(service.getCAPISpec(), { status: 400, message: 'unknown cluster' })
+    await assertApiError(service.getCapiSpec(), { status: 400, message: 'unknown cluster' })
   })
 
   it('does not translate an error whose validation errors are empty', async () => {
     const service = makeService(throwingHttpRequest(jsonResponse({ detail: 'nope', errors: [] }, 422)))
 
-    await assertApiError(service.getCAPISpec(), { status: 422, message: 'nope' })
+    await assertApiError(service.getCapiSpec(), { status: 422, message: 'nope' })
   })
 
   it('throws a service unavailable error when CAPI cannot be reached', async () => {
@@ -184,10 +229,10 @@ describe('getCAPISpec', () => {
       throw new Error('connect ECONNREFUSED')
     })
 
-    await assertApiError(service.getCAPISpec(), {
-      status: 503,
-      message: 'An error occurred while reaching the CAPI',
-    })
+    const error = await assertServiceUnavailable(service.getCapiSpec())
+
+    // the reason belongs to the logs: it names the host XO failed to reach
+    assert.equal((error as Error).message, 'service unavailable')
   })
 })
 
@@ -282,10 +327,37 @@ describe('the CAPI URL', () => {
       'rest-api.kubernetesProxyUrl': undefined,
     })
 
-    await assertApiError(service.getCAPISpec(), {
-      status: 503,
-      message: 'Missing kubernetes proxy URL (rest-api.kubernetesProxyUrl) in config file',
+    await assertServiceUnavailable(service.getCapiSpec())
+  })
+
+  it('fails before reaching CAPI when it is malformed', async () => {
+    const service = makeService(() => assert.fail('CAPI must not be called with a malformed URL'), {
+      'rest-api.kubernetesProxyUrl': 'not an url',
     })
+
+    await assertServiceUnavailable(service.getCapiSpec())
+  })
+
+  it('fails before reaching CAPI when its protocol is not supported', async () => {
+    const service = makeService(() => assert.fail('CAPI must not be called over another protocol'), {
+      'rest-api.kubernetesProxyUrl': 'ftp://capi.invalid:30080',
+    })
+
+    await assertServiceUnavailable(service.getCapiSpec())
+  })
+
+  it('answers nothing of the configured URL, which is for the logs', async () => {
+    // the URL names a host of the infrastructure: it is not for an XO client to learn
+    const service = makeService(() => assert.fail('CAPI must not be called with a malformed URL'), {
+      'rest-api.kubernetesProxyUrl': 'http://capi-prod-2.internal:1 malformed',
+    })
+
+    const error = await assertServiceUnavailable(service.getCapiSpec())
+
+    // `message` is not enumerable, so it has to be checked on its own: `JSON.stringify`
+    // alone would pass even if the URL were in it
+    assert.equal((error as Error).message, 'service unavailable')
+    assert.equal(JSON.stringify(error).includes('capi-prod-2'), false)
   })
 })
 
@@ -298,7 +370,7 @@ describe('the API key', () => {
       return jsonResponse({})
     })
 
-    await service.getCAPISpec()
+    await service.getCapiSpec()
 
     assert.equal(opts!.headers!['API-Key'], CAPI_KEY)
     assert.equal(opts!.headers!.accept, 'application/json')
@@ -322,10 +394,7 @@ describe('the API key', () => {
       'rest-api.kubernetesProxyKey': undefined,
     })
 
-    await assertApiError(service.getCAPISpec(), {
-      status: 503,
-      message: 'Missing kubernetes proxy key (rest-api.kubernetesProxyKey) in config file',
-    })
+    await assertServiceUnavailable(service.getCapiSpec())
   })
 
   it('fails when it is configured but blank', async () => {
@@ -333,6 +402,6 @@ describe('the API key', () => {
       'rest-api.kubernetesProxyKey': ' \t ',
     })
 
-    await assertApiError(service.getCAPISpec(), { status: 503 })
+    await assertServiceUnavailable(service.getCapiSpec())
   })
 })

@@ -1,6 +1,6 @@
 import { createLogger } from '@xen-orchestra/log'
 import { RestApi } from '../rest-api/rest-api.mjs'
-import { getCAPIApiKey, getCAPIUrl, isCAPIConfigured } from './kubernetes.config.mjs'
+import { getCapiApiKey, getCapiUrl, isCapiConfigured } from './kubernetes.config.mjs'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { type Request as ExRequest, type Response as ExResponse } from 'express'
@@ -8,6 +8,8 @@ import { ApiError } from '../helpers/error.helper.mjs'
 import { XoApp } from '@vates/types'
 import { HttpStatusCodeLiteral } from 'tsoa'
 import { invalidParameters } from 'xo-common/api-errors.js'
+import { isRecord } from './kubernetes.event.mjs'
+import { serviceUnavailable } from 'xo-common/api-errors.js'
 
 const log = createLogger('xo:rest-api:kubernetes-service')
 
@@ -37,14 +39,14 @@ export class KubernetesService {
    * small JSON document
    */
   async forwardRequest(
-    CAPIPath: string,
+    capiPath: string,
     req: ExRequest,
     res: ExResponse,
     transformBody?: (body: unknown) => unknown
   ): Promise<void> {
-    let CAPIUrl = await this.#getTargetUrl(CAPIPath)
+    let capiUrl = await this.#getTargetUrl(capiPath)
     const queryStart = req.url.indexOf('?')
-    if (queryStart !== -1) CAPIUrl += req.url.slice(queryStart)
+    if (queryStart !== -1) capiUrl += req.url.slice(queryStart)
 
     const hasBody =
       (req.headers['content-length'] && parseInt(req.headers['content-length']) > 0) ||
@@ -57,69 +59,83 @@ export class KubernetesService {
       if (req.headers['content-length']) headers['content-length'] = req.headers['content-length']
     }
 
+    const abortController = new AbortController()
+    res.once('close', () => {
+      if (!res.writableFinished) {
+        abortController.abort()
+      }
+    })
+
     const reqOpts: NonNullable<Parameters<XoApp['httpRequest']>[1]> = {
       bypassStatusCheck: true,
       headers,
       method: req.method,
+      signal: abortController.signal,
     }
     if (hasBody) {
       reqOpts.body = req
     }
 
-    const CAPIRes = await this.#getResponse(CAPIUrl, reqOpts)
+    try {
+      const capiRes = await this.#getResponse(capiUrl, reqOpts)
 
-    if (!CAPIRes.ok) {
-      await this.#throwCAPIError(CAPIUrl, CAPIRes)
+      if (!capiRes.ok) {
+        await this.#throwKubernetesProxyError(capiUrl, capiRes)
+      }
+
+      res.status(capiRes.status)
+      const capiResContentType = capiRes.headers.get('content-type')
+      if (capiResContentType !== null) res.contentType(capiResContentType)
+
+      if (capiRes.body === null) {
+        res.end()
+        return
+      }
+
+      if (transformBody !== undefined) {
+        res.json(transformBody(await capiRes.json()))
+        return
+      }
+
+      await pipeline(Readable.fromWeb(capiRes.body), res)
+    } catch (error) {
+      if (!abortController.signal.aborted) {
+        throw error
+      }
     }
-
-    res.status(CAPIRes.status)
-    const CAPIResContentType = CAPIRes.headers.get('content-type')
-    if (CAPIResContentType !== null) res.contentType(CAPIResContentType)
-
-    if (CAPIRes.body === null) {
-      res.end()
-      return
-    }
-
-    if (transformBody !== undefined) {
-      res.json(transformBody(await CAPIRes.json()))
-      return
-    }
-
-    await pipeline(Readable.fromWeb(CAPIRes.body), res)
   }
 
   /**
    * Fetches the OpenAPI specification of CAPI
    */
-  async getCAPISpec(): Promise<unknown> {
-    return this.#callCAPI(CAPI_SPEC_PATH)
+  async getCapiSpec(): Promise<unknown> {
+    return this.#callCapi(CAPI_SPEC_PATH)
   }
 
   isConfigured(): boolean {
-    return isCAPIConfigured(this.#restApi)
+    return isCapiConfigured(this.#restApi)
   }
 
   async listClusters(): Promise<unknown> {
-    return this.#callCAPI('kubernetes/clusters')
+    return this.#callCapi('kubernetes/clusters')
   }
 
   async getCluster(id: string): Promise<unknown> {
-    return this.#callCAPI(`kubernetes/clusters/${id}`)
+    return this.#callCapi(`kubernetes/clusters/${encodeURIComponent(id)}`)
   }
 
   async listNodes(): Promise<unknown> {
-    return this.#callCAPI('kubernetes/nodes')
+    return this.#callCapi('kubernetes/nodes')
   }
 
   async getNode(id: string): Promise<unknown> {
-    return this.#callCAPI(`kubernetes/nodes/${id}`)
+    return this.#callCapi(`kubernetes/nodes/${encodeURIComponent(id)}`)
   }
 
-  async openEventStream(CAPIPath: string, { signal }: { signal: AbortSignal }): Promise<NonNullable<Response['body']>> {
-    const CAPIUrl = await this.#getTargetUrl(CAPIPath)
+  async openEventStream(capiPath: string, { signal }: { signal: AbortSignal }): Promise<NonNullable<Response['body']>> {
+    const capiUrl = await this.#getTargetUrl(capiPath)
 
-    const CAPIRes = await this.#getResponse(CAPIUrl, {
+    const capiRes = await this.#getResponse(capiUrl, {
       bypassStatusCheck: true,
       headers: { accept: 'text/event-stream' },
       method: 'GET',
@@ -127,52 +143,57 @@ export class KubernetesService {
       signal,
     })
 
-    if (!CAPIRes.ok) {
-      await this.#throwCAPIError(CAPIUrl, CAPIRes)
+    if (!capiRes.ok) {
+      await this.#throwKubernetesProxyError(capiUrl, capiRes)
     }
 
-    if (CAPIRes.body === null) {
-      throw new ApiError('CAPI answered 2xx with no body', 502)
+    if (capiRes.body === null) {
+      throw new ApiError('the kubernetes proxy answered 2xx with no body', 502)
     }
 
-    return CAPIRes.body
+    return capiRes.body
   }
 
-  async #callCAPI(path: string): Promise<unknown> {
-    const CAPIUrl = await this.#getTargetUrl(path)
+  async #callCapi(path: string): Promise<unknown> {
+    const capiUrl = await this.#getTargetUrl(path)
 
-    const CAPIRes = await this.#getResponse(CAPIUrl, {
+    const capiRes = await this.#getResponse(capiUrl, {
       bypassStatusCheck: true,
       headers: { accept: 'application/json' },
       method: 'GET',
     })
 
-    if (!CAPIRes.ok) {
-      await this.#throwCAPIError(CAPIUrl, CAPIRes)
+    if (!capiRes.ok) {
+      await this.#throwKubernetesProxyError(capiUrl, capiRes)
     }
 
-    return CAPIRes.body === null || CAPIRes.status === 204 ? undefined : await CAPIRes.json()
+    return capiRes.body === null || capiRes.status === 204 ? undefined : await capiRes.json()
   }
 
   /**
    * Builds the error and throws when CAPI answers with an error
    */
-  async #throwCAPIError(CAPIUrl: string, CAPIRes: Response): Promise<never> {
-    let text = (await CAPIRes.text().catch(() => '')).substring(0, 1024)
+  async #throwKubernetesProxyError(capiUrl: string, capiRes: Response): Promise<never> {
+    const text = await capiRes.text().catch(() => '')
 
+    let body: unknown = text.substring(0, 1024)
     try {
-      text = JSON.parse(text)
+      body = JSON.parse(text)
     } catch {
       // This way if the content is not JSON we don't throw.
     }
 
-    let message = `CAPI answered with the status ${CAPIRes.status}`
-    if (typeof text === 'object' && text !== null) {
-      log.warn(`CAPI answered with an error at ${CAPIUrl}`, { CAPIError: text, status: CAPIRes.status })
+    // logged whatever the status: the answer of an error which is not relayed is only kept here
+    log.warn(`the kubernetes proxy answered with an error at ${capiUrl}`, {
+      kubernetesProxyError: body,
+      status: capiRes.status,
+    })
 
-      const { detail, title, errors } = text as { detail?: unknown; title?: unknown; errors?: unknown }
+    let message = `the kubernetes proxy answered with the status ${capiRes.status}`
+    if (isRecord(body)) {
+      const { detail, title, errors } = body as { detail?: unknown; title?: unknown; errors?: unknown }
 
-      if ((CAPIRes.status === 400 || CAPIRes.status === 422) && Array.isArray(errors) && errors.length > 0) {
+      if ((capiRes.status === 400 || capiRes.status === 422) && Array.isArray(errors) && errors.length > 0) {
         throw invalidParameters(typeof detail === 'string' ? detail : undefined, errors)
       }
 
@@ -183,28 +204,31 @@ export class KubernetesService {
       }
     }
 
-    throw new ApiError(message, isRelayableStatus(CAPIRes.status) ? CAPIRes.status : 502, {
-      data: { CAPIError: text },
-    })
+    if (!isRelayableStatus(capiRes.status)) {
+      throw new ApiError('the kubernetes proxy answered an error', 502)
+    }
+
+    throw new ApiError(message, capiRes.status, { data: { kubernetesProxyError: body } })
   }
 
   /**
    * Builds the call CAPI URL
    */
   async #getTargetUrl(CAPIPath: string): Promise<string> {
-    return `${await getCAPIUrl(this.#restApi)}/${CAPIPath.replace(/^\//, '')}`
+    return `${await getCapiUrl(this.#restApi)}/${CAPIPath.replace(/^\//, '')}`
   }
 
   /**
    * Run the CAPI requests and handle the errors if needed
    */
-  async #getResponse(CAPIUrl: string, reqOpts: NonNullable<Parameters<XoApp['httpRequest']>[1]>): Promise<Response> {
+  async #getResponse(capiUrl: string, reqOpts: NonNullable<Parameters<XoApp['httpRequest']>[1]>): Promise<Response> {
     const timeout = this.#restApi.xoApp.config.getOptionalDuration('rest-api.kubernetesProxyTimeout') ?? DEFAULT_TIMEOUT
-    const apiKey = getCAPIApiKey(this.#restApi)
+    const apiKey = getCapiApiKey(this.#restApi)
 
     try {
-      return await this.#restApi.xoApp.httpRequest(CAPIUrl, {
+      return await this.#restApi.xoApp.httpRequest(capiUrl, {
         headersTimeout: timeout,
+        bodyTimeout: timeout,
         ...reqOpts,
         headers: { ...reqOpts.headers, 'API-Key': apiKey },
       })
@@ -214,9 +238,9 @@ export class KubernetesService {
       } else if (error instanceof Error && error.name === 'AbortError') {
         throw error
       } else {
-        log.warn(`CAPI unreachable at ${CAPIUrl}`, error)
+        log.warn(`CAPI unreachable at ${capiUrl}`, error)
 
-        throw new ApiError('An error occurred while reaching the CAPI', 503)
+        throw serviceUnavailable({ serviceName: 'kubernetes' })
       }
     }
   }

@@ -3,12 +3,12 @@ import { describe, it } from 'node:test'
 import type { OpenAPIV3 } from 'openapi-types'
 
 import {
-  CAPIPathToXoPath,
+  capiPathToXoPath,
   convertNullableTypes,
   findUnknownAclRules,
   mergeFragment,
   prefixSchemaRefs,
-  transformCAPISpec,
+  transformCapiSpec,
 } from './kubernetes.openapi.helper.mjs'
 import type { KubernetesAclRule } from './kubernetes.routes.mjs'
 
@@ -133,27 +133,27 @@ const CAPI_SPEC_FIXTURE = {
   },
 }
 
-const transformFixture = (aclRules: KubernetesAclRule[] = []) => transformCAPISpec(CAPI_SPEC_FIXTURE, aclRules)
+const transformFixture = (aclRules: KubernetesAclRule[] = []) => transformCapiSpec(CAPI_SPEC_FIXTURE, aclRules)
 
-describe('CAPIPathToXoPath', () => {
+describe('capiPathToXoPath', () => {
   it('strips the CAPI prefix and the trailing slash', () => {
-    assert.equal(CAPIPathToXoPath('/kubernetes/clusters/'), '/kubernetes/clusters')
+    assert.equal(capiPathToXoPath('/kubernetes/clusters/'), '/kubernetes/clusters')
   })
 
   it('keeps the path parameters and the sub paths', () => {
-    assert.equal(CAPIPathToXoPath('/kubernetes/clusters/{id}/nodes'), '/kubernetes/clusters/{id}/nodes')
+    assert.equal(capiPathToXoPath('/kubernetes/clusters/{id}/nodes'), '/kubernetes/clusters/{id}/nodes')
   })
 
   it('strips repeated trailing slashes', () => {
-    assert.equal(CAPIPathToXoPath('/kubernetes/clusters///'), '/kubernetes/clusters')
+    assert.equal(capiPathToXoPath('/kubernetes/clusters///'), '/kubernetes/clusters')
   })
 
   it('leaves a path without the CAPI prefix untouched', () => {
-    assert.equal(CAPIPathToXoPath('/ping'), '/ping')
+    assert.equal(capiPathToXoPath('/ping'), '/ping')
   })
 
   it('keeps the root path', () => {
-    assert.equal(CAPIPathToXoPath('/'), '/')
+    assert.equal(capiPathToXoPath('/'), '/')
   })
 })
 
@@ -355,19 +355,19 @@ describe('transformCAPISpec', () => {
 
   it('does not modify the given specification', () => {
     const spec = structuredClone(CAPI_SPEC_FIXTURE)
-    transformCAPISpec(spec)
+    transformCapiSpec(spec)
     assert.deepEqual(spec, CAPI_SPEC_FIXTURE)
   })
 
   it('ignores a malformed specification', () => {
     const empty = { paths: {}, schemas: {} }
-    assert.deepEqual(transformCAPISpec(undefined), empty)
-    assert.deepEqual(transformCAPISpec({}), empty)
-    assert.deepEqual(transformCAPISpec({ openapi: '3.0.0' }), empty)
+    assert.deepEqual(transformCapiSpec(undefined), empty)
+    assert.deepEqual(transformCapiSpec({}), empty)
+    assert.deepEqual(transformCapiSpec({ openapi: '3.0.0' }), empty)
   })
 
   it('ignores an unsupported specification version', () => {
-    assert.deepEqual(transformCAPISpec({ ...CAPI_SPEC_FIXTURE, openapi: '2.0' }), { paths: {}, schemas: {} })
+    assert.deepEqual(transformCapiSpec({ ...CAPI_SPEC_FIXTURE, openapi: '2.0' }), { paths: {}, schemas: {} })
   })
 })
 
