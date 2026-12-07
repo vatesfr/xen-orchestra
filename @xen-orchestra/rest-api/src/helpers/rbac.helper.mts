@@ -1,32 +1,5 @@
-import type { XapiXoRecord } from '@vates/types'
-import type { SupportedResource } from '@xen-orchestra/acl'
+import { XAPI_TYPE_BY_RBAC_RESOURCE, type SupportedResource } from '@xen-orchestra/acl'
 import type { NonXapiListenerType, XoListenerType } from '../events/event.type.mjs'
-
-export const XAPI_TYPE_BY_RBAC_RESOURCE: Partial<Record<SupportedResource, XapiXoRecord['type']>> = {
-  message: 'message',
-  gpuGroup: 'gpuGroup',
-  host: 'host',
-  network: 'network',
-  pbd: 'PBD',
-  pci: 'PCI',
-  pgpu: 'PGPU',
-  pif: 'PIF',
-  pool: 'pool',
-  sr: 'SR',
-  vbd: 'VBD',
-  vdi: 'VDI',
-  'vdi-snapshot': 'VDI-snapshot',
-  'vdi-unmanaged': 'VDI-unmanaged',
-  vgpu: 'vgpu',
-  vgpuType: 'vgpuType',
-  vif: 'VIF',
-  vm: 'VM',
-  'vm-controller': 'VM-controller',
-  'vm-snapshot': 'VM-snapshot',
-  'vm-template': 'VM-template',
-  vtpm: 'VTPM',
-  sm: 'SM',
-}
 
 // non-XAPI resources are listed explicitly instead of assuming they have the name of their listener type
 const NON_XAPI_LISTENER_TYPE_BY_RBAC_RESOURCE = {

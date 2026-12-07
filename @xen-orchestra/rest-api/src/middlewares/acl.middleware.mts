@@ -1,6 +1,6 @@
 import {
   getMissingPrivileges,
-  XAPI_TYPE_BY_ACL_RESOURCE,
+  XAPI_TYPE_BY_RBAC_RESOURCE,
   type AnyPrivilegeOnParam,
   type AnyPrivilege,
   type SupportedActions,
@@ -14,7 +14,6 @@ import { iocContainer } from '../ioc/ioc.mjs'
 import type { Branded, NonXapiXoRecord, XapiXoRecord, XoRecord } from '@vates/types'
 import { ServiceIdentifier, ValidateError } from 'tsoa'
 import { ApiError } from '../helpers/error.helper.mjs'
-import { XAPI_TYPE_BY_RBAC_RESOURCE } from '../helpers/rbac.helper.mjs'
 import type { Resolver } from 'complex-matcher'
 
 export const ACL_MIDDLEWARE_NAME = '_aclMiddleware'
@@ -116,10 +115,6 @@ export type AclEntry = {
         }
     )
 }[SupportedResource]
-
-// re-exported for the modules which already import it from here; it is defined in
-// @xen-orchestra/acl so that xo-server can use it without pulling in express/tsoa
-export { XAPI_TYPE_BY_ACL_RESOURCE }
 
 function normalizeAclEntry(acl: AclEntry) {
   const aclAction = acl.action

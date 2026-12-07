@@ -3,9 +3,9 @@ import type { XapiXoRecord } from '@vates/types/xo'
 import type { SupportedResource } from './class/privilege.mjs'
 
 /**
- * The XAPI type of each ACL resource which has one.
+ * The XAPI type of each RBAC resource which has one.
  */
-export const XAPI_TYPE_BY_ACL_RESOURCE = {
+export const XAPI_TYPE_BY_RBAC_RESOURCE = {
   message: 'message',
   gpuGroup: 'gpuGroup',
   host: 'host',
@@ -31,12 +31,12 @@ export const XAPI_TYPE_BY_ACL_RESOURCE = {
   sm: 'SM',
 } satisfies Partial<Record<SupportedResource, XapiXoRecord['type']>>
 
-export type XapiAclResource = keyof typeof XAPI_TYPE_BY_ACL_RESOURCE
+export type XapiRbacResource = keyof typeof XAPI_TYPE_BY_RBAC_RESOURCE
 
 /**
- * The ACL resource of a XAPI type, `undefined` when that type has none (e.g.
+ * The RBAC resource of a XAPI type, `undefined` when that type has none (e.g.
  * `host_patch`).
  */
-export const ACL_RESOURCE_BY_XAPI_TYPE = Object.fromEntries(
-  Object.entries(XAPI_TYPE_BY_ACL_RESOURCE).map(([resource, xapiType]) => [xapiType, resource])
-) as Partial<Record<XapiXoRecord['type'], XapiAclResource>>
+export const RBAC_RESOURCE_BY_XAPI_TYPE = Object.fromEntries(
+  Object.entries(XAPI_TYPE_BY_RBAC_RESOURCE).map(([resource, xapiType]) => [xapiType, resource])
+) as Partial<Record<XapiXoRecord['type'], XapiRbacResource>>

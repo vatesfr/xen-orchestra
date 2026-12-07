@@ -2,7 +2,7 @@ import * as CM from 'complex-matcher'
 import { asyncEach } from '@vates/async-each'
 import { featureUnauthorized, noSuchObject } from 'xo-common/api-errors.js'
 import { BACKUP_ARCHIVE_ID_REGEX } from './backups-ng/_backupArchiveId.mjs'
-import { ACL_RESOURCE_BY_XAPI_TYPE, hasPrivilegeOn } from '@xen-orchestra/acl'
+import { RBAC_RESOURCE_BY_XAPI_TYPE, hasPrivilegeOn } from '@xen-orchestra/acl'
 
 class AggregateError extends Error {
   constructor(errors, message) {
@@ -30,7 +30,7 @@ export default class ObjectResolver {
   }
 
   /**
-   * Record the ACL resource an object was fetched as.
+   * Record the RBAC resource an object was fetched as.
    *
    * XAPI records are recognised by their `type`, but no `NonXapiXoRecord` carries
    * a discriminator, so for those the resource is only knowable here, where the
@@ -50,13 +50,13 @@ export default class ObjectResolver {
 
   /**
    * @param {unknown} object
-   * @returns {string | undefined} `undefined` when the object has no ACL resource
+   * @returns {string | undefined} `undefined` when the object has no RBAC resource
    */
   _getResource(object) {
     if (typeof object !== 'object' || object === null) {
       return undefined
     }
-    return this._resourceByObject.get(object) ?? ACL_RESOURCE_BY_XAPI_TYPE[object.type]
+    return this._resourceByObject.get(object) ?? RBAC_RESOURCE_BY_XAPI_TYPE[object.type]
   }
 
   /**
@@ -310,7 +310,7 @@ export default class ObjectResolver {
     }
 
     // Then the cheap getters in parallel
-    // paired with the ACL resource they hold: this is the only place a non-XAPI
+    // paired with the RBAC resource they hold: this is the only place a non-XAPI
     // record can be classified, since none of them carries a type discriminator
     const parallelGetters = [
       ['acl-privilege', () => this._app.getAclV2Privilege(id)],
