@@ -1,20 +1,7 @@
 <template>
   <UiPanelCard>
-    <UiPanelCardTitle :label="t('general')" size="medium" />
+    <UiPanelCardTitle :id="proxy.id" :label="proxy.name" icon="object:proxy" size="medium" />
     <VtsCardRowList>
-      <VtsCardRowKeyValue>
-        <template #key>{{ t('name') }}</template>
-        <template #value>{{ proxy.name }}</template>
-        <template #addons>
-          <VtsCopyButton :value="proxy.name" />
-        </template>
-      </VtsCardRowKeyValue>
-      <VtsCardRowKeyValue>
-        <template #key>{{ t('id') }}</template>
-        <template #value>
-          <VtsCodeSnippet :content="proxy.id" copy />
-        </template>
-      </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>
         <template #key>{{ t('address') }}</template>
         <template #value>{{ proxy.address ?? t('vm-ip-address-no-address-set') }}</template>
@@ -36,16 +23,10 @@
           </UiLink>
         </template>
         <template v-else #value>{{ t('unknown') }}</template>
-        <template v-if="vm" #addons>
-          <VtsCopyButton :value="vm.name_label" />
-        </template>
       </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>
         <template #key>{{ t('version') }}</template>
         <template #value>{{ proxy.version ?? t('unknown') }}</template>
-        <template v-if="proxy.version" #addons>
-          <VtsCopyButton :value="proxy.version" />
-        </template>
       </VtsCardRowKeyValue>
     </VtsCardRowList>
   </UiPanelCard>
@@ -58,7 +39,6 @@ import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-colle
 import { getVmIcon } from '@/modules/vm/utils/xo-vm.util.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
 import VtsCardRowList from '@core/components/card/VtsCardRowList.vue'
-import VtsCodeSnippet from '@core/components/code-snippet/VtsCodeSnippet.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiPanelCard from '@core/components/ui/panel-card/UiPanelCard.vue'

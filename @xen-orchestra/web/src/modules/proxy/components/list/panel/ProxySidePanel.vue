@@ -10,6 +10,7 @@
       <ProxyInfosCard :key="proxy.id" :proxy />
       <ProxyStatusCard :key="`status-${proxy.id}`" :proxy />
       <ProxyUpdatesCard :key="`updates-${proxy.id}`" :proxy />
+      <ProxyUsedByCard :proxy />
     </template>
   </VtsSidePanel>
 </template>
@@ -20,6 +21,7 @@ import ProxyMoreActions from '@/modules/proxy/components/actions/ProxyMoreAction
 import ProxyInfosCard from '@/modules/proxy/components/list/panel/cards/ProxyInfosCard.vue'
 import ProxyStatusCard from '@/modules/proxy/components/list/panel/cards/ProxyStatusCard.vue'
 import ProxyUpdatesCard from '@/modules/proxy/components/list/panel/cards/ProxyUpdatesCard.vue'
+import ProxyUsedByCard from '@/modules/proxy/components/list/panel/cards/ProxyUsedByCard.vue'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import VtsSidePanel from '@core/components/panel/VtsSidePanel.vue'
 

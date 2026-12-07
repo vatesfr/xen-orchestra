@@ -7,7 +7,14 @@ import { toComputed } from '@core/utils/to-computed.util.ts'
 import { computed, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-// same states as XO 5 (`xo-web/src/xo-app/proxies/index.js`)
+export type ProxyUpdatesState =
+  | 'checking'
+  | 'unreachable'
+  | 'upgrade-available'
+  | 'up-to-date'
+  | 'not-registered'
+  | 'unknown'
+
 const UP_TO_DATE_STATES = new Set(['xoa-up-to-date', 'xoa-upgraded', 'updater-upgraded', 'installer-upgraded'])
 
 export function useXoProxyStatus(rawProxy: MaybeRefOrGetter<FrontXoProxy>) {
@@ -34,33 +41,58 @@ export function useXoProxyStatus(rawProxy: MaybeRefOrGetter<FrontXoProxy>) {
     return { label: t('status:checking'), accent: 'muted' }
   })
 
-  const updates = computed((): { label: string; accent: TagAccent } => {
+  const updatesState = computed((): ProxyUpdatesState => {
+    if (hasProxyHealthError.value) {
+      return 'unreachable'
+    }
+
     if (hasProxyUpdaterStateError.value) {
-      return { label: t('unknown'), accent: 'muted' }
+      return 'unknown'
     }
 
     const state = proxyUpdaterState.value?.state
 
     if (!isProxyUpdaterStateReady.value || state === undefined) {
-      return { label: t('status:checking'), accent: 'muted' }
+      return 'checking'
     }
 
     if (state.endsWith('-upgrade-needed')) {
-      return { label: t('upgrade-available'), accent: 'warning' }
+      return 'upgrade-available'
     }
 
     if (UP_TO_DATE_STATES.has(state)) {
-      return { label: t('up-to-date'), accent: 'success' }
+      return 'up-to-date'
     }
 
     if (state === 'register-needed') {
-      return { label: t('not-registered'), accent: 'info' }
+      return 'not-registered'
     }
 
-    return { label: t('unknown'), accent: 'muted' }
+    return 'unknown'
+  })
+
+  const updates = computed((): { label: string; accent: TagAccent } => {
+    switch (updatesState.value) {
+      case 'upgrade-available':
+        return { label: t('upgrade-available'), accent: 'warning' }
+      case 'up-to-date':
+        return { label: t('up-to-date'), accent: 'success' }
+      case 'not-registered':
+        return { label: t('not-registered'), accent: 'info' }
+      case 'checking':
+        return { label: t('status:checking'), accent: 'muted' }
+      default:
+        return { label: t('unknown'), accent: 'muted' }
+    }
   })
 
   const updatesMessage = computed(() => proxyUpdaterState.value?.message)
 
-  return { health, updates, updatesMessage, reloadProxyHealth }
+  return {
+    health,
+    updates,
+    updatesState,
+    updatesMessage,
+    reloadProxyHealth,
+  }
 }

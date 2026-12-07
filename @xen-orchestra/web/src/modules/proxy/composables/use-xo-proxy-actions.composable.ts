@@ -1,3 +1,4 @@
+import { useXoProxyStatus } from '@/modules/proxy/composables/use-xo-proxy-status.composable.ts'
 import type { XoProxyEditPayload, XoProxyUpgradeOptions } from '@/modules/proxy/jobs/xo-proxy-args.ts'
 import { useXoProxyDeleteJob } from '@/modules/proxy/jobs/xo-proxy-delete.job.ts'
 import { useXoProxyEditJob } from '@/modules/proxy/jobs/xo-proxy-edit.job.ts'
@@ -18,8 +19,6 @@ export function useXoProxyActions(rawProxy: MaybeRefOrGetter<FrontXoProxy>) {
   const proxy = toComputed(rawProxy)
 
   const { t } = useI18n()
-
-  // Edit
 
   const editPayload = ref<XoProxyEditPayload>()
 
@@ -49,8 +48,6 @@ export function useXoProxyActions(rawProxy: MaybeRefOrGetter<FrontXoProxy>) {
   })
 
   const editDrawerProps = reactiveComputed(() => ({ proxy: proxy.value }))
-
-  // Upgrade: a refusal because of running backup jobs is followed by a second confirmation, as in XO 5
 
   const upgradeOptions = ref<Omit<XoProxyUpgradeOptions, 'force'>>({})
 
@@ -98,8 +95,6 @@ export function useXoProxyActions(rawProxy: MaybeRefOrGetter<FrontXoProxy>) {
     },
   })
 
-  // Force upgrade: its own job, whose validation refuses a proxy without VM; it ignores running backup jobs
-
   const {
     run: runForceUpgrade,
     canRun: canForceUpgrade,
@@ -114,8 +109,6 @@ export function useXoProxyActions(rawProxy: MaybeRefOrGetter<FrontXoProxy>) {
       onCancel: true,
     },
   })
-
-  // Delete
 
   const {
     run: runDelete,
@@ -204,14 +197,26 @@ export function useXoProxyActions(rawProxy: MaybeRefOrGetter<FrontXoProxy>) {
     })
   )
 
+  const { updatesState } = useXoProxyStatus(proxy)
+
+  const isUpgradeAvailable = computed(() => updatesState.value === 'upgrade-available')
+
   const moreActions = computed(() => [forceUpgradeAction.value, deleteAction.value])
 
   const rowActions = computed(() => [
     editAction.value,
-    upgradeAction.value,
+    ...(isUpgradeAvailable.value ? [upgradeAction.value] : []),
     forceUpgradeAction.value,
     deleteAction.value,
   ])
 
-  return { editAction, upgradeAction, forceUpgradeAction, deleteAction, moreActions, rowActions }
+  return {
+    editAction,
+    upgradeAction,
+    forceUpgradeAction,
+    deleteAction,
+    moreActions,
+    rowActions,
+    isUpgradeAvailable,
+  }
 }

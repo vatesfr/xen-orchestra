@@ -24,10 +24,10 @@ const { proxy } = defineProps<{
   proxy: FrontXoProxy
 }>()
 
-const { editAction, upgradeAction } = useXoProxyActions(() => proxy)
+const { editAction, upgradeAction, isUpgradeAvailable } = useXoProxyActions(() => proxy)
 
 const buttons = computed(() => [
   { action: editAction.value, variant: 'secondary' as const },
-  { action: upgradeAction.value, variant: 'primary' as const },
+  ...(isUpgradeAvailable.value ? [{ action: upgradeAction.value, variant: 'primary' as const }] : []),
 ])
 </script>
