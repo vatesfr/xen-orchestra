@@ -2,7 +2,7 @@
   <div class="cluster-form-fields">
     <UiTitle class="section-title">{{ t('general-information') }}</UiTitle>
 
-    <span class="typo-body-regular-small required-hint">{{ t('field:required') }}</span>
+    <VtsRequiredHint />
 
     <div class="fields">
       <div class="row">
@@ -44,6 +44,7 @@ import ClusterFormTextInput from '@/modules/kubernetes/components/form/create-cl
 import type { KubernetesClusterForm } from '@/modules/kubernetes/form/create-cluster/use-create-kubernetes-cluster-form.ts'
 import FormTextarea from '@/shared/components/form/FormTextarea.vue'
 import VtsInputWrapper from '@core/components/input-wrapper/VtsInputWrapper.vue'
+import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import VtsTag from '@core/components/tag/VtsTag.vue'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiTagsList from '@core/components/ui/tag/UiTagsList.vue'
@@ -63,11 +64,6 @@ const { t } = useI18n()
 .cluster-form-fields {
   .section-title {
     margin-block-end: 2.4rem;
-  }
-
-  .required-hint::before {
-    content: '* ';
-    color: var(--color-brand-txt-base);
   }
 
   .fields {
