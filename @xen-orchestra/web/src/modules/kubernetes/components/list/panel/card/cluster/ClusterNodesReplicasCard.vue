@@ -1,9 +1,7 @@
 <template>
-  <UiPanelCard class="cluster-nodes-replicas-card">
-    <UiCardTitle>
-      {{ title }}
-    </UiCardTitle>
-    <div class="content">
+  <UiPanelCard>
+    <UiPanelCardTitle :label="title" size="medium" />
+    <VtsCardRowList>
       <VtsCardRowKeyValue>
         <template #key>{{ t('desired') }}</template>
         <template #value>{{ nodesStatus.desired_replicas }}</template>
@@ -24,15 +22,16 @@
         <template #key>{{ t('total') }}</template>
         <template #value>{{ nodesStatus.replicas }}</template>
       </VtsCardRowKeyValue>
-    </div>
+    </VtsCardRowList>
   </UiPanelCard>
 </template>
 
 <script setup lang="ts">
 import type { XoKubernetesNodesStatus } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
-import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
+import VtsCardRowList from '@core/components/card/VtsCardRowList.vue'
 import UiPanelCard from '@core/components/ui/panel-card/UiPanelCard.vue'
+import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
 import { useI18n } from 'vue-i18n'
 
 const { title, nodesStatus } = defineProps<{
@@ -42,13 +41,3 @@ const { title, nodesStatus } = defineProps<{
 
 const { t } = useI18n()
 </script>
-
-<style scoped lang="postcss">
-.cluster-nodes-replicas-card {
-  .content {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-  }
-}
-</style>

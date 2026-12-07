@@ -1,5 +1,5 @@
 <template>
-  <UiPanelCard class="cluster-info-card">
+  <UiPanelCard>
     <UiPanelCardTitle
       :id="cluster.id"
       size="medium"
@@ -8,7 +8,7 @@
       :icon="clusterIcon"
       :icon-tooltip="currentOperation"
     />
-    <div class="content">
+    <VtsCardRowList>
       <VtsCardRowKeyValue>
         <template #key>{{ t('status') }}</template>
         <template #value>
@@ -49,7 +49,7 @@
           <VtsCopyButton :value="creatorLabel" />
         </template>
       </VtsCardRowKeyValue>
-    </div>
+    </VtsCardRowList>
   </UiPanelCard>
 </template>
 
@@ -66,6 +66,7 @@ import {
 import { getKubernetesClusterRoute } from '@/modules/kubernetes/utils/kubernetes-routes.util.ts'
 import { kubernetesTagsToStrings } from '@/modules/kubernetes/utils/kubernetes-tags.util.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
+import VtsCardRowList from '@core/components/card/VtsCardRowList.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
 import VtsTag from '@core/components/tag/VtsTag.vue'
 import UiPanelCard from '@core/components/ui/panel-card/UiPanelCard.vue'
@@ -95,13 +96,3 @@ const version = computed(() => clusterVersion(cluster))
 
 const status = computed(() => clusterStatus(cluster))
 </script>
-
-<style scoped lang="postcss">
-.cluster-info-card {
-  .content {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-  }
-}
-</style>
