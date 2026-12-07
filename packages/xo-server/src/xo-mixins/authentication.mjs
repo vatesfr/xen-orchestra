@@ -190,7 +190,9 @@ export default class {
       const now = Date.now()
       let lastFailure
       if (username && (lastFailure = failures[username]) && lastFailure + this._throttlingDelay > now) {
-        throw new Error('too fast authentication tries')
+        const error = new Error('too fast authentication tries')
+        error.code = 'TOO_FAST_AUTHENTICATION_TRIES'
+        throw error
       }
 
       const { otp, ...rest } = credentials

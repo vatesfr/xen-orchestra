@@ -11,6 +11,7 @@ import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { taskCollectionMock, mockXoTaskCollection } from '@/test/mock-xo-task-collection.ts'
 import { objectIcon } from '@core/icons'
+import { findTabs } from '@core-test/find-tabs.ts'
 import { VM_OPERATIONS, VM_POWER_STATE } from '@vates/types'
 import { mount } from '@vue/test-utils'
 
@@ -36,10 +37,6 @@ async function mountHeader(vm: FrontXoVm = createVm({ id: 'vm-42' as FrontXoVm['
     props: { vm },
     global: createGlobalTestConfig({ router }),
   })
-}
-
-function findTabs(wrapper: Awaited<ReturnType<typeof mountHeader>>) {
-  return wrapper.findAll('.ui-tab-item')
 }
 
 it('shows the name of the VM', async () => {
@@ -96,7 +93,7 @@ it('marks the tab of the current route as the active one', async () => {
   const wrapper = await mountHeader(createVm({ id: 'vm-42' as FrontXoVm['id'] }), '/vm/vm-42/system')
 
   const activeTabs = findTabs(wrapper)
-    .filter(tab => tab.classes('active'))
+    .filter(tab => tab.props('active'))
     .map(tab => tab.text())
 
   expect(activeTabs).toEqual([t('system')])
@@ -105,7 +102,7 @@ it('marks the tab of the current route as the active one', async () => {
 it('marks no tab as active while no VM page is open', async () => {
   const wrapper = await mountHeader()
 
-  expect(findTabs(wrapper).filter(tab => tab.classes('active'))).toHaveLength(0)
+  expect(findTabs(wrapper).filter(tab => tab.props('active'))).toHaveLength(0)
 })
 
 it('offers the quick actions of the VM and the more-actions menu', async () => {

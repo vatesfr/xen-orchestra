@@ -20,6 +20,7 @@ import { SrService } from '../srs/sr.service.mjs'
 import { LicenseService } from '../licenses/license.service.mjs'
 import { BackupRepositoryService } from '../backup-repositories/backup-repository.service.mjs'
 import { V2vService } from '../v2v/v2v.service.mjs'
+import { UserService } from '../users/user.service.mjs'
 
 const iocContainer = new Container()
 
@@ -161,6 +162,14 @@ export function setupContainer(xoApp: XoApp) {
     .toDynamicValue(ctx => {
       const restApi = ctx.container.get(RestApi)
       return new V2vService(restApi)
+    })
+    .inSingletonScope()
+
+  iocContainer
+    .bind(UserService)
+    .toDynamicValue(ctx => {
+      const restApi = ctx.container.get(RestApi)
+      return new UserService(restApi)
     })
     .inSingletonScope()
 }
