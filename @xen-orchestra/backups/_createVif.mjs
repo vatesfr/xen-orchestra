@@ -1,37 +1,40 @@
 import pick from 'lodash/pick.js'
+import { invalidParameters } from 'xo-common/api-errors.js'
 import { isVlanNetwork } from '@xen-orchestra/xapi'
 import { Task } from '@vates/task'
 
 import { DROPPED_TRUNKS } from './_otherConfig.mjs'
 
-// Why the target can't restrict a VIF to some VLANs, or undefined when it can
-function whyTrunksAreDropped(xapi, network) {
-  // VIF_create refuses trunks on a pool without VLAN filtering (xapi < 26.1.16)
-  if (!xapi.hasMethod('VIF.set_trunks')) {
-    return 'the target pool has none'
-  }
-  if (isVlanNetwork(network)) {
-    return 'the target network has a VLAN'
-  }
-}
-
 // Creates a VIF of a restored or replicated VM. A VIF whose VLAN filtering can't be honoured is created without it
 // (the VM is restored anyway): the task log says so, and the VIF's other_config keeps the VLANs it lost
 export async function createVif({ xapi, vif, network, vmRef, newMacAddresses }) {
-  let { trunks, other_config } = vif
+  // without a MAC, XAPI generates a new one
+  const MAC = newMacAddresses ? undefined : vif.MAC
+  const create = ({ trunks, other_config }) =>
+    xapi.VIF_create({ ...vif, network: network.$ref, other_config, trunks, VM: vmRef }, { MAC })
 
-  const dropReason = trunks?.length > 0 ? whyTrunksAreDropped(xapi, network) : undefined
-  if (dropReason !== undefined) {
-    Task.warning(`VLAN filtering dropped: ${dropReason}`, {
+  const createWithoutTrunks = reason => {
+    Task.warning(`VLAN filtering dropped: ${reason}`, {
       network: pick(network, 'uuid', 'name_label'),
       vif: pick(vif, 'device', 'trunks'),
     })
-    trunks = undefined
-    other_config = { ...other_config, [DROPPED_TRUNKS]: JSON.stringify(vif.trunks) }
+    return create({ other_config: { ...vif.other_config, [DROPPED_TRUNKS]: JSON.stringify(vif.trunks) } })
   }
 
-  // without a MAC, XAPI generates a new one
-  const MAC = newMacAddresses ? undefined : vif.MAC
+  if (!(vif.trunks?.length > 0)) {
+    return create(vif)
+  }
+  if (isVlanNetwork(network)) {
+    return createWithoutTrunks('the target network has a VLAN')
+  }
 
-  return xapi.VIF_create({ ...vif, network: network.$ref, other_config, trunks, VM: vmRef }, { MAC })
+  // only the call tells whether the pool has VLAN filtering (xapi >= 26.1.16): VIF_create refuses the trunks otherwise
+  try {
+    return await create(vif)
+  } catch (error) {
+    if (!invalidParameters.is(error, { errors: [{ field: 'trunks' }] })) {
+      throw error
+    }
+    return createWithoutTrunks('the target pool has none')
+  }
 }

@@ -71,7 +71,6 @@
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi minor
 - vhd-lib major
-- xen-api minor
 - xo-server minor
 - xo-server-backup-reports minor
 - xo-server-sdn-controller patch
