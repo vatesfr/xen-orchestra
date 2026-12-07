@@ -5,7 +5,7 @@
       model().type('number | undefined').preset(1610612736).help('Size in bytes'),
       prop('label').str().required().preset('Disk size').widget(),
       prop('units')
-        .type('SizeUnit[]')
+        .type('SizeUnits')
         .default(`['MiB', 'GiB', 'TiB']`)
         .help('A single unit shows as a suffix instead of a select')
         .widget(object()),
