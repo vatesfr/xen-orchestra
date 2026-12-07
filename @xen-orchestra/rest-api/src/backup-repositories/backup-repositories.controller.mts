@@ -113,6 +113,7 @@ export class BackupRepositoryController extends XoController<XoBackupRepository>
    * @example body { "name": "NFS Remote", "options": "vers=4", "proxy": "722d17b9-699b-59d2-8193-be1ac573d3de", "url": "nfs://192.168.100.225:/media/nfs" }
    */
   @Example(backupRepositoryId)
+  @Extension('x-mcp-exposure', 'confirm')
   @Post('')
   @Middlewares([
     json(),
@@ -213,6 +214,7 @@ export class BackupRepositoryController extends XoController<XoBackupRepository>
    * @example id "c4284e12-37c9-7967-b9e8-83ef229c3e03"
    * @example body { "enabled": true, "name": "NFS Remote", "options": "vers=4", "proxy": "722d17b9-699b-59d2-8193-be1ac573d3de", "url": "nfs://192.168.100.225:/media/nfs" }
    */
+  @Extension('x-mcp-exposure', 'confirm')
   @Patch('{id}')
   @Middlewares([
     json(),
