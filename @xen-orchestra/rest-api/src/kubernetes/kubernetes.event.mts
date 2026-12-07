@@ -40,10 +40,6 @@ export class KubernetesEventService {
 
       this.#collections.set(type, collection)
     }
-
-    process.on('SIGTERM', () => {
-      this.#stopWatching()
-    })
   }
 
   start(): void {
@@ -67,6 +63,7 @@ export class KubernetesEventService {
       type,
       collection: this.collectionFor(type),
       start: () => this.start(),
+      stop: () => this.stop(),
     }))
   }
 
