@@ -16,6 +16,7 @@ function toXoNode(node: ApiKubernetesNode): XoKubernetesNode {
   }
 }
 
+// Not `useXoCollectionState`: it only takes `@vates/types` records, and the Kubernetes ones live in web
 export const useXoKubernetesNodeCollection = defineRemoteResource({
   url: `${BASE_URL}/kubernetes/nodes`,
   initWatchCollection: () => useWatchKubernetesCollection('kubernetes-node'),
@@ -55,7 +56,7 @@ export const useXoKubernetesNodeCollection = defineRemoteResource({
       useGetNodeById: reactify(getNodeById),
       nodesByCluster,
       areNodesReady: context.isReady,
-      hasNodesFetchError: context.hasError,
+      hasNodeFetchError: context.hasError,
     }
   },
 })
