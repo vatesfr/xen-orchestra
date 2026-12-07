@@ -14,21 +14,23 @@ export function createSseParser() {
   let buffer = ''
   let eventName: string | undefined
   let dataLines: string[] = []
+  let dataLinesLength = 0
 
   function push(chunk: Uint8Array): SseEvent[] {
     const events: SseEvent[] = []
 
     buffer += decoder.decode(chunk, { stream: true })
 
-    if (buffer.length > MAX_BUFFER_LENGTH) {
-      log.warn(`SSE buffer exceeded memory limit (1 MiB)`)
+    drain(events)
+
+    if (buffer.length + dataLinesLength > MAX_BUFFER_LENGTH) {
+      log.warn(`SSE memory limit exceeded (1 MiB), discarding the pending event`)
 
       buffer = ''
-      eventName = ''
+      eventName = undefined
       dataLines = []
+      dataLinesLength = 0
     }
-
-    drain(events)
 
     return events
   }
@@ -64,6 +66,7 @@ export function createSseParser() {
 
     eventName = undefined
     dataLines = []
+    dataLinesLength = 0
   }
 
   function drain(events: SseEvent[]) {
@@ -99,6 +102,7 @@ export function createSseParser() {
         eventName = value
       } else if (field === 'data') {
         dataLines.push(value)
+        dataLinesLength += value.length + 1
       }
       // `id` and `retry` are ignored: resuming a stream is not supported
     }

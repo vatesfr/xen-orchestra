@@ -138,6 +138,63 @@ describe('createSseParser#push', () => {
   })
 })
 
+describe('createSseParser memory guard', () => {
+  // longer than the 1 MiB the parser is allowed to hold
+  const OVERSIZED = 'x'.repeat(1.1e6)
+
+  const warnings = () => transport.logs.filter(({ message }: { message: string }) => message.includes('memory limit'))
+
+  it('keeps the complete events of a chunk which overflows the limit', () => {
+    // the chunk is drained before the limit is applied, so only the incomplete tail is lost
+    const parser = createSseParser()
+
+    assert.deepEqual(parser.push(encode(`data: {"id":"cluster-1"}\n\ndata: ${OVERSIZED}`)), [
+      { event: 'message', data: { id: 'cluster-1' } },
+    ])
+  })
+
+  it('discards an incomplete line which grows past the limit, warns and keeps parsing', () => {
+    const parser = createSseParser()
+    const before = warnings().length
+
+    assert.deepEqual(parser.push(encode(`data: ${OVERSIZED}`)), [])
+
+    const logs = warnings()
+    assert.equal(logs.length, before + 1)
+    assert.equal(logs[logs.length - 1].level, LEVELS.WARN)
+
+    // the discarded bytes must not be prepended to the event which follows
+    assert.deepEqual(parser.push(encode('data: {"id":"cluster-1"}\n\n')), [
+      { event: 'message', data: { id: 'cluster-1' } },
+    ])
+  })
+
+  it('discards an event whose `data:` lines are never terminated', () => {
+    // the lines are complete, so they leave `buffer` empty and pile up in the pending event
+    // instead: the limit must cover it too
+    const parser = createSseParser()
+    const before = warnings().length
+
+    assert.deepEqual(parser.push(encode(`data: ${OVERSIZED}\n`)), [])
+    assert.equal(warnings().length, before + 1)
+
+    assert.deepEqual(parser.push(encode('data: {"id":"cluster-1"}\n\n')), [
+      { event: 'message', data: { id: 'cluster-1' } },
+    ])
+  })
+
+  it('does not keep the name of a discarded event', () => {
+    const parser = createSseParser()
+
+    parser.push(encode(`event: update\ndata: ${OVERSIZED}\n`))
+
+    // the name of the discarded event must not be reused, `message` is the default
+    assert.deepEqual(parser.push(encode('data: {"id":"cluster-1"}\n\n')), [
+      { event: 'message', data: { id: 'cluster-1' } },
+    ])
+  })
+})
+
 describe('createSseParser#end', () => {
   it('parse events without trailing blank lines', () => {
     const parser = createSseParser()
