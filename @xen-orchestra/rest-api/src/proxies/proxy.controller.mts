@@ -19,6 +19,7 @@ import { json } from 'express'
 import { provide } from 'inversify-binding-decorators'
 import type { Request as ExRequest } from 'express'
 import type { XoApp, XoProxy } from '@vates/types'
+import { incorrectState } from 'xo-common/api-errors.js'
 
 import { acl } from '../middlewares/acl.middleware.mjs'
 import { ApiError } from '../helpers/error.helper.mjs'
@@ -195,10 +196,11 @@ export class ProxyController extends XoController<XoProxy> {
   /**
    * Upgrades the proxy appliance
    *
-   * By default, the upgrade is refused with an `incorrect state` error if backup jobs are running on the proxy.
-   *
-   * Set `force` to `true` to upgrade by rebooting the proxy VM, which also ignores running jobs. Only available if the
-   * proxy VM is known. No privilege on the VM is checked: the `upgrade` action is enough to reboot it.
+   * - `force` (default `false`): upgrade by rebooting the proxy VM instead of using the proxy API. Requires the proxy
+   *   VM to be known by XO, otherwise the upgrade is refused with an `incorrect state` error. No privilege on the VM is
+   *   checked: the `upgrade` action is enough to reboot it.
+   * - `ignoreRunningJobs` (defaults to the value of `force`): when `false`, the upgrade is refused with an
+   *   `incorrect state` error if backup jobs are running on the proxy.
    *
    * Required privilege:
    * - resource: proxy, action: upgrade
@@ -235,14 +237,16 @@ export class ProxyController extends XoController<XoProxy> {
     @Query() sync?: boolean
   ): CreateActionReturnType<void> {
     const proxyId = id as XoProxy['id']
-    const force = body?.force ?? false
-    const opts = {
-      force,
-      ignoreRunningJobs: body?.ignoreRunningJobs ?? force,
-    }
 
     const action = async () => {
-      await callProxy(this.restApi.xoApp.upgradeProxyAppliance(proxyId, opts))
+      if (body?.force) {
+        const { vmUuid } = await this.getObject(proxyId)
+        if (vmUuid === undefined || !this.restApi.xoApp.hasObject(vmUuid, 'VM')) {
+          throw incorrectState({ actual: vmUuid, expected: 'known VM', object: proxyId, property: 'vmUuid' })
+        }
+      }
+
+      await callProxy(this.restApi.xoApp.upgradeProxyAppliance(proxyId, body ?? {}))
     }
 
     return this.createAction<void>(action, {
