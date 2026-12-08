@@ -1,6 +1,7 @@
 import asyncMapSettled from '@xen-orchestra/async-map/legacy.js'
 import cloneDeep from 'lodash/cloneDeep.js'
 import Disposable from 'promise-toolbox/Disposable'
+import { timeout } from 'promise-toolbox'
 import { createLogger } from '@xen-orchestra/log'
 import { createRunner } from '@xen-orchestra/backups/Backup.mjs'
 import { parseMetadataBackupId } from '@xen-orchestra/backups/parseMetadataBackupId.mjs'
@@ -17,6 +18,10 @@ import { serializeError, unboxIdsFromPattern } from '../utils.mjs'
 
 const logger = createLogger('xo:xo-mixins:metadata-backups')
 
+// same value as the VM backups listing (see backups-ng): the timeout must be *inside* the debounced
+// call, a listing which never settles (it can happen on NFS/SMB) would otherwise stay cached forever
+const LISTING_TIMEOUT = 30e3
+
 const METADATA_BACKUP_JOB_TYPE = 'metadataBackup'
 
 export default class metadataBackup {
@@ -29,8 +34,18 @@ export default class metadataBackup {
     this._runningMetadataRestores = new Set()
 
     const debounceDelay = app.config.getDuration('backups.listingDebounce')
-    this._listXoMetadataBackups = debounceWithKey(this._listXoMetadataBackups, debounceDelay, remoteId => remoteId)
-    this._listPoolMetadataBackups = debounceWithKey(this._listPoolMetadataBackups, debounceDelay, remoteId => remoteId)
+    const listXoMetadataBackups = this._listXoMetadataBackups
+    this._listXoMetadataBackups = debounceWithKey(
+      remoteId => timeout.call(listXoMetadataBackups.call(this, remoteId), LISTING_TIMEOUT),
+      debounceDelay,
+      remoteId => remoteId
+    )
+    const listPoolMetadataBackups = this._listPoolMetadataBackups
+    this._listPoolMetadataBackups = debounceWithKey(
+      remoteId => timeout.call(listPoolMetadataBackups.call(this, remoteId), LISTING_TIMEOUT),
+      debounceDelay,
+      remoteId => remoteId
+    )
 
     app.hooks.on('start', async () => {
       app.registerJobExecutor(METADATA_BACKUP_JOB_TYPE, this._executor.bind(this))

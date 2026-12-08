@@ -71,9 +71,10 @@ export class BackupArchiveService {
     backupRepositoryIds: XoBackupRepository['id'][],
     types: readonly BackupArchiveType[] = BACKUP_ARCHIVE_TYPES
   ): Promise<AnyXoBackupArchive[]> {
-    const wantVm = types.includes('xo-vm-backup')
-    const wantConfig = types.includes('xo-config-backup')
-    const wantPool = types.includes('xo-pool-metadata-backup')
+    const wantedTypes = new Set<BackupArchiveType>(types)
+    const wantVm = wantedTypes.has('xo-vm-backup')
+    const wantConfig = wantedTypes.has('xo-config-backup')
+    const wantPool = wantedTypes.has('xo-pool-metadata-backup')
 
     const [vmBackupsByBr, metadataBackups] = await Promise.all([
       wantVm ? this.#restApi.xoApp.listVmBackupsNg(backupRepositoryIds) : undefined,
@@ -141,7 +142,7 @@ export class BackupArchiveService {
     const [, brId, vmId] = match as [XoVmBackupArchive['id'], XoBackupRepository['id'], XoVm['id'], string]
 
     const backupArchives = (await this.#restApi.xoApp.listVmBackupsNg([brId]))[brId]?.[vmId]
-    return this.#findArchive(backupArchives ?? undefined, id)
+    return this.#findArchive(backupArchives, id)
   }
 
   #findArchive<T extends AnyXoBackupArchive>(archives: T[] | undefined, id: string): T {
