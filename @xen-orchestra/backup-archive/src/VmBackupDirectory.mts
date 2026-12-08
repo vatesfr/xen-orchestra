@@ -81,6 +81,10 @@ export class VmBackupDirectory implements VmBackupInterface {
     this.#uniqueLineages = new Map()
 
     for (const fullPath of this.files.filter(path => path.endsWith('.json'))) {
+      // outside of the `try` below: an archive that fails to load is ignored, and its metadata would then be
+      // removed as an orphan
+      this.opts.signal?.throwIfAborted()
+
       let metadata: PartialBackupMetadata | undefined
       try {
         metadata = JSON.parse(await this.handler.readFile(fullPath)) satisfies PartialBackupMetadata
@@ -108,6 +112,7 @@ export class VmBackupDirectory implements VmBackupInterface {
     await this.#checkCacheCount()
 
     for (const backupArchive of this.backupArchives.values()) {
+      this.opts.signal?.throwIfAborted()
       await backupArchive.check()
     }
 
@@ -132,6 +137,9 @@ export class VmBackupDirectory implements VmBackupInterface {
     remove = this.opts.remove ?? false,
     merge = this.opts.merge ?? false,
   }: ArchiveCleanOptions = {}): Promise<CleanResult> {
+    const { signal } = this.opts
+    signal?.throwIfAborted()
+
     // Use cached check result if available, otherwise run check now
     const { orphans } = this.#checkResult ?? (await this.check())
 
@@ -158,12 +166,22 @@ export class VmBackupDirectory implements VmBackupInterface {
     )
 
     // Delete VDI directories not referenced by any archive
-    const coveredDirs = new Set(this.#uniqueLineages!.keys())
-    await cleanOrphanDiskDirs(this.handler, this.rootPath, coveredDirs, {
-      remove,
-      logWarn: this.opts.logWarn,
-      logInfo: this.opts.logInfo,
-    })
+    if (!signal?.aborted) {
+      const coveredDirs = new Set(this.#uniqueLineages!.keys())
+      await cleanOrphanDiskDirs(this.handler, this.rootPath, coveredDirs, {
+        remove,
+        logWarn: this.opts.logWarn,
+        logInfo: this.opts.logInfo,
+      })
+    }
+
+    // The lineages resolve once stopped: the clean rejects here, unless a merge has completed. Such a merge has removed
+    // its state, so the next clean would not update the metadata of its backups. What follows is not stopped: the
+    // archive cleans remove metadata files and rewrite others, which the cache below and the journal written by the
+    // caller once the clean resolves must both record.
+    if (signal?.aborted && allMergedDisks.size === 0) {
+      throw signal.reason
+    }
 
     // Let each archive clean its own files (e.g. remove metadata for incomplete backups)
     // and update metadata with merged sizes if applicable

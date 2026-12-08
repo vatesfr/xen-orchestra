@@ -318,7 +318,7 @@ export type XoApp = EventEmitter & {
   }
 
   tasks: EventEmitter & {
-    abort(id: XoTask['id'], reason?: string): Promise<void>
+    abort(id: XoTask['id'], reason?: string, options?: { skipCleanup?: boolean }): Promise<void>
     clearLogs(): Promise<void>
     create: (params: { name: string; objectId?: string; type?: string }) => VatesTask
     deleteLog(id: XoTask['id']): Promise<void>

@@ -79,3 +79,71 @@ const { HeadCells, BodyCells } = useUserTableColumns({
   </table>
 </template>
 ```
+
+# Sorting
+
+Create a sort with `useTableSort` and pass it to the columns set as `sort` to make columns sortable. Its `sortBy` object tells how:
+
+- **Keys** are column ids. Columns without a key aren't sortable. A key that isn't a column of the set is a type error.
+- **Values** are functions receiving a row item and returning the value it is sorted by in this column: a number (compared numerically) or a string (compared in the natural order of the browser locale, `vm-2` before `vm-10`). Map other values to one of them, such as a rank for statuses. A missing value (`undefined`, `null`, `NaN`, or a blank string such as an empty description) is sorted last, in both directions.
+
+Annotate the row item type in `sortBy` (`(user: User) => ...`): `sortItems` takes and returns rows of this type.
+
+A sortable column header opens a menu to sort ascending or descending, and shows the current direction. Only one column is sorted at a time.
+
+The sort menu is rendered by `VtsHeaderCell` (what `renderHeadCell` from `@core/tables/helpers/render-head-cell.ts` renders), which reads the sort of its column with `useColumnSortControl`. A head that doesn't render it, such as a plain `<th>`, gets no sort menu.
+
+`sortItems` returns a sorted copy of the rows (an unsorted copy without sort) and doesn't own them. To paginate the rows, pass the sort to `usePagination` instead: it sorts the rows before paginating them, and goes back to the first page when the sort changes.
+
+`activeSort` is the sort applied to the rows (`{ columnId, direction }`, or `undefined`). It only changes when the sorted column or the direction changes: read it to sort the rows on the server instead of calling `sortItems`.
+
+As the sort doesn't depend on the columns set, the rows can be sorted and paginated before the columns set is created, for instance when its head needs the selection of the current page.
+
+```ts
+const userSort = useTableSort({
+  sortBy: {
+    email: (user: User) => user.email,
+    age: (user: User) => user.age,
+  },
+})
+
+const { pageRecords: paginatedUsers } = usePagination('users', users, { sort: userSort })
+
+const { HeadCells, BodyCells } = useUserTableColumns({
+  body: (user: User) => ({
+    // ...
+  }),
+  sort: userSort,
+})
+```
+
+## Default sort
+
+Pass `defaultSort` to sort the rows until the user chooses another sort. Its column must be in `sortBy`.
+
+```ts
+const userSort = useTableSort({
+  sortBy: {
+    email: (user: User) => user.email,
+  },
+  defaultSort: { columnId: 'email', direction: 'asc' },
+})
+```
+
+## Storing the sort in the URL
+
+Pass a `queryParam` to store the sort in this route query param, as `<columnId>,<asc|desc>` (e.g. `?users.sort=age,desc`), so it survives a reload and can be shared by link. Without `queryParam`, the sort is only kept in memory.
+
+- The `queryParam` must be unique among the tables of a page. It can be prefixed with the `id` given to `usePagination`, which uses `<id>.idx`.
+- The `defaultSort` isn't written to the URL: selecting it again removes the query param.
+- A sort that can't be applied (column not in `sortBy`, malformed value) falls back to the `defaultSort` (no sort without one).
+
+```ts
+const userSort = useTableSort({
+  sortBy: {
+    email: (user: User) => user.email,
+  },
+  defaultSort: { columnId: 'email', direction: 'asc' },
+  queryParam: 'users.sort',
+})
+```
