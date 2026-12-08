@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { PassThrough } from 'node:stream'
+
+import type { Request as ExRequest, Response as ExResponse } from 'express'
 
 import { invalidParameters, serviceUnavailable } from 'xo-common/api-errors.js'
 
@@ -295,6 +298,205 @@ describe('openEventStream', () => {
 
     assert.ok(!(error instanceof ApiError))
     assert.equal((error as Error).name, 'AbortError')
+  })
+})
+
+describe('forwardRequest', () => {
+  // `forwardRequest` only reads the url, the method and the headers of the request, and
+  // hands the request itself over to `httpRequest` as the body: a plain object is enough
+  function makeReq({
+    url = '/kubernetes/clusters',
+    method = 'GET',
+    headers = {},
+  }: { url?: string; method?: string; headers?: Record<string, string> } = {}): ExRequest {
+    return { url, method, headers } as unknown as ExRequest
+  }
+
+  // an express-like response backed by a real stream, so that an answer can be piped into it
+  function makeRes() {
+    const chunks: Buffer[] = []
+    const stream = new PassThrough()
+    stream.on('data', chunk => chunks.push(chunk as Buffer))
+
+    const res = Object.assign(stream, {
+      sentStatus: undefined as number | undefined,
+      sentContentType: undefined as string | undefined,
+      sentJson: undefined as unknown,
+      status(status: number) {
+        res.sentStatus = status
+        return res
+      },
+      contentType(type: string) {
+        res.sentContentType = type
+        return res
+      },
+      json(body: unknown) {
+        res.sentJson = body
+        res.end()
+        return res
+      },
+      piped: () => Buffer.concat(chunks).toString(),
+    })
+
+    return res
+  }
+
+  const forward = (
+    service: KubernetesService,
+    req: ExRequest,
+    res: ReturnType<typeof makeRes>,
+    transformBody?: (body: unknown) => unknown
+  ) => service.forwardRequest('kubernetes/clusters', req, res as unknown as ExResponse, transformBody)
+
+  const noContent = async () => new Response(null, { status: 204 })
+
+  it('forwards only the headers which are allowed, and the API key of XO', async () => {
+    let opts: Parameters<HttpRequest>[1]
+    const service = makeService(async (_url, _opts) => {
+      opts = _opts
+      return noContent()
+    })
+
+    await forward(
+      service,
+      makeReq({
+        headers: {
+          accept: 'application/json',
+          // the session of the user must never reach the kubernetes proxy, and the client
+          // must not choose the key XO authenticates itself with
+          cookie: 'authenticationToken=a-session-token',
+          authorization: 'Bearer a-session-token',
+          'api-key': 'a-key-chosen-by-the-client',
+          'x-forwarded-for': '10.0.0.1',
+        },
+      }),
+      makeRes()
+    )
+
+    assert.deepEqual(opts!.headers, { accept: 'application/json', 'API-Key': CAPI_KEY })
+  })
+
+  it('does not forward a body, nor its headers, when the request has none', async () => {
+    let opts: Parameters<HttpRequest>[1]
+    const service = makeService(async (_url, _opts) => {
+      opts = _opts
+      return noContent()
+    })
+
+    await forward(
+      service,
+      makeReq({ method: 'POST', headers: { 'content-type': 'application/json', 'content-length': '0' } }),
+      makeRes()
+    )
+
+    assert.deepEqual(opts!.headers, { 'API-Key': CAPI_KEY })
+    assert.equal(opts!.body, undefined)
+  })
+
+  it('forwards the body of the request and the headers which describe it', async () => {
+    let opts: Parameters<HttpRequest>[1]
+    const service = makeService(async (_url, _opts) => {
+      opts = _opts
+      return noContent()
+    })
+
+    const req = makeReq({
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'content-length': '12' },
+    })
+    await forward(service, req, makeRes())
+
+    assert.deepEqual(opts!.headers, {
+      'content-type': 'application/json',
+      'content-length': '12',
+      'API-Key': CAPI_KEY,
+    })
+    assert.equal(opts!.body, req)
+  })
+
+  it('forwards a chunked body, which has no content length', async () => {
+    let opts: Parameters<HttpRequest>[1]
+    const service = makeService(async (_url, _opts) => {
+      opts = _opts
+      return noContent()
+    })
+
+    const req = makeReq({
+      method: 'POST',
+      headers: { 'transfer-encoding': 'chunked', 'content-type': 'application/json' },
+    })
+    await forward(service, req, makeRes())
+
+    assert.deepEqual(opts!.headers, { 'content-type': 'application/json', 'API-Key': CAPI_KEY })
+    assert.equal(opts!.body, req)
+  })
+
+  it('appends the query string of the request to the target URL', async () => {
+    let url: string | undefined
+    const service = makeService(async _url => {
+      url = _url
+      return noContent()
+    })
+
+    await forward(service, makeReq({ url: '/kubernetes/clusters?fields=name&limit=2' }), makeRes())
+
+    assert.equal(url, `${CAPI_URL}/kubernetes/clusters?fields=name&limit=2`)
+  })
+
+  it('relays the status, the content type and the body of the answer', async () => {
+    const service = makeService(async () => jsonResponse({ id: 'cluster-1' }, 201))
+    const res = makeRes()
+
+    await forward(service, makeReq(), res)
+
+    assert.equal(res.sentStatus, 201)
+    assert.equal(res.sentContentType, 'application/json')
+    assert.deepEqual(JSON.parse(res.piped()), { id: 'cluster-1' })
+  })
+
+  it('throws the error answered by the kubernetes proxy', async () => {
+    const service = makeService(throwingHttpRequest(jsonResponse({ detail: 'unknown cluster' }, 404)))
+
+    await assertApiError(forward(service, makeReq(), makeRes()), { status: 404, message: 'unknown cluster' })
+  })
+
+  it('answers the transformed body instead of piping the answer', async () => {
+    const service = makeService(async () => jsonResponse([{ id: 'cluster-1' }, { id: 'cluster-2' }]))
+    const res = makeRes()
+
+    await forward(service, makeReq(), res, body => (body as { id: string }[]).filter(({ id }) => id === 'cluster-1'))
+
+    assert.deepEqual(res.sentJson, [{ id: 'cluster-1' }])
+    assert.equal(res.piped(), '')
+  })
+
+  it('aborts the request when the client goes away, and does not report the abort', async () => {
+    let signal: AbortSignal | undefined
+    const service = makeService((_url, opts) => {
+      signal = opts!.signal as AbortSignal
+      return new Promise<Response>((_resolve, reject) => {
+        signal!.addEventListener('abort', () =>
+          reject(Object.assign(new Error('This operation was aborted'), { name: 'AbortError' }))
+        )
+      })
+    })
+
+    const res = makeRes()
+    const forwarded = forward(service, makeReq(), res)
+
+    // `forwardRequest` subscribes to the close of the response before sending the request:
+    // waiting for the request to be sent makes sure the subscription is in place
+    while (signal === undefined) {
+      await new Promise(resolve => setImmediate(resolve))
+    }
+
+    // the client closed the connection before the answer was written
+    res.emit('close')
+
+    // the request of a client which is gone fails, and that is not an error to report
+    await forwarded
+
+    assert.equal(signal!.aborted, true)
   })
 })
 
