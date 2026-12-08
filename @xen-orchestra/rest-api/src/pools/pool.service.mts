@@ -31,7 +31,7 @@ export class PoolService {
   #vmService: VmService
   #alarmService: AlarmService
   #dashboardAsyncCache = new Map<
-    keyof DashboardAsyncCache,
+    `${keyof DashboardAsyncCache}:${XoPool['id']}`,
     AsyncCacheEntry<DashboardAsyncCache[keyof DashboardAsyncCache]>
   >()
   #dashboardCacheOpts: { timeout?: number; expiresIn?: number }
@@ -160,9 +160,9 @@ export class PoolService {
   }
 
   async #getTopFiveVmsRamCpuUsage(poolId: XoPool['id']): Promise<DashboardAsyncCache['vmsTopFiveUsage']> {
-    const vmsUsageResult = await getFromAsyncCache<DashboardAsyncCache['vmsTopFiveUsage']>(
+    const vmsUsageResult = await getFromAsyncCache(
       this.#dashboardAsyncCache,
-      'vmsRamCpuUsage',
+      `vmsTopFiveUsage:${poolId}`,
       async () => {
         const vms = this.#restApi.getObjectsByType<XoVm>('VM', {
           filter: vm =>
