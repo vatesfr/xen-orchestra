@@ -12,7 +12,6 @@ import { ImportVmBackup } from '@xen-orchestra/backups/ImportVmBackup.mjs'
 import { createRunner } from '@xen-orchestra/backups/Backup.mjs'
 import { invalidParameters, noMatchingVm } from 'xo-common/api-errors.js'
 import { timeout } from 'promise-toolbox'
-import { runBackupWorker } from '@xen-orchestra/backups/runBackupWorker.mjs'
 import { Task } from '@vates/task'
 
 import { debounceWithKey, REMOVE_CACHE_ENTRY } from '../../_pDebounceWithKey.mjs'
@@ -26,6 +25,7 @@ import { compileExpression, isExpression } from '@xen-orchestra/backups/_express
 import { buildRunContext, buildVmContext } from '@xen-orchestra/backups/_buildContext.mjs'
 import { resolveBackupSrs, resolveBackupRepositories } from './_resolveBackupTargets.mjs'
 import { runInMainThread } from './_runInMainThread.mjs'
+import { runInWorker } from './_runInWorker.mjs'
 
 const logger = createLogger('xo:xo-mixins:backups-ng')
 
@@ -518,19 +518,13 @@ export default class BackupNg {
               throw error
             }
           } else {
-            let result
-            const onLogFct = app.tasks.createExternalProgressHandler({
+            return await runInWorker({
+              app,
               onRootTaskStart: log => {
                 jobUpdateFct(log.id).catch(logger.warn) // is async, but makeOnProgress doesn't await onRootTaskXXX functions
               },
-              onRootTaskEnd: log => {
-                result = forwardResult(log)
-              },
               onTaskUpdate,
-            })
-
-            await runBackupWorker(
-              {
+              params: {
                 config: backupsConfig,
                 jobData,
                 remoteOptions: app.config.get('remoteOptions'),
@@ -538,9 +532,9 @@ export default class BackupNg {
                 xapiOptions: app.config.get('xapiOptions'),
                 ...params,
               },
-              onLogFct
-            )
-            return result
+              // the cancellation of the job run (`jobs.cancelJobRun()`)
+              signal,
+            })
           }
         } finally {
           targetRemoteIds.forEach(id => this._refreshVmBackupsCache(id))

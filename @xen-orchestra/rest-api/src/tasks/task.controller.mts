@@ -274,11 +274,13 @@ export class TaskController extends XoController<XoTask> {
    * With `skipCleanup`, the cleanup is stopped too, so the job ends as soon as possible: the steps that have started
    * complete, the next ones are not run, and a merge of VHD files stops between two blocks and is resumed by the next
    * run. A merge of VHD directories already running completes, as the backup it merges cannot be read before. The VM
-   * is restarted and unblocked, and the remote unlocked, in all cases. Snapshots, merges and files may be left, the
-   * next run of the job cleans them. It can be sent after a first abort of the task.
+   * is restarted and unblocked, and the remote unlocked. Snapshots, merges and files may be left, the next run of the
+   * job cleans them. It can be sent after a first abort of the task.
    *
-   * A backup job can only be aborted when it runs in the xo-server process (`backups.disableWorkers`). Run in a worker,
-   * the default, or by a proxy, it answers `forbiddenOperation`, as any task that cannot be aborted.
+   * In a backup worker, the default, a worker that sends nothing for `backups.workerKillDelay` after the skip of the
+   * cleanup is killed: the restart of a VM shut down for an offline backup and the restore of its blocked operations
+   * may then not complete, and the lock of the remote stays until it is stale (up to 3 minutes on S3). A backup job
+   * run by a proxy cannot be aborted: it answers `forbiddenOperation`.
    *
    * @example id "0mdd1basu"
    * @example body { "skipCleanup": true }

@@ -23,6 +23,30 @@ import assert from 'node:assert/strict'
 
 const defaultMergeLimiter = limitConcurrency(1)
 const MERGE_STATE_FILE_RE = /^\.(.+)\.merge\.json$/
+
+// a merge can run for hours: its progress is reported at least this often while blocks are merged, so that a backup
+// worker that merges is seen as active (see `runBackupWorker()` in `@xen-orchestra/backups`)
+const MERGE_PROGRESS_INTERVAL = 30e3
+
+// a merge that goes on after the end of the task (another merge of the task failed) must not fail on `Task#set()`
+//
+// exported for the tests
+export function createMergeProgressReporter(task: Task): (progress: { total: number; done: number }) => void {
+  let lastPercent: number | undefined
+  let lastTime = 0
+  return ({ total, done }) => {
+    if (task.status !== 'pending') {
+      return
+    }
+    const percent = total === 0 ? 100 : Math.floor((done * 100) / total)
+    const now = Date.now()
+    if (percent !== lastPercent || now - lastTime >= MERGE_PROGRESS_INTERVAL) {
+      lastPercent = percent
+      lastTime = now
+      task.set('progress', percent)
+    }
+  }
+}
 /**
  * Tracks the disk chain for a single VDI across all backup snapshots.
  * Owns merge and deletion decisions for its chain given which disks are still
@@ -508,7 +532,7 @@ export class RemoteDiskLineage {
           async ({ chain, isResuming }) => {
             let result
             try {
-              result = await limitedMergeChain([...chain], isResuming)
+              result = await limitedMergeChain([...chain], isResuming, task)
             } catch (error) {
               if (signal?.aborted && error === signal.reason) {
                 mergesLeft.push(chain[chain.length - 1])
@@ -550,12 +574,13 @@ export class RemoteDiskLineage {
   }
 
   /**
-   * Merges ancestors into the active child at the end of the chain.
+   * Merges ancestors into the active child at the end of the chain, and reports its progress on `mergeTask`.
    * Returns the final size of the merge target and its path, undefined if unknown.
    */
   async #mergeChain(
     chain: string[],
-    isResuming: boolean
+    isResuming: boolean,
+    mergeTask: Task
   ): Promise<{
     finalSizeOnDisk: number | undefined
     mergeTargetPath: string
@@ -570,11 +595,15 @@ export class RemoteDiskLineage {
     // The last disk in the chain is the active one that everything gets merged into
     const mergeTargetPath = chain.pop()!
 
+    const reportProgress = createMergeProgressReporter(mergeTask)
     const merger = new MergeRemoteDisk(this.#handler, {
       logInfo: this.#opts.logInfo,
       removeUnused: this.#opts.remove,
       mergeBlockConcurrency: this.#opts.mergeBlockConcurrency,
-      onProgress: this.#opts.onProgress,
+      onProgress: (progress: { total: number; done: number }) => {
+        this.#opts.onProgress?.(progress)
+        reportProgress(progress)
+      },
       signal: this.#opts.signal,
     })
     let parentDisk: RemoteDisk | undefined
