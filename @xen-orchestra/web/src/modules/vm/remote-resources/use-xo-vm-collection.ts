@@ -13,7 +13,7 @@ import { ref, watch } from 'vue'
 
 export type FrontXoVm = Pick<XoVm, (typeof vmFields)[number]>
 
-const vmFields = [
+export const vmFields = [
   'id',
   'name_label',
   'name_description',

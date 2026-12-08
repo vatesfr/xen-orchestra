@@ -1,11 +1,5 @@
 import { useSiteDefaultTab } from '@/modules/site/composables/use-site-default-tab.composable.ts'
-import { currentUserMock, mockXoCurrentUser } from '@/test/mock-xo-current-user.ts'
-
-mockXoCurrentUser()
-
-beforeEach(() => {
-  currentUserMock.reset()
-})
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 
 describe('useSiteDefaultTab', () => {
   it('opens the site on its dashboard for an admin', () => {

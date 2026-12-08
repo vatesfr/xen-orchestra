@@ -15,12 +15,10 @@ import { createHost } from '@/test/create-host.ts'
 import { findShownComponents } from '@/test/find-shown-components.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { isRemoteResourceEnabled } from '@/test/is-remote-resource-enabled.ts'
-import { currentUserMock, mockXoCurrentUser } from '@/test/mock-xo-current-user.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
-
-mockXoCurrentUser()
 
 const useFetchStatsMock = mockedExport(useFetchStats)
 const useXoHostAlarmsCollectionMock = mockedExport(useXoHostAlarmsCollection)
@@ -41,10 +39,6 @@ const STATS_CHARTS = [
 ]
 
 const SECTIONS = [HostDashboardQuickInfo, ...ADMIN_SECTIONS, ...STATS_CHARTS]
-
-beforeEach(() => {
-  currentUserMock.reset()
-})
 
 function mountPage({ isAdmin }: { isAdmin: boolean }) {
   currentUserMock.setAdmin(isAdmin)

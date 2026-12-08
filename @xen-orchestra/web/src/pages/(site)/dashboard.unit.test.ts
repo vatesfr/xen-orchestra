@@ -8,14 +8,13 @@ import { findShownComponents } from '@/test/find-shown-components.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { isRemoteResourceEnabled } from '@/test/is-remote-resource-enabled.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
-import { currentUserMock, mockXoCurrentUser } from '@/test/mock-xo-current-user.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ref, toValue } from 'vue'
 
 mockXoCollections('host', 'sr')
-mockXoCurrentUser()
 mockXoVmCollection()
 
 const useXoAlarmCollectionMock = mockedExport(useXoAlarmCollection)
@@ -24,7 +23,6 @@ const useXoVmControllerCollectionMock = mockedExport(useXoVmControllerCollection
 const SECTIONS = [SiteDashboardPoolsStatus, DashboardAlarms]
 
 beforeEach(() => {
-  currentUserMock.reset()
   xoCollectionsMock.reset()
   vmCollectionMock.reset()
 })
