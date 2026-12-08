@@ -970,7 +970,7 @@ describe('with the cleanup skipped', () => {
     assert.deepEqual(destroyed, [])
   })
 
-  it('_removeUnusedSnapshots() destroys no further snapshot once the cleanup is aborted, the next run does', async () => {
+  it('_removeUnusedSnapshots() completes the destroys started once the cleanup is aborted, the next run does the rest', async () => {
     let task
     const { runner, destroyed } = makeRetentionRunner({ count: 3, onDestroy: () => task.abortCleanup() })
 
@@ -980,14 +980,15 @@ describe('with the cleanup skipped', () => {
     })
 
     assert.deepEqual(
-      destroyed,
-      ['vm-0'],
-      'the destroy in progress is not cancelled, the others, diskless and temporary snapshots included, are not started'
+      [...destroyed].sort(),
+      ['diskless-vm', 'vm-0', 'vm-1', 'vm-2'],
+      'the destroys of the retention all start at once and are not cancelled, the temporary snapshots are not removed'
     )
 
     // the next run applies the retention to what is left
     runner._xapi.VM_destroy = async ref => destroyed.push(ref)
     runner._jobSnapshotVdis = runner._jobSnapshotVdis.filter(vdi => !destroyed.includes(vdi.$VBDs[0].$VM.$ref))
+    runner._disklessJobSnapshotVms = runner._disklessJobSnapshotVms.filter(vm => !destroyed.includes(vm.$ref))
     await runInTask(() => runner._removeUnusedSnapshots())
     assert.deepEqual(destroyed.sort(), ['diskless-vm', 'temp-snapshot', 'vm-0', 'vm-1', 'vm-2'])
   })
