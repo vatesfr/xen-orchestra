@@ -38,6 +38,7 @@ export const REAL_ONLY_ALL = {
     { action: 'read', resource: 'backup-repository', effect: 'allow' },
     { action: 'read', resource: 'gpuGroup', effect: 'allow' },
     { action: 'read', resource: 'group', effect: 'allow' },
+    { action: 'read', resource: 'kubernetes-cluster', effect: 'allow' },
     { action: 'read', resource: 'proxy', effect: 'allow' },
     { action: 'read', resource: 'restore-log', effect: 'allow' },
     { action: 'read', resource: 'schedule', effect: 'allow' },
