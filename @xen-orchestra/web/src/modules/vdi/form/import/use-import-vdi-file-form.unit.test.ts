@@ -1,7 +1,6 @@
-import {
-  IMPORT_VDI_ACCEPTED_FILE_TYPE,
-  useImportVdiFileForm,
-} from '@/modules/vdi/form/import/use-import-vdi-file-form.ts'
+import { useImportVdiFileForm } from '@/modules/vdi/form/import/use-import-vdi-file-form.ts'
+import { IMPORT_VDI_ACCEPTED_FILE_TYPES } from '@/modules/vdi/utils/import-vdi-file.util.ts'
+import { createVhdFile, VHD_DISK_TYPE } from '@/test/create-vhd-file.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import {
   IMPORT_VDI_PAYLOAD,
@@ -10,6 +9,7 @@ import {
   VDI_SHARED_PAYLOAD,
 } from '@/test/vdi-form-fixtures.ts'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
+import { createFile } from '@core-test/create-file.ts'
 import { ref } from 'vue'
 
 function mountFileForm(name = '') {
@@ -19,12 +19,12 @@ function mountFileForm(name = '') {
 }
 
 describe('fileBindings', () => {
-  it('asks for a RAW file, none picked yet, and tells the import may take a while', () => {
+  it('asks for a RAW or VHD file, none picked yet, and tells the import may take a while', () => {
     const { form } = mountFileForm()
 
     expect(form.fileBindings).toMatchObject({
       label: form.t('file'),
-      accept: IMPORT_VDI_ACCEPTED_FILE_TYPE,
+      accept: IMPORT_VDI_ACCEPTED_FILE_TYPES,
       required: true,
       file: undefined,
       error: undefined,
@@ -39,7 +39,7 @@ describe('fileBindings', () => {
     form.fileBindings.onReject()
 
     expect(form.fileBindings.error).toEqual(
-      toDangerMessage(form.t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPE }))
+      toDangerMessage(form.t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPES.join(', ') }))
     )
   })
 
@@ -48,6 +48,30 @@ describe('fileBindings', () => {
     form.fileBindings.onReject()
 
     form.fileBindings.onSelect(VDI_FORM_FILE)
+
+    expect(form.fileBindings.error).toBeUndefined()
+  })
+
+  it.each([
+    ['a differencing VHD', createVhdFile(VHD_DISK_TYPE.DIFFERENCING)],
+    ['a fixed VHD, without a footer at its start', createFile('fixed.vhd')],
+  ])('rejects %s and keeps the picked file and the VDI name', async (_, vhdFile) => {
+    const { form, nameLabel } = mountFileForm()
+    await form.fileBindings.onSelect(VDI_FORM_FILE)
+    nameLabel.value = ''
+
+    await form.fileBindings.onSelect(vhdFile)
+
+    expect(form.fileBindings.error).toEqual(toDangerMessage(form.t('only-dynamic-vhd-accepted')))
+    expect(form.fileBindings.file).toBe(VDI_FORM_FILE)
+    expect(nameLabel.value).toBe('')
+  })
+
+  it('stops reporting the rejected VHD once a dynamic VHD is picked', async () => {
+    const { form } = mountFileForm()
+    await form.fileBindings.onSelect(createVhdFile(VHD_DISK_TYPE.DIFFERENCING))
+
+    await form.fileBindings.onSelect(createVhdFile())
 
     expect(form.fileBindings.error).toBeUndefined()
   })
@@ -104,10 +128,18 @@ describe('fileBindings.onSelect', () => {
 })
 
 describe('buildPayload', () => {
-  it('imports the picked file', () => {
+  it('imports the picked RAW file', () => {
     const { form } = mountFileForm()
     form.fileBindings.onSelect(VDI_FORM_FILE)
 
     expect(form.buildPayload(VDI_SHARED_PAYLOAD)).toEqual(IMPORT_VDI_PAYLOAD)
+  })
+
+  it('imports the picked dynamic VHD file as a VHD', async () => {
+    const { form } = mountFileForm()
+    const vhdFile = createVhdFile()
+    await form.fileBindings.onSelect(vhdFile)
+
+    expect(form.buildPayload(VDI_SHARED_PAYLOAD)).toEqual({ ...VDI_SHARED_PAYLOAD, file: vhdFile, format: 'vhd' })
   })
 })

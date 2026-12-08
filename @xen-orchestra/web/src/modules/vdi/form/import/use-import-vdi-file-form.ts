@@ -1,5 +1,10 @@
 import type { VdiSharedPayload } from '@/modules/vdi/form/use-vdi-form-base.ts'
 import type { ImportVdiPayload } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
+import {
+  getImportVdiFormat,
+  IMPORT_VDI_ACCEPTED_FILE_TYPES,
+  isImportableVhd,
+} from '@/modules/vdi/utils/import-vdi-file.util.ts'
 import { required, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
 import { removeFileExtension } from '@core/utils/file-name.util.ts'
@@ -7,13 +12,10 @@ import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { computed, markRaw, reactive, type Ref, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-export const IMPORT_VDI_ACCEPTED_FILE_TYPE = '.raw'
-
 type ImportVdiFileFormData = {
   file: File | undefined
 }
 
-// The fields of the File source: the RAW file to import, which names the VDI when it has no name yet
 export function useImportVdiFileForm(nameLabel: Ref<string>) {
   const { t } = useI18n()
 
@@ -29,14 +31,21 @@ export function useImportVdiFileForm(nameLabel: Ref<string>) {
     },
   })
 
-  const isFileRejected = ref(false)
+  // A rejected file leaves the picked one in place
+  const fileRejection = ref<'type' | 'vhd'>()
 
   const fileField = useField('file')
 
-  function selectFile(file: File) {
+  async function selectFile(file: File) {
+    if (getImportVdiFormat(file) === 'vhd' && !(await isImportableVhd(file))) {
+      fileRejection.value = 'vhd'
+
+      return
+    }
+
     // The `File` itself must reach the upload, not a reactive proxy of it
     formData.file = markRaw(file)
-    isFileRejected.value = false
+    fileRejection.value = undefined
 
     if (nameLabel.value === '') {
       nameLabel.value = removeFileExtension(file.name)
@@ -44,7 +53,7 @@ export function useImportVdiFileForm(nameLabel: Ref<string>) {
   }
 
   function rejectFile() {
-    isFileRejected.value = true
+    fileRejection.value = 'type'
   }
 
   function removeFile() {
@@ -52,17 +61,28 @@ export function useImportVdiFileForm(nameLabel: Ref<string>) {
   }
 
   function buildPayload(shared: VdiSharedPayload): ImportVdiPayload {
-    return { ...shared, file: formData.file! }
+    const file = formData.file!
+
+    return { ...shared, file, format: getImportVdiFormat(file)! }
   }
+
+  const fileRejectionMessage = computed(() => {
+    switch (fileRejection.value) {
+      case 'type':
+        return toDangerMessage(t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPES.join(', ') }))
+      case 'vhd':
+        return toDangerMessage(t('only-dynamic-vhd-accepted'))
+      default:
+        return undefined
+    }
+  })
 
   const fileBindings = computed(() => ({
     label: t('file'),
-    accept: IMPORT_VDI_ACCEPTED_FILE_TYPE,
+    accept: IMPORT_VDI_ACCEPTED_FILE_TYPES,
     required: true,
     file: formData.file,
-    error: isFileRejected.value
-      ? toDangerMessage(t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPE }))
-      : fileField.value.error,
+    error: fileRejectionMessage.value ?? fileField.value.error,
     info: t('import-may-take-a-while'),
     onSelect: selectFile,
     onReject: rejectFile,

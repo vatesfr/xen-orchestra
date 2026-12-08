@@ -1,7 +1,7 @@
 import VdiCreateOrImportDrawer from '@/modules/vdi/components/drawer/VdiCreateOrImportDrawer.vue'
 import NewVdiAllocatedSpaceInput from '@/modules/vdi/components/form/new/NewVdiAllocatedSpaceInput.vue'
 import NewVdiOptions from '@/modules/vdi/components/form/new/NewVdiOptions.vue'
-import { IMPORT_VDI_ACCEPTED_FILE_TYPE } from '@/modules/vdi/form/import/use-import-vdi-file-form.ts'
+import { IMPORT_VDI_ACCEPTED_FILE_TYPES } from '@/modules/vdi/utils/import-vdi-file.util.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
 import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { findShownComponents } from '@/test/find-shown-components.ts'
@@ -165,13 +165,13 @@ describe('File source', () => {
     expect(getInputWrapper(wrapper, t('file')).text()).toContain(t('import-may-take-a-while'))
   })
 
-  it('asks for a RAW file', async () => {
+  it('asks for a RAW or VHD file', async () => {
     const wrapper = await mountDrawer()
 
     await chooseSources(wrapper, [t('file')])
 
     expect(getFileInput(wrapper).props()).toMatchObject({
-      accept: IMPORT_VDI_ACCEPTED_FILE_TYPE,
+      accept: IMPORT_VDI_ACCEPTED_FILE_TYPES,
       required: true,
     })
   })
@@ -205,7 +205,7 @@ describe('File source', () => {
     await nextTick()
 
     expect(getFileInput(wrapper).props('error')).toEqual(
-      toDangerMessage(t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPE }))
+      toDangerMessage(t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPES.join(', ') }))
     )
   })
 })

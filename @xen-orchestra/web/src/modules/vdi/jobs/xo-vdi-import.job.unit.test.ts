@@ -40,6 +40,15 @@ describe('run', () => {
     expect(hasUploaded(endpoint, IMPORT_VDI_PAYLOAD.file)).toBe(true)
   })
 
+  it('uploads a VHD file as a VHD VDI', async () => {
+    stubVdiCreated()
+    const payload: ImportVdiPayload = { ...DETACHED_IMPORT_VDI_PAYLOAD, format: 'vhd' }
+
+    await mountImportJob(payload).run()
+
+    expect(hasUploaded(`srs/${VDI_FORM_SR.id}/vdis?format=vhd&name_label=VDI`, payload.file)).toBe(true)
+  })
+
   it('attaches the imported VDI to the VM read-write', async () => {
     stubVdiCreated()
 
