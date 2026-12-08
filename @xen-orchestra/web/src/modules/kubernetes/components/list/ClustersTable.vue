@@ -34,6 +34,7 @@ import {
   getKubernetesClusterIcon,
 } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
 import { getKubernetesClusterRoute } from '@/modules/kubernetes/utils/kubernetes-routes.util.ts'
+import { getKubernetesStatusSortValue } from '@/modules/kubernetes/utils/kubernetes-status-sort-value.util.ts'
 import { kubernetesTagsToStrings } from '@/modules/kubernetes/utils/kubernetes-tags.util.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
@@ -44,6 +45,7 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { useI18n } from 'vue-i18n'
@@ -101,7 +103,22 @@ const state = useTableState({
         : false,
 })
 
-const { pageRecords: paginatedClusters, paginationBindings } = usePagination('kubernetes-clusters', filteredClusters)
+const clusterSort = useTableSort({
+  sortBy: {
+    cluster: (cluster: XoKubernetesCluster) => cluster.name,
+    status: (cluster: XoKubernetesCluster) => getKubernetesStatusSortValue(clusterStatus(cluster)),
+    version: (cluster: XoKubernetesCluster) => clusterVersion(cluster),
+    controlPlaneNodes: (cluster: XoKubernetesCluster) => formatNodesCount(cluster.control_plane_status),
+    workerNodes: (cluster: XoKubernetesCluster) => formatNodesCount(cluster.worker_status),
+    tags: (cluster: XoKubernetesCluster) => kubernetesTagsToStrings(cluster.tags)[0],
+  },
+  defaultSort: { columnId: 'cluster', direction: 'asc' },
+  queryParam: 'kubernetes-clusters.sort',
+})
+
+const { pageRecords: paginatedClusters, paginationBindings } = usePagination('kubernetes-clusters', filteredClusters, {
+  sort: clusterSort,
+})
 
 const { HeadCells, BodyCells } = useKubernetesClusterColumns({
   body: (cluster: XoKubernetesCluster) => {
@@ -126,6 +143,7 @@ const { HeadCells, BodyCells } = useKubernetesClusterColumns({
         }),
     }
   },
+  sort: clusterSort,
 })
 </script>
 

@@ -32,6 +32,7 @@ import {
   nodeReadyStatus,
 } from '@/modules/kubernetes/utils/kubernetes-node.util.ts'
 import { getKubernetesNodeRoute } from '@/modules/kubernetes/utils/kubernetes-routes.util.ts'
+import { getKubernetesStatusSortValue } from '@/modules/kubernetes/utils/kubernetes-status-sort-value.util.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
@@ -42,6 +43,7 @@ import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { useI18n } from 'vue-i18n'
 
@@ -88,7 +90,21 @@ const state = useTableState({
     rawNodes.length === 0 ? t('no-node-detected') : filteredNodes.value.length === 0 ? { type: 'no-result' } : false,
 })
 
-const { pageRecords: paginatedNodes, paginationBindings } = usePagination('kubernetes-nodes', filteredNodes)
+const nodeSort = useTableSort({
+  sortBy: {
+    name: (node: XoKubernetesNode) => node.name,
+    status: (node: XoKubernetesNode) => getKubernetesStatusSortValue(nodeReadyStatus(node)),
+    role: (node: XoKubernetesNode) => roleLabels.value[node.role],
+    version: (node: XoKubernetesNode) => node.version,
+    ipAddresses: (node: XoKubernetesNode) => node.ips?.[0],
+  },
+  defaultSort: { columnId: 'name', direction: 'asc' },
+  queryParam: 'kubernetes-nodes.sort',
+})
+
+const { pageRecords: paginatedNodes, paginationBindings } = usePagination('kubernetes-nodes', filteredNodes, {
+  sort: nodeSort,
+})
 
 const { HeadCells, BodyCells } = useKubernetesNodeColumns({
   body: (node: XoKubernetesNode) => {
@@ -117,6 +133,7 @@ const { HeadCells, BodyCells } = useKubernetesNodeColumns({
         }),
     }
   },
+  sort: nodeSort,
 })
 </script>
 
