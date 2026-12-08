@@ -24,9 +24,13 @@ const VHD_DISK_TYPE_DYNAMIC = 3
 // The server reads the VHD footer from the first bytes of the file: only a dynamic VHD has a copy there
 // (a fixed VHD has it at the end only), and a differencing VHD can't be imported without its parent
 export async function isImportableVhd(file: File): Promise<boolean> {
-  const footer = await file.slice(0, VHD_FOOTER_SIZE).arrayBuffer()
+  // A picked file can no longer be read once it is moved or deleted on disk
+  const footer = await file
+    .slice(0, VHD_FOOTER_SIZE)
+    .arrayBuffer()
+    .catch(() => undefined)
 
-  if (footer.byteLength < VHD_FOOTER_SIZE) {
+  if (footer === undefined || footer.byteLength < VHD_FOOTER_SIZE) {
     return false
   }
 

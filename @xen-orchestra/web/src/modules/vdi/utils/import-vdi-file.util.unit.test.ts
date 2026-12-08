@@ -35,4 +35,13 @@ describe('isImportableVhd', () => {
   it('rejects a file shorter than a VHD footer', async () => {
     expect(await isImportableVhd(createFile('disk.vhd'))).toBe(false)
   })
+
+  it('rejects a VHD it can no longer read, as one moved since it was picked', async () => {
+    const unreadableVhd = createVhdFile()
+    vi.spyOn(unreadableVhd, 'slice').mockReturnValue({
+      arrayBuffer: () => Promise.reject(new DOMException('The file can no longer be read', 'NotReadableError')),
+    } as Blob)
+
+    expect(await isImportableVhd(unreadableVhd)).toBe(false)
+  })
 })
