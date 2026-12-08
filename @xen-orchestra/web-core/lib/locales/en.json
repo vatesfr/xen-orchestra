@@ -727,6 +727,7 @@
   "immutable": "Immutable",
   "import-already-in-progress": "An import is already in progress",
   "import-in-progress": "Import in progress",
+  "import-may-take-a-while": "The import may take a while depending on the file size. Keep this tab open until it completes. You can track its progress in Tasks.",
   "in": "in",
   "in-last-three-runs": "In their last 3 runs",
   "in-list": "In list",

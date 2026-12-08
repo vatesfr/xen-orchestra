@@ -23,7 +23,7 @@ import {
 } from '@/test/vdi-form-fixtures.ts'
 import VtsFileInput from '@core/components/file-input/VtsFileInput.vue'
 import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
-import UiRadioButtonGroup from '@core/components/ui/radio-button-group/UiRadioButtonGroup.vue'
+import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { getCheckbox, getUiCheckbox } from '@core-test/checkbox.ts'
 import { checkRadioButton, getRadioButton } from '@core-test/radio-button.ts'
@@ -83,6 +83,10 @@ function getFileInput(wrapper: VueWrapper) {
   return wrapper.getComponent(VtsFileInput)
 }
 
+function findInfoTexts(wrapper: VueWrapper) {
+  return wrapper.findAllComponents(UiInfo).map(info => info.text())
+}
+
 async function pickFile(wrapper: VueWrapper, file: File) {
   getFileInput(wrapper).vm.$emit('select', file)
   await nextTick()
@@ -104,14 +108,14 @@ describe('source', () => {
 
     expect(getRadioButton(wrapper, t('file')).props('disabled')).toBe(false)
     expect(getRadioButton(wrapper, t('url')).props('disabled')).toBe(true)
-    expect(wrapper.getComponent(UiRadioButtonGroup).props('info')).toBeUndefined()
+    expect(findInfoTexts(wrapper)).not.toContain(t('import-already-in-progress'))
   })
 
   it('disables the File source and tells why while an import runs', async () => {
     const wrapper = await mountDrawer({ isImportRunning: true })
 
     expect(getRadioButton(wrapper, t('file')).props('disabled')).toBe(true)
-    expect(wrapper.getComponent(UiRadioButtonGroup).props('info')).toBe(t('import-already-in-progress'))
+    expect(findInfoTexts(wrapper)).toContain(t('import-already-in-progress'))
   })
 
   it('shows the allocated space and the options of an empty VDI by default', async () => {
@@ -147,6 +151,16 @@ describe('Empty source', () => {
 })
 
 describe('File source', () => {
+  it('tells only for the File source that the import may take a while, to keep the tab open and where to track it', async () => {
+    const wrapper = await mountDrawer()
+
+    expect(findInfoTexts(wrapper)).not.toContain(t('import-may-take-a-while'))
+
+    await chooseSources(wrapper, [t('file')])
+
+    expect(findInfoTexts(wrapper)).toContain(t('import-may-take-a-while'))
+  })
+
   it('asks for a RAW file', async () => {
     const wrapper = await mountDrawer()
 

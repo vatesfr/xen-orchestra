@@ -727,6 +727,7 @@
   "immutable": "Immuable",
   "import-already-in-progress": "Un import est déjà en cours",
   "import-in-progress": "Import en cours",
+  "import-may-take-a-while": "L'import peut prendre du temps selon la taille du fichier. Gardez cet onglet ouvert jusqu'à la fin. Vous pouvez suivre sa progression dans Tâches.",
   "in": "entrant sur",
   "in-last-three-runs": "Dans leurs trois derniers runs",
   "in-list": "Dans la liste",
