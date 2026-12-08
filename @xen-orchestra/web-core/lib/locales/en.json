@@ -456,6 +456,7 @@
   "default-value": "Default ({value})",
   "deletable-vms": "Good to go",
   "deletion-blocked": "Deletion Blocked",
+  "delta": "Delta",
   "deploy-xoa-available-on-desktop": "XOA deployment is available on your desktop interface",
   "deploy-xoa-custom-ntp-servers": "Custom NTP servers (separated by spaces)",
   "deploy-xoa-status:configuring": "Configuring XOA…",

@@ -11,6 +11,7 @@ import { findPanelCardTitle } from '@/test/find-card-title.ts'
 import { findCardLabelledValues, findCardRowLabels, getCardRowLink } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
@@ -21,6 +22,8 @@ import { computed, type MaybeRefOrGetter, ref, toValue } from 'vue'
 const job = ref<{ id: string; name?: string }>()
 
 const br = ref<FrontXoBackupRepository>()
+
+mockXoRoutes()
 
 mockModule(import('@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'), () => ({
   useXoBackupJobCollection: (() => ({
@@ -49,7 +52,7 @@ function mountCard(backupArchive: FrontXoConfigBackupArchive = createConfigBacku
 }
 
 describe('title', () => {
-  it('names the archive after its existing job, links to it and shows the archive id', () => {
+  it('names the archive after its existing job, links to its edition in XO 5 and shows the archive id', () => {
     job.value = { id: 'backup-job-456', name: 'Daily XO config' }
 
     const wrapper = mountCard()
@@ -57,7 +60,7 @@ describe('title', () => {
     expect(findPanelCardTitle(wrapper)).toContain('Daily XO config')
     expect(findPanelCardTitle(wrapper)).toContain('config-backup-archive-123')
     expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).attributes('href')).toBe(
-      '/admin/backup-and-replication/jobs?id=backup-job-456'
+      'https://xo5.example.com/#/backup/backup-job-456/edit'
     )
   })
 

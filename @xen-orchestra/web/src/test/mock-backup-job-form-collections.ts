@@ -1,8 +1,8 @@
+import type { useXoVmBackupArchiveCollection } from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
 import type {
   FrontXoBackupRepository,
   useXoBackupRepositoryCollection as realUseXoBackupRepositoryCollection,
 } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
-import type { useXoVmBackupArchiveCollection } from '@/modules/vm/remote-resources/use-xo-vm-backup-archive-collection.ts'
 import { createMockCollection } from '@/test/find-by-id.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mockXoProxyCollection, proxyCollectionMock } from '@/test/mock-xo-proxy-collection.ts'
@@ -44,7 +44,7 @@ export function mockBackupJobFormCollections() {
       )) as unknown as typeof realUseXoBackupRepositoryCollection,
   }))
 
-  mockModule(import('@/modules/vm/remote-resources/use-xo-vm-backup-archive-collection.ts'), () => ({
+  mockModule(import('@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'), () => ({
     useXoVmBackupArchiveCollection: (() => ({
       backupArchives: ref([]),
       areBackupArchivesReady: ref(true),

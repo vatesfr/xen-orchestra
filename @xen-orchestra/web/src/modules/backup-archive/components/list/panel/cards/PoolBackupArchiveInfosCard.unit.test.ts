@@ -9,10 +9,11 @@ import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-co
 import { createPoolBackupArchive } from '@/test/create-pool-backup-archive.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { findPanelCardTitle } from '@/test/find-card-title.ts'
-import { findCardLabelledValues, findCardRowLabels } from '@/test/find-rendered-values.ts'
+import { findCardLabelledValues, findCardRowLabels, getCardRowLink } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
@@ -25,6 +26,8 @@ const job = ref<{ id: string; name?: string }>()
 const br = ref<FrontXoBackupRepository>()
 
 mockXoCollections('pool')
+
+mockXoRoutes()
 
 mockModule(import('@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'), () => ({
   useXoBackupJobCollection: (() => ({
@@ -85,4 +88,13 @@ it('shows the information of the archive', () => {
     [t('br')]: 'backup-repository-123',
     [t('type')]: t('backup:pool-metadata'),
   })
+})
+
+it('links an existing job to its edition in XO 5', () => {
+  job.value = { id: 'backup-job-456', name: 'Daily pool metadata' }
+
+  const jobLink = getCardRowLink(mountCard(), t('job'))
+
+  expect(jobLink.text()).toBe('Daily pool metadata')
+  expect(jobLink.attributes('href')).toBe('https://xo5.example.com/#/backup/backup-job-456/edit')
 })
