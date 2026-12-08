@@ -22,8 +22,15 @@ describe('isImportableVhd', () => {
     expect(await isImportableVhd(createVhdFile(VHD_DISK_TYPE.DYNAMIC))).toBe(true)
   })
 
-  it('rejects a differencing VHD', async () => {
-    expect(await isImportableVhd(createVhdFile(VHD_DISK_TYPE.DIFFERENCING))).toBe(false)
+  it.each([
+    ['fixed', VHD_DISK_TYPE.FIXED],
+    ['differencing', VHD_DISK_TYPE.DIFFERENCING],
+  ])('rejects the footer of a %s VHD', async (_, diskType) => {
+    expect(await isImportableVhd(createVhdFile(diskType))).toBe(false)
+  })
+
+  it('rejects a dynamic disk type without the VHD cookie', async () => {
+    expect(await isImportableVhd(createVhdFile(VHD_DISK_TYPE.DYNAMIC, { withCookie: false }))).toBe(false)
   })
 
   it('rejects a file without a VHD footer at its start, as a fixed VHD', async () => {
