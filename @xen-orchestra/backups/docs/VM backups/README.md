@@ -249,7 +249,7 @@ always an `AbortError`, and it changes the task log above as follows:
 
 ```
 job.start(data: { mode: Mode, reportWhen: ReportWhen })
-├─ task.info(message: 'abort requested', data: { type: 'abortRequested', userId: string }) // when requested by a user
+├─ task.info(message: 'abort requested', data: { type: 'abortRequested', userId?: string }) // userId: who requested it
 ├─ task.abortionRequested(reason: AbortError)
 ├─ task.start(data: { type: 'VM', id: string, name_label?: string })            // VM being backed up
 │  ├─ task.abortionRequested(reason: AbortError)
@@ -282,19 +282,19 @@ job.start(data: { mode: Mode, reportWhen: ReportWhen })
 
 The cleanup of an aborted run can itself be stopped (level 2): `app.tasks.abort(id, undefined, { skipCleanup: true })`,
 or `POST /rest/v0/tasks/{id}/actions/abort` with the body `{ "skipCleanup": true }`. It can be sent after a first abort,
-or alone: it then aborts the run and its cleanup. The reason stays an `AbortError`. The user who requested it is
-recorded, after the first abort info:
+or alone: it then aborts the run and its cleanup. The reason stays an `AbortError`. It is recorded after the first abort
+info, with the user who requested it, if any:
 
 ```
-├─ task.info(message: 'abort requested', data: { type: 'abortRequested', userId: string })
-├─ task.info(message: 'cleanup skip requested', data: { type: 'cleanupSkipRequested', userId: string })
+├─ task.info(message: 'abort requested', data: { type: 'abortRequested', userId?: string })
+├─ task.info(message: 'cleanup skip requested', data: { type: 'cleanupSkipRequested', userId?: string })
 ```
 
 Each request is applied once: repeating one changes nothing.
 
 It stops, between two operations (an operation started completes):
 
-- the snapshot retention (`_removeUnusedSnapshots()`), before its destroys: they all start at once;
+- the snapshot retention (`_removeUnusedSnapshots()`), before its `destroy`s: they all start at once;
 - the removal of the snapshot data (`_removeSnapshotData()`), unless it has started;
 - the deletion of the old backups and replicas made after the transfer (`deleteFirst` not set), the retention. The
   merge of the disks of the old delta backups is part of `clean-vm`;
