@@ -147,6 +147,28 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/admin/backup-archive/[id]': RouteRecordInfo<
+      '/admin/backup-archive/[id]',
+      '/admin/backup-archive/:id',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | '/admin/backup-archive/[id]/general'
+      | '/admin/backup-archive/[id]/vdis'
+    >,
+    '/admin/backup-archive/[id]/general': RouteRecordInfo<
+      '/admin/backup-archive/[id]/general',
+      '/admin/backup-archive/:id/general',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/backup-archive/[id]/vdis': RouteRecordInfo<
+      '/admin/backup-archive/[id]/vdis',
+      '/admin/backup-archive/:id/vdis',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
     '/admin/backup-log/[id]': RouteRecordInfo<
       '/admin/backup-log/[id]',
       '/admin/backup-log/:id',
@@ -680,6 +702,26 @@ declare module 'vue-router/auto-routes' {
     'src/pages/admin/backup-and-replication/logs.vue': {
       routes:
         | '/admin/backup-and-replication/logs'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-archive/[id].vue': {
+      routes:
+        | '/admin/backup-archive/[id]'
+        | '/admin/backup-archive/[id]/general'
+        | '/admin/backup-archive/[id]/vdis'
+      views:
+        | 'default'
+    }
+    'src/pages/admin/backup-archive/[id]/general.vue': {
+      routes:
+        | '/admin/backup-archive/[id]/general'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-archive/[id]/vdis.vue': {
+      routes:
+        | '/admin/backup-archive/[id]/vdis'
       views:
         | never
     }

@@ -4,7 +4,7 @@
       :id="backupArchive.id"
       size="medium"
       :label="title"
-      :href="restoreHref"
+      :to="{ name: '/admin/backup-archive/[id]/general', params: { id: backupArchive.id } }"
       :icon="vm !== undefined ? getVmIcon(vm) : 'object:vm'"
       :icon-tooltip="vm !== undefined ? getVmIconTooltip(vm) : undefined"
     />
@@ -146,8 +146,6 @@ const formattedDate = computed(() => formatDateTime(backupArchive.timestamp))
 const title = computed(() => `${vm.value?.name_label ?? backupArchive.vm.name_label} ${formattedDate.value}`)
 
 const jobHref = computed(() => buildXo5Route(`/backup/${backupArchive.jobId}/edit`))
-
-const restoreHref = computed(() => buildXo5Route('/backup/restore'))
 
 const isImmutable = computed(() => backupArchive.isImmutable === true)
 

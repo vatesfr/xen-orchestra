@@ -63,7 +63,7 @@ function mountCard(backupArchive: FrontXoVmBackupArchive = createVmBackupArchive
 }
 
 describe('title', () => {
-  it('names the archive after the existing VM and its date, links to the restore page of XO 5 and shows the archive id', () => {
+  it('names the archive after the existing VM and its date, links to its detail page and shows the archive id', () => {
     vmCollectionMock.vms.value = [createVm({ id: 'vm-1' as FrontXoVm['id'], name_label: 'Current VM' })]
     const backupArchive = createVmBackupArchive()
 
@@ -72,18 +72,18 @@ describe('title', () => {
     expect(findPanelCardTitle(wrapper)).toContain(`Current VM ${formatDateTime(backupArchive.timestamp)}`)
     expect(findPanelCardTitle(wrapper)).toContain('vm-backup-archive-123')
     expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).attributes('href')).toBe(
-      'https://xo5.example.com/#/backup/restore'
+      '/admin/backup-archive/vm-backup-archive-123/general'
     )
   })
 
-  it('uses the VM name kept in the archive, still linked to the restore page of XO 5, for a deleted VM', () => {
+  it('uses the VM name kept in the archive, still linked to its detail page, for a deleted VM', () => {
     const backupArchive = createVmBackupArchive()
 
     const wrapper = mountCard(backupArchive)
 
     expect(findPanelCardTitle(wrapper)).toContain(`Archived VM ${formatDateTime(backupArchive.timestamp)}`)
     expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).attributes('href')).toBe(
-      'https://xo5.example.com/#/backup/restore'
+      '/admin/backup-archive/vm-backup-archive-123/general'
     )
   })
 })

@@ -15,3 +15,5 @@ export type PoolBackupArchiveFilterableData = FrontXoPoolBackupArchive & {
   poolName: string
   backupRepositoryName: string | undefined
 }
+
+export type FrontXoBackupArchive = FrontXoVmBackupArchive | FrontXoConfigBackupArchive | FrontXoPoolBackupArchive
