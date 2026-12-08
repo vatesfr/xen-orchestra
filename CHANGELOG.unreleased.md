@@ -37,6 +37,7 @@
 - [XOA] Add the XOA update page (PR [#10927](https://github.com/vatesfr/xen-orchestra/pull/10927))
 - [XOA] Change the XOA release channel from the XOA update page (PR [#10983](https://github.com/vatesfr/xen-orchestra/pull/10983))
 - [XOA] Add a link to the XO 5 health check on the XOA update page (PR [#10937](https://github.com/vatesfr/xen-orchestra/pull/10937))
+- [XOA] Show a banner to all users while XOA is being updated, before everyone is disconnected (PR [#10928](https://github.com/vatesfr/xen-orchestra/pull/10928))
 
 ### Bug fixes
 
