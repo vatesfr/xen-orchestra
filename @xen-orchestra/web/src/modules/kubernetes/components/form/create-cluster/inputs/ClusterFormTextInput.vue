@@ -1,5 +1,5 @@
 <template>
-  <VtsInputWrapper :label :message="messages" wrap-message>
+  <VtsInputWrapper :label :message="messages" wrap-message :disabled-reason>
     <UiInput v-model.trim="model" accent="neutral" :required :disabled :right-icon @blur="emit('blur')" />
   </VtsInputWrapper>
 </template>
@@ -19,6 +19,7 @@ const { info, warning, error } = defineProps<{
   error?: InputWrapperMessage
   required?: boolean
   disabled?: boolean
+  disabledReason?: string
   rightIcon?: IconName
 }>()
 

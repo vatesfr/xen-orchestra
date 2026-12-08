@@ -223,6 +223,26 @@ describe('edit mode', () => {
       worker_replicas: 2,
     })
   })
+
+  it('explains why the fields set at creation are disabled', () => {
+    const { bindings } = mountEditKubernetesClusterForm()
+
+    expect(bindings.name.disabledReason).toBe(t('cluster-name-cannot-be-changed-after-creation'))
+    expect(bindings.version.disabledReason).toBe(t('use-upgrade-action-to-change-version'))
+    expect(bindings.controlPlaneIp.disabledReason).toBe(t('control-plane-ip-cannot-be-changed-after-creation'))
+    expect(bindings.vmNamePrefix.disabledReason).toBe(t('vm-name-prefix-cannot-be-changed-after-creation'))
+  })
+})
+
+describe('creation mode', () => {
+  it('gives no disabled reason', () => {
+    const { bindings } = mountCreateKubernetesClusterForm()
+
+    expect(bindings.name.disabledReason).toBeUndefined()
+    expect(bindings.version.disabledReason).toBeUndefined()
+    expect(bindings.controlPlaneIp.disabledReason).toBeUndefined()
+    expect(bindings.vmNamePrefix.disabledReason).toBeUndefined()
+  })
 })
 
 describe('useKubernetesVersionOptions', () => {

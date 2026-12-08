@@ -1,5 +1,5 @@
 <template>
-  <VtsInputWrapper :label :message="messages" wrap-message>
+  <VtsInputWrapper :label :message="messages" wrap-message :disabled-reason>
     <VtsSelect :id accent="neutral">
       <template #default="{ option }">
         <VtsDropdownTitle v-if="groupStartOptionIds.has(option.id)">{{ option.source.group }}</VtsDropdownTitle>
@@ -27,6 +27,7 @@ const { id, info, warning, error } = defineProps<{
   info?: string
   warning?: InputWrapperMessage
   error?: InputWrapperMessage
+  disabledReason?: string
 }>()
 
 const messages = computed(() => mergeInputWrapperMessages(info, warning, error))

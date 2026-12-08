@@ -96,6 +96,7 @@ export function useCreateKubernetesClusterForm(cluster?: XoKubernetesCluster) {
       label: t('cluster-name'),
       required: true,
       disabled: isEditMode,
+      disabledReason: isEditMode ? t('cluster-name-cannot-be-changed-after-creation') : undefined,
     })),
     description: useField('description', () => ({
       label: t('description'),
@@ -124,11 +125,13 @@ export function useCreateKubernetesClusterForm(cluster?: XoKubernetesCluster) {
       label: t('control-plane-ip'),
       required: true,
       disabled: isEditMode,
+      disabledReason: isEditMode ? t('control-plane-ip-cannot-be-changed-after-creation') : undefined,
     })),
     vmNamePrefix: useField('vm_name_prefix', () => ({
       label: t('vm-name-prefix'),
       required: true,
       disabled: isEditMode,
+      disabledReason: isEditMode ? t('vm-name-prefix-cannot-be-changed-after-creation') : undefined,
     })),
     version: useSelect(versionSelectId, () => ({
       label: t('version'),
@@ -136,6 +139,7 @@ export function useCreateKubernetesClusterForm(cluster?: XoKubernetesCluster) {
         defaultVersionOption.value === undefined
           ? undefined
           : t('value-by-default', { value: defaultVersionOption.value.label }),
+      disabledReason: isEditMode ? t('use-upgrade-action-to-change-version') : undefined,
     })),
   })
 
