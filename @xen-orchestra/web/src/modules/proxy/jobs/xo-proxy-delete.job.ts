@@ -1,18 +1,26 @@
-import { xoProxyArg } from '@/modules/proxy/jobs/xo-proxy-args.ts'
+import { xoProxiesArg } from '@/modules/proxy/jobs/xo-proxy-args.ts'
+import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import { fetchDelete } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
 
-// destroys the VM of the proxy, if any, then removes the proxy from XO
-export const useXoProxyDeleteJob = defineJob('proxy.delete', [xoProxyArg], () => {
+export const useXoProxyDeleteJob = defineJob('proxy.delete', [xoProxiesArg], () => {
   const { t } = useI18n()
 
   return {
-    run(proxy) {
-      return fetchDelete(`proxies/${proxy.id}`)
+    async run(proxies: FrontXoProxy[]) {
+      const results = await Promise.allSettled(proxies.map(proxy => fetchDelete(`proxies/${proxy.id}`)))
+
+      results.forEach((result, index) => {
+        if (result.status === 'rejected') {
+          console.error(`Failed to delete proxy ${proxies[index].id}:`, result.reason)
+        }
+      })
+
+      return results
     },
-    validate(isRunning, proxy) {
-      if (proxy === undefined) {
+    validate(isRunning, proxies: FrontXoProxy[]) {
+      if (proxies.length === 0) {
         throw new JobError(t('job:proxy:missing-proxy'))
       }
 

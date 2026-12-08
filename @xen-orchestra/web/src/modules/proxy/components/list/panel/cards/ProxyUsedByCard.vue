@@ -1,10 +1,10 @@
 <template>
   <UiPanelCard class="proxy-used-by-card">
     <UiPanelCardTitle size="medium" :label="t('used-by')" :counter="usedByCounter" />
-    <span v-if="proxyBackupJobs.length === 0 && proxyBackupRepositories.length === 0" class="typo-body-regular-small">
+    <span v-if="!hasBackupJobs && !hasBackupRepositories" class="typo-body-regular-small">
       {{ t('no-backup-job-or-repository-uses-proxy') }}
     </span>
-    <div v-if="proxyBackupJobs.length > 0" class="section">
+    <div v-if="hasBackupJobs" class="section">
       <UiPanelCardTitle size="small" :label="t('backup-jobs')" :counter="proxyBackupJobs.length" class="subtitle" />
       <UiCollapsibleList tag="ul" :total-items="proxyBackupJobs.length">
         <li v-for="backupJob of proxyBackupJobs" :key="backupJob.id">
@@ -18,8 +18,8 @@
         </li>
       </UiCollapsibleList>
     </div>
-    <VtsDivider v-if="proxyBackupJobs.length > 0 && proxyBackupRepositories.length > 0" type="stretch" />
-    <div v-if="proxyBackupRepositories.length > 0" class="section">
+    <VtsDivider v-if="hasBackupJobs && hasBackupRepositories" type="stretch" />
+    <div v-if="hasBackupRepositories" class="section">
       <UiPanelCardTitle
         size="small"
         :label="t('backup-repositories')"
@@ -59,6 +59,10 @@ const { backupRepositories } = useXoBackupRepositoryCollection()
 const proxyBackupJobs = computed(() => backupJobs.value.filter(backupJob => backupJob.proxy === proxy.id))
 
 const proxyBackupRepositories = computed(() => backupRepositories.value.filter(br => br.proxy === proxy.id))
+
+const hasBackupJobs = computed(() => proxyBackupJobs.value.length > 0)
+
+const hasBackupRepositories = computed(() => proxyBackupRepositories.value.length > 0)
 
 const usedByCounter = computed(() => {
   const count = proxyBackupJobs.value.length + proxyBackupRepositories.value.length

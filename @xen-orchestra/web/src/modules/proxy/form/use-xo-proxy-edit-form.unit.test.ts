@@ -26,44 +26,38 @@ describe('formData', () => {
   })
 })
 
-describe('validate', () => {
-  it('rejects an empty name', async () => {
+describe('validateAndBuildPayload', () => {
+  it('gives no payload when the name is empty', async () => {
     const result = mountEditForm()
     result.formData.name = ''
 
-    expect(await result.validate()).toBe(false)
+    expect(await result.validateAndBuildPayload()).toBeUndefined()
   })
 
-  it('accepts the unchanged proxy', async () => {
-    expect(await mountEditForm().validate()).toBe(true)
-  })
-})
-
-describe('payload', () => {
-  it('is empty when nothing changed', () => {
-    expect(mountEditForm().payload).toEqual({})
+  it('gives an empty payload when nothing changed', async () => {
+    expect(await mountEditForm().validateAndBuildPayload()).toEqual({})
   })
 
-  it('contains only the changed fields', () => {
+  it('contains only the changed fields', async () => {
     const result = mountEditForm()
     result.formData.name = 'proxy-site-c'
     result.formData.address = '10.0.3.20:443'
 
-    expect(result.payload).toEqual({ name: 'proxy-site-c', address: '10.0.3.20:443' })
+    expect(await result.validateAndBuildPayload()).toEqual({ name: 'proxy-site-c', address: '10.0.3.20:443' })
   })
 
-  it('removes the address and the VM with null when their fields are emptied', () => {
+  it('removes the address and the VM with null when their fields are emptied', async () => {
     const result = mountEditForm()
     result.formData.address = ''
     result.formData.vmUuid = ''
 
-    expect(result.payload).toEqual({ address: null, vmUuid: null })
+    expect(await result.validateAndBuildPayload()).toEqual({ address: null, vmUuid: null })
   })
 
-  it('sets a VM on a proxy which had none', () => {
+  it('sets a VM on a proxy which had none', async () => {
     const result = mountEditForm(createProxy({ address: '10.0.1.20:443', vmUuid: undefined }))
     result.formData.vmUuid = VM_UUID
 
-    expect(result.payload).toEqual({ vmUuid: VM_UUID })
+    expect(await result.validateAndBuildPayload()).toEqual({ vmUuid: VM_UUID })
   })
 })

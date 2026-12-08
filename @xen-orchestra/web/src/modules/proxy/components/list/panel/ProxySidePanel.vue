@@ -7,9 +7,9 @@
       <ProxyMoreActions :proxy />
     </template>
     <template v-if="proxy" #default>
-      <ProxyInfosCard :key="proxy.id" :proxy />
-      <ProxyStatusCard :key="`status-${proxy.id}`" :proxy />
-      <ProxyUpdatesCard :key="`updates-${proxy.id}`" :proxy />
+      <ProxyInfosCard :proxy />
+      <ProxyStatusCard :proxy />
+      <ProxyUpdatesCard :proxy />
       <ProxyUsedByCard :proxy />
     </template>
   </VtsSidePanel>

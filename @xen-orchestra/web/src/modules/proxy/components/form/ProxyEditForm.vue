@@ -18,15 +18,7 @@ const { proxy } = defineProps<{
   proxy: FrontXoProxy
 }>()
 
-const { validate, payload, nameInputBindings, addressInputBindings, vmSelectBindings } = useXoProxyEditForm(proxy)
-
-async function validateAndBuildPayload() {
-  if (!(await validate())) {
-    return undefined
-  }
-
-  return payload.value
-}
+const { validateAndBuildPayload, nameInputBindings, addressInputBindings, vmSelectBindings } = useXoProxyEditForm(proxy)
 
 defineExpose({
   validate: validateAndBuildPayload,
