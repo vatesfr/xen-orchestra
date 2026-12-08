@@ -1,4 +1,5 @@
 import { toComputed } from '@core/utils/to-computed.util.ts'
+import { getUsageRatio } from '@core/utils/usage-ratio.util.ts'
 import type { Progress } from './types.ts'
 import { computed, type MaybeRefOrGetter } from 'vue'
 
@@ -13,7 +14,7 @@ export function useProgress(
 
   const noRuler = toComputed(rawNoRuler)
 
-  const percentage = computed(() => (total.value === 0 ? 0 : (current.value / total.value) * 100))
+  const percentage = computed(() => getUsageRatio(current.value, total.value) * 100)
 
   const percentageCap = computed(() => Math.max(100, Math.ceil(percentage.value / 100) * 100))
 

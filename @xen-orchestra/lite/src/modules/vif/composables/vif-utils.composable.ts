@@ -8,7 +8,9 @@ import { computed, type MaybeRefOrGetter } from 'vue'
 export function useVifUtils(rawVif: MaybeRefOrGetter<XenApiVif | undefined>) {
   const vif = toComputed(rawVif)
 
-  const lockingModeLabel = useVifLockingModeLabel(() => vif.value?.locking_mode)
+  const { getLockingModeLabel } = useVifLockingModeLabel()
+
+  const lockingModeLabel = computed(() => getLockingModeLabel(vif.value?.locking_mode))
 
   const rateLimit = computed(() => (vif.value !== undefined ? getVifRateLimit(vif.value) : undefined))
 

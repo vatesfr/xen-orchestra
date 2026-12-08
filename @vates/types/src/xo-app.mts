@@ -318,7 +318,7 @@ export type XoApp = EventEmitter & {
   }
 
   tasks: EventEmitter & {
-    abort(id: XoTask['id'], reason?: string): Promise<void>
+    abort(id: XoTask['id'], reason?: string, options?: { skipCleanup?: boolean }): Promise<void>
     clearLogs(): Promise<void>
     create: (params: { name: string; objectId?: string; type?: string }) => VatesTask
     deleteLog(id: XoTask['id']): Promise<void>
@@ -509,7 +509,7 @@ export type XoApp = EventEmitter & {
   assertBrowserMediaInsertable(params: { id: XoBrowserMediaSession['id']; vmId: XoVm['id'] }): void
   /** Eject the ISO of a browser media session, release its storage, and disconnect the browser */
   ejectBrowserMedia(id: XoBrowserMediaSession['id']): Promise<void>
-  getAllUsers(opts?: { obfuscatePassword?: boolean }): Promise<XoUser[]>
+  getAllUsers(opts?: { obfuscate?: boolean }): Promise<XoUser[]>
   getAllXenServers(): Promise<XoServer[]>
   getAuthenticationTokensForUser(userId: XoUser['id']): Promise<XoAuthenticationToken[]>
   /** Archive/host a live-mounted disk belongs to, as recorded by `mountBackupArchiveDisk` */
@@ -554,7 +554,7 @@ export type XoApp = EventEmitter & {
     /** object mode stream of keys */
     createKeyStream(opts?: XoStoreRangeOptions): Readable
   }>
-  getUser: (id: XoUser['id'], opts?: { obfuscatePassword?: boolean }) => Promise<XoUser>
+  getUser: (id: XoUser['id'], opts?: { obfuscate?: boolean }) => Promise<XoUser>
   getUserIdentityFields(): string[]
   getEsxiInventory(params: EsxiConnectionParams): Promise<VmwareInventory>
   getXapi(maybeId: XapiXoRecord['id'] | XapiXoRecord): Xapi
@@ -729,7 +729,7 @@ export type XoApp = EventEmitter & {
       name?: string
       password?: string
       permission?: string
-      preferences?: Record<string, string>
+      preferences?: Record<string, unknown>
       username?: string
     }
   ): Promise<void>
@@ -775,4 +775,5 @@ export type XoApp = EventEmitter & {
     licenseId: string
     data?: Record<string, string>
   }): Promise<License>
+  verifyUserOtp(userId: XoUser['id'], otp: string): Promise<boolean>
 }
