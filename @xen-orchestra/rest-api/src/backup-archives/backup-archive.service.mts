@@ -116,7 +116,7 @@ export class BackupArchiveService {
     if (match !== null) {
       const brId = match[1] as XoBackupRepository['id']
       const { xo } = await this.#restApi.xoApp.listMetadataBackups([brId])
-      return this.#findArchive<XoConfigBackupArchive>(xo[brId], id)
+      return this.#findArchive(xo[brId], id as XoConfigBackupArchive['id'])
     }
 
     match = id.match(POOL_BACKUP_ARCHIVE_ID_REGEX)
@@ -124,7 +124,7 @@ export class BackupArchiveService {
       const brId = match[1] as XoBackupRepository['id']
       const poolId = match[3] as XoPool['id']
       const { pool } = await this.#restApi.xoApp.listMetadataBackups([brId])
-      return this.#findArchive<XoPoolBackupArchive>(pool[brId]?.[poolId], id)
+      return this.#findArchive(pool[brId]?.[poolId], id as XoPoolBackupArchive['id'])
     }
 
     throw noSuchObject(id, 'backup-archive')
@@ -145,8 +145,11 @@ export class BackupArchiveService {
     return this.#findArchive(backupArchives, id)
   }
 
-  #findArchive<T extends AnyXoBackupArchive>(archives: T[] | undefined, id: string): T {
-    const archive = archives?.find(archive => archive.id === id)
+  #findArchive<Id extends AnyXoBackupArchive['id']>(
+    archives: AnyXoBackupArchive[] | undefined,
+    id: Id
+  ): Extract<AnyXoBackupArchive, { id: Id }> {
+    const archive = archives?.find((archive): archive is Extract<AnyXoBackupArchive, { id: Id }> => archive.id === id)
     if (archive === undefined) {
       throw noSuchObject(id, 'backup-archive')
     }
