@@ -1,30 +1,42 @@
-import { xoProxyArg, xoProxyUpgradeOptionsArg } from '@/modules/proxy/jobs/xo-proxy-args.ts'
+import { xoProxiesArg, xoProxyUpgradeOptionsArg } from '@/modules/proxy/jobs/xo-proxy-args.ts'
+import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import { ApiError } from '@/shared/error/api.error.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { HttpCodes } from '@core/types/http-codes.type.ts'
 import { useI18n } from 'vue-i18n'
 
-export const useXoProxyUpgradeJob = defineJob('proxy.upgrade', [xoProxyArg, xoProxyUpgradeOptionsArg], () => {
+export const useXoProxyUpgradeJob = defineJob('proxy.upgrade', [xoProxiesArg, xoProxyUpgradeOptionsArg], () => {
   const { t } = useI18n()
 
   return {
-    // `sync=true`: the refusal because of running backup jobs (409) is returned by the request, not by a task
-    async run(proxy, options) {
-      try {
-        await fetchPost(`proxies/${proxy.id}/actions/upgrade?sync=true`, options)
+    async run(proxies: FrontXoProxy[], options) {
+      const results = await Promise.allSettled(
+        proxies.map(async proxy => {
+          try {
+            await fetchPost(`proxies/${proxy.id}/actions/upgrade?sync=true`, options)
 
-        return { hasRunningBackupJobs: false }
-      } catch (error) {
-        if (error instanceof ApiError && error.status === HttpCodes.Conflict) {
-          return { hasRunningBackupJobs: true }
+            return { hasRunningBackupJobs: false }
+          } catch (error) {
+            if (error instanceof ApiError && error.status === HttpCodes.Conflict) {
+              return { hasRunningBackupJobs: true }
+            }
+
+            throw error
+          }
+        })
+      )
+
+      results.forEach((result, index) => {
+        if (result.status === 'rejected') {
+          console.error(`Failed to upgrade proxy ${proxies[index].id}:`, result.reason)
         }
+      })
 
-        throw error
-      }
+      return results
     },
-    validate(isRunning, proxy, options) {
-      if (proxy === undefined) {
+    validate(isRunning, proxies: FrontXoProxy[], options) {
+      if (proxies.length === 0) {
         throw new JobError(t('job:proxy:missing-proxy'))
       }
 
@@ -32,8 +44,16 @@ export const useXoProxyUpgradeJob = defineJob('proxy.upgrade', [xoProxyArg, xoPr
         throw new JobRunningError(t('job:proxy-upgrade:in-progress'))
       }
 
-      if (options?.force && proxy.vmUuid === undefined) {
-        throw new JobError(t('job:proxy-upgrade:force-needs-vm'))
+      if (options?.force) {
+        const proxiesWithoutVm = proxies.filter(proxy => proxy.vmUuid === undefined)
+
+        if (proxiesWithoutVm.length > 0) {
+          throw new JobError(
+            proxies.length === 1
+              ? t('job:proxy-upgrade:force-needs-vm')
+              : t('job:proxy-upgrade:n-proxies-without-vm', { n: proxiesWithoutVm.length })
+          )
+        }
       }
     },
   }

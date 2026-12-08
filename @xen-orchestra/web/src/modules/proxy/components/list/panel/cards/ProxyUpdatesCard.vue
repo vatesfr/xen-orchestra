@@ -7,7 +7,7 @@
       </p>
       <template v-else>
         <UiTag :accent="updates.accent" :icon="tagIcon" variant="secondary">{{ updates.label }}</UiTag>
-        <template v-if="updatesState === 'upgrade-available'">
+        <template v-if="isUpgradeAvailable">
           <p v-if="proxy.version !== undefined" class="typo-body-regular-small">
             {{ t('proxy-runs-version', { version: proxy.version }) }}
           </p>
@@ -27,7 +27,7 @@
         </template>
         <template v-else-if="updatesState === 'not-registered'">
           <p class="typo-body-regular-small">{{ t('proxy-not-registered-info') }}</p>
-          <UiLink size="small" :href="registerHref">{{ t('register-in-xo-5') }}</UiLink>
+          <UiLink size="small" :href="xo5ProxiesHref">{{ t('register-in-xo-5') }}</UiLink>
         </template>
         <p v-else-if="updatesState === 'unknown' && updatesMessage" class="typo-body-regular-small">
           {{ updatesMessage }}
@@ -38,10 +38,10 @@
 </template>
 
 <script lang="ts" setup>
-import { useXoProxyActions } from '@/modules/proxy/composables/use-xo-proxy-actions.composable.ts'
 import { useXoProxyStatus } from '@/modules/proxy/composables/use-xo-proxy-status.composable.ts'
+import { useXoProxyUpgrade } from '@/modules/proxy/composables/use-xo-proxy-upgrade.composable.ts'
+import { useXo5ProxiesRoute } from '@/modules/proxy/composables/xo-proxy-route-xo5.composable.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
-import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiPanelCard from '@core/components/ui/panel-card/UiPanelCard.vue'
@@ -57,16 +57,13 @@ const { proxy } = defineProps<{
 
 const { t } = useI18n()
 
-const { updates, updatesState, updatesMessage } = useXoProxyStatus(() => proxy)
+const { updates, updatesState, isUpgradeAvailable, updatesMessage } = useXoProxyStatus(() => proxy)
 
-const { upgradeAction } = useXoProxyActions(() => proxy)
+const { upgradeAction } = useXoProxyUpgrade(() => [proxy])
 
-const { buildXo5Route } = useXoRoutes()
+const { xo5ProxiesHref } = useXo5ProxiesRoute()
 
-// registering a proxy isn't available in XO 6 yet
-const registerHref = computed(() => buildXo5Route('/proxies'))
-
-const tagIcon = computed(() => (updatesState.value === 'upgrade-available' ? upgradeAction.value.icon : undefined))
+const tagIcon = computed(() => (isUpgradeAvailable.value ? upgradeAction.value.icon : undefined))
 </script>
 
 <style lang="postcss" scoped>
