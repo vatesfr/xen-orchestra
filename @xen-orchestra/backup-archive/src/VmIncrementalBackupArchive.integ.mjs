@@ -1800,7 +1800,7 @@ for (const { name, opts } of MERGE_FORMATS) {
       assert.equal(metadata.size, expected.size)
     })
 
-    test('does not update a backup whose other disk has its merge left, the next clean does', async () => {
+    test('updates the disk whose merge has completed, the next clean updates the one whose merge is left', async () => {
       const chains = [
         await createMergeChain(rootPath, relativePath, opts),
         await createMergeChain(rootPath, relativePath2, opts),
@@ -1818,10 +1818,12 @@ for (const { name, opts } of MERGE_FORMATS) {
         }
       }
       assert.equal(left.length, 1, 'the merge running completes, the other one does not start')
-      // updated now, it would mark the disk still to merge as not differencing
-      const metadata = await readMetadata(`${rootPath}/metadata.json`)
-      assert.equal(metadata.size, 12000)
-      assert.deepEqual(metadata.isVhdDifferencing, { vdi0: true, vdi1: true })
+      const leftVdi = `vdi${chains.indexOf(left[0])}`
+      const mergedVdi = leftVdi === 'vdi0' ? 'vdi1' : 'vdi0'
+      assert.deepEqual((await readMetadata(`${rootPath}/metadata.json`)).isVhdDifferencing, {
+        [mergedVdi]: false,
+        [leftVdi]: true,
+      })
 
       await resumeMerge()
       assert.equal(await exists(left[0].ancestorPath), false)

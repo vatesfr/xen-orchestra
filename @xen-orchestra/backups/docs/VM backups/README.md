@@ -306,7 +306,8 @@ It stops, between two operations (an operation started completes):
   directories already running. A
   completed merge has removed its state, so only this clean can update the metadata of its backup: once a merge has
   completed, the other merges are still stopped, but the clean goes on to the update of the metadata instead of
-  rejecting. A backup with a disk whose merge is left keeps its metadata until the clean that completes that merge.
+  rejecting. Each disk of a backup is updated by the clean that completes its merge: a disk whose merge is left stays
+  differencing until then.
   Once `clean-vm` updates the metadata of the backups (removal of incomplete backups, size of the merged ones), it runs
   to its end, so that the cache and the journal record these changes;
 - the merge worker is not queued.

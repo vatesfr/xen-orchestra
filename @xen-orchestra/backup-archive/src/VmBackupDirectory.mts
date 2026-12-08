@@ -148,18 +148,10 @@ export class VmBackupDirectory implements VmBackupInterface {
 
     // Merge/delete orphan disks in VDI directories covered by archives; collect merged sizes per disk path
     const allMergedDisks = new Map<string, MergedDisk>()
-    // once the clean is stopped: the merges left by the lineages
-    const mergesLeft = new Set<string>()
     await asyncEach(
       Array.from(this.#uniqueLineages!.entries()),
       async ([_vdiDir, lineage]) => {
-        const {
-          mergedDisks,
-          mergesLeft: lineageMergesLeft,
-          removedFiles,
-          merge: hasPendingMerge,
-        } = await lineage.clean({ remove, merge })
-        lineageMergesLeft?.forEach(path => mergesLeft.add(path))
+        const { mergedDisks, removedFiles, merge: hasPendingMerge } = await lineage.clean({ remove, merge })
         if (removedFiles.length > 0) {
           cacheNeedsRegen = true
         }
@@ -190,7 +182,6 @@ export class VmBackupDirectory implements VmBackupInterface {
     if (signal?.aborted && allMergedDisks.size === 0) {
       throw signal.reason
     }
-    const hasMergeLeft = (diskPath: string) => mergesLeft.has(diskPath)
 
     // Let each archive clean its own files (e.g. remove metadata for incomplete backups)
     // and update metadata with merged sizes if applicable
@@ -203,7 +194,6 @@ export class VmBackupDirectory implements VmBackupInterface {
         const { removedFiles, changedFiles: archiveChangedFiles } = await archive.clean({
           remove,
           mergedDisks: allMergedDisks,
-          hasMergeLeft,
         })
         if (removedFiles.length > 0) {
           cacheNeedsRegen = true

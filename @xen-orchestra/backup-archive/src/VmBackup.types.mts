@@ -50,8 +50,6 @@ export interface ArchiveCleanOptions {
   remove?: boolean
   merge?: boolean
   mergedDisks?: Map<string, MergedDisk>
-  // whether a disk may still have a merge to do, after a stopped clean
-  hasMergeLeft?: (diskPath: string) => boolean
 }
 
 export interface CheckResult {
