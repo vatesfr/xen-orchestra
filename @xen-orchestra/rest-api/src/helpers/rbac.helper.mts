@@ -38,6 +38,8 @@ const NON_XAPI_LISTENER_TYPE_BY_RBAC_RESOURCE = {
   'backup-log': 'backup-log',
   'backup-repository': 'backup-repository',
   group: 'group',
+  'kubernetes-cluster': 'kubernetes-cluster',
+  'kubernetes-node': 'kubernetes-node',
   plugin: 'plugin',
   proxy: 'proxy',
   schedule: 'schedule',
