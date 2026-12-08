@@ -58,7 +58,9 @@ export function useXoBackupJobSettings(rawBackupJob: MaybeRefOrGetter<FrontAnyXo
 
   const isVmBackupJob = computed(() => backupJob.value.type === 'backup')
 
-  const hasTransferSettings = computed(() => backupJob.value.type === 'backup' || backupJob.value.type === 'mirrorBackup')
+  const hasTransferSettings = computed(
+    () => backupJob.value.type === 'backup' || backupJob.value.type === 'mirrorBackup'
+  )
 
   const canSetCompression = computed(() => backupJob.value.type === 'backup' && backupJob.value.mode === 'full')
 

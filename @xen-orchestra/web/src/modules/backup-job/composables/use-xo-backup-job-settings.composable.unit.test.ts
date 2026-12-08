@@ -110,7 +110,9 @@ describe('useXoBackupJobSettings', () => {
   })
 
   it('can only set the offline backup of a VM backup job without snapshot retention', () => {
-    const withSnapshots = createVmBackupJob({ settings: { '': {}, ['schedule-1' as XoSchedule['id']]: { snapshotRetention: 1 } } })
+    const withSnapshots = createVmBackupJob({
+      settings: { '': {}, ['schedule-1' as XoSchedule['id']]: { snapshotRetention: 1 } },
+    })
 
     expect(mountSettings(createVmBackupJob()).canSetOfflineBackup).toBe(true)
     expect(mountSettings(withSnapshots).canSetOfflineBackup).toBe(false)

@@ -26,19 +26,18 @@ import type { BackupLogVmFilterableData } from '@/modules/backup-log/types/xo-ba
 import { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
 import { type FrontXoVdi, useXoVdiCollection } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
 import { type FrontXoVm, useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { getVmIcon } from '@/modules/vm/utils/xo-vm.util.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
-import { objectIcon } from '@core/icons'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
 import { useBackupLogVmColumns } from '@core/tables/column-sets/backup-log-vm-columns.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { formatSizeRaw } from '@core/utils/size.util.ts'
-import { toLower } from 'lodash-es'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -58,11 +57,7 @@ const { getVbdsByIds } = useXoVbdCollection()
 
 const { getVdiById } = useXoVdiCollection()
 
-function getVmVirtualSize(vm: FrontXoVm | undefined) {
-  if (vm === undefined) {
-    return undefined
-  }
-
+function getVmVirtualSize(vm: FrontXoVm) {
   return getVbdsByIds(vm.$VBDs)
     .filter(vbd => !vbd.is_cd_drive)
     .reduce((totalSize, vbd) => totalSize + (getVdiById(vbd.VDI as FrontXoVdi['id'])?.size ?? 0), 0)
@@ -103,13 +98,11 @@ const { HeadCells, BodyCells } = useBackupLogVmColumns({
 
     return {
       vm: r =>
-        xoVm.value !== undefined
-          ? r({
-              label: vm.name,
-              to: { name: '/vm/[id]/dashboard', params: { id: vm.id } },
-              icon: objectIcon('vm', toLower(xoVm.value.power_state)),
-            })
-          : r({ label: vm.name }),
+        r({
+          label: vm.name,
+          to: { name: '/vm/[id]/dashboard', params: { id: vm.id } },
+          icon: getVmIcon(xoVm.value),
+        }),
       virtualSize: r => r(size.value?.value, size.value?.prefix),
     }
   },

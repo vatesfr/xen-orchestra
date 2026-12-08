@@ -1,10 +1,18 @@
 <template>
   <div class="backup-targets">
     <UiCard v-if="backupJob.type === 'backup'">
-      <BackupJobStorageRepositoryTargetsTable :srs="storageRepositoryTargets" :busy="!areSrsReady" :error="hasSrFetchError" />
+      <BackupJobStorageRepositoryTargetsTable
+        :srs="storageRepositoryTargets"
+        :busy="!areSrsReady"
+        :error="hasSrFetchError"
+      />
     </UiCard>
     <UiCard>
-      <BackupJobBackupRepositoryTargetsTable :brs="backupRepositoryTargets" :busy="!areBackupRepositoriesReady" :error="hasBackupRepositoryFetchError" />
+      <BackupJobBackupRepositoryTargetsTable
+        :brs="backupRepositoryTargets"
+        :busy="!areBackupRepositoriesReady"
+        :error="hasBackupRepositoryFetchError"
+      />
     </UiCard>
   </div>
 </template>

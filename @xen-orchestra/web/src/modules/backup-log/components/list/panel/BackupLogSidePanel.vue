@@ -27,8 +27,8 @@ import {
 import TaskErrorsCard from '@/modules/task/components/list/panel/cards/TaskErrorsCard.vue'
 import TaskInfosCard from '@/modules/task/components/list/panel/cards/TaskInfosCard.vue'
 import TaskWarningsCard from '@/modules/task/components/list/panel/cards/TaskWarningsCard.vue'
+import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
 import VtsSidePanel from '@core/components/panel/VtsSidePanel.vue'
-import type { XoTask } from '@vates/types'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -57,7 +57,7 @@ const infos = computed(() => ({ infos: backupLog?.infos }))
 const runError = computed(() => (backupLog !== undefined ? getBackupLogError(backupLog) : undefined))
 
 const warnings = computed(() => {
-  const logWarnings = (backupLog?.warnings as XoTask['warnings']) ?? []
+  const logWarnings = (backupLog?.warnings as FrontXoTask['warnings']) ?? []
 
   if (backupLog?.status !== 'skipped' || runError.value?.message === undefined) {
     return { warnings: logWarnings }

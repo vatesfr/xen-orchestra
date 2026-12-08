@@ -187,7 +187,11 @@ describe('schedule', () => {
     const schedule = createSchedule({ id: 'schedule-1' as FrontXoSchedule['id'] })
     scheduleCollectionMock.schedules.value = [schedule]
 
-    expect(mountPanel(createBackupLog({ scheduleId: schedule.id })).findComponent(BackupJobSchedulesCard).props('schedules')).toEqual([schedule])
+    expect(
+      mountPanel(createBackupLog({ scheduleId: schedule.id }))
+        .findComponent(BackupJobSchedulesCard)
+        .props('schedules')
+    ).toEqual([schedule])
   })
 
   it('hides the schedule when it does not exist', () => {

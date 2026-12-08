@@ -46,7 +46,9 @@ describe('rows', () => {
   })
 
   it('hides the offline backup of a VM backup job keeping snapshots', () => {
-    const backupJob = createVmBackupJob({ settings: { '': {}, ['schedule-1' as XoSchedule['id']]: { snapshotRetention: 1 } } })
+    const backupJob = createVmBackupJob({
+      settings: { '': {}, ['schedule-1' as XoSchedule['id']]: { snapshotRetention: 1 } },
+    })
 
     expect(findRowLabels(mountCard(backupJob))).not.toContain(t('offline-backup'))
   })

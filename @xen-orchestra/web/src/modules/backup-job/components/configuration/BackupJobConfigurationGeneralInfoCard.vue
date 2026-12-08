@@ -16,7 +16,7 @@
         <VtsTabularKeyValueList>
           <VtsTabularKeyValueRow :label="t('type')">
             <template #value>
-              <div class="values">
+              <div v-if="typeLabels.length > 0" class="values">
                 <span v-for="typeLabel in typeLabels" :key="typeLabel">{{ typeLabel }}</span>
               </div>
             </template>

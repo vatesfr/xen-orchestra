@@ -32,7 +32,7 @@
           </VtsTabularKeyValueRow>
           <VtsTabularKeyValueRow :label="t('report-recipients')">
             <template #value>
-              <div class="values">
+              <div v-if="reportRecipients.length > 0" class="values">
                 <span v-for="reportRecipient in reportRecipients" :key="reportRecipient">{{ reportRecipient }}</span>
               </div>
             </template>

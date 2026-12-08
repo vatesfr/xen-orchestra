@@ -25,7 +25,9 @@ export function useSnapshotTrigger() {
     const backupJob = getBackupJobById(schedule?.jobId)
 
     const to =
-      backupJob !== undefined ? { name: '/admin/backup-job/[id]/logs' as const, params: { id: backupJob.id } } : undefined
+      backupJob !== undefined
+        ? { name: '/admin/backup-job/[id]/logs' as const, params: { id: backupJob.id } }
+        : undefined
 
     return {
       label: schedule?.name || t('unnamed'),

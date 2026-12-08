@@ -69,10 +69,7 @@ const schema = useQueryBuilderSchema<FrontXoSchedule>({
   name: useStringSchema(t('schedule')),
 })
 
-const { pageRecords: paginatedSchedules, paginationBindings } = usePagination(
-  'backup-job-schedules',
-  filteredSchedules
-)
+const { pageRecords: paginatedSchedules, paginationBindings } = usePagination('backup-job-schedules', filteredSchedules)
 
 const state = useTableState({
   busy: () => !areSchedulesReady.value,
