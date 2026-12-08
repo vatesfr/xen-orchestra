@@ -10,7 +10,6 @@ import { findLabelledValues, findTags } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
-import { currentUserMock, mockXoCurrentUser } from '@/test/mock-xo-current-user.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { userResourceMock, mockXoUser } from '@/test/mock-xo-user.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
@@ -28,8 +27,6 @@ mockXoCollections('host', 'pool', 'sr')
 
 mockXoUser()
 
-mockXoCurrentUser()
-
 mockXoRoutes()
 
 beforeEach(() => {
@@ -37,7 +34,6 @@ beforeEach(() => {
   vmDeviceCollectionsMock.reset()
   xoCollectionsMock.reset()
   userResourceMock.reset()
-  currentUserMock.reset()
 })
 
 function mountQuickInfo(vm: FrontXoVm = createVm()) {
