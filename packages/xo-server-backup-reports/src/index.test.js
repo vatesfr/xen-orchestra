@@ -130,6 +130,20 @@ describe('report of a VM backup', () => {
     assert.match(emails[0].text, /abort requested by deleted-user-id/)
   })
 
+  it('shows the abort and the skip of the cleanup without a user when none requested them', async () => {
+    const { emails, plugin } = createReporter()
+    const log = abortedRunLog()
+    log.infos[1] = { message: 'abort requested', data: { type: 'abortRequested' } }
+    log.infos.push({ message: 'cleanup skip requested', data: { type: 'cleanupSkipRequested' } })
+
+    await plugin._vmHandler(log, { name: 'job', settings: { '': {} } })
+
+    const { text } = emails[0]
+    assert.match(text, /abort requested(?! by)/)
+    assert.match(text, /cleanup skip requested, the next run cleans what is left/)
+    assert.doesNotMatch(text, /undefined/)
+  })
+
   it('shows who requested the skip of the cleanup, in all the templates', async () => {
     const { emails, plugin, slackMessages } = createReporter()
     const log = abortedRunLog()
