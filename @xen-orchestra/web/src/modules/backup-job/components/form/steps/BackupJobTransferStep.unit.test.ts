@@ -110,11 +110,14 @@ it('offers the snapshot mode, its synchronisation and its retention', () => {
 it('disables the snapshot settings of an offline backup', () => {
   const wrapper = mountTransferStep({ offlineBackup: true })
 
-  const disabledRadioLabels = findAllGenericComponents(wrapper, 'BackupJobFormRadio')
-    .filter(radio => radio.props('disabled'))
-    .map(radio => radio.props('label'))
+  const disabledRadios = findAllGenericComponents(wrapper, 'BackupJobFormRadio').filter(radio => radio.props('disabled'))
+  const retention = wrapper.findComponent(BackupJobFormSnapshotRetention)
 
-  expect(wrapper.text()).toContain(t('snapshot-settings-disabled-offline-backup'))
-  expect(disabledRadioLabels).toEqual([t('snapshot-mode'), t('snapshot-synchronisation')])
-  expect(wrapper.findComponent(BackupJobFormSnapshotRetention).props('disabled')).toBe(true)
+  expect(disabledRadios.map(radio => radio.props('label'))).toEqual([t('snapshot-mode'), t('snapshot-synchronisation')])
+  expect(disabledRadios.map(radio => radio.props('disabledReason'))).toEqual([
+    t('unavailable-with-offline-backup'),
+    t('unavailable-with-offline-backup'),
+  ])
+  expect(retention.props('disabled')).toBe(true)
+  expect(retention.props('disabledReason')).toBe(t('unavailable-with-offline-backup'))
 })

@@ -1,12 +1,16 @@
-import type { VM_COMPRESSION_TYPE } from '@/libs/xen-api/xen-api.enums.ts'
+import { type VM_COMPRESSION_TYPE, VM_OPERATION, VM_POWER_STATE } from '@/libs/xen-api/xen-api.enums.ts'
 import type XenApi from '@/libs/xen-api/xen-api.ts'
-import type { XenApiHost, XenApiSr, XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
+import type { XenApiHost, XenApiSr, XenApiVbd, XenApiVdi, XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
 import type { MaybeArray } from '@core/types/utility.type.ts'
 import { toArray } from '@core/utils/to-array.utils.ts'
-import type { OPAQUE_REF_NULL } from '@vates/types/common'
+import { OPAQUE_REF, type OPAQUE_REF_NULL, VBD_TYPE } from '@vates/types/common'
 
 export function createVmOperations(xenApi: XenApi) {
-  type VmRefs = MaybeArray<XenApiVm['$ref']>
+  type VmRef = XenApiVm['$ref']
+
+  type VmRefs = MaybeArray<VmRef>
+
+  type VdiRef = XenApiVdi['$ref']
 
   type HostRef = XenApiHost['$ref']
 
@@ -24,6 +28,71 @@ export function createVmOperations(xenApi: XenApi) {
       })
     )
 
+  async function getDiskRefs(vbdRefs: XenApiVbd['$ref'][]) {
+    const vbds = await Promise.all(
+      vbdRefs.map(vbdRef => xenApi.call<Pick<XenApiVbd, 'type' | 'VDI'>>('VBD.get_record', [vbdRef]))
+    )
+
+    const diskRefs = vbds.filter(vbd => vbd.type === VBD_TYPE.DISK && vbd.VDI !== OPAQUE_REF.EMPTY).map(vbd => vbd.VDI)
+
+    return [...new Set(diskRefs)]
+  }
+
+  async function isDiskAttachedToAnotherVm(vdiRef: VdiRef, vmRef: VmRef) {
+    const vbdRefs = await xenApi.getField<XenApiVbd['$ref'][]>('VDI', vdiRef, 'VBDs')
+
+    for (const vbdRef of vbdRefs) {
+      const otherVmRef = await xenApi.getField<VmRef>('VBD', vbdRef, 'VM')
+
+      if (otherVmRef !== vmRef && !(await xenApi.getField<boolean>('VM', otherVmRef, 'is_control_domain'))) {
+        return true
+      }
+    }
+
+    return false
+  }
+
+  /**
+   * Adapted from `VM_destroy` in `@xen-orchestra/xapi/vm.mjs`.
+   *
+   * @see https://github.com/vatesfr/xen-orchestra/blob/master/@xen-orchestra/xapi/vm.mjs
+   */
+  async function destroyVm(vmRef: VmRef, deleteDisks: boolean): Promise<void> {
+    const vm = await xenApi.call<Pick<XenApiVm, 'blocked_operations' | 'power_state' | 'snapshots' | 'VBDs'>>(
+      'VM.get_record',
+      [vmRef]
+    )
+
+    if (vm.blocked_operations[VM_OPERATION.DESTROY] !== undefined) {
+      throw new Error('VM deletion is blocked')
+    }
+
+    if (vm.power_state !== VM_POWER_STATE.HALTED) {
+      await xenApi.call('VM.hard_shutdown', [vmRef])
+    }
+
+    const diskRefs = deleteDisks ? await getDiskRefs(vm.VBDs) : []
+
+    await xenApi.call('VM.destroy', [vmRef])
+
+    await Promise.all([
+      ...vm.snapshots.map(snapshotRef =>
+        destroyVm(snapshotRef, deleteDisks).catch(error =>
+          console.warn('Failed to destroy snapshot', { error, snapshotRef, vmRef })
+        )
+      ),
+      ...diskRefs.map(async vdiRef => {
+        try {
+          if (!(await isDiskAttachedToAnotherVm(vdiRef, vmRef))) {
+            await xenApi.call('VDI.destroy', [vdiRef])
+          }
+        } catch (error) {
+          console.warn('Failed to destroy VDI', { error, vdiRef, vmRef })
+        }
+      }),
+    ])
+  }
+
   return {
     clone: (vmRefsToClone: VmRefsWithNameLabel) => {
       const vmRefs = Object.keys(vmRefsToClone) as XenApiVm['$ref'][]
@@ -39,7 +108,8 @@ export function createVmOperations(xenApi: XenApi) {
       )
     },
 
-    delete: (vmRefs: VmRefs) => Promise.all(toArray(vmRefs).map(vmRef => xenApi.call('VM.destroy', [vmRef]))),
+    delete: (vmRefs: VmRefs, { deleteDisks = false }: { deleteDisks?: boolean } = {}) =>
+      Promise.all(toArray(vmRefs).map(vmRef => destroyVm(vmRef, deleteDisks))),
 
     export: async (vmRefs: VmRefs, compression: VM_COMPRESSION_TYPE) => {
       const blockedUrls: URL[] = []

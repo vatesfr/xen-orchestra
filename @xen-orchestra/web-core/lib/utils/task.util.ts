@@ -36,6 +36,10 @@ export function filterTaskTree(tasks: Task[], predicate: (task: Task) => boolean
   })
 }
 
+export function flattenTaskTree(tasks: Task[]): Task[] {
+  return tasks.flatMap(task => [task, ...flattenTaskTree(task.subtasks ?? [])])
+}
+
 export function filterTasksByName(tasks: Task[], search: string): Task[] {
   const searchTerm = search.trim().toLocaleLowerCase()
 
