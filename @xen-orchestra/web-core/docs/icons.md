@@ -49,7 +49,8 @@ Brand icons follow the same pattern once added to the kit, e.g. `brands.faKubern
 Only Font Awesome **Free** styles may be committed: for each icon in `icons.json`, every style under `svg` (except `custom`)
 must be listed in its `free` array. For instance, `server` is Free in `solid` but Pro in `regular`.
 
-The generator refuses to run when a Pro style is found, and lists the offending `icon:style` pairs.
+The generator refuses to run when a Pro style is found and prints how many there are. Add `--list` (e.g.
+`yarn generate-kit-icons --list`) to list the offending `icon:style` pairs.
 
 ## Adding or updating icons
 
@@ -59,6 +60,12 @@ Only the designer adds icons (official or custom) to the kit.
 2. Replace `web-core/scripts/fa-kit/icons.json` with the `metadata/icons.json` of the new kit export.
 3. Run `yarn generate-kit-icons` in `@xen-orchestra/web-core`.
 4. Use the icon from the generated namespaces and commit `icons.json` with `kit.generated.ts`.
+
+`yarn list-kit-icons` lists the icons used in the working tree by style, then the ones missing from `icons.json` and the
+ones it contains that nothing uses. Pass git refs to list what all of them need (e.g.
+`yarn list-kit-icons master vmk-master`), including branches still importing the `@fortawesome/*` packages. Add
+`--kit path/to/icons.json` to check a new kit export before replacing `icons.json`. Aliases are resolved from the kit, so
+an icon missing from it is listed under the name used in the code, which may be an alias (e.g. `close` for `xmark`).
 
 `yarn check-kit-icons` validates the licenses and that `kit.generated.ts` is up to date with `icons.json`, without writing
 anything. It runs automatically in the pre-commit hook only when `icons.json` is committed, and blocks the commit if a Pro

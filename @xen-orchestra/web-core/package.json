@@ -66,6 +66,7 @@
   "scripts": {
     "check-kit-icons": "node scripts/generate-kit-icons.mjs --check",
     "generate-kit-icons": "node scripts/generate-kit-icons.mjs",
+    "list-kit-icons": "node scripts/list-kit-icons.mjs",
     "postversion": "npm publish --access public"
   }
 }

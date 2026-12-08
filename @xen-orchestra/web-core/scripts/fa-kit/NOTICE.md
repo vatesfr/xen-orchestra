@@ -1,7 +1,8 @@
 # Font Awesome kit icons
 
 `icons.json` is the `metadata/icons.json` file of a Font Awesome Kit export. It is the source used by
-`scripts/generate-kit-icons.mjs` to produce `lib/icons/kit.generated.ts`.
+`scripts/generate-kit-icons.mjs` to produce `lib/icons/kit.generated.ts`. See [docs/icons.md](../../docs/icons.md) to add
+or update icons.
 
 ## Font Awesome Free icons
 
