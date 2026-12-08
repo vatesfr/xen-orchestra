@@ -38,7 +38,9 @@ import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableSelection } from '@core/composables/table-selection.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
+import { useTableSort } from '@core/packages/table'
 import { useVmColumns } from '@core/tables/column-sets/vm-columns.ts'
+import { getNonEmptyTags } from '@core/utils/non-empty-tags.util.ts'
 import { sortTags } from '@core/utils/sort-tags.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -68,7 +70,20 @@ const state = useTableState({
 
 const displayVms = computed(() => filteredVms.value.map(vm => getDisplayData(vm)))
 
-const { pageRecords: paginatedVms, paginationBindings } = usePagination('vms', displayVms)
+const vmSort = useTableSort({
+  sortBy: {
+    vm: (vm: VmDisplayData) => vm.name_label,
+    ipAddresses: (vm: VmDisplayData) => vm.ipAddresses[0],
+    vcpus: (vm: VmDisplayData) => vm.CPUs.number,
+    ram: (vm: VmDisplayData) => vm.ramSize,
+    diskSpace: (vm: VmDisplayData) => vm.diskSpaceSize,
+    tags: (vm: VmDisplayData) => getNonEmptyTags(sortTags(vm.tags))[0],
+  },
+  defaultSort: { columnId: 'vm', direction: 'asc' },
+  queryParam: 'vms.sort',
+})
+
+const { pageRecords: paginatedVms, paginationBindings } = usePagination('vms', displayVms, { sort: vmSort })
 
 const {
   selectedItems: selectedVms,
@@ -110,6 +125,7 @@ const { HeadCells, BodyCells } = useVmColumns({
         }),
     }
   },
+  sort: vmSort,
 })
 </script>
 

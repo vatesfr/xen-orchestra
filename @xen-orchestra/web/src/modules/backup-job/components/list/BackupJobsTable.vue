@@ -38,7 +38,7 @@ import { useXoBackupJobLastRuns } from '@/modules/backup-job/composables/use-xo-
 import { useXoBackupJobModeLabel } from '@/modules/backup-job/composables/use-xo-backup-job-mode-label.composable.ts'
 import { useXoBackupJobTypeLabels } from '@/modules/backup-job/composables/use-xo-backup-job-type-labels.composable.ts'
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
-import { getBackupJobHealthCheckStatus } from '@/modules/backup-job/utils/xo-backup-job.util.ts'
+import { getBackupJobHealthCheckStatus, isBackupJobEnabled } from '@/modules/backup-job/utils/xo-backup-job.util.ts'
 import { useXoBackupLogCollection } from '@/modules/backup-log/remote-resources/use-xo-backup-log-collection.ts'
 import { useXoScheduleCollection } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
@@ -52,9 +52,11 @@ import { useTableSelection } from '@core/composables/table-selection.composable.
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { useBackupJobColumns } from '@core/tables/column-sets/backup-job-columns.ts'
 import { renderLoadingCell } from '@core/tables/helpers/render-loading-cell.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
+import { getStatusSortValue } from '@core/utils/status-sort-value.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -88,7 +90,41 @@ const schema = useQueryBuilderSchema<FrontAnyXoBackupJob>({
 
 const selectedBackupJobId = useRouteQuery('id')
 
-const { pageRecords: paginatedBackupJobs, paginationBindings } = usePagination('backup-jobs', filteredBackupJobs)
+const state = useTableState({
+  busy: () => busy,
+  error: () => error,
+  empty: () =>
+    backupJobs.length === 0
+      ? t('no-backup-job-available')
+      : filteredBackupJobs.value.length === 0
+        ? { type: 'no-result' }
+        : false,
+})
+
+const jobOverviewHref = computed(() => buildXo5Route('/backup/overview'))
+
+const { getBackupJobTypeLabels } = useXoBackupJobTypeLabels()
+
+const { getBackupJobModeLabel } = useXoBackupJobModeLabel()
+
+const getEnabled = (backupJob: FrontAnyXoBackupJob) =>
+  isBackupJobEnabled(schedulesByJobId.value.get(backupJob.id) ?? [])
+
+const backupJobSort = useTableSort({
+  sortBy: {
+    backupJob: (backupJob: FrontAnyXoBackupJob) => backupJob.name ?? t('untitled'),
+    type: (backupJob: FrontAnyXoBackupJob) => getBackupJobTypeLabels(backupJob)[0],
+    mode: (backupJob: FrontAnyXoBackupJob) => getBackupJobModeLabel(backupJob),
+    status: (backupJob: FrontAnyXoBackupJob) => getStatusSortValue(getEnabled(backupJob)),
+    healthCheck: (backupJob: FrontAnyXoBackupJob) => getStatusSortValue(getBackupJobHealthCheckStatus(backupJob)),
+  },
+  defaultSort: { columnId: 'backupJob', direction: 'asc' },
+  queryParam: 'backup-jobs.sort',
+})
+
+const { pageRecords: paginatedBackupJobs, paginationBindings } = usePagination('backup-jobs', filteredBackupJobs, {
+  sort: backupJobSort,
+})
 
 const {
   selectedItems: selectedBackupJobs,
@@ -103,31 +139,18 @@ const {
   getItemId: backupJob => backupJob.id,
 })
 
-const state = useTableState({
-  busy: () => busy,
-  error: () => error,
-  empty: () =>
-    backupJobs.length === 0
-      ? t('no-backup-job-available')
-      : filteredBackupJobs.value.length === 0
-        ? { type: 'no-result' }
-        : false,
-})
-
-const jobOverviewHref = computed(() => buildXo5Route('/backup/overview'))
-
 const { HeadCells, BodyCells } = useBackupJobColumns({
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),
   body: (backupJob: FrontAnyXoBackupJob) => {
-    const typeLabels = useXoBackupJobTypeLabels(() => backupJob)
-    const modeLabel = useXoBackupJobModeLabel(() => backupJob)
+    const typeLabels = computed(() => getBackupJobTypeLabels(backupJob))
+    const modeLabel = computed(() => getBackupJobModeLabel(backupJob))
     const lastRuns = useXoBackupJobLastRuns(() => backupJob)
     const healthCheckStatus = computed(() => getBackupJobHealthCheckStatus(backupJob))
     const hasMultipleSchedules = computed(() => (schedulesByJobId.value.get(backupJob.id)?.length ?? 0) > 1)
 
-    const { isEnabled, editAction, moreActions, deleteAction } = useXoBackupJobActions(() => backupJob)
+    const { editAction, moreActions, deleteAction } = useXoBackupJobActions(() => backupJob)
 
     return {
       checkbox: r =>
@@ -147,7 +170,7 @@ const { HeadCells, BodyCells } = useBackupJobColumns({
       type: r => r(typeLabels.value[0] ?? '', { extraCount: typeLabels.value.length - 1 }),
       mode: r => r(modeLabel.value),
       lastRuns: r => (areBackupLogsReady.value ? r(lastRuns.value) : renderLoadingCell()),
-      status: r => r(isEnabled.value),
+      status: r => r(getEnabled(backupJob)),
       healthCheck: r => r(healthCheckStatus.value ?? []),
       actions: r =>
         r({
@@ -156,6 +179,7 @@ const { HeadCells, BodyCells } = useBackupJobColumns({
         }),
     }
   },
+  sort: backupJobSort,
 })
 </script>
 
