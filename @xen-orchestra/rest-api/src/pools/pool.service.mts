@@ -160,9 +160,9 @@ export class PoolService {
   }
 
   async #getTopFiveVmsRamCpuUsage(poolId: XoPool['id']): Promise<DashboardAsyncCache['vmsTopFiveUsage']> {
-    const vmsUsageResult = await getFromAsyncCache<DashboardAsyncCache['vmsTopFiveUsage']>(
+    const vmsUsageResult = await getFromAsyncCache(
       this.#dashboardAsyncCache,
-      `vmsRamCpuUsage:${poolId}`,
+      `vmsTopFiveUsage:${poolId}`,
       async () => {
         const vms = this.#restApi.getObjectsByType<XoVm>('VM', {
           filter: vm =>
