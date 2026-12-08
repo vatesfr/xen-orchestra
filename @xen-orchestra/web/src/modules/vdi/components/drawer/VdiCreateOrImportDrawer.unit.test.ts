@@ -2,6 +2,7 @@ import VdiCreateOrImportDrawer from '@/modules/vdi/components/drawer/VdiCreateOr
 import NewVdiAllocatedSpaceInput from '@/modules/vdi/components/form/new/NewVdiAllocatedSpaceInput.vue'
 import NewVdiOptions from '@/modules/vdi/components/form/new/NewVdiOptions.vue'
 import { IMPORT_VDI_ACCEPTED_FILE_TYPES } from '@/modules/vdi/utils/import-vdi-file.util.ts'
+import { createQcow2File } from '@/test/create-qcow2-file.ts'
 import { createVhdFile, VHD_DISK_TYPE } from '@/test/create-vhd-file.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
 import { getInputWrapper } from '@/test/find-input-labels.ts'
@@ -168,7 +169,7 @@ describe('File source', () => {
     expect(getInputWrapper(wrapper, t('file')).text()).toContain(t('import-may-take-a-while'))
   })
 
-  it('asks for a RAW or VHD file', async () => {
+  it('asks for a RAW, VHD or QCOW2 file', async () => {
     const wrapper = await mountDrawer()
 
     await chooseSources(wrapper, [t('file')])
@@ -212,15 +213,18 @@ describe('File source', () => {
     )
   })
 
-  it('tells under the uploader that a fixed VHD is rejected', async () => {
+  it.each([
+    ['a fixed VHD', createVhdFile(VHD_DISK_TYPE.FIXED), 'only-dynamic-or-differencing-vhd-accepted'],
+    ['a QCOW2 without its magic number', createQcow2File({ withMagic: false }), 'only-valid-qcow2-accepted'],
+  ] as const)('tells under the uploader that %s is rejected', async (_, rejectedFile, messageKey) => {
     const wrapper = await mountDrawer()
     await chooseSources(wrapper, [t('file')])
 
-    await pickFile(wrapper, createVhdFile(VHD_DISK_TYPE.FIXED))
+    await pickFile(wrapper, rejectedFile)
 
     expect(getFileInput(wrapper).props()).toMatchObject({
       file: undefined,
-      error: toDangerMessage(t('only-dynamic-or-differencing-vhd-accepted')),
+      error: toDangerMessage(t(messageKey)),
     })
   })
 })

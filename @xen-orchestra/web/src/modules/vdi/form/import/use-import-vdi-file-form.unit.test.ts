@@ -1,5 +1,6 @@
 import { useImportVdiFileForm } from '@/modules/vdi/form/import/use-import-vdi-file-form.ts'
 import { IMPORT_VDI_ACCEPTED_FILE_TYPES } from '@/modules/vdi/utils/import-vdi-file.util.ts'
+import { createQcow2File } from '@/test/create-qcow2-file.ts'
 import { createVhdFile, VHD_DISK_TYPE } from '@/test/create-vhd-file.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import {
@@ -11,6 +12,9 @@ import {
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { ref } from 'vue'
 
+const REJECTED_VHD_FILE = createVhdFile(VHD_DISK_TYPE.FIXED)
+const REJECTED_QCOW2_FILE = createQcow2File({ withMagic: false })
+
 function mountFileForm(name = '') {
   const nameLabel = ref(name)
 
@@ -18,12 +22,12 @@ function mountFileForm(name = '') {
 }
 
 describe('fileBindings', () => {
-  it('asks for a RAW or VHD file, none picked yet, and tells the import may take a while', () => {
+  it('asks for a RAW, VHD or QCOW2 file, none picked yet, and tells the import may take a while', () => {
     const { form } = mountFileForm()
 
     expect(form.fileBindings).toMatchObject({
       label: form.t('file'),
-      accept: IMPORT_VDI_ACCEPTED_FILE_TYPES,
+      accept: ['.raw', '.vhd', '.qcow2'],
       required: true,
       file: undefined,
       error: undefined,
@@ -51,23 +55,29 @@ describe('fileBindings', () => {
     expect(form.fileBindings.error).toBeUndefined()
   })
 
-  it('rejects a fixed VHD, and keeps the picked file and the VDI name', async () => {
+  it.each([
+    ['a fixed VHD', REJECTED_VHD_FILE, 'only-dynamic-or-differencing-vhd-accepted'],
+    ['a QCOW2 without its magic number', REJECTED_QCOW2_FILE, 'only-valid-qcow2-accepted'],
+  ] as const)('rejects %s, and keeps the picked file and the VDI name', async (_, rejectedFile, messageKey) => {
     const { form, nameLabel } = mountFileForm()
     await form.fileBindings.onSelect(VDI_FORM_FILE)
     nameLabel.value = ''
 
-    await form.fileBindings.onSelect(createVhdFile(VHD_DISK_TYPE.FIXED))
+    await form.fileBindings.onSelect(rejectedFile)
 
-    expect(form.fileBindings.error).toEqual(toDangerMessage(form.t('only-dynamic-or-differencing-vhd-accepted')))
+    expect(form.fileBindings.error).toEqual(toDangerMessage(form.t(messageKey)))
     expect(form.fileBindings.file).toBe(VDI_FORM_FILE)
     expect(nameLabel.value).toBe('')
   })
 
-  it('stops reporting the rejected VHD once a dynamic VHD is picked', async () => {
+  it.each([
+    ['VHD once a dynamic VHD', REJECTED_VHD_FILE, createVhdFile()],
+    ['QCOW2 once a valid QCOW2', REJECTED_QCOW2_FILE, createQcow2File()],
+  ])('stops reporting the rejected %s is picked', async (_, rejectedFile, importableFile) => {
     const { form } = mountFileForm()
-    await form.fileBindings.onSelect(createVhdFile(VHD_DISK_TYPE.FIXED))
+    await form.fileBindings.onSelect(rejectedFile)
 
-    await form.fileBindings.onSelect(createVhdFile())
+    await form.fileBindings.onSelect(importableFile)
 
     expect(form.fileBindings.error).toBeUndefined()
   })
@@ -131,11 +141,13 @@ describe('buildPayload', () => {
     expect(form.buildPayload(VDI_SHARED_PAYLOAD)).toEqual(IMPORT_VDI_PAYLOAD)
   })
 
-  it('imports the picked dynamic VHD file as a VHD', async () => {
+  it.each([
+    ['dynamic VHD file as a VHD', createVhdFile(), 'vhd'],
+    ['valid QCOW2 file as a QCOW2', createQcow2File(), 'qcow2'],
+  ])('imports the picked %s', async (_, file, format) => {
     const { form } = mountFileForm()
-    const vhdFile = createVhdFile()
-    await form.fileBindings.onSelect(vhdFile)
+    await form.fileBindings.onSelect(file)
 
-    expect(form.buildPayload(VDI_SHARED_PAYLOAD)).toEqual({ ...VDI_SHARED_PAYLOAD, file: vhdFile, format: 'vhd' })
+    expect(form.buildPayload(VDI_SHARED_PAYLOAD)).toEqual({ ...VDI_SHARED_PAYLOAD, file, format })
   })
 })
