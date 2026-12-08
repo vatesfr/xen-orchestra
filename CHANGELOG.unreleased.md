@@ -58,6 +58,7 @@
 - [MCP] Expose `PATCH /vms/{id}`, `POST /pools/{id}/actions/add_host` and `POST`/`PATCH /backup-repositories` as action tools, they were missing their MCP exposure policy (PR [#10954](https://github.com/vatesfr/xen-orchestra/pull/10954))
 - [VM/New] Creating a VM with a VTPM from a template that already has one no longer fails with `VTPM_MAX_AMOUNT_REACHED`: the VTPM copied from the template is replaced by a new one (PR [#10981](https://github.com/vatesfr/xen-orchestra/pull/10981))
 - [Pool/Dashboard] Fix the top 5 VMs by RAM and CPU usage sometimes showing the VMs of another pool, when that pool's dashboard had been opened shortly before (PR [#11012](https://github.com/vatesfr/xen-orchestra/pull/11012))
+- [V2V] Resuming an import whose disks were moved to another SR (which drops their import marks) now fails before anything is transferred, naming the disks to detach or delete, instead of failing with `DEVICE_ALREADY_EXISTS` and leaving an orphan VDI; the VDI created by a failed import is removed (PR [#11020](https://github.com/vatesfr/xen-orchestra/pull/11020))
 
 ### Packages to release
 

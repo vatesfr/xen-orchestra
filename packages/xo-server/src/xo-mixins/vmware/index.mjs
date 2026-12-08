@@ -12,6 +12,7 @@ import OTHER_CONFIG_TEMPLATE from '../../xapi/other-config-template.mjs'
 import { importDisksFromDatastore, importStream } from './importDisksfromDatastore.mjs'
 import { buildDiskChainByNode } from './buildChainByNode.mjs'
 import { assertKnownDevices, resolveDestinations } from './_deviceMapping.mjs'
+import { findUnresumableDisks } from './_diskIdentity.mjs'
 import { getSourceId } from './_sourceId.mjs'
 import { findDockingIso, dockImportedVm } from './_docking.mjs'
 import { FIRST_BOOT_LEFT_TO_XO, isFirstBootLeftToXo } from './_dockingInputs.mjs'
@@ -174,6 +175,32 @@ export default class MigrateVm {
     return vm
   }
 
+  // a VM resumed from a previous import whose disks were moved to another SR: the migration drops
+  // the marks of the VDIs, the user has to detach or delete them, or put the marks back
+  async #assertDisksCanBeResumed(vm, chainsByNodes, vmId) {
+    const xapi = vm.$xapi
+    const [vbds, vdis] = await Promise.all([
+      xapi.getRecords('VBD', vm.VBDs),
+      vm.$getDisks().then(vdiRefs => xapi.getRecords('VDI', vdiRefs)),
+    ])
+    const unresumable = findUnresumableDisks(vbds, vdis, chainsByNodes)
+    if (unresumable.length === 0) {
+      return
+    }
+    const disks = unresumable.map(({ node, userdevice, vdiRef }) => {
+      const vdi = vdis.find(vdi => vdi.$ref === vdiRef)
+      return { node, userdevice, vdiUuid: vdi?.uuid }
+    })
+    const details = disks.map(({ node, userdevice, vdiUuid }) => `${node} (position ${userdevice}, VDI ${vdiUuid})`)
+    /** @type {Error & { code?: string }} */
+    const error = new Error(
+      `the previous import of VM ${vm.uuid} cannot be resumed, the position of these disks is held by a VDI XO did not import, e.g. one moved to another SR: ${details.join(', ')}. Detach or delete these VDIs from the VM to import the disks in full, or put back their esxi_diskPath mark, then run the import again`
+    )
+    error.code = 'UNRESUMABLE_DISKS'
+    Object.assign(error, { vmId, vmUuid: vm.uuid, disks })
+    throw error
+  }
+
   async #importDisks($defer, { esxi, metadata, sourceId, sr, srsByNode, stopSource, vm, vmId }) {
     const { disks, powerState, snapshots } = metadata
 
@@ -185,6 +212,9 @@ export default class MigrateVm {
     const chainsByNodes = await Task.run({ properties: { name: 'build disks and snapshots chains' } }, async () => {
       return buildDiskChainByNode(disks, snapshots)
     })
+    // before anything is transferred or the source VM is stopped: the disks transfer in parallel,
+    // one failing on its VBD would interrupt the delta of the others, which is then lost
+    await this.#assertDisksCanBeResumed(vm, chainsByNodes, vmId)
 
     const coldChainsByNodes = {}
     const runningChainByNodes = {}

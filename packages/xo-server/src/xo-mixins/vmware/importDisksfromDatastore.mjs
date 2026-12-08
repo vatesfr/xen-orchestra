@@ -10,6 +10,7 @@ import { TaskProgressHandler } from '@xen-orchestra/backups/_runners/_vmRunners/
 import {
   diskIsAlreadyImported,
   findPreviouslyImportedIndex,
+  toUserdevice,
   VDI_DISK_PATH_KEY,
   VDI_LEGACY_CID_KEY,
 } from './_diskIdentity.mjs'
@@ -128,6 +129,9 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
     changeTracking,
     signal: Task.abortSignal,
   })
+  // the VDI created by this run: the marks are only written once its content is complete, so
+  // on a failure it cannot be resumed from and would only take the space of the disk on the SR
+  let createdVdiRef
   try {
     if (!existingVdi) {
       Task.info(`create a new VDI for ${diskPath}`)
@@ -144,6 +148,7 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
         virtual_size: alignedSize,
       }
       const vdiRef = await sr.$xapi.VDI_create(vdiMetadata)
+      createdVdiRef = vdiRef
       existingVdi = sr.$xapi.getObject(vdiRef, undefined) ?? (await sr.$xapi.waitObject(vdiRef))
 
       Task.info(
@@ -157,7 +162,7 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
         VDI: vdiRef,
         VM: vm.$ref,
         device: `xvd${String.fromCharCode('a'.charCodeAt(0) + userdevice)}`,
-        userdevice: String(userdevice < 3 ? userdevice : userdevice + 1),
+        userdevice: toUserdevice(userdevice),
       })
       Task.info(`vbd created `, diskPath)
     }
@@ -186,6 +191,12 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
     // same shape as the backup writers: becomes the result of the task
     return { size: transferedBytes }
   } catch (err) {
+    if (createdVdiRef !== undefined) {
+      // the VM is halted, its start is blocked: the VBD is not attached and goes with the VDI
+      await sr.$xapi.VDI_destroy(createdVdiRef).catch(error => {
+        warn('failed to destroy the VDI of a failed import', { error, diskPath, vdiRef: createdVdiRef, vmId })
+      })
+    }
     Task.warning(err)
     throw err
   }

@@ -52,3 +52,44 @@ export function diskIsAlreadyImported(existingVdis, vmdkDisk) {
 export function findPreviouslyImportedIndex(existingVdis, chainByNode) {
   return chainByNode.findLastIndex(disk => diskIsAlreadyImported(existingVdis, disk) !== undefined)
 }
+
+/**
+ * The XAPI `userdevice` of the disk at `position` in the VM: the third one is skipped, XO puts
+ * the CD drive there.
+ *
+ * @param {number} position - index of the node in the chains of the VM
+ * @returns {string}
+ */
+export function toUserdevice(position) {
+  return String(position < 3 ? position : position + 1)
+}
+
+/**
+ * The disks that cannot be imported into a VM resumed from a previous import: their position
+ * is held by a VDI XO cannot tell the content of, e.g. one migrated to another SR, which
+ * drops its import marks. Creating the VBD of a full import there would fail with
+ * `DEVICE_ALREADY_EXISTS`, after the other disks have started transferring.
+ *
+ * A disk whose position is free is simply imported in full, as a disk the previous import
+ * never reached.
+ *
+ * @param {ReadonlyArray<{ type: string, userdevice: string, VDI: string }>} vbds VBDs of the VM
+ * @param {ReadonlyArray<{ $ref: string, other_config: Record<string, string> }>} vdis VDIs attached to the VM
+ * @param {Record<string, ReadonlyArray<{ diskPath: string, uid: string }>>} chainsByNodes
+ * @returns {Array<{ node: string, userdevice: string, vdiRef: string }>}
+ */
+export function findUnresumableDisks(vbds, vdis, chainsByNodes) {
+  const unresumable = []
+  Object.keys(chainsByNodes).forEach((node, position) => {
+    const userdevice = toUserdevice(position)
+    const vbd = vbds.find(vbd => vbd.type === 'Disk' && vbd.userdevice === userdevice)
+    if (vbd === undefined) {
+      return
+    }
+    // same test as importDiskChain(): a recognised VDI anywhere on the VM is what it resumes from
+    if (findPreviouslyImportedIndex(vdis, chainsByNodes[node]) === -1) {
+      unresumable.push({ node, userdevice, vdiRef: vbd.VDI })
+    }
+  })
+  return unresumable
+}
