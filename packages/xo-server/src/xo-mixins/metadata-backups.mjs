@@ -9,6 +9,7 @@ import { isExpression } from '@xen-orchestra/backups/_expressionPredicate.mjs'
 import { resolveBackupPools, resolveBackupRepositories } from './backups-ng/_resolveBackupTargets.mjs'
 import { buildRunContext } from '@xen-orchestra/backups/_buildContext.mjs'
 import { Task } from '@vates/task'
+import { timeout } from 'promise-toolbox'
 
 import { debounceWithKey, REMOVE_CACHE_ENTRY } from '../_pDebounceWithKey.mjs'
 import { forwardResult, handleBackupLog } from '../_handleBackupLog.mjs'
@@ -16,6 +17,10 @@ import { waitAll } from '../_waitAll.mjs'
 import { serializeError, unboxIdsFromPattern } from '../utils.mjs'
 
 const logger = createLogger('xo:xo-mixins:metadata-backups')
+
+// same delay as the listing of the VM backups: a remote which does not answer must not hang the
+// listing of the others
+const LISTING_TIMEOUT = 30e3
 
 const METADATA_BACKUP_JOB_TYPE = 'metadataBackup'
 
@@ -361,10 +366,10 @@ export default class metadataBackup {
     await Promise.all(
       remoteIds.map(async remoteId => {
         try {
-          const [xoList, poolList] = await Promise.all([
-            this._listXoMetadataBackups(remoteId),
-            this._listPoolMetadataBackups(remoteId),
-          ])
+          const [xoList, poolList] = await timeout.call(
+            Promise.all([this._listXoMetadataBackups(remoteId), this._listPoolMetadataBackups(remoteId)]),
+            LISTING_TIMEOUT
+          )
           if (xoList.length !== 0) {
             xo[remoteId] = xoList
           }
@@ -381,6 +386,45 @@ export default class metadataBackup {
       xo,
       pool,
     }
+  }
+
+  /**
+   * Reads a single pool metadata backup from its id, without listing the whole remote.
+   *
+   * @param {string} id - `<remote id>/xo-pool-metadata-backups/<schedule id>/<pool UUID>/<timestamp>`
+   * @returns the backup as listed by `listMetadataBackups()`, `undefined` if it does not exist
+   */
+  async getPoolMetadataBackup(id) {
+    const app = this._app
+    const [remoteId, ...path] = id.split('/')
+    const remote = await app.getRemoteWithCredentials(remoteId)
+
+    if (remote.proxy !== undefined) {
+      // a proxy has no method to read a single backup: use its (cached) listing
+      const backupsByPool = await timeout.call(this._listPoolMetadataBackups(remoteId), LISTING_TIMEOUT)
+      return Object.values(backupsByPool)
+        .flat()
+        .find(backup => backup.id === id)
+    }
+
+    if (!remote.enabled) {
+      return
+    }
+
+    const handler = await app.getRemoteHandler(remoteId)
+    let metadata
+    try {
+      metadata = JSON.parse(
+        String(await timeout.call(handler.readFile(`${path.join('/')}/metadata.json`), LISTING_TIMEOUT))
+      )
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        return
+      }
+      throw error
+    }
+
+    return { ...metadata, id, backupRepository: remoteId, type: 'xo-pool-metadata-backup' }
   }
 
   // Task logs emitted in a restore execution:
@@ -463,8 +507,20 @@ export default class metadataBackup {
             await onLogFct(log)
           }
         } catch (error) {
-          // the log handler throws the serialized error of a failed root task: prefer the import error itself
-          throw importError ?? error
+          // the log handler throws the result of a failed root task, which is a serialized error (a
+          // plain object) when the task ran on the proxy: prefer the import error itself, and never
+          // reject with something that is not an Error
+          if (importError !== undefined) {
+            throw importError
+          }
+          if (error instanceof Error) {
+            throw error
+          }
+          const isObject = typeof error === 'object' && error !== null
+          throw Object.assign(
+            new Error(isObject && typeof error.message === 'string' ? error.message : 'metadata restore failed'),
+            isObject ? error : { cause: error }
+          )
         }
       } else {
         const handler = await app.getRemoteHandler(remoteId)

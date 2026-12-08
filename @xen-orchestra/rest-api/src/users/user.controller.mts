@@ -70,8 +70,8 @@ import { verifyTotp } from '@vates/otp'
 const log = createLogger('xo:rest-api:user-controller')
 const aclMiddlewareGetUser =
   ({ restApi }) =>
-    (id: XoUser['id']) =>
-      restApi.xoApp.getUser(id, { obfuscate: true })
+  (id: XoUser['id']) =>
+    restApi.xoApp.getUser(id, { obfuscate: true })
 
 @Route('users')
 @Security('*')

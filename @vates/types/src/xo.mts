@@ -841,6 +841,7 @@ export type XoTask = {
       | 'browser-media'
       | 'group'
       | 'plugin'
+      | 'pool-metadata-backup-archive'
       | 'proxy'
       | 'restore'
       | 'restore-log'
