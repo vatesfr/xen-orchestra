@@ -251,3 +251,16 @@ port = 80
 # Default: true
 [mcp]
 #enabled = true
+
+#=====================================================================
+
+# REST API
+#
+# Kubernetes
+# Set by the kubernetes installation script, URL and API key to the kubernetes proxy
+# API key sent to the proxy, which rejects any request without it.
+# Required to use the kubernetes endpoints.
+
+[rest-api]
+# kubernetesProxyUrl = 'http://url:port'
+# kubernetesProxyKey = 'my-api-key'
