@@ -31,7 +31,7 @@ export class PoolService {
   #vmService: VmService
   #alarmService: AlarmService
   #dashboardAsyncCache = new Map<
-    `vmsRamCpuUsage:${XoPool['id']}`,
+    `${keyof DashboardAsyncCache}:${XoPool['id']}`,
     AsyncCacheEntry<DashboardAsyncCache[keyof DashboardAsyncCache]>
   >()
   #dashboardCacheOpts: { timeout?: number; expiresIn?: number }
