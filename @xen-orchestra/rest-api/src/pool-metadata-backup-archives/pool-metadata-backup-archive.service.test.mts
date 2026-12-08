@@ -69,6 +69,12 @@ function createService({ restoreError }: { restoreError?: Error } = {}) {
         // an XO config archive must never leak in the pool metadata collection
         return { xo: { [backupRepositoryId]: [{ id: xoConfigArchiveId }] }, pool }
       },
+      getPoolMetadataBackup: async (id: XoPoolBackupArchive['id']) => {
+        calls.push(['getPoolMetadataBackup', id])
+        return Object.values(archivesByBackupRepository)
+          .flatMap(archivesByPool => Object.values(archivesByPool).flat())
+          .find(archive => archive.id === id)
+      },
       restoreMetadataBackup: async (params: unknown) => {
         calls.push(['restoreMetadataBackup', params])
         if (restoreError !== undefined) {
@@ -126,11 +132,11 @@ describe('PoolMetadataBackupArchiveService', () => {
   })
 
   describe('getPoolMetadataBackupArchive', () => {
-    it('returns the archive, listing only its backup repository', async () => {
+    it('returns the archive, reading it without listing its backup repository', async () => {
       const { calls, service } = createService()
 
       assert.deepEqual(await service.getPoolMetadataBackupArchive(archiveId), makeArchive(archiveId))
-      assert.deepEqual(calls, [['listMetadataBackups', [backupRepositoryId]]])
+      assert.deepEqual(calls, [['getPoolMetadataBackup', archiveId]])
     })
 
     it('throws noSuchObject on an unknown archive', async () => {
@@ -152,7 +158,7 @@ describe('PoolMetadataBackupArchiveService', () => {
       })
     }
 
-    it('throws noSuchObject on an XO config archive without listing anything', async () => {
+    it('throws noSuchObject on an XO config archive without reading anything', async () => {
       const { calls, service } = createService()
 
       await assert.rejects(

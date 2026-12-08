@@ -593,6 +593,8 @@ export type XoApp = EventEmitter & {
     xo: Record<XoBackupRepository['id'], XoConfigBackupArchive[]>
     pool: Record<XoBackupRepository['id'], Record<XoPool['id'], XoPoolBackupArchive[]>>
   }>
+  /** reads a single pool metadata archive without listing its backup repository; `undefined` if it does not exist */
+  getPoolMetadataBackup(id: XoPoolBackupArchive['id']): Promise<XoPoolBackupArchive | undefined>
   /** restores the XO config or the metadata of a pool, depending on the archive; rejects if the XO config cannot be imported */
   restoreMetadataBackup(params: {
     id: XoConfigBackupArchive['id'] | XoPoolBackupArchive['id']

@@ -30,7 +30,11 @@ function createMixin({ importConfig, proxy = false, proxyResult = { status: 'suc
           onTaskUpdate(log, event)
         },
     },
-    getRemoteWithCredentials: async () => ({ url: 'file:///backups', proxy: proxy ? 'proxy-1' : undefined }),
+    getRemoteWithCredentials: async () => ({
+      enabled: true,
+      url: 'file:///backups',
+      proxy: proxy ? 'proxy-1' : undefined,
+    }),
     getRemoteHandler: async () => ({
       readFile: async path => (path.endsWith('metadata.json') ? '{}' : Buffer.from(xoConfig)),
     }),
@@ -120,5 +124,67 @@ describe('metadataBackup.listMetadataBackups()', () => {
     t.mock.timers.tick(30e3)
 
     assert.deepEqual(await promise, { xo: {}, pool: { 'remote-1': poolArchives } })
+  })
+})
+
+describe('metadataBackup.getPoolMetadataBackup()', () => {
+  it('reads the metadata of the backup without listing the remote', async () => {
+    const mixin = createMixin({})
+    const paths = []
+    mixin._app.getRemoteHandler = async () => ({
+      readFile: async path => {
+        paths.push(path)
+        return JSON.stringify({ pool: { uuid: poolUuid }, timestamp: 1 })
+      },
+    })
+    mixin._listPoolMetadataBackups = () => assert.fail('the remote must not be listed')
+
+    assert.deepEqual(await mixin.getPoolMetadataBackup(poolArchiveId), {
+      id: poolArchiveId,
+      backupRepository: remoteId,
+      pool: { uuid: poolUuid },
+      timestamp: 1,
+      type: 'xo-pool-metadata-backup',
+    })
+    assert.deepEqual(paths, [`xo-pool-metadata-backups/schedule-1/${poolUuid}/20260101T000000Z/metadata.json`])
+  })
+
+  it('returns undefined when the backup does not exist', async () => {
+    const mixin = createMixin({})
+    mixin._app.getRemoteHandler = async () => ({
+      readFile: async () => {
+        throw Object.assign(new Error('ENOENT: no such file or directory'), { code: 'ENOENT' })
+      },
+    })
+
+    assert.equal(await mixin.getPoolMetadataBackup(poolArchiveId), undefined)
+  })
+
+  it('rejects when the backup cannot be read', async () => {
+    const readError = Object.assign(new Error('EIO: i/o error'), { code: 'EIO' })
+    const mixin = createMixin({})
+    mixin._app.getRemoteHandler = async () => ({
+      readFile: async () => {
+        throw readError
+      },
+    })
+
+    await assert.rejects(mixin.getPoolMetadataBackup(poolArchiveId), error => error === readError)
+  })
+
+  it('returns undefined for a disabled remote', async () => {
+    const mixin = createMixin({})
+    mixin._app.getRemoteWithCredentials = async () => ({ enabled: false, url: 'file:///backups' })
+
+    assert.equal(await mixin.getPoolMetadataBackup(poolArchiveId), undefined)
+  })
+
+  it('uses the listing of the proxy for a remote behind a proxy', async () => {
+    const mixin = createMixin({ proxy: true })
+    const archive = { id: poolArchiveId }
+    mixin._listPoolMetadataBackups = async () => ({ [poolUuid]: [{ id: 'other' }, archive] })
+
+    assert.equal(await mixin.getPoolMetadataBackup(poolArchiveId), archive)
+    assert.equal(await mixin.getPoolMetadataBackup(`${poolArchiveId}0`), undefined)
   })
 })
