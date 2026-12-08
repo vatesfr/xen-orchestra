@@ -65,10 +65,13 @@ def fallback_copies(efi_dir: Path, kind: str, os_ids: list[str]) -> dict[Path, s
         mok = find_ci(vendor, "mmx64.efi")
         if mok:
             copies[mok] = "mmx64.efi"
-        # shim started from EFI/BOOT runs fbx64.efi when it is next to it: it creates the NVRAM entry
-        # listed in the vendor's BOOTX64.CSV, so the firmware then boots the loader the updates refresh
+        # shim started from EFI/BOOT runs fbx64.efi when it is next to it: it creates an NVRAM entry for
+        # every CSV under EFI/ (not only the picked vendor's) and puts them first in BootOrder, so only
+        # copy it when the picked vendor is the only directory to have one
         fallback = find_ci(vendor, "fbx64.efi")
-        if fallback and find_ci(vendor, "BOOTX64.CSV"):
+        csv_dirs = [d for d in efi_dir.iterdir() if d.is_dir() and d.name.lower() != "boot"
+                    and (find_ci(d, "BOOTX64.CSV") or find_ci(d, "BOOT.CSV"))]
+        if fallback and csv_dirs == [vendor]:
             copies[fallback] = "fbx64.efi"
     else:
         copies[grub] = "BOOTX64.EFI"
