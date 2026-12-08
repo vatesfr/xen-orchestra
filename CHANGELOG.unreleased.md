@@ -61,6 +61,7 @@
 - [Roles] Create a role from a template: pick a role template from the roles list in the user management page, then adjust its name, description and privileges before creating the role (PR [#10788](https://github.com/vatesfr/xen-orchestra/pull/10788))
 - [Treeview] Users who cannot see every pool or host still find their own objects in the tree: hosts and VMs whose pool they cannot see are grouped under "Restricted pool(s)", and VMs whose host they cannot see under "Restricted host(s)". When they see no pool or no host at all, these objects are listed directly, without a group (PR [#10989](https://github.com/vatesfr/xen-orchestra/pull/10989))
 - [Groups] Create a group from the groups list in the user management page, and assign it roles and add users to it right away (PR [#10796](https://github.com/vatesfr/xen-orchestra/pull/10796))
+- [Dashboards] Users who are not administrators can open XO 6: the site, pool, host and VM dashboards only fetch what they are allowed to read, the site dashboard sends them to the VMs list, and the VM "Created by" shows "Unknown" when they cannot read its creator
 
 ### Bug fixes
 

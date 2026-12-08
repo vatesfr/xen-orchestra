@@ -1,6 +1,6 @@
 <template>
   <div class="scroll-container">
-    <div class="dashboard" :class="{ mobile: uiStore.isSmall }">
+    <div class="dashboard" :class="{ mobile: uiStore.isSmall, admin: isAdmin }">
       <HostDashboardQuickInfo class="quick-info" :host />
       <div v-if="!isHostRunning" class="offline-hero-container">
         <VtsStateHero format="page" type="offline" size="large" horizontal>
@@ -15,16 +15,18 @@
         </VtsStateHero>
       </div>
       <template v-else>
-        <DashboardAlarms
-          class="alarms"
-          :alarms="hostAlarms"
-          :is-ready="areHostAlarmsReady"
-          :has-error="hasHostAlarmFetchError"
-        />
-        <HostDashboardPatches class="patches" :host />
-        <HostDashboardVmsStatus class="vms-status" :host />
-        <HostDashboardRamProvisioning class="ram-provisioning" :host />
-        <HostDashboardCpuProvisioning class="cpu-provisioning" :host />
+        <template v-if="isAdmin">
+          <DashboardAlarms
+            class="alarms"
+            :alarms="hostAlarms"
+            :is-ready="areHostAlarmsReady"
+            :has-error="hasHostAlarmFetchError"
+          />
+          <HostDashboardPatches class="patches" :host />
+          <HostDashboardVmsStatus class="vms-status" :host />
+          <HostDashboardRamProvisioning class="ram-provisioning" :host />
+          <HostDashboardCpuProvisioning class="cpu-provisioning" :host />
+        </template>
         <template v-if="data">
           <HostDashboardCpuUsageChart class="cpu-usage-chart" :data :loading="isFetching" :error />
           <HostDashboardRamUsageChart class="ram-usage-chart" :data :loading="isFetching" :error />
@@ -49,6 +51,7 @@ import HostDashboardRamUsageChart from '@/modules/host/components/dashboard/Host
 import HostDashboardVmsStatus from '@/modules/host/components/dashboard/HostDashboardVmsStatus.vue'
 import { useXoHostAlarmsCollection } from '@/modules/host/remote-resources/use-xo-host-alarms-collection.ts'
 import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import { useFetchStats } from '@/shared/composables/fetch-stats.composable.ts'
 import { GRANULARITY } from '@/shared/utils/rest-api-stats.ts'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
@@ -65,7 +68,12 @@ const { t } = useI18n()
 
 const { data, isFetching, error } = useFetchStats('host', () => host.id, GRANULARITY.Hours)
 
-const { hostAlarms, areHostAlarmsReady, hasHostAlarmFetchError } = useXoHostAlarmsCollection({}, () => host.id)
+const { isAdmin } = useCurrentUserPrivileges()
+
+const { hostAlarms, areHostAlarmsReady, hasHostAlarmFetchError } = useXoHostAlarmsCollection(
+  { isEnabled: isAdmin },
+  () => host.id
+)
 
 const isHostRunning = computed(() => host.power_state === HOST_POWER_STATE.RUNNING)
 
@@ -86,8 +94,6 @@ const uiStore = useUiStore()
   grid-template-columns: repeat(8, 1fr);
   grid-template-areas:
     'quick-info quick-info quick-info quick-info quick-info quick-info quick-info quick-info'
-    'alarms alarms alarms alarms alarms patches patches patches'
-    'vms-status vms-status ram-provisioning ram-provisioning ram-provisioning cpu-provisioning cpu-provisioning cpu-provisioning'
     'cpu-usage-chart cpu-usage-chart ram-usage-chart ram-usage-chart network-usage-chart network-usage-chart load-average-chart load-average-chart'
     'offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container';
 
@@ -145,6 +151,15 @@ const uiStore = useUiStore()
     flex-direction: column;
     gap: 1.4rem;
     color: var(--color-neutral-txt-secondary);
+  }
+
+  &.admin {
+    grid-template-areas:
+      'quick-info quick-info quick-info quick-info quick-info quick-info quick-info quick-info'
+      'alarms alarms alarms alarms alarms patches patches patches'
+      'vms-status vms-status ram-provisioning ram-provisioning ram-provisioning cpu-provisioning cpu-provisioning cpu-provisioning'
+      'cpu-usage-chart cpu-usage-chart ram-usage-chart ram-usage-chart network-usage-chart network-usage-chart load-average-chart load-average-chart'
+      'offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container';
   }
 
   &.mobile {

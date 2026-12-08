@@ -3,6 +3,16 @@ import { useXoCurrentUser } from '@/modules/user/remote-resources/use-xo-current
 import { hasPrivilegeOn, type SupportedActions, type SupportedResource } from '@xen-orchestra/acl'
 import { computed } from 'vue'
 
+type PrivilegeRequest<TResource extends SupportedResource> = {
+  resource: TResource
+  action: SupportedActions<TResource>
+  objects: object | object[]
+}
+
+function isUndecidablePrivilegeError(error: unknown) {
+  return error instanceof Error && 'code' in error && error.code === 'RBAC_UNKNOWN_RESULT'
+}
+
 export function useCurrentUserPrivileges() {
   const { currentUser } = useXoCurrentUser()
 
@@ -18,15 +28,10 @@ export function useCurrentUserPrivileges() {
     () => currentUser.value !== undefined && (isAdmin.value || areCurrentUserPrivilegesReady.value)
   )
 
-  function can<TResource extends SupportedResource>({
-    resource,
-    action,
-    objects,
-  }: {
-    resource: TResource
-    action: SupportedActions<TResource>
-    objects: object | object[]
-  }) {
+  function checkPrivilege<TResource extends SupportedResource>(
+    request: PrivilegeRequest<TResource>,
+    knownFields?: string[]
+  ) {
     if (currentUser.value === undefined || !isReady.value) {
       return false
     }
@@ -35,14 +40,17 @@ export function useCurrentUserPrivileges() {
       return true
     }
 
+    return hasPrivilegeOn({
+      user: currentUser.value,
+      userPrivileges: currentUserPrivileges.value,
+      ...request,
+      knownFields,
+    })
+  }
+
+  function can<TResource extends SupportedResource>(request: PrivilegeRequest<TResource>) {
     try {
-      return hasPrivilegeOn({
-        user: currentUser.value,
-        userPrivileges: currentUserPrivileges.value,
-        resource,
-        action,
-        objects,
-      })
+      return checkPrivilege(request)
     } catch (error) {
       console.error(error)
 
@@ -50,5 +58,19 @@ export function useCurrentUserPrivileges() {
     }
   }
 
-  return { can, isReady }
+  function maybeCan<TResource extends SupportedResource>(request: PrivilegeRequest<TResource>) {
+    try {
+      return checkPrivilege(request, [])
+    } catch (error) {
+      if (isUndecidablePrivilegeError(error)) {
+        return true
+      }
+
+      console.error(error)
+
+      return false
+    }
+  }
+
+  return { can, maybeCan, isAdmin, isReady }
 }
