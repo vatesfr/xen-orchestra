@@ -2,19 +2,14 @@ import AppLayout from '@/layouts/AppLayout.vue'
 import { createTestRouter } from '@/test/create-test-router.ts'
 import { findStateHeroTypes } from '@/test/find-state-hero-types.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
-import { currentUserMock, mockXoCurrentUser } from '@/test/mock-xo-current-user.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
-mockXoCurrentUser()
 mockXoRoutes()
 
 const PAGE_CONTENT = 'Page content'
-
-beforeEach(() => {
-  currentUserMock.reset()
-})
 
 async function mountLayoutWithoutUi() {
   const router = createTestRouter()

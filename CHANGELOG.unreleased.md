@@ -62,6 +62,7 @@
 - [Treeview] Users who cannot see every pool or host still find their own objects in the tree: hosts and VMs whose pool they cannot see are grouped under "Restricted pool(s)", and VMs whose host they cannot see under "Restricted host(s)". When they see no pool or no host at all, these objects are listed directly, without a group (PR [#10989](https://github.com/vatesfr/xen-orchestra/pull/10989))
 - [Groups] Create a group from the groups list in the user management page, and assign it roles and add users to it right away (PR [#10796](https://github.com/vatesfr/xen-orchestra/pull/10796))
 - [Dashboards] Users who are not administrators can open XO 6: their pool, host and VM dashboards show the quick info and the usage charts, the site opens on the VMs list, and the VM "Created by" shows "Unknown" when they cannot read its creator (PR [#11015](https://github.com/vatesfr/xen-orchestra/pull/11015))
+- [VM] Users who are not allowed to start a VM see its "Start" action as restricted, with a "Permission required" hint, instead of an action the server would refuse
 
 ### Bug fixes
 

@@ -3,12 +3,10 @@ import SiteHeader from '@/modules/site/components/SiteHeader.vue'
 import { createJobStub } from '@/test/create-job-result.ts'
 import { getUiButton } from '@/test/get-button.ts'
 import { t } from '@/test/i18n.ts'
-import { currentUserMock, mockXoCurrentUser } from '@/test/mock-xo-current-user.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
 import VtsActionsMenu from '@core/components/menu/VtsActionsMenu.vue'
 import UiTabItem from '@core/components/ui/tab-item/UiTabItem.vue'
-
-mockXoCurrentUser()
 
 const poolConnection = createJobStub(usePoolConnection, result => ({
   openPoolConnectionDrawer: result.run,
@@ -17,7 +15,6 @@ const poolConnection = createJobStub(usePoolConnection, result => ({
 
 beforeEach(() => {
   poolConnection.reset()
-  currentUserMock.reset()
 })
 
 function findTabLabels() {

@@ -1,5 +1,5 @@
 import type { JobArg, JobIdentity } from '@core/packages/job/define-job-arg.ts'
-import { JobError, JobRunningError } from '@core/packages/job/job-error.ts'
+import { JobError, JobRestrictedError, JobRunningError } from '@core/packages/job/job-error.ts'
 import { useJobStore } from '@core/packages/job/use-job-store.ts'
 import type { MaybeArray } from '@core/types/utility.type.ts'
 import { toArray as convertToArray } from '@core/utils/to-array.utils.ts'
@@ -49,6 +49,7 @@ export type Job<TRunResult> = {
   error: ComputedRef<JobError | undefined>
   errorMessage: ComputedRef<string | undefined>
   isRunning: ComputedRef<boolean>
+  isRestricted: ComputedRef<boolean>
 }
 
 export function defineJob<const TJobArgs extends JobArg[], TRunResult>(
@@ -115,6 +116,8 @@ export function defineJob<const TJobArgs extends JobArg[], TRunResult>(
 
     const isRunning = computed(() => error.value instanceof JobRunningError)
 
+    const isRestricted = computed(() => error.value instanceof JobRestrictedError)
+
     const errorMessage = computed(() => error.value?.message)
 
     const canRun = computed(() => error.value === undefined)
@@ -150,6 +153,7 @@ export function defineJob<const TJobArgs extends JobArg[], TRunResult>(
       error,
       errorMessage,
       isRunning,
+      isRestricted,
     } satisfies Job<TRunResult>
   }
 }

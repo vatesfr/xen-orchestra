@@ -70,6 +70,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
     canRun: canStartVms,
     isRunning: isStartingVms,
     errorMessage: startVmsErrorMessage,
+    isRestricted: isStartVmsRestricted,
   } = useXoVmStartJob(startTargets.targetedVms)
 
   const {
@@ -122,6 +123,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
       icon: 'fa:play',
       onClick: () => runJobOrExplainSkippedVms(startTargets, startVms),
       disabled: !canStartVms.value,
+      restricted: isStartVmsRestricted.value,
       busy: isStartingVms.value,
       hint: startTargets.getHint(startVmsErrorMessage.value),
     },

@@ -4,7 +4,7 @@ The shared rules — helpers over `beforeEach`, auto-unmount — are in [Setup](
 
 ## Local storage
 
-`src/test/setup.ts` stubs `fetch` (see [Mocking](./mocking.md#network)), calls `enableAutoUnmount(afterEach)` and clears `localStorage` before each test, so every test starts with an empty storage. Never clear it again in a test file: store what a test needs in its own setup (e.g. `seedV2vMigrationList`).
+`src/test/setup.ts` stubs `fetch` (see [Mocking](./mocking.md#network)), logs an admin in (see `mock-xo-current-user.ts` in [Mocking](./mocking.md)), calls `enableAutoUnmount(afterEach)` and clears `localStorage` before each test, so every test starts with an empty storage. Never clear it again in a test file: store what a test needs in its own setup (e.g. `seedV2vMigrationList`).
 
 ## Shared helpers: `use<X>EnhancedData`
 

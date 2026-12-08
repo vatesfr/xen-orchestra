@@ -4,18 +4,12 @@ import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collecti
 import { createUser } from '@/test/create-user.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { isRemoteResourceEnabled } from '@/test/is-remote-resource-enabled.ts'
-import { currentUserMock, mockXoCurrentUser } from '@/test/mock-xo-current-user.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 import type { XoUser } from '@vates/types'
 import type { AnyPrivilege, Privilege } from '@xen-orchestra/acl'
 
-mockXoCurrentUser()
-
 const useXoCurrentUserPrivilegeCollectionMock = mockedExport(useXoCurrentUserPrivilegeCollection)
-
-beforeEach(() => {
-  currentUserMock.reset()
-})
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -49,10 +43,10 @@ function setupCurrentUserPrivileges({
 describe('useCurrentUserPrivileges', () => {
   describe('while the current user is not loaded', () => {
     it('is not ready and allows nothing', () => {
-      const { can, isReady } = setupCurrentUserPrivileges({ currentUser: undefined })
+      const { maybeCan, isReady } = setupCurrentUserPrivileges({ currentUser: undefined })
 
       expect(isReady.value).toBe(false)
-      expect(can({ resource: 'vm', action: 'start', objects: createVm() })).toBe(false)
+      expect(maybeCan({ resource: 'vm', action: 'start', objects: createVm() })).toBe(false)
     })
 
     it('does not fetch the privileges', () => {
@@ -76,14 +70,14 @@ describe('useCurrentUserPrivileges', () => {
     })
 
     it('is ready and allows everything without fetching the privileges', () => {
-      const { can, isReady } = setupCurrentUserPrivileges({
+      const { maybeCan, isReady } = setupCurrentUserPrivileges({
         currentUser: createUser({ permission: 'admin' }),
         arePrivilegesReady: false,
       })
 
       expect(isRemoteResourceEnabled(useXoCurrentUserPrivilegeCollectionMock)).toBe(false)
       expect(isReady.value).toBe(true)
-      expect(can({ resource: 'vm', action: 'start', objects: createVm() })).toBe(true)
+      expect(maybeCan({ resource: 'vm', action: 'start', objects: createVm() })).toBe(true)
     })
   })
 
@@ -101,32 +95,32 @@ describe('useCurrentUserPrivileges', () => {
     })
 
     it('allows nothing until the privileges are loaded', () => {
-      const { can, isReady } = setupCurrentUserPrivileges({
+      const { maybeCan, isReady } = setupCurrentUserPrivileges({
         currentUser: createUser({ permission: 'none' }),
         privileges: [createVmPrivilege({ action: 'start', effect: 'allow' })],
         arePrivilegesReady: false,
       })
 
       expect(isReady.value).toBe(false)
-      expect(can({ resource: 'vm', action: 'start', objects: createVm() })).toBe(false)
+      expect(maybeCan({ resource: 'vm', action: 'start', objects: createVm() })).toBe(false)
 
       currentUserMock.arePrivilegesReady.value = true
 
       expect(isReady.value).toBe(true)
-      expect(can({ resource: 'vm', action: 'start', objects: createVm() })).toBe(true)
+      expect(maybeCan({ resource: 'vm', action: 'start', objects: createVm() })).toBe(true)
     })
 
     it('refuses an action that no privilege grants', () => {
-      const { can } = setupCurrentUserPrivileges({
+      const { maybeCan } = setupCurrentUserPrivileges({
         currentUser: createUser({ permission: 'none' }),
         privileges: [createVmPrivilege({ action: 'start', effect: 'allow' })],
       })
 
-      expect(can({ resource: 'vm', action: 'delete', objects: createVm() })).toBe(false)
+      expect(maybeCan({ resource: 'vm', action: 'delete', objects: createVm() })).toBe(false)
     })
 
     it('only allows the objects matching the selector of the privilege', () => {
-      const { can } = setupCurrentUserPrivileges({
+      const { maybeCan } = setupCurrentUserPrivileges({
         currentUser: createUser({ permission: 'none' }),
         privileges: [createVmPrivilege({ action: 'start', effect: 'allow', selector: 'id:vm-allowed' })],
       })
@@ -134,13 +128,13 @@ describe('useCurrentUserPrivileges', () => {
       const allowedVm = createVm({ id: 'vm-allowed' as FrontXoVm['id'] })
       const otherVm = createVm({ id: 'vm-other' as FrontXoVm['id'] })
 
-      expect(can({ resource: 'vm', action: 'start', objects: allowedVm })).toBe(true)
-      expect(can({ resource: 'vm', action: 'start', objects: otherVm })).toBe(false)
-      expect(can({ resource: 'vm', action: 'start', objects: [allowedVm, otherVm] })).toBe(false)
+      expect(maybeCan({ resource: 'vm', action: 'start', objects: allowedVm })).toBe(true)
+      expect(maybeCan({ resource: 'vm', action: 'start', objects: otherVm })).toBe(false)
+      expect(maybeCan({ resource: 'vm', action: 'start', objects: [allowedVm, otherVm] })).toBe(false)
     })
 
     it('refuses an action denied by a privilege, even when another one grants it', () => {
-      const { can } = setupCurrentUserPrivileges({
+      const { maybeCan } = setupCurrentUserPrivileges({
         currentUser: createUser({ permission: 'none' }),
         privileges: [
           createVmPrivilege({ action: 'start', effect: 'allow' }),
@@ -148,7 +142,7 @@ describe('useCurrentUserPrivileges', () => {
         ],
       })
 
-      expect(can({ resource: 'vm', action: 'start', objects: createVm() })).toBe(false)
+      expect(maybeCan({ resource: 'vm', action: 'start', objects: createVm() })).toBe(false)
     })
 
     it('refuses the action and logs the error when a privilege is not supported', () => {
@@ -159,12 +153,12 @@ describe('useCurrentUserPrivileges', () => {
         action: 'unsupported-action',
       } as unknown as AnyPrivilege
 
-      const { can } = setupCurrentUserPrivileges({
+      const { maybeCan } = setupCurrentUserPrivileges({
         currentUser: createUser({ permission: 'none' }),
         privileges: [createVmPrivilege({ action: 'start', effect: 'allow' }), unsupportedPrivilege],
       })
 
-      expect(can({ resource: 'vm', action: 'start', objects: createVm() })).toBe(false)
+      expect(maybeCan({ resource: 'vm', action: 'start', objects: createVm() })).toBe(false)
       expect(consoleError).toHaveBeenCalledOnce()
     })
   })
@@ -172,45 +166,34 @@ describe('useCurrentUserPrivileges', () => {
   describe('for objects known only by their id', () => {
     const vmKnownByItsId = { id: 'vm-1' }
 
-    it('allows nothing while the current user is not loaded', () => {
-      const { maybeCan } = setupCurrentUserPrivileges({ currentUser: undefined })
-
-      expect(maybeCan({ resource: 'vm', action: 'start', objects: vmKnownByItsId })).toBe(false)
-    })
-
-    it('allows everything to an admin', () => {
-      const { maybeCan } = setupCurrentUserPrivileges({ currentUser: createUser({ permission: 'admin' }) })
-
-      expect(maybeCan({ resource: 'vm', action: 'start', objects: vmKnownByItsId })).toBe(true)
-    })
-
-    it('refuses an action that no privilege grants', () => {
-      const { maybeCan } = setupCurrentUserPrivileges({ currentUser: createUser({ permission: 'none' }) })
-
-      expect(maybeCan({ resource: 'vm', action: 'start', objects: vmKnownByItsId })).toBe(false)
-    })
-
-    it('follows a selector that only reads the id', () => {
-      const { maybeCan } = setupCurrentUserPrivileges({
-        currentUser: createUser({ permission: 'none' }),
-        privileges: [createVmPrivilege({ action: 'start', effect: 'allow', selector: 'id:vm-1' })],
-      })
-
-      expect(maybeCan({ resource: 'vm', action: 'start', objects: vmKnownByItsId })).toBe(true)
-      expect(maybeCan({ resource: 'vm', action: 'start', objects: { id: 'vm-other' } })).toBe(false)
-    })
-
     it('allows, without logging an error, when the granting selector reads a field the object lacks', () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-      const { can, maybeCan } = setupCurrentUserPrivileges({
+      const { maybeCan } = setupCurrentUserPrivileges({
         currentUser: createUser({ permission: 'none' }),
         privileges: [createVmPrivilege({ action: 'start', effect: 'allow', selector: 'power_state:Running' })],
       })
 
       expect(maybeCan({ resource: 'vm', action: 'start', objects: vmKnownByItsId })).toBe(true)
       expect(consoleError).not.toHaveBeenCalled()
-      expect(can({ resource: 'vm', action: 'start', objects: vmKnownByItsId })).toBe(false)
+    })
+
+    it('refuses when the granting selector reads a known field the object lacks', () => {
+      const { maybeCan } = setupCurrentUserPrivileges({
+        currentUser: createUser({ permission: 'none' }),
+        privileges: [createVmPrivilege({ action: 'start', effect: 'allow', selector: 'power_state:Running' })],
+      })
+
+      const vmWithoutPowerState: { id: string; power_state?: string } = { id: 'vm-1' }
+
+      const canStartVm = maybeCan({
+        resource: 'vm',
+        action: 'start',
+        objects: vmWithoutPowerState,
+        knownFields: ['power_state'],
+      })
+
+      expect(canStartVm).toBe(false)
     })
 
     it('allows when the denying selector reads a field the object lacks', () => {
@@ -235,23 +218,6 @@ describe('useCurrentUserPrivileges', () => {
       })
 
       expect(maybeCan({ resource: 'vm', action: 'start', objects: vmKnownByItsId })).toBe(false)
-    })
-
-    it('refuses the action and logs the error when a privilege is not supported', () => {
-      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-      const unsupportedPrivilege = {
-        ...createVmPrivilege({ action: 'start', effect: 'allow' }),
-        action: 'unsupported-action',
-      } as unknown as AnyPrivilege
-
-      const { maybeCan } = setupCurrentUserPrivileges({
-        currentUser: createUser({ permission: 'none' }),
-        privileges: [unsupportedPrivilege],
-      })
-
-      expect(maybeCan({ resource: 'vm', action: 'start', objects: vmKnownByItsId })).toBe(false)
-      expect(consoleError).toHaveBeenCalledOnce()
     })
   })
 })

@@ -4,14 +4,13 @@ import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collecti
 import { createUser } from '@/test/create-user.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { isRemoteResourceEnabled } from '@/test/is-remote-resource-enabled.ts'
-import { currentUserMock, mockXoCurrentUser } from '@/test/mock-xo-current-user.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockXoUser, userResourceMock } from '@/test/mock-xo-user.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 import type { XoUser } from '@vates/types'
 import type { AnyPrivilege } from '@xen-orchestra/acl'
 
-mockXoCurrentUser()
 mockXoUser()
 
 const useXoUserResourceMock = mockedExport(useXoUserResource)
@@ -34,7 +33,6 @@ function mountVmCreator(vm: FrontXoVm = vmWithCreator) {
 }
 
 beforeEach(() => {
-  currentUserMock.reset()
   userResourceMock.reset()
 })
 
