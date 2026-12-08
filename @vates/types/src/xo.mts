@@ -208,7 +208,6 @@ export type XoVmBackupArchive = {
   size: number
   /** Space used on the backup repository, if known */
   sizeOnDisk?: number
-  tags: string[]
   timestamp: number
   vm: {
     uuid: XoVm['uuid']

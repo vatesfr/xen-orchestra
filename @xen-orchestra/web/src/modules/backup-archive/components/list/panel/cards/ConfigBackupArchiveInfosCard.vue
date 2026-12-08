@@ -3,7 +3,7 @@
     <UiPanelCardTitle
       :id="backupArchive.id"
       size="medium"
-      :label="jobName"
+      :label="title"
       :href="restoreHref"
       icon="object:backup-job"
     />
@@ -97,4 +97,6 @@ const br = useGetBackupRepositoryById(() => backupArchive.backupRepository)
 const parsedBrUrl = useXoBackupRepositoryParsedUrl(br)
 
 const formattedDate = computed(() => formatDateTime(backupArchive.timestamp))
+
+const title = computed(() => `${t('backup:xo-config')} ${formattedDate.value}`)
 </script>
