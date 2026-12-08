@@ -30,7 +30,6 @@ import {
   editPool,
   enableHa,
   disableHa,
-  getIsAirgap,
   installSupplementalPackOnAllHosts,
   isSrWritable,
   rollingPoolReboot,
@@ -73,11 +72,9 @@ const BindLicensesButton = decorate([
           return error(_('licensesBinding'), _('notEnoughXcpngLicenses'))
         }
 
-        // skip the check for airgap XOA cause we can't fetch the supported versions list
+        // undefined when the list of supported versions could not be fetched (e.g. on an airgap XOA): the hosts are then
+        // considered supported, as in home/host-item.js
         const xcpngSupportedVersions = this.props.hvSupportedVersions?.['XCP-ng']
-        if (xcpngSupportedVersions === undefined && !(await getIsAirgap().catch(() => false))) {
-          return error(_('licensesBinding'), _('xcpngSupportedVersionsUnavailable'))
-        }
 
         const hostsWithoutLicense = poolHosts.filter(host => {
           const license = this.state.xcpngLicenseByBoundObjectId?.[host.id]
