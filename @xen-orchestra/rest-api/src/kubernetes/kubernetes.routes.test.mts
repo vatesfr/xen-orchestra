@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
+import { unauthorized } from 'xo-common/api-errors.js'
+
 import {
   checkCapiSubPath,
   createAclRuleMatcher,
@@ -9,6 +11,7 @@ import {
   getAclKnownFields,
   getAclObjects,
   KUBERNETES_ACL_RULES,
+  kubernetesRoutes,
   resolveAclObjects,
   type KubernetesAclRule,
 } from './kubernetes.routes.mjs'
@@ -167,18 +170,27 @@ describe('getAclKnownFields', () => {
   })
 })
 
+type ForwardRequest = (
+  path: string,
+  req: unknown,
+  res: unknown,
+  transformBody?: (body: unknown) => unknown
+) => Promise<void>
+
 const makeRestApi = ({
   permission = 'user',
   privileges = [],
   getCluster = async () => assert.fail('no cluster should be fetched'),
+  forwardRequest = async () => assert.fail('no request should be forwarded'),
 }: {
   permission?: string
   privileges?: unknown[]
   getCluster?: (id: string) => Promise<unknown>
+  forwardRequest?: ForwardRequest
 } = {}) =>
   ({
     getCurrentUser: () => ({ id: 'user-1', permission }),
-    ioc: { get: () => ({ getCluster }) },
+    ioc: { get: () => ({ getCluster, forwardRequest }) },
     xoApp: { getAclV2UserPrivileges: async () => privileges },
   }) as unknown as RestApi
 
@@ -250,6 +262,88 @@ describe('createResponseFilter', () => {
         return true
       }
     )
+  })
+})
+
+describe('the callback of the kubernetes routes', () => {
+  function call(method: string, url: string, restApi: RestApi): Promise<unknown> {
+    const route = kubernetesRoutes.find(({ method: routeMethod }) => routeMethod === method)
+    assert.ok(route !== undefined, `no route is declared for ${method}`)
+
+    return Promise.resolve(route.callback({ req: { url, method }, res: {}, restApi } as never))
+  }
+
+  it('refuses a user on an endpoint which declares no privilege', async () => {
+    // nobody decided who may use such an endpoint, so it stays reserved to administrators
+    const restApi = makeRestApi({ permission: 'user' })
+
+    await assert.rejects(call('put', '/kubernetes/clusters/cluster-1', restApi), (error: unknown) => {
+      assert.ok(unauthorized.is(error))
+      return true
+    })
+  })
+
+  it('lets an administrator use an endpoint which declares no privilege', async () => {
+    let forwarded: string | undefined
+    const restApi = makeRestApi({
+      permission: 'admin',
+      forwardRequest: async path => {
+        forwarded = path
+      },
+    })
+
+    await call('put', '/kubernetes/clusters/cluster-1', restApi)
+
+    assert.equal(forwarded, 'kubernetes/clusters/cluster-1')
+  })
+
+  it('lets a user use an endpoint which declares a privilege, as the middleware checked it', async () => {
+    let forwarded: string | undefined
+    const restApi = makeRestApi({
+      permission: 'user',
+      forwardRequest: async path => {
+        forwarded = path
+      },
+    })
+
+    await call('get', '/kubernetes/clusters/cluster-1/nodes', restApi)
+
+    assert.equal(forwarded, 'kubernetes/clusters/cluster-1/nodes')
+  })
+
+  it('refuses a path which cannot be safely forwarded, even to an administrator', async () => {
+    const restApi = makeRestApi({ permission: 'admin' })
+
+    await assert.rejects(call('get', '/kubernetes/clusters/../../ping', restApi), { status: 400 })
+  })
+
+  it('filters the clusters listed by a user', async () => {
+    let transformBody: unknown
+    const restApi = makeRestApi({
+      permission: 'user',
+      privileges: [READ_ALL],
+      forwardRequest: async (_path, _req, _res, transform) => {
+        transformBody = transform
+      },
+    })
+
+    await call('get', '/kubernetes/clusters', restApi)
+
+    assert.equal(typeof transformBody, 'function')
+  })
+
+  it('does not filter the clusters listed by an administrator', async () => {
+    let transformBody: unknown = 'not set'
+    const restApi = makeRestApi({
+      permission: 'admin',
+      forwardRequest: async (_path, _req, _res, transform) => {
+        transformBody = transform
+      },
+    })
+
+    await call('get', '/kubernetes/clusters', restApi)
+
+    assert.equal(transformBody, undefined)
   })
 })
 
