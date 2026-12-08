@@ -17,7 +17,7 @@ export const useXoVdiImportJob = defineJob(
     return {
       async run(payload): Promise<FrontXoVdi['id']> {
         const { id } = await fetchUpload<{ id: FrontXoVdi['id'] }>(`srs/${payload.srId}/vdis`, payload.file, {
-          raw: 'true',
+          format: 'raw',
           name_label: payload.name_label,
           ...(payload.name_description !== undefined &&
             payload.name_description !== '' && { name_description: payload.name_description }),

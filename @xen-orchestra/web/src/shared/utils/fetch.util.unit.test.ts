@@ -13,8 +13,8 @@ describe('withQuery', () => {
     ['with only undefined values', { name_description: undefined }, 'srs/sr-1/vdis'],
     [
       'with its encoded query, undefined values left out',
-      { raw: 'true', name_label: 'My disk', name_description: undefined },
-      'srs/sr-1/vdis?raw=true&name_label=My+disk',
+      { format: 'raw', name_label: 'My disk', name_description: undefined },
+      'srs/sr-1/vdis?format=raw&name_label=My+disk',
     ],
   ])('appends to the endpoint %s', (_, query, expectedEndpoint) => {
     expect(withQuery('srs/sr-1/vdis', query)).toBe(expectedEndpoint)
@@ -24,7 +24,7 @@ describe('withQuery', () => {
 describe('fetchUpload', () => {
   it.each([
     ['without query', undefined, 'srs/sr-1/vdis'],
-    ['with its query', { raw: 'true' }, 'srs/sr-1/vdis?raw=true'],
+    ['with its query', { format: 'raw' }, 'srs/sr-1/vdis?format=raw'],
   ])('posts the file as raw bytes to the endpoint %s', async (_, query, expectedEndpoint) => {
     stubFetchResponse(201, { id: 'vdi-1' })
 

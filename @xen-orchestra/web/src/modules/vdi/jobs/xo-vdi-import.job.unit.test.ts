@@ -18,7 +18,7 @@ import { isUnloadPrevented } from '@core-test/is-unload-prevented.ts'
 import { VBD_MODE } from '@vates/types'
 import { reactive } from 'vue'
 
-const UPLOAD_ENDPOINT = `srs/${VDI_FORM_SR.id}/vdis?raw=true&name_label=VDI`
+const UPLOAD_ENDPOINT = `srs/${VDI_FORM_SR.id}/vdis?format=raw&name_label=VDI`
 
 function mountImportJob(payload: ImportVdiPayload | undefined) {
   return mountComposableWithI18n(() => useXoVdiImportJob(payload))
