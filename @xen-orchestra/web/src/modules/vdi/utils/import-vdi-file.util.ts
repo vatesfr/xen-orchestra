@@ -1,0 +1,36 @@
+import { getFileExtension } from '@core/utils/file-name.util.ts'
+import { SUPPORTED_VDI_FORMAT } from '@vates/types'
+
+const IMPORT_VDI_FORMAT_BY_EXTENSION = {
+  '.raw': SUPPORTED_VDI_FORMAT.raw,
+  '.vhd': SUPPORTED_VDI_FORMAT.vhd,
+} as const
+
+export type ImportVdiFormat = (typeof IMPORT_VDI_FORMAT_BY_EXTENSION)[keyof typeof IMPORT_VDI_FORMAT_BY_EXTENSION]
+
+export const IMPORT_VDI_ACCEPTED_FILE_TYPES = Object.keys(IMPORT_VDI_FORMAT_BY_EXTENSION)
+
+export function getImportVdiFormat(file: File): ImportVdiFormat | undefined {
+  const extension = getFileExtension(file.name).toLowerCase()
+
+  return IMPORT_VDI_FORMAT_BY_EXTENSION[extension as keyof typeof IMPORT_VDI_FORMAT_BY_EXTENSION]
+}
+
+const VHD_FOOTER_SIZE = 512
+const VHD_COOKIE = 'conectix'
+const VHD_DISK_TYPE_OFFSET = 60
+const VHD_DISK_TYPE_DYNAMIC = 3
+
+// The server reads the VHD footer from the first bytes of the file: only a dynamic VHD has a copy there
+// (a fixed VHD has it at the end only), and a differencing VHD can't be imported without its parent
+export async function isImportableVhd(file: File): Promise<boolean> {
+  const footer = await file.slice(0, VHD_FOOTER_SIZE).arrayBuffer()
+
+  if (footer.byteLength < VHD_FOOTER_SIZE) {
+    return false
+  }
+
+  const cookie = new TextDecoder().decode(footer.slice(0, VHD_COOKIE.length))
+
+  return cookie === VHD_COOKIE && new DataView(footer).getUint32(VHD_DISK_TYPE_OFFSET) === VHD_DISK_TYPE_DYNAMIC
+}

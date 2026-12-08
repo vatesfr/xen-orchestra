@@ -1,0 +1,42 @@
+import { getImportVdiFormat, isImportableVhd } from '@/modules/vdi/utils/import-vdi-file.util.ts'
+import { createVhdFile, VHD_DISK_TYPE } from '@/test/create-vhd-file.ts'
+import { createFile } from '@core-test/create-file.ts'
+
+describe('getImportVdiFormat', () => {
+  it.each([
+    ['disk.raw', 'raw'],
+    ['disk.vhd', 'vhd'],
+    ['DISK.VHD', 'vhd'],
+    ['my.disk.Raw', 'raw'],
+  ])('returns the format of %s', (name, format) => {
+    expect(getImportVdiFormat(createFile(name))).toBe(format)
+  })
+
+  it.each(['disk.qcow2', 'disk', 'disk.vhd.gz'])('returns undefined for %s', name => {
+    expect(getImportVdiFormat(createFile(name))).toBeUndefined()
+  })
+})
+
+describe('isImportableVhd', () => {
+  it('accepts a dynamic VHD', async () => {
+    expect(await isImportableVhd(createVhdFile(VHD_DISK_TYPE.DYNAMIC))).toBe(true)
+  })
+
+  it('rejects a differencing VHD', async () => {
+    expect(await isImportableVhd(createVhdFile(VHD_DISK_TYPE.DIFFERENCING))).toBe(false)
+  })
+
+  it('rejects a file without a VHD footer at its start, as a fixed VHD', async () => {
+    const fixedVhd = new File([new Uint8Array(1024)], 'disk.vhd')
+
+    expect(await isImportableVhd(fixedVhd)).toBe(false)
+  })
+
+  it('rejects a file shorter than a VHD footer', async () => {
+    expect(await isImportableVhd(createFile('disk.vhd'))).toBe(false)
+  })
+
+  it('rejects an empty file', async () => {
+    expect(await isImportableVhd(new File([], 'disk.vhd'))).toBe(false)
+  })
+})
