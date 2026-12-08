@@ -9,11 +9,20 @@ import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collecti
 import { createVmBackupArchive } from '@/test/create-vm-backup-archive.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { findPanelCardTitle } from '@/test/find-card-title.ts'
-import { findCardLabelledValues, findCardRowLabels, findTags, hasCardRowCopy } from '@/test/find-rendered-values.ts'
+import {
+  findCardLabelledValues,
+  findCardRowLabels,
+  findTags,
+  getCardRow,
+  getCardRowLink,
+  hasCardRowCopy,
+} from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
+import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
 import { formatDateTime } from '@core/utils/time.util.ts'
@@ -25,6 +34,8 @@ const job = ref<{ id: string; name?: string }>()
 const br = ref<FrontXoBackupRepository>()
 
 mockXoVmCollection()
+
+mockXoRoutes()
 
 mockModule(import('@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'), () => ({
   useXoBackupJobCollection: (() => ({
@@ -108,13 +119,25 @@ it('shows a full, immutable archive with its tags', () => {
   expect(findTags(wrapper)).toEqual(['daily', 'prod'])
 })
 
+it.each([
+  [true, 'enabled'],
+  [false, 'disabled'],
+])('copies the immutable status as shown (immutable: %s)', (isImmutable, label) => {
+  const wrapper = mountCard(createVmBackupArchive({ isImmutable }))
+
+  expect(getCardRow(wrapper, t('immutable')).getComponent(VtsCopyButton).props('value')).toBe(t(label))
+})
+
 describe('job', () => {
-  it('links an existing job to the job list, with its name to copy', () => {
+  it('links an existing job to its edition in XO 5, with its name to copy', () => {
     job.value = { id: 'backup-job-456', name: 'Daily job' }
 
     const wrapper = mountCard()
 
     expect(findCardLabelledValues(wrapper)[t('job')]).toBe('Daily job')
+    expect(getCardRowLink(wrapper, t('job')).attributes('href')).toBe(
+      'https://xo5.example.com/#/backup/backup-job-456/edit'
+    )
     expect(hasCardRowCopy(wrapper, t('job'))).toBe(true)
   })
 

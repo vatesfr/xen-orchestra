@@ -37,12 +37,7 @@
       <VtsCardRowKeyValue>
         <template #key>{{ t('job') }}</template>
         <template #value>
-          <UiLink
-            v-if="job !== undefined"
-            size="small"
-            icon="object:backup-job"
-            :to="{ name: '/admin/backup-and-replication/jobs', query: { id: job.id } }"
-          >
+          <UiLink v-if="job !== undefined" size="small" icon="object:backup-job" :href="jobHref">
             {{ job.name ?? t('untitled') }}
           </UiLink>
           <template v-else>{{ backupArchive.jobId }}</template>
@@ -89,7 +84,10 @@
       <VtsCardRowKeyValue>
         <template #key>{{ t('immutable') }}</template>
         <template #value>
-          <VtsStatus :status="backupArchive.isImmutable === true" />
+          <VtsStatus :status="isImmutable" />
+        </template>
+        <template #addons>
+          <VtsCopyButton :value="isImmutable ? t('enabled') : t('disabled')" />
         </template>
       </VtsCardRowKeyValue>
     </VtsCardRowList>
@@ -105,6 +103,7 @@ import { getBackupRepositoryIcon } from '@/modules/backup-repository/utils/xo-ba
 import { useXoVmOperationLabel } from '@/modules/vm/composables/xo-vm-operation-label.composable.ts'
 import { type FrontXoVm, useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { getVmIcon } from '@/modules/vm/utils/xo-vm.util.ts'
+import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
 import VtsCardRowList from '@core/components/card/VtsCardRowList.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
@@ -132,6 +131,8 @@ const { useGetBackupJobById } = useXoBackupJobCollection()
 
 const { useGetBackupRepositoryById } = useXoBackupRepositoryCollection()
 
+const { buildXo5Route } = useXoRoutes()
+
 const vm = computed(() => getVmById(backupArchive.vm.uuid as FrontXoVm['id']))
 
 const job = useGetBackupJobById(() => backupArchive.jobId)
@@ -141,6 +142,10 @@ const br = useGetBackupRepositoryById(() => backupArchive.backupRepository)
 const parsedBrUrl = useXoBackupRepositoryParsedUrl(br)
 
 const formattedDate = computed(() => formatDateTime(backupArchive.timestamp))
+
+const jobHref = computed(() => buildXo5Route(`/backup/${backupArchive.jobId}/edit`))
+
+const isImmutable = computed(() => backupArchive.isImmutable === true)
 
 const modeLabel = computed(() => (backupArchive.mode === 'delta' ? t('incremental') : t('full')))
 </script>

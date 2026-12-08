@@ -10,6 +10,7 @@ import { createConfigBackupArchive } from '@/test/create-config-backup-archive.t
 import { findTableColumnCells } from '@/test/find-table-cells.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import { mount } from '@vue/test-utils'
@@ -17,6 +18,8 @@ import { mount } from '@vue/test-utils'
 const brsById = new Map<string, FrontXoBackupRepository>()
 
 const jobsById = new Map<string, { id: string; name?: string }>()
+
+mockXoRoutes()
 
 mockModule(import('@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'), () => ({
   useXoBackupRepositoryCollection: (() => ({
@@ -43,13 +46,13 @@ function mountTable(backupArchives: FrontXoConfigBackupArchive[]) {
 }
 
 describe('job', () => {
-  it('links an existing job to the jobs page', () => {
+  it('links an existing job to its edition in XO 5', () => {
     jobsById.set('backup-job-456', { id: 'backup-job-456', name: 'Daily XO config' })
 
     const jobLink = findTableColumnCells(mountTable([createConfigBackupArchive()]), t('job'))[0].getComponent(UiLink)
 
     expect(jobLink.text()).toBe('Daily XO config')
-    expect(jobLink.attributes('href')).toBe('/admin/backup-and-replication/jobs?id=backup-job-456')
+    expect(jobLink.attributes('href')).toBe('https://xo5.example.com/#/backup/backup-job-456/edit')
   })
 
   it('shows the name kept in the archive, without link, for a deleted job', () => {

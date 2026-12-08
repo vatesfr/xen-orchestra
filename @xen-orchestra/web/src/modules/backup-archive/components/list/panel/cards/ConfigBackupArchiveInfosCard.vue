@@ -4,7 +4,7 @@
       :id="backupArchive.id"
       size="medium"
       :label="jobName"
-      :to="job !== undefined ? { name: '/admin/backup-and-replication/jobs', query: { id: job.id } } : undefined"
+      :href="job !== undefined ? jobHref : undefined"
       icon="object:backup-job"
     />
     <VtsCardRowList>
@@ -18,12 +18,7 @@
       <VtsCardRowKeyValue>
         <template #key>{{ t('job') }}</template>
         <template #value>
-          <UiLink
-            v-if="job !== undefined"
-            size="small"
-            icon="object:backup-job"
-            :to="{ name: '/admin/backup-and-replication/jobs', query: { id: job.id } }"
-          >
+          <UiLink v-if="job !== undefined" size="small" icon="object:backup-job" :href="jobHref">
             {{ jobName }}
           </UiLink>
           <template v-else>{{ jobName }}</template>
@@ -66,6 +61,7 @@ import { useXoBackupJobCollection } from '@/modules/backup-job/remote-resources/
 import { useXoBackupRepositoryParsedUrl } from '@/modules/backup-repository/composables/use-xo-backup-repository-parsed-url.composable.ts'
 import { useXoBackupRepositoryCollection } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import { getBackupRepositoryIcon } from '@/modules/backup-repository/utils/xo-backup-repository.util.ts'
+import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
 import VtsCardRowList from '@core/components/card/VtsCardRowList.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
@@ -86,7 +82,11 @@ const { useGetBackupJobById } = useXoBackupJobCollection()
 
 const { useGetBackupRepositoryById } = useXoBackupRepositoryCollection()
 
+const { buildXo5Route } = useXoRoutes()
+
 const job = useGetBackupJobById(() => backupArchive.jobId)
+
+const jobHref = computed(() => buildXo5Route(`/backup/${backupArchive.jobId}/edit`))
 
 const jobName = computed(() => job.value?.name ?? backupArchive.jobName ?? backupArchive.jobId)
 
