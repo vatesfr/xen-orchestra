@@ -2,6 +2,7 @@ import VdiCreateOrImportDrawer from '@/modules/vdi/components/drawer/VdiCreateOr
 import NewVdiAllocatedSpaceInput from '@/modules/vdi/components/form/new/NewVdiAllocatedSpaceInput.vue'
 import NewVdiOptions from '@/modules/vdi/components/form/new/NewVdiOptions.vue'
 import { IMPORT_VDI_ACCEPTED_FILE_TYPES } from '@/modules/vdi/utils/import-vdi-file.util.ts'
+import { createVhdFile, VHD_DISK_TYPE } from '@/test/create-vhd-file.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
 import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { findShownComponents } from '@/test/find-shown-components.ts'
@@ -12,6 +13,7 @@ import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-
 import { mountWithProps } from '@/test/mount-with-props.ts'
 import {
   EMPTY_VDI_RESULT,
+  IMPORT_VDI_PAYLOAD,
   IMPORT_VDI_RESULT,
   EMPTY_VDI_PAYLOAD,
   VDI_FORM_FILE,
@@ -89,7 +91,8 @@ function findInfoTexts(wrapper: VueWrapper) {
 
 async function pickFile(wrapper: VueWrapper, file: File) {
   getFileInput(wrapper).vm.$emit('select', file)
-  await nextTick()
+  // A VHD is read before it is picked
+  await flushPromises()
 }
 
 const SOURCE_FIELDS = [VtsFileInput, NewVdiAllocatedSpaceInput, NewVdiOptions]
@@ -208,6 +211,18 @@ describe('File source', () => {
       toDangerMessage(t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPES.join(', ') }))
     )
   })
+
+  it('tells under the uploader that a VHD other than a dynamic one is rejected', async () => {
+    const wrapper = await mountDrawer()
+    await chooseSources(wrapper, [t('file')])
+
+    await pickFile(wrapper, createVhdFile(VHD_DISK_TYPE.DIFFERENCING))
+
+    expect(getFileInput(wrapper).props()).toMatchObject({
+      file: undefined,
+      error: toDangerMessage(t('only-dynamic-vhd-accepted')),
+    })
+  })
 })
 
 describe('confirm', () => {
@@ -266,15 +281,20 @@ describe('confirm', () => {
     ])
   })
 
-  it('confirms with the file to import on the VM', async () => {
+  it.each([
+    ['RAW', VDI_FORM_FILE, 'raw'],
+    ['dynamic VHD', createVhdFile(), 'vhd'],
+  ] as const)('confirms with the %s file to import on the VM', async (_, file, format) => {
     const wrapper = await mountDrawer()
     await chooseSources(wrapper, [t('file')])
     await fillShared(wrapper)
-    await pickFile(wrapper, VDI_FORM_FILE)
+    await pickFile(wrapper, file)
 
     await submitDrawer(wrapper)
 
-    expect(wrapper.emitted('confirm')).toEqual([[IMPORT_VDI_RESULT]])
+    expect(wrapper.emitted('confirm')).toEqual([
+      [{ ...IMPORT_VDI_RESULT, payload: { ...IMPORT_VDI_PAYLOAD, file, format } }],
+    ])
   })
 })
 
