@@ -7,13 +7,16 @@ import MetadataBackups from './metadata-backups.mjs'
 const remoteId = 'remote-1'
 const archiveId = `${remoteId}/xo-config-backups/schedule-1/20260101T000000Z`
 const xoConfig = '{"users":[]}'
+const poolUuid = 'b7569d99-30f8-178a-7d94-801de3e29b5b'
+const poolArchiveId = `${remoteId}/xo-pool-metadata-backups/schedule-1/${poolUuid}/20260101T000000Z`
 
 /**
  * @param {object} opts
  * @param {(config: string | Buffer) => Promise<void>} opts.importConfig
  * @param {boolean} [opts.proxy] - whether the remote is behind a proxy
+ * @param {object} [opts.proxyResult] - end log of the restore task of the proxy
  */
-function createMixin({ importConfig, proxy = false }) {
+function createMixin({ importConfig, proxy = false, proxyResult = { status: 'success', result: xoConfig } }) {
   const app = {
     config: { getDuration: () => 0 },
     hooks: { on: () => {} },
@@ -35,8 +38,10 @@ function createMixin({ importConfig, proxy = false }) {
     callProxyMethod: async () =>
       (async function* () {
         yield { id: 'task-1', type: 'start', status: 'pending' }
-        yield { id: 'task-1', type: 'end', status: 'success', result: xoConfig }
+        yield { id: 'task-1', type: 'end', ...proxyResult }
       })(),
+    getXenServerIdByObject: () => 'server-1',
+    getXenServerWithCredentials: async () => ({ host: '192.0.2.1', username: 'root', password: 'secret' }),
     importConfig,
   }
 
@@ -76,4 +81,18 @@ describe('metadataBackup.restoreMetadataBackup() of an XO config', () => {
       })
     })
   }
+})
+
+describe('metadataBackup.restoreMetadataBackup() of a pool through a proxy', () => {
+  it('rejects with an Error when the restore task of the proxy fails', async () => {
+    // a proxy sends the error of its task serialized
+    const result = { code: 'ENOENT', message: 'ENOENT: no such file or directory', name: 'Error' }
+    const mixin = createMixin({ proxy: true, proxyResult: { status: 'failure', result } })
+
+    await assert.rejects(
+      mixin.restoreMetadataBackup({ id: poolArchiveId, poolUuid }),
+      error => error instanceof Error && error.message === result.message && error.code === 'ENOENT'
+    )
+    assert.equal(mixin.runningMetadataRestores.size, 0)
+  })
 })

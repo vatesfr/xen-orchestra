@@ -463,8 +463,13 @@ export default class metadataBackup {
             await onLogFct(log)
           }
         } catch (error) {
-          // the log handler throws the serialized error of a failed root task: prefer the import error itself
-          throw importError ?? error
+          // the log handler throws the result of a failed root task, which is a serialized error (a
+          // plain object) when the task ran on the proxy: prefer the import error itself, and never
+          // reject with something that is not an Error
+          if (importError !== undefined) {
+            throw importError
+          }
+          throw error instanceof Error ? error : Object.assign(new Error(error.message), error)
         }
       } else {
         const handler = await app.getRemoteHandler(remoteId)

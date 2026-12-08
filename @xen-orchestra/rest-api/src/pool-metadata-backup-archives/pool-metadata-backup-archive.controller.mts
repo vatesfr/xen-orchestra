@@ -23,6 +23,7 @@ import {
   asynchronousActionResp,
   badRequestResp,
   forbiddenOperationResp,
+  invalidParameters,
   noContentResp,
   notFoundResp,
   unauthorizedResp,
@@ -115,12 +116,12 @@ export class PoolMetadataBackupArchiveController extends XoController<XoPoolBack
    * from this archive. The current database of the pool is overwritten.
    *
    * By default, the metadata are restored on the pool they were backed up from, which must be
-   * connected to this Xen Orchestra. Pass `pool` to restore them on another pool, for instance
+   * connected to this Xen Orchestra. Pass `poolId` to restore them on another pool, for instance
    * after the hosts have been reinstalled: its database is overwritten with the one of the archive,
    * whatever pool it comes from.
    *
    * @example id "1af95910-01b4-4e87-9c2f-d895cafe0776/xo-pool-metadata-backups/8db1c2da-2635-436f-8f78-62079fea3aa6/b7569d99-30f8-178a-7d94-801de3e29b5b/20250918T132942Z"
-   * @example body { "pool": "355ee47d-ff4c-4924-3db2-fd86ae629676" }
+   * @example body { "poolId": "355ee47d-ff4c-4924-3db2-fd86ae629676" }
    */
   @Example(taskLocation)
   @Extension('x-mcp-exposure', 'confirm')
@@ -129,26 +130,24 @@ export class PoolMetadataBackupArchiveController extends XoController<XoPoolBack
   @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
   @Response(noContentResp.status, noContentResp.description)
   @Response(notFoundResp.status, notFoundResp.description)
+  @Response(invalidParameters.status, invalidParameters.description)
   async restorePoolMetadata(
     @Path() id: string,
-    @Body() body?: { pool?: string },
+    @Body() body?: { poolId?: string },
     @Query() sync?: boolean
   ): CreateActionReturnType<void> {
     const archiveId = id as XoPoolBackupArchive['id']
-    const poolId = body?.pool as XoPool['id'] | undefined
-    // fail with a 404 instead of a failed task when the archive or the given pool does not exist
-    // (when no pool is given and the pool of the archive is not connected, the task fails)
-    await this.getObject(archiveId)
-    if (poolId !== undefined) {
-      this.restApi.getObject<XoPool>(poolId, 'pool')
-    }
+    const poolId = body?.poolId as XoPool['id'] | undefined
+    // fail with a 404 instead of a failed task when the archive or the target pool does not exist
+    const archive = await this.getObject(archiveId)
+    this.restApi.getObject<XoPool>(poolId ?? (archive.pool.uuid as XoPool['id']), 'pool')
 
     const action = () => this.#poolMetadataBackupArchiveService.restorePoolMetadata(archiveId, poolId)
 
     return this.createAction<void>(action, {
       sync,
       statusCode: noContentResp.status,
-      taskProperties: { args: body, name: 'restore pool metadata', objectId: archiveId },
+      taskProperties: { name: 'restore pool metadata', objectId: archiveId, params: body },
     })
   }
 }

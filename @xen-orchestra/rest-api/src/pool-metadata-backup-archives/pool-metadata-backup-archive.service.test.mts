@@ -129,6 +129,19 @@ describe('PoolMetadataBackupArchiveService', () => {
       await assert.rejects(service.getPoolMetadataBackupArchive(unknownArchiveId), isNoSuchArchive)
     })
 
+    for (const poolSegment of ['constructor', '__proto__', 'toString']) {
+      it(`throws noSuchObject when the pool segment of the id is "${poolSegment}"`, async () => {
+        const { service } = createService()
+
+        await assert.rejects(
+          service.getPoolMetadataBackupArchive(
+            `${backupRepositoryId}/xo-pool-metadata-backups/${scheduleId}/${poolSegment}/20250801T080832Z` as XoPoolBackupArchive['id']
+          ),
+          isNoSuchArchive
+        )
+      })
+    }
+
     it('throws noSuchObject on an XO config archive without listing anything', async () => {
       const { calls, service } = createService()
 

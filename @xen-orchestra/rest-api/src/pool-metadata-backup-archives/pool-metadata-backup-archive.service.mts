@@ -49,9 +49,11 @@ export class PoolMetadataBackupArchiveService {
       throw noSuchObject(id, 'pool-metadata-backup-archive')
     }
 
-    const { backupRepositoryId, poolUuid } = parsedId
-    const { pool } = await this.#restApi.xoApp.listMetadataBackups([backupRepositoryId])
-    const archive = pool[backupRepositoryId]?.[poolUuid as string as XoPool['id']]?.find(archive => archive.id === id)
+    // no lookup by a key taken from the id: it would read inherited properties (`constructor`, `__proto__`…)
+    const { pool } = await this.#restApi.xoApp.listMetadataBackups([parsedId.backupRepositoryId])
+    const archive = Object.values(pool)
+      .flatMap(archivesByPool => Object.values(archivesByPool).flat())
+      .find(archive => archive.id === id)
     if (archive === undefined) {
       throw noSuchObject(id, 'pool-metadata-backup-archive')
     }
