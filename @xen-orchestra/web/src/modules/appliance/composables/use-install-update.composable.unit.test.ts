@@ -5,6 +5,7 @@ import { useXoaPackages } from '@/modules/appliance/remote-resources/use-xoa-pac
 import { useXoaUpdateChannel } from '@/modules/appliance/remote-resources/use-xoa-update-channel.ts'
 import type { ApplianceUpgrade } from '@/modules/appliance/types/appliance-upgrade.type.ts'
 import { useXoRunningTaskCount } from '@/modules/task/composables/xo-running-task-count.composable.ts'
+import { XO_LINKS } from '@/shared/constants.ts'
 import { t } from '@/test/i18n.ts'
 import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
@@ -75,7 +76,17 @@ describe('openInstallUpdateDrawer', () => {
   it('opens the drawer with the versions', () => {
     mountInstallUpdate().openInstallUpdateDrawer()
 
-    expect(getDrawer().open).toHaveBeenCalledWith({ props: expect.objectContaining(VERSIONS) })
+    expect(getDrawer().open).toHaveBeenCalledWith({
+      props: expect.objectContaining({ ...VERSIONS, channel: t('appliance:channel-stable') }),
+    })
+  })
+
+  it('links the drawer to the release of the channel in the changelog', () => {
+    mountInstallUpdate().openInstallUpdateDrawer()
+
+    expect(getDrawer().open).toHaveBeenCalledWith({
+      props: expect.objectContaining({ changelogUrl: `${XO_LINKS.CHANGELOG}#stable` }),
+    })
   })
 
   it('names the channel as unknown while it is not known', () => {

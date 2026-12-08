@@ -35,7 +35,7 @@
           <VtsTabularKeyValueRow :label="t('appliance:new-version')" :value="nextVersion" />
           <VtsTabularKeyValueRow :label="t('appliance:release-channel')" :value="channel" />
         </VtsTabularKeyValueList>
-        <UiLink v-if="nextVersion !== undefined" :href="XO_LINKS.CHANGELOG" size="small">
+        <UiLink v-if="nextVersion !== undefined" :href="changelogUrl" size="small">
           {{ t('appliance:whats-new-in', { version: nextVersion }) }}
         </UiLink>
       </UiCard>
@@ -53,7 +53,6 @@
 <script lang="ts" setup>
 import InstallUpdateForm from '@/modules/appliance/components/form/install-update/InstallUpdateForm.vue'
 import type { InstallUpdatePayload } from '@/modules/appliance/form/install-update/use-install-update-form.ts'
-import { XO_LINKS } from '@/shared/constants.ts'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
 import VtsTabularKeyValueList from '@core/components/tabular-key-value-list/VtsTabularKeyValueList.vue'
@@ -68,6 +67,7 @@ import { useI18n } from 'vue-i18n'
 
 const { pendingTaskCount, isPendingTaskCountKnown, nextVersion } = defineProps<{
   channel: string
+  changelogUrl: string
   pendingTaskCount: number
   isPendingTaskCountKnown: boolean
   currentVersion?: string

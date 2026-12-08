@@ -1,3 +1,4 @@
+import { useXoaChangelogUrl } from '@/modules/appliance/composables/use-xoa-changelog-url.composable.ts'
 import { useXoaUpdateChannelLabel } from '@/modules/appliance/composables/use-xoa-update-channel-label.composable.ts'
 import { useXoaUpgrade } from '@/modules/appliance/composables/use-xoa-upgrade.composable.ts'
 import type { InstallUpdatePayload } from '@/modules/appliance/form/install-update/use-install-update-form.ts'
@@ -9,6 +10,8 @@ import { computed } from 'vue'
 
 export function useInstallUpdate() {
   const { channelLabel } = useXoaUpdateChannelLabel()
+
+  const { changelogUrl } = useXoaChangelogUrl()
 
   const { currentVersion, nextVersion } = useXoaPackages()
 
@@ -28,6 +31,7 @@ export function useInstallUpdate() {
 
   const props = reactiveComputed(() => ({
     channel: channelLabel.value,
+    changelogUrl: changelogUrl.value,
     currentVersion: currentVersion.value,
     nextVersion: nextVersion.value,
     pendingTaskCount: pendingTaskCount.value,

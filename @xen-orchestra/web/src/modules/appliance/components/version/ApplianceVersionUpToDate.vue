@@ -35,7 +35,7 @@
           <template v-else>{{ t('no-snapshot-detected') }}</template>
         </template>
       </VtsCardRowKeyValue>
-      <UiLink v-if="currentVersion !== undefined" :href="XO_LINKS.CHANGELOG" size="small">
+      <UiLink v-if="currentVersion !== undefined" :href="changelogUrl" size="small">
         {{ t('appliance:whats-new-in', { version: currentVersion }) }}
       </UiLink>
     </div>
@@ -45,7 +45,6 @@
 <script lang="ts" setup>
 import type { FrontXoVmSnapshot } from '@/modules/snapshot/components/remote-resources/use-xo-vm-snapshot-collection.ts'
 import { getLatestVmSnapshot } from '@/modules/snapshot/utils/xo-vm-snapshot.util.ts'
-import { XO_LINKS } from '@/shared/constants.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import VtsStateHeroIllustration from '@core/components/state-hero/VtsStateHeroIllustration.vue'
@@ -56,6 +55,7 @@ import { computed } from 'vue'
 import { I18nT, useI18n } from 'vue-i18n'
 
 const { upgradeSnapshots } = defineProps<{
+  changelogUrl: string
   checking: boolean
   currentVersion?: string
   upgradeSnapshots?: FrontXoVmSnapshot[]

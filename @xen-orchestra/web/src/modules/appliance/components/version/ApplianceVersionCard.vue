@@ -11,13 +11,24 @@
         <VtsInlineParts separator="bullet">
           <span>{{ t('appliance:channel', { channel }) }}</span>
           <span v-if="checking">{{ t('appliance:checking-now') }}</span>
+          <I18nT v-else-if="lastCheckedDate !== undefined" keypath="appliance:last-check" scope="global" tag="span">
+            <template #date>
+              <code>{{ lastCheckedDate }}</code>
+            </template>
+          </I18nT>
         </VtsInlineParts>
       </template>
     </UiCardTitle>
 
     <ApplianceUpgradeProgress v-if="upgrade !== undefined" :upgrade />
 
-    <ApplianceVersionUpToDate v-else-if="isUpToDateLayoutShown" :checking :current-version :upgrade-snapshots />
+    <ApplianceVersionUpToDate
+      v-else-if="isUpToDateLayoutShown"
+      :changelog-url
+      :checking
+      :current-version
+      :upgrade-snapshots
+    />
 
     <template v-else>
       <div class="versions">
@@ -53,7 +64,7 @@
           <UiLink :href="XO_LINKS.BLOG" size="small">
             {{ t('appliance:blog-post') }}
           </UiLink>
-          <UiLink :href="XO_LINKS.CHANGELOG" size="small">
+          <UiLink :href="changelogUrl" size="small">
             {{ t('appliance:changelog') }}
           </UiLink>
         </div>
@@ -87,12 +98,15 @@ import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiTag, { type TagAccent } from '@core/components/ui/tag/UiTag.vue'
+import { formatDateTime } from '@core/utils/time.util.ts'
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { I18nT, useI18n } from 'vue-i18n'
 
-const { checking, hasUpdates, packages, registered, upgrade } = defineProps<{
+const { checking, hasUpdates, packages, registered, upgrade, lastCheckedAt } = defineProps<{
   channel: string
+  changelogUrl: string
   checking: boolean
+  lastCheckedAt?: number
   hasUpdates: boolean
   packages: AppliancePackage[]
   registered: boolean
@@ -122,6 +136,14 @@ const statusTag = computed<{ label: string; accent: TagAccent; icon?: IconName }
   }
 
   return { label: t('appliance:update-available'), accent: 'info', icon: 'action:download' }
+})
+
+const lastCheckedDate = computed(() => {
+  if (lastCheckedAt === undefined) {
+    return undefined
+  }
+
+  return formatDateTime(lastCheckedAt)
 })
 
 const unknownNextVersionDetail = computed(() => {
