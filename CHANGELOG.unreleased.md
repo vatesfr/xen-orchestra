@@ -53,7 +53,7 @@
 - [Hub/Kubernetes] Prevent newly created cluster VMs from keeping an extra cloud-init disk used to install the Xen guest agent (PR [#10371](https://github.com/vatesfr/xen-orchestra/pull/10371))
 - [REST API] `PATCH /rest/v0/users/:id` now accepts the `defaultHomeFilters`, `filters`, `sshKeys` and `xsCredentials` preferences. `preferences` now replaces all the existing preferences (except `otp`) and `otp` or unknown keys are rejected (PR [#10848](https://github.com/vatesfr/xen-orchestra/pull/10848))
 - [MCP] Expose `PATCH /vms/{id}`, `POST /pools/{id}/actions/add_host` and `POST`/`PATCH /backup-repositories` as action tools, they were missing their MCP exposure policy (PR [#10954](https://github.com/vatesfr/xen-orchestra/pull/10954))
-- [Pool/Dashboard] Fix the top 5 VMs by RAM and CPU usage sometimes showing the VMs of another pool, when that pool's dashboard had been opened shortly before
+- [Pool/Dashboard] Fix the top 5 VMs by RAM and CPU usage sometimes showing the VMs of another pool, when that pool's dashboard had been opened shortly before (PR [#11012](https://github.com/vatesfr/xen-orchestra/pull/11012))
 
 ### Packages to release
 
