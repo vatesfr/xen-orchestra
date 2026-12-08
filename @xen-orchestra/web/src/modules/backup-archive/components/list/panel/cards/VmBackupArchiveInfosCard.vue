@@ -3,7 +3,7 @@
     <UiPanelCardTitle
       :id="backupArchive.id"
       size="medium"
-      :label="vm?.name_label ?? backupArchive.vm.name_label"
+      :label="title"
       :href="restoreHref"
       :icon="vm !== undefined ? getVmIcon(vm) : 'object:vm'"
       :icon-tooltip="vm !== undefined ? getVmIconTooltip(vm) : undefined"
@@ -142,6 +142,8 @@ const br = useGetBackupRepositoryById(() => backupArchive.backupRepository)
 const parsedBrUrl = useXoBackupRepositoryParsedUrl(br)
 
 const formattedDate = computed(() => formatDateTime(backupArchive.timestamp))
+
+const title = computed(() => `${vm.value?.name_label ?? backupArchive.vm.name_label} ${formattedDate.value}`)
 
 const jobHref = computed(() => buildXo5Route(`/backup/${backupArchive.jobId}/edit`))
 

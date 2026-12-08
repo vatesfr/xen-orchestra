@@ -3,7 +3,7 @@
     <UiPanelCardTitle
       :id="backupArchive.id"
       size="medium"
-      :label="pool?.name_label ?? backupArchive.pool.name_label"
+      :label="title"
       :href="restoreHref"
       icon="object:pool"
     />
@@ -102,4 +102,6 @@ const br = useGetBackupRepositoryById(() => backupArchive.backupRepository)
 const parsedBrUrl = useXoBackupRepositoryParsedUrl(br)
 
 const formattedDate = computed(() => formatDateTime(backupArchive.timestamp))
+
+const title = computed(() => `${pool.value?.name_label ?? backupArchive.pool.name_label} ${formattedDate.value}`)
 </script>

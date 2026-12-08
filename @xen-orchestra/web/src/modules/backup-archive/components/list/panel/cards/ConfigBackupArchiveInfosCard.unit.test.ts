@@ -52,22 +52,13 @@ function mountCard(backupArchive: FrontXoConfigBackupArchive = createConfigBacku
 }
 
 describe('title', () => {
-  it('names the archive after its existing job, links to the metadata restore page of XO 5 and shows the archive id', () => {
-    job.value = { id: 'backup-job-456', name: 'Daily XO config' }
+  it('names the archive XO config with its date, links to the metadata restore page of XO 5 and shows the archive id', () => {
+    const backupArchive = createConfigBackupArchive()
 
-    const wrapper = mountCard()
+    const wrapper = mountCard(backupArchive)
 
-    expect(findPanelCardTitle(wrapper)).toContain('Daily XO config')
+    expect(findPanelCardTitle(wrapper)).toContain(`${t('backup:xo-config')} ${formatDateTime(backupArchive.timestamp)}`)
     expect(findPanelCardTitle(wrapper)).toContain('config-backup-archive-123')
-    expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).attributes('href')).toBe(
-      'https://xo5.example.com/#/backup/restore/metadata'
-    )
-  })
-
-  it('uses the job name kept in the archive, still linked to the metadata restore page of XO 5, for a deleted job', () => {
-    const wrapper = mountCard()
-
-    expect(findPanelCardTitle(wrapper)).toContain('Archived job')
     expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).attributes('href')).toBe(
       'https://xo5.example.com/#/backup/restore/metadata'
     )
