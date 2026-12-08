@@ -47,6 +47,7 @@
 - [REST API] The ACL documentation now lists the `mount` and `export` actions of the `backup-archive` resource (PR [#10970](https://github.com/vatesfr/xen-orchestra/pull/10970))
 - [V2V] Disks of a VMware VM sharing the same path on different datastores are no longer mapped to the same disk when an import transfers its delta or is resumed (PR [#11054](https://github.com/vatesfr/xen-orchestra/pull/11054))
 - [V2V] Importing a VMware VM whose `.vmx` writes device keys in lowercase (e.g. Veeam replicas) no longer fails with `404 Not Found …/undefined` (PR [#11069](https://github.com/vatesfr/xen-orchestra/pull/11069))
+- [V2V] Resuming an import whose disks were moved to another SR (which drops their import marks) now fails before anything is transferred, naming the disks to detach or delete, instead of failing with `DEVICE_ALREADY_EXISTS` and leaving an orphan VDI; the VDI created by a failed import is removed (PR [#XXXXX](https://github.com/vatesfr/xen-orchestra/pull/XXXXX))
 
 ### Packages to release
 
