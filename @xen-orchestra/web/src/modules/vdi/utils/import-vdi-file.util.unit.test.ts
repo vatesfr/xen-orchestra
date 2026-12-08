@@ -25,11 +25,11 @@ describe('isImportableVhd', () => {
   it.each([
     ['fixed', VHD_DISK_TYPE.FIXED],
     ['differencing', VHD_DISK_TYPE.DIFFERENCING],
-  ])('rejects the footer of a %s VHD', async (_, diskType) => {
+  ])('rejects a VHD footer of the %s disk type', async (_, diskType) => {
     expect(await isImportableVhd(createVhdFile(diskType))).toBe(false)
   })
 
-  it('rejects a file without the VHD cookie, as a fixed VHD or a non-VHD file', async () => {
+  it('rejects a file without the VHD cookie at its start, as a fixed VHD or a non-VHD file', async () => {
     expect(await isImportableVhd(createVhdFile(VHD_DISK_TYPE.DYNAMIC, { withCookie: false }))).toBe(false)
   })
 

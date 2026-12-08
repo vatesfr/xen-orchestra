@@ -6,8 +6,8 @@ export const VHD_DISK_TYPE = {
 
 /**
  * A `.vhd` file starting with a 512-byte VHD footer (`conectix` cookie, disk type at byte 60), as a dynamic or
- * differencing VHD does. A fixed VHD has no footer at its start: build it with `createFile` instead.
- * `withCookie: false` leaves the cookie out, for a file that only looks like a footer.
+ * differencing VHD does. `withCookie: false` leaves the cookie out, as at the start of a fixed VHD (its footer is
+ * at its end only) or of a non-VHD file.
  */
 export function createVhdFile(diskType: number = VHD_DISK_TYPE.DYNAMIC, { withCookie = true } = {}) {
   const footer = new Uint8Array(512)

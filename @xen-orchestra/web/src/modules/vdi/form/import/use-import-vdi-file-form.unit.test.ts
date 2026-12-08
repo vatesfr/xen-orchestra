@@ -9,7 +9,6 @@ import {
   VDI_SHARED_PAYLOAD,
 } from '@/test/vdi-form-fixtures.ts'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
-import { createFile } from '@core-test/create-file.ts'
 import { ref } from 'vue'
 
 function mountFileForm(name = '') {
@@ -52,15 +51,12 @@ describe('fileBindings', () => {
     expect(form.fileBindings.error).toBeUndefined()
   })
 
-  it.each([
-    ['a differencing VHD', createVhdFile(VHD_DISK_TYPE.DIFFERENCING)],
-    ['a fixed VHD, without a footer at its start', createFile('fixed.vhd')],
-  ])('rejects %s and keeps the picked file and the VDI name', async (_, vhdFile) => {
+  it('rejects a VHD other than a dynamic one, and keeps the picked file and the VDI name', async () => {
     const { form, nameLabel } = mountFileForm()
     await form.fileBindings.onSelect(VDI_FORM_FILE)
     nameLabel.value = ''
 
-    await form.fileBindings.onSelect(vhdFile)
+    await form.fileBindings.onSelect(createVhdFile(VHD_DISK_TYPE.DIFFERENCING))
 
     expect(form.fileBindings.error).toEqual(toDangerMessage(form.t('only-dynamic-vhd-accepted')))
     expect(form.fileBindings.file).toBe(VDI_FORM_FILE)
