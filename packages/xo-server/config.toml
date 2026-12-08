@@ -341,12 +341,8 @@ maxRamAllocatedPerSseClient = 20
 # Allow to set a limit of events queued for a client watching the tasks
 # collection (`GET /rest/v0/tasks?watch=true`) before destroying the client
 maxEventsQueuedPerWatchClient = 1000
-# CAPI kubernetes proxy
-# kubernetesProxyUrl = 'http://url:port'
-# kubernetesProxyTimeout = '10 sec'
-# API key sent to the CAPI, which rejects any request without it.
-# Required to use the kubernetes endpoints, usually set at installation.
-# kubernetesProxyKey = 'my-api-key'
+# Timeout of the requests sent to the kubernetes proxy
+kubernetesProxyTimeout = '10 sec'
 
 [jsonrpc-api]
 xvaImportFromUrlTimeout = '6s'
