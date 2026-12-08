@@ -10,6 +10,7 @@ import { TaskProgressHandler } from '@xen-orchestra/backups/_runners/_vmRunners/
 import {
   diskIsAlreadyImported,
   findPreviouslyImportedIndex,
+  toUserdevice,
   VDI_DISK_PATH_KEY,
   VDI_LEGACY_CID_KEY,
 } from './_diskIdentity.mjs'
@@ -157,7 +158,7 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
         VDI: vdiRef,
         VM: vm.$ref,
         device: `xvd${String.fromCharCode('a'.charCodeAt(0) + userdevice)}`,
-        userdevice: String(userdevice < 3 ? userdevice : userdevice + 1),
+        userdevice: toUserdevice(userdevice),
       })
       Task.info(`vbd created `, diskPath)
     }
