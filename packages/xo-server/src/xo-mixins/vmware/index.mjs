@@ -139,9 +139,9 @@ export default class MigrateVm {
           VCPUs_max: nCpus,
         })
       )
-      $defer.onFailure(async () => {
-        await xapi.call('VM.destroy', vm.$ref)
-      })
+      // with its disks: a VM that no longer exists cannot be resumed from, the VDIs already imported
+      // would only be left behind on the SR. `VDI_destroy` waits for the import task to let go of a VDI
+      $defer.onFailure(() => xapi.VM_destroy(vm.$ref))
       await Promise.all([
         vm.update_HVM_boot_params('firmware', firmware),
         vm.update_platform('device-model', 'qemu-upstream-' + (firmware === 'uefi' ? 'uefi' : 'compat')),
