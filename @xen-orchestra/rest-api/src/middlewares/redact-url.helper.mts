@@ -1,4 +1,4 @@
-const AUTHENTICATION_TOKEN_SEGMENT = /(\/authentication_tokens\/)[^/?#]+/g
+const AUTHENTICATION_TOKEN_SEGMENT = /(\/authentication_tokens\/)[^/?#]+/gi
 
 /**
  * Masks the secrets found in a request URL before it is logged.

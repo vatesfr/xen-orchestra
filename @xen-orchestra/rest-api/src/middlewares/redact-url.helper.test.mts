@@ -20,6 +20,13 @@ describe('redactUrl()', () => {
     )
   })
 
+  it('masks the id whatever the case of the path, as Express routes are case-insensitive', () => {
+    assert.equal(
+      redactUrl('/rest/v0/users/me/Authentication_Tokens/secret'),
+      '/rest/v0/users/me/Authentication_Tokens/<redacted>'
+    )
+  })
+
   it('leaves other URLs untouched', () => {
     assert.equal(redactUrl('/users/me/authentication_tokens'), '/users/me/authentication_tokens')
     assert.equal(redactUrl('/vms?filter=power_state:Running'), '/vms?filter=power_state:Running')

@@ -60,16 +60,19 @@ export class UserService {
     }
   }
 
-  async deleteAuthenticationToken(userId: XoUser['id'], tokenId: XoAuthenticationToken['id']): Promise<void> {
+  async deleteAuthenticationToken(
+    userId: XoUser['id'],
+    authenticationTokenId: XoAuthenticationToken['id']
+  ): Promise<void> {
     const xoApp = this.#restApi.xoApp
 
     const tokens = await xoApp.getAuthenticationTokensForUser(userId)
-    if (!tokens.some(token => token.id === tokenId)) {
-      throw noSuchObject(tokenId, 'authentication-token')
+    if (!tokens.some(token => token.id === authenticationTokenId)) {
+      throw noSuchObject(authenticationTokenId, 'authentication-token')
     }
 
     // filter on the owner too: the token must never be deleted on behalf of another user
-    await xoApp.deleteAuthenticationTokens({ filter: { __and: [{ user_id: userId }, { id: tokenId }] } })
+    await xoApp.deleteAuthenticationTokens({ filter: { __and: [{ user_id: userId }, { id: authenticationTokenId }] } })
   }
 
   // go through the sign-in flow to get its throttling, its failed-attempts log and its audit events

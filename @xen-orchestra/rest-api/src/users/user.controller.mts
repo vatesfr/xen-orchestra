@@ -659,21 +659,21 @@ export class UserController extends XoController<XoUser> {
    * Deleting the token used by the current request signs it out.
    *
    * @example id "me"
-   * @example tokenId "N6Wp0SlQ3SI9s3aCXp4RkyN0pmEbFKnTqxFKGzWTY5k"
+   * @example authenticationTokenId "N6Wp0SlQ3SI9s3aCXp4RkyN0pmEbFKnTqxFKGzWTY5k"
    */
   @Extension('x-mcp-exposure', 'confirm')
-  @Delete('{id}/authentication_tokens/{tokenId}')
+  @Delete('{id}/authentication_tokens/{authenticationTokenId}')
   @Security('*', ['acl'])
   @SuccessResponse(noContentResp.status, noContentResp.description)
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
   @Response(notFoundResp.status, notFoundResp.description)
-  async deleteAuthenticationToken(@Path() id: string, @Path() tokenId: string): Promise<void> {
+  async deleteAuthenticationToken(@Path() id: string, @Path() authenticationTokenId: string): Promise<void> {
     const user = this.restApi.getCurrentUser()
     if (user.id !== id) {
       throw forbiddenOperation('delete authentication token', 'you can only delete your own tokens')
     }
 
-    await this.#userService.deleteAuthenticationToken(user.id, tokenId as XoAuthenticationToken['id'])
+    await this.#userService.deleteAuthenticationToken(user.id, authenticationTokenId as XoAuthenticationToken['id'])
   }
 
   /**
