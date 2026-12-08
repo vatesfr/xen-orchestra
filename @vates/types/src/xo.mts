@@ -222,7 +222,6 @@ export type XoVmBackupArchive = {
 }
 
 type XoMetadataBackupArchive = {
-  id: Branded<'metadata-backup-archive'>
   backupRepository: XoBackupRepository['id']
   jobId: XoVmBackupJob['id']
   jobName: XoVmBackupJob['name']
@@ -849,6 +848,7 @@ export type XoTask = {
       | 'server'
       | 'task'
       | 'user'
+      | 'xo-config-backup-archive'
       | 'acl-privilege'
       | 'acl-role'
     params?: Record<string, unknown>
@@ -878,7 +878,13 @@ export type XoUser = {
   name?: string
   permission: 'none' | 'admin'
   pw_hash?: string
-  preferences: Record<string, string>
+  preferences: {
+    defaultHomeFilters?: { [type: string]: string }
+    filters?: { [type: string]: { [name: string]: string } }
+    sshKeys?: { key: string; title: string }[]
+    xsCredentials?: { apikey: string; username: string }
+    otp?: string
+  }
   username?: string
 }
 

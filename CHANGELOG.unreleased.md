@@ -5,6 +5,8 @@
 
 ### Security
 
+- [REST API] The OTP secret and the XenServer API key (`xsCredentials`) of users are no longer returned by the REST API (PR [#10848](https://github.com/vatesfr/xen-orchestra/pull/10848))
+
 ### Enhancements
 
 > Users must be able to say: "Nice enhancement, I'm eager to test it"
@@ -13,6 +15,7 @@
 - [Forms] Disabled fields can show why they are disabled, with a lock icon under the field (PR [#10958](https://github.com/vatesfr/xen-orchestra/pull/10958))
 - [Forms] The backup repository, storage repository, VM creation, VDI, private network and traffic rule forms show why a field is disabled (PR [#10962](https://github.com/vatesfr/xen-orchestra/pull/10962))
 - [@vates/task] With the new `skipSubtasksAfterAbort` option of a root task, a subtask created after the abort fails without running, unless it is created with `cleanup: true`, which is meant for the cleanup steps of an aborted task (PR [#10875](https://github.com/vatesfr/xen-orchestra/pull/10875))
+- [REST API] Restore the XO configuration from a metadata backup with `POST /rest/v0/xo-config-backup-archives/{id}/actions/restore`, and list the available archives with `GET /rest/v0/xo-config-backup-archives` (PR [#10960](https://github.com/vatesfr/xen-orchestra/pull/10960))
 - [Pool] In the pool header, the "New VM" button comes before "Add host", in the same order as in the treeview (PR [#10897](https://github.com/vatesfr/xen-orchestra/pull/10897))
 - [Forms & backups] Checkboxes and radio buttons fix style, backup job form fix style (PR [#10940](https://github.com/vatesfr/xen-orchestra/pull/10940))
 - [XO5/Backup] The backup job list no longer crashes on metadata jobs created in XO 6 with all or dynamically selected pools, and shows the modes of jobs targeting all or dynamically selected repositories (PR [#10933](https://github.com/vatesfr/xen-orchestra/pull/10933))
@@ -25,14 +28,21 @@
 - [XO6/SR] Add VDIs tab to the dedicated Storage Repository page (PR [#10142](https://github.com/vatesfr/xen-orchestra/pull/10142))
 - [REST API] The SSE connection is closed when what the user can see in a subscribed collection changes (privileges, roles, groups or permission) (PR [#10640](https://github.com/vatesfr/xen-orchestra/pull/10640))
 - [XO6/Backup jobs] Edit a backup job (PR [#10811](https://github.com/vatesfr/xen-orchestra/pull/10811))
+- [REST API] Upgrade a proxy appliance: `POST /rest/v0/proxies/:id/actions/upgrade` (PR [#10872](https://github.com/vatesfr/xen-orchestra/pull/10872))
+- [REST API] Change a password with `POST /users/{id}/actions/change_password`: your own password requires the old one, and all the other sessions and API tokens of the user are revoked (PR [#10979](https://github.com/vatesfr/xen-orchestra/pull/10979))
+- [REST API] **Breaking:** `PATCH /users/{id}` no longer accepts `password`, use `POST /users/{id}/actions/change_password` instead (PR [#10979](https://github.com/vatesfr/xen-orchestra/pull/10979))
+- [REST API] Enable and disable OTP for a user with `POST /rest/v0/users/:id/actions/enable_otp` and `POST /rest/v0/users/:id/actions/disable_otp` (PR [#10848](https://github.com/vatesfr/xen-orchestra/pull/10848))
+- [Backups] An aborted backup job running in the xo-server process (`backups.disableWorkers`) can stop right away, without waiting for its cleanup: the old snapshots and backups, the unused data and the unfinished merges are then cleaned by the next run. From the REST API: `POST /rest/v0/tasks/{id}/actions/abort` with `{ "skipCleanup": true }` (PR [#10918](https://github.com/vatesfr/xen-orchestra/pull/10918))
 
 ### Bug fixes
 
 > Users must be able to say: "I had this issue, happy to know it's fixed"
 
+- [XO6] Improve VM list responsiveness with many VMs (Issue [#10993](https://github.com/vatesfr/xen-orchestra/issues/10993))
 - [Backup reports] Aborted or interrupted VMs are no longer counted as failed (PR [#10875](https://github.com/vatesfr/xen-orchestra/pull/10875))
 - [Backup/Merge worker] Fix the merge worker exiting with `ENOENT` when a queued task has already been removed (Issue [#10763](https://github.com/vatesfr/xen-orchestra/issues/10763))
 - [Backup] Correctly cleanup the snapshot of a VM without any backed up disk: only a CDROM or only `[NOBAK]` disks (PR [#10789](https://github.com/vatesfr/xen-orchestra/pull/10789))
+- [Backup/Restore] Restoring an XO configuration from a metadata backup now reports an error when the configuration cannot be imported, instead of ending as a success (PR [#10960](https://github.com/vatesfr/xen-orchestra/pull/10960))
 - [SDN Controller] Network traffic rules are now enforced on VMs started after the rule was created, when a pool's first traffic rule is a network rule: only VIF rules used to set up the SDN controller's event handling, so such network rules were recorded but never (re)applied (PR [#10917](https://github.com/vatesfr/xen-orchestra/pull/10917))
 - [Layout] The page no longer slides sideways to show the closed side panel or "My tasks" when the keyboard focus moves past the last element of the page, and their content can no longer be reached while they are closed (PR [#10973](https://github.com/vatesfr/xen-orchestra/pull/10973))
 - [VIF] Display the locking mode as a translated label in the VIF table, side panel and page, and name VIFs "VIF #0" instead of "VIF0" (PR [#10686](https://github.com/vatesfr/xen-orchestra/pull/10686))
@@ -42,6 +52,10 @@
 - [xo-server] Fix XO taking up to a minute to reconnect to a pool after its toolstack restarts, with actions failing with `AssertionError` (PR [#10834](https://github.com/vatesfr/xen-orchestra/pull/10834))
 - [Backups] After a merge in the middle of a delta chain, its disks are no longer reported as full (PR [#10685](https://github.com/vatesfr/xen-orchestra/pull/10685))
 - [V2V] After docking, a UEFI Linux VM using shim (e.g. Debian) recreates the boot entry of its own boot loader at its first boot, instead of booting a copy in `\EFI\BOOT` that its updates do not refresh (PR [#11001](https://github.com/vatesfr/xen-orchestra/pull/11001))
+- [Hub/Kubernetes] Prevent newly created cluster VMs from keeping an extra cloud-init disk used to install the Xen guest agent (PR [#10371](https://github.com/vatesfr/xen-orchestra/pull/10371))
+- [REST API] `PATCH /rest/v0/users/:id` now accepts the `defaultHomeFilters`, `filters`, `sshKeys` and `xsCredentials` preferences. `preferences` now replaces all the existing preferences (except `otp`) and `otp` or unknown keys are rejected (PR [#10848](https://github.com/vatesfr/xen-orchestra/pull/10848))
+- [MCP] Expose `PATCH /vms/{id}`, `POST /pools/{id}/actions/add_host` and `POST`/`PATCH /backup-repositories` as action tools, they were missing their MCP exposure policy (PR [#10954](https://github.com/vatesfr/xen-orchestra/pull/10954))
+- [VM/New] Creating a VM with a VTPM from a template that already has one no longer fails with `VTPM_MAX_AMOUNT_REACHED`: the VTPM copied from the template is replaced by a new one (PR [#10981](https://github.com/vatesfr/xen-orchestra/pull/10981))
 
 ### Packages to release
 
@@ -68,6 +82,7 @@
 - @xen-orchestra/disk-cli minor
 - @xen-orchestra/disk-transform minor
 - @xen-orchestra/fs minor
+- @xen-orchestra/mixins minor
 - @xen-orchestra/qa-test minor
 - @xen-orchestra/rest-api minor
 - @xen-orchestra/vmware-explorer patch

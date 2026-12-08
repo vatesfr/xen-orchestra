@@ -3,6 +3,8 @@
 ## **next**
 
 - [VMs] The VMs tables work like in XO 6: side panel, per-VM actions menu, query builder search and bulk actions (PR [#10936](https://github.com/vatesfr/xen-orchestra/pull/10936))
+- [VM] Creating a VM with a VTPM from a template that already has one no longer fails with `VTPM_MAX_AMOUNT_REACHED`: the VTPM copied from the template is replaced by a new one (PR [#10981](https://github.com/vatesfr/xen-orchestra/pull/10981))
+- [Pool/Dashboard] Fix the Patches card showing a scrollbar and hiding the "All good" message when all patches are installed (PR [#11013](https://github.com/vatesfr/xen-orchestra/pull/11013))
 
 ## **0.28.1** (2026/12/04)
 

@@ -80,6 +80,18 @@ describe('useXoBackedUpVmsUtils', () => {
       expect(result.smartModePools).toEqual({ included: [firstPool], excluded: [secondPool] })
     })
 
+    it('reads no excluded pool when no pool is excluded', () => {
+      const result = mountBackedUpVms({ type: 'VM', $pool: { __or: [firstPool.id] } })
+
+      expect(result.smartModePools).toEqual({ included: [firstPool], excluded: [] })
+    })
+
+    it('reads no included pool when pools are only excluded', () => {
+      const result = mountBackedUpVms({ type: 'VM', $pool: { __not: { __or: [secondPool.id] } } })
+
+      expect(result.smartModePools).toEqual({ included: [], excluded: [secondPool] })
+    })
+
     it('reads the power state of the VMs', () => {
       expect(mountBackedUpVms({ type: 'VM', power_state: 'Running' }).smartModePowerState).toBe('Running')
     })

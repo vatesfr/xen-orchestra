@@ -53,7 +53,7 @@ describe('VhdFile', async () => {
     const fd = await handler.openFile('randomfile.vhd', 'r+')
     const buffer = Buffer.alloc(512, 0)
     // add a fake footer at the end
-    handler.write(fd, buffer, size)
+    await handler.write(fd, buffer, size)
     await handler.closeFile(fd)
     // not using openVhd to be able to call readHeaderAndFooter separately
     const vhd = new VhdFile(handler, 'randomfile.vhd')
