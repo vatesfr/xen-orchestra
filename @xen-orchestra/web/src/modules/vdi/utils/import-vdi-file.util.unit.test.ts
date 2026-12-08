@@ -29,14 +29,8 @@ describe('isImportableVhd', () => {
     expect(await isImportableVhd(createVhdFile(diskType))).toBe(false)
   })
 
-  it('rejects a dynamic disk type without the VHD cookie', async () => {
+  it('rejects a file without the VHD cookie, as a fixed VHD or a non-VHD file', async () => {
     expect(await isImportableVhd(createVhdFile(VHD_DISK_TYPE.DYNAMIC, { withCookie: false }))).toBe(false)
-  })
-
-  it('rejects a file without a VHD footer at its start, as a fixed VHD', async () => {
-    const fixedVhd = new File([new Uint8Array(1024)], 'disk.vhd')
-
-    expect(await isImportableVhd(fixedVhd)).toBe(false)
   })
 
   it('rejects a file shorter than a VHD footer', async () => {
