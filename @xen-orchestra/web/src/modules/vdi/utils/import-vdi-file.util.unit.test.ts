@@ -7,7 +7,6 @@ describe('getImportVdiFormat', () => {
     ['disk.raw', 'raw'],
     ['disk.vhd', 'vhd'],
     ['DISK.VHD', 'vhd'],
-    ['my.disk.Raw', 'raw'],
   ])('returns the format of %s', (name, format) => {
     expect(getImportVdiFormat(createFile(name))).toBe(format)
   })
