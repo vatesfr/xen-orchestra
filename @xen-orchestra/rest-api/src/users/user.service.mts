@@ -71,7 +71,7 @@ export class UserService {
       throw noSuchObject(authenticationTokenId, 'authentication-token')
     }
 
-    // filter on the owner too: the token must never be deleted on behalf of another user
+    // filter on the owner too: only a token of the given user must be deleted
     await xoApp.deleteAuthenticationTokens({ filter: { __and: [{ user_id: userId }, { id: authenticationTokenId }] } })
   }
 

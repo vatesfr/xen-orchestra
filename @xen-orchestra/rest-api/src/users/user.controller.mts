@@ -654,7 +654,7 @@ export class UserController extends XoController<XoUser> {
   }
 
   /**
-   * You can only delete your own authentication tokens
+   * You can only delete your own authentication tokens, unless you are an administrator
    *
    * Deleting the token used by the current request signs it out.
    *
@@ -668,12 +668,15 @@ export class UserController extends XoController<XoUser> {
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
   @Response(notFoundResp.status, notFoundResp.description)
   async deleteAuthenticationToken(@Path() id: string, @Path() authenticationTokenId: string): Promise<void> {
-    const user = this.restApi.getCurrentUser()
-    if (user.id !== id) {
-      throw forbiddenOperation('delete authentication token', 'you can only delete your own tokens')
+    const me = this.restApi.getCurrentUser()
+    if (me.id !== id && me.permission !== 'admin') {
+      throw forbiddenOperation('delete authentication token', 'only an admin can delete the tokens of another user')
     }
 
-    await this.#userService.deleteAuthenticationToken(user.id, authenticationTokenId as XoAuthenticationToken['id'])
+    await this.#userService.deleteAuthenticationToken(
+      id as XoUser['id'],
+      authenticationTokenId as XoAuthenticationToken['id']
+    )
   }
 
   /**

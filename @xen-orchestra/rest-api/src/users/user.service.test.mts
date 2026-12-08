@@ -190,8 +190,8 @@ describe('UserService.deleteAuthenticationToken', () => {
     ])
   })
 
-  it('rejects a token of another user without deleting anything, even for an admin', async () => {
-    const { calls, service } = createService({ currentUserId: 'user-1', currentUserPermission: 'admin', tokens })
+  it('rejects a token that does not belong to the given user without deleting anything', async () => {
+    const { calls, service } = createService({ tokens })
 
     await assert.rejects(
       service.deleteAuthenticationToken('user-1' as XoUser['id'], 'token-2' as XoAuthenticationToken['id']),
