@@ -1,21 +1,23 @@
 <template>
   <div class="scroll-container">
-    <div class="dashboard" :class="{ mobile: uiStore.isSmall }">
+    <div class="dashboard" :class="{ mobile: uiStore.isSmall, admin: isAdmin }">
       <HostDashboardQuickInfo class="quick-info" :host />
       <div v-if="!isRunning" class="offline-hero-container">
         <VtsObjectOffHero type="host" />
       </div>
       <template v-else>
-        <DashboardAlarms
-          class="alarms"
-          :alarms="hostAlarms"
-          :is-ready="areHostAlarmsReady"
-          :has-error="hasHostAlarmFetchError"
-        />
-        <HostDashboardPatches class="patches" :host />
-        <HostDashboardVmsStatus class="vms-status" :host />
-        <HostDashboardRamProvisioning class="ram-provisioning" :host />
-        <HostDashboardCpuProvisioning class="cpu-provisioning" :host />
+        <template v-if="isAdmin">
+          <DashboardAlarms
+            class="alarms"
+            :alarms="hostAlarms"
+            :is-ready="areHostAlarmsReady"
+            :has-error="hasHostAlarmFetchError"
+          />
+          <HostDashboardPatches class="patches" :host />
+          <HostDashboardVmsStatus class="vms-status" :host />
+          <HostDashboardRamProvisioning class="ram-provisioning" :host />
+          <HostDashboardCpuProvisioning class="cpu-provisioning" :host />
+        </template>
         <template v-if="data">
           <HostDashboardCpuUsageChart class="cpu-usage-chart" :data :loading="isFetching" :error />
           <HostDashboardRamUsageChart class="ram-usage-chart" :data :loading="isFetching" :error />
@@ -41,6 +43,7 @@ import HostDashboardVmsStatus from '@/modules/host/components/dashboard/HostDash
 import { useXoHostAlarmsCollection } from '@/modules/host/remote-resources/use-xo-host-alarms-collection.ts'
 import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import { isHostRunning } from '@/modules/host/utils/xo-host.util.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import { useFetchStats } from '@/shared/composables/fetch-stats.composable.ts'
 import { GRANULARITY } from '@/shared/utils/rest-api-stats.ts'
 import VtsObjectOffHero from '@core/components/object-off-hero/VtsObjectOffHero.vue'
@@ -59,7 +62,12 @@ const { data, isFetching, error } = useFetchStats(
   GRANULARITY.Hours
 )
 
-const { hostAlarms, areHostAlarmsReady, hasHostAlarmFetchError } = useXoHostAlarmsCollection({}, () => host.id)
+const { isAdmin } = useCurrentUserPrivileges()
+
+const { hostAlarms, areHostAlarmsReady, hasHostAlarmFetchError } = useXoHostAlarmsCollection(
+  { isEnabled: isAdmin },
+  () => host.id
+)
 
 const uiStore = useUiStore()
 </script>
@@ -78,8 +86,6 @@ const uiStore = useUiStore()
   grid-template-columns: repeat(8, 1fr);
   grid-template-areas:
     'quick-info quick-info quick-info quick-info quick-info quick-info quick-info quick-info'
-    'alarms alarms alarms alarms alarms patches patches patches'
-    'vms-status vms-status ram-provisioning ram-provisioning ram-provisioning cpu-provisioning cpu-provisioning cpu-provisioning'
     'cpu-usage-chart cpu-usage-chart ram-usage-chart ram-usage-chart network-usage-chart network-usage-chart load-average-chart load-average-chart'
     'offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container';
 
@@ -126,6 +132,15 @@ const uiStore = useUiStore()
 
   .load-average-chart {
     grid-area: load-average-chart;
+  }
+
+  &.admin {
+    grid-template-areas:
+      'quick-info quick-info quick-info quick-info quick-info quick-info quick-info quick-info'
+      'alarms alarms alarms alarms alarms patches patches patches'
+      'vms-status vms-status ram-provisioning ram-provisioning ram-provisioning cpu-provisioning cpu-provisioning cpu-provisioning'
+      'cpu-usage-chart cpu-usage-chart ram-usage-chart ram-usage-chart network-usage-chart network-usage-chart load-average-chart load-average-chart'
+      'offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container';
   }
 
   &.mobile {
