@@ -52,7 +52,7 @@ function mountCard(backupArchive: FrontXoConfigBackupArchive = createConfigBacku
 }
 
 describe('title', () => {
-  it('names the archive after its existing job, links to its edition in XO 5 and shows the archive id', () => {
+  it('names the archive after its existing job, links to the metadata restore page of XO 5 and shows the archive id', () => {
     job.value = { id: 'backup-job-456', name: 'Daily XO config' }
 
     const wrapper = mountCard()
@@ -60,15 +60,17 @@ describe('title', () => {
     expect(findPanelCardTitle(wrapper)).toContain('Daily XO config')
     expect(findPanelCardTitle(wrapper)).toContain('config-backup-archive-123')
     expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).attributes('href')).toBe(
-      'https://xo5.example.com/#/backup/backup-job-456/edit'
+      'https://xo5.example.com/#/backup/restore/metadata'
     )
   })
 
-  it('uses the job name kept in the archive, without link, for a deleted job', () => {
+  it('uses the job name kept in the archive, still linked to the metadata restore page of XO 5, for a deleted job', () => {
     const wrapper = mountCard()
 
     expect(findPanelCardTitle(wrapper)).toContain('Archived job')
-    expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).exists()).toBe(false)
+    expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).attributes('href')).toBe(
+      'https://xo5.example.com/#/backup/restore/metadata'
+    )
   })
 })
 

@@ -4,7 +4,7 @@
       :id="backupArchive.id"
       size="medium"
       :label="pool?.name_label ?? backupArchive.pool.name_label"
-      :to="pool !== undefined ? { name: '/pool/[id]/dashboard', params: { id: pool.id } } : undefined"
+      :href="restoreHref"
       icon="object:pool"
     />
     <VtsCardRowList>
@@ -92,6 +92,8 @@ const pool = useGetPoolById(() => backupArchive.pool.uuid as FrontXoPool['id'])
 const job = useGetBackupJobById(() => backupArchive.jobId)
 
 const jobHref = computed(() => buildXo5Route(`/backup/${backupArchive.jobId}/edit`))
+
+const restoreHref = computed(() => buildXo5Route('/backup/restore/metadata'))
 
 const jobName = computed(() => job.value?.name ?? backupArchive.jobName ?? backupArchive.jobId)
 

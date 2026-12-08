@@ -4,7 +4,7 @@
       :id="backupArchive.id"
       size="medium"
       :label="vm?.name_label ?? backupArchive.vm.name_label"
-      :to="vm !== undefined ? { name: '/vm/[id]/dashboard', params: { id: vm.id } } : undefined"
+      :href="restoreHref"
       :icon="vm !== undefined ? getVmIcon(vm) : 'object:vm'"
       :icon-tooltip="vm !== undefined ? getVmIconTooltip(vm) : undefined"
     />
@@ -144,6 +144,8 @@ const parsedBrUrl = useXoBackupRepositoryParsedUrl(br)
 const formattedDate = computed(() => formatDateTime(backupArchive.timestamp))
 
 const jobHref = computed(() => buildXo5Route(`/backup/${backupArchive.jobId}/edit`))
+
+const restoreHref = computed(() => buildXo5Route('/backup/restore'))
 
 const isImmutable = computed(() => backupArchive.isImmutable === true)
 

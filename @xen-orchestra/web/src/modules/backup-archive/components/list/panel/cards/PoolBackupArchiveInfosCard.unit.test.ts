@@ -55,7 +55,7 @@ function mountCard(backupArchive: FrontXoPoolBackupArchive = createPoolBackupArc
 }
 
 describe('title', () => {
-  it('names the archive after the existing pool, links to its dashboard and shows the archive id', () => {
+  it('names the archive after the existing pool, links to the metadata restore page of XO 5 and shows the archive id', () => {
     xoCollectionsMock.pools.value = [createPool({ id: 'pool-789' as FrontXoPool['id'], name_label: 'Current pool' })]
 
     const wrapper = mountCard()
@@ -63,15 +63,17 @@ describe('title', () => {
     expect(findPanelCardTitle(wrapper)).toContain('Current pool')
     expect(findPanelCardTitle(wrapper)).toContain('pool-backup-archive-123')
     expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).attributes('href')).toBe(
-      '/pool/pool-789/dashboard'
+      'https://xo5.example.com/#/backup/restore/metadata'
     )
   })
 
-  it('uses the pool name kept in the archive, without link, for a pool no longer in XO', () => {
+  it('uses the pool name kept in the archive, still linked to the metadata restore page of XO 5, for a pool no longer in XO', () => {
     const wrapper = mountCard()
 
     expect(findPanelCardTitle(wrapper)).toContain('Archived pool')
-    expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).exists()).toBe(false)
+    expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).attributes('href')).toBe(
+      'https://xo5.example.com/#/backup/restore/metadata'
+    )
   })
 })
 
