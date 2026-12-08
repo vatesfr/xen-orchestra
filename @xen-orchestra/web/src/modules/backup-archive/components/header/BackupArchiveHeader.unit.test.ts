@@ -1,14 +1,30 @@
 import BackupArchiveHeader from '@/modules/backup-archive/components/header/BackupArchiveHeader.vue'
 import type { FrontXoBackupArchive } from '@/modules/backup-archive/types/xo-backup-archive.type.ts'
+import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createConfigBackupArchive } from '@/test/create-config-backup-archive.ts'
 import { createPoolBackupArchive } from '@/test/create-pool-backup-archive.ts'
+import { createPool } from '@/test/create-pool.ts'
 import { createVmBackupArchive } from '@/test/create-vm-backup-archive.ts'
+import { createVm } from '@/test/create-vm.ts'
 import { findBreadcrumbItems, findHeadBarLabel, getHeadBarIcon } from '@/test/find-header.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import UiTabItem from '@core/components/ui/tab-item/UiTabItem.vue'
+import { formatDateTime } from '@core/utils/time.util.ts'
 import { findLinks } from '@core-test/find-links.ts'
 import { mount } from '@vue/test-utils'
+
+mockXoVmCollection()
+
+mockXoCollections('pool')
+
+beforeEach(() => {
+  vmCollectionMock.reset()
+  xoCollectionsMock.reset()
+})
 
 function mountHeader(backupArchive: FrontXoBackupArchive) {
   return mount(BackupArchiveHeader, {
@@ -24,16 +40,26 @@ function findTabs(wrapper: ReturnType<typeof mountHeader>) {
 it.each([
   ['VM', createVmBackupArchive(), 'Archived VM'],
   ['pool metadata', createPoolBackupArchive(), 'Archived pool'],
-  ['XO config', createConfigBackupArchive(), 'Archived job'],
-])('names a %s archive after what it backed up, with the archive icon', (_, backupArchive, name) => {
+  ['XO config', createConfigBackupArchive(), t('backup:xo-config')],
+])('names a %s archive after what it backed up and its date, with the archive icon', (_, backupArchive, name) => {
   const wrapper = mountHeader(backupArchive)
 
-  expect(findHeadBarLabel(wrapper)).toBe(name)
+  expect(findHeadBarLabel(wrapper)).toBe(`${name} ${formatDateTime(backupArchive.timestamp)}`)
   expect(getHeadBarIcon(wrapper).props('name')).toBe('object:backup-archive')
 })
 
-it('names a XO config archive without job name after its job id', () => {
-  expect(findHeadBarLabel(mountHeader(createConfigBackupArchive({ jobName: undefined })))).toBe('backup-job-456')
+it('names a VM archive after the current name of its VM', () => {
+  vmCollectionMock.vms.value = [createVm({ id: 'vm-1' as FrontXoVm['id'], name_label: 'Current VM' })]
+  const backupArchive = createVmBackupArchive()
+
+  expect(findHeadBarLabel(mountHeader(backupArchive))).toBe(`Current VM ${formatDateTime(backupArchive.timestamp)}`)
+})
+
+it('names a pool metadata archive after the current name of its pool', () => {
+  xoCollectionsMock.pools.value = [createPool({ id: 'pool-789' as FrontXoPool['id'], name_label: 'Current pool' })]
+  const backupArchive = createPoolBackupArchive()
+
+  expect(findHeadBarLabel(mountHeader(backupArchive))).toBe(`Current pool ${formatDateTime(backupArchive.timestamp)}`)
 })
 
 it.each([

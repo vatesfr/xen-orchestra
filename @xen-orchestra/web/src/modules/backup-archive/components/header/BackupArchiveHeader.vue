@@ -29,9 +29,12 @@
 <script setup lang="ts">
 import BackupArchiveHeaderBreadcrumb from '@/modules/backup-archive/components/header/BackupArchiveHeaderBreadcrumb.vue'
 import type { FrontXoBackupArchive } from '@/modules/backup-archive/types/xo-backup-archive.type.ts'
+import { type FrontXoPool, useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { type FrontXoVm, useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import TabList from '@core/components/tab-list/TabList.vue'
 import UiHeadBar from '@core/components/ui/head-bar/UiHeadBar.vue'
 import UiTabItem from '@core/components/ui/tab-item/UiTabItem.vue'
+import { formatDateTime } from '@core/utils/time.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -39,14 +42,20 @@ const { backupArchive } = defineProps<{ backupArchive: FrontXoBackupArchive }>()
 
 const { t } = useI18n()
 
-const archiveName = computed(() => {
+const { getVmById } = useXoVmCollection()
+
+const { getPoolById } = useXoPoolCollection()
+
+const objectName = computed(() => {
   switch (backupArchive.type) {
     case 'xo-vm-backup':
-      return backupArchive.vm.name_label
+      return getVmById(backupArchive.vm.uuid as FrontXoVm['id'])?.name_label ?? backupArchive.vm.name_label
     case 'xo-pool-metadata-backup':
-      return backupArchive.pool.name_label
+      return getPoolById(backupArchive.pool.uuid as FrontXoPool['id'])?.name_label ?? backupArchive.pool.name_label
     default:
-      return backupArchive.jobName ?? backupArchive.jobId
+      return t('backup:xo-config')
   }
 })
+
+const archiveName = computed(() => `${objectName.value} ${formatDateTime(backupArchive.timestamp)}`)
 </script>
