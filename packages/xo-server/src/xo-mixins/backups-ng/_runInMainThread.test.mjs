@@ -112,7 +112,7 @@ describe('runInMainThread()', () => {
     )
   })
 
-  it('records no user when the abort is not requested by a user', async () => {
+  it('records the abort without a user when it is not requested by a user', async () => {
     const app = createApp()
     const pRun = runInMainThread({
       app,
@@ -122,7 +122,10 @@ describe('runInMainThread()', () => {
     })
 
     await assert.rejects(pRun, { name: 'AbortError' })
-    assert.equal(app.logs[0].infos, undefined)
+    assert.deepEqual(
+      app.logs[0].infos.map(({ message, data }) => ({ message, data })),
+      [{ message: 'abort requested', data: { type: 'abortRequested' } }]
+    )
   })
 
   it('is aborted with the task it is called from, as the REST action "run schedule"', async () => {
@@ -401,7 +404,7 @@ describe('runInMainThread(), skipping the cleanup', () => {
     assert.deepEqual(messages(app.logs[0]), ['abort requested', 'cleanup skip requested'])
   })
 
-  it('records no user when the skip is not requested by a user', async () => {
+  it('records the skip without a user when it is not requested by a user', async () => {
     const app = createApp()
     const pRun = runInMainThread({
       app,
@@ -411,7 +414,10 @@ describe('runInMainThread(), skipping the cleanup', () => {
     })
 
     await assert.rejects(pRun, { name: 'AbortError' })
-    assert.equal(app.logs[0].infos, undefined)
+    assert.deepEqual(
+      app.logs[0].infos.map(({ data }) => data),
+      [{ type: 'abortRequested' }, { type: 'cleanupSkipRequested' }]
+    )
   })
 
   it('changes nothing when the run is aborted again after the cleanup was skipped', async () => {
@@ -487,7 +493,10 @@ describe('runInMainThread(), skipping the cleanup', () => {
 
     await assert.rejects(pAction, { name: 'AbortError' })
     assert.equal(seen.cleanupAborted, true)
-    assert.deepEqual(messages(app.logs[0]), ['cleanup skip requested'])
+    assert.deepEqual(
+      app.logs[0].infos.map(({ data }) => data),
+      [{ type: 'abortRequested' }, { type: 'cleanupSkipRequested', userId: 'user-id' }]
+    )
   })
 
   it('does not run the backup when the cleanup of the task it is called from is already skipped', async () => {

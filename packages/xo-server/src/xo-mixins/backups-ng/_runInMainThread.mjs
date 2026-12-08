@@ -11,7 +11,8 @@ import { Task } from '@vates/task'
  *   cleanup (`abortCleanup()`), which skips the cleanup of the run.
  *
  * The abort is always made without a reason, so that the backup code always sees an `AbortError`.
- * The user who requested it, if any, is recorded as an info of the root task, with the type `abortRequested`.
+ * It is recorded as an info of the root task, with the type `abortRequested` and the id of the user who requested it,
+ * if any.
  *
  * A second request, `app.tasks.abort(id, reason, { skipCleanup: true })`, also stops the cleanup of the run (the
  * cleanup signal of the task, see `Task#abortCleanup()`), and is recorded the same way, with the type
@@ -37,22 +38,19 @@ export async function runInMainThread({ app, fn, onRootTaskStart, onTaskUpdate, 
   const abort = (_reason, { skipCleanup = false } = {}) => {
     // `tasks.abort()` and the abort listeners run synchronously in the context of the request that asked for it
     // only the id of the user: the task can be read by users who must not see the email of another one
-    const user = app.apiContext?.user
+    const userId = app.apiContext?.user?.id
+    const requester = userId === undefined ? {} : { userId }
 
     // the run may be aborted in several ways at once, e.g. the cancellation of the job run and of the caller's task
     if (!isAbortRequested) {
       isAbortRequested = true
-      if (user !== undefined) {
-        task.info('abort requested', { type: 'abortRequested', userId: user.id })
-      }
+      task.info('abort requested', { type: 'abortRequested', ...requester })
       task.abort()
     }
 
     if (skipCleanup && !isCleanupSkipRequested) {
       isCleanupSkipRequested = true
-      if (user !== undefined) {
-        task.info('cleanup skip requested', { type: 'cleanupSkipRequested', userId: user.id })
-      }
+      task.info('cleanup skip requested', { type: 'cleanupSkipRequested', ...requester })
       task.abortCleanup()
     }
   }
