@@ -64,7 +64,7 @@ import {
   XoGroupRole,
   XoUserRole,
 } from './index.mjs'
-import { IncomingHttpHeaders } from 'node:http'
+import type { IncomingHttpHeaders } from 'node:http'
 
 type FeatureCode =
   | 'BACKUP.DELTA'
@@ -575,13 +575,14 @@ export type XoApp = EventEmitter & {
   hasObject<T extends XapiXoRecord>(id: T['id'], type: T['type']): boolean
   httpRequest(
     url: string,
-    opts: {
+    opts?: {
       auth?: string
       body?: string | NodeJS.ArrayBufferView | Readable | null
       bypassStatusCheck?: boolean
       headers?: IncomingHttpHeaders
-      method: string
+      method?: string
       rejectUnauthorized?: boolean
+      timeout?: number
       bodyTimeout?: number
       headersTimeout?: number
       signal?: AbortSignal
