@@ -11,6 +11,7 @@ import type { RestApi } from '../rest-api/rest-api.mjs'
 
 const backupRepositoryId = '231264c3-af43-4ec0-a3be-394c5b1fdbfc' as XoBackupRepository['id']
 const otherBackupRepositoryId = '1af95910-01b4-4e87-9c2f-d895cafe0776' as XoBackupRepository['id']
+const disabledBackupRepositoryId = '5c0e3d1a-7b2f-4e63-9a41-2f8d6c7b9e10' as XoBackupRepository['id']
 const scheduleId = '8db1c2da-2635-436f-8f78-62079fea3aa6'
 const poolUuid = 'b7569d99-30f8-178a-7d94-801de3e29b5b' as XoPool['uuid']
 const otherPoolUuid = '355ee47d-ff4c-4924-3db2-fd86ae629676' as XoPool['uuid']
@@ -26,7 +27,12 @@ const unknownArchiveId =
 const xoConfigArchiveId = `${backupRepositoryId}/xo-config-backups/${scheduleId}/20250801T080832Z`
 
 const makeArchive = (id: XoPoolBackupArchive['id']) =>
-  ({ id, backupRepository: id.split('/')[0], type: 'xo-pool-metadata-backup' }) as XoPoolBackupArchive
+  ({
+    id,
+    backupRepository: id.split('/')[0],
+    pool: { uuid: id.split('/')[3] },
+    type: 'xo-pool-metadata-backup',
+  }) as XoPoolBackupArchive
 
 function createService({ restoreError }: { restoreError?: Error } = {}) {
   const calls: unknown[][] = []
@@ -47,7 +53,11 @@ function createService({ restoreError }: { restoreError?: Error } = {}) {
       return { id, uuid: otherPoolUuid, type: 'pool' }
     },
     xoApp: {
-      getAllRemotes: async () => [{ id: backupRepositoryId }, { id: otherBackupRepositoryId }],
+      getAllRemotes: async () => [
+        { id: backupRepositoryId, enabled: true },
+        { id: otherBackupRepositoryId, enabled: true },
+        { id: disabledBackupRepositoryId, enabled: false },
+      ],
       listMetadataBackups: async (backupRepositoryIds: XoBackupRepository['id'][]) => {
         calls.push(['listMetadataBackups', backupRepositoryIds])
         const pool: Record<string, Record<string, XoPoolBackupArchive[]>> = {}
@@ -103,7 +113,7 @@ describe('parsePoolMetadataBackupArchiveId', () => {
 
 describe('PoolMetadataBackupArchiveService', () => {
   describe('getPoolMetadataBackupArchives', () => {
-    it('returns the pool metadata archives of all backup repositories and pools, without the XO config ones', async () => {
+    it('returns the pool metadata archives of all enabled backup repositories and pools, without the XO config ones', async () => {
       const { calls, service } = createService()
 
       assert.deepEqual(await service.getPoolMetadataBackupArchives(), [

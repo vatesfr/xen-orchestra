@@ -37,7 +37,8 @@ export class PoolMetadataBackupArchiveService {
 
   async getPoolMetadataBackupArchives(): Promise<XoPoolBackupArchive[]> {
     const xoApp = this.#restApi.xoApp
-    const backupRepositories = await xoApp.getAllRemotes()
+    // a disabled backup repository cannot be listed: asking for it would only log a warning
+    const backupRepositories = (await xoApp.getAllRemotes()).filter(backupRepository => backupRepository.enabled)
     const { pool } = await xoApp.listMetadataBackups(backupRepositories.map(backupRepository => backupRepository.id))
 
     return Object.values(pool).flatMap(archivesByPool => Object.values(archivesByPool).flat())
@@ -67,12 +68,9 @@ export class PoolMetadataBackupArchiveService {
   async restorePoolMetadata(id: XoPoolBackupArchive['id'], poolId?: XoPool['id']): Promise<void> {
     // restoreMetadataBackup() also imports XO configs: never call it with an id that has not been
     // checked to be an existing pool metadata archive
-    await this.getPoolMetadataBackupArchive(id)
+    const archive = await this.getPoolMetadataBackupArchive(id)
 
-    const poolUuid =
-      poolId !== undefined
-        ? this.#restApi.getObject<XoPool>(poolId, 'pool').uuid
-        : parsePoolMetadataBackupArchiveId(id)!.poolUuid
+    const poolUuid = poolId !== undefined ? this.#restApi.getObject<XoPool>(poolId, 'pool').uuid : archive.pool.uuid
 
     await this.#restApi.xoApp.restoreMetadataBackup({ id, poolUuid })
   }

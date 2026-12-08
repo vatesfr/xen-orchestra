@@ -9,6 +9,7 @@ import { isExpression } from '@xen-orchestra/backups/_expressionPredicate.mjs'
 import { resolveBackupPools, resolveBackupRepositories } from './backups-ng/_resolveBackupTargets.mjs'
 import { buildRunContext } from '@xen-orchestra/backups/_buildContext.mjs'
 import { Task } from '@vates/task'
+import { timeout } from 'promise-toolbox'
 
 import { debounceWithKey, REMOVE_CACHE_ENTRY } from '../_pDebounceWithKey.mjs'
 import { forwardResult, handleBackupLog } from '../_handleBackupLog.mjs'
@@ -16,6 +17,10 @@ import { waitAll } from '../_waitAll.mjs'
 import { serializeError, unboxIdsFromPattern } from '../utils.mjs'
 
 const logger = createLogger('xo:xo-mixins:metadata-backups')
+
+// same delay as the listing of the VM backups: a remote which does not answer must not hang the
+// listing of the others
+const LISTING_TIMEOUT = 30e3
 
 const METADATA_BACKUP_JOB_TYPE = 'metadataBackup'
 
@@ -361,10 +366,10 @@ export default class metadataBackup {
     await Promise.all(
       remoteIds.map(async remoteId => {
         try {
-          const [xoList, poolList] = await Promise.all([
-            this._listXoMetadataBackups(remoteId),
-            this._listPoolMetadataBackups(remoteId),
-          ])
+          const [xoList, poolList] = await timeout.call(
+            Promise.all([this._listXoMetadataBackups(remoteId), this._listPoolMetadataBackups(remoteId)]),
+            LISTING_TIMEOUT
+          )
           if (xoList.length !== 0) {
             xo[remoteId] = xoList
           }
@@ -469,7 +474,14 @@ export default class metadataBackup {
           if (importError !== undefined) {
             throw importError
           }
-          throw error instanceof Error ? error : Object.assign(new Error(error.message), error)
+          if (error instanceof Error) {
+            throw error
+          }
+          const isObject = typeof error === 'object' && error !== null
+          throw Object.assign(
+            new Error(isObject && typeof error.message === 'string' ? error.message : 'metadata restore failed'),
+            isObject ? error : { cause: error }
+          )
         }
       } else {
         const handler = await app.getRemoteHandler(remoteId)

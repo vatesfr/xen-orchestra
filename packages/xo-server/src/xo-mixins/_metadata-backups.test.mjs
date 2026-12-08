@@ -95,4 +95,30 @@ describe('metadataBackup.restoreMetadataBackup() of a pool through a proxy', () 
     )
     assert.equal(mixin.runningMetadataRestores.size, 0)
   })
+
+  it('rejects with an Error when the result of the failed task has no message', async () => {
+    const mixin = createMixin({ proxy: true, proxyResult: { status: 'failure', result: 'ENOENT' } })
+
+    await assert.rejects(
+      mixin.restoreMetadataBackup({ id: poolArchiveId, poolUuid }),
+      error => error instanceof Error && error.message === 'metadata restore failed' && error.cause === 'ENOENT'
+    )
+  })
+})
+
+describe('metadataBackup.listMetadataBackups()', () => {
+  it('leaves out a remote which does not answer instead of waiting for it', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const mixin = createMixin({})
+    const poolArchives = { [poolUuid]: [{ id: poolArchiveId }] }
+    mixin._listXoMetadataBackups = async () => []
+    mixin._listPoolMetadataBackups = remoteId => (remoteId === 'stuck' ? new Promise(() => {}) : poolArchives)
+
+    const promise = mixin.listMetadataBackups(['stuck', 'remote-1'])
+    // let the listing of the other remote settle before the timeout fires
+    await setImmediate()
+    t.mock.timers.tick(30e3)
+
+    assert.deepEqual(await promise, { xo: {}, pool: { 'remote-1': poolArchives } })
+  })
 })
