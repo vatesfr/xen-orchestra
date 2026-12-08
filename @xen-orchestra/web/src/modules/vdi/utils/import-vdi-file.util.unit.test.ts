@@ -35,8 +35,4 @@ describe('isImportableVhd', () => {
   it('rejects a file shorter than a VHD footer', async () => {
     expect(await isImportableVhd(createFile('disk.vhd'))).toBe(false)
   })
-
-  it('rejects an empty file', async () => {
-    expect(await isImportableVhd(new File([], 'disk.vhd'))).toBe(false)
-  })
 })
