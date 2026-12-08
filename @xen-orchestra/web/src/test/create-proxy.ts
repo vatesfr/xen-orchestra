@@ -11,3 +11,13 @@ export function createProxy(overrides: Partial<FrontXoProxy> = {}): FrontXoProxy
     ...overrides,
   }
 }
+
+export function createTwoProxies() {
+  return [1, 2].map(index =>
+    createProxy({
+      id: `proxy-${index}` as FrontXoProxy['id'],
+      name: `Proxy ${index}`,
+      vmUuid: `vm-${index}` as FrontXoProxy['vmUuid'],
+    })
+  ) as [FrontXoProxy, FrontXoProxy]
+}

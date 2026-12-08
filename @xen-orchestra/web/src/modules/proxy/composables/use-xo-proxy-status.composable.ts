@@ -7,13 +7,7 @@ import { toComputed } from '@core/utils/to-computed.util.ts'
 import { computed, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-export type ProxyUpdatesState =
-  | 'checking'
-  | 'unreachable'
-  | 'upgrade-available'
-  | 'up-to-date'
-  | 'not-registered'
-  | 'unknown'
+type ProxyUpdatesState = 'checking' | 'unreachable' | 'upgrade-available' | 'up-to-date' | 'not-registered' | 'unknown'
 
 const UP_TO_DATE_STATES = new Set(['xoa-up-to-date', 'xoa-upgraded', 'updater-upgraded', 'installer-upgraded'])
 
@@ -71,6 +65,8 @@ export function useXoProxyStatus(rawProxy: MaybeRefOrGetter<FrontXoProxy>) {
     return 'unknown'
   })
 
+  const isUpgradeAvailable = computed(() => updatesState.value === 'upgrade-available')
+
   const updates = computed((): { label: string; accent: TagAccent } => {
     switch (updatesState.value) {
       case 'upgrade-available':
@@ -92,6 +88,7 @@ export function useXoProxyStatus(rawProxy: MaybeRefOrGetter<FrontXoProxy>) {
     health,
     updates,
     updatesState,
+    isUpgradeAvailable,
     updatesMessage,
     reloadProxyHealth,
   }

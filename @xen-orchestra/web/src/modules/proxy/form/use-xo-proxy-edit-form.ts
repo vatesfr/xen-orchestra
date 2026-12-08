@@ -9,7 +9,6 @@ import { useI18n } from 'vue-i18n'
 type ProxyEditFormData = {
   name: string
   address: string
-  // empty string: no VM
   vmUuid: string
 }
 
@@ -39,7 +38,6 @@ export function useXoProxyEditForm(proxy: FrontXoProxy) {
     option: { label: 'name_label', value: 'id' },
   })
 
-  // only the changed fields are sent; `null` removes the address or the VM, as in JSON-RPC
   const payload = computed(() => {
     const result: XoProxyEditPayload = {}
 
@@ -48,11 +46,13 @@ export function useXoProxyEditForm(proxy: FrontXoProxy) {
     }
 
     const address = formData.address === '' ? undefined : formData.address
+
     if (address !== proxy.address) {
       result.address = address ?? null
     }
 
     const vmUuid = formData.vmUuid === '' ? undefined : formData.vmUuid
+
     if (vmUuid !== proxy.vmUuid) {
       result.vmUuid = vmUuid ?? null
     }
@@ -60,10 +60,17 @@ export function useXoProxyEditForm(proxy: FrontXoProxy) {
     return result
   })
 
+  async function validateAndBuildPayload() {
+    if (!(await validate())) {
+      return undefined
+    }
+
+    return payload.value
+  }
+
   return {
     formData,
-    validate,
-    payload,
+    validateAndBuildPayload,
     nameInputBindings: useField('name', () => ({ label: t('name'), required: true })),
     addressInputBindings: useField('address', () => ({
       label: t('address'),

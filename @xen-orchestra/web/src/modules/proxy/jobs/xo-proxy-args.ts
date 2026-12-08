@@ -12,10 +12,14 @@ export type XoProxyEditPayload = {
   vmUuid?: string | null
 }
 
-// `validate` reports a missing proxy, but the job identifies its arguments before
 export const xoProxyArg = defineJobArg<FrontXoProxy>({
   identify: (proxy: FrontXoProxy | undefined) => proxy?.id,
   toArray: false,
+})
+
+export const xoProxiesArg = defineJobArg({
+  identify: (proxy: FrontXoProxy) => proxy.id,
+  toArray: true,
 })
 
 export const xoProxyUpgradeOptionsArg = defineJobArg<XoProxyUpgradeOptions>({
