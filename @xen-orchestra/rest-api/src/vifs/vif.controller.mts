@@ -31,12 +31,11 @@ import type {
   XoVif,
   XoVm,
 } from '@vates/types'
-import { VIF_LOCKING_MODE } from '@vates/types'
 
 import { SUPPORTED_ACTIONS_BY_RESOURCE, type SupportedActions } from '@xen-orchestra/acl'
 
 import { acl, actionsFromBody } from '../middlewares/acl.middleware.mjs'
-import { escapeUnsafeComplexMatcher } from '../helpers/utils.helper.mjs'
+import { BASE_URL, escapeUnsafeComplexMatcher } from '../helpers/utils.helper.mjs'
 import { provide } from 'inversify-binding-decorators'
 import { RestApi } from '../rest-api/rest-api.mjs'
 import {
@@ -57,7 +56,7 @@ import { XapiXoController } from '../abstract-classes/xapi-xo-controller.mjs'
 import { partialVifs, vif, vifId, vifIds } from '../open-api/oa-examples/vif.oa-example.mjs'
 import { genericAlarmsExample } from '../open-api/oa-examples/alarm.oa-example.mjs'
 import { AlarmService } from '../alarms/alarm.service.mjs'
-import { assertUnicastMacAddress, getAllowedIpAddresses, VifService } from './vif.service.mjs'
+import { assertUnicastMacAddress } from '@xen-orchestra/xapi'
 import { messageIds, partialMessages } from '../open-api/oa-examples/message.oa-example.mjs'
 import { taskIds, partialTasks, taskLocation } from '../open-api/oa-examples/task.oa-example.mjs'
 import type { CreateActionReturnType } from '../abstract-classes/base-controller.mjs'
@@ -81,6 +80,12 @@ type UpdateVifRequestBody = Omit<EditVifProps, 'ipv4Allowed' | 'ipv6Allowed'> & 
 const UPDATE_VIF_ACTIONS = Object.keys(SUPPORTED_ACTIONS_BY_RESOURCE.vif.update).map(
   k => `update:${k}` as SupportedActions<'vif'>
 )
+// moving a VIF to another network also clears its allowed IPs and resets its locking mode
+const MOVE_VIF_ACTIONS: SupportedActions<'vif'>[] = [
+  'update:allowedIpv4Addresses',
+  'update:allowedIpv6Addresses',
+  'update:lockingMode',
+]
 
 @Route('vifs')
 @Security('*')
@@ -90,15 +95,9 @@ const UPDATE_VIF_ACTIONS = Object.keys(SUPPORTED_ACTIONS_BY_RESOURCE.vif.update)
 @provide(VifController)
 export class VifController extends XapiXoController<XoVif> {
   #alarmService: AlarmService
-  #vifService: VifService
-  constructor(
-    @inject(RestApi) restApi: RestApi,
-    @inject(AlarmService) alarmService: AlarmService,
-    @inject(VifService) vifService: VifService
-  ) {
+  constructor(@inject(RestApi) restApi: RestApi, @inject(AlarmService) alarmService: AlarmService) {
     super('VIF', restApi)
     this.#alarmService = alarmService
-    this.#vifService = vifService
   }
 
   #getNetworkInPool(networkId: string, poolId: XoVif['$pool']): XoNetwork {
@@ -158,10 +157,12 @@ export class VifController extends XapiXoController<XoVif> {
    * Setting the allowed IPs to a non-empty list switches the locking mode to `locked`.
    * `rateLimit` is expressed in kB/s (kilobytes per second).
    * Changing `networkId` moves the VIF to another network of the same pool, without changing its ID.
-   * Unless provided in the body, its allowed IPs are then cleared and its locking mode is reset to `network_default`.
+   * Unless provided in the body, its allowed IPs are then cleared and, without any allowed IP left,
+   * its locking mode is reset to `network_default`.
    *
    * Required privilege per field provided in the body:
    * - resource: vif, action: update:&lt;field&gt;
+   * - resource: vif, action: update:allowedIpv4Addresses, update:allowedIpv6Addresses and update:lockingMode (if a networkId is specified)
    * - resource: network, action: allow-vif (on the target network, if a networkId is specified)
    *
    * @example id "f028c5d4-578a-332c-394e-087aaca32dd3"
@@ -174,7 +175,10 @@ export class VifController extends XapiXoController<XoVif> {
     acl([
       {
         resource: 'vif',
-        actions: actionsFromBody(UPDATE_VIF_ACTIONS),
+        actions: ({ req }) => {
+          const actions = actionsFromBody(UPDATE_VIF_ACTIONS)({ req })
+          return 'networkId' in req.body ? [...new Set([...actions, ...MOVE_VIF_ACTIONS])] : actions
+        },
         objectId: 'params.id',
       },
       { resource: 'network', action: 'allow-vif', objectId: 'body.networkId' },
@@ -195,18 +199,24 @@ export class VifController extends XapiXoController<XoVif> {
       return
     }
 
-    const network =
-      networkId !== undefined && networkId !== vif.$network ? this.#getNetworkInPool(networkId, vif.$pool) : undefined
+    const props: EditVifProps = {
+      ipv4Allowed: allowedIpv4Addresses,
+      ipv6Allowed: allowedIpv6Addresses,
+      lockingMode,
+      rateLimit,
+      txChecksumming,
+    }
 
-    const isMoving = network !== undefined
-    const ipv4Allowed = allowedIpv4Addresses ?? (isMoving ? [] : undefined)
-    const ipv6Allowed = allowedIpv6Addresses ?? (isMoving ? [] : undefined)
-    const oldIpAddresses = getAllowedIpAddresses(vif)
-    const newIpAddresses = (ipv4Allowed ?? vif.allowedIpv4Addresses).concat(ipv6Allowed ?? vif.allowedIpv6Addresses)
+    if (networkId !== undefined && networkId !== vif.$network) {
+      return this.restApi.xoApp.moveVifToNetwork(vifId, this.#getNetworkInPool(networkId, vif.$pool), props)
+    }
 
-    if (isMoving) {
-      await this.#vifService.moveToNetwork(vifId, network, newIpAddresses)
-    } else if (ipv4Allowed !== undefined || ipv6Allowed !== undefined) {
+    // keep XO's IP-pool accounting in sync when the allowed IPs change
+    if (allowedIpv4Addresses !== undefined || allowedIpv6Addresses !== undefined) {
+      const oldIpAddresses = vif.allowedIpv4Addresses.concat(vif.allowedIpv6Addresses)
+      const newIpAddresses = (allowedIpv4Addresses ?? vif.allowedIpv4Addresses).concat(
+        allowedIpv6Addresses ?? vif.allowedIpv6Addresses
+      )
       await this.restApi.xoApp.allocIpAddresses(
         vifId,
         newIpAddresses.filter(address => !oldIpAddresses.includes(address)),
@@ -214,14 +224,7 @@ export class VifController extends XapiXoController<XoVif> {
       )
     }
 
-    await this.getXapi(vifId).editVif(vifId, {
-      ipv4Allowed,
-      ipv6Allowed,
-      lockingMode:
-        lockingMode ?? (isMoving && newIpAddresses.length === 0 ? VIF_LOCKING_MODE.NETWORK_DEFAULT : undefined),
-      rateLimit,
-      txChecksumming,
-    })
+    await this.getXapi(vifId).editVif(vifId, props)
   }
 
   /**
@@ -477,10 +480,6 @@ export class VifController extends XapiXoController<XoVif> {
    * - resource: vif, action: change-mac
    * - resource: network, action: allow-vif (on the VIF's network)
    *
-   * Note: The recreated VIF has a new ID. The new ID is returned in the response.
-   * If the change fails, the VIF is restored with its original MAC address, under a new ID.
-   * If its IP addresses cannot be booked in the IP pools, the change still succeeds and the error is logged.
-   *
    * @example id "f07ab729-c0e8-721c-45ec-f11276377030"
    * @example body { "MAC": "aa:bb:cc:dd:ee:ff" }
    */
@@ -515,19 +514,23 @@ export class VifController extends XapiXoController<XoVif> {
 
     // validated before the task is created, to answer 422 instead of a failed task
     assertUnicastMacAddress(MAC)
-    // resolve first so a missing VIF 404s before the task is created
-    this.getObject(vifId)
 
-    return this.createAction(
-      async () => ({ id: (await this.#vifService.changeMac(vifId, MAC)) as Unbrand<XoVif>['id'] }),
-      {
-        sync,
-        taskProperties: {
-          name: 'change VIF MAC',
-          objectId: vifId,
-          params: { MAC },
-        },
+    const action = async () => {
+      const newVifId = (await this.restApi.xoApp.changeVifMac(vifId, MAC)) as Unbrand<XoVif>['id']
+
+      if (sync) {
+        this.setHeader('Location', `${BASE_URL}/vifs/${newVifId}`)
       }
-    )
+      return { id: newVifId }
+    }
+
+    return this.createAction<{ id: Unbrand<XoVif>['id'] }>(action, {
+      sync,
+      taskProperties: {
+        name: 'change VIF MAC',
+        objectId: vifId,
+        params: { MAC },
+      },
+    })
   }
 }
