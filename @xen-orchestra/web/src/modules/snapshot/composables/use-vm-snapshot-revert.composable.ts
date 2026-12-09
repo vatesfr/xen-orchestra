@@ -12,6 +12,7 @@ export function useVmSnapshotRevert(rawSnapshot: MaybeRefOrGetter<FrontXoVmSnaps
     run,
     canRun: canRevertVmSnapshot,
     isRunning: isRevertingVmSnapshot,
+    isRestricted: isRevertVmSnapshotRestricted,
   } = useXoVmSnapshotRevertJob(snapshot, snapshotBefore)
 
   const { open: revertVmSnapshot } = useOverlay({
@@ -26,5 +27,5 @@ export function useVmSnapshotRevert(rawSnapshot: MaybeRefOrGetter<FrontXoVmSnaps
     },
   })
 
-  return { revertVmSnapshot, canRevertVmSnapshot, isRevertingVmSnapshot }
+  return { revertVmSnapshot, canRevertVmSnapshot, isRevertingVmSnapshot, isRevertVmSnapshotRestricted }
 }

@@ -1,5 +1,11 @@
 <template>
-  <MenuItem accent="neutral" icon="action:download" :busy="isExportingVdi" @click="exportVdi()">
+  <MenuItem
+    accent="neutral"
+    icon="action:download"
+    :busy="isExportingVdi"
+    :restricted="isExportVdiRestricted"
+    @click="exportVdi()"
+  >
     {{ t('action:export-content') }}
   </MenuItem>
 </template>
@@ -16,5 +22,5 @@ const { vdi } = defineProps<{
 
 const { t } = useI18n()
 
-const { exportVdi, isExportingVdi } = useVdiExport(() => vdi)
+const { exportVdi, isExportingVdi, isExportVdiRestricted } = useVdiExport(() => vdi)
 </script>

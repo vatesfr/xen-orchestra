@@ -3,8 +3,10 @@ import { useNewVdi } from '@/modules/vdi/composables/use-new-vdi.composable.ts'
 import { type NewVdiPayload, useXoVdiCreateJob } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import { ONE_GB, VDI_SOURCE } from '@/shared/constants.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import type { XoSr } from '@vates/types'
@@ -57,6 +59,46 @@ describe('isCreatingVdi', () => {
     createJob.setState({ isRunning: true })
 
     expect(mountNewVdi().isCreatingVdi).toBe(true)
+  })
+})
+
+describe('isCreateVdiRestricted', () => {
+  it('is not set for an admin', () => {
+    expect(mountNewVdi().isCreateVdiRestricted).toBe(false)
+  })
+
+  it('is set for a user without any privilege to create a VDI', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [createPrivilege({ resource: 'vbd', action: 'create' })]
+
+    expect(mountNewVdi().isCreateVdiRestricted).toBe(true)
+  })
+
+  it('is set for a user without any privilege to attach the created VDI to the VM', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [createPrivilege({ resource: 'vdi', action: 'create' })]
+
+    expect(mountNewVdi().isCreateVdiRestricted).toBe(true)
+  })
+
+  it('is set for a user allowed to attach VDIs to another VM only', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [
+      createPrivilege({ resource: 'vdi', action: 'create' }),
+      createPrivilege({ resource: 'vbd', action: 'create', selector: 'VM:other-vm' }),
+    ]
+
+    expect(mountNewVdi().isCreateVdiRestricted).toBe(true)
+  })
+
+  it('is not set for a user allowed to create and attach some VDIs only', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [
+      createPrivilege({ resource: 'vdi', action: 'create', selector: 'srId:sr-1' }),
+      createPrivilege({ resource: 'vbd', action: 'create', selector: `VM:${VM.id}` }),
+    ]
+
+    expect(mountNewVdi().isCreateVdiRestricted).toBe(false)
   })
 })
 

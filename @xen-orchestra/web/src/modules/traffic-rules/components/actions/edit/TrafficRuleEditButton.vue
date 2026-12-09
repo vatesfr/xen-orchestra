@@ -6,6 +6,7 @@
     icon="action:edit"
     :disabled="!canEditTrafficRule"
     :busy="isEditingTrafficRule"
+    :restricted="isEditTrafficRuleRestricted"
     @click="editTrafficRule()"
   >
     {{ t('action:edit') }}
@@ -24,7 +25,11 @@ const { rule } = defineProps<{
 
 const { t } = useI18n()
 
-const { editTrafficRule, canEditTrafficRule, isEditingTrafficRule, editTrafficRuleErrorMessage } = useTrafficRuleEdit(
-  () => rule
-)
+const {
+  editTrafficRule,
+  canEditTrafficRule,
+  isEditingTrafficRule,
+  editTrafficRuleErrorMessage,
+  isEditTrafficRuleRestricted,
+} = useTrafficRuleEdit(() => rule)
 </script>

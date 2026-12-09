@@ -2,8 +2,10 @@ import NewVifDrawer from '@/modules/vif/components/drawer/NewVifDrawer.vue'
 import { useNewVif } from '@/modules/vif/composables/use-new-vif.composable.ts'
 import { type NewVifPayload, useXoVifCreateJob } from '@/modules/vif/jobs/xo-vif-create.job.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import type { XoNetwork } from '@vates/types'
@@ -54,6 +56,45 @@ describe('isCreatingVif', () => {
     createJob.setState({ isRunning: true })
 
     expect(mountNewVif().isCreatingVif).toBe(true)
+  })
+})
+
+describe('isCreateVifRestricted', () => {
+  it('is not set for an admin', () => {
+    expect(mountNewVif().isCreateVifRestricted).toBe(false)
+  })
+
+  it('is set for a user without any privilege to create a VIF', () => {
+    currentUserMock.setAdmin(false)
+
+    expect(mountNewVif().isCreateVifRestricted).toBe(true)
+  })
+
+  it('is set for a user allowed to create VIFs on another VM only', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [
+      createPrivilege({ resource: 'vif', action: 'create', selector: 'vmId:other-vm' }),
+    ]
+
+    expect(mountNewVif().isCreateVifRestricted).toBe(true)
+  })
+
+  it('is not set for a user allowed to create VIFs on the VM', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [
+      createPrivilege({ resource: 'vif', action: 'create', selector: `vmId:${VM.id}` }),
+    ]
+
+    expect(mountNewVif().isCreateVifRestricted).toBe(false)
+  })
+
+  it('is not set for a user allowed to create some VIFs only', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [
+      createPrivilege({ resource: 'vif', action: 'create', selector: 'networkId:network-1' }),
+    ]
+
+    expect(mountNewVif().isCreateVifRestricted).toBe(false)
   })
 })
 

@@ -110,9 +110,11 @@ const { pageRecords: paginatedSnapshots, paginationBindings } = usePagination('s
 
 const { HeadCells, BodyCells } = useSnapshotColumns({
   body: (snapshot: FrontXoVmSnapshot) => {
-    const { deleteVmSnapshots, canDeleteVmSnapshots, isDeletingVmSnapshots } = useVmSnapshotDelete(() => [snapshot])
+    const { deleteVmSnapshots, canDeleteVmSnapshots, isDeletingVmSnapshots, isDeleteVmSnapshotsRestricted } =
+      useVmSnapshotDelete(() => [snapshot])
 
-    const { revertVmSnapshot, canRevertVmSnapshot, isRevertingVmSnapshot } = useVmSnapshotRevert(() => snapshot)
+    const { revertVmSnapshot, canRevertVmSnapshot, isRevertingVmSnapshot, isRevertVmSnapshotRestricted } =
+      useVmSnapshotRevert(() => snapshot)
 
     return {
       name: r =>
@@ -133,6 +135,7 @@ const { HeadCells, BodyCells } = useSnapshotColumns({
               icon: 'action:undo',
               onClick: () => revertVmSnapshot(),
               disabled: !canRevertVmSnapshot.value || isDeletingVmSnapshots.value,
+              restricted: isRevertVmSnapshotRestricted.value,
               busy: isRevertingVmSnapshot.value,
             },
             {
@@ -140,6 +143,7 @@ const { HeadCells, BodyCells } = useSnapshotColumns({
               icon: 'action:delete',
               onClick: () => deleteVmSnapshots(),
               disabled: !canDeleteVmSnapshots.value || isRevertingVmSnapshot.value,
+              restricted: isDeleteVmSnapshotsRestricted.value,
               busy: isDeletingVmSnapshots.value,
               accent: 'danger',
             },

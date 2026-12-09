@@ -7,7 +7,12 @@
             <template #trigger="{ open }">
               <UiDropdownButton variant="primary" size="medium" @click="open($event)">{{ t('new') }}</UiDropdownButton>
             </template>
-            <MenuItem icon="action:add" accent="neutral" @click="openCreateSrDrawer({ poolId: pool.id })">
+            <MenuItem
+              icon="action:add"
+              accent="neutral"
+              :restricted="isCreateSrRestricted"
+              @click="openCreateSrDrawer({ poolId: pool.id })"
+            >
               {{ t('action:create-sr') }}
             </MenuItem>
           </MenuList>
@@ -56,7 +61,7 @@ const selectedSr = useRouteQuery<FrontXoSr | undefined>('id', {
   toQuery: sr => sr?.id ?? '',
 })
 
-const { openCreateSrDrawer } = useCreateSrDrawer()
+const { openCreateSrDrawer, isCreateSrRestricted } = useCreateSrDrawer()
 </script>
 
 <style scoped lang="postcss">

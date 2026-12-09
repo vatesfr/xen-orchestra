@@ -54,6 +54,8 @@ export const useXoVmMigrateJob = defineJob('vm.migrate', [xoVmArg, xoVmMigratePa
       }
 
       requirePrivilege({ resource: 'vm', action: 'migrate-send', objects: vm, knownFields: vmFields })
+
+      requirePrivilege({ resource: 'host', action: 'migrate-receive', objects: {}, knownFields: [] })
     },
   }
 })

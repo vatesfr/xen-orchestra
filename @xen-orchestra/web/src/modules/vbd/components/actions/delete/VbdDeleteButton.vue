@@ -6,6 +6,7 @@
     icon="action:detach"
     :disabled="!canDeleteVbds"
     :busy="isDeletingVbds"
+    :restricted="isDeleteVbdsRestricted"
     @click="deleteVbds()"
   >
     {{ t('action:detach-vdi') }}
@@ -26,7 +27,7 @@ const { vbd, vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { deleteVbds, canDeleteVbds, isDeletingVbds, deleteVbdsErrorMessage } = useVbdDelete({
+const { deleteVbds, canDeleteVbds, isDeletingVbds, deleteVbdsErrorMessage, isDeleteVbdsRestricted } = useVbdDelete({
   vbds: () => [vbd],
   vm: () => vm,
 })

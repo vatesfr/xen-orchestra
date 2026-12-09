@@ -17,6 +17,7 @@ export function useTrafficRuleEdit(rawTrafficRule: MaybeRefOrGetter<TrafficRule>
     canRun: canEditTrafficRule,
     isRunning: isEditingTrafficRule,
     errorMessage: editTrafficRuleErrorMessage,
+    isRestricted: isEditTrafficRuleRestricted,
   } = useXoTrafficRuleEditJob(() => [trafficRule.value], newRulePayload)
 
   const { open } = useOverlay({
@@ -43,5 +44,11 @@ export function useTrafficRuleEdit(rawTrafficRule: MaybeRefOrGetter<TrafficRule>
     return open({ props })
   }
 
-  return { editTrafficRule, canEditTrafficRule, isEditingTrafficRule, editTrafficRuleErrorMessage }
+  return {
+    editTrafficRule,
+    canEditTrafficRule,
+    isEditingTrafficRule,
+    editTrafficRuleErrorMessage,
+    isEditTrafficRuleRestricted,
+  }
 }

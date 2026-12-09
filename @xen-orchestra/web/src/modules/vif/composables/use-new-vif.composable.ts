@@ -1,9 +1,10 @@
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import { type NewVifPayload, useXoVifCreateJob } from '@/modules/vif/jobs/xo-vif-create.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { reactiveComputed } from '@vueuse/core'
-import { type MaybeRefOrGetter, ref } from 'vue'
+import { computed, type MaybeRefOrGetter, ref } from 'vue'
 
 export function useNewVif(rawVm: MaybeRefOrGetter<FrontXoVm>) {
   const vm = toComputed(rawVm)
@@ -11,6 +12,12 @@ export function useNewVif(rawVm: MaybeRefOrGetter<FrontXoVm>) {
   const payload = ref<NewVifPayload>()
 
   const { run, isRunning: isCreatingVif } = useXoVifCreateJob(payload)
+
+  const { maybeCan } = useCurrentUserPrivileges()
+
+  const isCreateVifRestricted = computed(
+    () => !maybeCan({ resource: 'vif', action: 'create', objects: { vmId: vm.value.id }, knownFields: ['vmId'] })
+  )
 
   const { open } = useOverlay({
     component: () => import('@/modules/vif/components/drawer/NewVifDrawer.vue'),
@@ -43,5 +50,6 @@ export function useNewVif(rawVm: MaybeRefOrGetter<FrontXoVm>) {
   return {
     openNewVifDrawer,
     isCreatingVif,
+    isCreateVifRestricted,
   }
 }

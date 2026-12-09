@@ -2,8 +2,10 @@ import { type NewVbdPayload, useXoVbdCreateJob } from '@/modules/vbd/jobs/xo-vbd
 import VdiAttachDrawer from '@/modules/vdi/components/drawer/VdiAttachDrawer.vue'
 import { useVdiAttach } from '@/modules/vdi/composables/use-vdi-attach.composable.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { VBD_MODE, type XoVdi } from '@vates/types'
@@ -54,6 +56,39 @@ describe('isAttachingVdi', () => {
     createJob.setState({ isRunning: true })
 
     expect(mountVdiAttach().isAttachingVdi).toBe(true)
+  })
+})
+
+describe('isAttachVdiRestricted', () => {
+  it('is not set for an admin', () => {
+    expect(mountVdiAttach().isAttachVdiRestricted).toBe(false)
+  })
+
+  it('is set for a user without any privilege to attach a VDI', () => {
+    currentUserMock.setAdmin(false)
+
+    expect(mountVdiAttach().isAttachVdiRestricted).toBe(true)
+  })
+
+  it('is set for a user allowed to attach VDIs to another VM only', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [createPrivilege({ resource: 'vbd', action: 'create', selector: 'VM:other-vm' })]
+
+    expect(mountVdiAttach().isAttachVdiRestricted).toBe(true)
+  })
+
+  it('is not set for a user allowed to attach VDIs to the VM', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [createPrivilege({ resource: 'vbd', action: 'create', selector: `VM:${VM.id}` })]
+
+    expect(mountVdiAttach().isAttachVdiRestricted).toBe(false)
+  })
+
+  it('is not set for a user allowed to attach some VDIs only', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [createPrivilege({ resource: 'vbd', action: 'create', selector: 'VDI:vdi-1' })]
+
+    expect(mountVdiAttach().isAttachVdiRestricted).toBe(false)
   })
 })
 

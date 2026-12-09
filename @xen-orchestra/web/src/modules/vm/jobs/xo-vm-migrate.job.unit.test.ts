@@ -52,6 +52,8 @@ const unknownHostPayload: VmMigratePayload = { hostId: 'host-unknown' as FrontXo
 
 const migrateSendPrivilege = createPrivilege({ resource: 'vm', action: 'migrate-send' })
 
+const migrateReceivePrivilege = createPrivilege({ resource: 'host', action: 'migrate-receive' })
+
 // An explicit `undefined` must reach the job, so the payload is passed through an object rather than
 // a parameter with a default value, which `undefined` would trigger
 function mountMigrateJob(
@@ -195,9 +197,19 @@ describe('isRestricted', () => {
     expect(job.canRun).toBe(false)
   })
 
-  it('is not set for a user with the privilege to migrate the VM', () => {
+  it('is set for a user without any privilege to receive a migration on a host', () => {
     currentUserMock.setAdmin(false)
     currentUserMock.privileges.value = [migrateSendPrivilege]
+
+    const job = mountMigrateJob(createVm())
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is not set for a user with the privileges to migrate the VM and to receive a migration', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [migrateSendPrivilege, migrateReceivePrivilege]
 
     const job = mountMigrateJob(createVm())
 

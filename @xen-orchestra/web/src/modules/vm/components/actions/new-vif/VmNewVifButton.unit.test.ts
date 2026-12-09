@@ -10,6 +10,7 @@ import UiButton from '@core/components/ui/button/UiButton.vue'
 const newVif = createJobStub(useNewVif, result => ({
   openNewVifDrawer: result.run,
   isCreatingVif: result.isRunning,
+  isCreateVifRestricted: result.isRestricted,
 }))
 
 const mountButton = itRunsJobFromButton(VmNewVifButton, {
@@ -27,4 +28,10 @@ it('offers to create a VIF', () => {
 
   expect(button.text()).toBe(t('new-vif'))
   expect(button.props('leftIcon')).toBe('fa:plus')
+})
+
+it('is restricted when the creation of a VIF is restricted', () => {
+  newVif.setState({ canRun: false, isRestricted: true })
+
+  expect(mountButton().getComponent(UiButton).props('restricted')).toBe(true)
 })

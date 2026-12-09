@@ -3,7 +3,9 @@ import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-co
 import { useCreateSrDrawer } from '@/modules/storage-repository/composables/use-create-sr-drawer.composable.ts'
 import { type NewSrRestPayload, useXoSrCreateJob } from '@/modules/storage-repository/jobs/xo-sr-create.job.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
@@ -61,6 +63,25 @@ it('closes the drawer when it is cancelled', () => {
   mountCreateSrDrawer()
 
   expect(overlayMock.getOverlay<OverlayOptions>().events.onCancel).toBe(true)
+})
+
+describe('isCreateSrRestricted', () => {
+  it('is not set for an admin', () => {
+    expect(mountCreateSrDrawer().isCreateSrRestricted).toBe(false)
+  })
+
+  it('is set for a user without any privilege to create an SR', () => {
+    currentUserMock.setAdmin(false)
+
+    expect(mountCreateSrDrawer().isCreateSrRestricted).toBe(true)
+  })
+
+  it('is not set for a user allowed to create some SRs only', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [createPrivilege({ resource: 'sr', action: 'create', selector: 'SR_type:nfs' })]
+
+    expect(mountCreateSrDrawer().isCreateSrRestricted).toBe(false)
+  })
 })
 
 describe('onConfirm', () => {

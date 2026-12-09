@@ -1,5 +1,11 @@
 <template>
-  <MenuItem :busy="isCreatingVdi" accent="neutral" icon="fa:plus" @click="openNewVdiDrawer()">
+  <MenuItem
+    :busy="isCreatingVdi"
+    :restricted="isCreateVdiRestricted"
+    accent="neutral"
+    icon="fa:plus"
+    @click="openNewVdiDrawer()"
+  >
     {{ t('action:create-vdi') }}
   </MenuItem>
 </template>
@@ -16,5 +22,5 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { openNewVdiDrawer, isCreatingVdi } = useNewVdi(() => vm)
+const { openNewVdiDrawer, isCreatingVdi, isCreateVdiRestricted } = useNewVdi(() => vm)
 </script>

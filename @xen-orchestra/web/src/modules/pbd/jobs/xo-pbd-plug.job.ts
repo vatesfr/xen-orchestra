@@ -1,5 +1,6 @@
 import { xoPbdsArg } from '@/modules/pbd/jobs/xo-pbd-args.ts'
-import type { FrontXoPbd } from '@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'
+import { type FrontXoPbd, pbdFields } from '@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
@@ -9,6 +10,7 @@ import { useI18n } from 'vue-i18n'
 export const useXoPbdPlugJob = defineJob('pbd.plug', [xoPbdsArg], () => {
   const { t } = useI18n()
   const { monitorTask } = useXoTaskUtils()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(pbds: FrontXoPbd[]) {
@@ -40,6 +42,8 @@ export const useXoPbdPlugJob = defineJob('pbd.plug', [xoPbdsArg], () => {
       if (pbds.some(pbd => pbd.attached)) {
         throw new JobError(t('job:pbd-plug:pbd-connected'))
       }
+
+      requirePrivilege({ resource: 'pbd', action: 'plug', objects: pbds, knownFields: pbdFields })
     },
   }
 })
