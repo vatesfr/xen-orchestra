@@ -122,6 +122,16 @@ describe('useMenuPopup', () => {
       expect(isOpen.value).toBe(expected)
     }
   )
+
+  it('stops listening to clicks outside once unmounted', async () => {
+    const { wrapper, isOpen } = await mountOpenPopup()
+
+    wrapper.unmount()
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+
+    expect(isOpen.value).toBe(true)
+  })
 })
 
 describe('isInCurrentOverlay', () => {
