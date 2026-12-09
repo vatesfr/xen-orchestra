@@ -68,11 +68,14 @@ export default class Vif {
       try {
         await this.call('VIF.set_trunks', vifRef, trunks)
       } catch (error) {
-        // the caller needs to know why the VIF is refused: a failed destroy must not replace that error
+        // Unlike a usual rollback, a failed destroy replaces the trunks error: the VIF is then left on the VM, without
+        // its restriction and holding its device, and a caller retrying without trunks on that error (createVif in
+        // backups) would fail on the device instead. The trunks error is logged
         try {
           await this.call('VIF.destroy', vifRef)
         } catch (destroyError) {
-          warn('could not destroy the VIF whose trunks could not be set', { error: destroyError, vifRef })
+          warn('could not destroy the VIF whose trunks could not be set', { error, vifRef })
+          throw destroyError
         }
         if (error.code === 'MESSAGE_METHOD_UNKNOWN') {
           throw invalidParameters('VLAN filtering needs XCP-ng 8.3 with xapi 26.1.16 or later', [

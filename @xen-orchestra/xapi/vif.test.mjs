@@ -48,12 +48,11 @@ describe('Vif.create', () => {
     assert.deepEqual(calls, [['VIF.create', false], 'VIF.set_trunks', 'VIF.destroy'])
   })
 
-  it('still reports the trunks error when the VIF cannot be destroyed', async () => {
-    const { xapi } = createXapi({ setTrunksError: methodUnknown, destroyError: new Error('boom') })
+  it('throws the destroy error when the VIF cannot be destroyed, so that no caller retries without trunks', async () => {
+    const destroyError = new Error('boom')
+    const { xapi } = createXapi({ setTrunksError: methodUnknown, destroyError })
 
-    await assert.rejects(Vif.prototype.create.call(xapi, { ...params, trunks: [10] }), error =>
-      invalidParameters.is(error, { errors: [{ field: 'trunks' }] })
-    )
+    await assert.rejects(Vif.prototype.create.call(xapi, { ...params, trunks: [10] }), destroyError)
   })
 
   it('destroys the VIF and rethrows any other error of VIF.set_trunks', async () => {
