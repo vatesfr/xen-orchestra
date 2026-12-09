@@ -1,3 +1,4 @@
+import assert from 'node:assert'
 import { createLogger } from '@xen-orchestra/log'
 import { Pool } from 'pg'
 import { getDbObjectsForSchemas, getSchemaPrefixes, loadXapiDefinition } from './conmon_configuration.mjs'
@@ -109,6 +110,7 @@ export async function createPgTransport(pgUrl, createRealTransport, options = {}
     let eventStore = null
     let classNameFixer = null
     let sessionId = null
+    /** @type {Promise<[string]>} */
     let listedMethods = null
     // classes we want to observe, xen-api discovers them with system.listMethods
     let observedClassesDict = null
@@ -121,12 +123,10 @@ export async function createPgTransport(pgUrl, createRealTransport, options = {}
     async function ensureFirstSeverCall() {
       if (listedMethods === null) {
         info(`ensureFirstSeverCall`)
-        // call is idempotent
-        // eslint-disable-next-line require-atomic-updates
-        listedMethods = await realTransport('system.listMethods')
+        listedMethods = realTransport('system.listMethods')
         // guessing what the xen-api package is interested in
         const set = new Set(
-          listedMethods.filter(m => m.endsWith('.get_all_records')).map(m => m.slice(0, m.indexOf('.')))
+          (await listedMethods).filter(m => m.endsWith('.get_all_records')).map(m => m.slice(0, m.indexOf('.')))
         )
         // need to reload to apply the filter, it also filters out members of forbidden types
         observedClassesDict = await loadXapiDefinition(ALL_LIFE_CYCLE_STATES, cls => set.has(cls.name))
@@ -137,10 +137,11 @@ export async function createPgTransport(pgUrl, createRealTransport, options = {}
       await ensureFirstSeverCall()
       if (method === 'system.listMethods') {
         info(`intercepted ${method}`)
-        return listedMethods
+        return await listedMethods
       }
       if (method === 'event.from' && eventStore) {
         info(`intercepted ${method}`)
+        assert.ok(classNameFixer, 'classNameFixer should be set')
         if (options.pgReadRpcFromDB !== false) {
           const [sessionId, xoCovetedClasses, token, timeout] = params
           const paramClassesSet = new Set(xoCovetedClasses)
