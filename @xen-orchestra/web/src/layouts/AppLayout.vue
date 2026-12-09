@@ -61,6 +61,7 @@ import { useSiteDefaultTab } from '@/modules/site/composables/use-site-default-t
 import MyTasksButton from '@/modules/task/components/MyTasksButton.vue'
 import MyTasksSidebar from '@/modules/task/components/MyTasksSidebar.vue'
 import ThirdParties from '@/modules/third-parties/components/ThirdParties.vue'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import { useXoCurrentUser } from '@/modules/user/remote-resources/use-xo-current-user.ts'
 import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
@@ -72,10 +73,11 @@ import CoreLayout from '@core/layouts/CoreLayout.vue'
 import { useSseStore } from '@core/packages/remote-resource/sse.store.ts'
 import { useLeftSidebarStore } from '@core/packages/sidebar'
 import { useUiStore } from '@core/stores/ui.store.ts'
+import { whenever } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 defineSlots<{
   default(): any
@@ -102,6 +104,18 @@ const { currentUser } = useXoCurrentUser()
 
 const siteDefaultTab = useSiteDefaultTab()
 
+const { isAdmin } = useCurrentUserPrivileges()
+
+const router = useRouter()
+
+const isOnForbiddenAdminPage = computed(
+  () => currentUser.value !== undefined && !isAdmin.value && route.path.startsWith('/admin')
+)
+
+whenever(isOnForbiddenAdminPage, () => router.replace({ name: `/(site)/${siteDefaultTab.value}` }), {
+  immediate: true,
+})
+
 // With `ui=0` (console opened in a new tab), neither the header nor the sidebar is mounted,
 // so nothing opens the SSE connection before the page content does.
 // The page content handles its own loading state, so don't block it on the SSE connection.
@@ -110,7 +124,7 @@ const showLoader = computed(() => {
     return false
   }
 
-  if (currentUser.value === undefined) {
+  if (currentUser.value === undefined || isOnForbiddenAdminPage.value) {
     return true
   }
 
