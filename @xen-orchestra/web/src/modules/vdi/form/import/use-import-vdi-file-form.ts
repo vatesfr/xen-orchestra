@@ -18,17 +18,12 @@ type ImportVdiFileFormData = {
   file: File | undefined
 }
 
-type RejectedImportVdiFileReason = 'extension' | 'vhd' | 'qcow2'
-
-type ImportVdiFileCheck = {
-  isImportable: (file: File) => Promise<boolean>
-  rejection: RejectedImportVdiFileReason
-}
+type RejectedImportVdiFileReason = 'extension' | ImportVdiFormat
 
 // A RAW file has no header to check
-const IMPORT_VDI_FILE_CHECK_BY_FORMAT: Partial<Record<ImportVdiFormat, ImportVdiFileCheck>> = {
-  vhd: { isImportable: isImportableVhd, rejection: 'vhd' },
-  qcow2: { isImportable: isImportableQcow2, rejection: 'qcow2' },
+const IS_IMPORTABLE_BY_FORMAT: Partial<Record<ImportVdiFormat, (file: File) => Promise<boolean>>> = {
+  vhd: isImportableVhd,
+  qcow2: isImportableQcow2,
 }
 
 export function useImportVdiFileForm(nameLabel: Ref<string>) {
@@ -53,10 +48,10 @@ export function useImportVdiFileForm(nameLabel: Ref<string>) {
 
   async function selectFile(file: File) {
     const format = getImportVdiFormat(file)
-    const check = format === undefined ? undefined : IMPORT_VDI_FILE_CHECK_BY_FORMAT[format]
+    const isImportable = format === undefined ? undefined : IS_IMPORTABLE_BY_FORMAT[format]
 
-    if (check !== undefined && !(await check.isImportable(file))) {
-      rejectedFileReason.value = check.rejection
+    if (isImportable !== undefined && !(await isImportable(file))) {
+      rejectedFileReason.value = format
 
       return
     }
