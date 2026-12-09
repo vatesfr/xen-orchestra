@@ -10,6 +10,13 @@ import type {
 } from '@core/packages/tree/types.ts'
 import { computed, type MaybeRefOrGetter, reactive, ref, toValue } from 'vue'
 
+function haveSameStructure(previous: FlatTreeNode[], next: FlatTreeNode[]) {
+  return (
+    previous.length === next.length &&
+    previous.every((flatNode, index) => flatNode.id === next[index].id && flatNode.depth === next[index].depth)
+  )
+}
+
 export function useTree<
   TDefinition extends TreeNodeDefinition,
   TTreeNode extends DefinitionToTreeNode<TDefinition> = DefinitionToTreeNode<TDefinition>,
@@ -53,12 +60,19 @@ export function useTree<
 
   const visibleNodes = computed(() => nodes.value.filter(node => !node.isExcluded))
 
-  const flatNodes = computed<FlatTreeNode[]>(() => {
+  const flatNodes = computed<FlatTreeNode[]>(previousFlatNodes => {
     const result: FlatTreeNode[] = []
 
     const flatten = (list: TreeNode[]) => {
       for (const node of list) {
-        result.push({ id: node.id, node, depth: node.depth })
+        const id = node.id
+        result.push({
+          id,
+          depth: node.depth,
+          get node() {
+            return nodesMap.value.get(id) ?? node
+          },
+        })
         if (node.isBranch && !node.isCollapsed) {
           flatten(node.children)
         }
@@ -67,7 +81,7 @@ export function useTree<
 
     flatten(visibleNodes.value)
 
-    return result
+    return previousFlatNodes !== undefined && haveSameStructure(previousFlatNodes, result) ? previousFlatNodes : result
   })
 
   const flatNodeIndexById = computed(() => {

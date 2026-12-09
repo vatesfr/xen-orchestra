@@ -7,7 +7,7 @@
       </template>
       <template #addons>
         <UiLoader v-if="isChangingState" v-tooltip="{ placement: 'top', content: currentOperation }" />
-        <VtsActionsMenu placement="bottom-start">
+        <VtsActionsMenu :key="leaf.dataId" placement="bottom-start">
           <VmActions :vm="leaf.data" />
         </VtsActionsMenu>
       </template>

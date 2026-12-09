@@ -21,7 +21,7 @@
           size="small"
           variant="secondary"
         />
-        <VtsActionsMenu placement="bottom-start">
+        <VtsActionsMenu :key="branch.data.id" placement="bottom-start">
           <HostMoreActions :host="branch.data" layout="change-state-submenu" />
         </VtsActionsMenu>
       </template>
