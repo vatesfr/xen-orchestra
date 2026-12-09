@@ -122,6 +122,19 @@ describe('getProxyVms', () => {
     assert.deepEqual(await getProxyVms(restApi, proxyId as never), [])
   })
 
+  it('returns no VM when the proxy no longer exists', async () => {
+    const restApi = {
+      xoApp: {
+        getProxy: async (id: string) => {
+          throw noSuchObject(id, 'proxy')
+        },
+      },
+      getObject: () => assert.fail('getObject must not be called'),
+    } as unknown as RestApi
+
+    assert.deepEqual(await getProxyVms(restApi, proxyId as never), [])
+  })
+
   it('rethrows unrelated errors', async () => {
     const unrelatedError = new Error('unexpected')
     const restApi = createRestApi({ vmUuid: vmId }, () => {

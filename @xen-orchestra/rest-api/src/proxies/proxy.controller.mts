@@ -44,15 +44,15 @@ import { RestApi } from '../rest-api/rest-api.mjs'
 
 /**
  * The vm destroyed along with the proxy for the ACL middleware: empty
- * when the proxy has no vm, or when its VM no longer exists
+ * when the proxy has no vm, or when the proxy or its VM no longer exists
  */
 export async function getProxyVms(restApi: RestApi, id: XoProxy['id']): Promise<XoVm[]> {
-  const { vmUuid } = await restApi.xoApp.getProxy(id)
-  if (vmUuid === undefined) {
-    return []
-  }
-
   try {
+    const { vmUuid } = await restApi.xoApp.getProxy(id)
+    if (vmUuid === undefined) {
+      return []
+    }
+
     return [restApi.getObject<XoVm>(vmUuid, 'VM')]
   } catch (error) {
     if (noSuchObject.is(error)) {

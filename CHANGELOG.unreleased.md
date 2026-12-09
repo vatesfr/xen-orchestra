@@ -66,7 +66,7 @@
 <!--packages-start-->
 
 - @vates/task minor
-- @vates/types patch
+- @vates/types minor
 - @xen-orchestra/acl minor
 - @xen-orchestra/backup-archive major
 - @xen-orchestra/backups minor
