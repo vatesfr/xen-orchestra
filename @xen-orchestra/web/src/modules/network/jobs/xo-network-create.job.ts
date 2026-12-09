@@ -1,4 +1,6 @@
 import { payloadsArg } from '@/modules/network/jobs/xo-network-create-args.ts'
+import { poolFields, useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
@@ -24,6 +26,8 @@ export type NewNetworkPayload = BaseNewNetworkPayload & {
 export const useXoNetworkCreateJob = defineJob('network.create', [payloadsArg], () => {
   const { monitorTask } = useXoTaskUtils()
   const { t } = useI18n()
+  const { getPoolsByIds } = useXoPoolCollection()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     run(payloads): Promise<PromiseSettledResult<XoNetwork['id']>[]> {
@@ -68,6 +72,10 @@ export const useXoNetworkCreateJob = defineJob('network.create', [payloadsArg], 
           throw new JobError(t('job:arg:nbd-and-insecure-nbd-exclusive'))
         }
       })
+
+      const pools = getPoolsByIds(payloads.map(payload => payload.poolId))
+
+      requirePrivilege({ resource: 'pool', action: 'create:network', objects: pools, knownFields: poolFields })
     },
   }
 })

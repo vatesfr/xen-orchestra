@@ -1,9 +1,10 @@
 import { type NewNetworkPayload, useXoNetworkCreateJob } from '@/modules/network/jobs/xo-network-create.job.ts'
-import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { type FrontXoPool, poolFields } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { reactiveComputed } from '@vueuse/core'
-import { type MaybeRefOrGetter, ref } from 'vue'
+import { computed, type MaybeRefOrGetter, ref } from 'vue'
 
 export function useNewNetwork(rawPool: MaybeRefOrGetter<FrontXoPool>) {
   const pool = toComputed(rawPool)
@@ -11,6 +12,12 @@ export function useNewNetwork(rawPool: MaybeRefOrGetter<FrontXoPool>) {
   const payload = ref<NewNetworkPayload>()
 
   const { run, isRunning: isCreatingNetwork } = useXoNetworkCreateJob(payload)
+
+  const { maybeCan } = useCurrentUserPrivileges()
+
+  const isCreateNetworkRestricted = computed(
+    () => !maybeCan({ resource: 'pool', action: 'create:network', objects: pool.value, knownFields: poolFields })
+  )
 
   const { open } = useOverlay({
     component: () => import('@/modules/network/components/drawer/NewNetworkDrawer.vue'),
@@ -42,5 +49,6 @@ export function useNewNetwork(rawPool: MaybeRefOrGetter<FrontXoPool>) {
   return {
     openNewNetworkDrawer,
     isCreatingNetwork,
+    isCreateNetworkRestricted,
   }
 }

@@ -49,15 +49,11 @@ export const useXoVmMigrateJob = defineJob('vm.migrate', [xoVmArg, xoVmMigratePa
         throw new JobError(t('job:vm-migrate:blocked-operation'))
       }
 
-      requirePrivilege({ resource: 'vm', action: 'migrate-send', objects: vm, knownFields: vmFields })
-
-      if (payload === undefined) {
-        return
-      }
-
-      if (getHostById(payload.hostId) === undefined) {
+      if (payload !== undefined && getHostById(payload.hostId) === undefined) {
         throw new JobError(t('job:vm-migrate:missing-host'))
       }
+
+      requirePrivilege({ resource: 'vm', action: 'migrate-send', objects: vm, knownFields: vmFields })
     },
   }
 })
