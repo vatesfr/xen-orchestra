@@ -40,6 +40,7 @@
 - [XOA] Show a banner to all users while XOA is being updated, before everyone is disconnected (PR [#10928](https://github.com/vatesfr/xen-orchestra/pull/10928))
 - [REST API] Importing a VDI with `POST /rest/v0/srs/:id/vdis` creates a task that tracks the upload progress (PR [#10982](https://github.com/vatesfr/xen-orchestra/pull/10982))
 - [REST API] `POST /rest/v0/srs/:id/vdis` supports qcow2 files with the new `format` query parameter (`vhd` by default), `raw` is deprecated (PR [#10982](https://github.com/vatesfr/xen-orchestra/pull/10982))
+- [Backups] The snapshot cleanup of each VM (retention, removal of the snapshot data) runs in its own subtask of the backup log, and each retry of XAPI to destroy a snapshot still in use (`VDI_IN_USE`) is reported as a warning of this subtask: a run waiting on it no longer looks stuck after `clean-vm`
 
 ### Bug fixes
 

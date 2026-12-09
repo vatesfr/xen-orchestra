@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import test from 'node:test'
+import { Task } from '@vates/task'
 import { invalidParameters } from 'xo-common/api-errors.js'
 
 // vdi.mjs cannot be imported alone (circular import with index.mjs)
@@ -32,6 +33,33 @@ async function resize(size, results = {}) {
   await Xapi.prototype.VDI_resize.call(xapi, VDI_REF, size)
   return calledMethods
 }
+
+test('VDI_destroy reports each VDI_IN_USE retry as a warning of the current task', async () => {
+  const xapi = new Xapi({ url: 'https://user:password@localhost', vdiDestroyRetryWhenInUse: { delay: 0, tries: 2 } })
+  let destroyCalls = 0
+  xapi.callAsync = async () => {
+    destroyCalls++
+    throw xapiError('VDI_IN_USE')
+  }
+  // no VBD to disconnect from the control domain
+  xapi.getField = async () => []
+
+  const warnings = []
+  const task = new Task({
+    onProgress(event) {
+      if (event.type === 'warning') {
+        warnings.push({ message: event.message, data: event.data })
+      }
+    },
+  })
+  await assert.rejects(
+    task.run(() => xapi.VDI_destroy(VDI_REF)),
+    { code: 'VDI_IN_USE' }
+  )
+
+  assert.equal(destroyCalls, 2)
+  assert.deepEqual(warnings, [{ message: 'VDI in use, retrying to destroy it', data: { vdiRef: VDI_REF, attempt: 1 } }])
+})
 
 test('refuses a size below the current one without calling XAPI', async () => {
   await assert.rejects(resize(CURRENT_SIZE - 1), error => invalidParameters.is(error))
