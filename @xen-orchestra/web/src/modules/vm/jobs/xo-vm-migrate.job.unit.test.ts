@@ -7,6 +7,7 @@ import { useXoVmMigrateJob } from '@/modules/vm/jobs/xo-vm-migrate.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createHost } from '@/test/create-host.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { t } from '@/test/i18n.ts'
 import { itCanRun, itCannotRun, itRejectsWithRequestError } from '@/test/job-cases.ts'
@@ -17,7 +18,6 @@ import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 import { VM_OPERATIONS, VM_POWER_STATE } from '@vates/types'
 import { flushPromises } from '@vue/test-utils'
-import type { AnyPrivilege } from '@xen-orchestra/acl'
 import { ref } from 'vue'
 
 const fetchPostMock = mockedExport(fetchPost)
@@ -50,13 +50,7 @@ const crossPoolPayload: VmMigratePayload = { hostId: OTHER_POOL_HOST_ID }
 
 const unknownHostPayload: VmMigratePayload = { hostId: 'host-unknown' as FrontXoHost['id'] }
 
-const migrateSendPrivilege: AnyPrivilege = {
-  id: 'privilege-1' as AnyPrivilege['id'],
-  roleId: 'role-1' as AnyPrivilege['roleId'],
-  resource: 'vm',
-  action: 'migrate-send',
-  effect: 'allow',
-}
+const migrateSendPrivilege = createPrivilege({ resource: 'vm', action: 'migrate-send' })
 
 // An explicit `undefined` must reach the job, so the payload is passed through an object rather than
 // a parameter with a default value, which `undefined` would trigger

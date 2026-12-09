@@ -5,6 +5,7 @@
     :disabled="!canShutdownHost"
     icon="action:shutdown"
     :busy="isShuttingDownHost"
+    :restricted="isShutdownHostRestricted"
     :hint="shutdownHostErrorMessage"
     @click="shutdownHost()"
   >
@@ -30,6 +31,7 @@ const {
   canRun: canShutdownHost,
   isRunning: isShuttingDownHost,
   errorMessage: shutdownHostErrorMessage,
+  isRestricted: isShutdownHostRestricted,
 } = useXoHostShutdownJob(() => host, false)
 
 const { open: openActionModal } = useActionModal()
