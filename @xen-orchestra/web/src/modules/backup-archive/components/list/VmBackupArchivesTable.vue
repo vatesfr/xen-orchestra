@@ -28,6 +28,7 @@
 <script setup lang="ts">
 import BackupArchivesBulkActions from '@/modules/backup-archive/components/list/BackupArchivesBulkActions.vue'
 import { useBackupArchiveDelete } from '@/modules/backup-archive/composables/use-backup-archive-delete.composable.ts'
+import { useBackupArchiveHealthCheck } from '@/modules/backup-archive/composables/use-backup-archive-health-check.composable.ts'
 import type { FrontXoVmBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
 import type { VmBackupArchiveFilterableData } from '@/modules/backup-archive/types/xo-backup-archive.type.ts'
 import { useXoBackupRepositoryParsedUrl } from '@/modules/backup-repository/composables/use-xo-backup-repository-parsed-url.composable.ts'
@@ -130,6 +131,13 @@ const { HeadCells, BodyCells } = useVmBackupArchiveColumns({
     const { deleteBackupArchives, canDeleteBackupArchives, isDeletingBackupArchives, deleteBackupArchivesErrorMessage } =
       useBackupArchiveDelete(() => [backupArchive])
 
+    const {
+      healthCheckBackupArchive,
+      canHealthCheckBackupArchive,
+      isHealthCheckingBackupArchive,
+      healthCheckBackupArchiveErrorMessage,
+    } = useBackupArchiveHealthCheck(() => backupArchive)
+
     return {
       checkbox: r =>
         r({
@@ -159,6 +167,14 @@ const { HeadCells, BodyCells } = useVmBackupArchiveColumns({
         r({
           onClick: () => (selectedBackupArchiveId.value = backupArchive.id),
           actions: [
+            {
+              label: t('health-check'),
+              icon: 'action:health-check',
+              onClick: () => healthCheckBackupArchive(),
+              disabled: !canHealthCheckBackupArchive.value,
+              busy: isHealthCheckingBackupArchive.value,
+              hint: healthCheckBackupArchiveErrorMessage.value,
+            },
             {
               label: t('action:delete'),
               icon: 'action:delete',

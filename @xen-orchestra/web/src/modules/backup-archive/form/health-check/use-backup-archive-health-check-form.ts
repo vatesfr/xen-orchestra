@@ -1,0 +1,57 @@
+import { useXoSrUtils } from '@/modules/storage-repository/composables/xo-sr-utils.composable.ts'
+import { type FrontXoSr, useXoSrCollection } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import { isSrWritable } from '@/modules/storage-repository/utils/xo-sr.util.ts'
+import { required } from '@core/packages/form-validation'
+import { useValidatedForm } from '@core/packages/validated-form'
+import { computed, reactive } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+export type BackupArchiveHealthCheckFormData = {
+  sr: FrontXoSr['id'] | undefined
+}
+
+export function useBackupArchiveHealthCheckForm() {
+  const { t } = useI18n()
+
+  const formData = reactive<BackupArchiveHealthCheckFormData>({
+    sr: undefined,
+  })
+
+  const { useFormSelect, useSelect, validate } = useValidatedForm(formData, {
+    errors: {
+      onSubmit: () => ({
+        sr: { required },
+      }),
+    },
+  })
+
+  const { srs } = useXoSrCollection()
+
+  const { getSrStatusIcon } = useXoSrUtils()
+
+  const availableSrs = computed(() => srs.value.filter(isSrWritable))
+
+  const { id: srSelectId } = useFormSelect('sr', availableSrs, {
+    searchable: true,
+    required: true,
+    placeholder: () => t('action:select-storage'),
+    option: {
+      label: 'name_label',
+      value: 'id',
+      properties: sr => ({ icon: getSrStatusIcon(sr) }),
+    },
+  })
+
+  const srSelectBindings = useSelect(srSelectId, () => ({ label: t('health-check-sr') }))
+
+  async function validateAndGetSrId(): Promise<FrontXoSr['id'] | undefined> {
+    const isValid = await validate()
+
+    return isValid ? formData.sr : undefined
+  }
+
+  return {
+    srSelectBindings,
+    validateAndGetSrId,
+  }
+}
