@@ -58,6 +58,23 @@ describe('updateProxy', () => {
     })
   }
 
+  it('refuses to set an empty address on a proxy without VM with requireAddressOrVm', async () => {
+    const { proxies, updated } = createProxies({ address: '192.168.1.10:443' })
+
+    await assert.rejects(proxies.updateProxy(PROXY_ID, { address: '' }, { requireAddressOrVm: true }), error =>
+      invalidParameters.is(error)
+    )
+    assert.deepEqual(updated, [])
+  })
+
+  it('renames a proxy without address nor VM with requireAddressOrVm', async () => {
+    const { proxies, updated } = createProxies({})
+
+    await proxies.updateProxy(PROXY_ID, { name: 'My proxy' }, { requireAddressOrVm: true })
+
+    assert.deepEqual(updated, [{ id: PROXY_ID, name: 'My proxy' }])
+  })
+
   it('removes the address with requireAddressOrVm when the proxy keeps its VM', async () => {
     const { proxies, updated } = createProxies({ address: '192.168.1.10:443', vmUuid: VM_UUID })
 

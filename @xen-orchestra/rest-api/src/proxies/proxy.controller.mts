@@ -23,6 +23,7 @@ import type { XoApp, XoProxy, XoVm } from '@vates/types'
 import { forbiddenOperation, incorrectState } from 'xo-common/api-errors.js'
 
 import { acl, actionFromBody } from '../middlewares/acl.middleware.mjs'
+import type { UpdateProxyRequestBody } from './proxy.type.mjs'
 import { ApiError } from '../helpers/error.helper.mjs'
 import {
   asynchronousActionResp,
@@ -293,10 +294,7 @@ export class ProxyController extends XoController<XoProxy> {
   @Response(resourceAlreadyExists.status, resourceAlreadyExists.description)
   @Response(invalidParametersResp.status, invalidParametersResp.description)
   @Response(internalServerErrorResp.status, internalServerErrorResp.description)
-  async updateProxy(
-    @Path() id: string,
-    @Body() body: { address?: string | null; name?: string; vmUuid?: string | null }
-  ): Promise<void> {
+  async updateProxy(@Path() id: string, @Body() body: UpdateProxyRequestBody): Promise<void> {
     const user = this.restApi.getCurrentUser()
     if (user.permission !== 'admin' && (body.address !== undefined || body.vmUuid !== undefined)) {
       throw forbiddenOperation('update proxy', 'only an administrator can change address or vmUuid')

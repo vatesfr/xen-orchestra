@@ -235,7 +235,7 @@ export default class Proxy {
     )
 
     patch(proxy, { address, authenticationToken, name, vmUuid })
-    if (requireAddressOrVm && proxy.address === undefined && proxy.vmUuid === undefined) {
+    if (requireAddressOrVm && (address !== undefined || vmUuid !== undefined) && !proxy.address && !proxy.vmUuid) {
       throw invalidParameters('at least one of address and vmUuid must be kept')
     }
     await this._db.update(proxy)
