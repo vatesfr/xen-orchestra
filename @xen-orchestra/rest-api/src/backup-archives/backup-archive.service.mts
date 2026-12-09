@@ -106,6 +106,10 @@ export class BackupArchiveService {
   /**
    * Returns a backup archive of any type (VM, XO config or pool metadata).
    */
+  getBackupArchive(id: XoVmBackupArchive['id']): Promise<XoVmBackupArchive>
+  getBackupArchive(id: XoConfigBackupArchive['id']): Promise<XoConfigBackupArchive>
+  getBackupArchive(id: XoPoolBackupArchive['id']): Promise<XoPoolBackupArchive>
+  getBackupArchive(id: AnyXoBackupArchive['id']): Promise<AnyXoBackupArchive>
   async getBackupArchive(id: AnyXoBackupArchive['id']): Promise<AnyXoBackupArchive> {
     let match = id.match(BACKUP_ARCHIVE_ID_REGEX)
     if (match !== null) {
