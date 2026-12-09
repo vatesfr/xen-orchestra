@@ -1,5 +1,6 @@
 import { ONE_GB } from '@/shared/constants.ts'
 import { formatSizeRaw } from '@core/utils/size.util.ts'
+import { formatSpeedRaw } from '@core/utils/speed.util.ts'
 
 export type ChartPoint = { timestamp: number; value: number }
 
@@ -128,4 +129,34 @@ export function formatChartBytes(value: number | null): string {
   const size = formatSizeRaw(value, 1)
 
   return `${size.value} ${size.prefix}`
+}
+
+export function formatChartSpeed(value: number | null): string {
+  if (value === null) {
+    return ''
+  }
+
+  const speed = formatSpeedRaw(value, { maxDecimals: 1 })
+
+  return `${speed.value} ${speed.prefix}`
+}
+
+const SPEED_CHART_MAX_FALLBACK = 1024 ** 2 // 1 MiB/s
+
+/**
+ * Top of a speed chart: the peak rounded up to a round value in its unit, so its label reads well,
+ * e.g. 182.4 MiB/s → 200 MiB/s, 1.5 GiB/s → 2 GiB/s
+ */
+export function getSpeedMaxValue(series: ChartPoint[]): number {
+  const values = series.map(point => point.value || 0)
+  const peak = Math.max(0, ...values)
+
+  if (peak === 0) {
+    return SPEED_CHART_MAX_FALLBACK
+  }
+
+  const unit = 1024 ** Math.min(4, Math.floor(Math.log2(peak) / 10))
+  const step = unit * 10 ** Math.floor(Math.log10(peak / unit))
+
+  return roundUpChartMax(values, { step, fallback: SPEED_CHART_MAX_FALLBACK })
 }

@@ -6,11 +6,13 @@ import {
   buildTimestamps,
   countSamples,
   formatChartBytes,
+  formatChartSpeed,
   getChartMaxValue,
   getCpuUsageMaxValue,
   getMaxSample,
   getPairedUsageMaxValue,
   getRamUsageMaxValue,
+  getSpeedMaxValue,
   getUsedMemoryAtIndex,
   roundUpChartMax,
   sumAtIndex,
@@ -376,5 +378,34 @@ describe('formatChartBytes', () => {
 
   it('formats a sub-kibibyte value in bytes', () => {
     expect(formatChartBytes(512)).toBe('512 B')
+  })
+})
+
+describe('formatChartSpeed', () => {
+  it('formats a speed with one decimal at most', () => {
+    expect(formatChartSpeed(182.44 * 1024 ** 2)).toBe('182.4 MiB/s')
+  })
+
+  it('leaves a missing value empty', () => {
+    expect(formatChartSpeed(null)).toBe('')
+  })
+})
+
+describe('getSpeedMaxValue', () => {
+  const MIB = 1024 ** 2
+
+  it('falls back to 1 MiB/s without any speed', () => {
+    expect(getSpeedMaxValue([])).toBe(MIB)
+    expect(getSpeedMaxValue([{ timestamp: 0, value: 0 }])).toBe(MIB)
+  })
+
+  it('rounds the peak up to a round value in its unit', () => {
+    expect(getSpeedMaxValue([{ timestamp: 0, value: 182.4 * MIB }])).toBe(200 * MIB)
+    expect(getSpeedMaxValue([{ timestamp: 0, value: 45 * 1024 }])).toBe(50 * 1024)
+    expect(getSpeedMaxValue([{ timestamp: 0, value: 1.5 * 1024 ** 3 }])).toBe(2 * 1024 ** 3)
+  })
+
+  it('keeps a peak already round', () => {
+    expect(getSpeedMaxValue([{ timestamp: 0, value: 100 * MIB }])).toBe(100 * MIB)
   })
 })

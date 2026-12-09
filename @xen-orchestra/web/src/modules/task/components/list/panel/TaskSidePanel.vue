@@ -2,7 +2,7 @@
   <VtsSidePanel :has-selection="!!task" @close="emit('close')">
     <template v-if="task">
       <TaskQuickInfosCard :task />
-      <TaskReadSpeedCard v-if="readSamples.length > 1" :samples="readSamples" />
+      <TaskReadSpeedCard v-if="readSamples.length > 1" :task :samples="readSamples" />
       <TaskInfosCard v-if="task.infos" :task />
       <TaskWarningsCard v-if="task.warnings" :task />
       <TaskErrorsCard v-if="isError" :task />
