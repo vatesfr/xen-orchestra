@@ -13,7 +13,7 @@
 
 > Users must be able to say: "I had this issue, happy to know it's fixed"
 
-- [VDI export] Exporting the disk of a running VM on a shared SR no longer fails with `SR_BACKEND_FAILURE_46` (PR [#10952](https://github.com/vatesfr/xen-orchestra/pull/10952))
+- [VDI export] Exporting the disk of a VM running on a non-master host on a shared SR no longer fails with `SR_BACKEND_FAILURE_46` (PR [#10952](https://github.com/vatesfr/xen-orchestra/pull/10952))
 
 ### Packages to release
 
