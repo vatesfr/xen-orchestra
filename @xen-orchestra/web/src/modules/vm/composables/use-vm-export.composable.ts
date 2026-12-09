@@ -11,7 +11,7 @@ export function useVmExport(rawVm: MaybeRefOrGetter<FrontXoVm>) {
   const exportType = ref<VmExportType>('xva')
   const exportCompression = ref<VmExportCompression>('none')
 
-  const { run } = useXoVmExportJob(() => vm.value, exportType, exportCompression)
+  const { run, isRestricted: isExportVmRestricted } = useXoVmExportJob(() => vm.value, exportType, exportCompression)
 
   const { open: exportVm } = useOverlay({
     component: () => import('@/modules/vm/components/drawer/VmExportDrawer.vue'),
@@ -28,5 +28,6 @@ export function useVmExport(rawVm: MaybeRefOrGetter<FrontXoVm>) {
 
   return {
     exportVm,
+    isExportVmRestricted,
   }
 }

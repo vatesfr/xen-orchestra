@@ -19,6 +19,7 @@ export function useVmMigrate(rawVm: MaybeRefOrGetter<FrontXoVm>) {
     canRun: canMigrateVm,
     isRunning: isMigratingVm,
     errorMessage: migrateVmErrorMessage,
+    isRestricted: isMigrateVmRestricted,
   } = useXoVmMigrateJob(() => vm.value, payload)
 
   const { xo5VmAdvancedHref } = useXo5VmRoute(vm)
@@ -57,5 +58,6 @@ export function useVmMigrate(rawVm: MaybeRefOrGetter<FrontXoVm>) {
     isMigratingVm,
     isMigrationBlocked,
     migrateVmErrorMessage,
+    isMigrateVmRestricted,
   }
 }

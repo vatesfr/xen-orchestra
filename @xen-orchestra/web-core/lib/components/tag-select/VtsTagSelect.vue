@@ -7,12 +7,22 @@
         :aria-label="triggerLabel"
         :icon="triggerIcon"
         :disabled="busy"
+        :restricted
         accent="brand"
         size="small"
       />
       <UiLoader v-if="busy" class="loader" />
     </template>
-    <UiButton v-else ref="trigger" :left-icon="triggerIcon" :busy accent="brand" size="small" variant="tertiary">
+    <UiButton
+      v-else
+      ref="trigger"
+      :left-icon="triggerIcon"
+      :busy
+      :restricted
+      accent="brand"
+      size="small"
+      variant="tertiary"
+    >
       {{ triggerLabel }}
     </UiButton>
 
@@ -137,11 +147,16 @@ export type TagOptionProperties = {
   isNew: boolean
 }
 
-const { tags, suggestions = [] } = defineProps<{
+const {
+  tags,
+  suggestions = [],
+  restricted,
+} = defineProps<{
   tags: string[]
   suggestions?: TagSelectSuggestion[]
   iconOnly?: boolean
   busy?: boolean
+  restricted?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -211,6 +226,7 @@ const sources = computed<TagSource[]>(() => {
 const select = useFormSelect(sources, {
   multiple: true,
   searchable: true,
+  disabled: () => restricted,
   model: selectedTags,
   option: {
     value: 'id',

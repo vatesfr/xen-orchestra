@@ -24,9 +24,10 @@ const {
   canRun: canSnapshotVms,
   isRunning: isSnapshottingVms,
   errorMessage: snapshotVmsErrorMessage,
+  isRestricted: isSnapshotVmsRestricted,
 } = useXoVmSnapshotJob(() => vms)
 
-const { deleteVms, canDeleteVms, isDeletingVms, deleteVmsErrorMessage } = useVmDelete(() => vms)
+const { deleteVms, canDeleteVms, isDeletingVms, deleteVmsErrorMessage, isDeleteVmsRestricted } = useVmDelete(() => vms)
 
 const isSelectionEmpty = computed(() => vms.length === 0)
 
@@ -46,6 +47,7 @@ const bulkActions = computed<TableBulkAction[]>(() => [
     icon: 'action:snapshot',
     onClick: () => snapshotVms(),
     disabled: !canSnapshotVms.value,
+    restricted: isSnapshotVmsRestricted.value,
     busy: isSnapshottingVms.value,
     hint: getHint(snapshotVmsErrorMessage.value),
   },
@@ -54,6 +56,7 @@ const bulkActions = computed<TableBulkAction[]>(() => [
     icon: 'action:delete',
     onClick: () => deleteVms(),
     disabled: !canDeleteVms.value,
+    restricted: isDeleteVmsRestricted.value,
     busy: isDeletingVms.value,
     hint: getHint(deleteVmsErrorMessage.value),
     accent: 'danger',

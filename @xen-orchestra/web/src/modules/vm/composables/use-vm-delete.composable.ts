@@ -22,7 +22,12 @@ export function useVmDelete(rawVms: MaybeRefOrGetter<FrontXoVm[]>) {
 
   const deletableVms = computed(() => vms.value.filter(vm => !vm.blockedOperations.destroy))
 
-  const { run, isRunning: isDeletingVms, errorMessage } = useXoVmDeleteJob(deletableVms)
+  const {
+    run,
+    isRunning: isDeletingVms,
+    errorMessage,
+    isRestricted: isDeleteVmsRestricted,
+  } = useXoVmDeleteJob(deletableVms)
 
   const route = useRoute<'/vm/[id]'>()
 
@@ -122,5 +127,6 @@ export function useVmDelete(rawVms: MaybeRefOrGetter<FrontXoVm[]>) {
     canDeleteVms,
     isDeletingVms,
     deleteVmsErrorMessage,
+    isDeleteVmsRestricted,
   }
 }

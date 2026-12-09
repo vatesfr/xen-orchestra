@@ -2,6 +2,7 @@
   <MenuItem
     :busy="isDuplicatingVm"
     :disabled="!canDuplicateVm && !isDuplicatingVm"
+    :restricted="isDuplicateVmRestricted"
     accent="neutral"
     icon="action:duplicate"
     @click="duplicateVm()"
@@ -22,5 +23,5 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { duplicateVm, canDuplicateVm, isDuplicatingVm } = useVmDuplicate(() => vm)
+const { duplicateVm, canDuplicateVm, isDuplicatingVm, isDuplicateVmRestricted } = useVmDuplicate(() => vm)
 </script>

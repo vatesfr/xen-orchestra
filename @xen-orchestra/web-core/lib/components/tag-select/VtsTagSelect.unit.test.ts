@@ -22,6 +22,7 @@ type TagSelectProps = {
   suggestions?: TagSelectSuggestion[]
   iconOnly?: boolean
   busy?: boolean
+  restricted?: boolean
 }
 
 function mountTagSelect({ tags = ['production', 'web'], suggestions = SUGGESTIONS, ...props }: TagSelectProps = {}) {
@@ -162,6 +163,46 @@ describe('trigger', () => {
 
     expect(wrapper.getComponent(UiButtonIcon).props('disabled')).toBe(true)
     expect(wrapper.findComponent(UiLoader).exists()).toBe(true)
+  })
+
+  it('restricts the text trigger when restricted', () => {
+    const wrapper = mountTagSelect({ restricted: true })
+
+    expect(getUiButton(wrapper, t('action:edit')).props('restricted')).toBe(true)
+  })
+
+  it('restricts the icon-only trigger when restricted', () => {
+    const wrapper = mountTagSelect({ iconOnly: true, restricted: true })
+
+    expect(wrapper.getComponent(UiButtonIcon).props('restricted')).toBe(true)
+  })
+
+  it('does not open when restricted', async () => {
+    const wrapper = mountTagSelect({ restricted: true })
+
+    await openTagSelect(wrapper)
+
+    expect(isDropdownOpen(wrapper)).toBe(false)
+  })
+
+  it.each(['ArrowDown', 'Enter'])('does not open with the %s key when restricted', async key => {
+    const wrapper = mountTagSelect({ restricted: true })
+
+    await flushPromises()
+    await wrapper.trigger('keydown', { key })
+    await flushPromises()
+
+    expect(isDropdownOpen(wrapper)).toBe(false)
+  })
+
+  it.each(['ArrowDown', 'Enter'])('opens with the %s key', async key => {
+    const wrapper = mountTagSelect()
+
+    await flushPromises()
+    await wrapper.trigger('keydown', { key })
+    await flushPromises()
+
+    expect(isDropdownOpen(wrapper)).toBe(true)
   })
 
   it('shows no loader on the icon-only trigger when not busy', () => {

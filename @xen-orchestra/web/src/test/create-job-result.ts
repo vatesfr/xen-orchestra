@@ -33,15 +33,16 @@ type RunSpy = ReturnType<typeof vi.fn>
 type JobComposableResult<TRun, TName extends string, TIsRunningName extends string> = Record<TName, TRun> &
   Record<`can${Capitalize<TName>}`, Ref<boolean>> &
   Record<TIsRunningName, Ref<boolean>> &
-  Record<`${TName}ErrorMessage`, Ref<string | undefined>>
+  Record<`${TName}ErrorMessage`, Ref<string | undefined>> &
+  Record<`is${Capitalize<TName>}Restricted`, Ref<boolean>>
 
 /**
  * What a composable wrapping a job returns: the job result under the names of its action, e.g. `deleteBackupJobs`,
- * `canDeleteBackupJobs`, `isDeletingBackupJobs` and `deleteBackupJobsErrorMessage` for `'deleteBackupJobs'` and
- * `'isDeletingBackupJobs'`.
+ * `canDeleteBackupJobs`, `isDeletingBackupJobs`, `deleteBackupJobsErrorMessage` and `isDeleteBackupJobsRestricted` for
+ * `'deleteBackupJobs'` and `'isDeletingBackupJobs'`.
  */
 export function toJobComposableResult<TRun, TName extends string, TIsRunningName extends string>(
-  { run, canRun, isRunning, errorMessage }: JobResult<TRun>,
+  { run, canRun, isRunning, isRestricted, errorMessage }: JobResult<TRun>,
   name: TName,
   isRunningName: TIsRunningName
 ) {
@@ -52,6 +53,7 @@ export function toJobComposableResult<TRun, TName extends string, TIsRunningName
     [`can${capitalizedName}`]: canRun,
     [isRunningName]: isRunning,
     [`${name}ErrorMessage`]: errorMessage,
+    [`is${capitalizedName}Restricted`]: isRestricted,
   } as JobComposableResult<TRun, TName, TIsRunningName>
 }
 

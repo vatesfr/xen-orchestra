@@ -1,8 +1,9 @@
 import { useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import type { VmMigratePayload } from '@/modules/vm/form/migrate/use-vm-migrate-form.ts'
 import { xoVmArg } from '@/modules/vm/jobs/xo-vm-args.ts'
-import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { type FrontXoVm, vmFields } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { isVmMigrationBlocked, isVmOperationPending, MIGRATION_OPERATIONS } from '@/modules/vm/utils/xo-vm.util.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, defineJobArg, JobError, JobRunningError } from '@core/packages/job'
@@ -18,6 +19,7 @@ export const useXoVmMigrateJob = defineJob('vm.migrate', [xoVmArg, xoVmMigratePa
   const { t } = useI18n()
   const { monitorTask } = useXoTaskUtils()
   const { getHostById } = useXoHostCollection()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(vm: FrontXoVm, payload: VmMigratePayload | undefined) {
@@ -46,6 +48,8 @@ export const useXoVmMigrateJob = defineJob('vm.migrate', [xoVmArg, xoVmMigratePa
       if (isVmMigrationBlocked(vm)) {
         throw new JobError(t('job:vm-migrate:blocked-operation'))
       }
+
+      requirePrivilege({ resource: 'vm', action: 'migrate-send', objects: vm, knownFields: vmFields })
 
       if (payload === undefined) {
         return

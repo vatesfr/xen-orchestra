@@ -1,5 +1,6 @@
 import { xoVmArg } from '@/modules/vm/jobs/xo-vm-args.ts'
-import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { type FrontXoVm, vmFields } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { BASE_URL } from '@/shared/utils/fetch.util.ts'
 import { defineJob, defineJobArg, JobError } from '@core/packages/job'
 import { downloadFile } from '@core/utils/download-file.utils.ts'
@@ -20,6 +21,7 @@ const xoVmExportCompressionArg = defineJobArg<VmExportCompression>({
 
 export const useXoVmExportJob = defineJob('vm.export', [xoVmArg, xoVmExportTypeArg, xoVmExportCompressionArg], () => {
   const { t } = useI18n()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(vm: FrontXoVm, type: VmExportType, compression: VmExportCompression) {
@@ -39,6 +41,8 @@ export const useXoVmExportJob = defineJob('vm.export', [xoVmArg, xoVmExportTypeA
       if (!vm) {
         throw new JobError(t('job:vm-export:missing-vm'))
       }
+
+      requirePrivilege({ resource: 'vm', action: 'export', objects: vm, knownFields: vmFields })
     },
   }
 })

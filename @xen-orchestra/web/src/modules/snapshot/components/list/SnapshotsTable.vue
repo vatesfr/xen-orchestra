@@ -5,6 +5,7 @@
       <template #action>
         <UiButton
           :busy="isRunning"
+          :restricted="isRestricted"
           variant="primary"
           accent="brand"
           size="medium"
@@ -75,7 +76,7 @@ const { getSnapshotTrigger } = useSnapshotTrigger()
 
 const { buildXo5VmSnapshotRoute } = useXo5VmSnapshotRoute()
 
-const { run: snapshotJob, isRunning } = useXoVmSnapshotJob(() => [vm])
+const { run: snapshotJob, isRunning, isRestricted } = useXoVmSnapshotJob(() => [vm])
 
 const selectedSnapshotId = useRouteQuery('id')
 
