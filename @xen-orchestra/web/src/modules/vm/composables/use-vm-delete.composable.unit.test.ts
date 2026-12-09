@@ -174,6 +174,14 @@ it('exposes whether the VMs can be deleted, are being deleted, and why they cann
   expect(result.deleteVmsErrorMessage).toBe('In progress')
 })
 
+it('exposes whether the deletion of the VMs is restricted', () => {
+  useDeleteJob.mockReturnValue(createJobResult(run, { canRun: false, isRestricted: true }))
+
+  const result = deleteAction.mount([firstVm])
+
+  expect(result.isDeleteVmsRestricted).toBe(true)
+})
+
 describe('redirection', () => {
   itRedirectsOnSuccess(deleteCase, {
     itemPage: VM_PAGE,
