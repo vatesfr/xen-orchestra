@@ -1,11 +1,11 @@
 import VdiCreateOrImportDrawer from '@/modules/vdi/components/drawer/VdiCreateOrImportDrawer.vue'
-import ImportVdiOptions from '@/modules/vdi/components/form/import/ImportVdiOptions.vue'
 import NewVdiAllocatedSpaceInput from '@/modules/vdi/components/form/new/NewVdiAllocatedSpaceInput.vue'
 import NewVdiOptions from '@/modules/vdi/components/form/new/NewVdiOptions.vue'
 import { IMPORT_VDI_ACCEPTED_FILE_TYPE } from '@/modules/vdi/form/import/use-import-vdi-file-form.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
 import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { findShownComponents } from '@/test/find-shown-components.ts'
+import { findTitles } from '@/test/find-titles.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
@@ -92,7 +92,7 @@ async function pickFile(wrapper: VueWrapper, file: File) {
   await nextTick()
 }
 
-const SOURCE_FIELDS = [VtsFileInput, NewVdiAllocatedSpaceInput, NewVdiOptions, ImportVdiOptions]
+const SOURCE_FIELDS = [VtsFileInput, NewVdiAllocatedSpaceInput, NewVdiOptions]
 
 it('is titled to create or import a VDI', async () => {
   expect((await mountDrawer()).text()).toContain(t('action:create-or-import-new-vdi'))
@@ -119,15 +119,19 @@ describe('source', () => {
   })
 
   it('shows the allocated space and the options of an empty VDI by default', async () => {
-    expect(findShownComponents(await mountDrawer(), SOURCE_FIELDS)).toEqual([NewVdiAllocatedSpaceInput, NewVdiOptions])
+    const wrapper = await mountDrawer()
+
+    expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([NewVdiAllocatedSpaceInput, NewVdiOptions])
+    expect(findTitles(wrapper)).toContain(t('options'))
   })
 
-  it('shows the file and the options of an import for the File source', async () => {
+  it('shows the file and no options for the File source', async () => {
     const wrapper = await mountDrawer()
 
     await chooseSources(wrapper, [t('file')])
 
-    expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([VtsFileInput, ImportVdiOptions])
+    expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([VtsFileInput])
+    expect(findTitles(wrapper)).not.toContain(t('options'))
   })
 })
 
@@ -169,18 +173,6 @@ describe('File source', () => {
     expect(getFileInput(wrapper).props()).toMatchObject({
       accept: IMPORT_VDI_ACCEPTED_FILE_TYPE,
       required: true,
-    })
-  })
-
-  it('keeps the VDI read-write, whatever the Empty source chose', async () => {
-    const wrapper = await mountDrawer()
-    await getCheckbox(wrapper, t('read-only')).setValue(true)
-
-    await chooseSources(wrapper, [t('file')])
-
-    expect(getUiCheckbox(wrapper, t('read-only')).props()).toMatchObject({
-      modelValue: false,
-      disabled: true,
     })
   })
 

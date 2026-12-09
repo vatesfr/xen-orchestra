@@ -32,15 +32,9 @@
           </div>
         </div>
 
-        <div class="form">
+        <div v-if="source === VDI_SOURCE.EMPTY" class="form">
           <UiTitle>{{ t('options') }}</UiTitle>
-          <NewVdiOptions
-            v-if="source === VDI_SOURCE.EMPTY"
-            v-model:read-only="readOnly"
-            v-model:bootable="bootable"
-            :is-pv
-          />
-          <ImportVdiOptions v-else />
+          <NewVdiOptions v-model:read-only="readOnly" v-model:bootable="bootable" :is-pv />
         </div>
       </div>
     </template>
@@ -53,7 +47,6 @@
 </template>
 
 <script lang="ts" setup>
-import ImportVdiOptions from '@/modules/vdi/components/form/import/ImportVdiOptions.vue'
 import VdiFormTextInput from '@/modules/vdi/components/form/inputs/VdiFormTextInput.vue'
 import NewVdiAllocatedSpaceInput from '@/modules/vdi/components/form/new/NewVdiAllocatedSpaceInput.vue'
 import NewVdiOptions from '@/modules/vdi/components/form/new/NewVdiOptions.vue'
