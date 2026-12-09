@@ -12,8 +12,9 @@ export function useXoTaskPropertiesUtils(rawTask: MaybeRefOrGetter<FrontXoTask |
       return {}
     }
 
-    // speed and bytesRead are shown as the (average) reading speed of the task
-    const { method, name, type, objectId, progress, userId, speed, bytesRead, ...other } = taskProperties
+    // speed and bytesRead are shown as the (average) reading speed of the task, bytesReadHistory as its chart
+    const { method, name, type, objectId, progress, userId, speed, bytesRead, bytesReadHistory, ...other } =
+      taskProperties
 
     return {
       method,
@@ -24,6 +25,7 @@ export function useXoTaskPropertiesUtils(rawTask: MaybeRefOrGetter<FrontXoTask |
       userId,
       speed,
       bytesRead,
+      bytesReadHistory,
       other,
     }
   })

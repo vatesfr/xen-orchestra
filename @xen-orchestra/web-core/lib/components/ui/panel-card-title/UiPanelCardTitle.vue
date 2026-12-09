@@ -25,6 +25,9 @@
         <slot name="more-actions" />
       </div>
     </div>
+    <p v-if="slots.description" class="description typo-body-regular-small">
+      <slot name="description" />
+    </p>
     <VtsCodeSnippet v-if="id !== undefined" class="id" :content="id" copy />
   </div>
 </template>
@@ -53,6 +56,7 @@ const { label, size, icon, iconTooltip, id, counter, to, href, target, disabled 
 
 const slots = defineSlots<{
   label?(): any
+  description?(): any
   action?(): any
   'more-actions'?(): any
 }>()
@@ -113,6 +117,11 @@ const counterProps = computed(() => {
 
   .more-actions {
     margin-inline-start: auto;
+  }
+
+  .description {
+    margin: 0;
+    color: var(--color-neutral-txt-secondary);
   }
 
   .id {
