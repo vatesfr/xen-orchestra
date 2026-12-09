@@ -78,15 +78,19 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
     canRun: canPauseVms,
     isRunning: isPausingVms,
     errorMessage: pauseVmsErrorMessage,
+    isRestricted: isPauseVmsRestricted,
   } = useXoVmPauseJob(pauseTargets.targetedVms)
 
-  const { resumeVms, canResumeVms, isResumingVms, resumeVmsErrorMessage } = useVmResume(resumeTargets.targetedVms)
+  const { resumeVms, canResumeVms, isResumingVms, resumeVmsErrorMessage, isResumeVmsRestricted } = useVmResume(
+    resumeTargets.targetedVms
+  )
 
   const {
     run: suspendVms,
     canRun: canSuspendVms,
     isRunning: isSuspendingVms,
     errorMessage: suspendVmsErrorMessage,
+    isRestricted: isSuspendVmsRestricted,
   } = useXoVmSuspendJob(suspendTargets.targetedVms)
 
   const {
@@ -94,6 +98,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
     canRun: canRebootVms,
     isRunning: isRebootingVms,
     errorMessage: rebootVmsErrorMessage,
+    isRestricted: isRebootVmsRestricted,
   } = useXoVmRebootJob(rebootTargets.targetedVms)
 
   const {
@@ -101,6 +106,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
     canRun: canForceRebootVms,
     isRunning: isForceRebootingVms,
     errorMessage: forceRebootVmsErrorMessage,
+    isRestricted: isForceRebootVmsRestricted,
   } = useXoVmForceRebootJob(forceRebootTargets.targetedVms)
 
   const {
@@ -108,6 +114,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
     canRun: canShutdownVms,
     isRunning: isShuttingDownVms,
     errorMessage: shutdownVmsErrorMessage,
+    isRestricted: isShutdownVmsRestricted,
   } = useXoVmShutdownJob(shutdownTargets.targetedVms)
 
   const {
@@ -115,6 +122,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
     canRun: canForceShutdownVms,
     isRunning: isForceShuttingDownVms,
     errorMessage: forceShutdownVmsErrorMessage,
+    isRestricted: isForceShutdownVmsRestricted,
   } = useXoVmForceShutdownJob(forceShutdownTargets.targetedVms)
 
   const powerStateActions = computed((): LeafActionItem[] => [
@@ -132,6 +140,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
       icon: 'fa:pause',
       onClick: () => runJobOrExplainSkippedVms(pauseTargets, pauseVms),
       disabled: !canPauseVms.value,
+      restricted: isPauseVmsRestricted.value,
       busy: isPausingVms.value,
       hint: pauseTargets.getHint(pauseVmsErrorMessage.value),
     },
@@ -140,6 +149,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
       icon: 'fa:play',
       onClick: () => runOrExplainSkippedVms(resumeTargets, resumeVms),
       disabled: !canResumeVms.value,
+      restricted: isResumeVmsRestricted.value,
       busy: isResumingVms.value,
       hint: resumeTargets.getHint(resumeVmsErrorMessage.value),
     },
@@ -148,6 +158,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
       icon: 'fa:moon',
       onClick: () => runJobOrExplainSkippedVms(suspendTargets, suspendVms),
       disabled: !canSuspendVms.value,
+      restricted: isSuspendVmsRestricted.value,
       busy: isSuspendingVms.value,
       hint: suspendTargets.getHint(suspendVmsErrorMessage.value),
     },
@@ -156,6 +167,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
       icon: 'action:reboot',
       onClick: () => confirmOrExplainSkippedVms('reboot', rebootTargets, rebootVms),
       disabled: !canRebootVms.value,
+      restricted: isRebootVmsRestricted.value,
       busy: isRebootingVms.value,
       hint: rebootTargets.getHint(rebootVmsErrorMessage.value),
     },
@@ -164,6 +176,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
       icon: 'action:force-reboot',
       onClick: () => confirmOrExplainSkippedVms('force-reboot', forceRebootTargets, forceRebootVms),
       disabled: !canForceRebootVms.value,
+      restricted: isForceRebootVmsRestricted.value,
       busy: isForceRebootingVms.value,
       hint: forceRebootTargets.getHint(forceRebootVmsErrorMessage.value),
     },
@@ -172,6 +185,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
       icon: 'action:shutdown',
       onClick: () => confirmOrExplainSkippedVms('shutdown', shutdownTargets, shutdownVms),
       disabled: !canShutdownVms.value,
+      restricted: isShutdownVmsRestricted.value,
       busy: isShuttingDownVms.value,
       hint: shutdownTargets.getHint(shutdownVmsErrorMessage.value),
     },
@@ -180,6 +194,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
       icon: 'action:force-shutdown',
       onClick: () => confirmOrExplainSkippedVms('force-shutdown', forceShutdownTargets, forceShutdownVms),
       disabled: !canForceShutdownVms.value,
+      restricted: isForceShutdownVmsRestricted.value,
       busy: isForceShuttingDownVms.value,
       hint: forceShutdownTargets.getHint(forceShutdownVmsErrorMessage.value),
     },

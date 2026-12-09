@@ -5,6 +5,7 @@ import { createVm } from '@/test/create-vm.ts'
 import { findTags } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 import VtsTag from '@core/components/tag/VtsTag.vue'
@@ -134,4 +135,12 @@ describe('saving the tags', () => {
 
     expect(findTagSelect(wrapper).props('busy')).toBe(false)
   })
+})
+
+it('restricts the tag select for a user without the privilege to edit the tags of the VM', () => {
+  currentUserMock.setAdmin(false)
+
+  const wrapper = mountTagsEditor()
+
+  expect(findTagSelect(wrapper).props('restricted')).toBe(true)
 })

@@ -1,8 +1,20 @@
 <template>
-  <MenuItem v-if="canRunVmOnHost || isRunning" accent="neutral" icon="object:host" :busy="isRunning">
+  <MenuItem
+    v-if="canRunVmOnHost || isRunning"
+    accent="neutral"
+    icon="object:host"
+    :busy="isRunning"
+    :restricted="isStartRestricted"
+  >
     {{ t('action:start-on-host') }}
     <template #submenu>
-      <MenuItem v-for="host in hosts" :key="host.id" accent="neutral" @click="startOn(host)">
+      <MenuItem
+        v-for="{ host, isRestricted } in hostItems"
+        :key="host.id"
+        accent="neutral"
+        :restricted="isRestricted"
+        @click="startOn(host)"
+      >
         <VmStartOnHostState :host />
       </MenuItem>
     </template>
@@ -10,11 +22,16 @@
 </template>
 
 <script lang="ts" setup>
-import { type FrontXoHost, useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
+import {
+  type FrontXoHost,
+  hostFields,
+  useXoHostCollection,
+} from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import { useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import VmStartOnHostState from '@/modules/vm/components/actions/start/VmStartOnHostState.vue'
 import { useXoVmStartOnJob } from '@/modules/vm/jobs/xo-vm-start-on.job.ts'
-import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { type FrontXoVm, vmFields } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { isVmAllowingOperation } from '@/modules/vm/utils/xo-vm.util.ts'
 import MenuItem from '@core/components/menu/MenuItem.vue'
 
@@ -48,6 +65,19 @@ const { run, isRunning } = useXoVmStartOnJob(() => [vm], selectedHost)
 const canRunVmOnHost = computed(() => {
   return isVmAllowingOperation(vm, VM_OPERATIONS.START_ON)
 })
+
+const { maybeCan } = useCurrentUserPrivileges()
+
+const isStartRestricted = computed(
+  () => !maybeCan({ resource: 'vm', action: 'start', objects: vm, knownFields: vmFields })
+)
+
+const hostItems = computed(() =>
+  hosts.value.map(host => ({
+    host,
+    isRestricted: !maybeCan({ resource: 'host', action: 'allow-vm', objects: host, knownFields: hostFields }),
+  }))
+)
 
 function startOn(host: FrontXoHost) {
   selectedHost.value = host

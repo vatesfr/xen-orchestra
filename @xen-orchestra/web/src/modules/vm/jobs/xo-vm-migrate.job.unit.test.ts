@@ -11,11 +11,13 @@ import { createVm } from '@/test/create-vm.ts'
 import { t } from '@/test/i18n.ts'
 import { itCanRun, itCannotRun, itRejectsWithRequestError } from '@/test/job-cases.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { answerPostsWithTask, taskUtilsMock, mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 import { VM_OPERATIONS, VM_POWER_STATE } from '@vates/types'
 import { flushPromises } from '@vue/test-utils'
+import type { AnyPrivilege } from '@xen-orchestra/acl'
 import { ref } from 'vue'
 
 const fetchPostMock = mockedExport(fetchPost)
@@ -47,6 +49,14 @@ const payloadWithMovedDisk: VmMigratePayload = {
 const crossPoolPayload: VmMigratePayload = { hostId: OTHER_POOL_HOST_ID }
 
 const unknownHostPayload: VmMigratePayload = { hostId: 'host-unknown' as FrontXoHost['id'] }
+
+const migrateSendPrivilege: AnyPrivilege = {
+  id: 'privilege-1' as AnyPrivilege['id'],
+  roleId: 'role-1' as AnyPrivilege['roleId'],
+  resource: 'vm',
+  action: 'migrate-send',
+  effect: 'allow',
+}
 
 // An explicit `undefined` must reach the job, so the payload is passed through an object rather than
 // a parameter with a default value, which `undefined` would trigger
@@ -178,6 +188,36 @@ describe('validate', () => {
 
     expect(wrapper.vm.isRunning).toBe(true)
     expect(wrapper.vm.canRun).toBe(false)
+  })
+})
+
+describe('isRestricted', () => {
+  it('is set for a user without the privilege to migrate the VM', () => {
+    currentUserMock.setAdmin(false)
+
+    const job = mountMigrateJob(createVm(), { payload: undefined })
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is not set for a user with the privilege to migrate the VM', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [migrateSendPrivilege]
+
+    const job = mountMigrateJob(createVm())
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(true)
+  })
+
+  it('is not set for a VM that cannot be migrated in its power state', () => {
+    currentUserMock.setAdmin(false)
+
+    const job = mountMigrateJob(createVm({ power_state: VM_POWER_STATE.PAUSED }))
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(false)
   })
 })
 
