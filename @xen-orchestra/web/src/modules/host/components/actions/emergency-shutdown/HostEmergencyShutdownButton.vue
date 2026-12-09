@@ -1,10 +1,11 @@
 <template>
   <MenuItem
-    v-tooltip="!canEmergencyShutdownHost && emergencyShutdownHostErrorMessage"
+    v-tooltip="!canEmergencyShutdownHost && !isEmergencyShutdownHostRestricted && emergencyShutdownHostErrorMessage"
     accent="danger"
     :disabled="!canEmergencyShutdownHost"
     icon="action:emergency-shutdown"
     :busy="isEmergencyShuttingDownHost"
+    :restricted="isEmergencyShutdownHostRestricted"
     @click="emergencyShutdownHost()"
   >
     {{ t('action:emergency-shutdown') }}
@@ -30,6 +31,7 @@ const {
   canRun: canEmergencyShutdownHost,
   isRunning: isEmergencyShuttingDownHost,
   errorMessage: emergencyShutdownHostErrorMessage,
+  isRestricted: isEmergencyShutdownHostRestricted,
 } = useXoHostShutdownJob(() => host, true)
 
 const { open: openActionModal } = useActionModal()
