@@ -21,12 +21,17 @@ export function useCurrentUserPrivileges() {
 
   const shouldFetchPrivileges = computed(() => currentUser.value !== undefined && !isAdmin.value)
 
-  const { currentUserPrivileges, areCurrentUserPrivilegesReady } = useXoCurrentUserPrivilegeCollection({
-    isEnabled: shouldFetchPrivileges,
-  })
+  const { currentUserPrivileges, areCurrentUserPrivilegesReady, hasCurrentUserPrivilegeFetchError } =
+    useXoCurrentUserPrivilegeCollection({
+      isEnabled: shouldFetchPrivileges,
+    })
 
   const isReady = computed(
     () => currentUser.value !== undefined && (isAdmin.value || areCurrentUserPrivilegesReady.value)
+  )
+
+  const isSettled = computed(
+    () => isReady.value || (shouldFetchPrivileges.value && hasCurrentUserPrivilegeFetchError.value)
   )
 
   function maybeCan<TResource extends SupportedResource, TObject extends object>({
@@ -59,5 +64,5 @@ export function useCurrentUserPrivileges() {
     }
   }
 
-  return { maybeCan, isAdmin, isReady }
+  return { maybeCan, isAdmin, isReady, isSettled }
 }

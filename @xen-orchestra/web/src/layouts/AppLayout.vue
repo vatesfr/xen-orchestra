@@ -104,7 +104,7 @@ const { currentUser } = useXoCurrentUser()
 
 const siteDefaultTab = useSiteDefaultTab()
 
-const { isAdmin } = useCurrentUserPrivileges()
+const { isAdmin, isSettled: arePrivilegesSettled } = useCurrentUserPrivileges()
 
 const router = useRouter()
 
@@ -124,7 +124,7 @@ const showLoader = computed(() => {
     return false
   }
 
-  if (currentUser.value === undefined || isOnForbiddenAdminPage.value) {
+  if (!arePrivilegesSettled.value || isOnForbiddenAdminPage.value) {
     return true
   }
 

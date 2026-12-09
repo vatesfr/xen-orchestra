@@ -46,6 +46,32 @@ it('holds the page behind a loader until the current user is known', async () =>
   expect(wrapper.text()).toContain(PAGE_CONTENT)
 })
 
+it('holds the page behind a loader until the privileges of a non-admin user are known', async () => {
+  currentUserMock.setAdmin(false)
+  currentUserMock.arePrivilegesReady.value = false
+
+  const wrapper = await mountLayoutWithoutUi()
+
+  expect(findStateHeroTypes(wrapper)).toEqual(['busy'])
+  expect(wrapper.text()).not.toContain(PAGE_CONTENT)
+
+  currentUserMock.arePrivilegesReady.value = true
+  await nextTick()
+
+  expect(findStateHeroTypes(wrapper)).toEqual([])
+  expect(wrapper.text()).toContain(PAGE_CONTENT)
+})
+
+it('shows the page to a non-admin user whose privileges cannot be fetched', async () => {
+  currentUserMock.setAdmin(false)
+  currentUserMock.arePrivilegesReady.value = false
+  currentUserMock.hasPrivilegeFetchError.value = true
+
+  const wrapper = await mountLayoutWithoutUi()
+
+  expect(wrapper.text()).toContain(PAGE_CONTENT)
+})
+
 it('sends a non-admin user out of the admin area without showing its page', async () => {
   currentUserMock.setAdmin(false)
 
