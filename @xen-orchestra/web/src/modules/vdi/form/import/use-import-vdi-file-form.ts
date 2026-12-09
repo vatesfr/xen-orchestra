@@ -71,7 +71,7 @@ export function useImportVdiFileForm(nameLabel: Ref<string>) {
       case 'type':
         return toDangerMessage(t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPES.join(', ') }))
       case 'vhd':
-        return toDangerMessage(t('only-dynamic-vhd-accepted'))
+        return toDangerMessage(t('only-dynamic-or-differencing-vhd-accepted'))
       default:
         return undefined
     }

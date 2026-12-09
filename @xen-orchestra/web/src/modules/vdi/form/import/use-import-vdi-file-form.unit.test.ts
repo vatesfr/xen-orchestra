@@ -51,21 +51,21 @@ describe('fileBindings', () => {
     expect(form.fileBindings.error).toBeUndefined()
   })
 
-  it('rejects a VHD other than a dynamic one, and keeps the picked file and the VDI name', async () => {
+  it('rejects a fixed VHD, and keeps the picked file and the VDI name', async () => {
     const { form, nameLabel } = mountFileForm()
     await form.fileBindings.onSelect(VDI_FORM_FILE)
     nameLabel.value = ''
 
-    await form.fileBindings.onSelect(createVhdFile(VHD_DISK_TYPE.DIFFERENCING))
+    await form.fileBindings.onSelect(createVhdFile(VHD_DISK_TYPE.FIXED))
 
-    expect(form.fileBindings.error).toEqual(toDangerMessage(form.t('only-dynamic-vhd-accepted')))
+    expect(form.fileBindings.error).toEqual(toDangerMessage(form.t('only-dynamic-or-differencing-vhd-accepted')))
     expect(form.fileBindings.file).toBe(VDI_FORM_FILE)
     expect(nameLabel.value).toBe('')
   })
 
   it('stops reporting the rejected VHD once a dynamic VHD is picked', async () => {
     const { form } = mountFileForm()
-    await form.fileBindings.onSelect(createVhdFile(VHD_DISK_TYPE.DIFFERENCING))
+    await form.fileBindings.onSelect(createVhdFile(VHD_DISK_TYPE.FIXED))
 
     await form.fileBindings.onSelect(createVhdFile())
 

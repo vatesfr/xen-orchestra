@@ -20,9 +20,10 @@ const VHD_FOOTER_SIZE = 512
 const VHD_COOKIE = 'conectix'
 const VHD_DISK_TYPE_OFFSET = 60
 const VHD_DISK_TYPE_DYNAMIC = 3
+const VHD_DISK_TYPE_DIFFERENCING = 4
 
-// The server reads the VHD footer from the first bytes of the file: only a dynamic VHD has a copy there
-// (a fixed VHD has it at the end only), and a differencing VHD can't be imported without its parent
+// The server reads the VHD footer from the first bytes of the file: only a dynamic or differencing VHD has a
+// copy there (a fixed VHD has it at the end only)
 export async function isImportableVhd(file: File): Promise<boolean> {
   // A picked file can no longer be read once it is moved or deleted on disk
   const footer = await file
@@ -36,5 +37,11 @@ export async function isImportableVhd(file: File): Promise<boolean> {
 
   const cookie = new TextDecoder().decode(footer.slice(0, VHD_COOKIE.length))
 
-  return cookie === VHD_COOKIE && new DataView(footer).getUint32(VHD_DISK_TYPE_OFFSET) === VHD_DISK_TYPE_DYNAMIC
+  if (cookie !== VHD_COOKIE) {
+    return false
+  }
+
+  const diskType = new DataView(footer).getUint32(VHD_DISK_TYPE_OFFSET)
+
+  return diskType === VHD_DISK_TYPE_DYNAMIC || diskType === VHD_DISK_TYPE_DIFFERENCING
 }

@@ -17,15 +17,15 @@ describe('getImportVdiFormat', () => {
 })
 
 describe('isImportableVhd', () => {
-  it('accepts a dynamic VHD', async () => {
-    expect(await isImportableVhd(createVhdFile(VHD_DISK_TYPE.DYNAMIC))).toBe(true)
+  it.each([
+    ['dynamic', VHD_DISK_TYPE.DYNAMIC],
+    ['differencing', VHD_DISK_TYPE.DIFFERENCING],
+  ])('accepts a %s VHD', async (_, diskType) => {
+    expect(await isImportableVhd(createVhdFile(diskType))).toBe(true)
   })
 
-  it.each([
-    ['fixed', VHD_DISK_TYPE.FIXED],
-    ['differencing', VHD_DISK_TYPE.DIFFERENCING],
-  ])('rejects a VHD footer of the %s disk type', async (_, diskType) => {
-    expect(await isImportableVhd(createVhdFile(diskType))).toBe(false)
+  it('rejects a VHD footer of the fixed disk type', async () => {
+    expect(await isImportableVhd(createVhdFile(VHD_DISK_TYPE.FIXED))).toBe(false)
   })
 
   it('rejects a file without the VHD cookie at its start, as a fixed VHD or a non-VHD file', async () => {

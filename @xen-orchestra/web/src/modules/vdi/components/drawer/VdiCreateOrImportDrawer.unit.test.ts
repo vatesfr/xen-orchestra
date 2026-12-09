@@ -212,15 +212,15 @@ describe('File source', () => {
     )
   })
 
-  it('tells under the uploader that a VHD other than a dynamic one is rejected', async () => {
+  it('tells under the uploader that a fixed VHD is rejected', async () => {
     const wrapper = await mountDrawer()
     await chooseSources(wrapper, [t('file')])
 
-    await pickFile(wrapper, createVhdFile(VHD_DISK_TYPE.DIFFERENCING))
+    await pickFile(wrapper, createVhdFile(VHD_DISK_TYPE.FIXED))
 
     expect(getFileInput(wrapper).props()).toMatchObject({
       file: undefined,
-      error: toDangerMessage(t('only-dynamic-vhd-accepted')),
+      error: toDangerMessage(t('only-dynamic-or-differencing-vhd-accepted')),
     })
   })
 })
