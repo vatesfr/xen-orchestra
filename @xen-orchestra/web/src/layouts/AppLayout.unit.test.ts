@@ -24,6 +24,18 @@ async function mountLayoutWithoutUi() {
   })
 }
 
+async function mountLayoutOnAdminPage() {
+  const router = createTestRouter()
+
+  await router.push({ name: '/admin/user-management/users', query: { ui: '0' } })
+
+  const replace = vi.spyOn(router, 'replace').mockResolvedValue(undefined)
+
+  const wrapper = mount(AppLayout, { slots: { default: PAGE_CONTENT }, global: createGlobalTestConfig({ router }) })
+
+  return { wrapper, replace }
+}
+
 it('holds the page behind a loader until the current user is known', async () => {
   currentUserMock.currentUser.value = undefined
 
@@ -36,5 +48,21 @@ it('holds the page behind a loader until the current user is known', async () =>
   await nextTick()
 
   expect(findStateHeroTypes(wrapper)).toEqual([])
+  expect(wrapper.text()).toContain(PAGE_CONTENT)
+})
+
+it('sends a non-admin user out of the admin area without showing its page', async () => {
+  currentUserMock.setAdmin(false)
+
+  const { wrapper, replace } = await mountLayoutOnAdminPage()
+
+  expect(replace).toHaveBeenCalledWith({ name: '/(site)/vms' })
+  expect(wrapper.text()).not.toContain(PAGE_CONTENT)
+})
+
+it('shows the admin area to an admin', async () => {
+  const { wrapper, replace } = await mountLayoutOnAdminPage()
+
+  expect(replace).not.toHaveBeenCalled()
   expect(wrapper.text()).toContain(PAGE_CONTENT)
 })

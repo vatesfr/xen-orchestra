@@ -1,6 +1,6 @@
 <template>
   <VtsLayoutSidebar :side class="app-navigation-sidebar">
-    <template #header>
+    <template v-if="!isKnownNonAdmin" #header>
       <TabList :label="t('navigation')" class="sidebar-tabs">
         <UiTabItem
           :active="activeSidebarPanel === SIDEBAR_PANEL.TREEVIEW"
@@ -36,7 +36,7 @@
       </VtsStateHero>
       <SiteTreeList v-else ref="siteTreeList" :items="treeItems" />
     </template>
-    <AdministrationMenu v-else />
+    <AdministrationMenu v-else-if="!isKnownNonAdmin" />
   </VtsLayoutSidebar>
 </template>
 
@@ -44,6 +44,8 @@
 import AdministrationMenu from '@/modules/admin/components/AdministrationMenu.vue'
 import { useNavigationTree } from '@/modules/navigation/composables/use-navigation-tree.composable.ts'
 import SiteTreeList from '@/modules/treeview/components/SiteTreeList.vue'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
+import { useXoCurrentUser } from '@/modules/user/remote-resources/use-xo-current-user.ts'
 import type { SidebarSide } from '@core/packages/sidebar'
 import VtsLayoutSidebar from '@core/components/layout/VtsLayoutSidebar.vue'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
@@ -70,6 +72,12 @@ const { t } = useI18n()
 const sseStore = useSseStore()
 
 const { isConnected } = storeToRefs(sseStore)
+
+const { currentUser } = useXoCurrentUser()
+
+const { isAdmin } = useCurrentUserPrivileges()
+
+const isKnownNonAdmin = computed(() => currentUser.value !== undefined && !isAdmin.value)
 
 const SIDEBAR_PANEL = {
   TREEVIEW: 'treeview',
