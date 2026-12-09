@@ -1,7 +1,8 @@
 import { xoVifsArg } from '@/modules/vif/jobs/xo-vif-args.ts'
-import type { FrontXoVif } from '@/modules/vif/remote-resources/use-xo-vif-collection.ts'
+import { type FrontXoVif, vifFields } from '@/modules/vif/remote-resources/use-xo-vif-collection.ts'
 import { xoVmArg } from '@/modules/vm/jobs/xo-vm-args.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
@@ -11,6 +12,7 @@ import { useI18n } from 'vue-i18n'
 export const useXoVifDisconnectJob = defineJob('vif.disconnect', [xoVifsArg, xoVmArg], () => {
   const { t } = useI18n()
   const { monitorTask } = useXoTaskUtils()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(vifs: FrontXoVif[]) {
@@ -50,6 +52,8 @@ export const useXoVifDisconnectJob = defineJob('vif.disconnect', [xoVifsArg, xoV
       if (!vm.managementAgentDetected || !vm.pvDriversDetected) {
         throw new JobError(t('vm-tools-missing'))
       }
+
+      requirePrivilege({ resource: 'vif', action: 'disconnect', objects: vifs, knownFields: vifFields })
     },
   }
 })

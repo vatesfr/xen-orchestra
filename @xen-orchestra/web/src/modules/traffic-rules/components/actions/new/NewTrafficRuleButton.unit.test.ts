@@ -14,6 +14,7 @@ import { toValue } from 'vue'
 const newTrafficRule = createJobStub(useNewTrafficRule, result => ({
   openNewTrafficRuleDrawer: result.run,
   isCreatingTrafficRule: result.isRunning,
+  isCreateTrafficRuleRestricted: result.isRestricted,
 }))
 
 const mountButton = itRunsJobFromButton(NewTrafficRuleButton, {
@@ -41,4 +42,10 @@ it('creates the traffic rule on the VIF it is given', () => {
   const [, vifId] = newTrafficRule.use.mock.lastCall ?? []
 
   expect(toValue(vifId)).toBe(vif.id)
+})
+
+it('is restricted when the creation of a traffic rule is restricted', () => {
+  newTrafficRule.setState({ canRun: false, isRestricted: true })
+
+  expect(mountButton().getComponent(UiButton).props('restricted')).toBe(true)
 })

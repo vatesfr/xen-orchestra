@@ -1,6 +1,7 @@
 <template>
   <UiButton
     :busy="isCreatingVif"
+    :restricted="isCreateVifRestricted"
     accent="brand"
     left-icon="fa:plus"
     size="medium"
@@ -23,5 +24,5 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { openNewVifDrawer, isCreatingVif } = useNewVif(() => vm)
+const { openNewVifDrawer, isCreatingVif, isCreateVifRestricted } = useNewVif(() => vm)
 </script>

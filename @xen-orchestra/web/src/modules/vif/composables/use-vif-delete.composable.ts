@@ -12,7 +12,12 @@ export function useVifDelete(rawVifs: MaybeRefOrGetter<FrontXoVif[]>) {
 
   const { t } = useI18n()
 
-  const { run, canRun: canDeleteVifs, isRunning: isDeletingVifs } = useXoVifDeleteJob(vifs)
+  const {
+    run,
+    canRun: canDeleteVifs,
+    isRunning: isDeletingVifs,
+    isRestricted: isDeleteVifsRestricted,
+  } = useXoVifDeleteJob(vifs)
 
   const route = useRoute()
 
@@ -43,5 +48,5 @@ export function useVifDelete(rawVifs: MaybeRefOrGetter<FrontXoVif[]>) {
     })
   }
 
-  return { deleteVifs, canDeleteVifs, isDeletingVifs }
+  return { deleteVifs, canDeleteVifs, isDeletingVifs, isDeleteVifsRestricted }
 }
