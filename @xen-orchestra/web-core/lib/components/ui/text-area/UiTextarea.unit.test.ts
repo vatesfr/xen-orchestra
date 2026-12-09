@@ -1,3 +1,4 @@
+import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import UiCharacterLimit from '@core/components/ui/character-limit/UiCharacterLimit.vue'
 import UiLabel from '@core/components/ui/label/UiLabel.vue'
 import UiTextarea from '@core/components/ui/text-area/UiTextarea.vue'
@@ -5,7 +6,12 @@ import { blurField, setFieldValue } from '@core-test/field-events.ts'
 import { findAccentedInfos } from '@core-test/find-accented-labels.ts'
 import { t } from '@core-test/i18n.ts'
 import { mountField } from '@core-test/mount-field.ts'
+import type { VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
+
+function hasSuccessIcon(wrapper: VueWrapper) {
+  return wrapper.findAllComponents(VtsIcon).some(icon => icon.props('name') === 'status:success-circle')
+}
 
 describe('UiTextarea', () => {
   it.each(['neutral', 'warning', 'danger'] as const)('applies the %s accent to the field and its label', accent => {
@@ -15,6 +21,22 @@ describe('UiTextarea', () => {
     expect(wrapper.classes()).toContain(`accent--${accent}`)
     expect(label.props('accent')).toBe(accent)
     expect(label.text()).toBe('Label')
+  })
+
+  it('applies the success accent to the field with a success icon, the label staying neutral', () => {
+    const wrapper = mountField(UiTextarea, { accent: 'success' }, { slots: { default: 'Label' } })
+
+    expect(wrapper.classes()).toContain('accent--success')
+    expect(hasSuccessIcon(wrapper)).toBe(true)
+    expect(wrapper.getComponent(UiLabel).props('accent')).toBe('neutral')
+  })
+
+  it.each([
+    { label: 'another accent', props: { accent: 'warning' } },
+    { label: 'disabled', props: { accent: 'success', disabled: true } },
+    { label: 'over maxCharacters', props: { accent: 'success', modelValue: 'abcd', maxCharacters: 3 } },
+  ] as const)('hides the success icon when $label', ({ props }) => {
+    expect(hasSuccessIcon(mountField(UiTextarea, props))).toBe(false)
   })
 
   it('renders no label without the default slot', () => {

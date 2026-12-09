@@ -6,9 +6,17 @@
       prop('suggestions').arr('TagSelectSuggestion').preset(suggestions).widget(),
       prop('iconOnly').bool().widget().help('Displays the `Add`/`Edit` trigger as an icon with a tooltip'),
       prop('busy').bool().widget().help('Displays the trigger as busy, e.g. while the tags are being saved'),
+      prop('autoSave')
+        .bool()
+        .widget()
+        .help('Emits `save` on each change, without the cancel and save buttons, for a form saved as a whole'),
       event('save')
         .args({ changes: 'TagSelectChanges' })
-        .help('Emitted with the added and removed tags when clicking `Save`. `Cancel` discards the changes'),
+        .help(
+          'Emitted with the added and removed tags when clicking `Save`, or on each change with `autoSave`. `Cancel` discards the changes'
+        ),
+      event('close').help('Emitted when the dropdown closes, saved or not'),
+      slot('trigger').help('Replaces the trigger button, the dropdown then covers it at its width'),
     ]"
   >
     <UiTagsList>
@@ -20,7 +28,7 @@
 
 <script lang="ts" setup>
 import ComponentStory from '@/components/component-story/ComponentStory.vue'
-import { event, prop } from '@/libs/story/story-param.ts'
+import { event, prop, slot } from '@/libs/story/story-param.ts'
 import VtsTag from '@core/components/tag/VtsTag.vue'
 import VtsTagSelect, {
   type TagSelectChanges,

@@ -114,8 +114,9 @@ describe('when the quick actions do not fit', () => {
     await openMoreActions(wrapper)
 
     expect(findHeadBarActionLabels(wrapper)).toEqual([t('action:shutdown'), t('action:reboot')])
-    expect(findMenuEntryIndex(wrapper, t('action:migrate'))).toBe(findMenuEntryIndex(wrapper, t('actions')) + 1)
-    expect(findMenuEntryIndex(wrapper, t('snapshot'))).toBe(findMenuEntryIndex(wrapper, t('actions')) + 2)
+    expect(findMenuEntryIndex(wrapper, t('action:edit'))).toBe(findMenuEntryIndex(wrapper, t('actions')) + 1)
+    expect(findMenuEntryIndex(wrapper, t('action:migrate'))).toBe(findMenuEntryIndex(wrapper, t('actions')) + 2)
+    expect(findMenuEntryIndex(wrapper, t('snapshot'))).toBe(findMenuEntryIndex(wrapper, t('actions')) + 3)
   })
 
   it('moves the state-change quick actions next to the forced ones in the change state section', async () => {

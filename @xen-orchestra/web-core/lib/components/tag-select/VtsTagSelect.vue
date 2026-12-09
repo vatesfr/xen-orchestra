@@ -1,6 +1,9 @@
 <template>
   <div ref="rootRef" class="vts-tag-select">
-    <template v-if="iconOnly">
+    <div v-if="slots.trigger" ref="trigger" class="trigger">
+      <slot name="trigger" />
+    </div>
+    <template v-else-if="iconOnly">
       <UiButtonIcon
         ref="trigger"
         v-tooltip="triggerLabel"
@@ -21,7 +24,7 @@
 
       <UiDropdownList
         ref="dropdownRef"
-        :class="{ fullscreen: uiStore.isSmall }"
+        :class="{ fullscreen: uiStore.isSmall, covering: slots.trigger }"
         :style="floatingStyles"
         class="dropdown-list"
       >
@@ -79,7 +82,7 @@
         <VtsTagSelectOption v-for="option of options" :key="option.id" :option />
         <template #after>
           <div class="scoped-tag-hint typo-body-regular-small">{{ t('scoped-tag-hint') }}</div>
-          <div class="footer">
+          <div v-if="!autoSave" class="footer">
             <UiButton accent="brand" size="small" variant="secondary" @click="cancel()">
               {{ t('cancel') }}
             </UiButton>
@@ -137,15 +140,25 @@ export type TagOptionProperties = {
   isNew: boolean
 }
 
-const { tags, suggestions = [] } = defineProps<{
+const {
+  tags,
+  suggestions = [],
+  autoSave,
+} = defineProps<{
   tags: string[]
   suggestions?: TagSelectSuggestion[]
   iconOnly?: boolean
   busy?: boolean
+  autoSave?: boolean
 }>()
 
 const emit = defineEmits<{
   save: [changes: TagSelectChanges]
+  close: []
+}>()
+
+const slots = defineSlots<{
+  trigger?(): any
 }>()
 
 const { t } = useI18n()
@@ -247,7 +260,7 @@ function deselectVisibleTags() {
 
 const { rootRef, triggerRef, dropdownRef, searchRef, isOpen, floatingStyles, closeDropdown } = useFormSelectController(
   select as FormSelect,
-  { fullscreen: () => uiStore.isSmall, lockPlacement: true }
+  { fullscreen: () => uiStore.isSmall, lockPlacement: true, coverTrigger: () => slots.trigger !== undefined }
 )
 
 useTagSelectKeyboard({
@@ -285,8 +298,19 @@ watch(selectedTags, newTags => {
   }
 })
 
+watch(selectedTags, () => {
+  if (!autoSave || !hasChanges.value) {
+    return
+  }
+
+  emit('save', changes.value)
+  initialTags.value = [...selectedTags.value]
+})
+
 watch(isOpen, open => {
   if (!open) {
+    emit('close')
+
     return
   }
 
@@ -301,6 +325,11 @@ watch(isOpen, open => {
   display: inline-flex;
   align-items: center;
   gap: 0.8rem;
+
+  .trigger {
+    flex: 1;
+    min-width: 0;
+  }
 
   .loader {
     color: var(--color-brand-item-base);
@@ -329,16 +358,18 @@ watch(isOpen, open => {
       flex-shrink: 0;
       gap: 0.8rem;
       max-height: 11rem;
-      padding: 0.8rem 1.2rem;
+      padding: 0.8rem 1.6rem; /* As in `UiInputTag`, which the dropdown covers */
       overflow-y: auto;
       border-bottom: 0.1rem solid var(--color-neutral-border);
       contain: inline-size;
 
+      /* Centered on the first row of tags: (2.8rem of a `UiTag` - 1.6rem of the icon) / 2 */
       .tags-icon {
         position: sticky;
         top: 0;
         flex-shrink: 0;
-        color: var(--color-brand-item-base);
+        margin-block-start: 0.6rem;
+        color: var(--color-brand-txt-base);
       }
     }
 
@@ -367,6 +398,11 @@ watch(isOpen, open => {
       padding: 0.8rem 1.2rem;
       border-top: 0.1rem solid var(--color-neutral-border);
       background-color: var(--color-neutral-background-secondary);
+    }
+
+    /* The width of the trigger, set by the controller */
+    &.covering {
+      min-width: 0;
     }
 
     &.fullscreen {
