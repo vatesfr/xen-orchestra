@@ -1599,6 +1599,7 @@
   "v2v:status:cold": "Přepnutí dokončeno",
   "v2v:status:warm": "Synchronizováno za chodu",
   "v2v:stop-source": "Zastavit zdroj",
+  "v2v:unsupported-independent-disk": "Nepodporováno: nezávislý disk",
   "v2v:unsupported-rdm-disk": "Nepodporováno: RDM disk",
   "v2v:vm-start-problem": "{vm}: {message}",
   "value-by-default": "{value} ve výchozím stavu",
