@@ -115,7 +115,7 @@ const { HeadCells, BodyCells } = useVmColumns({
       ipAddresses: r => r(vm.ipAddresses),
       vcpus: r => r(vm.CPUs.number),
       ram: r => r(vm.formattedRam.value, vm.formattedRam.prefix),
-      diskSpace: r => r(vm.formattedDiskSpace.value, vm.formattedDiskSpace.unit),
+      diskSpace: r => r(vm.formattedDiskSpace.value, vm.formattedDiskSpace.prefix),
       tags: r => r(sortTags(vm.tags), 'brand'),
       actions: r =>
         r({

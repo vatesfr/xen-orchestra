@@ -171,6 +171,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/admin/settings/xoa': RouteRecordInfo<
+      '/admin/settings/xoa',
+      '/admin/settings/xoa',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/admin/user-management': RouteRecordInfo<
       '/admin/user-management',
       '/admin/user-management',
@@ -667,6 +674,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/admin/plugins.vue': {
       routes:
         | '/admin/plugins'
+      views:
+        | never
+    }
+    'src/pages/admin/settings/xoa.vue': {
+      routes:
+        | '/admin/settings/xoa'
       views:
         | never
     }

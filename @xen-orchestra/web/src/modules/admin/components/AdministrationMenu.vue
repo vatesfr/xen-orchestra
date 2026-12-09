@@ -14,6 +14,7 @@
 </template>
 
 <script lang="ts" setup>
+import { IS_XOA_BUILD, XOA_NAME } from '@/shared/constants.ts'
 import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import MenuItem from '@core/components/menu/MenuItem.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
@@ -43,6 +44,16 @@ function closeSidebarOnSmallScreen() {
     leftSidebar.toggleExpand(false)
   }
 }
+
+const settingsItems = computed(() => {
+  const items: AdminMenuSection['items'] = [{ label: t('plugins'), href: undefined, to: { name: '/admin/plugins' } }]
+
+  if (IS_XOA_BUILD) {
+    items.push({ label: XOA_NAME, href: undefined, to: { name: '/admin/settings/xoa' } })
+  }
+
+  return items
+})
 
 const sections = computed<AdminMenuSection[]>(() => [
   {
@@ -77,7 +88,7 @@ const sections = computed<AdminMenuSection[]>(() => [
   },
   {
     title: t('settings'),
-    items: [{ label: t('plugins'), href: undefined, to: { name: '/admin/plugins' } }],
+    items: settingsItems.value,
   },
 ])
 </script>
