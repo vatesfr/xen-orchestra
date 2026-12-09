@@ -11,6 +11,7 @@ export const currentUserMock = {
   currentUser: ref<XoUser | undefined>(createUser({ permission: 'admin' })),
   privileges: ref<AnyPrivilege[]>([]),
   arePrivilegesReady: ref(true),
+  hasPrivilegeFetchError: ref(false),
   setAdmin(isAdmin: boolean) {
     this.currentUser.value = createUser({ permission: isAdmin ? 'admin' : 'none' })
   },
@@ -18,6 +19,7 @@ export const currentUserMock = {
     this.setAdmin(true)
     this.privileges.value = []
     this.arePrivilegesReady.value = true
+    this.hasPrivilegeFetchError.value = false
   },
 }
 
@@ -30,6 +32,7 @@ export const useXoCurrentUser = (() => ({
 export const useXoCurrentUserPrivilegeCollection = (() => ({
   currentUserPrivileges: currentUserMock.privileges,
   areCurrentUserPrivilegesReady: currentUserMock.arePrivilegesReady,
+  hasCurrentUserPrivilegeFetchError: currentUserMock.hasPrivilegeFetchError,
 })) as unknown as typeof realUseXoCurrentUserPrivilegeCollection
 
 // Replaces both modules in every test: called by `setup.ts`, for every test file

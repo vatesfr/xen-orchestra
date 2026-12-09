@@ -106,6 +106,31 @@ describe('useCurrentUserPrivileges', () => {
       expect(maybeCan({ resource: 'vm', action: 'start', objects: createVm() })).toBe(true)
     })
 
+    it('is settled once the privileges are loaded', () => {
+      const { isSettled } = setupCurrentUserPrivileges({
+        currentUser: createUser({ permission: 'none' }),
+        arePrivilegesReady: false,
+      })
+
+      expect(isSettled.value).toBe(false)
+
+      currentUserMock.arePrivilegesReady.value = true
+
+      expect(isSettled.value).toBe(true)
+    })
+
+    it('is settled, allowing nothing, when the privileges cannot be fetched', () => {
+      const { maybeCan, isSettled } = setupCurrentUserPrivileges({
+        currentUser: createUser({ permission: 'none' }),
+        arePrivilegesReady: false,
+      })
+
+      currentUserMock.hasPrivilegeFetchError.value = true
+
+      expect(isSettled.value).toBe(true)
+      expect(maybeCan({ resource: 'vm', action: 'start', objects: createVm() })).toBe(false)
+    })
+
     it('refuses an action that no privilege grants', () => {
       const { maybeCan } = setupCurrentUserPrivileges({
         currentUser: createUser({ permission: 'none' }),
