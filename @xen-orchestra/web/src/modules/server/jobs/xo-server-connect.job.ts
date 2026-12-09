@@ -1,4 +1,6 @@
 import { xoServerIdsArg } from '@/modules/server/jobs/xo-server-args.job.ts'
+import { serverFields, useXoServerCollection } from '@/modules/server/remote-resources/use-xo-server-collection.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
@@ -8,6 +10,8 @@ import { useI18n } from 'vue-i18n'
 export const useXoServerConnectJob = defineJob('server.connect', [xoServerIdsArg], () => {
   const { t } = useI18n()
   const { monitorTask } = useXoTaskUtils()
+  const { getServersByIds } = useXoServerCollection()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(serverIds) {
@@ -33,6 +37,10 @@ export const useXoServerConnectJob = defineJob('server.connect', [xoServerIdsArg
       if (serverIds.length === 0 || serverIds.some(id => id.value === '')) {
         throw new JobError(t('job:server-connect:missing-server'))
       }
+
+      const servers = getServersByIds(serverIds.map(serverId => serverId.value))
+
+      requirePrivilege({ resource: 'server', action: 'connect', objects: servers, knownFields: serverFields })
     },
   }
 })

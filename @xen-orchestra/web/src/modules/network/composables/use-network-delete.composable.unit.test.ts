@@ -54,3 +54,13 @@ describe('deleteNetworks', () => {
     expect(getDeleteModalSubject([PRIVATE_NETWORK, PRIVATE_NETWORK])).toBe(t('n-private-networks', { n: 2 }))
   })
 })
+
+describe('isDeleteNetworksRestricted', () => {
+  it('is true when the deletion is restricted', () => {
+    deleteJob.setState({ canRun: false, isRestricted: true })
+
+    const result = mountComposable(() => useNetworkDelete([PHYSICAL_NETWORK])).wrapper.vm
+
+    expect(result.isDeleteNetworksRestricted).toBe(true)
+  })
+})

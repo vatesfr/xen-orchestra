@@ -111,3 +111,11 @@ describe('on confirm', () => {
     expect(forgetJob.run).not.toHaveBeenCalled()
   })
 })
+
+describe('isAddExistingHostRestricted', () => {
+  it('is true when adding a host to the pool is restricted', () => {
+    addHostJob.setState({ canRun: false, isRestricted: true })
+
+    expect(mountExistingHost().result.isAddExistingHostRestricted).toBe(true)
+  })
+})
