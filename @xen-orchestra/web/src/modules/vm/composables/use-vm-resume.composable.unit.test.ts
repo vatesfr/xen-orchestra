@@ -159,3 +159,21 @@ describe('isResumingVms', () => {
     expect(mountResume([suspendedVm]).isResumingVms).toBe(true)
   })
 })
+
+describe('isResumeVmsRestricted', () => {
+  it('is false while no job is restricted', () => {
+    expect(mountResume([pausedVm, suspendedVm]).isResumeVmsRestricted).toBe(false)
+  })
+
+  it('is true when unpausing is restricted', () => {
+    useUnpauseJob.mockReturnValue(createJobResult(unpause, { canRun: false, isRestricted: true }))
+
+    expect(mountResume([pausedVm, suspendedVm]).isResumeVmsRestricted).toBe(true)
+  })
+
+  it('is true when resuming is restricted', () => {
+    useResumeJob.mockReturnValue(createJobResult(resume, { canRun: false, isRestricted: true }))
+
+    expect(mountResume([pausedVm, suspendedVm]).isResumeVmsRestricted).toBe(true)
+  })
+})
