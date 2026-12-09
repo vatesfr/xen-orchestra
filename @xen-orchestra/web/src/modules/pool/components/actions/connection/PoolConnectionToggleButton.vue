@@ -8,6 +8,7 @@
       accent="danger"
       :disabled="!canDisconnectServer"
       :busy="isDisconnectingServer"
+      :restricted="isDisconnectServerRestricted"
       @click="disconnectServer()"
     >
       {{ t('action:disconnect-pool') }}
@@ -20,6 +21,7 @@
       accent="brand"
       :disabled="!canConnectServer"
       :busy="isConnectingServer"
+      :restricted="isConnectServerRestricted"
       @click="handleConnect()"
     >
       {{ t('action:connect-pool') }}
@@ -53,10 +55,16 @@ const {
   canRun: canConnectServer,
   isRunning: isConnectingServer,
   errorMessage: connectServerErrorMessage,
+  isRestricted: isConnectServerRestricted,
 } = useXoServerConnectJob([serverIdArg])
 
-const { disconnectServer, canDisconnectServer, isDisconnectingServer, disconnectServerErrorMessage } =
-  useServerDisconnect(() => serverId)
+const {
+  disconnectServer,
+  canDisconnectServer,
+  isDisconnectingServer,
+  disconnectServerErrorMessage,
+  isDisconnectServerRestricted,
+} = useServerDisconnect(() => serverId)
 
 async function handleConnect() {
   try {

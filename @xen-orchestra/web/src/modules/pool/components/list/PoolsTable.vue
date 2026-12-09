@@ -129,9 +129,11 @@ const { HeadCells, BodyCells } = useServerColumns({
       run: connectServer,
       canRun: canConnectServer,
       isRunning: isConnectingServer,
+      isRestricted: isConnectServerRestricted,
     } = useXoServerConnectJob([serverIdArg])
 
-    const { disconnectServer, canDisconnectServer, isDisconnectingServer } = useServerDisconnect(() => server.id)
+    const { disconnectServer, canDisconnectServer, isDisconnectingServer, isDisconnectServerRestricted } =
+      useServerDisconnect(() => server.id)
 
     const {
       download: downloadBugTools,
@@ -147,7 +149,7 @@ const { HeadCells, BodyCells } = useServerColumns({
       }
     }
 
-    const { forgetServer, isForgettingServer } = useServerForget(
+    const { forgetServer, isForgettingServer, isForgetServerRestricted } = useServerForget(
       () => server.id,
       () => server.label
     )
@@ -179,6 +181,7 @@ const { HeadCells, BodyCells } = useServerColumns({
                   icon: 'action:disconnect',
                   busy: isDisconnectingServer.value,
                   disabled: !canDisconnectServer.value,
+                  restricted: isDisconnectServerRestricted.value,
                   onClick: () => disconnectServer(),
                   accent: 'danger',
                 }
@@ -187,6 +190,7 @@ const { HeadCells, BodyCells } = useServerColumns({
                   icon: 'action:connect',
                   busy: isConnectingServer.value,
                   disabled: !canConnectServer.value,
+                  restricted: isConnectServerRestricted.value,
                   onClick: () => handleConnect(),
                 },
             {
@@ -200,6 +204,7 @@ const { HeadCells, BodyCells } = useServerColumns({
               label: t('action:forget'),
               icon: 'action:forget',
               busy: isForgettingServer.value,
+              restricted: isForgetServerRestricted.value,
               onClick: () => forgetServer(),
               accent: 'danger',
             },

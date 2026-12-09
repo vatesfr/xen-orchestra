@@ -2,7 +2,12 @@
   <UiHeadBar icon="object:pool">
     {{ pool.name_label }}
     <template #actions>
-      <UiLink size="medium" :to="{ name: '/vm/new', query: { poolid: pool.id } }" icon="fa:plus">
+      <UiLink
+        size="medium"
+        :to="{ name: '/vm/new', query: { poolid: pool.id } }"
+        :restricted="isNewVmRestricted"
+        icon="fa:plus"
+      >
         {{ t('new-vm') }}
       </UiLink>
       <PoolAddHostButton :pool-id="pool.id" />
@@ -71,8 +76,9 @@
 
 <script lang="ts" setup>
 import PoolAddHostButton from '@/modules/pool/components/actions/add-host/PoolAddHostButton.vue'
-import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { type FrontXoPool, poolFields } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { useXoPoolMissingPatchesCollection } from '@/modules/pool/remote-resources/use-xo-pool-missing-patches-collection.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import TabList from '@core/components/tab-list/TabList.vue'
 import UiCounter from '@core/components/ui/counter/UiCounter.vue'
@@ -92,4 +98,10 @@ const { poolMissingPatches } = useXoPoolMissingPatchesCollection({}, () => pool.
 
 const { buildXo5Route } = useXoRoutes()
 const xo5PoolStatsHref = computed(() => buildXo5Route(`/pools/${pool.id}/stats`))
+
+const { maybeCan } = useCurrentUserPrivileges()
+
+const isNewVmRestricted = computed(
+  () => !maybeCan({ resource: 'pool', action: 'create:vm', objects: pool, knownFields: poolFields })
+)
 </script>

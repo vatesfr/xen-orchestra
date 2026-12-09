@@ -29,6 +29,7 @@ export function usePoolExistingHost(rawPoolId: MaybeRefOrGetter<FrontXoPool['id'
     isRunning: isAddingExistingHost,
     canRun: canAddExistingHost,
     errorMessage: addExistingHostErrorMessage,
+    isRestricted: isAddExistingHostRestricted,
   } = useXoPoolAddHostJob(pool, addHostPayload)
 
   const { open } = useOverlay({
@@ -54,10 +55,14 @@ export function usePoolExistingHost(rawPoolId: MaybeRefOrGetter<FrontXoPool['id'
 
             serverId.value = sourceServerId
 
-            const [forgetResult] = await forgetServer()
+            try {
+              const [forgetResult] = await forgetServer()
 
-            if (forgetResult.status === 'rejected') {
-              console.error(`Failed to forget server ${sourceServerId}`, forgetResult.reason)
+              if (forgetResult.status === 'rejected') {
+                throw forgetResult.reason
+              }
+            } catch (error) {
+              console.error(`Failed to forget server ${sourceServerId}`, error)
             }
           },
         })
@@ -74,5 +79,11 @@ export function usePoolExistingHost(rawPoolId: MaybeRefOrGetter<FrontXoPool['id'
     return open({ props })
   }
 
-  return { addExistingHost, isAddingExistingHost, canAddExistingHost, addExistingHostErrorMessage }
+  return {
+    addExistingHost,
+    isAddingExistingHost,
+    canAddExistingHost,
+    addExistingHostErrorMessage,
+    isAddExistingHostRestricted,
+  }
 }

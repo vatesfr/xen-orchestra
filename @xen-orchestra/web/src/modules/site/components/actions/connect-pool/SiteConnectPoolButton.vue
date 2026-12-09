@@ -1,6 +1,7 @@
 <template>
   <MenuItem
     :busy="isConnectingPool"
+    :restricted="isConnectPoolRestricted"
     accent="neutral"
     icon="action:connect"
     class="typo-body-bold-small"
@@ -17,5 +18,5 @@ import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
 
-const { openPoolConnectionDrawer, isConnectingPool } = usePoolConnection()
+const { openPoolConnectionDrawer, isConnectingPool, isConnectPoolRestricted } = usePoolConnection()
 </script>

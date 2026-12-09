@@ -1,6 +1,7 @@
 <template>
   <UiButton
     :busy="isCreatingInternalNetwork"
+    :restricted="isCreateInternalNetworkRestricted"
     accent="brand"
     left-icon="fa:plus"
     size="medium"
@@ -23,5 +24,6 @@ const { pool } = defineProps<{
 
 const { t } = useI18n()
 
-const { openNewInternalNetworkDrawer, isCreatingInternalNetwork } = useNewInternalNetwork(() => pool)
+const { openNewInternalNetworkDrawer, isCreatingInternalNetwork, isCreateInternalNetworkRestricted } =
+  useNewInternalNetwork(() => pool)
 </script>

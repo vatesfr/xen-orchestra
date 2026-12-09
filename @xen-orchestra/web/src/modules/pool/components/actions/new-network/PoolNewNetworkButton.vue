@@ -1,5 +1,11 @@
 <template>
-  <MenuItem :busy="isCreatingNetwork" accent="neutral" icon="fa:plus" @click="openNewNetworkDrawer()">
+  <MenuItem
+    :busy="isCreatingNetwork"
+    :restricted="isCreateNetworkRestricted"
+    accent="neutral"
+    icon="fa:plus"
+    @click="openNewNetworkDrawer()"
+  >
     {{ t('action:create-network') }}
   </MenuItem>
 </template>
@@ -16,5 +22,5 @@ const { pool } = defineProps<{
 
 const { t } = useI18n()
 
-const { openNewNetworkDrawer, isCreatingNetwork } = useNewNetwork(() => pool)
+const { openNewNetworkDrawer, isCreatingNetwork, isCreateNetworkRestricted } = useNewNetwork(() => pool)
 </script>

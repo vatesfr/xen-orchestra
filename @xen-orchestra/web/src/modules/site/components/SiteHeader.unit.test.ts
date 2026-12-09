@@ -11,6 +11,7 @@ import UiTabItem from '@core/components/ui/tab-item/UiTabItem.vue'
 const poolConnection = createJobStub(usePoolConnection, result => ({
   openPoolConnectionDrawer: result.run,
   isConnectingPool: result.isRunning,
+  isConnectPoolRestricted: result.isRestricted,
 }))
 
 beforeEach(() => {
@@ -48,6 +49,12 @@ it('does not offer the more actions menu outside an XOA build', () => {
   const wrapper = mountWithProps(SiteHeader, {})
 
   expect(wrapper.findComponent(VtsActionsMenu).exists()).toBe(false)
+})
+
+it('restricts the button for a user not allowed to connect a pool', () => {
+  poolConnection.setState({ isRestricted: true })
+
+  expect(getConnectPoolButton().props('restricted')).toBe(true)
 })
 
 it('shows every tab to an admin', () => {

@@ -2,11 +2,12 @@ import {
   type NewBondedNetworkPayload,
   useXoBondedNetworkCreateJob,
 } from '@/modules/network/jobs/xo-bonded-network-create.job.ts'
-import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { type FrontXoPool, poolFields } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { reactiveComputed } from '@vueuse/core'
-import { type MaybeRefOrGetter, ref } from 'vue'
+import { computed, type MaybeRefOrGetter, ref } from 'vue'
 
 export function useNewBondedNetwork(rawPool: MaybeRefOrGetter<FrontXoPool>) {
   const pool = toComputed(rawPool)
@@ -14,6 +15,12 @@ export function useNewBondedNetwork(rawPool: MaybeRefOrGetter<FrontXoPool>) {
   const payload = ref<NewBondedNetworkPayload>()
 
   const { run, isRunning: isCreatingBondedNetwork } = useXoBondedNetworkCreateJob(payload)
+
+  const { maybeCan } = useCurrentUserPrivileges()
+
+  const isCreateBondedNetworkRestricted = computed(
+    () => !maybeCan({ resource: 'pool', action: 'create:network', objects: pool.value, knownFields: poolFields })
+  )
 
   const { open } = useOverlay({
     component: () => import('@/modules/network/components/drawer/NewBondedNetworkDrawer.vue'),
@@ -45,5 +52,6 @@ export function useNewBondedNetwork(rawPool: MaybeRefOrGetter<FrontXoPool>) {
   return {
     openNewBondedNetworkDrawer,
     isCreatingBondedNetwork,
+    isCreateBondedNetworkRestricted,
   }
 }

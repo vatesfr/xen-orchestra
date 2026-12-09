@@ -10,6 +10,7 @@ import UiButton from '@core/components/ui/button/UiButton.vue'
 const newInternalNetwork = createJobStub(useNewInternalNetwork, result => ({
   openNewInternalNetworkDrawer: result.run,
   isCreatingInternalNetwork: result.isRunning,
+  isCreateInternalNetworkRestricted: result.isRestricted,
 }))
 
 const mountButton = itRunsJobFromButton(PoolNewInternalNetworkButton, {
@@ -27,4 +28,10 @@ it('offers to create an internal network', () => {
 
   expect(button.text()).toBe(t('new'))
   expect(button.props('leftIcon')).toBe('fa:plus')
+})
+
+it('is restricted when the creation of an internal network is restricted', () => {
+  newInternalNetwork.setState({ canRun: false, isRestricted: true })
+
+  expect(mountButton().getComponent(UiButton).props('restricted')).toBe(true)
 })
