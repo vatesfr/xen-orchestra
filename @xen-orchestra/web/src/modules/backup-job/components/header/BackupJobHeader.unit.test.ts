@@ -1,3 +1,4 @@
+import BackupJobHeaderActions from '@/modules/backup-job/components/actions/BackupJobHeaderActions.vue'
 import BackupJobHeader from '@/modules/backup-job/components/header/BackupJobHeader.vue'
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import { createMetadataBackupJob, createMirrorBackupJob, createVmBackupJob } from '@/test/create-backup-job.ts'
@@ -10,7 +11,7 @@ import { mount } from '@vue/test-utils'
 function mountHeader(backupJob: FrontAnyXoBackupJob = createVmBackupJob()) {
   return mount(BackupJobHeader, {
     props: { backupJob },
-    global: createGlobalTestConfig(),
+    global: createGlobalTestConfig({ stubs: { BackupJobHeaderActions: true } }),
   })
 }
 
@@ -23,6 +24,12 @@ it('shows the name of the backup job in the head bar, with the backup job icon',
 
   expect(findHeadBarLabel(wrapper)).toBe('Nightly backup')
   expect(getHeadBarIcon(wrapper).props('name')).toBe('object:backup-job')
+})
+
+it('offers the actions of the backup job in the head bar', () => {
+  const backupJob = createVmBackupJob()
+
+  expect(mountHeader(backupJob).getComponent(BackupJobHeaderActions).props('backupJob')).toEqual(backupJob)
 })
 
 it('names a backup job without name as untitled', () => {

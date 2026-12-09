@@ -145,7 +145,7 @@ const { HeadCells, BodyCells } = useBackupJobColumns({
     const healthCheckStatus = computed(() => getBackupJobHealthCheckStatus(backupJob))
     const hasMultipleSchedules = computed(() => (schedulesByJobId.value.get(backupJob.id)?.length ?? 0) > 1)
 
-    const { editAction, moreActions, deleteAction } = useXoBackupJobActions(() => backupJob)
+    const { changeStateAction, editAction, moreActions } = useXoBackupJobActions(() => backupJob)
 
     return {
       checkbox: r =>
@@ -170,7 +170,7 @@ const { HeadCells, BodyCells } = useBackupJobColumns({
       actions: r =>
         r({
           onClick: () => (selectedBackupJobId.value = backupJob.id),
-          actions: [editAction.value, ...moreActions.value, deleteAction.value],
+          actions: [changeStateAction.value, editAction.value, ...moreActions.value],
         }),
     }
   },

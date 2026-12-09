@@ -1,4 +1,4 @@
-import BackupJobBackupRepositoryTargetsTable from '@/modules/backup-job/components/backup-targets/BackupJobBackupRepositoryTargetsTable.vue'
+import BackupJobBackupTargetsBackupRepositoriesTable from '@/modules/backup-job/components/backup-targets/BackupJobBackupTargetsBackupRepositoriesTable.vue'
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import { createBr } from '@/test/create-br.ts'
 import { findStateHeroTypes } from '@/test/find-state-hero-types.ts'
@@ -25,7 +25,7 @@ const unsizedBr = createBr({
 })
 
 function mountTable(brs: FrontXoBackupRepository[] = [sizedBr, unsizedBr], { busy = false, error = false } = {}) {
-  return mount(BackupJobBackupRepositoryTargetsTable, {
+  return mount(BackupJobBackupTargetsBackupRepositoriesTable, {
     props: { brs, busy, error },
     global: createGlobalTestConfig(),
   })

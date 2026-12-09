@@ -3,15 +3,15 @@
     <BackupJobConfigurationGeneralInfoCard :backup-job />
     <BackupJobConfigurationSettingsCard :backup-job />
     <UiCard>
-      <BackupJobSchedulesTable :backup-job />
+      <BackupJobConfigurationSchedulesTable :backup-job />
     </UiCard>
   </div>
 </template>
 
 <script setup lang="ts">
 import BackupJobConfigurationGeneralInfoCard from '@/modules/backup-job/components/configuration/BackupJobConfigurationGeneralInfoCard.vue'
+import BackupJobConfigurationSchedulesTable from '@/modules/backup-job/components/configuration/BackupJobConfigurationSchedulesTable.vue'
 import BackupJobConfigurationSettingsCard from '@/modules/backup-job/components/configuration/BackupJobConfigurationSettingsCard.vue'
-import BackupJobSchedulesTable from '@/modules/backup-job/components/configuration/BackupJobSchedulesTable.vue'
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 

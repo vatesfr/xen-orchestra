@@ -1,12 +1,12 @@
 <template>
   <UiCard>
     <UiTitle>{{ t('configuration') }}</UiTitle>
-    <VtsColumns v-if="isSmartModeEnabled" :columns="3">
+    <VtsColumns v-if="hasSmartModeCriteria" :columns="3">
       <VtsColumn>
         <VtsTabularKeyValueList>
           <VtsTabularKeyValueRow :label="t('smart-mode')">
             <template #value>
-              <VtsStatus :status="isSmartModeEnabled" />
+              <VtsStatus status />
             </template>
           </VtsTabularKeyValueRow>
           <VtsTabularKeyValueRow :label="t('power-state')">
@@ -73,11 +73,8 @@
       </VtsColumn>
     </VtsColumns>
     <VtsTabularKeyValueList v-else>
-      <VtsTabularKeyValueRow :label="t('smart-mode')">
-        <template #value>
-          <VtsStatus :status="isSmartModeEnabled" />
-        </template>
-      </VtsTabularKeyValueRow>
+      <VtsTabularKeyValueRow :label="t('selection-query')" :value="selectionTypeLabel" />
+      <VtsTabularKeyValueRow v-if="scopeQuery !== undefined" :label="t('scope')" :value="scopeQuery" />
     </VtsTabularKeyValueList>
   </UiCard>
 </template>
@@ -104,9 +101,17 @@ const { backupJob } = defineProps<{ backupJob: FrontXoVmBackupJob }>()
 
 const { t } = useI18n()
 
-const { isSmartModeEnabled, smartModePools, smartModePowerState, smartModeTags } = useXoBackedUpVmsUtils(
-  () => backupJob.vms
-)
+const {
+  backedUpVmsExpression,
+  hasSmartModeCriteria,
+  selectionType,
+  selectionTypeLabel,
+  smartModePools,
+  smartModePowerState,
+  smartModeTags,
+} = useXoBackedUpVmsUtils(() => backupJob.vms)
+
+const scopeQuery = computed(() => (selectionType.value === 'smart' ? backedUpVmsExpression.value : undefined))
 
 const includedTags = computed(() => smartModeTags.value?.included ?? [])
 

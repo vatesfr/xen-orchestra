@@ -31,7 +31,6 @@ const stubs = {
   BackupLogSizeAndSpeedCard: true,
   BackupJobSchedulesCard: true,
   BackupLogBackedUpVmsCard: true,
-  TaskInfosCard: true,
   TaskWarningsCard: true,
   TaskErrorsCard: true,
 }
@@ -86,18 +85,18 @@ it('shows neither warnings nor errors for a run in progress', () => {
 it('shows neither warnings nor errors for a successful run', () => {
   const wrapper = mountPanel(createBackupLog({ status: 'success' }))
 
-  expect(wrapper.findComponent(TaskInfosCard).exists()).toBe(false)
   expect(wrapper.findComponent(TaskWarningsCard).exists()).toBe(false)
   expect(wrapper.findComponent(TaskErrorsCard).exists()).toBe(false)
 })
 
-describe('infos and warnings', () => {
-  it('shows the infos of the backup log', () => {
-    const infos = [{ message: 'Some info' }]
-    const wrapper = mountPanel(createBackupLog({ infos } as Partial<FrontXoBackupLog>))
+it('shows no info card, the infos of a run being technical', () => {
+  const infos = [{ message: 'vms' }, { message: 'synchronized snapshot' }]
+  const wrapper = mountPanel(createBackupLog({ infos } as Partial<FrontXoBackupLog>))
 
-    expect(wrapper.findComponent(TaskInfosCard).props('task').infos).toEqual(infos)
-  })
+  expect(wrapper.findComponent(TaskInfosCard).exists()).toBe(false)
+})
+
+describe('warnings', () => {
 
   it('shows the warnings of the backup log', () => {
     const warnings = [{ message: 'Some warning' }]

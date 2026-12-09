@@ -4,7 +4,6 @@
       <BackupLogInfosCard :backup-log />
       <BackupLogSizeAndSpeedCard :backup-log />
       <BackupJobSchedulesCard v-if="schedules.length > 0" :schedules />
-      <TaskInfosCard v-if="infos.infos !== undefined && infos.infos.length > 0" :task="infos" />
       <TaskWarningsCard v-if="warnings.warnings.length > 0" :task="warnings" />
       <TaskErrorsCard v-if="error.result !== undefined" :task="error" />
       <BackupLogBackedUpVmsCard v-if="job?.type === 'backup'" :backup-log />
@@ -25,7 +24,6 @@ import {
   useXoScheduleCollection,
 } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import TaskErrorsCard from '@/modules/task/components/list/panel/cards/TaskErrorsCard.vue'
-import TaskInfosCard from '@/modules/task/components/list/panel/cards/TaskInfosCard.vue'
 import TaskWarningsCard from '@/modules/task/components/list/panel/cards/TaskWarningsCard.vue'
 import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
 import VtsSidePanel from '@core/components/panel/VtsSidePanel.vue'
@@ -51,8 +49,6 @@ const job = useGetBackupJobById(() => backupLog?.jobId)
 const schedule = useGetScheduleById(() => backupLog?.scheduleId as FrontXoSchedule['id'] | undefined)
 
 const schedules = computed(() => (schedule.value !== undefined ? [schedule.value] : []))
-
-const infos = computed(() => ({ infos: backupLog?.infos }))
 
 const runError = computed(() => (backupLog !== undefined ? getBackupLogError(backupLog) : undefined))
 

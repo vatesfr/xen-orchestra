@@ -1,4 +1,4 @@
-import BackupJobSchedulesTable from '@/modules/backup-job/components/configuration/BackupJobSchedulesTable.vue'
+import BackupJobConfigurationSchedulesTable from '@/modules/backup-job/components/configuration/BackupJobConfigurationSchedulesTable.vue'
 import type { FrontXoBackupLog } from '@/modules/backup-log/remote-resources/use-xo-backup-log-collection.ts'
 import type { FrontXoSchedule } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import { createVmBackupJob } from '@/test/create-backup-job.ts'
@@ -9,14 +9,11 @@ import { findTableColumn, findTableColumnCells } from '@/test/find-table-cells.t
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { backupLogCollectionMock, mockXoBackupLogCollection } from '@/test/mock-xo-backup-log-collection.ts'
-import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { scheduleCollectionMock, mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiLoader from '@core/components/ui/loader/UiLoader.vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
-
-mockXoRoutes()
 
 mockXoBackupLogCollection()
 
@@ -45,7 +42,7 @@ beforeEach(() => {
 })
 
 function mountTable() {
-  return mount(BackupJobSchedulesTable, {
+  return mount(BackupJobConfigurationSchedulesTable, {
     props: { backupJob },
     global: createGlobalTestConfig(),
   })
@@ -89,14 +86,13 @@ it('shows the id, the cron pattern and the status of a schedule', () => {
   ])
 })
 
-it('names a schedule without name as untitled, with the schedule icon', () => {
+it('names a schedule without name as untitled, without link', () => {
   scheduleCollectionMock.schedules.value = [createSchedule({ jobId: backupJob.id, name: '' })]
 
-  const link = findTableColumnCells(mountTable(), t('schedule'))[0].getComponent(UiLink)
+  const cell = findTableColumnCells(mountTable(), t('schedule'))[0]
 
-  expect(link.text()).toBe(t('untitled'))
-  expect(link.attributes('href')).toBe('https://xo5.example.com/#/backup/overview')
-  expect(link.props('icon')).toBe('object:backup-schedule')
+  expect(cell.text()).toBe(t('untitled'))
+  expect(cell.findComponent(UiLink).exists()).toBe(false)
 })
 
 it('shows only the busy state while the schedules load', () => {

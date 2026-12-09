@@ -2,22 +2,25 @@
   <UiPanelCard class="backup-job-backed-up-vms-card">
     <UiPanelCardTitle size="medium" :label="t('backed-up-vms')" :counter="backedUpVmsCount" />
     <div>
-      <VtsCardRowKeyValue v-if="backedUpVmsExpression !== undefined" truncate align-top>
-        <template #key>{{ t('dynamic-selection-query') }}</template>
-        <template #value>{{ backedUpVmsExpression }}</template>
+      <VtsCardRowKeyValue v-if="!hasSmartModeCriteria">
+        <template #key>{{ t('selection-query') }}</template>
+        <template #value>{{ selectionTypeLabel }}</template>
       </VtsCardRowKeyValue>
-      <VtsCardRowKeyValue v-else>
+      <VtsCardRowKeyValue v-if="scopeQuery !== undefined" truncate align-top>
+        <template #key>{{ t('scope') }}</template>
+        <template #value>{{ scopeQuery }}</template>
+      </VtsCardRowKeyValue>
+      <VtsCardRowKeyValue v-if="hasSmartModeCriteria">
         <template #key>
           {{ t('smart-mode') }}
         </template>
         <template #value>
-          <VtsStatus :status="isSmartModeEnabled" />
+          <VtsStatus status />
         </template>
       </VtsCardRowKeyValue>
-      <template v-if="isSmartModeEnabled">
+      <template v-if="hasSmartModeCriteria">
         <VtsDivider class="divider" type="stretch" />
         <VtsCardRowList class="content">
-          <span v-if="!hasSmartModeCriteria" class="typo-body-regular-small">{{ t('all-objects-vms') }}</span>
           <VtsCardRowKeyValue v-if="smartModePowerState !== undefined">
             <template #key>
               {{ t('power-state') }}
@@ -96,18 +99,17 @@ const {
   smartModePools,
   smartModePowerState,
   smartModeTags,
-  isSmartModeEnabled,
+  hasSmartModeCriteria,
+  selectionType,
+  selectionTypeLabel,
 } = useXoBackedUpVmsUtils(() => rawBackedUpVms)
+
+const scopeQuery = computed(() => (selectionType.value === 'smart' ? backedUpVmsExpression.value : undefined))
 
 const { getVmIconTooltip } = useXoVmOperationLabel()
 
 const backedUpVmLinks = computed(() =>
   backedUpVms.value.map(vm => ({ vm, icon: getVmIcon(vm), iconTooltip: getVmIconTooltip(vm) }))
-)
-
-const hasSmartModeCriteria = computed(
-  () =>
-    smartModePowerState.value !== undefined || smartModePools.value !== undefined || smartModeTags.value !== undefined
 )
 </script>
 

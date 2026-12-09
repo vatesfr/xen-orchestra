@@ -4,7 +4,15 @@ import { createMetadataBackupJob, createMirrorBackupJob, createVmBackupJob } fro
 import { findLabelledValues } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockXoScheduleCollection, scheduleCollectionMock } from '@/test/mock-xo-schedule-collection.ts'
+import { seedBackupJobWithSchedules } from '@/test/seed-backup-job-schedules.ts'
 import { mount } from '@vue/test-utils'
+
+mockXoScheduleCollection()
+
+beforeEach(() => {
+  scheduleCollectionMock.reset()
+})
 
 function mountCard(backupJob: FrontAnyXoBackupJob) {
   return mount(BackupJobConfigurationGeneralInfoCard, {
@@ -13,7 +21,7 @@ function mountCard(backupJob: FrontAnyXoBackupJob) {
   })
 }
 
-it('shows the name, the id, the types and the mode of a VM backup job', () => {
+it('shows the name, the id, the status, the health check, the types and the mode of a VM backup job', () => {
   const wrapper = mountCard(
     createVmBackupJob({ id: 'backup-job-1' as FrontAnyXoBackupJob['id'], name: 'Nightly backup', mode: 'delta' })
   )
@@ -21,9 +29,19 @@ it('shows the name, the id, the types and the mode of a VM backup job', () => {
   expect(findLabelledValues(wrapper)).toEqual({
     [t('name')]: 'Nightly backup',
     [t('id')]: 'backup-job-1',
+    [t('status')]: t('disabled'),
+    [t('health-check')]: t('disabled'),
     [t('type')]: t('backup:vms-backup'),
     [t('mode')]: t('incremental'),
   })
+})
+
+it('shows a backup job with an enabled schedule as enabled', () => {
+  expect(findLabelledValues(mountCard(seedBackupJobWithSchedules('backup-job-1')))[t('status')]).toBe(t('enabled'))
+})
+
+it('shows no health check for a metadata backup job', () => {
+  expect(findLabelledValues(mountCard(createMetadataBackupJob()))).not.toHaveProperty(t('health-check'))
 })
 
 it('names a backup job without name as untitled', () => {

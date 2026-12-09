@@ -1,4 +1,4 @@
-import BackupJobStorageRepositoryTargetsTable from '@/modules/backup-job/components/backup-targets/BackupJobStorageRepositoryTargetsTable.vue'
+import BackupJobBackupTargetsStorageRepositoriesTable from '@/modules/backup-job/components/backup-targets/BackupJobBackupTargetsStorageRepositoriesTable.vue'
 import type { FrontXoPbd } from '@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import { createPbd } from '@/test/create-pbd.ts'
@@ -29,7 +29,7 @@ const localSr = createSr({
 const nfsSr = createSr({ id: 'sr-nfs' as FrontXoSr['id'], name_label: 'NFS SR' })
 
 function mountTable(srs: FrontXoSr[] = [localSr, nfsSr], { busy = false, error = false } = {}) {
-  return mount(BackupJobStorageRepositoryTargetsTable, {
+  return mount(BackupJobBackupTargetsStorageRepositoriesTable, {
     props: { srs, busy, error },
     global: createGlobalTestConfig(),
   })

@@ -1,8 +1,8 @@
 <template>
   <VtsSidePanel :has-selection="!!backupJob" @close="emit('close')">
     <template v-if="backupJob" #actions>
+      <BackupJobChangeStateButton :backup-job />
       <BackupJobEditButton :backup-job />
-      <BackupJobDeleteButton :backup-job />
     </template>
     <template v-if="backupJob" #more-actions>
       <BackupJobMoreActions :backup-job />
@@ -30,7 +30,7 @@
 
 <script lang="ts" setup>
 import BackupJobMoreActions from '@/modules/backup-job/components/actions/BackupJobMoreActions.vue'
-import BackupJobDeleteButton from '@/modules/backup-job/components/actions/delete/BackupJobDeleteButton.vue'
+import BackupJobChangeStateButton from '@/modules/backup-job/components/actions/change-state/BackupJobChangeStateButton.vue'
 import BackupJobEditButton from '@/modules/backup-job/components/actions/edit/BackupJobEditButton.vue'
 import BackupJobBackedUpVmsCard from '@/modules/backup-job/components/list/panel/cards/BackupJobBackedUpVmsCard.vue'
 import BackupJobInfosCard from '@/modules/backup-job/components/list/panel/cards/BackupJobInfosCard.vue'

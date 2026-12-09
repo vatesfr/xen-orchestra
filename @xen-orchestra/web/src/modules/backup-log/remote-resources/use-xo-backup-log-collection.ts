@@ -18,7 +18,6 @@ const backupLogFields = [
   'end',
   'tasks',
   'result',
-  'infos',
   'warnings',
 ] as const satisfies readonly (keyof XoBackupLog)[]
 

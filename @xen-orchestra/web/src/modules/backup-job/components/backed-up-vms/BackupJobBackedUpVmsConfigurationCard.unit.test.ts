@@ -44,10 +44,19 @@ const smartModeVms: FrontXoVmBackupJob['vms'] = {
   power_state: 'Running',
 }
 
-it('only shows the smart mode as disabled for VMs picked by hand', () => {
+it('only shows a manual selection for VMs picked by hand', () => {
   vmCollectionMock.vms.value = [createVm({ id: 'vm-1' as FrontXoVm['id'] })]
 
-  expect(findLabelledValues(mountCard({ id: 'vm-1' as FrontXoVm['id'] }))).toEqual({ [t('smart-mode')]: t('disabled') })
+  expect(findLabelledValues(mountCard({ id: 'vm-1' as FrontXoVm['id'] }))).toEqual({
+    [t('selection-query')]: t('manual-selection'),
+  })
+})
+
+it('shows the query of a dynamic selection', () => {
+  expect(findLabelledValues(mountCard('vm:(tags:test)' as unknown as FrontXoVmBackupJob['vms']))).toEqual({
+    [t('selection-query')]: t('dynamic-selection'),
+    [t('scope')]: 'tags:test',
+  })
 })
 
 it('shows the filters of the smart mode', () => {
@@ -59,6 +68,7 @@ it('shows the filters of the smart mode', () => {
     [t('resident-on')]: 'First pool',
     [t('not-resident-on')]: 'Second pool',
   })
+  expect(findLabelledValues(wrapper)).not.toHaveProperty(t('selection-query'))
   expect(wrapper.findAllComponents(VtsTag).map(tag => tag.props('value'))).toEqual(['test', 'skip', 'xo:no-bak'])
 })
 
@@ -76,9 +86,13 @@ it('always excludes the VMs tagged xo:no-bak in the smart mode', () => {
 })
 
 it('leaves the pools and the power state empty for a smart mode without them', () => {
-  expect(findLabelledValues(mountCard({ type: 'VM' }))).toMatchObject({
+  expect(findLabelledValues(mountCard({ type: 'VM', tags: { __or: [['test']] } }))).toMatchObject({
     [t('power-state')]: '',
     [t('resident-on')]: '',
     [t('not-resident-on')]: '',
   })
+})
+
+it('shows a smart mode without criteria as all the VMs', () => {
+  expect(findLabelledValues(mountCard({ type: 'VM' }))).toEqual({ [t('selection-query')]: t('all-objects-vms') })
 })

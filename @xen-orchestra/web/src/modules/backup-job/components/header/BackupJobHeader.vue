@@ -2,6 +2,9 @@
   <BackupJobHeaderBreadcrumb :job-name />
   <UiHeadBar icon="object:backup-job">
     {{ jobName }}
+    <template #actions>
+      <BackupJobHeaderActions :backup-job />
+    </template>
   </UiHeadBar>
   <TabList>
     <RouterLink
@@ -45,6 +48,7 @@
 </template>
 
 <script setup lang="ts">
+import BackupJobHeaderActions from '@/modules/backup-job/components/actions/BackupJobHeaderActions.vue'
 import BackupJobHeaderBreadcrumb from '@/modules/backup-job/components/header/BackupJobHeaderBreadcrumb.vue'
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import TabList from '@core/components/tab-list/TabList.vue'

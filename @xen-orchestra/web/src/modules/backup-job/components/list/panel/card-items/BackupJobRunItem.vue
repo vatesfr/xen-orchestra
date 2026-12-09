@@ -30,10 +30,7 @@
   <VtsCardRowKeyValue>
     <template #key>{{ t('schedule') }}</template>
     <template #value>
-      <UiLink v-if="schedule !== undefined" size="small" icon="object:backup-schedule" :href="jobOverviewHref">
-        {{ scheduleName }}
-      </UiLink>
-      <template v-else>{{ scheduleName }}</template>
+      {{ scheduleName }}
     </template>
     <template v-if="scheduleName" #addons>
       <VtsCopyButton :value="scheduleName" />
@@ -55,7 +52,6 @@ import {
   type FrontXoSchedule,
   useXoScheduleCollection,
 } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
-import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
@@ -71,8 +67,6 @@ const { backupRun } = defineProps<{
 
 const { t } = useI18n()
 
-const { buildXo5Route } = useXoRoutes()
-
 const { useGetScheduleById } = useXoScheduleCollection()
 
 const scheduleId = computed(() => backupRun.scheduleId as FrontXoSchedule['id'] | undefined)
@@ -86,8 +80,6 @@ const scheduleName = computed(() => {
 
   return schedule.value.name || t('untitled')
 })
-
-const jobOverviewHref = computed(() => buildXo5Route('/backup/overview'))
 
 const formattedRunDate = computed(() => formatDateTime(backupRun.end ?? backupRun.start))
 

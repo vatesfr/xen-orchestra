@@ -1,5 +1,5 @@
 <template>
-  <div class="backup-job-storage-repository-targets-table">
+  <div class="backup-job-backup-targets-storage-repositories-table">
     <UiTitle>
       {{ t('storage-repositories') }}
     </UiTitle>
@@ -89,7 +89,7 @@ const { HeadCells, BodyCells } = useBackupJobSrColumns({
 </script>
 
 <style scoped lang="postcss">
-.backup-job-storage-repository-targets-table {
+.backup-job-backup-targets-storage-repositories-table {
   display: flex;
   flex-direction: column;
   gap: 2.4rem;

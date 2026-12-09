@@ -1,5 +1,5 @@
 <template>
-  <div class="backup-job-schedules-table">
+  <div class="backup-job-configuration-schedules-table">
     <UiTitle>
       {{ t('schedules') }}
     </UiTitle>
@@ -28,7 +28,6 @@ import {
   useXoScheduleCollection,
 } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import { getScheduleNextRun } from '@/modules/schedule/utils/xo-schedule.util.ts'
-import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
@@ -52,10 +51,6 @@ const { t } = useI18n()
 const { schedulesByJobId, areSchedulesReady, hasScheduleFetchError } = useXoScheduleCollection()
 
 const { areBackupLogsReady } = useXoBackupLogCollection()
-
-const { buildXo5Route } = useXoRoutes()
-
-const jobOverviewHref = computed(() => buildXo5Route('/backup/overview'))
 
 const schedules = computed(() => schedulesByJobId.value.get(backupJob.id) ?? [])
 
@@ -90,8 +85,7 @@ const { HeadCells, BodyCells } = useBackupJobScheduleColumns({
     )
 
     return {
-      schedule: r =>
-        r({ label: schedule.name || t('untitled'), href: jobOverviewHref.value, icon: 'object:backup-schedule' }),
+      schedule: r => r(schedule.name || t('untitled')),
       id: r => r(schedule.id),
       status: r => r(schedule.enabled),
       cronPattern: r => r(schedule.cron),
@@ -103,7 +97,7 @@ const { HeadCells, BodyCells } = useBackupJobScheduleColumns({
 </script>
 
 <style scoped lang="postcss">
-.backup-job-schedules-table {
+.backup-job-configuration-schedules-table {
   display: flex;
   flex-direction: column;
   gap: 2.4rem;
