@@ -64,6 +64,7 @@
 - [Dashboards] Users who are not administrators can open XO 6: their pool, host and VM dashboards show the quick info and the usage charts, the site opens on the VMs list, and the VM "Created by" shows "Unknown" when they cannot read its creator (PR [#11015](https://github.com/vatesfr/xen-orchestra/pull/11015))
 - [VM] Users who are not allowed to run an action on a VM (start, stop, reboot, snapshot, migrate, delete, edit tags…) see it as restricted, with a "Permission required" hint, instead of an action the server would refuse
 - [Host] Users who are not allowed to run an action on a host (start, shut down, reboot, restart toolstack, enable, disable, detach, forget, scan PIFs) see it as restricted, with a "Permission required" hint
+- [Navigation] Users who are not administrators no longer see the "Administration" menu, and are sent back to the VMs list when they open an administration page
 
 ### Bug fixes
 
