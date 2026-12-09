@@ -13,7 +13,7 @@
             content: currentOperation,
           }"
         />
-        <VtsActionsMenu placement="bottom-start">
+        <VtsActionsMenu :key="leaf.data.id" placement="bottom-start">
           <VmActions :vm="leaf.data" />
         </VtsActionsMenu>
       </template>
