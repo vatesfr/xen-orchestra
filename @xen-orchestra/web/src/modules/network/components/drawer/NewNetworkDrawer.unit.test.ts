@@ -2,7 +2,7 @@ import NewNetworkDrawer from '@/modules/network/components/drawer/NewNetworkDraw
 import type { FrontXoPif } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import { createPif } from '@/test/create-pif.ts'
 import { createPool } from '@/test/create-pool.ts'
-import { cancelDrawer, getDrawerConfirmButton, setDrawerFieldAndBlur, submitDrawer } from '@/test/drawer.ts'
+import { cancelDrawer, getDrawerConfirmButton, setDrawerField, submitDrawer } from '@/test/drawer.ts'
 import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
@@ -64,7 +64,7 @@ describe('confirm button', () => {
     const wrapper = await mountDrawer()
     await fillDrawer(wrapper)
 
-    await setDrawerFieldAndBlur(wrapper, t('mtu'), '100')
+    await setDrawerField(wrapper, t('mtu'), '100')
 
     expect(getDrawerConfirmButton(wrapper).text()).toBe(t('action:create-anyway'))
     expect(getDrawerConfirmButton(wrapper).props('accent')).toBe('warning')
@@ -73,7 +73,7 @@ describe('confirm button', () => {
   it('does not create anyway while an error is displayed', async () => {
     const wrapper = await mountDrawer()
 
-    await setDrawerFieldAndBlur(wrapper, t('mtu'), '100')
+    await setDrawerField(wrapper, t('mtu'), '100')
     await submitDrawer(wrapper)
 
     expect(getDrawerConfirmButton(wrapper).text()).toBe(t('action:create'))

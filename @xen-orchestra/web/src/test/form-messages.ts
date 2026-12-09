@@ -7,6 +7,10 @@ export function dangerMessage(content: string): FieldMessage {
   return { content, accent: 'danger' }
 }
 
+export function warningMessage(content: string): FieldMessage {
+  return { content, accent: 'warning' }
+}
+
 export function invalidCredentialsMessage(): FieldMessage {
   return dangerMessage(t('invalid-username-or-password'))
 }

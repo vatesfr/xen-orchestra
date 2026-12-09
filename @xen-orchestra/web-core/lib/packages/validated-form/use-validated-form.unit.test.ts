@@ -13,86 +13,48 @@ function mountDiskForm({ name = '', size = 1 } = {}) {
   ).wrapper
 }
 
-describe('hasErrors', () => {
-  it('is false until the form is validated', () => {
-    expect(mountDiskForm().vm.hasErrors).toBe(false)
+describe('hasWarningsOnly', () => {
+  it('is false while no field has changed', () => {
+    expect(mountDiskForm({ name: 'Disk', size: 100 }).vm.hasWarningsOnly).toBe(false)
   })
 
-  it('is true once a validation displays an error', async () => {
-    const wrapper = mountDiskForm()
-
-    await wrapper.vm.validate()
-
-    expect(wrapper.vm.hasErrors).toBe(true)
-  })
-
-  it('is false once a validation displays no error', async () => {
-    const wrapper = mountDiskForm({ name: 'Disk' })
-
-    await wrapper.vm.validate()
-
-    expect(wrapper.vm.hasErrors).toBe(false)
-  })
-
-  it('is false again after a reset', async () => {
-    const wrapper = mountDiskForm()
-    await wrapper.vm.validate()
-
-    wrapper.vm.reset()
-    await flushPromises()
-
-    expect(wrapper.vm.hasErrors).toBe(false)
-  })
-
-  it('does not count a warning', async () => {
+  it('is true when a warning is displayed without any error', async () => {
     const wrapper = mountDiskForm({ name: 'Disk', size: 100 })
 
     wrapper.vm.handleBlur('size')
     await flushPromises()
 
-    expect(wrapper.vm.hasErrors).toBe(false)
-  })
-})
-
-describe('hasWarnings', () => {
-  it('is false until the field is left', () => {
-    expect(mountDiskForm({ size: 100 }).vm.hasWarnings).toBe(false)
+    expect(wrapper.vm.hasWarningsOnly).toBe(true)
   })
 
-  it('is true once leaving the field displays a warning', async () => {
+  it('is false when no warning is displayed', async () => {
+    const wrapper = mountDiskForm({ name: 'Disk', size: 5 })
+
+    wrapper.vm.handleBlur('size')
+    await flushPromises()
+
+    expect(wrapper.vm.hasWarningsOnly).toBe(false)
+  })
+
+  it('is false when an error is displayed along with the warning', async () => {
     const wrapper = mountDiskForm({ size: 100 })
-
     wrapper.vm.handleBlur('size')
     await flushPromises()
+    expect(wrapper.vm.hasWarningsOnly).toBe(true)
 
-    expect(wrapper.vm.hasWarnings).toBe(true)
-  })
+    await wrapper.vm.validate()
 
-  it('is false when leaving the field displays no warning', async () => {
-    const wrapper = mountDiskForm({ size: 5 })
-
-    wrapper.vm.handleBlur('size')
-    await flushPromises()
-
-    expect(wrapper.vm.hasWarnings).toBe(false)
+    expect(wrapper.vm.hasWarningsOnly).toBe(false)
   })
 
   it('is false again after a reset', async () => {
-    const wrapper = mountDiskForm({ size: 100 })
+    const wrapper = mountDiskForm({ name: 'Disk', size: 100 })
     wrapper.vm.handleBlur('size')
     await flushPromises()
 
     wrapper.vm.reset()
     await flushPromises()
 
-    expect(wrapper.vm.hasWarnings).toBe(false)
-  })
-
-  it('does not count an error', async () => {
-    const wrapper = mountDiskForm()
-
-    await wrapper.vm.validate()
-
-    expect(wrapper.vm.hasWarnings).toBe(false)
+    expect(wrapper.vm.hasWarningsOnly).toBe(false)
   })
 })

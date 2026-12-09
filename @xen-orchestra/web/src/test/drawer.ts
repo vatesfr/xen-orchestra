@@ -21,11 +21,8 @@ export function getDrawerConfirmButton(wrapper: VueWrapper) {
   return wrapper.getComponent(VtsOverlayConfirmButton)
 }
 
-// Blur-triggered warnings only show once the field has been left
-export async function setDrawerFieldAndBlur(wrapper: VueWrapper, label: string, value: string) {
-  const input = getInputWrapper(wrapper, label).get('input')
-
-  await input.setValue(value)
-  await input.trigger('blur')
+// A changed value is validated at once, warnings included, but asynchronously
+export async function setDrawerField(wrapper: VueWrapper, label: string, value: string) {
+  await getInputWrapper(wrapper, label).get('input').setValue(value)
   await flushPromises()
 }

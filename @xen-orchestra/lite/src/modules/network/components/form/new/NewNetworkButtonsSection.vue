@@ -10,18 +10,23 @@
 </template>
 
 <script lang="ts" setup>
-import UiButton, { type ButtonAccent } from '@core/components/ui/button/UiButton.vue'
+import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
+import { useCreateAnywayButton } from '@core/composables/create-anyway-button.composable.ts'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RouteLocationRaw } from 'vue-router'
 
-const { submitAccent = 'brand' } = defineProps<{
-  submitLabel: string
-  submitAccent?: ButtonAccent
+const { hasWarningsOnly = false } = defineProps<{
   cancelTo: RouteLocationRaw
+  hasWarningsOnly?: boolean
 }>()
 
 const { t } = useI18n()
+
+const { accent, label: submitLabel } = useCreateAnywayButton(() => hasWarningsOnly)
+
+const submitAccent = computed(() => accent.value ?? 'brand')
 </script>
 
 <style lang="postcss" scoped>

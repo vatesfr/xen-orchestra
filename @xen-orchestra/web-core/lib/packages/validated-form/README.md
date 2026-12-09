@@ -95,10 +95,9 @@ Both overloads return a `ComputedRef` merging `{ id }`, `FieldMetadata`, and any
 
 #### Form state
 
-| Property      | Type                   | Description                                                                                      |
-| ------------- | ---------------------- | ------------------------------------------------------------------------------------------------ |
-| `hasErrors`   | `ComputedRef<boolean>` | `true` when at least one error message is displayed                                              |
-| `hasWarnings` | `ComputedRef<boolean>` | `true` when at least one warning message is displayed (e.g. to turn a confirm button to warning) |
+| Property          | Type                   | Description                                                                                                      |
+| ----------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `hasWarningsOnly` | `ComputedRef<boolean>` | `true` when at least one warning and no error are displayed (e.g. to turn a confirm button into "Create anyway") |
 
 ### Example: form with text inputs and a managed select
 
