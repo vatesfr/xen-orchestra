@@ -1,9 +1,10 @@
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import { type NewVbdPayload, useXoVbdCreateJob } from '@/modules/vbd/jobs/xo-vbd-create.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { reactiveComputed } from '@vueuse/core'
-import { type MaybeRefOrGetter, ref } from 'vue'
+import { computed, type MaybeRefOrGetter, ref } from 'vue'
 
 export function useVdiAttach(rawVm: MaybeRefOrGetter<FrontXoVm>) {
   const vm = toComputed(rawVm)
@@ -11,6 +12,12 @@ export function useVdiAttach(rawVm: MaybeRefOrGetter<FrontXoVm>) {
   const payload = ref<NewVbdPayload>()
 
   const { run, isRunning: isAttachingVdi } = useXoVbdCreateJob(payload)
+
+  const { maybeCan } = useCurrentUserPrivileges()
+
+  const isAttachVdiRestricted = computed(
+    () => !maybeCan({ resource: 'vbd', action: 'create', objects: { VM: vm.value.id }, knownFields: ['VM'] })
+  )
 
   const { open } = useOverlay({
     component: () => import('@/modules/vdi/components/drawer/VdiAttachDrawer.vue'),
@@ -42,5 +49,6 @@ export function useVdiAttach(rawVm: MaybeRefOrGetter<FrontXoVm>) {
   return {
     openVdiAttachDrawer,
     isAttachingVdi,
+    isAttachVdiRestricted,
   }
 }

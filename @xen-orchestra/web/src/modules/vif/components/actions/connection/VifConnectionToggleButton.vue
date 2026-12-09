@@ -7,6 +7,7 @@
     :icon="connection.icon"
     :busy="connection.isToggling"
     :reserved-labels="[t('action:connect'), t('action:disconnect')]"
+    :restricted="connection.isRestricted"
     @click="connection.toggle()"
   >
     {{ connection.label }}
@@ -38,6 +39,8 @@ const {
   isDisconnectingVifs,
   connectVifsErrorMessage,
   disconnectVifsErrorMessage,
+  isConnectVifsRestricted,
+  isDisconnectVifsRestricted,
 } = useVifConnection({
   vifs: () => [vif],
   vm: () => vm,
@@ -53,6 +56,7 @@ const connection = useMapper(
       canToggle: canConnectVifs.value,
       isToggling: isConnectingVifs.value,
       errorMessage: connectVifsErrorMessage.value,
+      isRestricted: isConnectVifsRestricted.value,
     },
     disconnect: {
       label: t('action:disconnect'),
@@ -61,6 +65,7 @@ const connection = useMapper(
       canToggle: canDisconnectVifs.value,
       isToggling: isDisconnectingVifs.value,
       errorMessage: disconnectVifsErrorMessage.value,
+      isRestricted: isDisconnectVifsRestricted.value,
     },
   }),
   'connect'

@@ -10,7 +10,12 @@ export function useVmSnapshotDelete(rawSnapshots: MaybeRefOrGetter<FrontXoVmSnap
 
   const { t } = useI18n()
 
-  const { run, canRun: canDeleteVmSnapshots, isRunning: isDeletingVmSnapshots } = useXoVmSnapshotDeleteJob(snapshots)
+  const {
+    run,
+    canRun: canDeleteVmSnapshots,
+    isRunning: isDeletingVmSnapshots,
+    isRestricted: isDeleteVmSnapshotsRestricted,
+  } = useXoVmSnapshotDeleteJob(snapshots)
 
   const { open } = useDeleteModal()
 
@@ -29,5 +34,5 @@ export function useVmSnapshotDelete(rawSnapshots: MaybeRefOrGetter<FrontXoVmSnap
     })
   }
 
-  return { deleteVmSnapshots, canDeleteVmSnapshots, isDeletingVmSnapshots }
+  return { deleteVmSnapshots, canDeleteVmSnapshots, isDeletingVmSnapshots, isDeleteVmSnapshotsRestricted }
 }
