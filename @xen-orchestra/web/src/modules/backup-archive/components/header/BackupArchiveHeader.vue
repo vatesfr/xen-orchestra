@@ -1,6 +1,6 @@
 <template>
   <BackupArchiveHeaderBreadcrumb :backup-archive :archive-name />
-  <UiHeadBar icon="object:backup-archive">
+  <UiHeadBar icon="object:backup-archive-item">
     {{ archiveName }}
   </UiHeadBar>
   <TabList>
@@ -20,7 +20,7 @@
       custom
     >
       <UiTabItem :active="isActive" :href tag="a">
-        {{ t('vdis') }}
+        {{ t('vdi-snapshots') }}
       </UiTabItem>
     </RouterLink>
   </TabList>

@@ -45,7 +45,7 @@ it.each([
   const wrapper = mountHeader(backupArchive)
 
   expect(findHeadBarLabel(wrapper)).toBe(`${name} ${formatDateTime(backupArchive.timestamp)}`)
-  expect(getHeadBarIcon(wrapper).props('name')).toBe('object:backup-archive')
+  expect(getHeadBarIcon(wrapper).props('name')).toBe('object:backup-archive-item')
 })
 
 it('names a VM archive after the current name of its VM', () => {
@@ -83,7 +83,7 @@ it.each([
 it('offers the general information and the VDIs of a VM archive', () => {
   expect(findTabs(mountHeader(createVmBackupArchive()))).toEqual([
     [t('general'), '/admin/backup-archive/vm-backup-archive-123/general'],
-    [t('vdis'), '/admin/backup-archive/vm-backup-archive-123/vdis'],
+    [t('vdi-snapshots'), '/admin/backup-archive/vm-backup-archive-123/vdis'],
   ])
 })
 

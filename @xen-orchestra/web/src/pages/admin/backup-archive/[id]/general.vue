@@ -1,10 +1,10 @@
 <template>
   <div class="scroll-container">
-    <VtsColumns extra-space-around>
+    <VtsColumns :columns="backupArchive.type === 'xo-config-backup' ? 1 : 2" extra-space-around>
       <VtsColumn>
         <BackupArchiveGeneralInfoCard :backup-archive />
       </VtsColumn>
-      <VtsColumn>
+      <VtsColumn v-if="backupArchive.type !== 'xo-config-backup'">
         <BackupArchiveGeneralPropertiesCard v-if="backupArchive.type === 'xo-vm-backup'" :backup-archive />
         <BackupArchiveGeneralPoolCard v-else-if="backupArchive.type === 'xo-pool-metadata-backup'" :backup-archive />
       </VtsColumn>

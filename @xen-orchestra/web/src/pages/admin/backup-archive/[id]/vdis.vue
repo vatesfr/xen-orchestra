@@ -1,35 +1,41 @@
 <template>
-  <div class="vdis">
+  <VtsContentSidePanel>
     <UiCard class="container">
-      <UiTitle>{{ t('vdis') }}</UiTitle>
-      <VtsStateHero format="table" type="no-data" size="small">
-        {{ t('no-data') }}
-      </VtsStateHero>
+      <BackupArchiveVdiSnapshotsTable :disks :is-full-backup />
     </UiCard>
-  </div>
+    <template #panel>
+      <BackupArchiveVdiSnapshotSidePanel :disk="selectedDisk" @close="selectedDisk = undefined" />
+    </template>
+  </VtsContentSidePanel>
 </template>
 
 <script setup lang="ts">
+import BackupArchiveVdiSnapshotsTable from '@/modules/backup-archive/components/vdi-snapshots/BackupArchiveVdiSnapshotsTable.vue'
+import BackupArchiveVdiSnapshotSidePanel from '@/modules/backup-archive/components/vdi-snapshots/panel/BackupArchiveVdiSnapshotSidePanel.vue'
+import type { FrontXoVmBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
 import type { FrontXoBackupArchive } from '@/modules/backup-archive/types/xo-backup-archive.type.ts'
-import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
+import VtsContentSidePanel from '@core/components/layout/VtsContentSidePanel.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
-import UiTitle from '@core/components/ui/title/UiTitle.vue'
-import { useI18n } from 'vue-i18n'
+import { useRouteQuery } from '@core/composables/route-query.composable.ts'
+import { computed } from 'vue'
 
-defineProps<{ backupArchive: FrontXoBackupArchive }>()
+type BackupArchiveDisk = FrontXoVmBackupArchive['disks'][number]
 
-const { t } = useI18n()
+const { backupArchive } = defineProps<{ backupArchive: FrontXoBackupArchive }>()
+
+const disks = computed(() => (backupArchive.type === 'xo-vm-backup' ? backupArchive.disks : []))
+
+const isFullBackup = computed(() => backupArchive.type === 'xo-vm-backup' && backupArchive.mode === 'full')
+
+const selectedDisk = useRouteQuery<BackupArchiveDisk | undefined>('id', {
+  toData: id => disks.value.find(disk => disk.id === id),
+  toQuery: disk => disk?.id ?? '',
+})
 </script>
 
 <style lang="postcss" scoped>
-.vdis {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-
-  .container {
-    height: fit-content;
-    margin: 0.8rem;
-  }
+.container {
+  height: fit-content;
+  margin: 0.8rem;
 }
 </style>

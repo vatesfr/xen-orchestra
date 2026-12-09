@@ -16,6 +16,7 @@ import { t } from '@/test/i18n.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
+import VtsColumn from '@core/components/column/VtsColumn.vue'
 import { formatDateTime } from '@core/utils/time.util.ts'
 import { findLinks } from '@core-test/find-links.ts'
 import { mount } from '@vue/test-utils'
@@ -127,4 +128,23 @@ it('shows the job id of a metadata archive without job name', () => {
   expect(findLabelledValues(mountCard(createConfigBackupArchive({ jobName: undefined })))[t('job')]).toBe(
     'backup-job-456'
   )
+})
+
+it('puts the job and the BR of a XO config archive in a column on the right', () => {
+  const columns = mountCard(createConfigBackupArchive()).findAllComponents(VtsColumn)
+
+  expect(columns.map(column => findRowLabels(column))).toEqual([
+    [t('uuid'), t('date'), t('type')],
+    [t('job'), t('br')],
+  ])
+})
+
+it.each([
+  ['VM', createVmBackupArchive()],
+  ['pool metadata', createPoolBackupArchive()],
+])('keeps the job and the BR of a %s archive in a single column', (_, backupArchive) => {
+  const columns = mountCard(backupArchive).findAllComponents(VtsColumn)
+
+  expect(columns).toHaveLength(1)
+  expect(findRowLabels(columns[0])).toContain(t('job'))
 })

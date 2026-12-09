@@ -8,7 +8,7 @@
         {{ t('archives') }}
       </UiLink>
       <span class="archive-name">
-        <VtsIcon name="object:backup-archive" size="current" />
+        <VtsIcon name="object:backup-archive-item" size="current" />
         {{ archiveName }}
       </span>
     </UiBreadcrumb>
