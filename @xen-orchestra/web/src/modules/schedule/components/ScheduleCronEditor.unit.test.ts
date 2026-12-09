@@ -48,7 +48,7 @@ it('edits the month, the day, the hour and the minute', () => {
 it('shows the resulting expression', () => {
   const wrapper = mountCronEditor('30 2 * * 1')
 
-  expect(wrapper.get<HTMLInputElement>('.expression input').element.value).toBe('30 2 * * 1')
+  expect(wrapper.get('.expression .ui-input').text()).toBe('30 2 * * 1')
 })
 
 it('selects the days of the week when no day of the month is selected', () => {

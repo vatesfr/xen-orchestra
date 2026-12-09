@@ -37,5 +37,14 @@ const { t } = useI18n()
   display: flex;
   flex-direction: column;
   gap: 1.6rem;
+
+  :deep(.ui-subtitle) {
+    margin-block-start: 1.6rem;
+  }
+
+  :deep(.vts-tabular-key-value-list) {
+    grid-template-columns: minmax(min-content, 28rem) 1fr;
+    row-gap: 0.8rem;
+  }
 }
 </style>

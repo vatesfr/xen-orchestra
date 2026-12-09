@@ -41,6 +41,18 @@ const task = new Task({
       const { reason } = event
     }
   },
+
+  // only for a detached task, inherited by its subtasks
+  //
+  // if true, a subtask created after the abort of its parent is aborted, and ended, right away: running it rejects
+  // with the abort reason without calling its function, so the remaining steps of an aborted task are skipped
+  skipSubtasksAfterAbort: false,
+
+  // if true, this subtask does not follow the abort of its parent, so that it still runs after an abort: it follows
+  // its parent's cleanup signal instead (see `Task.cleanupSignal`), until the cleanup is stopped by `abortCleanup()`
+  //
+  // meant for the cleanup steps of an aborted task
+  cleanup: false,
 })
 
 // this field is settable once before being observed
@@ -54,10 +66,21 @@ task.id
 // - failure
 task.status
 
-// Triggers the abort signal associated to the task.
+// Triggers the abort signal associated to the task, and the ones of its subtasks.
 //
-// This simply requests the task to abort, it will be up to the task to handle or not this signal.
+// A running task is only requested to abort: it is up to its function to handle or not this signal.
+//
+// A task that is not running ends right away as failed, with `reason` as result, and running it afterwards rejects
+// with `reason` without calling its function. See `skipSubtasksAfterAbort` for the subtasks created after the abort.
 task.abort(reason)
+
+// Triggers the cleanup signal of the task, and the ones of its subtasks: the cleanup subtasks of the task (see
+// `cleanup: true`) are then aborted, as the other ones are by `task.abort()`.
+//
+// It does not abort the task itself: call `task.abort()` first to stop both the task and its cleanup.
+//
+// Without `reason`, the signals are aborted with an `AbortError`.
+task.abortCleanup(reason)
 
 // if fn rejects, the task will be marked as failed
 const result = await task.runInside(fn)
@@ -81,6 +104,12 @@ Inside a task:
 ```js
 // the abort signal of the current task if any; otherwise, is `undefined`
 Task.abortSignal
+
+// the cleanup signal of the current task if any; otherwise, is `undefined`
+//
+// it is not aborted by `task.abort()` but by `task.abortCleanup()`, it follows the cleanup signal of the parent task,
+// and the cleanup subtasks follow it instead of the abort signal
+Task.cleanupSignal
 
 // sends an info on the current task if any; otherwise, does nothing
 Task.info(message, data)

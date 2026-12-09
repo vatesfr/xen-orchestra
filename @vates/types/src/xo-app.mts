@@ -318,7 +318,7 @@ export type XoApp = EventEmitter & {
   }
 
   tasks: EventEmitter & {
-    abort(id: XoTask['id'], reason?: string): Promise<void>
+    abort(id: XoTask['id'], reason?: string, options?: { skipCleanup?: boolean }): Promise<void>
     clearLogs(): Promise<void>
     create: (params: { name: string; objectId?: string; type?: string }) => VatesTask
     deleteLog(id: XoTask['id']): Promise<void>
@@ -435,6 +435,7 @@ export type XoApp = EventEmitter & {
   ): Promise<boolean>
   deleteAclV2Privilege(privilegeId: XoAclBasePrivilege['id'], options?: { force?: boolean }): Promise<boolean>
   deleteAclV2Role(roleId: XoAclRole['id'], options?: { force?: boolean }): Promise<boolean>
+  deleteAuthenticationTokens(opts: { filter: Record<string, unknown> }): Promise<void>
   deleteGroup(id: XoGroup['id']): Promise<void>
   deleteSchedule(id: XoSchedule['id']): Promise<void>
   deleteUser(id: XoUser['id']): Promise<void>
@@ -504,14 +505,11 @@ export type XoApp = EventEmitter & {
    * `assertBrowserMediaInsertable` reports the predictable failures synchronously, e.g. before
    * starting a task.
    */
-  insertBrowserMedia(params: {
-    id: XoBrowserMediaSession['id']
-    vmId: XoVm['id']
-  }): Promise<{ vdiId: XoVdi['id'] }>
+  insertBrowserMedia(params: { id: XoBrowserMediaSession['id']; vmId: XoVm['id'] }): Promise<{ vdiId: XoVdi['id'] }>
   assertBrowserMediaInsertable(params: { id: XoBrowserMediaSession['id']; vmId: XoVm['id'] }): void
   /** Eject the ISO of a browser media session, release its storage, and disconnect the browser */
   ejectBrowserMedia(id: XoBrowserMediaSession['id']): Promise<void>
-  getAllUsers(opts?: { obfuscatePassword?: boolean }): Promise<XoUser[]>
+  getAllUsers(opts?: { obfuscate?: boolean }): Promise<XoUser[]>
   getAllXenServers(): Promise<XoServer[]>
   getAuthenticationTokensForUser(userId: XoUser['id']): Promise<XoAuthenticationToken[]>
   /** Archive/host a live-mounted disk belongs to, as recorded by `mountBackupArchiveDisk` */
@@ -556,7 +554,7 @@ export type XoApp = EventEmitter & {
     /** object mode stream of keys */
     createKeyStream(opts?: XoStoreRangeOptions): Readable
   }>
-  getUser: (id: XoUser['id'], opts?: { obfuscatePassword?: boolean }) => Promise<XoUser>
+  getUser: (id: XoUser['id'], opts?: { obfuscate?: boolean }) => Promise<XoUser>
   getUserIdentityFields(): string[]
   getEsxiInventory(params: EsxiConnectionParams): Promise<VmwareInventory>
   getXapi(maybeId: XapiXoRecord['id'] | XapiXoRecord): Xapi
@@ -595,6 +593,11 @@ export type XoApp = EventEmitter & {
     xo: Record<XoBackupRepository['id'], XoConfigBackupArchive[]>
     pool: Record<XoBackupRepository['id'], Record<XoPool['id'], XoPoolBackupArchive[]>>
   }>
+  /** restores the XO config or the metadata of a pool, depending on the archive; rejects if the XO config cannot be imported */
+  restoreMetadataBackup(params: {
+    id: XoConfigBackupArchive['id'] | XoPoolBackupArchive['id']
+    poolUuid?: XoPool['uuid']
+  }): Promise<void>
   /** `null` when the listing of a backup repository failed */
   listVmBackupsNg(
     backupRepositoryIds: XoBackupRepository['id'][],
@@ -726,7 +729,7 @@ export type XoApp = EventEmitter & {
       name?: string
       password?: string
       permission?: string
-      preferences?: Record<string, string>
+      preferences?: Record<string, unknown>
       username?: string
     }
   ): Promise<void>
@@ -760,6 +763,8 @@ export type XoApp = EventEmitter & {
       url?: string
     }
   ): Promise<XoBackupRepository>
+  /** Throw if backup jobs are running on the proxy, unless ignored; `force` reboots the proxy VM */
+  upgradeProxyAppliance(id: XoProxy['id'], opts: { force?: boolean; ignoreRunningJobs?: boolean }): Promise<void>
   getAllXapis(): Record<string, Xapi>
   getObjects(opts?: { filter?: Record<string, unknown>; limit?: number }): Record<string, XapiXoRecord>
   getLicenses(params?: { productType?: LicenseProductType }): Promise<License[]>
@@ -770,4 +775,5 @@ export type XoApp = EventEmitter & {
     licenseId: string
     data?: Record<string, string>
   }): Promise<License>
+  verifyUserOtp(userId: XoUser['id'], otp: string): Promise<boolean>
 }

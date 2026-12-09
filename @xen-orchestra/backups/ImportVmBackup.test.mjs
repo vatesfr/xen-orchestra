@@ -304,3 +304,109 @@ describe('ImportVmBackup#_reuseNearestSnapshot()', () => {
     await assert.rejects(() => importer._reuseNearestSnapshot(new Set([SYSTEM.uuid])), /would transfer the disk/)
   })
 })
+
+describe('ImportVmBackup#run() after an abort', () => {
+  // a full restore whose steps `xapi` and `adapter` are controlled by the test: it reads `xva` and imports it with
+  // `VM_import()`, which, as the XAPI one does, reads its input until it ends and fails when the input fails
+  async function makeFullRestore({ onOpen, onSrLookup } = {}) {
+    const { PassThrough } = await import('node:stream')
+    const xva = new PassThrough()
+    // `importing` is resolved once `VM_import()` reads the stream
+    const { promise: importing, resolve: onImport } = Promise.withResolvers()
+    const state = { imported: false, importing }
+    const importer = new ImportVmBackup({
+      adapter: {
+        _handler: { _remote: {} },
+        readFullVmBackup: async () => {
+          await onOpen?.()
+          return xva
+        },
+      },
+      metadata: { ...makeMetadata(), mode: 'full' },
+      srUuid: DEFAULT_SR,
+      xapi: {
+        call: async () => {
+          await onSrLookup?.()
+          return 'OpaqueRef:sr'
+        },
+        VM_import: stream =>
+          new Promise((resolve, reject) => {
+            state.imported = true
+            onImport()
+            stream.on('error', () => reject(new Error('premature close'))).resume()
+          }),
+      },
+    })
+    return { importer, state, xva }
+  }
+
+  // the outcome of `run()`, `'still running'` if it does not settle within a second
+  const outcomeOf = pRun =>
+    Promise.race([
+      pRun.then(
+        () => 'resolved',
+        error => error.name
+      ),
+      new Promise(resolve => setTimeout(resolve, 1e3, 'still running')),
+    ])
+
+  it('stops the import of a full backup and fails with the abort', async () => {
+    const { Task } = await import('@vates/task')
+    const { importer, state } = await makeFullRestore()
+
+    const vmTask = new Task({ skipSubtasksAfterAbort: true, onProgress() {} })
+    const result = await vmTask
+      .run(async () => {
+        const pRun = importer.run()
+        await state.importing
+        vmTask.abort()
+        return outcomeOf(pRun)
+      })
+      .catch(error => error.name)
+
+    assert.equal(result, 'AbortError')
+  })
+
+  it('stops a full restore aborted before its import has started, and destroys its stream', async () => {
+    const { Task } = await import('@vates/task')
+    const vmTask = new Task({ skipSubtasksAfterAbort: true, onProgress() {} })
+    // the abort lands during the lookup of the SR, after the transfer subtask started
+    const { importer, xva } = await makeFullRestore({ onSrLookup: () => vmTask.abort() })
+
+    const result = await vmTask.run(() => outcomeOf(importer.run())).catch(error => error.name)
+
+    assert.equal(result, 'AbortError')
+    assert.equal(xva.destroyed, true)
+  })
+
+  it('destroys the stream of a full backup when the abort lands while it is opened', async () => {
+    const { Task } = await import('@vates/task')
+    const vmTask = new Task({ skipSubtasksAfterAbort: true, onProgress() {} })
+    // the transfer subtask is then created under an aborted task: it fails without running
+    const { importer, state, xva } = await makeFullRestore({ onOpen: () => vmTask.abort() })
+
+    const result = await vmTask.run(() => outcomeOf(importer.run())).catch(error => error.name)
+
+    assert.equal(result, 'AbortError')
+    assert.equal(state.imported, false)
+    assert.equal(xva.destroyed, true, 'the stream (a file handle or an S3 request) is not left open')
+  })
+
+  it('restores a full backup outside a task, as the proxy does', async t => {
+    // `golike-defer` logs the errors of the deferred functions instead of rejecting with them
+    const logError = t.mock.method(console, 'error', () => {})
+    const { importer, xva } = await makeFullRestore()
+    importer._xapi.VM_import = async stream => {
+      stream.resume()
+      throw new Error('stop after the import')
+    }
+    xva.end()
+
+    // the error of the import, not one of the abort handling, which has no signal to listen to
+    await assert.rejects(importer.run(), { message: 'stop after the import' })
+    assert.deepEqual(
+      logError.mock.calls.map(call => String(call.arguments[0])),
+      []
+    )
+  })
+})

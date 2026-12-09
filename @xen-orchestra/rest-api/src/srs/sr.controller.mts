@@ -1,6 +1,7 @@
 import {
   Body,
   Delete,
+  Deprecated,
   Example,
   Extension,
   Get,
@@ -47,6 +48,11 @@ import { messageIds, partialMessages } from '../open-api/oa-examples/message.oa-
 import { taskIds, partialTasks, taskLocation } from '../open-api/oa-examples/task.oa-example.mjs'
 import type { CreateActionReturnType } from '../abstract-classes/base-controller.mjs'
 import { SrService, type CreateSrBody, type ImportVdiFromUrlBody } from './sr.service.mjs'
+import type { VatesTask } from '@vates/types/lib/vates/task'
+import { invalidParameters } from 'xo-common/api-errors.js'
+import { createLogger } from '@xen-orchestra/log'
+
+const log = createLogger('xo:rest-api:sr-controller')
 
 @Route('srs')
 @Security('*')
@@ -187,7 +193,7 @@ export class SrController extends XapiXoController<XoSr> {
    * @example id "c4284e12-37c9-7967-b9e8-83ef229c3e03"
    * @example name_label "VDI_foo_import"
    * @example name_description "VDI imported by the REST API"
-   * @example raw true
+   * @example format "vhd"
    */
   @Example(vdiId)
   @Extension('x-mcp-exposure', 'confirm')
@@ -197,30 +203,60 @@ export class SrController extends XapiXoController<XoSr> {
   @SuccessResponse(createdResp.status, 'VDI imported')
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
   @Response(notFoundResp.status, notFoundResp.description)
+  @Response(invalidParametersResp.status, invalidParametersResp.description)
   async srImportVdi(
     @Request() req: ExRequest & { length?: number },
     @Path() id: string,
     @Query() name_label?: string,
     @Query() name_description?: string,
-    @Query() raw?: boolean
+    @Deprecated() @Query() raw?: boolean,
+    @Query() format?: SUPPORTED_VDI_FORMAT
   ): Promise<{ id: Unbrand<XoVdi>['id'] }> {
-    const xapiSr = this.getXapiObject(id as XoSr['id'])
-    const xapi = xapiSr.$xapi
-
-    if (req.headers['content-length'] !== undefined) {
-      req.length = +req.headers['content-length']
+    const srId = id as XoSr['id']
+    const fileSize = req.headers['content-length'] === undefined ? undefined : +req.headers['content-length']
+    if (raw !== undefined && format !== undefined) {
+      throw invalidParameters('`raw` is deprecated and cannot be used with `format`')
+    }
+    if (raw !== undefined) {
+      log.warn('the query param `raw` is deprecated, use `format` instead')
     }
 
-    const vdiRef = await xapi.SR_importVdi(xapiSr.$ref, req, {
-      format: raw ? SUPPORTED_VDI_FORMAT.raw : SUPPORTED_VDI_FORMAT.vhd,
-      name_label,
-      name_description,
-    })
-    const vdiId = await xapi.getField<XenApiVdi, 'uuid'>('VDI', vdiRef, 'uuid')
+    const fn = async (task: VatesTask) => {
+      const xapiSr = this.getXapiObject(srId)
+      const xapi = xapiSr.$xapi
+      const importFormat = format ?? (raw ? SUPPORTED_VDI_FORMAT.raw : SUPPORTED_VDI_FORMAT.vhd)
+      if (fileSize !== undefined) {
+        req.length = fileSize
+      }
 
-    this.setHeader('Location', `${BASE_URL}/vdis/${vdiId}`)
+      const vdiRef = await xapi.SR_importVdi(xapiSr.$ref, req, {
+        format: importFormat,
+        name_label,
+        name_description,
+        // XAPI still writes the data and detaches the VDI after the upload. Only reach 100 once the import is done
+        onProgress: progress => task.set('progress', Math.min(Math.round(progress * 100), 99)),
+      })
+      task.set('progress', 100)
+      const vdiId = await xapi.getField<XenApiVdi, 'uuid'>('VDI', vdiRef, 'uuid')
 
-    return { id: vdiId }
+      this.setHeader('Location', `${BASE_URL}/vdis/${vdiId}`)
+
+      return { id: vdiId }
+    }
+
+    return this.runTask(fn, {
+      name: 'import VDI from file',
+      objectId: srId,
+      type: 'vdi:import',
+      params: {
+        name_label,
+        name_description,
+        raw,
+        format,
+      },
+      progress: 0,
+      fileSize,
+    }).promise
   }
 
   /**
@@ -484,8 +520,11 @@ export class SrController extends XapiXoController<XoSr> {
     // checked before creating the task, so that invalid parameters are rejected with a 422 even when not `sync`
     const url = this.#srService.validateImportVdiFromUrl(srId, body.url)
 
-    const action = async () => {
-      const vdiId = await this.#srService.importVdiFromUrl(srId, url, body)
+    const action = async (task: VatesTask) => {
+      const vdiId = await this.#srService.importVdiFromUrl(srId, url, body, {
+        onProgress: progress => task.set('progress', Math.min(Math.round(progress * 100), 99)),
+      })
+      task.set('progress', 100)
 
       if (sync) {
         this.setHeader('Location', `${BASE_URL}/vdis/${vdiId}`)
@@ -502,6 +541,8 @@ export class SrController extends XapiXoController<XoSr> {
         // the full URL can contain secrets (e.g. `?token=…`) and tasks are readable with `task: read`,
         // only keep its origin and the name of the downloaded file
         params: { ...body, url: url.origin, fileName: getFileNameFromUrl(url) },
+        progress: 0,
+        type: 'vdi:import',
       },
     })
   }

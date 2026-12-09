@@ -14,9 +14,9 @@
   </UiCheckboxGroup>
 </template>
 
-<script setup lang="ts" generic="TValue extends string">
+<script generic="TValue extends string" lang="ts" setup>
 import type { BackupJobFormOption } from '@/modules/backup-job/types/backup-job-form.type.ts'
-import { formatErrorMessage } from '@/modules/backup-job/utils/backup-job-error-message.util.ts'
+import { formatErrorMessage } from '@/shared/utils/form-error-message.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
 import UiCheckboxGroup from '@core/components/ui/checkbox-group/UiCheckboxGroup.vue'

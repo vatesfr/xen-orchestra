@@ -82,7 +82,7 @@ mockModule(import('@/modules/vm/remote-resources/use-xo-vm-backup-archive-collec
   })) as unknown as typeof useXoVmBackupArchiveCollection,
 }))
 
-async function mountReviewStep({ isMetadata = false } = {}) {
+async function mountReviewStep({ isMetadata = false }: { isMetadata?: boolean } = {}) {
   const wrapper = mount(
     defineComponent({
       emits: ['edit'],

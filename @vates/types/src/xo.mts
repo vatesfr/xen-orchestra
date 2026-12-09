@@ -193,12 +193,21 @@ export type XoVmBackupArchive = {
   id: Branded<'vm-backup-archive'>
   type: 'xo-vm-backup'
   backupRepository: XoBackupRepository['id']
-  disks: { id: string; name: string; uuid: XoVdiSnapshot['uuid'] }[]
+  disks: {
+    id: string
+    name: string
+    uuid: XoVdiSnapshot['uuid']
+    sizeOnDisk?: number
+    isDifferencing?: boolean
+  }[]
   isImmutable?: boolean
   jobId: XoVmBackupJob['id']
   mode: XoVmBackupJob['mode']
   scheduleId: XoSchedule['id']
+  /** Transferred size */
   size: number
+  /** Space used on the backup repository, if known */
+  sizeOnDisk?: number
   timestamp: number
   vm: {
     uuid: XoVm['uuid']
@@ -209,10 +218,10 @@ export type XoVmBackupArchive = {
   differencingVhds?: number
   dynamicVhds?: number
   withMemory: boolean
+  tags: string[]
 }
 
 type XoMetadataBackupArchive = {
-  id: Branded<'metadata-backup-archive'>
   backupRepository: XoBackupRepository['id']
   jobId: XoVmBackupJob['id']
   jobName: XoVmBackupJob['name']
@@ -839,6 +848,7 @@ export type XoTask = {
       | 'server'
       | 'task'
       | 'user'
+      | 'xo-config-backup-archive'
       | 'acl-privilege'
       | 'acl-role'
     params?: Record<string, unknown>
@@ -868,7 +878,13 @@ export type XoUser = {
   name?: string
   permission: 'none' | 'admin'
   pw_hash?: string
-  preferences: Record<string, string>
+  preferences: {
+    defaultHomeFilters?: { [type: string]: string }
+    filters?: { [type: string]: { [name: string]: string } }
+    sshKeys?: { key: string; title: string }[]
+    xsCredentials?: { apikey: string; username: string }
+    otp?: string
+  }
   username?: string
 }
 

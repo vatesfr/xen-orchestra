@@ -38,6 +38,9 @@
     <slot v-if="accent !== 'brand' && (slots.message || message !== undefined)" name="message">
       <UiInfo :accent>{{ message }}</UiInfo>
     </slot>
+    <slot v-if="slots.disabledReason || disabledReason !== undefined" name="disabledReason">
+      <UiInfo accent="locked">{{ disabledReason }}</UiInfo>
+    </slot>
   </div>
 </template>
 
@@ -62,6 +65,7 @@ const { accent, value, description, disabled } = defineProps<{
   info?: string
   message?: string
   disabled?: boolean
+  disabledReason?: string
 }>()
 
 const model = defineModel<CheckboxModel>({ default: undefined })
@@ -72,6 +76,7 @@ const slots = defineSlots<{
   description?(): any
   info?(): any
   message?(): any
+  disabledReason?(): any
 }>()
 
 const headingId = useId()

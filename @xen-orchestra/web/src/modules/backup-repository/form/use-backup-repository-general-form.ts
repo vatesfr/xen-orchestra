@@ -42,6 +42,8 @@ export function useBackupRepositoryGeneralForm(
 ) {
   const { t } = useI18n()
 
+  const { getBackupRepositoryTypeLabel } = useXoBackupRepositoryTypeLabel()
+
   const { proxies } = useXoProxyCollection()
 
   const baseConfig: FormValidationConfig<BackupRepositoryGeneralFormData> = {
@@ -99,7 +101,7 @@ export function useBackupRepositoryGeneralForm(
     ...(isMixed('type') ? [mixedOption] : []),
     ...Object.values(BACKUP_REPOSITORY_TYPE).map(type => ({
       id: type,
-      label: useXoBackupRepositoryTypeLabel(type).value,
+      label: getBackupRepositoryTypeLabel(type),
       value: type,
     })),
   ]
@@ -132,6 +134,34 @@ export function useBackupRepositoryGeneralForm(
     option: { label: 'label', value: 'value', properties: source => ({ hint: source.hint }) },
   })
 
+  const backupFormatDisabledReason = computed(() => {
+    if (isEditing) {
+      return t('backup-format-cannot-be-changed-after-creation')
+    }
+
+    if (formData.type === undefined) {
+      return t('select-type-first')
+    }
+
+    if (isBackupFormatLocked.value) {
+      return t('type-supports-block-based-backups-only')
+    }
+
+    return undefined
+  })
+
+  const encryptedDisabledReason = computed(() => {
+    if (isEditing) {
+      return t('encryption-cannot-be-changed-after-creation')
+    }
+
+    if (!isEncryptionAvailable.value) {
+      return t('encryption-available-for-block-modes-only')
+    }
+
+    return undefined
+  })
+
   const mixedProxyOption = { id: MIXED_OPTION_ID, name: t('mixed-value') }
 
   const proxyOptions = computed(() => [...(isMixed('proxy') ? [mixedProxyOption] : []), ...proxies.value])
@@ -144,22 +174,28 @@ export function useBackupRepositoryGeneralForm(
 
   const bindings = reactive({
     name: useField('name', () => ({ label: t('name'), required: true })),
-    type: useSelect(typeSelectId, () => ({ label: t('type') })),
+    type: useSelect(typeSelectId, () => ({
+      label: t('type'),
+      disabledReason: isEditing ? t('type-cannot-be-changed-after-creation') : undefined,
+    })),
     backupFormat: useSelect(backupFormatSelectId, () => ({
       label: t('backup-format'),
       learnMoreUrl: BACKUP_FORMAT_DOC_URL,
+      disabledReason: backupFormatDisabledReason.value,
     })),
     proxy: useSelect(proxySelectId, () => ({ label: t('proxy') })),
     encrypted: useField('encrypted', () => ({
       label: t('encrypted'),
       warning: t('encryption-key-loss-warning'),
       disabled: isEditing || !isEncryptionAvailable.value,
+      disabledReason: encryptedDisabledReason.value,
     })),
     encryptionKey: useField('encryptionKey', () => ({
       label: t('key'),
       required: true,
       type: encryptionKeyInputType,
       disabled: isEditing,
+      disabledReason: isEditing ? t('encryption-key-cannot-be-changed') : undefined,
       info: t('n-hexadecimal-characters', { n: ENCRYPTION_KEY_LENGTH }),
     })),
   })

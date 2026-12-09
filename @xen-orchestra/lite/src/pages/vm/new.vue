@@ -68,21 +68,15 @@
                 <VtsInputWrapper :label="t('boot-firmware')">
                   <VtsSelect :id="bootFirmwareSelectId" accent="neutral" />
                 </VtsInputWrapper>
-                <div
+                <UiCheckbox
                   v-if="vmState.boot_firmware !== 'uefi'"
-                  v-tooltip="
-                    templateHasBiosStrings
-                      ? {
-                          placement: 'top-start',
-                          content: t('template-has-bios-strings'),
-                        }
-                      : undefined
-                  "
+                  v-model="copyHostBiosStrings"
+                  accent="brand"
+                  :disabled="templateHasBiosStrings"
+                  :disabled-reason="templateHasBiosStrings ? t('template-has-bios-strings') : undefined"
                 >
-                  <UiCheckbox v-model="copyHostBiosStrings" accent="brand" :disabled="templateHasBiosStrings">
-                    {{ t('action:copy-host') }}
-                  </UiCheckbox>
-                </div>
+                  {{ t('action:copy-host') }}
+                </UiCheckbox>
                 <UiCheckboxGroup v-else accent="brand" vertical>
                   <UiCheckbox v-model="vmState.create_vtpm" accent="brand">
                     {{ t('vtpm') }}
@@ -214,12 +208,11 @@ import UiRadioButtonGroup from '@core/components/ui/radio-button-group/UiRadioBu
 import UiTextarea from '@core/components/ui/text-area/UiTextarea.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import UiToaster from '@core/components/ui/toaster/UiToaster.vue'
-import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { useFormSelect } from '@core/packages/form-select'
 import { useUiStore } from '@core/stores/ui.store.ts'
 
 // Vue imports
-import { type DOMAIN_TYPE, OPAQUE_REF, VBD_TYPE } from '@vates/types'
+import { type DOMAIN_TYPE, OPAQUE_REF, VBD_TYPE, type XenApiVtpm } from '@vates/types'
 import { logicNot } from '@vueuse/math'
 import { defer, type Defer } from 'golike-defer'
 import { computed, reactive, ref, toRef, watch } from 'vue'
@@ -615,6 +608,12 @@ const _createVm = defer(async ($defer: Defer) => {
 
     // VTPM
     if (vmState.boot_firmware === 'uefi' && vmState.create_vtpm) {
+      // the VM has inherited a copy of the VTPM of its template and cannot have a second one
+      const inheritedVtpmRefs = await xapi.getField<XenApiVtpm['$ref'][]>('VM', vmRefs[0], 'VTPMs')
+      for (const inheritedVtpmRef of inheritedVtpmRefs) {
+        await xapi.vtpm.delete(inheritedVtpmRef)
+      }
+
       const vtpmRef = await xapi.vtpm.create(vmRefs[0])
       $defer.onFailure(() => xapi.vtpm.delete(vtpmRef))
     }

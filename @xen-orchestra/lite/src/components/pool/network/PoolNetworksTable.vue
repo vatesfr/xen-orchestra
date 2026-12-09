@@ -6,8 +6,8 @@
         <slot name="title-actions" />
       </template>
     </UiTitle>
+    <UiQuerySearchBar v-bind="searchBindings" />
     <div class="container">
-      <UiQuerySearchBar v-bind="searchBindings" />
       <VtsTable :state :pagination-bindings sticky="right">
         <thead>
           <tr>
@@ -40,7 +40,9 @@ import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
+import { useTableSort } from '@core/packages/table'
 import { useNetworkColumns } from '@core/tables/column-sets/network-columns.ts'
+import { getStatusSortValue } from '@core/utils/status-sort-value.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -61,19 +63,21 @@ const { t } = useI18n()
 
 const selectedNetworkId = useRouteQuery('id')
 
-const getNetworkVlan = (network: XenApiNetwork) => {
-  const networkPIFs = pifs.value.filter(pif => network.PIFs?.includes(pif.$ref))
+const getFirstPifVlan = (network: XenApiNetwork) => pifs.value.find(pif => network.PIFs?.includes(pif.$ref))?.VLAN
 
-  if (networkPIFs.length > 0) {
-    return networkPIFs[0].VLAN !== -1 ? networkPIFs[0].VLAN.toString() : t('none')
+const getNetworkVlan = (network: XenApiNetwork) => {
+  const vlan = getFirstPifVlan(network)
+
+  if (vlan === undefined) {
+    return undefined
   }
+
+  return vlan !== -1 ? vlan.toString() : t('none')
 }
 
 const getLockingMode = (lockingMode: string) => (lockingMode === 'disabled' ? t('disabled') : t('unlocked'))
 
 const { items: filteredNetworks, searchBindings } = useSearchFilter(() => networks)
-
-const { pageRecords: paginatedNetworks, paginationBindings } = usePagination('networks', filteredNetworks)
 
 const state = useTableState({
   busy: () => busy,
@@ -84,6 +88,23 @@ const state = useTableState({
       : filteredNetworks.value.length === 0
         ? { type: 'no-result' }
         : false,
+})
+
+const networkSort = useTableSort({
+  sortBy: {
+    network: (network: XenApiNetwork) => network.name_label,
+    description: (network: XenApiNetwork) => network.name_description,
+    status: (network: XenApiNetwork) => getStatusSortValue(getNetworkStatus(network)),
+    vlan: (network: XenApiNetwork) => getFirstPifVlan(network),
+    mtu: (network: XenApiNetwork) => network.MTU,
+    defaultLockingMode: (network: XenApiNetwork) => getLockingMode(network.default_locking_mode),
+  },
+  defaultSort: { columnId: 'network', direction: 'asc' },
+  queryParam: 'networks.sort',
+})
+
+const { pageRecords: paginatedNetworks, paginationBindings } = usePagination('networks', filteredNetworks, {
+  sort: networkSort,
 })
 
 const { HeadCells, BodyCells } = useNetworkColumns({
@@ -103,6 +124,7 @@ const { HeadCells, BodyCells } = useNetworkColumns({
       selectItem: r => r(() => (selectedNetworkId.value = network.uuid)),
     }
   },
+  sort: networkSort,
 })
 </script>
 

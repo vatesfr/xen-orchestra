@@ -33,6 +33,7 @@ import type {
   XoVdi,
   XoVm,
   XoVmSnapshot,
+  XoVmTemplate,
   XoMessage,
   XoNetwork,
   XoVif,
@@ -197,6 +198,7 @@ export class VmController extends XapiXoController<XoVm> {
    *    "notes": "Docker containers: nginx, app-1, app-2"
    * }
    */
+  @Extension('x-mcp-exposure', 'confirm')
   @Patch('{id}')
   @Middlewares([
     json(),
@@ -633,6 +635,51 @@ export class VmController extends XapiXoController<XoVm> {
       statusCode: noContentResp.status,
       taskProperties: {
         name: 'unpause VM',
+        objectId: vmId,
+      },
+    })
+  }
+
+  /**
+   * The VM must be halted. Removable media (e.g. CDs) are ejected before the conversion.
+   *
+   * The template keeps the same ID as the VM and is then available under `/vm-templates/{id}`.
+   *
+   * Required privilege:
+   * - resource: vm, action: convert-to-template
+   *
+   * @example id "f07ab729-c0e8-721c-45ec-f11276377030"
+   */
+  @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/convert_to_template')
+  @Middlewares(acl({ resource: 'vm', action: 'convert-to-template', objectId: 'params.id' }))
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(createdResp.status, 'Template created')
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(incorrectStateResp.status, incorrectStateResp.description)
+  @Response(internalServerErrorResp.status, internalServerErrorResp.description)
+  async convertVmToTemplate(
+    @Path() id: string,
+    @Query() sync?: boolean
+  ): CreateActionReturnType<{ id: Unbrand<XoVmTemplate>['id'] }> {
+    const vmId = id as XoVm['id']
+    const action = async () => {
+      await this.#vmService.convertToTemplate(vmId)
+
+      if (sync) {
+        this.setHeader('Location', `${BASE_URL}/vm-templates/${vmId}`)
+      }
+
+      return { id: vmId }
+    }
+
+    return this.createAction<{ id: Unbrand<XoVmTemplate>['id'] }>(action, {
+      sync,
+      statusCode: createdResp.status,
+      taskProperties: {
+        name: 'convert VM to template',
         objectId: vmId,
       },
     })

@@ -28,7 +28,7 @@ import { getPoolNetworkRoute } from '@/modules/network/utils/xo-network.util.ts'
 import { useVifConnection } from '@/modules/vif/composables/use-vif-connection.composable.ts'
 import { useVifDelete } from '@/modules/vif/composables/use-vif-delete.composable.ts'
 import { type FrontXoVif, useXoVifCollection } from '@/modules/vif/remote-resources/use-xo-vif-collection.ts'
-import { getVifTrafficRoute } from '@/modules/vif/utils/xo-vif.util.ts'
+import { getVifRoute } from '@/modules/vif/utils/xo-vif.util.ts'
 import { type FrontXoVm, useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
@@ -38,13 +38,16 @@ import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
+import { useVifLockingModeLabel } from '@core/composables/vif-locking-mode-label.composable.ts'
 import { icon } from '@core/icons'
 import { useMapper } from '@core/packages/mapper'
+import { useTableSort } from '@core/packages/table'
 import { type ActionItem } from '@core/tables/column-definitions/action-column.ts'
 import { useVifNetworkColumns } from '@core/tables/column-sets/vif-network-columns.ts'
 import { renderBodyCell } from '@core/tables/helpers/render-body-cell.ts'
 import { CONNECTION_ACTION, CONNECTION_STATUS } from '@core/types/connection.ts'
 import { getUniqueIpAddressesForDevice } from '@core/utils/ip-address.utils.ts'
+import { getStatusSortValue } from '@core/utils/status-sort-value.util.ts'
 import { logicNot } from '@vueuse/math'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -58,14 +61,16 @@ defineSlots<{
   'title-actions'(): any
 }>()
 
-const { getNetworkById, useGetNetworkById } = useXoNetworkCollection()
+const { getNetworkById } = useXoNetworkCollection()
 const { getVmById } = useXoVmCollection()
 const { areVifsReady, hasVifFetchError } = useXoVifCollection()
 const { t } = useI18n()
 
 const selectedVifId = useRouteQuery('id')
 
-const getNetworkName = (vif: FrontXoVif) => getNetworkById(vif.$network)?.name_label ?? ''
+const getNetwork = (vif: FrontXoVif) => getNetworkById(vif.$network)
+
+const getNetworkName = (vif: FrontXoVif) => getNetwork(vif)?.name_label ?? ''
 
 const { items: filteredVifs, searchBindings } = useSearchFilter(
   () => rawVifs,
@@ -85,13 +90,30 @@ const getIpAddresses = (vif: FrontXoVif) => {
   return getUniqueIpAddressesForDevice(addresses, vif.device)
 }
 
-const { pageRecords: paginatedVifs, paginationBindings } = usePagination('vifs', filteredVifs)
+const getStatus = (vif: FrontXoVif) => (vif.attached ? CONNECTION_STATUS.CONNECTED : CONNECTION_STATUS.DISCONNECTED)
+
+const { getLockingModeLabel } = useVifLockingModeLabel()
+
+const vifNetworkSort = useTableSort({
+  sortBy: {
+    network: (vif: FrontXoVif) => getNetworkName(vif),
+    device: (vif: FrontXoVif) => vif.device,
+    status: (vif: FrontXoVif) => getStatusSortValue(getStatus(vif)),
+    ipsAddresses: (vif: FrontXoVif) => getIpAddresses(vif)[0],
+    macAddresses: (vif: FrontXoVif) => vif.MAC,
+    mtu: (vif: FrontXoVif) => vif.MTU,
+    lockingMode: (vif: FrontXoVif) => getLockingModeLabel(vif.lockingMode),
+  },
+  queryParam: 'vifs.sort',
+})
+
+const { pageRecords: paginatedVifs, paginationBindings } = usePagination('vifs', filteredVifs, { sort: vifNetworkSort })
 
 const { HeadCells, BodyCells } = useVifNetworkColumns({
   body: (vif: FrontXoVif) => {
     const ipAddresses = computed(() => getIpAddresses(vif))
 
-    const network = useGetNetworkById(() => vif.$network)
+    const network = computed(() => getNetwork(vif))
 
     const poolNetworkRoute = computed(() =>
       network.value ? getPoolNetworkRoute(network.value.$pool, network.value.id) : undefined
@@ -140,7 +162,7 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
       vif: r =>
         r({
           label: t('vif'),
-          to: getVifTrafficRoute(vif.id),
+          to: getVifRoute(vif.id),
           icon: icon('object:vif'),
         }),
       network: r =>
@@ -152,11 +174,11 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
             })
           : renderBodyCell(),
       device: r => r(t('vif-device', { device: vif.device })),
-      status: r => r(vif.attached ? CONNECTION_STATUS.CONNECTED : CONNECTION_STATUS.DISCONNECTED),
+      status: r => r(getStatus(vif)),
       ipsAddresses: r => r(ipAddresses.value),
       macAddresses: r => r(vif.MAC),
       mtu: r => r(vif.MTU),
-      lockingMode: r => r(vif.lockingMode),
+      lockingMode: r => r(getLockingModeLabel(vif.lockingMode)),
       actions: r =>
         r({
           onClick: () => (selectedVifId.value = vif.id),
@@ -175,6 +197,7 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
         }),
     }
   },
+  sort: vifNetworkSort,
 })
 </script>
 

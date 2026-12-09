@@ -1,6 +1,6 @@
 <template>
   <VtsInputWrapper :label :message="error">
-    <UiInput v-model.trim="model" accent="neutral" :required :disabled />
+    <UiInput v-model.trim="model" accent="neutral" :required :readonly />
   </VtsInputWrapper>
 </template>
 
@@ -13,7 +13,7 @@ defineProps<{
   label: string
   error?: InputWrapperMessage
   required?: boolean
-  disabled?: boolean
+  readonly?: boolean
 }>()
 
 const model = defineModel<string>({ required: true })

@@ -75,7 +75,7 @@ const { networkVlan } = useXoNetworkUtils(network)
 
 const vifStatus = computed(() => (vif.attached ? CONNECTION_STATUS.CONNECTED : CONNECTION_STATUS.DISCONNECTED))
 
-const vifDevice = computed(() => `${t('vif')}${vif.device}`)
+const vifDevice = computed(() => t('vif-device', { device: vif.device }))
 
-const rateLimit = computed(() => (vif.rateLimit !== undefined ? `${vif.rateLimit} kB/s` : undefined))
+const rateLimit = computed(() => (vif.rateLimit !== undefined ? `${vif.rateLimit} ${t('bytes:kbs')}` : undefined))
 </script>
