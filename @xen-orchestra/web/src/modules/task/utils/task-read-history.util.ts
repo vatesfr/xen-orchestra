@@ -122,11 +122,15 @@ export function getTaskReadSamples(task: TaskTree, { maxSamples = DEFAULT_MAX_SA
  * least `minWindow`, and at least `1 / maxPoints` of the whole series, so the chart has the same smoothness whatever
  * the duration.
  *
+ * At the start of the series, the window grows from `minStartWindow` to `minWindow`, averaging since the start: the
+ * chart does not wait for a whole window to draw its first points, and starts at the start of the reading.
+ *
  * @param opts.minWindow in milliseconds
+ * @param opts.minStartWindow in milliseconds
  */
 export function getSpeedSeries(
   samples: ReadSample[],
-  { minWindow = 10e3, maxPoints = 30 } = {}
+  { minWindow = 10e3, minStartWindow = 1e3, maxPoints = 30 } = {}
 ): { timestamp: number; value: number }[] {
   const first = samples[0]
   const last = samples.at(-1)
@@ -134,11 +138,10 @@ export function getSpeedSeries(
     return []
   }
 
-  // a series shorter than the window: a single average
-  const window = Math.min(last[0] - first[0], Math.max(minWindow, (last[0] - first[0]) / maxPoints))
+  const window = Math.max(minWindow, (last[0] - first[0]) / maxPoints)
 
   const series: { timestamp: number; value: number }[] = []
-  // latest sample at least `window` before the current one
+  // latest sample at least `window` before the current one, or the first one while the window is growing
   let start = 0
   for (let i = 1; i < samples.length; i++) {
     const [time, value] = samples[i]
@@ -147,7 +150,7 @@ export function getSpeedSeries(
     }
 
     const [startTime, startValue] = samples[start]
-    if (time - startTime >= window) {
+    if (time - startTime >= minStartWindow) {
       series.push({ timestamp: time, value: ((value - startValue) * 1e3) / (time - startTime) })
     }
   }
