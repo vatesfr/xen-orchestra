@@ -1,7 +1,7 @@
 import { useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import { useXoNetworkCollection } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
 import { xoPifArg } from '@/modules/pif/jobs/xo-pif-args.ts'
-import type { FrontXoPif } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
+import { useXoPifCollection, type FrontXoPif } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
@@ -15,6 +15,7 @@ export const useXoPifMoveManagementJob = defineJob('pif.move-management', [xoPif
   const { monitorTask } = useXoTaskUtils()
   const { getHostById } = useXoHostCollection()
   const { getNetworkById } = useXoNetworkCollection()
+  const { pifsByHost } = useXoPifCollection()
 
   return {
     async run(pif: FrontXoPif) {
@@ -56,6 +57,13 @@ export const useXoPifMoveManagementJob = defineJob('pif.move-management', [xoPif
 
       if (pif.mode !== IP_CONFIGURATION_MODE.NONE) {
         throw new JobError(t('job:pif-move-management:already-has-an-ip'))
+      }
+
+      const hostPifs = pifsByHost.value.get(pif.$host)
+      const currentManagementPif = hostPifs?.find(p => p.management)
+
+      if (currentManagementPif?.mode !== IP_CONFIGURATION_MODE.STATIC) {
+        throw new JobError(t('job:pif-move-management:missing-static-mode'))
       }
     },
   }
