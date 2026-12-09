@@ -1112,6 +1112,7 @@ export class PoolController extends XapiXoController<XoPool> {
    * @example body { "host": "c787b75c-3e0d-70fa-d0c3-cbfd382d7e33", "force": "false" }
    */
   @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'confirm')
   @Post('{id}/actions/add_host')
   @Middlewares([
     json(),

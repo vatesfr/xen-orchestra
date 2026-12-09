@@ -4,7 +4,7 @@ import type { FrontXoBackupLog } from '@/modules/backup-log/remote-resources/use
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createBackupLog, createBackupLogVmTask } from '@/test/create-backup-log.ts'
 import { createVm } from '@/test/create-vm.ts'
-import { findTableColumnCells } from '@/test/find-table-cells.ts'
+import { findTableColumn, findTableColumnCells } from '@/test/find-table-cells.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
@@ -39,9 +39,9 @@ function mockBackupJob(backupJob: { name: string; type: string } | undefined) {
   getBackupJobById.mockReturnValue(backupJob)
 }
 
-function mountTable(backupLog: FrontXoBackupLog) {
+function mountTable(backupLog: FrontXoBackupLog | FrontXoBackupLog[]) {
   return mount(BackupLogsTable, {
-    props: { backupLogs: [backupLog], busy: false, error: false },
+    props: { backupLogs: Array.isArray(backupLog) ? backupLog : [backupLog], busy: false, error: false },
     global: createGlobalTestConfig(),
   })
 }
@@ -88,5 +88,33 @@ describe('VM', () => {
     const vmCell = findVmCell(mountTable(createBackupLog({ tasks: [] })))
 
     expect(vmCell.text()).toBe('')
+  })
+})
+
+describe('sort', () => {
+  it('lists the newest backup logs first', () => {
+    vmCollectionMock.vms.value = ['Old', 'Recent', 'Newest'].map((name, index) =>
+      createVm({ id: `vm-${index}` as FrontXoVm['id'], name_label: `${name} VM` })
+    )
+
+    const wrapper = mountTable([
+      createBackupLog({
+        id: 'log-old' as FrontXoBackupLog['id'],
+        start: 1_000,
+        tasks: [createBackupLogVmTask('vm-0')],
+      }),
+      createBackupLog({
+        id: 'log-newest' as FrontXoBackupLog['id'],
+        start: 3_000,
+        tasks: [createBackupLogVmTask('vm-2')],
+      }),
+      createBackupLog({
+        id: 'log-recent' as FrontXoBackupLog['id'],
+        start: 2_000,
+        tasks: [createBackupLogVmTask('vm-1')],
+      }),
+    ])
+
+    expect(findTableColumn(wrapper, t('vm'))).toEqual(['Newest VM', 'Recent VM', 'Old VM'])
   })
 })

@@ -16,6 +16,8 @@ What you are about to build: a single `xen-orchestra` checkout containing the se
 
 This procedure is validated against a fresh **Debian 12 x64** install and works nearly identically on any dpkg-based system. RPM-based systems are close too, since most dependencies come from npm rather than the OS.
 
+In order to build xen-orchestra from sources, you will need at least 4GB of RAM.
+
 ## Requirements
 
 ### Node.js

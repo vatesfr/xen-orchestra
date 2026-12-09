@@ -3,6 +3,7 @@ import ignoreErrors from 'promise-toolbox/ignoreErrors'
 import { asyncMap } from '@xen-orchestra/async-map'
 import { compareVersions } from 'compare-versions'
 import { defer } from 'golike-defer'
+import { limitConcurrency } from 'limit-concurrency-decorator'
 import { Task } from '@vates/task'
 
 import { abortableMap } from './_abortableMap.mjs'
@@ -29,6 +30,7 @@ export async function updateMemoryFields(xapi, targetVm, vmRecord) {
 export async function exportIncrementalVm(vm, baseVdis = {}, { signal, nbdConcurrency = 1, preferNbd } = {}) {
   // refs of VM's VDIs → base's VDIs.
 
+  // the disks are not opened here but just before their transfer
   const disks = {}
   const vdis = {}
   const vbds = {}
@@ -72,7 +74,6 @@ export async function exportIncrementalVm(vm, baseVdis = {}, { signal, nbdConcur
       preferNbd,
       signal,
     })
-    await disks[vdiRef].init()
   })
 
   const suspendVdi = vm.$suspend_VDI
@@ -89,7 +90,6 @@ export async function exportIncrementalVm(vm, baseVdis = {}, { signal, nbdConcur
       preferNbd,
       signal,
     })
-    await disks[vdiRef].init()
   }
 
   const vifs = {}
@@ -134,7 +134,16 @@ export const importIncrementalVm = defer(async function importIncrementalVm(
   $defer,
   incrementalVm,
   sr,
-  { signal, newMacAddresses = false, targetRef = undefined, vmNamePrefix = '[Importing…] ' } = {}
+  {
+    signal,
+    // 0 means no limit
+    diskConcurrency = 0,
+    // the disks of an export from XAPI are opened just before their transfer
+    initDisks = false,
+    newMacAddresses = false,
+    targetRef = undefined,
+    vmNamePrefix = '[Importing…] ',
+  } = {}
 ) {
   const { version } = incrementalVm
   if (compareVersions(version, '1.0.0') < 0) {
@@ -333,30 +342,45 @@ export const importIncrementalVm = defer(async function importIncrementalVm(
   })
 
   const { disks } = incrementalVm
+  const importDiskContent = limitConcurrency(diskConcurrency)(async (signal, id) => {
+    // another disk may have failed while this one was waiting for its turn
+    if (signal.aborted) {
+      // release the forks
+      await Promise.all(ensureArray(disks[id]).map(disk => disk?.close()))
+      signal.throwIfAborted()
+    }
+
+    const vdi = newVdis[id]
+    for (const disk of ensureArray(disks[id])) {
+      if (disk === null) {
+        // we restore a backup and reuse completely a local snapshot
+        continue
+      }
+      await xapi.setField('VDI', vdi.$ref, 'name_label', `[Importing] ${vdiRecords[id].name_label}`)
+
+      if (initDisks) {
+        await disk.init()
+      }
+
+      let stream, format
+      if (vdi.virtual_size > VHD_MAX_SIZE) {
+        stream = await toQcow2Stream(disk)
+        format = 'qcow2'
+      } else {
+        stream = await toVhdStream(disk)
+        format = 'vhd'
+      }
+
+      await vdi.$importContent(stream, { signal, format })
+
+      await xapi.setField('VDI', vdi.$ref, 'name_label', vdiRecords[id].name_label)
+    }
+  })
   await Promise.all([
     // Import VDI contents.
-    abortableMap(signal, Object.entries(newVdis), async (signal, [id, vdi]) => {
-      for (const disk of ensureArray(disks[id])) {
-        if (disk === null) {
-          // we restore a backup and reuse completely a local snapshot
-          continue
-        }
-        await xapi.setField('VDI', vdi.$ref, 'name_label', `[Importing] ${vdiRecords[id].name_label}`)
-
-        let stream, format
-        if (vdi.virtual_size > VHD_MAX_SIZE) {
-          stream = await toQcow2Stream(disk)
-          format = 'qcow2'
-        } else {
-          stream = await toVhdStream(disk)
-          format = 'vhd'
-        }
-
-        await vdi.$importContent(stream, { signal, format })
-
-        await xapi.setField('VDI', vdi.$ref, 'name_label', vdiRecords[id].name_label)
-      }
-    }),
+    //
+    // in the same order as the other writers sharing the same disks: they all wait for each other at each block
+    abortableMap(signal, Object.keys(vdiRecords), importDiskContent),
 
     // Create VIFs.
     asyncMap(Object.values(incrementalVm.vifs), vif => {
