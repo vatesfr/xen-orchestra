@@ -53,7 +53,7 @@
         <template #key>{{ t('size') }}</template>
         <template #value>{{ formattedSize }}</template>
       </VtsCardRowKeyValue>
-      <VtsCardRowKeyValue v-if="formattedSpeed !== undefined">
+      <VtsCardRowKeyValue v-if="!hideReadingSpeed && formattedSpeed !== undefined">
         <template #key>{{ task.status === 'pending' ? t('reading-speed') : t('average-reading-speed') }}</template>
         <template #value>{{ formattedSpeed }}</template>
       </VtsCardRowKeyValue>
@@ -96,8 +96,10 @@ import { formatDateTime } from '@core/utils/time.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { task } = defineProps<{
+const { task, hideReadingSpeed = false } = defineProps<{
   task: FrontXoTask
+  /** when the reading speed is shown elsewhere, as a chart */
+  hideReadingSpeed?: boolean
 }>()
 
 const { t } = useI18n()

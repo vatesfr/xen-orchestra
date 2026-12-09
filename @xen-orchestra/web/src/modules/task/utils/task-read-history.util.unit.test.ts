@@ -226,19 +226,38 @@ describe('getSpeedSeries', () => {
 
     const speeds = getSpeedSeries(samples).map(({ value }) => value)
 
-    // no 10 GB/s spike: the burst is averaged over at least 10 s
-    expect(Math.max(...speeds)).toBeLessThan(25e6)
+    // no 10 GB/s spike: the sample right after the start is skipped, the burst is averaged since the start
+    expect(Math.max(...speeds)).toBeLessThan(50e6)
     expect(speeds.at(-1)).toBe(10e6)
   })
 
-  it('averages the whole series when it is shorter than the window', () => {
+  it('averages since the start while the window is growing', () => {
     expect(
       getSpeedSeries([
         [0, 0],
         [1_000, 500],
         [2_000, 2_000],
       ])
-    ).toEqual([{ timestamp: 2_000, value: 1_000 }])
+    ).toEqual([
+      { timestamp: 1_000, value: 500 },
+      { timestamp: 2_000, value: 1_000 },
+    ])
+  })
+
+  it('draws a point for each sample from the first one', () => {
+    // a source sampled every 5 s: a point at 5 s, a line at 10 s, then the sliding window
+    const samples: ReadSample[] = [
+      [0, 0],
+      [5_000, 100e6],
+      [10_000, 150e6],
+      [15_000, 300e6],
+    ]
+
+    expect(getSpeedSeries(samples)).toEqual([
+      { timestamp: 5_000, value: 20e6 },
+      { timestamp: 10_000, value: 15e6 },
+      { timestamp: 15_000, value: 20e6 },
+    ])
   })
 
   it('ignores a series without duration', () => {

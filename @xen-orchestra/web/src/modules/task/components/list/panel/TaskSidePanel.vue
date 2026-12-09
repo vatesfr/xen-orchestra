@@ -1,8 +1,8 @@
 <template>
   <VtsSidePanel :has-selection="!!task" @close="emit('close')">
     <template v-if="task">
-      <TaskQuickInfosCard :task />
-      <TaskReadSpeedCard v-if="readSamples.length > 1" :task :samples="readSamples" />
+      <TaskQuickInfosCard :task :hide-reading-speed="hasReadSpeedChart" />
+      <TaskReadSpeedCard v-if="hasReadSpeedChart" :task :samples="readSamples" />
       <TaskInfosCard v-if="task.infos" :task />
       <TaskWarningsCard v-if="task.warnings" :task />
       <TaskErrorsCard v-if="isError" :task />
@@ -39,6 +39,8 @@ const { properties } = useXoTaskPropertiesUtils(() => task)
 
 // bytes read from the sources of this task and its subtasks
 const readSamples = computed(() => (task === undefined ? [] : getTaskReadSamples(task)))
+// the chart replaces the reading speed of the quick infos
+const hasReadSpeedChart = computed(() => readSamples.value.length > 1)
 
 const { trackOpenedTask } = useXoTasksUnread()
 
