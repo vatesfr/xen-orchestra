@@ -5,7 +5,7 @@ import {
 } from '@/modules/network/form/use-network-form-base.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { createPool, UNKNOWN_POOL_ID } from '@/test/create-pool.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
+import { dangerMessage, warningMessage } from '@/test/form-messages.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { flushPromises } from '@vue/test-utils'
@@ -48,6 +48,13 @@ function mountNetworkFormBase(
   })
 }
 
+type NetworkFormBase = ReturnType<typeof mountNetworkFormBase>
+
+async function blurMtu(form: NetworkFormBase) {
+  form.mtuInputBindings.onBlur()
+  await flushPromises()
+}
+
 describe('validate', () => {
   it('reports a missing name', async () => {
     const result = mountNetworkFormBase(POOL.id, { name: '' })
@@ -86,20 +93,17 @@ describe('mtuInputBindings', () => {
   it('warns when the MTU is out of range', async () => {
     const result = mountNetworkFormBase(POOL.id, { mtu: 100 }, { withMtuWarning: true })
 
-    result.mtuInputBindings.onBlur()
-    await flushPromises()
+    await blurMtu(result)
 
-    expect(result.mtuInputBindings.warning).toEqual({
-      content: result.t('network-create:warning:mtu-out-of-range', MTU_RANGE),
-      accent: 'warning',
-    })
+    expect(result.mtuInputBindings.warning).toEqual(
+      warningMessage(result.t('network-create:warning:mtu-out-of-range', MTU_RANGE))
+    )
   })
 
   it('does not warn about an out-of-range MTU by itself', async () => {
     const result = mountNetworkFormBase(POOL.id, { mtu: 100 })
 
-    result.mtuInputBindings.onBlur()
-    await flushPromises()
+    await blurMtu(result)
 
     expect(result.mtuInputBindings.warning).toBeUndefined()
   })
@@ -107,8 +111,7 @@ describe('mtuInputBindings', () => {
   it('does not warn for an MTU within range', async () => {
     const result = mountNetworkFormBase(POOL.id, { mtu: MTU_RANGE.max }, { withMtuWarning: true })
 
-    result.mtuInputBindings.onBlur()
-    await flushPromises()
+    await blurMtu(result)
 
     expect(result.mtuInputBindings.warning).toBeUndefined()
   })
@@ -116,8 +119,7 @@ describe('mtuInputBindings', () => {
   it('does not warn when the MTU is left empty', async () => {
     const result = mountNetworkFormBase(POOL.id, { mtu: undefined }, { withMtuWarning: true })
 
-    result.mtuInputBindings.onBlur()
-    await flushPromises()
+    await blurMtu(result)
 
     expect(result.mtuInputBindings.warning).toBeUndefined()
   })
@@ -125,8 +127,7 @@ describe('mtuInputBindings', () => {
   it('reports a non-integer MTU on blur', async () => {
     const result = mountNetworkFormBase(POOL.id, { mtu: 1500.5 })
 
-    result.mtuInputBindings.onBlur()
-    await flushPromises()
+    await blurMtu(result)
 
     expect(result.mtuInputBindings.error).toEqual(dangerMessage(result.t('form:error:integer')))
   })
@@ -134,8 +135,7 @@ describe('mtuInputBindings', () => {
   it('does not report an integer MTU on blur', async () => {
     const result = mountNetworkFormBase(POOL.id, { mtu: 1500 })
 
-    result.mtuInputBindings.onBlur()
-    await flushPromises()
+    await blurMtu(result)
 
     expect(result.mtuInputBindings.error).toBeUndefined()
   })
@@ -151,8 +151,7 @@ describe('hasWarningsOnly', () => {
   it('is true when a warning is displayed without any error', async () => {
     const result = mountNetworkFormBase(POOL.id, { name: 'Network', mtu: 100 }, { withMtuWarning: true })
 
-    result.mtuInputBindings.onBlur()
-    await flushPromises()
+    await blurMtu(result)
 
     expect(result.hasWarningsOnly).toBe(true)
   })

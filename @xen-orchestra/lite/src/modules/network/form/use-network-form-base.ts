@@ -38,12 +38,10 @@ export function useNetworkFormBase<T extends BaseNetworkFormData>(formData: T, e
     },
   }
 
-  const { useField, useSelect, validate, hasErrors, hasWarnings } = useValidatedForm(
+  const { useField, useSelect, validate, hasWarningsOnly } = useValidatedForm(
     formData,
     mergeValidationConfigs(baseConfig, extraConfig)
   )
-
-  const hasWarningsOnly = computed(() => hasWarnings.value && !hasErrors.value)
 
   const { pool } = usePoolStore().subscribe()
   const poolInputBindings = computed(() => ({

@@ -13,7 +13,7 @@
     </div>
     <NetworkFormSelect v-bind="bondModeSelectBindings" class="bond-mode" />
     <NewNetworkNbdRadio class="nbd" v-bind="nbdRadioBindings" />
-    <NewNetworkButtonsSection :cancel-to :submit-label :submit-accent />
+    <NewNetworkButtonsSection :cancel-to :has-warnings-only />
   </VtsForm>
 </template>
 
@@ -27,7 +27,6 @@ import { useNewBondedNetworkForm } from '@/modules/network/form/new-bonded/use-n
 import type { NewBondedNetworkPayload } from '@/modules/network/jobs/bonded-network-create.job.ts'
 import VtsForm from '@core/components/form/VtsForm.vue'
 import VtsNumberInput from '@core/components/number-input/VtsNumberInput.vue'
-import { useCreateAnywayButton } from '@core/composables/create-anyway-button.composable.ts'
 import type { RouteLocationRaw } from 'vue-router'
 
 defineProps<{
@@ -49,8 +48,6 @@ const {
   hasWarningsOnly,
   validateAndBuildPayload,
 } = useNewBondedNetworkForm()
-
-const { accent: submitAccent, label: submitLabel } = useCreateAnywayButton(hasWarningsOnly)
 
 async function onSubmit() {
   const payload = await validateAndBuildPayload()

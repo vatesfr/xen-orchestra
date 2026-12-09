@@ -1,6 +1,6 @@
 import NewInternalNetworkDrawer from '@/modules/network/components/drawer/NewInternalNetworkDrawer.vue'
 import { createPool } from '@/test/create-pool.ts'
-import { cancelDrawer, getDrawerConfirmButton, setDrawerFieldAndBlur, submitDrawer } from '@/test/drawer.ts'
+import { cancelDrawer, getDrawerConfirmButton, setDrawerField, submitDrawer } from '@/test/drawer.ts'
 import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
@@ -52,7 +52,7 @@ describe('confirm button', () => {
     const wrapper = await mountDrawer()
     await getInputWrapper(wrapper, t('name')).get('input').setValue('Internal network')
 
-    await setDrawerFieldAndBlur(wrapper, t('mtu'), '100')
+    await setDrawerField(wrapper, t('mtu'), '100')
 
     expect(getInputWrapper(wrapper, t('mtu')).text()).not.toContain(
       t('network-create:warning:mtu-out-of-range', { min: 1280, max: 9000 })

@@ -73,6 +73,8 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
 
   const hasWarnings = computed(() => Object.values(rawWarnings.value).some(warning => warning !== undefined))
 
+  const hasWarningsOnly = computed(() => hasWarnings.value && !hasErrors.value)
+
   const selectRegistry = new Map<FormSelectId, keyof TData>()
 
   const initialData = cloneDeep(toRaw(data))
@@ -214,7 +216,6 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
     handleBlur,
     isChanged,
     isEdited,
-    hasErrors,
-    hasWarnings,
+    hasWarningsOnly,
   }
 }

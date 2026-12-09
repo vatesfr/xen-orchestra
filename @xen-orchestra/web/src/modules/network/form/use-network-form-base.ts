@@ -10,7 +10,7 @@ import {
   withMessage,
 } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
-import { computed, type MaybeRefOrGetter, toRef } from 'vue'
+import { type MaybeRefOrGetter, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const MTU_RANGE = { min: 1280, max: 9000 }
@@ -53,12 +53,10 @@ export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string
     },
   }
 
-  const { useField, useSelect, validate, hasErrors, hasWarnings } = useValidatedForm(
+  const { useField, useSelect, validate, hasWarningsOnly } = useValidatedForm(
     formData,
     mergeValidationConfigs(baseConfig, extraConfig)
   )
-
-  const hasWarningsOnly = computed(() => hasWarnings.value && !hasErrors.value)
 
   const { pools, useGetPoolById } = useXoPoolCollection()
 

@@ -1,6 +1,6 @@
 import { useNewNetworkForm } from '@/modules/network/form/new/use-new-network-form.ts'
 import { createPool } from '@/test/create-pool.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
+import { dangerMessage, warningMessage } from '@/test/form-messages.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { flushPromises } from '@vue/test-utils'
@@ -57,10 +57,9 @@ describe('vlanInputBindings', () => {
 
     await blurVlan(result, VLAN_RANGE.max + 1)
 
-    expect(result.vlanInputBindings.warning).toEqual({
-      content: result.t('network-create:warning:vlan-out-of-range', VLAN_RANGE),
-      accent: 'warning',
-    })
+    expect(result.vlanInputBindings.warning).toEqual(
+      warningMessage(result.t('network-create:warning:vlan-out-of-range', VLAN_RANGE))
+    )
   })
 
   it('does not warn for a VLAN within range', async () => {
