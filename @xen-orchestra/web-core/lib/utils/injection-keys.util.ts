@@ -8,12 +8,14 @@ import type { InfoSize } from '@core/components/ui/info/UiInfo.vue'
 import type { ModalAccent } from '@core/components/ui/modal/UiModal.vue'
 import type { TreeItemLabelSize } from '@core/components/ui/tree-item-label/UiTreeItemLabel.vue'
 import type { MenuLevel } from '@core/composables/menu-level.composable.ts'
-import type { ValueFormatter } from '@core/types/chart.ts'
+import type { ChartColors, ValueFormatter } from '@core/types/chart.ts'
 import type { ComputedRef, InjectionKey, Ref } from 'vue'
 
 export const IK_CHART_VALUE_FORMATTER = Symbol('IK_CHART_VALUE_FORMATTER') as InjectionKey<ComputedRef<ValueFormatter>>
 
 export const IK_CHART_SERIES_COLORS = Symbol('IK_CHART_SERIES_COLORS') as InjectionKey<ComputedRef<string[]>>
+
+export const IK_CHART_COLORS = Symbol('IK_CHART_COLORS') as InjectionKey<Ref<ChartColors>>
 
 export const IK_TREE_ITEM_HAS_CHILDREN = Symbol('IK_TREE_ITEM_HAS_CHILDREN') as InjectionKey<Ref<boolean>>
 
