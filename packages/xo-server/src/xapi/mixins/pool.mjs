@@ -31,6 +31,13 @@ const PINNED_VM_START_CONCURRENCY = 2
 const EVACUATION_PRECONDITION_RETRY_DELAY = 10e3
 const EVACUATION_PRECONDITION_TRIES = 60
 
+// XAPI gives the reasons a host cannot be evacuated as a single parameter:
+// one `code,param,...` per VM, joined by `|`
+const isOnlyBlockedByRunningOperations = error =>
+  error.code === 'CANNOT_EVACUATE_HOST' &&
+  typeof error.params?.[0] === 'string' &&
+  error.params[0].split('|').every(reason => reason.split(',')[0] === 'OTHER_OPERATION_IN_PROGRESS')
+
 const setProgress = (task, progress) => task.set('progress', Math.round(progress))
 
 const methods = {
@@ -321,12 +328,23 @@ const methods = {
             // a VM operation still running on the host, e.g. a migration left by
             // an interrupted attempt, only delays the evacuation: wait for it
             await Task.run({ properties: { name: `Check evacuation precondition`, hostId, hostName } }, async () => {
-              await pRetry(() => host.$call('assert_can_evacuate'), {
-                delay: EVACUATION_PRECONDITION_RETRY_DELAY,
-                tries: EVACUATION_PRECONDITION_TRIES,
-                when: error =>
-                  error.code === 'CANNOT_EVACUATE_HOST' && error.params?.[0] === 'OTHER_OPERATION_IN_PROGRESS',
-              })
+              try {
+                await pRetry(() => host.$call('assert_can_evacuate'), {
+                  delay: EVACUATION_PRECONDITION_RETRY_DELAY,
+                  tries: EVACUATION_PRECONDITION_TRIES,
+                  when: isOnlyBlockedByRunningOperations,
+                })
+              } catch (error) {
+                if (isOnlyBlockedByRunningOperations(error)) {
+                  throw new Error(
+                    `the operations running on the VMs of host ${hostId} did not finish within ${
+                      (EVACUATION_PRECONDITION_RETRY_DELAY * EVACUATION_PRECONDITION_TRIES) / 60e3
+                    } minutes, the host cannot be evacuated`,
+                    { cause: error }
+                  )
+                }
+                throw error
+              }
             })
 
             await Task.run({ properties: { name: `Evacuate`, hostId, hostName } }, async () => {
