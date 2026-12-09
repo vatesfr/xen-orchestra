@@ -169,7 +169,7 @@ describe('File source', () => {
     expect(getInputWrapper(wrapper, t('file')).text()).toContain(t('import-may-take-a-while'))
   })
 
-  it('asks for a RAW, VHD or QCOW2 file', async () => {
+  it('asks for a file of an importable type', async () => {
     const wrapper = await mountDrawer()
 
     await chooseSources(wrapper, [t('file')])

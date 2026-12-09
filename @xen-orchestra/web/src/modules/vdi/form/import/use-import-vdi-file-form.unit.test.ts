@@ -1,5 +1,4 @@
 import { useImportVdiFileForm } from '@/modules/vdi/form/import/use-import-vdi-file-form.ts'
-import { IMPORT_VDI_ACCEPTED_FILE_TYPES } from '@/modules/vdi/utils/import-vdi-file.util.ts'
 import { createQcow2File } from '@/test/create-qcow2-file.ts'
 import { createVhdFile, VHD_DISK_TYPE } from '@/test/create-vhd-file.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
@@ -42,7 +41,7 @@ describe('fileBindings', () => {
     form.fileBindings.onReject()
 
     expect(form.fileBindings.error).toEqual(
-      toDangerMessage(form.t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPES.join(', ') }))
+      toDangerMessage(form.t('only-file-types-accepted', { types: '.raw, .vhd, .qcow2' }))
     )
   })
 
