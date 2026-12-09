@@ -56,7 +56,7 @@ async function getHostAttachingVdi(xapi, vdiRef) {
     const vbd = await xapi.getRecord('VBD', vbdRef)
     if (vbd.currently_attached) {
       const hostRef = await xapi.getField('VM', vbd.VM, 'resident_on')
-      if (hostRef !== 'OpaqueRef:NULL') {
+      if (hostRef !== 'OpaqueRef:NULL' && hostRef !== xapi.pool.master) {
         return xapi.getRecord('host', hostRef)
       }
     }
