@@ -17,6 +17,7 @@ const newPrivateNetwork = createJobStub(useNewPrivateNetwork, result => ({
   canCreatePrivateNetwork: result.canRun,
   isCreatingPrivateNetwork: result.isRunning,
   isSdnControllerMissing,
+  isCreatePrivateNetworkRestricted: result.isRestricted,
 }))
 
 beforeEach(() => {
@@ -46,4 +47,10 @@ it('explains that the SDN controller plugin is required when it is missing', asy
 // The tooltip directive shows nothing for a falsy content
 it('shows no tooltip when the SDN controller plugin is there', async () => {
   expect(await findTooltipContent(getNewButton(mountButton()).element)).toBeFalsy()
+})
+
+it('is restricted for a user not allowed to create a private network', () => {
+  newPrivateNetwork.setState({ isRestricted: true })
+
+  expect(getNewButton(mountButton()).props('restricted')).toBe(true)
 })

@@ -2,9 +2,11 @@ import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-co
 import { type PoolAddHostPayload, useXoPoolAddHostJob } from '@/modules/pool/jobs/xo-pool-add-host.job.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
-import { createPool } from '@/test/create-pool.ts'
+import { createPool, OTHER_POOL_ID } from '@/test/create-pool.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { t } from '@/test/i18n.ts'
 import { expectJobRunning } from '@/test/job-running.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockXoTaskUtils, taskUtilsMock } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -78,5 +80,47 @@ describe('validate', () => {
     const job = mountAddHostJob(POOL, PAYLOAD)
 
     expectJobRunning(job, t('job:pool-add-host:in-progress'))
+  })
+})
+
+describe('isRestricted', () => {
+  it('is set before the drawer is confirmed for a user without the privilege to add a host to the pool', () => {
+    currentUserMock.setAdmin(false)
+
+    const job = mountAddHostJob(POOL, undefined)
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is not set for a user with the privilege to add a host to the pool', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [createPrivilege({ resource: 'pool', action: 'add-host' })]
+
+    const job = mountAddHostJob(POOL, PAYLOAD)
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(true)
+  })
+
+  it('is set for a user allowed to add a host to another pool only', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [
+      createPrivilege({ resource: 'pool', action: 'add-host', selector: `id:${OTHER_POOL_ID}` }),
+    ]
+
+    const job = mountAddHostJob(POOL, PAYLOAD)
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is not set without pool', () => {
+    currentUserMock.setAdmin(false)
+
+    const job = mountAddHostJob(undefined, PAYLOAD)
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(false)
   })
 })

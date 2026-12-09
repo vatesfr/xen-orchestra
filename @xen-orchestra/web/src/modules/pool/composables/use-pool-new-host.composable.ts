@@ -42,6 +42,7 @@ export function usePoolNewHost(rawPoolId: MaybeRefOrGetter<FrontXoPool['id']>) {
     isRunning: isAddingNewHost,
     canRun: canAddNewHost,
     errorMessage: addNewHostErrorMessage,
+    isRestricted: isAddNewHostRestricted,
   } = useXoPoolAddHostJob(pool, addHostPayload)
 
   async function createHostServer(): Promise<XoServer['id']> {
@@ -75,10 +76,14 @@ export function usePoolNewHost(rawPoolId: MaybeRefOrGetter<FrontXoPool['id']>) {
   async function forgetHostServer(id: XoServer['id']) {
     serverId.value = id
 
-    const [result] = await forgetServer()
+    try {
+      const [result] = await forgetServer()
 
-    if (result.status === 'rejected') {
-      console.error(`Failed to forget server ${id}`, result.reason)
+      if (result.status === 'rejected') {
+        throw result.reason
+      }
+    } catch (error) {
+      console.error(`Failed to forget server ${id}`, error)
     }
   }
 
@@ -130,5 +135,5 @@ export function usePoolNewHost(rawPoolId: MaybeRefOrGetter<FrontXoPool['id']>) {
     return open({ props })
   }
 
-  return { addNewHost, isAddingNewHost, canAddNewHost, addNewHostErrorMessage }
+  return { addNewHost, isAddingNewHost, canAddNewHost, addNewHostErrorMessage, isAddNewHostRestricted }
 }

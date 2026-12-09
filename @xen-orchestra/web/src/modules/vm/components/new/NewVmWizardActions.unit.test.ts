@@ -39,6 +39,22 @@ it('lets the user continue to the review whatever the creation state', () => {
   expect(getUiButton(wrapper, t('action:continue-to-review')).props()).toMatchObject({ disabled: false, busy: false })
 })
 
+it('restricts the creation when the user is not allowed to create the VM', async () => {
+  const wrapper = mountActions('review', false)
+
+  await wrapper.setProps({ restricted: true })
+
+  expect(getUiButton(wrapper, t('action:create-n-vms', 1)).props('restricted')).toBe(true)
+})
+
+it('lets the user continue to the review when the creation is restricted', async () => {
+  const wrapper = mountActions('configuration', false)
+
+  await wrapper.setProps({ restricted: true })
+
+  expect(getUiButton(wrapper, t('action:continue-to-review')).props('restricted')).toBe(false)
+})
+
 it('shows the creation as busy while a VM is already being created', () => {
   expect(getUiButton(mountActions('review', false, true), t('action:create-n-vms', 1)).props('busy')).toBe(true)
 })

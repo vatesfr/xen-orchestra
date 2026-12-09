@@ -4,10 +4,12 @@ import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createHost } from '@/test/create-host.ts'
 import { createNetwork } from '@/test/create-network.ts'
 import { createPif } from '@/test/create-pif.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { t } from '@/test/i18n.ts'
 import { itCannotRun, itCanRun, itRejectsWithRequestError } from '@/test/job-cases.ts'
 import { expectJobRunning } from '@/test/job-running.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { answerPostsWithTask, mockXoTaskUtils, taskUtilsMock } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -138,6 +140,36 @@ describe('validate', () => {
     monitorTask.mockReturnValue(new Promise(() => {}))
 
     expectJobRunning(mountManagementReconfigureJob(PIF), t('job:pif-management-reconfigure:in-progress'))
+  })
+})
+
+describe('isRestricted', () => {
+  it('is set for a user without the privilege to change the management interface', () => {
+    currentUserMock.setAdmin(false)
+
+    const job = mountManagementReconfigureJob(PIF)
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is not set for a user with the privilege to change the management interface', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [createPrivilege({ resource: 'pif', action: 'update:management' })]
+
+    const job = mountManagementReconfigureJob(PIF)
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(true)
+  })
+
+  it('is not set for a PIF that cannot become the management interface', () => {
+    currentUserMock.setAdmin(false)
+
+    const job = mountManagementReconfigureJob(PIF_WITHOUT_IP)
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(false)
   })
 })
 
