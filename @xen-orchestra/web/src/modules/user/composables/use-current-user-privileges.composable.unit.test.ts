@@ -1,6 +1,7 @@
 import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import { useXoCurrentUserPrivilegeCollection } from '@/modules/user/remote-resources/use-xo-current-user-privilege-collection.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createUser } from '@/test/create-user.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { isRemoteResourceEnabled } from '@/test/is-remote-resource-enabled.ts'
@@ -16,12 +17,7 @@ afterEach(() => {
 })
 
 function createVmPrivilege(privilege: Pick<Privilege<'vm'>, 'action' | 'effect' | 'selector'>): AnyPrivilege {
-  return {
-    id: 'privilege-1' as AnyPrivilege['id'],
-    roleId: 'role-1' as AnyPrivilege['roleId'],
-    resource: 'vm',
-    ...privilege,
-  }
+  return createPrivilege({ resource: 'vm', ...privilege })
 }
 
 function setupCurrentUserPrivileges({

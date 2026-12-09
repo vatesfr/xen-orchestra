@@ -1,22 +1,16 @@
 import { useXoVmStartJob } from '@/modules/vm/jobs/xo-vm-start.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockXoTaskUtils, taskUtilsMock } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { VM_POWER_STATE } from '@vates/types'
 import { objectOmit } from '@vueuse/core'
-import type { AnyPrivilege } from '@xen-orchestra/acl'
 
 mockXoTaskUtils()
 
-const startVmPrivilege: AnyPrivilege = {
-  id: 'privilege-1' as AnyPrivilege['id'],
-  roleId: 'role-1' as AnyPrivilege['roleId'],
-  resource: 'vm',
-  action: 'start',
-  effect: 'allow',
-}
+const startVmPrivilege = createPrivilege({ resource: 'vm', action: 'start' })
 
 function mountStartJob(vm: FrontXoVm = createVm({ power_state: VM_POWER_STATE.HALTED })) {
   return mountComposable(() => useXoVmStartJob(() => [vm])).wrapper.vm
