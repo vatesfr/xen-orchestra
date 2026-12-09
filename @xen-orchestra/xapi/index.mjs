@@ -2,6 +2,7 @@ import assert from 'assert'
 import pRetry from 'promise-toolbox/retry'
 import { parseDuration } from '@vates/parse-duration'
 import { utcFormat, utcParse } from 'd3-time-format'
+import { Task } from '@vates/task'
 import { Xapi as Base } from 'xen-api'
 import { createLogger } from '@xen-orchestra/log'
 
@@ -95,10 +96,21 @@ function logErrorBeforeRetry(error) {
     })
   } catch (error) {}
 }
+// reports a retry to the task running the destroy, if any: the destroy may also run after the task ended (deferred
+// cleanup), in which case the task refuses the warning
+function warnTaskBeforeRetry(message, data) {
+  try {
+    Task.warning(message, data)
+  } catch (error) {
+    warn('cannot report the retry to the current task', { error, message, data })
+  }
+}
+
 function vdiDisconnectBeforeRetry() {
   logErrorBeforeRetry.apply(this, arguments)
   const { arguments: args, this: self } = this
   const vdiRef = args[0]
+  warnTaskBeforeRetry('VDI in use, retrying to destroy it', { vdiRef, attempt: this.attemptNumber + 1 })
   return self.VDI_disconnectFromControlDomain(vdiRef).catch(error =>
     warn('VDI_disconnectFromControlDomain failed while retrying', {
       arguments,
@@ -110,8 +122,12 @@ function vdiDisconnectBeforeRetry() {
 function vmDisconnectBeforeRetry() {
   logErrorBeforeRetry.apply(this, arguments)
   const { arguments: args, this: self } = this
-  const vdiRef = args[0]
-  return self.VM_disconnectFromControlDomain(vdiRef).catch(error =>
+  const vmRef = args[0]
+  warnTaskBeforeRetry('a VDI of the VM is in use, retrying to destroy the VM', {
+    vmRef,
+    attempt: this.attemptNumber + 1,
+  })
+  return self.VM_disconnectFromControlDomain(vmRef).catch(error =>
     warn('VM_disconnectFromControlDomain failed while retrying', {
       arguments,
       error,
