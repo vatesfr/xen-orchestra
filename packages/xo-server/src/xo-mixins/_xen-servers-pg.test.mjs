@@ -10,8 +10,11 @@ const DELAY = 100
 
 const xapis = []
 const pgPoolTeardownStates = []
+const pgTransportCalls = []
+const pgTransport = {}
 let xapiConstructorError
 let xapiConnectError
+let pgTransportError
 
 class FakeXapi extends EventEmitter {
   objects = Object.assign(new EventEmitter(), { all: {} })
@@ -20,11 +23,12 @@ class FakeXapi extends EventEmitter {
   readOnly = true
   status = 'connected'
 
-  constructor() {
+  constructor(options) {
     super()
     if (xapiConstructorError !== undefined) {
       throw xapiConstructorError
     }
+    this.options = options
     xapis.push(this)
   }
 
@@ -57,12 +61,16 @@ mock.module(xapiModuleUrl, { defaultExport: FakeXapi, namedExports: xapiNamedExp
 const pgModuleUrl = new URL('../../../../@xen-orchestra/xapi-pg/src/xo_pg.mjs', import.meta.url).href
 mock.module(pgModuleUrl, {
   namedExports: {
-    createPgTransport: async () => {
+    createPgTransport: async (pgUrl, transport, options) => {
+      pgTransportCalls.push({ pgUrl, transport, options })
+      if (pgTransportError !== undefined) {
+        throw pgTransportError
+      }
       const state = { teardownCalls: 0 }
       pgPoolTeardownStates.push(state)
       let teardownPromise
       return [
-        () => {},
+        pgTransport,
         () =>
           (teardownPromise ??= Promise.resolve().then(() => {
             state.teardownCalls++
@@ -74,9 +82,10 @@ mock.module(pgModuleUrl, {
 
 const { default: XenServers } = await import('./xen-servers.mjs')
 
-const createXenServers = () => {
+const createXenServers = ({ pg = true, poolMarkingInterval = '1 hour', onServerUpdate } = {}) => {
   xapis.length = 0
   pgPoolTeardownStates.length = 0
+  pgTransportCalls.length = 0
 
   const resolved = async () => {}
   const app = {
@@ -84,9 +93,13 @@ const createXenServers = () => {
     config: {
       get: key =>
         key === 'xapiOptions'
-          ? { poolMarkingInterval: '1 hour', poolMarkingMaxAge: '1 hour', poolMarkingPrefix: 'xo:' }
+          ? {
+              poolMarkingInterval,
+              poolMarkingMaxAge: '1 hour',
+              poolMarkingPrefix: 'xo:',
+              ...(pg ? { pg: { pgUrl: 'postgres://localhost/test', max: 5 } } : {}),
+            }
           : undefined,
-      getOptional: () => ({ pgUrl: 'postgres://localhost/test' }),
       watchDuration: (_, cb) => cb(DELAY),
     },
     emit() {},
@@ -118,12 +131,18 @@ const createXenServers = () => {
   xenServers._servers = {
     first: async id => (stored[id] === undefined ? undefined : { ...stored[id] }),
     update: async model => {
+      if (onServerUpdate !== undefined) {
+        await onServerUpdate(model)
+      }
       Object.assign(stored[model.id], model)
     },
   }
   xenServers._autoReconnectXenServer = () => {}
 
-  return xenServers
+  return {
+    getServer: () => ({ ...stored['server-1'] }),
+    xenServers,
+  }
 }
 
 describe('PostgreSQL pool lifecycle for Xen servers', function () {
@@ -137,8 +156,13 @@ describe('PostgreSQL pool lifecycle for Xen servers', function () {
   })
 
   it('closes the PostgreSQL pool when Xapi disconnects', async function () {
-    const xenServers = createXenServers()
+    const { xenServers } = createXenServers()
     await xenServers.connectXenServer('server-1')
+
+    assert.equal(pgTransportCalls.length, 1)
+    assert.equal(pgTransportCalls[0].pgUrl, 'postgres://localhost/test')
+    assert.deepEqual(pgTransportCalls[0].options, { pgUrl: 'postgres://localhost/test', max: 5 })
+    assert.equal(xapis[0].options.transport, pgTransport)
 
     await xapis[0].disconnect()
 
@@ -146,7 +170,7 @@ describe('PostgreSQL pool lifecycle for Xen servers', function () {
   })
 
   it('closes the PostgreSQL pool when Xapi connection setup fails', async function () {
-    const xenServers = createXenServers()
+    const { xenServers } = createXenServers()
     const error = new Error('connection failed')
     xapiConnectError = error
 
@@ -160,7 +184,7 @@ describe('PostgreSQL pool lifecycle for Xen servers', function () {
   })
 
   it('closes the PostgreSQL pool when Xapi construction fails', async function () {
-    const xenServers = createXenServers()
+    const { xenServers } = createXenServers()
     const error = new Error('Xapi construction failed')
     xapiConstructorError = error
 
@@ -170,6 +194,56 @@ describe('PostgreSQL pool lifecycle for Xen servers', function () {
       xapiConstructorError = undefined
     }
 
+    assert.equal(pgPoolTeardownStates[0].teardownCalls, 1)
+  })
+
+  it('does not create a PostgreSQL transport when no PostgreSQL options are configured', async function () {
+    const { xenServers } = createXenServers({ pg: false })
+    await xenServers.connectXenServer('server-1')
+
+    assert.equal(pgTransportCalls.length, 0)
+    assert.equal(pgPoolTeardownStates.length, 0)
+    assert.equal(xapis.length, 1)
+    assert.equal(xapis[0].options.transport, undefined)
+  })
+
+  it('propagates PostgreSQL connection errors before updating the server or constructing Xapi', async function () {
+    const { getServer, xenServers } = createXenServers()
+    const error = new Error('PostgreSQL connection failed')
+    pgTransportError = error
+
+    try {
+      await assert.rejects(xenServers.connectXenServer('server-1'), error)
+    } finally {
+      pgTransportError = undefined
+    }
+
+    assert.equal(xapis.length, 0)
+    assert.equal(getServer().status, 'disconnected')
+    assert.equal(pgPoolTeardownStates.length, 0)
+  })
+
+  it('closes the PostgreSQL pool when updating the server fails', async function () {
+    const { getServer, xenServers } = createXenServers({
+      onServerUpdate: async () => {
+        throw new Error('server update failed')
+      },
+    })
+
+    await assert.rejects(xenServers.connectXenServer('server-1'), /server update failed/)
+
+    assert.equal(xapis.length, 0)
+    assert.equal(getServer().status, 'disconnected')
+    assert.equal(pgPoolTeardownStates[0].teardownCalls, 1)
+  })
+
+  it('closes the PostgreSQL pool when duration parsing fails before Xapi construction', async function () {
+    const { getServer, xenServers } = createXenServers({ poolMarkingInterval: 'not a duration' })
+
+    await assert.rejects(xenServers.connectXenServer('server-1'))
+
+    assert.equal(xapis.length, 0)
+    assert.equal(getServer().status, 'connecting')
     assert.equal(pgPoolTeardownStates[0].teardownCalls, 1)
   })
 })
