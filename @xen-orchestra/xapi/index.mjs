@@ -96,8 +96,9 @@ function logErrorBeforeRetry(error) {
     })
   } catch (error) {}
 }
-// reports a retry to the task running the destroy, if any: the destroy may also run after the task ended (deferred
-// cleanup), in which case the task refuses the warning
+// also reports the retry to the current task (e.g. the backup log), on top of the server log of `logErrorBeforeRetry`:
+// - no current task (API call, CLI, deferred cleanup): `Task.warning()` is a no-op
+// - current task already ended (the retry outlived it): `Task.warning()` throws, the retry must still go on
 function warnTaskBeforeRetry(message, data) {
   try {
     Task.warning(message, data)
