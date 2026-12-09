@@ -90,6 +90,7 @@ export async function createPgTransport(pgUrl, createRealTransport, options = {}
   let teardownPromise
   const teardown = () => {
     teardownPromise ??= new Promise(resolve => resolve(dbPool.end())).catch(error =>
+      // there is no good way to handle a closing error, swallowing it
       warn('failed to close PostgreSQL pool', { error })
     )
     return teardownPromise

@@ -453,19 +453,19 @@ export default class XenServers {
   }
 
   async _connectXenServer(id, server, { enable }) {
-    await this.updateXenServer(id, { status: 'connecting', enabled: enable ? true : undefined })
-
     const { config } = this._app
-
     let { poolMarkingInterval, poolMarkingMaxAge, poolMarkingPrefix, ...xapiOptions } = config.get('xapiOptions')
-    poolMarkingInterval = parseDuration(poolMarkingInterval)
-    poolMarkingMaxAge = parseDuration(poolMarkingMaxAge)
-    const pgOptions = config.getOptional(['xapiOptions', 'pg'])
+    const pgOptions = xapiOptions.getOptional(['pg'])
     const pgUrl = pgOptions?.pgUrl
     let pgPoolTeardown
     if (pgUrl) {
+      // connect to PG before connecting to XAPI, so that PG error don't get mixed up with XAPI connection errors.
       ;[xapiOptions.transport, pgPoolTeardown] = await createPgTransport(pgUrl, transports['json-rpc'], pgOptions)
     }
+
+    await this.updateXenServer(id, { status: 'connecting', enabled: enable ? true : undefined })
+    poolMarkingInterval = parseDuration(poolMarkingInterval)
+    poolMarkingMaxAge = parseDuration(poolMarkingMaxAge)
 
     let xapi
     try {
