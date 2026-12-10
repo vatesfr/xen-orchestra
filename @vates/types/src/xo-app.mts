@@ -164,11 +164,11 @@ export type PoolRollingUpdateRecoveryHost = {
 
 /** a VM the last migrate back of the run could not bring to its original host */
 export type PoolRollingUpdateRecoveryVmConflict = {
-  vmId: string
+  vmId: XoVm['id']
   /** unknown for a VM deleted before the run could read it */
   vmName?: string
   /** UUID of the host the VM was running on before the run */
-  hostId: string
+  hostId: XoHost['id']
   /** `stopped` and `deleted`: left to the operator; `migration-failed`: retried by a resume */
   reason: 'stopped' | 'deleted' | 'migration-failed'
   /** XAPI error of the last migration, `migration-failed` only */
@@ -194,12 +194,28 @@ export type PoolRollingUpdateRecoveryPlanChange = {
   /** the last resume which added hosts */
   attempt: number
   /** UUIDs of hosts the run did not plan to update, or had finished, added by any resume */
-  addedHostIds: string[]
+  addedHostIds: XoHost['id'][]
+}
+
+/** what a run which is over changed and left unrestored, compared with the current state of the pool */
+export type PoolRollingUpdateRecoveryUnrestoredItem = {
+  /** `vm`: running away from its original host; `haltedPinnedVm`: shut down by the run, still halted */
+  type: 'ha' | 'autoPowerOn' | 'wlb' | 'loadBalancer' | 'schedule' | 'host' | 'vm' | 'haltedPinnedVm'
+  /** pool, schedule, host or VM UUID, `load-balancer` for the load balancer */
+  id: string
+  /** schedules, hosts and VMs only */
+  name?: string
+  /**
+   * whether it can be restored now. `false` for a host updated but not rebooted, which stays disabled until a
+   * resume finishes it, for the VMs of such a host, for a VM to start on a host which left the pool, and for HA
+   * when its heartbeat SRs are unknown
+   */
+  restorable: boolean
 }
 
 export type PoolRollingUpdateRecoveryRun = {
   runId: string
-  poolId: string
+  poolId: XoPool['id']
   /** `awaiting-acceptance`: a resume found operator changes and waits for them to be accepted */
   status:
     | 'preparing'
@@ -214,33 +230,55 @@ export type PoolRollingUpdateRecoveryRun = {
   updatedAt: string
   finishedAt?: string
   interruptedAt?: string
-  taskId?: string
+  taskId?: XoTask['id']
   variant?: 'xcp' | 'xs-cdn'
   /** 1 for the first attempt, incremented by each resume of the run */
   attempt?: number
   /** whether a resume would be accepted: run failed, interrupted or awaiting the acceptance of operator changes */
   resumable?: boolean
-  hostOrder?: string[]
-  hosts: Record<string, PoolRollingUpdateRecoveryHost>
+  hostOrder?: XoHost['id'][]
+  hosts: Record<XoHost['id'], PoolRollingUpdateRecoveryHost>
   lastError: PoolRollingUpdateRecoveryError | null
   /** VM UUID -> UUID of the host it must be started on */
-  haltedPinnedVms: Record<string, string>
+  haltedPinnedVms: Record<XoVm['id'], XoHost['id']>
   vmConflicts: PoolRollingUpdateRecoveryVmConflict[]
   /** found by the last resume, the run stays `awaiting-acceptance` until they are accepted */
   operatorChanges: PoolRollingUpdateRecoveryOperatorChange[]
   /** absent when no resume changed the plan */
   planChange?: PoolRollingUpdateRecoveryPlanChange
+  /** empty while the run is live, absent when the current state of the pool could not be read */
+  unrestoredItems?: PoolRollingUpdateRecoveryUnrestoredItem[]
 }
 
 /** record unreadable or of an unknown schema version: recovery needs a human */
 export type PoolRollingUpdateRecoveryBlocked = {
-  poolId?: string
+  poolId?: XoPool['id']
   runId?: string
   status: 'blocked'
   blockedReason: string
 }
 
 export type PoolRollingUpdateRecovery = PoolRollingUpdateRecoveryRun | PoolRollingUpdateRecoveryBlocked
+
+/** what a check of the precheck concerns, with why for a VM which cannot be migrated */
+export type PoolRollingUpdatePrecheckObject =
+  | { type: 'host'; id: XoHost['id']; reason?: string }
+  | { type: 'job'; id: string; reason?: string }
+  | { type: 'pool'; id: XoPool['id']; reason?: string }
+  | { type: 'schedule'; id: XoSchedule['id']; reason?: string }
+  | { type: 'VM'; id: XoVm['id']; reason?: string }
+
+/** One check of the precheck of a rolling pool update. A check which does not apply to the pool is absent */
+export type PoolRollingUpdatePrecheck = {
+  /** stable identifier of the check */
+  id: string
+  /** `blocking`: the start refuses the pool, unless called with the option `liftedBy`. `info`: the start goes on */
+  result: 'passed' | 'blocking' | 'info'
+  /** option of the start which lifts a blocking check */
+  liftedBy?: 'acceptCurrentStateAsBaseline' | 'bypassBackupCheck' | 'rebootVm' | 'shutdownPinnedVms'
+  /** what the check concerns, empty when it passes */
+  objects: PoolRollingUpdatePrecheckObject[]
+}
 
 /** A disk of a backup archive currently served as an iSCSI LUN */
 export type BackupArchiveDiskMount = {
@@ -692,7 +730,12 @@ export type XoApp = EventEmitter & {
     }
   ): Promise<void>
   getRollingUpdateRecovery(poolId: XoPool['id']): Promise<PoolRollingUpdateRecovery | undefined>
+  getRollingUpdatePrecheck(poolId: XoPool['id']): Promise<PoolRollingUpdatePrecheck[]>
   finalizeRollingUpdate(pool: XoPool, opts?: { force?: boolean; parentTask?: VatesTask }): Promise<void>
+  restoreRollingUpdateItem(
+    pool: XoPool,
+    opts: Pick<PoolRollingUpdateRecoveryUnrestoredItem, 'type' | 'id'> & { parentTask?: VatesTask }
+  ): Promise<void>
   resumeRollingPoolUpdate(
     pool: XoPool,
     opts?: { acceptOperatorChanges?: boolean; bypassBackupCheck?: boolean; parentTask?: VatesTask }
