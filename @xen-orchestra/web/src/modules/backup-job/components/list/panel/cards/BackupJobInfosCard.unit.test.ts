@@ -48,14 +48,14 @@ function findStatuses(wrapper: ReturnType<typeof mountInfosCard>) {
   )
 }
 
-it('titles the card with the backup job, linked to the XO 5 backup overview', () => {
+it('titles the card with the backup job, linked to its detail page', () => {
   const backupJob = createVmBackupJob({ name: 'Nightly backup' })
   const title = mountInfosCard(backupJob).getComponent(UiPanelCardTitle)
 
   expect(title.props()).toMatchObject({
     id: backupJob.id,
     label: 'Nightly backup',
-    href: 'https://xo5.example.com/#/backup/overview',
+    to: { name: '/admin/backup-job/[id]/logs', params: { id: backupJob.id } },
     icon: 'object:backup-job',
   })
 })

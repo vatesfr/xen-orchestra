@@ -169,6 +169,44 @@ declare module 'vue-router/auto-routes' {
       { id: ParamValue<false> },
       | never
     >,
+    '/admin/backup-job/[id]': RouteRecordInfo<
+      '/admin/backup-job/[id]',
+      '/admin/backup-job/:id',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | '/admin/backup-job/[id]/backed-up-vms'
+      | '/admin/backup-job/[id]/backup-targets'
+      | '/admin/backup-job/[id]/configuration'
+      | '/admin/backup-job/[id]/logs'
+    >,
+    '/admin/backup-job/[id]/backed-up-vms': RouteRecordInfo<
+      '/admin/backup-job/[id]/backed-up-vms',
+      '/admin/backup-job/:id/backed-up-vms',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/backup-job/[id]/backup-targets': RouteRecordInfo<
+      '/admin/backup-job/[id]/backup-targets',
+      '/admin/backup-job/:id/backup-targets',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/backup-job/[id]/configuration': RouteRecordInfo<
+      '/admin/backup-job/[id]/configuration',
+      '/admin/backup-job/:id/configuration',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/backup-job/[id]/logs': RouteRecordInfo<
+      '/admin/backup-job/[id]/logs',
+      '/admin/backup-job/:id/logs',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
     '/admin/backup-log/[id]': RouteRecordInfo<
       '/admin/backup-log/[id]',
       '/admin/backup-log/:id',
@@ -729,6 +767,40 @@ declare module 'vue-router/auto-routes' {
     'src/pages/admin/backup-archive/[id]/vdis.vue': {
       routes:
         | '/admin/backup-archive/[id]/vdis'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-job/[id].vue': {
+      routes:
+        | '/admin/backup-job/[id]'
+        | '/admin/backup-job/[id]/backed-up-vms'
+        | '/admin/backup-job/[id]/backup-targets'
+        | '/admin/backup-job/[id]/configuration'
+        | '/admin/backup-job/[id]/logs'
+      views:
+        | 'default'
+    }
+    'src/pages/admin/backup-job/[id]/backed-up-vms.vue': {
+      routes:
+        | '/admin/backup-job/[id]/backed-up-vms'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-job/[id]/backup-targets.vue': {
+      routes:
+        | '/admin/backup-job/[id]/backup-targets'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-job/[id]/configuration.vue': {
+      routes:
+        | '/admin/backup-job/[id]/configuration'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-job/[id]/logs.vue': {
+      routes:
+        | '/admin/backup-job/[id]/logs'
       views:
         | never
     }

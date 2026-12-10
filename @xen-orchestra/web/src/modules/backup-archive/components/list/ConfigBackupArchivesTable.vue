@@ -124,7 +124,7 @@ const { HeadCells, BodyCells } = useConfigBackupArchiveColumns({
         job.value !== undefined
           ? r({
               label: job.value.name ?? t('untitled'),
-              to: { name: '/admin/backup-and-replication/jobs' },
+              to: { name: '/admin/backup-job/[id]/logs', params: { id: job.value.id } },
               icon: 'object:backup-job',
             })
           : r({ label: backupArchive.jobName ?? backupArchive.jobId, icon: 'object:backup-job' }),
