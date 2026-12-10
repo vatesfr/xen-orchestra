@@ -98,7 +98,7 @@ describe('VM archive', () => {
 
     expect(findLinks(mountCard(createVmBackupArchive()))).toEqual([
       ['Current VM', '/vm/vm-1/dashboard'],
-      ['Daily job', 'https://xo5.example.com/#/backup/backup-job-456/edit'],
+      ['Daily job', '/admin/backup-and-replication/jobs'],
       ['Local BR', '/admin/backup-repository/backup-repository-123/general'],
     ])
   })

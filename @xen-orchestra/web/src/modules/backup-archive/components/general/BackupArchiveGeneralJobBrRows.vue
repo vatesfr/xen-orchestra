@@ -1,7 +1,12 @@
 <template>
   <VtsTabularKeyValueRow :label="t('job')">
     <template #value>
-      <UiLink v-if="job !== undefined" size="medium" icon="object:backup-job" :href="jobHref">
+      <UiLink
+        v-if="job !== undefined"
+        size="medium"
+        icon="object:backup-job"
+        :to="{ name: '/admin/backup-and-replication/jobs' }"
+      >
         {{ jobName }}
       </UiLink>
       <template v-else>{{ jobName }}</template>
@@ -28,7 +33,6 @@ import { useXoBackupJobCollection } from '@/modules/backup-job/remote-resources/
 import { useXoBackupRepositoryParsedUrl } from '@/modules/backup-repository/composables/use-xo-backup-repository-parsed-url.composable.ts'
 import { useXoBackupRepositoryCollection } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import { getBackupRepositoryIcon } from '@/modules/backup-repository/utils/xo-backup-repository.util.ts'
-import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import VtsTabularKeyValueRow from '@core/components/tabular-key-value-row/VtsTabularKeyValueRow.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import { computed } from 'vue'
@@ -42,11 +46,7 @@ const { useGetBackupJobById } = useXoBackupJobCollection()
 
 const { useGetBackupRepositoryById } = useXoBackupRepositoryCollection()
 
-const { buildXo5Route } = useXoRoutes()
-
 const job = useGetBackupJobById(() => backupArchive.jobId)
-
-const jobHref = computed(() => buildXo5Route(`/backup/${backupArchive.jobId}/edit`))
 
 const jobName = computed(
   () =>

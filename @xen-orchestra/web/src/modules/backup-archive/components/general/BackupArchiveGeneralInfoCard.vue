@@ -6,11 +6,7 @@
     <VtsColumns :columns="1">
       <VtsColumn>
         <VtsTabularKeyValueList>
-          <VtsTabularKeyValueRow :label="t('uuid')">
-            <template #value>
-              <VtsCodeSnippet :content="backupArchive.id" copy />
-            </template>
-          </VtsTabularKeyValueRow>
+          <VtsTabularKeyValueRow :label="t('uuid')" :value="backupArchive.id" copy />
           <VtsTabularKeyValueRow :label="t('date')" :value="formattedDate" />
           <VtsTabularKeyValueRow v-if="vmRow !== undefined" :label="t('vm')">
             <template #value>
@@ -45,7 +41,6 @@ import BackupArchiveGeneralJobBrRows from '@/modules/backup-archive/components/g
 import type { FrontXoBackupArchive } from '@/modules/backup-archive/types/xo-backup-archive.type.ts'
 import { type FrontXoVm, useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { getVmIcon } from '@/modules/vm/utils/xo-vm.util.ts'
-import VtsCodeSnippet from '@core/components/code-snippet/VtsCodeSnippet.vue'
 import VtsColumn from '@core/components/column/VtsColumn.vue'
 import VtsColumns from '@core/components/columns/VtsColumns.vue'
 import VtsTabularKeyValueList from '@core/components/tabular-key-value-list/VtsTabularKeyValueList.vue'
