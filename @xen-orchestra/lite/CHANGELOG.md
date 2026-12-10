@@ -7,6 +7,7 @@
 - [Pool/Dashboard] Fix the Patches card showing a scrollbar and hiding the "All good" message when all patches are installed (PR [#11013](https://github.com/vatesfr/xen-orchestra/pull/11013))
 - [Tables] Table columns can be sorted from their header; the sort is kept in the URL, so it survives a reload and can be shared by link (PR [#10793](https://github.com/vatesfr/xen-orchestra/pull/10793))
 - [Treeview] The actions menu of a VM, host or pool no longer shows the actions of another object, such as "Start" on a running VM (PR [#11028](https://github.com/vatesfr/xen-orchestra/pull/11028))
+- [VM/VDIs] Add VDI actions: create a new VDI, attach an existing VDI, connect/disconnect, migrate to another SR, export, detach and delete (PR [#10967](https://github.com/vatesfr/xen-orchestra/pull/10967))
 
 ## **0.28.1** (2026/12/04)
 
