@@ -15,7 +15,6 @@
 
 <script lang="ts" setup>
 import { IS_XOA_BUILD, XOA_NAME } from '@/shared/constants.ts'
-import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import MenuItem from '@core/components/menu/MenuItem.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import { useLeftSidebarStore } from '@core/packages/sidebar'
@@ -34,7 +33,6 @@ type AdminMenuSection = {
 }
 
 const { t } = useI18n()
-const { buildXo5Route } = useXoRoutes()
 
 const uiStore = useUiStore()
 const leftSidebar = useLeftSidebarStore()
