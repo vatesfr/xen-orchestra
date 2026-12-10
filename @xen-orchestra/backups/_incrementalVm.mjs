@@ -27,6 +27,21 @@ export async function updateMemoryFields(xapi, targetVm, vmRecord) {
   await xapi.call('VM.set_memory_limits', targetVm.$ref, staticMin, staticMax, dynamicMin, dynamicMax)
 }
 
+// VCPUs_at_startup <= VCPUs_max MUST hold at any moment, and the two fields are set by separate calls:
+// when raising, set the max first, when lowering, set the value at startup first
+export async function updateVcpuFields(xapi, targetVm, vmRecord) {
+  const fields = ['VCPUs_at_startup', 'VCPUs_max']
+  if (vmRecord.VCPUs_max > targetVm.VCPUs_max) {
+    fields.reverse()
+  }
+
+  for (const field of fields) {
+    if (vmRecord[field] !== undefined) {
+      await xapi.setField('VM', targetVm.$ref, field, vmRecord[field])
+    }
+  }
+}
+
 export async function exportIncrementalVm(vm, baseVdis = {}, { signal, nbdConcurrency = 1, preferNbd } = {}) {
   // refs of VM's VDIs → base's VDIs.
 
@@ -181,6 +196,7 @@ export const importIncrementalVm = defer(async function importIncrementalVm(
     vmRef = targetRef
 
     await updateMemoryFields(xapi, targetVm, vmRecord)
+    await updateVcpuFields(xapi, targetVm, vmRecord)
 
     await Promise.all([
       xapi.setFields('VM', vmRef, {
@@ -210,8 +226,6 @@ export const importIncrementalVm = defer(async function importIncrementalVm(
         suspend_SR: vmRecord.suspend_SR,
         tags: vmRecord.tags,
         user_version: vmRecord.user_version,
-        VCPUs_at_startup: vmRecord.VCPUs_at_startup,
-        VCPUs_max: vmRecord.VCPUs_max,
         VCPUs_params: vmRecord.VCPUs_params,
         xenstore_data: vmRecord.xenstore_data,
       }),
