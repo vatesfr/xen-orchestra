@@ -88,6 +88,7 @@
 - [VM/Network] Fix VIF being lost when changing its MAC address fails: it is now restored with its original MAC address, and an invalid MAC address is refused (PR [#10743](https://github.com/vatesfr/xen-orchestra/pull/10743))
 - [Netbox] Fix a single IP address already existing in Netbox preventing all other IP addresses from being synchronized [#10515](https://github.com/vatesfr/xen-orchestra/issues/10515) (PR [#10674](https://github.com/vatesfr/xen-orchestra/pull/10674))
 - [VM/Migrate] Fix the false "PIF is not attached" warning shown on every VM migration, contribution by [@jpsimonsen](https://github.com/jpsimonsen) (PR [#11031](https://github.com/vatesfr/xen-orchestra/pull/11031))
+- [Query builder] The "is" filter matches text exactly even when it looks like a number (e.g. a name `123`), and works with negative numbers (e.g. VLAN = -1) (PR [#11040](https://github.com/vatesfr/xen-orchestra/pull/11040))
 
 ### Packages to release
 
