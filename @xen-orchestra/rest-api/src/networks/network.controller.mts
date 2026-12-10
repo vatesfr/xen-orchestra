@@ -85,7 +85,7 @@ export function updateNetworkActions({ req }: { req: AuthenticatedRequest }) {
   if (readsAsTrue(body.nbd)) {
     actions.push('update:insecureNbd')
   }
-  return actions
+  return [...new Set(actions)]
 }
 
 // runs before acl(): a body with no gated field gets no privilege checked, so it is refused here, for a missing
