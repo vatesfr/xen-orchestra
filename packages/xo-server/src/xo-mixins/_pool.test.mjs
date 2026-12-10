@@ -18,12 +18,14 @@ after(() => rmSync(tracesDir, { recursive: true, force: true }))
 
 function createApp({ backupRunning = false } = {}) {
   const calls = []
+  // a trace file is named after the pool and the millisecond: two tests would collide in a shared directory
+  const appTracesDir = mkdtempSync(join(tracesDir, 'app-'))
   return {
     calls,
     hooks: { on() {} },
     on() {},
     config: {
-      getOptional: key => (key === 'rpu.tracesDir' ? tracesDir : undefined),
+      getOptional: key => (key === 'rpu.tracesDir' ? appTracesDir : undefined),
       getOptionalDuration: () => undefined,
     },
     tasks: { create: properties => new Task({ properties }) },
