@@ -5,7 +5,7 @@
         <VtsDeleteButton
           :disabled="!canDeleteGroups"
           :busy="isDeletingGroups"
-          :tooltip="deleteGroupsErrorMessage ?? false"
+          :hint="deleteGroupsErrorMessage"
           @click="deleteGroups()"
         />
       </slot>
