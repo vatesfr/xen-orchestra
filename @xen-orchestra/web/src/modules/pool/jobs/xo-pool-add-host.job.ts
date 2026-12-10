@@ -1,4 +1,8 @@
-import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
+import {
+  type FrontXoHost,
+  hostFields,
+  useXoHostCollection,
+} from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import { addHostPayloadArg } from '@/modules/pool/jobs/xo-pool-add-host-args.ts'
 import { xoPoolArg } from '@/modules/pool/jobs/xo-pool-args.ts'
 import { type FrontXoPool, poolFields } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
@@ -16,6 +20,7 @@ export type PoolAddHostPayload = {
 export const useXoPoolAddHostJob = defineJob('pool.add-host', [xoPoolArg, addHostPayloadArg], () => {
   const { t } = useI18n()
   const { monitorTask } = useXoTaskUtils()
+  const { getHostById } = useXoHostCollection()
   const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
@@ -41,6 +46,16 @@ export const useXoPoolAddHostJob = defineJob('pool.add-host', [xoPoolArg, addHos
       }
 
       requirePrivilege({ resource: 'pool', action: 'add-host', objects: pool, knownFields: poolFields })
+
+      const host = payload === undefined ? undefined : getHostById(payload.hostId)
+
+      if (host === undefined) {
+        requirePrivilege({ resource: 'host', action: 'join-pool', objects: {}, knownFields: [] })
+
+        return
+      }
+
+      requirePrivilege({ resource: 'host', action: 'join-pool', objects: host, knownFields: hostFields })
     },
   }
 })

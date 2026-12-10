@@ -59,6 +59,8 @@ export const useXoInternalNetworkCreateJob = defineJob('internal-network.create'
       const pools = getPoolsByIds(payloads.map(payload => payload.poolId))
 
       requirePrivilege({ resource: 'pool', action: 'create:network', objects: pools, knownFields: poolFields })
+
+      requirePrivilege({ resource: 'network', action: 'create', objects: {}, knownFields: [] })
     },
   }
 })

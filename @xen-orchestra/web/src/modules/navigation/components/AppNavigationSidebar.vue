@@ -3,7 +3,7 @@
     <template v-if="!isKnownNonAdmin" #header>
       <TabList :label="t('navigation')" class="sidebar-tabs">
         <UiTabItem
-          :active="activeSidebarPanel === SIDEBAR_PANEL.TREEVIEW"
+          :active="displayedSidebarPanel === SIDEBAR_PANEL.TREEVIEW"
           tag="button"
           type="button"
           class="sidebar-tab"
@@ -12,7 +12,7 @@
           {{ t('treeview') }}
         </UiTabItem>
         <UiTabItem
-          :active="activeSidebarPanel === SIDEBAR_PANEL.ADMINISTRATION"
+          :active="displayedSidebarPanel === SIDEBAR_PANEL.ADMINISTRATION"
           tag="button"
           type="button"
           class="sidebar-tab"
@@ -22,10 +22,10 @@
         </UiTabItem>
       </TabList>
     </template>
-    <template v-if="activeSidebarPanel === SIDEBAR_PANEL.TREEVIEW" #subheader>
+    <template v-if="displayedSidebarPanel === SIDEBAR_PANEL.TREEVIEW" #subheader>
       <VtsTreeSearch ref="treeSearch" v-model="filter" />
     </template>
-    <template v-if="activeSidebarPanel === SIDEBAR_PANEL.TREEVIEW">
+    <template v-if="displayedSidebarPanel === SIDEBAR_PANEL.TREEVIEW">
       <VtsStateHero v-if="!isConnected && !isDevPage" format="card" type="busy" size="medium" class="loader" />
       <VtsTreeList v-else-if="!isReady">
         <VtsTreeLoadingItem v-for="i in 5" :key="i" icon="object:pool" size="small" />
@@ -36,7 +36,7 @@
       </VtsStateHero>
       <SiteTreeList v-else ref="siteTreeList" :items="treeItems" />
     </template>
-    <AdministrationMenu v-else-if="!isKnownNonAdmin" />
+    <AdministrationMenu v-else />
   </VtsLayoutSidebar>
 </template>
 
@@ -97,6 +97,10 @@ const { treeItems, treeItemIndexById, isReady, filter, isSearching, expandToNode
 const route = useRoute<'/pool/[id]' | '/host/[id]' | '/vm/[id]'>()
 
 const activeSidebarPanel = ref<SidebarPanel>(SIDEBAR_PANEL.TREEVIEW)
+
+const displayedSidebarPanel = computed(() =>
+  isKnownNonAdmin.value ? SIDEBAR_PANEL.TREEVIEW : activeSidebarPanel.value
+)
 
 watchImmediate(
   () => route.path,

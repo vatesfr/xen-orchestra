@@ -76,6 +76,8 @@ export const useXoNetworkCreateJob = defineJob('network.create', [payloadsArg], 
       const pools = getPoolsByIds(payloads.map(payload => payload.poolId))
 
       requirePrivilege({ resource: 'pool', action: 'create:network', objects: pools, knownFields: poolFields })
+
+      requirePrivilege({ resource: 'network', action: 'create', objects: {}, knownFields: [] })
     },
   }
 })
