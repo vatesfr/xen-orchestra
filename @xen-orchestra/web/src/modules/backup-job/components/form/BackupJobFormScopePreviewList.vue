@@ -6,16 +6,22 @@
         {{ group.pool.label }}
       </span>
       <UiCollapsibleList class="items" tag="div" :total-items="group.items.length">
-        <UiObjectLink v-for="item of group.items" :key="item.id" :route="item.route" :icon="item.icon">
-          {{ item.label }}
-        </UiObjectLink>
+        <span v-for="item of group.items" :key="item.id" class="item">
+          <UiObjectLink :route="item.route" :icon="item.icon">
+            {{ item.label }}
+          </UiObjectLink>
+          <UiOverridden v-if="addedIdSet.has(item.id)">{{ t('added') }}</UiOverridden>
+        </span>
       </UiCollapsibleList>
     </div>
   </div>
   <UiCollapsibleList v-else tag="div" :total-items="items.length">
-    <UiObjectLink v-for="item of items" :key="item.id" :route="item.route" :icon="item.icon">
-      {{ item.label }}
-    </UiObjectLink>
+    <span v-for="item of items" :key="item.id" class="item">
+      <UiObjectLink :route="item.route" :icon="item.icon">
+        {{ item.label }}
+      </UiObjectLink>
+      <UiOverridden v-if="addedIdSet.has(item.id)">{{ t('added') }}</UiOverridden>
+    </span>
   </UiCollapsibleList>
 </template>
 
@@ -27,15 +33,22 @@ import type { QueryBuilderPreviewItem } from '@core/components/query-builder/Vts
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import UiCollapsibleList from '@core/components/ui/collapsible-list/UiCollapsibleList.vue'
 import UiObjectLink from '@core/components/ui/object-link/UiObjectLink.vue'
+import UiOverridden from '@core/components/ui/overridden/UiOverridden.vue'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 export type ScopePreviewItem = QueryBuilderPreviewItem & { poolId?: FrontXoPool['id'] }
 
-const { items } = defineProps<{
+const { items, addedIds } = defineProps<{
   items: ScopePreviewItem[]
+  addedIds?: string[]
 }>()
 
+const { t } = useI18n()
+
 const { getPoolById } = useXoPoolCollection()
+
+const addedIdSet = computed(() => new Set(addedIds))
 
 const poolGroups = computed(() => {
   const itemsByPoolId = new Map<FrontXoPool['id'], ScopePreviewItem[]>()
@@ -77,5 +90,12 @@ const poolGroups = computed(() => {
   .items {
     padding-inline-start: 2.4rem;
   }
+}
+
+.item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.6rem;
 }
 </style>

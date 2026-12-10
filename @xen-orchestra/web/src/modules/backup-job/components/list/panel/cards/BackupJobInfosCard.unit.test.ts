@@ -17,6 +17,7 @@ import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import VtsCopyAllMenuItem from '@core/components/copy-all-menu-item/VtsCopyAllMenuItem.vue'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
+import VtsTag from '@core/components/tag/VtsTag.vue'
 import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
 import type { XoSchedule } from '@vates/types'
 import { mount, type VueWrapper } from '@vue/test-utils'
@@ -132,10 +133,30 @@ it('links each health check SR to its page, and shows the id of a missing one', 
   expect(findCardRows(wrapper).map(([, value]) => value)).toContain('sr-missing')
 })
 
+it('shows the VM tags checked by the health check', () => {
+  const backupJob = createVmBackupJob({
+    settings: {
+      '': {},
+      [firstScheduleId]: { healthCheckVmsWithTags: ['prod', 'web'], healthCheckSr: healthCheckSr.id },
+    },
+  })
+
+  expect(mountInfosCard(backupJob).findAllComponents(VtsTag).map(tag => tag.props('value'))).toEqual(['prod', 'web'])
+})
+
+it('shows that every VM is checked when the health check has no tag', () => {
+  const backupJob = createVmBackupJob({
+    settings: { '': {}, [firstScheduleId]: { healthCheckVmsWithTags: [], healthCheckSr: healthCheckSr.id } },
+  })
+
+  expect(findCardLabelledValues(mountInfosCard(backupJob))[t('health-check-tags')]).toBe(t('all-vms'))
+})
+
 it('shows no mode nor health check for a metadata job', () => {
   const labelledValues = findCardLabelledValues(mountInfosCard(createMetadataBackupJob()))
 
   expect(labelledValues[t('mode')]).toBe('')
   expect(Object.keys(labelledValues)).not.toContain(t('health-check'))
   expect(Object.keys(labelledValues)).not.toContain(t('health-check-sr'))
+  expect(Object.keys(labelledValues)).not.toContain(t('health-check-tags'))
 })
