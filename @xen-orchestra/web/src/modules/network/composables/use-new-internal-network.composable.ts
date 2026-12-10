@@ -19,7 +19,9 @@ export function useNewInternalNetwork(rawPool: MaybeRefOrGetter<FrontXoPool>) {
   const { maybeCan } = useCurrentUserPrivileges()
 
   const isCreateInternalNetworkRestricted = computed(
-    () => !maybeCan({ resource: 'pool', action: 'create:network', objects: pool.value, knownFields: poolFields })
+    () =>
+      !maybeCan({ resource: 'pool', action: 'create:network', objects: pool.value, knownFields: poolFields }) ||
+      !maybeCan({ resource: 'network', action: 'create', objects: {} })
   )
 
   const { open } = useOverlay({

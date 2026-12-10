@@ -13,6 +13,8 @@ mockXoTaskUtils()
 
 const POOL = createPool()
 
+const NETWORK_CREATE_PRIVILEGE = createPrivilege({ resource: 'network', action: 'create' })
+
 const PAYLOAD: NewNetworkPayload = {
   poolId: POOL.id,
   name: 'Network',
@@ -41,10 +43,36 @@ describe('isRestricted', () => {
     expect(job.canRun).toBe(false)
   })
 
-  it('is not set for a user with the privilege to create a network on the pool', () => {
+  it('is not set for a user with the privileges to create a network on the pool', () => {
     currentUserMock.setAdmin(false)
     currentUserMock.privileges.value = [
       createPrivilege({ resource: 'pool', action: 'create:network', selector: `id:${POOL.id}` }),
+      NETWORK_CREATE_PRIVILEGE,
+    ]
+
+    const job = mountCreateJob()
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(true)
+  })
+
+  it('is set for a user allowed to create a network on the pool, but not to create networks', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [
+      createPrivilege({ resource: 'pool', action: 'create:network', selector: `id:${POOL.id}` }),
+    ]
+
+    const job = mountCreateJob()
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is not set when the privilege to create networks is narrowed to some networks', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [
+      createPrivilege({ resource: 'pool', action: 'create:network', selector: `id:${POOL.id}` }),
+      createPrivilege({ resource: 'network', action: 'create', selector: 'name_label:Prod' }),
     ]
 
     const job = mountCreateJob()
@@ -57,6 +85,7 @@ describe('isRestricted', () => {
     currentUserMock.setAdmin(false)
     currentUserMock.privileges.value = [
       createPrivilege({ resource: 'pool', action: 'create:network', selector: `id:${OTHER_POOL_ID}` }),
+      NETWORK_CREATE_PRIVILEGE,
     ]
 
     const job = mountCreateJob()
@@ -69,6 +98,7 @@ describe('isRestricted', () => {
     currentUserMock.setAdmin(false)
     currentUserMock.privileges.value = [
       createPrivilege({ resource: 'pool', action: 'create:network', selector: 'name_label:Prod' }),
+      NETWORK_CREATE_PRIVILEGE,
     ]
 
     const job = mountCreateJob()
@@ -79,6 +109,7 @@ describe('isRestricted', () => {
 
   it('is not set for a pool the collection does not hold yet', () => {
     currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [NETWORK_CREATE_PRIVILEGE]
 
     const job = mountCreateJob([{ ...PAYLOAD, poolId: UNKNOWN_POOL_ID }])
 

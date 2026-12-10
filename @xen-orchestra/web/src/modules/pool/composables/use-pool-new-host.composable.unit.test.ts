@@ -7,9 +7,11 @@ import { useXoServerForgetJob } from '@/modules/server/jobs/xo-server-forget.job
 import { fetchGet } from '@/shared/utils/fetch.util.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
 import { createPool } from '@/test/create-pool.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createServer } from '@/test/create-server.ts'
 import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -181,5 +183,29 @@ describe('isAddNewHostRestricted', () => {
     addHostJob.setState({ canRun: false, isRestricted: true })
 
     expect(mountNewHost().result.isAddNewHostRestricted).toBe(true)
+  })
+
+  it('is true for a user who cannot create a server', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [createPrivilege({ resource: 'server', action: 'connect' })]
+
+    expect(mountNewHost().result.isAddNewHostRestricted).toBe(true)
+  })
+
+  it('is true for a user who cannot connect a server', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [createPrivilege({ resource: 'server', action: 'create' })]
+
+    expect(mountNewHost().result.isAddNewHostRestricted).toBe(true)
+  })
+
+  it('is false for a user who can create and connect a server, and add a host to the pool', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [
+      createPrivilege({ resource: 'server', action: 'create' }),
+      createPrivilege({ resource: 'server', action: 'connect' }),
+    ]
+
+    expect(mountNewHost().result.isAddNewHostRestricted).toBe(false)
   })
 })
