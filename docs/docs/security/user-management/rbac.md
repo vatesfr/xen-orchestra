@@ -90,8 +90,6 @@ To use them, **copy** a template into a new role and assign that copy to your us
 | **Backup administrator**    | Scoped admin for backups: full control over backup repositories, backup archives, backup logs and restore logs, plus read access to VMs. |
 | **Administrator**           | Full access to the entire infrastructure and all XO objects.                                                                                |
 
-The **Administrator**, **Network administrator** and **Storage administrator** templates were introduced in Xen Orchestra 6.6.
-
 ### Scoped administrator roles
 
 The three scoped admin templates let you delegate a whole functional area (storage, networking or backups) without handing out global admin rights. Here is exactly what each template grants:
@@ -120,13 +118,13 @@ A Network administrator can therefore manage the whole network stack, from pool 
 
 **Backup administrator**
 
-| Resource                                      | Access                                                                                       |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `backup-repository`                           | Every action (`*`): read, create, forget, benchmark, update, reclaim space.                  |
-| `backup-archive`, `backup-log`, `restore-log` | Every action (`*`). Only `read` exists today; actions added later are granted automatically. |
-| `vm`                                          | Read only.                                                                                   |
+| Resource                                      | Access             |
+| --------------------------------------------- | ------------------ |
+| `backup-repository`                           | Every action (`*`) |
+| `backup-archive`, `backup-log`, `restore-log` | Every action (`*`) |
+| `vm`                                          | Read only.         |
 
-A Backup administrator can manage backup repositories in full (create, forget, benchmark, update) and read backup archives, backup logs and restore logs, with VMs staying visible so each backup archive and backup log can be tied to its VM. Backup jobs and their schedules are not part of this role.
+A Backup administrator can manage backup repositories, backup archives, backup logs and restore logs, with VMs staying visible so each backup archive and backup log can be tied to its VM. Backup jobs and their schedules are not part of this role.
 
 To copy a template into an assignable role, use `POST /rest/v0/acl-roles/<template-id>/actions/copy`:
 
