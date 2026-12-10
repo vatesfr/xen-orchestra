@@ -64,9 +64,19 @@ describe('isCreateInternalNetworkRestricted', () => {
     expect(mountNewInternalNetwork().isCreateInternalNetworkRestricted).toBe(true)
   })
 
-  it('is false for a user with the privilege to create a network on the pool', () => {
+  it('is true for a user allowed to create a network on the pool, but not to create networks', () => {
     currentUserMock.setAdmin(false)
     currentUserMock.privileges.value = [createPrivilege({ resource: 'pool', action: 'create:network' })]
+
+    expect(mountNewInternalNetwork().isCreateInternalNetworkRestricted).toBe(true)
+  })
+
+  it('is false for a user with the privileges to create a network on the pool', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [
+      createPrivilege({ resource: 'pool', action: 'create:network' }),
+      createPrivilege({ resource: 'network', action: 'create' }),
+    ]
 
     expect(mountNewInternalNetwork().isCreateInternalNetworkRestricted).toBe(false)
   })

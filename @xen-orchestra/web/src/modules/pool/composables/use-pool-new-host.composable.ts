@@ -6,6 +6,7 @@ import { useXoServerConnectJob } from '@/modules/server/jobs/xo-server-connect.j
 import { useXoServerCreateJob } from '@/modules/server/jobs/xo-server-create.job.ts'
 import { useXoServerForgetJob } from '@/modules/server/jobs/xo-server-forget.job.ts'
 import type { FrontXoServer } from '@/modules/server/remote-resources/use-xo-server-collection.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import { fetchGet } from '@/shared/utils/fetch.util.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
@@ -42,8 +43,17 @@ export function usePoolNewHost(rawPoolId: MaybeRefOrGetter<FrontXoPool['id']>) {
     isRunning: isAddingNewHost,
     canRun: canAddNewHost,
     errorMessage: addNewHostErrorMessage,
-    isRestricted: isAddNewHostRestricted,
+    isRestricted: isAddHostRestricted,
   } = useXoPoolAddHostJob(pool, addHostPayload)
+
+  const { maybeCan } = useCurrentUserPrivileges()
+
+  const isAddNewHostRestricted = computed(
+    () =>
+      isAddHostRestricted.value ||
+      !maybeCan({ resource: 'server', action: 'create', objects: {} }) ||
+      !maybeCan({ resource: 'server', action: 'connect', objects: {} })
+  )
 
   async function createHostServer(): Promise<XoServer['id']> {
     const [createResult] = await createServer()
