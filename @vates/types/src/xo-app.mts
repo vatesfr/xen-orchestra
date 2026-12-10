@@ -514,12 +514,16 @@ export type XoApp = EventEmitter & {
     opts?: { bypassAuthorization?: boolean; fromGroup?: boolean; fromUser?: boolean }
   ): Promise<XoAclRole[]>
   getAllGroups(): Promise<XoGroup[]>
+  /** Also destroys the VM of the proxy, if any */
+  destroyProxy(id: XoProxy['id']): Promise<void>
   getAllProxies(): Promise<XoProxy[]>
   getAllJobs<T extends AnyXoJob['type']>(type: T): Promise<Extract<AnyXoJob, { type: T }>[]>
   getAllJobs(type?: string): Promise<AnyXoJob[]>
   getPlugin(id: XoPlugin['id']): Promise<XoPlugin>
   getPlugins(): Promise<XoPlugin[]>
   getProxy(id: XoProxy['id']): Promise<XoProxy>
+  /** Unlike getProxy, does not contact the appliance, to avoid waiting for timeout when unreachable */
+  getProxyVmUuid(id: XoProxy['id']): Promise<XoVm['id'] | undefined>
   getProxyApplianceUpdaterState(id: XoProxy['id']): Promise<{ level: string; message: string; state: string }>
   updateProxy(
     id: XoProxy['id'],

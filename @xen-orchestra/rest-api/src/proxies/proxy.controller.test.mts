@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { forbiddenOperation, incorrectState } from 'xo-common/api-errors.js'
+import { forbiddenOperation, incorrectState, noSuchObject } from 'xo-common/api-errors.js'
 
 import { ApiError } from '../helpers/error.helper.mjs'
-import { ProxyController } from './proxy.controller.mjs'
+import { getProxyVms, ProxyController } from './proxy.controller.mjs'
 import type { RestApi } from '../rest-api/rest-api.mjs'
 
 const proxyId = 'e625ea0c-a876-405a-b838-109d762efe88'
@@ -254,4 +254,79 @@ describe('ProxyController.updateProxy', () => {
       assert.deepEqual(calls, [])
     })
   }
+})
+
+describe('ProxyController.deleteProxy', () => {
+  it('forwards the id to destroyProxy', async () => {
+    const calls: unknown[] = []
+    const restApi = {
+      xoApp: {
+        destroyProxy: async (id: string) => {
+          calls.push(['destroyProxy', id])
+        },
+      },
+    } as unknown as RestApi
+    const controller = new ProxyController(restApi)
+
+    await controller.deleteProxy(proxyId)
+
+    assert.deepEqual(calls, [['destroyProxy', proxyId]])
+  })
+})
+
+describe('getProxyVms', () => {
+  const vmId = '613f541c-4bed-fc77-7ca8-2db6b68f079c'
+  const vm = { id: vmId, type: 'VM' }
+
+  function createRestApi(vmUuid: string | undefined, getObject: (id: string, type: string) => unknown) {
+    return {
+      xoApp: { getProxyVmUuid: async () => vmUuid },
+      getObject,
+    } as unknown as RestApi
+  }
+
+  it('returns the VM of the proxy', async () => {
+    const restApi = createRestApi(vmId, (id, type) => {
+      assert.deepEqual([id, type], [vmId, 'VM'])
+      return vm
+    })
+
+    assert.deepEqual(await getProxyVms(restApi, proxyId as never), [vm])
+  })
+
+  it('returns no VM when the proxy has none', async () => {
+    const restApi = createRestApi(undefined, () => assert.fail('getObject must not be called'))
+
+    assert.deepEqual(await getProxyVms(restApi, proxyId as never), [])
+  })
+
+  it('returns no VM when the VM of the proxy no longer exists', async () => {
+    const restApi = createRestApi(vmId, id => {
+      throw noSuchObject(id, 'VM')
+    })
+
+    assert.deepEqual(await getProxyVms(restApi, proxyId as never), [])
+  })
+
+  it('returns no VM when the proxy no longer exists', async () => {
+    const restApi = {
+      xoApp: {
+        getProxyVmUuid: async (id: string) => {
+          throw noSuchObject(id, 'proxy')
+        },
+      },
+      getObject: () => assert.fail('getObject must not be called'),
+    } as unknown as RestApi
+
+    assert.deepEqual(await getProxyVms(restApi, proxyId as never), [])
+  })
+
+  it('rethrows unrelated errors', async () => {
+    const unrelatedError = new Error('unexpected')
+    const restApi = createRestApi(vmId, () => {
+      throw unrelatedError
+    })
+
+    await assert.rejects(getProxyVms(restApi, proxyId as never), error => error === unrelatedError)
+  })
 })
