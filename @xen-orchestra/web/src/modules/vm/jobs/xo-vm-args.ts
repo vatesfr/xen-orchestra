@@ -13,6 +13,11 @@ export const xoVmArg = defineJobArg<FrontXoVm>({
   toArray: false,
 })
 
+export const xoOptionalVmArg = defineJobArg({
+  identify: (vm: FrontXoVm | undefined) => vm?.id,
+  toArray: false,
+})
+
 export const xoVmHostArg = defineJobArg({
   identify: (host: FrontXoHost | undefined) => host?.id,
   toArray: false,
