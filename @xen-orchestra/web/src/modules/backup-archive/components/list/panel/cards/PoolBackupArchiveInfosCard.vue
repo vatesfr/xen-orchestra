@@ -4,6 +4,7 @@
       :id="backupArchive.id"
       size="medium"
       :label="title"
+      :to="{ name: '/admin/backup-archive/[id]/general', params: { id: backupArchive.id } }"
       icon="object:backup-archive-item"
     />
     <VtsCardRowList>

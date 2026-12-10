@@ -52,14 +52,16 @@ function mountCard(backupArchive: FrontXoConfigBackupArchive = createConfigBacku
 }
 
 describe('title', () => {
-  it('names the archive XO config with its date, without link, and shows the archive id', () => {
+  it('names the archive XO config with its date, links to its detail page and shows the archive id', () => {
     const backupArchive = createConfigBackupArchive()
 
     const wrapper = mountCard(backupArchive)
 
     expect(findPanelCardTitle(wrapper)).toContain(`${t('backup:xo-config')} ${formatDateTime(backupArchive.timestamp)}`)
     expect(findPanelCardTitle(wrapper)).toContain('config-backup-archive-123')
-    expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).exists()).toBe(false)
+    expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).attributes('href')).toBe(
+      '/admin/backup-archive/config-backup-archive-123/general'
+    )
   })
 })
 
