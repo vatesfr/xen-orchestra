@@ -508,7 +508,7 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
         resource: 'backup-archive',
         actions: ['health-check', 'read'],
         objectId: 'params.id',
-        getObject: autoBindService(BackupArchiveService, 'getBackupArchive'),
+        getObject: autoBindService(BackupArchiveService, 'getVmBackupArchive'),
       },
       { resource: 'sr', action: 'import:vm', objectId: 'body.srId' },
     ]),
