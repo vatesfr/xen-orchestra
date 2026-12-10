@@ -16,9 +16,11 @@ const METHOD_NOT_FOUND = -32601
  *
  * The run is aborted by the same requests as in the xo-server process (see `runInMainThread()`), sent to the proxy
  * with `backup.abort` once it has sent the start of the run task, whose id is the one the proxy knows. A request made
- * before is sent then, and settles once sent, so that a failed one is applied again by the next request. A run
- * already aborted is not sent to the proxy: `recordAbortedRun()` records its run task, as in the xo-server process. A
- * proxy too old to stream the logs of the run is too old to abort it as well: the requests fail.
+ * before is sent then, and settles once sent, so that a failed one is applied again by the next request. If the log
+ * stream ends before, the proxy ran nothing and the request is done; if it breaks, the request fails, since the backup
+ * may still run on the proxy. A run already aborted is not sent to the proxy: `recordAbortedRun()` records its run
+ * task, as in the xo-server process. A proxy too old to stream the logs of the run is too old to abort it as well: the
+ * requests fail.
  *
  * When the log stream of the proxy stops before the end of the run task, the run task and the tasks it left open are
  * ended: `failure` when the proxy ended the stream (it is too old to end the tasks of a dead worker, or it has a bug),
@@ -206,6 +208,10 @@ export async function runOnProxy({ app, onRootTaskStart, onTaskUpdate, params, p
 
     if (rootLog === undefined) {
       if (streamBroken) {
+        const error = proxyConnectionLostError(proxyId, streamError)
+        for (const { reject } of pendingAborts.splice(0)) {
+          reject(error)
+        }
         throw streamError
       }
       return
@@ -225,7 +231,7 @@ export async function runOnProxy({ app, onRootTaskStart, onTaskUpdate, params, p
     throw error
   } finally {
     unfollow()
-    // the run ended before the proxy sent its run task: it ran nothing, or the job fails with the error of the stream
+    // the run ended before the proxy sent its run task, and it ran nothing
     for (const { resolve } of pendingAborts.splice(0)) {
       resolve()
     }

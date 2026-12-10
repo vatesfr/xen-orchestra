@@ -353,6 +353,30 @@ describe('runOnProxy()', () => {
       assert.deepEqual(warnings(await app.tasks.get('root')), [TOO_OLD_WARNING, TOO_OLD_WARNING])
     })
 
+    it('fails a request made before the start of the run task if the stream breaks, as the backup may run on the proxy', async () => {
+      const proxy = createProxy()
+      const app = await createApp(proxy)
+      const failures = () =>
+        logs.map(({ message, data }) => ({ message, connectionLost: isProxyConnectionLostError(data.error) }))
+
+      const controller = new AbortController()
+      const ended = run(app, proxy, { signal: controller.signal })
+      const broken = run(app, proxy, { signal: controller.signal })
+      controller.abort()
+      logs.length = 0
+
+      ended.stream.end()
+      await ended.pRun
+      await nextMacrotask()
+      assert.deepEqual(failures(), [])
+
+      broken.stream.fail(new Error('socket hang up'))
+      await assert.rejects(broken.pRun)
+      await nextMacrotask()
+      assert.deepEqual(failures(), [{ message: 'failure on aborting a backup run', connectionLost: true }])
+      assert.deepEqual(proxy.aborts, [])
+    })
+
     it('does not start the run on the proxy when the job run is already cancelled, and records its run task', async () => {
       const proxy = createProxy()
       const app = await createApp(proxy)
