@@ -56,7 +56,7 @@
 - [Site] Add the restart XO Server action (PR [#11038](https://github.com/vatesfr/xen-orchestra/pull/11038))
 - [VDI] Import a RAW disk file from your computer as a new disk of a VM (PR [#11019](https://github.com/vatesfr/xen-orchestra/pull/11019))
 - [VDI] Import a dynamic or differencing VHD disk file from your computer as a new disk of a VM (PR [#11021](https://github.com/vatesfr/xen-orchestra/pull/11021))
-- [VDI] Import a QCOW2 disk file from your computer as a new disk of a VM (PR [#YYYYY](https://github.com/vatesfr/xen-orchestra/pull/YYYYY))
+- [VDI] Import a QCOW2 disk file from your computer as a new disk of a VM (PR [#11032](https://github.com/vatesfr/xen-orchestra/pull/11032))
 
 ### Bug fixes
 
