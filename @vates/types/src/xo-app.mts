@@ -732,6 +732,10 @@ export type XoApp = EventEmitter & {
     timezone?: XoSchedule['timezone']
     userId?: XoUser['id']
   }): Promise<void>
+  updateAuthenticationToken(
+    properties: XoAuthenticationToken['id'] | { id: XoAuthenticationToken['id']; user_id?: XoUser['id'] },
+    props: { description?: string | null }
+  ): Promise<XoAuthenticationToken>
   updateUser(
     id: XoUser['id'],
     updates: {

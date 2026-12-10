@@ -70,8 +70,8 @@ import { verifyTotp } from '@vates/otp'
 const log = createLogger('xo:rest-api:user-controller')
 const aclMiddlewareGetUser =
   ({ restApi }) =>
-    (id: XoUser['id']) =>
-      restApi.xoApp.getUser(id, { obfuscate: true })
+  (id: XoUser['id']) =>
+    restApi.xoApp.getUser(id, { obfuscate: true })
 
 @Route('users')
 @Security('*')
@@ -676,6 +676,37 @@ export class UserController extends XoController<XoUser> {
     await this.#userService.deleteAuthenticationToken(
       id as XoUser['id'],
       authenticationTokenId as XoAuthenticationToken['id']
+    )
+  }
+
+  /**
+   * You can only update the description of your own authentication tokens
+   *
+   * @example id "me"
+   * @example authenticationTokenId "N6Wp0SlQ3SI9s3aCXp4RkyN0pmEbFKnTqxFKGzWTY5k"
+   * @example body {"description": "token for CLI usage"}
+   */
+  @Extension('x-mcp-exposure', 'confirm')
+  @Patch('{id}/authentication_tokens/{authenticationTokenId}')
+  @Middlewares(json())
+  @Security('*', ['acl'])
+  @SuccessResponse(noContentResp.status, noContentResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  async updateAuthenticationToken(
+    @Path() id: string,
+    @Path() authenticationTokenId: string,
+    @Body() body: { description: string }
+  ): Promise<void> {
+    const me = this.restApi.getCurrentUser()
+    if (me.id !== id) {
+      throw forbiddenOperation('update authentication token', 'you can only update your own tokens')
+    }
+
+    await this.#userService.updateAuthenticationToken(
+      id as XoUser['id'],
+      authenticationTokenId as XoAuthenticationToken['id'],
+      { description: body.description }
     )
   }
 
