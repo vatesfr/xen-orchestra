@@ -6,7 +6,7 @@
         <VtsTabularKeyValueList>
           <VtsTabularKeyValueRow :label="t('smart-mode')">
             <template #value>
-              <VtsStatus status />
+              <VtsStatus status="enabled" />
             </template>
           </VtsTabularKeyValueRow>
           <VtsTabularKeyValueRow :label="t('power-state')">

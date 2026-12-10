@@ -15,7 +15,7 @@
           {{ t('smart-mode') }}
         </template>
         <template #value>
-          <VtsStatus status />
+          <VtsStatus status="enabled" />
         </template>
       </VtsCardRowKeyValue>
       <template v-if="hasSmartModeCriteria">

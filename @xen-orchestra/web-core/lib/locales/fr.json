@@ -1795,6 +1795,7 @@
   "target-network": "Réseau cible",
   "target-proxy": "Proxy cible",
   "target-set-by-selected-vif": "La @.lower:target est définie par le @:vif sélectionné",
+  "target-br": "@:br cible",
   "target-sr": "SR cible",
   "task": "Tâche",
   "task-type": "Type de tâche",

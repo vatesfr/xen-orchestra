@@ -1795,6 +1795,7 @@
   "target-network": "Target network",
   "target-proxy": "Target proxy",
   "target-set-by-selected-vif": "The @.lower:target is set by the selected @:vif",
+  "target-br": "Target @:br",
   "target-sr": "Target SR",
   "task": "Task",
   "task-type": "Task type",

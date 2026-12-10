@@ -2,11 +2,11 @@ import BackupJobSchedulesCard from '@/modules/backup-job/components/list/panel/c
 import type { useXoBackupJobCollection } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import BackupLogSidePanel from '@/modules/backup-log/components/list/panel/BackupLogSidePanel.vue'
 import BackupLogBackedUpVmsCard from '@/modules/backup-log/components/list/panel/cards/BackupLogBackedUpVmsCard.vue'
+import BackupLogErrorsCard from '@/modules/backup-log/components/list/panel/cards/BackupLogErrorsCard.vue'
 import BackupLogInfosCard from '@/modules/backup-log/components/list/panel/cards/BackupLogInfosCard.vue'
 import BackupLogSizeAndSpeedCard from '@/modules/backup-log/components/list/panel/cards/BackupLogSizeAndSpeedCard.vue'
 import type { FrontXoBackupLog } from '@/modules/backup-log/remote-resources/use-xo-backup-log-collection.ts'
 import type { FrontXoSchedule } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
-import TaskErrorsCard from '@/modules/task/components/list/panel/cards/TaskErrorsCard.vue'
 import TaskInfosCard from '@/modules/task/components/list/panel/cards/TaskInfosCard.vue'
 import TaskWarningsCard from '@/modules/task/components/list/panel/cards/TaskWarningsCard.vue'
 import { createBackupLog, createBackupLogTask } from '@/test/create-backup-log.ts'
@@ -32,7 +32,7 @@ const stubs = {
   BackupJobSchedulesCard: true,
   BackupLogBackedUpVmsCard: true,
   TaskWarningsCard: true,
-  TaskErrorsCard: true,
+  BackupLogErrorsCard: true,
 }
 
 beforeEach(() => {
@@ -57,7 +57,7 @@ function findWarnings(wrapper: ReturnType<typeof mountPanel>) {
 }
 
 function findError(wrapper: ReturnType<typeof mountPanel>) {
-  return wrapper.findComponent(TaskErrorsCard).props('task').result
+  return wrapper.findComponent(BackupLogErrorsCard).props('error')
 }
 
 it('shows nothing without selected backup log', () => {
@@ -79,14 +79,14 @@ it('shows neither warnings nor errors for a run in progress', () => {
   const wrapper = mountPanel(createBackupLog({ status: 'pending', end: undefined }))
 
   expect(wrapper.findComponent(TaskWarningsCard).exists()).toBe(false)
-  expect(wrapper.findComponent(TaskErrorsCard).exists()).toBe(false)
+  expect(wrapper.findComponent(BackupLogErrorsCard).exists()).toBe(false)
 })
 
 it('shows neither warnings nor errors for a successful run', () => {
   const wrapper = mountPanel(createBackupLog({ status: 'success' }))
 
   expect(wrapper.findComponent(TaskWarningsCard).exists()).toBe(false)
-  expect(wrapper.findComponent(TaskErrorsCard).exists()).toBe(false)
+  expect(wrapper.findComponent(BackupLogErrorsCard).exists()).toBe(false)
 })
 
 it('shows no info card, the infos of a run being technical', () => {
@@ -105,28 +105,28 @@ describe('warnings', () => {
     expect(findWarnings(wrapper)).toEqual(warnings)
   })
 
-  it('shows the reason of a skipped run as a warning', () => {
+  it('shows the reason of a skipped run in the errors card, not with the warnings', () => {
     const result = { message: 'no VM matched' }
     const wrapper = mountPanel(createBackupLog({ status: 'skipped', result }))
 
-    expect(findWarnings(wrapper)).toEqual([{ message: 'no VM matched', data: result }])
-    expect(wrapper.findComponent(TaskErrorsCard).exists()).toBe(false)
+    expect(findError(wrapper)).toEqual(result)
+    expect(wrapper.findComponent(TaskWarningsCard).exists()).toBe(false)
   })
 
-  it('shows the reason of a skipped run after the warnings of the backup log', () => {
+  it('shows the warnings of a skipped run apart from its reason', () => {
     const warnings = [{ message: 'Some warning' }]
     const result = { message: 'no VM matched' }
     const wrapper = mountPanel(createBackupLog({ status: 'skipped', result, warnings } as Partial<FrontXoBackupLog>))
 
-    expect(findWarnings(wrapper)?.map(warning => warning.message)).toEqual(['Some warning', 'no VM matched'])
+    expect(findWarnings(wrapper)).toEqual(warnings)
+    expect(findError(wrapper)).toEqual(result)
   })
 
-  it('shows no warning for a skipped run without reason', () => {
-    expect(
-      mountPanel(createBackupLog({ status: 'skipped' }))
-        .findComponent(TaskWarningsCard)
-        .exists()
-    ).toBe(false)
+  it('shows nothing for a skipped run without reason', () => {
+    const wrapper = mountPanel(createBackupLog({ status: 'skipped' }))
+
+    expect(wrapper.findComponent(TaskWarningsCard).exists()).toBe(false)
+    expect(wrapper.findComponent(BackupLogErrorsCard).exists()).toBe(false)
   })
 })
 

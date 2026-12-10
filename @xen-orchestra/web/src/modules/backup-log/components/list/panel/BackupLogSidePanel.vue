@@ -5,7 +5,7 @@
       <BackupLogSizeAndSpeedCard :backup-log />
       <BackupJobSchedulesCard v-if="schedules.length > 0" :schedules />
       <TaskWarningsCard v-if="warnings.warnings.length > 0" :task="warnings" />
-      <TaskErrorsCard v-if="error.result !== undefined" :task="error" />
+      <BackupLogErrorsCard v-if="error.result !== undefined" :backup-log :error="error.result" />
       <BackupLogBackedUpVmsCard v-if="job?.type === 'backup'" :backup-log />
     </template>
   </VtsSidePanel>
@@ -15,6 +15,7 @@
 import BackupJobSchedulesCard from '@/modules/backup-job/components/list/panel/cards/BackupJobSchedulesCard.vue'
 import { useXoBackupJobCollection } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import BackupLogBackedUpVmsCard from '@/modules/backup-log/components/list/panel/cards/BackupLogBackedUpVmsCard.vue'
+import BackupLogErrorsCard from '@/modules/backup-log/components/list/panel/cards/BackupLogErrorsCard.vue'
 import BackupLogInfosCard from '@/modules/backup-log/components/list/panel/cards/BackupLogInfosCard.vue'
 import BackupLogSizeAndSpeedCard from '@/modules/backup-log/components/list/panel/cards/BackupLogSizeAndSpeedCard.vue'
 import type { FrontXoBackupLog } from '@/modules/backup-log/remote-resources/use-xo-backup-log-collection.ts'
@@ -23,7 +24,6 @@ import {
   type FrontXoSchedule,
   useXoScheduleCollection,
 } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
-import TaskErrorsCard from '@/modules/task/components/list/panel/cards/TaskErrorsCard.vue'
 import TaskWarningsCard from '@/modules/task/components/list/panel/cards/TaskWarningsCard.vue'
 import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
 import VtsSidePanel from '@core/components/panel/VtsSidePanel.vue'
@@ -52,15 +52,7 @@ const schedules = computed(() => (schedule.value !== undefined ? [schedule.value
 
 const runError = computed(() => (backupLog !== undefined ? getBackupLogError(backupLog) : undefined))
 
-const warnings = computed(() => {
-  const logWarnings = (backupLog?.warnings as FrontXoTask['warnings']) ?? []
-
-  if (backupLog?.status !== 'skipped' || runError.value?.message === undefined) {
-    return { warnings: logWarnings }
-  }
-
-  return { warnings: [...logWarnings, { message: String(runError.value.message), data: runError.value }] }
-})
+const warnings = computed(() => ({ warnings: (backupLog?.warnings as FrontXoTask['warnings']) ?? [] }))
 
 const error = computed(() => {
   switch (backupLog?.status) {
@@ -68,6 +60,8 @@ const error = computed(() => {
       return { result: runError.value ?? { message: t('unknown-error') } }
     case 'interrupted':
       return { result: runError.value ?? { message: t('run-interrupted') } }
+    case 'skipped':
+      return { result: runError.value }
     default:
       return { result: undefined }
   }
