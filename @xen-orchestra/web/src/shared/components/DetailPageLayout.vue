@@ -11,7 +11,9 @@
         </div>
       </div>
     </div>
-    <slot name="panel" />
+    <template v-if="slots.panel" #panel>
+      <slot name="panel" />
+    </template>
   </component>
 </template>
 
