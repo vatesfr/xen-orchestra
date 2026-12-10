@@ -36,7 +36,12 @@ function createController(currentUser: XoUser) {
       create: () => ({ id: 'task-1', run: (fn: () => unknown) => fn() }),
     },
     xoApp: {
+      getAuthenticationTokensForUser: async (userId: XoUser['id']) =>
+        [{ id: 'token-1', user_id: userWithoutOtp.id }].filter(token => token.user_id === userId),
       getUser: async (id: XoUser['id']) => users.find(user => user.id === id),
+      updateAuthenticationToken: async (...args: unknown[]) => {
+        calls.push(['updateAuthenticationToken', ...args])
+      },
       updateUser: async (...args: unknown[]) => {
         calls.push(['updateUser', ...args])
       },
@@ -73,6 +78,28 @@ describe('UserController.updateUser', () => {
     await controller.updateUser(userWithOtp.id, { name: 'new name' })
 
     assert.deepEqual(calls, [['updateUser', userWithOtp.id, { name: 'new name', preferences: undefined }]])
+  })
+})
+
+describe('UserController.updateAuthenticationToken', () => {
+  it('updates the description of your own token', async () => {
+    const { calls, controller } = createController(userWithoutOtp)
+
+    await controller.updateAuthenticationToken(userWithoutOtp.id, 'token-1', { description: 'CI token' })
+
+    assert.deepEqual(calls, [
+      ['updateAuthenticationToken', { id: 'token-1', user_id: userWithoutOtp.id }, { description: 'CI token' }],
+    ])
+  })
+
+  it('throws forbiddenOperation for another user, even as an admin', async () => {
+    const { calls, controller } = createController(admin)
+
+    await assert.rejects(
+      controller.updateAuthenticationToken(userWithoutOtp.id, 'token-1', { description: 'CI token' }),
+      error => forbiddenOperation.is(error)
+    )
+    assert.deepEqual(calls, [])
   })
 })
 
