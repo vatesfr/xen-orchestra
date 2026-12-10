@@ -5,7 +5,7 @@
         <VtsDeleteButton
           :disabled="!canDeleteUsers"
           :busy="isDeletingUsers"
-          :tooltip="deleteUsersErrorMessage ?? false"
+          :hint="deleteUsersErrorMessage"
           @click="deleteUsers()"
         />
       </slot>
