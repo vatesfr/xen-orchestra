@@ -56,6 +56,9 @@ function createService({
         calls.push(['getAuthenticationTokensForUser', userId])
         return tokens.filter(token => token.user_id === userId)
       },
+      updateAuthenticationToken: async (...args: unknown[]) => {
+        calls.push(['updateAuthenticationToken', ...args])
+      },
     },
   } as unknown as RestApi
   return { calls, service: new UserService(restApi) }
@@ -205,6 +208,50 @@ describe('UserService.deleteAuthenticationToken', () => {
 
     await assert.rejects(
       service.deleteAuthenticationToken('user-1' as XoUser['id'], 'unknown' as XoAuthenticationToken['id']),
+      error => noSuchObject.is(error, { type: 'authentication-token' })
+    )
+    assert.deepEqual(calls, [['getAuthenticationTokensForUser', 'user-1']])
+  })
+})
+
+describe('UserService.updateAuthenticationToken', () => {
+  const tokens = [
+    { id: 'token-1', user_id: 'user-1' },
+    { id: 'token-2', user_id: 'user-2' },
+  ]
+
+  it('updates the description of a token of the user', async () => {
+    const { calls, service } = createService({ tokens })
+
+    await service.updateAuthenticationToken('user-1' as XoUser['id'], 'token-1' as XoAuthenticationToken['id'], {
+      description: 'CI token',
+    })
+
+    assert.deepEqual(calls, [
+      ['getAuthenticationTokensForUser', 'user-1'],
+      ['updateAuthenticationToken', { id: 'token-1', user_id: 'user-1' }, { description: 'CI token' }],
+    ])
+  })
+
+  it('rejects a token that does not belong to the given user without updating anything', async () => {
+    const { calls, service } = createService({ tokens })
+
+    await assert.rejects(
+      service.updateAuthenticationToken('user-1' as XoUser['id'], 'token-2' as XoAuthenticationToken['id'], {
+        description: 'CI token',
+      }),
+      error => noSuchObject.is(error, { type: 'authentication-token' })
+    )
+    assert.deepEqual(calls, [['getAuthenticationTokensForUser', 'user-1']])
+  })
+
+  it('rejects an unknown token', async () => {
+    const { calls, service } = createService({ tokens })
+
+    await assert.rejects(
+      service.updateAuthenticationToken('user-1' as XoUser['id'], 'unknown' as XoAuthenticationToken['id'], {
+        description: 'CI token',
+      }),
       error => noSuchObject.is(error, { type: 'authentication-token' })
     )
     assert.deepEqual(calls, [['getAuthenticationTokensForUser', 'user-1']])
