@@ -15,7 +15,7 @@ function makeXapi(targetVm) {
     getObjectByRef: () => targetVm,
     async setField(type, ref, field, value) {
       const next = { ...targetVm, [field]: value }
-      if (next.VCPUs_at_startup > next.VCPUs_max) {
+      if (Number(next.VCPUs_at_startup) > Number(next.VCPUs_max)) {
         throw new Error('INVALID_VALUE(VCPU values must satisfy: 0 < VCPUs_at_startup ≤ VCPUs_max)')
       }
       targetVm[field] = value
@@ -61,5 +61,14 @@ describe('importIncrementalVm() updating an existing VM', () => {
 
   it('lowers VCPUs_max below the previous VCPUs_at_startup', async () => {
     assert.deepEqual(await updateVcpus([4, 4], [2, 2]), [2, 2])
+  })
+
+  // XAPI int64 values may be strings, which do not order like numbers
+  it('raises string values from 8 to 16', async () => {
+    assert.deepEqual(await updateVcpus(['8', '8'], ['16', '16']), ['16', '16'])
+  })
+
+  it('lowers string values from 10 to 8', async () => {
+    assert.deepEqual(await updateVcpus(['10', '10'], ['8', '8']), ['8', '8'])
   })
 })

@@ -31,7 +31,8 @@ export async function updateMemoryFields(xapi, targetVm, vmRecord) {
 // when raising, set the max first, when lowering, set the value at startup first
 export async function updateVcpuFields(xapi, targetVm, vmRecord) {
   const fields = ['VCPUs_at_startup', 'VCPUs_max']
-  if (vmRecord.VCPUs_max > targetVm.VCPUs_max) {
+  // XAPI int64 values may be strings: compare them as numbers
+  if (Number(vmRecord.VCPUs_max) > Number(targetVm.VCPUs_max)) {
     fields.reverse()
   }
 
