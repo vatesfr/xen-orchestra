@@ -143,11 +143,11 @@ export default class About extends Component {
                     {_('getSupport', {
                       website: (
                         <a
-                          href='https://vates.tech/pricing-and-support/?pk_campaign=xoa_source_upgrade&pk_kwd=about'
+                          href='https://vates.tech/en/pricing-and-support/?pk_campaign=xoa_source_upgrade&pk_kwd=about'
                           target='_blank'
                           rel='noreferrer'
                         >
-                          https://xen-orchestra.com
+                          https://vates.tech/en/pricing-and-support
                         </a>
                       ),
                     })}
@@ -183,7 +183,7 @@ export default class About extends Component {
               </Row>
               <Row>
                 <Col mediumSize={6}>
-                  <a href='https://xen-orchestra.com/' target='_blank' rel='noreferrer'>
+                  <a href='https://vates.tech/en/contact/' target='_blank' rel='noreferrer'>
                     <Icon icon='help' size={4} />
                     <h4>{_('issues')}</h4>
                   </a>
@@ -203,14 +203,14 @@ export default class About extends Component {
               <Row>
                 <Col>
                   <h2 className='text-success'>{_('proSupportIncluded')}</h2>
-                  <a href='https://xen-orchestra.com/#!/member/products' target='_blank' rel='noreferrer'>
+                  <a href='https://account.vates.tech/#/products' target='_blank' rel='noreferrer'>
                     {_('xoAccount')}
                   </a>
                 </Col>
               </Row>
               <Row>
                 <Col mediumSize={6}>
-                  <a href='https://xen-orchestra.com/#!/member/support' target='_blank' rel='noreferrer'>
+                  <a href='https://account.vates.tech/#/support' target='_blank' rel='noreferrer'>
                     <Icon icon='help' size={4} />
                     <h4>{_('openTicket')}</h4>
                   </a>

@@ -3,7 +3,7 @@
   "name": "xo-common",
   "version": "0.11.0",
   "license": "AGPL-3.0-or-later",
-  "description": "Code shared between [XO](https://xen-orchestra.com) server and clients",
+  "description": "Code shared between [XO](https://xen-orchestra.org) server and clients",
   "homepage": "https://github.com/vatesfr/xen-orchestra/tree/master/packages/xo-common",
   "bugs": "https://github.com/vatesfr/xen-orchestra/issues",
   "repository": {

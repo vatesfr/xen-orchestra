@@ -435,7 +435,7 @@ export default {
           items: [
             {
               label: 'About Xen Orchestra',
-              href: 'https://xen-orchestra.com/#!/xo-home',
+              href: 'https://xen-orchestra.org/',
             },
             {
               label: 'Introduction',
