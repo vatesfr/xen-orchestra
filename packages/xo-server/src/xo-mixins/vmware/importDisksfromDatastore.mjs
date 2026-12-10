@@ -122,12 +122,19 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
   }
 
   // asked in both cases: the blocks written since `baseDiskPath`, or every block the disk uses.
-  // `undefined` when the host cannot answer for a whole disk, `importStream` then reads all of it
+  // `undefined` when the host cannot answer, `importStream` then reads all of it
   const dataMap = await esxi.getDataMap(vmId, datastoreName, diskPath, {
     baseDiskPath,
     changeTracking,
     signal: Task.abortSignal,
   })
+  if (dataMap === undefined && baseDiskPath !== undefined) {
+    // this pass usually runs with the source shut down: a whole disk instead of a delta is what makes
+    // it last, the user has to know why
+    Task.warning(
+      `the change tracking of the source could not describe the changes of ${diskPath} since the previous import, the whole disk is transferred`
+    )
+  }
   try {
     if (!existingVdi) {
       Task.info(`create a new VDI for ${diskPath}`)
