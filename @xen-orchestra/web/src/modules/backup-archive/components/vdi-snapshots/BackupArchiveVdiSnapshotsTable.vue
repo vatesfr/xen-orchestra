@@ -31,8 +31,10 @@ import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
+import { useTableSort } from '@core/packages/table'
 import { useBackupArchiveVdiSnapshotColumns } from '@core/tables/column-sets/backup-archive-vdi-snapshot-columns.ts'
 import { formatSizeRaw } from '@core/utils/size.util.ts'
+import { getStatusSortValue } from '@core/utils/status-sort-value.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -51,7 +53,19 @@ const { getVdiSnapshotById } = useXoVdiSnapshotCollection()
 
 const { items: filteredDisks, searchBindings } = useSearchFilter(() => disks)
 
-const { pageRecords: paginatedDisks, paginationBindings } = usePagination('backup-archive-vdi-snapshots', filteredDisks)
+const vdiSnapshotSort = useTableSort({
+  sortBy: {
+    name: (disk: BackupArchiveDisk) => disk.name || t('unknown'),
+    sizeOnDisk: (disk: BackupArchiveDisk) => disk.sizeOnDisk,
+    delta: (disk: BackupArchiveDisk) => getStatusSortValue(disk.isDifferencing),
+  },
+  defaultSort: { columnId: 'name', direction: 'asc' },
+  queryParam: 'backup-archive-vdi-snapshots.sort',
+})
+
+const { pageRecords: paginatedDisks, paginationBindings } = usePagination('backup-archive-vdi-snapshots', filteredDisks, {
+  sort: vdiSnapshotSort,
+})
 
 const state = useTableState({
   empty: () => {
@@ -80,10 +94,11 @@ const { HeadCells, BodyCells } = useBackupArchiveVdiSnapshotColumns({
               : undefined,
         }),
       sizeOnDisk: r => r(sizeOnDisk.value?.value, sizeOnDisk.value?.prefix),
-      delta: r => r(disk.isDifferencing === true),
+      delta: r => r(disk.isDifferencing ?? []),
       selectItem: r => r(() => (selectedDiskId.value = disk.id)),
     }
   },
+  sort: vdiSnapshotSort,
 })
 </script>
 

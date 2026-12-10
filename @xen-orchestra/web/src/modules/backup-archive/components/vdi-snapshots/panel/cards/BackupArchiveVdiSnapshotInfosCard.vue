@@ -14,8 +14,8 @@
       </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>
         <template #key>{{ t('delta') }}</template>
-        <template #value>
-          <VtsStatus :status="disk.isDifferencing === true" />
+        <template v-if="disk.isDifferencing !== undefined" #value>
+          <VtsStatus :status="disk.isDifferencing" />
         </template>
       </VtsCardRowKeyValue>
     </VtsCardRowList>
