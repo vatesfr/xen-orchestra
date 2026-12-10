@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { XoUser } from '@vates/types'
-import { forbiddenOperation, invalidCredentials, invalidParameters } from 'xo-common/api-errors.js'
+import type { XoAuthenticationToken, XoUser } from '@vates/types'
+import { forbiddenOperation, invalidCredentials, invalidParameters, noSuchObject } from 'xo-common/api-errors.js'
 
 import { ApiError } from '../helpers/error.helper.mjs'
 import { UserService } from './user.service.mjs'
@@ -20,11 +20,13 @@ function createService({
   currentUserPermission = 'none',
   authenticateError,
   deleteTokensError,
+  tokens = [],
 }: {
   currentUserId?: string
   currentUserPermission?: string
   authenticateError?: Error
   deleteTokensError?: Error
+  tokens?: { id: string; user_id: string }[]
 } = {}) {
   const calls: unknown[] = []
   const restApi = {
@@ -49,6 +51,10 @@ function createService({
         if (deleteTokensError !== undefined) {
           throw deleteTokensError
         }
+      },
+      getAuthenticationTokensForUser: async (userId: string) => {
+        calls.push(['getAuthenticationTokensForUser', userId])
+        return tokens.filter(token => token.user_id === userId)
       },
     },
   } as unknown as RestApi
@@ -164,5 +170,43 @@ describe('UserService.changePassword', () => {
       error => forbiddenOperation.is(error)
     )
     assert.deepEqual(calls, [])
+  })
+})
+
+describe('UserService.deleteAuthenticationToken', () => {
+  const tokens = [
+    { id: 'token-1', user_id: 'user-1' },
+    { id: 'token-2', user_id: 'user-2' },
+  ]
+
+  it('deletes a token of the user', async () => {
+    const { calls, service } = createService({ tokens })
+
+    await service.deleteAuthenticationToken('user-1' as XoUser['id'], 'token-1' as XoAuthenticationToken['id'])
+
+    assert.deepEqual(calls, [
+      ['getAuthenticationTokensForUser', 'user-1'],
+      ['deleteAuthenticationTokens', { filter: { __and: [{ user_id: 'user-1' }, { id: 'token-1' }] } }],
+    ])
+  })
+
+  it('rejects a token that does not belong to the given user without deleting anything', async () => {
+    const { calls, service } = createService({ tokens })
+
+    await assert.rejects(
+      service.deleteAuthenticationToken('user-1' as XoUser['id'], 'token-2' as XoAuthenticationToken['id']),
+      error => noSuchObject.is(error, { type: 'authentication-token' })
+    )
+    assert.deepEqual(calls, [['getAuthenticationTokensForUser', 'user-1']])
+  })
+
+  it('rejects an unknown token', async () => {
+    const { calls, service } = createService({ tokens })
+
+    await assert.rejects(
+      service.deleteAuthenticationToken('user-1' as XoUser['id'], 'unknown' as XoAuthenticationToken['id']),
+      error => noSuchObject.is(error, { type: 'authentication-token' })
+    )
+    assert.deepEqual(calls, [['getAuthenticationTokensForUser', 'user-1']])
   })
 })
