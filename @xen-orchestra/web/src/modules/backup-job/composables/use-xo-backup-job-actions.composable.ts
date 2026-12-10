@@ -106,7 +106,7 @@ export function useXoBackupJobActions(rawBackupJob: MaybeRefOrGetter<FrontAnyXoB
     })
   )
 
-  const moreActions = computed(() => [changeStateAction.value, manualRunAction.value, duplicateAction.value])
+  const moreActions = computed(() => [manualRunAction.value, duplicateAction.value, deleteAction.value])
 
   return { isEnabled, editAction, changeStateAction, manualRunAction, duplicateAction, deleteAction, moreActions }
 }

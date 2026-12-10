@@ -78,7 +78,6 @@
 <script lang="ts" setup>
 import { useXoBackupJobSettings } from '@/modules/backup-job/composables/use-xo-backup-job-settings.composable.ts'
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
-import { hasBackupJobSnapshotRetention } from '@/modules/backup-job/utils/xo-backup-job.util.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
 import VtsCardRowList from '@core/components/card/VtsCardRowList.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
@@ -105,15 +104,11 @@ const {
   reportWhenValueTranslation,
   settings,
   snapshotModeTranslation,
+  isVmBackupJob,
+  hasTransferSettings,
+  canSetCompression,
+  canSetOfflineBackup,
 } = useXoBackupJobSettings(() => backupJob)
-
-const isVmBackupJob = computed(() => backupJob.type === 'backup')
-
-const hasTransferSettings = computed(() => backupJob.type === 'backup' || backupJob.type === 'mirrorBackup')
-
-const canSetCompression = computed(() => backupJob.type === 'backup' && backupJob.mode === 'full')
-
-const canSetOfflineBackup = computed(() => backupJob.type === 'backup' && !hasBackupJobSnapshotRetention(backupJob))
 
 const reportRecipients = computed(() => settings.reportRecipients ?? [])
 </script>

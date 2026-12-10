@@ -79,13 +79,13 @@ function findCell(wrapper: VueWrapper, headerLabel: string) {
 }
 
 describe('backup job', () => {
-  it('links the backup job to the XO 5 backup overview, with the backup job icon', () => {
+  it('links the backup job to its detail page, with the backup job icon', () => {
     const link = findCell(mountTable([createVmBackupJob({ name: 'Nightly backup' })]), t('backup-job')).getComponent(
       UiLink
     )
 
     expect(link.text()).toBe('Nightly backup')
-    expect(link.attributes('href')).toBe('https://xo5.example.com/#/backup/overview')
+    expect(link.attributes('href')).toBe('/admin/backup-job/backup-job-123/logs')
     expect(link.props('icon')).toBe('object:backup-job')
   })
 

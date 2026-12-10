@@ -88,9 +88,43 @@ declare module 'vue-router/auto-routes' {
       '/admin/backup-and-replication',
       Record<never, never>,
       Record<never, never>,
+      | '/admin/backup-and-replication/archives'
+      | '/admin/backup-and-replication/archives/pool-metadata'
+      | '/admin/backup-and-replication/archives/vms'
+      | '/admin/backup-and-replication/archives/xo-config'
       | '/admin/backup-and-replication/backup-repositories'
       | '/admin/backup-and-replication/jobs'
       | '/admin/backup-and-replication/logs'
+    >,
+    '/admin/backup-and-replication/archives': RouteRecordInfo<
+      '/admin/backup-and-replication/archives',
+      '/admin/backup-and-replication/archives',
+      Record<never, never>,
+      Record<never, never>,
+      | '/admin/backup-and-replication/archives/pool-metadata'
+      | '/admin/backup-and-replication/archives/vms'
+      | '/admin/backup-and-replication/archives/xo-config'
+    >,
+    '/admin/backup-and-replication/archives/pool-metadata': RouteRecordInfo<
+      '/admin/backup-and-replication/archives/pool-metadata',
+      '/admin/backup-and-replication/archives/pool-metadata',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/admin/backup-and-replication/archives/vms': RouteRecordInfo<
+      '/admin/backup-and-replication/archives/vms',
+      '/admin/backup-and-replication/archives/vms',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/admin/backup-and-replication/archives/xo-config': RouteRecordInfo<
+      '/admin/backup-and-replication/archives/xo-config',
+      '/admin/backup-and-replication/archives/xo-config',
+      Record<never, never>,
+      Record<never, never>,
+      | never
     >,
     '/admin/backup-and-replication/backup-repositories': RouteRecordInfo<
       '/admin/backup-and-replication/backup-repositories',
@@ -111,6 +145,66 @@ declare module 'vue-router/auto-routes' {
       '/admin/backup-and-replication/logs',
       Record<never, never>,
       Record<never, never>,
+      | never
+    >,
+    '/admin/backup-archive/[id]': RouteRecordInfo<
+      '/admin/backup-archive/[id]',
+      '/admin/backup-archive/:id',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | '/admin/backup-archive/[id]/general'
+      | '/admin/backup-archive/[id]/vdis'
+    >,
+    '/admin/backup-archive/[id]/general': RouteRecordInfo<
+      '/admin/backup-archive/[id]/general',
+      '/admin/backup-archive/:id/general',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/backup-archive/[id]/vdis': RouteRecordInfo<
+      '/admin/backup-archive/[id]/vdis',
+      '/admin/backup-archive/:id/vdis',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/backup-job/[id]': RouteRecordInfo<
+      '/admin/backup-job/[id]',
+      '/admin/backup-job/:id',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | '/admin/backup-job/[id]/backed-up-vms'
+      | '/admin/backup-job/[id]/backup-targets'
+      | '/admin/backup-job/[id]/configuration'
+      | '/admin/backup-job/[id]/logs'
+    >,
+    '/admin/backup-job/[id]/backed-up-vms': RouteRecordInfo<
+      '/admin/backup-job/[id]/backed-up-vms',
+      '/admin/backup-job/:id/backed-up-vms',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/backup-job/[id]/backup-targets': RouteRecordInfo<
+      '/admin/backup-job/[id]/backup-targets',
+      '/admin/backup-job/:id/backup-targets',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/backup-job/[id]/configuration': RouteRecordInfo<
+      '/admin/backup-job/[id]/configuration',
+      '/admin/backup-job/:id/configuration',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/backup-job/[id]/logs': RouteRecordInfo<
+      '/admin/backup-job/[id]/logs',
+      '/admin/backup-job/:id/logs',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
       | never
     >,
     '/admin/backup-log/[id]': RouteRecordInfo<
@@ -601,11 +695,42 @@ declare module 'vue-router/auto-routes' {
     'src/pages/admin/backup-and-replication.vue': {
       routes:
         | '/admin/backup-and-replication'
+        | '/admin/backup-and-replication/archives'
+        | '/admin/backup-and-replication/archives/pool-metadata'
+        | '/admin/backup-and-replication/archives/vms'
+        | '/admin/backup-and-replication/archives/xo-config'
         | '/admin/backup-and-replication/backup-repositories'
         | '/admin/backup-and-replication/jobs'
         | '/admin/backup-and-replication/logs'
       views:
         | 'default'
+    }
+    'src/pages/admin/backup-and-replication/archives.vue': {
+      routes:
+        | '/admin/backup-and-replication/archives'
+        | '/admin/backup-and-replication/archives/pool-metadata'
+        | '/admin/backup-and-replication/archives/vms'
+        | '/admin/backup-and-replication/archives/xo-config'
+      views:
+        | 'default'
+    }
+    'src/pages/admin/backup-and-replication/archives/pool-metadata.vue': {
+      routes:
+        | '/admin/backup-and-replication/archives/pool-metadata'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-and-replication/archives/vms.vue': {
+      routes:
+        | '/admin/backup-and-replication/archives/vms'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-and-replication/archives/xo-config.vue': {
+      routes:
+        | '/admin/backup-and-replication/archives/xo-config'
+      views:
+        | never
     }
     'src/pages/admin/backup-and-replication/backup-repositories.vue': {
       routes:
@@ -622,6 +747,60 @@ declare module 'vue-router/auto-routes' {
     'src/pages/admin/backup-and-replication/logs.vue': {
       routes:
         | '/admin/backup-and-replication/logs'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-archive/[id].vue': {
+      routes:
+        | '/admin/backup-archive/[id]'
+        | '/admin/backup-archive/[id]/general'
+        | '/admin/backup-archive/[id]/vdis'
+      views:
+        | 'default'
+    }
+    'src/pages/admin/backup-archive/[id]/general.vue': {
+      routes:
+        | '/admin/backup-archive/[id]/general'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-archive/[id]/vdis.vue': {
+      routes:
+        | '/admin/backup-archive/[id]/vdis'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-job/[id].vue': {
+      routes:
+        | '/admin/backup-job/[id]'
+        | '/admin/backup-job/[id]/backed-up-vms'
+        | '/admin/backup-job/[id]/backup-targets'
+        | '/admin/backup-job/[id]/configuration'
+        | '/admin/backup-job/[id]/logs'
+      views:
+        | 'default'
+    }
+    'src/pages/admin/backup-job/[id]/backed-up-vms.vue': {
+      routes:
+        | '/admin/backup-job/[id]/backed-up-vms'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-job/[id]/backup-targets.vue': {
+      routes:
+        | '/admin/backup-job/[id]/backup-targets'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-job/[id]/configuration.vue': {
+      routes:
+        | '/admin/backup-job/[id]/configuration'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-job/[id]/logs.vue': {
+      routes:
+        | '/admin/backup-job/[id]/logs'
       views:
         | never
     }

@@ -36,6 +36,7 @@ import type { VmwareInventory } from './lib/xen-orchestra-vmware-explorer.mjs'
 import type { XoV2vStatus } from './lib/xen-orchestra-v2v.mjs'
 import type { RPU_RECOVERY_STEP_NAME } from './common.mjs'
 import {
+  EditVifProps,
   Xapi,
   XapiHostStats,
   XapiPoolStats,
@@ -353,12 +354,20 @@ export type XoApp = EventEmitter & {
     opts?: { bypassOtp?: boolean; bypassTaskCreation?: boolean }
   ) => Promise<{ bypassOtp: boolean; expiration: number; user: XoUser }>
   backupGuard(objectId: XapiXoRecord['id'], opts?: { bypassBackupCheck?: boolean; operation: string }): Promise<void>
+  /* recreates the VIF with the new MAC address, returns its new ID (unchanged if the MAC address already matches) */
+  changeVifMac(id: XoVif['id'], mac: string): Promise<XoVif['id']>
   /* Throw if no authorization */
   checkFeatureAuthorization(featureCode: FeatureCode): Promise<void>
   /* whether this machine can run the tools of an import from VMware */
   checkEsxiDependencies(): Promise<XoV2vStatus>
   /* Throw if the proxy cannot be reached */
   checkProxyHealth(id: XoProxy['id']): Promise<void>
+  /** restores the archive on the SR, starts the restored VM to check it boots, then destroys it */
+  checkVmBackupNg(
+    backupId: XoVmBackupArchive['id'],
+    srId: XoSr['id'],
+    settings?: { mapVdisSrs?: Record<string, XoSr['id']> }
+  ): Promise<void>
   /* validate, apply and persist the configuration of a plugin */
   configurePlugin(id: string, configuration: unknown, mergeWithExisting?: boolean): Promise<void>
   /* connect a server (XCP-ng/XenServer) */
@@ -474,6 +483,11 @@ export type XoApp = EventEmitter & {
   getPlugins(): Promise<XoPlugin[]>
   getProxy(id: XoProxy['id']): Promise<XoProxy>
   getProxyApplianceUpdaterState(id: XoProxy['id']): Promise<{ level: string; message: string; state: string }>
+  updateProxy(
+    id: XoProxy['id'],
+    updates: { address?: string | null; authenticationToken?: string; name?: string; vmUuid?: XoVm['id'] | null },
+    opts?: { requireAddressOrVm?: boolean }
+  ): Promise<XoProxy>
   getRemote(id: XoBackupRepository['id']): Promise<XoBackupRepository>
   getAllRemotes(): Promise<XoBackupRepository[]>
   removeRemote(id: XoBackupRepository['id']): Promise<void>
@@ -622,6 +636,8 @@ export type XoApp = EventEmitter & {
       startVm?: boolean
     }
   ): Promise<XoVm['uuid']>
+  /* moves the VIF to another network of its pool without changing its ID, then applies `props` to it */
+  moveVifToNetwork(id: XoVif['id'], network: XoNetwork, props?: EditVifProps): Promise<void>
   /**
    * Serve one disk of a backup archive as an iSCSI LUN and attach it to `host`
    * as an SR, read-only unless `cacheSrId` is set. Undone by `unmountBackupArchiveDisk`.

@@ -2,35 +2,35 @@ import { useWatchCollection } from '@/shared/composables/watch-collection.compos
 import { useXoCollectionState } from '@/shared/composables/xo-collection-state/use-xo-collection-state.ts'
 import { BASE_URL } from '@/shared/utils/fetch.util.ts'
 import { defineRemoteResource } from '@core/packages/remote-resource/define-remote-resource.ts'
-import type { XoBackupRepository, XoVmBackupArchive } from '@vates/types'
+import type { XoBackupRepository, XoPoolBackupArchive } from '@vates/types'
 import { toValue } from 'vue'
 
-export type FrontXoVmBackupArchive = Pick<XoVmBackupArchive, (typeof vmBackupArchiveFields)[number]>
+export type FrontXoPoolBackupArchive = Pick<XoPoolBackupArchive, (typeof poolBackupArchiveFields)[number]>
 
-const vmBackupArchiveFields = [
+const poolBackupArchiveFields = [
   'id',
-  'size',
-  'sizeOnDisk',
-  'vm',
   'type',
-  'mode',
   'timestamp',
-  'backupRepository', // `backupRepository` is needed by the predicate
-] as const satisfies readonly (keyof XoVmBackupArchive)[]
+  'jobId',
+  'jobName',
+  'pool',
+  'backupRepository',
+] as const satisfies readonly (keyof XoPoolBackupArchive)[]
 
-export const useXoVmBackupArchiveCollection = defineRemoteResource({
+export const useXoPoolBackupArchiveCollection = defineRemoteResource({
   url: (backupRepositoriesIds: XoBackupRepository['id'][]) => {
     const queryParamBackupRepositoriesIds = backupRepositoriesIds
       .map(backupRepositoryId => `backup-repository=${backupRepositoryId}`)
       .join('&')
 
-    return `${BASE_URL}/backup-archives?type=xo-vm-backup&fields=${vmBackupArchiveFields.join(',')}&ndjson=true&${queryParamBackupRepositoriesIds}`
+    return `${BASE_URL}/backup-archives?type=xo-pool-metadata-backup&fields=${poolBackupArchiveFields.join(',')}&ndjson=true&${queryParamBackupRepositoriesIds}`
   },
   stream: true,
   initWatchCollection: () =>
-    useWatchCollection<FrontXoVmBackupArchive>({
+    useWatchCollection<FrontXoPoolBackupArchive>({
+      collectionId: 'poolBackupArchive',
       resource: 'backup-archive',
-      fields: vmBackupArchiveFields,
+      fields: poolBackupArchiveFields,
       predicate(obj, context) {
         if (context === undefined || context.args === undefined || Array.isArray(obj)) {
           return true
@@ -39,10 +39,10 @@ export const useXoVmBackupArchiveCollection = defineRemoteResource({
         const [ids] = context.args
         const backupRepositoriesIds = toValue(ids)
 
-        return backupRepositoriesIds.includes(obj.backupRepository)
+        return obj.type === 'xo-pool-metadata-backup' && backupRepositoriesIds.includes(obj.backupRepository)
       },
     }),
-  initialData: () => [] as FrontXoVmBackupArchive[],
+  initialData: () => [] as FrontXoPoolBackupArchive[],
   state: (rawBackupArchives, context) =>
     useXoCollectionState(rawBackupArchives, {
       context,

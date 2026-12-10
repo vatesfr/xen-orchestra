@@ -4,7 +4,7 @@
       :id="backupJob.id"
       size="medium"
       :label="backupJob.name ?? t('untitled')"
-      :href="jobOverviewHref"
+      :to="{ name: '/admin/backup-job/[id]/logs', params: { id: backupJob.id } }"
       icon="object:backup-job"
     />
     <VtsCardRowList>
@@ -56,6 +56,18 @@
           <template #key>{{ t('health-check-sr') }}</template>
           <template #value />
         </VtsCardRowKeyValue>
+        <VtsCardRowKeyValue align-top>
+          <template #key>{{ t('health-check-tags') }}</template>
+          <template #value>
+            <UiTagsList v-if="healthCheckVmTags.length > 0">
+              <VtsTag v-for="tag in healthCheckVmTags" :key="tag" :value="tag" />
+            </UiTagsList>
+            <template v-else-if="healthCheckStatus !== 'disabled'">{{ t('all-vms') }}</template>
+          </template>
+          <template v-if="healthCheckVmTags.length > 0" #addons>
+            <VtsCopyButton :value="healthCheckVmTags.join(', ')" />
+          </template>
+        </VtsCardRowKeyValue>
       </template>
     </VtsCardRowList>
   </UiPanelCard>
@@ -68,19 +80,21 @@ import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/
 import {
   getBackupJobHealthCheckSrIds,
   getBackupJobHealthCheckStatus,
+  getBackupJobHealthCheckVmTags,
   isBackupJobEnabled,
 } from '@/modules/backup-job/utils/xo-backup-job.util.ts'
 import type { FrontXoSchedule } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import { useXoSrUtils } from '@/modules/storage-repository/composables/xo-sr-utils.composable.ts'
 import { useXoSrCollection } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
-import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
 import VtsCardRowList from '@core/components/card/VtsCardRowList.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
+import VtsTag from '@core/components/tag/VtsTag.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiPanelCard from '@core/components/ui/panel-card/UiPanelCard.vue'
 import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
+import UiTagsList from '@core/components/ui/tag/UiTagsList.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -91,13 +105,9 @@ const { backupJob, schedules } = defineProps<{
 
 const { t } = useI18n()
 
-const { buildXo5Route } = useXoRoutes()
-
 const { getSrById } = useXoSrCollection()
 
 const { getSrStatusIcon } = useXoSrUtils()
-
-const jobOverviewHref = computed(() => buildXo5Route('/backup/overview'))
 
 const { getBackupJobTypeLabels } = useXoBackupJobTypeLabels()
 
@@ -118,4 +128,6 @@ const healthCheckSrs = computed(() =>
     return { id, sr, icon: sr !== undefined ? getSrStatusIcon(sr) : undefined }
   })
 )
+
+const healthCheckVmTags = computed(() => getBackupJobHealthCheckVmTags(backupJob))
 </script>

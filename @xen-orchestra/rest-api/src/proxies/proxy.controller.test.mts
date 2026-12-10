@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { incorrectState } from 'xo-common/api-errors.js'
+import { forbiddenOperation, incorrectState } from 'xo-common/api-errors.js'
 
 import { ApiError } from '../helpers/error.helper.mjs'
 import { ProxyController } from './proxy.controller.mjs'
@@ -169,6 +169,89 @@ describe('ProxyController.upgradeProxy', () => {
         controller.upgradeProxy(proxyId, undefined, true),
         error => error instanceof ApiError && error.status === 502 && error.message === 'Proxy unreachable'
       )
+    })
+  }
+})
+
+function createUpdateController({ permission = 'admin' }: { permission?: string } = {}) {
+  const calls: unknown[] = []
+  const restApi = {
+    getCurrentUser: () => ({ id: 'user-id', permission }),
+    getObject: (...args: unknown[]) => {
+      calls.push(['getObject', ...args])
+    },
+    xoApp: {
+      updateProxy: async (...args: unknown[]) => {
+        calls.push(['updateProxy', ...args])
+      },
+    },
+  } as unknown as RestApi
+  const controller = new ProxyController(restApi)
+  return { calls, controller }
+}
+
+describe('ProxyController.updateProxy', () => {
+  it('forwards the body to updateProxy after checking the VM exists', async () => {
+    const { calls, controller } = createUpdateController()
+    const body = { address: '192.168.1.10:443', name: 'My proxy', vmUuid }
+
+    await controller.updateProxy(proxyId, body)
+
+    assert.deepEqual(calls, [
+      ['getObject', vmUuid, 'VM'],
+      ['updateProxy', proxyId, body, { requireAddressOrVm: true }],
+    ])
+  })
+
+  it('only forwards address, name and vmUuid', async () => {
+    const { calls, controller } = createUpdateController()
+    const body = { name: 'My proxy', authenticationToken: 'token' }
+
+    await controller.updateProxy(proxyId, body)
+
+    assert.deepEqual(calls, [
+      [
+        'updateProxy',
+        proxyId,
+        { address: undefined, name: 'My proxy', vmUuid: undefined },
+        { requireAddressOrVm: true },
+      ],
+    ])
+  })
+
+  it('forwards null to remove address or vmUuid, requiring the proxy to keep one of them', async () => {
+    const { calls, controller } = createUpdateController()
+
+    await controller.updateProxy(proxyId, { address: null })
+
+    assert.deepEqual(calls, [
+      ['updateProxy', proxyId, { address: null, name: undefined, vmUuid: undefined }, { requireAddressOrVm: true }],
+    ])
+  })
+
+  it('lets a non-admin change the name', async () => {
+    const { calls, controller } = createUpdateController({ permission: 'none' })
+
+    await controller.updateProxy(proxyId, { name: 'My proxy' })
+
+    assert.deepEqual(calls, [
+      [
+        'updateProxy',
+        proxyId,
+        { address: undefined, name: 'My proxy', vmUuid: undefined },
+        { requireAddressOrVm: true },
+      ],
+    ])
+  })
+
+  for (const body of [{ address: 'attacker:443' }, { address: null }, { vmUuid }, { vmUuid: null }]) {
+    it(`refuses ${JSON.stringify(body)} to a non-admin`, async () => {
+      const { calls, controller } = createUpdateController({ permission: 'none' })
+
+      await assert.rejects(controller.updateProxy(proxyId, { name: 'My proxy', ...body }), error =>
+        forbiddenOperation.is(error)
+      )
+      assert.deepEqual(calls, [])
     })
   }
 })
