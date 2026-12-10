@@ -7,7 +7,7 @@
     >
       {{ branch.data.name_label || '(Pool)' }}
       <template #addons>
-        <VtsActionsMenu placement="bottom-start">
+        <VtsActionsMenu :key="branch.dataId" placement="bottom-start">
           <PoolTreeActions :pool="branch.data" />
         </VtsActionsMenu>
       </template>

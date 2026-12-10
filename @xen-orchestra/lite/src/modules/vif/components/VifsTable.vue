@@ -42,13 +42,16 @@ import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
+import { useVifLockingModeLabel } from '@core/composables/vif-locking-mode-label.composable.ts'
 import { icon } from '@core/icons'
 import { useMapper } from '@core/packages/mapper'
+import { useTableSort } from '@core/packages/table'
 import { type ActionItem } from '@core/tables/column-definitions/action-column.ts'
 import { useVifNetworkColumns } from '@core/tables/column-sets/vif-network-columns.ts'
 import { renderBodyCell } from '@core/tables/helpers/render-body-cell.ts'
 import { CONNECTION_ACTION, CONNECTION_STATUS } from '@core/types/connection.ts'
 import { getUniqueIpAddressesForDevice } from '@core/utils/ip-address.utils.ts'
+import { getStatusSortValue } from '@core/utils/status-sort-value.util.ts'
 import { logicNot } from '@vueuse/math'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -92,7 +95,25 @@ const getIpAddresses = (vif: XenApiVif) => {
   return getUniqueIpAddressesForDevice(networks, vif.device)
 }
 
-const { pageRecords: paginatedVifs, paginationBindings } = usePagination('vifs', filteredVifs)
+const getStatus = (vif: XenApiVif) =>
+  vif.currently_attached ? CONNECTION_STATUS.CONNECTED : CONNECTION_STATUS.DISCONNECTED
+
+const { getLockingModeLabel } = useVifLockingModeLabel()
+
+const vifNetworkSort = useTableSort({
+  sortBy: {
+    network: (vif: XenApiVif) => getNetworkName(vif),
+    device: (vif: XenApiVif) => vif.device,
+    status: (vif: XenApiVif) => getStatusSortValue(getStatus(vif)),
+    ipsAddresses: (vif: XenApiVif) => getIpAddresses(vif)[0],
+    macAddresses: (vif: XenApiVif) => vif.MAC,
+    mtu: (vif: XenApiVif) => vif.MTU,
+    lockingMode: (vif: XenApiVif) => getLockingModeLabel(vif.locking_mode),
+  },
+  queryParam: 'vifs.sort',
+})
+
+const { pageRecords: paginatedVifs, paginationBindings } = usePagination('vifs', filteredVifs, { sort: vifNetworkSort })
 
 const { HeadCells, BodyCells } = useVifNetworkColumns({
   body: (vif: XenApiVif) => {
@@ -161,7 +182,7 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
             })
           : renderBodyCell(),
       device: r => r(t('vif-device', { device: vif.device })),
-      status: r => r(vif.currently_attached ? CONNECTION_STATUS.CONNECTED : CONNECTION_STATUS.DISCONNECTED),
+      status: r => r(getStatus(vif)),
       ipsAddresses: r => r(ipAddresses.value),
       macAddresses: r => r(vif.MAC),
       mtu: r => r(vif.MTU),
@@ -185,6 +206,7 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
         }),
     }
   },
+  sort: vifNetworkSort,
 })
 </script>
 

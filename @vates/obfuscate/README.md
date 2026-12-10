@@ -97,6 +97,17 @@ redactUrls('s3://KEY:secret@s3.lan/bucket?encryptionKey=foo', '*')
 // → 's3://*@s3.lan/bucket?encryptionKey=*'
 ```
 
+### `redactUrlPath(string, [replacement])`
+
+> Replace the secrets found in the path of a URL (e.g. the id of an authentication token, which is the token itself), typically before logging a request.
+
+```js
+import { redactUrlPath } from '@vates/obfuscate'
+
+redactUrlPath('/rest/v0/users/me/authentication_tokens/N6Wp0SlQ3SI9?fields=id', '*')
+// → '/rest/v0/users/me/authentication_tokens/*?fields=id'
+```
+
 ## Contributions
 
 Contributions are _very_ welcomed, either on the documentation or on

@@ -5,7 +5,7 @@ export interface UpdateUserRequestBody {
   lastname?: string
   name?: string
   permission?: XoUser['permission']
-  preferences?: Record<string, string>
+  preferences?: Omit<XoUser['preferences'], 'otp'>
   username?: string
 }
 

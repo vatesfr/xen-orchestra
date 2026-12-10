@@ -1,5 +1,5 @@
 import BackupJobMoreActions from '@/modules/backup-job/components/actions/BackupJobMoreActions.vue'
-import BackupJobDeleteButton from '@/modules/backup-job/components/actions/delete/BackupJobDeleteButton.vue'
+import BackupJobChangeStateButton from '@/modules/backup-job/components/actions/change-state/BackupJobChangeStateButton.vue'
 import BackupJobEditButton from '@/modules/backup-job/components/actions/edit/BackupJobEditButton.vue'
 import BackupJobSidePanel from '@/modules/backup-job/components/list/panel/BackupJobSidePanel.vue'
 import BackupJobBackedUpVmsCard from '@/modules/backup-job/components/list/panel/cards/BackupJobBackedUpVmsCard.vue'
@@ -89,7 +89,7 @@ beforeEach(() => {
 
 const global = {
   ...createGlobalTestConfig(),
-  stubs: { BackupJobEditButton: true, BackupJobDeleteButton: true, BackupJobMoreActions: true },
+  stubs: { BackupJobChangeStateButton: true, BackupJobEditButton: true, BackupJobMoreActions: true },
 }
 
 function mountSidePanel(backupJob: FrontAnyXoBackupJob) {
@@ -147,15 +147,15 @@ it('shows nothing without selected backup job', () => {
 
   expect(wrapper.findComponent(BackupJobInfosCard).exists()).toBe(false)
   expect(wrapper.findComponent(BackupJobEditButton).exists()).toBe(false)
-  expect(wrapper.findComponent(BackupJobDeleteButton).exists()).toBe(false)
+  expect(wrapper.findComponent(BackupJobChangeStateButton).exists()).toBe(false)
 })
 
 it('offers to edit the backup job directly', () => {
   expect(mountSidePanel(vmBackupJob).getComponent(BackupJobEditButton).props('backupJob')).toEqual(vmBackupJob)
 })
 
-it('offers to delete the backup job directly', () => {
-  expect(mountSidePanel(vmBackupJob).getComponent(BackupJobDeleteButton).props('backupJob')).toEqual(vmBackupJob)
+it('offers to change the state of the backup job directly', () => {
+  expect(mountSidePanel(vmBackupJob).getComponent(BackupJobChangeStateButton).props('backupJob')).toEqual(vmBackupJob)
 })
 
 it('offers the other actions of the backup job in the more actions menu', async () => {

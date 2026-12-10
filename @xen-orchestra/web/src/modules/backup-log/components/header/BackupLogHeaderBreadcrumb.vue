@@ -1,7 +1,7 @@
 <template>
   <div class="backup-log-header-breadcrumb">
     <UiBreadcrumb :size>
-      <UiLink :size :to="{ name: '/admin/backup-and-replication/logs' }" icon="object:backup-archive">
+      <UiLink :size :to="{ name: '/admin/backup-and-replication/jobs' }" icon="object:backup-archive">
         {{ t('backup-and-replication') }}
       </UiLink>
       <UiLink :size :to="{ name: '/admin/backup-and-replication/logs' }">

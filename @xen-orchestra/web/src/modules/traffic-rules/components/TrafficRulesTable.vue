@@ -64,6 +64,7 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { useTrafficRulesColumns } from '@core/tables/column-sets/traffic-rules-columns.ts'
 import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
 import { useNumberSchema } from '@core/utils/query-builder/use-number-schema.ts'
@@ -131,8 +132,6 @@ const enrichedRules = computed(() =>
 )
 const { searchBindings, items: filteredRules } = useQueryBuilderFilter('trafficRule', () => enrichedRules.value)
 
-const { pageRecords: paginatedRules, paginationBindings } = usePagination('trafficRules', filteredRules)
-
 const schema = useQueryBuilderSchema<EnrichedTrafficRule>({
   '': useStringSchema(t('any-property')),
   networkLabel: useStringSchema(t('network')),
@@ -157,6 +156,24 @@ const state = useTableState({
       : filteredRules.value.length === 0
         ? { type: 'no-result' }
         : false,
+})
+
+const trafficRulesSort = useTableSort({
+  sortBy: {
+    network: (rule: EnrichedTrafficRule) => rule.networkLabel,
+    priority: (rule: EnrichedTrafficRule) => rule.rank,
+    policy: (rule: EnrichedTrafficRule) => getPolicy(rule).label,
+    protocol: (rule: EnrichedTrafficRule) => getTrafficRuleProtocolLabel(rule),
+    directionA: (rule: EnrichedTrafficRule) => rule.directionA,
+    target: (rule: EnrichedTrafficRule) => rule.ipRange,
+    directionB: (rule: EnrichedTrafficRule) => rule.directionB,
+    object: (rule: EnrichedTrafficRule) => rule.objectLabel,
+  },
+  queryParam: 'trafficRules.sort',
+})
+
+const { pageRecords: paginatedRules, paginationBindings } = usePagination('trafficRules', filteredRules, {
+  sort: trafficRulesSort,
 })
 
 const { HeadCells, BodyCells } = useTrafficRulesColumns({
@@ -194,6 +211,7 @@ const { HeadCells, BodyCells } = useTrafficRulesColumns({
         }),
     }
   },
+  sort: trafficRulesSort,
 })
 </script>
 
