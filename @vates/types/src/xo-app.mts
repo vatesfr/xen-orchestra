@@ -475,6 +475,8 @@ export type XoApp = EventEmitter & {
   getPlugin(id: XoPlugin['id']): Promise<XoPlugin>
   getPlugins(): Promise<XoPlugin[]>
   getProxy(id: XoProxy['id']): Promise<XoProxy>
+  /** Unlike getProxy, does not contact the appliance, to avoid waiting for timeout when unreachable */
+  getProxyVmUuid(id: XoProxy['id']): Promise<XoVm['id'] | undefined>
   getProxyApplianceUpdaterState(id: XoProxy['id']): Promise<{ level: string; message: string; state: string }>
   getRemote(id: XoBackupRepository['id']): Promise<XoBackupRepository>
   getAllRemotes(): Promise<XoBackupRepository[]>

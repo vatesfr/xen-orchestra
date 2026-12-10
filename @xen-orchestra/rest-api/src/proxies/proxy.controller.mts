@@ -48,7 +48,7 @@ import { RestApi } from '../rest-api/rest-api.mjs'
  */
 export async function getProxyVms(restApi: RestApi, id: XoProxy['id']): Promise<XoVm[]> {
   try {
-    const { vmUuid } = await restApi.xoApp.getProxy(id)
+    const vmUuid = await restApi.xoApp.getProxyVmUuid(id)
     if (vmUuid === undefined) {
       return []
     }
