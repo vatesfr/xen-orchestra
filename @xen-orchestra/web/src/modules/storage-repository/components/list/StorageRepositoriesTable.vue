@@ -3,10 +3,11 @@
     <UiTitle>
       {{ t('storage-repositories') }}
       <template #action>
+        <slot name="title-actions" />
         <UiLink size="medium" :href>{{ t('configure-in-xo-5') }}</UiLink>
       </template>
     </UiTitle>
-    <VtsQueryBuilder :model-value="filter" :schema @search="filter = $event" />
+    <VtsQueryBuilder v-bind="searchBindings" :schema />
     <div class="container">
       <VtsTable :state :pagination-bindings sticky="right">
         <thead>
@@ -45,8 +46,10 @@ import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
+import { useTableSort } from '@core/packages/table'
 import { useSrColumns } from '@core/tables/column-sets/sr-columns.ts'
 import { shouldShowTargetCount } from '@core/utils/sr.utils.ts'
+import { getUsageRatio } from '@core/utils/usage-ratio.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -62,6 +65,10 @@ const {
   error?: boolean
 }>()
 
+defineSlots<{
+  'title-actions'(): any
+}>()
+
 const { t } = useI18n()
 
 const { buildXo5Route } = useXoRoutes()
@@ -71,7 +78,9 @@ const selectedSrId = useRouteQuery('id')
 
 const { isDefaultSr } = useXoSrCollection()
 
-const { items: filteredSrs, filter, schema } = useSrQueryBuilder('sr', () => rawSrs)
+const { getSrAccessModeLabel } = useXoSrUtils()
+
+const { items: filteredSrs, searchBindings, schema } = useSrQueryBuilder('sr', () => rawSrs)
 
 const state = useTableState({
   busy: () => busy,
@@ -83,8 +92,6 @@ const state = useTableState({
         ? { type: 'no-result' }
         : false,
 })
-
-const { pageRecords: paginatedSrs, paginationBindings } = usePagination('srs', filteredSrs)
 
 const { getSrPbdsSignature } = useGetPbdsInScope()
 
@@ -99,12 +106,26 @@ function getPrimaryIcon(sr: FrontXoSr) {
   }
 }
 
+const srSort = useTableSort({
+  sortBy: {
+    storageRepository: (sr: FrontXoSr) => sr.name_label,
+    description: (sr: FrontXoSr) => sr.name_description,
+    storageFormat: (sr: FrontXoSr) => sr.SR_type,
+    accessMode: (sr: FrontXoSr) => getSrAccessModeLabel(sr),
+    usedSpace: (sr: FrontXoSr) => getUsageRatio(sr.physical_usage, sr.size),
+  },
+  defaultSort: { columnId: 'storageRepository', direction: 'asc' },
+  queryParam: 'srs.sort',
+})
+
+const { pageRecords: paginatedSrs, paginationBindings } = usePagination('srs', filteredSrs, { sort: srSort })
+
 const { HeadCells, BodyCells } = useSrColumns({
   exclude: ['checkbox'],
   body: (sr: FrontXoSr) => {
     const rightIcon = computed(() => getPrimaryIcon(sr))
 
-    const { srStatusIcon, getSrAccessModeLabel } = useXoSrUtils(sr, () => scope)
+    const { srStatusIcon } = useXoSrUtils(sr, () => scope)
 
     const { deleteSrs, canDeleteSrs, isDeletingSrs } = useSrDelete(() => [sr])
 
@@ -180,6 +201,7 @@ const { HeadCells, BodyCells } = useSrColumns({
         }),
     }
   },
+  sort: srSort,
 })
 </script>
 

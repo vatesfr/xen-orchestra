@@ -2,9 +2,10 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { formatDateTime } from '@xen-orchestra/xapi'
+import { Task } from '@vates/task'
 
 import { AbstractXapi } from './_AbstractXapi.mjs'
-import { DATETIME, EXPORTED_SUCCESSFULLY, JOB_ID, SCHEDULE_ID } from '../../_otherConfig.mjs'
+import { DATETIME, EXPORTED_SUCCESSFULLY, JOB_ID, SCHEDULE_ID, VM_UUID } from '../../_otherConfig.mjs'
 
 // Build an AbstractXapi instance without running its heavy constructor, then
 // assign only the fields the method under test reads.
@@ -655,5 +656,450 @@ describe('run() purges the snapshot data only while the snapshot exists', () => 
 
     assert.equal(calls.markExportSuccessfull, 0, 'the live VM is not marked as exported')
     assert.deepEqual(calls.vmDestroyed, [], 'the live VM must never be destroyed')
+  })
+})
+
+describe('after an abort', () => {
+  it('_snapshot() passes the abort signal to the snapshot', async () => {
+    const vmTask = new Task({ skipSubtasksAfterAbort: true, onProgress() {} })
+    let received
+    const runner = makeRunner({
+      _settings: { bypassVdiChainsCheck: true },
+      _vm: {
+        $ref: 'vm-ref',
+        uuid: 'vm-uuid',
+        $snapshot: async opts => {
+          received = opts
+          // the backup is aborted while the snapshot is being taken
+          vmTask.abort()
+          throw new Error('stop after the snapshot call')
+        },
+      },
+      _xapi: {},
+      _mustDoSnapshot: async () => true,
+    })
+
+    await vmTask.run(() => assert.rejects(runner._snapshot(), /stop after the snapshot call/)).catch(() => {})
+
+    assert.ok(received.signal instanceof AbortSignal, 'the snapshot gets a signal')
+    assert.equal(received.signal.aborted, true, 'the snapshot gets the abort signal of the backup')
+  })
+
+  it('run() still applies the retention and restores the blocked operations, but skips the health check', async () => {
+    const calls = []
+    const vmTask = new Task({ skipSubtasksAfterAbort: true, onProgress() {} })
+    const runner = makeRunner({
+      _settings: { offlineBackup: false, snapshotRetention: 0 },
+      _vm: {
+        uuid: 'live-uuid',
+        power_state: 'Halted',
+        blocked_operations: {},
+        update_blocked_operations: async ops => {
+          calls.push(Object.values(ops).every(_ => _ === null) ? 'unblock' : 'block')
+        },
+        $call: async () => {},
+      },
+      _writers: new Set([{ beforeBackup: async () => {}, afterBackup: async () => calls.push('afterBackup') }]),
+      _xapi: {},
+      _cleanMetadata: async () => {},
+      _fetchJobSnapshots: async () => {},
+      _selectBaseVm: async () => {},
+      _removeUnusedSnapshots: async () => calls.push('removeUnusedSnapshots'),
+      _removeSnapshotData: async () => calls.push('removeSnapshotData'),
+      _healthCheck: async () => calls.push('healthCheck'),
+      _snapshot: async function () {
+        this._exportedVm = { $ref: 'snapshot-ref', is_a_snapshot: true }
+      },
+      // a transfer, aborted while it runs
+      _copy: () =>
+        new Promise((resolve, reject) => {
+          const signal = Task.abortSignal
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+          setImmediate(() => {
+            calls.push('abort')
+            vmTask.abort()
+          })
+        }),
+    })
+
+    await vmTask.run(() => assert.rejects(runner.run(), { name: 'AbortError' })).catch(() => {})
+
+    assert.deepEqual(calls, [
+      'block',
+      'removeUnusedSnapshots',
+      'abort',
+      'removeUnusedSnapshots',
+      'removeSnapshotData',
+      'unblock',
+      'afterBackup',
+    ])
+  })
+
+  for (const offline of ['offlineBackup', 'offlineSnapshot']) {
+    it(`run() does not shut down the VM for an ${offline} aborted before the shutdown`, async () => {
+      const calls = []
+      const vmTask = new Task({ skipSubtasksAfterAbort: true, onProgress() {} })
+      const runner = makeRunner({
+        _settings: { [offline]: true, snapshotRetention: 0 },
+        _vm: {
+          uuid: 'live-uuid',
+          power_state: 'Running',
+          blocked_operations: {},
+          update_blocked_operations: async ops => {
+            calls.push(Object.values(ops).every(_ => _ === null) ? 'unblock' : 'block')
+          },
+          $call: async () => {},
+          $callAsync: async method => calls.push(method),
+        },
+        _writers: new Set([
+          {
+            // the clean-vm of `beforeBackup()` swallows its own abort error and resolves
+            beforeBackup: async () => {
+              vmTask.abort()
+            },
+            afterBackup: async () => calls.push('afterBackup'),
+          },
+        ]),
+        _xapi: {},
+        _cleanMetadata: async () => {},
+        _fetchJobSnapshots: async () => {},
+        _selectBaseVm: async () => {},
+        _removeUnusedSnapshots: async () => {},
+        _removeSnapshotData: async () => {},
+        _healthCheck: async () => calls.push('healthCheck'),
+        _snapshot: async () => calls.push('snapshot'),
+        _copy: async () => calls.push('copy'),
+      })
+
+      await vmTask.run(() => assert.rejects(runner.run(), { name: 'AbortError' })).catch(() => {})
+
+      assert.deepEqual(calls, ['block', 'unblock', 'afterBackup'])
+    })
+  }
+})
+
+describe('_fetchJobSnapshots() diskless VM snapshot detection', () => {
+  const makeFetchRunner = ({ vmVbds, snapshotVbds }) => {
+    const jobSnapshot = {
+      $ref: 'snap-ref',
+      $snapshot_of: {},
+      $VBDs: snapshotVbds,
+      other_config: { [JOB_ID]: 'job-1', [VM_UUID]: 'vm-uuid', [DATETIME]: '20240101T00:00:00Z' },
+    }
+    return makeRunner({
+      _jobId: 'job-1',
+      _vm: { uuid: 'vm-uuid', $VBDs: vmVbds, $snapshots: [jobSnapshot] },
+      _xapi: { objects: { indexes: { type: { VDI: {} } } } },
+    })
+  }
+  const trackedSnapshotRefs = runner => runner._disklessJobSnapshotVms.map(({ $ref }) => $ref)
+
+  it('tracks VM snapshots of a VM with only an empty CD drive', async () => {
+    const cdDrive = { type: 'CD', VDI: 'OpaqueRef:NULL' }
+    const runner = makeFetchRunner({ vmVbds: [cdDrive], snapshotVbds: [cdDrive] })
+
+    await runner._fetchJobSnapshots()
+
+    assert.deepEqual(trackedSnapshotRefs(runner), ['snap-ref'], 'a CD drive must not prevent the diskless retention')
+  })
+
+  it('tracks VM snapshots of a VM whose only disk is [NOBAK]', async () => {
+    // the ignored disk is on the VM, but not on its snapshot
+    const runner = makeFetchRunner({ vmVbds: [{ type: 'Disk', VDI: 'nobak-vdi-ref' }], snapshotVbds: [] })
+
+    await runner._fetchJobSnapshots()
+
+    assert.deepEqual(trackedSnapshotRefs(runner), ['snap-ref'], 'a snapshot without disk must be tracked at VM level')
+  })
+
+  it('does not use the diskless retention for a snapshot with a disk', async () => {
+    const runner = makeFetchRunner({
+      vmVbds: [{ type: 'Disk', VDI: 'vdi-ref' }],
+      snapshotVbds: [{ type: 'Disk', VDI: 'snapshot-vdi-ref' }],
+    })
+
+    await runner._fetchJobSnapshots()
+
+    assert.deepEqual(trackedSnapshotRefs(runner), [], 'this snapshot is handled through its VDIs')
+  })
+
+  it('does not use the diskless retention when a VBD of the snapshot is not in the cache', async () => {
+    const runner = makeFetchRunner({ vmVbds: [{ type: 'Disk', VDI: 'vdi-ref' }], snapshotVbds: [undefined] })
+
+    await runner._fetchJobSnapshots()
+
+    assert.deepEqual(trackedSnapshotRefs(runner), [], 'an unknown VBD may be a disk')
+  })
+})
+
+describe('_removeUnusedSnapshots() applies one retention across VDI-reached and diskless snapshots', () => {
+  // A VM that switched between "no backed up disk" and "at least one disk"
+  // has snapshots of both kinds: the retention must apply to their union, not
+  // keep `snapshotRetention` snapshots of each kind.
+  const OLD_DATETIME = '20240101T00:00:00Z'
+  const NEW_DATETIME = '20240102T00:00:00Z'
+
+  const makeSwitchedRunner = ({ oldIsDiskless }) => {
+    const destroyed = []
+
+    const disklessSnapshot = datetime => ({
+      $ref: 'vm-diskless',
+      other_config: { [DATETIME]: datetime, [SCHEDULE_ID]: 'schedule-1' },
+    })
+    const snapshotVm = { $ref: 'vm-with-disk', is_control_domain: false, $snapshot_of: 'live-vm-ref', other_config: {} }
+    const vdiSnapshot = datetime => ({
+      $ref: 'vdi-with-disk',
+      other_config: { [DATETIME]: datetime, [SCHEDULE_ID]: 'schedule-1' },
+      $VBDs: [{ $VM: snapshotVm }],
+    })
+
+    const vm = disklessSnapshot(oldIsDiskless ? OLD_DATETIME : NEW_DATETIME)
+    const vdi = vdiSnapshot(oldIsDiskless ? NEW_DATETIME : OLD_DATETIME)
+    const registry = { [vm.$ref]: vm, [vdi.$ref]: vdi }
+
+    const runner = makeRunner({
+      _vm: { uuid: 'live-uuid', $snapshots: [] },
+      _baseSettings: { snapshotRetention: 1 },
+      _jobSnapshotVdis: [vdi],
+      _disklessJobSnapshotVms: [vm],
+      job: { mode: 'full', settings: {} },
+      _xapi: {
+        barrier: async () => {},
+        getObject: ref => registry[ref],
+        VM_destroy: async ref => {
+          destroyed.push(ref)
+        },
+        VDI_destroy: async ref => {
+          destroyed.push(ref)
+        },
+      },
+    })
+
+    return { runner, destroyed }
+  }
+
+  it('removes the older diskless snapshot once a disk was added', async () => {
+    const { runner, destroyed } = makeSwitchedRunner({ oldIsDiskless: true })
+
+    await runner._removeUnusedSnapshots()
+
+    assert.deepEqual(destroyed, ['vm-diskless'], 'only the older, diskless, snapshot should be removed')
+  })
+
+  it('removes the older snapshot with a disk once the VM became diskless', async () => {
+    const { runner, destroyed } = makeSwitchedRunner({ oldIsDiskless: false })
+
+    await runner._removeUnusedSnapshots()
+
+    assert.deepEqual(destroyed, ['vm-with-disk'], 'only the older snapshot, reached through its VDI, should be removed')
+  })
+})
+
+describe('with the cleanup skipped', () => {
+  // runs `fn(task)` inside a task, as the VM runners are run inside their VM task
+  const runInTask = fn => {
+    const task = new Task({ onProgress() {} })
+    return task.run(() => fn(task))
+  }
+
+  // `count` old exported snapshots of the job, which a retention of 0 removes, plus an old snapshot of a VM without
+  // disks and a temporary snapshot left by a failed run
+  const makeRetentionRunner = ({ count, onDestroy }) => {
+    const destroyed = []
+    const registry = {}
+    const vdis = []
+    const disklessVm = {
+      $ref: 'diskless-vm',
+      other_config: {
+        [DATETIME]: '20231231T00:00:00Z',
+        [SCHEDULE_ID]: 'schedule-1',
+        [EXPORTED_SUCCESSFULLY]: 'true',
+      },
+    }
+    registry[disklessVm.$ref] = disklessVm
+    const tempSnapshot = {
+      // TEMP_SNAPSHOT_NAME of _AbstractXapi.mjs
+      name_label: 'xo-backup-temp-snapshot-name',
+      $destroy: async () => {
+        destroyed.push('temp-snapshot')
+      },
+    }
+    for (let i = 0; i < count; i++) {
+      const vm = { $ref: `vm-${i}`, name_label: `old-${i}`, is_control_domain: false, $snapshot_of: 'live-vm-ref' }
+      const vdi = {
+        $ref: `vdi-${i}`,
+        other_config: {
+          [DATETIME]: `2024010${i + 1}T00:00:00Z`,
+          [SCHEDULE_ID]: 'schedule-1',
+          [EXPORTED_SUCCESSFULLY]: 'true',
+        },
+        $VBDs: [{ $VM: vm }],
+      }
+      vdis.push(vdi)
+      registry[vdi.$ref] = vdi
+    }
+    const runner = makeRunner({
+      _vm: { uuid: 'live-uuid', $snapshots: [tempSnapshot] },
+      _baseSettings: { snapshotRetention: 0 },
+      _jobSnapshotVdis: vdis,
+      _disklessJobSnapshotVms: [disklessVm],
+      job: { mode: 'full', settings: {} },
+      _xapi: {
+        barrier: async () => {},
+        getObject: ref => registry[ref],
+        VM_destroy: async ref => {
+          destroyed.push(ref)
+          onDestroy?.(ref)
+        },
+        VDI_destroy: async ref => {
+          destroyed.push(ref)
+        },
+      },
+    })
+    return { runner, destroyed }
+  }
+
+  it('_removeUnusedSnapshots() destroys nothing when the cleanup is already aborted', async () => {
+    const { runner, destroyed } = makeRetentionRunner({ count: 3 })
+
+    await runInTask(async task => {
+      task.abortCleanup()
+      await runner._removeUnusedSnapshots()
+    })
+
+    assert.deepEqual(destroyed, [])
+  })
+
+  it('_removeUnusedSnapshots() completes the destroys started once the cleanup is aborted, the next run does the rest', async () => {
+    let task
+    const { runner, destroyed } = makeRetentionRunner({ count: 3, onDestroy: () => task.abortCleanup() })
+
+    await runInTask(async t => {
+      task = t
+      await runner._removeUnusedSnapshots()
+    })
+
+    assert.deepEqual(
+      [...destroyed].sort(),
+      ['diskless-vm', 'vm-0', 'vm-1', 'vm-2'],
+      'the destroys of the retention all start at once and are not cancelled, the temporary snapshots are not removed'
+    )
+
+    // the next run applies the retention to what is left
+    runner._xapi.VM_destroy = async ref => destroyed.push(ref)
+    runner._jobSnapshotVdis = runner._jobSnapshotVdis.filter(vdi => !destroyed.includes(vdi.$VBDs[0].$VM.$ref))
+    runner._disklessJobSnapshotVms = runner._disklessJobSnapshotVms.filter(vm => !destroyed.includes(vm.$ref))
+    await runInTask(() => runner._removeUnusedSnapshots())
+    assert.deepEqual(destroyed.sort(), ['diskless-vm', 'temp-snapshot', 'vm-0', 'vm-1', 'vm-2'])
+  })
+
+  it('_removeUnusedSnapshots() still removes everything when only the backup is aborted (level 1)', async () => {
+    const { runner, destroyed } = makeRetentionRunner({ count: 3 })
+
+    await runInTask(async task => {
+      task.abort()
+      await runner._removeUnusedSnapshots()
+    })
+
+    assert.deepEqual(destroyed.sort(), ['diskless-vm', 'temp-snapshot', 'vm-0', 'vm-1', 'vm-2'])
+  })
+
+  const makeSnapshotDataRunner = ({ onVmDestroy } = {}) => {
+    const calls = { vmDestroyed: [], dataDestroyed: [] }
+    const runner = makeRunner({
+      _exportedVm: { $ref: 'snapshot-ref', $snapshot_of: 'live-vm-ref' },
+      _settings: { snapshotRetention: 0, preferNbd: true, cbtDestroySnapshotData: true },
+      _xapi: {
+        VM_getDisks: async () => ['vdi-1', 'vdi-2'],
+        call: async (method, ref) => {
+          calls.vmDestroyed.push(`${method}:${ref}`)
+          onVmDestroy?.()
+        },
+        VDI_dataDestroy: async ref => {
+          calls.dataDestroyed.push(ref)
+        },
+      },
+    })
+    return { calls, runner }
+  }
+
+  it('_removeSnapshotData() completes once started, even if the cleanup is then skipped', async () => {
+    let task
+    const { calls, runner } = makeSnapshotDataRunner({ onVmDestroy: () => task.abortCleanup() })
+
+    await runInTask(async t => {
+      task = t
+      await runner._removeSnapshotData()
+    })
+
+    assert.deepEqual(calls.vmDestroyed, ['VM.destroy:snapshot-ref'])
+    assert.deepEqual(
+      calls.dataDestroyed,
+      ['vdi-1', 'vdi-2'],
+      'no VDI is left with its data, which the next run would miss'
+    )
+  })
+
+  // the steps kept at level 2: the VM must be usable and unblocked, and the writers must release their locks
+  const makeKeptStepsRunner = ({ calls, vmTask, offline }) =>
+    makeRunner({
+      _settings: { offlineBackup: offline, snapshotRetention: 0 },
+      _vm: {
+        uuid: 'live-uuid',
+        power_state: 'Running',
+        blocked_operations: {},
+        update_blocked_operations: async ops => {
+          calls.push(Object.values(ops).every(_ => _ === null) ? 'unblock' : 'block')
+        },
+        $call: async () => {},
+        $callAsync: async method => {
+          calls.push(method)
+        },
+      },
+      _writers: new Set([{ beforeBackup: async () => {}, afterBackup: async () => calls.push('afterBackup') }]),
+      _xapi: {},
+      _cleanMetadata: async () => {},
+      _fetchJobSnapshots: async () => {},
+      _selectBaseVm: async () => {},
+      _removeUnusedSnapshots: async () => {
+        // the user skips the cleanup while the snapshots are removed
+        calls.push('removeUnusedSnapshots')
+        vmTask.abortCleanup()
+      },
+      _removeSnapshotData: async () => calls.push('removeSnapshotData'),
+      _healthCheck: async () => calls.push('healthCheck'),
+      _snapshot: async function () {
+        this._exportedVm = { $ref: 'snapshot-ref', is_a_snapshot: true }
+      },
+      _copy: async () => {
+        vmTask.abort()
+        throw Task.abortSignal.reason
+      },
+    })
+
+  it('run() still restores the blocked operations and calls afterBackup() when the cleanup is skipped', async () => {
+    const calls = []
+    const vmTask = new Task({ skipSubtasksAfterAbort: true, onProgress() {} })
+    const runner = makeKeptStepsRunner({ calls, vmTask, offline: false })
+
+    await vmTask.run(() => assert.rejects(runner.run(), { name: 'AbortError' })).catch(() => {})
+
+    assert.ok(calls.includes('unblock'), 'the VM can be migrated again')
+    assert.ok(calls.includes('afterBackup'), 'the writers release their locks')
+    assert.ok(!calls.includes('removeSnapshotData'), 'the snapshot data removal is skipped, the next run does it')
+    assert.ok(!calls.includes('healthCheck'))
+  })
+
+  it('run() still starts again a VM shut down for an offline backup when the cleanup is skipped', async () => {
+    const calls = []
+    const vmTask = new Task({ skipSubtasksAfterAbort: true, onProgress() {} })
+    const runner = makeKeptStepsRunner({ calls, vmTask, offline: true })
+
+    await vmTask.run(() => assert.rejects(runner.run(), { name: 'AbortError' })).catch(() => {})
+
+    assert.deepEqual(
+      calls.filter(_ => _ === 'clean_shutdown' || _ === 'start'),
+      ['clean_shutdown', 'start']
+    )
   })
 })

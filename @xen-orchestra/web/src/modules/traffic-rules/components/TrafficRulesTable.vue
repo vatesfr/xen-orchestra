@@ -6,11 +6,10 @@
         <slot name="title-action" />
       </template>
     </UiTitle>
-    <UiAlert accent="info">{{ t('traffic-rules:info-message') }}</UiAlert>
     <UiAlert v-if="showRulesFormatWarning" accent="warning">
       <I18nT keypath="traffic-rules:format-warning" scope="global">
         <template #check-doc>
-          <UiLink size="small" :href="XO_LINKS.DOC_SDN_CONTROLLER_MIGRATION">
+          <UiLink :href="XO_LINKS.DOC_SDN_CONTROLLER_MIGRATION" size="small">
             {{ t('traffic-rules:format-warning:check-doc') }}
           </UiLink>
         </template>
@@ -19,26 +18,22 @@
     <UiAlert v-if="showXapiPluginRequiredError" accent="danger">
       <I18nT keypath="traffic-rules:error-plugin" scope="global">
         <template #check-doc>
-          <UiLink size="small" :href="XO_LINKS.DOC_SDN_CONTROLLER_XAPI_PLUGIN">
+          <UiLink :href="XO_LINKS.DOC_SDN_CONTROLLER_XAPI_PLUGIN" size="small">
             {{ t('traffic-rules:error-plugin:check-doc') }}
           </UiLink>
         </template>
       </I18nT>
     </UiAlert>
-    <VtsQueryBuilder :model-value="filter" :schema @search="filter = $event" />
+    <VtsQueryBuilder v-bind="searchBindings" :schema />
     <div class="container">
-      <VtsTable :state :pagination-bindings sticky="right">
+      <VtsTable :pagination-bindings :state sticky="right">
         <thead>
           <tr>
             <HeadCells />
           </tr>
         </thead>
         <tbody>
-          <VtsRow
-            v-for="rule of paginatedRules"
-            :key="`${rule.id}:${rule.order}`"
-            :selected="selectedRuleId === rule.id"
-          >
+          <VtsRow v-for="rule of paginatedRules" :key="rule.id" :selected="selectedRuleId === rule.id">
             <BodyCells :item="rule" />
           </VtsRow>
         </tbody>
@@ -47,13 +42,16 @@
   </div>
 </template>
 
-<script setup lang="ts">
+<script lang="ts" setup>
+import { useXoNetworkCollection } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
+import { getPoolNetworkRoute } from '@/modules/network/utils/xo-network.util.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import TrafficRuleTableActions from '@/modules/traffic-rules/components/actions/TrafficRuleTableActions.vue'
 import { useDirectionLabels } from '@/modules/traffic-rules/composables/direction-labels.composable.ts'
+import { useTrafficRulePolicy } from '@/modules/traffic-rules/composables/traffic-rule-policy.composable.ts'
 import { useTrafficRuleTarget } from '@/modules/traffic-rules/composables/traffic-rule-target.composable.ts'
-import { useTrafficRuleDelete } from '@/modules/traffic-rules/composables/use-traffic-rule-delete.composable.ts'
-import { useTrafficRuleEdit } from '@/modules/traffic-rules/composables/use-traffic-rule-edit.composable.ts'
-import type { EnrichedTrafficRule } from '@/modules/traffic-rules/types.ts'
+import type { EnrichedTrafficRule, RankedTrafficRule } from '@/modules/traffic-rules/types.ts'
+import { getNetworkRules, getTrafficRuleProtocolLabel } from '@/modules/traffic-rules/utils/xo-traffic-rule.util.ts'
 import { XO_LINKS } from '@/shared/constants.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
@@ -66,11 +64,12 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { useTrafficRulesColumns } from '@core/tables/column-sets/traffic-rules-columns.ts'
 import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
 import { useNumberSchema } from '@core/utils/query-builder/use-number-schema.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
-import { SDN_CONTROLLER_OF_FORMAT_KEY, SDN_CONTROLLER_OF_METHOD_KEY, type TrafficRule } from '@vates/types'
+import { SDN_CONTROLLER_OF_FORMAT_KEY, SDN_CONTROLLER_OF_METHOD_KEY } from '@vates/types'
 
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -81,12 +80,14 @@ const {
   busy,
   error,
   showXapiPluginRequiredError,
+  showPriority,
 } = defineProps<{
-  rules: TrafficRule[]
+  rules: RankedTrafficRule[]
   pool?: FrontXoPool
   busy?: boolean
   error?: boolean
   showXapiPluginRequiredError?: boolean
+  showPriority?: boolean
 }>()
 
 defineSlots<{
@@ -101,6 +102,10 @@ const getTarget = useTrafficRuleTarget()
 
 const getDirectionLabels = useDirectionLabels()
 
+const getPolicy = useTrafficRulePolicy()
+
+const { getNetworkById, useGetNetworkById } = useXoNetworkCollection()
+
 const showRulesFormatWarning = computed(() => {
   const ofMethod = pool?.otherConfig[SDN_CONTROLLER_OF_METHOD_KEY]
   const ofFormat = pool?.otherConfig[SDN_CONTROLLER_OF_FORMAT_KEY]
@@ -108,13 +113,16 @@ const showRulesFormatWarning = computed(() => {
 })
 
 const enrichedRules = computed(() =>
-  rawRules.map((rule, index) => {
+  rawRules.map(rule => {
     const target = getTarget(rule)
     const [directionA, directionB] = getDirectionLabels(rule)
+    const network = getNetworkById(rule.networkId)
+    const networkRules = getNetworkRules(rawRules, rule.networkId)
 
     return {
       ...rule,
-      order: index + 1,
+      networkLabel: network?.name_label ?? '',
+      networkRuleCount: networkRules.length,
       directionA,
       directionB,
       directionLabel: `${directionA} ${directionB}`,
@@ -122,12 +130,12 @@ const enrichedRules = computed(() =>
     }
   })
 )
-const { filter, items: filteredRules } = useQueryBuilderFilter('trafficRule', () => enrichedRules.value)
-
-const { pageRecords: paginatedRules, paginationBindings } = usePagination('trafficRules', filteredRules)
+const { searchBindings, items: filteredRules } = useQueryBuilderFilter('trafficRule', () => enrichedRules.value)
 
 const schema = useQueryBuilderSchema<EnrichedTrafficRule>({
   '': useStringSchema(t('any-property')),
+  networkLabel: useStringSchema(t('network')),
+  rank: showPriority ? useNumberSchema(t('priority')) : undefined,
   allow: useBooleanSchema(t('policy'), {
     true: t('allow'),
     false: t('drop'),
@@ -150,17 +158,47 @@ const state = useTableState({
         : false,
 })
 
-const { HeadCells, BodyCells } = useTrafficRulesColumns({
-  body: (rule: EnrichedTrafficRule) => {
-    const { deleteTrafficRules, canDeleteTrafficRules, isDeletingTrafficRules, deleteTrafficRulesErrorMessage } =
-      useTrafficRuleDelete(() => [rule])
+const trafficRulesSort = useTableSort({
+  sortBy: {
+    network: (rule: EnrichedTrafficRule) => rule.networkLabel,
+    priority: (rule: EnrichedTrafficRule) => rule.rank,
+    policy: (rule: EnrichedTrafficRule) => getPolicy(rule).label,
+    protocol: (rule: EnrichedTrafficRule) => getTrafficRuleProtocolLabel(rule),
+    directionA: (rule: EnrichedTrafficRule) => rule.directionA,
+    target: (rule: EnrichedTrafficRule) => rule.ipRange,
+    directionB: (rule: EnrichedTrafficRule) => rule.directionB,
+    object: (rule: EnrichedTrafficRule) => rule.objectLabel,
+  },
+  queryParam: 'trafficRules.sort',
+})
 
-    const { editTrafficRule, canEditTrafficRule, isEditingTrafficRule } = useTrafficRuleEdit(() => rule)
+const { pageRecords: paginatedRules, paginationBindings } = usePagination('trafficRules', filteredRules, {
+  sort: trafficRulesSort,
+})
+
+const { HeadCells, BodyCells } = useTrafficRulesColumns({
+  exclude: showPriority ? [] : ['priority'],
+  body: (rule: EnrichedTrafficRule) => {
+    const network = useGetNetworkById(() => rule.networkId)
+
+    const networkTo = computed(() =>
+      network.value ? getPoolNetworkRoute(network.value.$pool, network.value.id) : undefined
+    )
 
     return {
-      order: r => r(rule.order),
-      policy: r => r(t(rule.allow ? 'allow' : 'drop'), rule.allow ? 'success' : 'danger'),
-      protocol: r => r(rule.port ? `${rule.protocol}:${rule.port}` : rule.protocol),
+      network: r =>
+        r({
+          label: rule.networkLabel,
+          icon: 'object:network',
+          to: networkTo.value,
+        }),
+      priority: r => r(`${rule.rank}/${rule.networkRuleCount}`),
+      policy: r => {
+        const policy = getPolicy(rule)
+
+        return r(policy.label, policy.accent)
+      },
+      protocol: r => r(getTrafficRuleProtocolLabel(rule)),
       directionA: r => r(rule.directionA),
       target: r => r(rule.ipRange),
       directionB: r => r(rule.directionB),
@@ -168,31 +206,16 @@ const { HeadCells, BodyCells } = useTrafficRulesColumns({
       actions: r =>
         r({
           onClick: () => (selectedRuleId.value = rule.id),
-          actions: [
-            {
-              label: t('action:edit'),
-              icon: 'action:edit',
-              onClick: () => editTrafficRule(),
-              busy: isEditingTrafficRule.value,
-              disabled: !canEditTrafficRule.value,
-            },
-            {
-              label: t('action:delete'),
-              icon: 'action:delete',
-              onClick: () => deleteTrafficRules(),
-              disabled: !canDeleteTrafficRules.value,
-              busy: isDeletingTrafficRules.value,
-              hint: deleteTrafficRulesErrorMessage.value,
-              accent: 'danger',
-            },
-          ],
+          component: TrafficRuleTableActions,
+          props: { rule, rules: rawRules, showEditOrder: showPriority },
         }),
     }
   },
+  sort: trafficRulesSort,
 })
 </script>
 
-<style scoped lang="postcss">
+<style lang="postcss" scoped>
 .traffic-rules-table,
 .container {
   display: flex;

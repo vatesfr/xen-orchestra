@@ -7,7 +7,7 @@
     icon="action:disable"
     @click="disableHost()"
   >
-    {{ t('action:disable') }}
+    {{ t('action:disable-host') }}
   </MenuItem>
 </template>
 

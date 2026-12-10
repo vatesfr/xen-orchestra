@@ -73,7 +73,10 @@ function createSubscriber(userId: XoUser['id']) {
     }
   })
 
-  const subscriber = new Subscriber(connection, new SubscriberManager(), userId)
+  const subscriber = new Subscriber(connection, new SubscriberManager(), {
+    user: { id: userId } as XoUser,
+    userPrivileges: [],
+  })
   // drop the `init` frame the subscriber does not send itself
   frames.length = 0
 

@@ -240,6 +240,49 @@ describe('backup journal', { concurrency: 1 }, () => {
     )
   })
 
+  test('a clean whose cleanup is skipped while it removes an incomplete backup still records it', async () => {
+    await handler.outputFile(
+      `/${rootPath}/incomplete.json`,
+      JSON.stringify({ mode: 'delta', vhds: { vdi: `${relativePath}/gone.vhd` }, vdis: { vdi: {} } })
+    )
+    const parent = await generateVhd(`${basePath}/parent.vhd`, { blocks: [0] })
+    await generateVhd(`${basePath}/child.vhd`, {
+      header: { parentUnicodeName: 'parent.vhd', parentUuid: parent.footer.uuid },
+      blocks: [1],
+    })
+    await handler.outputFile(
+      `/${rootPath}/complete.json`,
+      JSON.stringify({ mode: 'delta', vhds: { vdi: `${relativePath}/child.vhd` }, vdis: { vdi: {} }, size: 1 })
+    )
+
+    // the cleanup is skipped right after the removal of the incomplete backup
+    const controller = new AbortController()
+    const unlink = handler.unlink.bind(handler)
+    handler.unlink = async (path, ...args) => {
+      await unlink(path, ...args)
+      if (String(path).endsWith('incomplete.json')) {
+        controller.abort()
+      }
+    }
+    const cursor = await mark()
+    await adapter.cleanVm(rootPath, {
+      remove: true,
+      merge: true,
+      signal: controller.signal,
+      logInfo: noop,
+      logWarn: noop,
+      lock: false,
+    })
+    handler.unlink = unlink
+    assert.equal(controller.signal.aborted, true)
+
+    const entries = await adapter.readBackupJournal(cursor)
+    assert.deepEqual(entries.map(({ event, filename, reason }) => ({ event, filename, reason })).sort(byFilename), [
+      { event: 'change', filename: `/${rootPath}/complete.json`, reason: 'merge' },
+      { event: 'del', filename: `/${rootPath}/incomplete.json`, reason: 'clean-vm' },
+    ])
+  })
+
   test('a dry run of cleanVm() records nothing', async () => {
     await handler.outputFile(
       `/${rootPath}/incomplete.json`,
@@ -390,6 +433,47 @@ describe('readBackupJournal()', { concurrency: 1 }, () => {
       [path]
     )
     assert.equal(entries[0]._filename, entryPath)
+  })
+})
+
+describe('purgeBackupJournal()', { concurrency: 1 }, () => {
+  const DAY = 24 * 60 * 60 * 1e3
+  const HOUR = 60 * 60 * 1e3
+
+  // midnight of the given number of days ago, so that the tests do not depend on the time they run at
+  const daysAgo = n => (Math.floor(Date.now() / DAY) - n) * DAY
+
+  const writeEntryAt = timestamp =>
+    writeJournalEntryAt(timestamp, { event: 'add', vmUuid, filename: `/${rootPath}/${timestamp}.json` })
+
+  test('removes the days before the one of `before`, and keeps that day whole', async () => {
+    for (const n of [3, 2]) {
+      await writeEntryAt(daysAgo(n) + HOUR)
+    }
+
+    // after the entry of its own day: that entry is kept all the same
+    await adapter.purgeBackupJournal(daysAgo(2) + 2 * HOUR)
+
+    assert.deepEqual(await listJournalDays(), [formatJournalDay(daysAgo(2))])
+  })
+
+  test('skips a day which cannot be removed, and removes the next ones', async t => {
+    for (const n of [3, 2]) {
+      await writeEntryAt(daysAgo(n))
+    }
+    const lockedDay = formatJournalDay(daysAgo(3))
+
+    const rmtree = handler.rmtree.bind(handler)
+    t.mock.method(handler, 'rmtree', async path => {
+      if (path === `/${BACKUP_JOURNAL_DIR}/${lockedDay}`) {
+        throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' })
+      }
+      return rmtree(path)
+    })
+
+    await adapter.purgeBackupJournal(Date.now())
+
+    assert.deepEqual(await listJournalDays(), [lockedDay])
   })
 })
 

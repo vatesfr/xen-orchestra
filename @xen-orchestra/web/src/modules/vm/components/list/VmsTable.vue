@@ -3,11 +3,16 @@
     <UiTitle>
       {{ t('vms') }}
     </UiTitle>
-    <VtsQueryBuilder :model-value="filter" :schema @search="filter = $event" />
+    <div class="filters">
+      <VtsQueryBuilder v-bind="searchBindings" :schema />
+      <VmsBulkActions :vms="selectedVms" />
+    </div>
     <div class="container">
-      <VtsTable :state :pagination-bindings sticky="right">
+      <VtsTable :state :pagination-bindings :selection-bindings sticky="right">
         <thead>
-          <HeadCells />
+          <tr>
+            <HeadCells />
+          </tr>
         </thead>
         <tbody>
           <VtsRow v-for="vm of paginatedVms" :key="vm.id" :selected="selectedVmId === vm.id">
@@ -21,6 +26,7 @@
 
 <script setup lang="ts">
 import VmActions from '@/modules/vm/components/actions/VmActions.vue'
+import VmsBulkActions from '@/modules/vm/components/list/VmsBulkActions.vue'
 import type { VmDisplayData } from '@/modules/vm/composables/use-vm-enhanced-data.composable.ts'
 import { useVmQueryBuilder } from '@/modules/vm/composables/use-vm-query-builder.composable.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
@@ -30,8 +36,12 @@ import VtsTable from '@core/components/table/VtsTable.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
+import { useTableSelection } from '@core/composables/table-selection.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
+import { useTableSort } from '@core/packages/table'
 import { useVmColumns } from '@core/tables/column-sets/vm-columns.ts'
+import { getNonEmptyTags } from '@core/utils/non-empty-tags.util.ts'
+import { sortTags } from '@core/utils/sort-tags.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -49,7 +59,7 @@ const { t } = useI18n()
 
 const selectedVmId = useRouteQuery('id')
 
-const { items: filteredVms, filter, schema, getDisplayData } = useVmQueryBuilder('vms', () => rawVms)
+const { items: filteredVms, searchBindings, schema, getDisplayData } = useVmQueryBuilder('vms', () => rawVms)
 
 const state = useTableState({
   busy: () => busy,
@@ -60,18 +70,53 @@ const state = useTableState({
 
 const displayVms = computed(() => filteredVms.value.map(vm => getDisplayData(vm)))
 
-const { pageRecords: paginatedVms, paginationBindings } = usePagination('vms', displayVms)
+const vmSort = useTableSort({
+  sortBy: {
+    vm: (vm: VmDisplayData) => vm.name_label,
+    ipAddresses: (vm: VmDisplayData) => vm.ipAddresses[0],
+    vcpus: (vm: VmDisplayData) => vm.CPUs.number,
+    ram: (vm: VmDisplayData) => vm.ramSize,
+    diskSpace: (vm: VmDisplayData) => vm.diskSpaceSize,
+    tags: (vm: VmDisplayData) => getNonEmptyTags(sortTags(vm.tags))[0],
+  },
+  defaultSort: { columnId: 'vm', direction: 'asc' },
+  queryParam: 'vms.sort',
+})
+
+const { pageRecords: paginatedVms, paginationBindings } = usePagination('vms', displayVms, { sort: vmSort })
+
+const {
+  selectedItems: selectedVms,
+  pageSelectionModel,
+  isSelected,
+  toggleSelection,
+  selectionBindings,
+} = useTableSelection({
+  items: () => rawVms,
+  filteredItems: filteredVms,
+  pageItems: paginatedVms,
+  getItemId: vm => vm.id,
+})
 
 const { HeadCells, BodyCells } = useVmColumns({
-  exclude: ['checkbox'],
+  exclude: ['lastBackupDate'],
+  head: () => ({
+    checkbox: r => r(pageSelectionModel),
+  }),
   body: (vm: VmDisplayData) => {
     return {
-      vm: r => r({ label: vm.name_label, to: `/vm/${vm.id}/dashboard`, icon: vm.vmIcon }),
+      checkbox: r =>
+        r({
+          selected: isSelected(vm.id),
+          onToggle: () => toggleSelection(vm.id),
+        }),
+      vm: r =>
+        r({ label: vm.name_label, to: `/vm/${vm.id}/dashboard`, icon: vm.vmIcon, iconTooltip: vm.vmIconTooltip }),
       ipAddresses: r => r(vm.ipAddresses),
       vcpus: r => r(vm.CPUs.number),
       ram: r => r(vm.formattedRam.value, vm.formattedRam.prefix),
-      diskSpace: r => r(vm.formattedDiskSpace.value, vm.formattedDiskSpace.unit),
-      tags: r => r(vm.tags),
+      diskSpace: r => r(vm.formattedDiskSpace.value, vm.formattedDiskSpace.prefix),
+      tags: r => r(sortTags(vm.tags), 'brand'),
       actions: r =>
         r({
           onClick: () => (selectedVmId.value = vm.id),
@@ -80,17 +125,20 @@ const { HeadCells, BodyCells } = useVmColumns({
         }),
     }
   },
+  sort: vmSort,
 })
 </script>
 
 <style scoped lang="postcss">
 .vms-table,
+.filters,
 .container {
   display: flex;
   flex-direction: column;
   gap: 2.4rem;
 }
 
+.filters,
 .container {
   gap: 0.8rem;
 }

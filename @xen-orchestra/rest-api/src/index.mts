@@ -13,6 +13,7 @@ import { mcpGateMiddleware } from './middlewares/mcp-gate.middleware.mjs'
 import { type OpenAPIV3 } from 'openapi-types'
 import { createExternalRouter, sendObjects } from './router/external-router.mjs'
 import { BASE_URL } from './helpers/utils.helper.mjs'
+import { rejectCrossSiteMutation } from './middlewares/csrf.middleware.mjs'
 
 export { sendObjects }
 
@@ -55,6 +56,7 @@ export default function setupRestApi(express: Express, xoApp: XoApp) {
   express.use(BASE_URL, setupApiContext(xoApp))
   express.use(BASE_URL, logMiddleware)
   express.use(BASE_URL, mcpGateMiddleware)
+  express.use(BASE_URL, rejectCrossSiteMutation)
 
   RegisterRoutes(express)
 

@@ -3,7 +3,7 @@
     <UiTitle>
       {{ t('pools') }}
     </UiTitle>
-    <VtsQueryBuilder :model-value="filter" :schema @search="filter = $event" />
+    <VtsQueryBuilder v-bind="searchBindings" :schema />
     <div class="container">
       <VtsTable :state :pagination-bindings sticky="right">
         <thead>
@@ -44,8 +44,10 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { useServerColumns } from '@core/tables/column-sets/server-columns.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
+import { getStatusSortValue } from '@core/utils/status-sort-value.util.ts'
 import { logicNot } from '@vueuse/math'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -62,7 +64,7 @@ const selectedServerId = useRouteQuery('id')
 
 const { filterableServers, getDisplayData } = usePoolEnhancedData(() => rawServers)
 
-const { items: filteredServers, filter } = useQueryBuilderFilter<PoolFilterableData>(
+const { items: filteredServers, searchBindings } = useQueryBuilderFilter<PoolFilterableData>(
   'servers',
   () => filterableServers.value
 )
@@ -94,7 +96,19 @@ const state = useTableState({
 
 const displayServers = computed(() => filteredServers.value.map(server => getDisplayData(server)))
 
-const { pageRecords: paginatedServers, paginationBindings } = usePagination('servers', displayServers)
+const serverSort = useTableSort({
+  sortBy: {
+    pool: (server: PoolDisplayData) => server.poolName,
+    hostIp: (server: PoolDisplayData) => server.masterHostIp,
+    status: (server: PoolDisplayData) => getStatusSortValue(server.poolStatus),
+    primaryHost: (server: PoolDisplayData) => server.primaryHostName,
+  },
+  queryParam: 'servers.sort',
+})
+
+const { pageRecords: paginatedServers, paginationBindings } = usePagination('servers', displayServers, {
+  sort: serverSort,
+})
 
 const { HeadCells, BodyCells } = useServerColumns({
   body: (server: PoolDisplayData) => {
@@ -147,6 +161,7 @@ const { HeadCells, BodyCells } = useServerColumns({
           label: server.primaryHostName,
           to: server.master ? `/host/${server.master}/dashboard` : undefined,
           icon: server.primaryHostIcon,
+          iconTooltip: server.primaryHostIconTooltip,
           rightIcon: server.primaryHostRightIcon
             ? {
                 icon: server.primaryHostRightIcon,
@@ -192,6 +207,7 @@ const { HeadCells, BodyCells } = useServerColumns({
         }),
     }
   },
+  sort: serverSort,
 })
 </script>
 

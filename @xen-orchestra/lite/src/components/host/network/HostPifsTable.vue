@@ -6,8 +6,8 @@
         <slot name="title-actions" />
       </template>
     </UiTitle>
+    <UiQuerySearchBar v-bind="searchBindings" />
     <div class="container">
-      <UiQuerySearchBar @search="(value: string) => (searchQuery = value)" />
       <VtsTable :state :pagination-bindings sticky="right">
         <thead>
           <tr>
@@ -35,11 +35,14 @@ import UiQuerySearchBar from '@core/components/ui/query-search-bar/UiQuerySearch
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
+import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
+import { useTableSort } from '@core/packages/table'
 import { usePifColumns } from '@core/tables/column-sets/pif-columns.ts'
+import { getStatusSortValue } from '@core/utils/status-sort-value.util.ts'
 import { logicNot } from '@vueuse/math'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { pifs } = defineProps<{
@@ -75,21 +78,10 @@ const getIpConfigurationMode = (ipMode: string) => {
   }
 }
 
-const searchQuery = ref('')
-
-const filteredPifs = computed(() => {
-  const searchTerm = searchQuery.value.trim().toLocaleLowerCase()
-
-  if (!searchTerm) {
-    return pifs
-  }
-
-  return pifs.filter(pif =>
-    [...Object.values(pif), getNetworkName(pif.network)].some(value =>
-      String(value).toLocaleLowerCase().includes(searchTerm)
-    )
-  )
-})
+const { items: filteredPifs, searchBindings } = useSearchFilter(
+  () => pifs,
+  pif => [...Object.values(pif), getNetworkName(pif.network)]
+)
 
 const state = useTableState({
   busy: logicNot(isReady),
@@ -97,8 +89,6 @@ const state = useTableState({
   empty: () =>
     pifs.length === 0 ? t('no-pif-detected') : filteredPifs.value.length === 0 ? { type: 'no-result' } : false,
 })
-
-const { pageRecords: paginatedPifs, paginationBindings } = usePagination('pifs', filteredPifs)
 
 function getManagementIcon(pif: XenApiPif) {
   if (!pif.management) {
@@ -110,6 +100,22 @@ function getManagementIcon(pif: XenApiPif) {
     tooltip: t('management'),
   }
 }
+
+const pifSort = useTableSort({
+  sortBy: {
+    network: (pif: XenApiPif) => getNetworkName(pif.network),
+    device: (pif: XenApiPif) => pif.device,
+    status: (pif: XenApiPif) => getStatusSortValue(getPifStatus(pif)),
+    vlan: (pif: XenApiPif) => pif.VLAN,
+    ip: (pif: XenApiPif) => getIpAddresses(pif)[0],
+    mac: (pif: XenApiPif) => pif.MAC,
+    mode: (pif: XenApiPif) => getIpConfigurationMode(pif.ip_configuration_mode),
+  },
+  defaultSort: { columnId: 'network', direction: 'asc' },
+  queryParam: 'pifs.sort',
+})
+
+const { pageRecords: paginatedPifs, paginationBindings } = usePagination('pifs', filteredPifs, { sort: pifSort })
 
 const { HeadCells, BodyCells } = usePifColumns({
   exclude: ['selectItem'],
@@ -148,6 +154,7 @@ const { HeadCells, BodyCells } = usePifColumns({
         }),
     }
   },
+  sort: pifSort,
 })
 </script>
 

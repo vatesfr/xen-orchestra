@@ -38,7 +38,7 @@ const BACKUP_JOURNAL_EVENTS = /** @type {const} */ (['add', 'change', 'del'])
  * - `retention`: it was rotated out by a retention setting
  * - `user`: a user explicitly deleted it
  * - `clean-vm`: `cleanVm()` removed it, e.g. the metadata of an incomplete backup
- * - `merge`: `cleanVm()` rewrote its size after merging its disks
+ * - `merge`: `cleanVm()` rewrote it after merging its disks, to record their new size on disk
  *
  * @typedef {'backup'|'retention'|'user'|'clean-vm'|'merge'} BackupJournalReason
  */
@@ -308,4 +308,48 @@ export async function readBackupJournal(handler, cursor, { mustExist = false } =
   entries.sort((a, b) => (a._filename < b._filename ? -1 : 1))
 
   return entries
+}
+
+/**
+ * Removes the journal entries of the days before the one of `before`.
+ *
+ * Whole days are removed, entries are never removed one by one: the day of `before` is kept entirely,
+ * whatever the time of its entries.
+ *
+ * A day which cannot be removed is skipped, e.g. its files are immutable (`EPERM` on a local
+ * repository, `AccessDenied` from the policy of a bucket): it must not keep the later days from being
+ * removed, and the next purge tries it again. Only a failure to list the journal rejects.
+ *
+ * A purge warns once, with its first failure and their count: where deletes are refused, every day
+ * before `before` fails again on each purge, one more each day.
+ *
+ * @param {RemoteHandler} handler
+ * @param {number} before timestamp in ms
+ * @returns {Promise<void>}
+ */
+export async function purgeBackupJournal(handler, before) {
+  const minDay = formatJournalDay(before)
+  const days = await handler.list(`/${BACKUP_JOURNAL_DIR}`, {
+    filter: name => isDayName(name) && name < minDay,
+    ignoreMissing: true,
+  })
+  let firstFailure
+  let nFailures = 0
+  // one day at a time: this runs in the background, it must not compete with the backups for the
+  // remote
+  for (const day of days) {
+    const path = `/${BACKUP_JOURNAL_DIR}/${day}`
+    try {
+      await handler.rmtree(path)
+      debug('journal day purged', { path })
+    } catch (error) {
+      if (firstFailure === undefined) {
+        firstFailure = { error, path }
+      }
+      ++nFailures
+    }
+  }
+  if (firstFailure !== undefined) {
+    warn('failed to purge some journal days', { ...firstFailure, nFailures })
+  }
 }

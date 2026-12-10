@@ -17,23 +17,21 @@
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
-import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import type { QueryBuilderGroup } from '@core/packages/query-builder/types.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { disabled } = defineProps<{
+const { rootGroup, disabled } = defineProps<{
+  rootGroup: QueryBuilderGroup
   disabled?: boolean
   small?: boolean
 }>()
 
 const emit = defineEmits<{
-  confirm: []
+  confirm: [filter: string]
   cancel: []
 }>()
-
-const rootGroup = defineModel<QueryBuilderGroup>({ required: true })
 
 const tooltip = computed(() => (disabled ? 'Current filter is invalid or too complex' : false))
 
@@ -42,17 +40,19 @@ const { t } = useI18n()
 const { open } = useOverlay({
   component: () => import('@core/components/query-builder/VtsQueryBuilderModal.vue'),
   events: {
-    'onUpdate:modelValue': newRootGroup => {
-      rootGroup.value = newRootGroup
-
-      return KEEP_OVERLAY_OPEN
-    },
-    onConfirm: () => emit('confirm'),
+    onConfirm: true,
     onCancel: () => emit('cancel'),
   },
 })
 
 function openModal() {
-  return open({ props: { modelValue: rootGroup.value } })
+  const editedRootGroup = rootGroup
+
+  return open({
+    props: { modelValue: editedRootGroup },
+    events: {
+      onConfirm: () => emit('confirm', editedRootGroup.rawFilter),
+    },
+  })
 }
 </script>

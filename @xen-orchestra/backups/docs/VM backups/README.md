@@ -13,6 +13,8 @@
   - [Of created VMs](#of-created-vms-and-their-associated-vdis)
 - [Task logs](#task-logs)
   - [During backup](#during-backup)
+  - [Aborted backup](#aborted-backup)
+  - [Skipped cleanup](#skipped-cleanup)
   - [During restoration](#during-restoration)
 - [API](#api)
   - [Run description object](#run-description-object)
@@ -43,7 +45,7 @@ A VM directory holds **both** the full and the incremental backups of that VM: t
 
 Transient entries, not listed in the trees below:
 
-- `xo-vm-backups/<VM UUID>.lock`, held for the duration of a job run on that VM. When listing VMs, entries starting with `.` and entries ending with `.lock` are ignored.
+- `xo-vm-backups/<VM UUID>.lock`, held while a job writes to that VM's folder and while `cleanVm` cleans or merges it (after a job, after a deletion, or in the merge worker on local remotes). It is effective on S3 (an object rewritten every 30 seconds) and Azure (blob lease) too. When listing VMs, entries starting with `.` and entries ending with `.lock` are ignored.
 - `xo-vm-backups/.queue/clean-vm/<YYYYMMDD>T<HHmmss>-<random>`, the merge worker queue
 - `.<VHD file name>.merge.json`, in a VDI directory, interrupted merge states.
 
@@ -167,6 +169,7 @@ Append-only log of what happened to the VM backup metadata.
 - entries are never modified nor overwritten, so it works on an immutable remote
 - written unencrypted, so it stays readable without the encryption key
 - one directory per day: a reader lists only the days it misses, a purge drops whole directories
+- xo-server removes the days older than `backups.journalRetention` from every enabled remote when it starts, then once a day; it always keeps the `fullListingInterval` of the remote, during which it reads the journal back; a day which cannot be removed is skipped, and the next purge tries it again
 - the time part has a fixed width, so sorting the names by name sorts them by date
 - `event` is `add`, `change` or `del`, and the file content also has a `reason` field
 - the name of the file is only there to be read by a human: XO reads every field from the file content
@@ -238,6 +241,92 @@ job.start(data: { mode: Mode, reportWhen: ReportWhen })
 │  └─ task.end
 └─ job.end
 ```
+
+### Aborted backup
+
+When the backup runs in the xo-server process (`backups.disableWorkers`), it can be aborted from its task. The abort is
+always an `AbortError`, and it changes the task log above as follows:
+
+```
+job.start(data: { mode: Mode, reportWhen: ReportWhen })
+├─ task.info(message: 'abort requested', data: { type: 'abortRequested', userId?: string }) // userId: who requested it
+├─ task.abortionRequested(reason: AbortError)
+├─ task.start(data: { type: 'VM', id: string, name_label?: string })            // VM being backed up
+│  ├─ task.abortionRequested(reason: AbortError)
+│  ├─ task.start(message: 'export', data: { … })
+│  │  ├─ task.start(message: 'transfer')
+│  │  │  └─ task.end(status: 'failure', result: AbortError)                       // the transfer stops
+│  │  └─ task.end(status: 'failure', result: AbortError)
+│  ├─ task.start(message: 'clean-vm')                                             // cleanup subtask, still run
+│  │  └─ task.end
+│  └─ task.end(status: 'failure', result: AbortError)
+│  // no task for the VMs not started yet, no retry, no health check
+└─ job.end(status: 'failure', result: AbortError)
+```
+
+- A step started as a subtask once the run is aborted fails right away, without running (the root task of the run
+  is created with `skipSubtasksAfterAbort: true` in `@vates/task`).
+- A running VM is not shut down for an offline backup or snapshot once the run is aborted.
+- The cleanup still runs: snapshot retention, removal of the snapshot data, restore of the VM's blocked operations,
+  and the writers' `afterBackup()`. `clean-vm` (and the merge it runs) is a cleanup subtask (`cleanup: true` in
+  `@vates/task`), which the abort does not stop.
+- The metadata of an incremental backup is not written, so the aborted backup is never listed as restorable; its disks
+  are removed by `clean-vm`.
+- The retention of the backups (or replicas) only applies once the new one has been written. When the abort arrives
+  after the transfer, the `export` task has already ended: the retention runs in a `retention` cleanup subtask of the VM
+  task, before `clean-vm`.
+- In the backup logs and reports, a task that failed after an abort was requested on it (`abortionRequested`) has the
+  status `interrupted`, and does not make its parent `failure`.
+
+### Skipped cleanup
+
+The cleanup of an aborted run can itself be stopped (level 2): `app.tasks.abort(id, undefined, { skipCleanup: true })`,
+or `POST /rest/v0/tasks/{id}/actions/abort` with the body `{ "skipCleanup": true }`. It can be sent after a first abort,
+or alone: it then aborts the run and its cleanup. The reason stays an `AbortError`. It is recorded after the first abort
+info, with the user who requested it, if any:
+
+```
+├─ task.info(message: 'abort requested', data: { type: 'abortRequested', userId?: string })
+├─ task.info(message: 'cleanup skip requested', data: { type: 'cleanupSkipRequested', userId?: string })
+```
+
+Each request is applied once: repeating one changes nothing.
+
+It stops, between two operations (an operation started completes):
+
+- the snapshot retention (`_removeUnusedSnapshots()`), before its `destroy`s: they all start at once;
+- the removal of the snapshot data (`_removeSnapshotData()`), unless it has started;
+- the deletion of the old backups and replicas made after the transfer (`deleteFirst` not set), the retention. The
+  merge of the disks of the old delta backups is part of `clean-vm`;
+- `clean-vm` (removal of unused disks, merges, orphan directories), and the merges of VHD files between two blocks. A
+  merge writes its state (`.<disk>.merge.json`) before it rejects, so the next clean resumes it. The end of a merge,
+  from the write of the merged metadata to the removal of the merged disks and the rename of the result, is not
+  interrupted. A merge of VHD directories moves the blocks out of the disk of the oldest backup still listed, which
+  cannot be read until the merge completes: it is stopped before it starts only, so the skip waits for a merge of VHD
+  directories already running. A
+  completed merge has removed its state, so only this clean can update the metadata of its backup: once a merge has
+  completed, the other merges are still stopped, but the clean goes on to the update of the metadata instead of
+  rejecting. Each disk of a backup is updated by the clean that completes its merge: a disk whose merge is left stays
+  differencing until then.
+  Once `clean-vm` updates the metadata of the backups (removal of incomplete backups, size of the merged ones), it runs
+  to its end, so that the cache and the journal record these changes;
+- the merge worker is not queued.
+
+Once the run is aborted, the snapshot retention, the removal of the snapshot data and the retention run in cleanup
+subtasks (`snapshot retention`, `snapshot data removal`, `retention`, see `runCleanupStep()`): the skip of the cleanup
+ends such a subtask with a failure before it starts, and the run goes on with its next step. A run that is not aborted
+runs them inline, without a subtask.
+
+It does not stop: the restart of a VM shut down for an offline backup, the restore of the VM's blocked operations,
+and the release of the remote lock of the VM.
+
+What is left is cleaned by the next run of the job, or by "reclaim space": old snapshots (retention applies to all the
+job's snapshots), old backups and replicas, unused disks, orphan files and the interrupted merge. When the merges of the
+disks of a backup complete in different runs, its size only counts the disks merged by the last one, as after a crash.
+
+The `clean-vm` that runs before the transfer (`beforeBackup()`) is stopped by the skip of the cleanup. A first abort
+does not stop a merge it is running, but a merge it has not started yet does not start (the clean after the transfer
+runs it).
 
 ### During restoration
 

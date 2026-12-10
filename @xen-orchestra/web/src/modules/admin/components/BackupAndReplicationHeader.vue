@@ -2,7 +2,17 @@
   <UiHeadBar icon="object:backup-archive">
     {{ t('backup-and-replication') }}
   </UiHeadBar>
-  <TabList>
+  <TabList :label="t('backup-and-replication')">
+    <RouterLink v-slot="{ isExactActive, href }" :to="{ name: '/admin/backup-and-replication/jobs' }" custom>
+      <UiTabItem :active="isExactActive" :href tag="a">
+        {{ t('jobs') }}
+      </UiTabItem>
+    </RouterLink>
+    <RouterLink v-slot="{ isActive, href }" :to="{ name: '/admin/backup-and-replication/archives' }" custom>
+      <UiTabItem :active="isActive" :href tag="a">
+        {{ t('archives') }}
+      </UiTabItem>
+    </RouterLink>
     <RouterLink
       v-slot="{ isExactActive, href }"
       :to="{ name: '/admin/backup-and-replication/backup-repositories' }"

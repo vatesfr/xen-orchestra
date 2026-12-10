@@ -1,5 +1,6 @@
 import { AbstractAggregatedXapiWriter } from './_AbstractAggregatedXapiWriter.mjs'
 import { createLogger } from '@xen-orchestra/log'
+import { runCleanupStep } from '../_runCleanupStep.mjs'
 
 const { debug } = createLogger('xo:backups:AggregatedIncrementalXapiWriter')
 export class AggregatedIncrementalXapiWriter extends AbstractAggregatedXapiWriter {
@@ -63,7 +64,7 @@ export class AggregatedIncrementalXapiWriter extends AbstractAggregatedXapiWrite
   // remove the backups and remove the entries
   async cleanup() {
     debug('cleanup')
-    await this.deleteOldReplicas()
+    await runCleanupStep('retention', () => this.deleteOldReplicas())
     await Promise.all(this.writers.map(writer => writer.cleanup()))
   }
 

@@ -65,6 +65,11 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
 
     const snapshotCandidates = new Map()
 
+    // skip orphan snapshots (active VDI destroyed): they can't be validated against an active disk
+    const replicaSnapshots = sr.$VDIs.filter(
+      vdi => vdi?.managed && vdi?.is_a_snapshot && vdi.$snapshot_of !== undefined
+    )
+
     for (const [baseUuid, srcVdiuid] of baseUuidToSrcVdi) {
       let target
 
@@ -72,11 +77,9 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
 
       if (contentKey !== undefined) {
         debug('got one content key, look for a candidate')
-        target = sr.$VDIs.find(
+        target = replicaSnapshots.find(
           vdi =>
-            vdi?.managed &&
-            vdi?.is_a_snapshot &&
-            vdi.other_config[CONTENT_KEY] === contentKey && // &&
+            vdi.other_config[CONTENT_KEY] === contentKey &&
             // ensure we don't replicate on ourself or any of the vdi in the source  chain
             vdi.$snapshot_of.uuid !== srcVdiuid
         )
@@ -85,13 +88,11 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
       // fall back for older snapshots
       if (target === undefined) {
         debug('content key not here or not found , look by jobid ')
-        target = sr.$VDIs.find(
+        target = replicaSnapshots.find(
           vdi =>
-            vdi?.managed &&
-            vdi?.is_a_snapshot &&
             vdi.other_config[JOB_ID] === this._job.id &&
             vdi.other_config[VM_UUID] === this._vmUuid &&
-            vdi?.other_config[COPY_OF] === baseUuid
+            vdi.other_config[COPY_OF] === baseUuid
         )
       }
       if (target !== undefined) {
@@ -326,11 +327,20 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
     })
     this._prepare = task.wrapInside(this._prepare)
     this.transfer = task.wrapInside(this.transfer)
+    // `cleanup()` applies the retention once the backup has been written: an abort that arrives after the transfer
+    // has already ended the task, the retention then runs in a cleanup subtask, which the abort does not stop
+    let cleanupInTask
     if (this._healthCheckSr !== undefined) {
-      this.cleanup = task.wrapInside(this.cleanup)
+      cleanupInTask = task.wrapInside(this.cleanup)
       this.healthCheck = task.wrap(this.healthCheck)
     } else {
-      this.cleanup = task.wrap(this.cleanup)
+      cleanupInTask = task.wrap(this.cleanup)
+    }
+    const cleanup = this.cleanup
+    this.cleanup = function () {
+      return task.status === 'pending'
+        ? cleanupInTask.apply(this, arguments)
+        : Task.run({ properties: { name: 'retention' }, cleanup: true }, () => cleanup.apply(this, arguments))
     }
 
     return this._prepare(isFull)
@@ -503,6 +513,10 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
     let targetVmRef
     await Task.run({ properties: { name: 'transfer' } }, async () => {
       targetVmRef = await importIncrementalVm(this.#decorateVmMetadata(deltaExport, timestamp), sr, {
+        diskConcurrency: this._settings.diskPerVmConcurrency,
+        initDisks: true,
+        // the import is stopped once the backup is aborted, and the VM and VDIs it created are destroyed
+        signal: Task.abortSignal,
         targetRef: this._targetVmRef,
       })
       // this also ensure the data are up to date on the snapshot

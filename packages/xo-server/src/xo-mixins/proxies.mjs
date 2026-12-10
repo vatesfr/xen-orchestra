@@ -13,7 +13,7 @@ import { createLogger } from '@xen-orchestra/log'
 import { decorateWith } from '@vates/decorate-with'
 import { defer } from 'golike-defer'
 import { format, parse } from 'json-rpc-peer'
-import { incorrectState, invalidParameters, noSuchObject } from 'xo-common/api-errors.js'
+import { incorrectState, invalidParameters, noSuchObject, objectAlreadyExists } from 'xo-common/api-errors.js'
 import { parseDuration } from '@vates/parse-duration'
 import { readChunk, readChunkStrict } from '@vates/read-chunk'
 import { Readable } from 'node:stream'
@@ -27,6 +27,8 @@ import { debounceWithKey, REMOVE_CACHE_ENTRY } from '../_pDebounceWithKey.mjs'
 import { extractIpFromVmNetworks } from '../_extractIpFromVmNetworks.mjs'
 import { generateToken } from '../utils.mjs'
 
+const PROXY_UNREACHABLE = 'PROXY_UNREACHABLE'
+
 const DEBOUNCE_TIME_PROXY_STATE = 60000
 const DEBOUNCE_TIME_PROXY_LICENSE = 24 * 60 * 60 * 1000
 
@@ -34,29 +36,16 @@ const synchronizedWrite = synchronized()
 
 const log = createLogger('xo:proxy')
 
-function addProxyUrl(proxy) {
-  const url = new URL('https://localhost')
-  url.username = proxy.authenticationToken
+// the url embedded the authentication token, it is no longer exposed
+//
+// the field is kept as a message that doesn't parse as a URL: a script still using it as one fails, and the message
+// points to the cause
+const PROXY_URL_REMOVED_MESSAGE =
+  'proxy.url is no longer exposed by Xen Orchestra because it contained the proxy authentication token, see the Xen Orchestra changelog'
 
-  const { address } = proxy
-  if (address !== undefined) {
-    url.host = address
-  } else {
-    try {
-      const vm = this._app.getXapiObject(proxy.vmUuid, 'VM')
-      const hostname = extractIpFromVmNetworks(vm.$guest_metrics?.networks)
-      if (hostname === undefined) {
-        return
-      }
-      url.hostname = hostname
-    } catch (error) {
-      log.warn('addProxyUrl', { error, proxy })
-      return
-    }
-  }
-
+function deprecatedAddProxyUrl(proxy) {
   delete proxy.authenticationToken
-  proxy.url = url.href
+  proxy.url = PROXY_URL_REMOVED_MESSAGE
 }
 
 async function addProxyVersion(proxy) {
@@ -77,8 +66,17 @@ async function addProxyLicense(proxy) {
   }
 }
 
+function throwProxyAlreadyRegistered(proxy, message) {
+  try {
+    objectAlreadyExists({ objectId: proxy.id, objectType: 'proxy' })
+  } catch (error) {
+    error.message = message
+    throw error
+  }
+}
+
 async function populateProxy(proxy) {
-  addProxyUrl.call(this, proxy)
+  deprecatedAddProxyUrl(proxy)
   await addProxyVersion.call(this, proxy)
   await addProxyLicense.call(this, proxy)
   return proxy
@@ -140,11 +138,17 @@ export default class Proxy {
   }
 
   async _throwIfRegistered(address, vmUuid) {
-    if (address != null && (await this._db.exists({ address }))) {
-      throw new Error(`A proxy with the address (${address}) is already registered`)
+    if (address != null) {
+      const proxy = await this._db.first({ address })
+      if (proxy !== undefined) {
+        throwProxyAlreadyRegistered(proxy, `A proxy with the address (${address}) is already registered`)
+      }
     }
-    if (vmUuid != null && (await this._db.exists({ vmUuid }))) {
-      throw new Error(`A proxy with the vm (${vmUuid}) is already registered`)
+    if (vmUuid != null) {
+      const proxy = await this._db.first({ vmUuid })
+      if (proxy !== undefined) {
+        throwProxyAlreadyRegistered(proxy, `A proxy with the vm (${vmUuid}) is already registered`)
+      }
     }
   }
 
@@ -221,15 +225,19 @@ export default class Proxy {
     return proxies
   }
 
+  // requireAddressOrVm is opt-in: deployProxy removes the VM of a proxy before setting the new one
   @synchronizedWrite
-  async updateProxy(id, { address, authenticationToken, name, vmUuid }) {
+  async updateProxy(id, { address, authenticationToken, name, vmUuid }, { requireAddressOrVm = false } = {}) {
     const proxy = await this._getProxy(id)
     await this._throwIfRegistered(
       proxy.address !== address ? address : undefined,
-      proxy.vm !== vmUuid ? vmUuid : undefined
+      proxy.vmUuid !== vmUuid ? vmUuid : undefined
     )
 
     patch(proxy, { address, authenticationToken, name, vmUuid })
+    if (requireAddressOrVm && (address !== undefined || vmUuid !== undefined) && !proxy.address && !proxy.vmUuid) {
+      throw invalidParameters('at least one of address and vmUuid must be kept')
+    }
     await this._db.update(proxy)
 
     if (vmUuid !== undefined) {
@@ -300,6 +308,10 @@ export default class Proxy {
       // ensure the updater is using the expected channel otherwise the state will not be correct
       await this.callProxyMethod(id, 'appliance.updater.configure', { channel: await this._getChannel() })
     } catch (error) {
+      // getState would fail the same way, after waiting for another timeout
+      if (error.code === PROXY_UNREACHABLE) {
+        throw error
+      }
       log.warn('failed to set proxy updater channel', { error })
     }
 
@@ -527,6 +539,7 @@ export default class Proxy {
       const address = extractIpFromVmNetworks(vm.$guest_metrics?.networks)
       if (address === undefined) {
         const error = new Error('cannot get the proxy address')
+        error.code = PROXY_UNREACHABLE
         error.proxy = omit(proxy, 'authenticationToken')
         throw error
       }
@@ -534,7 +547,13 @@ export default class Proxy {
       url.hostname = address.includes(':') ? `[${address}]` : address
     }
 
-    const response = await fetch(url, request)
+    let response
+    try {
+      response = await fetch(url, request)
+    } catch (error) {
+      error.code = PROXY_UNREACHABLE
+      throw error
+    }
     if (!response.ok) {
       await response.body?.cancel() // free the socket
       throw new Error(`${response.status} ${response.statusText}`)

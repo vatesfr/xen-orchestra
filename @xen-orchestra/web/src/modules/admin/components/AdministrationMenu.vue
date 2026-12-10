@@ -14,6 +14,7 @@
 </template>
 
 <script lang="ts" setup>
+import { IS_XOA_BUILD, XOA_NAME } from '@/shared/constants.ts'
 import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import MenuItem from '@core/components/menu/MenuItem.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
@@ -44,15 +45,33 @@ function closeSidebarOnSmallScreen() {
   }
 }
 
+const settingsItems = computed(() => {
+  const items: AdminMenuSection['items'] = [{ label: t('plugins'), href: undefined, to: { name: '/admin/plugins' } }]
+
+  if (IS_XOA_BUILD) {
+    items.push({ label: XOA_NAME, href: undefined, to: { name: '/admin/settings/xoa' } })
+  }
+
+  return items
+})
+
 const sections = computed<AdminMenuSection[]>(() => [
   {
     title: t('backup-and-replication'),
     items: [
-      { label: t('jobs'), href: buildXo5Route('/backup/overview'), to: undefined },
-      { label: t('backup-repositories'), href: undefined, to: { name: '/admin/backup-and-replication' } },
-      { label: t('archives'), href: buildXo5Route('/backup/restore'), to: undefined },
+      { label: t('jobs'), href: undefined, to: { name: '/admin/backup-and-replication/jobs' } },
+      { label: t('archives'), href: undefined, to: { name: '/admin/backup-and-replication/archives' } },
+      {
+        label: t('backup-repositories'),
+        href: undefined,
+        to: { name: '/admin/backup-and-replication/backup-repositories' },
+      },
       { label: t('logs'), href: undefined, to: { name: '/admin/backup-and-replication/logs' } },
     ],
+  },
+  {
+    title: t('v2v'),
+    items: [{ label: t('migrate-vms'), href: undefined, to: { name: '/admin/v2v/migrate' } }],
   },
   {
     title: t('user-management'),
@@ -69,7 +88,7 @@ const sections = computed<AdminMenuSection[]>(() => [
   },
   {
     title: t('settings'),
-    items: [{ label: t('plugins'), href: undefined, to: { name: '/admin/plugins' } }],
+    items: settingsItems.value,
   },
 ])
 </script>

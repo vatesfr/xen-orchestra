@@ -2,7 +2,10 @@ import assert from 'node:assert'
 
 import { formatFilenameDate } from './_filenameDate.mjs'
 import { importIncrementalVm } from './_incrementalVm.mjs'
+import { liveMountXapiLabels } from './liveMountXapiLabels.mjs'
+import { destroyOnAbort } from './_destroyOnAbort.mjs'
 import { watchStreamSize } from './_watchStreamSize.mjs'
+import { meterDisk, SourceReadTask } from './_SourceReadTask.mjs'
 import { decorateClass } from '@vates/decorate-with'
 import { Task } from '@vates/task'
 import { createLogger } from '@xen-orchestra/log'
@@ -42,7 +45,8 @@ export class ImportVmBackup {
    * @param {object} [params.liveMount] - how to serve a disk from the backup repository instead of
    * copying it, injected by the caller since a live mount outlives the restore and cannot be run
    * from this package
-   * @param {({ diskPath, hostId }) => Promise<{ id: string, vdiUuid: string }>} params.liveMount.mountDisk
+   * @param {({ cacheSrUuid, diskPath, hostId, xapiLabels }) => Promise<{ id: string, vdiUuid: string }>} params.liveMount.mountDisk
+   * `xapiLabels` are those of {@link liveMountXapiLabels}, `cacheSrUuid` makes the mount read/write
    * @param {(id: string) => Promise<void>} params.liveMount.unmountDisk
    * @param {object} [params.settings]
    */
@@ -356,11 +360,23 @@ export class ImportVmBackup {
       }
 
       const diskPath = join(metadataDir, metadata.vhds[vdiRef])
-      const mount = await liveMount.mountDisk({ diskPath, hostId })
+      const cacheSrUuid = this._vdiRestoreTargets.get(vdi.uuid).cacheSr
+      const readWrite = cacheSrUuid !== undefined
+      const xapiLabels = liveMountXapiLabels({
+        readWrite,
+        timestamp: metadata.timestamp,
+        vdiNameLabel: vdi.name_label,
+        vmNameLabel: metadata.vm.name_label,
+      })
+      const mount = await liveMount.mountDisk({ cacheSrUuid, diskPath, hostId, xapiLabels })
       this.#liveMounts.push({ ...mount, hostId })
-      info('disk live mounted', { diskPath, hostId, mountId: mount.id, vdiUuid: vdi.uuid })
+      info('disk live mounted', { cacheSrUuid, diskPath, hostId, mountId: mount.id, vdiUuid: vdi.uuid })
 
-      const record = { ...vdi, liveMountedVdiRef: await xapi.call('VDI.get_by_uuid', mount.vdiUuid) }
+      const record = {
+        ...vdi,
+        liveMountedVdiRef: await xapi.call('VDI.get_by_uuid', mount.vdiUuid),
+        liveMountedReadOnly: !readWrite,
+      }
       // it is attached as is: there is nothing to clone it from, nothing to transfer into it, and
       // no SR to create it on — `SR` still holds the ref it had on the backed up pool
       delete record.baseVdi
@@ -410,7 +426,15 @@ export class ImportVmBackup {
         throw new Error('live mounting a disk is only supported when restoring an incremental backup')
       }
       backup = await adapter.readFullVmBackup(metadata)
+      sizeContainer.readTask = new SourceReadTask('read')
       watchStreamSize(backup, sizeContainer)
+
+      // the restore stops once aborted (e.g. the health check of an aborted backup): a full backup is a stream that
+      // `VM_import()` sends as is, destroying it fails the import, and XAPI drops the partial VM
+      //
+      // set up as soon as the stream exists, so that an abort landing before the import starts, or leaving the transfer
+      // subtask unable to run, still closes it (a file handle or an S3 request)
+      $defer(destroyOnAbort(backup, Task.abortSignal))
     } else {
       assert.strictEqual(metadata.mode, 'delta')
 
@@ -418,6 +442,9 @@ export class ImportVmBackup {
       // releases them, a successful one hands their ids back to the caller
       $defer.onFailure(() => this.#releaseLiveMounts())
       backup = await this._decorateIncrementalVmMetadata()
+      for (const key in backup.disks) {
+        backup.disks[key] = meterDisk(backup.disks[key], backup.vdis[key])
+      }
     }
 
     return Task.run(
@@ -437,12 +464,21 @@ export class ImportVmBackup {
                   additionalVmTag !== undefined && vm.add_tags(additionalVmTag),
                 ])
 
-        const vmRef = isFull
-          ? await xapi.VM_import(backup, srRef, onVmCreation)
-          : await importIncrementalVm(backup, await xapi.getRecord('SR', srRef), {
-              newMacAddresses,
-              vmNamePrefix,
-            })
+        const signal = Task.abortSignal
+        let vmRef
+        try {
+          vmRef = isFull
+            ? await xapi.VM_import(backup, srRef, onVmCreation)
+            : await importIncrementalVm(backup, await xapi.getRecord('SR', srRef), {
+                newMacAddresses,
+                signal,
+                vmNamePrefix,
+              })
+        } catch (error) {
+          // the error of the destroyed stream: report the abort instead
+          signal?.throwIfAborted()
+          throw error
+        }
         let size = 0
         if (isFull) {
           size = sizeContainer.size

@@ -27,6 +27,7 @@ import { formatFilenameDate } from './_filenameDate.mjs'
 import { isMetadataFile } from './_backupType.mjs'
 import {
   isKnownJournalEvent,
+  purgeBackupJournal,
   readBackupJournal,
   writeBackupJournalEntries,
   writeBackupJournalEntry,
@@ -37,6 +38,7 @@ import { watchStreamSize } from './_watchStreamSize.mjs'
 import { RemoteVhdDisk, openDiskChain, openDisposableDisk } from '@xen-orchestra/backup-archive/disks'
 import { toVhdStream, writeToVhdDirectory } from 'vhd-lib/disk-consumer/index.mjs'
 import { ReadAhead } from '@xen-orchestra/disk-transform'
+import { getVmBackupSizeOnDisk } from './formatVmBackups.mjs'
 
 export const DIR_XO_CONFIG_BACKUPS = 'xo-config-backups'
 
@@ -65,6 +67,10 @@ export class RemoteAdapter {
     this._handler = handler
     this._readCacheListVmBackups = synchronized.withKey()(this._readCacheListVmBackups)
     this._useGetDiskLegacy = useGetDiskLegacy
+
+    // Cache of the partition list per diskId, populated by listPartitions and evicted by
+    // getDisk when the disk is unmounted
+    this._partitionsCache = new Map()
   }
 
   get handler() {
@@ -555,6 +561,14 @@ export class RemoteAdapter {
     return readBackupJournal(this._handler, cursor, opts)
   }
 
+  /**
+   * @param {number} before timestamp in ms, the journal days before its own are removed
+   * @returns {Promise<void>}
+   */
+  async purgeBackupJournal(before) {
+    return purgeBackupJournal(this._handler, before)
+  }
+
   // Same as `readBackupJournal()`, with the current metadata of the added and changed backups
   // attached, so that a listing can be brought up to date from the result alone, in a single
   // round-trip for a caller which is not on this host.
@@ -674,12 +688,18 @@ export class RemoteAdapter {
     return path
   }
 
-  async writeVhd(path, disk, { validator = noop, writeBlockConcurrency, uuid, parentUuid, parentPath } = {}) {
+  /**
+   *  `signal` stops the write once aborted: the partial disk is then removed
+   * 
+   * @returns {Promise<{size: number, sizeOnDisk: number}>}
+   */
+  async writeVhd(path, disk, { signal, validator = noop, writeBlockConcurrency, uuid, parentUuid, parentPath } = {}) {
     const handler = this._handler
 
     if (this.useVhdDirectory()) {
       return await writeToVhdDirectory({
         disk,
+        signal,
         target: {
           handler,
           path,
@@ -692,7 +712,11 @@ export class RemoteAdapter {
         },
       })
     } else {
-      const stream = await toVhdStream(disk, { uuid, parentUuid, parentPath })
+      const stream = await toVhdStream(disk, { signal, uuid, parentUuid, parentPath })
+      // the stream starts reading the disk before the output stream is piped (`outputStream()` creates it first): an
+      // error in between (an abort, a read error) must not be emitted without listener, which would crash the process
+      // the pipeline still fails with this error, kept by the stream
+      stream.on('error', noop)
       const size = await this.outputStream(path, stream, {
         validator,
         // no checksum for VHDs, because they will be invalidated by
@@ -700,7 +724,8 @@ export class RemoteAdapter {
         checksum: false,
       })
       await validator(path)
-      return size
+      const sizeOnDisk = await this._handler.getSizeOnDisk(path)
+      return { size, sizeOnDisk }
     }
   }
 
@@ -870,9 +895,11 @@ export class RemoteAdapter {
     return reduce(
       backups,
       (prev, backup) => {
-        const _backup = Array.isArray(backup) ? this.#computeTotalBackupSizeRecursively(backup) : backup
+        const size = Array.isArray(backup)
+          ? this.#computeTotalBackupSizeRecursively(backup).onDisk
+          : (getVmBackupSizeOnDisk(backup) ?? backup.size)
         return {
-          onDisk: prev.onDisk + (_backup.onDisk ?? _backup.size),
+          onDisk: prev.onDisk + size,
         }
       },
       { onDisk: 0 }

@@ -7,7 +7,7 @@
     icon="status:success-circle"
     @click="enableHost()"
   >
-    {{ t('action:enable') }}
+    {{ t('action:enable-host') }}
   </MenuItem>
 </template>
 
