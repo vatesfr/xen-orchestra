@@ -73,6 +73,7 @@
 - [REST API] `POST /rest/v0/srs/:id/actions/import_vdi_from_url` now tracks the upload progress (PR [#10982](https://github.com/vatesfr/xen-orchestra/pull/10982))
 - [XO5/Licenses] Binding XCP-ng licenses from the pool's Advanced tab no longer fails with `hvSupportedVersions is undefined` on an airgap XOA (PR [#10915](https://github.com/vatesfr/xen-orchestra/pull/10915))
 - [Stats] Fix slow stats when getting the stats of many VMs in a row, such as for the pool dashboard's top 5 VMs (PR [#11017](https://github.com/vatesfr/xen-orchestra/pull/11017))
+- [VM/Migrate] Fix the false "PIF is not attached" warning shown on every VM migration (PR [#11031](https://github.com/vatesfr/xen-orchestra/pull/11031))
 
 ### Packages to release
 
