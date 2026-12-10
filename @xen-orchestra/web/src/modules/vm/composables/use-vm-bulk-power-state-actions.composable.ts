@@ -1,4 +1,9 @@
 import { useVmActionModal } from '@/modules/vm/composables/use-vm-action-modal.composable.ts'
+import { useVmPartialPowerStateDrawer } from '@/modules/vm/composables/use-vm-partial-power-state-drawer.composable.ts'
+import {
+  useVmPowerStateTargets,
+  type VmPowerStateTargets,
+} from '@/modules/vm/composables/use-vm-power-state-targets.composable.ts'
 import { useVmResume } from '@/modules/vm/composables/use-vm-resume.composable.ts'
 import { useXoVmForceRebootJob } from '@/modules/vm/jobs/xo-vm-force-reboot.job.ts'
 import { useXoVmForceShutdownJob } from '@/modules/vm/jobs/xo-vm-force-shutdown.job.ts'
@@ -8,12 +13,8 @@ import { useXoVmShutdownJob } from '@/modules/vm/jobs/xo-vm-shutdown.job.ts'
 import { useXoVmStartJob } from '@/modules/vm/jobs/xo-vm-start.job.ts'
 import { useXoVmSuspendJob } from '@/modules/vm/jobs/xo-vm-suspend.jobs.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import {
-  getVmsAllowingOperation,
-  isVmMissingGuestToolsFor,
-  type VmPowerStateOperation,
-} from '@/modules/vm/utils/xo-vm.util.ts'
 import type { LeafActionItem } from '@core/components/menu/VtsActionsMenu.vue'
+import type { VmActions } from '@core/types/object.type.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { VM_OPERATIONS } from '@vates/types'
 import { computed, type MaybeRefOrGetter } from 'vue'
@@ -26,149 +27,170 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
 
   const { openVmActionModal } = useVmActionModal()
 
-  function useTargetedVms(operation: VmPowerStateOperation) {
-    const candidateVms = computed(() => getVmsAllowingOperation(vms.value, operation))
+  const { openPartialPowerStateDrawer } = useVmPartialPowerStateDrawer()
 
-    const targetedVms = computed(() => candidateVms.value.filter(vm => !isVmMissingGuestToolsFor(vm, operation)))
+  function runOrExplainSkippedVms(targets: VmPowerStateTargets, run: () => unknown, onDrawerConfirm: () => void) {
+    if (targets.skippedVms.value.length > 0) {
+      return openPartialPowerStateDrawer(targets, onDrawerConfirm)
+    }
 
-    const areGuestToolsMissing = computed(() => candidateVms.value.length > 0 && targetedVms.value.length === 0)
-
-    const getHint = (errorMessage: string | undefined) =>
-      areGuestToolsMissing.value ? t('vm-tools-missing') : errorMessage
-
-    return { targetedVms, getHint }
+    return run()
   }
 
-  const startableVms = useTargetedVms(VM_OPERATIONS.START)
-  const pausableVms = useTargetedVms(VM_OPERATIONS.PAUSE)
-  const suspendableVms = useTargetedVms(VM_OPERATIONS.SUSPEND)
-  const rebootableVms = useTargetedVms(VM_OPERATIONS.CLEAN_REBOOT)
-  const forceRebootableVms = useTargetedVms(VM_OPERATIONS.HARD_REBOOT)
-  const shutdownableVms = useTargetedVms(VM_OPERATIONS.CLEAN_SHUTDOWN)
-  const forceShutdownableVms = useTargetedVms(VM_OPERATIONS.HARD_SHUTDOWN)
+  function confirmOrExplainSkippedVms(action: VmActions, targets: VmPowerStateTargets, onConfirm: () => void) {
+    return runOrExplainSkippedVms(
+      targets,
+      () => openVmActionModal(action, targets.targetedVms.value, onConfirm),
+      onConfirm
+    )
+  }
+
+  const startTargets = useVmPowerStateTargets(vms, VM_OPERATIONS.START)
+  const pauseTargets = useVmPowerStateTargets(vms, VM_OPERATIONS.PAUSE)
+  const resumeTargets = useVmPowerStateTargets(vms, VM_OPERATIONS.RESUME)
+  const suspendTargets = useVmPowerStateTargets(vms, VM_OPERATIONS.SUSPEND)
+  const rebootTargets = useVmPowerStateTargets(vms, VM_OPERATIONS.CLEAN_REBOOT)
+  const forceRebootTargets = useVmPowerStateTargets(vms, VM_OPERATIONS.HARD_REBOOT)
+  const shutdownTargets = useVmPowerStateTargets(vms, VM_OPERATIONS.CLEAN_SHUTDOWN)
+  const forceShutdownTargets = useVmPowerStateTargets(vms, VM_OPERATIONS.HARD_SHUTDOWN)
 
   const {
     run: startVms,
     canRun: canStartVms,
     isRunning: isStartingVms,
     errorMessage: startVmsErrorMessage,
-  } = useXoVmStartJob(startableVms.targetedVms)
+  } = useXoVmStartJob(startTargets.targetedVms)
 
   const {
     run: pauseVms,
     canRun: canPauseVms,
     isRunning: isPausingVms,
     errorMessage: pauseVmsErrorMessage,
-  } = useXoVmPauseJob(pausableVms.targetedVms)
+  } = useXoVmPauseJob(pauseTargets.targetedVms)
 
-  const { resumeVms, canResumeVms, isResumingVms, resumeVmsErrorMessage } = useVmResume(vms)
+  const { resumeVms, canResumeVms, isResumingVms, resumeVmsErrorMessage } = useVmResume(resumeTargets.targetedVms)
 
   const {
     run: suspendVms,
     canRun: canSuspendVms,
     isRunning: isSuspendingVms,
     errorMessage: suspendVmsErrorMessage,
-  } = useXoVmSuspendJob(suspendableVms.targetedVms)
+  } = useXoVmSuspendJob(suspendTargets.targetedVms)
 
   const {
     run: rebootVms,
     canRun: canRebootVms,
     isRunning: isRebootingVms,
     errorMessage: rebootVmsErrorMessage,
-  } = useXoVmRebootJob(rebootableVms.targetedVms)
+  } = useXoVmRebootJob(rebootTargets.targetedVms)
 
   const {
     run: forceRebootVms,
     canRun: canForceRebootVms,
     isRunning: isForceRebootingVms,
     errorMessage: forceRebootVmsErrorMessage,
-  } = useXoVmForceRebootJob(forceRebootableVms.targetedVms)
+  } = useXoVmForceRebootJob(forceRebootTargets.targetedVms)
 
   const {
     run: shutdownVms,
     canRun: canShutdownVms,
     isRunning: isShuttingDownVms,
     errorMessage: shutdownVmsErrorMessage,
-  } = useXoVmShutdownJob(shutdownableVms.targetedVms)
+  } = useXoVmShutdownJob(shutdownTargets.targetedVms)
 
   const {
     run: forceShutdownVms,
     canRun: canForceShutdownVms,
     isRunning: isForceShuttingDownVms,
     errorMessage: forceShutdownVmsErrorMessage,
-  } = useXoVmForceShutdownJob(forceShutdownableVms.targetedVms)
+  } = useXoVmForceShutdownJob(forceShutdownTargets.targetedVms)
 
   const powerStateActions = computed((): LeafActionItem[] => [
     {
       label: t('action:start'),
       icon: 'fa:play',
-      onClick: () => startVms(),
+      onClick: () =>
+        runOrExplainSkippedVms(
+          startTargets,
+          () => startVms(),
+          () => startVms({ detached: true })
+        ),
       disabled: !canStartVms.value,
       busy: isStartingVms.value,
-      hint: startVmsErrorMessage.value,
+      hint: startTargets.getHint(startVmsErrorMessage.value),
     },
     {
       label: t('pause'),
       icon: 'fa:pause',
-      onClick: () => pauseVms(),
+      onClick: () =>
+        runOrExplainSkippedVms(
+          pauseTargets,
+          () => pauseVms(),
+          () => pauseVms({ detached: true })
+        ),
       disabled: !canPauseVms.value,
       busy: isPausingVms.value,
-      hint: pauseVmsErrorMessage.value,
+      hint: pauseTargets.getHint(pauseVmsErrorMessage.value),
     },
     {
       label: t('action:resume'),
       icon: 'fa:play',
-      onClick: () => resumeVms(),
+      onClick: () =>
+        runOrExplainSkippedVms(
+          resumeTargets,
+          () => resumeVms(),
+          () => resumeVms()
+        ),
       disabled: !canResumeVms.value,
       busy: isResumingVms.value,
-      hint: resumeVmsErrorMessage.value,
+      hint: resumeTargets.getHint(resumeVmsErrorMessage.value),
     },
     {
       label: t('action:suspend'),
       icon: 'fa:moon',
-      onClick: () => suspendVms(),
+      onClick: () =>
+        runOrExplainSkippedVms(
+          suspendTargets,
+          () => suspendVms(),
+          () => suspendVms({ detached: true })
+        ),
       disabled: !canSuspendVms.value,
       busy: isSuspendingVms.value,
-      hint: suspendableVms.getHint(suspendVmsErrorMessage.value),
+      hint: suspendTargets.getHint(suspendVmsErrorMessage.value),
     },
     {
       label: t('action:reboot'),
       icon: 'action:reboot',
-      onClick: () => openVmActionModal('reboot', rebootableVms.targetedVms.value, () => rebootVms({ detached: true })),
+      onClick: () => confirmOrExplainSkippedVms('reboot', rebootTargets, () => rebootVms({ detached: true })),
       disabled: !canRebootVms.value,
       busy: isRebootingVms.value,
-      hint: rebootableVms.getHint(rebootVmsErrorMessage.value),
+      hint: rebootTargets.getHint(rebootVmsErrorMessage.value),
     },
     {
       label: t('action:force-reboot'),
       icon: 'action:force-reboot',
       onClick: () =>
-        openVmActionModal('force-reboot', forceRebootableVms.targetedVms.value, () =>
-          forceRebootVms({ detached: true })
-        ),
+        confirmOrExplainSkippedVms('force-reboot', forceRebootTargets, () => forceRebootVms({ detached: true })),
       disabled: !canForceRebootVms.value,
       busy: isForceRebootingVms.value,
-      hint: forceRebootVmsErrorMessage.value,
+      hint: forceRebootTargets.getHint(forceRebootVmsErrorMessage.value),
     },
     {
       label: t('action:shutdown'),
       icon: 'action:shutdown',
-      onClick: () =>
-        openVmActionModal('shutdown', shutdownableVms.targetedVms.value, () => shutdownVms({ detached: true })),
+      onClick: () => confirmOrExplainSkippedVms('shutdown', shutdownTargets, () => shutdownVms({ detached: true })),
       disabled: !canShutdownVms.value,
       busy: isShuttingDownVms.value,
-      hint: shutdownableVms.getHint(shutdownVmsErrorMessage.value),
+      hint: shutdownTargets.getHint(shutdownVmsErrorMessage.value),
     },
     {
       label: t('action:force-shutdown'),
       icon: 'action:force-shutdown',
       onClick: () =>
-        openVmActionModal('force-shutdown', forceShutdownableVms.targetedVms.value, () =>
-          forceShutdownVms({ detached: true })
-        ),
+        confirmOrExplainSkippedVms('force-shutdown', forceShutdownTargets, () => forceShutdownVms({ detached: true })),
       disabled: !canForceShutdownVms.value,
       busy: isForceShuttingDownVms.value,
-      hint: forceShutdownVmsErrorMessage.value,
+      hint: forceShutdownTargets.getHint(forceShutdownVmsErrorMessage.value),
     },
   ])
 

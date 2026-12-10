@@ -9,6 +9,8 @@
 
 > Users must be able to say: "Nice enhancement, I'm eager to test it"
 
+- [XO6/VMs] When a power state action cannot apply to all the selected VMs (incompatible power state, missing VM tools or protected VM), a drawer lists the skipped VMs and why before acting on the others, and the confirmation of a reboot or shutdown of several VMs no longer asks to type their number (PR [#XXXXX](https://github.com/vatesfr/xen-orchestra/pull/XXXXX))
+
 ### Bug fixes
 
 > Users must be able to say: "I had this issue, happy to know it's fixed"
@@ -32,6 +34,8 @@
 
 <!--packages-start-->
 
+- @xen-orchestra/web minor
+- @xen-orchestra/web-core minor
 - xo-server patch
 
 <!--packages-end-->
