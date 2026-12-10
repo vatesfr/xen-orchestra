@@ -46,13 +46,13 @@ function mountTable(backupArchives: FrontXoConfigBackupArchive[]) {
 }
 
 describe('job', () => {
-  it('links an existing job to its edition in XO 5', () => {
+  it('links an existing job to the backup jobs list', () => {
     jobsById.set('backup-job-456', { id: 'backup-job-456', name: 'Daily XO config' })
 
     const jobLink = findTableColumnCells(mountTable([createConfigBackupArchive()]), t('job'))[0].getComponent(UiLink)
 
     expect(jobLink.text()).toBe('Daily XO config')
-    expect(jobLink.attributes('href')).toBe('https://xo5.example.com/#/backup/backup-job-456/edit')
+    expect(jobLink.attributes('href')).toBe('/admin/backup-and-replication/jobs')
   })
 
   it('shows the name kept in the archive, without link, for a deleted job', () => {

@@ -29,7 +29,6 @@ import { useXoBackupJobCollection } from '@/modules/backup-job/remote-resources/
 import { useXoBackupRepositoryParsedUrl } from '@/modules/backup-repository/composables/use-xo-backup-repository-parsed-url.composable.ts'
 import { useXoBackupRepositoryCollection } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import { getBackupRepositoryIcon } from '@/modules/backup-repository/utils/xo-backup-repository.util.ts'
-import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
@@ -56,8 +55,6 @@ const { t } = useI18n()
 const selectedBackupArchiveId = useRouteQuery('id')
 
 const { getBackupJobById } = useXoBackupJobCollection()
-
-const { buildXo5Route } = useXoRoutes()
 
 const { getBackupRepositoryById } = useXoBackupRepositoryCollection()
 
@@ -127,7 +124,7 @@ const { HeadCells, BodyCells } = useConfigBackupArchiveColumns({
         job.value !== undefined
           ? r({
               label: job.value.name ?? t('untitled'),
-              href: buildXo5Route(`/backup/${job.value.id}/edit`),
+              to: { name: '/admin/backup-and-replication/jobs' },
               icon: 'object:backup-job',
             })
           : r({ label: backupArchive.jobName ?? backupArchive.jobId, icon: 'object:backup-job' }),

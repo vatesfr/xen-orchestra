@@ -55,7 +55,7 @@ function mountCard(backupArchive: FrontXoPoolBackupArchive = createPoolBackupArc
 }
 
 describe('title', () => {
-  it('names the archive after the existing pool and its date, links to the metadata restore page of XO 5 and shows the archive id', () => {
+  it('names the archive after the existing pool and its date, without link, and shows the archive id', () => {
     xoCollectionsMock.pools.value = [createPool({ id: 'pool-789' as FrontXoPool['id'], name_label: 'Current pool' })]
     const backupArchive = createPoolBackupArchive()
 
@@ -63,20 +63,16 @@ describe('title', () => {
 
     expect(findPanelCardTitle(wrapper)).toContain(`Current pool ${formatDateTime(backupArchive.timestamp)}`)
     expect(findPanelCardTitle(wrapper)).toContain('pool-backup-archive-123')
-    expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).attributes('href')).toBe(
-      'https://xo5.example.com/#/backup/restore/metadata'
-    )
+    expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).exists()).toBe(false)
   })
 
-  it('uses the pool name kept in the archive, still linked to the metadata restore page of XO 5, for a pool no longer in XO', () => {
+  it('uses the pool name kept in the archive, without link, for a pool no longer in XO', () => {
     const backupArchive = createPoolBackupArchive()
 
     const wrapper = mountCard(backupArchive)
 
     expect(findPanelCardTitle(wrapper)).toContain(`Archived pool ${formatDateTime(backupArchive.timestamp)}`)
-    expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).attributes('href')).toBe(
-      'https://xo5.example.com/#/backup/restore/metadata'
-    )
+    expect(wrapper.findComponent(UiPanelCardTitle).findComponent(UiLink).exists()).toBe(false)
   })
 })
 
@@ -95,11 +91,11 @@ it('shows the information of the archive', () => {
   })
 })
 
-it('links an existing job to its edition in XO 5', () => {
+it('links an existing job to the backup jobs list', () => {
   job.value = { id: 'backup-job-456', name: 'Daily pool metadata' }
 
   const jobLink = getCardRowLink(mountCard(), t('job'))
 
   expect(jobLink.text()).toBe('Daily pool metadata')
-  expect(jobLink.attributes('href')).toBe('https://xo5.example.com/#/backup/backup-job-456/edit')
+  expect(jobLink.attributes('href')).toBe('/admin/backup-and-replication/jobs')
 })

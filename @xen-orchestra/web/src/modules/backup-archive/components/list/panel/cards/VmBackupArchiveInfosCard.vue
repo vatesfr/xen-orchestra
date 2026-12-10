@@ -4,7 +4,6 @@
       :id="backupArchive.id"
       size="medium"
       :label="title"
-      :href="restoreHref"
       icon="object:backup-archive-item"
     />
     <VtsCardRowList>
@@ -36,7 +35,12 @@
       <VtsCardRowKeyValue>
         <template #key>{{ t('job') }}</template>
         <template #value>
-          <UiLink v-if="job !== undefined" size="small" icon="object:backup-job" :href="jobHref">
+          <UiLink
+            v-if="job !== undefined"
+            size="small"
+            icon="object:backup-job"
+            :to="{ name: '/admin/backup-and-replication/jobs' }"
+          >
             {{ job.name ?? t('untitled') }}
           </UiLink>
           <template v-else>{{ backupArchive.jobId }}</template>
@@ -102,7 +106,6 @@ import { getBackupRepositoryIcon } from '@/modules/backup-repository/utils/xo-ba
 import { useXoVmOperationLabel } from '@/modules/vm/composables/xo-vm-operation-label.composable.ts'
 import { type FrontXoVm, useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { getVmIcon } from '@/modules/vm/utils/xo-vm.util.ts'
-import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
 import VtsCardRowList from '@core/components/card/VtsCardRowList.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
@@ -130,8 +133,6 @@ const { useGetBackupJobById } = useXoBackupJobCollection()
 
 const { useGetBackupRepositoryById } = useXoBackupRepositoryCollection()
 
-const { buildXo5Route } = useXoRoutes()
-
 const vm = computed(() => getVmById(backupArchive.vm.uuid as FrontXoVm['id']))
 
 const job = useGetBackupJobById(() => backupArchive.jobId)
@@ -143,10 +144,6 @@ const parsedBrUrl = useXoBackupRepositoryParsedUrl(br)
 const formattedDate = computed(() => formatDateTime(backupArchive.timestamp))
 
 const title = computed(() => `${vm.value?.name_label ?? backupArchive.vm.name_label} ${formattedDate.value}`)
-
-const jobHref = computed(() => buildXo5Route(`/backup/${backupArchive.jobId}/edit`))
-
-const restoreHref = computed(() => buildXo5Route('/backup/restore'))
 
 const isImmutable = computed(() => backupArchive.isImmutable === true)
 
