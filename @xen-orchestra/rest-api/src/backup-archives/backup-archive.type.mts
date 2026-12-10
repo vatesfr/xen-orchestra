@@ -4,6 +4,12 @@ export interface DeleteBackupArchivesBody {
    * @minItems 1
    */
   ids: string[]
+  /**
+   * Merge right away the disks of the deleted incremental VM archives that newer archives still use, to free
+   * their space. Otherwise the next backup run of the VM merges them. Ignored for the other archives.
+   * @default false
+   */
+  immediate?: boolean
 }
 
 export interface MountLiveDiskBody {

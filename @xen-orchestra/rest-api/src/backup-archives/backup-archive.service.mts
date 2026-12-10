@@ -1,3 +1,4 @@
+import { asyncEach } from '@vates/async-each'
 import { noSuchObject } from 'xo-common/api-errors.js'
 import type { Readable } from 'node:stream'
 import type {
@@ -147,6 +148,44 @@ export class BackupArchiveService {
 
     const backupArchives = (await this.#restApi.xoApp.listVmBackupsNg([brId]))[brId]?.[vmId]
     return this.#findArchive(backupArchives, id)
+  }
+
+  /**
+   * Deletes archives of any type without listing them. Every deletion is attempted, then the first error is thrown.
+   */
+  async deleteBackupArchives(
+    ids: AnyXoBackupArchive['id'][],
+    { immediate = false }: { immediate?: boolean } = {}
+  ): Promise<void> {
+    const vmArchiveIds: XoVmBackupArchive['id'][] = []
+    const metadataArchiveIds: (XoConfigBackupArchive['id'] | XoPoolBackupArchive['id'])[] = []
+    for (const id of ids) {
+      if (BACKUP_ARCHIVE_ID_REGEX.test(id)) {
+        vmArchiveIds.push(id as XoVmBackupArchive['id'])
+      } else if (CONFIG_BACKUP_ARCHIVE_ID_REGEX.test(id) || POOL_BACKUP_ARCHIVE_ID_REGEX.test(id)) {
+        metadataArchiveIds.push(id as XoConfigBackupArchive['id'] | XoPoolBackupArchive['id'])
+      } else {
+        throw noSuchObject(id, 'backup-archive')
+      }
+    }
+
+    const { xoApp } = this.#restApi
+    const deletions = metadataArchiveIds.map(id => () => xoApp.deleteMetadataBackup(id))
+    if (vmArchiveIds.length > 0) {
+      deletions.push(() => xoApp.deleteVmBackupsNg(vmArchiveIds, immediate))
+    }
+
+    const errors: unknown[] = []
+    await asyncEach(deletions, async deleteArchives => {
+      try {
+        await deleteArchives()
+      } catch (error) {
+        errors.push(error)
+      }
+    })
+    if (errors.length > 0) {
+      throw errors[0]
+    }
   }
 
   #findArchive<Id extends AnyXoBackupArchive['id']>(

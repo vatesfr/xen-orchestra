@@ -44,7 +44,7 @@
 - [Backup/Archives] Lists of VM, XO configuration and pool metadata backup archives (PR [#10808](https://github.com/vatesfr/xen-orchestra/pull/10808))
 - [REST API] Add `DELETE /rest/v0/pifs/{id}` to delete a virtual PIF (VLAN, bond or tunnel) and `POST /rest/v0/pifs/{id}/actions/forget` to forget a physical PIF (PR [#10564](https://github.com/vatesfr/xen-orchestra/pull/10564))
 - [XO5/Network] PIF deletion now handles VLANs and bonds, and prevents deleting the management interface (PR [#10564](https://github.com/vatesfr/xen-orchestra/pull/10564))
-- [REST API] Expose `POST /rest/v0/backup-archives/actions/delete` to delete one or more backup archives (PR [#10970](https://github.com/vatesfr/xen-orchestra/pull/10970))
+- [REST API] Expose `POST /rest/v0/backup-archives/actions/delete` to delete VM, XO config and pool metadata backup archives (PR [#10970](https://github.com/vatesfr/xen-orchestra/pull/10970))
 
 ### Bug fixes
 

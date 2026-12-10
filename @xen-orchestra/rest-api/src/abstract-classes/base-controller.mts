@@ -27,7 +27,8 @@ export type CreateActionReturnType<CbType> = Promise<{ taskId: string } | CbType
 
 type TaskProperties<T extends XoRecord> = {
   name: string
-  objectId: T['id']
+  /** `undefined` for an action on the whole collection */
+  objectId: T['id'] | undefined
   params?: unknown
   progress?: number
   /**

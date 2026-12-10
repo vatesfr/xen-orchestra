@@ -6,11 +6,19 @@ const METADATA_BACKUP_ID_REGEXP =
 /**
  * Deletes an XO config or pool metadata backup directory (not a VM backup).
  * Shared with the legacy @xen-orchestra/backups RemoteAdapter.
+ *
+ * A backup already deleted counts as deleted, like a VM backup, so that a failed batch can be retried.
  */
 export async function deleteMetadataBackup(handler: RemoteHandlerAbstract, backupId: string): Promise<void> {
   if (!METADATA_BACKUP_ID_REGEXP.test(backupId)) {
     throw new Error(`The id (${backupId}) not correspond to a metadata folder`)
   }
 
-  await handler.rmtree(backupId)
+  try {
+    await handler.rmtree(backupId)
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      throw error
+    }
+  }
 }

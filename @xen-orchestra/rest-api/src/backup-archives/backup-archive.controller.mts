@@ -481,9 +481,12 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
   }
 
   /**
-   * Delete one or more backup archives: their metadata and all their disks.
+   * Delete one or more backup archives, of any type.
    *
    * Other archives of the same chains remain restorable.
+   *
+   * For an administrator, an archive that no longer exists counts as deleted, so the same request can be sent
+   * again after a failure. Other users get a 404 for it.
    *
    * Required privilege on each archive:
    * - resource: backup-archive, action: delete
@@ -494,6 +497,7 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
    *  ]
    * }
    */
+  @Example(taskLocation)
   @Extension('x-mcp-exposure', 'confirm')
   @Post('actions/delete')
   @Middlewares([
@@ -501,19 +505,28 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
     acl({
       resource: 'backup-archive',
       action: 'delete',
+      // administrators need no privilege: skip the lookup, which lists the backup repository
       // the body is validated by tsoa after the middlewares, so it may not be an array yet
-      objectIds: ({ req }) => (Array.isArray(req.body?.ids) ? req.body.ids : []),
+      objectIds: ({ req, restApi }) =>
+        restApi.getCurrentUser().permission !== 'admin' && Array.isArray(req.body?.ids) ? req.body.ids : [],
       getObject: autoBindService(BackupArchiveService, 'getBackupArchive'),
     }),
   ])
-  @SuccessResponse(noContentResp.status, noContentResp.description)
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(noContentResp.status, noContentResp.description)
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
   @Response(notFoundResp.status, notFoundResp.description)
   @Response(invalidParameters.status, invalidParameters.description)
-  async deleteBackupArchives(@Body() body: DeleteBackupArchivesBody): Promise<void> {
-    const backupArchiveIds = body.ids as XoVmBackupArchive['id'][]
-    // throws noSuchObject (404) if any archive does not exist, before deleting anything
-    await Promise.all(backupArchiveIds.map(id => this.getObject(id)))
-    await this.restApi.xoApp.deleteVmBackupsNg(backupArchiveIds)
+  deleteBackupArchives(@Body() body: DeleteBackupArchivesBody, @Query() sync?: boolean): CreateActionReturnType<void> {
+    const action = () =>
+      this.#backupArchiveService.deleteBackupArchives(body.ids as AnyXoBackupArchive['id'][], {
+        immediate: body.immediate,
+      })
+
+    return this.createAction<void>(action, {
+      sync,
+      statusCode: noContentResp.status,
+      taskProperties: { name: 'delete backup archives', objectId: undefined, params: body },
+    })
   }
 }

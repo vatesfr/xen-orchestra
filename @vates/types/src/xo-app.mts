@@ -437,6 +437,7 @@ export type XoApp = EventEmitter & {
   deleteAclV2Role(roleId: XoAclRole['id'], options?: { force?: boolean }): Promise<boolean>
   deleteAuthenticationTokens(opts: { filter: Record<string, unknown> }): Promise<void>
   deleteGroup(id: XoGroup['id']): Promise<void>
+  deleteMetadataBackup(id: XoConfigBackupArchive['id'] | XoPoolBackupArchive['id']): Promise<void>
   deleteSchedule(id: XoSchedule['id']): Promise<void>
   deleteUser(id: XoUser['id']): Promise<void>
   deleteVmBackupsNg(ids: XoVmBackupArchive['id'][], immediate?: boolean): Promise<void>
