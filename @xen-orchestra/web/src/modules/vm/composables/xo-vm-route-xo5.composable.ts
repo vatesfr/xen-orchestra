@@ -10,9 +10,7 @@ export function useXo5VmRoute(rawVm: MaybeRefOrGetter<FrontXoVm>) {
 
   const xo5VmGeneralHref = computed(() => buildXo5Route(`/vms/${vm.value.id}/general`))
 
-  const xo5VmStatsHref = computed(() => buildXo5Route(`/vms/${vm.value.id}/stats`))
-
   const xo5VmAdvancedHref = computed(() => buildXo5Route(`/vms/${vm.value.id}/advanced`))
 
-  return { xo5VmGeneralHref, xo5VmStatsHref, xo5VmAdvancedHref }
+  return { xo5VmGeneralHref, xo5VmAdvancedHref }
 }
