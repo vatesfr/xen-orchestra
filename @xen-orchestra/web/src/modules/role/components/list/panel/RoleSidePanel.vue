@@ -5,7 +5,7 @@
         <VtsDeleteButton
           :disabled="!canDeleteRoles"
           :busy="isDeletingRoles"
-          :tooltip="deleteRolesErrorMessage ?? false"
+          :hint="deleteRolesErrorMessage"
           @click="deleteRoles()"
         />
       </slot>
