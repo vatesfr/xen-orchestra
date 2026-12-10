@@ -6,7 +6,7 @@ import { parseDuration } from '@vates/parse-duration'
 import { watch } from 'app-conf'
 import assert from 'node:assert'
 
-const { warn, info } = createLogger('xo:mixins:config')
+const { warn } = createLogger('xo:mixins:config')
 
 // if path is undefined, an empty string or an empty array, returns the root value
 const niceGet = (value, path) => (path === undefined || path.length === 0 ? value : get(value, path))
@@ -97,13 +97,6 @@ export default class Config {
   async getGuiRoutes() {
     const mounts = this.getOptional('http.mounts') ?? {}
 
-    let channel = 'latest'
-    try {
-      channel = await this._app.getCurrentChannel?.()
-    } catch (error) {
-      info('Unable to get current channel, fallback to latest', error)
-    }
-
     const guiRoutes = {}
 
     for (let [url, path] of Object.entries(mounts)) {
@@ -123,18 +116,13 @@ export default class Config {
     guiRoutes.v5 = v5
     guiRoutes.v6 = v6
 
-    // If no defaut route is present, we set it to the appropriate path depending on the channel and available paths.
+    // If no default route is present, use XO6 if available, otherwise XO5.
     if (Object.values(guiRoutes).find(route => route.url === '/') === undefined) {
-      if (channel === 'stable') {
+      if (v6 === undefined) {
         assert.notStrictEqual(v5, undefined, `No path for v5 found in config`)
         guiRoutes.default = { path: v5.path, url: '/' }
       } else {
-        if (v6 === undefined) {
-          assert.notStrictEqual(v5, undefined, `No path for v5 found in config`)
-          guiRoutes.default = { path: v5.path, url: '/' }
-        } else {
-          guiRoutes.default = { path: v6.path, url: '/' }
-        }
+        guiRoutes.default = { path: v6.path, url: '/' }
       }
     }
 

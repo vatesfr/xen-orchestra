@@ -204,7 +204,7 @@ requestTimeout = 0
 # These mount points are exposed only when authenticated.
 [http.mounts]
 # Uncomment to setup a default version.
-# Otherwise, XO5 will be the default for stable channel and XO6 for latest and source
+# Otherwise, XO6 will be the default (or XO5 if XO6 is not mounted)
 # '/' = '../xo-web/dist/'
 
 '/v5' = '../xo-web/dist/'
