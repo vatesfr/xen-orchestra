@@ -38,6 +38,7 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { usePoolBackupArchiveColumns } from '@core/tables/column-sets/pool-backup-archive-columns.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { computed } from 'vue'
@@ -76,9 +77,22 @@ const schema = useQueryBuilderSchema<PoolBackupArchiveFilterableData>({
   backupRepositoryName: useStringSchema(t('backup-repository')),
 })
 
+const poolBackupArchiveSort = useTableSort({
+  sortBy: {
+    date: (backupArchive: PoolBackupArchiveFilterableData) => backupArchive.timestamp,
+    pool: (backupArchive: PoolBackupArchiveFilterableData) =>
+      getPoolById(backupArchive.pool.uuid as FrontXoPool['id'])?.name_label ?? backupArchive.poolName,
+    backupRepository: (backupArchive: PoolBackupArchiveFilterableData) =>
+      backupArchive.backupRepositoryName ?? backupArchive.backupRepository,
+  },
+  defaultSort: { columnId: 'date', direction: 'desc' },
+  queryParam: 'pool-backup-archives.sort',
+})
+
 const { pageRecords: paginatedBackupArchives, paginationBindings } = usePagination(
   'pool-backup-archives',
-  filteredBackupArchives
+  filteredBackupArchives,
+  { sort: poolBackupArchiveSort }
 )
 
 const state = useTableState({
@@ -121,5 +135,6 @@ const { HeadCells, BodyCells } = usePoolBackupArchiveColumns({
       selectItem: r => r(() => (selectedBackupArchiveId.value = backupArchive.id)),
     }
   },
+  sort: poolBackupArchiveSort,
 })
 </script>

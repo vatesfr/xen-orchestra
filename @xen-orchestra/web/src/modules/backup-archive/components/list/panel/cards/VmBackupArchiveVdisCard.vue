@@ -15,14 +15,14 @@
             <UiLink
               v-if="disk.snapshot !== undefined"
               size="small"
-              :icon="disk.icon"
+              icon="object:vdi-snapshot"
               :to="{ name: '/vdi/[id]/general', params: { id: disk.snapshot.id } }"
               class="name"
             >
               <span v-tooltip class="text-ellipsis">{{ disk.name || t('unknown') }}</span>
             </UiLink>
             <div v-else class="name">
-              <VtsIcon name="object:vdi" size="medium" />
+              <VtsIcon name="object:vdi-snapshot" size="medium" />
               <span v-tooltip class="text-ellipsis">{{ disk.name || t('unknown') }}</span>
             </div>
           </td>
@@ -40,12 +40,10 @@
 
 <script lang="ts" setup>
 import type { FrontXoVmBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
-import { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
 import {
   type FrontXoVdiSnapshot,
   useXoVdiSnapshotCollection,
 } from '@/modules/vdi/remote-resources/use-xo-vdi-snapshot-collection.ts'
-import { getVdiIcon } from '@/modules/vdi/utils/xo-vdi.util.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
@@ -64,8 +62,6 @@ const { t } = useI18n()
 
 const { getVdiSnapshotById } = useXoVdiSnapshotCollection()
 
-const { getVbdsByIds } = useXoVbdCollection()
-
 const disks = computed(() =>
   backupArchive.disks.map(disk => {
     const snapshot = getVdiSnapshotById(disk.uuid as FrontXoVdiSnapshot['id'])
@@ -73,7 +69,6 @@ const disks = computed(() =>
     return {
       ...disk,
       snapshot,
-      icon: snapshot !== undefined ? getVdiIcon(getVbdsByIds(snapshot.$VBDs)) : undefined,
       formattedSizeOnDisk: disk.sizeOnDisk !== undefined ? formatSize(disk.sizeOnDisk, 2) : undefined,
     }
   })

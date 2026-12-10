@@ -5,8 +5,7 @@
       size="medium"
       :label="title"
       :href="restoreHref"
-      :icon="vm !== undefined ? getVmIcon(vm) : 'object:vm'"
-      :icon-tooltip="vm !== undefined ? getVmIconTooltip(vm) : undefined"
+      icon="object:backup-archive-item"
     />
     <VtsCardRowList>
       <VtsCardRowKeyValue>

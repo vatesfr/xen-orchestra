@@ -40,8 +40,11 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { useVmBackupArchiveColumns } from '@core/tables/column-sets/vm-backup-archive-columns.ts'
+import { getNonEmptyTags } from '@core/utils/non-empty-tags.util.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
+import { sortTags } from '@core/utils/sort-tags.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -81,9 +84,23 @@ const schema = useQueryBuilderSchema<VmBackupArchiveFilterableData>({
   tags: useStringSchema(t('tags')),
 })
 
+const vmBackupArchiveSort = useTableSort({
+  sortBy: {
+    date: (backupArchive: VmBackupArchiveFilterableData) => backupArchive.timestamp,
+    vm: (backupArchive: VmBackupArchiveFilterableData) =>
+      getVmById(backupArchive.vm.uuid as FrontXoVm['id'])?.name_label ?? backupArchive.vmName,
+    backupRepository: (backupArchive: VmBackupArchiveFilterableData) =>
+      backupArchive.backupRepositoryName ?? backupArchive.backupRepository,
+    tags: (backupArchive: VmBackupArchiveFilterableData) => getNonEmptyTags(sortTags(backupArchive.tags))[0],
+  },
+  defaultSort: { columnId: 'date', direction: 'desc' },
+  queryParam: 'vm-backup-archives.sort',
+})
+
 const { pageRecords: paginatedBackupArchives, paginationBindings } = usePagination(
   'vm-backup-archives',
-  filteredBackupArchives
+  filteredBackupArchives,
+  { sort: vmBackupArchiveSort }
 )
 
 const state = useTableState({
@@ -128,5 +145,6 @@ const { HeadCells, BodyCells } = useVmBackupArchiveColumns({
       selectItem: r => r(() => (selectedBackupArchiveId.value = backupArchive.id)),
     }
   },
+  sort: vmBackupArchiveSort,
 })
 </script>

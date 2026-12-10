@@ -5,7 +5,7 @@
       size="medium"
       :label="title"
       :href="restoreHref"
-      icon="object:backup-job"
+      icon="object:backup-archive-item"
     />
     <VtsCardRowList>
       <VtsCardRowKeyValue>

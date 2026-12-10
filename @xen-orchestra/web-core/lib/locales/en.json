@@ -2034,7 +2034,7 @@
   "vlan-id": "VLAN {id}",
   "vlan-required": "VLAN is required.",
   "vm": "VM",
-  "vm-backup-archives": "@:vm @.lower:backup @.lower:archives",
+  "vm-backup-archives": "@:vms @.lower:backup @.lower:archives",
   "vm-backup-failure-number-of-retries": "Number of retries if VM backup fails",
   "vm-delete-warning": "This will permanently delete the VM, its snapshots and its disks. Disks attached to another VM are kept. This action cannot be undone.",
   "vm-disable-blocked-protection": "To proceed, you can disable the protection in the VM’s configuration.",

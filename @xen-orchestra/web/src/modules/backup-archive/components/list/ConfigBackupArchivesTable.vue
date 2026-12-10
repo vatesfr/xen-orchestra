@@ -39,6 +39,7 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { useConfigBackupArchiveColumns } from '@core/tables/column-sets/config-backup-archive-columns.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { computed } from 'vue'
@@ -78,9 +79,27 @@ const schema = useQueryBuilderSchema<ConfigBackupArchiveFilterableData>({
   backupRepositoryName: useStringSchema(t('backup-repository')),
 })
 
+function getJobLabel(backupArchive: ConfigBackupArchiveFilterableData) {
+  const job = getBackupJobById(backupArchive.jobId)
+
+  return job !== undefined ? (job.name ?? t('untitled')) : (backupArchive.jobName ?? backupArchive.jobId)
+}
+
+const configBackupArchiveSort = useTableSort({
+  sortBy: {
+    date: (backupArchive: ConfigBackupArchiveFilterableData) => backupArchive.timestamp,
+    job: (backupArchive: ConfigBackupArchiveFilterableData) => getJobLabel(backupArchive),
+    backupRepository: (backupArchive: ConfigBackupArchiveFilterableData) =>
+      backupArchive.backupRepositoryName ?? backupArchive.backupRepository,
+  },
+  defaultSort: { columnId: 'date', direction: 'desc' },
+  queryParam: 'config-backup-archives.sort',
+})
+
 const { pageRecords: paginatedBackupArchives, paginationBindings } = usePagination(
   'config-backup-archives',
-  filteredBackupArchives
+  filteredBackupArchives,
+  { sort: configBackupArchiveSort }
 )
 
 const state = useTableState({
@@ -123,5 +142,6 @@ const { HeadCells, BodyCells } = useConfigBackupArchiveColumns({
       selectItem: r => r(() => (selectedBackupArchiveId.value = backupArchive.id)),
     }
   },
+  sort: configBackupArchiveSort,
 })
 </script>
