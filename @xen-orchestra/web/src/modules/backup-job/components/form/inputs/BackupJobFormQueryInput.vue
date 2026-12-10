@@ -25,6 +25,7 @@
         <VtsDivider type="stretch" />
       </template>
       <VtsQueryBuilderButton
+        class="query-builder-button"
         :root-group
         :small="uiStore.isSmallOrMedium"
         :disabled="!isUsable"
@@ -95,6 +96,11 @@ function handleEnterKey(event: KeyboardEvent) {
   .input {
     flex: 1;
     min-width: 0;
+  }
+
+  .query-builder-button {
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 }
 </style>

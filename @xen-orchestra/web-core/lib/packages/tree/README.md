@@ -24,6 +24,8 @@ useTree(definitions, options)
 | `definitions`              |    ✓     | `(LeafDefinition \| BranchDefinition)[]` |             | The definitions of the nodes in the collection        |
 | `options.allowMultiSelect` |          | `boolean`                                | `false`     | Whether more than one node can be selected at a time. |
 | `options.expand`           |          | `boolean`                                | `true`      | Whether all branches are initially expanded.          |
+| `options.frozen`           |          | `MaybeRefOrGetter<boolean>`              | `false`     | See Freezing the structure below                      |
+| `options.keepRemoved`      |          | `(node: TreeNode) => boolean`            | `undefined` | See Freezing the structure below                      |
 | `options.selectedLabel`    |          | `function \| object`                     | `undefined` | See below                                             |
 
 ### `options.selectedLabel`
@@ -182,6 +184,26 @@ const { filter, predicate, hasFilter } = useTreeFilter()
 const collapsedIds = useTreeCollapse('pool.collapsed', filter, hasFilter)
 
 const { nodes } = useTree(definitions, { collapsedIds })
+```
+
+## Freezing the structure
+
+While `options.frozen` is `true`, the nodes keep their place so that nothing moves under the user's pointer:
+
+- a node added to the data is hidden until the tree is unfrozen;
+- a node removed from the data stays in place with its last known data, and its flat node has `isRemoved: true`, unless `options.keepRemoved` returns `false` for it: it then disappears with its children;
+- a node moved to another parent (same `treeId` and same id) stays in place with its up-to-date data, and joins its new parent once the tree is unfrozen;
+- the other nodes keep their order but show their up-to-date data;
+- collapsing, expanding and filtering still apply.
+
+Use the `useTreeFreeze` composable to freeze the tree while the pointer is over its list or one of its menus is open.
+
+```ts
+const treeList = useTemplateRef('treeList')
+
+const frozen = useTreeFreeze(treeList)
+
+const { flatNodes } = useTree(definitions, { frozen })
 ```
 
 ## `defineTree` helper

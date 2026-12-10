@@ -6,15 +6,26 @@ import vueRouter from 'vue-router/vite'
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
-  const { VITE_XO_REST_HOST } = loadEnv(mode, process.cwd())
+  const { VITE_XO_REST_HOST, VITE_XOA_BUILD } = loadEnv(mode, process.cwd())
   const isDevMode = mode === 'development'
+  const isXoaBuild = VITE_XOA_BUILD === 'true'
+
+  const excludedPages: string[] = []
+
+  if (!isDevMode) {
+    excludedPages.push('src/pages/dev/**')
+
+    if (!isXoaBuild) {
+      excludedPages.push('src/pages/admin/settings/xoa.vue')
+    }
+  }
 
   return {
     base: './',
     plugins: [
       vueRouter({
         dts: isDevMode ? './src/route-map.d.ts' : false,
-        exclude: isDevMode ? [] : ['src/pages/dev/**'],
+        exclude: excludedPages,
       }),
       vue(),
       vueI18n({

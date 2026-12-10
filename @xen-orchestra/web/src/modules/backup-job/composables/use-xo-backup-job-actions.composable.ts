@@ -1,4 +1,5 @@
 import { useBackupJobDelete } from '@/modules/backup-job/composables/use-backup-job-delete.composable.ts'
+import { useEditBackupJob } from '@/modules/backup-job/composables/use-edit-backup-job.composable.ts'
 import { useXoBackupJobChangeStateJob } from '@/modules/backup-job/jobs/xo-backup-job-change-state.job.ts'
 import { useXoBackupJobDuplicateJob } from '@/modules/backup-job/jobs/xo-backup-job-duplicate.job.ts'
 import { useXoBackupJobRunJob } from '@/modules/backup-job/jobs/xo-backup-job-run.job.ts'
@@ -46,6 +47,19 @@ export function useXoBackupJobActions(rawBackupJob: MaybeRefOrGetter<FrontAnyXoB
   const { deleteBackupJobs, canDeleteBackupJobs, isDeletingBackupJobs, deleteBackupJobsErrorMessage } =
     useBackupJobDelete(() => [backupJob.value])
 
+  const { editBackupJob, canEditBackupJob, isEditingBackupJob, editBackupJobErrorMessage } = useEditBackupJob(backupJob)
+
+  const editAction = computed(
+    (): LeafActionItem => ({
+      label: t('action:edit'),
+      icon: 'action:edit',
+      onClick: () => editBackupJob(),
+      disabled: !canEditBackupJob.value,
+      busy: isEditingBackupJob.value,
+      hint: editBackupJobErrorMessage.value,
+    })
+  )
+
   const changeStateAction = computed(
     (): LeafActionItem => ({
       label: isEnabled.value ? t('action:disable') : t('action:enable'),
@@ -92,7 +106,7 @@ export function useXoBackupJobActions(rawBackupJob: MaybeRefOrGetter<FrontAnyXoB
     })
   )
 
-  const moreActions = computed(() => [changeStateAction.value, manualRunAction.value, duplicateAction.value])
+  const moreActions = computed(() => [manualRunAction.value, duplicateAction.value, deleteAction.value])
 
-  return { isEnabled, changeStateAction, manualRunAction, duplicateAction, deleteAction, moreActions }
+  return { isEnabled, editAction, changeStateAction, manualRunAction, duplicateAction, deleteAction, moreActions }
 }

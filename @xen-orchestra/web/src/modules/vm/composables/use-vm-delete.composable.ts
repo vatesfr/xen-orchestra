@@ -1,6 +1,6 @@
 import { useXoVmDeleteJob } from '@/modules/vm/jobs/xo-vm-delete.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { extractVmHostId } from '@/modules/vm/utils/xo-vm.util.ts'
+import { getVmContainerVmsRoute } from '@/modules/vm/utils/xo-vm.util.ts'
 import { useDeleteModal } from '@core/composables/modals/use-delete-modal.ts'
 import { useTypeToConfirmModal } from '@core/composables/modals/use-type-to-confirm-modal.ts'
 import { useRedirectAfterDelete } from '@core/composables/redirect-after-delete.composable.ts'
@@ -30,19 +30,8 @@ export function useVmDelete(rawVms: MaybeRefOrGetter<FrontXoVm[]>) {
 
   const { redirectIfOnObjectPage } = useRedirectAfterDelete({
     isOnObjectPage: () => deletedVmOfCurrentPage !== undefined,
-    redirectTo: () => {
-      if (deletedVmOfCurrentPage === undefined) {
-        return undefined
-      }
-
-      const hostId = extractVmHostId(deletedVmOfCurrentPage)
-
-      if (hostId !== undefined) {
-        return { name: '/host/[id]/vms', params: { id: hostId } }
-      }
-
-      return { name: '/pool/[id]/vms', params: { id: deletedVmOfCurrentPage.$pool } }
-    },
+    redirectTo: () =>
+      deletedVmOfCurrentPage === undefined ? undefined : getVmContainerVmsRoute(deletedVmOfCurrentPage),
   })
 
   const deleteVmsErrorMessage = computed(() =>
