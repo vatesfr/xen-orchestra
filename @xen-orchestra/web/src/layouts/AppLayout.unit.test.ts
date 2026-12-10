@@ -31,7 +31,10 @@ async function mountLayoutOnAdminPage() {
 
   const replace = vi.spyOn(router, 'replace').mockResolvedValue(undefined)
 
-  const wrapper = mount(AppLayout, { slots: { default: PAGE_CONTENT }, global: createGlobalTestConfig({ router }) })
+  const wrapper = mount(AppLayout, {
+    slots: { default: PAGE_CONTENT },
+    global: createGlobalTestConfig({ router, stubs: STUBS }),
+  })
 
   return { wrapper, replace }
 }
