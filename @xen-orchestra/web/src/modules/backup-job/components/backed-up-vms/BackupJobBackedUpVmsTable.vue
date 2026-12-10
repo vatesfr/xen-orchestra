@@ -35,6 +35,7 @@ import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { useBackupLogVmColumns } from '@core/tables/column-sets/backup-log-vm-columns.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { formatSizeRaw } from '@core/utils/size.util.ts'
@@ -81,7 +82,18 @@ const schema = useQueryBuilderSchema<BackupLogVmFilterableData>({
   name: useStringSchema(t('vm')),
 })
 
-const { pageRecords: paginatedVms, paginationBindings } = usePagination('backup-job-backed-up-vms', filteredVms)
+const vmSort = useTableSort({
+  sortBy: {
+    vm: (vm: BackupLogVmFilterableData) => vm.name,
+    virtualSize: (vm: BackupLogVmFilterableData) => vm.size,
+  },
+  defaultSort: { columnId: 'vm', direction: 'asc' },
+  queryParam: 'backup-job-backed-up-vms.sort',
+})
+
+const { pageRecords: paginatedVms, paginationBindings } = usePagination('backup-job-backed-up-vms', filteredVms, {
+  sort: vmSort,
+})
 
 const state = useTableState({
   busy: () => busy,
@@ -106,6 +118,7 @@ const { HeadCells, BodyCells } = useBackupLogVmColumns({
       virtualSize: r => r(size.value?.value, size.value?.prefix),
     }
   },
+  sort: vmSort,
 })
 </script>
 

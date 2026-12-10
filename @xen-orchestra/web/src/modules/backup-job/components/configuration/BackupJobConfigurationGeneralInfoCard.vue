@@ -7,11 +7,7 @@
           <VtsTabularKeyValueRow :label="t('name')">
             <template #value>{{ backupJob.name ?? t('untitled') }}</template>
           </VtsTabularKeyValueRow>
-          <VtsTabularKeyValueRow :label="t('id')">
-            <template #value>
-              <VtsCodeSnippet :content="backupJob.id" copy />
-            </template>
-          </VtsTabularKeyValueRow>
+          <VtsTabularKeyValueRow :label="t('id')" :value="backupJob.id" copy />
           <VtsTabularKeyValueRow :label="t('status')">
             <template #value>
               <VtsStatus :status="isEnabled" />
@@ -48,7 +44,6 @@ import { useXoBackupJobTypeLabels } from '@/modules/backup-job/composables/use-x
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import { getBackupJobHealthCheckStatus, isBackupJobEnabled } from '@/modules/backup-job/utils/xo-backup-job.util.ts'
 import { useXoScheduleCollection } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
-import VtsCodeSnippet from '@core/components/code-snippet/VtsCodeSnippet.vue'
 import VtsColumn from '@core/components/column/VtsColumn.vue'
 import VtsColumns from '@core/components/columns/VtsColumns.vue'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
@@ -63,9 +58,13 @@ const { backupJob } = defineProps<{ backupJob: FrontAnyXoBackupJob }>()
 
 const { t } = useI18n()
 
-const typeLabels = useXoBackupJobTypeLabels(() => backupJob)
+const { getBackupJobTypeLabels } = useXoBackupJobTypeLabels()
 
-const modeLabel = useXoBackupJobModeLabel(() => backupJob)
+const typeLabels = computed(() => getBackupJobTypeLabels(backupJob))
+
+const { getBackupJobModeLabel } = useXoBackupJobModeLabel()
+
+const modeLabel = computed(() => getBackupJobModeLabel(backupJob))
 
 const { schedulesByJobId } = useXoScheduleCollection()
 

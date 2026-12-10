@@ -36,9 +36,11 @@ import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { useBackupJobScheduleColumns } from '@core/tables/column-sets/backup-job-schedule-columns.ts'
 import { renderLoadingCell } from '@core/tables/helpers/render-loading-cell.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
+import { getStatusSortValue } from '@core/utils/status-sort-value.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -64,7 +66,21 @@ const schema = useQueryBuilderSchema<FrontXoSchedule>({
   name: useStringSchema(t('schedule')),
 })
 
-const { pageRecords: paginatedSchedules, paginationBindings } = usePagination('backup-job-schedules', filteredSchedules)
+const scheduleSort = useTableSort({
+  sortBy: {
+    schedule: (schedule: FrontXoSchedule) => schedule.name || t('untitled'),
+    id: (schedule: FrontXoSchedule) => schedule.id,
+    status: (schedule: FrontXoSchedule) => getStatusSortValue(schedule.enabled),
+    cronPattern: (schedule: FrontXoSchedule) => schedule.cron,
+    nextRun: (schedule: FrontXoSchedule) => getScheduleNextRun(schedule)?.getTime(),
+  },
+  defaultSort: { columnId: 'schedule', direction: 'asc' },
+  queryParam: 'backup-job-schedules.sort',
+})
+
+const { pageRecords: paginatedSchedules, paginationBindings } = usePagination('backup-job-schedules', filteredSchedules, {
+  sort: scheduleSort,
+})
 
 const state = useTableState({
   busy: () => !areSchedulesReady.value,
@@ -93,6 +109,7 @@ const { HeadCells, BodyCells } = useBackupJobScheduleColumns({
       nextRun: r => r(getScheduleNextRun(schedule)),
     }
   },
+  sort: scheduleSort,
 })
 </script>
 

@@ -3,6 +3,7 @@ import type { FrontXoPbd } from '@/modules/pbd/remote-resources/use-xo-pbd-colle
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import { createPbd } from '@/test/create-pbd.ts'
 import { createSr } from '@/test/create-sr.ts'
+import { createTestRouter } from '@/test/create-test-router.ts'
 import { findStateHeroTypes } from '@/test/find-state-hero-types.ts'
 import { findTableColumn, findTableColumnCells } from '@/test/find-table-cells.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
@@ -73,4 +74,26 @@ it('shows only the busy state while loading', () => {
 
 it('shows only the error state when the storage repositories could not be loaded', () => {
   expect(findStateHeroTypes(mountTable([], { error: true }))).toEqual(['error'])
+})
+
+describe('sort', () => {
+  it('sorts the storage repositories by their remaining space', async () => {
+    const router = createTestRouter()
+
+    await router.push({ path: '/', query: { 'backup-job-backup-target-srs.sort': 'remainingSpace,desc' } })
+
+    const wrapper = mount(BackupJobBackupTargetsStorageRepositoriesTable, {
+      props: {
+        srs: [
+          createSr({ id: 'sr-1' as FrontXoSr['id'], name_label: 'Alpha SR', size: 10_000, physical_usage: 9_000 }),
+          createSr({ id: 'sr-2' as FrontXoSr['id'], name_label: 'Beta SR', size: 5_000, physical_usage: 1_000 }),
+        ],
+        busy: false,
+        error: false,
+      },
+      global: createGlobalTestConfig({ router }),
+    })
+
+    expect(findTableColumn(wrapper, t('storage-repository'))).toEqual(['Beta SR', 'Alpha SR'])
+  })
 })

@@ -30,6 +30,7 @@ import VtsTable from '@core/components/table/VtsTable.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
+import { useTableSort } from '@core/packages/table'
 import { useBackupJobSrColumns } from '@core/tables/column-sets/backup-job-sr-columns.ts'
 import { SR_SCOPE_TYPE } from '@core/types/storage-repository.type.ts'
 import { formatSizeRaw } from '@core/utils/size.util.ts'
@@ -50,7 +51,20 @@ const {
   schema,
 } = useSrWithPoolQueryBuilder('backup-job-backup-target-srs', () => srs)
 
-const { pageRecords: paginatedSrs, paginationBindings } = usePagination('backup-job-backup-target-srs', filteredSrs)
+const srSort = useTableSort({
+  sortBy: {
+    storageRepository: (sr: FrontXoSr) => sr.name_label,
+    usedSpace: (sr: FrontXoSr) => sr.physical_usage,
+    remainingSpace: (sr: FrontXoSr) => sr.size - sr.physical_usage,
+    totalCapacity: (sr: FrontXoSr) => sr.size,
+  },
+  defaultSort: { columnId: 'storageRepository', direction: 'asc' },
+  queryParam: 'backup-job-backup-target-srs.sort',
+})
+
+const { pageRecords: paginatedSrs, paginationBindings } = usePagination('backup-job-backup-target-srs', filteredSrs, {
+  sort: srSort,
+})
 
 const state = useTableState({
   busy: () => busy,
@@ -85,6 +99,7 @@ const { HeadCells, BodyCells } = useBackupJobSrColumns({
       totalCapacity: r => r(totalCapacity.value.value, totalCapacity.value.prefix),
     }
   },
+  sort: srSort,
 })
 </script>
 

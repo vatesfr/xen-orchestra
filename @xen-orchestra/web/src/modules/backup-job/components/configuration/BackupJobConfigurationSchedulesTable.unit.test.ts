@@ -148,3 +148,15 @@ describe('last runs', () => {
     ).toBe(true)
   })
 })
+
+describe('sort', () => {
+  it('lists the schedules by name, a schedule without name being sorted as untitled', () => {
+    scheduleCollectionMock.schedules.value = [
+      weekly,
+      createSchedule({ id: 'schedule-3' as FrontXoSchedule['id'], jobId: backupJob.id, name: '' }),
+      nightly,
+    ]
+
+    expect(findTableColumn(mountTable(), t('schedule'))).toEqual(['Nightly', t('untitled'), 'Weekly'])
+  })
+})

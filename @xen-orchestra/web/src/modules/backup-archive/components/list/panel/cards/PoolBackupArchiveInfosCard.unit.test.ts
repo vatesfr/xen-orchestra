@@ -95,11 +95,11 @@ it('shows the information of the archive', () => {
   })
 })
 
-it('links an existing job to the backup jobs list', () => {
+it('links an existing job to its detail page', () => {
   job.value = { id: 'backup-job-456', name: 'Daily pool metadata' }
 
   const jobLink = getCardRowLink(mountCard(), t('job'))
 
   expect(jobLink.text()).toBe('Daily pool metadata')
-  expect(jobLink.attributes('href')).toBe('/admin/backup-and-replication/jobs')
+  expect(jobLink.attributes('href')).toBe('/admin/backup-job/backup-job-456/logs')
 })

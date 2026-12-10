@@ -30,6 +30,7 @@ import VtsTable from '@core/components/table/VtsTable.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
+import { useTableSort } from '@core/packages/table'
 import { useBackupJobBackupRepositoryColumns } from '@core/tables/column-sets/backup-job-backup-repository-columns.ts'
 import { formatSizeRaw } from '@core/utils/size.util.ts'
 import { computed } from 'vue'
@@ -49,7 +50,20 @@ const {
   schema,
 } = useBackupRepositoryQueryBuilder('backup-job-backup-target-brs', () => brs)
 
-const { pageRecords: paginatedBrs, paginationBindings } = usePagination('backup-job-backup-target-brs', filteredBrs)
+const backupRepositorySort = useTableSort({
+  sortBy: {
+    backupRepository: (br: FrontXoBackupRepository) => br.name,
+    usedSpace: (br: FrontXoBackupRepository) => br.used,
+    remainingSpace: (br: FrontXoBackupRepository) => br.available,
+    totalCapacity: (br: FrontXoBackupRepository) => br.size,
+  },
+  defaultSort: { columnId: 'backupRepository', direction: 'asc' },
+  queryParam: 'backup-job-backup-target-brs.sort',
+})
+
+const { pageRecords: paginatedBrs, paginationBindings } = usePagination('backup-job-backup-target-brs', filteredBrs, {
+  sort: backupRepositorySort,
+})
 
 const state = useTableState({
   busy: () => busy,
@@ -84,6 +98,7 @@ const { HeadCells, BodyCells } = useBackupJobBackupRepositoryColumns({
       totalCapacity: r => r(totalCapacity.value?.value, totalCapacity.value?.prefix),
     }
   },
+  sort: backupRepositorySort,
 })
 </script>
 

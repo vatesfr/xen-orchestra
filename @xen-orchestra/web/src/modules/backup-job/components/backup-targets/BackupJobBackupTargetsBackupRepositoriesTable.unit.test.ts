@@ -1,6 +1,7 @@
 import BackupJobBackupTargetsBackupRepositoriesTable from '@/modules/backup-job/components/backup-targets/BackupJobBackupTargetsBackupRepositoriesTable.vue'
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import { createBr } from '@/test/create-br.ts'
+import { createTestRouter } from '@/test/create-test-router.ts'
 import { findStateHeroTypes } from '@/test/find-state-hero-types.ts'
 import { findTableColumn, findTableColumnCells } from '@/test/find-table-cells.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
@@ -80,4 +81,26 @@ it('shows only the busy state while loading', () => {
 
 it('shows only the error state when the backup repositories could not be loaded', () => {
   expect(findStateHeroTypes(mountTable([], { error: true }))).toEqual(['error'])
+})
+
+describe('sort', () => {
+  it('sorts the backup repositories by their total capacity in bytes, not by the displayed value', async () => {
+    const router = createTestRouter()
+
+    await router.push({ path: '/', query: { 'backup-job-backup-target-brs.sort': 'totalCapacity,desc' } })
+
+    const wrapper = mount(BackupJobBackupTargetsBackupRepositoriesTable, {
+      props: {
+        brs: [
+          createBr({ id: 'br-1' as FrontXoBackupRepository['id'], name: 'Alpha BR', size: 524_288_000 }),
+          createBr({ id: 'br-2' as FrontXoBackupRepository['id'], name: 'Beta BR', size: 1_073_741_824 }),
+        ],
+        busy: false,
+        error: false,
+      },
+      global: createGlobalTestConfig({ router }),
+    })
+
+    expect(findTableColumn(wrapper, t('backup-repository'))).toEqual(['Beta BR', 'Alpha BR'])
+  })
 })

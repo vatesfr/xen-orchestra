@@ -158,3 +158,37 @@ it('shows only the error state when the backup logs could not be loaded', () => 
 
   expect(findStateHeroTypes(mountTable())).toEqual(['error'])
 })
+
+describe('sort', () => {
+  it('sorts the runs by their transferred size in bytes, not by the displayed value', async () => {
+    backupLogCollectionMock.backupLogs.value = [
+      createJobLog({
+        id: 'log-1-gib' as FrontXoBackupLog['id'],
+        start: 1_700_000_000_000,
+        tasks: [
+          createBackupLogVmTask('vm-1', [
+            createBackupLogExportTask([createBackupLogTransferTask({ size: 1_073_741_824 })]),
+          ]),
+        ],
+      }),
+      createJobLog({
+        id: 'log-500-mib' as FrontXoBackupLog['id'],
+        start: 1_700_000_100_000,
+        tasks: [
+          createBackupLogVmTask('vm-1', [createBackupLogExportTask([createBackupLogTransferTask({ size: 524_288_000 })])]),
+        ],
+      }),
+    ]
+
+    const router = createTestRouter()
+
+    await router.push({ path: '/', query: { 'backup-job-logs.sort': 'transferSize,desc' } })
+
+    const links = findTableColumnCells(mountTable(router), t('start-date')).map(cell => cell.getComponent(UiLink))
+
+    expect(links.map(link => link.attributes('href'))).toEqual([
+      '/admin/backup-log/log-1-gib/general',
+      '/admin/backup-log/log-500-mib/general',
+    ])
+  })
+})

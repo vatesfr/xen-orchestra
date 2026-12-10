@@ -97,3 +97,14 @@ it('shows only the busy state while loading', () => {
 it('shows only the error state when the VMs could not be loaded', () => {
   expect(findStateHeroTypes(mountTable(undefined, { error: true }))).toEqual(['error'])
 })
+
+describe('sort', () => {
+  it('lists the VMs by name', () => {
+    vmCollectionMock.vms.value = [
+      createVm({ id: 'vm-1' as FrontXoVm['id'], name_label: 'Zulu VM' }),
+      createVm({ id: 'vm-2' as FrontXoVm['id'], name_label: 'Alpha VM' }),
+    ]
+
+    expect(findTableColumn(mountTable(), t('vm'))).toEqual(['Alpha VM', 'Zulu VM'])
+  })
+})

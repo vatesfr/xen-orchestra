@@ -41,8 +41,10 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { useBackupJobLogColumns } from '@core/tables/column-sets/backup-job-log-columns.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
+import { getStatusSortValue } from '@core/utils/status-sort-value.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -58,7 +60,7 @@ const { schedulesByJobId } = useXoScheduleCollection()
 
 const selectedBackupLogId = useRouteQuery('id')
 
-const { getBackupLogDate, getBackupLogDuration, getTransferSize } = useXoBackupLogsUtils()
+const { getBackupLogDate, getBackupLogDuration, getTransferSize, findTransferTaskSize } = useXoBackupLogsUtils()
 
 const backupLogs = computed(() => backupLogsByJobId.value.get(backupJob.id) ?? [])
 
@@ -83,7 +85,21 @@ const { filteredBackupLogs, statusSelectId, scheduleSelectId } = useXoBackupJobL
   () => schedulesByJobId.value.get(backupJob.id) ?? []
 )
 
-const { pageRecords: paginatedBackupLogs, paginationBindings } = usePagination('backup-job-logs', filteredBackupLogs)
+const backupJobLogSort = useTableSort({
+  sortBy: {
+    startDate: (log: FrontXoBackupLog) => log.start,
+    endDate: (log: FrontXoBackupLog) => log.end,
+    duration: (log: FrontXoBackupLog) => (log.end !== undefined ? log.end - log.start : undefined),
+    status: (log: FrontXoBackupLog) => getStatusSortValue(log.status),
+    transferSize: (log: FrontXoBackupLog) => findTransferTaskSize(log.tasks),
+  },
+  defaultSort: { columnId: 'startDate', direction: 'desc' },
+  queryParam: 'backup-job-logs.sort',
+})
+
+const { pageRecords: paginatedBackupLogs, paginationBindings } = usePagination('backup-job-logs', filteredBackupLogs, {
+  sort: backupJobLogSort,
+})
 
 const state = useTableState({
   busy: () => !areBackupLogsReady.value,
@@ -114,6 +130,7 @@ const { HeadCells, BodyCells } = useBackupJobLogColumns({
       selectItem: r => r(() => (selectedBackupLogId.value = log.id)),
     }
   },
+  sort: backupJobLogSort,
 })
 </script>
 
