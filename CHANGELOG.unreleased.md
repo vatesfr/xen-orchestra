@@ -53,6 +53,7 @@
 - [XO6/Backup jobs] Design fixes on the backup job form and side panel (PR [#10987](https://github.com/vatesfr/xen-orchestra/pull/10987))
 - [Pool/Updates] New Updates tab on the pool page of XO 6: it lists the missing patches and the checks which prevent a rolling pool update, starts the update, follows it host by host, and lets you resume or close an update which stopped, or restore what it left changed (PR [#10885](https://github.com/vatesfr/xen-orchestra/pull/10885))
 - [REST API] Delete a proxy, and destroy its VM if it has one: `DELETE /rest/v0/proxies/{id}` (PR [#10900](https://github.com/vatesfr/xen-orchestra/pull/10900))
+- [Site] Add the restart XO Server action (PR [#11038](https://github.com/vatesfr/xen-orchestra/pull/11038))
 
 ### Bug fixes
 
