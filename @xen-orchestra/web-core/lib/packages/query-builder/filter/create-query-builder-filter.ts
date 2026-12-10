@@ -55,7 +55,9 @@ export function createQueryBuilderFilter(config: QueryBuilderConfig): QueryBuild
     return 'input'
   })
 
-  const rawFilter = useRawFilter(property, operator, value)
+  const propertyType = computed(() => currentPropertySchema.value?.type ?? 'string')
+
+  const rawFilter = useRawFilter(property, operator, value, propertyType)
 
   return reactive({
     id,

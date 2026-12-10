@@ -44,13 +44,14 @@ const products = ref<Product[]>([
 
 // 3. Define the filterable schema
 const schema = useQueryBuilderSchema<Product>({
-  '': { label: 'Any property', operators: { contains: { label: 'Contains' } } },
-  name: { label: 'Product Name', operators: { contains: { label: 'Contains' } } },
+  '': { label: 'Any property', type: 'string', operators: { contains: { label: 'Contains' } } },
+  name: { label: 'Product Name', type: 'string', operators: { contains: { label: 'Contains' } } },
   category: {
     label: 'Category',
+    type: 'string',
     operators: { is: { label: 'Is', values: { Electronics: 'Electronics', Furniture: 'Furniture' } } },
   },
-  price: { label: 'Price', operators: { greaterThan: { label: '>' }, lessThan: { label: '<' } } },
+  price: { label: 'Price', type: 'number', operators: { greaterThan: { label: '>' }, lessThan: { label: '<' } } },
 })
 
 // 4. Use the filter composable
@@ -146,6 +147,7 @@ const schema = useQueryBuilderSchema<Article>({
   // The empty string key defines the "any property" fallback
   '': {
     label: 'Any property',
+    type: 'string',
     operators: {
       contains: { label: 'Contains' },
     },
@@ -154,6 +156,7 @@ const schema = useQueryBuilderSchema<Article>({
   // Text properties with multiple operators
   title: {
     label: 'Article Title',
+    type: 'string',
     operators: {
       contains: { label: 'Contains' },
       startsWith: { label: 'Starts with' },
@@ -165,6 +168,7 @@ const schema = useQueryBuilderSchema<Article>({
   // Enum-like property with predefined values
   status: {
     label: 'Status',
+    type: 'string',
     operators: {
       is: {
         label: 'Is',
@@ -188,6 +192,7 @@ const schema = useQueryBuilderSchema<Article>({
   // Numeric property with comparison operators
   views: {
     label: 'Number of Views',
+    type: 'number',
     operators: {
       greaterThan: { label: '>' },
       greaterThanOrEqual: { label: '>=' },
@@ -197,6 +202,8 @@ const schema = useQueryBuilderSchema<Article>({
   },
 })
 ```
+
+Each property declares its `type` (`'string'`, `'number'` or `'boolean'`). It decides how `is` and `isNot` are written, since a value alone cannot tell: `123` may be a name or a number. A string is matched exactly with a regex (`status:/^published$/`), a number is written as it is (`views:-1`, negative numbers included).
 
 ### useQueryBuilderFilter: Filtering Data
 
@@ -309,9 +316,9 @@ const schema = useQueryBuilderSchema<Product>({
 
 The utilities create appropriate operator sets:
 
-- **`useStringSchema(label, values?)`**: Creates string operators (contains, startsWith, endsWith, regex, glob, etc.). With predefined `values`, it limits to exact match operators (is, isNot).
-- **`useNumberSchema(label, values?)`**: Creates numeric comparison operators (>, <, >=, <=, =, !=).
-- **`useBooleanSchema(label, values)`**: Creates boolean operators (isEmpty, isNotEmpty).
+- **`useStringSchema(label, values?)`**: Creates string operators (contains, startsWith, endsWith, regex, glob, etc.). With predefined `values`, it limits to exact match operators (is, isNot). Its type is `'string'`.
+- **`useNumberSchema(label, values?)`**: Creates numeric comparison operators (>, <, >=, <=, =, !=). Its type is `'number'`.
+- **`useBooleanSchema(label, values)`**: Creates boolean operators (isEmpty, isNotEmpty). Its type is `'boolean'`.
 
 ### Supported Operators
 
@@ -321,8 +328,8 @@ Query Builder supports these operators out of the box:
 | -------------------- | --------------------------------- | ------------- | ----------------------- |
 | `contains`           | Text contains substring           | Yes           | `name:john` or `Laptop` |
 | `doesNotContain`     | Text doesn't contain substring    | Yes           | `!name:admin`           |
-| `is`                 | Exact match (case-sensitive)      | Yes           | `status:active`         |
-| `isNot`              | Exact match doesn't apply         | Yes           | `!status:inactive`      |
+| `is`                 | Exact match (case-sensitive)      | Yes           | `status:/^active$/`     |
+| `isNot`              | Exact match doesn't apply         | Yes           | `!status:/^inactive$/`  |
 | `startsWith`         | Text starts with substring        | Yes           | `email:/^test/i`        |
 | `doesNotStartWith`   | Text doesn't start with substring | Yes           | `!email:/^admin/i`      |
 | `endsWith`           | Text ends with substring          | Yes           | `domain:/.com$/`        |
@@ -417,6 +424,7 @@ Always define schemas that match your data structure exactly. Use descriptive la
 const schema = useQueryBuilderSchema<User>({
   email: {
     label: 'Email Address', // User-friendly
+    type: 'string',
     operators: { contains: { label: 'Contains' } },
   },
 })
@@ -425,6 +433,7 @@ const schema = useQueryBuilderSchema<User>({
 const schema = useQueryBuilderSchema<User>({
   email: {
     label: 'email', // Not user-friendly
+    type: 'string',
     operators: { contains: { label: 'cont' } }, // Abbreviations confuse users
   },
 })
@@ -439,6 +448,7 @@ For properties with limited options, always provide predefined values. This prev
 const schema = useQueryBuilderSchema<Order>({
   status: {
     label: 'Order Status',
+    type: 'string',
     operators: {
       is: {
         label: 'Is',
@@ -457,6 +467,7 @@ const schema = useQueryBuilderSchema<Order>({
 const schema = useQueryBuilderSchema<Order>({
   status: {
     label: 'Order Status',
+    type: 'string',
     operators: {
       is: { label: 'Is' }, // No predefined values = bad UX
     },
@@ -472,6 +483,7 @@ Always include an empty string key (`''`) in your schema as a fallback for "sear
 const schema = useQueryBuilderSchema<User>({
   '': {
     label: 'Any property',
+    type: 'string',
     operators: {
       contains: { label: 'Contains' },
     },
@@ -489,6 +501,7 @@ Avoid offering operators that users won't need. Simpler schemas are easier to us
 const schema = useQueryBuilderSchema<User>({
   age: {
     label: 'Age',
+    type: 'number',
     operators: {
       greaterThan: { label: '>' },
       lessThan: { label: '<' },
@@ -500,6 +513,7 @@ const schema = useQueryBuilderSchema<User>({
 const schema = useQueryBuilderSchema<User>({
   age: {
     label: 'Age',
+    type: 'number',
     operators: {
       contains: { label: 'Contains' }, // Doesn't make sense for numbers
       matchesRegex: { label: 'Regex' }, // Confusing for numbers
@@ -546,27 +560,33 @@ interface Company {
 const schema = useQueryBuilderSchema<Company>({
   '': {
     label: 'Any property',
+    type: 'string',
     operators: { contains: { label: 'Contains' } },
   },
   name: {
     label: 'Company Name',
+    type: 'string',
     operators: { contains: { label: 'Contains' } },
   },
   // Access nested properties using colon notation
   'address:city': {
     label: 'City',
+    type: 'string',
     operators: { is: { label: 'Is' } },
   },
   'address:country': {
     label: 'Country',
+    type: 'string',
     operators: { is: { label: 'Is' } },
   },
   'employees:name': {
     label: 'Employee Name',
+    type: 'string',
     operators: { contains: { label: 'Contains' } },
   },
   'employees:department': {
     label: 'Department',
+    type: 'string',
     operators: { contains: { label: 'Contains' } },
   },
 })

@@ -29,19 +29,13 @@ export function handleStringOrNumberNode({
     }
   }
 
-  // If the value is purely numeric and the property exists in the schema,
-  // check if it supports numeric operators (like greaterThan)
-  // If so, treat it as 'is' rather than 'contains' to preserve intent
-  const isNumericValue = /^\d+$/.test(node.value)
-  const propertySchema = schema[property]
-  const hasNumericOperators =
-    propertySchema && ('greaterThan' in propertySchema.operators || 'lessThan' in propertySchema.operators)
-
-  const shouldUseIsOperator = isNumericValue && hasNumericOperators
+  // "is" serializes numbers as bare values (e.g. vlan:-1)
+  // and strings as an exact regex, handled by handleRegExpNode
+  const isNumberProperty = schema[property]?.type === 'number'
 
   return createQueryBuilderFilter({
     property,
-    operator: shouldUseIsOperator ? (negate ? 'isNot' : 'is') : negate ? 'doesNotContain' : 'contains',
+    operator: isNumberProperty ? (negate ? 'isNot' : 'is') : negate ? 'doesNotContain' : 'contains',
     value: node.value,
     schema,
   })

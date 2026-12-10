@@ -6,6 +6,7 @@ export function useNumberSchema(label: string, values?: Record<string, string>):
 
   return {
     label,
+    type: 'number',
     operators: {
       greaterThan: { label: '>', values },
       lessThan: { label: '<', values },
