@@ -11,12 +11,17 @@ mockXoRoutes()
 
 const PAGE_CONTENT = 'Page content'
 
+const STUBS = { ApplianceUpgradeBanner: true }
+
 async function mountLayoutWithoutUi() {
   const router = createTestRouter()
 
   await router.push({ name: '/(site)/vms', query: { ui: '0' } })
 
-  return mount(AppLayout, { slots: { default: PAGE_CONTENT }, global: createGlobalTestConfig({ router }) })
+  return mount(AppLayout, {
+    slots: { default: PAGE_CONTENT },
+    global: createGlobalTestConfig({ router, stubs: STUBS }),
+  })
 }
 
 async function mountLayoutOnAdminPage() {
@@ -26,7 +31,10 @@ async function mountLayoutOnAdminPage() {
 
   const replace = vi.spyOn(router, 'replace').mockResolvedValue(undefined)
 
-  const wrapper = mount(AppLayout, { slots: { default: PAGE_CONTENT }, global: createGlobalTestConfig({ router }) })
+  const wrapper = mount(AppLayout, {
+    slots: { default: PAGE_CONTENT },
+    global: createGlobalTestConfig({ router, stubs: STUBS }),
+  })
 
   return { wrapper, replace }
 }
