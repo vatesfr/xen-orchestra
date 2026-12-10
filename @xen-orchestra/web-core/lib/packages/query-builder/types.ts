@@ -22,6 +22,8 @@ export type PropertyOperator =
   | 'isEmpty'
   | 'isNotEmpty'
 
+export type PropertyType = 'string' | 'number' | 'boolean'
+
 export type OperatorsDefinition = {
   [K in PropertyOperator]?:
     | {
@@ -38,6 +40,7 @@ export type OperatorsDefinition = {
 
 export type PropertyDefinition = {
   label: string
+  type: PropertyType
   operators: OperatorsDefinition
 }
 
@@ -67,6 +70,7 @@ export type OperatorSchema = {
 
 export type PropertySchema = {
   label: string
+  type: PropertyType
   property: string
   operators: Record<string, OperatorSchema>
 }

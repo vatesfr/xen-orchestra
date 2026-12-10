@@ -8,10 +8,15 @@ import { parseNumberValue } from '@core/packages/query-builder/filter/parsers/pa
 import { parseRegexValue } from '@core/packages/query-builder/filter/parsers/parse-regex-value.ts'
 import { parseStartsWithValue } from '@core/packages/query-builder/filter/parsers/parse-starts-with-value.ts'
 import { renderFilter } from '@core/packages/query-builder/filter/render-filter.ts'
-import type { PropertyOperator } from '@core/packages/query-builder/types.ts'
+import type { PropertyOperator, PropertyType } from '@core/packages/query-builder/types.ts'
 import { type Ref, computed } from 'vue'
 
-export function useRawFilter(property: Ref<string>, operator: Ref<PropertyOperator>, value: Ref<string>) {
+export function useRawFilter(
+  property: Ref<string>,
+  operator: Ref<PropertyOperator>,
+  value: Ref<string>,
+  type: Ref<PropertyType>
+) {
   return computed<string>(() => {
     if (value.value === '' && !['is', 'isNot', 'isEmpty', 'isNotEmpty'].includes(operator.value)) {
       return ''
@@ -33,8 +38,11 @@ export function useRawFilter(property: Ref<string>, operator: Ref<PropertyOperat
         return renderFilter(property.value, parseContainsValue(value.value), isNegated)
       }
       case 'is':
-      case 'isNot':
-        return renderFilter(property.value, parseIsValue(value.value), operator.value === 'isNot')
+      case 'isNot': {
+        const isValue = type.value === 'number' ? `${parseNumberValue(value.value)}` : parseIsValue(value.value)
+
+        return renderFilter(property.value, isValue, operator.value === 'isNot')
+      }
       case 'startsWith':
       case 'doesNotStartWith':
         return renderFilter(property.value, parseStartsWithValue(value.value), operator.value === 'doesNotStartWith')

@@ -8,7 +8,7 @@ import {
 } from '@/modules/v2v/utils/v2v-vm-presets.util.ts'
 import { createV2vVmRow, getV2vVmNames } from '@/test/create-v2v-vm-row.ts'
 import { UNPARSABLE_FILTER } from '@/test/query-builder-filters.ts'
-import type { PropertyOperator } from '@core/packages/query-builder/types.ts'
+import type { PropertyOperator, PropertyType } from '@core/packages/query-builder/types.ts'
 import { useRawFilter } from '@core/packages/query-builder/filter/use-raw-filter.ts'
 import { parse } from 'complex-matcher'
 import { ref } from 'vue'
@@ -46,7 +46,9 @@ describe('applyV2vPreset', () => {
     ['warm', 'migration', 'is', 'warm'],
     ['cold', 'migration', 'is', 'cold'],
   ])('writes the %s clause as the query builder does for %s %s %s', (presetId, property, operator, value) => {
-    expect(applyV2vPreset('', presetId)).toBe(useRawFilter(ref(property), ref(operator), ref(value)).value)
+    expect(applyV2vPreset('', presetId)).toBe(
+      useRawFilter(ref(property), ref(operator), ref(value), ref<PropertyType>('string')).value
+    )
   })
 
   it.each<[V2vVmPresetId, string[]]>([

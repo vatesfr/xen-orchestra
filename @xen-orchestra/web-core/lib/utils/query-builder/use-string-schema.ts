@@ -7,6 +7,7 @@ export function useStringSchema(label: string, values?: Record<string, string>):
   if (values !== undefined) {
     return {
       label,
+      type: 'string',
       operators: {
         is: { label: t('query-builder:operator:is'), values },
         isNot: { label: t('query-builder:operator:is-not'), values },
@@ -18,6 +19,7 @@ export function useStringSchema(label: string, values?: Record<string, string>):
 
   return {
     label,
+    type: 'string',
     operators: {
       contains: { label: t('query-builder:operator:contains') },
       doesNotContain: { label: t('query-builder:operator:not-contain') },

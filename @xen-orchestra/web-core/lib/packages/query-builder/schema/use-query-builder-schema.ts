@@ -15,6 +15,7 @@ export function useQueryBuilderSchema<TSource>(schema: QueryBuilderSchemaInput<T
           property,
           {
             label: config.label,
+            type: config.type,
             property,
             operators: parseOperators(config.operators),
           },
