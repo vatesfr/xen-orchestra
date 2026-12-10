@@ -13,7 +13,7 @@ import { createLogger } from '@xen-orchestra/log'
 import { decorateWith } from '@vates/decorate-with'
 import { defer } from 'golike-defer'
 import { format, parse } from 'json-rpc-peer'
-import { incorrectState, invalidParameters, noSuchObject } from 'xo-common/api-errors.js'
+import { incorrectState, invalidParameters, noSuchObject, objectAlreadyExists } from 'xo-common/api-errors.js'
 import { parseDuration } from '@vates/parse-duration'
 import { readChunk, readChunkStrict } from '@vates/read-chunk'
 import { Readable } from 'node:stream'
@@ -63,6 +63,15 @@ async function addProxyLicense(proxy) {
     proxy.license = await this.getProxyLicense(proxy.id)
   } catch (error) {
     log.debug('addProxyLicense', { error, proxy })
+  }
+}
+
+function throwProxyAlreadyRegistered(proxy, message) {
+  try {
+    objectAlreadyExists({ objectId: proxy.id, objectType: 'proxy' })
+  } catch (error) {
+    error.message = message
+    throw error
   }
 }
 
@@ -129,11 +138,17 @@ export default class Proxy {
   }
 
   async _throwIfRegistered(address, vmUuid) {
-    if (address != null && (await this._db.exists({ address }))) {
-      throw new Error(`A proxy with the address (${address}) is already registered`)
+    if (address != null) {
+      const proxy = await this._db.first({ address })
+      if (proxy !== undefined) {
+        throwProxyAlreadyRegistered(proxy, `A proxy with the address (${address}) is already registered`)
+      }
     }
-    if (vmUuid != null && (await this._db.exists({ vmUuid }))) {
-      throw new Error(`A proxy with the vm (${vmUuid}) is already registered`)
+    if (vmUuid != null) {
+      const proxy = await this._db.first({ vmUuid })
+      if (proxy !== undefined) {
+        throwProxyAlreadyRegistered(proxy, `A proxy with the vm (${vmUuid}) is already registered`)
+      }
     }
   }
 
@@ -210,15 +225,19 @@ export default class Proxy {
     return proxies
   }
 
+  // requireAddressOrVm is opt-in: deployProxy removes the VM of a proxy before setting the new one
   @synchronizedWrite
-  async updateProxy(id, { address, authenticationToken, name, vmUuid }) {
+  async updateProxy(id, { address, authenticationToken, name, vmUuid }, { requireAddressOrVm = false } = {}) {
     const proxy = await this._getProxy(id)
     await this._throwIfRegistered(
       proxy.address !== address ? address : undefined,
-      proxy.vm !== vmUuid ? vmUuid : undefined
+      proxy.vmUuid !== vmUuid ? vmUuid : undefined
     )
 
     patch(proxy, { address, authenticationToken, name, vmUuid })
+    if (requireAddressOrVm && (address !== undefined || vmUuid !== undefined) && !proxy.address && !proxy.vmUuid) {
+      throw invalidParameters('at least one of address and vmUuid must be kept')
+    }
     await this._db.update(proxy)
 
     if (vmUuid !== undefined) {
