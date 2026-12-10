@@ -225,7 +225,7 @@ export default class Proxy {
     return proxies
   }
 
-  // deployProxy removes the VM's proxy before setting the new one
+  // requireAddressOrVm is opt-in: deployProxy removes the VM of a proxy before setting the new one
   @synchronizedWrite
   async updateProxy(id, { address, authenticationToken, name, vmUuid }, { requireAddressOrVm = false } = {}) {
     const proxy = await this._getProxy(id)
