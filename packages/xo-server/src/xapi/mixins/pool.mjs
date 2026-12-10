@@ -325,9 +325,14 @@ const methods = {
 
             // the pool state may have changed since the initial check, e.g. while evacuating the previous hosts
             //
-            // a VM operation still running on the host, e.g. a migration left by
-            // an interrupted attempt, only delays the evacuation: wait for it
+            // a VM operation still running on the host only delays the evacuation: wait for it
             await Task.run({ properties: { name: `Check evacuation precondition`, hostId, hostName } }, async () => {
+              // the evacuation of an interrupted attempt keeps running in XAPI, with no time limit
+              //
+              // XAPI counts its migrating VMs on both hosts: until it ends, the
+              // check may report a lack of memory instead of running operations
+              await this._waitObjectState(hostId, host => !Object.values(host.current_operations).includes('evacuate'))
+
               try {
                 await pRetry(() => host.$call('assert_can_evacuate'), {
                   delay: EVACUATION_PRECONDITION_RETRY_DELAY,

@@ -33,6 +33,7 @@ class FakeXapi {
         metrics: `OpaqueRef:metrics-${letter}`,
         $metrics: { live: true },
         enabled: true,
+        current_operations: {},
         other_config: { agent_start_time: '0' },
         $call: async method => {
           if (method === 'get_vms_which_prevent_evacuation') {
@@ -797,6 +798,32 @@ describe('rollingPoolReboot', function () {
       haltedPinnedVms: {},
     })
 
+    it('waits for the evacuation an interrupted attempt left running on the host before checking it again', async function () {
+      const xapi = new FakeXapi([[10], [10]])
+      const [, hostB] = xapi.hosts
+      hostB.current_operations = { 'OpaqueRef:task-1': 'evacuate' }
+      const events = []
+      xapi._waitObjectState = async (id, predicate) => {
+        if (id === hostB.uuid && 'OpaqueRef:task-1' in hostB.current_operations && !predicate(hostB)) {
+          hostB.current_operations = {}
+          assert.ok(predicate(hostB))
+          events.push('evacuation over')
+        }
+      }
+      const $call = hostB.$call
+      hostB.$call = async method => {
+        if (method === 'assert_can_evacuate') {
+          events.push(method)
+        }
+        return $call(method)
+      }
+
+      const { error } = await rollingPoolReboot(xapi, { resume: resumeOnHostB() })
+
+      assert.equal(error, undefined)
+      assert.deepEqual(events, ['evacuation over', 'assert_can_evacuate'])
+    })
+
     it('waits for the operations an interrupted attempt left running on the VMs of the host to evacuate', async function (t) {
       t.mock.timers.enable({ apis: ['setTimeout'] })
       const xapi = new FakeXapi([[10], [10]])
@@ -812,15 +839,7 @@ describe('rollingPoolReboot', function () {
       }
 
       const ticker = setInterval(() => t.mock.timers.tick(10e3), 1)
-      const { error } = await rollingPoolReboot(xapi, {
-        resume: {
-          doneHostIds: new Set(['host-A']),
-          hostsStarted: true,
-          hostOrder: ['host-A', 'host-B'],
-          vmHomeById: {},
-          haltedPinnedVms: {},
-        },
-      }).finally(() => clearInterval(ticker))
+      const { error } = await rollingPoolReboot(xapi, { resume: resumeOnHostB() }).finally(() => clearInterval(ticker))
 
       assert.equal(error, undefined)
       assert.equal(nRefusals, 0)
@@ -880,15 +899,7 @@ describe('rollingPoolReboot', function () {
         return $call(method)
       }
 
-      const { error } = await rollingPoolReboot(xapi, {
-        resume: {
-          doneHostIds: new Set(['host-A']),
-          hostsStarted: true,
-          hostOrder: ['host-A', 'host-B'],
-          vmHomeById: {},
-          haltedPinnedVms: {},
-        },
-      })
+      const { error } = await rollingPoolReboot(xapi, { resume: resumeOnHostB() })
 
       assert.equal(error?.code, 'CANNOT_EVACUATE_HOST')
       assert.equal(nChecks, 1)
