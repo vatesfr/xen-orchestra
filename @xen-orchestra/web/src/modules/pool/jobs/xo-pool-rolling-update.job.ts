@@ -1,25 +1,57 @@
-import { validateRollingUpdateJob, xoPoolArg } from '@/modules/pool/jobs/xo-pool-args.ts'
+import type { MissingPatch } from '@/modules/host/remote-resources/use-xo-host-missing-patches-collection.ts'
+import { xoPoolArg } from '@/modules/pool/jobs/xo-pool-args.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import type { RollingUpdateStartOptions } from '@/modules/pool/utils/rolling-update.util.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
-import { defineJob, defineJobArg } from '@core/packages/job'
+import { defineJob, defineJobArg, JobError, JobRunningError } from '@core/packages/job'
+import type { PoolRollingUpdatePrecheck } from '@vates/types'
 import { useI18n } from 'vue-i18n'
 
 const startOptionsArg = defineJobArg<RollingUpdateStartOptions | undefined>({ identify: false, toArray: false })
 
-export const useXoPoolRollingUpdateJob = defineJob('pool.rolling-update', [xoPoolArg, startOptionsArg], () => {
-  const { t } = useI18n()
+const checksArg = defineJobArg<PoolRollingUpdatePrecheck[] | undefined>({ identify: false, toArray: false })
 
-  return {
-    // The task is not awaited: a rolling update lasts, and it is followed from the recovery record of the pool
-    async run(pool: FrontXoPool, options: RollingUpdateStartOptions | undefined) {
-      await fetchPost(`pools/${pool.id}/actions/rolling_update`, options)
-    },
+const missingPatchesArg = defineJobArg<MissingPatch[] | undefined>({ identify: false, toArray: false })
 
-    validate: (isRunning, pool: FrontXoPool | undefined) =>
-      validateRollingUpdateJob(isRunning, pool, {
-        missingPool: t('job:pool-rolling-update:missing-pool'),
-        inProgress: t('job:pool-rolling-update:in-progress'),
-      }),
+export const useXoPoolRollingUpdateJob = defineJob(
+  'pool.rolling-update',
+  [xoPoolArg, startOptionsArg, checksArg, missingPatchesArg],
+  () => {
+    const { t } = useI18n()
+
+    return {
+      // The task is not awaited: a rolling update lasts, and it is followed from the recovery record of the pool
+      async run(pool: FrontXoPool, options: RollingUpdateStartOptions | undefined) {
+        await fetchPost(`pools/${pool.id}/actions/rolling_update`, options)
+      },
+
+      validate: (
+        isRunning,
+        pool: FrontXoPool | undefined,
+        options: RollingUpdateStartOptions | undefined,
+        checks: PoolRollingUpdatePrecheck[] | undefined,
+        missingPatches: MissingPatch[] | undefined
+      ) => {
+        if (pool === undefined) {
+          throw new JobError(t('job:pool-rolling-update:missing-pool'))
+        }
+
+        if (isRunning) {
+          throw new JobRunningError(t('job:pool-rolling-update:in-progress'))
+        }
+
+        if (missingPatches === undefined) {
+          throw new JobError(t('job:pool-rolling-update:missing-patches-unavailable'))
+        }
+
+        if (missingPatches.length === 0) {
+          throw new JobError(t('job:pool-rolling-update:no-missing-patches'))
+        }
+
+        if (checks === undefined) {
+          throw new JobError(t('job:pool-rolling-update:missing-precheck'))
+        }
+      },
+    }
   }
-})
+)

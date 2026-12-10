@@ -3,11 +3,13 @@ import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-co
 import type { RollingUpdateResumeOptions } from '@/modules/pool/utils/rolling-update.util.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createPool } from '@/test/create-pool.ts'
+import { createRollingUpdateRun } from '@/test/create-rolling-update-run.ts'
 import { t } from '@/test/i18n.ts'
 import { itCanRun, itCannotRun, itRejectsWithRequestError } from '@/test/job-cases.ts'
 import { answerPostsWithTask, mockXoTaskUtils, taskUtilsMock } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
+import type { PoolRollingUpdateRecoveryRun } from '@vates/types'
 import { flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
 
@@ -18,8 +20,17 @@ const { monitorTask: monitorTaskMock } = taskUtilsMock
 // The task collection would open an SSE subscription
 mockXoTaskUtils()
 
-function mountJob(pool: FrontXoPool | undefined, options?: RollingUpdateResumeOptions) {
-  const { wrapper } = mountComposable(() => useXoPoolResumeRollingUpdateJob(() => pool, ref(options)))
+type JobArgs = {
+  options?: RollingUpdateResumeOptions
+  rollingUpdateRun?: PoolRollingUpdateRecoveryRun
+}
+
+function mountJob(pool: FrontXoPool | undefined, overrides: JobArgs = {}) {
+  const { options, rollingUpdateRun } = { rollingUpdateRun: createRollingUpdateRun(), ...overrides }
+
+  const { wrapper } = mountComposable(() =>
+    useXoPoolResumeRollingUpdateJob(() => pool, ref(options), ref(rollingUpdateRun))
+  )
 
   return wrapper.vm
 }
@@ -37,7 +48,22 @@ describe('validate', () => {
     {
       name: 'cannot run without pool',
       mountJob: () => mountJob(undefined),
-      errorMessage: t('job:pool-rolling-update:missing-pool'),
+      errorMessage: t('job:pool-resume-rolling-update:missing-pool'),
+    },
+    {
+      name: 'cannot run without run',
+      mountJob: () => mountJob(createPool(), { rollingUpdateRun: undefined }),
+      errorMessage: t('job:pool-resume-rolling-update:missing-run'),
+    },
+    {
+      name: 'cannot run on a run which succeeded',
+      mountJob: () => mountJob(createPool(), { rollingUpdateRun: createRollingUpdateRun({ status: 'succeeded' }) }),
+      errorMessage: t('job:pool-resume-rolling-update:not-resumable'),
+    },
+    {
+      name: 'cannot run on a run which is not resumable',
+      mountJob: () => mountJob(createPool(), { rollingUpdateRun: createRollingUpdateRun({ resumable: false }) }),
+      errorMessage: t('job:pool-resume-rolling-update:not-resumable'),
     },
   ])
 
@@ -63,7 +89,7 @@ describe('run', () => {
   ])('posts %o to the resume_rolling_update action, without waiting for the task', async options => {
     const pool = createPool()
 
-    await mountJob(pool, options).run()
+    await mountJob(pool, { options }).run()
 
     expect(fetchPostMock).toHaveBeenCalledWith(`pools/${pool.id}/actions/resume_rolling_update`, options)
     expect(monitorTaskMock).not.toHaveBeenCalled()

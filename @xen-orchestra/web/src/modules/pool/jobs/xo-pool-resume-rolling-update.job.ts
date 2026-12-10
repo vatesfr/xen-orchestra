@@ -1,15 +1,18 @@
-import { validateRollingUpdateJob, xoPoolArg } from '@/modules/pool/jobs/xo-pool-args.ts'
+import { xoPoolArg } from '@/modules/pool/jobs/xo-pool-args.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import type { RollingUpdateResumeOptions } from '@/modules/pool/utils/rolling-update.util.ts'
+import { isRollingUpdateResumable, type RollingUpdateResumeOptions } from '@/modules/pool/utils/rolling-update.util.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
-import { defineJob, defineJobArg } from '@core/packages/job'
+import { defineJob, defineJobArg, JobError, JobRunningError } from '@core/packages/job'
+import type { PoolRollingUpdateRecoveryRun } from '@vates/types'
 import { useI18n } from 'vue-i18n'
 
 const resumeOptionsArg = defineJobArg<RollingUpdateResumeOptions | undefined>({ identify: false, toArray: false })
 
+const rollingUpdateRunArg = defineJobArg<PoolRollingUpdateRecoveryRun | undefined>({ identify: false, toArray: false })
+
 export const useXoPoolResumeRollingUpdateJob = defineJob(
   'pool.resume-rolling-update',
-  [xoPoolArg, resumeOptionsArg],
+  [xoPoolArg, resumeOptionsArg, rollingUpdateRunArg],
   () => {
     const { t } = useI18n()
 
@@ -19,11 +22,28 @@ export const useXoPoolResumeRollingUpdateJob = defineJob(
         await fetchPost(`pools/${pool.id}/actions/resume_rolling_update`, options)
       },
 
-      validate: (isRunning, pool: FrontXoPool | undefined) =>
-        validateRollingUpdateJob(isRunning, pool, {
-          missingPool: t('job:pool-rolling-update:missing-pool'),
-          inProgress: t('job:pool-resume-rolling-update:in-progress'),
-        }),
+      validate: (
+        isRunning,
+        pool: FrontXoPool | undefined,
+        options: RollingUpdateResumeOptions | undefined,
+        rollingUpdateRun: PoolRollingUpdateRecoveryRun | undefined
+      ) => {
+        if (pool === undefined) {
+          throw new JobError(t('job:pool-resume-rolling-update:missing-pool'))
+        }
+
+        if (isRunning) {
+          throw new JobRunningError(t('job:pool-resume-rolling-update:in-progress'))
+        }
+
+        if (rollingUpdateRun === undefined) {
+          throw new JobError(t('job:pool-resume-rolling-update:missing-run'))
+        }
+
+        if (!isRollingUpdateResumable(rollingUpdateRun)) {
+          throw new JobError(t('job:pool-resume-rolling-update:not-resumable'))
+        }
+      },
     }
   }
 )

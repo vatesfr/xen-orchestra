@@ -1,9 +1,12 @@
 import PoolUpdatesRun from '@/modules/pool/components/updates/PoolUpdatesRun.vue'
+import { createTestRouter } from '@/test/create-test-router.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
+import type { Task } from '@core/components/ui/task-item/UiTaskItem.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
+import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiLogEntryViewer from '@core/components/ui/log-entry-viewer/UiLogEntryViewer.vue'
 import type {
@@ -11,7 +14,8 @@ import type {
   PoolRollingUpdateRecoveryRun,
   PoolRollingUpdateRecoveryUnrestoredItem,
 } from '@vates/types'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
+import type { Router } from 'vue-router'
 
 mockXoRoutes()
 
@@ -34,9 +38,13 @@ function mountRun(
   {
     hosts = {},
     restoringItem,
+    task,
+    router,
   }: {
     hosts?: Record<string, PoolRollingUpdateRecoveryHost>
     restoringItem?: PoolRollingUpdateRecoveryUnrestoredItem
+    task?: Task
+    router?: Router
   } = {}
 ) {
   const run = {
@@ -54,8 +62,17 @@ function mountRun(
   } as unknown as PoolRollingUpdateRecoveryRun
 
   return mount(PoolUpdatesRun, {
-    props: { run, state, task: undefined, restoredItems: [], restoringItem, isBusy: restoringItem !== undefined },
-    global: createGlobalTestConfig(),
+    props: {
+      run,
+      state,
+      task,
+      restoredItems: [],
+      restoringItem,
+      isBusy: restoringItem !== undefined,
+      canResume: true,
+      canClose: true,
+    },
+    global: createGlobalTestConfig({ router }),
   })
 }
 
@@ -126,5 +143,23 @@ describe('PoolUpdatesRun', () => {
     const restoreButtons = wrapper.findAllComponents(UiButton).filter(button => button.text() === t('action:restore'))
 
     expect(restoreButtons.map(button => button.props('busy'))).toEqual([false, true])
+  })
+
+  it('opens the task of a step in the side panel', async () => {
+    const router = createTestRouter()
+
+    await router.push('/pool/pool-789/updates')
+
+    const wrapper = mountRun('running', 'running', {
+      task: { id: 'task-1', status: 'pending', subtasks: [{ id: 'task-2', status: 'pending' }] },
+      router,
+    })
+
+    const eyeButton = wrapper.findAllComponents(UiButtonIcon).find(button => button.props('icon') === 'fa:eye')
+
+    await eyeButton?.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.query.id).toBe('task-2')
   })
 })

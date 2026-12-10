@@ -2,7 +2,7 @@
   <UiPanelCard>
     <UiPanelCardTitle size="medium" :label="t('errors')" :counter="{ value: 1, accent: 'danger' }" />
     <VtsCardRowList>
-      <VtsCardRowKeyValue>
+      <VtsCardRowKeyValue truncate align-top>
         <template #key>{{ t('message') }}</template>
         <template #value>{{ task.result?.message }}</template>
         <template v-if="task.result?.message" #addons>
