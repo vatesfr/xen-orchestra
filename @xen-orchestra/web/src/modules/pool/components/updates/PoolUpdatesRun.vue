@@ -117,7 +117,12 @@
 
     <UiCard v-if="subtasks.length > 0">
       <UiCardTitle>{{ t('tasks') }}</UiCardTitle>
-      <UiTaskList :tasks="subtasks" :selected-task-id="selectedTaskId" @select="id => (selectedTaskId = id)" />
+      <VtsTaskList
+        show-eye-icon
+        :tasks="subtasks"
+        :selected-task-id="selectedTaskId"
+        @select="id => (selectedTaskId = id)"
+      />
     </UiCard>
 
     <UiCard v-if="lastError !== null">
@@ -144,6 +149,7 @@ import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
 import VtsDivider from '@core/components/divider/VtsDivider.vue'
 import VtsTabularKeyValueList from '@core/components/tabular-key-value-list/VtsTabularKeyValueList.vue'
 import VtsTabularKeyValueRow from '@core/components/tabular-key-value-row/VtsTabularKeyValueRow.vue'
+import VtsTaskList from '@core/components/task/VtsTaskList.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
@@ -151,7 +157,6 @@ import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiLogEntryViewer from '@core/components/ui/log-entry-viewer/UiLogEntryViewer.vue'
 import UiProgressBar from '@core/components/ui/progress-bar/UiProgressBar.vue'
 import UiTag, { type TagAccent } from '@core/components/ui/tag/UiTag.vue'
-import UiTaskList from '@core/components/ui/task-list/UiTaskList.vue'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useMapper } from '@core/packages/mapper'
 import { formatDateTime } from '@core/utils/time.util.ts'

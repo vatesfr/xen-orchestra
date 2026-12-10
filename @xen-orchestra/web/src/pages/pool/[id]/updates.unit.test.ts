@@ -82,7 +82,7 @@ async function mountPageOnRunWhichClosesItself() {
 
   const wrapper = mount(UpdatesPage, {
     props: { pool: createPool() },
-    global: createGlobalTestConfig({ stubs: { PoolUpdatesRun: true, PoolUpdatesStart: true } }),
+    global: createGlobalTestConfig({ stubs: { PoolUpdatesRun: true, PoolUpdatesStart: true, TaskSidePanel: true } }),
   })
 
   await flushPromises()
@@ -146,7 +146,7 @@ describe('run which is closed', () => {
 
     const wrapper = mount(UpdatesPage, {
       props: { pool: createPool() },
-      global: createGlobalTestConfig({ stubs: { PoolUpdatesRun: true, PoolUpdatesStart: true } }),
+      global: createGlobalTestConfig({ stubs: { PoolUpdatesRun: true, PoolUpdatesStart: true, TaskSidePanel: true } }),
     })
 
     await flushPromises()
@@ -182,7 +182,7 @@ describe('pool change', () => {
 
     const wrapper = mount(UpdatesPage, {
       props: { pool: createPool() },
-      global: createGlobalTestConfig({ stubs: { PoolUpdatesRun: true, PoolUpdatesStart: true } }),
+      global: createGlobalTestConfig({ stubs: { PoolUpdatesRun: true, PoolUpdatesStart: true, TaskSidePanel: true } }),
     })
 
     await flushPromises()
