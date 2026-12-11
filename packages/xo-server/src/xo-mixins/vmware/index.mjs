@@ -111,7 +111,7 @@ export default class MigrateVm {
   }
 
   async #createVmAndNetworks($defer, { metadata, network: defaultNetwork, networksByNic, template, xapi }) {
-    const { cdrom, guestId, firmware, memory, name_label, networks, nCpus } = metadata
+    const { cdrom, coresPerSocket, guestId, firmware, memory, name_label, networks, nCpus } = metadata
 
     const existingVm = await this.#findBaseVM(xapi, metadata)
     if (existingVm !== undefined) {
@@ -133,7 +133,10 @@ export default class MigrateVm {
           memory_static_min: Math.min(template.memory_static_min, memory),
           name_description: `from esxi -- source guest id :${guestId} -- template used:${template.name_label}`,
           name_label,
-          platform: { ...template.platform },
+          // the topology of the template is not kept: XAPI refuses a `VCPUs_max` which is not a
+          // multiple of its `cores-per-socket` (VCPU_MAX_NOT_CORES_PER_SOCKET_MULTIPLE), the explorer
+          // reports a divisor of `nCpus`
+          platform: { ...template.platform, 'cores-per-socket': String(coresPerSocket) },
           VCPUs_at_startup: nCpus,
           VCPUs_max: nCpus,
         })

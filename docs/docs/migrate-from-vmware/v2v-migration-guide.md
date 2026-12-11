@@ -306,6 +306,7 @@ Click **Launch \{n\} VMs** to start the migration. The migration runs in a task:
 - The **Tags** and **Keep MAC addresses** options of the **Mapping** step are not applied yet.
 - The **Start the VM on XCP-ng** and **Automatically clean up the VM** options are not supported yet.
 - Do not launch the migration of the same VM twice at the same time: both imports would use the same partial import.
+- The CPU topology (cores per socket) of the VM is kept when the number of vCPUs is a multiple of it. VMs whose cores per socket are computed automatically by vSphere (**Automatic** cores per socket setting, vSphere 8 and later) are imported with 1 core per socket. The topology can be changed after the import in the advanced settings of the VM.
 
 ### Using XO 5 (legacy) {#-using-xo-5}
 
