@@ -834,6 +834,7 @@
   "job:pif-move-management:disconnected-pif": "Ce PIF est déconnecté",
   "job:pif-move-management:in-progress": "Déplacement du PIF de gestion en cours…",
   "job:pif-move-management:invalid-mtu": "@:job:pif-management-reconfigure:invalid-mtu",
+  "job:pif-move-management:missing-management-pif": "Il n'y a pas de PIF de gestion sur cet hôte",
   "job:pif-move-management:missing-static-mode": "Le PIF de gestion actuel doit être en mode Static",
   "job:plugin-autoload:missing-plugin": "@:plugin-missing",
   "job:plugin-change-state:already-loaded": "Plugin déjà chargé",

@@ -60,9 +60,14 @@ export const useXoPifMoveManagementJob = defineJob('pif.move-management', [xoPif
       }
 
       const hostPifs = pifsByHost.value.get(pif.$host)
+
       const currentManagementPif = hostPifs?.find(p => p.management)
 
-      if (currentManagementPif?.mode !== IP_CONFIGURATION_MODE.STATIC) {
+      if (!currentManagementPif) {
+        throw new JobError(t('job:pif-move-management:missing-management-pif'))
+      }
+
+      if (currentManagementPif.mode !== IP_CONFIGURATION_MODE.STATIC) {
         throw new JobError(t('job:pif-move-management:missing-static-mode'))
       }
     },

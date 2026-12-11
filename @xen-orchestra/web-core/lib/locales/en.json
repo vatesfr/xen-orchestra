@@ -834,6 +834,7 @@
   "job:pif-move-management:disconnected-pif": "PIF is disconnected",
   "job:pif-move-management:in-progress": "Move PIF management in progress…",
   "job:pif-move-management:invalid-mtu": "@:job:pif-management-reconfigure:invalid-mtu",
+  "job:pif-move-management:missing-management-pif": "Missing management PIF on this host",
   "job:pif-move-management:missing-static-mode": "The current management PIF must be in Static mode",
   "job:plugin-autoload:missing-plugin": "@:plugin-missing",
   "job:plugin-change-state:already-loaded": "Plugin already loaded",
