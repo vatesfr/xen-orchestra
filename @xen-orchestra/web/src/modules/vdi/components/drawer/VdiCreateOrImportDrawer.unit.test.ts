@@ -5,7 +5,7 @@ import { IMPORT_VDI_ACCEPTED_FILE_TYPES } from '@/modules/vdi/utils/import-vdi-f
 import { createQcow2File } from '@/test/create-qcow2-file.ts'
 import { createVhdFile, VHD_DISK_TYPE } from '@/test/create-vhd-file.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
-import { getInputWrapper } from '@/test/find-input-labels.ts'
+import { getInputMessage, getInputWrapper } from '@/test/find-input-labels.ts'
 import { findShownComponents } from '@/test/find-shown-components.ts'
 import { findTitles } from '@/test/find-titles.ts'
 import { t } from '@/test/i18n.ts'
@@ -65,10 +65,6 @@ async function fillShared(wrapper: VueWrapper) {
 async function fillEmptyVdi(wrapper: VueWrapper) {
   await fillShared(wrapper)
   await getInputWrapper(wrapper, t('allocated-space')).get('input').setValue('10')
-}
-
-function getMessage(wrapper: VueWrapper, label: string) {
-  return getInputWrapper(wrapper, label).props('message')
 }
 
 async function checkOptions(wrapper: VueWrapper) {
@@ -248,9 +244,9 @@ describe('confirm', () => {
     await submitDrawer(wrapper)
 
     expect(wrapper.emitted('confirm')).toBeUndefined()
-    expect(getMessage(wrapper, t('storage-repository'))).toEqual([toDangerMessage(t('sr-required'))])
-    expect(getMessage(wrapper, t('vdi-name'))).toEqual(toDangerMessage(t('name-required')))
-    expect(getMessage(wrapper, t('allocated-space'))).toEqual(toDangerMessage(t('allocated-space-required')))
+    expect(getInputMessage(wrapper, t('storage-repository'))).toEqual([toDangerMessage(t('sr-required'))])
+    expect(getInputMessage(wrapper, t('vdi-name'))).toEqual(toDangerMessage(t('name-required')))
+    expect(getInputMessage(wrapper, t('allocated-space'))).toEqual(toDangerMessage(t('allocated-space-required')))
   })
 
   it('does not confirm an import without file, and tells it', async () => {
