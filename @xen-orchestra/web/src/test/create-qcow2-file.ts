@@ -1,4 +1,5 @@
-import { QCOW2_MAGIC } from '@/modules/vdi/utils/import-vdi-file.util.ts'
+// From the QCOW2 spec, not from the util: a wrong magic number in the util then fails its tests
+const QCOW2_MAGIC = 0x514649fb
 
 /**
  * A `.qcow2` file made of the first bytes of a QCOW2 header, 32 by default, starting with the QCOW2 magic number.
