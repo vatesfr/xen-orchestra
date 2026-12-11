@@ -10,6 +10,7 @@ import { TaskProgressHandler } from '@xen-orchestra/backups/_runners/_vmRunners/
 import {
   diskIsAlreadyImported,
   findPreviouslyImportedIndex,
+  VDI_DATASTORE_KEY,
   VDI_DISK_PATH_KEY,
   VDI_LEGACY_CID_KEY,
 } from './_diskIdentity.mjs'
@@ -178,6 +179,7 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
      ${transfered} MB in ${duration} s (${speed}MB/s) from  ${previouslyImportedIndex === -1 ? 'base' : 'snapshot'}`
     )
     await sr.$xapi.setFieldEntries('VDI', existingVdi.$ref, 'other_config', {
+      [VDI_DATASTORE_KEY]: datastoreName,
       [VDI_DISK_PATH_KEY]: diskPath,
       [VDI_LEGACY_CID_KEY]: uid,
     })
