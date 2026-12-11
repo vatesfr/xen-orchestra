@@ -1,20 +1,18 @@
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import { getComponentByLabel } from '@core-test/get-component-by-label.ts'
-import type { VueWrapper } from '@vue/test-utils'
+import type { DOMWrapper, VueWrapper } from '@vue/test-utils'
 
-// By its accessible name: its text, or its `aria-label` for an icon button, which has no text
+// Its text, or its `aria-label` for an icon button, which has no text
+function readAccessibleName(button: DOMWrapper<Element>) {
+  return button.text() || (button.attributes('aria-label') ?? '')
+}
+
 export function findButton(wrapper: Pick<VueWrapper, 'findAll'>, label: string) {
-  return wrapper.findAll('button').find(button => (button.text() || button.attributes('aria-label')) === label)
+  return wrapper.findAll('button').find(button => readAccessibleName(button) === label)
 }
 
 export function getButton(wrapper: Pick<VueWrapper, 'findAll'>, label: string) {
-  const button = findButton(wrapper, label)
-
-  if (button === undefined) {
-    throw new Error(`No button "${label}"`)
-  }
-
-  return button
+  return getComponentByLabel(wrapper.findAll('button'), label, readAccessibleName)
 }
 
 export function getUiButton(wrapper: Pick<VueWrapper, 'findAllComponents'>, label: string) {
