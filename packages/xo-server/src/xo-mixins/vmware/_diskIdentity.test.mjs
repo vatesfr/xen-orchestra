@@ -4,6 +4,7 @@ import test from 'node:test'
 import {
   diskIsAlreadyImported,
   findPreviouslyImportedIndex,
+  VDI_DATASTORE_KEY,
   VDI_DISK_PATH_KEY,
   VDI_LEGACY_CID_KEY,
 } from './_diskIdentity.mjs'
@@ -15,12 +16,14 @@ const { describe, it } = test
 // both advertise the same CID, as observed on ESXi 7: VMware creates the delta with
 // `CID = parentCID` and only rewrites it when the disk is closed after being written to
 const BASE_DISK = {
+  datastoreUrl: '/vmfs/volumes/uuid-1',
   diskPath: 'Linux-AR/Linux-AR.vmdk',
   uid: 'b4cf9e4e',
   parentId: 'ffffffff',
   isFull: true,
 }
 const DELTA_DISK = {
+  datastoreUrl: '/vmfs/volumes/uuid-1',
   diskPath: 'Linux-AR/Linux-AR-000001.vmdk',
   uid: 'b4cf9e4e',
   parentId: 'b4cf9e4e',
@@ -29,7 +32,8 @@ const DELTA_DISK = {
 const CHAIN = [BASE_DISK, DELTA_DISK]
 
 const vdi = other_config => ({ $ref: 'OpaqueRef:vdi', other_config })
-const importedVdi = disk => vdi({ [VDI_DISK_PATH_KEY]: disk.diskPath, [VDI_LEGACY_CID_KEY]: disk.uid })
+const importedVdi = disk =>
+  vdi({ [VDI_DATASTORE_KEY]: disk.datastoreUrl, [VDI_DISK_PATH_KEY]: disk.diskPath, [VDI_LEGACY_CID_KEY]: disk.uid })
 
 describe('diskIsAlreadyImported', function () {
   it('matches the disk the VDI was imported from', function () {
@@ -64,6 +68,36 @@ describe('diskIsAlreadyImported', function () {
 
     assert.equal(diskIsAlreadyImported(vdis, BASE_DISK).other_config[VDI_DISK_PATH_KEY], BASE_DISK.diskPath)
     assert.equal(diskIsAlreadyImported(vdis, otherBase).other_config[VDI_DISK_PATH_KEY], otherBase.diskPath)
+  })
+
+  describe('disks sharing a path on different datastores', function () {
+    // a VM moved between datastores, or given disks created on another datastore, can hold
+    // `vm/vm.vmdk` on both `ds1` and `ds2`
+    const onDs1 = { datastore: 'ds1', datastoreUrl: '/vmfs/volumes/uuid-1', diskPath: 'vm/vm.vmdk', uid: 'aaaaaaaa' }
+    const onDs2 = { datastore: 'ds2', datastoreUrl: '/vmfs/volumes/uuid-2', diskPath: 'vm/vm.vmdk', uid: 'bbbbbbbb' }
+
+    it('does not match the disk of another datastore', function () {
+      assert.equal(diskIsAlreadyImported([importedVdi(onDs1)], onDs2), undefined)
+    })
+
+    it('matches each disk with its own VDI', function () {
+      const vdis = [importedVdi(onDs1), importedVdi(onDs2)]
+
+      assert.equal(diskIsAlreadyImported(vdis, onDs1).other_config[VDI_DATASTORE_KEY], onDs1.datastoreUrl)
+      assert.equal(diskIsAlreadyImported(vdis, onDs2).other_config[VDI_DATASTORE_KEY], onDs2.datastoreUrl)
+    })
+
+    it('still matches the disk once its datastore has been renamed', function () {
+      const renamed = { ...onDs1, datastore: 'ds1-renamed' }
+
+      assert.notEqual(diskIsAlreadyImported([importedVdi(onDs1)], renamed), undefined)
+    })
+
+    it('falls back to the path for a VDI imported by an XO that did not store the datastore', function () {
+      const noDatastore = vdi({ [VDI_DISK_PATH_KEY]: onDs1.diskPath, [VDI_LEGACY_CID_KEY]: onDs1.uid })
+
+      assert.notEqual(diskIsAlreadyImported([noDatastore], onDs1), undefined)
+    })
   })
 
   describe('VDI imported by an XO that did not store the disk path', function () {

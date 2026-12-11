@@ -12,12 +12,18 @@
 // The path of the disk is unique inside a chain, and stable for a given snapshot.
 export const VDI_DISK_PATH_KEY = 'esxi_diskPath'
 
+// The path is relative to the datastore: two disks of a VM can share it on different
+// datastores, e.g. `vm/vm.vmdk` on `ds1` and on `ds2`, and only the datastore tells them apart.
+// Its url is stored, not its name: renaming the datastore before a resume would unpair the VDI and
+// start a full import next to it
+export const VDI_DATASTORE_KEY = 'esxi_datastoreUrl'
+
 // only kept to resume a migration started by an XO that did not store the disk path yet
 export const VDI_LEGACY_CID_KEY = 'esxi_uuid'
 
 /**
  * @param  {ReadonlyArray<{ other_config: Record<string, string> }>} existingVdis VDIs already attached to the target VM
- * @param  {Readonly<{ diskPath: string, uid: string }>} vmdkDisk a disk of the VMware chain
+ * @param  {Readonly<{ datastoreUrl: string, diskPath: string, parentId: string, uid: string }>} vmdkDisk a disk of the VMware chain
  * @returns {{ other_config: Record<string, string> } | undefined} the VDI holding this disk's content, if any
  */
 export function diskIsAlreadyImported(existingVdis, vmdkDisk) {
@@ -28,7 +34,12 @@ export function diskIsAlreadyImported(existingVdis, vmdkDisk) {
     }
     const importedDiskPath = otherConfig[VDI_DISK_PATH_KEY]
     if (importedDiskPath !== undefined) {
-      return importedDiskPath === vmdkDisk.diskPath
+      const importedDatastore = otherConfig[VDI_DATASTORE_KEY]
+      // a VDI imported by an XO that did not store the datastore is matched on its path alone
+      return (
+        importedDiskPath === vmdkDisk.diskPath &&
+        (importedDatastore === undefined || importedDatastore === vmdkDisk.datastoreUrl)
+      )
     }
     const { uid } = vmdkDisk
     if (uid === undefined || uid === vmdkDisk.parentId) {
@@ -46,7 +57,7 @@ export function diskIsAlreadyImported(existingVdis, vmdkDisk) {
  * Index, in the chain, of the deepest disk whose content has already been imported.
  *
  * @param  {ReadonlyArray<{ other_config: Record<string, string> }>} existingVdis VDIs already attached to the target VM
- * @param  {ReadonlyArray<{ diskPath: string, uid: string }>} chainByNode base disk first, active disk last
+ * @param  {ReadonlyArray<{ datastoreUrl: string, diskPath: string, parentId: string, uid: string }>} chainByNode base disk first, active disk last
  * @returns {number} -1 when nothing of this chain has been imported yet
  */
 export function findPreviouslyImportedIndex(existingVdis, chainByNode) {

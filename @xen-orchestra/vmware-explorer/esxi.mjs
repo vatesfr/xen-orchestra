@@ -5,7 +5,7 @@ import { EventEmitter } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Agent } from 'undici'
 
-import { parseDatastorePath, resolveDiskLocation } from './_paths.mjs'
+import { normalizeDatastorePath, parseDatastorePath, resolveDiskLocation } from './_paths.mjs'
 import { buildInventory, parseDevices, parseGuestNics, reachingHostIds } from './_inventory.mjs'
 import { getCertificateThumbprint } from './_thumbprint.mjs'
 import { formatVecturaArgs, VECTURA_BIN } from './_vectura.mjs'
@@ -575,9 +575,14 @@ export default class Esxi extends EventEmitter {
     const text = await vmdkRes.text()
     const parsed = parseVmdk(text)
 
+    // unlike its name, the url of a datastore does not change when it is renamed. Normalized: vCenter
+    // and a standalone ESXi do not report it in the same form
+    const datastoreUrl = Object.entries(dataStores).find(([, { name }]) => name === diskDataStore)?.[0]
+
     return {
       ...parsed,
       datastore: diskDataStore,
+      datastoreUrl: datastoreUrl === undefined ? undefined : normalizeDatastorePath(datastoreUrl),
       path: dirname(diskPath),
       diskPath,
       descriptionLabel: '',
