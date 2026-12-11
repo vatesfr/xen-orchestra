@@ -20,8 +20,7 @@ export const useXoVdiImportJob = defineJob(
         const { id } = await fetchUpload<{ id: FrontXoVdi['id'] }>(`srs/${payload.srId}/vdis`, payload.file, {
           format: payload.format,
           name_label: payload.name_label,
-          ...(payload.name_description !== undefined &&
-            payload.name_description !== '' && { name_description: payload.name_description }),
+          name_description: payload.name_description,
         })
 
         if (payload.vm !== undefined) {
