@@ -3,10 +3,14 @@
  * multiple of it (VCPU_MAX_NOT_CORES_PER_SOCKET_MULTIPLE), and the template's value (2 for Windows) does
  * not always divide the vCPU count of the source VM.
  *
+ * The topology of the source VM is not used: VMware reports 1 core per socket by default, which would give
+ * one socket per vCPU, more than some guests (Windows client editions) and XO allow.
+ *
  * @param {number} nCpus - vCPU count of the source VM
- * @param {number | undefined} sourceCoresPerSocket - of the source VM, undefined when VMware does not report it
- * @returns {number} the topology of the source VM if it divides the vCPU count, otherwise a single socket
+ * @param {string | undefined} templateCoresPerSocket - `platform['cores-per-socket']` of the template, 1 when unset
+ * @returns {number} the template's value if it divides the vCPU count, otherwise a single socket
  */
-export function getCoresPerSocket(nCpus, sourceCoresPerSocket) {
-  return sourceCoresPerSocket > 0 && nCpus % sourceCoresPerSocket === 0 ? sourceCoresPerSocket : nCpus
+export function getCoresPerSocket(nCpus, templateCoresPerSocket) {
+  const coresPerSocket = templateCoresPerSocket === undefined ? 1 : +templateCoresPerSocket
+  return coresPerSocket > 0 && nCpus % coresPerSocket === 0 ? coresPerSocket : nCpus
 }
