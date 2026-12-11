@@ -150,7 +150,7 @@
     "xo-collection": "^1.0.1",
     "xo-common": "^0.11.0",
     "xo-remote-parser": "^2.0.0",
-    "xo-vmdk-to-vhd": "^2.5.10",
+    "xo-vmdk-to-vhd": "^2.5.11",
     "yaml": "^2.9.0"
   },
   "devDependencies": {
