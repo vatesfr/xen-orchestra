@@ -36,8 +36,6 @@ function createController(currentUser: XoUser) {
       create: () => ({ id: 'task-1', run: (fn: () => unknown) => fn() }),
     },
     xoApp: {
-      getAuthenticationTokensForUser: async (userId: XoUser['id']) =>
-        [{ id: 'token-1', user_id: userWithoutOtp.id }].filter(token => token.user_id === userId),
       getUser: async (id: XoUser['id']) => users.find(user => user.id === id),
       updateAuthenticationToken: async (...args: unknown[]) => {
         calls.push(['updateAuthenticationToken', ...args])

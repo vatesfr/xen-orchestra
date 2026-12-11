@@ -78,17 +78,10 @@ export class UserService {
   async updateAuthenticationToken(
     userId: XoUser['id'],
     authenticationTokenId: XoAuthenticationToken['id'],
-    { description }: { description: string }
+    { description }: { description: string | null }
   ): Promise<void> {
-    const xoApp = this.#restApi.xoApp
-
-    const tokens = await xoApp.getAuthenticationTokensForUser(userId)
-    if (!tokens.some(token => token.id === authenticationTokenId)) {
-      throw noSuchObject(authenticationTokenId, 'authentication-token')
-    }
-
-    // filter on the owner too: only a token of the given user must be updated
-    await xoApp.updateAuthenticationToken({ id: authenticationTokenId, user_id: userId }, { description })
+    // filtering on the owner makes xo-server throw noSuchObject for a token of another user
+    await this.#restApi.xoApp.updateAuthenticationToken({ id: authenticationTokenId, user_id: userId }, { description })
   }
 
   // go through the sign-in flow to get its throttling, its failed-attempts log and its audit events

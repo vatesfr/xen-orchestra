@@ -682,6 +682,8 @@ export class UserController extends XoController<XoUser> {
   /**
    * You can only update the description of your own authentication tokens
    *
+   * Pass `null` as description to remove it
+   *
    * @example id "me"
    * @example authenticationTokenId "N6Wp0SlQ3SI9s3aCXp4RkyN0pmEbFKnTqxFKGzWTY5k"
    * @example body {"description": "token for CLI usage"}
@@ -696,7 +698,7 @@ export class UserController extends XoController<XoUser> {
   async updateAuthenticationToken(
     @Path() id: string,
     @Path() authenticationTokenId: string,
-    @Body() body: { description: string }
+    @Body() body: { description: string | null }
   ): Promise<void> {
     const me = this.restApi.getCurrentUser()
     if (me.id !== id) {
