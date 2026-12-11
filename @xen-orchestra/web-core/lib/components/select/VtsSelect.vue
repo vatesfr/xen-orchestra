@@ -3,6 +3,7 @@
     <UiInput
       ref="triggerRef"
       :accent
+      :detached
       :disabled="isDisabled"
       :model-value="selectedLabel"
       :placeholder
@@ -66,9 +67,10 @@ import { useElementSize } from '@vueuse/core'
 import { computed, inject } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { accent, id } = defineProps<{
+const { accent, id, detached } = defineProps<{
   accent: InputAccent
   id: TSelectId
+  detached?: boolean
 }>()
 
 defineSlots<{
@@ -105,6 +107,7 @@ const className = computed(() => toVariants({ accent }))
 const { accent: resolvedAccent } = useInputWrapperController({
   accent: () => accent,
   accents: INPUT_WRAPPER_ACCENTS,
+  detached,
 })
 
 const isSuccessIconVisible = computed(() => resolvedAccent.value === 'success' && !isDisabled.value)
