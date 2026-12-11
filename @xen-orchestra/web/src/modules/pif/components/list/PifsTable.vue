@@ -28,6 +28,7 @@
 import { useXoNetworkCollection } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
 import { getPoolNetworkRoute } from '@/modules/network/utils/xo-network.util.ts'
 import { usePifManagementReconfigureModal } from '@/modules/pif/composables/use-pif-management-reconfigure-modal.composable.ts'
+import { usePifMoveManagementModal } from '@/modules/pif/composables/use-pif-move-management-modal.composable.ts'
 import { type FrontXoPif, useXoPifCollection } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import { getPifStatus } from '@/modules/pif/utils/xo-pif.util.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
@@ -41,6 +42,7 @@ import { icon } from '@core/icons'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
 import { useTableSort } from '@core/packages/table'
+import { type ActionItem } from '@core/tables/column-definitions/action-column.ts'
 import { usePifColumns } from '@core/tables/column-sets/pif-columns.ts'
 import { renderBodyCell } from '@core/tables/helpers/render-body-cell.ts'
 import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
@@ -163,6 +165,8 @@ const { HeadCells, BodyCells } = usePifColumns({
       errorMessage: reconfigureManagementErrorMessage,
     } = usePifManagementReconfigureModal(() => pif)
 
+    const { openModal: openMoveManagementModal, canRun: canMoveManagement } = usePifMoveManagementModal(() => pif)
+
     return {
       network: r =>
         network.value
@@ -190,6 +194,15 @@ const { HeadCells, BodyCells } = usePifColumns({
               disabled: !canReconfigureManagement.value,
               busy: isReconfiguringManagement.value,
             },
+            ...(canMoveManagement.value
+              ? [
+                  {
+                    label: t('action:move-pif-management'),
+                    icon: 'status:primary-circle',
+                    onClick: () => openMoveManagementModal(),
+                  } satisfies ActionItem,
+                ]
+              : []),
           ],
         }),
     }

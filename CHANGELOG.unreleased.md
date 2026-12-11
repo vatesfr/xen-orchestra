@@ -10,6 +10,7 @@
 > Users must be able to say: "Nice enhancement, I'm eager to test it"
 
 - [XO6/VMs] Bulk power state actions show the skipped VMs and why, and no longer ask to type the number of VMs (PR [#11048](https://github.com/vatesfr/xen-orchestra/pull/11048))
+- [XO6/PIF] Move the management of a host to a PIF without IP, which takes over the current management IP, from the PIF quick actions (PR [#11025](https://github.com/vatesfr/xen-orchestra/pull/11025))
 
 ### Bug fixes
 
