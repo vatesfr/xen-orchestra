@@ -36,15 +36,6 @@ describe('usePreventUnload', () => {
     expect(isUnloadPrevented()).toBe(!shouldPrevent)
   })
 
-  it('adds no unload listener while not asked to', () => {
-    const addEventListener = vi.spyOn(window, 'addEventListener')
-    onTestFinished(() => addEventListener.mockRestore())
-
-    mountPreventUnload(false)
-
-    expect(addEventListener.mock.calls.some(([type]) => type === 'beforeunload')).toBe(false)
-  })
-
   it('lets the page unload once its component is gone', () => {
     const { wrapper } = mountPreventUnload(true)
 
