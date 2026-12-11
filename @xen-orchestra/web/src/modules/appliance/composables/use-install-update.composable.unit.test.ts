@@ -3,7 +3,6 @@ import { useXoaUpgrade } from '@/modules/appliance/composables/use-xoa-upgrade.c
 import type { InstallUpdatePayload } from '@/modules/appliance/form/install-update/use-install-update-form.ts'
 import { useXoaPackages } from '@/modules/appliance/remote-resources/use-xoa-packages.ts'
 import { useXoaUpdateChannel } from '@/modules/appliance/remote-resources/use-xoa-update-channel.ts'
-import type { ApplianceUpgrade } from '@/modules/appliance/types/appliance-upgrade.type.ts'
 import { useXoRunningTaskCount } from '@/modules/task/composables/xo-running-task-count.composable.ts'
 import { XO_LINKS } from '@/shared/constants.ts'
 import { t } from '@/test/i18n.ts'
@@ -21,7 +20,7 @@ type InstallUpdateDrawerOverlay = {
 
 const xoaUpgradeComposable = mockedExport(useXoaUpgrade)
 
-const upgrade = ref<ApplianceUpgrade | undefined>()
+const isUpgrading = ref(false)
 
 const startUpgrade = vi.fn()
 
@@ -46,10 +45,10 @@ const VERSIONS = { channel: 'stable', currentVersion: '5.100.0', nextVersion: '5
 beforeEach(() => {
   overlayMock.reset()
 
-  upgrade.value = undefined
+  isUpgrading.value = false
   startUpgrade.mockReset()
   snapshotErrorMessage.value = undefined
-  xoaUpgradeComposable.mockReturnValue({ upgrade, startUpgrade, snapshotErrorMessage })
+  xoaUpgradeComposable.mockReturnValue({ isUpgrading, startUpgrade, snapshotErrorMessage })
 
   channel.value = VERSIONS.channel
   channelResource.mockReturnValue({ channel })
@@ -135,13 +134,13 @@ describe('drawer', () => {
 })
 
 describe('isUpgrading', () => {
-  it('is false while nothing is being installed', () => {
-    expect(mountInstallUpdate().isUpgrading).toBe(false)
-  })
+  it('follows the update being installed', () => {
+    const installUpdate = mountInstallUpdate()
 
-  it('is true while an update is being installed', () => {
-    upgrade.value = { phase: 'snapshot' }
+    expect(installUpdate.isUpgrading).toBe(false)
 
-    expect(mountInstallUpdate().isUpgrading).toBe(true)
+    isUpgrading.value = true
+
+    expect(installUpdate.isUpgrading).toBe(true)
   })
 })

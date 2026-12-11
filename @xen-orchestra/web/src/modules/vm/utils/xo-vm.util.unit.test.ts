@@ -3,6 +3,7 @@ import {
   areAllVmsAllowingOperation,
   areVmsOperationPending,
   extractVmHostId,
+  getVmContainerVmsRoute,
   getVmIcon,
   getVmIpAddresses,
   getVmPendingPowerStateOperation,
@@ -251,6 +252,26 @@ describe('extractVmHostId', () => {
     })
 
     expect(extractVmHostId(vm)).toBeUndefined()
+  })
+})
+
+describe('getVmContainerVmsRoute', () => {
+  it('leads to the VMs of the host the VM runs on', () => {
+    const vm = createVm({
+      $container: 'host-1' as FrontXoVm['$container'],
+      $pool: 'pool-1' as FrontXoVm['$pool'],
+    })
+
+    expect(getVmContainerVmsRoute(vm)).toEqual({ name: '/host/[id]/vms', params: { id: 'host-1' } })
+  })
+
+  it('leads to the VMs of its pool when the VM runs on no host', () => {
+    const vm = createVm({
+      $container: 'pool-1' as FrontXoVm['$container'],
+      $pool: 'pool-1' as FrontXoVm['$pool'],
+    })
+
+    expect(getVmContainerVmsRoute(vm)).toEqual({ name: '/pool/[id]/vms', params: { id: 'pool-1' } })
   })
 })
 

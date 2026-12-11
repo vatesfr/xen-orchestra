@@ -42,6 +42,10 @@ import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+const { hideConnectionError = false } = defineProps<{
+  hideConnectionError?: boolean
+}>()
+
 const slots = defineSlots<{
   'header-start'?(): any
   'header-end'?(): any
@@ -69,7 +73,13 @@ const sseStore = useSseStore()
 
 const { hasErrorSse } = storeToRefs(sseStore)
 
-const showBanner = computed(() => hasErrorSse.value)
+const showBanner = computed(() => {
+  if (hideConnectionError) {
+    return false
+  }
+
+  return hasErrorSse.value
+})
 
 function handleRetry() {
   sseStore.retry()

@@ -1,6 +1,7 @@
 import { useXoBackupJobLastRuns } from '@/modules/backup-job/composables/use-xo-backup-job-last-runs.composable.ts'
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import type { FrontXoBackupLog } from '@/modules/backup-log/remote-resources/use-xo-backup-log-collection.ts'
+import type { FrontXoSchedule } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import { createVmBackupJob } from '@/test/create-backup-job.ts'
 import { createBackupLog } from '@/test/create-backup-log.ts'
 import { backupLogCollectionMock, mockXoBackupLogCollection } from '@/test/mock-xo-backup-log-collection.ts'
@@ -15,8 +16,8 @@ beforeEach(() => {
   backupLogCollectionMock.reset()
 })
 
-function mountLastRuns(backupJob: FrontAnyXoBackupJob) {
-  return mountComposableWithI18n(() => ({ lastRuns: useXoBackupJobLastRuns(backupJob) }))
+function mountLastRuns(backupJob: FrontAnyXoBackupJob, scheduleId?: FrontXoSchedule['id']) {
+  return mountComposableWithI18n(() => ({ lastRuns: useXoBackupJobLastRuns(backupJob, scheduleId) }))
 }
 
 describe('useXoBackupJobLastRuns', () => {
@@ -66,5 +67,77 @@ describe('useXoBackupJobLastRuns', () => {
 
   it('has no run for a backup job that never ran', () => {
     expect(mountLastRuns(createVmBackupJob()).lastRuns).toEqual([])
+  })
+
+  describe('of a schedule', () => {
+    const scheduleId = 'schedule-1' as FrontXoSchedule['id']
+    const otherScheduleId = 'schedule-2' as FrontXoSchedule['id']
+
+    it('only gives the runs of the schedule', () => {
+      backupLogCollectionMock.backupLogs.value = [
+        createBackupLog({ jobId: backupJob.id, scheduleId, status: 'success', start: 1_700_000_000_000 }),
+        createBackupLog({
+          jobId: backupJob.id,
+          scheduleId: otherScheduleId,
+          status: 'failure',
+          start: 1_700_000_100_000,
+        }),
+        createBackupLog({
+          jobId: 'other-backup-job' as FrontXoBackupLog['jobId'],
+          scheduleId,
+          status: 'skipped',
+          start: 1_700_000_200_000,
+        }),
+      ]
+
+      expect(mountLastRuns(backupJob, scheduleId).lastRuns.map(run => run.status)).toEqual(['success'])
+    })
+
+    it('keeps the 3 most recent runs of the schedule', () => {
+      backupLogCollectionMock.backupLogs.value = [
+        createBackupLog({
+          id: 'log-1' as FrontXoBackupLog['id'],
+          jobId: backupJob.id,
+          scheduleId,
+          status: 'failure',
+          start: 1,
+        }),
+        createBackupLog({
+          id: 'log-2' as FrontXoBackupLog['id'],
+          jobId: backupJob.id,
+          scheduleId,
+          status: 'success',
+          start: 2,
+        }),
+        createBackupLog({
+          id: 'log-3' as FrontXoBackupLog['id'],
+          jobId: backupJob.id,
+          scheduleId,
+          status: 'skipped',
+          start: 3,
+        }),
+        createBackupLog({
+          id: 'log-4' as FrontXoBackupLog['id'],
+          jobId: backupJob.id,
+          scheduleId,
+          status: 'interrupted',
+          start: 4,
+        }),
+      ]
+
+      expect(mountLastRuns(backupJob, scheduleId).lastRuns.map(run => run.status)).toEqual([
+        'interrupted',
+        'skipped',
+        'success',
+      ])
+    })
+
+    it('has no run for a schedule that never ran', () => {
+      backupLogCollectionMock.backupLogs.value = [
+        createBackupLog({ jobId: backupJob.id, scheduleId: otherScheduleId, status: 'success' }),
+      ]
+
+      expect(mountLastRuns(backupJob, scheduleId).lastRuns).toEqual([])
+    })
   })
 })

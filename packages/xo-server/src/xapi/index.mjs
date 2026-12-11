@@ -911,7 +911,7 @@ export default class Xapi extends XapiBase {
       return
     }
 
-    if (!targetPif.attached) {
+    if (!targetPif.currently_attached) {
       Task.warning('PIF is not attached', {
         pif: targetPif.uuid,
       })
