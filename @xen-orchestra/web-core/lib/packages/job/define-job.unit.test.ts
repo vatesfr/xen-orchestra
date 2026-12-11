@@ -2,6 +2,7 @@ import { type DefineJobOptions, defineJob } from '@core/packages/job/define-job.
 import { isUnloadPrevented } from '@core-test/is-unload-prevented.ts'
 import { mountComposable } from '@core-test/mount-composable.ts'
 import { flushPromises } from '@vue/test-utils'
+import { nextTick } from 'vue'
 
 type PendingRun = { resolve: () => void; reject: (error: Error) => void }
 
@@ -27,8 +28,9 @@ describe('warnBeforeUnload', () => {
     expect(isUnloadPrevented()).toBe(false)
   })
 
-  it('prevents the page from unloading while a job with the option runs', () => {
+  it('prevents the page from unloading while a job with the option runs', async () => {
     void mountJob({ warnBeforeUnload: true }).job.run()
+    await nextTick()
 
     expect(isUnloadPrevented()).toBe(true)
   })

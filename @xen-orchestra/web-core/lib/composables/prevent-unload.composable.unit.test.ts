@@ -1,7 +1,7 @@
 import { usePreventUnload } from '@core/composables/prevent-unload.composable.ts'
 import { isUnloadPrevented } from '@core-test/is-unload-prevented.ts'
 import { mountComposable } from '@core-test/mount-composable.ts'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 
 function mountPreventUnload(shouldPrevent: boolean) {
   const isPrevented = ref(shouldPrevent)
@@ -27,12 +27,22 @@ describe('usePreventUnload', () => {
   it.each([
     ['starts preventing the unload once asked to', false],
     ['stops preventing the unload once no longer asked to', true],
-  ])('%s', (_, shouldPrevent) => {
+  ])('%s', async (_, shouldPrevent) => {
     const { isPrevented } = mountPreventUnload(shouldPrevent)
 
     isPrevented.value = !shouldPrevent
+    await nextTick()
 
     expect(isUnloadPrevented()).toBe(!shouldPrevent)
+  })
+
+  it('adds no unload listener while not asked to', () => {
+    const addEventListener = vi.spyOn(window, 'addEventListener')
+    onTestFinished(() => addEventListener.mockRestore())
+
+    mountPreventUnload(false)
+
+    expect(addEventListener.mock.calls.some(([type]) => type === 'beforeunload')).toBe(false)
   })
 
   it('lets the page unload once its component is gone', () => {

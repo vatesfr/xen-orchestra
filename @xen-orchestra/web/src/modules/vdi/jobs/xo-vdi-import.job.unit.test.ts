@@ -16,7 +16,7 @@ import {
 import { createFile } from '@core-test/create-file.ts'
 import { isUnloadPrevented } from '@core-test/is-unload-prevented.ts'
 import { VBD_MODE } from '@vates/types'
-import { reactive } from 'vue'
+import { nextTick, reactive } from 'vue'
 
 const UPLOAD_ENDPOINT = `srs/${VDI_FORM_SR.id}/vdis?format=raw&name_label=VDI`
 
@@ -75,8 +75,9 @@ describe('run', () => {
     expect(hasRequested('POST', 'vbds')).toBe(isAttachPosted)
   })
 
-  it('warns before the page unloads while the upload lasts', () => {
+  it('warns before the page unloads while the upload lasts', async () => {
     void mountImportJob(IMPORT_VDI_PAYLOAD).run()
+    await nextTick()
 
     expect(isUnloadPrevented()).toBe(true)
   })
