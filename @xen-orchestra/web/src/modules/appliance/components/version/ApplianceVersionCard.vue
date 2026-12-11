@@ -58,6 +58,18 @@
         {{ t('appliance:updates-blocked-until-registered') }}
       </UiInfo>
 
+      <UiAlert v-else-if="checkFailed" accent="danger">
+        <span class="typo-body-bold">{{ t('appliance:check-failed') }}</span>
+        <template #description>
+          <div class="check-failed">
+            {{ t('appliance:check-failed-description') }}
+            <UiButton accent="brand" size="small" variant="secondary" @click="emit('checkAgain')">
+              {{ t('action:check-again') }}
+            </UiButton>
+          </div>
+        </template>
+      </UiAlert>
+
       <div v-else class="whats-new">
         <span class="typo-body-bold">{{ t('appliance:whats-new') }}</span>
         <div class="links">
@@ -93,6 +105,8 @@ import { XO_LINKS } from '@/shared/constants.ts'
 import type { IconName } from '@core/icons'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsInlineParts from '@core/components/inline-parts/VtsInlineParts.vue'
+import UiAlert from '@core/components/ui/alert/UiAlert.vue'
+import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
@@ -102,10 +116,11 @@ import { formatDateTime } from '@core/utils/time.util.ts'
 import { computed } from 'vue'
 import { I18nT, useI18n } from 'vue-i18n'
 
-const { checking, hasUpdates, packages, registered, upgrade, lastCheckedAt } = defineProps<{
+const { checking, checkFailed, hasUpdates, packages, registered, upgrade, lastCheckedAt } = defineProps<{
   channel: string
   changelogUrl: string
   checking: boolean
+  checkFailed: boolean
   lastCheckedAt?: number
   hasUpdates: boolean
   packages: AppliancePackage[]
@@ -114,6 +129,10 @@ const { checking, hasUpdates, packages, registered, upgrade, lastCheckedAt } = d
   nextVersion?: string
   upgrade?: ApplianceUpgrade
   upgradeSnapshots?: FrontXoVmSnapshot[]
+}>()
+
+const emit = defineEmits<{
+  checkAgain: []
 }>()
 
 const { t } = useI18n()
@@ -129,6 +148,10 @@ const statusTag = computed<{ label: string; accent: TagAccent; icon?: IconName }
 
   if (!registered) {
     return { label: t('appliance:updates-blocked'), accent: 'warning', icon: 'fa:lock' }
+  }
+
+  if (checkFailed) {
+    return undefined
   }
 
   if (!hasUpdates) {
@@ -154,7 +177,13 @@ const unknownNextVersionDetail = computed(() => {
   return undefined
 })
 
-const isUpToDateLayoutShown = computed(() => checking || (registered && !hasUpdates))
+const isUpToDateLayoutShown = computed(() => {
+  if (checking) {
+    return true
+  }
+
+  return registered && !checkFailed && !hasUpdates
+})
 
 const isInstallSectionShown = computed(() => {
   if (upgrade !== undefined) {
@@ -207,6 +236,13 @@ const installWarning = computed(() => {
       display: flex;
       gap: 2.4rem;
     }
+  }
+
+  .check-failed {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.8rem;
   }
 
   .install {
