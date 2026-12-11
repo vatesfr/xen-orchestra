@@ -39,6 +39,10 @@ export default {
       {
         redirects: [
           {
+            to: '/getting-started/airgap',
+            from: '/airgap',
+          },
+          {
             to: '/manage-your-infrastructure/manage_infrastructure#vms',
             from: '/administration',
           },
