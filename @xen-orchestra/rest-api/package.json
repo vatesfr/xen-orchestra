@@ -39,7 +39,7 @@
     "@vates/obfuscate": "^0.3.0",
     "@vates/otp": "^1.1.0",
     "@vates/task": "^0.8.0",
-    "@vates/types": "^3.2.0",
+    "@vates/types": "^3.3.0",
     "@xen-orchestra/acl": "^1.9.0",
     "@xen-orchestra/backups": "^1.0.1",
     "@xen-orchestra/cron": "^1.0.7",
