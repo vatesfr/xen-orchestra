@@ -18,11 +18,13 @@ import { createSr } from '@/test/create-sr.ts'
 import { createVbd } from '@/test/create-vbd.ts'
 import { createVdi } from '@/test/create-vdi.ts'
 import { createVm } from '@/test/create-vm.ts'
-import { getButton } from '@/test/get-button.ts'
+import { findDrawerButtonLabels } from '@/test/drawer.ts'
+import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { vmDeviceCollectionsMock, mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
+import { getButton } from '@core-test/get-button.ts'
 import { chooseSelectOption } from '@core-test/select.ts'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 
@@ -90,22 +92,8 @@ async function mountDrawer(vm: FrontXoVm = createVm({ $pool: POOL_ID, $container
   return wrapper
 }
 
-function findButtonLabels(wrapper: VueWrapper) {
-  return wrapper.findAll('.buttons button').map(button => button.text())
-}
-
 function isOnMappingStep(wrapper: VueWrapper) {
   return wrapper.findComponent(VmMigrateVdisTable).exists()
-}
-
-function getField(wrapper: VueWrapper, label: string) {
-  const field = wrapper.findAll('.vts-input-wrapper').find(field => field.get('.ui-label').text().includes(label))
-
-  if (field === undefined) {
-    throw new Error(`No field labelled "${label}"`)
-  }
-
-  return field
 }
 
 async function submit(wrapper: VueWrapper) {
@@ -120,7 +108,7 @@ async function clickButton(wrapper: VueWrapper, label: string) {
 
 async function mountDrawerAtMappingStep(vm?: FrontXoVm) {
   const wrapper = await mountDrawer(vm)
-  await chooseSelectOption(wrapper, 'Target host', { container: getField(wrapper, t('destination-host')) })
+  await chooseSelectOption(wrapper, 'Target host', { container: getInputWrapper(wrapper, t('destination-host')) })
   await submit(wrapper)
 
   return wrapper
@@ -131,7 +119,7 @@ describe('general step', () => {
     const wrapper = await mountDrawer()
 
     expect(isOnMappingStep(wrapper)).toBe(false)
-    expect(findButtonLabels(wrapper)).toEqual([t('cancel'), t('action:continue')])
+    expect(findDrawerButtonLabels(wrapper)).toEqual([t('cancel'), t('action:continue')])
   })
 
   it('cancels from the cancel button', async () => {
@@ -157,7 +145,7 @@ describe('mapping step', () => {
     const wrapper = await mountDrawerAtMappingStep()
 
     expect(isOnMappingStep(wrapper)).toBe(true)
-    expect(findButtonLabels(wrapper)).toEqual([t('action:back'), t('action:migrate')])
+    expect(findDrawerButtonLabels(wrapper)).toEqual([t('action:back'), t('action:migrate')])
   })
 
   it('goes back to the general step, without cancelling', async () => {

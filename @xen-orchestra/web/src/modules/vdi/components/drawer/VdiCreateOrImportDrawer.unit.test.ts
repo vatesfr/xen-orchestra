@@ -1,0 +1,287 @@
+import VdiCreateOrImportDrawer from '@/modules/vdi/components/drawer/VdiCreateOrImportDrawer.vue'
+import NewVdiAllocatedSpaceInput from '@/modules/vdi/components/form/new/NewVdiAllocatedSpaceInput.vue'
+import NewVdiOptions from '@/modules/vdi/components/form/new/NewVdiOptions.vue'
+import { IMPORT_VDI_ACCEPTED_FILE_TYPE } from '@/modules/vdi/form/import/use-import-vdi-file-form.ts'
+import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
+import { getInputWrapper } from '@/test/find-input-labels.ts'
+import { findShownComponents } from '@/test/find-shown-components.ts'
+import { findTitles } from '@/test/find-titles.ts'
+import { t } from '@/test/i18n.ts'
+import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
+import { mountWithProps } from '@/test/mount-with-props.ts'
+import {
+  EMPTY_VDI_RESULT,
+  IMPORT_VDI_RESULT,
+  EMPTY_VDI_PAYLOAD,
+  VDI_FORM_FILE,
+  VDI_FORM_PV_VM,
+  VDI_FORM_REPLACED_FILE,
+  VDI_FORM_SR,
+  VDI_FORM_VM,
+  VDI_SHARED_PAYLOAD,
+} from '@/test/vdi-form-fixtures.ts'
+import VtsFileInput from '@core/components/file-input/VtsFileInput.vue'
+import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
+import UiInfo from '@core/components/ui/info/UiInfo.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
+import { getCheckbox, getUiCheckbox } from '@core-test/checkbox.ts'
+import { checkRadioButton, getRadioButton } from '@core-test/radio-button.ts'
+import { findSelectOptionLabels, openSelect, pickSelectOption } from '@core-test/select.ts'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import { nextTick } from 'vue'
+
+mockXoCollections('pool', 'host', 'sr', 'pbd')
+mockXoVmDeviceCollections('vbd', 'vdi')
+
+beforeEach(() => {
+  xoCollectionsMock.reset()
+  vmDeviceCollectionsMock.reset()
+  xoCollectionsMock.srs.value = [VDI_FORM_SR]
+})
+
+async function mountDrawer({
+  vm = VDI_FORM_VM,
+  isImportRunning = false,
+}: { vm?: typeof VDI_FORM_VM; isImportRunning?: boolean } = {}) {
+  const wrapper = mountWithProps(VdiCreateOrImportDrawer, { vm, isImportRunning })
+  await flushPromises()
+
+  return wrapper
+}
+
+// The SR and the name
+async function fillShared(wrapper: VueWrapper) {
+  await openSelect(getInputWrapper(wrapper, t('storage-repository')))
+  // The only SR of the pool of the VM
+  await pickSelectOption(wrapper, findSelectOptionLabels(wrapper)[0])
+  await getInputWrapper(wrapper, t('vdi-name')).get('input').setValue(VDI_SHARED_PAYLOAD.name_label)
+}
+
+// The fields of an empty VDI of 10 GiB
+async function fillEmptyVdi(wrapper: VueWrapper) {
+  await fillShared(wrapper)
+  await getInputWrapper(wrapper, t('allocated-space')).get('input').setValue('10')
+}
+
+function getMessage(wrapper: VueWrapper, label: string) {
+  return getInputWrapper(wrapper, label).props('message')
+}
+
+async function checkOptions(wrapper: VueWrapper) {
+  await getCheckbox(wrapper, t('read-only')).setValue(true)
+  await getCheckbox(wrapper, t('bootable')).setValue(true)
+}
+
+async function chooseSources(wrapper: VueWrapper, labels: string[]) {
+  for (const label of labels) {
+    await checkRadioButton(wrapper, label)
+  }
+}
+
+function getFileInput(wrapper: VueWrapper) {
+  return wrapper.getComponent(VtsFileInput)
+}
+
+function findInfoTexts(wrapper: VueWrapper) {
+  return wrapper.findAllComponents(UiInfo).map(info => info.text())
+}
+
+async function pickFile(wrapper: VueWrapper, file: File) {
+  getFileInput(wrapper).vm.$emit('select', file)
+  await nextTick()
+}
+
+const SOURCE_FIELDS = [VtsFileInput, NewVdiAllocatedSpaceInput, NewVdiOptions]
+
+it('is titled to create or import a VDI', async () => {
+  expect((await mountDrawer()).text()).toContain(t('action:create-or-import-new-vdi'))
+})
+
+it('tells which fields are required', async () => {
+  expect((await mountDrawer()).findComponent(VtsRequiredHint).exists()).toBe(true)
+})
+
+describe('source', () => {
+  it('offers the File source, the URL one coming later', async () => {
+    const wrapper = await mountDrawer()
+
+    expect(getRadioButton(wrapper, t('file')).props('disabled')).toBe(false)
+    expect(getRadioButton(wrapper, t('url')).props('disabled')).toBe(true)
+    expect(findInfoTexts(wrapper)).not.toContain(t('import-already-in-progress'))
+  })
+
+  it('disables the File source and tells why while an import runs', async () => {
+    const wrapper = await mountDrawer({ isImportRunning: true })
+
+    expect(getRadioButton(wrapper, t('file')).props('disabled')).toBe(true)
+    expect(findInfoTexts(wrapper)).toContain(t('import-already-in-progress'))
+  })
+
+  it('shows the allocated space and the options of an empty VDI by default', async () => {
+    const wrapper = await mountDrawer()
+
+    expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([NewVdiAllocatedSpaceInput, NewVdiOptions])
+    expect(findTitles(wrapper)).toContain(t('options'))
+  })
+
+  it('shows the file and no options for the File source', async () => {
+    const wrapper = await mountDrawer()
+
+    await chooseSources(wrapper, [t('file')])
+
+    expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([VtsFileInput])
+    expect(findTitles(wrapper)).not.toContain(t('options'))
+  })
+})
+
+describe('Empty source', () => {
+  it.each([
+    [true, 'an HVM VM', VDI_FORM_VM],
+    [false, 'a PV VM', VDI_FORM_PV_VM],
+  ])('disables Bootable: %s for %s', async (disabled, _, vm) => {
+    expect(getUiCheckbox(await mountDrawer({ vm }), t('bootable')).props('disabled')).toBe(disabled)
+  })
+
+  it('keeps the checked options after an import source was chosen', async () => {
+    const wrapper = await mountDrawer({ vm: VDI_FORM_PV_VM })
+    await checkOptions(wrapper)
+
+    await chooseSources(wrapper, [t('file'), t('empty')])
+
+    expect(getUiCheckbox(wrapper, t('read-only')).props('modelValue')).toBe(true)
+    expect(getUiCheckbox(wrapper, t('bootable')).props('modelValue')).toBe(true)
+  })
+})
+
+describe('File source', () => {
+  it('tells under the file, only for the File source, that the import may take a while', async () => {
+    const wrapper = await mountDrawer()
+
+    expect(findInfoTexts(wrapper)).not.toContain(t('import-may-take-a-while'))
+
+    await chooseSources(wrapper, [t('file')])
+
+    expect(getInputWrapper(wrapper, t('file')).text()).toContain(t('import-may-take-a-while'))
+  })
+
+  it('asks for a RAW file', async () => {
+    const wrapper = await mountDrawer()
+
+    await chooseSources(wrapper, [t('file')])
+
+    expect(getFileInput(wrapper).props()).toMatchObject({
+      accept: IMPORT_VDI_ACCEPTED_FILE_TYPE,
+      required: true,
+    })
+  })
+
+  it('shows the picked file, replaced by the next one', async () => {
+    const wrapper = await mountDrawer()
+    await chooseSources(wrapper, [t('file')])
+    await pickFile(wrapper, VDI_FORM_REPLACED_FILE)
+
+    await pickFile(wrapper, VDI_FORM_FILE)
+
+    expect(getFileInput(wrapper).props('file')).toBe(VDI_FORM_FILE)
+  })
+
+  it('removes the picked file on delete', async () => {
+    const wrapper = await mountDrawer()
+    await chooseSources(wrapper, [t('file')])
+    await pickFile(wrapper, VDI_FORM_FILE)
+
+    getFileInput(wrapper).vm.$emit('remove')
+    await nextTick()
+
+    expect(getFileInput(wrapper).props('file')).toBeUndefined()
+  })
+
+  it('tells under the uploader that a file of another type is rejected', async () => {
+    const wrapper = await mountDrawer()
+    await chooseSources(wrapper, [t('file')])
+
+    getFileInput(wrapper).vm.$emit('reject')
+    await nextTick()
+
+    expect(getFileInput(wrapper).props('error')).toEqual(
+      toDangerMessage(t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPE }))
+    )
+  })
+})
+
+describe('confirm', () => {
+  it.each([
+    { sources: [], label: t('action:create') },
+    { sources: [t('file')], label: t('action:import') },
+    { sources: [t('file'), t('empty')], label: t('action:create') },
+  ])('is labeled $label after choosing the sources $sources', async ({ sources, label }) => {
+    const wrapper = await mountDrawer()
+
+    await chooseSources(wrapper, sources)
+
+    expect(findDrawerButtonLabels(wrapper)).toEqual([t('cancel'), label])
+  })
+
+  it('does not confirm an incomplete VDI, and tells what is missing', async () => {
+    const wrapper = await mountDrawer()
+
+    await submitDrawer(wrapper)
+
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+    expect(getMessage(wrapper, t('storage-repository'))).toEqual([toDangerMessage(t('sr-required'))])
+    expect(getMessage(wrapper, t('vdi-name'))).toEqual(toDangerMessage(t('name-required')))
+    expect(getMessage(wrapper, t('allocated-space'))).toEqual(toDangerMessage(t('allocated-space-required')))
+  })
+
+  it('does not confirm an import without file, and tells it', async () => {
+    const wrapper = await mountDrawer()
+    await chooseSources(wrapper, [t('file')])
+    await fillShared(wrapper)
+
+    await submitDrawer(wrapper)
+
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+    expect(getFileInput(wrapper).props('error')).toEqual(toDangerMessage(t('file-required')))
+  })
+
+  it('confirms with the VDI to create on the VM', async () => {
+    const wrapper = await mountDrawer()
+    await fillEmptyVdi(wrapper)
+
+    await submitDrawer(wrapper)
+
+    expect(wrapper.emitted('confirm')).toEqual([[EMPTY_VDI_RESULT]])
+  })
+
+  it('confirms with the checked options of the VDI to create', async () => {
+    const wrapper = await mountDrawer({ vm: VDI_FORM_PV_VM })
+    await fillEmptyVdi(wrapper)
+    await checkOptions(wrapper)
+
+    await submitDrawer(wrapper)
+
+    expect(wrapper.emitted('confirm')).toEqual([
+      [{ ...EMPTY_VDI_RESULT, payload: { ...EMPTY_VDI_PAYLOAD, read_only: true, bootable: true } }],
+    ])
+  })
+
+  it('confirms with the file to import on the VM', async () => {
+    const wrapper = await mountDrawer()
+    await chooseSources(wrapper, [t('file')])
+    await fillShared(wrapper)
+    await pickFile(wrapper, VDI_FORM_FILE)
+
+    await submitDrawer(wrapper)
+
+    expect(wrapper.emitted('confirm')).toEqual([[IMPORT_VDI_RESULT]])
+  })
+})
+
+it('cancels from the cancel button', async () => {
+  const wrapper = await mountDrawer()
+
+  await cancelDrawer(wrapper)
+
+  expect(wrapper.emitted('cancel')).toHaveLength(1)
+})

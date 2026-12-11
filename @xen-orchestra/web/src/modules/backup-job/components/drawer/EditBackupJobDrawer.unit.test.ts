@@ -8,10 +8,10 @@ import type { FrontXoSchedule } from '@/modules/schedule/remote-resources/use-xo
 import { createMetadataBackupJob } from '@/test/create-backup-job.ts'
 import { createSchedule } from '@/test/create-schedule.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
-import { getButton } from '@/test/get-button.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { backupJobFormCollectionsMock, mockBackupJobFormCollections } from '@/test/mock-backup-job-form-collections.ts'
+import { getButton } from '@core-test/get-button.ts'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 
 mockBackupJobFormCollections()

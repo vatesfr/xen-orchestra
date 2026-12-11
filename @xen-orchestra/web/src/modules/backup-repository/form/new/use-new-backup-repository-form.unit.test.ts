@@ -5,9 +5,9 @@ import {
 } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import { createProxy } from '@/test/create-proxy.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { flushPromises } from '@vue/test-utils'
 import { type BackupRepositoryType, format as formatBackupRepositoryUrl } from 'xo-remote-parser'
 
@@ -112,7 +112,7 @@ describe('general', () => {
 
       expect(await form.general.validate()).toBe(false)
       expect(form.general.bindings.encryptionKey.error).toEqual(
-        dangerMessage(form.t('encryption-key-invalid', { n: 32 }))
+        toDangerMessage(form.t('encryption-key-invalid', { n: 32 }))
       )
     }
   )

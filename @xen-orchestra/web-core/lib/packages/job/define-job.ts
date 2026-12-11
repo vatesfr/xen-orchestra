@@ -40,6 +40,10 @@ export type AttachedJobRunOptions = {
   detached?: false
 }
 
+export type DefineJobOptions = {
+  warnBeforeUnload?: boolean
+}
+
 export type Job<TRunResult> = {
   run: {
     (options: DetachedJobRunOptions<TRunResult>): void
@@ -54,7 +58,8 @@ export type Job<TRunResult> = {
 export function defineJob<const TJobArgs extends JobArg[], TRunResult>(
   name: string,
   jobArgs: TJobArgs,
-  setup: JobSetup<TJobArgs, TRunResult>
+  setup: JobSetup<TJobArgs, TRunResult>,
+  { warnBeforeUnload = false }: DefineJobOptions = {}
 ) {
   const jobId = Symbol('jobId')
 
@@ -122,7 +127,7 @@ export function defineJob<const TJobArgs extends JobArg[], TRunResult>(
     async function execute() {
       validate()
 
-      const runId = jobStore.start(jobId, identities.value)
+      const runId = jobStore.start(jobId, identities.value, warnBeforeUnload)
 
       try {
         return await config.run(...(args.value as JobRunArgs<TJobArgs>))

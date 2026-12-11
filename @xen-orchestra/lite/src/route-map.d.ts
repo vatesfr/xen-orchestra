@@ -380,6 +380,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/file-input/vts-file-input': RouteRecordInfo<
+      '/story/web-core/file-input/vts-file-input',
+      '/story/web-core/file-input/vts-file-input',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/file-uploader-container/vts-file-uploader-container': RouteRecordInfo<
       '/story/web-core/file-uploader-container/vts-file-uploader-container',
       '/story/web-core/file-uploader-container/vts-file-uploader-container',
@@ -1667,6 +1674,12 @@ declare module 'vue-router/auto-routes' {
     'src/stories/web-core/dropdown-title/vts-dropdown-title.story.vue': {
       routes:
         | '/story/web-core/dropdown-title/vts-dropdown-title'
+      views:
+        | never
+    }
+    'src/stories/web-core/file-input/vts-file-input.story.vue': {
+      routes:
+        | '/story/web-core/file-input/vts-file-input'
       views:
         | never
     }

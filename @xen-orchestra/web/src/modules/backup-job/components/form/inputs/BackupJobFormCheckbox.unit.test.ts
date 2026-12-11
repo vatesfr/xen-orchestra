@@ -1,6 +1,6 @@
 import BackupJobFormCheckbox from '@/modules/backup-job/components/form/inputs/BackupJobFormCheckbox.vue'
-import { getCheckbox } from '@/test/get-checkbox.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
+import { getCheckbox } from '@core-test/checkbox.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
 type CheckboxProps = InstanceType<typeof BackupJobFormCheckbox>['$props']
