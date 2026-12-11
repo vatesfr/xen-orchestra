@@ -331,7 +331,24 @@ const methods = {
               //
               // XAPI counts its migrating VMs on both hosts: until it ends, the
               // check may report a lack of memory instead of running operations
-              await this._waitObjectState(hostId, host => !Object.values(host.current_operations).includes('evacuate'))
+              //
+              // xo-server replaces a lost connection with a new Xapi: this one
+              // gets no more events, so stop waiting when it disconnects
+              let waiting = true
+              try {
+                await Promise.race([
+                  this._waitObjectState(hostId, host => !Object.values(host.current_operations).includes('evacuate')),
+                  this.disconnected.then(() => {
+                    if (waiting) {
+                      throw new Error(
+                        `the connection to the pool was lost while waiting for the evacuation of host ${hostId} to end`
+                      )
+                    }
+                  }),
+                ])
+              } finally {
+                waiting = false
+              }
 
               try {
                 await pRetry(() => host.$call('assert_can_evacuate'), {

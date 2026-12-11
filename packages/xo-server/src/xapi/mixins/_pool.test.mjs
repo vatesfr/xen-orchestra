@@ -116,6 +116,9 @@ class FakeXapi {
 
   async barrier() {}
 
+  // xen-api resolves it when the connection is lost
+  disconnected = new Promise(() => {})
+
   async _waitObjectState() {}
 
   async call(method) {
@@ -822,6 +825,32 @@ describe('rollingPoolReboot', function () {
 
       assert.equal(error, undefined)
       assert.deepEqual(events, ['evacuation over', 'assert_can_evacuate'])
+    })
+
+    it('fails instead of waiting forever for that evacuation when the connection to the pool is lost', async function () {
+      const xapi = new FakeXapi([[10], [10]])
+      const [, hostB] = xapi.hosts
+      hostB.current_operations = { 'OpaqueRef:task-1': 'evacuate' }
+      // xo-server replaces a lost connection with a new Xapi: this one gets no more events
+      xapi._waitObjectState = async id => {
+        if (id === hostB.uuid) {
+          return new Promise(() => {})
+        }
+      }
+      xapi.disconnected = Promise.resolve()
+      const checks = []
+      const $call = hostB.$call
+      hostB.$call = async method => {
+        if (method === 'assert_can_evacuate') {
+          checks.push(method)
+        }
+        return $call(method)
+      }
+
+      const { error } = await rollingPoolReboot(xapi, { resume: resumeOnHostB() })
+
+      assert.match(error?.message ?? '', /connection to the pool was lost/)
+      assert.deepEqual(checks, [])
     })
 
     it('waits for the operations an interrupted attempt left running on the VMs of the host to evacuate', async function (t) {
