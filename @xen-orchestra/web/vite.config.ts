@@ -23,6 +23,16 @@ export default defineConfig(({ mode }) => {
   return {
     base: './',
     plugins: [
+      // Node cuts a request after 5 minutes by default, which breaks long uploads (e.g. VDI imports) through the
+      // dev proxy with a 408. xo-server has no limit (`requestTimeout = 0`), so the dev server does the same.
+      {
+        name: 'no-request-timeout',
+        configureServer(server) {
+          if (server.httpServer !== null && 'requestTimeout' in server.httpServer) {
+            server.httpServer.requestTimeout = 0
+          }
+        },
+      },
       vueRouter({
         dts: isDevMode ? './src/route-map.d.ts' : false,
         exclude: excludedPages,

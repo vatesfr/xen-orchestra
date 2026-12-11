@@ -105,6 +105,13 @@ There is no layout engine, and Vitest's `css` option is off, so component styles
 
 `happy-dom` also **lacks some browser APIs entirely**. `EventSource` is one: mounting a component that opens an SSE subscription throws `ReferenceError: EventSource is not defined`. It surfaces as an _unhandled rejection_, so Vitest **exits non-zero while reporting every test as passed** — do not read a green test list as success. Mock the subscribing module ([Mocking dependencies](./mocking.md)) so the subscription is never opened.
 
+A file drop needs two workarounds:
+
+- `DragEvent` ignores the `dataTransfer` it is given, so `trigger('drop', { dataTransfer })` drops no file. Build an `Event` and set `dataTransfer` on it with `Object.defineProperty`.
+- A drop zone set on a template ref (`useDropZone`) only listens after the mount flush. `await nextTick()` after mounting, before you dispatch the event.
+
+`dragFiles` in `lib/components/ui/file-uploader/UiFileUploader.unit.test.ts` does both.
+
 Never claim a component is untestable because there is no browser: its behaviour is testable here, only its appearance is not.
 
 ### Styling and visual non-regression (planned)

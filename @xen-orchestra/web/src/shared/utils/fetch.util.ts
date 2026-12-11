@@ -77,3 +77,28 @@ export async function fetchGet<T>(endpoint: string): Promise<T> {
     method: 'GET',
   })
 }
+
+// An undefined value leaves its parameter out
+export function withQuery(endpoint: string, query: Record<string, string | undefined> = {}): string {
+  const params = new URLSearchParams()
+
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined) {
+      params.set(key, value)
+    }
+  }
+
+  return params.size > 0 ? `${endpoint}?${params}` : endpoint
+}
+
+export async function fetchUpload<T>(
+  endpoint: string,
+  file: File,
+  query?: Record<string, string | undefined>
+): Promise<T> {
+  return fetchRequest<T>(withQuery(endpoint, query), {
+    method: 'POST',
+    body: file,
+    headers: { 'Content-Type': 'application/octet-stream' },
+  })
+}

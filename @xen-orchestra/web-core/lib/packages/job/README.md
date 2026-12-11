@@ -151,3 +151,14 @@ selectedItems.value = [{ id: 'C' }]
 
 // isRunning = false
 ```
+
+### Warning before the page unloads
+
+Some jobs lose their work when the page unloads: an upload sent from the browser stops on a reload or a
+tab close. Pass `{ warnBeforeUnload: true }` as the 4th argument of `defineJob`: while a run of that
+job lasts, reloading or closing the page shows the browser's own leave-page dialog. The option is
+`false` by default.
+
+```typescript
+const useSendFileJob = defineJob('sendFile', [fileArg], () => ({ validate, run }), { warnBeforeUnload: true })
+```
