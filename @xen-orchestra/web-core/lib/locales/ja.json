@@ -773,7 +773,6 @@
   "network-block-device": "ネットワークブロックデバイス",
   "network-config": "ネットワーク設定",
   "network-create:warning:mtu-out-of-range": "MTU は {min} から {max} の間である必要があります",
-  "network-create:warning:vlan-out-of-range": "VLAN は 0 から {max} の間である必要があります",
   "network-default": "デフォルトのネットワーク",
   "network-download": "ダウンロード",
   "network-information": "ネットワーク情報",

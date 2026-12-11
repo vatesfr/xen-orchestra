@@ -746,7 +746,6 @@
   "network-block-device": "Sieťové blokové zariadenie",
   "network-config": "Konfigurácia siete",
   "network-create:warning:mtu-out-of-range": "MTU by malo byť z rozmedzia {min} až {max}",
-  "network-create:warning:vlan-out-of-range": "VLAN by malo byť z rozmedzia 0 (nula) až {max}",
   "network-default": "Sieťový východiskový",
   "network-download": "Sťahovanie",
   "network-information": "Informácie o sieti",

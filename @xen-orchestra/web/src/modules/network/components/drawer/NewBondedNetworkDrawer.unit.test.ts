@@ -91,16 +91,6 @@ describe('confirm button', () => {
     expect(getDrawerConfirmButton(wrapper).props('accent')).toBe('warning')
   })
 
-  it('still creates anyway while a required field is empty', async () => {
-    const wrapper = await mountDrawer()
-
-    await setInputValue(wrapper, t('mtu'), '100')
-    await submitDrawer(wrapper)
-
-    expect(getDrawerConfirmButton(wrapper).text()).toBe(t('action:create-anyway'))
-    expect(getDrawerConfirmButton(wrapper).props('accent')).toBe('warning')
-  })
-
   it('still confirms when a warning is displayed', async () => {
     const wrapper = await mountDrawer()
     await fillDrawer(wrapper)

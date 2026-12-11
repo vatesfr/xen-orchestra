@@ -773,7 +773,6 @@
   "network-block-device": "جهاز كتل الشبكة",
   "network-config": "تكوين الشبكة",
   "network-create:warning:mtu-out-of-range": "يجب أن يكون MTU بين {min} و{max}",
-  "network-create:warning:vlan-out-of-range": "يجب أن يكون VLAN بين 0 و{max}",
   "network-default": "الشبكة الافتراضية",
   "network-download": "التنزيل",
   "network-information": "معلومات الشبكة",

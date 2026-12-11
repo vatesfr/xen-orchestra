@@ -773,7 +773,6 @@
   "network-block-device": "Мережевий блоковий пристрій",
   "network-config": "Конфігурація мережі",
   "network-create:warning:mtu-out-of-range": "MTU має бути від {min} до {max}",
-  "network-create:warning:vlan-out-of-range": "VLAN має бути від 0 до {max}",
   "network-default": "Мережа за замовчуванням",
   "network-download": "Завантаження",
   "network-information": "Інформація про мережу",

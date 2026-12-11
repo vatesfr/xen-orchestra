@@ -720,7 +720,6 @@
   "network-block-device": "Ağ blok aygıtı",
   "network-config": "Ağ yapılandırması",
   "network-create:warning:mtu-out-of-range": "MTU {min} ile {max} arasında olmalıdır",
-  "network-create:warning:vlan-out-of-range": "VLAN 0 ile {max} arasında olmalıdır",
   "network-default": "Varsayılan ağ",
   "network-download": "İndirme",
   "network-information": "Ağ bilgileri",

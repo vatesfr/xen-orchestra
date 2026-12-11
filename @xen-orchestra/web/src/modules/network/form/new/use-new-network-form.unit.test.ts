@@ -1,6 +1,6 @@
 import { useNewNetworkForm, VLAN_RANGE } from '@/modules/network/form/new/use-new-network-form.ts'
 import { createPool } from '@/test/create-pool.ts'
-import { dangerMessage, warningMessage } from '@/test/form-messages.ts'
+import { dangerMessage } from '@/test/form-messages.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { flushPromises } from '@vue/test-utils'
@@ -50,22 +50,22 @@ describe('vlanInputBindings', () => {
     expect(result.vlanInputBindings.error).toBeUndefined()
   })
 
-  it('warns when the VLAN is out of range', async () => {
+  it.each([VLAN_RANGE.min - 1, VLAN_RANGE.max + 1])('reports VLAN %i as out of range on blur', async vlan => {
     const result = mountNewNetworkForm()
 
-    await blurVlan(result, VLAN_RANGE.max + 1)
+    await blurVlan(result, vlan)
 
-    expect(result.vlanInputBindings.warning).toEqual(
-      warningMessage(result.t('network-create:warning:vlan-out-of-range', VLAN_RANGE))
+    expect(result.vlanInputBindings.error).toEqual(
+      dangerMessage(result.t('network-create:error:vlan-out-of-range', VLAN_RANGE))
     )
   })
 
-  it('does not warn for a VLAN within range', async () => {
+  it.each([VLAN_RANGE.min, VLAN_RANGE.max])('accepts VLAN %i on blur', async vlan => {
     const result = mountNewNetworkForm()
 
-    await blurVlan(result, VLAN_RANGE.max)
+    await blurVlan(result, vlan)
 
-    expect(result.vlanInputBindings.warning).toBeUndefined()
+    expect(result.vlanInputBindings.error).toBeUndefined()
   })
 
   it('reports a non-integer VLAN on blur', async () => {
@@ -74,14 +74,6 @@ describe('vlanInputBindings', () => {
     await blurVlan(result, 10.5)
 
     expect(result.vlanInputBindings.error).toEqual(dangerMessage(result.t('form:error:integer')))
-  })
-
-  it('does not report an integer VLAN on blur', async () => {
-    const result = mountNewNetworkForm()
-
-    await blurVlan(result, 10)
-
-    expect(result.vlanInputBindings.error).toBeUndefined()
   })
 })
 

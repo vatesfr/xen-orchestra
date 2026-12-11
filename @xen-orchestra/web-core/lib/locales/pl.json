@@ -773,7 +773,6 @@
   "network-block-device": "Network block device",
   "network-config": "Konfiguracja sieci",
   "network-create:warning:mtu-out-of-range": "MTU powinno być między {min} a {max}",
-  "network-create:warning:vlan-out-of-range": "VLAN powinien być między 0 a {max}",
   "network-default": "Domyślna sieć",
   "network-download": "Pobieranie",
   "network-information": "Informacje o sieci",

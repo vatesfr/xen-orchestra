@@ -2,7 +2,7 @@ import type { XenApiPif } from '@/libs/xen-api/xen-api.types.ts'
 import { type BaseNetworkFormData, useNetworkFormBase } from '@/modules/network/form/use-network-form-base.ts'
 import { useNetworkPifSelect } from '@/modules/network/form/use-network-pif-select.ts'
 import type { NewNetworkPayload } from '@/modules/network/jobs/network-create.job.ts'
-import { type FormValidationConfig, integer, outOfRange, required, withMessage } from '@core/packages/form-validation'
+import { between, type FormValidationConfig, integer, required, withMessage } from '@core/packages/form-validation'
 import { reactive, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -32,14 +32,10 @@ export function useNewNetworkForm() {
         vlan: { required: withMessage(required, () => t('vlan-required')) },
       }),
       onBlur: () => ({
-        vlan: { integer },
-      }),
-    },
-    warnings: {
-      onBlur: () => ({
         vlan: {
-          outOfRange: withMessage(outOfRange(VLAN_RANGE.min, VLAN_RANGE.max), () =>
-            t('network-create:warning:vlan-out-of-range', VLAN_RANGE)
+          integer,
+          between: withMessage(between(VLAN_RANGE.min, VLAN_RANGE.max), () =>
+            t('network-create:error:vlan-out-of-range', VLAN_RANGE)
           ),
         },
       }),

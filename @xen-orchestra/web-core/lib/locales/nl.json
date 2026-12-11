@@ -892,7 +892,6 @@
   "network-block-device": "NBD-protocol (Network Block Device)",
   "network-config": "Netwerkconfiguratie",
   "network-create:warning:mtu-out-of-range": "MTU moet tussen {min} en {max} liggen",
-  "network-create:warning:vlan-out-of-range": "VLAN moet tussen 0 en {max} liggen",
   "network-default": "Netwerkstandaard",
   "network-download": "Download",
   "network-information": "Netwerkinformatie",

@@ -892,7 +892,6 @@
   "network-block-device": "Síťové blokové zařízení",
   "network-config": "Nastavení sítě",
   "network-create:warning:mtu-out-of-range": "MTU by mělo být z rozmezí {min} až {max}",
-  "network-create:warning:vlan-out-of-range": "VLAN by mělo být z rozmezí 0 (nula) až {max}",
   "network-default": "Síťový výchozí",
   "network-download": "Příjem",
   "network-information": "Informace o síti",

@@ -723,7 +723,6 @@
   "network-block-device": "网络块设备",
   "network-config": "网络配置",
   "network-create:warning:mtu-out-of-range": "MTU取值范围 {min} ~ {max}",
-  "network-create:warning:vlan-out-of-range": "VLAN取值0 ~ {max}",
   "network-default": "默认网络",
   "network-download": "下载",
   "network-information": "网络信息",

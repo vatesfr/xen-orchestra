@@ -773,7 +773,6 @@
   "network-block-device": "دستگاه بلوک شبکه",
   "network-config": "تنظیمات شبکه",
   "network-create:warning:mtu-out-of-range": "MTU باید بین {min} و {max} باشد",
-  "network-create:warning:vlan-out-of-range": "VLAN باید بین 0 و {max} باشد",
   "network-default": "پیش‌فرض شبکه",
   "network-download": "دانلود",
   "network-information": "اطلاعات شبکه",

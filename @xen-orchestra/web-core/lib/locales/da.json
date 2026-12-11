@@ -841,7 +841,6 @@
   "network-block-device": "Network block device",
   "network-config": "Netværkskonfiguration",
   "network-create:warning:mtu-out-of-range": "MTU bør være mellem {min} og {max}",
-  "network-create:warning:vlan-out-of-range": "VLAN bør være mellem 0 og {max}",
   "network-default": "Netværksstandard",
   "network-download": "Download",
   "network-information": "Netværksinformation",

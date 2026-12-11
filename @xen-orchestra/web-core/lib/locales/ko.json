@@ -773,7 +773,6 @@
   "network-block-device": "네트워크 블록 장치",
   "network-config": "네트워크 설정",
   "network-create:warning:mtu-out-of-range": "MTU는 {min}에서 {max} 사이여야 합니다",
-  "network-create:warning:vlan-out-of-range": "VLAN은 0에서 {max} 사이여야 합니다",
   "network-default": "네트워크 기본값",
   "network-download": "다운로드",
   "network-information": "네트워크 정보",

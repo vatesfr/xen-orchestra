@@ -522,7 +522,6 @@
   "network-block-device": "Netzblockgerät",
   "network-config": "Netzwerkkonfiguration",
   "network-create:warning:mtu-out-of-range": "MTU sollte sich zwischen {min} und {max} befinden",
-  "network-create:warning:vlan-out-of-range": "VLAN sollte sich zwischen 0 und {max} befinden",
   "network-download": "Download",
   "network-information": "Netzwerkinformationen",
   "network-throughput": "Netzwerkdurchsatz",

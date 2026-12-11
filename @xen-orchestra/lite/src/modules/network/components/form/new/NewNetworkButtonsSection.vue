@@ -3,7 +3,7 @@
     <UiLink :to="cancelTo" size="medium">
       {{ t('cancel') }}
     </UiLink>
-    <UiButton type="submit" size="medium" :accent variant="primary">
+    <UiButton type="submit" size="medium" :accent="accent ?? 'brand'" variant="primary">
       {{ submitLabel }}
     </UiButton>
   </div>
@@ -23,7 +23,7 @@ const { hasWarnings = false } = defineProps<{
 
 const { t } = useI18n()
 
-const { accent, label: submitLabel } = useCreateAnywayButton(() => hasWarnings, 'brand')
+const { accent, label: submitLabel } = useCreateAnywayButton(() => hasWarnings)
 </script>
 
 <style lang="postcss" scoped>

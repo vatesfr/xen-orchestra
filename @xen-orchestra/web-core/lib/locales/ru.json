@@ -773,7 +773,6 @@
   "network-block-device": "Сетевое блочное устройство",
   "network-config": "Настройки сети",
   "network-create:warning:mtu-out-of-range": "MTU должен быть от {min} до {max}",
-  "network-create:warning:vlan-out-of-range": "VLAN должен быть от 0 до {max}",
   "network-default": "Сеть по умолчанию",
   "network-download": "Загрузить",
   "network-information": "Информация о сети",
