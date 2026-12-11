@@ -1,9 +1,5 @@
 import type { XenApiPif } from '@/libs/xen-api/xen-api.types.ts'
-import {
-  type BaseNetworkFormData,
-  useMtuOutOfRangeWarning,
-  useNetworkFormBase,
-} from '@/modules/network/form/use-network-form-base.ts'
+import { type BaseNetworkFormData, useNetworkFormBase } from '@/modules/network/form/use-network-form-base.ts'
 import { useNetworkPifSelect } from '@/modules/network/form/use-network-pif-select.ts'
 import type { NewNetworkPayload } from '@/modules/network/jobs/network-create.job.ts'
 import { type FormValidationConfig, integer, outOfRange, required, withMessage } from '@core/packages/form-validation'
@@ -29,8 +25,6 @@ export function useNewNetworkForm() {
 
   const { t } = useI18n()
 
-  const mtuOutOfRange = useMtuOutOfRangeWarning()
-
   const extraConfig: FormValidationConfig<NewNetworkFormData> = {
     errors: {
       onSubmit: () => ({
@@ -43,7 +37,6 @@ export function useNewNetworkForm() {
     },
     warnings: {
       onBlur: () => ({
-        mtu: { outOfRange: mtuOutOfRange },
         vlan: {
           outOfRange: withMessage(outOfRange(VLAN_RANGE.min, VLAN_RANGE.max), () =>
             t('network-create:warning:vlan-out-of-range', VLAN_RANGE)
@@ -55,7 +48,7 @@ export function useNewNetworkForm() {
 
   const {
     buildBasePayload,
-    hasWarningsOnly,
+    hasWarnings,
     poolInputBindings,
     useField,
     useSelect,
@@ -90,7 +83,7 @@ export function useNewNetworkForm() {
     nbdRadioBindings,
     interfaceSelectBindings: useSelect(interfacesSelectId, 'pifRef', () => ({ label: t('interface') })),
     vlanInputBindings: useField('vlan', () => ({ label: t('vlan'), required: true })),
-    hasWarningsOnly,
+    hasWarnings,
     validateAndBuildPayload,
   }
 }

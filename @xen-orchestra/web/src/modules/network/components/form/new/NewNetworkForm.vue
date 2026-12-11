@@ -39,13 +39,13 @@ const {
   descriptionInputBindings,
   vlanInputBindings,
   nbdRadioBindings,
-  hasWarningsOnly,
+  hasWarnings,
   validateAndBuildPayload,
 } = useNewNetworkForm(() => poolId)
 
 defineExpose({
   validate: validateAndBuildPayload,
-  hasWarningsOnly,
+  hasWarnings,
 })
 </script>
 

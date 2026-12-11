@@ -3,6 +3,7 @@
     v-slot="{ properties, settings }"
     :params="[
       prop('variant').required().enum('primary', 'secondary', 'tertiary').preset('primary').widget(),
+      prop('accent').enum('brand', 'warning', 'danger').widget().help('Defaults to the accent of the overlay'),
       slot().help('Button label'),
       setting('label').preset('Click me').widget(text()),
     ]"

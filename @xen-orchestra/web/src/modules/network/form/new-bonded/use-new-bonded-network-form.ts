@@ -1,8 +1,4 @@
-import {
-  type BaseNetworkFormData,
-  useMtuOutOfRangeWarning,
-  useNetworkFormBase,
-} from '@/modules/network/form/use-network-form-base.ts'
+import { type BaseNetworkFormData, useNetworkFormBase } from '@/modules/network/form/use-network-form-base.ts'
 import { useNetworkPifSelect } from '@/modules/network/form/use-network-pif-select.ts'
 import type { NewBondedNetworkPayload } from '@/modules/network/jobs/xo-bonded-network-create.job.ts'
 import { NETWORK_TYPE } from '@/modules/network/utils/xo-network.util.ts'
@@ -34,12 +30,10 @@ export function useNewBondedNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool['i
 
   const { t } = useI18n()
 
-  const mtuOutOfRange = useMtuOutOfRangeWarning()
-
   const {
     useSelect,
     validate,
-    hasWarningsOnly,
+    hasWarnings,
     selectedPool,
     buildBasePayload,
     poolSelectBindings,
@@ -52,11 +46,6 @@ export function useNewBondedNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool['i
       onSubmit: () => ({
         pifs: { required: withMessage(required, () => t('at-least-one-interface-required')) },
         bondMode: { required: withMessage(required, () => t('bond-mode-required')) },
-      }),
-    },
-    warnings: {
-      onBlur: () => ({
-        mtu: { outOfRange: mtuOutOfRange },
       }),
     },
   })
@@ -99,7 +88,7 @@ export function useNewBondedNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool['i
     nbdRadioBindings,
     interfaceSelectBindings: useSelect(interfacesSelectId, 'pifs', () => ({ label: t('interfaces') })),
     bondModeSelectBindings: useSelect(bondModeSelectId, 'bondMode', () => ({ label: t('bond-mode') })),
-    hasWarningsOnly,
+    hasWarnings,
     validateAndBuildPayload,
   }
 }

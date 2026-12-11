@@ -13,7 +13,7 @@
     </div>
     <VtsNumberInput v-bind="vlanInputBindings" class="vlan" />
     <NewNetworkNbdRadio class="nbd" v-bind="nbdRadioBindings" />
-    <NewNetworkButtonsSection :cancel-to :has-warnings-only />
+    <NewNetworkButtonsSection :cancel-to :has-warnings />
   </VtsForm>
 </template>
 
@@ -45,7 +45,7 @@ const {
   descriptionInputBindings,
   vlanInputBindings,
   nbdRadioBindings,
-  hasWarningsOnly,
+  hasWarnings,
   validateAndBuildPayload,
 } = useNewNetworkForm()
 

@@ -41,7 +41,7 @@ const { t } = useI18n()
 
 const form = useTemplateRef<InstanceType<typeof NewNetworkForm>>('form')
 
-const { accent: confirmAccent, label: confirmLabel } = useCreateAnywayButton(() => form.value?.hasWarningsOnly ?? false)
+const { accent: confirmAccent, label: confirmLabel } = useCreateAnywayButton(() => form.value?.hasWarnings ?? false)
 
 async function handleConfirm() {
   const payload = await form.value?.validate()

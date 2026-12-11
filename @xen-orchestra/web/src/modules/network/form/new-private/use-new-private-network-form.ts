@@ -6,7 +6,7 @@ import { useXoNetworkCollection } from '@/modules/network/remote-resources/use-x
 import { ENCAPSULATION_LABELS } from '@/modules/network/utils/xo-network.util.ts'
 import type { FrontXoPif } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import { type FrontXoPool, useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import { required, withMessage } from '@core/packages/form-validation'
+import { integer, required, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
 import { TUNNEL_PROTOCOL } from '@vates/types'
 import { uniqueId } from 'lodash-es'
@@ -59,6 +59,9 @@ export function useNewPrivateNetworkForm(poolId: MaybeRefOrGetter<FrontXoPool['i
       onSubmit: () => ({
         name: { required: withMessage(required, () => t('name-required')) },
         encapsulation: { required: withMessage(required, () => t('encapsulation-required')) },
+      }),
+      onBlur: () => ({
+        mtu: { integer },
       }),
     },
   })

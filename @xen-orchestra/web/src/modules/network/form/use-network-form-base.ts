@@ -13,7 +13,7 @@ import { useValidatedForm } from '@core/packages/validated-form'
 import { type MaybeRefOrGetter, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const MTU_RANGE = { min: 1280, max: 9000 }
+export const MTU_RANGE = { min: 1280, max: 9000 }
 
 export type NetworkNbdMode = 'none' | 'nbd' | 'insecure-nbd'
 
@@ -37,7 +37,8 @@ export type BaseNetworkPayload = {
 export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string, unknown>>(
   _poolId: MaybeRefOrGetter<FrontXoPool['id'] | undefined>,
   formData: T,
-  extraConfig?: FormValidationConfig<T>
+  extraConfig?: FormValidationConfig<T>,
+  { mtuWarning = true }: { mtuWarning?: boolean } = {}
 ) {
   const { t } = useI18n()
 
@@ -51,9 +52,21 @@ export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string
         mtu: { integer },
       }),
     },
+    // Only for networks backed by physical interfaces, whose MTU they must support
+    ...(mtuWarning && {
+      warnings: {
+        onBlur: () => ({
+          mtu: {
+            outOfRange: withMessage(outOfRange(MTU_RANGE.min, MTU_RANGE.max), () =>
+              t('network-create:warning:mtu-out-of-range', MTU_RANGE)
+            ),
+          },
+        }),
+      },
+    }),
   }
 
-  const { useField, useSelect, validate, hasWarningsOnly } = useValidatedForm(
+  const { useField, useSelect, validate, hasWarnings } = useValidatedForm(
     formData,
     mergeValidationConfigs(baseConfig, extraConfig)
   )
@@ -95,7 +108,7 @@ export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string
     useField,
     useSelect,
     validate,
-    hasWarningsOnly,
+    hasWarnings,
     selectedPool,
     buildBasePayload,
     poolSelectBindings: useSelect(poolSelectId, 'pool', () => ({ label: t('pool') })),
@@ -104,12 +117,4 @@ export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string
     mtuInputBindings: useField('mtu', () => ({ label: t('mtu'), info: t('mtu-management-network-info') })),
     nbdRadioBindings: useField('nbd'),
   }
-}
-
-export function useMtuOutOfRangeWarning() {
-  const { t } = useI18n()
-
-  return withMessage(outOfRange(MTU_RANGE.min, MTU_RANGE.max), () =>
-    t('network-create:warning:mtu-out-of-range', MTU_RANGE)
-  )
 }

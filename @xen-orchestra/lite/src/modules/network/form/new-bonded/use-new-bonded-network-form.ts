@@ -1,9 +1,5 @@
 import type { XenApiPif } from '@/libs/xen-api/xen-api.types.ts'
-import {
-  type BaseNetworkFormData,
-  useMtuOutOfRangeWarning,
-  useNetworkFormBase,
-} from '@/modules/network/form/use-network-form-base.ts'
+import { type BaseNetworkFormData, useNetworkFormBase } from '@/modules/network/form/use-network-form-base.ts'
 import { useNetworkPifSelect } from '@/modules/network/form/use-network-pif-select.ts'
 import type { NewBondedNetworkPayload } from '@/modules/network/jobs/bonded-network-create.job.ts'
 import { useFormSelect } from '@core/packages/form-select'
@@ -31,8 +27,6 @@ export function useNewBondedNetworkForm() {
 
   const { t } = useI18n()
 
-  const mtuOutOfRange = useMtuOutOfRangeWarning()
-
   const extraConfig: FormValidationConfig<NewBondedNetworkFormData> = {
     errors: {
       onSubmit: () => ({
@@ -40,16 +34,11 @@ export function useNewBondedNetworkForm() {
         bondMode: { required: withMessage(required, () => t('bond-mode-required')) },
       }),
     },
-    warnings: {
-      onBlur: () => ({
-        mtu: { outOfRange: mtuOutOfRange },
-      }),
-    },
   }
 
   const {
     buildBasePayload,
-    hasWarningsOnly,
+    hasWarnings,
     poolInputBindings,
     useSelect,
     validate,
@@ -93,7 +82,7 @@ export function useNewBondedNetworkForm() {
     nbdRadioBindings,
     interfaceSelectBindings: useSelect(interfacesSelectId, 'pifRefs', () => ({ label: t('interfaces') })),
     bondModeSelectBindings: useSelect(bondModeSelectId, 'bondMode', () => ({ label: t('bond-mode') })),
-    hasWarningsOnly,
+    hasWarnings,
     validateAndBuildPayload,
   }
 }
