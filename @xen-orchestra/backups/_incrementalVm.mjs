@@ -7,6 +7,7 @@ import { limitConcurrency } from 'limit-concurrency-decorator'
 import { Task } from '@vates/task'
 
 import { abortableMap } from './_abortableMap.mjs'
+import { createVif } from './_createVif.mjs'
 import pick from 'lodash/pick.js'
 import { BASE_DELTA_VDI, CONTENT_KEY, COPY_OF, VM_UUID } from './_otherConfig.mjs'
 
@@ -383,7 +384,7 @@ export const importIncrementalVm = defer(async function importIncrementalVm(
     abortableMap(signal, Object.keys(vdiRecords), importDiskContent),
 
     // Create VIFs.
-    asyncMap(Object.values(incrementalVm.vifs), vif => {
+    asyncMap(Object.values(incrementalVm.vifs), async vif => {
       let network = vif.$network$uuid && xapi.getObjectByUuid(vif.$network$uuid, undefined)
 
       if (network === undefined) {
@@ -400,16 +401,7 @@ export const importIncrementalVm = defer(async function importIncrementalVm(
       }
 
       if (network) {
-        return xapi.VIF_create(
-          {
-            ...vif,
-            network: network.$ref,
-            VM: vmRef,
-          },
-          {
-            MAC: newMacAddresses ? undefined : vif.MAC,
-          }
-        )
+        return createVif({ xapi, vif, network, vmRef, newMacAddresses })
       }
     }),
   ])
