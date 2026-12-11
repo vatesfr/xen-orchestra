@@ -9,6 +9,7 @@
 - [Treeview] The actions menu of a VM, host or pool no longer shows the actions of another object, such as "Start" on a running VM (PR [#11028](https://github.com/vatesfr/xen-orchestra/pull/11028))
 - [Treeview] Objects no longer move under the pointer while the treeview is hovered or one of its menus is open (PR [#11045](https://github.com/vatesfr/xen-orchestra/pull/11045))
 - [VIF] The Connect / Disconnect button keeps the same width in both states (PR [#11047](https://github.com/vatesfr/xen-orchestra/pull/11047))
+- [Pool/Dashboard] Alarms show their value and trigger level in the right unit (B/s, KiB, MiB/s), only ratio alarms such as CPU usage are shown as a percentage
 
 ## **0.28.1** (2026/12/04)
 
