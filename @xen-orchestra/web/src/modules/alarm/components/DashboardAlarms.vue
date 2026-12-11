@@ -20,7 +20,7 @@
           v-for="alarm in alarms"
           :key="alarm.index"
           :label="alarm.data.body.name"
-          :percent="Number(alarm.data.body.value)"
+          :value="formatValue(alarm.data)"
           :size="uiStore.isLarge ? 'large' : 'small'"
           :date="alarm.data.time"
         >
@@ -43,6 +43,7 @@ import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
 import UiCounter from '@core/components/ui/counter/UiCounter.vue'
 import { useUiStore } from '@core/stores/ui.store.ts'
+import { formatAlarmValue } from '@core/utils/alarm.util.ts'
 import { useVirtualList } from '@vueuse/core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -53,7 +54,16 @@ const { alarms: rawAlarms } = defineProps<{
   hasError?: boolean
 }>()
 
-const { t } = useI18n()
+const { t, n } = useI18n()
+
+// The REST API returns `value` multiplied by 100, whatever the alarm unit
+function formatValue({ body }: FrontXoAlarm) {
+  if (body.value === undefined) {
+    return undefined
+  }
+
+  return formatAlarmValue(body.name, Number(body.value) / 100, ratio => n(ratio, 'percent'))
+}
 
 const uiStore = useUiStore()
 

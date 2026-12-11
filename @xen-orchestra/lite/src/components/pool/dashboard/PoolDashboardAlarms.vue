@@ -38,7 +38,7 @@ import ObjectLink from '@/components/ObjectLink.vue'
 import type { RawObjectType } from '@/libs/xen-api/xen-api.types.ts'
 import { rawTypeToType } from '@/libs/xen-api/xen-api.utils.ts'
 import { useAlarmStore } from '@/stores/xen-api/alarm.store.ts'
-import type { XenApiAlarm } from '@/types/xen-api.ts'
+import type { XenApiAlarm, XenApiAlarmType } from '@/types/xen-api.ts'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
@@ -48,15 +48,15 @@ import UiCounter from '@core/components/ui/counter/UiCounter.vue'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { defineColumn, defineColumns } from '@core/packages/table'
 import { useDateColumn } from '@core/tables/column-definitions/date-column.ts'
-import { usePercentColumn } from '@core/tables/column-definitions/percent-column.ts'
 import { useTextColumn } from '@core/tables/column-definitions/text-column.ts'
 import { renderBodyCell } from '@core/tables/helpers/render-body-cell.ts'
 import { renderHeadCell } from '@core/tables/helpers/render-head-cell.ts'
+import { formatAlarmValue, getAlarmUnit } from '@core/utils/alarm.util.ts'
 import { logicNot } from '@vueuse/math'
 import { h } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { t } = useI18n()
+const { t, n } = useI18n()
 
 const { records: alarms, start, isStarted, isReady, hasError } = useAlarmStore().subscribe({ defer: true })
 
@@ -73,7 +73,7 @@ const useLegacyObjectLinkColumn = defineColumn(() => ({
 const useAlarmColumns = defineColumns(() => ({
   time: useDateColumn(),
   description: useTextColumn(),
-  level: usePercentColumn(),
+  level: useTextColumn(),
   onObject: useTextColumn(),
   object: useLegacyObjectLinkColumn(),
 }))
@@ -84,11 +84,15 @@ const state = useTableState({
   empty: () => (alarms.value.length === 0 ? { type: 'all-good', message: t('no-alarm-detected') } : false),
 })
 
+const formatValue = (type: XenApiAlarmType, value: number) =>
+  formatAlarmValue(type, value, ratio => n(ratio, 'percent')) ?? ''
+
 const { BodyCells } = useAlarmColumns({
   body: (alarm: XenApiAlarm<RawObjectType>) => ({
     time: r => r(alarm.timestamp, { relative: true }),
-    description: r => r(t(`alarm-type:${alarm.type}`, { n: alarm.triggerLevel * 100 })),
-    level: r => r(Math.min(alarm.level, 1)),
+    description: r => r(t(`alarm-type:${alarm.type}`, { value: formatValue(alarm.type, alarm.triggerLevel) })),
+    level: r =>
+      r(formatValue(alarm.type, getAlarmUnit(alarm.type) === 'ratio' ? Math.min(alarm.level, 1) : alarm.level)),
     onObject: r => r(t('on-object', { object: alarm.cls })),
     object: r => r(alarm.cls, alarm.obj_uuid),
   }),

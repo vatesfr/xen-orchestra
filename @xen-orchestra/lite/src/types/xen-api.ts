@@ -10,6 +10,7 @@ export type XenApiAlarmType =
   | 'physical_utilisation'
   | 'sr_io_throughput_total_per_host'
   | 'memory_free_kib'
+  | 'memory_internal_free'
   | 'unknown'
 
 export interface XenApiAlarm<RelationType extends RawObjectType> extends XenApiMessage<RelationType> {

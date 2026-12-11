@@ -2,7 +2,7 @@
 <template>
   <li class="ui-alarm-item" :class="className">
     <div class="content">
-      <div class="label-percent typo-body-regular text-ellipsis">
+      <div class="label-value typo-body-regular text-ellipsis">
         <UiButtonIcon
           v-if="description"
           :icon="isDescriptionVisible ? 'fa:angle-down' : 'fa:angle-right'"
@@ -14,7 +14,7 @@
         <span v-tooltip class="label text-ellipsis">
           {{ label }}
         </span>
-        <span class="percent">{{ percent ? t('n-percent', percent) : '' }}</span>
+        <span class="value">{{ value }}</span>
       </div>
       <div class="info typo-body-regular-small text-ellipsis">
         <div v-if="slots.link" class="link-container">
@@ -46,7 +46,7 @@ const { date, size } = defineProps<{
   date: Date | number | string
   label: string
   size: 'small' | 'large'
-  percent: number
+  value?: string
   description?: string
 }>()
 
@@ -81,19 +81,19 @@ const [isDescriptionVisible, toggleDescription] = useToggle(false)
     gap: 0.8rem;
   }
 
-  .label-percent {
+  .label-value {
     gap: 1.6rem;
   }
 
   .info,
   .link-container,
-  .label-percent {
+  .label-value {
     display: flex;
     flex-direction: row;
     align-items: center;
   }
 
-  .percent {
+  .value {
     color: var(--color-danger-txt-base);
   }
 
