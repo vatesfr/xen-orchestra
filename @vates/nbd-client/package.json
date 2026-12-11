@@ -25,7 +25,7 @@
     "@xen-orchestra/disk-transform": "^1.4.0",
     "@xen-orchestra/log": "^1.0.0",
     "promise-toolbox": "^0.21.0",
-    "xen-api": "^6.0.0"
+    "xen-api": "^6.1.0"
   },
   "devDependencies": {
     "tap": "^18.7.0",
