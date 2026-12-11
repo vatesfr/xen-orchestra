@@ -15,6 +15,9 @@ beforeEach(() => {
   )
 })
 
+// happy-dom's File lacks the browser's toStringTag, so Vue would proxy it, unlike in a browser
+Object.defineProperty(File.prototype, Symbol.toStringTag, { value: 'File', configurable: true })
+
 // happy-dom keeps the local storage across the tests of a file: each test starts with an empty one
 beforeEach(() => {
   localStorage.clear()
