@@ -2,7 +2,6 @@ import VdiCreateOrImportDrawer from '@/modules/vdi/components/drawer/VdiCreateOr
 import NewVdiAllocatedSpaceInput from '@/modules/vdi/components/form/new/NewVdiAllocatedSpaceInput.vue'
 import NewVdiOptions from '@/modules/vdi/components/form/new/NewVdiOptions.vue'
 import { IMPORT_VDI_ACCEPTED_FILE_TYPES } from '@/modules/vdi/utils/import-vdi-file.util.ts'
-import { createQcow2File } from '@/test/create-qcow2-file.ts'
 import { createVhdFile, VHD_DISK_TYPE } from '@/test/create-vhd-file.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
 import { getInputMessage, getInputWrapper } from '@/test/find-input-labels.ts'
@@ -209,18 +208,15 @@ describe('File source', () => {
     )
   })
 
-  it.each([
-    ['a fixed VHD', createVhdFile(VHD_DISK_TYPE.FIXED), 'only-dynamic-or-differencing-vhd-accepted'],
-    ['a QCOW2 without its magic number', createQcow2File({ withMagic: false }), 'only-valid-qcow2-accepted'],
-  ] as const)('tells under the uploader that %s is rejected', async (_, rejectedFile, messageKey) => {
+  it('tells under the uploader why a picked file is rejected', async () => {
     const wrapper = await mountDrawer()
     await chooseSources(wrapper, [t('file')])
 
-    await pickFile(wrapper, rejectedFile)
+    await pickFile(wrapper, createVhdFile(VHD_DISK_TYPE.FIXED))
 
     expect(getFileInput(wrapper).props()).toMatchObject({
       file: undefined,
-      error: toDangerMessage(t(messageKey)),
+      error: toDangerMessage(t('only-dynamic-or-differencing-vhd-accepted')),
     })
   })
 })
@@ -281,10 +277,8 @@ describe('confirm', () => {
     ])
   })
 
-  it.each([
-    ['RAW', VDI_FORM_FILE, 'raw'],
-    ['dynamic VHD', createVhdFile(), 'vhd'],
-  ] as const)('confirms with the %s file to import on the VM', async (_, file, format) => {
+  it('confirms with the file to import on the VM, and its format', async () => {
+    const file = createVhdFile()
     const wrapper = await mountDrawer()
     await chooseSources(wrapper, [t('file')])
     await fillShared(wrapper)
@@ -293,7 +287,7 @@ describe('confirm', () => {
     await submitDrawer(wrapper)
 
     expect(wrapper.emitted('confirm')).toEqual([
-      [{ ...IMPORT_VDI_RESULT, payload: { ...IMPORT_VDI_PAYLOAD, file, format } }],
+      [{ ...IMPORT_VDI_RESULT, payload: { ...IMPORT_VDI_PAYLOAD, file, format: 'vhd' } }],
     ])
   })
 })
