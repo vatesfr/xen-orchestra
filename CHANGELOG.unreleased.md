@@ -14,6 +14,7 @@
 > Users must be able to say: "I had this issue, happy to know it's fixed"
 
 - [REST API] `PATCH /rest/v0/acl-privileges/{id}` accepts `"selector": null` to remove the selector of a privilege, it used to be rejected as an invalid parameter (PR [#11042](https://github.com/vatesfr/xen-orchestra/pull/11042))
+- [XO5/Users] Label the user field "Email" instead of "Username", as it is stored and shown as the email in XO 6 (PR [#11053](https://github.com/vatesfr/xen-orchestra/pull/11053))
 
 ### Packages to release
 
@@ -30,5 +31,7 @@
 > Keep this list alphabetically ordered to avoid merge conflicts
 
 <!--packages-start-->
+
+- xo-web patch
 
 <!--packages-end-->
