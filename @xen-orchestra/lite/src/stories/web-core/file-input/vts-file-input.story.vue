@@ -11,6 +11,7 @@
         .help('Extensions or MIME types, one per item'),
       prop('file').type('File').help('The picked file, listed below the uploader. Driven by the story'),
       prop('error').type('InputWrapperMessage').widget(object()).help('Shown under the uploader'),
+      prop('info').str().widget().help('Shown under the uploader, before the error'),
       prop('required').bool().widget(),
       event('select').args({ file: 'File' }).help('Emitted with the first accepted file the user picks or drops'),
       event('reject').help('Emitted when no file the user picks or drops is accepted'),

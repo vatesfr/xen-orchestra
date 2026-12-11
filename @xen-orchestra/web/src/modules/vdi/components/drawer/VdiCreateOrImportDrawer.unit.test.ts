@@ -155,14 +155,14 @@ describe('Empty source', () => {
 })
 
 describe('File source', () => {
-  it('tells only for the File source that the import may take a while, to keep the tab open and where to track it', async () => {
+  it('tells under the file, only for the File source, that the import may take a while', async () => {
     const wrapper = await mountDrawer()
 
     expect(findInfoTexts(wrapper)).not.toContain(t('import-may-take-a-while'))
 
     await chooseSources(wrapper, [t('file')])
 
-    expect(findInfoTexts(wrapper)).toContain(t('import-may-take-a-while'))
+    expect(getInputWrapper(wrapper, t('file')).text()).toContain(t('import-may-take-a-while'))
   })
 
   it('asks for a RAW file', async () => {

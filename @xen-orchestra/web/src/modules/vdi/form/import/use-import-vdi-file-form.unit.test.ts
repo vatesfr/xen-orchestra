@@ -19,7 +19,7 @@ function mountFileForm(name = '') {
 }
 
 describe('fileBindings', () => {
-  it('asks for a RAW file, none picked yet', () => {
+  it('asks for a RAW file, none picked yet, and tells the import may take a while', () => {
     const { form } = mountFileForm()
 
     expect(form.fileBindings).toMatchObject({
@@ -28,6 +28,7 @@ describe('fileBindings', () => {
       required: true,
       file: undefined,
       error: undefined,
+      info: form.t('import-may-take-a-while'),
     })
   })
 

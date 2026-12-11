@@ -1,6 +1,6 @@
 <template>
   <VtsFileUploaderContainer>
-    <VtsInputWrapper :label :message="error">
+    <VtsInputWrapper :label :message="messages" wrap-message>
       <UiFileUploader
         accent="neutral"
         :accept
@@ -24,12 +24,15 @@ import UiFileItem from '@core/components/ui/file-item/UiFileItem.vue'
 import UiFileList from '@core/components/ui/file-list/UiFileList.vue'
 import UiFileUploader from '@core/components/ui/file-uploader/UiFileUploader.vue'
 import type { MaybeArray } from '@core/types/utility.type.ts'
+import { mergeInputWrapperMessages } from '@core/utils/input-wrapper-message.util.ts'
+import { computed } from 'vue'
 
-defineProps<{
+const { info, error } = defineProps<{
   label: string
   accept: MaybeArray<string>
   file?: File
   error?: InputWrapperMessage
+  info?: string
   required?: boolean
 }>()
 
@@ -38,4 +41,6 @@ const emit = defineEmits<{
   reject: []
   remove: []
 }>()
+
+const messages = computed(() => mergeInputWrapperMessages(info, error))
 </script>

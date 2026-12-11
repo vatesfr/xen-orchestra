@@ -63,6 +63,7 @@ export function useImportVdiFileForm(nameLabel: Ref<string>) {
     error: isFileRejected.value
       ? toDangerMessage(t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPE }))
       : fileField.value.error,
+    info: t('import-may-take-a-while'),
     onSelect: selectFile,
     onReject: rejectFile,
     onRemove: removeFile,

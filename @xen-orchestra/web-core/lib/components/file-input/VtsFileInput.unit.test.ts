@@ -24,8 +24,16 @@ describe('VtsFileInput', () => {
 
     expect(mountFileInput({ error }).getComponent(VtsInputWrapper).props()).toMatchObject({
       label: 'Disk image',
-      message: error,
+      message: [error],
     })
+  })
+
+  it('shows its info before its error', () => {
+    const error = { content: 'File required', accent: 'danger' as const }
+
+    expect(
+      mountFileInput({ info: 'Keep this tab open', error }).getComponent(VtsInputWrapper).props('message')
+    ).toEqual(['Keep this tab open', error])
   })
 
   it.each([
