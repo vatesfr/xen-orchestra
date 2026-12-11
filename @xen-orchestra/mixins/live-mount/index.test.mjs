@@ -47,6 +47,8 @@ const makeXapi = ({
   vbdCreateError,
   // unlike `vbdCreateError`, the VBD exists: `VBD_create` creates it, then fails to plug it
   vbdPlugError,
+  // what each `VBD.unplug` answers, in turn: an error is thrown, anything else succeeds
+  vbdUnplugErrors = [],
   vbdDevice = 'xvdc',
   events,
   cacheSrPluggedOn = APPLIANCE_HOST_REF,
@@ -83,6 +85,17 @@ const makeXapi = ({
         return undefined
       case 'PBD.create':
         return 'OpaqueRef:pbd'
+      case 'VBD.unplug': {
+        const error = vbdUnplugErrors.shift()
+        if (error !== undefined) {
+          throw error
+        }
+        return undefined
+      }
+      case 'VBD.destroy':
+        cacheVdiVbds.delete(args[0])
+        log('cache VBD destroyed')
+        return undefined
       case 'SR.get_VDIs':
         return ['OpaqueRef:vdi']
       case 'SR.get_PBDs':
@@ -165,11 +178,6 @@ const makeXapi = ({
         throw vbdPlugError
       }
       return VBD_REF
-    },
-    async VBD_destroy(ref) {
-      calls.push(['VBD_destroy', ref])
-      cacheVdiVbds.delete(ref)
-      log('cache VBD destroyed')
     },
     getObjectByRef(ref) {
       assert.ok(ref in records, `unexpected record ${ref}`)
@@ -926,7 +934,7 @@ describe('after a reconnection', () => {
 
     assert.deepEqual(disconnected.calls, [])
     const methods = reconnected.calls.map(([method]) => method)
-    assert.ok(methods.includes('VBD_destroy'))
+    assert.ok(methods.includes('VBD.destroy'))
     assert.ok(methods.includes('VDI_destroy'))
   })
 
@@ -945,7 +953,7 @@ describe('after a reconnection', () => {
     assert.deepEqual(disconnectedCache.calls, [])
     assert.deepEqual(
       reconnectedCache.calls.map(([method]) => method),
-      ['VBD_destroy', 'VDI_destroy']
+      ['VBD.unplug', 'VBD.destroy', 'VDI_destroy']
     )
     // the mount itself stays on the connection of its own pool
     assert.equal(xapi.calls.at(-1)[0], 'SR.forget')
@@ -1259,7 +1267,7 @@ describe('the read cache', () => {
     const { id } = await mountDisk(mixin, xapi, { ...CACHE, cacheXapi })
     await mixin.unmountDisk(id)
 
-    const cacheMethods = ['VDI_create', 'VBD_create', 'VBD_destroy', 'VDI_destroy']
+    const cacheMethods = ['VDI_create', 'VBD_create', 'VBD.unplug', 'VBD.destroy', 'VDI_destroy']
     assert.deepEqual(
       cacheXapi.calls.map(([method]) => method).filter(method => cacheMethods.includes(method)),
       cacheMethods
@@ -1320,7 +1328,12 @@ describe('the read cache', () => {
 
     it('on a VBD that cannot be plugged, destroying both although its ref was never returned', async () => {
       const { mixin, events, disk } = makeMixin()
-      const xapi = makeXapi({ events, vbdPlugError: new Error('DEVICE_ALREADY_ATTACHED') })
+      const xapi = makeXapi({
+        events,
+        vbdPlugError: new Error('DEVICE_ALREADY_ATTACHED'),
+        // never plugged, so there is nothing to unplug
+        vbdUnplugErrors: [new XapiError('DEVICE_ALREADY_DETACHED', ['VBD'])],
+      })
 
       await assert.rejects(mountDisk(mixin, xapi, CACHE), /DEVICE_ALREADY_ATTACHED/)
 
@@ -1352,6 +1365,56 @@ describe('the read cache', () => {
     assert.deepEqual(events, ['target closed', 'cache device closed', 'cache VBD destroyed', 'cache VDI destroyed'])
   })
 
+  describe('unplugs the cache VBD cleanly', () => {
+    // a forced unplug removes the backend under the reads udev starts when the device is closed:
+    // they never complete, and the kernel of this appliance hangs
+    const rejected = () => new XapiError('DEVICE_DETACH_REJECTED', ['VBD', 'in use'])
+
+    // lets the pending retries run, past their delay instead of really waiting for it
+    const runRetries = async (t, promise) => {
+      const settled = promise.then(
+        () => true,
+        () => true
+      )
+      const pending = () => new Promise(resolve => setImmediate(resolve, false))
+      while (!(await Promise.race([settled, pending()]))) {
+        t.mock.timers.tick(1e3)
+      }
+      return promise
+    }
+
+    it('never forced, retrying while the kernel still uses the device', async t => {
+      t.mock.timers.enable({ apis: ['setTimeout'] })
+      const { mixin, events } = makeMixin()
+      const xapi = makeXapi({ events, vbdUnplugErrors: [rejected(), rejected()] })
+
+      const { id } = await mountDisk(mixin, xapi, CACHE)
+      xapi.calls.length = 0
+      await runRetries(t, mixin.unmountDisk(id))
+
+      assert.deepEqual(
+        xapi.calls.map(([method]) => method).filter(method => method.startsWith('VBD')),
+        ['VBD.unplug', 'VBD.unplug', 'VBD.unplug', 'VBD.destroy']
+      )
+      assert.ok(events.includes('cache VDI destroyed'))
+    })
+
+    it('leaving the VBD and the VDI rather than forcing it when the kernel keeps refusing', async t => {
+      t.mock.timers.enable({ apis: ['setTimeout'] })
+      const { mixin } = makeMixin()
+      const xapi = makeXapi({ vbdUnplugErrors: Array.from({ length: 10 }, rejected) })
+
+      const { id } = await mountDisk(mixin, xapi, CACHE)
+      xapi.calls.length = 0
+      await assert.rejects(runRetries(t, mixin.unmountDisk(id)), /failed to unmount live mount/)
+
+      const methods = xapi.calls.map(([method]) => method)
+      assert.equal(methods.filter(method => method === 'VBD.unplug').length, 10)
+      assert.ok(!methods.includes('VBD.unplug_force'))
+      assert.ok(!methods.includes('VBD.destroy'))
+    })
+  })
+
   it('destroys the VDI even when closing the target failed', async () => {
     const { mixin, target, events } = makeMixin()
     const xapi = makeXapi({ events })
@@ -1369,7 +1432,8 @@ describe('the read cache', () => {
 
   it('runs every later step when destroying the VBD fails', async () => {
     const { mixin, events } = makeMixin()
-    const xapi = makeXapi({ events })
+    // not a refusal of the kernel, which would be retried
+    const xapi = makeXapi({ events, vbdUnplugErrors: [new Error('still busy')] })
 
     let released = false
     const { id } = await mountDisk(mixin, xapi, {
@@ -1378,9 +1442,6 @@ describe('the read cache', () => {
         released = true
       },
     })
-    xapi.VBD_destroy = async () => {
-      throw new Error('still busy')
-    }
 
     await assert.rejects(
       mixin.unmountDisk(id).catch(error => {
