@@ -2,12 +2,13 @@
   <MenuItem
     :busy="isEditingTrafficRulesOrder"
     :disabled="!canEditTrafficRulesOrder"
+    :restricted="isEditTrafficRulesOrderRestricted"
     accent="neutral"
     icon="action:edit"
     @click="editTrafficRulesOrder()"
   >
     {{ t('action:edit-rules-order') }}
-    <i v-if="isXapiPluginRequired" class="em-dash-prefix">
+    <i v-if="isXapiPluginRequired && !isEditTrafficRulesOrderRestricted" class="em-dash-prefix">
       <I18nT keypath="traffic-rules:xapi-plugin-required-with-link" scope="global">
         <template #xapi-plugin>
           <UiLink :href="XO_LINKS.DOC_SDN_CONTROLLER_XAPI_PLUGIN" size="small">
@@ -16,7 +17,9 @@
         </template>
       </I18nT>
     </i>
-    <i v-else-if="editTrafficRulesOrderErrorMessage" class="em-dash-prefix">{{ editTrafficRulesOrderErrorMessage }}</i>
+    <i v-else-if="editTrafficRulesOrderErrorMessage && !isEditTrafficRulesOrderRestricted" class="em-dash-prefix">
+      {{ editTrafficRulesOrderErrorMessage }}
+    </i>
   </MenuItem>
 </template>
 
@@ -40,6 +43,7 @@ const {
   canEditTrafficRulesOrder,
   isEditingTrafficRulesOrder,
   editTrafficRulesOrderErrorMessage,
+  isEditTrafficRulesOrderRestricted,
   isXapiPluginRequired,
 } = useTrafficRuleEditOrder(
   () => rule.networkId,

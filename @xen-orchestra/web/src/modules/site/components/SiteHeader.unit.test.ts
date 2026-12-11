@@ -3,21 +3,19 @@ import SiteHeader from '@/modules/site/components/SiteHeader.vue'
 import { createJobStub } from '@/test/create-job-result.ts'
 import { getUiButton } from '@/test/get-button.ts'
 import { t } from '@/test/i18n.ts'
-import { currentUserMock, mockXoCurrentUser } from '@/test/mock-xo-current-user.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
 import VtsActionsMenu from '@core/components/menu/VtsActionsMenu.vue'
 import UiTabItem from '@core/components/ui/tab-item/UiTabItem.vue'
 
-mockXoCurrentUser()
-
 const poolConnection = createJobStub(usePoolConnection, result => ({
   openPoolConnectionDrawer: result.run,
   isConnectingPool: result.isRunning,
+  isConnectPoolRestricted: result.isRestricted,
 }))
 
 beforeEach(() => {
   poolConnection.reset()
-  currentUserMock.reset()
 })
 
 function findTabLabels() {
@@ -51,6 +49,12 @@ it('does not offer the more actions menu outside an XOA build', () => {
   const wrapper = mountWithProps(SiteHeader, {})
 
   expect(wrapper.findComponent(VtsActionsMenu).exists()).toBe(false)
+})
+
+it('restricts the button for a user not allowed to connect a pool', () => {
+  poolConnection.setState({ isRestricted: true })
+
+  expect(getConnectPoolButton().props('restricted')).toBe(true)
 })
 
 it('shows every tab to an admin', () => {

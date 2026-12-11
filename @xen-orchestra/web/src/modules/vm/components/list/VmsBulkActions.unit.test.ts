@@ -124,4 +124,14 @@ describe('with a selection', () => {
     expect(snapshotAction).toMatchObject({ busy: true, disabled: true, hint: 'Snapshot in progress…' })
     expect(deleteAction).toMatchObject({ disabled: true, hint: 'VM deletion is blocked', accent: 'danger' })
   })
+
+  it('restricts snapshot and delete when their jobs are restricted', () => {
+    useSnapshotJob.mockReturnValue(createJobResult(snapshot, { canRun: false, isRestricted: true }))
+    useDelete.mockReturnValue(createJobResult(deleteVms, { canRun: false, isRestricted: true }))
+
+    const { snapshotAction, deleteAction } = findActions(mountBulkActions())
+
+    expect(snapshotAction.restricted).toBe(true)
+    expect(deleteAction.restricted).toBe(true)
+  })
 })

@@ -6,6 +6,7 @@
     :disabled="!canReboot"
     icon="action:reboot"
     :busy="isRunning"
+    :restricted="isRestricted"
     :hint="t('vm-tools-missing')"
     @click="openModal()"
   >
@@ -31,7 +32,7 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { run: reboot, canRun, isRunning } = useXoVmRebootJob(() => [vm])
+const { run: reboot, canRun, isRunning, isRestricted } = useXoVmRebootJob(() => [vm])
 const { xo5VmAdvancedHref } = useXo5VmRoute(() => vm)
 
 const canReboot = computed(() => !isVmMissingGuestToolsFor(vm, VM_OPERATIONS.CLEAN_REBOOT))

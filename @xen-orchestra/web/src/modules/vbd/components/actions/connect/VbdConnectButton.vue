@@ -6,6 +6,7 @@
     :disabled="!canConnectVbds"
     icon="action:connect"
     :busy="isConnectingVbds"
+    :restricted="isConnectVbdsRestricted"
     @click="connectVbds()"
   >
     {{ t('action:connect') }}
@@ -26,8 +27,9 @@ const { vbd, vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { connectVbds, canConnectVbds, isConnectingVbds, connectVbdsErrorMessage } = useVbdConnection({
-  vbds: () => [vbd],
-  vm: () => vm,
-})
+const { connectVbds, canConnectVbds, isConnectingVbds, connectVbdsErrorMessage, isConnectVbdsRestricted } =
+  useVbdConnection({
+    vbds: () => [vbd],
+    vm: () => vm,
+  })
 </script>

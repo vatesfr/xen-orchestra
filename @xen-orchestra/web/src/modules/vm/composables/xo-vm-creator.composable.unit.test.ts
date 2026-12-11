@@ -1,17 +1,16 @@
 import { useXoUserResource } from '@/modules/user/remote-resources/use-xo-user.ts'
 import { useXoVmCreator } from '@/modules/vm/composables/xo-vm-creator.composable.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createUser } from '@/test/create-user.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { isRemoteResourceEnabled } from '@/test/is-remote-resource-enabled.ts'
-import { currentUserMock, mockXoCurrentUser } from '@/test/mock-xo-current-user.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockXoUser, userResourceMock } from '@/test/mock-xo-user.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 import type { XoUser } from '@vates/types'
-import type { AnyPrivilege } from '@xen-orchestra/acl'
 
-mockXoCurrentUser()
 mockXoUser()
 
 const useXoUserResourceMock = mockedExport(useXoUserResource)
@@ -20,21 +19,13 @@ const CREATOR_ID = 'user-creator' as XoUser['id']
 
 const vmWithCreator = createVm({ creation: { user: CREATOR_ID } })
 
-const readCreatorPrivilege: AnyPrivilege = {
-  id: 'privilege-1' as AnyPrivilege['id'],
-  roleId: 'role-1' as AnyPrivilege['roleId'],
-  resource: 'user',
-  action: 'read',
-  effect: 'allow',
-  selector: `id:${CREATOR_ID}`,
-}
+const readCreatorPrivilege = createPrivilege({ resource: 'user', action: 'read', selector: `id:${CREATOR_ID}` })
 
 function mountVmCreator(vm: FrontXoVm = vmWithCreator) {
   return mountComposableWithI18n(() => useXoVmCreator(vm))
 }
 
 beforeEach(() => {
-  currentUserMock.reset()
   userResourceMock.reset()
 })
 

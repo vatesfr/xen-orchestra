@@ -27,9 +27,16 @@ function mountWizard({
   run = () => Promise.resolve([CREATED_VM]),
   canRun = true,
   isRunning = false,
+  isRestricted = false,
   router = createTestRouter(),
-}: { run?: () => Promise<CreationResult[]>; canRun?: boolean; isRunning?: boolean; router?: Router } = {}) {
-  seedNewVmWizard(run, { canRun, isRunning })
+}: {
+  run?: () => Promise<CreationResult[]>
+  canRun?: boolean
+  isRunning?: boolean
+  isRestricted?: boolean
+  router?: Router
+} = {}) {
+  seedNewVmWizard(run, { canRun, isRunning, isRestricted })
 
   const { wrapper } = mountComposable(
     () => {
@@ -284,6 +291,14 @@ describe('canCreate', () => {
 
   it('is false when the job cannot run', async () => {
     expect((await mountWizardOnReview({ canRun: false })).wizard.canCreate).toBe(false)
+  })
+})
+
+describe('isCreateRestricted', () => {
+  it('is true when the creation is restricted', async () => {
+    const { wizard } = await mountWizardOnReview({ canRun: false, isRestricted: true })
+
+    expect(wizard.isCreateRestricted).toBe(true)
   })
 })
 

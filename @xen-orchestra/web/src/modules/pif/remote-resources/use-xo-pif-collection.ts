@@ -15,7 +15,7 @@ import { ref, watch } from 'vue'
 
 export type FrontXoPif = Pick<XoPif, (typeof pifFields)[number]>
 
-const pifFields = [
+export const pifFields = [
   '$host',
   '$network',
   '$pool',

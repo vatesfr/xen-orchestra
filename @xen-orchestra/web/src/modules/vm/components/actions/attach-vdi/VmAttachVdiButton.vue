@@ -1,5 +1,11 @@
 <template>
-  <MenuItem :busy="isAttachingVdi" accent="neutral" icon="action:attach" @click="openVdiAttachDrawer()">
+  <MenuItem
+    :busy="isAttachingVdi"
+    :restricted="isAttachVdiRestricted"
+    accent="neutral"
+    icon="action:attach"
+    @click="openVdiAttachDrawer()"
+  >
     {{ t('action:attach-vdi') }}
   </MenuItem>
 </template>
@@ -16,5 +22,5 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { openVdiAttachDrawer, isAttachingVdi } = useVdiAttach(() => vm)
+const { openVdiAttachDrawer, isAttachingVdi, isAttachVdiRestricted } = useVdiAttach(() => vm)
 </script>

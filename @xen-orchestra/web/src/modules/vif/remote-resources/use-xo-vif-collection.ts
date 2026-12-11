@@ -6,7 +6,7 @@ import type { XoVif } from '@vates/types'
 
 export type FrontXoVif = Pick<XoVif, (typeof vifFields)[number]>
 
-const vifFields = [
+export const vifFields = [
   '$VM',
   '$network',
   'attached',

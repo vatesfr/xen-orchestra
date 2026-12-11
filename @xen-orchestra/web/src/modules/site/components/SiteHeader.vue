@@ -4,6 +4,7 @@
     <template #actions>
       <UiButton
         :busy="isConnectingPool"
+        :restricted="isConnectPoolRestricted"
         accent="brand"
         left-icon="fa:plus"
         size="medium"
@@ -54,7 +55,7 @@ import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
 
-const { openPoolConnectionDrawer, isConnectingPool } = usePoolConnection()
+const { openPoolConnectionDrawer, isConnectingPool, isConnectPoolRestricted } = usePoolConnection()
 
 const { isAdmin } = useCurrentUserPrivileges()
 </script>

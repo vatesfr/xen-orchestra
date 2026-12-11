@@ -9,7 +9,7 @@ import { ref, watch } from 'vue'
 
 export type FrontXoServer = Pick<XoServer, (typeof serverFields)[number]>
 
-const serverFields = [
+export const serverFields = [
   'id',
   'label',
   'poolId',

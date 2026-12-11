@@ -5,6 +5,7 @@
     accent="brand"
     icon="action:force-shutdown"
     :busy="isRunning"
+    :restricted="isRestricted"
     @click="openModal()"
   >
     {{ t('action:force-shutdown') }}
@@ -29,7 +30,7 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { run: forceShutdown, canRun, isRunning } = useXoVmForceShutdownJob(() => [vm])
+const { run: forceShutdown, canRun, isRunning, isRestricted } = useXoVmForceShutdownJob(() => [vm])
 
 const { xo5VmAdvancedHref } = useXo5VmRoute(() => vm)
 

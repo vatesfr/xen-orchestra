@@ -18,6 +18,7 @@ export function useVdiMigrate(rawVdi: MaybeRefOrGetter<FrontXoVdi>) {
     canRun: canMigrateVdi,
     isRunning: isMigratingVdi,
     errorMessage: migrateVdiErrorMessage,
+    isRestricted: isMigrateVdiRestricted,
   } = useXoVdiMigrateJob(() => [vdi.value], targetSrId)
 
   const { open } = useOverlay({
@@ -59,5 +60,6 @@ export function useVdiMigrate(rawVdi: MaybeRefOrGetter<FrontXoVdi>) {
     canMigrateVdi,
     isMigratingVdi,
     migrateVdiErrorMessage,
+    isMigrateVdiRestricted,
   }
 }

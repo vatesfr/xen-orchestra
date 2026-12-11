@@ -5,6 +5,7 @@
     accent="brand"
     icon="action:force-reboot"
     :busy="isRunning"
+    :restricted="isRestricted"
     @click="openModal()"
   >
     {{ t('action:force-reboot') }}
@@ -29,7 +30,7 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { run: forceReboot, canRun, isRunning } = useXoVmForceRebootJob(() => [vm])
+const { run: forceReboot, canRun, isRunning, isRestricted } = useXoVmForceRebootJob(() => [vm])
 
 const { xo5VmAdvancedHref } = useXo5VmRoute(() => vm)
 

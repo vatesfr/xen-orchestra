@@ -147,7 +147,7 @@ const { HeadCells, BodyCells } = useNetworkColumns({
     const status = computed(() => getStatus(network))
     const { networkVlan, networkDefaultLockingMode } = useXoNetworkUtils(network)
 
-    const { deleteNetworks, isDeletingNetworks } = useNetworkDelete(() => [network])
+    const { deleteNetworks, isDeletingNetworks, isDeleteNetworksRestricted } = useNetworkDelete(() => [network])
 
     return {
       network: r =>
@@ -170,6 +170,7 @@ const { HeadCells, BodyCells } = useNetworkColumns({
               icon: 'action:delete',
               onClick: () => deleteNetworks(),
               busy: isDeletingNetworks.value,
+              restricted: isDeleteNetworksRestricted.value,
               accent: 'danger',
             },
           ],

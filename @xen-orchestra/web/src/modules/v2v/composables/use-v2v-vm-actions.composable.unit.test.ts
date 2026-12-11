@@ -101,6 +101,12 @@ describe('useV2vResumedVmActions', () => {
 
     expect(mountResumedVmActions().moreActions[0]).toMatchObject({ disabled: true, hint: 'Blocked operation' })
   })
+
+  it('restricts the deletion when the user is not allowed to delete the import VM', () => {
+    vmDeleteMock.setRestricted(true)
+
+    expect(mountResumedVmActions().moreActions[0].restricted).toBe(true)
+  })
 })
 
 // A new VM and a VM gone from the source both leave the list, the only action of their menu

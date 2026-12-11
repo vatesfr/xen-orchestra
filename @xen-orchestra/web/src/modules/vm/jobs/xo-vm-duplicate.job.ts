@@ -1,8 +1,9 @@
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
 import { xoVmsArg } from '@/modules/vm/jobs/xo-vm-args.ts'
-import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { type FrontXoVm, vmFields } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { areVmsOperationPending } from '@/modules/vm/utils/xo-vm.util.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, defineJobArg, JobError, JobRunningError } from '@core/packages/job'
@@ -21,6 +22,7 @@ const payloadArg = defineJobArg<DuplicateVmPayload>({
 export const useXoVmDuplicateJob = defineJob('vm.duplicate', [xoVmsArg, payloadArg], () => {
   const { t } = useI18n()
   const { monitorTask } = useXoTaskUtils()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(vms: FrontXoVm[], payload: DuplicateVmPayload) {
@@ -48,6 +50,8 @@ export const useXoVmDuplicateJob = defineJob('vm.duplicate', [xoVmsArg, payloadA
       if (isRunning || areVmsOperationPending(vms, [VM_OPERATIONS.CLONE, VM_OPERATIONS.COPY])) {
         throw new JobRunningError(t('job:vm-copy:in-progress'))
       }
+
+      requirePrivilege({ resource: 'vm', action: 'clone', objects: vms, knownFields: vmFields })
     },
   }
 })

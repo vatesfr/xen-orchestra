@@ -1,16 +1,18 @@
 import { xoVbdsArg } from '@/modules/vbd/jobs/xo-vbd-args.ts'
-import type { FrontXoVbd } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
-import { xoVmArg } from '@/modules/vm/jobs/xo-vm-args.ts'
+import { type FrontXoVbd, vbdFields } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
+import { xoOptionalVmArg } from '@/modules/vm/jobs/xo-vm-args.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { VM_POWER_STATE, type XoTask } from '@vates/types'
 import { useI18n } from 'vue-i18n'
 
-export const useXoVbdConnectJob = defineJob('vbd.connect', [xoVbdsArg, xoVmArg], () => {
+export const useXoVbdConnectJob = defineJob('vbd.connect', [xoVbdsArg, xoOptionalVmArg], () => {
   const { t } = useI18n()
   const { monitorTask } = useXoTaskUtils()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(vbds: FrontXoVbd[]) {
@@ -50,6 +52,8 @@ export const useXoVbdConnectJob = defineJob('vbd.connect', [xoVbdsArg, xoVmArg],
       if (!vm.managementAgentDetected || !vm.pvDriversDetected) {
         throw new JobError(t('vm-tools-missing'))
       }
+
+      requirePrivilege({ resource: 'vbd', action: 'connect', objects: vbds, knownFields: vbdFields })
     },
   }
 })

@@ -19,6 +19,7 @@ export function useVbdConnection(options: {
     canRun: canConnectVbds,
     isRunning: isConnectingVbds,
     errorMessage: connectVbdsErrorMessage,
+    isRestricted: isConnectVbdsRestricted,
   } = useXoVbdConnectJob(vbds, vm)
 
   const {
@@ -26,6 +27,7 @@ export function useVbdConnection(options: {
     canRun: canDisconnectVbds,
     isRunning: isDisconnectingVbds,
     errorMessage: disconnectVbdsErrorMessage,
+    isRestricted: isDisconnectVbdsRestricted,
   } = useXoVbdDisconnectJob(vbds, vm)
 
   const { open } = useOverlay({
@@ -69,5 +71,7 @@ export function useVbdConnection(options: {
     isDisconnectingVbds,
     connectVbdsErrorMessage,
     disconnectVbdsErrorMessage,
+    isConnectVbdsRestricted,
+    isDisconnectVbdsRestricted,
   }
 }

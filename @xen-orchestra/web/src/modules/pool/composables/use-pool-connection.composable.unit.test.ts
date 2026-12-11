@@ -5,8 +5,10 @@ import { useXoServerConnectJob } from '@/modules/server/jobs/xo-server-connect.j
 import { useXoServerCreateJob } from '@/modules/server/jobs/xo-server-create.job.ts'
 import { useXoServerForgetJob } from '@/modules/server/jobs/xo-server-forget.job.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createServer } from '@/test/create-server.ts'
 import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { flushPromises } from '@vue/test-utils'
@@ -163,5 +165,33 @@ describe('onConfirm', () => {
     await confirm()
 
     expect(consoleError).toHaveBeenCalledWith(`Failed to forget the server ${SERVER.id}`, error)
+  })
+})
+
+describe('isConnectPoolRestricted', () => {
+  it('is not set for an admin', () => {
+    expect(mountPoolConnection().isConnectPoolRestricted).toBe(false)
+  })
+
+  it('is set for a user without any privilege to create a server', () => {
+    currentUserMock.setAdmin(false)
+
+    expect(mountPoolConnection().isConnectPoolRestricted).toBe(true)
+  })
+
+  it('is not set for a user allowed to create any server', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [createPrivilege({ resource: 'server', action: 'create' })]
+
+    expect(mountPoolConnection().isConnectPoolRestricted).toBe(false)
+  })
+
+  it('is not set for a user allowed to create some servers only', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [
+      createPrivilege({ resource: 'server', action: 'create', selector: 'host:192.168.1.10' }),
+    ]
+
+    expect(mountPoolConnection().isConnectPoolRestricted).toBe(false)
   })
 })

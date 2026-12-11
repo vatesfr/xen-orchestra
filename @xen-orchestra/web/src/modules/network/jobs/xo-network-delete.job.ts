@@ -1,7 +1,8 @@
 import { payloadsArg } from '@/modules/network/jobs/xo-network-delete-args.ts'
-import type { FrontXoNetwork } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
+import { type FrontXoNetwork, networkFields } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
 import { useXoPifCollection } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import { useXoVifCollection } from '@/modules/vif/remote-resources/use-xo-vif-collection.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { fetchDelete } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
@@ -14,6 +15,7 @@ export const useXoNetworkDeleteJob = defineJob('network.delete', [payloadsArg], 
   const { t } = useI18n()
   const { getPifsByNetworkId } = useXoPifCollection()
   const { vifs } = useXoVifCollection()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(networks: FrontXoNetwork[]) {
@@ -63,6 +65,8 @@ export const useXoNetworkDeleteJob = defineJob('network.delete', [payloadsArg], 
           NETWORK_DELETE_ERROR.VIFS_IN_USE
         )
       }
+
+      requirePrivilege({ resource: 'network', action: 'delete', objects: networks, knownFields: networkFields })
     },
   }
 })

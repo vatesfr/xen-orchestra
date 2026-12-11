@@ -78,6 +78,8 @@ The same goes for `mock-xo-v2v-vm-rows-collections.ts`, the VM, task and VM snap
 
 `mock-backup-job-form-collections.ts` stands for every collection the backup job form reads: `mockBackupJobFormCollections()` points the pool, host, PBD and SR collections to `mock-xo-collections.ts`, the VM, VBD, VDI and proxy collections to their own shared mocks, and mocks the backup repository and VM backup archive collections. `backupJobFormCollectionsMock` holds `backupRepositories` and `areBackupRepositoriesReady` (true after a reset; set it to false to hold the backup repositories as still loading), and its `reset()`, in `beforeEach`, resets all of them.
 
+`mock-xo-server-collection.ts` stands for the server collection: `serverCollectionMock.servers` holds the servers (`createServer`), which its `getServerById` / `useGetServerById` / `getServersByIds` / `useGetServersByIds` answer from.
+
 `mock-route-query.ts` stands for `useRouteQuery`: every call answers the one ref `routeQueryMock.query` (`''` after a reset), whatever the query name; a test sets it before mounting and reads it after.
 
 `mock-backup-repository-benchmark-job.ts` stands for the backup repository benchmark job, which subscribes to server events: `benchmarkJobMock` is a `createJobStub(useXoBackupRepositoryBenchmarkJob)` (`create-job-result.ts`), so importing it is enough, without `mockModule`: `benchmarkJobMock.use` is the spy to read the repositories it was given, `benchmarkJobMock.run` the one the caller runs, `benchmarkJobMock.setState({ canRun, isRunning, errorMessage })` sets its state, and `benchmarkJobMock.reset()` goes in `beforeEach`.
@@ -92,13 +94,13 @@ A job a single test file mocks needs no shared module: `createJobStub(useXJob)` 
 
 `mock-xo-user.ts` stands for `useXoUserResource`: `userResourceMock.user` is the user it fetches (`undefined` after a reset). It fetches no user while its `isEnabled` option is false.
 
-`mock-xo-current-user.ts` stands for `useXoCurrentUser` and `useXoCurrentUserPrivilegeCollection`, which the real `useCurrentUserPrivileges` reads: `currentUserMock.currentUser` is who is logged in (an admin after a reset, `undefined` while not loaded), `currentUserMock.setAdmin(isAdmin)` logs in an admin or a non-admin user, and `currentUserMock.privileges` / `currentUserMock.arePrivilegesReady` (none and true after a reset) are the privileges of a non-admin user.
+`mock-xo-current-user.ts` stands for `useXoCurrentUser` and `useXoCurrentUserPrivilegeCollection`, which the real `useCurrentUserPrivileges` reads. Every job checks the privileges of the current user, so `src/test/setup.ts` mocks both for every test file and resets the mock before each test: an admin is logged in unless a test says otherwise, and a test file only imports `currentUserMock`. `currentUserMock.currentUser` is who is logged in (`undefined` while not loaded), `currentUserMock.setAdmin(isAdmin)` logs in an admin or a non-admin user, and `currentUserMock.privileges` / `currentUserMock.arePrivilegesReady` (none and true after a reset) are the privileges of a non-admin user.
 
 `mock-collapse-on-overflow.ts` stands for `useCollapseOnOverflow`, which measures a layout a unit test does not have: `collapseOnOverflowMock.collapsedCount` is how many items collapse (0 after a reset), and `collapseOnOverflowMock.resetCollapsedCount` the spy of the `reset` a component calls to measure its items again.
 
 `mock-xo-v2v-status.ts` stands for `useXoV2vStatus`, the V2V prerequisite the server reports: `v2vStatusMock` holds `canConnectV2vSource` and `v2vPrerequisite` (true and `{ state: 'ok' }` after a reset).
 
-`mock-vm-delete.ts` stands for `useVmDelete`, which calls the REST API and opens modals: `vmDeleteMock.useVmDelete` is the spy to read the VMs a caller asked to delete, `vmDeleteMock.deleteVms` the one the caller runs, `vmDeleteMock.setDeleting(true)` holds the VMs as being deleted, `vmDeleteMock.setBlocked(message)` makes them undeletable for that reason, and `vmDeleteMock.reset()` goes in `beforeEach`.
+`mock-vm-delete.ts` stands for `useVmDelete`, which calls the REST API and opens modals: `vmDeleteMock.useVmDelete` is the spy to read the VMs a caller asked to delete, `vmDeleteMock.deleteVms` the one the caller runs, `vmDeleteMock.setDeleting(true)` holds the VMs as being deleted, `vmDeleteMock.setBlocked(message)` makes them undeletable for that reason, `vmDeleteMock.setRestricted(true)` holds their deletion as restricted, and `vmDeleteMock.reset()` goes in `beforeEach`.
 
 ## Network
 

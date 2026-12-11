@@ -1,3 +1,4 @@
+import { currentUserMock, mockXoCurrentUser } from '@/test/mock-xo-current-user.ts'
 import { disableAutoUnmount, enableAutoUnmount } from '@vue/test-utils'
 
 // Composables that rely on remote resources (e.g. `useXoRoutes`) call `fetch`
@@ -12,6 +13,12 @@ beforeEach(() => {
     'fetch',
     vi.fn(() => new Promise(() => {}))
   )
+})
+
+mockXoCurrentUser()
+
+beforeEach(() => {
+  currentUserMock.reset()
 })
 
 // happy-dom keeps the local storage across the tests of a file: each test starts with an empty one

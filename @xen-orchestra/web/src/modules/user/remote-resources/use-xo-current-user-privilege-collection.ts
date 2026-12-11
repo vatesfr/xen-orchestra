@@ -10,5 +10,6 @@ export const useXoCurrentUserPrivilegeCollection = defineRemoteResource({
   state: (currentUserPrivileges, context) => ({
     currentUserPrivileges,
     areCurrentUserPrivilegesReady: context.isReady,
+    hasCurrentUserPrivilegeFetchError: context.hasError,
   }),
 })

@@ -1,10 +1,11 @@
 <template>
   <VtsActionButton
-    v-if="canRun || isRunning"
+    v-if="canRun || isRunning || isRestricted"
     variant="tertiary"
     accent="brand"
     icon="fa:play"
     :busy="isRunning"
+    :restricted="isRestricted"
     @click="startJob()"
   >
     {{ t('action:start') }}
@@ -25,7 +26,7 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { run: start, canRun, isRunning } = useXoVmStartJob(() => [vm])
+const { run: start, canRun, isRunning, isRestricted } = useXoVmStartJob(() => [vm])
 
 const closeMenu = inject(IK_CLOSE_MENU, undefined)
 

@@ -15,6 +15,7 @@ export function useTrafficRuleDelete(rawRules: MaybeRefOrGetter<TrafficRule[]>) 
     canRun: canDeleteTrafficRules,
     isRunning: isDeletingTrafficRules,
     errorMessage: deleteTrafficRulesErrorMessage,
+    isRestricted: isDeleteTrafficRulesRestricted,
   } = useXoTrafficRuleDeleteJob(rules)
 
   const { open } = useDeleteModal()
@@ -34,5 +35,11 @@ export function useTrafficRuleDelete(rawRules: MaybeRefOrGetter<TrafficRule[]>) 
     })
   }
 
-  return { deleteTrafficRules, canDeleteTrafficRules, isDeletingTrafficRules, deleteTrafficRulesErrorMessage }
+  return {
+    deleteTrafficRules,
+    canDeleteTrafficRules,
+    isDeletingTrafficRules,
+    deleteTrafficRulesErrorMessage,
+    isDeleteTrafficRulesRestricted,
+  }
 }

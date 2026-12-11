@@ -13,7 +13,12 @@ export function useSrDelete(rawSrs: MaybeRefOrGetter<FrontXoSr[]>) {
 
   const selectedSrId = useRouteQuery('id')
 
-  const { run, canRun: canDeleteSrs, isRunning: isDeletingSrs } = useXoSrDeleteJob(srs)
+  const {
+    run,
+    canRun: canDeleteSrs,
+    isRunning: isDeletingSrs,
+    isRestricted: isDeleteSrsRestricted,
+  } = useXoSrDeleteJob(srs)
 
   const { open } = useDeleteModal()
 
@@ -41,5 +46,5 @@ export function useSrDelete(rawSrs: MaybeRefOrGetter<FrontXoSr[]>) {
     })
   }
 
-  return { deleteSrs, canDeleteSrs, isDeletingSrs }
+  return { deleteSrs, canDeleteSrs, isDeletingSrs, isDeleteSrsRestricted }
 }

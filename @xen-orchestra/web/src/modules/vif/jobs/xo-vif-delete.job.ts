@@ -1,11 +1,13 @@
 import { xoVifsArg } from '@/modules/vif/jobs/xo-vif-args.ts'
-import type { FrontXoVif } from '@/modules/vif/remote-resources/use-xo-vif-collection.ts'
+import { type FrontXoVif, vifFields } from '@/modules/vif/remote-resources/use-xo-vif-collection.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { fetchDelete } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
 
 export const useXoVifDeleteJob = defineJob('vif.delete', [xoVifsArg], () => {
   const { t } = useI18n()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(vifs: FrontXoVif[]) {
@@ -36,6 +38,8 @@ export const useXoVifDeleteJob = defineJob('vif.delete', [xoVifsArg], () => {
       if (vifs.some(vif => vif.attached)) {
         throw new JobError(t('job:vif-delete:blocked-operation'))
       }
+
+      requirePrivilege({ resource: 'vif', action: 'delete', objects: vifs, knownFields: vifFields })
     },
   }
 })

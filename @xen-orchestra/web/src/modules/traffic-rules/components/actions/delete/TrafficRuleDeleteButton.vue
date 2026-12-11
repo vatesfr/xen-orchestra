@@ -3,6 +3,7 @@
     :hint="deleteTrafficRulesErrorMessage"
     :disabled="!canDeleteTrafficRules"
     :busy="isDeletingTrafficRules"
+    :restricted="isDeleteTrafficRulesRestricted"
     @click="deleteTrafficRules()"
   />
 </template>
@@ -16,6 +17,11 @@ const { rule } = defineProps<{
   rule: TrafficRule
 }>()
 
-const { deleteTrafficRules, canDeleteTrafficRules, isDeletingTrafficRules, deleteTrafficRulesErrorMessage } =
-  useTrafficRuleDelete(() => [rule])
+const {
+  deleteTrafficRules,
+  canDeleteTrafficRules,
+  isDeletingTrafficRules,
+  deleteTrafficRulesErrorMessage,
+  isDeleteTrafficRulesRestricted,
+} = useTrafficRuleDelete(() => [rule])
 </script>

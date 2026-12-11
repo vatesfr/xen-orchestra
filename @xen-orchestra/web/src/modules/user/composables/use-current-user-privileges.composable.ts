@@ -3,10 +3,11 @@ import { useXoCurrentUser } from '@/modules/user/remote-resources/use-xo-current
 import { hasPrivilegeOn, type SupportedActions, type SupportedResource } from '@xen-orchestra/acl'
 import { computed } from 'vue'
 
-type PrivilegeRequest<TResource extends SupportedResource> = {
+export type PrivilegeRequest<TResource extends SupportedResource, TObject extends object> = {
   resource: TResource
   action: SupportedActions<TResource>
-  objects: object | object[]
+  objects: TObject | TObject[]
+  knownFields?: readonly NoInfer<Extract<keyof TObject, string>>[]
 }
 
 function isUndecidablePrivilegeError(error: unknown) {
@@ -20,18 +21,23 @@ export function useCurrentUserPrivileges() {
 
   const shouldFetchPrivileges = computed(() => currentUser.value !== undefined && !isAdmin.value)
 
-  const { currentUserPrivileges, areCurrentUserPrivilegesReady } = useXoCurrentUserPrivilegeCollection({
-    isEnabled: shouldFetchPrivileges,
-  })
+  const { currentUserPrivileges, areCurrentUserPrivilegesReady, hasCurrentUserPrivilegeFetchError } =
+    useXoCurrentUserPrivilegeCollection({
+      isEnabled: shouldFetchPrivileges,
+    })
 
   const isReady = computed(
     () => currentUser.value !== undefined && (isAdmin.value || areCurrentUserPrivilegesReady.value)
   )
 
-  function checkPrivilege<TResource extends SupportedResource>(
-    request: PrivilegeRequest<TResource>,
-    knownFields?: string[]
-  ) {
+  const isSettled = computed(
+    () => isReady.value || (shouldFetchPrivileges.value && hasCurrentUserPrivilegeFetchError.value)
+  )
+
+  function maybeCan<TResource extends SupportedResource, TObject extends object>({
+    knownFields = [],
+    ...privilege
+  }: PrivilegeRequest<TResource, TObject>) {
     if (currentUser.value === undefined || !isReady.value) {
       return false
     }
@@ -40,27 +46,13 @@ export function useCurrentUserPrivileges() {
       return true
     }
 
-    return hasPrivilegeOn({
-      user: currentUser.value,
-      userPrivileges: currentUserPrivileges.value,
-      ...request,
-      knownFields,
-    })
-  }
-
-  function can<TResource extends SupportedResource>(request: PrivilegeRequest<TResource>) {
     try {
-      return checkPrivilege(request)
-    } catch (error) {
-      console.error(error)
-
-      return false
-    }
-  }
-
-  function maybeCan<TResource extends SupportedResource>(request: PrivilegeRequest<TResource>) {
-    try {
-      return checkPrivilege(request, [])
+      return hasPrivilegeOn({
+        user: currentUser.value,
+        userPrivileges: currentUserPrivileges.value,
+        ...privilege,
+        knownFields: [...knownFields],
+      })
     } catch (error) {
       if (isUndecidablePrivilegeError(error)) {
         return true
@@ -72,5 +64,5 @@ export function useCurrentUserPrivileges() {
     }
   }
 
-  return { can, maybeCan, isAdmin, isReady }
+  return { maybeCan, isAdmin, isReady, isSettled }
 }

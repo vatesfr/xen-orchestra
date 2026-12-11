@@ -5,10 +5,11 @@
     :disabled="!canSuspend"
     icon="fa:moon"
     :busy="isRunning"
+    :restricted="isRestricted"
     @click="suspendJob()"
   >
     {{ t('action:suspend') }}
-    <i v-if="!canSuspend" class="em-dash-prefix">{{ t('vm-tools-missing') }}</i>
+    <i v-if="!canSuspend && !isRestricted" class="em-dash-prefix">{{ t('vm-tools-missing') }}</i>
   </MenuItem>
 </template>
 
@@ -30,7 +31,7 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { run: suspend, canRun, isRunning } = useXoVmSuspendJob(() => [vm])
+const { run: suspend, canRun, isRunning, isRestricted } = useXoVmSuspendJob(() => [vm])
 const { xo5VmAdvancedHref } = useXo5VmRoute(() => vm)
 
 const canSuspend = computed(() => !isVmMissingGuestToolsFor(vm, VM_OPERATIONS.SUSPEND))
