@@ -4,7 +4,11 @@ import { type RouteLocationRaw, type RouteRecordName, useRoute, useRouter } from
 const TAB_MEMORY_DISPATCHER = 'tab-memory.dispatcher'
 const TAB_MEMORY_LAST = 'tab-memory.last'
 
-export function useDefaultTab(dispatcherRouteName: RouteRecordName & string, defaultTab: string) {
+export function useDefaultTab(
+  dispatcherRouteName: RouteRecordName & string,
+  defaultTab: string,
+  { ignoredPages = [] }: { ignoredPages?: string[] } = {}
+) {
   const router = useRouter()
   const route = useRoute()
 
@@ -27,6 +31,10 @@ export function useDefaultTab(dispatcherRouteName: RouteRecordName & string, def
       }
 
       const tab = name.slice(dispatcherRouteName.length).split('/')[1] ?? defaultTab
+
+      if (ignoredPages.includes(tab)) {
+        return
+      }
 
       localStorage.setItem(TAB_MEMORY_DISPATCHER, dispatcherRouteName)
       localStorage.setItem(TAB_MEMORY_LAST, tab)
