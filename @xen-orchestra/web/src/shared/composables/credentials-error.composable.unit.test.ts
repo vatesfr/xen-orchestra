@@ -1,7 +1,8 @@
 import { useCredentialsError } from '@/shared/composables/credentials-error.composable.ts'
-import { dangerMessage, invalidCredentialsMessage } from '@/test/form-messages.ts'
+import { invalidCredentialsMessage } from '@/test/form-messages.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { computed, nextTick, ref } from 'vue'
 
 function mountCredentialsError(fieldError?: InputWrapperMessage) {
@@ -25,7 +26,7 @@ describe('withCredentialsError', () => {
   })
 
   it('keeps the field own error over the credentials error', () => {
-    const ownError = dangerMessage('Username is required.')
+    const ownError = toDangerMessage('Username is required.')
     const { result } = mountCredentialsError(ownError)
 
     result.showCredentialsError()

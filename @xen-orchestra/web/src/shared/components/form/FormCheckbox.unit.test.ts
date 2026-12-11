@@ -1,8 +1,8 @@
 import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
-import { dangerMessage } from '@/test/form-messages.ts'
-import { getCheckbox } from '@/test/get-checkbox.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
+import { getCheckbox } from '@core-test/checkbox.ts'
 import { setFieldValue } from '@core-test/field-events.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
 import { readForwardedFlag } from '@core-test/read-forwarded-flag.ts'
@@ -46,7 +46,7 @@ it('emits the new value when toggled', async () => {
 })
 
 it('ignores the validation bindings it receives with its field bindings', () => {
-  const wrapper = mountCheckbox({}, { attrs: { error: dangerMessage('Required'), onBlur: () => {} } })
+  const wrapper = mountCheckbox({}, { attrs: { error: toDangerMessage('Required'), onBlur: () => {} } })
 
   expect(findInfoLabels(wrapper)).toEqual([])
   expect(wrapper.attributes()).not.toHaveProperty('error')

@@ -4,7 +4,7 @@ import { useNewSrForm } from '@/modules/storage-repository/form/new/use-new-sr-f
 import type { NewSrType } from '@/modules/storage-repository/types/xo-sr-create.type.ts'
 import { createHost } from '@/test/create-host.ts'
 import { createPool, DISKOR_POOL_NAME, OTHER_POOL_ID, UNKNOWN_POOL_ID } from '@/test/create-pool.ts'
-import { dangerMessage, requiredMessage } from '@/test/form-messages.ts'
+import { requiredMessage } from '@/test/form-messages.ts'
 import { t } from '@/test/i18n.ts'
 import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
@@ -13,6 +13,7 @@ import { mountWithSetupResult } from '@/test/mount-with-setup.ts'
 import type { FormSelectId } from '@core/packages/form-select'
 import { OVERLAY_ABORT_EVENT } from '@core/packages/overlay/symbols.ts'
 import { SR_ACCESS_MODE } from '@core/types/storage-repository.type.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { renderSelect } from '@core-test/mount-with-select.ts'
 import { chooseSelectOption } from '@core-test/select.ts'
 import { flushPromises } from '@vue/test-utils'
@@ -213,7 +214,7 @@ describe('submit', () => {
     await fillSharedSr(form)
 
     expect(await form.submit()).toBeUndefined()
-    expect(form.poolSelectBindings.error).toEqual(dangerMessage(form.t('pool-required')))
+    expect(form.poolSelectBindings.error).toEqual(toDangerMessage(form.t('pool-required')))
   })
 
   it.each([
