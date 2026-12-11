@@ -47,7 +47,7 @@ export const DETACHED_EMPTY_VDI_PAYLOAD: NewVdiPayload = { ...EMPTY_VDI_PAYLOAD,
 
 export const EMPTY_VDI_RESULT: VdiCreateOrImportPayload = { source: VDI_SOURCE.EMPTY, payload: EMPTY_VDI_PAYLOAD }
 
-export const IMPORT_VDI_PAYLOAD: ImportVdiPayload = { ...VDI_SHARED_PAYLOAD, file: VDI_FORM_FILE }
+export const IMPORT_VDI_PAYLOAD: ImportVdiPayload = { ...VDI_SHARED_PAYLOAD, file: VDI_FORM_FILE, format: 'raw' }
 
 // The same import, attached to no VM
 export const DETACHED_IMPORT_VDI_PAYLOAD: ImportVdiPayload = { ...IMPORT_VDI_PAYLOAD, vm: undefined }

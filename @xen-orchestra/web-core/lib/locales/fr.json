@@ -1408,6 +1408,7 @@
   "only-available-with-static-ip": "Disponible uniquement avec une IP statique",
   "only-backup-repositories-using-this-proxy": "Seuls les backup repositories utilisant ce proxy peuvent être sélectionnés.",
   "only-backup-repositories-without-proxy": "Seuls les backup repositories sans proxy peuvent être sélectionnés.",
+  "only-dynamic-or-differencing-vhd-accepted": "Seuls les fichiers VHD dynamiques ou de différenciation sont acceptés.",
   "only-file-types-accepted": "Seuls les fichiers {types} sont acceptés.",
   "only-n-of-total-vms-will-be-deleted": "Seule 1 VM sur les {total} sélectionnées sera supprimée. | Seules {n} VMs sur les {total} sélectionnées seront supprimées.",
   "only-n-of-total-vms-will-be-migrated": "Seule 1 VM sur les {total} sélectionnées sera migrée. | Seules {n} VMs sur les {total} sélectionnées seront migrées.",
