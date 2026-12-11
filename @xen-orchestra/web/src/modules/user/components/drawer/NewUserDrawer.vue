@@ -28,10 +28,29 @@
         />
 
         <div v-show="currentStep === 'roles'" class="roles">
-          <UiAlert accent="info">
+          <UiRichRadioButtonGroup accent="brand" :label="t('permission')">
+            <UiRichRadioButton
+              v-model="formData.roles.permission"
+              accent="brand"
+              value="none"
+              :description="t('user:permission-user-description')"
+            >
+              {{ t('user') }}
+            </UiRichRadioButton>
+            <UiRichRadioButton
+              v-model="formData.roles.permission"
+              accent="brand"
+              value="admin"
+              :description="t('user:permission-admin-description')"
+            >
+              {{ t('admin') }}
+            </UiRichRadioButton>
+          </UiRichRadioButtonGroup>
+          <UiAlert v-show="!isAdmin" accent="info">
             {{ t('user:roles-from-groups-info') }}
           </UiAlert>
           <RolesSelectionTable
+            v-show="!isAdmin"
             v-model:selected-role-ids="formData.roles.roleIds"
             :roles
             :inherited-role-ids
@@ -45,6 +64,7 @@
           :details="formData.details"
           :groups="selectedGroups"
           :direct-role-ids
+          :is-admin
           @edit="step => backTo(step)"
         />
       </UiStepper>
@@ -77,6 +97,8 @@ import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelBut
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
+import UiRichRadioButton from '@core/components/ui/rich-radio-button/UiRichRadioButton.vue'
+import UiRichRadioButtonGroup from '@core/components/ui/rich-radio-button-group/UiRichRadioButtonGroup.vue'
 import UiStepper from '@core/components/ui/stepper/UiStepper.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -96,6 +118,7 @@ const {
   formData,
   selectedGroups,
   inheritedRoleIds,
+  isAdmin,
   directRoleIds,
   currentStep,
   next,
