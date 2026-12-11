@@ -8,6 +8,7 @@ import {
   isImportableVhd,
 } from '@/modules/vdi/utils/import-vdi-file.util.ts'
 import { required, withMessage } from '@core/packages/form-validation'
+import { useMapper } from '@core/packages/mapper'
 import { useValidatedForm } from '@core/packages/validated-form'
 import { removeFileExtension } from '@core/utils/file-name.util.ts'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
@@ -18,10 +19,12 @@ type ImportVdiFileFormData = {
   file: File | undefined
 }
 
-type RejectedImportVdiFileReason = 'extension' | ImportVdiFormat
-
 // A RAW file has no header to check
-const IS_IMPORTABLE_BY_FORMAT: Partial<Record<ImportVdiFormat, (file: File) => Promise<boolean>>> = {
+type CheckedImportVdiFormat = Exclude<ImportVdiFormat, 'raw'>
+
+type RejectedImportVdiFileReason = 'extension' | CheckedImportVdiFormat
+
+const IS_IMPORTABLE_BY_FORMAT: Record<CheckedImportVdiFormat, (file: File) => Promise<boolean>> = {
   vhd: isImportableVhd,
   qcow2: isImportableQcow2,
 }
@@ -48,9 +51,9 @@ export function useImportVdiFileForm(nameLabel: Ref<string>) {
 
   async function selectFile(file: File) {
     const format = getImportVdiFormat(file)
-    const isImportable = format === undefined ? undefined : IS_IMPORTABLE_BY_FORMAT[format]
+    const isRejected = format !== undefined && format !== 'raw' && !(await IS_IMPORTABLE_BY_FORMAT[format](file))
 
-    if (isImportable !== undefined && !(await isImportable(file))) {
+    if (isRejected) {
       rejectedFileReason.value = format
 
       return
@@ -78,18 +81,19 @@ export function useImportVdiFileForm(nameLabel: Ref<string>) {
     return { ...shared, file, format: getImportVdiFormat(file)! }
   }
 
-  const rejectedFileMessage = computed(() => {
-    switch (rejectedFileReason.value) {
-      case 'extension':
-        return toDangerMessage(t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPES.join(', ') }))
-      case 'vhd':
-        return toDangerMessage(t('only-dynamic-or-differencing-vhd-accepted'))
-      case 'qcow2':
-        return toDangerMessage(t('only-valid-qcow2-accepted'))
-      default:
-        return undefined
-    }
-  })
+  const rejectedFileLabel = useMapper<RejectedImportVdiFileReason, string>(
+    () => rejectedFileReason.value,
+    () => ({
+      extension: t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPES.join(', ') }),
+      vhd: t('only-dynamic-or-differencing-vhd-accepted'),
+      qcow2: t('only-valid-qcow2-accepted'),
+    }),
+    'extension'
+  )
+
+  const rejectedFileMessage = computed(() =>
+    rejectedFileReason.value === undefined ? undefined : toDangerMessage(rejectedFileLabel.value)
+  )
 
   const fileBindings = computed(() => ({
     label: t('file'),
