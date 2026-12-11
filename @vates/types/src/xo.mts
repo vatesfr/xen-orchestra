@@ -221,6 +221,8 @@ export type XoVmBackupArchive = {
   tags: string[]
 }
 
+// no `id` here: each archive type brands its own, an intersection of two brands would be `never`
+// and assignable to every other id
 type XoMetadataBackupArchive = {
   backupRepository: XoBackupRepository['id']
   jobId: XoVmBackupJob['id']

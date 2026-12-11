@@ -1,8 +1,8 @@
 <template>
   <VtsSidePanel :has-selection="!!backupJob" @close="emit('close')">
     <template v-if="backupJob" #actions>
+      <BackupJobChangeStateButton :backup-job />
       <BackupJobEditButton :backup-job />
-      <BackupJobDeleteButton :backup-job />
     </template>
     <template v-if="backupJob" #more-actions>
       <BackupJobMoreActions :backup-job />
@@ -30,7 +30,7 @@
 
 <script lang="ts" setup>
 import BackupJobMoreActions from '@/modules/backup-job/components/actions/BackupJobMoreActions.vue'
-import BackupJobDeleteButton from '@/modules/backup-job/components/actions/delete/BackupJobDeleteButton.vue'
+import BackupJobChangeStateButton from '@/modules/backup-job/components/actions/change-state/BackupJobChangeStateButton.vue'
 import BackupJobEditButton from '@/modules/backup-job/components/actions/edit/BackupJobEditButton.vue'
 import BackupJobBackedUpVmsCard from '@/modules/backup-job/components/list/panel/cards/BackupJobBackedUpVmsCard.vue'
 import BackupJobInfosCard from '@/modules/backup-job/components/list/panel/cards/BackupJobInfosCard.vue'
@@ -38,27 +38,11 @@ import BackupJobLogsCard from '@/modules/backup-job/components/list/panel/cards/
 import BackupJobSchedulesCard from '@/modules/backup-job/components/list/panel/cards/BackupJobSchedulesCard.vue'
 import BackupJobSettingsCard from '@/modules/backup-job/components/list/panel/cards/BackupJobSettingsCard.vue'
 import BackupJobTargetsCard from '@/modules/backup-job/components/list/panel/cards/BackupJobTargetsCard.vue'
+import { useXoBackupJobTargets } from '@/modules/backup-job/composables/use-xo-backup-job-targets.composable.ts'
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
-import {
-  getDynamicBackupRepositoryTargets,
-  getDynamicStorageRepositoryTargets,
-} from '@/modules/backup-job/utils/backup-job-dynamic-targets.util.ts'
-import {
-  BACKUP_REPOSITORY_EXPRESSION_KEY,
-  formatContextExpressionQuery,
-  STORAGE_REPOSITORY_EXPRESSION_KEY,
-} from '@/modules/backup-job/utils/backup-job-expression-context.util.ts'
-import { BACKUP_JOB_LAST_RUNS_COUNT, getTargetIds } from '@/modules/backup-job/utils/xo-backup-job.util.ts'
+import { BACKUP_JOB_LAST_RUNS_COUNT } from '@/modules/backup-job/utils/xo-backup-job.util.ts'
 import { useXoBackupLogCollection } from '@/modules/backup-log/remote-resources/use-xo-backup-log-collection.ts'
-import {
-  useXoBackupRepositoryCollection,
-  type FrontXoBackupRepository,
-} from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import { useXoScheduleCollection } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
-import {
-  useXoSrCollection,
-  type FrontXoSr,
-} from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import VtsSidePanel from '@core/components/panel/VtsSidePanel.vue'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import { computed } from 'vue'
@@ -78,49 +62,12 @@ const { schedulesByJobId } = useXoScheduleCollection()
 
 const { getLastNBackupLogsByJobId } = useXoBackupLogCollection()
 
-const { srs, getSrsByIds } = useXoSrCollection()
-
-const { backupRepositories, getBackupRepositoriesByIds } = useXoBackupRepositoryCollection()
-
 const schedules = computed(() => (backupJob !== undefined ? (schedulesByJobId.value.get(backupJob.id) ?? []) : []))
 
 const lastBackupLogs = computed(() =>
   backupJob !== undefined ? getLastNBackupLogsByJobId(backupJob.id, BACKUP_JOB_LAST_RUNS_COUNT) : []
 )
 
-const backupRepositoryTargets = computed(() => {
-  if (backupJob === undefined) {
-    return []
-  }
-
-  if (typeof backupJob.remotes === 'string') {
-    return getDynamicBackupRepositoryTargets(backupRepositories.value, backupJob.remotes, backupJob.proxy)
-  }
-
-  return getBackupRepositoriesByIds(getTargetIds<FrontXoBackupRepository['id']>(backupJob.remotes))
-})
-
-const storageRepositoryTargets = computed(() => {
-  if (backupJob?.type !== 'backup' || backupJob.srs === undefined) {
-    return []
-  }
-
-  if (typeof backupJob.srs === 'string') {
-    return getDynamicStorageRepositoryTargets(srs.value, backupJob.srs)
-  }
-
-  return getSrsByIds(getTargetIds<FrontXoSr['id']>(backupJob.srs))
-})
-
-const backupRepositoryExpression = computed(() =>
-  typeof backupJob?.remotes === 'string'
-    ? formatContextExpressionQuery(BACKUP_REPOSITORY_EXPRESSION_KEY, backupJob.remotes)
-    : undefined
-)
-
-const storageRepositoryExpression = computed(() =>
-  backupJob?.type === 'backup' && typeof backupJob.srs === 'string'
-    ? formatContextExpressionQuery(STORAGE_REPOSITORY_EXPRESSION_KEY, backupJob.srs)
-    : undefined
-)
+const { backupRepositoryTargets, storageRepositoryTargets, backupRepositoryExpression, storageRepositoryExpression } =
+  useXoBackupJobTargets(() => backupJob)
 </script>

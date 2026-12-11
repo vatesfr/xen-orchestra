@@ -1,4 +1,4 @@
-import { type VNode } from 'vue'
+import type { ComputedRef, VNode } from 'vue'
 
 export type ColumnRenderer<THeadArgs extends any[], TBodyArgs extends any[]> = {
   renderHead: (...args: THeadArgs) => VNode
@@ -6,5 +6,24 @@ export type ColumnRenderer<THeadArgs extends any[], TBodyArgs extends any[]> = {
 }
 
 export type Columns = Record<string, ColumnRenderer<any, any>>
+
+export type ColumnSortDirection = 'asc' | 'desc'
+
+export type ColumnSort<TColumnId extends string = string> = {
+  columnId: TColumnId
+  direction: ColumnSortDirection
+}
+
+export type ColumnSortValue = string | number | null | undefined
+
+export type TableSort<TSortableId extends string = string> = {
+  activeSort: ComputedRef<ColumnSort<TSortableId> | undefined>
+  isSortable: (columnId: string) => columnId is TSortableId
+  setSort(columnId: TSortableId, direction: ColumnSortDirection): void
+}
+
+export type TableItemsSort<TItem, TSortableId extends string = string> = TableSort<TSortableId> & {
+  sortItems: (items: TItem[]) => TItem[]
+}
 
 export type AreAllPropertiesOptional<T> = Record<string, never> extends T ? true : false
