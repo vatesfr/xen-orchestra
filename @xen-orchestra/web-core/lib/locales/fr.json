@@ -1250,7 +1250,6 @@
   "network": "Réseau",
   "network-adapters": "Cartes réseau",
   "network-block-device": "Protocole NBD (Network Block Device)",
-  "network-block-device-nbd": "@:network-block-device",
   "network-config": "Configuration réseau",
   "network-create:warning:mtu-out-of-range": "Le MTU doit être compris entre {min} et {max}.",
   "network-create:warning:vlan-out-of-range": "Le VLAN doit être compris entre {min} et {max}.",

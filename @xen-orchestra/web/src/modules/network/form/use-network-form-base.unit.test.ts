@@ -1,6 +1,6 @@
 import {
   type BaseNetworkFormData,
-  useMtuOutOfRangeWarning,
+  MTU_RANGE,
   useNetworkFormBase,
 } from '@/modules/network/form/use-network-form-base.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
@@ -13,8 +13,6 @@ import { reactive } from 'vue'
 
 const POOL = createPool()
 
-const MTU_RANGE = { min: 1280, max: 9000 }
-
 mockXoCollections('pool')
 
 beforeEach(() => {
@@ -25,7 +23,7 @@ beforeEach(() => {
 function mountNetworkFormBase(
   poolId: FrontXoPool['id'] | undefined = POOL.id,
   initialData: Partial<BaseNetworkFormData> = {},
-  { withMtuWarning = false } = {}
+  options: { mtuWarning?: boolean } = {}
 ) {
   return mountComposableWithI18n(() => {
     const formData = reactive<BaseNetworkFormData>({
@@ -37,14 +35,7 @@ function mountNetworkFormBase(
       ...initialData,
     })
 
-    // Same warning config as the network and bonded network forms
-    const mtuOutOfRange = useMtuOutOfRangeWarning()
-
-    return useNetworkFormBase(
-      poolId,
-      formData,
-      withMtuWarning ? { warnings: { onBlur: () => ({ mtu: { outOfRange: mtuOutOfRange } }) } } : undefined
-    )
+    return useNetworkFormBase(poolId, formData, undefined, options)
   })
 }
 
@@ -91,7 +82,7 @@ describe('validate', () => {
 
 describe('mtuInputBindings', () => {
   it('warns when the MTU is out of range', async () => {
-    const result = mountNetworkFormBase(POOL.id, { mtu: 100 }, { withMtuWarning: true })
+    const result = mountNetworkFormBase(POOL.id, { mtu: 100 })
 
     await blurMtu(result)
 
@@ -100,8 +91,8 @@ describe('mtuInputBindings', () => {
     )
   })
 
-  it('does not warn about an out-of-range MTU by itself', async () => {
-    const result = mountNetworkFormBase(POOL.id, { mtu: 100 })
+  it('does not warn about an out-of-range MTU when the MTU warning is turned off', async () => {
+    const result = mountNetworkFormBase(POOL.id, { mtu: 100 }, { mtuWarning: false })
 
     await blurMtu(result)
 
@@ -109,7 +100,7 @@ describe('mtuInputBindings', () => {
   })
 
   it('does not warn for an MTU within range', async () => {
-    const result = mountNetworkFormBase(POOL.id, { mtu: MTU_RANGE.max }, { withMtuWarning: true })
+    const result = mountNetworkFormBase(POOL.id, { mtu: MTU_RANGE.max })
 
     await blurMtu(result)
 
@@ -117,7 +108,7 @@ describe('mtuInputBindings', () => {
   })
 
   it('does not warn when the MTU is left empty', async () => {
-    const result = mountNetworkFormBase(POOL.id, { mtu: undefined }, { withMtuWarning: true })
+    const result = mountNetworkFormBase(POOL.id, { mtu: undefined })
 
     await blurMtu(result)
 
@@ -141,28 +132,13 @@ describe('mtuInputBindings', () => {
   })
 })
 
-describe('hasWarningsOnly', () => {
-  it('is false while no warning is displayed', () => {
-    const result = mountNetworkFormBase(POOL.id, { name: 'Network', mtu: 100 }, { withMtuWarning: true })
-
-    expect(result.hasWarningsOnly).toBe(false)
-  })
-
-  it('is true when a warning is displayed without any error', async () => {
-    const result = mountNetworkFormBase(POOL.id, { name: 'Network', mtu: 100 }, { withMtuWarning: true })
+describe('hasWarnings', () => {
+  it('is true once the MTU is out of range', async () => {
+    const result = mountNetworkFormBase(POOL.id, { name: 'Network', mtu: 100 })
 
     await blurMtu(result)
 
-    expect(result.hasWarningsOnly).toBe(true)
-  })
-
-  it('is false when an error is displayed along with the warning', async () => {
-    const result = mountNetworkFormBase(POOL.id, { name: '', mtu: 100 }, { withMtuWarning: true })
-
-    await result.validate()
-    await flushPromises()
-
-    expect(result.hasWarningsOnly).toBe(false)
+    expect(result.hasWarnings).toBe(true)
   })
 })
 

@@ -13,7 +13,7 @@
     </div>
     <NetworkFormSelect v-bind="bondModeSelectBindings" class="bond-mode" />
     <NewNetworkNbdRadio class="nbd" v-bind="nbdRadioBindings" />
-    <NewNetworkButtonsSection :cancel-to :has-warnings-only />
+    <NewNetworkButtonsSection :cancel-to :has-warnings />
   </VtsForm>
 </template>
 
@@ -45,7 +45,7 @@ const {
   descriptionInputBindings,
   nbdRadioBindings,
   bondModeSelectBindings,
-  hasWarningsOnly,
+  hasWarnings,
   validateAndBuildPayload,
 } = useNewBondedNetworkForm()
 

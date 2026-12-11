@@ -1,4 +1,3 @@
-import { getInputWrapper } from '@/test/find-input-labels.ts'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
@@ -19,10 +18,4 @@ export function findDrawerButtonLabels(wrapper: VueWrapper) {
 
 export function getDrawerConfirmButton(wrapper: VueWrapper) {
   return wrapper.getComponent(VtsOverlayConfirmButton)
-}
-
-// A changed value is validated at once, warnings included, but asynchronously
-export async function setDrawerField(wrapper: VueWrapper, label: string, value: string) {
-  await getInputWrapper(wrapper, label).get('input').setValue(value)
-  await flushPromises()
 }

@@ -61,11 +61,7 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
   const { useField: useBindingField, useSelect: useBindingSelect } = useFormBindings(data)
   const { errors: rawErrors, warnings: rawWarnings, validate, reset, handleBlur } = useFormValidation(data, config)
 
-  const hasErrors = computed(() => Object.values(rawErrors.value).some(error => error !== undefined))
-
   const hasWarnings = computed(() => Object.values(rawWarnings.value).some(warning => warning !== undefined))
-
-  const hasWarningsOnly = computed(() => hasWarnings.value && !hasErrors.value)
 
   const selectRegistry = new Map<FormSelectId, keyof TData>()
 
@@ -182,6 +178,6 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
     validate,
     reset,
     handleBlur,
-    hasWarningsOnly,
+    hasWarnings,
   }
 }

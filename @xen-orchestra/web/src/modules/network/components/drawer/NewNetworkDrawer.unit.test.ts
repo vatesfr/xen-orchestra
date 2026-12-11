@@ -2,8 +2,8 @@ import NewNetworkDrawer from '@/modules/network/components/drawer/NewNetworkDraw
 import type { FrontXoPif } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import { createPif } from '@/test/create-pif.ts'
 import { createPool } from '@/test/create-pool.ts'
-import { cancelDrawer, getDrawerConfirmButton, setDrawerField, submitDrawer } from '@/test/drawer.ts'
-import { getInputWrapper } from '@/test/find-input-labels.ts'
+import { cancelDrawer, getDrawerConfirmButton, submitDrawer } from '@/test/drawer.ts'
+import { getInputWrapper, setInputValue } from '@/test/find-input-labels.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
@@ -60,24 +60,24 @@ describe('confirm', () => {
 })
 
 describe('confirm button', () => {
-  it('creates anyway, in warning accent, when only a warning is displayed', async () => {
+  it('creates anyway, in warning accent, when a warning is displayed', async () => {
     const wrapper = await mountDrawer()
     await fillDrawer(wrapper)
 
-    await setDrawerField(wrapper, t('mtu'), '100')
+    await setInputValue(wrapper, t('mtu'), '100')
 
     expect(getDrawerConfirmButton(wrapper).text()).toBe(t('action:create-anyway'))
     expect(getDrawerConfirmButton(wrapper).props('accent')).toBe('warning')
   })
 
-  it('does not create anyway while an error is displayed', async () => {
+  it('still creates anyway while a required field is empty', async () => {
     const wrapper = await mountDrawer()
 
-    await setDrawerField(wrapper, t('mtu'), '100')
+    await setInputValue(wrapper, t('mtu'), '100')
     await submitDrawer(wrapper)
 
-    expect(getDrawerConfirmButton(wrapper).text()).toBe(t('action:create'))
-    expect(getDrawerConfirmButton(wrapper).props('accent')).toBeUndefined()
+    expect(getDrawerConfirmButton(wrapper).text()).toBe(t('action:create-anyway'))
+    expect(getDrawerConfirmButton(wrapper).props('accent')).toBe('warning')
   })
 })
 

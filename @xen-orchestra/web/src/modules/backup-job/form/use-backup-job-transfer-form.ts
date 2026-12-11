@@ -205,7 +205,7 @@ export function useBackupJobTransferForm(
       options: weekDayOptions.value,
     })),
     keyBackupHours: useField('keyBackupHours', () => ({ label: t('hours'), options: hourOptions.value })),
-    preferNbd: useField('preferNbd', () => ({ label: t('network-block-device-nbd'), info: t('nbd-backup-info') })),
+    preferNbd: useField('preferNbd', () => ({ label: t('network-block-device'), info: t('nbd-backup-info') })),
     nbdConcurrency: useField('nbdConcurrency', () => ({
       label: t('nbd-concurrency-per-disk'),
       required: true,

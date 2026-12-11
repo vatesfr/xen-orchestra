@@ -14,7 +14,7 @@ export type BaseNewNetworkPayload = {
 
 export type NewNetworkPayload = BaseNewNetworkPayload & {
   pifRef: XenApiPif['$ref']
-  vlan?: number
+  vlan: number
 }
 
 export const useNetworkCreateJob = defineJob('network.create', [payloadArg], () => {

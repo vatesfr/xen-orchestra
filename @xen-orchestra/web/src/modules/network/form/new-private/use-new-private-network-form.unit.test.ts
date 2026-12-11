@@ -324,6 +324,15 @@ describe('validateAndBuildPayload', () => {
     expect(form.nameInputBindings.error).toEqual(dangerMessage(form.t('name-required')))
   })
 
+  it('builds no payload with a non-integer MTU, and reports it', async () => {
+    const { form } = await mountCompleteForm()
+    form.mtuInputBindings['onUpdate:modelValue'](1450.5)
+
+    expect(await form.validateAndBuildPayload()).toBeUndefined()
+    await flushPromises()
+    expect(form.mtuInputBindings.error).toEqual(dangerMessage(form.t('form:error:integer')))
+  })
+
   it('builds no payload without encapsulation, and reports it', async () => {
     const { form } = mountForm()
     form.nameInputBindings['onUpdate:modelValue']('Private network')
