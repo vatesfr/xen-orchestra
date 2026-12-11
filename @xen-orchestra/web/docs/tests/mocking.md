@@ -90,7 +90,9 @@ A job a single test file mocks needs no shared module: `createJobStub(useXJob)` 
 
 `mock-xo-routes.ts` stands for `useXoRoutes`, the XO 5 routes the app fetches: an XO 5 link reads `https://xo5.example.com/#<path>`.
 
-`mock-xo-user.ts` stands for `useXoUserResource`: `userResourceMock.user` is the user it fetches (`undefined` after a reset).
+`mock-xo-user.ts` stands for `useXoUserResource`: `userResourceMock.user` is the user it fetches (`undefined` after a reset). It fetches no user while its `isEnabled` option is false.
+
+`mock-xo-current-user.ts` stands for `useXoCurrentUser` and `useXoCurrentUserPrivilegeCollection`, which the real `useCurrentUserPrivileges` reads: `currentUserMock.currentUser` is who is logged in (an admin after a reset, `undefined` while not loaded), `currentUserMock.setAdmin(isAdmin)` logs in an admin or a non-admin user, and `currentUserMock.privileges` / `currentUserMock.arePrivilegesReady` (none and true after a reset) are the privileges of a non-admin user.
 
 `mock-collapse-on-overflow.ts` stands for `useCollapseOnOverflow`, which measures a layout a unit test does not have: `collapseOnOverflowMock.collapsedCount` is how many items collapse (0 after a reset), and `collapseOnOverflowMock.resetCollapsedCount` the spy of the `reset` a component calls to measure its items again.
 

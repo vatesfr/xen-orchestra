@@ -10,6 +10,7 @@ import { findTooltipContent } from '@/test/find-tooltip-content.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { currentUserMock, mockXoCurrentUser } from '@/test/mock-xo-current-user.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { userResourceMock, mockXoUser } from '@/test/mock-xo-user.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
@@ -27,12 +28,15 @@ mockXoVmCollection()
 
 mockXoUser()
 
+mockXoCurrentUser()
+
 mockXoRoutes()
 
 beforeEach(() => {
   xoCollectionsMock.reset()
   vmCollectionMock.reset()
   userResourceMock.reset()
+  currentUserMock.reset()
 })
 
 function createTemplate(overrides: Partial<FrontXoVmTemplate> = {}) {
@@ -197,4 +201,4 @@ it('ignores a same-uuid template belonging to another pool', () => {
   expect(findCardLabelledValues(wrapper)).toMatchObject({ [t('template')]: 'Debian 12 (removed)' })
 })
 
-itShowsVmCreator(() => findCardLabelledValues(mountInfoCard()), { withEmailFallback: true })
+itShowsVmCreator(vm => findCardLabelledValues(mountInfoCard(vm)), { withEmailFallback: true })
