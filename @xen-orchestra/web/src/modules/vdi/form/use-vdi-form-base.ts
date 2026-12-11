@@ -8,8 +8,8 @@ import {
 import { isWritableSrOfPool } from '@/modules/storage-repository/utils/xo-sr.util.ts'
 import { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
+import { getVdiFormTargetSr, getVdiFormTargetVm, type VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
 import { useXoVmDisksSrs } from '@/modules/vm/composables/xo-vm-disks-srs.composable.ts'
-import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import { objectIcon } from '@core/icons'
 import {
@@ -27,9 +27,6 @@ export type BaseVdiFormData = {
   sr: FrontXoSr['id'] | undefined
 }
 
-// What the VDI is for: a VM, which it is then attached to, or an SR, where it stays unattached
-export type VdiFormTarget = { vm: FrontXoVm } | { sr: FrontXoSr }
-
 export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknown>>(
   rawTarget: MaybeRefOrGetter<VdiFormTarget>,
   formData: T,
@@ -39,9 +36,9 @@ export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknow
 
   const target = toComputed(rawTarget)
 
-  const vm = computed(() => ('vm' in target.value ? target.value.vm : undefined))
+  const vm = computed(() => getVdiFormTargetVm(target.value))
 
-  const poolId = computed(() => ('vm' in target.value ? target.value.vm : target.value.sr).$pool)
+  const poolId = computed(() => (vm.value ?? getVdiFormTargetSr(target.value))?.$pool)
 
   const baseConfig: FormValidationConfig<BaseVdiFormData> = {
     errors: {

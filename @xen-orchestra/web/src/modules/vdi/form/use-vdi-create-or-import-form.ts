@@ -1,11 +1,12 @@
 import { useImportVdiFileForm } from '@/modules/vdi/form/import/use-import-vdi-file-form.ts'
 import { useNewVdiForm } from '@/modules/vdi/form/new/use-new-vdi-form.ts'
-import { type BaseVdiFormData, useVdiFormBase, type VdiFormTarget } from '@/modules/vdi/form/use-vdi-form-base.ts'
+import { type BaseVdiFormData, useVdiFormBase } from '@/modules/vdi/form/use-vdi-form-base.ts'
 import type { NewVdiPayload, VdiBasePayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import type { ImportVdiPayload } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
+import { getVdiFormTargetSr, type VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import { required, withMessage } from '@core/packages/form-validation'
-import { type MaybeRefOrGetter, reactive, toRef } from 'vue'
+import { type MaybeRefOrGetter, reactive, toRef, toValue } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 // The sources a VDI can be created or imported from, URL aside (not available yet)
@@ -27,7 +28,8 @@ export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiFormTarget>
 
   const formData = reactive<VdiCreateOrImportFormData>({
     source: VDI_SOURCE.EMPTY,
-    sr: undefined,
+    // An SR target is only the default SR: the user can pick another one
+    sr: getVdiFormTargetSr(toValue(target))?.id,
     name_label: '',
     name_description: '',
   })

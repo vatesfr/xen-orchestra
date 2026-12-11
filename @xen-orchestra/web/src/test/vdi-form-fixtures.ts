@@ -1,7 +1,9 @@
+import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import type { NewVbdPayload } from '@/modules/vbd/jobs/xo-vbd-create.job.ts'
 import type { VdiCreateOrImportPayload } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
 import type { NewVdiPayload, VdiBasePayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import type { ImportVdiPayload } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
+import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
 import { ONE_GB, VDI_SOURCE } from '@/shared/constants.ts'
 import { createSr } from '@/test/create-sr.ts'
 import { createVdi } from '@/test/create-vdi.ts'
@@ -22,6 +24,16 @@ export const VDI_FORM_PV_VM = createVm({ virtualizationMode: DOMAIN_TYPE.PV })
 
 // The only SR of the pool of the VM
 export const VDI_FORM_SR = createSr({ $pool: VDI_FORM_VM.$pool })
+
+// That SR as what the new VDI is for: the VDI is then attached to no VM
+export const VDI_FORM_SR_TARGET: VdiFormTarget = { sr: VDI_FORM_SR }
+
+// An SR a test adds to that pool, to pick instead of the SR target
+export const VDI_FORM_OTHER_SR = createSr({
+  id: 'sr-other' as FrontXoSr['id'],
+  name_label: 'Other SR',
+  $pool: VDI_FORM_VM.$pool,
+})
 
 export const VDI_FORM_FILE = createFile('my-disk.raw')
 

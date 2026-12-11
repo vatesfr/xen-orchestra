@@ -3,10 +3,10 @@ import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { EMPTY_VDI_PAYLOAD, VDI_FORM_PV_VM, VDI_FORM_VM, VDI_SHARED_PAYLOAD } from '@/test/vdi-form-fixtures.ts'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 
-function mountNewVdiForm({
-  vm = VDI_FORM_VM,
-  allocatedSpace,
-}: { vm?: typeof VDI_FORM_VM; allocatedSpace?: number } = {}) {
+// `vm: undefined` mounts the form of a VDI attached to no VM
+function mountNewVdiForm(options: { vm?: typeof VDI_FORM_VM; allocatedSpace?: number } = {}) {
+  const { allocatedSpace } = options
+  const vm = 'vm' in options ? options.vm : VDI_FORM_VM
   const form = mountComposableWithI18n(() => useNewVdiForm(vm))
   form.allocatedSpaceBindings['onUpdate:modelValue'](allocatedSpace)
 
@@ -44,6 +44,7 @@ describe('isPv', () => {
   it.each([
     [true, 'a PV VM', VDI_FORM_PV_VM],
     [false, 'an HVM VM', VDI_FORM_VM],
+    [false, 'no VM', undefined],
   ])('is %s for %s', (isPv, _, vm) => {
     expect(mountNewVdiForm({ vm }).isPv).toBe(isPv)
   })
@@ -70,6 +71,13 @@ describe('buildPayload', () => {
 
   it('leaves the boot of an HVM VM aside', () => {
     const form = mountNewVdiForm({ allocatedSpace: 10 })
+    form.bootable = true
+
+    expect(form.buildPayload(VDI_SHARED_PAYLOAD)).not.toHaveProperty('bootable')
+  })
+
+  it('leaves the boot aside without a VM', () => {
+    const form = mountNewVdiForm({ vm: undefined, allocatedSpace: 10 })
     form.bootable = true
 
     expect(form.buildPayload(VDI_SHARED_PAYLOAD)).not.toHaveProperty('bootable')

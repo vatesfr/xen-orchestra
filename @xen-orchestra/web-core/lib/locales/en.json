@@ -1885,6 +1885,7 @@
   "sr-disconnect-title": "You are about to disconnect 1 SR | You are about to disconnect {n} SRs",
   "sr-group-iso": "ISO SR",
   "sr-group-vdi": "VDI SR",
+  "sr-is-disconnected": "This SR is disconnected.",
   "sr-is-unwritable": "This SR is unwritable.",
   "sr-preferred-image-formats": "Preferred image formats",
   "sr-preferred-image-formats-info": "Disk formats in descending order of priority.",

@@ -2,6 +2,7 @@ import VdiCreateOrImportDrawer from '@/modules/vdi/components/drawer/VdiCreateOr
 import NewVdiAllocatedSpaceInput from '@/modules/vdi/components/form/new/NewVdiAllocatedSpaceInput.vue'
 import NewVdiOptions from '@/modules/vdi/components/form/new/NewVdiOptions.vue'
 import { IMPORT_VDI_ACCEPTED_FILE_TYPES } from '@/modules/vdi/utils/import-vdi-file.util.ts'
+import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
 import { createVhdFile, VHD_DISK_TYPE } from '@/test/create-vhd-file.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
 import { getInputMessage, getInputWrapper } from '@/test/find-input-labels.ts'
@@ -17,9 +18,11 @@ import {
   IMPORT_VDI_RESULT,
   EMPTY_VDI_PAYLOAD,
   VDI_FORM_FILE,
+  VDI_FORM_OTHER_SR,
   VDI_FORM_PV_VM,
   VDI_FORM_REPLACED_FILE,
   VDI_FORM_SR,
+  VDI_FORM_SR_TARGET,
   VDI_FORM_VM,
   VDI_SHARED_PAYLOAD,
 } from '@/test/vdi-form-fixtures.ts'
@@ -29,7 +32,7 @@ import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { getCheckbox, getUiCheckbox } from '@core-test/checkbox.ts'
 import { checkRadioButton, getRadioButton } from '@core-test/radio-button.ts'
-import { findSelectOptionLabels, openSelect, pickSelectOption } from '@core-test/select.ts'
+import { findSelectOptionLabels, findShownSelections, openSelect, pickSelectOption } from '@core-test/select.ts'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
@@ -44,9 +47,10 @@ beforeEach(() => {
 
 async function mountDrawer({
   vm = VDI_FORM_VM,
+  target = { vm },
   isImportRunning = false,
-}: { vm?: typeof VDI_FORM_VM; isImportRunning?: boolean } = {}) {
-  const wrapper = mountWithProps(VdiCreateOrImportDrawer, { target: { vm }, isImportRunning })
+}: { vm?: typeof VDI_FORM_VM; target?: VdiFormTarget; isImportRunning?: boolean } = {}) {
+  const wrapper = mountWithProps(VdiCreateOrImportDrawer, { target, isImportRunning })
   await flushPromises()
 
   return wrapper
@@ -101,6 +105,17 @@ it('tells which fields are required', async () => {
   expect((await mountDrawer()).findComponent(VtsRequiredHint).exists()).toBe(true)
 })
 
+it('preselects the SR the VDI is for', async () => {
+  xoCollectionsMock.srs.value = [VDI_FORM_OTHER_SR, VDI_FORM_SR]
+  const wrapper = await mountDrawer({ target: VDI_FORM_SR_TARGET })
+  const srField = getInputWrapper(wrapper, t('storage-repository'))
+
+  const selections = findShownSelections(srField)
+  await openSelect(srField)
+
+  expect(selections).toEqual([findSelectOptionLabels(wrapper)[1]])
+})
+
 describe('source', () => {
   it('offers the File source, the URL one coming later', async () => {
     const wrapper = await mountDrawer()
@@ -130,6 +145,13 @@ describe('source', () => {
     await chooseSources(wrapper, [t('file')])
 
     expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([VtsFileInput])
+    expect(findTitles(wrapper)).not.toContain(t('options'))
+  })
+
+  it('shows the allocated space and no options for an empty VDI attached to no VM', async () => {
+    const wrapper = await mountDrawer({ target: VDI_FORM_SR_TARGET })
+
+    expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([NewVdiAllocatedSpaceInput])
     expect(findTitles(wrapper)).not.toContain(t('options'))
   })
 })
