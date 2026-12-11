@@ -46,7 +46,7 @@ export async function isImportableVhd(file: File): Promise<boolean> {
     return false
   }
 
-  const cookie = new TextDecoder().decode(footer.slice(0, VHD_COOKIE.length))
+  const cookie = new TextDecoder().decode(new Uint8Array(footer, 0, VHD_COOKIE.length))
 
   if (cookie !== VHD_COOKIE) {
     return false
@@ -58,7 +58,7 @@ export async function isImportableVhd(file: File): Promise<boolean> {
 }
 
 const QCOW2_HEADER_SIZE = 32
-export const QCOW2_MAGIC = 0x514649fb
+const QCOW2_MAGIC = 0x514649fb
 
 // Same check as the server, which needs the first 32 bytes of the header to read the virtual size
 export async function isImportableQcow2(file: File): Promise<boolean> {
