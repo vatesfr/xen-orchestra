@@ -9,9 +9,7 @@
 
 > Users must be able to say: "Nice enhancement, I'm eager to test it"
 
-- [VDI] Import a RAW disk file from your computer as a new disk of a VM (PR [#11019](https://github.com/vatesfr/xen-orchestra/pull/11019))
-- [VDI] Import a dynamic or differencing VHD disk file from your computer as a new disk of a VM (PR [#11021](https://github.com/vatesfr/xen-orchestra/pull/11021))
-- [VDI] Import a QCOW2 disk file from your computer as a new disk of a VM (PR [#11032](https://github.com/vatesfr/xen-orchestra/pull/11032))
+- [VDI] Import a RAW, VHD or QCOW2 disk file from your computer as a new disk of a VM (PR [#11052](https://github.com/vatesfr/xen-orchestra/pull/11052))
 
 ### Bug fixes
 
