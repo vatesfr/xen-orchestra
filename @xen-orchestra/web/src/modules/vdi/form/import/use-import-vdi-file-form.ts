@@ -3,6 +3,8 @@ import type { ImportVdiPayload } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
 import {
   getImportVdiFormat,
   IMPORT_VDI_ACCEPTED_FILE_TYPES,
+  type ImportVdiFormat,
+  isImportableQcow2,
   isImportableVhd,
 } from '@/modules/vdi/utils/import-vdi-file.util.ts'
 import { required, withMessage } from '@core/packages/form-validation'
@@ -14,6 +16,14 @@ import { useI18n } from 'vue-i18n'
 
 type ImportVdiFileFormData = {
   file: File | undefined
+}
+
+type RejectedImportVdiFileReason = 'extension' | ImportVdiFormat
+
+// A RAW file has no header to check
+const IS_IMPORTABLE_BY_FORMAT: Partial<Record<ImportVdiFormat, (file: File) => Promise<boolean>>> = {
+  vhd: isImportableVhd,
+  qcow2: isImportableQcow2,
 }
 
 export function useImportVdiFileForm(nameLabel: Ref<string>) {
@@ -32,13 +42,16 @@ export function useImportVdiFileForm(nameLabel: Ref<string>) {
   })
 
   // A rejected file leaves the picked one in place
-  const rejectedFileReason = ref<'extension' | 'vhd'>()
+  const rejectedFileReason = ref<RejectedImportVdiFileReason>()
 
   const fileField = useField('file')
 
   async function selectFile(file: File) {
-    if (getImportVdiFormat(file) === 'vhd' && !(await isImportableVhd(file))) {
-      rejectedFileReason.value = 'vhd'
+    const format = getImportVdiFormat(file)
+    const isImportable = format === undefined ? undefined : IS_IMPORTABLE_BY_FORMAT[format]
+
+    if (isImportable !== undefined && !(await isImportable(file))) {
+      rejectedFileReason.value = format
 
       return
     }
@@ -72,6 +85,8 @@ export function useImportVdiFileForm(nameLabel: Ref<string>) {
         return toDangerMessage(t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPES.join(', ') }))
       case 'vhd':
         return toDangerMessage(t('only-dynamic-or-differencing-vhd-accepted'))
+      case 'qcow2':
+        return toDangerMessage(t('only-valid-qcow2-accepted'))
       default:
         return undefined
     }
