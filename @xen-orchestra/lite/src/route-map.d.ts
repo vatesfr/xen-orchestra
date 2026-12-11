@@ -702,6 +702,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/ui/accordion/ui-accordion': RouteRecordInfo<
+      '/story/web-core/ui/accordion/ui-accordion',
+      '/story/web-core/ui/accordion/ui-accordion',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/ui/account-menu-button/ui-account-menu-button': RouteRecordInfo<
       '/story/web-core/ui/account-menu-button/ui-account-menu-button',
       '/story/web-core/ui/account-menu-button/ui-account-menu-button',
@@ -824,6 +831,13 @@ declare module 'vue-router/auto-routes' {
     '/story/web-core/ui/collapsible-list/ui-collapsible-list': RouteRecordInfo<
       '/story/web-core/ui/collapsible-list/ui-collapsible-list',
       '/story/web-core/ui/collapsible-list/ui-collapsible-list',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/ui/column-header/ui-column-header': RouteRecordInfo<
+      '/story/web-core/ui/column-header/ui-column-header',
+      '/story/web-core/ui/column-header/ui-column-header',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -1932,6 +1946,12 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/stories/web-core/ui/accordion/ui-accordion.story.vue': {
+      routes:
+        | '/story/web-core/ui/accordion/ui-accordion'
+      views:
+        | never
+    }
     'src/stories/web-core/ui/account-menu-button/ui-account-menu-button.story.vue': {
       routes:
         | '/story/web-core/ui/account-menu-button/ui-account-menu-button'
@@ -2037,6 +2057,12 @@ declare module 'vue-router/auto-routes' {
     'src/stories/web-core/ui/collapsible-list/ui-collapsible-list.story.vue': {
       routes:
         | '/story/web-core/ui/collapsible-list/ui-collapsible-list'
+      views:
+        | never
+    }
+    'src/stories/web-core/ui/column-header/ui-column-header.story.vue': {
+      routes:
+        | '/story/web-core/ui/column-header/ui-column-header'
       views:
         | never
     }

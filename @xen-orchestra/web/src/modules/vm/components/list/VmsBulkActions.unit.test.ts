@@ -9,8 +9,8 @@ import { createVm } from '@/test/create-vm.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockModule, mockedExport } from '@/test/spy-on-module.ts'
-import type { ActionItem, GroupActionItem } from '@core/components/menu/VtsActionsMenu.vue'
-import VtsTableBulkActions from '@core/components/table/VtsTableBulkActions.vue'
+import type { ActionItem } from '@core/components/menu/VtsActionsMenu.vue'
+import VtsTableBulkActions, { type TableBulkAction } from '@core/components/table/VtsTableBulkActions.vue'
 import { mount } from '@vue/test-utils'
 import { type MaybeRefOrGetter, ref, toValue } from 'vue'
 
@@ -53,9 +53,9 @@ function mountBulkActions(vms: FrontXoVm[] = [firstVm]) {
 
 function findActions(wrapper: ReturnType<typeof mountBulkActions>) {
   const [changeState, snapshotAction, deleteAction] = wrapper.getComponent(VtsTableBulkActions).props('actions') as [
-    GroupActionItem,
-    ActionItem,
-    ActionItem,
+    TableBulkAction,
+    TableBulkAction,
+    TableBulkAction,
   ]
 
   return { changeState, snapshotAction, deleteAction }
@@ -64,6 +64,12 @@ function findActions(wrapper: ReturnType<typeof mountBulkActions>) {
 function getJobVmIds(useJob: typeof useSnapshotJob) {
   return toValue(useJob.mock.calls[0][0] as MaybeRefOrGetter<FrontXoVm[]>).map(vm => vm.id)
 }
+
+it('pins the change state menu and delete, so they collapse last', () => {
+  const { changeState, snapshotAction, deleteAction } = findActions(mountBulkActions())
+
+  expect([changeState.pinned, snapshotAction.pinned, deleteAction.pinned]).toEqual([true, undefined, true])
+})
 
 describe('without selection', () => {
   it('disables the change state menu and explains why', () => {

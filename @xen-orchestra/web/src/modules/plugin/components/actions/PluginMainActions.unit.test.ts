@@ -2,9 +2,11 @@ import PluginMainActions from '@/modules/plugin/components/actions/PluginMainAct
 import { createPlugin } from '@/test/create-plugin.ts'
 import { findTooltipContent } from '@/test/find-tooltip-content.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
+import { t } from '@/test/i18n.ts'
 import { pluginActionsMock, mockXoPluginActions } from '@/test/mock-xo-plugin-actions.ts'
 import { resetStubs } from '@/test/reset-stubs.ts'
 import type { LeafActionItem } from '@core/components/menu/VtsActionsMenu.vue'
+import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import { mount } from '@vue/test-utils'
 
@@ -27,11 +29,15 @@ function mockActions(loadOverrides: Partial<LeafActionItem> = {}) {
   })
 }
 
-function mountButtons() {
+function mountMainActions() {
   return mount(PluginMainActions, {
     props: { plugin: createPlugin() },
     global: createGlobalTestConfig(),
-  }).findAllComponents(UiButton)
+  })
+}
+
+function mountButtons() {
+  return mountMainActions().findAllComponents(UiButton)
 }
 
 it('offers to configure the plugin as main action, then to load it', () => {
@@ -76,4 +82,11 @@ it('shows the button as busy while its action runs', () => {
   const [, loadButton] = mountButtons()
 
   expect(loadButton.props('busy')).toBe(true)
+})
+
+it('reserves the room of both labels of the load button, so that it keeps its width when the state changes', () => {
+  const [configureButton, loadButton] = mountMainActions().findAllComponents(VtsActionButton)
+
+  expect(configureButton.props('reservedLabels')).toBeUndefined()
+  expect(loadButton.props('reservedLabels')).toEqual([t('action:load'), t('action:unload')])
 })

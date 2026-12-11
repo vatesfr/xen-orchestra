@@ -4,6 +4,7 @@ import {
   XenApiHostWrapped,
   XenApiNetwork,
   XenApiNetworkWrapped,
+  XenApiPif,
   XenApiRecord,
   XenApiSr,
   XenApiTask,
@@ -292,6 +293,7 @@ export interface Xapi {
       type?: XoVdi['type']
       virtual_size?: XoVdi['size']
       xenstore_data?: Record<string, string>
+      onProgress?: (progress: number) => void
     }
   ): Promise<XenApiVdi['$ref']>
   SR_reclaimSpace(ref: XenApiSr['$ref']): Promise<void>
@@ -421,6 +423,8 @@ export interface Xapi {
     srId: XenApiSr['$ref'] | XoSr['id'],
     opts?: { _failOnCbtError?: boolean }
   ): Promise<XenApiVdi>
+  PIF_destroy(ref: XenApiPif['$ref']): Promise<void>
+  PIF_forget(ref: XenApiPif['$ref']): Promise<void>
   VBD_create(params: {
     bootable?: boolean
     empty?: boolean
@@ -462,7 +466,7 @@ export interface Xapi {
   VDI_importContent(
     vdiRef: XenApiVdi['$ref'],
     stream: Readable | Buffer,
-    opts: { signal?: AbortSignal; format: SUPPORTED_VDI_FORMAT }
+    opts: { signal?: AbortSignal; format: SUPPORTED_VDI_FORMAT; onProgress?: (progress: number) => void }
   ): Promise<void>
   VDI_resize(vdiRef: XenApiVdi['$ref'], size: number): Promise<void>
   VIF_create(

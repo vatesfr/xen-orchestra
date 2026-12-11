@@ -39,7 +39,6 @@ import {
 import type { SafeOmit, SendObjects } from '../helpers/helper.type.mjs'
 import { XoController } from '../abstract-classes/xo-controller.mjs'
 import { entityId } from '../open-api/oa-examples/common.oa-example.mjs'
-import { XoAclBasePrivilege } from '@vates/types'
 import { inject } from 'inversify'
 import { RestApi } from '../rest-api/rest-api.mjs'
 
@@ -194,8 +193,11 @@ export class AclPrivilegeController extends XoController<AnyPrivilege> {
   @Response(invalidParameters.status, invalidParameters.description)
   async updateAclV2Privilege(
     @Path() id: string,
-    @Body() privilege: Unbrand<SafeOmit<Partial<AnyPrivilege>, 'id' | 'roleId'>>
+    @Body()
+    privilege: Unbrand<
+      SafeOmit<Partial<AnyPrivilege>, 'id' | 'roleId' | 'selector'> & { selector?: AnyPrivilege['selector'] | null }
+    >
   ): Promise<void> {
-    await this.restApi.xoApp.updateAclV2Privilege(id as AnyPrivilege['id'], privilege as XoAclBasePrivilege)
+    await this.restApi.xoApp.updateAclV2Privilege(id as AnyPrivilege['id'], privilege)
   }
 }

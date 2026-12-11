@@ -1,15 +1,9 @@
 <template>
   <VmPowerStateActionButton v-if="!exclude.start" :action="actions.start" />
-  <MenuItem accent="neutral" :busy="isStartingOnHost" :disabled="!areVmsHalted" icon="object:host">
+  <MenuItem v-if="canStartOnHost || isStartingOnHost" accent="neutral" :busy="isStartingOnHost" icon="object:host">
     {{ t('action:start-on-host') }}
     <template #submenu>
-      <MenuItem
-        v-for="host in hosts"
-        :key="host.$ref"
-        accent="neutral"
-        icon="object:host"
-        @click="xenApi.vm.startOn(vmRefs, host.$ref)"
-      >
+      <MenuItem v-for="host in hosts" :key="host.$ref" accent="neutral" icon="object:host" @click="startOn(host)">
         <div class="wrapper">
           {{ host.name_label }}
           <div>
@@ -25,7 +19,9 @@
 
 <script lang="ts" setup>
 import PowerStateIcon from '@/components/PowerStateIcon.vue'
-import { VM_POWER_STATE } from '@/libs/xen-api/xen-api.enums.ts'
+import { useVmStartOnJob } from '@/jobs/vm-start-on.job.ts'
+import { areSomeVmOperationAllowed } from '@/libs/vm.ts'
+import { VM_OPERATION, VM_POWER_STATE } from '@/libs/xen-api/xen-api.enums.ts'
 import type { XenApiHost, XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
 import VmPowerStateActionButton from '@/modules/vm/components/actions/VmPowerStateActionButton.vue'
 import { useVmPowerStateActions } from '@/modules/vm/composables/vm-power-state-actions.composable.ts'
@@ -33,14 +29,13 @@ import type { VmPowerStateAction } from '@/modules/vm/utils/vm.util.ts'
 import { useHostMetricsStore } from '@/stores/xen-api/host-metrics.store.ts'
 import { useHostStore } from '@/stores/xen-api/host.store.ts'
 import { usePoolStore } from '@/stores/xen-api/pool.store.ts'
-import { useXenApiStore } from '@/stores/xen-api.store.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import MenuItem from '@core/components/menu/MenuItem.vue'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { vmRefs, exclude = {} } = defineProps<{
-  vmRefs: XenApiVm['$ref'][]
+const { vm, exclude = {} } = defineProps<{
+  vm: XenApiVm
   exclude?: Partial<Record<VmPowerStateAction, boolean>>
 }>()
 
@@ -50,7 +45,16 @@ const { records: hosts } = useHostStore().subscribe()
 const { pool } = usePoolStore().subscribe()
 const { isHostRunning } = useHostMetricsStore().subscribe()
 
-const xenApi = useXenApiStore().getXapi()
+const selectedHost = ref<XenApiHost>()
+
+const { run: runStartOn, isRunning: isStartingOnHost } = useVmStartOnJob(() => [vm], selectedHost)
+
+const canStartOnHost = computed(() => areSomeVmOperationAllowed(vm, VM_OPERATION.START_ON))
+
+function startOn(host: XenApiHost) {
+  selectedHost.value = host
+  runStartOn({ detached: true })
+}
 
 const MENU_ACTIONS: VmPowerStateAction[] = [
   'pause',
@@ -62,7 +66,7 @@ const MENU_ACTIONS: VmPowerStateAction[] = [
   'force-shutdown',
 ]
 
-const { actions, areVmsHalted, isStartingOnHost } = useVmPowerStateActions(() => vmRefs)
+const { actions } = useVmPowerStateActions(() => [vm])
 
 const menuActions = computed(() => MENU_ACTIONS.filter(action => !exclude[action]))
 

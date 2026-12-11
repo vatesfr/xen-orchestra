@@ -1,6 +1,7 @@
 import { vmsArg } from '@/jobs/args.ts'
 import { isVmOperationPending } from '@/libs/vm.ts'
-import { VM_OPERATION, VM_POWER_STATE } from '@/libs/xen-api/xen-api.enums.ts'
+import { VM_OPERATION } from '@/libs/xen-api/xen-api.enums.ts'
+import { areAllVmsAllowingPowerStateAction, isVmOperationBlocked } from '@/modules/vm/utils/vm.util.ts'
 import { useXenApiStore } from '@/stores/xen-api.store.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
@@ -20,8 +21,12 @@ export const useVmShutdownJob = defineJob('vm.shutdown', [vmsArg], () => {
         throw new JobRunningError(t('job:vm-shutdown:in-progress'))
       }
 
-      if (!vms.every(vm => vm.power_state === VM_POWER_STATE.RUNNING)) {
+      if (!areAllVmsAllowingPowerStateAction(vms, 'shutdown')) {
         throw new JobError(t('job:vm-shutdown:bad-power-state'))
+      }
+
+      if (vms.some(vm => isVmOperationBlocked(vm, VM_OPERATION.CLEAN_SHUTDOWN))) {
+        throw new JobError(t('job:vm-shutdown:blocked-operation'))
       }
     },
   }

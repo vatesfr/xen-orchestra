@@ -29,6 +29,12 @@ it('lists the V2V migration between backups and user management', () => {
   ])
 })
 
+it('hides the appliance page from the settings section on a build from sources', () => {
+  const section = findSection(mountMenu(), t('settings'))
+
+  expect(section === undefined ? undefined : findLinks(section, 'a')).toEqual([[t('plugins'), '/admin/plugins']])
+})
+
 it('links the V2V section to the migration wizard', () => {
   const section = findSection(mountMenu(), t('v2v'))
 

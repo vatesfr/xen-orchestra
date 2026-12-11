@@ -53,6 +53,7 @@ export interface BaseRouteDefinition<Middleware> {
   endpoint: string
   description?: string
   tags?: string[]
+  deprecated?: boolean
   params?: Record<string, ParamFieldDefinition>
   query?: Record<string, QueryFieldDefinition>
   body?: Record<string, FieldDefinition>

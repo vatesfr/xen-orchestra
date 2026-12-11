@@ -3,12 +3,15 @@
     <UiTreeItemLabel :route="{ name: '/vm/[uuid]', params: { uuid: leaf.data.uuid } }" no-indent>
       {{ leaf.data.name_label || '(VM)' }}
       <template #icon>
-        <VtsObjectIcon v-tooltip="powerState.text" :state="vmState" size="medium" type="vm" />
+        <VtsObjectIcon v-tooltip="vmIconTooltip" :state="vmState" size="medium" type="vm" />
       </template>
       <template #addons>
-        <UiLoader v-if="isChangingState" v-tooltip="{ placement: 'top', content: currentOperation }" />
-        <VtsActionsMenu placement="bottom-start">
-          <VmTreeActions :vm-opaque-ref="leaf.data.$ref" />
+        <UiLoader
+          v-if="isDeleting || isChangingState"
+          v-tooltip="{ placement: 'top', content: isDeleting ? t('operation:destroy') : currentOperation }"
+        />
+        <VtsActionsMenu :key="leaf.dataId" :disabled="isDeleting" placement="bottom-start">
+          <VmActions :vm="leaf.data" />
         </VtsActionsMenu>
       </template>
     </UiTreeItemLabel>
@@ -16,8 +19,9 @@
 </template>
 
 <script lang="ts" setup>
+import { useVmDeleteJob } from '@/jobs/vm-delete.job.ts'
 import type { VmLeaf } from '@/modules/treeview/types/tree.type.ts'
-import VmTreeActions from '@/modules/vm/components/actions/VmTreeActions.vue'
+import VmActions from '@/modules/vm/components/actions/VmActions.vue'
 import { useVmOperation } from '@/modules/vm/composables/vm-operation.composable.ts'
 import { useVmUtils } from '@/modules/vm/composables/vm-utils.composable.ts'
 import VtsActionsMenu from '@core/components/menu/VtsActionsMenu.vue'
@@ -28,13 +32,23 @@ import UiTreeItemLabel from '@core/components/ui/tree-item-label/UiTreeItemLabel
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { toLower } from 'lodash-es'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-const { leaf } = defineProps<{
+const { leaf, removed } = defineProps<{
   leaf: VmLeaf
+  removed: boolean
 }>()
+
+const { t } = useI18n()
 
 const { isChangingState, currentOperation } = useVmOperation(() => leaf.data)
 const { powerState } = useVmUtils(() => leaf.data)
 
-const vmState = computed(() => toLower(leaf.data.power_state))
+const { isRunning: isDeleteRunning } = useVmDeleteJob(() => leaf.data)
+
+const isDeleting = computed(() => removed || isDeleteRunning.value)
+
+const vmState = computed(() => (isDeleting.value ? 'busy' : toLower(leaf.data.power_state)))
+
+const vmIconTooltip = computed(() => (isDeleting.value ? t('operation:destroy') : powerState.value.text))
 </script>

@@ -5,17 +5,18 @@
     :icon="action.icon"
     :busy="action.busy"
     :disabled="action.disabled"
-    @click="action.run()"
+    :hint="action.areGuestToolsMissing ? action.hint : undefined"
+    @click="action.onClick()"
   >
     {{ action.label }}
   </VtsActionButton>
 </template>
 
 <script lang="ts" setup>
-import type { VmPowerStateActionDefinition } from '@/modules/vm/composables/vm-power-state-actions.composable.ts'
+import type { VmPowerStateActionItem } from '@/modules/vm/composables/vm-power-state-actions.composable.ts'
 import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 
 defineProps<{
-  action: VmPowerStateActionDefinition
+  action: VmPowerStateActionItem
 }>()
 </script>

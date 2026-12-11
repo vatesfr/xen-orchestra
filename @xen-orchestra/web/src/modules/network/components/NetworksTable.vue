@@ -29,7 +29,12 @@
 import { useNetworkDelete } from '@/modules/network/composables/use-network-delete.composable.ts'
 import { useXoNetworkUtils } from '@/modules/network/composables/xo-network-utils.composable.ts'
 import type { FrontXoNetwork } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
-import { getNetworkRoute, getNetworkStatus } from '@/modules/network/utils/xo-network.util.ts'
+import {
+  getNetworkDefaultLockingModeKey,
+  getNetworkRoute,
+  getNetworkStatus,
+  getNetworkVlan,
+} from '@/modules/network/utils/xo-network.util.ts'
 import { useXoPifCollection } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
@@ -42,10 +47,12 @@ import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { useNetworkColumns } from '@core/tables/column-sets/network-columns.ts'
 import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
 import { useNumberSchema } from '@core/utils/query-builder/use-number-schema.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
+import { getStatusSortValue } from '@core/utils/status-sort-value.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -67,7 +74,7 @@ defineSlots<{
 
 const { t } = useI18n()
 
-const { getPifsByIds } = useXoPifCollection()
+const { getPifsByIds, getPifsByNetworkId } = useXoPifCollection()
 
 const selectedNetworkId = useRouteQuery('id')
 
@@ -111,14 +118,33 @@ const state = useTableState({
         : false,
 })
 
-const { pageRecords: paginatedNetworks, paginationBindings } = usePagination(tableConfig.paginationId, filteredNetworks)
+const getDefaultLockingMode = (network: FrontXoNetwork) => t(getNetworkDefaultLockingModeKey(network))
+
+const getStatus = (network: FrontXoNetwork) => getNetworkStatus(getPifsByIds(network.PIFs))
+
+const networkSort = useTableSort({
+  sortBy: {
+    network: (network: FrontXoNetwork) => network.name_label,
+    description: (network: FrontXoNetwork) => network.name_description,
+    status: (network: FrontXoNetwork) => getStatusSortValue(getStatus(network)),
+    vlan: (network: FrontXoNetwork) => getNetworkVlan(getPifsByNetworkId(network.id)),
+    mtu: (network: FrontXoNetwork) => network.MTU,
+    defaultLockingMode: (network: FrontXoNetwork) => getDefaultLockingMode(network),
+  },
+  defaultSort: { columnId: 'network', direction: 'asc' },
+  queryParam: `${tableConfig.paginationId}.sort`,
+})
+
+const { pageRecords: paginatedNetworks, paginationBindings } = usePagination(
+  tableConfig.paginationId,
+  filteredNetworks,
+  { sort: networkSort }
+)
 
 const { HeadCells, BodyCells } = useNetworkColumns({
   exclude: type === 'internal' ? ['vlan', 'status', 'selectItem'] : ['selectItem'],
   body: (network: FrontXoNetwork) => {
-    const networkPifs = computed(() => getPifsByIds(network.PIFs))
-
-    const status = computed(() => getNetworkStatus(networkPifs.value))
+    const status = computed(() => getStatus(network))
     const { networkVlan, networkDefaultLockingMode } = useXoNetworkUtils(network)
 
     const { deleteNetworks, isDeletingNetworks } = useNetworkDelete(() => [network])
@@ -150,6 +176,7 @@ const { HeadCells, BodyCells } = useNetworkColumns({
         }),
     }
   },
+  sort: networkSort,
 })
 </script>
 
