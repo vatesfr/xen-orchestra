@@ -38,7 +38,7 @@ export function useNewVdiForm(rawVm: MaybeRefOrGetter<FrontXoVm>) {
         name_label: { required: withMessage(required, () => t('name-required')) },
         allocatedSpace: {
           required: withMessage(required, () => t('allocated-space-required')),
-          minValue: withMessage(minValue(1), () => t('form:error:minimum', { min: 1 })),
+          minValue: minValue(1),
         },
       }),
     },

@@ -1,11 +1,11 @@
 import PoolConnectionDrawer from '@/modules/pool/components/drawer/PoolConnectionDrawer.vue'
 import { cancelDrawer, submitDrawer } from '@/test/drawer.ts'
-import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { dangerMessage } from '@/test/form-messages.ts'
 import { getCheckbox } from '@/test/get-checkbox.ts'
 import { t } from '@/test/i18n.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
 import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
+import { getInputWrapper } from '@core-test/find-input-labels.ts'
 import type { VueWrapper } from '@vue/test-utils'
 
 const CONNECTION = { host: '192.168.1.10', username: 'root', password: 'secret' }

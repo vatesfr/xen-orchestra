@@ -41,19 +41,21 @@ export function useNewNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool['id'] | 
     mtuInputBindings,
     nbdRadioBindings,
   } = useNetworkFormBase(_poolId, formData, {
-    errors: {
-      onSubmit: () => ({
-        pif: { required: withMessage(required, () => t('interface-required')) },
-        vlan: { required: withMessage(required, () => t('vlan-required')) },
-      }),
-      onBlur: () => ({
-        vlan: {
-          integer,
-          between: withMessage(between(VLAN_RANGE.min, VLAN_RANGE.max), () =>
-            t('network-create:error:vlan-out-of-range', VLAN_RANGE)
-          ),
-        },
-      }),
+    extraConfig: {
+      errors: {
+        onSubmit: () => ({
+          pif: { required: withMessage(required, () => t('interface-required')) },
+          vlan: { required: withMessage(required, () => t('vlan-required')) },
+        }),
+        onBlur: () => ({
+          vlan: {
+            integer,
+            between: withMessage(between(VLAN_RANGE.min, VLAN_RANGE.max), () =>
+              t('network-create:error:vlan-out-of-range', VLAN_RANGE)
+            ),
+          },
+        }),
+      },
     },
   })
 

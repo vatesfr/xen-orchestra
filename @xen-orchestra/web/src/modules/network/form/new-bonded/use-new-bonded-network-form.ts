@@ -42,11 +42,13 @@ export function useNewBondedNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool['i
     mtuInputBindings,
     nbdRadioBindings,
   } = useNetworkFormBase(_poolId, formData, {
-    errors: {
-      onSubmit: () => ({
-        pifs: { required: withMessage(required, () => t('at-least-one-interface-required')) },
-        bondMode: { required: withMessage(required, () => t('bond-mode-required')) },
-      }),
+    extraConfig: {
+      errors: {
+        onSubmit: () => ({
+          pifs: { required: withMessage(required, () => t('at-least-one-interface-required')) },
+          bondMode: { required: withMessage(required, () => t('bond-mode-required')) },
+        }),
+      },
     },
   })
 

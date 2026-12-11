@@ -64,7 +64,7 @@ export function useNewPrivateNetworkForm(poolId: MaybeRefOrGetter<FrontXoPool['i
       onBlur: () => ({
         mtu: {
           integer,
-          minValue: withMessage(minValue(MTU_MINIMUM), () => t('form:error:minimum', { min: MTU_MINIMUM })),
+          minValue: minValue(MTU_MINIMUM),
         },
       }),
     },

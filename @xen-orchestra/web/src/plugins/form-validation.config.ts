@@ -1,6 +1,7 @@
 import {
   defineFormValidationConfig,
   integer,
+  minValue,
   outOfRange,
   required,
   requiredIf,
@@ -14,6 +15,7 @@ export const formValidationConfig = defineFormValidationConfig({
 
     return {
       integer: withMessage(integer, () => t('form:error:integer')),
+      minValue: withMessage(minValue, ({ $params: [min] }) => t('form:error:minimum', { min })),
       outOfRange: withMessage(outOfRange, ({ $params: [min, max] }) => t('form:warning:out-of-range', { min, max })),
       required: withMessage(required, () => t('form:error:required')),
       requiredIf: withMessage(requiredIf, () => t('form:error:required')),

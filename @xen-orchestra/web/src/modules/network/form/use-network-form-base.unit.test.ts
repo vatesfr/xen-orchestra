@@ -36,7 +36,7 @@ function mountNetworkFormBase(
       ...initialData,
     })
 
-    return useNetworkFormBase(poolId, formData, undefined, options)
+    return useNetworkFormBase(poolId, formData, options)
   })
 }
 

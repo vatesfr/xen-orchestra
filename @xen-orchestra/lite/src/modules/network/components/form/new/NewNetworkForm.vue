@@ -88,7 +88,7 @@ async function onSubmit() {
     }
   }
 
-  :has(.nbd),
+  .nbd,
   .vlan {
     margin-block-start: 2.4rem;
   }
