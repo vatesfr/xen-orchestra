@@ -843,8 +843,6 @@ export default class Esxi extends EventEmitter {
       name_label: config.name,
       memory: +config.hardware.memoryMB * 1024 * 1024,
       nCpus: +config.hardware.numCPU,
-      // absent before vSphere 5.0
-      coresPerSocket: config.hardware.numCoresPerSocket && +config.hardware.numCoresPerSocket,
       guestToolsInstalled: false,
       guestId: config.guestId,
       guestFullName: config.guestFullName,

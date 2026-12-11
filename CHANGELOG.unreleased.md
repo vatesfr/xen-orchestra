@@ -48,7 +48,6 @@
 - @xen-orchestra/mixins patch
 - @xen-orchestra/qa-test minor
 - @xen-orchestra/rest-api minor
-- @xen-orchestra/vmware-explorer minor
 - @xen-orchestra/web minor
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi minor

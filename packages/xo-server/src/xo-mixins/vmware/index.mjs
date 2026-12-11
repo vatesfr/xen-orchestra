@@ -98,7 +98,12 @@ export default class MigrateVm {
   async #updateVmMetadata(xapiVm, metadata) {
     // update memory, nb cpu, name, description
 
-    const props = { cpus: metadata.nCpus }
+    // a VM created before XO-3634 may still have a topology that does not divide the vCPU count
+    const props = {
+      coresPerSocket: getCoresPerSocket(metadata.nCpus, xapiVm.platform['cores-per-socket']),
+      cpus: metadata.nCpus,
+      cpusMax: metadata.nCpus,
+    }
     if (metadata.memory >= xapiVm.memory_static_min) {
       props.memory = metadata.memory
     } else {
@@ -112,7 +117,7 @@ export default class MigrateVm {
   }
 
   async #createVmAndNetworks($defer, { metadata, network: defaultNetwork, networksByNic, template, xapi }) {
-    const { cdrom, coresPerSocket, guestId, firmware, memory, name_label, networks, nCpus } = metadata
+    const { cdrom, guestId, firmware, memory, name_label, networks, nCpus } = metadata
 
     const existingVm = await this.#findBaseVM(xapi, metadata)
     if (existingVm !== undefined) {
@@ -134,7 +139,10 @@ export default class MigrateVm {
           memory_static_min: Math.min(template.memory_static_min, memory),
           name_description: `from esxi -- source guest id :${guestId} -- template used:${template.name_label}`,
           name_label,
-          platform: { ...template.platform, 'cores-per-socket': String(getCoresPerSocket(nCpus, coresPerSocket)) },
+          platform: {
+            ...template.platform,
+            'cores-per-socket': String(getCoresPerSocket(nCpus, template.platform['cores-per-socket'])),
+          },
           VCPUs_at_startup: nCpus,
           VCPUs_max: nCpus,
         })
