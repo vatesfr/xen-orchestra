@@ -11,6 +11,7 @@ import { VDI_FORMAT_VHD } from '@xen-orchestra/xapi'
 import OTHER_CONFIG_TEMPLATE from '../../xapi/other-config-template.mjs'
 import { importDisksFromDatastore, importStream } from './importDisksfromDatastore.mjs'
 import { buildDiskChainByNode } from './buildChainByNode.mjs'
+import { getCoresPerSocket } from './_cpuTopology.mjs'
 import { assertKnownDevices, resolveDestinations } from './_deviceMapping.mjs'
 import { getSourceId } from './_sourceId.mjs'
 import { findDockingIso, dockImportedVm } from './_docking.mjs'
@@ -111,7 +112,7 @@ export default class MigrateVm {
   }
 
   async #createVmAndNetworks($defer, { metadata, network: defaultNetwork, networksByNic, template, xapi }) {
-    const { cdrom, guestId, firmware, memory, name_label, networks, nCpus } = metadata
+    const { cdrom, coresPerSocket, guestId, firmware, memory, name_label, networks, nCpus } = metadata
 
     const existingVm = await this.#findBaseVM(xapi, metadata)
     if (existingVm !== undefined) {
@@ -133,7 +134,7 @@ export default class MigrateVm {
           memory_static_min: Math.min(template.memory_static_min, memory),
           name_description: `from esxi -- source guest id :${guestId} -- template used:${template.name_label}`,
           name_label,
-          platform: { ...template.platform },
+          platform: { ...template.platform, 'cores-per-socket': String(getCoresPerSocket(nCpus, coresPerSocket)) },
           VCPUs_at_startup: nCpus,
           VCPUs_max: nCpus,
         })

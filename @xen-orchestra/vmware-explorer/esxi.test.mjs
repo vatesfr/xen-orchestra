@@ -1363,7 +1363,7 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
     firmware: 'efi',
     bootOptions: { efiSecureBootEnabled: 'true' },
     files: { vmPathName },
-    hardware: { memoryMB: '2048', numCPU: '2', device },
+    hardware: { memoryMB: '2048', numCPU: '2', numCoresPerSocket: '2', device },
   })
 
   const RUNTIME = { attributes: { 'xsi:type': 'VirtualMachineRuntimeInfo' }, powerState: 'poweredOn' }
@@ -1457,6 +1457,7 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
     assert.equal(metadata.powerState, 'poweredOn')
     assert.equal(metadata.memory, 2048 * 1024 * 1024)
     assert.equal(metadata.nCpus, 2)
+    assert.equal(metadata.coresPerSocket, 2)
     assert.equal(metadata.cdrom, true)
     assert.deepEqual(metadata.guestNics, [{ key: '4000', macAddress: '00:0c:29:00:00:01', addresses: ['10.0.0.5'] }])
     assert.deepEqual(metadata.networks, [
