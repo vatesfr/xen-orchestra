@@ -798,7 +798,9 @@ export type XoApp = EventEmitter & {
   ): Promise<void>
   updateAclV2Privilege(
     privilegeId: XoAclBasePrivilege['id'],
-    privilege: XoAclBasePrivilege
+    privilege: Partial<Omit<XoAclBasePrivilege, 'id' | 'roleId' | 'selector'>> & {
+      selector?: XoAclBasePrivilege['selector'] | null
+    }
   ): Promise<XoAclBasePrivilege>
   updateAclV2Role(
     roleId: XoAclRole['id'],
