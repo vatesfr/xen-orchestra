@@ -44,6 +44,7 @@ vi.mock(import('@/modules/backup-repository/jobs/xo-backup-repository-edit.job.t
 vi.mock(import('@/modules/backup-repository/jobs/xo-backup-repository-forget.job.ts'), spyOnOriginal)
 vi.mock(import('@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/backup-repository/utils/xo-backup-repository-health.util.ts'), spyOnOriginal)
+vi.mock(import('@/modules/group/remote-resources/use-xo-group-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/host/remote-resources/use-xo-host-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/host/remote-resources/use-xo-host-missing-patches-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/network/composables/use-new-bonded-network.composable.ts'), spyOnOriginal)

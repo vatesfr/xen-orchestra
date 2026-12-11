@@ -55,7 +55,9 @@
       </template>
     </UiTitle>
 
-    <template v-if="roleSections.length > 0">
+    <span v-if="isAdmin">{{ t('admin') }}</span>
+
+    <template v-else-if="roleSections.length > 0">
       <div v-for="section of roleSections" :key="section.key" class="role-section">
         <span class="typo-body-bold">{{ section.label }}</span>
         <UiLinkList variant="vertical">
@@ -96,6 +98,7 @@ const { groups, directRoleIds } = defineProps<{
   details: { username: string; firstname: string; lastname: string; email: string }
   groups: FrontXoGroup[]
   directRoleIds: FrontXoRole['id'][]
+  isAdmin: boolean
 }>()
 
 const emit = defineEmits<{

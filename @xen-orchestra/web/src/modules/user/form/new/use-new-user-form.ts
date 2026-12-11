@@ -1,5 +1,6 @@
 import { type FrontXoGroup, useXoGroupCollection } from '@/modules/group/remote-resources/use-xo-group-collection.ts'
 import type { FrontXoRole } from '@/modules/role/remote-resources/use-xo-role-collection.ts'
+import type { FrontXoUser } from '@/modules/user/remote-resources/use-xo-user-collection.ts'
 import type { NewUserPayload } from '@/modules/user/types.ts'
 import { required, sameAs, withMessage } from '@core/packages/form-validation'
 import { defineFormSteps, useMultiStepValidatedForm } from '@core/packages/validated-form'
@@ -26,6 +27,7 @@ export function useNewUserForm() {
       groupIds: [] as FrontXoGroup['id'][],
     },
     roles: {
+      permission: 'none' as FrontXoUser['permission'],
       roleIds: [] as FrontXoRole['id'][],
     },
     review: {},
@@ -61,9 +63,15 @@ export function useNewUserForm() {
 
   const inheritedRoleIds = computed(() => getInheritedRoleIds(selectedGroups.value))
 
-  const directRoleIds = computed(() =>
-    formData.roles.roleIds.filter(roleId => !inheritedRoleIds.value.includes(roleId))
-  )
+  const isAdmin = computed(() => formData.roles.permission === 'admin')
+
+  const directRoleIds = computed(() => {
+    if (isAdmin.value) {
+      return []
+    }
+
+    return formData.roles.roleIds.filter(roleId => !inheritedRoleIds.value.includes(roleId))
+  })
 
   async function validateAndBuildPayload(): Promise<NewUserPayload | undefined> {
     if (!(await validateAllSteps())) {
@@ -79,6 +87,7 @@ export function useNewUserForm() {
         firstname: firstname.trim(),
         lastname: lastname.trim(),
         password,
+        permission: formData.roles.permission,
       },
       groupIds: formData.groups.groupIds,
       roleIds: directRoleIds.value,
@@ -89,6 +98,7 @@ export function useNewUserForm() {
     formData,
     selectedGroups,
     inheritedRoleIds,
+    isAdmin,
     directRoleIds,
     currentStep,
     next,
