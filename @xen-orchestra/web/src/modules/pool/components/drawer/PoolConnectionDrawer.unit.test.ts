@@ -1,11 +1,11 @@
 import PoolConnectionDrawer from '@/modules/pool/components/drawer/PoolConnectionDrawer.vue'
 import { cancelDrawer, submitDrawer } from '@/test/drawer.ts'
 import { getInputWrapper } from '@/test/find-input-labels.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
-import { getCheckbox } from '@/test/get-checkbox.ts'
 import { t } from '@/test/i18n.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
 import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
+import { getCheckbox } from '@core-test/checkbox.ts'
 import type { VueWrapper } from '@vue/test-utils'
 
 const CONNECTION = { host: '192.168.1.10', username: 'root', password: 'secret' }
@@ -39,9 +39,9 @@ describe('confirm', () => {
     await submitDrawer(wrapper)
 
     expect(wrapper.emitted('confirm')).toBeUndefined()
-    expect(getMessage(wrapper, t('ip-address'))).toContainEqual(dangerMessage(t('ip-address-required')))
-    expect(getMessage(wrapper, t('username'))).toContainEqual(dangerMessage(t('username-required')))
-    expect(getMessage(wrapper, t('password'))).toEqual(dangerMessage(t('password-required')))
+    expect(getMessage(wrapper, t('ip-address'))).toContainEqual(toDangerMessage(t('ip-address-required')))
+    expect(getMessage(wrapper, t('username'))).toContainEqual(toDangerMessage(t('username-required')))
+    expect(getMessage(wrapper, t('password'))).toEqual(toDangerMessage(t('password-required')))
   })
 
   it('confirms with the connection to the pool master', async () => {

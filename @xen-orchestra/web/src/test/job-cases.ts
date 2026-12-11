@@ -66,11 +66,13 @@ export function itRejectsWithRequestError(name: string, { request, errorMessage,
   })
 }
 
+type RejectableRequest = { mockRejectedValueOnce: (error: Error) => unknown }
+
 type EachResultCase = {
   // What the job runs on, in the test name
   subject: string
-  // The request run for each target, failing for the first one
-  request: { mockRejectedValueOnce: (error: Error) => unknown }
+  // The request run for each target, failing for the first one, or a function stubbing it (`stubFetchResponse`)
+  request: RejectableRequest | (() => RejectableRequest)
   errorMessage: string
   // Runs the job on two targets
   run: () => Promise<unknown>
@@ -95,7 +97,8 @@ export function itReportsEachResult({
   it(`reports each ${subject} result, without stopping at the first failure`, async () => {
     silenceConsoleError()
     const error = new Error(errorMessage)
-    request.mockRejectedValueOnce(error)
+    const requestMock = 'mockRejectedValueOnce' in request ? request : request()
+    requestMock.mockRejectedValueOnce(error)
 
     const results = await run()
 

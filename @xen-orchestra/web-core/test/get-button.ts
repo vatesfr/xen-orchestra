@@ -1,4 +1,5 @@
 import UiButton from '@core/components/ui/button/UiButton.vue'
+import { getComponentByLabel } from '@core-test/get-component-by-label.ts'
 import type { VueWrapper } from '@vue/test-utils'
 
 // By its accessible name: its text, or its `aria-label` for an icon button, which has no text
@@ -17,11 +18,5 @@ export function getButton(wrapper: Pick<VueWrapper, 'findAll'>, label: string) {
 }
 
 export function getUiButton(wrapper: Pick<VueWrapper, 'findAllComponents'>, label: string) {
-  const button = wrapper.findAllComponents(UiButton).find(button => button.text() === label)
-
-  if (button === undefined) {
-    throw new Error(`No UiButton "${label}"`)
-  }
-
-  return button
+  return getComponentByLabel(wrapper.findAllComponents(UiButton), label)
 }

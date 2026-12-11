@@ -1,7 +1,8 @@
 import { useNfsBackupRepositoryDetailsForm } from '@/modules/backup-repository/form/details/use-nfs-backup-repository-details-form.ts'
 import { NFS_DEFAULT_PORT } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
-import { dangerMessage, requiredMessage } from '@/test/form-messages.ts'
+import { requiredMessage } from '@/test/form-messages.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { nextTick } from 'vue'
 
 type NfsFormData = ReturnType<typeof useNfsBackupRepositoryDetailsForm>['formData']
@@ -38,7 +39,7 @@ describe('validate', () => {
     const result = mountNfsForm({ ...VALID_FORM_DATA, port })
 
     expect(await result.validate()).toBe(false)
-    expect(result.bindings.port.error).toEqual(dangerMessage(result.t('invalid-port')))
+    expect(result.bindings.port.error).toEqual(toDangerMessage(result.t('invalid-port')))
   })
 
   it.each(['1', '2049', '65535'])('accepts the valid port %s', async port => {

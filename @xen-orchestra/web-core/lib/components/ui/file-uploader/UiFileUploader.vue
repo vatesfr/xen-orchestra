@@ -170,8 +170,15 @@ function handleFiles(files: File[] | FileList | null) {
     }
   }
 
+  // A single selected file drops the rejected files, as it drops the extra accepted ones
+  if (!multiple && selectedFiles.length > 0) {
+    emit('select', selectedFiles.slice(0, 1))
+
+    return
+  }
+
   if (selectedFiles.length > 0) {
-    emit('select', multiple ? selectedFiles : selectedFiles.slice(0, 1))
+    emit('select', selectedFiles)
   }
 
   if (rejections.length > 0) {

@@ -18,6 +18,7 @@
 - [Backups] A merge shows its progress in the backup log (PR [#10980](https://github.com/vatesfr/xen-orchestra/pull/10980))
 - [Backups] A backup job running on an XO Proxy can now be aborted from its task, and its cleanup skipped with `skipCleanup`, with or without backup workers on the proxy, once the proxy is updated. Aborting it on a proxy too old fails with an error asking to upgrade it (PR [#11026](https://github.com/vatesfr/xen-orchestra/pull/11026))
 
+- [VDI] Import a RAW disk file from your computer as a new disk of a VM (PR [#11019](https://github.com/vatesfr/xen-orchestra/pull/11019))
 ### Bug fixes
 
 > Users must be able to say: "I had this issue, happy to know it's fixed"
