@@ -20,6 +20,8 @@ type Task = {
   start?: number
   end?: number
   status: TaskStatus
+  abortable?: boolean
+  abortRequested?: boolean
   subtasks?: Task[]
   warnings?: { data: unknown; message: string }[]
 }

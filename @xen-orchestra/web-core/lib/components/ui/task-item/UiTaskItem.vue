@@ -19,7 +19,7 @@
       <div class="progress">
         <UiCircleProgressBar :accent="progressAccent" size="small" :value="progress" />
       </div>
-      <div v-if="showEyeIcon || showUnread" class="actions">
+      <div v-if="showEyeIcon || showAbort || showUnread" class="actions">
         <UiButtonIcon
           v-if="showEyeIcon"
           v-tooltip="t('action:see-task')"
@@ -29,6 +29,18 @@
           :aria-label="t('action:see-task')"
           @click="emit('select', task.id)"
         />
+        <span v-if="showAbort" class="abort">
+          <UiButtonIcon
+            v-if="canAbort"
+            v-tooltip="abortLabel"
+            icon="action:close-cancel-clear"
+            size="small"
+            accent="danger"
+            :disabled="task.abortRequested"
+            :aria-label="abortLabel"
+            @click="emit('abort', task.id)"
+          />
+        </span>
         <span v-if="showUnread" class="unread">
           <template v-if="unread">
             <VtsIcon name="fa:circle" size="current" />
@@ -74,6 +86,8 @@ export type Task = {
   start?: number
   end?: number
   status: TaskStatus
+  abortable?: boolean
+  abortRequested?: boolean
   subtasks?: Task[]
   warnings?: { data: unknown; message: string }[]
 }
@@ -81,12 +95,14 @@ export type Task = {
 const { task, showEyeIcon = false } = defineProps<{
   task: Task
   showEyeIcon?: boolean
+  showAbort?: boolean
   showUnread?: boolean
   unread?: boolean
 }>()
 
 const emit = defineEmits<{
   select: [id: string]
+  abort: [id: string]
 }>()
 
 const { t } = useI18n()
@@ -96,6 +112,10 @@ const subTasksCount = computed(() => task.subtasks?.length ?? 0)
 const hasSubTasks = computed(() => subTasksCount.value > 0)
 
 const isError = computed(() => task.status === 'failure' || task.status === 'interrupted')
+
+const canAbort = computed(() => task.abortable && task.status === 'pending')
+
+const abortLabel = computed(() => (task.abortRequested ? t('task:abort-requested') : t('action:abort-task')))
 
 const end = useTimeAgo(() => task.end ?? 0)
 
@@ -167,6 +187,11 @@ const progress = computed(() => {
     display: flex;
     align-items: center;
     gap: 0.8rem;
+  }
+
+  .abort {
+    display: flex;
+    width: 2.4rem;
   }
 
   .unread {
