@@ -32,20 +32,20 @@ export function useImportVdiFileForm(nameLabel: Ref<string>) {
   })
 
   // A rejected file leaves the picked one in place
-  const fileRejection = ref<'type' | 'vhd'>()
+  const rejectedFileReason = ref<'extension' | 'vhd'>()
 
   const fileField = useField('file')
 
   async function selectFile(file: File) {
     if (getImportVdiFormat(file) === 'vhd' && !(await isImportableVhd(file))) {
-      fileRejection.value = 'vhd'
+      rejectedFileReason.value = 'vhd'
 
       return
     }
 
     // The `File` itself must reach the upload, not a reactive proxy of it
     formData.file = markRaw(file)
-    fileRejection.value = undefined
+    rejectedFileReason.value = undefined
 
     if (nameLabel.value === '') {
       nameLabel.value = removeFileExtension(file.name)
@@ -53,7 +53,7 @@ export function useImportVdiFileForm(nameLabel: Ref<string>) {
   }
 
   function rejectFile() {
-    fileRejection.value = 'type'
+    rejectedFileReason.value = 'extension'
   }
 
   function removeFile() {
@@ -66,9 +66,9 @@ export function useImportVdiFileForm(nameLabel: Ref<string>) {
     return { ...shared, file, format: getImportVdiFormat(file)! }
   }
 
-  const fileRejectionMessage = computed(() => {
-    switch (fileRejection.value) {
-      case 'type':
+  const rejectedFileMessage = computed(() => {
+    switch (rejectedFileReason.value) {
+      case 'extension':
         return toDangerMessage(t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPES.join(', ') }))
       case 'vhd':
         return toDangerMessage(t('only-dynamic-or-differencing-vhd-accepted'))
@@ -82,7 +82,7 @@ export function useImportVdiFileForm(nameLabel: Ref<string>) {
     accept: IMPORT_VDI_ACCEPTED_FILE_TYPES,
     required: true,
     file: formData.file,
-    error: fileRejectionMessage.value ?? fileField.value.error,
+    error: rejectedFileMessage.value ?? fileField.value.error,
     info: t('import-may-take-a-while'),
     onSelect: selectFile,
     onReject: rejectFile,
