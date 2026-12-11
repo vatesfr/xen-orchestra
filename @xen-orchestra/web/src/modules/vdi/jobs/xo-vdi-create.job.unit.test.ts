@@ -89,7 +89,7 @@ describe('run', () => {
 
   itReportsEachResult({
     subject: 'VDI',
-    request: stubVdiCreated,
+    request: { mockRejectedValueOnce: error => stubVdiCreated().mockRejectedValueOnce(error) },
     errorMessage: 'Network failure',
     run: () =>
       mountCreateJob([DETACHED_EMPTY_VDI_PAYLOAD, { ...DETACHED_EMPTY_VDI_PAYLOAD, name_label: 'Other VDI' }]).run(),
