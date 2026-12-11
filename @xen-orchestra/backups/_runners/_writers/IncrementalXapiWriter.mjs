@@ -538,6 +538,18 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
         deltaExport.vm.name_description +
           ` -- last replication: ${formatFilenameDate(timestamp)} ${humanFormat.bytes(size)} read`
       )
+
+      if (this._settings.preferNbd) {
+        await Task.run({ properties: { name: 'enable CBT' } }, async () => {
+          try {
+            const diskRefs = await xapi.VM_getDisks(targetVmRef)
+            await Promise.all(diskRefs.map(diskRef => xapi.callAsync('VDI.enable_cbt', diskRef)))
+          } catch (error) {
+            Task.info("Couldn't enable CBT", error)
+          }
+        })
+      }
+
       // take a snapshot to ensure these data are not modified until next snapshot
       await Task.run({ properties: { name: 'target snapshot' } }, async () => {
         await xapi.VM_snapshot(targetVmRef, {
