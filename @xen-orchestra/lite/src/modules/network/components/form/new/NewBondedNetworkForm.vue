@@ -88,7 +88,7 @@ async function onSubmit() {
     }
   }
 
-  :has(.nbd),
+  .nbd,
   .bond-mode {
     margin-block-start: 2.4rem;
   }

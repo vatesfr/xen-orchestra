@@ -29,8 +29,7 @@ export type BaseNetworkFormData = {
 
 export function useNetworkFormBase<T extends BaseNetworkFormData>(
   formData: T,
-  extraConfig?: FormValidationConfig<T>,
-  { hasPifs = true }: { hasPifs?: boolean } = {}
+  { extraConfig, hasPifs = true }: { extraConfig?: FormValidationConfig<T>; hasPifs?: boolean } = {}
 ) {
   const { t } = useI18n()
 
@@ -42,7 +41,7 @@ export function useNetworkFormBase<T extends BaseNetworkFormData>(
       onBlur: () => ({
         mtu: {
           integer,
-          minValue: withMessage(minValue(MTU_MINIMUM), () => t('form:error:minimum', { min: MTU_MINIMUM })),
+          minValue: minValue(MTU_MINIMUM),
         },
       }),
     },

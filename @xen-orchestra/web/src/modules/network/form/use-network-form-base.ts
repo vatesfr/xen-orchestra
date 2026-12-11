@@ -40,8 +40,7 @@ export type BaseNetworkPayload = {
 export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string, unknown>>(
   _poolId: MaybeRefOrGetter<FrontXoPool['id'] | undefined>,
   formData: T,
-  extraConfig?: FormValidationConfig<T>,
-  { hasPifs = true }: { hasPifs?: boolean } = {}
+  { extraConfig, hasPifs = true }: { extraConfig?: FormValidationConfig<T>; hasPifs?: boolean } = {}
 ) {
   const { t } = useI18n()
 
@@ -54,7 +53,7 @@ export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string
       onBlur: () => ({
         mtu: {
           integer,
-          minValue: withMessage(minValue(MTU_MINIMUM), () => t('form:error:minimum', { min: MTU_MINIMUM })),
+          minValue: minValue(MTU_MINIMUM),
         },
       }),
     },

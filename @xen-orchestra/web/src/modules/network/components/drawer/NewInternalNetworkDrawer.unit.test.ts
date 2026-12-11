@@ -1,11 +1,12 @@
 import NewInternalNetworkDrawer from '@/modules/network/components/drawer/NewInternalNetworkDrawer.vue'
 import { createPool } from '@/test/create-pool.ts'
 import { cancelDrawer, getDrawerConfirmButton, submitDrawer } from '@/test/drawer.ts'
-import { getInputWrapper, setInputValue } from '@/test/find-input-labels.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
 import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
+import { setInputValue } from '@core-test/field-events.ts'
+import { getInputWrapper } from '@core-test/find-input-labels.ts'
 import { flushPromises } from '@vue/test-utils'
 
 mockXoCollections('pool')

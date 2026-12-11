@@ -53,7 +53,7 @@ export function useNewNetworkForm() {
     descriptionInputBindings,
     mtuInputBindings,
     nbdRadioBindings,
-  } = useNetworkFormBase(formData, extraConfig)
+  } = useNetworkFormBase(formData, { extraConfig })
 
   const { interfacesSelectId } = useNetworkPifSelect(toRef(formData, 'pifRef'), { value: '$ref' })
 
