@@ -29,7 +29,7 @@ beforeEach(() => {
 
 async function mountForm() {
   const { wrapper, result: form } = mountWithSetupResult(() => {
-    const form = useVdiCreateOrImportForm(VDI_FORM_VM)
+    const form = useVdiCreateOrImportForm({ vm: VDI_FORM_VM })
 
     return { result: form, render: () => renderSelect(form.srSelectBindings.value.id) }
   })

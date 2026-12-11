@@ -1,4 +1,4 @@
-import type { VdiSharedPayload } from '@/modules/vdi/form/use-vdi-form-base.ts'
+import type { VdiBasePayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import type { ImportVdiPayload } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
 import {
   getImportVdiFormat,
@@ -75,7 +75,7 @@ export function useImportVdiFileForm(nameLabel: Ref<string>) {
     formData.file = undefined
   }
 
-  function buildPayload(shared: VdiSharedPayload): ImportVdiPayload {
+  function buildPayload(shared: VdiBasePayload): ImportVdiPayload {
     const file = formData.file!
 
     return { ...shared, file, format: getImportVdiFormat(file)! }

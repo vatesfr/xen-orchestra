@@ -46,7 +46,7 @@ async function mountDrawer({
   vm = VDI_FORM_VM,
   isImportRunning = false,
 }: { vm?: typeof VDI_FORM_VM; isImportRunning?: boolean } = {}) {
-  const wrapper = mountWithProps(VdiCreateOrImportDrawer, { vm, isImportRunning })
+  const wrapper = mountWithProps(VdiCreateOrImportDrawer, { target: { vm }, isImportRunning })
   await flushPromises()
 
   return wrapper

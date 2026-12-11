@@ -16,5 +16,5 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { openCreateOrImportDrawer, isCreatingVdi } = useVdiCreateOrImport(() => vm)
+const { openCreateOrImportDrawer, isCreatingVdi } = useVdiCreateOrImport(() => ({ vm }))
 </script>

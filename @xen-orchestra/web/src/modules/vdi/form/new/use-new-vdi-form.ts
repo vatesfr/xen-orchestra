@@ -1,5 +1,4 @@
-import type { VdiSharedPayload } from '@/modules/vdi/form/use-vdi-form-base.ts'
-import type { NewVdiPayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
+import type { NewVdiPayload, VdiBasePayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { ONE_GB } from '@/shared/constants.ts'
 import { minValue, required, withMessage } from '@core/packages/form-validation'
@@ -16,7 +15,7 @@ type NewVdiFormData = {
 }
 
 // The fields of the Empty source: an empty VDI of the allocated space
-export function useNewVdiForm(rawVm: MaybeRefOrGetter<FrontXoVm>) {
+export function useNewVdiForm(rawVm: MaybeRefOrGetter<FrontXoVm | undefined>) {
   const { t } = useI18n()
 
   const vm = toComputed(rawVm)
@@ -38,9 +37,9 @@ export function useNewVdiForm(rawVm: MaybeRefOrGetter<FrontXoVm>) {
     },
   })
 
-  const isPv = computed(() => vm.value.virtualizationMode === DOMAIN_TYPE.PV)
+  const isPv = computed(() => vm.value?.virtualizationMode === DOMAIN_TYPE.PV)
 
-  function buildPayload(shared: VdiSharedPayload): NewVdiPayload {
+  function buildPayload(shared: VdiBasePayload): NewVdiPayload {
     return {
       ...shared,
       virtual_size: formData.allocatedSpace! * ONE_GB,

@@ -56,7 +56,7 @@ import {
   type VdiCreateOrImportPayload,
   useVdiCreateOrImportForm,
 } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
-import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import type { VdiFormTarget } from '@/modules/vdi/form/use-vdi-form-base.ts'
 import FormTextarea from '@/shared/components/form/FormTextarea.vue'
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import VtsFileInput from '@core/components/file-input/VtsFileInput.vue'
@@ -70,8 +70,8 @@ import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { vm } = defineProps<{
-  vm: FrontXoVm
+const { target } = defineProps<{
+  target: VdiFormTarget
   isImportRunning: boolean
 }>()
 
@@ -83,7 +83,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const { source, srSelectBindings, nameInputBindings, descriptionInputBindings, sourceForms, validateAndBuildPayload } =
-  useVdiCreateOrImportForm(() => vm)
+  useVdiCreateOrImportForm(() => target)
 
 // Destructured so the template unwraps their refs
 const { allocatedSpaceBindings, readOnly, bootable, isPv } = sourceForms.empty

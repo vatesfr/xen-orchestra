@@ -7,7 +7,6 @@ import {
 } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import { isWritableSrOfPool } from '@/modules/storage-repository/utils/xo-sr.util.ts'
 import { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
-import type { VdiBasePayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
 import { useXoVmDisksSrs } from '@/modules/vm/composables/xo-vm-disks-srs.composable.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
@@ -28,17 +27,21 @@ export type BaseVdiFormData = {
   sr: FrontXoSr['id'] | undefined
 }
 
-// What every source of a new VDI puts in its payload: the form always attaches it to its VM
-export type VdiSharedPayload = VdiBasePayload & { vm: FrontXoVm['id'] }
+// What the VDI is for: a VM, which it is then attached to, or an SR, where it stays unattached
+export type VdiFormTarget = { vm: FrontXoVm } | { sr: FrontXoSr }
 
 export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknown>>(
-  rawVm: MaybeRefOrGetter<FrontXoVm>,
+  rawTarget: MaybeRefOrGetter<VdiFormTarget>,
   formData: T,
   extraConfig?: FormValidationConfig<T>
 ) {
   const { t } = useI18n()
 
-  const vm = toComputed(rawVm)
+  const target = toComputed(rawTarget)
+
+  const vm = computed(() => ('vm' in target.value ? target.value.vm : undefined))
+
+  const poolId = computed(() => ('vm' in target.value ? target.value.vm : target.value.sr).$pool)
 
   const baseConfig: FormValidationConfig<BaseVdiFormData> = {
     errors: {
@@ -60,9 +63,9 @@ export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknow
 
   const { srs: vmVdiSrs } = useXoVmDisksSrs(vm)
 
-  const availableSrs = computed(() => srs.value.filter(sr => isWritableSrOfPool(sr, vm.value.$pool)))
+  const availableSrs = computed(() => srs.value.filter(sr => isWritableSrOfPool(sr, poolId.value)))
 
-  const vmVbds = useGetVbdsByIds(() => vm.value.$VBDs)
+  const vmVbds = useGetVbdsByIds(() => vm.value?.$VBDs ?? [])
 
   const attachedVdiIds = computed(
     () => new Set(vmVbds.value.flatMap(vbd => (vbd.VDI ? [vbd.VDI as FrontXoVdi['id']] : [])))
@@ -120,6 +123,7 @@ export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknow
     useFormSelect,
     useSelect,
     validate,
+    vm,
     attachedVdiIds,
     selectedSr,
     srSelectBindings,

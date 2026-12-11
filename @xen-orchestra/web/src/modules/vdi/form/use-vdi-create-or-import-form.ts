@@ -1,12 +1,10 @@
 import { useImportVdiFileForm } from '@/modules/vdi/form/import/use-import-vdi-file-form.ts'
 import { useNewVdiForm } from '@/modules/vdi/form/new/use-new-vdi-form.ts'
-import { type BaseVdiFormData, useVdiFormBase, type VdiSharedPayload } from '@/modules/vdi/form/use-vdi-form-base.ts'
-import type { NewVdiPayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
+import { type BaseVdiFormData, useVdiFormBase, type VdiFormTarget } from '@/modules/vdi/form/use-vdi-form-base.ts'
+import type { NewVdiPayload, VdiBasePayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import type { ImportVdiPayload } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
-import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import { required, withMessage } from '@core/packages/form-validation'
-import { toComputed } from '@core/utils/to-computed.util.ts'
 import { type MaybeRefOrGetter, reactive, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -24,10 +22,8 @@ type VdiCreateOrImportFormData = BaseVdiFormData & {
 }
 
 // The fields every source shares, and one form per source for its own fields, each keeping its values
-export function useVdiCreateOrImportForm(rawVm: MaybeRefOrGetter<FrontXoVm>) {
+export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiFormTarget>) {
   const { t } = useI18n()
-
-  const vm = toComputed(rawVm)
 
   const formData = reactive<VdiCreateOrImportFormData>({
     source: VDI_SOURCE.EMPTY,
@@ -36,7 +32,7 @@ export function useVdiCreateOrImportForm(rawVm: MaybeRefOrGetter<FrontXoVm>) {
     name_description: '',
   })
 
-  const { useField, validate, srSelectBindings } = useVdiFormBase(vm, formData, {
+  const { useField, validate, vm, srSelectBindings } = useVdiFormBase(target, formData, {
     errors: {
       onSubmit: () => ({
         name_label: { required: withMessage(required, () => t('name-required')) },
@@ -58,10 +54,10 @@ export function useVdiCreateOrImportForm(rawVm: MaybeRefOrGetter<FrontXoVm>) {
       return undefined
     }
 
-    const shared: VdiSharedPayload = {
+    const shared: VdiBasePayload = {
       srId: formData.sr!,
       name_label: formData.name_label,
-      vm: vm.value.id,
+      ...(vm.value !== undefined && { vm: vm.value.id }),
       ...(formData.name_description !== '' && { name_description: formData.name_description }),
     }
 

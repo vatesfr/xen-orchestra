@@ -18,7 +18,7 @@ itRunsJobFromButton(VmNewVdiButton, {
   getButton: wrapper => wrapper.getComponent(MenuTrigger),
   job: vdiCreateOrImport,
   offer: { label: t('action:create-or-import-new-vdi'), icon: 'fa:plus' },
-  // The composable receives the VM as a getter
-  toJobTarget: vm => vm,
+  // The composable receives its target as a getter
+  toJobTarget: vm => ({ vm }),
   disabledWhenCannotRun: false,
 })

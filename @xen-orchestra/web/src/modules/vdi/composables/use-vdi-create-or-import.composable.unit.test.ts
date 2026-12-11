@@ -43,7 +43,7 @@ beforeEach(() => {
 })
 
 function mountVdiCreateOrImport() {
-  return mountComposable(() => useVdiCreateOrImport(VDI_FORM_VM)).wrapper.vm
+  return mountComposable(() => useVdiCreateOrImport({ vm: VDI_FORM_VM })).wrapper.vm
 }
 
 // The payload the job was given when the composable used it, read when the job runs
@@ -68,7 +68,7 @@ describe('openCreateOrImportDrawer', () => {
     mountVdiCreateOrImport().openCreateOrImportDrawer()
 
     expect((await getOverlay().component()).default).toBe(VdiCreateOrImportDrawer)
-    expect(getOverlay().open.mock.lastCall?.[0].props).toEqual({ vm: VDI_FORM_VM, isImportRunning: false })
+    expect(getOverlay().open.mock.lastCall?.[0].props).toEqual({ target: { vm: VDI_FORM_VM }, isImportRunning: false })
   })
 
   it('tells the drawer that an import runs', () => {
