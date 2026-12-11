@@ -1443,6 +1443,14 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
     assert.equal(disks[0].diskPath, 'a.vm/vm-000001.vmdk')
   })
 
+  it('gives each disk the url of its datastore, which survives a rename', async function () {
+    const { esxi } = await transferableEsxi()
+
+    const { disks } = await esxi.getTransferableVmMetadata('vm-1')
+
+    assert.equal(disks[0].datastoreUrl, '/vmfs/volumes/uuid-1')
+  })
+
   it('unwraps every value of the config', async function () {
     const { esxi } = await transferableEsxi()
 

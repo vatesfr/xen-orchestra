@@ -84,7 +84,7 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
 
   const start = Date.now()
   const activeDisk = chainByNode[chainByNode.length - 1]
-  const { capacity, datastore: datastoreName, diskPath, descriptionLabel, nameLabel, uid } = activeDisk
+  const { capacity, datastore: datastoreName, datastoreUrl, diskPath, descriptionLabel, nameLabel, uid } = activeDisk
   let format
   let blockSize
   if (capacity > VHD_MAX_SIZE) {
@@ -179,7 +179,7 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
      ${transfered} MB in ${duration} s (${speed}MB/s) from  ${previouslyImportedIndex === -1 ? 'base' : 'snapshot'}`
     )
     await sr.$xapi.setFieldEntries('VDI', existingVdi.$ref, 'other_config', {
-      [VDI_DATASTORE_KEY]: datastoreName,
+      [VDI_DATASTORE_KEY]: datastoreUrl,
       [VDI_DISK_PATH_KEY]: diskPath,
       [VDI_LEGACY_CID_KEY]: uid,
     })
