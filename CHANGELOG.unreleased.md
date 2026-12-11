@@ -55,6 +55,7 @@
 - [REST API] Delete a proxy, and destroy its VM if it has one: `DELETE /rest/v0/proxies/{id}` (PR [#10900](https://github.com/vatesfr/xen-orchestra/pull/10900))
 - [Site] Add the restart XO Server action (PR [#11038](https://github.com/vatesfr/xen-orchestra/pull/11038))
 - [VDI] Import a RAW disk file from your computer as a new disk of a VM (PR [#11019](https://github.com/vatesfr/xen-orchestra/pull/11019))
+- [VDI] Import a dynamic or differencing VHD disk file from your computer as a new disk of a VM (PR [#11021](https://github.com/vatesfr/xen-orchestra/pull/11021))
 
 ### Bug fixes
 
