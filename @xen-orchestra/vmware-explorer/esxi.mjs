@@ -163,6 +163,30 @@ const READ_ONLY_DISK_MODE = 'independent_nonpersistent'
 // the SOAP library does not always convert the booleans of the answer
 const isTrue = value => String(value) === 'true'
 
+/**
+ * Cores per socket to give the VM on XCP-ng, always a divisor of `numCPU` because XAPI refuses a
+ * `VCPUs_max` which is not a multiple of `cores-per-socket`
+ *
+ * `numCoresPerSocket` exists since the vSphere API 5.0. Since 8.0, a VM with `autoCoresPerSocket`
+ * only gets its topology at power on, so it is imported with one core per socket.
+ *
+ * @param {{ numCPU?: unknown, numCoresPerSocket?: unknown, autoCoresPerSocket?: unknown }} hardware
+ * @returns {number}
+ */
+const coresPerSocketOf = hardware => {
+  const nCpus = +hardware.numCPU
+  const coresPerSocket = +hardware.numCoresPerSocket
+  if (
+    isTrue(hardware.autoCoresPerSocket) ||
+    !Number.isSafeInteger(coresPerSocket) ||
+    coresPerSocket < 1 ||
+    nCpus % coresPerSocket !== 0
+  ) {
+    return 1
+  }
+  return coresPerSocket
+}
+
 const isScsiController = device => SCSI_CONTROLLER_TYPES.has(device?.attributes?.['xsi:type'])
 
 /**
@@ -843,6 +867,7 @@ export default class Esxi extends EventEmitter {
       name_label: config.name,
       memory: +config.hardware.memoryMB * 1024 * 1024,
       nCpus: +config.hardware.numCPU,
+      coresPerSocket: coresPerSocketOf(config.hardware),
       guestToolsInstalled: false,
       guestId: config.guestId,
       guestFullName: config.guestFullName,

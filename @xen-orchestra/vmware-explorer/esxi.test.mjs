@@ -1355,7 +1355,7 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
   // in the whole `config`, the devices are the repeated `device` elements of the hardware: the
   // `ArrayOfVirtualDevice` holding `VirtualDevice` elements is only the value of
   // `config.hardware.device` read on its own
-  const config = (vmPathName, device) => ({
+  const config = (vmPathName, device, hardware) => ({
     attributes: { 'xsi:type': 'VirtualMachineConfigInfo' },
     name: 'a vm',
     guestId: 'ubuntu64Guest',
@@ -1363,7 +1363,7 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
     firmware: 'efi',
     bootOptions: { efiSecureBootEnabled: 'true' },
     files: { vmPathName },
-    hardware: { memoryMB: '2048', numCPU: '2', device },
+    hardware: { memoryMB: '2048', numCPU: '2', device, ...hardware },
   })
 
   const RUNTIME = { attributes: { 'xsi:type': 'VirtualMachineRuntimeInfo' }, powerState: 'poweredOn' }
@@ -1386,12 +1386,14 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
    * @param {number} [options.vmsdStatus] - status of the response to the vmsd request
    * @param {object | object[]} [options.device] - `hardware.device` of the config of the VM
    * @param {object | null} [options.guestNet] - `guest.net` of the VM, null when the guest does not report it
+   * @param {object} [options.hardware] - properties overriding `config.hardware` of the VM
    */
   const transferableEsxi = async ({
     vmPathName = '[ds main] a.vm/a.vm.vmx',
     vmsdStatus = 404,
     device = [VMXNET3, E1000E],
     guestNet = GUEST_NET,
+    hardware = {},
   } = {}) => {
     const requested = []
     const { esxi } = await connectedEsxi({
@@ -1413,7 +1415,7 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
           }
           return pathSet[0] === 'runtime'
             ? propertyOf('VirtualMachine', 'vm-1', 'runtime', RUNTIME)
-            : propertyOf('VirtualMachine', 'vm-1', 'config', config(vmPathName, device))
+            : propertyOf('VirtualMachine', 'vm-1', 'config', config(vmPathName, device, hardware))
         },
       },
       fetch: async (url, options) => {
@@ -1457,6 +1459,8 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
     assert.equal(metadata.powerState, 'poweredOn')
     assert.equal(metadata.memory, 2048 * 1024 * 1024)
     assert.equal(metadata.nCpus, 2)
+    // no `numCoresPerSocket` (before the vSphere API 5.0)
+    assert.equal(metadata.coresPerSocket, 1)
     assert.equal(metadata.cdrom, true)
     assert.deepEqual(metadata.guestNics, [{ key: '4000', macAddress: '00:0c:29:00:00:01', addresses: ['10.0.0.5'] }])
     assert.deepEqual(metadata.networks, [
@@ -1478,6 +1482,24 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
         pciSlotNumber: undefined,
       },
     ])
+  })
+
+  it('keeps the cores per socket when XAPI will accept them', async function () {
+    const cases = [
+      // the topology is kept when it divides the number of vCPUs
+      { hardware: { numCPU: '6', numCoresPerSocket: '3' }, expected: 3 },
+      // VCPU_MAX_NOT_CORES_PER_SOCKET_MULTIPLE otherwise
+      { hardware: { numCPU: '3', numCoresPerSocket: '2' }, expected: 1 },
+      // vSphere 8: the topology is only computed at power on
+      { hardware: { numCPU: '6', numCoresPerSocket: '3', autoCoresPerSocket: 'true' }, expected: 1 },
+      { hardware: { numCPU: '6', numCoresPerSocket: '3', autoCoresPerSocket: 'false' }, expected: 3 },
+      { hardware: { numCPU: '4', numCoresPerSocket: '0' }, expected: 1 },
+    ]
+    for (const { hardware, expected } of cases) {
+      const { esxi } = await transferableEsxi({ hardware })
+      const metadata = await esxi.getTransferableVmMetadata('vm-1')
+      assert.equal(metadata.coresPerSocket, expected, JSON.stringify(hardware))
+    }
   })
 
   it('reads the card of a VM with a single device', async function () {
