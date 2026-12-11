@@ -21,7 +21,6 @@ import VtsTable from '@core/components/table/VtsTable.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useVmPartialActionColumns } from '@core/tables/column-sets/vm-partial-action-columns.ts'
-import { watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { vms, getReason } = defineProps<{
@@ -39,17 +38,12 @@ const { pageRecords: paginatedVms, paginationBindings } = usePagination('vm-part
   ignoreRoute: true,
 })
 
-const { HeadCells, BodyCells, toggle } = useVmPartialActionColumns({
+const { HeadCells, BodyCells } = useVmPartialActionColumns({
+  exclude: getReason === undefined ? ['reason'] : [],
   body: (vm: FrontXoVm) => ({
     vm: r =>
       r({ label: vm.name_label, to: { name: '/vm/[id]/dashboard', params: { id: vm.id } }, icon: getVmIcon(vm) }),
     reason: r => r(getReason?.(vm) ?? ''),
   }),
 })
-
-watch(
-  () => getReason !== undefined,
-  hasReason => toggle('reason', hasReason),
-  { immediate: true }
-)
 </script>

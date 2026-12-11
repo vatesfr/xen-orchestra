@@ -403,19 +403,41 @@ describe('skipped VMs', () => {
 })
 
 describe('protected VMs', () => {
+  const protectedHaltedVm = createVm({
+    id: 'vm-protected-halted' as FrontXoVm['id'],
+    power_state: VM_POWER_STATE.HALTED,
+    blockedOperations: { start: 'Protected' } as FrontXoVm['blockedOperations'],
+  })
+
+  const protectedPausedVm = createVm({
+    id: 'vm-protected-paused' as FrontXoVm['id'],
+    power_state: VM_POWER_STATE.PAUSED,
+    blockedOperations: { unpause: 'Protected' } as FrontXoVm['blockedOperations'],
+  })
+
   it.each([
-    { name: 'pause', reasonLabel: 'job:vm-pause:blocked-operation' },
-    { name: 'suspend', reasonLabel: 'job:vm-suspend:blocked-operation' },
-    { name: 'reboot', reasonLabel: 'job:vm-reboot:blocked-operation' },
-    { name: 'forceReboot', reasonLabel: 'job:vm-force-reboot:blocked-operation' },
-    { name: 'shutdown', reasonLabel: 'job:vm-shutdown:blocked-operation' },
-    { name: 'forceShutdown', reasonLabel: 'job:vm-force-shutdown:blocked-operation' },
+    { name: 'start', selection: [protectedHaltedVm, runningVm], reasonLabel: 'job:vm-start:blocked-operation' },
+    { name: 'pause', selection: [protectedRunningVm, haltedVm], reasonLabel: 'job:vm-pause:blocked-operation' },
+    { name: 'resume', selection: [protectedPausedVm, haltedVm], reasonLabel: 'job:vm-resume:blocked-operation' },
+    { name: 'suspend', selection: [protectedRunningVm, haltedVm], reasonLabel: 'job:vm-suspend:blocked-operation' },
+    { name: 'reboot', selection: [protectedRunningVm, haltedVm], reasonLabel: 'job:vm-reboot:blocked-operation' },
+    {
+      name: 'forceReboot',
+      selection: [protectedRunningVm, haltedVm],
+      reasonLabel: 'job:vm-force-reboot:blocked-operation',
+    },
+    { name: 'shutdown', selection: [protectedRunningVm, haltedVm], reasonLabel: 'job:vm-shutdown:blocked-operation' },
+    {
+      name: 'forceShutdown',
+      selection: [protectedRunningVm, haltedVm],
+      reasonLabel: 'job:vm-force-shutdown:blocked-operation',
+    },
   ] as const)(
     'explains that the $name action is blocked when every VM able to reach the state is protected',
-    ({ name, reasonLabel }) => {
+    ({ name, selection, reasonLabel }) => {
       setJobState(name, { canRun: false, errorMessage: 'No VMs' })
 
-      expect(findActions([protectedRunningVm, haltedVm])[name]).toMatchObject({ disabled: true, hint: t(reasonLabel) })
+      expect(findActions([...selection])[name]).toMatchObject({ disabled: true, hint: t(reasonLabel) })
     }
   )
 })

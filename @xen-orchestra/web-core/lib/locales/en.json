@@ -1807,7 +1807,7 @@
   "skip-ssl-check": "Skip SSL check (self-signed certificate)",
   "skip-ssl-check-info": "The server certificate is not verified. Use it for self-signed certificates.",
   "skipped": "Skipped",
-  "skipped-vms": "Skipped",
+  "skipped-vms": "@:skipped",
   "smart-mode": "Smart mode",
   "smb": "SMB",
   "smb-intended-for-windows": "SMB remotes are intended for Windows servers. For Linux-based systems, including most NAS devices using Samba, use NFS instead.",

@@ -1,10 +1,10 @@
 import VmPartialActionDrawer from '@/modules/vm/components/drawer/VmPartialActionDrawer.vue'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createVm } from '@/test/create-vm.ts'
+import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
 import { findTableColumn, findTableHeaders } from '@/test/find-table-cells.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
 import { mount } from '@vue/test-utils'
 
 const webServer = createVm({ id: 'vm-1' as FrontXoVm['id'], name_label: 'Web server' })
@@ -34,7 +34,7 @@ async function openBlockedTab(wrapper: ReturnType<typeof mountDrawer>) {
 }
 
 it('titles the drawer', () => {
-  expect(mountDrawer().getComponent(UiDrawer).props('title')).toBe('Partial deletion')
+  expect(mountDrawer().get('.ui-drawer .header').text()).toBe('Partial deletion')
 })
 
 it('shows each line of the summary', () => {
@@ -77,14 +77,23 @@ it('gives the reason of each blocked VM when it has one', async () => {
   expect(findTableColumn(wrapper, t('reason'))).toEqual(['Backup server is protected'])
 })
 
-it('names the confirm button with its label', () => {
-  expect(mountDrawer().get('button[type="submit"]').text()).toBe('Delete 2 VMs')
+it('offers to cancel or to confirm with the given label', () => {
+  expect(findDrawerButtonLabels(mountDrawer())).toEqual([t('cancel'), 'Delete 2 VMs'])
 })
 
 it('confirms the action when submitted', async () => {
   const wrapper = mountDrawer()
 
-  await wrapper.get('form').trigger('submit')
+  await submitDrawer(wrapper)
 
   expect(wrapper.emitted('confirm')).toHaveLength(1)
+})
+
+it('cancels the action from the cancel button', async () => {
+  const wrapper = mountDrawer()
+
+  await cancelDrawer(wrapper)
+
+  expect(wrapper.emitted('cancel')).toHaveLength(1)
+  expect(wrapper.emitted('confirm')).toBeUndefined()
 })

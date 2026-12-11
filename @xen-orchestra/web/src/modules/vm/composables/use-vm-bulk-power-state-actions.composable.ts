@@ -14,6 +14,7 @@ import { useXoVmStartJob } from '@/modules/vm/jobs/xo-vm-start.job.ts'
 import { useXoVmSuspendJob } from '@/modules/vm/jobs/xo-vm-suspend.jobs.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import type { LeafActionItem } from '@core/components/menu/VtsActionsMenu.vue'
+import type { Job } from '@core/packages/job'
 import type { VmActions } from '@core/types/object.type.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { VM_OPERATIONS } from '@vates/types'
@@ -29,7 +30,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
 
   const { openPartialPowerStateDrawer } = useVmPartialPowerStateDrawer()
 
-  function runOrExplainSkippedVms(targets: VmPowerStateTargets, run: () => unknown, onDrawerConfirm: () => void) {
+  function runOrExplainSkippedVms(targets: VmPowerStateTargets, run: () => unknown, onDrawerConfirm: () => void = run) {
     if (targets.skippedVms.value.length > 0) {
       return openPartialPowerStateDrawer(targets, onDrawerConfirm)
     }
@@ -37,11 +38,21 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
     return run()
   }
 
-  function confirmOrExplainSkippedVms(action: VmActions, targets: VmPowerStateTargets, onConfirm: () => void) {
+  function runJobOrExplainSkippedVms(targets: VmPowerStateTargets, run: Job<unknown>['run']) {
     return runOrExplainSkippedVms(
       targets,
-      () => openVmActionModal(action, targets.targetedVms.value, onConfirm),
-      onConfirm
+      () => run(),
+      () => run({ detached: true })
+    )
+  }
+
+  function confirmOrExplainSkippedVms(action: VmActions, targets: VmPowerStateTargets, run: Job<unknown>['run']) {
+    const runDetached = () => run({ detached: true })
+
+    return runOrExplainSkippedVms(
+      targets,
+      () => openVmActionModal(action, targets.targetedVms.value, runDetached),
+      runDetached
     )
   }
 
@@ -109,12 +120,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
     {
       label: t('action:start'),
       icon: 'fa:play',
-      onClick: () =>
-        runOrExplainSkippedVms(
-          startTargets,
-          () => startVms(),
-          () => startVms({ detached: true })
-        ),
+      onClick: () => runJobOrExplainSkippedVms(startTargets, startVms),
       disabled: !canStartVms.value,
       busy: isStartingVms.value,
       hint: startTargets.getHint(startVmsErrorMessage.value),
@@ -122,12 +128,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
     {
       label: t('pause'),
       icon: 'fa:pause',
-      onClick: () =>
-        runOrExplainSkippedVms(
-          pauseTargets,
-          () => pauseVms(),
-          () => pauseVms({ detached: true })
-        ),
+      onClick: () => runJobOrExplainSkippedVms(pauseTargets, pauseVms),
       disabled: !canPauseVms.value,
       busy: isPausingVms.value,
       hint: pauseTargets.getHint(pauseVmsErrorMessage.value),
@@ -135,12 +136,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
     {
       label: t('action:resume'),
       icon: 'fa:play',
-      onClick: () =>
-        runOrExplainSkippedVms(
-          resumeTargets,
-          () => resumeVms(),
-          () => resumeVms()
-        ),
+      onClick: () => runOrExplainSkippedVms(resumeTargets, resumeVms),
       disabled: !canResumeVms.value,
       busy: isResumingVms.value,
       hint: resumeTargets.getHint(resumeVmsErrorMessage.value),
@@ -148,12 +144,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
     {
       label: t('action:suspend'),
       icon: 'fa:moon',
-      onClick: () =>
-        runOrExplainSkippedVms(
-          suspendTargets,
-          () => suspendVms(),
-          () => suspendVms({ detached: true })
-        ),
+      onClick: () => runJobOrExplainSkippedVms(suspendTargets, suspendVms),
       disabled: !canSuspendVms.value,
       busy: isSuspendingVms.value,
       hint: suspendTargets.getHint(suspendVmsErrorMessage.value),
@@ -161,7 +152,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
     {
       label: t('action:reboot'),
       icon: 'action:reboot',
-      onClick: () => confirmOrExplainSkippedVms('reboot', rebootTargets, () => rebootVms({ detached: true })),
+      onClick: () => confirmOrExplainSkippedVms('reboot', rebootTargets, rebootVms),
       disabled: !canRebootVms.value,
       busy: isRebootingVms.value,
       hint: rebootTargets.getHint(rebootVmsErrorMessage.value),
@@ -169,8 +160,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
     {
       label: t('action:force-reboot'),
       icon: 'action:force-reboot',
-      onClick: () =>
-        confirmOrExplainSkippedVms('force-reboot', forceRebootTargets, () => forceRebootVms({ detached: true })),
+      onClick: () => confirmOrExplainSkippedVms('force-reboot', forceRebootTargets, forceRebootVms),
       disabled: !canForceRebootVms.value,
       busy: isForceRebootingVms.value,
       hint: forceRebootTargets.getHint(forceRebootVmsErrorMessage.value),
@@ -178,7 +168,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
     {
       label: t('action:shutdown'),
       icon: 'action:shutdown',
-      onClick: () => confirmOrExplainSkippedVms('shutdown', shutdownTargets, () => shutdownVms({ detached: true })),
+      onClick: () => confirmOrExplainSkippedVms('shutdown', shutdownTargets, shutdownVms),
       disabled: !canShutdownVms.value,
       busy: isShuttingDownVms.value,
       hint: shutdownTargets.getHint(shutdownVmsErrorMessage.value),
@@ -186,8 +176,7 @@ export function useVmBulkPowerStateActions(rawVms: MaybeRefOrGetter<FrontXoVm[]>
     {
       label: t('action:force-shutdown'),
       icon: 'action:force-shutdown',
-      onClick: () =>
-        confirmOrExplainSkippedVms('force-shutdown', forceShutdownTargets, () => forceShutdownVms({ detached: true })),
+      onClick: () => confirmOrExplainSkippedVms('force-shutdown', forceShutdownTargets, forceShutdownVms),
       disabled: !canForceShutdownVms.value,
       busy: isForceShuttingDownVms.value,
       hint: forceShutdownTargets.getHint(forceShutdownVmsErrorMessage.value),
