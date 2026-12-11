@@ -23,11 +23,13 @@ import {
 } from 'selectors'
 import {
   abortXoTask,
+  abortXoTaskCleanup,
   cancelTask,
   cancelTasks,
   deleteXoTaskLog,
   destroyTask,
   destroyTasks,
+  isAbortableBackupRun,
   subscribePermissions,
   subscribeXoTasks,
 } from 'xo'
@@ -251,6 +253,12 @@ const XO_TASKS_ACTIONS = [
   },
 ]
 
+const countByType = (entries, type) => entries?.filter(entry => entry.data?.type === type).length ?? 0
+
+// a skip of the cleanup that failed is recorded as a warning, and can be requested again
+const isCleanupSkipRequested = task =>
+  countByType(task.infos, 'cleanupSkipRequested') > countByType(task.warnings, 'cleanupSkipFailed')
+
 const XO_TASKS_INDIVIDUAL_ACTIONS = [
   {
     handler: task => window.open(task.href),
@@ -259,9 +267,22 @@ const XO_TASKS_INDIVIDUAL_ACTIONS = [
   },
   {
     disabled: task => !(task.status === 'pending' && task.abortionRequestedAt === undefined),
-    handler: abortXoTask,
+    handler: task => abortXoTask(task),
     icon: 'task-cancel',
     label: _('cancelTask'),
+    level: 'danger',
+  },
+  {
+    disabled: task =>
+      !(
+        isAbortableBackupRun(task) &&
+        task.status === 'pending' &&
+        task.abortionRequestedAt !== undefined &&
+        !isCleanupSkipRequested(task)
+      ),
+    handler: abortXoTaskCleanup,
+    icon: 'task-stop-cleanup',
+    label: _('stopCleanupNow'),
     level: 'danger',
   },
 ]

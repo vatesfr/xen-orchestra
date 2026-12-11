@@ -569,7 +569,7 @@ export const subscribeXoTasks = (() => {
   const subscribers = new Set()
 
   const basePath =
-    './rest/v0/tasks?fields=abortionRequestedAt,end,id,name,objectId,properties,start,status,updatedAt,href'
+    './rest/v0/tasks?fields=abortionRequestedAt,end,id,infos,name,objectId,properties,start,status,updatedAt,warnings,href'
 
   const clearCacheDelay = 6e5 // 10m
   let clearCacheTimeout
@@ -609,13 +609,13 @@ export const subscribeXoTasks = (() => {
     if (abortController !== undefined) {
       return
     }
-    abortController = new AbortController()
+    const controller = (abortController = new AbortController())
     clearTimeout(clearCacheTimeout)
 
     while (true) {
       try {
         // starts watching collection
-        const resWatch = await fetch(basePath + '&ndjson=true&watch=true', { signal: abortController.signal })
+        const resWatch = await fetch(basePath + '&ndjson=true&watch=true', { signal: controller.signal })
 
         const applyEvent = ([event, object]) => {
           if (event === 'remove') {
@@ -659,7 +659,7 @@ export const subscribeXoTasks = (() => {
 
         // fetches existing objects
         const fetching = (async () => {
-          const response = await fetch(basePath, { signal: abortController.signal })
+          const response = await fetch(basePath, { signal: controller.signal })
           const objects = await response.json()
           cache.clear()
           for (const object of objects) {
@@ -691,9 +691,6 @@ export const subscribeXoTasks = (() => {
 
       await new Promise(resolve => setTimeout(resolve, 10e3))
     }
-
-    abortController = undefined
-    clearCacheTimeout = setTimeout(clearCache, clearCacheDelay)
   }
 
   return function subscribeXoTasks(cb) {
@@ -706,7 +703,10 @@ export const subscribeXoTasks = (() => {
     return once(function unsubscribeXoTasks() {
       subscribers.delete(cb)
       if (subscribers.size === 0) {
-        abortController.abort('abort')
+        abortController?.abort('abort')
+        // not reset at the end of the aborted stream: a subscriber coming back during the abort starts a new one
+        abortController = undefined
+        clearCacheTimeout = setTimeout(clearCache, clearCacheDelay)
       }
     })
   }
@@ -3209,17 +3209,42 @@ export const destroyTasks = tasks =>
 
 // XO Tasks --------------------------------------------------------------
 
-export const abortXoTask = async task => {
-  const response = await fetch(`./rest/v0/tasks/${task.id}/actions/abort`, { method: 'POST' })
+// the server refuses the abort of metadata backup runs
+export const ABORTABLE_BACKUP_JOB_TYPES = ['backup', 'mirrorBackup']
+
+export const isAbortableBackupRun = task =>
+  task.properties?.name === 'backup run' && ABORTABLE_BACKUP_JOB_TYPES.includes(task.properties.type)
+
+// a body with no string reason does not come from the REST API, e.g. the HTML page of a reverse proxy
+const getRestErrorMessage = async response => {
+  const body = await response.json().catch(noop)
+  const message = body?.data?.reason ?? body?.error
+  return typeof message === 'string' ? message : `${response.status} ${response.statusText}`
+}
+
+export const abortXoTask = async (task, { skipCleanup = false } = {}) => {
+  // `sync` makes a refusal the response, instead of the result of another task
+  const response = await fetch(
+    `./rest/v0/tasks/${task.id}/actions/abort?sync=true`,
+    skipCleanup
+      ? { body: JSON.stringify({ skipCleanup }), headers: { 'content-type': 'application/json' }, method: 'POST' }
+      : { method: 'POST' }
+  )
   if (!response.ok) {
-    throw new Error(await response.text())
+    throw new Error(await getRestErrorMessage(response))
   }
 }
+
+export const abortXoTaskCleanup = task =>
+  confirm({
+    title: _('stopCleanupNow'),
+    body: _('stopCleanupNowConfirm'),
+  }).then(() => abortXoTask(task, { skipCleanup: true }))
 
 export const deleteXoTaskLog = async task => {
   const response = await fetch(`./rest/v0/tasks/${task.id}`, { method: 'DELETE' })
   if (!response.ok) {
-    throw new Error(await response.text())
+    throw new Error(await getRestErrorMessage(response))
   }
 }
 
@@ -3247,14 +3272,14 @@ export const runJob = job => {
   return _call('job.runSequence', { idSequence: [resolveId(job)] })
 }
 
-export const cancelJob = ({ id, name, runId }) =>
+export const cancelJob = ({ job: { id, name }, runTask }) =>
   confirm({
     title: _('cancelJob'),
     body: _('cancelJobConfirm', {
       id: id.slice(0, 5),
       name: <strong>{name}</strong>,
     }),
-  }).then(() => _call('job.cancel', { runId }))
+  }).then(() => abortXoTask(runTask))
 
 // Backup/Schedule ---------------------------------------------------------
 

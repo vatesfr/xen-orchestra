@@ -109,7 +109,6 @@ const messages = {
   cpusMax: 'Max vCPUs',
   metadata: 'Metadata',
   chooseBackup: 'Choose a backup',
-  temporarilyDisabled: 'Temporarily disabled',
   clickToShowError: 'Click to show error',
   backupJobs: 'Backup jobs',
   iscsiSessions: '({ nSessions, number }) iSCSI session{nSessions, plural, one {} other {s}}',
@@ -574,6 +573,9 @@ const messages = {
   runBackupNgJobConfirm: 'Are you sure you want to run {name} ({id})?',
   runBackupJobWarningNVms: 'This job will backup {nVms, number} VM{nVms, plural, one {} other {s}}.',
   cancelJobConfirm: 'Are you sure you want to cancel {name} ({id})?',
+  backupJobCannotBeAborted: 'Metadata backup jobs cannot be aborted',
+  backupJobAbortRequested: 'Abort requested, its cleanup can be stopped from the XO tasks of the Tasks page',
+  backupJobRunTaskUnavailable: 'The task of this run is not available yet, or the proxy running it may need an update',
   scheduleDstWarning:
     'If your country participates in DST, it is advised that you avoid scheduling jobs at the time of change. e.g. 2AM to 3AM for US.',
 
@@ -2021,6 +2023,9 @@ const messages = {
   poolTasks: 'Pool tasks',
   xoTasks: 'XO tasks',
   cancelTask: 'Cancel',
+  stopCleanupNow: 'Stop cleanup now',
+  stopCleanupNowConfirm:
+    'The cleanup of this backup job will stop. The snapshots, old backups and unfinished merges it would have removed are left in place, and their space is reclaimed by the next run of the job. A backup worker that then sends nothing for 5 minutes by default is killed: a VM shut down for an offline backup may not be restarted.',
   destroyTask: 'Destroy',
   cancelTasks: 'Cancel selected tasks',
   destroyTasks: 'Destroy selected tasks',
