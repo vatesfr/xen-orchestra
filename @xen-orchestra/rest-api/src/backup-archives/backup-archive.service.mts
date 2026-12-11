@@ -1,4 +1,5 @@
 import { asyncEach } from '@vates/async-each'
+import { Task } from '@vates/task'
 import { noSuchObject } from 'xo-common/api-errors.js'
 import type { Readable } from 'node:stream'
 import type {
@@ -151,34 +152,46 @@ export class BackupArchiveService {
   }
 
   /**
-   * Deletes archives of any type without listing them. Every deletion is attempted, then the first error is thrown.
+   * Deletes archives of any type without listing them, each metadata archive and the VM archives of each backup
+   * repository in a sub-task that names them. Every deletion is attempted, then the first error is thrown.
    */
   async deleteBackupArchives(
     ids: AnyXoBackupArchive['id'][],
     { immediate = false }: { immediate?: boolean } = {}
   ): Promise<void> {
-    const vmArchiveIds: XoVmBackupArchive['id'][] = []
-    const metadataArchiveIds: (XoConfigBackupArchive['id'] | XoPoolBackupArchive['id'])[] = []
-    for (const id of ids) {
-      if (BACKUP_ARCHIVE_ID_REGEX.test(id)) {
+    const { xoApp } = this.#restApi
+    const deletions: { archiveIds: AnyXoBackupArchive['id'][]; deleteArchives: () => Promise<void> }[] = []
+    const vmArchiveIdsByBr = new Map<XoBackupRepository['id'], XoVmBackupArchive['id'][]>()
+    // a duplicate would be deleted twice at the same time
+    for (const id of new Set(ids)) {
+      const vmArchiveMatch = id.match(BACKUP_ARCHIVE_ID_REGEX)
+      if (vmArchiveMatch !== null) {
+        const brId = vmArchiveMatch[1] as XoBackupRepository['id']
+        const vmArchiveIds = vmArchiveIdsByBr.get(brId) ?? []
         vmArchiveIds.push(id as XoVmBackupArchive['id'])
+        vmArchiveIdsByBr.set(brId, vmArchiveIds)
       } else if (CONFIG_BACKUP_ARCHIVE_ID_REGEX.test(id) || POOL_BACKUP_ARCHIVE_ID_REGEX.test(id)) {
-        metadataArchiveIds.push(id as XoConfigBackupArchive['id'] | XoPoolBackupArchive['id'])
+        const metadataArchiveId = id as XoConfigBackupArchive['id'] | XoPoolBackupArchive['id']
+        deletions.push({
+          archiveIds: [metadataArchiveId],
+          deleteArchives: () => xoApp.deleteMetadataBackup(metadataArchiveId),
+        })
       } else {
         throw noSuchObject(id, 'backup-archive')
       }
     }
-
-    const { xoApp } = this.#restApi
-    const deletions = metadataArchiveIds.map(id => () => xoApp.deleteMetadataBackup(id))
-    if (vmArchiveIds.length > 0) {
-      deletions.push(() => xoApp.deleteVmBackupsNg(vmArchiveIds, immediate))
+    // `deleteVmBackupsNg` only reports the first backup repository that failed
+    for (const vmArchiveIds of vmArchiveIdsByBr.values()) {
+      deletions.push({
+        archiveIds: vmArchiveIds,
+        deleteArchives: () => xoApp.deleteVmBackupsNg(vmArchiveIds, immediate),
+      })
     }
 
     const errors: unknown[] = []
-    await asyncEach(deletions, async deleteArchives => {
+    await asyncEach(deletions, async ({ archiveIds, deleteArchives }) => {
       try {
-        await deleteArchives()
+        await Task.run({ properties: { name: 'delete backup archives', archiveIds } }, deleteArchives)
       } catch (error) {
         errors.push(error)
       }
