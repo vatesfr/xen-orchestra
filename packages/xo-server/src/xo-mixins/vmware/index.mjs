@@ -375,8 +375,8 @@ export default class MigrateVm {
     // from, and an existing snapshot carries no changeId. This is checked on the source rather than
     // deduced from this run turning the tracking on: a previous run may have turned it on, then failed
     // before its snapshot. A partial import made from a snapshot without changeId is not resumed on
-    // purpose: its delta can only be read from a COWD extent, which ESXi 7 and later no longer write,
-    // the transfer starts over
+    // purpose: the tracking cannot describe its delta, which would mean reading the whole disk with the
+    // source shut down, the transfer starts over from a snapshot the tracking answers for
     let isSnapshotUseful = isChangeTrackingNew
     if (isChangeTrackingEnabled && !isChangeTrackingNew && !isSnapshotRequired) {
       isSnapshotUseful = await esxi.isChangeTrackingReady(vmId, { signal: Task.abortSignal }).then(

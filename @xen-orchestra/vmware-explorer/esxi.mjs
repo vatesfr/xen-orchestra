@@ -9,7 +9,6 @@ import { parseDatastorePath, resolveDiskLocation } from './_paths.mjs'
 import { buildInventory, parseDevices, parseGuestNics, reachingHostIds } from './_inventory.mjs'
 import { getCertificateThumbprint } from './_thumbprint.mjs'
 import { formatVecturaArgs, VECTURA_BIN } from './_vectura.mjs'
-import { COWD_HEADER_LENGTH, grainDirectoryToDataMap, parseCowdHeader } from './parsers/cowd.mjs'
 import { UNSAFE_KEYS } from './parsers/utils.mjs'
 import parseVmdk from './parsers/vmdk.mjs'
 import parseVmsd from './parsers/vmsd.mjs'
@@ -33,9 +32,6 @@ import { VimClient } from './soap/VimClient.mjs'
 const { info, warn } = createLogger('xo:vmware-explorer:esxi')
 
 const DEFAULT_DOWNLOAD_RETRIES = 4
-// a vmdk descriptor is a text file of a few hundred bytes, but a long parentFileNameHint pushes
-// its extent line further
-const DESCRIPTOR_READ_LENGTH = 4096
 // a vmdk descriptor is a small file, but the /folder endpoint of a host is not fast
 const DESCRIPTOR_CONCURRENCY = 4
 // each datastore is two small property reads
@@ -1725,7 +1721,7 @@ export default class Esxi extends EventEmitter {
    * which case no snapshot is needed to start it.
    *
    * - powered on: the disks are read up to the current snapshot, which must have recorded a
-   *   `changeId` for each of them, the precondition of the delta which follows
+   *   `changeId` for each of them and still be accepted by the host
    * - powered off: the host is asked for every used block of each disk. It answers the same
    *   FileFault whether the tracking was never started, or reset: a snapshot cures both
    *
@@ -1746,7 +1742,26 @@ export default class Esxi extends EventEmitter {
         return false
       }
       const snapshotDisks = asArray(snapshotDevices.get(currentSnapshotId)?.VirtualDevice).filter(isSnapshotted)
-      return snapshotDisks.every(disk => disk.backing?.changeId !== undefined)
+
+      for (const disk of snapshotDisks) {
+        if (disk.backing?.changeId === undefined) return false
+
+        signal?.throwIfAborted()
+        try {
+          await this.#queryChangedDiskAreas(vmId, {
+            changeId: disk.backing.changeId,
+            deviceKey: Number(disk.key),
+            snapshotId: currentSnapshotId,
+            startOffset: 0,
+          })
+        } catch (error) {
+          signal?.throwIfAborted()
+          info('the change tracking does not answer for a disk', { deviceKey: disk.key, error, vmId })
+          return false
+        }
+      }
+
+      return true
     }
 
     for (const disk of asArray(devices?.VirtualDevice).filter(isSnapshotted)) {
@@ -1849,8 +1864,8 @@ export default class Esxi extends EventEmitter {
         }
       }
       if (changeId === '*') {
-        // `*` here would answer the whole disk, and the caller asked for what changed since a
-        // point in time it already imported: silently transferring everything is not that
+        // `*` here would answer every used block, and the caller asked for what changed since a
+        // point in time it already imported: the failure lets it read the whole disk knowingly
         const error = new Error(`no changeId was recorded for ${baseDiskPath}, it was not tracked when snapshotted`)
         error.code = 'NO_CHANGE_ID'
         throw error
@@ -1872,48 +1887,12 @@ export default class Esxi extends EventEmitter {
     return areas
   }
 
-  async #readRange(datastoreName, path, start, length, signal) {
-    // an HTTP range is inclusive: asking for `0-512` reads 513 bytes
-    const res = await this.download(datastoreName, path, { range: `${start}-${start + length - 1}`, signal })
-    return Buffer.from(await res.arrayBuffer())
-  }
-
-  async #getDataMapFromCowd(datastoreName, diskPath, signal) {
-    const descriptor = await this.#readRange(datastoreName, diskPath, 0, DESCRIPTOR_READ_LENGTH, signal)
-    let fileName
-    try {
-      fileName = parseVmdk(descriptor.toString('utf8')).fileName
-    } catch (error) {
-      // this is the fallback of a failure: an assertion error here would hide the real problem
-      const wrapped = new Error(`can't read the descriptor of ${diskPath}`)
-      wrapped.code = 'NO_DATA_MAP'
-      wrapped.cause = error
-      throw wrapped
-    }
-
-    const extentPath = diskPath.split('/').slice(0, -1).concat(fileName).join('/')
-
-    const geometry = parseCowdHeader(await this.#readRange(datastoreName, extentPath, 0, COWD_HEADER_LENGTH, signal))
-    const { grainDirectoryOffset, numGdEntries } = geometry
-
-    const grainDirectory = await this.#readRange(
-      datastoreName,
-      extentPath,
-      grainDirectoryOffset,
-      numGdEntries * 4,
-      signal
-    )
-
-    return grainDirectoryToDataMap(grainDirectory, geometry)
-  }
-
   /**
    * Blocks of a disk which hold data, used to read only what the disk uses.
    *
-   * The change tracking of the host answers both questions and is asked first: it is a documented
-   * call every backup product has leaned on for years. When it refuses, the metadata of the delta
-   * is read straight from the datastore, which is the only other source left — vectura serves the
-   * disk and nothing else, there is no block map to ask it for.
+   * The change tracking of the host answers both questions: it is a documented call every backup
+   * product has leaned on for years. When it refuses, there is no other source — vectura serves the
+   * disk and nothing else, there is no block map to ask it for — and the whole disk has to be read.
    *
    * @param {string} vmId
    * @param {string} datastoreName
@@ -1926,7 +1905,7 @@ export default class Esxi extends EventEmitter {
    * otherwise, and `null` says the caller already found that the host does not answer
    * @param {AbortSignal} [options.signal]
    * @returns {Promise<Array<{ length: number, offset: number, type: number }> | undefined>}
-   * `undefined` when no map could be built for a whole disk, the caller then reads it to find out
+   * `undefined` when the change tracking could not answer, the caller then reads the whole disk
    */
   async getDataMap(vmId, datastoreName, diskPath, { baseDiskPath, changeTracking, signal } = {}) {
     try {
@@ -1935,17 +1914,11 @@ export default class Esxi extends EventEmitter {
       signal?.throwIfAborted()
       // the host answers the same FileFault whether the disk is not tracked, the changeId is
       // unknown or the tracking was reset: none of them can be told apart, and all of them are
-      // answered by reading the disk itself
+      // answered by reading the whole disk. The metadata of a delta on the datastore is no answer:
+      // ESXi 6.5+ writes it as SeSparse on VMFS6, whatever the format it is only one link of the
+      // chain, and the change tracking is asked first precisely to never depend on it
       warn('error while getting the data map from the change tracking', { baseDiskPath, diskPath, error, vmId })
-    }
-
-    if (baseDiskPath === undefined) {
-      // the metadata of a delta describes a single link of the chain, which is not the disk being
-      // read: handing it over as the map of a whole disk would drop everything the parents hold.
-      // Reading the disk is the only other answer
       return undefined
     }
-
-    return this.#getDataMapFromCowd(datastoreName, diskPath, signal)
   }
 }

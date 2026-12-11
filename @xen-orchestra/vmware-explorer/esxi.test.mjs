@@ -1538,82 +1538,6 @@ describe('keepAlive', function () {
 })
 
 describe('getDataMap', function () {
-  const BLOCK_LENGTH = 4096 * 512
-
-  const DELTA_DESCRIPTOR = `# Disk DescriptorFile
-version=1
-CID=d7980f7a
-parentCID=aaaaaaaa
-createType="vmfsSparse"
-parentFileNameHint="vm.vmdk"
-
-RW 16384 VMFSSPARSE "vm-000001-delta.vmdk"
-`
-
-  const cowdExtent = ({ allocated = [0, 2], numGdEntries = 4 } = {}) => {
-    const header = Buffer.alloc(2048)
-    header.write('COWD', 0, 'ascii')
-    header.writeUInt32LE(1, 4) // version
-    header.writeUInt32LE(3, 8) // flags
-    header.writeUInt32LE((numGdEntries * BLOCK_LENGTH) / 512, 12) // capacity in sectors
-    header.writeUInt32LE(1, 16) // one sector per grain
-    header.writeUInt32LE(4, 20) // the grain directory follows the header
-    header.writeUInt32LE(numGdEntries, 24)
-
-    const grainDirectory = Buffer.alloc(numGdEntries * 4)
-    for (const index of allocated) {
-      // the sector of the grain table of the block, whatever it is
-      grainDirectory.writeUInt32LE(8 + index, index * 4)
-    }
-    return { grainDirectory, header }
-  }
-
-  it('falls back to reading the metadata of a COWD delta', async function () {
-    const { grainDirectory, header } = cowdExtent()
-    const ranges = []
-
-    const { esxi } = await connectedEsxi({
-      fetch: async (url, options) => {
-        ranges.push([url.pathname, options.headers.Range])
-        if (url.pathname.endsWith('-delta.vmdk')) {
-          // the extent: its header, then its grain directory
-          return response({ status: 206, body: options.headers.Range === 'bytes=0-2047' ? header : grainDirectory })
-        }
-        return response({ status: 206, body: DELTA_DESCRIPTOR })
-      },
-    })
-
-    const dataMap = await esxi.getDataMap('vm-1', 'ds main', 'a.vm/vm-000001.vmdk', {
-      baseDiskPath: 'a.vm/vm.vmdk',
-    })
-
-    assert.deepEqual(dataMap, [
-      { offset: 0, length: BLOCK_LENGTH, type: 0 },
-      { offset: 2 * BLOCK_LENGTH, length: BLOCK_LENGTH, type: 0 },
-    ])
-
-    // an HTTP range is inclusive: these used to ask for one byte too many, three times
-    assert.deepEqual(ranges, [
-      ['/folder/a.vm/vm-000001.vmdk', 'bytes=0-4095'],
-      ['/folder/a.vm/vm-000001-delta.vmdk', 'bytes=0-2047'],
-      ['/folder/a.vm/vm-000001-delta.vmdk', 'bytes=2048-2063'],
-    ])
-  })
-
-  it('reports a delta which is not COWD with a code instead of an assertion', async function () {
-    const { header } = cowdExtent()
-    header.write('SESp', 0, 'ascii')
-
-    const { esxi } = await connectedEsxi({
-      fetch: async url =>
-        response({ status: 206, body: url.pathname.endsWith('-delta.vmdk') ? header : DELTA_DESCRIPTOR }),
-    })
-
-    await assert.rejects(esxi.getDataMap('vm-1', 'ds main', 'a.vm/vm-000001.vmdk', { baseDiskPath: 'a.vm/vm.vmdk' }), {
-      code: 'NO_DATA_MAP',
-    })
-  })
-
   // the change tracking of the host answers a delta without exporting the disk at all
   describe('from the change tracking', function () {
     const CAPACITY = 16 * 1024 * 1024 * 1024
@@ -1685,14 +1609,17 @@ RW 16384 VMFSSPARSE "vm-000001-delta.vmdk"
     }
 
     const cbtEsxi = async options => {
+      const fetched = []
       const { esxi, vimClient } = await connectedEsxi({
         responses: cbtResponses(options),
-        // both fallbacks fail fast: what a CBT test asserts on is what the host was asked, and a
-        // fallback which reaches the network would answer with a DNS failure a few seconds later
-        fetch: async () => response({ status: 206, body: 'not a vmdk descriptor' }),
+        // nothing is ever downloaded to build a map: a download reaching the network would answer
+        // with a DNS failure a few seconds later, this one is recorded and fails at once
+        fetch: async url => {
+          fetched.push(url.pathname)
+          throw new Error(`unexpected download of ${url.pathname}`)
+        },
       })
-      // the metadata reading must never be reached by a successful CBT query
-      return { esxi, vimClient }
+      return { esxi, fetched, vimClient }
     }
 
     it('asks the host for the blocks changed since the disk which was already imported', async function () {
@@ -1781,16 +1708,45 @@ RW 16384 VMFSSPARSE "vm-000001-delta.vmdk"
       assert.equal(vimClient.callsTo('QueryChangedDiskAreas').length, 1)
     })
 
-    it('falls back when no snapshot recorded a changeId for the disk of the previous import', async function () {
-      const { esxi, vimClient } = await cbtEsxi({ changeId: null })
+    it('reads the whole disk when no snapshot recorded a changeId for the disk of the previous import', async function () {
+      const { esxi, fetched, vimClient } = await cbtEsxi({ changeId: null })
 
-      // the metadata reading, which has nothing to read from the fake responses
-      await assert.rejects(
-        esxi.getDataMap('vm-1', 'ds main', 'a.vm/vm-000001.vmdk', { baseDiskPath: 'a.vm/vm.vmdk' }),
-        { code: 'NO_DATA_MAP' }
+      assert.equal(
+        await esxi.getDataMap('vm-1', 'ds main', 'a.vm/vm-000001.vmdk', { baseDiskPath: 'a.vm/vm.vmdk' }),
+        undefined
       )
       // the host was never asked: without a changeId there is nothing to ask
       assert.equal(vimClient.callsTo('QueryChangedDiskAreas').length, 0)
+      assert.deepEqual(fetched, [])
+    })
+
+    // a customer's warm migration: the snapshot reused by the first pass recorded a changeId from
+    // before a reset of the tracking, and the host refused it for the delta pass. Its delta was then
+    // read from the datastore, and the SeSparse format of VMFS6 failed the import, the source shut down
+    it('reads the whole disk when the host rejects the changeId of the previous import', async function () {
+      const { esxi, fetched, vimClient } = await cbtEsxi({
+        queryChangedDiskAreas: () => {
+          // what the host answered, its fault reduced to what the client keeps of it
+          throw Object.assign(
+            new Error(
+              'Cannot compute changes for disk /vmfs/volumes/ds-main/a.vm/vm-000001.vmdk: Nonmatching change UUID.'
+            ),
+            { code: 'FileFault' }
+          )
+        },
+      })
+
+      assert.equal(
+        await esxi.getDataMap('vm-1', 'ds main', 'a.vm/vm-000001.vmdk', { baseDiskPath: 'a.vm/vm.vmdk' }),
+        undefined
+      )
+
+      // the host was asked with the changeId the snapshot recorded, as in the logs of the customer
+      const queries = vimClient.callsTo('QueryChangedDiskAreas')
+      assert.equal(queries.length, 1)
+      assert.equal(queries[0].args.changeId, CHANGE_ID)
+      // whatever its format, the delta on the datastore is never opened
+      assert.deepEqual(fetched, [])
     })
 
     it('asks for every used block of the chain when there is nothing to compare to', async function () {
@@ -1859,7 +1815,7 @@ RW 16384 VMFSSPARSE "vm-000001-delta.vmdk"
       assert.equal(vimClient.callsTo('QueryChangedDiskAreas').length, 0)
     })
 
-    it('refuses a map which does not fit the disk', async function () {
+    it('reads the whole disk rather than a map which does not fit it', async function () {
       const { esxi } = await cbtEsxi({
         changedArea: [
           { start: 0, length: 2 * 65536 },
@@ -1868,21 +1824,21 @@ RW 16384 VMFSSPARSE "vm-000001-delta.vmdk"
         ],
       })
 
-      await assert.rejects(
-        esxi.getDataMap('vm-1', 'ds main', 'a.vm/vm-000001.vmdk', { baseDiskPath: 'a.vm/vm.vmdk' }),
-        { code: 'NO_DATA_MAP' }
+      assert.equal(
+        await esxi.getDataMap('vm-1', 'ds main', 'a.vm/vm-000001.vmdk', { baseDiskPath: 'a.vm/vm.vmdk' }),
+        undefined
       )
     })
 
-    it('refuses an answer which does not move forward', async function () {
+    it('reads the whole disk rather than ask again an answer which does not move forward', async function () {
       const { esxi, vimClient } = await cbtEsxi({
         // a host answering a zero length would otherwise be asked until the cap
         queryChangedDiskAreas: () => ({ returnval: { startOffset: 0, length: 0, changedArea: [] } }),
       })
 
-      await assert.rejects(
-        esxi.getDataMap('vm-1', 'ds main', 'a.vm/vm-000001.vmdk', { baseDiskPath: 'a.vm/vm.vmdk' }),
-        { code: 'NO_DATA_MAP' }
+      assert.equal(
+        await esxi.getDataMap('vm-1', 'ds main', 'a.vm/vm-000001.vmdk', { baseDiskPath: 'a.vm/vm.vmdk' }),
+        undefined
       )
       assert.equal(vimClient.callsTo('QueryChangedDiskAreas').length, 1)
     })
@@ -1912,12 +1868,39 @@ RW 16384 VMFSSPARSE "vm-000001-delta.vmdk"
         const { esxi, vimClient } = await cbtEsxi({ powerState: 'poweredOn' })
 
         assert.equal(await esxi.isChangeTrackingReady('vm-1'), true)
-        assert.equal(vimClient.callsTo('QueryChangedDiskAreas').length, 0)
+
+        assert.equal(vimClient.callsTo('QueryChangedDiskAreas').length, 1)
+        const queryChangedDiskAreasArgs = vimClient.callsTo('QueryChangedDiskAreas')[0].args
+        assert.deepEqual(queryChangedDiskAreasArgs.snapshot, moRef('VirtualMachineSnapshot', 'snapshot-2'))
+        assert.equal(queryChangedDiskAreasArgs.changeId, CHANGE_ID)
       })
 
       it('is not ready when the current snapshot of a running VM predates the tracking', async function () {
         // e.g. a previous run turned the tracking on, then failed before taking its snapshot
         const { esxi } = await cbtEsxi({ powerState: 'poweredOn', changeId: null })
+
+        assert.equal(await esxi.isChangeTrackingReady('vm-1'), false)
+      })
+
+      // a customer's warm migration: the tracking was reset after the snapshot was taken, the
+      // snapshot was reused, and the delta pass failed once the source was shut down
+      it('is not ready when the host rejects the changeId the current snapshot of a running VM recorded', async function () {
+        const { esxi } = await cbtEsxi({
+          powerState: 'poweredOn',
+          queryChangedDiskAreas: ({ changeId }) => {
+            if (changeId === CHANGE_ID) {
+              // what the host answers for a changeId from an older generation of the tracking
+              throw Object.assign(
+                new Error(
+                  'Cannot compute changes for disk /vmfs/volumes/ds-main/a.vm/vm.vmdk: Nonmatching change UUID.'
+                ),
+                { code: 'FileFault' }
+              )
+            }
+            // any other question, `*` included, does not involve the stale changeId
+            return { returnval: { startOffset: 0, length: CAPACITY, changedArea: [] } }
+          },
+        })
 
         assert.equal(await esxi.isChangeTrackingReady('vm-1'), false)
       })
