@@ -1412,6 +1412,7 @@
   "only-file-types-accepted": "Seuls les fichiers {types} sont acceptés.",
   "only-n-of-total-vms-will-be-deleted": "Seule 1 VM sur les {total} sélectionnées sera supprimée. | Seules {n} VMs sur les {total} sélectionnées seront supprimées.",
   "only-n-of-total-vms-will-be-migrated": "Seule 1 VM sur les {total} sélectionnées sera migrée. | Seules {n} VMs sur les {total} sélectionnées seront migrées.",
+  "only-valid-qcow2-accepted": "Seuls les fichiers QCOW2 valides sont acceptés.",
   "operation-in-progress": "{operation}…",
   "operation:clean-reboot": "Redémarrage",
   "operation:clean-shutdown": "Arrêt",
