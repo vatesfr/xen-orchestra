@@ -24,6 +24,18 @@ dirMode = 0o700
 disableMergeWorker = false
 snapshotNameLabelTpl = '[XO Backup {job.name}] {vm.name_label}'
 
+# Once the cleanup of an aborted job is skipped, its backup worker is killed when nothing has been received from it
+# during this delay (a merge reports its progress)
+#
+# A merge reports its progress at least every 30 seconds while it copies blocks: a shorter delay may kill a worker in the
+# middle of a merge.
+#
+# The cleanup steps that a skipped cleanup still runs without reporting anything (restart of a VM shut down for an
+# offline backup, restore of the blocked operations of the VM, end of a merge) may then not complete.
+#
+# 0 disables the kill.
+workerKillDelay = '5 min'
+
 
 # This is a workaround.
 #

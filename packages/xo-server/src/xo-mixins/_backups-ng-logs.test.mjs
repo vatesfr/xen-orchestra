@@ -55,6 +55,13 @@ describe('computeStatusAndSortSubtasks()', () => {
     }
   })
 
+  it('gives the status interrupted to the log of a job run that lost the connection to its proxy', () => {
+    const result = { name: 'Error', message: 'connection to the proxy lost', code: 'PROXY_CONNECTION_LOST' }
+    const backupTask = task('interrupted', { result })
+
+    assert.equal(computeStatusAndSortSubtasks(task('failure', { result, tasks: [backupTask] })), 'interrupted')
+  })
+
   it('still gives the status failure to the log of a job run whose backup worker was killed by SIGKILL', () => {
     const result = { name: 'Error', message: 'backup worker killed by SIGKILL', exitCode: null, signal: 'SIGKILL' }
     const backupTask = task('failure', { result })

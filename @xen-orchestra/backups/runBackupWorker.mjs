@@ -36,6 +36,16 @@ export function workerExitError(exitCode, signal) {
 }
 
 /**
+ * Whether an error of `workerExitError()` is the stop of the worker by SIGTERM or SIGINT: the service manager or the
+ * terminal sends them to the backup workers too when it stops xo-server or the proxy, so the run is interrupted rather
+ * than failed.
+ *
+ * @param {unknown} error
+ * @returns {boolean}
+ */
+export const isWorkerStopError = error => error?.signal === 'SIGTERM' || error?.signal === 'SIGINT'
+
+/**
  * Runs a backup in a dedicated worker process.
  *
  * @param {object} params

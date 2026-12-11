@@ -5,7 +5,7 @@ import { Task } from '@vates/task'
 
 import { runInMainThread } from './_runInMainThread.mjs'
 
-const noop = Function.prototype
+const noop = () => {}
 
 // the parts of `app` used by `runInMainThread()`: the tasks mixin keeps the `abort` function of each running root
 // task, as `createExternalProgressHandler({ abort })` does, and `tasks.abort(id, reason, options)` calls it
