@@ -1,12 +1,13 @@
 import type { VdiBasePayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import { payloadArg } from '@/modules/vdi/jobs/xo-vdi-import-args.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
+import type { ImportVdiFormat } from '@/modules/vdi/utils/import-vdi-file.util.ts'
 import { fetchPost, fetchUpload } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { VBD_MODE } from '@vates/types'
 import { useI18n } from 'vue-i18n'
 
-export type ImportVdiPayload = VdiBasePayload & { file: File }
+export type ImportVdiPayload = VdiBasePayload & { file: File; format: ImportVdiFormat }
 
 export const useXoVdiImportJob = defineJob(
   'vdi.import',
@@ -17,7 +18,7 @@ export const useXoVdiImportJob = defineJob(
     return {
       async run(payload): Promise<FrontXoVdi['id']> {
         const { id } = await fetchUpload<{ id: FrontXoVdi['id'] }>(`srs/${payload.srId}/vdis`, payload.file, {
-          format: 'raw',
+          format: payload.format,
           name_label: payload.name_label,
           ...(payload.name_description !== undefined &&
             payload.name_description !== '' && { name_description: payload.name_description }),
