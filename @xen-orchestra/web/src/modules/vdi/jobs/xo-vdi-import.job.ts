@@ -1,3 +1,4 @@
+import type { NewVbdPayload } from '@/modules/vbd/jobs/xo-vbd-create.job.ts'
 import type { VdiBasePayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import { payloadArg } from '@/modules/vdi/jobs/xo-vdi-import-args.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
@@ -24,7 +25,7 @@ export const useXoVdiImportJob = defineJob(
         })
 
         if (payload.vm !== undefined) {
-          await fetchPost('vbds', { VM: payload.vm, VDI: id, mode: VBD_MODE.RW })
+          await fetchPost('vbds', { VM: payload.vm, VDI: id, mode: VBD_MODE.RW } satisfies NewVbdPayload)
         }
 
         return id
