@@ -2016,6 +2016,8 @@
   "user:delete-warning": "Supprimer cet utilisateur retirera définitivement son accès et les permissions associées. Cette action est irréversible. Procédez avec prudence. | Supprimer ces utilisateurs retirera définitivement leurs accès et les permissions associées. Cette action est irréversible. Procédez avec prudence.",
   "user:direct-roles": "Rôles directs",
   "user:groups-assignment": "Affectation des groupes",
+  "user:permission-admin-description": "Accès complet à tout. Les rôles ne s'appliquent pas.",
+  "user:permission-user-description": "Ses accès sont définis par les rôles affectés directement ou via ses groupes.",
   "user:roles-assignment": "Affectation des rôles",
   "user:roles-from-group": "Du groupe {group}",
   "user:roles-from-groups-info": "Les rôles des groupes affectés sont automatiquement appliqués à cet utilisateur. Vous pouvez ajouter des rôles supplémentaires ci-dessous si besoin.",
