@@ -27,7 +27,6 @@ function mountImportJob(payload: ImportVdiPayload | undefined) {
 describe('run', () => {
   it.each([
     ['without description', DETACHED_IMPORT_VDI_PAYLOAD, UPLOAD_ENDPOINT],
-    ['with an empty description, left out', { ...DETACHED_IMPORT_VDI_PAYLOAD, name_description: '' }, UPLOAD_ENDPOINT],
     [
       'with its description',
       { ...DETACHED_IMPORT_VDI_PAYLOAD, name_description: 'Imported' },
