@@ -1,17 +1,8 @@
 import type { RawObjectType, XenApiMessage } from '@/libs/xen-api/xen-api.types.ts'
 import type { XenApiAlarm, XenApiAlarmType } from '@/types/xen-api.ts'
+import { ALARM_UNIT, type AlarmUnit, SR_IO_THROUGHPUT_ALARM_PREFIX } from '@vates/types'
 
-const ALARM_TYPES = new Set<string>([
-  'cpu_usage',
-  'network_usage',
-  'disk_usage',
-  'fs_usage',
-  'log_fs_usage',
-  'mem_usage',
-  'physical_utilisation',
-  'memory_free_kib',
-  'memory_internal_free',
-] satisfies XenApiAlarmType[])
+const isKnownAlarmName = (name: string): name is keyof typeof ALARM_UNIT => Object.hasOwn(ALARM_UNIT, name)
 
 // SR IO throughput alarms are named `sr_io_throughput_total_<first 8 chars of SR UUID>`
 const toAlarmType = (name: string | undefined): XenApiAlarmType => {
@@ -19,11 +10,23 @@ const toAlarmType = (name: string | undefined): XenApiAlarmType => {
     return 'unknown'
   }
 
-  if (name.startsWith('sr_io_throughput_total_')) {
+  if (name.startsWith(SR_IO_THROUGHPUT_ALARM_PREFIX)) {
     return 'sr_io_throughput_total_per_host'
   }
 
-  return ALARM_TYPES.has(name) ? (name as XenApiAlarmType) : 'unknown'
+  return isKnownAlarmName(name) ? name : 'unknown'
+}
+
+const getAlarmUnit = (name: string | undefined): AlarmUnit | undefined => {
+  if (name === undefined) {
+    return undefined
+  }
+
+  if (name.startsWith(SR_IO_THROUGHPUT_ALARM_PREFIX)) {
+    return 'MiB/s'
+  }
+
+  return isKnownAlarmName(name) ? ALARM_UNIT[name] : undefined
 }
 
 const parseXml = (xml: string) => {
@@ -56,7 +59,9 @@ const parseXml = (xml: string) => {
 //     <... />
 // </variable>
 // ```
-export const parseAlarmBody = (body: string): { level: number; type: XenApiAlarmType; triggerLevel: number } => {
+export const parseAlarmBody = (
+  body: string
+): { level: number; type: XenApiAlarmType; triggerLevel: number; unit: AlarmUnit | undefined } => {
   const lines = body.split('\n')
   const level = parseFloat(lines[0].split(':')[1].trim())
 
@@ -65,6 +70,7 @@ export const parseAlarmBody = (body: string): { level: number; type: XenApiAlarm
   return {
     level: isNaN(level) ? 0 : level,
     type: toAlarmType(document.type),
+    unit: getAlarmUnit(document.type),
     triggerLevel: parseFloat(document.triggerLevel ?? '0'),
   }
 }

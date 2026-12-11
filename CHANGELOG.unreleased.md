@@ -18,6 +18,7 @@
 - [REST API] `PATCH /rest/v0/acl-privileges/{id}` accepts `"selector": null` to remove the selector of a privilege, it used to be rejected as an invalid parameter (PR [#11042](https://github.com/vatesfr/xen-orchestra/pull/11042))
 - [Rolling Pool Update] Resuming an update while the VM migrations of the interrupted evacuation are still running no longer fails with `CANNOT_EVACUATE_HOST`: XO waits for them to finish before evacuating the host again (PR [#11030](https://github.com/vatesfr/xen-orchestra/pull/11030))
 - [XO6/Dashboards] Alarms show their value in the right unit (B/s, KiB, MiB/s), only ratio alarms such as CPU usage are shown as a percentage (PR [#11058](https://github.com/vatesfr/xen-orchestra/pull/11058))
+- [REST API] **Breaking:** the `value` of an alarm is now the raw value sent by XAPI, no longer multiplied by 100 (e.g. `"0.962104"` instead of `"96.2"` for 96.2% memory usage), and a new `unit` field gives its unit: `ratio` (between 0 and 1), `B/s`, `KiB` or `MiB/s` (PR [#11058](https://github.com/vatesfr/xen-orchestra/pull/11058))
 
 ### Packages to release
 
@@ -35,6 +36,8 @@
 
 <!--packages-start-->
 
+- @vates/types minor
+- @xen-orchestra/rest-api minor
 - @xen-orchestra/web minor
 - @xen-orchestra/web-core minor
 - xo-server patch

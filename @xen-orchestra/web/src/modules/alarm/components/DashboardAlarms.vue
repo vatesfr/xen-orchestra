@@ -56,13 +56,12 @@ const { alarms: rawAlarms } = defineProps<{
 
 const { t, n } = useI18n()
 
-// The REST API returns `value` multiplied by 100, whatever the alarm unit
 function formatValue({ body }: FrontXoAlarm) {
   if (body.value === undefined) {
     return undefined
   }
 
-  return formatAlarmValue(body.name, Number(body.value) / 100, ratio => n(ratio, 'percent'))
+  return formatAlarmValue(body.unit, Number(body.value), ratio => n(ratio, 'percent'))
 }
 
 const uiStore = useUiStore()

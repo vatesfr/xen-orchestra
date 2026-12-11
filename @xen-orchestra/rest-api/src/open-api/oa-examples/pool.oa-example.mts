@@ -459,6 +459,7 @@ export const poolDashboard = {
       body: {
         value: '1.054742',
         name: 'mem_usage',
+        unit: 'ratio',
       },
       object: {
         type: 'VM-controller',
@@ -478,6 +479,7 @@ export const poolDashboard = {
       body: {
         value: '0.962104',
         name: 'mem_usage',
+        unit: 'ratio',
       },
       object: {
         type: 'VM-controller',

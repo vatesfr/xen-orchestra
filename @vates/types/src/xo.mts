@@ -1,6 +1,7 @@
 // Types based on xapi-object-to-xo
 
 import type {
+  AlarmUnit,
   Branded,
   DOMAIN_TYPE,
   HOST_ALLOWED_OPERATIONS,
@@ -152,8 +153,15 @@ type BaseXoVm = BaseXapiXo & {
 
 export type XoAlarm = Omit<XoMessage, '$object' | 'body'> & {
   body: {
+    /**
+     * raw value sent by XAPI, in `unit`
+     *
+     * A string because it can be `inf`, `-inf` or `nan`
+     */
     value?: string
     name: string
+    /** undefined for alarms whose unit is not known, e.g. custom perfmon alarms */
+    unit?: AlarmUnit
   }
   object: {
     type: XapiXoRecord['type'] | 'unknown'

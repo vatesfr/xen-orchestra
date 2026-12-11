@@ -1,4 +1,5 @@
 import type { RawObjectType, XenApiMessage } from '@/libs/xen-api/xen-api.types.ts'
+import type { AlarmUnit } from '@vates/types'
 
 export type XenApiAlarmType =
   | 'cpu_usage'
@@ -17,6 +18,7 @@ export interface XenApiAlarm<RelationType extends RawObjectType> extends XenApiM
   level: number
   triggerLevel: number
   type: XenApiAlarmType
+  unit: AlarmUnit | undefined
 }
 
 export type XenApiPatch = {

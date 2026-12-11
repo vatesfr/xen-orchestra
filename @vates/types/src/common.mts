@@ -832,6 +832,30 @@ export const RPU_RECOVERY_STEP_NAMES = [
 
 export type RPU_RECOVERY_STEP_NAME = (typeof RPU_RECOVERY_STEP_NAMES)[number]
 
+/**
+ * Unit of the value of each default XAPI alarm, as sent by XAPI (perfmon)
+ *
+ * `ratio` is between 0 and 1: 0.95 is 95%
+ *
+ * SR IO throughput alarms are not listed: their name is
+ * `${SR_IO_THROUGHPUT_ALARM_PREFIX}<first 8 characters of the SR UUID>` and their unit is `MiB/s`
+ */
+export const ALARM_UNIT = {
+  cpu_usage: 'ratio',
+  mem_usage: 'ratio',
+  fs_usage: 'ratio',
+  log_fs_usage: 'ratio',
+  physical_utilisation: 'ratio',
+  network_usage: 'B/s',
+  disk_usage: 'B/s',
+  memory_free_kib: 'KiB',
+  memory_internal_free: 'KiB',
+} as const
+
+export const SR_IO_THROUGHPUT_ALARM_PREFIX = 'sr_io_throughput_total_'
+
+export type AlarmUnit = (typeof ALARM_UNIT)[keyof typeof ALARM_UNIT] | 'MiB/s'
+
 export const COMMON_TAG = {
   NOBAK: 'xo:no-bak',
 } as const

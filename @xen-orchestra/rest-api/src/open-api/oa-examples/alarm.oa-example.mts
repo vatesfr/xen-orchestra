@@ -6,8 +6,9 @@ export const alarmIds = [
 export const partialAlarms = [
   {
     body: {
-      value: '0.0',
+      value: '0.000000',
       name: 'physical_utilisation',
+      unit: 'ratio',
     },
     id: '0c98c71c-2f9c-d5c2-b9b6-2c8371730eab',
     object: {
@@ -18,8 +19,9 @@ export const partialAlarms = [
   },
   {
     body: {
-      value: '0.2',
+      value: '0.002000',
       name: 'physical_utilisation',
+      unit: 'ratio',
     },
     id: '6a4cc401-6cba-0d41-3b02-b848c5017343',
     object: {
@@ -41,8 +43,9 @@ export const alarm = {
   _xapiRef: 'OpaqueRef:87ccf385-4197-11aa-3ca0-32213c4cb56d',
   id: '0c98c71c-2f9c-d5c2-b9b6-2c8371730eab',
   body: {
-    value: '0.0',
+    value: '0.000000',
     name: 'physical_utilisation',
+    unit: 'ratio',
   },
   object: {
     type: 'unknown',
