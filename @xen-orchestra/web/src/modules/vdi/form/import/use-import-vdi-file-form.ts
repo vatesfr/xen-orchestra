@@ -11,7 +11,7 @@ import { required, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
 import { removeFileExtension } from '@core/utils/file-name.util.ts'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
-import { computed, markRaw, reactive, type Ref, ref } from 'vue'
+import { computed, reactive, type Ref, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 type ImportVdiFileFormData = {
@@ -56,8 +56,7 @@ export function useImportVdiFileForm(nameLabel: Ref<string>) {
       return
     }
 
-    // The `File` itself must reach the upload, not a reactive proxy of it
-    formData.file = markRaw(file)
+    formData.file = file
     rejectedFileReason.value = undefined
 
     if (nameLabel.value === '') {
