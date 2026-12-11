@@ -14,6 +14,7 @@
 > Users must be able to say: "I had this issue, happy to know it's fixed"
 
 - [REST API] `PATCH /rest/v0/acl-privileges/{id}` accepts `"selector": null` to remove the selector of a privilege, it used to be rejected as an invalid parameter (PR [#11042](https://github.com/vatesfr/xen-orchestra/pull/11042))
+- [V2V] Resuming the import of a VMware VM whose disks share the same path on different datastores no longer maps them to the same disk (PR [#11054](https://github.com/vatesfr/xen-orchestra/pull/11054))
 
 ### Packages to release
 
