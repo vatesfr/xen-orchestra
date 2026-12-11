@@ -22,7 +22,7 @@ export function useNewInternalNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool[
     descriptionInputBindings,
     mtuInputBindings,
     nbdRadioBindings,
-  } = useNetworkFormBase(_poolId, formData, undefined, { mtuWarning: false })
+  } = useNetworkFormBase(_poolId, formData, undefined, { hasPifs: false })
 
   async function validateAndBuildPayload(): Promise<NewInternalNetworkPayload | undefined> {
     if (!(await validate())) {

@@ -4,6 +4,7 @@ import {
   type FormValidationConfig,
   integer,
   mergeValidationConfigs,
+  minValue,
   outOfRange,
   required,
   withMessage,
@@ -11,6 +12,8 @@ import {
 import { useValidatedForm } from '@core/packages/validated-form'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+const MTU_MINIMUM = 68 // see RFC 791
 
 const MTU_RANGE = { min: 1280, max: 9000 }
 
@@ -27,7 +30,7 @@ export type BaseNetworkFormData = {
 export function useNetworkFormBase<T extends BaseNetworkFormData>(
   formData: T,
   extraConfig?: FormValidationConfig<T>,
-  { mtuWarning = true }: { mtuWarning?: boolean } = {}
+  { hasPifs = true }: { hasPifs?: boolean } = {}
 ) {
   const { t } = useI18n()
 
@@ -37,11 +40,14 @@ export function useNetworkFormBase<T extends BaseNetworkFormData>(
         name: { required: withMessage(required, () => t('name-required')) },
       }),
       onBlur: () => ({
-        mtu: { integer },
+        mtu: {
+          integer,
+          minValue: withMessage(minValue(MTU_MINIMUM), () => t('form:error:minimum', { min: MTU_MINIMUM })),
+        },
       }),
     },
     // Only for networks backed by physical interfaces, whose MTU they must support
-    ...(mtuWarning && {
+    ...(hasPifs && {
       warnings: {
         onBlur: () => ({
           mtu: {
@@ -98,7 +104,10 @@ export function useNetworkFormBase<T extends BaseNetworkFormData>(
     validate,
     nameInputBindings: useField('name', () => ({ label: t('name'), required: true })),
     descriptionInputBindings: useField('description'),
-    mtuInputBindings: useField('mtu', () => ({ label: t('mtu'), info: t('mtu-management-network-info') })),
+    mtuInputBindings: useField('mtu', () => ({
+      label: t('mtu'),
+      info: hasPifs ? t('mtu-management-network-info') : undefined,
+    })),
     nbdRadioBindings: useField('nbd'),
   }
 }

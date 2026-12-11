@@ -5,6 +5,7 @@ import {
   type FormValidationConfig,
   integer,
   mergeValidationConfigs,
+  minValue,
   outOfRange,
   required,
   withMessage,
@@ -12,6 +13,8 @@ import {
 import { useValidatedForm } from '@core/packages/validated-form'
 import { type MaybeRefOrGetter, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+export const MTU_MINIMUM = 68 // see RFC 791
 
 export const MTU_RANGE = { min: 1280, max: 9000 }
 
@@ -38,7 +41,7 @@ export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string
   _poolId: MaybeRefOrGetter<FrontXoPool['id'] | undefined>,
   formData: T,
   extraConfig?: FormValidationConfig<T>,
-  { mtuWarning = true }: { mtuWarning?: boolean } = {}
+  { hasPifs = true }: { hasPifs?: boolean } = {}
 ) {
   const { t } = useI18n()
 
@@ -49,11 +52,14 @@ export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string
         name: { required: withMessage(required, () => t('name-required')) },
       }),
       onBlur: () => ({
-        mtu: { integer },
+        mtu: {
+          integer,
+          minValue: withMessage(minValue(MTU_MINIMUM), () => t('form:error:minimum', { min: MTU_MINIMUM })),
+        },
       }),
     },
     // Only for networks backed by physical interfaces, whose MTU they must support
-    ...(mtuWarning && {
+    ...(hasPifs && {
       warnings: {
         onBlur: () => ({
           mtu: {
@@ -114,7 +120,10 @@ export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string
     poolSelectBindings: useSelect(poolSelectId, 'pool', () => ({ label: t('pool') })),
     nameInputBindings: useField('name', () => ({ label: t('name'), required: true })),
     descriptionInputBindings: useField('description', () => ({ label: t('description') })),
-    mtuInputBindings: useField('mtu', () => ({ label: t('mtu'), info: t('mtu-management-network-info') })),
+    mtuInputBindings: useField('mtu', () => ({
+      label: t('mtu'),
+      info: hasPifs ? t('mtu-management-network-info') : undefined,
+    })),
     nbdRadioBindings: useField('nbd'),
   }
 }

@@ -18,7 +18,7 @@ export function useNewInternalNetworkForm() {
     descriptionInputBindings,
     mtuInputBindings,
     nbdRadioBindings,
-  } = useNetworkFormBase(formData, undefined, { mtuWarning: false })
+  } = useNetworkFormBase(formData, undefined, { hasPifs: false })
 
   async function validateAndBuildPayload(): Promise<NewInternalNetworkPayload | undefined> {
     const valid = await validate()

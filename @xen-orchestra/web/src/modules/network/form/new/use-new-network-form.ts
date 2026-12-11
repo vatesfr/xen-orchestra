@@ -4,7 +4,7 @@ import type { NewNetworkPayload } from '@/modules/network/jobs/xo-network-create
 import { NETWORK_TYPE } from '@/modules/network/utils/xo-network.util.ts'
 import { type FrontXoPif } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import { type FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import { integer, outOfRange, required, withMessage } from '@core/packages/form-validation'
+import { between, integer, required, withMessage } from '@core/packages/form-validation'
 import { type MaybeRefOrGetter, reactive, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -47,14 +47,10 @@ export function useNewNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool['id'] | 
         vlan: { required: withMessage(required, () => t('vlan-required')) },
       }),
       onBlur: () => ({
-        vlan: { integer },
-      }),
-    },
-    warnings: {
-      onBlur: () => ({
         vlan: {
-          outOfRange: withMessage(outOfRange(VLAN_RANGE.min, VLAN_RANGE.max), () =>
-            t('network-create:warning:vlan-out-of-range', VLAN_RANGE)
+          integer,
+          between: withMessage(between(VLAN_RANGE.min, VLAN_RANGE.max), () =>
+            t('network-create:error:vlan-out-of-range', VLAN_RANGE)
           ),
         },
       }),

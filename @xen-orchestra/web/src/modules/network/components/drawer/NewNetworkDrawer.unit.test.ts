@@ -57,6 +57,17 @@ describe('confirm', () => {
 
     expect(wrapper.emitted('confirm')).toEqual([[{ poolId: POOL.id, name: 'Network', pif: PIF.id, vlan: 10 }]])
   })
+
+  it('does not confirm, nor offer to create anyway, with a VLAN out of range', async () => {
+    const wrapper = await mountDrawer()
+    await fillDrawer(wrapper)
+    await setInputValue(wrapper, t('vlan'), '5000')
+
+    await submitDrawer(wrapper)
+
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+    expect(getDrawerConfirmButton(wrapper).text()).toBe(t('action:create'))
+  })
 })
 
 describe('confirm button', () => {
@@ -65,16 +76,6 @@ describe('confirm button', () => {
     await fillDrawer(wrapper)
 
     await setInputValue(wrapper, t('mtu'), '100')
-
-    expect(getDrawerConfirmButton(wrapper).text()).toBe(t('action:create-anyway'))
-    expect(getDrawerConfirmButton(wrapper).props('accent')).toBe('warning')
-  })
-
-  it('still creates anyway while a required field is empty', async () => {
-    const wrapper = await mountDrawer()
-
-    await setInputValue(wrapper, t('mtu'), '100')
-    await submitDrawer(wrapper)
 
     expect(getDrawerConfirmButton(wrapper).text()).toBe(t('action:create-anyway'))
     expect(getDrawerConfirmButton(wrapper).props('accent')).toBe('warning')

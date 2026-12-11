@@ -1,5 +1,6 @@
 import {
   type BaseNetworkFormData,
+  MTU_MINIMUM,
   MTU_RANGE,
   useNetworkFormBase,
 } from '@/modules/network/form/use-network-form-base.ts'
@@ -23,7 +24,7 @@ beforeEach(() => {
 function mountNetworkFormBase(
   poolId: FrontXoPool['id'] | undefined = POOL.id,
   initialData: Partial<BaseNetworkFormData> = {},
-  options: { mtuWarning?: boolean } = {}
+  options: { hasPifs?: boolean } = {}
 ) {
   return mountComposableWithI18n(() => {
     const formData = reactive<BaseNetworkFormData>({
@@ -78,6 +79,12 @@ describe('validate', () => {
 
     await expect(result.validate()).resolves.toBe(false)
   })
+
+  it('blocks on an MTU below the minimum', async () => {
+    const result = mountNetworkFormBase(POOL.id, { name: 'Network', mtu: MTU_MINIMUM - 1 })
+
+    await expect(result.validate()).resolves.toBe(false)
+  })
 })
 
 describe('mtuInputBindings', () => {
@@ -91,12 +98,24 @@ describe('mtuInputBindings', () => {
     )
   })
 
-  it('does not warn about an out-of-range MTU when the MTU warning is turned off', async () => {
-    const result = mountNetworkFormBase(POOL.id, { mtu: 100 }, { mtuWarning: false })
+  it('does not warn about an out-of-range MTU without PIFs', async () => {
+    const result = mountNetworkFormBase(POOL.id, { mtu: 100 }, { hasPifs: false })
 
     await blurMtu(result)
 
     expect(result.mtuInputBindings.warning).toBeUndefined()
+  })
+
+  it('tells that the management network requires an MTU of 1500', () => {
+    const result = mountNetworkFormBase(POOL.id)
+
+    expect(result.mtuInputBindings.info).toBe(result.t('mtu-management-network-info'))
+  })
+
+  it('does not mention the management network without PIFs', () => {
+    const result = mountNetworkFormBase(POOL.id, {}, { hasPifs: false })
+
+    expect(result.mtuInputBindings.info).toBeUndefined()
   })
 
   it('does not warn for an MTU within range', async () => {
@@ -123,12 +142,36 @@ describe('mtuInputBindings', () => {
     expect(result.mtuInputBindings.error).toEqual(dangerMessage(result.t('form:error:integer')))
   })
 
-  it('does not report an integer MTU on blur', async () => {
-    const result = mountNetworkFormBase(POOL.id, { mtu: 1500 })
+  it.each([MTU_MINIMUM - 1, 0, -1])('reports MTU %i as below the minimum on blur', async mtu => {
+    const result = mountNetworkFormBase(POOL.id, { mtu })
+
+    await blurMtu(result)
+
+    expect(result.mtuInputBindings.error).toEqual(dangerMessage(result.t('form:error:minimum', { min: MTU_MINIMUM })))
+  })
+
+  it('accepts the minimum MTU on blur', async () => {
+    const result = mountNetworkFormBase(POOL.id, { mtu: MTU_MINIMUM })
 
     await blurMtu(result)
 
     expect(result.mtuInputBindings.error).toBeUndefined()
+  })
+
+  it('does not report an empty MTU on blur', async () => {
+    const result = mountNetworkFormBase(POOL.id, { mtu: undefined })
+
+    await blurMtu(result)
+
+    expect(result.mtuInputBindings.error).toBeUndefined()
+  })
+
+  it('reports an MTU below the minimum without PIFs', async () => {
+    const result = mountNetworkFormBase(POOL.id, { mtu: MTU_MINIMUM - 1 }, { hasPifs: false })
+
+    await blurMtu(result)
+
+    expect(result.mtuInputBindings.error).toEqual(dangerMessage(result.t('form:error:minimum', { min: MTU_MINIMUM })))
   })
 })
 
