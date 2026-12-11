@@ -840,23 +840,16 @@ export type RPU_RECOVERY_STEP_NAME = (typeof RPU_RECOVERY_STEP_NAMES)[number]
  * SR IO throughput alarms are not listed: their name is
  * `${SR_IO_THROUGHPUT_ALARM_PREFIX}<first 8 characters of the SR UUID>` and their unit is `MiB/s`
  *
- * Sources, from the alarm emails XAPI sends:
- * - ratios are multiplied by 100 to be shown as percentages: cpu_usage
- *   https://github.com/xapi-project/xen-api/blob/e7a98fbe9f0c2d9c71d110e5229c845dac856c74/python3/libexec/mail-alarm#L245
- *   fs_usage, log_fs_usage, mem_usage
- *   https://github.com/xapi-project/xen-api/blob/e7a98fbe9f0c2d9c71d110e5229c845dac856c74/python3/libexec/mail-alarm#L478
- *   https://github.com/xapi-project/xen-api/blob/e7a98fbe9f0c2d9c71d110e5229c845dac856c74/python3/libexec/mail-alarm#L524
- *   https://github.com/xapi-project/xen-api/blob/e7a98fbe9f0c2d9c71d110e5229c845dac856c74/python3/libexec/mail-alarm#L571
- * - physical_utilisation has no email: perfmon computes it as physical utilisation / size
- *   https://github.com/xapi-project/xen-api/blob/e7a98fbe9f0c2d9c71d110e5229c845dac856c74/python3/bin/perfmon#L497
- * - network_usage (B/s)
- *   https://github.com/xapi-project/xen-api/blob/e7a98fbe9f0c2d9c71d110e5229c845dac856c74/python3/libexec/mail-alarm#L300
- * - memory_free_kib and memory_internal_free (KiB)
- *   https://github.com/xapi-project/xen-api/blob/e7a98fbe9f0c2d9c71d110e5229c845dac856c74/python3/libexec/mail-alarm#L362
- * - disk_usage (B/s)
- *   https://github.com/xapi-project/xen-api/blob/e7a98fbe9f0c2d9c71d110e5229c845dac856c74/python3/libexec/mail-alarm#L424
- * - sr_io_throughput_total_* (labelled MB/s, trigger level shown × 1024 as KB/s)
- *   https://github.com/xapi-project/xen-api/blob/e7a98fbe9f0c2d9c71d110e5229c845dac856c74/python3/libexec/mail-alarm#L712
+ * Sources, in XAPI at e7a98fbe9f0c2d9c71d110e5229c845dac856c74:
+ * - https://github.com/xapi-project/xen-api/blob/e7a98fbe9f0c2d9c71d110e5229c845dac856c74/python3/libexec/mail-alarm
+ *   - all ratios are multiplied by 100 to be shown as percentages, which shows that the value sent is
+ *     between 0 and 1: cpu_usage L245, fs_usage L478, log_fs_usage L524, mem_usage L571
+ *   - network_usage in B/s: L300
+ *   - memory_free_kib and memory_internal_free in KiB: L362
+ *   - disk_usage in B/s: L424
+ *   - sr_io_throughput_total_* in MiB/s: L712 (labelled MB/s, the trigger level is shown × 1024 as KB/s)
+ * - https://github.com/xapi-project/xen-api/blob/e7a98fbe9f0c2d9c71d110e5229c845dac856c74/python3/bin/perfmon
+ *   - physical_utilisation is a ratio, physical utilisation / size: L497 (no email for it)
  */
 export const ALARM_UNIT = {
   cpu_usage: 'ratio',
