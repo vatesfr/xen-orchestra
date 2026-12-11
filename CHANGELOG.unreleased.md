@@ -127,6 +127,7 @@
 - @xen-orchestra/web minor
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi minor
+- @xen-orchestra/xapi-pg major
 - vhd-lib major
 - xen-api minor
 - xo-server minor

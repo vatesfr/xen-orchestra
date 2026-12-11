@@ -3,6 +3,7 @@ import pick from 'lodash/pick.js'
 import { asyncEach } from '@vates/async-each'
 import { BaseError } from 'make-error'
 import { createLogger } from '@xen-orchestra/log'
+import { createPgTransport } from '@xen-orchestra/xapi-pg/src/xo_pg.mjs'
 import { createPredicate } from 'value-matcher'
 import { decorateClass } from '@vates/decorate-with'
 import { deduped } from '@vates/disposable/deduped.js'
@@ -11,6 +12,7 @@ import { defer } from 'golike-defer'
 import { extractIdsFromSimplePattern } from '@xen-orchestra/backups/extractIdsFromSimplePattern.mjs'
 import { fibonacci } from 'iterable-backoff'
 import { networkInterfaces } from 'os'
+import transports from 'xen-api/transports/index.mjs'
 import { noSuchObject, incorrectState, operationFailed } from 'xo-common/api-errors.js'
 import { parseDuration } from '@vates/parse-duration'
 import { pDelay, ignoreErrors, timeout, TimeoutError } from 'promise-toolbox'
@@ -482,34 +484,45 @@ export default class XenServers {
   }
 
   async _connectXenServer(id, server, { enable }) {
-    await this.updateXenServer(id, { status: 'connecting', enabled: enable ? true : undefined })
-
     const { config } = this._app
-
     let { poolMarkingInterval, poolMarkingMaxAge, poolMarkingPrefix, ...xapiOptions } = config.get('xapiOptions')
-    poolMarkingInterval = parseDuration(poolMarkingInterval)
-    poolMarkingMaxAge = parseDuration(poolMarkingMaxAge)
+    const pgOptions = xapiOptions?.pg
+    const pgUrl = pgOptions?.pgUrl
+    let pgPoolTeardown
+    if (pgUrl) {
+      // connect to PG before connecting to XAPI, so that PG error don't get mixed up with XAPI connection errors.
+      ;[xapiOptions.transport, pgPoolTeardown] = await createPgTransport(pgUrl, transports['json-rpc'], pgOptions)
+    }
+    let xapi
+    try {
+      await this.updateXenServer(id, { status: 'connecting', enabled: enable ? true : undefined })
+      poolMarkingInterval = parseDuration(poolMarkingInterval)
+      poolMarkingMaxAge = parseDuration(poolMarkingMaxAge)
+      xapi = this._xapis[server.id] = new Xapi({
+        allowUnauthorized: server.allowUnauthorized,
+        readOnly: server.readOnly,
 
-    const xapi = (this._xapis[server.id] = new Xapi({
-      allowUnauthorized: server.allowUnauthorized,
-      readOnly: server.readOnly,
+        ...xapiOptions,
+        httpProxy: server.httpProxy,
+        guessVhdSizeOnImport: config.get('guessVhdSizeOnImport'),
 
-      ...xapiOptions,
-      httpProxy: server.httpProxy,
-      guessVhdSizeOnImport: config.get('guessVhdSizeOnImport'),
-
-      auth: {
-        user: server.username,
-        password: server.password,
-      },
-      // Persisted pool-member addresses so that, after an XO restart, the
-      // connection can still fail over to a surviving master even when the
-      // configured `host` is the dead one (e.g. XO is HA-restarted on the very
-      // pool whose master just died).
-      candidateHostnames: server.poolMembersAddresses,
-      url: server.host,
-      watchEvents: false,
-    }))
+        auth: {
+          user: server.username,
+          password: server.password,
+        },
+        // Persisted pool-member addresses so that, after an XO restart, the
+        // connection can still fail over to a surviving master even when the
+        // configured `host` is the dead one (e.g. XO is HA-restarted on the very
+        // pool whose master just died).
+        candidateHostnames: server.poolMembersAddresses,
+        url: server.host,
+        watchEvents: false,
+      })
+    } catch (error) {
+      await pgPoolTeardown?.()
+      throw error
+    }
+    if (pgPoolTeardown !== undefined) xapi.once('disconnected', pgPoolTeardown)
 
     // A connection that was closed, or replaced by a newer one, must no longer change the state of its server.
     const isCurrent = () => this._xapis[server.id] === xapi
@@ -746,6 +759,7 @@ export default class XenServers {
       delete this._xapis[server.id]
       this._forgetXenServerPool(server.id)
       await xapi.disconnect()::ignoreErrors()
+      await pgPoolTeardown?.()
 
       // `_interruptOnDisconnect` rejects the pending call when the connection is
       // closed: the attempt was aborted, and the disconnection handles the status
