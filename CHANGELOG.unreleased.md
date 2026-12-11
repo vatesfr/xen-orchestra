@@ -15,7 +15,7 @@
 
 - [REST API] `PATCH /rest/v0/acl-privileges/{id}` accepts `"selector": null` to remove the selector of a privilege, it used to be rejected as an invalid parameter (PR [#11042](https://github.com/vatesfr/xen-orchestra/pull/11042))
 - [Continous Replication] Fix a new replica VM created on each run, with a full transfer instead of updating the existing one (PR [#11056](https://github.com/vatesfr/xen-orchestra/pull/11056))
-- [Continous Replication] Delete a replica replaced by a newer once the retention deletes its last snapshot, instead of leaving it orphan
+- [Continous Replication] Delete a replica replaced by a newer once the retention deletes its last snapshot, instead of leaving it orphan (PR [#11056](https://github.com/vatesfr/xen-orchestra/pull/11056))
 
 ### Packages to release
 

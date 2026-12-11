@@ -2,6 +2,7 @@ import { getOldEntries } from '../../_getOldEntries.mjs'
 import { createLogger } from '@xen-orchestra/log'
 import { compareReplicatedVmDatetime, listReplicatedVms } from './_listReplicatedVms.mjs'
 import { asyncMapSettled } from '@xen-orchestra/async-map'
+import { deleteOrphanReplicas, listFuturOrphanReplicas } from './_orphanReplicas.mjs'
 
 const { debug } = createLogger('xo:backups:AbstractAggregatedXapiWriter')
 export class AbstractAggregatedXapiWriter {
@@ -99,6 +100,11 @@ export class AbstractAggregatedXapiWriter {
       toDelete = toDelete.slice(0, -1)
     }
 
+    const orphanReplicas = listFuturOrphanReplicas(
+      toDelete,
+      this.#writers.map(writer => writer._targetVmRef)
+    )
+
     debug(`deleteOldReplicas will delete ${toDelete.length} replicated vms  for vm ${this.#props.vmUuid}`)
     // destroy the VM on the right xapi
     await asyncMapSettled(toDelete, async vm => {
@@ -106,6 +112,7 @@ export class AbstractAggregatedXapiWriter {
       await vm.$xapi.VM_destroy(vm.$ref)
     })
     debug(`deleteOldReplicas deleted  ${toDelete.length} replicated vms  for vm ${this.#props.vmUuid}`)
+    await deleteOrphanReplicas(orphanReplicas)
 
     // whatever is left (the kept base, if any) will be deleted by the next call, from cleanup()
     this.#oldVmReplicaList = kept !== undefined ? [kept] : []

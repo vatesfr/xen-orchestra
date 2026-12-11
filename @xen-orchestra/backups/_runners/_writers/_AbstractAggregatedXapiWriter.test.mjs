@@ -17,7 +17,7 @@ const SR_UUID = 'sr-1'
 const SCHEDULE_A = 'schedule-a'
 const SCHEDULE_B = 'schedule-b'
 
-const replicaTarget = { uuid: 'replica-target-uuid' } // stand-in for $snapshot_of on new-style replicas
+const replicaTarget = { uuid: 'replica-target-uuid', $ref: 'replica-target-ref', snapshots: ['kept-snapshot-ref'] } // stand-in for $snapshot_of on new-style replicas
 
 /**
  * Builds a fake "new-style" replication snapshot: a snapshot of the replicated

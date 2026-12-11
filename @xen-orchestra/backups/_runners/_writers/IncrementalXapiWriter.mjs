@@ -10,6 +10,7 @@ import { importIncrementalVm } from '../../_incrementalVm.mjs'
 import { AbstractIncrementalWriter } from './_AbstractIncrementalWriter.mjs'
 import { MixinXapiWriter } from './_MixinXapiWriter.mjs'
 import { compareReplicatedVmDatetime, listReplicatedVms } from './_listReplicatedVms.mjs'
+import { deleteOrphanReplicas, listFuturOrphanReplicas } from './_orphanReplicas.mjs'
 import {
   COPY_OF,
   setVmOtherConfig,
@@ -414,7 +415,9 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
   }
 
   async _deleteOldEntries() {
-    return asyncMapSettled(this._oldEntries, vm => vm.$destroy({ bypassBlockedOperation: true }))
+    const orphanReplicas = listFuturOrphanReplicas(this._oldEntries, [this._targetVmRef])
+    await asyncMapSettled(this._oldEntries, vm => vm.$destroy({ bypassBlockedOperation: true }))
+    await deleteOrphanReplicas(orphanReplicas)
   }
 
   // VDIs from this job/VM/SR that ended up detached from any VM, because a previous run
