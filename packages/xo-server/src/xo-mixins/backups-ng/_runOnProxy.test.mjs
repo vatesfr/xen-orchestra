@@ -23,7 +23,7 @@ const isTooOld = error => {
   return true
 }
 
-const noop = Function.prototype
+const noop = () => {}
 
 // the parts of `app` used by `runOnProxy()`, with the real tasks mixin and an in-memory store
 async function createApp(proxy) {

@@ -2,7 +2,7 @@ import { createLogger } from '@xen-orchestra/log'
 
 const { warn } = createLogger('xo:xo-mixins:backups-ng')
 
-const noop = Function.prototype
+const noop = () => {}
 
 /**
  * @param {unknown} error

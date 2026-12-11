@@ -11,7 +11,7 @@ import { runInWorker } from './_runInWorker.mjs'
 
 const KILL_DELAY = 5 * 60e3
 
-const noop = Function.prototype
+const noop = () => {}
 
 // the parts of `app` used by `runInWorker()`, with the real tasks mixin and an in-memory store
 async function createApp({ killDelay = KILL_DELAY } = {}) {
