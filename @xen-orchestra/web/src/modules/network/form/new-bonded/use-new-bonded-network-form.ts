@@ -33,6 +33,7 @@ export function useNewBondedNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool['i
   const {
     useSelect,
     validate,
+    hasWarnings,
     selectedPool,
     buildBasePayload,
     poolSelectBindings,
@@ -43,7 +44,7 @@ export function useNewBondedNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool['i
   } = useNetworkFormBase(_poolId, formData, {
     errors: {
       onSubmit: () => ({
-        pifs: { required: withMessage(required, () => t('interface-required')) },
+        pifs: { required: withMessage(required, () => t('at-least-one-interface-required')) },
         bondMode: { required: withMessage(required, () => t('bond-mode-required')) },
       }),
     },
@@ -66,10 +67,16 @@ export function useNewBondedNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool['i
       return undefined
     }
 
+    const basePayload = buildBasePayload()
+
+    if (formData.bondMode === undefined || basePayload === undefined) {
+      return undefined
+    }
+
     return {
-      ...buildBasePayload(),
+      ...basePayload,
       pifIds: formData.pifs.map(pif => pif.id),
-      bondMode: formData.bondMode!,
+      bondMode: formData.bondMode,
     }
   }
 
@@ -81,6 +88,7 @@ export function useNewBondedNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool['i
     nbdRadioBindings,
     interfaceSelectBindings: useSelect(interfacesSelectId, 'pifs', () => ({ label: t('interfaces') })),
     bondModeSelectBindings: useSelect(bondModeSelectId, 'bondMode', () => ({ label: t('bond-mode') })),
+    hasWarnings,
     validateAndBuildPayload,
   }
 }

@@ -2,9 +2,11 @@ import type { XenApiPif } from '@/libs/xen-api/xen-api.types.ts'
 import { type BaseNetworkFormData, useNetworkFormBase } from '@/modules/network/form/use-network-form-base.ts'
 import { useNetworkPifSelect } from '@/modules/network/form/use-network-pif-select.ts'
 import type { NewNetworkPayload } from '@/modules/network/jobs/network-create.job.ts'
-import { type FormValidationConfig, integer, outOfRange, required, withMessage } from '@core/packages/form-validation'
+import { between, type FormValidationConfig, integer, required, withMessage } from '@core/packages/form-validation'
 import { reactive, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+const VLAN_RANGE = { min: 0, max: 4094 }
 
 export type NewNetworkFormData = BaseNetworkFormData & {
   pifRef: XenApiPif['$ref'] | undefined
@@ -27,16 +29,13 @@ export function useNewNetworkForm() {
     errors: {
       onSubmit: () => ({
         pifRef: { required: withMessage(required, () => t('interface-required')) },
+        vlan: { required: withMessage(required, () => t('vlan-required')) },
       }),
-      onBlur: () => ({
-        vlan: { integer },
-      }),
-    },
-    warnings: {
       onBlur: () => ({
         vlan: {
-          outOfRange: withMessage(outOfRange(0, 4094), () =>
-            t('network-create:warning:vlan-out-of-range', { max: 4094 })
+          integer,
+          between: withMessage(between(VLAN_RANGE.min, VLAN_RANGE.max), () =>
+            t('network-create:error:vlan-out-of-range', VLAN_RANGE)
           ),
         },
       }),
@@ -45,6 +44,7 @@ export function useNewNetworkForm() {
 
   const {
     buildBasePayload,
+    hasWarnings,
     poolInputBindings,
     useField,
     useSelect,
@@ -60,20 +60,15 @@ export function useNewNetworkForm() {
   async function validateAndBuildPayload(): Promise<NewNetworkPayload | undefined> {
     const valid = await validate()
 
-    if (!valid || formData.pifRef === undefined) {
+    if (!valid || formData.pifRef === undefined || formData.vlan === undefined) {
       return undefined
     }
 
-    const payload: NewNetworkPayload = {
+    return {
       ...buildBasePayload(),
       pifRef: formData.pifRef,
+      vlan: formData.vlan,
     }
-
-    if (typeof formData.vlan === 'number') {
-      payload.vlan = formData.vlan
-    }
-
-    return payload
   }
 
   return {
@@ -83,7 +78,8 @@ export function useNewNetworkForm() {
     mtuInputBindings,
     nbdRadioBindings,
     interfaceSelectBindings: useSelect(interfacesSelectId, 'pifRef', () => ({ label: t('interface') })),
-    vlanInputBindings: useField('vlan', () => ({ label: t('vlan') })),
+    vlanInputBindings: useField('vlan', () => ({ label: t('vlan'), required: true })),
+    hasWarnings,
     validateAndBuildPayload,
   }
 }

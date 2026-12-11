@@ -4,9 +4,11 @@ import type { NewNetworkPayload } from '@/modules/network/jobs/xo-network-create
 import { NETWORK_TYPE } from '@/modules/network/utils/xo-network.util.ts'
 import { type FrontXoPif } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import { type FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import { required, withMessage } from '@core/packages/form-validation'
+import { between, integer, required, withMessage } from '@core/packages/form-validation'
 import { type MaybeRefOrGetter, reactive, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+export const VLAN_RANGE = { min: 0, max: 4094 }
 
 export type NewNetworkFormData = BaseNetworkFormData & {
   pif: FrontXoPif['id'] | undefined
@@ -30,6 +32,7 @@ export function useNewNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool['id'] | 
     useField,
     useSelect,
     validate,
+    hasWarnings,
     selectedPool,
     buildBasePayload,
     poolSelectBindings,
@@ -42,6 +45,14 @@ export function useNewNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool['id'] | 
       onSubmit: () => ({
         pif: { required: withMessage(required, () => t('interface-required')) },
         vlan: { required: withMessage(required, () => t('vlan-required')) },
+      }),
+      onBlur: () => ({
+        vlan: {
+          integer,
+          between: withMessage(between(VLAN_RANGE.min, VLAN_RANGE.max), () =>
+            t('network-create:error:vlan-out-of-range', VLAN_RANGE)
+          ),
+        },
       }),
     },
   })
@@ -56,10 +67,16 @@ export function useNewNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool['id'] | 
       return undefined
     }
 
+    const basePayload = buildBasePayload()
+
+    if (formData.pif === undefined || formData.vlan === undefined || basePayload === undefined) {
+      return undefined
+    }
+
     return {
-      ...buildBasePayload(),
-      pif: formData.pif!,
-      vlan: formData.vlan!,
+      ...basePayload,
+      pif: formData.pif,
+      vlan: formData.vlan,
     }
   }
 
@@ -71,6 +88,7 @@ export function useNewNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool['id'] | 
     nbdRadioBindings,
     interfaceSelectBindings: useSelect(interfacesSelectId, 'pif', () => ({ label: t('interface') })),
     vlanInputBindings: useField('vlan', () => ({ label: t('vlan'), required: true })),
+    hasWarnings,
     validateAndBuildPayload,
   }
 }

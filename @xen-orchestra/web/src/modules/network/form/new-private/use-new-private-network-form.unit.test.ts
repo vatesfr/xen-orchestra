@@ -1,5 +1,6 @@
 import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import { useNewPrivateNetworkForm } from '@/modules/network/form/new-private/use-new-private-network-form.ts'
+import { MTU_MINIMUM } from '@/modules/network/form/use-network-form-base.ts'
 import type { FrontXoPif } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { createHost } from '@/test/create-host.ts'
@@ -322,6 +323,24 @@ describe('validateAndBuildPayload', () => {
     expect(await form.validateAndBuildPayload()).toBeUndefined()
     await flushPromises()
     expect(form.nameInputBindings.error).toEqual(dangerMessage(form.t('name-required')))
+  })
+
+  it('builds no payload with a non-integer MTU, and reports it', async () => {
+    const { form } = await mountCompleteForm()
+    form.mtuInputBindings['onUpdate:modelValue'](1450.5)
+
+    expect(await form.validateAndBuildPayload()).toBeUndefined()
+    await flushPromises()
+    expect(form.mtuInputBindings.error).toEqual(dangerMessage(form.t('form:error:integer')))
+  })
+
+  it('builds no payload with an MTU below the minimum, and reports it', async () => {
+    const { form } = await mountCompleteForm()
+    form.mtuInputBindings['onUpdate:modelValue'](MTU_MINIMUM - 1)
+
+    expect(await form.validateAndBuildPayload()).toBeUndefined()
+    await flushPromises()
+    expect(form.mtuInputBindings.error).toEqual(dangerMessage(form.t('form:error:minimum', { min: MTU_MINIMUM })))
   })
 
   it('builds no payload without encapsulation, and reports it', async () => {

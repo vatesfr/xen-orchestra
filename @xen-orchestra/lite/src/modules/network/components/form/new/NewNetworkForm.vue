@@ -13,7 +13,7 @@
     </div>
     <VtsNumberInput v-bind="vlanInputBindings" class="vlan" />
     <NewNetworkNbdRadio class="nbd" v-bind="nbdRadioBindings" />
-    <NewNetworkButtonsSection :cancel-to :submit-label="t('action:create-network')" />
+    <NewNetworkButtonsSection :cancel-to :has-warnings />
   </VtsForm>
 </template>
 
@@ -27,7 +27,6 @@ import { useNewNetworkForm } from '@/modules/network/form/new/use-new-network-fo
 import type { NewNetworkPayload } from '@/modules/network/jobs/network-create.job.ts'
 import VtsForm from '@core/components/form/VtsForm.vue'
 import VtsNumberInput from '@core/components/number-input/VtsNumberInput.vue'
-import { useI18n } from 'vue-i18n'
 import type { RouteLocationRaw } from 'vue-router'
 
 defineProps<{
@@ -38,8 +37,6 @@ const emit = defineEmits<{
   create: [data: NewNetworkPayload]
 }>()
 
-const { t } = useI18n()
-
 const {
   poolInputBindings,
   interfaceSelectBindings,
@@ -48,6 +45,7 @@ const {
   descriptionInputBindings,
   vlanInputBindings,
   nbdRadioBindings,
+  hasWarnings,
   validateAndBuildPayload,
 } = useNewNetworkForm()
 

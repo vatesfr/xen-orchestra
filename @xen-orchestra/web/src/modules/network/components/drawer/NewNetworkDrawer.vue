@@ -1,16 +1,16 @@
 <template>
   <UiDrawer class="new-network-drawer" @confirm="handleConfirm()" @dismiss="emit('cancel')">
-    <template #title>{{ t('new-network:add') }}</template>
+    <template #title>{{ t('action:create-network') }}</template>
 
     <template #content>
-      <UiTitle>{{ t('configuration') }}</UiTitle>
+      <UiTitle>{{ t('general-information') }}</UiTitle>
       <VtsRequiredHint class="required-hint" />
       <NewNetworkForm ref="form" :pool-id />
     </template>
 
     <template #buttons>
       <VtsOverlayCancelButton @click="emit('cancel')" />
-      <VtsOverlayConfirmButton>{{ t('action:create-network') }}</VtsOverlayConfirmButton>
+      <VtsOverlayConfirmButton :accent="confirmAccent">{{ confirmLabel }}</VtsOverlayConfirmButton>
     </template>
   </UiDrawer>
 </template>
@@ -24,6 +24,7 @@ import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmB
 import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
+import { useCreateAnywayButton } from '@core/composables/create-anyway-button.composable.ts'
 import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -38,7 +39,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const form = useTemplateRef('form')
+const form = useTemplateRef<InstanceType<typeof NewNetworkForm>>('form')
+
+const { accent: confirmAccent, label: confirmLabel } = useCreateAnywayButton(() => form.value?.hasWarnings ?? false)
 
 async function handleConfirm() {
   const payload = await form.value?.validate()

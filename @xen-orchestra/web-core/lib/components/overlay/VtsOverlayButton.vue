@@ -12,14 +12,15 @@
 </template>
 
 <script lang="ts" setup>
-import UiButton, { type ButtonVariant } from '@core/components/ui/button/UiButton.vue'
+import UiButton, { type ButtonAccent, type ButtonVariant } from '@core/components/ui/button/UiButton.vue'
 import { useMapper } from '@core/packages/mapper'
 import { useOverlayTrigger } from '@core/packages/overlay/use-overlay-trigger.ts'
 import { IK_OVERLAY_ACCENT } from '@core/utils/injection-keys.util.ts'
-import { inject } from 'vue'
+import { computed, inject } from 'vue'
 
-defineProps<{
+const { accent } = defineProps<{
   variant: ButtonVariant
+  accent?: ButtonAccent
   disabled?: boolean
 }>()
 
@@ -31,7 +32,7 @@ const { isBusy, isDisabled: isOverlayLocked, trigger } = useOverlayTrigger()
 
 const overlayAccent = inject(IK_OVERLAY_ACCENT, undefined)
 
-const buttonAccent = useMapper(
+const overlayButtonAccent = useMapper(
   () => overlayAccent?.value,
   {
     info: 'brand',
@@ -40,4 +41,6 @@ const buttonAccent = useMapper(
   },
   'info'
 )
+
+const buttonAccent = computed(() => accent ?? overlayButtonAccent.value)
 </script>

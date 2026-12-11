@@ -1,12 +1,13 @@
 import { type FrontXoHost, useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import type { PrivateNetworkInterface } from '@/modules/network/form/new-private/use-private-network-interface.ts'
+import { MTU_MINIMUM } from '@/modules/network/form/use-network-form-base.ts'
 import { useNetworkPoolPrefill } from '@/modules/network/form/use-network-pool-prefill.ts'
 import type { NewPrivateNetworkPayload } from '@/modules/network/jobs/xo-private-network-create.job.ts'
 import { useXoNetworkCollection } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
 import { ENCAPSULATION_LABELS } from '@/modules/network/utils/xo-network.util.ts'
 import type { FrontXoPif } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import { type FrontXoPool, useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import { required, withMessage } from '@core/packages/form-validation'
+import { integer, minValue, required, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
 import { TUNNEL_PROTOCOL } from '@vates/types'
 import { uniqueId } from 'lodash-es'
@@ -59,6 +60,12 @@ export function useNewPrivateNetworkForm(poolId: MaybeRefOrGetter<FrontXoPool['i
       onSubmit: () => ({
         name: { required: withMessage(required, () => t('name-required')) },
         encapsulation: { required: withMessage(required, () => t('encapsulation-required')) },
+      }),
+      onBlur: () => ({
+        mtu: {
+          integer,
+          minValue: withMessage(minValue(MTU_MINIMUM), () => t('form:error:minimum', { min: MTU_MINIMUM })),
+        },
       }),
     },
   })
@@ -259,7 +266,7 @@ export function useNewPrivateNetworkForm(poolId: MaybeRefOrGetter<FrontXoPool['i
     encryptionUnavailableMessage,
     nameInputBindings: useField('name', () => ({ label: t('name'), required: true })),
     descriptionInputBindings: useField('description'),
-    mtuInputBindings: useField('mtu', () => ({ label: t('mtu'), info: t('mtu-default-value-message') })),
+    mtuInputBindings: useField('mtu', () => ({ label: t('mtu') })),
     encapsulationSelectBindings: useSelect(encapsulationSelectId, () => ({ label: t('encapsulation') })),
     preferredCenterSelectBindings: useSelect(preferredCenterSelectId, () => ({
       label: t('preferred-center'),

@@ -34,7 +34,7 @@ To confirm or cancel the modal, use `VtsOverlayConfirmButton` and `VtsOverlayCan
 
 For other actions, use `VtsOverlayButton`.
 
-These buttons take the modal's accent color, and are automatically disabled while the overlay is handling an event — with a spinner on the button that triggered it.
+These buttons take the modal's accent color, unless their `accent` prop sets another one (e.g. `warning` for a "Create anyway" button), and are automatically disabled while the overlay is handling an event — with a spinner on the button that triggered it.
 
 `UiModal` is a form: `VtsOverlayConfirmButton` is a submit button by default, and submitting the form emits the `confirm` event.
 

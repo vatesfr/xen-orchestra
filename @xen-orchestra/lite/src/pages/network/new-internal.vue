@@ -1,6 +1,6 @@
 <template>
   <UiHeadBar icon="fa:plus">
-    {{ t('new-network:add-internal') }}
+    {{ t('action:create-host-internal-network') }}
   </UiHeadBar>
 
   <div class="card-container">
@@ -20,7 +20,8 @@
     </VtsOperationErrorCard>
 
     <UiCard v-show="canDisplayForm">
-      <UiTitle>{{ t('configuration') }}</UiTitle>
+      <UiTitle>{{ t('general-information') }}</UiTitle>
+      <VtsRequiredHint />
       <NewInternalNetworkForm :cancel-to="cancelRoute" @create="createNetwork" />
     </UiCard>
   </div>
@@ -37,6 +38,7 @@ import { getPoolNetworkRoute } from '@/modules/network/utils/network.util.ts'
 import { usePoolStore } from '@/stores/xen-api/pool.store.ts'
 import VtsOperationErrorCard from '@core/components/operation-error-card/VtsOperationErrorCard.vue'
 import VtsOperationPendingCard from '@core/components/operation-pending-card/VtsOperationPendingCard.vue'
+import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiHeadBar from '@core/components/ui/head-bar/UiHeadBar.vue'
