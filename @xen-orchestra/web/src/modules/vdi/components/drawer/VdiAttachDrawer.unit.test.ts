@@ -2,7 +2,7 @@ import VdiAttachDrawer from '@/modules/vdi/components/drawer/VdiAttachDrawer.vue
 import { createSr } from '@/test/create-sr.ts'
 import { createVdi } from '@/test/create-vdi.ts'
 import { cancelDrawer, submitDrawer } from '@/test/drawer.ts'
-import { getInputWrapper } from '@/test/find-input-labels.ts'
+import { getInputMessage, getInputWrapper } from '@/test/find-input-labels.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
@@ -44,10 +44,6 @@ async function fillDrawer(wrapper: VueWrapper) {
   await pickSelectOption(wrapper, VDI.name_label)
 }
 
-function getMessage(wrapper: VueWrapper, label: string) {
-  return getInputWrapper(wrapper, label).props('message')
-}
-
 it('tells which fields are required', async () => {
   expect((await mountDrawer()).findComponent(VtsRequiredHint).exists()).toBe(true)
 })
@@ -59,8 +55,8 @@ describe('confirm', () => {
     await submitDrawer(wrapper)
 
     expect(wrapper.emitted('confirm')).toBeUndefined()
-    expect(getMessage(wrapper, t('storage-repository'))).toEqual([toDangerMessage(t('sr-required'))])
-    expect(getMessage(wrapper, t('vdi'))).toEqual([toDangerMessage(t('vdi-required'))])
+    expect(getInputMessage(wrapper, t('storage-repository'))).toEqual([toDangerMessage(t('sr-required'))])
+    expect(getInputMessage(wrapper, t('vdi'))).toEqual([toDangerMessage(t('vdi-required'))])
   })
 
   it('confirms with the VDI to attach to the VM', async () => {

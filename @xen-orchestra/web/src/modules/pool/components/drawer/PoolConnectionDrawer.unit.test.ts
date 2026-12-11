@@ -1,6 +1,6 @@
 import PoolConnectionDrawer from '@/modules/pool/components/drawer/PoolConnectionDrawer.vue'
 import { cancelDrawer, submitDrawer } from '@/test/drawer.ts'
-import { getInputWrapper } from '@/test/find-input-labels.ts'
+import { getInputMessage, getInputWrapper } from '@/test/find-input-labels.ts'
 import { t } from '@/test/i18n.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
 import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
@@ -24,10 +24,6 @@ async function fillDrawer(wrapper: VueWrapper) {
   await setInput(wrapper, t('password'), CONNECTION.password)
 }
 
-function getMessage(wrapper: VueWrapper, label: string) {
-  return getInputWrapper(wrapper, label).props('message')
-}
-
 it('tells which fields are required', () => {
   expect(mountDrawer().findComponent(VtsRequiredHint).exists()).toBe(true)
 })
@@ -39,9 +35,9 @@ describe('confirm', () => {
     await submitDrawer(wrapper)
 
     expect(wrapper.emitted('confirm')).toBeUndefined()
-    expect(getMessage(wrapper, t('ip-address'))).toContainEqual(toDangerMessage(t('ip-address-required')))
-    expect(getMessage(wrapper, t('username'))).toContainEqual(toDangerMessage(t('username-required')))
-    expect(getMessage(wrapper, t('password'))).toEqual(toDangerMessage(t('password-required')))
+    expect(getInputMessage(wrapper, t('ip-address'))).toContainEqual(toDangerMessage(t('ip-address-required')))
+    expect(getInputMessage(wrapper, t('username'))).toContainEqual(toDangerMessage(t('username-required')))
+    expect(getInputMessage(wrapper, t('password'))).toEqual(toDangerMessage(t('password-required')))
   })
 
   it('confirms with the connection to the pool master', async () => {
