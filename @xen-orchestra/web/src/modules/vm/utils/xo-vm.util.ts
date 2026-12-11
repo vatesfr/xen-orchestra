@@ -3,6 +3,7 @@ import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collecti
 import { objectIcon } from '@core/icons'
 import { COMMON_TAG, VM_OPERATIONS, VM_POWER_STATE } from '@vates/types'
 import { castArray, toLower } from 'lodash-es'
+import type { RouteLocationAsRelative } from 'vue-router'
 
 const CHANGING_POWER_STATE_OPERATIONS: Partial<VM_OPERATIONS>[] = [
   VM_OPERATIONS.START,
@@ -128,6 +129,16 @@ export function getVmIpAddresses(vm: FrontXoVm) {
 
 export function extractVmHostId(vm: FrontXoVm) {
   return vm.$container === vm.$pool ? undefined : (vm.$container as FrontXoHost['id'])
+}
+
+export function getVmContainerVmsRoute(vm: FrontXoVm): RouteLocationAsRelative {
+  const hostId = extractVmHostId(vm)
+
+  if (hostId !== undefined) {
+    return { name: '/host/[id]/vms', params: { id: hostId } }
+  }
+
+  return { name: '/pool/[id]/vms', params: { id: vm.$pool } }
 }
 
 export function vmContainsNoBakTag(vm: FrontXoVm) {

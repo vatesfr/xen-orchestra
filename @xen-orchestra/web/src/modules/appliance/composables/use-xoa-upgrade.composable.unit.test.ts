@@ -8,6 +8,7 @@ import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collecti
 import { createJobStub } from '@/test/create-job-result.ts'
 import { createTask } from '@/test/create-task.ts'
 import { createVm } from '@/test/create-vm.ts'
+import { t } from '@/test/i18n.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 import { ref, toValue } from 'vue'
@@ -105,6 +106,30 @@ describe('upgrade', () => {
     sortedTasks.value = [createTask({ properties: { name: 'REST API: snapshot VM' } })]
 
     expect(mountXoaUpgrade().upgrade).toBeUndefined()
+  })
+})
+
+describe('isUpgrading', () => {
+  it('is false when nothing is being installed', () => {
+    expect(mountXoaUpgrade().isUpgrading).toBe(false)
+  })
+
+  it('is true while an update is being installed', () => {
+    snapshotJob.setState({ isRunning: true })
+
+    expect(mountXoaUpgrade().isUpgrading).toBe(true)
+  })
+})
+
+describe('upgradeInProgressMessage', () => {
+  it('is undefined when nothing is being installed', () => {
+    expect(mountXoaUpgrade().upgradeInProgressMessage).toBeUndefined()
+  })
+
+  it('tells that an update is being installed', () => {
+    upgradeJob.setState({ isRunning: true })
+
+    expect(mountXoaUpgrade().upgradeInProgressMessage).toBe(t('job:xoa-upgrade:in-progress'))
   })
 })
 
