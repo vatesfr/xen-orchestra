@@ -137,6 +137,11 @@ const EVENT_TIMEOUT = 60
 // in milliseconds, a bit more than the long poll
 const EVENT_RESPONSE_TIMEOUT = EVENT_TIMEOUT * 1e3 * 1.1
 
+// undici releases a connection one event loop turn after its response: without
+// waiting for it, a call made right after another one would open a new
+// connection (a TLS handshake, 2 round trips) instead of using the same
+const connectionReleased = () => new Promise(setImmediate)
+
 // classes fetched and shown first when synchronizing a pool, see `_fetchFirstRecords`
 //
 // with the small classes they refer to: Xen Orchestra cannot show a host
@@ -1177,11 +1182,15 @@ export class Xapi extends EventEmitter {
       const duration = Date.now() - startTime
       debug(`${this._humanId}: ${method} succeeded after ${ms(duration)}`, { callId, result })
 
+      await connectionReleased()
+
       return result
     } catch (error) {
       const duration = Date.now() - startTime
 
       debug(`${this._humanId}: ${method} failed after ${ms(duration)}`, { callId, error })
+
+      await connectionReleased()
 
       error.call = {
         duration,
