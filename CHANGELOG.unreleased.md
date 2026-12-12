@@ -20,6 +20,7 @@
 
 - [REST API] `PATCH /rest/v0/acl-privileges/{id}` accepts `"selector": null` to remove the selector of a privilege, it used to be rejected as an invalid parameter (PR [#11042](https://github.com/vatesfr/xen-orchestra/pull/11042))
 - [Rolling Pool Update] Resuming an update while the VM migrations of the interrupted evacuation are still running no longer fails with `CANNOT_EVACUATE_HOST`: XO waits for them to finish before evacuating the host again (PR [#11030](https://github.com/vatesfr/xen-orchestra/pull/11030))
+- [VM] Fix attaching an existing disk to a VM whose resource set has been deleted failing with `no such object` (Issue [#10786](https://github.com/vatesfr/xen-orchestra/issues/10786))
 
 ### Packages to release
 
