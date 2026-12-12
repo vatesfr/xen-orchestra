@@ -747,6 +747,7 @@ export type XoServer = {
   enabled: boolean
   error?: Record<string, unknown>
   host: string
+  httpCompression: boolean
   httpProxy?: string
   id: Branded<'server'>
   label?: string

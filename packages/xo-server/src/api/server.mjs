@@ -36,6 +36,10 @@ add.params = {
     optional: true,
     type: 'boolean',
   },
+  httpCompression: {
+    optional: true,
+    type: 'boolean',
+  },
   httpProxy: {
     optional: true,
     type: 'string',
@@ -105,6 +109,10 @@ set.params = {
     type: 'boolean',
   },
   readOnly: {
+    optional: true,
+    type: 'boolean',
+  },
+  httpCompression: {
     optional: true,
     type: 'boolean',
   },

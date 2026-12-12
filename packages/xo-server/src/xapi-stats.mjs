@@ -474,6 +474,7 @@ export default class XapiStats {
   _fetchRrdUpdates(xapi, host, step, start) {
     return xapi
       .getResource('/rrd_updates', {
+        allowCompression: true,
         host,
         query: {
           cf: 'AVERAGE',

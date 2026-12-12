@@ -12,6 +12,7 @@ export class Servers extends Collection {
     server.enabled = server.enabled ? 'true' : undefined
     const { error } = server
     server.error = error != null ? JSON.stringify(serializeError(error)) : undefined
+    server.httpCompression = server.httpCompression ? 'true' : undefined
     server.readOnly = server.readOnly ? 'true' : undefined
     server.poolMembersAddresses =
       Array.isArray(server.poolMembersAddresses) && server.poolMembersAddresses.length > 0
@@ -27,6 +28,7 @@ export class Servers extends Collection {
     } else {
       delete server.error
     }
+    server.httpCompression = server.httpCompression === 'true'
     server.readOnly = server.readOnly === 'true'
 
     if (server.poolMembersAddresses) {

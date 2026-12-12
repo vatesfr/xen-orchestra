@@ -715,6 +715,7 @@ export type XoApp = EventEmitter & {
   registerXenServer(
     body: Pick<XoServer, 'host' | 'httpProxy' | 'label' | 'username'> & {
       allowUnauthorized?: XoServer['allowUnauthorized']
+      httpCompression?: XoServer['httpCompression']
       password: string
       readOnly?: XoServer['readOnly']
     }

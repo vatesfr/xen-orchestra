@@ -163,7 +163,16 @@ export default class XenServers {
     // TODO: disconnect servers on stop.
   }
 
-  async registerXenServer({ allowUnauthorized = false, host, label, password, readOnly = false, username, httpProxy }) {
+  async registerXenServer({
+    allowUnauthorized = false,
+    host,
+    httpCompression = false,
+    label,
+    password,
+    readOnly = false,
+    username,
+    httpProxy,
+  }) {
     // FIXME: We are storing passwords which is bad!
     //        Could we use tokens instead?
     // TODO: use plain objects
@@ -171,6 +180,7 @@ export default class XenServers {
       allowUnauthorized,
       enabled: true,
       host,
+      httpCompression,
       httpProxy,
       label,
       password,
@@ -195,9 +205,14 @@ export default class XenServers {
     const server = await this.getXenServerWithCredentials(id)
     const xapi = this._xapis[id]
 
-    const requireDisconnected = ['allowUnauthorized', 'host', 'httpProxy', 'password', 'username'].some(
-      key => properties[key] !== undefined
-    )
+    const requireDisconnected = [
+      'allowUnauthorized',
+      'host',
+      'httpCompression',
+      'httpProxy',
+      'password',
+      'username',
+    ].some(key => properties[key] !== undefined)
     if (requireDisconnected && xapi !== undefined && xapi.status !== 'disconnected') {
       throw new Error('this entry require disconnecting the server to update it')
     }
@@ -215,6 +230,7 @@ export default class XenServers {
       'enabled',
       'error',
       'host',
+      'httpCompression',
       'httpProxy',
       'label',
       'password',
@@ -495,6 +511,7 @@ export default class XenServers {
       readOnly: server.readOnly,
 
       ...xapiOptions,
+      httpCompression: server.httpCompression,
       httpProxy: server.httpProxy,
       guessVhdSizeOnImport: config.get('guessVhdSizeOnImport'),
 

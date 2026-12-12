@@ -14,6 +14,7 @@
 - [Backup/Restore] Incremental restores and replications keep the VLANs a VIF is restricted to, and warn in the log when the target cannot (PR [#10742](https://github.com/vatesfr/xen-orchestra/pull/10742))
 - [XO6/VMs] Bulk power state actions show the skipped VMs and why, and no longer ask to type the number of VMs (PR [#11048](https://github.com/vatesfr/xen-orchestra/pull/11048))
 - [Stats] Refreshing stats only downloads the data added since the previous refresh, reducing the traffic between XO and the hosts (PR [#11060](https://github.com/vatesfr/xen-orchestra/pull/11060))
+- [Pool] New `httpCompression` option of a pool connection (`server.add` and `server.set` API, `POST /rest/v0/servers`), off by default: XO asks the pool for compressed API and stats responses, to save bandwidth on slow links. It needs a XAPI version that supports it, other hosts answer uncompressed as before (PR [#PRNUM](https://github.com/vatesfr/xen-orchestra/pull/PRNUM))
 
 ### Bug fixes
 
