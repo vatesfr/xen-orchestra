@@ -127,6 +127,7 @@ export default class Vifs {
       other_config: xapiVif.other_config,
       qos_algorithm_params: xapiVif.qos_algorithm_params,
       qos_algorithm_type: xapiVif.qos_algorithm_type,
+      trunks: xapiVif.trunks,
       VM: xapiVif.VM,
     }
 

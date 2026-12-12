@@ -10,11 +10,14 @@ import { createSchedule } from '@/test/create-schedule.ts'
 import { t } from '@/test/i18n.ts'
 import { itRunsJobFromButton } from '@/test/job-button.ts'
 import { mockXoScheduleCollection, scheduleCollectionMock } from '@/test/mock-xo-schedule-collection.ts'
+import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 
 const otherJobs = [
   createJobStub(useXoBackupJobRunJob),
   createJobStub(useXoBackupJobDuplicateJob),
-  createJobStub(useBackupJobDelete, result => toJobComposableResult(result, 'deleteBackupJobs', 'isDeletingBackupJobs')),
+  createJobStub(useBackupJobDelete, result =>
+    toJobComposableResult(result, 'deleteBackupJobs', 'isDeletingBackupJobs')
+  ),
   createJobStub(useEditBackupJob, result => toJobComposableResult(result, 'editBackupJob', 'isEditingBackupJob')),
 ]
 
@@ -38,4 +41,10 @@ it('offers to disable an enabled backup job', () => {
   scheduleCollectionMock.schedules.value = [createSchedule({ jobId: backupJob.id, enabled: true })]
 
   expect(mountButton(backupJob).text()).toBe(t('action:disable'))
+})
+
+it('reserves the room of both its labels, so that it keeps its width when the state changes', () => {
+  const button = mountButton().getComponent(VtsActionButton)
+
+  expect(button.props('reservedLabels')).toEqual([t('action:enable'), t('action:disable')])
 })

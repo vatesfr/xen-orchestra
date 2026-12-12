@@ -6,6 +6,7 @@
     :disabled="!connection.canToggle"
     :icon="connection.icon"
     :busy="connection.isToggling"
+    :reserved-labels="[t('action:connect'), t('action:disconnect')]"
     @click="connection.toggle()"
   >
     {{ connection.label }}
