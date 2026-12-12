@@ -5,6 +5,7 @@
         v-if="child.isGroup"
         :group="child.group"
         :prefix="child.prefix"
+        :overridden="overridden && index === 0"
         :class="{ nested: index > 0 }"
       />
       <div v-else class="line typo-body-regular">
@@ -15,12 +16,14 @@
           <UiTag v-if="child.value.isEnum" accent="neutral" variant="primary">{{ child.value.label }}</UiTag>
           <span v-else>{{ child.value.label }}</span>
         </template>
+        <UiOverridden v-if="overridden && index === 0" class="overridden">{{ t('overridden') }}</UiOverridden>
       </div>
     </template>
   </div>
 </template>
 
 <script lang="ts" setup>
+import UiOverridden from '@core/components/ui/overridden/UiOverridden.vue'
 import UiTag from '@core/components/ui/tag/UiTag.vue'
 import type { QueryBuilderFilter, QueryBuilderGroup } from '@core/packages/query-builder/types.ts'
 import { computed } from 'vue'
@@ -29,6 +32,7 @@ import { useI18n } from 'vue-i18n'
 const { group, prefix } = defineProps<{
   group: QueryBuilderGroup
   prefix: string
+  overridden?: boolean
 }>()
 
 const { t } = useI18n()
@@ -115,6 +119,10 @@ const children = computed(() =>
 
   .prefix {
     min-width: 4.8rem;
+  }
+
+  .overridden {
+    margin-inline-start: 0.8rem;
   }
 }
 </style>

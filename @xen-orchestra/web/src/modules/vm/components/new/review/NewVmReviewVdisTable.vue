@@ -18,8 +18,8 @@
 </template>
 
 <script lang="ts" setup>
-import NewVmReviewMarker from '@/modules/vm/components/new/review/NewVmReviewMarker.vue'
 import type { NewVmReviewVdi } from '@/modules/vm/composables/use-new-vm-review.composable.ts'
+import ReviewMarker from '@/shared/components/review/ReviewMarker.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
 import UiOverridden from '@core/components/ui/overridden/UiOverridden.vue'
@@ -42,7 +42,7 @@ const { HeadCells, BodyCells } = useNewVmReviewVdiColumns({
     size: r => r(t('n-gb', { n: vdi.size })),
     description: r => r(vdi.description),
     creation: r => r(vdi.isCopiedFromTemplate ? t('new-vm:copy-from-template-vdi') : t('new-vm:new-empty-vdi')),
-    marker: r => r(h(NewVmReviewMarker, { marker: vdi.marker })),
+    marker: r => r(h(ReviewMarker, { marker: vdi.marker })),
   }),
 })
 </script>

@@ -16,7 +16,11 @@
     :busy="busy && !isBusyHidden"
     @click="onClick?.()"
   >
-    <slot />
+    <span v-if="reservedLabels" class="labels">
+      <span v-for="label of reservedLabels" :key="label" :data-label="label" class="reserved-label" />
+      <span><slot /></span>
+    </span>
+    <slot v-else />
   </UiButton>
 </template>
 
@@ -37,6 +41,7 @@ const { accent, busy, onClick } = defineProps<{
   disabled?: boolean
   busy?: boolean
   hint?: string
+  reservedLabels?: string[]
   onClick?: () => unknown
 }>()
 
@@ -62,3 +67,21 @@ async function handleMenuItemClick() {
   collapsedMenu.value?.close()
 }
 </script>
+
+<style lang="postcss" scoped>
+.labels {
+  display: inline-grid;
+
+  > * {
+    grid-area: 1 / 1;
+  }
+}
+
+.reserved-label {
+  visibility: hidden;
+
+  &::before {
+    content: attr(data-label);
+  }
+}
+</style>

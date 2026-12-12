@@ -1,8 +1,8 @@
 <template>
   <SiteTreeItem v-if="node.discriminator === 'site'" :branch="node as SiteBranch" />
   <PoolTreeItem v-else-if="node.discriminator === 'pool'" :branch="node as PoolBranch" />
-  <HostTreeItem v-else-if="node.discriminator === 'host'" :branch="node as HostBranch" />
-  <VmTreeItem v-else :leaf="node as VmLeaf" />
+  <HostTreeItem v-else-if="node.discriminator === 'host'" :branch="node as HostBranch" :removed />
+  <VmTreeItem v-else :leaf="node as VmLeaf" :removed />
 </template>
 
 <script lang="ts" setup>
@@ -18,6 +18,7 @@ import { computed, provide } from 'vue'
 const { node, depth } = defineProps<{
   node: TreeNode
   depth: number
+  removed: boolean
 }>()
 
 provide(

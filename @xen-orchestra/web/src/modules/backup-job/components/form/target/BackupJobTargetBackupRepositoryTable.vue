@@ -1,8 +1,8 @@
 <template>
   <div class="backup-job-target-backup-repository-table">
-    <VtsQueryBuilder v-bind="searchBindings" :schema />
+    <VtsQueryBuilder :schema v-bind="searchBindings" />
 
-    <VtsTable :state :pagination-bindings :selection-bindings>
+    <VtsTable :pagination-bindings :selection-bindings :state>
       <thead>
         <tr>
           <HeadCells />
@@ -21,7 +21,6 @@
 
 <script lang="ts" setup>
 import { useBackupJobIdSelection } from '@/modules/backup-job/composables/use-backup-job-id-selection.composable.ts'
-import { formatErrorMessage } from '@/modules/backup-job/utils/backup-job-error-message.util.ts'
 import { useBackupRepositoryQueryBuilder } from '@/modules/backup-repository/composables/use-backup-repository-query-builder.composable.ts'
 import { useXoBackupRepositoryParsedUrl } from '@/modules/backup-repository/composables/use-xo-backup-repository-parsed-url.composable.ts'
 import { useXoBackupRepositoryTypeLabel } from '@/modules/backup-repository/composables/use-xo-backup-repository-type-label.composable.ts'
@@ -30,6 +29,7 @@ import {
   getBackupRepositoryIcon,
   getBackupRepositoryStatus,
 } from '@/modules/backup-repository/utils/xo-backup-repository.util.ts'
+import { formatErrorMessage } from '@/shared/utils/form-error-message.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
@@ -51,6 +51,8 @@ const { brs, compatibleBrs, busy, error } = defineProps<{
 const selectedIds = defineModel<FrontXoBackupRepository['id'][]>({ required: true })
 
 const { t } = useI18n()
+
+const { getBackupRepositoryTypeLabel } = useXoBackupRepositoryTypeLabel()
 
 const {
   items: displayedBrs,
@@ -94,7 +96,7 @@ const { HeadCells, BodyCells } = useBackupRepositoryColumns({
   }),
   body: (br: FrontXoBackupRepository) => {
     const parsedBrUrl = useXoBackupRepositoryParsedUrl(() => br)
-    const typeLabel = useXoBackupRepositoryTypeLabel(() => parsedBrUrl.value?.type)
+    const typeLabel = computed(() => getBackupRepositoryTypeLabel(parsedBrUrl.value?.type))
 
     return {
       checkbox: r =>

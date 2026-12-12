@@ -3,6 +3,7 @@ import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collecti
 import { objectIcon } from '@core/icons'
 import { COMMON_TAG, VM_OPERATIONS, VM_POWER_STATE } from '@vates/types'
 import { castArray, toLower } from 'lodash-es'
+import type { RouteLocationAsRelative } from 'vue-router'
 
 const CHANGING_POWER_STATE_OPERATIONS: Partial<VM_OPERATIONS>[] = [
   VM_OPERATIONS.START,
@@ -120,6 +121,28 @@ export function isVmMissingGuestToolsFor(vm: FrontXoVm, operation: VmPowerStateO
   return GUEST_TOOLS_OPERATIONS.includes(operation) && !hasVmGuestTools(vm)
 }
 
+export const VM_SKIP_REASONS = ['power-state', 'blocked', 'guest-tools'] as const
+
+export type VmSkipReason = (typeof VM_SKIP_REASONS)[number]
+
+export type SkippedVm = { vm: FrontXoVm; reason: VmSkipReason }
+
+export function getVmSkipReason(vm: FrontXoVm, operation: VmPowerStateOperation): VmSkipReason | undefined {
+  if (!isVmAllowingOperation(vm, operation)) {
+    return 'power-state'
+  }
+
+  if (vm.blockedOperations[operation] !== undefined) {
+    return 'blocked'
+  }
+
+  if (isVmMissingGuestToolsFor(vm, operation)) {
+    return 'guest-tools'
+  }
+
+  return undefined
+}
+
 export function getVmIpAddresses(vm: FrontXoVm) {
   const addresses = vm.addresses
 
@@ -128,6 +151,16 @@ export function getVmIpAddresses(vm: FrontXoVm) {
 
 export function extractVmHostId(vm: FrontXoVm) {
   return vm.$container === vm.$pool ? undefined : (vm.$container as FrontXoHost['id'])
+}
+
+export function getVmContainerVmsRoute(vm: FrontXoVm): RouteLocationAsRelative {
+  const hostId = extractVmHostId(vm)
+
+  if (hostId !== undefined) {
+    return { name: '/host/[id]/vms', params: { id: hostId } }
+  }
+
+  return { name: '/pool/[id]/vms', params: { id: vm.$pool } }
 }
 
 export function vmContainsNoBakTag(vm: FrontXoVm) {

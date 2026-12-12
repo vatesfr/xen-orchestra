@@ -221,8 +221,9 @@ export type XoVmBackupArchive = {
   tags: string[]
 }
 
+// no `id` here: each archive type brands its own, an intersection of two brands would be `never`
+// and assignable to every other id
 type XoMetadataBackupArchive = {
-  id: Branded<'metadata-backup-archive'>
   backupRepository: XoBackupRepository['id']
   jobId: XoVmBackupJob['id']
   jobName: XoVmBackupJob['name']
@@ -849,6 +850,7 @@ export type XoTask = {
       | 'server'
       | 'task'
       | 'user'
+      | 'xo-config-backup-archive'
       | 'acl-privilege'
       | 'acl-role'
     params?: Record<string, unknown>
@@ -878,7 +880,13 @@ export type XoUser = {
   name?: string
   permission: 'none' | 'admin'
   pw_hash?: string
-  preferences: Record<string, string>
+  preferences: {
+    defaultHomeFilters?: { [type: string]: string }
+    filters?: { [type: string]: { [name: string]: string } }
+    sshKeys?: { key: string; title: string }[]
+    xsCredentials?: { apikey: string; username: string }
+    otp?: string
+  }
   username?: string
 }
 
@@ -979,6 +987,12 @@ export type XoVif = BaseXapiXo & {
    * In kB/s
    */
   rateLimit?: number
+  /**
+   * VLANs this VIF is restricted to, every VLAN when empty
+   *
+   * Missing when the host has no VLAN filtering (xapi < 26.1.16)
+   */
+  trunks?: number[]
   txChecksumming: boolean
   type: 'VIF'
 }

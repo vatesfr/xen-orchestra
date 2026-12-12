@@ -6,6 +6,7 @@
     :disabled="!canChangeBackupRepositoriesState"
     :icon="br.enabled ? 'action:disable' : 'action:connect'"
     :busy="isChangingBackupRepositoriesState"
+    :reserved-labels="[t('action:connect'), t('action:disable')]"
     @click="changeBackupRepositoriesState()"
   >
     {{ br.enabled ? t('action:disable') : t('action:connect') }}

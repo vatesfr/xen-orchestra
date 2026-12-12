@@ -198,6 +198,7 @@ export class VmController extends XapiXoController<XoVm> {
    *    "notes": "Docker containers: nginx, app-1, app-2"
    * }
    */
+  @Extension('x-mcp-exposure', 'confirm')
   @Patch('{id}')
   @Middlewares([
     json(),

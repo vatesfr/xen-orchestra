@@ -4,6 +4,8 @@
     class="backup-job-form-radio"
     accent="brand"
     :vertical="vertical || uiStore.isSmall"
+    :disabled
+    :disabled-reason
   >
     <template #label>
       <UiLabel accent="neutral" required>{{ label }}</UiLabel>
@@ -15,7 +17,6 @@
       accent="brand"
       :value="option.value"
       :description="option.description"
-      :disabled
     >
       {{ option.label }}
     </UiRichRadioButton>
@@ -29,6 +30,8 @@
     accent="brand"
     :gap="vertical || uiStore.isSmall ? 'narrow' : 'wide'"
     :vertical
+    :disabled
+    :disabled-reason
   >
     <template #label>
       <UiLabel accent="neutral" required>{{ label }}</UiLabel>
@@ -40,7 +43,6 @@
       class="radio-button"
       accent="brand"
       :value="option.value"
-      :disabled
     >
       {{ option.label }}
     </UiRadioButton>
@@ -65,6 +67,7 @@ const { options } = defineProps<{
   options: BackupJobFormOption<TValue>[]
   vertical?: boolean
   disabled?: boolean
+  disabledReason?: string
 }>()
 
 const model = defineModel<TValue>({ required: true })

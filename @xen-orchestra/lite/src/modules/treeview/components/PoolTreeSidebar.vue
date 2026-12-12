@@ -26,6 +26,7 @@ import VtsTreeItemError from '@core/components/tree/VtsTreeItemError.vue'
 import VtsTreeList from '@core/components/tree/VtsTreeList.vue'
 import VtsTreeLoadingItem from '@core/components/tree/VtsTreeLoadingItem.vue'
 import VtsTreeSearch from '@core/components/tree/VtsTreeSearch.vue'
+import { useTreeFreeze } from '@core/composables/tree-freeze.composable.ts'
 import { useTreeSearchShortcut } from '@core/composables/tree-search-shortcut.composable.ts'
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -33,11 +34,15 @@ import { useRoute } from 'vue-router'
 
 const { t } = useI18n()
 
-const { treeItems, treeItemIndexById, isReady, hasError, filter, isSearching, expandToNode } = usePoolTree()
+const poolTreeList = useTemplateRef('poolTreeList')
+
+const isTreeFrozen = useTreeFreeze(poolTreeList)
+
+const { treeItems, treeItemIndexById, isReady, hasError, filter, isSearching, expandToNode } = usePoolTree({
+  frozen: isTreeFrozen,
+})
 
 const route = useRoute<'/pool/[uuid]' | '/host/[uuid]' | '/vm/[uuid]'>()
-
-const poolTreeList = useTemplateRef('poolTreeList')
 
 const treeSearch = useTemplateRef('treeSearch')
 
