@@ -267,6 +267,12 @@ export class Xapi extends EventEmitter {
 
       bodyTimeout: this._httpInactivityTimeout,
       headersTimeout: this._httpInactivityTimeout,
+
+      // XAPI keeps idle connections open (more than 5 minutes) but does not
+      // advertise it, so undici would close them after its 4 s default: every
+      // stats refresh (5 s) or dashboard refresh (30 s) would then pay a new
+      // TLS handshake (~4.4 KiB and 3 round trips, ~2 s on a satellite link)
+      keepAliveTimeout: opts.keepAliveTimeout ?? 30e3,
     }
     const tlsOpts = {
       minVersion: 'TLSv1',
