@@ -7,6 +7,7 @@ import { invalidParameters } from 'xo-common/api-errors.js'
 import { checkParams } from './api.mjs'
 import { compileXoJsonSchema } from './_xoJsonSchema.mjs'
 import { signIn } from '../api/session.mjs'
+import { createCloudInitConfigDrive } from '../api/vm.mjs'
 
 const isInvalidParameters = error => error.code === 10 && /forbidden key/.test(error.message)
 
@@ -63,4 +64,24 @@ describe('session.signIn params', () => {
       checkParams(method, params)
     })
   }
+})
+
+describe('vm.createCloudInitConfigDrive params', () => {
+  // Regression: `coreos` is read by the method but was not declared, so the
+  // API rejected it as an additional property
+  const method = buildMethod(createCloudInitConfigDrive.params)
+  const base = { vm: 'vm-id', sr: 'sr-id', config: '#cloud-config' }
+
+  it('accepts the boolean `coreos` param', () => {
+    checkParams(method, { ...base, coreos: true })
+    checkParams(method, { ...base, coreos: false })
+  })
+
+  it('does not require `coreos`', () => {
+    checkParams(method, { ...base, networkConfig: 'net' })
+  })
+
+  it('rejects a non-boolean `coreos`', () => {
+    assert.throws(() => checkParams(method, { ...base, coreos: 'yes' }))
+  })
 })
