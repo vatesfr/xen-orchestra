@@ -74,7 +74,8 @@
     "postpack": "toggle-scripts -postinstall -preuninstall",
     "prepack": "toggle-scripts +postinstall +preuninstall",
     "_preuninstall": "./scripts/systemd-service-installer",
-    "start": "./index.mjs"
+    "start": "./index.mjs",
+    "test": "node --test"
   },
   "author": {
     "name": "Vates SAS",

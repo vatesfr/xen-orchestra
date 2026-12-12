@@ -435,6 +435,7 @@ const createBackupNgWithRepository = repository => {
     },
     hooks: new EventEmitter(),
     registerJobExecutor() {},
+    registerJobRunResumer() {},
   }
   return new BackupNg(app)
 }
@@ -444,7 +445,12 @@ const PROXY_ID = 'a-proxy-id'
 // serves the same in-memory repository through the RPCs a proxy exposes
 //
 // `backupLogs` is what the proxy streams when it runs a backup job: an async iterable of task events
-const createBackupNgWithProxiedRepository = (repository, { journal = true, failsToList = false, backupLogs } = {}) => {
+//
+// `watchedLogs` is what the proxy streams when the run is followed again (`backup.watchRun`)
+const createBackupNgWithProxiedRepository = (
+  repository,
+  { journal = true, failsToList = false, backupLogs, watchedLogs } = {}
+) => {
   const adapter = repository.adapter
   const app = {
     config: { get: () => ({}), getDuration },
@@ -481,12 +487,20 @@ const createBackupNgWithProxiedRepository = (repository, { journal = true, fails
         return backupLogs()
       }
 
+      if (method === 'backup.watchRun' && watchedLogs !== undefined) {
+        return watchedLogs(params)
+      }
+
       throw new Error(`unexpected proxy method ${method}`)
     },
     hooks: new EventEmitter(),
     jobExecutors: {},
     registerJobExecutor(type, executor) {
       this.jobExecutors[type] = executor
+    },
+    jobRunResumers: {},
+    registerJobRunResumer(type, resumer) {
+      this.jobRunResumers[type] = resumer
     },
     tasks: { createExternalProgressHandler: makeOnProgress },
   }
@@ -791,6 +805,101 @@ describe('the backup-archive collection', () => {
     hooks.emit('stop')
   })
 
+  it('follows again a run whose events were lost, and announces the backups it made', async () => {
+    const repository = new Repository([metadataOf(VM, '20260811T090000')])
+    let watchedSince
+    const backupNg = createBackupNgWithProxiedRepository(repository, {
+      async *backupLogs() {
+        yield { type: 'start', id: 'run', timestamp: 0, properties: { name: 'backup run' } }
+        yield {
+          type: 'start',
+          id: 'export',
+          parentId: 'run',
+          timestamp: 0,
+          properties: { id: REMOTE_ID, name: 'export', type: 'remote' },
+        }
+        // the connection to the proxy is lost, the proxy goes on running the job
+        throw Object.assign(new Error('terminated'), { name: 'TypeError' })
+      },
+      async *watchedLogs({ since }) {
+        watchedSince = since
+        yield { type: 'watching', nEvents: 3 }
+        repository.add(metadataOf(VM, '20260811T100000'))
+        yield { type: 'end', id: 'export', timestamp: 0, status: 'success' }
+        yield { type: 'end', id: 'run', timestamp: 0, status: 'success' }
+      },
+    })
+    const { hooks, jobExecutors } = backupNg._app
+
+    await backupNg.listVmBackupsNg([REMOTE_ID])
+    const events = recordEvents(backupNg)
+    hooks.emit('start')
+
+    const run = jobExecutors.mirrorBackup({
+      job: { id: 'job', name: 'job', proxy: PROXY_ID, remotes: { id: REMOTE_ID }, settings: { schedule: {} } },
+      jobData: {},
+      jobUpdateFct: async () => {},
+      schedule: { id: 'schedule' },
+    })
+    // lets the loss of the stream be handled, then waits for the first attempt to follow the run again
+    await tick(0)
+    await tick(1e3)
+    await run
+
+    assert.equal(watchedSince, 2)
+    assert.deepEqual(events, [{ event: 'add', id: idOf('20260811T100000') }])
+
+    hooks.emit('stop')
+  })
+
+  it('follows again after a restart a run which went on on the proxy, and announces the backups it made', async () => {
+    const repository = new Repository([metadataOf(VM, '20260811T090000')])
+    const watched = []
+    const backupNg = createBackupNgWithProxiedRepository(repository, {
+      async *watchedLogs(params) {
+        watched.push(params)
+        yield { type: 'watching', nEvents: 2, runJobId: 'run-1' }
+        yield { type: 'start', id: 'run', timestamp: 0, properties: { name: 'backup run' } }
+        yield {
+          type: 'start',
+          id: 'export',
+          parentId: 'run',
+          timestamp: 0,
+          properties: { id: REMOTE_ID, name: 'export', type: 'remote' },
+        }
+        repository.add(metadataOf(VM, '20260811T100000'))
+        yield { type: 'end', id: 'export', timestamp: 0, status: 'success' }
+        yield { type: 'end', id: 'run', timestamp: 0, status: 'success' }
+      },
+    })
+    const { hooks, jobRunResumers } = backupNg._app
+
+    await backupNg.listVmBackupsNg([REMOTE_ID])
+    const events = recordEvents(backupNg)
+    hooks.emit('start')
+
+    const job = { id: 'job', name: 'job', proxy: PROXY_ID, remotes: { id: REMOTE_ID }, settings: {} }
+    // not run by a proxy
+    assert.equal(await jobRunResumers.mirrorBackup({ job: { ...job, proxy: undefined }, runJobId: 'run-1' }), undefined)
+    // the last run of the job on the proxy is not the one XO was following
+    assert.equal(await jobRunResumers.mirrorBackup({ job, runJobId: 'run-2' }), undefined)
+
+    const follow = await jobRunResumers.mirrorBackup({ job, runJobId: 'run-1' })
+    const backupTaskIds = []
+    await follow({ jobUpdateFct: async id => backupTaskIds.push(id) })
+    await tick(0)
+
+    assert.deepEqual(watched, [
+      { jobId: 'job', since: 0 },
+      { jobId: 'job', since: 0 },
+    ])
+    // the run is linked again to the log of the job run, with the same task
+    assert.deepEqual(backupTaskIds, ['run'])
+    assert.deepEqual(events, [{ event: 'add', id: idOf('20260811T100000') }])
+
+    hooks.emit('stop')
+  })
+
   it('reads the repositories of the collection on a timer, for the changes made by other processes', async () => {
     const repository = new Repository([metadataOf(VM, '20260811T090000')])
     const backupNg = createBackupNgWithRepository(repository)
@@ -1026,6 +1135,7 @@ describe('the backup executor in the main thread (backups.disableWorkers)', () =
       registerJobExecutor(type, executor) {
         this.jobExecutors[type] = executor
       },
+      registerJobRunResumer() {},
       tasks: {
         createExternalProgressHandler: ({ onRootTaskStart, onTaskUpdate }) =>
           makeOnProgress({
