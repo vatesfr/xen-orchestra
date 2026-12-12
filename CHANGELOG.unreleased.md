@@ -48,6 +48,6 @@
 - @xen-orchestra/web minor
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi minor
-- xen-api patch
+- xen-api minor
 - xo-server minor
 <!--packages-end-->

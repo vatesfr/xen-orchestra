@@ -4,6 +4,7 @@ import { request } from 'undici'
 import { xmlRpcFormatter } from '@vates/xml-rpc/formatter'
 import { xmlRpcParser } from '@vates/xml-rpc/parser'
 
+import { ACCEPT_GZIP, readText } from '../_contentEncoding.mjs'
 import prepareXmlRpcParams from './_prepareXmlRpcParams.mjs'
 import XapiError from '../_XapiError.mjs'
 import UnsupportedTransport from './_UnsupportedTransport.mjs'
@@ -24,7 +25,7 @@ const parseResult = result => {
   return result.Value
 }
 
-export default ({ dispatcher, url }) => {
+export default ({ dispatcher, httpCompression, url }) => {
   url = new URL('./xmlrpc', Object.assign(new URL('http://localhost'), url))
 
   // `requestOpts`: per-request undici options, e.g. `headersTimeout`
@@ -42,6 +43,7 @@ export default ({ dispatcher, url }) => {
       headers: {
         Accept: 'text/xml',
         'Content-Type': 'text/xml',
+        ...(httpCompression ? ACCEPT_GZIP : undefined),
       },
       method: 'POST',
     })
@@ -54,7 +56,7 @@ export default ({ dispatcher, url }) => {
       throw new UnsupportedTransport()
     }
 
-    const xml = await res.body.text()
+    const xml = httpCompression ? await readText(res) : await res.body.text()
     const response = xmlRpcParser.parse(parseXml(xml, { normalize: false, trim: false }))
 
     return parseResult(response.params[0])

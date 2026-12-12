@@ -27,6 +27,7 @@ import makeCallSetting from './_makeCallSetting.mjs'
 import parseUrl from './_parseUrl.mjs'
 import Ref from './_Ref.mjs'
 import transports from './transports/index.mjs'
+import { ACCEPT_GZIP, decodeBody } from './_contentEncoding.mjs'
 import XapiError from './_XapiError.mjs'
 import { noSuchObject } from 'xo-common/api-errors.js'
 
@@ -215,6 +216,7 @@ export class Xapi extends EventEmitter {
     this._addSyncStackTrace =
       (opts.syncStackTraces ?? process.env.NODE_ENV === 'development') ? addSyncStackTrace : identity
     this._callTimeout = makeCallSetting(opts.callTimeout, 60 * 60 * 1e3) // 1 hour but will be reduced in the future
+    this._httpCompression = Boolean(opts.httpCompression)
     this._httpInactivityTimeout = opts.httpInactivityTimeout ?? 5 * 60 * 1e3 // 5 mins
     this._eventPollDelay = opts.eventPollDelay ?? 60 * 1e3 // 1 min
     this._ignorePrematureClose = opts.ignorePrematureClose ?? true
@@ -355,6 +357,10 @@ export class Xapi extends EventEmitter {
 
   get allowUnauthorized() {
     return this._allowUnauthorized
+  }
+
+  get httpCompression() {
+    return this._httpCompression
   }
 
   get httpProxy() {
@@ -644,7 +650,9 @@ export class Xapi extends EventEmitter {
     signal.throwIfAborted()
   }
 
-  async getResource(signal, pathname, { host, query, task } = {}) {
+  // `allowCompression`: the caller reads a small text body and accepts it compressed if `httpCompression` is enabled,
+  // not the default because streams such as exports are forwarded with their headers
+  async getResource(signal, pathname, { allowCompression = false, host, query, task } = {}) {
     await this._throwIfAbortedBeforeTransfer(signal, task)
 
     const taskRef = await this._autoTask(task, `Xapi#getResource ${pathname}`)
@@ -669,6 +677,7 @@ export class Xapi extends EventEmitter {
     url.protocol = this._url.protocol
     await this._setHostAddressInUrl(url, host)
 
+    const compression = allowCompression && this._httpCompression
     const response = await this._addSyncStackTrace(
       pRetry(
         async () => {
@@ -679,6 +688,7 @@ export class Xapi extends EventEmitter {
 
           return request(url, {
             dispatcher: this._undiciDispatcher,
+            headers: compression ? ACCEPT_GZIP : undefined,
             maxRedirections: 0,
             method: 'GET',
             path: pathname,
@@ -714,6 +724,10 @@ export class Xapi extends EventEmitter {
         }
       )
     )
+
+    if (compression) {
+      decodeBody(response)
+    }
 
     if (pTaskResult !== undefined) {
       response.task = pTaskResult
@@ -1310,7 +1324,11 @@ export class Xapi extends EventEmitter {
     }
 
     const url = { ...this._url, hostname: formatHostname(hostname) }
-    const transport = this._createTransport({ dispatcher: this._undiciDispatcher, url })
+    const transport = this._createTransport({
+      dispatcher: this._undiciDispatcher,
+      httpCompression: this._httpCompression,
+      url,
+    })
     try {
       const login = transport('session.login_with_password', [user, password])
       // Always log out once the host answers, even if that happens after the
@@ -1452,6 +1470,7 @@ export class Xapi extends EventEmitter {
     this._humanId = `${this._auth.user ?? 'unknown'}@${url.hostname}`
     this._transport = this._createTransport({
       dispatcher: this._undiciDispatcher,
+      httpCompression: this._httpCompression,
       url,
     })
     this._url = url

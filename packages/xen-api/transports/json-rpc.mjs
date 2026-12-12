@@ -1,12 +1,13 @@
 import { format, parse } from 'json-rpc-protocol'
 import { request } from 'undici'
 
+import { ACCEPT_GZIP, readText } from '../_contentEncoding.mjs'
 import XapiError from '../_XapiError.mjs'
 
 import UnsupportedTransport from './_UnsupportedTransport.mjs'
 
 // https://github.com/xenserver/xenadmin/blob/0df39a9d83cd82713f32d24704852a0fd57b8a64/XenModel/XenAPI/Session.cs#L403-L433
-export default ({ dispatcher, url }) => {
+export default ({ dispatcher, httpCompression, url }) => {
   url = new URL('./jsonrpc', Object.assign(new URL('http://localhost'), url))
 
   // `requestOpts`: per-request undici options, e.g. `headersTimeout`
@@ -18,6 +19,7 @@ export default ({ dispatcher, url }) => {
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
+        ...(httpCompression ? ACCEPT_GZIP : undefined),
       },
       method: 'POST',
     })
@@ -31,7 +33,7 @@ export default ({ dispatcher, url }) => {
       throw new UnsupportedTransport()
     }
 
-    const response = parse(await res.body.text())
+    const response = parse(httpCompression ? await readText(res) : await res.body.text())
 
     if (response.type === 'response') {
       return response.result
