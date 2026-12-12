@@ -133,6 +133,9 @@ function nodeRequest(url, { body, headers, maxRedirects = 5, signal, timeout, ..
 // in seconds!
 const EVENT_TIMEOUT = 60
 
+// in milliseconds, a bit more than the long poll
+const EVENT_RESPONSE_TIMEOUT = EVENT_TIMEOUT * 1e3 * 1.1
+
 // ===================================================================
 
 const { defineProperties, defineProperty, freeze, keys: getKeys } = Object
@@ -1071,7 +1074,7 @@ export class Xapi extends EventEmitter {
   // Private
   // ===========================================================================
 
-  async _call(method, args = [], timeout = this._callTimeout(method, args)) {
+  async _call(method, args = [], timeout = this._callTimeout(method, args), requestOpts) {
     // it pass server's credentials as param
     const obfuscated =
       method === 'session.login_with_password' ? '* obfuscated *' : Obfuscate.replace(args, '* obfuscated *')
@@ -1092,7 +1095,7 @@ export class Xapi extends EventEmitter {
     const startTime = Date.now()
     debug(`${this._humanId}: ${method} started`, { callId, args: obfuscated })
     try {
-      const result = await pTimeout.call(this._addSyncStackTrace(this._transport(method, args)), timeout)
+      const result = await pTimeout.call(this._addSyncStackTrace(this._transport(method, args, requestOpts)), timeout)
 
       const duration = Date.now() - startTime
       debug(`${this._humanId}: ${method} succeeded after ${ms(duration)}`, { callId, result })
@@ -1669,7 +1672,16 @@ export class Xapi extends EventEmitter {
               fromToken,
               EVENT_TIMEOUT + 0.1, // must be float for XML-RPC transport
             ],
-            EVENT_TIMEOUT * 1e3 * 1.1
+            // the response can be large (all the messages of the pool after
+            // connecting, a burst of changes) and take minutes on a slow link:
+            // limiting its total duration to the long poll made XO resync
+            // forever, the total timeout is now only a safety net
+            //
+            // XAPI only sends the headers once the events are ready, so an
+            // unresponsive host is detected by `headersTimeout`, and a stalled
+            // transfer by `bodyTimeout` (inactivity)
+            60 * 60 * 1e3,
+            { headersTimeout: EVENT_RESPONSE_TIMEOUT, bodyTimeout: EVENT_RESPONSE_TIMEOUT }
           )
           this._lastEventFetchedTimestamp = Date.now()
           this._watchEventsError = undefined
