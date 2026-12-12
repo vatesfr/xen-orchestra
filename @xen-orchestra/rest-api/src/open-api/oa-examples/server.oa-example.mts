@@ -24,6 +24,7 @@ export const server = {
   username: 'root',
   allowUnauthorized: true,
   httpCompression: false,
+  lowBandwidth: false,
   poolNameLabel: 'MRA local',
   enabled: true,
   readOnly: false,

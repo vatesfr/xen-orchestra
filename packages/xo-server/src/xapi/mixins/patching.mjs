@@ -98,7 +98,16 @@ async function _listMissingPatches(hostId) {
         this._listInstallablePatches(host)
 }
 
-const listMissingPatches = debounceWithKey(_listMissingPatches, LISTING_DEBOUNCE_TIME_MS, hostId => hostId)
+// in low bandwidth mode, each check costs ~60 KiB per host: keep the result longer
+const LOW_BANDWIDTH_LISTING_DEBOUNCE_TIME_MS = 60 * 60e3
+
+const listMissingPatches = debounceWithKey(
+  _listMissingPatches,
+  function () {
+    return this.lowBandwidth ? LOW_BANDWIDTH_LISTING_DEBOUNCE_TIME_MS : LISTING_DEBOUNCE_TIME_MS
+  },
+  hostId => hostId
+)
 
 // the packages a rolling pool update updates on every host of a pool with
 // LINSTOR before the first reboot, in that order
@@ -647,7 +656,18 @@ const methods = {
   //
   // XS pool-wide optimization only works when no hosts are specified
   // it may install more patches that specified if some of them require other patches
-  async installPatches({ patches, hosts, xsCredentials, xsHash } = {}) {
+  async installPatches(opts) {
+    try {
+      return await this._installPatches(opts)
+    } finally {
+      // the cached lists are outdated
+      for (const host of Object.values(this.objects.indexes.type.host ?? {})) {
+        await this.listMissingPatches(REMOVE_CACHE_ENTRY, host.uuid)
+      }
+    }
+  },
+
+  async _installPatches({ patches, hosts, xsCredentials, xsHash } = {}) {
     const master = this.pool.$master
     // XCP
     if (_isXcp(master)) {

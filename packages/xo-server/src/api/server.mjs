@@ -44,6 +44,11 @@ add.params = {
     optional: true,
     type: 'string',
   },
+  lowBandwidth: {
+    description: 'reduce the traffic with the pool, for slow or metered links, at the cost of freshness',
+    optional: true,
+    type: 'boolean',
+  },
 }
 
 // -------------------------------------------------------------------
@@ -119,6 +124,11 @@ set.params = {
   httpProxy: {
     optional: true,
     type: ['string', 'null'],
+  },
+  lowBandwidth: {
+    description: 'reduce the traffic with the pool, for slow or metered links, at the cost of freshness',
+    optional: true,
+    type: 'boolean',
   },
 }
 

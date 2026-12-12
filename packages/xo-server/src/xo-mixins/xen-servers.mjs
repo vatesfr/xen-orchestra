@@ -168,6 +168,7 @@ export default class XenServers {
     host,
     httpCompression = false,
     label,
+    lowBandwidth = false,
     password,
     readOnly = false,
     username,
@@ -183,6 +184,7 @@ export default class XenServers {
       httpCompression,
       httpProxy,
       label,
+      lowBandwidth,
       password,
       readOnly,
       username,
@@ -210,6 +212,7 @@ export default class XenServers {
       'host',
       'httpCompression',
       'httpProxy',
+      'lowBandwidth', // changes the classes of objects synchronized with the pool
       'password',
       'username',
     ].some(key => properties[key] !== undefined)
@@ -233,6 +236,7 @@ export default class XenServers {
       'httpCompression',
       'httpProxy',
       'label',
+      'lowBandwidth',
       'password',
       'poolNameDescription',
       'poolNameLabel',
@@ -513,6 +517,7 @@ export default class XenServers {
       ...xapiOptions,
       httpCompression: server.httpCompression,
       httpProxy: server.httpProxy,
+      lowBandwidth: server.lowBandwidth,
       guessVhdSizeOnImport: config.get('guessVhdSizeOnImport'),
 
       auth: {

@@ -13,6 +13,7 @@ export class Servers extends Collection {
     const { error } = server
     server.error = error != null ? JSON.stringify(serializeError(error)) : undefined
     server.httpCompression = server.httpCompression ? 'true' : undefined
+    server.lowBandwidth = server.lowBandwidth ? 'true' : undefined
     server.readOnly = server.readOnly ? 'true' : undefined
     server.poolMembersAddresses =
       Array.isArray(server.poolMembersAddresses) && server.poolMembersAddresses.length > 0
@@ -29,6 +30,7 @@ export class Servers extends Collection {
       delete server.error
     }
     server.httpCompression = server.httpCompression === 'true'
+    server.lowBandwidth = server.lowBandwidth === 'true'
     server.readOnly = server.readOnly === 'true'
 
     if (server.poolMembersAddresses) {

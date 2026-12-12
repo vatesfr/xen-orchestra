@@ -57,4 +57,10 @@ describe('Servers', function () {
     assert.equal(throughDatabase({ ...makeServer(), httpCompression: false }).httpCompression, false)
     assert.equal(throughDatabase(makeServer()).httpCompression, false)
   })
+
+  it('lowBandwidth is a boolean, false for records that predate it', function () {
+    assert.equal(throughDatabase({ ...makeServer(), lowBandwidth: true }).lowBandwidth, true)
+    assert.equal(throughDatabase({ ...makeServer(), lowBandwidth: false }).lowBandwidth, false)
+    assert.equal(throughDatabase(makeServer()).lowBandwidth, false)
+  })
 })

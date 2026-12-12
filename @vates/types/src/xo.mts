@@ -751,6 +751,7 @@ export type XoServer = {
   httpProxy?: string
   id: Branded<'server'>
   label?: string
+  lowBandwidth: boolean
   master?: XoHost['id']
   poolId?: XoPool['id']
   poolMembersAddresses?: string[]

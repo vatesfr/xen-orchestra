@@ -137,6 +137,9 @@ const EVENT_TIMEOUT = 60
 // in milliseconds, a bit more than the long poll
 const EVENT_RESPONSE_TIMEOUT = EVENT_TIMEOUT * 1e3 * 1.1
 
+// classes not watched in low bandwidth mode (see `_lowBandwidth`)
+const LOW_BANDWIDTH_UNWATCHED_TYPES = new Set(['message', 'role'])
+
 // ===================================================================
 
 const { defineProperties, defineProperty, freeze, keys: getKeys } = Object
@@ -338,6 +341,23 @@ export class Xapi extends EventEmitter {
     this._objects = objects
 
     this._debounce = opts.debounce ?? 200
+
+    // Low bandwidth mode, for pools reached through slow or metered links (e.g.
+    // satellite): trade freshness for volume.
+    //
+    // - `message` and `role` are not watched: messages are polled with
+    //   `message.get_since` (only the last `lowBandwidthMessagesMaxAge`), roles
+    //   are static and unused
+    // - events are fetched every `lowBandwidthDebounce` ms, except shortly after
+    //   an action, when they are fetched as usual
+    this._lowBandwidth = Boolean(opts.lowBandwidth)
+    this._lowBandwidthDebounce = opts.lowBandwidthDebounce ?? 10e3
+    this._lowBandwidthActionWindow = opts.lowBandwidthActionWindow ?? 30e3
+    this._lowBandwidthMessagesInterval = opts.lowBandwidthMessagesInterval ?? 5 * 60e3
+    this._lowBandwidthMessagesMaxAge = opts.lowBandwidthMessagesMaxAge ?? 7 * 24 * 60 * 60e3
+    this._lastActionTimestamp = 0
+    this._messagesPollerSessionId = undefined
+    this._wakeEventLoop = undefined
     this._objectsByRef = { __proto__: null }
     this._objectsFetched = new Promise(resolve => {
       this._resolveObjectsFetched = resolve
@@ -361,6 +381,10 @@ export class Xapi extends EventEmitter {
 
   get httpCompression() {
     return this._httpCompression
+  }
+
+  get lowBandwidth() {
+    return this._lowBandwidth
   }
 
   get httpProxy() {
@@ -478,17 +502,30 @@ export class Xapi extends EventEmitter {
 
   // this should be used for instantaneous calls; otherwise, use `callAsync`
   call(method, ...args) {
-    return isReadOnlyCall(method, args)
-      ? this._roCall(method, args)
-      : this._readOnly
-        ? Promise.reject(new Error(`cannot call ${method}() in read only mode`))
-        : this._sessionCall(method, args)
+    if (isReadOnlyCall(method, args)) {
+      return this._roCall(method, args)
+    }
+    if (this._readOnly) {
+      return Promise.reject(new Error(`cannot call ${method}() in read only mode`))
+    }
+    this._onAction(method)
+    const promise = this._sessionCall(method, args)
+    if (this._lowBandwidth && (method === 'message.destroy' || method === 'message.destroy_many')) {
+      // messages are not watched in low bandwidth mode
+      promise.then(() => {
+        const refs = method === 'message.destroy' ? [args[0]] : args[0]
+        refs.forEach(ref => this._removeRecordFromCache('message', ref))
+      }, noop)
+    }
+    return promise
   }
 
   async callAsync(signal, method, ...args) {
     if (this._readOnly && !isReadOnlyCall(method, args)) {
       throw new Error(`cannot call ${method}() in read only mode`)
     }
+
+    this._onAction(method)
 
     signal?.throwIfAborted()
 
@@ -1624,6 +1661,79 @@ export class Xapi extends EventEmitter {
     }
   }
 
+  // in low bandwidth mode, an action makes the event loop fetch events as usual
+  // for a while, so that its effects are quickly visible
+  _onAction(method) {
+    if (!this._lowBandwidth || /^(?:event|session|task)\./.test(method)) {
+      return
+    }
+    this._lastActionTimestamp = Date.now()
+    const wake = this._wakeEventLoop
+    if (wake !== undefined) {
+      this._wakeEventLoop = undefined
+      wake()
+    }
+  }
+
+  _waitBeforeFetchingEvents() {
+    const debounce = this._debounce
+    if (!this._lowBandwidth || Date.now() - this._lastActionTimestamp < this._lowBandwidthActionWindow) {
+      return pDelay(debounce)
+    }
+    return new Promise(resolve => {
+      const timeout = setTimeout(resolve, this._lowBandwidthDebounce)
+      this._wakeEventLoop = () => {
+        clearTimeout(timeout)
+        // still wait the usual debounce to group the events of the action
+        setTimeout(resolve, debounce)
+      }
+    })
+  }
+
+  // low bandwidth mode: messages are not watched (the first `event.from` would
+  // bring up to 10,000 of them at each connection), only the recent ones are
+  // fetched, then the new ones periodically
+  async _pollMessagesLowBandwidth(sessionId) {
+    let since = new Date(Date.now() - this._lowBandwidthMessagesMaxAge)
+    let lastReconciliation = Date.now()
+    const formatDate = date =>
+      date
+        .toISOString()
+        .replace(/[-]/g, '')
+        .replace(/\.\d+Z$/, 'Z')
+    while (this._sessionId === sessionId) {
+      const startedAt = new Date(Date.now() - 60e3) // margin for clock skew
+      try {
+        const messages = await this._sessionCall('message.get_since', [formatDate(since)])
+        const flush = this._objects.bufferEvents()
+        try {
+          for (const ref of getKeys(messages)) {
+            this._addRecordToCache('message', ref, messages[ref])
+          }
+
+          // messages removed by other clients or by XAPI are not notified:
+          // reconcile with the list of refs (~50 bytes per message) once an hour
+          if (Date.now() - lastReconciliation > 60 * 60e3) {
+            lastReconciliation = Date.now()
+            const existing = new Set(await this._sessionCall('message.get_all', []))
+            const byRefs = this._objectsByRef
+            getKeys(byRefs).forEach(ref => {
+              if (byRefs[ref].$type === 'message' && !existing.has(ref)) {
+                this._removeRecordFromCache('message', ref)
+              }
+            })
+          }
+        } finally {
+          flush()
+        }
+        since = startedAt
+      } catch (error) {
+        console.warn('_pollMessagesLowBandwidth', error)
+      }
+      await pDelay(this._lowBandwidthMessagesInterval)
+    }
+  }
+
   // read-only call, automatically retry in case of connection issues
   _roCall(method, args) {
     return pRetry(() => this._sessionCall(method, args), this._roCallRetryOptions)
@@ -1665,7 +1775,17 @@ export class Xapi extends EventEmitter {
         continue
       }
 
-      const types = this._watchedTypes ?? this._types
+      let types = this._watchedTypes ?? this._types
+      if (this._lowBandwidth) {
+        if (types.includes('message')) {
+          const sessionId = this._sessionId
+          if (this._messagesPollerSessionId !== sessionId) {
+            this._messagesPollerSessionId = sessionId
+            this._pollMessagesLowBandwidth(sessionId).catch(error => console.warn('_pollMessagesLowBandwidth', error))
+          }
+        }
+        types = types.filter(type => !LOW_BANDWIDTH_UNWATCHED_TYPES.has(type))
+      }
 
       // initial fetch
       //
@@ -1675,12 +1795,12 @@ export class Xapi extends EventEmitter {
       await this._refreshCachedRecords(types.filter(type => type !== 'message'))
       this._resolveObjectsFetched()
       this._resolveObjectsFetched = undefined
-      let messagesFetched = false
+      // when messages are not watched, the first `event.from` does not bring them
+      let messagesFetched = !types.includes('message')
 
       // event loop
-      const debounce = this._debounce
       while (true) {
-        await pDelay(debounce)
+        await this._waitBeforeFetchingEvents()
 
         await this._connected
 

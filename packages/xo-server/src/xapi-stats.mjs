@@ -124,6 +124,14 @@ const CLOCK_OFFSET_TTL = 60e3
 // download the rows added since
 const RRD_RETENTION = 130
 
+// in low bandwidth mode, the stats of a host are refreshed at most once a
+// minute: even when only the new rows are fetched, the legend is always sent
+// (~80 bytes per metric, ~80 KiB for a host with 25 running VMs)
+const LOW_BANDWIDTH_MIN_REFRESH_INTERVAL = 60
+
+const getRefreshInterval = (xapi, step) =>
+  xapi.lowBandwidth ? Math.max(step, LOW_BANDWIDTH_MIN_REFRESH_INTERVAL) : step
+
 async function getServerTimestamp(xapi, hostRef) {
   return parseDateTime(await xapi.call('host.get_servertime', hostRef))
 }
@@ -550,22 +558,22 @@ export default class XapiStats {
     )
 
     // clear cache when too old
-    entry.timer = setTimeout(remove, (step + RRD_RETENTION) * 1000)
+    entry.timer = setTimeout(remove, (getRefreshInterval(xapi, step) + RRD_RETENTION) * 1000)
     entry.timer.unref?.()
 
     byHost[step] = entry
   }
 
-  _isCacheStale(hostUuid, step, timestamp) {
+  _isCacheStale(xapi, hostUuid, step, timestamp) {
     const entry = this.#hostCache[hostUuid]?.[step]
     // cache is empty, too old, or from before a clock change
-    return entry === undefined || Math.abs(timestamp - entry.timestamp) >= step
+    return entry === undefined || Math.abs(timestamp - entry.timestamp) >= getRefreshInterval(xapi, step)
   }
 
   // Execute one http request on a XenServer for get stats
   // Return stats (Json format) or throws got exception
   _getJson(xapi, host, timestamp, step) {
-    if (this._isCacheStale(host.uuid, step, timestamp)) {
+    if (this._isCacheStale(xapi, host.uuid, step, timestamp)) {
       this._updateJsonCache(xapi, host, step, timestamp)
     }
     return this.#hostCache[host.uuid][step].value

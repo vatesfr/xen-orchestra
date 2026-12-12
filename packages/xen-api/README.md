@@ -54,6 +54,7 @@ Options:
 - `callTimeout`: number of milliseconds after which a call is considered failed (can also be a map of timeouts by methods)
 - `httpProxy`: URL of the HTTP/HTTPS proxy used to reach the host, can include credentials
 - `httpCompression = false`: if true, ask the host for gzip-compressed RPC responses (and `getResource` responses for calls passing `allowCompression: true`), useful on slow links; hosts that do not support it answer uncompressed
+- `lowBandwidth = false`: if true, reduce the traffic with the pool at the cost of freshness, for slow or metered links: `message` and `role` are not watched (the messages of the last 7 days are polled every 5 minutes instead) and events are fetched every 10 seconds, except in the 30 seconds following an action
 - `candidateHostnames`: addresses of other pool members to fall back on when the configured target becomes unreachable (e.g. the master died and another host took over). Refreshed automatically from the pool on each connection and exposed back through the `candidateHostnames` getter, so a caller can persist them and feed them back across restarts
 - `probeTimeout = 20e3`: number of milliseconds after which an unreachable member is given up on while probing for a survivor
 
