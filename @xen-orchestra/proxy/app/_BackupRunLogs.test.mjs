@@ -172,6 +172,18 @@ describe('BackupRunLogs', () => {
     }
   })
 
+  it('identifies a run by the id given by its client', async () => {
+    const runLogs = new BackupRunLogs({ getRetention: () => 60e3 })
+    const { runner, emit } = createRunner()
+
+    runLogs.start('job', runner, {}, { runJobId: 'run-1' })
+    emit(start)
+
+    const watched = runLogs.watch('job')
+    assert.deepEqual((await watched.next()).value, { type: 'watching', nEvents: 1, runJobId: 'run-1' })
+    runLogs.clear()
+  })
+
   it('does not know a job which never ran', () => {
     const runLogs = new BackupRunLogs({ getRetention: () => 60e3 })
     assert.equal(runLogs.watch('job'), undefined)

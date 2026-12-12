@@ -2,6 +2,9 @@
 // (network failure, XO restarted…) can follow it again from where it was, instead of seeing it interrupted while the
 // proxy goes on running it.
 //
+// A run can be identified by the id given by the client which started it (`runJobId` for XO): after a restart, XO
+// follows again only the run it started, not a later one.
+//
 // The events are numbered from 0, in the order they are streamed: a client which received `n` events follows the run
 // again from the `n`-th one.
 //
@@ -12,6 +15,8 @@
 const isPrimitive = value => value === null || (typeof value !== 'object' && typeof value !== 'function')
 
 class Run {
+  // id given by the client which started the run, if any
+  runJobId
   #ended = false
   #error
   #events = []
@@ -106,9 +111,12 @@ export class BackupRunLogs {
    * @param {string|undefined} jobId
    * @param {(args: object, onLog: (event: object) => void) => Promise<unknown>} runner
    * @param {object} args
+   * @param {object} [opts]
+   * @param {string} [opts.runJobId] id of the run for the client which starts it, returned by `watch()`
    */
-  start(jobId, runner, args) {
+  start(jobId, runner, args, { runJobId } = {}) {
     const run = new Run()
+    run.runJobId = runJobId
 
     // a run which is still going on keeps its events: the runner refuses to run the same job twice, and this attempt
     // only streams its error
@@ -135,8 +143,9 @@ export class BackupRunLogs {
   /**
    * Returns the events of the current or last run of a job, from the `since`-th one, then the next ones until its end.
    *
-   * The first value is `{ type: 'watching', nEvents }`, sent at once even when there is no new event, `nEvents` being
-   * the number of events of the run so far. It is not an event of the run.
+   * The first value is `{ type: 'watching', nEvents, runJobId }`, sent at once even when there is no new event,
+   * `nEvents` being the number of events of the run so far, and `runJobId` the id given when it started, if any. It is
+   * not an event of the run.
    *
    * @param {string} jobId
    * @param {number} [since]
@@ -148,7 +157,11 @@ export class BackupRunLogs {
       return
     }
     return (async function* () {
-      yield { type: 'watching', nEvents: run.nEvents }
+      const header = { type: 'watching', nEvents: run.nEvents }
+      if (run.runJobId !== undefined) {
+        header.runJobId = run.runJobId
+      }
+      yield header
       yield* run.follow(since)
     })()
   }

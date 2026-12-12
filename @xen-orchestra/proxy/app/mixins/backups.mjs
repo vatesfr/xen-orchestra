@@ -480,7 +480,9 @@ export default class Backups {
           },
         ],
         run: [
-          ({ streamLogs = false, ...rest }) => (streamLogs ? runLogs.start(rest.job.id, run, rest) : run(rest)),
+          ({ streamLogs = false, ...rest }) =>
+            // the id of the run for XO identifies it when XO follows it again after a restart
+            streamLogs ? runLogs.start(rest.job.id, run, rest, { runJobId: rest.jobData?.runJobId }) : run(rest),
           {
             description: 'run a backup job',
             params: {

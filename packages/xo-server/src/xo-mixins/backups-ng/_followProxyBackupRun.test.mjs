@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { BackupRunLostError, FOLLOW_AGAIN_DELAYS, followProxyBackupRun } from './_followProxyBackupRun.mjs'
+import {
+  BackupRunLostError,
+  FOLLOW_AGAIN_DELAYS,
+  followProxyBackupRun,
+  watchProxyBackupRun,
+} from './_followProxyBackupRun.mjs'
 
 const { afterEach, beforeEach, describe, it, mock } = test
 
@@ -37,7 +42,7 @@ const tick = async ms => {
   await flush()
 }
 
-const follow = ({ answers, followAgainTimeout = 60 * 60e3, signal }) => {
+const follow = ({ answers, followAgainTimeout = 60 * 60e3, signal, stream }) => {
   const calls = []
   const events = []
   const promise = followProxyBackupRun({
@@ -52,6 +57,7 @@ const follow = ({ answers, followAgainTimeout = 60 * 60e3, signal }) => {
     jobId: 'job',
     onEvent: event => events.push(event),
     params: { job: { id: 'job' } },
+    stream,
     followAgainTimeout,
     signal,
   })
@@ -185,5 +191,86 @@ describe('followProxyBackupRun()', () => {
     const { promise } = follow({ answers: [() => Promise.reject(proxyError('job is already running'))] })
 
     await assert.rejects(promise, { message: 'job is already running' })
+  })
+})
+
+describe('watchProxyBackupRun()', () => {
+  const watch = answer => {
+    const calls = []
+    const promise = watchProxyBackupRun({
+      callProxyMethod: async (method, params) => {
+        calls.push({ method, params })
+        return answer()
+      },
+      jobId: 'job',
+      runJobId: 'run-1',
+    })
+    return { calls, promise }
+  }
+
+  it('returns the events of the run from the first one, when it is the expected run', async () => {
+    const { calls, promise } = watch(() => streamOf([{ type: 'watching', nEvents: 2, runJobId: 'run-1' }, start, end]))
+
+    const stream = await promise
+    assert.deepEqual(calls, [{ method: 'backup.watchRun', params: { jobId: 'job', since: 0 } }])
+    const events = []
+    for await (const event of stream) {
+      events.push(event)
+    }
+    assert.deepEqual(events, [start, end])
+  })
+
+  it('returns nothing when the last run of the job is another one', async () => {
+    const { promise } = watch(() => streamOf([{ type: 'watching', nEvents: 2, runJobId: 'run-2' }, start]))
+    assert.equal(await promise, undefined)
+  })
+
+  it('returns nothing when the proxy does not know the job, or does not implement backup.watchRun', async () => {
+    const { promise } = watch(async () => {
+      throw proxyError('no such backup run')
+    })
+    assert.equal(await promise, undefined)
+  })
+
+  it('rethrows a failure of the connection', async () => {
+    const { promise } = watch(async () => {
+      throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })
+    })
+    await assert.rejects(promise, { code: 'ECONNREFUSED' })
+  })
+})
+
+describe('followProxyBackupRun() with the stream of a running run', () => {
+  beforeEach(() => {
+    mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  })
+
+  afterEach(() => {
+    mock.timers.reset()
+  })
+
+  it('follows it without running the job', async () => {
+    const { calls, events, promise } = follow({ answers: [], stream: streamOf([start, subtaskStart, subtaskEnd, end]) })
+
+    await promise
+    assert.deepEqual(events, [start, subtaskStart, subtaskEnd, end])
+    assert.deepEqual(calls, [])
+  })
+
+  it('follows it again from the first event which has not been received', async () => {
+    const { calls, events, promise } = follow({
+      answers: [() => streamOf([{ type: 'watching', nEvents: 3 }, subtaskEnd, end])],
+      stream: failingAfter([start, subtaskStart]),
+    })
+
+    await tick(FOLLOW_AGAIN_DELAYS[0])
+    await promise
+    assert.deepEqual(events, [start, subtaskStart, subtaskEnd, end])
+    assert.deepEqual(calls, [{ method: 'backup.watchRun', params: { jobId: 'job', since: 2 } }])
+  })
+
+  it('gives up when it ended on the proxy without the end of its root task', async () => {
+    const { promise } = follow({ answers: [], stream: streamOf([start]) })
+    await assert.rejects(promise, BackupRunLostError)
   })
 })

@@ -92,3 +92,125 @@ describe('Jobs', () => {
     assert.equal(signal.aborted, false)
   })
 })
+
+const flush = async () => {
+  for (let i = 0; i < 20; ++i) {
+    await tick()
+  }
+}
+
+// a Jobs instance whose job `job` was running when XO stopped, with the resumer `resumer`
+function setupRestart(resumer) {
+  const app = new EventEmitter()
+  app.hooks = new EventEmitter()
+  app.createApiConnection = () => ({ close() {}, set() {} })
+
+  const jobs = new Jobs(app)
+  const logged = []
+  jobs._logger = {
+    notice: async (message, data) => {
+      logged.push(data)
+      return 'new-run'
+    },
+    error: async (message, data) => {
+      logged.push(data)
+    },
+  }
+  const updates = []
+  jobs.updateJob = async update => {
+    updates.push(update)
+  }
+  // `key` is set so that runJob() does not look for a backup log
+  jobs._jobs = { get: async () => [{ id: 'job', key: 'test', runId: 'run-1', type: 'test', userId: 'user' }] }
+  if (resumer !== undefined) {
+    jobs.registerJobRunResumer('test', resumer)
+  }
+  jobs.registerJobExecutor('test', async () => {
+    throw new Error('the job must not run again')
+  })
+
+  const terminated = []
+  app.on('job:terminated', runJobId => terminated.push(runJobId))
+
+  app.emit('plugins:registered')
+
+  return { jobs, logged, terminated, updates }
+}
+
+describe('Jobs after a restart', () => {
+  it('follows again a run which goes on, in the same log, and reports its end', async () => {
+    let release
+    const released = new Promise(resolve => (release = resolve))
+    let received
+    const { jobs, logged, terminated } = setupRestart(async ({ job, runJobId }) =>
+      job.id === 'job' && runJobId === 'run-1'
+        ? async params => {
+            received = params
+            await released
+          }
+        : undefined
+    )
+    await flush()
+
+    assert.equal(received.runJobId, 'run-1')
+    assert.equal(received.job.id, 'job')
+    assert.equal(jobs.runningJobs.job, 'run-1')
+    assert.deepEqual(terminated, [])
+    // the run keeps the log started before the restart
+    assert.deepEqual(
+      logged.filter(data => data.event === 'job.start'),
+      []
+    )
+
+    release()
+    await flush()
+
+    assert.deepEqual(terminated, ['run-1'])
+    assert.deepEqual(
+      logged.filter(data => data.event === 'job.end'),
+      [{ event: 'job.end', runJobId: 'run-1' }]
+    )
+    assert.equal(jobs.runningJobs.job, undefined)
+  })
+
+  it('cancelJobRun() aborts the signal of a run followed again', async () => {
+    let received
+    const { jobs } = setupRestart(async () => async params => {
+      received = params
+      await new Promise(resolve => params.signal.addEventListener('abort', resolve))
+    })
+    await flush()
+
+    jobs.cancelJobRun('run-1')
+    assert.equal(received.signal.aborted, true)
+    await flush()
+    assert.equal(jobs.runningJobs.job, undefined)
+  })
+
+  it('reports as interrupted a run which does not go on', async () => {
+    const { jobs, logged, terminated, updates } = setupRestart(async () => undefined)
+    await flush()
+
+    assert.deepEqual(terminated, ['run-1'])
+    assert.deepEqual(updates, [{ id: 'job', runId: null }])
+    assert.deepEqual(logged, [])
+    assert.equal(jobs.runningJobs.job, undefined)
+  })
+
+  it('reports as interrupted a run which cannot be checked', async () => {
+    const { terminated, updates } = setupRestart(async () => {
+      throw new Error('proxy unreachable')
+    })
+    await flush()
+
+    assert.deepEqual(terminated, ['run-1'])
+    assert.deepEqual(updates, [{ id: 'job', runId: null }])
+  })
+
+  it('reports as interrupted a run of a type of jobs which cannot be followed again', async () => {
+    const { terminated } = setupRestart()
+    await flush()
+
+    assert.deepEqual(terminated, ['run-1'])
+  })
+})

@@ -25,12 +25,53 @@ const sleep = (delay, signal) =>
     signal?.addEventListener('abort', onAbort, { once: true })
   })
 
+// stops receiving the events of a stream: a Node stream is destroyed, an async iterator is returned
+const close = (stream, iterator) => {
+  if (typeof stream.destroy === 'function') {
+    stream.destroy()
+  } else {
+    iterator.return?.().catch(error => warn('failure while closing the stream of a backup run', { error }))
+  }
+}
+
 // thrown when the events of a backup run cannot be received anymore while its root task has not ended
 export class BackupRunLostError extends Error {
   constructor(cause) {
     super('the events of the backup run on the proxy have been lost', { cause })
     this.name = 'BackupRunLostError'
   }
+}
+
+/**
+ * Returns the stream of the events of the run `runJobId` of a job on a proxy, from its first event, if the proxy still
+ * knows this run (running, or ended recently), e.g. to follow it again after a restart of XO.
+ *
+ * @param {object} opts
+ * @param {(method: string, params: object) => Promise<AsyncIterable<object>>} opts.callProxyMethod
+ * @param {string} opts.jobId
+ * @param {string} opts.runJobId
+ * @returns {Promise<AsyncIterable<object>|undefined>} `undefined` if the proxy does not know this run
+ */
+export async function watchProxyBackupRun({ callProxyMethod, jobId, runJobId }) {
+  let stream
+  try {
+    stream = await callProxyMethod('backup.watchRun', { jobId, since: 0 })
+  } catch (error) {
+    if (isProxyError(error)) {
+      // no known run for this job, or a proxy without `backup.watchRun`
+      return
+    }
+    throw error
+  }
+
+  const iterator = stream[Symbol.asyncIterator]()
+  const { done, value } = await iterator.next()
+  // the last run of the job on the proxy may be a later one, not started by this XO
+  if (done || value?.type !== 'watching' || value.runJobId !== runJobId) {
+    close(stream, iterator)
+    return
+  }
+  return iterator
 }
 
 /**
@@ -46,15 +87,25 @@ export class BackupRunLostError extends Error {
  * @param {(method: string, params: object) => Promise<AsyncIterable<object>>} opts.callProxyMethod
  * @param {string} opts.jobId
  * @param {(event: object) => void} opts.onEvent
- * @param {object} opts.params params of `backup.run`
+ * @param {object} [opts.params] params of `backup.run`
+ * @param {AsyncIterable<object>} [opts.stream] events of a run which is already running, returned by
+ *   `watchProxyBackupRun()`, followed instead of running the job
  * @param {number} opts.followAgainTimeout
  * @param {AbortSignal} [opts.signal] stops trying to follow the run again
  * @throws {BackupRunLostError} if the run has not ended and cannot be followed again
  */
-export async function followProxyBackupRun({ callProxyMethod, jobId, onEvent, params, followAgainTimeout, signal }) {
-  let stream = await callProxyMethod('backup.run', { ...params, streamLogs: true })
+export async function followProxyBackupRun({
+  callProxyMethod,
+  jobId,
+  onEvent,
+  params,
+  stream,
+  followAgainTimeout,
+  signal,
+}) {
   // whether `stream` is the one of `backup.watchRun`, which follows the run until its end
-  let watching = false
+  let watching = stream !== undefined
+  stream ??= await callProxyMethod('backup.run', { ...params, streamLogs: true })
 
   // number of events of the run which have been received, see `backup.watchRun`
   let nEvents = 0
@@ -89,7 +140,7 @@ export async function followProxyBackupRun({ callProxyMethod, jobId, onEvent, pa
       try {
         onEvent(event)
       } catch (error) {
-        stream.destroy?.()
+        close(stream, iterator)
         throw error
       }
 
