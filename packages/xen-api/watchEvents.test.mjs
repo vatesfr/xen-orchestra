@@ -190,3 +190,121 @@ test('low bandwidth mode waits longer between event fetches, except after an act
   xapi._onAction('VM.start') // let the test end
   await wait
 })
+
+test('hosts and VMs are emitted before the other classes, then again once their links can be resolved', async () => {
+  const xapi = new Xapi({ url: 'https://user:password@192.0.2.1', watchEvents: false, debounce: 1 })
+  xapi._sessionOpenWithFailover = async () => {}
+  await xapi.connect()
+  xapi._pool = { $ref: 'OpaqueRef:pool' }
+  xapi._lcToTypes = { __proto__: null }
+  xapi._sessionCall = async () => 'token' // event.inject
+
+  // the types are only listed after the first objects
+  const calls = []
+  xapi._call = async method => {
+    calls.push(method)
+    if (method === 'system.listMethods') {
+      return ['pool.get_all_records', 'host.get_all_records', 'VM.get_all_records', 'VBD.get_all_records']
+    }
+    return new Promise(() => {}) // event.from
+  }
+
+  let releaseRest
+  const restFetched = new Promise(resolve => {
+    releaseRest = resolve
+  })
+  xapi._roCall = async (method, args) => {
+    calls.push(args === undefined ? method : `${method} ${args[0]}`)
+    switch (method) {
+      case 'pool.get_all_records':
+        return { 'OpaqueRef:pool': { uuid: 'pool', other_config: {} } }
+      case 'host.get_all_records':
+        return { 'OpaqueRef:host': { uuid: 'host' } }
+      case 'VM.get_all_records_where':
+        return args[0].includes('"false"')
+          ? { 'OpaqueRef:vm': { uuid: 'vm', VBDs: ['OpaqueRef:vbd'] } }
+          : { 'OpaqueRef:template': { uuid: 'template', VBDs: [] } }
+      case 'VBD.get_all_records':
+        await restFetched
+        return { 'OpaqueRef:vbd': { uuid: 'vbd' } }
+    }
+    return {}
+  }
+
+  const emitted = []
+  xapi.objects.on('add', objects => emitted.push(['add', Object.keys(objects).sort()]))
+  xapi.objects.on('update', objects => emitted.push(['update', Object.keys(objects).sort()]))
+
+  xapi.watchEvents()
+  while (!calls.includes('VBD.get_all_records')) {
+    await new Promise(resolve => setTimeout(resolve, 5))
+  }
+
+  // shown first, while the rest is still being downloaded
+  assert.deepEqual(emitted, [['add', ['host', 'pool', 'vm']]])
+  assert.ok(
+    calls.indexOf('system.listMethods') > calls.indexOf('VM.get_all_records_where field "is_a_template" = "false"')
+  )
+
+  releaseRest()
+  await xapi.objectsFetched
+
+  assert.deepEqual(emitted.slice(1), [
+    ['add', ['template', 'vbd']],
+    ['update', ['host', 'pool', 'vm']],
+  ])
+  assert.ok(!calls.includes('VM.get_all_records'))
+})
+
+test('what is shown first is fetched once, when opening the session, after the event token', async () => {
+  const xapi = new Xapi({ url: 'https://user:password@192.0.2.1', watchEvents: false, debounce: 1 })
+  xapi._sessionOpenWithFailover = () => xapi._sessionOpen()
+
+  const calls = []
+  xapi._call = async (method, args) => {
+    calls.push(method === 'event.inject' ? `${method} ${args[1]}` : method)
+    switch (method) {
+      case 'session.login_with_password':
+        return 'OpaqueRef:session'
+      case 'event.inject':
+        assert.equal(args[2], 'OpaqueRef:session')
+        return 'token'
+      case 'pool.get_all_records':
+        return { 'OpaqueRef:pool': { uuid: 'pool', other_config: {} } }
+      case 'host.get_all_records':
+        return { 'OpaqueRef:host': { uuid: 'host', address: '192.0.2.1' } }
+      case 'VM.get_all_records_where':
+        assert.equal(args[1], 'field "is_a_template" = "false"')
+        return { 'OpaqueRef:vm': { uuid: 'vm' } }
+      case 'SR.get_all_records':
+        throw new Error('fetched again by the event loop')
+      case 'system.listMethods':
+        return ['pool.get_all_records', 'host.get_all_records', 'SR.get_all_records', 'VM.get_all_records']
+      case 'event.from':
+        return new Promise(() => {})
+    }
+    return {}
+  }
+  const fetchedByEventLoop = []
+  xapi._roCall = async (method, args) => {
+    fetchedByEventLoop.push(args === undefined ? method : `${method} ${args[0]}`)
+    return method === 'SR.get_all_records' ? { 'OpaqueRef:sr': { uuid: 'sr' } } : {}
+  }
+
+  // the event loop is waiting for the connection, as in xo-server
+  xapi.watchEvents()
+  await xapi.connect()
+  await xapi.objectsFetched
+
+  assert.deepEqual(Object.keys(xapi.objects.all).sort(), ['host', 'pool', 'sr', 'vm'])
+
+  // the token is computed first, on an object which does not generate an event
+  assert.deepEqual(calls.slice(0, 2), ['session.login_with_password', 'event.inject session'])
+  assert.equal(calls.filter(_ => _.startsWith('event.inject')).length, 1)
+
+  // only what failed, and the templates
+  assert.deepEqual(fetchedByEventLoop, [
+    'SR.get_all_records',
+    'VM.get_all_records_where field "is_a_template" = "true"',
+  ])
+})

@@ -137,6 +137,20 @@ const EVENT_TIMEOUT = 60
 // in milliseconds, a bit more than the long poll
 const EVENT_RESPONSE_TIMEOUT = EVENT_TIMEOUT * 1e3 * 1.1
 
+// classes fetched and shown first when synchronizing a pool, see `_fetchFirstRecords`
+//
+// with the small classes they refer to: Xen Orchestra cannot show a host
+// without its certificates, or tell where a storage is without its PBDs
+const FIRST_TYPES = ['pool', 'host', 'host_metrics', 'Certificate', 'SR', 'PBD', 'VM', 'VM_metrics', 'VM_guest_metrics']
+
+// XAPI query matching VMs which are neither templates nor snapshots
+const NOT_A_TEMPLATE = 'field "is_a_template" = "false"'
+const A_TEMPLATE = 'field "is_a_template" = "true"'
+
+// fetches the records of a class which are shown first
+const getFirstRecords = (type, call) =>
+  type === 'VM' ? call('VM.get_all_records_where', [NOT_A_TEMPLATE]) : call(`${type}.get_all_records`)
+
 // classes not watched in low bandwidth mode (see `_lowBandwidth`)
 const LOW_BANDWIDTH_UNWATCHED_TYPES = new Set(['message', 'role'])
 
@@ -339,6 +353,7 @@ export class Xapi extends EventEmitter {
     this._sessionId = undefined
     this._status = DISCONNECTED
 
+    this._lcToTypes = { __proto__: null } // set by _getTypes
     this._watchEventsError = undefined
     this._lastEventFetchedTimestamp = undefined
 
@@ -1140,8 +1155,13 @@ export class Xapi extends EventEmitter {
     //
     // TODO: should log at the session level to avoid logging sensitive
     // values?
-    if (obfuscated[0] === this._sessionId) {
-      obfuscated[0] = '* session id *'
+    if (Array.isArray(obfuscated)) {
+      const sessionId = this._sessionId
+      obfuscated.forEach((arg, i) => {
+        if (arg === sessionId) {
+          obfuscated[i] = '* session id *'
+        }
+      })
     }
 
     if (method === 'pool.join' || method === 'pool.join_force') {
@@ -1294,6 +1314,48 @@ export class Xapi extends EventEmitter {
 
     const oldPoolRef = this._pool?.$ref
 
+    // When the event loop is waiting for this session, compute its token
+    // before fetching any record: the records fetched below are then newer
+    // than the token and `_watchEvents` can use them instead of downloading
+    // them again.
+    //
+    // What is shown first is requested along with the pool and its hosts: one
+    // round trip, and one wave of connections, instead of two.
+    this._sessionRecords = undefined
+    let fromToken
+    const records = { __proto__: null }
+    if (this._watchEventsWaiting) {
+      try {
+        const sessionId = this._sessionId
+        fromToken = await this._call('event.inject', [sessionId, 'session', sessionId])
+
+        const watchedTypes = this._watchedTypes
+        FIRST_TYPES.forEach(type => {
+          if (type !== 'pool' && type !== 'host' && (watchedTypes === undefined || watchedTypes.includes(type))) {
+            // on error, `_watchEvents` will fetch it
+            records[type] = getFirstRecords(type, (method, args = []) =>
+              this._call(method, [sessionId, ...args])
+            ).catch(noop)
+          }
+        })
+      } catch (error) {
+        // `_watchEvents` will compute it and handle the error
+      }
+    }
+
+    // Refresh the set of pool-member addresses so a later master failure can
+    // fail over to a survivor. Best-effort: a failure here must not break the
+    // (otherwise successful) session open.
+    //
+    // Sent along with the pool request: one round trip instead of two.
+    let hosts
+    const hostsRefreshed = ignoreErrors.call(
+      this._call('host.get_all_records', [this._sessionId]).then(records => {
+        hosts = records
+        return this._refreshCandidateHostnames(map(records, host => host.address))
+      })
+    )
+
     // Similar to `(await this.getAllRecords('pool'))[0]` but prevents a
     // deadlock in case of error due to a pRetry calling _sessionOpen again
     const pools = await pRetry(
@@ -1303,14 +1365,13 @@ export class Xapi extends EventEmitter {
     const poolRef = Object.keys(pools)[0]
     this._pool = this._wrapRecord('pool', poolRef, pools[poolRef])
 
-    // Refresh the set of pool-member addresses so a later master failure can
-    // fail over to a survivor. Best-effort: a failure here must not break the
-    // (otherwise successful) session open.
-    await ignoreErrors.call(
-      this._call('host.get_all_records', [this._sessionId]).then(hosts =>
-        this._refreshCandidateHostnames(map(hosts, host => host.address))
-      )
-    )
+    await hostsRefreshed
+
+    if (fromToken !== undefined) {
+      records.host = hosts
+      records.pool = pools
+      this._sessionRecords = { fromToken, records }
+    }
 
     this.emit('sessionId', this._sessionId)
 
@@ -1318,18 +1379,35 @@ export class Xapi extends EventEmitter {
     // it's not the same XAPI, we need to refetch the available types and reset
     // the event loop in that case
     if (this._pool.$ref !== oldPoolRef) {
-      // Uses introspection to list available types.
-      const types = (this._types = (await this._interruptOnDisconnect(this._call('system.listMethods')))
-        .filter(isGetAllRecordsMethod)
-        .map(method => method.slice(0, method.indexOf('.'))))
-      this._lcToTypes = { __proto__: null }
-      types.forEach(type => {
-        const lcType = type.toLowerCase()
-        if (lcType !== type) {
-          this._lcToTypes[lcType] = type
-        }
-      })
+      this._types = undefined
     }
+  }
+
+  // Uses introspection to list available types.
+  //
+  // Only fetched when needed, i.e. after the objects shown first: the response
+  // is large (56 KiB) and nothing was displayed while it was downloaded.
+  async _getTypes() {
+    let types
+    while ((types = this._types) === undefined) {
+      const { $ref } = this._pool
+      const methods = await this._call('system.listMethods')
+
+      // unless the pool has changed meanwhile
+      if (this._pool.$ref === $ref) {
+        types = methods.filter(isGetAllRecordsMethod).map(method => method.slice(0, method.indexOf('.')))
+        const lcToTypes = { __proto__: null }
+        types.forEach(type => {
+          const lcType = type.toLowerCase()
+          if (lcType !== type) {
+            lcToTypes[lcType] = type
+          }
+        })
+        this._lcToTypes = lcToTypes
+        this._types = types
+      }
+    }
+    return types
   }
 
   _registerCandidateHostnames(hostnames) {
@@ -1597,7 +1675,60 @@ export class Xapi extends EventEmitter {
     flush()
   }
 
-  async _refreshCachedRecords(types) {
+  // Fetches and emits the objects shown first: the pool, its hosts, its
+  // storage and its VMs, without templates and snapshots.
+  //
+  // Nothing used to be emitted until every class was downloaded, which takes a
+  // long time on a slow link or a big pool.
+  //
+  // `fetched`: records by class which have already been fetched, or are being
+  // fetched
+  //
+  // Returns what `_refreshCachedRecords` needs to fetch the rest.
+  async _fetchFirstRecords(types, fetched) {
+    const first = { types: new Set(), vmRefs: undefined, ids: [] }
+    const flush = this._objects.bufferEvents()
+    await Promise.all(
+      types.map(async type => {
+        try {
+          const isVm = type === 'VM'
+          const records =
+            (await fetched?.[type]) ?? (await getFirstRecords(type, (method, args) => this._roCall(method, args)))
+          const refs = getKeys(records)
+          refs.forEach(ref => {
+            this._addRecordToCache(type, ref, records[ref])
+            first.ids.push(this._objectsByRef[ref].$id)
+          })
+          if (isVm) {
+            // templates and snapshots, and the VMs which no longer exist, are
+            // handled with the rest
+            first.vmRefs = refs
+          } else {
+            const existing = new Set(refs)
+            const byRefs = this._objectsByRef
+            getKeys(byRefs).forEach(ref => {
+              if (byRefs[ref].$type === type && !existing.has(ref)) {
+                this._removeRecordFromCache(type, ref)
+              }
+            })
+            first.types.add(type)
+          }
+        } catch (error) {
+          // fetched with the rest
+          console.warn('_fetchFirstRecords', type, error)
+        }
+      })
+    )
+    flush()
+    return first
+  }
+
+  // `first`: what `_fetchFirstRecords` already fetched
+  async _refreshCachedRecords(types, first) {
+    if (first !== undefined) {
+      types = types.filter(type => !first.types.has(type))
+    }
+
     const toRemoveByType = { __proto__: null }
     types.forEach(type => {
       toRemoveByType[type] = new Set()
@@ -1616,7 +1747,16 @@ export class Xapi extends EventEmitter {
       types.map(async type => {
         try {
           const toRemove = toRemoveByType[type]
-          const records = await this._roCall(`${type}.get_all_records`)
+          let records
+          if (type === 'VM' && first?.vmRefs !== undefined) {
+            // only what has not been fetched first
+            first.vmRefs.forEach(ref => {
+              toRemove.delete(ref)
+            })
+            records = await this._roCall('VM.get_all_records_where', [A_TEMPLATE])
+          } else {
+            records = await this._roCall(`${type}.get_all_records`)
+          }
           const refs = getKeys(records)
           refs.forEach(ref => {
             toRemove.delete(ref)
@@ -1641,6 +1781,18 @@ export class Xapi extends EventEmitter {
         }
       })
     )
+
+    // the objects emitted first refer to objects which were not there yet (a
+    // VM to its disks…): emit them again for those who resolved these links
+    if (first !== undefined) {
+      const objects = this._objects
+      first.ids.forEach(id => {
+        if (objects.has(id)) {
+          objects.touch(id)
+        }
+      })
+    }
+
     flush()
   }
 
@@ -1763,25 +1915,65 @@ export class Xapi extends EventEmitter {
         })
       }
 
+      this._watchEventsWaiting = true
       await this._connected
+      this._watchEventsWaiting = false
 
       // compute the initial token for the event loop
       //
       // we need to do this before the initial fetch to avoid losing events
-      let fromToken
-      try {
-        fromToken = await this._sessionCall('event.inject', ['pool', this._pool.$ref])
-      } catch (error) {
-        if (error?.code === 'MESSAGE_METHOD_UNKNOWN') {
-          return this._watchEventsLegacy()
-        }
+      //
+      // when the session has just been opened, it has already been done,
+      // along with fetching the pool and its hosts
+      //
+      // `event.inject` needs an object to touch: the session is used because,
+      // unlike the pool, it does not generate an event. With the pool, the
+      // first `event.from` returned its whole record, which had just been
+      // fetched.
+      let { fromToken, records } = this._sessionRecords ?? {}
+      this._sessionRecords = undefined
+      if (fromToken === undefined) {
+        const sessionId = this._sessionId
+        try {
+          fromToken = await this._sessionCall('event.inject', ['session', sessionId])
+        } catch (error) {
+          if (error?.code === 'MESSAGE_METHOD_UNKNOWN') {
+            return this._watchEventsLegacy()
+          }
 
+          // the session has been renewed by this call: use the new one
+          if (error?.code === 'HANDLE_INVALID' && this._sessionId !== sessionId) {
+            continue
+          }
+
+          console.warn('_watchEvents', error)
+          await pDelay(this._eventPollDelay)
+          continue
+        }
+      }
+
+      // initial fetch, what is shown first
+      const watchedTypes = this._watchedTypes
+      const knownTypes = watchedTypes ?? this._types
+      const first = await this._fetchFirstRecords(
+        knownTypes === undefined ? FIRST_TYPES : FIRST_TYPES.filter(type => knownTypes.includes(type)),
+        records
+      )
+
+      let types
+      try {
+        // also required to process the events
+        //
+        // retried in place: starting over would fetch the first objects again
+        types = await pRetry(() => this._getTypes(), { tries: 3 })
+        if (watchedTypes !== undefined) {
+          types = watchedTypes
+        }
+      } catch (error) {
         console.warn('_watchEvents', error)
         await pDelay(this._eventPollDelay)
         continue
       }
-
-      let types = this._watchedTypes ?? this._types
       if (this._lowBandwidth) {
         if (types.includes('message')) {
           const sessionId = this._sessionId
@@ -1793,12 +1985,15 @@ export class Xapi extends EventEmitter {
         types = types.filter(type => !LOW_BANDWIDTH_UNWATCHED_TYPES.has(type))
       }
 
-      // initial fetch
+      // initial fetch, the rest
       //
       // not the messages: the token returned by `event.inject` has a message
       // generation of 0, so the first `event.from` returns them all (up to
       // 10,000, a few MB) and fetching them here would download them twice
-      await this._refreshCachedRecords(types.filter(type => type !== 'message'))
+      await this._refreshCachedRecords(
+        types.filter(type => type !== 'message'),
+        first
+      )
       this._resolveObjectsFetched()
       this._resolveObjectsFetched = undefined
       // when messages are not watched, the first `event.from` does not bring them
@@ -1925,7 +2120,8 @@ export class Xapi extends EventEmitter {
 
     await this._connected
 
-    const types = this._watchedTypes ?? this._types
+    const allTypes = await this._getTypes()
+    const types = this._watchedTypes ?? allTypes
 
     // initial fetch
     await this._refreshCachedRecords(types)

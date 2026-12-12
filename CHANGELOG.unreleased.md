@@ -16,6 +16,7 @@
 - [Stats] Refreshing stats only downloads the data added since the previous refresh, reducing the traffic between XO and the hosts (PR [#11060](https://github.com/vatesfr/xen-orchestra/pull/11060))
 - [Pool] New `httpCompression` option of a pool connection (`server.add` and `server.set` API, `POST /rest/v0/servers`), off by default: XO asks the pool for compressed API and stats responses, to save bandwidth on slow links. It needs a XAPI version that supports it, other hosts answer uncompressed as before (PR [#PRNUM](https://github.com/vatesfr/xen-orchestra/pull/PRNUM))
 - [Pool] New `lowBandwidth` option of a pool connection (`server.add` and `server.set` API, `POST /rest/v0/servers`), off by default, for pools behind slow or metered links: XO downloads less at each connection and when idle, at the cost of freshness (changes made outside XO appear within 10 seconds, alarms and messages are limited to the last 7 days and refreshed every 5 minutes, stats once a minute, missing patches once an hour) (PR [#PRNUM](https://github.com/vatesfr/xen-orchestra/pull/PRNUM))
+- [Pool] When connecting to a pool, its hosts, storage and VMs are displayed before the rest is downloaded, and the pool and host records are no longer downloaded several times: hosts and VMs are displayed after 9 seconds instead of 20 on a 256 kbit/s link (PR [#PRNUM](https://github.com/vatesfr/xen-orchestra/pull/PRNUM))
 
 ### Bug fixes
 

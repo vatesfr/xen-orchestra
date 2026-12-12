@@ -537,6 +537,13 @@ export default class XenServers {
     const isCurrent = () => this._xapis[server.id] === xapi
 
     try {
+      // started before connecting: the pool and its hosts, fetched when the
+      // session is opened, are then used by the event loop instead of being
+      // downloaded again
+      //
+      // nothing is missed: `xapi.xo.install()` handles the objects already there
+      xapi.watchEvents()
+
       await xapi.connect()
 
       // requesting disconnection on the connecting server
@@ -684,7 +691,6 @@ export default class XenServers {
       })()
 
       xapi.xo.install()
-      xapi.watchEvents()
 
       const _updateXenServer = (id, props) => {
         this.updateXenServer(id, props)::ignoreErrors()
