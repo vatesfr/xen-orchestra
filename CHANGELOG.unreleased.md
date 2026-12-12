@@ -13,6 +13,7 @@
 - [VM/Network] Changing the MAC address of a VIF keeps the VLANs it is restricted to, and moving it to a network with a VLAN is refused until they are removed (PR [#10742](https://github.com/vatesfr/xen-orchestra/pull/10742))
 - [Backup/Restore] Incremental restores and replications keep the VLANs a VIF is restricted to, and warn in the log when the target cannot (PR [#10742](https://github.com/vatesfr/xen-orchestra/pull/10742))
 - [XO6/VMs] Bulk power state actions show the skipped VMs and why, and no longer ask to type the number of VMs (PR [#11048](https://github.com/vatesfr/xen-orchestra/pull/11048))
+- [Stats] Refreshing stats only downloads the data added since the previous refresh, reducing the traffic between XO and the hosts (PR [#11060](https://github.com/vatesfr/xen-orchestra/pull/11060))
 
 ### Bug fixes
 

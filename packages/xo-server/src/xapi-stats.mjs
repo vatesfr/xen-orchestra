@@ -1,6 +1,7 @@
 import findKey from 'lodash/findKey.js'
 import forEach from 'lodash/forEach.js'
 import identity from 'lodash/identity.js'
+import isEqual from 'lodash/isEqual.js'
 import JSON5 from 'json5'
 import map from 'lodash/map.js'
 import mapValues from 'lodash/mapValues.js'
@@ -75,7 +76,53 @@ function parseRrdValue(value) {
   return value
 }
 
+/**
+ * Merge an incremental `rrd_updates` response into the previous one.
+ *
+ * Rows are ordered from the newest to the oldest. The update overlaps the
+ * newest previous rows (`rrd_updates` includes the row at `start`): the update
+ * wins. Rows older than `windowStart` are dropped to keep the same window as a
+ * full fetch.
+ *
+ * @returns the merged response, or `undefined` if a full fetch is needed: the
+ * step or the columns differ, or the host clock went backwards (its newest row
+ * is older than the previous one)
+ */
+export function mergeRrdUpdates(previous, update, windowStart) {
+  if (
+    parseNumber(update.meta.step) !== parseNumber(previous.meta.step) ||
+    !isEqual(update.meta.legend, previous.meta.legend) ||
+    parseNumber(update.meta.end) < parseNumber(previous.data[0].t)
+  ) {
+    return
+  }
+
+  const data = update.data.slice()
+  const oldest = data.length === 0 ? Infinity : parseNumber(data[data.length - 1].t)
+  for (const row of previous.data) {
+    const t = parseNumber(row.t)
+    if (t < oldest && t >= windowStart) {
+      data.push(row)
+    }
+  }
+
+  return {
+    ...update,
+    meta: {
+      ...update.meta,
+      start: data.length === 0 ? update.meta.start : data[data.length - 1].t,
+      rows: String(data.length),
+    },
+    data,
+  }
+}
+
 const CLOCK_OFFSET_TTL = 60e3
+
+// seconds a fetched RRD is kept after its validity (its step), so that clients
+// refreshing up to every 2 minutes (e.g. the load balancer: every minute) only
+// download the rows added since
+const RRD_RETENTION = 130
 
 async function getServerTimestamp(xapi, hostRef) {
   return parseDateTime(await xapi.call('host.get_servertime', hostRef))
@@ -399,6 +446,8 @@ export default class XapiStats {
   // hostCache => host uid => granularity =>  {
   //  timestamp
   //  value : promise or value
+  //  json : last fetched RRD, to only download the rows added since
+  //  timer : removes the entry when too old
   // }
   #hostCache = {}
 
@@ -422,10 +471,8 @@ export default class XapiStats {
     return serverTimestamp
   }
 
-  _updateJsonCache(xapi, host, step, timestamp) {
-    const hostUuid = host.uuid
-    this.#hostCache[hostUuid] = this.#hostCache[hostUuid] ?? {}
-    const promise = xapi
+  _fetchRrdUpdates(xapi, host, step, start) {
+    return xapi
       .getResource('/rrd_updates', {
         host,
         query: {
@@ -433,7 +480,7 @@ export default class XapiStats {
           host: 'true',
           interval: step,
           json: 'true',
-          start: timestamp,
+          start,
         },
       })
       .then(response => response.body.text())
@@ -461,32 +508,57 @@ export default class XapiStats {
 
         return json
       })
-      .catch(err => {
-        delete this.#hostCache[hostUuid][step]
-        throw err
-      })
+  }
 
-    // clear cache when too old
-    setTimeout(
-      () => {
-        // only if it has not been updated
-        if (this.#hostCache[hostUuid]?.[step]?.timestamp === timestamp) {
-          delete this.#hostCache[hostUuid][step]
-        }
-      },
-      (step + 1) * 1000
+  // get the RRD window starting at `windowStart`, only downloading the rows
+  // added since `previous` (the last fetched RRD) when possible
+  async _refreshRrd(xapi, host, step, windowStart, previous) {
+    if (previous?.data?.length > 0) {
+      // the two newest previous rows are fetched again: each plugin of the host
+      // updates its own columns, a late one may have filled them since
+      const start = Math.max(parseNumber(previous.data[0].t) - step, windowStart)
+      const json = mergeRrdUpdates(previous, await this._fetchRrdUpdates(xapi, host, step, start), windowStart)
+      if (json !== undefined) {
+        return json
+      }
+    }
+    return this._fetchRrdUpdates(xapi, host, step, windowStart)
+  }
+
+  _updateJsonCache(xapi, host, step, timestamp) {
+    const byHost = (this.#hostCache[host.uuid] ??= {})
+    const previous = byHost[step]
+    clearTimeout(previous?.timer)
+
+    // the previous RRD is not reused if the window went backwards (clock
+    // change): it does not cover it
+    const entry = { timestamp, json: timestamp >= previous?.timestamp ? previous.json : undefined }
+    const remove = () => {
+      clearTimeout(entry.timer)
+      // only if it has not been updated
+      if (byHost[step] === entry) {
+        delete byHost[step]
+      }
+    }
+    entry.value = this._refreshRrd(xapi, host, step, timestamp, entry.json).then(
+      json => (entry.json = json),
+      err => {
+        remove()
+        throw err
+      }
     )
 
-    this.#hostCache[hostUuid][step] = {
-      timestamp,
-      value: promise,
-    }
+    // clear cache when too old
+    entry.timer = setTimeout(remove, (step + RRD_RETENTION) * 1000)
+    entry.timer.unref?.()
+
+    byHost[step] = entry
   }
 
   _isCacheStale(hostUuid, step, timestamp) {
-    const byHost = this.#hostCache[hostUuid]?.[step]
-    // cache is empty or too old
-    return byHost === undefined || byHost.timestamp + step <= timestamp
+    const entry = this.#hostCache[hostUuid]?.[step]
+    // cache is empty, too old, or from before a clock change
+    return entry === undefined || Math.abs(timestamp - entry.timestamp) >= step
   }
 
   // Execute one http request on a XenServer for get stats
