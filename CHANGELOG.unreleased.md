@@ -20,6 +20,7 @@
 
 - [REST API] `PATCH /rest/v0/acl-privileges/{id}` accepts `"selector": null` to remove the selector of a privilege, it used to be rejected as an invalid parameter (PR [#11042](https://github.com/vatesfr/xen-orchestra/pull/11042))
 - [Rolling Pool Update] Resuming an update while the VM migrations of the interrupted evacuation are still running no longer fails with `CANNOT_EVACUATE_HOST`: XO waits for them to finish before evacuating the host again (PR [#11030](https://github.com/vatesfr/xen-orchestra/pull/11030))
+- [Backup/Proxy] A backup job running on a proxy is no longer shown interrupted when the connection between XO and the proxy is lost (network failure, timeout…): the proxy goes on running it, and XO follows it again until its end, for up to `xo-proxy.backupRunFollowAgainTimeout` (1 hour by default) (PR [#PRNUM](https://github.com/vatesfr/xen-orchestra/pull/PRNUM))
 
 ### Packages to release
 
@@ -40,6 +41,7 @@
 - @vates/types minor
 - @xen-orchestra/acl minor
 - @xen-orchestra/backups minor
+- @xen-orchestra/proxy minor
 - @xen-orchestra/qa-test minor
 - @xen-orchestra/rest-api minor
 - @xen-orchestra/web minor

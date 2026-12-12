@@ -22,6 +22,9 @@ keepAliveInterval = 10e3
 dirMode = 0o700
 # Disables VHD merges running in background
 disableMergeWorker = false
+# How long the task events of an ended backup run are kept, so that an XO which lost the stream of the run can still
+# get its end with `backup.watchRun`
+#runLogsRetention = '1 hour'
 snapshotNameLabelTpl = '[XO Backup {job.name}] {vm.name_label}'
 
 

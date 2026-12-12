@@ -444,7 +444,12 @@ const PROXY_ID = 'a-proxy-id'
 // serves the same in-memory repository through the RPCs a proxy exposes
 //
 // `backupLogs` is what the proxy streams when it runs a backup job: an async iterable of task events
-const createBackupNgWithProxiedRepository = (repository, { journal = true, failsToList = false, backupLogs } = {}) => {
+//
+// `watchedLogs` is what the proxy streams when the run is followed again (`backup.watchRun`)
+const createBackupNgWithProxiedRepository = (
+  repository,
+  { journal = true, failsToList = false, backupLogs, watchedLogs } = {}
+) => {
   const adapter = repository.adapter
   const app = {
     config: { get: () => ({}), getDuration },
@@ -479,6 +484,10 @@ const createBackupNgWithProxiedRepository = (repository, { journal = true, fails
 
       if (method === 'backup.run') {
         return backupLogs()
+      }
+
+      if (method === 'backup.watchRun' && watchedLogs !== undefined) {
+        return watchedLogs(params)
       }
 
       throw new Error(`unexpected proxy method ${method}`)
@@ -787,6 +796,53 @@ describe('the backup-archive collection', () => {
 
     assert.deepEqual(eventsWhenExported, [{ event: 'add', id: idOf('20260811T100000') }])
     assert.equal(repository.nListings, 1)
+
+    hooks.emit('stop')
+  })
+
+  it('follows again a run whose events were lost, and announces the backups it made', async () => {
+    const repository = new Repository([metadataOf(VM, '20260811T090000')])
+    let watchedSince
+    const backupNg = createBackupNgWithProxiedRepository(repository, {
+      async *backupLogs() {
+        yield { type: 'start', id: 'run', timestamp: 0, properties: { name: 'backup run' } }
+        yield {
+          type: 'start',
+          id: 'export',
+          parentId: 'run',
+          timestamp: 0,
+          properties: { id: REMOTE_ID, name: 'export', type: 'remote' },
+        }
+        // the connection to the proxy is lost, the proxy goes on running the job
+        throw Object.assign(new Error('terminated'), { name: 'TypeError' })
+      },
+      async *watchedLogs({ since }) {
+        watchedSince = since
+        yield { type: 'watching', nEvents: 3 }
+        repository.add(metadataOf(VM, '20260811T100000'))
+        yield { type: 'end', id: 'export', timestamp: 0, status: 'success' }
+        yield { type: 'end', id: 'run', timestamp: 0, status: 'success' }
+      },
+    })
+    const { hooks, jobExecutors } = backupNg._app
+
+    await backupNg.listVmBackupsNg([REMOTE_ID])
+    const events = recordEvents(backupNg)
+    hooks.emit('start')
+
+    const run = jobExecutors.mirrorBackup({
+      job: { id: 'job', name: 'job', proxy: PROXY_ID, remotes: { id: REMOTE_ID }, settings: { schedule: {} } },
+      jobData: {},
+      jobUpdateFct: async () => {},
+      schedule: { id: 'schedule' },
+    })
+    // lets the loss of the stream be handled, then waits for the first attempt to follow the run again
+    await tick(0)
+    await tick(1e3)
+    await run
+
+    assert.equal(watchedSince, 2)
+    assert.deepEqual(events, [{ event: 'add', id: idOf('20260811T100000') }])
 
     hooks.emit('stop')
   })

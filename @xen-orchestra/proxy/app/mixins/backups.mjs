@@ -16,10 +16,16 @@ import { RestoreMetadataBackup } from '@xen-orchestra/backups/RestoreMetadataBac
 import { runBackupWorker } from '@xen-orchestra/backups/runBackupWorker.mjs'
 import { Xapi } from '@xen-orchestra/xapi'
 import { Task } from '@vates/task'
+import { noSuchObject } from 'xo-common/api-errors.js'
+
+import { BackupRunLogs } from '../_BackupRunLogs.mjs'
 
 const noop = Function.prototype
 
 const { warn } = createLogger('xo:proxy:backups')
+
+// default duration for which the events of an ended backup run are kept, see `backup.watchRun`
+const DEFAULT_RUN_LOGS_RETENTION = 60 * 60e3
 
 const runWithLogs = (runner, args, onEnd) =>
   new Readable({
@@ -39,6 +45,12 @@ const runWithLogs = (runner, args, onEnd) =>
 export default class Backups {
   constructor(app) {
     this._app = app
+
+    // events of the backup runs streamed to a client, which can follow a run again if it lost its stream
+    const runLogs = new BackupRunLogs({
+      getRetention: () => app.config.getOptionalDuration('backups.runLogsRetention') ?? DEFAULT_RUN_LOGS_RETENTION,
+    })
+    app.hooks.on('stop', () => runLogs.clear())
 
     // clean any LVM volumes that might have not been properly
     // unmounted
@@ -468,7 +480,7 @@ export default class Backups {
           },
         ],
         run: [
-          ({ streamLogs = false, ...rest }) => (streamLogs ? runWithLogs(run, rest) : run(rest)),
+          ({ streamLogs = false, ...rest }) => (streamLogs ? runLogs.start(rest.job.id, run, rest) : run(rest)),
           {
             description: 'run a backup job',
             params: {
@@ -479,6 +491,23 @@ export default class Backups {
               jobData: { type: 'object', optional: true },
               recordToXapi: { type: 'object', optional: true },
               streamLogs: { type: 'boolean', optional: true },
+            },
+          },
+        ],
+        watchRun: [
+          ({ jobId, since }) => {
+            const events = runLogs.watch(jobId, since)
+            if (events === undefined) {
+              throw noSuchObject(jobId, 'backup run')
+            }
+            return events
+          },
+          {
+            description:
+              'follow the events of the current or last run of a backup job started with `streamLogs`, from the `since`-th one, e.g. after the stream of `backup.run` was lost',
+            params: {
+              jobId: { type: 'string' },
+              since: { type: 'integer', minimum: 0, optional: true },
             },
           },
         ],
