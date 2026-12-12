@@ -4,6 +4,58 @@ import { strict as assert } from 'node:assert'
 
 import { Xapi } from './index.mjs'
 
+test('messages come from the first event.from, not from message.get_all_records', async () => {
+  const messageEvent = ref => ({ class: 'message', operation: 'add', ref, snapshot: { uuid: ref, name: 'ALARM' } })
+
+  const xapi = new Xapi({ url: 'https://user:password@192.0.2.1', watchEvents: false, debounce: 1 })
+  xapi._sessionOpenWithFailover = async () => {}
+  await xapi.connect()
+  xapi._pool = { $ref: 'OpaqueRef:pool' }
+  xapi._types = ['pool', 'message']
+  xapi._lcToTypes = { __proto__: null }
+  xapi._sessionCall = async () => 'token' // event.inject
+
+  const fetched = []
+  xapi._roCall = async method => {
+    fetched.push(method)
+    return { 'OpaqueRef:pool': { uuid: 'pool', other_config: {} } }
+  }
+
+  // event.from: a first sync with 2 messages, then a second one (after
+  // EVENTS_LOST) where m1 no longer exists, then a response without events
+  // which must not remove anything
+  const responses = [
+    { events: [messageEvent('m1'), messageEvent('m2')] },
+    Object.assign(new Error('EVENTS_LOST'), { code: 'EVENTS_LOST' }),
+    { events: [messageEvent('m2')] },
+    { events: [] },
+  ]
+  const messages = () => Object.keys(xapi.objects.indexes.type.message ?? {})
+  let afterFirstSync
+  const done = new Promise(resolve => {
+    xapi._call = async () => {
+      const response = responses.shift()
+      if (response === undefined) {
+        resolve()
+        return new Promise(() => {})
+      }
+      if (response instanceof Error) {
+        afterFirstSync = messages()
+        throw response
+      }
+      return { ...response, token: 'token', valid_ref_counts: {} }
+    }
+  })
+
+  xapi.watchEvents()
+  await done
+
+  assert.deepEqual(fetched, ['pool.get_all_records', 'pool.get_all_records'])
+  assert.deepEqual(afterFirstSync, ['m1', 'm2'])
+  assert.deepEqual(messages(), ['m2'])
+  assert.equal(xapi.objects.all.pool.$type, 'pool') // other objects are untouched
+})
+
 test('watchEvents() disconnects when an objects listener throws', async () => {
   const warn = mock.method(console, 'warn', () => {})
   const error = new Error('listener failure')
