@@ -298,6 +298,31 @@ class EfiFallbackTest(unittest.TestCase):
             ("EFI/debian/mmx64.efi", "mmx64.efi"), ("EFI/debian/shimx64.efi", "BOOTX64.EFI"),
         ])
 
+    def test_shim_fallback_creates_the_boot_entry(self):
+        make_tree(self.esp, {
+            "EFI/debian/shimx64.efi": "", "EFI/debian/grubx64.efi": "", "EFI/debian/fbx64.efi": "",
+            "EFI/debian/BOOTX64.CSV": "",
+        })
+        self.assertEqual(self.names(fallback_copies(self.esp / "EFI", "linux", ["debian"])), [
+            ("EFI/debian/fbx64.efi", "fbx64.efi"), ("EFI/debian/grubx64.efi", "grubx64.efi"),
+            ("EFI/debian/shimx64.efi", "BOOTX64.EFI"),
+        ])
+
+    def test_no_shim_fallback_without_csv(self):
+        # without BOOTX64.CSV, fbx64.efi has no entry to create
+        make_tree(self.esp, {"EFI/debian/shimx64.efi": "", "EFI/debian/fbx64.efi": ""})
+        self.assertEqual(self.names(fallback_copies(self.esp / "EFI", "linux", ["debian"])),
+                         [("EFI/debian/shimx64.efi", "BOOTX64.EFI")])
+
+    def test_no_shim_fallback_with_several_csv(self):
+        # fbx64.efi would create an entry for EFI/centos too and put it first in BootOrder
+        make_tree(self.esp, {
+            "EFI/rocky/shimx64.efi": "", "EFI/rocky/fbx64.efi": "", "EFI/rocky/BOOTX64.CSV": "",
+            "EFI/centos/BOOT.CSV": "",
+        })
+        self.assertEqual(self.names(fallback_copies(self.esp / "EFI", "linux", ["rocky"])),
+                         [("EFI/rocky/shimx64.efi", "BOOTX64.EFI")])
+
     def test_rhel_vendor_alias(self):
         make_tree(self.esp, {"EFI/centos/grubx64.efi": "", "EFI/redhat/shimx64.efi": ""})
         copies = fallback_copies(self.esp / "EFI", "linux", ["rhel", "fedora"])
