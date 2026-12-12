@@ -15,19 +15,19 @@ const collect = async iterable => {
 
 // a runner whose events and end are driven by the test
 const createRunner = () => {
-  let onLog, resolve, reject
+  let onLog, resolveRun, rejectRun
   const runner = (args, onLog_) => {
     onLog = onLog_
-    return new Promise((resolve_, reject_) => {
-      resolve = resolve_
-      reject = reject_
+    return new Promise((resolve, reject) => {
+      resolveRun = resolve
+      rejectRun = reject
     })
   }
   return {
     runner,
     emit: event => onLog(event),
-    end: () => resolve(),
-    fail: error => reject(error),
+    end: () => resolveRun(),
+    fail: error => rejectRun(error),
   }
 }
 
