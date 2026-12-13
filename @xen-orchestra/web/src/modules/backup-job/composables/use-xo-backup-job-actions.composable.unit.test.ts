@@ -131,9 +131,9 @@ for (const { action, job, clickCase, item, errorMessage } of JOB_ACTIONS) {
 }
 
 describe('moreActions', () => {
-  it('lists the change of state, the manual run and the duplication, without the deletion', () => {
-    const { moreActions, changeStateAction, manualRunAction, duplicateAction } = mountActions()
+  it('lists the manual run, the duplication and the deletion, without the change of state and the edition', () => {
+    const { moreActions, manualRunAction, duplicateAction, deleteAction } = mountActions()
 
-    expect(moreActions).toEqual([changeStateAction, manualRunAction, duplicateAction])
+    expect(moreActions).toEqual([manualRunAction, duplicateAction, deleteAction])
   })
 })

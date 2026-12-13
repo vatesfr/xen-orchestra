@@ -2,6 +2,25 @@
 
 ## **next**
 
+- [VMs] The VMs tables work like in XO 6: side panel, per-VM actions menu, query builder search and bulk actions (PR [#10936](https://github.com/vatesfr/xen-orchestra/pull/10936))
+- [VM] Creating a VM with a VTPM from a template that already has one no longer fails with `VTPM_MAX_AMOUNT_REACHED`: the VTPM copied from the template is replaced by a new one (PR [#10981](https://github.com/vatesfr/xen-orchestra/pull/10981))
+- [Pool/Dashboard] Fix the Patches card showing a scrollbar and hiding the "All good" message when all patches are installed (PR [#11013](https://github.com/vatesfr/xen-orchestra/pull/11013))
+- [Tables] Table columns can be sorted from their header; the sort is kept in the URL, so it survives a reload and can be shared by link (PR [#10793](https://github.com/vatesfr/xen-orchestra/pull/10793))
+- [Treeview] The actions menu of a VM, host or pool no longer shows the actions of another object, such as "Start" on a running VM (PR [#11028](https://github.com/vatesfr/xen-orchestra/pull/11028))
+- [Treeview] Objects no longer move under the pointer while the treeview is hovered or one of its menus is open (PR [#11045](https://github.com/vatesfr/xen-orchestra/pull/11045))
+- [VIF] The Connect / Disconnect button keeps the same width in both states (PR [#11047](https://github.com/vatesfr/xen-orchestra/pull/11047))
+
+## **0.28.1** (2026/12/04)
+
+- [VM/Network] Add possibility to delete a VIF (PR [#10726](https://github.com/vatesfr/xen-orchestra/pull/10726))
+- [Web-Core/VtsErrorModal] Add an optional details log viewer, unified icon (PR [#10536](https://github.com/vatesfr/xen-orchestra/pull/10536))
+- [VM/Network] Add a link to the pool network in the VIF side panel and table (PR [#10686](https://github.com/vatesfr/xen-orchestra/pull/10686))
+- [VIF] Add a VIF page with general and network information, linked from the VM network table and the VIF side panel (PR [#10686](https://github.com/vatesfr/xen-orchestra/pull/10686))
+- [Host] Add possibility to enable SSH on XCP-ng 9 hosts, and to disable it with auto-enable if XAPI goes down. The SSH status is shown in the host dashboard and System tab (PR [#10974](https://github.com/vatesfr/xen-orchestra/pull/10974))
+- [Forms] The VM creation and XOA deployment forms show why a field is disabled (PR [#10963](https://github.com/vatesfr/xen-orchestra/pull/10963))
+
+## **0.28.0** (2026/12/01)
+
 - [VDIs] The used space of a VDI now includes its whole snapshot chain instead of only its last layer, which showed almost 0% for disks with snapshots. It is shown as a size, without usage bar or free space (PR [#10116](https://github.com/vatesfr/xen-orchestra/pull/10116))
 - [Web-Core/UiCircleProgressBar] Add a brand accent and an option to hide the value (PR [#10849](https://github.com/vatesfr/xen-orchestra/pull/10849))
 - [Tables] Cells fit on one line: long names are cut in the middle, extra tags go under "+N" and long texts end with "…" (PR [#10850](https://github.com/vatesfr/xen-orchestra/pull/10850))

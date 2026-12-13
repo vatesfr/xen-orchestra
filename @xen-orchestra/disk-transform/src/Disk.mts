@@ -25,7 +25,14 @@ export abstract class Disk {
   getBlockIndexesCount(): number {
     return this.getBlockIndexes().length
   }
+  /**
+   * Make sure the implementations correctly handles being called multiple times, event concurrently.
+   */
   abstract init(): Promise<void>
+  /**
+   * Make sure the implementations correctly handles being called multiple times, event concurrently,
+   * and even if the disk hasn't been initialized.
+   */
   abstract close(): Promise<void>
 
   abstract isDifferencing(): boolean

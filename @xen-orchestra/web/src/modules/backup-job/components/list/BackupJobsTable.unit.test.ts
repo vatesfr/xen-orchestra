@@ -79,13 +79,13 @@ function findCell(wrapper: VueWrapper, headerLabel: string) {
 }
 
 describe('backup job', () => {
-  it('links the backup job to the XO 5 backup overview, with the backup job icon', () => {
+  it('links the backup job to its detail page, with the backup job icon', () => {
     const link = findCell(mountTable([createVmBackupJob({ name: 'Nightly backup' })]), t('backup-job')).getComponent(
       UiLink
     )
 
     expect(link.text()).toBe('Nightly backup')
-    expect(link.attributes('href')).toBe('https://xo5.example.com/#/backup/overview')
+    expect(link.attributes('href')).toBe('/admin/backup-job/backup-job-123/logs')
     expect(link.props('icon')).toBe('object:backup-job')
   })
 
@@ -306,7 +306,7 @@ describe('filters', () => {
     await pickFilterOption(wrapper, lastRunsLabel, t('backups:jobs:skipped-runs'))
     await pickSelectOption(wrapper, t('no-run'))
 
-    expect(findBackupJobNames(wrapper)).toEqual(['Skipped job', 'Job without run'])
+    expect(findBackupJobNames(wrapper)).toEqual(['Job without run', 'Skipped job'])
   })
 
   it('selects and deselects every option of a filter', async () => {
@@ -321,5 +321,18 @@ describe('filters', () => {
     await getButton(wrapper, t('action:deselect-all')).trigger('click')
 
     expect(wrapper.findAll('.ui-dropdown.selected')).toHaveLength(0)
+  })
+})
+
+describe('sort', () => {
+  it('lists the backup jobs by name, an untitled one being sorted as untitled', () => {
+    const untitledBackupJob = createVmBackupJob({
+      id: 'backup-job-untitled' as FrontAnyXoBackupJob['id'],
+      name: undefined,
+    })
+
+    const wrapper = mountTable([createNamedBackupJob('Weekly'), untitledBackupJob, createNamedBackupJob('Archive')])
+
+    expect(findBackupJobNames(wrapper)).toEqual(['Archive', t('untitled'), 'Weekly'])
   })
 })

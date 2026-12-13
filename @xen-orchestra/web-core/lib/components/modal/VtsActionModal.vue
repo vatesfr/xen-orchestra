@@ -163,6 +163,16 @@ const textMappingsByObject: TextMappingByObject = {
       message: t('modal:host-emergency-shutdown-message'),
       action: t('action:emergency-shutdown-host'),
     },
+    'enable-ssh': {
+      title: t('modal:confirm-host-enable-ssh', { host: hostName }),
+      message: t('modal:host-enable-ssh-message'),
+      action: t('action:enable-ssh'),
+    },
+    'disable-ssh': {
+      title: t('modal:confirm-host-disable-ssh', { host: hostName }),
+      message: t('modal:host-disable-ssh-message'),
+      action: t('action:disable-ssh'),
+    },
   },
 }
 

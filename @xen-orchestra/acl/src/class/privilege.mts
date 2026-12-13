@@ -8,9 +8,28 @@ export type SupportedResource = XoAclSupportedResource<SupportedActionsByResourc
 export type SupportedActions<T extends SupportedResource> = XoAclSupportedActions<SupportedActionsByResource, T>
 export type TPrivilege<T extends SupportedResource> = XoAclPrivilege<SupportedActionsByResource, T>
 
+export const UNKNOWN = Symbol('UNKNOWN')
+
+/**
+ * Lists the top-level fields read by a selector.
+ */
+function getSelectorFields(node: CM.Node): string[] {
+  if (node instanceof CM.Property || node instanceof CM.TruthyProperty) {
+    return [node.name]
+  }
+  if (node instanceof CM.Not) {
+    return getSelectorFields(node.child)
+  }
+  if (node instanceof CM.And || node instanceof CM.Or) {
+    return node.children.flatMap(getSelectorFields)
+  }
+  return node instanceof CM.Null ? [] : ['*']
+}
+
 export class Privilege<T extends SupportedResource> {
   #action: TPrivilege<T>['action']
   #selector?: (object: object) => boolean
+  #selectorFields: string[] = []
   #resource: TPrivilege<T>['resource']
   #effect: TPrivilege<T>['effect']
 
@@ -28,9 +47,14 @@ export class Privilege<T extends SupportedResource> {
     Privilege.checkActionIsValid(resource, action)
 
     this.#action = action
-    this.#selector = selector !== undefined ? CM.parse(selector).createPredicate() : undefined
     this.#resource = resource
     this.#effect = effect
+
+    if (selector !== undefined) {
+      const node = CM.parse(selector)
+      this.#selector = node.createPredicate()
+      this.#selectorFields = getSelectorFields(node)
+    }
   }
 
   get effect() {
@@ -44,9 +68,18 @@ export class Privilege<T extends SupportedResource> {
     return this.#action === '*' || this.#action === action || action.startsWith(`${this.#action}:`)
   }
 
-  #matchSelector(object: object) {
+  #matchSelector(object: object, knownFields?: string[]) {
     if (this.#selector === undefined) {
       return true
+    }
+
+    // `*` is a term not bound to a property (e.g. `foo`), it may match any field, including missing ones
+    // The `*` check is there to handle the case where a `*` field would exist
+    if (
+      knownFields !== undefined &&
+      this.#selectorFields.some(field => field === '*' || !(field in object || knownFields.includes(field)))
+    ) {
+      return UNKNOWN
     }
 
     return this.#selector(object)
@@ -60,11 +93,12 @@ export class Privilege<T extends SupportedResource> {
     action: SupportedActions<Resource>
     resource: Resource
     object: object
-  }): boolean {
+    knownFields?: string[]
+  }): boolean | typeof UNKNOWN {
     return (
       this.#matchResource(constraint.resource) &&
       this.#matchAction(constraint.action) &&
-      this.#matchSelector(constraint.object)
+      this.#matchSelector(constraint.object, constraint.knownFields)
     )
   }
 

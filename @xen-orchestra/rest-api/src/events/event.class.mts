@@ -6,7 +6,7 @@ import { noSuchObject } from 'xo-common/api-errors.js'
 import type { PassThrough } from 'node:stream'
 
 import { Listener } from '../abstract-classes/listener.mjs'
-import type { CollectionEventType, EventType, SubscriberId, XoListenerType } from './event.type.mjs'
+import type { CollectionEventType, EventType, SubscriberId, UserPrivileges, XoListenerType } from './event.type.mjs'
 import type { AnyXoJob, XoAlarm, XoAuthenticationToken, XoMessage, XoPlugin, XoRecord, XoUser } from '@vates/types'
 import type { AlarmService } from '../alarms/alarm.service.mjs'
 import type { BackupJobService } from '../backup-jobs/backup-job.service.mjs'
@@ -21,6 +21,7 @@ export class Subscriber {
   #isAlive: boolean
   #cleanupCallbacks: Set<() => void> = new Set()
   #userId: XoUser['id']
+  privileges: UserPrivileges
 
   get id() {
     return this.#id
@@ -38,7 +39,7 @@ export class Subscriber {
     return this.#userId
   }
 
-  constructor(connection: PassThrough, manager: SubscriberManager, userId: XoUser['id']) {
+  constructor(connection: PassThrough, manager: SubscriberManager, privileges: UserPrivileges) {
     this.#id = crypto.randomUUID() as SubscriberId
 
     connection.on('close', () => this.clear())
@@ -48,7 +49,8 @@ export class Subscriber {
     this.#connection = connection
     this.#manager = manager
     this.#isAlive = true
-    this.#userId = userId
+    this.#userId = privileges.user.id
+    this.privileges = privileges
   }
 
   #safeWrite(payload: string) {
@@ -240,5 +242,44 @@ export class SubscriberManager {
 
   clear() {
     this.#subscribers.forEach(subscriber => subscriber.clear())
+  }
+}
+
+export class ResyncScheduler {
+  #fn: () => Promise<void>
+  #isRunning = false
+  #promise = Promise.resolve()
+  #version = 0
+
+  get version() {
+    return this.#version
+  }
+
+  constructor(fn: () => Promise<void>) {
+    this.#fn = fn
+  }
+
+  /**
+   * runs `fn` one round at a time and one more if `schedule` is called during it
+   */
+  schedule(): Promise<void> {
+    this.#version++
+    if (!this.#isRunning) {
+      this.#isRunning = true
+      this.#promise = this.#run()
+    }
+    return this.#promise
+  }
+
+  async #run() {
+    try {
+      let version: number
+      do {
+        version = this.#version
+        await this.#fn()
+      } while (version !== this.#version)
+    } finally {
+      this.#isRunning = false
+    }
   }
 }

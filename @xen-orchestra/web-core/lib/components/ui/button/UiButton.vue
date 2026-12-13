@@ -1,10 +1,10 @@
 <!-- v7 -->
 <template>
   <button :class="classNames" :disabled="busy || isDisabled || lockIcon" class="ui-button" type="button">
-    <VtsIcon :name="leftIcon" class="icon" size="current" />
+    <VtsIcon :name="leftIcon" :busy="busy && leftIcon !== undefined" class="icon left-icon" size="current" />
     <slot />
     <VtsIcon :name="rightIcon" class="icon" size="current" />
-    <UiLoader v-if="busy" class="icon" />
+    <UiLoader v-if="busy && leftIcon === undefined" class="icon" />
     <VtsIcon v-if="lockIcon" name="fa:lock" size="medium" class="icon" />
   </button>
 </template>
@@ -91,6 +91,11 @@ const classNames = computed(() => [
 
   .icon {
     font-size: 0.8em;
+  }
+
+  .left-icon {
+    width: 1em;
+    height: 1em;
   }
 
   /* ACCENT + VARIANT */

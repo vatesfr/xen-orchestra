@@ -6,6 +6,7 @@
       :accent
       :active="isBusy"
       :busy="isBusy"
+      :checked
       :disabled="isDisabled"
       :icon
       class="typo-body-bold-small"
@@ -54,11 +55,17 @@ import { computed, inject, nextTick, ref, useId, useTemplateRef } from 'vue'
 
 export type MenuItemAccent = 'neutral' | 'brand' | 'danger' | 'warning'
 
-const { onClick, disabled, busy } = defineProps<{
+const {
+  onClick,
+  disabled,
+  busy,
+  checked = undefined,
+} = defineProps<{
   icon?: IconName
   onClick?: () => any
   disabled?: boolean
   busy?: boolean
+  checked?: boolean
   accent: MenuItemAccent
 }>()
 

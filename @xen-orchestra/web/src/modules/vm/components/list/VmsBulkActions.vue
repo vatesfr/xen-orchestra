@@ -7,8 +7,7 @@ import { useVmBulkPowerStateActions } from '@/modules/vm/composables/use-vm-bulk
 import { useVmDelete } from '@/modules/vm/composables/use-vm-delete.composable.ts'
 import { useXoVmSnapshotJob } from '@/modules/vm/jobs/xo-vm-snapshot.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import type { ActionItem } from '@core/components/menu/VtsActionsMenu.vue'
-import VtsTableBulkActions from '@core/components/table/VtsTableBulkActions.vue'
+import VtsTableBulkActions, { type TableBulkAction } from '@core/components/table/VtsTableBulkActions.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -33,13 +32,14 @@ const isSelectionEmpty = computed(() => vms.length === 0)
 
 const getHint = (errorMessage?: string) => (isSelectionEmpty.value ? t('no-vm-selected') : errorMessage)
 
-const bulkActions = computed<ActionItem[]>(() => [
+const bulkActions = computed<TableBulkAction[]>(() => [
   {
     label: t('action:change-state'),
     icon: 'action:change-state',
     disabled: isSelectionEmpty.value,
     hint: getHint(),
     children: powerStateActions.value,
+    pinned: true,
   },
   {
     label: t('snapshot'),
@@ -57,6 +57,7 @@ const bulkActions = computed<ActionItem[]>(() => [
     busy: isDeletingVms.value,
     hint: getHint(deleteVmsErrorMessage.value),
     accent: 'danger',
+    pinned: true,
   },
 ])
 </script>

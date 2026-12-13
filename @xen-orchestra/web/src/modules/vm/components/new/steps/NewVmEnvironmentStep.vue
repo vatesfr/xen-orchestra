@@ -3,7 +3,12 @@
     <VtsInputWrapper :id="fieldIds.pool" :label="t('pool')" :message="errorMessages.pool">
       <VtsSelect :id="poolSelectId" :accent="errors.pool === undefined ? 'neutral' : 'danger'" />
     </VtsInputWrapper>
-    <VtsInputWrapper :id="fieldIds.template" :label="t('template')" :message="errorMessages.template">
+    <VtsInputWrapper
+      :id="fieldIds.template"
+      :label="t('template')"
+      :message="errorMessages.template"
+      :disabled-reason="vmState.pool === undefined ? t('select-pool-first') : undefined"
+    >
       <VtsSelect :id="templateSelectId" :accent="errors.template === undefined ? 'neutral' : 'danger'" />
     </VtsInputWrapper>
   </div>

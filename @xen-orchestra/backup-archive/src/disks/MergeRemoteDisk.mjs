@@ -11,6 +11,7 @@ import { createLogger } from '@xen-orchestra/log'
 import { basename, dirname } from 'path'
 import { asyncEach } from '@vates/async-each'
 import { relativeFromFile, normalize, resolveFromFile } from '@xen-orchestra/fs/path'
+import { isVhdAlias } from 'vhd-lib/aliases.js'
 
 // @ts-ignore
 const { warn } = createLogger('remote-disk:merge')
@@ -23,7 +24,9 @@ const { warn } = createLogger('remote-disk:merge')
  * @property {number} currentBlock
  * @property {number} mergedDataSize
  * @property {'mergeBlocks' | 'cleanup'} step
- * @property {number} diskSize
+ * @property {number} [sizeOnDisk]
+ * @property {number} [streamSize]
+ * @property {boolean} [isDifferencing]
  * @typedef {(message: string, data?: Record<string, unknown>) => void} Logger
  */
 
@@ -38,7 +41,6 @@ export class MergeRemoteDisk {
     currentBlock: 0,
     mergedDataSize: 0,
     step: 'mergeBlocks',
-    diskSize: 0,
   }
 
   /**
@@ -77,6 +79,11 @@ export class MergeRemoteDisk {
   #writeStateDelay
 
   /**
+   * @type {AbortSignal | undefined}
+   */
+  #signal
+
+  /**
    * @type {number}
    */
   #lastStateWrittenAt
@@ -94,6 +101,9 @@ export class MergeRemoteDisk {
    * @param {boolean} [params.removeUnused]
    * @param {number} [params.mergeBlockConcurrency]
    * @param {number} [params.writeStateDelay]
+   * @param {AbortSignal} [params.signal] stops the merge before it starts, or between two blocks when they are copied:
+   *   its state is kept to be resumed. A merge that moves the blocks of the child (two VHD directories) is not stopped
+   *   once started, since the child, which is the disk of a listed backup, cannot be read until the merge completes.
    */
   constructor(
     handler,
@@ -103,6 +113,7 @@ export class MergeRemoteDisk {
       removeUnused = false,
       mergeBlockConcurrency = 2,
       writeStateDelay = 10e3,
+      signal,
     }
   ) {
     this.#handler = handler
@@ -111,6 +122,7 @@ export class MergeRemoteDisk {
     this.#removeUnused = removeUnused
     this.#mergeBlockConcurrency = mergeBlockConcurrency
     this.#writeStateDelay = writeStateDelay
+    this.#signal = signal
 
     this.#isResuming = false
     this.#lastStateWrittenAt = 0
@@ -159,8 +171,15 @@ export class MergeRemoteDisk {
       /* eslint-disable no-fallthrough */
       switch (this.#state?.step ?? 'mergeBlocks') {
         case 'mergeBlocks':
+          // nothing has changed yet. A merge of VHD directories resumed here has already moved blocks out of the child
+          // (a crash): stopping it leaves the child as it was
+          this.#signal?.throwIfAborted()
           await this.#step_mergeBlocks(parentDisk, childDisk)
         case 'cleanup':
+          // never stopped here. Coming from `mergeBlocks`, the parent already carries the metadata, and the uuid, of
+          // the child while the state still says `mergeBlocks`: the next clean would not resume such a merge but
+          // remove the parent. Then this step removes the merged disks and renames the result, and stopping in
+          // between would lose the chain.
           await this.#step_cleanup(parentDisk, childDisk)
           return this.#cleanup(parentDisk, childDisk, true)
         default:
@@ -220,17 +239,45 @@ export class MergeRemoteDisk {
       await this.#writeState()
     }
 
-    await this.#mergeBlocks(parentDisk, childDisk)
+    // Loads the stored size before the blocks are modified
+    if (!this.#isResuming) {
+      try {
+        await parentDisk.readSizeOnDisk()
+      } catch (err) {
+        warn(`Unable to read sizeOnDisk on ${parentDisk.getPath()}`, { error: err })
+      }
+    }
+
+    // once a block has been moved out of the child, the child cannot be read until the merge has completed: such a
+    // merge is not stopped
+    const isStoppable = !(await parentDisk.mergeMovesBlocks(childDisk))
+
+    await this.#mergeBlocks(parentDisk, childDisk, isStoppable)
+    // last point where the merge stops, before the metadata of the parent is written: the state, written by
+    // #mergeBlocks(), holds the progress and the next merge resumes from it
+    if (isStoppable) {
+      this.#signal?.throwIfAborted()
+    }
     await parentDisk.flushMetadata(childDisk)
     await parentDisk.mergeMetadata(childDisk)
-    this.#state.diskSize = parentDisk.getSizeOnDisk()
+
+    // A resumed merge has lost the size changes of the blocks moved before the interruption,
+    // its size is unknown.
+    if (!this.#isResuming) {
+      try {
+        await parentDisk.saveSizeOnDisk()
+      } catch (err) {
+        warn(`Unable to save sizeOnDisk on ${parentDisk.getPath()}`, { error: err })
+      }
+    }
   }
 
   /**
    * @param {RemoteDisk} parentDisk
    * @param {RemoteDisk} childDisk
+   * @param {boolean} isStoppable whether the signal stops the merge between two blocks
    */
-  async #mergeBlocks(parentDisk, childDisk) {
+  async #mergeBlocks(parentDisk, childDisk, isStoppable) {
     this.#mergeBlockConcurrency =
       (await parentDisk.canMergeConcurently()) && (await childDisk.canMergeConcurently())
         ? this.#mergeBlockConcurrency
@@ -251,6 +298,11 @@ export class MergeRemoteDisk {
     await asyncEach(
       toMerge,
       async blockId => {
+        // `asyncEach`'s own `signal` would reject before the blocks in flight have settled, and the state must be
+        // written after them
+        if (isStoppable && this.#signal?.aborted) {
+          return
+        }
         merging.add(blockId)
 
         const blockSize = await parentDisk.mergeBlock(childDisk, blockId, this.#isResuming)
@@ -268,7 +320,8 @@ export class MergeRemoteDisk {
 
     await this.#writeState()
 
-    this.#onProgress({ total: nBlocks, done: nBlocks })
+    // less than `nBlocks` when the merge has been stopped
+    this.#onProgress({ total: nBlocks, done: counter })
   }
 
   /**
@@ -301,6 +354,36 @@ export class MergeRemoteDisk {
         throw error
       }
     }
+
+    this.#state.sizeOnDisk = await this.#getFinalSizeOnDisk(parentDisk, mergeTargetPath)
+    this.#state.streamSize = parentDisk.getStreamSize()
+    // The merged disk keeps the ancestors of the parent: it is differencing if the parent was.
+    this.#state.isDifferencing = parentDisk.isDifferencing()
+  }
+
+  /**
+   * @param {RemoteDisk} parentDisk
+   * @param {string} mergeTargetPath
+   * @returns {Promise<number | undefined>}
+   */
+  async #getFinalSizeOnDisk(parentDisk, mergeTargetPath) {
+    try {
+      let sizeOnDisk = await parentDisk.readSizeOnDisk()
+
+      if (sizeOnDisk === undefined) {
+        return undefined
+      }
+
+      if (isVhdAlias(mergeTargetPath)) {
+        sizeOnDisk += await this.#handler.getSizeOnDisk(mergeTargetPath)
+      }
+
+      return sizeOnDisk
+    } catch (err) {
+      warn(`Unable to get finalSizeOnDisk on ${parentDisk.getPath()}`, { error: err })
+    }
+
+    return undefined
   }
 
   /**
@@ -308,11 +391,13 @@ export class MergeRemoteDisk {
    * @param {RemoteDisk} childDisk
    * @param {boolean} cleanStateFile
    *
-   * @returns {Promise<{mergedDataSize: number, finalDiskSize: number}>} result
+   * @returns {Promise<{mergedDataSize: number, finalSizeOnDisk: number | undefined, streamSize: number, isDifferencing: boolean}>} result
    */
   async #cleanup(parentDisk, childDisk, cleanStateFile) {
-    const finalDiskSize = this.#state?.diskSize ?? 0
+    const finalSizeOnDisk = this.#state?.sizeOnDisk
+    const streamSize = this.#state?.streamSize ?? 0
     const mergedDataSize = this.#state?.mergedDataSize ?? 0
+    const isDifferencing = this.#state?.isDifferencing ?? false
     await parentDisk.close().catch(warn)
     await childDisk.close().catch(warn)
 
@@ -320,7 +405,7 @@ export class MergeRemoteDisk {
       await this.#handler.unlink(this.#statePath).catch(warn)
     }
 
-    return { mergedDataSize, finalDiskSize }
+    return { mergedDataSize, finalSizeOnDisk, streamSize, isDifferencing }
   }
 
   /**

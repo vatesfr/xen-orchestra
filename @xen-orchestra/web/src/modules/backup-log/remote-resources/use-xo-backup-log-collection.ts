@@ -18,6 +18,7 @@ const backupLogFields = [
   'end',
   'tasks',
   'result',
+  'warnings',
 ] as const satisfies readonly (keyof XoBackupLog)[]
 
 export const useXoBackupLogCollection = defineRemoteResource({

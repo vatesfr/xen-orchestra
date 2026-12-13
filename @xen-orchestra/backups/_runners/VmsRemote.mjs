@@ -40,6 +40,9 @@ export const VmsRemote = class RemoteVmsBackupRunner extends Abstract {
   }
 
   async run() {
+    // abort signal of the backup run: once aborted, no new VM backup starts and no VM backup is retried
+    const signal = Task.abortSignal
+
     const job = this._job
     const schedule = this._schedule
     const settings = this._settings
@@ -81,6 +84,10 @@ export const VmsRemote = class RemoteVmsBackupRunner extends Abstract {
         const nTriesByVmId = {}
 
         const handleVm = async vmUuid => {
+          if (signal?.aborted) {
+            return
+          }
+
           if (nTriesByVmId[vmUuid] === undefined) {
             nTriesByVmId[vmUuid] = 0
           }
@@ -143,9 +150,10 @@ export const VmsRemote = class RemoteVmsBackupRunner extends Abstract {
                 nbVmsDone++
                 return task.success(result)
               }
-              if (isLastRun) {
+              // once aborted, the VM backup is not retried: it failed because of the abort, whatever its error
+              if (isLastRun || signal?.aborted) {
                 nbVmsDone++
-                return task.failure(taskError)
+                return task.failure(signal?.aborted ? signal.reason : taskError)
               }
               Task.set('progress', Math.round((nbVmsDone * 100) / nbVms))
               // don't end the task

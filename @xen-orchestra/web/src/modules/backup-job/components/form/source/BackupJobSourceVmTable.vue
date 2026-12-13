@@ -1,8 +1,8 @@
 <template>
   <div class="backup-job-source-vm-table">
-    <VtsQueryBuilder v-bind="searchBindings" :schema />
+    <VtsQueryBuilder :schema v-bind="searchBindings" />
 
-    <VtsTable :state :pagination-bindings :selection-bindings>
+    <VtsTable :pagination-bindings :selection-bindings :state>
       <thead>
         <tr>
           <HeadCells />
@@ -21,11 +21,12 @@
 
 <script lang="ts" setup>
 import { useBackupJobIdSelection } from '@/modules/backup-job/composables/use-backup-job-id-selection.composable.ts'
-import { formatErrorMessage } from '@/modules/backup-job/utils/backup-job-error-message.util.ts'
+import { useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import type { VmFilterableData } from '@/modules/vm/composables/use-vm-enhanced-data.composable.ts'
 import { useVmLastBackupDates } from '@/modules/vm/composables/use-vm-last-backup-dates.composable.ts'
 import { useVmQueryBuilder } from '@/modules/vm/composables/use-vm-query-builder.composable.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { formatErrorMessage } from '@/shared/utils/form-error-message.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
@@ -68,6 +69,8 @@ const { isSelected, toggleSelection, pageSelectionModel, selectionBindings } = u
 
 const { getVmLastBackupDate, areBackupLogsReady } = useVmLastBackupDates()
 
+const { getPoolById } = useXoPoolCollection()
+
 const state = useTableState({
   busy: () => busy,
   empty: () =>
@@ -84,6 +87,8 @@ const { HeadCells, BodyCells } = useVmColumns({
   body: (vm: VmFilterableData) => ({
     checkbox: r => r({ selected: isSelected(vm.id), onToggle: () => toggleSelection(vm.id) }),
     vm: r => r({ label: vm.name_label, to: `/vm/${vm.id}/dashboard`, icon: getDisplayData(vm).vmIcon }),
+    pool: r =>
+      r({ label: getPoolById(vm.$pool)?.name_label ?? vm.$pool, to: `/pool/${vm.$pool}/dashboard`, icon: 'object:pool' }),
     tags: r => r(vm.tags),
     lastBackupDate: r => (areBackupLogsReady.value ? r(getVmLastBackupDate(vm.id)) : renderLoadingCell()),
   }),

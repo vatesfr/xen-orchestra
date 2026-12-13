@@ -1,8 +1,8 @@
 <template>
   <div class="backup-job-source-backup-vm-table">
-    <VtsQueryBuilder v-bind="searchBindings" :schema />
+    <VtsQueryBuilder :schema v-bind="searchBindings" />
 
-    <VtsTable :state :pagination-bindings :selection-bindings>
+    <VtsTable :pagination-bindings :selection-bindings :state>
       <thead>
         <tr>
           <HeadCells />
@@ -22,9 +22,9 @@
 <script lang="ts" setup>
 import { useBackupJobIdSelection } from '@/modules/backup-job/composables/use-backup-job-id-selection.composable.ts'
 import type { BackupJobMirrorVm } from '@/modules/backup-job/composables/use-backup-job-mirror-vms.composable.ts'
-import { formatErrorMessage } from '@/modules/backup-job/utils/backup-job-error-message.util.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { toVmQueryPreviewItem } from '@/modules/vm/utils/xo-vm-query-preview-item.util.ts'
+import { formatErrorMessage } from '@/shared/utils/form-error-message.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import type { QueryBuilderSchema } from '@core/packages/query-builder/types.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'

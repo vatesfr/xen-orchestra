@@ -13,11 +13,13 @@
       prop('description').str().widget().preset('Description'),
       prop('info').str().widget(),
       prop('disabled').bool().widget(),
+      prop('disabledReason').str().widget().help('Displayed with a lock icon under the messages when filled'),
       model().type('string'),
       slot().help('Meant to receive the label'),
       slot('tag').help('Meant to receive a UiTag component, to use another accent than the default info one'),
       slot('description'),
       slot('info'),
+      slot('disabledReason'),
       setting('defaultSlot').widget(text()).preset('Label'),
     ]"
   >

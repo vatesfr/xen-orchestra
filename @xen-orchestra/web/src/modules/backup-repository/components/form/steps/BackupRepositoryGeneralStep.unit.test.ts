@@ -5,6 +5,7 @@ import FormTextInput from '@/shared/components/form/FormTextInput.vue'
 import { t } from '@/test/i18n.ts'
 import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { mountBrGeneralStep } from '@/test/mount-br-general-step.ts'
+import { findAccentedInfos } from '@core-test/find-accented-labels.ts'
 import { openSelect } from '@core-test/select.ts'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 
@@ -42,10 +43,13 @@ it('offers the name, type, backup format and proxy fields', () => {
   expect(findLabels(wrapper, BackupRepositoryFormSelect)).toEqual([t('type'), t('backup-format'), t('proxy')])
 })
 
-it('warns that the encryption is available for the block based format only', () => {
+it('explains that the encryption is available for the block based format only', () => {
   const { wrapper } = mountBrGeneralStep()
 
-  expect(wrapper.get('.ui-alert').text()).toContain(t('encryption-available-for-block-modes-only'))
+  expect(findAccentedInfos(wrapper)).toContainEqual({
+    label: t('encryption-available-for-block-modes-only'),
+    accent: 'locked',
+  })
 })
 
 it('hides the encryption key until the encryption is enabled', () => {

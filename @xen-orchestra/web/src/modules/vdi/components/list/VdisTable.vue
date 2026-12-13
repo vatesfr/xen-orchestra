@@ -1,5 +1,5 @@
 <template>
-  <div class="vm-vdis-table">
+  <div class="vdis-table">
     <UiTitle>
       {{ t('vdis') }}
       <template #action>
@@ -31,10 +31,11 @@ import { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-co
 import { useVdiDelete } from '@/modules/vdi/composables/use-vdi-delete.composable.ts'
 import { useVdiExport } from '@/modules/vdi/composables/use-vdi-export.composable.ts'
 import { useVdiMigrate } from '@/modules/vdi/composables/use-vdi-migrate.composable.ts'
+import { useVdiPageContext } from '@/modules/vdi/composables/use-vdi-page-context.composable.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
 import { getVdiFormat, getVdiIcon } from '@/modules/vdi/utils/xo-vdi.util.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { VDI_PAGE_CONTEXT } from '@/shared/constants.ts'
+import type { VdiPageContext } from '@/shared/constants.ts'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
 import UiQuerySearchBar from '@core/components/ui/query-search-bar/UiQuerySearchBar.vue'
@@ -44,6 +45,7 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useMapper } from '@core/packages/mapper/use-mapper.ts'
+import { useTableSort } from '@core/packages/table'
 import { type ActionItem } from '@core/tables/column-definitions/action-column.ts'
 import { useVdiColumns } from '@core/tables/column-sets/vdi-columns.ts'
 import { CONNECTION_ACTION } from '@core/types/connection.ts'
@@ -51,9 +53,10 @@ import { formatSizeRaw } from '@core/utils/size.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { vdis, vm, busy, error } = defineProps<{
+const { vdis, vm, fromContext, busy, error } = defineProps<{
   vdis: FrontXoVdi[]
-  vm: FrontXoVm
+  vm?: FrontXoVm
+  fromContext: VdiPageContext
   error?: boolean
   busy?: boolean
 }>()
@@ -66,6 +69,8 @@ const { t } = useI18n()
 
 const selectedVdiId = useRouteQuery('id')
 
+const { isFromVm } = useVdiPageContext(() => fromContext)
+
 const { getVbdsByIds, useGetVbdsByIds } = useXoVbdCollection()
 
 const { items: filteredVdis, searchBindings } = useSearchFilter(() => vdis)
@@ -77,14 +82,25 @@ const state = useTableState({
     vdis.length === 0 ? t('no-vdi-detected') : filteredVdis.value.length === 0 ? { type: 'no-result' } : false,
 })
 
-const { pageRecords: paginatedVdis, paginationBindings } = usePagination('vdis', filteredVdis)
+const vdiSort = useTableSort({
+  sortBy: {
+    vdi: (vdi: FrontXoVdi) => vdi.name_label,
+    description: (vdi: FrontXoVdi) => vdi.name_description,
+    usedSpace: (vdi: FrontXoVdi) => vdi.chainPhysicalUsage,
+    size: (vdi: FrontXoVdi) => vdi.size,
+    format: (vdi: FrontXoVdi) => getVdiFormat(vdi.image_format),
+  },
+  queryParam: 'vdis.sort',
+})
+
+const { pageRecords: paginatedVdis, paginationBindings } = usePagination('vdis', filteredVdis, { sort: vdiSort })
 
 const { HeadCells, BodyCells } = useVdiColumns({
   exclude: ['selectItem'],
   body: (vdi: FrontXoVdi) => {
     const vbds = useGetVbdsByIds(vdi.$VBDs)
 
-    const vbd = computed(() => vbds.value.find(vbd => vbd.VM === vm.id))
+    const vbd = computed(() => vbds.value.find(vbd => vbd.VM === vm?.id))
 
     const usedSpace = computed(() => formatSizeRaw(vdi.chainPhysicalUsage, 2))
     const size = computed(() => formatSizeRaw(vdi.size, 2))
@@ -177,7 +193,11 @@ const { HeadCells, BodyCells } = useVdiColumns({
       vdi: r =>
         r({
           label: vdi.name_label,
-          to: { name: '/vdi/[id]/general', params: { id: vdi.id }, query: { from: VDI_PAGE_CONTEXT.VM } },
+          to: {
+            name: '/vdi/[id]/general',
+            params: { id: vdi.id },
+            query: { from: fromContext, vm: vm?.id },
+          },
           icon: getVdiIcon(getVbdsByIds(vdi.$VBDs)),
           busy: runningAction.value !== 'none',
           busyTooltip: busyMessage.value,
@@ -190,7 +210,7 @@ const { HeadCells, BodyCells } = useVdiColumns({
         r({
           onClick: () => (selectedVdiId.value = vdi.id),
           actions: [
-            connectionAction.value,
+            ...(isFromVm.value ? [connectionAction.value] : []),
             {
               label: t('action:migrate-vdi-on-sr'),
               icon: 'action:migrate',
@@ -211,14 +231,18 @@ const { HeadCells, BodyCells } = useVdiColumns({
                 },
               ],
             },
-            {
-              label: t('action:detach-vdi'),
-              hint: deleteVbdsErrorMessage.value,
-              icon: 'action:detach',
-              onClick: () => deleteVbds(),
-              disabled: !canDeleteVbds.value,
-              busy: isDeletingVbds.value,
-            },
+            ...(isFromVm.value
+              ? [
+                  {
+                    label: t('action:detach-vdi'),
+                    hint: deleteVbdsErrorMessage.value,
+                    icon: 'action:detach',
+                    onClick: () => deleteVbds(),
+                    disabled: !canDeleteVbds.value,
+                    busy: isDeletingVbds.value,
+                  } satisfies ActionItem,
+                ]
+              : []),
             {
               label: t('action:delete'),
               hint: deleteVdisErrorMessage.value,
@@ -232,18 +256,19 @@ const { HeadCells, BodyCells } = useVdiColumns({
         }),
     }
   },
+  sort: vdiSort,
 })
 </script>
 
 <style scoped lang="postcss">
-.vm-vdis-table,
+.vdis-table,
 .table-actions,
 .container {
   display: flex;
   flex-direction: column;
 }
 
-.vm-vdis-table {
+.vdis-table {
   gap: 2.4rem;
 
   .container,

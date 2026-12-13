@@ -7,7 +7,7 @@ import { createVm } from '@/test/create-vm.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import { mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { ref } from 'vue'
 
 mockXoVmCollection()
@@ -31,15 +31,17 @@ beforeEach(() => {
 })
 
 function mountBackedUpVms(backedUpVms: FrontXoVmBackupJob['vms']) {
-  return mountComposable(() => useXoBackedUpVmsUtils(ref(backedUpVms))).wrapper.vm
+  return mountComposableWithI18n(() => useXoBackedUpVmsUtils(ref(backedUpVms)))
 }
 
 describe('useXoBackedUpVmsUtils', () => {
   describe('VMs picked by hand', () => {
-    it('lists the picked VMs, without smart mode', () => {
+    it('lists the picked VMs, as a manual selection', () => {
       const result = mountBackedUpVms({ id: { __or: [taggedVm.id, untaggedVm.id] } })
 
-      expect(result.isSmartModeEnabled).toBe(false)
+      expect(result.selectionType).toBe('manual')
+      expect(result.selectionTypeLabel).toBe(result.t('manual-selection'))
+      expect(result.hasSmartModeCriteria).toBe(false)
       expect(result.backedUpVms.map(vm => vm.id)).toEqual([taggedVm.id, untaggedVm.id])
       expect(result.backedUpVmsCount).toBe(2)
       expect(result.smartModeTags).toBeUndefined()
@@ -52,8 +54,18 @@ describe('useXoBackedUpVmsUtils', () => {
     it('lists the VMs matching the smart mode, except the ones tagged xo:no-bak', () => {
       const result = mountBackedUpVms({ type: 'VM', tags: { __or: [['test']] } })
 
-      expect(result.isSmartModeEnabled).toBe(true)
+      expect(result.selectionType).toBe('smart')
+      expect(result.hasSmartModeCriteria).toBe(true)
       expect(result.backedUpVms.map(vm => vm.id)).toEqual([taggedVm.id])
+    })
+
+    it.each([{}, { type: 'VM' }])('treats a smart mode without criteria (%o) as all the VMs', backedUpVms => {
+      const result = mountBackedUpVms(backedUpVms as FrontXoVmBackupJob['vms'])
+
+      expect(result.selectionType).toBe('all')
+      expect(result.selectionTypeLabel).toBe(result.t('all-objects-vms'))
+      expect(result.hasSmartModeCriteria).toBe(false)
+      expect(result.backedUpVms.map(vm => vm.id)).toEqual([taggedVm.id, untaggedVm.id])
     })
 
     it('reads the included and excluded tags, always excluding xo:no-bak', () => {
@@ -80,6 +92,18 @@ describe('useXoBackedUpVmsUtils', () => {
       expect(result.smartModePools).toEqual({ included: [firstPool], excluded: [secondPool] })
     })
 
+    it('reads no excluded pool when no pool is excluded', () => {
+      const result = mountBackedUpVms({ type: 'VM', $pool: { __or: [firstPool.id] } })
+
+      expect(result.smartModePools).toEqual({ included: [firstPool], excluded: [] })
+    })
+
+    it('reads no included pool when pools are only excluded', () => {
+      const result = mountBackedUpVms({ type: 'VM', $pool: { __not: { __or: [secondPool.id] } } })
+
+      expect(result.smartModePools).toEqual({ included: [], excluded: [secondPool] })
+    })
+
     it('reads the power state of the VMs', () => {
       expect(mountBackedUpVms({ type: 'VM', power_state: 'Running' }).smartModePowerState).toBe('Running')
     })
@@ -90,7 +114,9 @@ describe('useXoBackedUpVmsUtils', () => {
       const result = mountBackedUpVms('vm:(tags:test)' as unknown as FrontXoVmBackupJob['vms'])
 
       expect(result.backedUpVmsExpression).toBe('tags:test')
-      expect(result.isSmartModeEnabled).toBe(false)
+      expect(result.selectionType).toBe('smart')
+      expect(result.selectionTypeLabel).toBe(result.t('dynamic-selection'))
+      expect(result.hasSmartModeCriteria).toBe(false)
       expect(result.backedUpVms.map(vm => vm.id)).toEqual([taggedVm.id])
     })
   })

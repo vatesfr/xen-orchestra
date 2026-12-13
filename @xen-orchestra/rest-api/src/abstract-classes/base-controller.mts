@@ -25,6 +25,24 @@ export type BaseControllerType<T extends XoRecord> = T extends XapiXoRecord
 
 export type CreateActionReturnType<CbType> = Promise<{ taskId: string } | CbType>
 
+type TaskProperties<T extends XoRecord> = {
+  name: string
+  objectId: T['id']
+  params?: unknown
+  progress?: number
+  /**
+   * `<object-type>:<operation>` (e.g. `vdi:import`)
+   */
+  type?: string
+  [key: string]: unknown
+}
+
+type CreateActionOptions<T extends XoRecord> = {
+  statusCode?: HttpStatusCodeLiteral
+  sync?: boolean
+  taskProperties: TaskProperties<T>
+}
+
 export abstract class BaseController<T extends XoRecord, IsSync extends boolean> extends Controller {
   abstract getObjects(): IsSync extends false ? Promise<Record<T['id'], T>> : Record<T['id'], T>
   abstract getObject(id: T['id']): IsSync extends false ? Promise<T> : T
@@ -123,39 +141,48 @@ export abstract class BaseController<T extends XoRecord, IsSync extends boolean>
     return tasks
   }
 
+  runTask<CbType>(
+    cb: (task: VatesTask) => MaybePromise<CbType>,
+    { name, type, ...properties }: TaskProperties<T> & { type: string }
+  ) {
+    const taskProperties = { ...properties, name: 'REST API: ' + name, objectType: this.type, type: `xo:${type}` }
+    const task = this.restApi.tasks.create(taskProperties)
+    return { taskId: task.id, promise: task.run(() => cb(task)) }
+  }
+
   /**
    * statusCode must represent the status code in case of a synchronous request. Default 200
    */
+  createAction<CbType>(
+    cb: (task: VatesTask) => MaybePromise<CbType>,
+    opts: CreateActionOptions<T> & { sync: true }
+  ): Promise<CbType>
+  createAction<CbType>(
+    cb: (task: VatesTask) => MaybePromise<CbType>,
+    opts: CreateActionOptions<T> & { sync?: false }
+  ): Promise<{ taskId: string }>
+  // `sync` only known at runtime (e.g. from the query string)
+  createAction<CbType>(
+    cb: (task: VatesTask) => MaybePromise<CbType>,
+    opts: CreateActionOptions<T>
+  ): CreateActionReturnType<CbType>
   async createAction<CbType>(
     cb: (task: VatesTask) => MaybePromise<CbType>,
-    {
-      statusCode = 200,
-      sync = false,
-      taskProperties,
-    }: {
-      statusCode?: HttpStatusCodeLiteral
-      sync?: boolean
-      taskProperties: { name: string; objectId: T['id']; params?: unknown; [key: string]: unknown }
-    }
+    { statusCode = 200, sync = false, taskProperties }: CreateActionOptions<T>
   ): CreateActionReturnType<CbType> {
-    taskProperties.name = 'REST API: ' + taskProperties.name
-    taskProperties.type = 'xo:rest-api:action'
-    taskProperties.objectType = this.type
-
-    const task = this.restApi.tasks.create(taskProperties)
-    const pResult = task.run(() => cb(task))
+    const { taskId, promise } = this.runTask(cb, { ...taskProperties, type: taskProperties.type ?? 'rest-api:action' })
 
     if (sync) {
       this.setStatus(statusCode)
-      return pResult
+      return promise
     } else {
-      pResult.catch(noop)
-      const location = `${BASE_URL}/tasks/${task.id}`
+      promise.catch(noop)
+      const location = `${BASE_URL}/tasks/${taskId}`
       this.setStatus(202)
       this.setHeader('Location', location)
       this.setHeader('Content-Type', 'application/json')
 
-      return { taskId: task.id }
+      return { taskId }
     }
   }
 

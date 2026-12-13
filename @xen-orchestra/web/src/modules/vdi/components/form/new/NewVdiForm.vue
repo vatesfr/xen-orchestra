@@ -32,11 +32,13 @@
         {{ t('read-only') }}
       </UiCheckbox>
       <div>
-        <UiCheckbox v-model="bootable" accent="brand" :disabled="!isPv">
+        <UiCheckbox
+          v-model="bootable"
+          accent="brand"
+          :disabled="!isPv"
+          :disabled-reason="!isPv ? t('pv-vms-only') : undefined"
+        >
           {{ t('bootable') }}
-          <template #info>
-            {{ t('pv-vms-only') }}
-          </template>
         </UiCheckbox>
       </div>
     </div>

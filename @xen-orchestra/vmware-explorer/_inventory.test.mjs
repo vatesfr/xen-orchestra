@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { countSnapshots, findDatacenter, parseDevices, parseGuestNics, parseVlan } from './_inventory.mjs'
+import {
+  buildInventory,
+  countSnapshots,
+  findDatacenter,
+  parseDevices,
+  parseGuestNics,
+  parseVlan,
+} from './_inventory.mjs'
 
 // shaped as the SOAP library returns them: the nested references and types are not normalized
 const typed = (type, value) => ({ attributes: { 'xsi:type': type }, ...value })
@@ -200,5 +207,39 @@ describe('findDatacenter', function () {
       ['group-b', 'group-a'],
     ])
     assert.equal(findDatacenter('group-a', loop, datacenterIds), undefined)
+  })
+})
+
+describe('buildInventory', function () {
+  const EMPTY = {
+    about: {},
+    datacenters: {},
+    clusters: {},
+    hosts: {},
+    datastores: {},
+    networks: {},
+    portgroups: {},
+    folders: {},
+    computeResources: {},
+  }
+
+  it('reads secure boot from the boot options, absent before vSphere 6.5', function () {
+    const { vms } = buildInventory({
+      ...EMPTY,
+      vms: {
+        'vm-65': { 'config.bootOptions': { efiSecureBootEnabled: 'true' } },
+        // ESXi 6.0: the boot options have no `efiSecureBootEnabled`
+        'vm-60': { 'config.bootOptions': { bootDelay: '0' } },
+        'vm-none': {},
+      },
+    })
+    assert.deepEqual(
+      vms.map(({ id, secureBoot }) => ({ id, secureBoot })),
+      [
+        { id: 'vm-65', secureBoot: true },
+        { id: 'vm-60', secureBoot: false },
+        { id: 'vm-none', secureBoot: false },
+      ]
+    )
   })
 })

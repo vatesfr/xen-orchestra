@@ -1,3 +1,4 @@
+import type { useXoVmBackupArchiveCollection } from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
 import BackupJobFormCheckbox from '@/modules/backup-job/components/form/inputs/BackupJobFormCheckbox.vue'
 import BackupJobFormDynamicSelection from '@/modules/backup-job/components/form/inputs/BackupJobFormDynamicSelection.vue'
 import BackupJobFormSelect from '@/modules/backup-job/components/form/inputs/BackupJobFormSelect.vue'
@@ -18,7 +19,6 @@ import type { useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo
 import type { useXoProxyCollection } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import type { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
 import type { useXoVdiCollection } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
-import type { useXoVmBackupArchiveCollection } from '@/modules/vm/remote-resources/use-xo-vm-backup-archive-collection.ts'
 import type { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
@@ -63,7 +63,7 @@ mockModule(import('@/modules/backup-log/remote-resources/use-xo-backup-log-colle
   })) as unknown as typeof useXoBackupLogCollection,
 }))
 
-mockModule(import('@/modules/vm/remote-resources/use-xo-vm-backup-archive-collection.ts'), () => ({
+mockModule(import('@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'), () => ({
   useXoVmBackupArchiveCollection: (() => ({
     backupArchives: ref([]),
     areBackupArchivesReady: ref(true),
@@ -119,27 +119,39 @@ function findMessages(wrapper: VueWrapper) {
   return wrapper.findAll('.ui-info').map(message => message.text())
 }
 
-function getEnableToggle(wrapper: VueWrapper) {
-  return wrapper.get('.general .ui-toggle')
+function findStatusRadios(wrapper: VueWrapper) {
+  return wrapper.findAll('.general .ui-radio-button')
+}
+
+function findCheckedStatus(wrapper: VueWrapper) {
+  return findStatusRadios(wrapper)
+    .filter(radio => radio.get<HTMLInputElement>('input').element.checked)
+    .map(radio => radio.text())
 }
 
 it('enables the job by default', () => {
-  const toggle = getEnableToggle(mountSourceStep())
+  const wrapper = mountSourceStep()
 
-  expect(toggle.text()).toBe(t('action:enable'))
-  expect(toggle.get<HTMLInputElement>('input').element.checked).toBe(true)
+  expect(findStatusRadios(wrapper).map(radio => radio.text())).toEqual([t('action:enable'), t('action:disable')])
+  expect(findCheckedStatus(wrapper)).toEqual([t('action:enable')])
 })
 
 it('shows a disabled job as disabled', () => {
-  expect(getEnableToggle(mountSourceStep({ enabled: false })).get<HTMLInputElement>('input').element.checked).toBe(
-    false
-  )
+  expect(findCheckedStatus(mountSourceStep({ enabled: false }))).toEqual([t('action:disable')])
+})
+
+it('disables the job', async () => {
+  const wrapper = mountSourceStep()
+
+  await findStatusRadios(wrapper)[1].get('input').setValue(true)
+
+  expect(findCheckedStatus(wrapper)).toEqual([t('action:disable')])
 })
 
 it('offers the data source, the backup mode and the scope of a VM backup', () => {
   const wrapper = mountSourceStep()
 
-  expect(findRadioLabels(wrapper)).toEqual([t('data-source'), t('backup-mode'), t('scope-type')])
+  expect(findRadioLabels(wrapper)).toEqual([t('status'), t('data-source'), t('backup-mode'), t('scope-type')])
   expect(findLabels(wrapper, BackupJobFormSelect)).toEqual([])
   expect(findLabels(wrapper, BackupJobFormCheckbox)).toEqual([])
 })
@@ -153,14 +165,14 @@ it('selects the source proxy and backup repository of a mirror backup', () => {
 it('offers the options of a metadata backup, without backup mode', () => {
   const wrapper = mountSourceStep({ dataSource: 'metadata' })
 
-  expect(findRadioLabels(wrapper)).toEqual([t('data-source'), t('scope-type')])
+  expect(findRadioLabels(wrapper)).toEqual([t('status'), t('data-source'), t('scope-type')])
   expect(findLabels(wrapper, BackupJobFormCheckbox)).toEqual([t('save-xo-config'), t('save-pools-metadata')])
 })
 
 it('selects no scope for a metadata backup saving the XO config only', () => {
   const wrapper = mountSourceStep({ dataSource: 'metadata', saveXoConfig: true, savePoolsMetadata: false })
 
-  expect(findRadioLabels(wrapper)).toEqual([t('data-source')])
+  expect(findRadioLabels(wrapper)).toEqual([t('status'), t('data-source')])
 })
 
 it('tells that the replications are excluded from the VM selection', () => {

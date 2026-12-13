@@ -5,15 +5,11 @@ import { createSchedule } from '@/test/create-schedule.ts'
 import { findCardLabelledValues } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import VtsDivider from '@core/components/divider/VtsDivider.vue'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
-import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
 import { formatDateTime } from '@core/utils/time.util.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
-
-mockXoRoutes()
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -44,11 +40,8 @@ it('shows the name, id, cron pattern and next run of a single schedule, without 
   })
 })
 
-it('links the schedule to the XO 5 backup overview', () => {
-  const link = mountSchedulesCard([createSchedule()]).getComponent(UiLink)
-
-  expect(link.attributes('href')).toBe('https://xo5.example.com/#/backup/overview')
-  expect(link.props('icon')).toBe('object:backup-schedule')
+it('shows the schedule without link', () => {
+  expect(mountSchedulesCard([createSchedule()]).findComponent(UiLink).exists()).toBe(false)
 })
 
 it('names a schedule without name as untitled', () => {
@@ -72,12 +65,11 @@ it('shows the status of each schedule when there are several', () => {
   expect(statuses.map(status => status.props('status'))).toEqual([true, false])
 })
 
-it('counts the schedules and separates them', () => {
+it('separates the schedules', () => {
   const wrapper = mountSchedulesCard([
     createSchedule({ id: 'schedule-1' as FrontXoSchedule['id'] }),
     createSchedule({ id: 'schedule-2' as FrontXoSchedule['id'] }),
   ])
 
-  expect(wrapper.getComponent(UiPanelCardTitle).props('counter')).toBe(2)
   expect(wrapper.findAllComponents(VtsDivider)).toHaveLength(1)
 })

@@ -38,6 +38,9 @@
     <slot v-if="slots.info || info !== undefined" name="info">
       <UiInfo accent="info">{{ info }}</UiInfo>
     </slot>
+    <slot v-if="slots.disabledReason || disabledReason !== undefined" name="disabledReason">
+      <UiInfo accent="locked">{{ disabledReason }}</UiInfo>
+    </slot>
   </div>
 </template>
 
@@ -60,6 +63,7 @@ const { accent, disabled } = defineProps<{
   description?: string
   info?: string
   disabled?: boolean
+  disabledReason?: string
 }>()
 
 const model = defineModel<TValue>()
@@ -69,6 +73,7 @@ const slots = defineSlots<{
   tag?(): any
   description?(): any
   info?(): any
+  disabledReason?(): any
 }>()
 
 const headingId = useId()

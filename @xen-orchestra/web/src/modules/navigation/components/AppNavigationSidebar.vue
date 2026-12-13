@@ -52,6 +52,7 @@ import VtsTreeList from '@core/components/tree/VtsTreeList.vue'
 import VtsTreeLoadingItem from '@core/components/tree/VtsTreeLoadingItem.vue'
 import VtsTreeSearch from '@core/components/tree/VtsTreeSearch.vue'
 import UiTabItem from '@core/components/ui/tab-item/UiTabItem.vue'
+import { useTreeFreeze } from '@core/composables/tree-freeze.composable.ts'
 import { useTreeSearchShortcut } from '@core/composables/tree-search-shortcut.composable.ts'
 import { useSseStore } from '@core/packages/remote-resource/sse.store.ts'
 import { watchImmediate } from '@vueuse/core'
@@ -77,7 +78,13 @@ const SIDEBAR_PANEL = {
 
 type SidebarPanel = (typeof SIDEBAR_PANEL)[keyof typeof SIDEBAR_PANEL]
 
-const { treeItems, treeItemIndexById, isReady, filter, isSearching, expandToNode } = useXoSiteTree()
+const siteTreeList = useTemplateRef('siteTreeList')
+
+const isTreeFrozen = useTreeFreeze(siteTreeList)
+
+const { treeItems, treeItemIndexById, isReady, filter, isSearching, expandToNode } = useXoSiteTree({
+  frozen: isTreeFrozen,
+})
 
 const route = useRoute<'/pool/[id]' | '/host/[id]' | '/vm/[id]'>()
 
@@ -89,8 +96,6 @@ watchImmediate(
     activeSidebarPanel.value = path.startsWith('/admin') ? SIDEBAR_PANEL.ADMINISTRATION : SIDEBAR_PANEL.TREEVIEW
   }
 )
-
-const siteTreeList = useTemplateRef('siteTreeList')
 
 const treeSearch = useTemplateRef('treeSearch')
 

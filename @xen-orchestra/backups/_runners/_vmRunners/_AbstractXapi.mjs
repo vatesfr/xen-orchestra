@@ -10,6 +10,7 @@ import { Task } from '@vates/task'
 import { formatDateTime } from '@xen-orchestra/xapi'
 
 import { getOldEntries } from '../../_getOldEntries.mjs'
+import { runCleanupStep } from '../_runCleanupStep.mjs'
 import { Abstract } from './_Abstract.mjs'
 import {
   COPY_OF,
@@ -233,6 +234,7 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
         const snapshotRef = await vm[settings.checkpointSnapshot ? '$checkpoint' : '$snapshot']({
           ignoredVdisTag: '[NOBAK]',
           name_label: TEMP_SNAPSHOT_NAME,
+          signal: Task.abortSignal,
           unplugVusbs: true,
         })
         this.timestamp = Date.now()
@@ -381,7 +383,9 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
     const xapi = this._xapi
 
     const vdiCandidates = {}
-    const vdiUuids = this._vm.$VBDs.map(({ VDI }) => VDI)
+    // only disks: an empty CD drive has an empty VDI ref, which would match the
+    // snapshot_of of every VDI that is not a snapshot
+    const vdiUuids = this._vm.$VBDs.filter(({ type }) => type === 'Disk').map(({ VDI }) => VDI)
     Object.values(xapi.objects.indexes.type.VDI)
       .filter(_ => !!_) // filter nullish
       .filter(({ other_config, snapshot_of }) => {
@@ -400,21 +404,26 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
 
     this._jobSnapshotVdis = Object.values(vdiCandidates)
 
-    // For VMs with no disks, retention must be tracked directly on VM snapshots
-    // since there are no VDIs to anchor the discovery.
-    if (vdiUuids.length === 0) {
-      this._disklessJobSnapshotVms = this._vm.$snapshots
-        .filter(Boolean)
-        .filter(
-          ({ other_config, $snapshot_of }) =>
-            $snapshot_of !== undefined &&
-            other_config[JOB_ID] === jobId &&
-            other_config[VM_UUID] === this._vm.uuid &&
-            other_config[COPY_OF] === undefined
-        )
-    } else {
-      this._disklessJobSnapshotVms = []
-    }
+    // also harvest each of the snapshot chain without any disk
+    // a VBD missing from the cache may be a disk: such a snapshot is skipped
+    // here, since it could also be reachable (and destroyed) through its VDIs
+    const hasNoDisk = ({ $VBDs }) => $VBDs.every(vbd => vbd !== undefined && vbd.type !== 'Disk')
+    this._disklessJobSnapshotVms = this._vm.$snapshots
+      .filter(Boolean)
+      .filter(
+        snapshot =>
+          snapshot.$snapshot_of !== undefined &&
+          snapshot.other_config[JOB_ID] === jobId &&
+          snapshot.other_config[VM_UUID] === this._vm.uuid &&
+          snapshot.other_config[COPY_OF] === undefined &&
+          hasNoDisk(snapshot)
+      )
+  }
+
+  // Whether the cleanup of the job has been skipped (level 2 abort), checked between the destroys of a cleanup step
+  // (see runCleanupStep()): the next ones do not start. It is not an error, the run is already ending with its abort.
+  _isCleanupSkipped() {
+    return Task.cleanupSignal?.aborted === true
   }
 
   async _removeUnusedSnapshots() {
@@ -450,7 +459,13 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
       .pop()
 
     // remove older snapshot schedule per schedule
-    const snapshotsPerSchedule = groupBy(this._jobSnapshotVdis, _ => _.other_config[SCHEDULE_ID])
+    // a VM snapshot without any disk is not reachable via its VDIs: both kinds
+    // share the same retention, so they are grouped by datetime together
+    const jobSnapshots = [
+      ...this._jobSnapshotVdis.map(vdi => ({ other_config: vdi.other_config, vdi })),
+      ...disklessVmSnapshots.map(vm => ({ other_config: vm.other_config, vm })),
+    ]
+    const snapshotsPerSchedule = groupBy(jobSnapshots, _ => _.other_config[SCHEDULE_ID])
     await asyncMap(Object.entries(snapshotsPerSchedule), async ([scheduleId, snapshots]) => {
       const snapshotPerDatetime = groupBy(snapshots, _ => _.other_config[DATETIME])
 
@@ -464,6 +479,11 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
       }
       const retention = settings.snapshotRetention ?? 0
       await asyncMap(getOldEntries(retention, datetimes), async datetime => {
+        // all the destroys start at once, right after the barrier: this only catches a skip made during the barrier
+        if (this._isCleanupSkipped()) {
+          return
+        }
+
         // keep the last exported snapshot across all schedules for delta
         // since we'll need it to compute delta for next backup
         if (
@@ -473,7 +493,18 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
         ) {
           return
         }
-        const vdis = snapshotPerDatetime[datetime]
+        const entries = snapshotPerDatetime[datetime]
+        await asyncEach(
+          // VM snapshots without any disk: nothing to resolve, destroy them directly
+          entries.filter(({ vm }) => vm !== undefined),
+          async ({ vm: { $ref } }) => {
+            this._forgetExportedVm($ref)
+            await xapi.VM_destroy($ref)
+          }
+        )
+        // snapshots reached through their VDIs: resolve the VM snapshot via the
+        // VBDs, or destroy the VDIs alone when no VM is attached (CBT, orphans)
+        const vdis = entries.filter(({ vdi }) => vdi !== undefined).map(({ vdi }) => vdi)
         let vm
         // if there is an attached VM => destroy the VM (Non CBT backups)
         for (const vdi of vdis) {
@@ -527,36 +558,11 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
       })
     })
 
-    // Retention for VMs with no disks: VM snapshots are not reachable via VDIs
-    if (disklessVmSnapshots.length > 0) {
-      const snapshotsPerSchedule = groupBy(disklessVmSnapshots, _ => _.other_config[SCHEDULE_ID])
-      await asyncEach(Object.entries(snapshotsPerSchedule), async ([scheduleId, snapshots]) => {
-        // we only have one snapshot per date time since it's at the VM level
-        const snapshotPerDatetime = Object.fromEntries(snapshots.map(s => [s.other_config[DATETIME], s.$ref]))
-        const datetimes = Object.keys(snapshotPerDatetime).sort()
-        const settings = {
-          ...baseSettings,
-          ...allSettings[scheduleId],
-          ...allSettings[this._vm.uuid],
-        }
-        const retention = settings.snapshotRetention ?? 0
-        await asyncEach(getOldEntries(retention, datetimes), async datetime => {
-          if (
-            this.job.mode === 'delta' &&
-            lastExportedSnapshotDateTime !== undefined &&
-            datetime === lastExportedSnapshotDateTime
-          ) {
-            return
-          }
-
-          this._forgetExportedVm(snapshotPerDatetime[datetime])
-          await xapi.VM_destroy(snapshotPerDatetime[datetime])
-        })
-      })
-    }
-
     // list and remove the snapshot were the jobs failed between
     // makesnapshot and update_other_config
+    if (this._isCleanupSkipped()) {
+      return
+    }
     const snapshots = this._vm.$snapshots.filter(_ => !!_).filter(({ name_label }) => name_label === TEMP_SNAPSHOT_NAME)
     await asyncEach(snapshots, snapshot => snapshot.$destroy())
   }
@@ -570,6 +576,8 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
     }
   }
 
+  // once started it completes: stopping between the destroy of the VM and the one of the data of its VDIs would leave
+  // VDIs the next run does not expect
   async _removeSnapshotData() {
     // now that we use CBT, we can destroy the data of the snapshot used for this backup
     // going back to a previous version of XO not supporting CBT will create a full backup
@@ -668,11 +676,14 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
     await this._selectBaseVm()
 
     await this._cleanMetadata()
-    await this._removeUnusedSnapshots()
+    await runCleanupStep('snapshot retention', () => this._removeUnusedSnapshots())
 
     const isRunning = vm.power_state === 'Running'
     const startAfter = isRunning && (settings.offlineBackup ? 'backup' : settings.offlineSnapshot && 'snapshot')
     if (startAfter) {
+      // the steps above may have ended with an abort, as the clean of `beforeBackup()` does: do not shut down a VM that
+      // would only be started again
+      Task.abortSignal?.throwIfAborted()
       await vm.$callAsync('clean_shutdown')
     }
 
@@ -695,8 +706,8 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
       }
 
       await this._fetchJobSnapshots()
-      await this._removeUnusedSnapshots()
-      await this._removeSnapshotData()
+      await runCleanupStep('snapshot retention', () => this._removeUnusedSnapshots())
+      await runCleanupStep('snapshot data removal', () => this._removeSnapshotData())
     }
     await this._healthCheck()
   }

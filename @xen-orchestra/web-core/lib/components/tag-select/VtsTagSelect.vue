@@ -315,7 +315,7 @@ watch(isOpen, open => {
     min-width: 32rem;
     max-width: calc(100vw - 3.2rem);
     height: 44.6rem;
-    z-index: 1020;
+    z-index: var(--z-index-overlay-popup);
 
     :deep(.container) {
       flex: 1 1 0;

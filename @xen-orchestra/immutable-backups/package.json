@@ -16,13 +16,13 @@
     "xo-immutable-remote": "./dist/protectRemotes.mjs"
   },
   "license": "AGPL-3.0-or-later",
-  "version": "3.0.10",
+  "version": "3.0.11",
   "engines": {
     "node": ">=20.0.0"
   },
   "dependencies": {
     "@vates/async-each": "^1.0.3",
-    "@xen-orchestra/backups": "^1.0.1",
+    "@xen-orchestra/backups": "^1.1.0",
     "@xen-orchestra/log": "^1.0.0",
     "app-conf": "^3.0.0",
     "execa": "^5.0.0",

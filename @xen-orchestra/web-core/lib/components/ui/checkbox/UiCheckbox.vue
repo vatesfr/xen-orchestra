@@ -1,7 +1,7 @@
 <!-- v9 -->
 <template>
   <div class="ui-checkbox">
-    <label :class="classNames" class="checkbox-label" v-bind="wrapperAttrs">
+    <label :class="[classNames, { 'has-label': slots.default }]" class="checkbox-label" v-bind="wrapperAttrs">
       <input
         v-model="checkboxModel"
         :disabled="isDisabled"
@@ -24,6 +24,9 @@
     <UiInfo v-if="slots.message && accent !== 'brand'" :accent>
       <slot name="message" />
     </UiInfo>
+    <UiInfo v-if="slots.disabledReason || disabledReason !== undefined" accent="locked">
+      <slot name="disabledReason">{{ disabledReason }}</slot>
+    </UiInfo>
   </div>
 </template>
 
@@ -44,6 +47,7 @@ const { accent, value, disabled } = defineProps<{
   value?: string
   disabled?: boolean
   wrapperAttrs?: LabelHTMLAttributes
+  disabledReason?: string
 }>()
 
 const checkboxModel = defineModel<CheckboxModel>({ default: undefined })
@@ -52,6 +56,7 @@ const slots = defineSlots<{
   default?(): any
   info?(): any
   message?(): any
+  disabledReason?(): any
 }>()
 
 const isDisabled = useDisabled(() => disabled)
@@ -78,6 +83,14 @@ const attrs = useAttrs()
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
+
+    &.has-label {
+      align-items: flex-start;
+
+      .fake-checkbox {
+        margin-block-start: 0.4rem;
+      }
+    }
 
     .fake-checkbox {
       --checkbox-mark-color: var(--color-neutral-background-primary);

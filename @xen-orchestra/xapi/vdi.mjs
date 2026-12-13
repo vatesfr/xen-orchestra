@@ -324,9 +324,10 @@ class Vdi {
    * @param {AbortSignal} [opts.signal]
    * @param {'raw' | 'vhd' | 'qcow2'} opts.format - format of `content`, must be
    * one of `SUPPORTED_VDI_FORMAT`
+   * @param {(progress: number) => void} [opts.onProgress] - upload progress from 0 to 1
    * @returns {Promise<void>}
    */
-  async importContent(ref, content, { signal, format }) {
+  async importContent(ref, content, { signal, format, onProgress }) {
     assert.notEqual(format, undefined)
     // now we'll handle the VHD and qcow2 export
     if (!SUPPORTED_VDI_FORMAT.includes(format)) {
@@ -352,6 +353,7 @@ class Vdi {
       if (typeof content.on === 'function') {
         watchUploadProgress(content, content.length, progress => {
           ignoreErrors.call(this.call('task.set_progress', taskRef, progress))
+          onProgress?.(progress)
         })
       }
 

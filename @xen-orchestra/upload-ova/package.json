@@ -42,7 +42,7 @@
     "pw": "^0.0.4",
     "xdg-basedir": "^4.0.0",
     "xo-lib": "^0.11.2",
-    "xo-vmdk-to-vhd": "^2.5.10"
+    "xo-vmdk-to-vhd": "^2.5.11"
   },
   "devDependencies": {
     "@babel/cli": "^7.29.0",

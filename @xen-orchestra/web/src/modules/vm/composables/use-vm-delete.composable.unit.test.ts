@@ -116,7 +116,19 @@ describe('with protected VMs', () => {
     deleteAction.open([firstVm, protectedVm])
 
     expect(overlayMock.getOverlay().open).toHaveBeenCalledWith({
-      props: { deletableVms: [firstVm], protectedVms: [protectedVm] },
+      props: {
+        title: t('partial-deletion'),
+        summary: [
+          t('n-vms-protected-against-deletion', { n: 1 }),
+          t('only-n-of-total-vms-will-be-deleted', { n: 1, total: 2 }),
+        ],
+        info: t('protected-vms-delete-info', { n: 1 }),
+        actionableVms: [firstVm],
+        blockedVms: [protectedVm],
+        actionableLabel: t('deletable-vms'),
+        blockedLabel: t('protected-vms'),
+        confirmLabel: t('action:delete-n-vms', { n: 1 }),
+      },
     })
     expect(deleteModalMock.open).not.toHaveBeenCalled()
     expect(openTypeToConfirmModal).not.toHaveBeenCalled()

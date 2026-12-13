@@ -1,0 +1,114 @@
+<template>
+  <ApplianceHeader />
+  <div class="scroll-container">
+    <div class="appliance" :class="{ mobile: uiStore.isSmall }">
+      <UiAlert v-if="!isRegistered && upgrade === undefined" accent="warning" class="full-width">
+        <span class="typo-body-bold">{{ t('appliance:appliance-not-registered') }}</span>
+        <template #description>{{ t('appliance:appliance-not-registered-description') }}</template>
+      </UiAlert>
+      <div class="column main">
+        <ApplianceVersionCard
+          :channel="channelLabel"
+          :changelog-url
+          :checking="isCheckingUpdates"
+          :last-checked-at="lastCheckedAt"
+          :has-updates="hasUpdates"
+          :packages
+          :current-version
+          :next-version
+          :registered="isRegistered"
+          :upgrade
+          :upgrade-snapshots
+        />
+        <ApplianceHealthCheckCard />
+      </div>
+      <div class="column">
+        <ApplianceUpdateSettingsCard :channel="channelLabel" />
+      </div>
+    </div>
+  </div>
+</template>
+
+<script lang="ts" setup>
+import ApplianceHeader from '@/modules/admin/components/ApplianceHeader.vue'
+import ApplianceHealthCheckCard from '@/modules/appliance/components/health-check/ApplianceHealthCheckCard.vue'
+import ApplianceUpdateSettingsCard from '@/modules/appliance/components/settings/ApplianceUpdateSettingsCard.vue'
+import ApplianceVersionCard from '@/modules/appliance/components/version/ApplianceVersionCard.vue'
+import { useXoaChangelogUrl } from '@/modules/appliance/composables/use-xoa-changelog-url.composable.ts'
+import { useXoaUpdateChannelLabel } from '@/modules/appliance/composables/use-xoa-update-channel-label.composable.ts'
+import { useXoaUpgradeSnapshots } from '@/modules/appliance/composables/use-xoa-upgrade-snapshots.composable.ts'
+import { useXoaUpgrade } from '@/modules/appliance/composables/use-xoa-upgrade.composable.ts'
+import { useXoaPackages } from '@/modules/appliance/remote-resources/use-xoa-packages.ts'
+import UiAlert from '@core/components/ui/alert/UiAlert.vue'
+import { useUiStore } from '@core/stores/ui.store.ts'
+import { onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const uiStore = useUiStore()
+
+const { t } = useI18n()
+
+const { channelLabel } = useXoaUpdateChannelLabel()
+
+const { changelogUrl } = useXoaChangelogUrl()
+
+const {
+  packages,
+  hasUpdates,
+  currentVersion,
+  nextVersion,
+  isRegistered,
+  lastCheckedAt,
+  isCheckingUpdates,
+  checkUpdates,
+} = useXoaPackages()
+
+// App.vue keeps the packages subscribed (periodic check), so opening this page alone would not refetch them
+onMounted(() => {
+  if (isCheckingUpdates.value) {
+    return
+  }
+
+  void checkUpdates()
+})
+
+const { upgrade } = useXoaUpgrade()
+
+const { upgradeSnapshots } = useXoaUpgradeSnapshots()
+</script>
+
+<style lang="postcss" scoped>
+.scroll-container {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.appliance {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.8rem;
+  margin: 0.8rem;
+
+  .column {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    min-width: 0;
+  }
+
+  .main {
+    grid-column: span 2;
+  }
+
+  .full-width {
+    grid-column: 1 / -1;
+  }
+
+  &.mobile {
+    display: flex;
+    flex-direction: column;
+  }
+}
+</style>
