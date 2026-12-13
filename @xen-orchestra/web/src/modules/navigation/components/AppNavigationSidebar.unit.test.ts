@@ -4,6 +4,7 @@ import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { currentUserMock } from '@/test/mock-xo-current-user.ts'
+import { mockXoServerCollection, serverCollectionMock } from '@/test/mock-xo-server-collection.ts'
 import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import VtsTreeSearch from '@core/components/tree/VtsTreeSearch.vue'
 import UiTabItem from '@core/components/ui/tab-item/UiTabItem.vue'
@@ -14,8 +15,11 @@ mockXoCollections('pool', 'host')
 
 mockXoVmCollection()
 
+mockXoServerCollection()
+
 beforeEach(() => {
   xoCollectionsMock.reset()
+  serverCollectionMock.reset()
   vmCollectionMock.reset()
 })
 
