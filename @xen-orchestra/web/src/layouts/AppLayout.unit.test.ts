@@ -12,6 +12,8 @@ mockXoRoutes()
 
 const PAGE_CONTENT = 'Page content'
 
+const STUBS = { ApplianceUpgradeBanner: true }
+
 beforeEach(() => {
   currentUserMock.reset()
 })
@@ -21,7 +23,10 @@ async function mountLayoutWithoutUi() {
 
   await router.push({ name: '/(site)/vms', query: { ui: '0' } })
 
-  return mount(AppLayout, { slots: { default: PAGE_CONTENT }, global: createGlobalTestConfig({ router }) })
+  return mount(AppLayout, {
+    slots: { default: PAGE_CONTENT },
+    global: createGlobalTestConfig({ router, stubs: STUBS }),
+  })
 }
 
 it('holds the page behind a loader until the current user is known', async () => {
