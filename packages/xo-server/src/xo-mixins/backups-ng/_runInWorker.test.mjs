@@ -329,13 +329,16 @@ describe('runInWorker()', () => {
       assert.equal(worker.opts.cleanupSignal.aborted, true)
     })
 
-    it('forks no worker when the job run is already cancelled', async () => {
+    it('ends the run as interrupted when the job run is already cancelled, as in the xo-server process', async () => {
       const app = await createApp()
-      const worker = createWorker({ backup: () => assert.fail('the backup must not run') })
-      const { pRun } = run(app, worker, { signal: AbortSignal.abort() })
+      const worker = createWorker({ backup: noop })
+      const { pRoot, pRun } = run(app, worker, { signal: AbortSignal.abort() })
 
       await assert.rejects(pRun, { name: 'AbortError' })
-      assert.equal(worker.opts, undefined, 'runBackupWorker() is not called')
+      assert.equal(worker.opts.signal.aborted, true)
+      const log = await app.tasks.get((await pRoot).id)
+      assert.equal(log.status, 'interrupted')
+      assert.deepEqual(infos(log), [{ message: 'abort requested', data: { type: 'abortRequested' } }])
     })
 
     it('records an abort requested before the first event of the worker once the run task starts', async () => {
@@ -374,8 +377,8 @@ describe('runInWorker()', () => {
       assert.equal(worker.opts.killDelay, undefined)
     })
 
-    it('uses 5 minutes when backups.workerKillDelay is invalid or out of the range of setTimeout()', async () => {
-      for (const killDelay of ['5 minuts', -1, 2 ** 31]) {
+    it('uses 5 minutes when backups.workerKillDelay is invalid, under 1 minute or out of the range of setTimeout()', async () => {
+      for (const killDelay of ['5 minuts', -1, 59e3, 2 ** 31]) {
         const app = await createApp({ killDelay })
         const worker = createWorker({ backup: () => 'done' })
 

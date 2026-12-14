@@ -12,6 +12,10 @@ const { warn } = createLogger('xo:xo-mixins:backups-ng')
 // the longest delay of `setTimeout()`, which fires at once for a longer one
 const MAX_KILL_DELAY = 2 ** 31 - 1
 
+// above the 30 seconds between two progress reports of a merge (`RemoteDiskLineage` in `@xen-orchestra/backup-archive`),
+// with a margin: a worker that merges is never killed
+const MIN_KILL_DELAY = 60e3
+
 // the default of `backups.workerKillDelay` in config.toml, used in place of an invalid value: a mistake in this setting
 // does not stop the backups
 const DEFAULT_KILL_DELAY = 5 * 60e3
@@ -28,9 +32,9 @@ function getKillDelay(config) {
   if (delay === 0) {
     return
   }
-  if (!(delay > 0 && delay <= MAX_KILL_DELAY)) {
+  if (!(delay >= MIN_KILL_DELAY && delay <= MAX_KILL_DELAY)) {
     warn(
-      `backups.workerKillDelay must be 0 or between 1 ms and ${MAX_KILL_DELAY} ms, ${formatDelay(DEFAULT_KILL_DELAY)} used`,
+      `backups.workerKillDelay must be 0 or between ${MIN_KILL_DELAY} and ${MAX_KILL_DELAY} ms, ${formatDelay(DEFAULT_KILL_DELAY)} used`,
       { delay }
     )
     return DEFAULT_KILL_DELAY
@@ -120,9 +124,8 @@ export async function runInWorker({
 
   const unfollow = follow({ signals: followedSignals, cleanupSignal: followedCleanupSignal })
   try {
-    // a run aborted before it starts forks no worker, as `runInMainThread()` runs nothing
-    abortController.signal.throwIfAborted()
-
+    // a run aborted before it starts still forks the worker: its run task records the abort and ends `interrupted`, as
+    // in `runInMainThread()`
     await runBackupWorker(params, onLogFct, {
       signal: abortController.signal,
       cleanupSignal: cleanupController.signal,

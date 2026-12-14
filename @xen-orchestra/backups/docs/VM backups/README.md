@@ -334,7 +334,7 @@ runs it).
 ### End of a backup worker
 
 Once the cleanup of a run in a backup worker is skipped, xo-server kills the worker when it has received nothing from
-it for `backups.workerKillDelay` (5 minutes by default): SIGTERM, then SIGKILL 10 seconds later. A worker still there 10 seconds after SIGKILL (a process stuck in I/O on a network mount) is no longer waited for: the run ends as below, and the process is left to the system. A merge reports its
+it for `backups.workerKillDelay` (5 minutes by default, 1 minute at least): SIGTERM, then SIGKILL 10 seconds later. A worker still there 10 seconds after SIGKILL (a process stuck in I/O on a network mount) is no longer waited for: the run ends as below, and the process is left to the system. A merge reports its
 progress (the `progress` property of the `merge` task, when the percentage changes and at least every 30 seconds while
 blocks are merged), so a worker that copies the blocks of a merge is not killed, even when the skip of the cleanup waits
 for a merge of VHD directories. The other steps of a merge (opening the chain, writing the metadata, removing the merged
