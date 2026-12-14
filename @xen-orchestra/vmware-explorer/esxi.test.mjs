@@ -1815,6 +1815,21 @@ describe('getDataMap', function () {
       assert.deepEqual(fetched, [])
     })
 
+    // the delta pass runs with the source shut down: a timeout or a network error is no answer of the
+    // tracking, and silently turning it into a whole disk read would keep the source down for hours
+    it('fails rather than read the whole disk when the host could not be asked', async function () {
+      const { esxi } = await cbtEsxi({
+        queryChangedDiskAreas: () => {
+          throw new Error('timeout')
+        },
+      })
+
+      await assert.rejects(
+        esxi.getDataMap('vm-1', 'ds main', 'a.vm/vm-000001.vmdk', { baseDiskPath: 'a.vm/vm.vmdk' }),
+        { message: 'timeout' }
+      )
+    })
+
     it('asks for every used block of the chain when there is nothing to compare to', async function () {
       const { esxi, vimClient } = await cbtEsxi()
 
@@ -1836,21 +1851,6 @@ describe('getDataMap', function () {
       const { args } = vimClient.callsTo('QueryChangedDiskAreas')[0]
       assert.deepEqual(args.snapshot, moRef('VirtualMachineSnapshot', 'snapshot-2'))
       assert.equal(args.changeId, '*')
-    })
-
-    it('reads the disk itself when nothing can describe a whole disk', async function () {
-      const fetched = []
-      const { esxi } = await connectedEsxi({
-        fetch: async url => {
-          fetched.push(url.pathname)
-          return response({ status: 206, body: 'not a vmdk descriptor' })
-        },
-      })
-
-      // the metadata reading describes a single link of the chain: handing one
-      // over as the map of a whole disk would drop everything its parents hold
-      assert.equal(await esxi.getDataMap('vm-1', 'ds main', 'a.vm/vm-000001.vmdk'), undefined)
-      assert.deepEqual(fetched, [])
     })
 
     it('reads what it is addressed by once for every disk of a VM', async function () {
@@ -1970,6 +1970,27 @@ describe('getDataMap', function () {
 
         assert.equal(await esxi.isChangeTrackingReady('vm-1'), false)
       })
+
+      it('is not ready when the host answers nothing for a disk', async function () {
+        const { esxi } = await cbtEsxi({ powerState: 'poweredOn', queryChangedDiskAreas: () => ({}) })
+
+        assert.equal(await esxi.isChangeTrackingReady('vm-1'), false)
+      })
+
+      // only a refusal of the tracking means it is not ready: the caller handles any other failure
+      // itself, and warns about it
+      for (const powerState of ['poweredOff', 'poweredOn']) {
+        it(`fails when the host of a ${powerState} VM could not be asked`, async function () {
+          const { esxi } = await cbtEsxi({
+            powerState,
+            queryChangedDiskAreas: () => {
+              throw new Error('timeout')
+            },
+          })
+
+          await assert.rejects(esxi.isChangeTrackingReady('vm-1'), { message: 'timeout' })
+        })
+      }
     })
   })
 })

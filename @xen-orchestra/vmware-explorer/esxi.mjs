@@ -1779,8 +1779,12 @@ export default class Esxi extends EventEmitter {
           })
         } catch (error) {
           signal?.throwIfAborted()
-          info('the change tracking does not answer for a disk', { deviceKey: disk.key, error, vmId })
-          return false
+          if (error.code === 'FileFault' || error.code === 'NO_DATA_MAP') {
+            info('the change tracking does not answer for a disk', { deviceKey: disk.key, error, vmId })
+            return false
+          }
+
+          throw error
         }
       }
 
@@ -1794,8 +1798,12 @@ export default class Esxi extends EventEmitter {
         await this.#queryChangedDiskAreas(vmId, { changeId: '*', deviceKey: Number(disk.key), startOffset: 0 })
       } catch (error) {
         signal?.throwIfAborted()
-        info('the change tracking does not answer for a disk', { deviceKey: disk.key, error, vmId })
-        return false
+        if (error.code === 'FileFault' || error.code === 'NO_DATA_MAP') {
+          info('the change tracking does not answer for a disk', { deviceKey: disk.key, error, vmId })
+          return false
+        }
+
+        throw error
       }
     }
     return true
@@ -1935,13 +1943,19 @@ export default class Esxi extends EventEmitter {
       return await this.#getDataMapFromCbt(vmId, datastoreName, diskPath, { baseDiskPath, changeTracking, signal })
     } catch (error) {
       signal?.throwIfAborted()
-      // the host answers the same FileFault whether the disk is not tracked, the changeId is
-      // unknown or the tracking was reset: none of them can be told apart, and all of them are
-      // answered by reading the whole disk. The metadata of a delta on the datastore is no answer:
-      // ESXi 6.5+ writes it as SeSparse on VMFS6, whatever the format it is only one link of the
-      // chain, and the change tracking is asked first precisely to never depend on it
-      warn('error while getting the data map from the change tracking', { baseDiskPath, diskPath, error, vmId })
-      return undefined
+      if (error.code === 'FileFault' || error.code === 'NO_DATA_MAP' || error.code === 'NO_CHANGE_ID') {
+        // the host answers the same FileFault whether the disk is not tracked, the changeId is
+        // unknown or the tracking was reset: none of them can be told apart, and all of them are
+        // answered by reading the whole disk. The metadata of a delta on the datastore is no answer:
+        // ESXi 6.5+ writes it as SeSparse on VMFS6, whatever the format it is only one link of the
+        // chain, and the change tracking is asked first precisely to never depend on it
+        // NO_DATA_MAP / NO_CHANGE_ID are "the answer is unusable", anything else (timeout, network, session)
+        // propagates on purpose, so that it doesn't silently turn into a whole-disk read with the source shut down.
+        warn('error while getting the data map from the change tracking', { baseDiskPath, diskPath, error, vmId })
+        return undefined
+      }
+
+      throw error
     }
   }
 }
