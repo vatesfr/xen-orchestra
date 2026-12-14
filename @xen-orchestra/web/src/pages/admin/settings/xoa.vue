@@ -20,7 +20,6 @@
           :registered="!isKnownUnregistered"
           :upgrade
           :upgrade-snapshots
-          @check-again="checkUpdates()"
         />
         <ApplianceHealthCheckCard />
       </div>

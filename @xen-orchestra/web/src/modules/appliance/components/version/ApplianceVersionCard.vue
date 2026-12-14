@@ -63,7 +63,7 @@
         <template #description>
           <div class="check-failed">
             {{ t('appliance:check-failed-description') }}
-            <UiButton accent="brand" size="small" variant="secondary" @click="emit('checkAgain')">
+            <UiButton accent="brand" size="small" variant="secondary" @click="checkUpdates()">
               {{ t('action:check-again') }}
             </UiButton>
           </div>
@@ -98,6 +98,7 @@ import AppliancePackagesAccordion from '@/modules/appliance/components/packages/
 import ApplianceUpgradeProgress from '@/modules/appliance/components/version/ApplianceUpgradeProgress.vue'
 import ApplianceVersionBlock from '@/modules/appliance/components/version/ApplianceVersionBlock.vue'
 import ApplianceVersionUpToDate from '@/modules/appliance/components/version/ApplianceVersionUpToDate.vue'
+import { useXoaPackages } from '@/modules/appliance/remote-resources/use-xoa-packages.ts'
 import type { AppliancePackage } from '@/modules/appliance/types/appliance-package.type.ts'
 import type { ApplianceUpgrade } from '@/modules/appliance/types/appliance-upgrade.type.ts'
 import type { FrontXoVmSnapshot } from '@/modules/snapshot/components/remote-resources/use-xo-vm-snapshot-collection.ts'
@@ -131,11 +132,9 @@ const { checking, checkFailed, hasUpdates, packages, registered, upgrade, lastCh
   upgradeSnapshots?: FrontXoVmSnapshot[]
 }>()
 
-const emit = defineEmits<{
-  checkAgain: []
-}>()
-
 const { t } = useI18n()
+
+const { checkUpdates } = useXoaPackages()
 
 const statusTag = computed<{ label: string; accent: TagAccent; icon?: IconName } | undefined>(() => {
   if (upgrade !== undefined) {

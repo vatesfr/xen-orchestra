@@ -13,13 +13,7 @@ export const useXoaRegistration = defineRemoteResource({
   pollingIntervalMs: false,
   initialData: () => undefined as XoaRegistration | undefined,
   state: (data, context) => {
-    const isRegistered = computed(() => {
-      if (data.value === undefined) {
-        return undefined
-      }
-
-      return data.value.registered
-    })
+    const isRegistered = computed(() => data.value?.registered)
 
     const registrationEmail = computed(() => data.value?.email)
 

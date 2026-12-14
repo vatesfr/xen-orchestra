@@ -3,6 +3,7 @@ import AppliancePackagesAccordion from '@/modules/appliance/components/packages/
 import ApplianceUpgradeProgress from '@/modules/appliance/components/version/ApplianceUpgradeProgress.vue'
 import ApplianceVersionBlock from '@/modules/appliance/components/version/ApplianceVersionBlock.vue'
 import ApplianceVersionCard from '@/modules/appliance/components/version/ApplianceVersionCard.vue'
+import { useXoaPackages } from '@/modules/appliance/remote-resources/use-xoa-packages.ts'
 import type { AppliancePackage } from '@/modules/appliance/types/appliance-package.type.ts'
 import type { ApplianceUpgrade } from '@/modules/appliance/types/appliance-upgrade.type.ts'
 import type { FrontXoVmSnapshot } from '@/modules/snapshot/components/remote-resources/use-xo-vm-snapshot-collection.ts'
@@ -12,6 +13,7 @@ import { findParts } from '@/test/find-parts.ts'
 import { findCardLabelledValues } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import VtsStateHeroIllustration from '@core/components/state-hero/VtsStateHeroIllustration.vue'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
@@ -51,6 +53,16 @@ const UPDATE_AVAILABLE: VersionCardProps = {
   currentVersion: '5.100.0',
   nextVersion: '5.101.0',
 }
+
+const packagesResource = mockedExport(useXoaPackages)
+
+const checkUpdates = vi.fn()
+
+beforeEach(() => {
+  checkUpdates.mockReset()
+
+  packagesResource.mockReturnValue({ checkUpdates })
+})
 
 // The upgrade button runs its own jobs, the progress, the version blocks and the packages are covered by their own test
 function mountCard(props: Partial<VersionCardProps> = {}) {
@@ -393,7 +405,7 @@ describe('when the check failed', () => {
 
     await alert.getComponent(UiButton).trigger('click')
 
-    expect(wrapper.emitted('checkAgain')).toHaveLength(1)
+    expect(checkUpdates).toHaveBeenCalledOnce()
   })
 
   it('offers no link to what is new', () => {
