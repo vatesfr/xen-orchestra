@@ -1,6 +1,6 @@
-import type { XoProxyEditPayload } from '@/modules/proxy/jobs/xo-proxy-args.ts'
+import type { XoProxyEditPayload } from '@/modules/proxy/jobs/xo-proxy-edit-args.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
-import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { type FrontXoVm, useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { required, requiredIf, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
 import { computed, reactive } from 'vue'
@@ -9,13 +9,13 @@ import { useI18n } from 'vue-i18n'
 type ProxyEditFormData = {
   name: string
   address: string
-  vmUuid: string
+  vmUuid: FrontXoVm['id'] | ''
 }
 
 export function useXoProxyEditForm(proxy: FrontXoProxy) {
   const { t } = useI18n()
 
-  const { vms } = useXoVmCollection()
+  const { vms, getVmById } = useXoVmCollection()
 
   const formData = reactive<ProxyEditFormData>({
     name: proxy.name,
@@ -42,6 +42,20 @@ export function useXoProxyEditForm(proxy: FrontXoProxy) {
     placeholder: () => t('no-vm'),
     emptyOption: () => ({ value: '', label: t('no-vm') }),
     option: { label: 'name_label', value: 'id' },
+  })
+
+  const addressInfo = computed(() => {
+    if (formData.vmUuid === '') {
+      return t('proxy-address-info')
+    }
+
+    const vmIpAddress = getVmById(formData.vmUuid)?.mainIpAddress
+
+    if (vmIpAddress === undefined) {
+      return t('proxy-address-info')
+    }
+
+    return t('proxy-address-info-with-ip', { ip: vmIpAddress })
   })
 
   const payload = computed(() => {
@@ -81,8 +95,8 @@ export function useXoProxyEditForm(proxy: FrontXoProxy) {
     addressInputBindings: useField('address', () => ({
       label: t('address'),
       placeholder: t('ip-port-placeholder'),
-      info: t('proxy-address-info'),
+      info: addressInfo.value,
     })),
-    vmSelectBindings: useSelect(vmSelectId, () => ({ label: t('vm') })),
+    vmSelectBindings: useSelect(vmSelectId, () => ({ label: t('vm'), info: t('proxy-vm-info') })),
   }
 }

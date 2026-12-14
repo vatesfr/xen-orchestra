@@ -1,4 +1,5 @@
-import { xoProxyArg, xoProxyEditPayloadArg } from '@/modules/proxy/jobs/xo-proxy-args.ts'
+import { xoProxyArg } from '@/modules/proxy/jobs/xo-proxy-args.ts'
+import { xoProxyEditPayloadArg } from '@/modules/proxy/jobs/xo-proxy-edit-args.ts'
 import { fetchPatch } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'

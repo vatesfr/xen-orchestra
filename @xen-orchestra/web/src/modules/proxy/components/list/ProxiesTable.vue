@@ -1,5 +1,12 @@
 <template>
-  <div class="proxies-table">
+  <VtsStateHero v-if="isEmpty" format="table" type="no-data" size="medium">
+    <div class="empty-state">
+      <span>{{ t('no-proxy-yet') }}</span>
+      <p class="typo-body-regular description">{{ t('no-proxy-description') }}</p>
+      <UiLink size="medium" :href="xo5ProxiesHref" class="link">{{ t('deploy-proxy-in-xo-5') }}</UiLink>
+    </div>
+  </VtsStateHero>
+  <div v-else class="proxies-table">
     <UiTitle>
       {{ t('proxies') }}
       <template #action>
@@ -35,6 +42,7 @@ import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy
 import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { getVmIcon } from '@/modules/vm/utils/xo-vm.util.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
+import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
@@ -47,6 +55,7 @@ import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-q
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
 import { useProxyColumns } from '@core/tables/column-sets/proxy-columns.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { proxies, busy, error } = defineProps<{
@@ -87,15 +96,12 @@ const schema = useQueryBuilderSchema<FrontXoProxy>({
   version: useStringSchema(t('version')),
 })
 
+const isEmpty = computed(() => !busy && !error && proxies.length === 0)
+
 const state = useTableState({
   busy: () => busy,
   error: () => error,
-  empty: () =>
-    proxies.length === 0
-      ? t('no-proxy-deploy-in-xo-5')
-      : filteredProxies.value.length === 0
-        ? { type: 'no-result' }
-        : false,
+  empty: () => (filteredProxies.value.length === 0 ? { type: 'no-result' } : false),
 })
 
 const { HeadCells, BodyCells } = useProxyColumns({
@@ -105,9 +111,9 @@ const { HeadCells, BodyCells } = useProxyColumns({
   body: (proxy: FrontXoProxy) => {
     const vm = useGetVmById(() => proxy.vmUuid)
 
-    const { health, updates, updatesState, isUpgradeAvailable } = useXoProxyStatus(() => proxy)
+    const { health, proxyIcon, updates, updatesState } = useXoProxyStatus(() => proxy)
 
-    const { rowActions } = useXoProxyActions(() => proxy, isUpgradeAvailable)
+    const { isUpgradeAvailable, editAction, upgradeAction, moreActions } = useXoProxyActions(() => proxy)
 
     return {
       checkbox: r =>
@@ -115,7 +121,7 @@ const { HeadCells, BodyCells } = useProxyColumns({
           selected: isSelected(proxy.id),
           onToggle: () => toggleSelection(proxy.id),
         }),
-      proxy: r => r(proxy.name, { leftIcon: { icon: 'object:proxy' } }),
+      proxy: r => r(proxy.name, { leftIcon: { icon: proxyIcon.value } }),
       address: r => r(proxy.address ?? t('vm-ip-address')),
       vm: r => {
         if (proxy.vmUuid === undefined) {
@@ -130,14 +136,37 @@ const { HeadCells, BodyCells } = useProxyColumns({
       },
       version: r => r(proxy.version ?? ''),
       status: r => r(health.value.label, health.value.accent),
-      updates: r => (updatesState.value === 'unreachable' ? r([]) : r(updates.value.label, updates.value.accent)),
-      actions: r => r({ onClick: () => (selectedProxyId.value = proxy.id), actions: rowActions.value }),
+      updates: r =>
+        updatesState.value === 'unreachable' ? r([]) : r(updates.value.label, updates.value.accent, updates.value.icon),
+      actions: r =>
+        r({
+          onClick: () => (selectedProxyId.value = proxy.id),
+          actions: isUpgradeAvailable.value
+            ? [editAction.value, upgradeAction.value, ...moreActions.value]
+            : [editAction.value, ...moreActions.value],
+        }),
     }
   },
 })
 </script>
 
 <style scoped lang="postcss">
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.6rem;
+
+  .description {
+    max-width: 48rem;
+    color: var(--color-neutral-txt-secondary);
+  }
+
+  .link {
+    margin-top: 0.8rem;
+  }
+}
+
 .proxies-table {
   display: flex;
   flex-direction: column;

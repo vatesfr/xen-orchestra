@@ -10,6 +10,7 @@ export const useXoProxyHealth = defineRemoteResource({
   state: (health, context) => ({
     isProxyHealthReady: context.isReady,
     hasProxyHealthError: context.hasError,
+    isProxyHealthFetching: context.isFetching,
     reloadProxyHealth: context.forceReload,
   }),
 })

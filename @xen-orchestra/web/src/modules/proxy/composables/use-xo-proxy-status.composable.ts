@@ -3,6 +3,7 @@ import { useXoProxyHealth } from '@/modules/proxy/remote-resources/use-xo-proxy-
 import { useXoProxyUpdaterState } from '@/modules/proxy/remote-resources/use-xo-proxy-updater-state.ts'
 import type { InfoAccent } from '@core/components/ui/info/UiInfo.vue'
 import type { TagAccent } from '@core/components/ui/tag/UiTag.vue'
+import { type IconName, objectIcon } from '@core/icons'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { computed, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -16,7 +17,10 @@ export function useXoProxyStatus(rawProxy: MaybeRefOrGetter<FrontXoProxy>) {
 
   const { t } = useI18n()
 
-  const { isProxyHealthReady, hasProxyHealthError, reloadProxyHealth } = useXoProxyHealth({}, () => proxy.value.id)
+  const { isProxyHealthReady, hasProxyHealthError, isProxyHealthFetching, reloadProxyHealth } = useXoProxyHealth(
+    {},
+    () => proxy.value.id
+  )
 
   const { proxyUpdaterState, isProxyUpdaterStateReady, hasProxyUpdaterStateError } = useXoProxyUpdaterState(
     {},
@@ -33,6 +37,18 @@ export function useXoProxyStatus(rawProxy: MaybeRefOrGetter<FrontXoProxy>) {
     }
 
     return { label: t('status:checking'), accent: 'muted' }
+  })
+
+  const proxyIcon = computed((): IconName => {
+    if (hasProxyHealthError.value) {
+      return objectIcon('proxy', 'disconnected')
+    }
+
+    if (isProxyHealthReady.value) {
+      return objectIcon('proxy', 'connected')
+    }
+
+    return 'object:proxy'
   })
 
   const updatesState = computed((): ProxyUpdatesState => {
@@ -67,14 +83,14 @@ export function useXoProxyStatus(rawProxy: MaybeRefOrGetter<FrontXoProxy>) {
 
   const isUpgradeAvailable = computed(() => updatesState.value === 'upgrade-available')
 
-  const updates = computed((): { label: string; accent: TagAccent } => {
+  const updates = computed((): { label: string; accent: TagAccent; icon?: IconName } => {
     switch (updatesState.value) {
       case 'upgrade-available':
-        return { label: t('upgrade-available'), accent: 'warning' }
+        return { label: t('upgrade-available'), accent: 'info', icon: 'action:download' }
       case 'up-to-date':
-        return { label: t('up-to-date'), accent: 'success' }
+        return { label: t('up-to-date'), accent: 'success', icon: 'fa:check' }
       case 'not-registered':
-        return { label: t('not-registered'), accent: 'info' }
+        return { label: t('not-registered'), accent: 'warning', icon: 'fa:lock' }
       case 'checking':
         return { label: t('status:checking'), accent: 'muted' }
       default:
@@ -86,10 +102,12 @@ export function useXoProxyStatus(rawProxy: MaybeRefOrGetter<FrontXoProxy>) {
 
   return {
     health,
+    proxyIcon,
     updates,
     updatesState,
     isUpgradeAvailable,
     updatesMessage,
+    isProxyHealthFetching,
     reloadProxyHealth,
   }
 }

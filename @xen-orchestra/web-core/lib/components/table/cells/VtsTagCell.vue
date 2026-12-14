@@ -2,7 +2,7 @@
   <UiTableCell capped>
     <div :class="{ expanded: isExpanded }" class="vts-tag-cell">
       <UiTagsList v-if="isExpanded" class="tags">
-        <VtsTag v-for="tagItem of tags" :key="tagItem" :value="tagItem" :accent />
+        <VtsTag v-for="tagItem of tags" :key="tagItem" :value="tagItem" :accent :icon />
       </UiTagsList>
       <div v-else ref="container" class="tags">
         <UiTagsList ref="content" nowrap class="list">
@@ -11,6 +11,7 @@
             :key="tagItem"
             :value="tagItem"
             :accent
+            :icon
             :class="{ truncatable: tagItem === truncatableTag }"
             class="tag"
           />
@@ -43,6 +44,7 @@ import type { TagAccent } from '@core/components/ui/tag/UiTag.vue'
 import UiTagsList from '@core/components/ui/tag/UiTagsList.vue'
 import { useCollapseOnOverflow } from '@core/composables/collapse-on-overflow.composable.ts'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
+import type { IconName } from '@core/icons'
 import type { MaybeArray } from '@core/types/utility.type.ts'
 import { getNonEmptyTags } from '@core/utils/non-empty-tags.util.ts'
 import { toArray } from '@core/utils/to-array.utils.ts'
@@ -50,9 +52,10 @@ import { useToggle } from '@vueuse/shared'
 import { computed, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { tag, accent } = defineProps<{
+const { tag, accent, icon } = defineProps<{
   tag: MaybeArray<string>
   accent: TagAccent
+  icon?: IconName
 }>()
 
 const { t } = useI18n()

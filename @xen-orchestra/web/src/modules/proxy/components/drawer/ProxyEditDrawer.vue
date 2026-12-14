@@ -1,6 +1,6 @@
 <template>
   <UiDrawer @confirm="handleConfirm()" @dismiss="emit('cancel')">
-    <template #title>{{ t('action:edit-proxy') }}</template>
+    <template #title>{{ t('action:edit-proxy', { name: proxy.name }) }}</template>
 
     <template #content>
       <ProxyEditForm ref="form" :proxy />
@@ -15,7 +15,7 @@
 
 <script lang="ts" setup>
 import ProxyEditForm from '@/modules/proxy/components/form/ProxyEditForm.vue'
-import type { XoProxyEditPayload } from '@/modules/proxy/jobs/xo-proxy-args.ts'
+import type { XoProxyEditPayload } from '@/modules/proxy/jobs/xo-proxy-edit-args.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'

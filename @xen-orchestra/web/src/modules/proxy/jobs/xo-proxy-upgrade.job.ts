@@ -1,4 +1,5 @@
-import { xoProxiesArg, xoProxyUpgradeOptionsArg } from '@/modules/proxy/jobs/xo-proxy-args.ts'
+import { xoProxiesArg } from '@/modules/proxy/jobs/xo-proxy-args.ts'
+import { xoProxyUpgradeOptionsArg } from '@/modules/proxy/jobs/xo-proxy-upgrade-args.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import { ApiError } from '@/shared/error/api.error.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'

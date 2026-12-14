@@ -6,7 +6,7 @@
         {{ t('proxy-updates-unreachable') }}
       </p>
       <template v-else>
-        <UiTag :accent="updates.accent" :icon="tagIcon" variant="secondary">{{ updates.label }}</UiTag>
+        <UiTag :accent="updates.accent" :icon="updates.icon" variant="secondary">{{ updates.label }}</UiTag>
         <template v-if="isUpgradeAvailable">
           <p v-if="proxy.version !== undefined" class="typo-body-regular-small">
             {{ t('proxy-runs-version', { version: proxy.version }) }}
@@ -48,7 +48,6 @@ import UiPanelCard from '@core/components/ui/panel-card/UiPanelCard.vue'
 import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
 import UiTag from '@core/components/ui/tag/UiTag.vue'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { proxy } = defineProps<{
@@ -62,8 +61,6 @@ const { updates, updatesState, isUpgradeAvailable, updatesMessage } = useXoProxy
 const { upgradeAction } = useXoProxyUpgrade(() => [proxy])
 
 const { xo5ProxiesHref } = useXo5ProxiesRoute()
-
-const tagIcon = computed(() => (isUpgradeAvailable.value ? upgradeAction.value.icon : undefined))
 </script>
 
 <style lang="postcss" scoped>
