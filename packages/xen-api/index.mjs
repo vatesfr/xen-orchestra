@@ -365,6 +365,16 @@ export class Xapi extends EventEmitter {
     return this._allowUnauthorized
   }
 
+  // whether the connection goes through the XAPI relay of an xo-proxy
+  get relayed() {
+    return this._transport.relayClient !== undefined
+  }
+
+  // call handled by the relay itself, next to the pool (see transports/_relay.mjs)
+  relayCall(method, ...args) {
+    return this._sessionCall('xo-proxy.' + method, args)
+  }
+
   get httpProxy() {
     return this._httpProxy
   }

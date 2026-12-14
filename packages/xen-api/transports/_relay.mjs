@@ -7,6 +7,7 @@
 // Inside the decompressed stream, messages are length-prefixed (uint32 LE)
 // JSON arrays.
 
+import { createHash } from 'node:crypto'
 import zlib from 'node:zlib'
 
 const Z = zlib.constants
@@ -18,6 +19,20 @@ export const C_CALL = 0 // [C_CALL, id, method, params]
 export const C_SUBSCRIBE = 1 // [C_SUBSCRIBE, id, eventFromParams, debounce]
 export const C_HELLO = 2 // [C_HELLO, sessionKey | null, receivedCount] always the first message
 export const C_ACK = 3 // [C_ACK, receivedCount]
+
+// [C_RRD, id, sessionId, { address, step, start, metrics: { host: [regexpSources], vm: [...] } }]
+//
+// `rrd_updates` of one host (and its VMs), fetched by the proxy, with only the
+// columns whose metric matches one of the patterns of its type. Answered by a
+// S_RESULT with the same JSON structure as XAPI.
+//
+// Incremental: when the client already has rows, it adds `since` (timestamp of
+// its most recent row) and `legend` (legendHash of its columns). If the columns
+// are still the same, the proxy only fetches and returns the rows from `since`,
+// without `meta.legend`, and with `incremental: true`. The proxy keeps no state.
+export const C_RRD = 4
+
+export const legendHash = legend => createHash('sha1').update(legend.join('\n')).digest('base64')
 
 // proxy → client
 export const S_RESULT = 0 // [S_RESULT, id, result]

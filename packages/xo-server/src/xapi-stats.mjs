@@ -10,10 +10,13 @@ import uniq from 'lodash/uniq.js'
 import zipWith from 'lodash/zipWith.js'
 import { asyncEach } from '@vates/async-each'
 import { BaseError } from 'make-error'
+import { createLogger } from '@xen-orchestra/log'
 import { incorrectState } from 'xo-common/api-errors.js'
 import { parseDateTime } from '@xen-orchestra/xapi'
 
 export class FaultyGranularity extends BaseError {}
+
+const log = createLogger('xo:xapi-stats')
 
 // -------------------------------------------------------------------
 
@@ -79,6 +82,42 @@ const CLOCK_OFFSET_TTL = 60e3
 
 async function getServerTimestamp(xapi, hostRef) {
   return parseDateTime(await xapi.call('host.get_servertime', hostRef))
+}
+
+// Metrics fetched by default through the relay of an xo-proxy: strictly what
+// day-to-day management displays. Others are added one by one in the
+// configuration (`xapiStats.relayedMetrics`), with the names used in STATS.
+const DEFAULT_RELAYED_METRICS = {
+  host: ['cpus', 'load', 'memory', 'memoryFree', 'pifs'],
+  vm: ['cpus', 'memory', 'memoryFree', 'vifs', 'xvds'],
+}
+
+// RegExp sources matching the RRD metrics of the selected STATS entries
+function getRelayedPatterns(selection) {
+  const patterns = {}
+  for (const type of Object.keys(STATS)) {
+    const sources = (patterns[type] = [])
+    const add = entry => {
+      const { test } = entry
+      if (test === undefined) {
+        Object.values(entry).forEach(add)
+      } else if (typeof test === 'string') {
+        sources.push(`^${test}$`)
+      } else if (test instanceof RegExp) {
+        sources.push(test.source)
+      } else {
+        sources.push(entry.relayPattern)
+      }
+    }
+    for (const name of selection?.[type] ?? DEFAULT_RELAYED_METRICS[type]) {
+      const entry = STATS[type][name]
+      if (entry === undefined) {
+        throw new Error(`unknown ${type} metric: ${name}, expected one of ${Object.keys(STATS[type]).join(', ')}`)
+      }
+      add(entry)
+    }
+  }
+  return patterns
 }
 
 // -------------------------------------------------------------------
@@ -248,6 +287,7 @@ const STATS = {
     },
     memory: {
       test: metricType => metricType.endsWith('memory'),
+      relayPattern: 'memory$',
     },
     memoryTarget: {
       test: 'memory_target',
@@ -407,8 +447,53 @@ export default class XapiStats {
   // dashboard)
   #clockOffsets = {}
 
-  constructor() {
+  #getRelayedMetrics
+
+  constructor({ getRelayedMetrics } = {}) {
     this._statsByObject = {}
+    this.#getRelayedMetrics = getRelayedMetrics
+  }
+
+  _fetchRrdUpdates(xapi, host, step, timestamp) {
+    const direct = () =>
+      xapi
+        .getResource('/rrd_updates', {
+          host,
+          query: {
+            cf: 'AVERAGE',
+            host: 'true',
+            interval: step,
+            json: 'true',
+            start: timestamp,
+          },
+        })
+        .then(response => response.body.text())
+        .then(data => {
+          try {
+            // starting from XAPI 23.31, the response is valid JSON
+            return JSON.parse(data)
+          } catch (_) {
+            return JSON5.parse(data)
+          }
+        })
+
+    if (!xapi.relayed) {
+      return direct()
+    }
+
+    // the proxy fetches the RRD next to the host and only returns the metrics
+    // we use: one round trip, a fraction of the size
+    return xapi
+      .relayCall('rrd_updates', {
+        address: host.address,
+        metrics: getRelayedPatterns(this.#getRelayedMetrics?.()),
+        start: timestamp,
+        step,
+      })
+      .catch(error => {
+        log.warn('rrd_updates through the relay failed, falling back to a direct request', { error })
+        return direct()
+      })
   }
 
   async _getServerTimestamp(xapi, host) {
@@ -425,27 +510,7 @@ export default class XapiStats {
   _updateJsonCache(xapi, host, step, timestamp) {
     const hostUuid = host.uuid
     this.#hostCache[hostUuid] = this.#hostCache[hostUuid] ?? {}
-    const promise = xapi
-      .getResource('/rrd_updates', {
-        host,
-        query: {
-          cf: 'AVERAGE',
-          host: 'true',
-          interval: step,
-          json: 'true',
-          start: timestamp,
-        },
-      })
-      .then(response => response.body.text())
-      .then(data => {
-        let json
-        try {
-          // starting from XAPI 23.31, the response is valid JSON
-          json = JSON.parse(data)
-        } catch (_) {
-          json = JSON5.parse(data)
-        }
-
+    const promise = this._fetchRrdUpdates(xapi, host, step, timestamp).then(json => {
         const rows = json.data
         if (Array.isArray(rows)) {
           for (let i = 0; i < rows.length; i++) {

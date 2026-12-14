@@ -13,16 +13,19 @@ import WebSocket from 'ws'
 
 import XapiError from '../_XapiError.mjs'
 
+import auto from './auto.mjs'
 import UnsupportedTransport from './_UnsupportedTransport.mjs'
 import {
   C_ACK,
   C_CALL,
   C_HELLO,
+  C_RRD,
   C_SUBSCRIBE,
   Channel,
   E_UNSUPPORTED,
   E_XAPI,
   getAllRecordsClass,
+  legendHash,
   patch,
   RELAY_PATH,
   S_ERROR,
@@ -33,6 +36,9 @@ import {
 } from './_relay.mjs'
 
 const TOKEN_PREFIX = 'xo-proxy-relay:'
+
+// calls handled by the proxy itself instead of being forwarded to XAPI
+const RELAY_METHOD_PREFIX = 'xo-proxy.'
 const IDLE_TIMEOUT = 30e3
 const ACK_DELAY = 30e3
 const DEFAULT_PING_INTERVAL = 60e3
@@ -304,6 +310,9 @@ class RelayClient {
         return call.reject(toError(message[2]))
       }
       const result = message[2]
+      if (call.rrd !== undefined) {
+        return call.resolve(this.#mergeRrd(call.rrd, result))
+      }
       const cls = call.class
       if (cls !== undefined && result !== null && typeof result === 'object') {
         // same rule as the proxy: records returned by get_all_records become
@@ -387,8 +396,28 @@ class RelayClient {
 
     return new Promise((resolve, reject) => {
       const id = this.#nextId++
-      this.#calls.set(id, { resolve, reject, class: getAllRecordsClass(method) })
       clearTimeout(this.#idleTimer)
+      if (method.startsWith(RELAY_METHOD_PREFIX)) {
+        if (method !== RELAY_METHOD_PREFIX + 'rrd_updates') {
+          return reject(new Error('unknown relay method: ' + method))
+        }
+        // args: session id (added by xen-api), params
+        const params = args[1]
+        const key = JSON.stringify([params.address, params.step, params.metrics])
+        const cached = this.#rrd.get(key)
+        this.#calls.set(id, { resolve, reject, rrd: { key, start: params.start } })
+
+        // only ask for the rows we do not have yet
+        return this.channel.send([
+          C_RRD,
+          id,
+          args[0],
+          cached !== undefined && cached.rows.length !== 0 && cached.rows[0].t >= params.start
+            ? { ...params, legend: cached.hash, since: cached.rows[0].t }
+            : params,
+        ])
+      }
+      this.#calls.set(id, { resolve, reject, class: getAllRecordsClass(method) })
       this.channel.send([C_CALL, id, method, args])
     })
   }
@@ -440,6 +469,12 @@ class RelayClient {
 }
 
 export default opts => {
+  // nothing to relay through: behave as the default transport, so that this
+  // transport can be selected globally
+  if (opts.httpProxy === undefined) {
+    return auto(opts)
+  }
+
   const client = new RelayClient(opts)
   const call = (method, args) => client.call(method, args)
   call.relayClient = client

@@ -15,6 +15,7 @@ import {
   C_ACK,
   C_CALL,
   C_HELLO,
+  C_RRD,
   C_SUBSCRIBE,
   Channel,
   diff,
@@ -58,8 +59,12 @@ class RelaySession {
   #expireTimer
   #resumeTimeout
   #subId
+  #origin
   #url
   #ws
+
+  // compiled metric filters of C_RRD, by their serialized patterns
+  #rrdFilters = new Map()
 
   // number of messages sent to the client since the beginning of the session
   #sent = 0
@@ -85,7 +90,8 @@ class RelaySession {
 
   constructor({ target, plain, insecure, resumeTimeout }) {
     this.target = target
-    this.#url = `${plain ? 'http' : 'https'}://${target}/jsonrpc`
+    this.#origin = plain ? 'http://' : 'https://'
+    this.#url = `${this.#origin}${target}/jsonrpc`
     this.#resumeTimeout = resumeTimeout
     this.#dispatcher = new Agent({
       allowH2: false,
@@ -243,7 +249,63 @@ class RelaySession {
       this.#subscribe(message[1], message[2], clamp(message[3], 0, 60e3, 200))
     } else if (type === C_ACK) {
       this.#ack(message[1])
+    } else if (type === C_RRD) {
+      this.#rrd(message[1], message[2], message[3])
     }
+  }
+
+  // `rrd_updates` of a host, reduced to the requested metrics
+  //
+  // The whole window is sent each time: rows already sent are in the history
+  // of the zstd stream and cost almost nothing.
+  async #rrd(id, sessionId, { address, step, start, metrics }) {
+    let json
+    try {
+      const query = new URLSearchParams({
+        cf: 'AVERAGE',
+        host: 'true',
+        interval: step,
+        json: 'true',
+        session_id: sessionId,
+        start,
+      })
+      const res = await request(`${this.#origin}${address}/rrd_updates?${query}`, {
+        dispatcher: this.#dispatcher,
+      })
+      if (((res.statusCode / 100) | 0) !== 2) {
+        res.body.dump().catch(Function.prototype)
+        throw new Error('rrd_updates: unexpected statusCode ' + res.statusCode)
+      }
+      json = await res.body.json()
+
+      const key = JSON.stringify(metrics)
+      let filter = this.#rrdFilters.get(key)
+      if (filter === undefined) {
+        filter = {}
+        for (const type of Object.keys(metrics)) {
+          filter[type] = new RegExp(metrics[type].map(source => `(?:${source})`).join('|'))
+        }
+        this.#rrdFilters.set(key, filter)
+      }
+
+      const { legend } = json.meta
+      const kept = []
+      for (let i = 0; i < legend.length; ++i) {
+        // AVERAGE:<type>:<uuid>:<metric>
+        const parts = legend[i].split(':')
+        if (filter[parts[1]]?.test(parts.slice(3).join(':'))) {
+          kept.push(i)
+        }
+      }
+      json.meta.legend = kept.map(i => legend[i])
+      for (const row of json.data) {
+        const { values } = row
+        row.values = kept.map(i => values[i])
+      }
+    } catch (error) {
+      return this.#send([S_ERROR, id, this.#serializeError(error)])
+    }
+    this.#send([S_RESULT, id, json])
   }
 
   #serializeError(error) {
