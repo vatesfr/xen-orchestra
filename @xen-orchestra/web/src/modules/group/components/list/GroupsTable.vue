@@ -6,7 +6,7 @@
         <slot name="title-actions" />
       </template>
     </UiTitle>
-    <VtsQueryBuilder v-bind="searchBindings" :schema />
+    <VtsQueryBuilder v-if="rawGroups.length > 0" v-bind="searchBindings" :schema />
     <div class="container">
       <VtsTableBulkActions :actions="bulkActions" />
       <VtsTable :state :pagination-bindings :selection-bindings sticky="right">

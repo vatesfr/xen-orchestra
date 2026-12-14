@@ -3,7 +3,7 @@
     <UiTitle>
       {{ t('privileges') }}
     </UiTitle>
-    <VtsQueryBuilder v-bind="searchBindings" :schema />
+    <VtsQueryBuilder v-if="privileges.length > 0" v-bind="searchBindings" :schema />
     <VtsTable :state :pagination-bindings sticky="right">
       <thead>
         <tr>

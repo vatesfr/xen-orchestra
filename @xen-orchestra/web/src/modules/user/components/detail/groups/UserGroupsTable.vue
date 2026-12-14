@@ -10,7 +10,7 @@
     @detach="detachSelectedGroups({ detached: true, onSuccess: selectionBindings.onClearSelection })"
   >
     <template #filter>
-      <VtsQueryBuilder v-bind="searchBindings" :schema />
+      <VtsQueryBuilder v-if="groups.length > 0" v-bind="searchBindings" :schema />
     </template>
     <VtsTable :state :pagination-bindings :selection-bindings sticky="right">
       <thead>

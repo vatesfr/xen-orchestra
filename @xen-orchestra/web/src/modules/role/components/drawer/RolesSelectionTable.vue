@@ -1,6 +1,6 @@
 <template>
   <div class="roles-selection-table">
-    <VtsQueryBuilder v-bind="searchBindings" :schema />
+    <VtsQueryBuilder v-if="roles.length > 0" v-bind="searchBindings" :schema />
     <VtsTable :state :pagination-bindings :selection-bindings>
       <thead>
         <tr>
