@@ -406,6 +406,24 @@ export type XoApp = EventEmitter & {
     srId: XoSr['id'],
     settings?: { mapVdisSrs?: Record<string, XoSr['id']> }
   ): Promise<void>
+  /** restores the VM backup archive on the SR and returns the id of the restored VM */
+  importVmBackupNg(
+    backupId: XoVmBackupArchive['id'],
+    srId: XoSr['id'],
+    settings?: {
+      additionalVmTag?: string
+      /** restore target of each disk, keyed by the `disks[].uuid` of the archive */
+      mapVdisSrs?: Record<
+        string,
+        | { type: 'restore'; sr?: XoSr['id'] }
+        | { type: 'live-mount'; host: XoHost['id']; cacheSr?: XoSr['id'] }
+        | { type: 'ignore' }
+      >
+      newMacAddresses?: boolean
+      useDifferentialRestore?: boolean
+      vmNamePrefix?: string
+    }
+  ): Promise<XoVm['id']>
   /* validate, apply and persist the configuration of a plugin */
   configurePlugin(id: string, configuration: unknown, mergeWithExisting?: boolean): Promise<void>
   /* connect a server (XCP-ng/XenServer) */

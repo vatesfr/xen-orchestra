@@ -5,6 +5,41 @@ export interface MountLiveDiskBody {
   hostId: string
 }
 
+export type RestoreVmDiskTarget =
+  | {
+      /** Copy the disk onto an SR. */
+      type: 'restore'
+      /** Destination SR, the `srId` of the restore when omitted. */
+      sr?: string
+    }
+  | {
+      /** Attach the backup disk itself to the restored VM, without copying it. Incremental backups only. */
+      type: 'live-mount'
+      /** Host to which the disk is attached. Every live mounted disk of a restore must use the same host. */
+      host: string
+      /** SR holding a local copy of the disk, which makes it writable. Read only when omitted. */
+      cacheSr?: string
+    }
+  | {
+      /** Leave the disk out of the restored VM. */
+      type: 'ignore'
+    }
+
+export interface RestoreVmBody {
+  /** SR on which the VM is restored. */
+  srId: string
+  /** Restore target of each disk, keyed by one of the archive's `disks[].uuid`. A disk without entry is copied onto `srId`. */
+  mapVdisSrs?: Record<string, RestoreVmDiskTarget>
+  /** Generate new MAC addresses for the VIFs of the restored VM. */
+  newMacAddresses?: boolean
+  /** Incremental backups only: reuse the data of the disks still present on the pool and transfer only the differences. */
+  useDifferentialRestore?: boolean
+  /** Tag added to the restored VM. */
+  additionalVmTag?: string
+  /** Prefix added to the name of the restored VM. */
+  vmNamePrefix?: string
+}
+
 export interface HealthCheckBody {
   /** SR on which the archive is restored for the duration of the check. */
   srId: string

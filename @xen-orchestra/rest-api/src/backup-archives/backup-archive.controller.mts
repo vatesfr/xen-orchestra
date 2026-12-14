@@ -26,6 +26,7 @@ import type {
   XoBackupRepository,
   XoHost,
   XoSr,
+  XoVm,
   XoVmBackupArchive,
 } from '@vates/types'
 
@@ -51,11 +52,12 @@ import {
   backupArchiveFiles,
   backupArchiveIds,
   partialBackupArchives,
+  restoredVmId,
 } from '../open-api/oa-examples/backup-archive.oa-example.mjs'
 import { taskLocation } from '../open-api/oa-examples/task.oa-example.mjs'
 import { SendObjects } from '../helpers/helper.type.mjs'
 import { BACKUP_ARCHIVE_TYPES, BackupArchiveService, type BackupArchiveType } from './backup-archive.service.mjs'
-import type { HealthCheckBody, MountLiveDiskBody } from './backup-archive.type.mjs'
+import type { HealthCheckBody, MountLiveDiskBody, RestoreVmBody } from './backup-archive.type.mjs'
 import { acl, autoBindService } from '../middlewares/acl.middleware.mjs'
 
 // MIME type of the archive streamed by the file-download routes, by requested format.
@@ -535,6 +537,55 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
       sync,
       statusCode: noContentResp.status,
       taskProperties: { name: 'health check backup archive', objectId: archiveId, params: body },
+    })
+  }
+
+  /**
+   * Restore a VM backup archive on an SR, as a new VM. Only a VM backup archive can be restored this way.
+   *
+   * By default every disk is copied onto `srId`. Use `mapVdisSrs` to copy a disk onto another SR, to
+   * live mount it or to leave it out of the restored VM.
+   *
+   * Returns the id of the restored VM. The VM is not started.
+   *
+   * Requires admin privileges.
+   *
+   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc/xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
+   * @example body { "srId": "c4284e12-37c9-7967-b9e8-83ef229c3e03", "newMacAddresses": true }
+   */
+  @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/restore_vm')
+  @Middlewares(json())
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response<{ id: Unbrand<XoVm>['id'] }>(createdResp.status, createdResp.description, restoredVmId)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(invalidParameters.status, invalidParameters.description)
+  async restoreVm(
+    @Path() id: string,
+    @Body() body: RestoreVmBody,
+    @Query() sync?: boolean
+  ): CreateActionReturnType<{ id: Unbrand<XoVm>['id'] }> {
+    const archiveId = id as XoVmBackupArchive['id']
+    const { srId, ...settings } = body
+
+    // fail with a 404 instead of a failed task when the archive or the target SR does not exist
+    await this.#backupArchiveService.getVmBackupArchive(archiveId)
+    this.restApi.getObject<XoSr>(srId as XoSr['id'], 'SR')
+
+    const action = async () => ({
+      id: await this.#backupArchiveService.restoreVm(
+        archiveId,
+        srId as XoSr['id'],
+        settings as Parameters<BackupArchiveService['restoreVm']>[2]
+      ),
+    })
+
+    return this.createAction<{ id: Unbrand<XoVm>['id'] }>(action, {
+      sync,
+      statusCode: createdResp.status,
+      taskProperties: { name: 'restore VM backup archive', objectId: archiveId, params: body },
     })
   }
 }
