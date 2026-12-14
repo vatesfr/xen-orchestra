@@ -3,8 +3,8 @@
   <FormCheckbox
     v-model="bootable"
     :label="t('bootable')"
-    :disabled="!isPv"
-    :disabled-reason="!isPv ? t('pv-vms-only') : undefined"
+    :disabled="bootableDisabledReason !== undefined"
+    :disabled-reason="bootableDisabledReason"
   />
 </template>
 
@@ -13,7 +13,7 @@ import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
 import { useI18n } from 'vue-i18n'
 
 defineProps<{
-  isPv: boolean
+  bootableDisabledReason: string | undefined
 }>()
 
 const readOnly = defineModel<boolean>('readOnly', { required: true })

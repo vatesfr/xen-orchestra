@@ -32,9 +32,9 @@
           </div>
         </div>
 
-        <div v-if="hasVm && source === VDI_SOURCE.EMPTY" class="form">
+        <div v-if="source === VDI_SOURCE.EMPTY" class="form">
           <UiTitle>{{ t('options') }}</UiTitle>
-          <NewVdiOptions v-model:read-only="readOnly" v-model:bootable="bootable" :is-pv />
+          <NewVdiOptions v-model:read-only="readOnly" v-model:bootable="bootable" :bootable-disabled-reason />
         </div>
       </div>
     </template>
@@ -56,7 +56,7 @@ import {
   type VdiCreateOrImportPayload,
   useVdiCreateOrImportForm,
 } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
-import { getVdiFormTargetVm, type VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
 import FormTextarea from '@/shared/components/form/FormTextarea.vue'
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import VtsFileInput from '@core/components/file-input/VtsFileInput.vue'
@@ -86,12 +86,9 @@ const { source, srSelectBindings, nameInputBindings, descriptionInputBindings, s
   useVdiCreateOrImportForm(() => target)
 
 // Destructured so the template unwraps their refs
-const { allocatedSpaceBindings, readOnly, bootable, isPv } = sourceForms.empty
+const { allocatedSpaceBindings, readOnly, bootable, bootableDisabledReason } = sourceForms.empty
 
 const { fileBindings } = sourceForms.file
-
-// The options set how the VDI is attached to its VM: without a VM, it stays unattached
-const hasVm = computed(() => getVdiFormTargetVm(target) !== undefined)
 
 // Every source but Empty imports existing content
 const confirmLabel = computed(() => (source.value === VDI_SOURCE.EMPTY ? t('action:create') : t('action:import')))

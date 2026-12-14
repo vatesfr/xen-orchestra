@@ -40,13 +40,15 @@ describe('validate', () => {
   })
 })
 
-describe('isPv', () => {
+describe('bootableDisabledReason', () => {
   it.each([
-    [true, 'a PV VM', VDI_FORM_PV_VM],
-    [false, 'an HVM VM', VDI_FORM_VM],
-    [false, 'no VM', undefined],
-  ])('is %s for %s', (isPv, _, vm) => {
-    expect(mountNewVdiForm({ vm }).isPv).toBe(isPv)
+    [undefined, 'a PV VM', VDI_FORM_PV_VM],
+    ['pv-vms-only', 'an HVM VM', VDI_FORM_VM],
+    ['only-available-when-attached-to-vm', 'no VM', undefined],
+  ])('is %s for %s', (key, _, vm) => {
+    const form = mountNewVdiForm({ vm })
+
+    expect(form.bootableDisabledReason).toBe(key === undefined ? undefined : form.t(key))
   })
 })
 

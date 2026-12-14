@@ -39,6 +39,15 @@ export function useNewVdiForm(rawVm: MaybeRefOrGetter<FrontXoVm | undefined>) {
 
   const isPv = computed(() => vm.value?.virtualizationMode === DOMAIN_TYPE.PV)
 
+  // Bootable is a setting of the VBD: a VDI attached to no VM has none
+  const bootableDisabledReason = computed(() => {
+    if (vm.value === undefined) {
+      return t('only-available-when-attached-to-vm')
+    }
+
+    return isPv.value ? undefined : t('pv-vms-only')
+  })
+
   function buildPayload(shared: VdiBasePayload): NewVdiPayload {
     return {
       ...shared,
@@ -54,7 +63,7 @@ export function useNewVdiForm(rawVm: MaybeRefOrGetter<FrontXoVm | undefined>) {
     allocatedSpaceBindings: useField('allocatedSpace', () => ({ label: t('allocated-space'), required: true })),
     readOnly,
     bootable,
-    isPv,
+    bootableDisabledReason,
     validate,
     buildPayload,
   }

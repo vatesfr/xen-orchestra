@@ -1438,6 +1438,7 @@
   "on": "On",
   "on-object": "on {object}",
   "only-available-for-local-storage-repositories": "Only available for local storage repositories",
+  "only-available-when-attached-to-vm": "Only available when attached to a VM",
   "only-available-when-ssh-account-enabled": "Only available when the SSH account is enabled",
   "only-available-with-static-ip": "Only available with a static IP",
   "only-backup-repositories-using-this-proxy": "Only backup repositories using this proxy can be selected.",

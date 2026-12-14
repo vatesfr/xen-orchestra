@@ -13,6 +13,7 @@ import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections
 import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
 import {
+  DETACHED_EMPTY_VDI_PAYLOAD,
   EMPTY_VDI_RESULT,
   IMPORT_VDI_PAYLOAD,
   IMPORT_VDI_RESULT,
@@ -147,20 +148,27 @@ describe('source', () => {
     expect(findTitles(wrapper)).not.toContain(t('options'))
   })
 
-  it('shows the allocated space and no options for an empty VDI attached to no VM', async () => {
+  it('shows the allocated space and the options of an empty VDI attached to no VM', async () => {
     const wrapper = await mountDrawer({ target: VDI_FORM_SR_TARGET })
 
-    expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([NewVdiAllocatedSpaceInput])
-    expect(findTitles(wrapper)).not.toContain(t('options'))
+    expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([NewVdiAllocatedSpaceInput, NewVdiOptions])
+    expect(findTitles(wrapper)).toContain(t('options'))
   })
 })
 
 describe('Empty source', () => {
   it.each([
-    [true, 'an HVM VM', VDI_FORM_VM],
-    [false, 'a PV VM', VDI_FORM_PV_VM],
-  ])('disables Bootable: %s for %s', async (disabled, _, vm) => {
-    expect(getUiCheckbox(await mountDrawer({ target: { vm } }), t('bootable')).props('disabled')).toBe(disabled)
+    [true, 'an HVM VM', { vm: VDI_FORM_VM }],
+    [false, 'a PV VM', { vm: VDI_FORM_PV_VM }],
+    [true, 'no VM', VDI_FORM_SR_TARGET],
+  ])('disables Bootable: %s for %s', async (disabled, _, target) => {
+    expect(getUiCheckbox(await mountDrawer({ target }), t('bootable')).props('disabled')).toBe(disabled)
+  })
+
+  it('keeps Read-only enabled without a VM', async () => {
+    const wrapper = await mountDrawer({ target: VDI_FORM_SR_TARGET })
+
+    expect(getUiCheckbox(wrapper, t('read-only')).props('disabled')).toBe(false)
   })
 
   it('keeps the checked options after an import source was chosen', async () => {
@@ -295,6 +303,18 @@ describe('confirm', () => {
 
     expect(wrapper.emitted('confirm')).toEqual([
       [{ ...EMPTY_VDI_RESULT, payload: { ...EMPTY_VDI_PAYLOAD, read_only: true, bootable: true } }],
+    ])
+  })
+
+  it('confirms with the read-only VDI to create on no VM', async () => {
+    const wrapper = await mountDrawer({ target: VDI_FORM_SR_TARGET })
+    await fillEmptyVdi(wrapper)
+    await getCheckbox(wrapper, t('read-only')).setValue(true)
+
+    await submitDrawer(wrapper)
+
+    expect(wrapper.emitted('confirm')).toEqual([
+      [{ ...EMPTY_VDI_RESULT, payload: { ...DETACHED_EMPTY_VDI_PAYLOAD, read_only: true } }],
     ])
   })
 
