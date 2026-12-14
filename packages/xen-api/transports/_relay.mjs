@@ -212,12 +212,18 @@ export class Channel {
 
   #parse(onMessage) {
     while (this.#bufferedLength >= 4) {
-      let buf = this.#buffered.length === 1 ? this.#buffered[0] : Buffer.concat(this.#buffered, this.#bufferedLength)
-      this.#buffered = [buf]
-      const length = buf.readUInt32LE(0)
-      if (buf.length < 4 + length) {
+      // the length prefix itself may be split between chunks
+      if (this.#buffered[0].length < 4) {
+        this.#buffered = [Buffer.concat(this.#buffered, this.#bufferedLength)]
+      }
+      const length = this.#buffered[0].readUInt32LE(0)
+      if (this.#bufferedLength < 4 + length) {
         return
       }
+
+      // Chunks are only merged once the whole message has been received:
+      // merging at each chunk copies a message of several MB hundreds of times.
+      let buf = this.#buffered.length === 1 ? this.#buffered[0] : Buffer.concat(this.#buffered, this.#bufferedLength)
       const message = JSON.parse(buf.toString('utf8', 4, 4 + length))
       this.receivedRaw += length
       buf = buf.subarray(4 + length)
