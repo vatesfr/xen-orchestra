@@ -256,7 +256,7 @@ export class VmService {
   async ejectCd(id: XoVm['id'], vbdIds?: XoVbd['id'][]): Promise<void> {
     const vm = this.#restApi.getObject<XoVm>(id, 'VM')
 
-    // XAPI only allows VBD.eject on a halted or running VM
+    // XAPI refuses VBD.eject on a suspended VM, a paused one is refused as well: it has not been tested
     if (vm.power_state !== VM_POWER_STATE.HALTED && vm.power_state !== VM_POWER_STATE.RUNNING) {
       throw incorrectState({
         actual: vm.power_state,

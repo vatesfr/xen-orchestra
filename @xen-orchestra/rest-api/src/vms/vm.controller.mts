@@ -682,6 +682,7 @@ export class VmController extends XapiXoController<XoVm> {
       taskProperties: {
         name: 'eject CD from VM',
         objectId: vmId,
+        params: body,
       },
     })
   }
