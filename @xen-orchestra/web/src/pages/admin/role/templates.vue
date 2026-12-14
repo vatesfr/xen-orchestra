@@ -1,6 +1,9 @@
 <template>
   <UiHeadBar icon="fa:plus">
     {{ t('role:new-from-template') }}
+    <template #status>
+      <BetaBadge />
+    </template>
   </UiHeadBar>
 
   <VtsContentSidePanel class="templates">
@@ -21,6 +24,7 @@ import {
   type FrontXoRoleTemplate,
   useXoRoleTemplateCollection,
 } from '@/modules/role/remote-resources/use-xo-role-template-collection.ts'
+import BetaBadge from '@/shared/components/BetaBadge.vue'
 import VtsContentSidePanel from '@core/components/layout/VtsContentSidePanel.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiHeadBar from '@core/components/ui/head-bar/UiHeadBar.vue'
