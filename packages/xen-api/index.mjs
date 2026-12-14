@@ -1094,14 +1094,24 @@ export class Xapi extends EventEmitter {
     const callId = Math.random().toString(36).slice(2)
     const startTime = Date.now()
     debug(`${this._humanId}: ${method} started`, { callId, args: obfuscated })
+
+    // a call which fails (e.g. the timeout below) does not stop its request:
+    // without this signal, the response would keep being downloaded in the
+    // background, taking bandwidth from the next calls on a slow link
+    const controller = new AbortController()
     try {
-      const result = await pTimeout.call(this._addSyncStackTrace(this._transport(method, args, requestOpts)), timeout)
+      const result = await pTimeout.call(
+        this._addSyncStackTrace(this._transport(method, args, { ...requestOpts, signal: controller.signal })),
+        timeout
+      )
 
       const duration = Date.now() - startTime
       debug(`${this._humanId}: ${method} succeeded after ${ms(duration)}`, { callId, result })
 
       return result
     } catch (error) {
+      controller.abort()
+
       const duration = Date.now() - startTime
 
       debug(`${this._humanId}: ${method} failed after ${ms(duration)}`, { callId, error })
