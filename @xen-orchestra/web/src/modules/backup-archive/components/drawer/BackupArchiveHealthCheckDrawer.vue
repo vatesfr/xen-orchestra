@@ -21,7 +21,7 @@
       <VtsOverlayCancelButton @click="emit('cancel')" />
 
       <VtsOverlayConfirmButton>
-        {{ t('action:run-health-check') }}
+        {{ t('action:run') }}
       </VtsOverlayConfirmButton>
     </template>
   </UiDrawer>
