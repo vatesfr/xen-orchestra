@@ -1,21 +1,21 @@
 <template>
-  <MenuItem
-    v-tooltip="!canOpenCreateOrImportDrawer && openCreateOrImportDrawerErrorMessage"
-    accent="neutral"
+  <VtsActionButton
+    variant="tertiary"
+    accent="brand"
     icon="fa:plus"
+    :hint="openCreateOrImportDrawerErrorMessage"
     :disabled="!canOpenCreateOrImportDrawer"
     :busy="isCreatingVdi"
     @click="openCreateOrImportDrawer()"
   >
     {{ t('action:create-or-import-new-vdi') }}
-  </MenuItem>
+  </VtsActionButton>
 </template>
 
 <script lang="ts" setup>
 import { useVdiCreateOrImport } from '@/modules/vdi/composables/use-vdi-create-or-import.composable.ts'
 import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
-import MenuItem from '@core/components/menu/MenuItem.vue'
-import { vTooltip } from '@core/directives/tooltip.directive.ts'
+import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 import { useI18n } from 'vue-i18n'
 
 const { target } = defineProps<{
