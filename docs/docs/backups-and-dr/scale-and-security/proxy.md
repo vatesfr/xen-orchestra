@@ -110,6 +110,8 @@ If you see this error: `The backup will not be run on this remote because it's n
 <UiDetail src="/img/xo5/remote_not_compatible_with_proxy.png" alt="A backup job form showing the error tooltip: the backup will not be run on this remote because it's not compatible with the selected proxy" width={700} />
 :::
 
+A backup job run by a proxy can be aborted, and its cleanup skipped, like any other backup job. If the proxy is too old to support it, the abort fails with `forbidden operation`, whose reason is `the proxy … is too old to abort a backup, upgrade it`, and the job goes on. The backup log shows this failure as a warning. In that case, update the proxy.
+
 ## Live mount through a proxy {#live-mount}
 
 A disk can be [live mounted](../backup-features-and-settings.md#live-mount) from a BR handled by a proxy, just like from any other BR. Since only the proxy can read that BR, **the proxy serves the disk**, not the main XOA:
