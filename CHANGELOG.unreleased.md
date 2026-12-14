@@ -20,6 +20,8 @@
 
 - [REST API] `PATCH /rest/v0/acl-privileges/{id}` accepts `"selector": null` to remove the selector of a privilege, it used to be rejected as an invalid parameter (PR [#11042](https://github.com/vatesfr/xen-orchestra/pull/11042))
 - [Rolling Pool Update] Resuming an update while the VM migrations of the interrupted evacuation are still running no longer fails with `CANNOT_EVACUATE_HOST`: XO waits for them to finish before evacuating the host again (PR [#11030](https://github.com/vatesfr/xen-orchestra/pull/11030))
+- [SDN Controller] A host that joins a pool with private networks is now wired into them as soon as the host is enabled (PR [#10903](https://github.com/vatesfr/xen-orchestra/pull/10903))
+- [SDN Controller] When a host is ejected from a pool, the tunnels to it are now removed from the remaining hosts (including the star-center host), so no stale tunnel is left on the pool after a host leaves a pool with private networks (PR [#10903](https://github.com/vatesfr/xen-orchestra/pull/10903))
 
 ### Packages to release
 
@@ -46,4 +48,5 @@
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi minor
 - xo-server minor
+- xo-server-sdn-controller patch
 <!--packages-end-->
