@@ -1392,6 +1392,7 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
     vmsdStatus = 404,
     device = [VMXNET3, E1000E],
     guestNet = GUEST_NET,
+    datastoreSummaries = DATASTORE_SUMMARIES,
   } = {}) => {
     const requested = []
     const { esxi } = await connectedEsxi({
@@ -1400,7 +1401,7 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
         RetrievePropertiesEx: ({ specSet }) => {
           const { pathSet, type } = specSet[0].propSet[0]
           if (type === 'Datastore') {
-            return page(DATASTORE_SUMMARIES)
+            return page(datastoreSummaries)
           }
           if (type !== 'VirtualMachine') {
             return page(DATACENTERS)
@@ -1449,6 +1450,23 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
     const { disks } = await esxi.getTransferableVmMetadata('vm-1')
 
     assert.equal(disks[0].datastoreUrl, '/vmfs/volumes/uuid-1')
+  })
+
+  it('reads the url from the datastore its name resolves to, when two datacenters share the name', async function () {
+    // the id and the datacenter of a name are those of the last datastore listed with it
+    const { esxi } = await transferableEsxi({
+      datastoreSummaries: [
+        ...DATASTORE_SUMMARIES,
+        {
+          obj: moRef('Datastore', 'datastore-12'),
+          propSet: [{ name: 'summary', val: { attributes: {}, name: 'ds main', url: '/vmfs/volumes/uuid-2' } }],
+        },
+      ],
+    })
+
+    const { disks } = await esxi.getTransferableVmMetadata('vm-1')
+
+    assert.equal(disks[0].datastoreUrl, '/vmfs/volumes/uuid-2')
   })
 
   it('unwraps every value of the config', async function () {

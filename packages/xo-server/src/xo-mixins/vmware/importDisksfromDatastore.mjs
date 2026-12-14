@@ -74,7 +74,7 @@ export async function importStream(
 // any block size conversion for transfer to VHD
 const READ_BLOCK_SIZE = VHD_BLOCK_SIZE
 
-async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, userdevice, vmId }) {
+async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, userdevice, vmDisks, vmId }) {
   if (chainByNode.length === 0) {
     Task.info('Empty chain')
     return
@@ -98,7 +98,7 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
   Task.info(`Importing disk in ${format} format, with block of ${blockSize} bytes`)
 
   let baseDiskPath
-  const previouslyImportedIndex = findPreviouslyImportedIndex(existingVdis, chainByNode)
+  const previouslyImportedIndex = findPreviouslyImportedIndex(existingVdis, chainByNode, vmDisks)
   let existingVdi
   if (previouslyImportedIndex === chainByNode.length - 1) {
     Task.info(`Nothing to import in this chain, ${diskPath} has already been imported`)
@@ -113,7 +113,7 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
 
     // get the changed blocks of the next snapshot
     const existingDisk = chainByNode[previouslyImportedIndex]
-    existingVdi = diskIsAlreadyImported(existingVdis, existingDisk)
+    existingVdi = diskIsAlreadyImported(existingVdis, existingDisk, vmDisks)
     Task.info(`found a previous import`, { vdiRef: existingVdi.$ref })
 
     // the disk the previous import read is the point in time the delta is computed from
@@ -215,6 +215,9 @@ export const importDisksFromDatastore = async function importDisksFromDatastore(
     return null
   })
 
+  // a path shared by two disks of the VM is told apart by their datastore
+  const vmDisks = Object.values(chainsByNodes).flat()
+
   return await Promise.all(
     Object.keys(chainsByNodes).map(async (node, userdevice) =>
       Task.run({ properties: { name: `Import of disks ${node}` } }, async () => {
@@ -226,6 +229,7 @@ export const importDisksFromDatastore = async function importDisksFromDatastore(
           changeTracking,
           userdevice,
           sr: srsByNode[node] ?? sr,
+          vmDisks,
           vmId,
         })
       })

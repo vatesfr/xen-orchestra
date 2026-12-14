@@ -15,7 +15,9 @@ export const VDI_DISK_PATH_KEY = 'esxi_diskPath'
 // The path is relative to the datastore: two disks of a VM can share it on different
 // datastores, e.g. `vm/vm.vmdk` on `ds1` and on `ds2`, and only the datastore tells them apart.
 // Its url is stored, not its name: renaming the datastore before a resume would unpair the VDI and
-// start a full import next to it
+// start a full import next to it.
+// The datastore only settles a path shared by several disks: a disk moved to another datastore on the
+// VMware side between two passes keeps its path, and must still find its VDI
 export const VDI_DATASTORE_KEY = 'esxi_datastoreUrl'
 
 // only kept to resume a migration started by an XO that did not store the disk path yet
@@ -24,9 +26,18 @@ export const VDI_LEGACY_CID_KEY = 'esxi_uuid'
 /**
  * @param  {ReadonlyArray<{ other_config: Record<string, string> }>} existingVdis VDIs already attached to the target VM
  * @param  {Readonly<{ datastoreUrl: string, diskPath: string, parentId: string, uid: string }>} vmdkDisk a disk of the VMware chain
+ * @param  {ReadonlyArray<{ datastoreUrl: string, diskPath: string }>} vmDisks the disks of every chain of the VMware VM
  * @returns {{ other_config: Record<string, string> } | undefined} the VDI holding this disk's content, if any
  */
-export function diskIsAlreadyImported(existingVdis, vmdkDisk) {
+export function diskIsAlreadyImported(existingVdis, vmdkDisk, vmDisks) {
+  const { datastoreUrl, diskPath } = vmdkDisk
+  const sameDatastore = existingVdis.find(
+    vdi => vdi?.other_config?.[VDI_DISK_PATH_KEY] === diskPath && vdi.other_config[VDI_DATASTORE_KEY] === datastoreUrl
+  )
+  if (sameDatastore !== undefined) {
+    return sameDatastore
+  }
+
   return existingVdis.find(vdi => {
     const otherConfig = vdi?.other_config
     if (otherConfig === undefined) {
@@ -34,11 +45,18 @@ export function diskIsAlreadyImported(existingVdis, vmdkDisk) {
     }
     const importedDiskPath = otherConfig[VDI_DISK_PATH_KEY]
     if (importedDiskPath !== undefined) {
+      if (importedDiskPath !== diskPath) {
+        return false
+      }
+      // either imported by an XO that did not store the datastore, or from another datastore: the disk
+      // has been moved, unless the VDI belongs to another disk of the VM, which still is where the VDI
+      // was imported from
       const importedDatastore = otherConfig[VDI_DATASTORE_KEY]
-      // a VDI imported by an XO that did not store the datastore is matched on its path alone
       return (
-        importedDiskPath === vmdkDisk.diskPath &&
-        (importedDatastore === undefined || importedDatastore === vmdkDisk.datastoreUrl)
+        importedDatastore === undefined ||
+        !vmDisks.some(
+          disk => disk !== vmdkDisk && disk.diskPath === diskPath && disk.datastoreUrl === importedDatastore
+        )
       )
     }
     const { uid } = vmdkDisk
@@ -58,8 +76,9 @@ export function diskIsAlreadyImported(existingVdis, vmdkDisk) {
  *
  * @param  {ReadonlyArray<{ other_config: Record<string, string> }>} existingVdis VDIs already attached to the target VM
  * @param  {ReadonlyArray<{ datastoreUrl: string, diskPath: string, parentId: string, uid: string }>} chainByNode base disk first, active disk last
+ * @param  {ReadonlyArray<{ datastoreUrl: string, diskPath: string }>} vmDisks the disks of every chain of the VMware VM
  * @returns {number} -1 when nothing of this chain has been imported yet
  */
-export function findPreviouslyImportedIndex(existingVdis, chainByNode) {
-  return chainByNode.findLastIndex(disk => diskIsAlreadyImported(existingVdis, disk) !== undefined)
+export function findPreviouslyImportedIndex(existingVdis, chainByNode, vmDisks) {
+  return chainByNode.findLastIndex(disk => diskIsAlreadyImported(existingVdis, disk, vmDisks) !== undefined)
 }

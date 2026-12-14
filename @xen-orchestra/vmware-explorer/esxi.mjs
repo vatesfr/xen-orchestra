@@ -577,7 +577,8 @@ export default class Esxi extends EventEmitter {
 
     // unlike its name, the url of a datastore does not change when it is renamed. Normalized: vCenter
     // and a standalone ESXi do not report it in the same form
-    const datastoreUrl = Object.entries(dataStores).find(([, { name }]) => name === diskDataStore)?.[0]
+    // the last one, as `#datastoreIds` does for a name used in several datacenters
+    const datastoreUrl = Object.entries(dataStores).findLast(([, { name }]) => name === diskDataStore)?.[0]
 
     return {
       ...parsed,
