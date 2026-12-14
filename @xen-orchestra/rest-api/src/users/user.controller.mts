@@ -695,6 +695,7 @@ export class UserController extends XoController<XoUser> {
   @SuccessResponse(noContentResp.status, noContentResp.description)
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
   @Response(notFoundResp.status, notFoundResp.description)
+  @Response(invalidParameters.status, invalidParameters.description)
   async updateAuthenticationToken(
     @Path() id: string,
     @Path() authenticationTokenId: string,
