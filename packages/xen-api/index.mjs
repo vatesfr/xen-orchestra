@@ -253,6 +253,9 @@ export class Xapi extends EventEmitter {
     this._allowUnauthorized = opts.allowUnauthorized
     this._debounce = opts.debounce ?? 200
 
+    // types which are neither fetched nor watched (unless explicitly listed in `watchEvents`)
+    this._ignoredTypes = new Set(opts.ignoredTypes)
+
     // extra settings for transports which do not go through the dispatcher (`xo-proxy`)
     this._transportOpts = {
       allowUnauthorized: opts.allowUnauthorized,
@@ -1652,7 +1655,7 @@ export class Xapi extends EventEmitter {
         continue
       }
 
-      const types = this._watchedTypes ?? this._types
+      const types = this._watchedTypes ?? this._types.filter(type => !this._ignoredTypes.has(type))
 
       // initial fetch
       await this._refreshCachedRecords(types)
@@ -1759,7 +1762,7 @@ export class Xapi extends EventEmitter {
 
     await this._connected
 
-    const types = this._watchedTypes ?? this._types
+    const types = this._watchedTypes ?? this._types.filter(type => !this._ignoredTypes.has(type))
 
     // initial fetch
     await this._refreshCachedRecords(types)

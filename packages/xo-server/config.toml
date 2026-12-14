@@ -307,6 +307,12 @@ ignoreVmSnapshotResources = false
 
 [xapiOptions]
 
+# XAPI types which are not kept in sync.
+#
+# `role` is XAPI's own RBAC (2,291 records, 1 MB per pool, one per API call
+# plus 7 roles listing them): XO does not use it.
+ignoredTypes = ['role']
+
 maxUncoalescedVdis = 1
 # The duration XO will wait for a host to be live before assuming it failed to
 # restart
