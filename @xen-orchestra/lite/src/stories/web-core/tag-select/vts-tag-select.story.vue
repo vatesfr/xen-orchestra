@@ -2,17 +2,10 @@
   <ComponentStory
     v-slot="{ properties }"
     :params="[
-      model('tags')
-        .prop(p => p.arr('string'))
-        .required()
-        .help('Currently selected tags, only updated with `autoSave`: `save` is emitted otherwise'),
+      prop('tags').arr('string').required().help('Currently selected tags. The component never mutates it'),
       prop('suggestions').arr('TagSelectSuggestion').preset(suggestions).widget(),
       prop('iconOnly').bool().widget().help('Displays the `Add`/`Edit` trigger as an icon with a tooltip'),
       prop('busy').bool().widget().help('Displays the trigger as busy, e.g. while the tags are being saved'),
-      prop('autoSave')
-        .bool()
-        .widget()
-        .help('Updates the tags on each change, without the cancel and save buttons, for a form saved as a whole'),
       event('save')
         .args({ changes: 'TagSelectChanges' })
         .help('Emitted with the added and removed tags when clicking `Save`. `Cancel` discards the changes'),
@@ -26,14 +19,14 @@
   >
     <UiTagsList>
       <VtsTag v-for="tag of tags" :key="tag" :value="tag" accent="brand" />
-      <VtsTagSelect v-bind="properties" v-model:tags="tags" @save="changes => saveTags(changes)" />
+      <VtsTagSelect v-bind="properties" :tags @save="changes => saveTags(changes)" />
     </UiTagsList>
   </ComponentStory>
 </template>
 
 <script lang="ts" setup>
 import ComponentStory from '@/components/component-story/ComponentStory.vue'
-import { event, model, prop, slot } from '@/libs/story/story-param.ts'
+import { event, prop, slot } from '@/libs/story/story-param.ts'
 import VtsTag from '@core/components/tag/VtsTag.vue'
 import VtsTagSelect, {
   type TagSelectChanges,

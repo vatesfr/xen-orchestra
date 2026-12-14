@@ -82,7 +82,7 @@
         <VtsTagSelectOption v-for="option of options" :key="option.id" :option />
         <template #after>
           <div class="scoped-tag-hint typo-body-regular-small">{{ t('scoped-tag-hint') }}</div>
-          <div v-if="!autoSave" class="footer">
+          <div class="footer">
             <UiButton accent="brand" size="small" variant="secondary" @click="cancel()">
               {{ t('cancel') }}
             </UiButton>
@@ -115,7 +115,7 @@ import { type FormSelect, useFormSelect, useFormSelectController } from '@core/p
 import { useUiStore } from '@core/stores/ui.store.ts'
 import { keepIfEqual } from '@core/utils/keep-if-equal.util.ts'
 import { sortTags } from '@core/utils/sort-tags.util.ts'
-import { applyTagChanges, getTagChanges, hasTagChanges } from '@core/utils/tag-changes.util.ts'
+import { getTagChanges, hasTagChanges } from '@core/utils/tag-changes.util.ts'
 import { syncRef, unrefElement } from '@vueuse/core'
 import { type ComponentPublicInstance, computed, ref, shallowRef, useTemplateRef, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -146,19 +146,17 @@ export type TagOptionProperties = {
   isNew: boolean
 }
 
-const { suggestions = [], autoSave } = defineProps<{
+const { tags, suggestions = [] } = defineProps<{
+  tags: string[]
   suggestions?: TagSelectSuggestion[]
   iconOnly?: boolean
   busy?: boolean
-  autoSave?: boolean
 }>()
 
 const emit = defineEmits<{
   save: [changes: TagSelectChanges]
   close: []
 }>()
-
-const tags = defineModel<string[]>('tags', { required: true })
 
 const slots = defineSlots<{
   trigger?(props: { bindings: TagSelectTriggerBindings }): any
@@ -170,12 +168,12 @@ const { t } = useI18n()
 
 const uiStore = useUiStore()
 
-const hasTags = computed(() => tags.value.length > 0)
+const hasTags = computed(() => tags.length > 0)
 
 // The empty tag can't be created from XO 6: it is only displayed when it was set from elsewhere
-const hasEmptyTag = computed(() => tags.value.includes(''))
+const hasEmptyTag = computed(() => tags.includes(''))
 
-const editableTags = computed(() => tags.value.filter(tag => tag !== ''))
+const editableTags = computed(() => tags.filter(tag => tag !== ''))
 
 const triggerIcon = computed<IconName>(() => (hasTags.value ? 'action:edit' : 'action:add'))
 
@@ -308,16 +306,6 @@ watch(selectedTags, newTags => {
 
   if (newlyCreatedTags.length > 0) {
     createdTags.value = [...newlyCreatedTags, ...createdTags.value]
-  }
-
-  if (!autoSave) {
-    return
-  }
-
-  const tagChanges = getTagChanges(editableTags.value, newTags)
-
-  if (hasTagChanges(tagChanges)) {
-    tags.value = sortTags(applyTagChanges(tags.value, tagChanges))
   }
 })
 

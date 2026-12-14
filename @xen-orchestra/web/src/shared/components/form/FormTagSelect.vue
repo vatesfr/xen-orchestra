@@ -1,6 +1,12 @@
 <template>
   <VtsInputWrapper :label :message="messages" wrap-message>
-    <VtsTagSelect v-model:tags="model" :suggestions auto-save class="form-tag-select" @close="emit('blur')">
+    <VtsTagSelect
+      :tags="model"
+      :suggestions
+      class="form-tag-select"
+      @save="changes => applyChanges(changes)"
+      @close="emit('blur')"
+    >
       <template #trigger="{ bindings }">
         <UiInputTag v-bind="bindings" :accent>
           <VtsCollapsedTagsList :tags="sortedTags" accent="brand">
@@ -21,11 +27,15 @@ import { getFormFieldAccent } from '@/shared/utils/form-field-accent.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import VtsCollapsedTagsList from '@core/components/collapsed-tags-list/VtsCollapsedTagsList.vue'
 import VtsInputWrapper from '@core/components/input-wrapper/VtsInputWrapper.vue'
-import VtsTagSelect, { type TagSelectSuggestion } from '@core/components/tag-select/VtsTagSelect.vue'
+import VtsTagSelect, {
+  type TagSelectChanges,
+  type TagSelectSuggestion,
+} from '@core/components/tag-select/VtsTagSelect.vue'
 import UiInputTag from '@core/components/ui/input-tag/UiInputTag.vue'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { mergeInputWrapperMessages } from '@core/utils/input-wrapper-message.util.ts'
 import { sortTags } from '@core/utils/sort-tags.util.ts'
+import { applyTagChanges } from '@core/utils/tag-changes.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -48,6 +58,10 @@ const sortedTags = computed(() => sortTags(model.value))
 const messages = computed(() => mergeInputWrapperMessages(info, error))
 
 const accent = computed(() => getFormFieldAccent(edited))
+
+function applyChanges(changes: TagSelectChanges) {
+  model.value = sortTags(applyTagChanges(model.value, changes))
+}
 </script>
 
 <style lang="postcss" scoped>

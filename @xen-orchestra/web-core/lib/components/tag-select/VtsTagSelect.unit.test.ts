@@ -23,7 +23,6 @@ type TagSelectProps = {
   suggestions?: TagSelectSuggestion[]
   iconOnly?: boolean
   busy?: boolean
-  autoSave?: boolean
 }
 
 function mountTagSelect({
@@ -33,13 +32,8 @@ function mountTagSelect({
   attached = false,
   ...props
 }: TagSelectProps & { withTrigger?: boolean; attached?: boolean } = {}) {
-  const wrapper: VueWrapper = mount(VtsTagSelect, {
-    props: {
-      tags,
-      suggestions,
-      'onUpdate:tags': (newTags: string[]) => wrapper.setProps({ tags: newTags }),
-      ...props,
-    },
+  return mount(VtsTagSelect, {
+    props: { tags, suggestions, ...props },
     slots: withTrigger
       ? {
           trigger:
@@ -49,8 +43,6 @@ function mountTagSelect({
     attachTo: attached ? document.body : undefined,
     global: createGlobalTestConfig(),
   })
-
-  return wrapper
 }
 
 async function clickButton(wrapper: VueWrapper, label: string) {
@@ -124,10 +116,6 @@ async function removeCurrentTag(wrapper: VueWrapper, tag: string) {
 
 function findSavedChanges(wrapper: VueWrapper) {
   return wrapper.emitted('save')?.map(([changes]) => changes)
-}
-
-function findUpdatedTags(wrapper: VueWrapper) {
-  return wrapper.emitted('update:tags')?.map(([tags]) => tags)
 }
 
 function isDropdownOpen(wrapper: VueWrapper) {
@@ -469,85 +457,6 @@ describe('closing', () => {
     await clickButton(wrapper, t('cancel'))
 
     expect(wrapper.emitted('close')).toHaveLength(1)
-  })
-})
-
-describe('saving automatically', () => {
-  it('offers neither to cancel nor to save', async () => {
-    const wrapper = mountTagSelect({ autoSave: true })
-
-    await openTagSelect(wrapper)
-
-    const buttonLabels = wrapper.findAll('button').map(button => button.text())
-
-    expect(buttonLabels).not.toContain(t('cancel'))
-    expect(buttonLabels).not.toContain(t('action:save'))
-  })
-
-  it('updates nothing when opened', async () => {
-    const wrapper = mountTagSelect({ autoSave: true })
-
-    await openTagSelect(wrapper)
-
-    expect(findUpdatedTags(wrapper)).toBeUndefined()
-  })
-
-  it('updates its tags in alphabetical order at each addition and removal, keeping the dropdown open', async () => {
-    const wrapper = mountTagSelect({ autoSave: true })
-
-    await openTagSelect(wrapper)
-    await clickTagOption(wrapper, 'db')
-    await removeCurrentTag(wrapper, 'web')
-
-    expect(findUpdatedTags(wrapper)).toEqual([
-      ['db', 'production', 'web'],
-      ['db', 'production'],
-    ])
-    expect(isDropdownOpen(wrapper)).toBe(true)
-  })
-
-  it('emits no save', async () => {
-    const wrapper = mountTagSelect({ autoSave: true })
-
-    await openTagSelect(wrapper)
-    await clickTagOption(wrapper, 'db')
-
-    expect(findSavedChanges(wrapper)).toBeUndefined()
-  })
-
-  it('removes a tag selected then deselected', async () => {
-    const wrapper = mountTagSelect({ autoSave: true })
-
-    await openTagSelect(wrapper)
-    await clickTagOption(wrapper, 'db')
-    await clickTagOption(wrapper, 'db')
-
-    expect(findUpdatedTags(wrapper)).toEqual([
-      ['db', 'production', 'web'],
-      ['production', 'web'],
-    ])
-  })
-
-  it('keeps the active option when updating its tags, so the list does not scroll back to the top', async () => {
-    const wrapper = mountTagSelect({ autoSave: true })
-
-    await openTagSelect(wrapper)
-
-    const activeOptionTag = findActiveOptionTag(wrapper)
-
-    await clickTagOption(wrapper, 'db')
-
-    expect(activeOptionTag).toBe('production')
-    expect(findActiveOptionTag(wrapper)).toBe(activeOptionTag)
-  })
-
-  it('keeps the empty tag', async () => {
-    const wrapper = mountTagSelect({ tags: ['', 'production'], autoSave: true })
-
-    await openTagSelect(wrapper)
-    await clickTagOption(wrapper, 'db')
-
-    expect(findUpdatedTags(wrapper)).toEqual([['', 'db', 'production']])
   })
 })
 
