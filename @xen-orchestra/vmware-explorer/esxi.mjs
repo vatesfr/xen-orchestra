@@ -772,16 +772,33 @@ export default class Esxi extends EventEmitter {
         if (typeof disk !== 'object' || disk === null) {
           continue
         }
-        if (disk.deviceType?.match(/cdrom/i)) {
+        // the keys of a vmx are case-insensitive: Veeam replicas write `devicetype` and `filename`
+        const {
+          devicetype: deviceType,
+          filename: fileName,
+          present,
+        } = Object.fromEntries(Object.entries(disk).map(([property, value]) => [property.toLowerCase(), value]))
+        // a removed device can leave its keys behind
+        if (present?.toUpperCase() === 'FALSE') {
+          continue
+        }
+        if (deviceType?.match(/cdrom/i)) {
           cdrom = true
           continue
         }
         // can be something other than a disk, like a controller card
-        if (channelType === 'scsi' && disk.deviceType !== 'scsi-hardDisk') {
+        if (channelType === 'scsi' && !deviceType?.match(/^scsi-hardDisk$/i)) {
+          continue
+        }
+        // an ide or sata disk may have no device type, but anything else is not a disk
+        if (deviceType !== undefined && !deviceType.match(/hardDisk$/i)) {
+          continue
+        }
+        if (fileName === undefined) {
           continue
         }
 
-        diskReferences.push({ fileName: disk.fileName, node: `${key}:${diskIndex}` })
+        diskReferences.push({ fileName, node: `${key}:${diskIndex}` })
       }
     }
 
