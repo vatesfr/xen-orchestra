@@ -453,6 +453,7 @@
   "backups:vms-protection:protected": "In at least 1 job & protected",
   "backups:vms-protection:tooltip": "A VM is protected if it's in a backup job, with an enabled schedule, and the last run succeeded",
   "backups:vms-protection:unprotected": "In at least 1 job but unprotected",
+  "beta": "Beta",
   "bios-default": "bios (default)",
   "bios-info": "BIOS info",
   "block-based": "Block based",

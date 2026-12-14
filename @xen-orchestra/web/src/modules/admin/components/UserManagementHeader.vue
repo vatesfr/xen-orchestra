@@ -1,6 +1,9 @@
 <template>
   <UiHeadBar icon="object:organization">
     {{ t('user-management') }}
+    <template #status>
+      <BetaBadge />
+    </template>
   </UiHeadBar>
   <TabList :label="t('user-management')">
     <RouterLink v-slot="{ isExactActive, href }" :to="{ name: '/admin/user-management/users' }" custom>
@@ -22,6 +25,7 @@
 </template>
 
 <script lang="ts" setup>
+import BetaBadge from '@/shared/components/BetaBadge.vue'
 import TabList from '@core/components/tab-list/TabList.vue'
 import UiHeadBar from '@core/components/ui/head-bar/UiHeadBar.vue'
 import UiTabItem from '@core/components/ui/tab-item/UiTabItem.vue'

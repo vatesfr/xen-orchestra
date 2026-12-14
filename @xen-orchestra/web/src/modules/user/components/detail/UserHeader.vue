@@ -19,12 +19,16 @@
     <template #icon>
       <UiUserLogo size="small" />
     </template>
+    <template #status>
+      <BetaBadge />
+    </template>
   </UiHeadBar>
 </template>
 
 <script lang="ts" setup>
 import type { FrontXoUser } from '@/modules/user/remote-resources/use-xo-user-collection.ts'
 import { getUserDisplayName } from '@/modules/user/utils/xo-user.util.ts'
+import BetaBadge from '@/shared/components/BetaBadge.vue'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import UiBreadcrumb from '@core/components/ui/breadcrumb/UiBreadcrumb.vue'
 import UiHeadBar from '@core/components/ui/head-bar/UiHeadBar.vue'

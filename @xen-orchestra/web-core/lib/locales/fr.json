@@ -453,6 +453,7 @@
   "backups:vms-protection:protected": "Dans au moins 1 job et protégé",
   "backups:vms-protection:tooltip": "Une VM est protégée si elle se trouve dans un job, avec une planification activée, et si la dernière exécution a réussi",
   "backups:vms-protection:unprotected": "Dans au moins 1 job mais sans protection",
+  "beta": "Bêta",
   "bios-default": "bios (défaut)",
   "bios-info": "Information du BIOS",
   "block-based": "Par blocs",
