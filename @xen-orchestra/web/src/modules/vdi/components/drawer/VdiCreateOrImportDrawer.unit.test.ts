@@ -46,10 +46,9 @@ beforeEach(() => {
 })
 
 async function mountDrawer({
-  vm = VDI_FORM_VM,
-  target = { vm },
+  target = { vm: VDI_FORM_VM },
   isImportRunning = false,
-}: { vm?: typeof VDI_FORM_VM; target?: VdiFormTarget; isImportRunning?: boolean } = {}) {
+}: { target?: VdiFormTarget; isImportRunning?: boolean } = {}) {
   const wrapper = mountWithProps(VdiCreateOrImportDrawer, { target, isImportRunning })
   await flushPromises()
 
@@ -161,11 +160,11 @@ describe('Empty source', () => {
     [true, 'an HVM VM', VDI_FORM_VM],
     [false, 'a PV VM', VDI_FORM_PV_VM],
   ])('disables Bootable: %s for %s', async (disabled, _, vm) => {
-    expect(getUiCheckbox(await mountDrawer({ vm }), t('bootable')).props('disabled')).toBe(disabled)
+    expect(getUiCheckbox(await mountDrawer({ target: { vm } }), t('bootable')).props('disabled')).toBe(disabled)
   })
 
   it('keeps the checked options after an import source was chosen', async () => {
-    const wrapper = await mountDrawer({ vm: VDI_FORM_PV_VM })
+    const wrapper = await mountDrawer({ target: { vm: VDI_FORM_PV_VM } })
     await checkOptions(wrapper)
 
     await chooseSources(wrapper, [t('file'), t('empty')])
@@ -288,7 +287,7 @@ describe('confirm', () => {
   })
 
   it('confirms with the checked options of the VDI to create', async () => {
-    const wrapper = await mountDrawer({ vm: VDI_FORM_PV_VM })
+    const wrapper = await mountDrawer({ target: { vm: VDI_FORM_PV_VM } })
     await fillEmptyVdi(wrapper)
     await checkOptions(wrapper)
 
