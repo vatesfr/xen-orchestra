@@ -1,6 +1,6 @@
 import { useEditUpdateSettingsForm } from '@/modules/appliance/form/edit-update-settings/use-edit-update-settings-form.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { flushPromises } from '@vue/test-utils'
 
 function mountEditUpdateSettingsForm(channel?: string, channels: string[] = ['latest', 'stable']) {
@@ -68,7 +68,7 @@ describe('validateAndBuildPayload', () => {
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
     await flushPromises()
-    expect(form.channelChoiceRadioBindings.error).toEqual(dangerMessage(form.t('appliance:release-channel-required')))
+    expect(form.channelChoiceRadioBindings.error).toEqual(toDangerMessage(form.t('appliance:release-channel-required')))
   })
 
   it('builds no payload with a custom channel without name, and reports it', async () => {
@@ -77,6 +77,6 @@ describe('validateAndBuildPayload', () => {
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
     await flushPromises()
-    expect(form.customChannelInputBindings.error).toEqual(dangerMessage(form.t('appliance:channel-name-required')))
+    expect(form.customChannelInputBindings.error).toEqual(toDangerMessage(form.t('appliance:channel-name-required')))
   })
 })

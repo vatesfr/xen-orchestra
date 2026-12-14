@@ -25,6 +25,7 @@ const XAPI_VIF = {
   other_config: { 'ethtool-tx': 'false', 'xo:sdn-controller:of-rules': '[]' },
   qos_algorithm_params: { kbps: '1000' },
   qos_algorithm_type: 'ratelimit',
+  trunks: [10, 20],
   VM: 'OpaqueRef:vm',
 }
 
@@ -40,6 +41,7 @@ const EXPECTED_SETTINGS = {
   other_config: { 'ethtool-tx': 'false', 'xo:sdn-controller:of-rules': '[]' },
   qos_algorithm_params: { kbps: '1000' },
   qos_algorithm_type: 'ratelimit',
+  trunks: [10, 20],
   VM: 'OpaqueRef:vm',
 }
 

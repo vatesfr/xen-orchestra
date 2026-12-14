@@ -4,7 +4,7 @@ The shared rules — helpers over `beforeEach`, auto-unmount — are in [Setup](
 
 ## Local storage
 
-`src/test/setup.ts` stubs `fetch` (see [Mocking](./mocking.md#network)), calls `enableAutoUnmount(afterEach)` and clears `localStorage` before each test, so every test starts with an empty storage. Never clear it again in a test file: store what a test needs in its own setup (e.g. `seedV2vMigrationList`).
+`src/test/setup.ts` stubs `fetch` (see [Mocking](./mocking.md#network)), gives the happy-dom `File` the browser's `toStringTag`, so Vue does not proxy a picked file, calls `registerTestCleanup()` (`@core-test/register-test-cleanup.ts`: unmounts every wrapper and disposes the Pinias of each test; without test isolation, a store would otherwise live on into the next test files) and clears `localStorage` before each test, so every test starts with an empty storage. Never clear it again in a test file: store what a test needs in its own setup (e.g. `seedV2vMigrationList`).
 
 ## Shared helpers: `use<X>EnhancedData`
 
