@@ -17,6 +17,7 @@
 - [Backups] A backup job running in a backup worker, the default, can now be aborted from its task, and its cleanup skipped with `skipCleanup`, as in the xo-server process. Once its cleanup is skipped, a worker that sends nothing for `backups.workerKillDelay` (5 minutes by default) is killed (PR [#10980](https://github.com/vatesfr/xen-orchestra/pull/10980))
 - [Backups] A merge shows its progress in the backup log (PR [#10980](https://github.com/vatesfr/xen-orchestra/pull/10980))
 - [REST API] The XO configuration is now restored with `POST /rest/v0/backup-archives/{id}/actions/restore_xo_config`; the `xo-config-backup-archives` collection is removed, its archives are listed with `GET /rest/v0/backup-archives?type=xo-config-backup` (PR [#11065](https://github.com/vatesfr/xen-orchestra/pull/11065))
+- [REST API] Restore the metadata of a pool from a backup archive with `POST /rest/v0/backup-archives/{id}/actions/restore_pool_metadata`, on the pool it was backed up from or on another one given as `poolId` (PR [#11066](https://github.com/vatesfr/xen-orchestra/pull/11066))
 
 ### Bug fixes
 
