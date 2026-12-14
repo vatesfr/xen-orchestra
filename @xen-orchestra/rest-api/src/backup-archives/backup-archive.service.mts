@@ -118,9 +118,7 @@ export class BackupArchiveService {
 
     match = id.match(CONFIG_BACKUP_ARCHIVE_ID_REGEX)
     if (match !== null) {
-      const brId = match[1] as XoBackupRepository['id']
-      const { xo } = await this.#restApi.xoApp.listMetadataBackups([brId])
-      return this.#findArchive(xo[brId], id as XoConfigBackupArchive['id'])
+      return this.getConfigBackupArchive(id as XoConfigBackupArchive['id'])
     }
 
     match = id.match(POOL_BACKUP_ARCHIVE_ID_REGEX)
@@ -147,6 +145,28 @@ export class BackupArchiveService {
 
     const backupArchives = (await this.#restApi.xoApp.listVmBackupsNg([brId]))[brId]?.[vmId]
     return this.#findArchive(backupArchives, id)
+  }
+
+  /**
+   * Returns an XO config backup archive, the only type that `restoreXoConfig` accepts.
+   */
+  async getConfigBackupArchive(id: XoConfigBackupArchive['id']): Promise<XoConfigBackupArchive> {
+    const match = id.match(CONFIG_BACKUP_ARCHIVE_ID_REGEX)
+    if (match === null) {
+      throw noSuchObject(id, 'backup-archive')
+    }
+
+    const brId = match[1] as XoBackupRepository['id']
+    const { xo } = await this.#restApi.xoApp.listMetadataBackups([brId])
+    return this.#findArchive(xo[brId], id)
+  }
+
+  async restoreXoConfig(id: XoConfigBackupArchive['id']): Promise<void> {
+    // restoreMetadataBackup() also restores pool metadata: never call it with an id that has not been
+    // checked to be an existing XO config archive
+    await this.getConfigBackupArchive(id)
+
+    await this.#restApi.xoApp.restoreMetadataBackup({ id })
   }
 
   #findArchive<Id extends AnyXoBackupArchive['id']>(

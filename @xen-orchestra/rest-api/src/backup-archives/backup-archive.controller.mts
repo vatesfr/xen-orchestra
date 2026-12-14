@@ -24,6 +24,7 @@ import type {
   BackupArchiveDiskMount,
   XoBackupDiskPartition,
   XoBackupRepository,
+  XoConfigBackupArchive,
   XoHost,
   XoSr,
   XoVmBackupArchive,
@@ -535,6 +536,47 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
       sync,
       statusCode: noContentResp.status,
       taskProperties: { name: 'health check backup archive', objectId: archiveId, params: body },
+    })
+  }
+
+  /**
+   * Restricted to administrators: an XO config archive holds the whole XO configuration, so no
+   * privilege can open this action to another user.
+   *
+   * Only XO config archives (`type: xo-config-backup`) are accepted, any other archive is not found.
+   *
+   * Import the configuration saved in this archive (users, groups, servers, backup repositories,
+   * jobs, settings…) into this Xen Orchestra. The import is a merge: each entry of the archive
+   * overwrites the current entry that has the same id, and the entries created after the backup are
+   * kept. Back up the current configuration first if needed.
+   *
+   * A current user that has the same `email` or `username` as a user of the archive but another id
+   * is deleted. If it is the user of this request, its session ends and the task of an asynchronous
+   * call may no longer be readable: prefer `sync=true`.
+   *
+   * The import is not atomic: if a section of the archive cannot be imported, the request fails and
+   * the sections imported before it stay applied.
+   *
+   * @example id "1af95910-01b4-4e87-9c2f-d895cafe0776/xo-config-backups/8db1c2da-2635-436f-8f78-62079fea3aa6/20250918T132942Z"
+   */
+  @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/restore_xo_config')
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(noContentResp.status, noContentResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  async restoreXoConfig(@Path() id: string, @Query() sync?: boolean): CreateActionReturnType<void> {
+    const archiveId = id as XoConfigBackupArchive['id']
+    // fail with a 404 instead of a failed task when this is not an existing XO config archive
+    await this.#backupArchiveService.getConfigBackupArchive(archiveId)
+
+    const action = () => this.#backupArchiveService.restoreXoConfig(archiveId)
+
+    return this.createAction<void>(action, {
+      sync,
+      statusCode: noContentResp.status,
+      taskProperties: { name: 'restore XO config', objectId: archiveId },
     })
   }
 }
