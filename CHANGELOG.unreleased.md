@@ -22,6 +22,8 @@
 - [i18n] Update Czech, Dutch and Swedish translations (PR [#10994](https://github.com/vatesfr/xen-orchestra/pull/10994))
 - [XO6/Host/VM/Pool] Add a Stats tab showing the CPU, RAM, network and load (or disk for VMs) charts over the last 10 minutes, 2 hours, week or year, averaged or summed by default or with one line per CPU, interface, disk or host (PR [#10956](https://github.com/vatesfr/xen-orchestra/pull/10956))
 - [REST API] Change the description of one of your own authentication tokens with `PATCH /rest/v0/users/{id}/authentication_tokens/{authenticationTokenId}` (PR [#11034](https://github.com/vatesfr/xen-orchestra/pull/11034))
+- [XO Proxy] Pools behind a slow link: with an HTTP proxy URL using the `xo-proxy://` scheme instead of `https://`, the XO Proxy only sends XO what changes in the pool, compressed, on a single connection that survives link failures, and only the stats XO displays (`xapiStats.relayedMetrics` in the configuration of xo-server). Around 13 times less data to load a pool and 9 to 15 times less afterwards on our test pools
+- [Servers] XO no longer loads the `role` objects of the pools, which it does not use: 11 to 16% less data to load a pool
 
 ### Bug fixes
 
@@ -38,7 +40,6 @@
 - [Backup/Merge worker] Fix the merge worker exiting with `ENAMETOOLONG` after removing a task that failed too many times (PR [#10996](https://github.com/vatesfr/xen-orchestra/pull/10996))
 - [Backups] A backup job running on an XO Proxy no longer leaves its backup log pending when the backup worker of the proxy ends without its result, nor does a VM backup job when the connection to the proxy is lost (PR [#11026](https://github.com/vatesfr/xen-orchestra/pull/11026))
 - [XO5/Users] Label the user field "Email" instead of "Username", as it is stored and shown as the email in XO 6 (PR [#11053](https://github.com/vatesfr/xen-orchestra/pull/11053))
-
 
 ### Packages to release
 
@@ -67,6 +68,7 @@
 - @xen-orchestra/web minor
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi minor
+- xen-api minor
 - xo-server minor
 - xo-web patch
 

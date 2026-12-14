@@ -510,7 +510,8 @@ export default class XapiStats {
   _updateJsonCache(xapi, host, step, timestamp) {
     const hostUuid = host.uuid
     this.#hostCache[hostUuid] = this.#hostCache[hostUuid] ?? {}
-    const promise = this._fetchRrdUpdates(xapi, host, step, timestamp).then(json => {
+    const promise = this._fetchRrdUpdates(xapi, host, step, timestamp)
+      .then(json => {
         const rows = json.data
         if (Array.isArray(rows)) {
           for (let i = 0; i < rows.length; i++) {

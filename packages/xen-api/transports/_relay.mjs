@@ -18,7 +18,19 @@ export const RELAY_PATH = '/xapi-relay/v1'
 export const C_CALL = 0 // [C_CALL, id, method, params]
 export const C_SUBSCRIBE = 1 // [C_SUBSCRIBE, id, eventFromParams, debounce]
 export const C_HELLO = 2 // [C_HELLO, sessionKey | null, receivedCount] always the first message
-export const C_ACK = 3 // [C_ACK, receivedCount]
+// [C_ACK, receivedCount, receivedWire]
+//
+// - receivedCount: messages received since the beginning of the session, lets
+//   the proxy forget how to rewind them
+// - receivedWire: compressed bytes received on this connection. Flow control:
+//   the proxy stops sending events while more than MAX_IN_FLIGHT bytes are
+//   unacknowledged. The send buffers (of the kernel, mostly) cannot be used
+//   for this: megabytes fit in them, i.e. minutes of a slow link.
+export const C_ACK = 3
+
+// the client acknowledges at least every ACK_BYTES received
+export const ACK_BYTES = 32 * 1024
+export const MAX_IN_FLIGHT = 4 * ACK_BYTES
 
 // [C_RRD, id, sessionId, { address, step, start, metrics: { host: [regexpSources], vm: [...] } }]
 //
@@ -48,6 +60,10 @@ export const E_UNSUPPORTED = 2 // { k } host does not speak JSON-RPC
 
 export const DEFAULT_LEVEL = 9
 export const DEFAULT_WINDOW_LOG = 24 // 16 MiB of history
+
+// The client only sends requests, small and repetitive: a big window would
+// only cost memory on both sides (the receiver allocates as much).
+export const CLIENT_WINDOW_LOG = 18
 
 // ---------------------------------------------------------------------------
 
@@ -167,7 +183,6 @@ export class Channel {
   receivedRaw = 0
   receivedWire = 0
 
-  #ws
   #compress
   #decompress
   #flushScheduled = false
@@ -175,7 +190,6 @@ export class Channel {
   #bufferedLength = 0
 
   constructor(ws, { level, windowLog, onMessage, onError }) {
-    this.#ws = ws
     level = Number(level ?? DEFAULT_LEVEL)
     windowLog = Number(windowLog ?? DEFAULT_WINDOW_LOG)
 

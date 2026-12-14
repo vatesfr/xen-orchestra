@@ -13,11 +13,12 @@ import WebSocket from 'ws'
 
 import XapiError from '../_XapiError.mjs'
 
-import auto from './auto.mjs'
 import UnsupportedTransport from './_UnsupportedTransport.mjs'
 import {
+  ACK_BYTES,
   C_ACK,
   C_CALL,
+  CLIENT_WINDOW_LOG,
   C_HELLO,
   C_RRD,
   C_SUBSCRIBE,
@@ -40,6 +41,9 @@ const TOKEN_PREFIX = 'xo-proxy-relay:'
 // calls handled by the proxy itself instead of being forwarded to XAPI
 const RELAY_METHOD_PREFIX = 'xo-proxy.'
 const IDLE_TIMEOUT = 30e3
+const HANDSHAKE_TIMEOUT = 20e3
+const RE_HANDSHAKE_TIMEOUT = /handshake has timed out/
+const RRD_CACHE_TTL = 3600e3
 const ACK_DELAY = 30e3
 const DEFAULT_PING_INTERVAL = 60e3
 const RECONNECT_DELAYS = [1e3, 2e3, 5e3, 10e3, 30e3]
@@ -66,6 +70,7 @@ class RelayClient {
   #received = 0
   #acked = 0
   #ackTimer
+  #ackedWire = 0
   #resumeTimeout = 0
   #resumeDeadline
   #reconnectTimer
@@ -86,6 +91,7 @@ class RelayClient {
 
   // current subscription
   #subId
+  #subSessionId
   #token
   #queue = []
   #counts = {} // valid_ref_counts
@@ -127,6 +133,7 @@ class RelayClient {
               'base64'
             ),
         },
+        handshakeTimeout: HANDSHAKE_TIMEOUT,
         perMessageDeflate: false,
         rejectUnauthorized: !allowUnauthorized,
       })
@@ -142,6 +149,10 @@ class RelayClient {
         this.#connecting = undefined
       })
       ws.once('error', error => {
+        if (this.stats.connections === 0 && RE_HANDSHAKE_TIMEOUT.test(error.message)) {
+          // an older proxy does not answer at all to an upgrade it does not know
+          error = new UnsupportedTransport()
+        }
         reject(error)
         this.#onClose(ws, error)
       })
@@ -153,9 +164,10 @@ class RelayClient {
         // not compressed: the zstd streams start after it
         ws.send(JSON.stringify([C_HELLO, this.#sessionKey ?? null, this.#received]))
 
+        this.#ackedWire = 0
         this.channel = new Channel(ws, {
           level: relay.level,
-          windowLog: relay.windowLog,
+          windowLog: CLIENT_WINDOW_LOG,
           onMessage: message => this.#onMessage(message),
           onError: error => ws.terminate(error),
         })
@@ -263,13 +275,21 @@ class RelayClient {
     this.#reconnectTimer.unref?.()
   }
 
+  #ack() {
+    clearTimeout(this.#ackTimer)
+    this.#ackTimer = undefined
+    const { channel } = this
+    if (channel !== undefined && this.#acked !== this.#received) {
+      this.#acked = this.#received
+      this.#ackedWire = channel.receivedWire
+      channel.send([C_ACK, this.#received, channel.receivedWire])
+    }
+  }
+
   #scheduleAck() {
     this.#ackTimer ??= setTimeout(() => {
       this.#ackTimer = undefined
-      if (this.channel !== undefined && this.#acked !== this.#received) {
-        this.#acked = this.#received
-        this.channel.send([C_ACK, this.#received])
-      }
+      this.#ack()
     }, ACK_DELAY)
     this.#ackTimer.unref?.()
   }
@@ -297,6 +317,11 @@ class RelayClient {
       return this.#hello(message)
     }
     ++this.#received
+
+    // flow control: the proxy holds events back when too much is unacknowledged
+    if (this.channel.receivedWire - this.#ackedWire >= ACK_BYTES) {
+      this.#ack()
+    }
 
     if (type === S_RESULT || type === S_ERROR) {
       const id = message[1]
@@ -381,6 +406,41 @@ class RelayClient {
     return events
   }
 
+  // rows of rrd_updates already received, by host/step/metrics
+  #rrd = new Map()
+
+  // rebuilds a complete rrd_updates response from the rows we have and the new ones
+  #mergeRrd({ key, start }, json) {
+    let cached = this.#rrd.get(key)
+    if (!json.incremental || cached === undefined) {
+      const { legend } = json.meta
+      cached = { hash: legendHash(legend), legend, rows: json.data }
+      this.#rrd.set(key, cached)
+    } else {
+      // rows are sorted from the newest to the oldest, the first new row may
+      // be one we already have
+      const fresh = json.data
+      const oldest = fresh.length === 0 ? Infinity : fresh[fresh.length - 1].t
+      cached.rows = fresh.concat(cached.rows.filter(row => row.t < oldest && row.t >= start))
+    }
+
+    // forget the hosts and settings which are no longer asked for
+    const now = Date.now()
+    cached.usedAt = now
+    for (const [key, { usedAt }] of this.#rrd) {
+      if (now - usedAt > RRD_CACHE_TTL) {
+        this.#rrd.delete(key)
+      }
+    }
+
+    // new objects: the caller is free to alter them
+    const { legend, rows } = cached
+    return {
+      meta: { ...json.meta, columns: legend.length, legend, rows: rows.length, start },
+      data: rows.map(({ t, values }) => ({ t, values })),
+    }
+  }
+
   // a third argument (per-request undici options) may be passed by the
   // caller, it has no meaning here: timeouts are handled by the keep-alive
   async call(method, args) {
@@ -412,13 +472,41 @@ class RelayClient {
           C_RRD,
           id,
           args[0],
-          cached !== undefined && cached.rows.length !== 0 && cached.rows[0].t >= params.start
+          // `incremental: false`: for measurements
+          params.incremental !== false &&
+          cached !== undefined &&
+          cached.rows.length !== 0 &&
+          cached.rows[0].t >= params.start
             ? { ...params, legend: cached.hash, since: cached.rows[0].t }
             : params,
         ])
       }
       this.#calls.set(id, { resolve, reject, class: getAllRecordsClass(method) })
       this.channel.send([C_CALL, id, method, args])
+
+      if (method === 'session.logout' && args[0] === this.#subSessionId) {
+        // The consumer is leaving: nothing to follow any more, the proxy
+        // stops its event loop as well and the connection is closed once the
+        // host has answered.
+        this.#subId = this.#subSessionId = undefined
+        this.#sessionKey = undefined
+        this.#queue.length = 0
+        this.#wake()
+        const { channel } = this
+        const close = () => {
+          if (this.channel === channel && this.#calls.size === 0 && this.#subId === undefined) {
+            this.#ws?.close()
+          }
+        }
+        this.#calls.get(id).resolve = result => {
+          resolve(result)
+          close()
+        }
+        this.#calls.get(id).reject = error => {
+          reject(error)
+          close()
+        }
+      }
     })
   }
 
@@ -434,6 +522,7 @@ class RelayClient {
       }
 
       const id = (this.#subId = this.#nextId++)
+      this.#subSessionId = args[0]
       this.#token = TOKEN_PREFIX + id
       this.#queue.length = 0
       this.#counts = {}
@@ -469,17 +558,8 @@ class RelayClient {
 }
 
 export default opts => {
-  // nothing to relay through: behave as the default transport, so that this
-  // transport can be selected globally
-  if (opts.httpProxy === undefined) {
-    return auto(opts)
-  }
-
   const client = new RelayClient(opts)
   const call = (method, args) => client.call(method, args)
-  call.relayClient = client
-
-  // the proxy paces the event loop with the `debounce` setting, see C_SUBSCRIBE
-  call.debounced = true
+  call.relay = client
   return call
 }

@@ -10,13 +10,14 @@ import { createLogger } from '@xen-orchestra/log'
 import { parseBasicAuth } from '@xen-orchestra/mixins/_parseBasicAuth.mjs'
 import { WebSocketServer } from 'ws'
 
-// FIXME: prototype only, should be `xen-api/transports/_relay.mjs`
 import {
   C_ACK,
   C_CALL,
   C_HELLO,
   C_RRD,
   C_SUBSCRIBE,
+  legendHash,
+  MAX_IN_FLIGHT,
   Channel,
   diff,
   E_TRANSPORT,
@@ -29,7 +30,7 @@ import {
   S_HELLO,
   S_RESULT,
   S_SUB_ERROR,
-} from '../../../../packages/xen-api/transports/_relay.mjs'
+} from 'xen-api/transports/_relay.mjs'
 
 const { debug, warn } = createLogger('xo:proxy:xapiRelay')
 
@@ -46,6 +47,11 @@ class RpcError {
 
 const MAX_UNDO_LOG = 10e3
 
+// maximum number of previous object states kept to rewind unacknowledged messages
+const MAX_UNDO_REFS = 100e3
+
+const MAX_RRD_FILTERS = 16
+
 // A session survives its WebSocket for `resumeTimeout`: the event loop keeps
 // running and changes accumulate, so that a client coming back after a link
 // failure only receives the net difference instead of refetching everything.
@@ -59,6 +65,7 @@ class RelaySession {
   #expireTimer
   #resumeTimeout
   #subId
+  #subSessionId
   #origin
   #url
   #ws
@@ -74,6 +81,10 @@ class RelaySession {
   //
   // used to rewind messages the client never received
   #undoLog = []
+  #undoRefs = 0
+
+  // compressed bytes of the current connection acknowledged by the client
+  #ackedWire = 0
   #undoLogStart = 0 // messages up to this seq can no longer be rewound
 
   // ref → { c: class, s: snapshot, e: delivered by an event }
@@ -107,6 +118,8 @@ class RelaySession {
     this.#ws?.terminate()
     this.#ws = ws
 
+    this.#ackedWire = 0
+
     const resumed = received !== undefined
     if (resumed) {
       // rewind what was sent but never received, most recent first so that
@@ -119,6 +132,7 @@ class RelaySession {
         }
       }
       log.length = 0
+      this.#undoRefs = 0
       this.#sent = received
       this.#sentCounts = {}
       this.#undoLogStart = received
@@ -154,7 +168,8 @@ class RelaySession {
     })
     ws.on('error', error => warn('WebSocket error', { error }))
 
-    // the client pings when it has nothing to say: a silent client is a dead link
+    // the client pings when it has nothing to say: a client which stays silent
+    // for 1.25 to 2.5 intervals is a dead link
     if (ping > 0) {
       let alive = true
       const markAlive = () => {
@@ -167,7 +182,7 @@ class RelaySession {
           return ws.terminate()
         }
         alive = false
-      }, ping * 2.5)
+      }, ping * 1.25)
       ws.once('close', () => clearInterval(timer))
     }
 
@@ -200,22 +215,33 @@ class RelaySession {
     if (undo !== undefined) {
       const log = this.#undoLog
       log.push({ seq, undo })
-      if (log.length > MAX_UNDO_LOG) {
-        this.#undoLogStart = log.shift().seq
+      this.#undoRefs += undo.size
+      while (log.length > MAX_UNDO_LOG || (this.#undoRefs > MAX_UNDO_REFS && log.length > 1)) {
+        const entry = log.shift()
+        this.#undoRefs -= entry.undo.size
+        this.#undoLogStart = entry.seq
       }
     }
     channel.send(message)
     return true
   }
 
-  #ack(received) {
+  #ack(received, receivedWire) {
     const log = this.#undoLog
     let i = 0
     while (i < log.length && log[i].seq <= received) {
+      this.#undoRefs -= log[i].undo.size
       ++i
     }
     log.splice(0, i)
     this.#undoLogStart = Math.max(this.#undoLogStart, received)
+
+    if (receivedWire !== undefined) {
+      this.#ackedWire = receivedWire
+
+      // events may have been held back, see #flush
+      this.#flush()
+    }
   }
 
   async #xapiCall(method, params, signal) {
@@ -248,7 +274,7 @@ class RelaySession {
     } else if (type === C_SUBSCRIBE) {
       this.#subscribe(message[1], message[2], clamp(message[3], 0, 60e3, 200))
     } else if (type === C_ACK) {
-      this.#ack(message[1])
+      this.#ack(message[1], message[2])
     } else if (type === C_RRD) {
       this.#rrd(message[1], message[2], message[3])
     }
@@ -256,28 +282,10 @@ class RelaySession {
 
   // `rrd_updates` of a host, reduced to the requested metrics
   //
-  // The whole window is sent each time: rows already sent are in the history
-  // of the zstd stream and cost almost nothing.
-  async #rrd(id, sessionId, { address, step, start, metrics }) {
+  // See C_RRD for the incremental mode.
+  async #rrd(id, sessionId, { address, legend: knownLegend, metrics, since, start, step }) {
     let json
     try {
-      const query = new URLSearchParams({
-        cf: 'AVERAGE',
-        host: 'true',
-        interval: step,
-        json: 'true',
-        session_id: sessionId,
-        start,
-      })
-      const res = await request(`${this.#origin}${address}/rrd_updates?${query}`, {
-        dispatcher: this.#dispatcher,
-      })
-      if (((res.statusCode / 100) | 0) !== 2) {
-        res.body.dump().catch(Function.prototype)
-        throw new Error('rrd_updates: unexpected statusCode ' + res.statusCode)
-      }
-      json = await res.body.json()
-
       const key = JSON.stringify(metrics)
       let filter = this.#rrdFilters.get(key)
       if (filter === undefined) {
@@ -285,22 +293,60 @@ class RelaySession {
         for (const type of Object.keys(metrics)) {
           filter[type] = new RegExp(metrics[type].map(source => `(?:${source})`).join('|'))
         }
+        if (this.#rrdFilters.size >= MAX_RRD_FILTERS) {
+          this.#rrdFilters.clear()
+        }
         this.#rrdFilters.set(key, filter)
       }
 
-      const { legend } = json.meta
-      const kept = []
-      for (let i = 0; i < legend.length; ++i) {
-        // AVERAGE:<type>:<uuid>:<metric>
-        const parts = legend[i].split(':')
-        if (filter[parts[1]]?.test(parts.slice(3).join(':'))) {
-          kept.push(i)
+      const fetch = async start => {
+        const query = new URLSearchParams({
+          cf: 'AVERAGE',
+          host: 'true',
+          interval: step,
+          json: 'true',
+          session_id: sessionId,
+          start,
+        })
+        const res = await request(`${this.#origin}${address}/rrd_updates?${query}`, {
+          dispatcher: this.#dispatcher,
+        })
+        if (((res.statusCode / 100) | 0) !== 2) {
+          res.body.dump().catch(Function.prototype)
+          throw new Error('rrd_updates: unexpected statusCode ' + res.statusCode)
+        }
+        const json = await res.body.json()
+
+        const { legend } = json.meta
+        const kept = []
+        for (let i = 0; i < legend.length; ++i) {
+          // AVERAGE:<type>:<uuid>:<metric>
+          const parts = legend[i].split(':')
+          if (filter[parts[1]]?.test(parts.slice(3).join(':'))) {
+            kept.push(i)
+          }
+        }
+        json.meta.legend = kept.map(i => legend[i])
+        for (const row of json.data) {
+          const { values } = row
+          row.values = kept.map(i => values[i])
+        }
+        return json
+      }
+
+      if (since !== undefined) {
+        // only the rows the client does not have, as long as the columns and
+        // the granularity are the ones it knows
+        json = await fetch(since)
+        if (legendHash(json.meta.legend) === knownLegend && +json.meta.step === +step && json.data.length !== 0) {
+          delete json.meta.legend
+          json.incremental = true
+        } else {
+          json = undefined
         }
       }
-      json.meta.legend = kept.map(i => legend[i])
-      for (const row of json.data) {
-        const { values } = row
-        row.values = kept.map(i => values[i])
+      if (json === undefined) {
+        json = await fetch(start)
       }
     } catch (error) {
       return this.#send([S_ERROR, id, this.#serializeError(error)])
@@ -313,6 +359,13 @@ class RelaySession {
   }
 
   async #call(id, method, params) {
+    if (method === 'session.logout' && params[0] === this.#subSessionId) {
+      // the client is leaving: nothing to follow any more, and no reason to
+      // outlive the connection
+      this.#abortSubscription?.abort()
+      this.#abortSubscription = this.#subSessionId = undefined
+    }
+
     let result
     try {
       result = await this.#xapiCall(method, params)
@@ -331,7 +384,10 @@ class RelaySession {
       // The client is about to learn these records: they become the base of
       // future deltas, but they are not flagged as delivered by an event: we
       // cannot know what the consumer does with them.
-      this.#flush()
+      //
+      // Pending changes are relative to what the client knew before: they
+      // must be sent first, whatever the state of the link.
+      this.#flush(true)
       undo = new Map()
       const shadow = this.#shadow
       for (const ref of Object.keys(result)) {
@@ -349,8 +405,9 @@ class RelaySession {
 
     // changes of the previous subscription must reach the client before the
     // ones of the new one
-    this.#flush()
+    this.#flush(true)
     this.#subId = id
+    this.#subSessionId = sessionId
     this.#counts = this.#sentCounts = {}
 
     // A new subscription means that the consumer starts again from what it
@@ -368,7 +425,7 @@ class RelaySession {
       } catch (error) {
         if (!signal.aborted) {
           this.#abortSubscription = undefined
-          this.#flush()
+          this.#flush(true)
           if (!this.#send([S_SUB_ERROR, id, this.#serializeError(error)])) {
             // nobody to tell: the client will have to start from scratch
             this.destroy()
@@ -410,10 +467,17 @@ class RelaySession {
   }
 
   // sends the net difference between what the client knows and the current state
-  #flush() {
+  #flush(force = false) {
     const pending = this.#pending
-    if (this.#channel === undefined) {
+    const channel = this.#channel
+    if (channel === undefined) {
       // without client, changes keep accumulating
+      return
+    }
+    if (!force && channel.sentWire - this.#ackedWire > MAX_IN_FLIGHT) {
+      // The link is slower than the pool changes: instead of queueing events,
+      // let them accumulate in `#pending` where they collapse into a net
+      // difference, bounded by the size of the pool. #ack will flush them.
       return
     }
     const counts = this.#sentCounts === this.#counts ? undefined : diff(this.#sentCounts, this.#counts)
@@ -445,7 +509,10 @@ class RelaySession {
     this.#pending = new Map()
 
     if (changes.length !== 0 || counts !== undefined) {
-      this.#send(counts === undefined ? [S_EVENTS, this.#subId, changes] : [S_EVENTS, this.#subId, changes, counts], pending)
+      this.#send(
+        counts === undefined ? [S_EVENTS, this.#subId, changes] : [S_EVENTS, this.#subId, changes, counts],
+        pending
+      )
     }
   }
 }

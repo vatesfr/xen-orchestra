@@ -328,12 +328,6 @@ vm = ['cpus', 'memory', 'memoryFree', 'vifs', 'xvds']
 # plus 7 roles listing them): XO does not use it.
 ignoredTypes = ['role']
 
-# EXPLORATION: servers which have an HTTP proxy use the XAPI relay of that
-# xo-proxy instead of tunnelling through it (falls back to the default
-# transport for servers without proxy). The proxy must know the relay: there is
-# no fallback to the tunnel yet.
-transport = 'xo-proxy'
-
 maxUncoalescedVdis = 1
 # The duration XO will wait for a host to be live before assuming it failed to
 # restart

@@ -198,6 +198,8 @@ const addSyncStackTrace = async promise => {
 
 // -------------------------------------------------------------------
 
+const XO_PROXY_RE = /^xo-proxy:/i
+
 export class Xapi extends EventEmitter {
   constructor(opts) {
     super()
@@ -245,7 +247,14 @@ export class Xapi extends EventEmitter {
       delete url.password
     }
 
-    const { httpProxy } = opts
+    // `xo-proxy://[token@]address[:port]` designates an xo-proxy: besides being
+    // a (HTTPS) HTTP proxy like any other, it can relay XAPI calls and events
+    // in a way which suits slow links, see transports/_relay.mjs
+    let { httpProxy } = opts
+    const xoProxy = httpProxy !== undefined && XO_PROXY_RE.test(httpProxy)
+    if (xoProxy) {
+      httpProxy = httpProxy.replace(XO_PROXY_RE, 'https:')
+    }
     // raw URL of the HTTP proxy, `_httpAgent` and `_undiciDispatcher` only
     // cover the HTTP(S) requests, consumers of raw TCP connections (NBD) need
     // the URL itself
@@ -262,6 +271,7 @@ export class Xapi extends EventEmitter {
       debounce: this._debounce,
       httpProxy,
       relay: opts.relay,
+      xoProxy,
     }
     const dispatcherOpts = {
       // XAPI speaks HTTP/1.1 only; undici >= 8 offers h2 during ALPN by default,
@@ -367,7 +377,7 @@ export class Xapi extends EventEmitter {
 
   // whether the connection goes through the XAPI relay of an xo-proxy
   get relayed() {
-    return this._transport.relayClient !== undefined
+    return this._transport?.relay !== undefined
   }
 
   // call handled by the relay itself, next to the pool (see transports/_relay.mjs)
@@ -1675,7 +1685,8 @@ export class Xapi extends EventEmitter {
       // event loop
       // a transport which runs the event loop remotely applies the debounce
       // there, doing it twice would double the latency
-      const debounce = this._transport.debounced === true ? 0 : this._debounce
+      // the relay paces the event loop itself, with the same setting (see C_SUBSCRIBE)
+      const debounce = this.relayed ? 0 : this._debounce
       while (true) {
         await pDelay(debounce)
 

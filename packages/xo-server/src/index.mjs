@@ -907,10 +907,12 @@ const setUpConsoleProxy = (webServer, xo, useForwardedHeaders) => {
 
       const serverId = xo.getXenServerIdByObject(id, ['VM', 'VM-controller'])
       const server = await xo.getXenServer(serverId)
+      // not `server.httpProxy`: it may use the `xo-proxy:` scheme
+      const { httpProxy } = xapi
       const agent =
-        server.httpProxy &&
+        httpProxy &&
         new ProxyAgent({
-          getProxyForUrl: () => server.httpProxy,
+          getProxyForUrl: () => httpProxy,
           rejectUnauthorized: !server.allowUnauthorized,
         })
 
