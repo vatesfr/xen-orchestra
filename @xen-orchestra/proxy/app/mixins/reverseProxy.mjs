@@ -57,7 +57,7 @@ export default class ReverseProxy {
   }
 
   _getConfigFromRequest(req) {
-    return this._proxies.find(({ path }) => req.url.startsWith(path))
+    return this._proxies?.find(({ path }) => req.url.startsWith(path))
   }
 
   _proxy(req, res) {
