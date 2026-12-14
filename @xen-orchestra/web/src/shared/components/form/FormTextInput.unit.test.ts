@@ -1,8 +1,8 @@
 import FormTextInput from '@/shared/components/form/FormTextInput.vue'
 import { findInputLabels } from '@/test/find-input-labels.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import UiInput from '@core/components/ui/input/UiInput.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { blurField, setFieldValue } from '@core-test/field-events.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
 import { readForwardedFlag } from '@core-test/read-forwarded-flag.ts'
@@ -38,11 +38,11 @@ it('shows its information', () => {
 })
 
 it('shows its error', () => {
-  expect(findInfoLabels(mountTextInput({ error: dangerMessage('Host is required.') }))).toEqual(['Host is required.'])
+  expect(findInfoLabels(mountTextInput({ error: toDangerMessage('Host is required.') }))).toEqual(['Host is required.'])
 })
 
 it('shows both its information and its error', () => {
-  const wrapper = mountTextInput({ info: 'Root by default', error: dangerMessage('Host is required.') })
+  const wrapper = mountTextInput({ info: 'Root by default', error: toDangerMessage('Host is required.') })
 
   expect(findInfoLabels(wrapper).sort()).toEqual(['Host is required.', 'Root by default'])
 })
