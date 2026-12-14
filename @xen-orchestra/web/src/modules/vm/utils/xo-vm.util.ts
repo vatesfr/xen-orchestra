@@ -121,6 +121,28 @@ export function isVmMissingGuestToolsFor(vm: FrontXoVm, operation: VmPowerStateO
   return GUEST_TOOLS_OPERATIONS.includes(operation) && !hasVmGuestTools(vm)
 }
 
+export const VM_SKIP_REASONS = ['power-state', 'blocked', 'guest-tools'] as const
+
+export type VmSkipReason = (typeof VM_SKIP_REASONS)[number]
+
+export type SkippedVm = { vm: FrontXoVm; reason: VmSkipReason }
+
+export function getVmSkipReason(vm: FrontXoVm, operation: VmPowerStateOperation): VmSkipReason | undefined {
+  if (!isVmAllowingOperation(vm, operation)) {
+    return 'power-state'
+  }
+
+  if (vm.blockedOperations[operation] !== undefined) {
+    return 'blocked'
+  }
+
+  if (isVmMissingGuestToolsFor(vm, operation)) {
+    return 'guest-tools'
+  }
+
+  return undefined
+}
+
 export function getVmIpAddresses(vm: FrontXoVm) {
   const addresses = vm.addresses
 

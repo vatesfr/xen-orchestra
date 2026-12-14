@@ -10,6 +10,7 @@ import {
   getVmQuickActions,
   getVmsAllowingOperation,
   getVmsPendingOperation,
+  getVmSkipReason,
   hasVmGuestTools,
   isVmAllowingOperation,
   isVmMissingGuestToolsFor,
@@ -218,6 +219,48 @@ describe('isVmMissingGuestToolsFor', () => {
 
   it('does not flag an operation that does not need guest tools', () => {
     expect(isVmMissingGuestToolsFor(createVm({ pvDriversDetected: false }), VM_OPERATIONS.HARD_SHUTDOWN)).toBe(false)
+  })
+})
+
+describe('getVmSkipReason', () => {
+  const blockedShutdown = { clean_shutdown: 'Protected' } as FrontXoVm['blockedOperations']
+
+  it('keeps a VM able to run the operation', () => {
+    expect(getVmSkipReason(createVm(), VM_OPERATIONS.CLEAN_SHUTDOWN)).toBeUndefined()
+  })
+
+  it('skips a VM whose power state does not allow the operation', () => {
+    const haltedVm = createVm({ power_state: VM_POWER_STATE.HALTED })
+
+    expect(getVmSkipReason(haltedVm, VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe('power-state')
+  })
+
+  it('skips a VM protected against the operation', () => {
+    expect(getVmSkipReason(createVm({ blockedOperations: blockedShutdown }), VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe(
+      'blocked'
+    )
+  })
+
+  it('ignores the protection of another operation', () => {
+    expect(
+      getVmSkipReason(createVm({ blockedOperations: blockedShutdown }), VM_OPERATIONS.HARD_SHUTDOWN)
+    ).toBeUndefined()
+  })
+
+  it('skips a VM missing the guest tools the operation needs', () => {
+    expect(getVmSkipReason(createVm({ pvDriversDetected: false }), VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe('guest-tools')
+  })
+
+  it('reports the power state first, then the protection, then the guest tools', () => {
+    const haltedProtectedVm = createVm({
+      power_state: VM_POWER_STATE.HALTED,
+      blockedOperations: blockedShutdown,
+      pvDriversDetected: false,
+    })
+    const protectedVmWithoutGuestTools = createVm({ blockedOperations: blockedShutdown, pvDriversDetected: false })
+
+    expect(getVmSkipReason(haltedProtectedVm, VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe('power-state')
+    expect(getVmSkipReason(protectedVmWithoutGuestTools, VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe('blocked')
   })
 })
 

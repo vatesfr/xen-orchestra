@@ -34,6 +34,7 @@ class FakeXapi {
         metrics: `OpaqueRef:metrics-${letter}`,
         $metrics: { live: true },
         enabled: true,
+        current_operations: {},
         other_config: { agent_start_time: '0' },
         $call: async method => {
           if (method === 'get_vms_which_prevent_evacuation') {
@@ -115,6 +116,9 @@ class FakeXapi {
   }
 
   async barrier() {}
+
+  // xen-api resolves it when the connection is lost
+  disconnected = new Promise(() => {})
 
   async _waitObjectState() {}
 
@@ -777,11 +781,78 @@ describe('rollingPoolReboot', function () {
 
     // XAPI refuses the evacuation while a VM of the host has an operation
     // running, e.g. a migration started by the interrupted attempt
-    const operationInProgress = () =>
+    //
+    // XAPI gives the reasons as a single parameter: one `code,param,...` per VM, joined by `|`
+    const cannotEvacuate = (...reasons) =>
       Object.assign(new Error('CANNOT_EVACUATE_HOST'), {
         code: 'CANNOT_EVACUATE_HOST',
-        params: ['OTHER_OPERATION_IN_PROGRESS', 'VM', 'OpaqueRef:vm-b1', 'pool_migrate'],
+        params: [reasons.join('|')],
       })
+    const OPERATION_IN_PROGRESS = 'OTHER_OPERATION_IN_PROGRESS,VM,OpaqueRef:vm-b1,pool_migrate,OpaqueRef:task-1'
+    const operationInProgress = () =>
+      cannotEvacuate(
+        OPERATION_IN_PROGRESS,
+        'OTHER_OPERATION_IN_PROGRESS,VM,OpaqueRef:vm-b2,pool_migrate,OpaqueRef:task-2'
+      )
+    const resumeOnHostB = () => ({
+      doneHostIds: new Set(['host-A']),
+      hostsStarted: true,
+      hostOrder: ['host-A', 'host-B'],
+      vmHomeById: {},
+      haltedPinnedVms: {},
+    })
+
+    it('waits for the evacuation an interrupted attempt left running on the host before checking it again', async function () {
+      const xapi = new FakeXapi([[10], [10]])
+      const [, hostB] = xapi.hosts
+      hostB.current_operations = { 'OpaqueRef:task-1': 'evacuate' }
+      const events = []
+      xapi._waitObjectState = async (id, predicate) => {
+        if (id === hostB.uuid && 'OpaqueRef:task-1' in hostB.current_operations && !predicate(hostB)) {
+          hostB.current_operations = {}
+          assert.ok(predicate(hostB))
+          events.push('evacuation over')
+        }
+      }
+      const $call = hostB.$call
+      hostB.$call = async method => {
+        if (method === 'assert_can_evacuate') {
+          events.push(method)
+        }
+        return $call(method)
+      }
+
+      const { error } = await rollingPoolReboot(xapi, { resume: resumeOnHostB() })
+
+      assert.equal(error, undefined)
+      assert.deepEqual(events, ['evacuation over', 'assert_can_evacuate'])
+    })
+
+    it('fails instead of waiting forever for that evacuation when the connection to the pool is lost', async function () {
+      const xapi = new FakeXapi([[10], [10]])
+      const [, hostB] = xapi.hosts
+      hostB.current_operations = { 'OpaqueRef:task-1': 'evacuate' }
+      // xo-server replaces a lost connection with a new Xapi: this one gets no more events
+      xapi._waitObjectState = async id => {
+        if (id === hostB.uuid) {
+          return new Promise(() => {})
+        }
+      }
+      xapi.disconnected = Promise.resolve()
+      const checks = []
+      const $call = hostB.$call
+      hostB.$call = async method => {
+        if (method === 'assert_can_evacuate') {
+          checks.push(method)
+        }
+        return $call(method)
+      }
+
+      const { error } = await rollingPoolReboot(xapi, { resume: resumeOnHostB() })
+
+      assert.match(error?.message ?? '', /connection to the pool was lost/)
+      assert.deepEqual(checks, [])
+    })
 
     it('waits for the operations an interrupted attempt left running on the VMs of the host to evacuate', async function (t) {
       t.mock.timers.enable({ apis: ['setTimeout'] })
@@ -798,18 +869,51 @@ describe('rollingPoolReboot', function () {
       }
 
       const ticker = setInterval(() => t.mock.timers.tick(10e3), 1)
-      const { error } = await rollingPoolReboot(xapi, {
-        resume: {
-          doneHostIds: new Set(['host-A']),
-          hostsStarted: true,
-          hostOrder: ['host-A', 'host-B'],
-          vmHomeById: {},
-          haltedPinnedVms: {},
-        },
-      }).finally(() => clearInterval(ticker))
+      const { error } = await rollingPoolReboot(xapi, { resume: resumeOnHostB() }).finally(() => clearInterval(ticker))
 
       assert.equal(error, undefined)
       assert.equal(nRefusals, 0)
+    })
+
+    it('fails with an explicit error when these operations do not finish in time', async function (t) {
+      t.mock.timers.enable({ apis: ['setTimeout'] })
+      const xapi = new FakeXapi([[10], [10]])
+      const [, hostB] = xapi.hosts
+      let nChecks = 0
+      const $call = hostB.$call
+      hostB.$call = async method => {
+        if (method === 'assert_can_evacuate') {
+          nChecks++
+          throw operationInProgress()
+        }
+        return $call(method)
+      }
+
+      const ticker = setInterval(() => t.mock.timers.tick(10e3), 1)
+      const { error } = await rollingPoolReboot(xapi, { resume: resumeOnHostB() }).finally(() => clearInterval(ticker))
+
+      assert.equal(nChecks, 60)
+      assert.match(error?.message, /operations running on the VMs of host host-B did not finish within 10 minutes/)
+      assert.equal(error.cause?.code, 'CANNOT_EVACUATE_HOST')
+    })
+
+    it('does not wait when a VM also prevents the evacuation for another reason', async function () {
+      const xapi = new FakeXapi([[10], [10]])
+      const [, hostB] = xapi.hosts
+      let nChecks = 0
+      const $call = hostB.$call
+      hostB.$call = async method => {
+        if (method === 'assert_can_evacuate') {
+          nChecks++
+          throw cannotEvacuate(OPERATION_IN_PROGRESS, 'HOST_NOT_ENOUGH_FREE_MEMORY,OpaqueRef:vm-b2')
+        }
+        return $call(method)
+      }
+
+      const { error } = await rollingPoolReboot(xapi, { resume: resumeOnHostB() })
+
+      assert.equal(error?.code, 'CANNOT_EVACUATE_HOST')
+      assert.equal(nChecks, 1)
     })
 
     it('gives up on an evacuation the host keeps refusing for another reason', async function () {
@@ -820,23 +924,12 @@ describe('rollingPoolReboot', function () {
       hostB.$call = async method => {
         if (method === 'assert_can_evacuate') {
           nChecks++
-          throw Object.assign(new Error('CANNOT_EVACUATE_HOST'), {
-            code: 'CANNOT_EVACUATE_HOST',
-            params: ['HOST_NOT_ENOUGH_FREE_MEMORY'],
-          })
+          throw cannotEvacuate('HOST_NOT_ENOUGH_FREE_MEMORY,OpaqueRef:vm-b1')
         }
         return $call(method)
       }
 
-      const { error } = await rollingPoolReboot(xapi, {
-        resume: {
-          doneHostIds: new Set(['host-A']),
-          hostsStarted: true,
-          hostOrder: ['host-A', 'host-B'],
-          vmHomeById: {},
-          haltedPinnedVms: {},
-        },
-      })
+      const { error } = await rollingPoolReboot(xapi, { resume: resumeOnHostB() })
 
       assert.equal(error?.code, 'CANNOT_EVACUATE_HOST')
       assert.equal(nChecks, 1)

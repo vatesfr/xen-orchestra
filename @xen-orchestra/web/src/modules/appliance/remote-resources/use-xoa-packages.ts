@@ -72,11 +72,6 @@ export const useXoaPackages = defineRemoteResource({
 
     const nextVersion = computed(() => xoaPackage.value?.availableVersion)
 
-    // TEMP: until there is a registration route, any error of the check means "not registered": the 409 sent when it
-    // is not registered cannot be told apart, the remote resource does not keep the status of a failed request
-    const isRegistered = computed(() => !context.hasError.value)
-
-    // timestamp of the last successful check, done by this browser tab
     const lastCheckedAt = ref<number>()
 
     watch(context.isFetching, (isFetching, wasFetching) => {
@@ -97,9 +92,9 @@ export const useXoaPackages = defineRemoteResource({
       isUpdaterOutdated,
       currentVersion,
       nextVersion,
-      isRegistered,
       lastCheckedAt,
       isCheckingUpdates: context.isFetching,
+      hasCheckUpdatesError: context.hasError,
       checkUpdates: context.forceReload,
     }
   },

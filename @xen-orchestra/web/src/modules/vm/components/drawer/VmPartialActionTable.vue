@@ -20,11 +20,12 @@ import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
-import { useVmDeletionColumns } from '@core/tables/column-sets/vm-deletion-columns.ts'
+import { useVmPartialActionColumns } from '@core/tables/column-sets/vm-partial-action-columns.ts'
 import { useI18n } from 'vue-i18n'
 
-const { vms } = defineProps<{
+const { vms, getReason } = defineProps<{
   vms: FrontXoVm[]
+  getReason?: (vm: FrontXoVm) => string | undefined
 }>()
 
 const { t } = useI18n()
@@ -33,14 +34,16 @@ const state = useTableState({
   empty: () => (vms.length === 0 ? t('no-vm-detected') : false),
 })
 
-const { pageRecords: paginatedVms, paginationBindings } = usePagination('vm-partial-deletion', () => vms, {
+const { pageRecords: paginatedVms, paginationBindings } = usePagination('vm-partial-action', () => vms, {
   ignoreRoute: true,
 })
 
-const { HeadCells, BodyCells } = useVmDeletionColumns({
+const { HeadCells, BodyCells } = useVmPartialActionColumns({
+  exclude: getReason === undefined ? ['reason'] : [],
   body: (vm: FrontXoVm) => ({
     vm: r =>
       r({ label: vm.name_label, to: { name: '/vm/[id]/dashboard', params: { id: vm.id } }, icon: getVmIcon(vm) }),
+    reason: r => r(getReason?.(vm) ?? ''),
   }),
 })
 </script>

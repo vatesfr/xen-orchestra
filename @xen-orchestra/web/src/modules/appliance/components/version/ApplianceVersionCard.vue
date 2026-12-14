@@ -58,6 +58,18 @@
         {{ t('appliance:updates-blocked-until-registered') }}
       </UiInfo>
 
+      <UiAlert v-else-if="checkFailed" accent="danger">
+        <span class="typo-body-bold">{{ t('appliance:check-failed') }}</span>
+        <template #description>
+          <div class="check-failed">
+            {{ t('appliance:check-failed-description') }}
+            <UiButton accent="brand" size="small" variant="secondary" @click="checkUpdates()">
+              {{ t('action:check-again') }}
+            </UiButton>
+          </div>
+        </template>
+      </UiAlert>
+
       <div v-else class="whats-new">
         <span class="typo-body-bold">{{ t('appliance:whats-new') }}</span>
         <div class="links">
@@ -86,6 +98,7 @@ import AppliancePackagesAccordion from '@/modules/appliance/components/packages/
 import ApplianceUpgradeProgress from '@/modules/appliance/components/version/ApplianceUpgradeProgress.vue'
 import ApplianceVersionBlock from '@/modules/appliance/components/version/ApplianceVersionBlock.vue'
 import ApplianceVersionUpToDate from '@/modules/appliance/components/version/ApplianceVersionUpToDate.vue'
+import { useXoaPackages } from '@/modules/appliance/remote-resources/use-xoa-packages.ts'
 import type { AppliancePackage } from '@/modules/appliance/types/appliance-package.type.ts'
 import type { ApplianceUpgrade } from '@/modules/appliance/types/appliance-upgrade.type.ts'
 import type { FrontXoVmSnapshot } from '@/modules/snapshot/components/remote-resources/use-xo-vm-snapshot-collection.ts'
@@ -93,6 +106,8 @@ import { XO_LINKS } from '@/shared/constants.ts'
 import type { IconName } from '@core/icons'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsInlineParts from '@core/components/inline-parts/VtsInlineParts.vue'
+import UiAlert from '@core/components/ui/alert/UiAlert.vue'
+import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
@@ -102,10 +117,11 @@ import { formatDateTime } from '@core/utils/time.util.ts'
 import { computed } from 'vue'
 import { I18nT, useI18n } from 'vue-i18n'
 
-const { checking, hasUpdates, packages, registered, upgrade, lastCheckedAt } = defineProps<{
+const { checking, checkFailed, hasUpdates, packages, registered, upgrade, lastCheckedAt } = defineProps<{
   channel: string
   changelogUrl: string
   checking: boolean
+  checkFailed: boolean
   lastCheckedAt?: number
   hasUpdates: boolean
   packages: AppliancePackage[]
@@ -118,6 +134,8 @@ const { checking, hasUpdates, packages, registered, upgrade, lastCheckedAt } = d
 
 const { t } = useI18n()
 
+const { checkUpdates } = useXoaPackages()
+
 const statusTag = computed<{ label: string; accent: TagAccent; icon?: IconName } | undefined>(() => {
   if (upgrade !== undefined) {
     return { label: t('appliance:installing'), accent: 'info' }
@@ -129,6 +147,10 @@ const statusTag = computed<{ label: string; accent: TagAccent; icon?: IconName }
 
   if (!registered) {
     return { label: t('appliance:updates-blocked'), accent: 'warning', icon: 'fa:lock' }
+  }
+
+  if (checkFailed) {
+    return undefined
   }
 
   if (!hasUpdates) {
@@ -154,7 +176,13 @@ const unknownNextVersionDetail = computed(() => {
   return undefined
 })
 
-const isUpToDateLayoutShown = computed(() => checking || (registered && !hasUpdates))
+const isUpToDateLayoutShown = computed(() => {
+  if (checking) {
+    return true
+  }
+
+  return registered && !checkFailed && !hasUpdates
+})
 
 const isInstallSectionShown = computed(() => {
   if (upgrade !== undefined) {
@@ -207,6 +235,13 @@ const installWarning = computed(() => {
       display: flex;
       gap: 2.4rem;
     }
+  }
+
+  .check-failed {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.8rem;
   }
 
   .install {
