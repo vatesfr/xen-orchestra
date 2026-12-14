@@ -1,4 +1,3 @@
-import { createLogger } from '@xen-orchestra/log'
 import {
   isWorkerStopError,
   runBackupWorker as defaultRunBackupWorker,
@@ -6,10 +5,7 @@ import {
 import { getKillDelay, workerKilledInfo } from '@xen-orchestra/backups/_workerKill.mjs'
 import { Task } from '@vates/task'
 
-import { createAbortRequests } from './_abortRequests.mjs'
-import { forwardResult } from '../../_handleBackupLog.mjs'
-
-const { warn } = createLogger('xo:xo-mixins:backups-ng')
+import { createExternalRun } from './_externalRun.mjs'
 
 /**
  * Runs a backup in a backup worker process, as an abortable XO task.
@@ -46,96 +42,45 @@ export async function runInWorker({
   const abortController = new AbortController()
   const cleanupController = new AbortController()
 
-  /**
-   * the log of the run task, once the worker has sent its start
-   *
-   * @type {{ id: string, result?: unknown } | undefined}
-   */
-  let rootLog
-  /**
-   * the end of the run task as the worker sent it: the backup log may then compute another status, e.g. `skipped`
-   *
-   * @type {{ status: string, result: unknown } | undefined}
-   */
-  let rootEnd
-  /** @type {unknown} */
-  let result
-
-  /** @type {{ message: string, data: object }[]} */
-  const pendingInfos = []
-  /**
-   * @param {string} message
-   * @param {object} data
-   */
-  const info = (message, data) => {
-    if (rootLog === undefined) {
-      pendingInfos.push({ message, data })
-    } else if (rootEnd === undefined) {
-      onLogFct({ type: 'info', id: rootLog.id, timestamp: Date.now(), message, data })
-    }
-  }
-
-  const { follow, handle } = createAbortRequests({
+  const run = createExternalRun({
     app,
     abort: () => abortController.abort(),
     abortCleanup: () => cleanupController.abort(),
-    info,
-  })
-
-  const onLogFct = app.tasks.createExternalProgressHandler({
-    abort: handle,
-    onRootTaskStart: (log, event) => {
-      rootLog = log
-      onRootTaskStart?.(log, event)
-      for (const { message, data } of pendingInfos.splice(0)) {
-        info(message, data)
-      }
-    },
-    onRootTaskEnd: log => {
-      rootEnd = { status: log.status, result: log.result }
-      result = forwardResult(log)
-    },
+    onRootTaskStart,
     onTaskUpdate,
   })
 
   const killDelay = getKillDelay(app.config)
 
-  const unfollow = follow({ signals: followedSignals, cleanupSignal: followedCleanupSignal })
+  const unfollow = run.follow({ signals: followedSignals, cleanupSignal: followedCleanupSignal })
   try {
     // a run aborted before it starts still forks the worker: its run task records the abort and ends `interrupted`, as
     // in `runInMainThread()`
-    await runBackupWorker(params, onLogFct, {
+    await runBackupWorker(params, run.onLogFct, {
       signal: abortController.signal,
       cleanupSignal: cleanupController.signal,
       killDelay,
       onKill: () => {
         const { message, data } = workerKilledInfo(killDelay)
-        info(message, data)
+        run.record('info', message, data)
       },
     })
-    return result
+    return run.result()
   } catch (error) {
     // the worker ended after the end of its run task, before sending its result: the job follows the run task, as
     // with the result
-    if (rootEnd !== undefined) {
-      return forwardResult(rootEnd)
+    if (run.rootEnd !== undefined) {
+      return run.result()
     }
 
-    if (rootLog !== undefined) {
+    if (run.rootLog !== undefined) {
       // killed on abort (`runBackupWorker()` rejects with the reason of the abort), or stopped with xo-server: the tasks
       // it left open are interrupted. They are not ended as a failure with the `AbortError`, which the backup log reads
       // as `interrupted` only for a task that received the abort: a worker stuck in its cleanup may never have
       // received it.
       const interrupted =
         error === abortController.signal.reason || error === cleanupController.signal.reason || isWorkerStopError(error)
-      try {
-        onLogFct.end({ status: interrupted ? 'interrupted' : 'failure', reason: error })
-      } catch (endError) {
-        // the end hook of the run task throws its result, which is the error itself
-        if (endError !== rootLog.result) {
-          warn('failure on ending the backup log of a worker', { error: endError })
-        }
-      }
+      run.end(interrupted ? 'interrupted' : 'failure', error)
     }
 
     throw error

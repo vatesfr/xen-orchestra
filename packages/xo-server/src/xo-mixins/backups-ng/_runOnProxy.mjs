@@ -2,8 +2,7 @@ import { createLogger } from '@xen-orchestra/log'
 import { forbiddenOperation, invalidParameters, noSuchObject } from 'xo-common/api-errors.js'
 import { Task } from '@vates/task'
 
-import { createAbortRequests } from './_abortRequests.mjs'
-import { forwardResult } from '../../_handleBackupLog.mjs'
+import { createExternalRun } from './_externalRun.mjs'
 import { proxyConnectionLostError } from './_proxyConnectionLost.mjs'
 import { recordAbortedRun } from './_runInMainThread.mjs'
 
@@ -47,34 +46,6 @@ export async function runOnProxy({ app, onRootTaskStart, onTaskUpdate, params, p
   }
 
   /**
-   * the log of the run task, once the proxy has sent its start
-   *
-   * @type {{ id: string, result?: unknown } | undefined}
-   */
-  let rootLog
-  /**
-   * the end of the run task as the proxy sent it: the backup log may then compute another status, e.g. `skipped`
-   *
-   * @type {{ status: string, result: unknown } | undefined}
-   */
-  let rootEnd
-
-  /** @type {{ type: 'info' | 'warning', message: string, data: object }[]} */
-  const pendingRecords = []
-  /**
-   * @param {'info' | 'warning'} type
-   * @param {string} message
-   * @param {object} data
-   */
-  const record = (type, message, data) => {
-    if (rootLog === undefined) {
-      pendingRecords.push({ type, message, data })
-    } else if (rootEnd === undefined) {
-      onLogFct({ type, id: rootLog.id, timestamp: Date.now(), message, data })
-    }
-  }
-
-  /**
    * @param {unknown} [cause]
    * @returns {Error} `forbiddenOperation`, as the abort of a task that cannot be aborted
    */
@@ -96,7 +67,7 @@ export async function runOnProxy({ app, onRootTaskStart, onTaskUpdate, params, p
    */
   const sendAbort = async skipCleanup => {
     try {
-      await app.callProxyMethod(proxyId, 'backup.abort', { taskId: rootLog.id, skipCleanup })
+      await app.callProxyMethod(proxyId, 'backup.abort', { taskId: run.rootLog.id, skipCleanup })
     } catch (error) {
       if (error?.code === METHOD_NOT_FOUND) {
         throw tooOldError(error)
@@ -123,38 +94,25 @@ export async function runOnProxy({ app, onRootTaskStart, onTaskUpdate, params, p
     if (!canAbort) {
       return Promise.reject(tooOldError())
     }
-    return rootLog === undefined
+    return run.rootLog === undefined
       ? new Promise((resolve, reject) => pendingAborts.push({ skipCleanup, resolve, reject }))
       : sendAbort(skipCleanup)
   }
 
-  const { follow, handle } = createAbortRequests({
+  const run = createExternalRun({
     app,
     abort: () => requestAbort(false),
     abortCleanup: () => requestAbort(true),
-    info: (message, data) => record('info', message, data),
-    warning: (message, data) => record('warning', message, data),
-  })
-
-  const onLogFct = app.tasks.createExternalProgressHandler({
-    abort: handle,
     onRootTaskStart: (log, event) => {
-      rootLog = log
       onRootTaskStart?.(log, event)
-      for (const { type, message, data } of pendingRecords.splice(0)) {
-        record(type, message, data)
-      }
       for (const { skipCleanup, resolve, reject } of pendingAborts.splice(0)) {
         sendAbort(skipCleanup).then(resolve, reject)
       }
     },
-    onRootTaskEnd: log => {
-      rootEnd = { status: log.status, result: log.result }
-    },
     onTaskUpdate,
   })
 
-  const unfollow = follow({ signals: followedSignals, cleanupSignal: followedCleanupSignal })
+  const unfollow = run.follow({ signals: followedSignals, cleanupSignal: followedCleanupSignal })
   try {
     /** @type {AsyncIterable<object>} */
     let logsStream
@@ -184,11 +142,11 @@ export async function runOnProxy({ app, onRootTaskStart, onTaskUpdate, params, p
     try {
       for await (const event of logsStream) {
         try {
-          onLogFct(event)
+          run.onLogFct(event)
         } catch (error) {
           // the end of the run task throws its result, which is handled below; any other error is only logged, as for
           // the events of a backup worker (see `runBackupWorker()`)
-          if (rootEnd === undefined) {
+          if (run.rootEnd === undefined) {
             warn('event of a proxy not handled', { error, event, proxyId })
           }
         }
@@ -198,15 +156,11 @@ export async function runOnProxy({ app, onRootTaskStart, onTaskUpdate, params, p
       streamBroken = true
     }
 
-    if (rootEnd !== undefined) {
-      // `forwardResult()` returns the result of an interrupted run task: the job would return its error as a success
-      if (rootEnd.status === 'interrupted') {
-        throw rootEnd.result
-      }
-      return forwardResult(rootEnd)
+    if (run.rootEnd !== undefined) {
+      return run.result()
     }
 
-    if (rootLog === undefined) {
+    if (run.rootLog === undefined) {
       if (streamBroken) {
         const error = proxyConnectionLostError(proxyId, streamError)
         for (const { reject } of pendingAborts.splice(0)) {
@@ -220,14 +174,7 @@ export async function runOnProxy({ app, onRootTaskStart, onTaskUpdate, params, p
     const [status, error] = streamBroken
       ? ['interrupted', proxyConnectionLostError(proxyId, streamError)]
       : ['failure', new Error(`the proxy ${proxyId} ended the backup log before the end of the backup`)]
-    try {
-      onLogFct.end({ status, reason: error })
-    } catch (endError) {
-      // the end hook of the run task throws its result, which is the error itself
-      if (endError !== rootLog.result) {
-        warn('failure on ending the backup log of a proxy', { error: endError, proxyId })
-      }
-    }
+    run.end(status, error)
     throw error
   } finally {
     unfollow()
