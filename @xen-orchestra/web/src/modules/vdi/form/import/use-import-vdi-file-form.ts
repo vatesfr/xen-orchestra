@@ -4,7 +4,6 @@ import {
   getImportVdiFormat,
   IMPORT_VDI_ACCEPTED_FILE_TYPES,
   type ImportVdiFormat,
-  isImportableQcow2,
   isImportableVhd,
 } from '@/modules/vdi/utils/import-vdi-file.util.ts'
 import { required, withMessage } from '@core/packages/form-validation'
@@ -26,7 +25,6 @@ type RejectedImportVdiFileReason = 'extension' | CheckedImportVdiFormat
 
 const IS_IMPORTABLE_BY_FORMAT: Record<CheckedImportVdiFormat, (file: File) => Promise<boolean>> = {
   vhd: isImportableVhd,
-  qcow2: isImportableQcow2,
 }
 
 export function useImportVdiFileForm(nameLabel: Ref<string>) {
@@ -86,7 +84,6 @@ export function useImportVdiFileForm(nameLabel: Ref<string>) {
     () => ({
       extension: t('only-file-types-accepted', { types: IMPORT_VDI_ACCEPTED_FILE_TYPES.join(', ') }),
       vhd: t('only-dynamic-or-differencing-vhd-accepted'),
-      qcow2: t('only-valid-qcow2-accepted'),
     }),
     'extension'
   )

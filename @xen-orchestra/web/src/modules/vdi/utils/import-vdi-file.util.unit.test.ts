@@ -1,5 +1,4 @@
-import { getImportVdiFormat, isImportableQcow2, isImportableVhd } from '@/modules/vdi/utils/import-vdi-file.util.ts'
-import { createQcow2File } from '@/test/create-qcow2-file.ts'
+import { getImportVdiFormat, isImportableVhd } from '@/modules/vdi/utils/import-vdi-file.util.ts'
 import { createVhdFile, VHD_DISK_TYPE } from '@/test/create-vhd-file.ts'
 import { createFile } from '@core-test/create-file.ts'
 
@@ -16,13 +15,11 @@ describe('getImportVdiFormat', () => {
     ['disk.raw', 'raw'],
     ['disk.vhd', 'vhd'],
     ['DISK.VHD', 'vhd'],
-    ['disk.qcow2', 'qcow2'],
-    ['DISK.QCOW2', 'qcow2'],
   ])('returns the format of %s', (name, format) => {
     expect(getImportVdiFormat(createFile(name))).toBe(format)
   })
 
-  it.each(['disk.qcow', 'disk', 'disk.vhd.gz'])('returns undefined for %s', name => {
+  it.each(['disk.qcow2', 'disk', 'disk.vhd.gz'])('returns undefined for %s', name => {
     expect(getImportVdiFormat(createFile(name))).toBeUndefined()
   })
 })
@@ -49,23 +46,5 @@ describe('isImportableVhd', () => {
 
   it('rejects a VHD it can no longer read, as one moved since it was picked', async () => {
     expect(await isImportableVhd(makeUnreadable(createVhdFile()))).toBe(false)
-  })
-})
-
-describe('isImportableQcow2', () => {
-  it('accepts a file starting with the QCOW2 magic number', async () => {
-    expect(await isImportableQcow2(createQcow2File())).toBe(true)
-  })
-
-  it('rejects a file without the QCOW2 magic number at its start', async () => {
-    expect(await isImportableQcow2(createQcow2File({ withMagic: false }))).toBe(false)
-  })
-
-  it('rejects a QCOW2 shorter than the first 32 bytes of its header', async () => {
-    expect(await isImportableQcow2(createQcow2File({ size: 31 }))).toBe(false)
-  })
-
-  it('rejects a QCOW2 it can no longer read, as one moved since it was picked', async () => {
-    expect(await isImportableQcow2(makeUnreadable(createQcow2File()))).toBe(false)
   })
 })

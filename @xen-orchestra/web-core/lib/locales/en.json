@@ -1455,7 +1455,6 @@
   "only-n-of-total-vms-will-be-shut-down": "Only 1 out of {total} selected VMs will be shut down. | Only {n} out of {total} selected VMs will be shut down.",
   "only-n-of-total-vms-will-be-started": "Only 1 out of {total} selected VMs will be started. | Only {n} out of {total} selected VMs will be started.",
   "only-n-of-total-vms-will-be-suspended": "Only 1 out of {total} selected VMs will be suspended. | Only {n} out of {total} selected VMs will be suspended.",
-  "only-valid-qcow2-accepted": "Only valid QCOW2 files are accepted.",
   "operation-in-progress": "{operation}…",
   "operation:clean-reboot": "Rebooting",
   "operation:clean-shutdown": "Shutting down",
