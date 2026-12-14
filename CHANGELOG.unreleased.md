@@ -49,6 +49,7 @@
 
 - @vates/types minor
 - @xen-orchestra/acl minor
+- @xen-orchestra/backup-archive minor
 - @xen-orchestra/backups minor
 - @xen-orchestra/mixins patch
 - @xen-orchestra/qa-test minor
