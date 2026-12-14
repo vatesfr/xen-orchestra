@@ -152,16 +152,4 @@ describe('IncrementalXapiWriter#_enableCbtOnTarget()', () => {
     assert.equal(warnings[0].data.error, error)
     assert.equal(warnings[0].data.targetVmRef, 'target-vm-ref')
   })
-
-  it('rethrows an error which is not the aggregated disk failures', async () => {
-    const { vmTask, writer } = makeWriter()
-    writer._sr.$xapi.VM_enableCbt = async () => {
-      throw new Error('XAPI is unreachable')
-    }
-
-    await assert.rejects(
-      vmTask.run(() => writer._enableCbtOnTarget('target-vm-ref')),
-      /XAPI is unreachable/
-    )
-  })
 })

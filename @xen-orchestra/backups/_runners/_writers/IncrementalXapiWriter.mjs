@@ -5,6 +5,7 @@ import { asyncMapSettled } from '@xen-orchestra/async-map'
 import { Task } from '@vates/task'
 
 import { getOldEntries } from '../../_getOldEntries.mjs'
+import { enableCbt } from '../../_enableCbt.mjs'
 import { importIncrementalVm } from '../../_incrementalVm.mjs'
 
 import { AbstractIncrementalWriter } from './_AbstractIncrementalWriter.mjs'
@@ -504,22 +505,9 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
 
   // a replicated disk whose CBT cannot be enabled is kept as is: the replication never fails for it
   async _enableCbtOnTarget(targetVmRef) {
-    try {
-      await this._sr.$xapi.VM_enableCbt(targetVmRef)
-    } catch (error) {
-      // every disk has been tried, the failures are aggregated
-      if (!Array.isArray(error.errors)) {
-        throw error
-      }
-      for (const diskError of error.errors) {
-        if (diskError.code === 'SR_OPERATION_NOT_SUPPORTED') {
-          // the target SR does not support CBT (e.g. XOSTOR), nothing the user can do about it
-          debug('CBT not supported by the target SR', { error: diskError, srUuid: this._sr.uuid, targetVmRef })
-        } else {
-          Task.warning(`couldn't enable CBT on a replicated disk`, { error: diskError, targetVmRef })
-        }
-      }
-    }
+    await enableCbt(this._sr.$xapi, targetVmRef, error =>
+      Task.warning(`couldn't enable CBT on a replicated disk`, { error, targetVmRef })
+    )
   }
 
   async _transfer({ timestamp, deltaExport, vm }) {

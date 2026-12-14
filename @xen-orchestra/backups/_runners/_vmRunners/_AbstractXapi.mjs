@@ -9,6 +9,7 @@ import { defer } from 'golike-defer'
 import { Task } from '@vates/task'
 import { formatDateTime } from '@xen-orchestra/xapi'
 
+import { enableCbt } from '../../_enableCbt.mjs'
 import { getOldEntries } from '../../_getOldEntries.mjs'
 import { runCleanupStep } from '../_runCleanupStep.mjs'
 import { Abstract } from './_Abstract.mjs'
@@ -222,13 +223,8 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
           await vm.$assertHealthyVdiChains()
         }
         if (settings.cbtDestroySnapshotData) {
-          try {
-            // enable CBT on all disks if we want to be able to purge snapshot data
-            const diskRefs = await xapi.VM_getDisks(vm.$ref)
-            await Promise.all(diskRefs.map(diskRef => xapi.callAsync('VDI.enable_cbt', diskRef)))
-          } catch (error) {
-            Task.info(`couldn't enable CBT`, error)
-          }
+          // enable CBT on all disks if we want to be able to purge snapshot data
+          await enableCbt(xapi, vm.$ref, error => Task.info(`couldn't enable CBT`, { error }))
         }
 
         const snapshotRef = await vm[settings.checkpointSnapshot ? '$checkpoint' : '$snapshot']({
