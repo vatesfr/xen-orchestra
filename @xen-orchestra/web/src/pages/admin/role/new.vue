@@ -1,6 +1,9 @@
 <template>
   <UiHeadBar icon="fa:plus">
     {{ t('role:new') }}
+    <template #status>
+      <BetaBadge />
+    </template>
   </UiHeadBar>
 
   <div class="card-container">
@@ -32,6 +35,7 @@ import { useXoRoleCreateJob } from '@/modules/role/jobs/xo-role-create.job.ts'
 import { useXoRoleCollection } from '@/modules/role/remote-resources/use-xo-role-collection.ts'
 import type { FrontXoRoleTemplate } from '@/modules/role/remote-resources/use-xo-role-template-collection.ts'
 import type { NewRolePayload } from '@/modules/role/types.ts'
+import BetaBadge from '@/shared/components/BetaBadge.vue'
 import type { ApiError } from '@/shared/error/api.error.ts'
 import VtsOperationErrorCard from '@core/components/operation-error-card/VtsOperationErrorCard.vue'
 import VtsOperationPendingCard from '@core/components/operation-pending-card/VtsOperationPendingCard.vue'

@@ -6,6 +6,7 @@
         <MenuItem v-for="(item, itemIndex) in section.items" :key="itemIndex" accent="neutral">
           <UiLink size="small" class="menu-link" :href="item.href" :to="item.to" @click="closeSidebarOnSmallScreen()">
             {{ item.label }}
+            <BetaBadge v-if="item.isBeta" />
           </UiLink>
         </MenuItem>
       </ul>
@@ -14,6 +15,7 @@
 </template>
 
 <script lang="ts" setup>
+import BetaBadge from '@/shared/components/BetaBadge.vue'
 import { IS_XOA_BUILD, XOA_NAME } from '@/shared/constants.ts'
 import MenuItem from '@core/components/menu/MenuItem.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
@@ -29,6 +31,7 @@ type AdminMenuSection = {
     label: string
     href: string | undefined
     to: RouteLocationRaw | undefined
+    isBeta?: boolean
   }[]
 }
 
@@ -75,9 +78,9 @@ const sections = computed<AdminMenuSection[]>(() => [
   {
     title: t('user-management'),
     items: [
-      { label: t('users'), href: undefined, to: { name: '/admin/user-management/users' } },
-      { label: t('groups'), href: undefined, to: { name: '/admin/user-management/groups' } },
-      { label: t('roles'), href: undefined, to: { name: '/admin/user-management/roles' } },
+      { label: t('users'), href: undefined, to: { name: '/admin/user-management/users' }, isBeta: true },
+      { label: t('groups'), href: undefined, to: { name: '/admin/user-management/groups' }, isBeta: true },
+      { label: t('roles'), href: undefined, to: { name: '/admin/user-management/roles' }, isBeta: true },
       {
         label: t('ldap-auth-providers'),
         href: undefined,
