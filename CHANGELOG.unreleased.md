@@ -19,6 +19,7 @@
 - [Backups] A backup job running on an XO Proxy can now be aborted from its task, and its cleanup skipped with `skipCleanup`, with or without backup workers on the proxy, once the proxy is updated. Aborting it on a proxy too old fails with an error asking to upgrade it (PR [#11026](https://github.com/vatesfr/xen-orchestra/pull/11026))
 - [VDI] Import a RAW or VHD disk file from your computer as a new disk of a VM (PR [#11052](https://github.com/vatesfr/xen-orchestra/pull/11052))
 - [SR] Create or import a VDI from the VDIs tab of a storage repository (PR [#11052](https://github.com/vatesfr/xen-orchestra/pull/11052))
+- [i18n] Update Czech, Dutch and Swedish translations (PR [#10994](https://github.com/vatesfr/xen-orchestra/pull/10994))
 
 ### Bug fixes
 
