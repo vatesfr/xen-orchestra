@@ -314,6 +314,10 @@ poolMarkingPrefix = 'xo:clientInfo:'
 [xo-proxy]
 callTimeout = '1 min'
 
+# How long XO tries to follow again a backup run on a proxy after the loss of its events (e.g. a network failure),
+# before considering the run interrupted: the proxy goes on running the job meanwhile
+backupRunFollowAgainTimeout = '1 hour'
+
 channel = 'xo-proxy-appliance-{xoChannel}'
 
 namespace = 'xoProxyAppliance'

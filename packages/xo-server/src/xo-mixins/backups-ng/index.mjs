@@ -26,6 +26,7 @@ import { compileExpression, isExpression } from '@xen-orchestra/backups/_express
 import { buildRunContext, buildVmContext } from '@xen-orchestra/backups/_buildContext.mjs'
 import { resolveBackupSrs, resolveBackupRepositories } from './_resolveBackupTargets.mjs'
 import { runInMainThread } from './_runInMainThread.mjs'
+import { BackupRunLostError, followProxyBackupRun, watchProxyBackupRun } from './_followProxyBackupRun.mjs'
 
 const logger = createLogger('xo:xo-mixins:backups-ng')
 
@@ -342,14 +343,7 @@ export default class BackupNg {
         const useXoProxy = proxyId !== undefined
         const targetRemoteIds = unboxIdsFromPattern(job.remotes)
 
-        const onTaskUpdate = (log, event) => {
-          // a VM has been backed up on this repository, retention and clean-vm included: its archives
-          // are updated now rather than at the end of the job
-          if (event.type === 'end' && log.properties?.name === 'export' && log.properties.type === 'remote') {
-            this._refreshVmBackupsCache(log.properties.id)
-          }
-          handleBackupLog(log, event, { app: this._app, jobName: job.name })
-        }
+        const onTaskUpdate = this.#createOnTaskUpdate(job)
 
         try {
           if (!useXoProxy && backupsConfig.disableWorkers) {
@@ -483,33 +477,7 @@ export default class BackupNg {
 
           if (useXoProxy) {
             try {
-              const logsStream = await app.callProxyMethod(
-                proxyId,
-                'backup.run',
-                {
-                  ...params,
-                  streamLogs: true,
-                },
-                {
-                  assertType: 'iterator',
-                }
-              )
-
-              let result
-              const onLogFct = app.tasks.createExternalProgressHandler({
-                onRootTaskStart: log => {
-                  jobUpdateFct(log.id).catch(logger.warn) // is async, but makeOnProgress doesn't await onRootTaskXXX functions
-                },
-                onRootTaskEnd: log => {
-                  result = forwardResult(log)
-                },
-                onTaskUpdate,
-              })
-
-              for await (const log of logsStream) {
-                onLogFct(log)
-              }
-              return result
+              return await this.#followProxyBackupRun({ job, jobUpdateFct, onTaskUpdate, params, proxyId, signal })
             } catch (error) {
               if (invalidParameters.is(error)) {
                 // wait for the result to properly reset backup listing cache in `finally`
@@ -548,7 +516,92 @@ export default class BackupNg {
       }
       app.registerJobExecutor('backup', executor)
       app.registerJobExecutor('mirrorBackup', executor)
+
+      // after a restart of XO, follows again the runs of the jobs which are still running on their proxy (or ended
+      // while XO was stopped), instead of showing them interrupted
+      const resumer = async ({ job, runJobId }) => {
+        const proxyId = job.proxy
+        if (proxyId === undefined) {
+          return
+        }
+        const stream = await watchProxyBackupRun({
+          callProxyMethod: (method, params) => app.callProxyMethod(proxyId, method, params, { assertType: 'iterator' }),
+          jobId: job.id,
+          runJobId,
+        })
+        if (stream === undefined) {
+          return
+        }
+        return async ({ jobUpdateFct, signal }) => {
+          try {
+            return await this.#followProxyBackupRun({
+              job,
+              jobUpdateFct,
+              onTaskUpdate: this.#createOnTaskUpdate(job),
+              proxyId,
+              signal,
+              stream,
+            })
+          } finally {
+            unboxIdsFromPattern(job.remotes).forEach(id => this._refreshVmBackupsCache(id))
+          }
+        }
+      }
+      app.registerJobRunResumer('backup', resumer)
+      app.registerJobRunResumer('mirrorBackup', resumer)
     })
+  }
+
+  #createOnTaskUpdate(job) {
+    return (log, event) => {
+      // a VM has been backed up on this repository, retention and clean-vm included: its archives
+      // are updated now rather than at the end of the job
+      if (event.type === 'end' && log.properties?.name === 'export' && log.properties.type === 'remote') {
+        this._refreshVmBackupsCache(log.properties.id)
+      }
+      handleBackupLog(log, event, { app: this._app, jobName: job.name })
+    }
+  }
+
+  /**
+   * Feeds the events of a backup run on a proxy to the tasks of XO, until its end, and returns its result.
+   *
+   * The run is started with `params`, or is the one already running whose events are in `stream` (see
+   * `watchProxyBackupRun()`). The proxy goes on running the job if the stream of its events is lost: the run is then
+   * followed again.
+   */
+  async #followProxyBackupRun({ job, jobUpdateFct, onTaskUpdate, params, proxyId, signal, stream }) {
+    const app = this._app
+    let result
+    const onLogFct = app.tasks.createExternalProgressHandler({
+      onRootTaskStart: log => {
+        jobUpdateFct(log.id).catch(logger.warn) // is async, but makeOnProgress doesn't await onRootTaskXXX functions
+      },
+      onRootTaskEnd: log => {
+        result = forwardResult(log)
+      },
+      onTaskUpdate,
+    })
+
+    try {
+      await followProxyBackupRun({
+        callProxyMethod: (method, methodParams) =>
+          app.callProxyMethod(proxyId, method, methodParams, { assertType: 'iterator' }),
+        jobId: job.id,
+        onEvent: onLogFct,
+        params,
+        stream,
+        followAgainTimeout: app.config.getDuration('xo-proxy.backupRunFollowAgainTimeout'),
+        signal,
+      })
+    } catch (error) {
+      if (error instanceof BackupRunLostError) {
+        // ends the tasks left open, instead of leaving the run pending until the next restart of XO
+        onLogFct.end?.({ reason: error })
+      }
+      throw error
+    }
+    return result
   }
 
   async createBackupNgJob(type, props, schedules) {

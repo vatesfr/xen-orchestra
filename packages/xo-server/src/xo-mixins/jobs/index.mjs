@@ -68,6 +68,7 @@ export default class Jobs {
     /** @type {import('@vates/types').XoApp} */
     this._app = app
     const executors = (this._executors = { __proto__: null })
+    this._runResumers = { __proto__: null }
     this._logger = undefined
     this._runningJobs = { __proto__: null }
     this._runs = { __proto__: null }
@@ -94,11 +95,18 @@ export default class Jobs {
     app.hooks.on('start', async () => {
       this._logger = await app.getLogger('jobs')
     })
-    // it sends a report for the interrupted backup jobs
+    // it follows again the runs which are still going on elsewhere (e.g. on a proxy), and sends a report for the
+    // interrupted backup jobs
+    //
+    // once the plugins are registered, so that they get the end of the runs followed again
     app.on('plugins:registered', () =>
-      asyncMapSettled(this._jobs.get(), job => {
+      asyncMapSettled(this._jobs.get(), async job => {
         // only the interrupted backup jobs have the runId property
         if (job.runId === undefined) {
+          return
+        }
+
+        if (await this.#resumeJobRun(job, String(job.runId))) {
           return
         }
 
@@ -113,6 +121,30 @@ export default class Jobs {
         return this.updateJob({ id: job.id, runId: null })
       })
     )
+  }
+
+  // returns whether the run goes on and is followed again
+  async #resumeJobRun(job, runJobId) {
+    const resumer = this._runResumers[job.type]
+    if (resumer === undefined) {
+      return false
+    }
+
+    let follow
+    try {
+      follow = await resumer({ job, runJobId })
+    } catch (error) {
+      log.warn('cannot check whether a job run goes on', { error, jobId: job.id, runJobId })
+      return false
+    }
+    if (follow === undefined) {
+      return false
+    }
+
+    log.info('following again a job run which went on while XO was stopped', { jobId: job.id, runJobId })
+    // its failure is logged by runJob()
+    this.runJob(job, undefined, undefined, { resume: { follow, runJobId } }).catch(noop)
+    return true
   }
 
   cancelJobRun(id) {
@@ -166,6 +198,21 @@ export default class Jobs {
     await this._jobs.update(job)
   }
 
+  /**
+   * Registers how to follow again, after a restart of XO, the runs of a type of jobs which may go on without XO (e.g.
+   * on a proxy).
+   *
+   * `resumer({ job, runJobId })` returns `undefined` if the run `runJobId` of `job` does not go on, otherwise a
+   * function called like a job executor which follows the run until its end and returns its result.
+   */
+  registerJobRunResumer(type, resumer) {
+    const resumers = this._runResumers
+    if (type in resumers) {
+      throw new Error(`there is already a job run resumer for type ${type}`)
+    }
+    resumers[type] = resumer
+  }
+
   registerJobExecutor(type, executor) {
     const executors = this._executors
     if (type in executors) {
@@ -184,8 +231,13 @@ export default class Jobs {
     await Promise.all(promises)
   }
 
+  /**
+   * @param {object} [opts]
+   * @param {object} [opts.resume] follows a run which went on while XO was stopped, see `registerJobRunResumer()`:
+   *   `{ follow, runJobId }`
+   */
   @decorateWith(defer)
-  async runJob($defer, job, schedule, data_) {
+  async runJob($defer, job, schedule, data_, { resume } = {}) {
     const logger = this._logger
     let unwatchBackupTask = noop
 
@@ -210,7 +262,9 @@ export default class Jobs {
       key: job.key,
       type,
     }
-    const runJobId = await logger.notice(`Starting execution of ${id}.`, jobData, true)
+    // a resumed run keeps its log, started before the restart of XO
+    const runJobId =
+      resume === undefined ? await logger.notice(`Starting execution of ${id}.`, jobData, true) : resume.runJobId
     const app = this._app
     // Links the backup log to the job run
     // We keep the jobs for this because of some mechanism related to jobs, like preventing double execution.
@@ -232,7 +286,8 @@ export default class Jobs {
     }
 
     if (type === 'backup' || job.key === undefined) {
-      const safeBackupLog = await safeGetBackupLog(runJobId)
+      // the log of a resumed run may have been cached as interrupted since XO started
+      const safeBackupLog = await safeGetBackupLog(runJobId, { bypassCache: resume !== undefined })
       if (safeBackupLog === undefined) {
         log.warn('SSE ignored to not interrupt the backup-job')
       } else {
@@ -251,7 +306,7 @@ export default class Jobs {
     }
 
     try {
-      let executor = this._executors[type]
+      let executor = resume === undefined ? this._executors[type] : resume.follow
       if (executor === undefined) {
         throw new Error(`cannot run job (${id}): no executor for type ${type}`)
       }
@@ -272,7 +327,8 @@ export default class Jobs {
         delete runningJobs[id]
       })
 
-      if (type === 'backup') {
+      // the hooks of a resumed run have been called by the previous XO process: only its start is known
+      if (type === 'backup' && resume === undefined) {
         const hookData = {
           callId: Math.random().toString(36).slice(2),
           method: 'backupNg.runJob',
