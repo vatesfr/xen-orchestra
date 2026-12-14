@@ -25,7 +25,9 @@ const content = useTemplateRef('content')
 
 const container = computed(() => content.value?.parentElement)
 
-const { collapsedCount, reset } = useCollapseOnOverflow(container, content, () => actions.length)
+const { collapsedCount, reset } = useCollapseOnOverflow(container, content, () => actions.length, {
+  followContentWidth: true,
+})
 
 const inlineCount = computed(() => (uiStore.isSmall ? 0 : actions.length - collapsedCount.value))
 

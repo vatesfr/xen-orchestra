@@ -513,6 +513,8 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
     let targetVmRef
     await Task.run({ properties: { name: 'transfer' } }, async () => {
       targetVmRef = await importIncrementalVm(this.#decorateVmMetadata(deltaExport, timestamp), sr, {
+        diskConcurrency: this._settings.diskPerVmConcurrency,
+        initDisks: true,
         // the import is stopped once the backup is aborted, and the VM and VDIs it created are destroyed
         signal: Task.abortSignal,
         targetRef: this._targetVmRef,

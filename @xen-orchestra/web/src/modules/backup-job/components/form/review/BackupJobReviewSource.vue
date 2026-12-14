@@ -61,11 +61,16 @@
       :items="matchedSelectionItems"
       :count-label="t('n-vms', { n: matchedSelectionItems.length })"
       :overridden="wasDynamicSelection && overridden.vmFilter"
-    />
+    >
+      <template #items>
+        <BackupJobFormScopePreviewList :items="matchedSelectionItems" />
+      </template>
+    </VtsQueryBuilderPreview>
   </div>
 </template>
 
 <script lang="ts" setup>
+import BackupJobFormScopePreviewList from '@/modules/backup-job/components/form/BackupJobFormScopePreviewList.vue'
 import BackupJobReviewScopePreview from '@/modules/backup-job/components/form/review/BackupJobReviewScopePreview.vue'
 import { useBackupJobReviewChanges } from '@/modules/backup-job/composables/use-backup-job-review-changes.composable.ts'
 import type {

@@ -1,9 +1,11 @@
 import {
   Body,
+  Delete,
   Example,
   Extension,
   Get,
   Middlewares,
+  Patch,
   Path,
   Post,
   Query,
@@ -18,10 +20,11 @@ import { inject } from 'inversify'
 import { json } from 'express'
 import { provide } from 'inversify-binding-decorators'
 import type { Request as ExRequest } from 'express'
-import type { XoApp, XoProxy } from '@vates/types'
-import { incorrectState } from 'xo-common/api-errors.js'
+import type { XoApp, XoProxy, XoVm } from '@vates/types'
+import { forbiddenOperation, incorrectState, noSuchObject } from 'xo-common/api-errors.js'
 
-import { acl } from '../middlewares/acl.middleware.mjs'
+import { acl, actionFromBody } from '../middlewares/acl.middleware.mjs'
+import type { UpdateProxyRequestBody } from './proxy.type.mjs'
 import { ApiError } from '../helpers/error.helper.mjs'
 import {
   asynchronousActionResp,
@@ -29,9 +32,11 @@ import {
   forbiddenOperationResp,
   incorrectStateResp,
   internalServerErrorResp,
+  invalidParameters as invalidParametersResp,
   noContentResp,
   notFoundResp,
   proxyUnreachableResp,
+  resourceAlreadyExists,
   unauthorizedResp,
   type Unbrand,
 } from '../open-api/common/response.common.mjs'
@@ -47,6 +52,26 @@ import {
 import type { SendObjects } from '../helpers/helper.type.mjs'
 import { XoController } from '../abstract-classes/xo-controller.mjs'
 import { RestApi } from '../rest-api/rest-api.mjs'
+
+/**
+ * The vm destroyed along with the proxy for the ACL middleware: empty
+ * when the proxy has no vm, or when the proxy or its VM no longer exists
+ */
+export async function getProxyVms(restApi: RestApi, id: XoProxy['id']): Promise<XoVm[]> {
+  try {
+    const vmUuid = await restApi.xoApp.getProxyVmUuid(id)
+    if (vmUuid === undefined) {
+      return []
+    }
+
+    return [restApi.getObject<XoVm>(vmUuid, 'VM')]
+  } catch (error) {
+    if (noSuchObject.is(error)) {
+      return []
+    }
+    throw error
+  }
+}
 
 function isProxyUnreachable(error: unknown): boolean {
   return error instanceof Error && 'code' in error && error.code === 'PROXY_UNREACHABLE'
@@ -258,5 +283,88 @@ export class ProxyController extends XoController<XoProxy> {
         params: body,
       },
     })
+  }
+
+  /**
+   * Updates a proxy
+   *
+   * Set `address` or `vmUuid` to `null` to remove it. The proxy must keep at least one of them.
+   *
+   * Only an administrator can change `address` or `vmUuid`
+   *
+   * Required privileges:
+   * - resource: proxy, action: update:name (if name is passed)
+   *
+   * @example id "e625ea0c-a876-405a-b838-109d762efe88"
+   * @example body { "name": "My proxy" }
+   */
+  @Extension('x-mcp-exposure', 'confirm')
+  @Patch('{id}')
+  @Middlewares([
+    json(),
+    acl({
+      resource: 'proxy',
+      action: actionFromBody<'proxy'>('update:name'),
+      objectId: 'params.id',
+      getObject: ({ restApi }) => restApi.xoApp.getProxy,
+    }),
+  ])
+  @SuccessResponse(noContentResp.status, noContentResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(resourceAlreadyExists.status, resourceAlreadyExists.description)
+  @Response(invalidParametersResp.status, invalidParametersResp.description)
+  @Response(internalServerErrorResp.status, internalServerErrorResp.description)
+  async updateProxy(@Path() id: string, @Body() body: UpdateProxyRequestBody): Promise<void> {
+    const user = this.restApi.getCurrentUser()
+    if (user.permission !== 'admin' && (body.address !== undefined || body.vmUuid !== undefined)) {
+      throw forbiddenOperation('update proxy', 'only an administrator can change address or vmUuid')
+    }
+
+    const proxyId = id as XoProxy['id']
+    const { address, name } = body
+    const vmUuid = body.vmUuid as XoVm['id'] | null | undefined
+
+    if (typeof vmUuid === 'string') {
+      this.restApi.getObject<XoVm>(vmUuid, 'VM')
+    }
+
+    await this.restApi.xoApp.updateProxy(proxyId, { address, name, vmUuid }, { requireAddressOrVm: true })
+  }
+
+  /**
+   * Deletes a proxy
+   *
+   * Destroys the VM of the proxy, if it has one, with its disks and snapshots, then removes the proxy from Xen Orchestra.
+   *
+   * Required privileges:
+   * - resource: proxy, action: delete
+   * - resource: vm, action: delete (on the VM of the proxy, if it has one)
+   *
+   * @example id "e625ea0c-a876-405a-b838-109d762efe88"
+   */
+  @Extension('x-mcp-exposure', 'confirm')
+  @Delete('{id}')
+  @Middlewares(
+    acl([
+      {
+        resource: 'proxy',
+        action: 'delete',
+        objectId: 'params.id',
+        getObject: ({ restApi }) => restApi.xoApp.getProxy,
+      },
+      {
+        resource: 'vm',
+        action: 'delete',
+        objects: ({ req, restApi }) => getProxyVms(restApi, req.params.id as XoProxy['id']),
+      },
+    ])
+  )
+  @SuccessResponse(noContentResp.status, noContentResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(internalServerErrorResp.status, internalServerErrorResp.description)
+  async deleteProxy(@Path() id: string): Promise<void> {
+    await this.restApi.xoApp.destroyProxy(id as XoProxy['id'])
   }
 }

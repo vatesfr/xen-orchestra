@@ -24,6 +24,12 @@ export class MeteredDisk extends DiskPassthrough {
     this.#meter = meter
   }
 
+  async init(): Promise<void> {
+    await super.init()
+    // nothing to open here, but the source may not be opened yet
+    await this.source.init()
+  }
+
   async buildDiskBlockGenerator(): Promise<AsyncGenerator<DiskBlock>> {
     const generator = await this.source.buildDiskBlockGenerator()
     const meter = this.#meter

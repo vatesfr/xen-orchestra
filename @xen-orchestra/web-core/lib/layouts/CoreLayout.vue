@@ -18,6 +18,7 @@
         </UiButton>
       </template>
     </VtsBanner>
+    <slot name="banner" />
     <div class="container">
       <VtsBackdrop v-if="uiStore.hasUi && showBackdrop" @click="handleBackdropClick()" />
       <slot v-if="uiStore.hasUi && hasLeftSidebar" name="left-sidebar" />
@@ -41,9 +42,14 @@ import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+const { hideConnectionError = false } = defineProps<{
+  hideConnectionError?: boolean
+}>()
+
 const slots = defineSlots<{
   'header-start'?(): any
   'header-end'?(): any
+  banner?(): any
   'left-sidebar'?(): any
   'right-sidebar'?(): any
   content(): any
@@ -67,7 +73,13 @@ const sseStore = useSseStore()
 
 const { hasErrorSse } = storeToRefs(sseStore)
 
-const showBanner = computed(() => hasErrorSse.value)
+const showBanner = computed(() => {
+  if (hideConnectionError) {
+    return false
+  }
+
+  return hasErrorSse.value
+})
 
 function handleRetry() {
   sseStore.retry()

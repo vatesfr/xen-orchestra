@@ -204,6 +204,7 @@ describe('SrService.validateImportVdiFromUrl and SrService.importVdiFromUrl', ()
       format: SUPPORTED_VDI_FORMAT.raw,
       name_label: 'Debian',
       name_description: 'installer',
+      onProgress: undefined,
     })
 
     assert.deepEqual(calls.getField, [['VDI', 'OpaqueRef:new-vdi', 'uuid']])

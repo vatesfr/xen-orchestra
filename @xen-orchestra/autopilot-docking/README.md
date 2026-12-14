@@ -262,7 +262,13 @@ where pnputil cannot remove them, which is harmless since the old static address
 The NVRAM on XCP-ng is new, so the boot entries created on VMware are lost. The ISO does not write
 NVRAM: it makes sure `\EFI\BOOT\BOOTX64.EFI` exists on the ESP (`efi_fallback_loader`). For Linux it
 copies shim, GRUB and grub.cfg from the vendor directory, like `grub-install --force-extra-removable`;
-for Windows, `bootmgfw.efi`.
+for Windows, `bootmgfw.efi`. With shim, it also copies shim's fallback `fbx64.efi` when the vendor
+directory has it and is the only one on the ESP with a `BOOTX64.CSV` (or `BOOT.CSV`): at the first
+boot, the fallback creates the NVRAM entry of the vendor loader, which package updates keep up to date,
+instead of the copy in `\EFI\BOOT\`. The fallback registers every directory with a CSV, so on an ESP
+with several of them it is not copied and the VM keeps booting the copy.
+An ESP that already has `\EFI\BOOT\BOOTX64.EFI` (a VM docked with a previous ISO, a cloud image) is
+left as is: run `grub-install` in the guest or dock the VM again from a fresh import if needed.
 
 #### Detected but not changed
 

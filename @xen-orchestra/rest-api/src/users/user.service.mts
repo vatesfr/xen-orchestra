@@ -1,9 +1,10 @@
 import { createLogger } from '@xen-orchestra/log'
-import type { XoUser } from '@vates/types'
+import type { XoAuthenticationToken, XoUser } from '@vates/types'
 import {
   forbiddenOperation,
   invalidCredentials,
   invalidParameters as invalidParametersError,
+  noSuchObject,
 } from 'xo-common/api-errors.js'
 
 import { ApiError } from '../helpers/error.helper.mjs'
@@ -57,6 +58,21 @@ export class UserService {
       // the password has already been changed, do not report a failure to the client
       log.warn('failed to delete the authentication tokens after a password change', { error, userId: user.id })
     }
+  }
+
+  async deleteAuthenticationToken(
+    userId: XoUser['id'],
+    authenticationTokenId: XoAuthenticationToken['id']
+  ): Promise<void> {
+    const xoApp = this.#restApi.xoApp
+
+    const tokens = await xoApp.getAuthenticationTokensForUser(userId)
+    if (!tokens.some(token => token.id === authenticationTokenId)) {
+      throw noSuchObject(authenticationTokenId, 'authentication-token')
+    }
+
+    // filter on the owner too: only a token of the given user must be deleted
+    await xoApp.deleteAuthenticationTokens({ filter: { __and: [{ user_id: userId }, { id: authenticationTokenId }] } })
   }
 
   // go through the sign-in flow to get its throttling, its failed-attempts log and its audit events

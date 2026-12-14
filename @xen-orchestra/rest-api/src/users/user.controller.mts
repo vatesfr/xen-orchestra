@@ -654,6 +654,32 @@ export class UserController extends XoController<XoUser> {
   }
 
   /**
+   * You can only delete your own authentication tokens, unless you are an administrator
+   *
+   * Deleting the token used by the current request signs it out.
+   *
+   * @example id "me"
+   * @example authenticationTokenId "N6Wp0SlQ3SI9s3aCXp4RkyN0pmEbFKnTqxFKGzWTY5k"
+   */
+  @Extension('x-mcp-exposure', 'confirm')
+  @Delete('{id}/authentication_tokens/{authenticationTokenId}')
+  @Security('*', ['acl'])
+  @SuccessResponse(noContentResp.status, noContentResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  async deleteAuthenticationToken(@Path() id: string, @Path() authenticationTokenId: string): Promise<void> {
+    const me = this.restApi.getCurrentUser()
+    if (me.id !== id && me.permission !== 'admin') {
+      throw forbiddenOperation('delete authentication token', 'only an admin can delete the tokens of another user')
+    }
+
+    await this.#userService.deleteAuthenticationToken(
+      id as XoUser['id'],
+      authenticationTokenId as XoAuthenticationToken['id']
+    )
+  }
+
+  /**
    * An admin has no privileges listed as RBAC does not apply to them
    *
    * Returns all ACL privileges that match the following privilege:

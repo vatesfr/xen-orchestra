@@ -36,7 +36,7 @@
           {{ t('trigger') }}
         </template>
         <template #value>
-          <UiLink v-if="snapshot.other?.['xo:backup:schedule']" size="small" :icon="trigger.icon" :href="trigger.href">
+          <UiLink v-if="snapshot.other?.['xo:backup:schedule']" size="small" :icon="trigger.icon" :to="trigger.to">
             {{ trigger.label }}
           </UiLink>
           <span v-else>

@@ -1,17 +1,12 @@
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import { hasBackupJobTarget } from '@/modules/backup-job/utils/backup-job-scope.util.ts'
 import { hasBackupJobSnapshotRetention } from '@/modules/backup-job/utils/xo-backup-job.util.ts'
-import { toComputed } from '@core/utils/to-computed.util.ts'
-import { computed, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-export function useXoBackupJobTypeLabels(rawBackupJob: MaybeRefOrGetter<FrontAnyXoBackupJob>) {
-  const backupJob = toComputed(rawBackupJob)
-
+export function useXoBackupJobTypeLabels() {
   const { t } = useI18n()
 
-  return computed(() => {
-    const job = backupJob.value
+  function getBackupJobTypeLabels(job: FrontAnyXoBackupJob) {
     const labels: string[] = []
 
     switch (job.type) {
@@ -43,5 +38,7 @@ export function useXoBackupJobTypeLabels(rawBackupJob: MaybeRefOrGetter<FrontAny
     }
 
     return labels
-  })
+  }
+
+  return { getBackupJobTypeLabels }
 }

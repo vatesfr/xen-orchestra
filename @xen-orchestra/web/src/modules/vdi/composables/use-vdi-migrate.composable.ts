@@ -1,7 +1,5 @@
-import { useVdiMigrateForm } from '@/modules/vdi/form/migrate/use-vdi-migrate-form.ts'
 import { useXoVdiMigrateJob } from '@/modules/vdi/jobs/xo-vdi-migrate.job.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
-import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { reactiveComputed } from '@vueuse/core'
@@ -15,8 +13,6 @@ export function useVdiMigrate(rawVdi: MaybeRefOrGetter<FrontXoVdi>) {
   const route = useRoute()
   const router = useRouter()
 
-  const { srSelectBindings, requiresForceMigrate, validateAndGetSrId, reset } = useVdiMigrateForm(vdi)
-
   const {
     run,
     canRun: canMigrateVdi,
@@ -27,13 +23,7 @@ export function useVdiMigrate(rawVdi: MaybeRefOrGetter<FrontXoVdi>) {
   const { open } = useOverlay({
     component: () => import('@/modules/vdi/components/drawer/VdiMigrateDrawer.vue'),
     events: {
-      onConfirm: async () => {
-        const srId = await validateAndGetSrId()
-
-        if (srId === undefined) {
-          return KEEP_OVERLAY_OPEN
-        }
-
+      onConfirm: (srId: string) => {
         targetSrId.value = srId
 
         const migratedVdiId = vdi.value.id
@@ -57,13 +47,10 @@ export function useVdiMigrate(rawVdi: MaybeRefOrGetter<FrontXoVdi>) {
   })
 
   const props = reactiveComputed(() => ({
-    srSelectBindings: srSelectBindings.value,
-    requiresForceMigrate: requiresForceMigrate.value,
+    vdi: vdi.value,
   }))
 
   function migrateVdi() {
-    reset()
-
     return open({ props })
   }
 

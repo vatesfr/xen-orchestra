@@ -98,6 +98,15 @@ function redactUrls(string, replacement = OBFUSCATED_VALUE) {
 }
 exports.redactUrls = redactUrls
 
+// the id of an authentication token is the token itself, e.g. `/rest/v0/users/me/authentication_tokens/<token>`
+const AUTHENTICATION_TOKEN_PATH_RE = /(\/authentication_tokens\/)[^/?#\s]+/gi
+
+// replaces the secrets found in the path of a URL (e.g. of a request, before logging it)
+function redactUrlPath(string, replacement = OBFUSCATED_VALUE) {
+  return string.replace(AUTHENTICATION_TOKEN_PATH_RE, (_, prefix) => `${prefix}${replacement}`)
+}
+exports.redactUrlPath = redactUrlPath
+
 // unlike replace(), also replaces non-string entries (e.g. a whole object under
 // a `secret` key), keys are kept so that the structure stays usable
 //

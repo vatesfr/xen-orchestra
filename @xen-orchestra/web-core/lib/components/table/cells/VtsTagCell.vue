@@ -44,6 +44,7 @@ import UiTagsList from '@core/components/ui/tag/UiTagsList.vue'
 import { useCollapseOnOverflow } from '@core/composables/collapse-on-overflow.composable.ts'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import type { MaybeArray } from '@core/types/utility.type.ts'
+import { getNonEmptyTags } from '@core/utils/non-empty-tags.util.ts'
 import { toArray } from '@core/utils/to-array.utils.ts'
 import { useToggle } from '@vueuse/shared'
 import { computed, useTemplateRef, watch } from 'vue'
@@ -56,7 +57,7 @@ const { tag, accent } = defineProps<{
 
 const { t } = useI18n()
 
-const tags = computed(() => toArray(tag).filter(tagItem => tagItem.trim() !== ''))
+const tags = computed(() => getNonEmptyTags(toArray(tag)))
 
 const [isExpanded, toggleExpand] = useToggle()
 

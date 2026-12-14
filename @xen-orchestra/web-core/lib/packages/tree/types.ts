@@ -4,7 +4,7 @@ import type { LeafDefinition } from '@core/packages/tree/leaf-definition.ts'
 import type { Leaf } from '@core/packages/tree/leaf.ts'
 import type { TreeNodeBase } from '@core/packages/tree/tree-node-base.ts'
 import { useTree } from '@core/packages/tree/use-tree.ts'
-import type { Ref } from 'vue'
+import type { MaybeRefOrGetter, Ref } from 'vue'
 
 export type TreeNodeId = string | number
 
@@ -30,6 +30,7 @@ export type FlatTreeNode<TNode extends TreeNode = TreeNode> = {
   id: TreeNodeId
   node: TNode
   depth: number
+  isRemoved: boolean
 }
 
 export type BaseTreeNodeOptions<TData extends object, TDiscriminator> = {
@@ -79,6 +80,8 @@ export type UseTreeOptions = {
   allowMultiSelect?: boolean
   collapse?: boolean
   collapsedIds?: Ref<Set<TreeNodeId>>
+  frozen?: MaybeRefOrGetter<boolean>
+  keepRemoved?: (node: TreeNode) => boolean
   selectedLabel?:
     | ((nodes: TreeNode[]) => string)
     | {

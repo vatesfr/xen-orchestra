@@ -2,7 +2,7 @@
   "name": "@xen-orchestra/qa-test",
   "private": true,
   "type": "module",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "XenOrchestra QA Test Suite",
   "author": {
     "name": "Vates SAS",
@@ -22,10 +22,10 @@
   "dependencies": {
     "@vates/async-each": "^1.0.3",
     "@vates/read-chunk": "^1.2.1",
-    "@xen-orchestra/backups": "^1.0.1",
-    "@xen-orchestra/fs": "^4.11.0",
+    "@xen-orchestra/backups": "^1.1.0",
+    "@xen-orchestra/fs": "^4.12.0",
     "@xen-orchestra/log": "^1.0.0",
-    "@xen-orchestra/vmware-explorer": "^1.4.0",
+    "@xen-orchestra/vmware-explorer": "^1.4.1",
     "nodemailer": "^7.0.13",
     "xo-lib": "^0.11.2"
   },
@@ -49,6 +49,7 @@
     "qa:export:restore": "node --env-file-if-exists=.env --test tests/export.vhd.test.js --test-name-pattern='Restoration'",
     "qa:backup:metadata": "node --env-file-if-exists=.env --test tests/metadata-backup.test.js",
     "qa:sdn-controller": "node --env-file-if-exists=.env --test tests/sdn-controller.test.js",
+    "qa:vif-trunks": "node --env-file-if-exists=.env --test tests/vif-trunks.test.js",
     "demo": "node --env-file-if-exists=.env index.js",
     "report": "node --env-file-if-exists=.env scripts/run-and-report.mjs",
     "report:smtp-test": "node --env-file-if-exists=.env scripts/run-and-report.mjs --smtp-test",

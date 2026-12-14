@@ -64,6 +64,9 @@ export class XapiDiskSource extends DiskPassthrough {
 
   /** @type {AbortSignal | undefined} */
   #signal
+
+  #abortListenerAdded = false
+  #closing = false
   /**
    * @param {Object} params
    * @param {any} params.xapi
@@ -98,40 +101,6 @@ export class XapiDiskSource extends DiskPassthrough {
     this.#xapi = xapi
     this.#onlyListChangedBlocks = onlyListChangedBlocks
     this.#signal = signal
-  }
-
-  /**
-   * Closes the source as soon as the signal is aborted, whatever the source (stream export or NBD): this destroys the
-   * export stream or disconnects the NBD clients, which ends a read in progress.
-   *
-   * It is registered once the source is open, not when the first block is read: an abort between the two would
-   * otherwise leave the source open.
-   */
-  async init() {
-    await super.init()
-
-    const signal = this.#signal
-    if (signal === undefined) {
-      return
-    }
-
-    // a failing close must not replace the abort reason
-    const onAbort = () =>
-      this.close().catch(error => warn('error while closing an aborted disk source', { vdiRef: this.#vdiRef, error }))
-    if (signal.aborted) {
-      // stop here instead of going on with the other disks
-      await onAbort()
-      throw signal.reason
-    }
-    signal.addEventListener('abort', onAbort, { once: true })
-    this.#removeAbortListener = () => signal.removeEventListener('abort', onAbort)
-  }
-
-  #removeAbortListener = () => {}
-
-  async close() {
-    this.#removeAbortListener()
-    await super.close()
   }
 
   /**
@@ -368,6 +337,63 @@ export class XapiDiskSource extends DiskPassthrough {
   }
 
   /**
+   * Once open, the source is closed as soon as the signal is aborted, whatever the source (stream export or NBD): this
+   * destroys the export stream or disconnects the NBD clients, which ends a read in progress. It is registered once the
+   * source is open, not when the first block is read: an abort between the two would otherwise leave the source open.
+   *
+   * DiskPassthrough opens the source only once, but this is called by each consumer of this disk.
+   *
+   * @returns {Promise<void>}
+   */
+  async init() {
+    await super.init()
+
+    const signal = this.#signal
+    if (signal === undefined) {
+      return
+    }
+    if (signal.aborted) {
+      await this.#closeOnAbort()
+      // stop here instead of going on with the other disks
+      throw signal.reason
+    }
+    // added once, and never after a close: it would never be removed
+    if (this.#abortListenerAdded || this.#closing) {
+      return
+    }
+    this.#abortListenerAdded = true
+    const onAbort = () => this.#closeOnAbort()
+    signal.addEventListener('abort', onAbort, { once: true })
+    this.#removeAbortListener = () => signal.removeEventListener('abort', onAbort)
+  }
+
+  #removeAbortListener = () => {}
+
+  /**
+   * A failing close must not replace the abort reason
+   *
+   * @returns {Promise<void>}
+   */
+  #closeOnAbort() {
+    return this.close().catch(error =>
+      warn('error while closing an aborted disk source', { vdiRef: this.#vdiRef, error })
+    )
+  }
+
+  /**
+   * DiskPassthrough waits for a pending opening and closes the source only once
+   *
+   * @returns {Promise<void>}
+   */
+  async close() {
+    this.#closing = true
+    this.#removeAbortListener()
+    await super.close()
+  }
+
+  /**
+   * This disk can be shared by several consumers (e.g. the writers of a backup job), each of them initializing it:
+   * DiskPassthrough opens it only once, opening it again would start another export on the host.
    *
    * @returns {Promise<Disk>}
    */

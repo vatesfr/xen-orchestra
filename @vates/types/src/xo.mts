@@ -221,6 +221,8 @@ export type XoVmBackupArchive = {
   tags: string[]
 }
 
+// no `id` here: each archive type brands its own, an intersection of two brands would be `never`
+// and assignable to every other id
 type XoMetadataBackupArchive = {
   backupRepository: XoBackupRepository['id']
   jobId: XoVmBackupJob['id']
@@ -985,6 +987,12 @@ export type XoVif = BaseXapiXo & {
    * In kB/s
    */
   rateLimit?: number
+  /**
+   * VLANs this VIF is restricted to, every VLAN when empty
+   *
+   * Missing when the host has no VLAN filtering (xapi < 26.1.16)
+   */
+  trunks?: number[]
   txChecksumming: boolean
   type: 'VIF'
 }

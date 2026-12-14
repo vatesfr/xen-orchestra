@@ -120,4 +120,11 @@ test('MeteredDisk', async t => {
     assert.deepStrictEqual(meter.bytesToRead, [0])
     assert.deepStrictEqual(meter.ends, [undefined])
   })
+
+  await t.test('initializes its source', async () => {
+    const disk = new DebugDisk({ nbBlocks, blockSize, fillRate: 100 })
+    const metered = new MeteredDisk(disk, createMeter())
+    await metered.init()
+    assert.strictEqual(disk.initDone, true)
+  })
 })

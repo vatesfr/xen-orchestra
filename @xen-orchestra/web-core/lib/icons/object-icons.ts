@@ -140,6 +140,21 @@ const camera = defineIcon([
   },
 ])
 
+const desktop = defineIcon([
+  {
+    icon: faCircle,
+    color: 'var(--color-neutral-background-primary)',
+    translate: [7, 5.5],
+    size: 13,
+  },
+  {
+    icon: faDesktop,
+    color: 'var(--color-neutral-txt-primary)',
+    translate: [7, 5.5],
+    size: 9,
+  },
+])
+
 export const objectIcons = defineIconPack({
   instance: constructIcon(faSatellite),
   pool: constructIcon(faCity),
@@ -280,6 +295,12 @@ export const objectIcons = defineIconPack({
   'br:disconnected': [constructIcon(faBoxesStacked), ...constructCircleStatus('danger-circle')],
   'br:busy': [constructIcon(faBoxesStacked), { icon: busy }],
   'backup-archive': constructIcon(faArchive),
+  'backup-archive-item': [
+    constructIcon(faArchive),
+    {
+      icon: desktop,
+    },
+  ],
   'backup-job': [
     constructIcon(faArchive),
     {

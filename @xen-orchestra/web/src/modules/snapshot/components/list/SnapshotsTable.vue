@@ -48,7 +48,7 @@ import { useSnapshotTrigger } from '@/modules/snapshot/composables/xo-snapshot-t
 import { useXo5VmSnapshotRoute } from '@/modules/snapshot/composables/xo-vm-snapshot-route-xo5.composable.ts'
 import { useXoVmSnapshotJob } from '@/modules/vm/jobs/xo-vm-snapshot.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { useSorted } from '@vueuse/core'
+import { useTableSort } from '@core/packages/table'
 import { logicNot } from '@vueuse/math'
 import VtsRow from '@xen-orchestra/web-core/components/table/VtsRow.vue'
 import VtsTable from '@xen-orchestra/web-core/components/table/VtsTable.vue'
@@ -81,13 +81,6 @@ const selectedSnapshotId = useRouteQuery('id')
 
 const { items: filteredSnapshots, searchBindings } = useSearchFilter(() => rawSnapshots)
 
-const sortedSnapshots = useSorted(
-  filteredSnapshots,
-  (snapshot1, snapshot2) => snapshot2.snapshot_time - snapshot1.snapshot_time
-)
-
-const { pageRecords: paginatedSnapshots, paginationBindings } = usePagination('snapshots', sortedSnapshots)
-
 const state = useTableState({
   busy: logicNot(areSnapshotsReady),
   error: hasSnapshotFetchError,
@@ -97,6 +90,21 @@ const state = useTableState({
       : filteredSnapshots.value.length === 0
         ? { type: 'no-result' }
         : false,
+})
+
+const snapshotSort = useTableSort({
+  sortBy: {
+    name: (snapshot: FrontXoVmSnapshot) => snapshot.name_label,
+    description: (snapshot: FrontXoVmSnapshot) => snapshot.name_description,
+    creationDate: (snapshot: FrontXoVmSnapshot) => snapshot.snapshot_time,
+    trigger: (snapshot: FrontXoVmSnapshot) => getSnapshotTrigger(snapshot).label,
+  },
+  defaultSort: { columnId: 'creationDate', direction: 'desc' },
+  queryParam: 'snapshots.sort',
+})
+
+const { pageRecords: paginatedSnapshots, paginationBindings } = usePagination('snapshots', filteredSnapshots, {
+  sort: snapshotSort,
 })
 
 const { HeadCells, BodyCells } = useSnapshotColumns({
@@ -138,6 +146,7 @@ const { HeadCells, BodyCells } = useSnapshotColumns({
         }),
     }
   },
+  sort: snapshotSort,
 })
 </script>
 

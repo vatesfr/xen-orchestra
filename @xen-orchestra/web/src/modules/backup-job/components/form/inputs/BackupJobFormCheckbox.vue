@@ -1,6 +1,6 @@
 <template>
   <div class="backup-job-form-checkbox">
-    <UiRichCheckbox v-if="info" v-model="model" accent="brand" :description="info">
+    <UiRichCheckbox v-if="info" v-model="model" :description="info" accent="brand">
       {{ label }}
     </UiRichCheckbox>
     <UiCheckbox v-else v-model="model" accent="brand">
@@ -13,7 +13,7 @@
 </template>
 
 <script lang="ts" setup>
-import { formatErrorMessage } from '@/modules/backup-job/utils/backup-job-error-message.util.ts'
+import { formatErrorMessage } from '@/shared/utils/form-error-message.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'

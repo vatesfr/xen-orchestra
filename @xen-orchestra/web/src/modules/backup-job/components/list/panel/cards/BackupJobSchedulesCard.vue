@@ -7,9 +7,7 @@
         <VtsCardRowKeyValue>
           <template #key>{{ t('name') }}</template>
           <template #value>
-            <UiLink size="small" icon="object:backup-schedule" :href="jobOverviewHref">
-              {{ schedule.name || t('untitled') }}
-            </UiLink>
+            {{ schedule.name || t('untitled') }}
           </template>
           <template v-if="schedule.name" #addons>
             <VtsCopyButton :value="schedule.name" />
@@ -17,7 +15,11 @@
         </VtsCardRowKeyValue>
         <VtsCardRowKeyValue>
           <template #key>{{ t('id') }}</template>
-          <template #value>{{ schedule.id }}</template>
+          <template #value>
+            <VtsCodeSnippet class="schedule-id">
+              <VtsMiddleEllipsis :text="schedule.id" />
+            </VtsCodeSnippet>
+          </template>
           <template #addons>
             <VtsCopyButton :value="schedule.id" />
           </template>
@@ -52,13 +54,13 @@
 <script lang="ts" setup>
 import type { FrontXoSchedule } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import { getScheduleNextRun } from '@/modules/schedule/utils/xo-schedule.util.ts'
-import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
 import VtsCardRowList from '@core/components/card/VtsCardRowList.vue'
+import VtsCodeSnippet from '@core/components/code-snippet/VtsCodeSnippet.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
 import VtsDivider from '@core/components/divider/VtsDivider.vue'
+import VtsMiddleEllipsis from '@core/components/middle-ellipsis/VtsMiddleEllipsis.vue'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
-import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiPanelCard from '@core/components/ui/panel-card/UiPanelCard.vue'
 import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
 import { formatDateTime } from '@core/utils/time.util.ts'
@@ -70,10 +72,6 @@ const { schedules } = defineProps<{
 }>()
 
 const { t } = useI18n()
-
-const { buildXo5Route } = useXoRoutes()
-
-const jobOverviewHref = computed(() => buildXo5Route('/backup/overview'))
 
 const schedulesWithNextRun = computed(() =>
   schedules.map(schedule => {
@@ -96,6 +94,10 @@ const schedulesWithNextRun = computed(() =>
 
     .cron-pattern {
       overflow-wrap: anywhere;
+    }
+
+    .schedule-id {
+      min-width: 0;
     }
   }
 }
