@@ -52,7 +52,7 @@ export function useXoProxyUpgrade(rawProxies: MaybeRefOrGetter<FrontXoProxy[]>) 
             accent: 'warning',
             icon: 'status:warning-picto',
             title: t('modal:proxy-running-jobs-title', getProxiesModalTextArgs(proxiesWithRunningJobs.value)),
-            message: t('modal:proxy-running-jobs-message'),
+            description: t('modal:proxy-running-jobs-message'),
             confirmLabel: t('action:upgrade-anyway'),
           },
         })
@@ -78,7 +78,7 @@ export function useXoProxyUpgrade(rawProxies: MaybeRefOrGetter<FrontXoProxy[]>) 
             accent: 'info',
             icon: 'status:info-picto',
             title: t('modal:proxy-upgrade-title', getProxiesModalTextArgs(proxies.value)),
-            message: t('modal:proxy-upgrade-message', { n: proxies.value.length }),
+            description: t('modal:proxy-upgrade-message', { n: proxies.value.length }),
             confirmLabel: t('action:upgrade'),
           },
         }),

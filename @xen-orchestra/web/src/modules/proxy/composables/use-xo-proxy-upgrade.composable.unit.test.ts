@@ -65,7 +65,7 @@ describe('upgradeAction', () => {
         accent: 'info',
         icon: 'status:info-picto',
         title: t('modal:proxy-upgrade-title', titleArgs),
-        message: t('modal:proxy-upgrade-message', { n: proxies.length }),
+        description: t('modal:proxy-upgrade-message', { n: proxies.length }),
         confirmLabel: t('action:upgrade'),
       },
     })
@@ -89,7 +89,7 @@ describe('on confirm', () => {
         accent: 'warning',
         icon: 'status:warning-picto',
         title: t('modal:proxy-running-jobs-title', { n: 1, name: firstProxy.name }),
-        message: t('modal:proxy-running-jobs-message'),
+        description: t('modal:proxy-running-jobs-message'),
         confirmLabel: t('action:upgrade-anyway'),
       },
     })

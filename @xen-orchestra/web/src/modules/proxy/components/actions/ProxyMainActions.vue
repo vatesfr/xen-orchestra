@@ -33,7 +33,7 @@ const { upgradeAction } = useXoProxyUpgrade(() => [proxy])
 const { isUpgradeAvailable } = useXoProxyStatus(() => proxy)
 
 const buttons = computed(() => [
-  { action: editAction.value, variant: 'secondary' as const },
-  ...(isUpgradeAvailable.value ? [{ action: upgradeAction.value, variant: 'primary' as const }] : []),
+  { action: editAction.value, variant: 'tertiary' as const },
+  ...(isUpgradeAvailable.value ? [{ action: upgradeAction.value, variant: 'tertiary' as const }] : []),
 ])
 </script>

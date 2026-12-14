@@ -18,7 +18,12 @@ export const useXoProxyUpgradeJob = defineJob('proxy.upgrade', [xoProxiesArg, xo
 
             return { hasRunningBackupJobs: false }
           } catch (error) {
-            if (error instanceof ApiError && error.status === HttpCodes.Conflict) {
+            const hasRunningBackupJobs =
+              error instanceof ApiError &&
+              error.status === HttpCodes.Conflict &&
+              (error.cause?.data as { object?: string } | undefined)?.object === 'runningJobs'
+
+            if (hasRunningBackupJobs) {
               return { hasRunningBackupJobs: true }
             }
 

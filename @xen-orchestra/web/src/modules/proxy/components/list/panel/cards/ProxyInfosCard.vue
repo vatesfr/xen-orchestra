@@ -11,9 +11,10 @@
       </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>
         <template #key>{{ t('vm') }}</template>
-        <template v-if="proxy.vmUuid === undefined" #value>{{ t('no-vm') }}</template>
-        <template v-else-if="vm" #value>
+        <template #value>
+          <template v-if="proxy.vmUuid === undefined">{{ t('no-vm') }}</template>
           <UiLink
+            v-else-if="vm"
             size="small"
             :icon="vmIcon"
             :icon-tooltip="vmIconTooltip"
@@ -21,8 +22,8 @@
           >
             {{ vm.name_label }}
           </UiLink>
+          <template v-else>{{ t('unknown') }}</template>
         </template>
-        <template v-else #value>{{ t('unknown') }}</template>
       </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>
         <template #key>{{ t('version') }}</template>

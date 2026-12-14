@@ -37,7 +37,7 @@ export function useXoProxyForceUpgrade(rawProxies: MaybeRefOrGetter<FrontXoProxy
             accent: 'warning',
             icon: 'status:warning-picto',
             title: t('modal:proxy-force-upgrade-title', getProxiesModalTextArgs(proxies.value)),
-            message: t('modal:proxy-force-upgrade-message', { n: proxies.value.length }),
+            description: t('modal:proxy-force-upgrade-message', { n: proxies.value.length }),
             confirmLabel: t('action:force-upgrade'),
           },
         }),
