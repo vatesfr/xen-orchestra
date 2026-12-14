@@ -22,7 +22,7 @@ mockOverlay()
 const PAYLOAD: EditVmPayload = {
   nameLabel: 'web-prod-01',
   nameDescription: 'Production web frontend',
-  tags: ['production', 'web'],
+  tagChanges: { added: ['db'], removed: ['web'] },
 }
 
 beforeEach(() => {

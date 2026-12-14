@@ -5,13 +5,13 @@ import FormTextInput from '@/shared/components/form/FormTextInput.vue'
 import { createVm } from '@/test/create-vm.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
 import { getInputWrapper } from '@/test/find-input-labels.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
+import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import type { VueWrapper } from '@vue/test-utils'
 
-// The tag suggestions come from the VM collection, which opens an SSE subscription
 mockXoVmCollection()
 
 beforeEach(() => {
@@ -30,7 +30,6 @@ function getNameInput(wrapper: VueWrapper) {
   return getInputWrapper(wrapper, t('name')).get('input')
 }
 
-// The description is the only textarea of the drawer, which has no input wrapper
 function getDescriptionInput(wrapper: VueWrapper) {
   return wrapper.get('textarea')
 }
@@ -76,6 +75,10 @@ describe('changed fields', () => {
   })
 })
 
+it('tells which fields are required', () => {
+  expect(mountDrawer().findComponent(VtsRequiredHint).exists()).toBe(true)
+})
+
 it('offers to save the changes', () => {
   expect(findDrawerButtonLabels(mountDrawer())).toContain(t('action:save'))
 })
@@ -89,13 +92,13 @@ describe('confirm', () => {
     expect(wrapper.emitted('confirm')).toEqual([[{}]])
   })
 
-  it('confirms with the tags of the tags field', async () => {
+  it('confirms with the tags added and removed in the tags field', async () => {
     const wrapper = mountDrawer()
     await setTags(wrapper, ['production', 'db'])
 
     await submitDrawer(wrapper)
 
-    expect(wrapper.emitted('confirm')).toEqual([[{ tags: ['production', 'db'] }]])
+    expect(wrapper.emitted('confirm')).toEqual([[{ tagChanges: { added: ['db'], removed: ['web'] } }]])
   })
 
   it('confirms with the edited name and description', async () => {
@@ -115,7 +118,7 @@ describe('confirm', () => {
     await submitDrawer(wrapper)
 
     expect(wrapper.emitted('confirm')).toBeUndefined()
-    expect(getInputWrapper(wrapper, t('name')).props('message')).toEqual([dangerMessage(t('name-required'))])
+    expect(getInputWrapper(wrapper, t('name')).props('message')).toEqual([toDangerMessage(t('name-required'))])
   })
 })
 

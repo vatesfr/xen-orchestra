@@ -5,9 +5,9 @@
     <template #content>
       <div class="vm-edit-drawer">
         <UiTitle>{{ t('general-information') }}</UiTitle>
+        <VtsRequiredHint />
         <div class="row">
           <FormTextInput v-bind="nameInputBindings" class="name" />
-          <!-- `UiTextarea` passes its class to the textarea, not to its root -->
           <div class="description">
             <FormTextarea v-bind="descriptionInputBindings" />
           </div>
@@ -35,6 +35,7 @@ import FormTextarea from '@/shared/components/form/FormTextarea.vue'
 import FormTextInput from '@/shared/components/form/FormTextInput.vue'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
+import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { useI18n } from 'vue-i18n'

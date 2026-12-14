@@ -1,7 +1,7 @@
 <template>
   <div ref="rootRef" class="vts-tag-select">
-    <div v-if="slots.trigger" ref="trigger" class="trigger">
-      <slot name="trigger" />
+    <div v-if="slots.trigger" class="trigger">
+      <slot :bindings="triggerBindings" name="trigger" />
     </div>
     <template v-else-if="iconOnly">
       <UiButtonIcon
@@ -24,7 +24,7 @@
 
       <UiDropdownList
         ref="dropdownRef"
-        :class="{ fullscreen: uiStore.isSmall, covering: slots.trigger }"
+        :class="{ fullscreen: uiStore.isSmall, covering: hasTriggerSlot }"
         :style="floatingStyles"
         class="dropdown-list"
       >
@@ -113,9 +113,11 @@ import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import type { IconName } from '@core/icons'
 import { type FormSelect, useFormSelect, useFormSelectController } from '@core/packages/form-select'
 import { useUiStore } from '@core/stores/ui.store.ts'
+import { keepIfEqual } from '@core/utils/keep-if-equal.util.ts'
 import { sortTags } from '@core/utils/sort-tags.util.ts'
+import { applyTagChanges, getTagChanges, hasTagChanges } from '@core/utils/tag-changes.util.ts'
 import { syncRef, unrefElement } from '@vueuse/core'
-import { computed, ref, useTemplateRef, watch, watchEffect } from 'vue'
+import { type ComponentPublicInstance, computed, ref, shallowRef, useTemplateRef, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 export type TagSelectSuggestion = {
@@ -126,6 +128,10 @@ export type TagSelectSuggestion = {
 export type TagSelectChanges = {
   added: string[]
   removed: string[]
+}
+
+export type TagSelectTriggerBindings = {
+  ref: (trigger: Element | ComponentPublicInstance | null) => void
 }
 
 type TagSource = {
@@ -140,12 +146,7 @@ export type TagOptionProperties = {
   isNew: boolean
 }
 
-const {
-  tags,
-  suggestions = [],
-  autoSave,
-} = defineProps<{
-  tags: string[]
+const { suggestions = [], autoSave } = defineProps<{
   suggestions?: TagSelectSuggestion[]
   iconOnly?: boolean
   busy?: boolean
@@ -157,20 +158,24 @@ const emit = defineEmits<{
   close: []
 }>()
 
+const tags = defineModel<string[]>('tags', { required: true })
+
 const slots = defineSlots<{
-  trigger?(): any
+  trigger?(props: { bindings: TagSelectTriggerBindings }): any
 }>()
+
+const hasTriggerSlot = computed(() => slots.trigger !== undefined)
 
 const { t } = useI18n()
 
 const uiStore = useUiStore()
 
-const hasTags = computed(() => tags.length > 0)
+const hasTags = computed(() => tags.value.length > 0)
 
 // The empty tag can't be created from XO 6: it is only displayed when it was set from elsewhere
-const hasEmptyTag = computed(() => tags.includes(''))
+const hasEmptyTag = computed(() => tags.value.includes(''))
 
-const editableTags = computed(() => tags.filter(tag => tag !== ''))
+const editableTags = computed(() => tags.value.filter(tag => tag !== ''))
 
 const triggerIcon = computed<IconName>(() => (hasTags.value ? 'action:edit' : 'action:add'))
 
@@ -184,12 +189,9 @@ const sortedSelectedTags = computed(() => sortTags(selectedTags.value))
 
 const initialTags = ref<string[]>([])
 
-const changes = computed<TagSelectChanges>(() => ({
-  added: selectedTags.value.filter(tag => !initialTags.value.includes(tag)),
-  removed: initialTags.value.filter(tag => !selectedTags.value.includes(tag)),
-}))
+const changes = computed(() => getTagChanges(initialTags.value, selectedTags.value))
 
-const hasChanges = computed(() => changes.value.added.length > 0 || changes.value.removed.length > 0)
+const hasChanges = computed(() => hasTagChanges(changes.value))
 
 const createdTags = ref<string[]>([])
 
@@ -202,7 +204,7 @@ const existingTags = computed(
     ])
 )
 
-const sources = computed<TagSource[]>(() => {
+const sources = computed<TagSource[]>(previousSources => {
   const infoByTag = new Map(suggestions.map(({ tag, info }) => [tag, info]))
   const allTags = new Set([...createdTags.value, ...existingTags.value])
   const searchedTag = search.value.trim()
@@ -214,11 +216,12 @@ const sources = computed<TagSource[]>(() => {
     isNew: false,
   }))
 
-  if (searchedTag === '' || allTags.has(searchedTag)) {
-    return existingSources
-  }
+  const newSources =
+    searchedTag === '' || allTags.has(searchedTag)
+      ? existingSources
+      : [{ id: searchedTag, label: searchedTag, isNew: true }, ...existingSources]
 
-  return [{ id: searchedTag, label: searchedTag, isNew: true }, ...existingSources]
+  return keepIfEqual(previousSources, newSources)
 })
 
 const select = useFormSelect(sources, {
@@ -260,7 +263,7 @@ function deselectVisibleTags() {
 
 const { rootRef, triggerRef, dropdownRef, searchRef, isOpen, floatingStyles, closeDropdown } = useFormSelectController(
   select as FormSelect,
-  { fullscreen: () => uiStore.isSmall, lockPlacement: true, coverTrigger: () => slots.trigger !== undefined }
+  { fullscreen: () => uiStore.isSmall, lockPlacement: true, coverTrigger: hasTriggerSlot }
 )
 
 useTagSelectKeyboard({
@@ -272,8 +275,18 @@ useTagSelectKeyboard({
 
 const triggerButton = useTemplateRef('trigger')
 
+const slotTrigger = shallowRef<HTMLElement>()
+
+const triggerBindings: TagSelectTriggerBindings = {
+  ref: trigger => {
+    const element = trigger instanceof Element ? trigger : trigger?.$el
+
+    slotTrigger.value = element instanceof HTMLElement ? element : undefined
+  },
+}
+
 watchEffect(() => {
-  const element = unrefElement(triggerButton)
+  const element = hasTriggerSlot.value ? slotTrigger.value : unrefElement(triggerButton)
 
   triggerRef.value = element instanceof HTMLElement ? element : undefined
 })
@@ -296,15 +309,16 @@ watch(selectedTags, newTags => {
   if (newlyCreatedTags.length > 0) {
     createdTags.value = [...newlyCreatedTags, ...createdTags.value]
   }
-})
 
-watch(selectedTags, () => {
-  if (!autoSave || !hasChanges.value) {
+  if (!autoSave) {
     return
   }
 
-  emit('save', changes.value)
-  initialTags.value = [...selectedTags.value]
+  const tagChanges = getTagChanges(editableTags.value, newTags)
+
+  if (hasTagChanges(tagChanges)) {
+    tags.value = sortTags(applyTagChanges(tags.value, tagChanges))
+  }
 })
 
 watch(isOpen, open => {
@@ -358,18 +372,16 @@ watch(isOpen, open => {
       flex-shrink: 0;
       gap: 0.8rem;
       max-height: 11rem;
-      padding: 0.8rem 1.6rem; /* As in `UiInputTag`, which the dropdown covers */
+      padding: 0.8rem 1.2rem;
       overflow-y: auto;
       border-bottom: 0.1rem solid var(--color-neutral-border);
       contain: inline-size;
 
-      /* Centered on the first row of tags: (2.8rem of a `UiTag` - 1.6rem of the icon) / 2 */
       .tags-icon {
         position: sticky;
         top: 0;
         flex-shrink: 0;
-        margin-block-start: 0.6rem;
-        color: var(--color-brand-txt-base);
+        color: var(--color-brand-item-base);
       }
     }
 
@@ -400,9 +412,17 @@ watch(isOpen, open => {
       background-color: var(--color-neutral-background-secondary);
     }
 
-    /* The width of the trigger, set by the controller */
     &.covering {
       min-width: 0;
+
+      .current-tags {
+        padding-inline: 1.6rem;
+
+        .tags-icon {
+          margin-block-start: 0.6rem;
+          color: var(--color-brand-txt-base);
+        }
+      }
     }
 
     &.fullscreen {

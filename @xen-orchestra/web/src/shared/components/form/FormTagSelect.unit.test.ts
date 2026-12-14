@@ -5,9 +5,11 @@ import { findTooltipContent } from '@/test/find-tooltip-content.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { collapseOnOverflowMock, mockCollapseOnOverflow } from '@/test/mock-collapse-on-overflow.ts'
-import VtsTagSelect, { type TagSelectChanges } from '@core/components/tag-select/VtsTagSelect.vue'
+import VtsTagSelect from '@core/components/tag-select/VtsTagSelect.vue'
 import UiInputTag from '@core/components/ui/input-tag/UiInputTag.vue'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
+import { findInfoLabels } from '@core-test/find-accented-labels.ts'
+import { mount } from '@vue/test-utils'
 
 mockCollapseOnOverflow()
 
@@ -28,12 +30,18 @@ function getTagSelect(props: Partial<TagSelectProps> = {}) {
   return mountTagSelect(props).getComponent(VtsTagSelect)
 }
 
-async function saveTags(wrapper: VueWrapper, changes: TagSelectChanges) {
-  await wrapper.getComponent(VtsTagSelect).vm.$emit('save', changes)
-}
-
 it('renders its label', () => {
   expect(findInputLabels(mountTagSelect())).toEqual(['Tags'])
+})
+
+it('shows no message without information nor error', () => {
+  expect(findInfoLabels(mountTagSelect())).toEqual([])
+})
+
+it('shows both its information and its error', () => {
+  const wrapper = mountTagSelect({ info: 'Shared with the backups', error: toDangerMessage('Tags are required.') })
+
+  expect(findInfoLabels(wrapper).sort()).toEqual(['Shared with the backups', 'Tags are required.'])
 })
 
 it('lists its tags in alphabetical order in the field that opens the tag select', () => {
@@ -74,7 +82,7 @@ it('edits its tags in the tag select', () => {
   expect(getTagSelect().props('tags')).toEqual(['web', 'production'])
 })
 
-it('saves each change of the tag select at once, the form saving them as a whole', () => {
+it('updates its tags at each change of the tag select, the form saving them as a whole', () => {
   expect(getTagSelect().props('autoSave')).toBe(true)
 })
 
@@ -99,18 +107,10 @@ it('is left when the tag select closes', async () => {
   expect(wrapper.emitted('blur')).toHaveLength(1)
 })
 
-it('removes and adds the tags saved from the tag select, in alphabetical order', async () => {
+it('takes the tags updated by the tag select', async () => {
   const wrapper = mountTagSelect()
 
-  await saveTags(wrapper, { added: ['db', 'cache'], removed: ['web'] })
+  await wrapper.getComponent(VtsTagSelect).vm.$emit('update:tags', ['cache', 'db', 'production'])
 
   expect(wrapper.emitted('update:modelValue')).toEqual([[['cache', 'db', 'production']]])
-})
-
-it('can remove all its tags from the tag select', async () => {
-  const wrapper = mountTagSelect()
-
-  await saveTags(wrapper, { added: [], removed: ['web', 'production'] })
-
-  expect(wrapper.emitted('update:modelValue')).toEqual([[[]]])
 })

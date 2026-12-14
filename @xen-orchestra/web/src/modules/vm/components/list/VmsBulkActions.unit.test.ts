@@ -17,7 +17,6 @@ import { type MaybeRefOrGetter, ref, toValue } from 'vue'
 
 const useSnapshotJob = mockedExport(useXoVmSnapshotJob)
 
-// The composable runs the edit job, which calls the REST API, from a drawer
 const vmEdit = createJobStub(useVmEdit, result => toJobComposableResult(result, 'editVm', 'isEditingVm'))
 
 const snapshot = vi.fn()

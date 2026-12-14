@@ -1,8 +1,8 @@
 import { useEditVmForm } from '@/modules/vm/form/use-edit-vm-form.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createVm } from '@/test/create-vm.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 
 const vm = createVm({ name_label: 'web-01', name_description: 'Web frontend', tags: ['production', 'web'] })
 
@@ -28,7 +28,7 @@ describe('nameInputBindings', () => {
     form.nameInputBindings['onUpdate:modelValue']('')
     await form.validateAndBuildPayload()
 
-    expect(form.nameInputBindings.error).toEqual(dangerMessage(form.t('name-required')))
+    expect(form.nameInputBindings.error).toEqual(toDangerMessage(form.t('name-required')))
   })
 
   it('is marked as edited once left with another value', () => {
@@ -96,7 +96,7 @@ describe('validateAndBuildPayload', () => {
     await expect(form.validateAndBuildPayload()).resolves.toEqual({
       nameLabel: 'web-02',
       nameDescription: '',
-      tags: ['production', 'nightly'],
+      tagChanges: { added: ['nightly'], removed: ['web'] },
     })
   })
 
@@ -105,7 +105,7 @@ describe('validateAndBuildPayload', () => {
 
     form.tagsInputBindings['onUpdate:modelValue'](['db', 'production', 'web'])
 
-    await expect(form.validateAndBuildPayload()).resolves.toEqual({ tags: ['db', 'production', 'web'] })
+    await expect(form.validateAndBuildPayload()).resolves.toEqual({ tagChanges: { added: ['db'], removed: [] } })
   })
 
   it('does not send the tags when they are the tags of the VM again', async () => {

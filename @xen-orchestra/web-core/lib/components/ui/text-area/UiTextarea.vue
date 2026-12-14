@@ -124,7 +124,6 @@ const isSuccessIconVisible = computed(() => resolvedAccent.value === 'success' &
     position: relative;
   }
 
-  /* Centered on the first line: 0.8rem of padding + (2.4rem of a line - 1.6rem of the icon) / 2 */
   .success-icon {
     position: absolute;
     inset-block-start: 1.2rem;
@@ -163,7 +162,6 @@ const isSuccessIconVisible = computed(() => resolvedAccent.value === 'success' &
     }
   }
 
-  /* The text wraps before the icon */
   &.accent--success .textarea {
     padding-inline-end: 4.8rem;
 

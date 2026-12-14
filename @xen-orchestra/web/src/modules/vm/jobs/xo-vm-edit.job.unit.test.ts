@@ -14,12 +14,12 @@ beforeEach(() => {
   patch.mockResolvedValue(undefined)
 })
 
-const vm = createVm({ id: 'vm-42' as FrontXoVm['id'] })
+const vm = createVm({ id: 'vm-42' as FrontXoVm['id'], tags: ['web', 'production'] })
 
 const payload: EditVmPayload = {
   nameLabel: 'web-prod-01',
   nameDescription: 'Production web frontend',
-  tags: ['production', 'web'],
+  tagChanges: { added: ['db'], removed: ['web'] },
 }
 
 function mountEditJob(targetVm: FrontXoVm | undefined, editPayload: EditVmPayload | undefined) {
@@ -30,7 +30,26 @@ describe('run', () => {
   it('sends the changes to the VM in a single request', async () => {
     await mountEditJob(vm, payload).run()
 
-    expect(patch.mock.calls).toEqual([['vms/vm-42', payload]])
+    expect(patch.mock.calls).toEqual([
+      [
+        'vms/vm-42',
+        { nameLabel: 'web-prod-01', nameDescription: 'Production web frontend', tags: ['production', 'db'] },
+      ],
+    ])
+  })
+
+  it('applies the tag changes to the current tags of the VM, keeping a tag added meanwhile', async () => {
+    const taggedMeanwhile = createVm({ id: 'vm-42' as FrontXoVm['id'], tags: ['web', 'production', 'backup'] })
+
+    await mountEditJob(taggedMeanwhile, { tagChanges: { added: ['db'], removed: ['web'] } }).run()
+
+    expect(patch.mock.calls).toEqual([['vms/vm-42', { tags: ['production', 'backup', 'db'] }]])
+  })
+
+  it('sends no tags without tag changes', async () => {
+    await mountEditJob(vm, { nameLabel: 'web-prod-01' }).run()
+
+    expect(patch.mock.calls).toEqual([['vms/vm-42', { nameLabel: 'web-prod-01' }]])
   })
 
   itRejectsWithRequestError('propagates the error of the request', {
@@ -43,7 +62,7 @@ describe('run', () => {
 describe('validate', () => {
   itCanRun([
     { name: 'can run with changes', mountJob: () => mountEditJob(vm, payload) },
-    { name: 'can run with only some changes', mountJob: () => mountEditJob(vm, { tags: ['production'] }) },
+    { name: 'can run with only some changes', mountJob: () => mountEditJob(vm, { nameDescription: '' }) },
     { name: 'can run before the changes are confirmed', mountJob: () => mountEditJob(vm, undefined) },
   ])
 

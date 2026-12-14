@@ -7,9 +7,9 @@
     class="ui-input-tag"
     type="button"
   >
-    <UiTagsList nowrap class="tags">
+    <div class="content">
       <slot />
-    </UiTagsList>
+    </div>
     <VtsIcon v-if="isSuccessIconVisible" name="status:success-circle" size="medium" />
     <VtsIcon class="icon" name="fa:tags" size="medium" />
   </button>
@@ -18,7 +18,6 @@
 <script lang="ts" setup>
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import type { InputAccent } from '@core/components/ui/input/UiInput.vue'
-import UiTagsList from '@core/components/ui/tag/UiTagsList.vue'
 import {
   INPUT_WRAPPER_ACCENTS,
   useInputWrapperController,
@@ -60,9 +59,8 @@ const isSuccessIconVisible = computed(() => accent.value === 'success')
   cursor: pointer;
   text-align: start;
 
-  .tags {
+  .content {
     flex: 1;
-    align-items: center;
     min-width: 0;
   }
 
@@ -78,15 +76,12 @@ const isSuccessIconVisible = computed(() => accent.value === 'success')
     border-color: var(--active-color);
   }
 
-  /* The padding shrinks as the border thickens, to keep the content in place */
   &:focus-visible {
     outline: none;
     padding: 0.6rem 1.5rem;
     border-color: var(--selected-color);
     border-width: 0.2rem;
   }
-
-  /* ACCENT */
 
   &.accent--neutral {
     --idle-color: var(--color-neutral-txt-secondary);

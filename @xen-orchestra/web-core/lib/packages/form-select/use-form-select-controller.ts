@@ -9,7 +9,6 @@ export type UseFormSelectControllerOptions = {
   fullscreen?: MaybeRefOrGetter<boolean>
   // Keeps the dropdown on the side of the trigger it opened on, for a dropdown whose height changes while open
   lockPlacement?: boolean
-  // Lays the dropdown over its trigger, at the same width, for a trigger shaped like a field
   coverTrigger?: MaybeRefOrGetter<boolean>
 }
 
@@ -78,7 +77,6 @@ export function useFormSelectController(select: FormSelect, options: UseFormSele
     isPositioned,
   } = useFloating(triggerRef, dropdownRef, {
     whileElementsMounted: autoUpdate,
-    // `offset` first, as floating-ui advises
     middleware: () => [
       ...(toValue(options.coverTrigger) ? [offset(({ rects }) => -rects.reference.height)] : []),
       shift(),

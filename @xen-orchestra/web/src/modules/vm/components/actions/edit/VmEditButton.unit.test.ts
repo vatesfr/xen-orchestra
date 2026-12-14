@@ -6,7 +6,6 @@ import { t } from '@/test/i18n.ts'
 import { itRunsJobFromButton } from '@/test/job-button.ts'
 import MenuTrigger from '@core/components/menu/MenuTrigger.vue'
 
-// The composable runs the edit job, which calls the REST API
 const vmEdit = createJobStub(useVmEdit, result => ({
   editVm: result.run,
   canEditVm: result.canRun,
@@ -19,7 +18,6 @@ const mountButton = itRunsJobFromButton(VmEditButton, {
   getButton: wrapper => wrapper.getComponent(MenuTrigger),
   job: vmEdit,
   offer: { label: t('action:edit'), icon: 'action:edit' },
-  // The composable receives the VM as a getter
   toJobTarget: vm => vm,
 })
 

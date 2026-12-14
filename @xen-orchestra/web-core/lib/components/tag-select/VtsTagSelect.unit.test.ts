@@ -30,13 +30,27 @@ function mountTagSelect({
   tags = ['production', 'web'],
   suggestions = SUGGESTIONS,
   withTrigger = false,
+  attached = false,
   ...props
-}: TagSelectProps & { withTrigger?: boolean } = {}) {
-  return mount(VtsTagSelect, {
-    props: { tags, suggestions, ...props },
-    slots: withTrigger ? { trigger: '<span class="custom-trigger">Tags</span>' } : {},
+}: TagSelectProps & { withTrigger?: boolean; attached?: boolean } = {}) {
+  const wrapper: VueWrapper = mount(VtsTagSelect, {
+    props: {
+      tags,
+      suggestions,
+      'onUpdate:tags': (newTags: string[]) => wrapper.setProps({ tags: newTags }),
+      ...props,
+    },
+    slots: withTrigger
+      ? {
+          trigger:
+            '<template #trigger="{ bindings }"><button v-bind="bindings" type="button" class="custom-trigger">Tags</button></template>',
+        }
+      : {},
+    attachTo: attached ? document.body : undefined,
     global: createGlobalTestConfig(),
   })
+
+  return wrapper
 }
 
 async function clickButton(wrapper: VueWrapper, label: string) {
@@ -65,6 +79,10 @@ function findOptions(wrapper: VueWrapper) {
 
 function findOptionTags(wrapper: VueWrapper) {
   return findOptions(wrapper).map(({ tag }) => tag)
+}
+
+function findActiveOptionTag(wrapper: VueWrapper) {
+  return findOptions(wrapper).find(({ dropdown }) => dropdown.props('hover'))?.tag
 }
 
 function findCheckedOptionTags(wrapper: VueWrapper) {
@@ -108,14 +126,16 @@ function findSavedChanges(wrapper: VueWrapper) {
   return wrapper.emitted('save')?.map(([changes]) => changes)
 }
 
+function findUpdatedTags(wrapper: VueWrapper) {
+  return wrapper.emitted('update:tags')?.map(([tags]) => tags)
+}
+
 function isDropdownOpen(wrapper: VueWrapper) {
   return wrapper.find('.dropdown-list').exists()
 }
 
 const DEFAULT_VIEWPORT_WIDTH = 1024
 
-// No layout in happy-dom: the trigger is given the size a field would have, and the root element, where floating-ui
-// measures the viewport, room below it, so the dropdown does not flip above it
 async function openOnMeasuredTrigger(wrapper: VueWrapper, triggerSelector: string) {
   vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(DEFAULT_VIEWPORT_WIDTH)
   vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(1000)
@@ -176,13 +196,27 @@ describe('trigger', () => {
   it('replaces the button with the trigger slot, which opens the dropdown', async () => {
     const wrapper = mountTagSelect({ withTrigger: true })
 
-    expect(wrapper.findAll('button')).toHaveLength(0)
+    expect(wrapper.findComponent(UiButton).exists()).toBe(false)
 
     await flushPromises()
     await wrapper.get('.custom-trigger').trigger('click')
     await flushPromises()
 
     expect(findOptionTags(wrapper)).toEqual(['analytics', 'db', 'production', 'web'])
+  })
+
+  it('gives the focus back to the trigger slot when the dropdown closes', async () => {
+    const wrapper = mountTagSelect({ withTrigger: true, attached: true })
+    const trigger = wrapper.get('.custom-trigger')
+
+    await flushPromises()
+    await trigger.trigger('click')
+    await flushPromises()
+    await clickButton(wrapper, t('cancel'))
+
+    expect(document.activeElement).toBe(trigger.element)
+
+    wrapper.unmount()
   })
 })
 
@@ -256,6 +290,16 @@ describe('options', () => {
     await openTagSelect(wrapper)
 
     expect(wrapper.get('.scoped-tag-hint').text()).toBe(t('scoped-tag-hint'))
+  })
+
+  it('keeps the active option when given the same suggestions again', async () => {
+    const wrapper = mountTagSelect()
+
+    await openTagSelect(wrapper)
+    await wrapper.setProps({ suggestions: SUGGESTIONS.map(suggestion => ({ ...suggestion })) })
+    await flushPromises()
+
+    expect(findActiveOptionTag(wrapper)).toBe('production')
   })
 })
 
@@ -440,31 +484,70 @@ describe('saving automatically', () => {
     expect(buttonLabels).not.toContain(t('action:save'))
   })
 
-  it('emits each addition and removal at once, keeping the dropdown open', async () => {
+  it('updates nothing when opened', async () => {
+    const wrapper = mountTagSelect({ autoSave: true })
+
+    await openTagSelect(wrapper)
+
+    expect(findUpdatedTags(wrapper)).toBeUndefined()
+  })
+
+  it('updates its tags in alphabetical order at each addition and removal, keeping the dropdown open', async () => {
     const wrapper = mountTagSelect({ autoSave: true })
 
     await openTagSelect(wrapper)
     await clickTagOption(wrapper, 'db')
     await removeCurrentTag(wrapper, 'web')
 
-    expect(findSavedChanges(wrapper)).toEqual([
-      { added: ['db'], removed: [] },
-      { added: [], removed: ['web'] },
+    expect(findUpdatedTags(wrapper)).toEqual([
+      ['db', 'production', 'web'],
+      ['db', 'production'],
     ])
     expect(isDropdownOpen(wrapper)).toBe(true)
   })
 
-  it('emits the removal of a tag selected then deselected', async () => {
+  it('emits no save', async () => {
+    const wrapper = mountTagSelect({ autoSave: true })
+
+    await openTagSelect(wrapper)
+    await clickTagOption(wrapper, 'db')
+
+    expect(findSavedChanges(wrapper)).toBeUndefined()
+  })
+
+  it('removes a tag selected then deselected', async () => {
     const wrapper = mountTagSelect({ autoSave: true })
 
     await openTagSelect(wrapper)
     await clickTagOption(wrapper, 'db')
     await clickTagOption(wrapper, 'db')
 
-    expect(findSavedChanges(wrapper)).toEqual([
-      { added: ['db'], removed: [] },
-      { added: [], removed: ['db'] },
+    expect(findUpdatedTags(wrapper)).toEqual([
+      ['db', 'production', 'web'],
+      ['production', 'web'],
     ])
+  })
+
+  it('keeps the active option when updating its tags, so the list does not scroll back to the top', async () => {
+    const wrapper = mountTagSelect({ autoSave: true })
+
+    await openTagSelect(wrapper)
+
+    const activeOptionTag = findActiveOptionTag(wrapper)
+
+    await clickTagOption(wrapper, 'db')
+
+    expect(activeOptionTag).toBe('production')
+    expect(findActiveOptionTag(wrapper)).toBe(activeOptionTag)
+  })
+
+  it('keeps the empty tag', async () => {
+    const wrapper = mountTagSelect({ tags: ['', 'production'], autoSave: true })
+
+    await openTagSelect(wrapper)
+    await clickTagOption(wrapper, 'db')
+
+    expect(findUpdatedTags(wrapper)).toEqual([['', 'db', 'production']])
   })
 })
 
@@ -611,7 +694,7 @@ describe('dropdown layout', () => {
   })
 
   it('covers a trigger slot, at the same width', async () => {
-    const dropdown = await openOnMeasuredTrigger(mountTagSelect({ withTrigger: true }), '.trigger')
+    const dropdown = await openOnMeasuredTrigger(mountTagSelect({ withTrigger: true }), '.custom-trigger')
 
     expect(dropdown.style.width).toBe('300px')
     expect(dropdown.style.transform).toBe('translate(0px, 100px)')

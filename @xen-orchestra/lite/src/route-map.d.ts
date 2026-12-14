@@ -360,6 +360,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/collapsed-tags-list/vts-collapsed-tags-list': RouteRecordInfo<
+      '/story/web-core/collapsed-tags-list/vts-collapsed-tags-list',
+      '/story/web-core/collapsed-tags-list/vts-collapsed-tags-list',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/columns/vts-columns': RouteRecordInfo<
       '/story/web-core/columns/vts-columns',
       '/story/web-core/columns/vts-columns',
@@ -1700,6 +1707,12 @@ declare module 'vue-router/auto-routes' {
     'src/stories/web-core/code-snippet/vts-code-snippet.story.vue': {
       routes:
         | '/story/web-core/code-snippet/vts-code-snippet'
+      views:
+        | never
+    }
+    'src/stories/web-core/collapsed-tags-list/vts-collapsed-tags-list.story.vue': {
+      routes:
+        | '/story/web-core/collapsed-tags-list/vts-collapsed-tags-list'
       views:
         | never
     }

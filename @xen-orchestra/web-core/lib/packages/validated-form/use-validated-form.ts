@@ -21,12 +21,6 @@ export type FieldMetadata = {
   error: InputWrapperMessage | undefined
   warning: InputWrapperMessage | undefined
   onBlur: () => void
-  // Only with the `highlightChanges` option: a field without it would render the key as an HTML attribute
-  edited?: boolean
-}
-
-export type UseValidatedFormOptions = {
-  highlightChanges?: boolean
 }
 
 function toMessage(content: string | undefined, accent: 'danger' | 'warning'): InputWrapperMessage | undefined {
@@ -63,8 +57,7 @@ export type UseFormSelectConfig<TSource, TCustomProperties extends CollectionIte
 
 export function useValidatedForm<TData extends Record<string, unknown>>(
   data: TData,
-  config: FormValidationConfig<TData>,
-  { highlightChanges = false }: UseValidatedFormOptions = {}
+  config: FormValidationConfig<TData>
 ) {
   const { useField: useBindingField, useSelect: useBindingSelect } = useFormBindings(data)
   const {
@@ -83,10 +76,7 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
 
   function handleBlur(key: keyof TData) {
     handleValidationBlur(key)
-
-    if (highlightChanges) {
-      leftFields.add(key)
-    }
+    leftFields.add(key)
   }
 
   function reset() {
@@ -94,10 +84,14 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
     leftFields.clear()
   }
 
+  function isChanged(key: keyof TData) {
+    return !isEqual(data[key], initialData[key])
+  }
+
   function isEdited(key: keyof TData) {
     return (
       leftFields.has(key) &&
-      !isEqual(data[key], initialData[key]) &&
+      isChanged(key) &&
       rawErrors.value[key] === undefined &&
       rawWarnings.value[key] === undefined
     )
@@ -108,7 +102,6 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
       error: toMessage(rawErrors.value[key], 'danger'),
       warning: toMessage(rawWarnings.value[key], 'warning'),
       onBlur: () => handleBlur(key),
-      ...(highlightChanges && { edited: isEdited(key) }),
     })
   }
 
@@ -214,5 +207,7 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
     validate,
     reset,
     handleBlur,
+    isChanged,
+    isEdited,
   }
 }

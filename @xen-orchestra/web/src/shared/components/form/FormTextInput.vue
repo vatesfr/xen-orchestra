@@ -5,6 +5,7 @@
 </template>
 
 <script lang="ts" setup>
+import { getFormFieldAccent } from '@/shared/utils/form-field-accent.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import type { InputType } from '@core/components/ui/input/UiInput.vue'
 import VtsInputWrapper from '@core/components/input-wrapper/VtsInputWrapper.vue'
@@ -31,5 +32,5 @@ const model = defineModel<string>({ required: true })
 
 const messages = computed(() => mergeInputWrapperMessages(info, error))
 
-const accent = computed(() => (edited ? 'success' : 'neutral'))
+const accent = computed(() => getFormFieldAccent(edited))
 </script>

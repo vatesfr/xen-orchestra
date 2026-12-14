@@ -1,13 +1,15 @@
 import { xoVmArg } from '@/modules/vm/jobs/xo-vm-args.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { fetchPatch } from '@/shared/utils/fetch.util.ts'
+import type { TagSelectChanges } from '@core/components/tag-select/VtsTagSelect.vue'
 import { defineJob, defineJobArg, JobError, JobRunningError } from '@core/packages/job'
+import { applyTagChanges } from '@core/utils/tag-changes.util.ts'
 import { useI18n } from 'vue-i18n'
 
 export type EditVmPayload = {
   nameLabel?: string
   nameDescription?: string
-  tags?: string[]
+  tagChanges?: TagSelectChanges
 }
 
 const payloadArg = defineJobArg<EditVmPayload>({
@@ -19,8 +21,11 @@ export const useXoVmEditJob = defineJob('vm.edit', [xoVmArg, payloadArg], () => 
   const { t } = useI18n()
 
   return {
-    async run(vm: FrontXoVm, payload: EditVmPayload) {
-      await fetchPatch(`vms/${vm.id}`, payload)
+    async run(vm: FrontXoVm, { tagChanges, ...payload }: EditVmPayload) {
+      await fetchPatch(`vms/${vm.id}`, {
+        ...payload,
+        ...(tagChanges !== undefined && { tags: applyTagChanges(vm.tags, tagChanges) }),
+      })
     },
 
     validate(isRunning, vm: FrontXoVm | undefined, payload: EditVmPayload | undefined) {
@@ -32,7 +37,6 @@ export const useXoVmEditJob = defineJob('vm.edit', [xoVmArg, payloadArg], () => 
         throw new JobRunningError(t('job:edit:in-progress'))
       }
 
-      // The payload only exists once the edit drawer is confirmed
       if (payload === undefined) {
         return
       }
