@@ -3,6 +3,7 @@ import semver from 'semver'
 import { createLogger } from '@xen-orchestra/log'
 import filter from 'lodash/filter'
 import find from 'lodash/find'
+import groupBy from 'lodash/groupBy'
 import isEmpty from 'lodash/isEmpty'
 import keyBy from 'lodash/keyBy'
 import pick from 'lodash/pick'
@@ -11,6 +12,7 @@ import some from 'lodash/some'
 import trimEnd from 'lodash/trimEnd'
 
 import diff from './diff'
+import { resolveIpConflict } from './ip-conflict'
 import { deduplicateName } from './name-dedup'
 import slugify from './slugify'
 
@@ -287,6 +289,116 @@ class Netbox {
   }
 
   // ---------------------------------------------------------------------------
+
+  async #resolveIpConflicts(rejectedIps, { nbIps, otherNbIps, allNbVms, nbVms }) {
+    if (rejectedIps.length === 0) {
+      return
+    }
+
+    const globalNbIps = new Map()
+    for (const nbIp of [...Object.values(nbIps), ...otherNbIps]) {
+      if (nbIp.vrf !== null) {
+        continue
+      }
+
+      try {
+        globalNbIps.set(ipaddr.parse(nbIp.address.split('/')[0]).toString(), nbIp)
+      } catch (error) {
+        log.error('Cannot parse IP address', { error, ip: nbIp.address })
+      }
+    }
+
+    const ipConflicts = []
+    const expectedIpConflicts = []
+    const uncreatedIps = []
+    for (const [ip, candidates] of Object.entries(groupBy(rejectedIps, 'ip'))) {
+      const vms = candidates.map(({ vm }) => vm)
+      const nbIp = globalNbIps.get(ip)
+      if (nbIp === undefined) {
+        uncreatedIps.push({ ip, vms, netboxError: candidates[0].netboxError })
+        continue
+      }
+
+      const holder = this.#getIpHolder(nbIp, allNbVms)
+      const { owner, reason, expected } = resolveIpConflict(candidates, holder)
+      if (reason !== undefined) {
+        const ipConflict = { ip, vms: holder?.managed ? [holder.vm, ...vms] : vms, owner: owner?.vm, reason }
+        if (expected) {
+          expectedIpConflicts.push(ipConflict)
+        } else {
+          ipConflicts.push(ipConflict)
+        }
+      }
+
+      if (owner === undefined || owner === holder) {
+        continue
+      }
+
+      try {
+        await this.#moveIp(nbIp, owner, holder, { nbIps, allNbVms, nbVms })
+      } catch (error) {
+        if (error?.response?.status !== 400) {
+          throw error
+        }
+
+        ipConflicts.push({ ip, vms, owner: owner.vm, reason: 'Could not move IP', netboxError: error.netboxError })
+      }
+    }
+
+    if (expectedIpConflicts.length > 0) {
+      log.info(
+        `Assigned ${expectedIpConflicts.length} IP addresses reported by several VMs to a single one`,
+        expectedIpConflicts[0]
+      )
+    }
+    if (uncreatedIps.length > 0) {
+      log.warn(`Could not create ${uncreatedIps.length} IP addresses`, uncreatedIps[0])
+    }
+    if (ipConflicts.length > 0) {
+      log.warn(`Could not assign ${ipConflicts.length} IP addresses to every VM reporting them`, ipConflicts[0])
+    }
+  }
+
+  #getIpHolder(nbIp, allNbVms) {
+    if (nbIp.assigned_object_id == null) {
+      return
+    }
+
+    const nbVm =
+      nbIp.assigned_object_type === 'virtualization.vminterface'
+        ? find(allNbVms, { id: nbIp.assigned_object?.virtual_machine?.id })
+        : undefined
+    if (nbVm === undefined) {
+      return { managed: false }
+    }
+
+    const vm = nbVm.custom_fields.uuid
+    return { managed: true, vm, running: this.getObject(vm)?.power_state === 'Running', nbVm }
+  }
+
+  async #moveIp(nbIp, owner, holder, { nbIps, allNbVms, nbVms }) {
+    const { nbVm } = holder
+    const vmPatch = {}
+    if (nbVm.primary_ip4?.id === nbIp.id) {
+      vmPatch.primary_ip4 = null
+    }
+    if (nbVm.primary_ip6?.id === nbIp.id) {
+      vmPatch.primary_ip6 = null
+    }
+
+    if (!isEmpty(vmPatch)) {
+      const [updatedNbVm] = await this.#request('/virtualization/virtual-machines/', 'PATCH', [
+        { id: nbVm.id, ...vmPatch },
+      ])
+      allNbVms[holder.vm] = updatedNbVm
+      if (nbVms[holder.vm] !== undefined) {
+        nbVms[holder.vm] = updatedNbVm
+      }
+    }
+
+    const [movedNbIp] = await this.#request('/ipam/ip-addresses/', 'PATCH', [{ id: nbIp.id, ...owner.nbIp }])
+    nbIps[movedNbIp.id] = movedNbIp
+  }
 
   async #synchronize(xoPools = this.#xoPools) {
     await this.#checkNetboxVersion()
@@ -819,15 +931,15 @@ class Netbox {
       }
     }
 
+    const allNbIpsList = await this.#request('/ipam/ip-addresses/')
     // In Netbox, a device interface and a VM interface can have the same ID and
     // an IP address can be assigned to both types of interface, so we need to
     // make sure that we only get IPs that are assigned to a VM interface
     const nbIps = keyBy(
-      (await this.#request('/ipam/ip-addresses/')).filter(
-        address => address.assigned_object_type === 'virtualization.vminterface'
-      ),
+      allNbIpsList.filter(address => address.assigned_object_type === 'virtualization.vminterface'),
       'id'
     )
+    const otherNbIps = allNbIpsList.filter(address => address.assigned_object_type !== 'virtualization.vminterface')
     const nbPrefixes = await this.#request('/ipam/prefixes/')
 
     const ipsToDelete = []
@@ -913,7 +1025,12 @@ class Netbox {
             delete nbIpsToCheck[nbIp.id]
           } else {
             // IP wasn't found in Netbox, create it
-            ipsToCreate.push(createNbIp(ip, smallestPrefix, nbIf.id))
+            ipsToCreate.push({
+              ip: xoCompactIp,
+              vm: xoVm.uuid,
+              running: xoVm.power_state === 'Running',
+              nbIp: createNbIp(ip, smallestPrefix, nbIf.id),
+            })
           }
         }
 
@@ -932,38 +1049,65 @@ class Netbox {
     await this.#request('/ipam/ip-addresses/', 'DELETE', ipsToDelete)
     ipsToDelete.forEach(({ id }) => delete nbIps[id])
 
-    // Create IPs chunk by chunk, if Netbox rejects a chunk, retry its
-    // IPs one by one so that a single conflict doesn't block the others
     const newIps = []
     const rejectedIps = []
-    for (let offset = 0; offset < ipsToCreate.length; offset += CHUNK_SIZE) {
-      const chunk = ipsToCreate.slice(offset, offset + CHUNK_SIZE)
+    const createIp = async ipToCreate => {
       try {
-        newIps.push(...(await this.#request('/ipam/ip-addresses/', 'POST', chunk)))
+        newIps.push(await this.#request('/ipam/ip-addresses/', 'POST', ipToCreate.nbIp))
+      } catch (error) {
+        if (error?.response?.status !== 400) {
+          throw error
+        }
+
+        rejectedIps.push({ ...ipToCreate, netboxError: error.netboxError })
+      }
+    }
+
+    // Before Netbox 4.7, Netbox doesn't detect a duplicate within a single
+    // request and would create the same IP twice: send each address only once
+    // in the bulk requests, and the other occurrences one by one afterwards
+    const seenIps = new Set()
+    const uniqueIpsToCreate = []
+    const duplicateIpsToCreate = []
+    for (const ipToCreate of ipsToCreate) {
+      if (seenIps.has(ipToCreate.ip)) {
+        duplicateIpsToCreate.push(ipToCreate)
+      } else {
+        seenIps.add(ipToCreate.ip)
+        uniqueIpsToCreate.push(ipToCreate)
+      }
+    }
+
+    // Create IPs chunk by chunk, if Netbox rejects a chunk, retry its
+    // IPs one by one so that a single conflict doesn't block the others
+    for (let offset = 0; offset < uniqueIpsToCreate.length; offset += CHUNK_SIZE) {
+      const chunk = uniqueIpsToCreate.slice(offset, offset + CHUNK_SIZE)
+      try {
+        newIps.push(
+          ...(await this.#request(
+            '/ipam/ip-addresses/',
+            'POST',
+            chunk.map(({ nbIp }) => nbIp)
+          ))
+        )
       } catch (chunkError) {
         if (chunkError?.response?.status !== 400) {
           throw chunkError
         }
 
-        for (const nbIp of chunk) {
-          try {
-            newIps.push(await this.#request('/ipam/ip-addresses/', 'POST', nbIp))
-          } catch (ipError) {
-            if (ipError?.response?.status !== 400) {
-              throw ipError
-            }
-
-            rejectedIps.push({ ip: nbIp.address, netboxError: ipError.netboxError })
-          }
+        for (const ipToCreate of chunk) {
+          await createIp(ipToCreate)
         }
       }
     }
 
-    if (rejectedIps.length > 0) {
-      log.warn(`Could not create ${rejectedIps.length} IP addresses`, rejectedIps[0])
+    for (const ipToCreate of duplicateIpsToCreate) {
+      await createIp(ipToCreate)
     }
 
     Object.assign(nbIps, keyBy(newIps, 'id'))
+
+    await this.#resolveIpConflicts(rejectedIps, { nbIps, otherNbIps, allNbVms, nbVms })
 
     // Primary IPs -------------------------------------------------------------
 
