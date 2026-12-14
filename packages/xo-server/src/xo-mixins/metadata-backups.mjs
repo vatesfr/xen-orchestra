@@ -398,6 +398,45 @@ export default class metadataBackup {
     }
   }
 
+  /**
+   * Reads a single pool metadata backup from its id, without listing the whole remote.
+   *
+   * @param {string} id - `<remote id>/xo-pool-metadata-backups/<schedule id>/<pool UUID>/<timestamp>`
+   * @returns the backup as listed by `listMetadataBackups()`, `undefined` if it does not exist
+   */
+  async getPoolMetadataBackup(id) {
+    const app = this._app
+    const [remoteId, ...path] = id.split('/')
+    const remote = await app.getRemoteWithCredentials(remoteId)
+
+    if (remote.proxy !== undefined) {
+      // a proxy has no method to read a single backup: use its (cached) listing
+      const backupsByPool = await this._listPoolMetadataBackups(remoteId)
+      return Object.values(backupsByPool)
+        .flat()
+        .find(backup => backup.id === id)
+    }
+
+    if (!remote.enabled) {
+      return
+    }
+
+    const handler = await app.getRemoteHandler(remoteId)
+    let metadata
+    try {
+      metadata = JSON.parse(
+        String(await timeout.call(handler.readFile(`${path.join('/')}/metadata.json`), LISTING_TIMEOUT))
+      )
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        return
+      }
+      throw error
+    }
+
+    return { ...metadata, id, backupRepository: remoteId, type: 'xo-pool-metadata-backup' }
+  }
+
   // Task logs emitted in a restore execution:
   //
   // task.start(message: 'restore', data: <Metadata />)
@@ -478,8 +517,20 @@ export default class metadataBackup {
             await onLogFct(log)
           }
         } catch (error) {
-          // the log handler throws the serialized error of a failed root task: prefer the import error itself
-          throw importError ?? error
+          // the log handler throws the result of a failed root task, which is a serialized error (a
+          // plain object) when the task ran on the proxy: prefer the import error itself, and never
+          // reject with something that is not an Error
+          if (importError !== undefined) {
+            throw importError
+          }
+          if (error instanceof Error) {
+            throw error
+          }
+          const isObject = typeof error === 'object' && error !== null
+          throw Object.assign(
+            new Error(isObject && typeof error.message === 'string' ? error.message : 'metadata restore failed'),
+            isObject ? error : { cause: error }
+          )
         }
       } else {
         const handler = await app.getRemoteHandler(remoteId)

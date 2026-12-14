@@ -26,6 +26,8 @@ import type {
   XoBackupRepository,
   XoConfigBackupArchive,
   XoHost,
+  XoPool,
+  XoPoolBackupArchive,
   XoSr,
   XoVmBackupArchive,
 } from '@vates/types'
@@ -577,6 +579,53 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
       sync,
       statusCode: noContentResp.status,
       taskProperties: { name: 'restore XO config', objectId: archiveId },
+    })
+  }
+
+  /**
+   * Restricted to administrators: restoring a pool metadata archive overwrites the database of a
+   * pool, so no privilege can open this action to another user.
+   *
+   * Only pool metadata archives (`type: xo-pool-metadata-backup`) are accepted, any other archive
+   * is not found.
+   *
+   * Restore the database of a pool (XAPI metadata: hosts, VMs, storage repositories, networks…)
+   * from this archive. The current database of the pool is overwritten.
+   *
+   * By default, the metadata are restored on the pool they were backed up from, which must be
+   * connected to this Xen Orchestra. Pass `poolId` to restore them on another pool, for instance
+   * after the hosts have been reinstalled: its database is overwritten with the one of the archive,
+   * whatever pool it comes from.
+   *
+   * @example id "1af95910-01b4-4e87-9c2f-d895cafe0776/xo-pool-metadata-backups/8db1c2da-2635-436f-8f78-62079fea3aa6/b7569d99-30f8-178a-7d94-801de3e29b5b/20250918T132942Z"
+   * @example body { "poolId": "355ee47d-ff4c-4924-3db2-fd86ae629676" }
+   */
+  @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/restore_pool_metadata')
+  @Middlewares(json())
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(noContentResp.status, noContentResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(invalidParameters.status, invalidParameters.description)
+  async restorePoolMetadata(
+    @Path() id: string,
+    @Body() body?: { poolId?: string },
+    @Query() sync?: boolean
+  ): CreateActionReturnType<void> {
+    const archiveId = id as XoPoolBackupArchive['id']
+    const poolId = body?.poolId as XoPool['id'] | undefined
+    // fail with a 404 instead of a failed task when the archive or the target pool does not exist
+    const archive = await this.#backupArchiveService.getPoolBackupArchive(archiveId)
+    this.restApi.getObject<XoPool>(poolId ?? (archive.pool.uuid as XoPool['id']), 'pool')
+
+    const action = () => this.#backupArchiveService.restorePoolMetadata(archiveId, poolId)
+
+    return this.createAction<void>(action, {
+      sync,
+      statusCode: noContentResp.status,
+      taskProperties: { name: 'restore pool metadata', objectId: archiveId, params: body },
     })
   }
 }
