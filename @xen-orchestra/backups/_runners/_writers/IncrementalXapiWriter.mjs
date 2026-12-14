@@ -502,6 +502,26 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
     return backup
   }
 
+  // a replicated disk whose CBT cannot be enabled is kept as is: the replication never fails for it
+  async _enableCbtOnTarget(targetVmRef) {
+    try {
+      await this._sr.$xapi.VM_enableCbt(targetVmRef)
+    } catch (error) {
+      // every disk has been tried, the failures are aggregated
+      if (!Array.isArray(error.errors)) {
+        throw error
+      }
+      for (const diskError of error.errors) {
+        if (diskError.code === 'SR_OPERATION_NOT_SUPPORTED') {
+          // the target SR does not support CBT (e.g. XOSTOR), nothing the user can do about it
+          debug('CBT not supported by the target SR', { error: diskError, srUuid: this._sr.uuid, targetVmRef })
+        } else {
+          Task.warning(`couldn't enable CBT on a replicated disk`, { error: diskError, targetVmRef })
+        }
+      }
+    }
+  }
+
   async _transfer({ timestamp, deltaExport, vm }) {
     const { _warmMigration } = this._settings
     const sr = this._sr
@@ -538,6 +558,9 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
         deltaExport.vm.name_description +
           ` -- last replication: ${formatFilenameDate(timestamp)} ${humanFormat.bytes(size)} read`
       )
+      // enable CBT on the replicated disks before the target snapshot: the next run can then
+      // list the blocks changed on the target since this snapshot through the XAPI
+      await this._enableCbtOnTarget(targetVmRef)
       // take a snapshot to ensure these data are not modified until next snapshot
       await Task.run({ properties: { name: 'target snapshot' } }, async () => {
         await xapi.VM_snapshot(targetVmRef, {

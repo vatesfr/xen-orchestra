@@ -9,6 +9,8 @@
 
 > Users must be able to say: "Nice enhancement, I'm eager to test it"
 
+- [Backups/Replication] CBT is enabled on the replicated disks before the snapshot of the replicated VM. A disk whose CBT cannot be enabled is still replicated, with a warning in the backup log, except when the target storage repository does not support CBT (e.g. XOSTOR) (PR [#XXXX](https://github.com/vatesfr/xen-orchestra/pull/XXXX))
+
 ### Bug fixes
 
 > Users must be able to say: "I had this issue, happy to know it's fixed"

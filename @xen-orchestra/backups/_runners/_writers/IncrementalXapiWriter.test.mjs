@@ -81,3 +81,87 @@ for (const [label, healthCheckSr] of [
     })
   })
 }
+
+describe('IncrementalXapiWriter#_enableCbtOnTarget()', () => {
+  // `_transfer()` calls it on the replicated VM right before the target snapshot
+  const makeWriter = (diskErrors = []) => {
+    const calls = []
+    const warnings = []
+    const vmTask = new Task({
+      onProgress(event) {
+        if (event.type === 'warning') {
+          warnings.push(event)
+        }
+      },
+    })
+    const writer = new IncrementalXapiWriter({
+      config: {},
+      job: { id: 'job' },
+      schedule: { id: 'schedule' },
+      settings: {},
+      sr: {
+        name_label: 'sr',
+        uuid: 'sr',
+        $xapi: {
+          // VM_enableCbt() tries every disk, then throws the failures aggregated
+          VM_enableCbt: async vmRef => {
+            calls.push(vmRef)
+            if (diskErrors.length !== 0) {
+              throw Object.assign(new Error('aggregated'), { errors: diskErrors })
+            }
+          },
+        },
+      },
+      vmUuid: 'vm',
+    })
+    return { calls, warnings, vmTask, writer }
+  }
+
+  it('enables CBT on the replicated VM', async () => {
+    const { calls, warnings, vmTask, writer } = makeWriter()
+
+    await vmTask.run(() => writer._enableCbtOnTarget('target-vm-ref'))
+
+    assert.deepEqual(calls, ['target-vm-ref'])
+    assert.deepEqual(warnings, [])
+  })
+
+  it('does not warn for a disk on an SR which does not support CBT', async () => {
+    const error = Object.assign(new Error('SR_OPERATION_NOT_SUPPORTED(OpaqueRef:sr)'), {
+      code: 'SR_OPERATION_NOT_SUPPORTED',
+    })
+    const { warnings, vmTask, writer } = makeWriter([error])
+
+    await vmTask.run(() => writer._enableCbtOnTarget('target-vm-ref'))
+
+    assert.deepEqual(warnings, [], 'an SR without CBT is expected, the user cannot fix it')
+  })
+
+  it('warns on any other error and does not throw', async () => {
+    const notSupported = Object.assign(new Error('SR_OPERATION_NOT_SUPPORTED(OpaqueRef:sr)'), {
+      code: 'SR_OPERATION_NOT_SUPPORTED',
+    })
+    const error = Object.assign(new Error('VDI_INCOMPATIBLE_TYPE(OpaqueRef:vdi, suspend)'), {
+      code: 'VDI_INCOMPATIBLE_TYPE',
+    })
+    const { warnings, vmTask, writer } = makeWriter([notSupported, error])
+
+    await vmTask.run(() => writer._enableCbtOnTarget('target-vm-ref'))
+
+    assert.equal(warnings.length, 1)
+    assert.equal(warnings[0].data.error, error)
+    assert.equal(warnings[0].data.targetVmRef, 'target-vm-ref')
+  })
+
+  it('rethrows an error which is not the aggregated disk failures', async () => {
+    const { vmTask, writer } = makeWriter()
+    writer._sr.$xapi.VM_enableCbt = async () => {
+      throw new Error('XAPI is unreachable')
+    }
+
+    await assert.rejects(
+      vmTask.run(() => writer._enableCbtOnTarget('target-vm-ref')),
+      /XAPI is unreachable/
+    )
+  })
+})
