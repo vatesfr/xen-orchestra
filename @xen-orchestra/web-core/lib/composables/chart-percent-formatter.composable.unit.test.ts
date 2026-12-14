@@ -1,6 +1,6 @@
-import { useChartPercentFormatter } from '@/shared/composables/chart-percent-formatter.composable.ts'
-import { n } from '@/test/i18n.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
+import { useChartPercentFormatter } from '@core/composables/chart-percent-formatter.composable.ts'
+import { n } from '@core-test/i18n.ts'
+import { mountComposable } from '@core-test/mount-composable.ts'
 
 const mountFormatter = () => mountComposable(() => ({ format: useChartPercentFormatter() })).wrapper.vm.format
 
