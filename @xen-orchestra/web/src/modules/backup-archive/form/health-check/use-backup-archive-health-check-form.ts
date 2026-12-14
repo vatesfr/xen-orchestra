@@ -42,7 +42,10 @@ export function useBackupArchiveHealthCheckForm() {
     },
   })
 
-  const srSelectBindings = useSelect(srSelectId, () => ({ label: t('health-check-sr') }))
+  const srSelect = useSelect(srSelectId, () => ({ label: t('health-check-sr') }))
+
+  // `useSelect` erases the select type: the option slots of these selects need their properties
+  const srSelectBindings = computed(() => ({ ...srSelect.value, id: srSelectId }))
 
   async function validateAndGetSrId(): Promise<FrontXoSr['id'] | undefined> {
     const isValid = await validate()

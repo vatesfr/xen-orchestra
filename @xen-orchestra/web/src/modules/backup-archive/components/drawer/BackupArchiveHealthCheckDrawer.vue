@@ -5,18 +5,16 @@
     </template>
 
     <template #content>
-      <VtsInputWrapper :label="srSelectBindings.label" :message="srSelectBindings.error" wrap-message>
-        <VtsSelect :id="srSelectBindings.id" accent="neutral">
-          <template #default="{ option }">
-            <VtsOption :option>
-              <span class="select-option">
-                <VtsIcon v-if="option.properties.icon" :name="option.properties.icon" size="medium" />
-                {{ option.properties.label }}
-              </span>
-            </VtsOption>
-          </template>
-        </VtsSelect>
-      </VtsInputWrapper>
+      <FormSelect v-bind="srSelectBindings">
+        <template #option="{ option }">
+          <VtsOption :option>
+            <span class="select-option">
+              <VtsIcon v-if="option.properties.icon" :name="option.properties.icon" size="medium" />
+              {{ option.properties.label }}
+            </span>
+          </VtsOption>
+        </template>
+      </FormSelect>
     </template>
 
     <template #buttons>
@@ -32,12 +30,11 @@
 <script lang="ts" setup>
 import { useBackupArchiveHealthCheckForm } from '@/modules/backup-archive/form/health-check/use-backup-archive-health-check-form.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
-import VtsInputWrapper from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
 import VtsOption from '@core/components/select/VtsOption.vue'
-import VtsSelect from '@core/components/select/VtsSelect.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
 import { useI18n } from 'vue-i18n'
 

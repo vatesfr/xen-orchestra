@@ -11,6 +11,8 @@ import { createVm } from '@/test/create-vm.ts'
 import { findTableColumnCells } from '@/test/find-table-cells.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
 import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
 import VtsTag from '@core/components/tag/VtsTag.vue'
@@ -22,6 +24,10 @@ const brsById = new Map<string, FrontXoBackupRepository>()
 
 mockXoVmCollection()
 
+mockXoCollections('pool')
+
+mockXoTaskUtils()
+
 mockModule(import('@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'), () => ({
   useXoBackupRepositoryCollection: (() => ({
     getBackupRepositoryById: (id: string) => brsById.get(id),
@@ -30,6 +36,7 @@ mockModule(import('@/modules/backup-repository/remote-resources/use-xo-backup-re
 
 beforeEach(() => {
   vmCollectionMock.reset()
+  xoCollectionsMock.reset()
   brsById.clear()
 })
 

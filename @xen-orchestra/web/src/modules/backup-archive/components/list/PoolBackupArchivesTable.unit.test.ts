@@ -12,13 +12,19 @@ import { findTableColumnCells } from '@/test/find-table-cells.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
+import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import { mount } from '@vue/test-utils'
 
 const brsById = new Map<string, FrontXoBackupRepository>()
 
+mockXoVmCollection()
+
 mockXoCollections('pool')
+
+mockXoTaskUtils()
 
 mockModule(import('@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'), () => ({
   useXoBackupRepositoryCollection: (() => ({
@@ -27,6 +33,7 @@ mockModule(import('@/modules/backup-repository/remote-resources/use-xo-backup-re
 }))
 
 beforeEach(() => {
+  vmCollectionMock.reset()
   xoCollectionsMock.reset()
   brsById.clear()
 })
