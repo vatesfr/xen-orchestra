@@ -21,6 +21,7 @@
 - [SR] Create or import a VDI from the VDIs tab of a storage repository (PR [#11052](https://github.com/vatesfr/xen-orchestra/pull/11052))
 - [i18n] Update Czech, Dutch and Swedish translations (PR [#10994](https://github.com/vatesfr/xen-orchestra/pull/10994))
 - [XO6/Host/VM/Pool] Add a Stats tab showing the CPU, RAM, network and load (or disk for VMs) charts over the last 10 minutes, 2 hours, week or year, averaged or summed by default or with one line per CPU, interface, disk or host (PR [#10956](https://github.com/vatesfr/xen-orchestra/pull/10956))
+- [Netbox] An IP address reported by a VM and its halted replica is assigned to the running one (PR [#11070](https://github.com/vatesfr/xen-orchestra/pull/11070))
 
 ### Bug fixes
 
@@ -67,6 +68,7 @@
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi minor
 - xo-server minor
+- xo-server-netbox minor
 - xo-web patch
 
 <!--packages-end-->
