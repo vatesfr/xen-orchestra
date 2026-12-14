@@ -132,8 +132,11 @@ describe('source', () => {
     expect(findInfoTexts(wrapper)).toContain(t('import-already-in-progress'))
   })
 
-  it('shows the allocated space and the options of an empty VDI by default', async () => {
-    const wrapper = await mountDrawer()
+  it.each([
+    ['a VM', { vm: VDI_FORM_VM }],
+    ['no VM', VDI_FORM_SR_TARGET],
+  ])('shows the allocated space and the options of an empty VDI by default, for %s', async (_, target) => {
+    const wrapper = await mountDrawer({ target })
 
     expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([NewVdiAllocatedSpaceInput, NewVdiOptions])
     expect(findTitles(wrapper)).toContain(t('options'))
@@ -146,13 +149,6 @@ describe('source', () => {
 
     expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([VtsFileInput])
     expect(findTitles(wrapper)).not.toContain(t('options'))
-  })
-
-  it('shows the allocated space and the options of an empty VDI attached to no VM', async () => {
-    const wrapper = await mountDrawer({ target: VDI_FORM_SR_TARGET })
-
-    expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([NewVdiAllocatedSpaceInput, NewVdiOptions])
-    expect(findTitles(wrapper)).toContain(t('options'))
   })
 })
 
