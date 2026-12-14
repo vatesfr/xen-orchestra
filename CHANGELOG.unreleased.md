@@ -32,7 +32,10 @@
 
 <!--packages-start-->
 
-- @xen-orchestra/vmware-explorer patch
+- @vates/types minor
+- @xen-orchestra/rest-api minor
+- @xen-orchestra/vmware-explorer minor
+- @xen-orchestra/web patch
 - xo-server patch
 
 <!--packages-end-->
