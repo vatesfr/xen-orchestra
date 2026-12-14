@@ -5,17 +5,8 @@
   <div v-else class="scroll-container">
     <div class="vm-dashboard-view" :class="{ mobile: uiStore.isSmall }">
       <VmDashboardQuickInfo class="quick-info" :vm />
-      <div v-if="data.stats === undefined" class="offline-hero-container">
-        <VtsStateHero format="page" type="offline" size="large" horizontal>
-          <span>
-            {{ t('all-quiet-launchpad') }}
-          </span>
-          <span class="title typo-h1">{{ t('vm-shutdown') }}</span>
-          <div class="description typo-body-bold">
-            <span>{{ t('vm-off') }}</span>
-            <span>{{ t('start-vm') }}</span>
-          </div>
-        </VtsStateHero>
+      <div v-if="!isVmRunning" class="offline-hero-container">
+        <VtsObjectOffHero :type="offHeroType" />
       </div>
       <template v-else>
         <VmDashboardCpuUsageChart class="cpu-usage-chart" :data :error="!!lastError" :loading="isFetching" />
@@ -33,14 +24,16 @@ import VmDashboardNetworkUsageChart from '@/components/vm/dashboard/VmDashboardN
 import VmDashboardQuickInfo from '@/components/vm/dashboard/VmDashboardQuickInfo.vue'
 import VmDashboardRamUsageChart from '@/components/vm/dashboard/VmDashboardRamUsageChart.vue'
 import VmDashboardVdiUsageChart from '@/components/vm/dashboard/VmDashboardVdiUsageChart.vue'
-import useFetchStats from '@/composables/fetch-stats.composable.ts'
+import { useObjectStats } from '@/composables/object-stats.composable.ts'
 import { GRANULARITY } from '@/libs/xapi-stats.ts'
+import { VM_POWER_STATE } from '@/libs/xen-api/xen-api.enums.ts'
 import type { XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
 import { usePageTitleStore } from '@/stores/page-title.store.ts'
 import { useVmStore } from '@/stores/xen-api/vm.store.ts'
+import VtsObjectOffHero from '@core/components/object-off-hero/VtsObjectOffHero.vue'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import { useUiStore } from '@core/stores/ui.store.ts'
-import { computed, onUnmounted, watchEffect } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
@@ -56,29 +49,19 @@ const { getByUuid, getStats: getVmStats, isFetching, lastError } = useVmStore().
 
 const vm = computed(() => getByUuid(id.value))
 
+const isVmRunning = computed(() => vm.value?.power_state === VM_POWER_STATE.RUNNING)
+
+const offHeroType = computed(() => (vm.value?.power_state === VM_POWER_STATE.PAUSED ? 'paused-vm' : 'vm'))
+
 const uiStore = useUiStore()
 
-const { stats, register, unregister, timestampStart } = useFetchStats(getVmStats, GRANULARITY.Hours)
+const { response, timestampStart } = useObjectStats<XenApiVm>(
+  getVmStats,
+  () => (isVmRunning.value ? vm.value : undefined),
+  GRANULARITY.Hours
+)
 
-const data = computed(() => ({ stats: stats.value.map(stat => stat.stats)[0], timestampStart: timestampStart.value }))
-
-let registeredVm: XenApiVm | undefined
-
-function setRegisteredVm(vm: XenApiVm | undefined) {
-  if (registeredVm !== undefined) {
-    unregister(registeredVm)
-    registeredVm = undefined
-  }
-
-  if (vm !== undefined) {
-    register(vm)
-    registeredVm = vm
-  }
-}
-
-watchEffect(() => setRegisteredVm(vm.value))
-
-onUnmounted(() => setRegisteredVm(undefined))
+const data = computed(() => ({ stats: response.value?.stats, timestampStart: timestampStart.value }))
 </script>
 
 <style lang="postcss" scoped>
@@ -120,17 +103,6 @@ onUnmounted(() => setRegisteredVm(undefined))
 
   .vdi-usage-chart {
     grid-area: vdi-usage-chart;
-  }
-
-  .title {
-    color: var(--color-neutral-txt-primary);
-  }
-
-  .description {
-    display: flex;
-    flex-direction: column;
-    gap: 1.4rem;
-    color: var(--color-neutral-txt-secondary);
   }
 
   &.mobile {

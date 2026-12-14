@@ -1,4 +1,4 @@
-import { keepIfEqual } from '@/shared/utils/keep-if-equal.util.ts'
+import { keepIfEqual } from '@core/utils/keep-if-equal.util.ts'
 
 it('returns the next value when there is no previous one', () => {
   const next = ['a']

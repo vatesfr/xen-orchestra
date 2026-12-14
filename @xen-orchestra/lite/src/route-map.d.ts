@@ -52,6 +52,7 @@ declare module 'vue-router/auto-routes' {
       | '/host/[uuid]/console'
       | '/host/[uuid]/dashboard'
       | '/host/[uuid]/network'
+      | '/host/[uuid]/stats'
       | '/host/[uuid]/storage'
       | '/host/[uuid]/system'
       | '/host/[uuid]/tasks'
@@ -74,6 +75,13 @@ declare module 'vue-router/auto-routes' {
     '/host/[uuid]/network': RouteRecordInfo<
       '/host/[uuid]/network',
       '/host/:uuid/network',
+      { uuid: ParamValue<true> },
+      { uuid: ParamValue<false> },
+      | never
+    >,
+    '/host/[uuid]/stats': RouteRecordInfo<
+      '/host/[uuid]/stats',
+      '/host/:uuid/stats',
       { uuid: ParamValue<true> },
       { uuid: ParamValue<false> },
       | never
@@ -527,6 +535,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/object-off-hero/vts-object-off-hero': RouteRecordInfo<
+      '/story/web-core/object-off-hero/vts-object-off-hero',
+      '/story/web-core/object-off-hero/vts-object-off-hero',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/overlay/vts-overlay-button': RouteRecordInfo<
       '/story/web-core/overlay/vts-overlay-button',
       '/story/web-core/overlay/vts-overlay-button',
@@ -583,6 +598,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/select/vts-dropdown-select': RouteRecordInfo<
+      '/story/web-core/select/vts-dropdown-select',
+      '/story/web-core/select/vts-dropdown-select',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/select/vts-select': RouteRecordInfo<
       '/story/web-core/select/vts-select',
       '/story/web-core/select/vts-select',
@@ -600,6 +622,20 @@ declare module 'vue-router/auto-routes' {
     '/story/web-core/state-hero/vts-state-hero': RouteRecordInfo<
       '/story/web-core/state-hero/vts-state-hero',
       '/story/web-core/state-hero/vts-state-hero',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/stats-charts/vts-stats-charts': RouteRecordInfo<
+      '/story/web-core/stats-charts/vts-stats-charts',
+      '/story/web-core/stats-charts/vts-stats-charts',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/stats-layout/vts-stats-layout': RouteRecordInfo<
+      '/story/web-core/stats-layout/vts-stats-layout',
+      '/story/web-core/stats-layout/vts-stats-layout',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -1391,6 +1427,7 @@ declare module 'vue-router/auto-routes' {
         | '/host/[uuid]/console'
         | '/host/[uuid]/dashboard'
         | '/host/[uuid]/network'
+        | '/host/[uuid]/stats'
         | '/host/[uuid]/storage'
         | '/host/[uuid]/system'
         | '/host/[uuid]/tasks'
@@ -1413,6 +1450,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/host/[uuid]/network.vue': {
       routes:
         | '/host/[uuid]/network'
+      views:
+        | never
+    }
+    'src/pages/host/[uuid]/stats.vue': {
+      routes:
+        | '/host/[uuid]/stats'
       views:
         | never
     }
@@ -1803,6 +1846,12 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/stories/web-core/object-off-hero/vts-object-off-hero.story.vue': {
+      routes:
+        | '/story/web-core/object-off-hero/vts-object-off-hero'
+      views:
+        | never
+    }
     'src/stories/web-core/overlay/vts-overlay-button.story.vue': {
       routes:
         | '/story/web-core/overlay/vts-overlay-button'
@@ -1851,6 +1900,12 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/stories/web-core/select/vts-dropdown-select.story.vue': {
+      routes:
+        | '/story/web-core/select/vts-dropdown-select'
+      views:
+        | never
+    }
     'src/stories/web-core/select/vts-select.story.vue': {
       routes:
         | '/story/web-core/select/vts-select'
@@ -1866,6 +1921,18 @@ declare module 'vue-router/auto-routes' {
     'src/stories/web-core/state-hero/vts-state-hero.story.vue': {
       routes:
         | '/story/web-core/state-hero/vts-state-hero'
+      views:
+        | never
+    }
+    'src/stories/web-core/stats-charts/vts-stats-charts.story.vue': {
+      routes:
+        | '/story/web-core/stats-charts/vts-stats-charts'
+      views:
+        | never
+    }
+    'src/stories/web-core/stats-layout/vts-stats-layout.story.vue': {
+      routes:
+        | '/story/web-core/stats-layout/vts-stats-layout'
       views:
         | never
     }
