@@ -46,12 +46,26 @@ describe('validateAndBuildPayload', () => {
     expect(await result.validateAndBuildPayload()).toEqual({ name: 'proxy-site-c', address: '10.0.3.20:443' })
   })
 
-  it('removes the address and the VM with null when their fields are emptied', async () => {
+  it('removes the address with null when its field is emptied and a VM is selected', async () => {
+    const result = mountEditForm()
+    result.formData.address = ''
+
+    expect(await result.validateAndBuildPayload()).toEqual({ address: null })
+  })
+
+  it('removes the VM with null when no VM is selected and an address is set', async () => {
+    const result = mountEditForm()
+    result.formData.vmUuid = ''
+
+    expect(await result.validateAndBuildPayload()).toEqual({ vmUuid: null })
+  })
+
+  it('gives no payload when both the address and the VM are emptied', async () => {
     const result = mountEditForm()
     result.formData.address = ''
     result.formData.vmUuid = ''
 
-    expect(await result.validateAndBuildPayload()).toEqual({ address: null, vmUuid: null })
+    expect(await result.validateAndBuildPayload()).toBeUndefined()
   })
 
   it('sets a VM on a proxy which had none', async () => {

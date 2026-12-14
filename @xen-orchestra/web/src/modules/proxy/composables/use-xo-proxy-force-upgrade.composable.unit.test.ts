@@ -48,7 +48,7 @@ it.each([
       accent: 'warning',
       icon: 'status:warning-picto',
       title: t('modal:proxy-force-upgrade-title', titleArgs),
-      message: t('modal:proxy-force-upgrade-message', { n: proxies.length }),
+      description: t('modal:proxy-force-upgrade-message', { n: proxies.length }),
       confirmLabel: t('action:force-upgrade'),
     },
   })

@@ -73,7 +73,7 @@ describe('deleteAction', () => {
       accent: 'danger',
       subject: firstProxy.name,
       description: t('modal:proxy-delete-message'),
-      confirmLabel: t('action:delete'),
+      confirmLabel: t('action:delete-n-proxies', { n: 1 }),
     }),
   ])
 
@@ -82,7 +82,7 @@ describe('deleteAction', () => {
       accent: 'danger',
       subject: proxyWithoutVm.name,
       description: t('modal:proxy-delete-message-no-vm'),
-      confirmLabel: t('action:delete'),
+      confirmLabel: t('action:delete-n-proxies', { n: 1 }),
     }),
   ])
 

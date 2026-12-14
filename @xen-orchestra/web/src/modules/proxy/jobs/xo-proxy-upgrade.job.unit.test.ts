@@ -42,11 +42,23 @@ describe('run', () => {
     ])
   })
 
-  it('reports running backup jobs on the proxies whose upgrade the API refuses with a conflict', async () => {
-    post.mockRejectedValueOnce(createApiError(HttpCodes.Conflict))
+  it('reports running backup jobs on the proxies whose upgrade the API refuses because of running jobs', async () => {
+    post.mockRejectedValueOnce(createApiError(HttpCodes.Conflict, { data: { object: 'runningJobs' } }))
 
     await expect(mountUpgradeJob([proxyWithVm, proxyWithoutVm]).run()).resolves.toEqual([
       { status: 'fulfilled', value: { hasRunningBackupJobs: true } },
+      { status: 'fulfilled', value: { hasRunningBackupJobs: false } },
+    ])
+  })
+
+  it('returns another conflict, such as an unknown proxy VM, as a failure of its proxy', async () => {
+    silenceConsoleError()
+
+    const error = createApiError(HttpCodes.Conflict, { data: { object: proxyWithVm.id, property: 'vmUuid' } })
+    post.mockRejectedValueOnce(error)
+
+    await expect(mountUpgradeJob([proxyWithVm, proxyWithoutVm]).run()).resolves.toEqual([
+      { status: 'rejected', reason: error },
       { status: 'fulfilled', value: { hasRunningBackupJobs: false } },
     ])
   })

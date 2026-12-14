@@ -5,7 +5,7 @@
     </template>
 
     <template #content>
-      {{ message }}
+      {{ description }}
     </template>
 
     <template #buttons>
@@ -24,12 +24,11 @@ import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmB
 import UiModal, { type ModalAccent } from '@core/components/ui/modal/UiModal.vue'
 import { useI18n } from 'vue-i18n'
 
-// one modal for the confirmations of the proxy actions: only the texts and the accent change
 const { accent, icon } = defineProps<{
   accent: ModalAccent
   icon: IconName
   title: string
-  message: string
+  description: string
   confirmLabel: string
 }>()
 

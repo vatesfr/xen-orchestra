@@ -1,6 +1,6 @@
 <template>
   <UiDrawer @confirm="handleConfirm()" @dismiss="emit('cancel')">
-    <template #title>{{ t('edit-proxy') }}</template>
+    <template #title>{{ t('action:edit-proxy') }}</template>
 
     <template #content>
       <ProxyEditForm ref="form" :proxy />

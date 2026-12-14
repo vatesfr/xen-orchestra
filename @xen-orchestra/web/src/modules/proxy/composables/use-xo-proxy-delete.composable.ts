@@ -47,7 +47,7 @@ export function useXoProxyDelete(rawProxies: MaybeRefOrGetter<FrontXoProxy[]>) {
           subject: proxy.name,
           description:
             proxy.vmUuid === undefined ? t('modal:proxy-delete-message-no-vm') : t('modal:proxy-delete-message'),
-          confirmLabel: t('action:delete'),
+          confirmLabel: t('action:delete-n-proxies', { n: 1 }),
         },
         events: {
           onConfirm: deleteProxies,

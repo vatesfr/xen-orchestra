@@ -1,7 +1,7 @@
 import type { XoProxyEditPayload } from '@/modules/proxy/jobs/xo-proxy-args.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { required, withMessage } from '@core/packages/form-validation'
+import { required, requiredIf, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
 import { computed, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -27,6 +27,12 @@ export function useXoProxyEditForm(proxy: FrontXoProxy) {
     errors: {
       onSubmit: () => ({
         name: { required: withMessage(required, () => t('name-required')) },
+        address: {
+          requiredIf: withMessage(
+            requiredIf(() => formData.vmUuid === ''),
+            () => t('proxy-address-or-vm-required')
+          ),
+        },
       }),
     },
   })
