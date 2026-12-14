@@ -1,6 +1,6 @@
 <template>
   <div class="privilege-scope-objects-table">
-    <VtsQueryBuilder v-bind="searchBindings" :schema />
+    <VtsQueryBuilder v-if="objects.length > 0" v-bind="searchBindings" :schema />
     <VtsTable :state :pagination-bindings :selection-bindings="readonly ? undefined : selectionBindings">
       <thead>
         <tr>
