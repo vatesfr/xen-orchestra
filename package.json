@@ -53,9 +53,9 @@
   "lint-staged": {
     "*": [
       "scripts/run-changed-pkgs.js test",
+      "scripts/run-colocated-unit-tests.js",
       "prettier --ignore-unknown --write"
     ],
-    "@xen-orchestra/{web,web-core}/**/*.{ts,vue}": "scripts/run-colocated-unit-tests.js",
     "*.{{{,c,m}j,t}s{,x},vue}": [
       "eslint"
     ],
