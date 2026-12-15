@@ -1462,6 +1462,7 @@
   "only-n-of-total-vms-will-be-resumed": "Navázáno v chodu bude pouze 1 z {total} označených virt. strojů. | Navázáno v chodu bude pouze {n} z {total} označených virt. strojů. | Navázáno v chodu bude pouze {n} z {total} označených virt. strojů.",
   "only-n-of-total-vms-will-be-shut-down": "Pouze 1 z {total} označených virt. strojů bude vypnut. | Pouze {n} z {total} označených virt. strojů budou vypnuty. | Pouze {n} z {total} označených virt. strojů bude vypnuto.",
   "only-n-of-total-vms-will-be-started": "Pouze 1 z {total} označených virt. strojů bude spuštěn. | Pouze {n} z {total} označených virt. strojů budou spuštěny. | Pouze {n} z {total} označených virt. strojů bude spuštěno.",
+  "only-n-of-total-vms-will-be-suspended": "Pouze 1 z {total} označených virt. strojů bude uspán. | Pouze {n} z {total} označených virt. strojů budou uspány. | Pouze {n} z {total} označených virt. strojů bude uspáno.",
   "operation-in-progress": "{operation}…",
   "operation:clean-reboot": "Restartování",
   "operation:clean-shutdown": "Vypínání",
