@@ -19,13 +19,13 @@ import type { RestApi } from '../rest-api/rest-api.mjs'
 export const BACKUP_ARCHIVE_TYPES = ['xo-vm-backup', 'xo-config-backup', 'xo-pool-metadata-backup'] as const
 export type BackupArchiveType = AnyXoBackupArchive['type']
 
-// BR uuid/xo-vm-backups/VM uuid/(ISO 8601 compact).json
-const BACKUP_ARCHIVE_ID_REGEX = /^([0-9a-fA-F-]{36})\/+xo-vm-backups\/+([0-9a-fA-F-]{36})\/+(\d{8}T\d{6}Z)\.json$/
+// BR uuid//xo-vm-backups/VM uuid/(ISO 8601 compact).json
+const BACKUP_ARCHIVE_ID_REGEX = /^([0-9a-fA-F-]{36})\/{2}xo-vm-backups\/([0-9a-fA-F-]{36})\/(\d{8}T\d{6}Z)\.json$/
 // BR uuid/xo-config-backups/schedule uuid/(ISO 8601 compact)
-const CONFIG_BACKUP_ARCHIVE_ID_REGEX = /^([0-9a-fA-F-]{36})\/+xo-config-backups\/+([0-9a-fA-F-]{36})\/+(\d{8}T\d{6}Z)$/
+const CONFIG_BACKUP_ARCHIVE_ID_REGEX = /^([0-9a-fA-F-]{36})\/xo-config-backups\/([0-9a-fA-F-]{36})\/(\d{8}T\d{6}Z)$/
 // BR uuid/xo-pool-metadata-backups/schedule uuid/pool uuid/(ISO 8601 compact)
 const POOL_BACKUP_ARCHIVE_ID_REGEX =
-  /^([0-9a-fA-F-]{36})\/+xo-pool-metadata-backups\/+([0-9a-fA-F-]{36})\/+([0-9a-fA-F-]{36})\/+(\d{8}T\d{6}Z)$/
+  /^([0-9a-fA-F-]{36})\/xo-pool-metadata-backups\/([0-9a-fA-F-]{36})\/([0-9a-fA-F-]{36})\/(\d{8}T\d{6}Z)$/
 
 // Fold a free-form label (VM/disk/partition name) into a portion safe for both a filesystem
 // name and an HTTP Content-Disposition header: diacritics are stripped to ASCII and every

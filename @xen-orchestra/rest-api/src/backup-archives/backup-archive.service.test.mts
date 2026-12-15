@@ -13,11 +13,11 @@ const scheduleId = '8db1c2da-2635-436f-8f78-62079fea3aa6'
 const poolUuid = 'b7569d99-30f8-178a-7d94-801de3e29b5b'
 const vmUuid = '6ef7c09e-677b-1e6f-0546-7ab30413c61c'
 
-const vmArchiveId = `${backupRepositoryId}/xo-vm-backups/${vmUuid}/20250801T080832Z.json` as AnyXoBackupArchive['id']
+const vmArchiveId = `${backupRepositoryId}//xo-vm-backups/${vmUuid}/20250801T080832Z.json` as AnyXoBackupArchive['id']
 const otherVmArchiveId =
-  `${backupRepositoryId}/xo-vm-backups/${vmUuid}/20250802T080832Z.json` as AnyXoBackupArchive['id']
+  `${backupRepositoryId}//xo-vm-backups/${vmUuid}/20250802T080832Z.json` as AnyXoBackupArchive['id']
 const otherBrVmArchiveId =
-  `${otherBackupRepositoryId}/xo-vm-backups/${vmUuid}/20250801T080832Z.json` as AnyXoBackupArchive['id']
+  `${otherBackupRepositoryId}//xo-vm-backups/${vmUuid}/20250801T080832Z.json` as AnyXoBackupArchive['id']
 const configArchiveId =
   `${backupRepositoryId}/xo-config-backups/${scheduleId}/20250801T080832Z` as AnyXoBackupArchive['id']
 const poolArchiveId =
@@ -95,6 +95,18 @@ describe('BackupArchiveService', () => {
       )
       assert.deepEqual(calls, [])
     })
+
+    for (const archiveId of [configArchiveId, poolArchiveId]) {
+      it(`rejects a doubled slash in ${archiveId.split('/')[1]} ids before deleting anything`, async () => {
+        const { calls, service } = createService()
+
+        await assert.rejects(
+          service.deleteBackupArchives([archiveId.replace('/', '//') as AnyXoBackupArchive['id']]),
+          (error: unknown) => noSuchObject.is(error, { type: 'backup-archive' })
+        )
+        assert.deepEqual(calls, [])
+      })
+    }
 
     it('attempts every deletion when one fails, then throws its error', async () => {
       const { calls, service } = createService({ failingIds: [configArchiveId] })
