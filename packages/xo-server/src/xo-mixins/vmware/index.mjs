@@ -13,7 +13,7 @@ import { importDisksFromDatastore, importStream } from './importDisksfromDatasto
 import { buildDiskChainByNode } from './buildChainByNode.mjs'
 import { getCoresPerSocket } from './_cpuTopology.mjs'
 import { assertKnownDevices, resolveDestinations } from './_deviceMapping.mjs'
-import { findUnresumableDisks } from './_diskIdentity.mjs'
+import { findUnresumableDisks, VDI_DISK_PATH_KEY } from './_diskIdentity.mjs'
 import { getSourceId } from './_sourceId.mjs'
 import { findDockingIso, dockImportedVm } from './_docking.mjs'
 import { FIRST_BOOT_LEFT_TO_XO, isFirstBootLeftToXo } from './_dockingInputs.mjs'
@@ -192,8 +192,21 @@ export default class MigrateVm {
     return vm
   }
 
-  // a VM resumed from a previous import whose disks were moved to another SR: the migration drops
-  // the marks of the VDIs, the user has to detach or delete them, or put the marks back
+  /**
+   * Refuses to resume a previous import when a disk cannot be: its position is held by a VDI the
+   * first pass of this run would not resume from, so its `VBD_create` would fail once the other
+   * disks have started transferring. Two causes, told apart by the mark of the VDI:
+   *  - no mark: a VDI XO did not import, e.g. one moved to another SR, which drops its marks. An
+   *    unmarked VDI cannot be told from a half-imported one, the user detaches or deletes it
+   *  - a mark this pass does not import: the active disk, left by a delta pass that did not
+   *    complete without the VM being reverted (e.g. xo-server stopped). The source may have run
+   *    since: the mark is stale, the user reverts the VM to the snapshot of the partial import
+   *
+   * @param {{ $xapi: any, uuid: string, VBDs: string[], $getDisks: () => Promise<string[]> }} vm the XAPI VM resumed from
+   * @param {Record<string, ReadonlyArray<{ diskPath: string, uid: string }>>} chainsByNodes what the first pass imports, by node
+   * @param {string} vmId the source VM
+   * @throws {Error & { code: 'UNRESUMABLE_DISKS' }}
+   */
   async #assertDisksCanBeResumed(vm, chainsByNodes, vmId) {
     const xapi = vm.$xapi
     const [vbds, vdis] = await Promise.all([
@@ -206,13 +219,21 @@ export default class MigrateVm {
     }
     const disks = unresumable.map(({ node, userdevice, vdiRef }) => {
       const vdi = vdis.find(vdi => vdi.$ref === vdiRef)
-      return { node, userdevice, vdiUuid: vdi?.uuid }
+      return { node, userdevice, vdiUuid: vdi?.uuid, importedDiskPath: vdi?.other_config?.[VDI_DISK_PATH_KEY] }
     })
-    const details = disks.map(({ node, userdevice, vdiUuid }) => `${node} (position ${userdevice}, VDI ${vdiUuid})`)
+    const describe = ({ node, userdevice, vdiUuid }) => `${node} (position ${userdevice}, VDI ${vdiUuid})`
+    const unmarked = disks.filter(({ importedDiskPath }) => importedDiskPath === undefined)
+    const staleMarked = disks.filter(({ importedDiskPath }) => importedDiskPath !== undefined)
+    let message = `the previous import of VM ${vm.uuid} cannot be resumed.`
+    if (unmarked.length !== 0) {
+      message += ` The position of these disks is held by a VDI XO did not import, e.g. one moved to another SR, which drops its import marks: ${unmarked.map(describe).join(', ')}. Detach or delete these VDIs from the VM to import the disks in full.`
+    }
+    if (staleMarked.length !== 0) {
+      message += ` These disks were imported past what this run reads first, by a delta import that did not complete: ${staleMarked.map(describe).join(', ')}. Revert the VM to its latest "after partial import from V2V" snapshot.`
+    }
+    message += ' Then run the import again'
     /** @type {Error & { code?: string }} */
-    const error = new Error(
-      `the previous import of VM ${vm.uuid} cannot be resumed, the position of these disks is held by a VDI XO did not import, e.g. one moved to another SR: ${details.join(', ')}. Detach or delete these VDIs from the VM to import the disks in full, or put back their esxi_diskPath mark, then run the import again`
-    )
+    const error = new Error(message)
     error.code = 'UNRESUMABLE_DISKS'
     Object.assign(error, { vmId, vmUuid: vm.uuid, disks })
     throw error
@@ -229,10 +250,6 @@ export default class MigrateVm {
     const chainsByNodes = await Task.run({ properties: { name: 'build disks and snapshots chains' } }, async () => {
       return buildDiskChainByNode(disks, snapshots)
     })
-    // before anything is transferred or the source VM is stopped: the disks transfer in parallel,
-    // one failing on its VBD would interrupt the delta of the others, which is then lost
-    await this.#assertDisksCanBeResumed(vm, chainsByNodes, vmId)
-
     const coldChainsByNodes = {}
     const runningChainByNodes = {}
     Object.entries(chainsByNodes).forEach(([key, chain]) => {
@@ -243,6 +260,17 @@ export default class MigrateVm {
       }
       coldChainsByNodes[key] = chainCopy
     })
+    // before anything is transferred or the source VM is stopped: the disks transfer in parallel,
+    // one failing on its VBD would interrupt the delta of the others, which is then lost.
+    // Checked against what creates the VBDs: the cold chain of the first pass, or the whole chain
+    // where the cold one is empty, the second pass then imports that disk in full
+    const chainsToCheck = Object.fromEntries(
+      Object.entries(chainsByNodes).map(([node, chain]) => {
+        const coldChain = coldChainsByNodes[node]
+        return [node, coldChain.length === 0 ? chain : coldChain]
+      })
+    )
+    await this.#assertDisksCanBeResumed(vm, chainsToCheck, vmId)
     // ensure the vmware session stays alive
     const interval = setInterval(
       () => {

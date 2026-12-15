@@ -239,4 +239,17 @@ describe('findUnresumableDisks', function () {
       { node: 'scsi0:1', userdevice: '1', vdiRef: 'OpaqueRef:b' },
     ])
   })
+  it('reports a VDI marked with a disk the pass does not import', function () {
+    // a delta pass completed this disk, then the VM was not reverted: the first pass of the next
+    // run only imports the cold chain, which this VDI is not resumed from
+    const vdis = [vdi(importedVdi(DELTA_DISK).other_config, 'OpaqueRef:a')]
+    const vbds = [vbd('0', 'OpaqueRef:a'), CD_DRIVE]
+    const coldChains = { 'scsi0:0': [BASE_DISK] }
+
+    assert.deepEqual(findUnresumableDisks(vbds, vdis, coldChains), [
+      { node: 'scsi0:0', userdevice: '0', vdiRef: 'OpaqueRef:a' },
+    ])
+    // the same VDI resumes the pass that imports the whole chain
+    assert.deepEqual(findUnresumableDisks(vbds, vdis, { 'scsi0:0': CHAIN }), [])
+  })
 })

@@ -105,7 +105,7 @@ export function toUserdevice(position) {
  *
  * @param {ReadonlyArray<{ type: string, userdevice: string, VDI: string }>} vbds VBDs of the VM
  * @param {ReadonlyArray<{ $ref: string, other_config: Record<string, string> }>} vdis VDIs attached to the VM
- * @param {Record<string, ReadonlyArray<{ diskPath: string, uid: string }>>} chainsByNodes
+ * @param {Record<string, ReadonlyArray<{ diskPath: string, uid: string }>>} chainsByNodes what the pass imports, by node: a VDI marked with a disk outside of it is not resumed from, e.g. the active disk when the pass imports the cold chain
  * @returns {Array<{ node: string, userdevice: string, vdiRef: string }>}
  */
 export function findUnresumableDisks(vbds, vdis, chainsByNodes) {
