@@ -30,7 +30,9 @@ const {
 
 const { deleteVms, canDeleteVms, isDeletingVms, deleteVmsErrorMessage, isDeleteVmsRestricted } = useVmDelete(() => vms)
 
-const { editVm, canEditVm, isEditingVm, editVmErrorMessage } = useVmEdit(() => (vms.length === 1 ? vms[0] : undefined))
+const { editVm, canEditVm, isEditingVm, editVmErrorMessage, isEditVmRestricted } = useVmEdit(() =>
+  vms.length === 1 ? vms[0] : undefined
+)
 
 const isSelectionEmpty = computed(() => vms.length === 0)
 
@@ -52,6 +54,7 @@ const bulkActions = computed<TableBulkAction[]>(() => [
     icon: 'action:edit',
     onClick: () => editVm(),
     disabled: !canEditVm.value,
+    restricted: isEditVmRestricted.value,
     busy: isEditingVm.value,
     hint: getEditHint(),
   },

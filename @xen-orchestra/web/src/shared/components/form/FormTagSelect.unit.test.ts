@@ -8,7 +8,8 @@ import { collapseOnOverflowMock, mockCollapseOnOverflow } from '@/test/mock-coll
 import VtsTagSelect, { type TagSelectChanges } from '@core/components/tag-select/VtsTagSelect.vue'
 import UiInputTag from '@core/components/ui/input-tag/UiInputTag.vue'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
-import { findInfoLabels } from '@core-test/find-accented-labels.ts'
+import { findAccentedInfos, findInfoLabels } from '@core-test/find-accented-labels.ts'
+import { readForwardedFlag } from '@core-test/read-forwarded-flag.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
 mockCollapseOnOverflow()
@@ -46,6 +47,16 @@ it('shows both its information and its error', () => {
   const wrapper = mountTagSelect({ info: 'Shared with the backups', error: toDangerMessage('Tags are required.') })
 
   expect(findInfoLabels(wrapper).sort()).toEqual(['Shared with the backups', 'Tags are required.'])
+})
+
+it('forwards restricted to the tag select when asked to', () => {
+  expect(readForwardedFlag(mountTagSelect, VtsTagSelect, 'restricted')).toEqual([true, false])
+})
+
+it('shows the reason it is disabled for as a locked message', () => {
+  const wrapper = mountTagSelect({ restricted: true, disabledReason: 'Permission required' })
+
+  expect(findAccentedInfos(wrapper)).toEqual([{ label: 'Permission required', accent: 'locked' }])
 })
 
 it('lists its tags in alphabetical order in the field that opens the tag select', () => {
