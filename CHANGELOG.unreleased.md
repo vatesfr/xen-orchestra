@@ -9,7 +9,7 @@
 
 > Users must be able to say: "Nice enhancement, I'm eager to test it"
 
-- [SR] Import an ISO from a URL into an ISO storage repository, from its VDIs tab
+- [SR] Import an ISO from a URL into an ISO storage repository, from its VDIs tab (PR [#11081](https://github.com/vatesfr/xen-orchestra/pull/11081))
 
 ### Bug fixes
 
