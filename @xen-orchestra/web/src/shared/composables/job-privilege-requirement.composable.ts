@@ -9,7 +9,7 @@ import { useI18n } from 'vue-i18n'
 export function useJobPrivilegeRequirement() {
   const { t } = useI18n()
 
-  const { maybeCan } = useCurrentUserPrivileges()
+  const { maybeCan, isAdmin } = useCurrentUserPrivileges()
 
   function requirePrivilege<TResource extends SupportedResource, TObject extends object>(
     request: Required<PrivilegeRequest<TResource, TObject>>
@@ -19,5 +19,11 @@ export function useJobPrivilegeRequirement() {
     }
   }
 
-  return { requirePrivilege }
+  function requireAdmin() {
+    if (!isAdmin.value) {
+      throw new JobRestrictedError(t('permission-required'))
+    }
+  }
+
+  return { requirePrivilege, requireAdmin }
 }
