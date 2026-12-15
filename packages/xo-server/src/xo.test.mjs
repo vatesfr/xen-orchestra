@@ -4,16 +4,17 @@ import { EventEmitter } from 'node:events'
 
 import Xo from './xo.mjs'
 
-const { describe, it } = test
+const { before, describe, it } = test
 
 // resolves with the arguments of the next `name` event of `emitter`
 const nextEvent = (emitter, name) => new Promise(resolve => emitter.once(name, (...args) => resolve(args)))
 
 describe('registerCollection', () => {
-  // the `backup-archive` SSE events are built from this wrapper: the collection emits arrays of items, the
-  // emitter returned by `getXoEventEmitterByType` emits one `(object, previous)` event per item
-  it('turns the array payloads of a collection into add, update and remove events', async () => {
-    const xo = new Xo({
+  // a single instance for all the tests: each instance opens the LevelDB of `datadir`, and the ones that do not
+  // get its lock retry forever to connect to the first one, which keeps the test process from exiting
+  let xo
+  before(() => {
+    xo = new Xo({
       config: {
         datadir: '/tmp/xo-test-datadir',
         resourceCacheDelay: '1s',
@@ -21,6 +22,11 @@ describe('registerCollection', () => {
       },
       appVersion: 'test',
     })
+  })
+
+  // the `backup-archive` SSE events are built from this wrapper: the collection emits arrays of items, the
+  // emitter returned by `getXoEventEmitterByType` emits one `(object, previous)` event per item
+  it('turns the array payloads of a collection into add, update and remove events', async () => {
     const collection = new EventEmitter()
     collection.get = async () => []
 
@@ -49,14 +55,6 @@ describe('registerCollection', () => {
     // if a caller mutates the object it passed to the collection, the mutation must not leak into the cache,
     // otherwise `previous` already contains the changes of the next `update`, which is then never sent
     const registerJobs = async () => {
-      const xo = new Xo({
-        config: {
-          datadir: '/tmp/xo-test-datadir',
-          resourceCacheDelay: '1s',
-          backups: { listingDebounce: '1m', journalRetention: '30 days' },
-        },
-        appVersion: 'test',
-      })
       const collection = new EventEmitter()
       collection.get = async () => []
 
