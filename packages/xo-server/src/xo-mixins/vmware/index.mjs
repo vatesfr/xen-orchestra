@@ -13,7 +13,7 @@ import { importDisksFromDatastore, importStream } from './importDisksfromDatasto
 import { buildDiskChainByNode } from './buildChainByNode.mjs'
 import { getCoresPerSocket } from './_cpuTopology.mjs'
 import { assertKnownDevices, resolveDestinations } from './_deviceMapping.mjs'
-import { findUnresumableDisks, VDI_DISK_PATH_KEY } from './_diskIdentity.mjs'
+import { findUnresumableDisks, importMarksOf, VDI_DISK_PATH_KEY } from './_diskIdentity.mjs'
 import { getSourceId } from './_sourceId.mjs'
 import { findDockingIso, dockImportedVm } from './_docking.mjs'
 import { FIRST_BOOT_LEFT_TO_XO, isFirstBootLeftToXo } from './_dockingInputs.mjs'
@@ -202,7 +202,7 @@ export default class MigrateVm {
    *    complete without the VM being reverted (e.g. xo-server stopped). The source may have run
    *    since: the mark is stale, the user reverts the VM to the snapshot of the partial import
    *
-   * @param {{ $xapi: any, uuid: string, VBDs: string[], $getDisks: () => Promise<string[]> }} vm the XAPI VM resumed from
+   * @param {{ $xapi: import('xen-api').Xapi, uuid: string, VBDs: string[], $getDisks: () => Promise<string[]> }} vm the XAPI VM resumed from
    * @param {Record<string, ReadonlyArray<{ diskPath: string, uid: string }>>} chainsByNodes what the first pass imports, by node
    * @param {string} vmId the source VM
    * @throws {Error & { code: 'UNRESUMABLE_DISKS' }}
@@ -213,7 +213,9 @@ export default class MigrateVm {
       xapi.getRecords('VBD', vm.VBDs),
       vm.$getDisks().then(vdiRefs => xapi.getRecords('VDI', vdiRefs)),
     ])
-    const unresumable = findUnresumableDisks(vbds, vdis, chainsByNodes)
+    // the same disks as the pass that creates the VBDs, to tell apart a path shared on two datastores
+    const vmDisks = Object.values(chainsByNodes).flat()
+    const unresumable = findUnresumableDisks(vbds, vdis, chainsByNodes, vmDisks)
     if (unresumable.length === 0) {
       return
     }
@@ -237,6 +239,33 @@ export default class MigrateVm {
     error.code = 'UNRESUMABLE_DISKS'
     Object.assign(error, { vmId, vmUuid: vm.uuid, disks })
     throw error
+  }
+
+  /**
+   * Puts the import marks of the snapshot's VDIs back on the VDIs of the VM, after a `VM.revert`.
+   *
+   * XAPI reverts a VDI in place when the SR implements `VDI.revert`: its record is kept, with the
+   * marks as the delta pass left them, i.e. the active disk for a disk whose delta completed. The
+   * next run would then skip that delta. Only the fallback, a clone of the snapshot's VDI, carries
+   * the snapshot's marks, where this is a no-op
+   *
+   * @param {import('xen-api').Xapi} xapi
+   * @param {string} snapshotRef the snapshot the VM was reverted to
+   * @param {string} vmRef
+   */
+  async #restoreImportMarks(xapi, snapshotRef, vmRef) {
+    const getDiskVbds = async ref =>
+      (await xapi.getRecords('VBD', await xapi.getField('VM', ref, 'VBDs'))).filter(vbd => vbd.type === 'Disk')
+    const [snapshotVbds, vmVbds] = await Promise.all([getDiskVbds(snapshotRef), getDiskVbds(vmRef)])
+    for (const snapshotVbd of snapshotVbds) {
+      // the revert gives the VM the VBDs of the snapshot: a position is on both, or on neither
+      const vmVbd = vmVbds.find(vbd => vbd.userdevice === snapshotVbd.userdevice)
+      if (vmVbd === undefined) {
+        continue
+      }
+      const snapshotVdi = await xapi.getRecord('VDI', snapshotVbd.VDI)
+      await xapi.setFieldEntries('VDI', vmVbd.VDI, 'other_config', importMarksOf(snapshotVdi))
+    }
   }
 
   async #importDisks($defer, { esxi, metadata, sourceId, sr, srsByNode, stopSource, vm, vmId }) {
@@ -329,7 +358,10 @@ export default class MigrateVm {
           // which covers what the source writes if it is started again before the next run
           await Task.run(
             { properties: { name: 'reverting the VM to the snapshot of the partial import' }, cleanup: true },
-            () => sr.$xapi.callAsync('VM.revert', importSnapshotRef)
+            async () => {
+              await sr.$xapi.callAsync('VM.revert', importSnapshotRef)
+              await this.#restoreImportMarks(sr.$xapi, importSnapshotRef, vm.$ref)
+            }
           ).catch(revertError => {
             warn('failed to revert the VM to the snapshot of the partial import', {
               error: revertError,
@@ -337,8 +369,11 @@ export default class MigrateVm {
               vmId,
               vmUuid: vm.uuid,
             })
+            // a revert done by hand can leave the marks as they are too (see #restoreImportMarks): the
+            // next run then refuses to resume as long as the source runs, but skips the delta of a disk
+            // marked with the active disk once the source is stopped
             Task.warning(
-              `the VM could not be reverted to its "after partial import from V2V" snapshot: ${revertError.message}. Revert it before running the import again`
+              `the VM could not be reverted to its "after partial import from V2V" snapshot, or its disks did not get the marks of that snapshot back: ${revertError.message}. Revert it, then check that the esxi_diskPath of each of its disks matches the one of the snapshot's disk at the same position, before running the import again`
             )
           })
           throw error

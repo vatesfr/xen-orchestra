@@ -5,6 +5,7 @@ import {
   diskIsAlreadyImported,
   findPreviouslyImportedIndex,
   findUnresumableDisks,
+  importMarksOf,
   toUserdevice,
   VDI_DATASTORE_KEY,
   VDI_DISK_PATH_KEY,
@@ -185,11 +186,12 @@ describe('toUserdevice', function () {
 describe('findUnresumableDisks', function () {
   const OTHER_BASE = { diskPath: 'Linux-AR/Linux-AR_1.vmdk', uid: '1a2b3c4d', parentId: 'ffffffff' }
   const CHAINS = { 'scsi0:0': CHAIN, 'scsi0:1': [OTHER_BASE] }
+  const VM_DISKS = Object.values(CHAINS).flat()
   const vbd = (userdevice, VDI, type = 'Disk') => ({ type, userdevice, VDI })
   const CD_DRIVE = vbd('3', 'OpaqueRef:NULL', 'CD')
 
   it('has nothing to report on a new VM', function () {
-    assert.deepEqual(findUnresumableDisks([CD_DRIVE], [], CHAINS), [])
+    assert.deepEqual(findUnresumableDisks([CD_DRIVE], [], CHAINS, VM_DISKS), [])
   })
 
   it('has nothing to report when every attached disk was imported by XO', function () {
@@ -199,7 +201,7 @@ describe('findUnresumableDisks', function () {
     ]
     const vbds = [vbd('0', 'OpaqueRef:a'), vbd('1', 'OpaqueRef:b'), CD_DRIVE]
 
-    assert.deepEqual(findUnresumableDisks(vbds, vdis, CHAINS), [])
+    assert.deepEqual(findUnresumableDisks(vbds, vdis, CHAINS, VM_DISKS), [])
   })
 
   it('reports a disk whose position is held by a VDI without import marks', function () {
@@ -207,7 +209,7 @@ describe('findUnresumableDisks', function () {
     const vdis = [vdi(importedVdi(BASE_DISK).other_config, 'OpaqueRef:a'), vdi({}, 'OpaqueRef:b')]
     const vbds = [vbd('0', 'OpaqueRef:a'), vbd('1', 'OpaqueRef:b'), CD_DRIVE]
 
-    assert.deepEqual(findUnresumableDisks(vbds, vdis, CHAINS), [
+    assert.deepEqual(findUnresumableDisks(vbds, vdis, CHAINS, VM_DISKS), [
       { node: 'scsi0:1', userdevice: '1', vdiRef: 'OpaqueRef:b' },
     ])
   })
@@ -217,7 +219,7 @@ describe('findUnresumableDisks', function () {
     const vdis = [vdi(importedVdi(BASE_DISK).other_config, 'OpaqueRef:a')]
     const vbds = [vbd('0', 'OpaqueRef:a'), CD_DRIVE]
 
-    assert.deepEqual(findUnresumableDisks(vbds, vdis, CHAINS), [])
+    assert.deepEqual(findUnresumableDisks(vbds, vdis, CHAINS, VM_DISKS), [])
   })
 
   it('resumes a disk from its recognised VDI wherever it is attached, like importDiskChain()', function () {
@@ -225,7 +227,7 @@ describe('findUnresumableDisks', function () {
     const vdis = [vdi(importedVdi(BASE_DISK).other_config, 'OpaqueRef:a'), vdi({}, 'OpaqueRef:b')]
     const vbds = [vbd('0', 'OpaqueRef:b'), vbd('1', 'OpaqueRef:a'), CD_DRIVE]
 
-    assert.deepEqual(findUnresumableDisks(vbds, vdis, CHAINS), [
+    assert.deepEqual(findUnresumableDisks(vbds, vdis, CHAINS, VM_DISKS), [
       { node: 'scsi0:1', userdevice: '1', vdiRef: 'OpaqueRef:a' },
     ])
   })
@@ -234,11 +236,21 @@ describe('findUnresumableDisks', function () {
     const vdis = [vdi({}, 'OpaqueRef:a'), vdi({}, 'OpaqueRef:b')]
     const vbds = [vbd('0', 'OpaqueRef:a'), vbd('1', 'OpaqueRef:b'), CD_DRIVE]
 
-    assert.deepEqual(findUnresumableDisks(vbds, vdis, CHAINS), [
+    assert.deepEqual(findUnresumableDisks(vbds, vdis, CHAINS, VM_DISKS), [
       { node: 'scsi0:0', userdevice: '0', vdiRef: 'OpaqueRef:a' },
       { node: 'scsi0:1', userdevice: '1', vdiRef: 'OpaqueRef:b' },
     ])
   })
+  it('resumes from a VDI imported before the disk moved to another datastore on the VMware side', function () {
+    // the case #11054 handles, where `findPreviouslyImportedIndex` needs the disks of the VM
+    const moved = { ...OTHER_BASE, datastoreUrl: '/vmfs/volumes/uuid-3' }
+    const chains = { 'scsi0:0': [moved] }
+    const vdis = [vdi(importedVdi({ ...OTHER_BASE, datastoreUrl: '/vmfs/volumes/uuid-1' }).other_config, 'OpaqueRef:a')]
+    const vbds = [vbd('0', 'OpaqueRef:a'), CD_DRIVE]
+
+    assert.deepEqual(findUnresumableDisks(vbds, vdis, chains, Object.values(chains).flat()), [])
+  })
+
   it('reports a VDI marked with a disk the pass does not import', function () {
     // a delta pass completed this disk, then the VM was not reverted: the first pass of the next
     // run only imports the cold chain, which this VDI is not resumed from
@@ -246,10 +258,34 @@ describe('findUnresumableDisks', function () {
     const vbds = [vbd('0', 'OpaqueRef:a'), CD_DRIVE]
     const coldChains = { 'scsi0:0': [BASE_DISK] }
 
-    assert.deepEqual(findUnresumableDisks(vbds, vdis, coldChains), [
+    assert.deepEqual(findUnresumableDisks(vbds, vdis, coldChains, Object.values(coldChains).flat()), [
       { node: 'scsi0:0', userdevice: '0', vdiRef: 'OpaqueRef:a' },
     ])
     // the same VDI resumes the pass that imports the whole chain
-    assert.deepEqual(findUnresumableDisks(vbds, vdis, { 'scsi0:0': CHAIN }), [])
+    assert.deepEqual(findUnresumableDisks(vbds, vdis, { 'scsi0:0': CHAIN }, CHAIN), [])
+  })
+})
+
+describe('importMarksOf', function () {
+  it('copies the three marks of a VDI', function () {
+    const snapshotVdi = importedVdi({ ...BASE_DISK, datastoreUrl: '/vmfs/volumes/uuid-1' })
+
+    assert.deepEqual(importMarksOf(snapshotVdi), {
+      [VDI_DATASTORE_KEY]: '/vmfs/volumes/uuid-1',
+      [VDI_DISK_PATH_KEY]: BASE_DISK.diskPath,
+      [VDI_LEGACY_CID_KEY]: BASE_DISK.uid,
+    })
+  })
+
+  it('removes from the target a mark the VDI does not carry', function () {
+    // a snapshot taken by an XO that did not store the datastore yet: the mark the delta pass wrote
+    // on the VM's VDI must go, or the VDI would be told apart from its own disk
+    const snapshotVdi = vdi({ [VDI_DISK_PATH_KEY]: BASE_DISK.diskPath, [VDI_LEGACY_CID_KEY]: BASE_DISK.uid })
+
+    assert.deepEqual(importMarksOf(snapshotVdi), {
+      [VDI_DATASTORE_KEY]: null,
+      [VDI_DISK_PATH_KEY]: BASE_DISK.diskPath,
+      [VDI_LEGACY_CID_KEY]: BASE_DISK.uid,
+    })
   })
 })

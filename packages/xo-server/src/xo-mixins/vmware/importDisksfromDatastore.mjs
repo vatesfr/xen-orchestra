@@ -169,7 +169,8 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
     }
 
     const transferedBytes = await importStream({ esxi, dataMap, disk: activeDisk, vmId, format }, async stream => {
-      await existingVdi.$importContent(stream, { format })
+      // the signal cuts the upload too: the stream only sees the abort when XAPI pulls its next block
+      await existingVdi.$importContent(stream, { format, signal: Task.abortSignal })
     })
     const transfered = Math.round(transferedBytes / 1024 / 1024)
 

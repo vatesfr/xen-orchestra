@@ -23,6 +23,19 @@ export const VDI_DATASTORE_KEY = 'esxi_datastoreUrl'
 // only kept to resume a migration started by an XO that did not store the disk path yet
 export const VDI_LEGACY_CID_KEY = 'esxi_uuid'
 
+const IMPORT_MARK_KEYS = [VDI_DATASTORE_KEY, VDI_DISK_PATH_KEY, VDI_LEGACY_CID_KEY]
+
+/**
+ * The import marks of a VDI, as `other_config` entries to copy onto another VDI: a mark the VDI
+ * does not carry is `null`, which removes it from the target.
+ *
+ * @param {Readonly<{ other_config: Record<string, string> }>} vdi
+ * @returns {Record<string, string | null>}
+ */
+export function importMarksOf(vdi) {
+  return Object.fromEntries(IMPORT_MARK_KEYS.map(key => [key, vdi.other_config[key] ?? null]))
+}
+
 /**
  * @param  {ReadonlyArray<{ other_config: Record<string, string> }>} existingVdis VDIs already attached to the target VM
  * @param  {Readonly<{ datastoreUrl?: string, diskPath: string, parentId: string, uid: string }>} vmdkDisk a disk of the VMware chain
@@ -105,10 +118,11 @@ export function toUserdevice(position) {
  *
  * @param {ReadonlyArray<{ type: string, userdevice: string, VDI: string }>} vbds VBDs of the VM
  * @param {ReadonlyArray<{ $ref: string, other_config: Record<string, string> }>} vdis VDIs attached to the VM
- * @param {Record<string, ReadonlyArray<{ diskPath: string, uid: string }>>} chainsByNodes what the pass imports, by node: a VDI marked with a disk outside of it is not resumed from, e.g. the active disk when the pass imports the cold chain
+ * @param {Record<string, ReadonlyArray<{ datastoreUrl?: string, diskPath: string, parentId: string, uid: string }>>} chainsByNodes what the pass imports, by node: a VDI marked with a disk outside of it is not resumed from, e.g. the active disk when the pass imports the cold chain
+ * @param {ReadonlyArray<{ datastoreUrl?: string, diskPath: string }>} vmDisks the disks of every chain the pass imports, as `importDisksFromDatastore` gives them to `findPreviouslyImportedIndex`
  * @returns {Array<{ node: string, userdevice: string, vdiRef: string }>}
  */
-export function findUnresumableDisks(vbds, vdis, chainsByNodes) {
+export function findUnresumableDisks(vbds, vdis, chainsByNodes, vmDisks) {
   const unresumable = []
   Object.keys(chainsByNodes).forEach((node, position) => {
     const userdevice = toUserdevice(position)
@@ -117,7 +131,7 @@ export function findUnresumableDisks(vbds, vdis, chainsByNodes) {
       return
     }
     // same test as importDiskChain(): a recognised VDI anywhere on the VM is what it resumes from
-    if (findPreviouslyImportedIndex(vdis, chainsByNodes[node]) === -1) {
+    if (findPreviouslyImportedIndex(vdis, chainsByNodes[node], vmDisks) === -1) {
       unresumable.push({ node, userdevice, vdiRef: vbd.VDI })
     }
   })
