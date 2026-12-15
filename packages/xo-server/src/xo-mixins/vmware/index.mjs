@@ -297,8 +297,12 @@ export default class MigrateVm {
       [V2V_VM_OTHER_CONFIG.SOURCE_ID]: sourceId,
       [V2V_VM_OTHER_CONFIG.SOURCE_VM_INSTANCE_UUID]: metadata.instanceUuid,
     })
+    // the state a run resumes from: every disk marked with what the first pass read
+    let importSnapshotRef
     await Task.run({ properties: { name: 'taking a snapshot of the imported VM' } }, async () => {
-      await vm.$snapshot({ name_label: `after ${isRunning ? 'partial' : 'complete'} import from V2V` })
+      importSnapshotRef = await vm.$snapshot({
+        name_label: `after ${isRunning ? 'partial' : 'complete'} import from V2V`,
+      })
     })
     if (isRunning) {
       if (stopSource) {
@@ -309,14 +313,36 @@ export default class MigrateVm {
             Task.warning('the guest could not be shut down cleanly, it was powered off')
           }
         })
-        await importDisksFromDatastore({
-          chainsByNodes,
-          esxi,
-          sr,
-          srsByNode,
-          vm,
-          vmId,
-        })
+        try {
+          await importDisksFromDatastore({
+            chainsByNodes,
+            esxi,
+            sr,
+            srsByNode,
+            vm,
+            vmId,
+          })
+        } catch (error) {
+          // the disks whose delta completed are marked with the active disk, the others are not: the
+          // next run could not tell what each one needs. Back to the snapshot, every disk is marked
+          // with what the first pass read, and the delta is read again from the snapshot of the source,
+          // which covers what the source writes if it is started again before the next run
+          await Task.run(
+            { properties: { name: 'reverting the VM to the snapshot of the partial import' }, cleanup: true },
+            () => sr.$xapi.callAsync('VM.revert', importSnapshotRef)
+          ).catch(revertError => {
+            warn('failed to revert the VM to the snapshot of the partial import', {
+              error: revertError,
+              snapshotRef: importSnapshotRef,
+              vmId,
+              vmUuid: vm.uuid,
+            })
+            Task.warning(
+              `the VM could not be reverted to its "after partial import from V2V" snapshot: ${revertError.message}. Revert it before running the import again`
+            )
+          })
+          throw error
+        }
         await sr.$xapi.setFieldEntries('VM', vm.$ref, 'other_config', {
           sourcePlatform: SOURCE_PLATFORM,
           sourceVmId: vmId,
