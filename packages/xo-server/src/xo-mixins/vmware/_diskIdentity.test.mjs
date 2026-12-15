@@ -33,7 +33,7 @@ const DELTA_DISK = {
 }
 const CHAIN = [BASE_DISK, DELTA_DISK]
 
-const vdi = other_config => ({ $ref: 'OpaqueRef:vdi', other_config })
+const vdi = (other_config, $ref = 'OpaqueRef:vdi') => ({ $ref, other_config })
 const importedVdi = disk =>
   vdi({ [VDI_DATASTORE_KEY]: disk.datastoreUrl, [VDI_DISK_PATH_KEY]: disk.diskPath, [VDI_LEGACY_CID_KEY]: disk.uid })
 
@@ -186,7 +186,6 @@ describe('findUnresumableDisks', function () {
   const OTHER_BASE = { diskPath: 'Linux-AR/Linux-AR_1.vmdk', uid: '1a2b3c4d', parentId: 'ffffffff' }
   const CHAINS = { 'scsi0:0': CHAIN, 'scsi0:1': [OTHER_BASE] }
   const vbd = (userdevice, VDI, type = 'Disk') => ({ type, userdevice, VDI })
-  const vdiAt = (ref, other_config) => ({ $ref: ref, other_config })
   const CD_DRIVE = vbd('3', 'OpaqueRef:NULL', 'CD')
 
   it('has nothing to report on a new VM', function () {
@@ -195,8 +194,8 @@ describe('findUnresumableDisks', function () {
 
   it('has nothing to report when every attached disk was imported by XO', function () {
     const vdis = [
-      vdiAt('OpaqueRef:a', importedVdi(BASE_DISK).other_config),
-      vdiAt('OpaqueRef:b', importedVdi(OTHER_BASE).other_config),
+      vdi(importedVdi(BASE_DISK).other_config, 'OpaqueRef:a'),
+      vdi(importedVdi(OTHER_BASE).other_config, 'OpaqueRef:b'),
     ]
     const vbds = [vbd('0', 'OpaqueRef:a'), vbd('1', 'OpaqueRef:b'), CD_DRIVE]
 
@@ -205,7 +204,7 @@ describe('findUnresumableDisks', function () {
 
   it('reports a disk whose position is held by a VDI without import marks', function () {
     // the VDI of scsi0:1 was migrated to another SR: XAPI only keeps `config-drive` in other_config
-    const vdis = [vdiAt('OpaqueRef:a', importedVdi(BASE_DISK).other_config), vdiAt('OpaqueRef:b', {})]
+    const vdis = [vdi(importedVdi(BASE_DISK).other_config, 'OpaqueRef:a'), vdi({}, 'OpaqueRef:b')]
     const vbds = [vbd('0', 'OpaqueRef:a'), vbd('1', 'OpaqueRef:b'), CD_DRIVE]
 
     assert.deepEqual(findUnresumableDisks(vbds, vdis, CHAINS), [
@@ -215,7 +214,7 @@ describe('findUnresumableDisks', function () {
 
   it('does not report a disk whose position is free: it is imported in full', function () {
     // the previous import failed before creating the VBD of scsi0:1
-    const vdis = [vdiAt('OpaqueRef:a', importedVdi(BASE_DISK).other_config)]
+    const vdis = [vdi(importedVdi(BASE_DISK).other_config, 'OpaqueRef:a')]
     const vbds = [vbd('0', 'OpaqueRef:a'), CD_DRIVE]
 
     assert.deepEqual(findUnresumableDisks(vbds, vdis, CHAINS), [])
@@ -223,7 +222,7 @@ describe('findUnresumableDisks', function () {
 
   it('resumes a disk from its recognised VDI wherever it is attached, like importDiskChain()', function () {
     // scsi0:0 resumes from the VDI at position 1, scsi0:1 has no VDI and its position is taken
-    const vdis = [vdiAt('OpaqueRef:a', importedVdi(BASE_DISK).other_config), vdiAt('OpaqueRef:b', {})]
+    const vdis = [vdi(importedVdi(BASE_DISK).other_config, 'OpaqueRef:a'), vdi({}, 'OpaqueRef:b')]
     const vbds = [vbd('0', 'OpaqueRef:b'), vbd('1', 'OpaqueRef:a'), CD_DRIVE]
 
     assert.deepEqual(findUnresumableDisks(vbds, vdis, CHAINS), [
@@ -232,9 +231,12 @@ describe('findUnresumableDisks', function () {
   })
 
   it('reports every disk at once', function () {
-    const vdis = [vdiAt('OpaqueRef:a', {}), vdiAt('OpaqueRef:b', {})]
+    const vdis = [vdi({}, 'OpaqueRef:a'), vdi({}, 'OpaqueRef:b')]
     const vbds = [vbd('0', 'OpaqueRef:a'), vbd('1', 'OpaqueRef:b'), CD_DRIVE]
 
-    assert.equal(findUnresumableDisks(vbds, vdis, CHAINS).length, 2)
+    assert.deepEqual(findUnresumableDisks(vbds, vdis, CHAINS), [
+      { node: 'scsi0:0', userdevice: '0', vdiRef: 'OpaqueRef:a' },
+      { node: 'scsi0:1', userdevice: '1', vdiRef: 'OpaqueRef:b' },
+    ])
   })
 })
