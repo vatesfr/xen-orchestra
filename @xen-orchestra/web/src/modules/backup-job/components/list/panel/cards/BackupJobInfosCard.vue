@@ -4,7 +4,7 @@
       :id="backupJob.id"
       size="medium"
       :label="backupJob.name ?? t('untitled')"
-      :to="{ name: '/admin/backup-job/[id]/logs', params: { id: backupJob.id } }"
+      :to="logsRoute"
       icon="object:backup-job"
     />
     <VtsCardRowList>
@@ -86,6 +86,7 @@ import {
 import type { FrontXoSchedule } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import { useXoSrUtils } from '@/modules/storage-repository/composables/xo-sr-utils.composable.ts'
 import { useXoSrCollection } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
 import VtsCardRowList from '@core/components/card/VtsCardRowList.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
@@ -104,6 +105,12 @@ const { backupJob, schedules } = defineProps<{
 }>()
 
 const { t } = useI18n()
+
+const { isAdmin } = useCurrentUserPrivileges()
+
+const logsRoute = computed(() =>
+  isAdmin.value ? { name: '/admin/backup-job/[id]/logs' as const, params: { id: backupJob.id } } : undefined
+)
 
 const { getSrById } = useXoSrCollection()
 
