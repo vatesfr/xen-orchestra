@@ -542,7 +542,6 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
   /**
    * Required privileges:
    * - resource: backup-archive, action: restore:xo-config
-   * - resource: backup-archive, action: read
    *
    * An XO config archive holds the users of this Xen Orchestra: a user allowed to restore one can
    * make itself administrator. Only grant `restore:xo-config`, or `*` on `backup-archive`, to
@@ -570,7 +569,7 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
   @Middlewares(
     acl({
       resource: 'backup-archive',
-      actions: ['restore:xo-config', 'read'],
+      action: 'restore:xo-config',
       objectId: 'params.id',
       // any other archive is not found before the privileges are checked
       getObject: autoBindService(BackupArchiveService, 'getConfigBackupArchive'),
