@@ -2,6 +2,7 @@ import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/us
 import type { NewVbdPayload } from '@/modules/vbd/jobs/xo-vbd-create.job.ts'
 import type { VdiCreateOrImportPayload } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
 import type { NewVdiPayload, VdiBasePayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
+import type { ImportVdiFromUrlPayload } from '@/modules/vdi/jobs/xo-vdi-import-from-url.job.ts'
 import type { ImportVdiPayload } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
 import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
 import { ONE_GB, VDI_SOURCE } from '@/shared/constants.ts'
@@ -98,6 +99,13 @@ export const IMPORT_VDI_PAYLOAD: ImportVdiPayload = { ...VDI_SHARED_PAYLOAD, fil
 
 // The same import, attached to no VM
 export const DETACHED_IMPORT_VDI_PAYLOAD: ImportVdiPayload = { ...IMPORT_VDI_PAYLOAD, vm: undefined }
+
+// The import of an ISO from a URL into the ISO SR, as a VDI named "VDI"
+export const IMPORT_VDI_FROM_URL_PAYLOAD: ImportVdiFromUrlPayload = {
+  srId: VDI_FORM_ISO_SR.id,
+  name_label: VDI_SHARED_PAYLOAD.name_label,
+  url: 'https://example.com/isos/debian-13.iso',
+}
 
 // The id of the VDI to attach: the one the server gives a created or imported VDI, or an existing one
 export const VDI_FORM_VDI_ID = createVdi().id
