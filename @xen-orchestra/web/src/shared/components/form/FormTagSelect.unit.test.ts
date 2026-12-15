@@ -53,6 +53,14 @@ it('forwards restricted to the tag select when asked to', () => {
   expect(readForwardedFlag(mountTagSelect, VtsTagSelect, 'restricted')).toEqual([true, false])
 })
 
+it('leaves the field that opens the tag select enabled by default', () => {
+  expect(getTagSelect().getComponent(UiInputTag).props('disabled')).toBe(false)
+})
+
+it('disables the field that opens the tag select when restricted', () => {
+  expect(getTagSelect({ restricted: true }).getComponent(UiInputTag).props('disabled')).toBe(true)
+})
+
 it('shows the reason it is disabled for as a locked message', () => {
   const wrapper = mountTagSelect({ restricted: true, disabledReason: 'Permission required' })
 

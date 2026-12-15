@@ -7,8 +7,8 @@ import { createGlobalTestConfig } from '@core-test/create-global-test-config.ts'
 import { mount } from '@vue/test-utils'
 import { h } from 'vue'
 
-function mountInputTag(accent: InputAccent) {
-  return mount(UiInputTag, { props: { accent }, global: createGlobalTestConfig() })
+function mountInputTag(accent: InputAccent, disabled = false) {
+  return mount(UiInputTag, { props: { accent, disabled }, global: createGlobalTestConfig() })
 }
 
 function findIconNames(accent: InputAccent) {
@@ -20,6 +20,20 @@ function findIconNames(accent: InputAccent) {
 describe('UiInputTag', () => {
   it.each(['neutral', 'success', 'warning', 'danger'] as const)('applies the %s accent', accent => {
     expect(mountInputTag(accent).classes()).toContain(`accent--${accent}`)
+  })
+
+  it('is enabled by default', () => {
+    const inputTag = mountInputTag('neutral')
+
+    expect(inputTag.attributes('disabled')).toBeUndefined()
+    expect(inputTag.classes()).not.toContain('disabled')
+  })
+
+  it('is disabled when asked to', () => {
+    const inputTag = mountInputTag('neutral', true)
+
+    expect(inputTag.attributes('disabled')).toBeDefined()
+    expect(inputTag.classes()).toContain('disabled')
   })
 
   it('is named by the label of its input wrapper', () => {
