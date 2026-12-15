@@ -18,7 +18,7 @@ import { inject } from 'inversify'
 import { provide } from 'inversify-binding-decorators'
 import type { Readable } from 'node:stream'
 import { json, type Request as ExRequest } from 'express'
-import { invalidParameters as invalidParametersError, noSuchObject } from 'xo-common/api-errors.js'
+import { forbiddenOperation, invalidParameters as invalidParametersError, noSuchObject } from 'xo-common/api-errors.js'
 import type {
   AnyXoBackupArchive,
   BackupArchiveDiskMount,
@@ -69,16 +69,14 @@ const DOWNLOAD_CONTENT_TYPES = {
 
 type RestoreVmSettings = NonNullable<Parameters<BackupArchiveService['restoreVm']>[2]>
 
-// ids of the SRs and of the hosts a restore uses, for the ACL middleware: it runs before the body is
-// validated, hence the defensive reads
-function getRestoreTargetIds({ req }: { req: AuthenticatedRequest }) {
+// ids of the SRs a restore writes to, for the ACL middleware: it runs before the body is validated,
+// hence the defensive reads
+function getRestoreSrIds({ req }: { req: AuthenticatedRequest }) {
   const srIds: unknown[] = [req.body?.srId]
-  const hostIds: unknown[] = []
-  for (const target of Object.values<Record<string, unknown> | null>(req.body?.targetByDiskId ?? {})) {
+  for (const target of Object.values<Record<string, unknown> | null>(req.body?.targetByDiskUuid ?? {})) {
     srIds.push(target?.srId, target?.cacheSrId)
-    hostIds.push(target?.hostId)
   }
-  return { hostIds: hostIds as XoHost['id'][], srIds: srIds as XoSr['id'][] }
+  return srIds as XoSr['id'][]
 }
 
 @Route('backup-archives')
@@ -558,7 +556,7 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
   /**
    * Restore a VM backup archive on an SR, as a new VM. Only a VM backup archive can be restored this way.
    *
-   * By default every disk is copied onto `srId`. On an incremental backup, use `targetByDiskId` to copy
+   * By default every disk is copied onto `srId`. On an incremental backup, use `targetByDiskUuid` to copy
    * a disk onto another SR, to live mount it or to leave it out of the restored VM.
    *
    * Returns the id of the restored VM. The VM is not started.
@@ -566,8 +564,9 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
    * Required privileges:
    * - resource: backup-archive, action: restore
    * - resource: backup-archive, action: read
-   * - resource: sr, action: import:vm (on `srId`, and on every `srId` and `cacheSrId` of `targetByDiskId`)
-   * - resource: host, action: allow-vm (on the `hostId` of a live mounted disk)
+   * - resource: sr, action: import:vm (on `srId`, and on every `srId` of `targetByDiskUuid`)
+   *
+   * Live mounting a disk is restricted to administrators.
    *
    * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc/xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
    * @example body { "srId": "c4284e12-37c9-7967-b9e8-83ef229c3e03", "newMacAddresses": true }
@@ -584,9 +583,7 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
         objectId: 'params.id',
         getObject: autoBindService(BackupArchiveService, 'getVmBackupArchive'),
       },
-      { resource: 'sr', action: 'import:vm', objectIds: opts => getRestoreTargetIds(opts).srIds },
-      // a live mounted disk is served by the host, and ties the restored VM to it
-      { resource: 'host', action: 'allow-vm', objectIds: opts => getRestoreTargetIds(opts).hostIds },
+      { resource: 'sr', action: 'import:vm', objectIds: getRestoreSrIds },
     ]),
   ])
   @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
@@ -600,12 +597,20 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
     @Query() sync?: boolean
   ): CreateActionReturnType<{ id: Unbrand<XoVm>['id'] }> {
     const archiveId = id as XoVmBackupArchive['id']
-    const { srId, targetByDiskId, ...settings } = body
+    const { srId, targetByDiskUuid, ...settings } = body
+
+    // same restriction as mount_live_disk: no privilege covers plugging a backup disk on a host
+    if (
+      this.restApi.getCurrentUser().permission !== 'admin' &&
+      Object.values(targetByDiskUuid ?? {}).some(target => target.type === 'live-mount')
+    ) {
+      throw forbiddenOperation('restore VM backup archive', 'only an administrator can live mount a disk')
+    }
 
     // fail with a 404 instead of a failed task when the archive or the target SR does not exist
     const archive = await this.#backupArchiveService.getVmBackupArchive(archiveId)
     this.restApi.getObject<XoSr>(srId as XoSr['id'], 'SR')
-    const mapVdisSrs = targetByDiskId && this.#getMapVdisSrs(archive, targetByDiskId)
+    const mapVdisSrs = targetByDiskUuid && this.#getMapVdisSrs(archive, targetByDiskUuid)
 
     const action = async () => {
       const vmId = await this.#backupArchiveService.restoreVm(archiveId, srId as XoSr['id'], {
@@ -631,11 +636,11 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
   // is silently restored on `srId`.
   #getMapVdisSrs(
     archive: XoVmBackupArchive,
-    targetByDiskId: NonNullable<RestoreVmBody['targetByDiskId']>
+    targetByDiskUuid: NonNullable<RestoreVmBody['targetByDiskUuid']>
   ): RestoreVmSettings['mapVdisSrs'] {
-    const targets = Object.entries(targetByDiskId)
+    const targets = Object.entries(targetByDiskUuid)
     if (archive.mode === 'full' && targets.length > 0) {
-      throw invalidParametersError('targetByDiskId is not supported by a full backup: every disk is restored on srId')
+      throw invalidParametersError('targetByDiskUuid is not supported by a full backup: every disk is restored on srId')
     }
 
     const getSrId = (id: string) => this.restApi.getObject<XoSr>(id as XoSr['id'], 'SR').id

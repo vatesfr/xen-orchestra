@@ -13,7 +13,7 @@ export type RestoreVmDiskTarget =
       srId?: string
     }
   | {
-      /** Attach the backup disk itself to the restored VM, without copying it. Incremental backups only. */
+      /** Attach the backup disk itself to the restored VM, without copying it. Incremental backups only, restricted to administrators. */
       type: 'live-mount'
       /** Host to which the disk is attached. Every live mounted disk of a restore must use the same host. */
       hostId: string
@@ -32,7 +32,7 @@ export interface RestoreVmBody {
    * Restore target of each disk, keyed by one of the archive's `disks[].uuid`. A disk without entry is copied onto `srId`.
    * Incremental backups only: every disk of a full backup is copied onto `srId`.
    */
-  targetByDiskId?: Record<string, RestoreVmDiskTarget>
+  targetByDiskUuid?: Record<string, RestoreVmDiskTarget>
   /** Generate new MAC addresses for the VIFs of the restored VM. Incremental backups only: a full backup always gets new ones. */
   newMacAddresses?: boolean
   /** Incremental backups only: reuse the data of the disks still present on the pool and transfer only the differences. */

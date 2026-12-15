@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { beforeEach, describe, it } from 'node:test'
 import { fetchMiddlewares } from 'tsoa'
 import type { NextFunction, Response } from 'express'
-import { invalidParameters, noSuchObject } from 'xo-common/api-errors.js'
+import { forbiddenOperation, invalidParameters, noSuchObject } from 'xo-common/api-errors.js'
 
 import type { AuthenticatedRequest } from '../helpers/helper.type.mjs'
 import { iocContainer } from '../ioc/ioc.mjs'
@@ -35,6 +35,7 @@ describe('BackupArchiveController.restoreVm', () => {
   let restoreCalls: unknown[][]
   let controller: BackupArchiveController
   let archiveMode: 'delta' | 'full'
+  let permission: 'admin' | 'none'
   let restApi: RestApi
   let service: BackupArchiveService
 
@@ -42,8 +43,10 @@ describe('BackupArchiveController.restoreVm', () => {
     tasks = []
     restoreCalls = []
     archiveMode = 'delta'
+    permission = 'admin'
 
     restApi = {
+      getCurrentUser: () => ({ id: 'user', permission }),
       getObject: (id: string, type: string) => {
         if (KNOWN_OBJECTS[id] !== type) {
           throw noSuchObject(id, type)
@@ -78,7 +81,7 @@ describe('BackupArchiveController.restoreVm', () => {
     const body = {
       srId: SR_ID,
       newMacAddresses: true,
-      targetByDiskId: {
+      targetByDiskUuid: {
         'disk-1': { type: 'restore' as const, srId: OTHER_SR_ID },
         'disk-2': { type: 'live-mount' as const, hostId: HOST_ID, cacheSrId: CACHE_SR_ID },
         'disk-3': { type: 'ignore' as const },
@@ -144,7 +147,7 @@ describe('BackupArchiveController.restoreVm', () => {
     assert.deepEqual(restoreCalls, [])
   })
 
-  for (const [label, targetByDiskId, isExpected] of [
+  for (const [label, targetByDiskUuid, isExpected] of [
     [
       'an unknown SR in the disk map',
       { 'disk-1': { type: 'restore', srId: 'unknown-sr' } },
@@ -175,7 +178,7 @@ describe('BackupArchiveController.restoreVm', () => {
     ],
   ] as const) {
     it(`rejects ${label} before creating the task`, async () => {
-      await assert.rejects(controller.restoreVm(ARCHIVE_ID, { srId: SR_ID, targetByDiskId }, true), isExpected)
+      await assert.rejects(controller.restoreVm(ARCHIVE_ID, { srId: SR_ID, targetByDiskUuid }, true), isExpected)
       assert.deepEqual(tasks, [])
       assert.deepEqual(restoreCalls, [])
     })
@@ -185,16 +188,43 @@ describe('BackupArchiveController.restoreVm', () => {
     archiveMode = 'full'
 
     await assert.rejects(
-      controller.restoreVm(ARCHIVE_ID, { srId: SR_ID, targetByDiskId: { 'disk-1': { type: 'ignore' } } }, true),
+      controller.restoreVm(ARCHIVE_ID, { srId: SR_ID, targetByDiskUuid: { 'disk-1': { type: 'ignore' } } }, true),
       error => invalidParameters.is(error)
     )
     assert.deepEqual(tasks, [])
     assert.deepEqual(restoreCalls, [])
 
     // nothing to map: accepted
-    assert.deepEqual(await controller.restoreVm(ARCHIVE_ID, { srId: SR_ID, targetByDiskId: {} }, true), {
+    assert.deepEqual(await controller.restoreVm(ARCHIVE_ID, { srId: SR_ID, targetByDiskUuid: {} }, true), {
       id: RESTORED_VM_ID,
     })
+  })
+
+  it('refuses a live mount to a user who is not an administrator, before creating the task', async () => {
+    permission = 'none'
+
+    await assert.rejects(
+      controller.restoreVm(
+        ARCHIVE_ID,
+        { srId: SR_ID, targetByDiskUuid: { 'disk-1': { type: 'live-mount', hostId: HOST_ID } } },
+        true
+      ),
+      forbiddenOperation.is
+    )
+    assert.deepEqual(tasks, [])
+  })
+
+  it('lets a user who is not an administrator restore without live mount', async () => {
+    permission = 'none'
+
+    assert.deepEqual(
+      await controller.restoreVm(
+        ARCHIVE_ID,
+        { srId: SR_ID, targetByDiskUuid: { 'disk-1': { type: 'restore', srId: OTHER_SR_ID } } },
+        true
+      ),
+      { id: RESTORED_VM_ID }
+    )
   })
 
   describe('privileges', () => {
@@ -217,9 +247,8 @@ describe('BackupArchiveController.restoreVm', () => {
       req = {
         body: {
           srId: SR_ID,
-          targetByDiskId: {
+          targetByDiskUuid: {
             'disk-1': { type: 'restore', srId: OTHER_SR_ID },
-            'disk-2': { type: 'live-mount', hostId: HOST_ID, cacheSrId: CACHE_SR_ID },
           },
         },
         params: { id: ARCHIVE_ID },
@@ -247,7 +276,6 @@ describe('BackupArchiveController.restoreVm', () => {
       privilege('backup-archive', 'restore'),
       privilege('backup-archive', 'read'),
       privilege('sr', 'import:vm'),
-      privilege('host', 'allow-vm'),
     ]
 
     it('is not reserved to the administrators', async () => {
@@ -264,7 +292,6 @@ describe('BackupArchiveController.restoreVm', () => {
       ['backup-archive', 'restore'],
       ['backup-archive', 'read'],
       ['sr', 'import:vm'],
-      ['host', 'allow-vm'],
     ] as const) {
       it(`refuses a user without ${resource}:${action}`, async () => {
         privileges = allPrivileges().filter(p => p.resource !== resource || p.action !== action)
