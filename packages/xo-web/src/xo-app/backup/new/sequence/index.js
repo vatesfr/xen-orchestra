@@ -5,6 +5,7 @@ import Icon from 'icon'
 import moment from 'moment-timezone'
 import React from 'react'
 import Scheduler from 'scheduling'
+import Tooltip from 'tooltip'
 import Upgrade from 'xoa-upgrade'
 import { Card, CardBlock, CardHeader } from 'card'
 import { Container, Col, Row } from 'grid'
@@ -18,6 +19,7 @@ import { Input } from '../../utils'
 const NewSequence = decorate([
   provideState({
     initialState: props => ({
+      allowConcurrentRuns: props.job?.paramsVector?.items?.[0]?.values?.[0]?.allowConcurrentRuns ?? false,
       name: props.job?.name ?? '',
       sequenceSchedule:
         props.schedule !== undefined
@@ -40,6 +42,7 @@ const NewSequence = decorate([
         schedules: state.schedules.map(s => (s.key !== scheduleKey ? s : { key: s.key, ...schedule })),
       }),
       onChangeName: (_, event) => ({ name: event.target.value }),
+      toggleAllowConcurrentRuns: () => state => ({ allowConcurrentRuns: !state.allowConcurrentRuns }),
       onChangeSequenceSchedule: (_, sequenceSchedule) => ({ sequenceSchedule }),
       save: () => async (state, props) => {
         const jobFormData = {
@@ -49,7 +52,13 @@ const NewSequence = decorate([
             items: [
               {
                 type: 'set',
-                values: [{ schedules: state.schedules.map(schedule => schedule.id) }],
+                values: [
+                  {
+                    // only set when enabled so that the sequences not using it are saved as before
+                    ...(state.allowConcurrentRuns && { allowConcurrentRuns: true }),
+                    schedules: state.schedules.map(schedule => schedule.id),
+                  },
+                ],
               },
             ],
           },
@@ -141,6 +150,21 @@ const NewSequence = decorate([
                     <ActionButton icon='add' handler={effects.addSchedule}>
                       {_('add')}
                     </ActionButton>
+                  </Col>
+                </Row>
+                <Row className='mt-1'>
+                  <Col>
+                    <label>
+                      <strong>{_('sequenceAllowConcurrentRuns')}</strong>{' '}
+                      <Tooltip content={_('sequenceAllowConcurrentRunsInfo')}>
+                        <Icon icon='info' />
+                      </Tooltip>{' '}
+                      <input
+                        checked={state.allowConcurrentRuns}
+                        onChange={effects.toggleAllowConcurrentRuns}
+                        type='checkbox'
+                      />
+                    </label>
                   </Col>
                 </Row>
               </CardBlock>

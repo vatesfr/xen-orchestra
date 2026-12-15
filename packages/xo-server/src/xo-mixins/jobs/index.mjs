@@ -56,6 +56,7 @@ class JobsDb extends Collection {
 
 export default class Jobs {
   #backupLogsEe = new EventEmitter()
+  #runIdsByJob = { __proto__: null }
   get runningJobs() {
     return this._runningJobs
   }
@@ -259,17 +260,43 @@ export default class Jobs {
       const runningJobs = this._runningJobs
 
       if (id in runningJobs) {
-        throw new Error(`the job (${id}) is already running`)
+        if (!this.isJobSequenceAllowingConcurrentRuns(job)) {
+          throw new Error(`the job (${id}) is already running`)
+        }
+
+        // e.g. the last step of the previous run is a mirror backup that takes several days: this run will skip the
+        // steps whose job is still running, see schedule.runSequence
+        log.warn('sequence already running, starting a concurrent run', {
+          jobId: id,
+          runJobId,
+          runningRunJobId: runningJobs[id],
+        })
       }
 
-      // runId is a temporary property used to check if the report is sent after the server interruption
-      this.updateJob({ id, runId: runJobId })::ignoreErrors()
+      // the runs of this job, oldest first, more than one only for a sequence allowing concurrent runs
+      const runIds = (this.#runIdsByJob[id] ??= [])
+      runIds.push(runJobId)
 
-      runningJobs[id] = runJobId
+      if (runIds.length === 1) {
+        // runId is a temporary property used to check if the report is sent after the server interruption
+        this.updateJob({ id, runId: runJobId })::ignoreErrors()
+
+        runningJobs[id] = runJobId
+      }
 
       $defer(() => {
-        this.updateJob({ id, runId: null })::ignoreErrors()
-        delete runningJobs[id]
+        runIds.splice(runIds.indexOf(runJobId), 1)
+        if (runIds.length === 0) {
+          delete this.#runIdsByJob[id]
+
+          this.updateJob({ id, runId: null })::ignoreErrors()
+          delete runningJobs[id]
+        } else if (runningJobs[id] === runJobId) {
+          // the oldest run has ended, the job is still running with the next one
+          const nextRunJobId = runIds[0]
+          this.updateJob({ id, runId: nextRunJobId })::ignoreErrors()
+          runningJobs[id] = nextRunJobId
+        }
       })
 
       if (type === 'backup') {
@@ -419,6 +446,16 @@ export default class Jobs {
     }
 
     return job.method === 'schedule.runSequence'
+  }
+
+  // a sequence with `allowConcurrentRuns` can start while its previous run is still running
+  isJobSequenceAllowingConcurrentRuns(job) {
+    if (!this.isJobSequence(job)) {
+      return false
+    }
+
+    const values = (job.paramsVector?.items ?? []).flatMap(item => item.values ?? [])
+    return values.length !== 0 && values.every(value => value.allowConcurrentRuns === true)
   }
 
   async findEnabledScheduleSequenceFromSchedule(scheduleId) {
