@@ -17,10 +17,10 @@
 
           <VtsFileInput v-if="source === VDI_SOURCE.FILE" v-bind="fileBindings" />
 
-          <VdiFormTextInput v-if="source === VDI_SOURCE.URL" v-bind="urlInputBindings" />
+          <FormTextInput v-if="source === VDI_SOURCE.URL" v-bind="urlInputBindings" />
 
           <div class="row">
-            <VdiFormTextInput v-bind="nameInputBindings" />
+            <FormTextInput v-bind="nameInputBindings" />
             <FormTextarea v-bind="descriptionInputBindings" />
           </div>
 
@@ -54,7 +54,6 @@
 </template>
 
 <script lang="ts" setup>
-import VdiFormTextInput from '@/modules/vdi/components/form/inputs/VdiFormTextInput.vue'
 import NewVdiAllocatedSpaceInput from '@/modules/vdi/components/form/new/NewVdiAllocatedSpaceInput.vue'
 import NewVdiOptions from '@/modules/vdi/components/form/new/NewVdiOptions.vue'
 import VdiFormSelect from '@/modules/vdi/components/form/shared/VdiFormSelect.vue'
@@ -65,6 +64,7 @@ import {
 } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
 import type { VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import FormTextarea from '@/shared/components/form/FormTextarea.vue'
+import FormTextInput from '@/shared/components/form/FormTextInput.vue'
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import VtsFileInput from '@core/components/file-input/VtsFileInput.vue'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
