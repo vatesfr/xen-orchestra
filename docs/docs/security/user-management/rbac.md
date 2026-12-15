@@ -184,7 +184,7 @@ This action makes the XO server send a GET request to the given URL, so the hold
 | Resource            | Available actions                                                                                                         |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `backup-job`        | `read`                                                                                                                    |
-| `backup-archive`    | `export`, `read`, `mount`, `health-check`, `restore:xo-config`                                                            |
+| `backup-archive`    | `export`, `read`, `mount`, `health-check`, `restore:xo-config`, `restore:pool-metadata`                                   |
 | `backup-log`        | `read`                                                                                                                    |
 | `backup-repository` | `benchmark`, `create`, `read`, `forget`, `update:enabled`, `update:name`, `update:options`, `update:proxy`, `update:url`, |
 |                     | `reclaim-space`,                                                                                                          |
@@ -202,6 +202,10 @@ With `force`, this action reboots the proxy VM without checking any privilege on
 
 :::warning `backup-archive: restore:xo-config`
 This action imports the XO configuration saved in an archive, users included: a user allowed to run it can make itself administrator. It is also covered by `backup-archive: *` and `backup-archive: restore`: only grant these to trusted users.
+:::
+
+:::warning `backup-archive: restore:pool-metadata`
+This action overwrites the database of a pool with the one saved in an archive, without checking any privilege on the pool. It is also covered by `backup-archive: *` and `backup-archive: restore`: only grant these to trusted users.
 :::
 
 ### User management resources

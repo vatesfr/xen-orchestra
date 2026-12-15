@@ -729,4 +729,8 @@ suite('getActionStrings', () => {
     assert.ok(actions.includes('restore'))
     assert.ok(actions.includes('restore:xo-config'))
   })
+
+  test('restoring pool metadata is its own backup-archive action', () => {
+    assert.ok(getActionStrings('backup-archive').includes('restore:pool-metadata'))
+  })
 })

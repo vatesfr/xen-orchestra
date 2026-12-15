@@ -597,8 +597,13 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
   }
 
   /**
-   * Restricted to administrators: restoring a pool metadata archive overwrites the database of a
-   * pool, so no privilege can open this action to another user.
+   * Required privileges:
+   * - resource: backup-archive, action: restore:pool-metadata
+   * - resource: backup-archive, action: read
+   *
+   * No privilege is checked on the target pool: a user allowed to restore a pool metadata archive
+   * can overwrite the database of any pool. Only grant `restore:pool-metadata`, or `*` on
+   * `backup-archive`, to trusted users.
    *
    * Only pool metadata archives (`type: xo-pool-metadata-backup`) are accepted, any other archive
    * is not found.
@@ -617,7 +622,16 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
   @Example(taskLocation)
   @Extension('x-mcp-exposure', 'confirm')
   @Post('{id}/actions/restore_pool_metadata')
-  @Middlewares(json())
+  @Middlewares([
+    json(),
+    acl({
+      resource: 'backup-archive',
+      actions: ['restore:pool-metadata', 'read'],
+      objectId: 'params.id',
+      // any other archive is not found before the privileges are checked
+      getObject: autoBindService(BackupArchiveService, 'getPoolBackupArchive'),
+    }),
+  ])
   @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
   @Response(noContentResp.status, noContentResp.description)
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
