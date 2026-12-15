@@ -723,6 +723,8 @@ export type XoJob = BaseXoJob & {
       type?: string
       values?: {
         schedules?: XoSchedule['id'][]
+        // schedule.runSequence: start even if the previous run is still running, skip the steps whose job is running
+        allowConcurrentRuns?: boolean
         [key: string]: unknown
       }[]
       [key: string]: unknown

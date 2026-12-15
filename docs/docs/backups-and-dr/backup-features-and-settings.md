@@ -212,6 +212,8 @@ To create one, go to the **Backup** view, open the **Sequences** tab and click *
 
 Typical use: run the backup job first, then the replication job on the same VMs, without guessing how long the first one takes.
 
+A sequence does not start while its previous run is still running: if its last step is a mirror backup that takes several days, the following runs fail with `the job (…) is already running`, and none of its steps run, not even the first one. Check **Start even if the previous run is still running** to start it anyway: the steps whose job is still running are skipped with a warning in the log, the other ones run as usual. Each job still runs only once at a time.
+
 ## Smart backup {#smart-backup}
 
 There are two ways to select which VMs will be backed up:

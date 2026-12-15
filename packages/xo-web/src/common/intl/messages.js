@@ -554,6 +554,9 @@ const messages = {
   scheduleDelete: 'Delete',
   scheduleRun: 'Run schedule',
   scheduleSequence: 'Schedule sequence',
+  sequenceAllowConcurrentRuns: 'Start even if the previous run is still running',
+  sequenceAllowConcurrentRunsInfo:
+    'By default, a sequence does not start while its previous run is still running (e.g. a long mirror backup in its last step). If enabled, it starts anyway and skips the steps whose job is still running.',
   unnamedSchedule: 'Unnamed schedule',
   unnamedJob: 'Unnamed Job',
   deleteSelectedSchedules: 'Delete selected schedules',

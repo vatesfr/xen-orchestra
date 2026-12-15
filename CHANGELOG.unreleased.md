@@ -25,6 +25,7 @@
 - [XO6/VM] Edit the name, description and tags of a VM (PR [#11014](https://github.com/vatesfr/xen-orchestra/pull/11014))
 - [REST API] Expose `POST /rest/v0/backup-archives/actions/delete` to delete VM, XO config and pool metadata backup archives (PR [#10970](https://github.com/vatesfr/xen-orchestra/pull/10970))
 - [Administration/Proxies] Manage the proxies in Administration > Backup & Replication > Proxies: see their status, their available updates and the backup jobs and repositories using them, edit, upgrade, force upgrade or delete them (PR [#11008](https://github.com/vatesfr/xen-orchestra/pull/11008))
+- [Backup/Sequences] New option _Start even if the previous run is still running_: the sequence starts even if its previous run is still running (e.g. a long mirror backup in its last step), and skips the steps whose job is still running (PR [#11078](https://github.com/vatesfr/xen-orchestra/pull/11078))
 
 ### Bug fixes
 
@@ -75,6 +76,6 @@
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi minor
 - xo-server minor
-- xo-web patch
+- xo-web minor
 
 <!--packages-end-->
