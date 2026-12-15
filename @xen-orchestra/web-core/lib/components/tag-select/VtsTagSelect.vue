@@ -142,6 +142,7 @@ export type TagSelectChanges = {
 
 export type TagSelectTriggerBindings = {
   ref: (trigger: Element | ComponentPublicInstance | null) => void
+  disabled: boolean
 }
 
 type TagSource = {
@@ -291,13 +292,16 @@ const triggerButton = useTemplateRef('trigger')
 
 const slotTrigger = shallowRef<HTMLElement>()
 
-const triggerBindings: TagSelectTriggerBindings = {
-  ref: trigger => {
-    const element = trigger instanceof Element ? trigger : trigger?.$el
+function setSlotTrigger(trigger: Element | ComponentPublicInstance | null) {
+  const element = trigger instanceof Element ? trigger : trigger?.$el
 
-    slotTrigger.value = element instanceof HTMLElement ? element : undefined
-  },
+  slotTrigger.value = element instanceof HTMLElement ? element : undefined
 }
+
+const triggerBindings = computed<TagSelectTriggerBindings>(() => ({
+  ref: setSlotTrigger,
+  disabled: restricted,
+}))
 
 watchEffect(() => {
   const element = hasTriggerSlot.value ? slotTrigger.value : unrefElement(triggerButton)
