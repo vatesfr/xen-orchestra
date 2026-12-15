@@ -18,7 +18,7 @@ function mountUrlForm(name = '') {
 }
 
 describe('urlInputBindings', () => {
-  it('asks for a URL, none typed yet', () => {
+  it('asks for a URL, none typed yet, and tells that the XO server downloads the file', () => {
     const { form } = mountUrlForm()
 
     expect(form.urlInputBindings).toMatchObject({
@@ -26,15 +26,8 @@ describe('urlInputBindings', () => {
       required: true,
       modelValue: '',
       error: undefined,
+      info: form.t('import-from-url-info'),
     })
-  })
-})
-
-describe('urlInfo', () => {
-  it('tells that the XO server downloads the file', () => {
-    const { form } = mountUrlForm()
-
-    expect(form.urlInfo).toBe(form.t('import-from-url-info'))
   })
 })
 

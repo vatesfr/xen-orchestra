@@ -33,6 +33,16 @@ type VdiCreateOrImportFormData = BaseVdiFormData & {
 export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiTarget>) {
   const { t } = useI18n()
 
+  // An ISO SR only takes what the server downloads from a URL, and the server downloads into nothing else
+  const sourceDisabledReasons = computed<Partial<Record<VdiFormSource, string>>>(() =>
+    isIsoSrTarget(toValue(target))
+      ? {
+          [VDI_SOURCE.EMPTY]: t('not-available-for-iso-srs'),
+          [VDI_SOURCE.FILE]: t('not-available-for-iso-srs'),
+        }
+      : { [VDI_SOURCE.URL]: t('only-available-for-iso-srs') }
+  )
+
   const { canUseSourceOnSr, restrictedSources } = useVdiSourcePrivileges(target)
 
   const defaultSource = VDI_FORM_SOURCES.find(source => !restrictedSources.value.includes(source)) ?? VDI_SOURCE.EMPTY
@@ -49,7 +59,7 @@ export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiTarget>) {
   }
 
   const formData = reactive<VdiCreateOrImportFormData>({
-    // An ISO SR only takes what the server downloads from a URL
+    // Only the first source: the user picks the next ones
     source: isIsoSrTarget(toValue(target)) ? VDI_SOURCE.URL : defaultSource,
     sr: getDefaultSrId(),
     name_label: '',
@@ -111,6 +121,7 @@ export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiTarget>) {
   return {
     source: toRef(formData, 'source'),
     restrictedSources,
+    sourceDisabledReasons,
     srSelectBindings,
     nameInputBindings: useField('name_label', () => ({ label: t('vdi-name'), required: true })),
     descriptionInputBindings: useField('name_description', () => ({ label: t('vdi-description') })),

@@ -1,6 +1,6 @@
 import { useXoPbdCollection } from '@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'
 import { useXoSrUtils } from '@/modules/storage-repository/composables/xo-sr-utils.composable.ts'
-import { isSrWritable } from '@/modules/storage-repository/utils/xo-sr.util.ts'
+import { isIsoSr, isSrWritable } from '@/modules/storage-repository/utils/xo-sr.util.ts'
 import { useVdiSourcePrivileges } from '@/modules/vdi/composables/use-vdi-source-privileges.composable.ts'
 import type { VdiCreateOrImportPayload } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
 import { type NewVdiPayload, useXoVdiCreateJob } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
@@ -35,7 +35,10 @@ export function useVdiCreateOrImport(rawTarget: MaybeRefOrGetter<VdiTarget>) {
       return undefined
     }
 
-    if (!isSrWritable(sr.value)) {
+    // An ISO SR takes no disk, but the ISO the server downloads from a URL
+    const canTakeVdi = isSrWritable(sr.value) || isIsoSr(sr.value)
+
+    if (!canTakeVdi) {
       return t('sr-is-unwritable')
     }
 

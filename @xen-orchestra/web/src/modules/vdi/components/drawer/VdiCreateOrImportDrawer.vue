@@ -8,9 +8,16 @@
           <UiTitle>{{ t('general-information') }}</UiTitle>
           <VtsRequiredHint />
 
-          <VdiSourceSelector v-model="source" :is-import-running :restricted-sources />
+          <VdiSourceSelector
+            v-model="source"
+            :disabled-reasons="sourceDisabledReasons"
+            :is-import-running
+            :restricted-sources
+          />
 
           <VtsFileInput v-if="source === VDI_SOURCE.FILE" v-bind="fileBindings" />
+
+          <VdiFormTextInput v-if="source === VDI_SOURCE.URL" v-bind="urlInputBindings" />
 
           <div class="row">
             <VdiFormTextInput v-bind="nameInputBindings" />
@@ -85,6 +92,7 @@ const { t } = useI18n()
 const {
   source,
   restrictedSources,
+  sourceDisabledReasons,
   srSelectBindings,
   nameInputBindings,
   descriptionInputBindings,
@@ -96,6 +104,8 @@ const {
 const { allocatedSpaceBindings, readOnly, bootable, bootableDisabledReason } = sourceForms.empty
 
 const { fileBindings } = sourceForms.file
+
+const { urlInputBindings } = sourceForms.url
 
 // Every source but Empty imports existing content
 const confirmLabel = computed(() => (source.value === VDI_SOURCE.EMPTY ? t('action:create') : t('action:import')))

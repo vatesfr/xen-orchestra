@@ -75,6 +75,9 @@ function createSrTarget(overrides: Partial<FrontXoSr> = {}): VdiTarget {
   return { sr: { ...VDI_FORM_SR, $PBDs: [PLUGGED_PBD.id], ...overrides } }
 }
 
+// What makes an SR an ISO library, which the server downloads ISOs into
+const ISO_SR_FIELDS: Partial<FrontXoSr> = { SR_type: 'iso', content_type: 'iso' }
+
 // The payload the job was given when the composable used it, read when the job runs
 function getJobPayload(job: (typeof JOBS)[number]) {
   return (job.use.mock.calls[0] as [Ref<unknown>])[0]
@@ -103,6 +106,7 @@ describe('canOpenCreateOrImportDrawer', () => {
   it.each([
     ['a connected SR', createSrTarget()],
     ['a partially connected SR', createSrTarget({ $PBDs: [PLUGGED_PBD.id, UNPLUGGED_PBD.id] })],
+    ['a connected ISO SR', createSrTarget(ISO_SR_FIELDS)],
   ])('lets %s take a new VDI', (_, target) => {
     const result = mountVdiCreateOrImport(target)
 
@@ -111,7 +115,9 @@ describe('canOpenCreateOrImportDrawer', () => {
   })
 
   it.each([
-    ['an ISO SR', createSrTarget({ content_type: 'iso' }), 'sr-is-unwritable'],
+    ['an SR of another type holding ISOs', createSrTarget({ content_type: 'iso' }), 'sr-is-unwritable'],
+    ['the tools SR', createSrTarget({ ...ISO_SR_FIELDS, is_tools_sr: true }), 'sr-is-unwritable'],
+    ['an ISO SR without PBD', createSrTarget({ ...ISO_SR_FIELDS, $PBDs: [] }), 'sr-is-disconnected'],
     ['an SR without size', createSrTarget({ size: 0 }), 'sr-is-unwritable'],
     ['an SR without PBD', createSrTarget({ $PBDs: [] }), 'sr-is-disconnected'],
     ['an SR whose PBDs are all unplugged', createSrTarget({ $PBDs: [UNPLUGGED_PBD.id] }), 'sr-is-disconnected'],

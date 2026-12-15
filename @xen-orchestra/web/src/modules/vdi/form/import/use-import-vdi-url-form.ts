@@ -62,8 +62,11 @@ export function useImportVdiUrlForm(nameLabel: Ref<string>) {
   }
 
   return {
-    urlInputBindings: useField('url', () => ({ label: t('url'), required: true })),
-    urlInfo: t('import-from-url-info'),
+    urlInputBindings: useField('url', () => ({
+      label: t('url'),
+      required: true,
+      info: t('import-from-url-info'),
+    })),
     validate,
     buildPayload,
   }

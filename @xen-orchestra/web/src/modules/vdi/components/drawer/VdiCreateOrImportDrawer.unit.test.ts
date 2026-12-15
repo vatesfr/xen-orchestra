@@ -8,6 +8,7 @@ import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawe
 import { getInputMessage, getInputWrapper } from '@/test/find-input-labels.ts'
 import { findShownComponents } from '@/test/find-shown-components.ts'
 import { findTitles } from '@/test/find-titles.ts'
+import { findTooltipContent } from '@/test/find-tooltip-content.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { currentUserMock } from '@/test/mock-xo-current-user.ts'
@@ -17,10 +18,14 @@ import {
   createVdiUploadPrivilege,
   DETACHED_EMPTY_VDI_PAYLOAD,
   EMPTY_VDI_RESULT,
+  IMPORT_VDI_FROM_URL_PAYLOAD,
+  IMPORT_VDI_FROM_URL_RESULT,
   IMPORT_VDI_PAYLOAD,
   IMPORT_VDI_RESULT,
   EMPTY_VDI_PAYLOAD,
   VDI_FORM_FILE,
+  VDI_FORM_ISO_SR,
+  VDI_FORM_ISO_SR_TARGET,
   VDI_FORM_OTHER_SR,
   VDI_FORM_PV_VM,
   VDI_FORM_REPLACED_FILE,
@@ -119,11 +124,45 @@ it('preselects the SR the VDI is for', async () => {
 })
 
 describe('source', () => {
-  it('offers the File source, the URL one coming later', async () => {
-    const wrapper = await mountDrawer()
+  // Whether each source can be picked, and why not
+  async function findSources(wrapper: VueWrapper) {
+    return Promise.all(
+      [t('empty'), t('file'), t('url')].map(async label => {
+        const radioButton = getRadioButton(wrapper, label)
 
-    expect(getRadioButton(wrapper, t('file')).props('disabled')).toBe(false)
-    expect(getRadioButton(wrapper, t('url')).props('disabled')).toBe(true)
+        return [radioButton.props('disabled'), await findTooltipContent(radioButton.element)]
+      })
+    )
+  }
+
+  it.each([
+    ['a VM', { vm: VDI_FORM_VM }],
+    ['a regular SR', VDI_FORM_SR_TARGET],
+  ])('offers the Empty and File sources for %s, and tells that the URL one is for ISO SRs', async (_, target) => {
+    const wrapper = await mountDrawer({ target })
+
+    expect(await findSources(wrapper)).toEqual([
+      [false, undefined],
+      [false, undefined],
+      [true, t('only-available-for-iso-srs')],
+    ])
+    expect(findInfoTexts(wrapper)).not.toContain(t('import-already-in-progress'))
+  })
+
+  it('offers only the URL source for an ISO SR, already chosen, and tells why not the others', async () => {
+    const wrapper = await mountDrawer({ target: VDI_FORM_ISO_SR_TARGET })
+
+    expect(await findSources(wrapper)).toEqual([
+      [true, t('not-available-for-iso-srs')],
+      [true, t('not-available-for-iso-srs')],
+      [false, undefined],
+    ])
+    expect(getRadioButton(wrapper, t('url')).get('input').element.checked).toBe(true)
+  })
+
+  it('does not tell an ISO SR that an import runs: the File source is not for it', async () => {
+    const wrapper = await mountDrawer({ target: VDI_FORM_ISO_SR_TARGET, isImportRunning: true })
+
     expect(findInfoTexts(wrapper)).not.toContain(t('import-already-in-progress'))
   })
 
@@ -265,6 +304,59 @@ describe('File source', () => {
   })
 })
 
+describe('URL source', () => {
+  beforeEach(() => {
+    xoCollectionsMock.srs.value = [VDI_FORM_SR, VDI_FORM_ISO_SR]
+  })
+
+  it('shows the URL, and neither the file, the allocated space nor the options', async () => {
+    const wrapper = await mountDrawer({ target: VDI_FORM_ISO_SR_TARGET })
+
+    expect(getInputWrapper(wrapper, t('url')).get('input').element.value).toBe('')
+    expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([])
+    expect(findTitles(wrapper)).not.toContain(t('options'))
+  })
+
+  it('tells under the URL that the XO server downloads the file', async () => {
+    const wrapper = await mountDrawer({ target: VDI_FORM_ISO_SR_TARGET })
+
+    expect(getInputWrapper(wrapper, t('url')).text()).toContain(t('import-from-url-info'))
+  })
+
+  it('names the VDI after the file of the typed URL', async () => {
+    const wrapper = await mountDrawer({ target: VDI_FORM_ISO_SR_TARGET })
+
+    await getInputWrapper(wrapper, t('url')).get('input').setValue(IMPORT_VDI_FROM_URL_PAYLOAD.url)
+
+    expect(getInputWrapper(wrapper, t('vdi-name')).get('input').element.value).toBe('debian-13.iso')
+  })
+
+  it('is labeled to import', async () => {
+    const wrapper = await mountDrawer({ target: VDI_FORM_ISO_SR_TARGET })
+
+    expect(findDrawerButtonLabels(wrapper)).toEqual([t('cancel'), t('action:import')])
+  })
+
+  it('does not confirm an import without URL, and tells it under the URL with its info', async () => {
+    const wrapper = await mountDrawer({ target: VDI_FORM_ISO_SR_TARGET })
+
+    await submitDrawer(wrapper)
+
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+    expect(getInputMessage(wrapper, t('url'))).toEqual([t('import-from-url-info'), toDangerMessage(t('url-required'))])
+  })
+
+  it('confirms with the URL to import on the ISO SR', async () => {
+    const wrapper = await mountDrawer({ target: VDI_FORM_ISO_SR_TARGET })
+    await getInputWrapper(wrapper, t('url')).get('input').setValue(IMPORT_VDI_FROM_URL_PAYLOAD.url)
+    await getInputWrapper(wrapper, t('vdi-name')).get('input').setValue(IMPORT_VDI_FROM_URL_PAYLOAD.name_label)
+
+    await submitDrawer(wrapper)
+
+    expect(wrapper.emitted('confirm')).toEqual([[IMPORT_VDI_FROM_URL_RESULT]])
+  })
+})
+
 describe('confirm', () => {
   it.each([
     { sources: [], label: t('action:create') },
@@ -285,7 +377,7 @@ describe('confirm', () => {
 
     expect(wrapper.emitted('confirm')).toBeUndefined()
     expect(getInputMessage(wrapper, t('storage-repository'))).toEqual([toDangerMessage(t('sr-required'))])
-    expect(getInputMessage(wrapper, t('vdi-name'))).toEqual(toDangerMessage(t('name-required')))
+    expect(getInputMessage(wrapper, t('vdi-name'))).toEqual([toDangerMessage(t('name-required'))])
     expect(getInputMessage(wrapper, t('allocated-space'))).toEqual(toDangerMessage(t('allocated-space-required')))
   })
 

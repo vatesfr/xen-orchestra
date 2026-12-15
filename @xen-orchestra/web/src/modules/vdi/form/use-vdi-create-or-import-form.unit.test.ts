@@ -276,6 +276,20 @@ describe('for a user allowed to import only', () => {
   })
 })
 
+describe('sourceDisabledReasons', () => {
+  it.each([
+    ['only the URL source for a VM target', { vm: VDI_FORM_VM }, { url: t('only-available-for-iso-srs') }],
+    ['only the URL source for a regular SR target', VDI_FORM_SR_TARGET, { url: t('only-available-for-iso-srs') }],
+    [
+      'the Empty and File sources for an ISO SR target',
+      VDI_FORM_ISO_SR_TARGET,
+      { empty: t('not-available-for-iso-srs'), file: t('not-available-for-iso-srs') },
+    ],
+  ])('refuses %s, and tells why', async (_, target, reasons) => {
+    expect((await mountForm(target)).form.sourceDisabledReasons.value).toEqual(reasons)
+  })
+})
+
 describe('srSelectBindings', () => {
   beforeEach(() => {
     xoCollectionsMock.srs.value = [VDI_FORM_SR, VDI_FORM_ISO_SR, VDI_FORM_OTHER_ISO_SR]
