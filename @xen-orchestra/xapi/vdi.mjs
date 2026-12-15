@@ -49,7 +49,7 @@ async function checkVdiExport(stream) {
  *
  * @param {object} xapi
  * @param {string} vdiRef
- * @returns {Promise<object | undefined>} the host record, `undefined` if the VDI is not attached
+ * @returns {Promise<object | undefined>} the host record, `undefined` if the VDI is not attached or is attached on the pool master
  */
 async function getHostAttachingVdi(xapi, vdiRef) {
   for (const vbdRef of await xapi.getField('VDI', vdiRef, 'VBDs')) {
