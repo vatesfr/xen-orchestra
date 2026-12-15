@@ -8,7 +8,7 @@
           <UiTitle>{{ t('general-information') }}</UiTitle>
           <VtsRequiredHint />
 
-          <VdiSourceSelector v-model="source" :is-import-running />
+          <VdiSourceSelector v-model="source" :is-import-running :restricted-sources />
 
           <VtsFileInput v-if="source === VDI_SOURCE.FILE" v-bind="fileBindings" />
 
@@ -82,8 +82,15 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const { source, srSelectBindings, nameInputBindings, descriptionInputBindings, sourceForms, validateAndBuildPayload } =
-  useVdiCreateOrImportForm(() => target)
+const {
+  source,
+  restrictedSources,
+  srSelectBindings,
+  nameInputBindings,
+  descriptionInputBindings,
+  sourceForms,
+  validateAndBuildPayload,
+} = useVdiCreateOrImportForm(() => target)
 
 // Destructured so the template unwraps their refs
 const { allocatedSpaceBindings, readOnly, bootable, bootableDisabledReason } = sourceForms.empty

@@ -13,11 +13,13 @@ import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections
 import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
 import {
+  createVdiUploadPrivilege,
   DETACHED_EMPTY_VDI_PAYLOAD,
   EMPTY_VDI_RESULT,
   IMPORT_VDI_PAYLOAD,
   IMPORT_VDI_RESULT,
   EMPTY_VDI_PAYLOAD,
+  logInVdiUser,
   VDI_FORM_FILE,
   VDI_FORM_OTHER_SR,
   VDI_FORM_PV_VM,
@@ -130,6 +132,23 @@ describe('source', () => {
 
     expect(getRadioButton(wrapper, t('file')).props('disabled')).toBe(true)
     expect(findInfoTexts(wrapper)).toContain(t('import-already-in-progress'))
+  })
+
+  it('disables the source the user is not allowed to use, tells why, and starts on the allowed one', async () => {
+    logInVdiUser([createVdiUploadPrivilege()])
+
+    const wrapper = await mountDrawer()
+
+    expect(getRadioButton(wrapper, t('empty')).props()).toMatchObject({
+      disabled: true,
+      disabledReason: t('permission-required'),
+    })
+    expect(getRadioButton(wrapper, t('file')).props()).toMatchObject({ disabled: false, disabledReason: undefined })
+    expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([VtsFileInput])
+  })
+
+  it('gives no reason to a source every user may use', async () => {
+    expect(getRadioButton(await mountDrawer(), t('empty')).props('disabledReason')).toBeUndefined()
   })
 
   it.each([
