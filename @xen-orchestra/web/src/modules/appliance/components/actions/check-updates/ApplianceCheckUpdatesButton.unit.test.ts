@@ -1,7 +1,6 @@
 import ApplianceCheckUpdatesButton from '@/modules/appliance/components/actions/check-updates/ApplianceCheckUpdatesButton.vue'
 import { useXoaUpgrade } from '@/modules/appliance/composables/use-xoa-upgrade.composable.ts'
 import { useXoaPackages } from '@/modules/appliance/remote-resources/use-xoa-packages.ts'
-import type { ApplianceUpgrade } from '@/modules/appliance/types/appliance-upgrade.type.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -17,15 +16,18 @@ const checkUpdates = vi.fn()
 
 const isCheckingUpdates = ref(false)
 
-const upgrade = ref<ApplianceUpgrade>()
+const isUpgrading = ref(false)
+
+const upgradeInProgressMessage = ref<string>()
 
 beforeEach(() => {
   checkUpdates.mockReset()
   isCheckingUpdates.value = false
-  upgrade.value = undefined
+  isUpgrading.value = false
+  upgradeInProgressMessage.value = undefined
 
   packagesResource.mockReturnValue({ checkUpdates, isCheckingUpdates })
-  xoaUpgrade.mockReturnValue({ upgrade })
+  xoaUpgrade.mockReturnValue({ isUpgrading, upgradeInProgressMessage })
 })
 
 function mountButton() {
@@ -59,10 +61,11 @@ it('is enabled without hint when no update is being installed', () => {
 })
 
 it('is disabled, with the reason, while an update is being installed', () => {
-  upgrade.value = { phase: 'upgrade' }
+  isUpgrading.value = true
+  upgradeInProgressMessage.value = 'An update is being installed'
 
   const button = mountButton()
 
   expect(button.props('disabled')).toBe(true)
-  expect(button.props('hint')).toBe(t('job:xoa-upgrade:in-progress'))
+  expect(button.props('hint')).toBe('An update is being installed')
 })

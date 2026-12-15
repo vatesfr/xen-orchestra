@@ -134,13 +134,13 @@ it.each([
 })
 
 describe('job', () => {
-  it('links an existing job to the backup jobs list, with its name to copy', () => {
+  it('links an existing job to its detail page, with its name to copy', () => {
     job.value = { id: 'backup-job-456', name: 'Daily job' }
 
     const wrapper = mountCard()
 
     expect(findCardLabelledValues(wrapper)[t('job')]).toBe('Daily job')
-    expect(getCardRowLink(wrapper, t('job')).attributes('href')).toBe('/admin/backup-and-replication/jobs')
+    expect(getCardRowLink(wrapper, t('job')).attributes('href')).toBe('/admin/backup-job/backup-job-456/logs')
     expect(hasCardRowCopy(wrapper, t('job'))).toBe(true)
   })
 

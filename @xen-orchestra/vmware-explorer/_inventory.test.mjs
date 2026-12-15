@@ -242,4 +242,39 @@ describe('buildInventory', function () {
       ]
     )
   })
+
+  it('gives each disk the url of its datastore, as the import records it on a VDI', function () {
+    const disk = (key, unitNumber, datastore) => ({
+      attributes: { 'xsi:type': 'VirtualDisk' },
+      key,
+      unitNumber,
+      capacityInBytes: '1024',
+      backing: { fileName: '[ds] vm/vm.vmdk', datastore },
+    })
+    const { vms } = buildInventory({
+      ...EMPTY,
+      datastores: {
+        // a vCenter and an ESXi do not write the url the same way
+        'datastore-1': { summary: { url: 'ds:///vmfs/volumes/uuid-1/' } },
+        'datastore-2': { summary: { url: '/vmfs/volumes/uuid-2' } },
+        // an inaccessible datastore can come without its summary
+        'datastore-3': {},
+      },
+      vms: {
+        'vm-1': {
+          'config.hardware.device': {
+            VirtualDevice: [
+              disk('2000', '0', 'datastore-1'),
+              disk('2001', '1', 'datastore-2'),
+              disk('2002', '2', 'datastore-3'),
+            ],
+          },
+        },
+      },
+    })
+    assert.deepEqual(
+      vms[0].disks.map(({ datastoreUrl }) => datastoreUrl),
+      ['/vmfs/volumes/uuid-1', '/vmfs/volumes/uuid-2', undefined]
+    )
+  })
 })

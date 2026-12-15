@@ -3,6 +3,7 @@ import AppliancePackagesAccordion from '@/modules/appliance/components/packages/
 import ApplianceUpgradeProgress from '@/modules/appliance/components/version/ApplianceUpgradeProgress.vue'
 import ApplianceVersionBlock from '@/modules/appliance/components/version/ApplianceVersionBlock.vue'
 import ApplianceVersionCard from '@/modules/appliance/components/version/ApplianceVersionCard.vue'
+import { useXoaPackages } from '@/modules/appliance/remote-resources/use-xoa-packages.ts'
 import type { AppliancePackage } from '@/modules/appliance/types/appliance-package.type.ts'
 import type { ApplianceUpgrade } from '@/modules/appliance/types/appliance-upgrade.type.ts'
 import type { FrontXoVmSnapshot } from '@/modules/snapshot/components/remote-resources/use-xo-vm-snapshot-collection.ts'
@@ -12,8 +13,11 @@ import { findParts } from '@/test/find-parts.ts'
 import { findCardLabelledValues } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import VtsStateHeroIllustration from '@core/components/state-hero/VtsStateHeroIllustration.vue'
+import UiAlert from '@core/components/ui/alert/UiAlert.vue'
+import UiButton from '@core/components/ui/button/UiButton.vue'
 import { formatDateTime } from '@core/utils/time.util.ts'
 import { findAccentedInfos, findAccentedTags } from '@core-test/find-accented-labels.ts'
 import { findLinks } from '@core-test/find-links.ts'
@@ -23,6 +27,7 @@ type VersionCardProps = {
   channel: string
   changelogUrl: string
   checking: boolean
+  checkFailed: boolean
   lastCheckedAt?: number
   hasUpdates: boolean
   packages: AppliancePackage[]
@@ -41,12 +46,23 @@ const UPDATE_AVAILABLE: VersionCardProps = {
   channel: 'stable',
   changelogUrl: CHANGELOG_URL,
   checking: false,
+  checkFailed: false,
   hasUpdates: true,
   packages: PACKAGES,
   registered: true,
   currentVersion: '5.100.0',
   nextVersion: '5.101.0',
 }
+
+const packagesResource = mockedExport(useXoaPackages)
+
+const checkUpdates = vi.fn()
+
+beforeEach(() => {
+  checkUpdates.mockReset()
+
+  packagesResource.mockReturnValue({ checkUpdates })
+})
 
 // The upgrade button runs its own jobs, the progress, the version blocks and the packages are covered by their own test
 function mountCard(props: Partial<VersionCardProps> = {}) {
@@ -95,6 +111,16 @@ describe('tag', () => {
 
   it('tells the appliance is up to date', () => {
     expect(findAccentedTags(mountCard({ hasUpdates: false }))).toEqual([{ label: t('up-to-date'), accent: 'success' }])
+  })
+
+  it('shows no tag when the check failed', () => {
+    expect(findAccentedTags(mountCard({ checkFailed: true, hasUpdates: false }))).toEqual([])
+  })
+
+  it('still warns the updates are blocked when the check failed on a not registered appliance', () => {
+    expect(findAccentedTags(mountCard({ checkFailed: true, hasUpdates: false, registered: false }))).toEqual([
+      { label: t('appliance:updates-blocked'), accent: 'warning' },
+    ])
   })
 
   it('tells an update is available', () => {
@@ -342,6 +368,64 @@ describe('when an update is available', () => {
     await wrapper.setProps({ upgrade: { phase: 'snapshot' } })
 
     expect(wrapper.findComponent(ApplianceUpgradeButton).exists()).toBe(true)
+  })
+})
+
+describe('when the check failed', () => {
+  // a failed check lists no package, hence no update
+  const CHECK_FAILED: Partial<VersionCardProps> = {
+    checkFailed: true,
+    hasUpdates: false,
+    packages: [],
+    currentVersion: undefined,
+    nextVersion: undefined,
+  }
+
+  it('does not tell the appliance is up to date', () => {
+    const wrapper = mountCard(CHECK_FAILED)
+
+    expect(wrapper.find('.appliance-version-up-to-date').exists()).toBe(false)
+    expect(findVersionBlocks(wrapper)).toEqual([
+      { label: t('appliance:you-run'), version: t('unknown'), detail: undefined, variant: 'neutral' },
+      { label: t('appliance:next-version'), version: t('unknown'), detail: undefined, variant: 'unknown' },
+    ])
+  })
+
+  it('offers no install', () => {
+    expect(mountCard(CHECK_FAILED).findComponent(ApplianceUpgradeButton).exists()).toBe(false)
+  })
+
+  it('tells the check failed, and offers to check again', async () => {
+    const wrapper = mountCard(CHECK_FAILED)
+    const alert = wrapper.getComponent(UiAlert)
+
+    expect(alert.props('accent')).toBe('danger')
+    expect(alert.text()).toContain(t('appliance:check-failed'))
+    expect(alert.text()).toContain(t('appliance:check-failed-description'))
+
+    await alert.getComponent(UiButton).trigger('click')
+
+    expect(checkUpdates).toHaveBeenCalledOnce()
+  })
+
+  it('offers no link to what is new', () => {
+    expect(findLinks(mountCard(CHECK_FAILED))).toEqual([])
+  })
+
+  it('tells nothing failed while checking again', () => {
+    expect(
+      mountCard({ ...CHECK_FAILED, checking: true })
+        .findComponent(UiAlert)
+        .exists()
+    ).toBe(false)
+  })
+
+  it('shows the check message while checking again', () => {
+    const wrapper = mountCard({ ...CHECK_FAILED, checking: true })
+
+    expect(wrapper.get('.appliance-version-up-to-date [role="status"]').text()).toBe(
+      t('appliance:checking-for-updates')
+    )
   })
 })
 

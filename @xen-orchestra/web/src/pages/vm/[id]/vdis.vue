@@ -21,7 +21,7 @@
                 {{ t('action:add') }}
               </UiDropdownButton>
             </template>
-            <VmNewVdiButton :vm />
+            <VdiCreateOrImportButton :target="{ vm }" />
             <VmAttachVdiButton :vm />
           </VtsResponsiveMenu>
         </template>
@@ -34,11 +34,11 @@
 </template>
 
 <script setup lang="ts">
+import VdiCreateOrImportButton from '@/modules/vdi/components/actions/create-or-import/VdiCreateOrImportButton.vue'
 import VdiSidePanel from '@/modules/vdi/components/list/panel/VdiSidePanel.vue'
 import VdisTable from '@/modules/vdi/components/list/VdisTable.vue'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
 import VmAttachVdiButton from '@/modules/vm/components/actions/attach-vdi/VmAttachVdiButton.vue'
-import VmNewVdiButton from '@/modules/vm/components/actions/new-vdi/VmNewVdiButton.vue'
 import { useXoVmVbdsUtils } from '@/modules/vm/composables/xo-vm-vbd-utils.composable.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { useXoVmVdisCollection } from '@/modules/vm/remote-resources/use-xo-vm-vdis-collection.ts'

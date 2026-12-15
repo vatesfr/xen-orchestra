@@ -33,4 +33,4 @@ A helper used by a second test file moves to the package's test infrastructure â
 
 ## Unmounting
 
-Each package's `setup.ts` calls `enableAutoUnmount(afterEach)`, so every wrapper is unmounted after the test that created it. Never unmount by hand for cleanup, and never mount in `beforeAll`: that wrapper would be torn down after the first test. The one `wrapper.unmount()` allowed is the act of a test asserting what `onUnmounted` does.
+Each package's `setup.ts` calls `registerTestCleanup()` (`@core-test/register-test-cleanup.ts`), so every wrapper is unmounted after the test that created it, and the Pinias of that test are disposed. For the same reason, never build the `global` mount options once for a whole file: the Pinia they hold is disposed after the first test. Never unmount by hand for cleanup, and never mount in `beforeAll`: that wrapper would be torn down after the first test. The one `wrapper.unmount()` allowed is the act of a test asserting what `onUnmounted` does.

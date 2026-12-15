@@ -118,3 +118,16 @@ describe('sort', () => {
     expect(findTableColumn(wrapper, t('vm'))).toEqual(['Newest VM', 'Recent VM', 'Old VM'])
   })
 })
+
+describe('job', () => {
+  it('links the job to its detail page, with the backup job icon', () => {
+    const jobLink = findTableColumnCells(
+      mountTable(createBackupLog({ jobId: 'backup-job-42' as NonNullable<FrontXoBackupLog['jobId']> })),
+      t('job')
+    )[0].getComponent(UiLink)
+
+    expect(jobLink.text()).toBe('QA delta')
+    expect(jobLink.attributes('href')).toBe('/admin/backup-job/backup-job-42/logs')
+    expect(jobLink.props('icon')).toBe('object:backup-job')
+  })
+})

@@ -6,6 +6,7 @@ import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import UiDropdown from '@core/components/ui/dropdown/UiDropdown.vue'
 import UiLoader from '@core/components/ui/loader/UiLoader.vue'
 import { createGlobalTestConfig } from '@core-test/create-global-test-config.ts'
+import { getButton, getUiButton } from '@core-test/get-button.ts'
 import { t } from '@core-test/i18n.ts'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { Window as HappyDomWindow } from 'happy-dom'
@@ -24,32 +25,24 @@ type TagSelectProps = {
   busy?: boolean
 }
 
-function mountTagSelect({ tags = ['production', 'web'], suggestions = SUGGESTIONS, ...props }: TagSelectProps = {}) {
+function mountTagSelect({
+  tags = ['production', 'web'],
+  suggestions = SUGGESTIONS,
+  withTrigger = false,
+  attached = false,
+  ...props
+}: TagSelectProps & { withTrigger?: boolean; attached?: boolean } = {}) {
   return mount(VtsTagSelect, {
     props: { tags, suggestions, ...props },
+    slots: withTrigger
+      ? {
+          trigger:
+            '<template #trigger="{ bindings }"><button v-bind="bindings" type="button" class="custom-trigger">Tags</button></template>',
+        }
+      : {},
+    attachTo: attached ? document.body : undefined,
     global: createGlobalTestConfig(),
   })
-}
-
-// By its accessible name: its text, or its `aria-label` for an icon button, which has no text
-function getButton(wrapper: VueWrapper, label: string) {
-  const button = wrapper.findAll('button').find(button => (button.text() || button.attributes('aria-label')) === label)
-
-  if (button === undefined) {
-    throw new Error(`No button "${label}"`)
-  }
-
-  return button
-}
-
-function getUiButton(wrapper: VueWrapper, label: string) {
-  const button = wrapper.findAllComponents(UiButton).find(button => button.text() === label)
-
-  if (button === undefined) {
-    throw new Error(`No UiButton "${label}"`)
-  }
-
-  return button
 }
 
 async function clickButton(wrapper: VueWrapper, label: string) {
@@ -78,6 +71,10 @@ function findOptions(wrapper: VueWrapper) {
 
 function findOptionTags(wrapper: VueWrapper) {
   return findOptions(wrapper).map(({ tag }) => tag)
+}
+
+function findActiveOptionTag(wrapper: VueWrapper) {
+  return findOptions(wrapper).find(({ dropdown }) => dropdown.props('hover'))?.tag
 }
 
 function findCheckedOptionTags(wrapper: VueWrapper) {
@@ -127,6 +124,19 @@ function isDropdownOpen(wrapper: VueWrapper) {
 
 const DEFAULT_VIEWPORT_WIDTH = 1024
 
+async function openOnMeasuredTrigger(wrapper: VueWrapper, triggerSelector: string) {
+  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(DEFAULT_VIEWPORT_WIDTH)
+  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(1000)
+  await flushPromises()
+
+  const trigger = wrapper.get(triggerSelector)
+  trigger.element.getBoundingClientRect = () => new DOMRect(0, 100, 300, 40)
+  await trigger.trigger('click')
+  await flushPromises()
+
+  return wrapper.get<HTMLElement>('.dropdown-list').element
+}
+
 function setViewportWidth(width: number) {
   ;(window as unknown as HappyDomWindow).happyDOM.setViewport({ width })
 }
@@ -169,6 +179,32 @@ describe('trigger', () => {
 
     expect(wrapper.getComponent(UiButtonIcon).props('disabled')).toBe(false)
     expect(wrapper.findComponent(UiLoader).exists()).toBe(false)
+  })
+
+  it('replaces the button with the trigger slot, which opens the dropdown', async () => {
+    const wrapper = mountTagSelect({ withTrigger: true })
+
+    expect(wrapper.findComponent(UiButton).exists()).toBe(false)
+
+    await flushPromises()
+    await wrapper.get('.custom-trigger').trigger('click')
+    await flushPromises()
+
+    expect(findOptionTags(wrapper)).toEqual(['analytics', 'db', 'production', 'web'])
+  })
+
+  it('gives the focus back to the trigger slot when the dropdown closes', async () => {
+    const wrapper = mountTagSelect({ withTrigger: true, attached: true })
+    const trigger = wrapper.get('.custom-trigger')
+
+    await flushPromises()
+    await trigger.trigger('click')
+    await flushPromises()
+    await clickButton(wrapper, t('cancel'))
+
+    expect(document.activeElement).toBe(trigger.element)
+
+    wrapper.unmount()
   })
 })
 
@@ -242,6 +278,16 @@ describe('options', () => {
     await openTagSelect(wrapper)
 
     expect(wrapper.get('.scoped-tag-hint').text()).toBe(t('scoped-tag-hint'))
+  })
+
+  it('keeps the active option when given the same suggestions again', async () => {
+    const wrapper = mountTagSelect()
+
+    await openTagSelect(wrapper)
+    await wrapper.setProps({ suggestions: SUGGESTIONS.map(suggestion => ({ ...suggestion })) })
+    await flushPromises()
+
+    expect(findActiveOptionTag(wrapper)).toBe('production')
   })
 })
 
@@ -400,6 +446,20 @@ describe('saving', () => {
   })
 })
 
+describe('closing', () => {
+  it('emits close once the dropdown is closed, not when it opens', async () => {
+    const wrapper = mountTagSelect()
+
+    await openTagSelect(wrapper)
+
+    expect(wrapper.emitted('close')).toBeUndefined()
+
+    await clickButton(wrapper, t('cancel'))
+
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+})
+
 describe('selecting all the tags', () => {
   it('adds all the listed tags missing from the current tags', async () => {
     const wrapper = mountTagSelect()
@@ -526,7 +586,10 @@ describe('empty tag', () => {
 })
 
 describe('dropdown layout', () => {
-  afterEach(() => setViewportWidth(DEFAULT_VIEWPORT_WIDTH))
+  afterEach(() => {
+    setViewportWidth(DEFAULT_VIEWPORT_WIDTH)
+    vi.restoreAllMocks()
+  })
 
   it('floats the dropdown next to its trigger on a large screen', async () => {
     const wrapper = mountTagSelect()
@@ -537,6 +600,20 @@ describe('dropdown layout', () => {
 
     expect(dropdown.classes('fullscreen')).toBe(false)
     expect(dropdown.element.style.position).toBe('fixed')
+  })
+
+  it('covers a trigger slot, at the same width', async () => {
+    const dropdown = await openOnMeasuredTrigger(mountTagSelect({ withTrigger: true }), '.custom-trigger')
+
+    expect(dropdown.style.width).toBe('300px')
+    expect(dropdown.style.transform).toBe('translate(0px, 100px)')
+  })
+
+  it('floats below a trigger button, at its own width', async () => {
+    const dropdown = await openOnMeasuredTrigger(mountTagSelect(), '.ui-button')
+
+    expect(dropdown.style.width).toBe('')
+    expect(dropdown.style.transform).toBe('translate(0px, 140px)')
   })
 
   it('opens the dropdown fullscreen on a small screen', async () => {

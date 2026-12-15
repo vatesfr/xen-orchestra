@@ -11,6 +11,7 @@
 import VtsInputWrapper, { type InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import UiInput from '@core/components/ui/input/UiInput.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -27,9 +28,7 @@ const typedText = ref('')
 const isErrorVisible = ref(false)
 
 const errorMessage = computed<InputWrapperMessage | undefined>(() =>
-  isErrorVisible.value
-    ? { content: t('form:error:must-match', { text: confirmationText }), accent: 'danger' }
-    : undefined
+  isErrorVisible.value ? toDangerMessage(t('form:error:must-match', { text: confirmationText })) : undefined
 )
 
 watch(typedText, () => {

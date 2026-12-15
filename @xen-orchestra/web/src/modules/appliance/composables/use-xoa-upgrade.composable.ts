@@ -6,11 +6,13 @@ import { useXoaPackages } from '@/modules/appliance/remote-resources/use-xoa-pac
 import type { ApplianceUpgrade } from '@/modules/appliance/types/appliance-upgrade.type.ts'
 import { useXoTaskCollection } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-// name given by xoa PR #298, prefixed by createAction
 const UPGRADE_TASK_NAME = 'REST API: upgrade XO appliance'
 
 export function useXoaUpgrade() {
+  const { t } = useI18n()
+
   const { sortedTasks } = useXoTaskCollection()
 
   const { xoaVm } = useXoaVm()
@@ -19,7 +21,7 @@ export function useXoaUpgrade() {
 
   const { run: runSnapshot, isRunning: isTakingSnapshot, errorMessage: snapshotErrorMessage } = useXoaSnapshotJob(xoaVm)
 
-  const { run: runUpgrade, isRunning: isUpgrading } = useXoaUpgradeJob()
+  const { run: runUpgrade, isRunning: isRunningUpgrade } = useXoaUpgradeJob()
 
   const upgradeTask = computed(() => {
     return sortedTasks.value.find(task => task.status === 'pending' && task.properties.name === UPGRADE_TASK_NAME)
@@ -34,11 +36,21 @@ export function useXoaUpgrade() {
       return { phase: 'snapshot' }
     }
 
-    if (isUpgrading.value) {
+    if (isRunningUpgrade.value) {
       return { phase: 'upgrade' }
     }
 
     return undefined
+  })
+
+  const isUpgrading = computed(() => upgrade.value !== undefined)
+
+  const upgradeInProgressMessage = computed(() => {
+    if (upgrade.value === undefined) {
+      return undefined
+    }
+
+    return t('job:xoa-upgrade:in-progress')
   })
 
   function runUpgradeJob() {
@@ -57,6 +69,8 @@ export function useXoaUpgrade() {
 
   return {
     upgrade,
+    isUpgrading,
+    upgradeInProgressMessage,
     startUpgrade,
     snapshotErrorMessage,
   }

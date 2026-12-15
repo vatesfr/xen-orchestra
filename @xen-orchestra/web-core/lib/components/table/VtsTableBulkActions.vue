@@ -109,7 +109,9 @@ const maxCollapsedCount = computed(
   () => unpinnedActions.value.length + (unpinnedActions.value.length < actions.length ? 1 : 0)
 )
 
-const { collapsedCount, reset } = useCollapseOnOverflow(container, content, maxCollapsedCount)
+const { collapsedCount, reset } = useCollapseOnOverflow(container, content, maxCollapsedCount, {
+  followContentWidth: true,
+})
 
 const collapsedActions = computed(() => {
   if (uiStore.isSmall || collapsedCount.value > unpinnedActions.value.length) {

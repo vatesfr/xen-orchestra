@@ -67,6 +67,7 @@ const sections = computed<AdminMenuSection[]>(() => [
         to: { name: '/admin/backup-and-replication/backup-repositories' },
       },
       { label: t('logs'), href: undefined, to: { name: '/admin/backup-and-replication/logs' } },
+      { label: t('proxies'), href: undefined, to: { name: '/admin/backup-and-replication/proxies' } },
     ],
   },
   {

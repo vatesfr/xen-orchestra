@@ -218,10 +218,12 @@ describe('mirrorVms', () => {
 })
 
 describe('matchedSelectionItems', () => {
-  it('previews the VMs matching the selection query', () => {
+  it('previews the VMs matching the selection query, with their pool', () => {
     const form = mountSourceForm({ scopeType: 'smart', vmFilter: 'tags:dev' })
 
-    expect(form.matchedSelectionItems).toEqual([toVmQueryPreviewItem(DB_VM.id, DB_VM.name_label, DB_VM.power_state)])
+    expect(form.matchedSelectionItems).toEqual([
+      { ...toVmQueryPreviewItem(DB_VM.id, DB_VM.name_label, DB_VM.power_state), poolId: DB_VM.$pool },
+    ])
   })
 
   it('previews the backed up VMs matching the selection query of a mirror backup', () => {
@@ -232,11 +234,11 @@ describe('matchedSelectionItems', () => {
 })
 
 describe('selectedSelectionItems', () => {
-  it('previews the manually selected VMs', () => {
+  it('previews the manually selected VMs, with their pool', () => {
     const form = mountSourceForm({ scopeType: 'manual', vmIds: [WEB_VM.id] })
 
     expect(form.selectedSelectionItems).toEqual([
-      toVmQueryPreviewItem(WEB_VM.id, WEB_VM.name_label, WEB_VM.power_state),
+      { ...toVmQueryPreviewItem(WEB_VM.id, WEB_VM.name_label, WEB_VM.power_state), poolId: WEB_VM.$pool },
     ])
   })
 })

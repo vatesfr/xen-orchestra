@@ -1,5 +1,6 @@
 import {
   Body,
+  Delete,
   Example,
   Extension,
   Get,
@@ -20,7 +21,7 @@ import { json } from 'express'
 import { provide } from 'inversify-binding-decorators'
 import type { Request as ExRequest } from 'express'
 import type { XoApp, XoProxy, XoVm } from '@vates/types'
-import { forbiddenOperation, incorrectState } from 'xo-common/api-errors.js'
+import { forbiddenOperation, incorrectState, noSuchObject } from 'xo-common/api-errors.js'
 
 import { acl, actionFromBody } from '../middlewares/acl.middleware.mjs'
 import type { UpdateProxyRequestBody } from './proxy.type.mjs'
@@ -51,6 +52,26 @@ import {
 import type { SendObjects } from '../helpers/helper.type.mjs'
 import { XoController } from '../abstract-classes/xo-controller.mjs'
 import { RestApi } from '../rest-api/rest-api.mjs'
+
+/**
+ * The vm destroyed along with the proxy for the ACL middleware: empty
+ * when the proxy has no vm, or when the proxy or its VM no longer exists
+ */
+export async function getProxyVms(restApi: RestApi, id: XoProxy['id']): Promise<XoVm[]> {
+  try {
+    const vmUuid = await restApi.xoApp.getProxyVmUuid(id)
+    if (vmUuid === undefined) {
+      return []
+    }
+
+    return [restApi.getObject<XoVm>(vmUuid, 'VM')]
+  } catch (error) {
+    if (noSuchObject.is(error)) {
+      return []
+    }
+    throw error
+  }
+}
 
 function isProxyUnreachable(error: unknown): boolean {
   return error instanceof Error && 'code' in error && error.code === 'PROXY_UNREACHABLE'
@@ -309,5 +330,41 @@ export class ProxyController extends XoController<XoProxy> {
     }
 
     await this.restApi.xoApp.updateProxy(proxyId, { address, name, vmUuid }, { requireAddressOrVm: true })
+  }
+
+  /**
+   * Deletes a proxy
+   *
+   * Destroys the VM of the proxy, if it has one, with its disks and snapshots, then removes the proxy from Xen Orchestra.
+   *
+   * Required privileges:
+   * - resource: proxy, action: delete
+   * - resource: vm, action: delete (on the VM of the proxy, if it has one)
+   *
+   * @example id "e625ea0c-a876-405a-b838-109d762efe88"
+   */
+  @Extension('x-mcp-exposure', 'confirm')
+  @Delete('{id}')
+  @Middlewares(
+    acl([
+      {
+        resource: 'proxy',
+        action: 'delete',
+        objectId: 'params.id',
+        getObject: ({ restApi }) => restApi.xoApp.getProxy,
+      },
+      {
+        resource: 'vm',
+        action: 'delete',
+        objects: ({ req, restApi }) => getProxyVms(restApi, req.params.id as XoProxy['id']),
+      },
+    ])
+  )
+  @SuccessResponse(noContentResp.status, noContentResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(internalServerErrorResp.status, internalServerErrorResp.description)
+  async deleteProxy(@Path() id: string): Promise<void> {
+    await this.restApi.xoApp.destroyProxy(id as XoProxy['id'])
   }
 }

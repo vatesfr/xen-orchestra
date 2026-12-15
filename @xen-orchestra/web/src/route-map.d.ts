@@ -95,6 +95,7 @@ declare module 'vue-router/auto-routes' {
       | '/admin/backup-and-replication/backup-repositories'
       | '/admin/backup-and-replication/jobs'
       | '/admin/backup-and-replication/logs'
+      | '/admin/backup-and-replication/proxies'
     >,
     '/admin/backup-and-replication/archives': RouteRecordInfo<
       '/admin/backup-and-replication/archives',
@@ -147,6 +148,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/admin/backup-and-replication/proxies': RouteRecordInfo<
+      '/admin/backup-and-replication/proxies',
+      '/admin/backup-and-replication/proxies',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/admin/backup-archive/[id]': RouteRecordInfo<
       '/admin/backup-archive/[id]',
       '/admin/backup-archive/:id',
@@ -165,6 +173,44 @@ declare module 'vue-router/auto-routes' {
     '/admin/backup-archive/[id]/vdis': RouteRecordInfo<
       '/admin/backup-archive/[id]/vdis',
       '/admin/backup-archive/:id/vdis',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/backup-job/[id]': RouteRecordInfo<
+      '/admin/backup-job/[id]',
+      '/admin/backup-job/:id',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | '/admin/backup-job/[id]/backed-up-vms'
+      | '/admin/backup-job/[id]/backup-targets'
+      | '/admin/backup-job/[id]/configuration'
+      | '/admin/backup-job/[id]/logs'
+    >,
+    '/admin/backup-job/[id]/backed-up-vms': RouteRecordInfo<
+      '/admin/backup-job/[id]/backed-up-vms',
+      '/admin/backup-job/:id/backed-up-vms',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/backup-job/[id]/backup-targets': RouteRecordInfo<
+      '/admin/backup-job/[id]/backup-targets',
+      '/admin/backup-job/:id/backup-targets',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/backup-job/[id]/configuration': RouteRecordInfo<
+      '/admin/backup-job/[id]/configuration',
+      '/admin/backup-job/:id/configuration',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/backup-job/[id]/logs': RouteRecordInfo<
+      '/admin/backup-job/[id]/logs',
+      '/admin/backup-job/:id/logs',
       { id: ParamValue<true> },
       { id: ParamValue<false> },
       | never
@@ -298,6 +344,7 @@ declare module 'vue-router/auto-routes' {
       | '/host/[id]/console'
       | '/host/[id]/dashboard'
       | '/host/[id]/networks'
+      | '/host/[id]/stats'
       | '/host/[id]/storage'
       | '/host/[id]/system'
       | '/host/[id]/tasks'
@@ -320,6 +367,13 @@ declare module 'vue-router/auto-routes' {
     '/host/[id]/networks': RouteRecordInfo<
       '/host/[id]/networks',
       '/host/:id/networks',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/host/[id]/stats': RouteRecordInfo<
+      '/host/[id]/stats',
+      '/host/:id/stats',
       { id: ParamValue<true> },
       { id: ParamValue<false> },
       | never
@@ -382,10 +436,12 @@ declare module 'vue-router/auto-routes' {
       | '/pool/[id]/dashboard'
       | '/pool/[id]/hosts'
       | '/pool/[id]/networks'
+      | '/pool/[id]/stats'
       | '/pool/[id]/storage'
       | '/pool/[id]/system'
       | '/pool/[id]/tasks'
       | '/pool/[id]/traffic-rules'
+      | '/pool/[id]/updates'
       | '/pool/[id]/vms'
     >,
     '/pool/[id]/dashboard': RouteRecordInfo<
@@ -405,6 +461,13 @@ declare module 'vue-router/auto-routes' {
     '/pool/[id]/networks': RouteRecordInfo<
       '/pool/[id]/networks',
       '/pool/:id/networks',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/pool/[id]/stats': RouteRecordInfo<
+      '/pool/[id]/stats',
+      '/pool/:id/stats',
       { id: ParamValue<true> },
       { id: ParamValue<false> },
       | never
@@ -433,6 +496,13 @@ declare module 'vue-router/auto-routes' {
     '/pool/[id]/traffic-rules': RouteRecordInfo<
       '/pool/[id]/traffic-rules',
       '/pool/:id/traffic-rules',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/pool/[id]/updates': RouteRecordInfo<
+      '/pool/[id]/updates',
+      '/pool/:id/updates',
       { id: ParamValue<true> },
       { id: ParamValue<false> },
       | never
@@ -527,6 +597,7 @@ declare module 'vue-router/auto-routes' {
       | '/vm/[id]/dashboard'
       | '/vm/[id]/networks'
       | '/vm/[id]/snapshots'
+      | '/vm/[id]/stats'
       | '/vm/[id]/system'
       | '/vm/[id]/tasks'
       | '/vm/[id]/vdis'
@@ -562,6 +633,13 @@ declare module 'vue-router/auto-routes' {
     '/vm/[id]/snapshots': RouteRecordInfo<
       '/vm/[id]/snapshots',
       '/vm/:id/snapshots',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/vm/[id]/stats': RouteRecordInfo<
+      '/vm/[id]/stats',
+      '/vm/:id/stats',
       { id: ParamValue<true> },
       { id: ParamValue<false> },
       | never
@@ -664,6 +742,7 @@ declare module 'vue-router/auto-routes' {
         | '/admin/backup-and-replication/backup-repositories'
         | '/admin/backup-and-replication/jobs'
         | '/admin/backup-and-replication/logs'
+        | '/admin/backup-and-replication/proxies'
       views:
         | 'default'
     }
@@ -712,6 +791,12 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/pages/admin/backup-and-replication/proxies.vue': {
+      routes:
+        | '/admin/backup-and-replication/proxies'
+      views:
+        | never
+    }
     'src/pages/admin/backup-archive/[id].vue': {
       routes:
         | '/admin/backup-archive/[id]'
@@ -729,6 +814,40 @@ declare module 'vue-router/auto-routes' {
     'src/pages/admin/backup-archive/[id]/vdis.vue': {
       routes:
         | '/admin/backup-archive/[id]/vdis'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-job/[id].vue': {
+      routes:
+        | '/admin/backup-job/[id]'
+        | '/admin/backup-job/[id]/backed-up-vms'
+        | '/admin/backup-job/[id]/backup-targets'
+        | '/admin/backup-job/[id]/configuration'
+        | '/admin/backup-job/[id]/logs'
+      views:
+        | 'default'
+    }
+    'src/pages/admin/backup-job/[id]/backed-up-vms.vue': {
+      routes:
+        | '/admin/backup-job/[id]/backed-up-vms'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-job/[id]/backup-targets.vue': {
+      routes:
+        | '/admin/backup-job/[id]/backup-targets'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-job/[id]/configuration.vue': {
+      routes:
+        | '/admin/backup-job/[id]/configuration'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-job/[id]/logs.vue': {
+      routes:
+        | '/admin/backup-job/[id]/logs'
       views:
         | never
     }
@@ -845,6 +964,7 @@ declare module 'vue-router/auto-routes' {
         | '/host/[id]/console'
         | '/host/[id]/dashboard'
         | '/host/[id]/networks'
+        | '/host/[id]/stats'
         | '/host/[id]/storage'
         | '/host/[id]/system'
         | '/host/[id]/tasks'
@@ -867,6 +987,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/host/[id]/networks.vue': {
       routes:
         | '/host/[id]/networks'
+      views:
+        | never
+    }
+    'src/pages/host/[id]/stats.vue': {
+      routes:
+        | '/host/[id]/stats'
       views:
         | never
     }
@@ -920,10 +1046,12 @@ declare module 'vue-router/auto-routes' {
         | '/pool/[id]/dashboard'
         | '/pool/[id]/hosts'
         | '/pool/[id]/networks'
+        | '/pool/[id]/stats'
         | '/pool/[id]/storage'
         | '/pool/[id]/system'
         | '/pool/[id]/tasks'
         | '/pool/[id]/traffic-rules'
+        | '/pool/[id]/updates'
         | '/pool/[id]/vms'
       views:
         | 'default'
@@ -943,6 +1071,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/pool/[id]/networks.vue': {
       routes:
         | '/pool/[id]/networks'
+      views:
+        | never
+    }
+    'src/pages/pool/[id]/stats.vue': {
+      routes:
+        | '/pool/[id]/stats'
       views:
         | never
     }
@@ -967,6 +1101,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/pool/[id]/traffic-rules.vue': {
       routes:
         | '/pool/[id]/traffic-rules'
+      views:
+        | never
+    }
+    'src/pages/pool/[id]/updates.vue': {
+      routes:
+        | '/pool/[id]/updates'
       views:
         | never
     }
@@ -1050,6 +1190,7 @@ declare module 'vue-router/auto-routes' {
         | '/vm/[id]/dashboard'
         | '/vm/[id]/networks'
         | '/vm/[id]/snapshots'
+        | '/vm/[id]/stats'
         | '/vm/[id]/system'
         | '/vm/[id]/tasks'
         | '/vm/[id]/vdis'
@@ -1083,6 +1224,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/vm/[id]/snapshots.vue': {
       routes:
         | '/vm/[id]/snapshots'
+      views:
+        | never
+    }
+    'src/pages/vm/[id]/stats.vue': {
+      routes:
+        | '/vm/[id]/stats'
       views:
         | never
     }

@@ -7,6 +7,9 @@
 - [Pool/Dashboard] Fix the Patches card showing a scrollbar and hiding the "All good" message when all patches are installed (PR [#11013](https://github.com/vatesfr/xen-orchestra/pull/11013))
 - [Tables] Table columns can be sorted from their header; the sort is kept in the URL, so it survives a reload and can be shared by link (PR [#10793](https://github.com/vatesfr/xen-orchestra/pull/10793))
 - [Treeview] The actions menu of a VM, host or pool no longer shows the actions of another object, such as "Start" on a running VM (PR [#11028](https://github.com/vatesfr/xen-orchestra/pull/11028))
+- [Treeview] Objects no longer move under the pointer while the treeview is hovered or one of its menus is open (PR [#11045](https://github.com/vatesfr/xen-orchestra/pull/11045))
+- [VIF] The Connect / Disconnect button keeps the same width in both states (PR [#11047](https://github.com/vatesfr/xen-orchestra/pull/11047))
+- [Host/VM/Pool] Add a Stats tab showing the CPU, RAM, network and load (or disk for VMs) charts over the last 10 minutes, 2 hours, week or year, averaged or summed by default or with one line per CPU, interface, disk or host (PR [#10956](https://github.com/vatesfr/xen-orchestra/pull/10956))
 
 ## **0.28.1** (2026/12/04)
 

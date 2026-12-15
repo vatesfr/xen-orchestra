@@ -3,6 +3,7 @@
     :title="resolvedLabel"
     :section-title="noSectionTitle ? undefined : t('actions')"
     :placement
+    :disabled
     @action="handleMenuAction?.()"
   >
     <template #trigger="{ open, isOpen, bindings }">
@@ -16,6 +17,7 @@
         icon="action:more-actions"
         accent="brand"
         :size
+        :disabled
         :selected="isOpen"
         @click="open($event)"
       />
@@ -50,6 +52,7 @@ const {
   placement?: Options['placement']
   label?: string
   noSectionTitle?: boolean
+  disabled?: boolean
 }>()
 
 defineSlots<{

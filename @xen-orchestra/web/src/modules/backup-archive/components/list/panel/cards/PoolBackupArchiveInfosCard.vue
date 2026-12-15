@@ -22,7 +22,7 @@
             v-if="job !== undefined"
             size="small"
             icon="object:backup-job"
-            :to="{ name: '/admin/backup-and-replication/jobs' }"
+            :to="{ name: '/admin/backup-job/[id]/logs', params: { id: job.id } }"
           >
             {{ jobName }}
           </UiLink>

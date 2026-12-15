@@ -6,7 +6,6 @@ import { useXoaPackages } from '@/modules/appliance/remote-resources/use-xoa-pac
 import { useXoRunningTaskCount } from '@/modules/task/composables/xo-running-task-count.composable.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { reactiveComputed } from '@vueuse/core'
-import { computed } from 'vue'
 
 export function useInstallUpdate() {
   const { channelLabel } = useXoaUpdateChannelLabel()
@@ -17,9 +16,7 @@ export function useInstallUpdate() {
 
   const { pendingTaskCount, isPendingTaskCountKnown } = useXoRunningTaskCount()
 
-  const { upgrade, startUpgrade, snapshotErrorMessage } = useXoaUpgrade()
-
-  const isUpgrading = computed(() => upgrade.value !== undefined)
+  const { isUpgrading, startUpgrade, snapshotErrorMessage } = useXoaUpgrade()
 
   const { open } = useOverlay({
     component: () => import('@/modules/appliance/components/drawer/InstallUpdateDrawer.vue'),

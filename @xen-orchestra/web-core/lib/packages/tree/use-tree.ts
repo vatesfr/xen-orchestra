@@ -1,4 +1,6 @@
+import { BranchDefinition } from '@core/packages/tree/branch-definition.ts'
 import { buildNodes } from '@core/packages/tree/build-nodes.ts'
+import { LeafDefinition } from '@core/packages/tree/leaf-definition.ts'
 import type {
   DefinitionToTreeNode,
   FlatTreeNode,
@@ -17,6 +19,47 @@ function haveSameStructure(previous: FlatTreeNode[], next: FlatTreeNode[]) {
   )
 }
 
+function createNodesMap(nodes: TreeNode[]) {
+  const nodesMap = new Map<TreeNodeId, TreeNode>()
+
+  function traverse(node: TreeNode) {
+    nodesMap.set(node.id, node)
+
+    if (node.isBranch) {
+      node.rawChildren.forEach(traverse)
+    }
+  }
+
+  nodes.forEach(traverse)
+
+  return nodesMap
+}
+
+function getObjectKey(node: TreeNode) {
+  return `${node.treeId}.${node.dataId}`
+}
+
+function toFrozenDefinitions(
+  nodes: TreeNode[],
+  findLiveNode: (node: TreeNode) => TreeNode | undefined,
+  keepRemoved: (node: TreeNode) => boolean
+): TreeNodeDefinition[] {
+  return nodes
+    .filter(node => findLiveNode(node) !== undefined || keepRemoved(node))
+    .map(node => {
+      const data = findLiveNode(node)?.data ?? node.data
+
+      return node.isBranch
+        ? new BranchDefinition(
+            node.treeId,
+            data,
+            node.options,
+            toFrozenDefinitions(node.rawChildren, findLiveNode, keepRemoved)
+          )
+        : new LeafDefinition(node.treeId, data, node.options)
+    })
+}
+
 export function useTree<
   TDefinition extends TreeNodeDefinition,
   TTreeNode extends DefinitionToTreeNode<TDefinition> = DefinitionToTreeNode<TDefinition>,
@@ -32,7 +75,7 @@ export function useTree<
     activeId,
   }) as TreeContext
 
-  const nodes = computed(() => {
+  const liveNodes = computed(() => {
     const nodes = buildNodes<TDefinition, TTreeNode>(toValue(definitions), context)
 
     if (options.collapse) {
@@ -42,21 +85,29 @@ export function useTree<
     return nodes
   })
 
-  const nodesMap = computed(() => {
-    const nodeMap = new Map<TreeNodeId, TreeNode>()
+  const liveNodesMap = computed(() => createNodesMap(liveNodes.value))
 
-    function traverse(node: TreeNode) {
-      nodeMap.set(node.id, node)
+  const liveNodesByObjectKey = computed(
+    () => new Map(Array.from(liveNodesMap.value.values(), node => [getObjectKey(node), node]))
+  )
 
-      if (node.isBranch) {
-        node.rawChildren.forEach(traverse)
-      }
+  const findLiveNode = (node: TreeNode) =>
+    liveNodesMap.value.get(node.id) ?? liveNodesByObjectKey.value.get(getObjectKey(node))
+
+  const keepRemoved = (node: TreeNode) => options.keepRemoved?.(node) ?? true
+
+  const nodes = computed<TTreeNode[]>(previousNodes => {
+    if (previousNodes === undefined || !toValue(options.frozen)) {
+      return liveNodes.value
     }
 
-    nodes.value.forEach(traverse)
-
-    return nodeMap
+    return buildNodes<TDefinition, TTreeNode>(
+      toFrozenDefinitions(previousNodes, findLiveNode, keepRemoved) as TDefinition[],
+      context
+    )
   })
+
+  const nodesMap = computed(() => (nodes.value === liveNodes.value ? liveNodesMap.value : createNodesMap(nodes.value)))
 
   const visibleNodes = computed(() => nodes.value.filter(node => !node.isExcluded))
 
@@ -71,6 +122,9 @@ export function useTree<
           depth: node.depth,
           get node() {
             return nodesMap.value.get(id) ?? node
+          },
+          get isRemoved() {
+            return findLiveNode(node) === undefined
           },
         })
         if (node.isBranch && !node.isCollapsed) {

@@ -9,7 +9,9 @@ import {
   createDetachedJobRun,
   itAsksToTypeToConfirm,
   itOpensSingleModal,
+  itRedirectsOnSuccess,
   itUnselectsOnSuccess,
+  type SelectionJobCase,
 } from '@/test/detached-selection-job.ts'
 import { t } from '@/test/i18n.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
@@ -39,6 +41,14 @@ const deleteAction = createConfirmedAction({
   start: result => result.deleteBackupJobs(),
   detachedRun,
 })
+
+const deleteCase: SelectionJobCase<FrontAnyXoBackupJob> = {
+  wording: { item: 'backup job', items: 'backup jobs', done: 'deleted', doing: 'deleting' },
+  items: [firstBackupJob, secondBackupJob],
+  detachedRun,
+  confirm: deleteAction.confirm,
+  errorMessage: 'No such backup job',
+}
 
 describe('deleteBackupJobs', () => {
   itOpensSingleModal(
@@ -78,14 +88,18 @@ describe('deleteBackupJobs', () => {
 
 describe('on confirm', () => {
   itUnselectsOnSuccess(
-    {
-      wording: { item: 'backup job', items: 'backup jobs', done: 'deleted', doing: 'deleting' },
-      items: [firstBackupJob, secondBackupJob],
-      detachedRun,
-      confirm: deleteAction.confirm,
-      errorMessage: 'No such backup job',
-    },
+    deleteCase,
     // `deleteAction` hands the composable a plain list
     { itemsChange: false }
   )
+})
+
+describe('redirection', () => {
+  itRedirectsOnSuccess(deleteCase, {
+    itemPage: '/admin/backup-job/[id]/logs',
+    redirection: {
+      to: () => ({ name: '/admin/backup-and-replication/jobs' }),
+      wording: 'to the backup jobs list',
+    },
+  })
 })

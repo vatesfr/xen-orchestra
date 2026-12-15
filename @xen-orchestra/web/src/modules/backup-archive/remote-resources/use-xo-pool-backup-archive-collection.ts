@@ -43,9 +43,11 @@ export const useXoPoolBackupArchiveCollection = defineRemoteResource({
       },
     }),
   initialData: () => [] as FrontXoPoolBackupArchive[],
-  state: (rawBackupArchives, context) =>
-    useXoCollectionState(rawBackupArchives, {
+  state: (rawBackupArchives, context) => ({
+    ...useXoCollectionState(rawBackupArchives, {
       context,
       baseName: 'backupArchive',
     }),
+    reloadPoolBackupArchives: context.forceReload,
+  }),
 })

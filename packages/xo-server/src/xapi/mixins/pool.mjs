@@ -5,6 +5,7 @@ import { decorateObject } from '@vates/decorate-with'
 import { defer as deferrable } from 'golike-defer'
 import { incorrectState } from 'xo-common/api-errors.js'
 import { isHostRunning } from '../utils.mjs'
+import { rpuCheck } from '../../_rpuPrecheck.mjs'
 import { isRpuHostAwaitingReboot, noopRpuRecorder, noRpuResume, restoreRpuSetting } from '../../_rpuRecovery.mjs'
 import { parseDateTime } from '@xen-orchestra/xapi'
 import { Task } from '@xen-orchestra/mixins/Tasks.mjs'
@@ -30,6 +31,13 @@ const PINNED_VM_START_CONCURRENCY = 2
 // finish, up to 10 minutes
 const EVACUATION_PRECONDITION_RETRY_DELAY = 10e3
 const EVACUATION_PRECONDITION_TRIES = 60
+
+// XAPI gives the reasons a host cannot be evacuated as a single parameter:
+// one `code,param,...` per VM, joined by `|`
+const isOnlyBlockedByRunningOperations = error =>
+  error.code === 'CANNOT_EVACUATE_HOST' &&
+  typeof error.params?.[0] === 'string' &&
+  error.params[0].split('|').every(reason => reason.split(',')[0] === 'OTHER_OPERATION_IN_PROGRESS')
 
 const setProgress = (task, progress) => task.set('progress', Math.round(progress))
 
@@ -318,15 +326,48 @@ const methods = {
 
             // the pool state may have changed since the initial check, e.g. while evacuating the previous hosts
             //
-            // a VM operation still running on the host, e.g. a migration left by
-            // an interrupted attempt, only delays the evacuation: wait for it
+            // a VM operation still running on the host only delays the evacuation: wait for it
             await Task.run({ properties: { name: `Check evacuation precondition`, hostId, hostName } }, async () => {
-              await pRetry(() => host.$call('assert_can_evacuate'), {
-                delay: EVACUATION_PRECONDITION_RETRY_DELAY,
-                tries: EVACUATION_PRECONDITION_TRIES,
-                when: error =>
-                  error.code === 'CANNOT_EVACUATE_HOST' && error.params?.[0] === 'OTHER_OPERATION_IN_PROGRESS',
-              })
+              // the evacuation of an interrupted attempt keeps running in XAPI, with no time limit
+              //
+              // XAPI counts its migrating VMs on both hosts: until it ends, the
+              // check may report a lack of memory instead of running operations
+              //
+              // xo-server replaces a lost connection with a new Xapi: this one
+              // gets no more events, so stop waiting when it disconnects
+              let waiting = true
+              try {
+                await Promise.race([
+                  this._waitObjectState(hostId, host => !Object.values(host.current_operations).includes('evacuate')),
+                  this.disconnected.then(() => {
+                    if (waiting) {
+                      throw new Error(
+                        `the connection to the pool was lost while waiting for the evacuation of host ${hostId} to end`
+                      )
+                    }
+                  }),
+                ])
+              } finally {
+                waiting = false
+              }
+
+              try {
+                await pRetry(() => host.$call('assert_can_evacuate'), {
+                  delay: EVACUATION_PRECONDITION_RETRY_DELAY,
+                  tries: EVACUATION_PRECONDITION_TRIES,
+                  when: isOnlyBlockedByRunningOperations,
+                })
+              } catch (error) {
+                if (isOnlyBlockedByRunningOperations(error)) {
+                  throw new Error(
+                    `the operations running on the VMs of host ${hostId} did not finish within ${
+                      (EVACUATION_PRECONDITION_RETRY_DELAY * EVACUATION_PRECONDITION_TRIES) / 60e3
+                    } minutes, the host cannot be evacuated`,
+                    { cause: error }
+                  )
+                }
+                throw error
+              }
             })
 
             await Task.run({ properties: { name: `Evacuate`, hostId, hostName } }, async () => {
@@ -478,6 +519,43 @@ const methods = {
     setProgress(parentTask, 100)
   },
 
+  // What `rollingPoolReboot` checks before it touches a host, as the checks of
+  // the precheck of a rolling pool update. Changes nothing
+  //
+  // HA is not disabled here: while it is enabled, XAPI reports every
+  // non-protected VM as an evacuation blocker, the VMs which cannot migrate
+  // cannot be told apart and are only informative. A pinned VM may be among
+  // them under another error code: with such VMs and no VM known as pinned,
+  // the pinned VMs are not checked and their check is absent
+  async getRollingRebootPrecheck() {
+    const hosts = filter(this.objects.all, { $type: 'host' })
+    const runningHosts = hosts.filter(isHostRunning)
+    const haEnabled = this.pool.ha_enabled
+    const toObject = host => ({ type: 'host', id: host.uuid })
+
+    const pinnedVms = []
+    const otherVms = []
+    await Promise.all(
+      runningHosts.map(async host => {
+        const blockedVms = await host.$call('get_vms_which_prevent_evacuation')
+        for (const [vmRef, [errorCode]] of Object.entries(blockedVms)) {
+          const vms = PINNED_VM_ERROR_CODES.has(errorCode) ? pinnedVms : otherVms
+          vms.push({ type: 'VM', id: this.getObject(vmRef, undefined)?.uuid ?? vmRef, reason: errorCode })
+        }
+      })
+    )
+
+    return [
+      rpuCheck('hostsRunning', 'blocking', hosts.filter(host => !isHostRunning(host)).map(toObject)),
+      rpuCheck('hostsEnabled', 'info', runningHosts.filter(host => !host.enabled).map(toObject)),
+      ...(haEnabled && pinnedVms.length === 0 && otherVms.length > 0
+        ? []
+        : [rpuCheck('pinnedVms', 'blocking', pinnedVms, 'shutdownPinnedVms')]),
+      rpuCheck('vmsNotMigratable', haEnabled ? 'info' : 'blocking', otherVms),
+      rpuCheck('pausedHa', 'info', haEnabled ? [{ type: 'pool', id: this.pool.uuid }] : []),
+    ]
+  },
+
   // HA as the run found it: `ha` holds the uuids of its heartbeat SRs and its
   // configuration. Never throws
   _restoreRpuHa(recorder, ha) {
@@ -509,6 +587,7 @@ const methods = {
         }
       } catch (error) {
         log.warn('failed to restart a pinned VM shut down by a rolling pool reboot', { vmRef, error })
+        Task.warning(`failed to restart a pinned VM shut down by the rolling pool update: ${error.message}`, { vmRef })
       }
     }
   },

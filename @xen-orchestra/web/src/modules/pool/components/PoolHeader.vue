@@ -14,11 +14,11 @@
         {{ t('dashboard') }}
       </UiTabItem>
     </RouterLink>
-    <UiTabItem>
-      <UiLink :href="xo5PoolStatsHref" size="medium">
+    <RouterLink v-slot="{ isActive, href }" :to="{ name: '/pool/[id]/stats', params: { id: pool.id } }" custom>
+      <UiTabItem :active="isActive" :href tag="a">
         {{ t('stats') }}
-      </UiLink>
-    </UiTabItem>
+      </UiTabItem>
+    </RouterLink>
     <RouterLink v-slot="{ isActive, href }" :to="{ name: '/pool/[id]/system', params: { id: pool.id } }" custom>
       <UiTabItem :active="isActive" :href tag="a">
         {{ t('system') }}
@@ -44,6 +44,18 @@
         {{ t('tasks') }}
       </UiTabItem>
     </RouterLink>
+    <RouterLink v-slot="{ isActive, href }" :to="{ name: '/pool/[id]/updates', params: { id: pool.id } }" custom>
+      <UiTabItem :active="isActive" :href tag="a">
+        {{ t('updates') }}
+        <UiCounter
+          v-if="poolMissingPatches.length > 0"
+          accent="danger"
+          size="small"
+          variant="primary"
+          :value="poolMissingPatches.length"
+        />
+      </UiTabItem>
+    </RouterLink>
     <RouterLink v-slot="{ isActive, href }" :to="{ name: '/pool/[id]/hosts', params: { id: pool.id } }" custom>
       <UiTabItem :active="isActive" :href tag="a">
         {{ t('hosts') }}
@@ -60,12 +72,12 @@
 <script lang="ts" setup>
 import PoolAddHostButton from '@/modules/pool/components/actions/add-host/PoolAddHostButton.vue'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
+import { useXoPoolMissingPatchesCollection } from '@/modules/pool/remote-resources/use-xo-pool-missing-patches-collection.ts'
 import TabList from '@core/components/tab-list/TabList.vue'
+import UiCounter from '@core/components/ui/counter/UiCounter.vue'
 import UiHeadBar from '@core/components/ui/head-bar/UiHeadBar.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiTabItem from '@core/components/ui/tab-item/UiTabItem.vue'
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { pool } = defineProps<{
@@ -74,6 +86,5 @@ const { pool } = defineProps<{
 
 const { t } = useI18n()
 
-const { buildXo5Route } = useXoRoutes()
-const xo5PoolStatsHref = computed(() => buildXo5Route(`/pools/${pool.id}/stats`))
+const { poolMissingPatches } = useXoPoolMissingPatchesCollection({}, () => pool.id)
 </script>

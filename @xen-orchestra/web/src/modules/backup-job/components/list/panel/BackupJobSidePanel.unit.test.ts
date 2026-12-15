@@ -1,5 +1,5 @@
 import BackupJobMoreActions from '@/modules/backup-job/components/actions/BackupJobMoreActions.vue'
-import BackupJobDeleteButton from '@/modules/backup-job/components/actions/delete/BackupJobDeleteButton.vue'
+import BackupJobChangeStateButton from '@/modules/backup-job/components/actions/change-state/BackupJobChangeStateButton.vue'
 import BackupJobEditButton from '@/modules/backup-job/components/actions/edit/BackupJobEditButton.vue'
 import BackupJobSidePanel from '@/modules/backup-job/components/list/panel/BackupJobSidePanel.vue'
 import BackupJobBackedUpVmsCard from '@/modules/backup-job/components/list/panel/cards/BackupJobBackedUpVmsCard.vue'
@@ -24,6 +24,7 @@ import { createBackupLog } from '@/test/create-backup-log.ts'
 import { createBr } from '@/test/create-br.ts'
 import { createSchedule } from '@/test/create-schedule.ts'
 import { createSr } from '@/test/create-sr.ts'
+import { findShownComponents } from '@/test/find-shown-components.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { backupLogCollectionMock, mockXoBackupLogCollection } from '@/test/mock-xo-backup-log-collection.ts'
@@ -87,15 +88,21 @@ beforeEach(() => {
   backupRepositories.splice(0, backupRepositories.length, mainBr, otherBr, disabledBr, otherProxyBr)
 })
 
-const global = {
-  ...createGlobalTestConfig(),
-  stubs: { BackupJobEditButton: true, BackupJobDeleteButton: true, BackupJobMoreActions: true },
-}
+const ALL_CARDS = [
+  BackupJobInfosCard,
+  BackupJobSchedulesCard,
+  BackupJobLogsCard,
+  BackupJobBackedUpVmsCard,
+  BackupJobTargetsCard,
+  BackupJobSettingsCard,
+]
 
-function mountSidePanel(backupJob: FrontAnyXoBackupJob) {
+function mountSidePanel(backupJob?: FrontAnyXoBackupJob) {
   return mount(BackupJobSidePanel, {
     props: { backupJob },
-    global,
+    global: createGlobalTestConfig({
+      stubs: { BackupJobChangeStateButton: true, BackupJobEditButton: true, BackupJobMoreActions: true },
+    }),
   })
 }
 
@@ -103,21 +110,11 @@ it('shows every card of a VM backup job', () => {
   scheduleCollectionMock.schedules.value = [createSchedule({ jobId: vmBackupJob.id })]
   backupLogCollectionMock.backupLogs.value = [createBackupLog({ jobId: vmBackupJob.id })]
 
-  const wrapper = mountSidePanel(vmBackupJob)
-
-  expect(wrapper.findComponent(BackupJobInfosCard).exists()).toBe(true)
-  expect(wrapper.findComponent(BackupJobSchedulesCard).exists()).toBe(true)
-  expect(wrapper.findComponent(BackupJobLogsCard).exists()).toBe(true)
-  expect(wrapper.findComponent(BackupJobBackedUpVmsCard).exists()).toBe(true)
-  expect(wrapper.findComponent(BackupJobTargetsCard).exists()).toBe(true)
-  expect(wrapper.findComponent(BackupJobSettingsCard).exists()).toBe(true)
+  expect(findShownComponents(mountSidePanel(vmBackupJob), ALL_CARDS)).toEqual(ALL_CARDS)
 })
 
 it('hides the schedules and the last runs of a backup job without any', () => {
-  const wrapper = mountSidePanel(vmBackupJob)
-
-  expect(wrapper.findComponent(BackupJobSchedulesCard).exists()).toBe(false)
-  expect(wrapper.findComponent(BackupJobLogsCard).exists()).toBe(false)
+  expect(findShownComponents(mountSidePanel(vmBackupJob), [BackupJobSchedulesCard, BackupJobLogsCard])).toEqual([])
 })
 
 it('hides the backed up VMs of a metadata job', () => {
@@ -143,19 +140,17 @@ it('gives no advice for a backup job with a single schedule', () => {
 })
 
 it('shows nothing without selected backup job', () => {
-  const wrapper = mount(BackupJobSidePanel, { props: {}, global })
-
-  expect(wrapper.findComponent(BackupJobInfosCard).exists()).toBe(false)
-  expect(wrapper.findComponent(BackupJobEditButton).exists()).toBe(false)
-  expect(wrapper.findComponent(BackupJobDeleteButton).exists()).toBe(false)
+  expect(
+    findShownComponents(mountSidePanel(), [BackupJobInfosCard, BackupJobEditButton, BackupJobChangeStateButton])
+  ).toEqual([])
 })
 
 it('offers to edit the backup job directly', () => {
   expect(mountSidePanel(vmBackupJob).getComponent(BackupJobEditButton).props('backupJob')).toEqual(vmBackupJob)
 })
 
-it('offers to delete the backup job directly', () => {
-  expect(mountSidePanel(vmBackupJob).getComponent(BackupJobDeleteButton).props('backupJob')).toEqual(vmBackupJob)
+it('offers to change the state of the backup job directly', () => {
+  expect(mountSidePanel(vmBackupJob).getComponent(BackupJobChangeStateButton).props('backupJob')).toEqual(vmBackupJob)
 })
 
 it('offers the other actions of the backup job in the more actions menu', async () => {

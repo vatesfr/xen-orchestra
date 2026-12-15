@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import test from 'node:test'
+import { Readable } from 'node:stream'
 import { invalidParameters } from 'xo-common/api-errors.js'
 
 // vdi.mjs cannot be imported alone (circular import with index.mjs)
@@ -68,3 +69,56 @@ test('rethrows other VDI.resize_online errors', async () => {
     error => error === srFull
   )
 })
+
+const MASTER_REF = 'OpaqueRef:master'
+const SLAVE_REF = 'OpaqueRef:slave'
+const VBD_REF = 'OpaqueRef:vbd'
+const VM_REF = 'OpaqueRef:vm'
+
+// call VDI_exportContent on a fake XAPI where the VDI has a single VBD,
+// resolve with the `host` option passed to getResource
+async function exportHost(format, { attached, residentOn }) {
+  const hosts = []
+  const records = {
+    host: {
+      [MASTER_REF]: { $ref: MASTER_REF },
+      [SLAVE_REF]: { $ref: SLAVE_REF },
+    },
+    VBD: { [VBD_REF]: { currently_attached: attached, VM: VM_REF } },
+  }
+  const fields = {
+    VDI: { [VDI_REF]: { VBDs: [VBD_REF], name_label: 'disk' } },
+    VM: { [VM_REF]: { resident_on: residentOn } },
+  }
+  const xapi = {
+    pool: { master: MASTER_REF },
+    getField: async (type, ref, field) => fields[type][ref][field],
+    getRecord: async (type, ref) => records[type][ref],
+    getResource: async (signal, path, { host }) => {
+      hosts.push(host)
+      return { body: Readable.from([Buffer.from('content')], { objectMode: false }) }
+    },
+    task_create: async () => 'OpaqueRef:task',
+    VDI_disconnectFromControlDomain: async () => {},
+  }
+  const stream = await Xapi.prototype.VDI_exportContent.call(xapi, VDI_REF, { format })
+  stream.destroy()
+  assert.equal(hosts.length, 1)
+  return hosts[0]
+}
+
+for (const format of ['raw', 'vhd']) {
+  test(`exportContent (${format}) does not pass a host when the VDI is not attached`, async () => {
+    assert.equal(await exportHost(format, { attached: false, residentOn: SLAVE_REF }), undefined)
+  })
+
+  // passing the master record would make getResource lose the connection port
+  test(`exportContent (${format}) does not pass a host when the VM is on the pool master`, async () => {
+    assert.equal(await exportHost(format, { attached: true, residentOn: MASTER_REF }), undefined)
+  })
+
+  test(`exportContent (${format}) passes the host when the VM is on another host`, async () => {
+    const host = await exportHost(format, { attached: true, residentOn: SLAVE_REF })
+    assert.equal(host?.$ref, SLAVE_REF)
+  })
+}

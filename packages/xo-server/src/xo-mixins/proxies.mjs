@@ -219,6 +219,12 @@ export default class Proxy {
     return proxy
   }
 
+  // unlike getProxy, does not contact the appliance to avoid waiting for timeout when unreachable
+  async getProxyVmUuid(id) {
+    const { vmUuid } = await this._getProxy(id)
+    return vmUuid
+  }
+
   async getAllProxies() {
     const proxies = await this._db.get()
     await Promise.all(proxies.map(proxy => populateProxy.call(this, proxy)))

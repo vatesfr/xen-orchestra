@@ -30,7 +30,7 @@ export function useVdiAttachForm(rawVm: MaybeRefOrGetter<FrontXoVm>) {
   })
 
   const { useFormSelect, useSelect, validate, attachedVdiIds, selectedSr, srSelectBindings } = useVdiFormBase(
-    vm,
+    () => ({ vm: vm.value }),
     formData,
     {
       errors: {

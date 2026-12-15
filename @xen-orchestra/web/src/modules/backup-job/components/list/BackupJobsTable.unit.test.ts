@@ -6,7 +6,6 @@ import { createMetadataBackupJob, createMirrorBackupJob, createVmBackupJob } fro
 import { createBackupLog } from '@/test/create-backup-log.ts'
 import { createSchedule } from '@/test/create-schedule.ts'
 import { createTestRouter } from '@/test/create-test-router.ts'
-import { getButton } from '@/test/get-button.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { backupLogCollectionMock, mockXoBackupLogCollection } from '@/test/mock-xo-backup-log-collection.ts'
@@ -16,6 +15,7 @@ import VtsStatus from '@core/components/status/VtsStatus.vue'
 import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiLoader from '@core/components/ui/loader/UiLoader.vue'
+import { getButton } from '@core-test/get-button.ts'
 import { pickSelectOption } from '@core-test/select.ts'
 import type { XoSchedule, XoSr } from '@vates/types'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
@@ -79,13 +79,13 @@ function findCell(wrapper: VueWrapper, headerLabel: string) {
 }
 
 describe('backup job', () => {
-  it('links the backup job to the XO 5 backup overview, with the backup job icon', () => {
+  it('links the backup job to its detail page, with the backup job icon', () => {
     const link = findCell(mountTable([createVmBackupJob({ name: 'Nightly backup' })]), t('backup-job')).getComponent(
       UiLink
     )
 
     expect(link.text()).toBe('Nightly backup')
-    expect(link.attributes('href')).toBe('https://xo5.example.com/#/backup/overview')
+    expect(link.attributes('href')).toBe('/admin/backup-job/backup-job-123/logs')
     expect(link.props('icon')).toBe('object:backup-job')
   })
 

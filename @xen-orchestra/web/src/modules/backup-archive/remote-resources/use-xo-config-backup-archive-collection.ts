@@ -42,9 +42,11 @@ export const useXoConfigBackupArchiveCollection = defineRemoteResource({
       },
     }),
   initialData: () => [] as FrontXoConfigBackupArchive[],
-  state: (rawBackupArchives, context) =>
-    useXoCollectionState(rawBackupArchives, {
+  state: (rawBackupArchives, context) => ({
+    ...useXoCollectionState(rawBackupArchives, {
       context,
       baseName: 'backupArchive',
     }),
+    reloadConfigBackupArchives: context.forceReload,
+  }),
 })

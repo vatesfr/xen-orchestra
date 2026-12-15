@@ -1,12 +1,12 @@
 import { useXoBackupJobSettings } from '@/modules/backup-job/composables/use-xo-backup-job-settings.composable.ts'
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
-import { createMetadataBackupJob, createVmBackupJob } from '@/test/create-backup-job.ts'
+import { createMetadataBackupJob, createMirrorBackupJob, createVmBackupJob } from '@/test/create-backup-job.ts'
 import { createProxy } from '@/test/create-proxy.ts'
 import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { formatSpeed } from '@core/utils/speed.util.ts'
 import { formatTimeout } from '@core/utils/time.util.ts'
-import type { XoProxy } from '@vates/types'
+import type { XoProxy, XoSchedule } from '@vates/types'
 import { useI18n } from 'vue-i18n'
 
 mockXoProxyCollection()
@@ -88,5 +88,34 @@ describe('useXoBackupJobSettings', () => {
       'Main proxy'
     )
     expect(mountSettings(createMetadataBackupJob()).proxy).toBeUndefined()
+  })
+
+  it('tells whether the backup job is a VM backup job', () => {
+    expect(mountSettings(createVmBackupJob()).isVmBackupJob).toBe(true)
+    expect(mountSettings(createMirrorBackupJob()).isVmBackupJob).toBe(false)
+    expect(mountSettings(createMetadataBackupJob()).isVmBackupJob).toBe(false)
+  })
+
+  it('has transfer settings for a VM backup job and a mirror backup job only', () => {
+    expect(mountSettings(createVmBackupJob()).hasTransferSettings).toBe(true)
+    expect(mountSettings(createMirrorBackupJob()).hasTransferSettings).toBe(true)
+    expect(mountSettings(createMetadataBackupJob()).hasTransferSettings).toBe(false)
+  })
+
+  it('can only set the compression of a full VM backup job', () => {
+    expect(mountSettings(createVmBackupJob({ mode: 'full' })).canSetCompression).toBe(true)
+    expect(mountSettings(createVmBackupJob({ mode: 'delta' })).canSetCompression).toBe(false)
+    expect(mountSettings(createMirrorBackupJob({ mode: 'full' })).canSetCompression).toBe(false)
+    expect(mountSettings(createMetadataBackupJob()).canSetCompression).toBe(false)
+  })
+
+  it('can only set the offline backup of a VM backup job without snapshot retention', () => {
+    const withSnapshots = createVmBackupJob({
+      settings: { '': {}, ['schedule-1' as XoSchedule['id']]: { snapshotRetention: 1 } },
+    })
+
+    expect(mountSettings(createVmBackupJob()).canSetOfflineBackup).toBe(true)
+    expect(mountSettings(withSnapshots).canSetOfflineBackup).toBe(false)
+    expect(mountSettings(createMirrorBackupJob()).canSetOfflineBackup).toBe(false)
   })
 })

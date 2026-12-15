@@ -1,5 +1,8 @@
+import { useBackupJobScopeTypeOptions } from '@/modules/backup-job/composables/use-backup-job-scope-type-options.composable.ts'
 import type { FrontXoVmBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
+import type { BackupJobScopeType } from '@/modules/backup-job/types/backup-job-form.type.ts'
 import {
+  ALL_EXPRESSION,
   formatContextExpressionQuery,
   VM_EXPRESSION_KEY,
 } from '@/modules/backup-job/utils/backup-job-expression-context.util.ts'
@@ -13,10 +16,13 @@ import { toComputed } from '@core/utils/to-computed.util.ts'
 import { extractIdsFromSimplePattern } from '@xen-orchestra/backups/extractIdsFromSimplePattern.mjs'
 import * as ValueMatcher from 'value-matcher'
 import { computed, type MaybeRefOrGetter } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 export function useXoBackedUpVmsUtils(rawBackedUpVmsConfig: MaybeRefOrGetter<FrontXoVmBackupJob['vms']>) {
   const { getPoolsByIds } = useXoPoolCollection()
   const { getVmsByIds, vms } = useXoVmCollection()
+  const { t } = useI18n()
+  const { getScopeTypeLabel } = useBackupJobScopeTypeOptions(() => t('all-objects-vms'))
 
   const backedUpVmsConfig = toComputed(rawBackedUpVmsConfig)
 
@@ -29,8 +35,6 @@ export function useXoBackedUpVmsUtils(rawBackedUpVmsConfig: MaybeRefOrGetter<Fro
   const backedUpVmsExpression = computed(() =>
     vmsExpression.value !== undefined ? formatContextExpressionQuery(VM_EXPRESSION_KEY, vmsExpression.value) : undefined
   )
-
-  const isSmartModeEnabled = computed(() => isBackupJobVmsSmartMode(backedUpVmsConfig.value))
 
   const backedUpVms = computed(() => {
     if (vmsExpression.value !== undefined) {
@@ -49,6 +53,26 @@ export function useXoBackedUpVmsUtils(rawBackedUpVmsConfig: MaybeRefOrGetter<Fro
   })
 
   const backedUpVmsCount = computed(() => backedUpVms.value.length)
+
+  const selectionType = computed((): BackupJobScopeType => {
+    if (vmsExpression.value !== undefined) {
+      return vmsExpression.value === ALL_EXPRESSION ? 'all' : 'smart'
+    }
+
+    if (isBackupJobVmsSmartMode(backedUpVmsConfig.value)) {
+      const { $pool, tags, power_state } = backedUpVmsConfig.value
+
+      return $pool === undefined && tags === undefined && power_state === undefined ? 'all' : 'smart'
+    }
+
+    return 'manual'
+  })
+
+  const selectionTypeLabel = computed(() => getScopeTypeLabel(selectionType.value))
+
+  const hasSmartModeCriteria = computed(
+    () => isBackupJobVmsSmartMode(backedUpVmsConfig.value) && selectionType.value === 'smart'
+  )
 
   const smartModePools = computed(() => {
     if (!isBackupJobVmsSmartMode(backedUpVmsConfig.value) || backedUpVmsConfig.value.$pool === undefined) {
@@ -84,7 +108,9 @@ export function useXoBackedUpVmsUtils(rawBackedUpVmsConfig: MaybeRefOrGetter<Fro
     backedUpVms,
     backedUpVmsCount,
     backedUpVmsExpression,
-    isSmartModeEnabled,
+    hasSmartModeCriteria,
+    selectionType,
+    selectionTypeLabel,
     smartModePools,
     smartModePowerState,
     smartModeTags,
