@@ -4,6 +4,7 @@ import { createHost } from '@/test/create-host.ts'
 import { createPif } from '@/test/create-pif.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { cancelDrawer, submitDrawer } from '@/test/drawer.ts'
+import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { findTableColumnCells } from '@/test/find-table-cells.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
@@ -36,19 +37,9 @@ async function mountDrawer() {
   return wrapper
 }
 
-function getField(wrapper: VueWrapper, label: string) {
-  const field = wrapper.findAll('.vts-input-wrapper').find(field => field.get('.ui-label').text().includes(label))
-
-  if (field === undefined) {
-    throw new Error(`No field labelled "${label}"`)
-  }
-
-  return field
-}
-
 async function fillDrawer(wrapper: VueWrapper) {
-  await getField(wrapper, t('name')).get('input').setValue('Private network')
-  await chooseSelectOption(wrapper, 'GRE', { container: getField(wrapper, t('encapsulation')) })
+  await getInputWrapper(wrapper, t('name')).get('input').setValue('Private network')
+  await chooseSelectOption(wrapper, 'GRE', { container: getInputWrapper(wrapper, t('encapsulation')) })
   await chooseSelectOption(wrapper, PIF.device, {
     container: findTableColumnCells(wrapper, t('pif'))[0],
     detailed: true,

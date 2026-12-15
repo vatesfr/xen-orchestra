@@ -723,4 +723,10 @@ suite('getActionStrings', () => {
     assert.ok(actions.includes('import:vdi:upload'))
     assert.ok(actions.includes('import:vdi:url'))
   })
+
+  test('restoring an XO config is its own backup-archive action', () => {
+    const actions = getActionStrings('backup-archive')
+    assert.ok(actions.includes('restore'))
+    assert.ok(actions.includes('restore:xo-config'))
+  })
 })

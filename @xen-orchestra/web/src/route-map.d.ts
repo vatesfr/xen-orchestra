@@ -336,6 +336,7 @@ declare module 'vue-router/auto-routes' {
       | '/host/[id]/console'
       | '/host/[id]/dashboard'
       | '/host/[id]/networks'
+      | '/host/[id]/stats'
       | '/host/[id]/storage'
       | '/host/[id]/system'
       | '/host/[id]/tasks'
@@ -358,6 +359,13 @@ declare module 'vue-router/auto-routes' {
     '/host/[id]/networks': RouteRecordInfo<
       '/host/[id]/networks',
       '/host/:id/networks',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/host/[id]/stats': RouteRecordInfo<
+      '/host/[id]/stats',
+      '/host/:id/stats',
       { id: ParamValue<true> },
       { id: ParamValue<false> },
       | never
@@ -420,6 +428,7 @@ declare module 'vue-router/auto-routes' {
       | '/pool/[id]/dashboard'
       | '/pool/[id]/hosts'
       | '/pool/[id]/networks'
+      | '/pool/[id]/stats'
       | '/pool/[id]/storage'
       | '/pool/[id]/system'
       | '/pool/[id]/tasks'
@@ -444,6 +453,13 @@ declare module 'vue-router/auto-routes' {
     '/pool/[id]/networks': RouteRecordInfo<
       '/pool/[id]/networks',
       '/pool/:id/networks',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/pool/[id]/stats': RouteRecordInfo<
+      '/pool/[id]/stats',
+      '/pool/:id/stats',
       { id: ParamValue<true> },
       { id: ParamValue<false> },
       | never
@@ -573,6 +589,7 @@ declare module 'vue-router/auto-routes' {
       | '/vm/[id]/dashboard'
       | '/vm/[id]/networks'
       | '/vm/[id]/snapshots'
+      | '/vm/[id]/stats'
       | '/vm/[id]/system'
       | '/vm/[id]/tasks'
       | '/vm/[id]/vdis'
@@ -608,6 +625,13 @@ declare module 'vue-router/auto-routes' {
     '/vm/[id]/snapshots': RouteRecordInfo<
       '/vm/[id]/snapshots',
       '/vm/:id/snapshots',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/vm/[id]/stats': RouteRecordInfo<
+      '/vm/[id]/stats',
+      '/vm/:id/stats',
       { id: ParamValue<true> },
       { id: ParamValue<false> },
       | never
@@ -925,6 +949,7 @@ declare module 'vue-router/auto-routes' {
         | '/host/[id]/console'
         | '/host/[id]/dashboard'
         | '/host/[id]/networks'
+        | '/host/[id]/stats'
         | '/host/[id]/storage'
         | '/host/[id]/system'
         | '/host/[id]/tasks'
@@ -947,6 +972,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/host/[id]/networks.vue': {
       routes:
         | '/host/[id]/networks'
+      views:
+        | never
+    }
+    'src/pages/host/[id]/stats.vue': {
+      routes:
+        | '/host/[id]/stats'
       views:
         | never
     }
@@ -1000,6 +1031,7 @@ declare module 'vue-router/auto-routes' {
         | '/pool/[id]/dashboard'
         | '/pool/[id]/hosts'
         | '/pool/[id]/networks'
+        | '/pool/[id]/stats'
         | '/pool/[id]/storage'
         | '/pool/[id]/system'
         | '/pool/[id]/tasks'
@@ -1024,6 +1056,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/pool/[id]/networks.vue': {
       routes:
         | '/pool/[id]/networks'
+      views:
+        | never
+    }
+    'src/pages/pool/[id]/stats.vue': {
+      routes:
+        | '/pool/[id]/stats'
       views:
         | never
     }
@@ -1137,6 +1175,7 @@ declare module 'vue-router/auto-routes' {
         | '/vm/[id]/dashboard'
         | '/vm/[id]/networks'
         | '/vm/[id]/snapshots'
+        | '/vm/[id]/stats'
         | '/vm/[id]/system'
         | '/vm/[id]/tasks'
         | '/vm/[id]/vdis'
@@ -1170,6 +1209,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/vm/[id]/snapshots.vue': {
       routes:
         | '/vm/[id]/snapshots'
+      views:
+        | never
+    }
+    'src/pages/vm/[id]/stats.vue': {
+      routes:
+        | '/vm/[id]/stats'
       views:
         | never
     }

@@ -2,11 +2,11 @@ import { type NewVbdPayload, useXoVbdCreateJob } from '@/modules/vbd/jobs/xo-vbd
 import VdiAttachDrawer from '@/modules/vdi/components/drawer/VdiAttachDrawer.vue'
 import { useVdiAttach } from '@/modules/vdi/composables/use-vdi-attach.composable.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
-import { createVm } from '@/test/create-vm.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
-import { VBD_MODE, type XoVdi } from '@vates/types'
+import { getVdiAttachBody, VDI_FORM_VM } from '@/test/vdi-form-fixtures.ts'
+import { VBD_MODE } from '@vates/types'
 import type { Component, Ref } from 'vue'
 
 type OverlayOptions = {
@@ -22,13 +22,7 @@ const { run } = createJob
 
 mockOverlay()
 
-const VM = createVm()
-
-const PAYLOAD: NewVbdPayload = {
-  VM: VM.id,
-  VDI: 'vdi-1' as XoVdi['id'],
-  mode: VBD_MODE.RW,
-}
+const PAYLOAD = getVdiAttachBody(VBD_MODE.RW)
 
 beforeEach(() => {
   createJob.reset()
@@ -38,7 +32,7 @@ beforeEach(() => {
 })
 
 function mountVdiAttach() {
-  return mountComposable(() => useVdiAttach(VM)).wrapper.vm
+  return mountComposable(() => useVdiAttach(VDI_FORM_VM)).wrapper.vm
 }
 
 function getJobPayload() {
@@ -62,7 +56,7 @@ describe('openVdiAttachDrawer', () => {
     mountVdiAttach().openVdiAttachDrawer()
 
     expect((await getOverlay().component()).default).toBe(VdiAttachDrawer)
-    expect(getOverlay().open.mock.lastCall?.[0].props).toEqual({ vm: VM })
+    expect(getOverlay().open.mock.lastCall?.[0].props).toEqual({ vm: VDI_FORM_VM })
   })
 })
 

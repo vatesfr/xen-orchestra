@@ -1,9 +1,9 @@
 import FormSelect from '@/shared/components/form/FormSelect.vue'
 import { findInputLabels } from '@/test/find-input-labels.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { mountWithSetup } from '@/test/mount-with-setup.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import { useFormSelect } from '@core/packages/form-select'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
 import { h } from 'vue'
 
@@ -26,7 +26,7 @@ it('shows no message without error nor warning', () => {
 })
 
 it('shows its error and its warning', () => {
-  const wrapper = mountSelect({ error: dangerMessage('Storage is required.'), warning: WARNING })
+  const wrapper = mountSelect({ error: toDangerMessage('Storage is required.'), warning: WARNING })
 
   expect(findInfoLabels(wrapper).sort()).toEqual(['Slow storage', 'Storage is required.'])
 })
@@ -34,7 +34,7 @@ it('shows its error and its warning', () => {
 it('shows its info beside its error and its warning', () => {
   const wrapper = mountSelect({
     info: 'Where the disks are stored.',
-    error: dangerMessage('Storage is required.'),
+    error: toDangerMessage('Storage is required.'),
     warning: WARNING,
   })
 
