@@ -360,6 +360,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/collapsed-tags-list/vts-collapsed-tags-list': RouteRecordInfo<
+      '/story/web-core/collapsed-tags-list/vts-collapsed-tags-list',
+      '/story/web-core/collapsed-tags-list/vts-collapsed-tags-list',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/columns/vts-columns': RouteRecordInfo<
       '/story/web-core/columns/vts-columns',
       '/story/web-core/columns/vts-columns',
@@ -993,6 +1000,13 @@ declare module 'vue-router/auto-routes' {
     '/story/web-core/ui/input/ui-textarea': RouteRecordInfo<
       '/story/web-core/ui/input/ui-textarea',
       '/story/web-core/ui/input/ui-textarea',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/ui/input-tag/ui-input-tag': RouteRecordInfo<
+      '/story/web-core/ui/input-tag/ui-input-tag',
+      '/story/web-core/ui/input-tag/ui-input-tag',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -1696,6 +1710,12 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/stories/web-core/collapsed-tags-list/vts-collapsed-tags-list.story.vue': {
+      routes:
+        | '/story/web-core/collapsed-tags-list/vts-collapsed-tags-list'
+      views:
+        | never
+    }
     'src/stories/web-core/columns/vts-columns.story.vue': {
       routes:
         | '/story/web-core/columns/vts-columns'
@@ -2239,6 +2259,12 @@ declare module 'vue-router/auto-routes' {
     'src/stories/web-core/ui/input/ui-textarea.story.vue': {
       routes:
         | '/story/web-core/ui/input/ui-textarea'
+      views:
+        | never
+    }
+    'src/stories/web-core/ui/input-tag/ui-input-tag.story.vue': {
+      routes:
+        | '/story/web-core/ui/input-tag/ui-input-tag'
       views:
         | never
     }
