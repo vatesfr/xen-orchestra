@@ -133,6 +133,7 @@ vi.mock(import('@/modules/vdi/composables/use-vdi-attach.composable.ts'), spyOnO
 vi.mock(import('@/modules/vdi/composables/use-vdi-create-or-import.composable.ts'), spyOnOriginal)
 vi.mock(import('@/modules/vdi/jobs/xo-vdi-create.job.ts'), spyOnOriginal)
 vi.mock(import('@/modules/vdi/jobs/xo-vdi-import.job.ts'), spyOnOriginal)
+vi.mock(import('@/modules/vdi/jobs/xo-vdi-import-from-url.job.ts'), spyOnOriginal)
 vi.mock(import('@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/vdi/remote-resources/use-xo-vdi-snapshot-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/vif/composables/use-new-vif.composable.ts'), spyOnOriginal)

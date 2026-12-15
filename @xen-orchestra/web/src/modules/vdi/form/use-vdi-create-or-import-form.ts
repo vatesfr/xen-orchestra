@@ -3,23 +3,29 @@ import {
   VDI_FORM_SOURCES,
 } from '@/modules/vdi/composables/use-vdi-source-privileges.composable.ts'
 import { useImportVdiFileForm } from '@/modules/vdi/form/import/use-import-vdi-file-form.ts'
+import { useImportVdiUrlForm } from '@/modules/vdi/form/import/use-import-vdi-url-form.ts'
 import { useNewVdiForm } from '@/modules/vdi/form/new/use-new-vdi-form.ts'
 import { type BaseVdiFormData, useVdiFormBase } from '@/modules/vdi/form/use-vdi-form-base.ts'
 import type { NewVdiPayload, VdiBasePayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
+import type { ImportVdiFromUrlPayload } from '@/modules/vdi/jobs/xo-vdi-import-from-url.job.ts'
 import type { ImportVdiPayload } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
-import { getVdiFormTargetSr, type VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import {
+  getVdiFormTargetSr,
+  isVdiFormTargetIsoSr,
+  type VdiFormTarget,
+} from '@/modules/vdi/utils/vdi-form-target.util.ts'
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import { required, withMessage } from '@core/packages/form-validation'
 import { whenever } from '@vueuse/core'
 import { computed, type MaybeRefOrGetter, reactive, toRef, toValue } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-// The sources a VDI can be created or imported from, URL aside (not available yet)
-export type VdiFormSource = typeof VDI_SOURCE.EMPTY | typeof VDI_SOURCE.FILE
+export type VdiFormSource = (typeof VDI_SOURCE)[keyof typeof VDI_SOURCE]
 
 export type VdiCreateOrImportPayload =
   | { source: typeof VDI_SOURCE.EMPTY; payload: NewVdiPayload }
   | { source: typeof VDI_SOURCE.FILE; payload: ImportVdiPayload }
+  | { source: typeof VDI_SOURCE.URL; payload: ImportVdiFromUrlPayload }
 
 type VdiCreateOrImportFormData = BaseVdiFormData & {
   source: VdiFormSource
@@ -47,7 +53,8 @@ export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiFormTarget>
   }
 
   const formData = reactive<VdiCreateOrImportFormData>({
-    source: defaultSource,
+    // An ISO SR only takes what the server downloads from a URL
+    source: isVdiFormTargetIsoSr(toValue(target)) ? VDI_SOURCE.URL : defaultSource,
     sr: getDefaultSrId(),
     name_label: '',
     name_description: '',
@@ -77,6 +84,7 @@ export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiFormTarget>
   const sourceForms = {
     [VDI_SOURCE.EMPTY]: useNewVdiForm(vm),
     [VDI_SOURCE.FILE]: useImportVdiFileForm(nameLabel),
+    [VDI_SOURCE.URL]: useImportVdiUrlForm(nameLabel),
   }
 
   async function validateAndBuildPayload(): Promise<VdiCreateOrImportPayload | undefined> {
@@ -95,6 +103,10 @@ export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiFormTarget>
 
     if (formData.source === VDI_SOURCE.FILE) {
       return { source: VDI_SOURCE.FILE, payload: sourceForms.file.buildPayload(shared) }
+    }
+
+    if (formData.source === VDI_SOURCE.URL) {
+      return { source: VDI_SOURCE.URL, payload: sourceForms.url.buildPayload(shared) }
     }
 
     return { source: VDI_SOURCE.EMPTY, payload: sourceForms.empty.buildPayload(shared) }

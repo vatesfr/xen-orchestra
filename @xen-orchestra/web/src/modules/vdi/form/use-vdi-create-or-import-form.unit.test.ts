@@ -13,6 +13,7 @@ import {
   createEmptyVdiPrivilege,
   createVdiUploadPrivilege,
   EMPTY_VDI_RESULT,
+  IMPORT_VDI_FROM_URL_PAYLOAD,
   IMPORT_VDI_RESULT,
   VDI_FORM_FILE,
   VDI_FORM_ISO_SR,
@@ -131,6 +132,30 @@ describe('validateAndBuildPayload', () => {
     expect(await form.validateAndBuildPayload()).toEqual(IMPORT_VDI_RESULT)
   })
 
+  describe('with an ISO SR target', () => {
+    beforeEach(() => {
+      xoCollectionsMock.srs.value = [VDI_FORM_SR, VDI_FORM_ISO_SR]
+    })
+
+    it('reports a missing URL with the missing shared fields', async () => {
+      const { form } = await mountForm(VDI_FORM_ISO_SR_TARGET)
+
+      expect(await form.validateAndBuildPayload()).toBeUndefined()
+      expect(form.nameInputBindings.value.error).toEqual(toDangerMessage(t('name-required')))
+      expect(form.sourceForms.url.urlInputBindings.value.error).toEqual(toDangerMessage(t('url-required')))
+    })
+
+    it('imports the URL on the preselected ISO SR, named after its file', async () => {
+      const { form } = await mountForm(VDI_FORM_ISO_SR_TARGET)
+      form.sourceForms.url.urlInputBindings.value['onUpdate:modelValue'](IMPORT_VDI_FROM_URL_PAYLOAD.url)
+
+      expect(await form.validateAndBuildPayload()).toEqual({
+        source: VDI_SOURCE.URL,
+        payload: { ...IMPORT_VDI_FROM_URL_PAYLOAD, name_label: 'debian-13.iso' },
+      })
+    })
+  })
+
   describe('with an SR target', () => {
     beforeEach(() => {
       xoCollectionsMock.srs.value = [VDI_FORM_SR, VDI_FORM_OTHER_SR]
@@ -166,8 +191,12 @@ describe('validateAndBuildPayload', () => {
 })
 
 describe('source', () => {
-  it('is Empty by default', async () => {
-    expect((await mountForm()).form.source.value).toBe(VDI_SOURCE.EMPTY)
+  it.each([
+    ['Empty for a VM target', { vm: VDI_FORM_VM }, VDI_SOURCE.EMPTY],
+    ['Empty for a regular SR target', VDI_FORM_SR_TARGET, VDI_SOURCE.EMPTY],
+    ['URL for an ISO SR target', VDI_FORM_ISO_SR_TARGET, VDI_SOURCE.URL],
+  ])('is %s by default', async (_, target, source) => {
+    expect((await mountForm(target)).form.source.value).toBe(source)
   })
 
   it('keeps the values of each source while the user switches between them', async () => {

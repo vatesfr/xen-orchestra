@@ -107,6 +107,11 @@ export const IMPORT_VDI_FROM_URL_PAYLOAD: ImportVdiFromUrlPayload = {
   url: 'https://example.com/isos/debian-13.iso',
 }
 
+export const IMPORT_VDI_FROM_URL_RESULT: VdiCreateOrImportPayload = {
+  source: VDI_SOURCE.URL,
+  payload: IMPORT_VDI_FROM_URL_PAYLOAD,
+}
+
 // The id of the VDI to attach: the one the server gives a created or imported VDI, or an existing one
 export const VDI_FORM_VDI_ID = createVdi().id
 

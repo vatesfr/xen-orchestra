@@ -4,6 +4,10 @@ import { isSrWritable } from '@/modules/storage-repository/utils/xo-sr.util.ts'
 import { useVdiSourcePrivileges } from '@/modules/vdi/composables/use-vdi-source-privileges.composable.ts'
 import type { VdiCreateOrImportPayload } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
 import { type NewVdiPayload, useXoVdiCreateJob } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
+import {
+  type ImportVdiFromUrlPayload,
+  useXoVdiImportFromUrlJob,
+} from '@/modules/vdi/jobs/xo-vdi-import-from-url.job.ts'
 import { type ImportVdiPayload, useXoVdiImportJob } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
 import { getVdiFormTargetSr, type VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
 import { VDI_SOURCE } from '@/shared/constants.ts'
@@ -53,9 +57,13 @@ export function useVdiCreateOrImport(rawTarget: MaybeRefOrGetter<VdiFormTarget>)
 
   const importPayload = ref<ImportVdiPayload>()
 
+  const importFromUrlPayload = ref<ImportVdiFromUrlPayload>()
+
   const { run: runCreate, isRunning: isCreatingVdi } = useXoVdiCreateJob(createPayload)
 
   const { run: runImport, isRunning: isImportRunning } = useXoVdiImportJob(importPayload)
+
+  const { run: runImportFromUrl } = useXoVdiImportFromUrlJob(importFromUrlPayload)
 
   function createVdi(payload: NewVdiPayload) {
     createPayload.value = payload
@@ -77,12 +85,20 @@ export function useVdiCreateOrImport(rawTarget: MaybeRefOrGetter<VdiFormTarget>)
     runImport({ detached: true })
   }
 
+  function importVdiFromUrl(payload: ImportVdiFromUrlPayload) {
+    importFromUrlPayload.value = payload
+
+    runImportFromUrl({ detached: true })
+  }
+
   const { open } = useOverlay({
     component: () => import('@/modules/vdi/components/drawer/VdiCreateOrImportDrawer.vue'),
     events: {
       onConfirm: (result: VdiCreateOrImportPayload) => {
         if (result.source === VDI_SOURCE.FILE) {
           importVdi(result.payload)
+        } else if (result.source === VDI_SOURCE.URL) {
+          importVdiFromUrl(result.payload)
         } else {
           createVdi(result.payload)
         }

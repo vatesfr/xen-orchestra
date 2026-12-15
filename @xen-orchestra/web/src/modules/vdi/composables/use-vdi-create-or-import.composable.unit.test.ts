@@ -4,6 +4,7 @@ import VdiCreateOrImportDrawer from '@/modules/vdi/components/drawer/VdiCreateOr
 import { useVdiCreateOrImport } from '@/modules/vdi/composables/use-vdi-create-or-import.composable.ts'
 import type { VdiCreateOrImportPayload } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
 import { useXoVdiCreateJob } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
+import { useXoVdiImportFromUrlJob } from '@/modules/vdi/jobs/xo-vdi-import-from-url.job.ts'
 import { useXoVdiImportJob } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
 import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
@@ -17,6 +18,8 @@ import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import {
   EMPTY_VDI_PAYLOAD,
   EMPTY_VDI_RESULT,
+  IMPORT_VDI_FROM_URL_PAYLOAD,
+  IMPORT_VDI_FROM_URL_RESULT,
   IMPORT_VDI_PAYLOAD,
   IMPORT_VDI_RESULT,
   VDI_FORM_SR,
@@ -40,6 +43,10 @@ const createRun = createDetachedJobRun(createJob.run)
 
 const importJob = createJobStub(useXoVdiImportJob)
 
+const importFromUrlJob = createJobStub(useXoVdiImportFromUrlJob)
+
+const JOBS = [createJob, importJob, importFromUrlJob]
+
 mockOverlay()
 
 mockXoCollections('host', 'sr', 'pbd')
@@ -51,6 +58,7 @@ const UNPLUGGED_PBD = createPbd({ id: 'pbd-unplugged' as FrontXoPbd['id'], SR: V
 beforeEach(() => {
   createJob.reset()
   importJob.reset()
+  importFromUrlJob.reset()
   overlayMock.reset()
   xoCollectionsMock.reset()
   xoCollectionsMock.pbds.value = [PLUGGED_PBD, UNPLUGGED_PBD]
@@ -68,7 +76,7 @@ function createSrTarget(overrides: Partial<FrontXoSr> = {}): VdiFormTarget {
 }
 
 // The payload the job was given when the composable used it, read when the job runs
-function getJobPayload(job: typeof createJob | typeof importJob) {
+function getJobPayload(job: (typeof JOBS)[number]) {
   return (job.use.mock.calls[0] as [Ref<unknown>])[0]
 }
 
@@ -173,7 +181,7 @@ describe('onConfirm', () => {
   it('has no payload before the drawer is confirmed', () => {
     mountVdiCreateOrImport()
 
-    expect([getJobPayload(createJob).value, getJobPayload(importJob).value]).toEqual([undefined, undefined])
+    expect(JOBS.map(job => getJobPayload(job).value)).toEqual([undefined, undefined, undefined])
   })
 
   it('closes the drawer when it is cancelled', () => {
@@ -183,9 +191,10 @@ describe('onConfirm', () => {
   })
 
   it.each([
-    ['creates the empty VDI', EMPTY_VDI_RESULT, createJob, EMPTY_VDI_PAYLOAD, importJob],
-    ['imports the file', IMPORT_VDI_RESULT, importJob, IMPORT_VDI_PAYLOAD, createJob],
-  ])('%s in the background with the confirmed payload, and closes the drawer', (_, result, job, payload, otherJob) => {
+    ['creates the empty VDI', EMPTY_VDI_RESULT, createJob, EMPTY_VDI_PAYLOAD],
+    ['imports the file', IMPORT_VDI_RESULT, importJob, IMPORT_VDI_PAYLOAD],
+    ['imports from the URL', IMPORT_VDI_FROM_URL_RESULT, importFromUrlJob, IMPORT_VDI_FROM_URL_PAYLOAD],
+  ])('%s in the background with the confirmed payload, and closes the drawer', (_, result, job, payload) => {
     job.run.mockImplementation(() => {
       expect(getJobPayload(job).value).toEqual(payload)
     })
@@ -194,7 +203,7 @@ describe('onConfirm', () => {
     const response = getOverlay().events.onConfirm(result)
 
     expect(job.run).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ detached: true }))
-    expect(otherJob.run).not.toHaveBeenCalled()
+    expect(JOBS.filter(otherJob => otherJob !== job).flatMap(otherJob => otherJob.run.mock.calls)).toEqual([])
     expect(response).toBeUndefined()
   })
 
