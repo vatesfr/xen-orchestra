@@ -2,6 +2,7 @@
   <MenuItem
     :busy="isEditingVm"
     :disabled="!canEditVm && !isEditingVm"
+    :restricted="isEditVmRestricted"
     accent="neutral"
     icon="action:edit"
     @click="editVm()"
@@ -22,5 +23,5 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { editVm, canEditVm, isEditingVm } = useVmEdit(() => vm)
+const { editVm, canEditVm, isEditingVm, isEditVmRestricted } = useVmEdit(() => vm)
 </script>

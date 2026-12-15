@@ -1,3 +1,4 @@
+import { useVmEditPrivileges } from '@/modules/vm/composables/use-vm-edit-privileges.composable.ts'
 import { type EditVmPayload, useXoVmEditJob } from '@/modules/vm/jobs/xo-vm-edit.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
@@ -16,6 +17,8 @@ export function useVmEdit(rawVm: MaybeRefOrGetter<FrontXoVm | undefined>) {
     isRunning: isEditingVm,
     errorMessage: editVmErrorMessage,
   } = useXoVmEditJob(vm, payload)
+
+  const { isEditVmRestricted } = useVmEditPrivileges(vm)
 
   const { open } = useOverlay({
     component: () => import('@/modules/vm/components/drawer/VmEditDrawer.vue'),
@@ -52,5 +55,6 @@ export function useVmEdit(rawVm: MaybeRefOrGetter<FrontXoVm | undefined>) {
     canEditVm,
     isEditingVm,
     editVmErrorMessage,
+    isEditVmRestricted,
   }
 }

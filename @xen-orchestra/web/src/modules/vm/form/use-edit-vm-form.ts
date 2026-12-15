@@ -1,3 +1,4 @@
+import { useVmEditPrivileges, type VmEditField } from '@/modules/vm/composables/use-vm-edit-privileges.composable.ts'
 import type { EditVmPayload } from '@/modules/vm/jobs/xo-vm-edit.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { required, withMessage } from '@core/packages/form-validation'
@@ -30,6 +31,16 @@ export function useEditVmForm(vm: FrontXoVm) {
     },
   })
 
+  const { restrictedFields } = useVmEditPrivileges(vm)
+
+  function isRestricted(field: VmEditField) {
+    return restrictedFields.value.includes(field)
+  }
+
+  function getDisabledReason(field: VmEditField) {
+    return isRestricted(field) ? t('permission-required') : undefined
+  }
+
   async function validateAndBuildPayload(): Promise<EditVmPayload | undefined> {
     const isValid = await validate()
 
@@ -45,12 +56,25 @@ export function useEditVmForm(vm: FrontXoVm) {
   }
 
   return {
-    nameInputBindings: useField('name', () => ({ label: t('name'), required: true, edited: isEdited('name') })),
+    nameInputBindings: useField('name', () => ({
+      label: t('name'),
+      required: true,
+      edited: isEdited('name'),
+      disabled: isRestricted('name'),
+      disabledReason: getDisabledReason('name'),
+    })),
     descriptionInputBindings: useField('description', () => ({
       label: t('description'),
       edited: isEdited('description'),
+      disabled: isRestricted('description'),
+      disabledReason: getDisabledReason('description'),
     })),
-    tagsInputBindings: useField('tags', () => ({ label: t('tags'), edited: isEdited('tags') })),
+    tagsInputBindings: useField('tags', () => ({
+      label: t('tags'),
+      edited: isEdited('tags'),
+      restricted: isRestricted('tags'),
+      disabledReason: getDisabledReason('tags'),
+    })),
     validateAndBuildPayload,
   }
 }

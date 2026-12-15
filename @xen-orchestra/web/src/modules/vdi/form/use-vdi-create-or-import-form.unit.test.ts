@@ -3,6 +3,7 @@ import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountWithSetupResult } from '@/test/mount-with-setup.ts'
 import {
@@ -13,7 +14,6 @@ import {
   createVdiUploadPrivilege,
   EMPTY_VDI_RESULT,
   IMPORT_VDI_RESULT,
-  logInVdiUser,
   VDI_FORM_FILE,
   VDI_FORM_OTHER_SR,
   VDI_FORM_SR,
@@ -185,7 +185,7 @@ describe('source', () => {
 describe('for a user allowed to create on an SR and to import on another one', () => {
   beforeEach(() => {
     xoCollectionsMock.srs.value = [VDI_FORM_SR, VDI_FORM_OTHER_SR]
-    logInVdiUser([createEmptyVdiPrivilege(VDI_FORM_SR), createVdiUploadPrivilege(VDI_FORM_OTHER_SR)])
+    currentUserMock.logInUser([createEmptyVdiPrivilege(VDI_FORM_SR), createVdiUploadPrivilege(VDI_FORM_OTHER_SR)])
   })
 
   it('restricts no source', async () => {
@@ -226,7 +226,7 @@ describe('for a user allowed to create on an SR and to import on another one', (
 
 describe('for a user allowed to import only', () => {
   beforeEach(() => {
-    logInVdiUser([createVdiUploadPrivilege()])
+    currentUserMock.logInUser([createVdiUploadPrivilege()])
   })
 
   it('restricts the Empty source and starts on the File one', async () => {

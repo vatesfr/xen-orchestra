@@ -9,7 +9,6 @@ import { createPrivilege } from '@/test/create-privilege.ts'
 import { createSr } from '@/test/create-sr.ts'
 import { createVdi } from '@/test/create-vdi.ts'
 import { createVm } from '@/test/create-vm.ts'
-import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import {
   SERVER_ERROR_RESPONSE,
   type StubbedResponse,
@@ -18,7 +17,6 @@ import {
 } from '@/test/stub-fetch-response.ts'
 import { createFile } from '@core-test/create-file.ts'
 import { DOMAIN_TYPE, VBD_MODE } from '@vates/types'
-import type { AnyPrivilege } from '@xen-orchestra/acl'
 
 export const VDI_FORM_VM = createVm()
 
@@ -54,12 +52,6 @@ export const VDI_ATTACH_PRIVILEGE = createPrivilege({
   action: 'create',
   selector: `VM:${VDI_FORM_VM.id}`,
 })
-
-// Logs a non-admin in, with those privileges only
-export function logInVdiUser(privileges: AnyPrivilege[] = []) {
-  currentUserMock.setAdmin(false)
-  currentUserMock.privileges.value = privileges
-}
 
 export const VDI_FORM_FILE = createFile('my-disk.raw')
 
