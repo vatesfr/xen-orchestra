@@ -16,12 +16,12 @@ export function useNewBondedNetwork(rawPool: MaybeRefOrGetter<FrontXoPool>) {
 
   const { run, isRunning: isCreatingBondedNetwork } = useXoBondedNetworkCreateJob(payload)
 
-  const { maybeCan } = useCurrentUserPrivileges()
+  const { cannot } = useCurrentUserPrivileges()
 
   const isCreateBondedNetworkRestricted = computed(
     () =>
-      !maybeCan({ resource: 'pool', action: 'create:network', objects: pool.value, knownFields: poolFields }) ||
-      !maybeCan({ resource: 'network', action: 'create', objects: {} })
+      cannot({ resource: 'pool', action: 'create:network', objects: pool.value, knownFields: poolFields }) ||
+      cannot({ resource: 'network', action: 'create', objects: {} })
   )
 
   const { open } = useOverlay({

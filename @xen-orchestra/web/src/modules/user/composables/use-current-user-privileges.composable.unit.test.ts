@@ -241,4 +241,38 @@ describe('useCurrentUserPrivileges', () => {
       expect(maybeCan({ resource: 'vm', action: 'start', objects: vmKnownByItsId })).toBe(false)
     })
   })
+
+  describe('cannot', () => {
+    it('is true until the privileges are loaded', () => {
+      const { cannot } = setupCurrentUserPrivileges({
+        currentUser: createUser({ permission: 'none' }),
+        privileges: [createVmPrivilege({ action: 'start', effect: 'allow' })],
+        arePrivilegesReady: false,
+      })
+
+      expect(cannot({ resource: 'vm', action: 'start', objects: createVm() })).toBe(true)
+
+      currentUserMock.arePrivilegesReady.value = true
+
+      expect(cannot({ resource: 'vm', action: 'start', objects: createVm() })).toBe(false)
+    })
+
+    it('is true for an action that no privilege grants', () => {
+      const { cannot } = setupCurrentUserPrivileges({
+        currentUser: createUser({ permission: 'none' }),
+        privileges: [createVmPrivilege({ action: 'start', effect: 'allow' })],
+      })
+
+      expect(cannot({ resource: 'vm', action: 'delete', objects: createVm() })).toBe(true)
+    })
+
+    it('is false when the granting selector reads a field the object lacks', () => {
+      const { cannot } = setupCurrentUserPrivileges({
+        currentUser: createUser({ permission: 'none' }),
+        privileges: [createVmPrivilege({ action: 'start', effect: 'allow', selector: 'power_state:Running' })],
+      })
+
+      expect(cannot({ resource: 'vm', action: 'start', objects: { id: 'vm-1' } })).toBe(false)
+    })
+  })
 })

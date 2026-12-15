@@ -18,14 +18,14 @@ const VM_EDIT_FIELDS: VmEditField[] = ['name', 'description', 'tags']
 export function useVmEditPrivileges(rawVm: MaybeRefOrGetter<FrontXoVm | undefined>) {
   const vm = toComputed(rawVm)
 
-  const { maybeCan } = useCurrentUserPrivileges()
+  const { cannot } = useCurrentUserPrivileges()
 
   function isFieldRestricted(field: VmEditField) {
     if (vm.value === undefined) {
       return false
     }
 
-    return !maybeCan({ resource: 'vm', action: VM_EDIT_ACTIONS[field], objects: vm.value, knownFields: vmFields })
+    return cannot({ resource: 'vm', action: VM_EDIT_ACTIONS[field], objects: vm.value, knownFields: vmFields })
   }
 
   const restrictedFields = computed(() => VM_EDIT_FIELDS.filter(field => isFieldRestricted(field)))

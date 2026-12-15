@@ -16,9 +16,9 @@ export function useCreateSrDrawer() {
 
   const { run } = useXoSrCreateJob(restPayload)
 
-  const { maybeCan } = useCurrentUserPrivileges()
+  const { cannot } = useCurrentUserPrivileges()
 
-  const isCreateSrRestricted = computed(() => !maybeCan({ resource: 'sr', action: 'create', objects: {} }))
+  const isCreateSrRestricted = computed(() => cannot({ resource: 'sr', action: 'create', objects: {} }))
 
   const { open: openDrawer } = useOverlay({
     component: () => import('@/modules/storage-repository/components/drawer/StorageRepositoryCreateDrawer.vue'),

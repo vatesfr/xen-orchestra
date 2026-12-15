@@ -95,9 +95,9 @@ const { t } = useI18n()
 
 const { poolMissingPatches } = useXoPoolMissingPatchesCollection({}, () => pool.id)
 
-const { maybeCan } = useCurrentUserPrivileges()
+const { cannot } = useCurrentUserPrivileges()
 
-const isNewVmRestricted = computed(
-  () => !maybeCan({ resource: 'pool', action: 'create:vm', objects: pool, knownFields: poolFields })
+const isNewVmRestricted = computed(() =>
+  cannot({ resource: 'pool', action: 'create:vm', objects: pool, knownFields: poolFields })
 )
 </script>
