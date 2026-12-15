@@ -2,9 +2,10 @@
   <VtsSidePanel :has-selection="!!backupArchive" @close="emit('close')">
     <template v-if="backupArchive" #actions>
       <BackupArchiveHealthCheckButton :backup-archive />
-      <VtsActionsMenu :label="t('more-actions')" size="medium">
-        <BackupArchiveDeleteButton :backup-archive />
-      </VtsActionsMenu>
+    </template>
+
+    <template v-if="backupArchive" #more-actions>
+      <BackupArchiveDeleteButton :backup-archive />
     </template>
 
     <template v-if="backupArchive" #default>
@@ -20,9 +21,7 @@ import BackupArchiveHealthCheckButton from '@/modules/backup-archive/components/
 import VmBackupArchiveInfosCard from '@/modules/backup-archive/components/list/panel/cards/VmBackupArchiveInfosCard.vue'
 import VmBackupArchiveVdisCard from '@/modules/backup-archive/components/list/panel/cards/VmBackupArchiveVdisCard.vue'
 import type { FrontXoVmBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
-import VtsActionsMenu from '@core/components/menu/VtsActionsMenu.vue'
 import VtsSidePanel from '@core/components/panel/VtsSidePanel.vue'
-import { useI18n } from 'vue-i18n'
 
 const { backupArchive } = defineProps<{
   backupArchive?: FrontXoVmBackupArchive
@@ -31,6 +30,4 @@ const { backupArchive } = defineProps<{
 const emit = defineEmits<{
   close: []
 }>()
-
-const { t } = useI18n()
 </script>

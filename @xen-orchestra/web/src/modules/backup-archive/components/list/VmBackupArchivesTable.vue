@@ -200,6 +200,7 @@ const { HeadCells, BodyCells } = useVmBackupArchiveColumns({
               busy: isDeletingBackupArchives.value,
               hint: deleteBackupArchivesErrorMessage.value,
               accent: 'danger',
+              separator: true,
             },
           ],
         }),
