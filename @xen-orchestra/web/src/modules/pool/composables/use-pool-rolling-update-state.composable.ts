@@ -13,10 +13,10 @@ export type RollingUpdateActionRunner = (action: () => Promise<unknown>) => Prom
 export function usePoolRollingUpdateState(rawPool: MaybeRefOrGetter<FrontXoPool>) {
   const pool = toComputed(rawPool)
 
-  const { maybeCan } = useCurrentUserPrivileges()
+  const { cannot } = useCurrentUserPrivileges()
 
-  const isRollingUpdateRestricted = computed(
-    () => !maybeCan({ resource: 'pool', action: 'rolling-update', objects: pool.value, knownFields: poolFields })
+  const isRollingUpdateRestricted = computed(() =>
+    cannot({ resource: 'pool', action: 'rolling-update', objects: pool.value, knownFields: poolFields })
   )
 
   const { recovery, isRecoveryReady, hasRecoveryError, reloadRecovery } = usePoolRollingUpdateRecovery(

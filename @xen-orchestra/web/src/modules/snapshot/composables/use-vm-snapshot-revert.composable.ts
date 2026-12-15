@@ -19,7 +19,7 @@ export function useVmSnapshotRevert(rawSnapshot: MaybeRefOrGetter<FrontXoVmSnaps
 
   const { getVmsByIds } = useXoVmCollection()
 
-  const { maybeCan } = useCurrentUserPrivileges()
+  const { cannot } = useCurrentUserPrivileges()
 
   const isSnapshotBeforeRestricted = computed(() => {
     if (snapshot.value === undefined) {
@@ -28,7 +28,7 @@ export function useVmSnapshotRevert(rawSnapshot: MaybeRefOrGetter<FrontXoVmSnaps
 
     const vms = getVmsByIds([snapshot.value.$snapshot_of])
 
-    return !maybeCan({ resource: 'vm', action: 'snapshot', objects: vms, knownFields: vmFields })
+    return cannot({ resource: 'vm', action: 'snapshot', objects: vms, knownFields: vmFields })
   })
 
   const { open } = useOverlay({

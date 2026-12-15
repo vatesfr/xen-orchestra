@@ -64,5 +64,11 @@ export function useCurrentUserPrivileges() {
     }
   }
 
-  return { maybeCan, isAdmin, isReady, isSettled }
+  function cannot<TResource extends SupportedResource, TObject extends object>(
+    request: PrivilegeRequest<TResource, TObject>
+  ) {
+    return !maybeCan(request)
+  }
+
+  return { maybeCan, cannot, isAdmin, isReady, isSettled }
 }

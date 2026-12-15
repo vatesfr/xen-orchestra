@@ -20,7 +20,7 @@ export const VDI_FORM_SOURCES: VdiFormSource[] = [VDI_SOURCE.EMPTY, VDI_SOURCE.F
 export function useVdiSourcePrivileges(rawTarget: MaybeRefOrGetter<VdiFormTarget>) {
   const target = toComputed(rawTarget)
 
-  const { maybeCan } = useCurrentUserPrivileges()
+  const { maybeCan, cannot } = useCurrentUserPrivileges()
 
   const { srs } = useXoSrCollection()
 
@@ -55,7 +55,7 @@ export function useVdiSourcePrivileges(rawTarget: MaybeRefOrGetter<VdiFormTarget
       return false
     }
 
-    return !maybeCan({ resource: 'vbd', action: 'create', objects: { VM: vm.id }, knownFields: ['VM'] })
+    return cannot({ resource: 'vbd', action: 'create', objects: { VM: vm.id }, knownFields: ['VM'] })
   })
 
   const isCreateOrImportRestricted = computed(

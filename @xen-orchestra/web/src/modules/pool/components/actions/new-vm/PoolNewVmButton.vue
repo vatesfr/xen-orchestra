@@ -39,7 +39,7 @@ const newVmRoute = computed(() => ({ name: '/vm/new' as const, query: { poolid: 
 
 const goToNewVm = () => router.push(newVmRoute.value)
 
-const { maybeCan } = useCurrentUserPrivileges()
+const { cannot } = useCurrentUserPrivileges()
 
 const { useGetPoolById } = useXoPoolCollection()
 
@@ -47,10 +47,10 @@ const pool = useGetPoolById(() => poolId)
 
 const isNewVmRestricted = computed(() => {
   if (pool.value === undefined) {
-    return !maybeCan({ resource: 'pool', action: 'create:vm', objects: { id: poolId }, knownFields: ['id'] })
+    return cannot({ resource: 'pool', action: 'create:vm', objects: { id: poolId }, knownFields: ['id'] })
   }
 
-  return !maybeCan({ resource: 'pool', action: 'create:vm', objects: pool.value, knownFields: poolFields })
+  return cannot({ resource: 'pool', action: 'create:vm', objects: pool.value, knownFields: poolFields })
 })
 </script>
 

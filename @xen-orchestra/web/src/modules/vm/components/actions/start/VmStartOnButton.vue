@@ -66,16 +66,16 @@ const canRunVmOnHost = computed(() => {
   return isVmAllowingOperation(vm, VM_OPERATIONS.START_ON)
 })
 
-const { maybeCan } = useCurrentUserPrivileges()
+const { cannot } = useCurrentUserPrivileges()
 
-const isStartRestricted = computed(
-  () => !maybeCan({ resource: 'vm', action: 'start', objects: vm, knownFields: vmFields })
+const isStartRestricted = computed(() =>
+  cannot({ resource: 'vm', action: 'start', objects: vm, knownFields: vmFields })
 )
 
 const hostItems = computed(() =>
   hosts.value.map(host => ({
     host,
-    isRestricted: !maybeCan({ resource: 'host', action: 'allow-vm', objects: host, knownFields: hostFields }),
+    isRestricted: cannot({ resource: 'host', action: 'allow-vm', objects: host, knownFields: hostFields }),
   }))
 )
 
