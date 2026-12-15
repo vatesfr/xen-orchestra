@@ -877,7 +877,7 @@
   "job:arg:sr-vdi-required": "SR VDI is required",
   "job:arg:target-id-required": "Target ID is required",
   "job:arg:template-uuid-required": "Template UUID is required",
-  "job:arg:url-required": "URL is required",
+  "job:arg:url-required": "@:url-required",
   "job:arg:username-required": "Username is required",
   "job:arg:vdi-id-required": "VDI ID is required",
   "job:arg:vlan-required": "@:vlan-required",

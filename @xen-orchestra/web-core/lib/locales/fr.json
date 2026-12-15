@@ -877,7 +877,7 @@
   "job:arg:sr-vdi-required": "Le VDI doit avoir un SR",
   "job:arg:target-id-required": "L'ID de la cible est obligatoire",
   "job:arg:template-uuid-required": "L'UUID de template est obligatoire",
-  "job:arg:url-required": "L'URL est obligatoire",
+  "job:arg:url-required": "@:url-required",
   "job:arg:username-required": "Le nom d'utilisateur est obligatoire",
   "job:arg:vdi-id-required": "L'ID du VDI est obligatoire",
   "job:arg:vlan-required": "@:vlan-required",
