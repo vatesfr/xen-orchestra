@@ -75,19 +75,18 @@ export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknow
 
   const { srs: vmVdiSrs } = useXoVmDisksSrs(vm)
 
-  // An ISO SR target can only be swapped for another ISO SR
-  const isAvailableSrOfPool = computed(() => (isIsoSrTarget(target.value) ? isIsoSrOfPool : isWritableSrOfPool))
+  const availableSrs = computed(() => {
+    // An ISO SR target can only be swapped for another ISO SR
+    const isAvailableSrOfPool = isIsoSrTarget(target.value) ? isIsoSrOfPool : isWritableSrOfPool
+    const hostId = getTargetHostId(target.value)
 
-  const hostId = computed(() => getTargetHostId(target.value))
-
-  const availableSrs = computed(() =>
-    srs.value.filter(
+    return srs.value.filter(
       sr =>
-        isAvailableSrOfPool.value(sr, poolId.value) &&
-        (hostId.value === undefined || isSrReachableFromHost(sr, hostId.value)) &&
+        isAvailableSrOfPool(sr, poolId.value) &&
+        (hostId === undefined || isSrReachableFromHost(sr, hostId)) &&
         isSrSelectable(sr)
     )
-  )
+  })
 
   const vmVbds = useGetVbdsByIds(() => vm.value?.$VBDs ?? [])
 
