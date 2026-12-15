@@ -18,6 +18,7 @@ import {
   EMPTY_VDI_RESULT,
   IMPORT_VDI_PAYLOAD,
   IMPORT_VDI_RESULT,
+  logInVdiUser,
   VDI_FORM_SR,
   VDI_FORM_SR_TARGET,
   VDI_FORM_VDI_ID,
@@ -41,7 +42,7 @@ const importJob = createJobStub(useXoVdiImportJob)
 
 mockOverlay()
 
-mockXoCollections('host', 'pbd')
+mockXoCollections('host', 'sr', 'pbd')
 
 const PLUGGED_PBD = createPbd({ SR: VDI_FORM_SR.id })
 
@@ -126,6 +127,22 @@ describe('canOpenCreateOrImportDrawer', () => {
     const result = mountVdiCreateOrImport(createSrTarget({ size: 0, $PBDs: [] }))
 
     expect(result.openCreateOrImportDrawerErrorMessage).toBe(result.t('sr-is-unwritable'))
+  })
+})
+
+describe('isOpenCreateOrImportDrawerRestricted', () => {
+  beforeEach(() => {
+    xoCollectionsMock.srs.value = [VDI_FORM_SR]
+  })
+
+  it('is not set for an admin', () => {
+    expect(mountVdiCreateOrImport().isOpenCreateOrImportDrawerRestricted).toBe(false)
+  })
+
+  it('is set for a user allowed neither to create nor to import a VDI', () => {
+    logInVdiUser()
+
+    expect(mountVdiCreateOrImport().isOpenCreateOrImportDrawerRestricted).toBe(true)
   })
 })
 
