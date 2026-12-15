@@ -6,6 +6,7 @@
     icon="action:health-check"
     :disabled="!canHealthCheckBackupArchive"
     :busy="isHealthCheckingBackupArchive"
+    :restricted="isHealthCheckBackupArchiveRestricted"
     @click="healthCheckBackupArchive()"
   >
     {{ t('health-check') }}
@@ -29,5 +30,6 @@ const {
   canHealthCheckBackupArchive,
   isHealthCheckingBackupArchive,
   healthCheckBackupArchiveErrorMessage,
+  isHealthCheckBackupArchiveRestricted,
 } = useBackupArchiveHealthCheck(() => backupArchive)
 </script>

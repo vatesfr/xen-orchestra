@@ -1,9 +1,11 @@
 import { useXoBackupArchiveHealthCheckJob } from '@/modules/backup-archive/jobs/xo-backup-archive-health-check.job.ts'
 import type { FrontXoVmBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createVmBackupArchive } from '@/test/create-vm-backup-archive.ts'
 import { t } from '@/test/i18n.ts'
 import { itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { answerPostsWithTask, mockXoTaskUtils, taskUtilsMock } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -70,4 +72,37 @@ describe('validate', () => {
       errorMessage: t('job:backup-archive-health-check:missing-backup-archive'),
     },
   ])
+})
+
+describe('isRestricted', () => {
+  const healthCheckPrivilege = createPrivilege({ resource: 'backup-archive', action: 'health-check' })
+
+  const importVmPrivilege = createPrivilege({ resource: 'sr', action: 'import:vm' })
+
+  it('is not set for a user allowed to health check the backup archive and to import a VM on an SR', () => {
+    currentUserMock.logInUser([healthCheckPrivilege, importVmPrivilege])
+
+    const job = mountHealthCheckJob([firstBackupArchive])
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(true)
+  })
+
+  it('is set for a user without the privilege to health check the backup archive', () => {
+    currentUserMock.logInUser([importVmPrivilege])
+
+    const job = mountHealthCheckJob([firstBackupArchive])
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is set for a user without the privilege to import a VM on any SR', () => {
+    currentUserMock.logInUser([healthCheckPrivilege])
+
+    const job = mountHealthCheckJob([firstBackupArchive])
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
 })

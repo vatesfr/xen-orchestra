@@ -16,8 +16,13 @@ const { backupArchives } = defineProps<{
 
 const { t } = useI18n()
 
-const { deleteBackupArchives, canDeleteBackupArchives, isDeletingBackupArchives, deleteBackupArchivesErrorMessage } =
-  useBackupArchiveDelete(() => backupArchives)
+const {
+  deleteBackupArchives,
+  canDeleteBackupArchives,
+  isDeletingBackupArchives,
+  deleteBackupArchivesErrorMessage,
+  isDeleteBackupArchivesRestricted,
+} = useBackupArchiveDelete(() => backupArchives)
 
 const isSelectionEmpty = computed(() => backupArchives.length === 0)
 
@@ -29,6 +34,7 @@ const bulkActions = computed<ActionItem[]>(() => [
     disabled: !canDeleteBackupArchives.value,
     busy: isDeletingBackupArchives.value,
     hint: isSelectionEmpty.value ? t('no-backup-archive-selected') : deleteBackupArchivesErrorMessage.value,
+    restricted: isDeleteBackupArchivesRestricted.value,
     accent: 'danger',
   },
 ])

@@ -3,6 +3,7 @@
     :hint="deleteBackupArchivesErrorMessage"
     :disabled="!canDeleteBackupArchives"
     :busy="isDeletingBackupArchives"
+    :restricted="isDeleteBackupArchivesRestricted"
     @click="deleteBackupArchives()"
   />
 </template>
@@ -16,6 +17,11 @@ const { backupArchive } = defineProps<{
   backupArchive: FrontXoBackupArchive
 }>()
 
-const { deleteBackupArchives, canDeleteBackupArchives, isDeletingBackupArchives, deleteBackupArchivesErrorMessage } =
-  useBackupArchiveDelete(() => [backupArchive])
+const {
+  deleteBackupArchives,
+  canDeleteBackupArchives,
+  isDeletingBackupArchives,
+  deleteBackupArchivesErrorMessage,
+  isDeleteBackupArchivesRestricted,
+} = useBackupArchiveDelete(() => [backupArchive])
 </script>

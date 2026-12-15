@@ -1,6 +1,10 @@
 import { xoBackupArchivesArg } from '@/modules/backup-archive/jobs/xo-backup-archive-args.ts'
-import type { FrontXoBackupArchive } from '@/modules/backup-archive/types/xo-backup-archive.type.ts'
+import {
+  backupArchiveFields,
+  type FrontXoBackupArchive,
+} from '@/modules/backup-archive/types/xo-backup-archive.type.ts'
 import { xoSrIdArg } from '@/modules/storage-repository/jobs/xo-sr-args.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
@@ -14,6 +18,8 @@ export const useXoBackupArchiveHealthCheckJob = defineJob(
     const { t } = useI18n()
 
     const { monitorTask } = useXoTaskUtils()
+
+    const { requirePrivilege } = useJobPrivilegeRequirement()
 
     return {
       async run(backupArchives: FrontXoBackupArchive[], srId: string) {
@@ -45,6 +51,15 @@ export const useXoBackupArchiveHealthCheckJob = defineJob(
         if (isRunning) {
           throw new JobRunningError(t('job:backup-archive-health-check:in-progress'))
         }
+
+        requirePrivilege({
+          resource: 'backup-archive',
+          action: 'health-check',
+          objects: backupArchives,
+          knownFields: backupArchiveFields,
+        })
+
+        requirePrivilege({ resource: 'sr', action: 'import:vm', objects: {}, knownFields: [] })
       },
     }
   }

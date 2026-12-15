@@ -1,10 +1,12 @@
 import BackupArchiveHealthCheckDrawer from '@/modules/backup-archive/components/drawer/BackupArchiveHealthCheckDrawer.vue'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createSr } from '@/test/create-sr.ts'
 import { cancelDrawer, submitDrawer } from '@/test/drawer.ts'
 import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
 import { findSelectOptionLabels, openSelect, pickSelectOption } from '@core-test/select.ts'
 import { flushPromises } from '@vue/test-utils'
@@ -35,6 +37,17 @@ it('only offers the SRs a VM can be restored on', async () => {
   await openSelect(getInputWrapper(wrapper, t('health-check-sr')))
 
   expect(findSelectOptionLabels(wrapper)).toEqual([SR.name_label])
+})
+
+it('only offers the SRs the user is allowed to import a VM on', async () => {
+  const OTHER_SR = createSr({ id: 'sr-other' as FrontXoSr['id'], name_label: 'Shared storage' })
+  xoCollectionsMock.srs.value = [SR, OTHER_SR]
+  currentUserMock.logInUser([createPrivilege({ resource: 'sr', action: 'import:vm', selector: `id:${OTHER_SR.id}` })])
+  const wrapper = await mountDrawer()
+
+  await openSelect(getInputWrapper(wrapper, t('health-check-sr')))
+
+  expect(findSelectOptionLabels(wrapper)).toEqual([OTHER_SR.name_label])
 })
 
 describe('confirm', () => {
