@@ -148,10 +148,17 @@ export default class MigrateVm {
           VCPUs_max: nCpus,
         })
       )
-      // with its disks: a VM that no longer exists cannot be resumed from, the VDIs already imported
-      // would only be left behind on the SR. Nothing is still importing into them by then: a failed
-      // disk aborts the others, and `importDisksFromDatastore` waits for every one of them to end
-      $defer.onFailure(() => xapi.VM_destroy(vm.$ref))
+      // with its disks, as long as no run can resume from it: the VDIs already imported would only be
+      // left behind on the SR. Once the first pass has written `sourceVmId`, `#findBaseVM` finds the
+      // VM again and a run resumes it: it is kept, whatever fails after. Nothing is still importing
+      // into the VDIs by then: a failed disk aborts the others, and `importDisksFromDatastore` waits
+      // for every one of them to end
+      $defer.onFailure(async () => {
+        const otherConfig = await xapi.getField('VM', vm.$ref, 'other_config')
+        if (otherConfig[V2V_VM_OTHER_CONFIG.SOURCE_VM_ID] === undefined) {
+          await xapi.VM_destroy(vm.$ref)
+        }
+      })
       await Promise.all([
         vm.update_HVM_boot_params('firmware', firmware),
         vm.update_platform('device-model', 'qemu-upstream-' + (firmware === 'uefi' ? 'uefi' : 'compat')),
