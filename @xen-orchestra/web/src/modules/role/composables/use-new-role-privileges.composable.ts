@@ -1,9 +1,10 @@
 import type { NewPrivilegePayload, StagedPrivilege } from '@/modules/role/types.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
+import { uniqueId } from '@core/utils/unique-id.util.ts'
 import { ref } from 'vue'
 
 function stagePrivileges(privileges: NewPrivilegePayload[]): StagedPrivilege[] {
-  return privileges.map(privilege => ({ ...privilege, key: crypto.randomUUID() }))
+  return privileges.map(privilege => ({ ...privilege, key: uniqueId('staged-privilege') }))
 }
 
 export function useNewRolePrivileges(initialPrivileges: NewPrivilegePayload[] = []) {
