@@ -1,4 +1,10 @@
-import { isIsoSr, isIsoSrOfPool, isWritableSrOfPool } from '@/modules/storage-repository/utils/xo-sr.util.ts'
+import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import {
+  isIsoSr,
+  isIsoSrOfPool,
+  isSrReachableFromHost,
+  isWritableSrOfPool,
+} from '@/modules/storage-repository/utils/xo-sr.util.ts'
 import { OTHER_POOL_ID } from '@/test/create-pool.ts'
 import { createSr } from '@/test/create-sr.ts'
 
@@ -49,5 +55,21 @@ describe('isIsoSrOfPool', () => {
     ['any SR while the pool is unknown', isoSr, undefined],
   ])('rejects %s', (_, candidate, poolId) => {
     expect(isIsoSrOfPool(candidate, poolId)).toBe(false)
+  })
+})
+
+describe('isSrReachableFromHost', () => {
+  const localSr = createSr()
+  const otherHostId = 'host-other' as FrontXoSr['$container']
+
+  it.each([
+    ['a local SR from its own host', localSr, localSr.$container],
+    ['a shared SR from any host', createSr({ shared: true, $container: localSr.$pool }), otherHostId],
+  ])('accepts %s', (_, candidate, hostId) => {
+    expect(isSrReachableFromHost(candidate, hostId)).toBe(true)
+  })
+
+  it('rejects a local SR from another host', () => {
+    expect(isSrReachableFromHost(localSr, otherHostId)).toBe(false)
   })
 })

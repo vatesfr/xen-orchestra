@@ -5,10 +5,20 @@ import {
   type FrontXoSr,
   useXoSrCollection,
 } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
-import { isIsoSrOfPool, isWritableSrOfPool } from '@/modules/storage-repository/utils/xo-sr.util.ts'
+import {
+  isIsoSrOfPool,
+  isSrReachableFromHost,
+  isWritableSrOfPool,
+} from '@/modules/storage-repository/utils/xo-sr.util.ts'
 import { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
-import { getTargetPoolId, getTargetVm, isIsoSrTarget, type VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
+import {
+  getTargetHostId,
+  getTargetPoolId,
+  getTargetVm,
+  isIsoSrTarget,
+  type VdiTarget,
+} from '@/modules/vdi/utils/vdi-target.util.ts'
 import { useXoVmDisksSrs } from '@/modules/vm/composables/xo-vm-disks-srs.composable.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import { objectIcon } from '@core/icons'
@@ -68,8 +78,15 @@ export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknow
   // An ISO SR target can only be swapped for another ISO SR
   const isAvailableSrOfPool = computed(() => (isIsoSrTarget(target.value) ? isIsoSrOfPool : isWritableSrOfPool))
 
+  const hostId = computed(() => getTargetHostId(target.value))
+
   const availableSrs = computed(() =>
-    srs.value.filter(sr => isAvailableSrOfPool.value(sr, poolId.value) && isSrSelectable(sr))
+    srs.value.filter(
+      sr =>
+        isAvailableSrOfPool.value(sr, poolId.value) &&
+        (hostId.value === undefined || isSrReachableFromHost(sr, hostId.value)) &&
+        isSrSelectable(sr)
+    )
   )
 
   const vmVbds = useGetVbdsByIds(() => vm.value?.$VBDs ?? [])
@@ -101,7 +118,7 @@ export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknow
   const srWarning = computed<InputWrapperMessage | undefined>(() => {
     const sr = selectedSr.value
 
-    if (!sr || sr.shared || requiredHost.value === undefined || sr.$container === requiredHost.value) {
+    if (!sr || requiredHost.value === undefined || isSrReachableFromHost(sr, requiredHost.value)) {
       return undefined
     }
 

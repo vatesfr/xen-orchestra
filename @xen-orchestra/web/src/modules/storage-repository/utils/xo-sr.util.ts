@@ -20,6 +20,11 @@ export function isIsoSrOfPool(sr: FrontXoSr, poolId: FrontXoPool['id'] | undefin
   return sr.$pool === poolId && isIsoSr(sr)
 }
 
+// A local SR is only reachable from its own host, a shared one from every host of its pool
+export function isSrReachableFromHost(sr: FrontXoSr, hostId: FrontXoSr['$container']) {
+  return sr.shared || sr.$container === hostId
+}
+
 export function getSrPageLocation(sr: FrontXoSr, scope: SrScope): RouteLocationRaw {
   return {
     name: '/sr/[id]',
