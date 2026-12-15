@@ -88,9 +88,9 @@
 - [Navigation] Users who are not administrators no longer see the "Administration" menu, and are sent back to the VMs list when they open an administration page (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
 - [VDI] In the "Create or import new VDI" drawer, users only get the sources and the SRs they are allowed to use: a source they cannot use is disabled with a "Permission required" reason (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
 - [VM] In the VM edit drawer, the fields a user is not allowed to change (name, description, tags) are disabled with a "Permission required" reason, and "Edit" is restricted when none of them can be changed (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
-- [Pool/Updates] Users who are not allowed to run a rolling update on a pool still see its missing patches, with "Start rolling update" restricted and a "Permission required" hint, instead of an error
-- [VM/Backups] Users who are not administrators see the actions on the backup jobs of a VM (edit, enable, disable, run, duplicate, delete) as restricted, with a "Permission required" hint, instead of actions the server would refuse
-- [VM/Backups] Users who are not administrators no longer get links to the administration pages (backup job, backup run, backup repository) in the Backups and Snapshots tabs of a VM
+- [Pool/Updates] Users who are not allowed to run a rolling update on a pool still see its missing patches, with "Start rolling update" restricted and a "Permission required" hint, instead of an error (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
+- [VM/Backups] Users who are not administrators see the actions on the backup jobs of a VM (edit, enable, disable, run, duplicate, delete) as restricted, with a "Permission required" hint, instead of actions the server would refuse (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
+- [VM/Backups] Users who are not administrators no longer get links to the administration pages (backup job, backup run, backup repository) in the Backups and Snapshots tabs of a VM (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
 
 ### Bug fixes
 
