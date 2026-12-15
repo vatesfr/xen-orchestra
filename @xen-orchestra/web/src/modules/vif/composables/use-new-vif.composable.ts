@@ -13,10 +13,10 @@ export function useNewVif(rawVm: MaybeRefOrGetter<FrontXoVm>) {
 
   const { run, isRunning: isCreatingVif } = useXoVifCreateJob(payload)
 
-  const { maybeCan } = useCurrentUserPrivileges()
+  const { cannot } = useCurrentUserPrivileges()
 
-  const isCreateVifRestricted = computed(
-    () => !maybeCan({ resource: 'vif', action: 'create', objects: { vmId: vm.value.id }, knownFields: ['vmId'] })
+  const isCreateVifRestricted = computed(() =>
+    cannot({ resource: 'vif', action: 'create', objects: { vmId: vm.value.id }, knownFields: ['vmId'] })
   )
 
   const { open } = useOverlay({

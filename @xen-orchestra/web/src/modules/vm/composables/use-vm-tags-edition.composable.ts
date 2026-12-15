@@ -9,10 +9,10 @@ export function useVmTagsEdition(vm: MaybeRefOrGetter<FrontXoVm>) {
 
   const { run, isRunning: isSaving } = useXoVmEditTagsJob(vm, changes)
 
-  const { maybeCan } = useCurrentUserPrivileges()
+  const { cannot } = useCurrentUserPrivileges()
 
-  const isTagsEditionRestricted = computed(
-    () => !maybeCan({ resource: 'vm', action: 'update:tags', objects: toValue(vm), knownFields: vmFields })
+  const isTagsEditionRestricted = computed(() =>
+    cannot({ resource: 'vm', action: 'update:tags', objects: toValue(vm), knownFields: vmFields })
   )
 
   function saveTags(newChanges: TagSelectChanges) {

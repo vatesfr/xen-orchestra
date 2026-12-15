@@ -13,10 +13,10 @@ export function useVdiAttach(rawVm: MaybeRefOrGetter<FrontXoVm>) {
 
   const { run, isRunning: isAttachingVdi } = useXoVbdCreateJob(payload)
 
-  const { maybeCan } = useCurrentUserPrivileges()
+  const { cannot } = useCurrentUserPrivileges()
 
-  const isAttachVdiRestricted = computed(
-    () => !maybeCan({ resource: 'vbd', action: 'create', objects: { VM: vm.value.id }, knownFields: ['VM'] })
+  const isAttachVdiRestricted = computed(() =>
+    cannot({ resource: 'vbd', action: 'create', objects: { VM: vm.value.id }, knownFields: ['VM'] })
   )
 
   const { open } = useOverlay({

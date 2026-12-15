@@ -46,13 +46,13 @@ export function usePoolNewHost(rawPoolId: MaybeRefOrGetter<FrontXoPool['id']>) {
     isRestricted: isAddHostRestricted,
   } = useXoPoolAddHostJob(pool, addHostPayload)
 
-  const { maybeCan } = useCurrentUserPrivileges()
+  const { cannot } = useCurrentUserPrivileges()
 
   const isAddNewHostRestricted = computed(
     () =>
       isAddHostRestricted.value ||
-      !maybeCan({ resource: 'server', action: 'create', objects: {} }) ||
-      !maybeCan({ resource: 'server', action: 'connect', objects: {} })
+      cannot({ resource: 'server', action: 'create', objects: {} }) ||
+      cannot({ resource: 'server', action: 'connect', objects: {} })
   )
 
   async function createHostServer(): Promise<XoServer['id']> {

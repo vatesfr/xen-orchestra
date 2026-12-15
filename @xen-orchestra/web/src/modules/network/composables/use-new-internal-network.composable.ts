@@ -16,12 +16,12 @@ export function useNewInternalNetwork(rawPool: MaybeRefOrGetter<FrontXoPool>) {
 
   const { run, isRunning: isCreatingInternalNetwork } = useXoInternalNetworkCreateJob(payload)
 
-  const { maybeCan } = useCurrentUserPrivileges()
+  const { cannot } = useCurrentUserPrivileges()
 
   const isCreateInternalNetworkRestricted = computed(
     () =>
-      !maybeCan({ resource: 'pool', action: 'create:network', objects: pool.value, knownFields: poolFields }) ||
-      !maybeCan({ resource: 'network', action: 'create', objects: {} })
+      cannot({ resource: 'pool', action: 'create:network', objects: pool.value, knownFields: poolFields }) ||
+      cannot({ resource: 'network', action: 'create', objects: {} })
   )
 
   const { open } = useOverlay({
