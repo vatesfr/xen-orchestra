@@ -1386,8 +1386,10 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
    * @param {number} [options.vmsdStatus] - status of the response to the vmsd request
    * @param {object | object[]} [options.device] - `hardware.device` of the config of the VM
    * @param {object | null} [options.guestNet] - `guest.net` of the VM, null when the guest does not report it
+   * @param {string} [options.vmx] - content of the vmx of the VM
    */
   const transferableEsxi = async ({
+    vmx = VMX,
     vmPathName = '[ds main] a.vm/a.vm.vmx',
     vmsdStatus = 404,
     device = [VMXNET3, E1000E],
@@ -1421,7 +1423,7 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
         const path = url.pathname
         requested.push(path)
         if (path.endsWith('.vmx')) {
-          return response({ body: VMX })
+          return response({ body: vmx })
         }
         if (path.endsWith('.vmsd')) {
           return response({ status: vmsdStatus, statusText: 'Not Found', body: '' })
@@ -1467,6 +1469,44 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
     const { disks } = await esxi.getTransferableVmMetadata('vm-1')
 
     assert.equal(disks[0].datastoreUrl, '/vmfs/volumes/uuid-2')
+  })
+  it('reads the keys of the vmx case-insensitively', async function () {
+    // as written by Veeam replicas: the cdrom used to be read as a disk named `undefined`
+    const { esxi, requested } = await transferableEsxi({
+      vmx: `scsi0.present = "TRUE"
+scsi0:0.deviceType = "scsi-hardDisk"
+scsi0:0.fileName = "vm-000001.vmdk"
+scsi0:0.present = "TRUE"
+ide0:0.devicetype = "atapi-cdrom"
+ide0:0.filename = "emptyBackingString"
+ide0:0.present = "TRUE"
+ide1:0.devicetype = "cdrom-image"
+ide1:0.fileName = "iso.iso"
+ide1:0.present = "TRUE"
+sata0:0.filename = "sata.vmdk"
+sata0:0.present = "TRUE"
+sata0:1.deviceType = "sata-hardDisk"
+sata0:1.fileName = "removed.vmdk"
+sata0:1.present = "FALSE"
+sata0:2.present = "TRUE"
+`,
+    })
+
+    const { cdrom, disks } = await esxi.getTransferableVmMetadata('vm-1')
+
+    assert.equal(cdrom, true)
+    assert.deepEqual(
+      disks.map(({ node, diskPath }) => ({ node, diskPath })),
+      [
+        { node: 'scsi0:0', diskPath: 'a.vm/vm-000001.vmdk' },
+        // an ide or sata disk may have no device type
+        { node: 'sata0:0', diskPath: 'a.vm/sata.vmdk' },
+      ]
+    )
+    assert.deepEqual(
+      requested.filter(path => !path.endsWith('.vmx') && !path.endsWith('.vmsd')),
+      ['/folder/a.vm/vm-000001.vmdk', '/folder/a.vm/sata.vmdk']
+    )
   })
 
   it('unwraps every value of the config', async function () {
