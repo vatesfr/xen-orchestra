@@ -251,6 +251,18 @@ export class Xapi extends EventEmitter {
     // the URL itself
     this._httpProxy = httpProxy
     this._allowUnauthorized = opts.allowUnauthorized
+    this._debounce = opts.debounce ?? 200
+
+    // types which are neither fetched nor watched (unless explicitly listed in `watchEvents`)
+    this._ignoredTypes = new Set(opts.ignoredTypes)
+
+    // extra settings for transports which do not go through the dispatcher (`xo-proxy`)
+    this._transportOpts = {
+      allowUnauthorized: opts.allowUnauthorized,
+      debounce: this._debounce,
+      httpProxy,
+      relay: opts.relay,
+    }
     const dispatcherOpts = {
       // XAPI speaks HTTP/1.1 only; undici >= 8 offers h2 during ALPN by default,
       // which buys us nothing here and changes how the TLS handshake looks to
@@ -332,7 +344,6 @@ export class Xapi extends EventEmitter {
     objects.createIndex('type', new Index('$type'))
     this._objects = objects
 
-    this._debounce = opts.debounce ?? 200
     this._objectsByRef = { __proto__: null }
     this._objectsFetched = new Promise(resolve => {
       this._resolveObjectsFetched = resolve
@@ -352,6 +363,16 @@ export class Xapi extends EventEmitter {
 
   get allowUnauthorized() {
     return this._allowUnauthorized
+  }
+
+  // whether the connection goes through the XAPI relay of an xo-proxy
+  get relayed() {
+    return this._transport.relayClient !== undefined
+  }
+
+  // call handled by the relay itself, next to the pool (see transports/_relay.mjs)
+  relayCall(method, ...args) {
+    return this._sessionCall('xo-proxy.' + method, args)
   }
 
   get httpProxy() {
@@ -1307,7 +1328,7 @@ export class Xapi extends EventEmitter {
     }
 
     const url = { ...this._url, hostname: formatHostname(hostname) }
-    const transport = this._createTransport({ dispatcher: this._undiciDispatcher, url })
+    const transport = this._createTransport({ ...this._transportOpts, dispatcher: this._undiciDispatcher, url })
     try {
       const login = transport('session.login_with_password', [user, password])
       // Always log out once the host answers, even if that happens after the
@@ -1448,6 +1469,7 @@ export class Xapi extends EventEmitter {
 
     this._humanId = `${this._auth.user ?? 'unknown'}@${url.hostname}`
     this._transport = this._createTransport({
+      ...this._transportOpts,
       dispatcher: this._undiciDispatcher,
       url,
     })
@@ -1643,7 +1665,7 @@ export class Xapi extends EventEmitter {
         continue
       }
 
-      const types = this._watchedTypes ?? this._types
+      const types = this._watchedTypes ?? this._types.filter(type => !this._ignoredTypes.has(type))
 
       // initial fetch
       await this._refreshCachedRecords(types)
@@ -1651,7 +1673,9 @@ export class Xapi extends EventEmitter {
       this._resolveObjectsFetched = undefined
 
       // event loop
-      const debounce = this._debounce
+      // a transport which runs the event loop remotely applies the debounce
+      // there, doing it twice would double the latency
+      const debounce = this._transport.debounced === true ? 0 : this._debounce
       while (true) {
         await pDelay(debounce)
 
@@ -1748,7 +1772,7 @@ export class Xapi extends EventEmitter {
 
     await this._connected
 
-    const types = this._watchedTypes ?? this._types
+    const types = this._watchedTypes ?? this._types.filter(type => !this._ignoredTypes.has(type))
 
     // initial fetch
     await this._refreshCachedRecords(types)

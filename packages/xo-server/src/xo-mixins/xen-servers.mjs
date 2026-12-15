@@ -83,7 +83,9 @@ export default class XenServers {
     this._connectingXenServers = new Set()
     this._reconnectingXenServers = new Set()
     this._serverIdsByPool = { __proto__: null }
-    this._stats = new XapiStats()
+    this._stats = new XapiStats({
+      getRelayedMetrics: () => app.config.getOptional('xapiStats.relayedMetrics'),
+    })
     this._xapis = { __proto__: null }
     this._app = app
     this._pendingRpuLoadBalancerReEnables = 0
