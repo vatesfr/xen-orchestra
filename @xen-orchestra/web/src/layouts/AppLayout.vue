@@ -1,7 +1,7 @@
 <template>
   <CoreLayout :hide-connection-error="isRestartingXoServer" class="app-layout">
     <template #header-start>
-      <RouterLink :class="{ mobile: uiStore.isSmall }" :to="{ name: '/(site)/dashboard' }" class="logo-link">
+      <RouterLink :class="{ mobile: uiStore.isSmall }" :to="{ name: `/(site)/${siteDefaultTab}` }" class="logo-link">
         <UiLogoText :text="t('xen-orchestra')" />
       </RouterLink>
       <UiButtonIcon
@@ -57,9 +57,11 @@ import ApplianceUpgradeBanner from '@/modules/appliance/components/ApplianceUpgr
 import { useXoaRestartXoServerJob } from '@/modules/appliance/jobs/xoa-restart-xo-server.job.ts'
 import AppHeaderMenu from '@/modules/navigation/components/AppHeaderMenu.vue'
 import AppNavigationSidebar from '@/modules/navigation/components/AppNavigationSidebar.vue'
+import { useSiteDefaultTab } from '@/modules/site/composables/use-site-default-tab.composable.ts'
 import MyTasksButton from '@/modules/task/components/MyTasksButton.vue'
 import MyTasksSidebar from '@/modules/task/components/MyTasksSidebar.vue'
 import ThirdParties from '@/modules/third-parties/components/ThirdParties.vue'
+import { useXoCurrentUser } from '@/modules/user/remote-resources/use-xo-current-user.ts'
 import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
@@ -96,12 +98,20 @@ const xo5Route = computed(() => buildXo5Route('/'))
 
 const isDevPage = computed(() => route.path.startsWith('/dev'))
 
+const { currentUser } = useXoCurrentUser()
+
+const siteDefaultTab = useSiteDefaultTab()
+
 // With `ui=0` (console opened in a new tab), neither the header nor the sidebar is mounted,
 // so nothing opens the SSE connection before the page content does.
 // The page content handles its own loading state, so don't block it on the SSE connection.
 const showLoader = computed(() => {
   if (isDevPage.value) {
     return false
+  }
+
+  if (currentUser.value === undefined) {
+    return true
   }
 
   if (!uiStore.hasUi) {
