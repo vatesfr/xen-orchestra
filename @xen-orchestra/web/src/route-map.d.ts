@@ -95,6 +95,7 @@ declare module 'vue-router/auto-routes' {
       | '/admin/backup-and-replication/backup-repositories'
       | '/admin/backup-and-replication/jobs'
       | '/admin/backup-and-replication/logs'
+      | '/admin/backup-and-replication/proxies'
     >,
     '/admin/backup-and-replication/archives': RouteRecordInfo<
       '/admin/backup-and-replication/archives',
@@ -143,6 +144,13 @@ declare module 'vue-router/auto-routes' {
     '/admin/backup-and-replication/logs': RouteRecordInfo<
       '/admin/backup-and-replication/logs',
       '/admin/backup-and-replication/logs',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/admin/backup-and-replication/proxies': RouteRecordInfo<
+      '/admin/backup-and-replication/proxies',
+      '/admin/backup-and-replication/proxies',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -734,6 +742,7 @@ declare module 'vue-router/auto-routes' {
         | '/admin/backup-and-replication/backup-repositories'
         | '/admin/backup-and-replication/jobs'
         | '/admin/backup-and-replication/logs'
+        | '/admin/backup-and-replication/proxies'
       views:
         | 'default'
     }
@@ -779,6 +788,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/admin/backup-and-replication/logs.vue': {
       routes:
         | '/admin/backup-and-replication/logs'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-and-replication/proxies.vue': {
+      routes:
+        | '/admin/backup-and-replication/proxies'
       views:
         | never
     }

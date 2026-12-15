@@ -321,6 +321,8 @@ export const objectIcons = defineIconPack({
   ],
   plugin: constructIcon(faPuzzlePiece),
   proxy: constructIcon(faCircleNodes),
+  'proxy:connected': [constructIcon(faCircleNodes), ...constructCircleStatus('success-circle')],
+  'proxy:disconnected': [constructIcon(faCircleNodes), ...constructCircleStatus('danger-circle')],
   task: constructIcon(faBarsProgress),
   template: constructIcon(faWindowMaximize),
   account: constructIcon(faUserCircle),
