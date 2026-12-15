@@ -1,5 +1,6 @@
 import { useXoRoleUsersAddJob } from '@/modules/role/jobs/xo-role-users-add.job.ts'
 import type { FrontXoRole } from '@/modules/role/remote-resources/use-xo-role-collection.ts'
+import { getUsersAssignableToRole } from '@/modules/role/utils/xo-role.util.ts'
 import { type FrontXoUser, useXoUserCollection } from '@/modules/user/remote-resources/use-xo-user-collection.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
@@ -13,7 +14,7 @@ export function useRoleUsersAdd(rawRole: MaybeRefOrGetter<FrontXoRole>) {
 
   const { users } = useXoUserCollection()
 
-  const selectableUsers = computed(() => users.value.filter(user => !role.value.userIds.includes(user.id)))
+  const selectableUsers = computed(() => getUsersAssignableToRole(users.value, role.value))
 
   const usersToAdd = ref<FrontXoUser[]>([])
 
