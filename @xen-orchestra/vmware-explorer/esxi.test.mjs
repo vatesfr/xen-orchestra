@@ -1469,6 +1469,7 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
     const { disks } = await esxi.getTransferableVmMetadata('vm-1')
 
     assert.equal(disks[0].datastoreUrl, '/vmfs/volumes/uuid-2')
+  })
   it('reads the keys of the vmx case-insensitively', async function () {
     // as written by Veeam replicas: the cdrom used to be read as a disk named `undefined`
     const { esxi, requested } = await transferableEsxi({
