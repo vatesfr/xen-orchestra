@@ -28,6 +28,7 @@
 - [REST API] Add `POST /rest/v0/vms/{id}/actions/eject_cd` to eject the CD from a VM, or the CDs chosen with the optional `vbdIds` (PR [#10660](https://github.com/vatesfr/xen-orchestra/pull/10660))
 - [XO6/Backup archives] Add delete and health check actions (PR [#11027](https://github.com/vatesfr/xen-orchestra/pull/11027))
 - [XOA] Configure, edit and remove the proxy of the appliance from the XOA page (PR [#10931](https://github.com/vatesfr/xen-orchestra/pull/10931))
+- [REST API] `GET /rest/v0/gui-routes` returns `xo6AllowNonAdminUsers`, read from the new `allowNonAdminUsers` option in the `[xo6]` section of the xo-server configuration
 
 ### Bug fixes
 
