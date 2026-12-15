@@ -113,19 +113,22 @@ export function useRestoreVmBackupArchiveExportDestination(
       return t('download')
     }
 
+    return selectedBackupRepository.value?.name
+  })
+
+  const destinationDetails = computed(() => {
     const backupRepository = selectedBackupRepository.value
 
-    if (backupRepository === undefined) {
+    if (isDownload.value || backupRepository === undefined) {
       return undefined
     }
 
-    return [
-      backupRepository.name,
+    const details = [
       isSourceBackupRepository(backupRepository) ? t('source').toLowerCase() : undefined,
       proxyName.value,
-    ]
-      .filter(part => part !== undefined)
-      .join(' · ')
+    ].filter(part => part !== undefined)
+
+    return details.length === 0 ? undefined : details.join(' · ')
   })
 
   function getPath(fileName: string) {
@@ -141,6 +144,7 @@ export function useRestoreVmBackupArchiveExportDestination(
     selectedBackupRepository,
     backupRepositoryInfo,
     destinationLabel,
+    destinationDetails,
     isSourceBackupRepository,
     getBackupRepositoryDetails,
     getBackupRepositorySelectedLabel,

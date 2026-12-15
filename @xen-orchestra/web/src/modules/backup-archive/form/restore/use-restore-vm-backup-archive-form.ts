@@ -4,9 +4,12 @@ import { useRestoreVmBackupArchiveDownloadFilesForm } from '@/modules/backup-arc
 import { useRestoreVmBackupArchiveExportDiskForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-export-disk-form.ts'
 import { useRestoreVmBackupArchiveExportVmForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-export-vm-form.ts'
 import { useRestoreVmBackupArchiveLiveForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-live-form.ts'
+import type { VmBackupArchiveAttachDiskPayload } from '@/modules/backup-archive/jobs/xo-backup-archive-attach-disk.job.ts'
+import type { VmBackupArchiveDownloadFilesPayload } from '@/modules/backup-archive/jobs/xo-backup-archive-download-files.job.ts'
+import type { VmBackupArchiveRestoreVmPayload } from '@/modules/backup-archive/jobs/xo-backup-archive-restore-vm.job.ts'
 import type { FrontXoVmBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
 import type { StepDefinition } from '@core/components/ui/stepper/UiStepper.vue'
-import type { TagAccent, TagVariant } from '@core/components/ui/tag/UiTag.vue'
+import type { TagAccent } from '@core/components/ui/tag/UiTag.vue'
 import type { IconName } from '@core/icons'
 import { required, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
@@ -17,7 +20,6 @@ import { useI18n } from 'vue-i18n'
 const STEPS = ['restore-type', 'options', 'review'] as const
 export type VmBackupArchiveRestoreStep = (typeof STEPS)[number]
 
-const TWO_STEP_RESTORE_TYPES: VmBackupArchiveRestoreType[] = ['attach-disk']
 
 export type VmBackupArchiveRestoreType =
   | 'copy'
@@ -32,7 +34,7 @@ export type VmBackupArchiveRestoreTypeOption = {
   label: string
   description: string
   icon: IconName
-  tag?: { label: string; accent: TagAccent; variant: TagVariant }
+  tag?: { label: string; accent: TagAccent; variant: 'primary' | 'secondary' }
   disabledReason?: string
   disabled: boolean
 }
@@ -42,6 +44,11 @@ export type VmBackupArchiveRestoreTypeGroup = {
   info: string
   options: VmBackupArchiveRestoreTypeOption[]
 }
+
+export type RestoreVmBackupArchiveConfirmPayload =
+  | { restoreType: 'restore-vm'; payload: VmBackupArchiveRestoreVmPayload }
+  | { restoreType: 'attach-disk'; payload: VmBackupArchiveAttachDiskPayload }
+  | { restoreType: 'download-files'; payload: VmBackupArchiveDownloadFilesPayload }
 
 export type RestoreVmBackupArchiveFormData = {
   restoreType: VmBackupArchiveRestoreType | undefined
@@ -123,7 +130,7 @@ export function useRestoreVmBackupArchiveForm(rawBackupArchive: MaybeRefOrGetter
         createRestoreTypeOption('export-disk', {
           label: t('export-a-disk'),
           description: t('export-a-disk-description'),
-          icon: 'fa:file-export',
+          icon: 'object:vdi',
         }),
         createRestoreTypeOption('export-vm', {
           label: t('export-the-vm'),
@@ -162,24 +169,19 @@ export function useRestoreVmBackupArchiveForm(rawBackupArchive: MaybeRefOrGetter
     'export-vm': exportVm,
   } satisfies Record<VmBackupArchiveRestoreType, { validate: () => Promise<boolean> }>
 
-  const restoreTypeLabel = computed(
-    () =>
-      restoreTypeGroups.value
-        .flatMap(group => group.options)
-        .find(option => option.value === formData.restoreType)?.label
+  const selectedRestoreTypeOption = computed(() =>
+    restoreTypeGroups.value.flatMap(group => group.options).find(option => option.value === formData.restoreType)
   )
+
+  const restoreTypeLabel = computed(() => selectedRestoreTypeOption.value?.label)
+
+  const restoreTypeIcon = computed(() => selectedRestoreTypeOption.value?.icon)
 
   const currentStepIndex = ref(0)
 
-  const stepKeys = computed<readonly VmBackupArchiveRestoreStep[]>(() =>
-    formData.restoreType !== undefined && TWO_STEP_RESTORE_TYPES.includes(formData.restoreType)
-      ? STEPS.filter(step => step !== 'review')
-      : STEPS
-  )
+  const currentStep = computed(() => STEPS[currentStepIndex.value])
 
-  const currentStep = computed(() => stepKeys.value[currentStepIndex.value])
-
-  const isLastStep = computed(() => currentStepIndex.value === stepKeys.value.length - 1)
+  const isLastStep = computed(() => currentStepIndex.value === STEPS.length - 1)
 
   const stepLabels = computed<Record<VmBackupArchiveRestoreStep, string>>(() => ({
     'restore-type': t('restore-type'),
@@ -187,7 +189,7 @@ export function useRestoreVmBackupArchiveForm(rawBackupArchive: MaybeRefOrGetter
     review: formData.restoreType === 'download-files' ? t('action:download') : t('review'),
   }))
 
-  const steps = computed<StepDefinition[]>(() => stepKeys.value.map(step => ({ label: stepLabels.value[step] })))
+  const steps = computed<StepDefinition[]>(() => STEPS.map(step => ({ label: stepLabels.value[step] })))
 
   const confirmLabel = computed(() => {
     if (!isLastStep.value) {
@@ -220,8 +222,31 @@ export function useRestoreVmBackupArchiveForm(rawBackupArchive: MaybeRefOrGetter
     return restoreTypeForms[formData.restoreType].validate()
   }
 
+  const confirmPayload = computed<RestoreVmBackupArchiveConfirmPayload | undefined>(() => {
+    switch (formData.restoreType) {
+      case 'copy':
+      case 'live': {
+        const payload = restoreTypeForms[formData.restoreType].restorePayload.value
+
+        return payload === undefined ? undefined : { restoreType: 'restore-vm', payload }
+      }
+      case 'attach-disk': {
+        const payload = attachDisk.attachPayload.value
+
+        return payload === undefined ? undefined : { restoreType: 'attach-disk', payload }
+      }
+      case 'download-files': {
+        const payload = downloadFiles.downloadPayload.value
+
+        return payload === undefined ? undefined : { restoreType: 'download-files', payload }
+      }
+      default:
+        return undefined
+    }
+  })
+
   function goToStep(step: VmBackupArchiveRestoreStep): void {
-    currentStepIndex.value = stepKeys.value.indexOf(step)
+    currentStepIndex.value = STEPS.indexOf(step)
   }
 
   async function next(): Promise<void> {
@@ -248,10 +273,12 @@ export function useRestoreVmBackupArchiveForm(rawBackupArchive: MaybeRefOrGetter
     exportDisk,
     exportVm,
     restoreTypeLabel,
+    restoreTypeIcon,
     currentStep,
     currentStepIndex,
     steps,
     confirmLabel,
+    confirmPayload,
     goToStep,
     next,
     back,

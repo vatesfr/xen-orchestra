@@ -17,9 +17,9 @@
   </UiRichRadioButtonGroup>
 </template>
 
-<script lang="ts" setup generic="TValue extends string">
+<script lang="ts" setup generic="TValue extends string | undefined">
 import type { VmBackupArchiveRestoreRadioOption } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-source.ts'
-import { formatErrorMessage } from '@/modules/backup-job/utils/backup-job-error-message.util.ts'
+import { formatErrorMessage } from '@/shared/utils/form-error-message.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import UiLabel from '@core/components/ui/label/UiLabel.vue'
 import UiRichRadioButton from '@core/components/ui/rich-radio-button/UiRichRadioButton.vue'
@@ -28,11 +28,11 @@ import { computed } from 'vue'
 
 const { error } = defineProps<{
   label: string
-  options: VmBackupArchiveRestoreRadioOption<TValue>[]
+  options: VmBackupArchiveRestoreRadioOption<NonNullable<TValue>>[]
   error?: InputWrapperMessage
 }>()
 
-const model = defineModel<TValue | undefined>({ required: true })
+const model = defineModel<TValue>({ required: true })
 
 const errorMessage = computed(() => formatErrorMessage(error))
 

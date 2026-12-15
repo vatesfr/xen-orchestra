@@ -25,15 +25,14 @@ import type {
   VmBackupArchiveRestoreDiskActionOption,
   VmBackupArchiveRestoreDiskRow,
 } from '@/modules/backup-archive/types/vm-backup-archive-restore-disk-row.type.ts'
-import { formatErrorMessage } from '@/modules/backup-job/utils/backup-job-error-message.util.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import { formatErrorMessage } from '@/shared/utils/form-error-message.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useFormSelect } from '@core/packages/form-select'
-import { formatSizeRaw } from '@core/utils/size.util.ts'
 import { computed, h } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -70,6 +69,7 @@ const { HeadCells, BodyCells } = useVmBackupArchiveRestoreDiskColumns({
     const { id: actionSelectId } = useFormSelect(() => actionOptions, {
       model: action,
       option: {
+        id: 'value',
         label: 'label',
         value: 'value',
       },
@@ -77,11 +77,6 @@ const { HeadCells, BodyCells } = useVmBackupArchiveRestoreDiskColumns({
 
     return {
       disk: r => r(h(VmBackupArchiveRestoreDiskCell, { name: row.name, note: row.note })),
-      size: r => {
-        const size = formatSizeRaw(row.size, 1)
-
-        return r(size?.value, size?.prefix)
-      },
       action: r => r(actionSelectId),
       storage: r =>
         r(

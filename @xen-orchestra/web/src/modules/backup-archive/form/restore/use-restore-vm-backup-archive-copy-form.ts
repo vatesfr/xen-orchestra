@@ -1,4 +1,8 @@
 import { useRestoreVmBackupArchiveDestination } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-destination.ts'
+import type {
+  VmBackupArchiveRestoreDiskTarget,
+  VmBackupArchiveRestoreVmPayload,
+} from '@/modules/backup-archive/jobs/xo-backup-archive-restore-vm.job.ts'
 import type { FrontXoVmBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
 import type {
   VmBackupArchiveRestoreDiskAction,
@@ -15,7 +19,7 @@ import {
   type FrontXoVdiSnapshot,
   useXoVdiSnapshotCollection,
 } from '@/modules/vdi/remote-resources/use-xo-vdi-snapshot-collection.ts'
-import { required, withMessage } from '@core/packages/form-validation'
+import { required, requiredIf, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
 import { formatSize } from '@core/utils/size.util.ts'
 import { formatDateTime } from '@core/utils/time.util.ts'
@@ -29,6 +33,7 @@ export type RestoreVmBackupArchiveCopyDiskAction = Extract<
 >
 
 export type RestoreVmBackupArchiveCopyDiskSettings = {
+  id: string
   action: RestoreVmBackupArchiveCopyDiskAction
   srId: FrontXoSr['id'] | undefined
 }
@@ -36,10 +41,9 @@ export type RestoreVmBackupArchiveCopyDiskSettings = {
 export type RestoreVmBackupArchiveCopyFormData = {
   poolId: FrontXoPool['id'] | undefined
   defaultSrId: FrontXoSr['id'] | undefined
-  disks: Record<string, RestoreVmBackupArchiveCopyDiskSettings>
+  disks: RestoreVmBackupArchiveCopyDiskSettings[]
   differentialRestore: boolean
   startVm: boolean
-  disconnectNetwork: boolean
   newMacAddresses: boolean
 }
 
@@ -47,13 +51,10 @@ export type RestoreVmBackupArchiveCopyForm = ReturnType<typeof useRestoreVmBacku
 
 function createDisks(
   backupArchive: FrontXoVmBackupArchive,
-  currentDisks: RestoreVmBackupArchiveCopyFormData['disks'] = {}
+  currentDisks: RestoreVmBackupArchiveCopyFormData['disks'] = []
 ): RestoreVmBackupArchiveCopyFormData['disks'] {
-  return Object.fromEntries(
-    backupArchive.disks.map((disk): [string, RestoreVmBackupArchiveCopyDiskSettings] => [
-      disk.id,
-      currentDisks[disk.id] ?? { action: 'copy', srId: undefined },
-    ])
+  return backupArchive.disks.map(
+    disk => currentDisks.find(current => current.id === disk.id) ?? { id: disk.id, action: 'copy', srId: undefined }
   )
 }
 
@@ -68,7 +69,6 @@ export function useRestoreVmBackupArchiveCopyForm(rawBackupArchive: MaybeRefOrGe
     disks: createDisks(backupArchive.value),
     differentialRestore: true,
     startVm: true,
-    disconnectNetwork: false,
     newMacAddresses: false,
   })
 
@@ -78,6 +78,7 @@ export function useRestoreVmBackupArchiveCopyForm(rawBackupArchive: MaybeRefOrGe
     compatiblePools,
     selectedPool,
     poolStorageRepositories,
+    poolMasterHost,
     poolDefaultStorageRepository,
     getSrById,
     getPoolDetails,
@@ -90,7 +91,7 @@ export function useRestoreVmBackupArchiveCopyForm(rawBackupArchive: MaybeRefOrGe
   const selectedDefaultSr = computed(() => getSrById(formData.defaultSrId))
 
   function getDiskSettings(diskId: string): RestoreVmBackupArchiveCopyDiskSettings {
-    return formData.disks[diskId] ?? { action: 'copy', srId: undefined }
+    return formData.disks.find(disk => disk.id === diskId) ?? { id: diskId, action: 'copy', srId: undefined }
   }
 
   const copiedDisks = computed(() =>
@@ -119,26 +120,34 @@ export function useRestoreVmBackupArchiveCopyForm(rawBackupArchive: MaybeRefOrGe
     reset: resetForm,
   } = useValidatedForm(formData, {
     errors: {
-      onSubmit: () => ({
-        poolId: { required: withMessage(required, () => t('select-a-pool')) },
-        defaultSrId: {
-          required: withMessage(required, () => t('select-a-storage')),
-          enoughSpace: withMessage(
-            () => !isDefaultSrFull.value,
-            () =>
-              t('not-enough-space-n-to-copy-n-free', {
-                needed: formatSize(defaultSrNeededSpace.value, 1),
-                free: formatSize(defaultSrFreeSpace.value, 1),
-              })
-          ),
-        },
-        disks: {
-          atLeastOneDisk: withMessage(
-            () => Object.values(formData.disks).some(disk => disk.action !== 'skip'),
-            () => t('restore-at-least-one-disk-copy-or-read-only')
-          ),
-        },
-      }),
+      onSubmit: () => {
+        const hasDiskToRestore =
+          backupArchive.value.disks.length === 0 || formData.disks.some(disk => disk.action !== 'skip')
+
+        return {
+          poolId: { required: withMessage(required, () => t('select-a-pool')) },
+          defaultSrId: {
+            requiredIf: withMessage(
+              requiredIf(() => formData.poolId !== undefined),
+              () => t('select-a-storage')
+            ),
+            enoughSpace: withMessage(
+              () => !isDefaultSrFull.value,
+              () =>
+                t('not-enough-space-n-to-copy-n-free', {
+                  needed: formatSize(defaultSrNeededSpace.value, 1),
+                  free: formatSize(defaultSrFreeSpace.value, 1),
+                })
+            ),
+          },
+          disks: {
+            atLeastOneDisk: withMessage(
+              () => hasDiskToRestore,
+              () => t('restore-at-least-one-disk-copy-or-read-only')
+            ),
+          },
+        }
+      },
     },
   })
 
@@ -154,7 +163,7 @@ export function useRestoreVmBackupArchiveCopyForm(rawBackupArchive: MaybeRefOrGe
     () => {
       formData.defaultSrId = poolDefaultStorageRepository.value?.id
 
-      Object.values(formData.disks).forEach(disk => {
+      formData.disks.forEach(disk => {
         disk.srId = undefined
       })
     }
@@ -194,10 +203,6 @@ export function useRestoreVmBackupArchiveCopyForm(rawBackupArchive: MaybeRefOrGe
       info: t('differential-restore-when-possible-info', { vm: vmName.value }),
     })),
     startVm: useField('startVm', () => ({ label: t('start-the-vm-after-restore') })),
-    disconnectNetwork: useField('disconnectNetwork', () => ({
-      label: t('start-with-network-disconnected'),
-      info: t('start-with-network-disconnected-info'),
-    })),
     newMacAddresses: useField('newMacAddresses', () => ({ label: t('generate-new-mac-addresses') })),
   })
 
@@ -341,8 +346,43 @@ export function useRestoreVmBackupArchiveCopyForm(rawBackupArchive: MaybeRefOrGe
     })
   )
 
+  const restorePayload = computed<VmBackupArchiveRestoreVmPayload | undefined>(() => {
+    const srId = formData.defaultSrId
+    const hostId = poolMasterHost.value?.id
+
+    if (srId === undefined || hostId === undefined) {
+      return undefined
+    }
+
+    const getDiskTarget = (diskId: string): VmBackupArchiveRestoreDiskTarget => {
+      const { action, srId: diskSrId } = getDiskSettings(diskId)
+
+      switch (action) {
+        case 'copy':
+          return { type: 'restore', srId: diskSrId }
+        case 'read-only':
+          return { type: 'live-mount', hostId }
+        case 'skip':
+          return { type: 'ignore' }
+      }
+    }
+
+    return {
+      body: {
+        srId,
+        targetByDiskUuid:
+          backupArchive.value.mode === 'full'
+            ? undefined
+            : Object.fromEntries(backupArchive.value.disks.map(disk => [disk.uuid, getDiskTarget(disk.id)])),
+        newMacAddresses: formData.newMacAddresses,
+        useDifferentialRestore: formData.differentialRestore,
+      },
+      startVm: formData.startVm,
+    }
+  })
+
   function setDiskAction(diskId: string, action: VmBackupArchiveRestoreDiskAction) {
-    const settings = formData.disks[diskId]
+    const settings = formData.disks.find(disk => disk.id === diskId)
 
     if (settings !== undefined) {
       settings.action = action as RestoreVmBackupArchiveCopyDiskAction
@@ -350,7 +390,7 @@ export function useRestoreVmBackupArchiveCopyForm(rawBackupArchive: MaybeRefOrGe
   }
 
   function setDiskSr(diskId: string, srId: FrontXoSr['id'] | undefined) {
-    const settings = formData.disks[diskId]
+    const settings = formData.disks.find(disk => disk.id === diskId)
 
     if (settings !== undefined) {
       settings.srId = srId
@@ -364,7 +404,6 @@ export function useRestoreVmBackupArchiveCopyForm(rawBackupArchive: MaybeRefOrGe
       disks: createDisks(backupArchive.value),
       differentialRestore: true,
       startVm: true,
-      disconnectNetwork: false,
       newMacAddresses: false,
     })
     resetForm()
@@ -385,6 +424,7 @@ export function useRestoreVmBackupArchiveCopyForm(rawBackupArchive: MaybeRefOrGe
     diskSummaries,
     snapshotGroups,
     readOnlyDiskNames,
+    restorePayload,
     getPoolDetails,
     getSrDetails,
     setDiskAction,

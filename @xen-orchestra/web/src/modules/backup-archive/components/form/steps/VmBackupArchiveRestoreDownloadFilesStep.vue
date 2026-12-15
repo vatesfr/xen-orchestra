@@ -3,12 +3,12 @@
     <section class="section">
       <UiTitle>{{ t('source') }}</UiTitle>
       <BackupJobFormRow>
-        <VtsInputWrapper :label="t('disk')" :message="getMessages(bindings.disk.infos, bindings.disk.error)">
+        <VtsInputWrapper :label="t('disk')" :message="mergeInputWrapperMessages(bindings.disk.infos, bindings.disk.error)">
           <VtsSelect :id="bindings.disk.id" accent="neutral" />
         </VtsInputWrapper>
         <VtsInputWrapper
           :label="t('partition')"
-          :message="getMessages(bindings.partition.infos, bindings.partition.error)"
+          :message="mergeInputWrapperMessages(bindings.partition.infos, bindings.partition.error)"
         >
           <VtsSelect :id="bindings.partition.id" accent="neutral" />
         </VtsInputWrapper>
@@ -46,10 +46,11 @@ import VmBackupArchiveRestoreFilesExplorer from '@/modules/backup-archive/compon
 import VmBackupArchiveRestoreRichRadioGroup from '@/modules/backup-archive/components/form/inputs/VmBackupArchiveRestoreRichRadioGroup.vue'
 import type { RestoreVmBackupArchiveDownloadFilesForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-download-files-form.ts'
 import BackupJobFormRow from '@/modules/backup-job/components/form/BackupJobFormRow.vue'
-import VtsInputWrapper, { type InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
+import VtsInputWrapper from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import VtsSelect from '@core/components/select/VtsSelect.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
+import { mergeInputWrapperMessages } from '@core/utils/input-wrapper-message.util.ts'
 import { useI18n } from 'vue-i18n'
 
 const { form } = defineProps<{
@@ -59,10 +60,6 @@ const { form } = defineProps<{
 const { formData, bindings, backupArchive, hasPartitionsError, canBrowse, rootLabel } = form
 
 const { t } = useI18n()
-
-function getMessages(infos: string[], error: string | undefined): InputWrapperMessage {
-  return error === undefined ? infos : [...infos, { content: error, accent: 'danger' }]
-}
 </script>
 
 <style lang="postcss" scoped>
