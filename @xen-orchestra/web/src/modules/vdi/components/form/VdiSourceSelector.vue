@@ -19,7 +19,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { VdiFormSource } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
+import type { VdiFormSource, VdiSourceDisabledReasons } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiRadioButton from '@core/components/ui/radio-button/UiRadioButton.vue'
@@ -29,7 +29,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { disabledReasons, isImportRunning, restrictedSources } = defineProps<{
-  disabledReasons: Partial<Record<VdiFormSource, string>>
+  disabledReasons: VdiSourceDisabledReasons
   isImportRunning: boolean
   restrictedSources: VdiFormSource[]
 }>()

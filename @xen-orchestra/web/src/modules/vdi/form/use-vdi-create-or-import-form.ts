@@ -18,6 +18,8 @@ import { useI18n } from 'vue-i18n'
 
 export type VdiFormSource = (typeof VDI_SOURCE)[keyof typeof VDI_SOURCE]
 
+export type VdiSourceDisabledReasons = Partial<Record<VdiFormSource, string>>
+
 export type VdiCreateOrImportPayload =
   | { source: typeof VDI_SOURCE.EMPTY; payload: NewVdiPayload }
   | { source: typeof VDI_SOURCE.FILE; payload: ImportVdiPayload }
@@ -34,7 +36,7 @@ export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiTarget>) {
   const { t } = useI18n()
 
   // An ISO SR only takes what the server downloads from a URL, and the server downloads into nothing else
-  const sourceDisabledReasons = computed<Partial<Record<VdiFormSource, string>>>(() =>
+  const sourceDisabledReasons = computed<VdiSourceDisabledReasons>(() =>
     isIsoSrTarget(toValue(target))
       ? {
           [VDI_SOURCE.EMPTY]: t('not-available-for-iso-srs'),
