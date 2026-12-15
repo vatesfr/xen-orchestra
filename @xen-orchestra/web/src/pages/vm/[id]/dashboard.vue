@@ -1,20 +1,22 @@
 <template>
   <div class="scroll-container">
-    <div class="dashboard" :class="{ mobile: uiStore.isSmall }">
+    <div class="dashboard" :class="{ mobile: uiStore.isSmall, admin: isAdmin }">
       <VmDashboardQuickInfo class="quick-info" :vm />
       <div v-if="!isRunning" class="offline-hero-container">
         <VtsObjectOffHero :type="offHeroType" />
       </div>
       <template v-else>
-        <VmDashboardBackupRuns class="backup-runs" :vm-id="vm.id" :vm-dashboard :has-error />
-        <VmDashboardBackupArchives class="backup-archives" :vm-dashboard :has-error />
-        <VmDashboardBackupReplication class="backup-replication" :vm-dashboard :has-error />
-        <DashboardAlarms
-          class="alarms"
-          :alarms="vmAlarms"
-          :is-ready="areVmAlarmsReady"
-          :has-error="hasVmAlarmFetchError"
-        />
+        <template v-if="isAdmin">
+          <VmDashboardBackupRuns class="backup-runs" :vm-id="vm.id" :vm-dashboard :has-error />
+          <VmDashboardBackupArchives class="backup-archives" :vm-dashboard :has-error />
+          <VmDashboardBackupReplication class="backup-replication" :vm-dashboard :has-error />
+          <DashboardAlarms
+            class="alarms"
+            :alarms="vmAlarms"
+            :is-ready="areVmAlarmsReady"
+            :has-error="hasVmAlarmFetchError"
+          />
+        </template>
         <template v-if="data">
           <VmDashboardCpuUsageChart class="cpu-usage-chart" :data :error :loading="isFetching" />
           <VmDashboardRamUsageChart class="ram-usage-chart" :data :error :loading="isFetching" />
@@ -28,6 +30,7 @@
 
 <script lang="ts" setup>
 import DashboardAlarms from '@/modules/alarm/components/DashboardAlarms.vue'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import VmDashboardBackupArchives from '@/modules/vm/components/dashboard/VmDashboardBackupArchives.vue'
 import VmDashboardBackupReplication from '@/modules/vm/components/dashboard/VmDashboardBackupReplication.vue'
 import VmDashboardBackupRuns from '@/modules/vm/components/dashboard/VmDashboardBackupRuns.vue'
@@ -57,9 +60,14 @@ const offHeroType = computed(() => (vm.power_state === VM_POWER_STATE.PAUSED ? '
 
 const { data, isFetching, error } = useFetchStats('vm', () => (isRunning.value ? vm.id : undefined), GRANULARITY.Hours)
 
-const { vmDashboard, hasError } = useXoVmDashboard({}, () => vm.id)
+const { isAdmin } = useCurrentUserPrivileges()
 
-const { vmAlarms, areVmAlarmsReady, hasVmAlarmFetchError } = useXoVmAlarmsCollection({}, () => vm.id)
+const { vmDashboard, hasError } = useXoVmDashboard({ isEnabled: isAdmin }, () => vm.id)
+
+const { vmAlarms, areVmAlarmsReady, hasVmAlarmFetchError } = useXoVmAlarmsCollection(
+  { isEnabled: isAdmin },
+  () => vm.id
+)
 
 const uiStore = useUiStore()
 </script>
@@ -78,8 +86,6 @@ const uiStore = useUiStore()
   grid-template-columns: repeat(8, 1fr);
   grid-template-areas:
     'quick-info quick-info quick-info quick-info quick-info quick-info quick-info quick-info'
-    'backup-runs backup-runs backup-runs backup-runs backup-archives backup-archives backup-archives backup-archives'
-    'backup-replication backup-replication backup-replication alarms alarms alarms alarms alarms'
     'cpu-usage-chart cpu-usage-chart ram-usage-chart ram-usage-chart network-usage-chart network-usage-chart vdi-usage-chart vdi-usage-chart'
     'offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container';
 
@@ -122,6 +128,15 @@ const uiStore = useUiStore()
 
   .vdi-usage-chart {
     grid-area: vdi-usage-chart;
+  }
+
+  &.admin {
+    grid-template-areas:
+      'quick-info quick-info quick-info quick-info quick-info quick-info quick-info quick-info'
+      'backup-runs backup-runs backup-runs backup-runs backup-archives backup-archives backup-archives backup-archives'
+      'backup-replication backup-replication backup-replication alarms alarms alarms alarms alarms'
+      'cpu-usage-chart cpu-usage-chart ram-usage-chart ram-usage-chart network-usage-chart network-usage-chart vdi-usage-chart vdi-usage-chart'
+      'offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container offline-hero-container';
   }
 
   &.mobile {
