@@ -9,6 +9,7 @@ import { useXoVdiImportJob } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
 import type { VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
 import { createPbd } from '@/test/create-pbd.ts'
+import { ISO_SR_FIELDS } from '@/test/create-sr.ts'
 import { createDetachedJobRun } from '@/test/detached-selection-job.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
@@ -74,9 +75,6 @@ function mountVdiCreateOrImport(target: VdiTarget = { vm: VDI_FORM_VM }) {
 function createSrTarget(overrides: Partial<FrontXoSr> = {}): VdiTarget {
   return { sr: { ...VDI_FORM_SR, $PBDs: [PLUGGED_PBD.id], ...overrides } }
 }
-
-// What makes an SR an ISO library, which the server downloads ISOs into
-const ISO_SR_FIELDS: Partial<FrontXoSr> = { SR_type: 'iso', content_type: 'iso' }
 
 // The payload the job was given when the composable used it, read when the job runs
 function getJobPayload(job: (typeof JOBS)[number]) {

@@ -1,4 +1,3 @@
-import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import { type NewVdiPayload, useXoVdiCreateJob } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import { hasRequested } from '@/test/fetch-requests.ts'
 import { itCannotRun, itCanRun, itReportsEachResult } from '@/test/job-cases.ts'
@@ -8,6 +7,7 @@ import {
   DETACHED_EMPTY_VDI_PAYLOAD,
   EMPTY_VDI_PAYLOAD,
   getVdiAttachBody,
+  getVdiBaseCannotRunCases,
   stubVdiCreated,
   stubVdiJobFailure,
   VDI_FORM_VDI_ID,
@@ -105,21 +105,10 @@ describe('errorMessage', () => {
   })
 
   itCannotRun([
-    {
-      name: 'reports a missing payload',
-      mountJob: () => mountCreateJob([]),
-      errorMessage: job => job.t('job:arg:missing-payload'),
-    },
-    {
-      name: 'reports a missing SR',
-      mountJob: () => mountCreateJob([{ ...EMPTY_VDI_PAYLOAD, srId: '' as FrontXoSr['id'] }]),
-      errorMessage: job => job.t('job:arg:sr-id-required'),
-    },
-    {
-      name: 'reports a missing name',
-      mountJob: () => mountCreateJob([{ ...EMPTY_VDI_PAYLOAD, name_label: '' }]),
-      errorMessage: job => job.t('job:arg:name-required'),
-    },
+    ...getVdiBaseCannotRunCases({
+      mountWithoutPayload: () => mountCreateJob([]),
+      mountWith: overrides => mountCreateJob([{ ...EMPTY_VDI_PAYLOAD, ...overrides }]),
+    }),
     ...[0, -1, NaN].map(virtual_size => ({
       name: `reports a missing allocated space for a size of ${virtual_size}`,
       mountJob: () => mountCreateJob([{ ...EMPTY_VDI_PAYLOAD, virtual_size }]),

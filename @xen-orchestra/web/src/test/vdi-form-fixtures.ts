@@ -7,9 +7,10 @@ import type { ImportVdiPayload } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
 import type { VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { ONE_GB, VDI_SOURCE } from '@/shared/constants.ts'
 import { createPrivilege } from '@/test/create-privilege.ts'
-import { createSr } from '@/test/create-sr.ts'
+import { createSr, ISO_SR_FIELDS } from '@/test/create-sr.ts'
 import { createVdi } from '@/test/create-vdi.ts'
 import { createVm } from '@/test/create-vm.ts'
+import { t } from '@/test/i18n.ts'
 import {
   SERVER_ERROR_RESPONSE,
   type StubbedResponse,
@@ -59,8 +60,7 @@ export const VDI_FORM_ISO_SR = createSr({
   id: 'sr-iso' as FrontXoSr['id'],
   name_label: 'ISO SR',
   $pool: VDI_FORM_VM.$pool,
-  SR_type: 'iso',
-  content_type: 'iso',
+  ...ISO_SR_FIELDS,
 })
 
 export const VDI_FORM_ISO_SR_TARGET: VdiTarget = { sr: VDI_FORM_ISO_SR }
@@ -82,6 +82,30 @@ export const VDI_SHARED_PAYLOAD: VdiBasePayload = {
   srId: VDI_FORM_SR.id,
   name_label: 'VDI',
   vm: VDI_FORM_VM.id,
+}
+
+// The cases where a job creating or importing a VDI cannot run, for what every source puts in its payload
+export function getVdiBaseCannotRunCases<TJob>({
+  mountWithoutPayload,
+  mountWith,
+}: {
+  mountWithoutPayload: () => TJob
+  // Mounts the job on its complete payload, changed by `overrides`
+  mountWith: (overrides: Partial<Pick<VdiBasePayload, 'srId' | 'name_label'>>) => TJob
+}) {
+  return [
+    { name: 'reports a missing payload', mountJob: mountWithoutPayload, errorMessage: t('job:arg:missing-payload') },
+    {
+      name: 'reports a missing SR',
+      mountJob: () => mountWith({ srId: '' as FrontXoSr['id'] }),
+      errorMessage: t('job:arg:sr-id-required'),
+    },
+    {
+      name: 'reports a missing name',
+      mountJob: () => mountWith({ name_label: '' }),
+      errorMessage: t('job:arg:name-required'),
+    },
+  ]
 }
 
 // An empty read-write VDI of 10 GiB

@@ -102,6 +102,10 @@ async function pickFile(wrapper: VueWrapper, file: File) {
   await flushPromises()
 }
 
+async function typeUrl(wrapper: VueWrapper) {
+  await getInputWrapper(wrapper, t('url')).get('input').setValue(IMPORT_VDI_FROM_URL_PAYLOAD.url)
+}
+
 const SOURCE_FIELDS = [VtsFileInput, NewVdiAllocatedSpaceInput, NewVdiOptions]
 
 it('is titled to create or import a VDI', async () => {
@@ -326,7 +330,7 @@ describe('URL source', () => {
   it('names the VDI after the file of the typed URL', async () => {
     const wrapper = await mountDrawer({ target: VDI_FORM_ISO_SR_TARGET })
 
-    await getInputWrapper(wrapper, t('url')).get('input').setValue(IMPORT_VDI_FROM_URL_PAYLOAD.url)
+    await typeUrl(wrapper)
 
     expect(getInputWrapper(wrapper, t('vdi-name')).get('input').element.value).toBe('debian-13.iso')
   })
@@ -348,7 +352,7 @@ describe('URL source', () => {
 
   it('confirms with the URL to import on the ISO SR', async () => {
     const wrapper = await mountDrawer({ target: VDI_FORM_ISO_SR_TARGET })
-    await getInputWrapper(wrapper, t('url')).get('input').setValue(IMPORT_VDI_FROM_URL_PAYLOAD.url)
+    await typeUrl(wrapper)
     await getInputWrapper(wrapper, t('vdi-name')).get('input').setValue(IMPORT_VDI_FROM_URL_PAYLOAD.name_label)
 
     await submitDrawer(wrapper)

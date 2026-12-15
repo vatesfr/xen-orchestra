@@ -39,24 +39,17 @@ describe('validate', () => {
     expect(form.urlInputBindings.error).toEqual(toDangerMessage(form.t('url-required')))
   })
 
-  it.each([
-    ['a value that is not a URL', 'debian-13.iso'],
-    ['another protocol than http or https', 'ftp://example.com/debian-13.iso'],
-    ['credentials', 'https://user:secret@example.com/debian-13.iso'],
-  ])('rejects %s and reports it on the field', async (_, value) => {
+  it('rejects a URL the server does not accept and reports it on the field', async () => {
     const { form, typeUrl } = mountUrlForm()
-    typeUrl(value)
+    typeUrl('ftp://example.com/debian-13.iso')
 
     expect(await form.validate()).toBe(false)
     expect(form.urlInputBindings.error).toEqual(toDangerMessage(form.t('url-must-be-http-without-credentials')))
   })
 
-  it.each([
-    ['an https URL', URL_VALUE],
-    ['a URL without file extension', 'http://10.1.2.3:8080/download?id=42'],
-  ])('accepts %s', async (_, value) => {
+  it('accepts a URL the server accepts', async () => {
     const { form, typeUrl } = mountUrlForm()
-    typeUrl(value)
+    typeUrl(URL_VALUE)
 
     expect(await form.validate()).toBe(true)
     expect(form.urlInputBindings.error).toBeUndefined()

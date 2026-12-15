@@ -3,6 +3,7 @@ import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/us
 import { useVdiCreateOrImportForm } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
 import type { VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { VDI_SOURCE } from '@/shared/constants.ts'
+import { OTHER_HOST_ID } from '@/test/create-host.ts'
 import { createSr } from '@/test/create-sr.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
@@ -311,7 +312,7 @@ describe('srSelectBindings', () => {
   it('lists only the shared SRs and the local SRs of the host an SR target was reached from', async () => {
     const hostId = VDI_FORM_SR.$container as FrontXoHost['id']
     const sharedSr = createSr({ ...VDI_FORM_OTHER_SR, id: 'sr-shared' as FrontXoSr['id'], shared: true })
-    const otherHostSr = createSr({ ...VDI_FORM_OTHER_SR, $container: 'host-other' as FrontXoSr['$container'] })
+    const otherHostSr = createSr({ ...VDI_FORM_OTHER_SR, $container: OTHER_HOST_ID })
     xoCollectionsMock.srs.value = [VDI_FORM_SR, sharedSr, otherHostSr]
 
     const { findSrLabels } = await mountForm({ sr: VDI_FORM_SR, hostId })
