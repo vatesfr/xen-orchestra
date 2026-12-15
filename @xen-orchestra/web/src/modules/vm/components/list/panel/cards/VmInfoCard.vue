@@ -94,14 +94,14 @@
         <template #value>
           <div class="value">
             <UiUserLogo size="extra-small" class="user-logo" />
-            <UiLink v-if="userLabel" size="small" :href="xo5UserHref">
-              {{ userLabel }}
+            <UiLink v-if="creator !== undefined" size="small" :href="xo5UserHref">
+              {{ creatorLabel }}
             </UiLink>
-            <span v-else>{{ t('unknown') }}</span>
+            <span v-else>{{ creatorLabel }}</span>
           </div>
         </template>
-        <template v-if="userLabel" #addons>
-          <VtsCopyButton :value="userLabel" />
+        <template v-if="creator !== undefined" #addons>
+          <VtsCopyButton :value="creatorLabel" />
         </template>
       </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>
@@ -118,9 +118,9 @@
 <script lang="ts" setup>
 import HostLink from '@/modules/host/components/HostLink.vue'
 import { useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import { useXoUserResource } from '@/modules/user/remote-resources/use-xo-user.ts'
 import VmTagsEditor from '@/modules/vm/components/tags/VmTagsEditor.vue'
 import VmGuestToolsStatus from '@/modules/vm/components/VmGuestToolsStatus.vue'
+import { useXoVmCreator } from '@/modules/vm/composables/xo-vm-creator.composable.ts'
 import { useXoVmUtils } from '@/modules/vm/composables/xo-vm-utils.composable.ts'
 import { type FrontXoVm, useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { useXoVmTemplateCollection } from '@/modules/vm/remote-resources/use-xo-vm-template-collection.ts'
@@ -151,11 +151,11 @@ const { buildXo5Route } = useXoRoutes()
 const { useGetPoolById } = useXoPoolCollection()
 const { getVmHost } = useXoVmCollection()
 
-const { user } = useXoUserResource({}, () => vm.creation?.user)
+const { creator, creatorLabel } = useXoVmCreator(() => vm)
 
-const xo5UserHref = computed(() => (user.value !== undefined ? buildXo5Route(`/users/${user.value.id}`) : undefined))
-
-const userLabel = computed(() => user.value?.name || user.value?.email)
+const xo5UserHref = computed(() =>
+  creator.value !== undefined ? buildXo5Route(`/users/${creator.value.id}`) : undefined
+)
 
 const { templates } = useXoVmTemplateCollection()
 
