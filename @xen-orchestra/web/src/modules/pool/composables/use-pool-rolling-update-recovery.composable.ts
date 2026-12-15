@@ -23,7 +23,10 @@ function isNoRecoveryError(error: unknown) {
 
 // Not a remote resource: a pool without recovery answers 404, and a remote resource does not tell
 // which status a failed request got
-export function usePoolRollingUpdateRecovery(poolId: MaybeRefOrGetter<FrontXoPool['id']>) {
+export function usePoolRollingUpdateRecovery(
+  poolId: MaybeRefOrGetter<FrontXoPool['id']>,
+  isEnabled: MaybeRefOrGetter<boolean>
+) {
   const recovery = shallowRef<PoolRollingUpdateRecovery>()
 
   const isRecoveryReady = ref(false)
@@ -33,6 +36,10 @@ export function usePoolRollingUpdateRecovery(poolId: MaybeRefOrGetter<FrontXoPoo
   let lastRequestId = 0
 
   async function reloadRecovery() {
+    if (!toValue(isEnabled)) {
+      return
+    }
+
     const id = toValue(poolId)
     const requestId = ++lastRequestId
 
@@ -46,7 +53,7 @@ export function usePoolRollingUpdateRecovery(poolId: MaybeRefOrGetter<FrontXoPoo
     }
 
     // The pool changed while the request was pending, or a later request already answered: its answer is the newer
-    if (id !== toValue(poolId) || requestId !== lastRequestId) {
+    if (!toValue(isEnabled) || id !== toValue(poolId) || requestId !== lastRequestId) {
       return
     }
 
@@ -59,9 +66,10 @@ export function usePoolRollingUpdateRecovery(poolId: MaybeRefOrGetter<FrontXoPoo
   }
 
   watch(
-    () => toValue(poolId),
+    [() => toValue(poolId), () => toValue(isEnabled)],
     () => {
       recovery.value = undefined
+      hasRecoveryError.value = false
       isRecoveryReady.value = false
       void reloadRecovery()
     },
