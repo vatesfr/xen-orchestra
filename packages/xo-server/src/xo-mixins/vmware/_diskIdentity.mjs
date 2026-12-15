@@ -25,8 +25,8 @@ export const VDI_LEGACY_CID_KEY = 'esxi_uuid'
 
 /**
  * @param  {ReadonlyArray<{ other_config: Record<string, string> }>} existingVdis VDIs already attached to the target VM
- * @param  {Readonly<{ datastoreUrl: string, diskPath: string, parentId: string, uid: string }>} vmdkDisk a disk of the VMware chain
- * @param  {ReadonlyArray<{ datastoreUrl: string, diskPath: string }>} vmDisks the disks of every chain of the VMware VM
+ * @param  {Readonly<{ datastoreUrl?: string, diskPath: string, parentId: string, uid: string }>} vmdkDisk a disk of the VMware chain
+ * @param  {ReadonlyArray<{ datastoreUrl?: string, diskPath: string }>} vmDisks the disks of every chain of the VMware VM
  * @returns {{ other_config: Record<string, string> } | undefined} the VDI holding this disk's content, if any
  */
 export function diskIsAlreadyImported(existingVdis, vmdkDisk, vmDisks) {
@@ -75,8 +75,8 @@ export function diskIsAlreadyImported(existingVdis, vmdkDisk, vmDisks) {
  * Index, in the chain, of the deepest disk whose content has already been imported.
  *
  * @param  {ReadonlyArray<{ other_config: Record<string, string> }>} existingVdis VDIs already attached to the target VM
- * @param  {ReadonlyArray<{ datastoreUrl: string, diskPath: string, parentId: string, uid: string }>} chainByNode base disk first, active disk last
- * @param  {ReadonlyArray<{ datastoreUrl: string, diskPath: string }>} vmDisks the disks of every chain of the VMware VM
+ * @param  {ReadonlyArray<{ datastoreUrl?: string, diskPath: string, parentId: string, uid: string }>} chainByNode base disk first, active disk last
+ * @param  {ReadonlyArray<{ datastoreUrl?: string, diskPath: string }>} vmDisks the disks of every chain of the VMware VM
  * @returns {number} -1 when nothing of this chain has been imported yet
  */
 export function findPreviouslyImportedIndex(existingVdis, chainByNode, vmDisks) {

@@ -117,6 +117,13 @@ describe('diskIsAlreadyImported', function () {
         diskIsAlreadyImported(vdis, moved, [moved, onDs2]).other_config[VDI_DATASTORE_KEY],
         onDs1.datastoreUrl
       )
+      // even when the VDI of the moved disk is listed first
+      assert.equal(
+        diskIsAlreadyImported([importedVdi(onDs1), importedVdi(onDs2)], onDs2, [moved, onDs2]).other_config[
+          VDI_DATASTORE_KEY
+        ],
+        onDs2.datastoreUrl
+      )
     })
 
     it('falls back to the path for a VDI imported by an XO that did not store the datastore', function () {
