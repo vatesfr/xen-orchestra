@@ -14,11 +14,12 @@
 </template>
 
 <script lang="ts" setup>
-import { buildRamUsageSeries, formatChartBytes, getRamUsageMaxValue } from '@/shared/utils/chart-stats.util.ts'
+import { buildRamUsageSeries, getRamUsageMaxValue } from '@/shared/utils/chart-stats.util.ts'
 import type { LinearChartData } from '@core/types/chart.ts'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
+import { formatChartBytes } from '@core/utils/size.util.ts'
 import type { XapiHostStats } from '@vates/types/common'
 import { computed, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'

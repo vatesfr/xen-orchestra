@@ -15,6 +15,7 @@ import {
   isVmAllowingOperation,
   isVmMissingGuestToolsFor,
   isVmOperationPending,
+  isVmRunning,
   notAllVmsAllowingOperation,
 } from '@/modules/vm/utils/xo-vm.util.ts'
 import { createVm } from '@/test/create-vm.ts'
@@ -198,6 +199,19 @@ describe('getVmsAllowingOperation', () => {
     ])
     expect(getVmsAllowingOperation([runningVm, pausedVm, haltedVm], VM_OPERATIONS.START)).toEqual([haltedVm])
   })
+})
+
+describe('isVmRunning', () => {
+  it('is running when the power state is Running', () => {
+    expect(isVmRunning(createVm({ power_state: VM_POWER_STATE.RUNNING }))).toBe(true)
+  })
+
+  it.each([VM_POWER_STATE.PAUSED, VM_POWER_STATE.SUSPENDED, VM_POWER_STATE.HALTED])(
+    'is not running when the power state is %s',
+    powerState => {
+      expect(isVmRunning(createVm({ power_state: powerState }))).toBe(false)
+    }
+  )
 })
 
 describe('hasVmGuestTools', () => {

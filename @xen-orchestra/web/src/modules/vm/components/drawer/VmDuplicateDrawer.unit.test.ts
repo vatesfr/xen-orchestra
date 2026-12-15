@@ -4,11 +4,11 @@ import { createSr } from '@/test/create-sr.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { cancelDrawer, submitDrawer } from '@/test/drawer.ts'
 import { getInputWrapper } from '@/test/find-input-labels.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
 import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { chooseSelectOption } from '@core-test/select.ts'
 import { VM_POWER_STATE } from '@vates/types'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
@@ -51,7 +51,9 @@ describe('confirm', () => {
     await submitDrawer(wrapper)
 
     expect(wrapper.emitted('confirm')).toBeUndefined()
-    expect(getInputWrapper(wrapper, t('storage-repository')).props('message')).toEqual(dangerMessage(t('sr-required')))
+    expect(getInputWrapper(wrapper, t('storage-repository')).props('message')).toEqual(
+      toDangerMessage(t('sr-required'))
+    )
   })
 
   it('does not confirm a copy without a name', async () => {
@@ -62,7 +64,7 @@ describe('confirm', () => {
     await submitDrawer(wrapper)
 
     expect(wrapper.emitted('confirm')).toBeUndefined()
-    expect(getInputWrapper(wrapper, t('vm-name')).props('message')).toEqual(dangerMessage(t('vm-name-required')))
+    expect(getInputWrapper(wrapper, t('vm-name')).props('message')).toEqual(toDangerMessage(t('vm-name-required')))
   })
 
   it('confirms with the full copy of the VM on the storage repository', async () => {

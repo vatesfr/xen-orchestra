@@ -16,6 +16,7 @@
   - [Aborted backup](#aborted-backup)
   - [Skipped cleanup](#skipped-cleanup)
   - [End of a backup worker](#end-of-a-backup-worker)
+  - [Backup on an XO Proxy](#backup-on-an-xo-proxy)
   - [During restoration](#during-restoration)
 - [API](#api)
   - [Run description object](#run-description-object)
@@ -364,6 +365,45 @@ open as `failure`, with an error that names how it ended. A worker stopped by SI
 The events the worker sent before it ended are applied first, so the tasks that had ended keep their status; the
 events it had not sent yet are lost. If the run task had already ended, the log and the job keep its outcome: the job
 returns its result, or throws its error.
+
+### Backup on an XO Proxy
+
+A backup job run by an XO Proxy is aborted with the same levels and infos: xo-server sends each level to the proxy with
+`backup.abort({ taskId, skipCleanup })`, where `taskId` is the id of the run task, the same in the logs of both. xo-server
+records the infos itself, with the user who requested it, if any, and sends a request made before the proxy has sent the
+start of the run task once it has. The proxy answers `noSuchObject` for a run that has already ended, which xo-server
+ignores. The proxy runs the backup with `RunningBackups` (`RunningBackups.mjs`):
+
+- with backup workers (the default), the proxy aborts the worker of the job as xo-server does, and kills it after the
+  skip of the cleanup when it has received nothing from it for its own `backups.workerKillDelay` (in the configuration
+  of the proxy, 5 minutes by default), with the same info. When a worker ends without sending its result, the proxy ends
+  the tasks it left open, with the statuses and messages above: a stop of the proxy (SIGTERM or SIGINT) ends them as
+  `interrupted`;
+- with `backups.disableWorkers` on the proxy, the jobs share the proxy process: the skip of the cleanup only stops the
+  cleanup, as in the xo-server process, and nothing is killed.
+
+When the log stream of the proxy stops before the end of the run task, xo-server ends the run task and the tasks left
+open:
+
+| Stream             | Status        | Message                                                                    |
+| ------------------ | ------------- | -------------------------------------------------------------------------- |
+| ended by the proxy | `failure`     | `the proxy <id> ended the backup log before the end of the backup`         |
+| broken             | `interrupted` | `connection to the proxy <id> lost, the backup may still be running on it` |
+
+A stream ends early with a proxy too old to end the tasks of a worker that died. After a lost connection, the
+backup may go on on the proxy, which refuses another run of the same job until it ends. XO can no longer abort it, as
+its run task has ended: a restart of the proxy stops it.
+
+On a proxy too old to abort a backup, the abort request fails with `forbiddenOperation`, whose reason is
+`the proxy <id> is too old to abort a backup, upgrade it`, and the backup goes on. A request that fails, for this
+reason or another one (the proxy cannot be reached), is recorded on the run task with its reason, and the next request
+sends it again. The cancellation of the job run and the abort of the caller's task have no caller to answer: the
+warning is where their failure shows.
+
+```
+├─ task.warning(message: 'abort failed: <reason>', data: { type: 'abortFailed', userId?: string })
+├─ task.warning(message: 'cleanup skip failed: <reason>', data: { type: 'cleanupSkipFailed', userId?: string })
+```
 
 ### During restoration
 

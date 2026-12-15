@@ -14,3 +14,7 @@ export function getInputWrapper(wrapper: VueWrapper, label: string) {
 
   return field
 }
+
+export function getInputMessage(wrapper: VueWrapper, label: string) {
+  return getInputWrapper(wrapper, label).props('message')
+}

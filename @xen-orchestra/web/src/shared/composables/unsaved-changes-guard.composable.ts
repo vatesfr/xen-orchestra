@@ -1,5 +1,5 @@
 import { useDiscardChangesModal } from '@core/composables/modals/use-discard-changes-modal.ts'
-import { useEventListener } from '@vueuse/core'
+import { usePreventUnload } from '@core/composables/prevent-unload.composable.ts'
 import { type MaybeRefOrGetter, onScopeDispose, toValue } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -30,9 +30,5 @@ export function useUnsavedChangesGuard(hasUnsavedChanges: MaybeRefOrGetter<boole
 
   onScopeDispose(removeGuard)
 
-  useEventListener(window, 'beforeunload', event => {
-    if (toValue(hasUnsavedChanges)) {
-      event.preventDefault()
-    }
-  })
+  usePreventUnload(hasUnsavedChanges)
 }

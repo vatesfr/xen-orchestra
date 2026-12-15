@@ -2,17 +2,8 @@
   <div class="scroll-container">
     <div class="dashboard" :class="{ mobile: uiStore.isSmall }">
       <VmDashboardQuickInfo class="quick-info" :vm />
-      <div v-if="!isVmRunning" class="offline-hero-container">
-        <VtsStateHero format="page" type="offline" size="large" horizontal>
-          <span>
-            {{ t('all-quiet-launchpad') }}
-          </span>
-          <span class="title typo-h1">{{ t('vm-shutdown') }}</span>
-          <div class="description typo-body-bold">
-            <span>{{ t('vm-off') }}</span>
-            <span>{{ t('start-vm') }}</span>
-          </div>
-        </VtsStateHero>
+      <div v-if="!isRunning" class="offline-hero-container">
+        <VtsObjectOffHero :type="offHeroType" />
       </div>
       <template v-else>
         <VmDashboardBackupRuns class="backup-runs" :vm-id="vm.id" :vm-dashboard :has-error />
@@ -48,29 +39,29 @@ import VmDashboardVdiUsageChart from '@/modules/vm/components/dashboard/VmDashbo
 import { useXoVmAlarmsCollection } from '@/modules/vm/remote-resources/use-xo-vm-alarms-collection.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { useXoVmDashboard } from '@/modules/vm/remote-resources/use-xo-vm-dashboard.ts'
+import { isVmRunning } from '@/modules/vm/utils/xo-vm.util.ts'
 import { useFetchStats } from '@/shared/composables/fetch-stats.composable.ts'
 import { GRANULARITY } from '@/shared/utils/rest-api-stats.ts'
-import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
+import VtsObjectOffHero from '@core/components/object-off-hero/VtsObjectOffHero.vue'
 import { useUiStore } from '@core/stores/ui.store.ts'
 import { VM_POWER_STATE } from '@vates/types'
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 const { vm } = defineProps<{
   vm: FrontXoVm
 }>()
 
-const { data, isFetching, error } = useFetchStats('vm', () => vm.id, GRANULARITY.Hours)
+const isRunning = computed(() => isVmRunning(vm))
+
+const offHeroType = computed(() => (vm.power_state === VM_POWER_STATE.PAUSED ? 'paused-vm' : 'vm'))
+
+const { data, isFetching, error } = useFetchStats('vm', () => (isRunning.value ? vm.id : undefined), GRANULARITY.Hours)
 
 const { vmDashboard, hasError } = useXoVmDashboard({}, () => vm.id)
 
 const { vmAlarms, areVmAlarmsReady, hasVmAlarmFetchError } = useXoVmAlarmsCollection({}, () => vm.id)
 
-const isVmRunning = computed(() => vm.power_state === VM_POWER_STATE.RUNNING)
-
 const uiStore = useUiStore()
-
-const { t } = useI18n()
 </script>
 
 <style lang="postcss" scoped>
@@ -131,17 +122,6 @@ const { t } = useI18n()
 
   .vdi-usage-chart {
     grid-area: vdi-usage-chart;
-  }
-
-  .title {
-    color: var(--color-neutral-txt-primary);
-  }
-
-  .description {
-    display: flex;
-    flex-direction: column;
-    gap: 1.4rem;
-    color: var(--color-neutral-txt-secondary);
   }
 
   &.mobile {

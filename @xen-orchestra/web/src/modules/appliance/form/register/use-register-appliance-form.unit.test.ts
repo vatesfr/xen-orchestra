@@ -1,6 +1,6 @@
 import { useRegisterApplianceForm } from '@/modules/appliance/form/register/use-register-appliance-form.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { flushPromises } from '@vue/test-utils'
 
 function mountRegisterApplianceForm() {
@@ -27,8 +27,10 @@ describe('validateAndBuildPayload', () => {
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
     await flushPromises()
-    expect(form.emailInputBindings.error).toEqual(dangerMessage(form.t('appliance:registration-email-invalid')))
-    expect(form.passwordInputBindings.error).toEqual(dangerMessage(form.t('appliance:registration-password-required')))
+    expect(form.emailInputBindings.error).toEqual(toDangerMessage(form.t('appliance:registration-email-invalid')))
+    expect(form.passwordInputBindings.error).toEqual(
+      toDangerMessage(form.t('appliance:registration-password-required'))
+    )
   })
 
   it('builds no payload with an invalid email, and reports it', async () => {
@@ -37,7 +39,7 @@ describe('validateAndBuildPayload', () => {
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
     await flushPromises()
-    expect(form.emailInputBindings.error).toEqual(dangerMessage(form.t('appliance:registration-email-invalid')))
+    expect(form.emailInputBindings.error).toEqual(toDangerMessage(form.t('appliance:registration-email-invalid')))
     expect(form.passwordInputBindings.error).toBeUndefined()
   })
 })
