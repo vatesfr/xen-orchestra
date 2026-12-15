@@ -2050,6 +2050,7 @@
   "traffic-rule": "Pravidlo pro provoz",
   "traffic-rule-delete-warning": "Tuto akci nelze vzít zpět. Označené pravidlo pro provoz bude nevratně smazáno.",
   "traffic-rules": "Pravidla pro provoz",
+  "traffic-rules:edit-order-info": "Pravidla pro sítový provoz jsou vyhodnocována podle priority, počínaje pravidlem 1, poté pravidlem 2, a tak dále. Uplatněno je první pravidlo, pro které je nalezena shoda a následná pravidla jsou přeskočena. Priorita má význam pouze v rámci stejné sítě.",
   "traffic-rules:edit-order-save-info": "Změny se projeví až po uložení.",
   "traffic-rules:error-plugin": "Používáte přímý protokol OpenFlow (zastaralý režim), který nepodporuje pravidla pro síťový provoz. Pokud je chcete vytvářet, přepněte na režim XAPI zásuvného modulu ) beta – viz {check-doc}.",
   "traffic-rules:error-plugin:check-doc": "dokumentace k řadiči SDN sítě",
