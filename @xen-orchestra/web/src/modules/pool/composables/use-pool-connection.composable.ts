@@ -29,7 +29,11 @@ export function usePoolConnection() {
 
   const { cannot } = useCurrentUserPrivileges()
 
-  const isConnectPoolRestricted = computed(() => cannot({ resource: 'server', action: 'create', objects: {} }))
+  const isConnectPoolRestricted = computed(
+    () =>
+      cannot({ resource: 'server', action: 'create', objects: {} }) ||
+      cannot({ resource: 'server', action: 'connect', objects: {} })
+  )
 
   async function connectPool() {
     serverId.value = '' as XoServer['id']
