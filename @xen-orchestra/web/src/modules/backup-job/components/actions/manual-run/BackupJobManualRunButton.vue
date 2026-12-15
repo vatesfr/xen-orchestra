@@ -6,6 +6,7 @@
     :icon="manualRunAction.icon"
     :disabled="manualRunAction.disabled"
     :busy="manualRunAction.busy"
+    :restricted="manualRunAction.restricted"
     @click="manualRunAction.onClick()"
   >
     {{ manualRunAction.label }}

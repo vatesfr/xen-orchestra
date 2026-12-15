@@ -30,3 +30,19 @@ describe('requirePrivilege', () => {
     expect(requireStartPrivilege).not.toThrow()
   })
 })
+
+describe('requireAdmin', () => {
+  it('throws a restricted error for a user who is not an admin', () => {
+    currentUserMock.setAdmin(false)
+
+    const { requireAdmin, t } = mountJobPrivilegeRequirement()
+
+    expect(requireAdmin).toThrow(new JobRestrictedError(t('permission-required')))
+  })
+
+  it('does not throw for an admin', () => {
+    const { requireAdmin } = mountJobPrivilegeRequirement()
+
+    expect(requireAdmin).not.toThrow()
+  })
+})
