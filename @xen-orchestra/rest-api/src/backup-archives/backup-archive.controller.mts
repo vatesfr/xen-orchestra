@@ -540,8 +540,13 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
   }
 
   /**
-   * Restricted to administrators: an XO config archive holds the whole XO configuration, so no
-   * privilege can open this action to another user.
+   * Required privileges:
+   * - resource: backup-archive, action: restore:xo-config
+   * - resource: backup-archive, action: read
+   *
+   * An XO config archive holds the users of this Xen Orchestra: a user allowed to restore one can
+   * make itself administrator. Only grant `restore:xo-config`, or `*` on `backup-archive`, to
+   * trusted users.
    *
    * Only XO config archives (`type: xo-config-backup`) are accepted, any other archive is not found.
    *
@@ -562,6 +567,15 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
   @Example(taskLocation)
   @Extension('x-mcp-exposure', 'confirm')
   @Post('{id}/actions/restore_xo_config')
+  @Middlewares(
+    acl({
+      resource: 'backup-archive',
+      actions: ['restore:xo-config', 'read'],
+      objectId: 'params.id',
+      // any other archive is not found before the privileges are checked
+      getObject: autoBindService(BackupArchiveService, 'getConfigBackupArchive'),
+    })
+  )
   @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
   @Response(noContentResp.status, noContentResp.description)
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
