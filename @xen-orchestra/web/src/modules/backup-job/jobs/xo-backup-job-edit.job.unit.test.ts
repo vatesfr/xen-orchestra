@@ -11,6 +11,7 @@ import { createSchedule } from '@/test/create-schedule.ts'
 import { t } from '@/test/i18n.ts'
 import { itCannotRun } from '@/test/job-cases.ts'
 import { expectJobRunning } from '@/test/job-running.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { scheduleCollectionMock, mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -179,5 +180,26 @@ describe('validate', () => {
     const job = mountEditJob(BACKUP_JOB, createPayload())
 
     expectJobRunning(job, t('job:edit:in-progress'))
+  })
+})
+
+describe('isRestricted', () => {
+  it('is set for a user who is not an admin', () => {
+    currentUserMock.setAdmin(false)
+    seedSchedules()
+
+    const job = mountEditJob(BACKUP_JOB)
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is not set for an admin', () => {
+    seedSchedules()
+
+    const job = mountEditJob(BACKUP_JOB)
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(true)
   })
 })

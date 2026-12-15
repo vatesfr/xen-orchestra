@@ -1,4 +1,5 @@
 import { useBackupJobDelete } from '@/modules/backup-job/composables/use-backup-job-delete.composable.ts'
+import { useEditBackupJob } from '@/modules/backup-job/composables/use-edit-backup-job.composable.ts'
 import { useXoBackupJobActions } from '@/modules/backup-job/composables/use-xo-backup-job-actions.composable.ts'
 import { useXoBackupJobChangeStateJob } from '@/modules/backup-job/jobs/xo-backup-job-change-state.job.ts'
 import { useXoBackupJobDuplicateJob } from '@/modules/backup-job/jobs/xo-backup-job-duplicate.job.ts'
@@ -19,6 +20,10 @@ const duplicateJob = createJobStub(useXoBackupJobDuplicateJob)
 const deleteJob = createJobStub(useBackupJobDelete, result =>
   toJobComposableResult(result, 'deleteBackupJobs', 'isDeletingBackupJobs')
 )
+// The composable opens the edit drawer and runs the edit job, which calls the REST API
+const editJob = createJobStub(useEditBackupJob, result =>
+  toJobComposableResult(result, 'editBackupJob', 'isEditingBackupJob')
+)
 
 mockXoScheduleCollection()
 
@@ -29,6 +34,7 @@ beforeEach(() => {
   runJob.reset()
   duplicateJob.reset()
   deleteJob.reset()
+  editJob.reset()
   scheduleCollectionMock.reset()
 })
 
@@ -87,6 +93,20 @@ describe('changeStateAction', () => {
     errorMessage: 'no schedule',
     click: { run: changeStateJob.run },
   })
+
+  it('is restricted when the job is restricted', () => {
+    changeStateJob.setState({ canRun: false, isRestricted: true })
+
+    expect(mountActions().changeStateAction.restricted).toBe(true)
+  })
+})
+
+describe('editAction', () => {
+  it('is restricted when the edition is restricted', () => {
+    editJob.setState({ canRun: false, isRestricted: true })
+
+    expect(mountActions().editAction.restricted).toBe(true)
+  })
 })
 
 const JOB_ACTIONS = [
@@ -127,6 +147,12 @@ for (const { action, job, clickCase, item, errorMessage } of JOB_ACTIONS) {
     })
 
     itRunsJobFromAction({ getAction: () => mountActions()[action], setJobState: job.setState, errorMessage })
+
+    it('is restricted when the job is restricted', () => {
+      job.setState({ canRun: false, isRestricted: true })
+
+      expect(mountActions()[action].restricted).toBe(true)
+    })
   })
 }
 
