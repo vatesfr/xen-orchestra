@@ -1,33 +1,16 @@
 <template>
   <UiRadioButtonGroup accent="brand" gap="wide" :label="t('source')">
     <UiRadioButton
+      v-for="option of options"
+      :key="option.value"
       v-model="model"
-      v-tooltip="disabledReasons.empty"
-      :value="VDI_SOURCE.EMPTY"
-      :disabled="isEmptyRestricted || disabledReasons.empty !== undefined"
-      :disabled-reason="isEmptyRestricted ? t('permission-required') : undefined"
+      v-tooltip="option.disabledReason"
+      :value="option.value"
+      :disabled="option.disabled"
+      :disabled-reason="option.restrictedReason"
       accent="brand"
     >
-      {{ t('empty') }}
-    </UiRadioButton>
-    <UiRadioButton
-      v-model="model"
-      v-tooltip="disabledReasons.file"
-      :value="VDI_SOURCE.FILE"
-      :disabled="isFileRestricted || isImportRunning || disabledReasons.file !== undefined"
-      :disabled-reason="isFileRestricted ? t('permission-required') : undefined"
-      accent="brand"
-    >
-      {{ t('file') }}
-    </UiRadioButton>
-    <UiRadioButton
-      v-model="model"
-      v-tooltip="disabledReasons.url"
-      :value="VDI_SOURCE.URL"
-      :disabled="disabledReasons.url !== undefined"
-      accent="brand"
-    >
-      {{ t('url') }}
+      {{ option.label }}
     </UiRadioButton>
     <template v-if="isFileImportBlockedByRunningOne" #info>
       <UiInfo accent="info" wrap>{{ t('import-already-in-progress') }}</UiInfo>
@@ -55,12 +38,27 @@ const model = defineModel<VdiFormSource>({ required: true })
 
 const { t } = useI18n()
 
-const isEmptyRestricted = computed(() => restrictedSources.includes(VDI_SOURCE.EMPTY))
+const options = computed(() =>
+  [
+    { value: VDI_SOURCE.EMPTY, label: t('empty') },
+    // A running import only holds back another file import
+    { value: VDI_SOURCE.FILE, label: t('file'), isBlocked: isImportRunning },
+    { value: VDI_SOURCE.URL, label: t('url') },
+  ].map(({ value, label, isBlocked = false }) => {
+    const isRestricted = restrictedSources.includes(value)
 
-const isFileRestricted = computed(() => restrictedSources.includes(VDI_SOURCE.FILE))
+    return {
+      value,
+      label,
+      disabledReason: disabledReasons[value],
+      restrictedReason: isRestricted ? t('permission-required') : undefined,
+      disabled: isBlocked || isRestricted || disabledReasons[value] !== undefined,
+    }
+  })
+)
 
 // A source that cannot be picked anyway is not waiting for the running import
 const isFileImportBlockedByRunningOne = computed(
-  () => isImportRunning && !isFileRestricted.value && disabledReasons.file === undefined
+  () => isImportRunning && !restrictedSources.includes(VDI_SOURCE.FILE) && disabledReasons.file === undefined
 )
 </script>
