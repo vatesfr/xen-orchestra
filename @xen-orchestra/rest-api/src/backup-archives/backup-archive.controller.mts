@@ -53,7 +53,7 @@ import {
   partialBackupArchives,
 } from '../open-api/oa-examples/backup-archive.oa-example.mjs'
 import { taskLocation } from '../open-api/oa-examples/task.oa-example.mjs'
-import { SendObjects } from '../helpers/helper.type.mjs'
+import type { AuthenticatedRequest, SendObjects } from '../helpers/helper.type.mjs'
 import { BACKUP_ARCHIVE_TYPES, BackupArchiveService, type BackupArchiveType } from './backup-archive.service.mjs'
 import type { DeleteBackupArchivesBody, HealthCheckBody, MountLiveDiskBody } from './backup-archive.type.mjs'
 import { acl, autoBindService } from '../middlewares/acl.middleware.mjs'
@@ -63,6 +63,23 @@ const DOWNLOAD_CONTENT_TYPES = {
   tgz: 'application/gzip',
   zip: 'application/zip',
 } as const
+
+/**
+ * Ids of the archives on which `POST /backup-archives/actions/delete` checks the privileges of the user.
+ *
+ * - administrators need no privilege: skip the lookup, which lists the backup repository
+ * - the body is validated by tsoa after the middlewares, so `ids` may not be an array yet: check nothing, tsoa
+ *   then rejects the body with a 422 before the deletion
+ */
+export function getArchiveIdsToCheckForDeletion({
+  req,
+  restApi,
+}: {
+  req: AuthenticatedRequest
+  restApi: RestApi
+}): AnyXoBackupArchive['id'][] {
+  return restApi.getCurrentUser().permission !== 'admin' && Array.isArray(req.body?.ids) ? req.body.ids : []
+}
 
 @Route('backup-archives')
 @Security('*')
@@ -563,10 +580,7 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
     acl({
       resource: 'backup-archive',
       action: 'delete',
-      // administrators need no privilege: skip the lookup, which lists the backup repository
-      // the body is validated by tsoa after the middlewares, so it may not be an array yet
-      objectIds: ({ req, restApi }) =>
-        restApi.getCurrentUser().permission !== 'admin' && Array.isArray(req.body?.ids) ? req.body.ids : [],
+      objectIds: getArchiveIdsToCheckForDeletion,
       getObject: autoBindService(BackupArchiveService, 'getBackupArchive'),
     }),
   ])
