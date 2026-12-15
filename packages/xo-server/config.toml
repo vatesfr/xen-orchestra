@@ -357,6 +357,12 @@ maxEventsQueuedPerWatchClient = 1000
 [jsonrpc-api]
 xvaImportFromUrlTimeout = '6s'
 
+[xo6]
+
+# If false, users who are not administrators are redirected to XO 5 when they
+# open XO 6
+allowNonAdminUsers = false
+
 [xoa]
 
 # Maximum number of "snapshot before upgrade" snapshots to keep on the XOA VM.
