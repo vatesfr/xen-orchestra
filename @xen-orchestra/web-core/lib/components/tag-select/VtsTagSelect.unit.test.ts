@@ -234,6 +234,18 @@ describe('trigger', () => {
     expect(findOptionTags(wrapper)).toEqual(['analytics', 'db', 'production', 'web'])
   })
 
+  it('leaves the trigger slot enabled by default', () => {
+    const wrapper = mountTagSelect({ withTrigger: true })
+
+    expect(wrapper.get('.custom-trigger').attributes('disabled')).toBeUndefined()
+  })
+
+  it('disables the trigger slot when restricted', () => {
+    const wrapper = mountTagSelect({ withTrigger: true, restricted: true })
+
+    expect(wrapper.get('.custom-trigger').attributes('disabled')).toBeDefined()
+  })
+
   it('gives the focus back to the trigger slot when the dropdown closes', async () => {
     const wrapper = mountTagSelect({ withTrigger: true, attached: true })
     const trigger = wrapper.get('.custom-trigger')

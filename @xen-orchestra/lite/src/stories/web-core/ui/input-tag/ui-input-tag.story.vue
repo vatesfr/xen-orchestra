@@ -3,6 +3,7 @@
     v-slot="{ properties }"
     :params="[
       prop('accent').enum('neutral', 'success', 'warning', 'danger').required().preset('neutral').widget(),
+      prop('disabled').bool().widget(),
       slot().help('Meant to receive the list of tags to display in the field'),
     ]"
   >
