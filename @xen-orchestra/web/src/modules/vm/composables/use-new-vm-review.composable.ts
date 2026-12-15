@@ -45,6 +45,7 @@ export function useNewVmReview() {
     isoVdis,
     getIsoLabel,
     selectedTemplateHasBiosStrings,
+    isPoolHaEnabled,
     defaultExistingVdis,
     defaultExistingVifs,
     defaultNewVdis,
@@ -88,7 +89,7 @@ export function useNewVmReview() {
 
   const overridden = computed(() => {
     const template = vmState.new_vm_template
-    const defaults = template === undefined ? undefined : getTemplateVmDefaults(template)
+    const defaults = template === undefined ? undefined : getTemplateVmDefaults(template, isPoolHaEnabled.value)
 
     return {
       bootFirmware: defaults !== undefined && vmState.bootFirmware !== defaults.bootFirmware,

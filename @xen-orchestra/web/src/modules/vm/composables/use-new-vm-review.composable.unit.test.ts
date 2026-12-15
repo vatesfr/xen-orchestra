@@ -1,5 +1,6 @@
 import { useNewVmReview } from '@/modules/vm/composables/use-new-vm-review.composable.ts'
 import type { InstallMode } from '@/modules/vm/types/new-xo-vm.type.ts'
+import { createPool } from '@/test/create-pool.ts'
 import { createVmTemplate } from '@/test/create-vm-template.ts'
 import {
   chooseNewVmTemplate,
@@ -12,6 +13,7 @@ import {
   NEW_VM_ISO,
   NEW_VM_ISO_SR_NAME,
   NEW_VM_NETWORK,
+  NEW_VM_POOL,
   NEW_VM_TEMPLATE_VDI,
   NEW_VM_TEMPLATE_VIF,
   resetNewVmCollections,
@@ -32,12 +34,12 @@ const TEMPLATE_WITH_DISK_TO_CREATE = createVmTemplate({
   template_info: { disks: [{ bootable: true, size: 8 * GIB, SR: '', type: 'system' }], install_methods: [] },
 })
 
-async function mountReview(template = NEW_VM_DISK_TEMPLATE) {
+async function mountReview(template = NEW_VM_DISK_TEMPLATE, pool = NEW_VM_POOL) {
   seedNewVmCollections()
 
   const { form, vm } = mountComposableUnderNewVmForm(() => ({ ...useNewVmReview(), t: useI18n().t }))
 
-  await chooseNewVmTemplate(form, template)
+  await chooseNewVmTemplate(form, template, pool)
 
   return { form, review: vm }
 }
@@ -140,6 +142,13 @@ describe('overridden', () => {
       autoPoweron: false,
       clone: false,
     })
+  })
+
+  it('does not flag the HA enabled by default on a pool with HA', async () => {
+    const { form, review } = await mountReview(NEW_VM_DISK_TEMPLATE, createPool({ HA_enabled: true }))
+
+    expect(form.vmState.highAvailability).toBe('best-effort')
+    expect(review.overridden.highAvailability).toBe(false)
   })
 
   it('flags the values moved away from the template', async () => {

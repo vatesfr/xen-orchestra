@@ -5,6 +5,7 @@ import {
   createNewVif,
   formatHostname,
   getAllVdis,
+  getDefaultHighAvailability,
   getExistingVdisChanges,
   getExistingVdisDiff,
   getExistingVifsDiff,
@@ -220,7 +221,7 @@ describe('getTemplateVmDefaults', () => {
       high_availability: 'restart',
     })
 
-    expect(getTemplateVmDefaults(template)).toEqual({
+    expect(getTemplateVmDefaults(template, false)).toEqual({
       name: 'Debian 12',
       description: 'Debian template',
       ram: 4 * GIB,
@@ -235,10 +236,30 @@ describe('getTemplateVmDefaults', () => {
   it('leaves the description empty for a default template', () => {
     const template = createVmTemplate({ name_description: 'Shipped with the host', isDefaultTemplate: true })
 
-    expect(getTemplateVmDefaults(template).description).toBe('')
+    expect(getTemplateVmDefaults(template, false).description).toBe('')
   })
 
   it('falls back to the BIOS firmware when the template sets none', () => {
-    expect(getTemplateVmDefaults(createVmTemplate({ boot: {} })).bootFirmware).toBe('bios')
+    expect(getTemplateVmDefaults(createVmTemplate({ boot: {} }), false).bootFirmware).toBe('bios')
+  })
+
+  it('uses the pool HA default when HA is enabled on the pool', () => {
+    expect(getTemplateVmDefaults(createVmTemplate({ high_availability: '' }), true).highAvailability).toBe(
+      'best-effort'
+    )
+  })
+})
+
+describe('getDefaultHighAvailability', () => {
+  it('uses the pool default when HA is enabled on the pool and the template sets none', () => {
+    expect(getDefaultHighAvailability(createVmTemplate({ high_availability: '' }), true)).toBe('best-effort')
+  })
+
+  it('keeps HA disabled when HA is disabled on the pool', () => {
+    expect(getDefaultHighAvailability(createVmTemplate({ high_availability: '' }), false)).toBe('')
+  })
+
+  it('keeps the value set on the template, even when HA is enabled on the pool', () => {
+    expect(getDefaultHighAvailability(createVmTemplate({ high_availability: 'restart' }), true)).toBe('restart')
   })
 })

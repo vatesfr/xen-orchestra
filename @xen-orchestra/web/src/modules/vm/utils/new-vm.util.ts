@@ -6,7 +6,22 @@ export function isDiskVmTemplate(template: FrontXoVmTemplate | undefined) {
   return template !== undefined && template.$VBDs.length !== 0 && template.name_label !== 'Other install media'
 }
 
-export function getTemplateVmDefaults(template: FrontXoVmTemplate) {
+const HA_POOL_DEFAULT: VmState['highAvailability'] = 'best-effort'
+
+export function getDefaultHighAvailability(
+  template: FrontXoVmTemplate,
+  isPoolHaEnabled: boolean
+): VmState['highAvailability'] {
+  const templateHighAvailability = template.high_availability as VmState['highAvailability']
+
+  if (templateHighAvailability !== '' || !isPoolHaEnabled) {
+    return templateHighAvailability
+  }
+
+  return HA_POOL_DEFAULT
+}
+
+export function getTemplateVmDefaults(template: FrontXoVmTemplate, isPoolHaEnabled: boolean) {
   return {
     name: template.name_label,
     description: template.isDefaultTemplate ? '' : template.name_description,
@@ -15,7 +30,7 @@ export function getTemplateVmDefaults(template: FrontXoVmTemplate) {
     vCPU: template.CPUs.number,
     secureBoot: template.secureBoot,
     bootFirmware: template.boot.firmware ?? 'bios',
-    highAvailability: template.high_availability as VmState['highAvailability'],
+    highAvailability: getDefaultHighAvailability(template, isPoolHaEnabled),
   } satisfies Partial<VmState>
 }
 
