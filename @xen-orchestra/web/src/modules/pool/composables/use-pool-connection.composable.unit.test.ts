@@ -179,17 +179,35 @@ describe('isConnectPoolRestricted', () => {
     expect(mountPoolConnection().isConnectPoolRestricted).toBe(true)
   })
 
-  it('is not set for a user allowed to create any server', () => {
+  it('is set for a user who cannot connect a server', () => {
     currentUserMock.setAdmin(false)
     currentUserMock.privileges.value = [createPrivilege({ resource: 'server', action: 'create' })]
+
+    expect(mountPoolConnection().isConnectPoolRestricted).toBe(true)
+  })
+
+  it('is set for a user who cannot create a server', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [createPrivilege({ resource: 'server', action: 'connect' })]
+
+    expect(mountPoolConnection().isConnectPoolRestricted).toBe(true)
+  })
+
+  it('is not set for a user allowed to create and connect any server', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [
+      createPrivilege({ resource: 'server', action: 'create' }),
+      createPrivilege({ resource: 'server', action: 'connect' }),
+    ]
 
     expect(mountPoolConnection().isConnectPoolRestricted).toBe(false)
   })
 
-  it('is not set for a user allowed to create some servers only', () => {
+  it('is not set for a user allowed to create and connect some servers only', () => {
     currentUserMock.setAdmin(false)
     currentUserMock.privileges.value = [
       createPrivilege({ resource: 'server', action: 'create', selector: 'host:192.168.1.10' }),
+      createPrivilege({ resource: 'server', action: 'connect', selector: 'host:192.168.1.10' }),
     ]
 
     expect(mountPoolConnection().isConnectPoolRestricted).toBe(false)
