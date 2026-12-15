@@ -1458,6 +1458,7 @@
   "only-n-of-total-vms-will-be-force-shut-down": "Pouze 1 z {total} označených virt. strojů bude vynuceně vypnut. | Pouze {n} z {total} označených virt. strojů budou vynuceně vypnuty. | Pouze {n} z {total} označených virt. strojů bude vynuceně vypnuto.",
   "only-n-of-total-vms-will-be-migrated": "Bude přestěhován pouze 1 z {total} označených virt. strojů. | Budou přestěhovány pouze {n} z {total} označených virt. strojů. | Bude přestěhováno pouze {n} z {total} označených virt. strojů.",
   "only-n-of-total-vms-will-be-paused": "Pouze 1 z {total} označených virt. strojů bude pozastaven. | Pouze {n} z {total} označených virt. strojů budou pozastaveny. | Pouze {n} z {total} označených virt. strojů bude pozastaveno.",
+  "only-n-of-total-vms-will-be-rebooted": "Pouze 1 z {total} označených virt. strojů restartován. | Pouze {n} z {total} označených virt. strojů budou restartovány. | Pouze {n} z {total} označených virt. strojů bude restartováno.",
   "operation-in-progress": "{operation}…",
   "operation:clean-reboot": "Restartování",
   "operation:clean-shutdown": "Vypínání",
