@@ -31,5 +31,5 @@ it('offers to edit, then to delete the proxy in the more actions menu', async ()
 
   await openMoreActions(wrapper)
 
-  expect(findMenuEntries(wrapper)).toEqual([t('action:edit-proxy'), t('action:delete-proxy')])
+  expect(findMenuEntries(wrapper)).toEqual([t('action:edit-xoa-proxy'), t('action:delete-proxy')])
 })

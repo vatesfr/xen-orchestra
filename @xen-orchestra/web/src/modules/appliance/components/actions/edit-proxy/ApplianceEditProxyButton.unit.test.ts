@@ -17,7 +17,7 @@ itRunsJobFromButton(ApplianceEditProxyButton, {
   targetProp: 'proxy',
   createTarget: createProxy,
   job: editProxy,
-  offer: { label: t('action:edit-proxy'), icon: 'action:edit', accent: 'brand' },
+  offer: { label: t('action:edit-xoa-proxy'), icon: 'action:edit', accent: 'brand' },
   // The composable receives the proxy as a getter
   toJobTarget: proxy => proxy,
   disabledWhenCannotRun: false,

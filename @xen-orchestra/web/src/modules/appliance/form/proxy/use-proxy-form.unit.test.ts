@@ -1,8 +1,8 @@
 import { useProxyForm } from '@/modules/appliance/form/proxy/use-proxy-form.ts'
 import type { XoaProxy } from '@/modules/appliance/types/xoa-proxy.type.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { MAX_PORT, MIN_PORT } from '@core/packages/form-validation'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
@@ -94,8 +94,8 @@ describe('validateAndBuildPayload', () => {
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
     await flushPromises()
-    expect(form.hostInputBindings.error).toEqual(dangerMessage(form.t('appliance:proxy-host-required')))
-    expect(form.portInputBindings.error).toEqual(dangerMessage(form.t('port-required')))
+    expect(form.hostInputBindings.error).toEqual(toDangerMessage(form.t('appliance:proxy-host-required')))
+    expect(form.portInputBindings.error).toEqual(toDangerMessage(form.t('port-required')))
   })
 
   it.each(VALID_HOSTS)('accepts %s as host', async host => {
@@ -111,7 +111,7 @@ describe('validateAndBuildPayload', () => {
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
     await flushPromises()
-    expect(form.hostInputBindings.error).toEqual(dangerMessage(form.t('appliance:proxy-host-invalid')))
+    expect(form.hostInputBindings.error).toEqual(toDangerMessage(form.t('appliance:proxy-host-invalid')))
   })
 
   it('builds no payload with an out of range port, and reports it', async () => {
@@ -121,7 +121,7 @@ describe('validateAndBuildPayload', () => {
     expect(await form.validateAndBuildPayload()).toBeUndefined()
     await flushPromises()
     expect(form.portInputBindings.error).toEqual(
-      dangerMessage(form.t('form:warning:out-of-range', { min: MIN_PORT, max: MAX_PORT }))
+      toDangerMessage(form.t('form:warning:out-of-range', { min: MIN_PORT, max: MAX_PORT }))
     )
   })
 
@@ -131,7 +131,7 @@ describe('validateAndBuildPayload', () => {
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
     await flushPromises()
-    expect(form.passwordInputBindings.error).toEqual(dangerMessage(form.t('appliance:proxy-password-required')))
+    expect(form.passwordInputBindings.error).toEqual(toDangerMessage(form.t('appliance:proxy-password-required')))
   })
 })
 

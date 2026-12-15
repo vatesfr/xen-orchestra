@@ -1,6 +1,6 @@
 <template>
   <UiDrawer class="edit-proxy-drawer" @confirm="handleConfirm()" @dismiss="emit('cancel')">
-    <template #title>{{ t('action:edit-proxy') }}</template>
+    <template #title>{{ t('action:edit-xoa-proxy') }}</template>
 
     <template #content>
       <UiAlert accent="info">

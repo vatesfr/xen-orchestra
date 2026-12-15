@@ -6,7 +6,7 @@
     variant="tertiary"
     @click="openEditProxyDrawer()"
   >
-    {{ t('action:edit-proxy') }}
+    {{ t('action:edit-xoa-proxy') }}
   </VtsActionButton>
 </template>
 

@@ -17,7 +17,7 @@ function getInput(wrapper: VueWrapper, label: string) {
 }
 
 it('shows its title', () => {
-  expect(mountDrawer().get('.ui-drawer .header').text()).toBe(t('action:edit-proxy'))
+  expect(mountDrawer().get('.ui-drawer .header').text()).toBe(t('action:edit-xoa-proxy'))
 })
 
 it('fills the fields from the proxy, without its password', () => {
