@@ -149,7 +149,8 @@ export default class MigrateVm {
         })
       )
       // with its disks: a VM that no longer exists cannot be resumed from, the VDIs already imported
-      // would only be left behind on the SR. `VDI_destroy` waits for the import task to let go of a VDI
+      // would only be left behind on the SR. Nothing is still importing into them by then: a failed
+      // disk aborts the others, and `importDisksFromDatastore` waits for every one of them to end
       $defer.onFailure(() => xapi.VM_destroy(vm.$ref))
       await Promise.all([
         vm.update_HVM_boot_params('firmware', firmware),
