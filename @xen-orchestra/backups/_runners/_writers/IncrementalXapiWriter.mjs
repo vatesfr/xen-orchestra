@@ -33,6 +33,15 @@ import { diskHasData } from './_diskHasData.mjs'
 
 const { debug, warn } = createLogger('xo:backups:IncrementalXapiWriter')
 
+// the diff between a replica snapshot and its active disk could not be computed
+export class ReplicaDiskStateError extends Error {
+  constructor(vdiUuid, cause) {
+    super("can't check target replica disk state")
+    this.cause = cause
+    this.vdi = vdiUuid
+  }
+}
+
 export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWriter) {
   // Map of source VDI UUID (COPY_OF) → validated active VDI on the target SR.
   // Built by checkBaseVdis, consumed by #decorateVmMetadata to set baseVdi.
@@ -267,6 +276,11 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
             preferNbd: this._settings.preferNbd,
           })
           await diffDisk.init()
+          // XapiDiskSource falls back to a full export when the delta can't be computed (e.g. broken chain):
+          // its block list is not the changes since the snapshot
+          if (!diffDisk.isDifferencing()) {
+            throw new Error('the export of the replica disk fell back to a full')
+          }
           if (diffDisk.getBlockIndexes().length === 0) {
             debug(' NO CHANGE , source detected ? ', !!sourceUuid)
             // no block modification since the common snapshot, we can chain VM and disk
@@ -287,8 +301,11 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
             })
           }
         } catch (error) {
-          debug('checkBaseVdis, skipping snapshot', { ref: snapshot.$ref, error })
-          return
+          // Not knowing the state of the replica disk (e.g. a broken chain or a diff computation that fails
+          // on qcow2) must not silently turn into a full: the new VM would then make the existing replica
+          // orphan as soon as the retention cleared its snapshots.
+          // Fail this writer instead, _callWriters drops it for this run.
+          throw new ReplicaDiskStateError(snapshot.$snapshot_of.uuid, error)
         } finally {
           await diffDisk?.close().catch(error => debug('checkBaseVdis, error closing', error))
           await sr.$xapi.VDI_disconnectFromControlDomain(snapshot.$ref)

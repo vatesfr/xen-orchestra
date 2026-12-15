@@ -2,7 +2,8 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { Task } from '@vates/task'
 
-import { IncrementalXapiWriter } from './IncrementalXapiWriter.mjs'
+import { IncrementalXapiWriter, ReplicaDiskStateError } from './IncrementalXapiWriter.mjs'
+import { CONTENT_KEY } from '../../_otherConfig.mjs'
 
 // a writer whose retention is recorded instead of destroying the old replicas
 function createWriter({ healthCheckSr } = {}) {
@@ -151,5 +152,46 @@ describe('IncrementalXapiWriter#_enableCbtOnTarget()', () => {
     assert.equal(warnings.length, 1)
     assert.equal(warnings[0].data.error, error)
     assert.equal(warnings[0].data.targetVmRef, 'target-vm-ref')
+  })
+})
+
+describe('IncrementalXapiWriter#checkBaseVdis()', () => {
+  it('fails the writer when the diff with the replica disk cannot be computed', async () => {
+    const xapiError = new Error('VDI chain is broken')
+    const targetVm = { $ref: 'OpaqueRef:vm', is_control_domain: false, power_state: 'Halted' }
+    const activeVdi = { $ref: 'OpaqueRef:active', uuid: 'active', $VBDs: [{ $VM: targetVm }] }
+    const snapshot = {
+      $ref: 'OpaqueRef:snapshot',
+      uuid: 'snapshot',
+      managed: true,
+      is_a_snapshot: true,
+      $snapshot_of: activeVdi,
+      other_config: { [CONTENT_KEY]: 'content-key' },
+    }
+    const xapi = {
+      getObject: () => activeVdi,
+      // XapiDiskSource#init() reads the VDI before exporting it
+      getField: async () => {
+        throw xapiError
+      },
+      VDI_disconnectFromControlDomain: async () => {},
+    }
+    const writer = new IncrementalXapiWriter({
+      config: {},
+      job: { id: 'job' },
+      schedule: { id: 'schedule' },
+      settings: { preferNbd: false },
+      sr: { name_label: 'sr', uuid: 'sr', $xapi: xapi, $VDIs: [snapshot] },
+      vmUuid: 'vm',
+    })
+
+    const baseUuidToSrcVdi = new Map([['base', 'source']])
+    await assert.rejects(writer.checkBaseVdis(baseUuidToSrcVdi, new Map([['base', 'content-key']])), error => {
+      assert.ok(error instanceof ReplicaDiskStateError)
+      assert.equal(error.message, "can't check target replica disk state")
+      assert.equal(error.vdi, 'active')
+      assert.equal(error.cause, xapiError)
+      return true
+    })
   })
 })
