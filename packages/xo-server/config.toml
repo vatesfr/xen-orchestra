@@ -305,8 +305,8 @@ timeout = 600e3
 # normal VM would
 ignoreVmSnapshotResources = false
 
-# Pools reached through the XAPI relay of an xo-proxy (slow links): metrics
-# downloaded for the stats, the others are dropped by the proxy.
+# Pools reached through the XAPI relay of another XO (slow links): metrics
+# downloaded for the stats, the others are dropped by this other XO.
 #
 # The default is strictly what day-to-day management displays, add the ones you
 # need one by one. Available metrics:

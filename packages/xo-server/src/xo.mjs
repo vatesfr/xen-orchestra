@@ -12,6 +12,7 @@ import once from 'lodash/once.js'
 import stubTrue from 'lodash/stubTrue.js'
 import SslCertificate from '@xen-orchestra/mixins/SslCertificate.mjs'
 import Tasks from '@xen-orchestra/mixins/Tasks.mjs'
+import XapiRelay from '@xen-orchestra/mixins/XapiRelay.mjs'
 import { Collection as XoCollection } from 'xo-collection'
 import { Index } from 'xo-collection/index.js'
 import { createClient as createRedisClient } from 'redis'
@@ -50,7 +51,7 @@ export default class Xo extends EventEmitter {
   constructor(opts) {
     super()
 
-    mixin(this, { Config, Hooks, HttpProxy, LiveMount, SslCertificate, Tasks }, [opts])
+    mixin(this, { Config, Hooks, HttpProxy, LiveMount, SslCertificate, Tasks, XapiRelay }, [opts])
     // a lot of mixins adds listener for start/stop/… events
     this.hooks.setMaxListeners(0)
 

@@ -448,7 +448,17 @@ class RelayClient {
       throw new UnsupportedTransport()
     }
 
-    await this.#connect()
+    try {
+      await this.#connect()
+    } catch (error) {
+      if (method === 'session.logout' && args[0] === this.#subSessionId) {
+        // the consumer is leaving and the relay cannot be told: nothing to
+        // follow any more, and nobody must keep waiting for events
+        this.#subSessionId = undefined
+        this.#reset(error)
+      }
+      throw error
+    }
 
     if (method === 'event.from') {
       return this.#eventFrom(args)

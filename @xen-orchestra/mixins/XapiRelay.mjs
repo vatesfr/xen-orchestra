@@ -1,5 +1,11 @@
 // XAPI relay: bandwidth-frugal alternative to the HTTP proxy (CONNECT tunnel)
-// for XO instances which reach a pool through this proxy over a slow link.
+// for an XO which reaches, over a slow link, a pool that this xo-server is
+// connected to.
+//
+// The cache of records of this xo-server is the single source: the relay does
+// not fetch nor watch the pool itself, a session only keeps references to the
+// records of the cache. Other calls are forwarded to the pool as is, with the
+// session of the client.
 //
 // Counterpart of the `xo-proxy` transport of xen-api, see
 // xen-api/transports/_relay.mjs for the wire format.
@@ -7,7 +13,6 @@
 import { Agent, request } from 'undici'
 import { randomBytes } from 'node:crypto'
 import { createLogger } from '@xen-orchestra/log'
-import { parseBasicAuth } from '@xen-orchestra/mixins/_parseBasicAuth.mjs'
 import { WebSocketServer } from 'ws'
 
 import {
@@ -29,10 +34,11 @@ import {
   S_EVENTS,
   S_HELLO,
   S_RESULT,
-  S_SUB_ERROR,
 } from 'xen-api/transports/_relay.mjs'
 
-const { debug, warn } = createLogger('xo:proxy:xapiRelay')
+import { parseBasicAuth } from './_parseBasicAuth.mjs'
+
+const { debug, warn } = createLogger('xo:mixins:XapiRelay')
 
 const clamp = (value, min, max, def) => {
   value = Number(value)
@@ -52,20 +58,133 @@ const MAX_UNDO_REFS = 100e3
 
 const MAX_RRD_FILTERS = 16
 
-// A session survives its WebSocket for `resumeTimeout`: the event loop keeps
-// running and changes accumulate, so that a client coming back after a link
+// The cache of records of a local Xapi, for all the sessions on this pool.
+class SharedCache {
+  #flushScheduled = false
+  #onDispose
+  #refs = new Map() // $id → ref
+  #sessions = new Set()
+  #tasks = new Set()
+  #xapi
+
+  #onChange = objects => {
+    const refs = this.#refs
+    const xapi = this.#xapi
+    for (const id of Object.keys(objects)) {
+      const object = objects[id]
+      let ref
+      if (object !== undefined) {
+        ref = object.$ref
+        refs.set(id, ref)
+      } else {
+        ref = refs.get(id)
+        refs.delete(id)
+        if (ref === undefined) {
+          continue
+        }
+      }
+
+      // always the current state of the cache: an event of the collection
+      // may be outdated (e.g. removal of the previous UUID of an object)
+      const record = xapi.getObjectByRef(ref, undefined)
+      if (record?.$type === 'task') {
+        this.#tasks.add(ref)
+      } else {
+        this.#tasks.delete(ref)
+      }
+      for (const session of this.#sessions) {
+        session.recordChanged(ref, record)
+      }
+    }
+
+    // additions, updates and removals of a same batch are sent together
+    if (!this.#flushScheduled) {
+      this.#flushScheduled = true
+      setImmediate(() => {
+        this.#flushScheduled = false
+        for (const session of this.#sessions) {
+          session.cacheChanged()
+        }
+      })
+    }
+  }
+
+  #onDisconnected = () => {
+    for (const session of this.#sessions) {
+      session.destroy()
+    }
+    this.#dispose()
+  }
+
+  constructor(xapi, onDispose) {
+    this.#xapi = xapi
+    this.#onDispose = onDispose
+
+    const { all } = xapi.objects
+    for (const id of Object.keys(all)) {
+      const object = all[id]
+      this.#refs.set(id, object.$ref)
+      if (object.$type === 'task') {
+        this.#tasks.add(object.$ref)
+      }
+    }
+    xapi.objects.on('add', this.#onChange).on('update', this.#onChange).on('remove', this.#onChange)
+    xapi.on('disconnected', this.#onDisconnected)
+  }
+
+  get nTasks() {
+    return this.#tasks.size
+  }
+
+  add(session) {
+    this.#sessions.add(session)
+  }
+
+  remove(session) {
+    if (this.#sessions.delete(session) && this.#sessions.size === 0) {
+      this.#dispose()
+    }
+  }
+
+  // ref → record for a class (lower case), undefined if the cache has none
+  getAllRecords(cls) {
+    const { all } = this.#xapi.objects
+    let records
+    for (const id of Object.keys(all)) {
+      const object = all[id]
+      if (object.$type.toLowerCase() === cls) {
+        ;(records ??= {})[object.$ref] = object
+      }
+    }
+    return records
+  }
+
+  #dispose() {
+    const xapi = this.#xapi
+    xapi.objects
+      .removeListener('add', this.#onChange)
+      .removeListener('update', this.#onChange)
+      .removeListener('remove', this.#onChange)
+    xapi.removeListener('disconnected', this.#onDisconnected)
+    this.#onDispose()
+  }
+}
+
+// A session survives its WebSocket for `resumeTimeout`: changes accumulate, so that a client coming back after a link
 // failure only receives the net difference instead of refetching everything.
 class RelaySession {
   key = randomBytes(12).toString('base64url')
   onExpire = undefined
 
-  #abortSubscription
+  #cache
   #channel
   #dispatcher
   #expireTimer
   #resumeTimeout
   #subId
   #subSessionId
+  #subscribed = false
+  #subTypes
   #origin
   #url
   #ws
@@ -95,12 +214,14 @@ class RelaySession {
   // ref → entry known by the client (or undefined) for objects changed since last flush
   #pending = new Map()
 
-  // `valid_ref_counts` of the last event.from, and what the client knows of it
+  // `valid_ref_counts` (only what xen-api uses of it), and what the client knows of it
   #counts = {}
   #sentCounts = {}
 
-  constructor({ target, plain, insecure, resumeTimeout }) {
+  constructor({ target, plain, insecure, resumeTimeout }, cache) {
     this.target = target
+    this.#cache = cache
+    cache.add(this)
     this.#origin = plain ? 'http://' : 'https://'
     this.#url = `${this.#origin}${target}/jsonrpc`
     this.#resumeTimeout = resumeTimeout
@@ -159,7 +280,7 @@ class RelaySession {
       if (this.#ws === ws) {
         this.#ws = undefined
         this.#channel = undefined
-        if (this.#resumeTimeout > 0 && this.#abortSubscription !== undefined) {
+        if (this.#resumeTimeout > 0 && this.#subscribed) {
           this.#expireTimer = setTimeout(() => this.destroy(), this.#resumeTimeout)
         } else {
           this.destroy()
@@ -198,9 +319,9 @@ class RelaySession {
 
   destroy() {
     clearTimeout(this.#expireTimer)
-    this.#abortSubscription?.abort()
-    this.#abortSubscription = undefined
+    this.#subscribed = false
     this.#ws?.terminate()
+    this.#cache.remove(this)
     this.#dispatcher.destroy().catch(Function.prototype)
     this.onExpire?.()
   }
@@ -244,13 +365,12 @@ class RelaySession {
     }
   }
 
-  async #xapiCall(method, params, signal) {
+  async #xapiCall(method, params) {
     const res = await request(this.#url, {
       body: JSON.stringify({ jsonrpc: '2.0', id: 0, method, params }),
       dispatcher: this.#dispatcher,
       headers: { accept: 'application/json', 'content-type': 'application/json' },
       method: 'POST',
-      signal,
     })
     if (((res.statusCode / 100) | 0) !== 2) {
       res.body.dump().catch(Function.prototype)
@@ -272,7 +392,7 @@ class RelaySession {
     if (type === C_CALL) {
       this.#call(message[1], message[2], message[3])
     } else if (type === C_SUBSCRIBE) {
-      this.#subscribe(message[1], message[2], clamp(message[3], 0, 60e3, 200))
+      this.#subscribe(message[1], message[2])
     } else if (type === C_ACK) {
       this.#ack(message[1], message[2])
     } else if (type === C_RRD) {
@@ -362,15 +482,21 @@ class RelaySession {
     if (method === 'session.logout' && params[0] === this.#subSessionId) {
       // the client is leaving: nothing to follow any more, and no reason to
       // outlive the connection
-      this.#abortSubscription?.abort()
-      this.#abortSubscription = this.#subSessionId = undefined
+      this.#subscribed = false
+      this.#subId = this.#subSessionId = undefined
     }
 
-    let result
-    try {
-      result = await this.#xapiCall(method, params)
-    } catch (error) {
-      return this.#send([S_ERROR, id, this.#serializeError(error)])
+    const cls = getAllRecordsClass(method)
+
+    // classes which are not in the cache (e.g. ignored by this xo-server) are
+    // fetched from the pool, they will not receive any events
+    let result = cls !== undefined ? this.#cache.getAllRecords(cls) : undefined
+    if (result === undefined) {
+      try {
+        result = await this.#xapiCall(method, params)
+      } catch (error) {
+        return this.#send([S_ERROR, id, this.#serializeError(error)])
+      }
     }
 
     if (this.#channel === undefined) {
@@ -379,7 +505,6 @@ class RelaySession {
     }
 
     let undo
-    const cls = getAllRecordsClass(method)
     if (cls !== undefined && result !== null && typeof result === 'object') {
       // The client is about to learn these records: they become the base of
       // future deltas, but they are not flagged as delivered by an event: we
@@ -390,7 +515,12 @@ class RelaySession {
       this.#flush(true)
       undo = new Map()
       const shadow = this.#shadow
+      const pending = this.#pending
       for (const ref of Object.keys(result)) {
+        // only when there is no subscription yet (see #flush): this result
+        // supersedes what was waiting for it
+        pending.delete(ref)
+
         undo.set(ref, shadow.get(ref))
         shadow.set(ref, { c: cls, s: result[ref], e: false })
       }
@@ -398,16 +528,14 @@ class RelaySession {
     this.#send([S_RESULT, id, result], undo)
   }
 
-  async #subscribe(id, [sessionId, types, token, timeout], debounce) {
-    this.#abortSubscription?.abort()
-    const controller = (this.#abortSubscription = new AbortController())
-    const { signal } = controller
-
+  #subscribe(id, [sessionId, types]) {
     // changes of the previous subscription must reach the client before the
     // ones of the new one
     this.#flush(true)
+    this.#subscribed = true
     this.#subId = id
     this.#subSessionId = sessionId
+    this.#subTypes = types.includes('*') ? undefined : new Set(types.map(type => type.toLowerCase()))
     this.#counts = this.#sentCounts = {}
 
     // A new subscription means that the consumer starts again from what it
@@ -418,60 +546,16 @@ class RelaySession {
       entry.e = false
     }
 
-    while (true) {
-      let result
-      try {
-        result = await this.#xapiCall('event.from', [sessionId, types, token, timeout], signal)
-      } catch (error) {
-        if (!signal.aborted) {
-          this.#abortSubscription = undefined
-          this.#flush(true)
-          if (!this.#send([S_SUB_ERROR, id, this.#serializeError(error)])) {
-            // nobody to tell: the client will have to start from scratch
-            this.destroy()
-          }
-        }
-        return
-      }
-      if (signal.aborted) {
-        return
-      }
-
-      token = result.token
-      this.#counts = result.valid_ref_counts ?? {}
-
-      const shadow = this.#shadow
-      const pending = this.#pending
-      for (const event of result.events) {
-        const { ref } = event
-        if (!pending.has(ref)) {
-          pending.set(ref, shadow.get(ref))
-        }
-        if (event.operation === 'del') {
-          shadow.delete(ref)
-        } else {
-          shadow.set(ref, { c: event.class, s: event.snapshot, e: true })
-        }
-      }
-      this.#flush()
-
-      // same pace as the event loop of xen-api: events are grouped the same
-      // way as without relay, and it is tuned with the same setting
-      if (debounce > 0) {
-        await new Promise(resolve => setTimeout(resolve, debounce))
-        if (signal.aborted) {
-          return
-        }
-      }
-    }
+    // what changed since the client fetched the records
+    this.#flush()
   }
 
   // sends the net difference between what the client knows and the current state
   #flush(force = false) {
     const pending = this.#pending
     const channel = this.#channel
-    if (channel === undefined) {
-      // without client, changes keep accumulating
+    if (channel === undefined || this.#subId === undefined) {
+      // without client or subscription, changes keep accumulating
       return
     }
     if (!force && channel.sentWire - this.#ackedWire > MAX_IN_FLIGHT) {
@@ -480,6 +564,10 @@ class RelaySession {
       // difference, bounded by the size of the pool. #ack will flush them.
       return
     }
+    const cache = this.#cache
+    if (this.#counts.task !== cache.nTasks) {
+      this.#counts = { task: cache.nTasks }
+    }
     const counts = this.#sentCounts === this.#counts ? undefined : diff(this.#sentCounts, this.#counts)
     this.#sentCounts = this.#counts
     if (pending.size === 0 && counts === undefined) {
@@ -487,10 +575,14 @@ class RelaySession {
     }
 
     const shadow = this.#shadow
+    const types = this.#subTypes
     const changes = []
     for (const [ref, base] of pending) {
       const current = shadow.get(ref)
-      if (current === undefined) {
+      if (types !== undefined && !types.has((current ?? base).c)) {
+        // the cache may follow classes this client did not ask for
+        pending.delete(ref)
+      } else if (current === undefined) {
         if (base !== undefined) {
           changes.push([ref])
         }
@@ -515,6 +607,71 @@ class RelaySession {
       )
     }
   }
+
+  // --- changes of the cache
+
+  recordChanged(ref, record) {
+    const shadow = this.#shadow
+    const known = shadow.get(ref)
+    if (known?.s === record) {
+      return
+    }
+
+    const pending = this.#pending
+    if (!pending.has(ref)) {
+      pending.set(ref, known)
+    }
+    if (record === undefined) {
+      shadow.delete(ref)
+    } else {
+      shadow.set(ref, { c: record.$type.toLowerCase(), s: record, e: true })
+    }
+  }
+
+  cacheChanged() {
+    this.#flush()
+  }
+}
+
+// The Xapi of this xo-server which follows the target pool, if its cache is usable.
+async function findLocalXapi(app, target) {
+  const xapis = app.getAllXapis()
+
+  let url
+  try {
+    url = new URL('https://' + target)
+  } catch (error) {
+    return
+  }
+  for (const xapi of Object.values(xapis)) {
+    const xapiUrl = xapi._url
+    if (
+      xapi.status === 'connected' &&
+      xapiUrl?.hostname === url.hostname &&
+      String(xapiUrl.port ?? '') === url.port &&
+      // records are there, an initial fetch in progress is not waited for
+      (await Promise.race([
+        xapi.objectsFetched.then(() => true),
+        new Promise(resolve => setTimeout(resolve, 100, false)),
+      ]))
+    ) {
+      return xapi
+    }
+  }
+}
+
+// same rules as the HTTP proxy
+async function isAuthenticated(app, credentials) {
+  if (credentials === undefined) {
+    return false
+  }
+
+  try {
+    const { user } = await app.authenticateUser(credentials)
+    return user.permission === 'admin'
+  } catch (error) {
+    return false
+  }
 }
 
 export default class XapiRelay {
@@ -525,6 +682,7 @@ export default class XapiRelay {
 
     const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false })
     const sessions = new Map()
+    const caches = new Map() // local Xapi → SharedCache
 
     httpServer.on('upgrade', async (req, socket, head) => {
       if (!req.url.startsWith(RELAY_PATH)) {
@@ -532,8 +690,7 @@ export default class XapiRelay {
       }
 
       try {
-        const credentials = parseBasicAuth(req.headers.authorization)
-        if (credentials === undefined || (await app.authentication.findProfile(credentials)) === undefined) {
+        if (!(await isAuthenticated(app, parseBasicAuth(req.headers.authorization)))) {
           return socket.end('HTTP/1.1 401 Unauthorized\r\nwww-authenticate: Basic realm="proxy"\r\n\r\n')
         }
 
@@ -541,6 +698,12 @@ export default class XapiRelay {
         const target = searchParams.get('target')
         if (target === null) {
           return socket.end('HTTP/1.1 400 Bad Request\r\n\r\n')
+        }
+
+        // without it, the client falls back on the tunnel of the HTTP proxy
+        const localXapi = await findLocalXapi(app, target)
+        if (localXapi === undefined) {
+          return socket.end('HTTP/1.1 404 Not Found\r\n\r\n')
         }
 
         const defaults = app.config.getOptional('xapiRelay') ?? {}
@@ -575,8 +738,17 @@ export default class XapiRelay {
               return ws.terminate()
             }
 
-            debug('new session', opts)
-            session = new RelaySession(opts)
+            if (localXapi.status !== 'connected') {
+              return ws.terminate()
+            }
+            let cache = caches.get(localXapi)
+            if (cache === undefined) {
+              cache = new SharedCache(localXapi, () => caches.delete(localXapi))
+              caches.set(localXapi, cache)
+            }
+
+            debug('new session', { target })
+            session = new RelaySession(opts, cache)
             sessions.set(session.key, session)
             session.onExpire = () => {
               debug('session destroyed', { target })

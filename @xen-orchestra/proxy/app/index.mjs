@@ -13,7 +13,6 @@ import Backups from './mixins/backups.mjs'
 import Logs from './mixins/logs.mjs'
 import Remotes from './mixins/remotes.mjs'
 import ReverseProxy from './mixins/reverseProxy.mjs'
-import XapiRelay from './mixins/xapiRelay.mjs'
 
 export default class App {
   constructor(opts) {
@@ -32,7 +31,6 @@ export default class App {
         Remotes,
         ReverseProxy,
         SslCertificate,
-        XapiRelay,
       },
       [opts]
     )

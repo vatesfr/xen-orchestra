@@ -1,4 +1,4 @@
-// End to end: xen-api (transport `xo-proxy`) ↔ XAPI relay ↔ a minimal fake XAPI
+// End to end: xen-api (transport `xo-proxy`) ↔ XAPI relay of an xo-server ↔ a minimal fake XAPI
 
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
@@ -6,7 +6,7 @@ import { once } from 'node:events'
 import { test } from 'node:test'
 import { createClient } from 'xen-api'
 
-import XapiRelay from './xapiRelay.mjs'
+import XapiRelay from './XapiRelay.mjs'
 
 const listen = async server => {
   server.listen(0, '127.0.0.1')
@@ -27,6 +27,7 @@ function createFakeXapi() {
   const objects = new Map() // ref → { class, gen, record }
   const removed = [] // { class, gen, ref }
   let gen = 0
+  let nSessions = 0
   let waiters = []
   const wake = () => {
     const w = waiters
@@ -36,6 +37,7 @@ function createFakeXapi() {
 
   const xapi = {
     calls: 0,
+    callsBySession: {},
     rrdRequests: [],
     set(cls, ref, record) {
       objects.set(ref, { class: cls, gen: ++gen, record })
@@ -70,7 +72,7 @@ function createFakeXapi() {
       'VM.get_all_records',
       'task.get_all_records',
     ],
-    'session.login_with_password': () => 'OpaqueRef:session',
+    'session.login_with_password': () => 'OpaqueRef:session' + ++nSessions,
     'session.logout': () => '',
     'event.inject': () => String(gen),
     async 'event.from'([, , token, timeout]) {
@@ -120,6 +122,11 @@ function createFakeXapi() {
     }
     const { id, method, params } = JSON.parse(body)
     ++xapi.calls
+    if (typeof params[0] === 'string' && params[0].startsWith('OpaqueRef:session')) {
+      const calls = (xapi.callsBySession[params[0]] ??= {})
+      const name = /get_all_records$/.test(method) ? 'get_all_records' : method
+      calls[name] = (calls[name] ?? 0) + 1
+    }
     let result
     const getAllRecords = /^(.+)\.get_all_records$/.exec(method)
     if (getAllRecords !== null) {
@@ -161,36 +168,60 @@ test('XAPI relay', async t => {
     sockets.add(socket)
     socket.once('close', () => sockets.delete(socket))
   })
+
+  // the connection of the xo-server which hosts the relay
+  const local = createClient({
+    auth: { user: 'root', password: 'password' },
+    debounce: 10,
+    url: `http://127.0.0.1:${xapiPort}`,
+  })
+  await local.connect()
+  await local.objectsFetched
+
+  const users = { secret: { permission: 'admin' }, user: { permission: 'none' } }
   const app = {
-    authentication: { findProfile: async credentials => (credentials.token === 'secret' ? {} : undefined) },
+    async authenticateUser({ token }) {
+      const user = users[token]
+      if (user === undefined) {
+        throw new Error('invalid credentials')
+      }
+      return { user }
+    },
     config: { getOptional: () => undefined },
+    getAllXapis: () => ({ id: local }),
   }
   // eslint-disable-next-line no-new
   new XapiRelay(app, { httpServer })
   const proxyPort = await listen(httpServer)
 
-  const connect = async (token = 'secret') => {
+  const connect = async (token = 'secret', target = `127.0.0.1:${xapiPort}`) => {
     const xapi = createClient({
       auth: { user: 'root', password: 'password' },
       debounce: 10,
       httpProxy: `http://${token}:@127.0.0.1:${proxyPort}`,
       transport: 'xo-proxy',
-      url: `http://127.0.0.1:${xapiPort}`,
+      url: `http://${target}`,
     })
     t.after(() => xapi.disconnect().catch(Function.prototype))
     await xapi.connect()
     return xapi
   }
 
-  t.after(() => {
+  t.after(async () => {
+    await local.disconnect().catch(Function.prototype)
     sockets.forEach(socket => socket.destroy())
     httpServer.close()
     fake.server.close()
     fake.server.closeAllConnections()
   })
 
-  await t.test('rejects an invalid token', async () => {
+  await t.test('only for administrators', async () => {
     await assert.rejects(connect('wrong'))
+    await assert.rejects(connect('user'))
+  })
+
+  await t.test('only for a pool this xo-server is connected to', async () => {
+    await assert.rejects(connect('secret', `localhost:${xapiPort}`))
   })
 
   const xapi = await connect()
@@ -223,7 +254,7 @@ test('XAPI relay', async t => {
   await t.test('an event which changes nothing is not transmitted twice', async () => {
     const record = { uuid: 'vm8', name_label: 'VM 8', other_config: { a: 'x'.repeat(500), n: '0' } }
 
-    // first event after the fetch: delivered (as an "unchanged" marker), see the safety rule in xapiRelay.mjs
+    // first event after the fetch: delivered (as an "unchanged" marker), see the safety rule in XapiRelay.mjs
     fake.set('VM', 'OpaqueRef:vm8', record)
     fake.set('VM', 'OpaqueRef:vm9', { uuid: 'vm9', name_label: 'renamed', other_config: {} })
     await waitFor(() => vm('OpaqueRef:vm9').name_label === 'renamed', 'update')
@@ -278,14 +309,127 @@ test('XAPI relay', async t => {
     assert.deepEqual(second.data[4].values, [1010, 'NaN'])
   })
 
-  await t.test('disconnecting releases the connection and the session', async () => {
+  await t.test('disconnecting releases the connection', async () => {
     await xapi.disconnect()
     await waitFor(() => sockets.size === 0, 'connection closed')
+  })
+})
 
-    // the proxy no longer follows the pool
-    const calls = fake.calls
-    fake.set('VM', 'OpaqueRef:vm12', { uuid: 'vm12', name_label: 'nobody listens', other_config: {} })
-    await new Promise(resolve => setTimeout(resolve, 100))
-    assert.equal(fake.calls, calls)
+test('XAPI relay: the cache of the xo-server is the only one', async t => {
+  const fake = createFakeXapi()
+  const xapiPort = await listen(fake.server)
+  const url = `http://127.0.0.1:${xapiPort}`
+  const auth = { user: 'root', password: 'password' }
+
+  // the connection of the local xo-server to the pool
+  const local = createClient({ auth, debounce: 10, url })
+  await local.connect()
+  await local.objectsFetched
+  const localSession = local.sessionId
+
+  const httpServer = createServer((req, res) => res.writeHead(404).end())
+  const sockets = new Set()
+  httpServer.on('upgrade', (req, socket) => {
+    sockets.add(socket)
+    socket.once('close', () => sockets.delete(socket))
+  })
+  const app = {
+    authenticateUser: async () => ({ user: { permission: 'admin' } }),
+    config: { getOptional: () => undefined },
+    getAllXapis: () => ({ id: local }),
+  }
+  // eslint-disable-next-line no-new
+  new XapiRelay(app, { httpServer })
+  const port = await listen(httpServer)
+
+  const connect = async () => {
+    const xapi = createClient({
+      auth,
+      debounce: 10,
+      httpProxy: `http://token:@127.0.0.1:${port}`,
+      transport: 'xo-proxy',
+      url,
+    })
+    t.after(() => xapi.disconnect().catch(Function.prototype))
+    await xapi.connect()
+    await xapi.objectsFetched
+    return xapi
+  }
+
+  t.after(async () => {
+    await local.disconnect().catch(Function.prototype)
+    sockets.forEach(socket => socket.destroy())
+    httpServer.close()
+    fake.server.close()
+    fake.server.closeAllConnections()
+  })
+
+  const central = await connect()
+  const other = await connect()
+  const centralSession = central.sessionId
+  assert.notEqual(centralSession, localSession)
+
+  const same = xapi => {
+    const a = local.objects.all
+    const b = xapi.objects.all
+    const ids = Object.keys(a)
+
+    // the order of the records depends on the order of the responses
+    return ids.length === Object.keys(b).length && ids.every(id => JSON.stringify(a[id]) === JSON.stringify(b[id]))
+  }
+  assert.ok(same(central))
+
+  await t.test('changes of the cache reach every client', async () => {
+    fake.set('VM', 'OpaqueRef:vm1', { uuid: 'vm1', name_label: 'renamed', other_config: { a: 'y', n: '1' } })
+    fake.set('VM', 'OpaqueRef:new', { uuid: 'new', name_label: 'new VM', other_config: {} })
+    fake.delete('OpaqueRef:vm2')
+    await waitFor(
+      () =>
+        [central, other].every(
+          xapi =>
+            xapi.getObjectByRef('OpaqueRef:vm1').name_label === 'renamed' &&
+            xapi.getObjectByRef('OpaqueRef:new', undefined) !== undefined &&
+            xapi.getObjectByRef('OpaqueRef:vm2', undefined) === undefined
+        ),
+      'changes'
+    )
+    assert.ok(same(central))
+    assert.ok(same(other))
+  })
+
+  await t.test('the relay does not fetch nor watch the pool for its clients', () => {
+    const calls = fake.callsBySession[centralSession]
+
+    // an empty class (here `task`) is asked to the pool: the cache cannot tell
+    // whether it is empty or not followed
+    assert.equal(calls.get_all_records, 1)
+    assert.equal(calls['event.from'], undefined)
+
+    // only one consumer of the events: the app itself
+    const watchers = Object.keys(fake.callsBySession).filter(
+      session => fake.callsBySession[session]['event.from'] !== undefined
+    )
+    assert.deepEqual(watchers, [localSession])
+  })
+
+  await t.test('a write of a client goes through its own session', async () => {
+    await assert.rejects(central.call('VM.unknown_method', 'OpaqueRef:vm1'), { code: 'MESSAGE_METHOD_UNKNOWN' })
+    assert.equal(fake.callsBySession[centralSession]['VM.unknown_method'], 1)
+  })
+
+  await t.test('a resumed session only receives what changed meanwhile', async () => {
+    const { relay } = central._transport
+    const { resumptions } = relay.stats
+    sockets.forEach(socket => socket.destroy())
+    fake.set('VM', 'OpaqueRef:vm3', { uuid: 'vm3', name_label: 'changed while away', other_config: {} })
+    await waitFor(() => central.getObjectByRef('OpaqueRef:vm3').name_label === 'changed while away', 'resumption')
+    assert.equal(relay.stats.resumptions, resumptions + 1)
+    assert.ok(same(central))
+  })
+
+  await t.test('sessions end when the xo-server disconnects from the pool', async () => {
+    await local.disconnect()
+    await waitFor(() => sockets.size === 0, 'connections closed')
+    await assert.rejects(connect())
   })
 })

@@ -22,7 +22,7 @@
 - [i18n] Update Czech, Dutch and Swedish translations (PR [#10994](https://github.com/vatesfr/xen-orchestra/pull/10994))
 - [XO6/Host/VM/Pool] Add a Stats tab showing the CPU, RAM, network and load (or disk for VMs) charts over the last 10 minutes, 2 hours, week or year, averaged or summed by default or with one line per CPU, interface, disk or host (PR [#10956](https://github.com/vatesfr/xen-orchestra/pull/10956))
 - [REST API] Change the description of one of your own authentication tokens with `PATCH /rest/v0/users/{id}/authentication_tokens/{authenticationTokenId}` (PR [#11034](https://github.com/vatesfr/xen-orchestra/pull/11034))
-- [XO Proxy] Pools behind a slow link: with an HTTP proxy URL using the `xo-proxy://` scheme instead of `https://`, the XO Proxy only sends XO what changes in the pool, compressed, on a single connection that survives link failures, and only the stats XO displays (`xapiStats.relayedMetrics` in the configuration of xo-server). Around 13 times less data to load a pool and 9 to 15 times less afterwards on our test pools
+- [Servers] Pools behind a slow link: another XO connected to the pool can be used as a relay, with an HTTP proxy URL using the `xo-proxy://` scheme and the authentication token of one of its administrators (`xo-proxy://<token>@<address>`) instead of `https://`. This XO only sends what changes in the pool, from its own cache, compressed, on a single connection that survives link failures, and only the stats XO displays (`xapiStats.relayedMetrics` in the configuration of xo-server). Around 13 times less data to load a pool and 9 to 15 times less afterwards on our test pools
 - [Servers] XO no longer loads the `role` objects of the pools, which it does not use: 11 to 16% less data to load a pool
 
 ### Bug fixes
@@ -61,8 +61,8 @@
 - @xen-orchestra/acl minor
 - @xen-orchestra/backup-archive minor
 - @xen-orchestra/backups minor
-- @xen-orchestra/mixins patch
-- @xen-orchestra/proxy minor
+- @xen-orchestra/mixins minor
+- @xen-orchestra/proxy patch
 - @xen-orchestra/qa-test minor
 - @xen-orchestra/rest-api minor
 - @xen-orchestra/web minor
