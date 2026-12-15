@@ -1646,9 +1646,14 @@ export class Xapi extends EventEmitter {
       const types = this._watchedTypes ?? this._types
 
       // initial fetch
-      await this._refreshCachedRecords(types)
+      //
+      // not the messages: the token returned by `event.inject` has a message
+      // generation of 0, so the first `event.from` returns them all (up to
+      // 10,000, a few MB) and fetching them here would download them twice
+      await this._refreshCachedRecords(types.filter(type => type !== 'message'))
       this._resolveObjectsFetched()
       this._resolveObjectsFetched = undefined
+      let messagesFetched = false
 
       // event loop
       const debounce = this._debounce
@@ -1723,6 +1728,21 @@ export class Xapi extends EventEmitter {
         }
 
         fromToken = result.token
+
+        if (!messagesFetched) {
+          messagesFetched = true
+
+          // cached messages (from a previous sync) which are not in this first
+          // response no longer exist
+          const refs = new Set(result.events.map(event => event.ref))
+          const byRefs = this._objectsByRef
+          getKeys(byRefs).forEach(ref => {
+            if (byRefs[ref].$type === 'message' && !refs.has(ref)) {
+              result.events.push({ class: 'message', operation: 'del', ref })
+            }
+          })
+        }
+
         this._processEvents(result.events)
 
         // detect and fix disappearing tasks (e.g. when toolstack restarts)
