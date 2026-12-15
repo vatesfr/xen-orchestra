@@ -1,6 +1,6 @@
 <template>
   <div class="vm-backup-archive-restore-download-files-review">
-    <BackupJobReviewSection :title="t('choose-files')" @edit="emit('edit')">
+    <BackupJobReviewSection :title="t('download-files')" @edit="emit('edit')">
       <UiSubtitle>{{ t('source') }}</UiSubtitle>
       <VtsTabularKeyValueList>
         <VtsTabularKeyValueRow :label="t('disk')">

@@ -18,17 +18,24 @@
       <div class="disks">
         <div class="disks-header">
           <UiSubtitle>{{ t('disks') }}</UiSubtitle>
-          <span class="summary typo-body-regular-small">{{ form.disksSummary.value }}</span>
+          <span v-if="form.diskRows.value.length > 0" class="summary typo-body-regular-small">
+            {{ form.disksSummary.value }}
+          </span>
         </div>
         <UiAlert v-if="form.snapshotGroups.value.length > 0" accent="info">
           {{ t('snapshots-of-vm-found', { vm: form.vmName.value }) }}
           <template #description>
             <span v-for="group of form.snapshotGroups.value" :key="`${group.sr}:${group.date}`" class="group">
-              {{ t('snapshots-found-description', group) }}
+              {{ t('snapshots-found-disks', group) }}
             </span>
+            <span class="group">{{ t('snapshots-found-differential-restore') }}</span>
           </template>
         </UiAlert>
+        <UiAlert v-if="form.diskRows.value.length === 0" accent="info">
+          {{ t('full-backup-every-disk-copied-to-default-storage') }}
+        </UiAlert>
         <VmBackupArchiveRestoreDisksTable
+          v-else
           :rows="form.diskRows.value"
           :action-options="form.diskActionOptions.value"
           :srs="form.poolStorageRepositories.value"
@@ -47,19 +54,18 @@
 
     <div class="section">
       <UiTitle>{{ t('options') }}</UiTitle>
-      <BackupJobFormCheckbox v-bind="form.bindings.differentialRestore" />
-      <BackupJobFormCheckbox v-bind="form.bindings.startVm" />
-      <BackupJobFormCheckbox v-bind="form.bindings.disconnectNetwork" />
-      <BackupJobFormCheckbox v-bind="form.bindings.newMacAddresses" />
+      <VmBackupArchiveRestoreFormCheckbox v-bind="form.bindings.differentialRestore" />
+      <VmBackupArchiveRestoreFormCheckbox v-bind="form.bindings.startVm" />
+      <VmBackupArchiveRestoreFormCheckbox v-bind="form.bindings.newMacAddresses" />
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
 import VmBackupArchiveRestoreDisksTable from '@/modules/backup-archive/components/form/disks/VmBackupArchiveRestoreDisksTable.vue'
+import VmBackupArchiveRestoreFormCheckbox from '@/modules/backup-archive/components/form/inputs/VmBackupArchiveRestoreFormCheckbox.vue'
 import type { RestoreVmBackupArchiveCopyForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-copy-form.ts'
 import BackupJobFormRow from '@/modules/backup-job/components/form/BackupJobFormRow.vue'
-import BackupJobFormCheckbox from '@/modules/backup-job/components/form/inputs/BackupJobFormCheckbox.vue'
 import BackupJobFormSelect from '@/modules/backup-job/components/form/inputs/BackupJobFormSelect.vue'
 import VtsDetailedOption from '@core/components/select/VtsDetailedOption.vue'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'

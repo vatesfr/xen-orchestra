@@ -47,7 +47,7 @@ const { sizeInfo, isDownload, proxyName } = form
   .sections {
     display: flex;
     flex-direction: column;
-    gap: 4.8rem;
+    gap: 2.4rem;
   }
 
   .section {

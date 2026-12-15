@@ -11,8 +11,10 @@
       <dt class="typo-body-regular-small label">{{ t('restore-point') }}</dt>
       <dd class="typo-body-bold-small value">
         <VtsIcon name="fa:calendar" size="medium" />
-        {{ formattedDate }}
-        <span class="typo-body-regular-small suffix">{{ t('dot-prefix', { value: modeLabel }) }}</span>
+        <span>
+          {{ formattedDate }}
+          <span class="typo-body-regular-small suffix">{{ t('dot-prefix', { value: modeLabel }) }}</span>
+        </span>
       </dd>
     </div>
     <div class="item">

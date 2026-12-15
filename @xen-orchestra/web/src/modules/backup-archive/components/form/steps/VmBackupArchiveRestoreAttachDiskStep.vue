@@ -39,7 +39,7 @@
       </section>
 
       <UiAlert accent="warning">
-        {{ t('while-the-disk-is-attached') }}
+        <span class="typo-body-bold">{{ t('while-the-disk-is-attached') }}</span>
         <template #description>
           <p v-if="selectedVm !== undefined && vmHost !== undefined">
             {{ t('vm-cannot-be-migrated-off-host', { vm: selectedVm.name_label, host: vmHost.name_label }) }}
@@ -52,8 +52,10 @@
               </template>
             </I18nT>
           </p>
-          <p v-if="selectedVm !== undefined">{{ t('detach-it-from-vm-page', { vm: selectedVm.name_label }) }}</p>
-          <p v-else>{{ t('detach-it-from-the-vm-page') }}</p>
+          <p v-if="selectedVm !== undefined" class="suffix">
+            {{ t('detach-it-from-vm-page', { vm: selectedVm.name_label }) }}
+          </p>
+          <p v-else class="suffix">{{ t('detach-it-from-the-vm-page') }}</p>
         </template>
       </UiAlert>
     </div>

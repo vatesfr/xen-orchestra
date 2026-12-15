@@ -2,12 +2,31 @@
   <BackupJobReviewSection :title="t('copy-then-start')" @edit="emit('edit')">
     <UiSubtitle>{{ t('destination') }}</UiSubtitle>
     <VtsTabularKeyValueList>
-      <VtsTabularKeyValueRow :label="t('pool')" :value="form.selectedPool.value?.name_label" />
-      <VtsTabularKeyValueRow :label="t('default-storage')" :value="form.selectedDefaultSr.value?.name_label" />
+      <VtsTabularKeyValueRow :label="t('pool')">
+        <template #value>
+          <span class="value-with-icon">
+            <VtsIcon size="medium" name="object:pool" />
+            {{ form.selectedPool.value?.name_label }}
+          </span>
+        </template>
+      </VtsTabularKeyValueRow>
+      <VtsTabularKeyValueRow :label="t('default-storage')">
+        <template #value>
+          <span class="value-with-icon">
+            <VtsIcon size="medium" name="object:sr" />
+            {{ form.selectedDefaultSr.value?.name_label }}
+          </span>
+        </template>
+      </VtsTabularKeyValueRow>
     </VtsTabularKeyValueList>
 
     <UiSubtitle>{{ t('disks') }}</UiSubtitle>
     <VtsTabularKeyValueList>
+      <VtsTabularKeyValueRow
+        v-if="form.diskSummaries.value.length === 0"
+        :label="t('all-disks')"
+        :value="t('copy-to-n', { name: form.selectedDefaultSr.value?.name_label ?? t('unknown') })"
+      />
       <VtsTabularKeyValueRow v-for="disk of form.diskSummaries.value" :key="disk.id" :label="disk.name">
         <template #value>
           <span class="disk-value">
@@ -39,11 +58,6 @@
           <VtsStatus :status="form.formData.startVm" />
         </template>
       </VtsTabularKeyValueRow>
-      <VtsTabularKeyValueRow :label="t('start-with-network-disconnected')">
-        <template #value>
-          <VtsStatus :status="form.formData.disconnectNetwork" />
-        </template>
-      </VtsTabularKeyValueRow>
       <VtsTabularKeyValueRow :label="t('generate-new-mac-addresses')">
         <template #value>
           <VtsStatus :status="form.formData.newMacAddresses" />
@@ -56,6 +70,7 @@
 <script lang="ts" setup>
 import type { RestoreVmBackupArchiveCopyForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-copy-form.ts'
 import BackupJobReviewSection from '@/modules/backup-job/components/form/review/BackupJobReviewSection.vue'
+import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
 import VtsTabularKeyValueList from '@core/components/tabular-key-value-list/VtsTabularKeyValueList.vue'
 import VtsTabularKeyValueRow from '@core/components/tabular-key-value-row/VtsTabularKeyValueRow.vue'
@@ -75,6 +90,12 @@ const { t } = useI18n()
 </script>
 
 <style lang="postcss" scoped>
+.value-with-icon {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
 .disk-value {
   .size {
     color: var(--color-neutral-txt-secondary);

@@ -1,4 +1,8 @@
 import { useRestoreVmBackupArchiveDestination } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-destination.ts'
+import type {
+  VmBackupArchiveRestoreDiskTarget,
+  VmBackupArchiveRestoreVmPayload,
+} from '@/modules/backup-archive/jobs/xo-backup-archive-restore-vm.job.ts'
 import type { FrontXoVmBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
 import type {
   VmBackupArchiveRestoreDiskAction,
@@ -12,7 +16,7 @@ import {
 import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
-import { required, withMessage } from '@core/packages/form-validation'
+import { required, requiredIf, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
 import { formatSize } from '@core/utils/size.util.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
@@ -25,6 +29,7 @@ export type RestoreVmBackupArchiveLiveDiskAction = Extract<
 >
 
 export type RestoreVmBackupArchiveLiveDiskSettings = {
+  id: string
   action: RestoreVmBackupArchiveLiveDiskAction
   srId: FrontXoSr['id'] | undefined
 }
@@ -33,8 +38,7 @@ export type RestoreVmBackupArchiveLiveFormData = {
   poolId: FrontXoPool['id'] | undefined
   hostId: FrontXoHost['id'] | undefined
   cacheSrId: FrontXoSr['id'] | undefined
-  disks: Record<string, RestoreVmBackupArchiveLiveDiskSettings>
-  disconnectNetwork: boolean
+  disks: RestoreVmBackupArchiveLiveDiskSettings[]
   newMacAddresses: boolean
 }
 
@@ -42,13 +46,10 @@ export type RestoreVmBackupArchiveLiveForm = ReturnType<typeof useRestoreVmBacku
 
 function createDisks(
   backupArchive: FrontXoVmBackupArchive,
-  currentDisks: RestoreVmBackupArchiveLiveFormData['disks'] = {}
+  currentDisks: RestoreVmBackupArchiveLiveFormData['disks'] = []
 ): RestoreVmBackupArchiveLiveFormData['disks'] {
-  return Object.fromEntries(
-    backupArchive.disks.map((disk): [string, RestoreVmBackupArchiveLiveDiskSettings] => [
-      disk.id,
-      currentDisks[disk.id] ?? { action: 'read-write', srId: undefined },
-    ])
+  return backupArchive.disks.map(
+    disk => currentDisks.find(current => current.id === disk.id) ?? { id: disk.id, action: 'read-write', srId: undefined }
   )
 }
 
@@ -62,7 +63,6 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
     hostId: undefined,
     cacheSrId: undefined,
     disks: createDisks(backupArchive.value),
-    disconnectNetwork: false,
     newMacAddresses: false,
   })
 
@@ -85,7 +85,7 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
   const selectedCacheSr = computed(() => getSrById(formData.cacheSrId))
 
   function getDiskSettings(diskId: string): RestoreVmBackupArchiveLiveDiskSettings {
-    return formData.disks[diskId] ?? { action: 'read-write', srId: undefined }
+    return formData.disks.find(disk => disk.id === diskId) ?? { id: diskId, action: 'read-write', srId: undefined }
   }
 
   const {
@@ -96,17 +96,31 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
     reset: resetForm,
   } = useValidatedForm(formData, {
     errors: {
-      onSubmit: () => ({
-        poolId: { required: withMessage(required, () => t('select-a-pool')) },
-        hostId: { required: withMessage(required, () => t('select-a-host')) },
-        cacheSrId: { required: withMessage(required, () => t('select-a-cache-storage')) },
-        disks: {
-          atLeastOneDisk: withMessage(
-            () => Object.values(formData.disks).some(disk => disk.action !== 'skip'),
-            () => t('restore-at-least-one-disk-use-it-read-write-or-read-only')
-          ),
-        },
-      }),
+      onSubmit: () => {
+        const hasDiskToRestore = formData.disks.some(disk => disk.action !== 'skip')
+
+        return {
+          poolId: { required: withMessage(required, () => t('select-a-pool')) },
+          hostId: {
+            requiredIf: withMessage(
+              requiredIf(() => formData.poolId !== undefined),
+              () => t('select-a-host')
+            ),
+          },
+          cacheSrId: {
+            requiredIf: withMessage(
+              requiredIf(() => formData.poolId !== undefined),
+              () => t('select-a-cache-storage')
+            ),
+          },
+          disks: {
+            atLeastOneDisk: withMessage(
+              () => hasDiskToRestore,
+              () => t('restore-at-least-one-disk-use-it-read-write-or-read-only')
+            ),
+          },
+        }
+      },
     },
   })
 
@@ -123,7 +137,7 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
       formData.hostId = poolMasterHost.value?.id
       formData.cacheSrId = poolDefaultStorageRepository.value?.id
 
-      Object.values(formData.disks).forEach(disk => {
+      formData.disks.forEach(disk => {
         disk.srId = undefined
       })
     }
@@ -174,10 +188,6 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
           : t('stores-what-vm-writes-reachable-by-proxy', { vm: vmName.value, proxy: proxy.value.name }),
     })),
     disks: useField('disks'),
-    disconnectNetwork: useField('disconnectNetwork', () => ({
-      label: t('start-with-network-disconnected'),
-      info: t('start-with-network-disconnected-info'),
-    })),
     newMacAddresses: useField('newMacAddresses', () => ({ label: t('generate-new-mac-addresses') })),
   })
 
@@ -234,15 +244,47 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
   )
 
   function setDiskAction(diskId: string, action: VmBackupArchiveRestoreDiskAction) {
-    const settings = formData.disks[diskId]
+    const settings = formData.disks.find(disk => disk.id === diskId)
 
     if (settings !== undefined) {
       settings.action = action as RestoreVmBackupArchiveLiveDiskAction
     }
   }
 
+  const restorePayload = computed<VmBackupArchiveRestoreVmPayload | undefined>(() => {
+    const { hostId, cacheSrId } = formData
+
+    if (hostId === undefined || cacheSrId === undefined) {
+      return undefined
+    }
+
+    const getDiskTarget = (diskId: string): VmBackupArchiveRestoreDiskTarget => {
+      const { action, srId } = getDiskSettings(diskId)
+
+      switch (action) {
+        case 'read-write':
+          return { type: 'live-mount', hostId, cacheSrId: srId ?? cacheSrId }
+        case 'read-only':
+          return { type: 'live-mount', hostId }
+        case 'skip':
+          return { type: 'ignore' }
+      }
+    }
+
+    return {
+      body: {
+        srId: cacheSrId,
+        targetByDiskUuid: Object.fromEntries(
+          backupArchive.value.disks.map(disk => [disk.uuid, getDiskTarget(disk.id)])
+        ),
+        newMacAddresses: formData.newMacAddresses,
+      },
+      startVm: true,
+    }
+  })
+
   function setDiskSr(diskId: string, srId: FrontXoSr['id'] | undefined) {
-    const settings = formData.disks[diskId]
+    const settings = formData.disks.find(disk => disk.id === diskId)
 
     if (settings !== undefined) {
       settings.srId = srId
@@ -255,7 +297,6 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
       hostId: undefined,
       cacheSrId: undefined,
       disks: createDisks(backupArchive.value),
-      disconnectNetwork: false,
       newMacAddresses: false,
     })
     resetForm()
@@ -275,6 +316,7 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
     defaultSrLabel,
     disksSummary,
     diskSummaries,
+    restorePayload,
     getPoolDetails,
     getSrDetails,
     setDiskAction,

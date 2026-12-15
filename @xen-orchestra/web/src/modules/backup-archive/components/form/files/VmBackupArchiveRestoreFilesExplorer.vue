@@ -22,7 +22,7 @@ import {
   compareFilesByDirectoryThenName,
   toDirectoryPath,
 } from '@/modules/backup-archive/utils/xo-backup-archive-files.util.ts'
-import { formatErrorMessage } from '@/modules/backup-job/utils/backup-job-error-message.util.ts'
+import { formatErrorMessage } from '@/shared/utils/form-error-message.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import { computed, ref } from 'vue'

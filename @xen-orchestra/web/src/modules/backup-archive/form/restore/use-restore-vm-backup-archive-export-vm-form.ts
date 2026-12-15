@@ -90,8 +90,8 @@ export function useRestoreVmBackupArchiveExportVmForm(rawBackupArchive: MaybeRef
 
   const vmName = computed(() => backupArchive.value.vm.name_label)
 
-  const contentLabel = computed(() => {
-    const parts = [vmName.value, t('n-disks', { n: disks.value.length })]
+  const contentDetails = computed(() => {
+    const parts = [t('n-disks', { n: disks.value.length })]
 
     const totalDisksSize = getBackupArchiveDisksTotalSize(disks.value)
 
@@ -101,8 +101,6 @@ export function useRestoreVmBackupArchiveExportVmForm(rawBackupArchive: MaybeRef
 
     return parts.join(' · ')
   })
-
-  const formatLabel = computed(() => `${t('xva')} · ${t('imports-into-xcp-ng-and-xenserver')}`)
 
   const compressionLabel = computed(
     () => compressionOptions.value.find(option => option.value === formData.compression)?.label
@@ -122,13 +120,13 @@ export function useRestoreVmBackupArchiveExportVmForm(rawBackupArchive: MaybeRef
     formData,
     bindings,
     vmName,
-    formatLabel,
     compressionLabel,
-    contentLabel,
+    contentDetails,
     fileName,
     path,
     isDownload: destination.isDownload,
     destinationLabel: destination.destinationLabel,
+    destinationDetails: destination.destinationDetails,
     proxyName: destination.proxyName,
     validate,
     reset,

@@ -12,7 +12,6 @@
           <VtsDetailedOption :option :details="option.properties.details" />
         </template>
       </VmBackupArchiveRestoreFormSelect>
-      <UiInfo accent="info" wrap>{{ t('the-file-goes-into-the-xo-exports-folder') }}</UiInfo>
       <VtsTabularKeyValueList>
         <VtsTabularKeyValueRow :label="t('path')" :value="path" />
       </VtsTabularKeyValueList>
@@ -28,7 +27,6 @@ import type { RestoreVmBackupArchiveExportVmForm } from '@/modules/backup-archiv
 import VtsDetailedOption from '@core/components/select/VtsDetailedOption.vue'
 import VtsTabularKeyValueList from '@core/components/tabular-key-value-list/VtsTabularKeyValueList.vue'
 import VtsTabularKeyValueRow from '@core/components/tabular-key-value-row/VtsTabularKeyValueRow.vue'
-import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import { useI18n } from 'vue-i18n'
 
 const { form } = defineProps<{

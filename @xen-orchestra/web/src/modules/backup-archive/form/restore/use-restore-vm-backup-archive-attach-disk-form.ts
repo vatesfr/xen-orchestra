@@ -1,4 +1,5 @@
 import { useRestoreVmBackupArchiveSource } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-source.ts'
+import type { VmBackupArchiveAttachDiskPayload } from '@/modules/backup-archive/jobs/xo-backup-archive-attach-disk.job.ts'
 import type { FrontXoVmBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
 import type { FrontXoVmBackupArchiveDisk } from '@/modules/backup-archive/utils/xo-vm-backup-archive-disk.util.ts'
 import { useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
@@ -88,9 +89,13 @@ export function useRestoreVmBackupArchiveAttachDiskForm(rawBackupArchive: MaybeR
 
   const selectedVm = computed(() => (formData.vm === undefined ? undefined : getVmById(formData.vm)))
 
+  const selectedVmPoolName = computed(() => (selectedVm.value === undefined ? undefined : getPoolName(selectedVm.value)))
+
+  const selectedDiskOption = computed(() => diskOptions.value.find(option => option.value === formData.disk))
+
   const vmHost = computed(() => (selectedVm.value === undefined ? undefined : getVmHost(selectedVm.value)))
 
-  const nextFreeDevice = computed(() => {
+  const nextFreePosition = computed(() => {
     if (selectedVm.value === undefined || !areVbdsReady.value) {
       return undefined
     }
@@ -103,15 +108,36 @@ export function useRestoreVmBackupArchiveAttachDiskForm(rawBackupArchive: MaybeR
       position++
     }
 
-    return toDeviceName(position)
+    return position
   })
+
+  const nextFreeDevice = computed(() =>
+    nextFreePosition.value === undefined ? undefined : toDeviceName(nextFreePosition.value)
+  )
+
+  const attachPayload = computed<VmBackupArchiveAttachDiskPayload | undefined>(() =>
+    formData.disk === undefined ||
+    selectedVm.value === undefined ||
+    vmHost.value === undefined ||
+    nextFreePosition.value === undefined
+      ? undefined
+      : {
+          diskId: formData.disk,
+          hostId: vmHost.value.id,
+          vmId: selectedVm.value.id,
+          userdevice: String(nextFreePosition.value),
+        }
+  )
 
   return {
     formData,
     bindings,
     selectedVm,
+    selectedVmPoolName,
+    selectedDiskOption,
     vmHost,
     nextFreeDevice,
+    attachPayload,
     proxyName,
     validate,
     reset,

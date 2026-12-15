@@ -31,6 +31,7 @@
             <VmBackupArchiveRestoreReviewStep
               v-else
               :restore-type-label="restoreTypeLabel ?? ''"
+              :restore-type-icon
               @edit="goToStep('restore-type')"
             >
               <VmBackupArchiveRestoreCopyReview
@@ -41,6 +42,11 @@
               <VmBackupArchiveRestoreLiveReview
                 v-else-if="formData.restoreType === 'live'"
                 :form="live"
+                @edit="goToStep('options')"
+              />
+              <VmBackupArchiveRestoreAttachDiskReview
+                v-else-if="formData.restoreType === 'attach-disk'"
+                :form="attachDisk"
                 @edit="goToStep('options')"
               />
               <VmBackupArchiveRestoreDownloadFilesReview
@@ -77,6 +83,7 @@
 </template>
 
 <script lang="ts" setup>
+import VmBackupArchiveRestoreAttachDiskReview from '@/modules/backup-archive/components/form/review/VmBackupArchiveRestoreAttachDiskReview.vue'
 import VmBackupArchiveRestoreCopyReview from '@/modules/backup-archive/components/form/review/VmBackupArchiveRestoreCopyReview.vue'
 import VmBackupArchiveRestoreDownloadFilesReview from '@/modules/backup-archive/components/form/review/VmBackupArchiveRestoreDownloadFilesReview.vue'
 import VmBackupArchiveRestoreExportDiskReview from '@/modules/backup-archive/components/form/review/VmBackupArchiveRestoreExportDiskReview.vue'
@@ -91,7 +98,10 @@ import VmBackupArchiveRestoreLiveStep from '@/modules/backup-archive/components/
 import VmBackupArchiveRestoreReviewStep from '@/modules/backup-archive/components/form/steps/VmBackupArchiveRestoreReviewStep.vue'
 import VmBackupArchiveRestoreTypeStep from '@/modules/backup-archive/components/form/steps/VmBackupArchiveRestoreTypeStep.vue'
 import VmBackupArchiveRestoreSummary from '@/modules/backup-archive/components/form/VmBackupArchiveRestoreSummary.vue'
-import { useRestoreVmBackupArchiveForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-form.ts'
+import {
+  type RestoreVmBackupArchiveConfirmPayload,
+  useRestoreVmBackupArchiveForm,
+} from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-form.ts'
 import type { FrontXoVmBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
@@ -107,6 +117,7 @@ const { backupArchive } = defineProps<{
 }>()
 
 const emit = defineEmits<{
+  confirm: [confirmPayload: RestoreVmBackupArchiveConfirmPayload]
   cancel: []
 }>()
 
@@ -122,10 +133,12 @@ const {
   exportDisk,
   exportVm,
   restoreTypeLabel,
+  restoreTypeIcon,
   currentStep,
   currentStepIndex,
   steps,
   confirmLabel,
+  confirmPayload,
   goToStep,
   next,
   back,
@@ -136,7 +149,15 @@ const stepper = useTemplateRef('stepper')
 watch(currentStepIndex, () => unrefElement(stepper)?.scrollIntoView())
 
 async function handleConfirm() {
-  await next()
+  if (currentStep.value !== 'review') {
+    await next()
+
+    return
+  }
+
+  if (confirmPayload.value !== undefined) {
+    emit('confirm', confirmPayload.value)
+  }
 }
 </script>
 
