@@ -45,6 +45,7 @@ export function useBackupArchiveDelete(rawBackupArchives: MaybeRefOrGetter<Front
     canRun: canDeleteBackupArchives,
     isRunning: isDeletingBackupArchives,
     errorMessage: deleteBackupArchivesErrorMessage,
+    isRestricted: isDeleteBackupArchivesRestricted,
   } = useXoBackupArchiveDeleteJob(backupArchives)
 
   function runDelete() {
@@ -109,5 +110,6 @@ export function useBackupArchiveDelete(rawBackupArchives: MaybeRefOrGetter<Front
     canDeleteBackupArchives,
     isDeletingBackupArchives,
     deleteBackupArchivesErrorMessage,
+    isDeleteBackupArchivesRestricted,
   }
 }
