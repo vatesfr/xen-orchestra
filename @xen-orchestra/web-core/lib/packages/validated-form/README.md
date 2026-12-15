@@ -93,6 +93,25 @@ Both overloads return a `ComputedRef` merging `{ id }`, `FieldMetadata`, and any
 | `reset`      | `() => void`                   | Resets all dirty flags and clears all messages                                   |
 | `handleBlur` | `(field: keyof TData) => void` | Marks a field dirty in the `onBlur` rule groups (called automatically by fields) |
 
+#### Changes
+
+| Property    | Type                            | Description                                                                                         |
+| ----------- | ------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `isChanged` | `(key: keyof TData) => boolean` | `true` when the field value differs from its initial one (compared deeply)                          |
+| `isEdited`  | `(key: keyof TData) => boolean` | `true` once the user left a changed field, with no error nor warning. `false` again after `reset()` |
+
+### Highlighting the changes
+
+An edit form shows the fields the user changed with the `success` accent: give `isEdited` to the `edited` prop of the field through its extras, and build the payload of the changed fields only with `isChanged`.
+
+```typescript
+const { useField, validate, isChanged, isEdited } = useValidatedForm(formData, config)
+
+const nameInputBindings = useField('name', () => ({ label: t('name'), edited: isEdited('name') }))
+
+const payload = { ...(isChanged('name') && { nameLabel: formData.name }) }
+```
+
 ### Example: form with text inputs and a managed select
 
 ```typescript
