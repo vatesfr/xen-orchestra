@@ -21,8 +21,7 @@ export const useXoVdiImportFromUrlJob = defineJob('vdi.import-from-url', [payloa
         {
           url: payload.url,
           name_label: payload.name_label,
-          ...(payload.name_description !== undefined &&
-            payload.name_description !== '' && { name_description: payload.name_description }),
+          ...(payload.name_description && { name_description: payload.name_description }),
         }
       )
 
