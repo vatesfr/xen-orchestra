@@ -1,4 +1,5 @@
 import type { VmBackupArchiveRestoreRadioOption } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-source.ts'
+import type { VmBackupArchiveDownloadFilesPayload } from '@/modules/backup-archive/jobs/xo-backup-archive-download-files.job.ts'
 import type { FrontXoVmBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
 import {
   type FrontXoBackupDiskPartition,
@@ -183,6 +184,10 @@ export function useRestoreVmBackupArchiveDownloadFilesForm(
         })
   )
 
+  const downloadPayload = computed<VmBackupArchiveDownloadFilesPayload | undefined>(() =>
+    downloadUrl.value === undefined ? undefined : { url: downloadUrl.value, fileName: fileName.value }
+  )
+
   return {
     formData,
     bindings,
@@ -199,5 +204,6 @@ export function useRestoreVmBackupArchiveDownloadFilesForm(
     formatLabel,
     fileName,
     downloadUrl,
+    downloadPayload,
   }
 }

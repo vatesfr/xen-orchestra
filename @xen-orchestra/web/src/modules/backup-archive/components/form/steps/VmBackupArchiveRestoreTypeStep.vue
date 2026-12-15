@@ -39,7 +39,7 @@ import type {
   VmBackupArchiveRestoreType,
   VmBackupArchiveRestoreTypeGroup,
 } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-form.ts'
-import { formatErrorMessage } from '@/modules/backup-job/utils/backup-job-error-message.util.ts'
+import { formatErrorMessage } from '@/shared/utils/form-error-message.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import UiGroupSubcategory from '@core/components/ui/group-subcategory/UiGroupSubcategory.vue'

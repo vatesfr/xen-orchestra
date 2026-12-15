@@ -4,7 +4,14 @@
       <section class="section">
         <UiTitle>{{ t('format') }}</UiTitle>
         <VtsTabularKeyValueList>
-          <VtsTabularKeyValueRow :label="t('format')" :value="formatLabel" />
+          <VtsTabularKeyValueRow :label="t('format')">
+            <template #value>
+              {{ t('xva') }}
+              <span class="typo-body-regular-small suffix">
+                {{ t('dot-prefix', { value: t('imports-into-xcp-ng-and-xenserver') }) }}
+              </span>
+            </template>
+          </VtsTabularKeyValueRow>
         </VtsTabularKeyValueList>
         <VmBackupArchiveRestoreRichRadioGroup v-bind="form.bindings.compression" />
       </section>
@@ -39,7 +46,7 @@ const { form } = defineProps<{
 
 const { t } = useI18n()
 
-const { formatLabel, isDownload, proxyName } = form
+const { isDownload, proxyName } = form
 </script>
 
 <style lang="postcss" scoped>
@@ -59,6 +66,10 @@ const { formatLabel, isDownload, proxyName } = form
     display: flex;
     flex-direction: column;
     gap: 1.6rem;
+  }
+
+  .suffix {
+    color: var(--color-neutral-txt-secondary);
   }
 }
 </style>

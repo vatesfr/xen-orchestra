@@ -2,17 +2,21 @@
   <div class="vm-backup-archive-restore-live-step">
     <div class="section">
       <UiTitle>{{ t('where-to-run') }}</UiTitle>
-      <BackupJobFormSelect v-bind="form.bindings.poolId">
-        <template #option="{ option }">
-          <VtsDetailedOption :option :details="form.getPoolDetails(option.source)" />
-        </template>
-      </BackupJobFormSelect>
-      <BackupJobFormSelect v-bind="form.bindings.hostId" />
-      <BackupJobFormSelect v-bind="form.bindings.cacheSrId">
-        <template #option="{ option }">
-          <VtsDetailedOption :option :details="form.getSrDetails(option.source)" />
-        </template>
-      </BackupJobFormSelect>
+      <BackupJobFormRow>
+        <BackupJobFormSelect v-bind="form.bindings.poolId">
+          <template #option="{ option }">
+            <VtsDetailedOption :option :details="form.getPoolDetails(option.source)" />
+          </template>
+        </BackupJobFormSelect>
+        <BackupJobFormSelect v-bind="form.bindings.hostId" />
+      </BackupJobFormRow>
+      <BackupJobFormRow>
+        <BackupJobFormSelect v-bind="form.bindings.cacheSrId">
+          <template #option="{ option }">
+            <VtsDetailedOption :option :details="form.getSrDetails(option.source)" />
+          </template>
+        </BackupJobFormSelect>
+      </BackupJobFormRow>
     </div>
 
     <div class="section">
@@ -40,16 +44,16 @@
 
     <div class="section">
       <UiTitle>{{ t('options') }}</UiTitle>
-      <BackupJobFormCheckbox v-bind="form.bindings.disconnectNetwork" />
-      <BackupJobFormCheckbox v-bind="form.bindings.newMacAddresses" />
+      <VmBackupArchiveRestoreFormCheckbox v-bind="form.bindings.newMacAddresses" />
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
 import VmBackupArchiveRestoreDisksTable from '@/modules/backup-archive/components/form/disks/VmBackupArchiveRestoreDisksTable.vue'
+import VmBackupArchiveRestoreFormCheckbox from '@/modules/backup-archive/components/form/inputs/VmBackupArchiveRestoreFormCheckbox.vue'
 import type { RestoreVmBackupArchiveLiveForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-live-form.ts'
-import BackupJobFormCheckbox from '@/modules/backup-job/components/form/inputs/BackupJobFormCheckbox.vue'
+import BackupJobFormRow from '@/modules/backup-job/components/form/BackupJobFormRow.vue'
 import BackupJobFormSelect from '@/modules/backup-job/components/form/inputs/BackupJobFormSelect.vue'
 import VtsDetailedOption from '@core/components/select/VtsDetailedOption.vue'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'

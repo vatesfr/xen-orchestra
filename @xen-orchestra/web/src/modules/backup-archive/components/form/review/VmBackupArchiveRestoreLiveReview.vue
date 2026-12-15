@@ -2,9 +2,30 @@
   <BackupJobReviewSection :title="t('start-now')" @edit="emit('edit')">
     <UiSubtitle>{{ t('where-to-run') }}</UiSubtitle>
     <VtsTabularKeyValueList>
-      <VtsTabularKeyValueRow :label="t('pool')" :value="form.selectedPool.value?.name_label" />
-      <VtsTabularKeyValueRow :label="t('host')" :value="form.selectedHost.value?.name_label" />
-      <VtsTabularKeyValueRow :label="t('cache-storage')" :value="form.selectedCacheSr.value?.name_label" />
+      <VtsTabularKeyValueRow :label="t('pool')">
+        <template #value>
+          <span class="value-with-icon">
+            <VtsIcon size="medium" name="object:pool" />
+            {{ form.selectedPool.value?.name_label }}
+          </span>
+        </template>
+      </VtsTabularKeyValueRow>
+      <VtsTabularKeyValueRow :label="t('host')">
+        <template #value>
+          <span class="value-with-icon">
+            <VtsIcon size="medium" name="object:host" />
+            {{ form.selectedHost.value?.name_label }}
+          </span>
+        </template>
+      </VtsTabularKeyValueRow>
+      <VtsTabularKeyValueRow :label="t('cache-storage')">
+        <template #value>
+          <span class="value-with-icon">
+            <VtsIcon size="medium" name="object:sr" />
+            {{ form.selectedCacheSr.value?.name_label }}
+          </span>
+        </template>
+      </VtsTabularKeyValueRow>
     </VtsTabularKeyValueList>
 
     <UiSubtitle>{{ t('disks') }}</UiSubtitle>
@@ -24,11 +45,6 @@
 
     <UiSubtitle>{{ t('options') }}</UiSubtitle>
     <VtsTabularKeyValueList>
-      <VtsTabularKeyValueRow :label="t('start-with-network-disconnected')">
-        <template #value>
-          <VtsStatus :status="form.formData.disconnectNetwork" />
-        </template>
-      </VtsTabularKeyValueRow>
       <VtsTabularKeyValueRow :label="t('generate-new-mac-addresses')">
         <template #value>
           <VtsStatus :status="form.formData.newMacAddresses" />
@@ -41,6 +57,7 @@
 <script lang="ts" setup>
 import type { RestoreVmBackupArchiveLiveForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-live-form.ts'
 import BackupJobReviewSection from '@/modules/backup-job/components/form/review/BackupJobReviewSection.vue'
+import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
 import VtsTabularKeyValueList from '@core/components/tabular-key-value-list/VtsTabularKeyValueList.vue'
 import VtsTabularKeyValueRow from '@core/components/tabular-key-value-row/VtsTabularKeyValueRow.vue'
@@ -60,6 +77,12 @@ const { t } = useI18n()
 </script>
 
 <style lang="postcss" scoped>
+.value-with-icon {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
 .disk-value {
   .size {
     color: var(--color-neutral-txt-secondary);

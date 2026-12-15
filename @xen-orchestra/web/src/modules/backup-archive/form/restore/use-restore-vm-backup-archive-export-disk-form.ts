@@ -154,6 +154,7 @@ export function useRestoreVmBackupArchiveExportDiskForm(rawBackupArchive: MaybeR
     path,
     isDownload: destination.isDownload,
     destinationLabel: destination.destinationLabel,
+    destinationDetails: destination.destinationDetails,
     proxyName: destination.proxyName,
     getDiskName: destination.getDiskName,
     getFormattedDiskSize: destination.getFormattedDiskSize,
