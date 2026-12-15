@@ -2,7 +2,7 @@ import VdiCreateOrImportDrawer from '@/modules/vdi/components/drawer/VdiCreateOr
 import NewVdiAllocatedSpaceInput from '@/modules/vdi/components/form/new/NewVdiAllocatedSpaceInput.vue'
 import NewVdiOptions from '@/modules/vdi/components/form/new/NewVdiOptions.vue'
 import { IMPORT_VDI_ACCEPTED_FILE_TYPES } from '@/modules/vdi/utils/import-vdi-file.util.ts'
-import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import type { VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { createVhdFile, VHD_DISK_TYPE } from '@/test/create-vhd-file.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
 import { getInputMessage, getInputWrapper } from '@/test/find-input-labels.ts'
@@ -51,7 +51,7 @@ beforeEach(() => {
 async function mountDrawer({
   target = { vm: VDI_FORM_VM },
   isImportRunning = false,
-}: { target?: VdiFormTarget; isImportRunning?: boolean } = {}) {
+}: { target?: VdiTarget; isImportRunning?: boolean } = {}) {
   const wrapper = mountWithProps(VdiCreateOrImportDrawer, { target, isImportRunning })
   await flushPromises()
 

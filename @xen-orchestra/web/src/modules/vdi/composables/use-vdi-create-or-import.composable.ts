@@ -9,7 +9,7 @@ import {
   useXoVdiImportFromUrlJob,
 } from '@/modules/vdi/jobs/xo-vdi-import-from-url.job.ts'
 import { type ImportVdiPayload, useXoVdiImportJob } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
-import { getVdiFormTargetSr, type VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import { getTargetSr, type VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { CONNECTION_STATUS } from '@core/types/connection.ts'
@@ -18,12 +18,12 @@ import { reactiveComputed } from '@vueuse/core'
 import { computed, type MaybeRefOrGetter, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-export function useVdiCreateOrImport(rawTarget: MaybeRefOrGetter<VdiFormTarget>) {
+export function useVdiCreateOrImport(rawTarget: MaybeRefOrGetter<VdiTarget>) {
   const { t } = useI18n()
 
   const target = toComputed(rawTarget)
 
-  const sr = computed(() => getVdiFormTargetSr(target.value))
+  const sr = computed(() => getTargetSr(target.value))
 
   const { srConnectionStatus } = useXoSrUtils(sr)
 

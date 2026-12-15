@@ -56,7 +56,7 @@ import {
   type VdiCreateOrImportPayload,
   useVdiCreateOrImportForm,
 } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
-import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import type { VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import FormTextarea from '@/shared/components/form/FormTextarea.vue'
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import VtsFileInput from '@core/components/file-input/VtsFileInput.vue'
@@ -71,7 +71,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { target } = defineProps<{
-  target: VdiFormTarget
+  target: VdiTarget
   isImportRunning: boolean
 }>()
 

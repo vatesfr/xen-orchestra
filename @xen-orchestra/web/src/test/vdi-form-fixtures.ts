@@ -4,7 +4,7 @@ import type { VdiCreateOrImportPayload } from '@/modules/vdi/form/use-vdi-create
 import type { NewVdiPayload, VdiBasePayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import type { ImportVdiFromUrlPayload } from '@/modules/vdi/jobs/xo-vdi-import-from-url.job.ts'
 import type { ImportVdiPayload } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
-import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import type { VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { ONE_GB, VDI_SOURCE } from '@/shared/constants.ts'
 import { createPrivilege } from '@/test/create-privilege.ts'
 import { createSr } from '@/test/create-sr.ts'
@@ -28,7 +28,7 @@ export const VDI_FORM_PV_VM = createVm({ virtualizationMode: DOMAIN_TYPE.PV })
 export const VDI_FORM_SR = createSr({ $pool: VDI_FORM_VM.$pool })
 
 // That SR as what the new VDI is for: the VDI is then attached to no VM
-export const VDI_FORM_SR_TARGET: VdiFormTarget = { sr: VDI_FORM_SR }
+export const VDI_FORM_SR_TARGET: VdiTarget = { sr: VDI_FORM_SR }
 
 // An SR a test adds to that pool, to pick instead of the SR target
 export const VDI_FORM_OTHER_SR = createSr({
@@ -63,7 +63,7 @@ export const VDI_FORM_ISO_SR = createSr({
   content_type: 'iso',
 })
 
-export const VDI_FORM_ISO_SR_TARGET: VdiFormTarget = { sr: VDI_FORM_ISO_SR }
+export const VDI_FORM_ISO_SR_TARGET: VdiTarget = { sr: VDI_FORM_ISO_SR }
 
 // An ISO SR a test adds to that pool, to pick instead of the ISO SR target
 export const VDI_FORM_OTHER_ISO_SR = createSr({

@@ -6,7 +6,7 @@ import type { VdiCreateOrImportPayload } from '@/modules/vdi/form/use-vdi-create
 import { useXoVdiCreateJob } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import { useXoVdiImportFromUrlJob } from '@/modules/vdi/jobs/xo-vdi-import-from-url.job.ts'
 import { useXoVdiImportJob } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
-import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import type { VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
 import { createPbd } from '@/test/create-pbd.ts'
 import { createDetachedJobRun } from '@/test/detached-selection-job.ts'
@@ -66,12 +66,12 @@ beforeEach(() => {
   silenceConsoleError()
 })
 
-function mountVdiCreateOrImport(target: VdiFormTarget = { vm: VDI_FORM_VM }) {
+function mountVdiCreateOrImport(target: VdiTarget = { vm: VDI_FORM_VM }) {
   return mountComposableWithI18n(() => useVdiCreateOrImport(target))
 }
 
 // The SR of the form as a target, connected to its host unless `overrides` tells otherwise
-function createSrTarget(overrides: Partial<FrontXoSr> = {}): VdiFormTarget {
+function createSrTarget(overrides: Partial<FrontXoSr> = {}): VdiTarget {
   return { sr: { ...VDI_FORM_SR, $PBDs: [PLUGGED_PBD.id], ...overrides } }
 }
 

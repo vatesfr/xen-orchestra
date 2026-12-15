@@ -1,5 +1,5 @@
 import { useVdiSourcePrivileges } from '@/modules/vdi/composables/use-vdi-source-privileges.composable.ts'
-import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import type { VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import { createPrivilege } from '@/test/create-privilege.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
@@ -22,7 +22,7 @@ beforeEach(() => {
   xoCollectionsMock.srs.value = [VDI_FORM_SR, VDI_FORM_OTHER_SR]
 })
 
-function mountSourcePrivileges(target: VdiFormTarget = { vm: VDI_FORM_VM }) {
+function mountSourcePrivileges(target: VdiTarget = { vm: VDI_FORM_VM }) {
   return mountComposable(() => useVdiSourcePrivileges(target)).wrapper.vm
 }
 

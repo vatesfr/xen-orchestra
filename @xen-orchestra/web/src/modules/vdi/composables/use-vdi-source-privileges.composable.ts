@@ -6,18 +6,14 @@ import {
 import { isWritableSrOfPool } from '@/modules/storage-repository/utils/xo-sr.util.ts'
 import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import type { VdiFormSource } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
-import {
-  getVdiFormTargetPoolId,
-  getVdiFormTargetVm,
-  type VdiFormTarget,
-} from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import { getTargetPoolId, getTargetVm, type VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { computed, type MaybeRefOrGetter } from 'vue'
 
 export const VDI_FORM_SOURCES: VdiFormSource[] = [VDI_SOURCE.EMPTY, VDI_SOURCE.FILE]
 
-export function useVdiSourcePrivileges(rawTarget: MaybeRefOrGetter<VdiFormTarget>) {
+export function useVdiSourcePrivileges(rawTarget: MaybeRefOrGetter<VdiTarget>) {
   const target = toComputed(rawTarget)
 
   const { maybeCan, cannot } = useCurrentUserPrivileges()
@@ -25,7 +21,7 @@ export function useVdiSourcePrivileges(rawTarget: MaybeRefOrGetter<VdiFormTarget
   const { srs } = useXoSrCollection()
 
   const writableSrs = computed(() => {
-    const poolId = getVdiFormTargetPoolId(target.value)
+    const poolId = getTargetPoolId(target.value)
 
     return srs.value.filter(sr => isWritableSrOfPool(sr, poolId))
   })
@@ -49,7 +45,7 @@ export function useVdiSourcePrivileges(rawTarget: MaybeRefOrGetter<VdiFormTarget
   const restrictedSources = computed(() => VDI_FORM_SOURCES.filter(source => isSourceRestricted(source)))
 
   const isAttachRestricted = computed(() => {
-    const vm = getVdiFormTargetVm(target.value)
+    const vm = getTargetVm(target.value)
 
     if (vm === undefined) {
       return false

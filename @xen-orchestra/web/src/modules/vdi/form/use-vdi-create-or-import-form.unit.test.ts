@@ -1,5 +1,5 @@
 import { useVdiCreateOrImportForm } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
-import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import type { VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
@@ -39,7 +39,7 @@ beforeEach(() => {
   xoCollectionsMock.srs.value = [VDI_FORM_SR]
 })
 
-async function mountForm(target: VdiFormTarget = { vm: VDI_FORM_VM }) {
+async function mountForm(target: VdiTarget = { vm: VDI_FORM_VM }) {
   const { wrapper, result: form } = mountWithSetupResult(() => {
     const form = useVdiCreateOrImportForm(target)
 

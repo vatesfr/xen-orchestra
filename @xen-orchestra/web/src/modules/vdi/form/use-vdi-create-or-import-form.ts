@@ -9,11 +9,7 @@ import { type BaseVdiFormData, useVdiFormBase } from '@/modules/vdi/form/use-vdi
 import type { NewVdiPayload, VdiBasePayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import type { ImportVdiFromUrlPayload } from '@/modules/vdi/jobs/xo-vdi-import-from-url.job.ts'
 import type { ImportVdiPayload } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
-import {
-  getVdiFormTargetSr,
-  isVdiFormTargetIsoSr,
-  type VdiFormTarget,
-} from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import { getTargetSr, isIsoSrTarget, type VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import { required, withMessage } from '@core/packages/form-validation'
 import { whenever } from '@vueuse/core'
@@ -34,7 +30,7 @@ type VdiCreateOrImportFormData = BaseVdiFormData & {
 }
 
 // The fields every source shares, and one form per source for its own fields, each keeping its values
-export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiFormTarget>) {
+export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiTarget>) {
   const { t } = useI18n()
 
   const { canUseSourceOnSr, restrictedSources } = useVdiSourcePrivileges(target)
@@ -43,7 +39,7 @@ export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiFormTarget>
 
   // An SR target is only the default SR: the user can pick another one
   function getDefaultSrId() {
-    const sr = getVdiFormTargetSr(toValue(target))
+    const sr = getTargetSr(toValue(target))
 
     if (sr === undefined || !canUseSourceOnSr(defaultSource, sr)) {
       return undefined
@@ -54,7 +50,7 @@ export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiFormTarget>
 
   const formData = reactive<VdiCreateOrImportFormData>({
     // An ISO SR only takes what the server downloads from a URL
-    source: isVdiFormTargetIsoSr(toValue(target)) ? VDI_SOURCE.URL : defaultSource,
+    source: isIsoSrTarget(toValue(target)) ? VDI_SOURCE.URL : defaultSource,
     sr: getDefaultSrId(),
     name_label: '',
     name_description: '',
