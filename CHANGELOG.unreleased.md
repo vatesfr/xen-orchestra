@@ -87,6 +87,7 @@
 - [Storage] Users who are not allowed to run an action on an SR, a VDI, a VBD, a VIF, a VM snapshot or a traffic rule (create, attach, connect, disconnect, migrate, export, revert, delete) see it as restricted, with a "Permission required" hint (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
 - [Navigation] Users who are not administrators no longer see the "Administration" menu, and are sent back to the VMs list when they open an administration page (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
 - [VDI] In the "Create or import new VDI" drawer, users only get the sources and the SRs they are allowed to use: a source they cannot use is disabled with a "Permission required" reason (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
+- [VM] In the VM edit drawer, the fields a user is not allowed to change (name, description, tags) are disabled with a "Permission required" reason, and "Edit" is restricted when none of them can be changed (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
 
 ### Bug fixes
 

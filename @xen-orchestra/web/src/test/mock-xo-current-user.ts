@@ -15,6 +15,10 @@ export const currentUserMock = {
   setAdmin(isAdmin: boolean) {
     this.currentUser.value = createUser({ permission: isAdmin ? 'admin' : 'none' })
   },
+  logInUser(privileges: AnyPrivilege[] = []) {
+    this.setAdmin(false)
+    this.privileges.value = privileges
+  },
   reset() {
     this.setAdmin(true)
     this.privileges.value = []

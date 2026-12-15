@@ -10,6 +10,7 @@ import { findShownComponents } from '@/test/find-shown-components.ts'
 import { findTitles } from '@/test/find-titles.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
 import {
@@ -19,7 +20,6 @@ import {
   IMPORT_VDI_PAYLOAD,
   IMPORT_VDI_RESULT,
   EMPTY_VDI_PAYLOAD,
-  logInVdiUser,
   VDI_FORM_FILE,
   VDI_FORM_OTHER_SR,
   VDI_FORM_PV_VM,
@@ -135,7 +135,7 @@ describe('source', () => {
   })
 
   it('disables the source the user is not allowed to use, tells why, and starts on the allowed one', async () => {
-    logInVdiUser([createVdiUploadPrivilege()])
+    currentUserMock.logInUser([createVdiUploadPrivilege()])
 
     const wrapper = await mountDrawer()
 

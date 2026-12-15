@@ -177,6 +177,12 @@ describe('edit', () => {
     expect(editAction).toMatchObject({ disabled: true, hint: t('select-only-one-vm') })
   })
 
+  it('restricts edit when the edition of the selected VM is restricted', () => {
+    vmEdit.setState({ isRestricted: true })
+
+    expect(findActions(mountBulkActions()).editAction.restricted).toBe(true)
+  })
+
   it('reflects the state of the edit job', () => {
     vmEdit.setState({ canRun: false, isRunning: true, errorMessage: 'Edit in progress' })
 

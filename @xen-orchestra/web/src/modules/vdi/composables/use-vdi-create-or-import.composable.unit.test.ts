@@ -11,6 +11,7 @@ import { createPbd } from '@/test/create-pbd.ts'
 import { createDetachedJobRun } from '@/test/detached-selection-job.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import {
@@ -18,7 +19,6 @@ import {
   EMPTY_VDI_RESULT,
   IMPORT_VDI_PAYLOAD,
   IMPORT_VDI_RESULT,
-  logInVdiUser,
   VDI_FORM_SR,
   VDI_FORM_SR_TARGET,
   VDI_FORM_VDI_ID,
@@ -140,7 +140,7 @@ describe('isOpenCreateOrImportDrawerRestricted', () => {
   })
 
   it('is set for a user allowed neither to create nor to import a VDI', () => {
-    logInVdiUser()
+    currentUserMock.logInUser()
 
     expect(mountVdiCreateOrImport().isOpenCreateOrImportDrawerRestricted).toBe(true)
   })
