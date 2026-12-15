@@ -48,6 +48,7 @@
 - [REST API] The ACL documentation now lists the `mount` and `export` actions of the `backup-archive` resource (PR [#10970](https://github.com/vatesfr/xen-orchestra/pull/10970))
 - [V2V] Disks of a VMware VM sharing the same path on different datastores are no longer mapped to the same disk when an import transfers its delta or is resumed (PR [#11054](https://github.com/vatesfr/xen-orchestra/pull/11054))
 - [V2V] Importing a VMware VM whose `.vmx` writes device keys in lowercase (e.g. Veeam replicas) no longer fails with `404 Not Found …/undefined` (PR [#11069](https://github.com/vatesfr/xen-orchestra/pull/11069))
+- [XO5] Links to the former xen-orchestra.com website (support, account, licenses, pricing, sign up) now point to account.vates.tech, vates.tech or xen-orchestra.org (PR [#11039](https://github.com/vatesfr/xen-orchestra/pull/11039))
 
 ### Packages to release
 
