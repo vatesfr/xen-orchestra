@@ -17,6 +17,7 @@ export type FrontXoTask = Pick<XoTask, (typeof taskFields)[number]>
 const ONE_DAY = 24 * 60 * 60 * 1000
 
 export const taskFields = [
+  'abortionRequestedAt',
   'id',
   'start',
   'end',
