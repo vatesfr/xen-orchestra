@@ -131,8 +131,12 @@ export function mockNewVmWizard() {
   }
 }
 
-export async function chooseNewVmTemplate(form: Pick<NewVmForm, 'vmState'>, template = NEW_VM_DISK_TEMPLATE) {
-  form.vmState.pool = NEW_VM_POOL
+export async function chooseNewVmTemplate(
+  form: Pick<NewVmForm, 'vmState'>,
+  template = NEW_VM_DISK_TEMPLATE,
+  pool = NEW_VM_POOL
+) {
+  form.vmState.pool = pool
   await nextTick()
   form.vmState.new_vm_template = template
   await nextTick()

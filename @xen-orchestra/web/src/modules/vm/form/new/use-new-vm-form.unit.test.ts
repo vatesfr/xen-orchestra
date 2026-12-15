@@ -75,6 +75,20 @@ describe('vmState', () => {
     })
   })
 
+  it('keeps HA disabled for a template without HA on a pool without HA', async () => {
+    const form = await mountFormOnTemplate()
+
+    expect(form.vmState.highAvailability).toBe('')
+  })
+
+  it('enables HA for a template without HA on a pool with HA', async () => {
+    const form = mountForm()
+
+    await chooseNewVmTemplate(form, NEW_VM_DISK_TEMPLATE, createPool({ HA_enabled: true }))
+
+    expect(form.vmState.highAvailability).toBe('best-effort')
+  })
+
   it('lists the disks and the network interfaces of the chosen template', async () => {
     const form = await mountFormOnTemplate()
 

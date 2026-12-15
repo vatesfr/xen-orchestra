@@ -77,6 +77,8 @@ function createNewVmForm() {
 
   const canCopyBiosStrings = computed(() => vmState.bootFirmware === 'bios')
 
+  const isPoolHaEnabled = computed(() => vmState.pool?.HA_enabled === true)
+
   const defaultExistingVdis = ref<Vdi[]>([])
 
   const defaultExistingVifs = ref<Vif[]>([])
@@ -155,7 +157,7 @@ function createNewVmForm() {
       defaultNewVifs.value = newVifs.map(vif => ({ ...vif }))
 
       Object.assign(vmState, {
-        ...getTemplateVmDefaults(template),
+        ...getTemplateVmDefaults(template, isPoolHaEnabled.value),
         isDiskTemplateSelected: isDiskTemplate.value,
         vdis: newVdis,
         existingVdis,
@@ -227,6 +229,7 @@ function createNewVmForm() {
     isDirty,
     selectedTemplateHasBiosStrings,
     canCopyBiosStrings,
+    isPoolHaEnabled,
     defaultExistingVdis,
     defaultExistingVifs,
     defaultNewVdis,
