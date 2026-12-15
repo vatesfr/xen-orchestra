@@ -1,5 +1,9 @@
 import ConfigBackupArchivesTable from '@/modules/backup-archive/components/list/ConfigBackupArchivesTable.vue'
-import type { FrontXoConfigBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-config-backup-archive-collection.ts'
+import type {
+  FrontXoConfigBackupArchive,
+  useXoConfigBackupArchiveCollection,
+} from '@/modules/backup-archive/remote-resources/use-xo-config-backup-archive-collection.ts'
+import type { useXoPoolBackupArchiveCollection } from '@/modules/backup-archive/remote-resources/use-xo-pool-backup-archive-collection.ts'
 import type { useXoBackupJobCollection } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import type {
   FrontXoBackupRepository,
@@ -17,6 +21,7 @@ import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collecti
 import { mockModule } from '@/test/spy-on-module.ts'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import { mount } from '@vue/test-utils'
+import { computed } from 'vue'
 
 const brsById = new Map<string, FrontXoBackupRepository>()
 
@@ -32,8 +37,21 @@ mockXoTaskUtils()
 
 mockModule(import('@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'), () => ({
   useXoBackupRepositoryCollection: (() => ({
+    backupRepositories: computed(() => [...brsById.values()]),
     getBackupRepositoryById: (id: string) => brsById.get(id),
   })) as unknown as typeof useXoBackupRepositoryCollection,
+}))
+
+mockModule(import('@/modules/backup-archive/remote-resources/use-xo-pool-backup-archive-collection.ts'), () => ({
+  useXoPoolBackupArchiveCollection: (() => ({
+    reloadPoolBackupArchives: vi.fn(),
+  })) as unknown as typeof useXoPoolBackupArchiveCollection,
+}))
+
+mockModule(import('@/modules/backup-archive/remote-resources/use-xo-config-backup-archive-collection.ts'), () => ({
+  useXoConfigBackupArchiveCollection: (() => ({
+    reloadConfigBackupArchives: vi.fn(),
+  })) as unknown as typeof useXoConfigBackupArchiveCollection,
 }))
 
 mockModule(import('@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'), () => ({
