@@ -38,26 +38,28 @@ it('reflects the state of the job', () => {
 })
 
 it.each([
-  { case: 'a single proxy by its name', proxies: [firstProxy], titleArgs: { n: 1, name: firstProxy.name } },
-  { case: 'several proxies by their number', proxies: [firstProxy, secondProxy], titleArgs: { n: 2 } },
-])('warns before forcing the upgrade of $case', ({ proxies, titleArgs }) => {
+  { case: 'a single proxy', proxies: [firstProxy] },
+  { case: 'several proxies', proxies: [firstProxy, secondProxy] },
+])('warns before forcing the upgrade of $case', ({ proxies }) => {
   mountForceUpgrade(proxies).forceUpgradeAction.onClick?.()
 
   expect(overlayMock.getOverlay().open).toHaveBeenCalledWith({
     props: {
       accent: 'warning',
       icon: 'status:warning-picto',
-      title: t('modal:proxy-force-upgrade-title', titleArgs),
-      description: t('modal:proxy-force-upgrade-message', { n: proxies.length }),
-      confirmLabel: t('action:force-upgrade'),
+      object: 'proxy',
+      action: 'force-upgrade',
+      proxyCount: proxies.length,
+      proxyName: firstProxy.name,
     },
+    events: { onConfirm: expect.any(Function) },
   })
 })
 
 it('runs the job detached once confirmed, so the modal closes right away', () => {
-  mountForceUpgrade([firstProxy])
+  mountForceUpgrade([firstProxy]).forceUpgradeAction.onClick?.()
 
-  overlayMock.getOverlay<{ events: { onConfirm: () => unknown } }>().events.onConfirm()
+  overlayMock.confirmOpened()
 
   expect(upgradeJob.run).toHaveBeenCalledWith({ detached: true })
 })

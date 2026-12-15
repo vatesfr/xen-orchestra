@@ -11,7 +11,7 @@
           <UiLink
             size="small"
             icon="object:backup-job"
-            :to="{ name: '/admin/backup-and-replication/jobs', query: { id: backupJob.id } }"
+            :to="{ name: '/admin/backup-job/[id]/logs', params: { id: backupJob.id } }"
           >
             {{ backupJob.name ?? t('untitled') }}
           </UiLink>

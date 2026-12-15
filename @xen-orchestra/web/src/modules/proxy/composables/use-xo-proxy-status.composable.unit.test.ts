@@ -16,6 +16,7 @@ function mockHealth({ isReady = true, hasError = false }: ResourceState = {}) {
   useHealth.mockReturnValue({
     isProxyHealthReady: ref(isReady),
     hasProxyHealthError: ref(hasError),
+    isProxyHealthFetching: ref(false),
     reloadProxyHealth: vi.fn(),
   })
 }

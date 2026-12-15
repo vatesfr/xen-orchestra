@@ -1,18 +1,18 @@
 import { useXoProxyDelete } from '@/modules/proxy/composables/use-xo-proxy-delete.composable.ts'
 import { useXoProxyEdit } from '@/modules/proxy/composables/use-xo-proxy-edit.composable.ts'
 import { useXoProxyForceUpgrade } from '@/modules/proxy/composables/use-xo-proxy-force-upgrade.composable.ts'
+import { useXoProxyStatus } from '@/modules/proxy/composables/use-xo-proxy-status.composable.ts'
 import { useXoProxyUpgrade } from '@/modules/proxy/composables/use-xo-proxy-upgrade.composable.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
-import { computed, type MaybeRefOrGetter, toValue } from 'vue'
+import { computed, type MaybeRefOrGetter } from 'vue'
 
-export function useXoProxyActions(
-  rawProxy: MaybeRefOrGetter<FrontXoProxy>,
-  isUpgradeAvailable: MaybeRefOrGetter<boolean>
-) {
+export function useXoProxyActions(rawProxy: MaybeRefOrGetter<FrontXoProxy>) {
   const proxy = toComputed(rawProxy)
 
   const proxies = computed(() => [proxy.value])
+
+  const { isUpgradeAvailable } = useXoProxyStatus(proxy)
 
   const { editAction } = useXoProxyEdit(proxy)
 
@@ -22,14 +22,12 @@ export function useXoProxyActions(
 
   const { deleteAction } = useXoProxyDelete(proxies)
 
-  const rowActions = computed(() => [
-    editAction.value,
-    ...(toValue(isUpgradeAvailable) ? [upgradeAction.value] : []),
-    forceUpgradeAction.value,
-    deleteAction.value,
-  ])
+  const moreActions = computed(() => [forceUpgradeAction.value, deleteAction.value])
 
   return {
-    rowActions,
+    isUpgradeAvailable,
+    editAction,
+    upgradeAction,
+    moreActions,
   }
 }

@@ -1,6 +1,6 @@
 <template>
   <UiPanelCard>
-    <UiPanelCardTitle :id="proxy.id" :label="proxy.name" icon="object:proxy" size="medium" />
+    <UiPanelCardTitle :id="proxy.id" :label="proxy.name" :icon="proxyIcon" size="medium" />
     <VtsCardRowList>
       <VtsCardRowKeyValue>
         <template #key>{{ t('address') }}</template>
@@ -34,6 +34,7 @@
 </template>
 
 <script lang="ts" setup>
+import { useXoProxyStatus } from '@/modules/proxy/composables/use-xo-proxy-status.composable.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import { useXoVmOperationLabel } from '@/modules/vm/composables/xo-vm-operation-label.composable.ts'
 import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
@@ -56,6 +57,8 @@ const { t } = useI18n()
 const { useGetVmById } = useXoVmCollection()
 
 const { getVmIconTooltip } = useXoVmOperationLabel()
+
+const { proxyIcon } = useXoProxyStatus(() => proxy)
 
 const vm = useGetVmById(() => proxy.vmUuid)
 

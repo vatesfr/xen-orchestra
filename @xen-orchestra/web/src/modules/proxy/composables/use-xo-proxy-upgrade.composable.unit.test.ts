@@ -21,12 +21,15 @@ beforeEach(() => {
 
 const [firstProxy, secondProxy] = createTwoProxies()
 
-type ConfirmOverlay = { events: { onConfirm: () => unknown } }
+type ModalOpening = { props: Record<string, unknown>; events: { onConfirm: () => unknown } }
 
-function getModals() {
-  const [runningJobsModal, upgradeModal] = overlayMock.getOverlays<ConfirmOverlay>()
+// The upgrade modal and the running jobs one are the same action modal, opened once for each
+function getModalOpenings() {
+  const [upgradeModalOpening, runningJobsModalOpening] = overlayMock
+    .getOverlay()
+    .open.mock.calls.map(([opening]) => opening as ModalOpening)
 
-  return { runningJobsModal, upgradeModal }
+  return { upgradeModalOpening, runningJobsModalOpening }
 }
 
 function mountUpgrade(proxies: FrontXoProxy[]) {
@@ -36,7 +39,7 @@ function mountUpgrade(proxies: FrontXoProxy[]) {
 async function confirmUpgrade(proxies: FrontXoProxy[]) {
   mountUpgrade(proxies).upgradeAction.onClick?.()
 
-  getModals().upgradeModal.events.onConfirm()
+  getModalOpenings().upgradeModalOpening.events.onConfirm()
 
   await detachedRun.settled()
 }
@@ -55,19 +58,21 @@ describe('upgradeAction', () => {
   })
 
   it.each([
-    { case: 'a single proxy by its name', proxies: [firstProxy], titleArgs: { n: 1, name: firstProxy.name } },
-    { case: 'several proxies by their number', proxies: [firstProxy, secondProxy], titleArgs: { n: 2 } },
-  ])('asks to confirm the upgrade of $case', ({ proxies, titleArgs }) => {
+    { case: 'a single proxy', proxies: [firstProxy] },
+    { case: 'several proxies', proxies: [firstProxy, secondProxy] },
+  ])('asks to confirm the upgrade of $case', ({ proxies }) => {
     mountUpgrade(proxies).upgradeAction.onClick?.()
 
-    expect(getModals().upgradeModal.open).toHaveBeenCalledWith({
+    expect(getModalOpenings().upgradeModalOpening).toEqual({
       props: {
         accent: 'info',
         icon: 'status:info-picto',
-        title: t('modal:proxy-upgrade-title', titleArgs),
-        description: t('modal:proxy-upgrade-message', { n: proxies.length }),
-        confirmLabel: t('action:upgrade'),
+        object: 'proxy',
+        action: 'upgrade',
+        proxyCount: proxies.length,
+        proxyName: firstProxy.name,
       },
+      events: { onConfirm: expect.any(Function) },
     })
   })
 })
@@ -84,14 +89,16 @@ describe('on confirm', () => {
 
     await confirmUpgrade([firstProxy, secondProxy])
 
-    expect(getModals().runningJobsModal.open).toHaveBeenCalledWith({
+    expect(getModalOpenings().runningJobsModalOpening).toEqual({
       props: {
         accent: 'warning',
         icon: 'status:warning-picto',
-        title: t('modal:proxy-running-jobs-title', { n: 1, name: firstProxy.name }),
-        description: t('modal:proxy-running-jobs-message'),
-        confirmLabel: t('action:upgrade-anyway'),
+        object: 'proxy',
+        action: 'upgrade-anyway',
+        proxyCount: 1,
+        proxyName: firstProxy.name,
       },
+      events: { onConfirm: expect.any(Function) },
     })
   })
 
@@ -100,7 +107,7 @@ describe('on confirm', () => {
 
     await confirmUpgrade([firstProxy, secondProxy])
 
-    expect(getModals().runningJobsModal.open).not.toHaveBeenCalled()
+    expect(getModalOpenings().runningJobsModalOpening).toBeUndefined()
   })
 
   it('upgrades anyway only the proxies running backup jobs, once confirmed', async () => {
@@ -109,7 +116,7 @@ describe('on confirm', () => {
     await confirmUpgrade([firstProxy, secondProxy])
 
     upgradeJob.run.mockReset()
-    getModals().runningJobsModal.events.onConfirm()
+    getModalOpenings().runningJobsModalOpening.events.onConfirm()
 
     // The second job is the one ignoring the running backup jobs
     const [upgradeAnywayTargets, upgradeAnywayOptions] = upgradeJob.use.mock.calls[1] as [Ref<FrontXoProxy[]>, unknown]

@@ -1,4 +1,4 @@
-import type { XoProxyEditPayload } from '@/modules/proxy/jobs/xo-proxy-args.ts'
+import type { XoProxyEditPayload } from '@/modules/proxy/jobs/xo-proxy-edit-args.ts'
 import { useXoProxyEditJob } from '@/modules/proxy/jobs/xo-proxy-edit.job.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import type { LeafActionItem } from '@core/components/menu/VtsActionsMenu.vue'

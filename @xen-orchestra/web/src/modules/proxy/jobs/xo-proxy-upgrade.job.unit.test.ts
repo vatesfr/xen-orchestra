@@ -1,4 +1,4 @@
-import type { XoProxyUpgradeOptions } from '@/modules/proxy/jobs/xo-proxy-args.ts'
+import type { XoProxyUpgradeOptions } from '@/modules/proxy/jobs/xo-proxy-upgrade-args.ts'
 import { useXoProxyUpgradeJob } from '@/modules/proxy/jobs/xo-proxy-upgrade.job.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'

@@ -1,7 +1,7 @@
 <template>
   <VtsActionButton
     v-for="{ action, variant } of buttons"
-    :key="variant"
+    :key="action.label"
     :hint="action.hint"
     :variant
     accent="brand"
@@ -15,9 +15,7 @@
 </template>
 
 <script lang="ts" setup>
-import { useXoProxyEdit } from '@/modules/proxy/composables/use-xo-proxy-edit.composable.ts'
-import { useXoProxyStatus } from '@/modules/proxy/composables/use-xo-proxy-status.composable.ts'
-import { useXoProxyUpgrade } from '@/modules/proxy/composables/use-xo-proxy-upgrade.composable.ts'
+import { useXoProxyActions } from '@/modules/proxy/composables/use-xo-proxy-actions.composable.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 import { computed } from 'vue'
@@ -26,14 +24,15 @@ const { proxy } = defineProps<{
   proxy: FrontXoProxy
 }>()
 
-const { editAction } = useXoProxyEdit(() => proxy)
+const { isUpgradeAvailable, editAction, upgradeAction } = useXoProxyActions(() => proxy)
 
-const { upgradeAction } = useXoProxyUpgrade(() => [proxy])
+const buttons = computed(() => {
+  const editButton = { action: editAction.value, variant: 'tertiary' as const }
 
-const { isUpgradeAvailable } = useXoProxyStatus(() => proxy)
+  if (!isUpgradeAvailable.value) {
+    return [editButton]
+  }
 
-const buttons = computed(() => [
-  { action: editAction.value, variant: 'tertiary' as const },
-  ...(isUpgradeAvailable.value ? [{ action: upgradeAction.value, variant: 'tertiary' as const }] : []),
-])
+  return [editButton, { action: upgradeAction.value, variant: 'tertiary' as const }]
+})
 </script>

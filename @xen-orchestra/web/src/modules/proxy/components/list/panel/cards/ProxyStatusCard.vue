@@ -1,8 +1,15 @@
 <template>
   <UiPanelCard>
     <UiPanelCardTitle :label="t('status')" size="medium">
-      <template #action>
-        <UiButton variant="tertiary" accent="brand" size="small" left-icon="action:reboot" @click="reloadProxyHealth()">
+      <template #more-actions>
+        <UiButton
+          variant="tertiary"
+          accent="brand"
+          size="small"
+          left-icon="action:reboot"
+          :busy="isProxyHealthFetching"
+          @click="reloadProxyHealth()"
+        >
           {{ t('action:check-again') }}
         </UiButton>
       </template>
@@ -26,5 +33,5 @@ const { proxy } = defineProps<{
 
 const { t } = useI18n()
 
-const { health, reloadProxyHealth } = useXoProxyStatus(() => proxy)
+const { health, isProxyHealthFetching, reloadProxyHealth } = useXoProxyStatus(() => proxy)
 </script>
