@@ -2,8 +2,9 @@ import {
   getVdiFormTargetPoolId,
   getVdiFormTargetSr,
   getVdiFormTargetVm,
+  isVdiFormTargetIsoSr,
 } from '@/modules/vdi/utils/vdi-form-target.util.ts'
-import { VDI_FORM_SR, VDI_FORM_VM } from '@/test/vdi-form-fixtures.ts'
+import { VDI_FORM_ISO_SR_TARGET, VDI_FORM_SR, VDI_FORM_SR_TARGET, VDI_FORM_VM } from '@/test/vdi-form-fixtures.ts'
 
 describe('getVdiFormTargetVm', () => {
   it('returns the VM of a VM target', () => {
@@ -31,5 +32,18 @@ describe('getVdiFormTargetPoolId', () => {
     ['an SR target', { sr: VDI_FORM_SR }, VDI_FORM_SR.$pool],
   ])('returns the pool of %s', (_, target, poolId) => {
     expect(getVdiFormTargetPoolId(target)).toBe(poolId)
+  })
+})
+
+describe('isVdiFormTargetIsoSr', () => {
+  it('is true for an ISO SR target', () => {
+    expect(isVdiFormTargetIsoSr(VDI_FORM_ISO_SR_TARGET)).toBe(true)
+  })
+
+  it.each([
+    ['a regular SR target', VDI_FORM_SR_TARGET],
+    ['a VM target', { vm: VDI_FORM_VM }],
+  ])('is false for %s', (_, target) => {
+    expect(isVdiFormTargetIsoSr(target)).toBe(false)
   })
 })

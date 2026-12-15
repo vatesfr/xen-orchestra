@@ -11,6 +11,15 @@ export function isWritableSrOfPool(sr: FrontXoSr, poolId: FrontXoPool['id'] | un
   return sr.$pool === poolId && isSrWritable(sr)
 }
 
+// The SRs the server accepts as the destination of an ISO: the ISO libraries, the tools SR aside
+export function isIsoSr(sr: FrontXoSr) {
+  return sr.SR_type === 'iso' && sr.content_type === 'iso' && !sr.is_tools_sr
+}
+
+export function isIsoSrOfPool(sr: FrontXoSr, poolId: FrontXoPool['id'] | undefined) {
+  return sr.$pool === poolId && isIsoSr(sr)
+}
+
 export function getSrPageLocation(sr: FrontXoSr, scope: SrScope): RouteLocationRaw {
   return {
     name: '/sr/[id]',

@@ -53,6 +53,24 @@ export const VDI_ATTACH_PRIVILEGE = createPrivilege({
   selector: `VM:${VDI_FORM_VM.id}`,
 })
 
+// An ISO SR of that pool as what the new VDI is for: only an ISO can be imported there
+export const VDI_FORM_ISO_SR = createSr({
+  id: 'sr-iso' as FrontXoSr['id'],
+  name_label: 'ISO SR',
+  $pool: VDI_FORM_VM.$pool,
+  SR_type: 'iso',
+  content_type: 'iso',
+})
+
+export const VDI_FORM_ISO_SR_TARGET: VdiFormTarget = { sr: VDI_FORM_ISO_SR }
+
+// An ISO SR a test adds to that pool, to pick instead of the ISO SR target
+export const VDI_FORM_OTHER_ISO_SR = createSr({
+  ...VDI_FORM_ISO_SR,
+  id: 'sr-other-iso' as FrontXoSr['id'],
+  name_label: 'Other ISO SR',
+})
+
 export const VDI_FORM_FILE = createFile('my-disk.raw')
 
 // A file picked before the one above, which replaces it

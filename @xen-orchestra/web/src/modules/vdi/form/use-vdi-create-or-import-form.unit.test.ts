@@ -15,6 +15,9 @@ import {
   EMPTY_VDI_RESULT,
   IMPORT_VDI_RESULT,
   VDI_FORM_FILE,
+  VDI_FORM_ISO_SR,
+  VDI_FORM_ISO_SR_TARGET,
+  VDI_FORM_OTHER_ISO_SR,
   VDI_FORM_OTHER_SR,
   VDI_FORM_SR,
   VDI_FORM_SR_TARGET,
@@ -43,10 +46,15 @@ async function mountForm(target: VdiFormTarget = { vm: VDI_FORM_VM }) {
   })
   await flushPromises()
 
+  async function findSrLabels() {
+    await openSelect(wrapper)
+
+    return findSelectOptionLabels(wrapper)
+  }
+
   // The SR at that position in the collection
   async function pickSr(index: number) {
-    await openSelect(wrapper)
-    await pickSelectOption(wrapper, findSelectOptionLabels(wrapper)[index])
+    await pickSelectOption(wrapper, (await findSrLabels())[index])
   }
 
   function fillName() {
@@ -69,13 +77,7 @@ async function mountForm(target: VdiFormTarget = { vm: VDI_FORM_VM }) {
     fillAllocatedSpace()
   }
 
-  async function findSrLabels() {
-    await openSelect(wrapper)
-
-    return findSelectOptionLabels(wrapper)
-  }
-
-  return { form, fill, fillShared, fillAllocatedSpace, fillName, pickSr, findSrLabels }
+  return { form, fill, fillShared, fillAllocatedSpace, fillName, findSrLabels, pickSr }
 }
 
 type MountedForm = Awaited<ReturnType<typeof mountForm>>
@@ -242,6 +244,22 @@ describe('for a user allowed to import only', () => {
     form.sourceForms.file.fileBindings.value.onSelect(VDI_FORM_FILE)
 
     expect((await form.validateAndBuildPayload())?.payload).toMatchObject({ srId: VDI_FORM_SR.id })
+  })
+})
+
+describe('srSelectBindings', () => {
+  beforeEach(() => {
+    xoCollectionsMock.srs.value = [VDI_FORM_SR, VDI_FORM_ISO_SR, VDI_FORM_OTHER_ISO_SR]
+  })
+
+  it.each([
+    ['the writable SRs of the pool for a VM target', { vm: VDI_FORM_VM }, [VDI_FORM_SR]],
+    ['the writable SRs of the pool for a regular SR target', VDI_FORM_SR_TARGET, [VDI_FORM_SR]],
+    ['the ISO SRs of the pool for an ISO SR target', VDI_FORM_ISO_SR_TARGET, [VDI_FORM_ISO_SR, VDI_FORM_OTHER_ISO_SR]],
+  ])('lists %s', async (_, target, srs) => {
+    const { findSrLabels } = await mountForm(target)
+
+    expect(await findSrLabels()).toEqual(srs.map(sr => expect.stringContaining(sr.name_label)))
   })
 })
 

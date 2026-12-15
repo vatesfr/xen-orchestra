@@ -5,12 +5,13 @@ import {
   type FrontXoSr,
   useXoSrCollection,
 } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
-import { isWritableSrOfPool } from '@/modules/storage-repository/utils/xo-sr.util.ts'
+import { isIsoSrOfPool, isWritableSrOfPool } from '@/modules/storage-repository/utils/xo-sr.util.ts'
 import { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
 import {
   getVdiFormTargetPoolId,
   getVdiFormTargetVm,
+  isVdiFormTargetIsoSr,
   type VdiFormTarget,
 } from '@/modules/vdi/utils/vdi-form-target.util.ts'
 import { useXoVmDisksSrs } from '@/modules/vm/composables/xo-vm-disks-srs.composable.ts'
@@ -69,8 +70,11 @@ export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknow
 
   const { srs: vmVdiSrs } = useXoVmDisksSrs(vm)
 
+  // An ISO SR target can only be swapped for another ISO SR
+  const isAvailableSrOfPool = computed(() => (isVdiFormTargetIsoSr(target.value) ? isIsoSrOfPool : isWritableSrOfPool))
+
   const availableSrs = computed(() =>
-    srs.value.filter(sr => isWritableSrOfPool(sr, poolId.value) && isSrSelectable(sr))
+    srs.value.filter(sr => isAvailableSrOfPool.value(sr, poolId.value) && isSrSelectable(sr))
   )
 
   const vmVbds = useGetVbdsByIds(() => vm.value?.$VBDs ?? [])
