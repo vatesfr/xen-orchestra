@@ -13,6 +13,8 @@
     "../web-core/lib/**/*.d.ts",
     "../web-core/test/**/*"
   ],
+  // Otherwise inherited from `tsconfig.app.json`, which excludes the tests
+  "exclude": [],
   "compilerOptions": {
     "composite": false,
     "types": ["vitest/globals"],
