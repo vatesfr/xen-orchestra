@@ -33,6 +33,7 @@ export function usePoolRollingUpdateLabels() {
       runningBackups: t('rolling-update:check:running-backups'),
       runningRollingOperation: t('rolling-update:check:running-rolling-operation'),
       vmRestartGuidances: t('rolling-update:check:vm-restart-guidances'),
+      vmsInvalidHvmSerial: t('rolling-update:check:vms-invalid-hvm-serial'),
       vmsNotMigratable: t('rolling-update:check:vms-not-migratable'),
       unknown: '',
     }),
@@ -123,6 +124,12 @@ export function usePoolRollingUpdateLabels() {
 
     if (code === 'CANNOT_EVACUATE_HOST' && Array.isArray(params) && typeof params[0] === 'string') {
       return t('rolling-update:error:cannot-evacuate-host', { reason: getReasonLabel(params[0]) })
+    }
+
+    // the same check as before the run, done again before each evacuation: its own message is only "incorrect state"
+    const data = error.data as { property?: string; actual?: { id: string }[] } | undefined
+    if (data?.property === 'vmsInvalidHvmSerial' && Array.isArray(data.actual)) {
+      return `${getCheckLabel('vmsInvalidHvmSerial')} (${data.actual.map(({ id }) => id).join(', ')})`
     }
 
     return message?.split('\n')[0] ?? (code !== undefined ? String(code) : t('error'))

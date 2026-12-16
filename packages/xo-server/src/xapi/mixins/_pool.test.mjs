@@ -1311,8 +1311,88 @@ describe('getRollingRebootPrecheck', function () {
       { id: 'hostsEnabled', result: 'passed', objects: [] },
       { id: 'pinnedVms', result: 'passed', objects: [] },
       { id: 'vmsNotMigratable', result: 'passed', objects: [] },
+      { id: 'vmsInvalidHvmSerial', result: 'passed', objects: [] },
       { id: 'pausedHa', result: 'passed', objects: [] },
     ])
+  })
+
+  it('reports the running and paused VMs whose serial port an updated host refuses as blocking, as the start refuses them', async function () {
+    const xapi = new FakeXapi([[10, 10], [10]])
+    const refused = { platform: { hvm_serial: 'file:/tmp/x' }, other_config: {} }
+    Object.assign(xapi.vms[0], refused, { domain_type: 'pv' })
+    Object.assign(xapi.vms[1], refused, { domain_type: 'hvm', power_state: 'Paused' })
+    Object.assign(xapi.vms[2], { platform: { hvm_serial: 'tcp::7001,server' }, other_config: {} })
+    for (const props of [
+      { power_state: 'Halted' },
+      { power_state: 'Suspended' },
+      { $type: 'VM-snapshot' },
+      { $type: 'VM-template' },
+      { is_control_domain: true },
+    ]) {
+      xapi.objects.all.push({
+        $type: 'VM',
+        uuid: 'vm-not-checked',
+        power_state: 'Running',
+        is_control_domain: false,
+        ...refused,
+        ...props,
+      })
+    }
+    xapi.pool.update_other_config = async () => {
+      throw new Error('the start must refuse the pool before changing it')
+    }
+    xapi.pool.other_config.auto_poweron = 'true'
+
+    const hvmSerial = id => ({
+      field: 'platform',
+      value: 'file:/tmp/x',
+      commands: [`xe vm-param-remove uuid=${id} param-name=platform param-key=hvm_serial`],
+    })
+    assert.deepEqual((await precheck(xapi)).vmsInvalidHvmSerial, {
+      id: 'vmsInvalidHvmSerial',
+      result: 'blocking',
+      objects: ['vm-a1', 'vm-a2'].map(id => ({ type: 'VM', id, hvmSerial: hvmSerial(id) })),
+    })
+    const { error } = await rollingPoolReboot(xapi, {})
+    assert.ok(incorrectState.is(error, { property: 'vmsInvalidHvmSerial' }), error)
+    assert.deepEqual(
+      error.data.actual,
+      ['vm-a1', 'vm-a2'].map(id => ({ id, ...hvmSerial(id) }))
+    )
+  })
+
+  it('stops before the next evacuation when the serial port of a VM becomes refused during the run', async function () {
+    const xapi = new FakeXapi([[10], [10], [10]])
+    const evacuated = []
+    const { clearHost } = xapi
+    xapi.clearHost = async host => {
+      evacuated.push(host.uuid)
+      await clearHost.call(xapi, host)
+      xapi.vms[2].platform = { hvm_serial: 'file:/tmp/x' }
+    }
+
+    const { error } = await rollingPoolReboot(xapi, {})
+
+    assert.ok(incorrectState.is(error, { property: 'vmsInvalidHvmSerial' }), error)
+    assert.deepEqual(evacuated, ['host-A'])
+  })
+
+  it('checks the serial ports again after waiting for the evacuation precondition', async function () {
+    const xapi = new FakeXapi([[10], [10]])
+    const { $call } = xapi.hosts[0]
+    xapi.hosts[0].$call = async method => {
+      if (method === 'assert_can_evacuate') {
+        xapi.vms[1].platform = { hvm_serial: 'file:/tmp/x' }
+      }
+      return $call(method)
+    }
+    xapi.clearHost = async () => {
+      throw new Error('no host must be evacuated')
+    }
+
+    const { error } = await rollingPoolReboot(xapi, {})
+
+    assert.ok(incorrectState.is(error, { property: 'vmsInvalidHvmSerial' }), error)
   })
 
   it('only asks XAPI which VMs prevent an evacuation, and not to a host which is not running', async function () {

@@ -6,6 +6,7 @@ import { defer as deferrable } from 'golike-defer'
 import { incorrectState } from 'xo-common/api-errors.js'
 import { isHostRunning } from '../utils.mjs'
 import { rpuCheck } from '../../_rpuPrecheck.mjs'
+import { getInvalidHvmSerial } from '../../_hvmSerial.mjs'
 import { isRpuHostAwaitingReboot, noopRpuRecorder, noRpuResume, restoreRpuSetting } from '../../_rpuRecovery.mjs'
 import { parseDateTime } from '@xen-orchestra/xapi'
 import { Task } from '@xen-orchestra/mixins/Tasks.mjs'
@@ -80,6 +81,10 @@ const methods = {
     // migrating the VMs back to their host doubles the migrations of the run: a
     // pool can opt out of that phase by setting this key to `false`
     const migrateVmsBack = this.pool.other_config['xo:rpuMigrateVmsBack'] !== 'false'
+
+    // checked before anything is changed: such a VM crashes when it is
+    // migrated to an updated host
+    this._assertNoInvalidHvmSerial()
 
     // a host done by a previous attempt is neither evacuated nor rebooted
     // again, but its VMs still have to come back to it
@@ -284,6 +289,10 @@ const methods = {
             // evacuation precondition and the evacuation itself
             recorder.stepRunning(hostId, 'evacuate')
 
+            // a VM may have been started or changed since the initial check:
+            // checked before the pinned VMs are shut down for nothing
+            this._assertNoInvalidHvmSerial()
+
             let pinnedVmRefs = []
             if (shutdownPinnedVms) {
               // fresh query instead of reusing the initial check: the pool
@@ -370,6 +379,8 @@ const methods = {
               }
             })
 
+            // again, the wait above may have been long
+            this._assertNoInvalidHvmSerial()
             await Task.run({ properties: { name: `Evacuate`, hostId, hostName } }, async () => {
               await this.clearHost(host)
             })
@@ -552,8 +563,38 @@ const methods = {
         ? []
         : [rpuCheck('pinnedVms', 'blocking', pinnedVms, 'shutdownPinnedVms')]),
       rpuCheck('vmsNotMigratable', haEnabled ? 'info' : 'blocking', otherVms),
+      rpuCheck(
+        'vmsInvalidHvmSerial',
+        'blocking',
+        this._getVmsWithInvalidHvmSerial().map(({ id, ...hvmSerial }) => ({ type: 'VM', id, hvmSerial }))
+      ),
       rpuCheck('pausedHa', 'info', haEnabled ? [{ type: 'pool', id: this.pool.uuid }] : []),
     ]
+  },
+
+  // The VMs a rolling reboot would migrate and whose serial port is refused by
+  // an updated host (VSA-2026-063), whatever their virtualization mode
+  _getVmsWithInvalidHvmSerial() {
+    const vms = []
+    for (const vm of filter(this.objects.all, { $type: 'VM', is_control_domain: false })) {
+      const hvmSerial = getInvalidHvmSerial(vm)
+      if (hvmSerial !== undefined && (vm.power_state === 'Running' || vm.power_state === 'Paused')) {
+        vms.push({ id: vm.uuid, ...hvmSerial })
+      }
+    }
+    return vms
+  },
+
+  _assertNoInvalidHvmSerial() {
+    const vms = this._getVmsWithInvalidHvmSerial()
+    if (vms.length > 0) {
+      throw incorrectState({
+        actual: vms,
+        expected: [],
+        object: this.pool.uuid,
+        property: 'vmsInvalidHvmSerial',
+      })
+    }
   },
 
   // HA as the run found it: `ha` holds the uuids of its heartbeat SRs and its

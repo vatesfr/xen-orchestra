@@ -109,6 +109,18 @@ describe('getErrorSummary', () => {
     )
   })
 
+  it('names the VMs whose hvm_serial is refused during the run', () => {
+    const labels = mountLabels()
+
+    const error = {
+      code: 10,
+      message: 'incorrect state',
+      data: { property: 'vmsInvalidHvmSerial', expected: [], actual: [{ id: 'vm-1' }, { id: 'vm-2' }] },
+    }
+
+    expect(labels.getErrorSummary(error)).toBe(`${labels.getCheckLabel('vmsInvalidHvmSerial')} (vm-1, vm-2)`)
+  })
+
   it('is the message of any other error, without its stack', () => {
     expect(
       mountLabels().getErrorSummary({ message: 'connection lost', stack: 'Error: connection lost\n    at x' })
