@@ -1,10 +1,11 @@
 import { xoSrIdArg } from '@/modules/storage-repository/jobs/xo-sr-args.ts'
+import { useVdiMigrationSrs } from '@/modules/vdi/composables/use-vdi-migration-srs.composable.ts'
 import { xoVdisArg } from '@/modules/vdi/jobs/xo-vdi-args.ts'
 import { type FrontXoVdi, vdiFields } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
 import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
-import { defineJob, JobError, JobRunningError } from '@core/packages/job'
+import { defineJob, JobError, JobRestrictedError, JobRunningError } from '@core/packages/job'
 import type { XoTask } from '@vates/types'
 import { useI18n } from 'vue-i18n'
 
@@ -14,6 +15,8 @@ export const useXoVdiMigrateJob = defineJob('vdi.migrate', [xoVdisArg, xoSrIdArg
   const { monitorTask } = useXoTaskUtils()
 
   const { requirePrivilege } = useJobPrivilegeRequirement()
+
+  const { areMigrationSrsRestricted } = useVdiMigrationSrs()
 
   return {
     async run(vdis: FrontXoVdi[], srId: string): Promise<PromiseSettledResult<{ id: FrontXoVdi['id'] }>[]> {
@@ -44,6 +47,10 @@ export const useXoVdiMigrateJob = defineJob('vdi.migrate', [xoVdisArg, xoSrIdArg
       requirePrivilege({ resource: 'vdi', action: 'migrate-send', objects: vdis, knownFields: vdiFields })
 
       requirePrivilege({ resource: 'sr', action: 'migrate-receive', objects: {}, knownFields: [] })
+
+      if (vdis.some(vdi => areMigrationSrsRestricted(vdi))) {
+        throw new JobRestrictedError(t('permission-required'))
+      }
     },
   }
 })
