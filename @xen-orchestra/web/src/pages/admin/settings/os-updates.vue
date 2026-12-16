@@ -1,4 +1,5 @@
 <template>
+  <UiHeadBar icon="fa:download">{{ t('os-updates') }}</UiHeadBar>
   <div class="container">
     <div class="actions">
       <UiButton
@@ -57,6 +58,7 @@ import VtsBanner from '@core/components/banner/VtsBanner.vue'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
+import UiHeadBar from '@core/components/ui/head-bar/UiHeadBar.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { computed, watch } from 'vue'

@@ -37,7 +37,6 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | '/(site)/dashboard'
       | '/(site)/hosts'
-      | '/(site)/patches'
       | '/(site)/pools'
       | '/(site)/tasks'
       | '/(site)/vms'
@@ -52,13 +51,6 @@ declare module 'vue-router/auto-routes' {
     '/(site)/hosts': RouteRecordInfo<
       '/(site)/hosts',
       '/hosts',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
-    '/(site)/patches': RouteRecordInfo<
-      '/(site)/patches',
-      '/patches',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -381,6 +373,13 @@ declare module 'vue-router/auto-routes' {
     '/admin/role/templates': RouteRecordInfo<
       '/admin/role/templates',
       '/admin/role/templates',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/admin/settings/os-updates': RouteRecordInfo<
+      '/admin/settings/os-updates',
+      '/admin/settings/os-updates',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -848,7 +847,6 @@ declare module 'vue-router/auto-routes' {
         | '/(site)'
         | '/(site)/dashboard'
         | '/(site)/hosts'
-        | '/(site)/patches'
         | '/(site)/pools'
         | '/(site)/tasks'
         | '/(site)/vms'
@@ -864,12 +862,6 @@ declare module 'vue-router/auto-routes' {
     'src/pages/(site)/hosts.vue': {
       routes:
         | '/(site)/hosts'
-      views:
-        | never
-    }
-    'src/pages/(site)/patches.vue': {
-      routes:
-        | '/(site)/patches'
       views:
         | never
     }
@@ -1158,6 +1150,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/admin/role/templates.vue': {
       routes:
         | '/admin/role/templates'
+      views:
+        | never
+    }
+    'src/pages/admin/settings/os-updates.vue': {
+      routes:
+        | '/admin/settings/os-updates'
       views:
         | never
     }

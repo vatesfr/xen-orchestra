@@ -50,7 +50,10 @@ const settingsItems = computed(() => {
   const items: AdminMenuSection['items'] = [{ label: t('plugins'), href: undefined, to: { name: '/admin/plugins' } }]
 
   if (IS_XOA_BUILD) {
-    items.push({ label: XOA_NAME, href: undefined, to: { name: '/admin/settings/xoa' } })
+    items.push(
+      { label: t('os-updates'), href: undefined, to: { name: '/admin/settings/os-updates' } },
+      { label: XOA_NAME, href: undefined, to: { name: '/admin/settings/xoa' } }
+    )
   }
 
   return items
