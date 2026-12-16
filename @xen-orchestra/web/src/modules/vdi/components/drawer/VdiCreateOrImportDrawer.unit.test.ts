@@ -8,7 +8,6 @@ import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawe
 import { getInputMessage, getInputWrapper } from '@/test/find-input-labels.ts'
 import { findShownComponents } from '@/test/find-shown-components.ts'
 import { findTitles } from '@/test/find-titles.ts'
-import { findTooltipContent } from '@/test/find-tooltip-content.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { currentUserMock } from '@/test/mock-xo-current-user.ts'
@@ -129,14 +128,12 @@ it('preselects the SR the VDI is for', async () => {
 
 describe('source', () => {
   // Whether each source can be picked, and why not
-  async function findSources(wrapper: VueWrapper) {
-    return Promise.all(
-      [t('empty'), t('file'), t('url')].map(async label => {
-        const radioButton = getRadioButton(wrapper, label)
+  function findSources(wrapper: VueWrapper) {
+    return [t('empty'), t('file'), t('url')].map(label => {
+      const radioButton = getRadioButton(wrapper, label)
 
-        return [radioButton.props('disabled'), await findTooltipContent(radioButton.element)]
-      })
-    )
+      return [radioButton.props('disabled'), radioButton.props('disabledReason')]
+    })
   }
 
   it.each([
@@ -145,7 +142,7 @@ describe('source', () => {
   ])('offers the Empty and File sources for %s, and tells that the URL one is for ISO SRs', async (_, target) => {
     const wrapper = await mountDrawer({ target })
 
-    expect(await findSources(wrapper)).toEqual([
+    expect(findSources(wrapper)).toEqual([
       [false, undefined],
       [false, undefined],
       [true, t('only-available-for-iso-srs')],
@@ -156,7 +153,7 @@ describe('source', () => {
   it('offers only the URL source for an ISO SR, already chosen, and tells why not the others', async () => {
     const wrapper = await mountDrawer({ target: VDI_FORM_ISO_SR_TARGET })
 
-    expect(await findSources(wrapper)).toEqual([
+    expect(findSources(wrapper)).toEqual([
       [true, t('not-available-for-iso-srs')],
       [true, t('not-available-for-iso-srs')],
       [false, undefined],
@@ -188,6 +185,19 @@ describe('source', () => {
     })
     expect(getRadioButton(wrapper, t('file')).props()).toMatchObject({ disabled: false, disabledReason: undefined })
     expect(findShownComponents(wrapper, SOURCE_FIELDS)).toEqual([VtsFileInput])
+  })
+
+  it('tells a user not allowed to import a URL why each source of an ISO SR is disabled', async () => {
+    xoCollectionsMock.srs.value = [VDI_FORM_ISO_SR]
+    currentUserMock.logInUser()
+
+    const wrapper = await mountDrawer({ target: VDI_FORM_ISO_SR_TARGET })
+
+    expect(findSources(wrapper)).toEqual([
+      [true, t('not-available-for-iso-srs')],
+      [true, t('not-available-for-iso-srs')],
+      [true, t('permission-required')],
+    ])
   })
 
   it('gives no reason to a source every user may use', async () => {

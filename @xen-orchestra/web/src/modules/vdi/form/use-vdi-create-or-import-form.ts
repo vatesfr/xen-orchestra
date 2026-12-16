@@ -6,7 +6,7 @@ import { type BaseVdiFormData, useVdiFormBase } from '@/modules/vdi/form/use-vdi
 import type { NewVdiPayload, VdiBasePayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import type { ImportVdiFromUrlPayload } from '@/modules/vdi/jobs/xo-vdi-import-from-url.job.ts'
 import type { ImportVdiPayload } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
-import { getTargetSources, getTargetSr, isIsoSrTarget, type VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
+import { getTargetSources, getTargetSr, type VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import { required, withMessage } from '@core/packages/form-validation'
 import { whenever } from '@vueuse/core'
@@ -32,19 +32,24 @@ type VdiCreateOrImportFormData = BaseVdiFormData & {
 export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiTarget>) {
   const { t } = useI18n()
 
-  // An ISO SR only takes what the server downloads from a URL, and the server downloads into nothing else
-  const sourceDisabledReasons = computed<VdiSourceDisabledReasons>(() =>
-    isIsoSrTarget(toValue(target))
-      ? {
-          [VDI_SOURCE.EMPTY]: t('not-available-for-iso-srs'),
-          [VDI_SOURCE.FILE]: t('not-available-for-iso-srs'),
-        }
-      : { [VDI_SOURCE.URL]: t('only-available-for-iso-srs') }
-  )
-
   const { canUseSourceOnSr, restrictedSources } = useVdiSourcePrivileges(target)
 
   const targetSources = getTargetSources(toValue(target))
+
+  // A source the target cannot take is refused whatever the privileges: that reason comes first
+  function getSourceDisabledReason(source: VdiFormSource) {
+    if (!targetSources.includes(source)) {
+      return source === VDI_SOURCE.URL ? t('only-available-for-iso-srs') : t('not-available-for-iso-srs')
+    }
+
+    return restrictedSources.value.includes(source) ? t('permission-required') : undefined
+  }
+
+  const sourceDisabledReasons = computed<VdiSourceDisabledReasons>(() => ({
+    [VDI_SOURCE.EMPTY]: getSourceDisabledReason(VDI_SOURCE.EMPTY),
+    [VDI_SOURCE.FILE]: getSourceDisabledReason(VDI_SOURCE.FILE),
+    [VDI_SOURCE.URL]: getSourceDisabledReason(VDI_SOURCE.URL),
+  }))
 
   const defaultSource = targetSources.find(source => !restrictedSources.value.includes(source)) ?? targetSources[0]
 
@@ -121,7 +126,6 @@ export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiTarget>) {
 
   return {
     source: toRef(formData, 'source'),
-    restrictedSources,
     sourceDisabledReasons,
     srSelectBindings,
     nameInputBindings: useField('name_label', () => ({ label: t('vdi-name'), required: true })),

@@ -8,12 +8,7 @@
           <UiTitle>{{ t('general-information') }}</UiTitle>
           <VtsRequiredHint />
 
-          <VdiSourceSelector
-            v-model="source"
-            :disabled-reasons="sourceDisabledReasons"
-            :is-import-running
-            :restricted-sources
-          />
+          <VdiSourceSelector v-model="source" :disabled-reasons="sourceDisabledReasons" :is-import-running />
 
           <VtsFileInput v-if="source === VDI_SOURCE.FILE" v-bind="fileBindings" />
 
@@ -91,7 +86,6 @@ const { t } = useI18n()
 
 const {
   source,
-  restrictedSources,
   sourceDisabledReasons,
   srSelectBindings,
   nameInputBindings,

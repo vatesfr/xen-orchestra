@@ -225,7 +225,7 @@ describe('for a user allowed to create on an SR and to import on another one', (
   })
 
   it('restricts no source', async () => {
-    expect((await mountForm()).form.restrictedSources.value).toEqual([])
+    expect((await mountForm()).form.sourceDisabledReasons.value).toEqual({ url: t('only-available-for-iso-srs') })
   })
 
   it.each([
@@ -268,7 +268,7 @@ describe('for a user allowed to import only', () => {
   it('restricts the Empty source and starts on the File one', async () => {
     const { form } = await mountForm()
 
-    expect(form.restrictedSources.value).toEqual([VDI_SOURCE.EMPTY])
+    expect(form.sourceDisabledReasons.value).toMatchObject({ empty: t('permission-required'), file: undefined })
     expect(form.source.value).toBe(VDI_SOURCE.FILE)
   })
 
@@ -294,7 +294,7 @@ describe('for a user allowed to import a URL into another ISO SR than the ISO SR
     const { form } = await mountForm(VDI_FORM_ISO_SR_TARGET)
 
     expect(form.source.value).toBe(VDI_SOURCE.URL)
-    expect(form.restrictedSources.value).toEqual([])
+    expect(form.sourceDisabledReasons.value.url).toBeUndefined()
   })
 
   it('offers only the ISO SR the URL source is allowed on', async () => {
@@ -321,7 +321,11 @@ describe('for a user not allowed to import a URL', () => {
     const { form } = await mountForm(VDI_FORM_ISO_SR_TARGET)
 
     expect(form.source.value).toBe(VDI_SOURCE.URL)
-    expect(form.restrictedSources.value).toEqual([VDI_SOURCE.URL])
+    expect(form.sourceDisabledReasons.value).toEqual({
+      empty: t('not-available-for-iso-srs'),
+      file: t('not-available-for-iso-srs'),
+      url: t('permission-required'),
+    })
   })
 })
 
