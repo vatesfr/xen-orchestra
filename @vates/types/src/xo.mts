@@ -204,10 +204,11 @@ export type XoVmBackupArchive = {
   jobId: XoVmBackupJob['id']
   mode: XoVmBackupJob['mode']
   scheduleId: XoSchedule['id']
-  /** Transferred size */
   size: number
   /** Space used on the backup repository, if known */
   sizeOnDisk?: number
+  /** Transferred size */
+  transferredSize?: number
   timestamp: number
   vm: {
     uuid: XoVm['uuid']
