@@ -2,14 +2,18 @@ import { type ImportVdiPayload, useXoVdiImportJob } from '@/modules/vdi/jobs/xo-
 import { hasRequested, hasUploaded } from '@/test/fetch-requests.ts'
 import { itCannotRun, itCanRun } from '@/test/job-cases.ts'
 import { expectJobRunning, mountConcurrentJobs } from '@/test/job-running.ts'
+import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import {
+  createVdiUploadPrivilege,
   DETACHED_IMPORT_VDI_PAYLOAD,
   getVdiAttachBody,
   getVdiBaseCannotRunCases,
   IMPORT_VDI_PAYLOAD,
   stubVdiCreated,
   stubVdiJobFailure,
+  VDI_ATTACH_PRIVILEGE,
   VDI_FORM_SR,
   VDI_FORM_VDI_ID,
 } from '@/test/vdi-form-fixtures.ts'
@@ -19,6 +23,13 @@ import { VBD_MODE } from '@vates/types'
 import { nextTick } from 'vue'
 
 const UPLOAD_ENDPOINT = `srs/${VDI_FORM_SR.id}/vdis?format=raw&name_label=VDI`
+
+mockXoCollections('sr')
+
+beforeEach(() => {
+  xoCollectionsMock.reset()
+  xoCollectionsMock.srs.value = [VDI_FORM_SR]
+})
 
 function mountImportJob(payload: ImportVdiPayload | undefined) {
   return mountComposableWithI18n(() => useXoVdiImportJob(payload))
@@ -114,4 +125,38 @@ describe('errorMessage', () => {
   ])
 
   itCanRun([{ name: 'can run with a complete payload', mountJob: () => mountImportJob(IMPORT_VDI_PAYLOAD) }])
+})
+
+describe('isRestricted', () => {
+  it.each([
+    ['is set for a user not allowed to import a file to the SR', [], true],
+    ['is not set for a user allowed to import a file to the SR', [createVdiUploadPrivilege()], false],
+  ])('%s', (_, privileges, isRestricted) => {
+    currentUserMock.logInUser(privileges)
+
+    const job = mountImportJob(DETACHED_IMPORT_VDI_PAYLOAD)
+
+    expect(job.isRestricted).toBe(isRestricted)
+    expect(job.canRun).toBe(!isRestricted)
+  })
+
+  it('is not set for an SR that is not known: the server decides', () => {
+    xoCollectionsMock.srs.value = []
+    currentUserMock.logInUser()
+
+    expect(mountImportJob(DETACHED_IMPORT_VDI_PAYLOAD).isRestricted).toBe(false)
+  })
+
+  it.each([
+    ['is set for a user not allowed to attach the VDI to the VM', [createVdiUploadPrivilege()], true],
+    [
+      'is not set for a user also allowed to attach the VDI to the VM',
+      [createVdiUploadPrivilege(), VDI_ATTACH_PRIVILEGE],
+      false,
+    ],
+  ])('%s', (_, privileges, isRestricted) => {
+    currentUserMock.logInUser(privileges)
+
+    expect(mountImportJob(IMPORT_VDI_PAYLOAD).isRestricted).toBe(isRestricted)
+  })
 })

@@ -5,10 +5,13 @@ import {
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { itCannotRun, itCanRun, itRejectsWithRequestError } from '@/test/job-cases.ts'
 import { mountConcurrentJobs } from '@/test/job-running.ts'
+import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { answerPostsWithTask, mockXoTaskUtils, taskUtilsMock } from '@/test/mock-xo-task-utils.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 import {
+  createVdiUrlImportPrivilege,
   getVdiBaseCannotRunCases,
   IMPORT_VDI_FROM_URL_PAYLOAD,
   VDI_FORM_ISO_SR,
@@ -26,7 +29,11 @@ const { monitorTask } = taskUtilsMock
 // The task collection would open an SSE subscription
 mockXoTaskUtils()
 
+mockXoCollections('sr')
+
 beforeEach(() => {
+  xoCollectionsMock.reset()
+  xoCollectionsMock.srs.value = [VDI_FORM_ISO_SR]
   taskUtilsMock.reset()
   monitorTask.mockResolvedValue({ id: VDI_FORM_VDI_ID })
 
@@ -94,4 +101,25 @@ describe('errorMessage', () => {
   ])
 
   itCanRun([{ name: 'can run with a complete payload', mountJob: () => mountImportJob(IMPORT_VDI_FROM_URL_PAYLOAD) }])
+})
+
+describe('isRestricted', () => {
+  it.each([
+    ['is set for a user not allowed to import a URL to the SR', [], true],
+    ['is not set for a user allowed to import a URL to the SR', [createVdiUrlImportPrivilege()], false],
+  ])('%s', (_, privileges, isRestricted) => {
+    currentUserMock.logInUser(privileges)
+
+    const job = mountImportJob(IMPORT_VDI_FROM_URL_PAYLOAD)
+
+    expect(job.isRestricted).toBe(isRestricted)
+    expect(job.canRun).toBe(!isRestricted)
+  })
+
+  it('is not set for an SR that is not known: the server decides', () => {
+    xoCollectionsMock.srs.value = []
+    currentUserMock.logInUser()
+
+    expect(mountImportJob(IMPORT_VDI_FROM_URL_PAYLOAD).isRestricted).toBe(false)
+  })
 })
