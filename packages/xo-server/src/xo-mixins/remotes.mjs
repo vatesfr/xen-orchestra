@@ -142,7 +142,7 @@ export default class {
     })
   }
 
-  @synchronized.withKey(remote => (typeof remote === 'string' ? remote : remote.id))
+  @synchronized.withKey(remote => (typeof remote === 'string' ? remote : remote?.id))
   async getRemoteHandler(remote) {
     if (typeof remote === 'string') {
       remote = await this._getRemote(remote)
