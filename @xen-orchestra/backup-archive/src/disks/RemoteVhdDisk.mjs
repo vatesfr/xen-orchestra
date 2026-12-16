@@ -397,8 +397,9 @@ export class RemoteVhdDisk extends RemoteDisk {
    * - the disk its alias now points to, if a finished merge retargeted it (this disk was the last of the chain)
    * - the ancestor of a merge now running on this disk, the first entry of the chain in its state file
    *
-   * Rejects with ENOENT if the alias is gone: this disk was an intermediate of a finished merge, its blocks are in
-   * the disk the last one became (see RemoteVhdDiskChain).
+   * During the cleanup of a merge, the aliases are removed before the state file (the children's first, the
+   * ancestor's last): a missing alias is not a source. Empty if this disk was an intermediate of a finished merge:
+   * its blocks are in the disk the last one became (see RemoteVhdDiskChain).
    *
    * @returns {Promise<RemoteVhdDisk[]>}
    */
@@ -408,7 +409,16 @@ export class RemoteVhdDisk extends RemoteDisk {
 
     /** @type {string[]} */
     const sourcePaths = []
-    if ((await resolveVhdAlias(handler, path)) !== this.#dataPath) {
+    let aliasTarget
+    try {
+      aliasTarget = await resolveVhdAlias(handler, path)
+    } catch (error) {
+      // the alias is removed during the cleanup of a merge, then recreated if this disk was the last of its chain
+      if (error.code !== 'ENOENT') {
+        throw error
+      }
+    }
+    if (aliasTarget !== undefined && aliasTarget !== this.#dataPath) {
       sourcePaths.push(path)
     }
 
@@ -429,12 +439,24 @@ export class RemoteVhdDisk extends RemoteDisk {
       const source = new RemoteVhdDisk({ handler, path: sourcePath, rawBlocksCompression: this.#rawBlocksCompression })
       // the footer of an ancestor is rewritten at the end of the merge, the block indexes are not needed: the
       // blocks are read by path
-      await source.init({ force: true, ignoreBlockIndexes: true })
+      try {
+        await source.init({ force: true, ignoreBlockIndexes: true })
+      } catch (error) {
+        // the ancestor's alias is removed at the end of the cleanup, before the state file: its data is then reached
+        // through the retargeted alias of the last child
+        if (error.code !== 'ENOENT') {
+          throw error
+        }
+        continue
+      }
       this.#openedSources.push(source)
       sources.push(source)
     }
     if (sources.length !== 0) {
-      info('blocks moved by a merge, reading them from the merged disks', { disk: path, sources: sourcePaths })
+      info('blocks moved by a merge, reading them from the merged disks', {
+        disk: path,
+        sources: sources.map(source => source.#path),
+      })
     }
     return sources
   }
