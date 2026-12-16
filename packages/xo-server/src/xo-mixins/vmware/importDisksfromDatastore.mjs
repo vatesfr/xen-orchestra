@@ -14,6 +14,7 @@ import {
   VDI_DISK_PATH_KEY,
   VDI_LEGACY_CID_KEY,
 } from './_diskIdentity.mjs'
+import { getDataMap } from './_getDataMap.mjs'
 
 const { warn } = createLogger('xo:importdiskfromdatastore')
 
@@ -122,13 +123,8 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
     Task.info(`no reference disk found, fall back a full import`)
   }
 
-  // asked in both cases: the blocks written since `baseDiskPath`, or every block the disk uses.
-  // `undefined` when the host cannot answer for a whole disk, `importStream` then reads all of it
-  const dataMap = await esxi.getDataMap(vmId, datastoreName, diskPath, {
-    baseDiskPath,
-    changeTracking,
-    signal: Task.abortSignal,
-  })
+  // `undefined` when the host cannot answer, `importStream` then reads all of it
+  const dataMap = await getDataMap({ esxi, vmId, datastoreName, diskPath, baseDiskPath, changeTracking })
   try {
     if (!existingVdi) {
       Task.info(`create a new VDI for ${diskPath}`)
