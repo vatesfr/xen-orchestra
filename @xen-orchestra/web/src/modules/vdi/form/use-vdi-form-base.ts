@@ -5,20 +5,10 @@ import {
   type FrontXoSr,
   useXoSrCollection,
 } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
-import {
-  isIsoSrOfPool,
-  isSrReachableFromHost,
-  isWritableSrOfPool,
-} from '@/modules/storage-repository/utils/xo-sr.util.ts'
+import { isSrReachableFromHost } from '@/modules/storage-repository/utils/xo-sr.util.ts'
 import { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
-import {
-  getTargetHostId,
-  getTargetPoolId,
-  getTargetVm,
-  isIsoSrTarget,
-  type VdiTarget,
-} from '@/modules/vdi/utils/vdi-target.util.ts'
+import { getTargetVm, isSrOfferedForTarget, type VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { useXoVmDisksSrs } from '@/modules/vm/composables/xo-vm-disks-srs.composable.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import { objectIcon } from '@core/icons'
@@ -53,8 +43,6 @@ export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknow
 
   const vm = computed(() => getTargetVm(target.value))
 
-  const poolId = computed(() => getTargetPoolId(target.value))
-
   const baseConfig: FormValidationConfig<BaseVdiFormData> = {
     errors: {
       onSubmit: () => ({
@@ -75,18 +63,9 @@ export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknow
 
   const { srs: vmVdiSrs } = useXoVmDisksSrs(vm)
 
-  const availableSrs = computed(() => {
-    // An ISO SR target can only be swapped for another ISO SR
-    const isAvailableSrOfPool = isIsoSrTarget(target.value) ? isIsoSrOfPool : isWritableSrOfPool
-    const hostId = getTargetHostId(target.value)
-
-    return srs.value.filter(
-      sr =>
-        isAvailableSrOfPool(sr, poolId.value) &&
-        (hostId === undefined || isSrReachableFromHost(sr, hostId)) &&
-        isSrSelectable(sr)
-    )
-  })
+  const availableSrs = computed(() =>
+    srs.value.filter(sr => isSrOfferedForTarget(sr, target.value) && isSrSelectable(sr))
+  )
 
   const vmVbds = useGetVbdsByIds(() => vm.value?.$VBDs ?? [])
 

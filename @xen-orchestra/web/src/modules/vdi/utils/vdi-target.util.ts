@@ -1,6 +1,11 @@
 import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
-import { isIsoSr } from '@/modules/storage-repository/utils/xo-sr.util.ts'
+import {
+  isIsoSr,
+  isIsoSrOfPool,
+  isSrReachableFromHost,
+  isWritableSrOfPool,
+} from '@/modules/storage-repository/utils/xo-sr.util.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 
 // What the VDI is for: a VM, which it is then attached to, or an SR, where it stays unattached.
@@ -27,4 +32,13 @@ export function isIsoSrTarget(target: VdiTarget): boolean {
   const sr = getTargetSr(target)
 
   return sr !== undefined && isIsoSr(sr)
+}
+
+// Whether the VDI of this target can go to this SR
+export function isSrOfferedForTarget(sr: FrontXoSr, target: VdiTarget): boolean {
+  // An ISO SR target can only be swapped for another ISO SR
+  const isOfferedSrOfPool = isIsoSrTarget(target) ? isIsoSrOfPool : isWritableSrOfPool
+  const hostId = getTargetHostId(target)
+
+  return isOfferedSrOfPool(sr, getTargetPoolId(target)) && (hostId === undefined || isSrReachableFromHost(sr, hostId))
 }
