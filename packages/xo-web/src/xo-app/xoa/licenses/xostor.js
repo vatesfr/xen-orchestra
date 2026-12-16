@@ -109,7 +109,7 @@ const INDIVIDUAL_ACTIONS = [
   {
     label: _('productSupport'),
     icon: 'support',
-    handler: () => window.open('https://xen-orchestra.com'),
+    handler: () => window.open('https://account.vates.tech/#/support'),
   },
 ]
 

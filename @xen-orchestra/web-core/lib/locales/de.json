@@ -32,7 +32,6 @@
   "action:create-internal-network": "Internen Netzwerk erstellen",
   "action:create-network": "Netzwerk erstellen",
   "action:create-traffic-rule": "Traffic-Regel erstellen",
-  "action:create-vdi": "VDI erstellen",
   "action:delete": "Löschen",
   "action:delete-filter": "Filter löschen",
   "action:delete-group": "Gruppe löschen",

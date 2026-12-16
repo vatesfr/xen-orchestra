@@ -16,6 +16,7 @@ export function useVifConnection(options: { vifs: MaybeRefOrGetter<FrontXoVif[]>
     canRun: canConnectVifs,
     isRunning: isConnectingVifs,
     errorMessage: connectVifsErrorMessage,
+    isRestricted: isConnectVifsRestricted,
   } = useXoVifConnectJob(vifs, vm)
 
   const {
@@ -23,6 +24,7 @@ export function useVifConnection(options: { vifs: MaybeRefOrGetter<FrontXoVif[]>
     canRun: canDisconnectVifs,
     isRunning: isDisconnectingVifs,
     errorMessage: disconnectVifsErrorMessage,
+    isRestricted: isDisconnectVifsRestricted,
   } = useXoVifDisconnectJob(vifs, vm)
 
   const { open } = useOverlay({
@@ -66,5 +68,7 @@ export function useVifConnection(options: { vifs: MaybeRefOrGetter<FrontXoVif[]>
     isDisconnectingVifs,
     connectVifsErrorMessage,
     disconnectVifsErrorMessage,
+    isConnectVifsRestricted,
+    isDisconnectVifsRestricted,
   }
 }

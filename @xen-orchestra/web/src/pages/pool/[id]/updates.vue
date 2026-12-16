@@ -5,12 +5,7 @@
       <UiAlert v-if="hasRecoveryError && recovery !== undefined" accent="warning">
         {{ t('rolling-update:stale-record') }}
       </UiAlert>
-      <VtsStateHero
-        v-if="!isRecoveryReady || (isCheckingPatches && recovery === undefined)"
-        format="page"
-        type="busy"
-        size="medium"
-      />
+      <VtsStateHero v-if="isLoading" format="page" type="busy" size="medium" />
       <VtsStateHero v-else-if="hasRecoveryError && recovery === undefined" format="page" type="error" size="medium">
         {{ t('error-no-data') }}
       </VtsStateHero>
@@ -42,6 +37,7 @@
         :pool
         :is-starting="isStartingRollingUpdate"
         :can-start="canStartRollingUpdate"
+        :restricted="isRollingUpdateRestricted"
         @start="startRollingUpdate()"
       />
     </div>
@@ -88,12 +84,13 @@ const {
   hasRecoveryError,
   isCheckingPatches,
   actionError,
+  isRollingUpdateRestricted,
   runAndReload,
 } = usePoolRollingUpdateState(() => pool)
 
 const { startRollingUpdate, canStartRollingUpdate, isStartingRollingUpdate } = usePoolRollingUpdateStart(
   () => pool,
-  () => state.value === 'before-start',
+  () => state.value === 'before-start' && !isRollingUpdateRestricted.value,
   runAndReload
 )
 
@@ -117,6 +114,14 @@ const {
   restoringRollingUpdateItem,
   restoredRollingUpdateItems,
 } = usePoolRollingUpdateItemRestore(() => pool, runAndReload)
+
+const isLoading = computed(() => {
+  if (isRollingUpdateRestricted.value) {
+    return false
+  }
+
+  return !isRecoveryReady.value || (isCheckingPatches.value && recovery.value === undefined)
+})
 
 const isBusy = computed(
   () =>

@@ -3,6 +3,7 @@ import type {
   FrontXoServer,
   useXoServerCollection as realUseXoServerCollection,
 } from '@/modules/server/remote-resources/use-xo-server-collection.ts'
+import { createMockCollection } from '@/test/find-by-id.ts'
 import { groupBy } from '@/test/group-by.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
 import { computed, ref } from 'vue'
@@ -17,7 +18,7 @@ export const serverCollectionMock = {
 
 // Mocked with `mockXoServerCollection()`: as in the real collection, `serverByPool` leaves out the servers of no pool
 export const useXoServerCollection = (() => ({
-  servers: serverCollectionMock.servers,
+  ...createMockCollection('Server', 'Servers', serverCollectionMock.servers),
   serverByPool: computed(() =>
     groupBy(
       serverCollectionMock.servers.value.filter(server => server.poolId !== undefined),

@@ -37,7 +37,6 @@
   "action:create-internal-network": "Criar rede interna",
   "action:create-network": "Criar rede",
   "action:create-traffic-rule": "Criar regra de tráfego",
-  "action:create-vdi": "Criar VDI",
   "action:create-vif": "Criar VIF",
   "action:delete": "Eliminar",
   "action:delete-filter": "Eliminar filtro",

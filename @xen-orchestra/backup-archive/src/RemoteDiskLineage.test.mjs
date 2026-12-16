@@ -16,7 +16,7 @@ import { VHDFOOTER, VHDHEADER } from './tests.fixtures.mjs'
 // NOT go through `../dist/`, which would make `tsc` pull the emitted declarations back in as
 // inputs (TS5055) — the `*.integ.mjs` files can only do that because tsconfig excludes them.
 /* eslint-disable n/no-missing-import */
-import { RemoteDiskLineage } from './RemoteDiskLineage.mjs'
+import { createMergeProgressReporter, RemoteDiskLineage } from './RemoteDiskLineage.mjs'
 /* eslint-enable n/no-missing-import */
 
 const { beforeEach, afterEach, describe } = test
@@ -81,12 +81,13 @@ async function writeMergeState(parent, { chain, step = 'mergeBlocks' }) {
   return statePath
 }
 
-async function cleanLineage({ activeDisks = [], lineageDir = vdiDir, merge = false, signal } = {}) {
+async function cleanLineage({ activeDisks = [], lineageDir = vdiDir, merge = false, onProgress, signal } = {}) {
   const warnings = []
   const infos = []
   const lineage = new RemoteDiskLineage(handler, lineageDir, {
     remove: true,
     merge,
+    onProgress,
     signal,
     logInfo: (message, data) => infos.push({ message, data }),
     logWarn: (message, data) => warnings.push({ message, data }),
@@ -346,5 +347,74 @@ describe('RemoteDiskLineage.clean() with a signal', { concurrency: 1 }, () => {
       [...result.mergedDisks.keys(), ...result.mergesLeft].sort(),
       chains.map(({ child }) => normalize(child.aliasPath)).sort()
     )
+  })
+})
+
+describe('RemoteDiskLineage.clean() progress of the merges', { concurrency: 1 }, () => {
+  // runs `fn` in a task, as a backup does, and returns the values of the `progress` property of the `merge` task
+  async function mergeProgress(fn) {
+    const events = []
+    await new Task({ onProgress: event => events.push(event) }).run(fn)
+    const { id } = events.find(event => event.type === 'start' && event.properties?.name === 'merge')
+    return events
+      .filter(event => event.type === 'property' && event.id === id && event.name === 'progress')
+      .map(event => event.value)
+  }
+
+  test('sets the progress of the merge task when the percentage of the blocks merged changes', async () => {
+    const base = await generateDisk('base')
+    const child = await generateDisk('child', { parent: base })
+
+    const progress = await mergeProgress(() => cleanLineage({ activeDisks: [child], merge: true }))
+
+    assert.deepEqual(progress, [0, 100])
+  })
+
+  test('sets the progress again after 30 seconds without a change', async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+    const base = await generateDisk('base')
+    const child = await generateDisk('child', { parent: base })
+    // each write of the state during the blocks takes 30 seconds: the last one comes between the last block and the
+    // final report of the merge
+    const writeFile = handler.writeFile.bind(handler)
+    handler.writeFile = async (path, data, ...args) => {
+      if (String(path).endsWith('.merge.json') && JSON.parse(data).step === 'mergeBlocks') {
+        t.mock.timers.tick(30e3)
+      }
+      return writeFile(path, data, ...args)
+    }
+
+    const progress = await mergeProgress(() => cleanLineage({ activeDisks: [child], merge: true }))
+
+    assert.deepEqual(progress, [0, 100, 100])
+  })
+
+  test('still calls the onProgress option', async () => {
+    const base = await generateDisk('base')
+    const child = await generateDisk('child', { parent: base })
+    const calls = []
+
+    await mergeProgress(() =>
+      cleanLineage({ activeDisks: [child], merge: true, onProgress: progress => calls.push(progress) })
+    )
+
+    assert.deepEqual(calls.at(-1), { total: 1, done: 1 })
+  })
+
+  test('sets nothing once the merge task has ended, as when another merge of the task failed', async () => {
+    const task = new Task({ onProgress: () => {} })
+    await task.run(() => {})
+
+    // the task rejects any event once ended
+    assert.doesNotThrow(() => createMergeProgressReporter(task)({ total: 2, done: 1 }))
+  })
+
+  test('sets nothing outside a task', async () => {
+    const base = await generateDisk('base')
+    const child = await generateDisk('child', { parent: base })
+
+    const { result } = await cleanLineage({ activeDisks: [child], merge: true })
+
+    assert.deepEqual([...result.mergedDisks.keys()], [normalize(child.aliasPath)])
   })
 })

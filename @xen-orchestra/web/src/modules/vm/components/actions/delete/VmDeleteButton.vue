@@ -1,5 +1,11 @@
 <template>
-  <MenuItem icon="action:delete" :busy="isDeletingVms" accent="danger" @click="openModal()">
+  <MenuItem
+    icon="action:delete"
+    :busy="isDeletingVms"
+    :restricted="isDeleteVmsRestricted"
+    accent="danger"
+    @click="openModal()"
+  >
     {{ t('action:delete') }}
   </MenuItem>
 </template>
@@ -18,7 +24,7 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { deleteVms, canDeleteVms, isDeletingVms } = useVmDelete(() => [vm])
+const { deleteVms, canDeleteVms, isDeletingVms, isDeleteVmsRestricted } = useVmDelete(() => [vm])
 
 const { xo5VmAdvancedHref } = useXo5VmRoute(() => vm)
 

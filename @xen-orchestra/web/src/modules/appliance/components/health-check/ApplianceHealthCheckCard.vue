@@ -9,7 +9,7 @@
           <span class="typo-h3">{{ t('appliance:health-check-not-in-xo-6-yet') }}</span>
           <span class="description typo-body-regular">{{ t('appliance:health-check-building-use-xo-5') }}</span>
         </div>
-        <UiLink :href="buildXo5Route('/xoa/support')" size="medium">
+        <UiLink :href="healthCheckUrl" size="medium">
           {{ t('appliance:open-health-check-in-xo-5') }}
         </UiLink>
       </div>
@@ -24,6 +24,7 @@ import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import { useUiStore } from '@core/stores/ui.store.ts'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -31,6 +32,8 @@ const { t } = useI18n()
 const uiStore = useUiStore()
 
 const { buildXo5Route } = useXoRoutes()
+
+const healthCheckUrl = computed(() => buildXo5Route('/xoa/support'))
 </script>
 
 <style lang="postcss" scoped>

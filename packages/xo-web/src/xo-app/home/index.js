@@ -386,7 +386,7 @@ class NoObjectsWithoutServers extends Component {
                 </Col>
                 <Col mediumSize={6}>
                   <a
-                    href='https://xen-orchestra.com/#!/member/support'
+                    href='https://account.vates.tech/#/support'
                     rel='noopener noreferrer'
                     target='_blank'
                     className='btn btn-link'

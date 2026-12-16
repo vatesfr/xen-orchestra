@@ -7,6 +7,7 @@
   <VtsChangeStateMenuItem v-else-if="layout === 'change-state-submenu'">
     <VmPowerStateActions :vm />
   </VtsChangeStateMenuItem>
+  <VmEditButton :vm />
   <VmMigrateButton v-if="!exclude.migrate" :vm />
   <VmSnapshotButton v-if="!exclude.snapshot" :vm />
   <VmDuplicateButton :vm />
@@ -18,6 +19,7 @@
 <script lang="ts" setup>
 import VmDeleteButton from '@/modules/vm/components/actions/delete/VmDeleteButton.vue'
 import VmDuplicateButton from '@/modules/vm/components/actions/duplicate/VmDuplicateButton.vue'
+import VmEditButton from '@/modules/vm/components/actions/edit/VmEditButton.vue'
 import VmExportButton from '@/modules/vm/components/actions/export/VmExportButton.vue'
 import VmMigrateButton from '@/modules/vm/components/actions/migrate/VmMigrateButton.vue'
 import VmSnapshotButton from '@/modules/vm/components/actions/snapshot/VmSnapshotButton.vue'

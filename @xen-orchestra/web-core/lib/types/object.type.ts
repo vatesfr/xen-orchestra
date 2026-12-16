@@ -1,4 +1,4 @@
-export type ObjectType = 'vm' | 'host'
+export type ObjectType = 'vm' | 'host' | 'proxy'
 
 export type VmActions = 'reboot' | 'shutdown' | 'force-reboot' | 'force-shutdown'
 export type HostActions =
@@ -16,6 +16,7 @@ export type HostActions =
   | 'emergency-shutdown'
   | 'enable-ssh'
   | 'disable-ssh'
+export type ProxyActions = 'upgrade' | 'force-upgrade' | 'upgrade-anyway'
 
 export type VmBlockedOperations =
   | 'clean_shutdown'
@@ -30,4 +31,5 @@ export type VmBlockedOperations =
 export type ActionsByObject = {
   vm: VmActions
   host: HostActions
+  proxy: ProxyActions
 }

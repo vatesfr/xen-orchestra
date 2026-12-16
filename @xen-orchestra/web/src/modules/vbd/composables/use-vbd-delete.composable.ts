@@ -20,6 +20,7 @@ export function useVbdDelete(options: {
     canRun: canDeleteVbds,
     isRunning: isDeletingVbds,
     errorMessage: deleteVbdsErrorMessage,
+    isRestricted: isDeleteVbdsRestricted,
   } = useXoVbdDeleteJob(vbds, vm)
 
   const { open } = useOverlay({
@@ -45,5 +46,5 @@ export function useVbdDelete(options: {
     return open({ props: { count: vbds.value.length } })
   }
 
-  return { deleteVbds, canDeleteVbds, isDeletingVbds, deleteVbdsErrorMessage }
+  return { deleteVbds, canDeleteVbds, isDeletingVbds, deleteVbdsErrorMessage, isDeleteVbdsRestricted }
 }

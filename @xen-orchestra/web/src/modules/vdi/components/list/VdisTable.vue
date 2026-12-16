@@ -115,6 +115,8 @@ const { HeadCells, BodyCells } = useVdiColumns({
       isDisconnectingVbds,
       connectVbdsErrorMessage,
       disconnectVbdsErrorMessage,
+      isConnectVbdsRestricted,
+      isDisconnectVbdsRestricted,
     } = useVbdConnection({
       vbds: () => (vbd.value ? [vbd.value] : []),
       vm: () => vm,
@@ -128,6 +130,7 @@ const { HeadCells, BodyCells } = useVdiColumns({
           icon: 'action:connect',
           onClick: () => connectVbds(),
           disabled: !canConnectVbds.value,
+          restricted: isConnectVbdsRestricted.value,
           busy: isConnectingVbds.value,
           hint: canConnectVbds.value ? undefined : connectVbdsErrorMessage.value,
         } satisfies ActionItem,
@@ -136,6 +139,7 @@ const { HeadCells, BodyCells } = useVdiColumns({
           icon: 'action:disconnect',
           onClick: () => disconnectVbds(),
           disabled: !canDisconnectVbds.value,
+          restricted: isDisconnectVbdsRestricted.value,
           busy: isDisconnectingVbds.value,
           hint: canDisconnectVbds.value ? undefined : disconnectVbdsErrorMessage.value,
         } satisfies ActionItem,
@@ -143,19 +147,21 @@ const { HeadCells, BodyCells } = useVdiColumns({
       'connect'
     )
 
-    const { deleteVbds, canDeleteVbds, isDeletingVbds, deleteVbdsErrorMessage } = useVbdDelete({
+    const { deleteVbds, canDeleteVbds, isDeletingVbds, deleteVbdsErrorMessage, isDeleteVbdsRestricted } = useVbdDelete({
       vbds: () => (vbd.value ? [vbd.value] : []),
       vm: () => vm,
     })
 
-    const { deleteVdis, canDeleteVdis, isDeletingVdis, deleteVdisErrorMessage } = useVdiDelete({
+    const { deleteVdis, canDeleteVdis, isDeletingVdis, deleteVdisErrorMessage, isDeleteVdisRestricted } = useVdiDelete({
       vdis: () => [vdi],
       vm: () => vm,
     })
 
-    const { exportVdi, isExportingVdi } = useVdiExport(() => vdi)
+    const { exportVdi, isExportingVdi, isExportVdiRestricted } = useVdiExport(() => vdi)
 
-    const { migrateVdi, canMigrateVdi, isMigratingVdi, migrateVdiErrorMessage } = useVdiMigrate(() => vdi)
+    const { migrateVdi, canMigrateVdi, isMigratingVdi, migrateVdiErrorMessage, isMigrateVdiRestricted } = useVdiMigrate(
+      () => vdi
+    )
 
     const runningAction = computed(() => {
       if (isMigratingVdi.value) {
@@ -217,6 +223,7 @@ const { HeadCells, BodyCells } = useVdiColumns({
               hint: !canMigrateVdi.value ? migrateVdiErrorMessage.value : undefined,
               onClick: () => migrateVdi(),
               disabled: !canMigrateVdi.value,
+              restricted: isMigrateVdiRestricted.value,
               busy: isMigratingVdi.value,
             },
             {
@@ -228,6 +235,7 @@ const { HeadCells, BodyCells } = useVdiColumns({
                   icon: 'action:download',
                   onClick: () => exportVdi(),
                   busy: isExportingVdi.value,
+                  restricted: isExportVdiRestricted.value,
                 },
               ],
             },
@@ -239,6 +247,7 @@ const { HeadCells, BodyCells } = useVdiColumns({
                     icon: 'action:detach',
                     onClick: () => deleteVbds(),
                     disabled: !canDeleteVbds.value,
+                    restricted: isDeleteVbdsRestricted.value,
                     busy: isDeletingVbds.value,
                   } satisfies ActionItem,
                 ]
@@ -249,6 +258,7 @@ const { HeadCells, BodyCells } = useVdiColumns({
               icon: 'action:delete',
               onClick: () => deleteVdis(),
               disabled: !canDeleteVdis.value,
+              restricted: isDeleteVdisRestricted.value,
               busy: isDeletingVdis.value,
               accent: 'danger',
             },

@@ -119,7 +119,7 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
       network.value ? getPoolNetworkRoute(network.value.$pool, network.value.id) : undefined
     )
 
-    const { deleteVifs, canDeleteVifs, isDeletingVifs } = useVifDelete(() => [vif])
+    const { deleteVifs, canDeleteVifs, isDeletingVifs, isDeleteVifsRestricted } = useVifDelete(() => [vif])
 
     const {
       connectVifs,
@@ -130,6 +130,8 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
       isDisconnectingVifs,
       connectVifsErrorMessage,
       disconnectVifsErrorMessage,
+      isConnectVifsRestricted,
+      isDisconnectVifsRestricted,
     } = useVifConnection({
       vifs: () => [vif],
       vm: () => vm,
@@ -143,6 +145,7 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
           icon: 'action:connect',
           onClick: () => connectVifs(),
           disabled: !canConnectVifs.value,
+          restricted: isConnectVifsRestricted.value,
           busy: isConnectingVifs.value,
           hint: canConnectVifs.value ? undefined : connectVifsErrorMessage.value,
         } satisfies ActionItem,
@@ -151,6 +154,7 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
           icon: 'action:disconnect',
           onClick: () => disconnectVifs(),
           disabled: !canDisconnectVifs.value,
+          restricted: isDisconnectVifsRestricted.value,
           busy: isDisconnectingVifs.value,
           hint: canDisconnectVifs.value ? undefined : disconnectVifsErrorMessage.value,
         } satisfies ActionItem,
@@ -190,6 +194,7 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
               icon: 'action:delete',
               onClick: () => deleteVifs(),
               disabled: !canDeleteVifs.value,
+              restricted: isDeleteVifsRestricted.value,
               busy: isDeletingVifs.value,
               accent: 'danger',
             },
