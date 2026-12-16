@@ -12,7 +12,8 @@ import type {
 import { useFormValidation } from '@core/packages/form-validation'
 import type { FormValidationConfig } from '@core/packages/form-validation/types.ts'
 import type { EmptyObject, MaybeArray } from '@core/types/utility.type.ts'
-import { toRef, type MaybeRefOrGetter, type ComputedRef, type Ref } from 'vue'
+import { cloneDeep, isEqual } from 'lodash-es'
+import { shallowReactive, toRaw, toRef, type MaybeRefOrGetter, type ComputedRef, type Ref } from 'vue'
 
 export type ModelBinding<T> = { modelValue: T; 'onUpdate:modelValue': (value: T) => void }
 
@@ -59,9 +60,42 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
   config: FormValidationConfig<TData>
 ) {
   const { useField: useBindingField, useSelect: useBindingSelect } = useFormBindings(data)
-  const { errors: rawErrors, warnings: rawWarnings, validate, reset, handleBlur } = useFormValidation(data, config)
+  const {
+    errors: rawErrors,
+    warnings: rawWarnings,
+    validate,
+    reset: resetValidation,
+    handleBlur: handleValidationBlur,
+  } = useFormValidation(data, config)
 
   const selectRegistry = new Map<FormSelectId, keyof TData>()
+
+  const initialData = cloneDeep(toRaw(data))
+
+  const leftFields = shallowReactive(new Set<keyof TData>())
+
+  function handleBlur(key: keyof TData) {
+    handleValidationBlur(key)
+    leftFields.add(key)
+  }
+
+  function reset() {
+    resetValidation()
+    leftFields.clear()
+  }
+
+  function isChanged(key: keyof TData) {
+    return !isEqual(data[key], initialData[key])
+  }
+
+  function isEdited(key: keyof TData) {
+    return (
+      leftFields.has(key) &&
+      isChanged(key) &&
+      rawErrors.value[key] === undefined &&
+      rawWarnings.value[key] === undefined
+    )
+  }
 
   function fieldMetadata(key: keyof TData): () => FieldMetadata {
     return () => ({
@@ -75,12 +109,9 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
     key: keyof TData,
     extras: () => E
   ): () => FieldMetadata & E {
-    return () => ({
-      error: toMessage(rawErrors.value[key], 'danger'),
-      warning: toMessage(rawWarnings.value[key], 'warning'),
-      onBlur: () => handleBlur(key),
-      ...extras(),
-    })
+    const metadata = fieldMetadata(key)
+
+    return () => ({ ...metadata(), ...extras() })
   }
 
   function useField<K extends keyof TData>(key: K): ComputedRef<ModelBinding<TData[K]> & FieldMetadata>
@@ -176,5 +207,7 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
     validate,
     reset,
     handleBlur,
+    isChanged,
+    isEdited,
   }
 }

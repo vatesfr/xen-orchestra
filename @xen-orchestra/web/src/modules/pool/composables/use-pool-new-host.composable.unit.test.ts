@@ -7,9 +7,11 @@ import { useXoServerForgetJob } from '@/modules/server/jobs/xo-server-forget.job
 import { fetchGet } from '@/shared/utils/fetch.util.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
 import { createPool } from '@/test/create-pool.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createServer } from '@/test/create-server.ts'
 import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -126,7 +128,10 @@ describe('on confirm', () => {
     expect(toValue((createServerJob.use.mock.lastCall?.[0] as JobArgs)[0])).toEqual(PAYLOAD)
     expect(toValue((connectServerJob.use.mock.lastCall?.[0] as JobArgs)[0])).toBe(SERVER.id)
     expect(get).toHaveBeenCalledWith(`servers/${SERVER.id}`)
-    expect((addHostJob.use.mock.lastCall as JobArgs).map(arg => toValue(arg))).toEqual([POOL, { hostId: SERVER.master }])
+    expect((addHostJob.use.mock.lastCall as JobArgs).map(arg => toValue(arg))).toEqual([
+      POOL,
+      { hostId: SERVER.master },
+    ])
     expect(toValue((forgetServerJob.use.mock.lastCall?.[0] as JobArgs)[0])).toBe(SERVER.id)
 
     const callOrder = [createServerJob.run, connectServerJob.run, addHostJob.run, forgetServerJob.run].map(
@@ -170,5 +175,37 @@ describe('on confirm', () => {
     expect(connectServerJob.run).not.toHaveBeenCalled()
     expect(addHostJob.run).not.toHaveBeenCalled()
     expect(forgetServerJob.run).not.toHaveBeenCalled()
+  })
+})
+
+describe('isAddNewHostRestricted', () => {
+  it('is true when adding a host to the pool is restricted', () => {
+    addHostJob.setState({ canRun: false, isRestricted: true })
+
+    expect(mountNewHost().result.isAddNewHostRestricted).toBe(true)
+  })
+
+  it('is true for a user who cannot create a server', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [createPrivilege({ resource: 'server', action: 'connect' })]
+
+    expect(mountNewHost().result.isAddNewHostRestricted).toBe(true)
+  })
+
+  it('is true for a user who cannot connect a server', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [createPrivilege({ resource: 'server', action: 'create' })]
+
+    expect(mountNewHost().result.isAddNewHostRestricted).toBe(true)
+  })
+
+  it('is false for a user who can create and connect a server, and add a host to the pool', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [
+      createPrivilege({ resource: 'server', action: 'create' }),
+      createPrivilege({ resource: 'server', action: 'connect' }),
+    ]
+
+    expect(mountNewHost().result.isAddNewHostRestricted).toBe(false)
   })
 })

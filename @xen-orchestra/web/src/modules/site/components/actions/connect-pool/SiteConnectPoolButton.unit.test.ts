@@ -8,6 +8,7 @@ import MenuItem from '@core/components/menu/MenuItem.vue'
 const poolConnection = createJobStub(usePoolConnection, result => ({
   openPoolConnectionDrawer: result.run,
   isConnectingPool: result.isRunning,
+  isConnectPoolRestricted: result.isRestricted,
 }))
 
 beforeEach(() => {
@@ -35,4 +36,10 @@ it('is busy while a pool is being connected', () => {
   poolConnection.setState({ isRunning: true })
 
   expect(mountButton().getComponent(MenuItem).props('busy')).toBe(true)
+})
+
+it('is restricted for a user not allowed to connect a pool', () => {
+  poolConnection.setState({ isRestricted: true })
+
+  expect(mountButton().getComponent(MenuItem).props('restricted')).toBe(true)
 })

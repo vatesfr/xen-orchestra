@@ -57,6 +57,12 @@ describe('job', () => {
     expect(result.isEditingBackupJob).toBe(true)
     expect(result.editBackupJobErrorMessage).toBe('Edition in progress')
   })
+
+  it('exposes whether the edition is restricted', () => {
+    editJob.setState({ canRun: false, isRestricted: true })
+
+    expect(mountEditBackupJob().isEditBackupJobRestricted).toBe(true)
+  })
 })
 
 describe('editBackupJob', () => {

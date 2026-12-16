@@ -1,6 +1,7 @@
 import { xoPoolArg } from '@/modules/pool/jobs/xo-pool-args.ts'
-import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { type FrontXoPool, poolFields } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { canCloseRollingUpdate, isRollingUpdateLive } from '@/modules/pool/utils/rolling-update.util.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, defineJobArg, JobError, JobRunningError } from '@core/packages/job'
@@ -17,6 +18,7 @@ export const useXoPoolFinalizeRollingUpdateJob = defineJob(
   () => {
     const { t } = useI18n()
     const { monitorTask } = useXoTaskUtils()
+    const { requirePrivilege } = useJobPrivilegeRequirement()
 
     return {
       async run(pool: FrontXoPool, force: boolean) {
@@ -50,17 +52,17 @@ export const useXoPoolFinalizeRollingUpdateJob = defineJob(
           throw new JobError(t('job:pool-finalize-rolling-update:run-in-progress'))
         }
 
-        if (force) {
-          return
+        if (!force) {
+          if (recovery.status === 'blocked') {
+            throw new JobError(t('job:pool-finalize-rolling-update:blocked'))
+          }
+
+          if (!canCloseRollingUpdate(recovery)) {
+            throw new JobError(t('job:pool-finalize-rolling-update:items-to-restore'))
+          }
         }
 
-        if (recovery.status === 'blocked') {
-          throw new JobError(t('job:pool-finalize-rolling-update:blocked'))
-        }
-
-        if (!canCloseRollingUpdate(recovery)) {
-          throw new JobError(t('job:pool-finalize-rolling-update:items-to-restore'))
-        }
+        requirePrivilege({ resource: 'pool', action: 'rolling-update', objects: pool, knownFields: poolFields })
       },
     }
   }

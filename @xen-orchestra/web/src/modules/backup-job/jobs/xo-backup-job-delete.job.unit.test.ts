@@ -4,6 +4,7 @@ import { fetchDelete } from '@/shared/utils/fetch.util.ts'
 import { createVmBackupJob } from '@/test/create-backup-job.ts'
 import { t } from '@/test/i18n.ts'
 import { itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 
@@ -48,4 +49,22 @@ describe('validate', () => {
       errorMessage: t('job:backup-job-delete:missing-backup-job'),
     },
   ])
+})
+
+describe('isRestricted', () => {
+  it('is set for a user who is not an admin', () => {
+    currentUserMock.setAdmin(false)
+
+    const job = mountDeleteJob([firstBackupJob])
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is not set for an admin', () => {
+    const job = mountDeleteJob([firstBackupJob])
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(true)
+  })
 })

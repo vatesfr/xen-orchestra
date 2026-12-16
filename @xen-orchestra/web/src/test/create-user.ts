@@ -1,0 +1,16 @@
+import type { XoUser } from '@vates/types'
+
+/**
+ * Builds a fully-populated `XoUser` for use in tests. Pass `overrides` to
+ * tweak only the fields relevant to the case under test.
+ */
+export function createUser(overrides: Partial<XoUser> = {}): XoUser {
+  return {
+    id: 'user-1' as XoUser['id'],
+    email: 'user@example.com',
+    groups: [],
+    permission: 'none',
+    preferences: {},
+    ...overrides,
+  }
+}

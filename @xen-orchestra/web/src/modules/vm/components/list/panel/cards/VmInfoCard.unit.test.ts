@@ -197,4 +197,4 @@ it('ignores a same-uuid template belonging to another pool', () => {
   expect(findCardLabelledValues(wrapper)).toMatchObject({ [t('template')]: 'Debian 12 (removed)' })
 })
 
-itShowsVmCreator(() => findCardLabelledValues(mountInfoCard()), { withEmailFallback: true })
+itShowsVmCreator(vm => findCardLabelledValues(mountInfoCard(vm)), { withEmailFallback: true })

@@ -10,7 +10,7 @@ import { invalidCredentials, noSuchObject, objectAlreadyExists } from 'xo-common
 import * as XenStore from '../_XenStore.mjs'
 import { Groups } from '../models/group.mjs'
 import { UNIQUE_FIELDS, Users } from '../models/user.mjs'
-import { forEach, isEmpty, lightSet } from '../utils.mjs'
+import { forEach, isEmpty, lightSet, noop } from '../utils.mjs'
 
 /**
  * @typedef {import('@vates/types').XoApp} XoApp
@@ -145,17 +145,8 @@ export default class {
 
     const aclV2Roles = await this._app.getAclV2UserRoles(id, { bypassAuthorization: true, fromGroup: false })
 
-    await this._users.remove(id)
-
     // Remove tokens of user.
-    this._app
-      .getAuthenticationTokensForUser(id)
-      .then(tokens => {
-        forEach(tokens, token => {
-          this._app.deleteAuthenticationToken(id)::ignoreErrors()
-        })
-      })
-      ::ignoreErrors()
+    await this._app.deleteAuthenticationTokens({ filter: { user_id: id } }).catch(noop)
 
     // Remove ACLs for this user.
     this._app.getAclsForSubject(id).then(acls => {
@@ -174,6 +165,8 @@ export default class {
         .then(group => this._removeUserFromGroup(id, group))
         ::ignoreErrors()
     })
+
+    await this._users.remove(id)
 
     for (const connection of this._app.apiConnections) {
       if (connection.get('user_id', undefined) === id) {

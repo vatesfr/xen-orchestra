@@ -75,6 +75,15 @@ export class UserService {
     await xoApp.deleteAuthenticationTokens({ filter: { __and: [{ user_id: userId }, { id: authenticationTokenId }] } })
   }
 
+  async updateAuthenticationToken(
+    userId: XoUser['id'],
+    authenticationTokenId: XoAuthenticationToken['id'],
+    { description }: { description: string | null }
+  ): Promise<void> {
+    // filtering on the owner makes xo-server throw noSuchObject for a token of another user
+    await this.#restApi.xoApp.updateAuthenticationToken({ id: authenticationTokenId, user_id: userId }, { description })
+  }
+
   // go through the sign-in flow to get its throttling, its failed-attempts log and its audit events
   async #checkOldPassword(user: XoUser, oldPassword: string, ip: string | undefined): Promise<void> {
     let authenticatedUser: XoUser

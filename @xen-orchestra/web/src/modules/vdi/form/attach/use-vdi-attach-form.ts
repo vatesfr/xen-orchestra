@@ -30,13 +30,15 @@ export function useVdiAttachForm(rawVm: MaybeRefOrGetter<FrontXoVm>) {
   })
 
   const { useFormSelect, useSelect, validate, attachedVdiIds, selectedSr, srSelectBindings } = useVdiFormBase(
-    vm,
+    () => ({ vm: vm.value }),
     formData,
     {
-      errors: {
-        onSubmit: () => ({
-          vdi: { required: withMessage(required, () => t('vdi-required')) },
-        }),
+      validation: {
+        errors: {
+          onSubmit: () => ({
+            vdi: { required: withMessage(required, () => t('vdi-required')) },
+          }),
+        },
       },
     }
   )

@@ -6,6 +6,7 @@
     :icon="changeStateAction.icon"
     :disabled="changeStateAction.disabled"
     :busy="changeStateAction.busy"
+    :restricted="changeStateAction.restricted"
     :reserved-labels="[t('action:enable'), t('action:disable')]"
     @click="changeStateAction.onClick()"
   >

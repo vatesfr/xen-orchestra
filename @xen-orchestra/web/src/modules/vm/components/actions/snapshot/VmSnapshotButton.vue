@@ -1,5 +1,12 @@
 <template>
-  <VtsActionButton variant="tertiary" accent="brand" icon="action:snapshot" :busy="isRunning" @click="snapshotJob()">
+  <VtsActionButton
+    variant="tertiary"
+    accent="brand"
+    icon="action:snapshot"
+    :busy="isRunning"
+    :restricted="isRestricted"
+    @click="snapshotJob()"
+  >
     {{ t('snapshot') }}
   </VtsActionButton>
 </template>
@@ -18,7 +25,7 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { run: snapshot, isRunning } = useXoVmSnapshotJob(() => [vm])
+const { run: snapshot, isRunning, isRestricted } = useXoVmSnapshotJob(() => [vm])
 
 const closeMenu = inject(IK_CLOSE_MENU, undefined)
 

@@ -1,5 +1,5 @@
 import { ifElse } from '@core/utils/if-else.utils.ts'
-import { autoUpdate, flip, type MaybeElement, type Placement, shift, size, useFloating } from '@floating-ui/vue'
+import { autoUpdate, flip, type MaybeElement, offset, type Placement, shift, size, useFloating } from '@floating-ui/vue'
 import { clamp, onClickOutside, useEventListener, whenever } from '@vueuse/core'
 import { computed, type MaybeRefOrGetter, provide, reactive, ref, toValue, watch } from 'vue'
 import { type FormOptionIndex, type FormSelect, IK_FORM_SELECT_CONTROLLER } from './types.ts'
@@ -9,6 +9,7 @@ export type UseFormSelectControllerOptions = {
   fullscreen?: MaybeRefOrGetter<boolean>
   // Keeps the dropdown on the side of the trigger it opened on, for a dropdown whose height changes while open
   lockPlacement?: boolean
+  coverTrigger?: MaybeRefOrGetter<boolean>
 }
 
 export function useFormSelectController(select: FormSelect, options: UseFormSelectControllerOptions = {}) {
@@ -62,10 +63,11 @@ export function useFormSelectController(select: FormSelect, options: UseFormSele
   const lockedPlacement = ref<Placement>()
 
   const sizeMiddleware = size({
-    apply: ({ availableHeight, availableWidth, elements }) => {
+    apply: ({ availableHeight, availableWidth, elements, rects }) => {
       const isFullscreen = toValue(options.fullscreen)
       elements.floating.style.maxWidth = isFullscreen ? '' : `${availableWidth}px`
       elements.floating.style.maxHeight = isFullscreen ? '' : `${Math.min(500, availableHeight)}px`
+      elements.floating.style.width = isFullscreen || !toValue(options.coverTrigger) ? '' : `${rects.reference.width}px`
     },
   })
 
@@ -75,7 +77,12 @@ export function useFormSelectController(select: FormSelect, options: UseFormSele
     isPositioned,
   } = useFloating(triggerRef, dropdownRef, {
     whileElementsMounted: autoUpdate,
-    middleware: () => [shift(), ...(lockedPlacement.value === undefined ? [flip()] : []), sizeMiddleware],
+    middleware: () => [
+      ...(toValue(options.coverTrigger) ? [offset(({ rects }) => -rects.reference.height)] : []),
+      shift(),
+      ...(lockedPlacement.value === undefined ? [flip()] : []),
+      sizeMiddleware,
+    ],
     placement: () => lockedPlacement.value ?? 'bottom-start',
     open: isOpen,
     strategy: 'fixed',

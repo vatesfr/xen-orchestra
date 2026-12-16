@@ -1,18 +1,31 @@
 <template>
   <div ref="rootRef" class="vts-tag-select">
-    <template v-if="iconOnly">
+    <div v-if="slots.trigger" class="trigger">
+      <slot :bindings="triggerBindings" name="trigger" />
+    </div>
+    <template v-else-if="iconOnly">
       <UiButtonIcon
         ref="trigger"
         v-tooltip="triggerLabel"
         :aria-label="triggerLabel"
         :icon="triggerIcon"
         :disabled="busy"
+        :restricted
         accent="brand"
         size="small"
       />
       <UiLoader v-if="busy" class="loader" />
     </template>
-    <UiButton v-else ref="trigger" :left-icon="triggerIcon" :busy accent="brand" size="small" variant="tertiary">
+    <UiButton
+      v-else
+      ref="trigger"
+      :left-icon="triggerIcon"
+      :busy
+      :restricted
+      accent="brand"
+      size="small"
+      variant="tertiary"
+    >
       {{ triggerLabel }}
     </UiButton>
 
@@ -21,7 +34,7 @@
 
       <UiDropdownList
         ref="dropdownRef"
-        :class="{ fullscreen: uiStore.isSmall }"
+        :class="{ fullscreen: uiStore.isSmall, covering: hasTriggerSlot }"
         :style="floatingStyles"
         class="dropdown-list"
       >
@@ -110,9 +123,11 @@ import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import type { IconName } from '@core/icons'
 import { type FormSelect, useFormSelect, useFormSelectController } from '@core/packages/form-select'
 import { useUiStore } from '@core/stores/ui.store.ts'
+import { keepIfEqual } from '@core/utils/keep-if-equal.util.ts'
 import { sortTags } from '@core/utils/sort-tags.util.ts'
+import { getTagChanges, hasTagChanges } from '@core/utils/tag-changes.util.ts'
 import { syncRef, unrefElement } from '@vueuse/core'
-import { computed, ref, useTemplateRef, watch, watchEffect } from 'vue'
+import { type ComponentPublicInstance, computed, ref, shallowRef, useTemplateRef, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 export type TagSelectSuggestion = {
@@ -123,6 +138,11 @@ export type TagSelectSuggestion = {
 export type TagSelectChanges = {
   added: string[]
   removed: string[]
+}
+
+export type TagSelectTriggerBindings = {
+  ref: (trigger: Element | ComponentPublicInstance | null) => void
+  disabled: boolean
 }
 
 type TagSource = {
@@ -137,16 +157,28 @@ export type TagOptionProperties = {
   isNew: boolean
 }
 
-const { tags, suggestions = [] } = defineProps<{
+const {
+  tags,
+  suggestions = [],
+  restricted,
+} = defineProps<{
   tags: string[]
   suggestions?: TagSelectSuggestion[]
   iconOnly?: boolean
   busy?: boolean
+  restricted?: boolean
 }>()
 
 const emit = defineEmits<{
   save: [changes: TagSelectChanges]
+  close: []
 }>()
+
+const slots = defineSlots<{
+  trigger?(props: { bindings: TagSelectTriggerBindings }): any
+}>()
+
+const hasTriggerSlot = computed(() => slots.trigger !== undefined)
 
 const { t } = useI18n()
 
@@ -171,12 +203,9 @@ const sortedSelectedTags = computed(() => sortTags(selectedTags.value))
 
 const initialTags = ref<string[]>([])
 
-const changes = computed<TagSelectChanges>(() => ({
-  added: selectedTags.value.filter(tag => !initialTags.value.includes(tag)),
-  removed: initialTags.value.filter(tag => !selectedTags.value.includes(tag)),
-}))
+const changes = computed(() => getTagChanges(initialTags.value, selectedTags.value))
 
-const hasChanges = computed(() => changes.value.added.length > 0 || changes.value.removed.length > 0)
+const hasChanges = computed(() => hasTagChanges(changes.value))
 
 const createdTags = ref<string[]>([])
 
@@ -189,7 +218,7 @@ const existingTags = computed(
     ])
 )
 
-const sources = computed<TagSource[]>(() => {
+const sources = computed<TagSource[]>(previousSources => {
   const infoByTag = new Map(suggestions.map(({ tag, info }) => [tag, info]))
   const allTags = new Set([...createdTags.value, ...existingTags.value])
   const searchedTag = search.value.trim()
@@ -201,16 +230,18 @@ const sources = computed<TagSource[]>(() => {
     isNew: false,
   }))
 
-  if (searchedTag === '' || allTags.has(searchedTag)) {
-    return existingSources
-  }
+  const newSources =
+    searchedTag === '' || allTags.has(searchedTag)
+      ? existingSources
+      : [{ id: searchedTag, label: searchedTag, isNew: true }, ...existingSources]
 
-  return [{ id: searchedTag, label: searchedTag, isNew: true }, ...existingSources]
+  return keepIfEqual(previousSources, newSources)
 })
 
 const select = useFormSelect(sources, {
   multiple: true,
   searchable: true,
+  disabled: () => restricted,
   model: selectedTags,
   option: {
     value: 'id',
@@ -247,7 +278,7 @@ function deselectVisibleTags() {
 
 const { rootRef, triggerRef, dropdownRef, searchRef, isOpen, floatingStyles, closeDropdown } = useFormSelectController(
   select as FormSelect,
-  { fullscreen: () => uiStore.isSmall, lockPlacement: true }
+  { fullscreen: () => uiStore.isSmall, lockPlacement: true, coverTrigger: hasTriggerSlot }
 )
 
 useTagSelectKeyboard({
@@ -259,8 +290,21 @@ useTagSelectKeyboard({
 
 const triggerButton = useTemplateRef('trigger')
 
+const slotTrigger = shallowRef<HTMLElement>()
+
+function setSlotTrigger(trigger: Element | ComponentPublicInstance | null) {
+  const element = trigger instanceof Element ? trigger : trigger?.$el
+
+  slotTrigger.value = element instanceof HTMLElement ? element : undefined
+}
+
+const triggerBindings = computed<TagSelectTriggerBindings>(() => ({
+  ref: setSlotTrigger,
+  disabled: restricted,
+}))
+
 watchEffect(() => {
-  const element = unrefElement(triggerButton)
+  const element = hasTriggerSlot.value ? slotTrigger.value : unrefElement(triggerButton)
 
   triggerRef.value = element instanceof HTMLElement ? element : undefined
 })
@@ -287,6 +331,8 @@ watch(selectedTags, newTags => {
 
 watch(isOpen, open => {
   if (!open) {
+    emit('close')
+
     return
   }
 
@@ -301,6 +347,11 @@ watch(isOpen, open => {
   display: inline-flex;
   align-items: center;
   gap: 0.8rem;
+
+  .trigger {
+    flex: 1;
+    min-width: 0;
+  }
 
   .loader {
     color: var(--color-brand-item-base);
@@ -367,6 +418,19 @@ watch(isOpen, open => {
       padding: 0.8rem 1.2rem;
       border-top: 0.1rem solid var(--color-neutral-border);
       background-color: var(--color-neutral-background-secondary);
+    }
+
+    &.covering {
+      min-width: 0;
+
+      .current-tags {
+        padding-inline: 1.6rem;
+
+        .tags-icon {
+          margin-block-start: 0.6rem;
+          color: var(--color-brand-txt-base);
+        }
+      }
     }
 
     &.fullscreen {
