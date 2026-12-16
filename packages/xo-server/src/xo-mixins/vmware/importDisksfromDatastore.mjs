@@ -15,6 +15,7 @@ import {
   VDI_DISK_PATH_KEY,
   VDI_LEGACY_CID_KEY,
 } from './_diskIdentity.mjs'
+import { runDiskImports } from './_runDiskImports.mjs'
 
 const { warn } = createLogger('xo:importdiskfromdatastore')
 
@@ -230,47 +231,23 @@ export const importDisksFromDatastore = async function importDisksFromDatastore(
   // a path shared by two disks of the VM is told apart by their datastore
   const vmDisks = Object.values(chainsByNodes).flat()
 
-  // the disks of a VM go together: the first one to fail aborts the others, so that nothing is still
-  // transferring when the caller cleans up. Each disk runs in its own task, whose signal
-  // `importDiskChain` already follows: aborting it cuts the read of the source and the import
-  // into the VDI, which the catch of `importDiskChain` then destroys
-  const nodes = Object.keys(chainsByNodes)
-  const tasks = nodes.map(node => new Task({ properties: { name: `Import of disks ${node}` } }))
-  // the error of the disk that failed first: the others reject with the abort it caused
-  let firstFailure
-  // settled, and not raced: the deferred cleanup of the caller must find every import ended
-  const results = await Promise.allSettled(
-    tasks.map((task, userdevice) =>
-      task
-        .run(() =>
-          importDiskChain({
-            esxi,
-            vm,
-            chainByNode: chainsByNodes[nodes[userdevice]],
-            changeTracking,
-            userdevice,
-            sr: srsByNode[nodes[userdevice]] ?? sr,
-            vmDisks,
-            vmId,
-          })
-        )
-        .catch(error => {
-          firstFailure ??= error
-          // its own reason: the report tells the disk that failed from the ones stopped because of it
-          const reason = new Error(`the import of ${nodes[userdevice]} failed, the other disks are stopped`, {
-            cause: error,
-          })
-          for (const other of tasks) {
-            if (other !== task) {
-              other.abort(reason)
-            }
-          }
-          throw error
-        })
-    )
+  // each disk runs in its own task, whose signal `importDiskChain` already follows: a disk aborted
+  // because another one failed has its VDI destroyed by the catch of `importDiskChain`
+  return runDiskImports(
+    Object.entries(chainsByNodes).map(([node, chainByNode], userdevice) => ({
+      node,
+      task: new Task({ properties: { name: `Import of disks ${node}` } }),
+      run: () =>
+        importDiskChain({
+          esxi,
+          vm,
+          chainByNode,
+          changeTracking,
+          userdevice,
+          sr: srsByNode[node] ?? sr,
+          vmDisks,
+          vmId,
+        }),
+    }))
   )
-  if (firstFailure !== undefined) {
-    throw firstFailure
-  }
-  return results.map(result => result.value)
 }
