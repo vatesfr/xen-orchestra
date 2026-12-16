@@ -5,6 +5,7 @@ import { asyncMapSettled } from '@xen-orchestra/async-map'
 import { Task } from '@vates/task'
 
 import { getOldEntries } from '../../_getOldEntries.mjs'
+import { enableCbt } from '../../_enableCbt.mjs'
 import { importIncrementalVm } from '../../_incrementalVm.mjs'
 
 import { AbstractIncrementalWriter } from './_AbstractIncrementalWriter.mjs'
@@ -502,6 +503,13 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
     return backup
   }
 
+  // a replicated disk whose CBT cannot be enabled is kept as is: the replication never fails for it
+  async _enableCbtOnTarget(targetVmRef) {
+    await enableCbt(this._sr.$xapi, targetVmRef, error =>
+      Task.warning(`couldn't enable CBT on a replicated disk`, { error, targetVmRef })
+    )
+  }
+
   async _transfer({ timestamp, deltaExport, vm }) {
     const { _warmMigration } = this._settings
     const sr = this._sr
@@ -538,6 +546,9 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
         deltaExport.vm.name_description +
           ` -- last replication: ${formatFilenameDate(timestamp)} ${humanFormat.bytes(size)} read`
       )
+      // enable CBT on the replicated disks before the target snapshot: the next run can then
+      // list the blocks changed on the target since this snapshot through the XAPI
+      await this._enableCbtOnTarget(targetVmRef)
       // take a snapshot to ensure these data are not modified until next snapshot
       await Task.run({ properties: { name: 'target snapshot' } }, async () => {
         await xapi.VM_snapshot(targetVmRef, {
