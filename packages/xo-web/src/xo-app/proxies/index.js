@@ -157,7 +157,7 @@ const COLUMNS = [
         return (
           <span className='text-danger'>
             {_('proxyUnknownVm')}{' '}
-            <a href='https://xen-orchestra.com/' target='_blank' rel='noreferrer'>
+            <a href='https://vates.tech/en/contact/' target='_blank' rel='noreferrer'>
               {_('contactUs')}
             </a>
           </span>
@@ -170,7 +170,10 @@ const COLUMNS = [
       if (licenses?.length > 1) {
         return (
           <span className='text-danger'>
-            {_('proxyMultipleLicenses')} <a href='https://xen-orchestra.com/'>{_('contactUs')}</a>
+            {_('proxyMultipleLicenses')}{' '}
+            <a href='https://vates.tech/en/contact/' target='_blank' rel='noreferrer'>
+              {_('contactUs')}
+            </a>
           </span>
         )
       }

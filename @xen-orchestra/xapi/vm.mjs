@@ -713,11 +713,7 @@ class Vm {
     }
   }
 
-  async snapshot(
-    $defer,
-    vmRef,
-    { signal, ignoredVdisTag, name_label, unplugVusbs = false } = {}
-  ) {
+  async snapshot($defer, vmRef, { signal, ignoredVdisTag, name_label, unplugVusbs = false } = {}) {
     const vm = await this.getRecord('VM', vmRef)
 
     await this._httpHook(vm, '/sync')
@@ -831,6 +827,23 @@ class Vm {
   async disableChangedBlockTracking(vmRef) {
     const vdiRefs = await this.VM_getDisks(vmRef)
     await Promise.all(vdiRefs.map(vdiRef => this.callAsync('VDI.disable_cbt', vdiRef)))
+  }
+
+  /**
+   * Enable CBT on every disk of a VM.
+   *
+   * Every disk is tried, a failure on one does not prevent the others from
+   * being enabled.
+   *
+   * @param {string} vmRef
+   * @returns {Promise<void>}
+   * @throws an `AggregateError` whose `errors` are the failures, once every disk
+   * has been tried: `SR_OPERATION_NOT_SUPPORTED` is expected on an SR without
+   * CBT (e.g. XOSTOR)
+   */
+  async enableCbt(vmRef) {
+    const vdiRefs = await this.VM_getDisks(vmRef)
+    await asyncEach(vdiRefs, vdiRef => this.callAsync('VDI.enable_cbt', vdiRef), { stopOnError: false })
   }
 
   async disconnectFromControlDomain(vmRef) {

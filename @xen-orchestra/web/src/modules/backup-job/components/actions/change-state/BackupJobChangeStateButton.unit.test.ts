@@ -28,10 +28,12 @@ beforeEach(() => {
   scheduleCollectionMock.reset()
 })
 
+const changeStateJob = createJobStub(useXoBackupJobChangeStateJob)
+
 const mountButton = itRunsJobFromButton(BackupJobChangeStateButton, {
   targetProp: 'backupJob',
   createTarget: createVmBackupJob,
-  job: createJobStub(useXoBackupJobChangeStateJob),
+  job: changeStateJob,
   offer: { label: t('action:enable'), icon: 'status:success-circle' },
 })
 
@@ -47,4 +49,10 @@ it('reserves the room of both its labels, so that it keeps its width when the st
   const button = mountButton().getComponent(VtsActionButton)
 
   expect(button.props('reservedLabels')).toEqual([t('action:enable'), t('action:disable')])
+})
+
+it('is restricted when the job is restricted', () => {
+  changeStateJob.setState({ canRun: false, isRestricted: true })
+
+  expect(mountButton().getComponent(VtsActionButton).props('restricted')).toBe(true)
 })

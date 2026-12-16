@@ -2,9 +2,11 @@ import { useXoBackupArchiveDeleteJob } from '@/modules/backup-archive/jobs/xo-ba
 import type { FrontXoBackupArchive } from '@/modules/backup-archive/types/xo-backup-archive.type.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createConfigBackupArchive } from '@/test/create-config-backup-archive.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createVmBackupArchive } from '@/test/create-vm-backup-archive.ts'
 import { t } from '@/test/i18n.ts'
 import { itCannotRun } from '@/test/job-cases.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { answerPostsWithTask, mockXoTaskUtils, taskUtilsMock } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
@@ -67,4 +69,35 @@ describe('validate', () => {
       errorMessage: t('job:backup-archive-delete:missing-backup-archive'),
     },
   ])
+})
+
+describe('isRestricted', () => {
+  it('is set for a user without the privilege to delete the backup archives', () => {
+    currentUserMock.logInUser()
+
+    const job = mountDeleteJob([vmBackupArchive])
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is not set for a user with the privilege to delete the backup archives', () => {
+    currentUserMock.logInUser([createPrivilege({ resource: 'backup-archive', action: 'delete' })])
+
+    const job = mountDeleteJob([vmBackupArchive, configBackupArchive])
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(true)
+  })
+
+  it('is set as soon as the user is not allowed to delete one of the backup archives', () => {
+    currentUserMock.logInUser([
+      createPrivilege({ resource: 'backup-archive', action: 'delete', selector: `id:${vmBackupArchive.id}` }),
+    ])
+
+    const job = mountDeleteJob([vmBackupArchive, configBackupArchive])
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
 })

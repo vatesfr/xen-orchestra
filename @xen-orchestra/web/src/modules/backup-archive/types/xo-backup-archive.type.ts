@@ -17,3 +17,11 @@ export type PoolBackupArchiveFilterableData = FrontXoPoolBackupArchive & {
 }
 
 export type FrontXoBackupArchive = FrontXoVmBackupArchive | FrontXoConfigBackupArchive | FrontXoPoolBackupArchive
+
+export const backupArchiveFields = [
+  'id',
+  'type',
+  'timestamp',
+  'jobId',
+  'backupRepository',
+] as const satisfies readonly (keyof FrontXoBackupArchive)[]

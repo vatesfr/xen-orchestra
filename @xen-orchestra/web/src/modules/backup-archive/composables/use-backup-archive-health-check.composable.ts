@@ -15,6 +15,7 @@ export function useBackupArchiveHealthCheck(rawBackupArchive: MaybeRefOrGetter<F
     canRun: canHealthCheckBackupArchive,
     isRunning: isHealthCheckingBackupArchive,
     errorMessage: healthCheckBackupArchiveErrorMessage,
+    isRestricted: isHealthCheckBackupArchiveRestricted,
   } = useXoBackupArchiveHealthCheckJob(() => [backupArchive.value], srId)
 
   const { open: healthCheckBackupArchive } = useOverlay({
@@ -34,5 +35,6 @@ export function useBackupArchiveHealthCheck(rawBackupArchive: MaybeRefOrGetter<F
     canHealthCheckBackupArchive,
     isHealthCheckingBackupArchive,
     healthCheckBackupArchiveErrorMessage,
+    isHealthCheckBackupArchiveRestricted,
   }
 }

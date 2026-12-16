@@ -1,6 +1,11 @@
 import { useXoSrUtils } from '@/modules/storage-repository/composables/xo-sr-utils.composable.ts'
-import { type FrontXoSr, useXoSrCollection } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import {
+  type FrontXoSr,
+  srFields,
+  useXoSrCollection,
+} from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import { isSrWritable } from '@/modules/storage-repository/utils/xo-sr.util.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import { required } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
 import { computed, reactive } from 'vue'
@@ -29,7 +34,13 @@ export function useBackupArchiveHealthCheckForm() {
 
   const { getSrStatusIcon } = useXoSrUtils()
 
-  const availableSrs = computed(() => srs.value.filter(isSrWritable))
+  const { maybeCan } = useCurrentUserPrivileges()
+
+  const availableSrs = computed(() =>
+    srs.value.filter(
+      sr => isSrWritable(sr) && maybeCan({ resource: 'sr', action: 'import:vm', objects: sr, knownFields: srFields })
+    )
+  )
 
   const { id: srSelectId } = useFormSelect('sr', availableSrs, {
     searchable: true,

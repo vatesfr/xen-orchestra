@@ -33,10 +33,12 @@ export function useVdiAttachForm(rawVm: MaybeRefOrGetter<FrontXoVm>) {
     () => ({ vm: vm.value }),
     formData,
     {
-      errors: {
-        onSubmit: () => ({
-          vdi: { required: withMessage(required, () => t('vdi-required')) },
-        }),
+      validation: {
+        errors: {
+          onSubmit: () => ({
+            vdi: { required: withMessage(required, () => t('vdi-required')) },
+          }),
+        },
       },
     }
   )

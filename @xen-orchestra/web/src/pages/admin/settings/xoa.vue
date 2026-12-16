@@ -25,6 +25,7 @@
       </div>
       <div class="column">
         <ApplianceUpdateSettingsCard :channel="channelLabel" />
+        <ApplianceConnectionCard :proxy :ready="isProxyReady" :has-error="hasProxyError" />
         <ApplianceRegistrationCard :account="registrationEmail" :registered="isRegistered" />
       </div>
     </div>
@@ -33,6 +34,7 @@
 
 <script lang="ts" setup>
 import ApplianceHeader from '@/modules/admin/components/ApplianceHeader.vue'
+import ApplianceConnectionCard from '@/modules/appliance/components/connection/ApplianceConnectionCard.vue'
 import ApplianceHealthCheckCard from '@/modules/appliance/components/health-check/ApplianceHealthCheckCard.vue'
 import ApplianceRegistrationCard from '@/modules/appliance/components/registration/ApplianceRegistrationCard.vue'
 import ApplianceUpdateSettingsCard from '@/modules/appliance/components/settings/ApplianceUpdateSettingsCard.vue'
@@ -42,6 +44,7 @@ import { useXoaUpdateChannelLabel } from '@/modules/appliance/composables/use-xo
 import { useXoaUpgradeSnapshots } from '@/modules/appliance/composables/use-xoa-upgrade-snapshots.composable.ts'
 import { useXoaUpgrade } from '@/modules/appliance/composables/use-xoa-upgrade.composable.ts'
 import { useXoaPackages } from '@/modules/appliance/remote-resources/use-xoa-packages.ts'
+import { useXoaProxy } from '@/modules/appliance/remote-resources/use-xoa-proxy.ts'
 import { useXoaRegistration } from '@/modules/appliance/remote-resources/use-xoa-registration.ts'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import { useUiStore } from '@core/stores/ui.store.ts'
@@ -90,6 +93,8 @@ onMounted(() => {
 const { upgrade } = useXoaUpgrade()
 
 const { upgradeSnapshots } = useXoaUpgradeSnapshots()
+
+const { proxy, isProxyReady, hasProxyError } = useXoaProxy()
 </script>
 
 <style lang="postcss" scoped>

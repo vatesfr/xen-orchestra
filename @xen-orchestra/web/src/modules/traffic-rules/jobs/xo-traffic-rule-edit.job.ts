@@ -1,4 +1,5 @@
 import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
+import { useTrafficRulePrivilegeRequirement } from '@/modules/traffic-rules/composables/use-traffic-rule-privilege-requirement.composable.ts'
 import type { BaseTrafficRulePayload } from '@/modules/traffic-rules/form/use-traffic-rule-form-base.ts'
 import { xoTrafficRulesArg } from '@/modules/traffic-rules/jobs/xo-traffic-rule-args.ts'
 import { editTrafficRulePayloadArg } from '@/modules/traffic-rules/jobs/xo-traffic-rule-edit-args.ts'
@@ -14,6 +15,7 @@ export const useXoTrafficRuleEditJob = defineJob(
   () => {
     const { monitorTask } = useXoTaskUtils()
     const { t } = useI18n()
+    const { requireTrafficRulesPrivilege } = useTrafficRulePrivilegeRequirement()
 
     return {
       async run(oldRules: TrafficRule[], newRule: BaseTrafficRulePayload): Promise<PromiseSettledResult<void>[]> {
@@ -54,6 +56,8 @@ export const useXoTrafficRuleEditJob = defineJob(
         if (oldRules.length === 0) {
           throw new JobError(t('job:arg:missing-payload'))
         }
+
+        requireTrafficRulesPrivilege(oldRules)
       },
     }
   }

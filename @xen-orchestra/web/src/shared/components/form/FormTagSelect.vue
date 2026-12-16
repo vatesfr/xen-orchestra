@@ -1,8 +1,9 @@
 <template>
-  <VtsInputWrapper :label :message="messages" wrap-message>
+  <VtsInputWrapper :label :message="messages" wrap-message :disabled-reason>
     <VtsTagSelect
       :tags="model"
       :suggestions
+      :restricted
       class="form-tag-select"
       @save="changes => applyChanges(changes)"
       @close="emit('blur')"
@@ -45,6 +46,8 @@ const { info, error, edited } = defineProps<{
   error?: InputWrapperMessage
   suggestions?: TagSelectSuggestion[]
   edited?: boolean
+  restricted?: boolean
+  disabledReason?: string
 }>()
 
 const emit = defineEmits<{ blur: [] }>()

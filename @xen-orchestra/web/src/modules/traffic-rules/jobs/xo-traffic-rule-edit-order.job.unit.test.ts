@@ -2,12 +2,17 @@ import type { FrontXoNetwork } from '@/modules/network/remote-resources/use-xo-n
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { useXoTrafficRuleEditOrderJob } from '@/modules/traffic-rules/jobs/xo-traffic-rule-edit-order.job.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
+import { createNetwork } from '@/test/create-network.ts'
 import { createPool } from '@/test/create-pool.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createTrafficRule } from '@/test/create-traffic-rule.ts'
+import { createVif } from '@/test/create-vif.ts'
 import { t } from '@/test/i18n.ts'
 import { itCannotRun, itCanRun } from '@/test/job-cases.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { answerPostsWithTask, taskUtilsMock, mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
+import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 import { SDN_CONTROLLER_OF_METHOD_KEY, type TrafficRule, type XoNetwork } from '@vates/types'
@@ -19,7 +24,9 @@ const { monitorTask } = taskUtilsMock
 // The task collection would open an SSE subscription
 mockXoTaskUtils()
 
-mockXoCollections('pool')
+mockXoCollections('pool', 'network')
+
+mockXoVmDeviceCollections('vif')
 
 beforeEach(() => {
   vi.restoreAllMocks()
@@ -27,6 +34,7 @@ beforeEach(() => {
 
   answerPostsWithTask(post)
   xoCollectionsMock.reset()
+  vmDeviceCollectionsMock.reset()
   givenPoolOtherConfig({ [SDN_CONTROLLER_OF_METHOD_KEY]: 'xapi-plugin' })
 })
 
@@ -186,4 +194,60 @@ describe('validate', () => {
       errorMessage: t('traffic-rules:xapi-plugin-required'),
     },
   ])
+})
+
+describe('isRestricted', () => {
+  const VIF = createVif({ $network: NETWORK_ID })
+
+  const NETWORK_RULE = createRule('network-rule', 200)
+
+  const VIF_RULE = createTrafficRule({ id: 'vif-rule', priority: 100, type: 'VIF', sourceId: VIF.id })
+
+  const networkPrivilege = createPrivilege({ resource: 'network', action: 'update:other_config' })
+
+  const vifPrivilege = createPrivilege({ resource: 'vif', action: 'update:other_config' })
+
+  beforeEach(() => {
+    xoCollectionsMock.networks.value = [createNetwork({ id: NETWORK_ID, $pool: NETWORK.$pool })]
+    vmDeviceCollectionsMock.vifs.value = [VIF]
+  })
+
+  it('is set for a user allowed to update the VIFs only, with a network rule in the list', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [vifPrivilege]
+
+    const job = mountEditOrderJob([NETWORK_RULE, VIF_RULE], undefined)
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is set for a user allowed to update the networks only, with a VIF rule in the list', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [networkPrivilege]
+
+    const job = mountEditOrderJob([NETWORK_RULE, VIF_RULE], undefined)
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is not set for a user allowed to update both the network and the VIFs of the rules', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [networkPrivilege, vifPrivilege]
+
+    const job = mountEditOrderJob([NETWORK_RULE, VIF_RULE], undefined)
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(true)
+  })
+
+  it('is not set when there are not enough rules to reorder', () => {
+    currentUserMock.setAdmin(false)
+
+    const job = mountEditOrderJob([NETWORK_RULE], undefined)
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(false)
+  })
 })

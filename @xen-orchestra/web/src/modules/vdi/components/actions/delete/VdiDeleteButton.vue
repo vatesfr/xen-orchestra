@@ -3,6 +3,7 @@
     :hint="deleteVdisErrorMessage"
     :disabled="!canDeleteVdis"
     :busy="isDeletingVdis"
+    :restricted="isDeleteVdisRestricted"
     @click="deleteVdis()"
   />
 </template>
@@ -18,7 +19,7 @@ const { vdi, vm } = defineProps<{
   vm?: FrontXoVm
 }>()
 
-const { deleteVdis, canDeleteVdis, isDeletingVdis, deleteVdisErrorMessage } = useVdiDelete({
+const { deleteVdis, canDeleteVdis, isDeletingVdis, deleteVdisErrorMessage, isDeleteVdisRestricted } = useVdiDelete({
   vdis: () => [vdi],
   vm: () => vm,
 })

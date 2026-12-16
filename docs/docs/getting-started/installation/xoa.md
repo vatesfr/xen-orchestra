@@ -78,7 +78,7 @@ On old XCP-ng or XenServer versions, HTTPS may fail with an SSL error (`SSL23_GE
 
 ### Via a manual XVA download
 
-Download the XOA as an XVA file from [xen-orchestra.com](https://xen-orchestra.com), then import it from your host CLI (or from XO Lite):
+The XVA file is not publicly available: you need a Vates account (free to create). Log in to [account.vates.tech](https://account.vates.tech/#/products) and download the XOA as an XVA file from your products page, then import it from your host CLI (or from XO Lite):
 
 <Terminal shell title="host — import the appliance">{`xe vm-import filename=xoa_unified.xva`}</Terminal>
 

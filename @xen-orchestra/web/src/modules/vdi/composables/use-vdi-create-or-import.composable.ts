@@ -1,6 +1,7 @@
 import { useXoPbdCollection } from '@/modules/pbd/remote-resources/use-xo-pbd-collection.ts'
 import { useXoSrUtils } from '@/modules/storage-repository/composables/xo-sr-utils.composable.ts'
 import { isSrWritable } from '@/modules/storage-repository/utils/xo-sr.util.ts'
+import { useVdiSourcePrivileges } from '@/modules/vdi/composables/use-vdi-source-privileges.composable.ts'
 import type { VdiCreateOrImportPayload } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
 import { type NewVdiPayload, useXoVdiCreateJob } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import { type ImportVdiPayload, useXoVdiImportJob } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
@@ -45,6 +46,8 @@ export function useVdiCreateOrImport(rawTarget: MaybeRefOrGetter<VdiFormTarget>)
   })
 
   const canOpenCreateOrImportDrawer = computed(() => openCreateOrImportDrawerErrorMessage.value === undefined)
+
+  const { isCreateOrImportRestricted: isOpenCreateOrImportDrawerRestricted } = useVdiSourcePrivileges(target)
 
   const createPayload = ref<NewVdiPayload>()
 
@@ -102,5 +105,6 @@ export function useVdiCreateOrImport(rawTarget: MaybeRefOrGetter<VdiFormTarget>)
     isCreatingVdi,
     canOpenCreateOrImportDrawer,
     openCreateOrImportDrawerErrorMessage,
+    isOpenCreateOrImportDrawerRestricted,
   }
 }

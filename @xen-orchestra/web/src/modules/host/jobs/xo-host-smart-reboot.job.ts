@@ -1,9 +1,10 @@
 import { xoHostArg } from '@/modules/host/jobs/xo-host-args.ts'
-import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
+import { type FrontXoHost, hostFields } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import { isHostOperationPending } from '@/modules/host/utils/xo-host.util.ts'
 import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
 import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { areVmsOperationPending } from '@/modules/vm/utils/xo-vm.util.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
@@ -14,6 +15,7 @@ export const useXoHostSmartRebootJob = defineJob('host.smart-reboot', [xoHostArg
   const { t } = useI18n()
   const { monitorTask } = useXoTaskUtils()
   const { vmsByHost } = useXoVmCollection()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(host: FrontXoHost) {
@@ -47,6 +49,8 @@ export const useXoHostSmartRebootJob = defineJob('host.smart-reboot', [xoHostArg
       if (host.power_state !== HOST_POWER_STATE.RUNNING) {
         throw new JobError(t('job:host-smart-reboot:bad-power-state'))
       }
+
+      requirePrivilege({ resource: 'host', action: 'reboot:smart', objects: host, knownFields: hostFields })
     },
   }
 })

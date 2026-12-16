@@ -6,6 +6,7 @@ import { createVm } from '@/test/create-vm.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
 import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { t } from '@/test/i18n.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
 import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
@@ -73,6 +74,17 @@ describe('changed fields', () => {
     expect(wrapper.getComponent(FormTextarea).props('edited')).toBe(true)
     expect(wrapper.getComponent(FormTagSelect).props('edited')).toBe(true)
   })
+})
+
+it('disables the fields the user is not allowed to edit, and tells why', () => {
+  currentUserMock.setAdmin(false)
+  const restriction = { disabledReason: t('permission-required') }
+
+  const wrapper = mountDrawer()
+
+  expect(wrapper.getComponent(FormTextInput).props()).toMatchObject({ disabled: true, ...restriction })
+  expect(wrapper.getComponent(FormTextarea).props()).toMatchObject({ disabled: true, ...restriction })
+  expect(wrapper.getComponent(FormTagSelect).props()).toMatchObject({ restricted: true, ...restriction })
 })
 
 it('tells which fields are required', () => {
