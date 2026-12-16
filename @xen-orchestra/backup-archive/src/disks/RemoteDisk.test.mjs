@@ -504,7 +504,13 @@ describe('tests RemoteVhdDiskChain reading blocks moved by a merge', { concurren
     const chain = await openDiskChain({ handler, path: `${basePath}/child_2.vhd.alias.vhd` })
     try {
       await handler.unlink(`${basePath}/data/child_2.vhd/blocks/0/3`)
-      await assert.rejects(chain.readBlock(3), { code: 'ENOENT' })
+      // the error of the read itself, not one of the lookups of a merge
+      await assert.rejects(chain.readBlock(3), error => {
+        assert.equal(error.code, 'ENOENT')
+        assert.ok(error.path.endsWith('/data/child_2.vhd/blocks/0/3'), error.path)
+        assert.equal(error.cause, undefined)
+        return true
+      })
       // still readable, the chain does not swallow the error
       await assertBlockFilledWith(chain, 2, 2)
     } finally {

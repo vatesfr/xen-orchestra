@@ -371,6 +371,7 @@ export class RemoteVhdDisk extends RemoteDisk {
       })
     }
 
+    let lastSourceError
     for (const source of await this.#movedBlocksSources) {
       try {
         // the sources are read as this disk is, without their own fallback
@@ -379,10 +380,14 @@ export class RemoteVhdDisk extends RemoteDisk {
         if (sourceError.code !== 'ENOENT') {
           throw sourceError
         }
+        lastSourceError = sourceError
       }
     }
     // the sources may be outdated (a later merge moved the blocks again): look for them again on the next block
     this.#movedBlocksSources = undefined
+    if (lastSourceError !== undefined) {
+      error.cause = lastSourceError
+    }
     throw error
   }
 

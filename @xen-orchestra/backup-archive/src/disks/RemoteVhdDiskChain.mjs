@@ -276,11 +276,13 @@ export class RemoteVhdDiskChain extends RemoteDisk {
     try {
       return await this.#disks[survivorIndex].readBlock(index)
     } catch (survivorError) {
-      // the survivor may be gone too (a later merge): look for it again on the next block
-      if (survivorError.code === 'ENOENT') {
-        this.#survivors.delete(diskIndex)
+      if (survivorError.code !== 'ENOENT') {
+        throw survivorError
       }
-      throw survivorError
+      // the survivor may be gone too (a later merge): look for it again on the next block
+      this.#survivors.delete(diskIndex)
+      error.cause = survivorError
+      throw error
     }
   }
 
