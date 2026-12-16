@@ -569,7 +569,7 @@ export const subscribeXoTasks = (() => {
   const subscribers = new Set()
 
   const basePath =
-    './rest/v0/tasks?fields=abortionRequestedAt,end,id,infos,name,objectId,properties,start,status,updatedAt,warnings,href'
+    './rest/v0/tasks?fields=abortionRequestedAt,end,id,name,objectId,properties,start,status,updatedAt,href'
 
   const clearCacheDelay = 6e5 // 10m
   let clearCacheTimeout
@@ -618,6 +618,10 @@ export const subscribeXoTasks = (() => {
         const resWatch = await fetch(basePath + '&ndjson=true&watch=true', { signal: controller.signal })
 
         const applyEvent = ([event, object]) => {
+          // once aborted, the cache may belong to the stream of a new subscriber
+          if (controller.signal.aborted) {
+            return
+          }
           if (event === 'remove') {
             cache.delete(object.id)
           } else {
@@ -661,6 +665,9 @@ export const subscribeXoTasks = (() => {
         const fetching = (async () => {
           const response = await fetch(basePath, { signal: controller.signal })
           const objects = await response.json()
+          if (controller.signal.aborted) {
+            return
+          }
           cache.clear()
           for (const object of objects) {
             cache.set(object.id, object)
@@ -681,7 +688,7 @@ export const subscribeXoTasks = (() => {
         // the iteration ended without an error: the server closed the stream
         notifyDisconnected()
       } catch (error) {
-        if (error === 'abort') {
+        if (controller.signal.aborted) {
           break
         }
 
