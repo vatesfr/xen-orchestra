@@ -124,7 +124,7 @@ describe('setPropertyClause', () => {
     assert.equal(setPropertyClause(parse('foo bar:baz qux'), 'baz', undefined).toString(), 'foo bar:baz qux')
   })
 
-  it('keeps the property clause for empty string or other falsy values', () => {
+  it('keeps the property clause for an empty string', () => {
     assert.equal(setPropertyClause(parse('foo bar:baz qux'), 'bar', '').toString(), 'foo qux bar:""')
   })
 })
