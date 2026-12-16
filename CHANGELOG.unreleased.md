@@ -15,6 +15,8 @@
 
 > Users must be able to say: "I had this issue, happy to know it's fixed"
 
+- [Continuous Replication] When the state of a replicated disk cannot be checked before a delta (e.g. a broken disk chain on the target SR), the replication of the VM to that SR now fails with `can't check target replica disk state` instead of silently creating a new replica VM, which left the previous one and its snapshots orphaned (PR [#11077](https://github.com/vatesfr/xen-orchestra/pull/11077))
+
 ### Packages to release
 
 > When modifying a package, add it here with its release type.

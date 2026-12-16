@@ -1,8 +1,13 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { Readable } from 'node:stream'
 import { Task } from '@vates/task'
+import { Constants } from 'vhd-lib'
+import { createFooter, createHeader } from 'vhd-lib/_createFooterHeader.js'
+import computeGeometryForSize from 'vhd-lib/_computeGeometryForSize.js'
 
-import { IncrementalXapiWriter } from './IncrementalXapiWriter.mjs'
+import { IncrementalXapiWriter, ReplicaDiskStateError } from './IncrementalXapiWriter.mjs'
+import { CONTENT_KEY } from '../../_otherConfig.mjs'
 
 // a writer whose retention is recorded instead of destroying the old replicas
 function createWriter({ healthCheckSr } = {}) {
@@ -151,5 +156,86 @@ describe('IncrementalXapiWriter#_enableCbtOnTarget()', () => {
     assert.equal(warnings.length, 1)
     assert.equal(warnings[0].data.error, error)
     assert.equal(warnings[0].data.targetVmRef, 'target-vm-ref')
+  })
+})
+
+// the VHD export of an empty dynamic disk: footer, header and an unused BAT
+function createEmptyVhdStream() {
+  const { BLOCK_UNUSED, DISK_TYPES, FOOTER_SIZE, HEADER_SIZE, SECTOR_SIZE } = Constants
+  const size = 2 * 1024 * 1024
+  const footer = createFooter(size, 0, computeGeometryForSize(size), FOOTER_SIZE, DISK_TYPES.DYNAMIC)
+  const header = createHeader(1, FOOTER_SIZE + HEADER_SIZE)
+  const bat = Buffer.alloc(SECTOR_SIZE)
+  bat.writeUInt32BE(BLOCK_UNUSED, 0)
+  return Readable.from([Buffer.concat([footer, header, bat])], { objectMode: false })
+}
+
+describe('IncrementalXapiWriter#checkBaseVdis()', () => {
+  // the target SR holds one replica snapshot of a halted VM, so the diff with its active disk is computed
+  function createWriter(xapi) {
+    const targetVm = { $ref: 'OpaqueRef:vm', is_control_domain: false, power_state: 'Halted' }
+    const activeVdi = { $ref: 'OpaqueRef:active', uuid: 'active', $VBDs: [{ $VM: targetVm }] }
+    const snapshot = {
+      $ref: 'OpaqueRef:snapshot',
+      uuid: 'snapshot',
+      managed: true,
+      is_a_snapshot: true,
+      $snapshot_of: activeVdi,
+      other_config: { [CONTENT_KEY]: 'content-key' },
+    }
+    Object.assign(xapi, { getObject: () => activeVdi, VDI_disconnectFromControlDomain: async () => {} })
+    return new IncrementalXapiWriter({
+      config: {},
+      job: { id: 'job' },
+      schedule: { id: 'schedule' },
+      settings: { preferNbd: false },
+      sr: { name_label: 'sr', uuid: 'sr', $xapi: xapi, $VDIs: [snapshot] },
+      vmUuid: 'vm',
+    })
+  }
+
+  function assertReplicaDiskStateError(error, causeMessage) {
+    assert.ok(error instanceof ReplicaDiskStateError)
+    assert.equal(error.message, `can't check target replica disk state: ${causeMessage}`)
+    assert.equal(error.vdi, 'active')
+    assert.equal(error.cause.message, causeMessage)
+    return true
+  }
+
+  it('fails the writer when the diff with the replica disk cannot be computed', async () => {
+    const xapiError = new Error('VDI chain is broken')
+    const writer = createWriter({
+      // XapiDiskSource#init() reads the VDI before exporting it
+      getField: async () => {
+        throw xapiError
+      },
+    })
+
+    await assert.rejects(
+      writer.checkBaseVdis(new Map([['base', 'source']]), new Map([['base', 'content-key']])),
+      error => {
+        assert.equal(error.cause, xapiError)
+        return assertReplicaDiskStateError(error, xapiError.message)
+      }
+    )
+  })
+
+  it('fails the writer when the diff export falls back to a full', async () => {
+    const fields = { sm_config: { 'image-format': 'vhd' } }
+    const writer = createWriter({
+      getField: async (type, ref, field) => fields[field],
+      // the delta can't be exported, XapiDiskSource then exports a full
+      VDI_exportContent: async (ref, { baseRef }) => {
+        if (baseRef !== undefined) {
+          throw new Error('VDI chain is broken')
+        }
+        return createEmptyVhdStream()
+      },
+    })
+
+    await assert.rejects(
+      writer.checkBaseVdis(new Map([['base', 'source']]), new Map([['base', 'content-key']])),
+      error => assertReplicaDiskStateError(error, 'the export of the replica disk fell back to a full')
+    )
   })
 })
