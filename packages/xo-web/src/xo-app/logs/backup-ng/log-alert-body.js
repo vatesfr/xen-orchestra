@@ -272,10 +272,11 @@ const CleanVmTask = ({ children, className, task }) =>
       <TaskError task={task} />
     </li>
   ) : null
-// the snapshot cleanup of a VM is quick: only shown while it waits, e.g. on XAPI retrying the destruction of a snapshot
-// still in use, or when it ended with warnings or an error
-const SnapshotCleanupTask = ({ children, className, task }) =>
-  task.status !== 'success' || task.warnings?.length > 0 ? (
+// the retention on the source (rolling snapshot, purge of the snapshot data) or on the destination is usually quick:
+// only shown while it waits, e.g. on XAPI retrying the destruction of a snapshot or replica still in use, or when it
+// ended with infos (e.g. the purge of the snapshot data), warnings or an error
+const RetentionTask = ({ children, className, task }) =>
+  task.status !== 'success' || task.warnings?.length > 0 || task.infos?.length > 0 ? (
     <li className={className}>
       <Icon icon='clean-vm' /> {task.message} <TaskStateInfos status={task.status} />
       <TaskWarnings warnings={task.warnings} />
@@ -413,8 +414,8 @@ const COMPONENT_BY_MESSAGE = {
   'health check': HealthCheckTask,
   vmstart: HealthCheckVmStartTask,
   'clean-vm': CleanVmTask,
-  'snapshot retention': SnapshotCleanupTask,
-  'snapshot data removal': SnapshotCleanupTask,
+  'source retention': RetentionTask,
+  'destination retention': RetentionTask,
   'cloning-vm': CloningVmTask,
   'copying-vm': CopyingVmTask,
 }

@@ -169,7 +169,9 @@ export class IncrementalRemoteWriter extends MixinRemoteWriter(AbstractIncrement
     this.cleanup = function () {
       return task.status === 'pending'
         ? cleanupInTask.apply(this, arguments)
-        : Task.run({ properties: { name: 'retention' }, cleanup: true }, () => cleanup.apply(this, arguments))
+        : Task.run({ properties: { name: 'destination retention' }, cleanup: true }, () =>
+            cleanup.apply(this, arguments)
+          )
     }
 
     // `afterBackup()` cleans the VM directory and releases its lock: it must run even when the task has already
