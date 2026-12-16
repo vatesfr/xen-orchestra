@@ -499,6 +499,63 @@ describe('tests RemoteVhdDiskChain reading blocks moved by a merge', { concurren
     }
   })
 
+  // the cleanup of a merge removes the children (data and aliases), recreates the alias of the last one towards the
+  // ancestor's data, removes the ancestor's alias, then the state file
+  async function moveEveryBlockToAncestor() {
+    for (const [child, blockIds] of [
+      ['child_1.vhd', [2, 5]],
+      ['child_2.vhd', [3, 5]],
+    ]) {
+      for (const blockId of blockIds) {
+        await moveBlockToAncestor(child, blockId)
+      }
+    }
+  }
+
+  test('reads from the ancestor while the children are removed and their alias not yet recreated', async () => {
+    await generateAliasChain()
+    const chain = await openDiskChain({ handler, path: `${basePath}/child_2.vhd.alias.vhd` })
+    try {
+      await writeRunningMergeState(['child_1.vhd', 'child_2.vhd'])
+      await moveEveryBlockToAncestor()
+      for (const child of ['child_1.vhd', 'child_2.vhd']) {
+        await handler.rmtree(`${basePath}/data/${child}`)
+        await handler.unlink(`${basePath}/${child}.alias.vhd`)
+      }
+
+      // the last disk of the chain has no alias anymore: the ancestor comes from the state file
+      await assertBlockFilledWith(chain, 3, 3)
+      await assertBlockFilledWith(chain, 5, 0xff)
+      // an intermediate one too
+      await assertBlockFilledWith(chain, 2, 2)
+    } finally {
+      await chain.close()
+    }
+  })
+
+  test('reads from the retargeted alias while the ancestor alias is removed and the state file not yet', async () => {
+    await generateAliasChain()
+    const chain = await openDiskChain({ handler, path: `${basePath}/child_2.vhd.alias.vhd` })
+    try {
+      await writeRunningMergeState(['child_1.vhd', 'child_2.vhd'])
+      await moveEveryBlockToAncestor()
+      for (const child of ['child_1.vhd', 'child_2.vhd']) {
+        await handler.rmtree(`${basePath}/data/${child}`)
+        await handler.unlink(`${basePath}/${child}.alias.vhd`)
+      }
+      await VhdAbstract.createAlias(handler, `${basePath}/child_2.vhd.alias.vhd`, `${basePath}/data/ancestor.vhd`)
+      await handler.unlink(`${basePath}/ancestor.vhd.alias.vhd`)
+
+      // the ancestor named by the state file cannot be opened: the retargeted alias of the last disk is enough
+      await assertBlockFilledWith(chain, 3, 3)
+      await assertBlockFilledWith(chain, 5, 0xff)
+      // an intermediate one has neither: its survivor reads through its retargeted alias
+      await assertBlockFilledWith(chain, 2, 2)
+    } finally {
+      await chain.close()
+    }
+  })
+
   test('fails on a block missing without a merge', async () => {
     await generateAliasChain()
     const chain = await openDiskChain({ handler, path: `${basePath}/child_2.vhd.alias.vhd` })
