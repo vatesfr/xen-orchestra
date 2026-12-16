@@ -1,6 +1,6 @@
 import { usePoolConnectionForm } from '@/modules/pool/form/use-pool-connection-form.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 
 function mountPoolConnectionForm() {
   return mountComposableWithI18n(() => usePoolConnectionForm())
@@ -17,9 +17,9 @@ describe('validate', () => {
     const form = mountPoolConnectionForm()
 
     expect(await form.validate()).toBe(false)
-    expect(form.hostInputBindings.error).toEqual(dangerMessage(form.t('ip-address-required')))
-    expect(form.usernameInputBindings.error).toEqual(dangerMessage(form.t('username-required')))
-    expect(form.passwordInputBindings.error).toEqual(dangerMessage(form.t('password-required')))
+    expect(form.hostInputBindings.error).toEqual(toDangerMessage(form.t('ip-address-required')))
+    expect(form.usernameInputBindings.error).toEqual(toDangerMessage(form.t('username-required')))
+    expect(form.passwordInputBindings.error).toEqual(toDangerMessage(form.t('password-required')))
   })
 
   it('accepts a form whose required fields are filled', async () => {

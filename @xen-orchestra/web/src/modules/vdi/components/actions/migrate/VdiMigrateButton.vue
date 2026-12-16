@@ -6,6 +6,7 @@
     icon="action:migrate"
     :disabled="!canMigrateVdi"
     :busy="isMigratingVdi"
+    :restricted="isMigrateVdiRestricted"
     @click="migrateVdi()"
   >
     {{ t('action:migrate-vdi-on-sr') }}
@@ -24,5 +25,7 @@ const { vdi } = defineProps<{
 
 const { t } = useI18n()
 
-const { migrateVdi, canMigrateVdi, isMigratingVdi, migrateVdiErrorMessage } = useVdiMigrate(() => vdi)
+const { migrateVdi, canMigrateVdi, isMigratingVdi, migrateVdiErrorMessage, isMigrateVdiRestricted } = useVdiMigrate(
+  () => vdi
+)
 </script>

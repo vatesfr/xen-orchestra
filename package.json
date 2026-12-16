@@ -53,6 +53,7 @@
   "lint-staged": {
     "*": [
       "scripts/run-changed-pkgs.js test",
+      "scripts/run-colocated-unit-tests.js",
       "prettier --ignore-unknown --write"
     ],
     "*.{{{,c,m}j,t}s{,x},vue}": [

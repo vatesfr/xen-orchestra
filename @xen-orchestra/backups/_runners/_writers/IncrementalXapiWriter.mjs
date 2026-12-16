@@ -5,6 +5,7 @@ import { asyncMapSettled } from '@xen-orchestra/async-map'
 import { Task } from '@vates/task'
 
 import { getOldEntries } from '../../_getOldEntries.mjs'
+import { enableCbt } from '../../_enableCbt.mjs'
 import { importIncrementalVm } from '../../_incrementalVm.mjs'
 
 import { AbstractIncrementalWriter } from './_AbstractIncrementalWriter.mjs'
@@ -32,6 +33,28 @@ import { diskHasData } from './_diskHasData.mjs'
 
 const { debug, warn } = createLogger('xo:backups:IncrementalXapiWriter')
 
+/**
+ * The diff between a replica snapshot and its active disk could not be computed, so whether the replica can
+ * be chained onto is unknown.
+ *
+ * The cause's message is part of the message: `serializeError` of `@vates/task` copies `cause` as is, which
+ * loses it from the backup log, and `_callWriters` only reports the message in its warning.
+ */
+export class ReplicaDiskStateError extends Error {
+  /** @type {string | undefined} the UUID of the active replica VDI, when still known */
+  vdi
+
+  /**
+   * @param {string | undefined} vdiUuid
+   * @param {Error} cause
+   */
+  constructor(vdiUuid, cause) {
+    super(`can't check target replica disk state: ${cause.message}`)
+    this.cause = cause
+    this.vdi = vdiUuid
+  }
+}
+
 export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWriter) {
   // Map of source VDI UUID (COPY_OF) → validated active VDI on the target SR.
   // Built by checkBaseVdis, consumed by #decorateVmMetadata to set baseVdi.
@@ -49,6 +72,7 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
    * @param {Map<string, string>} baseUuidToSrcVdi - Source snapshot UUID → source active VDI UUID. Mutated in place.
    * @param {Map<string, string>} contentKeys - Source snapshot UUID → CONTENT_KEY value (empty for pre-CONTENT_KEY snapshots).
    * @returns {Promise<void>}
+   * @throws {ReplicaDiskStateError} when the state of a replica disk on the target SR cannot be checked
    */
   async checkBaseVdis(baseUuidToSrcVdi, contentKeys) {
     const sr = this._sr
@@ -266,6 +290,11 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
             preferNbd: this._settings.preferNbd,
           })
           await diffDisk.init()
+          // XapiDiskSource falls back to a full export when the delta can't be computed (e.g. broken chain):
+          // its block list is not the changes since the snapshot
+          if (!diffDisk.isDifferencing()) {
+            throw new Error('the export of the replica disk fell back to a full')
+          }
           if (diffDisk.getBlockIndexes().length === 0) {
             debug(' NO CHANGE , source detected ? ', !!sourceUuid)
             // no block modification since the common snapshot, we can chain VM and disk
@@ -286,8 +315,11 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
             })
           }
         } catch (error) {
-          debug('checkBaseVdis, skipping snapshot', { ref: snapshot.$ref, error })
-          return
+          // Not knowing the state of the replica disk (e.g. a broken chain or a diff computation that fails
+          // on qcow2) must not silently turn into a full: the new VM would then make the existing replica
+          // orphan as soon as the retention cleared its snapshots.
+          // Fail this writer instead, _callWriters drops it for this run.
+          throw new ReplicaDiskStateError(activeVdi?.uuid, error)
         } finally {
           await diffDisk?.close().catch(error => debug('checkBaseVdis, error closing', error))
           await sr.$xapi.VDI_disconnectFromControlDomain(snapshot.$ref)
@@ -298,8 +330,14 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
       },
       {
         concurrency: 4,
+        // wait for the checks of the other disks, and their cleanup, before failing: once the job has ended, the
+        // worker is disconnected from the XAPI
+        stopOnError: false,
       }
-    )
+    ).catch(error => {
+      // the first failed check, the other failures are of the same kind
+      throw error.errors?.[0] ?? error
+    })
 
     if (!canChainToTargetVm) {
       debug('checkBaseVdis,NOT a valid vm target')
@@ -502,6 +540,13 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
     return backup
   }
 
+  // a replicated disk whose CBT cannot be enabled is kept as is: the replication never fails for it
+  async _enableCbtOnTarget(targetVmRef) {
+    await enableCbt(this._sr.$xapi, targetVmRef, error =>
+      Task.warning(`couldn't enable CBT on a replicated disk`, { error, targetVmRef })
+    )
+  }
+
   async _transfer({ timestamp, deltaExport, vm }) {
     const { _warmMigration } = this._settings
     const sr = this._sr
@@ -538,6 +583,9 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
         deltaExport.vm.name_description +
           ` -- last replication: ${formatFilenameDate(timestamp)} ${humanFormat.bytes(size)} read`
       )
+      // enable CBT on the replicated disks before the target snapshot: the next run can then
+      // list the blocks changed on the target since this snapshot through the XAPI
+      await this._enableCbtOnTarget(targetVmRef)
       // take a snapshot to ensure these data are not modified until next snapshot
       await Task.run({ properties: { name: 'target snapshot' } }, async () => {
         await xapi.VM_snapshot(targetVmRef, {

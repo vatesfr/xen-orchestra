@@ -2,9 +2,11 @@ import isEmpty from 'lodash/isEmpty.js'
 import iteratee from 'lodash/iteratee.js'
 import ms from 'ms'
 import sortedIndexBy from 'lodash/sortedIndexBy.js'
+import { isWorkerStopError } from '@xen-orchestra/backups/runBackupWorker.mjs'
 import { noSuchObject } from 'xo-common/api-errors.js'
 
 import { debounceWithKey } from '../_pDebounceWithKey.mjs'
+import { isProxyConnectionLostError } from './backups-ng/_proxyConnectionLost.mjs'
 
 const isSkippedError = error =>
   error != null &&
@@ -19,10 +21,11 @@ const isAbortError = error => error?.name === 'AbortError'
 // an `AbortError` alone may come from a pipeline or a timeout
 //
 // the log of a job run (`job.end` of the jobs logger) has no abort events: it fails with the abort of the backup
-// task it wraps
+// task it wraps, with the stop of its backup worker, or with the loss of the connection to its proxy
 const isInterrupted = task =>
   task.abortionRequestedAt !== undefined ||
-  (isAbortError(task.result) && task.tasks?.some(subtask => subtask.status === 'interrupted') === true)
+  ((isAbortError(task.result) || isWorkerStopError(task.result) || isProxyConnectionLostError(task.result)) &&
+    task.tasks?.some(subtask => subtask.status === 'interrupted') === true)
 
 const getStatus = task =>
   task.status === 'failure'

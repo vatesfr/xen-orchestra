@@ -12,7 +12,6 @@ import { ImportVmBackup } from '@xen-orchestra/backups/ImportVmBackup.mjs'
 import { createRunner } from '@xen-orchestra/backups/Backup.mjs'
 import { invalidParameters, noMatchingVm } from 'xo-common/api-errors.js'
 import { timeout } from 'promise-toolbox'
-import { runBackupWorker } from '@xen-orchestra/backups/runBackupWorker.mjs'
 import { Task } from '@vates/task'
 
 import { debounceWithKey, REMOVE_CACHE_ENTRY } from '../../_pDebounceWithKey.mjs'
@@ -26,6 +25,8 @@ import { compileExpression, isExpression } from '@xen-orchestra/backups/_express
 import { buildRunContext, buildVmContext } from '@xen-orchestra/backups/_buildContext.mjs'
 import { resolveBackupSrs, resolveBackupRepositories } from './_resolveBackupTargets.mjs'
 import { runInMainThread } from './_runInMainThread.mjs'
+import { runInWorker } from './_runInWorker.mjs'
+import { runOnProxy } from './_runOnProxy.mjs'
 
 const logger = createLogger('xo:xo-mixins:backups-ng')
 
@@ -482,55 +483,25 @@ export default class BackupNg {
           }
 
           if (useXoProxy) {
-            try {
-              const logsStream = await app.callProxyMethod(
-                proxyId,
-                'backup.run',
-                {
-                  ...params,
-                  streamLogs: true,
-                },
-                {
-                  assertType: 'iterator',
-                }
-              )
-
-              let result
-              const onLogFct = app.tasks.createExternalProgressHandler({
-                onRootTaskStart: log => {
-                  jobUpdateFct(log.id).catch(logger.warn) // is async, but makeOnProgress doesn't await onRootTaskXXX functions
-                },
-                onRootTaskEnd: log => {
-                  result = forwardResult(log)
-                },
-                onTaskUpdate,
-              })
-
-              for await (const log of logsStream) {
-                onLogFct(log)
-              }
-              return result
-            } catch (error) {
-              if (invalidParameters.is(error)) {
-                // wait for the result to properly reset backup listing cache in `finally`
-                return await app.callProxyMethod(proxyId, 'backup.run', params)
-              }
-              throw error
-            }
-          } else {
-            let result
-            const onLogFct = app.tasks.createExternalProgressHandler({
+            return await runOnProxy({
+              app,
               onRootTaskStart: log => {
                 jobUpdateFct(log.id).catch(logger.warn) // is async, but makeOnProgress doesn't await onRootTaskXXX functions
               },
-              onRootTaskEnd: log => {
-                result = forwardResult(log)
+              onTaskUpdate,
+              params,
+              proxyId,
+              // the cancellation of the job run (`jobs.cancelJobRun()`)
+              signal,
+            })
+          } else {
+            return await runInWorker({
+              app,
+              onRootTaskStart: log => {
+                jobUpdateFct(log.id).catch(logger.warn) // is async, but makeOnProgress doesn't await onRootTaskXXX functions
               },
               onTaskUpdate,
-            })
-
-            await runBackupWorker(
-              {
+              params: {
                 config: backupsConfig,
                 jobData,
                 remoteOptions: app.config.get('remoteOptions'),
@@ -538,9 +509,9 @@ export default class BackupNg {
                 xapiOptions: app.config.get('xapiOptions'),
                 ...params,
               },
-              onLogFct
-            )
-            return result
+              // the cancellation of the job run (`jobs.cancelJobRun()`)
+              signal,
+            })
           }
         } finally {
           targetRemoteIds.forEach(id => this._refreshVmBackupsCache(id))
@@ -558,13 +529,16 @@ export default class BackupNg {
     if (schedules !== undefined) {
       const { id, settings } = job
       const tmpIds = Object.keys(schedules)
+      const newSettings = { ...settings }
       await asyncMapSettled(tmpIds, async tmpId => {
         const schedule = schedules[tmpId]
         schedule.jobId = id
-        settings[(await app.createSchedule(schedule)).id] = settings[tmpId]
-        delete settings[tmpId]
+        newSettings[(await app.createSchedule(schedule)).id] = settings[tmpId]
+        delete newSettings[tmpId]
       })
-      await app.updateJob({ id, settings })
+      await app.updateJob({ id, settings: newSettings })
+
+      return { ...job, settings: newSettings }
     }
 
     return job

@@ -53,6 +53,8 @@ export type VmwareVmDisk = {
   label: string
   capacity: number
   datastore?: string
+  /** `/vmfs/volumes/<uuid>`, the normalized `summary.url` of its datastore */
+  datastoreUrl?: string
   diskMode?: string
   rdm: boolean
   encrypted: boolean

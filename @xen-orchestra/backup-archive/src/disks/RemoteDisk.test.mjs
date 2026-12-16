@@ -768,6 +768,55 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
     assert.equal(childClosed, true, 'child disk should be closed on error')
   })
 
+  // A block still in flight once the merge has failed would move its data and rewrite the merge state while the next
+  // merge reads it
+  test('MergeRemoteDisk waits for the blocks in flight before failing', async () => {
+    // two VHD directories: their blocks are merged concurrently
+    await generateVhd(`${basePath}/ancestor.vhd`, { blocks: [0], mode: 'directory', useAlias: true })
+    await generateVhd(`${basePath}/child.vhd`, { blocks: [1, 2], mode: 'directory', useAlias: true })
+
+    const parent = new RemoteVhdDisk({ handler, path: `${basePath}/ancestor.vhd.alias.vhd` })
+    const child = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd.alias.vhd` })
+    await parent.init()
+    await child.init()
+
+    let releaseFirstBlock
+    const firstBlockReleased = new Promise(resolve => {
+      releaseFirstBlock = resolve
+    })
+    let blockInFlight = false
+    let calls = 0
+    const originalMergeBlock = parent.mergeBlock.bind(parent)
+    parent.mergeBlock = async (childDisk, index, isResumingMerge) => {
+      if (++calls === 2) {
+        // released after the microtasks of the failure: `merge()` would close the disks in between if it did not
+        // wait for the first block
+        setImmediate(releaseFirstBlock)
+        throw new Error('simulated write error')
+      }
+      blockInFlight = true
+      try {
+        await firstBlockReleased
+        return await originalMergeBlock(childDisk, index, isResumingMerge)
+      } finally {
+        blockInFlight = false
+      }
+    }
+
+    let blockInFlightAtClose
+    const originalParentClose = parent.close.bind(parent)
+    parent.close = async () => {
+      blockInFlightAtClose = blockInFlight
+      await originalParentClose()
+    }
+
+    const mergeRemoteDisk = new MergeRemoteDisk(handler, { removeUnused: true })
+    await assert.rejects(mergeRemoteDisk.merge(parent, child), { message: 'simulated write error' })
+
+    assert.equal(calls, 2)
+    assert.equal(blockInFlightAtClose, false, 'the disks are closed once the block in flight has settled')
+  })
+
   test('mergeRemoteDisk resumes after interruption', async () => {
     // Create parent and child VHDs
     await generateVhd(`${basePath}/ancestor.vhd`, { blocks: [0, 1] })

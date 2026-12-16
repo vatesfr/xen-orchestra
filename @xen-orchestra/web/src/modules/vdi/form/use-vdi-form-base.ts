@@ -8,8 +8,12 @@ import {
 import { isWritableSrOfPool } from '@/modules/storage-repository/utils/xo-sr.util.ts'
 import { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
+import {
+  getVdiFormTargetPoolId,
+  getVdiFormTargetVm,
+  type VdiFormTarget,
+} from '@/modules/vdi/utils/vdi-form-target.util.ts'
 import { useXoVmDisksSrs } from '@/modules/vm/composables/xo-vm-disks-srs.composable.ts'
-import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import { objectIcon } from '@core/icons'
 import {
@@ -27,14 +31,23 @@ export type BaseVdiFormData = {
   sr: FrontXoSr['id'] | undefined
 }
 
+type VdiFormBaseOptions<T extends Record<string, unknown>> = {
+  validation?: FormValidationConfig<T>
+  isSrSelectable?: (sr: FrontXoSr) => boolean
+}
+
 export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknown>>(
-  rawVm: MaybeRefOrGetter<FrontXoVm>,
+  rawTarget: MaybeRefOrGetter<VdiFormTarget>,
   formData: T,
-  extraConfig?: FormValidationConfig<T>
+  { validation, isSrSelectable = () => true }: VdiFormBaseOptions<T> = {}
 ) {
   const { t } = useI18n()
 
-  const vm = toComputed(rawVm)
+  const target = toComputed(rawTarget)
+
+  const vm = computed(() => getVdiFormTargetVm(target.value))
+
+  const poolId = computed(() => getVdiFormTargetPoolId(target.value))
 
   const baseConfig: FormValidationConfig<BaseVdiFormData> = {
     errors: {
@@ -46,7 +59,7 @@ export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknow
 
   const { useField, useFormSelect, useSelect, validate } = useValidatedForm(
     formData,
-    mergeValidationConfigs(baseConfig, extraConfig)
+    mergeValidationConfigs(baseConfig, validation)
   )
 
   const { srs, useGetSrById } = useXoSrCollection()
@@ -56,9 +69,11 @@ export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknow
 
   const { srs: vmVdiSrs } = useXoVmDisksSrs(vm)
 
-  const availableSrs = computed(() => srs.value.filter(sr => isWritableSrOfPool(sr, vm.value.$pool)))
+  const availableSrs = computed(() =>
+    srs.value.filter(sr => isWritableSrOfPool(sr, poolId.value) && isSrSelectable(sr))
+  )
 
-  const vmVbds = useGetVbdsByIds(() => vm.value.$VBDs)
+  const vmVbds = useGetVbdsByIds(() => vm.value?.$VBDs ?? [])
 
   const attachedVdiIds = computed(
     () => new Set(vmVbds.value.flatMap(vbd => (vbd.VDI ? [vbd.VDI as FrontXoVdi['id']] : [])))
@@ -116,6 +131,7 @@ export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknow
     useFormSelect,
     useSelect,
     validate,
+    vm,
     attachedVdiIds,
     selectedSr,
     srSelectBindings,

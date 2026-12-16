@@ -3,12 +3,9 @@ import {
   buildCpuUsageSeries,
   buildPairedUsageSeries,
   buildRamUsageSeries,
-  buildTimestamps,
   countSamples,
-  formatChartBytes,
   getChartMaxValue,
   getCpuUsageMaxValue,
-  getMaxSample,
   getPairedUsageMaxValue,
   getRamUsageMaxValue,
   getUsedMemoryAtIndex,
@@ -70,28 +67,6 @@ describe('countSamples', () => {
   })
 })
 
-describe('getMaxSample', () => {
-  it('reports the highest sample of the window', () => {
-    expect(getMaxSample([1000, 3000, 2000])).toBe(3000)
-  })
-
-  it('treats a null sample, which the host sends for a gap in its window, as zero', () => {
-    expect(getMaxSample([null, 500])).toBe(500)
-  })
-
-  it('reports zero when every sample is zero', () => {
-    expect(getMaxSample([0, 0])).toBe(0)
-  })
-
-  it('reports zero for a window holding no sample', () => {
-    expect(getMaxSample([])).toBe(0)
-  })
-
-  it('reports zero for samples the host did not send', () => {
-    expect(getMaxSample(undefined)).toBe(0)
-  })
-})
-
 describe('getUsedMemoryAtIndex', () => {
   it('subtracts the free memory from the total memory at that index', () => {
     expect(getUsedMemoryAtIndex({ memory: [1000, 2000], memoryFree: [400, 500] }, 1)).toBe(1500)
@@ -111,24 +86,6 @@ describe('getUsedMemoryAtIndex', () => {
 
   it('reports NaN for memory the host did not send', () => {
     expect(getUsedMemoryAtIndex({}, 0)).toBeNaN()
-  })
-})
-
-describe('buildTimestamps', () => {
-  it('returns evenly spaced millisecond timestamps ending at the end timestamp', () => {
-    const stats = createHostStats({ endTimestamp: 1000, interval: 10 })
-
-    expect(buildTimestamps(stats, 3)).toEqual([980_000, 990_000, 1_000_000])
-  })
-
-  it('returns a single timestamp at the end timestamp when there is only one sample', () => {
-    const stats = createHostStats({ endTimestamp: 1000, interval: 10 })
-
-    expect(buildTimestamps(stats, 1)).toEqual([1_000_000])
-  })
-
-  it('returns an empty array when there is no sample', () => {
-    expect(buildTimestamps(createHostStats(), 0)).toEqual([])
   })
 })
 
@@ -362,19 +319,5 @@ describe('getPairedUsageMaxValue', () => {
     const series: PairedUsageSeries = [[{ timestamp: 0, value: 10 }], [{ timestamp: 0, value: 20 }]]
 
     expect(getPairedUsageMaxValue(series, { step: 50 })).toBe(50)
-  })
-})
-
-describe('formatChartBytes', () => {
-  it('returns an empty string for a null value', () => {
-    expect(formatChartBytes(null)).toBe('')
-  })
-
-  it('formats a byte value with its unit', () => {
-    expect(formatChartBytes(1024)).toBe('1 KiB')
-  })
-
-  it('formats a sub-kibibyte value in bytes', () => {
-    expect(formatChartBytes(512)).toBe('512 B')
   })
 })
