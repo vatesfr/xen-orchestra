@@ -70,6 +70,7 @@
   - [Storage] Users who are not allowed to run an action on an SR, a VDI, a VBD, a VIF, a VM snapshot or a traffic rule (create, attach, connect, disconnect, migrate, export, revert, delete) see it as restricted, with a "Permission required" hint (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
   - [Navigation] Users who are not administrators no longer see the "Administration" menu, and are sent back to the VMs list when they open an administration page (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
   - [VDI] In the "Create or import new VDI" drawer, users only get the sources and the SRs they are allowed to use: a source they cannot use is disabled with a "Permission required" reason (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
+- [Rolling Pool Update] A rolling pool update or reboot is refused when a running or paused VM has an `hvm_serial` value that an up-to-date XCP-ng host rejects, as the VM would crash during its migration. XO shows the VMs, the value and the commands to remove it (PR [#11084](https://github.com/vatesfr/xen-orchestra/pull/11084))
 
 ### Bug fixes
 
