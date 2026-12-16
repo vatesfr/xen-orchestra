@@ -1,10 +1,11 @@
 <template>
   <MenuItem
-    v-tooltip="!canForceRebootHost && forceRebootHostErrorMessage"
+    v-tooltip="!canForceRebootHost && !isForceRebootHostRestricted && forceRebootHostErrorMessage"
     accent="neutral"
     :disabled="!canForceRebootHost"
     icon="action:force-reboot"
     :busy="isForceRebootingHost"
+    :restricted="isForceRebootHostRestricted"
     @click="forceRebootHost()"
   >
     {{ t('action:force-reboot') }}
@@ -30,6 +31,7 @@ const {
   canRun: canForceRebootHost,
   isRunning: isForceRebootingHost,
   errorMessage: forceRebootHostErrorMessage,
+  isRestricted: isForceRebootHostRestricted,
 } = useXoHostRebootJob(() => host, true)
 
 const { open: openActionModal } = useActionModal()

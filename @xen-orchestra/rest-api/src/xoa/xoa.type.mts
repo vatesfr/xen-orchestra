@@ -105,4 +105,5 @@ export type PingResponse = {
 export type XoGuiRoutes = {
   xo5?: string
   xo6?: string
+  xo6AllowNonAdminUsers: boolean
 }

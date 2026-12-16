@@ -9,6 +9,7 @@ import { createLogger } from '@xen-orchestra/log'
 import { createSecureServer } from 'http2'
 import { load as loadConfig } from 'app-conf'
 import { readCert } from '@xen-orchestra/self-signed/readCert'
+import v8, { writeHeapSnapshot } from 'node:v8'
 
 // -------------------------------------------------------------------
 
@@ -21,6 +22,47 @@ const { fatal, info, warn } = createLogger('xo:proxy:bootstrap')
 const APP_DIR = new URL('.', import.meta.url).pathname
 const APP_NAME = 'xo-proxy'
 const APP_VERSION = JSON.parse(fse.readFileSync(new URL('package.json', import.meta.url))).version
+
+// -------------------------------------------------------------------
+
+// Same handler as xo-server (packages/xo-server/src/index.mjs): `kill -USR2 <pid>`
+// logs a memory report and writes a heap snapshot to debug memory leaks.
+process.on('SIGUSR2', () => {
+  const path = `/tmp/${APP_NAME}-${process.pid}-${Date.now()}.heapsnapshot`
+  const mu = process.memoryUsage() // rss, heapTotal, heapUsed, external, arrayBuffers
+  const hs = v8.getHeapStatistics() // external_memory, malloced_memory,
+  // number_of_native_contexts, number_of_detached_contexts
+
+  // OS-level RSS breakdown to see memory used outside the V8 heap (Linux only).
+  // VmRSS = RssAnon + RssFile + RssShmem ; a large `rss - (heapUsed + external)`
+  // points to native allocations or glibc malloc fragmentation rather than a JS leak.
+  let os
+  if (process.platform === 'linux') {
+    try {
+      os = {}
+      for (const line of fse.readFileSync('/proc/self/status', 'utf8').split('\n')) {
+        const matches = /^(VmRSS|RssAnon|RssFile|RssShmem|VmData|VmSwap):\s+(\d+)\s*kB$/.exec(line)
+        if (matches !== null) {
+          os[matches[1]] = +matches[2] * 1024 // kB to bytes, to match process.memoryUsage()
+        }
+      }
+    } catch (error) {
+      warn('cannot read /proc/self/status', { error })
+    }
+  }
+
+  info('memory', {
+    ...mu,
+    nativeContexts: hs.number_of_native_contexts,
+    detachedContexts: hs.number_of_detached_contexts, // >0 and rising = classic leak
+    mallocedMemory: hs.malloced_memory,
+    activeResources: process.getActiveResourcesInfo()?.length, // leaked timers/sockets
+    os,
+  })
+  info('writing heap snapshot', { path })
+  writeHeapSnapshot(path)
+  info('heap snapshot written', { path })
+})
 
 // -------------------------------------------------------------------
 

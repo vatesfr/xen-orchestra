@@ -11,3 +11,7 @@ export function getVdiFormTargetVm(target: VdiFormTarget): FrontXoVm | undefined
 export function getVdiFormTargetSr(target: VdiFormTarget): FrontXoSr | undefined {
   return 'sr' in target ? target.sr : undefined
 }
+
+export function getVdiFormTargetPoolId(target: VdiFormTarget) {
+  return 'vm' in target ? target.vm.$pool : target.sr.$pool
+}

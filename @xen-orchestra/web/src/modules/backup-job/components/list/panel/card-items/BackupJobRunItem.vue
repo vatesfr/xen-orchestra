@@ -2,11 +2,7 @@
   <VtsCardRowKeyValue>
     <template #key>{{ t('run') }}</template>
     <template #value>
-      <UiLink
-        size="small"
-        icon="object:backup-run"
-        :to="{ name: '/admin/backup-and-replication/logs', query: { id: backupRun.id } }"
-      >
+      <UiLink size="small" icon="object:backup-run" :to="route">
         {{ backupRun.id }}
       </UiLink>
     </template>
@@ -52,6 +48,7 @@ import {
   type FrontXoSchedule,
   useXoScheduleCollection,
 } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
@@ -66,6 +63,12 @@ const { backupRun } = defineProps<{
 }>()
 
 const { t } = useI18n()
+
+const { isAdmin } = useCurrentUserPrivileges()
+
+const route = computed(() =>
+  isAdmin.value ? { name: '/admin/backup-and-replication/logs' as const, query: { id: backupRun.id } } : undefined
+)
 
 const { useGetScheduleById } = useXoScheduleCollection()
 

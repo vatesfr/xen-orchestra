@@ -95,6 +95,7 @@ declare module 'vue-router/auto-routes' {
       | '/admin/backup-and-replication/backup-repositories'
       | '/admin/backup-and-replication/jobs'
       | '/admin/backup-and-replication/logs'
+      | '/admin/backup-and-replication/proxies'
     >,
     '/admin/backup-and-replication/archives': RouteRecordInfo<
       '/admin/backup-and-replication/archives',
@@ -143,6 +144,13 @@ declare module 'vue-router/auto-routes' {
     '/admin/backup-and-replication/logs': RouteRecordInfo<
       '/admin/backup-and-replication/logs',
       '/admin/backup-and-replication/logs',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/admin/backup-and-replication/proxies': RouteRecordInfo<
+      '/admin/backup-and-replication/proxies',
+      '/admin/backup-and-replication/proxies',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -251,6 +259,36 @@ declare module 'vue-router/auto-routes' {
       { id: ParamValue<false> },
       | never
     >,
+    '/admin/group/[id]': RouteRecordInfo<
+      '/admin/group/[id]',
+      '/admin/group/:id',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | '/admin/group/[id]/general'
+      | '/admin/group/[id]/roles'
+      | '/admin/group/[id]/users'
+    >,
+    '/admin/group/[id]/general': RouteRecordInfo<
+      '/admin/group/[id]/general',
+      '/admin/group/:id/general',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/group/[id]/roles': RouteRecordInfo<
+      '/admin/group/[id]/roles',
+      '/admin/group/:id/roles',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/group/[id]/users': RouteRecordInfo<
+      '/admin/group/[id]/users',
+      '/admin/group/:id/users',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
     '/admin/plugin/[id]': RouteRecordInfo<
       '/admin/plugin/[id]',
       '/admin/plugin/:id',
@@ -265,6 +303,80 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/admin/privilege/[id]': RouteRecordInfo<
+      '/admin/privilege/[id]',
+      '/admin/privilege/:id',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | '/admin/privilege/[id]/general'
+      | '/admin/privilege/[id]/scope'
+    >,
+    '/admin/privilege/[id]/general': RouteRecordInfo<
+      '/admin/privilege/[id]/general',
+      '/admin/privilege/:id/general',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/privilege/[id]/scope': RouteRecordInfo<
+      '/admin/privilege/[id]/scope',
+      '/admin/privilege/:id/scope',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/role/[id]': RouteRecordInfo<
+      '/admin/role/[id]',
+      '/admin/role/:id',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | '/admin/role/[id]/general'
+      | '/admin/role/[id]/groups'
+      | '/admin/role/[id]/privileges'
+      | '/admin/role/[id]/users'
+    >,
+    '/admin/role/[id]/general': RouteRecordInfo<
+      '/admin/role/[id]/general',
+      '/admin/role/:id/general',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/role/[id]/groups': RouteRecordInfo<
+      '/admin/role/[id]/groups',
+      '/admin/role/:id/groups',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/role/[id]/privileges': RouteRecordInfo<
+      '/admin/role/[id]/privileges',
+      '/admin/role/:id/privileges',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/role/[id]/users': RouteRecordInfo<
+      '/admin/role/[id]/users',
+      '/admin/role/:id/users',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/role/new': RouteRecordInfo<
+      '/admin/role/new',
+      '/admin/role/new',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/admin/role/templates': RouteRecordInfo<
+      '/admin/role/templates',
+      '/admin/role/templates',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/admin/settings/xoa': RouteRecordInfo<
       '/admin/settings/xoa',
       '/admin/settings/xoa',
@@ -272,12 +384,58 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/admin/user/[id]': RouteRecordInfo<
+      '/admin/user/[id]',
+      '/admin/user/:id',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | '/admin/user/[id]/general'
+      | '/admin/user/[id]/groups'
+      | '/admin/user/[id]/roles'
+    >,
+    '/admin/user/[id]/general': RouteRecordInfo<
+      '/admin/user/[id]/general',
+      '/admin/user/:id/general',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/user/[id]/groups': RouteRecordInfo<
+      '/admin/user/[id]/groups',
+      '/admin/user/:id/groups',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/admin/user/[id]/roles': RouteRecordInfo<
+      '/admin/user/[id]/roles',
+      '/admin/user/:id/roles',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
     '/admin/user-management': RouteRecordInfo<
       '/admin/user-management',
       '/admin/user-management',
       Record<never, never>,
       Record<never, never>,
+      | '/admin/user-management/groups'
+      | '/admin/user-management/roles'
       | '/admin/user-management/users'
+    >,
+    '/admin/user-management/groups': RouteRecordInfo<
+      '/admin/user-management/groups',
+      '/admin/user-management/groups',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/admin/user-management/roles': RouteRecordInfo<
+      '/admin/user-management/roles',
+      '/admin/user-management/roles',
+      Record<never, never>,
+      Record<never, never>,
+      | never
     >,
     '/admin/user-management/users': RouteRecordInfo<
       '/admin/user-management/users',
@@ -734,6 +892,7 @@ declare module 'vue-router/auto-routes' {
         | '/admin/backup-and-replication/backup-repositories'
         | '/admin/backup-and-replication/jobs'
         | '/admin/backup-and-replication/logs'
+        | '/admin/backup-and-replication/proxies'
       views:
         | 'default'
     }
@@ -779,6 +938,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/admin/backup-and-replication/logs.vue': {
       routes:
         | '/admin/backup-and-replication/logs'
+      views:
+        | never
+    }
+    'src/pages/admin/backup-and-replication/proxies.vue': {
+      routes:
+        | '/admin/backup-and-replication/proxies'
       views:
         | never
     }
@@ -876,6 +1041,33 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/pages/admin/group/[id].vue': {
+      routes:
+        | '/admin/group/[id]'
+        | '/admin/group/[id]/general'
+        | '/admin/group/[id]/roles'
+        | '/admin/group/[id]/users'
+      views:
+        | 'default'
+    }
+    'src/pages/admin/group/[id]/general.vue': {
+      routes:
+        | '/admin/group/[id]/general'
+      views:
+        | never
+    }
+    'src/pages/admin/group/[id]/roles.vue': {
+      routes:
+        | '/admin/group/[id]/roles'
+      views:
+        | never
+    }
+    'src/pages/admin/group/[id]/users.vue': {
+      routes:
+        | '/admin/group/[id]/users'
+      views:
+        | never
+    }
     'src/pages/admin/plugin/[id].vue': {
       routes:
         | '/admin/plugin/[id]'
@@ -888,18 +1080,125 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/pages/admin/privilege/[id].vue': {
+      routes:
+        | '/admin/privilege/[id]'
+        | '/admin/privilege/[id]/general'
+        | '/admin/privilege/[id]/scope'
+      views:
+        | 'default'
+    }
+    'src/pages/admin/privilege/[id]/general.vue': {
+      routes:
+        | '/admin/privilege/[id]/general'
+      views:
+        | never
+    }
+    'src/pages/admin/privilege/[id]/scope.vue': {
+      routes:
+        | '/admin/privilege/[id]/scope'
+      views:
+        | never
+    }
+    'src/pages/admin/role/[id].vue': {
+      routes:
+        | '/admin/role/[id]'
+        | '/admin/role/[id]/general'
+        | '/admin/role/[id]/groups'
+        | '/admin/role/[id]/privileges'
+        | '/admin/role/[id]/users'
+      views:
+        | 'default'
+    }
+    'src/pages/admin/role/[id]/general.vue': {
+      routes:
+        | '/admin/role/[id]/general'
+      views:
+        | never
+    }
+    'src/pages/admin/role/[id]/groups.vue': {
+      routes:
+        | '/admin/role/[id]/groups'
+      views:
+        | never
+    }
+    'src/pages/admin/role/[id]/privileges.vue': {
+      routes:
+        | '/admin/role/[id]/privileges'
+      views:
+        | never
+    }
+    'src/pages/admin/role/[id]/users.vue': {
+      routes:
+        | '/admin/role/[id]/users'
+      views:
+        | never
+    }
+    'src/pages/admin/role/new.vue': {
+      routes:
+        | '/admin/role/new'
+      views:
+        | never
+    }
+    'src/pages/admin/role/templates.vue': {
+      routes:
+        | '/admin/role/templates'
+      views:
+        | never
+    }
     'src/pages/admin/settings/xoa.vue': {
       routes:
         | '/admin/settings/xoa'
       views:
         | never
     }
+    'src/pages/admin/user/[id].vue': {
+      routes:
+        | '/admin/user/[id]'
+        | '/admin/user/[id]/general'
+        | '/admin/user/[id]/groups'
+        | '/admin/user/[id]/roles'
+      views:
+        | 'default'
+    }
+    'src/pages/admin/user/[id]/general.vue': {
+      routes:
+        | '/admin/user/[id]/general'
+      views:
+        | never
+    }
+    'src/pages/admin/user/[id]/groups.vue': {
+      routes:
+        | '/admin/user/[id]/groups'
+      views:
+        | never
+    }
+    'src/pages/admin/user/[id]/roles.vue': {
+      routes:
+        | '/admin/user/[id]/roles'
+      views:
+        | never
+    }
     'src/pages/admin/user-management.vue': {
       routes:
         | '/admin/user-management'
+        | '/admin/user-management/groups'
+        | '/admin/user-management/roles'
         | '/admin/user-management/users'
       views:
         | 'default'
+    }
+    'src/pages/admin/user-management/groups.vue': {
+      routes:
+        | '/admin/user-management/groups'
+      views:
+        | never
+    }
+    'src/pages/admin/user-management/roles.vue': {
+      routes:
+        | '/admin/user-management/roles'
+      views:
+        | never
     }
     'src/pages/admin/user-management/users.vue': {
       routes:

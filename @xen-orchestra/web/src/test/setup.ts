@@ -1,3 +1,4 @@
+import { currentUserMock, mockXoCurrentUser } from '@/test/mock-xo-current-user.ts'
 import { registerTestCleanup } from '@core-test/register-test-cleanup.ts'
 import { disableAutoUnmount } from '@vue/test-utils'
 
@@ -17,6 +18,12 @@ beforeEach(() => {
 
 // happy-dom's File lacks the browser's toStringTag, so Vue would proxy it, unlike in a browser
 Object.defineProperty(File.prototype, Symbol.toStringTag, { value: 'File', configurable: true })
+
+mockXoCurrentUser()
+
+beforeEach(() => {
+  currentUserMock.reset()
+})
 
 // happy-dom keeps the local storage across the tests of a file: each test starts with an empty one
 beforeEach(() => {

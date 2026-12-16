@@ -9,6 +9,7 @@ import { createTestRouter } from '@/test/create-test-router.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { backupLogCollectionMock, mockXoBackupLogCollection } from '@/test/mock-xo-backup-log-collection.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { scheduleCollectionMock, mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
@@ -87,6 +88,17 @@ describe('backup job', () => {
     expect(link.text()).toBe('Nightly backup')
     expect(link.attributes('href')).toBe('/admin/backup-job/backup-job-123/logs')
     expect(link.props('icon')).toBe('object:backup-job')
+  })
+
+  it('names the backup job without link for a user who is not an admin', () => {
+    currentUserMock.setAdmin(false)
+
+    const link = findCell(mountTable([createVmBackupJob({ name: 'Nightly backup' })]), t('backup-job')).getComponent(
+      UiLink
+    )
+
+    expect(link.text()).toBe('Nightly backup')
+    expect(link.attributes('href')).toBeUndefined()
   })
 
   it('names a backup job without name as untitled', () => {

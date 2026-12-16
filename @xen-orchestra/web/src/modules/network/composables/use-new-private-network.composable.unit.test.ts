@@ -13,6 +13,7 @@ import { createPlugin } from '@/test/create-plugin.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { createMockCollection } from '@/test/find-by-id.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
@@ -118,6 +119,18 @@ describe('isSdnControllerMissing', () => {
 
   it('is false when the SDN controller is loaded', () => {
     expect(mountNewPrivateNetwork().isSdnControllerMissing).toBe(false)
+  })
+})
+
+describe('isCreatePrivateNetworkRestricted', () => {
+  it('is not set for an admin', () => {
+    expect(mountNewPrivateNetwork().isCreatePrivateNetworkRestricted).toBe(false)
+  })
+
+  it('is set for a non-admin user', () => {
+    currentUserMock.setAdmin(false)
+
+    expect(mountNewPrivateNetwork().isCreatePrivateNetworkRestricted).toBe(true)
   })
 })
 

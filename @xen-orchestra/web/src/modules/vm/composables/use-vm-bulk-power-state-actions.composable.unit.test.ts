@@ -142,6 +142,12 @@ describe('powerStateActions', () => {
     expect(pause).toMatchObject({ disabled: true, hint: 'VM must be running' })
     expect(resume).toMatchObject({ disabled: true, hint: 'No VMs to resume' })
   })
+
+  it.each(JOB_NAMES)('restricts the %s action when its job is restricted', name => {
+    setJobState(name, { canRun: false, isRestricted: true })
+
+    expect(findActions()[name].restricted).toBe(true)
+  })
 })
 
 describe('targeted VMs', () => {

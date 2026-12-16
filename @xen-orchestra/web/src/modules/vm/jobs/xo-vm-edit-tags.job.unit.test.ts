@@ -3,6 +3,7 @@ import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collecti
 import { fetchDelete, fetchPut } from '@/shared/utils/fetch.util.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { t } from '@/test/i18n.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -97,5 +98,25 @@ describe('validate', () => {
 
     expect(job.isRunning).toBe(true)
     expect(job.errorMessage).toBe(t('job:edit:in-progress'))
+  })
+})
+
+describe('isRestricted', () => {
+  it('is set for a user without the privilege to edit the tags of the VM', () => {
+    currentUserMock.setAdmin(false)
+
+    const job = mountEditTagsJob(vm, { added: ['db'], removed: [] })
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is not set without changes, even without the privilege to edit the tags of the VM', () => {
+    currentUserMock.setAdmin(false)
+
+    const job = mountEditTagsJob(vm, undefined)
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(false)
   })
 })

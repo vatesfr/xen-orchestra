@@ -2,6 +2,7 @@ import { useVmTagsEdition } from '@/modules/vm/composables/use-vm-tags-edition.c
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { fetchDelete, fetchPut } from '@/shared/utils/fetch.util.ts'
 import { createVm } from '@/test/create-vm.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -94,5 +95,17 @@ describe('isSaving', () => {
     await flushPromises()
 
     expect(wrapper.vm.isSaving).toBe(false)
+  })
+})
+
+describe('isTagsEditionRestricted', () => {
+  it('is set for a user without the privilege to edit the tags of the VM', () => {
+    currentUserMock.setAdmin(false)
+
+    expect(mountTagsEdition().vm.isTagsEditionRestricted).toBe(true)
+  })
+
+  it('is not set for a user allowed to edit the tags of the VM', () => {
+    expect(mountTagsEdition().vm.isTagsEditionRestricted).toBe(false)
   })
 })

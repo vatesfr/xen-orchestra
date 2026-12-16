@@ -8,7 +8,7 @@
     "type": "git",
     "url": "https://github.com/vatesfr/xen-orchestra.git"
   },
-  "version": "1.1.0",
+  "version": "1.2.0",
   "engines": {
     "node": ">=22.19"
   },
@@ -30,14 +30,14 @@
     "@vates/nbd-client": "^3.7.2",
     "@vates/parse-duration": "^0.1.1",
     "@vates/task": "^0.8.0",
-    "@vates/types": "^3.3.0",
+    "@vates/types": "^3.4.0",
     "@xen-orchestra/async-map": "^0.1.5",
     "@xen-orchestra/disk-transform": "^1.4.0",
     "@xen-orchestra/fs": "^4.12.0",
     "@xen-orchestra/log": "^1.0.0",
     "@xen-orchestra/qcow2": "^1.4.1",
     "@xen-orchestra/template": "^0.1.1",
-    "@xen-orchestra/backup-archive": "^2.0.0",
+    "@xen-orchestra/backup-archive": "^2.1.0",
     "app-conf": "^3.0.0",
     "compare-versions": "^6.0.0",
     "complex-matcher": "^1.1.1",
@@ -70,7 +70,7 @@
     "typescript": "^5.9.3"
   },
   "peerDependencies": {
-    "@xen-orchestra/xapi": "^10.2.0"
+    "@xen-orchestra/xapi": "^10.3.0"
   },
   "license": "AGPL-3.0-or-later",
   "author": {
