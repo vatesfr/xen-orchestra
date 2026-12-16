@@ -1898,7 +1898,7 @@
   "rolling-update:check:running-rolling-operation": "Mise à jour ou redémarrage progressif en cours",
   "rolling-update:check:vm-restart-guidances": "Patches nécessitant un redémarrage de VM",
   "rolling-update:check:vms-invalid-hvm-serial": "VMs dont le réglage de port série (hvm_serial) est refusé par les hôtes à jour",
-  "rolling-update:check:vms-invalid-hvm-serial-help": "Ces VMs ont un réglage de console série (hvm_serial) que les hôtes récents refusent : une migration à chaud vers un tel hôte les arrêterait. Si personne ne l'a défini volontairement, il peut être la trace d'une attaque (VSA-2026-062) : contactez votre support avant de le modifier. Sinon, supprimez-le avec les commandes affichées pour chaque VM, sur n'importe quel hôte du pool, puis lancez la mise à jour.",
+  "rolling-update:check:vms-invalid-hvm-serial-help": "Ces VMs ont un réglage de console série (hvm_serial) que les hôtes récents refusent : une migration à chaud vers un tel hôte les arrêterait. Si personne ne l'a défini volontairement, il peut être la trace d'une attaque (VSA-2026-062) : contactez votre support avant de le modifier. Sinon, supprimez-le avec les commandes affichées pour chaque VM, sur n'importe quel hôte du pool, puis redémarrez la VM : elle garde l'ancienne valeur jusque-là, même après une migration. Vous pouvez ensuite lancer la mise à jour.",
   "rolling-update:check:vms-not-migratable": "VMs impossibles à migrer",
   "rolling-update:error-details": "Détails de l'erreur",
   "rolling-update:error:cannot-evacuate-host": "L'hôte ne peut pas être évacué : {reason}",

@@ -1898,7 +1898,7 @@
   "rolling-update:check:running-rolling-operation": "Running rolling update or reboot",
   "rolling-update:check:vm-restart-guidances": "Patches requiring a VM restart",
   "rolling-update:check:vms-invalid-hvm-serial": "VMs with a serial port setting (hvm_serial) refused by updated hosts",
-  "rolling-update:check:vms-invalid-hvm-serial-help": "These VMs have a serial console setting (hvm_serial) that recent hosts refuse: a live migration to such a host would stop them. If nobody set it on purpose, it may be the trace of an attack (VSA-2026-062): contact your support before changing it. Otherwise, remove it with the commands shown for each VM, on any host of the pool, then run the update.",
+  "rolling-update:check:vms-invalid-hvm-serial-help": "These VMs have a serial console setting (hvm_serial) that recent hosts refuse: a live migration to such a host would stop them. If nobody set it on purpose, it may be the trace of an attack (VSA-2026-062): contact your support before changing it. Otherwise, remove it with the commands shown for each VM, on any host of the pool, then restart the VM: it keeps the old value until then, even after a migration. You can then run the update.",
   "rolling-update:check:vms-not-migratable": "VMs that cannot be migrated",
   "rolling-update:error-details": "Error details",
   "rolling-update:error:cannot-evacuate-host": "The host cannot be evacuated: {reason}",

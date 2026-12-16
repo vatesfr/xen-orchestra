@@ -4,7 +4,7 @@ import { createLogger } from '@xen-orchestra/log'
 import { decorateObject } from '@vates/decorate-with'
 import { defer as deferrable } from 'golike-defer'
 import { incorrectState } from 'xo-common/api-errors.js'
-import { isHostRunning } from '../utils.mjs'
+import { isHostRunning, isVmHvm, isVmRunning } from '../utils.mjs'
 import { rpuCheck } from '../../_rpuPrecheck.mjs'
 import { getInvalidHvmSerial } from '../../_hvmSerial.mjs'
 import { isRpuHostAwaitingReboot, noopRpuRecorder, noRpuResume, restoreRpuSetting } from '../../_rpuRecovery.mjs'
@@ -572,19 +572,31 @@ const methods = {
     ]
   },
 
-  // The VMs a rolling reboot would migrate and whose serial port is refused by
-  // an updated host (VSA-2026-063), whatever their virtualization mode
+  /**
+   * The VMs a rolling reboot would migrate and whose serial port is refused by
+   * an updated host (VSA-2026-063). Only HVM VMs: the other ones have no QEMU,
+   * so xenopsd never reads their `hvm_serial`
+   *
+   * @returns {Array<{ id: import('@vates/types').XoVm['id'] } & import('@vates/types').InvalidHvmSerial>}
+   */
   _getVmsWithInvalidHvmSerial() {
     const vms = []
     for (const vm of filter(this.objects.all, { $type: 'VM', is_control_domain: false })) {
+      if (!isVmHvm(vm) || !isVmRunning(vm)) {
+        continue
+      }
       const hvmSerial = getInvalidHvmSerial(vm)
-      if (hvmSerial !== undefined && (vm.power_state === 'Running' || vm.power_state === 'Paused')) {
+      if (hvmSerial !== undefined) {
         vms.push({ id: vm.uuid, ...hvmSerial })
       }
     }
     return vms
   },
 
+  /**
+   * @returns {void}
+   * @throws {Error} `incorrectState` listing the VMs whose serial port an updated host refuses
+   */
   _assertNoInvalidHvmSerial() {
     const vms = this._getVmsWithInvalidHvmSerial()
     if (vms.length > 0) {

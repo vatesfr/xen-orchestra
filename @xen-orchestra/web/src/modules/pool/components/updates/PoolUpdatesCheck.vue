@@ -14,8 +14,10 @@
         <template v-else>{{ object.name }}</template>
         <template v-if="object.reason !== undefined">{{ `: ${object.reason}` }}</template>
         <template v-if="object.hvmSerial !== undefined">
-          {{ `(${object.id}): ${object.hvmSerial.field}:hvm_serial = "${object.hvmSerial.value}"` }}
-          <VtsCodeSnippet v-for="command in object.hvmSerial.commands" :key="command" :content="command" copy />
+          {{ ` (${object.id}): ${object.hvmSerial.field}:hvm_serial = "${object.hvmSerial.value}"` }}
+          <VtsCodeSnippet v-for="command in object.hvmSerial.commands" :key="command" :content="command" copy>
+            <span class="command">{{ command }}</span>
+          </VtsCodeSnippet>
         </template>
       </li>
     </ul>
@@ -117,6 +119,12 @@ const objects = computed(() =>
   .objects {
     padding-inline-start: 2.4rem;
     color: var(--color-neutral-txt-secondary);
+  }
+
+  /* a command must be readable in full before it is run */
+  .command {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 }
 </style>

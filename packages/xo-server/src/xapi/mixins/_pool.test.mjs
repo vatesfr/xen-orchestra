@@ -1316,24 +1316,29 @@ describe('getRollingRebootPrecheck', function () {
     ])
   })
 
-  it('reports the running and paused VMs whose serial port an updated host refuses as blocking, as the start refuses them', async function () {
+  it('reports the running and paused HVM VMs whose serial port an updated host refuses as blocking, as the start refuses them', async function () {
     const xapi = new FakeXapi([[10, 10], [10]])
     const refused = { platform: { hvm_serial: 'file:/tmp/x' }, other_config: {} }
-    Object.assign(xapi.vms[0], refused, { domain_type: 'pv' })
+    Object.assign(xapi.vms[0], refused, { domain_type: 'hvm' })
     Object.assign(xapi.vms[1], refused, { domain_type: 'hvm', power_state: 'Paused' })
     Object.assign(xapi.vms[2], { platform: { hvm_serial: 'tcp::7001,server' }, other_config: {} })
     for (const props of [
       { power_state: 'Halted' },
       { power_state: 'Suspended' },
-      { $type: 'VM-snapshot' },
-      { $type: 'VM-template' },
+      { is_a_snapshot: true, power_state: 'Suspended' },
+      { is_a_template: true, power_state: 'Halted' },
       { is_control_domain: true },
+      // no QEMU, so no serial port
+      { domain_type: 'pv' },
+      { domain_type: 'pv_in_pvh' },
+      { domain_type: 'pvh' },
     ]) {
       xapi.objects.all.push({
         $type: 'VM',
         uuid: 'vm-not-checked',
         power_state: 'Running',
         is_control_domain: false,
+        domain_type: 'hvm',
         ...refused,
         ...props,
       })

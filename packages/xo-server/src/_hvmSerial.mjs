@@ -2,15 +2,30 @@
 // whose serial port is not one of these values. Same rule as `check_serial`:
 // https://github.com/xapi-project/xen-api/blob/master/ocaml/xenopsd/xc/device.ml
 
+/** @typedef {import('@vates/types').InvalidHvmSerial} InvalidHvmSerial */
+/** @typedef {import('@vates/types').XenApiVm} XenApiVm */
+
 const SERIAL_OPTIONS = new Set(['server', 'nowait', 'nodelay'])
 
+/**
+ * @param {string} port
+ * @returns {boolean}
+ */
 const isPort = port => /^\d{1,5}$/.test(port) && +port >= 1 && +port <= 65535
 
+/**
+ * @param {string} host
+ * @returns {boolean}
+ */
 const isIpv4 = host => {
   const bytes = host.split('.')
   return bytes.length === 4 && bytes.every(byte => /^\d{1,3}$/.test(byte) && +byte <= 255)
 }
 
+/**
+ * @param {string} value
+ * @returns {boolean} whether an updated host accepts this `hvm_serial`
+ */
 export const isValidHvmSerial = value => {
   if (value === 'pty' || value === 'none') {
     return true
@@ -33,11 +48,16 @@ export const isValidHvmSerial = value => {
   )
 }
 
-// The serial port of a XAPI VM record when xenopsd refuses it, `undefined`
-// otherwise. As in XAPI, `platform` overrides `other_config` even when empty
-//
-// `commands` removes every refused value: without the one of `platform`, a
-// refused value of `other_config` would take effect
+/**
+ * The serial port of a VM when xenopsd refuses it. As in XAPI, `platform`
+ * overrides `other_config` even when empty
+ *
+ * `commands` removes every refused value: without the one of `platform`, a
+ * refused value of `other_config` would take effect
+ *
+ * @param {Pick<XenApiVm, 'uuid' | 'platform' | 'other_config'>} vm
+ * @returns {InvalidHvmSerial | undefined} `undefined` when the value is accepted or not set
+ */
 export const getInvalidHvmSerial = vm => {
   const field = ['platform', 'other_config'].find(field => vm[field]?.hvm_serial !== undefined)
   if (field === undefined || isValidHvmSerial(vm[field].hvm_serial)) {
