@@ -476,6 +476,29 @@ describe('tests RemoteVhdDiskChain reading blocks moved by a merge', { concurren
     }
   })
 
+  test('RemoteVhdDisk alone reads its blocks moved by a running merge, then from the disk the merge left', async () => {
+    await generateAliasChain()
+    const disk = new RemoteVhdDisk({ handler, path: `${basePath}/child_2.vhd.alias.vhd` })
+    await disk.init({ force: false })
+    try {
+      await writeRunningMergeState(['child_1.vhd', 'child_2.vhd'])
+      await moveBlockToAncestor('child_2.vhd', 5)
+      await assertBlockFilledWith(disk, 5, 0xff)
+      await assertBlockFilledWith(disk, 3, 3)
+
+      // the merge ends: child_2 keeps only its alias, pointing to the merged ancestor
+      await moveBlockToAncestor('child_2.vhd', 3)
+      await handler.unlink(`${basePath}/.ancestor.vhd.alias.vhd.merge.json`)
+      await handler.rmtree(`${basePath}/data/child_2.vhd`)
+      await handler.unlink(`${basePath}/child_2.vhd.alias.vhd`)
+      await VhdAbstract.createAlias(handler, `${basePath}/child_2.vhd.alias.vhd`, `${basePath}/data/ancestor.vhd`)
+      await assertBlockFilledWith(disk, 3, 3)
+      await assertBlockFilledWith(disk, 5, 0xff)
+    } finally {
+      await disk.close()
+    }
+  })
+
   test('fails on a block missing without a merge', async () => {
     await generateAliasChain()
     const chain = await openDiskChain({ handler, path: `${basePath}/child_2.vhd.alias.vhd` })
