@@ -4,19 +4,13 @@ import {
 } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import type { VdiFormSource } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
-import {
-  getEmptyVdiPrivilegeRequest,
-  getVdiAttachPrivilegeRequest,
-  getVdiFileImportPrivilegeRequest,
-  getVdiUrlImportPrivilegeRequest,
-} from '@/modules/vdi/utils/vdi-source-privilege.util.ts'
+import { checkVdiSourcePrivilege, getVdiAttachPrivilegeRequest } from '@/modules/vdi/utils/vdi-source-privilege.util.ts'
 import {
   getTargetSources,
   getTargetVm,
   isSrOfferedForTarget,
   type VdiTarget,
 } from '@/modules/vdi/utils/vdi-target.util.ts'
-import { VDI_SOURCE } from '@/shared/constants.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { computed, type MaybeRefOrGetter } from 'vue'
 
@@ -31,14 +25,8 @@ export function useVdiSourcePrivileges(rawTarget: MaybeRefOrGetter<VdiTarget>) {
 
   const offeredSrs = computed(() => srs.value.filter(sr => isSrOfferedForTarget(sr, target.value)))
 
-  const sourcePrivilegeChecks: Record<VdiFormSource, (sr: FrontXoSr) => boolean> = {
-    [VDI_SOURCE.EMPTY]: sr => maybeCan(getEmptyVdiPrivilegeRequest(sr.id)),
-    [VDI_SOURCE.FILE]: sr => maybeCan(getVdiFileImportPrivilegeRequest(sr)),
-    [VDI_SOURCE.URL]: sr => maybeCan(getVdiUrlImportPrivilegeRequest(sr)),
-  }
-
   function canUseSourceOnSr(source: VdiFormSource, sr: FrontXoSr) {
-    return sourcePrivilegeChecks[source](sr)
+    return checkVdiSourcePrivilege(source, sr, maybeCan)
   }
 
   function isSourceRestricted(source: VdiFormSource) {
