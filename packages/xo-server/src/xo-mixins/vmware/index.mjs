@@ -117,11 +117,37 @@ export default class MigrateVm {
     return xapiVm
   }
 
+  /**
+   * On a failed import, destroys the VM, with its disks, its VIFs and its CD drive, as long as no run
+   * can resume from it, i.e. the first pass has not written `sourceVmId`. Once written, the VM is
+   * kept, whatever fails after: a partial import is found again by `#findBaseVM` and a run resumes
+   * it, a complete one is not (the delta pass removed `sourceSnapshotId`), it is left to the user
+   *
+   * @param {{ $xapi: import('xen-api').Xapi, $ref: string, uuid: string }} vm
+   * @param {boolean} isRunning whether the source was running, i.e. imported in two passes
+   */
+  async #cleanUpFailedImport(vm, isRunning) {
+    const xapi = vm.$xapi
+    const otherConfig = await xapi.getField('VM', vm.$ref, 'other_config')
+    if (otherConfig[V2V_VM_OTHER_CONFIG.SOURCE_VM_ID] === undefined) {
+      await xapi.VM_destroy(vm.$ref)
+      return
+    }
+    const isComplete = isRunning && otherConfig[V2V_VM_OTHER_CONFIG.SOURCE_SNAPSHOT_ID] === undefined
+    Task.warning(
+      isComplete
+        ? `the VM ${vm.uuid} is kept: its disks are completely imported, but a new run of the import will not resume it. Rename it and unblock its start to use it, or delete it`
+        : `the VM ${vm.uuid} is kept: a new run of the import will resume it`
+    )
+  }
+
   async #createVmAndNetworks($defer, { metadata, network: defaultNetwork, networksByNic, template, xapi }) {
     const { cdrom, guestId, firmware, memory, name_label, networks, nCpus } = metadata
 
+    const isRunning = metadata.powerState !== 'poweredOff'
     const existingVm = await this.#findBaseVM(xapi, metadata)
     if (existingVm !== undefined) {
+      $defer.onFailure(() => this.#cleanUpFailedImport(existingVm, isRunning))
       return this.#updateVmMetadata(existingVm, metadata)
     }
     // no reliable candidate : create a new VM
@@ -148,17 +174,11 @@ export default class MigrateVm {
           VCPUs_max: nCpus,
         })
       )
-      // with its disks, as long as no run can resume from it: the VDIs already imported would only be
-      // left behind on the SR. Once the first pass has written `sourceVmId`, `#findBaseVM` finds the
-      // VM again and a run resumes it: it is kept, whatever fails after. Nothing is still importing
-      // into the VDIs by then: a failed disk aborts the others, and `importDisksFromDatastore` waits
-      // for every one of them to end
-      $defer.onFailure(async () => {
-        const otherConfig = await xapi.getField('VM', vm.$ref, 'other_config')
-        if (otherConfig[V2V_VM_OTHER_CONFIG.SOURCE_VM_ID] === undefined) {
-          await xapi.VM_destroy(vm.$ref)
-        }
-      })
+      // with its disks, its VIFs and its CD drive, as long as the first pass has not written
+      // `sourceVmId`: the VDIs already imported would only be left behind on the SR. Nothing is still
+      // importing into the VDIs by then: a failed disk aborts the others, and
+      // `importDisksFromDatastore` waits for every one of them to end
+      $defer.onFailure(() => this.#cleanUpFailedImport(vm, isRunning))
       await Promise.all([
         vm.update_HVM_boot_params('firmware', firmware),
         vm.update_platform('device-model', 'qemu-upstream-' + (firmware === 'uefi' ? 'uefi' : 'compat')),
@@ -170,7 +190,7 @@ export default class MigrateVm {
 
       await Promise.all(
         networks.map(async (network, i) => {
-          const ref = await xapi.VIF_create(
+          await xapi.VIF_create(
             {
               device: vifDevices[i],
               network: (networksByNic[network.key] ?? defaultNetwork).$ref,
@@ -180,13 +200,11 @@ export default class MigrateVm {
               MAC: network.macAddress,
             }
           )
-          $defer.onFailure(() => xapi.call('VIF.destroy', ref))
         })
       )
 
       if (cdrom) {
-        const ref = await xapi.VBD_create({ type: 'CD', VM: vm.$ref, VDI: Ref.EMPTY })
-        $defer.onFailure(() => xapi.call('VBD.destroy', ref))
+        await xapi.VBD_create({ type: 'CD', VM: vm.$ref, VDI: Ref.EMPTY })
       }
     })
     return vm
