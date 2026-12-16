@@ -6,7 +6,7 @@ import { type BaseVdiFormData, useVdiFormBase } from '@/modules/vdi/form/use-vdi
 import type { NewVdiPayload, VdiBasePayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import type { ImportVdiFromUrlPayload } from '@/modules/vdi/jobs/xo-vdi-import-from-url.job.ts'
 import type { ImportVdiPayload } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
-import { getTargetSources, getTargetSr, type VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
+import { getTargetSr, type VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import { required, withMessage } from '@core/packages/form-validation'
 import { whenever } from '@vueuse/core'
@@ -32,13 +32,11 @@ type VdiCreateOrImportFormData = BaseVdiFormData & {
 export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiTarget>) {
   const { t } = useI18n()
 
-  const { canUseSourceOnSr, restrictedSources } = useVdiSourcePrivileges(target)
-
-  const targetSources = getTargetSources(toValue(target))
+  const { sources: targetSources, canUseSourceOnSr, restrictedSources } = useVdiSourcePrivileges(target)
 
   // A source the target cannot take is refused whatever the privileges: that reason comes first
   function getSourceDisabledReason(source: VdiFormSource) {
-    if (!targetSources.includes(source)) {
+    if (!targetSources.value.includes(source)) {
       return source === VDI_SOURCE.URL ? t('only-available-for-iso-srs') : t('not-available-for-iso-srs')
     }
 
@@ -51,7 +49,8 @@ export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiTarget>) {
     [VDI_SOURCE.URL]: getSourceDisabledReason(VDI_SOURCE.URL),
   }))
 
-  const defaultSource = targetSources.find(source => !restrictedSources.value.includes(source)) ?? targetSources[0]
+  const defaultSource =
+    targetSources.value.find(source => !restrictedSources.value.includes(source)) ?? targetSources.value[0]
 
   // An SR target is only the default SR: the user can pick another one
   function getDefaultSrId() {

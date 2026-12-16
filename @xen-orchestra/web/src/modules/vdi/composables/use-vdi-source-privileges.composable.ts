@@ -55,6 +55,7 @@ export function useVdiSourcePrivileges(rawTarget: MaybeRefOrGetter<VdiTarget>) {
   )
 
   return {
+    sources,
     canUseSourceOnSr,
     restrictedSources,
     isCreateOrImportRestricted,
