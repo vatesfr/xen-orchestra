@@ -96,6 +96,6 @@ For example, when working in `XO 6`, you can run this command in the root direct
 yarn vue-tsc --build --watch
 ```
 
-The `--watch` option will ensure that any live update is taken into account. In `XO 6`, `yarn type-check --watch` would only watch the tests: `type-check` checks each project in its own process, and `--watch` only reaches the last one. Watching all of them in one process takes more than 2 GB of heap: if it runs out, raise the limit with `NODE_OPTIONS=--max-old-space-size=4096`.
+The `--watch` option will ensure that any live update is taken into account. In `XO 6`, `yarn type-check --watch` would only watch the tests: `type-check` checks each project in its own process, and `--watch` only reaches the last one. Checking all of them in one process takes about 2 GB of heap: if watching runs out of heap, raise the limit with `NODE_OPTIONS=--max-old-space-size=4096`.
 
 There SHOULD be no errors when committing your changes.
