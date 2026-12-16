@@ -34,7 +34,7 @@ Those types are declared in `tsconfig.vitest.json`, not in `tsconfig.app.json`, 
 
 The two projects split on the file name:
 
-| Project                | Covers                                                                                    | Test globals |
-| ---------------------- | ----------------------------------------------------------------------------------------- | ------------ |
-| `tsconfig.app.json`    | everything **except** `*.unit.test.ts` and the test infrastructure (`test/`, `src/test/`) | no           |
-| `tsconfig.vitest.json` | everything, tests included; XO 6 also includes `web-core/test/` for `@core-test`          | yes          |
+| Project                | Covers                                                                                                                                    | Test globals |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `tsconfig.app.json`    | everything **except** `*.unit.test.ts` and the test infrastructure (`test/`, `src/test/`)                                                 | no           |
+| `tsconfig.vitest.json` | web-core: everything, tests included; XO 6: the tests, `src/test/` and `web-core/test/` (for `@core-test`), with the app code they import | yes          |

@@ -8,7 +8,7 @@
     "optimize": "vite optimize --force",
     "preview": "vite preview",
     "build-only": "vite build",
-    "type-check": "vue-tsc --build --force",
+    "type-check": "vue-tsc --build --force tsconfig.node.json && vue-tsc --build --force tsconfig.app.json && vue-tsc --build --force tsconfig.vitest.json",
     "prepublishOnly": "yarn run build-only",
     "test": "vitest run",
     "test:ui": "vitest --ui"

@@ -93,9 +93,9 @@ It's a best practice to run the `type-check` command in a terminal for both `XO 
 For example, when working in `XO 6`, you can run this command in the root directory of `XO 6`:
 
 ```bash
-yarn type-check --watch
+yarn vue-tsc --build --watch
 ```
 
-The `--watch` option will ensure that any live update is taken into account.
+The `--watch` option will ensure that any live update is taken into account. In `XO 6`, `yarn type-check --watch` would only watch the tests: `type-check` checks each project in its own process, and `--watch` only reaches the last one. Watching all of them in one process takes more than 2 GB of heap: if it runs out, raise the limit with `NODE_OPTIONS=--max-old-space-size=4096`.
 
 There SHOULD be no errors when committing your changes.
