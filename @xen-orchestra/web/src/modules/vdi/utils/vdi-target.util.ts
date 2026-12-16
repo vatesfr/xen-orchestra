@@ -41,7 +41,6 @@ export function getTargetSources(target: VdiTarget): VdiFormSource[] {
   return isIsoSrTarget(target) ? [VDI_SOURCE.URL] : [VDI_SOURCE.EMPTY, VDI_SOURCE.FILE]
 }
 
-// Whether the VDI of this target can go to this SR
 export function isSrOfferedForTarget(sr: FrontXoSr, target: VdiTarget): boolean {
   // An ISO SR target can only be swapped for another ISO SR
   const isOfferedSrOfPool = isIsoSrTarget(target) ? isIsoSrOfPool : isWritableSrOfPool

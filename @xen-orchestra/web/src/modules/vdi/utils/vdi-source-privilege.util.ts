@@ -2,7 +2,6 @@ import { type FrontXoSr, srFields } from '@/modules/storage-repository/remote-re
 import type { PrivilegeRequest } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 
-// What the server requires to create an empty VDI on an SR
 export function getEmptyVdiPrivilegeRequest(srId: FrontXoSr['id']) {
   return {
     resource: 'vdi',
@@ -12,7 +11,6 @@ export function getEmptyVdiPrivilegeRequest(srId: FrontXoSr['id']) {
   } satisfies PrivilegeRequest<'vdi', { srId: FrontXoSr['id'] }>
 }
 
-// What the server requires to import a file as a VDI of an SR
 export function getVdiFileImportPrivilegeRequest(sr: FrontXoSr) {
   return {
     resource: 'sr',
@@ -22,7 +20,6 @@ export function getVdiFileImportPrivilegeRequest(sr: FrontXoSr) {
   } satisfies PrivilegeRequest<'sr', FrontXoSr>
 }
 
-// What the server requires to download a URL as a VDI of an SR
 export function getVdiUrlImportPrivilegeRequest(sr: FrontXoSr) {
   return {
     resource: 'sr',
@@ -32,7 +29,6 @@ export function getVdiUrlImportPrivilegeRequest(sr: FrontXoSr) {
   } satisfies PrivilegeRequest<'sr', FrontXoSr>
 }
 
-// What the server requires to attach a VDI to a VM
 export function getVdiAttachPrivilegeRequest(vmId: FrontXoVm['id']) {
   return {
     resource: 'vbd',
