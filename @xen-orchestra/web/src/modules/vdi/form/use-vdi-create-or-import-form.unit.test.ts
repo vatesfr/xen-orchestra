@@ -16,6 +16,7 @@ import {
   EMPTY_VDI_PAYLOAD,
   createEmptyVdiPrivilege,
   createVdiUploadPrivilege,
+  createVdiUrlImportPrivilege,
   EMPTY_VDI_RESULT,
   IMPORT_VDI_FROM_URL_PAYLOAD,
   IMPORT_VDI_RESULT,
@@ -277,6 +278,50 @@ describe('for a user allowed to import only', () => {
     form.sourceForms.file.fileBindings.value.onSelect(VDI_FORM_FILE)
 
     expect((await form.validateAndBuildPayload())?.payload).toMatchObject({ srId: VDI_FORM_SR.id })
+  })
+})
+
+describe('for a user allowed to import a URL into another ISO SR than the ISO SR target', () => {
+  beforeEach(() => {
+    xoCollectionsMock.srs.value = [VDI_FORM_SR, VDI_FORM_ISO_SR, VDI_FORM_OTHER_ISO_SR]
+    currentUserMock.logInUser([
+      createVdiUrlImportPrivilege(VDI_FORM_OTHER_ISO_SR),
+      createEmptyVdiPrivilege(VDI_FORM_ISO_SR),
+    ])
+  })
+
+  it('starts on the URL source, not restricted', async () => {
+    const { form } = await mountForm(VDI_FORM_ISO_SR_TARGET)
+
+    expect(form.source.value).toBe(VDI_SOURCE.URL)
+    expect(form.restrictedSources.value).toEqual([])
+  })
+
+  it('offers only the ISO SR the URL source is allowed on', async () => {
+    const { findSrLabels } = await mountForm(VDI_FORM_ISO_SR_TARGET)
+
+    expect(await findSrLabels()).toEqual([expect.stringContaining(VDI_FORM_OTHER_ISO_SR.name_label)])
+  })
+
+  it('does not preselect the ISO SR target', async () => {
+    const { form, fillName } = await mountForm(VDI_FORM_ISO_SR_TARGET)
+    fillName()
+    form.sourceForms.url.urlInputBindings.value['onUpdate:modelValue'](IMPORT_VDI_FROM_URL_PAYLOAD.url)
+
+    expect(await form.validateAndBuildPayload()).toBeUndefined()
+    expect(form.srSelectBindings.value.error).toEqual(toDangerMessage(t('sr-required')))
+  })
+})
+
+describe('for a user not allowed to import a URL', () => {
+  it('still starts on the URL source of an ISO SR target, restricted', async () => {
+    xoCollectionsMock.srs.value = [VDI_FORM_ISO_SR]
+    currentUserMock.logInUser([createEmptyVdiPrivilege(VDI_FORM_ISO_SR)])
+
+    const { form } = await mountForm(VDI_FORM_ISO_SR_TARGET)
+
+    expect(form.source.value).toBe(VDI_SOURCE.URL)
+    expect(form.restrictedSources.value).toEqual([VDI_SOURCE.URL])
   })
 })
 

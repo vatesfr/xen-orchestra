@@ -1,5 +1,6 @@
 import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import { type NewVbdPayload, useXoVbdCreateJob } from '@/modules/vbd/jobs/xo-vbd-create.job.ts'
+import { getVdiAttachPrivilegeRequest } from '@/modules/vdi/utils/vdi-source-privilege.util.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
@@ -15,9 +16,7 @@ export function useVdiAttach(rawVm: MaybeRefOrGetter<FrontXoVm>) {
 
   const { cannot } = useCurrentUserPrivileges()
 
-  const isAttachVdiRestricted = computed(() =>
-    cannot({ resource: 'vbd', action: 'create', objects: { VM: vm.value.id }, knownFields: ['VM'] })
-  )
+  const isAttachVdiRestricted = computed(() => cannot(getVdiAttachPrivilegeRequest(vm.value.id)))
 
   const { open } = useOverlay({
     component: () => import('@/modules/vdi/components/drawer/VdiAttachDrawer.vue'),

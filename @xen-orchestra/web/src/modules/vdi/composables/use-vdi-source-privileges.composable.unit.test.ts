@@ -1,14 +1,21 @@
+import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import { useVdiSourcePrivileges } from '@/modules/vdi/composables/use-vdi-source-privileges.composable.ts'
 import type { VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { VDI_SOURCE } from '@/shared/constants.ts'
+import { OTHER_HOST_ID } from '@/test/create-host.ts'
 import { createPrivilege } from '@/test/create-privilege.ts'
+import { createSr } from '@/test/create-sr.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import {
   createEmptyVdiPrivilege,
   createVdiUploadPrivilege,
+  createVdiUrlImportPrivilege,
   VDI_ATTACH_PRIVILEGE,
+  VDI_FORM_ISO_SR,
+  VDI_FORM_ISO_SR_TARGET,
+  VDI_FORM_OTHER_ISO_SR,
   VDI_FORM_OTHER_SR,
   VDI_FORM_SR,
   VDI_FORM_SR_TARGET,
@@ -38,6 +45,20 @@ describe('canUseSourceOnSr', () => {
       canUseSourceOnSr(VDI_SOURCE.FILE, VDI_FORM_SR),
       canUseSourceOnSr(VDI_SOURCE.FILE, VDI_FORM_OTHER_SR),
     ]).toEqual([true, false, false, true])
+  })
+
+  it('allows the URL source on the ISO SRs the user may import a URL into only', () => {
+    currentUserMock.logInUser([
+      createVdiUrlImportPrivilege(VDI_FORM_ISO_SR),
+      createEmptyVdiPrivilege(VDI_FORM_OTHER_ISO_SR),
+    ])
+
+    const { canUseSourceOnSr } = mountSourcePrivileges(VDI_FORM_ISO_SR_TARGET)
+
+    expect([
+      canUseSourceOnSr(VDI_SOURCE.URL, VDI_FORM_ISO_SR),
+      canUseSourceOnSr(VDI_SOURCE.URL, VDI_FORM_OTHER_ISO_SR),
+    ]).toEqual([true, false])
   })
 })
 
@@ -74,6 +95,34 @@ describe('restrictedSources', () => {
     currentUserMock.logInUser()
 
     expect(mountSourcePrivileges().restrictedSources).toEqual([])
+  })
+
+  describe('for an ISO SR target', () => {
+    beforeEach(() => {
+      xoCollectionsMock.srs.value = [VDI_FORM_SR, VDI_FORM_ISO_SR, VDI_FORM_OTHER_ISO_SR]
+    })
+
+    it('restricts the URL source only, for a user without any privilege', () => {
+      currentUserMock.logInUser()
+
+      expect(mountSourcePrivileges(VDI_FORM_ISO_SR_TARGET).restrictedSources).toEqual([VDI_SOURCE.URL])
+    })
+
+    it('restricts the URL source for a user allowed to create and to import files only', () => {
+      currentUserMock.logInUser([
+        createEmptyVdiPrivilege(VDI_FORM_ISO_SR),
+        createVdiUploadPrivilege(VDI_FORM_ISO_SR),
+        createVdiUrlImportPrivilege(VDI_FORM_SR),
+      ])
+
+      expect(mountSourcePrivileges(VDI_FORM_ISO_SR_TARGET).restrictedSources).toEqual([VDI_SOURCE.URL])
+    })
+
+    it('restricts no source for a user allowed to import a URL into another ISO SR of the pool', () => {
+      currentUserMock.logInUser([createVdiUrlImportPrivilege(VDI_FORM_OTHER_ISO_SR)])
+
+      expect(mountSourcePrivileges(VDI_FORM_ISO_SR_TARGET).restrictedSources).toEqual([])
+    })
   })
 })
 
@@ -116,5 +165,44 @@ describe('isCreateOrImportRestricted', () => {
     currentUserMock.logInUser([createEmptyVdiPrivilege()])
 
     expect(mountSourcePrivileges(VDI_FORM_SR_TARGET).isCreateOrImportRestricted).toBe(false)
+  })
+
+  describe('for an ISO SR target', () => {
+    beforeEach(() => {
+      xoCollectionsMock.srs.value = [VDI_FORM_SR, VDI_FORM_ISO_SR]
+    })
+
+    it('is not set for a user allowed to import a URL into it only', () => {
+      currentUserMock.logInUser([createVdiUrlImportPrivilege()])
+
+      expect(mountSourcePrivileges(VDI_FORM_ISO_SR_TARGET).isCreateOrImportRestricted).toBe(false)
+    })
+
+    it('is set for a user allowed to create and to import files only', () => {
+      currentUserMock.logInUser([createEmptyVdiPrivilege(), createVdiUploadPrivilege()])
+
+      expect(mountSourcePrivileges(VDI_FORM_ISO_SR_TARGET).isCreateOrImportRestricted).toBe(true)
+    })
+  })
+
+  describe('for an SR target reached from a host', () => {
+    const hostId = VDI_FORM_SR.$container as FrontXoHost['id']
+    const otherHostSr = createSr({ ...VDI_FORM_OTHER_SR, $container: OTHER_HOST_ID })
+
+    beforeEach(() => {
+      xoCollectionsMock.srs.value = [VDI_FORM_SR, otherHostSr]
+    })
+
+    it('is set for a user allowed on the local SRs of another host only', () => {
+      currentUserMock.logInUser([createEmptyVdiPrivilege(otherHostSr)])
+
+      expect(mountSourcePrivileges({ sr: VDI_FORM_SR, hostId }).isCreateOrImportRestricted).toBe(true)
+    })
+
+    it('is not set for a user allowed on a local SR of that host', () => {
+      currentUserMock.logInUser([createEmptyVdiPrivilege()])
+
+      expect(mountSourcePrivileges({ sr: VDI_FORM_SR, hostId }).isCreateOrImportRestricted).toBe(false)
+    })
   })
 })

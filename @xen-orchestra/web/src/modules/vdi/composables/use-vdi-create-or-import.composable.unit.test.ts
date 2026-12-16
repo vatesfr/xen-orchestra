@@ -23,6 +23,9 @@ import {
   IMPORT_VDI_FROM_URL_RESULT,
   IMPORT_VDI_PAYLOAD,
   IMPORT_VDI_RESULT,
+  createVdiUrlImportPrivilege,
+  VDI_FORM_ISO_SR,
+  VDI_FORM_ISO_SR_TARGET,
   VDI_FORM_SR,
   VDI_FORM_SR_TARGET,
   VDI_FORM_VDI_ID,
@@ -155,6 +158,16 @@ describe('isOpenCreateOrImportDrawerRestricted', () => {
     currentUserMock.logInUser()
 
     expect(mountVdiCreateOrImport().isOpenCreateOrImportDrawerRestricted).toBe(true)
+  })
+
+  it.each([
+    ['is set for a user not allowed to import a URL into an ISO SR', [], true],
+    ['is not set for a user allowed to import a URL into an ISO SR', [createVdiUrlImportPrivilege()], false],
+  ])('%s', (_, privileges, isRestricted) => {
+    xoCollectionsMock.srs.value = [VDI_FORM_ISO_SR]
+    currentUserMock.logInUser(privileges)
+
+    expect(mountVdiCreateOrImport(VDI_FORM_ISO_SR_TARGET).isOpenCreateOrImportDrawerRestricted).toBe(isRestricted)
   })
 })
 

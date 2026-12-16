@@ -65,6 +65,11 @@ export const VDI_FORM_ISO_SR = createSr({
 
 export const VDI_FORM_ISO_SR_TARGET: VdiTarget = { sr: VDI_FORM_ISO_SR }
 
+// What allows a non-admin to import a URL as a VDI of that ISO SR
+export function createVdiUrlImportPrivilege(sr: FrontXoSr = VDI_FORM_ISO_SR) {
+  return createPrivilege({ resource: 'sr', action: 'import:vdi:url', selector: `id:${sr.id}` })
+}
+
 // An ISO SR a test adds to that pool, to pick instead of the ISO SR target
 export const VDI_FORM_OTHER_ISO_SR = createSr({
   ...VDI_FORM_ISO_SR,

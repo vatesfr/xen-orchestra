@@ -3,11 +3,13 @@ import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/us
 import {
   getTargetHostId,
   getTargetPoolId,
+  getTargetSources,
   getTargetSr,
   getTargetVm,
   isIsoSrTarget,
   isSrOfferedForTarget,
 } from '@/modules/vdi/utils/vdi-target.util.ts'
+import { VDI_SOURCE } from '@/shared/constants.ts'
 import { createSr } from '@/test/create-sr.ts'
 import {
   VDI_FORM_ISO_SR,
@@ -73,6 +75,16 @@ describe('isIsoSrTarget', () => {
     ['a VM target', { vm: VDI_FORM_VM }],
   ])('is false for %s', (_, target) => {
     expect(isIsoSrTarget(target)).toBe(false)
+  })
+})
+
+describe('getTargetSources', () => {
+  it.each([
+    ['Empty and File for a VM target', { vm: VDI_FORM_VM }, [VDI_SOURCE.EMPTY, VDI_SOURCE.FILE]],
+    ['Empty and File for a regular SR target', VDI_FORM_SR_TARGET, [VDI_SOURCE.EMPTY, VDI_SOURCE.FILE]],
+    ['URL only for an ISO SR target', VDI_FORM_ISO_SR_TARGET, [VDI_SOURCE.URL]],
+  ])('gives %s', (_, target, sources) => {
+    expect(getTargetSources(target)).toEqual(sources)
   })
 })
 
