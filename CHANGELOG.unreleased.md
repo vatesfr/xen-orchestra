@@ -39,6 +39,8 @@
 - @vates/types minor
 - @xen-orchestra/backups minor
 - @xen-orchestra/proxy minor
+- @xen-orchestra/web patch
+- @xen-orchestra/web-core patch
 - @xen-orchestra/xapi minor
 - xo-server minor
 

@@ -8,7 +8,7 @@
     "optimize": "vite optimize --force",
     "preview": "vite preview",
     "build-only": "vite build",
-    "type-check": "vue-tsc --build --force",
+    "type-check": "vue-tsc --build --force tsconfig.node.json && vue-tsc --build --force tsconfig.app.json && vue-tsc --build --force tsconfig.vitest.json",
     "prepublishOnly": "yarn run build-only",
     "test": "vitest run",
     "test:ui": "vitest --ui"
@@ -29,7 +29,7 @@
     "@vates/types": "^3.4.0",
     "@vitejs/plugin-vue": "^6.0.0",
     "@vitest/ui": "^5.1.2",
-    "@vue/test-utils": "^2.4.11",
+    "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "^0.9.0",
     "@vueuse/core": "^14.0.0",
     "@vueuse/integrations": "^14.0.0",
