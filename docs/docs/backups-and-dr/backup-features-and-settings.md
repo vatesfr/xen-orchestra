@@ -77,6 +77,15 @@ Each backup job execution is identified by a `runId`. You can find this `runId` 
 
 <UiDetail src="/img/xo5/backup-log-run-id.png" alt="Detailed log of a backup run: the runId is displayed next to the job name, with the copy and report-a-bug buttons" width={480} />
 
+### Abort a running backup job
+
+A running backup, replication or mirror backup job can be aborted in two steps:
+
+1. **Cancel the job**, with its **Cancel** button in the backup overview, or the **Cancel** action of its task in the **XO tasks** table of the Tasks page. The job starts no new step and its transfers stop, but its cleanup still runs: the snapshot retention applies, the partial backups of the run are removed, and the merges run. The job then ends as interrupted.
+2. **Stop the cleanup**, if it takes too long, with the **Stop cleanup now** action of the job's task in the **XO tasks** table. The job ends as soon as possible: a merge of VHD files stops between two blocks, but a merge already running on a block-based backup repository completes. The snapshots, old backups and unfinished merges the cleanup would have removed are left in place: the next run of the job cleans them and reclaims their space. A backup worker that then sends nothing for 5 minutes by default (`backups.workerKillDelay`) is killed: a VM shut down for an offline backup may then not be restarted.
+
+If XO refuses the abort, the reason is shown as an error. Metadata backup jobs cannot be aborted.
+
 ## Backup encryption
 
 Xen Orchestra ensures robust data security for backups stored remotely, by leveraging advanced encryption algorithms. Here's a closer look at how encryption works and the technology behind it:
