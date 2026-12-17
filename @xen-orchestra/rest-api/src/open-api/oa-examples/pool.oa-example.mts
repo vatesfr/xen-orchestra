@@ -543,6 +543,7 @@ export const poolRollingUpdatePrecheck = [
     objects: [{ type: 'VM', id: '613f541c-4bed-fc77-7ca8-2db6b68f079c', reason: 'VM_HAS_PCI_ATTACHED' }],
   },
   { id: 'vmsNotMigratable', result: 'passed', objects: [] },
+  { id: 'vmsInvalidHvmSerial', result: 'passed', objects: [] },
   { id: 'pausedHa', result: 'passed', objects: [] },
   { id: 'missingPatchesListing', result: 'passed', objects: [] },
   { id: 'partiallyUpdatedPool', result: 'passed', objects: [] },
