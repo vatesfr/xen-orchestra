@@ -15,6 +15,8 @@
 
 > Users must be able to say: "I had this issue, happy to know it's fixed"
 
+- [Remotes] Disabling and re-enabling an NFS remote no longer leaks file descriptors, contribution by [@pcbeingused33](https://github.com/pcbeingused33), fixes issue [#11064](https://github.com/vatesfr/xen-orchestra/issues/11064) (PR [#11076](https://github.com/vatesfr/xen-orchestra/pull/11076))
+
 ### Packages to release
 
 > When modifying a package, add it here with its release type.
@@ -32,6 +34,7 @@
 <!--packages-start-->
 
 - complex-matcher minor
+- xo-server patch
 - xo-web minor
 
 <!--packages-end-->
