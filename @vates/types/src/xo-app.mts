@@ -260,13 +260,22 @@ export type PoolRollingUpdateRecoveryBlocked = {
 
 export type PoolRollingUpdateRecovery = PoolRollingUpdateRecoveryRun | PoolRollingUpdateRecoveryBlocked
 
+/** an `hvm_serial` refused by an updated host */
+export type InvalidHvmSerial = {
+  /** where the value comes from */
+  field: 'platform' | 'other_config'
+  value: string
+  /** to run on a host of the pool to remove every refused value of the VM */
+  commands: string[]
+}
+
 /** what a check of the precheck concerns, with why for a VM which cannot be migrated */
 export type PoolRollingUpdatePrecheckObject =
   | { type: 'host'; id: XoHost['id']; reason?: string }
   | { type: 'job'; id: string; reason?: string }
   | { type: 'pool'; id: XoPool['id']; reason?: string }
   | { type: 'schedule'; id: XoSchedule['id']; reason?: string }
-  | { type: 'VM'; id: XoVm['id']; reason?: string }
+  | { type: 'VM'; id: XoVm['id']; reason?: string; hvmSerial?: InvalidHvmSerial }
 
 /** One check of the precheck of a rolling pool update. A check which does not apply to the pool is absent */
 export type PoolRollingUpdatePrecheck = {
