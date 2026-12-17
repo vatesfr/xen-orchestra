@@ -5,7 +5,6 @@
       <TaskInfosCard v-if="task.infos" :task />
       <TaskWarningsCard v-if="task.warnings" :task />
       <TaskErrorsCard v-if="isError" :task />
-      <TaskObjectsCard v-if="task.properties.objectId" :task />
       <TaskPropertiesCard v-if="properties.other && Object.keys(properties.other).length > 0" :task />
     </template>
   </VtsSidePanel>
@@ -14,7 +13,6 @@
 <script setup lang="ts">
 import TaskErrorsCard from '@/modules/task/components/list/panel/cards/TaskErrorsCard.vue'
 import TaskInfosCard from '@/modules/task/components/list/panel/cards/TaskInfosCard.vue'
-import TaskObjectsCard from '@/modules/task/components/list/panel/cards/TaskObjectsCard.vue'
 import TaskPropertiesCard from '@/modules/task/components/list/panel/cards/TaskPropertiesCard.vue'
 import TaskQuickInfosCard from '@/modules/task/components/list/panel/cards/TaskQuickInfosCard.vue'
 import TaskWarningsCard from '@/modules/task/components/list/panel/cards/TaskWarningsCard.vue'
