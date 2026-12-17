@@ -11,6 +11,13 @@ const { Strategy } = require('passport-openidconnect')
 
 const DISCOVERABLE_SETTINGS = ['authorizationURL', 'issuer', 'userInfoURL', 'tokenURL']
 
+// OIDC claim backing each supported `usernameField`
+const USERNAME_CLAIMS = {
+  displayName: 'name',
+  email: 'email',
+  username: 'preferred_username',
+}
+
 exports.configurationSchema = {
   type: 'object',
   properties: {
@@ -121,30 +128,61 @@ class AuthOidc {
       }
     }
 
+    conf.skipUserProfile = (req, claims) => {
+      // the user info endpoint is optional in the discovery document
+      if (conf.userInfoURL === undefined) {
+        return true
+      }
+
+      const usernameClaim = USERNAME_CLAIMS[usernameField]
+      return usernameClaim !== undefined && claims[usernameClaim] !== undefined && claims.groups !== undefined
+    }
+
     this.#unregisterPassportStrategy = xo.registerPassportStrategy(
-      new Strategy(conf, async (issuer, profile, context, idToken, done) => {
-        try {
-          const claims = JSON.parse(Buffer.from(idToken.split('.')[1], 'base64').toString())
+      new Strategy(
+        conf,
+        async (issuer, uiProfile, idProfile, context, idToken, accessToken, refreshToken, params, done) => {
+          try {
+            // https://openid.net/specs/openid-connect-core-1_0.html#UserInfoResponse
+            if (uiProfile !== undefined && uiProfile.id !== idProfile.id) {
+              return done(null, false, { message: 'user info subject does not match ID token subject' })
+            }
 
-          let groups = []
-          if (claims.groups) {
-            // Some OIDC auth provider send a string instead of an array when there is only 1 group
-            groups = Array.isArray(claims.groups) ? claims.groups : [claims.groups]
+            const claims = JSON.parse(Buffer.from(idToken.split('.')[1], 'base64').toString())
+
+            // user info claims take precedence over ID token claims
+            const profile = { ...idProfile, ...uiProfile }
+            const { groups: rawGroups = claims.groups } = uiProfile === undefined ? {} : uiProfile._json
+
+            let groups = []
+            if (rawGroups) {
+              // Some OIDC auth provider send a string instead of an array when there is only 1 group
+              groups = Array.isArray(rawGroups) ? rawGroups : [rawGroups]
+            }
+
+            const name =
+              usernameField === 'email'
+                ? profile.emails !== undefined && profile.emails.length !== 0
+                  ? profile.emails[0].value
+                  : undefined
+                : profile[usernameField]
+            if (name === undefined) {
+              const claim = USERNAME_CLAIMS[usernameField] || usernameField
+              throw new Error(`missing username: claim ${claim} not found in ID token nor user info`)
+            }
+
+            const user = await xo.registerUser2('oidc:' + issuer, {
+              user: { id: idProfile.id, name },
+            })
+
+            await this._synchronizeGroups(user, groups)
+
+            done(null, user)
+          } catch (error) {
+            done(error.message)
           }
-
-          // See https://github.com/jaredhanson/passport-openidconnect/blob/master/lib/profile.js
-          const { id } = profile
-          const user = await xo.registerUser2('oidc:' + issuer, {
-            user: { id, name: usernameField === 'email' ? profile.emails[0].value : profile[usernameField] },
-          })
-
-          await this._synchronizeGroups(user, groups)
-
-          done(null, user)
-        } catch (error) {
-          done(error.message)
         }
-      }),
+      ),
       { label: 'OpenID Connect', name: 'oidc' }
     )
   }
