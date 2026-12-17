@@ -19,7 +19,7 @@
       <dt>{{ t('last-name') }}</dt>
       <dd>{{ details.lastname }}</dd>
 
-      <dt>{{ t('email-address') }}</dt>
+      <dt>{{ t('new-user:email-address') }}</dt>
       <dd>{{ details.email }}</dd>
     </dl>
 
