@@ -8,7 +8,7 @@ import { toComputed } from '@core/utils/to-computed.util.ts'
 import { computed, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-type TaskFilterableData = Pick<Task, 'status' | 'tag' | 'userName'> & { name: string; object?: string }
+type TaskFilterableData = Pick<Task, 'id' | 'status' | 'tag' | 'userName'> & { name: string; object?: string }
 
 export function useTaskQueryBuilder(
   id: string,
@@ -24,6 +24,7 @@ export function useTaskQueryBuilder(
       new Map(
         flattenTaskTree(tasks.value).map<[TaskFilterableData, Task]>(task => [
           {
+            id: task.id,
             name: getTaskLabel(task),
             object: task.object?.text,
             status: task.status,

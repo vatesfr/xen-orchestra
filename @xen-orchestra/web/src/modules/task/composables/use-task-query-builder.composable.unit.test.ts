@@ -90,10 +90,10 @@ describe('items', () => {
     expect(findItems('success')).toEqual([{ ...BACKUP_TASK, subtasks: [EXPORT_SUBTASK] }])
   })
 
-  it('does not match a task through its id', () => {
-    const task = createTaskItem({ id: 'hidden-id', name: 'Snapshot' })
+  it('finds a task by its id without naming the property', () => {
+    const task = createTaskItem({ id: '0mxro1bb3-injukep9u9i', name: 'Snapshot' })
 
-    expect(mountQueryBuilder({ tasks: [task], initialFilter: 'hidden-id' }).items).toEqual([])
+    expect(mountQueryBuilder({ tasks: [BACKUP_TASK, task], initialFilter: 'injukep9u9i' }).items).toEqual([task])
   })
 
   it('returns no task when nothing matches', () => {
