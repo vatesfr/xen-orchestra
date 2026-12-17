@@ -4,6 +4,7 @@ import pRetry from 'promise-toolbox/retry'
 import { createLogger } from '@xen-orchestra/log'
 import { decorateClass } from '@vates/decorate-with'
 import { defer } from 'golike-defer'
+import { invalidParameters } from 'xo-common/api-errors.js'
 import { readChunk } from '@vates/read-chunk'
 import { strict as assert } from 'node:assert'
 
@@ -40,6 +41,26 @@ async function checkVdiExport(stream) {
     warn('invalid HTTP header in response body', { body })
     Object.defineProperty(error, 'response', { body })
     throw error
+  }
+}
+
+/**
+ * Returns the host on which a VM has this VDI attached.
+ *
+ * @param {object} xapi
+ * @param {string} vdiRef
+ * @returns {Promise<object | undefined>} the host record, `undefined` if the VDI is not attached or is attached on the pool master
+ */
+async function getHostAttachingVdi(xapi, vdiRef) {
+  for (const vbdRef of await xapi.getField('VDI', vdiRef, 'VBDs')) {
+    const vbd = await xapi.getRecord('VBD', vbdRef)
+    if (vbd.currently_attached) {
+      const hostRef = await xapi.getField('VM', vbd.VM, 'resident_on')
+      // don't specify host if it's master to fallback to default (master) and keep port number
+      if (hostRef !== 'OpaqueRef:NULL' && hostRef !== xapi.pool.master) {
+        return xapi.getRecord('host', hostRef)
+      }
+    }
   }
 }
 
@@ -231,11 +252,20 @@ class Vdi {
     }
     $defer.onFailure(() => this.VDI_disconnectFromControlDomain(ref))
 
+    let host
+    try {
+      host = await getHostAttachingVdi(this, ref)
+    } catch (error) {
+      // don't throw, the export may still work from the pool master
+      warn('exportContent: cannot find the host attaching the VDI', { vdiRef: ref, error })
+    }
+
     const label = await this.getField('VDI', ref, 'name_label')
     if (format === VDI_FORMAT_RAW) {
       // RAW export do not use NBD to simplify code
       assert.equal(baseRef, undefined)
       const { body } = await this.getResource(signal, '/export_raw_vdi/', {
+        host,
         query,
         task: await this.task_create(`Exporting content of VDI as raw stream`),
       })
@@ -250,6 +280,7 @@ class Vdi {
     }
     const stream = (
       await this.getResource(signal, '/export_raw_vdi/', {
+        host,
         query,
         task: await this.task_create(`Exporting content of VDI  ${label} as ${format} stream`),
       })
@@ -262,6 +293,49 @@ class Vdi {
     await checkVdiExport(stream)
 
     return stream
+  }
+
+  /**
+   * Grow a VDI to a new virtual size.
+   *
+   * If the VDI is attached to a running VM, the resize is done online when the
+   * XAPI and the SR support it.
+   *
+   * @param {string} vdiRef - reference of the VDI to resize
+   * @param {number} size - new virtual size in bytes, cannot be below the current one
+   * @returns {Promise<void>}
+   * @throws invalid parameters error if `size` is below the current virtual size
+   * @throws `VDI_IN_USE` if the VDI is attached to a running VM and the XAPI
+   * or the SR does not support online resize
+   */
+  async resize(vdiRef, size) {
+    // XAPI may return int64 fields as strings
+    const currentSize = Number(await this.getField('VDI', vdiRef, 'virtual_size'))
+    if (size < currentSize) {
+      throw invalidParameters(`cannot set new size (${size}) below the current size (${currentSize})`)
+    }
+    try {
+      await this.callAsync('VDI.resize', vdiRef, size)
+    } catch (resizeError) {
+      if (resizeError.code !== 'VDI_IN_USE') {
+        throw resizeError
+      }
+      // the VDI is attached to a running VM: resize_online only exists on recent XAPI versions
+      try {
+        await this.callAsync('VDI.resize_online', vdiRef, size)
+      } catch (resizeOnlineError) {
+        const knownFailureOnlineResize = [
+          'MESSAGE_METHOD_UNKNOWN', // older version , no suppport
+          'MESSAGE_REMOVED', // XCP-ng 8.3 still declares the method but marks it as removed
+          'SR_OPERATION_NOT_SUPPORTED', // xapi support it , but not this SR
+        ]
+        if (knownFailureOnlineResize.includes(resizeOnlineError.code)) {
+          // in this case the base error is more useful
+          throw resizeError
+        }
+        throw resizeOnlineError
+      }
+    }
   }
 
   /**
@@ -280,9 +354,10 @@ class Vdi {
    * @param {AbortSignal} [opts.signal]
    * @param {'raw' | 'vhd' | 'qcow2'} opts.format - format of `content`, must be
    * one of `SUPPORTED_VDI_FORMAT`
+   * @param {(progress: number) => void} [opts.onProgress] - upload progress from 0 to 1
    * @returns {Promise<void>}
    */
-  async importContent(ref, content, { signal, format }) {
+  async importContent(ref, content, { signal, format, onProgress }) {
     assert.notEqual(format, undefined)
     // now we'll handle the VHD and qcow2 export
     if (!SUPPORTED_VDI_FORMAT.includes(format)) {
@@ -308,6 +383,7 @@ class Vdi {
       if (typeof content.on === 'function') {
         watchUploadProgress(content, content.length, progress => {
           ignoreErrors.call(this.call('task.set_progress', taskRef, progress))
+          onProgress?.(progress)
         })
       }
 

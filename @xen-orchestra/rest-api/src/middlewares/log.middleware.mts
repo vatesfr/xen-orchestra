@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express'
 import { createLogger } from '@xen-orchestra/log'
+import { redactUrlPath } from '@vates/obfuscate'
 
 const log = createLogger('xo:rest-api')
 
@@ -11,7 +12,7 @@ export function logMiddleware(req: Request, res: Response, next: NextFunction) {
     const { method, originalUrl } = req
     const { statusCode } = res
 
-    log.debug(`[${new Date().toISOString()}] ${method} ${originalUrl} ${statusCode} ${duration}ms`)
+    log.debug(`[${new Date().toISOString()}] ${method} ${redactUrlPath(originalUrl)} ${statusCode} ${duration}ms`)
   })
 
   next()

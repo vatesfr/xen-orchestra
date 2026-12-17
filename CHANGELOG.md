@@ -1,8 +1,399 @@
 # ChangeLog
 
-## **6.10.0** (2026-10-29)
+## **next**
+
+### Security
+
+- [REST API] The OTP secret and the XenServer API key (`xsCredentials`) of users are no longer returned by the REST API (PR [#10848](https://github.com/vatesfr/xen-orchestra/pull/10848))
+
+### Enhancements
+
+- [@vates/task] With the new `skipSubtasksAfterAbort` option of a root task, a subtask created after the abort fails without running, unless it is created with `cleanup: true`, which is meant for the cleanup steps of an aborted task (PR [#10875](https://github.com/vatesfr/xen-orchestra/pull/10875))
+- [Administration/Proxies] Manage the proxies in Administration > Backup & Replication > Proxies: see their status, their available updates and the backup jobs and repositories using them, edit, upgrade, force upgrade or delete them (PR [#11008](https://github.com/vatesfr/xen-orchestra/pull/11008))
+- [Backup/Archives] Lists of VM, XO configuration and pool metadata backup archives (PR [#10808](https://github.com/vatesfr/xen-orchestra/pull/10808))
+- [Backup/Archives] Add a backup archive detail page (PR [#11016](https://github.com/vatesfr/xen-orchestra/pull/11016))
+- [Backup/Restore] Incremental restores and replications keep the VLANs a VIF is restricted to, and warn in the log when the target cannot (PR [#10742](https://github.com/vatesfr/xen-orchestra/pull/10742))
+- [Backups] A backup job running in the xo-server process (`backups.disableWorkers`) can be aborted from its task (tasks view, REST API, or the "run schedule" action): the reads and writes stop, the partial backups are removed and the VMs are reported as interrupted (PR [#10875](https://github.com/vatesfr/xen-orchestra/pull/10875))
+- [Backups] Show the space actually used by each backup on its backup repository, compression and encryption included (XO6 VM dashboard, XOA dashboard backup usage, REST API) (PR [#10685](https://github.com/vatesfr/xen-orchestra/pull/10685))
+- [Backups] An aborted backup job running in the xo-server process (`backups.disableWorkers`) can stop right away, without waiting for its cleanup: the old snapshots and backups, the unused data and the unfinished merges are then cleaned by the next run. From the REST API: `POST /rest/v0/tasks/{id}/actions/abort` with `{ "skipCleanup": true }` (PR [#10918](https://github.com/vatesfr/xen-orchestra/pull/10918))
+- [Backups] A backup job running in a backup worker, the default, can now be aborted from its task, and its cleanup skipped with `skipCleanup`, as in the xo-server process. Once its cleanup is skipped, a worker that sends nothing for `backups.workerKillDelay` (5 minutes by default) is killed (PR [#10980](https://github.com/vatesfr/xen-orchestra/pull/10980))
+- [Backups] A merge shows its progress in the backup log (PR [#10980](https://github.com/vatesfr/xen-orchestra/pull/10980))
+- [Backups] A backup job running on an XO Proxy can now be aborted from its task, and its cleanup skipped with `skipCleanup`, with or without backup workers on the proxy, once the proxy is updated. Aborting it on a proxy too old fails with an error asking to upgrade it (PR [#11026](https://github.com/vatesfr/xen-orchestra/pull/11026))
+- [Forms] Disabled fields can show why they are disabled, with a lock icon under the field (PR [#10958](https://github.com/vatesfr/xen-orchestra/pull/10958))
+- [Forms] The backup repository, storage repository, VM creation, VDI, private network and traffic rule forms show why a field is disabled (PR [#10962](https://github.com/vatesfr/xen-orchestra/pull/10962))
+- [Forms & backups] Checkboxes and radio buttons fix style, backup job form fix style (PR [#10940](https://github.com/vatesfr/xen-orchestra/pull/10940))
+- [i18n] Update Czech, Dutch and Swedish translations (PRs [#10994](https://github.com/vatesfr/xen-orchestra/pull/10994) and [#11074](https://github.com/vatesfr/xen-orchestra/pull/11074))
+- [Pool] In the pool header, the "New VM" button comes before "Add host", in the same order as in the treeview (PR [#10897](https://github.com/vatesfr/xen-orchestra/pull/10897))
+- [Pool/Updates] New Updates tab on the pool page of XO 6: it lists the missing patches and the checks which prevent a rolling pool update, starts the update, follows it host by host, and lets you resume or close an update which stopped, or restore what it left changed (PR [#10885](https://github.com/vatesfr/xen-orchestra/pull/10885))
+- [REST API] Restore the XO configuration from a metadata backup with `POST /rest/v0/xo-config-backup-archives/{id}/actions/restore`, and list the available archives with `GET /rest/v0/xo-config-backup-archives` (PR [#10960](https://github.com/vatesfr/xen-orchestra/pull/10960))
+- [REST API] Add `POST /rest/v0/vms/{id}/actions/convert_to_template` to convert a VM into a template (PR [#10661](https://github.com/vatesfr/xen-orchestra/pull/10661))
+- [REST API] The SSE connection is closed when what the user can see in a subscribed collection changes (privileges, roles, groups or permission) (PR [#10640](https://github.com/vatesfr/xen-orchestra/pull/10640))
+- [REST API] Upgrade a proxy appliance: `POST /rest/v0/proxies/:id/actions/upgrade` (PR [#10872](https://github.com/vatesfr/xen-orchestra/pull/10872))
+- [REST API] Change a password with `POST /users/{id}/actions/change_password`: your own password requires the old one, and all the other sessions and API tokens of the user are revoked (PR [#10979](https://github.com/vatesfr/xen-orchestra/pull/10979))
+- [REST API] **Breaking:** `PATCH /users/{id}` no longer accepts `password`, use `POST /users/{id}/actions/change_password` instead (PR [#10979](https://github.com/vatesfr/xen-orchestra/pull/10979))
+- [REST API] Enable and disable OTP for a user with `POST /rest/v0/users/:id/actions/enable_otp` and `POST /rest/v0/users/:id/actions/disable_otp` (PR [#10848](https://github.com/vatesfr/xen-orchestra/pull/10848))
+- [REST API] Importing a VDI with `POST /rest/v0/srs/:id/vdis` creates a task that tracks the upload progress (PR [#10982](https://github.com/vatesfr/xen-orchestra/pull/10982))
+- [REST API] `POST /rest/v0/srs/:id/vdis` supports qcow2 files with the new `format` query parameter (`vhd` by default), `raw` is deprecated (PR [#10982](https://github.com/vatesfr/xen-orchestra/pull/10982))
+- [REST API] `GET /rest/v0/backup-archives` and `GET /rest/v0/backup-archives/:id` also return XO config (`xo-config-backup`) and pool metadata (`xo-pool-metadata-backup`) archives; use `?type=` to restrict the listing to some types (PR [#10925](https://github.com/vatesfr/xen-orchestra/pull/10925))
+- [REST API] Add `DELETE /rest/v0/pifs/{id}` to delete a virtual PIF (VLAN, bond or tunnel) and `POST /rest/v0/pifs/{id}/actions/forget` to forget a physical PIF (PR [#10564](https://github.com/vatesfr/xen-orchestra/pull/10564))
+- [REST API] Expose `POST /rest/v0/backup-archives/:id/actions/health_check` to check that a backup archive restores and boots on a given SR (requires the `health-check` privilege on the archive and `import:vm` on the SR) (PR [#10985](https://github.com/vatesfr/xen-orchestra/pull/10985))
+- [REST API] Update the name, address and VM of a proxy: `PATCH /rest/v0/proxies/:id`. Only the name can be changed by non-admin users (PR [#10887](https://github.com/vatesfr/xen-orchestra/pull/10887))
+- [REST API] Delete one of your own authentication tokens, or the one of any user as an administrator, with `DELETE /users/{id}/authentication_tokens/{authenticationTokenId}` (PR [#11007](https://github.com/vatesfr/xen-orchestra/pull/11007))
+- [REST API] `PATCH /rest/v0/vifs/{id}` can now move a VIF to another network with `networkId`, and `POST /rest/v0/vifs/{id}/actions/change_mac` changes the MAC address of a VIF (PR [#10743](https://github.com/vatesfr/xen-orchestra/pull/10743))
+- [REST API] Delete a proxy, and destroy its VM if it has one: `DELETE /rest/v0/proxies/{id}` (PR [#10900](https://github.com/vatesfr/xen-orchestra/pull/10900))
+- [REST API] Change the description of one of your own authentication tokens with `PATCH /rest/v0/users/{id}/authentication_tokens/{authenticationTokenId}` (PR [#11034](https://github.com/vatesfr/xen-orchestra/pull/11034))
+- [REST API] Expose `POST /rest/v0/backup-archives/actions/delete` to delete VM, XO config and pool metadata backup archives (PR [#10970](https://github.com/vatesfr/xen-orchestra/pull/10970))
+- [REST API] Add `POST /rest/v0/vms/{id}/actions/eject_cd` to eject the CD from a VM, or the CDs chosen with the optional `vbdIds` (PR [#10660](https://github.com/vatesfr/xen-orchestra/pull/10660))
+- [REST API] `GET /rest/v0/gui-routes` returns `xo6AllowNonAdminUsers`, read from the new `allowNonAdminUsers` option in the `[xo6]` section of the xo-server configuration (PR [#11082](https://github.com/vatesfr/xen-orchestra/pull/11082))
+- [REST API/VIFs] VIFs can be restricted to a list of VLANs (VLAN filtering, XCP-ng 8.3) (PR [#10742](https://github.com/vatesfr/xen-orchestra/pull/10742))
+- [Site] Add the restart XO Server action (PR [#11038](https://github.com/vatesfr/xen-orchestra/pull/11038))
+- [SR] Create or import a VDI from the VDIs tab of a storage repository (PR [#11052](https://github.com/vatesfr/xen-orchestra/pull/11052))
+- [Tables] The actions of a table that do not fit on one line move one by one into a "Table actions" menu, and they are all in this menu on mobile (PR [#10992](https://github.com/vatesfr/xen-orchestra/pull/10992))
+- [Tasks] Show the reading speed of running backup and restore tasks, and their average reading speed once they have ended (PR [#10798](https://github.com/vatesfr/xen-orchestra/pull/10798))
+- [Tasks] The task lists (Tasks tab of pools, hosts and VMs, Tasks page, backup runs) get the query builder, to filter the tasks by name, status, type or user (PR [#10972](https://github.com/vatesfr/xen-orchestra/pull/10972))
+- [V2V] Fix the compatibility with ESXi 6: secure boot detection and snapshot creation (PR [#10968](https://github.com/vatesfr/xen-orchestra/pull/10968))
+- [VDI] Import a RAW or VHD disk file from your computer as a new disk of a VM (PR [#11052](https://github.com/vatesfr/xen-orchestra/pull/11052))
+- [VM/Network] Changing the MAC address of a VIF keeps the VLANs it is restricted to, and moving it to a network with a VLAN is refused until they are removed (PR [#10742](https://github.com/vatesfr/xen-orchestra/pull/10742))
+- [XO5/Backup] The backup job list no longer crashes on metadata jobs created in XO 6 with all or dynamically selected pools, and shows the modes of jobs targeting all or dynamically selected repositories (PR [#10933](https://github.com/vatesfr/xen-orchestra/pull/10933))
+- [XO5/Network] PIF deletion now handles VLANs and bonds, and prevents deleting the management interface (PR [#10564](https://github.com/vatesfr/xen-orchestra/pull/10564))
+- [XO6] Table columns can be sorted from their header, the current order being shown on the sorted column; the sort is kept in the URL, so it survives a reload and can be shared by link (PR [#10793](https://github.com/vatesfr/xen-orchestra/pull/10793))
+- [XO6/Backup archives] Add delete and health check actions (PR [#11027](https://github.com/vatesfr/xen-orchestra/pull/11027))
+- [XO6/Backup jobs] Edit a backup job (PR [#10811](https://github.com/vatesfr/xen-orchestra/pull/10811))
+- [XO6/Backup jobs] Add a backup job detail page (PR [#11003](https://github.com/vatesfr/xen-orchestra/pull/11003))
+- [XO6/Backup jobs] Design fixes on the backup job form and side panel (PR [#10987](https://github.com/vatesfr/xen-orchestra/pull/10987))
+- [XO6/Host/VM/Pool] Add a Stats tab showing the CPU, RAM, network and load (or disk for VMs) charts over the last 10 minutes, 2 hours, week or year, averaged or summed by default or with one line per CPU, interface, disk or host (PR [#10956](https://github.com/vatesfr/xen-orchestra/pull/10956))
+- [XO6/SR] Add VDIs tab to the dedicated Storage Repository page (PR [#10142](https://github.com/vatesfr/xen-orchestra/pull/10142))
+- [XO6/VM] Edit the name, description and tags of a VM (PR [#11014](https://github.com/vatesfr/xen-orchestra/pull/11014))
+- [XO6/VMs] Bulk power state actions show the skipped VMs and why, and no longer ask to type the number of VMs (PR [#11048](https://github.com/vatesfr/xen-orchestra/pull/11048))
+- [XOA] Add the XOA update page (PR [#10927](https://github.com/vatesfr/xen-orchestra/pull/10927))
+- [XOA] Change the XOA release channel from the XOA update page (PR [#10983](https://github.com/vatesfr/xen-orchestra/pull/10983))
+- [XOA] Add a link to the XO 5 health check on the XOA update page (PR [#10937](https://github.com/vatesfr/xen-orchestra/pull/10937))
+- [XOA] Show a banner to all users while XOA is being updated, before everyone is disconnected (PR [#10928](https://github.com/vatesfr/xen-orchestra/pull/10928))
+- [XOA] Register the appliance from the XOA page (PR [#10932](https://github.com/vatesfr/xen-orchestra/pull/10932))
+- [XOA] Configure, edit and remove the proxy of the appliance from the XOA page (PR [#10931](https://github.com/vatesfr/xen-orchestra/pull/10931))
+- **XO 6 RBAC**:
+  - [Groups] Add a groups list in the user management page (PR [#10272](https://github.com/vatesfr/xen-orchestra/pull/10272))
+  - [Groups] Select a group in the list to see its details and the users it contains in a side panel (PR [#10291](https://github.com/vatesfr/xen-orchestra/pull/10291))
+  - [Groups] Open a group's detail page from the groups list or its side panel, to see its details
+  - [Groups] List the roles of a group in its detail page, assign roles to the group and detach them from it
+  - [Groups] List the members of a group in its detail page, add users to the group and remove them from it
+  - [Groups] See the roles applied to a group in its side panel (PR [#10659](https://github.com/vatesfr/xen-orchestra/pull/10659))
+  - [Groups] Delete a group, or several at once, from the groups list or its side panel in the user management page. Its members are kept, but lose the roles they inherited from it. A synchronized group cannot be deleted (PR [#10765](https://github.com/vatesfr/xen-orchestra/pull/10765))
+  - [Groups] Create a group from the groups list in the user management page, and assign it roles and add users to it right away (PR [#10796](https://github.com/vatesfr/xen-orchestra/pull/10796))
+  - [Users] The groups listed in a user's side panel now open that group in XO 6, instead of linking to the XO 5 settings page (PR [#10291](https://github.com/vatesfr/xen-orchestra/pull/10291))
+  - [Users] Delete a user from the users list or its side panel in the user management page. A user cannot delete itself (PR [#10356](https://github.com/vatesfr/xen-orchestra/pull/10356))
+  - [Users] Open a user's detail page from the users list or its side panel, to see its details
+  - [Users] List the groups of a user in its detail page, add the user to groups and detach it from them
+  - [Users] List the roles of a user in its detail page, whether assigned directly or inherited from its groups, assign roles to the user and detach its direct roles
+  - [Users] Show users by their username, or their email address when they have none, and show their first and last names in the users list and side panel
+  - [Users] Create a user from the users list in the user management page, and add it to groups and assign it roles right away
+  - [Users] Create an administrator from the user creation form, by choosing between the "User" and "Admin" permissions (PR [#11057](https://github.com/vatesfr/xen-orchestra/pull/11057))
+  - [Roles] Add a roles list in the user management page (PR [#10301](https://github.com/vatesfr/xen-orchestra/pull/10301))
+  - [Roles] Select a role in the list to see its details, its privileges and the users and groups it is assigned to, in a side panel (PR [#10330](https://github.com/vatesfr/xen-orchestra/pull/10330))
+  - [Roles] Delete a role from the roles list or its side panel in the user management page. A role assigned to users or groups cannot be deleted (PR [#10353](https://github.com/vatesfr/xen-orchestra/pull/10353))
+  - [Roles] Create a role and its privileges from the roles list in the user management page (PR [#10605](https://github.com/vatesfr/xen-orchestra/pull/10605))
+  - [Roles] Open a role's detail page from the roles tables or its side panel, to see its details
+  - [Roles] List the users a role is assigned to in its detail page, whether directly or through their groups, assign the role to users and detach it from its direct users
+  - [Roles] List the groups a role is assigned to in its detail page, assign the role to groups and detach it from them
+  - [Roles] List the privileges of a role in its detail page, and see the objects each privilege currently applies to in a side panel
+  - [Roles] Create a role from a template: pick a role template from the roles list in the user management page, then adjust its name, description and privileges before creating the role (PR [#10788](https://github.com/vatesfr/xen-orchestra/pull/10788))
+  - [Privileges] Open a privilege's detail page from the privileges table of a role or its side panel, to see its details
+  - [Privileges] See the scope of a privilege in its detail page: its scope type, its query and the objects it currently applies to
+  - [Treeview] Users who cannot see every pool or host still find their own objects in the tree: hosts and VMs whose pool they cannot see are grouped under "Restricted pool(s)", and VMs whose host they cannot see under "Restricted host(s)". When they see no pool or no host at all, these objects are listed directly, without a group (PR [#10989](https://github.com/vatesfr/xen-orchestra/pull/10989))
+  - [Access] Users who are not administrators are sent to XO 5 only when the server does not allow them in XO 6
+  - [Dashboards] Users who are not administrators can open XO 6: their pool, host and VM dashboards show the quick info and the usage charts, the site opens on the VMs list, and the VM "Created by" shows "Unknown" when they cannot read its creator (PR [#11015](https://github.com/vatesfr/xen-orchestra/pull/11015))
+  - [VM] Users who are not allowed to run an action on a VM (start, stop, reboot, snapshot, migrate, delete, edit tags…) see it as restricted, with a "Permission required" hint, instead of an action the server would refuse (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
+  - [VM] In the VM edit drawer, the fields a user is not allowed to change (name, description, tags) are disabled with a "Permission required" reason, and "Edit" is restricted when none of them can be changed (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
+  - [VM/Backups] Users who are not administrators see the actions on the backup jobs of a VM (edit, enable, disable, run, duplicate, delete) as restricted, with a "Permission required" hint, instead of actions the server would refuse (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
+  - [VM/Backups] Users who are not administrators no longer get links to the administration pages (backup job, backup run, backup repository) in the Backups and Snapshots tabs of a VM (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
+  - [Host] Users who are not allowed to run an action on a host (start, shut down, reboot, restart toolstack, enable, disable, detach, forget, scan PIFs) see it as restricted, with a "Permission required" hint (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
+  - [Pool] Users who are not allowed to run an action on a pool, a server, a network or a PIF (new VM, add host, connect, disconnect or forget a pool, create or delete a network, set the management PIF) see it as restricted, with a "Permission required" hint (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
+  - [Pool/Updates] Users who are not allowed to run a rolling update on a pool still see its missing patches, with "Start rolling update" restricted and a "Permission required" hint, instead of an error (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
+  - [Storage] Users who are not allowed to run an action on an SR, a VDI, a VBD, a VIF, a VM snapshot or a traffic rule (create, attach, connect, disconnect, migrate, export, revert, delete) see it as restricted, with a "Permission required" hint (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
+  - [Navigation] Users who are not administrators no longer see the "Administration" menu, and are sent back to the VMs list when they open an administration page (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
+  - [VDI] In the "Create or import new VDI" drawer, users only get the sources and the SRs they are allowed to use: a source they cannot use is disabled with a "Permission required" reason (PR [#11036](https://github.com/vatesfr/xen-orchestra/pull/11036))
+
+### Bug fixes
+
+- [Backup] Correctly cleanup the snapshot of a VM without any backed up disk: only a CDROM or only `[NOBAK]` disks (PR [#10789](https://github.com/vatesfr/xen-orchestra/pull/10789))
+- [Backup] Editing a backup job right after creating it no longer shows empty retentions until the page is reloaded (PR [#10943](https://github.com/vatesfr/xen-orchestra/pull/10943))
+- [Backup reports] Aborted or interrupted VMs are no longer counted as failed (PR [#10875](https://github.com/vatesfr/xen-orchestra/pull/10875))
+- [Backup/Live restore] Fix the kernel of the XO appliance hanging after a live restore with a cache (PR [#11002](https://github.com/vatesfr/xen-orchestra/pull/11002))
+- [Backup/Merge worker] Fix the merge worker exiting with `ENOENT` when a queued task has already been removed (Issue [#10763](https://github.com/vatesfr/xen-orchestra/issues/10763))
+- [Backup/Merge worker] Fix the merge worker exiting with `ENAMETOOLONG` after removing a task that failed too many times (PR [#10996](https://github.com/vatesfr/xen-orchestra/pull/10996))
+- [Backup/Restore] Restoring an XO configuration from a metadata backup now reports an error when the configuration cannot be imported, instead of ending as a success (PR [#10960](https://github.com/vatesfr/xen-orchestra/pull/10960))
+- [Backups] After a merge in the middle of a delta chain, its disks are no longer reported as full (PR [#10685](https://github.com/vatesfr/xen-orchestra/pull/10685))
+- [Backups] Fix `Body Timeout Error` on incremental backups and replications of VMs with several large disks: the number of disks transferred in parallel per VM now also limits the number of exports opened on the host, and it can be set in the advanced settings of the job (PR [#10687](https://github.com/vatesfr/xen-orchestra/pull/10687))
+- [Backups] Fix delta backups using CBT failing with `The value of "offset" is out of range` when the virtual size of a disk is not a multiple of 2 MiB (PR [#11011](https://github.com/vatesfr/xen-orchestra/pull/11011))
+- [Backups] A backup worker of xo-server (not of an XO Proxy) that ends without its result, e.g. killed by the out-of-memory killer, no longer leaves its backup log pending until XO restarts, and the log says how the worker ended (PR [#10980](https://github.com/vatesfr/xen-orchestra/pull/10980))
+- [Backups] A backup job running on an XO Proxy no longer leaves its backup log pending when the backup worker of the proxy ends without its result, nor does a VM backup job when the connection to the proxy is lost (PR [#11026](https://github.com/vatesfr/xen-orchestra/pull/11026))
+- [Disks/Import] Importing content into an existing disk no longer fails, contribution by [@Le0wang06](https://github.com/Le0wang06), fixes issue [#10784](https://github.com/vatesfr/xen-orchestra/issues/10784) (PR [#10912](https://github.com/vatesfr/xen-orchestra/pull/10912))
+- [Hub/Kubernetes] Prevent newly created cluster VMs from keeping an extra cloud-init disk used to install the Xen guest agent (PR [#10371](https://github.com/vatesfr/xen-orchestra/pull/10371))
+- [Immutable backups] Expired pool metadata and XO config backups can be deleted again: their directory stayed immutable, so their deletion failed with `EPERM: operation not permitted, rmdir` (PR [#11006](https://github.com/vatesfr/xen-orchestra/pull/11006))
+- [Layout] The page no longer slides sideways to show the closed side panel or "My tasks" when the keyboard focus moves past the last element of the page, and their content can no longer be reached while they are closed (PR [#10973](https://github.com/vatesfr/xen-orchestra/pull/10973))
+- [MCP] Expose `PATCH /vms/{id}`, `POST /pools/{id}/actions/add_host` and `POST`/`PATCH /backup-repositories` as action tools, they were missing their MCP exposure policy (PR [#10954](https://github.com/vatesfr/xen-orchestra/pull/10954))
+- [Netbox] Fix a single IP address already existing in Netbox preventing all other IP addresses from being synchronized [#10515](https://github.com/vatesfr/xen-orchestra/issues/10515) (PR [#10674](https://github.com/vatesfr/xen-orchestra/pull/10674))
+- [Pool/Dashboard] Fix the top 5 VMs by RAM and CPU usage sometimes showing the VMs of another pool, when that pool's dashboard had been opened shortly before (PR [#11012](https://github.com/vatesfr/xen-orchestra/pull/11012))
+- [Query builder] Clicking the "…" button of a filter or a group shows its menu (Duplicate, Turn into group, Delete), which was hidden behind the query builder window (PR [#10975](https://github.com/vatesfr/xen-orchestra/pull/10975))
+- [REST API] `PATCH /rest/v0/users/:id` now accepts the `defaultHomeFilters`, `filters`, `sshKeys` and `xsCredentials` preferences. `preferences` now replaces all the existing preferences (except `otp`) and `otp` or unknown keys are rejected (PR [#10848](https://github.com/vatesfr/xen-orchestra/pull/10848))
+- [REST API] `POST /rest/v0/srs/:id/actions/import_vdi_from_url` now tracks the upload progress (PR [#10982](https://github.com/vatesfr/xen-orchestra/pull/10982))
+- [REST API] `PATCH /rest/v0/acl-privileges/{id}` accepts `"selector": null` to remove the selector of a privilege, it used to be rejected as an invalid parameter (PR [#11042](https://github.com/vatesfr/xen-orchestra/pull/11042))
+- [REST API] The ACL documentation now lists the `mount` and `export` actions of the `backup-archive` resource (PR [#10970](https://github.com/vatesfr/xen-orchestra/pull/10970))
+- [Rolling Pool Update] Resuming an update while the VM migrations of the interrupted evacuation are still running no longer fails with `CANNOT_EVACUATE_HOST`: XO waits for them to finish before evacuating the host again (PR [#11030](https://github.com/vatesfr/xen-orchestra/pull/11030))
+- [SDN Controller] Network traffic rules are now enforced on VMs started after the rule was created, when a pool's first traffic rule is a network rule: only VIF rules used to set up the SDN controller's event handling, so such network rules were recorded but never (re)applied (PR [#10917](https://github.com/vatesfr/xen-orchestra/pull/10917))
+- [Stats] Fix slow stats when getting the stats of many VMs in a row, such as for the pool dashboard's top 5 VMs (PR [#11017](https://github.com/vatesfr/xen-orchestra/pull/11017))
+- [Treeview] Objects no longer move under the pointer while the treeview is hovered or one of its menus is open, and the page of a VM deleted by someone else redirects to its host or pool VMs (PR [#11045](https://github.com/vatesfr/xen-orchestra/pull/11045))
+- [Treeview] The actions menu of a VM, host or pool no longer shows the actions of another object, such as "Start" on a running VM (PR [#11028](https://github.com/vatesfr/xen-orchestra/pull/11028))
+- [V2V] After docking, a UEFI Linux VM using shim (e.g. Debian) recreates the boot entry of its own boot loader at its first boot, instead of booting a copy in `\EFI\BOOT` that its updates do not refresh (PR [#11001](https://github.com/vatesfr/xen-orchestra/pull/11001))
+- [V2V] Importing a VMware VM with an odd number of vCPUs on a template with 2 cores per socket (e.g. Windows) no longer fails to start or dock the VM with `VCPU_MAX_NOT_CORES_PER_SOCKET_MULTIPLE` (PR [#11055](https://github.com/vatesfr/xen-orchestra/pull/11055))
+- [V2V] Disks of a VMware VM sharing the same path on different datastores are no longer mapped to the same disk when an import transfers its delta or is resumed (PR [#11054](https://github.com/vatesfr/xen-orchestra/pull/11054))
+- [V2V] Importing a VMware VM whose `.vmx` writes device keys in lowercase (e.g. Veeam replicas) no longer fails with `404 Not Found …/undefined` (PR [#11069](https://github.com/vatesfr/xen-orchestra/pull/11069))
+- [VDI export] Exporting the disk of a VM running on a non-master host on a shared SR no longer fails with `SR_BACKEND_FAILURE_46` (PR [#10952](https://github.com/vatesfr/xen-orchestra/pull/10952))
+- [VIF] Display the locking mode as a translated label in the VIF table, side panel and page, and name VIFs "VIF #0" instead of "VIF0" (PR [#10686](https://github.com/vatesfr/xen-orchestra/pull/10686))
+- [VM/Migrate] Fix the false "PIF is not attached" warning shown on every VM migration, contribution by [@jpsimonsen](https://github.com/jpsimonsen) (PR [#11031](https://github.com/vatesfr/xen-orchestra/pull/11031))
+- [VM/Network] Fix VIF being lost when changing its MAC address fails: it is now restored with its original MAC address, and an invalid MAC address is refused (PR [#10743](https://github.com/vatesfr/xen-orchestra/pull/10743))
+- [VM/New] Creating a VM with a VTPM from a template that already has one no longer fails with `VTPM_MAX_AMOUNT_REACHED`: the VTPM copied from the template is replaced by a new one (PR [#10981](https://github.com/vatesfr/xen-orchestra/pull/10981))
+- [VMs] The disk space column of the VM lists shows its unit (MiB, GiB…) again (PR [#11018](https://github.com/vatesfr/xen-orchestra/pull/11018))
+- [xo-server] Fix every pool showing as disconnected after running `xo-server-db` or `xo-server-recover-account`, even though XO was still connected to them (PR [#10834](https://github.com/vatesfr/xen-orchestra/pull/10834))
+- [xo-server] Fix a server that could no longer be enabled (`incorrect state`) until xo-server was restarted (PR [#10834](https://github.com/vatesfr/xen-orchestra/pull/10834))
+- [xo-server] Fix XO taking up to a minute to reconnect to a pool after its toolstack restarts, with actions failing with `AssertionError` (PR [#10834](https://github.com/vatesfr/xen-orchestra/pull/10834))
+- [XO5] Links to the former xen-orchestra.com website (support, account, licenses, pricing, sign up) now point to account.vates.tech, vates.tech or xen-orchestra.org (PR [#11039](https://github.com/vatesfr/xen-orchestra/pull/11039))
+- [XO5/Licenses] Binding XCP-ng licenses from the pool's Advanced tab no longer fails with `hvSupportedVersions is undefined` on an airgap XOA (PR [#10915](https://github.com/vatesfr/xen-orchestra/pull/10915))
+- [XO5/Users] Label the user field "Email" instead of "Username", as it is stored and shown as the email in XO 6 (PR [#11053](https://github.com/vatesfr/xen-orchestra/pull/11053))
+- [XO6] Improve VM list responsiveness with many VMs (Issue [#10993](https://github.com/vatesfr/xen-orchestra/issues/10993))
+- [XO6/Side panels] Actions moved into "More actions" come back when there is room again, and buttons no longer change width while busy or when their state changes (PR [#11047](https://github.com/vatesfr/xen-orchestra/pull/11047))
+- [XO6/Users] Fix the side panel of a user always showing "No role applied": it now lists the roles of the user, grouped by the group they are inherited from, then its direct roles
+- [XO6/VDI] The "Migrate on SR" drawer opens again: it used to fail with an error and show nothing (PR [#11022](https://github.com/vatesfr/xen-orchestra/pull/11022))
+
+### Released packages
+
+- @xen-orchestra/fs 4.12.0
+- @xen-orchestra/disk-transform 1.4.0
+- vhd-lib 5.0.0
+- @vates/fuse-vhd 2.1.5
+- @vates/obfuscate 0.3.0
+- xen-api 6.1.0
+- @vates/task 0.8.0
+- @xen-orchestra/autopilot-docking 0.1.1
+- @xen-orchestra/disk-cli 2.3.0
+- @xen-orchestra/immutable-backups 3.0.11
+- xo-vmdk-to-vhd 2.5.11
+- vhd-cli 1.1.3
+- xo-server-audit 0.16.1
+- xo-server-backup-reports 1.8.0
+- xo-server-netbox 1.14.2
+- xo-server-sdn-controller 1.7.1
+- @vates/types 3.4.0
+- @xen-orchestra/acl 1.11.0
+- @xen-orchestra/backup-archive 2.1.0
+- @xen-orchestra/xapi 10.3.0
+- @xen-orchestra/backups 1.2.0
+- @xen-orchestra/web-core 0.69.0
+- @xen-orchestra/mixins 0.25.1
+- @xen-orchestra/proxy 0.36.0
+- @xen-orchestra/vmware-explorer 1.5.0
+- @xen-orchestra/qa-test 1.7.0
+- @xen-orchestra/rest-api 0.45.0
+- @xen-orchestra/web 0.68.0
+- xo-server 5.216.0
+- xo-web 5.210.1
+
+## **6.11.0** (2026-11-30)
 
 <img id="latest" src="https://badgen.net/badge/channel/latest/yellow" alt="Channel: latest" />
+
+### Security
+
+- Fix authentication token validation
+- Cookies set by xo-server now default to `SameSite=Lax`, overridable with `[http.cookie] sameSite` in the xo-server configuration
+- XOA updater access now requires administrator credentials (PR [#10857](https://github.com/vatesfr/xen-orchestra/pull/10857))
+- [Auth/LDAP] Prevent signing in with an empty or null password on directories that accept unauthenticated binds (e.g. Active Directory)
+- [Backup/File restore] Symbolic links are no longer followed: browsing or downloading a path that goes through one is refused, and the links met inside a restored folder are skipped (PR [#9941](https://github.com/vatesfr/xen-orchestra/pull/9941))
+- [Backup/Live mount] The iSCSI target of a mount only accepts connections from the host it is mounted on. **If the hosts reach XO or the proxy through a NAT**, set `iscsi.restrictToHost = false`, or live mounts fail (PR [#10426](https://github.com/vatesfr/xen-orchestra/pull/10426))
+- [Plugins/audit] Redact more sensitive values from new audit records (created API tokens, credentials and encryption keys in URLs, one-time download/upload links) (PR [#10618](https://github.com/vatesfr/xen-orchestra/pull/10618))
+- [Proxy] The proxy authentication token is no longer exposed by the API. **The `url` property of a proxy no longer contains a URL** but a message explaining its removal: scripts relying on it must be updated (PR [#10810](https://github.com/vatesfr/xen-orchestra/pull/10810))
+- [REST API] Add CSRF protection
+- [Settings/Forwarded headers] When `http.useForwardedHeaders` lists an IPv4 subnet written in IPv6 notation with a short prefix (e.g. `::ffff:10.0.0.0/8`), only the proxies in that subnet are trusted: any client could send its own `X-Forwarded-For` and choose the IP address XO sees (PR [#10853](https://github.com/vatesfr/xen-orchestra/pull/10853))
+
+### Enhancements
+
+- [Backup jobs] Display the query and the matching objects of dynamic selections (VMs, backup repositories, storage repositories) in the backup job side panel (PR [#10757](https://github.com/vatesfr/xen-orchestra/pull/10757))
+- [Backups] Add filters and actions on backup jobs (PR [#10772](https://github.com/vatesfr/xen-orchestra/pull/10772))
+- [Backups] Add a detail page for backup logs (PR [#10718](https://github.com/vatesfr/xen-orchestra/pull/10718))
+- [Backups] The backup journal of a remote (`xo-backup-log/`) no longer grows forever: its entries are deleted after 30 days, configurable with `backups.journalRetention` (PR [#10703](https://github.com/vatesfr/xen-orchestra/pull/10703))
+- [Backups] VM backups on S3 and Azure repositories now lock the VM's folder like on other repositories: two jobs, or a job and the cleanup that follows a deletion, no longer modify the same VM's folder at the same time, and the second one fails with "Lock file is already being held". On S3, buckets with Object Lock enabled are not locked yet (PR [#10549](https://github.com/vatesfr/xen-orchestra/pull/10549))
+- [Forms] Text fields have more contrasted borders, and can show a success state with a check icon when the value is valid (PR [#10861](https://github.com/vatesfr/xen-orchestra/pull/10861))
+- [Forms] Multi-line text fields have more contrasted borders (PR [#10862](https://github.com/vatesfr/xen-orchestra/pull/10862))
+- [Forms] Dropdown lists can show a success state with a check icon (PR [#10882](https://github.com/vatesfr/xen-orchestra/pull/10882))
+- [Header] On mobile, the XO 5 link and third party apps are grouped in a "More actions" menu (PR [#10744](https://github.com/vatesfr/xen-orchestra/pull/10744))
+- [Hosts] The host actions of the treeview (change state, restart toolstack, enable or disable, detach, forget, download bugtools archive) are also available in host tables and side panels (PR [#10821](https://github.com/vatesfr/xen-orchestra/pull/10821))
+- [i18n] Update Czech, Danish, Dutch, German, Korean, Portuguese, Portuguese (Brasil), Slovak, Spanish, Swedish and Turkish translations (PR [#10680](https://github.com/vatesfr/xen-orchestra/pull/10680))
+- [Logs] The syslog transport (`[logs.transport.syslog]` in xo-server configuration) supports TLS (`tls://`), and the facility, application name and framing can be configured (PR [#10619](https://github.com/vatesfr/xen-orchestra/pull/10619))
+- [Logs] **Breaking:** logs are now sent to syslog as RFC 5424 messages, with their namespace as message ID, instead of RFC 3164 messages: set `format = 'rfc3164'` in `[logs.transport.syslog]` to keep the previous format (PR [#10619](https://github.com/vatesfr/xen-orchestra/pull/10619))
+- [Menus] Submenus open when hovering their option and can be reached diagonally without opening the neighbouring ones, Escape closes them one level at a time, and menu buttons are announced to screen readers (PR [#10827](https://github.com/vatesfr/xen-orchestra/pull/10827))
+- [Mobile/Side panels] Full-page menus on mobile with "Change state" and "Manage in XO-5" in "More actions", side panel actions shown as buttons when there is room, and fixes for long names in headers and menu placement (PR [#10745](https://github.com/vatesfr/xen-orchestra/pull/10745))
+- [Modals] The confirm button of the modals asking to type a text is no longer disabled: confirming with a wrong text keeps the modal open and shows an error under the field (PR [#10826](https://github.com/vatesfr/xen-orchestra/pull/10826))
+- [Modals/Menus] Keyboard navigation: Tab stays inside an open modal or drawer and the focus goes back where it was once it closes, and menus such as "Change state" open with Enter and are browsed with the arrow keys (PR [#10828](https://github.com/vatesfr/xen-orchestra/pull/10828))
+- [Plugins/audit] Forward a copy of each new audit record, as JSON, to a remote syslog server (e.g. a SIEM) over UDP, TCP or TLS, configurable in the plugin settings (PR [#10618](https://github.com/vatesfr/xen-orchestra/pull/10618))
+- [Pool] Add a host to a pool from its dashboard, either a host already in XO or a new one with its address and credentials (PR [#10865](https://github.com/vatesfr/xen-orchestra/pull/10865))
+- [Pool/Network] Add network dedicated page, with General and PIFs tabs (PR [#10704](https://github.com/vatesfr/xen-orchestra/pull/10704))
+- [Pool/Network] Add the possibility to create private networks (PR [#10820](https://github.com/vatesfr/xen-orchestra/pull/10820))
+- [Pool/Network] Creating a network, a bonded network or an internal network now happens in a drawer instead of a dedicated page (PR [#10876](https://github.com/vatesfr/xen-orchestra/pull/10876))
+- [Pool/Traffic rules] Display traffic rules by priority within their network (PR [#10688](https://github.com/vatesfr/xen-orchestra/pull/10688))
+- [Pool/Traffic rules] Edit the order of traffic rules within a network (PR [#10706](https://github.com/vatesfr/xen-orchestra/pull/10706))
+- [Pool/Traffic rules] Add a priority when creating a traffic rule (PR [#10750](https://github.com/vatesfr/xen-orchestra/pull/10750))
+- [Pool/Traffic rules] Show the network type and private network details in the side panel (PR [#10874](https://github.com/vatesfr/xen-orchestra/pull/10874))
+- [Pool/Traffic rules] Creating a traffic rule now happens in a drawer instead of a dedicated page (PR [#10880](https://github.com/vatesfr/xen-orchestra/pull/10880))
+- [Pools] Connecting a pool now happens in a drawer, which closes as soon as the connection starts, instead of a dedicated page (PR [#10881](https://github.com/vatesfr/xen-orchestra/pull/10881))
+- [REST API] `PUT /rest/v0/acl-roles/:id/users/:userId` refuses to attach a role to an admin, and `GET /rest/v0/users/:id/acl-privileges` returns no privileges for an admin (PR [#10694](https://github.com/vatesfr/xen-orchestra/pull/10694))
+- [REST API] Expose `GET /rest/v0/backup-archives/:id/disks/:diskId/files` (PR [#9941](https://github.com/vatesfr/xen-orchestra/pull/9941))
+- [REST API] Expose `GET /rest/v0/backup-archives/:id/disks/:diskId/files.:format` to get file(s) from a bare disk (PR [#9941](https://github.com/vatesfr/xen-orchestra/pull/9941))
+- [REST API] Expose `GET /rest/v0/backup-archives/:id/disks/:diskId/partitions` (PR [#9941](https://github.com/vatesfr/xen-orchestra/pull/9941))
+- [REST API] Expose `GET /rest/v0/backup-archives/:id/disks/:diskId/partitions/:partitionId/files` (PR [#9941](https://github.com/vatesfr/xen-orchestra/pull/9941))
+- [REST API] Expose `GET /rest/v0/backup-archives/:id/disks/:diskId/partitions/:partitionId/files.:format` to get file(s) from a partition (PR [#9941](https://github.com/vatesfr/xen-orchestra/pull/9941))
+- [REST API] Create, update and delete backup jobs and schedules (admin only): `POST /rest/v0/backup-jobs`, `PATCH|DELETE /rest/v0/backup-jobs/:id`, `POST /rest/v0/schedules`, `PATCH|DELETE /rest/v0/schedules/:id` (PR [#10595](https://github.com/vatesfr/xen-orchestra/pull/10595))
+- [REST API] `POST /rest/v0/hosts/:id/actions/move_management_ip` to move the management IP configuration of a host to another PIF (PR [#10669](https://github.com/vatesfr/xen-orchestra/pull/10669))
+- [REST API] Check that a proxy can be reached: `GET /rest/v0/proxies/:id/health` (PR [#10752](https://github.com/vatesfr/xen-orchestra/pull/10752))
+- [REST API] `POST /rest/v0/srs/:id/actions/import_vdi_from_url` imports an ISO from an HTTP(S) URL into an ISO SR (PR [#10751](https://github.com/vatesfr/xen-orchestra/pull/10751))
+- [REST API] `sr: import:vdi` privilege is split into `import:vdi:upload` and `import:vdi:url`, existing `import:vdi` privileges cover both (PR [#10751](https://github.com/vatesfr/xen-orchestra/pull/10751))
+- [REST API] `POST /rest/v0/vdis` (create an empty VDI) now only requires the `vdi: create` privilege, `sr: import:vdi` is no longer needed (PR [#10751](https://github.com/vatesfr/xen-orchestra/pull/10751))
+- [REST API] Get the state of a proxy appliance updater: `GET /rest/v0/proxies/:id/appliance_updater_state` (PR [#10773](https://github.com/vatesfr/xen-orchestra/pull/10773))
+- [REST API/SDN Controller] Global Private Networks can be created with `POST /rest/v0/plugins/sdn-controller/pools/actions/create_private_network`, which answers the ids of their networks (PR [#10708](https://github.com/vatesfr/xen-orchestra/pull/10708))
+- [REST API/V2V] `POST /rest/v0/v2v/inventory` reads the inventory of a vCenter or ESXi (datacenters, clusters, hosts, datastores, networks and VMs with their disks and network cards), and `POST /rest/v0/pools/:id/actions/import_vms_from_vmware` imports a list of VMs into the pool, with an SR per disk and a network per network card, resuming partial imports with a delta. Restricted to administrators, credentials are never stored (PR [#10597](https://github.com/vatesfr/xen-orchestra/pull/10597))
+- [RPU] Resume a failed or interrupted rolling pool update: only the hosts with remaining work are handled, and the VMs go back to their original host (PR [#10474](https://github.com/vatesfr/xen-orchestra/pull/10474))
+- [RPU] Resuming a rolling pool update restores the settings the failed or interrupted attempt left disabled: HA, auto power on, backup schedules, WLB and the load balancer (PR [#10562](https://github.com/vatesfr/xen-orchestra/pull/10562))
+- [RPU] A rolling pool update that could not move some VMs back to their original host keeps its recovery record, so a resume tries again. VMs stopped or deleted during the update are left alone, and listed with the VMs that could not be moved back on the pool's Patches tab until the update is finalized (PR [#10634](https://github.com/vatesfr/xen-orchestra/pull/10634))
+- [RPU] Resuming a rolling pool update also installs the patches released since it started, including on hosts it had already updated, and lists these hosts on the pool's Patches tab (PR [#10684](https://github.com/vatesfr/xen-orchestra/pull/10684))
+- [RPU] A rolling pool update interrupted by a restart of XO resumes on its own once the pool is connected again. This happens only once: if this automatic resume is refused or interrupted in turn, the update waits for a manual resume (PR [#10722](https://github.com/vatesfr/xen-orchestra/pull/10722))
+- [RPU] Resuming a rolling pool update stops when HA, auto power on, WLB or a backup schedule was enabled again since the failed or interrupted attempt, or when a host, a VM, a backup schedule or an HA heartbeat SR of the update is gone. The changes are listed on the pool's Patches tab, and the update resumes only once they are accepted as they are (PR [#10670](https://github.com/vatesfr/xen-orchestra/pull/10670))
+- [RPU] Finalizing an incomplete rolling pool update first restores what it left: disabled hosts are enabled, VMs are migrated back to their original host or started again, and HA, auto power on, WLB, the load balancer and backup schedules are enabled again. VMs that could not be moved back do not prevent it. It is refused if something else could not be restored, if a host was updated but not rebooted, or while a backup is running and VMs have to be moved back (PR [#10770](https://github.com/vatesfr/xen-orchestra/pull/10770))
+- [RPU] On a pool with XOSTOR, a rolling pool update is refused when the storage is not healthy or when its controller runs on several hosts, and waits for the storage to be healthy again after restarting its services and after each host reboot, before moving the VMs of the next host. The controller is now stopped only on the host running it (PR [#10775](https://github.com/vatesfr/xen-orchestra/pull/10775))
+- [Side panels] Side panels can be resized like the treeview, whose default width now adapts to the screen size (PR [#10725](https://github.com/vatesfr/xen-orchestra/pull/10725))
+- [Side panels] Values stay next to their label when they fit and move below it otherwise, fields with several values (IP addresses, report recipients…) get a copy button per value and a "Copy all" action, and rows, links and statuses are more evenly spaced and sized (PR [#10733](https://github.com/vatesfr/xen-orchestra/pull/10733))
+- [SR] Add SR creation form on Host/Pool Storage tabs for LVM, EXT, SMB, local ISO, SMB ISO types (PR [#10251](https://github.com/vatesfr/xen-orchestra/pull/10251))
+- [Tables] Tables are filtered as you type, half a second after the last keystroke, or right away with Enter; the "Search" button is removed (PR [#10797](https://github.com/vatesfr/xen-orchestra/pull/10797))
+- [Tables] Cells fit on one line: long names are cut in the middle, extra tags go under "+N" and long texts end with "…" (PR [#10850](https://github.com/vatesfr/xen-orchestra/pull/10850))
+- [Tabs] When tabs don't fit on screen, arrows replace the horizontal scrollbar to scroll them left and right (PR [#10759](https://github.com/vatesfr/xen-orchestra/pull/10759))
+- [Tasks] Add a "My tasks" sidebar (PR [#10805](https://github.com/vatesfr/xen-orchestra/pull/10805))
+- [Treeview] A more compact tree, so that names get more room: lower rows running edge to edge and a smaller indent per level; hovering a quick actions button no longer highlights its whole row (PR [#10727](https://github.com/vatesfr/xen-orchestra/pull/10727))
+- [V2V] Add the _Migrate VMs_ wizard in Administration › V2V: connect to a VMware source, choose the destination pool and its defaults, select the VMs to migrate, map their disks, network cards and settings, then review and start the migration (PR [#10816](https://github.com/vatesfr/xen-orchestra/pull/10816))
+- [V2V] Optional `docking` of the guest once its import is complete: the VM boots on the docking ISO deployed on the pool (`vates-autopilot-docking-<build date and time>-<commit>.iso`), with the guest tools ISO, which prepares it to run on XCP-ng (Xen drivers, VMware tools disabled, guest agent, network interface names, Windows first boot). Off by default, available on `POST /rest/v0/pools/:id/actions/import_vms_from_vmware` (PR [#10621](https://github.com/vatesfr/xen-orchestra/pull/10621))
+- [V2V] Optional `startVm` once the import is complete: a docked guest is followed through its first boot (Windows drivers and agent installation, with a diagnosis of the VM when it does not complete), then Secure Boot is enabled again when the source had it (PR [#10621](https://github.com/vatesfr/xen-orchestra/pull/10621))
+- [V2V] Import from ESXi 6.5 hosts whose data port only accepts RSA key exchange (PR [#10802](https://github.com/vatesfr/xen-orchestra/pull/10802))
+- [V2V] Import from ESXi 6.5 and 6.7 hosts through a vCenter (PR [#10819](https://github.com/vatesfr/xen-orchestra/pull/10819))
+- [VDI] Disks of running VMs can be resized when XAPI supports online resize (PR [#10845](https://github.com/vatesfr/xen-orchestra/pull/10845))
+- [VM] Select multiple VMs in VM tables to change their power state, snapshot or delete them at once (PR [#10780](https://github.com/vatesfr/xen-orchestra/pull/10780))
+- [VM] Add and remove VM tags from the VM dashboard and the VM side panel (PR [#10804](https://github.com/vatesfr/xen-orchestra/pull/10804))
+- [VM] The VM creation form is now a 3-step workflow: choose the pool and the template, configure the VM, then review every setting (with the values overridden from the template highlighted) before creating it. Required fields are checked at each step, and a failed creation shows its error details without losing the form (PR [#10851](https://github.com/vatesfr/xen-orchestra/pull/10851))
+- [VM] Duplicating a VM now happens in a drawer instead of a dedicated page (PR [#10879](https://github.com/vatesfr/xen-orchestra/pull/10879))
+- [VM/Dashboard] Show the storage repositories holding the VM's disks in the "Quick info" card (PR [#10747](https://github.com/vatesfr/xen-orchestra/pull/10747))
+- [VM/Host] Show a loader in VM and host icons while their power state is changing, with the operation in progress in the tooltip, and move the header loader next to the name (PR [#10720](https://github.com/vatesfr/xen-orchestra/pull/10720))
+- [VM/Host] Main actions (shutdown, reboot, start, migrate, snapshot, new VM) are shown as buttons in the VM and host headers and move one by one into "More actions" when space runs out; "More actions" groups them under "Change state" and "Actions" sections, and VMs without guest tools get force shutdown and force reboot instead (PR [#10815](https://github.com/vatesfr/xen-orchestra/pull/10815))
+- [VM/Network] Creating a VIF now happens in a drawer instead of a dedicated page (PR [#10877](https://github.com/vatesfr/xen-orchestra/pull/10877))
+- [VM/VDIs] Creating or attaching a VDI now happens in a drawer instead of a dedicated page (PR [#10878](https://github.com/vatesfr/xen-orchestra/pull/10878))
+- [Web-Core/UiDropdownButton] Update dropdown buttons design and add a smaller size (PR [#9850](https://github.com/vatesfr/xen-orchestra/pull/9850))
+- [xen-api] **Breaking:** `callAsync()`, `getResource()` and `putResource()` take an optional `AbortSignal` as first parameter instead of a promise-toolbox `CancelToken`, which is no longer supported (PR [#10740](https://github.com/vatesfr/xen-orchestra/pull/10740))
+- [XO5/Licenses] On an airgap XOA, upload an airgap data pack to register the appliance and install or renew its licenses, and export the licenses database to send it back to Vates (PR [#10254](https://github.com/vatesfr/xen-orchestra/pull/10254))
+
+### Bug fixes
+
+- [Backup/Live mount] Fix mounts failing when xo-server runs without root on a system using iptables-legacy, instead of leaving the firewall alone (PR [#10426](https://github.com/vatesfr/xen-orchestra/pull/10426))
+- [Backups/Merge] The background merge no longer crashes with `ENAMETOOLONG` when a VM's backups are locked by another job: it waits 5 minutes before trying again instead of retrying in a loop (PR [#10866](https://github.com/vatesfr/xen-orchestra/pull/10866))
+- [Backups] A backup job that fails as a whole is now marked as failed in its task, instead of staying pending until XO restarts (PR [#10778](https://github.com/vatesfr/xen-orchestra/pull/10778))
+- [Backup jobs] Remove the Target proxy field from the mirror backup job form (PR [#10914](https://github.com/vatesfr/xen-orchestra/pull/10914))
+- [Dark mode] Selected, hovered and pressed backgrounds of danger elements (buttons, tags, chips, toasters…) are darker, as designed, so their text is easier to read (PR [#10888](https://github.com/vatesfr/xen-orchestra/pull/10888))
+- [Forms] Dropdown lists with nothing selected show their placeholder (e.g. _Select a storage_ in the VM migration form) instead of staying empty (PR [#10882](https://github.com/vatesfr/xen-orchestra/pull/10882))
+- [Light theme] Danger backgrounds (selected, hover and active) use the lighter red tints of the design system (PR [#10891](https://github.com/vatesfr/xen-orchestra/pull/10891))
+- [Logs] Fix the syslog transport sending every log with the _informational_ severity, splitting a log with line breaks into several messages, keeping the previous connection open when the configuration changes, and accumulating connections and memory when the syslog server is unreachable or does not read (PR [#10619](https://github.com/vatesfr/xen-orchestra/pull/10619))
+- [Modals] Modals no longer stretch across the screen: their width is limited to a third of the screen, up to 550px (PR [#10800](https://github.com/vatesfr/xen-orchestra/pull/10800))
+- [Pages] The page header and tabs now stay in place on every page: dashboards, System and General tabs, consoles, settings and creation forms scroll under them instead of scrolling with them (PR [#10822](https://github.com/vatesfr/xen-orchestra/pull/10822))
+- [Plugins] Plugin settings descriptions keep their line breaks and links instead of showing HTML tags as text (e.g. auth-saml signature settings, backup-reports test) (PR [#10825](https://github.com/vatesfr/xen-orchestra/pull/10825))
+- [Plugins/Load balancer] Fix performance plan being unable to start halted hosts (PR [#10809](https://github.com/vatesfr/xen-orchestra/pull/10809))
+- [Pools] Pool side panel now shows the same pool name, UUID and icon as the pools table, and keeps the pool card when the pool is disconnected or unreachable (PR [#10714](https://github.com/vatesfr/xen-orchestra/pull/10714))
+- [Replication] Fix `Cannot read properties of undefined (reading 'uuid')` error when an orphan replica snapshot exists on the target SR (PR [#10732](https://github.com/vatesfr/xen-orchestra/pull/10732))
+- [REST API] `GET /rest/v0/tasks/{id}?wait=true` now returns when a backup, metadata backup or restore ends, instead of waiting until the task is interrupted (PR [#10778](https://github.com/vatesfr/xen-orchestra/pull/10778))
+- [REST API] Fix Basic authentication when the password contains a colon, contribution by [@pcbeingused333](https://github.com/pcbeingused333) [#10782](https://github.com/vatesfr/xen-orchestra/issues/10782) (PR [#10801](https://github.com/vatesfr/xen-orchestra/pull/10801))
+- [REST API/Tasks] Aborting a running backup task that can't be aborted now fails with `forbidden operation` instead of `no such task` (with `sync=true`: 403 instead of 404) (PR [#10778](https://github.com/vatesfr/xen-orchestra/pull/10778))
+- [REST API/SDN Controller] A traffic rule can no longer be given the priority 0, which XAPI reserves, in `add_traffic_rule`, `update_traffic_rule` and the JSON-RPC methods `sdnController.addRule` and `sdnController.addNetworkRule`; a rule that already has it can still be deleted, or updated to another priority (PR [#10738](https://github.com/vatesfr/xen-orchestra/pull/10738))
+- [SDN Controller] Taking control of a bridge no longer restricts it to OpenFlow 1.1, which broke the VIF locking flows XAPI installs with OpenFlow 1.0, and the bridges an older version restricted get OpenFlow 1.0 back (PR [#10691](https://github.com/vatesfr/xen-orchestra/pull/10691))
+- [SDN Controller] Adding, updating or deleting a VIF or network traffic rule now fails, and its rules are left as they were, when the host can't apply it (e.g. the XAPI plugin fails), instead of reporting success (PR [#10691](https://github.com/vatesfr/xen-orchestra/pull/10691))
+- [Servers] Fix a pool disappearing from XO, its server stuck in "connecting" until it is disabled and enabled again, after a short network interruption (PR [#10814](https://github.com/vatesfr/xen-orchestra/pull/10814))
+- [Side panels] Fix the double scrollbar when the side panel content is taller than the screen: the page header now stays in place, and the list and the side panel each scroll on their own. All scrollbars are now thin, like the side panel one (PR [#10807](https://github.com/vatesfr/xen-orchestra/pull/10807))
+- [Side panels] Closing a side panel in one browser tab no longer closes it in the other tabs, where the eye buttons stopped working (PR [#10869](https://github.com/vatesfr/xen-orchestra/pull/10869))
+- [Site] The site pages are no longer displayed below a loader while pools are loading (PR [#10923](https://github.com/vatesfr/xen-orchestra/pull/10923))
+- [Tables] The "Show more"/"Show less" button of long texts stays at the top right of the cell, and expanding every text of a column no longer squeezes it to one letter per line (PR [#10873](https://github.com/vatesfr/xen-orchestra/pull/10873))
+- [Tasks] Fix XO 6 freezes caused by the "My tasks" sidebar (PR [#10935](https://github.com/vatesfr/xen-orchestra/pull/10935))
+- [Tooltips] Short tooltips near the edge of the screen no longer wrap onto two lines (PR [#10822](https://github.com/vatesfr/xen-orchestra/pull/10822))
+- [Treeview] Fix translations of the tooltip for VM and host statuses in treeview (PR [#10643](https://github.com/vatesfr/xen-orchestra/pull/10643))
+- [Treeview] The treeview scrollbar can be dragged again: the resize handle, which covered it, now sits just outside the treeview (PR [#10886](https://github.com/vatesfr/xen-orchestra/pull/10886))
+- [UI] Searchable dropdown lists no longer overflow the screen on mobile (PR [#10854](https://github.com/vatesfr/xen-orchestra/pull/10854))
+- [V2V] Keep the MAC address of a network card set by hand on VMware, instead of generating a new one, and no longer create a network interface for a card which is not present (PR [#10597](https://github.com/vatesfr/xen-orchestra/pull/10597))
+- [V2V] When the import of a disk fails before its transfer starts, the task shows the reason given by the migration engine (e.g. `could not connect: timed out`) instead of `stream has ended without data, was looking for 8 bytes` (PR [#10842](https://github.com/vatesfr/xen-orchestra/pull/10842))
+- [VDIs] The storage link of a VDI, in its side panel and on its page, opens the storage repository page of XO 6 instead of XO 5 (PR [#10864](https://github.com/vatesfr/xen-orchestra/pull/10864))
+- [VDIs] The used space of a VDI now includes its whole snapshot chain instead of only its last layer, which was almost 0 for disks with snapshots (e.g. after backups). As it can exceed the disk size, it is shown as a size, without usage bar or free space (PR [#10902](https://github.com/vatesfr/xen-orchestra/pull/10902))
+- [VM] In the VM creation form, a template without network interface now gets one by default, like in XO 5: one on each automatic network of the pool, or on its management network (PR [#10863](https://github.com/vatesfr/xen-orchestra/pull/10863))
+- [XO6] A PIF can no longer be set as the management PIF when its network MTU is not 1500, which XCP-ng does not support on management interfaces (PR [#10905](https://github.com/vatesfr/xen-orchestra/pull/10905))
+- [XO6] A VM converted into a template no longer stays in the VM list and treeview, contribution by [@pcbeingused333](https://github.com/pcbeingused333), fixes issue [#10717](https://github.com/vatesfr/xen-orchestra/issues/10717) (PR [#10884](https://github.com/vatesfr/xen-orchestra/pull/10884))
+
+### Released packages
+
+- @xen-orchestra/log 1.0.0
+- @vates/disposable 0.1.7
+- @xen-orchestra/fs 4.11.0
+- vhd-lib 4.17.1
+- @vates/fuse-vhd 2.1.4
+- @vates/iscsi 0.4.1
+- @vates/obfuscate 0.2.0
+- xen-api 6.0.0
+- @vates/node-vsphere-soap 2.2.1
+- @vates/syslog 0.2.0
+- @xen-orchestra/acl 1.9.0
+- @xen-orchestra/audit-core 0.4.1
+- @xen-orchestra/autopilot-docking 0.1.0
+- @xen-orchestra/backup-archive 1.2.1
+- @xen-orchestra/backups-cli 1.1.19
+- @xen-orchestra/cr-seed-cli 1.0.4
+- @xen-orchestra/disk-cli 2.2.6
+- @xen-orchestra/immutable-backups 3.0.10
+- @xen-orchestra/mcp 1.4.4
+- @xen-orchestra/mixins 0.24.0
+- @xen-orchestra/qa-test 1.5.0
+- xapi-explore-sr 0.4.9
+- xo-server-audit 0.16.0
+- xo-server-backup-reports 1.7.2
+- xo-server-ipmi-sensors 2.1.2
+- xo-server-load-balancer 0.14.1
+- xo-server-netbox 1.14.1
+- xo-server-openmetrics 1.9.4
+- xo-server-perf-alert 1.1.3
+- xo-server-sdn-controller 1.7.0
+- xo-server-transport-nagios 1.0.4
+- xo-server-usage-report 0.11.2
+- xo-server-web-hooks 0.4.1
+- xo-web 5.209.0
+- xo-collection 1.0.1
+- @vates/nbd-client 3.7.2
+- @xen-orchestra/backups 1.0.1
+- @xen-orchestra/vmware-explorer 1.4.0
+- @vates/types 3.2.0
+- @xen-orchestra/xapi 10.1.0
+- @xen-orchestra/web-core 0.67.0
+- @xen-orchestra/proxy 0.35.2
+- @xen-orchestra/rest-api 0.43.1
+- @xen-orchestra/web 0.66.2
+- xo-server 5.214.2
+- xo-server-auth-ldap 0.10.14
+
+## **6.10.2** (2026-11-30)
+
+<img id="stable" src="https://badgen.net/badge/channel/stable/green" alt="Channel: stable" />
+
+### Security
+
+- [Auth/LDAP] Prevent signing in with an empty or null password on directories that accept unauthenticated binds (e.g. Active Directory)
+- [REST API] Add CSRF protection
+
+## **6.10.0** (2026-10-29)
 
 ### Security
 
@@ -154,8 +545,6 @@
 - @xen-orchestra/web 0.65.1
 
 ## **6.9.1** (2026-10-05)
-
-<img id="stable" src="https://badgen.net/badge/channel/stable/green" alt="Channel: stable" />
 
 ### Bug fixes
 

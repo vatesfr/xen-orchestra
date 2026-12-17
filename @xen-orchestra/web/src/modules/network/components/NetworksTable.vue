@@ -1,11 +1,12 @@
 <template>
   <div class="networks-table">
     <UiTitle>
-      {{ internal ? t('host-internal-networks') : t('networks') }}
+      {{ title }}
       <template #action>
         <slot name="title-actions" />
       </template>
     </UiTitle>
+    <UiAlert v-if="type === 'internal'" accent="info">{{ t('host-internal-networks-info') }}</UiAlert>
     <VtsQueryBuilder v-bind="searchBindings" :schema />
     <div class="container">
       <VtsTable :state :pagination-bindings sticky="right">
@@ -28,11 +29,17 @@
 import { useNetworkDelete } from '@/modules/network/composables/use-network-delete.composable.ts'
 import { useXoNetworkUtils } from '@/modules/network/composables/xo-network-utils.composable.ts'
 import type { FrontXoNetwork } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
-import { getNetworkRoute, getNetworkStatus } from '@/modules/network/utils/xo-network.util.ts'
+import {
+  getNetworkDefaultLockingModeKey,
+  getNetworkRoute,
+  getNetworkStatus,
+  getNetworkVlan,
+} from '@/modules/network/utils/xo-network.util.ts'
 import { useXoPifCollection } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
@@ -40,23 +47,25 @@ import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { useNetworkColumns } from '@core/tables/column-sets/network-columns.ts'
 import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
 import { useNumberSchema } from '@core/utils/query-builder/use-number-schema.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
+import { getStatusSortValue } from '@core/utils/status-sort-value.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const {
   networks: rawNetworks,
-  internal,
+  type,
   busy,
   error,
 } = defineProps<{
   networks: FrontXoNetwork[]
   busy?: boolean
   error?: boolean
-  internal?: boolean
+  type?: 'internal' | 'private'
 }>()
 
 defineSlots<{
@@ -65,11 +74,27 @@ defineSlots<{
 
 const { t } = useI18n()
 
-const { getPifsByIds } = useXoPifCollection()
+const { getPifsByIds, getPifsByNetworkId } = useXoPifCollection()
 
 const selectedNetworkId = useRouteQuery('id')
 
-const { items: filteredNetworks, searchBindings } = useQueryBuilderFilter(internal ? 'inw' : 'nw', () => rawNetworks)
+function getTableConfig() {
+  if (type === 'internal') {
+    return { getTitle: () => t('host-internal-networks'), filterId: 'inw', paginationId: 'internal-networks' }
+  }
+
+  if (type === 'private') {
+    return { getTitle: () => t('private-network', 2), filterId: 'pnw', paginationId: 'private-networks' }
+  }
+
+  return { getTitle: () => t('networks'), filterId: 'nw', paginationId: 'networks' }
+}
+
+const tableConfig = getTableConfig()
+
+const title = computed(() => tableConfig.getTitle())
+
+const { items: filteredNetworks, searchBindings } = useQueryBuilderFilter(tableConfig.filterId, () => rawNetworks)
 
 const schema = useQueryBuilderSchema<FrontXoNetwork>({
   '': useStringSchema(t('any-property')),
@@ -93,17 +118,36 @@ const state = useTableState({
         : false,
 })
 
-const { pageRecords: paginatedNetworks, paginationBindings } = usePagination('networks', filteredNetworks)
+const getDefaultLockingMode = (network: FrontXoNetwork) => t(getNetworkDefaultLockingModeKey(network))
+
+const getStatus = (network: FrontXoNetwork) => getNetworkStatus(getPifsByIds(network.PIFs))
+
+const networkSort = useTableSort({
+  sortBy: {
+    network: (network: FrontXoNetwork) => network.name_label,
+    description: (network: FrontXoNetwork) => network.name_description,
+    status: (network: FrontXoNetwork) => getStatusSortValue(getStatus(network)),
+    vlan: (network: FrontXoNetwork) => getNetworkVlan(getPifsByNetworkId(network.id)),
+    mtu: (network: FrontXoNetwork) => network.MTU,
+    defaultLockingMode: (network: FrontXoNetwork) => getDefaultLockingMode(network),
+  },
+  defaultSort: { columnId: 'network', direction: 'asc' },
+  queryParam: `${tableConfig.paginationId}.sort`,
+})
+
+const { pageRecords: paginatedNetworks, paginationBindings } = usePagination(
+  tableConfig.paginationId,
+  filteredNetworks,
+  { sort: networkSort }
+)
 
 const { HeadCells, BodyCells } = useNetworkColumns({
-  exclude: internal ? ['vlan', 'status', 'selectItem'] : ['selectItem'],
+  exclude: type === 'internal' ? ['vlan', 'status', 'selectItem'] : ['selectItem'],
   body: (network: FrontXoNetwork) => {
-    const networkPifs = computed(() => getPifsByIds(network.PIFs))
-
-    const status = computed(() => getNetworkStatus(networkPifs.value))
+    const status = computed(() => getStatus(network))
     const { networkVlan, networkDefaultLockingMode } = useXoNetworkUtils(network)
 
-    const { deleteNetworks, isDeletingNetworks } = useNetworkDelete(() => [network])
+    const { deleteNetworks, isDeletingNetworks, isDeleteNetworksRestricted } = useNetworkDelete(() => [network])
 
     return {
       network: r =>
@@ -126,12 +170,14 @@ const { HeadCells, BodyCells } = useNetworkColumns({
               icon: 'action:delete',
               onClick: () => deleteNetworks(),
               busy: isDeletingNetworks.value,
+              restricted: isDeleteNetworksRestricted.value,
               accent: 'danger',
             },
           ],
         }),
     }
   },
+  sort: networkSort,
 })
 </script>
 

@@ -144,7 +144,7 @@ provide(IK_MOBILE_MENU, { openSubmenu })
 .vts-mobile-menu {
   position: fixed;
   inset: 0;
-  z-index: 1010;
+  z-index: var(--z-index-panel);
   border: none;
   border-radius: 0;
 

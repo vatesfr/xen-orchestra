@@ -94,6 +94,18 @@ export function useNewTrafficRuleForm(
     return parentNetwork ? parentNetwork.PIFs.length > 0 : false
   })
 
+  const targetDisabledReason = computed(() => {
+    if (sourceVif.value !== undefined) {
+      return t('target-set-by-selected-vif')
+    }
+
+    if (formData.targetType === 'VIF' && formData.vmId === undefined) {
+      return t('select-vm-first')
+    }
+
+    return undefined
+  })
+
   const { targetNetwork, newRulePriority, hasFreePriority } = useNewTrafficRulePriority(
     () => formData.targetType,
     () => formData.targetId,
@@ -276,10 +288,17 @@ export function useNewTrafficRuleForm(
     portInputBindings,
     directionSelectBindings,
     ipRangeInputBindings,
-    targetTypeSelectBindings: useSelect(targetTypeSelectId, () => ({ label: t('object') })),
-    vmSelectBindings: useSelect(vmSelectId, () => ({ label: t('from-vm') })),
+    targetTypeSelectBindings: useSelect(targetTypeSelectId, () => ({
+      label: t('object'),
+      disabledReason: isParentNetworkPlugged.value ? undefined : t('vif-network-has-no-physical-interface'),
+    })),
+    vmSelectBindings: useSelect(vmSelectId, () => ({
+      label: t('from-vm'),
+      disabledReason: sourceVif.value !== undefined ? t('vm-set-by-selected-vif') : undefined,
+    })),
     targetSelectBindings: useSelect(targetSelectId, () => ({
       label: formData.targetType === 'network' ? t('network') : t('vif'),
+      disabledReason: targetDisabledReason.value,
     })),
     validateAndBuildPayload,
   }

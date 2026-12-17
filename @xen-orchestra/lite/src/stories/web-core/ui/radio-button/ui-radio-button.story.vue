@@ -4,7 +4,9 @@
     :params="[
       prop('accent').required().enum('brand', 'warning', 'danger').preset('brand').widget(),
       prop('disabled').bool().widget(),
+      prop('disabledReason').str().widget().help('Displayed with a lock icon under the label when filled'),
       slot().help('Meant to receive a label'),
+      slot('disabledReason'),
       setting('defaultSlot').widget(text()).preset('Label'),
     ]"
   >

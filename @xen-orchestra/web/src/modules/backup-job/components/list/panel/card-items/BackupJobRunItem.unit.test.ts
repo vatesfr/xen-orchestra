@@ -1,42 +1,25 @@
 import BackupJobRunItem from '@/modules/backup-job/components/list/panel/card-items/BackupJobRunItem.vue'
 import type { FrontXoBackupLog } from '@/modules/backup-log/remote-resources/use-xo-backup-log-collection.ts'
-import type {
-  FrontXoSchedule,
-  useXoScheduleCollection,
-} from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
+import type { FrontXoSchedule } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import { createBackupLog, createBackupLogTask } from '@/test/create-backup-log.ts'
 import { createSchedule } from '@/test/create-schedule.ts'
-import { findCardLabelledValues } from '@/test/find-rendered-values.ts'
+import { findCardLabelledValues, getCardRow } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
+import { scheduleCollectionMock, mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiLogEntryViewer from '@core/components/ui/log-entry-viewer/UiLogEntryViewer.vue'
 import { formatDateTime } from '@core/utils/time.util.ts'
 import { mount } from '@vue/test-utils'
-import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 
-const { schedules } = vi.hoisted(() => ({
-  schedules: [] as FrontXoSchedule[],
-}))
-
-vi.mock(import('@/shared/remote-resources/use-xo-routes.ts'), () => import('@/test/mock-xo-routes.ts'))
-
-vi.mock(import('@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'), () => ({
-  useXoScheduleCollection: (() => ({
-    useGetScheduleById: (id: MaybeRefOrGetter<FrontXoSchedule['id'] | undefined>) =>
-      computed(() => schedules.find(schedule => schedule.id === toValue(id))),
-  })) as unknown as typeof useXoScheduleCollection,
-}))
+mockXoScheduleCollection()
 
 const schedule = createSchedule({ id: 'schedule-789' as FrontXoSchedule['id'], name: 'Nightly' })
 
 beforeEach(() => {
-  schedules.splice(0, schedules.length, schedule)
+  scheduleCollectionMock.schedules.value = [schedule]
 })
-
-function findScheduleRow(wrapper: ReturnType<typeof mountRun>) {
-  return wrapper.findAll('.vts-card-row-key-value').find(row => row.get('.key').text() === t('schedule'))
-}
 
 function mountRun(backupRun: FrontXoBackupLog) {
   return mount(BackupJobRunItem, {
@@ -58,6 +41,16 @@ it('links the run to its log in the administration and dates it by its end', () 
   })
 })
 
+it('shows the run without link to a user who is not an admin', () => {
+  currentUserMock.setAdmin(false)
+
+  const backupRun = createBackupLog()
+  const link = mountRun(backupRun).getComponent(UiLink)
+
+  expect(link.text()).toBe(backupRun.id)
+  expect(link.attributes('href')).toBeUndefined()
+})
+
 it('dates a run still in progress by its start', () => {
   const wrapper = mountRun(createBackupLog({ status: 'pending', start: 1_700_000_000_000, end: undefined }))
 
@@ -65,26 +58,26 @@ it('dates a run still in progress by its start', () => {
 })
 
 describe('schedule', () => {
-  it('links the schedule of the run to the XO 5 backup overview', () => {
-    const scheduleLink = findScheduleRow(mountRun(createBackupLog()))?.findComponent(UiLink)
+  it('shows the schedule of the run without link', () => {
+    const wrapper = mountRun(createBackupLog())
 
-    expect(scheduleLink?.text()).toBe('Nightly')
-    expect(scheduleLink?.attributes('href')).toBe('https://xo5.example.com/#/backup/overview')
+    expect(findCardLabelledValues(wrapper)[t('schedule')]).toBe('Nightly')
+    expect(getCardRow(wrapper, t('schedule')).findComponent(UiLink).exists()).toBe(false)
   })
 
   it('names a schedule without name as untitled', () => {
-    schedules.splice(0, schedules.length, { ...schedule, name: '' })
+    scheduleCollectionMock.schedules.value = [{ ...schedule, name: '' }]
 
     expect(findCardLabelledValues(mountRun(createBackupLog()))[t('schedule')]).toBe(t('untitled'))
   })
 
   it('shows the id of a deleted schedule, without link', () => {
-    schedules.splice(0, schedules.length)
+    scheduleCollectionMock.schedules.value = []
 
     const wrapper = mountRun(createBackupLog())
 
     expect(findCardLabelledValues(wrapper)[t('schedule')]).toBe('schedule-789')
-    expect(findScheduleRow(wrapper)?.findComponent(UiLink).exists()).toBe(false)
+    expect(getCardRow(wrapper, t('schedule')).findComponent(UiLink).exists()).toBe(false)
   })
 })
 

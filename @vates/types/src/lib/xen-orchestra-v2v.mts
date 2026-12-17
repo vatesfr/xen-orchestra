@@ -33,9 +33,11 @@ export type V2V_VM_OTHER_CONFIG = (typeof V2V_VM_OTHER_CONFIG)[keyof typeof V2V_
 export type XoV2vVmOtherConfig = Partial<Record<V2V_VM_OTHER_CONFIG, string>>
 
 // The disk of the source chain an imported VDI last received, one of the `chainPaths` of its source disk: the CID
-// cannot tell a fresh snapshot delta from its parent, the path can
+// cannot tell a fresh snapshot delta from its parent, the path can. The path is relative to its datastore: the url of
+// the datastore tells apart two disks of a VM sharing a path
 export const V2V_VDI_OTHER_CONFIG = {
   DISK_PATH: 'esxi_diskPath',
+  DATASTORE_URL: 'esxi_datastoreUrl',
 } as const
 
 export type V2V_VDI_OTHER_CONFIG = (typeof V2V_VDI_OTHER_CONFIG)[keyof typeof V2V_VDI_OTHER_CONFIG]
@@ -124,6 +126,8 @@ export type XoV2vDisk = {
   key: Branded<'v2v-disk'>
   label: string
   datastoreId: XoV2vDatastore['id']
+  // `/vmfs/volumes/<uuid>`, as the import records it on a VDI. Absent when the datastore is not reachable
+  datastoreUrl?: string
   capacity: number
   mode: V2V_DISK_MODE
   isRdm: boolean

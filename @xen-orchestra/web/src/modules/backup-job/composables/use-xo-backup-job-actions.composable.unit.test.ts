@@ -1,98 +1,46 @@
-import type { useBackupJobDelete } from '@/modules/backup-job/composables/use-backup-job-delete.composable.ts'
+import { useBackupJobDelete } from '@/modules/backup-job/composables/use-backup-job-delete.composable.ts'
+import { useEditBackupJob } from '@/modules/backup-job/composables/use-edit-backup-job.composable.ts'
 import { useXoBackupJobActions } from '@/modules/backup-job/composables/use-xo-backup-job-actions.composable.ts'
-import type { useXoBackupJobChangeStateJob } from '@/modules/backup-job/jobs/xo-backup-job-change-state.job.ts'
-import type { useXoBackupJobDuplicateJob } from '@/modules/backup-job/jobs/xo-backup-job-duplicate.job.ts'
-import type { useXoBackupJobRunJob } from '@/modules/backup-job/jobs/xo-backup-job-run.job.ts'
-import type {
-  FrontXoSchedule,
-  useXoScheduleCollection,
-} from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
+import { useXoBackupJobChangeStateJob } from '@/modules/backup-job/jobs/xo-backup-job-change-state.job.ts'
+import { useXoBackupJobDuplicateJob } from '@/modules/backup-job/jobs/xo-backup-job-duplicate.job.ts'
+import { useXoBackupJobRunJob } from '@/modules/backup-job/jobs/xo-backup-job-run.job.ts'
+import { itRunsJobFromAction } from '@/test/action-item-job.ts'
 import { createVmBackupJob } from '@/test/create-backup-job.ts'
-import { createJobResult } from '@/test/create-job-result.ts'
+import { createJobStub, toJobComposableResult } from '@/test/create-job-result.ts'
 import { createSchedule } from '@/test/create-schedule.ts'
 import { t } from '@/test/i18n.ts'
+import { scheduleCollectionMock, mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
-import { ref, toValue } from 'vue'
+import { toValue } from 'vue'
 
-const {
-  useChangeStateJob,
-  useRunJob,
-  useDuplicateJob,
-  useDelete,
-  changeState,
-  runBackupJobs,
-  duplicate,
-  deleteBackupJobs,
-  schedulesByJobId,
-} = vi.hoisted(() => ({
-  useChangeStateJob: vi.fn(),
-  useRunJob: vi.fn(),
-  useDuplicateJob: vi.fn(),
-  useDelete: vi.fn(),
-  changeState: vi.fn(),
-  runBackupJobs: vi.fn(),
-  duplicate: vi.fn(),
-  deleteBackupJobs: vi.fn(),
-  schedulesByJobId: new Map<string, FrontXoSchedule[]>(),
-}))
-
-vi.mock(import('@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'), () => ({
-  useXoScheduleCollection: (() => ({
-    schedulesByJobId: ref(schedulesByJobId),
-  })) as unknown as typeof useXoScheduleCollection,
-}))
-
-vi.mock(import('@/modules/backup-job/jobs/xo-backup-job-change-state.job.ts'), () => ({
-  useXoBackupJobChangeStateJob: useChangeStateJob as unknown as typeof useXoBackupJobChangeStateJob,
-}))
-
-vi.mock(import('@/modules/backup-job/jobs/xo-backup-job-run.job.ts'), () => ({
-  useXoBackupJobRunJob: useRunJob as unknown as typeof useXoBackupJobRunJob,
-}))
-
-vi.mock(import('@/modules/backup-job/jobs/xo-backup-job-duplicate.job.ts'), () => ({
-  useXoBackupJobDuplicateJob: useDuplicateJob as unknown as typeof useXoBackupJobDuplicateJob,
-}))
-
+const changeStateJob = createJobStub(useXoBackupJobChangeStateJob)
+const runJob = createJobStub(useXoBackupJobRunJob)
+const duplicateJob = createJobStub(useXoBackupJobDuplicateJob)
 // The composable opens the delete modals and runs the delete job, which calls the REST API
-vi.mock(import('@/modules/backup-job/composables/use-backup-job-delete.composable.ts'), () => ({
-  useBackupJobDelete: useDelete as unknown as typeof useBackupJobDelete,
-}))
+const deleteJob = createJobStub(useBackupJobDelete, result =>
+  toJobComposableResult(result, 'deleteBackupJobs', 'isDeletingBackupJobs')
+)
+// The composable opens the edit drawer and runs the edit job, which calls the REST API
+const editJob = createJobStub(useEditBackupJob, result =>
+  toJobComposableResult(result, 'editBackupJob', 'isEditingBackupJob')
+)
+
+mockXoScheduleCollection()
 
 const backupJob = createVmBackupJob()
 
 beforeEach(() => {
-  useChangeStateJob.mockReset()
-  useRunJob.mockReset()
-  useDuplicateJob.mockReset()
-  useDelete.mockReset()
-  changeState.mockReset()
-  runBackupJobs.mockReset()
-  duplicate.mockReset()
-  deleteBackupJobs.mockReset()
-  schedulesByJobId.clear()
-
-  useChangeStateJob.mockReturnValue(createJobResult(changeState))
-  useRunJob.mockReturnValue(createJobResult(runBackupJobs))
-  useDuplicateJob.mockReturnValue(createJobResult(duplicate))
-  mockDelete()
+  changeStateJob.reset()
+  runJob.reset()
+  duplicateJob.reset()
+  deleteJob.reset()
+  editJob.reset()
+  scheduleCollectionMock.reset()
 })
 
-function mockDelete(state: Parameters<typeof createJobResult>[1] = {}) {
-  const { run, canRun, isRunning, errorMessage } = createJobResult(deleteBackupJobs, state)
-
-  useDelete.mockReturnValue({
-    deleteBackupJobs: run,
-    canDeleteBackupJobs: canRun,
-    isDeletingBackupJobs: isRunning,
-    deleteBackupJobsErrorMessage: errorMessage,
-  })
-}
-
 function setSchedulesEnabled(...enabled: boolean[]) {
-  schedulesByJobId.set(
-    backupJob.id,
-    enabled.map(isEnabled => createSchedule({ jobId: backupJob.id, enabled: isEnabled }))
+  scheduleCollectionMock.schedules.value = enabled.map(isEnabled =>
+    createSchedule({ jobId: backupJob.id, enabled: isEnabled })
   )
 }
 
@@ -101,7 +49,7 @@ function mountActions() {
 }
 
 // The jobs receive their arguments as getters
-function findLastArgs(useJob: typeof useChangeStateJob) {
+function findLastArgs(useJob: ReturnType<typeof vi.fn>) {
   return (useJob.mock.lastCall ?? []).map(arg => toValue(arg))
 }
 
@@ -135,126 +83,83 @@ describe('changeStateAction', () => {
       const { changeStateAction } = mountActions()
 
       expect({ label: changeStateAction.label, icon: changeStateAction.icon }).toEqual({ label: t(label), icon })
-      expect(findLastArgs(useChangeStateJob)).toEqual([[backupJob], targetedState])
+      expect(findLastArgs(changeStateJob.use)).toEqual([[backupJob], targetedState])
     }
   )
 
-  it('runs the job on click', () => {
-    mountActions().changeStateAction.onClick()
-
-    expect(changeState).toHaveBeenCalledOnce()
+  itRunsJobFromAction({
+    getAction: () => mountActions().changeStateAction,
+    setJobState: changeStateJob.setState,
+    errorMessage: 'no schedule',
+    click: { run: changeStateJob.run },
   })
 
-  it('can run when the job can run', () => {
-    expect(mountActions().changeStateAction).toMatchObject({ disabled: false, busy: false, hint: undefined })
-  })
+  it('is restricted when the job is restricted', () => {
+    changeStateJob.setState({ canRun: false, isRestricted: true })
 
-  it('is disabled, with the reason as hint, when the job cannot run', () => {
-    useChangeStateJob.mockReturnValue(createJobResult(changeState, { canRun: false, errorMessage: 'no schedule' }))
-
-    expect(mountActions().changeStateAction).toMatchObject({ disabled: true, hint: 'no schedule' })
-  })
-
-  it('is busy while the job runs', () => {
-    useChangeStateJob.mockReturnValue(createJobResult(changeState, { canRun: false, isRunning: true }))
-
-    expect(mountActions().changeStateAction.busy).toBe(true)
+    expect(mountActions().changeStateAction.restricted).toBe(true)
   })
 })
 
-describe('manualRunAction', () => {
-  it('runs the backup job on click', () => {
-    const { manualRunAction } = mountActions()
+describe('editAction', () => {
+  it('is restricted when the edition is restricted', () => {
+    editJob.setState({ canRun: false, isRestricted: true })
 
-    manualRunAction.onClick()
-
-    expect(manualRunAction).toMatchObject({ label: t('action:manual-run'), icon: 'fa:play' })
-    expect(findLastArgs(useRunJob)).toEqual([[backupJob]])
-    expect(runBackupJobs).toHaveBeenCalledOnce()
-  })
-
-  it('can run when the job can run', () => {
-    expect(mountActions().manualRunAction).toMatchObject({ disabled: false, busy: false, hint: undefined })
-  })
-
-  it('is disabled, with the reason as hint, when the job cannot run', () => {
-    useRunJob.mockReturnValue(createJobResult(runBackupJobs, { canRun: false, errorMessage: 'already running' }))
-
-    expect(mountActions().manualRunAction).toMatchObject({ disabled: true, hint: 'already running' })
-  })
-
-  it('is busy while the job runs', () => {
-    useRunJob.mockReturnValue(createJobResult(runBackupJobs, { canRun: false, isRunning: true }))
-
-    expect(mountActions().manualRunAction.busy).toBe(true)
+    expect(mountActions().editAction.restricted).toBe(true)
   })
 })
 
-describe('duplicateAction', () => {
-  it('duplicates the backup job on click', () => {
-    const { duplicateAction } = mountActions()
+const JOB_ACTIONS = [
+  {
+    action: 'manualRunAction',
+    job: runJob,
+    clickCase: 'runs the backup job on click',
+    item: { label: 'action:manual-run', icon: 'fa:play' },
+    errorMessage: 'already running',
+  },
+  {
+    action: 'duplicateAction',
+    job: duplicateJob,
+    clickCase: 'duplicates the backup job on click',
+    item: { label: 'action:duplicate', icon: 'action:duplicate' },
+    errorMessage: 'in progress',
+  },
+  {
+    action: 'deleteAction',
+    job: deleteJob,
+    clickCase: 'asks to delete the backup job on click, apart from the other actions',
+    item: { label: 'action:delete', icon: 'action:delete', accent: 'danger', separator: true },
+    errorMessage: 'in progress',
+  },
+] as const
 
-    duplicateAction.onClick()
+// Not `describe.each`: its `$action` would quote the name
+for (const { action, job, clickCase, item, errorMessage } of JOB_ACTIONS) {
+  describe(action, () => {
+    it(clickCase, () => {
+      const actionItem = mountActions()[action]
 
-    expect(duplicateAction).toMatchObject({ label: t('action:duplicate'), icon: 'action:duplicate' })
-    expect(findLastArgs(useDuplicateJob)).toEqual([[backupJob]])
-    expect(duplicate).toHaveBeenCalledOnce()
-  })
+      actionItem.onClick()
 
-  it('can run when the job can run', () => {
-    expect(mountActions().duplicateAction).toMatchObject({ disabled: false, busy: false, hint: undefined })
-  })
-
-  it('is disabled, with the reason as hint, when the job cannot run', () => {
-    useDuplicateJob.mockReturnValue(createJobResult(duplicate, { canRun: false, errorMessage: 'in progress' }))
-
-    expect(mountActions().duplicateAction).toMatchObject({ disabled: true, hint: 'in progress' })
-  })
-
-  it('is busy while the job runs', () => {
-    useDuplicateJob.mockReturnValue(createJobResult(duplicate, { canRun: false, isRunning: true }))
-
-    expect(mountActions().duplicateAction.busy).toBe(true)
-  })
-})
-
-describe('deleteAction', () => {
-  it('asks to delete the backup job on click, apart from the other actions', () => {
-    const { deleteAction } = mountActions()
-
-    deleteAction.onClick()
-
-    expect(deleteAction).toMatchObject({
-      label: t('action:delete'),
-      icon: 'action:delete',
-      accent: 'danger',
-      separator: true,
+      expect(actionItem).toMatchObject({ ...item, label: t(item.label) })
+      expect(findLastArgs(job.use)).toEqual([[backupJob]])
+      expect(job.run).toHaveBeenCalledOnce()
     })
-    expect(findLastArgs(useDelete)).toEqual([[backupJob]])
-    expect(deleteBackupJobs).toHaveBeenCalledOnce()
+
+    itRunsJobFromAction({ getAction: () => mountActions()[action], setJobState: job.setState, errorMessage })
+
+    it('is restricted when the job is restricted', () => {
+      job.setState({ canRun: false, isRestricted: true })
+
+      expect(mountActions()[action].restricted).toBe(true)
+    })
   })
-
-  it('can run when the backup job can be deleted', () => {
-    expect(mountActions().deleteAction).toMatchObject({ disabled: false, busy: false, hint: undefined })
-  })
-
-  it('is disabled, with the reason as hint, when the backup job cannot be deleted', () => {
-    mockDelete({ canRun: false, errorMessage: 'in progress' })
-
-    expect(mountActions().deleteAction).toMatchObject({ disabled: true, hint: 'in progress' })
-  })
-
-  it('is busy while the backup job is being deleted', () => {
-    mockDelete({ canRun: false, isRunning: true })
-
-    expect(mountActions().deleteAction.busy).toBe(true)
-  })
-})
+}
 
 describe('moreActions', () => {
-  it('lists the change of state, the manual run and the duplication, without the deletion', () => {
-    const { moreActions, changeStateAction, manualRunAction, duplicateAction } = mountActions()
+  it('lists the manual run, the duplication and the deletion, without the change of state and the edition', () => {
+    const { moreActions, manualRunAction, duplicateAction, deleteAction } = mountActions()
 
-    expect(moreActions).toEqual([changeStateAction, manualRunAction, duplicateAction])
+    expect(moreActions).toEqual([manualRunAction, duplicateAction, deleteAction])
   })
 })

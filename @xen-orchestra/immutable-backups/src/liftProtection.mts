@@ -28,14 +28,6 @@ async function listDirs(dir: string): Promise<string[]> {
   }
 }
 
-// Lift immutability from every file and subdirectory inside a date-stamped
-// backup directory (config backup or pool-metadata backup).
-async function liftDirBackup(dateDir: string): Promise<void> {
-  const entries = await fsp.readdir(dateDir, { withFileTypes: true })
-  const paths = entries.map(entry => join(dateDir, entry.name))
-  await Directory.liftImmutabilityBatch(paths)
-}
-
 // Walk `xo-vm-backups/<vmUUID>/<datetime>.json` files and lift immutability on
 // any VM backup run whose metadata mtime is older than `immutabilityDuration`.
 // Per vmDir: vdis is read once, all expired datetimes are batched into a single
@@ -180,8 +172,8 @@ async function liftExpiredOrphanDisks(root: string, immutabilityDuration: number
   })
 }
 
-// Walk `xo-config-backups/<scheduleId>/<datetime>/metadata.json` files and
-// lift immutability on any backup directory whose metadata mtime is expired.
+// Walk `xo-config-backups/<scheduleId>/<datetime>/` directories and lift
+// immutability on any backup directory whose datetime is expired.
 async function liftExpiredConfigBackups(root: string, immutabilityDuration: number, fullScan: boolean): Promise<void> {
   const threshold = Date.now() - immutabilityDuration
   const scheduleDirs = await listDirs(join(root, 'xo-config-backups'))
@@ -190,22 +182,23 @@ async function liftExpiredConfigBackups(root: string, immutabilityDuration: numb
     for (const dateDir of await listDirs(scheduleDir)) {
       const backupTimestamp = parseDatetime(basename(dateDir))
       if (backupTimestamp === undefined || backupTimestamp > threshold) continue
-      const metadataPath = join(dateDir, 'metadata.json')
       try {
-        if (!fullScan && !(await File.isImmutable(metadataPath))) continue
-        debug('config backup expired, scheduling lift', { metadataPath })
-        await liftDirBackup(dateDir)
+        // the watcher locks the date directory itself (`chattr +i -R`), and that flag is what
+        // prevents its deletion, so it is the one to check and lift
+        if (!fullScan && !(await Directory.isImmutable(dateDir))) continue
+        debug('config backup expired, scheduling lift', { dateDir })
+        await Directory.liftImmutabilityBatch([dateDir])
         debug('config backup lifted', { dateDir })
       } catch (err) {
         const code = err.code
-        if (code !== 'ENOENT') warn('error lifting config backup immutability', { err, metadataPath })
+        if (code !== 'ENOENT') warn('error lifting config backup immutability', { err, dateDir })
       }
     }
   })
 }
 
-// Walk `xo-pool-metadata-backups/<scheduleId>/<poolUUID>/<datetime>/metadata.json`
-// files and lift immutability on any backup directory whose metadata mtime is expired.
+// Walk `xo-pool-metadata-backups/<scheduleId>/<poolUUID>/<datetime>/` directories
+// and lift immutability on any backup directory whose datetime is expired.
 async function liftExpiredPoolBackups(root: string, immutabilityDuration: number, fullScan: boolean): Promise<void> {
   const threshold = Date.now() - immutabilityDuration
   const scheduleDirs = await listDirs(join(root, 'xo-pool-metadata-backups'))
@@ -215,15 +208,16 @@ async function liftExpiredPoolBackups(root: string, immutabilityDuration: number
       for (const dateDir of await listDirs(poolDir)) {
         const backupTimestamp = parseDatetime(basename(dateDir))
         if (backupTimestamp === undefined || backupTimestamp > threshold) continue
-        const metadataPath = join(dateDir, 'metadata.json')
         try {
-          if (!fullScan && !(await File.isImmutable(metadataPath))) continue
-          debug('pool metadata backup expired, scheduling lift', { metadataPath })
-          await liftDirBackup(dateDir)
+          // the watcher locks the date directory itself (`chattr +i -R`), and that flag is what
+          // prevents its deletion, so it is the one to check and lift
+          if (!fullScan && !(await Directory.isImmutable(dateDir))) continue
+          debug('pool metadata backup expired, scheduling lift', { dateDir })
+          await Directory.liftImmutabilityBatch([dateDir])
           debug('pool metadata backup lifted', { dateDir })
         } catch (err) {
           const code = err.code
-          if (code !== 'ENOENT') warn('error lifting pool metadata backup immutability', { err, metadataPath })
+          if (code !== 'ENOENT') warn('error lifting pool metadata backup immutability', { err, dateDir })
         }
       }
     }

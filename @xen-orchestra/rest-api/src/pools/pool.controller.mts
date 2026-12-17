@@ -42,6 +42,7 @@ import {
 import type { SendObjects } from '../helpers/helper.type.mjs'
 import { XapiXoController } from '../abstract-classes/xapi-xo-controller.mjs'
 import type {
+  PoolRollingUpdatePrecheck,
   PoolRollingUpdateRecovery,
   XapiPoolStats,
   XapiStatsGranularity,
@@ -73,6 +74,7 @@ import {
   poolDashboard,
   poolIds,
   poolMissingPatches,
+  poolRollingUpdatePrecheck,
   poolRollingUpdateRecovery,
   poolStats,
 } from '../open-api/oa-examples/pool.oa-example.mjs'
@@ -84,6 +86,8 @@ import type {
   CreateVmParams,
   FinalizeRollingUpdateBody,
   PoolDashboard,
+  RestoreRollingUpdateItemBody,
+  ResumeRollingUpdateBody,
   RollingPoolActionBody,
   RollingPoolUpdateBody,
 } from './pool.type.mjs'
@@ -794,7 +798,13 @@ export class PoolController extends XapiXoController<XoPool> {
 
   /**
    * Recovery status of an incomplete rolling pool update: run and per-host
-   * step statuses, last error, pinned VMs still halted. 404 when the last
+   * step statuses, last error, pinned VMs still halted, VMs the update could
+   * not migrate back to their original host (`vmConflicts`), hosts a resume
+   * added to the plan because of patches released since the run started or
+   * because they joined the pool since (`planChange`), what an operator
+   * changed since: settings the update left changed, hosts, VMs or backup
+   * schedules of the update removed, which block its resume until accepted
+   * (`operatorChanges`). 404 when the last
    * rolling pool update completed successfully (no recovery needed), or when
    * the pool's master does not run XCP-ng or XenServer 8.4+ (no recovery
    * record is kept for those pools).
@@ -820,12 +830,46 @@ export class PoolController extends XapiXoController<XoPool> {
   }
 
   /**
-   * Close the record of an incomplete rolling pool update, once the pool has been reviewed.
+   * Returns every check a rolling pool update of the pool would go through,
+   * without changing anything: hosts running and enabled, running backup
+   * jobs, VMs which cannot migrate, pool partially updated, health and pending
+   * packages of XOSTOR, and what the update pauses (HA, load balancer, backup
+   * schedules). A check is `blocking` when the start would refuse the pool:
+   * `liftedBy` then names the option of the start which lifts it, if any.
+   * `info` checks do not block. A check which does not apply to the pool is
+   * absent.
    *
-   * Refused with an `incorrect state` error listing what the update changed and did not restore (HA, auto power-on,
-   * WLB, load balancer, backup schedules, disabled hosts, displaced or halted VMs) while any item remains, or when
-   * the record cannot be read. Displaced VMs alone do not refuse it, they are only listed in the task. Set `force` to `true` to close it anyway: the items are abandoned and listed in the
-   * task, nothing is restored nor changed in the pool. 404 when the pool has no record.
+   * Required privilege:
+   * - resource: pool, action: rolling-update
+   *
+   * @example id "355ee47d-ff4c-4924-3db2-fd86ae629676"
+   */
+  @Example(poolRollingUpdatePrecheck)
+  @Extension('x-mcp-exposure', 'allow')
+  @Get('{id}/rolling_update_precheck')
+  @Middlewares(acl({ resource: 'pool', action: 'rolling-update', objectId: 'params.id' }))
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  async getRollingUpdatePrecheck(@Path() id: string): Promise<PoolRollingUpdatePrecheck[]> {
+    const pool = this.getObject(id as XoPool['id'])
+    return this.restApi.xoApp.getRollingUpdatePrecheck(pool.id)
+  }
+
+  /**
+   * Close the record of an incomplete rolling pool update.
+   *
+   * What the update changed and did not restore is restored first, best effort: disabled hosts are enabled, halted
+   * pinned VMs are started, displaced VMs are migrated back to their host, and HA, auto power-on, WLB, the load
+   * balancer and the backup schedules are enabled again. The record is closed once nothing is left but VMs which could
+   * not be migrated back: they do not keep the call refused.
+   *
+   * A host which was updated and not rebooted is left disabled, without its VMs: it keeps the call refused, resuming
+   * the update is what finishes it.
+   *
+   * Refused with an `incorrect state` error listing what could not be restored while any other item remains, or when
+   * the record cannot be read: the record is kept. Refused with a `forbidden operation` error while a backup runs or
+   * may run on the pool and VMs are left to migrate back. Set `force` to `true` to close it anyway: the items are
+   * abandoned and listed in the task, nothing is restored nor changed in the pool. 404 when the pool has no record.
    *
    * Required privilege:
    * - resource: pool, action: rolling-update
@@ -858,6 +902,110 @@ export class PoolController extends XapiXoController<XoPool> {
       statusCode: noContentResp.status,
       taskProperties: {
         name: 'finalize rolling pool update',
+        objectId: poolId,
+        params: body,
+        progress: 0,
+      },
+    })
+  }
+
+  /**
+   * Restore a single item a rolling pool update left unrestored, one of the `unrestoredItems` of its recovery: a
+   * host enabled, a pinned VM started, a VM migrated back to its home host, a setting enabled again. The other
+   * items are left as they are and the record of the update is kept: finalize the update to close it.
+   *
+   * Refused while the update runs, if it did not leave the item unrestored, or if the item cannot be restored now
+   * (`restorable` is false). The task fails if the item is still unrestored afterwards.
+   *
+   * Required privilege:
+   * - resource: pool, action: rolling-update
+   *
+   * @example id "355ee47d-ff4c-4924-3db2-fd86ae629676"
+   * @example body { "type": "host", "id": "b61a5c92-700e-4966-a13b-00633f03eea8" }
+   */
+  @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/restore_rolling_update_item')
+  @Middlewares([json(), acl({ resource: 'pool', action: 'rolling-update', objectId: 'params.id' })])
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(noContentResp.status, noContentResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(incorrectStateResp.status, incorrectStateResp.description)
+  restoreRollingUpdateItem(
+    @Path() id: string,
+    @Body() body: RestoreRollingUpdateItemBody,
+    @Query() sync?: boolean
+  ): CreateActionReturnType<void> {
+    const poolId = id as XoPool['id']
+    const action = async (task: VatesTask) => {
+      const pool = this.getObject(poolId)
+      await this.restApi.xoApp.restoreRollingUpdateItem(pool, { ...body, parentTask: task })
+    }
+
+    return this.createAction<void>(action, {
+      sync,
+      statusCode: noContentResp.status,
+      taskProperties: {
+        name: 'restore rolling pool update item',
+        objectId: poolId,
+        params: body,
+        progress: 0,
+      },
+    })
+  }
+
+  /**
+   * Resume a failed or interrupted rolling pool update: the same run continues, the hosts with remaining work are
+   * evacuated, updated and rebooted, and a host a previous attempt finished is updated and rebooted again if patches
+   * were released since. Then the VMs are migrated back to the host they were on before the first attempt. The settings the previous attempts left disabled (HA, auto power on, backup schedules, WLB, load
+   * balancer) stay disabled until the end of the run, then are restored.
+   *
+   * The backup check is not taken from the previous attempts: set `bypassBackupCheck` again if needed.
+   *
+   * 404 when the pool has no record. Refused with an `incorrect state` error when the update is neither failed,
+   * interrupted nor awaiting acceptance.
+   *
+   * When an operator changed a setting the update left changed (HA, auto power on, WLB or a backup schedule enabled
+   * again, a heartbeat SR of HA deleted) or removed a host, a VM or a backup schedule of the update, the update goes
+   * to `awaiting-acceptance` and the resume is refused with an `incorrect state` error on `operatorChanges` listing
+   * them. Set
+   * `acceptOperatorChanges` to keep them: the update starts from the current state, as a new one would. A setting
+   * enabled again is disabled while the update runs and enabled again at its end, HA whose heartbeat SR was deleted
+   * stays disabled, and the removed hosts and VMs are left out.
+   *
+   * Required privilege:
+   * - resource: pool, action: rolling-update
+   *
+   * @example id "355ee47d-ff4c-4924-3db2-fd86ae629676"
+   * @example body { "bypassBackupCheck": false }
+   */
+  @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/resume_rolling_update')
+  @Middlewares([json(), acl({ resource: 'pool', action: 'rolling-update', objectId: 'params.id' })])
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(noContentResp.status, noContentResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(featureUnauthorized.status, featureUnauthorized.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(incorrectStateResp.status, incorrectStateResp.description)
+  resumeRollingUpdate(
+    @Path() id: string,
+    @Body() body?: ResumeRollingUpdateBody,
+    @Query() sync?: boolean
+  ): CreateActionReturnType<void> {
+    const poolId = id as XoPool['id']
+    const action = async (task: VatesTask) => {
+      const pool = this.getObject(poolId)
+      await this.restApi.xoApp.resumeRollingPoolUpdate(pool, { ...body, parentTask: task })
+    }
+
+    return this.createAction<void>(action, {
+      sync,
+      statusCode: noContentResp.status,
+      taskProperties: {
+        name: 'resume rolling pool update',
         objectId: poolId,
         params: body,
         progress: 0,
@@ -1039,6 +1187,7 @@ export class PoolController extends XapiXoController<XoPool> {
    * @example body { "host": "c787b75c-3e0d-70fa-d0c3-cbfd382d7e33", "force": "false" }
    */
   @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'confirm')
   @Post('{id}/actions/add_host')
   @Middlewares([
     json(),

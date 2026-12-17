@@ -1,49 +1,46 @@
 import VmsBulkActions from '@/modules/vm/components/list/VmsBulkActions.vue'
 import type { useVmBulkPowerStateActions } from '@/modules/vm/composables/use-vm-bulk-power-state-actions.composable.ts'
 import type { useVmDelete } from '@/modules/vm/composables/use-vm-delete.composable.ts'
-import type { useXoVmSnapshotJob } from '@/modules/vm/jobs/xo-vm-snapshot.job.ts'
+import { useVmEdit } from '@/modules/vm/composables/use-vm-edit.composable.ts'
+import { useXoVmSnapshotJob } from '@/modules/vm/jobs/xo-vm-snapshot.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createActionItem } from '@/test/create-action-item.ts'
-import { createJobResult } from '@/test/create-job-result.ts'
+import { createJobResult, createJobStub, toJobComposableResult } from '@/test/create-job-result.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import type { ActionItem, GroupActionItem } from '@core/components/menu/VtsActionsMenu.vue'
-import VtsTableBulkActions from '@core/components/table/VtsTableBulkActions.vue'
+import { mockModule, mockedExport } from '@/test/spy-on-module.ts'
+import type { ActionItem } from '@core/components/menu/VtsActionsMenu.vue'
+import VtsTableBulkActions, { type TableBulkAction } from '@core/components/table/VtsTableBulkActions.vue'
 import { mount } from '@vue/test-utils'
 import { type MaybeRefOrGetter, ref, toValue } from 'vue'
 
-const { snapshot, deleteVms, useSnapshotJob, useDelete, powerStateActions } = vi.hoisted(() => ({
-  snapshot: vi.fn(),
-  deleteVms: vi.fn(),
-  useSnapshotJob: vi.fn(),
-  useDelete: vi.fn(),
-  powerStateActions: [] as ActionItem[],
-}))
+const useSnapshotJob = mockedExport(useXoVmSnapshotJob)
+
+const vmEdit = createJobStub(useVmEdit, result => toJobComposableResult(result, 'editVm', 'isEditingVm'))
+
+const snapshot = vi.fn()
+const deleteVms = vi.fn()
+const useDelete = vi.fn()
+const powerStateActions = [] as ActionItem[]
 
 // The jobs and composables call the REST API and open SSE subscriptions
-vi.mock(import('@/modules/vm/composables/use-vm-bulk-power-state-actions.composable.ts'), () => ({
+mockModule(import('@/modules/vm/composables/use-vm-bulk-power-state-actions.composable.ts'), () => ({
   useVmBulkPowerStateActions: (() => ({
     powerStateActions: ref(powerStateActions),
   })) as unknown as typeof useVmBulkPowerStateActions,
 }))
 
-vi.mock(import('@/modules/vm/jobs/xo-vm-snapshot.job.ts'), () => ({
-  useXoVmSnapshotJob: useSnapshotJob as unknown as typeof useXoVmSnapshotJob,
-}))
-
-vi.mock(import('@/modules/vm/composables/use-vm-delete.composable.ts'), () => ({
-  useVmDelete: ((vms: unknown) => {
-    const { run, canRun, isRunning, errorMessage } = useDelete(vms)
-
-    return { deleteVms: run, canDeleteVms: canRun, isDeletingVms: isRunning, deleteVmsErrorMessage: errorMessage }
-  }) as unknown as typeof useVmDelete,
+mockModule(import('@/modules/vm/composables/use-vm-delete.composable.ts'), () => ({
+  useVmDelete: ((vms: unknown) =>
+    toJobComposableResult(useDelete(vms), 'deleteVms', 'isDeletingVms')) as unknown as typeof useVmDelete,
 }))
 
 beforeEach(() => {
   snapshot.mockReset()
+  vmEdit.reset()
   deleteVms.mockReset()
-  useSnapshotJob.mockReset().mockReturnValue(createJobResult(snapshot))
+  useSnapshotJob.mockReturnValue(createJobResult(snapshot))
   useDelete.mockReset().mockReturnValue(createJobResult(deleteVms))
   powerStateActions.splice(0, Infinity, createActionItem({ label: 'Start' }), createActionItem({ label: 'Pause' }))
 })
@@ -59,18 +56,26 @@ function mountBulkActions(vms: FrontXoVm[] = [firstVm]) {
 }
 
 function findActions(wrapper: ReturnType<typeof mountBulkActions>) {
-  const [changeState, snapshotAction, deleteAction] = wrapper.getComponent(VtsTableBulkActions).props('actions') as [
-    GroupActionItem,
-    ActionItem,
-    ActionItem,
-  ]
+  const [changeState, editAction, snapshotAction, deleteAction] = wrapper
+    .getComponent(VtsTableBulkActions)
+    .props('actions') as [TableBulkAction, TableBulkAction, TableBulkAction, TableBulkAction]
 
-  return { changeState, snapshotAction, deleteAction }
+  return { changeState, editAction, snapshotAction, deleteAction }
+}
+
+function getEditedVm() {
+  return toValue(vmEdit.use.mock.calls[0][0] as MaybeRefOrGetter<FrontXoVm | undefined>)
 }
 
 function getJobVmIds(useJob: typeof useSnapshotJob) {
   return toValue(useJob.mock.calls[0][0] as MaybeRefOrGetter<FrontXoVm[]>).map(vm => vm.id)
 }
+
+it('pins the change state menu and delete, so they collapse last', () => {
+  const { changeState, snapshotAction, deleteAction } = findActions(mountBulkActions())
+
+  expect([changeState.pinned, snapshotAction.pinned, deleteAction.pinned]).toEqual([true, undefined, true])
+})
 
 describe('without selection', () => {
   it('disables the change state menu and explains why', () => {
@@ -124,5 +129,65 @@ describe('with a selection', () => {
 
     expect(snapshotAction).toMatchObject({ busy: true, disabled: true, hint: 'Snapshot in progress…' })
     expect(deleteAction).toMatchObject({ disabled: true, hint: 'VM deletion is blocked', accent: 'danger' })
+  })
+
+  it('restricts snapshot and delete when their jobs are restricted', () => {
+    useSnapshotJob.mockReturnValue(createJobResult(snapshot, { canRun: false, isRestricted: true }))
+    useDelete.mockReturnValue(createJobResult(deleteVms, { canRun: false, isRestricted: true }))
+
+    const { snapshotAction, deleteAction } = findActions(mountBulkActions())
+
+    expect(snapshotAction.restricted).toBe(true)
+    expect(deleteAction.restricted).toBe(true)
+  })
+})
+
+describe('edit', () => {
+  it('offers to edit right after the change state menu', () => {
+    const { editAction } = findActions(mountBulkActions())
+
+    expect(editAction).toMatchObject({ label: t('action:edit'), icon: 'action:edit' })
+  })
+
+  it('explains why a VM cannot be edited without selection', () => {
+    vmEdit.setState({ canRun: false, errorMessage: 'No VM to edit' })
+
+    const { editAction } = findActions(mountBulkActions([]))
+
+    expect(getEditedVm()).toBeUndefined()
+    expect(editAction).toMatchObject({ disabled: true, hint: t('no-vm-selected') })
+  })
+
+  it('edits the selected VM when only one is selected', () => {
+    const { editAction } = findActions(mountBulkActions([firstVm]))
+
+    editAction.onClick?.()
+
+    expect(getEditedVm()).toEqual(firstVm)
+    expect(editAction).toMatchObject({ disabled: false, hint: undefined })
+    expect(vmEdit.run).toHaveBeenCalledOnce()
+  })
+
+  it('asks to select only one VM when several are selected', () => {
+    vmEdit.setState({ canRun: false, errorMessage: 'No VM to edit' })
+
+    const { editAction } = findActions(mountBulkActions([firstVm, secondVm]))
+
+    expect(getEditedVm()).toBeUndefined()
+    expect(editAction).toMatchObject({ disabled: true, hint: t('select-only-one-vm') })
+  })
+
+  it('restricts edit when the edition of the selected VM is restricted', () => {
+    vmEdit.setState({ isRestricted: true })
+
+    expect(findActions(mountBulkActions()).editAction.restricted).toBe(true)
+  })
+
+  it('reflects the state of the edit job', () => {
+    vmEdit.setState({ canRun: false, isRunning: true, errorMessage: 'Edit in progress' })
+
+    const { editAction } = findActions(mountBulkActions())
+
+    expect(editAction).toMatchObject({ busy: true, disabled: true, hint: 'Edit in progress' })
   })
 })

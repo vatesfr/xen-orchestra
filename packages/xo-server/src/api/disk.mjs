@@ -2,7 +2,7 @@ import * as multiparty from 'multiparty'
 import assert from 'assert'
 import { createLogger } from '@xen-orchestra/log'
 import { defer } from 'golike-defer'
-import { format, JsonRpcError } from 'json-rpc-peer'
+import { format as jsonRpcFormat, JsonRpcError } from 'json-rpc-peer'
 import { getStreamAsBuffer } from 'get-stream'
 import { invalidParameters, noSuchObject } from 'xo-common/api-errors.js'
 import { pipeline, Readable } from 'stream'
@@ -162,13 +162,14 @@ async function handleImportContent(req, res, { vdi, format }) {
   req.setTimeout(43200000) // 12 hours
   req.length = +req.headers['content-length']
   await vdi.$importContent(req, { format })
-  res.end(format.response(0, true))
+  res.end(jsonRpcFormat.response(0, true))
 }
 
-export async function importContent({ vdi }) {
+export async function importContent({ vdi, format }) {
   return {
     $sendTo: await this.registerHttpRequest(handleImportContent, {
       vdi: this.getXapiObject(vdi),
+      format,
     }),
   }
 }
@@ -277,7 +278,7 @@ async function handleImport(req, res, { type, name, description, vmdkData, srId,
               buffer = await readChunk(part, CHUNK_SIZE)
             } while (buffer?.length === CHUNK_SIZE)
 
-            res.end(format.response(0, vdi.$id))
+            res.end(jsonRpcFormat.response(0, vdi.$id))
           } catch (e) {
             await vdi.$destroy()
             throw e
@@ -286,7 +287,7 @@ async function handleImport(req, res, { type, name, description, vmdkData, srId,
         }
       } catch (e) {
         res.writeHead(500)
-        res.end(format.error(0, new JsonRpcError(e.message)))
+        res.end(jsonRpcFormat.error(0, new JsonRpcError(e.message)))
         // destroy the reader to stop the file upload
         req.destroy()
         reject(e)

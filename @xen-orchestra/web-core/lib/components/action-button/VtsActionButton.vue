@@ -1,8 +1,8 @@
 <template>
   <Teleport v-if="isInMenu || collapsedMenu" :to="collapsedMenu?.target" :disabled="isInMenu">
-    <MenuItem :accent="menuItemAccent" :icon :disabled :busy :on-click="handleMenuItemClick">
+    <MenuItem :accent="menuItemAccent" :icon :disabled :restricted :busy :on-click="handleMenuItemClick">
       <slot />
-      <i v-if="disabled && hint" class="em-dash-prefix">{{ hint }}</i>
+      <i v-if="disabled && hint && !restricted" class="em-dash-prefix">{{ hint }}</i>
     </MenuItem>
   </Teleport>
   <UiButton
@@ -13,10 +13,15 @@
     :accent
     :left-icon="icon"
     :disabled="disabled || (busy && isBusyHidden)"
+    :restricted
     :busy="busy && !isBusyHidden"
     @click="onClick?.()"
   >
-    <slot />
+    <span v-if="reservedLabels" class="labels">
+      <span v-for="label of reservedLabels" :key="label" :data-label="label" class="reserved-label" />
+      <span><slot /></span>
+    </span>
+    <slot v-else />
   </UiButton>
 </template>
 
@@ -35,8 +40,10 @@ const { accent, busy, onClick } = defineProps<{
   accent: ButtonAccent
   icon?: IconName
   disabled?: boolean
+  restricted?: boolean
   busy?: boolean
   hint?: string
+  reservedLabels?: string[]
   onClick?: () => unknown
 }>()
 
@@ -62,3 +69,21 @@ async function handleMenuItemClick() {
   collapsedMenu.value?.close()
 }
 </script>
+
+<style lang="postcss" scoped>
+.labels {
+  display: inline-grid;
+
+  > * {
+    grid-area: 1 / 1;
+  }
+}
+
+.reserved-label {
+  visibility: hidden;
+
+  &::before {
+    content: attr(data-label);
+  }
+}
+</style>

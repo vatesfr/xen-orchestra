@@ -6,6 +6,7 @@
         <MenuItem v-for="(item, itemIndex) in section.items" :key="itemIndex" accent="neutral">
           <UiLink size="small" class="menu-link" :href="item.href" :to="item.to" @click="closeSidebarOnSmallScreen()">
             {{ item.label }}
+            <BetaBadge v-if="item.isBeta" />
           </UiLink>
         </MenuItem>
       </ul>
@@ -14,7 +15,8 @@
 </template>
 
 <script lang="ts" setup>
-import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
+import BetaBadge from '@/shared/components/BetaBadge.vue'
+import { IS_XOA_BUILD, XOA_NAME } from '@/shared/constants.ts'
 import MenuItem from '@core/components/menu/MenuItem.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import { useLeftSidebarStore } from '@core/packages/sidebar'
@@ -29,11 +31,11 @@ type AdminMenuSection = {
     label: string
     href: string | undefined
     to: RouteLocationRaw | undefined
+    isBeta?: boolean
   }[]
 }
 
 const { t } = useI18n()
-const { buildXo5Route } = useXoRoutes()
 
 const uiStore = useUiStore()
 const leftSidebar = useLeftSidebarStore()
@@ -44,18 +46,29 @@ function closeSidebarOnSmallScreen() {
   }
 }
 
+const settingsItems = computed(() => {
+  const items: AdminMenuSection['items'] = [{ label: t('plugins'), href: undefined, to: { name: '/admin/plugins' } }]
+
+  if (IS_XOA_BUILD) {
+    items.push({ label: XOA_NAME, href: undefined, to: { name: '/admin/settings/xoa' } })
+  }
+
+  return items
+})
+
 const sections = computed<AdminMenuSection[]>(() => [
   {
     title: t('backup-and-replication'),
     items: [
       { label: t('jobs'), href: undefined, to: { name: '/admin/backup-and-replication/jobs' } },
+      { label: t('archives'), href: undefined, to: { name: '/admin/backup-and-replication/archives' } },
       {
         label: t('backup-repositories'),
         href: undefined,
         to: { name: '/admin/backup-and-replication/backup-repositories' },
       },
-      { label: t('archives'), href: buildXo5Route('/backup/restore'), to: undefined },
       { label: t('logs'), href: undefined, to: { name: '/admin/backup-and-replication/logs' } },
+      { label: t('proxies'), href: undefined, to: { name: '/admin/backup-and-replication/proxies' } },
     ],
   },
   {
@@ -65,9 +78,9 @@ const sections = computed<AdminMenuSection[]>(() => [
   {
     title: t('user-management'),
     items: [
-      { label: t('users'), href: undefined, to: { name: '/admin/user-management' } },
-      { label: t('groups'), href: buildXo5Route('/settings/groups'), to: undefined },
-      { label: t('roles'), href: buildXo5Route('/settings/acls'), to: undefined },
+      { label: t('users'), href: undefined, to: { name: '/admin/user-management/users' }, isBeta: true },
+      { label: t('groups'), href: undefined, to: { name: '/admin/user-management/groups' }, isBeta: true },
+      { label: t('roles'), href: undefined, to: { name: '/admin/user-management/roles' }, isBeta: true },
       {
         label: t('ldap-auth-providers'),
         href: undefined,
@@ -77,7 +90,7 @@ const sections = computed<AdminMenuSection[]>(() => [
   },
   {
     title: t('settings'),
-    items: [{ label: t('plugins'), href: undefined, to: { name: '/admin/plugins' } }],
+    items: settingsItems.value,
   },
 ])
 </script>

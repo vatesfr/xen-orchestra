@@ -1,5 +1,5 @@
 import type { JobArg, JobIdentity } from '@core/packages/job/define-job-arg.ts'
-import { JobError, JobRunningError } from '@core/packages/job/job-error.ts'
+import { JobError, JobRestrictedError, JobRunningError } from '@core/packages/job/job-error.ts'
 import { useJobStore } from '@core/packages/job/use-job-store.ts'
 import type { MaybeArray } from '@core/types/utility.type.ts'
 import { toArray as convertToArray } from '@core/utils/to-array.utils.ts'
@@ -40,6 +40,10 @@ export type AttachedJobRunOptions = {
   detached?: false
 }
 
+export type DefineJobOptions = {
+  warnBeforeUnload?: boolean
+}
+
 export type Job<TRunResult> = {
   run: {
     (options: DetachedJobRunOptions<TRunResult>): void
@@ -49,12 +53,14 @@ export type Job<TRunResult> = {
   error: ComputedRef<JobError | undefined>
   errorMessage: ComputedRef<string | undefined>
   isRunning: ComputedRef<boolean>
+  isRestricted: ComputedRef<boolean>
 }
 
 export function defineJob<const TJobArgs extends JobArg[], TRunResult>(
   name: string,
   jobArgs: TJobArgs,
-  setup: JobSetup<TJobArgs, TRunResult>
+  setup: JobSetup<TJobArgs, TRunResult>,
+  { warnBeforeUnload = false }: DefineJobOptions = {}
 ) {
   const jobId = Symbol('jobId')
 
@@ -115,6 +121,8 @@ export function defineJob<const TJobArgs extends JobArg[], TRunResult>(
 
     const isRunning = computed(() => error.value instanceof JobRunningError)
 
+    const isRestricted = computed(() => error.value instanceof JobRestrictedError)
+
     const errorMessage = computed(() => error.value?.message)
 
     const canRun = computed(() => error.value === undefined)
@@ -122,7 +130,7 @@ export function defineJob<const TJobArgs extends JobArg[], TRunResult>(
     async function execute() {
       validate()
 
-      const runId = jobStore.start(jobId, identities.value)
+      const runId = jobStore.start(jobId, identities.value, warnBeforeUnload)
 
       try {
         return await config.run(...(args.value as JobRunArgs<TJobArgs>))
@@ -150,6 +158,7 @@ export function defineJob<const TJobArgs extends JobArg[], TRunResult>(
       error,
       errorMessage,
       isRunning,
+      isRestricted,
     } satisfies Job<TRunResult>
   }
 }

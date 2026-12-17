@@ -5,6 +5,7 @@
       <template #action>
         <UiButton
           :busy="isRunning"
+          :restricted="isRestricted"
           variant="primary"
           accent="brand"
           size="medium"
@@ -48,7 +49,7 @@ import { useSnapshotTrigger } from '@/modules/snapshot/composables/xo-snapshot-t
 import { useXo5VmSnapshotRoute } from '@/modules/snapshot/composables/xo-vm-snapshot-route-xo5.composable.ts'
 import { useXoVmSnapshotJob } from '@/modules/vm/jobs/xo-vm-snapshot.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { useSorted } from '@vueuse/core'
+import { useTableSort } from '@core/packages/table'
 import { logicNot } from '@vueuse/math'
 import VtsRow from '@xen-orchestra/web-core/components/table/VtsRow.vue'
 import VtsTable from '@xen-orchestra/web-core/components/table/VtsTable.vue'
@@ -75,18 +76,11 @@ const { getSnapshotTrigger } = useSnapshotTrigger()
 
 const { buildXo5VmSnapshotRoute } = useXo5VmSnapshotRoute()
 
-const { run: snapshotJob, isRunning } = useXoVmSnapshotJob(() => [vm])
+const { run: snapshotJob, isRunning, isRestricted } = useXoVmSnapshotJob(() => [vm])
 
 const selectedSnapshotId = useRouteQuery('id')
 
 const { items: filteredSnapshots, searchBindings } = useSearchFilter(() => rawSnapshots)
-
-const sortedSnapshots = useSorted(
-  filteredSnapshots,
-  (snapshot1, snapshot2) => snapshot2.snapshot_time - snapshot1.snapshot_time
-)
-
-const { pageRecords: paginatedSnapshots, paginationBindings } = usePagination('snapshots', sortedSnapshots)
 
 const state = useTableState({
   busy: logicNot(areSnapshotsReady),
@@ -99,11 +93,28 @@ const state = useTableState({
         : false,
 })
 
+const snapshotSort = useTableSort({
+  sortBy: {
+    name: (snapshot: FrontXoVmSnapshot) => snapshot.name_label,
+    description: (snapshot: FrontXoVmSnapshot) => snapshot.name_description,
+    creationDate: (snapshot: FrontXoVmSnapshot) => snapshot.snapshot_time,
+    trigger: (snapshot: FrontXoVmSnapshot) => getSnapshotTrigger(snapshot).label,
+  },
+  defaultSort: { columnId: 'creationDate', direction: 'desc' },
+  queryParam: 'snapshots.sort',
+})
+
+const { pageRecords: paginatedSnapshots, paginationBindings } = usePagination('snapshots', filteredSnapshots, {
+  sort: snapshotSort,
+})
+
 const { HeadCells, BodyCells } = useSnapshotColumns({
   body: (snapshot: FrontXoVmSnapshot) => {
-    const { deleteVmSnapshots, canDeleteVmSnapshots, isDeletingVmSnapshots } = useVmSnapshotDelete(() => [snapshot])
+    const { deleteVmSnapshots, canDeleteVmSnapshots, isDeletingVmSnapshots, isDeleteVmSnapshotsRestricted } =
+      useVmSnapshotDelete(() => [snapshot])
 
-    const { revertVmSnapshot, canRevertVmSnapshot, isRevertingVmSnapshot } = useVmSnapshotRevert(() => snapshot)
+    const { revertVmSnapshot, canRevertVmSnapshot, isRevertingVmSnapshot, isRevertVmSnapshotRestricted } =
+      useVmSnapshotRevert(() => snapshot)
 
     return {
       name: r =>
@@ -124,6 +135,7 @@ const { HeadCells, BodyCells } = useSnapshotColumns({
               icon: 'action:undo',
               onClick: () => revertVmSnapshot(),
               disabled: !canRevertVmSnapshot.value || isDeletingVmSnapshots.value,
+              restricted: isRevertVmSnapshotRestricted.value,
               busy: isRevertingVmSnapshot.value,
             },
             {
@@ -131,6 +143,7 @@ const { HeadCells, BodyCells } = useSnapshotColumns({
               icon: 'action:delete',
               onClick: () => deleteVmSnapshots(),
               disabled: !canDeleteVmSnapshots.value || isRevertingVmSnapshot.value,
+              restricted: isDeleteVmSnapshotsRestricted.value,
               busy: isDeletingVmSnapshots.value,
               accent: 'danger',
             },
@@ -138,6 +151,7 @@ const { HeadCells, BodyCells } = useSnapshotColumns({
         }),
     }
   },
+  sort: snapshotSort,
 })
 </script>
 

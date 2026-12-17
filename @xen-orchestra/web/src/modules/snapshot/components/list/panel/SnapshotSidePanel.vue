@@ -4,6 +4,7 @@
       <VtsActionButton
         :disabled="!canRevertVmSnapshot || isDeletingVmSnapshots"
         :busy="isRevertingVmSnapshot"
+        :restricted="isRevertVmSnapshotRestricted"
         variant="tertiary"
         accent="brand"
         icon="action:undo"
@@ -14,6 +15,7 @@
       <VtsDeleteButton
         :disabled="!canDeleteVmSnapshots || isRevertingVmSnapshot"
         :busy="isDeletingVmSnapshots"
+        :restricted="isDeleteVmSnapshotsRestricted"
         @click="deleteVmSnapshots()"
       />
     </template>
@@ -43,9 +45,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const { deleteVmSnapshots, canDeleteVmSnapshots, isDeletingVmSnapshots } = useVmSnapshotDelete(() =>
-  snapshot !== undefined ? [snapshot] : []
-)
+const { deleteVmSnapshots, canDeleteVmSnapshots, isDeletingVmSnapshots, isDeleteVmSnapshotsRestricted } =
+  useVmSnapshotDelete(() => (snapshot !== undefined ? [snapshot] : []))
 
-const { revertVmSnapshot, canRevertVmSnapshot, isRevertingVmSnapshot } = useVmSnapshotRevert(() => snapshot)
+const { revertVmSnapshot, canRevertVmSnapshot, isRevertingVmSnapshot, isRevertVmSnapshotRestricted } =
+  useVmSnapshotRevert(() => snapshot)
 </script>

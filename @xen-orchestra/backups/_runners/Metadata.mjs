@@ -138,9 +138,9 @@ export const Metadata = class MetadataBackupRunner extends Abstract {
         await asyncEach(tasks, async task => {
           await task()
           transferred++
-          Task.set('progress', Math.round(transferred / total))
+          Task.set('progress', Math.round((transferred * 100) / total))
         })
-        Task.set('progress', 1)
+        Task.set('progress', 100)
       }
     )
   }

@@ -1,4 +1,5 @@
 import { AbstractAggregatedRemoteWriter } from './_AbstractAggregatedRemoteWriter.mjs'
+import { runCleanupStep } from '../_runCleanupStep.mjs'
 
 export class AggregatedFullRemoteWriter extends AbstractAggregatedRemoteWriter {
   async deleteOldBackupsOnAdapter(adapter, backups) {
@@ -27,7 +28,7 @@ export class AggregatedFullRemoteWriter extends AbstractAggregatedRemoteWriter {
   // release  the lock on every adapters with this VM
   async afterBackup() {
     if (!this.props.settings.deleteFirst) {
-      await this.deleteOldBackups()
+      await runCleanupStep('retention', () => this.deleteOldBackups())
     }
     await Promise.all(this.writers.map(writer => writer.afterBackup()))
   }

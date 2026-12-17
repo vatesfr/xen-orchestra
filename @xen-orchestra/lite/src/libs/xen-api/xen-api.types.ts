@@ -164,6 +164,7 @@ export interface XenApiHost extends XenApiRecord<'host'> {
   multipathing: boolean
   enabled: boolean
   PGPUs: XenApiPgpu['$ref'][]
+  ssh_enabled?: boolean
 }
 
 export interface XenApiSr extends XenApiRecord<'sr'> {
