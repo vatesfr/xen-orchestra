@@ -37,7 +37,7 @@ export function importMarksOf(vdi) {
 }
 
 // how the last transfer read the disk from the source, `vectura` or `satellite`: only there to tell
-// afterwards, nothing reads it
+// afterwards, nothing in XO reads it. The QA suite checks it against the transport it asked for
 export const VDI_TRANSPORT_KEY = 'esxi_transport'
 
 /**

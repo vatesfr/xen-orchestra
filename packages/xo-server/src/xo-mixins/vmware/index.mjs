@@ -526,6 +526,14 @@ export default class MigrateVm {
       satellite: { network: satelliteNetwork } = {},
     }
   ) {
+    if (transport !== 'vectura' && transport !== 'satellite') {
+      // REST validates the body, this is for the other callers: an unknown transport must not
+      // silently read through vectura
+      const error = new Error(`unknown transport ${transport}, expected vectura or satellite`)
+      error.code = 'UNKNOWN_TRANSPORT'
+      error.transport = transport
+      throw error
+    }
     const app = this._app
     const esxiDisposable = await this.#connectToEsxi(host, user, password, sslVerify)
     const esxi = esxiDisposable.value

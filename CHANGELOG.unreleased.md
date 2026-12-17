@@ -12,7 +12,7 @@
 - [Backups/Replication] CBT is enabled on the replicated disks before the snapshot of the replicated VM. A disk whose CBT cannot be enabled is still replicated, with a warning in the backup log, except when the target storage repository does not support CBT (e.g. XOSTOR) (PR [#11071](https://github.com/vatesfr/xen-orchestra/pull/11071))
 - [XO6/Users] The user creation form now states that the email address is currently used for sign in (PR [#11099](https://github.com/vatesfr/xen-orchestra/pull/11099))
 - [Rolling Pool Update] A rolling pool update or reboot is refused when a running or paused VM has an `hvm_serial` value that an up-to-date XCP-ng host rejects, as the VM would crash during its migration. XO shows the VMs, the value and the commands to remove it (PR [#11084](https://github.com/vatesfr/xen-orchestra/pull/11084))
-- [V2V] Experimental: an import from VMware can read the disks through a satellite, a small VM XO deploys on the VMware side and attaches the disks to, instead of reading them from XO: `transport: 'satellite'` of `POST /rest/v0/pools/{id}/actions/import_vms_from_vmware` (PR [#XXXXX](https://github.com/vatesfr/xen-orchestra/pull/XXXXX))
+- [V2V] Experimental: an import from VMware can read the disks through a satellite, a small VM XO deploys on the VMware side and attaches the disks to, instead of reading them from XO: `transport: 'satellite'` of `POST /rest/v0/pools/{id}/actions/import_vms_from_vmware` (PR [#10978](https://github.com/vatesfr/xen-orchestra/pull/10978))
 
 ### Bug fixes
 
