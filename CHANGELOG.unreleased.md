@@ -18,6 +18,7 @@
 - [XO6/Tasks] Show the object of each task (VM, host, pool, SR or server) next to its name and in its details, and filter the tasks by object or by ID (PR [#11105](https://github.com/vatesfr/xen-orchestra/pull/11105))
 - [XO6/RBAC] In the VM and VDI migration drawers, the hosts and SRs a user is not allowed to migrate to stay listed but cannot be selected, with a "Permission required" hint, and "Migrate" is restricted when no destination is allowed (PR [#11096](https://github.com/vatesfr/xen-orchestra/pull/11096))
 - [XO6/RBAC] In the "Existing host" drawer of a pool, the hosts a user is not allowed to add to a pool stay listed but cannot be selected, with a "Permission required" hint, and "Existing host" is restricted when no host is allowed (PR [#11098](https://github.com/vatesfr/xen-orchestra/pull/11098))
+- [XO6/VM] In the VM creation form, the pools, templates, ISOs and affinity hosts you are not allowed to use are shown as restricted and can no longer be selected
 
 ### Bug fixes
 
