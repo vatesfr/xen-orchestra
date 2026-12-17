@@ -15,6 +15,8 @@
 
 > Users must be able to say: "I had this issue, happy to know it's fixed"
 
+- [Proxy] Unref the HTTP socket during `appliance.updater.upgrade` so an in-progress upgrade call does not prevent graceful shutdown (fixes [#11090](https://github.com/vatesfr/xen-orchestra/issues/11090))
+
 ### Packages to release
 
 > When modifying a package, add it here with its release type.
@@ -31,6 +33,7 @@
 
 <!--packages-start-->
 
+- @xen-orchestra/proxy patch
 - xo-web minor
 
 <!--packages-end-->
