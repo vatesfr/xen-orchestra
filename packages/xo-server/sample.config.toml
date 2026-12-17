@@ -262,5 +262,5 @@ port = 80
 # Required to use the kubernetes endpoints.
 
 [rest-api]
-# kubernetesProxyUrl = 'http://url:port'
+# kubernetesProxyUrl = 'https://url:port'
 # kubernetesProxyKey = 'my-api-key'

@@ -607,3 +607,17 @@ describe('the API key', () => {
     await assertServiceUnavailable(service.getCapiSpec())
   })
 })
+
+describe('the TLS options of the calls to the kubernetes proxy', () => {
+  it('does not verify the identity of the proxy, which serves a self-signed certificate', async () => {
+    let opts: Parameters<HttpRequest>[1]
+    const service = makeService(async (_url, _opts) => {
+      opts = _opts
+      return jsonResponse({})
+    })
+
+    await service.getCapiSpec()
+
+    assert.equal(opts!.rejectUnauthorized, false)
+  })
+})

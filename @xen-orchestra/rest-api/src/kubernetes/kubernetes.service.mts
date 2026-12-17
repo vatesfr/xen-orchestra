@@ -229,6 +229,8 @@ export class KubernetesService {
       return await this.#restApi.xoApp.httpRequest(capiUrl, {
         headersTimeout: timeout,
         bodyTimeout: timeout,
+        // the kubernetes proxy serves a self-signed certificate
+        rejectUnauthorized: false,
         ...reqOpts,
         headers: { ...reqOpts.headers, 'API-Key': apiKey },
       })

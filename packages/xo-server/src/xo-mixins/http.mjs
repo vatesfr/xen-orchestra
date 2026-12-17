@@ -9,7 +9,7 @@ export default class Http {
   // still exposed as `httpAgent` and used as a Node HTTP agent by other parts of the app
   _agent = new ProxyAgent()
 
-  // undici dispatchers for `fetch`, memoized by `${rejectUnauthorized}:${timeout}`
+  // undici dispatchers for `fetch`, memoized by the options they are built from
   //
   // `EnvHttpProxyAgent` reads the proxy configuration from the environment, kept
   // up to date by `setHttpProxy`
