@@ -1,7 +1,9 @@
 import { type FrontXoHost, useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import { type FrontXoPool, useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { useNewSrProbe } from '@/modules/storage-repository/form/new/use-new-sr-probe.ts'
 import type { NewSrRestPayload } from '@/modules/storage-repository/jobs/xo-sr-create.job.ts'
 import {
+  NFS_VERSIONS,
   type NewSrFormData,
   type NewSrType,
   SR_CONTENT_GROUP,
@@ -15,11 +17,13 @@ import {
   groupSrTypesByContent,
   SR_TYPE_META,
 } from '@/modules/storage-repository/utils/xo-sr-create.util.ts'
+import { useTypeToConfirmModal } from '@core/composables/modals/use-type-to-confirm-modal.ts'
 import { objectIcon, type IconName } from '@core/icons'
 import { required, requiredIf, withMessage } from '@core/packages/form-validation'
-import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { useValidatedForm } from '@core/packages/validated-form'
 import { SR_ACCESS_MODE } from '@core/types/storage-repository.type.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
+import { formatSize } from '@core/utils/size.util.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { toLower } from 'lodash-es'
 import { computed, type MaybeRefOrGetter, reactive, toRef, watch } from 'vue'
@@ -50,7 +54,28 @@ export function useNewSrForm(
     password: '',
     useAuth: false,
     preferredImageFormats: '',
+    nfsVersion: '',
+    nfsOptions: '',
+    serverPath: '',
+    subdirectory: '',
+    port: '',
+    iqn: undefined,
+    scsiId: '',
+    zfsLocation: '',
   })
+
+  const {
+    nfsExports,
+    iscsiIqns,
+    iscsiLuns,
+    hbaDevices,
+    zfsPools,
+    existingSrUuids,
+    isProbing,
+    probeError,
+    scanServer,
+    waitForExistingSrsCheck,
+  } = useNewSrProbe(formData)
 
   const { pools, getPoolById } = useXoPoolCollection()
 
@@ -69,8 +94,13 @@ export function useNewSrForm(
       ({
         lvm: t('lvm'),
         ext: t('ext'),
+        zfs: t('zfs'),
+        hba: t('hba'),
+        iscsi: t('iscsi'),
+        nfs: t('nfs'),
         smb: t('smb'),
         local: t('local'),
+        nfsiso: t('nfsiso'),
         smbiso: t('smbiso'),
       }) satisfies Record<NewSrType, string>
   )
@@ -123,11 +153,60 @@ export function useNewSrForm(
     }))
   )
 
-  const requiresEraseConfirm = computed(() => {
+  const usesServerScan = computed(
+    () => formData.type === 'nfs' || formData.type === 'nfsiso' || formData.type === 'iscsi'
+  )
+
+  const scsiDevices = computed(() =>
+    formData.type === 'hba'
+      ? (hbaDevices.value ?? []).map(device => ({
+          scsiId: device.scsiId,
+          label: `${device.vendor} ${device.id}: ${device.scsiId} - LUN: ${device.lun} - ${device.path} (${formatSize(device.size, 2)})`,
+        }))
+      : (iscsiLuns.value ?? []).map(lun => ({
+          scsiId: lun.scsiId,
+          label: `LUN ${lun.id}: ${lun.serial} - ${lun.size !== undefined ? formatSize(Number(lun.size), 2) : t('unknown')} - (${lun.vendor})`,
+        }))
+  )
+
+  const zfsPoolOptions = computed(() =>
+    Object.entries(zfsPools.value ?? {}).map(([name, { mountpoint }]) => ({
+      label: `${name} - ${mountpoint}`,
+      mountpoint,
+    }))
+  )
+
+  const eraseConfirmDescription = computed(() => {
     const srType = formData.type
 
-    return srType !== undefined && SR_TYPE_META[srType].requiresEraseConfirm
+    if (srType !== undefined && SR_TYPE_META[srType].requiresEraseConfirm) {
+      return t('sr-create-erase-confirm', { device: formData.device })
+    }
+
+    const device = scsiDevices.value.find(scsiDevice => scsiDevice.scsiId === formData.scsiId)?.label
+
+    if (device === undefined) {
+      return undefined
+    }
+
+    if (existingSrUuids.value === undefined) {
+      return t('sr-create-erase-confirm', { device })
+    }
+
+    if (existingSrUuids.value.length > 0) {
+      return t('sr-create-erase-existing-srs-confirm', { device, n: existingSrUuids.value.length })
+    }
+
+    return undefined
   })
+
+  const probeErrorExtras = computed(() =>
+    probeError.value !== undefined ? { error: toDangerMessage(probeError.value) } : {}
+  )
+
+  function getProbePlaceholder(results: unknown[] | undefined) {
+    return results?.length === 0 ? t('no-result') : ''
+  }
 
   const supportsPreferredImageFormats = computed(() => {
     const srType = formData.type
@@ -154,10 +233,22 @@ export function useNewSrForm(
           requiredIf: requiredIf(() => formData.type === 'lvm' || formData.type === 'ext'),
         },
         server: {
-          requiredIf: requiredIf(() => formData.type === 'smb' || formData.type === 'smbiso'),
+          requiredIf: requiredIf(() => usesServerScan.value || formData.type === 'smb' || formData.type === 'smbiso'),
         },
         path: {
           requiredIf: requiredIf(() => formData.type === 'local'),
+        },
+        serverPath: {
+          requiredIf: requiredIf(() => formData.type === 'nfs' || formData.type === 'nfsiso'),
+        },
+        iqn: {
+          requiredIf: requiredIf(() => formData.type === 'iscsi'),
+        },
+        scsiId: {
+          requiredIf: requiredIf(() => formData.type === 'iscsi' || formData.type === 'hba'),
+        },
+        zfsLocation: {
+          requiredIf: requiredIf(() => formData.type === 'zfs'),
         },
       }),
     },
@@ -197,6 +288,39 @@ export function useNewSrForm(
     option: { label: 'label', value: 'value' },
   })
 
+  const { id: nfsVersionSelectId } = useFormSelect('nfsVersion', [...NFS_VERSIONS], {
+    emptyOption: { label: t('default'), value: '' },
+    option: { label: version => version, value: version => version },
+  })
+
+  const { id: serverPathSelectId } = useFormSelect('serverPath', () => nfsExports.value ?? [], {
+    required: true,
+    loading: isProbing,
+    placeholder: () => getProbePlaceholder(nfsExports.value),
+    option: { id: 'path', label: 'path', value: 'path' },
+  })
+
+  const { id: iqnSelectId } = useFormSelect('iqn', () => iscsiIqns.value ?? [], {
+    required: true,
+    loading: isProbing,
+    placeholder: () => getProbePlaceholder(iscsiIqns.value),
+    option: { id: 'iqn', label: iqn => `${iqn.iqn} (${iqn.ip})`, value: iqn => iqn },
+  })
+
+  const { id: scsiIdSelectId } = useFormSelect('scsiId', scsiDevices, {
+    required: true,
+    loading: isProbing,
+    placeholder: () => getProbePlaceholder(formData.type === 'hba' ? hbaDevices.value : iscsiLuns.value),
+    option: { id: 'scsiId', label: 'label', value: 'scsiId' },
+  })
+
+  const { id: zfsLocationSelectId } = useFormSelect('zfsLocation', zfsPoolOptions, {
+    required: true,
+    loading: isProbing,
+    placeholder: () => getProbePlaceholder(zfsPools.value && zfsPoolOptions.value),
+    option: { id: 'mountpoint', label: 'label', value: 'mountpoint' },
+  })
+
   const nameInputBindings = useField('name', () => ({ label: t('name'), required: true }))
   const descriptionInputBindings = useField('description', () => ({
     label: t('description'),
@@ -223,10 +347,32 @@ export function useNewSrForm(
     }),
   }))
   const deviceInputBindings = useField('device', () => ({ label: t('device'), required: true }))
-  const serverInputBindings = useField('server', () => ({ label: t('server'), required: true }))
+  const serverInputBindings = useField('server', () => ({
+    label: t('server'),
+    required: true,
+    ...(usesServerScan.value && probeErrorExtras.value),
+  }))
   const pathInputBindings = useField('path', () => ({ label: t('path'), required: true }))
   const usernameInputBindings = useField('username', () => ({ label: t('username') }))
   const passwordInputBindings = useField('password', () => ({ label: t('password') }))
+  const nfsVersionSelectBindings = useSelect(nfsVersionSelectId, () => ({ label: t('version') }))
+  const nfsOptionsInputBindings = useField('nfsOptions', () => ({ label: t('options') }))
+  const serverPathSelectBindings = useSelect(serverPathSelectId, () => ({ label: t('path') }))
+  const subdirectoryInputBindings = useField('subdirectory', () => ({ label: t('subfolder'), prefix: '/' }))
+  const portInputBindings = useField('port', () => ({ label: t('port'), type: 'number' as const }))
+  const iqnSelectBindings = useSelect(iqnSelectId, () => ({ label: t('iscsi-iqn') }))
+  const scsiIdSelectBindings = useSelect(scsiIdSelectId, () => ({
+    label: formData.type === 'hba' ? t('device') : t('lun'),
+    ...(existingSrUuids.value !== undefined &&
+      existingSrUuids.value.length > 0 && {
+        warning: { content: t('sr-create-existing-srs', { n: existingSrUuids.value.length }), accent: 'warning' },
+      }),
+    ...(formData.type === 'hba' && probeErrorExtras.value),
+  }))
+  const zfsLocationSelectBindings = useSelect(zfsLocationSelectId, () => ({
+    label: t('zfs-pool'),
+    ...probeErrorExtras.value,
+  }))
 
   /** Set formData.hostId to the selected pool's master host */
   function selectPoolMaster() {
@@ -312,6 +458,10 @@ export function useNewSrForm(
       formData.password = ''
       formData.useAuth = false
       formData.preferredImageFormats = ''
+      formData.nfsVersion = ''
+      formData.nfsOptions = ''
+      formData.subdirectory = ''
+      formData.port = ''
     }
   )
 
@@ -344,20 +494,32 @@ export function useNewSrForm(
     return buildNewSrRestPayload(input)
   }
 
-  const { open: openEraseConfirmModal } = useOverlay({
-    component: () => import('@/modules/storage-repository/components/modal/SrCreateEraseConfirmModal.vue'),
-    events: { onConfirm: true, onCancel: true },
-  })
+  const { open: openEraseConfirmModal } = useTypeToConfirmModal()
 
   /** Validate the form and build its payload, once the user agreed to erase the device of an SR type that formats it */
   async function submit(): Promise<NewSrRestPayload | undefined> {
     const restPayload = await validateAndBuildPayload()
 
-    if (restPayload === undefined || !requiresEraseConfirm.value) {
+    if (restPayload === undefined) {
+      return undefined
+    }
+
+    await waitForExistingSrsCheck()
+
+    if (eraseConfirmDescription.value === undefined) {
       return restPayload
     }
 
-    const response = await openEraseConfirmModal({ props: { device: formData.device } })
+    const response = await openEraseConfirmModal({
+      props: {
+        accent: 'warning',
+        icon: 'status:warning-picto',
+        title: t('action:create-sr'),
+        description: eraseConfirmDescription.value,
+        confirmationText: t('action:create-sr'),
+        confirmLabel: t('action:create'),
+      },
+    })
 
     return response.event === 'onConfirm' ? restPayload : undefined
   }
@@ -378,6 +540,17 @@ export function useNewSrForm(
     useAuth: toRef(formData, 'useAuth'),
     supportsPreferredImageFormats,
     preferredImageFormatsSelectBindings,
+    nfsVersionSelectBindings,
+    nfsOptionsInputBindings,
+    serverPathSelectBindings,
+    subdirectoryInputBindings,
+    portInputBindings,
+    iqnSelectBindings,
+    scsiIdSelectBindings,
+    zfsLocationSelectBindings,
+    isProbing,
+    usesServerScan,
+    scanServer,
     submit,
   }
 }

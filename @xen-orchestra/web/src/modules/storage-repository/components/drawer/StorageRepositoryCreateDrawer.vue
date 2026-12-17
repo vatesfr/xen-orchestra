@@ -46,20 +46,55 @@
           <!-- LVM or EXT -->
           <FormTextInput v-if="type === 'lvm' || type === 'ext'" v-bind="deviceInputBindings" />
 
-          <!-- SMB or SMBISO -->
-          <div v-else-if="type === 'smb' || type === 'smbiso'">
+          <!-- SMB, SMBISO, NFS, NFSISO or iSCSI -->
+          <div v-else-if="isNfs || supportsAuth" class="server">
             <FormTextInput v-bind="serverInputBindings" />
-            <UiCheckbox v-model="useAuth" accent="brand">{{ t('with-auth') }}</UiCheckbox>
+            <UiCheckbox v-if="supportsAuth" v-model="useAuth" accent="brand">{{ t('with-auth') }}</UiCheckbox>
+            <UiButton
+              v-if="usesServerScan"
+              accent="brand"
+              variant="secondary"
+              size="medium"
+              left-icon="action:search"
+              :busy="isProbing"
+              @click="scanServer()"
+            >
+              {{ t('action:search') }}
+            </UiButton>
           </div>
 
           <!-- LOCAL -->
           <FormTextInput v-else-if="type === 'local'" v-bind="pathInputBindings" />
+
+          <FormSelect v-else-if="type === 'hba'" v-bind="scsiIdSelectBindings" />
+
+          <FormSelect v-else-if="type === 'zfs'" v-bind="zfsLocationSelectBindings" />
         </div>
 
-        <!-- SMB or SMBISO with auth -->
-        <div v-if="(type === 'smb' || type === 'smbiso') && useAuth" class="row">
+        <template v-if="isNfs">
+          <div class="row">
+            <FormSelect v-bind="nfsVersionSelectBindings" />
+            <FormTextInput v-bind="nfsOptionsInputBindings" />
+          </div>
+          <div class="row">
+            <FormSelect v-bind="serverPathSelectBindings" />
+            <FormTextInput v-bind="subdirectoryInputBindings" />
+          </div>
+        </template>
+
+        <div v-if="type === 'iscsi'" class="row">
+          <FormTextInput v-bind="portInputBindings" />
+        </div>
+
+        <!-- SMB, SMBISO or iSCSI with auth -->
+        <div v-if="supportsAuth && useAuth" class="row">
           <FormTextInput v-bind="usernameInputBindings" />
           <FormPasswordInput v-bind="passwordInputBindings" />
+        </div>
+
+        <div v-if="type === 'iscsi'" class="row">
+          <FormSelect v-bind="iqnSelectBindings" />
+          <FormSelect v-bind="scsiIdSelectBindings" />
         </div>
 
         <!-- PREFERRED IMAGE FORMATS -->
@@ -91,9 +126,11 @@ import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
 import VtsOption from '@core/components/select/VtsOption.vue'
+import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { poolId, hostId } = defineProps<{
@@ -124,11 +161,26 @@ const {
   useAuth,
   supportsPreferredImageFormats,
   preferredImageFormatsSelectBindings,
+  nfsVersionSelectBindings,
+  nfsOptionsInputBindings,
+  serverPathSelectBindings,
+  subdirectoryInputBindings,
+  portInputBindings,
+  iqnSelectBindings,
+  scsiIdSelectBindings,
+  zfsLocationSelectBindings,
+  isProbing,
+  usesServerScan,
+  scanServer,
   submit,
 } = useNewSrForm(
   () => poolId,
   () => hostId
 )
+
+const isNfs = computed(() => type.value === 'nfs' || type.value === 'nfsiso')
+
+const supportsAuth = computed(() => type.value === 'smb' || type.value === 'smbiso' || type.value === 'iscsi')
 
 async function handleConfirm() {
   const restPayload = await submit()
@@ -163,6 +215,17 @@ async function handleConfirm() {
       & > * {
         width: calc(50% - 1.2rem);
       }
+    }
+  }
+
+  .server {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: 0.8rem;
+
+    & > :first-child {
+      align-self: stretch;
     }
   }
 
