@@ -4,6 +4,7 @@
     :id="wrapperController?.id"
     :aria-describedby="wrapperController?.describedBy"
     :class="className"
+    :disabled
     class="ui-input-tag"
     type="button"
   >
@@ -25,8 +26,9 @@ import {
 import { toVariants } from '@core/utils/to-variants.util.ts'
 import { computed } from 'vue'
 
-const { accent: rawAccent } = defineProps<{
+const { accent: rawAccent, disabled } = defineProps<{
   accent: InputAccent
+  disabled?: boolean
 }>()
 
 defineSlots<{
@@ -38,7 +40,7 @@ const { wrapperController, accent } = useInputWrapperController({
   accents: INPUT_WRAPPER_ACCENTS,
 })
 
-const className = computed(() => toVariants({ accent: accent.value }))
+const className = computed(() => toVariants({ accent: accent.value, disabled }))
 
 const isSuccessIconVisible = computed(() => accent.value === 'success')
 </script>
@@ -109,6 +111,18 @@ const isSuccessIconVisible = computed(() => accent.value === 'success')
     --hover-color: var(--color-danger-txt-hover);
     --active-color: var(--color-danger-txt-active);
     --selected-color: var(--color-danger-txt-base);
+  }
+
+  /* DISABLED */
+
+  &.disabled {
+    border-color: var(--color-neutral-txt-secondary);
+    background-color: var(--color-neutral-background-disabled);
+    cursor: not-allowed;
+
+    .icon {
+      color: var(--color-neutral-txt-secondary);
+    }
   }
 }
 </style>

@@ -6,6 +6,7 @@
     icon="action:edit"
     :disabled="!canEditBackupJob"
     :busy="isEditingBackupJob"
+    :restricted="isEditBackupJobRestricted"
     @click="editBackupJob()"
   >
     {{ t('action:edit') }}
@@ -24,7 +25,6 @@ const { backupJob } = defineProps<{
 
 const { t } = useI18n()
 
-const { editBackupJob, canEditBackupJob, isEditingBackupJob, editBackupJobErrorMessage } = useEditBackupJob(
-  () => backupJob
-)
+const { editBackupJob, canEditBackupJob, isEditingBackupJob, editBackupJobErrorMessage, isEditBackupJobRestricted } =
+  useEditBackupJob(() => backupJob)
 </script>

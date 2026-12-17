@@ -8,8 +8,10 @@ import UpdatesPage from '@/pages/pool/[id]/updates.vue'
 import { fetchGet } from '@/shared/utils/fetch.util.ts'
 import { createApiError } from '@/test/create-api-error.ts'
 import { createPool, OTHER_POOL_ID } from '@/test/create-pool.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
 import { mockedExport, mockModule } from '@/test/spy-on-module.ts'
 import type { PoolRollingUpdateRecovery } from '@vates/types'
@@ -194,5 +196,44 @@ describe('pool change', () => {
 
     expect(reloadPoolMissingPatches).not.toHaveBeenCalled()
     expect(wrapper.findComponent(PoolUpdatesStart).exists()).toBe(true)
+  })
+})
+
+describe('privilege to run a rolling update', () => {
+  function mountPage() {
+    return mount(UpdatesPage, {
+      props: { pool: createPool() },
+      global: createGlobalTestConfig({ stubs: { PoolUpdatesRun: true, PoolUpdatesStart: true, TaskSidePanel: true } }),
+    })
+  }
+
+  it('shows a restricted start, without reading the record, to a user without it', async () => {
+    currentUserMock.logInUser()
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(fetchGetMock).not.toHaveBeenCalled()
+    expect(wrapper.findComponent(PoolUpdatesStart).props('restricted')).toBe(true)
+  })
+
+  it('reads the record and shows the run to a user with it', async () => {
+    currentUserMock.logInUser([createPrivilege({ resource: 'pool', action: 'rolling-update' })])
+    fetchGetMock.mockResolvedValue(RUNNING)
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findComponent(PoolUpdatesRun).exists()).toBe(true)
+  })
+
+  it('shows a start which is not restricted to a user with it', async () => {
+    currentUserMock.logInUser([createPrivilege({ resource: 'pool', action: 'rolling-update' })])
+    fetchGetMock.mockRejectedValue(createApiError(404, { data: { type: 'rollingUpdateRecovery' } }))
+
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findComponent(PoolUpdatesStart).props('restricted')).toBe(false)
   })
 })

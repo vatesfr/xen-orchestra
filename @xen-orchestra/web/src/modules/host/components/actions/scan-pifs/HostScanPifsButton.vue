@@ -7,6 +7,7 @@
     :disabled="!canScanPifs"
     left-icon="action:scan"
     :busy="isScanningPifs"
+    :restricted="isScanPifsRestricted"
     @click="scanPifs()"
   >
     {{ t('scan-pifs') }}
@@ -31,5 +32,6 @@ const {
   canRun: canScanPifs,
   isRunning: isScanningPifs,
   errorMessage: scanPifsErrorMessage,
+  isRestricted: isScanPifsRestricted,
 } = useXoHostScanPifsJob(() => host)
 </script>

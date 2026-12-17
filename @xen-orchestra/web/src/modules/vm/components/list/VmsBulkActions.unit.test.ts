@@ -130,6 +130,16 @@ describe('with a selection', () => {
     expect(snapshotAction).toMatchObject({ busy: true, disabled: true, hint: 'Snapshot in progress…' })
     expect(deleteAction).toMatchObject({ disabled: true, hint: 'VM deletion is blocked', accent: 'danger' })
   })
+
+  it('restricts snapshot and delete when their jobs are restricted', () => {
+    useSnapshotJob.mockReturnValue(createJobResult(snapshot, { canRun: false, isRestricted: true }))
+    useDelete.mockReturnValue(createJobResult(deleteVms, { canRun: false, isRestricted: true }))
+
+    const { snapshotAction, deleteAction } = findActions(mountBulkActions())
+
+    expect(snapshotAction.restricted).toBe(true)
+    expect(deleteAction.restricted).toBe(true)
+  })
 })
 
 describe('edit', () => {
@@ -165,6 +175,12 @@ describe('edit', () => {
 
     expect(getEditedVm()).toBeUndefined()
     expect(editAction).toMatchObject({ disabled: true, hint: t('select-only-one-vm') })
+  })
+
+  it('restricts edit when the edition of the selected VM is restricted', () => {
+    vmEdit.setState({ isRestricted: true })
+
+    expect(findActions(mountBulkActions()).editAction.restricted).toBe(true)
   })
 
   it('reflects the state of the edit job', () => {

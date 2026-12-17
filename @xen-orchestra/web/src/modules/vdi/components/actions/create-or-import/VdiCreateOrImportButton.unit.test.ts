@@ -5,13 +5,14 @@ import { createJobStub, toJobComposableResult } from '@/test/create-job-result.t
 import { t } from '@/test/i18n.ts'
 import { itRunsJobFromButton } from '@/test/job-button.ts'
 import { VDI_FORM_VM } from '@/test/vdi-form-fixtures.ts'
+import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 
 // The composable runs the creation job, which calls the REST API
 const vdiCreateOrImport = createJobStub(useVdiCreateOrImport, result =>
   toJobComposableResult(result, 'openCreateOrImportDrawer', 'isCreatingVdi')
 )
 
-itRunsJobFromButton<VdiFormTarget>(VdiCreateOrImportButton, {
+const mountButton = itRunsJobFromButton<VdiFormTarget>(VdiCreateOrImportButton, {
   targetProp: 'target',
   createTarget: () => ({ vm: VDI_FORM_VM }),
   job: vdiCreateOrImport,
@@ -20,4 +21,10 @@ itRunsJobFromButton<VdiFormTarget>(VdiCreateOrImportButton, {
   toJobTarget: target => target,
   // Only an SR target makes the composable refuse to open the drawer
   errorMessage: t('sr-is-unwritable'),
+})
+
+it('is restricted when the creation and the import of a VDI are restricted', () => {
+  vdiCreateOrImport.setState({ isRestricted: true })
+
+  expect(mountButton().getComponent(VtsActionButton).props('restricted')).toBe(true)
 })

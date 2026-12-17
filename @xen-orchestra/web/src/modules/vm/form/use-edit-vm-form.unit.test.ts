@@ -1,6 +1,8 @@
 import { useEditVmForm } from '@/modules/vm/form/use-edit-vm-form.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createVm } from '@/test/create-vm.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 
@@ -79,6 +81,40 @@ describe('tagsInputBindings', () => {
 
     expect(form.tagsInputBindings.edited).toBe(false)
   })
+})
+
+describe('for a user allowed to edit the tags only', () => {
+  beforeEach(() => {
+    currentUserMock.logInUser([createPrivilege({ resource: 'vm', action: 'update:tags' })])
+  })
+
+  it('disables the name and the description, and tells why', () => {
+    const form = mountEditVmForm()
+    const restriction = { disabled: true, disabledReason: form.t('permission-required') }
+
+    expect(form.nameInputBindings).toMatchObject(restriction)
+    expect(form.descriptionInputBindings).toMatchObject(restriction)
+  })
+
+  it('leaves the tags editable, without a reason', () => {
+    expect(mountEditVmForm().tagsInputBindings).toMatchObject({ restricted: false, disabledReason: undefined })
+  })
+})
+
+it('restricts the tags of a user not allowed to edit them, and tells why', () => {
+  currentUserMock.setAdmin(false)
+
+  const form = mountEditVmForm()
+
+  expect(form.tagsInputBindings).toMatchObject({ restricted: true, disabledReason: form.t('permission-required') })
+})
+
+it('disables no field of an admin', () => {
+  const form = mountEditVmForm()
+
+  expect(form.nameInputBindings).toMatchObject({ disabled: false, disabledReason: undefined })
+  expect(form.descriptionInputBindings).toMatchObject({ disabled: false, disabledReason: undefined })
+  expect(form.tagsInputBindings).toMatchObject({ restricted: false, disabledReason: undefined })
 })
 
 describe('validateAndBuildPayload', () => {

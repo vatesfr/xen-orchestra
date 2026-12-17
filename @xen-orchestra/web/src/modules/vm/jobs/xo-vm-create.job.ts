@@ -1,3 +1,5 @@
+import { poolFields, useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, defineJobArg, JobError, JobRunningError } from '@core/packages/job'
@@ -59,6 +61,8 @@ const payloadsArg = defineJobArg<Ref<TCreateVmPayload>>({
 export const useXoVmCreateJob = defineJob('vm.create', [payloadsArg], () => {
   const { monitorTask } = useXoTaskUtils()
   const { t } = useI18n()
+  const { getPoolsByIds } = useXoPoolCollection()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     run(payloads): Promise<PromiseSettledResult<XoVm['id']>[]> {
@@ -107,6 +111,10 @@ export const useXoVmCreateJob = defineJob('vm.create', [payloadsArg], () => {
           throw new JobError(t('job:arg:sr-vdi-required'))
         }
       })
+
+      const pools = getPoolsByIds(payloads.map(payload => payload.value.poolId))
+
+      requirePrivilege({ resource: 'pool', action: 'create:vm', objects: pools, knownFields: poolFields })
     },
   }
 })

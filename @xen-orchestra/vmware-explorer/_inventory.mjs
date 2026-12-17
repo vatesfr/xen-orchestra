@@ -1,4 +1,4 @@
-import { parseDatastorePath } from './_paths.mjs'
+import { normalizeDatastorePath, parseDatastorePath } from './_paths.mjs'
 import { UNSAFE_KEYS } from './parsers/utils.mjs'
 import { asArray } from './soap/normalize.mjs'
 
@@ -79,7 +79,7 @@ const CONTROLLER_PREFIXES = {
  * @typedef {{ name?: string }} RawDatacenter
  * @typedef {{ name?: string, parent?: unknown }} RawCluster
  * @typedef {{ name?: string, parent?: unknown }} RawHost
- * @typedef {{ summary?: { name?: string, type?: string, capacity?: unknown, freeSpace?: unknown }, host?: unknown }} RawDatastore
+ * @typedef {{ summary?: { name?: string, type?: string, url?: string, capacity?: unknown, freeSpace?: unknown }, host?: unknown }} RawDatastore
  * @typedef {{ parent?: unknown }} RawChild
  * @typedef {{ name?: string }} RawNetwork
  * @typedef {{ name?: string, version?: string, instanceUuid?: string }} RawAboutInfo
@@ -107,6 +107,8 @@ const CONTROLLER_PREFIXES = {
  * @property {string} label
  * @property {number} capacity - in bytes
  * @property {string | undefined} datastore - managed object reference
+ * @property {string | undefined} [datastoreUrl] - `/vmfs/volumes/<uuid>`, as the import records it on a VDI: only set
+ * by {@link buildInventory}
  * @property {string | undefined} diskMode - `persistent`, `independent_persistent`…
  * @property {boolean} rdm - raw device mapping, which cannot be read through the datastore
  * @property {boolean} encrypted
@@ -388,7 +390,11 @@ export function buildInventory({
         datastores: refsOf(properties.datastore),
         currentSnapshot: refOf(snapshot?.currentSnapshot),
         snapshotCount: countSnapshots(snapshot?.rootSnapshotList),
-        disks,
+        disks: disks.map(disk => {
+          // an inaccessible datastore can come without its summary
+          const url = datastores[disk.datastore]?.summary?.url
+          return { ...disk, datastoreUrl: url === undefined ? undefined : normalizeDatastorePath(url) }
+        }),
         nics,
       }
     }),

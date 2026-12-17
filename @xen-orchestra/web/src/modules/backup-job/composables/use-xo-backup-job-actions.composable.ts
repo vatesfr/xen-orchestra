@@ -25,6 +25,7 @@ export function useXoBackupJobActions(rawBackupJob: MaybeRefOrGetter<FrontAnyXoB
     canRun: canChangeBackupJobsState,
     isRunning: isChangingBackupJobsState,
     errorMessage: changeBackupJobsStateErrorMessage,
+    isRestricted: isChangeBackupJobsStateRestricted,
   } = useXoBackupJobChangeStateJob(
     () => [backupJob.value],
     () => !isEnabled.value
@@ -35,6 +36,7 @@ export function useXoBackupJobActions(rawBackupJob: MaybeRefOrGetter<FrontAnyXoB
     canRun: canRunBackupJobs,
     isRunning: isRunningBackupJobs,
     errorMessage: runBackupJobsErrorMessage,
+    isRestricted: isRunBackupJobsRestricted,
   } = useXoBackupJobRunJob(() => [backupJob.value])
 
   const {
@@ -42,12 +44,19 @@ export function useXoBackupJobActions(rawBackupJob: MaybeRefOrGetter<FrontAnyXoB
     canRun: canDuplicateBackupJobs,
     isRunning: isDuplicatingBackupJobs,
     errorMessage: duplicateBackupJobsErrorMessage,
+    isRestricted: isDuplicateBackupJobsRestricted,
   } = useXoBackupJobDuplicateJob(() => [backupJob.value])
 
-  const { deleteBackupJobs, canDeleteBackupJobs, isDeletingBackupJobs, deleteBackupJobsErrorMessage } =
-    useBackupJobDelete(() => [backupJob.value])
+  const {
+    deleteBackupJobs,
+    canDeleteBackupJobs,
+    isDeletingBackupJobs,
+    deleteBackupJobsErrorMessage,
+    isDeleteBackupJobsRestricted,
+  } = useBackupJobDelete(() => [backupJob.value])
 
-  const { editBackupJob, canEditBackupJob, isEditingBackupJob, editBackupJobErrorMessage } = useEditBackupJob(backupJob)
+  const { editBackupJob, canEditBackupJob, isEditingBackupJob, editBackupJobErrorMessage, isEditBackupJobRestricted } =
+    useEditBackupJob(backupJob)
 
   const editAction = computed(
     (): LeafActionItem => ({
@@ -57,6 +66,7 @@ export function useXoBackupJobActions(rawBackupJob: MaybeRefOrGetter<FrontAnyXoB
       disabled: !canEditBackupJob.value,
       busy: isEditingBackupJob.value,
       hint: editBackupJobErrorMessage.value,
+      restricted: isEditBackupJobRestricted.value,
     })
   )
 
@@ -68,6 +78,7 @@ export function useXoBackupJobActions(rawBackupJob: MaybeRefOrGetter<FrontAnyXoB
       disabled: !canChangeBackupJobsState.value,
       busy: isChangingBackupJobsState.value,
       hint: changeBackupJobsStateErrorMessage.value,
+      restricted: isChangeBackupJobsStateRestricted.value,
     })
   )
 
@@ -79,6 +90,7 @@ export function useXoBackupJobActions(rawBackupJob: MaybeRefOrGetter<FrontAnyXoB
       disabled: !canRunBackupJobs.value,
       busy: isRunningBackupJobs.value,
       hint: runBackupJobsErrorMessage.value,
+      restricted: isRunBackupJobsRestricted.value,
     })
   )
 
@@ -90,6 +102,7 @@ export function useXoBackupJobActions(rawBackupJob: MaybeRefOrGetter<FrontAnyXoB
       disabled: !canDuplicateBackupJobs.value,
       busy: isDuplicatingBackupJobs.value,
       hint: duplicateBackupJobsErrorMessage.value,
+      restricted: isDuplicateBackupJobsRestricted.value,
     })
   )
 
@@ -103,6 +116,7 @@ export function useXoBackupJobActions(rawBackupJob: MaybeRefOrGetter<FrontAnyXoB
       disabled: !canDeleteBackupJobs.value,
       busy: isDeletingBackupJobs.value,
       hint: deleteBackupJobsErrorMessage.value,
+      restricted: isDeleteBackupJobsRestricted.value,
     })
   )
 

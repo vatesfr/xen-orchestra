@@ -20,22 +20,25 @@
     <VtsColumn>
       <UiCard>
         <UiCardTitle>{{ t('rolling-update:before-you-start') }}</UiCardTitle>
-        <VtsStateHero v-if="!isPrecheckReady" format="card" type="busy" size="medium" />
-        <VtsStateHero v-else-if="hasPrecheckError" format="card" type="error" size="small">
-          {{ t('error-no-data') }}
-        </VtsStateHero>
-        <ul v-else class="checks">
-          <li v-for="check in checks" :key="check.id">
-            <PoolUpdatesCheck :check :pool />
-          </li>
-        </ul>
+        <template v-if="!restricted">
+          <VtsStateHero v-if="!isPrecheckReady" format="card" type="busy" size="medium" />
+          <VtsStateHero v-else-if="hasPrecheckError" format="card" type="error" size="small">
+            {{ t('error-no-data') }}
+          </VtsStateHero>
+          <ul v-else class="checks">
+            <li v-for="check in checks" :key="check.id">
+              <PoolUpdatesCheck :check :pool />
+            </li>
+          </ul>
+        </template>
         <VtsButtonGroup>
           <UiButton
             variant="primary"
             accent="brand"
             size="medium"
             :busy="isStarting"
-            :disabled="!canStart"
+            :disabled="!canStart && !restricted"
+            :restricted
             @click="emit('start')"
           >
             {{ t('action:start-rolling-update') }}
@@ -59,12 +62,14 @@ import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { pool, isStarting } = defineProps<{
+const { pool, isStarting, restricted } = defineProps<{
   pool: FrontXoPool
   isStarting: boolean
   canStart: boolean
+  restricted?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -76,7 +81,12 @@ const { t } = useI18n()
 const { poolMissingPatches, arePoolMissingPatchesReady, hasPoolMissingPatchesError } =
   useXoPoolMissingPatchesCollection({}, () => pool.id)
 
-const { checks, isPrecheckReady, hasPrecheckError } = useXoPoolRollingUpdatePrecheck({}, () => pool.id)
+const isPrecheckEnabled = computed(() => !restricted)
+
+const { checks, isPrecheckReady, hasPrecheckError } = useXoPoolRollingUpdatePrecheck(
+  { isEnabled: isPrecheckEnabled },
+  () => pool.id
+)
 </script>
 
 <style lang="postcss" scoped>

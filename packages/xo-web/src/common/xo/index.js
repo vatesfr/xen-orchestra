@@ -1068,6 +1068,23 @@ export const setPoolMaster = host =>
     }),
   }).then(() => _call('pool.setPoolMaster', { host: resolveId(host) }), noop)
 
+const alertVmsInvalidHvmSerial = (title, error) =>
+  alert(
+    title,
+    <div className='text-danger'>
+      <p>
+        <Icon icon='alarm' /> {_('rpuVmsInvalidHvmSerial')}
+      </p>
+      <ul>
+        {error.data.actual.map(({ id, field, value, commands }) => (
+          <li key={id}>
+            {renderXoItemFromId(id)} ({id}): {field}:hvm_serial = "{value}"<pre>{commands.join('\n')}</pre>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+
 export const rollingPoolReboot = async pool => {
   const poolId = resolveId(pool)
   await confirm({
@@ -1109,6 +1126,9 @@ export const rollingPoolReboot = async pool => {
           icon: 'pool-rolling-reboot',
         })
         return rpr({ bypassBackupCheck, shutdownPinnedVms: true })
+      }
+      if (incorrectState.is(error, { property: 'vmsInvalidHvmSerial' })) {
+        return alertVmsInvalidHvmSerial(_('rollingPoolReboot'), error)
       }
       throw error
     }
@@ -1607,6 +1627,9 @@ export const rollingPoolUpdate = async poolId => {
           icon: 'pool-rolling-update',
         })
         return rpu({ ...options, shutdownPinnedVms: true })
+      }
+      if (incorrectState.is(err, { property: 'vmsInvalidHvmSerial' })) {
+        return alertVmsInvalidHvmSerial(_('rollingPoolUpdate'), err)
       }
       if (incorrectState.is(err, { property: 'partiallyUpdatedPool' })) {
         await confirm({

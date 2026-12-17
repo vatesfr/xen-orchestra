@@ -1,15 +1,17 @@
 import { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
 import { xoVdisArg } from '@/modules/vdi/jobs/xo-vdi-args.ts'
-import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
-import { xoVmArg } from '@/modules/vm/jobs/xo-vm-args.ts'
+import { type FrontXoVdi, vdiFields } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
+import { xoOptionalVmArg } from '@/modules/vm/jobs/xo-vm-args.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { fetchDelete } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
 
-export const useXoVdiDeleteJob = defineJob('vdi.delete', [xoVdisArg, xoVmArg], () => {
+export const useXoVdiDeleteJob = defineJob('vdi.delete', [xoVdisArg, xoOptionalVmArg], () => {
   const { t } = useI18n()
   const { useGetVbdsByIds } = useXoVbdCollection()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(vdis: FrontXoVdi[]) {
@@ -42,6 +44,8 @@ export const useXoVdiDeleteJob = defineJob('vdi.delete', [xoVdisArg, xoVmArg], (
       if (attachedVbds.length > 0) {
         throw new JobError(attachedVbds.some(vbd => vbd.VM === vm?.id) ? t('vm-running') : t('vdi-in-use'))
       }
+
+      requirePrivilege({ resource: 'vdi', action: 'delete', objects: vdis, knownFields: vdiFields })
     },
   }
 })
