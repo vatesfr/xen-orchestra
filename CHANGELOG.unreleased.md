@@ -31,6 +31,7 @@
 
 <!--packages-start-->
 
+- complex-matcher minor
 - xo-web minor
 
 <!--packages-end-->
