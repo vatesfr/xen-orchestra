@@ -82,6 +82,14 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
 
   const selectedHost = computed(() => poolHosts.value.find(host => host.id === formData.hostId))
 
+  const hostStorageRepositories = computed(() =>
+    poolStorageRepositories.value.filter(sr => sr.shared || sr.$container === formData.hostId)
+  )
+
+  function isHostStorageRepository(srId: FrontXoSr['id'] | undefined) {
+    return hostStorageRepositories.value.some(sr => sr.id === srId)
+  }
+
   const selectedCacheSr = computed(() => getSrById(formData.cacheSrId))
 
   function getDiskSettings(diskId: string): RestoreVmBackupArchiveLiveDiskSettings {
@@ -135,10 +143,26 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
     () => formData.poolId,
     () => {
       formData.hostId = poolMasterHost.value?.id
-      formData.cacheSrId = poolDefaultStorageRepository.value?.id
 
       formData.disks.forEach(disk => {
         disk.srId = undefined
+      })
+    }
+  )
+
+  watch(
+    () => formData.hostId,
+    () => {
+      if (!isHostStorageRepository(formData.cacheSrId)) {
+        const defaultSrId = poolDefaultStorageRepository.value?.id
+
+        formData.cacheSrId = isHostStorageRepository(defaultSrId) ? defaultSrId : undefined
+      }
+
+      formData.disks.forEach(disk => {
+        if (disk.srId !== undefined && !isHostStorageRepository(disk.srId)) {
+          disk.srId = undefined
+        }
       })
     }
   )
@@ -160,7 +184,7 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
     option: { label: 'name_label', value: 'id' },
   })
 
-  const { id: cacheSrSelectId } = useFormSelect('cacheSrId', poolStorageRepositories, {
+  const { id: cacheSrSelectId } = useFormSelect('cacheSrId', hostStorageRepositories, {
     searchable: true,
     required: true,
     disabled: () => formData.poolId === undefined,
@@ -310,7 +334,7 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
     selectedPool,
     selectedHost,
     selectedCacheSr,
-    poolStorageRepositories,
+    hostStorageRepositories,
     diskRows,
     diskActionOptions,
     defaultSrLabel,

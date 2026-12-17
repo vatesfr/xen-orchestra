@@ -48,7 +48,9 @@ export function useRestoreVmBackupArchiveDestination(
 
   const selectedPool = computed(() => getPoolById(poolId.value))
 
-  const poolStorageRepositories = computed(() => srs.value.filter(sr => isWritableSrOfPool(sr, poolId.value)))
+  const poolStorageRepositories = computed(() =>
+    srs.value.filter(sr => isWritableSrOfPool(sr, poolId.value) && sr.other_config['xo:live-mount'] === undefined)
+  )
 
   const poolHosts = computed(() => (poolId.value === undefined ? [] : (hostsByPool.value.get(poolId.value) ?? [])))
 
