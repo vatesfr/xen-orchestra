@@ -1417,6 +1417,7 @@
   "new-network:select-interface": "Select an interface",
   "new-traffic-rule:add": "Add new traffic rule",
   "new-traffic-rule:error-message": "An error occurred while creating the traffic rule. Please review your configuration settings and try again.",
+  "new-user:email-address": "Email address (currently used for sign in)",
   "new-user:error-already-exists": "A user with this username or email address already exists.",
   "new-user:error-message": "An error occurred while creating the user. Please review your settings and try again.",
   "new-vdi:accepted-formats": "Accepted formats: {formats}",
