@@ -36,9 +36,11 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
+import { useTableSort } from '@core/packages/table'
 import { useSrColumns } from '@core/tables/column-sets/sr-columns.ts'
 import { type SrScope } from '@core/types/storage-repository.type.ts'
 import { shouldShowTargetCount } from '@core/utils/sr.utils.ts'
+import { getUsageRatio } from '@core/utils/usage-ratio.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -80,8 +82,6 @@ const state = useTableState({
   },
 })
 
-const { pageRecords: paginatedSrs, paginationBindings } = usePagination('srs', filteredSrs)
-
 const { getSrPbdsSignature } = useGetPbdsInScope()
 
 function getPrimaryIcon(sr: XenApiSr) {
@@ -94,6 +94,22 @@ function getPrimaryIcon(sr: XenApiSr) {
     tooltip: t('default-storage-repository'),
   }
 }
+
+const getAccessModeLabel = (sr: XenApiSr) => (sr.shared ? t('shared') : t('local'))
+
+const srSort = useTableSort({
+  sortBy: {
+    storageRepository: (sr: XenApiSr) => sr.name_label,
+    description: (sr: XenApiSr) => sr.name_description,
+    storageFormat: (sr: XenApiSr) => sr.type,
+    accessMode: (sr: XenApiSr) => getAccessModeLabel(sr),
+    usedSpace: (sr: XenApiSr) => getUsageRatio(sr.physical_utilisation, sr.physical_size),
+  },
+  defaultSort: { columnId: 'storageRepository', direction: 'asc' },
+  queryParam: 'srs.sort',
+})
+
+const { pageRecords: paginatedSrs, paginationBindings } = usePagination('srs', filteredSrs, { sort: srSort })
 
 const { HeadCells, BodyCells } = useSrColumns({
   exclude: ['checkbox'],
@@ -141,7 +157,7 @@ const { HeadCells, BodyCells } = useSrColumns({
         }),
       description: r => r(sr.name_description),
       storageFormat: r => r(sr.type),
-      accessMode: r => r(sr.shared ? t('shared') : t('local')),
+      accessMode: r => r(getAccessModeLabel(sr)),
       usedSpace: r => r(sr.physical_utilisation, sr.physical_size),
       actions: r =>
         r({
@@ -176,6 +192,7 @@ const { HeadCells, BodyCells } = useSrColumns({
         }),
     }
   },
+  sort: srSort,
 })
 </script>
 

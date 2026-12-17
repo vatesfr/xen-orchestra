@@ -1,5 +1,5 @@
 <template>
-  <VtsTable class="hosts-patches-table" :state :class="{ desktop: uiStore.isMedium }">
+  <VtsTable :state sticky="right">
     <thead>
       <tr>
         <HeadCells />
@@ -18,7 +18,6 @@ import type { XenApiPatchWithHostRefs } from '@/composables/host-patches.composa
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
 import { useTableState } from '@core/composables/table-state.composable.ts'
-import { useUiStore } from '@core/stores/ui.store.ts'
 import { usePatchColumns } from '@core/tables/column-sets/patch-columns.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -29,7 +28,6 @@ const { patches, busy } = defineProps<{
 }>()
 
 const { t } = useI18n()
-const uiStore = useUiStore()
 
 const sortedPatches = computed(() =>
   [...patches].sort((patch1, patch2) => {
@@ -45,7 +43,8 @@ const sortedPatches = computed(() =>
 
 const state = useTableState({
   busy: () => busy,
-  empty: () => (patches.length === 0 ? { type: 'all-good', message: t('patches-up-to-date') } : false),
+  empty: () =>
+    patches.length === 0 ? { type: 'all-done', message: t('patches-up-to-date'), size: 'extra-small' } : false,
 })
 
 const { HeadCells, BodyCells } = usePatchColumns({
@@ -55,9 +54,3 @@ const { HeadCells, BodyCells } = usePatchColumns({
   }),
 })
 </script>
-
-<style lang="postcss" scoped>
-.hosts-patches-table.desktop {
-  max-width: 45rem;
-}
-</style>

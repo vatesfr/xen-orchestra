@@ -1,7 +1,8 @@
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
+import type { TableItemsSort } from '@core/packages/table'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { clamp, useLocalStorage } from '@vueuse/core'
-import { computed, type MaybeRefOrGetter, ref } from 'vue'
+import { computed, type MaybeRefOrGetter, ref, toValue, watch } from 'vue'
 
 export type PaginationBindings = {
   showBy: number
@@ -17,8 +18,17 @@ export type PaginationBindings = {
   onPrevious: () => void
 }
 
-export function usePagination<T>(id: string, _records: MaybeRefOrGetter<T[]>, options?: { ignoreRoute?: boolean }) {
-  const records = toComputed(_records)
+export function usePagination<T>(
+  id: string,
+  _records: MaybeRefOrGetter<T[]>,
+  options?: {
+    ignoreRoute?: boolean
+    sort?: Pick<TableItemsSort<T>, 'sortItems' | 'activeSort'>
+  }
+) {
+  const sort = options?.sort
+
+  const records = sort === undefined ? toComputed(_records) : computed(() => sort.sortItems(toValue(_records)))
 
   const showBy = useLocalStorage(`${id}.per-page`, 24)
 
@@ -84,6 +94,10 @@ export function usePagination<T>(id: string, _records: MaybeRefOrGetter<T[]>, op
 
   function goToLastPage() {
     startIndex.value = records.value.length - 1
+  }
+
+  if (sort !== undefined) {
+    watch(sort.activeSort, () => goToFirstPage())
   }
 
   const paginationBindings = computed<PaginationBindings>(() => ({

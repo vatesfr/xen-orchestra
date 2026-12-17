@@ -23,6 +23,13 @@ export async function signIn(credentials) {
 }
 
 signIn.description = 'sign in'
+signIn.params = {
+  email: { type: 'string', optional: true },
+  username: { type: 'string', optional: true },
+  password: { type: 'string', optional: true },
+  token: { type: 'string', optional: true },
+  otp: { type: 'string', optional: true },
+}
 signIn.permission = null // user does not need to be authenticated
 
 // -------------------------------------------------------------------

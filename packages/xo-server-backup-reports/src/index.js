@@ -72,6 +72,15 @@ const UNHEALTHY_VDI_CHAIN_ERROR = 'unhealthy VDI chain'
 const UNHEALTHY_VDI_CHAIN_MESSAGE =
   '(unhealthy VDI chain) Job canceled to protect the VDI chain. See https://docs.xen-orchestra.com/backup_troubleshooting#vdi-chain-protection'
 
+const byUser = user => (user === undefined ? '' : ` by ${user}`)
+
+// message of each type of abort info added by xo-server, with the user who requested it, if any
+const ABORT_INFO_MESSAGES = {
+  __proto__: null,
+  abortRequested: user => `abort requested${byUser(user)}`,
+  cleanupSkipRequested: user => `cleanup skip requested${byUser(user)}, the next run cleans what is left`,
+}
+
 const getAdditionalData = async (task, props) => {
   if (task.data?.type === 'remote') {
     const name = await props.xo.getRemote(task.data.id).then(
@@ -335,7 +344,11 @@ class BackupReportsXoPlugin {
         })
       }
 
-      if (taskLog.result !== undefined) {
+      // an interrupted VM (aborted, or whose run disappeared) may have a result, the error that stopped it
+      if (taskLog.status === 'interrupted') {
+        ++nInterrupted
+        interruptedVms.push({ taskLog, vm, snapshotSubtasks, srsSubTasks, remotesSubTasks })
+      } else if (taskLog.result !== undefined) {
         if (taskLog.status === 'skipped') {
           ++nSkipped
           skippedVms.push({
@@ -354,9 +367,6 @@ class BackupReportsXoPlugin {
         if (taskLog.status === 'failure') {
           ++nFailures
           failedTasks.push({ taskLog, vm, snapshotSubtasks, srsSubTasks, remotesSubTasks })
-        } else if (taskLog.status === 'interrupted') {
-          ++nInterrupted
-          interruptedVms.push({ taskLog, vm, snapshotSubtasks, srsSubTasks, remotesSubTasks })
         } else {
           ++nSuccesses
           successfulVms.push({ taskLog, vm, snapshotSubtasks, srsSubTasks, remotesSubTasks })
@@ -367,6 +377,18 @@ class BackupReportsXoPlugin {
     const nVmTasks = nSuccesses + nFailures + nSkipped + nInterrupted
 
     const context = {
+      // who requested the abort of the run, and the skip of its cleanup: xo-server adds an info with the type
+      // `abortRequested` or `cleanupSkipRequested` and the id of the user, if any, the other infos of the run are not
+      // shown in the report
+      abortInfos: await Promise.all(
+        (log.infos ?? [])
+          .filter(info => ABORT_INFO_MESSAGES[info.data?.type] !== undefined)
+          .map(async ({ data: { type, userId } }) => {
+            // the user may have been deleted since
+            const user = userId === undefined ? undefined : await xo.getUser(userId).catch(() => undefined)
+            return { message: ABORT_INFO_MESSAGES[type](user?.email ?? userId) }
+          })
+      ),
       jobName,
       log,
       customSubject: this._customSubject,

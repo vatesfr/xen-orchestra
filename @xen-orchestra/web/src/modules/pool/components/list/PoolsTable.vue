@@ -44,8 +44,10 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { useServerColumns } from '@core/tables/column-sets/server-columns.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
+import { getStatusSortValue } from '@core/utils/status-sort-value.util.ts'
 import { logicNot } from '@vueuse/math'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -94,7 +96,19 @@ const state = useTableState({
 
 const displayServers = computed(() => filteredServers.value.map(server => getDisplayData(server)))
 
-const { pageRecords: paginatedServers, paginationBindings } = usePagination('servers', displayServers)
+const serverSort = useTableSort({
+  sortBy: {
+    pool: (server: PoolDisplayData) => server.poolName,
+    hostIp: (server: PoolDisplayData) => server.masterHostIp,
+    status: (server: PoolDisplayData) => getStatusSortValue(server.poolStatus),
+    primaryHost: (server: PoolDisplayData) => server.primaryHostName,
+  },
+  queryParam: 'servers.sort',
+})
+
+const { pageRecords: paginatedServers, paginationBindings } = usePagination('servers', displayServers, {
+  sort: serverSort,
+})
 
 const { HeadCells, BodyCells } = useServerColumns({
   body: (server: PoolDisplayData) => {
@@ -115,9 +129,11 @@ const { HeadCells, BodyCells } = useServerColumns({
       run: connectServer,
       canRun: canConnectServer,
       isRunning: isConnectingServer,
+      isRestricted: isConnectServerRestricted,
     } = useXoServerConnectJob([serverIdArg])
 
-    const { disconnectServer, canDisconnectServer, isDisconnectingServer } = useServerDisconnect(() => server.id)
+    const { disconnectServer, canDisconnectServer, isDisconnectingServer, isDisconnectServerRestricted } =
+      useServerDisconnect(() => server.id)
 
     const {
       download: downloadBugTools,
@@ -133,7 +149,7 @@ const { HeadCells, BodyCells } = useServerColumns({
       }
     }
 
-    const { forgetServer, isForgettingServer } = useServerForget(
+    const { forgetServer, isForgettingServer, isForgetServerRestricted } = useServerForget(
       () => server.id,
       () => server.label
     )
@@ -165,6 +181,7 @@ const { HeadCells, BodyCells } = useServerColumns({
                   icon: 'action:disconnect',
                   busy: isDisconnectingServer.value,
                   disabled: !canDisconnectServer.value,
+                  restricted: isDisconnectServerRestricted.value,
                   onClick: () => disconnectServer(),
                   accent: 'danger',
                 }
@@ -173,6 +190,7 @@ const { HeadCells, BodyCells } = useServerColumns({
                   icon: 'action:connect',
                   busy: isConnectingServer.value,
                   disabled: !canConnectServer.value,
+                  restricted: isConnectServerRestricted.value,
                   onClick: () => handleConnect(),
                 },
             {
@@ -186,6 +204,7 @@ const { HeadCells, BodyCells } = useServerColumns({
               label: t('action:forget'),
               icon: 'action:forget',
               busy: isForgettingServer.value,
+              restricted: isForgetServerRestricted.value,
               onClick: () => forgetServer(),
               accent: 'danger',
             },
@@ -193,6 +212,7 @@ const { HeadCells, BodyCells } = useServerColumns({
         }),
     }
   },
+  sort: serverSort,
 })
 </script>
 

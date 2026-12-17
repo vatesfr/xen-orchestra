@@ -1,4 +1,4 @@
-import { Controller, Example, Get, Response, Route, Security, SuccessResponse, Tags } from 'tsoa'
+import { Controller, Example, Extension, Get, Response, Route, Security, SuccessResponse, Tags } from 'tsoa'
 import { inject } from 'inversify'
 import { provide } from 'inversify-binding-decorators'
 
@@ -38,6 +38,8 @@ export class McpController extends Controller {
    */
   @Security('none')
   @Example<McpStatus>({ enabled: true })
+  // polled by the MCP binary itself at startup, useless as an LLM tool
+  @Extension('x-mcp-exposure', 'deny')
   @Get('status')
   @SuccessResponse(ENABLED_RESPONSE.status, ENABLED_RESPONSE.description)
   @Response(DISABLED_RESPONSE.status, DISABLED_RESPONSE.description)

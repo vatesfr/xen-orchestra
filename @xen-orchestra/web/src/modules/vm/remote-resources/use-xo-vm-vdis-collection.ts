@@ -24,10 +24,11 @@ export const useXoVmVdisCollection = defineRemoteResource({
         const [id] = context.args
         const vmId = toValue(id)
 
-        const { getVbdsByIds } = await waitForCollection(useOncePerScope(useXoVbdCollection, context))
+        const { vbds } = await waitForCollection(useOncePerScope(useXoVbdCollection, context))
 
-        const vbds = getVbdsByIds(obj.$VBDs)
-        return vbds.some(vbd => vbd.VM === vmId)
+        const vdiVbdIds = new Set(obj.$VBDs)
+
+        return vbds.value.some(vbd => vbd.VM === vmId && vdiVbdIds.has(vbd.id))
       },
     }),
   state: (vmVdis, context) => {

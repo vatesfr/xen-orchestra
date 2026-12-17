@@ -20,10 +20,12 @@ import type { Readable } from 'node:stream'
 import { json, type Request as ExRequest } from 'express'
 import { noSuchObject } from 'xo-common/api-errors.js'
 import type {
+  AnyXoBackupArchive,
   BackupArchiveDiskMount,
   XoBackupDiskPartition,
   XoBackupRepository,
   XoHost,
+  XoSr,
   XoVmBackupArchive,
 } from '@vates/types'
 
@@ -31,6 +33,7 @@ import {
   asynchronousActionResp,
   badRequestResp,
   createdResp,
+  featureUnauthorized,
   forbiddenOperationResp,
   invalidParameters,
   noContentResp,
@@ -50,9 +53,9 @@ import {
   partialBackupArchives,
 } from '../open-api/oa-examples/backup-archive.oa-example.mjs'
 import { taskLocation } from '../open-api/oa-examples/task.oa-example.mjs'
-import { SendObjects } from '../helpers/helper.type.mjs'
-import { BackupArchiveService } from './backup-archive.service.mjs'
-import type { MountLiveDiskBody } from './backup-archive.type.mjs'
+import type { AuthenticatedRequest, SendObjects } from '../helpers/helper.type.mjs'
+import { BACKUP_ARCHIVE_TYPES, BackupArchiveService, type BackupArchiveType } from './backup-archive.service.mjs'
+import type { DeleteBackupArchivesBody, HealthCheckBody, MountLiveDiskBody } from './backup-archive.type.mjs'
 import { acl, autoBindService } from '../middlewares/acl.middleware.mjs'
 
 // MIME type of the archive streamed by the file-download routes, by requested format.
@@ -61,13 +64,30 @@ const DOWNLOAD_CONTENT_TYPES = {
   zip: 'application/zip',
 } as const
 
+/**
+ * Ids of the archives on which `POST /backup-archives/actions/delete` checks the privileges of the user.
+ *
+ * - administrators need no privilege: skip the lookup, which lists the backup repository
+ * - the body is validated by tsoa after the middlewares, so `ids` may not be an array yet: check nothing, tsoa
+ *   then rejects the body with a 422 before the deletion
+ */
+export function getArchiveIdsToCheckForDeletion({
+  req,
+  restApi,
+}: {
+  req: AuthenticatedRequest
+  restApi: RestApi
+}): AnyXoBackupArchive['id'][] {
+  return restApi.getCurrentUser().permission !== 'admin' && Array.isArray(req.body?.ids) ? req.body.ids : []
+}
+
 @Route('backup-archives')
 @Security('*')
 @Response(badRequestResp.status, badRequestResp.description)
 @Response(unauthorizedResp.status, unauthorizedResp.description)
 @Tags('backup-archives')
 @provide(BackupArchiveController)
-export class BackupArchiveController extends XoController<XoVmBackupArchive> {
+export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
   #backupArchiveService: BackupArchiveService
 
   constructor(
@@ -80,7 +100,11 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
 
   async getAllCollectionObjects({
     backupRepositories = [],
-  }: { backupRepositories?: (XoBackupRepository['id'] | '*')[] } = {}): Promise<XoVmBackupArchive[]> {
+    types = BACKUP_ARCHIVE_TYPES,
+  }: {
+    backupRepositories?: (XoBackupRepository['id'] | '*')[]
+    types?: readonly BackupArchiveType[]
+  } = {}): Promise<AnyXoBackupArchive[]> {
     const backupRepositoryIds: XoBackupRepository['id'][] = []
 
     if (backupRepositories.includes('*')) {
@@ -93,16 +117,10 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
       }
     }
 
-    const backupArchivesByRemote = await this.restApi.xoApp.listVmBackupsNg(backupRepositoryIds)
-    const vmBackupArchives = Object.values(backupArchivesByRemote)
-      .filter(backupsByVm => backupsByVm !== null)
-      .map(backupsByVm => Object.values(backupsByVm))
-      .flat(2)
-
-    return vmBackupArchives
+    return this.#backupArchiveService.listBackupArchives(backupRepositoryIds, types)
   }
 
-  getCollectionObject(id: XoVmBackupArchive['id']): Promise<XoVmBackupArchive> {
+  getCollectionObject(id: AnyXoBackupArchive['id']): Promise<AnyXoBackupArchive> {
     return this.#backupArchiveService.getBackupArchive(id)
   }
 
@@ -112,9 +130,21 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
    *
    * You can use the alias "*" in "backup-repository" to select all backup repositories.
    *
+   * Archives of every type (`xo-vm-backup`, `xo-config-backup` and `xo-pool-metadata-backup`) are returned
+   * unless "type" restricts them. Only the requested types are read from the backup repositories.
+   *
+   * The fields depend on the type, and "filter" drops every archive that does not have the field it tests:
+   * - all types: `id`, `type`, `backupRepository`, `jobId`, `scheduleId`, `timestamp`
+   *   (e.g. `timestamp:>1735689600000`, `jobId:<job id>`)
+   * - `xo-vm-backup` only: `vm`, `disks`, `mode`, `size`, `withMemory`, `isImmutable`
+   *   (e.g. `disks:length:>0` for archives with at least one disk, `mode:delta`, `vm:uuid:<VM uuid>`)
+   * - `xo-config-backup` and `xo-pool-metadata-backup` only: `jobName`, `scheduleName`
+   * - `xo-pool-metadata-backup` only: `pool`, `poolMaster` (e.g. `pool:uuid:<pool uuid>`)
+   *
    * @example backupRepositories ["c4284e12-37c9-7967-b9e8-83ef229c3e03", "1af95910-01b4-4e87-9c2f-d895cafe0776"]
-   * @example fields "id,backupRepository,disks"
-   * @example filter "disks:length:>0"
+   * @example types ["xo-vm-backup", "xo-config-backup"]
+   * @example fields "id,type,backupRepository,timestamp"
+   * @example filter "timestamp:>1735689600000"
    * @example limit 42
    */
   @Example(backupArchiveIds)
@@ -126,13 +156,14 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
   async getBackupArchives(
     @Request() req: ExRequest,
     @Query('backup-repository') backupRepositories?: string[],
+    @Query('type') types?: BackupArchiveType[],
     @Query() fields?: string,
     @Query() ndjson?: boolean,
     @Query() markdown?: boolean,
     @Query() filter?: string,
     @Query() limit?: number
-  ): SendObjects<Partial<Unbrand<XoVmBackupArchive>>> {
-    const backupArchives = await this.getObjects({ backupRepositories, filter })
+  ): SendObjects<Partial<Unbrand<AnyXoBackupArchive>>> {
+    const backupArchives = await this.getObjects({ backupRepositories, types, filter })
     return this.sendObjects(Object.values(backupArchives), req, {
       limit,
       privilege: { action: 'read', resource: 'backup-archive' },
@@ -143,7 +174,7 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
    * Required privilege:
    * - resource: backup-archive, action: read
    *
-   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc/xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
+   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc//xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
    */
   @Example(backupArchive)
   @Extension('x-mcp-exposure', 'allow')
@@ -158,8 +189,8 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
   )
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
   @Response(notFoundResp.status, notFoundResp.description)
-  async getBackupArchive(@Path() id: string): Promise<Unbrand<XoVmBackupArchive>> {
-    const backupArchive = await this.getObject(id as XoVmBackupArchive['id'])
+  async getBackupArchive(@Path() id: string): Promise<Unbrand<AnyXoBackupArchive>> {
+    const backupArchive = await this.getObject(id as AnyXoBackupArchive['id'])
     return backupArchive
   }
 
@@ -172,7 +203,7 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
    *
    * The returned `id` is the `liveDiskId` to pass to `POST {id}/live_disks/{liveDiskId}/actions/unmount`.
    *
-   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc/xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
+   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc//xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
    * @example body {
    *  "diskId": "/xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/vdis/8b650248-ddd6-4188-ad8b-c0502865ac6c/f1f3c902-dcaa-4ec6-943e-6162c9d85fb2/20250801T080832Z.vhd",
    *  "hostId": "b61a5c92-700e-4966-a13b-00633f03eea8"
@@ -214,7 +245,7 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
    * Detach a disk mounted by `POST {id}/actions/mount_live_disk`: the SR is unplugged and forgotten, and the
    * iSCSI target is stopped.
    *
-   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc/xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
+   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc//xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
    * @example liveDiskId "6b1f0e9c2a7d4f83b5c1d9e0a4f76b28"
    */
   @Example(taskLocation)
@@ -258,7 +289,7 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
    * - resource: backup-archive, action: mount
    * - resource: backup-archive, action: read
    *
-   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc/xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
+   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc//xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
    * @example diskId "/xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/vdis/8b650248-ddd6-4188-ad8b-c0502865ac6c/f1f3c902-dcaa-4ec6-943e-6162c9d85fb2/20250801T080832Z.vhd"
    */
   @Example(backupArchiveDiskPartitions)
@@ -269,7 +300,7 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
       resource: 'backup-archive',
       actions: ['mount', 'read'],
       objectId: 'params.id',
-      getObject: autoBindService(BackupArchiveService, 'getBackupArchive'),
+      getObject: autoBindService(BackupArchiveService, 'getVmBackupArchive'),
     })
   )
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
@@ -293,7 +324,7 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
    * - resource: backup-archive, action: read
    * - resource: backup-archive, action: export
    *
-   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc/xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
+   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc//xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
    * @example diskId "/xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/vdis/8b650248-ddd6-4188-ad8b-c0502865ac6c/f1f3c902-dcaa-4ec6-943e-6162c9d85fb2/20250801T080832Z.vhd"
    * @example partitionId "6c2d1b4a-0f3e-4c8d-9a1b-2e5f7c9d0a3b"
    * @example paths ["/etc/passwd", "/etc/hosts"]
@@ -305,7 +336,7 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
       resource: 'backup-archive',
       actions: ['mount', 'read', 'export'],
       objectId: 'params.id',
-      getObject: autoBindService(BackupArchiveService, 'getBackupArchive'),
+      getObject: autoBindService(BackupArchiveService, 'getVmBackupArchive'),
     })
   )
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
@@ -341,7 +372,7 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
    * - resource: backup-archive, action: mount
    * - resource: backup-archive, action: read
    *
-   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc/xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
+   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc//xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
    * @example diskId "/xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/vdis/8b650248-ddd6-4188-ad8b-c0502865ac6c/f1f3c902-dcaa-4ec6-943e-6162c9d85fb2/20250801T080832Z.vhd"
    * @example partitionId "6c2d1b4a-0f3e-4c8d-9a1b-2e5f7c9d0a3b"
    * @example path "/etc"
@@ -354,7 +385,7 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
       resource: 'backup-archive',
       actions: ['mount', 'read'],
       objectId: 'params.id',
-      getObject: autoBindService(BackupArchiveService, 'getBackupArchive'),
+      getObject: autoBindService(BackupArchiveService, 'getVmBackupArchive'),
     })
   )
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
@@ -388,7 +419,7 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
    * - resource: backup-archive, action: read
    * - resource: backup-archive, action: export
    *
-   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc/xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
+   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc//xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
    * @example diskId "/xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/vdis/8b650248-ddd6-4188-ad8b-c0502865ac6c/f1f3c902-dcaa-4ec6-943e-6162c9d85fb2/20250801T080832Z.vhd"
    * @example paths ["/etc/passwd"]
    */
@@ -399,7 +430,7 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
       resource: 'backup-archive',
       actions: ['mount', 'read', 'export'],
       objectId: 'params.id',
-      getObject: autoBindService(BackupArchiveService, 'getBackupArchive'),
+      getObject: autoBindService(BackupArchiveService, 'getVmBackupArchive'),
     })
   )
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
@@ -433,7 +464,7 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
    * - resource: backup-archive, action: mount
    * - resource: backup-archive, action: read
    *
-   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc/xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
+   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc//xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
    * @example diskId "/xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/vdis/8b650248-ddd6-4188-ad8b-c0502865ac6c/f1f3c902-dcaa-4ec6-943e-6162c9d85fb2/20250801T080832Z.vhd"
    * @example path "/etc"
    */
@@ -445,7 +476,7 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
       resource: 'backup-archive',
       actions: ['mount', 'read'],
       objectId: 'params.id',
-      getObject: autoBindService(BackupArchiveService, 'getBackupArchive'),
+      getObject: autoBindService(BackupArchiveService, 'getVmBackupArchive'),
     })
   )
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
@@ -466,5 +497,108 @@ export class BackupArchiveController extends XoController<XoVmBackupArchive> {
       isFile: !name.endsWith('/'),
       size: info?.size,
     }))
+  }
+
+  /**
+   * Required privileges:
+   * - resource: backup-archive, action: health-check
+   * - resource: backup-archive, action: read
+   * - resource: sr, action: import:vm (on `srId`)
+   *
+   * Runs a health check on this archive: the VM is restored on the given SR, started, and the check
+   * waits for it to report its guest tools (and the result of its health check script, if the VM has
+   * the `xo-backup-health-check-xenstore` tag). The restored VM is destroyed afterwards.
+   *
+   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc/xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
+   * @example body {
+   *  "srId": "c4284e12-37c9-7967-b9e8-83ef229c3e03"
+   * }
+   */
+  @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/health_check')
+  @Middlewares([
+    json(),
+    // the archive is restored as a VM on the SR for the duration of the check
+    acl([
+      {
+        resource: 'backup-archive',
+        actions: ['health-check', 'read'],
+        objectId: 'params.id',
+        getObject: autoBindService(BackupArchiveService, 'getVmBackupArchive'),
+      },
+      { resource: 'sr', action: 'import:vm', objectId: 'body.srId' },
+    ]),
+  ])
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(noContentResp.status, noContentResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(featureUnauthorized.status, featureUnauthorized.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(invalidParameters.status, invalidParameters.description)
+  healthCheckBackupArchive(
+    @Path() id: string,
+    @Body() body: HealthCheckBody,
+    @Query() sync?: boolean
+  ): CreateActionReturnType<void> {
+    const archiveId = id as XoVmBackupArchive['id']
+
+    const action = async () => {
+      await this.restApi.xoApp.checkFeatureAuthorization('BACKUP.HEALTHCHECK')
+      await this.restApi.xoApp.checkVmBackupNg(archiveId, body.srId as XoSr['id'])
+    }
+
+    return this.createAction<void>(action, {
+      sync,
+      statusCode: noContentResp.status,
+      taskProperties: { name: 'health check backup archive', objectId: archiveId, params: body },
+    })
+  }
+
+  /**
+   * Delete one or more backup archives, of any type.
+   *
+   * Other archives of the same chains remain restorable.
+   *
+   * For an administrator, an archive that no longer exists counts as deleted, so the same request can be sent
+   * again after a failure. Other users get a 404 for it.
+   *
+   * Required privilege on each archive:
+   * - resource: backup-archive, action: delete
+   *
+   * @example body {
+   *  "ids": [
+   *    "231264c3-af43-4ec0-a3be-394c5b1fdbfc//xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
+   *  ]
+   * }
+   */
+  @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('actions/delete')
+  @Middlewares([
+    json(),
+    acl({
+      resource: 'backup-archive',
+      action: 'delete',
+      objectIds: getArchiveIdsToCheckForDeletion,
+      getObject: autoBindService(BackupArchiveService, 'getBackupArchive'),
+    }),
+  ])
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(noContentResp.status, noContentResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(invalidParameters.status, invalidParameters.description)
+  deleteBackupArchives(@Body() body: DeleteBackupArchivesBody, @Query() sync?: boolean): CreateActionReturnType<void> {
+    const action = () =>
+      this.#backupArchiveService.deleteBackupArchives(body.ids as AnyXoBackupArchive['id'][], {
+        immediate: body.immediate,
+      })
+
+    return this.createAction<void>(action, {
+      sync,
+      statusCode: noContentResp.status,
+      taskProperties: { name: 'delete backup archives', objectId: undefined, params: body },
+    })
   }
 }

@@ -1,4 +1,5 @@
 import { createLogger } from '@xen-orchestra/log'
+import { redactUrlPath } from '@vates/obfuscate'
 import {
   featureUnauthorized,
   forbiddenOperation,
@@ -63,7 +64,7 @@ export default function genericErrorHandler(error: unknown, req: Request, res: R
     log.error(error)
   }
 
-  log.info(`[${req.method}] ${req.path} (${statusCode})`)
+  log.info(`[${req.method}] ${redactUrlPath(req.path)} (${statusCode})`)
 
   if (res.headersSent) {
     return

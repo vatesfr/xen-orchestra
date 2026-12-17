@@ -12,9 +12,13 @@ const DELAY = 100
 
 const xapis = []
 
+// how the next connections fetch their objects
+const fetchObjects = () => Promise.resolve()
+let fetchObjectsOfNextConnections = fetchObjects
+
 class FakeXapi extends EventEmitter {
   objects = Object.assign(new EventEmitter(), { all: {} })
-  objectsFetched = Promise.resolve()
+  objectsFetched = fetchObjectsOfNextConnections()
   pool = { $id: 'pool-1', $ref: 'OpaqueRef:pool', master: 'OpaqueRef:master', other_config: {}, uuid: 'pool-1' }
   // avoids the pool marking
   readOnly = true
@@ -53,6 +57,8 @@ const createXenServers = () => {
   xapis.length = 0
 
   const resolved = async () => {}
+  // events emitted on the app, e.g. `server:disconnected`
+  const emitted = []
   const app = {
     addConfigManager() {},
     config: {
@@ -63,7 +69,7 @@ const createXenServers = () => {
       getOptional() {},
       watchDuration: (_, cb) => cb(DELAY),
     },
-    emit() {},
+    emit: (event, payload) => emitted.push({ event, ...payload }),
     hooks: new EventEmitter(),
     httpRequest() {},
     _objects: { set() {}, unset() {} },
@@ -99,16 +105,20 @@ const createXenServers = () => {
 
   const getStatus = () => stored['server-1'].status
 
-  return { getStatus, xenServers }
+  return { emitted, getStatus, xenServers }
 }
 
 describe('grace period before marking a pool disconnected', function () {
   // stops the pool marking interval of the connections left open
   afterEach(async function () {
+    fetchObjectsOfNextConnections = fetchObjects
     for (const xapi of xapis) {
       if (xapi.status !== 'disconnected') {
         await xapi.disconnect()
       }
+      // a late event on a disconnected connection may have reinstalled it,
+      // restarting its pool marking interval
+      xapi.xo?.uninstall()
     }
     await sleep(10)
   })
@@ -150,6 +160,85 @@ describe('grace period before marking a pool disconnected', function () {
     await sleep(DELAY * 2)
 
     assert.equal(getStatus(), 'disconnected')
+  })
+
+  // plugins (e.g. the SDN controller) release a connection on this event
+  describe('server:disconnected', function () {
+    const disconnectedXapis = emitted => emitted.filter(_ => _.event === 'server:disconnected').map(_ => _.xapi)
+
+    it('is emitted when the user disables the server', async function () {
+      const { emitted, xenServers } = createXenServers()
+      await xenServers.connectXenServer('server-1')
+
+      await xenServers.disconnectXenServer('server-1')
+
+      assert.deepEqual(disconnectedXapis(emitted), [xapis[0]])
+    })
+
+    it('is emitted when the connection drops', async function () {
+      const { emitted, xenServers } = createXenServers()
+      await xenServers.connectXenServer('server-1')
+
+      await xapis[0].disconnect()
+
+      assert.deepEqual(disconnectedXapis(emitted), [xapis[0]])
+    })
+  })
+
+  // the `event.from` in flight when the connection is closed can still answer
+  // and emit `eventFetchingSuccess` on the closed connection
+  describe('late events on a closed connection', function () {
+    it('does not reconnect a server disabled by the user', async function () {
+      const { getStatus, xenServers } = createXenServers()
+      await xenServers.connectXenServer('server-1')
+      const [xapi] = xapis
+
+      xapi.emit('eventFetchingError', new Error('other side closed'))
+      await xenServers.disconnectXenServer('server-1')
+      xapi.emit('eventFetchingSuccess')
+      await sleep(10)
+
+      assert.equal(getStatus(), 'disconnected')
+      assert.equal(xenServers._serverIdsByPool['pool-1'], undefined)
+      assert.equal(xapi.objects.listenerCount('add'), 0, 'the objects of the closed connection must not be reinstalled')
+    })
+
+    it('does not mark a dropped connection connected, which would stop the auto-reconnect loop', async function () {
+      const { getStatus, xenServers } = createXenServers()
+      await xenServers.connectXenServer('server-1')
+      const [xapi] = xapis
+
+      xapi.emit('eventFetchingError', new Error('other side closed'))
+      await xapi.disconnect()
+      await sleep(10)
+      xapi.emit('eventFetchingSuccess')
+      await sleep(10)
+
+      assert.equal(getStatus(), 'disconnected')
+      assert.equal(xenServers._serverIdsByPool['pool-1'], undefined)
+      assert.equal(xapi.objects.listenerCount('add'), 0, 'the objects of the closed connection must not be reinstalled')
+    })
+  })
+
+  it('forgets the pool of a connection whose objects take too long to fetch', async function () {
+    const { getStatus, xenServers } = createXenServers()
+    fetchObjectsOfNextConnections = () => new Promise(() => {})
+
+    // the pool is registered before the objects are fetched
+    await assert.rejects(
+      xenServers.connectXenServer('server-1'),
+      error => error.data?.code === 'TIMEOUT_CONNECT_SERVER'
+    )
+
+    assert.equal(xenServers._serverIdsByPool['pool-1'], undefined)
+    assert.equal(getStatus(), 'disconnected')
+
+    // a pool left mapped would fail this one with `PoolAlreadyConnected`
+    fetchObjectsOfNextConnections = fetchObjects
+    await xenServers.connectXenServer('server-1', { enable: false })
+
+    assert.equal(getStatus(), 'connected')
+    assert.equal(xenServers._serverIdsByPool['pool-1'], 'server-1')
   })
 
   it('does not break the connection that replaced a disconnected one', async function () {

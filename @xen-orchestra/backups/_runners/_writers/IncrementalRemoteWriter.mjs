@@ -161,8 +161,24 @@ export class IncrementalRemoteWriter extends MixinRemoteWriter(AbstractIncrement
     this._prepare = task.wrapInside(this._prepare)
     this.transfer = task.wrapInside(this.transfer)
     this.healthCheck = task.wrapInside(this.healthCheck)
-    this.cleanup = task.wrapInside(this.cleanup)
-    this.afterBackup = task.wrap(this.afterBackup)
+
+    // `cleanup()` applies the retention once the backup has been written: an abort that arrives after the transfer
+    // has already ended the task, the retention then runs in a cleanup subtask, which the abort does not stop
+    const cleanupInTask = task.wrapInside(this.cleanup)
+    const cleanup = this.cleanup
+    this.cleanup = function () {
+      return task.status === 'pending'
+        ? cleanupInTask.apply(this, arguments)
+        : Task.run({ properties: { name: 'retention' }, cleanup: true }, () => cleanup.apply(this, arguments))
+    }
+
+    // `afterBackup()` cleans the VM directory and releases its lock: it must run even when the task has already
+    // ended because the transfer failed or was aborted, outside of it then
+    const afterBackupInTask = task.wrap(this.afterBackup)
+    const afterBackup = this.afterBackup
+    this.afterBackup = function () {
+      return task.status === 'pending' ? afterBackupInTask.apply(this, arguments) : afterBackup.apply(this, arguments)
+    }
 
     return this._prepare()
   }
@@ -215,7 +231,7 @@ export class IncrementalRemoteWriter extends MixinRemoteWriter(AbstractIncrement
     }
   }
 
-  async _transfer($defer, { includeNonNbdQcow2Fix, isVhdDifferencing, timestamp, deltaExport, vm, vmSnapshot }) {
+  async _transfer($defer, { includeNonNbdQcow2Fix, timestamp, deltaExport, vm, vmSnapshot }) {
     const adapter = this._adapter
     const job = this._job
     const scheduleId = this._schedule.id
@@ -243,6 +259,8 @@ export class IncrementalRemoteWriter extends MixinRemoteWriter(AbstractIncrement
       return { size: 0 }
     }
 
+    // filled as the disks are opened, before the metadata are written
+    const isVhdDifferencing = {}
     metadataContent = {
       // marks whether the disk data is known-good w.r.t. the non-NBD qcow2 corruption bug.
       // A fresh XAPI export by fixed code passes `true`; the mirror runner propagates the
@@ -264,12 +282,19 @@ export class IncrementalRemoteWriter extends MixinRemoteWriter(AbstractIncrement
       vtpms: deltaExport.vtpms,
     }
     let size = 0
+    const vhdsSizeOnDisk = {}
     await Task.run({ properties: { name: 'transfer' } }, async () => {
+      // stops the writes once the backup is aborted
+      const signal = Task.abortSignal
       await asyncEach(
         Object.entries(deltaExport.disks),
         async ([diskRef, disk]) => {
           const path = `${this._vmBackupDir}/${vhds[diskRef]}`
           const vdi = deltaExport.vdis[diskRef]
+
+          // opened just before its transfer to limit the number of exports running at the same time on the host
+          await disk.init()
+          isVhdDifferencing[diskRef] = disk.isDifferencing()
 
           let parentUuid, parentPath
           if (isVhdDifferencing[diskRef]) {
@@ -281,10 +306,11 @@ export class IncrementalRemoteWriter extends MixinRemoteWriter(AbstractIncrement
             parentPath = relativeFromFile(path, parentDestPath)
           }
 
-          const transferred = await adapter.writeVhd(path, disk, {
+          const { size: transferred, sizeOnDisk } = await adapter.writeVhd(path, disk, {
             // no checksum for VHDs, because they will be invalidated by
             // merges and chains
             checksum: false,
+            signal,
             validator: tmpPath => checkDisk(handler, tmpPath),
             writeBlockConcurrency: this._config.writeBlockConcurrency,
             uuid: packUuid(vdi.uuid),
@@ -292,6 +318,7 @@ export class IncrementalRemoteWriter extends MixinRemoteWriter(AbstractIncrement
             parentPath,
           })
           size += transferred
+          vhdsSizeOnDisk[diskRef] = sizeOnDisk
         },
         {
           concurrency: settings.diskPerVmConcurrency,
@@ -300,8 +327,14 @@ export class IncrementalRemoteWriter extends MixinRemoteWriter(AbstractIncrement
 
       return { size }
     })
+
+    // the metadata makes the backup restorable: it is not written for an aborted backup, whose disks are removed by
+    // the clean-vm of `afterBackup()`
+    Task.abortSignal?.throwIfAborted()
+
     metadataContent.tags = await this.getLongTermRetentionTags(metadataContent)
     metadataContent.size = size // @todo return exactly the size written by this writer
+    metadataContent.vhdsSizeOnDisk = vhdsSizeOnDisk
     this._metadataFileName = await adapter.writeVmBackupMetadata(vm.uuid, metadataContent)
 
     // TODO: run cleanup?

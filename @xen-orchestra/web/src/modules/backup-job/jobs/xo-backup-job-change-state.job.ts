@@ -1,6 +1,7 @@
 import { xoBackupJobEnabledArg, xoBackupJobsArg } from '@/modules/backup-job/jobs/xo-backup-job-args.ts'
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import { useXoScheduleCollection } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { fetchPatch } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
@@ -10,6 +11,7 @@ export const useXoBackupJobChangeStateJob = defineJob(
   [xoBackupJobsArg, xoBackupJobEnabledArg],
   () => {
     const { t } = useI18n()
+    const { requireAdmin } = useJobPrivilegeRequirement()
     const { schedulesByJobId } = useXoScheduleCollection()
 
     const getSchedules = (backupJob: FrontAnyXoBackupJob) => schedulesByJobId.value.get(backupJob.id) ?? []
@@ -45,6 +47,8 @@ export const useXoBackupJobChangeStateJob = defineJob(
         if (backupJobs.some(backupJob => getSchedules(backupJob).length === 0)) {
           throw new JobError(t('job:backup-job-change-state:no-schedule', { n: backupJobs.length }))
         }
+
+        requireAdmin()
       },
     }
   }

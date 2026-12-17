@@ -16,12 +16,14 @@ import {
   XoVmController,
   XoVmSnapshot,
   type XenApiVdiWrapped,
+  type XenApiVm,
   type XoPool,
   type XoVdi,
   type XoVm,
   type XoVmTemplate,
 } from '@vates/types'
 import { Response as ExResponse } from 'express'
+import { incorrectState, invalidParameters } from 'xo-common/api-errors.js'
 import { Readable, Writable } from 'node:stream'
 
 import type { CreateVmAfterCreateParams, CreateVmParams } from '../pools/pool.type.mjs'
@@ -66,6 +68,11 @@ export class VmService {
     const xoVm = this.#restApi.getObject<XoVm>(xapiVm.uuid as XoVm['id'], 'VM')
 
     if (createVtpm) {
+      // the VM has inherited a copy of the VTPM of its template and cannot have a second one
+      for (const inheritedVtpmRef of await xapi.getField<XenApiVm, 'VTPMs'>('VM', xapiVm.$ref, 'VTPMs')) {
+        await xapi.call('VTPM.destroy', inheritedVtpmRef)
+      }
+
       const vtpmRef = await xapi.VTPM_create({ VM: xapiVm.$ref })
       $defer.onFailure(() => xapi.call('VTPM.destroy', vtpmRef))
     }
@@ -240,6 +247,77 @@ export class VmService {
     }
 
     await xoApp.getXapi(id).editVm(id, editProps)
+  }
+
+  /**
+   * Without `vbdIds`, eject the CD inserted in the VM, if any: when several are inserted, the ones to eject must be
+   * chosen with `vbdIds`
+   */
+  async ejectCd(id: XoVm['id'], vbdIds?: XoVbd['id'][]): Promise<void> {
+    const vm = this.#restApi.getObject<XoVm>(id, 'VM')
+
+    // XAPI refuses VBD.eject on a suspended VM, a paused one is refused as well: it has not been tested
+    if (vm.power_state !== VM_POWER_STATE.HALTED && vm.power_state !== VM_POWER_STATE.RUNNING) {
+      throw incorrectState({
+        actual: vm.power_state,
+        expected: [VM_POWER_STATE.HALTED, VM_POWER_STATE.RUNNING],
+        object: vm.id,
+        property: 'power_state',
+      })
+    }
+
+    if (vbdIds === undefined) {
+      // an empty CD drive has no VDI
+      const insertedCdIds = vm.$VBDs.filter(vbdId => {
+        const vbd = this.#restApi.getObject<XoVbd>(vbdId, 'VBD')
+        return vbd.is_cd_drive && vbd.VDI !== undefined
+      })
+
+      if (insertedCdIds.length > 1) {
+        throw invalidParameters(`several CDs are inserted in VM ${vm.id}, choose the ones to eject with vbdIds`, {
+          vbdIds: insertedCdIds,
+        })
+      }
+
+      vbdIds = insertedCdIds
+    } else {
+      // check all the VBDs before ejecting any of them
+      for (const vbdId of vbdIds) {
+        const vbd = this.#restApi.getObject<XoVbd>(vbdId, 'VBD')
+        if (vbd.VM !== vm.id) {
+          throw invalidParameters(`VBD ${vbdId} does not belong to VM ${vm.id}`)
+        }
+        if (!vbd.is_cd_drive) {
+          throw invalidParameters(`VBD ${vbdId} is not a CD drive`)
+        }
+      }
+    }
+
+    for (const vbdId of vbdIds) {
+      const xapiVbd = this.#restApi.getXapiObject<XoVbd>(vbdId, 'VBD')
+      await xapiVbd.$xapi.callAsync('VBD.eject', xapiVbd.$ref).catch(error => {
+        // the drive is already empty, which is the expected result
+        if (error.code !== 'VBD_IS_EMPTY') {
+          throw error
+        }
+      })
+    }
+  }
+
+  async convertToTemplate(id: XoVm['id']): Promise<void> {
+    const vm = this.#restApi.getObject<XoVm>(id, 'VM')
+    // Checked before ejecting the media, so a VM that cannot be converted is left untouched
+    if (vm.power_state !== VM_POWER_STATE.HALTED) {
+      throw incorrectState({
+        actual: vm.power_state,
+        expected: VM_POWER_STATE.HALTED,
+        object: vm.id,
+        property: 'power_state',
+      })
+    }
+
+    const xapiVm = this.#restApi.getXapiObject<XoVm>(id, 'VM')
+    await xapiVm.$xapi.VM_convertToTemplate(xapiVm.$ref)
   }
 
   #getDashboardQuickInfo(id: XoVm['id']): VmDashboard['quickInfo'] {
@@ -429,7 +507,13 @@ export class VmService {
       .flatMap(backupArchiveByVm => backupArchiveByVm[vm.id] ?? [])
       .sort((a, b) => b.timestamp - a.timestamp)
       .splice(0, 3)
-      .map(ba => ({ id: ba.id, timestamp: ba.timestamp, backupRepository: ba.backupRepository, size: ba.size }))
+      .map(ba => ({
+        id: ba.id,
+        timestamp: ba.timestamp,
+        backupRepository: ba.backupRepository,
+        size: ba.size,
+        sizeOnDisk: ba.sizeOnDisk,
+      }))
   }
 
   async getVmDashboard(id: XoVm['id'], { stream }: { stream?: Writable } = {}): Promise<VmDashboard> {

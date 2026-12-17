@@ -13,6 +13,9 @@
     >
       <slot name="message" :content :accent>{{ content }}</slot>
     </UiInfo>
+    <UiInfo v-if="hasDisabledReason" :id="disabledReasonId" accent="locked" :wrap="wrapMessage">
+      <slot name="disabledReason">{{ disabledReason }}</slot>
+    </UiInfo>
   </div>
 </template>
 
@@ -29,25 +32,29 @@ import { computed, provide, reactive, useId } from 'vue'
 
 export type InputWrapperMessage = MaybeArray<string | { content: string; accent?: InfoAccent }>
 
+export type InputWrapperAccent = 'neutral' | 'success' | 'warning' | 'danger'
+
 export type InputWrapperController = {
   id: string
-  labelAccent: LabelAccent
+  accent: InputWrapperAccent
   required: boolean
   describedBy: string | undefined
   invalid: boolean
 }
 
-const { message: rawMessage } = defineProps<{
+const { message: rawMessage, disabledReason } = defineProps<{
   label?: string
   learnMoreUrl?: string
   message?: InputWrapperMessage
   wrapMessage?: boolean
+  disabledReason?: string
 }>()
 
-defineSlots<{
+const slots = defineSlots<{
   default(): any
   label?(): any
   message?(props: { content: string; accent: InfoAccent }): any
+  disabledReason?(): any
 }>()
 
 const id = useId()
@@ -62,27 +69,38 @@ const unsortedMessages = useArrayMap(
 
 const messages = useRanked(unsortedMessages, ({ accent }) => accent, ['muted', 'info', 'success', 'warning', 'danger'])
 
-const labelAccent = useMapper<InfoAccent, LabelAccent>(
+const messageAccent = useMapper<InfoAccent, InputWrapperAccent>(
   () => messages.value.at(-1)?.accent,
   {
     info: 'neutral',
-    success: 'neutral',
+    success: 'success',
     warning: 'warning',
     danger: 'danger',
     muted: 'neutral',
+    locked: 'neutral',
   },
   'info'
 )
 
+const labelAccent = computed<LabelAccent>(() => (messageAccent.value === 'success' ? 'neutral' : messageAccent.value))
+
 const messageIds = computed(() => messages.value.map((_, index) => `${id}-message-${index}`))
 
-const describedBy = computed(() => (messageIds.value.length > 0 ? messageIds.value.join(' ') : undefined))
+const disabledReasonId = `${id}-disabled-reason`
+
+const hasDisabledReason = computed(() => slots.disabledReason !== undefined || disabledReason !== undefined)
+
+const describedBy = computed(() => {
+  const ids = hasDisabledReason.value ? [...messageIds.value, disabledReasonId] : messageIds.value
+
+  return ids.length > 0 ? ids.join(' ') : undefined
+})
 
 const invalid = computed(() => messages.value.some(({ accent }) => accent === 'danger'))
 
 const wrapperController = reactive({
   id,
-  labelAccent,
+  accent: messageAccent,
   required: false,
   describedBy,
   invalid,

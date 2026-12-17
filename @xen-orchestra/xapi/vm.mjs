@@ -4,6 +4,7 @@ import pRetry from 'promise-toolbox/retry'
 import pickBy from 'lodash/pickBy.js'
 import omit from 'lodash/omit.js'
 import pCatch from 'promise-toolbox/catch'
+import { asyncEach } from '@vates/async-each'
 import { asyncMap } from '@xen-orchestra/async-map'
 import { createLogger } from '@xen-orchestra/log'
 import { decorateClass } from '@vates/decorate-with'
@@ -712,11 +713,7 @@ class Vm {
     }
   }
 
-  async snapshot(
-    $defer,
-    vmRef,
-    { signal, ignoredVdisTag, name_label, unplugVusbs = false } = {}
-  ) {
+  async snapshot($defer, vmRef, { signal, ignoredVdisTag, name_label, unplugVusbs = false } = {}) {
     const vm = await this.getRecord('VM', vmRef)
 
     await this._httpHook(vm, '/sync')
@@ -810,9 +807,43 @@ class Vm {
     return ref
   }
 
+  // ejects all removable media (e.g. CDs) then flags the VM as a template
+  async convertToTemplate(vmRef) {
+    const vbdRefs = await this.getField('VM', vmRef, 'VBDs')
+    await asyncEach(vbdRefs, async vbdRef => {
+      try {
+        await this.callAsync('VBD.eject', vbdRef)
+      } catch (error) {
+        const { code } = error
+        if (code !== 'VBD_IS_EMPTY' && code !== 'VBD_NOT_REMOVABLE_MEDIA') {
+          throw error
+        }
+      }
+    })
+
+    await this.setField('VM', vmRef, 'is_a_template', true)
+  }
+
   async disableChangedBlockTracking(vmRef) {
     const vdiRefs = await this.VM_getDisks(vmRef)
     await Promise.all(vdiRefs.map(vdiRef => this.callAsync('VDI.disable_cbt', vdiRef)))
+  }
+
+  /**
+   * Enable CBT on every disk of a VM.
+   *
+   * Every disk is tried, a failure on one does not prevent the others from
+   * being enabled.
+   *
+   * @param {string} vmRef
+   * @returns {Promise<void>}
+   * @throws an `AggregateError` whose `errors` are the failures, once every disk
+   * has been tried: `SR_OPERATION_NOT_SUPPORTED` is expected on an SR without
+   * CBT (e.g. XOSTOR)
+   */
+  async enableCbt(vmRef) {
+    const vdiRefs = await this.VM_getDisks(vmRef)
+    await asyncEach(vdiRefs, vdiRef => this.callAsync('VDI.enable_cbt', vdiRef), { stopOnError: false })
   }
 
   async disconnectFromControlDomain(vmRef) {

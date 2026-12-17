@@ -110,6 +110,8 @@ If you see this error: `The backup will not be run on this remote because it's n
 <UiDetail src="/img/xo5/remote_not_compatible_with_proxy.png" alt="A backup job form showing the error tooltip: the backup will not be run on this remote because it's not compatible with the selected proxy" width={700} />
 :::
 
+A backup job run by a proxy can be aborted, and its cleanup skipped, like any other backup job. If the proxy is too old to support it, the abort fails with `forbidden operation`, whose reason is `the proxy … is too old to abort a backup, upgrade it`, and the job goes on. The backup log shows this failure as a warning. In that case, update the proxy.
+
 ## Live mount through a proxy {#live-mount}
 
 A disk can be [live mounted](../backup-features-and-settings.md#live-mount) from a BR handled by a proxy, just like from any other BR. Since only the proxy can read that BR, **the proxy serves the disk**, not the main XOA:
@@ -126,14 +128,29 @@ If the proxy is too old to support live mount, the restore fails with `the proxy
 ## Enabling login to a proxy appliance
 
 Login is disabled by default on proxy appliances.
-If you need to login for some reason, you need to set a password for the `xoa` user via the XenStore of the VM. Run the following on your XCP-ng host, where `UUID` is the UUID of your proxy VM:
+If you need to login for some reason, you need to give the `xoa` user an SSH public key (recommended) or a password (deprecated) via the XenStore of the VM. Run one of the following on your XCP-ng host, where `UUID` is the UUID of your proxy VM.
+
+With an SSH public key, given whole and quoted, as found in your `~/.ssh/id_ed25519.pub` for instance:
+
+<Terminal shell title="XCP-ng host: add an SSH key to the xoa user">{`
+xe vm-param-set uuid=<UUID> xenstore-data:vm-data/system-account-xoa-ssh-key='ssh-ed25519 AAAA…'
+`}</Terminal>
+
+<details>
+<summary>With a password (deprecated)</summary>
 
 <Terminal shell title="XCP-ng host: set a password for the xoa user">{`
 xe vm-param-set uuid=<UUID> xenstore-data:vm-data/system-account-xoa-password=<password>
 `}</Terminal>
 
+:::warning
+Setting the password through XenStore is deprecated and will be removed in a future version: use an SSH key instead. Unlike a password, a public key does no harm if someone reads it.
+:::
+
+</details>
+
 Then restart the proxy VM.
-You can now login through SSH with the `xoa` username and the password you defined in the previous command.
+You can now login through SSH with the `xoa` username and the matching private key, or the password you defined. With a key, the `xoa` user can run `sudo` without a password. If the key is not accepted, your proxy may be too old to support it: update it, or use a password.
 
 ## Adding a network card to a Proxy
 

@@ -9,10 +9,17 @@
     />
     <VtsCardRowList>
       <VtsCardRowKeyValue>
-        <template #key>{{ t('backup-date') }}</template>
+        <template #key>{{ t('start-date') }}</template>
         <template #value>{{ formattedStartDate }}</template>
         <template #addons>
           <VtsCopyButton :value="formattedStartDate" />
+        </template>
+      </VtsCardRowKeyValue>
+      <VtsCardRowKeyValue>
+        <template #key>{{ t('end-date') }}</template>
+        <template #value>{{ formattedEndDate }}</template>
+        <template v-if="formattedEndDate !== undefined" #addons>
+          <VtsCopyButton :value="formattedEndDate" />
         </template>
       </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>
@@ -22,39 +29,22 @@
           <VtsCopyButton :value="duration" />
         </template>
       </VtsCardRowKeyValue>
-      <template v-if="vms.length > 0">
-        <VtsCardRowKeyValue v-for="({ id, vm, icon, iconTooltip }, index) in vms" :key="id">
-          <template #key>
-            <template v-if="index === 0">{{ t('vm') }}</template>
-          </template>
-          <template #value>
-            <UiLink
-              v-if="vm !== undefined"
-              size="small"
-              :icon
-              :icon-tooltip
-              :to="{ name: '/vm/[id]/dashboard', params: { id: vm.id } }"
-            >
-              {{ vm.name_label }}
-            </UiLink>
-            <UiInfo v-else accent="warning">{{ t('vm-not-found') }}</UiInfo>
-          </template>
-          <template v-if="vm !== undefined" #addons>
-            <VtsCopyButton :value="vm.name_label" />
-          </template>
-        </VtsCardRowKeyValue>
-      </template>
-      <VtsCardRowKeyValue v-else>
-        <template #key>{{ t('vm') }}</template>
+      <VtsCardRowKeyValue>
+        <template #key>{{ t('status') }}</template>
         <template #value>
-          <UiInfo v-if="job?.type === 'backup'" accent="warning">{{ t('vm-not-found') }}</UiInfo>
+          <VtsStatus :status="backupLog.status" />
         </template>
       </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>
         <template #key>{{ t('job') }}</template>
         <template #value>
-          <UiLink size="small" icon="object:backup-job" :href="jobHref">
-            {{ job?.name ?? t('untitled') }}
+          <UiLink
+            v-if="job !== undefined"
+            size="small"
+            icon="object:backup-job"
+            :to="{ name: '/admin/backup-job/[id]/logs', params: { id: job.id } }"
+          >
+            {{ job.name ?? t('untitled') }}
           </UiLink>
         </template>
         <template v-if="job?.name" #addons>
@@ -87,9 +77,14 @@
         <template #value />
       </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>
-        <template #key>{{ t('status') }}</template>
-        <template #value>
-          <VtsStatus :status="backupLog.status" />
+        <template #key>{{ t('task') }}</template>
+        <template v-if="taskRoute !== undefined" #value>
+          <UiLink size="small" icon="fa:bars-progress" :to="taskRoute">
+            {{ taskLabel }}
+          </UiLink>
+        </template>
+        <template v-if="taskLabel !== undefined" #addons>
+          <VtsCopyButton :value="taskLabel" />
         </template>
       </VtsCardRowKeyValue>
     </VtsCardRowList>
@@ -100,18 +95,15 @@
 import { useXoBackupJobCollection } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import { useXoBackupLogsUtils } from '@/modules/backup-log/composables/use-xo-backup-log-utils.composable.ts'
 import type { FrontXoBackupLog } from '@/modules/backup-log/remote-resources/use-xo-backup-log-collection.ts'
-import { getBackupLogSrIds, getBackupLogVmIds } from '@/modules/backup-log/utils/xo-backup-log.util.ts'
+import { getBackupLogSrIds } from '@/modules/backup-log/utils/xo-backup-log.util.ts'
 import { useXoSrUtils } from '@/modules/storage-repository/composables/xo-sr-utils.composable.ts'
 import { useXoSrCollection } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
-import { useXoVmOperationLabel } from '@/modules/vm/composables/xo-vm-operation-label.composable.ts'
-import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { getVmIcon } from '@/modules/vm/utils/xo-vm.util.ts'
-import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
+import { useXoTaskCollection } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
+import { getTaskRoute } from '@/modules/task/utils/xo-task.util.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
 import VtsCardRowList from '@core/components/card/VtsCardRowList.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
-import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiPanelCard from '@core/components/ui/panel-card/UiPanelCard.vue'
 import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
@@ -124,15 +116,11 @@ const { backupLog } = defineProps<{
 
 const { t } = useI18n()
 
-const { buildXo5Route } = useXoRoutes()
-
 const { useGetBackupJobById } = useXoBackupJobCollection()
 
-const { getVmById } = useXoVmCollection()
-
-const { getVmIconTooltip } = useXoVmOperationLabel()
-
 const { getSrById } = useXoSrCollection()
+
+const { tasks } = useXoTaskCollection()
 
 const { getSrStatusIcon } = useXoSrUtils()
 
@@ -140,21 +128,13 @@ const { getBackupLogDate, getBackupLogDuration } = useXoBackupLogsUtils()
 
 const formattedStartDate = computed(() => getBackupLogDate(backupLog.start))
 
+const formattedEndDate = computed(() => getBackupLogDate(backupLog.end))
+
 const logName = computed(() => t('log-name', { date: formattedStartDate.value }))
 
 const duration = computed(() => getBackupLogDuration(backupLog.start, backupLog.end))
 
 const job = useGetBackupJobById(() => backupLog.jobId)
-
-const jobHref = computed(() => buildXo5Route('/settings/remotes'))
-
-const vms = computed(() =>
-  getBackupLogVmIds(backupLog).map(id => {
-    const vm = getVmById(id)
-
-    return { id, vm, icon: vm !== undefined ? getVmIcon(vm) : undefined, iconTooltip: getVmIconTooltip(vm) }
-  })
-)
 
 const srs = computed(() =>
   getBackupLogSrIds(backupLog).map(id => {
@@ -163,4 +143,10 @@ const srs = computed(() =>
     return { id, sr, icon: sr !== undefined ? getSrStatusIcon(sr) : undefined }
   })
 )
+
+const task = computed(() => tasks.value.find(task => task.properties.runJobId === backupLog.id))
+
+const taskRoute = computed(() => (task.value !== undefined ? getTaskRoute(task.value.id) : undefined))
+
+const taskLabel = computed(() => (task.value !== undefined ? (task.value.properties.name ?? task.value.id) : undefined))
 </script>

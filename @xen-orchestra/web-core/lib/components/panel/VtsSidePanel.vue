@@ -1,6 +1,6 @@
 <!-- v5 -->
 <template>
-  <div class="vts-side-panel" :class="{ mobile: uiStore.isSmall }">
+  <div class="vts-side-panel" :class="{ mobile: uiStore.isSmall }" :inert="!panelStore.isExpanded">
     <VtsResizeHandle v-if="showResizeHandle" position="start" :resizable="panelStore" />
     <VtsPanel
       :closable="isClosable"
@@ -74,7 +74,7 @@ const { t } = useI18n()
 
 const showResizeHandle = computed(() => !uiStore.isSmall && panelStore.isExpanded)
 
-const transform = computed(() => `translateX(${panelStore.cssHorizontalOffset})`)
+const transform = computed(() => (panelStore.isExpanded ? 'none' : `translateX(${panelStore.cssHorizontalOffset})`))
 
 const transformTransition = `transform ${PANEL_TRANSITION_DURATION}ms`
 
@@ -134,7 +134,7 @@ function handleClose() {
   }
 
   &.mobile .panel {
-    z-index: 1010;
+    z-index: var(--z-index-panel);
     position: fixed;
     width: 100dvw;
     height: 100dvh;

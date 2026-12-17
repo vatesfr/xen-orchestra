@@ -75,6 +75,8 @@ function parseRrdValue(value) {
   return value
 }
 
+const CLOCK_OFFSET_TTL = 60e3
+
 async function getServerTimestamp(xapi, hostRef) {
   return parseDateTime(await xapi.call('host.get_servertime', hostRef))
 }
@@ -399,8 +401,25 @@ export default class XapiStats {
   //  value : promise or value
   // }
   #hostCache = {}
+
+  // cache offsets between each host's clock and ours, to avoid a
+  // host.get_servertime call for every stats request (one per VM on the pool
+  // dashboard)
+  #clockOffsets = {}
+
   constructor() {
     this._statsByObject = {}
+  }
+
+  async _getServerTimestamp(xapi, host) {
+    const cached = this.#clockOffsets[host.uuid]
+    if (cached !== undefined && Date.now() - cached.at < CLOCK_OFFSET_TTL) {
+      return Math.floor((Date.now() + cached.offset) / 1e3)
+    }
+
+    const serverTimestamp = await getServerTimestamp(xapi, host.$ref)
+    this.#clockOffsets[host.uuid] = { at: Date.now(), offset: serverTimestamp * 1e3 - Date.now() }
+    return serverTimestamp
   }
 
   _updateJsonCache(xapi, host, step, timestamp) {
@@ -488,7 +507,7 @@ export default class XapiStats {
       )
     }
 
-    const currentTimeStamp = await getServerTimestamp(xapi, host.$ref)
+    const currentTimeStamp = await this._getServerTimestamp(xapi, host)
 
     const maxDuration = step * RRD_POINTS_PER_STEP[step]
 

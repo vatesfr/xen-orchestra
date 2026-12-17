@@ -1,34 +1,9 @@
 import { VM_POWER_STATE } from '@/libs/xen-api/xen-api.enums.ts'
-import type { Filter } from '@/types/filter.ts'
-import type { IconName } from '@core/icons'
 import format from 'human-format'
 import { find, forEach, round, size, sum } from 'lodash-es'
 
-export function escapeRegExp(string: string) {
-  return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-const iconsByType: Record<string, IconName> = {
-  string: 'fa:font',
-  number: 'fa:hashtag',
-  boolean: 'fa:square-check',
-  enum: 'fa:list',
-}
-
 export function formatSize(bytes: number) {
   return bytes != null ? format(bytes, { scale: 'binary', unit: 'B' }) : 'N/D'
-}
-
-export function getFilterIcon(filter: Filter | undefined) {
-  if (!filter) {
-    return
-  }
-
-  if (filter.icon) {
-    return filter.icon
-  }
-
-  return iconsByType[filter.type]
 }
 
 export function percent(currentValue: number, maxValue: number, precision = 2) {
