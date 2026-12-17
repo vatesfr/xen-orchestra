@@ -1104,6 +1104,17 @@ describe('restoreRpuLeftovers', function () {
     assert.equal(xapi.vms[0].$resident_on.uuid, 'host-B')
   })
 
+  it('does not migrate back a VM whose serial port is refused, and goes on', async function () {
+    const { events, items, restore, xapi } = setup()
+    xapi.vms[0].platform = { hvm_serial: 'file:/tmp/x' }
+    await restore(items)
+    assert.deepEqual(events, [
+      ['enableHost', 'host-A'],
+      ...restorationsAfterTheHost.filter(([name]) => name !== 'migrateVm'),
+    ])
+    assert.equal(xapi.vms[0].$resident_on.uuid, 'host-B')
+  })
+
   it('goes on after a failed restoration', async function () {
     const { events, items, restore, xapi } = setup()
     xapi.migrateVm = async () => {
@@ -1311,8 +1322,136 @@ describe('getRollingRebootPrecheck', function () {
       { id: 'hostsEnabled', result: 'passed', objects: [] },
       { id: 'pinnedVms', result: 'passed', objects: [] },
       { id: 'vmsNotMigratable', result: 'passed', objects: [] },
+      { id: 'vmsInvalidHvmSerial', result: 'passed', objects: [] },
       { id: 'pausedHa', result: 'passed', objects: [] },
     ])
+  })
+
+  it('reports the running and paused HVM VMs whose serial port an updated host refuses as blocking, as the start refuses them', async function () {
+    const xapi = new FakeXapi([[10, 10], [10]])
+    const refused = { platform: { hvm_serial: 'file:/tmp/x' }, other_config: {} }
+    Object.assign(xapi.vms[0], refused, { domain_type: 'hvm' })
+    Object.assign(xapi.vms[1], refused, { domain_type: 'hvm', power_state: 'Paused' })
+    Object.assign(xapi.vms[2], { platform: { hvm_serial: 'tcp::7001,server' }, other_config: {} })
+    for (const props of [
+      { power_state: 'Halted' },
+      { power_state: 'Suspended' },
+      { is_a_snapshot: true, power_state: 'Suspended' },
+      { is_a_template: true, power_state: 'Halted' },
+      { is_control_domain: true },
+      // no QEMU, so no serial port
+      { domain_type: 'pv' },
+      { domain_type: 'pv_in_pvh' },
+      { domain_type: 'pvh' },
+    ]) {
+      xapi.objects.all.push({
+        $type: 'VM',
+        uuid: 'vm-not-checked',
+        power_state: 'Running',
+        is_control_domain: false,
+        domain_type: 'hvm',
+        ...refused,
+        ...props,
+      })
+    }
+    xapi.pool.update_other_config = async () => {
+      throw new Error('the start must refuse the pool before changing it')
+    }
+    xapi.pool.other_config.auto_poweron = 'true'
+
+    const hvmSerial = id => ({
+      field: 'platform',
+      value: 'file:/tmp/x',
+      commands: [`xe vm-param-remove uuid=${id} param-name=platform param-key=hvm_serial`],
+    })
+    assert.deepEqual((await precheck(xapi)).vmsInvalidHvmSerial, {
+      id: 'vmsInvalidHvmSerial',
+      result: 'blocking',
+      objects: ['vm-a1', 'vm-a2'].map(id => ({ type: 'VM', id, hvmSerial: hvmSerial(id) })),
+    })
+    const { error } = await rollingPoolReboot(xapi, {})
+    assert.ok(incorrectState.is(error, { property: 'vmsInvalidHvmSerial' }), error)
+    assert.deepEqual(
+      error.data.actual,
+      ['vm-a1', 'vm-a2'].map(id => ({ id, ...hvmSerial(id) }))
+    )
+  })
+
+  it('checks the serial port of a VM according to the domain type it runs as, not the one of its next start', async function () {
+    const xapi = new FakeXapi([[10, 10, 10], [10]])
+    const refused = { platform: { hvm_serial: 'file:/tmp/x' }, other_config: {} }
+    Object.assign(xapi.vms[0], refused, { domain_type: 'pv', $metrics: { current_domain_type: 'hvm' } })
+    Object.assign(xapi.vms[1], refused, { domain_type: 'hvm', $metrics: { current_domain_type: 'pv' } })
+    Object.assign(xapi.vms[2], refused, { domain_type: 'hvm', $metrics: { current_domain_type: 'unspecified' } })
+
+    const { objects } = (await precheck(xapi)).vmsInvalidHvmSerial
+    assert.deepEqual(
+      objects.map(({ id }) => id),
+      ['vm-a1', 'vm-a3']
+    )
+  })
+
+  it('stops before the next evacuation when the serial port of a VM becomes refused during the run', async function () {
+    const xapi = new FakeXapi([[10], [10], [10]])
+    const evacuated = []
+    const { clearHost } = xapi
+    xapi.clearHost = async host => {
+      evacuated.push(host.uuid)
+      await clearHost.call(xapi, host)
+      xapi.vms[2].platform = { hvm_serial: 'file:/tmp/x' }
+    }
+
+    const { error } = await rollingPoolReboot(xapi, {})
+
+    assert.ok(incorrectState.is(error, { property: 'vmsInvalidHvmSerial' }), error)
+    assert.deepEqual(evacuated, ['host-A'])
+  })
+
+  it('checks the serial ports again after waiting for the evacuation precondition', async function () {
+    const xapi = new FakeXapi([[10], [10]])
+    const { $call } = xapi.hosts[0]
+    xapi.hosts[0].$call = async method => {
+      if (method === 'assert_can_evacuate') {
+        xapi.vms[1].platform = { hvm_serial: 'file:/tmp/x' }
+      }
+      return $call(method)
+    }
+    xapi.clearHost = async () => {
+      throw new Error('no host must be evacuated')
+    }
+
+    const { error } = await rollingPoolReboot(xapi, {})
+
+    assert.ok(incorrectState.is(error, { property: 'vmsInvalidHvmSerial' }), error)
+  })
+
+  it('leaves a VM where it is when its serial port becomes refused before its migration back', async function () {
+    const xapi = new FakeXapi([[10], [10, 10]])
+    const { callAsync, migrateVm } = xapi
+    const migrated = []
+    xapi.migrateVm = async (vmId, ...args) => {
+      migrated.push(vmId)
+      return migrateVm.call(xapi, vmId, ...args)
+    }
+    xapi.callAsync = async method => {
+      await callAsync.call(xapi, method)
+      // after the last evacuation
+      if (xapi._nReboots === xapi.hosts.length) {
+        xapi.vms[1].platform = { hvm_serial: 'file:/tmp/x' }
+      }
+    }
+    const recorder = stepSpyRecorder()
+
+    const { error } = await rollingPoolReboot(xapi, { recorder })
+
+    assert.equal(error, undefined)
+    assert.deepEqual(migrated, ['vm-b2'])
+    assert.deepEqual(xapi.strayedVms(), ['vm-b1'])
+    assert.deepEqual(
+      recorder.vmConflicts.map(({ vmId, reason }) => [vmId, reason]),
+      [['vm-b1', 'migration-failed']]
+    )
+    assert.match(recorder.vmConflicts[0].message, /xe vm-param-remove uuid=vm-b1 param-name=platform/)
   })
 
   it('only asks XAPI which VMs prevent an evacuation, and not to a host which is not running', async function () {

@@ -4,6 +4,7 @@ import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
+import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import type { Task } from '@core/components/ui/task-item/UiTaskItem.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
@@ -19,10 +20,13 @@ import type { Router } from 'vue-router'
 
 mockXoRoutes()
 
+mockXoVmCollection()
+
 mockXoCollections('host')
 
 beforeEach(() => {
   xoCollectionsMock.reset()
+  vmCollectionMock.reset()
 })
 
 const ERROR = { code: 'HOST_OFFLINE', message: 'the host is offline', stack: 'Error: the host is offline\n    at x' }
