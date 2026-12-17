@@ -4,12 +4,13 @@
     <MenuItem
       :icon="action.icon"
       :disabled="action.disabled"
+      :restricted="action.restricted"
       :busy="action.busy"
       :accent="action.accent ?? 'neutral'"
       :on-click="action.onClick"
     >
       {{ action.label }}
-      <i v-if="action.hint" class="em-dash-prefix">{{ action.hint }}</i>
+      <i v-if="action.hint && !action.restricted" class="em-dash-prefix">{{ action.hint }}</i>
       <template v-if="action.children" #submenu>
         <VtsActionItems :actions="action.children" />
       </template>

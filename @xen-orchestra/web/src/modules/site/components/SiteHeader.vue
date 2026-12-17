@@ -4,6 +4,7 @@
     <template #actions>
       <UiButton
         :busy="isConnectingPool"
+        :restricted="isConnectPoolRestricted"
         accent="brand"
         left-icon="fa:plus"
         size="medium"
@@ -12,10 +13,13 @@
       >
         {{ t('action:connect-pool') }}
       </UiButton>
+      <VtsActionsMenu v-if="IS_XOA_BUILD" :label="t('more-actions')" size="medium" no-section-title>
+        <ApplianceRestartXoServerButton />
+      </VtsActionsMenu>
     </template>
   </UiHeadBar>
   <TabList :label="XOA_NAME">
-    <RouterLink v-slot="{ isExactActive, href }" :to="{ name: '/(site)/dashboard' }" custom>
+    <RouterLink v-if="isAdmin" v-slot="{ isExactActive, href }" :to="{ name: '/(site)/dashboard' }" custom>
       <UiTabItem :active="isExactActive" :href tag="a">
         {{ t('dashboard') }}
       </UiTabItem>
@@ -38,8 +42,11 @@
 </template>
 
 <script lang="ts" setup>
+import ApplianceRestartXoServerButton from '@/modules/appliance/components/actions/restart-xo-server/ApplianceRestartXoServerButton.vue'
 import { usePoolConnection } from '@/modules/pool/composables/use-pool-connection.composable.ts'
-import { XOA_NAME } from '@/shared/constants.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
+import { IS_XOA_BUILD, XOA_NAME } from '@/shared/constants.ts'
+import VtsActionsMenu from '@core/components/menu/VtsActionsMenu.vue'
 import TabList from '@core/components/tab-list/TabList.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiHeadBar from '@core/components/ui/head-bar/UiHeadBar.vue'
@@ -48,5 +55,7 @@ import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
 
-const { openPoolConnectionDrawer, isConnectingPool } = usePoolConnection()
+const { openPoolConnectionDrawer, isConnectingPool, isConnectPoolRestricted } = usePoolConnection()
+
+const { isAdmin } = useCurrentUserPrivileges()
 </script>

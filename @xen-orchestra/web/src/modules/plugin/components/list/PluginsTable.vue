@@ -29,9 +29,11 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { usePluginColumns } from '@core/tables/column-sets/plugin-columns.ts'
 import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
+import { getStatusSortValue } from '@core/utils/status-sort-value.util.ts'
 import { useI18n } from 'vue-i18n'
 
 const { plugins, busy, error } = defineProps<{
@@ -55,13 +57,27 @@ const schema = useQueryBuilderSchema<Omit<FrontXoPlugin, 'configurationSchema' |
 
 const selectedPluginId = useRouteQuery('id')
 
-const { pageRecords: paginatedPlugins, paginationBindings } = usePagination('plugins', filteredPlugins)
-
 const state = useTableState({
   busy: () => busy,
   error: () => error,
   empty: () =>
     plugins.length === 0 ? t('no-plugin-detected') : filteredPlugins.value.length === 0 ? { type: 'no-result' } : false,
+})
+
+const pluginSort = useTableSort({
+  sortBy: {
+    plugin: (plugin: FrontXoPlugin) => plugin.name,
+    version: (plugin: FrontXoPlugin) => plugin.version,
+    description: (plugin: FrontXoPlugin) => getPluginDescription(plugin),
+    loaded: (plugin: FrontXoPlugin) => getStatusSortValue(isPluginLoaded(plugin)),
+    autoload: (plugin: FrontXoPlugin) => getStatusSortValue(plugin.autoload),
+  },
+  defaultSort: { columnId: 'plugin', direction: 'asc' },
+  queryParam: 'plugins.sort',
+})
+
+const { pageRecords: paginatedPlugins, paginationBindings } = usePagination('plugins', filteredPlugins, {
+  sort: pluginSort,
 })
 
 const { HeadCells, BodyCells } = usePluginColumns({
@@ -86,5 +102,6 @@ const { HeadCells, BodyCells } = usePluginColumns({
         }),
     }
   },
+  sort: pluginSort,
 })
 </script>

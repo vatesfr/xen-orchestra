@@ -19,7 +19,9 @@ import Disposable from 'promise-toolbox/Disposable'
 
 import * as XenStore from '../_XenStore.mjs'
 import Xapi from '../xapi/index.mjs'
-import { acquireRpuGuard } from '../_rpuGuard.mjs'
+import { acquireRpuGuard, isRpuRunning } from '../_rpuGuard.mjs'
+import { listRunningBackupJobs } from '../api/_backupGuard.mjs'
+import { rpuCheck } from '../_rpuPrecheck.mjs'
 import { noopRpuRecorder, noRpuResume, restoreRpuSetting } from '../_rpuRecovery.mjs'
 import { getRpuTracesConfig, openRpuTrace } from '../_rpuObservability.mjs'
 import { supportsRpuRecovery } from '../xapi/mixins/patching.mjs'
@@ -46,6 +48,35 @@ const MAX_TIMER_DELAY = 2 ** 31 - 1
 const DEFAULT_LOAD_BALANCER_RE_ENABLE_DELAY = 30 * 60 * 1000 // 30 minutes, same as config.toml
 const synchronizedLoadBalancerOperation = synchronized()(operation => operation())
 
+// the enabled schedules of the backup jobs which concern, or may concern, the
+// pool: the ones a rolling pool update disables
+const listRpuSchedulesToDisable = (app, poolId, jobs, schedules) => {
+  const jobsOfthePool = []
+  jobs.forEach(({ id: jobId, vms }) => {
+    if (vms.id !== undefined) {
+      for (const vmId of extractIdsFromSimplePattern(vms)) {
+        // try/catch to avoid `no such object`
+        try {
+          if (app.getObject(vmId).$poolId === poolId) {
+            jobsOfthePool.push(jobId)
+            break
+          }
+        } catch {}
+      }
+    } else {
+      // Smart mode
+      // For smart mode, we take a simplified approach:
+      // - if smart mode is explicitly 'resident' or 'not resident' on pools, we
+      //   check if it concerns this pool
+      // - if not, the job may concern this pool so we add it to `jobsOfThePool`
+      if (vms.$pool === undefined || createPredicate(vms.$pool)(poolId)) {
+        jobsOfthePool.push(jobId)
+      }
+    }
+  })
+  return schedules.filter(schedule => jobsOfthePool.includes(schedule.jobId) && schedule.enabled)
+}
+
 export default class XenServers {
   constructor(app, { safeMode }) {
     this._objectConflicts = { __proto__: null } // TODO: clean when a server is disconnected.
@@ -66,7 +97,7 @@ export default class XenServers {
     const connectServers = async () => {
       // Connects to existing servers.
       for (const server of await this._servers.get()) {
-        if (server.enabled) {
+        if (server.enabled && this._getLiveStatus(server.id) === 'disconnected') {
           this.connectXenServer(server.id).catch(error => {
             log.warn('failed to connect to XenServer', {
               host: server.host,
@@ -76,12 +107,6 @@ export default class XenServers {
         }
       }
     }
-    let timeoutId
-    let promiseSetupServersStatus = new Promise((_resolve, reject) => {
-      timeoutId = setTimeout(() => {
-        reject(new Error('unable to setup the server collection. Timed out'))
-      }, 1000)
-    })
     app.hooks.on('core started', async () => {
       const serversDb = (this._servers = new Servers({
         connection: app._redis,
@@ -89,13 +114,6 @@ export default class XenServers {
         indexes: ['host'],
         crypto: app.cryptoCredentials,
       }))
-      // at XO startup, set all servers as disconnected
-      clearTimeout(timeoutId)
-      promiseSetupServersStatus = (async () => {
-        const servers = await serversDb.get()
-        await serversDb.update(servers.map(server => ({ ...server, status: 'disconnected' })))
-      })()
-      await promiseSetupServersStatus
 
       app.hooks.emit('registerCollection', {
         collection: serversDb,
@@ -106,11 +124,18 @@ export default class XenServers {
       app.addConfigManager(
         'xenServers',
         () => serversDb.get(),
-        // when importing an XO config, set all servers as disconnected
-        servers => serversDb.update(servers.map(server => ({ ...server, status: 'disconnected' }))).then(connectServers)
+        // An import happens while XO is running, so a server that is connected must keep its status
+        servers =>
+          serversDb
+            .update(servers.map(server => ({ ...server, status: this._getLiveStatus(server.id) })))
+            .then(connectServers)
       )
     })
     app.hooks.on('start', async () => {
+      // at XO startup, set all servers as disconnected
+      const servers = await this._servers.get()
+      await this._servers.update(servers.map(server => ({ ...server, status: 'disconnected' })))
+
       // Add servers in XenStore
       if (!(await this._servers.exists())) {
         const key = 'vm-data/xen-servers'
@@ -124,7 +149,6 @@ export default class XenServers {
       }
 
       if (!safeMode) {
-        await promiseSetupServersStatus
         await connectServers()
       }
     })
@@ -437,14 +461,13 @@ export default class XenServers {
 
   async connectXenServer(id, { enable = true } = {}) {
     const server = await this.getXenServerWithCredentials(id)
-    const serverStatus = server.status
     // `_connectingXenServers` also guards against a concurrent connection
     // attempt for the same server, which would overwrite `_xapis[id]` and leak
     // a live connection
     const connecting = this._connectingXenServers.has(id)
-    if (serverStatus !== 'disconnected' || connecting) {
+    if (this._xapis[id] !== undefined || connecting) {
       throw incorrectState({
-        actual: connecting ? 'connecting' : serverStatus,
+        actual: connecting ? 'connecting' : this._xapis[id].status,
         expected: 'disconnected',
         object: server.id,
         property: 'status',
@@ -488,11 +511,14 @@ export default class XenServers {
       watchEvents: false,
     }))
 
+    // A connection that was closed, or replaced by a newer one, must no longer change the state of its server.
+    const isCurrent = () => this._xapis[server.id] === xapi
+
     try {
       await xapi.connect()
 
       // requesting disconnection on the connecting server
-      if (this._xapis[server.id] === undefined) {
+      if (!isCurrent()) {
         await xapi.disconnect()::ignoreErrors()
         await this.updateXenServer(id, { status: 'disconnected' })
         return
@@ -648,6 +674,10 @@ export default class XenServers {
       // `disconnected`
       let markDisconnectedTimeout
       const onEventFetchingError = () => {
+        if (!isCurrent()) {
+          return
+        }
+
         markDisconnectedTimeout = setTimeout(() => {
           xapi.xo.uninstall()
 
@@ -656,6 +686,10 @@ export default class XenServers {
           _updateXenServer(server.id, { status: 'connecting' })
         }, this._xapiMarkDisconnectedDelay)
         xapi.once('eventFetchingSuccess', () => {
+          if (!isCurrent()) {
+            return
+          }
+
           xapi.once('eventFetchingError', onEventFetchingError)
           if (serverIdsByPool[poolId] === undefined) {
             // the pool may now be known under another identifier, `install()`
@@ -673,9 +707,13 @@ export default class XenServers {
       xapi.once('disconnected', async () => {
         clearTimeout(markDisconnectedTimeout)
         xapi.xo.uninstall()
+        this._app.emit('server:disconnected', { server, xapi })
+        if (!isCurrent()) {
+          return
+        }
+
         delete this._xapis[server.id]
         this._forgetXenServerPool(server.id)
-        this._app.emit('server:disconnected', { server, xapi })
         const _server = await this.getXenServerWithCredentials(id)
         if (_server.status !== 'disconnected') {
           await this.updateXenServer(server.id, { status: 'disconnected' })
@@ -706,6 +744,7 @@ export default class XenServers {
       await this.updateXenServer(id, { error: null, status: 'connected' })::ignoreErrors()
     } catch (error) {
       delete this._xapis[server.id]
+      this._forgetXenServerPool(server.id)
       await xapi.disconnect()::ignoreErrors()
 
       // `_interruptOnDisconnect` rejects the pending call when the connection is
@@ -746,6 +785,19 @@ export default class XenServers {
         delete serverIdsByPool[poolId]
       }
     }
+  }
+
+  _getLiveStatus(id) {
+    if (this._connectingXenServers.has(id)) {
+      return 'connecting'
+    }
+
+    if (this._xapis[id] !== undefined) {
+      // during the grace period, the connection is kept but its pool is forgotten
+      return Object.values(this._serverIdsByPool).includes(id) ? 'connected' : 'connecting'
+    }
+
+    return 'disconnected'
   }
 
   async disconnectXenServer(id) {
@@ -1046,6 +1098,7 @@ export default class XenServers {
     } catch (error) {
       // the pool is no longer connected
       log.warn('failed to restore what a rolling pool update left changed in the pool', { error })
+      Task.warning(`failed to restore what the rolling pool update left changed in the pool: ${error.message}`)
     }
 
     if (idsOf('wlb').length > 0) {
@@ -1071,6 +1124,7 @@ export default class XenServers {
         }
       } catch (error) {
         log.warn('failed to restore the backup schedules a rolling pool update left disabled', { error })
+        Task.warning(`failed to restore the backup schedules the rolling pool update left disabled: ${error.message}`)
       }
     }
   }
@@ -1143,6 +1197,61 @@ export default class XenServers {
       recorder,
       schedules,
     })
+  }
+
+  /**
+   * Lists the checks a rolling pool update of the pool would go through, the failed ones included, with the same
+   * functions the start calls. Changes nothing and creates no task.
+   *
+   * @param {string} poolId
+   * @returns {Promise<object[]>} One `{ id, result, liftedBy?, objects }` per check. `result` is `passed`, `blocking`
+   *   (the start refuses the pool, unless called with the option `liftedBy`) or `info` (the start goes on).
+   *   `objects`: the `{ type, id, reason? }` the check concerns, empty when it passes
+   */
+  async getRollingUpdatePrecheck(poolId) {
+    const app = this._app
+    const xapi = this.getXapi(poolId)
+    const poolObject = { type: 'pool', id: poolId }
+    // a pool without recovery keeps no record, the start does not look for one
+    const supportsRecovery = supportsRpuRecovery(xapi.pool.$master)
+    const [licensed, jobs, schedules, loadBalancer, recovery, xapiChecks] = await Promise.all([
+      app.hasFeatureAuthorization('ROLLING_POOL_UPDATE'),
+      app.getAllJobs('backup'),
+      app.getAllSchedules(),
+      app.getOptionalPlugin('load-balancer'),
+      supportsRecovery ? app.getRollingUpdateRecovery(poolId) : undefined,
+      xapi.getRollingUpdatePrecheck(),
+    ])
+    return [
+      rpuCheck('license', 'blocking', licensed ? [] : [poolObject]),
+      rpuCheck('runningRollingOperation', 'blocking', isRpuRunning(poolId) ? [poolObject] : []),
+      ...(supportsRecovery
+        ? [
+            rpuCheck(
+              'rollingUpdateRecovery',
+              'blocking',
+              recovery !== undefined ? [{ ...poolObject, reason: recovery.status }] : []
+            ),
+          ]
+        : []),
+      rpuCheck(
+        'runningBackups',
+        'blocking',
+        listRunningBackupJobs(app, poolId, jobs).map(({ id, mayRun }) => ({
+          type: 'job',
+          id,
+          reason: mayRun ? 'mayRun' : 'running',
+        })),
+        'bypassBackupCheck'
+      ),
+      ...xapiChecks,
+      rpuCheck('pausedLoadBalancer', 'info', loadBalancer?.loaded ? [poolObject] : []),
+      rpuCheck(
+        'pausedSchedules',
+        'info',
+        listRpuSchedulesToDisable(app, poolId, jobs, schedules).map(({ id }) => ({ type: 'schedule', id }))
+      ),
+    ]
   }
 
   /**
@@ -1286,38 +1395,12 @@ export default class XenServers {
     // every failure from here on is persisted before the caller sees it: the
     // pool state starts changing below (schedules, load balancer, WLB)
     try {
-      const jobsOfthePool = []
-      jobs.forEach(({ id: jobId, vms }) => {
-        if (vms.id !== undefined) {
-          for (const vmId of extractIdsFromSimplePattern(vms)) {
-            // try/catch to avoid `no such object`
-            try {
-              if (app.getObject(vmId).$poolId === poolId) {
-                jobsOfthePool.push(jobId)
-                break
-              }
-            } catch {}
-          }
-        } else {
-          // Smart mode
-          // For smart mode, we take a simplified approach:
-          // - if smart mode is explicitly 'resident' or 'not resident' on pools, we
-          //   check if it concerns this pool
-          // - if not, the job may concern this pool so we add it to `jobsOfThePool`
-          if (vms.$pool === undefined || createPredicate(vms.$pool)(poolId)) {
-            jobsOfthePool.push(jobId)
-          }
-        }
-      })
-
       recorder.markRunning()
 
       this._restoreRpuSchedules($defer, recorder, changedByRun.schedules ?? [], schedules)
 
       // Disable schedules
-      const schedulesToDisable = schedules.filter(
-        schedule => jobsOfthePool.includes(schedule.jobId) && schedule.enabled
-      )
+      const schedulesToDisable = listRpuSchedulesToDisable(app, poolId, jobs, schedules)
       // recorded one by one, so the record holds no schedule this run did not
       // disable, and restored even if disabling it fails after the change
       for (const schedule of schedulesToDisable) {

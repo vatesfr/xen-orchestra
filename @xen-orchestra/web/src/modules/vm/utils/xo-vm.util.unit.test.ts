@@ -3,16 +3,19 @@ import {
   areAllVmsAllowingOperation,
   areVmsOperationPending,
   extractVmHostId,
+  getVmContainerVmsRoute,
   getVmIcon,
   getVmIpAddresses,
   getVmPendingPowerStateOperation,
   getVmQuickActions,
   getVmsAllowingOperation,
   getVmsPendingOperation,
+  getVmSkipReason,
   hasVmGuestTools,
   isVmAllowingOperation,
   isVmMissingGuestToolsFor,
   isVmOperationPending,
+  isVmRunning,
   notAllVmsAllowingOperation,
 } from '@/modules/vm/utils/xo-vm.util.ts'
 import { createVm } from '@/test/create-vm.ts'
@@ -198,6 +201,19 @@ describe('getVmsAllowingOperation', () => {
   })
 })
 
+describe('isVmRunning', () => {
+  it('is running when the power state is Running', () => {
+    expect(isVmRunning(createVm({ power_state: VM_POWER_STATE.RUNNING }))).toBe(true)
+  })
+
+  it.each([VM_POWER_STATE.PAUSED, VM_POWER_STATE.SUSPENDED, VM_POWER_STATE.HALTED])(
+    'is not running when the power state is %s',
+    powerState => {
+      expect(isVmRunning(createVm({ power_state: powerState }))).toBe(false)
+    }
+  )
+})
+
 describe('hasVmGuestTools', () => {
   it('requires both the management agent and the PV drivers', () => {
     expect(hasVmGuestTools(createVm({ managementAgentDetected: true, pvDriversDetected: true }))).toBe(true)
@@ -217,6 +233,48 @@ describe('isVmMissingGuestToolsFor', () => {
 
   it('does not flag an operation that does not need guest tools', () => {
     expect(isVmMissingGuestToolsFor(createVm({ pvDriversDetected: false }), VM_OPERATIONS.HARD_SHUTDOWN)).toBe(false)
+  })
+})
+
+describe('getVmSkipReason', () => {
+  const blockedShutdown = { clean_shutdown: 'Protected' } as FrontXoVm['blockedOperations']
+
+  it('keeps a VM able to run the operation', () => {
+    expect(getVmSkipReason(createVm(), VM_OPERATIONS.CLEAN_SHUTDOWN)).toBeUndefined()
+  })
+
+  it('skips a VM whose power state does not allow the operation', () => {
+    const haltedVm = createVm({ power_state: VM_POWER_STATE.HALTED })
+
+    expect(getVmSkipReason(haltedVm, VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe('power-state')
+  })
+
+  it('skips a VM protected against the operation', () => {
+    expect(getVmSkipReason(createVm({ blockedOperations: blockedShutdown }), VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe(
+      'blocked'
+    )
+  })
+
+  it('ignores the protection of another operation', () => {
+    expect(
+      getVmSkipReason(createVm({ blockedOperations: blockedShutdown }), VM_OPERATIONS.HARD_SHUTDOWN)
+    ).toBeUndefined()
+  })
+
+  it('skips a VM missing the guest tools the operation needs', () => {
+    expect(getVmSkipReason(createVm({ pvDriversDetected: false }), VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe('guest-tools')
+  })
+
+  it('reports the power state first, then the protection, then the guest tools', () => {
+    const haltedProtectedVm = createVm({
+      power_state: VM_POWER_STATE.HALTED,
+      blockedOperations: blockedShutdown,
+      pvDriversDetected: false,
+    })
+    const protectedVmWithoutGuestTools = createVm({ blockedOperations: blockedShutdown, pvDriversDetected: false })
+
+    expect(getVmSkipReason(haltedProtectedVm, VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe('power-state')
+    expect(getVmSkipReason(protectedVmWithoutGuestTools, VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe('blocked')
   })
 })
 
@@ -251,6 +309,26 @@ describe('extractVmHostId', () => {
     })
 
     expect(extractVmHostId(vm)).toBeUndefined()
+  })
+})
+
+describe('getVmContainerVmsRoute', () => {
+  it('leads to the VMs of the host the VM runs on', () => {
+    const vm = createVm({
+      $container: 'host-1' as FrontXoVm['$container'],
+      $pool: 'pool-1' as FrontXoVm['$pool'],
+    })
+
+    expect(getVmContainerVmsRoute(vm)).toEqual({ name: '/host/[id]/vms', params: { id: 'host-1' } })
+  })
+
+  it('leads to the VMs of its pool when the VM runs on no host', () => {
+    const vm = createVm({
+      $container: 'pool-1' as FrontXoVm['$container'],
+      $pool: 'pool-1' as FrontXoVm['$pool'],
+    })
+
+    expect(getVmContainerVmsRoute(vm)).toEqual({ name: '/pool/[id]/vms', params: { id: 'pool-1' } })
   })
 })
 

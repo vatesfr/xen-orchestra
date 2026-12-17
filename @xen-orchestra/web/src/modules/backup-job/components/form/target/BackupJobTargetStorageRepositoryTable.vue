@@ -1,8 +1,8 @@
 <template>
   <div class="backup-job-target-storage-repository-table">
-    <VtsQueryBuilder v-bind="searchBindings" :schema />
+    <VtsQueryBuilder :schema v-bind="searchBindings" />
 
-    <VtsTable :state :pagination-bindings :selection-bindings>
+    <VtsTable :pagination-bindings :selection-bindings :state>
       <thead>
         <tr>
           <HeadCells />
@@ -21,11 +21,11 @@
 
 <script lang="ts" setup>
 import { useBackupJobIdSelection } from '@/modules/backup-job/composables/use-backup-job-id-selection.composable.ts'
-import { formatErrorMessage } from '@/modules/backup-job/utils/backup-job-error-message.util.ts'
 import { useSrWithPoolQueryBuilder } from '@/modules/storage-repository/composables/use-sr-with-pool-query-builder.composable.ts'
 import { useXoSrUtils } from '@/modules/storage-repository/composables/xo-sr-utils.composable.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import { getSrPageLocation } from '@/modules/storage-repository/utils/xo-sr.util.ts'
+import { formatErrorMessage } from '@/shared/utils/form-error-message.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'

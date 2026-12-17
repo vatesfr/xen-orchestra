@@ -7,6 +7,7 @@ import { getHandler } from '@xen-orchestra/fs'
 import { normalize } from '@xen-orchestra/fs/path'
 import { pFromCallback } from 'promise-toolbox'
 import { rimraf } from 'rimraf'
+import { Task } from '@vates/task'
 import { Constants, VhdAbstract, VhdDirectory } from 'vhd-lib'
 
 import { VHDFOOTER, VHDHEADER } from './tests.fixtures.mjs'
@@ -15,7 +16,7 @@ import { VHDFOOTER, VHDHEADER } from './tests.fixtures.mjs'
 // NOT go through `../dist/`, which would make `tsc` pull the emitted declarations back in as
 // inputs (TS5055) — the `*.integ.mjs` files can only do that because tsconfig excludes them.
 /* eslint-disable n/no-missing-import */
-import { RemoteDiskLineage } from './RemoteDiskLineage.mjs'
+import { createMergeProgressReporter, RemoteDiskLineage } from './RemoteDiskLineage.mjs'
 /* eslint-enable n/no-missing-import */
 
 const { beforeEach, afterEach, describe } = test
@@ -80,12 +81,14 @@ async function writeMergeState(parent, { chain, step = 'mergeBlocks' }) {
   return statePath
 }
 
-async function cleanLineage({ activeDisks = [], lineageDir = vdiDir, merge = false } = {}) {
+async function cleanLineage({ activeDisks = [], lineageDir = vdiDir, merge = false, onProgress, signal } = {}) {
   const warnings = []
   const infos = []
   const lineage = new RemoteDiskLineage(handler, lineageDir, {
     remove: true,
     merge,
+    onProgress,
+    signal,
     logInfo: (message, data) => infos.push({ message, data }),
     logWarn: (message, data) => warnings.push({ message, data }),
   })
@@ -93,8 +96,8 @@ async function cleanLineage({ activeDisks = [], lineageDir = vdiDir, merge = fal
   for (const disk of activeDisks) {
     lineage.addActiveDiskPath(disk.aliasPath)
   }
-  await lineage.clean({ remove: true, merge })
-  return { warnings, infos }
+  const result = await lineage.clean({ remove: true, merge })
+  return { warnings, infos, result }
 }
 
 const exists = path => handler.list(vdiDir).then(files => files.includes(path.slice(vdiDir.length + 1)))
@@ -275,5 +278,143 @@ describe('RemoteDiskLineage.clean() interrupted merges', { concurrency: 1 }, () 
     assert.equal(await exists(base.aliasPath), true, 'base should be kept')
     assert.equal(await exists(child.aliasPath), true, 'child should be kept')
     assert.deepEqual(warnings, [], 'nothing should be reported as orphaned')
+  })
+})
+
+describe('RemoteDiskLineage.clean() with a signal', { concurrency: 1 }, () => {
+  test('resolves with its merges left once the signal is aborted, and removes and merges nothing', async () => {
+    const base = await generateDisk('base')
+    const child = await generateDisk('child', { parent: base })
+    const unused = await generateDisk('unused')
+    // the state of a merge whose parent disk is gone, which a clean removes
+    const orphanStatePath = await writeMergeState({ name: 'missing' }, { chain: ['missing', 'child'] })
+    const controller = new AbortController()
+    controller.abort()
+
+    const { result } = await cleanLineage({ activeDisks: [child], merge: true, signal: controller.signal })
+
+    assert.deepEqual(result.mergesLeft, [normalize(child.aliasPath)])
+    assert.equal(result.mergedDisks.size, 0)
+    assert.deepEqual(result.removedFiles, [], 'no removal has started')
+    assert.equal(await exists(base.aliasPath), true, 'the merge has not started')
+    assert.equal(await exists(unused.aliasPath), true, 'the removal has not started')
+    assert.equal(await exists(orphanStatePath), true, 'the merge state is not removed either')
+  })
+
+  test('leaves its merges to the next clean when its merge task is created after an abort', async () => {
+    const base = await generateDisk('base')
+    const child = await generateDisk('child', { parent: base })
+    // the clean before the transfer of an aborted backup: its merge task is ended as soon as it is created
+    const vmTask = new Task({ skipSubtasksAfterAbort: true, onProgress() {} })
+
+    const { result } = await vmTask.run(() => {
+      vmTask.abort()
+      return cleanLineage({ activeDisks: [child], merge: true, signal: new AbortController().signal })
+    })
+
+    assert.deepEqual(result.mergesLeft, [normalize(child.aliasPath)])
+    assert.equal(result.mergedDisks.size, 0)
+    assert.equal(await exists(base.aliasPath), true, 'the merge has not started')
+  })
+
+  test('resolves with the merge completed and the merge left when the signal is aborted during a merge', async () => {
+    const chains = []
+    for (const i of [1, 2]) {
+      const base = await generateDisk(`base${i}`)
+      chains.push({ base, child: await generateDisk(`child${i}`, { parent: base }) })
+    }
+    // aborts the signal when the first merge starts its final step, which is not stopped: that merge completes, the
+    // other one does not start
+    const controller = new AbortController()
+    const writeFile = handler.writeFile.bind(handler)
+    handler.writeFile = async (path, data, ...args) => {
+      if (String(path).endsWith('.merge.json') && JSON.parse(data).step === 'cleanup') {
+        controller.abort()
+      }
+      return writeFile(path, data, ...args)
+    }
+
+    const { result } = await cleanLineage({
+      activeDisks: chains.map(({ child }) => child),
+      merge: true,
+      signal: controller.signal,
+    })
+
+    assert.equal(controller.signal.aborted, true)
+    assert.equal(result.mergedDisks.size, 1, 'the merge running completes')
+    assert.equal(result.mergesLeft.length, 1, 'the other one does not start')
+    assert.deepEqual(
+      [...result.mergedDisks.keys(), ...result.mergesLeft].sort(),
+      chains.map(({ child }) => normalize(child.aliasPath)).sort()
+    )
+  })
+})
+
+describe('RemoteDiskLineage.clean() progress of the merges', { concurrency: 1 }, () => {
+  // runs `fn` in a task, as a backup does, and returns the values of the `progress` property of the `merge` task
+  async function mergeProgress(fn) {
+    const events = []
+    await new Task({ onProgress: event => events.push(event) }).run(fn)
+    const { id } = events.find(event => event.type === 'start' && event.properties?.name === 'merge')
+    return events
+      .filter(event => event.type === 'property' && event.id === id && event.name === 'progress')
+      .map(event => event.value)
+  }
+
+  test('sets the progress of the merge task when the percentage of the blocks merged changes', async () => {
+    const base = await generateDisk('base')
+    const child = await generateDisk('child', { parent: base })
+
+    const progress = await mergeProgress(() => cleanLineage({ activeDisks: [child], merge: true }))
+
+    assert.deepEqual(progress, [0, 100])
+  })
+
+  test('sets the progress again after 30 seconds without a change', async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+    const base = await generateDisk('base')
+    const child = await generateDisk('child', { parent: base })
+    // each write of the state during the blocks takes 30 seconds: the last one comes between the last block and the
+    // final report of the merge
+    const writeFile = handler.writeFile.bind(handler)
+    handler.writeFile = async (path, data, ...args) => {
+      if (String(path).endsWith('.merge.json') && JSON.parse(data).step === 'mergeBlocks') {
+        t.mock.timers.tick(30e3)
+      }
+      return writeFile(path, data, ...args)
+    }
+
+    const progress = await mergeProgress(() => cleanLineage({ activeDisks: [child], merge: true }))
+
+    assert.deepEqual(progress, [0, 100, 100])
+  })
+
+  test('still calls the onProgress option', async () => {
+    const base = await generateDisk('base')
+    const child = await generateDisk('child', { parent: base })
+    const calls = []
+
+    await mergeProgress(() =>
+      cleanLineage({ activeDisks: [child], merge: true, onProgress: progress => calls.push(progress) })
+    )
+
+    assert.deepEqual(calls.at(-1), { total: 1, done: 1 })
+  })
+
+  test('sets nothing once the merge task has ended, as when another merge of the task failed', async () => {
+    const task = new Task({ onProgress: () => {} })
+    await task.run(() => {})
+
+    // the task rejects any event once ended
+    assert.doesNotThrow(() => createMergeProgressReporter(task)({ total: 2, done: 1 }))
+  })
+
+  test('sets nothing outside a task', async () => {
+    const base = await generateDisk('base')
+    const child = await generateDisk('child', { parent: base })
+
+    const { result } = await cleanLineage({ activeDisks: [child], merge: true })
+
+    assert.deepEqual([...result.mergedDisks.keys()], [normalize(child.aliasPath)])
   })
 })

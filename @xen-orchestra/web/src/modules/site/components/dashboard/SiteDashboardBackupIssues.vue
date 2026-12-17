@@ -113,7 +113,7 @@ const { HeadCells, BodyCells } = useBackupIssueColumns({
       job: r =>
         r({
           label: issue.name ?? t('untitled'),
-          to: { name: '/admin/backup-and-replication/jobs', query: { id: issue.uuid } },
+          to: { name: '/admin/backup-job/[id]/logs', params: { id: issue.uuid } },
           icon: 'object:backup-job',
         }),
       lastRuns: r => r(lastRuns),

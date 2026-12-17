@@ -9,7 +9,9 @@ import { defer } from 'golike-defer'
 import { Task } from '@vates/task'
 import { formatDateTime } from '@xen-orchestra/xapi'
 
+import { enableCbt } from '../../_enableCbt.mjs'
 import { getOldEntries } from '../../_getOldEntries.mjs'
+import { runCleanupStep } from '../_runCleanupStep.mjs'
 import { Abstract } from './_Abstract.mjs'
 import {
   COPY_OF,
@@ -221,13 +223,8 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
           await vm.$assertHealthyVdiChains()
         }
         if (settings.cbtDestroySnapshotData) {
-          try {
-            // enable CBT on all disks if we want to be able to purge snapshot data
-            const diskRefs = await xapi.VM_getDisks(vm.$ref)
-            await Promise.all(diskRefs.map(diskRef => xapi.callAsync('VDI.enable_cbt', diskRef)))
-          } catch (error) {
-            Task.info(`couldn't enable CBT`, error)
-          }
+          // enable CBT on all disks if we want to be able to purge snapshot data
+          await enableCbt(xapi, vm.$ref, error => Task.info(`couldn't enable CBT`, { error }))
         }
 
         const snapshotRef = await vm[settings.checkpointSnapshot ? '$checkpoint' : '$snapshot']({
@@ -419,6 +416,12 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
       )
   }
 
+  // Whether the cleanup of the job has been skipped (level 2 abort), checked between the destroys of a cleanup step
+  // (see runCleanupStep()): the next ones do not start. It is not an error, the run is already ending with its abort.
+  _isCleanupSkipped() {
+    return Task.cleanupSignal?.aborted === true
+  }
+
   async _removeUnusedSnapshots() {
     const allSettings = this.job.settings
     const baseSettings = this._baseSettings
@@ -472,6 +475,11 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
       }
       const retention = settings.snapshotRetention ?? 0
       await asyncMap(getOldEntries(retention, datetimes), async datetime => {
+        // all the destroys start at once, right after the barrier: this only catches a skip made during the barrier
+        if (this._isCleanupSkipped()) {
+          return
+        }
+
         // keep the last exported snapshot across all schedules for delta
         // since we'll need it to compute delta for next backup
         if (
@@ -548,6 +556,9 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
 
     // list and remove the snapshot were the jobs failed between
     // makesnapshot and update_other_config
+    if (this._isCleanupSkipped()) {
+      return
+    }
     const snapshots = this._vm.$snapshots.filter(_ => !!_).filter(({ name_label }) => name_label === TEMP_SNAPSHOT_NAME)
     await asyncEach(snapshots, snapshot => snapshot.$destroy())
   }
@@ -561,6 +572,8 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
     }
   }
 
+  // once started it completes: stopping between the destroy of the VM and the one of the data of its VDIs would leave
+  // VDIs the next run does not expect
   async _removeSnapshotData() {
     // now that we use CBT, we can destroy the data of the snapshot used for this backup
     // going back to a previous version of XO not supporting CBT will create a full backup
@@ -659,11 +672,14 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
     await this._selectBaseVm()
 
     await this._cleanMetadata()
-    await this._removeUnusedSnapshots()
+    await runCleanupStep('snapshot retention', () => this._removeUnusedSnapshots())
 
     const isRunning = vm.power_state === 'Running'
     const startAfter = isRunning && (settings.offlineBackup ? 'backup' : settings.offlineSnapshot && 'snapshot')
     if (startAfter) {
+      // the steps above may have ended with an abort, as the clean of `beforeBackup()` does: do not shut down a VM that
+      // would only be started again
+      Task.abortSignal?.throwIfAborted()
       await vm.$callAsync('clean_shutdown')
     }
 
@@ -686,8 +702,8 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
       }
 
       await this._fetchJobSnapshots()
-      await this._removeUnusedSnapshots()
-      await this._removeSnapshotData()
+      await runCleanupStep('snapshot retention', () => this._removeUnusedSnapshots())
+      await runCleanupStep('snapshot data removal', () => this._removeSnapshotData())
     }
     await this._healthCheck()
   }

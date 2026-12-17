@@ -4,6 +4,7 @@ import {
   XenApiHostWrapped,
   XenApiNetwork,
   XenApiNetworkWrapped,
+  XenApiPif,
   XenApiRecord,
   XenApiSr,
   XenApiTask,
@@ -98,6 +99,8 @@ export interface EditVifProps {
   lockingMode?: VIF_LOCKING_MODE
   // in kB/s, `null` removes the limit
   rateLimit?: number | null
+  // `[]` lets every VLAN through
+  trunks?: number[]
   txChecksumming?: boolean
 }
 
@@ -305,6 +308,7 @@ export interface Xapi {
       type?: XoVdi['type']
       virtual_size?: XoVdi['size']
       xenstore_data?: Record<string, string>
+      onProgress?: (progress: number) => void
     }
   ): Promise<XenApiVdi['$ref']>
   SR_reclaimSpace(ref: XenApiSr['$ref']): Promise<void>
@@ -435,6 +439,8 @@ export interface Xapi {
     srId: XenApiSr['$ref'] | XoSr['id'],
     opts?: { _failOnCbtError?: boolean }
   ): Promise<XenApiVdi>
+  PIF_destroy(ref: XenApiPif['$ref']): Promise<void>
+  PIF_forget(ref: XenApiPif['$ref']): Promise<void>
   VBD_create(params: {
     bootable?: boolean
     empty?: boolean
@@ -476,7 +482,7 @@ export interface Xapi {
   VDI_importContent(
     vdiRef: XenApiVdi['$ref'],
     stream: Readable | Buffer,
-    opts: { signal?: AbortSignal; format: SUPPORTED_VDI_FORMAT }
+    opts: { signal?: AbortSignal; format: SUPPORTED_VDI_FORMAT; onProgress?: (progress: number) => void }
   ): Promise<void>
   VDI_resize(vdiRef: XenApiVdi['$ref'], size: number): Promise<void>
   VIF_create(
@@ -491,12 +497,15 @@ export interface Xapi {
       other_config?: Record<string, string>
       qos_algorithm_params?: Record<string, string>
       qos_algorithm_type?: string
+      trunks?: number[]
       VM: XenApiVm['$ref']
     },
     extraOptions?: {
       MAC?: string
     }
   ): Promise<XenApiVif['$ref']>
+  /** ejects all removable media (e.g. CDs) then flags the VM as a template */
+  VM_convertToTemplate(vmRef: XenApiVm['$ref']): Promise<void>
   VM_createCloudInitConfig(
     vmRef: XenApiVm['$ref'],
     cloudConfig: string,
@@ -511,6 +520,11 @@ export interface Xapi {
       forceDeleteDefaultTemplate?: boolean
     }
   ): Promise<void>
+  /**
+   * enables CBT on every disk of the VM: every disk is tried, then the failures are thrown
+   * together as an `AggregateError` (`SR_OPERATION_NOT_SUPPORTED` on an SR without CBT, e.g. XOSTOR)
+   */
+  VM_enableCbt(vmRef: XenApiVm['$ref']): Promise<void>
   getResource(
     pathname: string,
     params?: { host?: XenApiHost; query?: Record<string, unknown>; task?: boolean | XenApiTask['$ref'] }

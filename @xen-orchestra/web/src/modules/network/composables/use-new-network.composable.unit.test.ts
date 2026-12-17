@@ -3,7 +3,9 @@ import { useNewNetwork } from '@/modules/network/composables/use-new-network.com
 import { type NewNetworkPayload, useXoNetworkCreateJob } from '@/modules/network/jobs/xo-network-create.job.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
 import { createPool } from '@/test/create-pool.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import type { XoPif } from '@vates/types'
@@ -55,6 +57,31 @@ describe('isCreatingNetwork', () => {
     createJob.setState({ isRunning: true })
 
     expect(mountNewNetwork().isCreatingNetwork).toBe(true)
+  })
+})
+
+describe('isCreateNetworkRestricted', () => {
+  it('is true for a user without the privilege to create a network on the pool', () => {
+    currentUserMock.setAdmin(false)
+
+    expect(mountNewNetwork().isCreateNetworkRestricted).toBe(true)
+  })
+
+  it('is true for a user allowed to create a network on the pool, but not to create networks', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [createPrivilege({ resource: 'pool', action: 'create:network' })]
+
+    expect(mountNewNetwork().isCreateNetworkRestricted).toBe(true)
+  })
+
+  it('is false for a user with the privileges to create a network on the pool', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [
+      createPrivilege({ resource: 'pool', action: 'create:network' }),
+      createPrivilege({ resource: 'network', action: 'create' }),
+    ]
+
+    expect(mountNewNetwork().isCreateNetworkRestricted).toBe(false)
   })
 })
 

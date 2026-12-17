@@ -42,22 +42,15 @@
     <div v-if="!isMirror" class="section">
       <UiTitle>{{ t('snapshot') }}</UiTitle>
 
-      <UiInfo v-if="bindings.offlineBackup.modelValue" accent="warning" wrap>
-        {{ t('snapshot-settings-disabled-offline-backup') }}
-      </UiInfo>
+      <BackupJobFormRadio v-bind="bindings.snapshotMode" vertical />
 
-      <BackupJobFormRadio v-bind="bindings.snapshotMode" vertical :disabled="bindings.offlineBackup.modelValue" />
-
-      <BackupJobFormRadio v-bind="bindings.snapshotSync" :disabled="bindings.offlineBackup.modelValue" />
+      <BackupJobFormRadio v-bind="bindings.snapshotSync" />
 
       <BackupJobFormRow v-if="bindings.snapshotSync.modelValue === 'smart'">
         <BackupJobFormSelect v-bind="bindings.snapshotSyncTag" />
       </BackupJobFormRow>
 
-      <BackupJobFormSnapshotRetention
-        v-bind="bindings.snapshotRetention"
-        :disabled="bindings.offlineBackup.modelValue"
-      />
+      <BackupJobFormSnapshotRetention v-bind="bindings.snapshotRetention" />
     </div>
   </div>
 </template>

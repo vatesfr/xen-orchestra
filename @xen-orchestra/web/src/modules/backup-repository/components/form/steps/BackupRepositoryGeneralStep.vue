@@ -31,10 +31,6 @@
     <div v-if="!hideEncryption" class="section">
       <UiTitle>{{ t('options') }}</UiTitle>
 
-      <UiAlert accent="info">
-        {{ t('encryption-available-for-block-modes-only') }}
-      </UiAlert>
-
       <BackupRepositoryFormRow>
         <FormCheckbox v-bind="bindings.encrypted" />
         <FormTextInput v-if="bindings.encrypted.modelValue" v-bind="bindings.encryptionKey" />
@@ -50,7 +46,6 @@ import type { BackupRepositoryGeneralForm } from '@/modules/backup-repository/fo
 import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
 import FormTextInput from '@/shared/components/form/FormTextInput.vue'
 import VtsOption from '@core/components/select/VtsOption.vue'
-import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { useI18n } from 'vue-i18n'
 

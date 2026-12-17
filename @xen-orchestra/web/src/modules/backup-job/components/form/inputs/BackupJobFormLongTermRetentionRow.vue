@@ -4,7 +4,11 @@
       <I18nT keypath="long-term-retention:row" scope="global">
         <template #count>
           <span class="count">
-            <UiInput v-model.number="retention" :accent="errorMessage !== undefined ? 'danger' : 'neutral'" type="number" />
+            <UiInput
+              v-model.number="retention"
+              :accent="errorMessage !== undefined ? 'danger' : 'neutral'"
+              type="number"
+            />
           </span>
         </template>
         <template #period>
@@ -24,7 +28,7 @@
 </template>
 
 <script lang="ts" setup>
-import { formatErrorMessage } from '@/modules/backup-job/utils/backup-job-error-message.util.ts'
+import { formatErrorMessage } from '@/shared/utils/form-error-message.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import type { FormSelectId } from '@core/packages/form-select'
 import VtsSelect from '@core/components/select/VtsSelect.vue'

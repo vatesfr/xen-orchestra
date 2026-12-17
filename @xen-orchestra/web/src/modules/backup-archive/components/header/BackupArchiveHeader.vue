@@ -1,0 +1,43 @@
+<template>
+  <BackupArchiveHeaderBreadcrumb :backup-archive :archive-name />
+  <UiHeadBar icon="object:backup-archive-item">
+    {{ archiveName }}
+  </UiHeadBar>
+  <TabList>
+    <RouterLink
+      v-slot="{ isActive, href }"
+      :to="{ name: '/admin/backup-archive/[id]/general', params: { id: backupArchive.id } }"
+      custom
+    >
+      <UiTabItem :active="isActive" :href tag="a">
+        {{ t('general') }}
+      </UiTabItem>
+    </RouterLink>
+    <RouterLink
+      v-if="backupArchive.type === 'xo-vm-backup'"
+      v-slot="{ isActive, href }"
+      :to="{ name: '/admin/backup-archive/[id]/vdis', params: { id: backupArchive.id } }"
+      custom
+    >
+      <UiTabItem :active="isActive" :href tag="a">
+        {{ t('vdi-snapshots') }}
+      </UiTabItem>
+    </RouterLink>
+  </TabList>
+</template>
+
+<script setup lang="ts">
+import BackupArchiveHeaderBreadcrumb from '@/modules/backup-archive/components/header/BackupArchiveHeaderBreadcrumb.vue'
+import { useXoBackupArchiveName } from '@/modules/backup-archive/composables/use-xo-backup-archive-name.composable.ts'
+import type { FrontXoBackupArchive } from '@/modules/backup-archive/types/xo-backup-archive.type.ts'
+import TabList from '@core/components/tab-list/TabList.vue'
+import UiHeadBar from '@core/components/ui/head-bar/UiHeadBar.vue'
+import UiTabItem from '@core/components/ui/tab-item/UiTabItem.vue'
+import { useI18n } from 'vue-i18n'
+
+const { backupArchive } = defineProps<{ backupArchive: FrontXoBackupArchive }>()
+
+const { t } = useI18n()
+
+const archiveName = useXoBackupArchiveName(() => backupArchive)
+</script>

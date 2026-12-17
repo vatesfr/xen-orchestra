@@ -64,6 +64,12 @@ const main = Disposable.wrap(async function* main(args) {
           // there is nothing more that can be done
           if (error.code === 'ENAMETOOLONG') {
             await handler.unlink(previousTaskFile)
+            return
+          }
+
+          // the task has been removed since the queue was listed, nothing to do
+          if (error.code === 'ENOENT') {
+            return
           }
 
           throw error
@@ -80,7 +86,8 @@ const main = Disposable.wrap(async function* main(args) {
             }
           }
 
-          handler.unlink(taskFile).catch(error => warn('deleting task failure', { error }))
+          // wait for the deletion, otherwise the next listing may return a task which is about to be removed
+          await handler.unlink(taskFile).catch(error => warn('deleting task failure', { error }))
         } catch (error) {
           warn('failure handling task', { error })
           if (error.code === 'ELOCKED') await new Promise(resolve => setTimeout(resolve, 5 * 60e3))

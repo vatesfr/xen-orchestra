@@ -126,6 +126,10 @@ const { id: groupOperatorSelectId } = useFormSelect(['and', 'or'], {
       position: sticky;
       top: 0;
       z-index: 1;
+
+      &:has(.ui-dropdown-list) {
+        z-index: 2;
+      }
     }
 
     .content {

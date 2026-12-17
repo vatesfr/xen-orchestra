@@ -12,10 +12,13 @@
       prop('info').str().widget(),
       prop('message').str().widget().help('Only displayed when the accent is not brand'),
       prop('vertical').bool().widget().preset(true),
+      prop('disabled').bool().widget().help('Disables every option of the group'),
+      prop('disabledReason').str().widget().help('Displayed with a lock icon under the messages when filled'),
       slot().help('Meant to receive UiRichRadioButton components, and UiGroupSubcategory components in vertical mode'),
       slot('label').help('Meant to receive a UiLabel component or another component'),
       slot('info').help('Meant to receive a UiInfo component or another component'),
       slot('message').help('Meant to receive a UiInfo component or another component'),
+      slot('disabledReason').help('Meant to receive a UiInfo component or another component'),
     ]"
   >
     <UiRichRadioButtonGroup v-bind="properties">

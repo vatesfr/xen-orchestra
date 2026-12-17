@@ -268,6 +268,7 @@ export function useNewPrivateNetworkForm(poolId: MaybeRefOrGetter<FrontXoPool['i
     encryptedCheckboxBindings: useField('encrypted', () => ({
       label: t('encrypted'),
       disabled: isEncryptionUnavailable.value,
+      disabledReason: encryptionUnavailableMessage.value,
     })),
     validateAndBuildPayload,
   }

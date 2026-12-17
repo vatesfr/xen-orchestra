@@ -231,7 +231,7 @@ export class IncrementalRemoteWriter extends MixinRemoteWriter(AbstractIncrement
     }
   }
 
-  async _transfer($defer, { includeNonNbdQcow2Fix, isVhdDifferencing, timestamp, deltaExport, vm, vmSnapshot }) {
+  async _transfer($defer, { includeNonNbdQcow2Fix, timestamp, deltaExport, vm, vmSnapshot }) {
     const adapter = this._adapter
     const job = this._job
     const scheduleId = this._schedule.id
@@ -259,6 +259,8 @@ export class IncrementalRemoteWriter extends MixinRemoteWriter(AbstractIncrement
       return { size: 0 }
     }
 
+    // filled as the disks are opened, before the metadata are written
+    const isVhdDifferencing = {}
     metadataContent = {
       // marks whether the disk data is known-good w.r.t. the non-NBD qcow2 corruption bug.
       // A fresh XAPI export by fixed code passes `true`; the mirror runner propagates the
@@ -280,6 +282,7 @@ export class IncrementalRemoteWriter extends MixinRemoteWriter(AbstractIncrement
       vtpms: deltaExport.vtpms,
     }
     let size = 0
+    const vhdsSizeOnDisk = {}
     await Task.run({ properties: { name: 'transfer' } }, async () => {
       // stops the writes once the backup is aborted
       const signal = Task.abortSignal
@@ -288,6 +291,10 @@ export class IncrementalRemoteWriter extends MixinRemoteWriter(AbstractIncrement
         async ([diskRef, disk]) => {
           const path = `${this._vmBackupDir}/${vhds[diskRef]}`
           const vdi = deltaExport.vdis[diskRef]
+
+          // opened just before its transfer to limit the number of exports running at the same time on the host
+          await disk.init()
+          isVhdDifferencing[diskRef] = disk.isDifferencing()
 
           let parentUuid, parentPath
           if (isVhdDifferencing[diskRef]) {
@@ -299,7 +306,7 @@ export class IncrementalRemoteWriter extends MixinRemoteWriter(AbstractIncrement
             parentPath = relativeFromFile(path, parentDestPath)
           }
 
-          const transferred = await adapter.writeVhd(path, disk, {
+          const { size: transferred, sizeOnDisk } = await adapter.writeVhd(path, disk, {
             // no checksum for VHDs, because they will be invalidated by
             // merges and chains
             checksum: false,
@@ -311,6 +318,7 @@ export class IncrementalRemoteWriter extends MixinRemoteWriter(AbstractIncrement
             parentPath,
           })
           size += transferred
+          vhdsSizeOnDisk[diskRef] = sizeOnDisk
         },
         {
           concurrency: settings.diskPerVmConcurrency,
@@ -326,6 +334,7 @@ export class IncrementalRemoteWriter extends MixinRemoteWriter(AbstractIncrement
 
     metadataContent.tags = await this.getLongTermRetentionTags(metadataContent)
     metadataContent.size = size // @todo return exactly the size written by this writer
+    metadataContent.vhdsSizeOnDisk = vhdsSizeOnDisk
     this._metadataFileName = await adapter.writeVmBackupMetadata(vm.uuid, metadataContent)
 
     // TODO: run cleanup?

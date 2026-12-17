@@ -1,3 +1,4 @@
+import type { useXoVmBackupArchiveCollection } from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
 import BackupJobFormCheckbox from '@/modules/backup-job/components/form/inputs/BackupJobFormCheckbox.vue'
 import BackupJobFormDynamicSelection from '@/modules/backup-job/components/form/inputs/BackupJobFormDynamicSelection.vue'
 import BackupJobFormSelect from '@/modules/backup-job/components/form/inputs/BackupJobFormSelect.vue'
@@ -18,8 +19,8 @@ import type { useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo
 import type { useXoProxyCollection } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import type { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
 import type { useXoVdiCollection } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
-import type { useXoVmBackupArchiveCollection } from '@/modules/vm/remote-resources/use-xo-vm-backup-archive-collection.ts'
 import type { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { findShownComponents } from '@/test/find-shown-components.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
@@ -63,7 +64,7 @@ mockModule(import('@/modules/backup-log/remote-resources/use-xo-backup-log-colle
   })) as unknown as typeof useXoBackupLogCollection,
 }))
 
-mockModule(import('@/modules/vm/remote-resources/use-xo-vm-backup-archive-collection.ts'), () => ({
+mockModule(import('@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'), () => ({
   useXoVmBackupArchiveCollection: (() => ({
     backupArchives: ref([]),
     areBackupArchivesReady: ref(true),
@@ -106,13 +107,15 @@ function findRadioLabels(wrapper: VueWrapper) {
   return wrapper.findAll('.backup-job-form-radio .ui-label').map(label => label.text())
 }
 
+const SELECTIONS = [
+  BackupJobSourceVmTable,
+  BackupJobSourceBackupVmTable,
+  BackupJobSourcePoolTable,
+  BackupJobFormDynamicSelection,
+]
+
 function findSelection(wrapper: VueWrapper) {
-  return {
-    vmTable: wrapper.findComponent(BackupJobSourceVmTable).exists(),
-    backupVmTable: wrapper.findComponent(BackupJobSourceBackupVmTable).exists(),
-    poolTable: wrapper.findComponent(BackupJobSourcePoolTable).exists(),
-    dynamicSelection: wrapper.findComponent(BackupJobFormDynamicSelection).exists(),
-  }
+  return findShownComponents(wrapper, SELECTIONS)
 }
 
 function findMessages(wrapper: VueWrapper) {
@@ -186,21 +189,11 @@ it('asks for the source backup repository before selecting the backed up VMs', (
 })
 
 it('selects every object by default', () => {
-  expect(findSelection(mountSourceStep())).toEqual({
-    vmTable: false,
-    backupVmTable: false,
-    poolTable: false,
-    dynamicSelection: false,
-  })
+  expect(findSelection(mountSourceStep())).toEqual([])
 })
 
 it('selects the VMs in a table', () => {
-  expect(findSelection(mountSourceStep({ scopeType: 'manual' }))).toEqual({
-    vmTable: true,
-    backupVmTable: false,
-    poolTable: false,
-    dynamicSelection: false,
-  })
+  expect(findSelection(mountSourceStep({ scopeType: 'manual' }))).toEqual([BackupJobSourceVmTable])
 })
 
 it('selects the backed up VMs of a mirror backup in a table', () => {
@@ -210,28 +203,15 @@ it('selects the backed up VMs of a mirror backup in a table', () => {
     scopeType: 'manual',
   })
 
-  expect(findSelection(wrapper)).toEqual({
-    vmTable: false,
-    backupVmTable: true,
-    poolTable: false,
-    dynamicSelection: false,
-  })
+  expect(findSelection(wrapper)).toEqual([BackupJobSourceBackupVmTable])
 })
 
 it('selects the pools of a metadata backup in a table', () => {
-  expect(findSelection(mountSourceStep({ dataSource: 'metadata', scopeType: 'manual' }))).toEqual({
-    vmTable: false,
-    backupVmTable: false,
-    poolTable: true,
-    dynamicSelection: false,
-  })
+  expect(findSelection(mountSourceStep({ dataSource: 'metadata', scopeType: 'manual' }))).toEqual([
+    BackupJobSourcePoolTable,
+  ])
 })
 
 it('selects the objects with a query', () => {
-  expect(findSelection(mountSourceStep({ scopeType: 'smart' }))).toEqual({
-    vmTable: false,
-    backupVmTable: false,
-    poolTable: false,
-    dynamicSelection: true,
-  })
+  expect(findSelection(mountSourceStep({ scopeType: 'smart' }))).toEqual([BackupJobFormDynamicSelection])
 })

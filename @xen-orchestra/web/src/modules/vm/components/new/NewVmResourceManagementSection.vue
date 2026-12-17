@@ -9,7 +9,7 @@
         <UiInput v-model.number="ramInGiB" type="number" accent="neutral" />
       </VtsInputWrapper>
       <VtsInputWrapper :label="t('topology')">
-        <UiInput v-model.trim="vmState.topology" accent="neutral" disabled />
+        <UiInput v-model.trim="vmState.topology" accent="neutral" readonly />
       </VtsInputWrapper>
     </div>
   </NewVmSection>

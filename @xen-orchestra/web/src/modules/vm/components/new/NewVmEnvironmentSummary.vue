@@ -3,18 +3,18 @@
     <VtsColumns>
       <VtsColumn>
         <VtsTabularKeyValueList>
-          <NewVmReviewRow :label="t('pool')">
+          <ReviewRow :label="t('pool')">
             <template v-if="vmState.pool" #default>
               <UiLink size="medium" icon="object:pool" :to="poolRoute">
                 {{ vmState.pool.name_label }}
               </UiLink>
             </template>
-          </NewVmReviewRow>
+          </ReviewRow>
         </VtsTabularKeyValueList>
       </VtsColumn>
       <VtsColumn>
         <VtsTabularKeyValueList>
-          <NewVmReviewRow :label="t('template')" :value="vmState.new_vm_template?.name_label" />
+          <ReviewRow :label="t('template')" :value="vmState.new_vm_template?.name_label" />
         </VtsTabularKeyValueList>
       </VtsColumn>
     </VtsColumns>
@@ -23,8 +23,8 @@
 
 <script lang="ts" setup>
 import NewVmSection from '@/modules/vm/components/new/NewVmSection.vue'
-import NewVmReviewRow from '@/modules/vm/components/new/review/NewVmReviewRow.vue'
 import { useNewVmForm } from '@/modules/vm/form/new/use-new-vm-form.ts'
+import ReviewRow from '@/shared/components/review/ReviewRow.vue'
 import VtsColumn from '@core/components/column/VtsColumn.vue'
 import VtsColumns from '@core/components/columns/VtsColumns.vue'
 import VtsTabularKeyValueList from '@core/components/tabular-key-value-list/VtsTabularKeyValueList.vue'

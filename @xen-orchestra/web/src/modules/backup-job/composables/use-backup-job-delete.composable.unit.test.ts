@@ -9,11 +9,14 @@ import {
   createDetachedJobRun,
   itAsksToTypeToConfirm,
   itOpensSingleModal,
+  itRedirectsOnSuccess,
   itUnselectsOnSuccess,
+  type SelectionJobCase,
 } from '@/test/detached-selection-job.ts'
 import { t } from '@/test/i18n.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { routeQueryMock, mockRouteQuery } from '@/test/mock-route-query.ts'
+import { mountComposable } from '@/test/mount-composable.ts'
 import { type MaybeRefOrGetter, toValue } from 'vue'
 
 const deleteJob = createJobStub(useXoBackupJobDeleteJob)
@@ -38,6 +41,24 @@ const deleteAction = createConfirmedAction({
   use: (backupJobs: MaybeRefOrGetter<FrontAnyXoBackupJob[]>) => useBackupJobDelete(toValue(backupJobs)),
   start: result => result.deleteBackupJobs(),
   detachedRun,
+})
+
+const deleteCase: SelectionJobCase<FrontAnyXoBackupJob> = {
+  wording: { item: 'backup job', items: 'backup jobs', done: 'deleted', doing: 'deleting' },
+  items: [firstBackupJob, secondBackupJob],
+  detachedRun,
+  confirm: deleteAction.confirm,
+  errorMessage: 'No such backup job',
+}
+
+describe('job', () => {
+  it('exposes whether the deletion is restricted', () => {
+    deleteJob.setState({ canRun: false, isRestricted: true })
+
+    const result = mountComposable(() => useBackupJobDelete([firstBackupJob])).wrapper.vm
+
+    expect(result.isDeleteBackupJobsRestricted).toBe(true)
+  })
 })
 
 describe('deleteBackupJobs', () => {
@@ -78,14 +99,18 @@ describe('deleteBackupJobs', () => {
 
 describe('on confirm', () => {
   itUnselectsOnSuccess(
-    {
-      wording: { item: 'backup job', items: 'backup jobs', done: 'deleted', doing: 'deleting' },
-      items: [firstBackupJob, secondBackupJob],
-      detachedRun,
-      confirm: deleteAction.confirm,
-      errorMessage: 'No such backup job',
-    },
+    deleteCase,
     // `deleteAction` hands the composable a plain list
     { itemsChange: false }
   )
+})
+
+describe('redirection', () => {
+  itRedirectsOnSuccess(deleteCase, {
+    itemPage: '/admin/backup-job/[id]/logs',
+    redirection: {
+      to: () => ({ name: '/admin/backup-and-replication/jobs' }),
+      wording: 'to the backup jobs list',
+    },
+  })
 })

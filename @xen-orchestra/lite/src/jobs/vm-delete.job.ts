@@ -1,6 +1,7 @@
 import { vmsArg } from '@/jobs/args.ts'
 import { isVmOperationPending } from '@/libs/vm.ts'
-import { VM_OPERATION, VM_POWER_STATE } from '@/libs/xen-api/xen-api.enums.ts'
+import { VM_OPERATION } from '@/libs/xen-api/xen-api.enums.ts'
+import { isVmDeletionBlocked } from '@/modules/vm/utils/vm.util.ts'
 import { useXenApiStore } from '@/stores/xen-api.store.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
@@ -10,7 +11,17 @@ export const useVmDeleteJob = defineJob('vm.delete', [vmsArg], () => {
   const { t } = useI18n()
 
   return {
-    run: vms => xapi.vm.delete(vms.map(vm => vm.$ref)),
+    run: async vms => {
+      const results = await Promise.allSettled(vms.map(vm => xapi.vm.delete(vm.$ref, { deleteDisks: true })))
+
+      results.forEach((result, index) => {
+        if (result.status === 'rejected') {
+          console.error(`Failed to delete VM ${vms[index].name_label}:`, result.reason)
+        }
+      })
+
+      return results
+    },
     validate: (isRunning, vms) => {
       if (vms.length === 0) {
         throw new JobError(t('job:vm-delete:missing-vm'))
@@ -20,8 +31,8 @@ export const useVmDeleteJob = defineJob('vm.delete', [vmsArg], () => {
         throw new JobRunningError(t('job:delete:in-progress'))
       }
 
-      if (!vms.every(vm => vm.power_state === VM_POWER_STATE.HALTED)) {
-        throw new JobError(t('job:vm-delete:bad-power-state'))
+      if (vms.some(vm => isVmDeletionBlocked(vm))) {
+        throw new JobError(t('job:vm-delete:blocked-operation'))
       }
     },
   }

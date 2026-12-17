@@ -1,8 +1,8 @@
+import NewVmWizardActions from '@/modules/vm/components/new/NewVmWizardActions.vue'
 import { useNewVmForm } from '@/modules/vm/form/new/use-new-vm-form.ts'
 import NewVmPage from '@/pages/vm/new.vue'
 import type { JobResultState } from '@/test/create-job-result.ts'
 import { findShownComponents } from '@/test/find-shown-components.ts'
-import { getButton } from '@/test/get-button.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { chooseNewVmTemplate, mockNewVmWizard } from '@/test/new-vm-fixtures.ts'
@@ -10,6 +10,7 @@ import VtsOperationErrorCard from '@core/components/operation-error-card/VtsOper
 import VtsOperationPendingCard from '@core/components/operation-pending-card/VtsOperationPendingCard.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiStepper from '@core/components/ui/stepper/UiStepper.vue'
+import { getButton } from '@core-test/get-button.ts'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 
@@ -124,6 +125,12 @@ it('shows that the VM is being provisioned while it is created', async () => {
   expect(wrapper.getComponent(VtsOperationPendingCard).props('title')).toBe(t('new-vm:provisioning-n-vms', 1))
   expect(wrapper.findComponent(VtsOperationErrorCard).exists()).toBe(false)
   expect(isFormHidden(wrapper)).toBe(true)
+})
+
+it('hands the restriction of the creation over to the wizard actions', () => {
+  const wrapper = mountPage({ canRun: false, isRestricted: true })
+
+  expect(wrapper.getComponent(NewVmWizardActions).props('restricted')).toBe(true)
 })
 
 it('keeps the form while a creation started from another visit of the page is running', () => {

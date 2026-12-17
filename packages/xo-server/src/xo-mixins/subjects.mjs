@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import filter from 'lodash/filter.js'
 import uniqBy from 'lodash/uniqBy.js'
 import { createLogger } from '@xen-orchestra/log'
+import Obfuscate from '@vates/obfuscate'
 import { ignoreErrors } from 'promise-toolbox'
 import { hash, needsRehash, verify } from 'hashy'
 import { invalidCredentials, noSuchObject, objectAlreadyExists } from 'xo-common/api-errors.js'
@@ -9,7 +10,7 @@ import { invalidCredentials, noSuchObject, objectAlreadyExists } from 'xo-common
 import * as XenStore from '../_XenStore.mjs'
 import { Groups } from '../models/group.mjs'
 import { UNIQUE_FIELDS, Users } from '../models/user.mjs'
-import { forEach, isEmpty, lightSet } from '../utils.mjs'
+import { forEach, isEmpty, lightSet, noop } from '../utils.mjs'
 
 /**
  * @typedef {import('@vates/types').XoApp} XoApp
@@ -80,7 +81,7 @@ export default class {
       app.hooks.emit('registerCollection', {
         collection: usersDb,
         type: 'user',
-        decorate: user => this.#normalizeUser(user, { obfuscatePassword: true }),
+        decorate: user => this.#normalizeUser(user, { obfuscate: true }),
       })
 
       app.addConfigManager(
@@ -144,17 +145,8 @@ export default class {
 
     const aclV2Roles = await this._app.getAclV2UserRoles(id, { bypassAuthorization: true, fromGroup: false })
 
-    await this._users.remove(id)
-
     // Remove tokens of user.
-    this._app
-      .getAuthenticationTokensForUser(id)
-      .then(tokens => {
-        forEach(tokens, token => {
-          this._app.deleteAuthenticationToken(id)::ignoreErrors()
-        })
-      })
-      ::ignoreErrors()
+    await this._app.deleteAuthenticationTokens({ filter: { user_id: id } }).catch(noop)
 
     // Remove ACLs for this user.
     this._app.getAclsForSubject(id).then(acls => {
@@ -173,6 +165,8 @@ export default class {
         .then(group => this._removeUserFromGroup(id, group))
         ::ignoreErrors()
     })
+
+    await this._users.remove(id)
 
     for (const connection of this._app.apiConnections) {
       if (connection.get('user_id', undefined) === id) {
@@ -224,7 +218,7 @@ export default class {
     }
 
     const newPreferences = { ...user.preferences }
-    forEach(preferences, (value, name) => {
+    forEach(Obfuscate.merge(preferences, user.preferences), (value, name) => {
       if (value == null) {
         delete newPreferences[name]
       } else {
@@ -279,17 +273,27 @@ export default class {
 
   // TODO: this method will no longer be async when users are
   // integrated to the main collection.
-  async getUser(id, { obfuscatePassword = false } = {}) {
+  async getUser(id, { obfuscate = false } = {}) {
     const user = await this._getUser(id)
 
-    return this.#normalizeUser(user, { obfuscatePassword })
+    return this.#normalizeUser(user, { obfuscate })
   }
 
-  #normalizeUser(user, { obfuscatePassword = false } = {}) {
-    const normalizedUser = { ...user }
+  #normalizeUser(user, { obfuscate = false } = {}) {
+    const normalizedUser = obfuscate ? structuredClone(user) : { ...user }
 
-    if (normalizedUser.pw_hash !== undefined && obfuscatePassword) {
-      normalizedUser.pw_hash = '***obfuscated***'
+    if (obfuscate) {
+      if (normalizedUser.pw_hash !== undefined) {
+        normalizedUser.pw_hash = Obfuscate.OBFUSCATED_VALUE
+      }
+
+      if (normalizedUser.preferences.otp !== undefined) {
+        normalizedUser.preferences.otp = Obfuscate.OBFUSCATED_VALUE
+      }
+
+      if (normalizedUser.preferences.xsCredentials?.apikey !== undefined) {
+        normalizedUser.preferences.xsCredentials.apikey = Obfuscate.OBFUSCATED_VALUE
+      }
     }
 
     if (!('name' in user)) {
@@ -299,11 +303,11 @@ export default class {
     return normalizedUser
   }
 
-  async getAllUsers({ obfuscatePassword = false } = {}) {
+  async getAllUsers({ obfuscate = false } = {}) {
     const users = await this._users.get()
 
     return users.map(user => {
-      return this.#normalizeUser(user, { obfuscatePassword })
+      return this.#normalizeUser(user, { obfuscate })
     })
   }
 

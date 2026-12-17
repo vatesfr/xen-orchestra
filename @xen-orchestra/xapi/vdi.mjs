@@ -44,6 +44,26 @@ async function checkVdiExport(stream) {
   }
 }
 
+/**
+ * Returns the host on which a VM has this VDI attached.
+ *
+ * @param {object} xapi
+ * @param {string} vdiRef
+ * @returns {Promise<object | undefined>} the host record, `undefined` if the VDI is not attached or is attached on the pool master
+ */
+async function getHostAttachingVdi(xapi, vdiRef) {
+  for (const vbdRef of await xapi.getField('VDI', vdiRef, 'VBDs')) {
+    const vbd = await xapi.getRecord('VBD', vbdRef)
+    if (vbd.currently_attached) {
+      const hostRef = await xapi.getField('VM', vbd.VM, 'resident_on')
+      // don't specify host if it's master to fallback to default (master) and keep port number
+      if (hostRef !== 'OpaqueRef:NULL' && hostRef !== xapi.pool.master) {
+        return xapi.getRecord('host', hostRef)
+      }
+    }
+  }
+}
+
 const noop = Function.prototype
 class Vdi {
   async clone(vdiRef) {
@@ -232,11 +252,20 @@ class Vdi {
     }
     $defer.onFailure(() => this.VDI_disconnectFromControlDomain(ref))
 
+    let host
+    try {
+      host = await getHostAttachingVdi(this, ref)
+    } catch (error) {
+      // don't throw, the export may still work from the pool master
+      warn('exportContent: cannot find the host attaching the VDI', { vdiRef: ref, error })
+    }
+
     const label = await this.getField('VDI', ref, 'name_label')
     if (format === VDI_FORMAT_RAW) {
       // RAW export do not use NBD to simplify code
       assert.equal(baseRef, undefined)
       const { body } = await this.getResource(signal, '/export_raw_vdi/', {
+        host,
         query,
         task: await this.task_create(`Exporting content of VDI as raw stream`),
       })
@@ -251,6 +280,7 @@ class Vdi {
     }
     const stream = (
       await this.getResource(signal, '/export_raw_vdi/', {
+        host,
         query,
         task: await this.task_create(`Exporting content of VDI  ${label} as ${format} stream`),
       })
@@ -324,9 +354,10 @@ class Vdi {
    * @param {AbortSignal} [opts.signal]
    * @param {'raw' | 'vhd' | 'qcow2'} opts.format - format of `content`, must be
    * one of `SUPPORTED_VDI_FORMAT`
+   * @param {(progress: number) => void} [opts.onProgress] - upload progress from 0 to 1
    * @returns {Promise<void>}
    */
-  async importContent(ref, content, { signal, format }) {
+  async importContent(ref, content, { signal, format, onProgress }) {
     assert.notEqual(format, undefined)
     // now we'll handle the VHD and qcow2 export
     if (!SUPPORTED_VDI_FORMAT.includes(format)) {
@@ -352,6 +383,7 @@ class Vdi {
       if (typeof content.on === 'function') {
         watchUploadProgress(content, content.length, progress => {
           ignoreErrors.call(this.call('task.set_progress', taskRef, progress))
+          onProgress?.(progress)
         })
       }
 

@@ -1,5 +1,5 @@
 <template>
-  <VtsSidePanel :has-selection="!!vif" class="vm-vifs-side-panel" @close="emit('close')">
+  <VtsSidePanel :has-selection="!!vif" class="vif-side-panel" @close="emit('close')">
     <template v-if="vif" #actions>
       <VifEditButton :vif />
       <VifConnectionToggleButton v-if="vm" :vif :vm />
@@ -8,15 +8,19 @@
     <template v-if="vif" #default>
       <!-- VIF -->
       <UiPanelCard>
-        <UiPanelCardTitle :id="vif.uuid" size="medium" :label="t('vif')" />
+        <UiPanelCardTitle :id="vif.uuid" size="medium" :to="vifTo" :label="t('vif')" icon="object:vif" />
         <VtsCardRowList>
           <!-- NETWORK -->
           <VtsCardRowKeyValue>
             <template #key>
               {{ t('network') }}
             </template>
-            <template #value>{{ network?.name_label }}</template>
-            <template v-if="network?.name_label" #addons>
+            <template #value>
+              <UiLink v-if="network" size="small" :to="networkTo" icon="object:network">
+                {{ network.name_label }}
+              </UiLink>
+            </template>
+            <template v-if="network" #addons>
               <VtsCopyButton :value="network.name_label" />
             </template>
           </VtsCardRowKeyValue>
@@ -68,7 +72,7 @@
               {{ t('locking-mode') }}
             </template>
             <template #value>
-              {{ vif.locking_mode }}
+              {{ lockingModeLabel }}
             </template>
           </VtsCardRowKeyValue>
           <!-- TX CHECK SUMMING -->
@@ -77,12 +81,12 @@
               {{ t('check-summing') }}
             </template>
             <template #value>
-              {{ isTxChecksummingEnabled(vif) }}
+              {{ txChecksumming }}
             </template>
           </VtsCardRowKeyValue>
         </VtsCardRowList>
       </UiPanelCard>
-      <!-- VIF NETWORK INFORMATION -->
+      <!-- NETWORK INFORMATION -->
       <UiPanelCard>
         <UiPanelCardTitle size="medium" :label="t('network-information')" />
         <VtsCardRowList>
@@ -110,11 +114,14 @@
 
 <script setup lang="ts">
 import type { XenApiVif } from '@/libs/xen-api/xen-api.types.ts'
+import { getPoolNetworkRoute } from '@/modules/network/utils/network.util.ts'
 import VifConnectionToggleButton from '@/modules/vif/components/actions/connection/VifConnectionToggleButton.vue'
 import VifDeleteButton from '@/modules/vif/components/actions/delete/VifDeleteButton.vue'
 import VifEditButton from '@/modules/vif/components/actions/edit/VifEditButton.vue'
-import { isTxChecksummingEnabled } from '@/modules/vif/utils/vif-tx-checksumming.util.ts'
+import { useVifUtils } from '@/modules/vif/composables/vif-utils.composable.ts'
+import { getVifRoute } from '@/modules/vif/utils/vif.util.ts'
 import { useNetworkStore } from '@/stores/xen-api/network.store.ts'
+import { usePoolStore } from '@/stores/xen-api/pool.store.ts'
 import { useVmGuestMetricsStore } from '@/stores/xen-api/vm-guest-metrics.store.ts'
 import { useVmStore } from '@/stores/xen-api/vm.store.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
@@ -122,8 +129,10 @@ import VtsCardRowList from '@core/components/card/VtsCardRowList.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
 import VtsSidePanel from '@core/components/panel/VtsSidePanel.vue'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
+import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiPanelCard from '@core/components/ui/panel-card/UiPanelCard.vue'
 import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
+import { CONNECTION_STATUS } from '@core/types/connection.ts'
 import { getUniqueIpAddressesForDevice } from '@core/utils/ip-address.utils.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -141,7 +150,12 @@ const { t } = useI18n()
 const { getByOpaqueRef: getNetworkByOpaqueRef } = useNetworkStore().subscribe()
 const { getByOpaqueRef: getGuestMetricsByOpaqueRef } = useVmGuestMetricsStore().subscribe()
 const { getByOpaqueRef: getVmByOpaqueRef } = useVmStore().subscribe()
+const { pool } = usePoolStore().subscribe()
+const { lockingModeLabel, rateLimit, txChecksumming } = useVifUtils(() => vif)
+
 const vm = computed(() => (vif !== undefined ? getVmByOpaqueRef(vif.VM) : undefined))
+
+const vifTo = computed(() => (vif !== undefined ? getVifRoute(vif.uuid) : undefined))
 
 const ipAddresses = computed(() => {
   if (vif === undefined) {
@@ -159,19 +173,15 @@ const ipAddresses = computed(() => {
 
 const network = computed(() => (vif !== undefined ? getNetworkByOpaqueRef(vif.network) : undefined))
 
-const status = computed(() => (vif?.currently_attached ? 'connected' : 'disconnected'))
+const networkTo = computed(() =>
+  pool.value && network.value ? getPoolNetworkRoute(pool.value.uuid, network.value.uuid) : undefined
+)
 
-const rateLimit = computed(() => {
-  if (vif?.qos_algorithm_type !== 'ratelimit') {
-    return undefined
-  }
-
-  return vif.qos_algorithm_params.kbps
-})
+const status = computed(() => (vif?.currently_attached ? CONNECTION_STATUS.CONNECTED : CONNECTION_STATUS.DISCONNECTED))
 </script>
 
 <style scoped lang="postcss">
-.vm-vifs-side-panel {
+.vif-side-panel {
   .value:empty::before {
     content: '-';
   }

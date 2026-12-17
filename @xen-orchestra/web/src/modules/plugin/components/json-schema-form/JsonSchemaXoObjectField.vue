@@ -21,6 +21,7 @@ import JsonSchemaSelectField from '@/modules/plugin/components/json-schema-form/
 import { useXoObjectOptions } from '@/modules/plugin/composables/use-xo-object-options.composable.ts'
 import { getXoObjectReference } from '@/modules/plugin/utils/json-schema.util.ts'
 import UiLoader from '@core/components/ui/loader/UiLoader.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -36,7 +37,5 @@ const multiple = computed(() => reference.value?.multiple ?? false)
 
 const { options, isReady, hasError } = useXoObjectOptions(() => reference.value?.objectType)
 
-const loadingDescription = computed(() =>
-  hasError.value ? { content: t('error-no-data'), accent: 'danger' as const } : description.text
-)
+const loadingDescription = computed(() => (hasError.value ? toDangerMessage(t('error-no-data')) : description.text))
 </script>

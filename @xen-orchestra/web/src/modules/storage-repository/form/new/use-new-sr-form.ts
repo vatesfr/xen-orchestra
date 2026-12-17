@@ -205,7 +205,10 @@ export function useNewSrForm(
     label: t('access-mode'),
   }))
   const poolSelect = useSelect(poolSelectId, () => ({ label: t('pool') }))
-  const hostSelect = useSelect(hostSelectId, () => ({ label: t('host') }))
+  const hostSelect = useSelect(hostSelectId, () => ({
+    label: t('host'),
+    disabledReason: isHostSelectDisabled.value ? t('only-available-for-local-storage-repositories') : undefined,
+  }))
   const typeSelect = useSelect(typeSelectId, () => ({ label: t('type') }))
 
   // `useSelect` erases the select type: the option slots of these selects need their properties

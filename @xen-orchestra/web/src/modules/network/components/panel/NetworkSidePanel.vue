@@ -1,7 +1,7 @@
 <template>
   <VtsSidePanel :has-selection="!!network" class="network-side-panel" @close="emit('close')">
     <template v-if="network" #actions>
-      <VtsDeleteButton :busy="isDeletingNetworks" @click="deleteNetworks()" />
+      <VtsDeleteButton :busy="isDeletingNetworks" :restricted="isDeleteNetworksRestricted" @click="deleteNetworks()" />
     </template>
     <template v-if="network" #default>
       <UiPanelCard>
@@ -90,7 +90,9 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const { deleteNetworks, isDeletingNetworks } = useNetworkDelete(() => (network !== undefined ? [network] : []))
+const { deleteNetworks, isDeletingNetworks, isDeleteNetworksRestricted } = useNetworkDelete(() =>
+  network !== undefined ? [network] : []
+)
 
 const networkTo = computed(() => (network !== undefined ? getNetworkRoute(network.id) : undefined))
 

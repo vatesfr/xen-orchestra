@@ -26,6 +26,11 @@
         {{ message }}
       </UiInfo>
     </slot>
+    <slot v-if="slots.disabledReason || disabledReason !== undefined" name="disabledReason">
+      <UiInfo accent="locked">
+        {{ disabledReason }}
+      </UiInfo>
+    </slot>
   </div>
 </template>
 
@@ -33,14 +38,17 @@
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiLabel from '@core/components/ui/label/UiLabel.vue'
 import type { RichRadioButtonAccent } from '@core/components/ui/rich-radio-button/UiRichRadioButton.vue'
+import { useDisabled } from '@core/composables/disabled.composable.ts'
 import { computed, useId } from 'vue'
 
-const { accent } = defineProps<{
+const { accent, disabled } = defineProps<{
   accent: RichRadioButtonAccent
   label?: string
   info?: string
   message?: string
   vertical?: boolean
+  disabled?: boolean
+  disabledReason?: string
 }>()
 
 const slots = defineSlots<{
@@ -48,7 +56,10 @@ const slots = defineSlots<{
   label?(): any
   info?(): any
   message?(): any
+  disabledReason?(): any
 }>()
+
+useDisabled(() => disabled)
 
 const labelId = useId()
 

@@ -3,7 +3,7 @@
     <BackupJobFormRow>
       <div class="field">
         <UiLabel :accent="hasError ? 'danger' : 'neutral'" required>{{ label }}</UiLabel>
-        <UiInput v-model.number="model" :accent="hasError ? 'danger' : 'neutral'" type="number" required :disabled />
+        <UiInput v-model.number="model" :accent="hasError ? 'danger' : 'neutral'" :disabled required type="number" />
       </div>
     </BackupJobFormRow>
 
@@ -17,13 +17,14 @@
         </ul>
       </div>
       <UiInfo v-if="errorMessage !== undefined" accent="danger" wrap>{{ errorMessage }}</UiInfo>
+      <UiInfo v-if="disabledReason !== undefined" accent="locked" wrap>{{ disabledReason }}</UiInfo>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
 import BackupJobFormRow from '@/modules/backup-job/components/form/BackupJobFormRow.vue'
-import { formatErrorMessage } from '@/modules/backup-job/utils/backup-job-error-message.util.ts'
+import { formatErrorMessage } from '@/shared/utils/form-error-message.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiInput from '@core/components/ui/input/UiInput.vue'
@@ -35,6 +36,7 @@ const { error } = defineProps<{
   label: string
   error?: InputWrapperMessage
   disabled?: boolean
+  disabledReason?: string
 }>()
 
 const model = defineModel<number | undefined>({ required: true })

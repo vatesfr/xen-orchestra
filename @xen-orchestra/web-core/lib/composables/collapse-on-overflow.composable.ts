@@ -4,11 +4,18 @@ import { type MaybeRefOrGetter, nextTick, ref, toValue, watch } from 'vue'
 export function useCollapseOnOverflow(
   container: MaybeElementRef,
   content: MaybeElementRef,
-  maxCollapsedCount: MaybeRefOrGetter<number>
+  maxCollapsedCount: MaybeRefOrGetter<number>,
+  { followContentWidth = false }: { followContentWidth?: boolean } = {}
 ) {
   const collapsedCount = ref(0)
 
   const requiredWidths: number[] = []
+
+  const collapsedContentWidths: number[] = []
+
+  function getContentWidth() {
+    return unrefElement(content)?.scrollWidth ?? 0
+  }
 
   function update() {
     const element = unrefElement(container)
@@ -26,20 +33,39 @@ export function useCollapseOnOverflow(
       return
     }
 
-    if (collapsedCount.value > 0 && element.clientWidth >= requiredWidths[collapsedCount.value - 1]) {
+    if (collapsedCount.value === 0) {
+      return
+    }
+
+    const index = collapsedCount.value - 1
+
+    const contentWidthChange = followContentWidth ? getContentWidth() - collapsedContentWidths[index] : 0
+
+    if (element.clientWidth >= requiredWidths[index] + contentWidthChange) {
       collapsedCount.value--
     }
   }
 
   function reset() {
     requiredWidths.length = 0
+    collapsedContentWidths.length = 0
     collapsedCount.value = 0
     nextTick(() => update())
   }
 
   useResizeObserver([container, content], () => update())
 
-  watch(collapsedCount, () => update(), { flush: 'post' })
+  watch(
+    collapsedCount,
+    (count, previousCount) => {
+      if (followContentWidth && count > previousCount) {
+        collapsedContentWidths[count - 1] = getContentWidth()
+      }
+
+      update()
+    },
+    { flush: 'post' }
+  )
 
   watch(
     () => toValue(maxCollapsedCount),

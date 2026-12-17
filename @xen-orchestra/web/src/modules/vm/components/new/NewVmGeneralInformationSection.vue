@@ -8,17 +8,15 @@
         <VtsInputWrapper :label="t('boot-firmware')">
           <VtsSelect :id="bootFirmwareSelectId" accent="neutral" />
         </VtsInputWrapper>
-        <div
+        <UiCheckbox
           v-if="canCopyBiosStrings"
-          v-tooltip="{
-            placement: 'top-start',
-            content: selectedTemplateHasBiosStrings ? t('template-has-bios-strings') : undefined,
-          }"
+          v-model="vmState.copyHostBiosStrings"
+          accent="brand"
+          :disabled="selectedTemplateHasBiosStrings"
+          :disabled-reason="selectedTemplateHasBiosStrings ? t('template-has-bios-strings') : undefined"
         >
-          <UiCheckbox v-model="vmState.copyHostBiosStrings" accent="brand" :disabled="selectedTemplateHasBiosStrings">
-            {{ t('copy-host-bios-strings') }}
-          </UiCheckbox>
-        </div>
+          {{ t('copy-host-bios-strings') }}
+        </UiCheckbox>
         <UiCheckboxGroup v-else accent="brand" vertical>
           <UiCheckbox v-model="vmState.createVtpm" accent="brand">
             {{ t('vtpm') }}
@@ -53,7 +51,6 @@ import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
 import UiCheckboxGroup from '@core/components/ui/checkbox-group/UiCheckboxGroup.vue'
 import UiInput from '@core/components/ui/input/UiInput.vue'
 import UiTextarea from '@core/components/ui/text-area/UiTextarea.vue'
-import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { useFormSelect } from '@core/packages/form-select'
 import { useUiStore } from '@core/stores/ui.store.ts'
 import { computed, toRef } from 'vue'

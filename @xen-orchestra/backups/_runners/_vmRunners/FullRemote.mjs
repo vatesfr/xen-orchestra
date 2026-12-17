@@ -5,6 +5,7 @@ import { FullRemoteWriter } from '../_writers/FullRemoteWriter.mjs'
 import { forkStreamUnpipe } from '../_forkStreamUnpipe.mjs'
 import { destroyOnAbort } from '../../_destroyOnAbort.mjs'
 import { watchStreamSize } from '../../_watchStreamSize.mjs'
+import { SourceReadTask } from '../../_SourceReadTask.mjs'
 import { AggregatedFullRemoteWriter } from '../_writers/AggregatedFullRemoteWriter.mjs'
 import { Task } from '@vates/task'
 
@@ -26,7 +27,8 @@ export const FullRemote = class FullRemoteVmBackupRunner extends AbstractRemote 
     for (const metadata of transferList) {
       Task.abortSignal?.throwIfAborted()
       const stream = this._throttleStream(await this._sourceRemoteAdapter.readFullVmBackup(metadata))
-      const sizeContainer = watchStreamSize(stream)
+      // the backup is read once, whatever the number of writers
+      const sizeContainer = watchStreamSize(stream, { size: 0, readTask: new SourceReadTask('read') })
       let checksum
       try {
         // the unencrypted destinations store the same data as the source: no need to compute their checksum again

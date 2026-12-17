@@ -7,6 +7,7 @@ import { createSchedule } from '@/test/create-schedule.ts'
 import { t } from '@/test/i18n.ts'
 import { itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
 import { backupLogCollectionMock, mockXoBackupLogCollection } from '@/test/mock-xo-backup-log-collection.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { scheduleCollectionMock, mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { seedBackupJobWithSchedules } from '@/test/seed-backup-job-schedules.ts'
@@ -102,5 +103,23 @@ describe('validate', () => {
     backupLogCollectionMock.backupLogs.value = [createBackupLog({ jobId: backupJob.id, status: 'success' })]
 
     expect(mountRunJob([backupJob]).canRun).toBe(true)
+  })
+})
+
+describe('isRestricted', () => {
+  it('is set for a user who is not an admin', () => {
+    currentUserMock.setAdmin(false)
+
+    const job = mountRunJob([seedBackupJobWithSchedules('backup-job-1')])
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is not set for an admin', () => {
+    const job = mountRunJob([seedBackupJobWithSchedules('backup-job-1')])
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(true)
   })
 })

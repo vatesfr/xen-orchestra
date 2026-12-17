@@ -1,10 +1,13 @@
 <template>
   <MenuItem
-    v-tooltip="!canDisableHostAndEvacuateVMs && disableHostAndEvacuateVMsErrorMessage"
+    v-tooltip="
+      !canDisableHostAndEvacuateVMs && !isDisableHostAndEvacuateVMsRestricted && disableHostAndEvacuateVMsErrorMessage
+    "
     accent="neutral"
     :disabled="!canDisableHostAndEvacuateVMs"
     icon="action:disable-and-evacuate"
     :busy="isDisablingHostAndEvacuatingVMs"
+    :restricted="isDisableHostAndEvacuateVMsRestricted"
     @click="disableHostAndEvacuateVms()"
   >
     {{ t('action:disable-and-evacuate-vms') }}
@@ -30,6 +33,7 @@ const {
   canRun: canDisableHostAndEvacuateVMs,
   isRunning: isDisablingHostAndEvacuatingVMs,
   errorMessage: disableHostAndEvacuateVMsErrorMessage,
+  isRestricted: isDisableHostAndEvacuateVMsRestricted,
 } = useXoHostDisableJob(() => host, true)
 
 const { open: openActionModal } = useActionModal()

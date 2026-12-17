@@ -3,11 +3,11 @@ import { createNetwork } from '@/test/create-network.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { cancelDrawer, submitDrawer } from '@/test/drawer.ts'
 import { getInputWrapper } from '@/test/find-input-labels.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
 import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { chooseSelectOption } from '@core-test/select.ts'
 import { flushPromises } from '@vue/test-utils'
 
@@ -40,7 +40,7 @@ describe('confirm', () => {
     await submitDrawer(wrapper)
 
     expect(wrapper.emitted('confirm')).toBeUndefined()
-    expect(getInputWrapper(wrapper, t('network')).props('message')).toEqual(dangerMessage(t('network-required')))
+    expect(getInputWrapper(wrapper, t('network')).props('message')).toEqual(toDangerMessage(t('network-required')))
   })
 
   it('confirms with the VIF to create on the VM of the page', async () => {

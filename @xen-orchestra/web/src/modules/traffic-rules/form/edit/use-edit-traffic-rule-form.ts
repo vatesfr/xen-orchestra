@@ -141,10 +141,17 @@ export function useEditTrafficRuleForm(rawRule: MaybeRefOrGetter<TrafficRule>) {
     protocolSelectBindings,
     portInputBindings,
     ipRangeInputBindings,
-    targetTypeSelectBindings: useSelect(targetTypeSelectId, () => ({ label: t('object') })),
-    vmSelectBindings: useSelect(vmSelectId, () => ({ label: t('from-vm') })),
+    targetTypeSelectBindings: useSelect(targetTypeSelectId, () => ({
+      label: t('object'),
+      disabledReason: t('target-cannot-be-changed-after-creation'),
+    })),
+    vmSelectBindings: useSelect(vmSelectId, () => ({
+      label: t('from-vm'),
+      disabledReason: t('target-cannot-be-changed-after-creation'),
+    })),
     targetSelectBindings: useSelect(targetSelectId, () => ({
       label: formData.targetType === 'network' ? t('network') : t('vif'),
+      disabledReason: t('target-cannot-be-changed-after-creation'),
     })),
     validateAndBuildPayload,
   }
