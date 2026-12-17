@@ -12,6 +12,8 @@
 - [Backups/Replication] CBT is enabled on the replicated disks before the snapshot of the replicated VM. A disk whose CBT cannot be enabled is still replicated, with a warning in the backup log, except when the target storage repository does not support CBT (e.g. XOSTOR) (PR [#11071](https://github.com/vatesfr/xen-orchestra/pull/11071))
 - [XO6/Users] The user creation form now states that the email address is currently used for sign in (PR [#11099](https://github.com/vatesfr/xen-orchestra/pull/11099))
 - [Rolling Pool Update] A rolling pool update or reboot is refused when a running or paused VM has an `hvm_serial` value that an up-to-date XCP-ng host rejects, as the VM would crash during its migration. XO shows the VMs, the value and the commands to remove it (PR [#11084](https://github.com/vatesfr/xen-orchestra/pull/11084))
+- [REST API/Networks] A network's name, description, MTU, NBD, `automatic` flag and default locking mode can be changed with `PATCH /rest/v0/networks/{id}` (PR [#10991](https://github.com/vatesfr/xen-orchestra/pull/10991))
+- [REST API/Networks] Network creation accepts `name_label`, `name_description` and `MTU`, the names `PATCH /rest/v0/networks/{id}` takes; `name`, `description` and `mtu` are deprecated but still work (PR [#10991](https://github.com/vatesfr/xen-orchestra/pull/10991))
 
 ### Bug fixes
 
@@ -22,6 +24,8 @@
 - [V2V] When the import of one disk fails, the other disks of the VM are stopped right away instead of transferring to the end, and the import reports the disk that failed (PR [#11020](https://github.com/vatesfr/xen-orchestra/pull/11020))
 - [V2V] When the delta import of a VM stopped on the source fails, the imported VM is reverted to its "after partial import from V2V" snapshot, so that running the import again resumes it instead of failing with `DEVICE_ALREADY_EXISTS`; a VM that a run can resume from is no longer destroyed when something fails after its first pass (PR [#11020](https://github.com/vatesfr/xen-orchestra/pull/11020))
 - [Backups/Metadata] The progress of XO config and pool metadata backups now reaches 100% instead of staying at 1% (PR [#11093](https://github.com/vatesfr/xen-orchestra/pull/11093))
+- [Network] Saving a network's settings no longer unplugs and replugs all its VIFs and PIFs when its MTU is unchanged (PR [#10991](https://github.com/vatesfr/xen-orchestra/pull/10991))
+- [Network] When one of a network's new settings fails to apply, the settings already changed are restored instead of being left half-applied (PR [#10991](https://github.com/vatesfr/xen-orchestra/pull/10991))
 
 ### Packages to release
 
@@ -40,9 +44,11 @@
 <!--packages-start-->
 
 - @vates/types minor
+- @xen-orchestra/acl minor
 - @xen-orchestra/backups minor
 - @xen-orchestra/proxy minor
-- @xen-orchestra/rest-api patch
+- @xen-orchestra/qa-test patch
+- @xen-orchestra/rest-api minor
 - @xen-orchestra/web minor
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi minor
