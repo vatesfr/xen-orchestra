@@ -33,12 +33,12 @@ export const useXoVifConnectJob = defineJob('vif.connect', [xoVifsArg, xoOptiona
     },
 
     validate: (isRunning, vifs: FrontXoVif[], vm: FrontXoVm | undefined) => {
-      if (!vifs || vifs.length === 0) {
-        throw new JobError(t('job:vif-connect:missing-vif'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:connect:in-progress'))
+      }
+
+      if (!vifs || vifs.length === 0) {
+        throw new JobError(t('job:vif-connect:missing-vif'))
       }
 
       if (vifs.some(vif => vif.attached)) {

@@ -29,12 +29,12 @@ export const useXoVbdDeleteJob = defineJob('vbd.delete', [xoVbdsArg, xoOptionalV
     },
 
     validate: (isRunning, vbds: FrontXoVbd[], vm: FrontXoVm | undefined) => {
-      if (!vbds || vbds.length === 0) {
-        throw new JobError(t('job:vbd-delete:missing-vbd'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:delete:in-progress'))
+      }
+
+      if (!vbds || vbds.length === 0) {
+        throw new JobError(t('job:vbd-delete:missing-vbd'))
       }
 
       if (vbds.some(vbd => vbd.attached && vbd.VM === vm?.id)) {

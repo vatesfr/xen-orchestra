@@ -33,12 +33,12 @@ export const useXoVbdConnectJob = defineJob('vbd.connect', [xoVbdsArg, xoOptiona
     },
 
     validate: (isRunning, vbds: FrontXoVbd[], vm: FrontXoVm | undefined) => {
-      if (!vbds || vbds.length === 0) {
-        throw new JobError(t('job:vbd-connect:missing-vbd'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:connect:in-progress'))
+      }
+
+      if (!vbds || vbds.length === 0) {
+        throw new JobError(t('job:vbd-connect:missing-vbd'))
       }
 
       if (vbds.some(vbd => vbd.attached)) {

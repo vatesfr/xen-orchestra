@@ -35,11 +35,15 @@ export const useXoVmMigrateJob = defineJob('vm.migrate', [xoVmArg, xoVmMigratePa
     },
 
     validate: (isRunning, vm: FrontXoVm | undefined, payload: VmMigratePayload | undefined) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:vm-migrate:in-progress'))
+      }
+
       if (vm === undefined) {
         throw new JobError(t('job:vm-migrate:missing-vm'))
       }
 
-      if (isRunning || isVmOperationPending(vm, MIGRATION_OPERATIONS)) {
+      if (isVmOperationPending(vm, MIGRATION_OPERATIONS)) {
         throw new JobRunningError(t('job:vm-migrate:in-progress'))
       }
 

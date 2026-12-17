@@ -35,12 +35,12 @@ export const useXoPoolRestoreRollingUpdateItemJob = defineJob(
         pool: FrontXoPool | undefined,
         item: PoolRollingUpdateRecoveryUnrestoredItem | undefined
       ) => {
-        if (pool === undefined) {
-          throw new JobError(t('job:pool-restore-rolling-update-item:missing-pool'))
-        }
-
         if (isRunning) {
           throw new JobRunningError(t('job:pool-restore-rolling-update-item:in-progress'))
+        }
+
+        if (pool === undefined) {
+          throw new JobError(t('job:pool-restore-rolling-update-item:missing-pool'))
         }
 
         if (item === undefined) {

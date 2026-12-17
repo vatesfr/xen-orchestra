@@ -44,12 +44,12 @@ export const useXoBackupArchiveHealthCheckJob = defineJob(
       },
 
       validate: (isRunning, backupArchives: FrontXoBackupArchive[] | undefined) => {
-        if (!backupArchives || backupArchives.length === 0) {
-          throw new JobError(t('job:backup-archive-health-check:missing-backup-archive'))
-        }
-
         if (isRunning) {
           throw new JobRunningError(t('job:backup-archive-health-check:in-progress'))
+        }
+
+        if (!backupArchives || backupArchives.length === 0) {
+          throw new JobError(t('job:backup-archive-health-check:missing-backup-archive'))
         }
 
         requirePrivilege({

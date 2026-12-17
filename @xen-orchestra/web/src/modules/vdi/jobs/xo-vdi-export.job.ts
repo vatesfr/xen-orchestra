@@ -20,16 +20,16 @@ export const useXoVdiExportJob = defineJob('vdi.export', [xoVdiArg, xoVdiExportF
     },
 
     validate: (isRunning, vdi: FrontXoVdi | undefined, format: VdiExportFormat | undefined) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:export:in-progress'))
+      }
+
       if (!vdi) {
         throw new JobError(t('job:vdi-export:missing-vdi'))
       }
 
       if (!format) {
         throw new JobError(t('job:vdi-export:format-required'))
-      }
-
-      if (isRunning) {
-        throw new JobRunningError(t('job:export:in-progress'))
       }
 
       requirePrivilege({ resource: 'vdi', action: 'export-content', objects: vdi, knownFields: vdiFields })

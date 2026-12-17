@@ -32,11 +32,15 @@ export const useXoVmForceRebootJob = defineJob('vm.force-reboot', [xoVmsArg], ()
     },
 
     validate: (isRunning, vms: FrontXoVm[]) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:vm-force-reboot:in-progress'))
+      }
+
       if (!vms || vms.length === 0) {
         throw new JobError(t('job:vm-force-reboot:missing-vm'))
       }
 
-      if (isRunning || areVmsOperationPending(vms, VM_OPERATIONS.HARD_REBOOT)) {
+      if (areVmsOperationPending(vms, VM_OPERATIONS.HARD_REBOOT)) {
         throw new JobRunningError(t('job:vm-force-reboot:in-progress'))
       }
 

@@ -32,11 +32,15 @@ export const useXoVmResumeJob = defineJob('vm.resume', [xoVmsArg], () => {
     },
 
     validate: (isRunning, vms: FrontXoVm[]) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:vm-resume:in-progress'))
+      }
+
       if (!vms || vms.length === 0) {
         throw new JobError(t('job:vm-resume:missing-vm'))
       }
 
-      if (isRunning || areVmsOperationPending(vms, VM_OPERATIONS.RESUME)) {
+      if (areVmsOperationPending(vms, VM_OPERATIONS.RESUME)) {
         throw new JobRunningError(t('job:vm-resume:in-progress'))
       }
 

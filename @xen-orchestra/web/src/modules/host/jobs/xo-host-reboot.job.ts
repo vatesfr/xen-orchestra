@@ -24,11 +24,15 @@ export const useXoHostRebootJob = defineJob('host.reboot', [xoHostArg, xoHostBoo
     },
 
     validate: (isRunning, host: FrontXoHost | undefined) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:host-reboot:in-progress'))
+      }
+
       if (!host) {
         throw new JobError(t('job:host-reboot:missing-host'))
       }
 
-      if (isRunning || isHostOperationPending(host, HOST_ALLOWED_OPERATIONS.REBOOT)) {
+      if (isHostOperationPending(host, HOST_ALLOWED_OPERATIONS.REBOOT)) {
         throw new JobRunningError(t('job:host-reboot:in-progress'))
       }
 

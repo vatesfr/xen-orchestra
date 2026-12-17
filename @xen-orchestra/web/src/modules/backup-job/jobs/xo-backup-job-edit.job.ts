@@ -35,12 +35,12 @@ export const useXoBackupJobEditJob = defineJob('backup-job.edit', [xoBackupJobAr
     },
 
     validate(isRunning, backupJob: FrontAnyXoBackupJob | undefined) {
-      if (backupJob === undefined) {
-        throw new JobError(t('job:arg:backup-job-required'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:edit:in-progress'))
+      }
+
+      if (backupJob === undefined) {
+        throw new JobError(t('job:arg:backup-job-required'))
       }
 
       const scheduleCount = schedulesByJobId.value.get(backupJob.id)?.length ?? 0

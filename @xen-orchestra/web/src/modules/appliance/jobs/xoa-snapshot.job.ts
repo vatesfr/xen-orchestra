@@ -30,11 +30,15 @@ export const useXoaSnapshotJob = defineJob('xoa.snapshot', [xoaVmArg], () => {
     },
 
     validate(isRunning, xoaVm?: FrontXoVm) {
+      if (isRunning) {
+        throw new JobRunningError(t('job:xoa-snapshot:in-progress'))
+      }
+
       if (xoaVm === undefined) {
         throw new JobError(t('job:xoa-snapshot:missing-vm'))
       }
 
-      if (isRunning || isVmOperationPending(xoaVm, VM_OPERATIONS.SNAPSHOT)) {
+      if (isVmOperationPending(xoaVm, VM_OPERATIONS.SNAPSHOT)) {
         throw new JobRunningError(t('job:xoa-snapshot:in-progress'))
       }
     },

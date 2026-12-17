@@ -32,11 +32,15 @@ export const useXoVmStartJob = defineJob('vm.start', [xoVmsArg], () => {
     },
 
     validate(isRunning, vms?: FrontXoVm[]) {
+      if (isRunning) {
+        throw new JobRunningError(t('job:vm-start:in-progress'))
+      }
+
       if (!vms || vms.length === 0) {
         throw new JobError(t('job:vm-start:missing-vm'))
       }
 
-      if (isRunning || areVmsOperationPending(vms, VM_OPERATIONS.START)) {
+      if (areVmsOperationPending(vms, VM_OPERATIONS.START)) {
         throw new JobRunningError(t('job:vm-start:in-progress'))
       }
 

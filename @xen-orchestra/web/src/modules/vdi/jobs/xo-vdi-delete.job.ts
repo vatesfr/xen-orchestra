@@ -31,12 +31,12 @@ export const useXoVdiDeleteJob = defineJob('vdi.delete', [xoVdisArg, xoOptionalV
     },
 
     validate: (isRunning, vdis: FrontXoVdi[], vm: FrontXoVm | undefined) => {
-      if (!vdis || vdis.length === 0) {
-        throw new JobError(t('job:vdi-delete:missing-vdi'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:delete:in-progress'))
+      }
+
+      if (!vdis || vdis.length === 0) {
+        throw new JobError(t('job:vdi-delete:missing-vdi'))
       }
 
       const attachedVbds = vdis.flatMap(vdi => useGetVbdsByIds(vdi.$VBDs).value).filter(vbd => vbd.attached)

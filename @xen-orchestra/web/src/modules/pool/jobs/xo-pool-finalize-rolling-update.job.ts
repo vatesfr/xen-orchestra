@@ -36,12 +36,12 @@ export const useXoPoolFinalizeRollingUpdateJob = defineJob(
         force: boolean | undefined,
         recovery: PoolRollingUpdateRecovery | undefined
       ) => {
-        if (pool === undefined) {
-          throw new JobError(t('job:pool-finalize-rolling-update:missing-pool'))
-        }
-
         if (isRunning) {
           throw new JobRunningError(t('job:pool-finalize-rolling-update:in-progress'))
+        }
+
+        if (pool === undefined) {
+          throw new JobError(t('job:pool-finalize-rolling-update:missing-pool'))
         }
 
         if (recovery === undefined) {

@@ -31,12 +31,12 @@ export const useXoPbdPlugJob = defineJob('pbd.plug', [xoPbdsArg], () => {
     },
 
     validate: (isRunning, pbds: FrontXoPbd[] | undefined) => {
-      if (!pbds || pbds.length === 0) {
-        throw new JobError(t('job:pbd-plug:missing-pbd'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:connect:in-progress'))
+      }
+
+      if (!pbds || pbds.length === 0) {
+        throw new JobError(t('job:pbd-plug:missing-pbd'))
       }
 
       if (pbds.some(pbd => pbd.attached)) {

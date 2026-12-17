@@ -21,12 +21,12 @@ export const useXoHostScanPifsJob = defineJob('host.scan-pifs', [xoHostArg], () 
     },
 
     validate: (isRunning, host: FrontXoHost | undefined) => {
-      if (!host) {
-        throw new JobError(t('job:host-scan-pifs:missing-host'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:host-scan-pifs:in-progress'))
+      }
+
+      if (!host) {
+        throw new JobError(t('job:host-scan-pifs:missing-host'))
       }
 
       if (host.power_state !== HOST_POWER_STATE.RUNNING) {

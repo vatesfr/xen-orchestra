@@ -32,11 +32,15 @@ export const useXoVmPauseJob = defineJob('vm.pause', [xoVmsArg], () => {
     },
 
     validate: (isRunning, vms: FrontXoVm[]) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:vm-pause:in-progress'))
+      }
+
       if (!vms || vms.length === 0) {
         throw new JobError(t('job:vm-pause:missing-vm'))
       }
 
-      if (isRunning || areVmsOperationPending(vms, VM_OPERATIONS.PAUSE)) {
+      if (areVmsOperationPending(vms, VM_OPERATIONS.PAUSE)) {
         throw new JobRunningError(t('job:vm-pause:in-progress'))
       }
 

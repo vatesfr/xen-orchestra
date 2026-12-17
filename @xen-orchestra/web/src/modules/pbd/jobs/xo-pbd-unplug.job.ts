@@ -29,12 +29,12 @@ export const useXoPbdUnplugJob = defineJob('pbd.unplug', [xoPbdsArg], () => {
     },
 
     validate: (isRunning, pbds: FrontXoPbd[] | undefined) => {
-      if (!pbds || pbds.length === 0) {
-        throw new JobError(t('job:pbd-unplug:missing-pbd'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:disconnect:in-progress'))
+      }
+
+      if (!pbds || pbds.length === 0) {
+        throw new JobError(t('job:pbd-unplug:missing-pbd'))
       }
 
       if (pbds.some(pbd => !pbd.attached)) {

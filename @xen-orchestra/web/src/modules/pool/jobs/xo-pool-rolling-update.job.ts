@@ -34,12 +34,12 @@ export const useXoPoolRollingUpdateJob = defineJob(
         checks: PoolRollingUpdatePrecheck[] | undefined,
         missingPatches: MissingPatch[] | undefined
       ) => {
-        if (pool === undefined) {
-          throw new JobError(t('job:pool-rolling-update:missing-pool'))
-        }
-
         if (isRunning) {
           throw new JobRunningError(t('job:pool-rolling-update:in-progress'))
+        }
+
+        if (pool === undefined) {
+          throw new JobError(t('job:pool-rolling-update:missing-pool'))
         }
 
         if (missingPatches === undefined) {

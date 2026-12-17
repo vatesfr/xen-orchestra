@@ -32,11 +32,15 @@ export const useXoVmShutdownJob = defineJob('vm.shutdown', [xoVmsArg], () => {
     },
 
     validate: (isRunning, vms: FrontXoVm[]) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:vm-shutdown:in-progress'))
+      }
+
       if (!vms || vms.length === 0) {
         throw new JobError(t('job:vm-shutdown:missing-vm'))
       }
 
-      if (isRunning || areVmsOperationPending(vms, VM_OPERATIONS.CLEAN_SHUTDOWN)) {
+      if (areVmsOperationPending(vms, VM_OPERATIONS.CLEAN_SHUTDOWN)) {
         throw new JobRunningError(t('job:vm-shutdown:in-progress'))
       }
 

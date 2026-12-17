@@ -24,12 +24,12 @@ export const useXoHostDisableJob = defineJob('host.disable', [xoHostArg, xoHostB
     },
 
     validate: (isRunning, host: FrontXoHost | undefined, evacuate: boolean | undefined) => {
-      if (!host) {
-        throw new JobError(t('job:host-disable:missing-host'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:disable:in-progress'))
+      }
+
+      if (!host) {
+        throw new JobError(t('job:host-disable:missing-host'))
       }
 
       if (isHostOperationPending(host, HOST_ALLOWED_OPERATIONS.EVACUATE)) {

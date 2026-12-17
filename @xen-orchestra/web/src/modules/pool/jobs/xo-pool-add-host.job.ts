@@ -33,12 +33,12 @@ export const useXoPoolAddHostJob = defineJob('pool.add-host', [xoPoolArg, addHos
       await monitorTask(taskId)
     },
     validate(isRunning, pool: FrontXoPool | undefined, payload: PoolAddHostPayload | undefined) {
-      if (pool === undefined) {
-        throw new JobError(t('job:arg:pool-id-required'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:pool-add-host:in-progress'))
+      }
+
+      if (pool === undefined) {
+        throw new JobError(t('job:arg:pool-id-required'))
       }
 
       if (payload !== undefined && payload.hostId === undefined) {

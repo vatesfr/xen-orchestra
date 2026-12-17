@@ -37,11 +37,12 @@ export const useXoVdiMigrateJob = defineJob('vdi.migrate', [xoVdisArg, xoSrIdArg
     },
 
     validate: (isRunning, vdis: FrontXoVdi[] | undefined) => {
-      if (!vdis || vdis.length === 0) {
-        throw new JobError(t('job:vdi-migrate:missing-vdi'))
-      }
       if (isRunning) {
         throw new JobRunningError(t('job:migrate:in-progress'))
+      }
+
+      if (!vdis || vdis.length === 0) {
+        throw new JobError(t('job:vdi-migrate:missing-vdi'))
       }
 
       requirePrivilege({ resource: 'vdi', action: 'migrate-send', objects: vdis, knownFields: vdiFields })

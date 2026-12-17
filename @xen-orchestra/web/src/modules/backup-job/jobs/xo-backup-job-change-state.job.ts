@@ -32,12 +32,12 @@ export const useXoBackupJobChangeStateJob = defineJob(
       },
 
       validate: (isRunning, backupJobs: FrontAnyXoBackupJob[] | undefined) => {
-        if (!backupJobs || backupJobs.length === 0) {
-          throw new JobError(t('job:backup-job-change-state:missing-backup-job'))
-        }
-
         if (isRunning) {
           throw new JobRunningError(t('job:backup-job-change-state:in-progress'))
+        }
+
+        if (!backupJobs || backupJobs.length === 0) {
+          throw new JobError(t('job:backup-job-change-state:missing-backup-job'))
         }
 
         if (backupJobs.some(backupJob => getSchedules(backupJob).length > 1)) {

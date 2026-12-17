@@ -35,12 +35,12 @@ export const useXoNetworkDeleteJob = defineJob('network.delete', [payloadsArg], 
     },
 
     validate(isRunning, networks: FrontXoNetwork[]) {
-      if (!networks || networks.length === 0) {
-        throw new JobError(t('job:arg:missing-payload'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:delete:in-progress'))
+      }
+
+      if (!networks || networks.length === 0) {
+        throw new JobError(t('job:arg:missing-payload'))
       }
 
       const nPhysicalPif = networks.reduce(

@@ -41,12 +41,12 @@ export const useXoPifManagementReconfigureJob = defineJob('pif.management-reconf
     },
 
     validate: (isRunning, pif: FrontXoPif | undefined) => {
-      if (!pif) {
-        throw new JobError(t('job:arg:missing-payload'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:pif-management-reconfigure:in-progress'))
+      }
+
+      if (!pif) {
+        throw new JobError(t('job:arg:missing-payload'))
       }
 
       const host = getHostById(pif.$host)

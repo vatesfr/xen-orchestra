@@ -32,11 +32,15 @@ export const useXoVmSuspendJob = defineJob('vm.suspend', [xoVmsArg], () => {
     },
 
     validate: (isRunning, vms: FrontXoVm[]) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:vm-suspend:in-progress'))
+      }
+
       if (!vms || vms.length === 0) {
         throw new JobError(t('job:vm-suspend:missing-vm'))
       }
 
-      if (isRunning || areVmsOperationPending(vms, VM_OPERATIONS.SUSPEND)) {
+      if (areVmsOperationPending(vms, VM_OPERATIONS.SUSPEND)) {
         throw new JobRunningError(t('job:vm-suspend:in-progress'))
       }
 

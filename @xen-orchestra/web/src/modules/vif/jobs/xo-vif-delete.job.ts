@@ -27,12 +27,12 @@ export const useXoVifDeleteJob = defineJob('vif.delete', [xoVifsArg], () => {
     },
 
     validate: (isRunning, vifs: FrontXoVif[]) => {
-      if (!vifs || vifs.length === 0) {
-        throw new JobError(t('job:vif-delete:missing-vif'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:delete:in-progress'))
+      }
+
+      if (!vifs || vifs.length === 0) {
+        throw new JobError(t('job:vif-delete:missing-vif'))
       }
 
       if (vifs.some(vif => vif.attached)) {
