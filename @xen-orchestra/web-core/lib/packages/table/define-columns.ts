@@ -1,6 +1,32 @@
-import type { AreAllPropertiesOptional, Columns } from '@core/packages/table/types.ts'
+import { provideColumnSortControl } from '@core/packages/table/column-sort-control.ts'
+import type { AreAllPropertiesOptional, Columns, TableSort } from '@core/packages/table/types.ts'
 import { objectOmit, toReactive } from '@vueuse/shared'
 import { type Component, computed, defineComponent, Fragment, h, ref, type Ref, type VNode } from 'vue'
+
+function createSortableHeadCellRenderer<TSortableId extends string>(sort: TableSort<TSortableId>) {
+  const SortableHeadCell = defineComponent({
+    props: {
+      columnId: {
+        type: String,
+        required: true,
+      },
+    },
+    setup(props, { slots }) {
+      provideColumnSortControl({
+        direction: computed(() =>
+          sort.activeSort.value?.columnId === props.columnId ? sort.activeSort.value.direction : undefined
+        ),
+        // Only rendered for columns that passed `sort.isSortable`
+        sort: direction => sort.setSort(props.columnId as TSortableId, direction),
+      })
+
+      return () => slots.default?.()
+    },
+  })
+
+  return (columnId: string, renderHeadCell: () => VNode) =>
+    sort.isSortable(columnId) ? h(SortableHeadCell, { columnId }, renderHeadCell) : renderHeadCell()
+}
 
 export function defineColumns<TSetupArgs extends any[], TColumns extends Columns>(
   setup: (...args: TSetupArgs) => TColumns
@@ -25,6 +51,7 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
     config: {
       exclude?: TExcludedId[]
       body: (item: TBodyItem) => Omit<TBodyRenderers, TExcludedId>
+      sort?: TableSort<Extract<keyof TColumns, string>>
     } & (AreAllPropertiesOptional<Omit<THeadRenderers, TExcludedId>> extends true
       ? { head?: (item: THeadItem) => Omit<THeadRenderers, TExcludedId> }
       : { head: (item: THeadItem) => Omit<THeadRenderers, TExcludedId> }),
@@ -47,6 +74,8 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
     )
 
     const colspan = computed(() => visibleColumnIds.value.length)
+
+    const renderSortableHeadCell = config.sort === undefined ? undefined : createSortableHeadCellRenderer(config.sort)
 
     function toggle(columnId: $TAvailableColumnId, visible: boolean = hiddenColumnIds.value.has(columnId)) {
       if (visible) {
@@ -72,7 +101,13 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
 
             const headCellRenderer = headCellRenderers[columnId as keyof typeof headCellRenderers]
 
-            return h(Fragment, { key: columnId }, [headCellRenderer ? headCellRenderer(renderHead) : renderHead()])
+            const renderHeadCell = () => (headCellRenderer ? headCellRenderer(renderHead) : renderHead())
+
+            return h(Fragment, { key: columnId }, [
+              renderSortableHeadCell === undefined
+                ? renderHeadCell()
+                : renderSortableHeadCell(columnId as string, renderHeadCell),
+            ])
           })
       },
     })

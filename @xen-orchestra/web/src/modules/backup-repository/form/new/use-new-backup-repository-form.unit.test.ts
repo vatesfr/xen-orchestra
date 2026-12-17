@@ -3,22 +3,24 @@ import {
   NFS_DEFAULT_PORT,
   SMB_DEFAULT_DOMAIN,
 } from '@/modules/backup-repository/utils/xo-backup-repository-details-payload.util.ts'
-import type { FrontXoProxy, useXoProxyCollection } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
+import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
+import { createProxy } from '@/test/create-proxy.ts'
+import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { flushPromises } from '@vue/test-utils'
-import { ref } from 'vue'
 import { type BackupRepositoryType, format as formatBackupRepositoryUrl } from 'xo-remote-parser'
 
 const PROXY_ID = 'proxy-1' as FrontXoProxy['id']
 
 const ENCRYPTION_KEY = '0123456789abcdef0123456789ABCDEF'
 
-vi.mock(import('@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'), () => ({
-  useXoProxyCollection: (() => ({
-    proxies: ref([{ id: 'proxy-1', name: 'Proxy 1' }]),
-  })) as unknown as typeof useXoProxyCollection,
-}))
+mockXoProxyCollection()
+
+beforeEach(() => {
+  proxyCollectionMock.reset()
+  proxyCollectionMock.proxies.value = [createProxy()]
+})
 
 function mountNewForm() {
   return mountComposableWithI18n(() => useNewBackupRepositoryForm())
@@ -110,7 +112,7 @@ describe('general', () => {
 
       expect(await form.general.validate()).toBe(false)
       expect(form.general.bindings.encryptionKey.error).toEqual(
-        dangerMessage(form.t('encryption-key-invalid', { n: 32 }))
+        toDangerMessage(form.t('encryption-key-invalid', { n: 32 }))
       )
     }
   )

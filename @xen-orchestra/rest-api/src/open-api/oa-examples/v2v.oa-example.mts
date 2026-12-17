@@ -43,6 +43,7 @@ export const v2vInventory = {
           key: 'scsi0:0',
           label: 'Hard disk 1',
           datastoreId: 'datastore-15',
+          datastoreUrl: '/vmfs/volumes/5f2a8c1e-3b7d9a40-6c12-0050569a3c11',
           capacity: 42949672960,
           mode: 'persistent',
           isRdm: false,

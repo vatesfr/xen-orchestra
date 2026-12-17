@@ -1,6 +1,6 @@
 <template>
-  <VtsInputWrapper :label :message="messages" wrap-message>
-    <VtsSelect :id accent="brand">
+  <VtsInputWrapper :label :message="messages" wrap-message :disabled-reason>
+    <VtsSelect :id accent="neutral">
       <template v-if="slots.option" #default="slotProps">
         <slot name="option" v-bind="slotProps" />
       </template>
@@ -24,6 +24,7 @@ const { error, warning } = defineProps<{
   label: string
   error?: InputWrapperMessage
   warning?: InputWrapperMessage
+  disabledReason?: string
 }>()
 
 const slots = defineSlots<{

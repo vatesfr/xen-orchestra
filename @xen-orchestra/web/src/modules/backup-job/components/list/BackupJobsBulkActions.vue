@@ -24,6 +24,7 @@ const {
   canRun: canEnableBackupJobs,
   isRunning: isEnablingBackupJobs,
   errorMessage: enableBackupJobsErrorMessage,
+  isRestricted: isEnableBackupJobsRestricted,
 } = useXoBackupJobChangeStateJob(() => backupJobs, true)
 
 const {
@@ -31,6 +32,7 @@ const {
   canRun: canDisableBackupJobs,
   isRunning: isDisablingBackupJobs,
   errorMessage: disableBackupJobsErrorMessage,
+  isRestricted: isDisableBackupJobsRestricted,
 } = useXoBackupJobChangeStateJob(() => backupJobs, false)
 
 const {
@@ -38,6 +40,7 @@ const {
   canRun: canRunBackupJobs,
   isRunning: isRunningBackupJobs,
   errorMessage: runBackupJobsErrorMessage,
+  isRestricted: isRunBackupJobsRestricted,
 } = useXoBackupJobRunJob(() => backupJobs)
 
 const {
@@ -45,10 +48,16 @@ const {
   canRun: canDuplicateBackupJobs,
   isRunning: isDuplicatingBackupJobs,
   errorMessage: duplicateBackupJobsErrorMessage,
+  isRestricted: isDuplicateBackupJobsRestricted,
 } = useXoBackupJobDuplicateJob(() => backupJobs)
 
-const { deleteBackupJobs, canDeleteBackupJobs, isDeletingBackupJobs, deleteBackupJobsErrorMessage } =
-  useBackupJobDelete(() => backupJobs)
+const {
+  deleteBackupJobs,
+  canDeleteBackupJobs,
+  isDeletingBackupJobs,
+  deleteBackupJobsErrorMessage,
+  isDeleteBackupJobsRestricted,
+} = useBackupJobDelete(() => backupJobs)
 
 const isSelectionEmpty = computed(() => backupJobs.length === 0)
 
@@ -66,6 +75,7 @@ const bulkActions = computed<ActionItem[]>(() => [
         disabled: !canEnableBackupJobs.value,
         busy: isEnablingBackupJobs.value,
         hint: enableBackupJobsErrorMessage.value,
+        restricted: isEnableBackupJobsRestricted.value,
       },
       {
         label: t('action:disable'),
@@ -74,6 +84,7 @@ const bulkActions = computed<ActionItem[]>(() => [
         disabled: !canDisableBackupJobs.value,
         busy: isDisablingBackupJobs.value,
         hint: disableBackupJobsErrorMessage.value,
+        restricted: isDisableBackupJobsRestricted.value,
       },
     ],
   },
@@ -84,6 +95,7 @@ const bulkActions = computed<ActionItem[]>(() => [
     disabled: !canRunBackupJobs.value,
     busy: isRunningBackupJobs.value,
     hint: isSelectionEmpty.value ? t('no-backup-job-selected') : runBackupJobsErrorMessage.value,
+    restricted: isRunBackupJobsRestricted.value,
   },
   {
     label: t('action:duplicate'),
@@ -92,6 +104,7 @@ const bulkActions = computed<ActionItem[]>(() => [
     disabled: !canDuplicateBackupJobs.value,
     busy: isDuplicatingBackupJobs.value,
     hint: isSelectionEmpty.value ? t('no-backup-job-selected') : duplicateBackupJobsErrorMessage.value,
+    restricted: isDuplicateBackupJobsRestricted.value,
   },
   {
     label: t('action:delete'),
@@ -100,6 +113,7 @@ const bulkActions = computed<ActionItem[]>(() => [
     disabled: !canDeleteBackupJobs.value,
     busy: isDeletingBackupJobs.value,
     hint: isSelectionEmpty.value ? t('no-backup-job-selected') : deleteBackupJobsErrorMessage.value,
+    restricted: isDeleteBackupJobsRestricted.value,
     accent: 'danger',
   },
 ])

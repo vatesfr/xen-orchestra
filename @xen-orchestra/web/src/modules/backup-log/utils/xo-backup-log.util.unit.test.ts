@@ -1,5 +1,6 @@
 import {
   getBackupLogError,
+  getBackupLogErrorContext,
   getBackupLogSrIds,
   getBackupLogVmIds,
 } from '@/modules/backup-log/utils/xo-backup-log.util.ts'
@@ -140,5 +141,59 @@ describe('getBackupLogError', () => {
     })
 
     expect(getBackupLogError(backupLog)).toBeUndefined()
+  })
+})
+
+describe('getBackupLogErrorContext', () => {
+  it('has no context for a successful run', () => {
+    expect(getBackupLogErrorContext(createBackupLog({ status: 'success' }))).toEqual({})
+  })
+
+  it('gives the VM and the SR of the task in error', () => {
+    const backupLog = createBackupLog({
+      status: 'failure',
+      tasks: [
+        createBackupLogVmTask('vm-1'),
+        createBackupLogVmTask('vm-2', [
+          createBackupLogTask({ data: { type: 'SR', id: 'sr-1' }, status: 'failure', result: taskError }),
+        ]),
+      ],
+    })
+
+    expect(getBackupLogErrorContext(backupLog)).toEqual({ vmId: 'vm-2', srId: 'sr-1' })
+  })
+
+  it('gives the VM when its own task is in error', () => {
+    const backupLog = createBackupLog({
+      status: 'failure',
+      tasks: [createBackupLogTask({ data: { type: 'VM', id: 'vm-1' }, status: 'failure', result: taskError })],
+    })
+
+    expect(getBackupLogErrorContext(backupLog)).toEqual({ vmId: 'vm-1' })
+  })
+
+  it('gives the backup repository which could not be reached', () => {
+    const backupLog = createBackupLog({
+      status: 'failure',
+      tasks: [createBackupLogTask({ data: { type: 'remote', id: 'br-1' }, status: 'failure', result: taskError })],
+    })
+
+    expect(getBackupLogErrorContext(backupLog)).toEqual({ brId: 'br-1' })
+  })
+
+  it('gives the backup repository listed in the error of the job', () => {
+    const backupLog = createBackupLog({
+      status: 'failure',
+      result: {
+        message: "couldn't instantiate any remote",
+        errors: { 'br-1': { code: 1, data: { type: 'remote', id: 'br-1' } } },
+      },
+    })
+
+    expect(getBackupLogErrorContext(backupLog)).toEqual({ brId: 'br-1' })
+  })
+
+  it('has no context when the error of the job lists nothing', () => {
+    expect(getBackupLogErrorContext(createBackupLog({ status: 'failure', result: jobError }))).toEqual({})
   })
 })

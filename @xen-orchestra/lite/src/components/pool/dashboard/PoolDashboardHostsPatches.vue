@@ -1,14 +1,14 @@
 <template>
-  <UiCard>
+  <UiCard class="pool-dashboard-hosts-patches">
     <UiCardTitle>
       {{ t('patches') }}
       <template v-if="areAllLoaded && count > 0" #info>
-        <span class="patches-title">
+        <span class="missing-patches-info">
           {{ t('n-missing', { n: count }) }}
         </span>
       </template>
     </UiCardTitle>
-    <div class="table-container">
+    <div class="table-wrapper">
       <HostPatchesTable :patches :busy="!areSomeLoaded" />
     </div>
   </UiCard>
@@ -30,12 +30,21 @@ const { count, patches, areAllLoaded, areSomeLoaded } = useHostPatches(hosts)
 </script>
 
 <style lang="postcss" scoped>
-.patches-title {
-  color: var(--color-danger-txt-base);
-}
+.pool-dashboard-hosts-patches {
+  max-height: 46.2rem;
 
-.table-container {
-  max-height: 25rem;
-  overflow: auto;
+  .missing-patches-info {
+    color: var(--color-danger-txt-base);
+  }
+
+  .table-wrapper {
+    overflow-y: auto;
+    margin-inline: -2.4rem;
+    margin-block-end: -1.2rem;
+
+    .table {
+      margin-top: -0.1rem;
+    }
+  }
 }
 </style>

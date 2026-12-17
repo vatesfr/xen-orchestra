@@ -11,6 +11,7 @@
 
 <script lang="ts" setup>
 import VmHeader from '@/modules/vm/components/VmHeader.vue'
+import { useVmRemovalRedirect } from '@/modules/vm/composables/use-vm-removal-redirect.composable.ts'
 import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import { useDefaultTab } from '@core/composables/default-tab.composable.ts'
@@ -29,4 +30,6 @@ const { areVmsReady, useGetVmById } = useXoVmCollection()
 const uiStore = useUiStore()
 
 const vm = useGetVmById(() => route.params.id as XoVm['id'])
+
+useVmRemovalRedirect(vm)
 </script>

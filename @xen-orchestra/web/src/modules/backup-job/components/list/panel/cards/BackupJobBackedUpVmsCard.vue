@@ -2,15 +2,23 @@
   <UiPanelCard class="backup-job-backed-up-vms-card">
     <UiPanelCardTitle size="medium" :label="t('backed-up-vms')" :counter="backedUpVmsCount" />
     <div>
-      <VtsCardRowKeyValue>
+      <VtsCardRowKeyValue v-if="!hasSmartModeCriteria">
+        <template #key>{{ t('selection-query') }}</template>
+        <template #value>{{ selectionTypeLabel }}</template>
+      </VtsCardRowKeyValue>
+      <VtsCardRowKeyValue v-if="scopeQuery !== undefined" truncate align-top>
+        <template #key>{{ t('scope') }}</template>
+        <template #value>{{ scopeQuery }}</template>
+      </VtsCardRowKeyValue>
+      <VtsCardRowKeyValue v-if="hasSmartModeCriteria">
         <template #key>
           {{ t('smart-mode') }}
         </template>
         <template #value>
-          <VtsStatus :status="isSmartModeEnabled" />
+          <VtsStatus status="enabled" />
         </template>
       </VtsCardRowKeyValue>
-      <template v-if="isSmartModeEnabled">
+      <template v-if="hasSmartModeCriteria">
         <VtsDivider class="divider" type="stretch" />
         <VtsCardRowList class="content">
           <VtsCardRowKeyValue v-if="smartModePowerState !== undefined">
@@ -84,8 +92,19 @@ const { backedUpVms: rawBackedUpVms } = defineProps<{
 
 const { t } = useI18n()
 
-const { backedUpVms, backedUpVmsCount, smartModePools, smartModePowerState, smartModeTags, isSmartModeEnabled } =
-  useXoBackedUpVmsUtils(() => rawBackedUpVms)
+const {
+  backedUpVms,
+  backedUpVmsCount,
+  backedUpVmsExpression,
+  smartModePools,
+  smartModePowerState,
+  smartModeTags,
+  hasSmartModeCriteria,
+  selectionType,
+  selectionTypeLabel,
+} = useXoBackedUpVmsUtils(() => rawBackedUpVms)
+
+const scopeQuery = computed(() => (selectionType.value === 'smart' ? backedUpVmsExpression.value : undefined))
 
 const { getVmIconTooltip } = useXoVmOperationLabel()
 

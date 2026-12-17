@@ -1,16 +1,22 @@
-<!-- v4 -->
+<!-- v7 -->
 <template>
-  <label :class="variant" class="ui-radio-button typo-body-regular">
-    <span class="radio-container">
-      <input v-model="model" :disabled="isDisabled" :value class="input" type="radio" />
-      <VtsIcon name="fa:circle" size="medium" class="radio-icon" />
-    </span>
-    <slot />
-  </label>
+  <div class="ui-radio-button">
+    <label :class="variant" class="radio-label typo-body-regular">
+      <span class="radio">
+        <input v-model="model" :disabled="isDisabled" :value class="input" type="radio" />
+        <VtsIcon name="status:radio-button" size="medium" />
+      </span>
+      <slot />
+    </label>
+    <UiInfo v-if="slots.disabledReason || disabledReason !== undefined" accent="locked">
+      <slot name="disabledReason">{{ disabledReason }}</slot>
+    </UiInfo>
+  </div>
 </template>
 
 <script lang="ts" setup>
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
+import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import { useDisabled } from '@core/composables/disabled.composable.ts'
 import { toVariants } from '@core/utils/to-variants.util.ts'
 import { computed } from 'vue'
@@ -19,12 +25,14 @@ const { accent, value, disabled } = defineProps<{
   accent: 'brand' | 'warning' | 'danger'
   value: any
   disabled?: boolean
+  disabledReason?: string
 }>()
 
 const model = defineModel<string>()
 
-defineSlots<{
+const slots = defineSlots<{
   default(): any
+  disabledReason?(): any
 }>()
 
 const variant = computed(() => toVariants({ accent }))
@@ -35,127 +43,102 @@ const isDisabled = useDisabled(() => disabled)
 <style lang="postcss" scoped>
 .ui-radio-button {
   display: inline-flex;
-  align-items: center;
-  gap: 0.8rem;
+  flex-direction: column;
+  gap: 0.4rem;
 
-  .radio-container {
+  .radio-label {
+    --radio-dot-color: var(--color-neutral-background-primary);
     display: inline-flex;
-    align-items: center;
-    flex-shrink: 0;
-    justify-content: center;
-    border: 0.2rem solid var(--accent-color);
-    background-color: transparent;
-    border-radius: 0.8rem;
-    width: 1.6rem;
-    height: 1.6rem;
-    position: relative;
-    transition:
-      border-color 0.125s ease-in-out,
-      background-color 0.125s ease-in-out;
+    align-items: flex-start;
+    gap: 0.8rem;
 
-    &:has(input:focus-visible) {
-      outline: none;
+    .radio {
+      position: relative;
+      display: inline-flex;
+      flex-shrink: 0;
+      margin-block-start: 0.4rem;
+      border-radius: 50%;
+      color: var(--radio-color);
+      transition:
+        color 0.125s ease-in-out,
+        background-color 0.125s ease-in-out;
 
-      &::after {
-        position: absolute;
+      &:has(.input:checked) {
+        background-color: var(--radio-color);
+
+        &::after {
+          content: '';
+          position: absolute;
+          inset: 0;
+          width: 0.6rem;
+          height: 0.6rem;
+          margin: auto;
+          border-radius: 50%;
+          background-color: var(--radio-dot-color);
+        }
+      }
+
+      &:has(.input:focus-visible)::before {
         content: '';
-        inset: -0.5rem;
+        position: absolute;
+        inset: -0.4rem;
         border: 0.2rem solid var(--color-brand-txt-base);
         border-radius: 0.4rem;
       }
-    }
 
-    &:has(.input:checked) {
-      background-color: var(--accent-color);
-    }
-
-    /* INPUT */
-
-    .input {
-      opacity: 0;
-      position: absolute;
-      pointer-events: none;
-    }
-
-    /* ICON */
-
-    .radio-icon {
-      font-size: 0.8rem;
-      transition: font-size 0.125s ease-in-out;
-      color: var(--radio-icon-color);
-      --radio-icon-color: var(--color-neutral-background-primary);
-    }
-
-    .input:not(:checked) + .radio-icon {
-      font-size: 1.2rem;
-    }
-
-    .input:disabled + .radio-icon {
-      --radio-icon-color: var(--color-neutral-background-disabled);
-    }
-  }
-
-  /* ACCENT */
-
-  &.accent--brand {
-    --accent-color: var(--color-brand-item-base);
-
-    &:hover {
-      --accent-color: var(--color-brand-item-hover);
-    }
-
-    &:active {
-      --accent-color: var(--color-brand-item-active);
-    }
-
-    &:has(.input:checked:not(:disabled)) {
-      .radio-icon {
-        --radio-icon-color: var(--color-brand-txt-item);
+      .input {
+        opacity: 0;
+        position: absolute;
+        pointer-events: none;
       }
     }
-  }
 
-  &.accent--warning {
-    --accent-color: var(--color-warning-item-base);
+    /* ACCENT */
 
-    &:hover {
-      --accent-color: var(--color-warning-item-hover);
-    }
+    &.accent--brand {
+      --radio-color: var(--color-brand-txt-base);
 
-    &:active {
-      --accent-color: var(--color-warning-item-active);
-    }
+      &:hover {
+        --radio-color: var(--color-brand-txt-hover);
+      }
 
-    &:has(.input:checked:not(:disabled)) {
-      .radio-icon {
-        --radio-icon-color: var(--color-warning-txt-item);
+      &:active {
+        --radio-color: var(--color-brand-txt-active);
       }
     }
-  }
 
-  &.accent--danger {
-    --accent-color: var(--color-danger-item-base);
+    &.accent--warning {
+      --radio-color: var(--color-warning-txt-base);
 
-    &:hover {
-      --accent-color: var(--color-danger-item-hover);
-    }
+      &:hover {
+        --radio-color: var(--color-warning-txt-hover);
+      }
 
-    &:active {
-      --accent-color: var(--color-danger-item-active);
-    }
-
-    &:has(.input:checked:not(:disabled)) {
-      .radio-icon {
-        --radio-icon-color: var(--color-danger-txt-item);
+      &:active {
+        --radio-color: var(--color-warning-txt-active);
       }
     }
-  }
 
-  /* DISABLED */
+    &.accent--danger {
+      --radio-color: var(--color-danger-txt-base);
 
-  &:has(.input:disabled) {
-    cursor: not-allowed;
-    --accent-color: var(--color-neutral-txt-secondary);
+      &:hover {
+        --radio-color: var(--color-danger-txt-hover);
+      }
+
+      &:active {
+        --radio-color: var(--color-danger-txt-active);
+      }
+    }
+
+    /* DISABLED */
+
+    &:has(.input:disabled) {
+      cursor: not-allowed;
+      color: var(--color-neutral-txt-secondary);
+      --radio-color: var(--color-neutral-txt-secondary);
+      --radio-dot-color: var(--color-neutral-background-disabled);
+    }
   }
 }
 </style>

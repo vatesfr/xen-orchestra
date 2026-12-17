@@ -61,12 +61,14 @@ watch(content, () => updatePlacement(), { flush: 'post' })
   position: relative;
   display: inline-flex;
   width: max-content;
+  max-width: 48rem;
+  overflow-wrap: anywhere;
   padding: 0.4rem 0.8rem;
   pointer-events: none;
   color: var(--color-neutral-background-primary);
   border-radius: 0.4rem;
   background-color: var(--color-neutral-txt-primary);
-  z-index: 999999;
+  z-index: var(--z-index-tooltip);
 
   [data-placement^='top'] {
     margin-bottom: 0.7rem;

@@ -1,6 +1,7 @@
 import { xoVmsArg } from '@/modules/vm/jobs/xo-vm-args.ts'
-import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { type FrontXoVm, vmFields } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { areVmsOperationPending } from '@/modules/vm/utils/xo-vm.util.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { fetchDelete } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { VM_OPERATIONS } from '@vates/types'
@@ -8,6 +9,7 @@ import { useI18n } from 'vue-i18n'
 
 export const useXoVmDeleteJob = defineJob('vm.delete', [xoVmsArg], () => {
   const { t } = useI18n()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(vms: FrontXoVm[]) {
@@ -38,6 +40,8 @@ export const useXoVmDeleteJob = defineJob('vm.delete', [xoVmsArg], () => {
       if (vms.some(vm => vm.blockedOperations.destroy)) {
         throw new JobError(t('job:vm-delete:blocked-operation'))
       }
+
+      requirePrivilege({ resource: 'vm', action: 'delete', objects: vms, knownFields: vmFields })
     },
   }
 })

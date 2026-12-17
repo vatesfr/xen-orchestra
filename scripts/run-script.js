@@ -27,7 +27,28 @@ async function run(command, opts, verbose) {
     child.stdout.on('data', onData)
   }
 
+  // subscribe before awaiting 'exit': 'close' can be emitted in the same tick
+  const closed = fromEvent(child, 'close').then(() => true)
   const code = await fromEvent(child, 'exit')
+
+  if (!verbose) {
+    // stdio may still be open after 'exit': wait for the remaining output,
+    // but don't hang if a leaked grandchild keeps the pipes open
+    let timer
+    const hasClosed = await Promise.race([
+      closed,
+      new Promise(resolve => {
+        timer = setTimeout(resolve, 5e3, false)
+      }),
+    ])
+    clearTimeout(timer)
+    if (!hasClosed) {
+      console.error('* warning: output pipes still open 5s after exit, a process probably leaked')
+      child.stdout.destroy()
+      child.stderr.destroy()
+    }
+  }
+
   if (code !== 0) {
     for (const chunk of output) {
       process.stderr.write(chunk)
@@ -40,7 +61,7 @@ async function run(command, opts, verbose) {
 // run a script for each package (also run pre and post)
 //
 // TODO: https://docs.npmjs.com/misc/scripts#environment
-require('exec-promise')(args => {
+async function main(args) {
   const {
     bail,
     concurrency,
@@ -91,4 +112,10 @@ require('exec-promise')(args => {
         throw errors
       }
     })
+}
+
+// don't use process.exit() to avoid closing before the reader reads all the output
+main(process.argv.slice(2)).catch(error => {
+  console.error('✖', error)
+  process.exitCode = 1
 })

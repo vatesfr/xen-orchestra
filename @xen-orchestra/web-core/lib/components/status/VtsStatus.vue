@@ -1,6 +1,7 @@
 <template>
   <UiInfo
     v-tooltip="iconOnly ? currentStatus.text : false"
+    class="vts-status"
     :accent="currentStatus.accent"
     :role="iconOnly ? 'img' : undefined"
     :aria-label="iconOnly ? currentStatus.text : undefined"
@@ -73,3 +74,13 @@ const currentStatus = useMapper<Status, { text: string; accent: InfoAccent }>(
   false
 )
 </script>
+
+<style lang="postcss" scoped>
+.ui-info.vts-status {
+  align-items: center;
+
+  :deep(.icon) {
+    transform: none;
+  }
+}
+</style>

@@ -1,7 +1,7 @@
 <template>
   <VtsSidePanel :has-selection="!!network" class="network-side-panel" @close="emit('close')">
     <template v-if="network" #actions>
-      <VtsDeleteButton :busy="isDeletingNetworks" @click="deleteNetworks()" />
+      <VtsDeleteButton :busy="isDeletingNetworks" :restricted="isDeleteNetworksRestricted" @click="deleteNetworks()" />
     </template>
     <template v-if="network" #default>
       <UiPanelCard>
@@ -56,6 +56,8 @@
             <template #key>{{ t('locking-mode-default') }}</template>
             <template #value>{{ networkDefaultLockingMode }}</template>
           </VtsCardRowKeyValue>
+          <!-- PRIVATE NETWORK -->
+          <NetworkPrivateCardItems :network />
         </VtsCardRowList>
       </UiPanelCard>
       <NetworkPifsInfoCard :network />
@@ -64,6 +66,7 @@
 </template>
 
 <script setup lang="ts">
+import NetworkPrivateCardItems from '@/modules/network/components/panel/card-items/NetworkPrivateCardItems.vue'
 import NetworkPifsInfoCard from '@/modules/network/components/panel/cards/NetworkPifsInfoCard.vue'
 import { useNetworkDelete } from '@/modules/network/composables/use-network-delete.composable.ts'
 import { useXoNetworkUtils } from '@/modules/network/composables/xo-network-utils.composable.ts'
@@ -87,7 +90,9 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const { deleteNetworks, isDeletingNetworks } = useNetworkDelete(() => (network !== undefined ? [network] : []))
+const { deleteNetworks, isDeletingNetworks, isDeleteNetworksRestricted } = useNetworkDelete(() =>
+  network !== undefined ? [network] : []
+)
 
 const networkTo = computed(() => (network !== undefined ? getNetworkRoute(network.id) : undefined))
 

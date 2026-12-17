@@ -1,7 +1,13 @@
 import { Disk, DiskBlock, RandomAccessDisk } from './Disk.mjs'
+import { DiskLifecycle } from './utils/DiskLifecycle.mjs'
 
+/**
+ * init and close can be called several times, even concurrently. A subclass overriding them must call super.init and
+ * super.close, and handle being called several times by itself.
+ */
 export class DiskPassthrough extends Disk {
   #source: Disk | undefined
+  #lifecycle = new DiskLifecycle()
   get source(): Disk {
     if (this.#source === undefined) {
       throw new Error(`Either transmit the source to the constructor or implement openSource and call init`)
@@ -25,16 +31,23 @@ export class DiskPassthrough extends Disk {
   async openSource(): Promise<Disk> {
     throw new Error('open source should be implemented to handle complex open scenario')
   }
-  async init(): Promise<void> {
-    // open only if nothing has been given to the constructor
-    this.#source = this.#source ?? (await this.openSource())
+  init(): Promise<void> {
+    return this.#lifecycle.init(async () => {
+      // open only if nothing has been given to the constructor
+      this.#source = this.#source ?? (await this.openSource())
+    }, this.constructor.name)
+  }
+  isInitialized(): boolean {
+    return this.#lifecycle.isInitialized()
   }
 
   instantiateParent(): Disk {
     return this.source.instantiateParent()
   }
-  async close(): Promise<void> {
-    await this.#source?.close()
+  close(): Promise<void> {
+    return this.#lifecycle.close(async () => {
+      await this.#source?.close()
+    })
   }
   isDifferencing(): boolean {
     return this.source.isDifferencing()
@@ -53,8 +66,13 @@ export class DiskPassthrough extends Disk {
   }
 }
 
+/**
+ * init and close can be called several times, even concurrently. A subclass overriding them must call super.init and
+ * super.close, and handle being called several times by itself.
+ */
 export abstract class RandomDiskPassthrough extends RandomAccessDisk {
   #source: RandomAccessDisk | undefined
+  #lifecycle = new DiskLifecycle()
   get source(): RandomAccessDisk {
     if (this.#source === undefined) {
       throw new Error(`Either transmit the source to the constructor or implement openSource and call init`)
@@ -86,17 +104,25 @@ export abstract class RandomDiskPassthrough extends RandomAccessDisk {
   }
 
   abstract openSource(): Promise<RandomAccessDisk>
-  async init(): Promise<void> {
-    // open only if nothing has been given to the constructor
-    this.#source = this.#source ?? (await this.openSource())
+  init(): Promise<void> {
+    return this.#lifecycle.init(async () => {
+      // open only if nothing has been given to the constructor
+      this.#source = this.#source ?? (await this.openSource())
+    }, this.constructor.name)
+  }
+  isInitialized(): boolean {
+    return this.#lifecycle.isInitialized()
   }
 
   instantiateParent(): RandomAccessDisk {
     return this.source.instantiateParent()
   }
 
-  async close(): Promise<void> {
-    await this.source?.close()
+  close(): Promise<void> {
+    return this.#lifecycle.close(async () => {
+      // the source getter throws if there is no source, e.g. if it has not been opened
+      await this.#source?.close()
+    })
   }
 
   isDifferencing(): boolean {

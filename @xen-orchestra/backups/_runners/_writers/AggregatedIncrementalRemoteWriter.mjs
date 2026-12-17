@@ -1,4 +1,6 @@
 import { AbstractAggregatedRemoteWriter } from './_AbstractAggregatedRemoteWriter.mjs'
+import { runCleanupStep } from '../_runCleanupStep.mjs'
+
 export class AggregatedIncrementalRemoteWriter extends AbstractAggregatedRemoteWriter {
   /**
    * the backup can land on any of the adapters, the compression is only known if they all use the same one
@@ -67,7 +69,7 @@ export class AggregatedIncrementalRemoteWriter extends AbstractAggregatedRemoteW
   // remove the backups and remove the entries
   async cleanup() {
     if (!this.props.settings.deleteFirst) {
-      await this.deleteOldBackups()
+      await runCleanupStep('retention', () => this.deleteOldBackups())
     }
     await Promise.all(this.writers.map(writer => writer.cleanup()))
   }

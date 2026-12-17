@@ -28,7 +28,6 @@ import { useXoSrCollection } from '@/modules/storage-repository/remote-resources
 import { useXoVmOperationLabel } from '@/modules/vm/composables/xo-vm-operation-label.composable.ts'
 import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { getVmIcon } from '@/modules/vm/utils/xo-vm.util.ts'
-import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
@@ -38,8 +37,10 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { useBackupLogColumns } from '@core/tables/column-sets/backup-log-columns.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
+import { getStatusSortValue } from '@core/utils/status-sort-value.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -50,8 +51,6 @@ const { backupLogs, busy, error } = defineProps<{
 }>()
 
 const { t } = useI18n()
-
-const { buildXo5Route } = useXoRoutes()
 
 const selectedBackupLogId = useRouteQuery('id')
 
@@ -86,8 +85,6 @@ const schema = useQueryBuilderSchema<BackupLogFilterableData>({
   }),
 })
 
-const { pageRecords: paginatedBackupLogs, paginationBindings } = usePagination('backup-logs', filteredBackupLogs)
-
 const state = useTableState({
   busy: () => busy,
   error: () => error,
@@ -99,29 +96,64 @@ const state = useTableState({
         : false,
 })
 
+const isVmExpected = (log: BackupLogFilterableData) =>
+  getBackupLogVmIds(log).length > 0 || getBackupJobById(log.jobId)?.type === 'backup'
+
+const getFirstVmName = (log: BackupLogFilterableData) =>
+  getVmById(getBackupLogVmIds(log)[0])?.name_label ?? (isVmExpected(log) ? t('vm-not-found') : '')
+
+const getFirstSrName = (log: BackupLogFilterableData) => {
+  const firstSrId = getBackupLogSrIds(log)[0]
+
+  if (firstSrId === undefined) {
+    return ''
+  }
+
+  return getSrById(firstSrId)?.name_label ?? firstSrId
+}
+
+const backupLogSort = useTableSort({
+  sortBy: {
+    job: (log: BackupLogFilterableData) => log.jobName ?? t('untitled'),
+    backupDate: (log: BackupLogFilterableData) => log.start,
+    vm: (log: BackupLogFilterableData) => getFirstVmName(log),
+    sr: (log: BackupLogFilterableData) => getFirstSrName(log),
+    status: (log: BackupLogFilterableData) => getStatusSortValue(log.status),
+  },
+  defaultSort: { columnId: 'backupDate', direction: 'desc' },
+  queryParam: 'backup-logs.sort',
+})
+
+const { pageRecords: paginatedBackupLogs, paginationBindings } = usePagination('backup-logs', filteredBackupLogs, {
+  sort: backupLogSort,
+})
+
 const { HeadCells, BodyCells } = useBackupLogColumns({
   body: (log: BackupLogFilterableData) => {
-    const href = computed(() => buildXo5Route(`/backup/${log.jobId}/edit`))
-
     const vmIds = computed(() => getBackupLogVmIds(log))
 
     const firstVm = computed(() => getVmById(vmIds.value[0]))
 
-    const isVmExpected = computed(() => vmIds.value.length > 0 || getBackupJobById(log.jobId)?.type === 'backup')
+    const vmLabel = computed(() => getFirstVmName(log))
 
     const srIds = computed(() => getBackupLogSrIds(log))
 
-    const firstSrId = computed(() => srIds.value[0])
+    const firstSr = computed(() => (srIds.value[0] !== undefined ? getSrById(srIds.value[0]) : undefined))
 
-    const firstSr = computed(() => (firstSrId.value !== undefined ? getSrById(firstSrId.value) : undefined))
+    const srLabel = computed(() => getFirstSrName(log))
 
     return {
-      job: r => r({ label: log.jobName ?? t('untitled'), href: href.value, icon: 'object:backup-job' }),
+      job: r =>
+        r({
+          label: log.jobName ?? t('untitled'),
+          to: { name: '/admin/backup-job/[id]/logs', params: { id: log.jobId } },
+          icon: 'object:backup-job',
+        }),
       backupDate: r => r(log.start),
       vm: r => {
         if (firstVm.value !== undefined) {
           return r({
-            label: firstVm.value.name_label,
+            label: vmLabel.value,
             to: { name: '/vm/[id]/dashboard', params: { id: firstVm.value.id } },
             icon: getVmIcon(firstVm.value),
             iconTooltip: getVmIconTooltip(firstVm.value),
@@ -129,8 +161,8 @@ const { HeadCells, BodyCells } = useBackupLogColumns({
           })
         }
 
-        if (isVmExpected.value) {
-          return r({ label: t('vm-not-found'), icon: 'status:warning-circle', extraCount: vmIds.value.length - 1 })
+        if (isVmExpected(log)) {
+          return r({ label: vmLabel.value, icon: 'status:warning-circle', extraCount: vmIds.value.length - 1 })
         }
 
         return r({ label: '' })
@@ -138,15 +170,16 @@ const { HeadCells, BodyCells } = useBackupLogColumns({
       sr: r =>
         firstSr.value !== undefined
           ? r({
-              label: firstSr.value.name_label,
+              label: srLabel.value,
               to: { name: '/sr/[id]/general', params: { id: firstSr.value.id } },
               icon: getSrStatusIcon(firstSr.value),
               extraCount: srIds.value.length - 1,
             })
-          : r({ label: firstSrId.value ?? '', extraCount: srIds.value.length - 1 }),
+          : r({ label: srLabel.value, extraCount: srIds.value.length - 1 }),
       status: r => r(log.status),
       selectItem: r => r(() => (selectedBackupLogId.value = log.id)),
     }
   },
+  sort: backupLogSort,
 })
 </script>

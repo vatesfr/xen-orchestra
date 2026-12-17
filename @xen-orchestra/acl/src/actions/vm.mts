@@ -1,6 +1,8 @@
 export default {
   clone: true,
+  'convert-to-template': true,
   delete: true,
+  'eject-cd': true,
   export: true,
   'migrate-send': true,
   pause: true,

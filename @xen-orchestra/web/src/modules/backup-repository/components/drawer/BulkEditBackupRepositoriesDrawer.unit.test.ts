@@ -3,22 +3,22 @@ import BackupRepositoryDetailsStep from '@/modules/backup-repository/components/
 import BackupRepositoryGeneralStep from '@/modules/backup-repository/components/form/steps/BackupRepositoryGeneralStep.vue'
 import type { BulkEditBackupRepositoryPayloads } from '@/modules/backup-repository/jobs/xo-backup-repository-bulk-edit.job.ts'
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
-import type { useXoProxyCollection } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
 import { createBr } from '@/test/create-br.ts'
 import { submitDrawer } from '@/test/drawer.ts'
+import { getInputWrapper } from '@/test/find-input-labels.ts'
+import { findShownComponents } from '@/test/find-shown-components.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { computed, ref } from 'vue'
 import { parse as parseBackupRepositoryUrl } from 'xo-remote-parser'
 
-vi.mock(import('@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'), () => ({
-  useXoProxyCollection: (() => ({
-    proxies: ref([]),
-    useGetProxyById: () => computed(() => undefined),
-  })) as unknown as typeof useXoProxyCollection,
-}))
+mockXoProxyCollection()
+
+beforeEach(() => {
+  proxyCollectionMock.reset()
+})
 
 const FIRST_NFS_BR = createBr({
   id: 'backup-repository-1' as FrontXoBackupRepository['id'],
@@ -48,18 +48,8 @@ async function mountDrawer(brs: FrontXoBackupRepository[] = [FIRST_NFS_BR, SECON
   return wrapper
 }
 
-function getField(wrapper: VueWrapper, label: string) {
-  const field = wrapper.findAll('.vts-input-wrapper').find(field => field.get('.ui-label').text().includes(label))
-
-  if (field === undefined) {
-    throw new Error(`No field labelled "${label}"`)
-  }
-
-  return field
-}
-
 async function fill(wrapper: VueWrapper, label: string, value: string) {
-  await getField(wrapper, label).get('input').setValue(value)
+  await getInputWrapper(wrapper, label).get('input').setValue(value)
 }
 
 it('shows the number of edited repositories in its title', async () => {
@@ -71,8 +61,9 @@ it('shows the number of edited repositories in its title', async () => {
 it('shows the general information without the encryption', async () => {
   const wrapper = await mountDrawer()
 
-  expect(wrapper.findComponent(BackupRepositoryGeneralStep).exists()).toBe(true)
-  expect(wrapper.findComponent(FormCheckbox).exists()).toBe(false)
+  expect(findShownComponents(wrapper, [BackupRepositoryGeneralStep, FormCheckbox])).toEqual([
+    BackupRepositoryGeneralStep,
+  ])
 })
 
 it('shows the details of the repositories when they are of the same type', async () => {
@@ -80,7 +71,7 @@ it('shows the details of the repositories when they are of the same type', async
 
   expect(wrapper.findComponent(BackupRepositoryDetailsStep).exists()).toBe(true)
   expect(wrapper.get('.details-section > .ui-title').text()).toBe(t('br-type-details', { type: t('nfs') }))
-  expect(getField(wrapper, t('host-or-ip-address')).get('input').element.value).toBe('192.168.1.10')
+  expect(getInputWrapper(wrapper, t('host-or-ip-address')).get('input').element.value).toBe('192.168.1.10')
 })
 
 it('explains that the details cannot be edited for repositories of different types', async () => {

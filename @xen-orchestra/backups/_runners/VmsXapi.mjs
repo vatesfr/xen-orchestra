@@ -63,6 +63,9 @@ export const VmsXapi = class VmsXapiBackupRunner extends Abstract {
   }
 
   async run() {
+    // abort signal of the backup run: once aborted, no new VM backup starts and no VM backup is retried
+    const signal = Task.abortSignal
+
     const job = this._job
 
     // FIXME: proper SimpleIdPattern handling
@@ -143,6 +146,10 @@ export const VmsXapi = class VmsXapiBackupRunner extends Abstract {
               await asyncEach(
                 [...vms].filter(vm => batchIds.has(vm.uuid)),
                 async vm => {
+                  if (signal?.aborted) {
+                    return
+                  }
+
                   const { task } = getVmTask(vm.uuid, vm.name_label)
 
                   const vmSettings = { ...settings, ...allSettings[vm.uuid] }
@@ -205,9 +212,14 @@ export const VmsXapi = class VmsXapiBackupRunner extends Abstract {
         const queue = new Set(snapshotedVmIds)
 
         const handleVm = vmUuid => {
+          if (signal?.aborted) {
+            return
+          }
+
           const vmBackupFailed = async (error, task) => {
-            if (isLastRun) {
-              return task.failure(error)
+            // once aborted, the VM backup is not retried: it failed because of the abort, whatever its error
+            if (isLastRun || signal?.aborted) {
+              return task.failure(signal?.aborted ? signal.reason : error)
             } else {
               // don't end the task
               task.warning(`Retry the VM backup due to an error`, {
