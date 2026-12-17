@@ -800,7 +800,18 @@ const methods = {
       try {
         await Task.run(
           { properties: { name: `Migrating VM ${vmId} back to host ${hostId}`, hostId, hostName, vmId, vmName } },
-          () => this.migrateVm(vmId, this, hostId)
+          () => {
+            // a VM may have been changed since the last check. Only this VM is
+            // left where it is: the other ones can still come back
+            const hvmSerial = this._getVmsWithInvalidHvmSerial().find(({ id }) => id === vmId)
+            if (hvmSerial !== undefined) {
+              const { commands, field, value } = hvmSerial
+              throw new Error(
+                `an updated host refuses the hvm_serial of this VM (${value}, in ${field}), migrating it would crash it. Run \`${commands.join(' && ')}\`, then restart the VM`
+              )
+            }
+            return this.migrateVm(vmId, this, hostId)
+          }
         )
       } catch (error) {
         return { code: error.code, host, hostId, hostName, message: error.message, vmId, vmName }

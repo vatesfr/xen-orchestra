@@ -1104,6 +1104,17 @@ describe('restoreRpuLeftovers', function () {
     assert.equal(xapi.vms[0].$resident_on.uuid, 'host-B')
   })
 
+  it('does not migrate back a VM whose serial port is refused, and goes on', async function () {
+    const { events, items, restore, xapi } = setup()
+    xapi.vms[0].platform = { hvm_serial: 'file:/tmp/x' }
+    await restore(items)
+    assert.deepEqual(events, [
+      ['enableHost', 'host-A'],
+      ...restorationsAfterTheHost.filter(([name]) => name !== 'migrateVm'),
+    ])
+    assert.equal(xapi.vms[0].$resident_on.uuid, 'host-B')
+  })
+
   it('goes on after a failed restoration', async function () {
     const { events, items, restore, xapi } = setup()
     xapi.migrateVm = async () => {
@@ -1412,6 +1423,35 @@ describe('getRollingRebootPrecheck', function () {
     const { error } = await rollingPoolReboot(xapi, {})
 
     assert.ok(incorrectState.is(error, { property: 'vmsInvalidHvmSerial' }), error)
+  })
+
+  it('leaves a VM where it is when its serial port becomes refused before its migration back', async function () {
+    const xapi = new FakeXapi([[10], [10, 10]])
+    const { callAsync, migrateVm } = xapi
+    const migrated = []
+    xapi.migrateVm = async (vmId, ...args) => {
+      migrated.push(vmId)
+      return migrateVm.call(xapi, vmId, ...args)
+    }
+    xapi.callAsync = async method => {
+      await callAsync.call(xapi, method)
+      // after the last evacuation
+      if (xapi._nReboots === xapi.hosts.length) {
+        xapi.vms[1].platform = { hvm_serial: 'file:/tmp/x' }
+      }
+    }
+    const recorder = stepSpyRecorder()
+
+    const { error } = await rollingPoolReboot(xapi, { recorder })
+
+    assert.equal(error, undefined)
+    assert.deepEqual(migrated, ['vm-b2'])
+    assert.deepEqual(xapi.strayedVms(), ['vm-b1'])
+    assert.deepEqual(
+      recorder.vmConflicts.map(({ vmId, reason }) => [vmId, reason]),
+      [['vm-b1', 'migration-failed']]
+    )
+    assert.match(recorder.vmConflicts[0].message, /xe vm-param-remove uuid=vm-b1 param-name=platform/)
   })
 
   it('only asks XAPI which VMs prevent an evacuation, and not to a host which is not running', async function () {
