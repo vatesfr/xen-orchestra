@@ -16,8 +16,7 @@ const REFERENCE_CACHE_TTL = 60 * 60 * 1_000
  *  - XAPI's event.from() return *all* and *only* the events that happened before the returned token.
  *  - we don't assume XAPI's event.from() will not return any event that happened before the parameter token.
  *  We know they have a pb, because sending an empty token sometimes returns 'del' operations.
- *  - we hope that Postgres collate attribute is ok for token comparison/sorting, because sequelize doesn't allow per
- *  column collation setting.
+ *  - we hope that Postgres collate attribute is ok for token comparison/sorting
  *  - '' (empty string) is inferior to any other string in token comparison.
  *  - our user (the caller of eventsFrom()) is living in a subsampling timeline to our own. Users don't see
  *  tokens we have not seen prior to them. If they could see tokens faster or earlier than us, we would present them a
@@ -37,10 +36,11 @@ export function getDDL(eventTableNameEsc, historyTableNameEsc, ref2UuidTableName
   ddl.push(`
     CREATE TABLE IF NOT EXISTS ${eventTableNameEsc}
     (
-      token   ${TOKEN_TYPE} PRIMARY KEY,
+      token   ${TOKEN_TYPE} COLLATE "C" PRIMARY KEY,
       content JSONB
     );
   `)
+  ddl.push(`COMMENT ON COLUMN ${eventTableNameEsc}.content IS 'Might be left empty to save space.';`)
   ddl.push(`
     CREATE TABLE IF NOT EXISTS ${historyTableNameEsc} (
       uuid ${UUID_TYPE} PRIMARY KEY,

@@ -20,7 +20,7 @@ export function createInsert(xapiDbClass, updatableFieldNames, columns, records)
   const bindNames = Object.keys(bind)
   const sqlColumns = columns.map(c => {
     const index = bindNames.indexOf(c) + 1
-    return `$${index}::${xapiDbClass.getField(c).sequelizeDef.type}[]`
+    return `$${index}::${xapiDbClass.getField(c).definition.type}[]`
   })
   const conflictAction = updateClause.length > 0 ? `UPDATE SET ${updateClause}` : `NOTHING`
   const sql = `
@@ -42,7 +42,7 @@ export class TableCreator {
     this.indices = []
   }
 
-  addColumn(colName, type, defaultValue, reference = null, comment = null) {
+  addColumn(colName, type, defaultValue = null, reference = null, comment = null) {
     const colEsc = escapeIdentifier(colName)
     const tableNameEsc = absRelationEsc(this.schema, this.name)
     if (reference) {

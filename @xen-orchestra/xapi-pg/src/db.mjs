@@ -111,9 +111,9 @@ export class XapiDBClass {
     const creator = new TableCreator(this.schema, this.name, this.xapiClass.description)
     for (const f of this.fields) {
       if (!f.isSeparateTable) {
-        const reference = referenceForColumn(this.schema, f.sequelizeDef)
-        creator.addColumn(f.name, f.sequelizeDef.type, f.sequelizeDef.defaultValue, reference, f.comment)
-        if (f.sequelizeDef.primaryKey) creator.addPrimaryKey(f.name)
+        const reference = referenceForColumn(this.schema, f.definition)
+        creator.addColumn(f.name, f.definition.type, f.definition.defaultValue, reference, f.comment)
+        if (f.definition.primaryKey) creator.addPrimaryKey(f.name)
       }
     }
     const { immediate, delayed } = creator.getDDL()
@@ -273,16 +273,18 @@ export class XapiDbField {
   type
   /** can be indirect ref */
   isRef
-  sequelizeDef
+  /** looks like Sequelize definitions */
+  definition
   /** @type {GroupRefDbSaver} */
   customSaver
   /** field is materialized in a separate table (map or set) */
   isSeparateTable = false
   throughTableName = null
+  throughTableAttributes = {}
   comment = null
   viewExpressionEsc = null
 
-  constructor(name, type, sequelizeDef, comment = '', customSaver = null, throughTableName = null) {
+  constructor(name, type, definition, comment = '', customSaver = null, throughTableName = null) {
     this.name = name
     this.type = type
     this.throughTableName = throughTableName
@@ -292,7 +294,7 @@ export class XapiDbField {
     /** some fields need a correlated query in the view FROM */
     this.viewLateral = customSaver ? customSaver.viewLateral : ''
     this.isRef = !isNonRef(type)
-    this.sequelizeDef = sequelizeDef
+    this.definition = definition
     this.isSeparateTable = !!customSaver
     this.customSaver = customSaver
   }

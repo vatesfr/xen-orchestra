@@ -90,7 +90,7 @@ void suite('sql.mjs unit tests', function () {
     const mockXapiDbClass = {
       getTableNameEsc: () => '"s"."t"',
       getField: _name => ({
-        sequelizeDef: { type: 'uuid' },
+        definition: { type: 'uuid' },
       }),
     }
 

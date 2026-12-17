@@ -16,7 +16,7 @@ function createClassesWithUuid() {
 }
 
 void suite('simple tests', function () {
-  for (const [name, type, sequelizeType] of [
+  for (const [name, type, sType] of [
     ['string', 'string', XAPI_PRIMITIVE_TYPES_MAP.string],
     ['enum', 'enum lol', VARCHAR_255],
     ['datetime', 'datetime', XAPI_PRIMITIVE_TYPES_MAP.datetime],
@@ -32,7 +32,7 @@ void suite('simple tests', function () {
         isRef: false,
         isSeparateTable: false,
         throughTableName: null,
-        sequelizeDef: { type: sequelizeType },
+        definition: { type: sType },
       })
     })
   }
@@ -45,7 +45,7 @@ void suite('simple tests', function () {
       isRef: false,
       isSeparateTable: false,
       throughTableName: null,
-      sequelizeDef: { type: UUID_TYPE, primaryKey: true },
+      definition: { type: UUID_TYPE, primaryKey: true },
     })
   })
 
@@ -154,7 +154,7 @@ void suite('simple tests', function () {
       type: 'cls ref',
       isRef: true,
       isSeparateTable: false,
-      sequelizeDef: {
+      definition: {
         type: UUID_TYPE,
         references: { model: 'cls', key: 'uuid' },
         onUpdate: 'CASCADE',
@@ -211,7 +211,7 @@ void suite('simple tests', function () {
         type,
         isRef: true,
         isSeparateTable: true,
-        sequelizeDef: null,
+        definition: null,
       })
     })
   }
