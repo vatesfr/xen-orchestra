@@ -1,0 +1,370 @@
+import type {
+  ActivityEntry,
+  Branding,
+  Image,
+  Instance,
+  Offering,
+  Organization,
+  Project,
+  StorageClass,
+  User,
+  VmClass,
+  Zone,
+} from '@/shared/types.ts'
+
+/** The demo is frozen at this instant so that screenshots are stable */
+export const NOW = new Date('2026-12-17T10:00:00Z')
+
+export const branding: Branding = {
+  name: 'Helios Private Cloud',
+  themeClass: 'theme-helios',
+  supportUrl: 'https://support.helios.example',
+  currency: 'EUR',
+}
+
+export const organization: Organization = {
+  id: 'org-helios-da',
+  name: 'Data & Analytics',
+  billingMode: 'showback',
+  costCenter: 'CC-4210',
+}
+
+export const users: User[] = [
+  {
+    id: 'u-camille',
+    name: 'Camille Martin',
+    email: 'camille.martin@helios.example',
+    isOrganizationAdmin: true,
+    sshKeys: [{ id: 'k1', title: 'camille-laptop', type: 'ssh-ed25519', fingerprint: 'SHA256:9zQw…Rk3Y' }],
+  },
+  {
+    id: 'u-leo',
+    name: 'Leo Bernard',
+    email: 'leo.bernard@helios.example',
+    isOrganizationAdmin: false,
+    sshKeys: [{ id: 'k2', title: 'leo-desktop', type: 'ssh-ed25519', fingerprint: 'SHA256:Ab12…Zz90' }],
+  },
+  {
+    id: 'u-nora',
+    name: 'Nora Petit',
+    email: 'nora.petit@helios.example',
+    isOrganizationAdmin: false,
+    sshKeys: [],
+  },
+]
+
+export const zones: Zone[] = [{ id: 'z-paris-1', name: 'Paris 1' }]
+
+export const vmClasses: VmClass[] = [
+  {
+    id: 'gold',
+    name: 'Gold',
+    description: 'Daily and weekly backups, 30 restore points',
+    backupPolicies: ['Daily backup', 'Weekly backup'],
+    vcpuHourRate: 0.0055,
+    memoryGiBHourRate: 0.0028,
+  },
+  {
+    id: 'silver',
+    name: 'Silver',
+    description: 'Weekly backup, 8 restore points',
+    backupPolicies: ['Weekly backup'],
+    vcpuHourRate: 0.0045,
+    memoryGiBHourRate: 0.0023,
+  },
+  {
+    id: 'bronze',
+    name: 'Bronze',
+    description: 'No backup: snapshots only',
+    backupPolicies: [],
+    vcpuHourRate: 0.0035,
+    memoryGiBHourRate: 0.0018,
+  },
+]
+
+const HOURS_PER_MONTH = 730
+
+export const storageClasses: StorageClass[] = [
+  { id: 'ssd', name: 'SSD', diskGiBHourRate: 0.04 / HOURS_PER_MONTH, snapshotGiBHourRate: 0.02 / HOURS_PER_MONTH },
+  { id: 'hdd', name: 'HDD', diskGiBHourRate: 0.02 / HOURS_PER_MONTH, snapshotGiBHourRate: 0.01 / HOURS_PER_MONTH },
+]
+
+export const offerings: Offering[] = [
+  { id: 'g1.small', name: 'g1.small', family: 'general', vcpus: 1, memoryGiB: 2, diskGiB: 20, vmClassId: 'gold' },
+  { id: 'g1.medium', name: 'g1.medium', family: 'general', vcpus: 2, memoryGiB: 4, diskGiB: 40, vmClassId: 'gold' },
+  { id: 'g1.large', name: 'g1.large', family: 'general', vcpus: 4, memoryGiB: 8, diskGiB: 80, vmClassId: 'gold' },
+  { id: 'c1.medium', name: 'c1.medium', family: 'cpu', vcpus: 2, memoryGiB: 2, diskGiB: 20, vmClassId: 'gold' },
+  { id: 'c1.large', name: 'c1.large', family: 'cpu', vcpus: 4, memoryGiB: 4, diskGiB: 40, vmClassId: 'gold' },
+  { id: 'm1.medium', name: 'm1.medium', family: 'memory', vcpus: 2, memoryGiB: 8, diskGiB: 40, vmClassId: 'gold' },
+  { id: 'm1.large', name: 'm1.large', family: 'memory', vcpus: 4, memoryGiB: 16, diskGiB: 80, vmClassId: 'gold' },
+  { id: 's1.small', name: 's1.small', family: 'general', vcpus: 1, memoryGiB: 2, diskGiB: 20, vmClassId: 'silver' },
+  { id: 's1.medium', name: 's1.medium', family: 'general', vcpus: 2, memoryGiB: 4, diskGiB: 40, vmClassId: 'silver' },
+  { id: 'b1.small', name: 'b1.small', family: 'general', vcpus: 1, memoryGiB: 1, diskGiB: 10, vmClassId: 'bronze' },
+  { id: 'b1.medium', name: 'b1.medium', family: 'general', vcpus: 2, memoryGiB: 4, diskGiB: 40, vmClassId: 'bronze' },
+]
+
+export const images: Image[] = [
+  {
+    id: 'img-debian-13',
+    name: 'Debian 13',
+    os: 'debian',
+    description: 'Cloud image · SSH key login',
+    agent: 'cloud-init',
+    defaultUser: 'debian',
+    loginMethod: 'ssh-key',
+    minMemoryGiB: 1,
+    minDiskGiB: 10,
+    versions: [
+      { id: 'img-debian-13-1', label: '13.1 (2026-11-20)', state: 'current', releasedAt: '2026-11-20' },
+      { id: 'img-debian-13-0', label: '13.0 (2026-08-09)', state: 'published', releasedAt: '2026-08-09' },
+      { id: 'img-debian-13-rc', label: '13 RC (2026-06-01)', state: 'retired', releasedAt: '2026-06-01' },
+    ],
+  },
+  {
+    id: 'img-ubuntu-2404',
+    name: 'Ubuntu 24.04',
+    os: 'ubuntu',
+    description: 'Cloud image · SSH key login',
+    agent: 'cloud-init',
+    defaultUser: 'ubuntu',
+    loginMethod: 'ssh-key',
+    minMemoryGiB: 1,
+    minDiskGiB: 10,
+    versions: [{ id: 'img-ubuntu-2404-3', label: '24.04.3 (2026-10-02)', state: 'current', releasedAt: '2026-10-02' }],
+  },
+  {
+    id: 'img-alma-9',
+    name: 'AlmaLinux 9',
+    os: 'alma',
+    description: 'Cloud image · SSH key login',
+    agent: 'cloud-init',
+    defaultUser: 'almalinux',
+    loginMethod: 'ssh-key',
+    minMemoryGiB: 2,
+    minDiskGiB: 10,
+    versions: [{ id: 'img-alma-9-6', label: '9.6 (2026-09-15)', state: 'current', releasedAt: '2026-09-15' }],
+  },
+  {
+    id: 'img-win-2022',
+    name: 'Windows Server 2022',
+    os: 'windows',
+    description: 'Cloudbase-init · password login',
+    agent: 'cloudbase-init',
+    defaultUser: 'Administrator',
+    loginMethod: 'password',
+    minMemoryGiB: 4,
+    minDiskGiB: 40,
+    versions: [{ id: 'img-win-2022-11', label: '2022 (2026-11 updates)', state: 'current', releasedAt: '2026-11-12' }],
+  },
+]
+
+export const projects: Project[] = [
+  {
+    id: 'p-production',
+    name: 'Production',
+    description: 'Customer facing analytics platform',
+    quota: { instances: 8, vcpus: 16, memoryGiB: 32, storageGiB: 400, snapshots: 10 },
+    lifecycle: { maxSnapshotDays: 7, defaultSnapshotDays: 3, graceDays: 7 },
+    zoneId: 'z-paris-1',
+    networkName: 'Main vlan lab',
+    storageClassId: 'ssd',
+    allowedVmClassIds: ['gold', 'silver', 'bronze'],
+    imageIds: ['img-debian-13', 'img-ubuntu-2404', 'img-alma-9', 'img-win-2022'],
+    members: [
+      { userId: 'u-camille', role: 'admin' },
+      { userId: 'u-leo', role: 'member' },
+      { userId: 'u-nora', role: 'viewer' },
+    ],
+  },
+  {
+    id: 'p-staging',
+    name: 'Staging',
+    description: 'Pre-production, rebuilt before each release',
+    quota: { instances: 4, vcpus: 6, memoryGiB: 12, storageGiB: 120, snapshots: 4 },
+    lifecycle: { maxVmDays: 30, defaultVmDays: 14, maxSnapshotDays: 3, defaultSnapshotDays: 1, graceDays: 3 },
+    zoneId: 'z-paris-1',
+    networkName: 'Main vlan lab',
+    storageClassId: 'hdd',
+    allowedVmClassIds: ['silver', 'bronze'],
+    imageIds: ['img-debian-13', 'img-ubuntu-2404'],
+    members: [
+      { userId: 'u-camille', role: 'admin' },
+      { userId: 'u-leo', role: 'admin' },
+      { userId: 'u-nora', role: 'member' },
+    ],
+  },
+]
+
+export const instances: Instance[] = [
+  {
+    id: 'vm-web-01',
+    name: 'web-01',
+    projectId: 'p-production',
+    state: 'running',
+    offeringId: 'g1.medium',
+    imageId: 'img-debian-13',
+    imageVersionId: 'img-debian-13-1',
+    vmClassId: 'gold',
+    ipv4: '10.30.8.68',
+    createdAt: '2026-10-03T08:12:00Z',
+    runningHoursThisMonth: 394,
+    disks: [{ id: 'd-web-01-sys', name: 'system', sizeGiB: 40, isSystem: true, createdAt: '2026-10-03T08:12:00Z' }],
+    snapshots: [
+      {
+        id: 's-web-01-1',
+        name: 'before-release-2.4',
+        createdAt: '2026-12-15T17:40:00Z',
+        expiresAt: '2026-12-18T17:40:00Z',
+        deltaGiB: 1.48,
+      },
+    ],
+    lastBackupAt: '2026-12-17T01:05:00Z',
+  },
+  {
+    id: 'vm-web-02',
+    name: 'web-02',
+    projectId: 'p-production',
+    state: 'stopped',
+    offeringId: 'b1.medium',
+    imageId: 'img-debian-13',
+    imageVersionId: 'img-debian-13-0',
+    vmClassId: 'bronze',
+    createdAt: '2026-10-03T08:20:00Z',
+    runningHoursThisMonth: 0,
+    disks: [{ id: 'd-web-02-sys', name: 'system', sizeGiB: 40, isSystem: true, createdAt: '2026-10-03T08:20:00Z' }],
+    snapshots: [],
+  },
+  {
+    id: 'vm-postgres-01',
+    name: 'postgres-01',
+    projectId: 'p-production',
+    state: 'stopped',
+    offeringId: 'm1.medium',
+    imageId: 'img-debian-13',
+    imageVersionId: 'img-debian-13-1',
+    vmClassId: 'gold',
+    ipv4: '10.30.8.70',
+    createdAt: '2026-10-05T14:02:00Z',
+    runningHoursThisMonth: 0,
+    disks: [{ id: 'd-pg-sys', name: 'system', sizeGiB: 40, isSystem: true, createdAt: '2026-10-05T14:02:00Z' }],
+    snapshots: [],
+    lastBackupAt: '2026-12-17T01:20:00Z',
+  },
+  {
+    id: 'vm-web-03',
+    name: 'web-03-nht',
+    projectId: 'p-production',
+    state: 'stopped',
+    offeringId: 'b1.small',
+    imageId: 'img-debian-13',
+    imageVersionId: 'img-debian-13-1',
+    vmClassId: 'bronze',
+    ipv4: '10.30.1.13',
+    createdAt: '2026-12-02T09:30:00Z',
+    runningHoursThisMonth: 0,
+    disks: [{ id: 'd-web-03-sys', name: 'system', sizeGiB: 20, isSystem: true, createdAt: '2026-12-02T09:30:00Z' }],
+    snapshots: [],
+  },
+  {
+    id: 'vm-app-staging',
+    name: 'app-staging',
+    projectId: 'p-staging',
+    state: 'running',
+    offeringId: 's1.medium',
+    imageId: 'img-ubuntu-2404',
+    imageVersionId: 'img-ubuntu-2404-3',
+    vmClassId: 'silver',
+    ipv4: '10.30.9.21',
+    createdAt: '2026-12-09T15:00:00Z',
+    expiresAt: '2026-12-23T15:00:00Z',
+    runningHoursThisMonth: 187,
+    disks: [
+      { id: 'd-app-sys', name: 'system', sizeGiB: 40, isSystem: true, createdAt: '2026-12-09T15:00:00Z' },
+      { id: 'd-app-data', name: 'data', sizeGiB: 20, isSystem: false, createdAt: '2026-12-10T10:00:00Z' },
+    ],
+    snapshots: [
+      {
+        id: 's-app-1',
+        name: 'fresh-install',
+        createdAt: '2026-12-16T18:00:00Z',
+        expiresAt: '2026-12-17T18:00:00Z',
+        deltaGiB: 0.6,
+      },
+    ],
+  },
+]
+
+export const activity: ActivityEntry[] = [
+  {
+    id: 'a1',
+    projectId: 'p-production',
+    at: '2026-12-17T01:20:00Z',
+    actor: 'Helios Private Cloud',
+    kind: 'backup',
+    message: 'Backed up postgres-01 (Daily backup)',
+  },
+  {
+    id: 'a2',
+    projectId: 'p-production',
+    at: '2026-12-17T01:05:00Z',
+    actor: 'Helios Private Cloud',
+    kind: 'backup',
+    message: 'Backed up web-01 (Daily backup)',
+  },
+  {
+    id: 'a3',
+    projectId: 'p-production',
+    at: '2026-12-16T09:12:00Z',
+    actor: 'Leo Bernard',
+    kind: 'stop',
+    message: 'Stopped web-03-nht',
+  },
+  {
+    id: 'a4',
+    projectId: 'p-production',
+    at: '2026-12-15T17:40:00Z',
+    actor: 'Camille Martin',
+    kind: 'snapshot',
+    message: 'Took snapshot before-release-2.4 of web-01 (expires in 3 days)',
+  },
+  {
+    id: 'a5',
+    projectId: 'p-production',
+    at: '2026-12-15T11:02:00Z',
+    actor: 'Leo Bernard',
+    kind: 'resize',
+    message: 'Resized web-02 to b1.medium',
+  },
+  {
+    id: 'a6',
+    projectId: 'p-production',
+    at: '2026-12-02T09:30:00Z',
+    actor: 'Leo Bernard',
+    kind: 'create',
+    message: 'Created web-03-nht (b1.small, Debian 13.1)',
+  },
+  {
+    id: 'a7',
+    projectId: 'p-staging',
+    at: '2026-12-16T18:00:00Z',
+    actor: 'Nora Petit',
+    kind: 'snapshot',
+    message: 'Took snapshot fresh-install of app-staging (expires in 1 day)',
+  },
+  {
+    id: 'a8',
+    projectId: 'p-staging',
+    at: '2026-12-10T10:00:00Z',
+    actor: 'Nora Petit',
+    kind: 'disk',
+    message: 'Added a 20 GiB data disk to app-staging',
+  },
+  {
+    id: 'a9',
+    projectId: 'p-staging',
+    at: '2026-12-09T15:00:00Z',
+    actor: 'Leo Bernard',
+    kind: 'create',
+    message: 'Created app-staging (s1.medium, Ubuntu 24.04.3, expires 2026-12-23)',
+  },
+]

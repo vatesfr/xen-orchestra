@@ -1,0 +1,59 @@
+/*
+ * Tenant theme "Helios Private Cloud" (proof of concept).
+ * Only web-core design tokens are redefined here: no component is modified.
+ * In the product, this block is generated from the tenant branding stored in the Director database.
+ */
+:root.theme-helios {
+  /* NEUTRALS */
+  --color-neutral-txt-primary: #16222a;
+  --color-neutral-txt-secondary: #5b6770;
+  --color-neutral-background-primary: #ffffff;
+  --color-neutral-background-secondary: #f4f6f7;
+  --color-neutral-background-disabled: #e3e8ea;
+  --color-neutral-border: #d6dde0;
+
+  /* BRAND: teal */
+  --color-brand-txt-base: #0f766e;
+  --color-brand-txt-hover: color-mix(in srgb, #000000 20%, var(--color-brand-txt-base));
+  --color-brand-txt-active: color-mix(in srgb, #000000 40%, var(--color-brand-txt-base));
+
+  --color-brand-background-selected: color-mix(in srgb, #ffffff 90%, var(--color-brand-item-base));
+  --color-brand-background-hover: color-mix(in srgb, #ffffff 80%, var(--color-brand-item-base));
+  --color-brand-background-active: color-mix(in srgb, #ffffff 70%, var(--color-brand-item-base));
+
+  --color-brand-txt-item: #ffffff;
+  --color-brand-item-base: #0f8a80;
+  --color-brand-item-hover: color-mix(in srgb, #ffffff 20%, var(--color-brand-item-base));
+  --color-brand-item-active: color-mix(in srgb, #ffffff 40%, var(--color-brand-item-base));
+  --color-brand-item-disabled: #a7dcd6;
+  --color-brand-data: #0f8a80;
+
+  /* Softer shadows than the XO 6 default */
+  --shadow-100: 0 0.1rem 0.2rem 0 rgba(22, 34, 42, 0.05);
+  --shadow-200: 0 0.1rem 0.3rem 0 rgba(22, 34, 42, 0.06), 0 0.2rem 0.6rem 0 rgba(22, 34, 42, 0.04);
+  --shadow-300: 0 0.6rem 1.2rem 0 rgba(22, 34, 42, 0.07);
+}
+
+:root.dark.theme-helios {
+  --color-neutral-txt-primary: #f1f5f6;
+  --color-neutral-txt-secondary: #aab6bc;
+  --color-neutral-background-primary: #121c21;
+  --color-neutral-background-secondary: #0a1114;
+  --color-neutral-background-disabled: #2d3b42;
+  --color-neutral-border: #2a373d;
+
+  --color-brand-txt-base: #5eead4;
+  --color-brand-txt-hover: color-mix(in srgb, #ffffff 20%, var(--color-brand-txt-base));
+  --color-brand-txt-active: color-mix(in srgb, #ffffff 40%, var(--color-brand-txt-base));
+
+  --color-brand-background-selected: color-mix(in srgb, #000000 70%, var(--color-brand-item-base));
+  --color-brand-background-hover: color-mix(in srgb, #000000 60%, var(--color-brand-item-base));
+  --color-brand-background-active: color-mix(in srgb, #000000 50%, var(--color-brand-item-base));
+
+  --color-brand-txt-item: #042f2e;
+  --color-brand-item-base: #2dd4bf;
+  --color-brand-item-hover: color-mix(in srgb, #ffffff 20%, var(--color-brand-item-base));
+  --color-brand-item-active: color-mix(in srgb, #ffffff 40%, var(--color-brand-item-base));
+  --color-brand-item-disabled: #134e4a;
+  --color-brand-data: #2dd4bf;
+}
