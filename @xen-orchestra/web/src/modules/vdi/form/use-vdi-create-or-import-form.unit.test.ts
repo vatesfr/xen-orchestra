@@ -1,6 +1,10 @@
+import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
+import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import { useVdiCreateOrImportForm } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
-import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import type { VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { VDI_SOURCE } from '@/shared/constants.ts'
+import { OTHER_HOST_ID } from '@/test/create-host.ts'
+import { createSr } from '@/test/create-sr.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { currentUserMock } from '@/test/mock-xo-current-user.ts'
@@ -12,9 +16,14 @@ import {
   EMPTY_VDI_PAYLOAD,
   createEmptyVdiPrivilege,
   createVdiUploadPrivilege,
+  createVdiUrlImportPrivilege,
   EMPTY_VDI_RESULT,
+  IMPORT_VDI_FROM_URL_PAYLOAD,
   IMPORT_VDI_RESULT,
   VDI_FORM_FILE,
+  VDI_FORM_ISO_SR,
+  VDI_FORM_ISO_SR_TARGET,
+  VDI_FORM_OTHER_ISO_SR,
   VDI_FORM_OTHER_SR,
   VDI_FORM_SR,
   VDI_FORM_SR_TARGET,
@@ -35,7 +44,7 @@ beforeEach(() => {
   xoCollectionsMock.srs.value = [VDI_FORM_SR]
 })
 
-async function mountForm(target: VdiFormTarget = { vm: VDI_FORM_VM }) {
+async function mountForm(target: VdiTarget = { vm: VDI_FORM_VM }) {
   const { wrapper, result: form } = mountWithSetupResult(() => {
     const form = useVdiCreateOrImportForm(target)
 
@@ -43,10 +52,15 @@ async function mountForm(target: VdiFormTarget = { vm: VDI_FORM_VM }) {
   })
   await flushPromises()
 
+  async function findSrLabels() {
+    await openSelect(wrapper)
+
+    return findSelectOptionLabels(wrapper)
+  }
+
   // The SR at that position in the collection
   async function pickSr(index: number) {
-    await openSelect(wrapper)
-    await pickSelectOption(wrapper, findSelectOptionLabels(wrapper)[index])
+    await pickSelectOption(wrapper, (await findSrLabels())[index])
   }
 
   function fillName() {
@@ -69,13 +83,7 @@ async function mountForm(target: VdiFormTarget = { vm: VDI_FORM_VM }) {
     fillAllocatedSpace()
   }
 
-  async function findSrLabels() {
-    await openSelect(wrapper)
-
-    return findSelectOptionLabels(wrapper)
-  }
-
-  return { form, fill, fillShared, fillAllocatedSpace, fillName, pickSr, findSrLabels }
+  return { form, fill, fillShared, fillAllocatedSpace, fillName, findSrLabels, pickSr }
 }
 
 type MountedForm = Awaited<ReturnType<typeof mountForm>>
@@ -129,6 +137,30 @@ describe('validateAndBuildPayload', () => {
     expect(await form.validateAndBuildPayload()).toEqual(IMPORT_VDI_RESULT)
   })
 
+  describe('with an ISO SR target', () => {
+    beforeEach(() => {
+      xoCollectionsMock.srs.value = [VDI_FORM_SR, VDI_FORM_ISO_SR]
+    })
+
+    it('reports a missing URL with the missing shared fields', async () => {
+      const { form } = await mountForm(VDI_FORM_ISO_SR_TARGET)
+
+      expect(await form.validateAndBuildPayload()).toBeUndefined()
+      expect(form.nameInputBindings.value.error).toEqual(toDangerMessage(t('name-required')))
+      expect(form.sourceForms.url.urlInputBindings.value.error).toEqual(toDangerMessage(t('url-required')))
+    })
+
+    it('imports the URL on the preselected ISO SR, named after its file', async () => {
+      const { form } = await mountForm(VDI_FORM_ISO_SR_TARGET)
+      form.sourceForms.url.urlInputBindings.value['onUpdate:modelValue'](IMPORT_VDI_FROM_URL_PAYLOAD.url)
+
+      expect(await form.validateAndBuildPayload()).toEqual({
+        source: VDI_SOURCE.URL,
+        payload: { ...IMPORT_VDI_FROM_URL_PAYLOAD, name_label: 'debian-13.iso' },
+      })
+    })
+  })
+
   describe('with an SR target', () => {
     beforeEach(() => {
       xoCollectionsMock.srs.value = [VDI_FORM_SR, VDI_FORM_OTHER_SR]
@@ -164,8 +196,12 @@ describe('validateAndBuildPayload', () => {
 })
 
 describe('source', () => {
-  it('is Empty by default', async () => {
-    expect((await mountForm()).form.source.value).toBe(VDI_SOURCE.EMPTY)
+  it.each([
+    ['Empty for a VM target', { vm: VDI_FORM_VM }, VDI_SOURCE.EMPTY],
+    ['Empty for a regular SR target', VDI_FORM_SR_TARGET, VDI_SOURCE.EMPTY],
+    ['URL for an ISO SR target', VDI_FORM_ISO_SR_TARGET, VDI_SOURCE.URL],
+  ])('is %s by default', async (_, target, source) => {
+    expect((await mountForm(target)).form.source.value).toBe(source)
   })
 
   it('keeps the values of each source while the user switches between them', async () => {
@@ -189,7 +225,7 @@ describe('for a user allowed to create on an SR and to import on another one', (
   })
 
   it('restricts no source', async () => {
-    expect((await mountForm()).form.restrictedSources.value).toEqual([])
+    expect((await mountForm()).form.sourceDisabledReasons.value).toEqual({ url: t('only-available-for-iso-srs') })
   })
 
   it.each([
@@ -232,7 +268,7 @@ describe('for a user allowed to import only', () => {
   it('restricts the Empty source and starts on the File one', async () => {
     const { form } = await mountForm()
 
-    expect(form.restrictedSources.value).toEqual([VDI_SOURCE.EMPTY])
+    expect(form.sourceDisabledReasons.value).toMatchObject({ empty: t('permission-required'), file: undefined })
     expect(form.source.value).toBe(VDI_SOURCE.FILE)
   })
 
@@ -242,6 +278,95 @@ describe('for a user allowed to import only', () => {
     form.sourceForms.file.fileBindings.value.onSelect(VDI_FORM_FILE)
 
     expect((await form.validateAndBuildPayload())?.payload).toMatchObject({ srId: VDI_FORM_SR.id })
+  })
+})
+
+describe('for a user allowed to import a URL into another ISO SR than the ISO SR target', () => {
+  beforeEach(() => {
+    xoCollectionsMock.srs.value = [VDI_FORM_SR, VDI_FORM_ISO_SR, VDI_FORM_OTHER_ISO_SR]
+    currentUserMock.logInUser([
+      createVdiUrlImportPrivilege(VDI_FORM_OTHER_ISO_SR),
+      createEmptyVdiPrivilege(VDI_FORM_ISO_SR),
+    ])
+  })
+
+  it('starts on the URL source, not restricted', async () => {
+    const { form } = await mountForm(VDI_FORM_ISO_SR_TARGET)
+
+    expect(form.source.value).toBe(VDI_SOURCE.URL)
+    expect(form.sourceDisabledReasons.value.url).toBeUndefined()
+  })
+
+  it('offers only the ISO SR the URL source is allowed on', async () => {
+    const { findSrLabels } = await mountForm(VDI_FORM_ISO_SR_TARGET)
+
+    expect(await findSrLabels()).toEqual([expect.stringContaining(VDI_FORM_OTHER_ISO_SR.name_label)])
+  })
+
+  it('does not preselect the ISO SR target', async () => {
+    const { form, fillName } = await mountForm(VDI_FORM_ISO_SR_TARGET)
+    fillName()
+    form.sourceForms.url.urlInputBindings.value['onUpdate:modelValue'](IMPORT_VDI_FROM_URL_PAYLOAD.url)
+
+    expect(await form.validateAndBuildPayload()).toBeUndefined()
+    expect(form.srSelectBindings.value.error).toEqual(toDangerMessage(t('sr-required')))
+  })
+})
+
+describe('for a user not allowed to import a URL', () => {
+  it('still starts on the URL source of an ISO SR target, restricted', async () => {
+    xoCollectionsMock.srs.value = [VDI_FORM_ISO_SR]
+    currentUserMock.logInUser([createEmptyVdiPrivilege(VDI_FORM_ISO_SR)])
+
+    const { form } = await mountForm(VDI_FORM_ISO_SR_TARGET)
+
+    expect(form.source.value).toBe(VDI_SOURCE.URL)
+    expect(form.sourceDisabledReasons.value).toEqual({
+      empty: t('not-available-for-iso-srs'),
+      file: t('not-available-for-iso-srs'),
+      url: t('permission-required'),
+    })
+  })
+})
+
+describe('sourceDisabledReasons', () => {
+  it.each([
+    ['only the URL source for a VM target', { vm: VDI_FORM_VM }, { url: t('only-available-for-iso-srs') }],
+    ['only the URL source for a regular SR target', VDI_FORM_SR_TARGET, { url: t('only-available-for-iso-srs') }],
+    [
+      'the Empty and File sources for an ISO SR target',
+      VDI_FORM_ISO_SR_TARGET,
+      { empty: t('not-available-for-iso-srs'), file: t('not-available-for-iso-srs') },
+    ],
+  ])('refuses %s, and tells why', async (_, target, reasons) => {
+    expect((await mountForm(target)).form.sourceDisabledReasons.value).toEqual(reasons)
+  })
+})
+
+describe('srSelectBindings', () => {
+  beforeEach(() => {
+    xoCollectionsMock.srs.value = [VDI_FORM_SR, VDI_FORM_ISO_SR, VDI_FORM_OTHER_ISO_SR]
+  })
+
+  it.each([
+    ['the writable SRs of the pool for a VM target', { vm: VDI_FORM_VM }, [VDI_FORM_SR]],
+    ['the writable SRs of the pool for a regular SR target', VDI_FORM_SR_TARGET, [VDI_FORM_SR]],
+    ['the ISO SRs of the pool for an ISO SR target', VDI_FORM_ISO_SR_TARGET, [VDI_FORM_ISO_SR, VDI_FORM_OTHER_ISO_SR]],
+  ])('lists %s', async (_, target, srs) => {
+    const { findSrLabels } = await mountForm(target)
+
+    expect(await findSrLabels()).toEqual(srs.map(sr => expect.stringContaining(sr.name_label)))
+  })
+
+  it('lists only the shared SRs and the local SRs of the host an SR target was reached from', async () => {
+    const hostId = VDI_FORM_SR.$container as FrontXoHost['id']
+    const sharedSr = createSr({ ...VDI_FORM_OTHER_SR, id: 'sr-shared' as FrontXoSr['id'], shared: true })
+    const otherHostSr = createSr({ ...VDI_FORM_OTHER_SR, $container: OTHER_HOST_ID })
+    xoCollectionsMock.srs.value = [VDI_FORM_SR, sharedSr, otherHostSr]
+
+    const { findSrLabels } = await mountForm({ sr: VDI_FORM_SR, hostId })
+
+    expect(await findSrLabels()).toHaveLength(2)
   })
 })
 

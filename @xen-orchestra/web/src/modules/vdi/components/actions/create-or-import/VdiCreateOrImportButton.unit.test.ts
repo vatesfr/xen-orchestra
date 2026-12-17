@@ -1,6 +1,6 @@
 import VdiCreateOrImportButton from '@/modules/vdi/components/actions/create-or-import/VdiCreateOrImportButton.vue'
 import { useVdiCreateOrImport } from '@/modules/vdi/composables/use-vdi-create-or-import.composable.ts'
-import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import type { VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { createJobStub, toJobComposableResult } from '@/test/create-job-result.ts'
 import { t } from '@/test/i18n.ts'
 import { itRunsJobFromButton } from '@/test/job-button.ts'
@@ -12,7 +12,7 @@ const vdiCreateOrImport = createJobStub(useVdiCreateOrImport, result =>
   toJobComposableResult(result, 'openCreateOrImportDrawer', 'isCreatingVdi')
 )
 
-const mountButton = itRunsJobFromButton<VdiFormTarget>(VdiCreateOrImportButton, {
+const mountButton = itRunsJobFromButton<VdiTarget>(VdiCreateOrImportButton, {
   targetProp: 'target',
   createTarget: () => ({ vm: VDI_FORM_VM }),
   job: vdiCreateOrImport,

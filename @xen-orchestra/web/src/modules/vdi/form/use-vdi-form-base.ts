@@ -5,14 +5,10 @@ import {
   type FrontXoSr,
   useXoSrCollection,
 } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
-import { isWritableSrOfPool } from '@/modules/storage-repository/utils/xo-sr.util.ts'
+import { isSrReachableFromHost } from '@/modules/storage-repository/utils/xo-sr.util.ts'
 import { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
-import {
-  getVdiFormTargetPoolId,
-  getVdiFormTargetVm,
-  type VdiFormTarget,
-} from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import { getTargetVm, isSrOfferedForTarget, type VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { useXoVmDisksSrs } from '@/modules/vm/composables/xo-vm-disks-srs.composable.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import { objectIcon } from '@core/icons'
@@ -37,7 +33,7 @@ type VdiFormBaseOptions<T extends Record<string, unknown>> = {
 }
 
 export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknown>>(
-  rawTarget: MaybeRefOrGetter<VdiFormTarget>,
+  rawTarget: MaybeRefOrGetter<VdiTarget>,
   formData: T,
   { validation, isSrSelectable = () => true }: VdiFormBaseOptions<T> = {}
 ) {
@@ -45,9 +41,7 @@ export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknow
 
   const target = toComputed(rawTarget)
 
-  const vm = computed(() => getVdiFormTargetVm(target.value))
-
-  const poolId = computed(() => getVdiFormTargetPoolId(target.value))
+  const vm = computed(() => getTargetVm(target.value))
 
   const baseConfig: FormValidationConfig<BaseVdiFormData> = {
     errors: {
@@ -70,7 +64,7 @@ export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknow
   const { srs: vmVdiSrs } = useXoVmDisksSrs(vm)
 
   const availableSrs = computed(() =>
-    srs.value.filter(sr => isWritableSrOfPool(sr, poolId.value) && isSrSelectable(sr))
+    srs.value.filter(sr => isSrOfferedForTarget(sr, target.value) && isSrSelectable(sr))
   )
 
   const vmVbds = useGetVbdsByIds(() => vm.value?.$VBDs ?? [])
@@ -102,7 +96,7 @@ export function useVdiFormBase<T extends BaseVdiFormData & Record<string, unknow
   const srWarning = computed<InputWrapperMessage | undefined>(() => {
     const sr = selectedSr.value
 
-    if (!sr || sr.shared || requiredHost.value === undefined || sr.$container === requiredHost.value) {
+    if (!sr || requiredHost.value === undefined || isSrReachableFromHost(sr, requiredHost.value)) {
       return undefined
     }
 

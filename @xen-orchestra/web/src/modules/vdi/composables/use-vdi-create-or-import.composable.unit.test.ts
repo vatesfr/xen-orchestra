@@ -4,10 +4,12 @@ import VdiCreateOrImportDrawer from '@/modules/vdi/components/drawer/VdiCreateOr
 import { useVdiCreateOrImport } from '@/modules/vdi/composables/use-vdi-create-or-import.composable.ts'
 import type { VdiCreateOrImportPayload } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
 import { useXoVdiCreateJob } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
+import { useXoVdiImportFromUrlJob } from '@/modules/vdi/jobs/xo-vdi-import-from-url.job.ts'
 import { useXoVdiImportJob } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
-import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import type { VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
 import { createPbd } from '@/test/create-pbd.ts'
+import { ISO_SR_FIELDS } from '@/test/create-sr.ts'
 import { createDetachedJobRun } from '@/test/detached-selection-job.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
@@ -17,8 +19,13 @@ import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import {
   EMPTY_VDI_PAYLOAD,
   EMPTY_VDI_RESULT,
+  IMPORT_VDI_FROM_URL_PAYLOAD,
+  IMPORT_VDI_FROM_URL_RESULT,
   IMPORT_VDI_PAYLOAD,
   IMPORT_VDI_RESULT,
+  createVdiUrlImportPrivilege,
+  VDI_FORM_ISO_SR,
+  VDI_FORM_ISO_SR_TARGET,
   VDI_FORM_SR,
   VDI_FORM_SR_TARGET,
   VDI_FORM_VDI_ID,
@@ -40,6 +47,10 @@ const createRun = createDetachedJobRun(createJob.run)
 
 const importJob = createJobStub(useXoVdiImportJob)
 
+const importFromUrlJob = createJobStub(useXoVdiImportFromUrlJob)
+
+const JOBS = [createJob, importJob, importFromUrlJob]
+
 mockOverlay()
 
 mockXoCollections('host', 'sr', 'pbd')
@@ -51,6 +62,7 @@ const UNPLUGGED_PBD = createPbd({ id: 'pbd-unplugged' as FrontXoPbd['id'], SR: V
 beforeEach(() => {
   createJob.reset()
   importJob.reset()
+  importFromUrlJob.reset()
   overlayMock.reset()
   xoCollectionsMock.reset()
   xoCollectionsMock.pbds.value = [PLUGGED_PBD, UNPLUGGED_PBD]
@@ -58,17 +70,17 @@ beforeEach(() => {
   silenceConsoleError()
 })
 
-function mountVdiCreateOrImport(target: VdiFormTarget = { vm: VDI_FORM_VM }) {
+function mountVdiCreateOrImport(target: VdiTarget = { vm: VDI_FORM_VM }) {
   return mountComposableWithI18n(() => useVdiCreateOrImport(target))
 }
 
 // The SR of the form as a target, connected to its host unless `overrides` tells otherwise
-function createSrTarget(overrides: Partial<FrontXoSr> = {}): VdiFormTarget {
+function createSrTarget(overrides: Partial<FrontXoSr> = {}): VdiTarget {
   return { sr: { ...VDI_FORM_SR, $PBDs: [PLUGGED_PBD.id], ...overrides } }
 }
 
 // The payload the job was given when the composable used it, read when the job runs
-function getJobPayload(job: typeof createJob | typeof importJob) {
+function getJobPayload(job: (typeof JOBS)[number]) {
   return (job.use.mock.calls[0] as [Ref<unknown>])[0]
 }
 
@@ -95,6 +107,7 @@ describe('canOpenCreateOrImportDrawer', () => {
   it.each([
     ['a connected SR', createSrTarget()],
     ['a partially connected SR', createSrTarget({ $PBDs: [PLUGGED_PBD.id, UNPLUGGED_PBD.id] })],
+    ['a connected ISO SR', createSrTarget(ISO_SR_FIELDS)],
   ])('lets %s take a new VDI', (_, target) => {
     const result = mountVdiCreateOrImport(target)
 
@@ -103,7 +116,9 @@ describe('canOpenCreateOrImportDrawer', () => {
   })
 
   it.each([
-    ['an ISO SR', createSrTarget({ content_type: 'iso' }), 'sr-is-unwritable'],
+    ['an SR of another type holding ISOs', createSrTarget({ content_type: 'iso' }), 'sr-is-unwritable'],
+    ['the tools SR', createSrTarget({ ...ISO_SR_FIELDS, is_tools_sr: true }), 'sr-is-unwritable'],
+    ['an ISO SR without PBD', createSrTarget({ ...ISO_SR_FIELDS, $PBDs: [] }), 'sr-is-disconnected'],
     ['an SR without size', createSrTarget({ size: 0 }), 'sr-is-unwritable'],
     ['an SR without PBD', createSrTarget({ $PBDs: [] }), 'sr-is-disconnected'],
     ['an SR whose PBDs are all unplugged', createSrTarget({ $PBDs: [UNPLUGGED_PBD.id] }), 'sr-is-disconnected'],
@@ -144,6 +159,16 @@ describe('isOpenCreateOrImportDrawerRestricted', () => {
 
     expect(mountVdiCreateOrImport().isOpenCreateOrImportDrawerRestricted).toBe(true)
   })
+
+  it.each([
+    ['is set for a user not allowed to import a URL into an ISO SR', [], true],
+    ['is not set for a user allowed to import a URL into an ISO SR', [createVdiUrlImportPrivilege()], false],
+  ])('%s', (_, privileges, isRestricted) => {
+    xoCollectionsMock.srs.value = [VDI_FORM_ISO_SR]
+    currentUserMock.logInUser(privileges)
+
+    expect(mountVdiCreateOrImport(VDI_FORM_ISO_SR_TARGET).isOpenCreateOrImportDrawerRestricted).toBe(isRestricted)
+  })
 })
 
 describe('openCreateOrImportDrawer', () => {
@@ -173,7 +198,7 @@ describe('onConfirm', () => {
   it('has no payload before the drawer is confirmed', () => {
     mountVdiCreateOrImport()
 
-    expect([getJobPayload(createJob).value, getJobPayload(importJob).value]).toEqual([undefined, undefined])
+    expect(JOBS.map(job => getJobPayload(job).value)).toEqual([undefined, undefined, undefined])
   })
 
   it('closes the drawer when it is cancelled', () => {
@@ -183,9 +208,10 @@ describe('onConfirm', () => {
   })
 
   it.each([
-    ['creates the empty VDI', EMPTY_VDI_RESULT, createJob, EMPTY_VDI_PAYLOAD, importJob],
-    ['imports the file', IMPORT_VDI_RESULT, importJob, IMPORT_VDI_PAYLOAD, createJob],
-  ])('%s in the background with the confirmed payload, and closes the drawer', (_, result, job, payload, otherJob) => {
+    ['creates the empty VDI', EMPTY_VDI_RESULT, createJob, EMPTY_VDI_PAYLOAD],
+    ['imports the file', IMPORT_VDI_RESULT, importJob, IMPORT_VDI_PAYLOAD],
+    ['imports from the URL', IMPORT_VDI_FROM_URL_RESULT, importFromUrlJob, IMPORT_VDI_FROM_URL_PAYLOAD],
+  ])('%s in the background with the confirmed payload, and closes the drawer', (_, result, job, payload) => {
     job.run.mockImplementation(() => {
       expect(getJobPayload(job).value).toEqual(payload)
     })
@@ -194,7 +220,7 @@ describe('onConfirm', () => {
     const response = getOverlay().events.onConfirm(result)
 
     expect(job.run).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ detached: true }))
-    expect(otherJob.run).not.toHaveBeenCalled()
+    expect(JOBS.filter(otherJob => otherJob !== job).flatMap(otherJob => otherJob.run.mock.calls)).toEqual([])
     expect(response).toBeUndefined()
   })
 

@@ -1,25 +1,26 @@
-import {
-  useVdiSourcePrivileges,
-  VDI_FORM_SOURCES,
-} from '@/modules/vdi/composables/use-vdi-source-privileges.composable.ts'
+import { useVdiSourcePrivileges } from '@/modules/vdi/composables/use-vdi-source-privileges.composable.ts'
 import { useImportVdiFileForm } from '@/modules/vdi/form/import/use-import-vdi-file-form.ts'
+import { useImportVdiUrlForm } from '@/modules/vdi/form/import/use-import-vdi-url-form.ts'
 import { useNewVdiForm } from '@/modules/vdi/form/new/use-new-vdi-form.ts'
 import { type BaseVdiFormData, useVdiFormBase } from '@/modules/vdi/form/use-vdi-form-base.ts'
 import type { NewVdiPayload, VdiBasePayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
+import type { ImportVdiFromUrlPayload } from '@/modules/vdi/jobs/xo-vdi-import-from-url.job.ts'
 import type { ImportVdiPayload } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
-import { getVdiFormTargetSr, type VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import { getTargetSr, type VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import { required, withMessage } from '@core/packages/form-validation'
 import { whenever } from '@vueuse/core'
 import { computed, type MaybeRefOrGetter, reactive, toRef, toValue } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-// The sources a VDI can be created or imported from, URL aside (not available yet)
-export type VdiFormSource = typeof VDI_SOURCE.EMPTY | typeof VDI_SOURCE.FILE
+export type VdiFormSource = (typeof VDI_SOURCE)[keyof typeof VDI_SOURCE]
+
+export type VdiSourceDisabledReasons = Partial<Record<VdiFormSource, string>>
 
 export type VdiCreateOrImportPayload =
   | { source: typeof VDI_SOURCE.EMPTY; payload: NewVdiPayload }
   | { source: typeof VDI_SOURCE.FILE; payload: ImportVdiPayload }
+  | { source: typeof VDI_SOURCE.URL; payload: ImportVdiFromUrlPayload }
 
 type VdiCreateOrImportFormData = BaseVdiFormData & {
   source: VdiFormSource
@@ -28,16 +29,32 @@ type VdiCreateOrImportFormData = BaseVdiFormData & {
 }
 
 // The fields every source shares, and one form per source for its own fields, each keeping its values
-export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiFormTarget>) {
+export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiTarget>) {
   const { t } = useI18n()
 
-  const { canUseSourceOnSr, restrictedSources } = useVdiSourcePrivileges(target)
+  const { sources: targetSources, canUseSourceOnSr, restrictedSources } = useVdiSourcePrivileges(target)
 
-  const defaultSource = VDI_FORM_SOURCES.find(source => !restrictedSources.value.includes(source)) ?? VDI_SOURCE.EMPTY
+  // A source the target cannot take is refused whatever the privileges: that reason comes first
+  function getSourceDisabledReason(source: VdiFormSource) {
+    if (!targetSources.value.includes(source)) {
+      return source === VDI_SOURCE.URL ? t('only-available-for-iso-srs') : t('not-available-for-iso-srs')
+    }
+
+    return restrictedSources.value.includes(source) ? t('permission-required') : undefined
+  }
+
+  const sourceDisabledReasons = computed<VdiSourceDisabledReasons>(() => ({
+    [VDI_SOURCE.EMPTY]: getSourceDisabledReason(VDI_SOURCE.EMPTY),
+    [VDI_SOURCE.FILE]: getSourceDisabledReason(VDI_SOURCE.FILE),
+    [VDI_SOURCE.URL]: getSourceDisabledReason(VDI_SOURCE.URL),
+  }))
+
+  const defaultSource =
+    targetSources.value.find(source => !restrictedSources.value.includes(source)) ?? targetSources.value[0]
 
   // An SR target is only the default SR: the user can pick another one
   function getDefaultSrId() {
-    const sr = getVdiFormTargetSr(toValue(target))
+    const sr = getTargetSr(toValue(target))
 
     if (sr === undefined || !canUseSourceOnSr(defaultSource, sr)) {
       return undefined
@@ -47,6 +64,7 @@ export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiFormTarget>
   }
 
   const formData = reactive<VdiCreateOrImportFormData>({
+    // Only the first source: the user picks the next ones
     source: defaultSource,
     sr: getDefaultSrId(),
     name_label: '',
@@ -77,6 +95,7 @@ export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiFormTarget>
   const sourceForms = {
     [VDI_SOURCE.EMPTY]: useNewVdiForm(vm),
     [VDI_SOURCE.FILE]: useImportVdiFileForm(nameLabel),
+    [VDI_SOURCE.URL]: useImportVdiUrlForm(nameLabel),
   }
 
   async function validateAndBuildPayload(): Promise<VdiCreateOrImportPayload | undefined> {
@@ -97,12 +116,16 @@ export function useVdiCreateOrImportForm(target: MaybeRefOrGetter<VdiFormTarget>
       return { source: VDI_SOURCE.FILE, payload: sourceForms.file.buildPayload(shared) }
     }
 
+    if (formData.source === VDI_SOURCE.URL) {
+      return { source: VDI_SOURCE.URL, payload: sourceForms.url.buildPayload(shared) }
+    }
+
     return { source: VDI_SOURCE.EMPTY, payload: sourceForms.empty.buildPayload(shared) }
   }
 
   return {
     source: toRef(formData, 'source'),
-    restrictedSources,
+    sourceDisabledReasons,
     srSelectBindings,
     nameInputBindings: useField('name_label', () => ({ label: t('vdi-name'), required: true })),
     descriptionInputBindings: useField('name_description', () => ({ label: t('vdi-description') })),

@@ -5,7 +5,7 @@
   </VtsStateHero>
   <RouterView v-else v-slot="{ Component }">
     <SrHeader v-if="uiStore.hasUi" :sr :scope />
-    <component :is="Component" :sr />
+    <component :is="Component" :sr :scope />
   </RouterView>
 </template>
 

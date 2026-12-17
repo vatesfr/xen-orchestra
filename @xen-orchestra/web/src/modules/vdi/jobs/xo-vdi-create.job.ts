@@ -1,7 +1,9 @@
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import { useVdiSourcePrivilegeRequirement } from '@/modules/vdi/composables/use-vdi-source-privilege-requirement.composable.ts'
 import { payloadsArg } from '@/modules/vdi/jobs/xo-vdi-create-args.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { VDI_SOURCE } from '@/shared/constants.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { VBD_MODE } from '@vates/types'
@@ -24,6 +26,8 @@ export type NewVdiPayload = VdiBasePayload & {
 export const useXoVdiCreateJob = defineJob('vdi.create', [payloadsArg], () => {
   const { t } = useI18n()
 
+  const { requireSourcePrivilege } = useVdiSourcePrivilegeRequirement()
+
   return {
     run(payloads): Promise<PromiseSettledResult<FrontXoVdi['id']>[]> {
       return Promise.allSettled(
@@ -33,8 +37,7 @@ export const useXoVdiCreateJob = defineJob('vdi.create', [payloadsArg], () => {
             name_label: payload.name_label,
             virtual_size: payload.virtual_size,
             other_config: {},
-            ...(payload.name_description !== undefined &&
-              payload.name_description !== '' && { name_description: payload.name_description }),
+            ...(payload.name_description && { name_description: payload.name_description }),
             ...(payload.read_only && { read_only: true }),
           })
 
@@ -74,6 +77,8 @@ export const useXoVdiCreateJob = defineJob('vdi.create', [payloadsArg], () => {
           throw new JobError(t('job:arg:allocated-space-required'))
         }
       })
+
+      payloads.forEach(payload => requireSourcePrivilege(VDI_SOURCE.EMPTY, payload))
     },
   }
 })

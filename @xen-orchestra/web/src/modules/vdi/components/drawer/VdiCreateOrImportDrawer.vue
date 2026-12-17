@@ -8,12 +8,14 @@
           <UiTitle>{{ t('general-information') }}</UiTitle>
           <VtsRequiredHint />
 
-          <VdiSourceSelector v-model="source" :is-import-running :restricted-sources />
+          <VdiSourceSelector v-model="source" :disabled-reasons="sourceDisabledReasons" :is-import-running />
 
           <VtsFileInput v-if="source === VDI_SOURCE.FILE" v-bind="fileBindings" />
 
+          <FormTextInput v-if="source === VDI_SOURCE.URL" v-bind="urlInputBindings" />
+
           <div class="row">
-            <VdiFormTextInput v-bind="nameInputBindings" />
+            <FormTextInput v-bind="nameInputBindings" />
             <FormTextarea v-bind="descriptionInputBindings" />
           </div>
 
@@ -47,7 +49,6 @@
 </template>
 
 <script lang="ts" setup>
-import VdiFormTextInput from '@/modules/vdi/components/form/inputs/VdiFormTextInput.vue'
 import NewVdiAllocatedSpaceInput from '@/modules/vdi/components/form/new/NewVdiAllocatedSpaceInput.vue'
 import NewVdiOptions from '@/modules/vdi/components/form/new/NewVdiOptions.vue'
 import VdiFormSelect from '@/modules/vdi/components/form/shared/VdiFormSelect.vue'
@@ -56,8 +57,9 @@ import {
   type VdiCreateOrImportPayload,
   useVdiCreateOrImportForm,
 } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
-import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import type { VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import FormTextarea from '@/shared/components/form/FormTextarea.vue'
+import FormTextInput from '@/shared/components/form/FormTextInput.vue'
 import { VDI_SOURCE } from '@/shared/constants.ts'
 import VtsFileInput from '@core/components/file-input/VtsFileInput.vue'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
@@ -71,7 +73,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { target } = defineProps<{
-  target: VdiFormTarget
+  target: VdiTarget
   isImportRunning: boolean
 }>()
 
@@ -84,7 +86,7 @@ const { t } = useI18n()
 
 const {
   source,
-  restrictedSources,
+  sourceDisabledReasons,
   srSelectBindings,
   nameInputBindings,
   descriptionInputBindings,
@@ -96,6 +98,8 @@ const {
 const { allocatedSpaceBindings, readOnly, bootable, bootableDisabledReason } = sourceForms.empty
 
 const { fileBindings } = sourceForms.file
+
+const { urlInputBindings } = sourceForms.url
 
 // Every source but Empty imports existing content
 const confirmLabel = computed(() => (source.value === VDI_SOURCE.EMPTY ? t('action:create') : t('action:import')))

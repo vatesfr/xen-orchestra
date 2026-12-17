@@ -15,7 +15,7 @@
                 {{ t('action:add') }}
               </UiDropdownButton>
             </template>
-            <VdiCreateOrImportButton :target="{ sr }" />
+            <VdiCreateOrImportButton :target />
           </VtsResponsiveMenu>
         </template>
       </VdisTable>
@@ -27,24 +27,34 @@
 </template>
 
 <script lang="ts" setup>
+import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import VdiCreateOrImportButton from '@/modules/vdi/components/actions/create-or-import/VdiCreateOrImportButton.vue'
 import VdiSidePanel from '@/modules/vdi/components/list/panel/VdiSidePanel.vue'
 import VdisTable from '@/modules/vdi/components/list/VdisTable.vue'
 import { type FrontXoVdi, useXoVdiCollection } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
+import type { VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import { VDI_PAGE_CONTEXT } from '@/shared/constants.ts'
 import VtsContentSidePanel from '@core/components/layout/VtsContentSidePanel.vue'
 import VtsResponsiveMenu from '@core/components/menu/VtsResponsiveMenu.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiDropdownButton from '@core/components/ui/dropdown-button/UiDropdownButton.vue'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
+import { SR_SCOPE_TYPE, type SrScope } from '@core/types/storage-repository.type.ts'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { sr } = defineProps<{
+const { sr, scope } = defineProps<{
   sr: FrontXoSr
+  scope: SrScope
 }>()
 
 const { t } = useI18n()
+
+// Reached from a host, the page only offers the SRs that host can use
+const target = computed<VdiTarget>(() =>
+  scope.type === SR_SCOPE_TYPE.HOST ? { sr, hostId: scope.hostId as FrontXoHost['id'] } : { sr }
+)
 
 const { useGetVdisByIds, areVdisReady, hasVdiFetchError } = useXoVdiCollection()
 

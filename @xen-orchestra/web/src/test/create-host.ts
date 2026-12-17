@@ -1,6 +1,9 @@
 import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import { HOST_POWER_STATE } from '@vates/types'
 
+// A host id distinct from the `createHost()` one, for the resources of another host
+export const OTHER_HOST_ID = 'host-other' as FrontXoHost['id']
+
 /**
  * Builds a fully-populated `FrontXoHost` for use in tests. Pass `overrides` to
  * tweak only the fields relevant to the case under test.

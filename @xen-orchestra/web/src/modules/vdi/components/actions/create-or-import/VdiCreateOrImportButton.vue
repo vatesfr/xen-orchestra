@@ -15,12 +15,12 @@
 
 <script lang="ts" setup>
 import { useVdiCreateOrImport } from '@/modules/vdi/composables/use-vdi-create-or-import.composable.ts'
-import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import type { VdiTarget } from '@/modules/vdi/utils/vdi-target.util.ts'
 import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 import { useI18n } from 'vue-i18n'
 
 const { target } = defineProps<{
-  target: VdiFormTarget
+  target: VdiTarget
 }>()
 
 const { t } = useI18n()

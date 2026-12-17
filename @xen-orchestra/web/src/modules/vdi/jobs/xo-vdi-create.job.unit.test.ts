@@ -1,18 +1,30 @@
-import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import { type NewVdiPayload, useXoVdiCreateJob } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import { hasRequested } from '@/test/fetch-requests.ts'
 import { itCannotRun, itCanRun, itReportsEachResult } from '@/test/job-cases.ts'
 import { expectJobRunning } from '@/test/job-running.ts'
+import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import {
+  createEmptyVdiPrivilege,
   DETACHED_EMPTY_VDI_PAYLOAD,
   EMPTY_VDI_PAYLOAD,
   getVdiAttachBody,
+  getVdiBaseCannotRunCases,
   stubVdiCreated,
   stubVdiJobFailure,
+  VDI_ATTACH_PRIVILEGE,
+  VDI_FORM_SR,
   VDI_FORM_VDI_ID,
 } from '@/test/vdi-form-fixtures.ts'
 import { VBD_MODE } from '@vates/types'
+
+mockXoCollections('sr')
+
+beforeEach(() => {
+  xoCollectionsMock.reset()
+  xoCollectionsMock.srs.value = [VDI_FORM_SR]
+})
 
 function mountCreateJob(payloads: NewVdiPayload[]) {
   return mountComposableWithI18n(() => useXoVdiCreateJob(payloads))
@@ -105,21 +117,10 @@ describe('errorMessage', () => {
   })
 
   itCannotRun([
-    {
-      name: 'reports a missing payload',
-      mountJob: () => mountCreateJob([]),
-      errorMessage: job => job.t('job:arg:missing-payload'),
-    },
-    {
-      name: 'reports a missing SR',
-      mountJob: () => mountCreateJob([{ ...EMPTY_VDI_PAYLOAD, srId: '' as FrontXoSr['id'] }]),
-      errorMessage: job => job.t('job:arg:sr-id-required'),
-    },
-    {
-      name: 'reports a missing name',
-      mountJob: () => mountCreateJob([{ ...EMPTY_VDI_PAYLOAD, name_label: '' }]),
-      errorMessage: job => job.t('job:arg:name-required'),
-    },
+    ...getVdiBaseCannotRunCases({
+      mountWithoutPayload: () => mountCreateJob([]),
+      mountWith: overrides => mountCreateJob([{ ...EMPTY_VDI_PAYLOAD, ...overrides }]),
+    }),
     ...[0, -1, NaN].map(virtual_size => ({
       name: `reports a missing allocated space for a size of ${virtual_size}`,
       mountJob: () => mountCreateJob([{ ...EMPTY_VDI_PAYLOAD, virtual_size }]),
@@ -133,4 +134,38 @@ describe('errorMessage', () => {
   ])
 
   itCanRun([{ name: 'can run with complete payloads', mountJob: () => mountCreateJob([EMPTY_VDI_PAYLOAD]) }])
+})
+
+describe('isRestricted', () => {
+  it.each([
+    ['is set for a user not allowed to create a VDI on the SR', [], true],
+    ['is not set for a user allowed to create a VDI on the SR', [createEmptyVdiPrivilege()], false],
+  ])('%s', (_, privileges, isRestricted) => {
+    currentUserMock.logInUser(privileges)
+
+    const job = mountCreateJob([DETACHED_EMPTY_VDI_PAYLOAD])
+
+    expect(job.isRestricted).toBe(isRestricted)
+    expect(job.canRun).toBe(!isRestricted)
+  })
+
+  it('is not set for an SR that is not known: the server decides', () => {
+    xoCollectionsMock.srs.value = []
+    currentUserMock.logInUser()
+
+    expect(mountCreateJob([DETACHED_EMPTY_VDI_PAYLOAD]).isRestricted).toBe(false)
+  })
+
+  it.each([
+    ['is set for a user not allowed to attach the VDI to the VM', [createEmptyVdiPrivilege()], true],
+    [
+      'is not set for a user also allowed to attach the VDI to the VM',
+      [createEmptyVdiPrivilege(), VDI_ATTACH_PRIVILEGE],
+      false,
+    ],
+  ])('%s', (_, privileges, isRestricted) => {
+    currentUserMock.logInUser(privileges)
+
+    expect(mountCreateJob([EMPTY_VDI_PAYLOAD]).isRestricted).toBe(isRestricted)
+  })
 })

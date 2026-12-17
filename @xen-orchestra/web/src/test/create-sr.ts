@@ -1,5 +1,8 @@
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 
+// What makes an SR an ISO library, which the server downloads ISOs into
+export const ISO_SR_FIELDS: Partial<FrontXoSr> = { SR_type: 'iso', content_type: 'iso' }
+
 /**
  * Builds a fully-populated `FrontXoSr` for use in tests. Pass `overrides` to
  * tweak only the fields relevant to the case under test.
