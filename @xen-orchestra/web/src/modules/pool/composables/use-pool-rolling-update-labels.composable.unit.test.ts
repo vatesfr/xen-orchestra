@@ -1,6 +1,15 @@
 import { usePoolRollingUpdateLabels } from '@/modules/pool/composables/use-pool-rolling-update-labels.composable.ts'
+import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { createVm } from '@/test/create-vm.ts'
+import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import type { PoolRollingUpdateRecoveryVmConflict, XoHost, XoVm } from '@vates/types'
+
+mockXoVmCollection()
+
+beforeEach(() => {
+  vmCollectionMock.reset()
+})
 
 function mountLabels() {
   return mountComposableWithI18n(usePoolRollingUpdateLabels)
@@ -109,7 +118,9 @@ describe('getErrorSummary', () => {
     )
   })
 
-  it('names the VMs whose hvm_serial is refused during the run', () => {
+  it('names the VMs whose hvm_serial is refused during the run, by their id when they are unknown', () => {
+    vmCollectionMock.vms.value = [createVm({ id: 'vm-1' as FrontXoVm['id'], name_label: 'My VM' })]
+
     const labels = mountLabels()
 
     const error = {
@@ -118,7 +129,7 @@ describe('getErrorSummary', () => {
       data: { property: 'vmsInvalidHvmSerial', expected: [], actual: [{ id: 'vm-1' }, { id: 'vm-2' }] },
     }
 
-    expect(labels.getErrorSummary(error)).toBe(`${labels.getCheckLabel('vmsInvalidHvmSerial')} (vm-1, vm-2)`)
+    expect(labels.getErrorSummary(error)).toBe(`${labels.getCheckLabel('vmsInvalidHvmSerial')} (My VM, vm-2)`)
   })
 
   it('is the message of any other error, without its stack', () => {

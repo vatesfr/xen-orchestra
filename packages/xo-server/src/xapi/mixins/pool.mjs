@@ -577,12 +577,23 @@ const methods = {
    * an updated host (VSA-2026-063). Only HVM VMs: the other ones have no QEMU,
    * so xenopsd never reads their `hvm_serial`
    *
+   * A change of `domain_type` only applies at the next start of the VM: what it
+   * runs as is in its metrics
+   *
    * @returns {Array<{ id: import('@vates/types').XoVm['id'] } & import('@vates/types').InvalidHvmSerial>}
    */
   _getVmsWithInvalidHvmSerial() {
     const vms = []
     for (const vm of filter(this.objects.all, { $type: 'VM', is_control_domain: false })) {
-      if (!isVmHvm(vm) || !isVmRunning(vm)) {
+      if (!isVmRunning(vm)) {
+        continue
+      }
+      const currentDomainType = vm.$metrics?.current_domain_type
+      const isHvm =
+        currentDomainType === undefined || currentDomainType === 'unspecified'
+          ? isVmHvm(vm)
+          : currentDomainType === 'hvm'
+      if (!isHvm) {
         continue
       }
       const hvmSerial = getInvalidHvmSerial(vm)

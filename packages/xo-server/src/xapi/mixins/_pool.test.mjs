@@ -1366,6 +1366,20 @@ describe('getRollingRebootPrecheck', function () {
     )
   })
 
+  it('checks the serial port of a VM according to the domain type it runs as, not the one of its next start', async function () {
+    const xapi = new FakeXapi([[10, 10, 10], [10]])
+    const refused = { platform: { hvm_serial: 'file:/tmp/x' }, other_config: {} }
+    Object.assign(xapi.vms[0], refused, { domain_type: 'pv', $metrics: { current_domain_type: 'hvm' } })
+    Object.assign(xapi.vms[1], refused, { domain_type: 'hvm', $metrics: { current_domain_type: 'pv' } })
+    Object.assign(xapi.vms[2], refused, { domain_type: 'hvm', $metrics: { current_domain_type: 'unspecified' } })
+
+    const { objects } = (await precheck(xapi)).vmsInvalidHvmSerial
+    assert.deepEqual(
+      objects.map(({ id }) => id),
+      ['vm-a1', 'vm-a3']
+    )
+  })
+
   it('stops before the next evacuation when the serial port of a VM becomes refused during the run', async function () {
     const xapi = new FakeXapi([[10], [10], [10]])
     const evacuated = []
