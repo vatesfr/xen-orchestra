@@ -1,4 +1,4 @@
-import asyncMapSettled from '@xen-orchestra/async-map/legacy.js'
+import { asyncMapSettled } from '@xen-orchestra/async-map'
 import cloneDeep from 'lodash/cloneDeep.js'
 import Disposable from 'promise-toolbox/Disposable'
 import { timeout } from 'promise-toolbox'
@@ -236,7 +236,7 @@ export default class metadataBackup {
 
     const { id: jobId, settings } = job
     const newSettings = { ...settings }
-    await asyncMapSettled(schedules, async (schedule, tmpId) => {
+    await asyncMapSettled(Object.entries(schedules), async ([tmpId, schedule]) => {
       const { id: scheduleId } = await app.createSchedule({
         ...schedule,
         jobId,

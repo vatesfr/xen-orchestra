@@ -40,6 +40,7 @@
 <!--packages-start-->
 
 - @vates/types minor
+- @xen-orchestra/async-map major
 - @xen-orchestra/backups minor
 - @xen-orchestra/proxy minor
 - @xen-orchestra/rest-api patch
@@ -47,6 +48,7 @@
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi minor
 - xo-server minor
+- xo-server-usage-report patch
 - xo-web minor
 
 <!--packages-end-->
