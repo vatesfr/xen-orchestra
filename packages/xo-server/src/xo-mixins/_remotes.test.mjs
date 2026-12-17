@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { EventEmitter } from 'node:events'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import Remotes from './remotes.mjs'
 
@@ -122,5 +125,24 @@ describe('VM backup archives', () => {
     await Promise.all(hooks.stop.map(listener => listener()))
 
     assert.deepEqual(archives.eventNames(), [])
+  })
+})
+
+describe('getRemoteHandler', () => {
+  it('serializes concurrent calls so only one handler is created and cached', async () => {
+    const { remotes, stored } = createRemotes()
+    delete remotes._handlers[REMOTE_ID]
+
+    const dir = await mkdtemp(join(tmpdir(), 'xo-remotes-test-'))
+    stored.url = `file://${dir}`
+
+    try {
+      const [h1, h2] = await Promise.all([remotes.getRemoteHandler(REMOTE_ID), remotes.getRemoteHandler(REMOTE_ID)])
+      assert.strictEqual(h1, h2)
+      assert.strictEqual(remotes._handlers[REMOTE_ID], h1)
+    } finally {
+      await remotes._handlers[REMOTE_ID]?.forget()
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })

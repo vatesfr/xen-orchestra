@@ -379,6 +379,9 @@ export class PoolController extends XapiXoController<XoPool> {
    * before their host reboots and start them again on it afterwards. Without it, such VMs make the action fail
    * with an `incorrect state` error listing their UUIDs.
    *
+   * A pool with a running HVM VM whose `hvm_serial` is refused by an updated host is refused with an `incorrect state`
+   * error listing these VMs, the refused values and the commands to remove them.
+   *
    * @example id "355ee47d-ff4c-4924-3db2-fd86ae629677"
    * @example body { "bypassBackupCheck": false, "shutdownPinnedVms": true }
    */
@@ -422,6 +425,9 @@ export class PoolController extends XapiXoController<XoPool> {
    * Set `shutdownPinnedVms` to `true` to shut down VMs that cannot be migrated (PCI passthrough, vGPU, SR-IOV VIF)
    * before their host reboots and start them again on it afterwards. Without it, such VMs make the action fail
    * with an `incorrect state` error listing their UUIDs.
+   *
+   * A pool with a running HVM VM whose `hvm_serial` is refused by an updated host is refused with an `incorrect state`
+   * error listing these VMs, the refused values and the commands to remove them.
    *
    * A pool whose previous rolling pool update is still running is refused with an `incorrect state` error.
    *
