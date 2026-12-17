@@ -107,6 +107,7 @@ describe('schema', () => {
 
     expect(getLabels(result.schema)).toEqual({
       '': result.t('any-property'),
+      id: result.t('id'),
       name: result.t('name'),
       status: result.t('status'),
       tag: result.t('task-type'),
@@ -127,7 +128,7 @@ describe('schema', () => {
   it('leaves out the type and the user when no task has one', () => {
     const result = mountQueryBuilder({ tasks: [EXPORT_SUBTASK, TRANSFER_SUBTASK] })
 
-    expect(Object.keys(result.schema)).toEqual(['', 'name', 'status'])
+    expect(Object.keys(result.schema)).toEqual(['', 'id', 'name', 'status'])
   })
 
   it('offers the type even when only a subtask has one', () => {
@@ -136,7 +137,7 @@ describe('schema', () => {
 
     const result = mountQueryBuilder({ tasks: [parentTask] })
 
-    expect(Object.keys(result.schema)).toEqual(['', 'name', 'status', 'tag'])
+    expect(Object.keys(result.schema)).toEqual(['', 'id', 'name', 'status', 'tag'])
   })
 
   it('offers the object, labelled, once a task has one', () => {
@@ -144,6 +145,7 @@ describe('schema', () => {
 
     expect(getLabels(result.schema)).toEqual({
       '': result.t('any-property'),
+      id: result.t('id'),
       name: result.t('name'),
       status: result.t('status'),
       object: result.t('object'),
@@ -156,6 +158,6 @@ describe('schema', () => {
 
     tasks.value = [BACKUP_TASK]
 
-    expect(Object.keys(result.schema)).toEqual(['', 'name', 'status', 'tag', 'userName'])
+    expect(Object.keys(result.schema)).toEqual(['', 'id', 'name', 'status', 'tag', 'userName'])
   })
 })

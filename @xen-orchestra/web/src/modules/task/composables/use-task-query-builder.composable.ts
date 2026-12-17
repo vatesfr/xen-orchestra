@@ -56,6 +56,7 @@ export function useTaskQueryBuilder(
 
   const { tag, userName, object, ...staticSchema } = useQueryBuilderSchema<TaskFilterableData>({
     '': useStringSchema(t('any-property')),
+    id: useStringSchema(t('id')),
     name: useStringSchema(t('name')),
     status: useStringSchema(t('status'), {
       pending: t('in-progress'),
