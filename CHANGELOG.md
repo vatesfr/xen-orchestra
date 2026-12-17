@@ -1,6 +1,8 @@
 # ChangeLog
 
-## **next**
+## **6.12.0** (2026-12-17)
+
+<img id="latest" src="https://badgen.net/badge/channel/latest/yellow" alt="Channel: latest" />
 
 ### Security
 
@@ -208,7 +210,7 @@
 
 ## **6.11.0** (2026-11-30)
 
-<img id="latest" src="https://badgen.net/badge/channel/latest/yellow" alt="Channel: latest" />
+<img id="stable" src="https://badgen.net/badge/channel/stable/green" alt="Channel: stable" />
 
 ### Security
 
@@ -393,8 +395,6 @@
 - xo-server-auth-ldap 0.10.14
 
 ## **6.10.2** (2026-11-30)
-
-<img id="stable" src="https://badgen.net/badge/channel/stable/green" alt="Channel: stable" />
 
 ### Security
 
