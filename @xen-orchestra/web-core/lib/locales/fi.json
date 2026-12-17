@@ -758,7 +758,6 @@
   "n-internal-networks": "1 sisäinen verkko | {n} sisäistä verkkoa",
   "n-missing": "{n} puuttuu",
   "n-networks": "1 verkko | {n} verkkoa",
-  "n-percent": "{n}%",
   "n-snapshots": "1 tilannevedos | {n} tilannevedosta",
   "n-srs": "1 SR | {n} SR:ää",
   "n-traffic-rules": "1 liikennesääntö | {n} liikennesääntöä",

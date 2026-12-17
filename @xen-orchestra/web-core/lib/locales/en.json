@@ -1219,7 +1219,6 @@
   "n-nics": "1 NIC | {n} NICs",
   "n-not-migrated": "1 not migrated | {n} not migrated",
   "n-partially-migrated": "1 partially migrated | {n} partially migrated",
-  "n-percent": "{n}%",
   "n-pifs": "1 PIF | {n} PIFs",
   "n-pools": "1 pool | {n} pools",
   "n-pools-deleted": "{n} pool deleted | {n} pools deleted",

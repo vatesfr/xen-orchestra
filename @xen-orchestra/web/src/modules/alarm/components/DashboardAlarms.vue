@@ -17,15 +17,15 @@
     <div v-else class="alarm-list-container" v-bind="containerProps">
       <UiAlarmList v-bind="wrapperProps">
         <UiAlarmItem
-          v-for="alarm in alarms"
-          :key="alarm.index"
-          :label="alarm.data.body.name"
-          :value="formatValue(alarm.data)"
+          v-for="item in alarmItems"
+          :key="item.index"
+          :label="item.data.alarm.body.name"
+          :value="item.data.value"
           :size="uiStore.isLarge ? 'large' : 'small'"
-          :date="alarm.data.time"
+          :date="item.data.alarm.time"
         >
           <template #link>
-            <AlarmLink :type="alarm.data.object.type" :uuid="alarm.data.object.uuid" />
+            <AlarmLink :type="item.data.alarm.object.type" :uuid="item.data.alarm.object.uuid" />
           </template>
         </UiAlarmItem>
       </UiAlarmList>
@@ -42,8 +42,8 @@ import UiAlarmList from '@core/components/ui/alarm-list/UiAlarmList.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
 import UiCounter from '@core/components/ui/counter/UiCounter.vue'
+import { useAlarmValueFormatter } from '@core/composables/alarm-value-formatter.composable.ts'
 import { useUiStore } from '@core/stores/ui.store.ts'
-import { formatAlarmValue } from '@core/utils/alarm.util.ts'
 import { useVirtualList } from '@vueuse/core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -54,24 +54,23 @@ const { alarms: rawAlarms } = defineProps<{
   hasError?: boolean
 }>()
 
-const { t, n } = useI18n()
+const { t } = useI18n()
 
-function formatValue({ body }: FrontXoAlarm) {
-  if (body.value === undefined) {
-    return undefined
-  }
-
-  return formatAlarmValue(body.unit, Number(body.value), ratio => n(ratio, 'percent'))
-}
+const formatAlarmValue = useAlarmValueFormatter()
 
 const uiStore = useUiStore()
 
 const {
-  list: alarms,
+  list: alarmItems,
   containerProps,
   wrapperProps,
 } = useVirtualList(
-  computed(() => rawAlarms),
+  computed(() =>
+    rawAlarms.map(alarm => ({
+      alarm,
+      value: alarm.body.value === undefined ? undefined : formatAlarmValue(alarm.body.unit, Number(alarm.body.value)),
+    }))
+  ),
   { itemHeight: () => (uiStore.isLarge ? 42 : 71) }
 )
 </script>

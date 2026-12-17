@@ -758,7 +758,6 @@
   "n-internal-networks": "1 rede interna | {n} redes internas",
   "n-missing": "{n} ausente | {n} ausentes",
   "n-networks": "1 rede | {n} redes",
-  "n-percent": "{n}%",
   "n-snapshots": "1 snapshot | {n} snapshots",
   "n-srs": "1 SR | {n} SRs",
   "n-traffic-rules": "1 regra de tráfego | {n} regras de tráfego",

@@ -708,7 +708,6 @@
   "n-internal-networks": "1个内部网络 | {n}个内部网络",
   "n-missing": "{n}项缺失",
   "n-networks": "1个网络 | {n}个网络",
-  "n-percent": "{n}%",
   "n-snapshots": "1个快照 | {n}个快照",
   "n-srs": "1个存储库 | {n}个存储库",
   "n-traffic-rules": "1条流量规则 | {n}条流量规则",

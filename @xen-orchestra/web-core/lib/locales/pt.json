@@ -512,7 +512,6 @@
   "n-hosts": "1 servidor | {n} servidores",
   "n-hosts-awaiting-patch": "{n} O servidor está à espera deste patch | {n} Os servidores estão à espera desta atualização",
   "n-missing": "{n} em falta",
-  "n-percent": "{n}%",
   "n-vms": "1 VM | {n} VMs",
   "name": "Nome",
   "nested-virtualization": "Nested virtualization",

@@ -758,7 +758,6 @@
   "n-internal-networks": "내부 네트워크 1개 | 내부 네트워크 {n}개",
   "n-missing": "{n}개 누락",
   "n-networks": "네트워크 1개 | 네트워크 {n}개",
-  "n-percent": "{n}%",
   "n-snapshots": "스냅샷 1개 | 스냅샷 {n}개",
   "n-srs": "SR 1개 | SR {n}개",
   "n-traffic-rules": "트래픽 규칙 1개 | 트래픽 규칙 {n}개",

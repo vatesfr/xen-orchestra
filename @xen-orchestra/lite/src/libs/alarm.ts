@@ -4,7 +4,6 @@ import { ALARM_UNIT, type AlarmUnit, SR_IO_THROUGHPUT_ALARM_PREFIX } from '@vate
 
 const isKnownAlarmName = (name: string): name is keyof typeof ALARM_UNIT => Object.hasOwn(ALARM_UNIT, name)
 
-// SR IO throughput alarms are named `sr_io_throughput_total_<first 8 chars of SR UUID>`
 const toAlarmType = (name: string | undefined): XenApiAlarmType => {
   if (name === undefined) {
     return 'unknown'
@@ -59,16 +58,14 @@ const parseXml = (xml: string) => {
 //     <... />
 // </variable>
 // ```
-export const parseAlarmBody = (
-  body: string
-): { level: number; type: XenApiAlarmType; triggerLevel: number; unit: AlarmUnit | undefined } => {
+export const parseAlarmBody = (body: string): Pick<XenApiAlarm<any>, 'level' | 'type' | 'triggerLevel' | 'unit'> => {
   const lines = body.split('\n')
   const level = parseFloat(lines[0].split(':')[1].trim())
 
   const document = parseXml(lines.slice(2).join('\n'))
 
   return {
-    level: isNaN(level) ? 0 : level,
+    level,
     type: toAlarmType(document.type),
     unit: getAlarmUnit(document.type),
     triggerLevel: parseFloat(document.triggerLevel ?? '0'),

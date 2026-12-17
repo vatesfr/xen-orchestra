@@ -731,7 +731,6 @@
   "n-internal-networks": "1 interná sieť | {n} interné siete | {n} interných sietí",
   "n-missing": "{n} chýba",
   "n-networks": "1 sieť | {n} siete | {n} sietí",
-  "n-percent": "{n}%",
   "n-snapshots": "1 zachytený stav | {n} zachytené stavy | {n} zachytených stavov",
   "n-srs": "1 repozitár úložiska | {n} repozitára úložiska | {n} repozitárov úložiska",
   "n-traffic-rules": "1 pravidlo pre prevádzku | {n} pravidlá pre prevádzku | {n} pravidiel pre prevádzku",

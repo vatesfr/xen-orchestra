@@ -1219,7 +1219,6 @@
   "n-nics": "0 carte réseau | 1 carte réseau | {n} cartes réseau",
   "n-not-migrated": "0 non migrée | 1 non migrée | {n} non migrées",
   "n-partially-migrated": "0 partiellement migrée | 1 partiellement migrée | {n} partiellement migrées",
-  "n-percent": "{n} %",
   "n-pifs": "1 PIF | {n} PIFs",
   "n-pools": "1 pool | {n} pools",
   "n-pools-deleted": "{n} pool supprimé | {n} pools supprimés",

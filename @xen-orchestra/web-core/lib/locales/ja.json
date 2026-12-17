@@ -758,7 +758,6 @@
   "n-internal-networks": "内部ネットワーク 1 個 | 内部ネットワーク {n} 個",
   "n-missing": "{n} 件不足",
   "n-networks": "ネットワーク 1 個 | ネットワーク {n} 個",
-  "n-percent": "{n}%",
   "n-snapshots": "スナップショット 1 個 | スナップショット {n} 個",
   "n-srs": "SR 1 個 | SR {n} 個",
   "n-traffic-rules": "トラフィックルール 1 件 | トラフィックルール {n} 件",
