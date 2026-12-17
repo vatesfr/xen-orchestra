@@ -2764,6 +2764,8 @@ const messages = {
   rpuRequireVmsReboot: 'To fully apply the patches, some VMs will reboot. Are you sure you want to continue?',
   rpuShutdownPinnedVms:
     'The following VMs use a host-bound device (PCI passthrough, vGPU, SR-IOV VIFs) and cannot be migrated. They will be shut down before their host reboots and started again on it afterwards. Are you sure you want to continue?',
+  rpuVmsInvalidHvmSerial:
+    'These VMs have a serial console setting (hvm_serial) that recent hosts refuse: a live migration to such a host would stop them. If nobody set it on purpose, it may be the trace of an attack (VSA-2026-062): contact your support before changing it. Otherwise, remove it with the commands shown for each VM, on any host of the pool, then restart the VM: it keeps the old value until then, even after a migration. You can then run the update.',
   rpuPartiallyUpdatedPool:
     'The master is already up to date but the following hosts are not, for example after an interrupted rolling pool update. This update will start from that state and only update these hosts. Are you sure you want to continue?',
   selectDisks: 'Select disk(s)…',
