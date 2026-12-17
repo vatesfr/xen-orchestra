@@ -127,9 +127,9 @@ const { task } = defineProps<{
 
 const { t } = useI18n()
 
-const { resolveTaskName, resolveTaskObject } = useXoTaskNameResolver()
+const { resolveTaskObject, resolveUuidsInName } = useXoTaskNameResolver()
 
-const nameParts = computed(() => resolveTaskName(task.properties).nameParts)
+const nameParts = computed(() => (task.properties.name ? resolveUuidsInName(task.properties.name) : undefined))
 
 const object = computed(() => resolveTaskObject(task.properties))
 

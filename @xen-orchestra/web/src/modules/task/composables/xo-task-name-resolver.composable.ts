@@ -130,5 +130,5 @@ export function useXoTaskNameResolver() {
     return { nameParts, object: resolveObject(properties, objectId) }
   }
 
-  return { resolveTaskName, resolveTaskObject }
+  return { resolveTaskName, resolveTaskObject, resolveUuidsInName }
 }
