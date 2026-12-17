@@ -29,7 +29,7 @@
       <VmBackupArchiveRestoreDisksTable
         :rows="form.diskRows.value"
         :action-options="form.diskActionOptions.value"
-        :srs="form.poolStorageRepositories.value"
+        :srs="form.hostStorageRepositories.value"
         :default-sr-label="form.defaultSrLabel.value"
         :read-only-label
         :get-sr-details="form.getSrDetails"
