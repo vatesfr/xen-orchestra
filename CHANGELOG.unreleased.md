@@ -13,6 +13,8 @@
 
 > Users must be able to say: "I had this issue, happy to know it's fixed"
 
+- [Backup repositories] The _Learn more_ link of the incremental backup format now opens the documentation section explaining block-based vs VHD file
+
 ### Packages to release
 
 > When modifying a package, add it here with its release type.
