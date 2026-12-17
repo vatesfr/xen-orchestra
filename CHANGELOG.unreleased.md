@@ -22,6 +22,7 @@
 - [V2V] When the import of one disk fails, the other disks of the VM are stopped right away instead of transferring to the end, and the import reports the disk that failed (PR [#11020](https://github.com/vatesfr/xen-orchestra/pull/11020))
 - [V2V] When the delta import of a VM stopped on the source fails, the imported VM is reverted to its "after partial import from V2V" snapshot, so that running the import again resumes it instead of failing with `DEVICE_ALREADY_EXISTS`; a VM that a run can resume from is no longer destroyed when something fails after its first pass (PR [#11020](https://github.com/vatesfr/xen-orchestra/pull/11020))
 - [Backups/Metadata] The progress of XO config and pool metadata backups now reaches 100% instead of staying at 1% (PR [#11093](https://github.com/vatesfr/xen-orchestra/pull/11093))
+- [V2V, Import, Web hooks, Proxy] Fix ESXi import, VM import from a URL, web hooks, XO Proxy calls and patches failing on Node 26 with a TypeError or a fetch error (PR [#10721](https://github.com/vatesfr/xen-orchestra/pull/10721))
 
 ### Packages to release
 
@@ -42,10 +43,12 @@
 - @vates/types minor
 - @xen-orchestra/backups minor
 - @xen-orchestra/proxy minor
+- @xen-orchestra/proxy-cli patch
 - @xen-orchestra/rest-api patch
 - @xen-orchestra/web minor
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi minor
+- xo-cli patch
 - xo-server minor
 - xo-web minor
 
