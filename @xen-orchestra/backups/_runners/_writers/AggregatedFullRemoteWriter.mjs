@@ -28,7 +28,7 @@ export class AggregatedFullRemoteWriter extends AbstractAggregatedRemoteWriter {
   // release  the lock on every adapters with this VM
   async afterBackup() {
     if (!this.props.settings.deleteFirst) {
-      await runCleanupStep('retention', () => this.deleteOldBackups())
+      await runCleanupStep('destination retention', () => this.deleteOldBackups())
     }
     await Promise.all(this.writers.map(writer => writer.afterBackup()))
   }

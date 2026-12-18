@@ -11,6 +11,12 @@
 
 - [XOA/Updates] On an airgap appliance, show "Airgap XOA - no online upgrade available" instead of an update error (PR [#11089](https://github.com/vatesfr/xen-orchestra/pull/11089))
 - [Backups] From XO 5, a running backup or mirror backup job can be cancelled again from the backup overview, and the cleanup of an aborted backup job can be stopped from the tasks view ("Stop cleanup now"). An abort refused by XO now shows an error (PR [#11068](https://github.com/vatesfr/xen-orchestra/pull/11068))
+- [REST API] `POST /rest/v0/backup-archives/{id}/actions/restore_vm` restores a VM backup archive on an SR and returns the id of the restored VM (PR [#11067](https://github.com/vatesfr/xen-orchestra/pull/11067))
+- [REST API] The XO configuration is now restored with `POST /rest/v0/backup-archives/{id}/actions/restore_xo_config`, which needs the `restore:xo-config` privilege on `backup-archive`. `/rest/v0/xo-config-backup-archives` is removed: its archives are listed by `GET /rest/v0/backup-archives` (PR [#11065](https://github.com/vatesfr/xen-orchestra/pull/11065))
+- [Backups] The retention on the source (rolling snapshot, removal of the snapshot data) and on the destination runs in its own subtask of the backup log (`source retention`, `destination retention`), and each retry of XAPI to destroy a snapshot or a replica still in use (`VDI_IN_USE`) is reported as a warning of this subtask: a run waiting on it no longer looks stuck after `clean-vm` (PR [#11029](https://github.com/vatesfr/xen-orchestra/pull/11029))
+- [REST API] Expose the size transferred by each VM backup (`transferredSize`), to measure the network usage of backups (PR [#11092](https://github.com/vatesfr/xen-orchestra/pull/11092))
+- [XO6/Tasks] Show the object of each task (VM, host, pool, SR or server) next to its name and in its details, and filter the tasks by object or by ID (PR [#11105](https://github.com/vatesfr/xen-orchestra/pull/11105))
+- [XO6/RBAC] In the VM and VDI migration drawers, the hosts and SRs a user is not allowed to migrate to stay listed but cannot be selected, with a "Permission required" hint, and "Migrate" is restricted when no destination is allowed (PR [#11096](https://github.com/vatesfr/xen-orchestra/pull/11096))
 
 ### Bug fixes
 
@@ -18,6 +24,9 @@
 
 - [Remotes] Disabling and re-enabling an NFS remote no longer leaks file descriptors, contribution by [@pcbeingused33](https://github.com/pcbeingused33), fixes issue [#11064](https://github.com/vatesfr/xen-orchestra/issues/11064) (PR [#11076](https://github.com/vatesfr/xen-orchestra/pull/11076))
 - [Backups/Replication] Fix the replication failing with `INVALID_VALUE` after raising the number of vCPUs of the source VM above its previous maximum (Issue [#10585](https://github.com/vatesfr/xen-orchestra/issues/10585), PR [#11046](https://github.com/vatesfr/xen-orchestra/pull/11046))
+- [Backups] When the destruction of a VM (e.g. an old snapshot or replica) fails because one of its disks is in use (`VDI_IN_USE`), XO disconnects its disks from the control domain before retrying, as it already did for a disk alone (PR [#11029](https://github.com/vatesfr/xen-orchestra/pull/11029))
+- [Servers] Pools reached through a slow link (512 kbit/s or less, e.g. satellite) no longer stay stuck synchronizing forever: large updates from the pool are no longer cut after 66 seconds (PR [#11061](https://github.com/vatesfr/xen-orchestra/pull/11061))
+- [Backup/Restore] Fix `Cannot read properties of undefined (reading '_dispose')` hiding the actual error when a disk live mount fails on a proxy, and release the resources of a restore run by a proxy (PR [#11087](https://github.com/vatesfr/xen-orchestra/pull/11087))
 - [xo-server] Fix `vm.createCloudInitConfigDrive` rejecting the `coreos` parameter, so a CoreOS config drive could not be created through the API (Issue [#10785](https://github.com/vatesfr/xen-orchestra/issues/10785)) (PR [#10998](https://github.com/vatesfr/xen-orchestra/pull/10998))
 
 ### Packages to release
@@ -36,10 +45,20 @@
 
 <!--packages-start-->
 
-- @xen-orchestra/backups patch
+- @vates/types minor
+- @xen-orchestra/acl minor
+- @xen-orchestra/backup-archive patch
+- @xen-orchestra/backups minor
+- @xen-orchestra/mixins patch
 - @xen-orchestra/proxy minor
+- @xen-orchestra/qa-test minor
+- @xen-orchestra/rest-api minor
+- @xen-orchestra/web minor
+- @xen-orchestra/web-core minor
+- @xen-orchestra/xapi patch
 - complex-matcher minor
-- xo-server patch
+- xen-api patch
+- xo-server minor
 - xo-web minor
 
 <!--packages-end-->
