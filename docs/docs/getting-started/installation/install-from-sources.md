@@ -16,7 +16,7 @@ What you are about to build: a single `xen-orchestra` checkout containing the se
 
 This procedure is validated against a fresh **Debian 12 x64** install and works nearly identically on any dpkg-based system. RPM-based systems are close too, since most dependencies come from npm rather than the OS.
 
-To build Xen Orchestra from sources, plan for at least 8 GB of RAM. With 4 GB, the build can run out of memory: see [Build troubleshooting](#troubleshooting) for the fix.
+To build Xen Orchestra from sources, plan for at least 8 GB of RAM. With 4 GB, the build can run out of memory: see [Build troubleshooting](#heap-out-of-memory) for the fix.
 
 ## Requirements
 
