@@ -63,22 +63,22 @@ describe('validate', () => {
     {
       name: 'cannot run without a task',
       mountJob: () => mountStopCleanupJob(undefined),
-      errorMessage: t('job:task-abort:missing-task'),
+      errorMessage: t('job:task-stop-cleanup:missing-task'),
     },
     {
       name: 'cannot run on a metadata backup run',
       mountJob: () => mountStopCleanupJob(createAbortedRun('metadataBackup')),
-      errorMessage: t('job:task-abort:not-abortable'),
+      errorMessage: t('job:task-stop-cleanup:not-abortable'),
     },
     {
       name: 'cannot run on a task that is not a backup run',
       mountJob: () => mountStopCleanupJob(createTask({ abortionRequestedAt: 1, properties: { name: 'backup VM' } })),
-      errorMessage: t('job:task-abort:not-abortable'),
+      errorMessage: t('job:task-stop-cleanup:not-abortable'),
     },
     {
       name: 'cannot run on an ended run',
       mountJob: () => mountStopCleanupJob(createAbortedRun('backup', { status: 'interrupted', end: 1 })),
-      errorMessage: t('job:task-abort:ended'),
+      errorMessage: t('job:task-stop-cleanup:ended'),
     },
     {
       name: 'cannot run before the abort is requested',

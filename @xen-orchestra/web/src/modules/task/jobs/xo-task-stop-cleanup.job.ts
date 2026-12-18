@@ -15,7 +15,7 @@ export const useXoTaskStopCleanupJob = defineJob('task.stop-cleanup', [xoTaskArg
 
     validate(isRunning, task: FrontXoTask | undefined) {
       if (task === undefined) {
-        throw new JobError(t('job:task-abort:missing-task'))
+        throw new JobError(t('job:task-stop-cleanup:missing-task'))
       }
 
       if (isRunning) {
@@ -23,11 +23,11 @@ export const useXoTaskStopCleanupJob = defineJob('task.stop-cleanup', [xoTaskArg
       }
 
       if (!isAbortableBackupRun(task)) {
-        throw new JobError(t('job:task-abort:not-abortable'))
+        throw new JobError(t('job:task-stop-cleanup:not-abortable'))
       }
 
       if (task.status !== 'pending') {
-        throw new JobError(t('job:task-abort:ended'))
+        throw new JobError(t('job:task-stop-cleanup:ended'))
       }
 
       if (task.abortionRequestedAt === undefined) {
