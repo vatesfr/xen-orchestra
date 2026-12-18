@@ -27,6 +27,7 @@
 - [Backups] When the destruction of a VM (e.g. an old snapshot or replica) fails because one of its disks is in use (`VDI_IN_USE`), XO disconnects its disks from the control domain before retrying, as it already did for a disk alone (PR [#11029](https://github.com/vatesfr/xen-orchestra/pull/11029))
 - [Servers] Pools reached through a slow link (512 kbit/s or less, e.g. satellite) no longer stay stuck synchronizing forever: large updates from the pool are no longer cut after 66 seconds (PR [#11061](https://github.com/vatesfr/xen-orchestra/pull/11061))
 - [Backup/Restore] Fix `Cannot read properties of undefined (reading '_dispose')` hiding the actual error when a disk live mount fails on a proxy, and release the resources of a restore run by a proxy (PR [#11087](https://github.com/vatesfr/xen-orchestra/pull/11087))
+- [xo-server] Fix `vm.createCloudInitConfigDrive` rejecting the `coreos` parameter, so a CoreOS config drive could not be created through the API (Issue [#10785](https://github.com/vatesfr/xen-orchestra/issues/10785)) (PR [#10998](https://github.com/vatesfr/xen-orchestra/pull/10998))
 
 ### Packages to release
 
