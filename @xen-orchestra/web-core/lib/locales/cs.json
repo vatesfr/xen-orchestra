@@ -1547,6 +1547,7 @@
   "not-supported-yet": "Zatím ještě nepodporováno",
   "not-yet-available": "Informace zatím ještě není k dispozici",
   "object": "Objekt",
+  "object-id": "Identifikátor objektu",
   "object-not-found": "Objekt {id} nebylo možné nalézt…",
   "off": "Vypnuto",
   "offline": "Bez připojení",
