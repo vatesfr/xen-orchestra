@@ -277,7 +277,7 @@ export default class PerformancePlan extends Plan {
         destinationAverages.cpu + vmAverages.cpu >= thresholds.cpu.low ||
         destinationAverages.memoryFree - vmAverages.memory <= thresholds.memoryFree.high ||
         (!state.cpu &&
-          !state.memory &&
+          !state.mem &&
           (exceededAverages.cpu - vmAverages.cpu < destinationAverages.cpu + vmAverages.cpu ||
             exceededAverages.memoryFree + vmAverages.memory > destinationAverages.memoryFree - vmAverages.memory))
       ) {

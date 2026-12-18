@@ -46,6 +46,7 @@
 - @xen-orchestra/xapi patch
 - complex-matcher minor
 - xo-server minor
+- xo-server-load-balancer patch
 - xo-web minor
 
 <!--packages-end-->
