@@ -48,6 +48,10 @@ function handleHook(type, data) {
       hooks.map(({ url, waitForResponse = false, format }) => {
         const payload = constructPayload(format, data, type)
         const promise = this._makeRequest(url, payload).catch(error => {
+          if (error.code === 'ERR_INVALID_URL') {
+            // prevent logging credentials
+            delete error.input
+          }
           log.error('web hook failed', {
             error,
             webHook: { ...data, url: redactUrl(url), type, format },
