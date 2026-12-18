@@ -10,6 +10,7 @@ import type {
   XoConfigBackupArchive,
   XoPool,
   XoPoolBackupArchive,
+  XoSr,
   XoVm,
   XoVmBackupArchive,
 } from '@vates/types'
@@ -290,5 +291,20 @@ export class BackupArchiveService {
     )
 
     return { stream, filename: buildDownloadFilename({ archive, disk, partition, format }) }
+  }
+
+  /**
+   * Restores a VM backup archive on the given SR and returns the id of the restored VM.
+   *
+   * Throws `noSuchObject` if the id is not the one of an existing VM backup archive.
+   */
+  async restoreVm(
+    id: XoVmBackupArchive['id'],
+    srId: XoSr['id'],
+    settings?: Parameters<XoApp['importVmBackupNg']>[2]
+  ): Promise<XoVm['id']> {
+    await this.getVmBackupArchive(id)
+
+    return this.#restApi.xoApp.importVmBackupNg(id, srId, settings)
   }
 }

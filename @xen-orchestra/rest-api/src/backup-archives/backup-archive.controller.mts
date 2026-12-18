@@ -18,7 +18,7 @@ import { inject } from 'inversify'
 import { provide } from 'inversify-binding-decorators'
 import type { Readable } from 'node:stream'
 import { json, type Request as ExRequest } from 'express'
-import { noSuchObject } from 'xo-common/api-errors.js'
+import { forbiddenOperation, invalidParameters as invalidParametersError, noSuchObject } from 'xo-common/api-errors.js'
 import type {
   AnyXoBackupArchive,
   BackupArchiveDiskMount,
@@ -26,6 +26,7 @@ import type {
   XoBackupRepository,
   XoHost,
   XoSr,
+  XoVm,
   XoVmBackupArchive,
 } from '@vates/types'
 
@@ -51,11 +52,18 @@ import {
   backupArchiveFiles,
   backupArchiveIds,
   partialBackupArchives,
+  restoredVmId,
 } from '../open-api/oa-examples/backup-archive.oa-example.mjs'
 import { taskLocation } from '../open-api/oa-examples/task.oa-example.mjs'
 import type { AuthenticatedRequest, SendObjects } from '../helpers/helper.type.mjs'
+import { BASE_URL } from '../helpers/utils.helper.mjs'
 import { BACKUP_ARCHIVE_TYPES, BackupArchiveService, type BackupArchiveType } from './backup-archive.service.mjs'
-import type { DeleteBackupArchivesBody, HealthCheckBody, MountLiveDiskBody } from './backup-archive.type.mjs'
+import type {
+  DeleteBackupArchivesBody,
+  HealthCheckBody,
+  MountLiveDiskBody,
+  RestoreVmBody,
+} from './backup-archive.type.mjs'
 import { acl, autoBindService } from '../middlewares/acl.middleware.mjs'
 
 // MIME type of the archive streamed by the file-download routes, by requested format.
@@ -63,6 +71,18 @@ const DOWNLOAD_CONTENT_TYPES = {
   tgz: 'application/gzip',
   zip: 'application/zip',
 } as const
+
+type RestoreVmSettings = NonNullable<Parameters<BackupArchiveService['restoreVm']>[2]>
+
+// ids of the SRs a restore writes to, for the ACL middleware: it runs before the body is validated,
+// hence the defensive reads
+function getRestoreSrIds({ req }: { req: AuthenticatedRequest }) {
+  const srIds: unknown[] = [req.body?.srId]
+  for (const target of Object.values<Record<string, unknown> | null>(req.body?.targetByDiskUuid ?? {})) {
+    srIds.push(target?.srId, target?.cacheSrId)
+  }
+  return srIds as XoSr['id'][]
+}
 
 /**
  * Ids of the archives on which `POST /backup-archives/actions/delete` checks the privileges of the user.
@@ -553,6 +573,126 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
       statusCode: noContentResp.status,
       taskProperties: { name: 'health check backup archive', objectId: archiveId, params: body },
     })
+  }
+
+  /**
+   * Restore a VM backup archive on an SR, as a new VM. Only a VM backup archive can be restored this way.
+   *
+   * By default every disk is copied onto `srId`. On an incremental backup, use `targetByDiskUuid` to copy
+   * a disk onto another SR, to live mount it or to leave it out of the restored VM.
+   *
+   * Returns the id of the restored VM. The VM is not started.
+   *
+   * Required privileges:
+   * - resource: backup-archive, action: restore
+   * - resource: backup-archive, action: read
+   * - resource: sr, action: import:vm (on `srId`, and on every `srId` of `targetByDiskUuid`)
+   *
+   * Live mounting a disk is restricted to administrators.
+   *
+   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc//xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
+   * @example body { "srId": "c4284e12-37c9-7967-b9e8-83ef229c3e03", "newMacAddresses": true }
+   */
+  @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/restore_vm')
+  @Middlewares([
+    json(),
+    acl([
+      {
+        resource: 'backup-archive',
+        actions: ['restore', 'read'],
+        objectId: 'params.id',
+        getObject: autoBindService(BackupArchiveService, 'getVmBackupArchive'),
+      },
+      { resource: 'sr', action: 'import:vm', objectIds: getRestoreSrIds },
+    ]),
+  ])
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response<{ id: Unbrand<XoVm>['id'] }>(createdResp.status, createdResp.description, restoredVmId)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(invalidParameters.status, invalidParameters.description)
+  async restoreVm(
+    @Path() id: string,
+    @Body() body: RestoreVmBody,
+    @Query() sync?: boolean
+  ): CreateActionReturnType<{ id: Unbrand<XoVm>['id'] }> {
+    const archiveId = id as XoVmBackupArchive['id']
+    const { srId, targetByDiskUuid, ...settings } = body
+
+    // same restriction as mount_live_disk: no privilege covers plugging a backup disk on a host
+    if (
+      this.restApi.getCurrentUser().permission !== 'admin' &&
+      Object.values(targetByDiskUuid ?? {}).some(target => target.type === 'live-mount')
+    ) {
+      throw forbiddenOperation('restore VM backup archive', 'only an administrator can live mount a disk')
+    }
+
+    // fail with a 404 instead of a failed task when the archive or the target SR does not exist
+    const archive = await this.#backupArchiveService.getVmBackupArchive(archiveId)
+    this.restApi.getObject<XoSr>(srId as XoSr['id'], 'SR')
+    const mapVdisSrs = targetByDiskUuid && this.#getMapVdisSrs(archive, targetByDiskUuid)
+
+    const action = async () => {
+      const vmId = await this.#backupArchiveService.restoreVm(archiveId, srId as XoSr['id'], {
+        ...settings,
+        ...(mapVdisSrs && { mapVdisSrs }),
+      })
+      if (sync) {
+        this.setHeader('Location', `${BASE_URL}/vms/${vmId}`)
+      }
+
+      return { id: vmId }
+    }
+
+    return this.createAction<{ id: Unbrand<XoVm>['id'] }>(action, {
+      sync,
+      statusCode: createdResp.status,
+      taskProperties: { name: 'restore VM backup archive', objectId: archiveId, params: body },
+    })
+  }
+
+  // Checks the disk map against the archive and the known SRs and hosts, and returns it as expected
+  // by the restore. Without this, a wrong entry only fails once the task runs, and an unknown disk
+  // is silently restored on `srId`.
+  #getMapVdisSrs(
+    archive: XoVmBackupArchive,
+    targetByDiskUuid: NonNullable<RestoreVmBody['targetByDiskUuid']>
+  ): RestoreVmSettings['mapVdisSrs'] {
+    const targets = Object.entries(targetByDiskUuid)
+    if (archive.mode === 'full' && targets.length > 0) {
+      throw invalidParametersError('targetByDiskUuid is not supported by a full backup: every disk is restored on srId')
+    }
+
+    const getSrId = (id: string) => this.restApi.getObject<XoSr>(id as XoSr['id'], 'SR').id
+    const mapVdisSrs: NonNullable<RestoreVmSettings['mapVdisSrs']> = {}
+    const liveMountHostIds = new Set<XoHost['id']>()
+    for (const [diskId, target] of targets) {
+      if (!archive.disks.some(disk => disk.uuid === diskId)) {
+        throw invalidParametersError(`disk ${diskId} is not part of the backup archive ${archive.id}`)
+      }
+
+      if (target.type === 'restore') {
+        mapVdisSrs[diskId] = { type: 'restore', ...(target.srId !== undefined && { sr: getSrId(target.srId) }) }
+      } else if (target.type === 'live-mount') {
+        const host = this.restApi.getObject<XoHost>(target.hostId as XoHost['id'], 'host').id
+        liveMountHostIds.add(host)
+        mapVdisSrs[diskId] = {
+          type: 'live-mount',
+          host,
+          ...(target.cacheSrId !== undefined && { cacheSr: getSrId(target.cacheSrId) }),
+        }
+      } else {
+        mapVdisSrs[diskId] = { type: 'ignore' }
+      }
+    }
+
+    if (liveMountHostIds.size > 1) {
+      throw invalidParametersError('every live mounted disk of a restore must use the same host')
+    }
+
+    return mapVdisSrs
   }
 
   /**
