@@ -1,5 +1,10 @@
 # ChangeLog
 
+## **next**
+
+- [XOA deploy] Fix success and error screens not displayed at the end of the deployment (PR [#10715](https://github.com/vatesfr/xen-orchestra/pull/10715))
+- [XOA deploy] Cancelling or failing a deployment now deletes the XOA VM and its disk (PR [#10715](https://github.com/vatesfr/xen-orchestra/pull/10715))
+
 ## **0.29.0** (2026-12-17)
 
 - [VMs] The VMs tables work like in XO 6: side panel, per-VM actions menu, query builder search and bulk actions (PR [#10936](https://github.com/vatesfr/xen-orchestra/pull/10936))
@@ -39,7 +44,6 @@
 - [New/VM] Fix the storage table overflowing horizontally, which hid part of the delete button (PR [#10851](https://github.com/vatesfr/xen-orchestra/pull/10851))
 - [New/VM] Fix template disk settings being applied to every disk of the new VM: each disk now keeps its own name, description and SR (PR [#10898](https://github.com/vatesfr/xen-orchestra/pull/10898))
 - [VM/System] Display the default 4 MiB video RAM for HVM VMs that don't define it, as XO 6 does (PR [#10901](https://github.com/vatesfr/xen-orchestra/pull/10901))
-- [XOA deploy] Fix success and error screens not displayed at the end of the deployment (PR [#10715](https://github.com/vatesfr/xen-orchestra/pull/10715))
 
 ## **0.27.0** (2026-10-29)
 

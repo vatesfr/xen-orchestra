@@ -40,13 +40,19 @@
         <div>
           <h2>{{ t('xoa-deploy') }}</h2>
           <!-- TODO: add progress bar -->
-          <p>{{ status }}</p>
+          <p>{{ isCancelling ? t('deploy-xoa-status:cancelling') : status }}</p>
         </div>
         <p class="warning">
           <VtsIcon name="status:warning-circle" size="medium" />
           {{ t('keep-page-open') }}
         </p>
-        <UiButton size="medium" :disabled="vmRef === undefined" accent="danger" variant="secondary" @click="cancel()">
+        <UiButton
+          size="medium"
+          :disabled="vmRef === undefined || isCancelling"
+          accent="danger"
+          variant="secondary"
+          @click="cancel()"
+        >
           {{ t('cancel') }}
         </UiButton>
       </template>
@@ -196,6 +202,7 @@
 import FormInput from '@/components/form/FormInput.vue'
 import FormSection from '@/components/form/FormSection.vue'
 import TitleBar from '@/components/TitleBar.vue'
+import type { XenApiNetwork, XenApiSr, XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
 import { usePageTitleStore } from '@/stores/page-title.store.ts'
 import { useNetworkStore } from '@/stores/xen-api/network.store.ts'
 import { useSrStore } from '@/stores/xen-api/sr.store.ts'
@@ -214,7 +221,9 @@ import UiToggle from '@core/components/ui/toggle/UiToggle.vue'
 import { useFormSelect } from '@core/packages/form-select'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { useUiStore } from '@core/stores/ui.store.ts'
+import { noop } from '@vueuse/core'
 import { logicNot } from '@vueuse/math'
+import { defer, type Defer } from 'golike-defer'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
@@ -262,10 +271,13 @@ const filteredNetworks = computed(() =>
 
 const isDeploying = ref(false)
 const isDeployStarted = ref(false)
+const isCancelling = ref(false)
 const status = ref<string | undefined>()
 const error = ref<string | undefined>()
 const url = ref<string | undefined>()
-const vmRef = ref<string | undefined>()
+const vmRef = ref<XenApiVm['$ref'] | undefined>()
+
+let abortDeploy: (() => Promise<void>) | undefined
 
 const beforeWindowUnload = (event: BeforeUnloadEvent) => {
   event.preventDefault()
@@ -305,6 +317,7 @@ onUnmounted(() => {
 const resetValues = () => {
   isDeployStarted.value = false
   isDeploying.value = false
+  isCancelling.value = false
   status.value = undefined
   error.value = undefined
   url.value = undefined
@@ -369,6 +382,109 @@ const sshPasswordDisabledReason = computed(() =>
 const sshPwd = ref('')
 const sshPwdConfirm = ref('')
 
+const runDeploy = defer(async ($defer: Defer, signal: AbortSignal, sr: XenApiSr, network: XenApiNetwork) => {
+  status.value = t('deploy-xoa-status:importing')
+
+  const [xoaVmRef] = await xapi.call<XenApiVm['$ref'][]>('VM.import', [
+    'http://xoa.io/xva',
+    sr.$ref,
+    false, // full_restore
+    false, // force
+  ])
+  $defer.onFailure(() => xapi.vm.delete(xoaVmRef, { deleteDisks: true }))
+  signal.throwIfAborted()
+
+  vmRef.value = xoaVmRef
+  status.value = t('deploy-xoa-status:configuring')
+
+  const [vifRef] = await xapi.call<string[]>('VM.get_VIFs', [xoaVmRef])
+  await xapi.call('VIF.destroy', [vifRef])
+  signal.throwIfAborted()
+
+  const [device] = await xapi.call<string[]>('VM.get_allowed_VIF_devices', [xoaVmRef])
+  await xapi.call('VIF.create', [
+    {
+      device,
+      MAC: '',
+      MTU: network.MTU,
+      network: network.$ref,
+      other_config: {},
+      qos_algorithm_params: {},
+      qos_algorithm_type: '',
+      VM: xoaVmRef,
+    },
+  ])
+  signal.throwIfAborted()
+
+  const promises = [
+    xapi.call('VM.add_to_xenstore_data', [
+      xoaVmRef,
+      'vm-data/admin-account',
+      JSON.stringify({ email: xoaUser.value, password: xoaPwd.value }),
+    ]),
+  ]
+
+  if (ntp.value !== '') {
+    promises.push(xapi.call('VM.add_to_xenstore_data', [xoaVmRef, 'vm-data/ntp', ntp.value]))
+  }
+
+  // TODO: add host to servers with session token?
+
+  if (ipStrategy.value === 'static') {
+    promises.push(
+      xapi.call('VM.add_to_xenstore_data', [xoaVmRef, 'vm-data/ip', ip.value]),
+      xapi.call('VM.add_to_xenstore_data', [xoaVmRef, 'vm-data/netmask', netmask.value]),
+      xapi.call('VM.add_to_xenstore_data', [xoaVmRef, 'vm-data/gateway', gateway.value]),
+      xapi.call('VM.add_to_xenstore_data', [xoaVmRef, 'vm-data/dns', dns.value])
+    )
+  }
+
+  if (enableSshAccount.value) {
+    promises.push(xapi.call('VM.add_to_xenstore_data', [xoaVmRef, 'vm-data/system-account-xoa-password', sshPwd.value]))
+  }
+
+  await Promise.all(promises)
+  signal.throwIfAborted()
+
+  status.value = t('deploy-xoa-status:starting')
+
+  await xapi.call('VM.start', [
+    xoaVmRef,
+    false, // start_paused
+    false, // force
+  ])
+  signal.throwIfAborted()
+
+  status.value = t('deploy-xoa-status:waiting')
+
+  const metricsRef = await xapi.call('VM.get_guest_metrics', [xoaVmRef])
+  let attempts = 120
+  let networks: { '0/ip': string } | undefined
+  await new Promise(resolve => setTimeout(resolve, 10e3)) // Sleep 10s
+  do {
+    await new Promise(resolve => setTimeout(resolve, 1e3)) // Sleep 1s
+    networks = await xapi.call('VM_guest_metrics.get_networks', [metricsRef])
+    signal.throwIfAborted()
+  } while (--attempts > 0 && networks?.['0/ip'] === undefined)
+
+  if (attempts === 0 || networks === undefined) {
+    status.value = t('deploy-xoa-status:not-responding')
+    return
+  }
+
+  await Promise.all(
+    ['admin-account', 'dns', 'gateway', 'ip', 'netmask', 'xoa-updater-credentials'].map(key =>
+      xapi.call('VM.remove_from_xenstore_data', [xoaVmRef, `vm-data/${key}`])
+    )
+  )
+  signal.throwIfAborted()
+
+  status.value = t('deploy-xoa-status:ready')
+
+  // TODO: handle IPv6
+  url.value = `https://${networks['0/ip']}`
+})
+
 async function deploy() {
   if (selectedSr.value === undefined || selectedNetwork.value === undefined) {
     // Should not happen
@@ -412,138 +528,43 @@ async function deploy() {
   isDeployStarted.value = true
   isDeploying.value = true
 
+  const abortController = new AbortController()
+  const deployment = runDeploy(abortController.signal, selectedSr.value, selectedNetwork.value)
+
+  abortDeploy = () => {
+    abortController.abort()
+    return deployment.then(noop, noop)
+  }
+
   try {
-    status.value = t('deploy-xoa-status:importing')
-
-    vmRef.value = (
-      (await xapi.call('VM.import', [
-        'http://xoa.io/xva',
-        selectedSr.value.$ref,
-        false, // full_restore
-        false, // force
-      ])) as string[]
-    )[0]
-
-    status.value = t('deploy-xoa-status:configuring')
-
-    const [vifRef] = (await xapi.call('VM.get_VIFs', [vmRef.value])) as string[]
-    await xapi.call('VIF.destroy', [vifRef])
-
-    if (!isDeploying.value) {
-      return
-    }
-
-    const [device] = (await xapi.call('VM.get_allowed_VIF_devices', [vmRef.value])) as string[]
-    await xapi.call('VIF.create', [
-      {
-        device,
-        MAC: '',
-        MTU: selectedNetwork.value.MTU,
-        network: selectedNetwork.value.$ref,
-        other_config: {},
-        qos_algorithm_params: {},
-        qos_algorithm_type: '',
-        VM: vmRef.value,
-      },
-    ])
-
-    if (!isDeploying.value) {
-      return
-    }
-
-    const promises = [
-      xapi.call('VM.add_to_xenstore_data', [
-        vmRef.value,
-        'vm-data/admin-account',
-        JSON.stringify({ email: xoaUser.value, password: xoaPwd.value }),
-      ]),
-    ]
-
-    if (ntp.value !== '') {
-      promises.push(xapi.call('VM.add_to_xenstore_data', [vmRef.value, 'vm-data/ntp', ntp.value]))
-    }
-
-    // TODO: add host to servers with session token?
-
-    if (ipStrategy.value === 'static') {
-      promises.push(
-        xapi.call('VM.add_to_xenstore_data', [vmRef.value, 'vm-data/ip', ip.value]),
-        xapi.call('VM.add_to_xenstore_data', [vmRef.value, 'vm-data/netmask', netmask.value]),
-        xapi.call('VM.add_to_xenstore_data', [vmRef.value, 'vm-data/gateway', gateway.value]),
-        xapi.call('VM.add_to_xenstore_data', [vmRef.value, 'vm-data/dns', dns.value])
-      )
-    }
-
-    if (enableSshAccount.value) {
-      promises.push(
-        xapi.call('VM.add_to_xenstore_data', [vmRef.value, 'vm-data/system-account-xoa-password', sshPwd.value])
-      )
-    }
-
-    await Promise.all(promises)
-
-    if (!isDeploying.value) {
-      return
-    }
-
-    status.value = t('deploy-xoa-status:starting')
-
-    await xapi.call('VM.start', [
-      vmRef.value,
-      false, // start_paused
-      false, // force
-    ])
-
-    if (!isDeploying.value) {
-      return
-    }
-
-    status.value = t('deploy-xoa-status:waiting')
-
-    const metricsRef = await xapi.call('VM.get_guest_metrics', [vmRef.value])
-    let attempts = 120
-    let networks: { '0/ip': string } | undefined
-    await new Promise(resolve => setTimeout(resolve, 10e3)) // Sleep 10s
-    do {
-      await new Promise(resolve => setTimeout(resolve, 1e3)) // Sleep 1s
-      networks = await xapi.call('VM_guest_metrics.get_networks', [metricsRef])
-      if (!isDeploying.value) {
-        return
-      }
-    } while (--attempts > 0 && networks?.['0/ip'] === undefined)
-
-    if (attempts === 0 || networks === undefined) {
-      status.value = t('deploy-xoa-status:not-responding')
-      return
-    }
-
-    await Promise.all(
-      ['admin-account', 'dns', 'gateway', 'ip', 'netmask', 'xoa-updater-credentials'].map(key =>
-        xapi.call('VM.remove_from_xenstore_data', [vmRef.value, `vm-data/${key}`])
-      )
-    )
-
-    status.value = t('deploy-xoa-status:ready')
-
-    // TODO: handle IPv6
-    url.value = `https://${networks['0/ip']}`
+    await deployment
   } catch (err: any) {
-    console.error(err)
-    error.value = err?.message ?? err?.code ?? 'Unknown error'
+    if (!abortController.signal.aborted) {
+      console.error(err)
+      error.value = err?.message ?? err?.code ?? 'Unknown error'
+    }
   } finally {
     isDeploying.value = false
   }
 }
 
 async function cancel() {
-  const _vmRef = vmRef.value
-  resetValues()
-  if (_vmRef !== undefined) {
-    try {
-      await xapi.call('VM.destroy', [_vmRef])
-    } catch (err) {
-      console.error(err)
+  if (isCancelling.value) {
+    return
+  }
+
+  isCancelling.value = true
+
+  try {
+    if (isDeploying.value) {
+      await abortDeploy?.()
+    } else if (vmRef.value !== undefined) {
+      await xapi.vm.delete(vmRef.value, { deleteDisks: true })
     }
+  } catch (err) {
+    console.error(err)
+  } finally {
+    resetValues()
   }
 }
 </script>
