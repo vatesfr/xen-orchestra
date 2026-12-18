@@ -316,10 +316,12 @@ It stops, between two operations (an operation started completes):
   to its end, so that the cache and the journal record these changes;
 - the merge worker is not queued.
 
-Once the run is aborted, the snapshot retention, the removal of the snapshot data and the retention run in cleanup
-subtasks (`snapshot retention`, `snapshot data removal`, `retention`, see `runCleanupStep()`): the skip of the cleanup
-ends such a subtask with a failure before it starts, and the run goes on with its next step. A run that is not aborted
-runs them inline, without a subtask.
+The retention on the source (rolling snapshot, then removal of the snapshot data) and the retention on the destination
+of the aggregated writers run in their own subtasks (`source retention`, `destination retention`, see
+`runCleanupStep()`), so that the log shows them while they wait, e.g. on XAPI retrying the destruction of a snapshot or
+replica still in use. Once the run is aborted, they are cleanup subtasks: the skip of the cleanup ends such a subtask
+with a failure before it starts, and the run goes on with its next step. The other writers apply their retention in
+their export task, or in a `destination retention` cleanup subtask once this task has ended.
 
 It does not stop: the restart of a VM shut down for an offline backup, the restore of the VM's blocked operations,
 and the release of the remote lock of the VM.

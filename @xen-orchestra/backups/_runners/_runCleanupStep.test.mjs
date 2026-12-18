@@ -22,11 +22,23 @@ async function runInBackupTask(fn) {
 }
 
 describe('runCleanupStep()', () => {
-  it('runs the step inline in a run that is not aborted', async () => {
+  it('runs the step in a subtask of a run that is not aborted', async () => {
     const { result, subtasks } = await runInBackupTask(() => runCleanupStep('retention', async () => 'done'))
 
     assert.equal(result, 'done')
-    assert.deepEqual(subtasks, [])
+    assert.deepEqual(subtasks, [{ name: 'retention', status: 'success' }])
+  })
+
+  it('aborts the step of a run that is not aborted yet when the run is aborted', async () => {
+    let stepAborted
+    await runInBackupTask(task =>
+      runCleanupStep('retention', async () => {
+        task.abort()
+        stepAborted = Task.abortSignal.aborted
+      })
+    ).catch(() => {})
+
+    assert.equal(stepAborted, true)
   })
 
   it('runs the step in a cleanup subtask once the run is aborted', async () => {
