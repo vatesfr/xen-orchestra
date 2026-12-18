@@ -13,6 +13,9 @@ const DOCKING_ISO_NAME_RE = /^vates-autopilot-docking-(\d{8}T\d{6}Z)-(?:[0-9a-f]
  */
 export const LATEST_DOCKING_ISO_VERSION = '20261218T080718Z-6.12.0'
 
+// where Vates publishes the latest docking ISO, to show in the messages about a missing or outdated ISO
+export const LATEST_DOCKING_ISO_URL = `http://xoa.io/vates-autopilot-docking-${LATEST_DOCKING_ISO_VERSION}.iso`
+
 /**
  * Whether a VDI is the docking ISO: `vates-autopilot-docking-20261018T084512Z-0d5f013b.iso` or
  * `vates-autopilot-docking-20261018T084512Z-1.2.0.iso`.

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { Task } from '@xen-orchestra/mixins/Tasks.mjs'
 
 import { diagnoseOffline, findDockingIso, dockImportedVm } from './_docking.mjs'
-import { LATEST_DOCKING_ISO_VERSION } from './_dockingInputs.mjs'
+import { LATEST_DOCKING_ISO_URL, LATEST_DOCKING_ISO_VERSION } from './_dockingInputs.mjs'
 
 const VM_REF = 'OpaqueRef:vm'
 const CONTEXT = { vmId: 'vm-uuid', sourceVmId: '54' }
@@ -205,7 +205,7 @@ test('findDockingIso', async t => {
     const name = 'vates-autopilot-docking-20261101T120000Z-12345678.iso'
     assert.equal((await task.run(() => findDockingIso(poolWith(name), CONTEXT))).name_label, name)
     assert.deepEqual(steps, [
-      `warning: the docking ISO ${name} is older than the latest one, vates-autopilot-docking-${LATEST_DOCKING_ISO_VERSION}.iso: deploy it on the pool`,
+      `warning: the docking ISO ${name} is older than the latest one: deploy ${LATEST_DOCKING_ISO_URL} on the pool`,
       'import: success',
     ])
   })

@@ -18,7 +18,7 @@ import {
   isDockingIsoName,
   isDockingIsoOutdated,
   isDockingDone,
-  LATEST_DOCKING_ISO_VERSION,
+  LATEST_DOCKING_ISO_URL,
   readDockingOutput,
   userdeviceOfXvd,
 } from './_dockingInputs.mjs'
@@ -50,7 +50,7 @@ export function findDockingIso(xapi, context) {
   )
   if (isos.length === 0) {
     const error = new Error(
-      'no docking ISO vates-autopilot-docking-<YYYYMMDDTHHMMSSZ>-<commit or version>.iso in the pool'
+      `no docking ISO vates-autopilot-docking-<YYYYMMDDTHHMMSSZ>-<commit or version>.iso in the pool: deploy ${LATEST_DOCKING_ISO_URL} on the pool`
     )
     error.code = 'DOCKING_ISO_NOT_FOUND'
     Object.assign(error, context)
@@ -59,7 +59,7 @@ export function findDockingIso(xapi, context) {
   const iso = isos.reduce((latest, vdi) => (vdi.name_label > latest.name_label ? vdi : latest))
   if (isDockingIsoOutdated(iso.name_label)) {
     Task.warning(
-      `the docking ISO ${iso.name_label} is older than the latest one, vates-autopilot-docking-${LATEST_DOCKING_ISO_VERSION}.iso: deploy it on the pool`
+      `the docking ISO ${iso.name_label} is older than the latest one: deploy ${LATEST_DOCKING_ISO_URL} on the pool`
     )
   }
   return iso
