@@ -16,7 +16,9 @@ import {
   getBlockingFindings,
   guestLogsOf,
   isDockingIsoName,
+  isDockingIsoOutdated,
   isDockingDone,
+  LATEST_DOCKING_ISO_URL,
   readDockingOutput,
   userdeviceOfXvd,
 } from './_dockingInputs.mjs'
@@ -39,6 +41,8 @@ const TOOLS_USERDEVICE = '25'
  * The most recent docking ISO deployed on the pool as an ISO SR VDI: its name starts with the date and time of its
  * build, `vates-autopilot-docking-<YYYYMMDDTHHMMSSZ>-<commit or version>.iso`, the last one by name is the most
  * recent. A name without that structure is ignored: it could not be ordered.
+ *
+ * An ISO older than the latest Vates build is used anyway, with a warning in the current task.
  */
 export function findDockingIso(xapi, context) {
   const isos = Object.values(xapi.objects.indexes.type.VDI ?? {}).filter(
@@ -46,13 +50,19 @@ export function findDockingIso(xapi, context) {
   )
   if (isos.length === 0) {
     const error = new Error(
-      'no docking ISO vates-autopilot-docking-<YYYYMMDDTHHMMSSZ>-<commit or version>.iso in the pool'
+      `no docking ISO vates-autopilot-docking-<YYYYMMDDTHHMMSSZ>-<commit or version>.iso in the pool: deploy ${LATEST_DOCKING_ISO_URL} on the pool`
     )
     error.code = 'DOCKING_ISO_NOT_FOUND'
     Object.assign(error, context)
     throw error
   }
-  return isos.reduce((latest, vdi) => (vdi.name_label > latest.name_label ? vdi : latest))
+  const iso = isos.reduce((latest, vdi) => (vdi.name_label > latest.name_label ? vdi : latest))
+  if (isDockingIsoOutdated(iso.name_label)) {
+    Task.warning(
+      `the docking ISO ${iso.name_label} is older than the latest one: deploy ${LATEST_DOCKING_ISO_URL} on the pool`
+    )
+  }
+  return iso
 }
 
 const findToolsIso = xapi =>

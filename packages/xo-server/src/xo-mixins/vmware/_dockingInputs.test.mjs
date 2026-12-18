@@ -12,6 +12,8 @@ import {
   isDockingDone,
   isFirstBootLeftToXo,
   isDockingIsoName,
+  isDockingIsoOutdated,
+  LATEST_DOCKING_ISO_VERSION,
   readFirstBootState,
   readDockingOutput,
   userdeviceOfXvd,
@@ -215,6 +217,18 @@ test('isDockingIsoName', () => {
   // the former name
   assert.equal(isDockingIsoName('xo-docking-20261018-0d5f013b.iso'), false)
   assert.equal(isDockingIsoName('guest-tools.iso'), false)
+})
+
+test('isDockingIsoOutdated', () => {
+  const [latestBuildDate] = LATEST_DOCKING_ISO_VERSION.split('-')
+  assert.equal(isDockingIsoOutdated(`vates-autopilot-docking-${LATEST_DOCKING_ISO_VERSION}.iso`), false)
+  // the build date and time order the builds, not the suffix
+  assert.equal(isDockingIsoOutdated(`vates-autopilot-docking-${latestBuildDate}-1.0.0.iso`), false)
+  assert.equal(isDockingIsoOutdated(`vates-autopilot-docking-${latestBuildDate}-00000000-dirty.iso`), false)
+  assert.equal(isDockingIsoOutdated('vates-autopilot-docking-20261001T000000Z-ffffffff.iso'), true)
+  assert.equal(isDockingIsoOutdated('vates-autopilot-docking-29991231T235959Z-00000000.iso'), false)
+  // decides a warning only: never throws
+  assert.equal(isDockingIsoOutdated('vates-autopilot-docking-latest.iso'), false)
 })
 
 test('first boot state', () => {
