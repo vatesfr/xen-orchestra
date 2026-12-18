@@ -11,7 +11,7 @@ export const useUpgradablePackageColumns = defineColumns(() => {
   return {
     checkbox: useCheckboxColumn(),
     name: useTextColumn({ headerLabel: () => t('package') }),
-    version: useTextColumn({ headerLabel: () => t('version') }),
+    version: useTruncatedTextColumn({ headerLabel: () => t('version') }),
     release: useTagColumn({ headerLabel: () => t('release') }),
     description: useTruncatedTextColumn({ headerLabel: () => t('description') }),
   }
