@@ -852,7 +852,6 @@ export type XoTask = {
       | 'server'
       | 'task'
       | 'user'
-      | 'xo-config-backup-archive'
       | 'acl-privilege'
       | 'acl-role'
     params?: Record<string, unknown>

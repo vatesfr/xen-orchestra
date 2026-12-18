@@ -3,6 +3,7 @@ import { beforeEach, describe, it } from 'node:test'
 import { fetchMiddlewares } from 'tsoa'
 import type { NextFunction, Response } from 'express'
 import { forbiddenOperation, invalidParameters, noSuchObject } from 'xo-common/api-errors.js'
+import type { XoPool, XoPoolBackupArchive } from '@vates/types'
 
 import type { AuthenticatedRequest } from '../helpers/helper.type.mjs'
 import { iocContainer } from '../ioc/ioc.mjs'
@@ -273,7 +274,7 @@ describe('BackupArchiveController.restoreVm', () => {
 
     const privilege = (resource: string, action: string) => ({ action, effect: 'allow', resource })
     const allPrivileges = () => [
-      privilege('backup-archive', 'restore'),
+      privilege('backup-archive', 'restore:vm'),
       privilege('backup-archive', 'read'),
       privilege('sr', 'import:vm'),
     ]
@@ -289,7 +290,7 @@ describe('BackupArchiveController.restoreVm', () => {
     })
 
     for (const [resource, action] of [
-      ['backup-archive', 'restore'],
+      ['backup-archive', 'restore:vm'],
       ['backup-archive', 'read'],
       ['sr', 'import:vm'],
     ] as const) {
@@ -333,4 +334,87 @@ describe('getArchiveIdsToCheckForDeletion()', () => {
   it('checks nothing for an administrator, who needs no privilege', () => {
     assert.deepEqual(getIds('admin', { ids: [archiveId] }), [])
   })
+})
+
+const POOL_UUID = 'b7569d99-30f8-178a-7d94-801de3e29b5b'
+const OTHER_POOL_ID = '355ee47d-ff4c-4924-3db2-fd86ae629676'
+const POOL_ARCHIVE_ID = `231264c3-af43-4ec0-a3be-394c5b1fdbfc/xo-pool-metadata-backups/8db1c2da-2635-436f-8f78-62079fea3aa6/${POOL_UUID}/20250801T080832Z`
+
+function createPoolController({ connectedPools = [POOL_UUID, OTHER_POOL_ID] }: { connectedPools?: string[] } = {}) {
+  const calls: unknown[][] = []
+  const tasks: unknown[] = []
+  const restApi = {
+    getObject: (id: string, type: string) => {
+      if (!connectedPools.includes(id)) {
+        throw noSuchObject(id, type)
+      }
+      return { id, uuid: id, type }
+    },
+    tasks: {
+      create: (properties: unknown) => {
+        tasks.push(properties)
+        return { id: 'task-1', properties, run: (fn: () => unknown) => fn() }
+      },
+    },
+  } as unknown as RestApi
+  const service = {
+    getPoolBackupArchive: async (id: XoPoolBackupArchive['id']) => {
+      if (id !== POOL_ARCHIVE_ID) {
+        throw noSuchObject(id, 'backup-archive')
+      }
+      return { id, pool: { uuid: POOL_UUID } }
+    },
+    restorePoolMetadata: async (...args: unknown[]) => {
+      calls.push(args)
+    },
+  } as unknown as BackupArchiveService
+
+  return { calls, controller: new BackupArchiveController(restApi, service), tasks }
+}
+
+describe('BackupArchiveController.restorePoolMetadata', () => {
+  it('restores on the pool of the archive in a task', async () => {
+    const { calls, controller, tasks } = createPoolController()
+
+    await controller.restorePoolMetadata(POOL_ARCHIVE_ID, undefined, true)
+
+    assert.deepEqual(calls, [[POOL_ARCHIVE_ID, undefined]])
+    assert.deepEqual(tasks, [
+      {
+        name: 'REST API: restore pool metadata',
+        objectId: POOL_ARCHIVE_ID,
+        objectType: 'backup-archive',
+        params: undefined,
+        type: 'xo:rest-api:action',
+      },
+    ])
+    assert.equal(controller.getStatus(), 204)
+  })
+
+  it('restores on the given pool and records the body in the task', async () => {
+    const { calls, controller, tasks } = createPoolController()
+    const body = { poolId: OTHER_POOL_ID }
+
+    assert.deepEqual(await controller.restorePoolMetadata(POOL_ARCHIVE_ID, body), { taskId: 'task-1' })
+
+    assert.deepEqual(calls, [[POOL_ARCHIVE_ID, OTHER_POOL_ID]])
+    assert.deepEqual((tasks[0] as { params: unknown }).params, body)
+    assert.equal(controller.getStatus(), 202)
+  })
+
+  for (const [label, id, body, connectedPools, type] of [
+    ['the archive is unknown', 'unknown', undefined, undefined, 'backup-archive'],
+    ['the given pool is unknown', POOL_ARCHIVE_ID, { poolId: 'unknown' as XoPool['id'] }, undefined, 'pool'],
+    ['the pool of the archive is not connected', POOL_ARCHIVE_ID, undefined, [OTHER_POOL_ID], 'pool'],
+  ] as const) {
+    it(`throws noSuchObject before creating a task when ${label}`, async () => {
+      const { calls, controller, tasks } = createPoolController({
+        connectedPools: connectedPools as string[] | undefined,
+      })
+
+      await assert.rejects(controller.restorePoolMetadata(id, body), error => noSuchObject.is(error, { type }))
+      assert.deepEqual(tasks, [])
+      assert.deepEqual(calls, [])
+    })
+  }
 })

@@ -12,9 +12,11 @@
 - [XOA/Updates] On an airgap appliance, show "Airgap XOA - no online upgrade available" instead of an update error (PR [#11089](https://github.com/vatesfr/xen-orchestra/pull/11089))
 - [Backups] From XO 5, a running backup or mirror backup job can be cancelled again from the backup overview, and the cleanup of an aborted backup job can be stopped from the tasks view ("Stop cleanup now"). An abort refused by XO now shows an error (PR [#11068](https://github.com/vatesfr/xen-orchestra/pull/11068))
 - [REST API] `POST /rest/v0/backup-archives/{id}/actions/restore_vm` restores a VM backup archive on an SR and returns the id of the restored VM (PR [#11067](https://github.com/vatesfr/xen-orchestra/pull/11067))
+- [REST API] The XO configuration is now restored with `POST /rest/v0/backup-archives/{id}/actions/restore_xo_config`, which needs the `restore:xo-config` privilege on `backup-archive`. `/rest/v0/xo-config-backup-archives` is removed: its archives are listed by `GET /rest/v0/backup-archives` (PR [#11065](https://github.com/vatesfr/xen-orchestra/pull/11065))
 - [Backups] The retention on the source (rolling snapshot, removal of the snapshot data) and on the destination runs in its own subtask of the backup log (`source retention`, `destination retention`), and each retry of XAPI to destroy a snapshot or a replica still in use (`VDI_IN_USE`) is reported as a warning of this subtask: a run waiting on it no longer looks stuck after `clean-vm` (PR [#11029](https://github.com/vatesfr/xen-orchestra/pull/11029))
 - [REST API] Expose the size transferred by each VM backup (`transferredSize`), to measure the network usage of backups (PR [#11092](https://github.com/vatesfr/xen-orchestra/pull/11092))
 - [XO6/Tasks] Show the object of each task (VM, host, pool, SR or server) next to its name and in its details, and filter the tasks by object or by ID (PR [#11105](https://github.com/vatesfr/xen-orchestra/pull/11105))
+- [REST API] Restore the metadata of a pool from a backup archive with `POST /rest/v0/backup-archives/{id}/actions/restore_pool_metadata`, on the pool it was backed up from or on another one given as `poolId`, which needs the `restore:pool-metadata` and `read` privileges on `backup-archive` (PR [#11066](https://github.com/vatesfr/xen-orchestra/pull/11066))
 
 ### Bug fixes
 
