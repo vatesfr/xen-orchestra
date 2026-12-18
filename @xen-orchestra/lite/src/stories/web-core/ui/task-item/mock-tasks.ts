@@ -4,6 +4,7 @@ export const pendingBackupTask: Task = {
   id: '1',
   name: 'VM backup',
   status: 'pending',
+  abortable: true,
   progress: 45,
   subtasks: [
     { id: '1-1', name: 'Snapshot', status: 'success', progress: 100, end: Date.now() - 3 * 60_000 },
@@ -46,6 +47,7 @@ export const deepNestedTask: Task = {
   id: '5',
   name: 'VM backup',
   status: 'pending',
+  abortable: true,
   progress: 60,
   subtasks: [
     {
@@ -78,6 +80,8 @@ export const pendingFullProgressTask: Task = {
   id: '7',
   name: 'Finalize export',
   status: 'pending',
+  abortable: true,
+  abortRequested: true,
   progress: 100,
   start: Date.now() - 60_000,
   infos: [{ message: 'Waiting for cleanup', data: null }],
@@ -137,6 +141,7 @@ export const longNameTask: Task = {
   id: '11',
   name: 'Very long task name that should wrap gracefully in the task list UI when space is limited',
   status: 'pending',
+  abortable: true,
   progress: 8,
   start: Date.now() - 2 * 60 * 60_000,
 }
