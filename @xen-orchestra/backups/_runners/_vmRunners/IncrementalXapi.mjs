@@ -58,6 +58,7 @@ export const IncrementalXapi = class IncrementalXapiVmBackupRunner extends Abstr
       preferNbd: this._settings.preferNbd,
       // the reads of the disks stop once the backup is aborted
       signal: Task.abortSignal,
+      exportFormat: this._settings.exportFormat,
     })
 
     // the disks are opened by the writers, just before their transfer
