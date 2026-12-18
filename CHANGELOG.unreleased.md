@@ -47,6 +47,7 @@
 - @xen-orchestra/backups minor
 - @xen-orchestra/mixins patch
 - @xen-orchestra/proxy minor
+- @xen-orchestra/qa-test minor
 - @xen-orchestra/rest-api minor
 - @xen-orchestra/web-core patch
 - @xen-orchestra/xapi patch
