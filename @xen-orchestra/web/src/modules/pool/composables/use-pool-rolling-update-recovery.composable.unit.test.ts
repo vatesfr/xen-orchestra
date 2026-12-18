@@ -24,8 +24,8 @@ function createRecovery(status: PoolRollingUpdateRecovery['status']) {
   return { status } as PoolRollingUpdateRecovery
 }
 
-function mountRecovery(poolId = ref(POOL_ID)) {
-  return mountComposable(() => usePoolRollingUpdateRecovery(poolId)).wrapper.vm
+function mountRecovery(poolId = ref(POOL_ID), isEnabled = ref(true)) {
+  return mountComposable(() => usePoolRollingUpdateRecovery(poolId, isEnabled)).wrapper.vm
 }
 
 // A request of which the test chooses when it answers
@@ -200,6 +200,78 @@ describe('pool change', () => {
     await flushPromises()
 
     expect(vm.recovery).toBeUndefined()
+  })
+})
+
+describe('disabled', () => {
+  it('does not read the record', async () => {
+    const vm = mountRecovery(ref(POOL_ID), ref(false))
+    await flushPromises()
+
+    await vm.reloadRecovery()
+
+    expect(fetchGetMock).not.toHaveBeenCalled()
+    expect(vm.recovery).toBeUndefined()
+    expect(vm.isRecoveryReady).toBe(false)
+  })
+
+  it('reads the record once enabled', async () => {
+    const recovery = createRecovery('running')
+    fetchGetMock.mockResolvedValue(recovery)
+
+    const isEnabled = ref(false)
+    const vm = mountRecovery(ref(POOL_ID), isEnabled)
+
+    isEnabled.value = true
+    await flushPromises()
+
+    expect(vm.recovery).toBe(recovery)
+    expect(vm.isRecoveryReady).toBe(true)
+  })
+
+  it('forgets the record and its error once disabled', async () => {
+    fetchGetMock.mockResolvedValue(createRecovery('running'))
+
+    const isEnabled = ref(true)
+    const vm = mountRecovery(ref(POOL_ID), isEnabled)
+    await flushPromises()
+
+    fetchGetMock.mockRejectedValue(createApiError(500))
+    await vm.reloadRecovery()
+
+    isEnabled.value = false
+    await flushPromises()
+
+    expect(vm.recovery).toBeUndefined()
+    expect(vm.hasRecoveryError).toBe(false)
+    expect(vm.isRecoveryReady).toBe(false)
+  })
+
+  it('ignores the answer of a request pending when it is disabled', async () => {
+    const pending = createPendingRequest()
+    fetchGetMock.mockReturnValue(pending.request)
+
+    const isEnabled = ref(true)
+    const vm = mountRecovery(ref(POOL_ID), isEnabled)
+
+    isEnabled.value = false
+    await flushPromises()
+
+    pending.answer(createRecovery('running'))
+    await flushPromises()
+
+    expect(vm.recovery).toBeUndefined()
+    expect(vm.isRecoveryReady).toBe(false)
+  })
+
+  it('does not poll', async () => {
+    vi.useFakeTimers()
+
+    mountRecovery(ref(POOL_ID), ref(false))
+
+    await vi.advanceTimersByTimeAsync(30_000)
+
+    expect(fetchGetMock).not.toHaveBeenCalled()
   })
 })
 

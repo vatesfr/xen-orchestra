@@ -5,6 +5,7 @@ import type { NewVdiPayload, VdiBasePayload } from '@/modules/vdi/jobs/xo-vdi-cr
 import type { ImportVdiPayload } from '@/modules/vdi/jobs/xo-vdi-import.job.ts'
 import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
 import { ONE_GB, VDI_SOURCE } from '@/shared/constants.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createSr } from '@/test/create-sr.ts'
 import { createVdi } from '@/test/create-vdi.ts'
 import { createVm } from '@/test/create-vm.ts'
@@ -33,6 +34,23 @@ export const VDI_FORM_OTHER_SR = createSr({
   id: 'sr-other' as FrontXoSr['id'],
   name_label: 'Other SR',
   $pool: VDI_FORM_VM.$pool,
+})
+
+// What allows a non-admin to create an empty VDI on that SR
+export function createEmptyVdiPrivilege(sr: FrontXoSr = VDI_FORM_SR) {
+  return createPrivilege({ resource: 'vdi', action: 'create', selector: `srId:${sr.id}` })
+}
+
+// What allows a non-admin to import a file as a VDI of that SR
+export function createVdiUploadPrivilege(sr: FrontXoSr = VDI_FORM_SR) {
+  return createPrivilege({ resource: 'sr', action: 'import:vdi:upload', selector: `id:${sr.id}` })
+}
+
+// What allows a non-admin to attach a VDI to the VM
+export const VDI_ATTACH_PRIVILEGE = createPrivilege({
+  resource: 'vbd',
+  action: 'create',
+  selector: `VM:${VDI_FORM_VM.id}`,
 })
 
 export const VDI_FORM_FILE = createFile('my-disk.raw')

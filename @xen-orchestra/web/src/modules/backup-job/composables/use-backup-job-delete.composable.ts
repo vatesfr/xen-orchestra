@@ -28,6 +28,7 @@ export function useBackupJobDelete(rawBackupJobs: MaybeRefOrGetter<FrontAnyXoBac
     canRun: canDeleteBackupJobs,
     isRunning: isDeletingBackupJobs,
     errorMessage: deleteBackupJobsErrorMessage,
+    isRestricted: isDeleteBackupJobsRestricted,
   } = useXoBackupJobDeleteJob(backupJobs)
 
   function runDelete() {
@@ -84,5 +85,6 @@ export function useBackupJobDelete(rawBackupJobs: MaybeRefOrGetter<FrontAnyXoBac
     canDeleteBackupJobs,
     isDeletingBackupJobs,
     deleteBackupJobsErrorMessage,
+    isDeleteBackupJobsRestricted,
   }
 }

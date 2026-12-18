@@ -6,6 +6,7 @@ import { createJobStub } from '@/test/create-job-result.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { itRunsJobFromDrawer } from '@/test/drawer-job.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import { type Component, type MaybeRefOrGetter, type Ref, toValue } from 'vue'
@@ -51,6 +52,18 @@ describe('job', () => {
     expect(result.canEditVm).toBe(false)
     expect(result.isEditingVm).toBe(true)
     expect(result.editVmErrorMessage).toBe('Edit in progress')
+  })
+})
+
+describe('isEditVmRestricted', () => {
+  it('is not set for an admin', () => {
+    expect(mountVmEdit(createVm()).isEditVmRestricted).toBe(false)
+  })
+
+  it('is set for a user allowed to edit no field of the VM', () => {
+    currentUserMock.setAdmin(false)
+
+    expect(mountVmEdit(createVm()).isEditVmRestricted).toBe(true)
   })
 })
 

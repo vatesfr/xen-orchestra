@@ -5,6 +5,7 @@
     icon="fa:plus"
     :hint="openCreateOrImportDrawerErrorMessage"
     :disabled="!canOpenCreateOrImportDrawer"
+    :restricted="isOpenCreateOrImportDrawerRestricted"
     :busy="isCreatingVdi"
     @click="openCreateOrImportDrawer()"
   >
@@ -24,6 +25,11 @@ const { target } = defineProps<{
 
 const { t } = useI18n()
 
-const { openCreateOrImportDrawer, isCreatingVdi, canOpenCreateOrImportDrawer, openCreateOrImportDrawerErrorMessage } =
-  useVdiCreateOrImport(() => target)
+const {
+  openCreateOrImportDrawer,
+  isCreatingVdi,
+  canOpenCreateOrImportDrawer,
+  openCreateOrImportDrawerErrorMessage,
+  isOpenCreateOrImportDrawerRestricted,
+} = useVdiCreateOrImport(() => target)
 </script>

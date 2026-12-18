@@ -2,12 +2,14 @@ import { xoBackupJobsArg } from '@/modules/backup-job/jobs/xo-backup-job-args.ts
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import { useXoBackupLogCollection } from '@/modules/backup-log/remote-resources/use-xo-backup-log-collection.ts'
 import { useXoScheduleCollection } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
 
 export const useXoBackupJobRunJob = defineJob('backup-job.run', [xoBackupJobsArg], () => {
   const { t } = useI18n()
+  const { requireAdmin } = useJobPrivilegeRequirement()
   const { schedulesByJobId } = useXoScheduleCollection()
   const { backupLogsByJobId } = useXoBackupLogCollection()
 
@@ -51,6 +53,8 @@ export const useXoBackupJobRunJob = defineJob('backup-job.run', [xoBackupJobsArg
       if (backupJobs.some(isAlreadyRunning)) {
         throw new JobError(t('job:backup-job-run:already-running', { n: backupJobs.length }))
       }
+
+      requireAdmin()
     },
   }
 })

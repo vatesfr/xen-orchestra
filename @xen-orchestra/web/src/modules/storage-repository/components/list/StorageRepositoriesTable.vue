@@ -127,7 +127,7 @@ const { HeadCells, BodyCells } = useSrColumns({
 
     const { srStatusIcon } = useXoSrUtils(sr, () => scope)
 
-    const { deleteSrs, canDeleteSrs, isDeletingSrs } = useSrDelete(() => [sr])
+    const { deleteSrs, canDeleteSrs, isDeletingSrs, isDeleteSrsRestricted } = useSrDelete(() => [sr])
 
     const {
       connectSrs,
@@ -138,6 +138,8 @@ const { HeadCells, BodyCells } = useSrColumns({
       isDisconnectingSrs,
       connectSrsErrorMessage,
       disconnectSrsErrorMessage,
+      isConnectSrsRestricted,
+      isDisconnectSrsRestricted,
       connectionTargetCount,
       disconnectionTargetCount,
     } = useSrConnection({
@@ -179,6 +181,7 @@ const { HeadCells, BodyCells } = useSrColumns({
               onClick: () => connectSrs(),
               busy: isConnectingSrs.value,
               disabled: !canConnectSrs.value,
+              restricted: isConnectSrsRestricted.value,
               hint: connectSrsErrorMessage.value,
             },
             {
@@ -187,6 +190,7 @@ const { HeadCells, BodyCells } = useSrColumns({
               onClick: () => disconnectSrs(),
               busy: isDisconnectingSrs.value,
               disabled: !canDisconnectSrs.value,
+              restricted: isDisconnectSrsRestricted.value,
               hint: disconnectSrsErrorMessage.value,
             },
             {
@@ -194,6 +198,7 @@ const { HeadCells, BodyCells } = useSrColumns({
               icon: 'action:delete',
               onClick: () => deleteSrs(),
               disabled: !canDeleteSrs.value,
+              restricted: isDeleteSrsRestricted.value,
               busy: isDeletingSrs.value,
               accent: 'danger',
             },

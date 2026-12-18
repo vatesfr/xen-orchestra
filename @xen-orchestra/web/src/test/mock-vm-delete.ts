@@ -10,6 +10,7 @@ export const vmDeleteMock = {
   deleteVms: vi.fn(),
   isDeletingVms: ref(false),
   deleteVmsErrorMessage: ref<string>(),
+  isDeleteVmsRestricted: ref(false),
   // Whether the VMs are being deleted
   setDeleting(isDeletingVms: boolean) {
     this.isDeletingVms.value = isDeletingVms
@@ -18,16 +19,21 @@ export const vmDeleteMock = {
   setBlocked(errorMessage: string) {
     this.deleteVmsErrorMessage.value = errorMessage
   },
+  setRestricted(isRestricted: boolean) {
+    this.isDeleteVmsRestricted.value = isRestricted
+  },
   reset() {
     this.useVmDelete.mockReset()
     this.deleteVms.mockReset()
     this.isDeletingVms.value = false
     this.deleteVmsErrorMessage.value = undefined
+    this.isDeleteVmsRestricted.value = false
     this.useVmDelete.mockReturnValue({
       deleteVms: this.deleteVms,
       isDeletingVms: this.isDeletingVms,
       canDeleteVms: computed(() => this.deleteVmsErrorMessage.value === undefined),
       deleteVmsErrorMessage: this.deleteVmsErrorMessage,
+      isDeleteVmsRestricted: this.isDeleteVmsRestricted,
     })
   },
 }

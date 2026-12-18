@@ -64,7 +64,7 @@ export class AggregatedIncrementalXapiWriter extends AbstractAggregatedXapiWrite
   // remove the backups and remove the entries
   async cleanup() {
     debug('cleanup')
-    await runCleanupStep('retention', () => this.deleteOldReplicas())
+    await runCleanupStep('destination retention', () => this.deleteOldReplicas())
     await Promise.all(this.writers.map(writer => writer.cleanup()))
   }
 

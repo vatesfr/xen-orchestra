@@ -18,6 +18,7 @@ export function useNetworkDelete(rawNetworks: MaybeRefOrGetter<FrontXoNetwork[]>
     isRunning: isDeletingNetworks,
     errorMessage: deleteNetworksErrorMessage,
     error: deleteNetworksError,
+    isRestricted: isDeleteNetworksRestricted,
   } = useXoNetworkDeleteJob(networks)
 
   const subject = computed(() => {
@@ -63,5 +64,5 @@ export function useNetworkDelete(rawNetworks: MaybeRefOrGetter<FrontXoNetwork[]>
     })
   }
 
-  return { deleteNetworks, canDeleteNetworks, isDeletingNetworks }
+  return { deleteNetworks, canDeleteNetworks, isDeletingNetworks, isDeleteNetworksRestricted }
 }
