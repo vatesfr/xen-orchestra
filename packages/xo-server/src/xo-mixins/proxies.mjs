@@ -19,7 +19,7 @@ import { readChunk, readChunkStrict } from '@vates/read-chunk'
 import { Readable } from 'node:stream'
 import { Ref } from 'xen-api'
 import { synchronized } from 'decorator-synchronized'
-import { timeout } from 'promise-toolbox'
+import { retry, timeout } from 'promise-toolbox'
 
 import Collection from '../collection/redis.mjs'
 import patch from '../patch.mjs'
@@ -28,6 +28,10 @@ import { extractIpFromVmNetworks } from '../_extractIpFromVmNetworks.mjs'
 import { generateToken } from '../utils.mjs'
 
 const PROXY_UNREACHABLE = 'PROXY_UNREACHABLE'
+
+const CONNECTION_LOST_CODES = ['ECONNRESET', 'UND_ERR_SOCKET']
+
+const UPDATER_STATE_RETRY_DELAY = 5e3
 
 const DEBOUNCE_TIME_PROXY_STATE = 60000
 const DEBOUNCE_TIME_PROXY_LICENSE = 24 * 60 * 60 * 1000
@@ -271,12 +275,28 @@ export default class Proxy {
       await this.updateProxyAppliance(id, { upgrade: true })
     } else {
       // quick API upgrade
-      await this.callProxyMethod(id, 'appliance.updater.upgrade', undefined, {
-        timeout: this._app.config.getDuration('xo-proxy.xoaUpgradeTimeout'),
-      })
+      const timeout = this._app.config.getDuration('xo-proxy.xoaUpgradeTimeout')
+      try {
+        await this.callProxyMethod(id, 'appliance.updater.upgrade', undefined, { timeout })
+      } catch (error) {
+        // the proxy restarts at the end of a successful upgrade, before answering
+        if (!CONNECTION_LOST_CODES.includes(error.cause?.code) || !(await this._isProxyUpToDate(id, timeout))) {
+          throw error
+        }
+      }
     }
 
     this.getProxyApplianceUpdaterState(REMOVE_CACHE_ENTRY, id)
+  }
+
+  async _isProxyUpToDate(id, timeout) {
+    const deadline = Date.now() + timeout
+    const { state } = await retry(() => this.callProxyMethod(id, 'appliance.updater.getState'), {
+      delay: UPDATER_STATE_RETRY_DELAY,
+      retries: Infinity,
+      when: error => error.code === PROXY_UNREACHABLE && Date.now() < deadline,
+    })
+    return state === 'xoa-up-to-date'
   }
 
   async updateProxyAppliance(id, { httpProxy, register = false, upgrade = false, xoaPassword }) {

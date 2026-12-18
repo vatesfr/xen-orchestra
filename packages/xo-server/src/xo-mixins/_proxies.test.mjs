@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { describe, it } from 'node:test'
+import { afterEach, beforeEach, describe, it, mock } from 'node:test'
+import { setImmediate } from 'node:timers/promises'
 import { invalidParameters, objectAlreadyExists } from 'xo-common/api-errors.js'
 
 import Proxies from './proxies.mjs'
@@ -111,4 +112,101 @@ describe('updateProxy', () => {
     )
     assert.deepEqual(updated, [])
   })
+})
+
+describe('upgradeProxyAppliance', () => {
+  const UPGRADE = 'appliance.updater.upgrade'
+  const GET_STATE = 'appliance.updater.getState'
+
+  const unreachable = causeCode =>
+    Object.assign(new TypeError('fetch failed', { cause: { code: causeCode } }), { code: 'PROXY_UNREACHABLE' })
+
+  beforeEach(() => mock.timers.enable({ apis: ['Date', 'setTimeout'] }))
+  afterEach(() => mock.timers.reset())
+
+  // `getStates` are the successive results of GET_STATE, the last one is repeated
+  const upgrade = async ({ upgradeError, getStates = [] }) => {
+    const { proxies } = createProxies({ vmUuid: VM_UUID })
+    proxies._app.config.getDuration = () => 5 * 60e3
+    proxies.getProxyApplianceUpdaterState = () => {}
+
+    const calls = []
+    proxies.callProxyMethod = async (id, method) => {
+      calls.push(method)
+      const result = method === UPGRADE ? upgradeError : getStates.length > 1 ? getStates.shift() : getStates[0]
+      if (result instanceof Error) {
+        throw result
+      }
+      return result
+    }
+
+    const run = { settled: false }
+    const [result] = await Promise.all([
+      proxies
+        .upgradeProxyAppliance(PROXY_ID, { ignoreRunningJobs: true })
+        .then(
+          () => ({}),
+          error => ({ error })
+        )
+        .finally(() => {
+          run.settled = true
+        }),
+      (async () => {
+        while (!run.settled) {
+          await setImmediate()
+          mock.timers.tick(5e3)
+        }
+      })(),
+    ])
+    return { calls, ...result }
+  }
+
+  it('does not check the state when the proxy answers', async () => {
+    const { calls, error } = await upgrade({})
+
+    assert.equal(error, undefined)
+    assert.deepEqual(calls, [UPGRADE])
+  })
+
+  for (const code of ['ECONNRESET', 'UND_ERR_SOCKET']) {
+    it(`succeeds when the proxy is up to date after its restart (${code})`, async () => {
+      const { calls, error } = await upgrade({
+        upgradeError: unreachable(code),
+        getStates: [unreachable('ECONNREFUSED'), unreachable('ECONNREFUSED'), { state: 'xoa-up-to-date' }],
+      })
+
+      assert.equal(error, undefined)
+      assert.deepEqual(calls, [UPGRADE, GET_STATE, GET_STATE, GET_STATE])
+    })
+  }
+
+  it('fails with the original error when the proxy still needs an upgrade', async () => {
+    const upgradeError = unreachable('UND_ERR_SOCKET')
+    const { error } = await upgrade({ upgradeError, getStates: [{ state: '-upgrade-needed' }] })
+
+    assert.equal(error, upgradeError)
+  })
+
+  it('fails when the proxy does not come back', async () => {
+    const { calls, error } = await upgrade({
+      upgradeError: unreachable('UND_ERR_SOCKET'),
+      getStates: [unreachable('ECONNREFUSED')],
+    })
+
+    assert.equal(error.code, 'PROXY_UNREACHABLE')
+    assert.ok(calls.length > 2)
+  })
+
+  for (const upgradeError of [
+    unreachable('ECONNREFUSED'),
+    unreachable('UND_ERR_HEADERS_TIMEOUT'),
+    new Error('Checksum Failure'),
+  ]) {
+    it(`fails at once on ${upgradeError.cause?.code ?? upgradeError.message}`, async () => {
+      const { calls, error } = await upgrade({ upgradeError })
+
+      assert.equal(error, upgradeError)
+      assert.deepEqual(calls, [UPGRADE])
+    })
+  }
 })
