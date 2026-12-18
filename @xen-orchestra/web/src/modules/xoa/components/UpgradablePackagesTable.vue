@@ -6,7 +6,7 @@
     <UiToggle v-model="securityOnly">{{ t('os-updates:security-only') }}</UiToggle>
   </div>
 
-  <VtsTable :state :pagination-bindings :selection-bindings sticky="right">
+  <VtsTable :state :pagination-bindings :selection-bindings>
     <thead>
       <tr>
         <HeadCells />
