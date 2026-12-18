@@ -51,7 +51,7 @@ describe('a metadata backup run', () => {
     const { actions } = mountActions(createRun('metadataBackup'))
 
     expect(actions.abortAction).toMatchObject({ disabled: true, hint: t('job:task-abort:not-abortable') })
-    expect(actions.stopCleanupAction).toMatchObject({ disabled: true, hint: t('job:task-abort:not-abortable') })
+    expect(actions.stopCleanupAction).toMatchObject({ disabled: true, hint: t('job:task-stop-cleanup:not-abortable') })
   })
 })
 
