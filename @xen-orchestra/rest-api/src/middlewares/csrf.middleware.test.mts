@@ -23,6 +23,15 @@ describe('rejectCrossSiteMutation', () => {
     it('a safe method, even cross-site with a cookie', () => {
       assert.equal(run('GET', { headers: { 'sec-fetch-site': 'cross-site' } }), undefined)
     })
+    it('a WebSocket upgrade with a cookie + Origin matches Host', () => {
+      assert.equal(
+        run('GET', { headers: { upgrade: 'websocket', origin: 'https://xo.example.com', host: 'xo.example.com' } }),
+        undefined
+      )
+    })
+    it('a WebSocket upgrade with a cookie + Sec-Fetch-Site same-origin', () => {
+      assert.equal(run('GET', { headers: { upgrade: 'websocket', 'sec-fetch-site': 'same-origin' } }), undefined)
+    })
 
     for (const method of UNSAFE) {
       it(`${method} authenticated by basic, even cross-site`, () => {
@@ -74,5 +83,12 @@ describe('rejectCrossSiteMutation', () => {
         assertRejected(run(method, { headers: { origin: 'null', host: 'xo.example.com' } }))
       })
     }
+
+    it('a WebSocket upgrade with a cookie + Sec-Fetch-Site cross-site', () => {
+      assertRejected(run('GET', { headers: { upgrade: 'websocket', 'sec-fetch-site': 'cross-site' } }))
+    })
+    it('a WebSocket upgrade with a cookie + Sec-Fetch-Site same-site (e.g. another subdomain)', () => {
+      assertRejected(run('GET', { headers: { upgrade: 'websocket', 'sec-fetch-site': 'same-site' } }))
+    })
   })
 })

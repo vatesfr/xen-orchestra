@@ -31,7 +31,7 @@ import { defer as deferrable } from 'golike-defer'
 import { limitConcurrency } from 'limit-concurrency-decorator'
 import { parseDuration } from '@vates/parse-duration'
 import { PassThrough, pipeline } from 'stream'
-import { forbiddenOperation, operationFailed } from 'xo-common/api-errors.js'
+import { forbiddenOperation, incorrectState, operationFailed } from 'xo-common/api-errors.js'
 import { parseDateTime, Xapi as XapiBase, XapiDiskSource } from '@xen-orchestra/xapi'
 import { Ref } from 'xen-api'
 import { synchronized } from 'decorator-synchronized'
@@ -447,12 +447,13 @@ export default class Xapi extends XapiBase {
     const vm = this.getObject(vmId)
 
     if (vm.other_config.disable_pv_vnc === '1') {
-      throw new Error('console is disabled for this VM')
+      throw forbiddenOperation('open console', 'the console is disabled for this VM')
     }
 
     const console = find(vm.$consoles, { protocol: 'rfb' })
     if (!console) {
-      throw new Error('no RFB console found')
+      // e.g. a halted VM
+      throw incorrectState({ actual: vm.power_state, expected: 'Running', object: vm.uuid, property: 'power_state' })
     }
 
     return console

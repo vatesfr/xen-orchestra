@@ -74,6 +74,7 @@ import type { UnbrandedVmDashboard, UpdateVmRequestBody } from './vm.type.mjs'
 import type { CreateActionReturnType } from '../abstract-classes/base-controller.mjs'
 import { Task } from '@vates/task'
 import { vmExportCompressDeprecated } from '../middlewares/deprecated.middleware.mjs'
+import { upgradeRequest } from '../helpers/websocket.helper.mjs'
 
 const IGNORED_VDIS_TAG = '[NOSNAP]'
 
@@ -1003,6 +1004,29 @@ export class VmController extends XapiXoController<XoVm> {
       limit,
       privilege: { action: 'read', resource: 'alarm' },
     })
+  }
+
+  /**
+   * Required privilege:
+   * - resource: vm, action: console
+   *
+   * The console of the VM: a WebSocket carrying the VNC protocol (RFB), so the request must be a WebSocket upgrade
+   *
+   * @example id "f07ab729-c0e8-721c-45ec-f11276377030"
+   */
+  @Extension('x-mcp-exposure', 'deny')
+  @Get('{id}/console')
+  @Middlewares(acl({ resource: 'vm', action: 'console', objectId: 'params.id' }))
+  @SuccessResponse(101, 'Switching Protocols')
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(incorrectStateResp.status, 'The VM has no console, e.g. it is halted')
+  @Response(426, 'Not a WebSocket upgrade')
+  openVmConsole(@Request() req: ExRequest, @Path() id: string): Promise<void> {
+    const user = this.restApi.getCurrentUser()
+    return upgradeRequest(req, upgrade =>
+      this.restApi.xoApp.openConsole(id as XoVm['id'], { ...upgrade, req, user, ip: req.ip ?? '' })
+    )
   }
 
   /**

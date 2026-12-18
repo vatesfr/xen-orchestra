@@ -1,4 +1,5 @@
-import type { EventEmitter, Readable } from 'node:stream'
+import type { IncomingMessage } from 'node:http'
+import type { Duplex, EventEmitter, Readable } from 'node:stream'
 import type {
   AnyXoJob,
   AnyXoLog,
@@ -28,6 +29,7 @@ import type {
   XoVm,
   XoVmBackupArchive,
   XoVmBackupJob,
+  XoVmController,
   XoVmTemplate,
 } from './xo.mjs'
 import { VatesTask } from './lib/vates-task.mjs'
@@ -567,6 +569,10 @@ export type XoApp = EventEmitter & {
   assertBrowserMediaInsertable(params: { id: XoBrowserMediaSession['id']; vmId: XoVm['id'] }): void
   /** Eject the ISO of a browser media session, release its storage, and disconnect the browser */
   ejectBrowserMedia(id: XoBrowserMediaSession['id']): Promise<void>
+  openConsole(
+    id: XoVm['id'] | XoVmController['id'],
+    upgrade: { req: IncomingMessage; socket: Duplex; head: Buffer; user: XoUser; ip: string }
+  ): Promise<void>
   getAllUsers(opts?: { obfuscate?: boolean }): Promise<XoUser[]>
   getAllXenServers(): Promise<XoServer[]>
   getAuthenticationTokensForUser(userId: XoUser['id']): Promise<XoAuthenticationToken[]>

@@ -15,7 +15,6 @@ import mergeWith from 'lodash/mergeWith.js'
 import ms from 'ms'
 import once from 'lodash/once.js'
 import proxyAddr from 'proxy-addr'
-import proxyConsole from './proxy-console.mjs'
 import { getProxyTargetUrl } from './_getProxyTargetUrl.mjs'
 import { createProxyUpgradeHandler } from './_updaterProxy.mjs'
 import pw from 'pw'
@@ -55,7 +54,6 @@ import { Strategy as LocalStrategy } from 'passport-local'
 import transportConsole from '@xen-orchestra/log/transports/console'
 import { configure } from '@xen-orchestra/log/configure'
 import { generateToken } from './utils.mjs'
-import { ProxyAgent } from 'proxy-agent'
 import v8, { writeHeapSnapshot } from 'node:v8'
 
 // ===================================================================
@@ -844,12 +842,8 @@ const setUpApi = (webServer, xo, config, useForwardedHeaders) => {
 
 const CONSOLE_PROXY_PATH_RE = /^\/api\/consoles\/(.*)$/
 
+// ACL v1 only, see `/rest/v0/vms/{id}/console` and `/rest/v0/hosts/{id}/console` for RBAC
 const setUpConsoleProxy = (webServer, xo, useForwardedHeaders) => {
-  const webSocketServer = new WebSocketServer({
-    noServer: true,
-  })
-  xo.hooks.on('stop', () => fromCallback.call(webSocketServer, 'close'))
-
   webServer.on('upgrade', async (req, socket, head) => {
     const matches = CONSOLE_PROXY_PATH_RE.exec(req.url)
     if (!matches) {
@@ -858,66 +852,15 @@ const setUpConsoleProxy = (webServer, xo, useForwardedHeaders) => {
 
     const [, id] = matches
     try {
-      const vm = xo.getXapiObject(id, ['VM', 'VM-controller'])
+      const { token } = parseCookies(req.headers.cookie)
+      const ip = proxyAddr(req, useForwardedHeaders)
 
-      // TODO: factorize permissions checking in an Express middleware.
-      {
-        const { token } = parseCookies(req.headers.cookie)
-
-        const remoteAddress = proxyAddr(req, useForwardedHeaders)
-
-        const { user } = await xo.authenticateUser({ token }, { ip: remoteAddress })
-        if (!(await xo.hasPermissions(user.id, [[id, 'operate']]))) {
-          throw invalidCredentials()
-        }
-
-        log.info(`+ Console proxy (${user.name} - ${remoteAddress})`)
-
-        const data = {
-          timestamp: Date.now(),
-          userId: user.id,
-          userIp: remoteAddress,
-          userName: user.name,
-        }
-
-        if (vm.is_control_domain) {
-          const host = vm.$resident_on
-          data.hostDescription = host.name_description
-          data.hostName = host.name_label
-          data.hostUuid = host.uuid
-        } else {
-          data.vmDescription = vm.name_description
-          data.vmName = vm.name_label
-          data.vmUuid = vm.uuid
-        }
-
-        xo.emit('xo:audit', 'consoleOpened', data)
-
-        socket.on('close', () => {
-          xo.emit('xo:audit', 'consoleClosed', {
-            ...data,
-            timestamp: Date.now(),
-          })
-          log.info(`- Console proxy (${user.name} - ${remoteAddress})`)
-        })
+      const { user } = await xo.authenticateUser({ token }, { ip })
+      if (!(await xo.hasPermissions(user.id, [[id, 'operate']]))) {
+        throw invalidCredentials()
       }
 
-      const xapi = vm.$xapi
-      const vmConsole = xapi.getVmConsole(id)
-
-      const serverId = xo.getXenServerIdByObject(id, ['VM', 'VM-controller'])
-      const server = await xo.getXenServer(serverId)
-      const agent =
-        server.httpProxy &&
-        new ProxyAgent({
-          getProxyForUrl: () => server.httpProxy,
-          rejectUnauthorized: !server.allowUnauthorized,
-        })
-
-      // FIXME: lost connection due to VM restart is not detected.
-      webSocketServer.handleUpgrade(req, socket, head, connection => {
-        proxyConsole(connection, vmConsole, xapi.sessionId, agent)
-      })
+      await xo.openConsole(id, { req, socket, head, user, ip })
     } catch (error) {
       try {
         socket.end()

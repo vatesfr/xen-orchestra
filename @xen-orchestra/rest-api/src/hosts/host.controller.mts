@@ -40,6 +40,7 @@ import type {
 } from '@vates/types'
 
 import { acl } from '../middlewares/acl.middleware.mjs'
+import { upgradeRequest } from '../helpers/websocket.helper.mjs'
 import { AlarmService } from '../alarms/alarm.service.mjs'
 import { escapeUnsafeComplexMatcher } from '../helpers/utils.helper.mjs'
 import { genericAlarmsExample } from '../open-api/oa-examples/alarm.oa-example.mjs'
@@ -222,6 +223,41 @@ export class HostController extends XapiXoController<XoHost> {
     res.setHeader('Content-Type', 'application/gzip')
 
     await pipeline(response.body, res)
+  }
+
+  /**
+   * Required privilege:
+   * - resource: host, action: console
+   *
+   * The console of the host (of its control domain): a WebSocket carrying the VNC protocol (RFB), so the request must
+   * be a WebSocket upgrade. A browser authenticates it with the `authenticationToken` cookie, and it is refused from
+   * another origin.
+   *
+   * @example id "b61a5c92-700e-4966-a13b-00633f03eea8"
+   */
+  @Extension('x-mcp-exposure', 'deny')
+  @Get('{id}/console')
+  @Middlewares(acl({ resource: 'host', action: 'console', objectId: 'params.id' }))
+  @SuccessResponse(101, 'Switching Protocols')
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(incorrectStateResp.status, 'The control domain of the host is unknown')
+  @Response(426, 'Not a WebSocket upgrade')
+  openHostConsole(@Request() req: ExRequest, @Path() id: string): Promise<void> {
+    const host = this.getObject(id as XoHost['id'])
+    if (host.controlDomain === undefined) {
+      throw incorrectState({
+        actual: undefined,
+        expected: 'a control domain',
+        object: host.id,
+        property: 'controlDomain',
+      })
+    }
+
+    const user = this.restApi.getCurrentUser()
+    return upgradeRequest(req, upgrade =>
+      this.restApi.xoApp.openConsole(host.controlDomain!, { ...upgrade, req, user, ip: req.ip ?? '' })
+    )
   }
 
   /**
