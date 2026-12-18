@@ -164,6 +164,16 @@ const hostItems = computed(() =>
 )
 ```
 
+In a select, pass the restriction to `option.restricted` of `useFormSelect`:
+
+```ts
+const { id, selectedValue } = useFormSelect(hosts, {
+  option: {
+    restricted: host => cannot({ resource: 'host', action: 'allow-vm', objects: host, knownFields: hostFields }),
+  },
+})
+```
+
 `useCurrentUserPrivileges` is in `@/modules/user/composables/use-current-user-privileges.composable.ts`.
 
 ## The privilege request
