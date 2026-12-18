@@ -11,7 +11,7 @@ const DOCKING_ISO_NAME_RE = /^vates-autopilot-docking-(\d{8}T\d{6}Z)-(?:[0-9a-f]
  * The last docking ISO built by Vates, as `scripts/build.sh` versions it: update it with each new build. An older
  * ISO still works, the import only warns about it.
  */
-export const LATEST_DOCKING_ISO_VERSION = '20261116T173627Z-8c206149'
+export const LATEST_DOCKING_ISO_VERSION = '20261218T080718Z-6.12.0'
 
 /**
  * Whether a VDI is the docking ISO: `vates-autopilot-docking-20261018T084512Z-0d5f013b.iso` or
