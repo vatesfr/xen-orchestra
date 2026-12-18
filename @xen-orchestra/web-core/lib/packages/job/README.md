@@ -75,6 +75,7 @@ When defining a job argument with `defineJobArg<string>({ toArray?: false })`, t
 - the `defineJob`'s `run` handler will receive a `string`
 - the `defineJob`'s `validate` handler will receive a `string | undefined`
 - the generated `useJob` will receive a `MaybeRefOrGetter<string | undefined>`
+- the `identify` function will receive a `string`: an `undefined` argument keeps `undefined` as its identity
 
 When defining a job argument with `defineJobArg<string>({ toArray: true })`, then:
 

@@ -43,6 +43,7 @@
 - @xen-orchestra/backups minor
 - @xen-orchestra/proxy minor
 - @xen-orchestra/rest-api minor
+- @xen-orchestra/web-core patch
 - @xen-orchestra/xapi patch
 - complex-matcher minor
 - xo-server minor
