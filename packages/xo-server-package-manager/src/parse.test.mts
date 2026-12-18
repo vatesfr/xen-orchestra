@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { getOverallPercentage, parseDescriptions, parseStatusFdLine, parseUpgradableList } from './parse.mjs'
+import {
+  getOverallPercentage,
+  isSecurityRelease,
+  parseAptSize,
+  parseDescriptions,
+  parsePrintUris,
+  parseStatusFdLine,
+  parseUpgradableList,
+} from './parse.mjs'
 
 // =============================================================================
 // parseUpgradableList
@@ -209,5 +217,109 @@ describe('getOverallPercentage', () => {
 
   it('maps the installation to the whole progress without download', () => {
     assert.equal(getOverallPercentage({ phase: 'install', percentage: 40 }, false), 40)
+  })
+})
+
+// =============================================================================
+// isSecurityRelease
+// =============================================================================
+
+describe('isSecurityRelease', () => {
+  it('detects the security releases of Debian', () => {
+    assert.equal(isSecurityRelease('stable-security'), true)
+    assert.equal(isSecurityRelease('bookworm-security'), true)
+    assert.equal(isSecurityRelease('oldstable-security'), true)
+  })
+
+  it('detects a security release among several releases', () => {
+    assert.equal(isSecurityRelease('stable,stable-security'), true)
+  })
+
+  it('ignores the other releases', () => {
+    assert.equal(isSecurityRelease('stable'), false)
+    assert.equal(isSecurityRelease('stable-updates,stable'), false)
+    assert.equal(isSecurityRelease('bookworm'), false)
+  })
+})
+
+// =============================================================================
+// parseAptSize
+// =============================================================================
+
+describe('parseAptSize', () => {
+  it('converts the SI units of apt', () => {
+    assert.equal(parseAptSize('189 kB'), 189_000)
+    assert.equal(parseAptSize('23.3 MB'), 23_300_000)
+    assert.equal(parseAptSize('1,234 kB'), 1_234_000)
+    assert.equal(parseAptSize('512 B'), 512)
+    assert.equal(parseAptSize('1.5 GB'), 1_500_000_000)
+  })
+
+  it('returns undefined for anything else', () => {
+    assert.equal(parseAptSize('many'), undefined)
+    assert.equal(parseAptSize('12 KiB'), undefined)
+  })
+})
+
+// =============================================================================
+// parsePrintUris
+// =============================================================================
+
+describe('parsePrintUris', () => {
+  const EMPTY_PLAN = { upgraded: [], newlyInstalled: [], downloadSize: 0, additionalDiskSpace: 0 }
+
+  it('returns an empty plan when there is nothing to do', () => {
+    const input = `Reading package lists...
+Building dependency tree...
+Reading state information...
+Calculating upgrade...
+0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.
+`
+    assert.deepStrictEqual(parsePrintUris(input), EMPTY_PLAN)
+  })
+
+  it('parses the package lists, the download size and the disk space', () => {
+    const input = `Reading package lists...
+Building dependency tree...
+Reading state information...
+The following NEW packages will be installed:
+  libfoo1
+The following packages will be upgraded:
+  libc6 libpam0g
+  patch
+2 upgraded, 1 newly installed, 0 to remove and 45 not upgraded.
+Need to get 2,857 kB of archives.
+After this operation, 189 kB of additional disk space will be used.
+'http://security.debian.org/debian-security/pool/updates/main/g/glibc/libc6_2.36-9%2bdeb12u15_amd64.deb' libc6_2.36-9+deb12u15_amd64.deb 2733956 SHA256:abc
+'http://deb.debian.org/debian/pool/main/p/patch/patch_2.7.6-7%2bdeb12u1_amd64.deb' patch_2.7.6-7+deb12u1_amd64.deb 123080 MD5Sum:def
+`
+    assert.deepStrictEqual(parsePrintUris(input), {
+      upgraded: ['libc6', 'libpam0g', 'patch'],
+      newlyInstalled: ['libfoo1'],
+      downloadSize: 2733956 + 123080,
+      additionalDiskSpace: 189_000,
+    })
+  })
+
+  it('reports freed disk space as a negative number', () => {
+    const input = `The following packages will be upgraded:
+  foo
+After this operation, 1,024 kB disk space will be freed.
+`
+    assert.deepStrictEqual(parsePrintUris(input), {
+      ...EMPTY_PLAN,
+      upgraded: ['foo'],
+      additionalDiskSpace: -1_024_000,
+    })
+  })
+
+  it('counts no download for a package already in the cache', () => {
+    const input = `The following packages will be upgraded:
+  foo
+1 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.
+Need to get 0 B/123 kB of archives.
+After this operation, 0 B of additional disk space will be used.
+`
+    assert.deepStrictEqual(parsePrintUris(input), { ...EMPTY_PLAN, upgraded: ['foo'] })
   })
 })

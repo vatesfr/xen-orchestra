@@ -1,13 +1,22 @@
 /**
  * Integration tests of the apt wrapper
  *
- * Requires a Debian system with apt and root access, upgrades one real package
+ * Requires a Debian system with apt and root access, upgrades one real package (the plan and the checks run as any
+ * user)
  *
  * Run: sudo node --test dist/apt.integ.mjs
  */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { checkAptAvailable, listUpgradablePackages, upgradePackages } from './apt.mjs'
+import {
+  checkAptAvailable,
+  getFreeDiskSpace,
+  getInterruptedInstallationReport,
+  getRebootRequiredPackages,
+  listUpgradablePackages,
+  planUpgrade,
+  upgradePackages,
+} from './apt.mjs'
 
 describe('apt', () => {
   it('checkAptAvailable does not throw on a Debian system', async () => {
@@ -33,7 +42,7 @@ describe('apt', () => {
     }
 
     const progresses: number[] = []
-    await upgradePackages({ packageName: target.name, onProgress: percentage => progresses.push(percentage) })
+    await upgradePackages({ packageNames: [target.name], onProgress: percentage => progresses.push(percentage) })
 
     assert.equal(progresses.at(-1), 100)
     assert.equal(
@@ -44,8 +53,40 @@ describe('apt', () => {
 
   it('rejects an invalid package name', async () => {
     await assert.rejects(
-      upgradePackages({ packageName: '-oAPT::foo=bar', onProgress: () => {} }),
+      upgradePackages({ packageNames: ['-oAPT::foo=bar'], onProgress: () => {} }),
       /invalid package name/
     )
+  })
+
+  it('plans the upgrade of all packages without changing anything', async () => {
+    const packages = await listUpgradablePackages()
+    const plan = await planUpgrade()
+
+    assert.deepStrictEqual([...plan.upgraded].sort(), packages.map(p => p.name).sort())
+    assert.deepStrictEqual(plan.newlyInstalled, [])
+    assert.ok(plan.downloadSize >= 0)
+    assert.equal(typeof plan.additionalDiskSpace, 'number')
+    assert.equal((await listUpgradablePackages()).length, packages.length)
+  })
+
+  it('plans the upgrade of one package', async t => {
+    const target = (await listUpgradablePackages())[0]
+    if (target === undefined) {
+      t.skip('no upgradable package')
+      return
+    }
+
+    const plan = await planUpgrade([target.name])
+    assert.ok(plan.upgraded.includes(target.name))
+  })
+
+  it('rejects an invalid package name in a plan', async () => {
+    await assert.rejects(planUpgrade(['-oAPT::foo=bar']), /invalid package name/)
+  })
+
+  it('runs the pre-checks', async () => {
+    assert.ok(Array.isArray(await getRebootRequiredPackages()))
+    assert.equal(typeof (await getInterruptedInstallationReport()), 'string')
+    assert.ok((await getFreeDiskSpace()) > 0)
   })
 })
