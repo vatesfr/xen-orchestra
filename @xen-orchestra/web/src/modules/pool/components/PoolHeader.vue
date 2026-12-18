@@ -2,7 +2,12 @@
   <UiHeadBar icon="object:pool">
     {{ pool.name_label }}
     <template #actions>
-      <UiLink size="medium" :to="{ name: '/vm/new', query: { poolid: pool.id } }" icon="fa:plus">
+      <UiLink
+        size="medium"
+        :to="{ name: '/vm/new', query: { poolid: pool.id } }"
+        :restricted="isNewVmRestricted"
+        icon="fa:plus"
+      >
         {{ t('new-vm') }}
       </UiLink>
       <PoolAddHostButton :pool-id="pool.id" />
@@ -71,13 +76,15 @@
 
 <script lang="ts" setup>
 import PoolAddHostButton from '@/modules/pool/components/actions/add-host/PoolAddHostButton.vue'
-import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { type FrontXoPool, poolFields } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { useXoPoolMissingPatchesCollection } from '@/modules/pool/remote-resources/use-xo-pool-missing-patches-collection.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import TabList from '@core/components/tab-list/TabList.vue'
 import UiCounter from '@core/components/ui/counter/UiCounter.vue'
 import UiHeadBar from '@core/components/ui/head-bar/UiHeadBar.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiTabItem from '@core/components/ui/tab-item/UiTabItem.vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { pool } = defineProps<{
@@ -87,4 +94,10 @@ const { pool } = defineProps<{
 const { t } = useI18n()
 
 const { poolMissingPatches } = useXoPoolMissingPatchesCollection({}, () => pool.id)
+
+const { cannot } = useCurrentUserPrivileges()
+
+const isNewVmRestricted = computed(() =>
+  cannot({ resource: 'pool', action: 'create:vm', objects: pool, knownFields: poolFields })
+)
 </script>

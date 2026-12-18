@@ -186,6 +186,14 @@ describe('inline actions', () => {
       { disabled: undefined, busy: true },
     ])
   })
+
+  it('restricts the button of a restricted action', () => {
+    const actions = [createAction('Restricted', { restricted: true }), createAction('Allowed')]
+
+    const restrictions = findInlineButtons(mountBulkActions({ actions })).map(button => button.props('restricted'))
+
+    expect(restrictions).toEqual([true, undefined])
+  })
 })
 
 describe('measurement', () => {

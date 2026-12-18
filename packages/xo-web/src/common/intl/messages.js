@@ -109,7 +109,6 @@ const messages = {
   cpusMax: 'Max vCPUs',
   metadata: 'Metadata',
   chooseBackup: 'Choose a backup',
-  temporarilyDisabled: 'Temporarily disabled',
   clickToShowError: 'Click to show error',
   backupJobs: 'Backup jobs',
   iscsiSessions: '({ nSessions, number }) iSCSI session{nSessions, plural, one {} other {s}}',
@@ -574,6 +573,9 @@ const messages = {
   runBackupNgJobConfirm: 'Are you sure you want to run {name} ({id})?',
   runBackupJobWarningNVms: 'This job will backup {nVms, number} VM{nVms, plural, one {} other {s}}.',
   cancelJobConfirm: 'Are you sure you want to cancel {name} ({id})?',
+  backupJobCannotBeAborted: 'Metadata backup jobs cannot be aborted',
+  backupJobAbortRequested: 'Abort requested, its cleanup can be stopped from the XO tasks of the Tasks page',
+  backupJobRunTaskUnavailable: 'The task of this run is not available yet, or the proxy running it may need an update',
   scheduleDstWarning:
     'If your country participates in DST, it is advised that you avoid scheduling jobs at the time of change. e.g. 2AM to 3AM for US.',
 
@@ -2021,6 +2023,9 @@ const messages = {
   poolTasks: 'Pool tasks',
   xoTasks: 'XO tasks',
   cancelTask: 'Cancel',
+  stopCleanupNow: 'Stop cleanup now',
+  stopCleanupNowConfirm:
+    'The cleanup of this backup job will stop. The snapshots, old backups and unfinished merges it would have removed are left in place, and their space is reclaimed by the next run of the job. A backup worker that then sends nothing for 5 minutes by default is killed: a VM shut down for an offline backup may not be restarted.',
   destroyTask: 'Destroy',
   cancelTasks: 'Cancel selected tasks',
   destroyTasks: 'Destroy selected tasks',
@@ -2475,6 +2480,7 @@ const messages = {
   mustUpgrade: 'You need to update your XOA (new version is available)',
   registerNeeded: 'Your XOA is not registered for updates',
   updaterError: "Can't fetch update information",
+  airgapNoOnlineUpgrade: 'Airgap XOA - no online upgrade available',
   promptUpgradeReloadTitle: 'Upgrade successful',
   promptUpgradeReloadMessage:
     'Your XOA has successfully upgraded, and your browser must reload the application. Do you want to reload now ?',
@@ -2764,6 +2770,8 @@ const messages = {
   rpuRequireVmsReboot: 'To fully apply the patches, some VMs will reboot. Are you sure you want to continue?',
   rpuShutdownPinnedVms:
     'The following VMs use a host-bound device (PCI passthrough, vGPU, SR-IOV VIFs) and cannot be migrated. They will be shut down before their host reboots and started again on it afterwards. Are you sure you want to continue?',
+  rpuVmsInvalidHvmSerial:
+    'These VMs have a serial console setting (hvm_serial) that recent hosts refuse: a live migration to such a host would stop them. If nobody set it on purpose, it may be the trace of an attack (VSA-2026-062): contact your support before changing it. Otherwise, remove it with the commands shown for each VM, on any host of the pool, then restart the VM: it keeps the old value until then, even after a migration. You can then run the update.',
   rpuPartiallyUpdatedPool:
     'The master is already up to date but the following hosts are not, for example after an interrupted rolling pool update. This update will start from that state and only update these hosts. Are you sure you want to continue?',
   selectDisks: 'Select disk(s)…',

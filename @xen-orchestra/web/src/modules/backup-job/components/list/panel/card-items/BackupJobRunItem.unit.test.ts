@@ -6,6 +6,7 @@ import { createSchedule } from '@/test/create-schedule.ts'
 import { findCardLabelledValues, getCardRow } from '@/test/find-rendered-values.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { scheduleCollectionMock, mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiLogEntryViewer from '@core/components/ui/log-entry-viewer/UiLogEntryViewer.vue'
@@ -38,6 +39,16 @@ it('links the run to its log in the administration and dates it by its end', () 
     [t('status')]: t('success'),
     [t('schedule')]: 'Nightly',
   })
+})
+
+it('shows the run without link to a user who is not an admin', () => {
+  currentUserMock.setAdmin(false)
+
+  const backupRun = createBackupLog()
+  const link = mountRun(backupRun).getComponent(UiLink)
+
+  expect(link.text()).toBe(backupRun.id)
+  expect(link.attributes('href')).toBeUndefined()
 })
 
 it('dates a run still in progress by its start', () => {

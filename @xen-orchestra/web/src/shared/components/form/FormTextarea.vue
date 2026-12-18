@@ -1,5 +1,5 @@
 <template>
-  <UiTextarea v-model.trim="model" :accent>
+  <UiTextarea v-model.trim="model" :accent :disabled :disabled-reason>
     {{ label }}
   </UiTextarea>
 </template>
@@ -12,6 +12,8 @@ import { computed } from 'vue'
 const { edited } = defineProps<{
   label: string
   edited?: boolean
+  disabled?: boolean
+  disabledReason?: string
 }>()
 
 const model = defineModel<string>({ required: true })

@@ -70,6 +70,7 @@ type BaseActionItem = {
   hint?: string
   icon?: IconName
   disabled?: boolean
+  restricted?: boolean
   busy?: boolean
   accent?: MenuItemAccent
   separator?: boolean

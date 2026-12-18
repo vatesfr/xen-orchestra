@@ -1,4 +1,8 @@
-import { getVdiFormTargetSr, getVdiFormTargetVm } from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import {
+  getVdiFormTargetPoolId,
+  getVdiFormTargetSr,
+  getVdiFormTargetVm,
+} from '@/modules/vdi/utils/vdi-form-target.util.ts'
 import { VDI_FORM_SR, VDI_FORM_VM } from '@/test/vdi-form-fixtures.ts'
 
 describe('getVdiFormTargetVm', () => {
@@ -18,5 +22,14 @@ describe('getVdiFormTargetSr', () => {
 
   it('returns undefined for a VM target', () => {
     expect(getVdiFormTargetSr({ vm: VDI_FORM_VM })).toBeUndefined()
+  })
+})
+
+describe('getVdiFormTargetPoolId', () => {
+  it.each([
+    ['a VM target', { vm: VDI_FORM_VM }, VDI_FORM_VM.$pool],
+    ['an SR target', { sr: VDI_FORM_SR }, VDI_FORM_SR.$pool],
+  ])('returns the pool of %s', (_, target, poolId) => {
+    expect(getVdiFormTargetPoolId(target)).toBe(poolId)
   })
 })

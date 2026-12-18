@@ -4,6 +4,8 @@ export default {
   mount: true, // can mount the archive for file level restore
   'health-check': true, // can run a health check using a backup archive
   restore: {
+    vm: true, // can restore a VM backup archive as a new VM
     'xo-config': true, // can import the XO configuration of an archive: it rewrites the users, so it gives administrator access
   },
+  delete: true,
 }

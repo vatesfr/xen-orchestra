@@ -1,7 +1,7 @@
 <template>
   <div :class="{ expanded }" class="vts-collapsed-tags-list">
     <UiTagsList v-if="expanded" class="tags">
-      <VtsTag v-for="tag of tags" :key="tag" :value="tag" :accent />
+      <VtsTag v-for="tag of tags" :key="tag" :value="tag" :accent :icon />
     </UiTagsList>
     <div v-else ref="container" class="tags">
       <UiTagsList ref="content" nowrap class="list">
@@ -10,6 +10,7 @@
           :key="tag"
           :value="tag"
           :accent
+          :icon
           :class="{ truncatable: tag === truncatableTag }"
           class="tag"
         />
@@ -24,11 +25,13 @@ import VtsTag from '@core/components/tag/VtsTag.vue'
 import type { TagAccent } from '@core/components/ui/tag/UiTag.vue'
 import UiTagsList from '@core/components/ui/tag/UiTagsList.vue'
 import { useCollapseOnOverflow } from '@core/composables/collapse-on-overflow.composable.ts'
+import type { IconName } from '@core/icons'
 import { computed, useTemplateRef, watch } from 'vue'
 
 const { tags } = defineProps<{
   tags: string[]
   accent: TagAccent
+  icon?: IconName
   expanded?: boolean
 }>()
 

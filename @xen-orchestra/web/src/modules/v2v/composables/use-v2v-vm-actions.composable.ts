@@ -64,7 +64,9 @@ export function useV2vResumedVmActions(rawVm: MaybeRefOrGetter<V2vResumedMapping
 
   const { t } = useI18n()
 
-  const { deleteVms, canDeleteVms, isDeletingVms, deleteVmsErrorMessage } = useVmDelete(() => [vm.value.importVm])
+  const { deleteVms, canDeleteVms, isDeletingVms, deleteVmsErrorMessage, isDeleteVmsRestricted } = useVmDelete(() => [
+    vm.value.importVm,
+  ])
 
   const editAction = useEditSettingsAction(() => ({
     onClick: noop,
@@ -79,6 +81,7 @@ export function useV2vResumedVmActions(rawVm: MaybeRefOrGetter<V2vResumedMapping
       accent: 'danger',
       onClick: () => deleteVms(),
       disabled: !canDeleteVms.value,
+      restricted: isDeleteVmsRestricted.value,
       hint: deleteVmsErrorMessage.value,
       busy: isDeletingVms.value,
     })

@@ -98,17 +98,19 @@ All debug-level logs are also written to a temp file at startup regardless of `D
 
 Log namespaces follow the pattern `qa:<suite>[:<variant>]`:
 
-| Namespace              | Test file                                   |
-| ---------------------- | ------------------------------------------- |
-| `qa:infrastructure`    | `tests/infrastructure.test.js`              |
-| `qa:backup:base`       | `tests/backup.test.js`                      |
-| `qa:backup:nbd`        | `tests/backup.nbd.test.js`                  |
-| `qa:backup:combined`   | `tests/backup-replication-combined.test.js` |
-| `qa:backup:lock`       | `tests/backup.lock.test.js`                 |
-| `qa:mirror`            | `tests/backup-mirror.test.js`               |
-| `qa:export`            | `tests/export.vhd.test.js`                  |
-| `qa:vif-trunks`        | `tests/vif-trunks.test.js`                  |
-| `qa:load:backup:delta` | `scripts/backup-load-delta.mjs`             |
+| Namespace                    | Test file                                   |
+| ---------------------------- | ------------------------------------------- |
+| `qa:infrastructure`          | `tests/infrastructure.test.js`              |
+| `qa:backup:base`             | `tests/backup.test.js`                      |
+| `qa:backup:nbd`              | `tests/backup.nbd.test.js`                  |
+| `qa:backup:combined`         | `tests/backup-replication-combined.test.js` |
+| `qa:backup:lock`             | `tests/backup.lock.test.js`                 |
+| `qa:mirror`                  | `tests/backup-mirror.test.js`               |
+| `qa:export`                  | `tests/export.vhd.test.js`                  |
+| `qa:vif-trunks`              | `tests/vif-trunks.test.js`                  |
+| `qa:load:backup:delta`       | `scripts/backup-load-delta.mjs`             |
+| `qa:backup:live-mount-proxy` | `tests/backup.live-mount-proxy.test.js`     |
+| `qa:bench:live-mount-proxy`  | `scripts/live-mount-proxy-bench.mjs`        |
 
 ## Running tests
 
@@ -135,6 +137,37 @@ yarn workspace @xen-orchestra/qa-test qa:vif-trunks        # VIF VLAN filtering 
 a backup of the VM fails while the folder is locked, and that XO releases its own lock at the end of a backup. It runs
 once per repository set in `S3_BACKUP_REPOSITORY_URL` and `AZURE_BACKUP_REPOSITORY_URL` (see above), and skips on an
 S3 bucket which XO does not lock (Object Lock).
+
+### Live mount through a proxy
+
+```bash
+yarn workspace @xen-orchestra/qa-test qa:backup:live-mount-proxy   # needs PROXY_ID and PROXY_BACKUP_REPOSITORY_URL
+```
+
+`qa:backup:live-mount-proxy` backs up the test VM to a repository linked to the proxy `PROXY_ID` (named
+`PROXY_BACKUP_REPOSITORY_NAME`, which must not contain the name of the default repository: lookups match on a
+substring), then live mounts a
+disk of that backup through the proxy, directly and during a restore, and unmounts it. With
+`LIVE_MOUNT_EXPECTED_ERROR` set (a regular expression), it checks instead that every mount fails with that error,
+reported as is in the API answer and in the restore log, and that nothing is left behind.
+
+The bench runs that suite against a proxy started from this checkout, one scenario after the other:
+
+```bash
+yarn workspace @xen-orchestra/qa-test qa:bench:live-mount-proxy -- --scenario nominal --scenario unreachable-iscsi
+```
+
+| Scenario            | Proxy configuration                  | What the suite expects                                              |
+| ------------------- | ------------------------------------ | ------------------------------------------------------------------- |
+| `nominal`           | defaults                             | mounts succeed, a host of another pool is refused with a XAPI error |
+| `unreachable-iscsi` | `iscsi.advertisedAddress` unroutable | the host cannot reach the iSCSI target (login times out)            |
+| `closed-iscsi-port` | `iscsi.bindAddress = 127.0.0.1`      | the host cannot reach the iSCSI target (connection refused)         |
+
+For each scenario the proxy is registered in XO, the suite runs with `PROXY_ID` set, the proxy is unregistered and
+stopped, and the lines of its output about the mounts are printed. Its full output, its configuration and its data
+are kept under `--output-dir` (default `bench-results/live-mount-proxy/<scenario>/`). The proxy runs as the current
+user, so `PROXY_BACKUP_REPOSITORY_URL` must point to a repository that user can read and write; `--keep-proxy` leaves
+the last one running and registered, to inspect it.
 
 ### Test subsets
 

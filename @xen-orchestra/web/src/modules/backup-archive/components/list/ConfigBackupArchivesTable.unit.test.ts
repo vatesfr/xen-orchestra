@@ -1,5 +1,9 @@
 import ConfigBackupArchivesTable from '@/modules/backup-archive/components/list/ConfigBackupArchivesTable.vue'
-import type { FrontXoConfigBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-config-backup-archive-collection.ts'
+import type {
+  FrontXoConfigBackupArchive,
+  useXoConfigBackupArchiveCollection,
+} from '@/modules/backup-archive/remote-resources/use-xo-config-backup-archive-collection.ts'
+import type { useXoPoolBackupArchiveCollection } from '@/modules/backup-archive/remote-resources/use-xo-pool-backup-archive-collection.ts'
 import type { useXoBackupJobCollection } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import type {
   FrontXoBackupRepository,
@@ -10,10 +14,14 @@ import { createConfigBackupArchive } from '@/test/create-config-backup-archive.t
 import { findTableColumnCells } from '@/test/find-table-cells.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
+import { mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
+import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import { mount } from '@vue/test-utils'
+import { computed } from 'vue'
 
 const brsById = new Map<string, FrontXoBackupRepository>()
 
@@ -21,10 +29,29 @@ const jobsById = new Map<string, { id: string; name?: string }>()
 
 mockXoRoutes()
 
+mockXoVmCollection()
+
+mockXoCollections('pool')
+
+mockXoTaskUtils()
+
 mockModule(import('@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'), () => ({
   useXoBackupRepositoryCollection: (() => ({
+    backupRepositories: computed(() => [...brsById.values()]),
     getBackupRepositoryById: (id: string) => brsById.get(id),
   })) as unknown as typeof useXoBackupRepositoryCollection,
+}))
+
+mockModule(import('@/modules/backup-archive/remote-resources/use-xo-pool-backup-archive-collection.ts'), () => ({
+  useXoPoolBackupArchiveCollection: (() => ({
+    reloadPoolBackupArchives: vi.fn(),
+  })) as unknown as typeof useXoPoolBackupArchiveCollection,
+}))
+
+mockModule(import('@/modules/backup-archive/remote-resources/use-xo-config-backup-archive-collection.ts'), () => ({
+  useXoConfigBackupArchiveCollection: (() => ({
+    reloadConfigBackupArchives: vi.fn(),
+  })) as unknown as typeof useXoConfigBackupArchiveCollection,
 }))
 
 mockModule(import('@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'), () => ({
@@ -34,6 +61,8 @@ mockModule(import('@/modules/backup-job/remote-resources/use-xo-backup-job-colle
 }))
 
 beforeEach(() => {
+  vmCollectionMock.reset()
+  xoCollectionsMock.reset()
   brsById.clear()
   jobsById.clear()
 })

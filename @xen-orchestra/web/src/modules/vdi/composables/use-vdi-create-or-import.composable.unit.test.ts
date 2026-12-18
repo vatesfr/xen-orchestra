@@ -11,6 +11,7 @@ import { createPbd } from '@/test/create-pbd.ts'
 import { createDetachedJobRun } from '@/test/detached-selection-job.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import {
@@ -41,7 +42,7 @@ const importJob = createJobStub(useXoVdiImportJob)
 
 mockOverlay()
 
-mockXoCollections('host', 'pbd')
+mockXoCollections('host', 'sr', 'pbd')
 
 const PLUGGED_PBD = createPbd({ SR: VDI_FORM_SR.id })
 
@@ -126,6 +127,22 @@ describe('canOpenCreateOrImportDrawer', () => {
     const result = mountVdiCreateOrImport(createSrTarget({ size: 0, $PBDs: [] }))
 
     expect(result.openCreateOrImportDrawerErrorMessage).toBe(result.t('sr-is-unwritable'))
+  })
+})
+
+describe('isOpenCreateOrImportDrawerRestricted', () => {
+  beforeEach(() => {
+    xoCollectionsMock.srs.value = [VDI_FORM_SR]
+  })
+
+  it('is not set for an admin', () => {
+    expect(mountVdiCreateOrImport().isOpenCreateOrImportDrawerRestricted).toBe(false)
+  })
+
+  it('is set for a user allowed neither to create nor to import a VDI', () => {
+    currentUserMock.logInUser()
+
+    expect(mountVdiCreateOrImport().isOpenCreateOrImportDrawerRestricted).toBe(true)
   })
 })
 

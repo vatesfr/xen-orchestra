@@ -4,8 +4,10 @@ import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-co
 import type { RollingUpdateStartOptions } from '@/modules/pool/utils/rolling-update.util.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createPool } from '@/test/create-pool.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { t } from '@/test/i18n.ts'
 import { itCanRun, itCannotRun, itRejectsWithRequestError } from '@/test/job-cases.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { answerPostsWithTask, mockXoTaskUtils, taskUtilsMock } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -90,6 +92,26 @@ describe('validate', () => {
     expect(job.canRun).toBe(false)
     expect(job.isRunning).toBe(true)
     expect(job.errorMessage).toBe(t('job:pool-rolling-update:in-progress'))
+  })
+})
+
+describe('isRestricted', () => {
+  it('is set for a user without the privilege to run a rolling update on the pool', () => {
+    currentUserMock.logInUser()
+
+    const job = mountJob(createPool())
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is not set for a user with the privilege to run a rolling update on the pool', () => {
+    currentUserMock.logInUser([createPrivilege({ resource: 'pool', action: 'rolling-update' })])
+
+    const job = mountJob(createPool())
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(true)
   })
 })
 

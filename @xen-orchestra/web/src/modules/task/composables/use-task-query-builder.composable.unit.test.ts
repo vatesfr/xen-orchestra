@@ -26,6 +26,8 @@ const START_TASK = createTaskItem({
   userName: 'operator',
 })
 
+const SNAPSHOT_TASK = createTaskItem({ id: 'snapshot', name: 'REST API: snapshot VM', object: { text: 'database' } })
+
 function mountQueryBuilder({
   tasks = [BACKUP_TASK, START_TASK],
   initialFilter,
@@ -50,6 +52,24 @@ describe('items', () => {
     expect(findItems('name:web-server')).toEqual([START_TASK])
   })
 
+  it('matches the exact name of a task, without its object', () => {
+    const result = mountQueryBuilder({ tasks: [SNAPSHOT_TASK], initialFilter: 'name:/^REST API: snapshot VM$/' })
+
+    expect(result.items).toEqual([SNAPSHOT_TASK])
+  })
+
+  it('filters the tasks by object', () => {
+    const result = mountQueryBuilder({ tasks: [BACKUP_TASK, SNAPSHOT_TASK], initialFilter: 'object:database' })
+
+    expect(result.items).toEqual([SNAPSHOT_TASK])
+  })
+
+  it('finds a task by its object without naming the property', () => {
+    expect(mountQueryBuilder({ tasks: [BACKUP_TASK, SNAPSHOT_TASK], initialFilter: 'database' }).items).toEqual([
+      SNAPSHOT_TASK,
+    ])
+  })
+
   it('filters the tasks by type', () => {
     expect(findItems('tag:"xo:vm"')).toEqual([START_TASK])
   })
@@ -70,10 +90,10 @@ describe('items', () => {
     expect(findItems('success')).toEqual([{ ...BACKUP_TASK, subtasks: [EXPORT_SUBTASK] }])
   })
 
-  it('does not match a task through its id', () => {
-    const task = createTaskItem({ id: 'hidden-id', name: 'Snapshot' })
+  it('finds a task by its id without naming the property', () => {
+    const task = createTaskItem({ id: '0mxro1bb3-injukep9u9i', name: 'Snapshot' })
 
-    expect(mountQueryBuilder({ tasks: [task], initialFilter: 'hidden-id' }).items).toEqual([])
+    expect(mountQueryBuilder({ tasks: [BACKUP_TASK, task], initialFilter: 'injukep9u9i' }).items).toEqual([task])
   })
 
   it('returns no task when nothing matches', () => {
@@ -87,6 +107,7 @@ describe('schema', () => {
 
     expect(getLabels(result.schema)).toEqual({
       '': result.t('any-property'),
+      id: result.t('id'),
       name: result.t('name'),
       status: result.t('status'),
       tag: result.t('task-type'),
@@ -107,7 +128,7 @@ describe('schema', () => {
   it('leaves out the type and the user when no task has one', () => {
     const result = mountQueryBuilder({ tasks: [EXPORT_SUBTASK, TRANSFER_SUBTASK] })
 
-    expect(Object.keys(result.schema)).toEqual(['', 'name', 'status'])
+    expect(Object.keys(result.schema)).toEqual(['', 'id', 'name', 'status'])
   })
 
   it('offers the type even when only a subtask has one', () => {
@@ -116,7 +137,19 @@ describe('schema', () => {
 
     const result = mountQueryBuilder({ tasks: [parentTask] })
 
-    expect(Object.keys(result.schema)).toEqual(['', 'name', 'status', 'tag'])
+    expect(Object.keys(result.schema)).toEqual(['', 'id', 'name', 'status', 'tag'])
+  })
+
+  it('offers the object, labelled, once a task has one', () => {
+    const result = mountQueryBuilder({ tasks: [EXPORT_SUBTASK, SNAPSHOT_TASK] })
+
+    expect(getLabels(result.schema)).toEqual({
+      '': result.t('any-property'),
+      id: result.t('id'),
+      name: result.t('name'),
+      status: result.t('status'),
+      object: result.t('object'),
+    })
   })
 
   it('offers the type and the user once a task having them arrives', () => {
@@ -125,6 +158,6 @@ describe('schema', () => {
 
     tasks.value = [BACKUP_TASK]
 
-    expect(Object.keys(result.schema)).toEqual(['', 'name', 'status', 'tag', 'userName'])
+    expect(Object.keys(result.schema)).toEqual(['', 'id', 'name', 'status', 'tag', 'userName'])
   })
 })

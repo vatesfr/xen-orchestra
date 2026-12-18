@@ -1,6 +1,6 @@
 <template>
   <UiTableCell capped>
-    <VtsCollapsedTagsList :tags :accent :expanded="isExpanded" class="vts-tag-cell">
+    <VtsCollapsedTagsList :tags :accent :icon :expanded="isExpanded" class="vts-tag-cell">
       <template #more="{ hiddenTags }">
         <UiButton
           v-tooltip="isExpanded ? t('action:show-less') : hiddenTags.join(', ')"
@@ -27,6 +27,7 @@ import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiTableCell from '@core/components/ui/table-cell/UiTableCell.vue'
 import type { TagAccent } from '@core/components/ui/tag/UiTag.vue'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
+import type { IconName } from '@core/icons'
 import type { MaybeArray } from '@core/types/utility.type.ts'
 import { getNonEmptyTags } from '@core/utils/non-empty-tags.util.ts'
 import { toArray } from '@core/utils/to-array.utils.ts'
@@ -37,6 +38,7 @@ import { useI18n } from 'vue-i18n'
 const { tag } = defineProps<{
   tag: MaybeArray<string>
   accent: TagAccent
+  icon?: IconName
 }>()
 
 const { t } = useI18n()

@@ -161,6 +161,7 @@ const { HeadCells, BodyCells } = usePifColumns({
       canRun: canReconfigureManagement,
       isRunning: isReconfiguringManagement,
       errorMessage: reconfigureManagementErrorMessage,
+      isRestricted: isReconfigureManagementRestricted,
     } = usePifManagementReconfigureModal(() => pif)
 
     return {
@@ -188,6 +189,7 @@ const { HeadCells, BodyCells } = usePifColumns({
               icon: canReconfigureManagement.value ? 'status:primary-circle' : 'status:primary-circle-disabled',
               onClick: () => openManagementReconfigureModal(),
               disabled: !canReconfigureManagement.value,
+              restricted: isReconfigureManagementRestricted.value,
               busy: isReconfiguringManagement.value,
             },
           ],

@@ -1,6 +1,7 @@
 import { xoVmsArg } from '@/modules/vm/jobs/xo-vm-args.ts'
-import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { type FrontXoVm, vmFields } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { areVmsOperationPending, notAllVmsAllowingOperation } from '@/modules/vm/utils/xo-vm.util.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
@@ -10,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 export const useXoVmForceShutdownJob = defineJob('vm.force-shutdown', [xoVmsArg], () => {
   const { t } = useI18n()
   const { monitorTask } = useXoTaskUtils()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(vms: FrontXoVm[]) {
@@ -45,6 +47,8 @@ export const useXoVmForceShutdownJob = defineJob('vm.force-shutdown', [xoVmsArg]
       if (vms.some(vm => vm.blockedOperations.hard_shutdown)) {
         throw new JobError(t('job:vm-shutdown:blocked-operation'))
       }
+
+      requirePrivilege({ resource: 'vm', action: 'shutdown:hard', objects: vms, knownFields: vmFields })
     },
   }
 })
