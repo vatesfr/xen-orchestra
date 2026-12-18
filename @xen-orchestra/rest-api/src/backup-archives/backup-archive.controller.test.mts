@@ -273,7 +273,7 @@ describe('BackupArchiveController.restoreVm', () => {
 
     const privilege = (resource: string, action: string) => ({ action, effect: 'allow', resource })
     const allPrivileges = () => [
-      privilege('backup-archive', 'restore'),
+      privilege('backup-archive', 'restore:vm'),
       privilege('backup-archive', 'read'),
       privilege('sr', 'import:vm'),
     ]
@@ -289,7 +289,7 @@ describe('BackupArchiveController.restoreVm', () => {
     })
 
     for (const [resource, action] of [
-      ['backup-archive', 'restore'],
+      ['backup-archive', 'restore:vm'],
       ['backup-archive', 'read'],
       ['sr', 'import:vm'],
     ] as const) {

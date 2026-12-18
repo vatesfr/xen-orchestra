@@ -24,6 +24,7 @@ import type {
   BackupArchiveDiskMount,
   XoBackupDiskPartition,
   XoBackupRepository,
+  XoConfigBackupArchive,
   XoHost,
   XoSr,
   XoVm,
@@ -584,7 +585,7 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
    * Returns the id of the restored VM. The VM is not started.
    *
    * Required privileges:
-   * - resource: backup-archive, action: restore
+   * - resource: backup-archive, action: restore:vm
    * - resource: backup-archive, action: read
    * - resource: sr, action: import:vm (on `srId`, and on every `srId` of `targetByDiskUuid`)
    *
@@ -601,7 +602,7 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
     acl([
       {
         resource: 'backup-archive',
-        actions: ['restore', 'read'],
+        actions: ['restore:vm', 'read'],
         objectId: 'params.id',
         getObject: autoBindService(BackupArchiveService, 'getVmBackupArchive'),
       },
@@ -739,6 +740,60 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
       sync,
       statusCode: noContentResp.status,
       taskProperties: { name: 'delete backup archives', objectId: undefined, params: body },
+    })
+  }
+
+  /**
+   * Required privileges:
+   * - resource: backup-archive, action: restore:xo-config
+   *
+   * An XO config archive holds the users of this Xen Orchestra: a user allowed to restore one can
+   * make itself administrator. Only grant `restore:xo-config`, or `*` on `backup-archive`, to
+   * trusted users.
+   *
+   * Only XO config archives (`type: xo-config-backup`) are accepted, any other archive is not found.
+   *
+   * Import the configuration saved in this archive (users, groups, servers, backup repositories,
+   * jobs, settings…) into this Xen Orchestra. The import is a merge: each entry of the archive
+   * overwrites the current entry that has the same id, and the entries created after the backup are
+   * kept. Back up the current configuration first if needed.
+   *
+   * A current user that has the same `email` or `username` as a user of the archive but another id
+   * is deleted. If it is the user of this request, its session ends and the task of an asynchronous
+   * call may no longer be readable: prefer `sync=true`.
+   *
+   * The import is not atomic: if a section of the archive cannot be imported, the request fails and
+   * the sections imported before it stay applied.
+   *
+   * @example id "1af95910-01b4-4e87-9c2f-d895cafe0776/xo-config-backups/8db1c2da-2635-436f-8f78-62079fea3aa6/20250918T132942Z"
+   */
+  @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/restore_xo_config')
+  @Middlewares(
+    acl({
+      resource: 'backup-archive',
+      action: 'restore:xo-config',
+      objectId: 'params.id',
+      // any other archive is not found before the privileges are checked
+      getObject: autoBindService(BackupArchiveService, 'getConfigBackupArchive'),
+    })
+  )
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(noContentResp.status, noContentResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  async restoreXoConfig(@Path() id: string, @Query() sync?: boolean): CreateActionReturnType<void> {
+    const archiveId = id as XoConfigBackupArchive['id']
+    // fail with a 404 instead of a failed task when this is not an existing XO config archive
+    await this.#backupArchiveService.getConfigBackupArchive(archiveId)
+
+    const action = () => this.#backupArchiveService.restoreXoConfig(archiveId)
+
+    return this.createAction<void>(action, {
+      sync,
+      statusCode: noContentResp.status,
+      taskProperties: { name: 'restore XO config', objectId: archiveId },
     })
   }
 }
