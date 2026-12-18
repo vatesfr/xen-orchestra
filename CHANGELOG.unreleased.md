@@ -38,6 +38,8 @@
 
 - @xen-orchestra/backups patch
 - @xen-orchestra/proxy minor
+- @xen-orchestra/web minor
+- @xen-orchestra/web-core minor
 - complex-matcher minor
 - xo-server patch
 - xo-web minor
