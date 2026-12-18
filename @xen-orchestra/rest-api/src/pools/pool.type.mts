@@ -49,7 +49,11 @@ type BaseCreateNetworkBody = {
 }
 
 export type CreateNetworkBody = BaseCreateNetworkBody & {
-  pif: XoPif['id']
+  /**
+   * @deprecated use `pifId`
+   */
+  pif?: XoPif['id']
+  pifId?: XoPif['id']
 
   /**
    * @minimum 0 vlan must be between 0 and 4094

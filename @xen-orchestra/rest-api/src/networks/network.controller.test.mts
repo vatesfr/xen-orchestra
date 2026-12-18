@@ -1,17 +1,16 @@
 import assert from 'node:assert/strict'
-import { describe, it, mock } from 'node:test'
+import { describe, it } from 'node:test'
 import { getMissingPrivileges, type AnyPrivilege, type AnyPrivilegeOnParam } from '@xen-orchestra/acl'
 import type { XoUser } from '@vates/types'
-import type { NextFunction, Response } from 'express'
-import { invalidParameters } from 'xo-common/api-errors.js'
 
-import { NetworkController, refuseEmptyUpdate, updateNetworkActions } from './network.controller.mjs'
+import { NetworkController, updateNetworkActions } from './network.controller.mjs'
 import type { AuthenticatedRequest } from '../helpers/helper.type.mjs'
 import type { RestApi } from '../rest-api/rest-api.mjs'
 
 const user = { id: 'user-1', permission: 'none' } as XoUser
 const network = { id: 'network-1' }
 const NETWORK_ID = '9fe12ca3-d75d-cfb0-492e-cfd2bc6c568f'
+const NETWORK_REF = 'OpaqueRef:network'
 
 function missingPrivileges(body: object, userPrivileges: AnyPrivilege[]) {
   const req = { body } as AuthenticatedRequest
@@ -65,37 +64,20 @@ describe('updateNetworkActions', () => {
   })
 })
 
-describe('refuseEmptyUpdate', () => {
-  it('refuses an empty body with a 422 before the ACL resolves the network', () => {
-    const next = mock.fn()
-
-    assert.throws(
-      () => refuseEmptyUpdate({ body: {} } as AuthenticatedRequest, {} as Response, next as NextFunction),
-      invalidParameters.is
-    )
-    assert.equal(next.mock.callCount(), 0)
-  })
-
-  it('passes a body with a gated field on to the ACL with no error', () => {
-    const next = mock.fn()
-
-    refuseEmptyUpdate({ body: { name_label: 'label' } } as AuthenticatedRequest, {} as Response, next as NextFunction)
-
-    assert.equal(next.mock.callCount(), 1)
-    assert.deepEqual(next.mock.calls[0].arguments, [])
-  })
-})
-
 describe('NetworkController.updateNetwork', () => {
-  it('forwards only the seven declared fields to editNetwork, with the id the route got', async () => {
+  it('forwards only the seven declared fields to network_edit, with the ref of the network the route got', async () => {
     const editCalls: unknown[][] = []
     const restApi = {
-      xoApp: {
-        getXapi: () => ({
-          editNetwork: async (...args: unknown[]) => {
-            editCalls.push(args)
+      getXapiObject: (id: string) => {
+        assert.equal(id, NETWORK_ID)
+        return {
+          $ref: NETWORK_REF,
+          $xapi: {
+            network_edit: async (...args: unknown[]) => {
+              editCalls.push(args)
+            },
           },
-        }),
+        }
       },
     } as unknown as RestApi
     const controller = new NetworkController(restApi, {} as never)
@@ -115,7 +97,7 @@ describe('NetworkController.updateNetwork', () => {
 
     assert.deepEqual(editCalls, [
       [
-        NETWORK_ID,
+        NETWORK_REF,
         {
           automatic: true,
           defaultIsLocked: false,

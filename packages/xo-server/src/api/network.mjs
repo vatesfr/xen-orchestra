@@ -86,7 +86,7 @@ export async function set({
   nbd,
   insecureNbd,
 }) {
-  await this.getXapi(network).editNetwork(network._xapiId, {
+  await this.getXapi(network).network_edit(network._xapiRef, {
     automatic,
     defaultIsLocked,
     insecureNbd,

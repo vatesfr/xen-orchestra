@@ -105,14 +105,21 @@ export interface EditVifProps {
 }
 
 /**
- * Properties accepted by {@link Xapi.editNetwork}: the fields of `XoNetwork` it can change.
+ * Properties accepted by {@link Xapi.network_edit}: the fields of `XoNetwork` it can change.
  *
- * `nbd` and `insecureNbd` cannot both be true: `editNetwork` throws `invalidParameters` when they are.
+ * `nbd` and `insecureNbd` cannot both be true: `network_edit` throws `invalidParameters` when they are.
  */
 export interface EditNetworkProps {
   automatic?: boolean
   defaultIsLocked?: boolean
+  /**
+   * NBD in clear, only on a network dedicated to backups. Mutually exclusive with `nbd`
+   */
   insecureNbd?: boolean
+  /**
+   * @isInt
+   * @minimum 68 the MTU must be at least 68 (RFC 791)
+   */
   MTU?: number
   name_description?: string
   name_label?: string
@@ -354,7 +361,6 @@ export interface Xapi {
     checkLimits?: (limits: Record<string, number>, vm: XenApiVmWrapped) => Promise<void>
   ): Promise<void>
   editVif(id: XoVif['id'], props: EditVifProps): Promise<void>
-  editNetwork(id: XoNetwork['id'], props: EditNetworkProps): Promise<void>
   startVm(
     id: XoVm['id'],
     opts?: {
@@ -439,6 +445,7 @@ export interface Xapi {
     srId: XenApiSr['$ref'] | XoSr['id'],
     opts?: { _failOnCbtError?: boolean }
   ): Promise<XenApiVdi>
+  network_edit(ref: XenApiNetwork['$ref'], props: EditNetworkProps): Promise<void>
   PIF_destroy(ref: XenApiPif['$ref']): Promise<void>
   PIF_forget(ref: XenApiPif['$ref']): Promise<void>
   VBD_create(params: {

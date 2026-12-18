@@ -2,20 +2,21 @@ import { invalidParameters } from 'xo-common/api-errors.js'
 
 import type { CreateBondedNetworkBody, CreateInternalNetworkBody, CreateNetworkBody } from '../pools/pool.type.mjs'
 import type { AuthenticatedRequest, ReplaceKey } from '../helpers/helper.type.mjs'
+import type { Unbrand } from '../open-api/common/response.common.mjs'
 import type { NextFunction, Response as ExResponse } from 'express'
 import type { RestApi } from '../rest-api/rest-api.mjs'
 import type { Xapi, XenApiNetworkWrapped, XoNetwork, XoPool } from '@vates/types'
 
 type NetworkCreateNames = Pick<
-  CreateNetworkBody,
-  'name' | 'name_label' | 'description' | 'name_description' | 'mtu' | 'MTU'
+  Unbrand<CreateNetworkBody>,
+  'name' | 'name_label' | 'description' | 'name_description' | 'mtu' | 'MTU' | 'pif' | 'pifId'
 >
 
-// maps the names the create routes accept to the ones xapi.createNetwork reads (name, description, mtu), and
-// refuses a body giving both spellings of one field or no name. The create routes call it before their task
-// starts, so the refusal is a 422 and not a failed task
+// maps the names the create routes accept to the ones xapi.createNetwork reads (name, description, mtu), and pifId
+// to pif, the key the ACL selectors were written on, and refuses a body giving both spellings of one field or no
+// name. The create routes call it before their task starts, so the refusal is a 422 and not a failed task
 export function normalizeNetworkCreateBody<T extends NetworkCreateNames>(body: T) {
-  const { name, name_label, description, name_description, mtu, MTU, ...rest } = body
+  const { name, name_label, description, name_description, mtu, MTU, pif, pifId, ...rest } = body
 
   if (name !== undefined && name_label !== undefined) {
     throw invalidParameters('give either name or name_label, not both')
@@ -26,6 +27,9 @@ export function normalizeNetworkCreateBody<T extends NetworkCreateNames>(body: T
   if (mtu !== undefined && MTU !== undefined) {
     throw invalidParameters('give either mtu or MTU, not both')
   }
+  if (pif !== undefined && pifId !== undefined) {
+    throw invalidParameters('give either pif or pifId, not both')
+  }
 
   const networkName = name_label ?? name
   if (networkName === undefined) {
@@ -34,6 +38,7 @@ export function normalizeNetworkCreateBody<T extends NetworkCreateNames>(body: T
 
   return {
     ...rest,
+    ...((pifId ?? pif) !== undefined && { pif: pifId ?? pif }),
     name: networkName,
     description: name_description ?? description,
     mtu: MTU ?? mtu ?? 1500,

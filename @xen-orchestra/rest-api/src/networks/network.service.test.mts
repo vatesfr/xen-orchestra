@@ -37,6 +37,10 @@ describe('normalizeNetworkCreateBody', () => {
       invalidParameters.is
     )
     assert.throws(() => normalizeNetworkCreateBody({ name_label: 'a', mtu: 1450, MTU: 9000 }), invalidParameters.is)
+    assert.throws(
+      () => normalizeNetworkCreateBody({ name_label: 'a', pif: 'pif-1', pifId: 'pif-2' }),
+      invalidParameters.is
+    )
   })
 
   it('refuses a body with no name', () => {
@@ -44,9 +48,14 @@ describe('normalizeNetworkCreateBody', () => {
   })
 
   it('gives the ACL the old keys for a body sent with the new names', () => {
-    const req = { body: { name_label: 'label', name_description: 'description', MTU: 9000 } }
+    const req = { body: { name_label: 'label', name_description: 'description', MTU: 9000, pifId: 'pif-1' } }
 
-    assert.deepEqual(networkCreateAclObject({ req } as never), { name: 'label', description: 'description', mtu: 9000 })
+    assert.deepEqual(networkCreateAclObject({ req } as never), {
+      pif: 'pif-1',
+      name: 'label',
+      description: 'description',
+      mtu: 9000,
+    })
   })
 })
 

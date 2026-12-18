@@ -18,8 +18,7 @@ import {
 } from 'tsoa'
 import { inject } from 'inversify'
 import { provide } from 'inversify-binding-decorators'
-import { invalidParameters } from 'xo-common/api-errors.js'
-import { json, NextFunction, Request as ExRequest, Response as ExResponse } from 'express'
+import { json, Request as ExRequest } from 'express'
 import type { EditNetworkProps, XoAlarm, XoMessage, XoNetwork, XoTask } from '@vates/types'
 
 import { AlarmService } from '../alarms/alarm.service.mjs'
@@ -44,19 +43,7 @@ import { partialTasks, taskIds } from '../open-api/oa-examples/task.oa-example.m
 import { acl, actionsFromBody } from '../middlewares/acl.middleware.mjs'
 import type { AuthenticatedRequest } from '../helpers/helper.type.mjs'
 
-// the fields come from EditNetworkProps, so a field added there reaches the body too; MTU and insecureNbd
-// are redeclared only to carry their tsoa JSDoc (validation and description in the OpenAPI spec)
-type UpdateNetworkRequestBody = Omit<EditNetworkProps, 'MTU' | 'insecureNbd'> & {
-  /**
-   * @isInt
-   * @minimum 68 the MTU must be at least 68 (RFC 791)
-   */
-  MTU?: number
-  /**
-   * NBD in clear, only on a network dedicated to backups. Mutually exclusive with `nbd`
-   */
-  insecureNbd?: boolean
-}
+type UpdateNetworkRequestBody = EditNetworkProps
 
 // tsoa coerces a boolean body field (bodyCoercion: true): "true" in any case, or an array holding it, is true.
 // This runs before tsoa, so it must read the value the same way, or a string "true" would remove the other NBD
@@ -67,7 +54,7 @@ function readsAsTrue(value: unknown) {
 
 // the privileges a PATCH checks: update:<field> for each field in the body, and the other NBD
 // purpose when one is set, since the XAPI side removes it (setNbdPurposes in
-// xo-server/src/xapi/mixins/networking.mjs): nbd: true removes insecure_nbd, insecureNbd: true removes nbd
+// @xen-orchestra/xapi/network.mjs): nbd: true removes insecure_nbd, insecureNbd: true removes nbd
 export function updateNetworkActions({ req }: { req: AuthenticatedRequest }) {
   const actions = actionsFromBody<'network'>([
     'update:automatic',
@@ -86,17 +73,6 @@ export function updateNetworkActions({ req }: { req: AuthenticatedRequest }) {
     actions.push('update:insecureNbd')
   }
   return [...new Set(actions)]
-}
-
-// runs before acl(): a body with no gated field gets no privilege checked, so it is refused here, for a missing
-// network too. Refusing it in the handler, after the ACL has resolved the network, would answer 404 for a missing
-// network and 422 for an existing one, which tells them apart
-// Express 4 hands a synchronous throw from a middleware to next(error), so this throws like the factory does
-export function refuseEmptyUpdate(req: AuthenticatedRequest, _res: ExResponse, next: NextFunction) {
-  if (updateNetworkActions({ req }).length === 0) {
-    invalidParameters('the body must contain at least one field to update')
-  }
-  next()
 }
 
 @Route('networks')
@@ -163,7 +139,6 @@ export class NetworkController extends XapiXoController<XoNetwork> {
    * `nbd` and `insecureNbd` are mutually exclusive; setting one to `false` only removes that purpose.
    * `automatic` adds the network to new VMs automatically; `defaultIsLocked` blocks the traffic of
    * VIFs with no allowed IP.
-   * A body with none of the fields below is refused with a 422, whether or not the network exists.
    *
    * Required privilege per field provided in the body:
    * - resource: network, action: update:&lt;field&gt;
@@ -177,7 +152,6 @@ export class NetworkController extends XapiXoController<XoNetwork> {
   @Patch('{id}')
   @Middlewares([
     json(),
-    refuseEmptyUpdate,
     acl({
       resource: 'network',
       actions: updateNetworkActions,
@@ -190,11 +164,11 @@ export class NetworkController extends XapiXoController<XoNetwork> {
   @Response(invalidParametersResp.status, invalidParametersResp.description)
   @Response(internalServerErrorResp.status, internalServerErrorResp.description)
   async updateNetwork(@Path() id: string, @Body() body: UpdateNetworkRequestBody): Promise<void> {
-    const networkId = id as XoNetwork['id']
+    const network = this.getXapiObject(id as XoNetwork['id'])
     const { automatic, defaultIsLocked, insecureNbd, MTU, name_description, name_label, nbd } = body
 
     // forward only the declared fields: the ACL above checked their privileges and the NBD purpose each one removes
-    await this.getXapi(networkId).editNetwork(networkId, {
+    await network.$xapi.network_edit(network.$ref, {
       automatic,
       defaultIsLocked,
       insecureNbd,

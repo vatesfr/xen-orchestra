@@ -149,10 +149,6 @@ describe('REST API — PATCH /networks/{id}', () => {
     assert.equal(network.insecureNbd, true)
   })
 
-  it('refuses a body with none of the fields', async () => {
-    await rejectsWithStatus(admin.patch(networkPath, {}), 422)
-  })
-
   it('answers 404 for an unknown network', async () => {
     await rejectsWithStatus(
       admin.patch(`${BASE}/networks/00000000-0000-0000-0000-000000000000`, { name_label: 'nope' }),

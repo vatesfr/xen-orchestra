@@ -1,15 +1,12 @@
-import assert from 'assert/strict'
-import test from 'node:test'
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import { invalidParameters } from 'xo-common/api-errors.js'
 
-import networkingMethods from './networking.mjs'
+import Network from './network.mjs'
 
-const { describe, it } = test
+const NETWORK_REF = 'OpaqueRef:network'
 
-// the XO id the REST route passes to editNetwork (a uuid, which xen-api's getObject resolves)
-const NETWORK_ID = '9fe12ca3-d75d-cfb0-492e-cfd2bc6c568f'
-
-// Fake XAPI: getObject returns a network whose methods record their calls, so that the tests
+// Fake XAPI: getRecord returns a network whose methods record their calls, so that the tests
 // assert what reaches XAPI and nothing else. fail(name, args) returns the error a call throws, if any
 function makeFakeXapi(fail = () => undefined, { purpose = [] } = {}) {
   const calls = []
@@ -40,17 +37,17 @@ function makeFakeXapi(fail = () => undefined, { purpose = [] } = {}) {
   }
   return {
     calls,
-    getObject(id) {
-      assert.equal(id, NETWORK_ID)
+    async getRecord(type, ref) {
+      assert.equal(type, 'network')
+      assert.equal(ref, NETWORK_REF)
       return network
     },
-    editNetwork: networkingMethods.editNetwork,
   }
 }
 
-const edit = (xapi, props) => xapi.editNetwork(NETWORK_ID, props)
+const edit = (xapi, props) => Network.prototype.edit.call(xapi, NETWORK_REF, props)
 
-describe('editNetwork', () => {
+describe('Network.edit', () => {
   it('refuses nbd and insecureNbd together, before touching XAPI', async () => {
     const xapi = makeFakeXapi()
 

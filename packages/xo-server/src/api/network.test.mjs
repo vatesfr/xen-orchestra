@@ -5,11 +5,11 @@ import { set } from './network.mjs'
 
 describe('network.set', function () {
   it('edits the XAPI network with the mapped fields, mtu arriving as MTU', async function () {
-    const network = { id: 'xo-network-1', _xapiId: 'OpaqueRef:network' }
+    const network = { id: 'xo-network-1', _xapiRef: 'OpaqueRef:network' }
     const calls = []
     const app = {
       getXapi: obj => ({
-        editNetwork: async (id, fields) => calls.push({ obj, id, fields }),
+        network_edit: async (ref, fields) => calls.push({ obj, ref, fields }),
       }),
     }
 
@@ -27,7 +27,7 @@ describe('network.set', function () {
     assert.deepEqual(calls, [
       {
         obj: network,
-        id: 'OpaqueRef:network',
+        ref: 'OpaqueRef:network',
         fields: {
           automatic: true,
           defaultIsLocked: false,

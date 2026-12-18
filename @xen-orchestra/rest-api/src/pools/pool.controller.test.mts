@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { XoApp } from '@vates/types/xo-app'
 import type { XoPool } from '@vates/types'
+import { invalidParameters } from 'xo-common/api-errors.js'
 
 import { PoolController } from './pool.controller.mjs'
 import type { RestApi } from '../rest-api/rest-api.mjs'
@@ -173,5 +174,14 @@ describe('PoolController.createNetwork', () => {
     await controller.createNetwork('pool-1', { pif: 'pif-1', vlan: 0, name: 'label' }, true)
 
     assert.deepEqual(mtus, [9000, 1500])
+  })
+
+  it('refuses a body with neither pifId nor the deprecated pif, before the task starts', () => {
+    const { controller } = createController()
+
+    assert.throws(
+      () => controller.createNetwork('pool-1', { vlan: 0, name_label: 'label' }, true),
+      invalidParameters.is
+    )
   })
 })

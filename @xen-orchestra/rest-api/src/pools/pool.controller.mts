@@ -190,7 +190,7 @@ export class PoolController extends XapiXoController<XoPool> {
    * @example body {
    *    "name_label": "awes0me_network",
    *    "name_description": "random description",
-   *    "pif": "ad15b2c8-3d9a-194e-c43a-e3dcda74b256",
+   *    "pifId": "ad15b2c8-3d9a-194e-c43a-e3dcda74b256",
    *    "vlan": 0
    * }
    */
@@ -221,6 +221,9 @@ export class PoolController extends XapiXoController<XoPool> {
   ): CreateActionReturnType<{ id: Unbrand<XoNetwork>['id'] }> {
     const poolId = id as XoPool['id']
     const { pif, ...rest } = normalizeNetworkCreateBody(body)
+    if (pif === undefined) {
+      throw invalidParameters('pifId is required')
+    }
     const action = async () => {
       const networkId = await this.#networkService.create(poolId, { pifId: pif as XoPif['id'], ...rest })
 
