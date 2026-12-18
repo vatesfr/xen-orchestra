@@ -4,6 +4,7 @@
     :accent
     :checkbox="isMultiple"
     :disabled="option.properties.disabled"
+    :restricted="option.properties.restricted"
     :hover="option.flags.active"
     :selected="option.flags.selected"
   >
