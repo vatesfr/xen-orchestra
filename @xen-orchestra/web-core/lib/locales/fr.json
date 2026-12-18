@@ -1547,6 +1547,7 @@
   "not-supported-yet": "Pas encore pris en charge",
   "not-yet-available": "Information pas encore disponible",
   "object": "Objet",
+  "object-id": "ID de l'objet",
   "object-not-found": "L'objet {id} est introuvable…",
   "off": "Éteint",
   "offline": "Hors ligne",

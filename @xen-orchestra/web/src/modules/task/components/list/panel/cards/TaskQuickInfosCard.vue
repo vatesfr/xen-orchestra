@@ -9,13 +9,37 @@
       <template v-if="nameParts" #label>
         <span>
           <template v-for="(part, index) in nameParts" :key="index">
-            <UiLink v-if="part.to !== undefined" size="small" :to="part.to">{{ part.text }}</UiLink>
+            <UiLink
+              v-if="part.to !== undefined || part.icon !== undefined"
+              class="object"
+              size="small"
+              :to="part.to"
+              :icon="part.icon"
+            >
+              {{ part.text }}
+            </UiLink>
             <template v-else>{{ part.text }}</template>
           </template>
         </span>
       </template>
     </UiPanelCardTitle>
     <VtsCardRowList class="content">
+      <VtsCardRowKeyValue v-if="object !== undefined">
+        <template #key>{{ t('object') }}</template>
+        <template #value>
+          <UiLink size="small" :to="object.to" :icon="object.icon">{{ object.text }}</UiLink>
+        </template>
+        <template v-if="!object.isUnknown" #addons>
+          <VtsCopyButton :value="object.text" />
+        </template>
+      </VtsCardRowKeyValue>
+      <VtsCardRowKeyValue v-if="objectId !== undefined">
+        <template #key>{{ t('object-id') }}</template>
+        <template #value>{{ objectId }}</template>
+        <template #addons>
+          <VtsCopyButton :value="objectId" />
+        </template>
+      </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>
         <template #key>{{ t('task-type') }}</template>
         <template #value>
@@ -77,6 +101,7 @@
 <script lang="ts" setup>
 import { useXoTaskNameResolver } from '@/modules/task/composables/xo-task-name-resolver.composable.ts'
 import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
+import { getTaskObjectId } from '@/modules/task/utils/xo-task-object.util.ts'
 import { getTaskAccents, getTaskAverageReadingSpeed, getTaskReadingSpeed } from '@/modules/task/utils/xo-task.util.ts'
 import { useXoUserResource } from '@/modules/user/remote-resources/use-xo-user.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
@@ -102,9 +127,13 @@ const { task } = defineProps<{
 
 const { t } = useI18n()
 
-const { resolveTaskName } = useXoTaskNameResolver()
+const { resolveTaskObject, resolveUuidsInName } = useXoTaskNameResolver()
 
-const nameParts = computed(() => (task.properties.name ? resolveTaskName(task.properties.name) : undefined))
+const nameParts = computed(() => (task.properties.name ? resolveUuidsInName(task.properties.name) : undefined))
+
+const object = computed(() => resolveTaskObject(task.properties))
+
+const objectId = computed(() => getTaskObjectId(task.properties))
 
 const { user } = useXoUserResource({}, () => task.properties.userId)
 
@@ -159,6 +188,10 @@ const formattedSpeed = computed(() => {
 
 <style scoped lang="postcss">
 .task-quick-infos-card {
+  .object {
+    margin-inline-start: 0.8rem;
+  }
+
   .content {
     .user {
       display: flex;
