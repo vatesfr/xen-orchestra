@@ -104,3 +104,5 @@ export const backupArchiveFiles = [
   { name: 'hosts', isFile: true, size: 221 },
   { name: 'passwd', isFile: true, size: 1872 },
 ]
+
+export const restoredVmId = { id: '613f541c-4bed-fc77-7ca8-2db6b68f079c' }

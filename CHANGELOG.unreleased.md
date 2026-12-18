@@ -11,6 +11,7 @@
 
 - [XOA/Updates] On an airgap appliance, show "Airgap XOA - no online upgrade available" instead of an update error (PR [#11089](https://github.com/vatesfr/xen-orchestra/pull/11089))
 - [Backups] From XO 5, a running backup or mirror backup job can be cancelled again from the backup overview, and the cleanup of an aborted backup job can be stopped from the tasks view ("Stop cleanup now"). An abort refused by XO now shows an error (PR [#11068](https://github.com/vatesfr/xen-orchestra/pull/11068))
+- [REST API] `POST /rest/v0/backup-archives/{id}/actions/restore_vm` restores a VM backup archive on an SR and returns the id of the restored VM (PR [#11067](https://github.com/vatesfr/xen-orchestra/pull/11067))
 
 ### Bug fixes
 
@@ -35,10 +36,13 @@
 
 <!--packages-start-->
 
+- @vates/types minor
+- @xen-orchestra/acl minor
 - @xen-orchestra/backups patch
 - @xen-orchestra/proxy minor
+- @xen-orchestra/rest-api minor
 - complex-matcher minor
-- xo-server patch
+- xo-server minor
 - xo-web minor
 
 <!--packages-end-->
