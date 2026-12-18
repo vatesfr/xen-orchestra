@@ -204,6 +204,7 @@ export type XoVmBackupArchive = {
   jobId: XoVmBackupJob['id']
   mode: XoVmBackupJob['mode']
   scheduleId: XoSchedule['id']
+  /** Size of the backup, may be rewritten by merges */
   size: number
   /** Space used on the backup repository, if known */
   sizeOnDisk?: number
