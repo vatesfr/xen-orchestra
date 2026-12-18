@@ -20,6 +20,7 @@ export function useEditBackupJob(rawBackupJob: MaybeRefOrGetter<FrontAnyXoBackup
     canRun: canEditBackupJob,
     isRunning: isEditingBackupJob,
     errorMessage: editBackupJobErrorMessage,
+    isRestricted: isEditBackupJobRestricted,
   } = useXoBackupJobEditJob(backupJob, payload)
 
   const { open } = useOverlay({
@@ -52,5 +53,6 @@ export function useEditBackupJob(rawBackupJob: MaybeRefOrGetter<FrontAnyXoBackup
     canEditBackupJob,
     isEditingBackupJob,
     editBackupJobErrorMessage,
+    isEditBackupJobRestricted,
   }
 }

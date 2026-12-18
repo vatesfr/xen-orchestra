@@ -24,6 +24,7 @@ import { pipeline } from 'node:stream'
 import { UniqueIndex as XoUniqueIndex } from 'xo-collection/unique-index.js'
 import { computeObjectNotifications } from './_objectNotifications.mjs'
 import { asyncEach } from '@vates/async-each'
+import cloneDeep from 'lodash/cloneDeep.js'
 
 import mixins from './xo-mixins/index.mjs'
 import { generateToken, noop } from './utils.mjs'
@@ -86,8 +87,8 @@ export default class Xo extends EventEmitter {
         const objects = await collection.get()
         await Promise.all(
           objects.map(async object => {
-            // pass a copy of the object to avoid any mutation on the source object
-            const obj = await decorate({ ...object })
+            // pass a deep copy of the object to avoid any mutation on the source object
+            const obj = await decorate(cloneDeep(object))
             if (obj !== undefined) {
               cache.set(obj.id, obj)
             }
@@ -109,10 +110,11 @@ export default class Xo extends EventEmitter {
 
       const onAddOrUpdate = objects => {
         for (const object of objects) {
+          const newObject = cloneDeep(object)
           serialize(object.id, async () => {
             const previous = cache.get(object.id)
             const newEntry = previous === undefined
-            const obj = await decorate({ ...object })
+            const obj = await decorate(newObject)
             if (obj === undefined) {
               if (!newEntry) {
                 cache.delete(object.id)

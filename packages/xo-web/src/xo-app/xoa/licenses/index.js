@@ -363,7 +363,7 @@ export default class Licenses extends Component {
           <Col>
             <a
               className='btn btn-success'
-              href='https://xen-orchestra.com/#!/member/purchaser'
+              href='https://account.vates.tech/#/purchases'
               target='_blank'
               rel='noopener noreferrer'
             >

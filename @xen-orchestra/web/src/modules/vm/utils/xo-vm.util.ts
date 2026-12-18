@@ -113,6 +113,10 @@ export function getVmsAllowingOperation(vms: FrontXoVm[], operation: VmPowerStat
   return vms.filter(vm => isVmAllowingOperation(vm, operation))
 }
 
+export function isVmRunning(vm: FrontXoVm) {
+  return vm.power_state === VM_POWER_STATE.RUNNING
+}
+
 export function hasVmGuestTools(vm: FrontXoVm) {
   return vm.managementAgentDetected && vm.pvDriversDetected
 }

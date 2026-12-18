@@ -2,9 +2,12 @@
   <UiTitle>
     {{ t('vm-backup-archives') }}
   </UiTitle>
-  <VtsQueryBuilder v-bind="searchBindings" :schema />
+  <div class="filters">
+    <VtsQueryBuilder v-bind="searchBindings" :schema />
+    <BackupArchivesBulkActions :backup-archives="selectedBackupArchives" />
+  </div>
 
-  <VtsTable :state :pagination-bindings sticky="right">
+  <VtsTable :state :pagination-bindings :selection-bindings sticky="right">
     <thead>
       <tr>
         <HeadCells />
@@ -23,6 +26,9 @@
 </template>
 
 <script setup lang="ts">
+import BackupArchivesBulkActions from '@/modules/backup-archive/components/list/BackupArchivesBulkActions.vue'
+import { useBackupArchiveDelete } from '@/modules/backup-archive/composables/use-backup-archive-delete.composable.ts'
+import { useBackupArchiveHealthCheck } from '@/modules/backup-archive/composables/use-backup-archive-health-check.composable.ts'
 import type { FrontXoVmBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
 import type { VmBackupArchiveFilterableData } from '@/modules/backup-archive/types/xo-backup-archive.type.ts'
 import { useXoBackupRepositoryParsedUrl } from '@/modules/backup-repository/composables/use-xo-backup-repository-parsed-url.composable.ts'
@@ -37,6 +43,7 @@ import VtsTable from '@core/components/table/VtsTable.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
+import { useTableSelection } from '@core/composables/table-selection.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
@@ -103,6 +110,19 @@ const { pageRecords: paginatedBackupArchives, paginationBindings } = usePaginati
   { sort: vmBackupArchiveSort }
 )
 
+const {
+  selectedItems: selectedBackupArchives,
+  pageSelectionModel,
+  isSelected,
+  toggleSelection,
+  selectionBindings,
+} = useTableSelection({
+  items: () => filterableBackupArchives.value,
+  filteredItems: filteredBackupArchives,
+  pageItems: paginatedBackupArchives,
+  getItemId: backupArchive => backupArchive.id,
+})
+
 const state = useTableState({
   busy: () => busy,
   error: () => error,
@@ -115,6 +135,9 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells } = useVmBackupArchiveColumns({
+  head: () => ({
+    checkbox: r => r(pageSelectionModel),
+  }),
   body: (backupArchive: VmBackupArchiveFilterableData) => {
     const vm = computed(() => getVmById(backupArchive.vm.uuid as FrontXoVm['id']))
 
@@ -122,7 +145,22 @@ const { HeadCells, BodyCells } = useVmBackupArchiveColumns({
 
     const parsedBrUrl = useXoBackupRepositoryParsedUrl(() => br.value)
 
+    const { deleteBackupArchives, canDeleteBackupArchives, isDeletingBackupArchives, deleteBackupArchivesErrorMessage } =
+      useBackupArchiveDelete(() => [backupArchive])
+
+    const {
+      healthCheckBackupArchive,
+      canHealthCheckBackupArchive,
+      isHealthCheckingBackupArchive,
+      healthCheckBackupArchiveErrorMessage,
+    } = useBackupArchiveHealthCheck(() => backupArchive)
+
     return {
+      checkbox: r =>
+        r({
+          selected: isSelected(backupArchive.id),
+          onToggle: () => toggleSelection(backupArchive.id),
+        }),
       date: r => r(backupArchive.timestamp),
       vm: r =>
         vm.value !== undefined
@@ -142,9 +180,40 @@ const { HeadCells, BodyCells } = useVmBackupArchiveColumns({
             })
           : r({ label: backupArchive.backupRepository }),
       tags: r => r(backupArchive.tags),
-      selectItem: r => r(() => (selectedBackupArchiveId.value = backupArchive.id)),
+      actions: r =>
+        r({
+          onClick: () => (selectedBackupArchiveId.value = backupArchive.id),
+          actions: [
+            {
+              label: t('health-check'),
+              icon: 'action:health-check',
+              onClick: () => healthCheckBackupArchive(),
+              disabled: !canHealthCheckBackupArchive.value,
+              busy: isHealthCheckingBackupArchive.value,
+              hint: healthCheckBackupArchiveErrorMessage.value,
+            },
+            {
+              label: t('action:delete'),
+              icon: 'action:delete',
+              onClick: () => deleteBackupArchives(),
+              disabled: !canDeleteBackupArchives.value,
+              busy: isDeletingBackupArchives.value,
+              hint: deleteBackupArchivesErrorMessage.value,
+              accent: 'danger',
+              separator: true,
+            },
+          ],
+        }),
     }
   },
   sort: vmBackupArchiveSort,
 })
 </script>
+
+<style scoped lang="postcss">
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+</style>

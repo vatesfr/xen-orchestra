@@ -6,6 +6,7 @@
     :disabled="!canConnectSrs"
     icon="action:connect"
     :busy="isConnectingSrs"
+    :restricted="isConnectSrsRestricted"
     @click="connectSrs()"
   >
     {{ t('action:connect') }}
@@ -40,7 +41,14 @@ const { isPartiallyConnectedInScope } = useXoSrUtils(
 
 const { t } = useI18n()
 
-const { connectSrs, canConnectSrs, isConnectingSrs, connectSrsErrorMessage, connectionTargetCount } = useSrConnection({
+const {
+  connectSrs,
+  canConnectSrs,
+  isConnectingSrs,
+  connectSrsErrorMessage,
+  isConnectSrsRestricted,
+  connectionTargetCount,
+} = useSrConnection({
   srs: () => [sr],
   scope: () => scope,
 })

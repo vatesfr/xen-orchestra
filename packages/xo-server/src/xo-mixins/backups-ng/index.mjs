@@ -12,7 +12,6 @@ import { ImportVmBackup } from '@xen-orchestra/backups/ImportVmBackup.mjs'
 import { createRunner } from '@xen-orchestra/backups/Backup.mjs'
 import { invalidParameters, noMatchingVm } from 'xo-common/api-errors.js'
 import { timeout } from 'promise-toolbox'
-import { runBackupWorker } from '@xen-orchestra/backups/runBackupWorker.mjs'
 import { Task } from '@vates/task'
 
 import { debounceWithKey, REMOVE_CACHE_ENTRY } from '../../_pDebounceWithKey.mjs'
@@ -26,6 +25,8 @@ import { compileExpression, isExpression } from '@xen-orchestra/backups/_express
 import { buildRunContext, buildVmContext } from '@xen-orchestra/backups/_buildContext.mjs'
 import { resolveBackupSrs, resolveBackupRepositories } from './_resolveBackupTargets.mjs'
 import { runInMainThread } from './_runInMainThread.mjs'
+import { runInWorker } from './_runInWorker.mjs'
+import { runOnProxy } from './_runOnProxy.mjs'
 
 const logger = createLogger('xo:xo-mixins:backups-ng')
 
@@ -87,6 +88,24 @@ const parseVmBackupId = id => {
     metadataFilename: id.slice(i + 1),
     remoteId: id.slice(0, i),
   }
+}
+
+// Aborts `task` when the task it is created from is aborted.
+//
+// A task with its own `onProgress` is a root task: unlike a subtask, it does not follow the abort of
+// the task which runs it, so aborting the caller (a REST API task for instance) would leave it running.
+export const followCurrentTaskAbort = task => {
+  const signal = Task.abortSignal
+  if (signal === undefined) {
+    return task
+  }
+
+  if (signal.aborted) {
+    task.abort(signal.reason)
+  } else {
+    signal.addEventListener('abort', () => task.abort(signal.reason), { once: true })
+  }
+  return task
 }
 
 const extractIdsFromSimplePattern = pattern => {
@@ -482,55 +501,25 @@ export default class BackupNg {
           }
 
           if (useXoProxy) {
-            try {
-              const logsStream = await app.callProxyMethod(
-                proxyId,
-                'backup.run',
-                {
-                  ...params,
-                  streamLogs: true,
-                },
-                {
-                  assertType: 'iterator',
-                }
-              )
-
-              let result
-              const onLogFct = app.tasks.createExternalProgressHandler({
-                onRootTaskStart: log => {
-                  jobUpdateFct(log.id).catch(logger.warn) // is async, but makeOnProgress doesn't await onRootTaskXXX functions
-                },
-                onRootTaskEnd: log => {
-                  result = forwardResult(log)
-                },
-                onTaskUpdate,
-              })
-
-              for await (const log of logsStream) {
-                onLogFct(log)
-              }
-              return result
-            } catch (error) {
-              if (invalidParameters.is(error)) {
-                // wait for the result to properly reset backup listing cache in `finally`
-                return await app.callProxyMethod(proxyId, 'backup.run', params)
-              }
-              throw error
-            }
-          } else {
-            let result
-            const onLogFct = app.tasks.createExternalProgressHandler({
+            return await runOnProxy({
+              app,
               onRootTaskStart: log => {
                 jobUpdateFct(log.id).catch(logger.warn) // is async, but makeOnProgress doesn't await onRootTaskXXX functions
               },
-              onRootTaskEnd: log => {
-                result = forwardResult(log)
+              onTaskUpdate,
+              params,
+              proxyId,
+              // the cancellation of the job run (`jobs.cancelJobRun()`)
+              signal,
+            })
+          } else {
+            return await runInWorker({
+              app,
+              onRootTaskStart: log => {
+                jobUpdateFct(log.id).catch(logger.warn) // is async, but makeOnProgress doesn't await onRootTaskXXX functions
               },
               onTaskUpdate,
-            })
-
-            await runBackupWorker(
-              {
+              params: {
                 config: backupsConfig,
                 jobData,
                 remoteOptions: app.config.get('remoteOptions'),
@@ -538,9 +527,9 @@ export default class BackupNg {
                 xapiOptions: app.config.get('xapiOptions'),
                 ...params,
               },
-              onLogFct
-            )
-            return result
+              // the cancellation of the job run (`jobs.cancelJobRun()`)
+              signal,
+            })
           }
         } finally {
           targetRemoteIds.forEach(id => this._refreshVmBackupsCache(id))
@@ -558,13 +547,16 @@ export default class BackupNg {
     if (schedules !== undefined) {
       const { id, settings } = job
       const tmpIds = Object.keys(schedules)
+      const newSettings = { ...settings }
       await asyncMapSettled(tmpIds, async tmpId => {
         const schedule = schedules[tmpId]
         schedule.jobId = id
-        settings[(await app.createSchedule(schedule)).id] = settings[tmpId]
-        delete settings[tmpId]
+        newSettings[(await app.createSchedule(schedule)).id] = settings[tmpId]
+        delete newSettings[tmpId]
       })
-      await app.updateJob({ id, settings })
+      await app.updateJob({ id, settings: newSettings })
+
+      return { ...job, settings: newSettings }
     }
 
     return job
@@ -773,8 +765,8 @@ export default class BackupNg {
             },
           })
 
-          return Task.run(
-            {
+          return followCurrentTaskAbort(
+            new Task({
               properties: {
                 name: 'restore',
                 backupId: id,
@@ -783,23 +775,23 @@ export default class BackupNg {
                 time: metadata.timestamp,
               },
               onProgress: onLogFct,
-            },
-            async () =>
-              new ImportVmBackup({
-                adapter,
-                // the mounts outlive this restore, so they get their own handler and their own
-                // lifecycle: `mountBackupArchiveDisk` already owns both, and validates the disk
-                // path against the archive
-                liveMount: {
-                  mountDisk: ({ cacheSrUuid, diskPath, hostId }) =>
-                    app.mountBackupArchiveDisk({ archiveId: id, cacheSrId: cacheSrUuid, diskId: diskPath, hostId }),
-                  unmountDisk: mountId => app.unmountBackupArchiveDisk(mountId),
-                },
-                metadata,
-                settings,
-                srUuid: srId,
-                xapi: await app.getXapi(srId),
-              }).run()
+            })
+          ).run(async () =>
+            new ImportVmBackup({
+              adapter,
+              // the mounts outlive this restore, so they get their own handler and their own
+              // lifecycle: `mountBackupArchiveDisk` already owns both, and validates the disk
+              // path against the archive
+              liveMount: {
+                mountDisk: ({ cacheSrUuid, diskPath, hostId }) =>
+                  app.mountBackupArchiveDisk({ archiveId: id, cacheSrId: cacheSrUuid, diskId: diskPath, hostId }),
+                unmountDisk: mountId => app.unmountBackupArchiveDisk(mountId),
+              },
+              metadata,
+              settings,
+              srUuid: srId,
+              xapi: await app.getXapi(srId),
+            }).run()
           )
         })
       }
@@ -1113,31 +1105,31 @@ export default class BackupNg {
       throw invalidParameters('a backup health check cannot live mount a disk')
     }
 
-    await this._app.tasks
-      .create({
+    await followCurrentTaskAbort(
+      this._app.tasks.create({
         name: 'VM Backup Health Check',
         objectId: backupId,
         type: 'backup.vm.healthCheck',
       })
-      .run(async () => {
-        const app = this._app
-        const xapi = app.getXapi(srId)
-        const restoredId = await this.importVmBackupNg(backupId, srId, {
-          ...settings,
-          additionalVmTag: 'xo:no-bak=Health Check',
-          vmNamePrefix: '[Health Check] ',
-        })
-
-        const restoredVm = xapi.getObject(restoredId)
-        try {
-          await new HealthCheckVmBackup({
-            restoredVm,
-            xapi,
-          }).run()
-        } finally {
-          await xapi.VM_destroy(restoredVm.$ref, { bypassBlockedOperation: true })
-        }
+    ).run(async () => {
+      const app = this._app
+      const xapi = app.getXapi(srId)
+      const restoredId = await this.importVmBackupNg(backupId, srId, {
+        ...settings,
+        additionalVmTag: 'xo:no-bak=Health Check',
+        vmNamePrefix: '[Health Check] ',
       })
+
+      const restoredVm = xapi.getObject(restoredId)
+      try {
+        await new HealthCheckVmBackup({
+          restoredVm,
+          xapi,
+        }).run()
+      } finally {
+        await xapi.VM_destroy(restoredVm.$ref, { bypassBlockedOperation: true })
+      }
+    })
   }
   /**
    * drops the debounced listing of a backup repository and its retry state, so that it is listed

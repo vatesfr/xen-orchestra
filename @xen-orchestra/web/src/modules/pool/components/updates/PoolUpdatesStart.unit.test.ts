@@ -6,12 +6,14 @@ import { createPool } from '@/test/create-pool.ts'
 import { createSchedule } from '@/test/create-schedule.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { isRemoteResourceEnabled } from '@/test/is-remote-resource-enabled.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { mockXoScheduleCollection, scheduleCollectionMock } from '@/test/mock-xo-schedule-collection.ts'
 import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
 import UiLink from '@core/components/ui/link/UiLink.vue'
+import { getUiButton } from '@core-test/get-button.ts'
 import type { PoolRollingUpdatePrecheck } from '@vates/types'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
@@ -30,12 +32,15 @@ mockModule(import('@/modules/pool/remote-resources/use-xo-pool-missing-patches-c
   })) as unknown as typeof useXoPoolMissingPatchesCollection,
 }))
 
+const useXoPoolRollingUpdatePrecheckMock = vi.fn(() => ({
+  checks,
+  isPrecheckReady: ref(true),
+  hasPrecheckError: ref(false),
+}))
+
 mockModule(import('@/modules/pool/remote-resources/use-xo-pool-rolling-update-precheck.ts'), () => ({
-  useXoPoolRollingUpdatePrecheck: (() => ({
-    checks,
-    isPrecheckReady: ref(true),
-    hasPrecheckError: ref(false),
-  })) as unknown as typeof useXoPoolRollingUpdatePrecheck,
+  useXoPoolRollingUpdatePrecheck:
+    useXoPoolRollingUpdatePrecheckMock as unknown as typeof useXoPoolRollingUpdatePrecheck,
 }))
 
 mockXoScheduleCollection()
@@ -52,12 +57,40 @@ beforeEach(() => {
   checks.value = [{ id: 'pausedSchedules', result: 'info', objects: [{ type: 'schedule', id: SCHEDULE_ID }] }]
 })
 
-function mountObjects() {
+function mountStart(props: { restricted?: boolean } = {}) {
   return mount(PoolUpdatesStart, {
-    props: { pool: createPool(), isStarting: false, canStart: false },
+    props: { pool: createPool(), isStarting: false, canStart: false, ...props },
     global: createGlobalTestConfig(),
-  }).find('.objects')
+  })
 }
+
+function mountObjects() {
+  return mountStart().find('.objects')
+}
+
+describe('restricted', () => {
+  it('restricts the start, without reading nor showing the checks', () => {
+    const wrapper = mountStart({ restricted: true })
+
+    expect(getUiButton(wrapper, t('action:start-rolling-update')).props()).toMatchObject({
+      restricted: true,
+      disabled: false,
+    })
+    expect(isRemoteResourceEnabled(useXoPoolRollingUpdatePrecheckMock)).toBe(false)
+    expect(wrapper.find('.checks').exists()).toBe(false)
+  })
+
+  it('reads and shows the checks, with a start which is not restricted, by default', () => {
+    const wrapper = mountStart()
+
+    expect(getUiButton(wrapper, t('action:start-rolling-update')).props()).toMatchObject({
+      restricted: false,
+      disabled: true,
+    })
+    expect(isRemoteResourceEnabled(useXoPoolRollingUpdatePrecheckMock)).toBe(true)
+    expect(wrapper.find('.checks').exists()).toBe(true)
+  })
+})
 
 describe('schedule of a check', () => {
   it('is named, not shown by its id', () => {

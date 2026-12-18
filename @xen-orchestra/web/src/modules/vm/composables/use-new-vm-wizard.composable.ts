@@ -26,7 +26,7 @@ export function useNewVmWizard(form: NewVmForm) {
 
   // TODO: multiple VM creation not possible in the UI for now
   // Only pass a single payload
-  const { run, isRunning, canRun } = useXoVmCreateJob([payload])
+  const { run, isRunning, canRun, isRestricted } = useXoVmCreateJob([payload])
 
   const currentStepIndex = ref(0)
 
@@ -165,6 +165,7 @@ export function useNewVmWizard(form: NewVmForm) {
     isCreating,
     isCreateJobRunning: isRunning,
     canCreate: canRun,
+    isCreateRestricted: isRestricted,
     creationError,
     tasksRoute,
     next,
