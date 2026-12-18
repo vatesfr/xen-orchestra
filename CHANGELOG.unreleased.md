@@ -16,7 +16,7 @@
 - [Backups] The retention on the source (rolling snapshot, removal of the snapshot data) and on the destination runs in its own subtask of the backup log (`source retention`, `destination retention`), and each retry of XAPI to destroy a snapshot or a replica still in use (`VDI_IN_USE`) is reported as a warning of this subtask: a run waiting on it no longer looks stuck after `clean-vm` (PR [#11029](https://github.com/vatesfr/xen-orchestra/pull/11029))
 - [REST API] Expose the size transferred by each VM backup (`transferredSize`), to measure the network usage of backups (PR [#11092](https://github.com/vatesfr/xen-orchestra/pull/11092))
 - [XO6/Tasks] Show the object of each task (VM, host, pool, SR or server) next to its name and in its details, and filter the tasks by object or by ID (PR [#11105](https://github.com/vatesfr/xen-orchestra/pull/11105))
-- [REST API] Restore the metadata of a pool from a backup archive with `POST /rest/v0/backup-archives/{id}/actions/restore_pool_metadata`, on the pool it was backed up from or on another one given as `poolId`, which needs the `restore:pool-metadata` and `read` privileges on `backup-archive` (PR [#11066](https://github.com/vatesfr/xen-orchestra/pull/11066))
+- [REST API] Restore the metadata of a pool from a backup archive with `POST /rest/v0/backup-archives/{id}/actions/restore_pool_metadata`, on the pool it was backed up from or on another one given as `poolId`, which needs the `restore:pool-metadata` privilege on `backup-archive` and the `restore-metadata` privilege on the target pool (PR [#11066](https://github.com/vatesfr/xen-orchestra/pull/11066))
 
 ### Bug fixes
 

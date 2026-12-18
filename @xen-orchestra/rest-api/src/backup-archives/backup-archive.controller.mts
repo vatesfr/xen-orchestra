@@ -88,6 +88,16 @@ function getRestoreSrIds({ req }: { req: AuthenticatedRequest }) {
 }
 
 /**
+ * Id of the pool whose database `restore_pool_metadata` overwrites: `poolId`, or else the pool the archive was
+ * backed up from, whose UUID is in the id of the archive (`<BR>/xo-pool-metadata-backups/<schedule>/<pool>/<date>`).
+ *
+ * The archive privilege is checked first: an id that is not a pool metadata archive is not found before this runs.
+ */
+function getRestorePoolId({ req }: { req: AuthenticatedRequest }) {
+  return (req.body?.poolId ?? String(req.params.id).split('/')[3]) as XoPool['id']
+}
+
+/**
  * Ids of the archives on which `POST /backup-archives/actions/delete` checks the privileges of the user.
  *
  * - administrators need no privilege: skip the lookup, which lists the backup repository
@@ -802,11 +812,7 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
   /**
    * Required privileges:
    * - resource: backup-archive, action: restore:pool-metadata
-   * - resource: backup-archive, action: read
-   *
-   * No privilege is checked on the target pool: a user allowed to restore a pool metadata archive
-   * can overwrite the database of any pool. Only grant `restore:pool-metadata`, or `*` on
-   * `backup-archive`, to trusted users.
+   * - resource: pool, action: restore-metadata, on the pool whose database is overwritten
    *
    * Only pool metadata archives (`type: xo-pool-metadata-backup`) are accepted, any other archive
    * is not found.
@@ -827,13 +833,16 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
   @Post('{id}/actions/restore_pool_metadata')
   @Middlewares([
     json(),
-    acl({
-      resource: 'backup-archive',
-      actions: ['restore:pool-metadata', 'read'],
-      objectId: 'params.id',
-      // any other archive is not found before the privileges are checked
-      getObject: autoBindService(BackupArchiveService, 'getPoolBackupArchive'),
-    }),
+    acl([
+      {
+        resource: 'backup-archive',
+        action: 'restore:pool-metadata',
+        objectId: 'params.id',
+        // any other archive is not found before the privileges are checked
+        getObject: autoBindService(BackupArchiveService, 'getPoolBackupArchive'),
+      },
+      { resource: 'pool', action: 'restore-metadata', objectId: getRestorePoolId },
+    ]),
   ])
   @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
   @Response(noContentResp.status, noContentResp.description)

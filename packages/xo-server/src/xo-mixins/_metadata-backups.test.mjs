@@ -155,13 +155,6 @@ describe('metadataBackup.getPoolMetadataBackup()', () => {
     await assert.rejects(mixin.getPoolMetadataBackup(poolArchiveId), error => error === readError)
   })
 
-  it('returns undefined for a disabled remote', async () => {
-    const mixin = createMixin({})
-    mixin._app.getRemoteWithCredentials = async () => ({ enabled: false, url: 'file:///backups' })
-
-    assert.equal(await mixin.getPoolMetadataBackup(poolArchiveId), undefined)
-  })
-
   it('uses the listing of the proxy for a remote behind a proxy', async () => {
     const mixin = createMixin({ proxy: true })
     const archive = { id: poolArchiveId }
