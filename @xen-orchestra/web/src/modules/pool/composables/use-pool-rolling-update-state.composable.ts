@@ -1,9 +1,10 @@
 import { usePoolRollingUpdateRecovery } from '@/modules/pool/composables/use-pool-rolling-update-recovery.composable.ts'
-import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { type FrontXoPool, poolFields } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { useXoPoolMissingPatchesCollection } from '@/modules/pool/remote-resources/use-xo-pool-missing-patches-collection.ts'
 import { useXoPoolTasksCollection } from '@/modules/pool/remote-resources/use-xo-pool-tasks-collection.ts'
 import { getRollingUpdatePageState, isRollingUpdateLive } from '@/modules/pool/utils/rolling-update.util.ts'
 import { useXoTasksConversion } from '@/modules/task/composables/xo-tasks-conversion.composable.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { computed, type MaybeRefOrGetter, ref, watch } from 'vue'
 
@@ -12,8 +13,15 @@ export type RollingUpdateActionRunner = (action: () => Promise<unknown>) => Prom
 export function usePoolRollingUpdateState(rawPool: MaybeRefOrGetter<FrontXoPool>) {
   const pool = toComputed(rawPool)
 
+  const { cannot } = useCurrentUserPrivileges()
+
+  const isRollingUpdateRestricted = computed(() =>
+    cannot({ resource: 'pool', action: 'rolling-update', objects: pool.value, knownFields: poolFields })
+  )
+
   const { recovery, isRecoveryReady, hasRecoveryError, reloadRecovery } = usePoolRollingUpdateRecovery(
-    () => pool.value.id
+    () => pool.value.id,
+    () => !isRollingUpdateRestricted.value
   )
 
   const { getTaskById, sortedTasks } = useXoPoolTasksCollection({}, () => pool.value.id)
@@ -125,6 +133,7 @@ export function usePoolRollingUpdateState(rawPool: MaybeRefOrGetter<FrontXoPool>
     hasRecoveryError,
     isCheckingPatches,
     actionError,
+    isRollingUpdateRestricted,
     runAndReload,
   }
 }

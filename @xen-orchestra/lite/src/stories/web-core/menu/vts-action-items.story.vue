@@ -25,6 +25,7 @@ const actions: ActionItem[] = [
   { label: 'Edit', icon: 'action:edit', onClick },
   { label: 'Copy', icon: 'action:copy', hint: 'Clipboard', onClick },
   { label: 'Disabled', icon: 'action:duplicate', disabled: true, onClick },
+  { label: 'Restricted', icon: 'action:connect', restricted: true, onClick },
   { label: 'Busy', icon: 'action:download', busy: true, onClick },
   { label: 'Delete', icon: 'action:delete', accent: 'danger', separator: true, onClick },
 ]

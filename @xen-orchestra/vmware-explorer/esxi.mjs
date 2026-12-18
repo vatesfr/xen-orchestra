@@ -5,7 +5,7 @@ import { EventEmitter } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Agent } from 'undici'
 
-import { parseDatastorePath, resolveDiskLocation } from './_paths.mjs'
+import { normalizeDatastorePath, parseDatastorePath, resolveDiskLocation } from './_paths.mjs'
 import { buildInventory, parseDevices, parseGuestNics, reachingHostIds } from './_inventory.mjs'
 import { getCertificateThumbprint } from './_thumbprint.mjs'
 import { formatVecturaArgs, VECTURA_BIN } from './_vectura.mjs'
@@ -575,9 +575,15 @@ export default class Esxi extends EventEmitter {
     const text = await vmdkRes.text()
     const parsed = parseVmdk(text)
 
+    // unlike its name, the url of a datastore does not change when it is renamed. Normalized: vCenter
+    // and a standalone ESXi do not report it in the same form
+    // the last one, as `#datastoreIds` does for a name used in several datacenters
+    const datastoreUrl = Object.entries(dataStores).findLast(([, { name }]) => name === diskDataStore)?.[0]
+
     return {
       ...parsed,
       datastore: diskDataStore,
+      datastoreUrl: datastoreUrl === undefined ? undefined : normalizeDatastorePath(datastoreUrl),
       path: dirname(diskPath),
       diskPath,
       descriptionLabel: '',
@@ -766,16 +772,33 @@ export default class Esxi extends EventEmitter {
         if (typeof disk !== 'object' || disk === null) {
           continue
         }
-        if (disk.deviceType?.match(/cdrom/i)) {
+        // the keys of a vmx are case-insensitive: Veeam replicas write `devicetype` and `filename`
+        const {
+          devicetype: deviceType,
+          filename: fileName,
+          present,
+        } = Object.fromEntries(Object.entries(disk).map(([property, value]) => [property.toLowerCase(), value]))
+        // a removed device can leave its keys behind
+        if (present?.toUpperCase() === 'FALSE') {
+          continue
+        }
+        if (deviceType?.match(/cdrom/i)) {
           cdrom = true
           continue
         }
         // can be something other than a disk, like a controller card
-        if (channelType === 'scsi' && disk.deviceType !== 'scsi-hardDisk') {
+        if (channelType === 'scsi' && !deviceType?.match(/^scsi-hardDisk$/i)) {
+          continue
+        }
+        // an ide or sata disk may have no device type, but anything else is not a disk
+        if (deviceType !== undefined && !deviceType.match(/hardDisk$/i)) {
+          continue
+        }
+        if (fileName === undefined) {
           continue
         }
 
-        diskReferences.push({ fileName: disk.fileName, node: `${key}:${diskIndex}` })
+        diskReferences.push({ fileName, node: `${key}:${diskIndex}` })
       }
     }
 

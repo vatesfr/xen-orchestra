@@ -16,7 +16,7 @@ import { objectIcon } from '@core/icons'
 import { HOST_ALLOWED_OPERATIONS, HOST_POWER_STATE, VM_OPERATIONS } from '@vates/types'
 import { mount } from '@vue/test-utils'
 
-mockXoCollections('host')
+mockXoCollections('host', 'pool')
 
 mockXoTaskCollection()
 

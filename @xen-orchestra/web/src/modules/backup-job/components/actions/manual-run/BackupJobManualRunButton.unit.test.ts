@@ -9,11 +9,14 @@ import { createJobStub, toJobComposableResult } from '@/test/create-job-result.t
 import { t } from '@/test/i18n.ts'
 import { itRunsJobFromButton } from '@/test/job-button.ts'
 import { mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
+import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 
 const otherJobs = [
   createJobStub(useXoBackupJobChangeStateJob),
   createJobStub(useXoBackupJobDuplicateJob),
-  createJobStub(useBackupJobDelete, result => toJobComposableResult(result, 'deleteBackupJobs', 'isDeletingBackupJobs')),
+  createJobStub(useBackupJobDelete, result =>
+    toJobComposableResult(result, 'deleteBackupJobs', 'isDeletingBackupJobs')
+  ),
   createJobStub(useEditBackupJob, result => toJobComposableResult(result, 'editBackupJob', 'isEditingBackupJob')),
 ]
 
@@ -23,9 +26,17 @@ beforeEach(() => {
   otherJobs.forEach(job => job.reset())
 })
 
-itRunsJobFromButton(BackupJobManualRunButton, {
+const runJob = createJobStub(useXoBackupJobRunJob)
+
+const mountButton = itRunsJobFromButton(BackupJobManualRunButton, {
   targetProp: 'backupJob',
   createTarget: createVmBackupJob,
-  job: createJobStub(useXoBackupJobRunJob),
+  job: runJob,
   offer: { label: t('action:manual-run'), icon: 'fa:play' },
+})
+
+it('is restricted when the job is restricted', () => {
+  runJob.setState({ canRun: false, isRestricted: true })
+
+  expect(mountButton().getComponent(VtsActionButton).props('restricted')).toBe(true)
 })

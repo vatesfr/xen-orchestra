@@ -14,6 +14,7 @@ import {
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import VtsCopyAllMenuItem from '@core/components/copy-all-menu-item/VtsCopyAllMenuItem.vue'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
@@ -59,6 +60,14 @@ it('titles the card with the backup job, linked to its detail page', () => {
     to: { name: '/admin/backup-job/[id]/logs', params: { id: backupJob.id } },
     icon: 'object:backup-job',
   })
+})
+
+it('titles the card without link for a user who is not an admin', () => {
+  currentUserMock.setAdmin(false)
+
+  const title = mountInfosCard(createVmBackupJob({ name: 'Nightly backup' })).getComponent(UiPanelCardTitle)
+
+  expect(title.props()).toMatchObject({ label: 'Nightly backup', to: undefined })
 })
 
 it('names a backup job without name as untitled', () => {
@@ -141,7 +150,11 @@ it('shows the VM tags checked by the health check', () => {
     },
   })
 
-  expect(mountInfosCard(backupJob).findAllComponents(VtsTag).map(tag => tag.props('value'))).toEqual(['prod', 'web'])
+  expect(
+    mountInfosCard(backupJob)
+      .findAllComponents(VtsTag)
+      .map(tag => tag.props('value'))
+  ).toEqual(['prod', 'web'])
 })
 
 it('shows that every VM is checked when the health check has no tag', () => {

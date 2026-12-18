@@ -6,6 +6,7 @@
     icon="action:disconnect"
     :disabled="!canDisconnectSrs"
     :busy="isDisconnectingSrs"
+    :restricted="isDisconnectSrsRestricted"
     @click="disconnectSrs()"
   >
     {{ t('action:disconnect') }}
@@ -35,9 +36,15 @@ const { sr, scope } = defineProps<{
 
 const { t } = useI18n()
 
-const { disconnectSrs, canDisconnectSrs, isDisconnectingSrs, disconnectSrsErrorMessage, disconnectionTargetCount } =
-  useSrConnection({
-    srs: () => [sr],
-    scope: () => scope,
-  })
+const {
+  disconnectSrs,
+  canDisconnectSrs,
+  isDisconnectingSrs,
+  disconnectSrsErrorMessage,
+  isDisconnectSrsRestricted,
+  disconnectionTargetCount,
+} = useSrConnection({
+  srs: () => [sr],
+  scope: () => scope,
+})
 </script>

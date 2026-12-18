@@ -119,6 +119,7 @@ export default class Backups {
       try {
         await runningBackups.runInProcess({
           properties: {
+            ...params.jobData,
             jobId: job.id,
             jobName: job.name,
             mode: job.mode,

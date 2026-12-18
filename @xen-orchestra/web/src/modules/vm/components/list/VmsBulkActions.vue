@@ -5,6 +5,7 @@
 <script lang="ts" setup>
 import { useVmBulkPowerStateActions } from '@/modules/vm/composables/use-vm-bulk-power-state-actions.composable.ts'
 import { useVmDelete } from '@/modules/vm/composables/use-vm-delete.composable.ts'
+import { useVmEdit } from '@/modules/vm/composables/use-vm-edit.composable.ts'
 import { useXoVmSnapshotJob } from '@/modules/vm/jobs/xo-vm-snapshot.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import VtsTableBulkActions, { type TableBulkAction } from '@core/components/table/VtsTableBulkActions.vue'
@@ -24,13 +25,20 @@ const {
   canRun: canSnapshotVms,
   isRunning: isSnapshottingVms,
   errorMessage: snapshotVmsErrorMessage,
+  isRestricted: isSnapshotVmsRestricted,
 } = useXoVmSnapshotJob(() => vms)
 
-const { deleteVms, canDeleteVms, isDeletingVms, deleteVmsErrorMessage } = useVmDelete(() => vms)
+const { deleteVms, canDeleteVms, isDeletingVms, deleteVmsErrorMessage, isDeleteVmsRestricted } = useVmDelete(() => vms)
+
+const { editVm, canEditVm, isEditingVm, editVmErrorMessage, isEditVmRestricted } = useVmEdit(() =>
+  vms.length === 1 ? vms[0] : undefined
+)
 
 const isSelectionEmpty = computed(() => vms.length === 0)
 
 const getHint = (errorMessage?: string) => (isSelectionEmpty.value ? t('no-vm-selected') : errorMessage)
+
+const getEditHint = () => (vms.length > 1 ? t('select-only-one-vm') : getHint(editVmErrorMessage.value))
 
 const bulkActions = computed<TableBulkAction[]>(() => [
   {
@@ -42,10 +50,20 @@ const bulkActions = computed<TableBulkAction[]>(() => [
     pinned: true,
   },
   {
+    label: t('action:edit'),
+    icon: 'action:edit',
+    onClick: () => editVm(),
+    disabled: !canEditVm.value,
+    restricted: isEditVmRestricted.value,
+    busy: isEditingVm.value,
+    hint: getEditHint(),
+  },
+  {
     label: t('snapshot'),
     icon: 'action:snapshot',
     onClick: () => snapshotVms(),
     disabled: !canSnapshotVms.value,
+    restricted: isSnapshotVmsRestricted.value,
     busy: isSnapshottingVms.value,
     hint: getHint(snapshotVmsErrorMessage.value),
   },
@@ -54,6 +72,7 @@ const bulkActions = computed<TableBulkAction[]>(() => [
     icon: 'action:delete',
     onClick: () => deleteVms(),
     disabled: !canDeleteVms.value,
+    restricted: isDeleteVmsRestricted.value,
     busy: isDeletingVms.value,
     hint: getHint(deleteVmsErrorMessage.value),
     accent: 'danger',

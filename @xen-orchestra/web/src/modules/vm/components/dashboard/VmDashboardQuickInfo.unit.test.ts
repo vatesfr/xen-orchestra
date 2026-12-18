@@ -130,7 +130,7 @@ it('falls back to "None" when the VM has neither a known pool nor a host', () =>
   expect(findLabelledValues(mountQuickInfo())).toMatchObject({ [t('pool')]: t('none'), [t('host')]: t('none') })
 })
 
-itShowsVmCreator(() => findLabelledValues(mountQuickInfo()))
+itShowsVmCreator(vm => findLabelledValues(mountQuickInfo(vm)))
 
 describe('storages', () => {
   const srA = createSr({ id: 'sr-a' as FrontXoSr['id'], name_label: 'Local SR' })

@@ -4,4 +4,5 @@ export default {
   mount: true, // can mount the archive for file level restore
   'health-check': true, // can run a health check using a backup archive
   restore: true, // can restore a backup archive as a new VM
+  delete: true,
 }

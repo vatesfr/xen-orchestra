@@ -80,4 +80,8 @@ export function getPropertyClausesStrings(node: Node): {
   [key: string]: string[]
 }
 
-export function setPropertyClause(node: Node | undefined, name: string, child: Node | string): Node
+export function setPropertyClause(
+  node: Node | undefined,
+  name: string,
+  child: Node | string | undefined
+): Node | undefined

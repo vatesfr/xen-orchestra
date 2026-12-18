@@ -3,6 +3,7 @@ import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/
 import { fetchPatch } from '@/shared/utils/fetch.util.ts'
 import { t } from '@/test/i18n.ts'
 import { itCannotRun, itReportsEachResult } from '@/test/job-cases.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { scheduleCollectionMock, mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { seedBackupJobWithSchedules } from '@/test/seed-backup-job-schedules.ts'
@@ -78,4 +79,22 @@ describe('validate', () => {
       errorMessage: t('job:backup-job-change-state:no-schedule', { n: 1 }),
     },
   ])
+})
+
+describe('isRestricted', () => {
+  it('is set for a user who is not an admin', () => {
+    currentUserMock.setAdmin(false)
+
+    const job = mountChangeStateJob([seedBackupJobWithSchedules('backup-job-1')], false)
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is not set for an admin', () => {
+    const job = mountChangeStateJob([seedBackupJobWithSchedules('backup-job-1')], false)
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(true)
+  })
 })

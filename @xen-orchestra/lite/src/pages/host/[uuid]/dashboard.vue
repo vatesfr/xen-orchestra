@@ -6,16 +6,7 @@
     <div class="host-dashboard-view" :class="{ mobile: uiStore.isSmall }">
       <HostDashboardQuickInfo class="quick-info" :host />
       <div v-if="data.stats === undefined" class="offline-hero-container">
-        <VtsStateHero format="page" type="offline" size="large" horizontal>
-          <span>
-            {{ t('engines-off') }}
-          </span>
-          <span class="title typo-h1">{{ t('host-off') }}</span>
-          <div class="description typo-body-bold">
-            <span>{{ t('host-currently-shutdown') }}</span>
-            <span>{{ t('start-host') }}</span>
-          </div>
-        </VtsStateHero>
+        <VtsObjectOffHero type="host" />
       </div>
       <template v-else>
         <HostDashboardVmsStatus class="vms-status" :host />
@@ -39,14 +30,16 @@ import HostDashboardQuickInfo from '@/components/host/dashboard/HostDashboardQui
 import HostDashboardRamProvisioning from '@/components/host/dashboard/HostDashboardRamProvisioning.vue'
 import HostDashboardRamUsageChart from '@/components/host/dashboard/HostDashboardRamUsageChart.vue'
 import HostDashboardVmsStatus from '@/components/host/dashboard/HostDashboardVmsStatus.vue'
-import useFetchStats from '@/composables/fetch-stats.composable.ts'
+import { useObjectStats } from '@/composables/object-stats.composable.ts'
 import { GRANULARITY } from '@/libs/xapi-stats.ts'
 import type { XenApiHost } from '@/libs/xen-api/xen-api.types.ts'
 import { usePageTitleStore } from '@/stores/page-title.store.ts'
+import { useHostMetricsStore } from '@/stores/xen-api/host-metrics.store.ts'
 import { useHostStore } from '@/stores/xen-api/host.store.ts'
+import VtsObjectOffHero from '@core/components/object-off-hero/VtsObjectOffHero.vue'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import { useUiStore } from '@core/stores/ui.store.ts'
-import { computed, onUnmounted, watchEffect } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
@@ -64,27 +57,15 @@ const host = computed(() => getByUuid(id.value))
 
 const uiStore = useUiStore()
 
-const { stats, register, unregister, timestampStart } = useFetchStats<XenApiHost>(getHostStats, GRANULARITY.Hours)
+const { isHostRunning } = useHostMetricsStore().subscribe()
 
-const data = computed(() => ({ stats: stats.value.map(stat => stat.stats)[0], timestampStart: timestampStart.value }))
+const { response, timestampStart } = useObjectStats<XenApiHost>(
+  getHostStats,
+  () => (host.value !== undefined && isHostRunning(host.value) ? host.value : undefined),
+  GRANULARITY.Hours
+)
 
-let registeredHost: XenApiHost | undefined
-
-function setRegisteredHost(host: XenApiHost | undefined) {
-  if (registeredHost !== undefined) {
-    unregister(registeredHost)
-    registeredHost = undefined
-  }
-
-  if (host !== undefined) {
-    register(host)
-    registeredHost = host
-  }
-}
-
-watchEffect(() => setRegisteredHost(host.value))
-
-onUnmounted(() => setRegisteredHost(undefined))
+const data = computed(() => ({ stats: response.value?.stats, timestampStart: timestampStart.value }))
 </script>
 
 <style lang="postcss" scoped>
@@ -139,17 +120,6 @@ onUnmounted(() => setRegisteredHost(undefined))
 
   .load-average-chart {
     grid-area: load-average-chart;
-  }
-
-  .title {
-    color: var(--color-neutral-txt-primary);
-  }
-
-  .description {
-    display: flex;
-    flex-direction: column;
-    gap: 1.4rem;
-    color: var(--color-neutral-txt-secondary);
   }
 
   &.mobile {

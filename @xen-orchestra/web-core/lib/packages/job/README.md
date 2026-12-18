@@ -54,6 +54,10 @@ const myJob = defineJob('processItems', [userIdArg, itemsArg, optionsArg], () =>
     if (!userId) {
       throw new JobError('User ID required')
     }
+
+    if (!canProcessItems(userId, items)) {
+      throw new JobRestrictedError('Permission required')
+    }
   },
   run(userId, items, force) {
     // Job implementation
@@ -92,8 +96,15 @@ const {
   canRun, // A `boolean` computed
   errorMessage, // A `string | undefined` computed
   isRunning, // A `boolean` computed
+  isRestricted, // A `boolean` computed
 } = useMyJob(userId, selectedItems, false)
 ```
+
+### Restricting a job
+
+Throw a `JobRestrictedError` from `validate` when the user is not allowed to run the job. `isRestricted` is then `true`, and `canRun` is `false`.
+
+`validate` stops at the first error it throws. Check the permission last: `isRestricted` is then `true` only when the permission is the one thing preventing the job from running.
 
 ### Detaching a job from its caller
 
@@ -150,4 +161,15 @@ selectedItems.value = [{ id: 'A' }, { id: 'C' }]
 selectedItems.value = [{ id: 'C' }]
 
 // isRunning = false
+```
+
+### Warning before the page unloads
+
+Some jobs lose their work when the page unloads: an upload sent from the browser stops on a reload or a
+tab close. Pass `{ warnBeforeUnload: true }` as the 4th argument of `defineJob`: while a run of that
+job lasts, reloading or closing the page shows the browser's own leave-page dialog. The option is
+`false` by default.
+
+```typescript
+const useSendFileJob = defineJob('sendFile', [fileArg], () => ({ validate, run }), { warnBeforeUnload: true })
 ```

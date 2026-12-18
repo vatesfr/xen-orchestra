@@ -1,8 +1,9 @@
 import { xoHostArg } from '@/modules/host/jobs/xo-host-args.ts'
-import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
+import { type FrontXoHost, hostFields } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import { useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { isPoolOperationPending } from '@/modules/pool/utils/xo-pool.util.ts'
 import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
@@ -13,6 +14,7 @@ export const useXoHostDetachJob = defineJob('host.detach', [xoHostArg], () => {
   const { t } = useI18n()
   const { monitorTask } = useXoTaskUtils()
   const { getPoolById } = useXoPoolCollection()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(host: FrontXoHost) {
@@ -38,6 +40,8 @@ export const useXoHostDetachJob = defineJob('host.detach', [xoHostArg], () => {
       if (host.power_state !== HOST_POWER_STATE.RUNNING) {
         throw new JobError(t('job:host-detach:bad-power-state'))
       }
+
+      requirePrivilege({ resource: 'host', action: 'detach', objects: host, knownFields: hostFields })
     },
   }
 })

@@ -1,5 +1,6 @@
 import { xoVmArg, xoVmTagChangesArg } from '@/modules/vm/jobs/xo-vm-args.ts'
-import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { type FrontXoVm, vmFields } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { fetchDelete, fetchPut } from '@/shared/utils/fetch.util.ts'
 import type { TagSelectChanges } from '@core/components/tag-select/VtsTagSelect.vue'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
@@ -7,6 +8,7 @@ import { useI18n } from 'vue-i18n'
 
 export const useXoVmEditTagsJob = defineJob('vm.edit-tags', [xoVmArg, xoVmTagChangesArg], () => {
   const { t } = useI18n()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(vm: FrontXoVm, { added, removed }: TagSelectChanges): Promise<PromiseSettledResult<unknown>[]> {
@@ -40,6 +42,8 @@ export const useXoVmEditTagsJob = defineJob('vm.edit-tags', [xoVmArg, xoVmTagCha
       if ([...changes.added, ...changes.removed].includes('')) {
         throw new JobError(t('job:vm-edit-tags:missing-tag'))
       }
+
+      requirePrivilege({ resource: 'vm', action: 'update:tags', objects: vm, knownFields: vmFields })
     },
   }
 })
