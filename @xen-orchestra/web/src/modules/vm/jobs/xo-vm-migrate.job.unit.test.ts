@@ -261,12 +261,12 @@ describe('isRestricted', () => {
     expect(job.canRun).toBe(true)
   })
 
-  it('is not set for a VM that cannot be migrated in its power state', () => {
+  it('is set even for a VM that cannot be migrated in its power state', () => {
     currentUserMock.setAdmin(false)
 
     const job = mountMigrateJob(createVm({ power_state: VM_POWER_STATE.PAUSED }))
 
-    expect(job.isRestricted).toBe(false)
+    expect(job.isRestricted).toBe(true)
     expect(job.canRun).toBe(false)
   })
 })

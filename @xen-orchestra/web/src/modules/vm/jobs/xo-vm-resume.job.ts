@@ -32,19 +32,23 @@ export const useXoVmResumeJob = defineJob('vm.resume', [xoVmsArg], () => {
     },
 
     validate: (isRunning, vms: FrontXoVm[]) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:vm-resume:in-progress'))
+      }
+
       if (!vms || vms.length === 0) {
         throw new JobError(t('job:vm-resume:missing-vm'))
       }
 
-      if (isRunning || areVmsOperationPending(vms, VM_OPERATIONS.RESUME)) {
+      requirePrivilege({ resource: 'vm', action: 'resume', objects: vms, knownFields: vmFields })
+
+      if (areVmsOperationPending(vms, VM_OPERATIONS.RESUME)) {
         throw new JobRunningError(t('job:vm-resume:in-progress'))
       }
 
       if (notAllVmsAllowingOperation(vms, VM_OPERATIONS.RESUME)) {
         throw new JobError(t('job:vm-resume:bad-power-state'))
       }
-
-      requirePrivilege({ resource: 'vm', action: 'resume', objects: vms, knownFields: vmFields })
     },
   }
 })

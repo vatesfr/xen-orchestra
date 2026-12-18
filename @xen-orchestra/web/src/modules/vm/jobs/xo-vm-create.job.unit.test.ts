@@ -87,12 +87,12 @@ describe('isRestricted', () => {
     expect(job.canRun).toBe(true)
   })
 
-  it('is not set while the VM has no name', () => {
+  it('is set even while the VM has no name', () => {
     currentUserMock.setAdmin(false)
 
     const job = mountCreateJob({ name: '' })
 
-    expect(job.isRestricted).toBe(false)
+    expect(job.isRestricted).toBe(true)
     expect(job.canRun).toBe(false)
   })
 })

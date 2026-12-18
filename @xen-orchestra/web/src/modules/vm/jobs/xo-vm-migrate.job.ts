@@ -35,11 +35,23 @@ export const useXoVmMigrateJob = defineJob('vm.migrate', [xoVmArg, xoVmMigratePa
     },
 
     validate: (isRunning, vm: FrontXoVm | undefined, payload: VmMigratePayload | undefined) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:vm-migrate:in-progress'))
+      }
+
+      requirePrivilege({ resource: 'host', action: 'migrate-receive', objects: {}, knownFields: [] })
+
       if (vm === undefined) {
         throw new JobError(t('job:vm-migrate:missing-vm'))
       }
 
-      if (isRunning || isVmOperationPending(vm, MIGRATION_OPERATIONS)) {
+      requirePrivilege({ resource: 'vm', action: 'migrate-send', objects: vm, knownFields: vmFields })
+
+      if (areMigrationHostsRestricted(vm)) {
+        throw new JobRestrictedError(t('permission-required'))
+      }
+
+      if (isVmOperationPending(vm, MIGRATION_OPERATIONS)) {
         throw new JobRunningError(t('job:vm-migrate:in-progress'))
       }
 
@@ -53,14 +65,6 @@ export const useXoVmMigrateJob = defineJob('vm.migrate', [xoVmArg, xoVmMigratePa
 
       if (payload !== undefined && getHostById(payload.hostId) === undefined) {
         throw new JobError(t('job:vm-migrate:missing-host'))
-      }
-
-      requirePrivilege({ resource: 'vm', action: 'migrate-send', objects: vm, knownFields: vmFields })
-
-      requirePrivilege({ resource: 'host', action: 'migrate-receive', objects: {}, knownFields: [] })
-
-      if (areMigrationHostsRestricted(vm)) {
-        throw new JobRestrictedError(t('permission-required'))
       }
     },
   }

@@ -16,6 +16,7 @@ export const useXoServerForgetJob = defineJob('server.remove', [xoServerIdsArg],
       if (isRunning) {
         throw new JobRunningError('server connect already running')
       }
+
       if (serverIds.length === 0 || serverIds.some(id => id.value === '')) {
         throw new JobError('server ids are required')
       }

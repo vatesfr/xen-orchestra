@@ -85,6 +85,10 @@ export const useXoVmCreateJob = defineJob('vm.create', [payloadsArg], () => {
         throw new JobError(t('job:arg:missing-payload'))
       }
 
+      const pools = getPoolsByIds(payloads.map(payload => payload.value.poolId))
+
+      requirePrivilege({ resource: 'pool', action: 'create:vm', objects: pools, knownFields: poolFields })
+
       payloads.forEach(payload => {
         const { value } = payload
 
@@ -111,10 +115,6 @@ export const useXoVmCreateJob = defineJob('vm.create', [payloadsArg], () => {
           throw new JobError(t('job:arg:sr-vdi-required'))
         }
       })
-
-      const pools = getPoolsByIds(payloads.map(payload => payload.value.poolId))
-
-      requirePrivilege({ resource: 'pool', action: 'create:vm', objects: pools, knownFields: poolFields })
     },
   }
 })
