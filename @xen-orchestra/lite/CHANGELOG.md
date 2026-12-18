@@ -1,5 +1,10 @@
 # ChangeLog
 
+## **next**
+
+- [XOA deploy] Fix success and error screens not displayed at the end of the deployment (PR [#10715](https://github.com/vatesfr/xen-orchestra/pull/10715))
+- [XOA deploy] Cancelling or failing a deployment now deletes the XOA VM and its disk (PR [#10715](https://github.com/vatesfr/xen-orchestra/pull/10715))
+
 ## **0.29.0** (2026-12-17)
 
 - [VMs] The VMs tables work like in XO 6: side panel, per-VM actions menu, query builder search and bulk actions (PR [#10936](https://github.com/vatesfr/xen-orchestra/pull/10936))

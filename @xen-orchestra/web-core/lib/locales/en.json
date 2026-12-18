@@ -593,6 +593,7 @@
   "deploy-proxy-in-xo-5": "Deploy a proxy in XO 5",
   "deploy-xoa-available-on-desktop": "XOA deployment is available on your desktop interface",
   "deploy-xoa-custom-ntp-servers": "Custom NTP servers (separated by spaces)",
+  "deploy-xoa-status:cancelling": "Cancelling the deployment…",
   "deploy-xoa-status:configuring": "Configuring XOA…",
   "deploy-xoa-status:importing": "Importing XOA…",
   "deploy-xoa-status:not-responding": "XOA is not responding",
