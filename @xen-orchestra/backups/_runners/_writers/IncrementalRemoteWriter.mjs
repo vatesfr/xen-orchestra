@@ -336,6 +336,7 @@ export class IncrementalRemoteWriter extends MixinRemoteWriter(AbstractIncrement
 
     metadataContent.tags = await this.getLongTermRetentionTags(metadataContent)
     metadataContent.size = size // @todo return exactly the size written by this writer
+    metadataContent.transferredSize = size
     metadataContent.vhdsSizeOnDisk = vhdsSizeOnDisk
     this._metadataFileName = await adapter.writeVmBackupMetadata(vm.uuid, metadataContent)
 

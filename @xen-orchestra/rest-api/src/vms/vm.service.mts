@@ -513,6 +513,7 @@ export class VmService {
         backupRepository: ba.backupRepository,
         size: ba.size,
         sizeOnDisk: ba.sizeOnDisk,
+        transferredSize: ba.transferredSize,
       }))
   }
 
