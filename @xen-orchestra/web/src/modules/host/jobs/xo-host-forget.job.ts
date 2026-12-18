@@ -28,11 +28,11 @@ export const useXoHostForgetJob = defineJob('host.forget', [xoHostArg], () => {
         throw new JobError(t('job:host-forget:missing-host'))
       }
 
+      requirePrivilege({ resource: 'host', action: 'forget', objects: host, knownFields: hostFields })
+
       if (host.power_state !== HOST_POWER_STATE.HALTED) {
         throw new JobError(t('job:host-forget:bad-power-state'))
       }
-
-      requirePrivilege({ resource: 'host', action: 'forget', objects: host, knownFields: hostFields })
     },
   }
 })

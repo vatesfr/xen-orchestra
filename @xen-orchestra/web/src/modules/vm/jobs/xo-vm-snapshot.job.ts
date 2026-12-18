@@ -40,11 +40,11 @@ export const useXoVmSnapshotJob = defineJob('vm.snapshot', [xoVmsArg], () => {
         throw new JobError(t('job:vm-snapshot:missing-vm'))
       }
 
+      requirePrivilege({ resource: 'vm', action: 'snapshot', objects: vms, knownFields: vmFields })
+
       if (areVmsOperationPending(vms, VM_OPERATIONS.SNAPSHOT)) {
         throw new JobRunningError(t('job:vm-snapshot:in-progress'))
       }
-
-      requirePrivilege({ resource: 'vm', action: 'snapshot', objects: vms, knownFields: vmFields })
     },
   }
 })

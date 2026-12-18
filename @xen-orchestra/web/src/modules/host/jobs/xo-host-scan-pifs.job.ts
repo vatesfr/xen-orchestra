@@ -29,11 +29,11 @@ export const useXoHostScanPifsJob = defineJob('host.scan-pifs', [xoHostArg], () 
         throw new JobError(t('job:host-scan-pifs:missing-host'))
       }
 
+      requirePrivilege({ resource: 'host', action: 'scan-pifs', objects: host, knownFields: hostFields })
+
       if (host.power_state !== HOST_POWER_STATE.RUNNING) {
         throw new JobError(t('job:host-scan-pifs:bad-power-state'))
       }
-
-      requirePrivilege({ resource: 'host', action: 'scan-pifs', objects: host, knownFields: hostFields })
     },
   }
 })

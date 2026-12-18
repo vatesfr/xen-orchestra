@@ -38,6 +38,8 @@ export const useXoBackupJobRunJob = defineJob('backup-job.run', [xoBackupJobsArg
         throw new JobRunningError(t('job:backup-job-run:in-progress'))
       }
 
+      requireAdmin()
+
       if (!backupJobs || backupJobs.length === 0) {
         throw new JobError(t('job:backup-job-run:missing-backup-job'))
       }
@@ -53,8 +55,6 @@ export const useXoBackupJobRunJob = defineJob('backup-job.run', [xoBackupJobsArg
       if (backupJobs.some(isAlreadyRunning)) {
         throw new JobError(t('job:backup-job-run:already-running', { n: backupJobs.length }))
       }
-
-      requireAdmin()
     },
   }
 })

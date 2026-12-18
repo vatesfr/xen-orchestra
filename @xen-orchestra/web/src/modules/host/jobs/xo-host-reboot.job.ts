@@ -32,6 +32,8 @@ export const useXoHostRebootJob = defineJob('host.reboot', [xoHostArg, xoHostBoo
         throw new JobError(t('job:host-reboot:missing-host'))
       }
 
+      requirePrivilege({ resource: 'host', action: 'reboot:clean', objects: host, knownFields: hostFields })
+
       if (isHostOperationPending(host, HOST_ALLOWED_OPERATIONS.REBOOT)) {
         throw new JobRunningError(t('job:host-reboot:in-progress'))
       }
@@ -43,8 +45,6 @@ export const useXoHostRebootJob = defineJob('host.reboot', [xoHostArg, xoHostBoo
       if (host.power_state !== HOST_POWER_STATE.RUNNING) {
         throw new JobError(t('job:host-reboot:bad-power-state'))
       }
-
-      requirePrivilege({ resource: 'host', action: 'reboot:clean', objects: host, knownFields: hostFields })
     },
   }
 })

@@ -43,6 +43,8 @@ export const useXoNetworkDeleteJob = defineJob('network.delete', [payloadsArg], 
         throw new JobError(t('job:arg:missing-payload'))
       }
 
+      requirePrivilege({ resource: 'network', action: 'delete', objects: networks, knownFields: networkFields })
+
       const nPhysicalPif = networks.reduce(
         (count, network) =>
           count + (network.isBonded ? 0 : getPifsByNetworkId(network.id).filter(pif => pif.physical).length),
@@ -65,8 +67,6 @@ export const useXoNetworkDeleteJob = defineJob('network.delete', [payloadsArg], 
           NETWORK_DELETE_ERROR.VIFS_IN_USE
         )
       }
-
-      requirePrivilege({ resource: 'network', action: 'delete', objects: networks, knownFields: networkFields })
     },
   }
 })

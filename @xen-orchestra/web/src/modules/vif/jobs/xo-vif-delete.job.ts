@@ -35,11 +35,11 @@ export const useXoVifDeleteJob = defineJob('vif.delete', [xoVifsArg], () => {
         throw new JobError(t('job:vif-delete:missing-vif'))
       }
 
+      requirePrivilege({ resource: 'vif', action: 'delete', objects: vifs, knownFields: vifFields })
+
       if (vifs.some(vif => vif.attached)) {
         throw new JobError(t('job:vif-delete:blocked-operation'))
       }
-
-      requirePrivilege({ resource: 'vif', action: 'delete', objects: vifs, knownFields: vifFields })
     },
   }
 })

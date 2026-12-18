@@ -40,6 +40,8 @@ export const useXoVmForceRebootJob = defineJob('vm.force-reboot', [xoVmsArg], ()
         throw new JobError(t('job:vm-force-reboot:missing-vm'))
       }
 
+      requirePrivilege({ resource: 'vm', action: 'reboot:hard', objects: vms, knownFields: vmFields })
+
       if (areVmsOperationPending(vms, VM_OPERATIONS.HARD_REBOOT)) {
         throw new JobRunningError(t('job:vm-force-reboot:in-progress'))
       }
@@ -51,8 +53,6 @@ export const useXoVmForceRebootJob = defineJob('vm.force-reboot', [xoVmsArg], ()
       if (vms.some(vm => vm.blockedOperations.hard_reboot)) {
         throw new JobError(t('job:vm-reboot:blocked-operation'))
       }
-
-      requirePrivilege({ resource: 'vm', action: 'reboot:hard', objects: vms, knownFields: vmFields })
     },
   }
 })

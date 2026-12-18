@@ -41,6 +41,8 @@ export const useXoVifConnectJob = defineJob('vif.connect', [xoVifsArg, xoOptiona
         throw new JobError(t('job:vif-connect:missing-vif'))
       }
 
+      requirePrivilege({ resource: 'vif', action: 'connect', objects: vifs, knownFields: vifFields })
+
       if (vifs.some(vif => vif.attached)) {
         throw new JobError(t('job:vif-connect:vif-already-connected'))
       }
@@ -52,8 +54,6 @@ export const useXoVifConnectJob = defineJob('vif.connect', [xoVifsArg, xoOptiona
       if (!vm.managementAgentDetected || !vm.pvDriversDetected) {
         throw new JobError(t('vm-tools-missing'))
       }
-
-      requirePrivilege({ resource: 'vif', action: 'connect', objects: vifs, knownFields: vifFields })
     },
   }
 })

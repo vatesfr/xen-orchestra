@@ -41,11 +41,11 @@ export const useXoPoolAddHostJob = defineJob('pool.add-host', [xoPoolArg, addHos
         throw new JobError(t('job:arg:pool-id-required'))
       }
 
+      requirePrivilege({ resource: 'pool', action: 'add-host', objects: pool, knownFields: poolFields })
+
       if (payload !== undefined && payload.hostId === undefined) {
         throw new JobError(t('job:arg:host-required'))
       }
-
-      requirePrivilege({ resource: 'pool', action: 'add-host', objects: pool, knownFields: poolFields })
 
       const host = payload === undefined ? undefined : getHostById(payload.hostId)
 

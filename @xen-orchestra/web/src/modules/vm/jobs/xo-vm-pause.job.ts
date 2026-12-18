@@ -40,6 +40,8 @@ export const useXoVmPauseJob = defineJob('vm.pause', [xoVmsArg], () => {
         throw new JobError(t('job:vm-pause:missing-vm'))
       }
 
+      requirePrivilege({ resource: 'vm', action: 'pause', objects: vms, knownFields: vmFields })
+
       if (areVmsOperationPending(vms, VM_OPERATIONS.PAUSE)) {
         throw new JobRunningError(t('job:vm-pause:in-progress'))
       }
@@ -51,8 +53,6 @@ export const useXoVmPauseJob = defineJob('vm.pause', [xoVmsArg], () => {
       if (vms.some(vm => vm.blockedOperations.pause)) {
         throw new JobError(t('job:vm-pause:blocked-operation'))
       }
-
-      requirePrivilege({ resource: 'vm', action: 'pause', objects: vms, knownFields: vmFields })
     },
   }
 })

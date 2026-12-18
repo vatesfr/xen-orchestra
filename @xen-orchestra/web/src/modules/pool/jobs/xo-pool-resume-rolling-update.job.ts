@@ -38,6 +38,8 @@ export const useXoPoolResumeRollingUpdateJob = defineJob(
           throw new JobError(t('job:pool-resume-rolling-update:missing-pool'))
         }
 
+        requirePrivilege({ resource: 'pool', action: 'rolling-update', objects: pool, knownFields: poolFields })
+
         if (rollingUpdateRun === undefined) {
           throw new JobError(t('job:pool-resume-rolling-update:missing-run'))
         }
@@ -45,8 +47,6 @@ export const useXoPoolResumeRollingUpdateJob = defineJob(
         if (!isRollingUpdateResumable(rollingUpdateRun)) {
           throw new JobError(t('job:pool-resume-rolling-update:not-resumable'))
         }
-
-        requirePrivilege({ resource: 'pool', action: 'rolling-update', objects: pool, knownFields: poolFields })
       },
     }
   }

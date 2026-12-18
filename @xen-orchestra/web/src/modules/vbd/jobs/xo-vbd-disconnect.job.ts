@@ -41,6 +41,8 @@ export const useXoVbdDisconnectJob = defineJob('vbd.disconnect', [xoVbdsArg, xoO
         throw new JobError(t('job:vbd-disconnect:missing-vbd'))
       }
 
+      requirePrivilege({ resource: 'vbd', action: 'disconnect', objects: vbds, knownFields: vbdFields })
+
       if (vbds.some(vbd => !vbd.attached)) {
         throw new JobError(t('job:vbd-disconnect:vbd-disconnected'))
       }
@@ -52,8 +54,6 @@ export const useXoVbdDisconnectJob = defineJob('vbd.disconnect', [xoVbdsArg, xoO
       if (!vm.managementAgentDetected || !vm.pvDriversDetected) {
         throw new JobError(t('vm-tools-missing'))
       }
-
-      requirePrivilege({ resource: 'vbd', action: 'disconnect', objects: vbds, knownFields: vbdFields })
     },
   }
 })

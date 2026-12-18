@@ -32,18 +32,18 @@ export const useXoHostDisableJob = defineJob('host.disable', [xoHostArg, xoHostB
         throw new JobError(t('job:host-disable:missing-host'))
       }
 
+      requirePrivilege({ resource: 'host', action: 'disable', objects: host, knownFields: hostFields })
+
+      if (evacuate) {
+        requirePrivilege({ resource: 'host', action: 'evacuate', objects: host, knownFields: hostFields })
+      }
+
       if (isHostOperationPending(host, HOST_ALLOWED_OPERATIONS.EVACUATE)) {
         throw new JobRunningError(t('job:host-evacuate:in-progress'))
       }
 
       if (host.power_state !== HOST_POWER_STATE.RUNNING) {
         throw new JobError(t('job:host-disable:bad-power-state'))
-      }
-
-      requirePrivilege({ resource: 'host', action: 'disable', objects: host, knownFields: hostFields })
-
-      if (evacuate) {
-        requirePrivilege({ resource: 'host', action: 'evacuate', objects: host, knownFields: hostFields })
       }
     },
   }

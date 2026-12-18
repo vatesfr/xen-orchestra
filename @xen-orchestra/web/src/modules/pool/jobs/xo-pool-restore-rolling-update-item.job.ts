@@ -43,6 +43,8 @@ export const useXoPoolRestoreRollingUpdateItemJob = defineJob(
           throw new JobError(t('job:pool-restore-rolling-update-item:missing-pool'))
         }
 
+        requirePrivilege({ resource: 'pool', action: 'rolling-update', objects: pool, knownFields: poolFields })
+
         if (item === undefined) {
           throw new JobError(t('job:pool-restore-rolling-update-item:missing-item'))
         }
@@ -50,8 +52,6 @@ export const useXoPoolRestoreRollingUpdateItemJob = defineJob(
         if (!item.restorable) {
           throw new JobError(t('job:pool-restore-rolling-update-item:not-restorable'))
         }
-
-        requirePrivilege({ resource: 'pool', action: 'rolling-update', objects: pool, knownFields: poolFields })
       },
     }
   }

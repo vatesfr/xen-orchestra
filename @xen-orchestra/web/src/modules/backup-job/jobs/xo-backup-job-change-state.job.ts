@@ -36,6 +36,8 @@ export const useXoBackupJobChangeStateJob = defineJob(
           throw new JobRunningError(t('job:backup-job-change-state:in-progress'))
         }
 
+        requireAdmin()
+
         if (!backupJobs || backupJobs.length === 0) {
           throw new JobError(t('job:backup-job-change-state:missing-backup-job'))
         }
@@ -47,8 +49,6 @@ export const useXoBackupJobChangeStateJob = defineJob(
         if (backupJobs.some(backupJob => getSchedules(backupJob).length === 0)) {
           throw new JobError(t('job:backup-job-change-state:no-schedule', { n: backupJobs.length }))
         }
-
-        requireAdmin()
       },
     }
   }

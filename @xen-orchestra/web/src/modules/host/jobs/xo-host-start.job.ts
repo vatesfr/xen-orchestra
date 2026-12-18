@@ -29,6 +29,8 @@ export const useXoHostStartJob = defineJob('host.start', [xoHostArg], () => {
         throw new JobError(t('job:host-start:missing-host'))
       }
 
+      requirePrivilege({ resource: 'host', action: 'start', objects: host, knownFields: hostFields })
+
       if (isHostOperationPending(host, HOST_ALLOWED_OPERATIONS.POWER_ON)) {
         throw new JobRunningError(t('job:host-start:in-progress'))
       }
@@ -44,8 +46,6 @@ export const useXoHostStartJob = defineJob('host.start', [xoHostArg], () => {
       if (host.powerOnMode === '') {
         throw new JobError(t('job:host-start:power-on-disabled'))
       }
-
-      requirePrivilege({ resource: 'host', action: 'start', objects: host, knownFields: hostFields })
     },
   }
 })

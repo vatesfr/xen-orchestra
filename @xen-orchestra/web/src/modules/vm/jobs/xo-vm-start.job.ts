@@ -40,6 +40,8 @@ export const useXoVmStartJob = defineJob('vm.start', [xoVmsArg], () => {
         throw new JobError(t('job:vm-start:missing-vm'))
       }
 
+      requirePrivilege({ resource: 'vm', action: 'start', objects: vms, knownFields: vmFields })
+
       if (areVmsOperationPending(vms, VM_OPERATIONS.START)) {
         throw new JobRunningError(t('job:vm-start:in-progress'))
       }
@@ -47,8 +49,6 @@ export const useXoVmStartJob = defineJob('vm.start', [xoVmsArg], () => {
       if (notAllVmsAllowingOperation(vms, VM_OPERATIONS.START)) {
         throw new JobError(t('job:vm-start:bad-power-state'))
       }
-
-      requirePrivilege({ resource: 'vm', action: 'start', objects: vms, knownFields: vmFields })
     },
   }
 })

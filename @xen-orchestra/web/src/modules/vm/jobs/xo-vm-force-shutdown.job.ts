@@ -40,6 +40,8 @@ export const useXoVmForceShutdownJob = defineJob('vm.force-shutdown', [xoVmsArg]
         throw new JobError(t('job:vm-force-shutdown:missing-vm'))
       }
 
+      requirePrivilege({ resource: 'vm', action: 'shutdown:hard', objects: vms, knownFields: vmFields })
+
       if (areVmsOperationPending(vms, VM_OPERATIONS.HARD_SHUTDOWN)) {
         throw new JobRunningError(t('job:vm-force-shutdown:in-progress'))
       }
@@ -51,8 +53,6 @@ export const useXoVmForceShutdownJob = defineJob('vm.force-shutdown', [xoVmsArg]
       if (vms.some(vm => vm.blockedOperations.hard_shutdown)) {
         throw new JobError(t('job:vm-shutdown:blocked-operation'))
       }
-
-      requirePrivilege({ resource: 'vm', action: 'shutdown:hard', objects: vms, knownFields: vmFields })
     },
   }
 })

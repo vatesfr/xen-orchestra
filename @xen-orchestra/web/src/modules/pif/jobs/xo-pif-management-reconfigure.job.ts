@@ -49,6 +49,8 @@ export const useXoPifManagementReconfigureJob = defineJob('pif.management-reconf
         throw new JobError(t('job:arg:missing-payload'))
       }
 
+      requirePrivilege({ resource: 'pif', action: 'update:management', objects: pif, knownFields: pifFields })
+
       const host = getHostById(pif.$host)
 
       if (host?.power_state !== HOST_POWER_STATE.RUNNING) {
@@ -68,8 +70,6 @@ export const useXoPifManagementReconfigureJob = defineJob('pif.management-reconf
       if (!hasIpConfiguration(pif)) {
         throw new JobError(t('job:pif-management-reconfigure:missing-ip'))
       }
-
-      requirePrivilege({ resource: 'pif', action: 'update:management', objects: pif, knownFields: pifFields })
     },
   }
 })

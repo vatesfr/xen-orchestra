@@ -44,6 +44,8 @@ export const useXoPoolFinalizeRollingUpdateJob = defineJob(
           throw new JobError(t('job:pool-finalize-rolling-update:missing-pool'))
         }
 
+        requirePrivilege({ resource: 'pool', action: 'rolling-update', objects: pool, knownFields: poolFields })
+
         if (recovery === undefined) {
           throw new JobError(t('job:pool-finalize-rolling-update:missing-recovery'))
         }
@@ -61,8 +63,6 @@ export const useXoPoolFinalizeRollingUpdateJob = defineJob(
             throw new JobError(t('job:pool-finalize-rolling-update:items-to-restore'))
           }
         }
-
-        requirePrivilege({ resource: 'pool', action: 'rolling-update', objects: pool, knownFields: poolFields })
       },
     }
   }

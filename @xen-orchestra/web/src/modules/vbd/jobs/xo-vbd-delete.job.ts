@@ -37,6 +37,8 @@ export const useXoVbdDeleteJob = defineJob('vbd.delete', [xoVbdsArg, xoOptionalV
         throw new JobError(t('job:vbd-delete:missing-vbd'))
       }
 
+      requirePrivilege({ resource: 'vbd', action: 'delete', objects: vbds, knownFields: vbdFields })
+
       if (vbds.some(vbd => vbd.attached && vbd.VM === vm?.id)) {
         throw new JobError(t('vm-running'))
       }
@@ -44,8 +46,6 @@ export const useXoVbdDeleteJob = defineJob('vbd.delete', [xoVbdsArg, xoOptionalV
       if (vbds.some(vbd => vbd.attached)) {
         throw new JobError(t('vdi-in-use'))
       }
-
-      requirePrivilege({ resource: 'vbd', action: 'delete', objects: vbds, knownFields: vbdFields })
     },
   }
 })

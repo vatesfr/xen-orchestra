@@ -29,11 +29,11 @@ export const useXoHostRestartToolstackJob = defineJob('host.restart-toolstack', 
         throw new JobError(t('job:host-restart-toolstack:missing-host'))
       }
 
+      requirePrivilege({ resource: 'host', action: 'restart-toolstack', objects: host, knownFields: hostFields })
+
       if (host.power_state !== HOST_POWER_STATE.RUNNING) {
         throw new JobError(t('job:host-restart-toolstack:bad-power-state'))
       }
-
-      requirePrivilege({ resource: 'host', action: 'restart-toolstack', objects: host, knownFields: hostFields })
     },
   }
 })

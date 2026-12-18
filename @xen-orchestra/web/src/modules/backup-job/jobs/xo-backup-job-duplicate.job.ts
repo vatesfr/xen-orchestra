@@ -41,11 +41,11 @@ export const useXoBackupJobDuplicateJob = defineJob('backup-job.duplicate', [xoB
         throw new JobRunningError(t('job:backup-job-duplicate:in-progress'))
       }
 
+      requireAdmin()
+
       if (!backupJobs || backupJobs.length === 0) {
         throw new JobError(t('job:backup-job-duplicate:missing-backup-job'))
       }
-
-      requireAdmin()
     },
   }
 })

@@ -59,6 +59,8 @@ export const useXoTrafficRuleEditOrderJob = defineJob(
           throw new JobRunningError(t('job:edit:in-progress'))
         }
 
+        requireTrafficRulesPrivilege(networkRules)
+
         if (network === undefined) {
           throw new JobError(t('job:arg:network-required'))
         }
@@ -72,8 +74,6 @@ export const useXoTrafficRuleEditOrderJob = defineJob(
         if (!isNetworkRuleSupported(pool)) {
           throw new JobError(t('traffic-rules:xapi-plugin-required'))
         }
-
-        requireTrafficRulesPrivilege(networkRules)
       },
     }
   }

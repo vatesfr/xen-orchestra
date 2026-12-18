@@ -28,11 +28,11 @@ export const useXoVdiExportJob = defineJob('vdi.export', [xoVdiArg, xoVdiExportF
         throw new JobError(t('job:vdi-export:missing-vdi'))
       }
 
+      requirePrivilege({ resource: 'vdi', action: 'export-content', objects: vdi, knownFields: vdiFields })
+
       if (!format) {
         throw new JobError(t('job:vdi-export:format-required'))
       }
-
-      requirePrivilege({ resource: 'vdi', action: 'export-content', objects: vdi, knownFields: vdiFields })
     },
   }
 })

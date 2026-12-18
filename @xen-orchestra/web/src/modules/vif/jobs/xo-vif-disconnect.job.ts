@@ -41,6 +41,8 @@ export const useXoVifDisconnectJob = defineJob('vif.disconnect', [xoVifsArg, xoO
         throw new JobError(t('job:vif-disconnect:missing-vif'))
       }
 
+      requirePrivilege({ resource: 'vif', action: 'disconnect', objects: vifs, knownFields: vifFields })
+
       if (vifs.some(vif => !vif.attached)) {
         throw new JobError(t('job:vif-disconnect:vif-disconnected'))
       }
@@ -52,8 +54,6 @@ export const useXoVifDisconnectJob = defineJob('vif.disconnect', [xoVifsArg, xoO
       if (!vm.managementAgentDetected || !vm.pvDriversDetected) {
         throw new JobError(t('vm-tools-missing'))
       }
-
-      requirePrivilege({ resource: 'vif', action: 'disconnect', objects: vifs, knownFields: vifFields })
     },
   }
 })

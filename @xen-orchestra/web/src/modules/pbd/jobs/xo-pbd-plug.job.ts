@@ -39,11 +39,11 @@ export const useXoPbdPlugJob = defineJob('pbd.plug', [xoPbdsArg], () => {
         throw new JobError(t('job:pbd-plug:missing-pbd'))
       }
 
+      requirePrivilege({ resource: 'pbd', action: 'plug', objects: pbds, knownFields: pbdFields })
+
       if (pbds.some(pbd => pbd.attached)) {
         throw new JobError(t('job:pbd-plug:pbd-connected'))
       }
-
-      requirePrivilege({ resource: 'pbd', action: 'plug', objects: pbds, knownFields: pbdFields })
     },
   }
 })

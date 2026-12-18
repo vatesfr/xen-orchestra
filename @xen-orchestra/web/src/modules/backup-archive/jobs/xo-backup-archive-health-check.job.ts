@@ -48,6 +48,8 @@ export const useXoBackupArchiveHealthCheckJob = defineJob(
           throw new JobRunningError(t('job:backup-archive-health-check:in-progress'))
         }
 
+        requirePrivilege({ resource: 'sr', action: 'import:vm', objects: {}, knownFields: [] })
+
         if (!backupArchives || backupArchives.length === 0) {
           throw new JobError(t('job:backup-archive-health-check:missing-backup-archive'))
         }
@@ -58,8 +60,6 @@ export const useXoBackupArchiveHealthCheckJob = defineJob(
           objects: backupArchives,
           knownFields: backupArchiveFields,
         })
-
-        requirePrivilege({ resource: 'sr', action: 'import:vm', objects: {}, knownFields: [] })
       },
     }
   }

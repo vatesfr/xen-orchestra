@@ -39,6 +39,8 @@ export const useXoBackupJobEditJob = defineJob('backup-job.edit', [xoBackupJobAr
         throw new JobRunningError(t('job:edit:in-progress'))
       }
 
+      requireAdmin()
+
       if (backupJob === undefined) {
         throw new JobError(t('job:arg:backup-job-required'))
       }
@@ -52,8 +54,6 @@ export const useXoBackupJobEditJob = defineJob('backup-job.edit', [xoBackupJobAr
       if (scheduleCount > 1) {
         throw new JobError(t('job:backup-job-edit:multiple-schedules'))
       }
-
-      requireAdmin()
     },
   }
 })

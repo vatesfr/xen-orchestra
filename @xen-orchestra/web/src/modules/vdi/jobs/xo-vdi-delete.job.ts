@@ -39,13 +39,13 @@ export const useXoVdiDeleteJob = defineJob('vdi.delete', [xoVdisArg, xoOptionalV
         throw new JobError(t('job:vdi-delete:missing-vdi'))
       }
 
+      requirePrivilege({ resource: 'vdi', action: 'delete', objects: vdis, knownFields: vdiFields })
+
       const attachedVbds = vdis.flatMap(vdi => useGetVbdsByIds(vdi.$VBDs).value).filter(vbd => vbd.attached)
 
       if (attachedVbds.length > 0) {
         throw new JobError(attachedVbds.some(vbd => vbd.VM === vm?.id) ? t('vm-running') : t('vdi-in-use'))
       }
-
-      requirePrivilege({ resource: 'vdi', action: 'delete', objects: vdis, knownFields: vdiFields })
     },
   }
 })

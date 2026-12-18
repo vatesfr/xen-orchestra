@@ -41,13 +41,13 @@ export const useXoVdiMigrateJob = defineJob('vdi.migrate', [xoVdisArg, xoSrIdArg
         throw new JobRunningError(t('job:migrate:in-progress'))
       }
 
+      requirePrivilege({ resource: 'sr', action: 'migrate-receive', objects: {}, knownFields: [] })
+
       if (!vdis || vdis.length === 0) {
         throw new JobError(t('job:vdi-migrate:missing-vdi'))
       }
 
       requirePrivilege({ resource: 'vdi', action: 'migrate-send', objects: vdis, knownFields: vdiFields })
-
-      requirePrivilege({ resource: 'sr', action: 'migrate-receive', objects: {}, knownFields: [] })
 
       if (vdis.some(vdi => areMigrationSrsRestricted(vdi))) {
         throw new JobRestrictedError(t('permission-required'))

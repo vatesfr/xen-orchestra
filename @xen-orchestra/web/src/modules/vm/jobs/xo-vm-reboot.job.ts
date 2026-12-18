@@ -40,6 +40,8 @@ export const useXoVmRebootJob = defineJob('vm.reboot', [xoVmsArg], () => {
         throw new JobError(t('job:vm-reboot:missing-vm'))
       }
 
+      requirePrivilege({ resource: 'vm', action: 'reboot:clean', objects: vms, knownFields: vmFields })
+
       if (areVmsOperationPending(vms, VM_OPERATIONS.CLEAN_REBOOT)) {
         throw new JobRunningError(t('job:vm-reboot:in-progress'))
       }
@@ -51,8 +53,6 @@ export const useXoVmRebootJob = defineJob('vm.reboot', [xoVmsArg], () => {
       if (vms.some(vm => vm.blockedOperations.clean_reboot)) {
         throw new JobError(t('job:vm-reboot:blocked-operation'))
       }
-
-      requirePrivilege({ resource: 'vm', action: 'reboot:clean', objects: vms, knownFields: vmFields })
     },
   }
 })

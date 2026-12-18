@@ -37,11 +37,11 @@ export const useXoPbdUnplugJob = defineJob('pbd.unplug', [xoPbdsArg], () => {
         throw new JobError(t('job:pbd-unplug:missing-pbd'))
       }
 
+      requirePrivilege({ resource: 'pbd', action: 'unplug', objects: pbds, knownFields: pbdFields })
+
       if (pbds.some(pbd => !pbd.attached)) {
         throw new JobError(t('job:pbd-unplug:pbd-disconnected'))
       }
-
-      requirePrivilege({ resource: 'pbd', action: 'unplug', objects: pbds, knownFields: pbdFields })
     },
   }
 })

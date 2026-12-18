@@ -42,6 +42,8 @@ export const useXoPoolRollingUpdateJob = defineJob(
           throw new JobError(t('job:pool-rolling-update:missing-pool'))
         }
 
+        requirePrivilege({ resource: 'pool', action: 'rolling-update', objects: pool, knownFields: poolFields })
+
         if (missingPatches === undefined) {
           throw new JobError(t('job:pool-rolling-update:missing-patches-unavailable'))
         }
@@ -53,8 +55,6 @@ export const useXoPoolRollingUpdateJob = defineJob(
         if (checks === undefined) {
           throw new JobError(t('job:pool-rolling-update:missing-precheck'))
         }
-
-        requirePrivilege({ resource: 'pool', action: 'rolling-update', objects: pool, knownFields: poolFields })
       },
     }
   }
