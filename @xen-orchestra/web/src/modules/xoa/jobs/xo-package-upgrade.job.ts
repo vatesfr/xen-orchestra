@@ -8,7 +8,7 @@ import { useI18n } from 'vue-i18n'
 export type PackageUpgradeRequest = {
   /** the packages to upgrade, all upgradable packages when undefined */
   packages: string[] | undefined
-  /** reboot the appliance after the upgrade when a package requires it */
+  /** reboot the server after the upgrade when a package requires it */
   reboot: boolean
 }
 
@@ -19,9 +19,9 @@ const packageUpgradeRequestArg = defineJobArg<PackageUpgradeRequest>({
 })
 
 /**
- * Upgrade packages of the appliance in an XO task, see `PackageUpgradeRequest`
+ * Upgrade packages of the server in an XO task, see `PackageUpgradeRequest`
  *
- * With a reboot, the task ends right before it: the next reload of the packages fails until the appliance is back.
+ * With a reboot, the task ends right before it: the next reload of the packages fails until the server is back.
  */
 export const useXoPackageUpgradeJob = defineJob('package.upgrade', [packageUpgradeRequestArg], () => {
   const { t } = useI18n()

@@ -11,7 +11,7 @@ export const PACKAGE_UPGRADE_HISTORY_ROUTE: RouteLocationRaw = {
 }
 
 /**
- * The most recent upgrade of packages of the appliance, from the XO tasks
+ * The most recent upgrade of packages of the server, from the XO tasks
  */
 export function useXoLastPackageUpgrade() {
   const { tasks } = useXoTaskCollection()

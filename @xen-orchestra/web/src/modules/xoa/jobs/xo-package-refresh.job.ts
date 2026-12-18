@@ -4,7 +4,7 @@ import { defineJob, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
 
 /**
- * Refresh the package indexes of the appliance, then reload the upgradable packages
+ * Refresh the package indexes of the server, then reload the upgradable packages
  */
 export const useXoPackageRefreshJob = defineJob('package.refresh', [], () => {
   const { t } = useI18n()

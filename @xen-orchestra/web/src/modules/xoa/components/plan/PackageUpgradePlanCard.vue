@@ -131,7 +131,7 @@ const { t } = useI18n()
 
 const scope = ref<UpgradeScope>('all')
 
-// undefined until the user chooses: rebooting the appliance is their call, nothing is picked for them
+// undefined until the user chooses: rebooting the server is their call, nothing is picked for them
 const how = ref<UpgradeHow | undefined>()
 
 const reboot = computed(() => how.value === 'reboot-if-needed')

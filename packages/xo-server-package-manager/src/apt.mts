@@ -61,7 +61,9 @@ export async function checkAptAvailable(): Promise<void> {
   try {
     await access(APT_GET_PATH)
   } catch (err) {
-    const error = new Error(`${APT_GET_PATH} not found, this plugin requires a Debian-based system`)
+    const error = new Error(
+      `${APT_GET_PATH} not found: this plugin manages the packages of a Debian-based system (Debian, Ubuntu…) and cannot run on this one`
+    )
     error.cause = err
     throw error
   }
@@ -189,7 +191,7 @@ export async function getInterruptedInstallationReport(): Promise<string> {
 }
 
 /**
- * Free bytes where apt downloads the packages (the same file system as the installation on the appliance)
+ * Free bytes where apt downloads the packages (the same file system as the installation on a standard Debian)
  */
 export async function getFreeDiskSpace(): Promise<number> {
   const stats = await statfs(APT_ARCHIVES_PATH)
@@ -197,9 +199,9 @@ export async function getFreeDiskSpace(): Promise<number> {
 }
 
 /**
- * Reboot the appliance, which also stops xo-server
+ * Reboot the server, which also stops xo-server
  */
-export async function rebootAppliance(): Promise<void> {
+export async function rebootServer(): Promise<void> {
   await exec(SYSTEMCTL_PATH, ['reboot'], { timeout: 10e3 })
 }
 
@@ -272,7 +274,7 @@ export async function upgradePackages({
   if (exitCode !== 0) {
     let message: string
     if (child.killed) {
-      message = `apt-get killed after ${UPGRADE_TIMEOUT / 60e3} minutes, run \`dpkg --configure -a\` on the appliance if it was interrupted`
+      message = `apt-get killed after ${UPGRADE_TIMEOUT / 60e3} minutes, run \`dpkg --configure -a\` on the server if it was interrupted`
     } else if (stderr.includes('Could not get lock') || stderr.includes('Unable to acquire')) {
       message = 'another package operation is in progress'
     } else {

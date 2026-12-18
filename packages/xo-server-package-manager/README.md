@@ -2,12 +2,13 @@
 
 # xo-server-package-manager
 
-> XO Server plugin for managing system packages (apt) on the XO appliance
+> XO Server plugin for managing the system packages (apt) of the Debian-based server running XO
 
 ## Usage
 
-Lists and upgrades the Debian packages of the XO appliance (apt only). Once loaded, the following REST routes are
-available to administrators:
+Lists and upgrades the packages of the server running XO, on any Debian-based system (apt only, XOA or not: loading
+the plugin fails with an explicit error elsewhere). Once loaded, the following REST routes are available to
+administrators:
 
 | Route                                                           | Description                                                                                         |
 | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -17,7 +18,7 @@ available to administrators:
 | `POST /rest/v0/plugins/package-manager/updates/actions/upgrade` | Upgrade the packages, returns a task                                                                |
 
 `plan` and `upgrade` take a JSON body: `packages`, the names to upgrade (all upgradable packages when omitted), and for
-`upgrade` `reboot`, to reboot the appliance right after the upgrade if a package requires it (the task ends first).
+`upgrade` `reboot`, to reboot the server right after the upgrade if a package requires it (the task ends first).
 
 The pre-checks of the plan are reported, not enforced: XO tasks still running (a reboot would interrupt them), the
 package lock held by another apt or dpkg, an installation interrupted earlier (`dpkg --audit`), and the free disk

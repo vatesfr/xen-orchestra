@@ -30,12 +30,41 @@
         <UiLink size="small" :to="PACKAGE_UPGRADE_HISTORY_ROUTE">{{ t('os-updates:history') }}</UiLink>
       </VtsInlineParts>
     </div>
-    <UiAlert v-if="isPackageManagerLoaded === false" accent="danger">
-      <I18nT keypath="patches:plugin-not-loaded" scope="global">
-        <template #plugin>
-          <UiLink size="small" :to="getPluginRoute(PACKAGE_MANAGER_PLUGIN_ID)">{{ PACKAGE_MANAGER_PLUGIN_ID }}</UiLink>
-        </template>
-      </I18nT>
+    <UiAlert v-if="pluginState === 'missing'" accent="danger">
+      <span class="typo-body-bold">{{ t('os-updates:plugin-missing', { plugin: PACKAGE_MANAGER_PLUGIN_ID }) }}</span>
+      <template #description>{{ t('os-updates:plugin-missing-description') }}</template>
+    </UiAlert>
+    <UiAlert v-else-if="pluginState === 'unloaded'" accent="warning">
+      <span class="typo-body-bold">{{ t('os-updates:plugin-not-loaded', { plugin: PACKAGE_MANAGER_PLUGIN_ID }) }}</span>
+      <template #description>
+        <div class="load-plugin">
+          <span>{{ t('os-updates:plugin-not-loaded-description') }}</span>
+          <div class="load-plugin-actions">
+            <UiButton
+              accent="brand"
+              variant="secondary"
+              size="small"
+              :disabled="!canLoadPlugin"
+              :busy="isLoadingPlugin"
+              @click="loadPackageManager()"
+            >
+              {{ t('action:load-plugin') }}
+            </UiButton>
+            <UiLink size="small" :to="getPluginRoute(PACKAGE_MANAGER_PLUGIN_ID)">
+              {{ t('os-updates:plugin-page') }}
+            </UiLink>
+          </div>
+          <span v-if="loadPluginErrorMessage !== undefined">{{ loadPluginErrorMessage }}</span>
+        </div>
+      </template>
+    </UiAlert>
+    <UiAlert v-if="pluginLoadError !== undefined" accent="danger">
+      <span class="typo-body-bold">{{ t('os-updates:plugin-load-failed') }}</span>
+      <template #description>{{ pluginLoadError }}</template>
+    </UiAlert>
+    <UiAlert v-if="isPackageManagerLoaded && hasPackageUpdatesFetchError" accent="danger">
+      <span class="typo-body-bold">{{ t('os-updates:updates-fetch-failed') }}</span>
+      <template #description>{{ packageUpdatesErrorMessage }}</template>
     </UiAlert>
     <template v-if="isPackageManagerLoaded">
       <OsUpdatesSummary
@@ -66,6 +95,7 @@
 </template>
 
 <script setup lang="ts">
+import { useXoPluginChangeStateJob } from '@/modules/plugin/jobs/xo-plugin-change-state.job.ts'
 import {
   type FrontXoPlugin,
   useXoPluginCollection,
@@ -81,6 +111,7 @@ import {
 } from '@/modules/xoa/composables/use-xo-last-package-upgrade.composable.ts'
 import { useXoPackageRefreshJob } from '@/modules/xoa/jobs/xo-package-refresh.job.ts'
 import { useXoPackageUpdates } from '@/modules/xoa/remote-resources/use-xo-package-updates.ts'
+import { getApiErrorMessage } from '@/shared/utils/api-error.util.ts'
 import VtsInlineParts from '@core/components/inline-parts/VtsInlineParts.vue'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
@@ -92,7 +123,7 @@ import { useTimeAgo } from '@core/composables/locale-time-ago.composable.ts'
 import { useUiStore } from '@core/stores/ui.store.ts'
 import { formatDateTime } from '@core/utils/time.util.ts'
 import { computed, ref, watch } from 'vue'
-import { I18nT, useI18n } from 'vue-i18n'
+import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
 
@@ -106,14 +137,45 @@ const REFRESH_INTERVAL_HOURS = 12
 
 const { getPluginById, arePluginsReady } = useXoPluginCollection()
 
-// undefined until the plugins are fetched
-const isPackageManagerLoaded = computed(() => {
+const packageManagerPlugin = computed(() =>
+  arePluginsReady.value ? getPluginById(PACKAGE_MANAGER_PLUGIN_ID) : undefined
+)
+
+type PluginState = 'unknown' | 'missing' | 'unloaded' | 'loaded'
+
+// unknown until the plugins are fetched; missing when xo-server does not have the plugin at all
+const pluginState = computed<PluginState>(() => {
   if (!arePluginsReady.value) {
-    return undefined
+    return 'unknown'
   }
-  const plugin = getPluginById(PACKAGE_MANAGER_PLUGIN_ID)
-  return plugin !== undefined && isPluginLoaded(plugin)
+  const plugin = packageManagerPlugin.value
+  if (plugin === undefined) {
+    return 'missing'
+  }
+  return isPluginLoaded(plugin) ? 'loaded' : 'unloaded'
 })
+
+const isPackageManagerLoaded = computed(() => pluginState.value === 'loaded')
+
+const {
+  run: loadPlugin,
+  canRun: canLoadPlugin,
+  isRunning: isLoadingPlugin,
+  errorMessage: loadPluginErrorMessage,
+} = useXoPluginChangeStateJob(packageManagerPlugin, true)
+
+// what the plugin itself refused at load (e.g. not a Debian-based system), kept until a load succeeds
+const pluginLoadError = ref<string | undefined>()
+
+async function loadPackageManager() {
+  pluginLoadError.value = undefined
+  try {
+    await loadPlugin()
+  } catch (error) {
+    // the plugin's own refusal comes back as the error of the load task
+    pluginLoadError.value = getApiErrorMessage(error) ?? (error instanceof Error ? error.message : String(error))
+  }
+}
 
 const {
   upgradablePackages,
@@ -126,9 +188,15 @@ const {
   $context,
 } = useXoPackageUpdates()
 
-// the packages were fetched before the plugin was loaded from the plugins page
+const packageUpdatesErrorMessage = computed(() => {
+  const error = $context.lastError.value
+  return getApiErrorMessage(error) ?? error?.message
+})
+
+// the packages were fetched before the plugin was loaded, here or from the plugins page
 watch(isPackageManagerLoaded, (isLoaded, wasLoaded) => {
-  if (isLoaded === true && wasLoaded === false) {
+  if (isLoaded && !wasLoaded) {
+    pluginLoadError.value = undefined
     void $context.forceReload()
   }
 })
@@ -169,6 +237,18 @@ const { run: refresh, canRun: canRefresh, isRunning: isRefreshing } = useXoPacka
     color: var(--color-neutral-txt-secondary);
     padding-inline: 0.8rem;
     line-height: 2.4rem;
+  }
+
+  .load-plugin {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+  }
+
+  .load-plugin-actions {
+    display: flex;
+    align-items: center;
+    gap: 1.6rem;
   }
 
   .main {

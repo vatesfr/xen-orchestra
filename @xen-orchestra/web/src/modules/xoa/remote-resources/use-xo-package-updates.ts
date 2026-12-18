@@ -21,7 +21,7 @@ export const useXoPackageUpdates = defineRemoteResource({
     rebootRequiredPackages: [],
     lastRefreshedAt: undefined,
   }),
-  // listing calls apt on the appliance: only reload after a refresh or an upgrade
+  // listing calls apt on the server: only reload after a refresh or an upgrade
   pollingIntervalMs: false,
   // the default merge would mutate `packages` in place (same reference, not reactive) and never shrink it
   onDataReceived: async (updates, receivedUpdates: XoPackageUpdates) => {

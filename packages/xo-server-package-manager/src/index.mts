@@ -18,7 +18,7 @@ import {
   isValidPackageName,
   listUpgradablePackages,
   planUpgrade,
-  rebootAppliance,
+  rebootServer,
   refreshPackageIndexes,
   upgradePackages,
 } from './apt.mjs'
@@ -40,7 +40,7 @@ const DPKG_ITEM = 'dpkg-exec'
 // lets the task end and its log be written before xo-server is stopped by the reboot
 const REBOOT_DELAY = 5e3
 
-// `rebootRequested` is the option of the upgrade: the appliance only reboots when a package requires it
+// `rebootRequested` is the option of the upgrade: the server only reboots when a package requires it
 type UpgradeOptions = { packageNames?: string[]; rebootRequested: boolean }
 
 /**
@@ -65,9 +65,9 @@ async function upgradeInTask(task: VatesTask, { packageNames, rebootRequested }:
   })
 
   if (rebootRequested && (await isRebootRequired())) {
-    task.info(`rebooting the appliance in ${REBOOT_DELAY / 1e3} seconds`, undefined)
+    task.info(`rebooting the server in ${REBOOT_DELAY / 1e3} seconds`, undefined)
     setTimeout(() => {
-      rebootAppliance().catch(error => log.error('failed to reboot the appliance', { error }))
+      rebootServer().catch(error => log.error('failed to reboot the server', { error }))
     }, REBOOT_DELAY)
   }
 }
@@ -144,7 +144,7 @@ function createRestRoutes(xo: XoApp, state: { lastRefreshedAt: number | undefine
     {
       method: 'get',
       endpoint: 'plugins/package-manager/updates',
-      description: 'List the upgradable packages of the XO appliance, from the local package indexes',
+      description: 'List the upgradable packages of the server running XO, from the local package indexes',
       tags: ['package-manager'],
       responses: [
         {
@@ -241,7 +241,7 @@ function createRestRoutes(xo: XoApp, state: { lastRefreshedAt: number | undefine
       method: 'post',
       endpoint: 'plugins/package-manager/updates/actions/upgrade',
       description:
-        'Upgrade the given packages (all upgradable packages by default), then reboot the appliance if requested and a package requires it. Returns 202 with a task ID',
+        'Upgrade the given packages (all upgradable packages by default), then reboot the server if requested and a package requires it. Returns 202 with a task ID',
       tags: ['package-manager'],
       middlewares: [{ name: 'json' }],
       body: { packages: PACKAGES_BODY_FIELD, reboot: { type: 'boolean', optional: true, example: false } },

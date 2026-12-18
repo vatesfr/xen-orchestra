@@ -2,7 +2,7 @@
   "name": "xo-server-package-manager",
   "version": "0.1.0",
   "license": "AGPL-3.0-or-later",
-  "description": "XO Server plugin for managing system packages (apt) on the XO appliance",
+  "description": "XO Server plugin for managing the system packages (apt) of the Debian-based server running XO",
   "type": "module",
   "keywords": [
     "xen-orchestra",
