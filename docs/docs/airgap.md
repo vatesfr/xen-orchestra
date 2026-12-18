@@ -65,13 +65,13 @@ For details on the steps, refer to the [_Deployment_ section](#deployment).
 
 ## Physical air gap only
 
-In this scenario, you are deploying directly without any prior Internet access. Vates can provide you with pre-registered XOAs that can be deployed directly in your offline environment, eliminating the need for any initial Internet connection. If you have an air gap subscription, our team will build it on-demand for you and provide a dedicated link for download.
+In this scenario, you are deploying directly without any prior Internet access. If you have an air gap subscription, Vates will provide you with an XOA and an **airgap data pack** generated for you presenting as a `.tar.xz` file that registers your appliance and contains your licenses.
 
 Please [contact us](https://vates.tech/contact) if you need more details.
 
 ### Deploy Your Air-Gap XOA
 
-After downloading the dedicated air-gap XOA provided by our support team, follow these steps to deploy it:
+After downloading the XOA provided by our support team, follow these steps to deploy it:
 
 1. **Obtain the Deployment Script**: On a machine with internet access (or any non-air-gap machine), run the following command to download the deployment script:
 
@@ -96,3 +96,30 @@ After downloading the dedicated air-gap XOA provided by our support team, follow
    ```
 
 4. **Follow the Script Instructions**: During the deployment, the script will prompt you for essential network settings such as IP configuration, DNS, and NTP. Follow the on-screen instructions to complete the setup.
+
+### Import your airgap data pack
+
+1. In Xen Orchestra, go to **XOA** → **Licenses**.
+2. In the **Airgap data pack** section, drop your `.tar.xz` file, then click **Upload** and confirm.
+3. Click **Activate license** next to your XOA license.
+4. Once your licenses are activated and binded, click **Export** under the **Airgap data pack** section and send the exported file to Vates without delay.
+
+:::warning
+The first import registers your appliance and switches it to airgap mode: it will no longer contact Vates servers for its licenses and updates. This cannot be undone from Xen Orchestra.
+:::
+
+Once registered, your appliance only accepts data packs generated for its registration.
+
+### Update your licenses
+
+When your licenses change (renewal, new licenses…), the cycle is:
+
+1. In **XOA** → **Licenses**, **Airgap data pack** section, click **Export** and send the exported file to Vates.
+2. Vates sends you a new data pack.
+3. Import it as described in [Import your airgap data pack](#import-your-airgap-data-pack).
+
+:::warning
+Importing a data pack replaces the license database of your appliance. Licenses activated since your last export will be lost: always export and send your licenses to Vates before importing a new data pack.
+:::
+
+An older data pack than the one already installed is rejected.
