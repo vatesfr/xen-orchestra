@@ -1,14 +1,15 @@
 <template>
   <UiModal accent="warning" icon="status:warning-picto" @confirm="emit('confirm')" @dismiss="emit('cancel')">
-    <template #title>{{ t('patches:upgrade-all') }}</template>
+    <template #title>{{ t('os-updates:upgrade-confirm-title') }}</template>
 
     <template #content>
-      {{ t('patches:upgrade-all-confirm', count) }}
+      <p>{{ t('os-updates:upgrade-confirm', count) }}</p>
+      <p v-if="reboot">{{ t('os-updates:upgrade-confirm-reboot') }}</p>
     </template>
 
     <template #buttons>
       <VtsOverlayCancelButton @click="emit('cancel')">{{ t('action:go-back') }}</VtsOverlayCancelButton>
-      <VtsOverlayConfirmButton>{{ t('action:upgrade-all') }}</VtsOverlayConfirmButton>
+      <VtsOverlayConfirmButton>{{ t('action:start-upgrade') }}</VtsOverlayConfirmButton>
     </template>
   </UiModal>
 </template>
@@ -21,6 +22,7 @@ import { useI18n } from 'vue-i18n'
 
 defineProps<{
   count: number
+  reboot: boolean
 }>()
 
 const emit = defineEmits<{

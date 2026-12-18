@@ -5,29 +5,36 @@ import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, defineJobArg, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
 
-// apt runs one operation at a time: the package is not part of the identity
-const xoPackageNameArg = defineJobArg<string | undefined>({
+export type PackageUpgradeRequest = {
+  /** the packages to upgrade, all upgradable packages when undefined */
+  packages: string[] | undefined
+  /** reboot the appliance after the upgrade when a package requires it */
+  reboot: boolean
+}
+
+// apt runs one operation at a time: the request is not part of the identity
+const packageUpgradeRequestArg = defineJobArg<PackageUpgradeRequest>({
   identify: false,
   toArray: false,
 })
 
 /**
- * Upgrade one package, or all upgradable packages when the package name is undefined
+ * Upgrade packages of the appliance in an XO task, see `PackageUpgradeRequest`
+ *
+ * With a reboot, the task ends right before it: the next reload of the packages fails until the appliance is back.
  */
-export const useXoPackageUpgradeJob = defineJob('package.upgrade', [xoPackageNameArg], () => {
+export const useXoPackageUpgradeJob = defineJob('package.upgrade', [packageUpgradeRequestArg], () => {
   const { t } = useI18n()
   const { monitorTask } = useXoTaskUtils()
   const { $context } = useXoPackageUpdates()
 
   return {
-    async run(packageName) {
-      const endpoint =
-        packageName === undefined
-          ? 'plugins/package-manager/updates/actions/upgrade'
-          : `plugins/package-manager/updates/${encodeURIComponent(packageName)}/actions/upgrade`
-
+    async run(request) {
       try {
-        const { taskId } = await fetchPost<{ taskId: FrontXoTask['id'] }>(endpoint)
+        const { taskId } = await fetchPost<{ taskId: FrontXoTask['id'] }>(
+          'plugins/package-manager/updates/actions/upgrade',
+          request
+        )
         await monitorTask(taskId)
       } finally {
         await $context.forceReload()

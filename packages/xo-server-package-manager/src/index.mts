@@ -1,33 +1,55 @@
-import type { PluginRestRouteDefinition, XoApp } from '@vates/types'
+import type {
+  PackageUpgradeCheck,
+  PackageUpgradePlan,
+  PluginRestRouteDefinition,
+  UpgradablePackage,
+  XoApp,
+} from '@vates/types'
 import type { VatesTask } from '@vates/types/lib/vates/task'
 import { createLogger } from '@xen-orchestra/log'
 import { invalidParameters } from 'xo-common/api-errors.js'
 import {
   checkAptAvailable,
+  getFreeDiskSpace,
+  getInterruptedInstallationReport,
+  getRebootRequiredPackages,
+  isPackageOperationInProgress,
   isRebootRequired,
   isValidPackageName,
   listUpgradablePackages,
+  planUpgrade,
+  rebootAppliance,
   refreshPackageIndexes,
   upgradePackages,
 } from './apt.mjs'
 
 const log = createLogger('xo:xo-server-package-manager')
 
-async function getUpdates() {
-  const [packages, rebootRequired] = await Promise.all([listUpgradablePackages(), isRebootRequired()])
-  return { packages, isRebootRequired: rebootRequired }
+export type PackageUpdates = {
+  packages: UpgradablePackage[]
+  isRebootRequired: boolean
+  /** the upgraded packages which need the reboot */
+  rebootRequiredPackages: string[]
+  /** when the package indexes were last refreshed by this plugin, undefined before its first refresh */
+  lastRefreshedAt: number | undefined
 }
 
 // apt runs dpkg several times during an upgrade: these statuses are not about a package
 const DPKG_ITEM = 'dpkg-exec'
 
+// lets the task end and its log be written before xo-server is stopped by the reboot
+const REBOOT_DELAY = 5e3
+
+// `rebootRequested` is the option of the upgrade: the appliance only reboots when a package requires it
+type UpgradeOptions = { packageNames?: string[]; rebootRequested: boolean }
+
 /**
  * Upgrade in `task`, which gets the steps of the installation of each package as infos, and what apt reports as
  * failed as warnings
  */
-function upgradeInTask(task: VatesTask, packageName?: string): Promise<void> {
-  return upgradePackages({
-    packageName,
+async function upgradeInTask(task: VatesTask, { packageNames, rebootRequested }: UpgradeOptions): Promise<void> {
+  await upgradePackages({
+    packageNames,
     onProgress: percentage => task.set('progress', percentage),
     onStatus: ({ phase, item, message, isError }) => {
       // the download only repeats `Retrieving file 3 of 4`
@@ -41,7 +63,68 @@ function upgradeInTask(task: VatesTask, packageName?: string): Promise<void> {
       }
     },
   })
+
+  if (rebootRequested && (await isRebootRequired())) {
+    task.info(`rebooting the appliance in ${REBOOT_DELAY / 1e3} seconds`, undefined)
+    setTimeout(() => {
+      rebootAppliance().catch(error => log.error('failed to reboot the appliance', { error }))
+    }, REBOOT_DELAY)
+  }
 }
+
+/**
+ * What would get in the way of an upgrade (`required` bytes to download and install)
+ *
+ * The checks are reported, not enforced: the UI decides what blocks the upgrade.
+ */
+async function runChecks(xo: XoApp, required: number): Promise<PackageUpgradeCheck[]> {
+  let runningTasks = 0
+  for await (const _task of xo.tasks.list({ filter: task => task.status === 'pending' })) {
+    runningTasks++
+  }
+
+  const [lockHeld, interruptedInstallationReport, freeDiskSpace] = await Promise.all([
+    isPackageOperationInProgress(),
+    getInterruptedInstallationReport(),
+    getFreeDiskSpace(),
+  ])
+
+  return [
+    { id: 'running-tasks', status: runningTasks === 0 ? 'ok' : 'warning', count: runningTasks },
+    { id: 'package-lock', status: lockHeld === undefined ? 'unknown' : lockHeld ? 'error' : 'ok' },
+    {
+      id: 'interrupted-installation',
+      status: interruptedInstallationReport === '' ? 'ok' : 'error',
+      report: interruptedInstallationReport,
+    },
+    { id: 'disk-space', status: freeDiskSpace >= required ? 'ok' : 'error', free: freeDiskSpace, required },
+  ]
+}
+
+/**
+ * The package names of a request body, undefined when the operation targets all upgradable packages
+ */
+function getPackageNames(body: unknown): string[] | undefined {
+  const packageNames = (body as { packages?: unknown } | undefined)?.packages
+  if (packageNames === undefined) {
+    return undefined
+  }
+  if (!Array.isArray(packageNames) || packageNames.length === 0) {
+    throw invalidParameters('packages must be a non-empty array')
+  }
+  for (const packageName of packageNames) {
+    if (typeof packageName !== 'string' || !isValidPackageName(packageName)) {
+      throw invalidParameters(`invalid package name: ${packageName}`)
+    }
+  }
+  return packageNames
+}
+
+const PACKAGES_BODY_FIELD = {
+  type: 'array',
+  optional: true,
+  items: { type: 'string', example: 'curl' },
+} satisfies NonNullable<PluginRestRouteDefinition['body']>[string]
 
 const UPGRADE_STARTED_RESPONSE = {
   status: 202,
@@ -49,102 +132,160 @@ const UPGRADE_STARTED_RESPONSE = {
   schema: { taskId: { type: 'string', example: '0mhx2k3qf7a' } },
 } satisfies NonNullable<PluginRestRouteDefinition['responses']>[number]
 
-// routes without `acl` middleware are restricted to administrators
-const REST_ROUTES: PluginRestRouteDefinition[] = [
-  {
-    method: 'get',
-    endpoint: 'plugins/package-manager/updates',
-    description: 'List the upgradable packages of the XO appliance, from the local package indexes',
-    tags: ['package-manager'],
-    responses: [
-      {
-        status: 200,
-        description: 'The upgradable packages, and whether an already upgraded package needs a reboot',
-        schema: {
-          packages: {
-            type: 'array',
-            items: {
-              type: 'object',
-              fields: {
-                name: { type: 'string', example: 'curl' },
-                version: { type: 'string', example: '7.88.1-10+deb12u14' },
-                installedVersion: { type: 'string', example: '7.88.1-10+deb12u12' },
-                release: { type: 'string', example: 'stable-security' },
-                description: { type: 'string', example: 'command line tool for transferring data with URL syntax' },
+const UPGRADE_TASK_NAME = 'upgrade packages'
+
+/**
+ * The routes, which read and update the state of the plugin (when the indexes were refreshed)
+ *
+ * Routes without `acl` middleware are restricted to administrators.
+ */
+function createRestRoutes(xo: XoApp, state: { lastRefreshedAt: number | undefined }): PluginRestRouteDefinition[] {
+  return [
+    {
+      method: 'get',
+      endpoint: 'plugins/package-manager/updates',
+      description: 'List the upgradable packages of the XO appliance, from the local package indexes',
+      tags: ['package-manager'],
+      responses: [
+        {
+          status: 200,
+          description: 'The upgradable packages, and whether an already upgraded package needs a reboot',
+          schema: {
+            packages: {
+              type: 'array',
+              items: {
+                type: 'object',
+                fields: {
+                  name: { type: 'string', example: 'curl' },
+                  version: { type: 'string', example: '7.88.1-10+deb12u14' },
+                  installedVersion: { type: 'string', example: '7.88.1-10+deb12u12' },
+                  release: { type: 'string', example: 'stable-security' },
+                  description: { type: 'string', example: 'command line tool for transferring data with URL syntax' },
+                  isSecurityUpdate: { type: 'boolean', example: true },
+                },
+              },
+            },
+            isRebootRequired: { type: 'boolean', example: false },
+            rebootRequiredPackages: { type: 'array', items: { type: 'string', example: 'linux-image-amd64' } },
+            lastRefreshedAt: { type: 'number', optional: true, example: 1765980000000 },
+          },
+        },
+      ],
+      callback: async (): Promise<PackageUpdates> => {
+        const [packages, rebootRequired, rebootRequiredPackages] = await Promise.all([
+          listUpgradablePackages(),
+          isRebootRequired(),
+          getRebootRequiredPackages(),
+        ])
+        return {
+          packages,
+          isRebootRequired: rebootRequired,
+          rebootRequiredPackages,
+          lastRefreshedAt: state.lastRefreshedAt,
+        }
+      },
+    },
+    {
+      method: 'post',
+      endpoint: 'plugins/package-manager/updates/actions/refresh',
+      description: 'Refresh the package indexes (`apt-get update`)',
+      tags: ['package-manager'],
+      responses: [{ status: 204, description: 'Package indexes refreshed' }],
+      callback: async () => {
+        await refreshPackageIndexes()
+        state.lastRefreshedAt = Date.now()
+      },
+    },
+    {
+      method: 'post',
+      endpoint: 'plugins/package-manager/updates/actions/plan',
+      description:
+        'What the upgrade of the given packages (all upgradable packages by default) would do, and what could get in its way',
+      tags: ['package-manager'],
+      middlewares: [{ name: 'json' }],
+      body: { packages: PACKAGES_BODY_FIELD },
+      responses: [
+        {
+          status: 200,
+          description: 'The packages the upgrade would touch, its size and the result of the pre-checks',
+          schema: {
+            upgraded: { type: 'array', items: { type: 'string', example: 'curl' } },
+            newlyInstalled: { type: 'array', items: { type: 'string', example: 'libcurl4' } },
+            downloadSize: { type: 'number', example: 2733956 },
+            additionalDiskSpace: { type: 'number', example: 189000 },
+            checks: {
+              type: 'array',
+              items: {
+                type: 'object',
+                fields: {
+                  id: {
+                    type: 'enum',
+                    enum: ['running-tasks', 'package-lock', 'interrupted-installation', 'disk-space'],
+                    example: 'disk-space',
+                  },
+                  status: { type: 'enum', enum: ['ok', 'warning', 'error', 'unknown'], example: 'ok' },
+                },
               },
             },
           },
-          isRebootRequired: { type: 'boolean', example: false },
         },
+        { status: 422, description: 'Invalid package name' },
+      ],
+      callback: async ({ req }): Promise<PackageUpgradePlan> => {
+        const simulation = await planUpgrade(getPackageNames(req.body))
+        const checks = await runChecks(xo, simulation.downloadSize + Math.max(simulation.additionalDiskSpace, 0))
+        return { ...simulation, checks }
       },
-    ],
-    callback: getUpdates,
-  },
-  {
-    method: 'post',
-    endpoint: 'plugins/package-manager/updates/actions/refresh',
-    description: 'Refresh the package indexes (`apt-get update`)',
-    tags: ['package-manager'],
-    responses: [{ status: 204, description: 'Package indexes refreshed' }],
-    callback: async () => {
-      await refreshPackageIndexes()
     },
-  },
-  {
-    method: 'post',
-    endpoint: 'plugins/package-manager/updates/actions/upgrade',
-    description: 'Upgrade all packages. Returns 202 with a task ID',
-    tags: ['package-manager'],
-    responses: [UPGRADE_STARTED_RESPONSE],
-    callback: ({ createAction }) =>
-      createAction(task => upgradeInTask(task), { taskProperties: { name: 'upgrade packages' } }),
-  },
-  {
-    method: 'post',
-    endpoint: 'plugins/package-manager/updates/{name}/actions/upgrade',
-    description: 'Upgrade one package. Returns 202 with a task ID',
-    tags: ['package-manager'],
-    params: { name: { type: 'string', example: 'curl' } },
-    responses: [UPGRADE_STARTED_RESPONSE, { status: 422, description: 'Invalid package name' }],
-    callback: ({ req, createAction }) => {
-      const packageName = req.params.name
-      if (typeof packageName !== 'string' || !isValidPackageName(packageName)) {
-        throw invalidParameters(`invalid package name: ${packageName}`)
-      }
-      return createAction(task => upgradeInTask(task, packageName), {
-        taskProperties: { name: `upgrade package ${packageName}` },
-      })
+    {
+      method: 'post',
+      endpoint: 'plugins/package-manager/updates/actions/upgrade',
+      description:
+        'Upgrade the given packages (all upgradable packages by default), then reboot the appliance if requested and a package requires it. Returns 202 with a task ID',
+      tags: ['package-manager'],
+      middlewares: [{ name: 'json' }],
+      body: { packages: PACKAGES_BODY_FIELD, reboot: { type: 'boolean', optional: true, example: false } },
+      responses: [UPGRADE_STARTED_RESPONSE, { status: 422, description: 'Invalid package name' }],
+      callback: ({ req, createAction }) => {
+        const packageNames = getPackageNames(req.body)
+        const rebootRequested = (req.body as { reboot?: unknown } | undefined)?.reboot === true
+        return createAction(task => upgradeInTask(task, { packageNames, rebootRequested }), {
+          taskProperties: { name: UPGRADE_TASK_NAME, packages: packageNames, reboot: rebootRequested },
+        })
+      },
     },
-  },
-]
+  ]
+}
 
 // same cadence as Debian's apt-daily timer
 const REFRESH_INTERVAL = 12 * 60 * 60e3
-
-async function refreshInBackground(): Promise<void> {
-  try {
-    await refreshPackageIndexes()
-  } catch (error) {
-    log.warn('failed to refresh the package indexes', { error })
-  }
-}
 
 class PackageManagerPlugin {
   readonly #xo: XoApp
   #refreshInterval: NodeJS.Timeout | undefined
   #unregisterRestRoutes: (() => void) | undefined
+  readonly #state: { lastRefreshedAt: number | undefined } = { lastRefreshedAt: undefined }
 
   constructor(xo: XoApp) {
     this.#xo = xo
   }
 
+  async #refreshInBackground(): Promise<void> {
+    try {
+      await refreshPackageIndexes()
+      this.#state.lastRefreshedAt = Date.now()
+    } catch (error) {
+      log.warn('failed to refresh the package indexes', { error })
+    }
+  }
+
   async load(): Promise<void> {
     await checkAptAvailable()
-    this.#unregisterRestRoutes = this.#xo.registerRestRoutes(REST_ROUTES)
+    this.#unregisterRestRoutes = this.#xo.registerRestRoutes(createRestRoutes(this.#xo, this.#state))
 
     // without it, the upgradable packages are listed from stale indexes
-    void refreshInBackground()
-    this.#refreshInterval = setInterval(refreshInBackground, REFRESH_INTERVAL)
+    void this.#refreshInBackground()
+    this.#refreshInterval = setInterval(() => this.#refreshInBackground(), REFRESH_INTERVAL)
     this.#refreshInterval.unref()
 
     log.info('plugin loaded')

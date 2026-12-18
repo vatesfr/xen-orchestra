@@ -9,12 +9,19 @@
 Lists and upgrades the Debian packages of the XO appliance (apt only). Once loaded, the following REST routes are
 available to administrators:
 
-| Route                                                                 | Description                                                  |
-| --------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `GET /rest/v0/plugins/package-manager/updates`                        | Upgradable packages (from the local indexes) and reboot flag |
-| `POST /rest/v0/plugins/package-manager/updates/actions/refresh`       | `apt-get update`                                             |
-| `POST /rest/v0/plugins/package-manager/updates/actions/upgrade`       | Upgrade all packages, returns a task                         |
-| `POST /rest/v0/plugins/package-manager/updates/:name/actions/upgrade` | Upgrade one package, returns a task                          |
+| Route                                                           | Description                                                                                         |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `GET /rest/v0/plugins/package-manager/updates`                  | Upgradable packages (from the local indexes), reboot flag and packages, last refresh time           |
+| `POST /rest/v0/plugins/package-manager/updates/actions/refresh` | `apt-get update`                                                                                    |
+| `POST /rest/v0/plugins/package-manager/updates/actions/plan`    | What the upgrade would do (packages, download size, disk space) and the pre-checks, changes nothing |
+| `POST /rest/v0/plugins/package-manager/updates/actions/upgrade` | Upgrade the packages, returns a task                                                                |
+
+`plan` and `upgrade` take a JSON body: `packages`, the names to upgrade (all upgradable packages when omitted), and for
+`upgrade` `reboot`, to reboot the appliance right after the upgrade if a package requires it (the task ends first).
+
+The pre-checks of the plan are reported, not enforced: XO tasks still running (a reboot would interrupt them), the
+package lock held by another apt or dpkg, an installation interrupted earlier (`dpkg --audit`), and the free disk
+space against the download and installation sizes.
 
 Upgrades never prompt: a configuration file which has been modified locally is kept as is, and the version shipped by
 the package is written next to it with a `.dpkg-dist` suffix, to be merged by hand.

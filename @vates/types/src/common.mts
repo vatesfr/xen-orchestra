@@ -856,4 +856,48 @@ export interface UpgradablePackage {
   installedVersion: string
   release: string
   description: string
+  /** the candidate comes from a security release */
+  isSecurityUpdate: boolean
+}
+
+/** what the upgrade of packages of the XO appliance would do, from `apt-get --print-uris` */
+export interface PackageUpgradeSimulation {
+  /** packages which will be upgraded */
+  upgraded: string[]
+  /** packages which will be installed as new dependencies */
+  newlyInstalled: string[]
+  /** bytes to download, the packages already in the cache excluded */
+  downloadSize: number
+  /** bytes of disk space taken by the installation, negative when it frees some */
+  additionalDiskSpace: number
+}
+
+/** XO tasks still running: a reboot would interrupt them */
+export interface RunningTasksCheck {
+  id: 'running-tasks'
+  status: 'ok' | 'warning'
+  count: number
+}
+/** apt or dpkg holds the package lock, `unknown` when it could not be checked */
+export interface PackageLockCheck {
+  id: 'package-lock'
+  status: 'ok' | 'error' | 'unknown'
+}
+/** `dpkg --audit` reports packages left by an interrupted operation */
+export interface InterruptedInstallationCheck {
+  id: 'interrupted-installation'
+  status: 'ok' | 'error'
+  report: string
+}
+/** free space where the packages are downloaded and installed, in bytes */
+export interface DiskSpaceCheck {
+  id: 'disk-space'
+  status: 'ok' | 'error'
+  free: number
+  required: number
+}
+export type PackageUpgradeCheck = RunningTasksCheck | PackageLockCheck | InterruptedInstallationCheck | DiskSpaceCheck
+
+export interface PackageUpgradePlan extends PackageUpgradeSimulation {
+  checks: PackageUpgradeCheck[]
 }

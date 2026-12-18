@@ -6,12 +6,21 @@ import { computed } from 'vue'
 export type XoPackageUpdates = {
   packages: UpgradablePackage[]
   isRebootRequired: boolean
+  /** the upgraded packages which need the reboot */
+  rebootRequiredPackages: string[]
+  /** when the plugin last refreshed the package indexes, undefined before its first refresh */
+  lastRefreshedAt: number | undefined
 }
 
 // served by the `package-manager` plugin
 export const useXoPackageUpdates = defineRemoteResource({
   url: `${BASE_URL}/plugins/package-manager/updates`,
-  initialData: (): XoPackageUpdates => ({ packages: [], isRebootRequired: false }),
+  initialData: (): XoPackageUpdates => ({
+    packages: [],
+    isRebootRequired: false,
+    rebootRequiredPackages: [],
+    lastRefreshedAt: undefined,
+  }),
   // listing calls apt on the appliance: only reload after a refresh or an upgrade
   pollingIntervalMs: false,
   // the default merge would mutate `packages` in place (same reference, not reactive) and never shrink it
@@ -20,7 +29,10 @@ export const useXoPackageUpdates = defineRemoteResource({
   },
   state: (updates, context) => ({
     upgradablePackages: computed(() => updates.value.packages),
+    securityUpdatePackages: computed(() => updates.value.packages.filter(pkg => pkg.isSecurityUpdate)),
     isRebootRequired: computed(() => updates.value.isRebootRequired),
+    rebootRequiredPackages: computed(() => updates.value.rebootRequiredPackages),
+    lastRefreshedAt: computed(() => updates.value.lastRefreshedAt),
     arePackageUpdatesReady: context.isReady,
     hasPackageUpdatesFetchError: context.hasError,
   }),

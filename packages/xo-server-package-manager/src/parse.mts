@@ -1,6 +1,6 @@
-import type { UpgradablePackage } from '@vates/types'
+import type { PackageUpgradeSimulation, UpgradablePackage } from '@vates/types'
 
-export type ListedPackage = Omit<UpgradablePackage, 'description'>
+export type ListedPackage = Omit<UpgradablePackage, 'description' | 'isSecurityUpdate'>
 
 /**
  * Parse the output of `apt list --upgradable`
@@ -118,4 +118,82 @@ export function getOverallPercentage({ phase, percentage }: StatusFdProgress, ha
     return percentage / 2
   }
   return hasDownloaded ? 50 + percentage / 2 : percentage
+}
+
+/**
+ * Whether a package comes from a security release
+ *
+ * `apt list` gives the releases of the candidate as a comma-separated list, Debian serves security fixes from a
+ * `*-security` release (`bookworm-security`, `stable-security`, `oldstable-security`).
+ */
+export function isSecurityRelease(release: string): boolean {
+  return release.split(',').some(name => name.endsWith('-security'))
+}
+
+// apt prints sizes with SI units and a thousands separator (LC_ALL=C: `1,234 kB`)
+const BYTES_BY_UNIT: Record<string, number> = { B: 1, kB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12 }
+
+/**
+ * Parse a size printed by apt (`23.3 MB`, `1,234 kB`) into bytes
+ */
+export function parseAptSize(text: string): number | undefined {
+  const match = text.match(/^([\d,]+(?:\.\d+)?) (B|kB|MB|GB|TB)$/)
+  if (match === null) {
+    return undefined
+  }
+  const [, number, unit] = match as [string, string, string]
+  return Math.round(parseFloat(number.replaceAll(',', '')) * BYTES_BY_UNIT[unit]!)
+}
+
+// the package names follow the header on indented lines
+const PACKAGE_LIST_HEADERS: Record<string, keyof Pick<PackageUpgradeSimulation, 'upgraded' | 'newlyInstalled'>> = {
+  'The following packages will be upgraded:': 'upgraded',
+  'The following NEW packages will be installed:': 'newlyInstalled',
+}
+
+/**
+ * Parse the output of `apt-get --print-uris -y upgrade|install`
+ *
+ * It describes the operation without running it:
+ *   The following packages will be upgraded:
+ *     libc6 libpam0g
+ *   2 upgraded, 0 newly installed, 0 to remove and 45 not upgraded.
+ *   Need to get 3,456 kB of archives.
+ *   After this operation, 189 kB of additional disk space will be used.
+ *   'http://deb.debian.org/.../libc6_2.36-9+deb12u15_amd64.deb' libc6_2.36-9+deb12u15_amd64.deb 2733956 SHA256:...
+ *
+ * Only the files to download are listed: a package already in the cache has no line.
+ */
+export function parsePrintUris(stdout: string): PackageUpgradeSimulation {
+  const plan: PackageUpgradeSimulation = { upgraded: [], newlyInstalled: [], downloadSize: 0, additionalDiskSpace: 0 }
+
+  let currentList: string[] | undefined
+  for (const line of stdout.split('\n')) {
+    const listName = PACKAGE_LIST_HEADERS[line]
+    if (listName !== undefined) {
+      currentList = plan[listName]
+      continue
+    }
+    if (currentList !== undefined && line.startsWith('  ')) {
+      currentList.push(...line.trim().split(/\s+/))
+      continue
+    }
+    currentList = undefined
+
+    const uriMatch = line.match(/^'[^']+' \S+ (\d+)/)
+    if (uriMatch !== null) {
+      plan.downloadSize += parseInt(uriMatch[1]!, 10)
+      continue
+    }
+
+    const diskMatch = line.match(
+      /^After this operation, (.+?) (?:of additional disk space will be used|disk space will be freed)\.$/
+    )
+    if (diskMatch !== null) {
+      const size = parseAptSize(diskMatch[1]!) ?? 0
+      plan.additionalDiskSpace = line.endsWith('freed.') ? -size : size
+    }
+  }
+
+  return plan
 }

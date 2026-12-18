@@ -1,12 +1,14 @@
-import type { UpgradablePackage } from '@vates/types'
+import type { PackageUpgradeSimulation, UpgradablePackage } from '@vates/types'
 import { createLogger } from '@xen-orchestra/log'
 import { execFile, spawn } from 'node:child_process'
-import { access } from 'node:fs/promises'
+import { access, readFile, statfs } from 'node:fs/promises'
 import { promisify } from 'node:util'
 import {
   type AptStatus,
   getOverallPercentage,
+  isSecurityRelease,
   parseDescriptions,
+  parsePrintUris,
   parseStatusFdLine,
   parseUpgradableList,
 } from './parse.mjs'
@@ -18,18 +20,29 @@ const execFileAsync = promisify(execFile)
 const APT_GET_PATH = '/usr/bin/apt-get'
 const APT_PATH = '/usr/bin/apt'
 const APT_CACHE_PATH = '/usr/bin/apt-cache'
+const DPKG_PATH = '/usr/bin/dpkg'
+const FLOCK_PATH = '/usr/bin/flock'
+const SYSTEMCTL_PATH = '/usr/bin/systemctl'
 const REBOOT_REQUIRED_PATH = '/var/run/reboot-required'
+// one package name per line, written by dpkg when an upgraded package needs a reboot
+const REBOOT_REQUIRED_PACKAGES_PATH = '/var/run/reboot-required.pkgs'
+// apt and dpkg both take this lock for the whole operation
+const DPKG_LOCK_PATH = '/var/lib/dpkg/lock-frontend'
+// where apt downloads the packages before installing them
+const APT_ARCHIVES_PATH = '/var/cache/apt/archives'
 
 // `apt-get update` fetches the indexes from the mirrors
 const UPDATE_TIMEOUT = 5 * 60e3
 // a stalled mirror is already covered by apt's own acquire timeout: this is for a hung maintainer script
 const UPGRADE_TIMEOUT = 60 * 60e3
+// resolving the dependencies reads the local indexes only
+const PLAN_TIMEOUT = 60e3
 
 // Debian policy: lowercase alphanumerics, `+`, `-` and `.`, starting with an alphanumeric
 // apt names the packages of a foreign architecture `name:arch`
 const PACKAGE_NAME_RE = /^[a-z0-9][a-z0-9+.-]+(:[a-z0-9-]+)?$/
 
-// `LC_ALL=C`: `parseUpgradableList()` and `upgradePackages()` match apt's English output
+// `LC_ALL=C`: the parsers match apt's English output
 const APT_ENV = { ...process.env, DEBIAN_FRONTEND: 'noninteractive', LC_ALL: 'C' }
 
 async function exec(cmd: string, args: string[], { timeout = 0 } = {}): Promise<string> {
@@ -58,6 +71,14 @@ export function isValidPackageName(name: string): boolean {
   return PACKAGE_NAME_RE.test(name)
 }
 
+function assertValidPackageNames(packageNames: readonly string[]): void {
+  for (const packageName of packageNames) {
+    if (!isValidPackageName(packageName)) {
+      throw new Error(`invalid package name: ${packageName}`)
+    }
+  }
+}
+
 export async function isRebootRequired(): Promise<boolean> {
   try {
     await access(REBOOT_REQUIRED_PATH)
@@ -69,6 +90,23 @@ export async function isRebootRequired(): Promise<boolean> {
     }
     return false
   }
+}
+
+/**
+ * The upgraded packages which need a reboot, see `isRebootRequired()`
+ */
+export async function getRebootRequiredPackages(): Promise<string[]> {
+  let content: string
+  try {
+    content = await readFile(REBOOT_REQUIRED_PACKAGES_PATH, 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      log.warn('failed to list the packages requiring a reboot', { error, path: REBOOT_REQUIRED_PACKAGES_PATH })
+    }
+    return []
+  }
+  // a package upgraded twice is listed twice
+  return [...new Set(content.split('\n').filter(name => name !== ''))]
 }
 
 /**
@@ -88,21 +126,92 @@ export async function listUpgradablePackages(): Promise<UpgradablePackage[]> {
   }
 
   const descriptions = parseDescriptions(await exec(APT_CACHE_PATH, ['show', ...upgradablePackages.map(p => p.name)]))
-  return upgradablePackages.map(pkg => ({ ...pkg, description: descriptions.get(pkg.name) ?? '' }))
+  return upgradablePackages.map(pkg => ({
+    ...pkg,
+    description: descriptions.get(pkg.name) ?? '',
+    isSecurityUpdate: isSecurityRelease(pkg.release),
+  }))
 }
 
 /**
- * Upgrade one package, or all upgradable packages if `packageName` is undefined
+ * The arguments of the apt-get operation upgrading `packageNames`, or all upgradable packages if undefined
  *
  * `apt-get upgrade` never installs new dependencies: a package which needs one stays upgradable until it is upgraded
- * on its own.
+ * by name.
+ */
+function getUpgradeArgs(packageNames: readonly string[] | undefined): string[] {
+  if (packageNames === undefined) {
+    return ['upgrade']
+  }
+  assertValidPackageNames(packageNames)
+  // unlike `upgrade`, `install` can remove a conflicting package: abort instead
+  return ['install', '--only-upgrade', '--no-remove', ...packageNames]
+}
+
+/**
+ * What the upgrade of `packageNames` (all upgradable packages if undefined) would do, without doing it
+ *
+ * Fails like the upgrade would when the dependencies cannot be resolved.
+ */
+export async function planUpgrade(packageNames?: readonly string[]): Promise<PackageUpgradeSimulation> {
+  // `--print-uris` resolves the dependencies and lists the files to download without taking the lock
+  const stdout = await exec(APT_GET_PATH, ['-q', '-y', '--print-uris', ...getUpgradeArgs(packageNames)], {
+    timeout: PLAN_TIMEOUT,
+  })
+  return parsePrintUris(stdout)
+}
+
+/**
+ * Whether apt or dpkg is running: an upgrade started now would fail on the lock
+ *
+ * Undefined when the lock cannot be checked (not root).
+ */
+export async function isPackageOperationInProgress(): Promise<boolean | undefined> {
+  try {
+    await execFileAsync(FLOCK_PATH, ['--nonblock', DPKG_LOCK_PATH, 'true'], { timeout: 10e3 })
+    return false
+  } catch (error) {
+    // flock exits 1 when the lock is held, with other codes when it cannot open the file
+    if ((error as { code?: unknown }).code === 1) {
+      return true
+    }
+    log.warn('failed to check the package lock', { error, path: DPKG_LOCK_PATH })
+    return undefined
+  }
+}
+
+/**
+ * What `dpkg --audit` reports: packages left half-installed or unconfigured by an interrupted operation, empty when
+ * the package database is sane
+ */
+export async function getInterruptedInstallationReport(): Promise<string> {
+  return (await exec(DPKG_PATH, ['--audit'], { timeout: 60e3 })).trim()
+}
+
+/**
+ * Free bytes where apt downloads the packages (the same file system as the installation on the appliance)
+ */
+export async function getFreeDiskSpace(): Promise<number> {
+  const stats = await statfs(APT_ARCHIVES_PATH)
+  return stats.bavail * stats.bsize
+}
+
+/**
+ * Reboot the appliance, which also stops xo-server
+ */
+export async function rebootAppliance(): Promise<void> {
+  await exec(SYSTEMCTL_PATH, ['reboot'], { timeout: 10e3 })
+}
+
+/**
+ * Upgrade the packages, or all upgradable packages if `packageNames` is undefined, see `getUpgradeArgs()`
  */
 export async function upgradePackages({
-  packageName,
+  packageNames,
   onProgress,
   onStatus,
 }: {
-  readonly packageName?: string
+  readonly packageNames?: readonly string[]
   readonly onProgress: (percentage: number) => void
   readonly onStatus?: (status: AptStatus) => void
 }): Promise<void> {
@@ -116,16 +225,8 @@ export async function upgradePackages({
     'Dpkg::Options::=--force-confold',
     '-o',
     'APT::Status-Fd=3',
+    ...getUpgradeArgs(packageNames),
   ]
-  if (packageName === undefined) {
-    args.push('upgrade')
-  } else {
-    if (!isValidPackageName(packageName)) {
-      throw new Error(`invalid package name: ${packageName}`)
-    }
-    // unlike `upgrade`, `install` can remove a conflicting package: abort instead
-    args.push('install', '--only-upgrade', '--no-remove', packageName)
-  }
 
   // the full output is already logged by apt in /var/log/apt/term.log
   const child = spawn(APT_GET_PATH, args, {
@@ -178,7 +279,7 @@ export async function upgradePackages({
       message = `apt-get failed with exit code ${exitCode}`
     }
     const error = new Error(message)
-    Object.assign(error, { packageName, stderr })
+    Object.assign(error, { packageNames, stderr })
     throw error
   }
   onProgress(100)
