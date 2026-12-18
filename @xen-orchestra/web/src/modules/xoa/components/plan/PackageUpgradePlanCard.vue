@@ -110,7 +110,7 @@ import UiRichRadioButton from '@core/components/ui/rich-radio-button/UiRichRadio
 import UiRichRadioButtonGroup from '@core/components/ui/rich-radio-button-group/UiRichRadioButtonGroup.vue'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { formatSize } from '@core/utils/size.util.ts'
-import type { UpgradablePackage } from '@vates/types'
+import type { PackageUpgradePlan, UpgradablePackage } from '@vates/types'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -189,14 +189,23 @@ const { open } = useOverlay({
   },
 })
 
+// the packages the user chose, split from the ones the upgrade adds on its own (dependencies)
+function splitPlannedPackages(currentPlan: PackageUpgradePlan) {
+  const chosenNames = new Set(planPackageNames.value ?? upgradablePackages.map(pkg => pkg.name))
+  const chosenPackages = currentPlan.upgraded.filter(name => chosenNames.has(name))
+  const dependencyPackages = [
+    ...currentPlan.upgraded.filter(name => !chosenNames.has(name)),
+    ...currentPlan.newlyInstalled,
+  ]
+  return { chosenPackages, dependencyPackages }
+}
+
 function openUpgradeModal() {
   const currentPlan = plan.value
   if (currentPlan === undefined) {
     return
   }
-  return open({
-    props: { count: currentPlan.upgraded.length + currentPlan.newlyInstalled.length, reboot: reboot.value },
-  })
+  return open({ props: { ...splitPlannedPackages(currentPlan), reboot: reboot.value } })
 }
 </script>
 

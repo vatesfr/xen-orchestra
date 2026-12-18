@@ -154,11 +154,28 @@ it('starts the upgrade after confirmation when the checks pass, warnings include
   await startButton.trigger('click')
   await flushPromises()
 
-  expect(overlayMock.getOverlay().open).toHaveBeenCalledWith({ props: { count: 3, reboot: true } })
+  expect(overlayMock.getOverlay().open).toHaveBeenCalledWith({
+    props: { chosenPackages: ['curl', 'patch'], dependencyPackages: ['libcurl4'], reboot: true },
+  })
 
   overlayMock.confirmOpened()
 
   expect(runMock).toHaveBeenCalledWith({ detached: true })
+})
+
+it('tells apart the chosen packages from the ones pulled in by the selection', async () => {
+  mockPlan(createPlan(OK_CHECKS))
+
+  const wrapper = await mountCard(['curl'])
+  await chooseScope(wrapper, 'selection')
+  await chooseScope(wrapper, 'no-reboot')
+
+  await getStartButton(wrapper).trigger('click')
+  await flushPromises()
+
+  expect(overlayMock.getOverlay().open).toHaveBeenCalledWith({
+    props: { chosenPackages: ['curl'], dependencyPackages: ['patch', 'libcurl4'], reboot: false },
+  })
 })
 
 it('blocks the upgrade on a failed check', async () => {

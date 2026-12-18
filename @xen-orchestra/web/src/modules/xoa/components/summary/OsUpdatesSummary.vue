@@ -9,12 +9,15 @@
       <span class="value typo-h3" :class="{ danger: securityUpdateCount > 0 }">{{ securityUpdateCount }}</span>
     </UiCard>
     <UiCard class="summary-card">
-      <UiCardTitle>{{ t('os-updates:reboot-required') }}</UiCardTitle>
+      <UiCardTitle>{{ t('os-updates:reboot-pending') }}</UiCardTitle>
       <span class="value typo-h3" :class="{ warning: isRebootRequired }">{{
         isRebootRequired ? t('yes') : t('no')
       }}</span>
-      <span v-if="rebootRequiredPackages.length > 0" class="detail typo-body-regular-small">
-        {{ t('os-updates:reboot-required-by', { packages: rebootRequiredPackages.join(', ') }) }}
+      <span class="detail typo-body-regular-small">
+        <template v-if="isRebootRequired">
+          {{ t('os-updates:reboot-pending-description', { packages: rebootRequiredPackages.join(', ') }) }}
+        </template>
+        <template v-else>{{ t('os-updates:no-reboot-pending-description') }}</template>
       </span>
     </UiCard>
   </div>

@@ -1,20 +1,6 @@
 <template>
   <UiHeadBar icon="fa:download">
     {{ t('os-updates') }}
-    <template v-if="isPackageManagerLoaded" #status>
-      <VtsInlineParts separator="bullet">
-        <span v-if="lastRefreshedAt === undefined">{{ t('os-updates:never-refreshed') }}</span>
-        <span v-else>{{ t('os-updates:last-refresh', { timeAgo: lastRefreshTimeAgo }) }}</span>
-        <span>{{ t('os-updates:automatic-refresh', { hours: REFRESH_INTERVAL_HOURS }) }}</span>
-        <span v-if="lastPackageUpgradeTask === undefined">{{ t('os-updates:no-upgrade-yet') }}</span>
-        <span v-else class="last-upgrade">
-          {{ t('os-updates:last-upgrade', { date: formatDateTime(lastPackageUpgradeTask.start) }) }}
-          <UiTag :accent="lastUpgradeStatus.accent" variant="secondary">{{ lastUpgradeStatus.label }}</UiTag>
-          <UiLink size="small" :to="getTaskRoute(lastPackageUpgradeTask.id)">{{ t('os-updates:view-task') }}</UiLink>
-        </span>
-        <UiLink size="small" :to="PACKAGE_UPGRADE_HISTORY_ROUTE">{{ t('os-updates:history') }}</UiLink>
-      </VtsInlineParts>
-    </template>
     <template #actions>
       <UiButton
         accent="brand"
@@ -30,6 +16,20 @@
     </template>
   </UiHeadBar>
   <div class="container">
+    <div v-if="isPackageManagerLoaded" class="status-line typo-body-regular-small">
+      <VtsInlineParts separator="bullet">
+        <span v-if="lastRefreshedAt === undefined">{{ t('os-updates:never-refreshed') }}</span>
+        <span v-else>{{ t('os-updates:last-refresh', { timeAgo: lastRefreshTimeAgo }) }}</span>
+        <span>{{ t('os-updates:automatic-refresh', { hours: REFRESH_INTERVAL_HOURS }) }}</span>
+        <span v-if="lastPackageUpgradeTask === undefined">{{ t('os-updates:no-upgrade-yet') }}</span>
+        <span v-else class="last-upgrade">
+          {{ t('os-updates:last-upgrade', { date: formatDateTime(lastPackageUpgradeTask.start) }) }}
+          <UiTag :accent="lastUpgradeStatus.accent" variant="secondary">{{ lastUpgradeStatus.label }}</UiTag>
+          <UiLink size="small" :to="getTaskRoute(lastPackageUpgradeTask.id)">{{ t('os-updates:view-task') }}</UiLink>
+        </span>
+        <UiLink size="small" :to="PACKAGE_UPGRADE_HISTORY_ROUTE">{{ t('os-updates:history') }}</UiLink>
+      </VtsInlineParts>
+    </div>
     <UiAlert v-if="isPackageManagerLoaded === false" accent="danger">
       <I18nT keypath="patches:plugin-not-loaded" scope="global">
         <template #plugin>
@@ -163,6 +163,13 @@ const { run: refresh, canRun: canRefresh, isRunning: isRefreshing } = useXoPacka
   margin: 0.8rem;
   display: flex;
   flex-direction: column;
+
+  /* inline so the parts wrap like text: the head bar's status slot is for a short status and would not shrink */
+  .status-line {
+    color: var(--color-neutral-txt-secondary);
+    padding-inline: 0.8rem;
+    line-height: 2.4rem;
+  }
 
   .main {
     display: flex;
