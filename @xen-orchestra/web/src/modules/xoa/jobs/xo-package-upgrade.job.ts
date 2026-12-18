@@ -26,7 +26,8 @@ const packageUpgradeRequestArg = defineJobArg<PackageUpgradeRequest>({
 export const useXoPackageUpgradeJob = defineJob('package.upgrade', [packageUpgradeRequestArg], () => {
   const { t } = useI18n()
   const { monitorTask } = useXoTaskUtils()
-  const { $context } = useXoPackageUpdates()
+  // only reloads the packages: the page decides when they are fetched
+  const { $context } = useXoPackageUpdates({ isEnabled: false })
 
   return {
     async run(request) {

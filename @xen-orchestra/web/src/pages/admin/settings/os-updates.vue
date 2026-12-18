@@ -9,7 +9,7 @@
         left-icon="fa:rotate-left"
         :disabled="!isPackageManagerLoaded || !canRefresh"
         :busy="isRefreshing"
-        @click="refresh()"
+        @click="refreshPackages()"
       >
         {{ t('action:update') }}
       </UiButton>
@@ -62,12 +62,17 @@
       <span class="typo-body-bold">{{ t('os-updates:plugin-load-failed') }}</span>
       <template #description>{{ pluginLoadError }}</template>
     </UiAlert>
+    <UiAlert v-if="refreshError !== undefined" accent="danger">
+      <span class="typo-body-bold">{{ t('os-updates:refresh-failed') }}</span>
+      <template #description>{{ refreshError }}</template>
+    </UiAlert>
     <UiAlert v-if="isPackageManagerLoaded && hasPackageUpdatesFetchError" accent="danger">
       <span class="typo-body-bold">{{ t('os-updates:updates-fetch-failed') }}</span>
       <template #description>{{ packageUpdatesErrorMessage }}</template>
     </UiAlert>
     <template v-if="isPackageManagerLoaded">
       <OsUpdatesSummary
+        v-if="arePackageUpdatesReady && !hasPackageUpdatesFetchError"
         :package-count="upgradablePackages.length"
         :security-update-count="securityUpdatePackages.length"
         :is-reboot-required="isRebootRequired"
@@ -122,7 +127,7 @@ import UiTag, { type TagAccent } from '@core/components/ui/tag/UiTag.vue'
 import { useTimeAgo } from '@core/composables/locale-time-ago.composable.ts'
 import { useUiStore } from '@core/stores/ui.store.ts'
 import { formatDateTime } from '@core/utils/time.util.ts'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -177,6 +182,7 @@ async function loadPackageManager() {
   }
 }
 
+// the route only exists while the plugin is loaded: fetched once it is, here or from the plugins page
 const {
   upgradablePackages,
   securityUpdatePackages,
@@ -186,19 +192,11 @@ const {
   arePackageUpdatesReady,
   hasPackageUpdatesFetchError,
   $context,
-} = useXoPackageUpdates()
+} = useXoPackageUpdates({ isEnabled: isPackageManagerLoaded })
 
 const packageUpdatesErrorMessage = computed(() => {
   const error = $context.lastError.value
   return getApiErrorMessage(error) ?? error?.message
-})
-
-// the packages were fetched before the plugin was loaded, here or from the plugins page
-watch(isPackageManagerLoaded, (isLoaded, wasLoaded) => {
-  if (isLoaded && !wasLoaded) {
-    pluginLoadError.value = undefined
-    void $context.forceReload()
-  }
 })
 
 // only shown when defined
@@ -222,6 +220,18 @@ const lastUpgradeStatus = computed<{ label: string; accent: TagAccent }>(() => {
 const selectedPackageNames = ref<string[]>([])
 
 const { run: refresh, canRun: canRefresh, isRunning: isRefreshing } = useXoPackageRefreshJob()
+
+// the refresh is not a task: its failure (an unreachable mirror…) is only shown here
+const refreshError = ref<string | undefined>()
+
+async function refreshPackages() {
+  refreshError.value = undefined
+  try {
+    await refresh()
+  } catch (error) {
+    refreshError.value = getApiErrorMessage(error) ?? (error instanceof Error ? error.message : String(error))
+  }
+}
 </script>
 
 <style scoped lang="postcss">

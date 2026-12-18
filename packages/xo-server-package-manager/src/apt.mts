@@ -50,9 +50,12 @@ async function exec(cmd: string, args: string[], { timeout = 0 } = {}): Promise<
     const { stdout } = await execFileAsync(cmd, args, { env: APT_ENV, maxBuffer: 10 * 1024 * 1024, timeout })
     return stdout
   } catch (err) {
-    const error = new Error(`${cmd} ${args.join(' ')} failed`)
+    const stderr = (err as { stderr?: string }).stderr
+    // apt's own reason is on the last line of stderr (`E: Unable to locate package foo`), the caller shows the message
+    const reason = stderr?.trim().split('\n').at(-1)
+    const error = new Error(`${cmd} ${args.join(' ')} failed${reason ? `: ${reason}` : ''}`)
     error.cause = err
-    Object.assign(error, { stderr: (err as { stderr?: string }).stderr })
+    Object.assign(error, { stderr })
     throw error
   }
 }
@@ -260,21 +263,26 @@ export async function upgradePackages({
     }
   })
 
-  const exitCode = await new Promise<number | null>((resolve, reject) => {
-    child.on('error', reject)
-    child.on('close', resolve)
-    // killed by the timeout: the hung dpkg keeps the pipes open, `close` would never fire
-    child.on('exit', code => {
-      if (child.killed) {
-        resolve(code)
-      }
-    })
-  })
+  // the signal is set when the process was killed: by the timeout or by something else (the OOM killer…)
+  const { exitCode, signal } = await new Promise<{ exitCode: number | null; signal: NodeJS.Signals | null }>(
+    (resolve, reject) => {
+      child.on('error', reject)
+      child.on('close', (code, signal) => resolve({ exitCode: code, signal }))
+      // killed by the timeout: the hung dpkg keeps the pipes open, `close` would never fire
+      child.on('exit', (code, signal) => {
+        if (child.killed) {
+          resolve({ exitCode: code, signal })
+        }
+      })
+    }
+  )
 
   if (exitCode !== 0) {
     let message: string
     if (child.killed) {
       message = `apt-get killed after ${UPGRADE_TIMEOUT / 60e3} minutes, run \`dpkg --configure -a\` on the server if it was interrupted`
+    } else if (signal !== null) {
+      message = `apt-get killed by ${signal}, run \`dpkg --configure -a\` on the server if it was interrupted`
     } else if (stderr.includes('Could not get lock') || stderr.includes('Unable to acquire')) {
       message = 'another package operation is in progress'
     } else {

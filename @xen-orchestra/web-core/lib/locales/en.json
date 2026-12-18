@@ -1695,6 +1695,7 @@
   "os-updates:reboot-if-needed-description": "The server reboots right after the upgrade when a package requires it: XO is unavailable for a few minutes.",
   "os-updates:reboot-pending": "Reboot needed now",
   "os-updates:reboot-pending-description": "Updates already installed are waiting for a reboot of the server to take effect: {packages}",
+  "os-updates:refresh-failed": "The package list could not be updated",
   "os-updates:scope-all": "All ({n})",
   "os-updates:scope-security": "Security updates ({n})",
   "os-updates:scope-selection": "Selection ({n})",

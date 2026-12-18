@@ -1695,6 +1695,7 @@
   "os-updates:reboot-if-needed-description": "Le serveur redémarre juste après la mise à niveau si un paquet l'exige : XO est indisponible quelques minutes.",
   "os-updates:reboot-pending": "Redémarrage requis maintenant",
   "os-updates:reboot-pending-description": "Des mises à jour déjà installées attendent un redémarrage du serveur pour prendre effet : {packages}",
+  "os-updates:refresh-failed": "La liste des paquets n'a pas pu être mise à jour",
   "os-updates:scope-all": "Tous ({n})",
   "os-updates:scope-security": "Mises à jour de sécurité ({n})",
   "os-updates:scope-selection": "Sélection ({n})",

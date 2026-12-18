@@ -1,5 +1,8 @@
 <template>
-  <UiTitle>{{ t('patches:n-available', packages.length) }}</UiTitle>
+  <!-- no count while the list is loading or failed: 0 would read as "nothing to install" -->
+  <UiTitle>
+    {{ busy || error ? t('os-updates:available-packages') : t('patches:n-available', packages.length) }}
+  </UiTitle>
 
   <div class="filters">
     <VtsQueryBuilder v-bind="searchBindings" :schema />

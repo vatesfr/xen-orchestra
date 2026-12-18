@@ -8,7 +8,8 @@ import { useI18n } from 'vue-i18n'
  */
 export const useXoPackageRefreshJob = defineJob('package.refresh', [], () => {
   const { t } = useI18n()
-  const { $context } = useXoPackageUpdates()
+  // only reloads the packages: the page decides when they are fetched
+  const { $context } = useXoPackageUpdates({ isEnabled: false })
 
   return {
     async run() {
