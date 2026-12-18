@@ -96,6 +96,11 @@ export default class Api {
       const zone = Zone.current.fork('POST /api')
       zone.data.profile = profile
 
+      const unref = this._methods[body.method]?.unref === true
+      if (unref) {
+        ctx.req.socket?.unref()
+      }
+
       let result
       try {
         result = await zone.run(() => this._call(body.method, body.params))
@@ -103,6 +108,10 @@ export default class Api {
         ctx.set('Content-Type', 'application/json')
         ctx.body = formatError(body.id, error)
         return
+      } finally {
+        if (unref) {
+          ctx.req.socket?.ref()
+        }
       }
 
       if (typeof result?.pipe === 'function') {
@@ -245,7 +254,7 @@ export default class Api {
     })
   }
 
-  addMethod(name, method, { description, params = {}, result: resultSchema } = {}) {
+  addMethod(name, method, { description, params = {}, result: resultSchema, unref = false } = {}) {
     const methods = this._methods
 
     if (name in methods) {
@@ -285,6 +294,7 @@ export default class Api {
     m.description = description
     m.params = params
     m.result = resultSchema
+    m.unref = unref
 
     methods[name] = m
 
