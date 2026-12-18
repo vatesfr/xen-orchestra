@@ -418,10 +418,6 @@ export default class metadataBackup {
         .find(backup => backup.id === id)
     }
 
-    if (!remote.enabled) {
-      return
-    }
-
     const handler = await app.getRemoteHandler(remoteId)
     let metadata
     try {

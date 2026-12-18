@@ -734,4 +734,8 @@ suite('getActionStrings', () => {
   test('restoring pool metadata is its own backup-archive action', () => {
     assert.ok(getActionStrings('backup-archive').includes('restore:pool-metadata'))
   })
+
+  test('overwriting the metadata of a pool is a pool action', () => {
+    assert.ok(getActionStrings('pool').includes('restore-metadata'))
+  })
 })
