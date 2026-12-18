@@ -40,9 +40,10 @@
 
 - @vates/types minor
 - @xen-orchestra/acl minor
-- @xen-orchestra/backups patch
+- @xen-orchestra/backups minor
 - @xen-orchestra/proxy minor
 - @xen-orchestra/rest-api minor
+- @xen-orchestra/xapi patch
 - complex-matcher minor
 - xo-server minor
 - xo-web minor
