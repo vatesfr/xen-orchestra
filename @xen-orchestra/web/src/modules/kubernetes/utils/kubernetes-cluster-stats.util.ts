@@ -1,13 +1,12 @@
 import {
-  buildTimestamps,
   countSamples,
-  getMaxSample,
   getUsedMemoryAtIndex,
   RAM_CHART_MAX_FALLBACK,
   sumAtIndex,
   type ChartPoint,
   type PairedUsageSeries,
 } from '@/shared/utils/chart-stats.util.ts'
+import { getMaxSample, getSampleTimestamps } from '@core/utils/linear-chart-series.util.ts'
 import type { XapiVmStats } from '@vates/types/common'
 
 // VMs don't all have the same history length (e.g. node VMs recreated on upgrade), so the series are aligned on their
@@ -24,7 +23,7 @@ function buildStackedTimeSeries(
     return []
   }
 
-  const timestamps = buildTimestamps(vmsStats[sampleCounts.indexOf(dataLength)], dataLength)
+  const timestamps = getSampleTimestamps(vmsStats[sampleCounts.indexOf(dataLength)], dataLength)
 
   return timestamps.map((timestamp, index) => {
     const value = vmsStats.reduce((sum, vmStats, vmIndex) => {

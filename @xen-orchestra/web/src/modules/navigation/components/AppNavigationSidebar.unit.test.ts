@@ -1,4 +1,6 @@
 import AdministrationMenu from '@/modules/admin/components/AdministrationMenu.vue'
+import { useXoKubernetesClusterCollection } from '@/modules/kubernetes/remote-resources/use-xo-kubernetes-cluster-collection.ts'
+import { useXoKubernetesNodeCollection } from '@/modules/kubernetes/remote-resources/use-xo-kubernetes-node-collection.ts'
 import AppNavigationSidebar from '@/modules/navigation/components/AppNavigationSidebar.vue'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
@@ -6,10 +8,11 @@ import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections
 import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockXoServerCollection, serverCollectionMock } from '@/test/mock-xo-server-collection.ts'
 import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 import VtsTreeSearch from '@core/components/tree/VtsTreeSearch.vue'
 import UiTabItem from '@core/components/ui/tab-item/UiTabItem.vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { nextTick } from 'vue'
+import { nextTick, ref } from 'vue'
 
 mockXoCollections('pool', 'host')
 
@@ -17,10 +20,16 @@ mockXoVmCollection()
 
 mockXoServerCollection()
 
+const kubernetesClusterCollectionMock = mockedExport(useXoKubernetesClusterCollection)
+
+const kubernetesNodeCollectionMock = mockedExport(useXoKubernetesNodeCollection)
+
 beforeEach(() => {
   xoCollectionsMock.reset()
   serverCollectionMock.reset()
   vmCollectionMock.reset()
+  kubernetesClusterCollectionMock.mockReturnValue({ clusters: ref([]), areClustersReady: ref(true) })
+  kubernetesNodeCollectionMock.mockReturnValue({ nodesByCluster: ref(new Map()), areNodesReady: ref(true) })
 })
 
 function mountSidebar() {

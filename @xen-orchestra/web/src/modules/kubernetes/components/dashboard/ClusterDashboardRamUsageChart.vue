@@ -21,12 +21,12 @@ import {
   buildClusterRamUsageSeries,
   getClusterRamUsageMaxValue,
 } from '@/modules/kubernetes/utils/kubernetes-cluster-stats.util.ts'
-import { formatChartBytes } from '@/shared/utils/chart-stats.util.ts'
 import type { LinearChartData } from '@core/types/chart.ts'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
+import { formatChartBytes } from '@core/utils/size.util.ts'
 import type { XapiVmStats } from '@vates/types/common'
 import { computed, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'

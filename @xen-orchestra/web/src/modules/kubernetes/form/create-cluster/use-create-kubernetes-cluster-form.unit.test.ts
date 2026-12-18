@@ -13,10 +13,10 @@ import {
   kubernetesClusterToFormData,
 } from '@/modules/kubernetes/utils/kubernetes-cluster-form.util.ts'
 import { createKubernetesCluster } from '@/test/create-kubernetes-cluster.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { t } from '@/test/i18n.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 
 const kubernetesReleaseGroups = { value: [] as KubernetesReleaseGroup[] }
 
@@ -170,7 +170,7 @@ describe('validateAndBuildPayload', () => {
       updateField(result.bindings[field], 0)
 
       await expect(result.validateAndBuildPayload()).resolves.toBeUndefined()
-      expect(result.bindings[field].error).toEqual(dangerMessage(t('form:error:minimum', { min: 1 })))
+      expect(result.bindings[field].error).toEqual(toDangerMessage(t('form:error:minimum', { min: 1 })))
     }
   )
 

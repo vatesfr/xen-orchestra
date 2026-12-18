@@ -1,9 +1,9 @@
 import ClusterDashboardNetworkUsageChart from '@/modules/kubernetes/components/dashboard/ClusterDashboardNetworkUsageChart.vue'
-import { formatChartBytes } from '@/shared/utils/chart-stats.util.ts'
 import { createVmStats } from '@/test/create-vm-stats.ts'
 import { t } from '@/test/i18n.ts'
 import { findLinearChart, formatChartValue } from '@/test/linear-chart-stub.ts'
 import { mountChartCard, type ChartCardProps } from '@/test/mount-chart-card.ts'
+import { formatChartBytes } from '@core/utils/size.util.ts'
 import type { XapiVmStats } from '@vates/types/common'
 
 function mountChart(props: ChartCardProps<XapiVmStats[]> & { excludedNodeCount?: number }) {
