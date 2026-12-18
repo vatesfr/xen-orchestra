@@ -1,4 +1,5 @@
 import { createLogger } from '@xen-orchestra/log'
+import { redactUrls } from '@vates/obfuscate'
 import { URL } from 'url'
 
 const log = createLogger('xo:web-hooks')
@@ -27,17 +28,16 @@ function constructPayload(format, data, type) {
   }
 }
 
-// do not leak the password of URLs containing credentials in the logs
+// do not leak URL credentials in the logs
 function redactUrl(url) {
+  let parsed
   try {
-    url = new URL(url)
+    parsed = new URL(url)
   } catch {
-    return url
+    return '<invalid URL>'
   }
-  if (url.password !== '') {
-    url.password = '***'
-  }
-  return url.href
+  // other schemes (e.g. opaque `user:secret@host`) are never parsed for credentials
+  return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? redactUrls(parsed.href, '***') : '<invalid URL>'
 }
 
 function handleHook(type, data) {

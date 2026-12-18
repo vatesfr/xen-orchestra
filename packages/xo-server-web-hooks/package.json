@@ -29,6 +29,7 @@
     "node": ">=8.10"
   },
   "dependencies": {
+    "@vates/obfuscate": "^0.3.0",
     "@xen-orchestra/log": "^1.0.0"
   },
   "devDependencies": {
