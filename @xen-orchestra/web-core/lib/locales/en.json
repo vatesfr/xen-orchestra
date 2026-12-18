@@ -1620,6 +1620,7 @@
   "os-updates:check:package-lock-ok": "No other package operation in progress",
   "os-updates:check:package-lock-unknown": "Package lock not checked",
   "os-updates:check:running-tasks": "{n} task running: a reboot would interrupt it | {n} tasks running: a reboot would interrupt them",
+  "os-updates:choose-how": "Choose how to upgrade before starting",
   "os-updates:history": "History",
   "os-updates:how": "How",
   "os-updates:last-refresh": "Package list updated {timeAgo}",

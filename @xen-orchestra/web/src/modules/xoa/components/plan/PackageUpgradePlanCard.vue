@@ -17,20 +17,20 @@
       </UiRichRadioButton>
     </UiRichRadioButtonGroup>
 
-    <UiRichRadioButtonGroup v-model="reboot" accent="brand" :label="t('os-updates:how')" vertical :disabled>
+    <UiRichRadioButtonGroup v-model="how" accent="brand" :label="t('os-updates:how')" vertical :disabled>
       <UiRichRadioButton
-        v-model="reboot"
+        v-model="how"
         accent="brand"
-        value
+        value="reboot-if-needed"
         :tag="t('recommended')"
         :description="t('os-updates:reboot-if-needed-description')"
       >
         {{ t('os-updates:reboot-if-needed') }}
       </UiRichRadioButton>
       <UiRichRadioButton
-        v-model="reboot"
+        v-model="how"
         accent="brand"
-        :value="false"
+        value="no-reboot"
         :description="t('os-updates:no-reboot-description')"
       >
         {{ t('os-updates:no-reboot') }}
@@ -80,16 +80,19 @@
       </template>
     </div>
 
-    <UiButton
-      accent="brand"
-      variant="primary"
-      size="medium"
-      :disabled="!canStart"
-      :busy="isUpgrading"
-      @click="openUpgradeModal()"
-    >
-      {{ t('action:start-upgrade') }}
-    </UiButton>
+    <div class="start">
+      <UiInfo v-if="how === undefined" accent="warning" wrap>{{ t('os-updates:choose-how') }}</UiInfo>
+      <UiButton
+        accent="brand"
+        variant="primary"
+        size="medium"
+        :disabled="!canStart"
+        :busy="isUpgrading"
+        @click="openUpgradeModal()"
+      >
+        {{ t('action:start-upgrade') }}
+      </UiButton>
+    </div>
   </UiCard>
 </template>
 
@@ -113,6 +116,8 @@ import { useI18n } from 'vue-i18n'
 
 type UpgradeScope = 'all' | 'security' | 'selection'
 
+type UpgradeHow = 'reboot-if-needed' | 'no-reboot'
+
 const { upgradablePackages, securityUpdatePackages, selectedPackageNames, disabled } = defineProps<{
   upgradablePackages: UpgradablePackage[]
   securityUpdatePackages: UpgradablePackage[]
@@ -126,8 +131,10 @@ const { t } = useI18n()
 
 const scope = ref<UpgradeScope>('all')
 
-// the fix of a kernel or a library only takes effect after the reboot
-const reboot = ref(true)
+// undefined until the user chooses: rebooting the appliance is their call, nothing is picked for them
+const how = ref<UpgradeHow | undefined>()
+
+const reboot = computed(() => how.value === 'reboot-if-needed')
 
 // undefined targets all upgradable packages, see the `packages` body field of the plugin
 const planPackageNames = computed<string[] | undefined>(() => {
@@ -166,7 +173,12 @@ const hasBlockingCheck = computed(() => plan.value?.checks.some(check => check.s
 
 const canStart = computed(
   () =>
-    isPlanEnabled.value && !isPlanning.value && plan.value !== undefined && !hasBlockingCheck.value && canUpgrade.value
+    isPlanEnabled.value &&
+    !isPlanning.value &&
+    plan.value !== undefined &&
+    !hasBlockingCheck.value &&
+    how.value !== undefined &&
+    canUpgrade.value
 )
 
 const { open } = useOverlay({
@@ -208,6 +220,12 @@ function openUpgradeModal() {
     align-items: center;
     gap: 0.8rem;
     color: var(--color-neutral-txt-secondary);
+  }
+
+  .start {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
   }
 
   .summary {

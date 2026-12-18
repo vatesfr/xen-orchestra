@@ -1620,6 +1620,7 @@
   "os-updates:check:package-lock-ok": "Aucune autre opération sur les paquets en cours",
   "os-updates:check:package-lock-unknown": "Verrou des paquets non vérifié",
   "os-updates:check:running-tasks": "{n} tâche en cours : un redémarrage l'interromprait | {n} tâches en cours : un redémarrage les interromprait",
+  "os-updates:choose-how": "Choisissez comment mettre à niveau avant de lancer",
   "os-updates:history": "Historique",
   "os-updates:how": "Comment",
   "os-updates:last-refresh": "Liste des paquets mise à jour {timeAgo}",

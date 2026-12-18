@@ -83,12 +83,13 @@ function getPlanArgs() {
   return useXoPackageUpgradePlanMock.mock.lastCall as [MaybeRefOrGetter<unknown>, MaybeRefOrGetter<unknown>]
 }
 
+// picks a radio of the card: a scope (`all`…) or a way to upgrade (`reboot-if-needed`, `no-reboot`)
 async function chooseScope(wrapper: Awaited<ReturnType<typeof mountCard>>, scope: string) {
   await wrapper.get(`input[type="radio"][value="${scope}"]`).setValue()
   await flushPromises()
 }
 
-it('plans all the upgradable packages by default, with a reboot if needed', async () => {
+it('plans all the upgradable packages by default', async () => {
   mockPlan(createPlan(OK_CHECKS))
 
   await mountCard()
@@ -96,9 +97,23 @@ it('plans all the upgradable packages by default, with a reboot if needed', asyn
   const [packageNames, enabled] = getPlanArgs()
   expect(toValue(packageNames)).toBeUndefined()
   expect(toValue(enabled)).toBe(true)
+})
+
+it('asks how to upgrade before the upgrade can start', async () => {
+  mockPlan(createPlan(OK_CHECKS))
+
+  const wrapper = await mountCard()
+
+  expect(wrapper.text()).toContain(t('os-updates:choose-how'))
+  expect(getStartButton(wrapper).props('disabled')).toBe(true)
+
+  await chooseScope(wrapper, 'no-reboot')
+
+  expect(wrapper.text()).not.toContain(t('os-updates:choose-how'))
+  expect(getStartButton(wrapper).props('disabled')).toBe(false)
 
   const [request] = useXoPackageUpgradeJobMock.mock.lastCall as [MaybeRefOrGetter<unknown>]
-  expect(toValue(request)).toEqual({ packages: undefined, reboot: true })
+  expect(toValue(request)).toEqual({ packages: undefined, reboot: false })
 })
 
 it('plans the security updates, then the selection', async () => {
@@ -130,6 +145,7 @@ it('starts the upgrade after confirmation when the checks pass, warnings include
   mockPlan(createPlan([...OK_CHECKS, { id: 'running-tasks', status: 'warning', count: 1 }]))
 
   const wrapper = await mountCard()
+  await chooseScope(wrapper, 'reboot-if-needed')
   const startButton = getStartButton(wrapper)
 
   expect(startButton.props('disabled')).toBe(false)
