@@ -240,15 +240,20 @@ describe('edit mode', () => {
     expect(bindings.workerReplicas).toMatchObject({ disabled: false, disabledReason: undefined })
   })
 
-  it('disables the replicas of a paused cluster, which CAPI refuses to scale, and tells why', () => {
-    const { bindings } = mountComposable(() =>
-      useCreateKubernetesClusterForm({ ...editedCluster, is_reconciliation_paused: true })
-    ).wrapper.vm
-    const lock = { disabled: true, disabledReason: t('scaling-disabled-while-reconciliation-paused') }
+  it.each([
+    ['paused', { is_reconciliation_paused: true }, 'scaling-disabled-while-reconciliation-paused'],
+    ['being upgraded', { is_upgrading: true }, 'scaling-disabled-while-upgrade-in-progress'],
+  ] as const)(
+    'disables the replicas of a cluster %s, which CAPI refuses to scale, and tells why',
+    (_, clusterLock, reasonKey) => {
+      const { bindings } = mountComposable(() => useCreateKubernetesClusterForm({ ...editedCluster, ...clusterLock }))
+        .wrapper.vm
+      const lock = { disabled: true, disabledReason: t(reasonKey) }
 
-    expect(bindings.controlPlaneReplicas).toMatchObject(lock)
-    expect(bindings.workerReplicas).toMatchObject(lock)
-  })
+      expect(bindings.controlPlaneReplicas).toMatchObject(lock)
+      expect(bindings.workerReplicas).toMatchObject(lock)
+    }
+  )
 })
 
 describe('creation mode', () => {

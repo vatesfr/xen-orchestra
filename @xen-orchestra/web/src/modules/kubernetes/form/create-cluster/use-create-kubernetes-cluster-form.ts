@@ -19,7 +19,7 @@ export type KubernetesClusterForm = ReturnType<typeof useCreateKubernetesCluster
 /**
  * When a cluster is provided, the form is in edit mode: it is prefilled with the cluster data
  * and only the description and replicas fields are editable and validated.
- * The replicas follow the cluster pause state: CAPI refuses to scale a paused cluster
+ * The replicas are disabled while the cluster is not scalable, which can change while the form is open
  */
 export function useCreateKubernetesClusterForm(rawCluster?: MaybeRefOrGetter<XoKubernetesCluster>) {
   const { t } = useI18n()
@@ -28,9 +28,19 @@ export function useCreateKubernetesClusterForm(rawCluster?: MaybeRefOrGetter<XoK
 
   const isEditMode = cluster !== undefined
 
-  const replicasDisabledReason = computed(() =>
-    toValue(rawCluster)?.is_reconciliation_paused ? t('scaling-disabled-while-reconciliation-paused') : undefined
-  )
+  const replicasDisabledReason = computed(() => {
+    const currentCluster = toValue(rawCluster)
+
+    if (currentCluster?.is_reconciliation_paused) {
+      return t('scaling-disabled-while-reconciliation-paused')
+    }
+
+    if (currentCluster?.is_upgrading) {
+      return t('scaling-disabled-while-upgrade-in-progress')
+    }
+
+    return undefined
+  })
 
   const formData = reactive<CreateKubernetesClusterFormData>(
     isEditMode

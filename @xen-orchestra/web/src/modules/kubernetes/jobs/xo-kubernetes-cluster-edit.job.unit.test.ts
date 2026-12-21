@@ -48,10 +48,13 @@ describe('run', () => {
     expect(put).toHaveBeenCalledTimes(1)
   })
 
-  it('only sends the description of a paused cluster, since CAPI refuses to scale it', async () => {
-    const pausedCluster = createKubernetesCluster({ description: 'Production cluster', is_reconciliation_paused: true })
+  it.each<[string, Partial<XoKubernetesCluster>]>([
+    ['paused', { is_reconciliation_paused: true }],
+    ['being upgraded', { is_upgrading: true }],
+  ])('only sends the description of a cluster %s, since CAPI refuses to scale it', async (_, lock) => {
+    const lockedCluster = createKubernetesCluster({ description: 'Production cluster', ...lock })
 
-    await mountEditJob(pausedCluster, changedPayload).run()
+    await mountEditJob(lockedCluster, changedPayload).run()
 
     expect(put.mock.calls).toEqual([
       ['kubernetes/clusters/cluster-1/description', { description: changedPayload.description }],
@@ -68,6 +71,10 @@ describe('validate', () => {
     {
       name: 'can run on a paused cluster, to edit its description',
       mountJob: () => mountEditJob(createKubernetesCluster({ is_reconciliation_paused: true })),
+    },
+    {
+      name: 'can run on a cluster being upgraded, to edit its description',
+      mountJob: () => mountEditJob(createKubernetesCluster({ is_upgrading: true })),
     },
   ])
 

@@ -12,6 +12,7 @@ import {
   isClusterEditable,
   isClusterPhaseReady,
   isClusterReconciliationToggleable,
+  isClusterScalable,
   isClusterUpgradable,
 } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
 import { createKubernetesCluster } from '@/test/create-kubernetes-cluster.ts'
@@ -120,6 +121,20 @@ describe('isClusterUpgradable', () => {
 
   it('returns false when the cluster reconciliation is paused', () => {
     expect(isClusterUpgradable(createKubernetesCluster({ is_reconciliation_paused: true }))).toBe(false)
+  })
+})
+
+describe('isClusterScalable', () => {
+  it('returns true for a cluster that is neither paused nor upgrading', () => {
+    expect(isClusterScalable(createKubernetesCluster())).toBe(true)
+  })
+
+  it('returns false when the cluster reconciliation is paused', () => {
+    expect(isClusterScalable(createKubernetesCluster({ is_reconciliation_paused: true }))).toBe(false)
+  })
+
+  it('returns false when an upgrade locks the cluster', () => {
+    expect(isClusterScalable(createKubernetesCluster({ is_upgrading: true }))).toBe(false)
   })
 })
 
@@ -242,11 +257,14 @@ describe('getClusterUpdates', () => {
     ])
   })
 
-  it('returns no replicas update for a paused cluster, which CAPI refuses to scale', () => {
-    const pausedCluster = createKubernetesCluster({ description: 'Production cluster', is_reconciliation_paused: true })
+  it.each<[string, Partial<XoKubernetesCluster>]>([
+    ['paused', { is_reconciliation_paused: true }],
+    ['being upgraded', { is_upgrading: true }],
+  ])('returns no replicas update for a cluster %s, which CAPI refuses to scale', (_, lock) => {
+    const lockedCluster = createKubernetesCluster({ description: 'Production cluster', ...lock })
 
     expect(
-      getClusterUpdates(pausedCluster, {
+      getClusterUpdates(lockedCluster, {
         description: 'Staging cluster',
         control_plane_replicas: unchangedPayload.control_plane_replicas + 2,
         worker_replicas: unchangedPayload.worker_replicas + 1,

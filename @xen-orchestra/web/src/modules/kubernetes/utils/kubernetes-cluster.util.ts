@@ -74,6 +74,13 @@ export function isClusterUpgradable(cluster: XoKubernetesCluster): boolean {
   )
 }
 
+/**
+ * CAPI refuses to scale a cluster while its reconciliation is paused or an upgrade locks it
+ */
+export function isClusterScalable(cluster: XoKubernetesCluster): boolean {
+  return !cluster.is_reconciliation_paused && !cluster.is_upgrading
+}
+
 export type KubernetesClusterQuickAction = 'upgrade' | 'edit'
 
 function isScalingNodes(status: XoKubernetesNodesStatus): boolean {
@@ -151,7 +158,7 @@ export type KubernetesClusterUpdate = {
 
 /**
  * Returns the updates to send to CAPI, skipping the fields that are unchanged,
- * and the replicas of a paused cluster, which CAPI refuses to scale
+ * and the replicas of a cluster that is not scalable
  */
 export function getClusterUpdates(
   cluster: XoKubernetesCluster,
@@ -166,7 +173,7 @@ export function getClusterUpdates(
     })
   }
 
-  if (cluster.is_reconciliation_paused) {
+  if (!isClusterScalable(cluster)) {
     return updates
   }
 

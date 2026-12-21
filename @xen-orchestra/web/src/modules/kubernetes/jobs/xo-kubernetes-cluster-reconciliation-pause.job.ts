@@ -29,6 +29,10 @@ export const useXoKubernetesClusterReconciliationPauseJob = defineJob(
           throw new JobError(t('cluster-being-deleted'))
         }
 
+        if (cluster.is_upgrading) {
+          throw new JobError(t('cluster-being-upgraded'))
+        }
+
         if (cluster.is_reconciliation_paused) {
           throw new JobError(t('job:cluster-pause-reconciliation:already-paused'))
         }

@@ -36,6 +36,10 @@ export const useXoKubernetesClusterDeleteJob = defineJob('kubernetes-cluster.del
         throw new JobError(t('cluster-being-deleted'))
       }
 
+      if (clusters.some(cluster => cluster.is_upgrading)) {
+        throw new JobError(t('cluster-being-upgraded'))
+      }
+
       if (!clusters.every(cluster => isClusterDeletable(cluster))) {
         throw new JobError(t('cluster:bad-phase'))
       }

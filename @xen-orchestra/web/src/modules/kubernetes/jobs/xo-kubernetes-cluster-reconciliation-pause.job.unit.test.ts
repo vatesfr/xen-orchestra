@@ -26,6 +26,11 @@ describe('validate', () => {
           key: 'cluster-being-deleted',
         },
         {
+          case: 'on a cluster being upgraded, which CAPI refuses to pause',
+          cluster: createKubernetesCluster({ is_upgrading: true }),
+          key: 'cluster-being-upgraded',
+        },
+        {
           case: 'on a paused cluster',
           cluster: createKubernetesCluster({ is_reconciliation_paused: true }),
           key: 'job:cluster-pause-reconciliation:already-paused',

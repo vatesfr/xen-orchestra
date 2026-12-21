@@ -40,6 +40,14 @@ it('disables the replicas of a paused cluster, which CAPI refuses to scale, and 
   expect(wrapper.get('textarea').element.disabled).toBe(false)
 })
 
+it('disables the replicas of a cluster being upgraded, which CAPI refuses to scale, and tells why', () => {
+  const wrapper = mountDrawer({ ...CLUSTER, is_upgrading: true })
+  const upgradeLock = { disabled: true, disabledReason: t('scaling-disabled-while-upgrade-in-progress') }
+
+  expect(getReplicasStates(wrapper)).toEqual([upgradeLock, upgradeLock])
+  expect(wrapper.get('textarea').element.disabled).toBe(false)
+})
+
 it('disables the replicas when the cluster is paused while the drawer is open', async () => {
   const wrapper = mountDrawer(CLUSTER)
 

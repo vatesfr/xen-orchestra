@@ -35,6 +35,12 @@ describe('validate', () => {
       errorMessage: t('cluster-being-deleted'),
     },
     {
+      name: 'cannot run when a cluster is being upgraded, which CAPI refuses to delete',
+      mountJob: () =>
+        mountDeleteJob([createKubernetesCluster(), createKubernetesCluster({ id: 'cluster-2', is_upgrading: true })]),
+      errorMessage: t('cluster-being-upgraded'),
+    },
+    {
       name: 'cannot run when a cluster has a phase which cannot be deleted',
       mountJob: () =>
         mountDeleteJob([createKubernetesCluster(), createKubernetesCluster({ id: 'cluster-2', phase: 'Pending' })]),
