@@ -63,6 +63,7 @@ vi.mock(import('@/modules/group/remote-resources/use-xo-group-collection.ts'), s
 vi.mock(import('@/modules/host/remote-resources/use-xo-host-alarms-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/host/remote-resources/use-xo-host-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/host/remote-resources/use-xo-host-missing-patches-collection.ts'), spyOnOriginal)
+vi.mock(import('@/modules/kubernetes/jobs/xo-kubernetes-cluster-create.job.ts'), spyOnOriginal)
 vi.mock(import('@/modules/kubernetes/jobs/xo-kubernetes-cluster-delete.job.ts'), spyOnOriginal)
 vi.mock(import('@/modules/kubernetes/remote-resources/use-xo-kubernetes-cluster-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/kubernetes/remote-resources/use-xo-kubernetes-node-collection.ts'), spyOnOriginal)

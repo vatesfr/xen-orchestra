@@ -1,9 +1,10 @@
 <template>
   <MenuItem
-    v-tooltip="!canDownloadKubeconfig && downloadKubeconfigErrorMessage"
+    v-tooltip="!canDownloadKubeconfig && !isDownloadKubeconfigRestricted && downloadKubeconfigErrorMessage"
     icon="action:download"
     accent="neutral"
     :disabled="!canDownloadKubeconfig"
+    :restricted="isDownloadKubeconfigRestricted"
     :busy="isDownloadingKubeconfig"
     @click="downloadKubeconfig()"
   >
@@ -24,6 +25,11 @@ const { cluster } = defineProps<{
 
 const { t } = useI18n()
 
-const { downloadKubeconfig, canDownloadKubeconfig, isDownloadingKubeconfig, downloadKubeconfigErrorMessage } =
-  useKubernetesClusterKubeconfigDownload(() => cluster)
+const {
+  downloadKubeconfig,
+  canDownloadKubeconfig,
+  isDownloadingKubeconfig,
+  downloadKubeconfigErrorMessage,
+  isDownloadKubeconfigRestricted,
+} = useKubernetesClusterKubeconfigDownload(() => cluster)
 </script>

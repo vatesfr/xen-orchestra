@@ -11,6 +11,7 @@ export function useKubernetesClusterKubeconfigDownload(rawCluster: MaybeRefOrGet
     canRun: canDownloadKubeconfig,
     isRunning: isDownloadingKubeconfig,
     errorMessage: downloadKubeconfigErrorMessage,
+    isRestricted: isDownloadKubeconfigRestricted,
   } = useXoKubernetesClusterKubeconfigDownloadJob(cluster)
 
   async function downloadKubeconfig() {
@@ -21,5 +22,11 @@ export function useKubernetesClusterKubeconfigDownload(rawCluster: MaybeRefOrGet
     }
   }
 
-  return { downloadKubeconfig, canDownloadKubeconfig, isDownloadingKubeconfig, downloadKubeconfigErrorMessage }
+  return {
+    downloadKubeconfig,
+    canDownloadKubeconfig,
+    isDownloadingKubeconfig,
+    downloadKubeconfigErrorMessage,
+    isDownloadKubeconfigRestricted,
+  }
 }

@@ -1,4 +1,5 @@
 import { payloadArg } from '@/modules/kubernetes/jobs/xo-kubernetes-cluster-create-args.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
@@ -18,6 +19,8 @@ export type KubernetesClusterCreatePayload = {
 export const useXoKubernetesClusterCreateJob = defineJob('kubernetes-cluster.create', [payloadArg], () => {
   const { t } = useI18n()
 
+  const { requirePrivilege } = useJobPrivilegeRequirement()
+
   return {
     async run(payload: KubernetesClusterCreatePayload): Promise<void> {
       await fetchPost('kubernetes/clusters', payload)
@@ -31,6 +34,8 @@ export const useXoKubernetesClusterCreateJob = defineJob('kubernetes-cluster.cre
       if (!payload) {
         throw new JobError(t('job:arg:missing-payload'))
       }
+
+      requirePrivilege({ resource: 'kubernetes-cluster', action: 'create', objects: {}, knownFields: [] })
 
       if (payload.name === '') {
         throw new JobError(t('job:arg:name-required'))

@@ -3,6 +3,7 @@
     icon="action:add"
     accent="neutral"
     class="typo-body-bold-small"
+    :restricted="isCreateClusterRestricted"
     :busy="isCreatingCluster"
     @click="openCreateClusterDrawer()"
   >
@@ -17,5 +18,9 @@ import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
 
-const { openDrawer: openCreateClusterDrawer, isRunning: isCreatingCluster } = useCreateKubernetesClusterDrawer()
+const {
+  openDrawer: openCreateClusterDrawer,
+  isRunning: isCreatingCluster,
+  isCreateClusterRestricted,
+} = useCreateKubernetesClusterDrawer()
 </script>

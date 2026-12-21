@@ -4,6 +4,7 @@
     variant="tertiary"
     accent="brand"
     left-icon="action:add"
+    :restricted="isCreateClusterRestricted"
     :busy="isCreatingCluster"
     @click="openCreateClusterDrawer()"
   >
@@ -30,5 +31,9 @@ const label = computed(() => {
   return t('new')
 })
 
-const { openDrawer: openCreateClusterDrawer, isRunning: isCreatingCluster } = useCreateKubernetesClusterDrawer()
+const {
+  openDrawer: openCreateClusterDrawer,
+  isRunning: isCreatingCluster,
+  isCreateClusterRestricted,
+} = useCreateKubernetesClusterDrawer()
 </script>

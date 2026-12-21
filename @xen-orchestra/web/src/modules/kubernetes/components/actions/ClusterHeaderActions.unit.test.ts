@@ -1,11 +1,14 @@
 import ClusterHeaderActions from '@/modules/kubernetes/components/actions/ClusterHeaderActions.vue'
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
 import { createKubernetesCluster } from '@/test/create-kubernetes-cluster.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { findHeadBarActionLabels, findMenuEntries, openMoreActions } from '@/test/head-bar-actions.ts'
 import { t } from '@/test/i18n.ts'
 import { collapseOnOverflowMock, mockCollapseOnOverflow } from '@/test/mock-collapse-on-overflow.ts'
-import { mount } from '@vue/test-utils'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
+import MenuItem from '@core/components/menu/MenuItem.vue'
+import { mount, type VueWrapper } from '@vue/test-utils'
 
 const { collapsedCount } = collapseOnOverflowMock
 
@@ -17,6 +20,14 @@ beforeEach(() => {
 
 function mountActions(cluster: XoKubernetesCluster = createKubernetesCluster()) {
   return mount(ClusterHeaderActions, { props: { cluster }, global: createGlobalTestConfig() })
+}
+
+// The labels of the actions showing "Permission required", inline or in the more actions menu
+function findRestrictedActionLabels(wrapper: VueWrapper) {
+  return wrapper
+    .findAllComponents(MenuItem)
+    .filter(item => item.props('restricted'))
+    .map(item => item.text().replace(t('permission-required'), '').trim())
 }
 
 describe('when every quick action fits', () => {
@@ -86,5 +97,33 @@ describe('when the quick actions do not fit', () => {
 
     expect(editEntry).toContain(t('action:edit-and-scale'))
     expect(editEntry).toContain(t('cluster:bad-phase'))
+  })
+})
+
+describe('for a user who is not an admin', () => {
+  it('restricts the actions they have no privilege for', async () => {
+    currentUserMock.logInUser()
+
+    const wrapper = mountActions()
+
+    await openMoreActions(wrapper)
+
+    expect(findRestrictedActionLabels(wrapper)).toEqual([
+      t('action:download-kubeconfig-admin-file'),
+      t('action:delete'),
+    ])
+  })
+
+  it('does not restrict the actions they have a privilege for', async () => {
+    currentUserMock.logInUser([
+      createPrivilege({ resource: 'kubernetes-cluster', action: 'read-config' }),
+      createPrivilege({ resource: 'kubernetes-cluster', action: 'delete' }),
+    ])
+
+    const wrapper = mountActions()
+
+    await openMoreActions(wrapper)
+
+    expect(findRestrictedActionLabels(wrapper)).toEqual([])
   })
 })

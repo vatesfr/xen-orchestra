@@ -27,6 +27,7 @@ export function useKubernetesClusterDelete(rawClusters: MaybeRefOrGetter<XoKuber
     canRun: canDeleteClusters,
     isRunning: isDeletingClusters,
     errorMessage: deleteClustersErrorMessage,
+    isRestricted: isDeleteClustersRestricted,
   } = useXoKubernetesClusterDeleteJob(clusters)
 
   function runDelete() {
@@ -59,5 +60,11 @@ export function useKubernetesClusterDelete(rawClusters: MaybeRefOrGetter<XoKuber
     })
   }
 
-  return { deleteClusters, canDeleteClusters, isDeletingClusters, deleteClustersErrorMessage }
+  return {
+    deleteClusters,
+    canDeleteClusters,
+    isDeletingClusters,
+    deleteClustersErrorMessage,
+    isDeleteClustersRestricted,
+  }
 }

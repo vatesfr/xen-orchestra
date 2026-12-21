@@ -1,9 +1,10 @@
 <template>
   <MenuItem
-    v-tooltip="!canDeleteClusters && deleteClustersErrorMessage"
+    v-tooltip="!canDeleteClusters && !isDeleteClustersRestricted && deleteClustersErrorMessage"
     icon="action:delete"
     accent="danger"
     :disabled="!canDeleteClusters"
+    :restricted="isDeleteClustersRestricted"
     :busy="isDeletingClusters"
     @click="deleteClusters()"
   >
@@ -24,6 +25,11 @@ const { cluster } = defineProps<{
 
 const { t } = useI18n()
 
-const { deleteClusters, canDeleteClusters, isDeletingClusters, deleteClustersErrorMessage } =
-  useKubernetesClusterDelete(() => [cluster])
+const {
+  deleteClusters,
+  canDeleteClusters,
+  isDeletingClusters,
+  deleteClustersErrorMessage,
+  isDeleteClustersRestricted,
+} = useKubernetesClusterDelete(() => [cluster])
 </script>

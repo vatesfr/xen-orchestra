@@ -8,6 +8,34 @@ import { ref, watch } from 'vue'
 
 type ApiKubernetesCluster = Omit<XoKubernetesCluster, 'type'>
 
+// CAPI always answers every field: this list only tells the privilege checks which fields a cluster can have
+export const kubernetesClusterFields = [
+  'api_server_port',
+  'control_plane_endpoint',
+  'control_plane_status',
+  'created_at',
+  'created_by_xo_user_id',
+  'description',
+  'id',
+  'is_available',
+  'is_control_plane_initialized',
+  'is_cordon',
+  'is_deleting',
+  'is_draining',
+  'is_infrastructure_provisioned',
+  'is_reconciliation_paused',
+  'is_scaling',
+  'is_upgrading',
+  'name',
+  'phase',
+  'pod_cidr_blocks',
+  'service_cidr_blocks',
+  'service_domain',
+  'tags',
+  'type',
+  'worker_status',
+] as const satisfies readonly (keyof XoKubernetesCluster)[]
+
 function toXoCluster(cluster: ApiKubernetesCluster): XoKubernetesCluster {
   return {
     ...cluster,

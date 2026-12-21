@@ -95,3 +95,11 @@ describe('redirection', () => {
     },
   })
 })
+
+describe('isDeleteClustersRestricted', () => {
+  it('is true when the deletion is restricted', () => {
+    deleteJob.setState({ canRun: false, isRestricted: true })
+
+    expect(deleteAction.mount([firstCluster]).isDeleteClustersRestricted).toBe(true)
+  })
+})
