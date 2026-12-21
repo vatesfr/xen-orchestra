@@ -734,10 +734,13 @@ const setUpProxies = (express, opts, xo, useForwardedHeaders) => {
 
     for (const prefix in opts) {
       if (url.startsWith(prefix)) {
-        const { targetUrl, isLocal } = getProxyTargetUrl(opts[prefix], 'http:', userHttpConfig)
+        const { targetUrl, isLocal, isSelf } = getProxyTargetUrl(opts[prefix], 'http:', userHttpConfig)
 
         proxy.web(req, res, {
           agent: isLocal ? undefined : xo.httpAgent,
+          // when xo-server proxies to itself (e.g. `/v5/rest`), keep the client's Host:
+          // the REST API CSRF check compares it to Origin
+          changeOrigin: !isSelf,
           target: targetUrl.href + url.slice(prefix.length),
         })
 
