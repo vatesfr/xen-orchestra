@@ -1509,6 +1509,30 @@ sata0:2.present = "TRUE"
     )
   })
 
+  it('lists the disks attached to an NVMe controller', async function () {
+    // they used to be skipped: the VM was imported without them, or with the content of its last snapshot only
+    const { esxi, requested } = await transferableEsxi({
+      vmx: `nvme0.present = "TRUE"
+nvme0.pciSlotNumber = "224"
+nvme0:0.fileName = "vm-000001.vmdk"
+nvme0:0.present = "TRUE"
+nvme0:1.fileName = "removed.vmdk"
+nvme0:1.present = "FALSE"
+`,
+    })
+
+    const { disks } = await esxi.getTransferableVmMetadata('vm-1')
+
+    assert.deepEqual(
+      disks.map(({ node, diskPath }) => ({ node, diskPath })),
+      [{ node: 'nvme0:0', diskPath: 'a.vm/vm-000001.vmdk' }]
+    )
+    assert.deepEqual(
+      requested.filter(path => !path.endsWith('.vmx') && !path.endsWith('.vmsd')),
+      ['/folder/a.vm/vm-000001.vmdk']
+    )
+  })
+
   it('unwraps every value of the config', async function () {
     const { esxi } = await transferableEsxi()
 

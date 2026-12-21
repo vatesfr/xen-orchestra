@@ -759,7 +759,7 @@ export default class Esxi extends EventEmitter {
     let cdrom = false
 
     for (const key of Object.keys(vmx)) {
-      const channelMatches = key.match(/^(scsi|ide|sata)[0-9]+$/)
+      const channelMatches = key.match(/^(scsi|ide|sata|nvme)[0-9]+$/)
       if (channelMatches === null) {
         continue
       }
@@ -790,7 +790,7 @@ export default class Esxi extends EventEmitter {
         if (channelType === 'scsi' && !deviceType?.match(/^scsi-hardDisk$/i)) {
           continue
         }
-        // an ide or sata disk may have no device type, but anything else is not a disk
+        // an ide, sata or nvme disk may have no device type, but anything else is not a disk
         if (deviceType !== undefined && !deviceType.match(/hardDisk$/i)) {
           continue
         }
