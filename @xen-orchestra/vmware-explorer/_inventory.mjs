@@ -12,7 +12,7 @@ const isTrue = value => String(value) === 'true'
 const typeOf = object => object?.attributes?.['xsi:type']
 
 // the prefix the vmx uses for the disks of a controller, which is how the import names a disk
-const CONTROLLER_PREFIXES = {
+export const CONTROLLER_PREFIXES = {
   ParaVirtualSCSIController: 'scsi',
   VirtualBusLogicController: 'scsi',
   VirtualLsiLogicController: 'scsi',
