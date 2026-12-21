@@ -43,7 +43,7 @@
       <VtsCardRowKeyValue>
         <template #key>{{ t('created-by') }}</template>
         <template #value>{{ creatorLabel }}</template>
-        <template v-if="creatorLabel" #addons>
+        <template v-if="creator !== undefined" #addons>
           <VtsCopyButton :value="creatorLabel" />
         </template>
       </VtsCardRowKeyValue>
@@ -83,7 +83,7 @@ const { createdAtFormatted, currentOperation } = useXoKubernetesClusterUtils(() 
 
 const clusterIcon = computed(() => getKubernetesClusterIcon(cluster))
 
-const { creatorLabel } = useKubernetesClusterCreator(() => cluster)
+const { creator, creatorLabel } = useKubernetesClusterCreator(() => cluster)
 
 const clusterRoute = computed(() => getKubernetesClusterRoute(cluster.id))
 
