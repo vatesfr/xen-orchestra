@@ -3,6 +3,7 @@
     <UiTreeItemLabel
       icon="object:kubernetes"
       :route="{ name: '/kubernetes/(kubernetes)/clusters' }"
+      :active="isKubernetesRootRoute(route)"
       @toggle="branch.toggleCollapse()"
     >
       {{ branch.data.name }}
@@ -19,6 +20,7 @@
 <script lang="ts" setup>
 import KubernetesTreeActions from '@/modules/kubernetes/components/actions/KubernetesTreeActions.vue'
 import { useXoKubernetesClusterCollection } from '@/modules/kubernetes/remote-resources/use-xo-kubernetes-cluster-collection.ts'
+import { isKubernetesRootRoute } from '@/modules/kubernetes/utils/kubernetes-routes.util.ts'
 import type { KubernetesBranch } from '@/modules/treeview/types/tree.type.ts'
 import VtsActionsMenu from '@core/components/menu/VtsActionsMenu.vue'
 import VtsTreeItem from '@core/components/tree/VtsTreeItem.vue'
@@ -27,12 +29,15 @@ import UiTreeItemLabel from '@core/components/ui/tree-item-label/UiTreeItemLabel
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 
 defineProps<{
   branch: KubernetesBranch
 }>()
 
 const { t } = useI18n()
+
+const route = useRoute()
 
 const { clusters } = useXoKubernetesClusterCollection()
 

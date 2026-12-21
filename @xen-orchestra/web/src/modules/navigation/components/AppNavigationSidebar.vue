@@ -43,6 +43,7 @@
 <script lang="ts" setup>
 import AdministrationMenu from '@/modules/admin/components/AdministrationMenu.vue'
 import { KUBERNETES_ROOT_ID } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
+import { isKubernetesRootRoute } from '@/modules/kubernetes/utils/kubernetes-routes.util.ts'
 import { useNavigationTree } from '@/modules/navigation/composables/use-navigation-tree.composable.ts'
 import SiteTreeList from '@/modules/treeview/components/SiteTreeList.vue'
 import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
@@ -99,8 +100,6 @@ const route = useRoute<
   | '/pool/[id]'
   | '/host/[id]'
   | '/vm/[id]'
-  | '/kubernetes/(kubernetes)'
-  | '/kubernetes/(kubernetes)/clusters'
   | '/kubernetes/cluster/[id]'
   | '/kubernetes/node/[id]'
   | '/kubernetes/namespace/[id]'
@@ -148,7 +147,7 @@ function getTreeNodeIdFromRoute() {
     return paramId
   }
 
-  if (route.name === '/kubernetes/(kubernetes)' || route.name === '/kubernetes/(kubernetes)/clusters') {
+  if (isKubernetesRootRoute(route)) {
     return KUBERNETES_ROOT_ID
   }
 

@@ -4,7 +4,11 @@ import type {
   XoKubernetesNode,
   XoKubernetesPod,
 } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
-import type { RouteLocationAsRelative } from 'vue-router'
+import type { RouteLocationAsRelative, RouteLocationNormalizedLoaded } from 'vue-router'
+
+export function isKubernetesRootRoute(route: Pick<RouteLocationNormalizedLoaded, 'matched'>) {
+  return route.matched.some(record => record.name === '/kubernetes/(kubernetes)')
+}
 
 export function getKubernetesClusterRoute(clusterId: XoKubernetesCluster['id']): RouteLocationAsRelative {
   return {
