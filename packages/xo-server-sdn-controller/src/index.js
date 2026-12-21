@@ -4,7 +4,7 @@ import { access, constants, readFile, writeFile } from 'fs'
 import { asyncEach } from '@vates/async-each'
 import { createLogger } from '@xen-orchestra/log'
 import { EventEmitter } from 'events'
-import { filter, find, forOwn, map, omitBy } from 'lodash'
+import { filter, find, forOwn, map, omitBy, pickBy } from 'lodash'
 import { fromCallback, promisify } from 'promise-toolbox'
 import { join } from 'path'
 import { v4 as uuidv4 } from 'uuid'
@@ -707,7 +707,8 @@ class SDNController extends EventEmitter {
         }
       })
 
-      this.privateNetworks = filter(
+      // pickBy, not filter: keep this.privateNetworks keyed by UUID
+      this.privateNetworks = pickBy(
         this.privateNetworks,
         privateNetwork => Object.keys(privateNetwork.networks).length !== 0
       )
@@ -1266,7 +1267,8 @@ class SDNController extends EventEmitter {
             privateNetwork.networks = omitBy(privateNetwork.networks, network => network.$ref === networkRef)
           })
 
-          this.privateNetworks = filter(
+          // pickBy, not filter: keep this.privateNetworks keyed by UUID
+          this.privateNetworks = pickBy(
             this.privateNetworks,
             privateNetwork => Object.keys(privateNetwork.networks).length !== 0
           )

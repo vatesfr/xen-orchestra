@@ -402,3 +402,48 @@ describe('network traffic rules', () => {
     await assert.doesNotReject(controller._deleteNetworkOfRule(rule))
   })
 })
+
+describe('the list of private networks', () => {
+  // Pool A and B share a cross-pool private network, and pool B has an internal network
+  function setup() {
+    const controller = createFakeController()
+    const xapiA = { ...createFakeXapi(), pool: { uuid: 'pool-A' } }
+    const xapiB = { ...createFakeXapi(), pool: { uuid: 'pool-B' } }
+    const network = (pool, ref) => ({ $ref: ref, $id: ref, $pool: { uuid: pool } })
+    const crossPool = {
+      uuid: 'cross-pool-uuid',
+      center: { $ref: 'host-A1', $pool: { uuid: 'pool-A' } },
+      networks: { 'pool-A': network('pool-A', 'net-A'), 'pool-B': network('pool-B', 'net-B') },
+    }
+    const poolBOnly = {
+      uuid: 'pool-B-only-uuid',
+      center: { $ref: 'host-B1', $pool: { uuid: 'pool-B' } },
+      networks: { 'pool-B': network('pool-B', 'net-B2') },
+      electNewCenter: async () => undefined,
+    }
+    controller.privateNetworks = { [crossPool.uuid]: crossPool, [poolBOnly.uuid]: poolBOnly }
+    return { controller, xapiA, xapiB, crossPool }
+  }
+
+  it('stays keyed by private network UUID after a pool disconnects', () => {
+    const { controller, xapiB, crossPool } = setup()
+
+    controller._handleDisconnectedXapi(xapiB)
+
+    // on reconnection, _handleConnectedXapi looks the network up by its UUID:
+    // it must find the existing star, not create a second one
+    assert.deepEqual(Object.keys(controller.privateNetworks), ['cross-pool-uuid'])
+    assert.equal(controller.privateNetworks['cross-pool-uuid'], crossPool)
+    assert.deepEqual(Object.keys(crossPool.networks), ['pool-A'])
+  })
+
+  it('stays keyed by private network UUID after a network is removed', async () => {
+    const { controller, xapiB } = setup()
+    controller._networks.set('net-B2', 'net-B2')
+
+    controller._objectsRemoved(xapiB, { 'net-B2': {} })
+    await new Promise(resolve => setImmediate(resolve))
+
+    assert.deepEqual(Object.keys(controller.privateNetworks), ['cross-pool-uuid'])
+  })
+})
