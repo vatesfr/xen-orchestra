@@ -47,14 +47,15 @@ describe('WebSocket upgrades', () => {
 
   after(() => server.close())
 
-  // resolves with the socket if the upgrade is accepted
+  // resolves with the socket if the upgrade is accepted, rejects if it gets no answer: an option `timeout` of the test
+  // would not do, the socket left open would keep the test run hanging
   const upgrade = (path: string, base = BASE_URL) =>
     new Promise<{ response: IncomingMessage; socket?: Socket; head?: Buffer }>((resolve, reject) => {
-      request({ port, path: base + path, headers: { connection: 'Upgrade', upgrade: 'echo' } })
+      const req = request({ port, path: base + path, headers: { connection: 'Upgrade', upgrade: 'echo' } })
         .on('upgrade', (response, socket, head) => resolve({ response, socket, head }))
         .on('response', response => resolve({ response }))
         .on('error', reject)
-        .end()
+      req.setTimeout(1e3, () => req.destroy(new Error('the upgrade got no answer'))).end()
     })
 
   it('hands the socket over to the route, without sending the response of the route', async () => {
