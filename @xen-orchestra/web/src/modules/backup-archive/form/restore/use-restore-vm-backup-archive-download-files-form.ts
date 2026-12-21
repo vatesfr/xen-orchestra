@@ -148,7 +148,9 @@ export function useRestoreVmBackupArchiveDownloadFilesForm(
     })),
     partition: useSelect(partitionSelectId, () => ({
       label: t('partition'),
-      infos: [t('download-files-partition-info'), t('download-files-partition-unsupported-info')],
+      infos: hasPartitions.value
+        ? [t('download-files-partition-info'), t('download-files-partition-unsupported-info')]
+        : [],
     })),
     selection: useField('selection'),
     format: useField('format', () => ({ label: t('format'), options: formatOptions.value })),

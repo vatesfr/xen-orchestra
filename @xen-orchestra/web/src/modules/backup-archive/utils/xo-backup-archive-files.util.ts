@@ -1,5 +1,4 @@
 import { BASE_URL } from '@/shared/utils/fetch.util.ts'
-import { timeFormat } from 'd3-time-format'
 
 export const FILES_ROOT_PATH = '/'
 
@@ -21,34 +20,6 @@ export type BackupArchiveFilesTreeNode = {
 
 export function toDirectoryPath(segments: string[]): string {
   return segments.length === 0 ? FILES_ROOT_PATH : `${FILES_ROOT_PATH}${segments.join('/')}/`
-}
-
-const formatFileNameDate = timeFormat('%Y-%m-%d_%H%M')
-
-function slugify(value: string): string {
-  return value
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^\w.-]+/g, '_')
-    .replace(/^[_.]+|[_.]+$/g, '')
-}
-
-export function buildBackupArchiveFileName({
-  vmName,
-  diskName,
-  timestamp,
-  extension,
-}: {
-  vmName: string
-  diskName?: string
-  timestamp: number
-  extension: string
-}): string {
-  const parts = [vmName, diskName, formatFileNameDate(new Date(timestamp))]
-    .map(part => (part === undefined ? '' : slugify(part)))
-    .filter(part => part !== '')
-
-  return `${parts.join('_')}.${extension}`
 }
 
 export function buildBackupArchiveFilesUrl({

@@ -1,8 +1,6 @@
 import { useRestoreVmBackupArchiveAttachDiskForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-attach-disk-form.ts'
 import { useRestoreVmBackupArchiveCopyForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-copy-form.ts'
 import { useRestoreVmBackupArchiveDownloadFilesForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-download-files-form.ts'
-import { useRestoreVmBackupArchiveExportDiskForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-export-disk-form.ts'
-import { useRestoreVmBackupArchiveExportVmForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-export-vm-form.ts'
 import {
   useRestoreVmBackupArchiveForm,
   type VmBackupArchiveRestoreType,
@@ -23,8 +21,6 @@ const restoreTypeForms = [
   useRestoreVmBackupArchiveLiveForm,
   useRestoreVmBackupArchiveAttachDiskForm,
   useRestoreVmBackupArchiveDownloadFilesForm,
-  useRestoreVmBackupArchiveExportDiskForm,
-  useRestoreVmBackupArchiveExportVmForm,
 ].map(form => mockedExport(form))
 
 beforeEach(() => {
@@ -96,8 +92,6 @@ describe('restore type cards', () => {
       live: t('needs-an-incremental-restore-point'),
       'attach-disk': t('needs-an-incremental-restore-point'),
       'download-files': t('needs-an-incremental-restore-point'),
-      'export-disk': t('needs-an-incremental-restore-point'),
-      'export-vm': undefined,
     })
   })
 

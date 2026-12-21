@@ -39,10 +39,6 @@ export function useRestoreVmBackupArchiveSource(rawBackupArchive: MaybeRefOrGett
     return disk.name || t('unknown')
   }
 
-  function getDiskById(diskId: FrontXoVmBackupArchiveDisk['id'] | undefined) {
-    return disks.value.find(disk => disk.id === diskId)
-  }
-
   function getFormattedDiskSize(disk: FrontXoVmBackupArchiveDisk) {
     const size = getBackupArchiveDiskSize(disk)
 
@@ -59,13 +55,7 @@ export function useRestoreVmBackupArchiveSource(rawBackupArchive: MaybeRefOrGett
   )
 
   return {
-    backupArchive,
-    sourceBackupRepository,
     proxyName,
-    disks,
     diskOptions,
-    getDiskName,
-    getDiskById,
-    getFormattedDiskSize,
   }
 }

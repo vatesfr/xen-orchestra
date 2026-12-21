@@ -32,8 +32,6 @@ vi.mock(import('@/modules/backup-archive/composables/use-backup-archive-delete.c
 vi.mock(import('@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-attach-disk-form.ts'), spyOnOriginal)
 vi.mock(import('@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-copy-form.ts'), spyOnOriginal)
 vi.mock(import('@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-download-files-form.ts'), spyOnOriginal)
-vi.mock(import('@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-export-disk-form.ts'), spyOnOriginal)
-vi.mock(import('@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-export-vm-form.ts'), spyOnOriginal)
 vi.mock(import('@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-live-form.ts'), spyOnOriginal)
 vi.mock(import('@/modules/backup-archive/jobs/xo-backup-archive-attach-disk.job.ts'), spyOnOriginal)
 vi.mock(import('@/modules/backup-archive/jobs/xo-backup-archive-delete.job.ts'), spyOnOriginal)
