@@ -54,12 +54,9 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       proxy: {
-        '/api': {
-          target: `ws://${VITE_XO_REST_HOST}`,
-          ws: true,
-        },
         '/rest': {
           target: `http://${VITE_XO_REST_HOST}`,
+          ws: true,
         },
       },
     },

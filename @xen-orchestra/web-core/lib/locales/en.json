@@ -530,6 +530,7 @@
   "console-keyboard-layout": "Guest keyboard layout",
   "console-keyboard-layout-not-applicable": "Not applicable: characters are sent as-is to this console",
   "console-offline": "Console offline",
+  "console-restricted-reason": "You do not have the permission to open this console.",
   "console-type-text-skipped": "Not typed, missing from the selected keyboard layout: {chars}",
   "console-unavailable": "Console unavailable",
   "console-unavailable-reason": "The console is currently unavailable because the {type} is powered off.",
