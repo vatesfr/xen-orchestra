@@ -128,6 +128,10 @@ export class PrivateNetwork {
     return Promise.all(
       hosts.map(async host => {
         const hostClient = this.controller.ovsdbClients[host.$ref]
+        if (hostClient === undefined) {
+          // disabled host are undefined
+          return
+        }
         const network = this.networks[host.$pool.uuid]
         await hostClient.resetForNetwork(network, this.uuid)
         await this.addHost(host)
