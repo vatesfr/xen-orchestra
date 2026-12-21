@@ -15,6 +15,8 @@ A pool page opens on its dashboard: host and VM status, alarms, the list of miss
 The other tabs cover the pool's building blocks:
 
 - **System**: identity and properties of the pool.
+- **Updates**: the missing patches of the pool and its [rolling pool update](#rolling-pool-update).
+- **Stats**: CPU, RAM, network and load charts over the last 10 minutes, 2 hours, week or year.
 - **Network**: pool-wide networks and host internal networks, each with a query builder and a details side panel. You can create networks (including bonded and host internal networks) and delete them; editing an existing network opens XO 5.
 - **Traffic rules**: all the traffic rules for a pool.
 - **Storage**: the pool's storage repositories, with connect, disconnect and delete actions (SR creation opens XO 5).
@@ -22,6 +24,60 @@ The other tabs cover the pool's building blocks:
 - **Hosts** and **VMs**: filtered lists scoped to this pool.
 
 From a pool you can also connect a new pool to Xen Orchestra (**Connect pool**, from the top level) and create a VM (**New VM**).
+
+### Rolling pool update
+
+A rolling pool update (RPU) installs the missing patches on every host of the pool, one host at a time: XO migrates the VMs away from the host, updates and reboots it, then brings the VMs back, without service interruption. Its prerequisites (shared storage), its settings in the `xo-server` configuration, its scheduling and its trace files are described in [Rolling Pool Updates](manage_infrastructure.md#rolling-pool-updates-rpu).
+
+Open the pool in XO 6, then its **Updates** tab. A rolling pool update runs in `xo-server`, not in your browser: you can leave the page or close XO 6 while it runs, and come back to the tab to follow it. The tab also shows an update started from XO 5, from a scheduled job or from the API.
+
+#### Before the start
+
+When no update is running, the tab shows two cards:
+
+- **Missing patches**: the patches missing on the hosts of the pool, with their count. When nothing is missing, the tab shows **Pool up to date**.
+- **Before you start**: the checks XO runs on the pool before an update. Each check shows its result, and the objects concerned with a link to them: for example the hosts that are disabled or halted, the VMs that cannot be migrated and why (not enough free memory on the other hosts, a disk on a storage the other hosts cannot reach, missing guest tools…), the running backups, the pending guidances, the state of XOSTOR, or a previous rolling update left unfinished. Some checks only tell you what XO will do during the update, such as pausing high availability, the load balancer plans and the backup schedules.
+
+A check that fails blocks the update. Fix it, then come back to the tab. Some blocking checks can be lifted when you start the update instead, with an option offered in the confirmation dialog:
+
+- **Accept the current state of the pool as the baseline**: the pool was left partially updated by a previous run, and this run completes it.
+- **Start even though backups are running**.
+- **Shut down the VMs pinned to a host**: VMs that cannot be migrated (PCI passthrough, vGPU, SR-IOV VIF) are shut down before their host reboots and started again on it afterwards.
+
+**Start rolling update** stays disabled while a blocking check remains that none of these options lifts.
+
+:::warning
+Since XO 6.12, a rolling pool update or reboot is refused when a running or paused VM has an `hvm_serial` value that an up-to-date XCP-ng host rejects: the VM would crash during its migration. The check lists the VMs, the value and the commands to remove it. If nobody set this value on purpose, contact your support before changing it.
+:::
+
+#### Following the update
+
+Once started, the tab shows the run: its status, start date, attempt number, estimated end and overall progress. Each host of the pool comes with its status (pending, running, updated, not needed, failed, interrupted) and its steps: **XOSTOR** (on a pool with XOSTOR only), **Evacuate**, **Update**, **Reboot**, **Enable** and **Restore VMs**.
+
+Depending on what happens, more cards appear:
+
+- **VMs not brought back**: the VMs that were deleted, stopped or could not be migrated back to their host.
+- **Changes made during the update**: what someone changed in the pool during the run, for example a setting XO had disabled and that was enabled again.
+- **Left to restore**: what the run changed and has not restored yet (hosts, VMs, high availability, load balancer plans, schedules…). Each item that can be restored has a **Restore** button.
+- **Tasks**: the subtasks of the run. Select one to see its details in the side panel.
+- **Error details**: the full error of the last failure.
+
+#### Resuming or closing an update
+
+When the run stops, the tab offers to finish it:
+
+- **Resume**: the update starts again from the host it stopped on. A host already updated is updated and rebooted again only if new patches were released since. If someone changed the pool during the run, you must accept these changes before resuming; you can also choose to resume even though backups are running.
+- **Retry migration**: shown instead of **Resume** when every host was updated and only the migration of some VMs back to their host failed.
+- **Close run**: closes the record of the run, after restoring what it left changed. The close is refused while items are left to restore.
+- **Force close**: closes the run as it is. What it left changed is not restored, and is listed in the task.
+
+If XO cannot read the record of the previous run, the tab only offers **Force close**, which you need before starting a new update.
+
+:::tip
+If `xo-server` restarts during a rolling pool update, the update resumes on its own once the pool is connected again, a single time. If this automatic resume is refused (license, running backup, changes to accept…), the run stays interrupted and waits for you to resume it from the **Updates** tab.
+:::
+
+Users who are not allowed to run a rolling update on the pool still see its missing patches, with **Start rolling update** marked as restricted.
 
 ## Hosts
 
@@ -94,7 +150,7 @@ Everything is also available through the [REST API](../automation/restapi.md), w
 
 ## Users and administration
 
-The **Administration** tab of the sidebar covers who can access your Xen Orchestra. **Users** are listed in XO 6 with their details, groups and authentication tokens (creating and editing users still happens in XO 5); **Groups** and **Roles** open their XO 5 configuration pages, and **LDAP/Auth providers** opens the authentication plugins.
+The **Administration** tab of the sidebar covers who can access your Xen Orchestra. Since XO 6.12, **Users**, **Groups** and **Roles** are managed in XO 6: create and delete them, add users to groups, assign roles to users and groups, and create a role from a template with its privileges. Each user, group and role has its own detail page. Editing a user still happens in XO 5, and **LDAP/Auth providers** opens the authentication plugins.
 
 <UiShot light="/img/xo6/administration-light.png" dark="/img/xo6/administration-dark.png" alt="The administration panel" url="https://your-xo/v6/#/admin/user-management/users" />
 
