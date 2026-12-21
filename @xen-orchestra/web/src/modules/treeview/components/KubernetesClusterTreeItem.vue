@@ -13,7 +13,7 @@
             content: currentOperation,
           }"
         />
-        <VtsActionsMenu placement="bottom-start">
+        <VtsActionsMenu :key="branch.data.id" placement="bottom-start">
           <ClusterActions :cluster="branch.data" />
         </VtsActionsMenu>
       </template>

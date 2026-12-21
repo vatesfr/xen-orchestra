@@ -19,7 +19,7 @@
           name="status:primary-circle"
           size="medium"
         />
-        <VtsActionsMenu placement="bottom-start">
+        <VtsActionsMenu :key="leaf.data.id" placement="bottom-start">
           <NodeActions :node="leaf.data" />
         </VtsActionsMenu>
       </template>
