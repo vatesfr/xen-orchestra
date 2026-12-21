@@ -7,7 +7,11 @@ import { useRestoreVmBackupArchiveLiveForm } from '@/modules/backup-archive/form
 import type { VmBackupArchiveAttachDiskPayload } from '@/modules/backup-archive/jobs/xo-backup-archive-attach-disk.job.ts'
 import type { VmBackupArchiveDownloadFilesPayload } from '@/modules/backup-archive/jobs/xo-backup-archive-download-files.job.ts'
 import type { VmBackupArchiveRestoreVmPayload } from '@/modules/backup-archive/jobs/xo-backup-archive-restore-vm.job.ts'
-import type { FrontXoVmBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
+import {
+  type FrontXoVmBackupArchive,
+  vmBackupArchiveFields,
+} from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import type { StepDefinition } from '@core/components/ui/stepper/UiStepper.vue'
 import type { TagAccent } from '@core/components/ui/tag/UiTag.vue'
 import type { IconName } from '@core/icons'
@@ -68,6 +72,44 @@ export function useRestoreVmBackupArchiveForm(rawBackupArchive: MaybeRefOrGetter
 
   const isFull = computed(() => backupArchive.value.mode === 'full')
 
+  const { cannot, isAdmin } = useCurrentUserPrivileges()
+
+  const canRestoreVm = computed(
+    () =>
+      !cannot({ resource: 'sr', action: 'import:vm', objects: {}, knownFields: [] }) &&
+      !cannot({
+        resource: 'backup-archive',
+        action: 'restore:vm',
+        objects: backupArchive.value,
+        knownFields: vmBackupArchiveFields,
+      })
+  )
+
+  const canMount = computed(
+    () =>
+      !cannot({
+        resource: 'backup-archive',
+        action: 'mount',
+        objects: backupArchive.value,
+        knownFields: vmBackupArchiveFields,
+      })
+  )
+
+  function isRestoreTypeRestricted(value: VmBackupArchiveRestoreType) {
+    switch (value) {
+      case 'copy':
+        return !canRestoreVm.value
+      case 'live':
+        return !canRestoreVm.value || !isAdmin.value
+      case 'attach-disk':
+        return !isAdmin.value
+      case 'download-files':
+        return !canMount.value
+      default:
+        return false
+    }
+  }
+
   const formData = reactive<RestoreVmBackupArchiveFormData>({
     restoreType: undefined,
   })
@@ -84,13 +126,19 @@ export function useRestoreVmBackupArchiveForm(rawBackupArchive: MaybeRefOrGetter
     value: VmBackupArchiveRestoreType,
     option: Pick<VmBackupArchiveRestoreTypeOption, 'label' | 'description' | 'icon' | 'tag'>
   ): VmBackupArchiveRestoreTypeOption {
-    const disabled = isFull.value && INCREMENTAL_ONLY_RESTORE_TYPES.includes(value)
+    const isRestricted = isRestoreTypeRestricted(value)
+
+    const needsIncremental = isFull.value && INCREMENTAL_ONLY_RESTORE_TYPES.includes(value)
 
     return {
       value,
       ...option,
-      disabled,
-      disabledReason: disabled ? t('needs-an-incremental-restore-point') : undefined,
+      disabled: isRestricted || needsIncremental,
+      disabledReason: isRestricted
+        ? t('permission-required')
+        : needsIncremental
+          ? t('needs-an-incremental-restore-point')
+          : undefined,
     }
   }
 

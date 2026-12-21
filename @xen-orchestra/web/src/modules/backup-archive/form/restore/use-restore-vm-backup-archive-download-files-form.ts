@@ -8,7 +8,6 @@ import {
 import {
   type BackupArchiveFilesFormat,
   type BackupArchiveSelectedItem,
-  buildBackupArchiveFileName,
   buildBackupArchiveFilesDownloadUrl,
 } from '@/modules/backup-archive/utils/xo-backup-archive-files.util.ts'
 import {
@@ -163,15 +162,6 @@ export function useRestoreVmBackupArchiveDownloadFilesForm(
     selectedDisk.value === undefined ? undefined : getBackupArchiveDiskSize(selectedDisk.value)
   )
 
-  const fileName = computed(() =>
-    buildBackupArchiveFileName({
-      vmName: backupArchive.value.vm.name_label,
-      partitionName: selectedPartition.value?.name,
-      timestamp: backupArchive.value.timestamp,
-      extension: formData.format,
-    })
-  )
-
   const downloadUrl = computed(() =>
     formData.diskId === undefined
       ? undefined
@@ -185,7 +175,7 @@ export function useRestoreVmBackupArchiveDownloadFilesForm(
   )
 
   const downloadPayload = computed<VmBackupArchiveDownloadFilesPayload | undefined>(() =>
-    downloadUrl.value === undefined ? undefined : { url: downloadUrl.value, fileName: fileName.value }
+    downloadUrl.value === undefined ? undefined : { url: downloadUrl.value }
   )
 
   return {
@@ -202,7 +192,6 @@ export function useRestoreVmBackupArchiveDownloadFilesForm(
     rootLabel,
     formatOptions,
     formatLabel,
-    fileName,
     downloadUrl,
     downloadPayload,
   }

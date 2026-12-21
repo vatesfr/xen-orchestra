@@ -26,7 +26,6 @@
       <UiSubtitle>{{ t('archive') }}</UiSubtitle>
       <VtsTabularKeyValueList>
         <VtsTabularKeyValueRow :label="t('format')" :value="formatLabel" />
-        <VtsTabularKeyValueRow :label="t('file-name')" :value="fileName" />
       </VtsTabularKeyValueList>
 
       <UiAlert accent="info">
@@ -71,7 +70,6 @@ const {
   selectedPartition,
   rootLabel,
   formatLabel,
-  fileName,
 } = form
 
 const { t } = useI18n()

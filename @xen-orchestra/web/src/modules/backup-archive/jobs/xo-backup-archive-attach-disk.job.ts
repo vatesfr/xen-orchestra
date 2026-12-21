@@ -3,6 +3,7 @@ import { attachDiskPayloadArg } from '@/modules/backup-archive/jobs/xo-backup-ar
 import type { FrontXoVmBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
 import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
@@ -23,6 +24,8 @@ export const useXoBackupArchiveAttachDiskJob = defineJob(
     const { t } = useI18n()
 
     const { monitorTask } = useXoTaskUtils()
+
+    const { requireAdmin } = useJobPrivilegeRequirement()
 
     return {
       async run(backupArchive: FrontXoVmBackupArchive, { diskId, hostId, vmId, userdevice }: VmBackupArchiveAttachDiskPayload) {
@@ -48,6 +51,8 @@ export const useXoBackupArchiveAttachDiskJob = defineJob(
         if (isRunning) {
           throw new JobRunningError(t('job:backup-archive-attach-disk:in-progress'))
         }
+
+        requireAdmin()
 
         if (payload === undefined) {
           throw new JobError(t('job:arg:missing-payload'))

@@ -36,17 +36,15 @@ function slugify(value: string): string {
 export function buildBackupArchiveFileName({
   vmName,
   diskName,
-  partitionName,
   timestamp,
   extension,
 }: {
   vmName: string
   diskName?: string
-  partitionName?: string
   timestamp: number
   extension: string
 }): string {
-  const parts = [vmName, diskName, formatFileNameDate(new Date(timestamp)), partitionName]
+  const parts = [vmName, diskName, formatFileNameDate(new Date(timestamp))]
     .map(part => (part === undefined ? '' : slugify(part)))
     .filter(part => part !== '')
 

@@ -1,5 +1,11 @@
 <template>
-  <VtsActionButton variant="tertiary" accent="brand" icon="fa:satellite" @click="restoreVmBackupArchive()">
+  <VtsActionButton
+    variant="tertiary"
+    accent="brand"
+    icon="fa:satellite"
+    :restricted="isRestoreVmBackupArchiveRestricted"
+    @click="restoreVmBackupArchive()"
+  >
     {{ t('action:restore') }}
   </VtsActionButton>
 </template>
@@ -16,5 +22,5 @@ const { backupArchive } = defineProps<{
 
 const { t } = useI18n()
 
-const { restoreVmBackupArchive } = useRestoreVmBackupArchive(() => backupArchive)
+const { restoreVmBackupArchive, isRestoreVmBackupArchiveRestricted } = useRestoreVmBackupArchive(() => backupArchive)
 </script>
