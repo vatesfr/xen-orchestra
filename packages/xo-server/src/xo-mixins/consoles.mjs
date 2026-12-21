@@ -16,6 +16,20 @@ export default class Consoles {
     app.hooks.on('stop', () => fromCallback.call(this.#webSockets, 'close'))
   }
 
+  /**
+   * Proxy the console (VNC) of a VM, or of a host through its control domain, on a WebSocket upgrade, and audit it.
+   *
+   * The caller checks the permissions, and answers the upgrade if this rejects, e.g. for a halted VM.
+   *
+   * @param {import('@vates/types').XoVm['id'] | import('@vates/types').XoVmController['id']} id
+   * @param {object} upgrade
+   * @param {import('node:http').IncomingMessage} upgrade.req
+   * @param {import('node:stream').Duplex} upgrade.socket
+   * @param {Buffer} upgrade.head
+   * @param {import('@vates/types').XoUser} upgrade.user
+   * @param {string} upgrade.ip - of the client, as resolved by the web server
+   * @returns {Promise<void>}
+   */
   async openConsole(id, { req, socket, head, user, ip }) {
     const app = this.#app
     const vm = app.getXapiObject(id, ['VM', 'VM-controller'])

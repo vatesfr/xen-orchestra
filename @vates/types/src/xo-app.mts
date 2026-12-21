@@ -569,6 +569,11 @@ export type XoApp = EventEmitter & {
   assertBrowserMediaInsertable(params: { id: XoBrowserMediaSession['id']; vmId: XoVm['id'] }): void
   /** Eject the ISO of a browser media session, release its storage, and disconnect the browser */
   ejectBrowserMedia(id: XoBrowserMediaSession['id']): Promise<void>
+  /**
+   * Proxy the console (VNC) of a VM, or of a host through its control domain, on a WebSocket upgrade, and audit it.
+   *
+   * The caller checks the permissions, and answers the upgrade if this rejects, e.g. for a halted VM.
+   */
   openConsole(
     id: XoVm['id'] | XoVmController['id'],
     upgrade: { req: IncomingMessage; socket: Duplex; head: Buffer; user: XoUser; ip: string }

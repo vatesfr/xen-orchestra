@@ -15,7 +15,8 @@ const UPGRADES = new WeakMap<IncomingMessage, Upgrade & { res: ServerResponse }>
 export function routeUpgrades(express: Express) {
   // xo-server forwards the `upgrade` events of its web server to express
   ;(express as unknown as EventEmitter).on('upgrade', (req: IncomingMessage, socket: Socket, head: Buffer) => {
-    if (!req.url?.startsWith(`${BASE_URL}/`)) {
+    // like the routes of express, which are case-insensitive
+    if (!req.url?.toLowerCase().startsWith(`${BASE_URL}/`)) {
       return
     }
 
@@ -32,11 +33,14 @@ export function routeUpgrades(express: Express) {
 export async function upgradeRequest(req: Request, handleUpgrade: (upgrade: Upgrade) => Promise<void>) {
   const upgrade = UPGRADES.get(req)
   if (upgrade === undefined) {
+    // required by RFC 9110 for a 426, with the `upgrade` option of `Connection` for `Upgrade` itself
+    req.res?.setHeader('Connection', 'Upgrade').setHeader('Upgrade', 'websocket')
     throw new ApiError('WebSocket upgrade expected', 426)
   }
 
-  await handleUpgrade(upgrade)
+  const { socket, head, res } = upgrade
+  await handleUpgrade({ socket, head })
 
   // the socket now belongs to the WebSocket: what tsoa writes to the response must not be sent
-  upgrade.res.detachSocket(upgrade.socket)
+  res.detachSocket(socket)
 }

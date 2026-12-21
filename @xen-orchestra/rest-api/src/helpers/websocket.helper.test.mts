@@ -48,9 +48,9 @@ describe('WebSocket upgrades', () => {
   after(() => server.close())
 
   // resolves with the socket if the upgrade is accepted
-  const upgrade = (path: string) =>
+  const upgrade = (path: string, base = BASE_URL) =>
     new Promise<{ response: IncomingMessage; socket?: Socket; head?: Buffer }>((resolve, reject) => {
-      request({ port, path: BASE_URL + path, headers: { connection: 'Upgrade', upgrade: 'echo' } })
+      request({ port, path: base + path, headers: { connection: 'Upgrade', upgrade: 'echo' } })
         .on('upgrade', (response, socket, head) => resolve({ response, socket, head }))
         .on('response', response => resolve({ response }))
         .on('error', reject)
@@ -84,5 +84,12 @@ describe('WebSocket upgrades', () => {
   it('refuses a request which is not an upgrade', async () => {
     const response = await fetch(`http://localhost:${port}${BASE_URL}/echo`)
     assert.equal(response.status, 426)
+    assert.equal(response.headers.get('upgrade'), 'websocket')
+  })
+
+  it('routes an upgrade whatever the case of the URL, like express', async () => {
+    const { response, socket } = await upgrade('/echo', BASE_URL.toUpperCase())
+    assert.equal(response.statusCode, 101)
+    socket!.destroy()
   })
 })
