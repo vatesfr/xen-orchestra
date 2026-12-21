@@ -1,6 +1,7 @@
 import { xoKubernetesNodeArg } from '@/modules/kubernetes/jobs/xo-kubernetes-node-args.ts'
 import { useXoKubernetesClusterCollection } from '@/modules/kubernetes/remote-resources/use-xo-kubernetes-cluster-collection.ts'
 import type { XoKubernetesNode } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
@@ -11,6 +12,7 @@ export const useXoKubernetesNodeReconciliationPauseJob = defineJob(
   () => {
     const { t } = useI18n()
     const { getClusterById } = useXoKubernetesClusterCollection()
+    const { requireAdmin } = useJobPrivilegeRequirement()
 
     return {
       async run(node: XoKubernetesNode) {
@@ -25,6 +27,8 @@ export const useXoKubernetesNodeReconciliationPauseJob = defineJob(
         if (isRunning) {
           throw new JobRunningError(t('job:node-pause-reconciliation:in-progress'))
         }
+
+        requireAdmin()
 
         if (getClusterById(node.$cluster)?.is_upgrading) {
           throw new JobError(t('cluster-being-upgraded'))

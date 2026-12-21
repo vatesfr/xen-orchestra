@@ -2,6 +2,7 @@ import { xoKubernetesClusterArg } from '@/modules/kubernetes/jobs/xo-kubernetes-
 import { upgradePayloadArg } from '@/modules/kubernetes/jobs/xo-kubernetes-cluster-upgrade-args.ts'
 import type { XoKubernetesCluster } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
 import { isClusterUpgradable } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
@@ -17,6 +18,8 @@ export const useXoKubernetesClusterUpgradeJob = defineJob(
   () => {
     const { t } = useI18n()
 
+    const { requireAdmin } = useJobPrivilegeRequirement()
+
     return {
       async run(cluster: XoKubernetesCluster, payload: KubernetesClusterUpgradePayload): Promise<void> {
         await fetchPost(`kubernetes/clusters/${cluster.id}/upgrades`, payload)
@@ -31,6 +34,8 @@ export const useXoKubernetesClusterUpgradeJob = defineJob(
         if (!cluster) {
           throw new JobError(t('job:cluster-upgrade:missing-cluster'))
         }
+
+        requireAdmin()
 
         if (!isClusterUpgradable(cluster)) {
           throw new JobError(t('job:cluster-upgrade:not-upgradable'))

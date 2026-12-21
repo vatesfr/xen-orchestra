@@ -12,6 +12,7 @@ export function useKubernetesNodeUncordon(rawNode: MaybeRefOrGetter<XoKubernetes
     canRun: canUncordonNode,
     isRunning: isUncordoningNode,
     errorMessage: uncordonNodeErrorMessage,
+    isRestricted: isUncordonNodeRestricted,
   } = useXoKubernetesNodeUncordonJob(node)
 
   const { $context } = useXoKubernetesNodeCollection()
@@ -27,5 +28,5 @@ export function useKubernetesNodeUncordon(rawNode: MaybeRefOrGetter<XoKubernetes
     }
   }
 
-  return { uncordonNode, canUncordonNode, isUncordoningNode, uncordonNodeErrorMessage }
+  return { uncordonNode, canUncordonNode, isUncordoningNode, uncordonNodeErrorMessage, isUncordonNodeRestricted }
 }

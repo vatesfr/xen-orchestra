@@ -12,6 +12,7 @@ export function useKubernetesClusterReconciliationPause(rawCluster: MaybeRefOrGe
     canRun: canPauseReconciliation,
     isRunning: isPausingReconciliation,
     errorMessage: pauseReconciliationErrorMessage,
+    isRestricted: isPauseReconciliationRestricted,
   } = useXoKubernetesClusterReconciliationPauseJob(cluster)
 
   const { open } = useOverlay({
@@ -28,5 +29,11 @@ export function useKubernetesClusterReconciliationPause(rawCluster: MaybeRefOrGe
     })
   }
 
-  return { pauseReconciliation, canPauseReconciliation, isPausingReconciliation, pauseReconciliationErrorMessage }
+  return {
+    pauseReconciliation,
+    canPauseReconciliation,
+    isPausingReconciliation,
+    pauseReconciliationErrorMessage,
+    isPauseReconciliationRestricted,
+  }
 }

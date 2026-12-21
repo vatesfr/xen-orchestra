@@ -5,6 +5,7 @@
     accent="brand"
     icon="fa:arrow-up"
     :disabled="!canUpgradeCluster"
+    :restricted="isUpgradeClusterRestricted"
     :busy="isUpgradingCluster"
     @click="upgradeCluster()"
   >
@@ -24,6 +25,11 @@ const { cluster } = defineProps<{
 
 const { t } = useI18n()
 
-const { upgradeCluster, canUpgradeCluster, isUpgradingCluster, upgradeClusterErrorMessage } =
-  useKubernetesClusterUpgrade(() => cluster)
+const {
+  upgradeCluster,
+  canUpgradeCluster,
+  isUpgradingCluster,
+  upgradeClusterErrorMessage,
+  isUpgradeClusterRestricted,
+} = useKubernetesClusterUpgrade(() => cluster)
 </script>

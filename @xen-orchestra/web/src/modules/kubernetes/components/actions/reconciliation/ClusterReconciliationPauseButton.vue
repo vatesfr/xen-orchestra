@@ -1,10 +1,11 @@
 <template>
   <MenuItem
     v-if="!cluster.is_reconciliation_paused"
-    v-tooltip="!canPauseReconciliation && pauseReconciliationErrorMessage"
+    v-tooltip="!canPauseReconciliation && !isPauseReconciliationRestricted && pauseReconciliationErrorMessage"
     icon="fa:pause"
     accent="warning"
     :disabled="!canPauseReconciliation"
+    :restricted="isPauseReconciliationRestricted"
     :busy="isPausingReconciliation"
     @click="pauseReconciliation()"
   >
@@ -25,6 +26,11 @@ const { cluster } = defineProps<{
 
 const { t } = useI18n()
 
-const { pauseReconciliation, canPauseReconciliation, isPausingReconciliation, pauseReconciliationErrorMessage } =
-  useKubernetesClusterReconciliationPause(() => cluster)
+const {
+  pauseReconciliation,
+  canPauseReconciliation,
+  isPausingReconciliation,
+  pauseReconciliationErrorMessage,
+  isPauseReconciliationRestricted,
+} = useKubernetesClusterReconciliationPause(() => cluster)
 </script>

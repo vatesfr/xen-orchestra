@@ -1,10 +1,11 @@
 <template>
   <MenuItem
     v-if="node.is_reconciliation_paused"
-    v-tooltip="!canResumeReconciliation && resumeReconciliationErrorMessage"
+    v-tooltip="!canResumeReconciliation && !isResumeReconciliationRestricted && resumeReconciliationErrorMessage"
     icon="fa:play"
     accent="neutral"
     :disabled="!canResumeReconciliation"
+    :restricted="isResumeReconciliationRestricted"
     :busy="isResumingReconciliation"
     @click="resumeReconciliation()"
   >
@@ -25,6 +26,11 @@ const { node } = defineProps<{
 
 const { t } = useI18n()
 
-const { resumeReconciliation, canResumeReconciliation, isResumingReconciliation, resumeReconciliationErrorMessage } =
-  useKubernetesNodeReconciliationResume(() => node)
+const {
+  resumeReconciliation,
+  canResumeReconciliation,
+  isResumingReconciliation,
+  resumeReconciliationErrorMessage,
+  isResumeReconciliationRestricted,
+} = useKubernetesNodeReconciliationResume(() => node)
 </script>

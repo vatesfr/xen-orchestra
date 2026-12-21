@@ -1,9 +1,10 @@
 <template>
   <MenuItem
-    v-tooltip="!canDrainNode && drainNodeErrorMessage"
+    v-tooltip="!canDrainNode && !isDrainNodeRestricted && drainNodeErrorMessage"
     icon="fa:eraser"
     accent="neutral"
     :disabled="!canDrainNode"
+    :restricted="isDrainNodeRestricted"
     :busy="isDrainingNode"
     @click="drainNode()"
   >
@@ -24,5 +25,6 @@ const { node } = defineProps<{
 
 const { t } = useI18n()
 
-const { drainNode, canDrainNode, isDrainingNode, drainNodeErrorMessage } = useKubernetesNodeDrain(() => node)
+const { drainNode, canDrainNode, isDrainingNode, drainNodeErrorMessage, isDrainNodeRestricted } =
+  useKubernetesNodeDrain(() => node)
 </script>

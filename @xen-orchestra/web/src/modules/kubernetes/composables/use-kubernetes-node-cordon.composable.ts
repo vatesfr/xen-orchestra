@@ -12,6 +12,7 @@ export function useKubernetesNodeCordon(rawNode: MaybeRefOrGetter<XoKubernetesNo
     canRun: canCordonNode,
     isRunning: isCordoningNode,
     errorMessage: cordonNodeErrorMessage,
+    isRestricted: isCordonNodeRestricted,
   } = useXoKubernetesNodeCordonJob(node)
 
   const { $context } = useXoKubernetesNodeCollection()
@@ -27,5 +28,5 @@ export function useKubernetesNodeCordon(rawNode: MaybeRefOrGetter<XoKubernetesNo
     }
   }
 
-  return { cordonNode, canCordonNode, isCordoningNode, cordonNodeErrorMessage }
+  return { cordonNode, canCordonNode, isCordoningNode, cordonNodeErrorMessage, isCordonNodeRestricted }
 }

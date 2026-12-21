@@ -5,6 +5,7 @@
     accent="brand"
     icon="action:edit"
     :disabled="!canEditCluster"
+    :restricted="isEditClusterRestricted"
     :busy="isEditingCluster"
     @click="editCluster()"
   >
@@ -24,7 +25,6 @@ const { cluster } = defineProps<{
 
 const { t } = useI18n()
 
-const { editCluster, canEditCluster, isEditingCluster, editClusterErrorMessage } = useKubernetesClusterEdit(
-  () => cluster
-)
+const { editCluster, canEditCluster, isEditingCluster, editClusterErrorMessage, isEditClusterRestricted } =
+  useKubernetesClusterEdit(() => cluster)
 </script>

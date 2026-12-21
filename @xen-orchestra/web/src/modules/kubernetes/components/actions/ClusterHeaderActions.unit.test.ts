@@ -22,7 +22,7 @@ function mountActions(cluster: XoKubernetesCluster = createKubernetesCluster()) 
   return mount(ClusterHeaderActions, { props: { cluster }, global: createGlobalTestConfig() })
 }
 
-// The labels of the actions showing "Permission required", inline or in the more actions menu
+// The labels of the menu items showing "Permission required"
 function findRestrictedActionLabels(wrapper: VueWrapper) {
   return wrapper
     .findAllComponents(MenuItem)
@@ -101,7 +101,12 @@ describe('when the quick actions do not fit', () => {
 })
 
 describe('for a user who is not an admin', () => {
-  it('restricts the actions they have no privilege for', async () => {
+  // Moves the quick actions into the more actions menu: inline, they are buttons, not menu items
+  beforeEach(() => {
+    collapsedCount.value = 2
+  })
+
+  it('restricts every action of a user without privileges', async () => {
     currentUserMock.logInUser()
 
     const wrapper = mountActions()
@@ -109,21 +114,25 @@ describe('for a user who is not an admin', () => {
     await openMoreActions(wrapper)
 
     expect(findRestrictedActionLabels(wrapper)).toEqual([
+      t('action:upgrade'),
+      t('action:edit-and-scale'),
+      t('action:pause-reconciliation'),
       t('action:download-kubeconfig-admin-file'),
       t('action:delete'),
     ])
   })
 
-  it('does not restrict the actions they have a privilege for', async () => {
-    currentUserMock.logInUser([
-      createPrivilege({ resource: 'kubernetes-cluster', action: 'read-config' }),
-      createPrivilege({ resource: 'kubernetes-cluster', action: 'delete' }),
-    ])
+  it('keeps the admin-only actions restricted for a user with every cluster privilege', async () => {
+    currentUserMock.logInUser([createPrivilege({ resource: 'kubernetes-cluster', action: '*' })])
 
     const wrapper = mountActions()
 
     await openMoreActions(wrapper)
 
-    expect(findRestrictedActionLabels(wrapper)).toEqual([])
+    expect(findRestrictedActionLabels(wrapper)).toEqual([
+      t('action:upgrade'),
+      t('action:edit-and-scale'),
+      t('action:pause-reconciliation'),
+    ])
   })
 })

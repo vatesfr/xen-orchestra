@@ -1,10 +1,11 @@
 <template>
   <MenuItem
     v-if="node.is_cordon"
-    v-tooltip="!canUncordonNode && uncordonNodeErrorMessage"
+    v-tooltip="!canUncordonNode && !isUncordonNodeRestricted && uncordonNodeErrorMessage"
     icon="fa:play"
     accent="neutral"
     :disabled="!canUncordonNode"
+    :restricted="isUncordonNodeRestricted"
     :busy="isUncordoningNode"
     @click="uncordonNode()"
   >
@@ -25,7 +26,6 @@ const { node } = defineProps<{
 
 const { t } = useI18n()
 
-const { uncordonNode, canUncordonNode, isUncordoningNode, uncordonNodeErrorMessage } = useKubernetesNodeUncordon(
-  () => node
-)
+const { uncordonNode, canUncordonNode, isUncordoningNode, uncordonNodeErrorMessage, isUncordonNodeRestricted } =
+  useKubernetesNodeUncordon(() => node)
 </script>

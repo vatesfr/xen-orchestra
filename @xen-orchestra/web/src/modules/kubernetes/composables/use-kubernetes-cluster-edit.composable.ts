@@ -17,6 +17,7 @@ export function useKubernetesClusterEdit(rawCluster: MaybeRefOrGetter<XoKubernet
     canRun: canEditCluster,
     isRunning: isEditingCluster,
     errorMessage: editClusterErrorMessage,
+    isRestricted: isEditClusterRestricted,
   } = useXoKubernetesClusterEditJob(cluster, payload)
 
   const { open } = useOverlay({
@@ -45,5 +46,5 @@ export function useKubernetesClusterEdit(rawCluster: MaybeRefOrGetter<XoKubernet
     return open({ props })
   }
 
-  return { editCluster, canEditCluster, isEditingCluster, editClusterErrorMessage }
+  return { editCluster, canEditCluster, isEditingCluster, editClusterErrorMessage, isEditClusterRestricted }
 }

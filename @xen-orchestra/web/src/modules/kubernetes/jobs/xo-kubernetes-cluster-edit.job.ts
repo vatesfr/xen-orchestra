@@ -6,6 +6,7 @@ import {
   isClusterDeleting,
   isClusterEditable,
 } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { fetchPut } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
@@ -21,6 +22,8 @@ export const useXoKubernetesClusterEditJob = defineJob(
   [xoKubernetesClusterArg, editPayloadArg],
   () => {
     const { t } = useI18n()
+
+    const { requireAdmin } = useJobPrivilegeRequirement()
 
     return {
       async run(cluster: XoKubernetesCluster, payload: KubernetesClusterEditPayload): Promise<void> {
@@ -39,6 +42,8 @@ export const useXoKubernetesClusterEditJob = defineJob(
         if (!cluster) {
           throw new JobError(t('job:cluster-edit:missing-cluster'))
         }
+
+        requireAdmin()
 
         if (isClusterDeleting(cluster)) {
           throw new JobError(t('cluster-being-deleted'))

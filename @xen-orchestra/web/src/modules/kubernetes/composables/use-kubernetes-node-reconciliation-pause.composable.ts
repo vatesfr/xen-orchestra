@@ -12,6 +12,7 @@ export function useKubernetesNodeReconciliationPause(rawNode: MaybeRefOrGetter<X
     canRun: canPauseReconciliation,
     isRunning: isPausingReconciliation,
     errorMessage: pauseReconciliationErrorMessage,
+    isRestricted: isPauseReconciliationRestricted,
   } = useXoKubernetesNodeReconciliationPauseJob(node)
 
   const { open } = useOverlay({
@@ -28,5 +29,11 @@ export function useKubernetesNodeReconciliationPause(rawNode: MaybeRefOrGetter<X
     })
   }
 
-  return { pauseReconciliation, canPauseReconciliation, isPausingReconciliation, pauseReconciliationErrorMessage }
+  return {
+    pauseReconciliation,
+    canPauseReconciliation,
+    isPausingReconciliation,
+    pauseReconciliationErrorMessage,
+    isPauseReconciliationRestricted,
+  }
 }

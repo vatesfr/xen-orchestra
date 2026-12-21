@@ -12,6 +12,7 @@ export function useKubernetesNodeDrain(rawNode: MaybeRefOrGetter<XoKubernetesNod
     canRun: canDrainNode,
     isRunning: isDrainingNode,
     errorMessage: drainNodeErrorMessage,
+    isRestricted: isDrainNodeRestricted,
   } = useXoKubernetesNodeDrainJob(node)
 
   const { $context } = useXoKubernetesNodeCollection()
@@ -27,5 +28,5 @@ export function useKubernetesNodeDrain(rawNode: MaybeRefOrGetter<XoKubernetesNod
     }
   }
 
-  return { drainNode, canDrainNode, isDrainingNode, drainNodeErrorMessage }
+  return { drainNode, canDrainNode, isDrainingNode, drainNodeErrorMessage, isDrainNodeRestricted }
 }

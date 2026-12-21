@@ -1,10 +1,11 @@
 <template>
   <MenuItem
     v-if="!node.is_cordon"
-    v-tooltip="!canCordonNode && cordonNodeErrorMessage"
+    v-tooltip="!canCordonNode && !isCordonNodeRestricted && cordonNodeErrorMessage"
     icon="fa:pause"
     accent="neutral"
     :disabled="!canCordonNode"
+    :restricted="isCordonNodeRestricted"
     :busy="isCordoningNode"
     @click="cordonNode()"
   >
@@ -25,5 +26,6 @@ const { node } = defineProps<{
 
 const { t } = useI18n()
 
-const { cordonNode, canCordonNode, isCordoningNode, cordonNodeErrorMessage } = useKubernetesNodeCordon(() => node)
+const { cordonNode, canCordonNode, isCordoningNode, cordonNodeErrorMessage, isCordonNodeRestricted } =
+  useKubernetesNodeCordon(() => node)
 </script>

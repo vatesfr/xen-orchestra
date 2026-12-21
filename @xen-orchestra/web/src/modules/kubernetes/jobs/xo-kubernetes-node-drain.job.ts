@@ -1,11 +1,14 @@
 import { xoKubernetesNodeArg } from '@/modules/kubernetes/jobs/xo-kubernetes-node-args.ts'
 import type { XoKubernetesNode } from '@/modules/kubernetes/types/xo-kubernetes.type.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
 
 export const useXoKubernetesNodeDrainJob = defineJob('kubernetes-node.drain', [xoKubernetesNodeArg], () => {
   const { t } = useI18n()
+
+  const { requireAdmin } = useJobPrivilegeRequirement()
 
   return {
     async run(node: XoKubernetesNode) {
@@ -20,6 +23,8 @@ export const useXoKubernetesNodeDrainJob = defineJob('kubernetes-node.drain', [x
       if (isRunning) {
         throw new JobRunningError(t('job:node-drain:in-progress'))
       }
+
+      requireAdmin()
 
       if (node.node_name === undefined) {
         throw new JobError(t('job:node-drain:not-registered'))
