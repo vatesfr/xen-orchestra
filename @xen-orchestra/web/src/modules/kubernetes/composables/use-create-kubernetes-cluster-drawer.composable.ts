@@ -1,6 +1,6 @@
 import { useXoKubernetesClusterCreateJob } from '@/modules/kubernetes/jobs/xo-kubernetes-cluster-create.job.ts'
 import type { KubernetesClusterCreatePayload } from '@/modules/kubernetes/jobs/xo-kubernetes-cluster-create.job.ts'
-import { useXoCurrentUserResource } from '@/modules/user/remote-resources/use-xo-current-user.ts'
+import { useXoCurrentUser } from '@/modules/user/remote-resources/use-xo-current-user.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { ref } from 'vue'
@@ -10,7 +10,7 @@ export function useCreateKubernetesClusterDrawer() {
 
   const { run, isRunning } = useXoKubernetesClusterCreateJob(payload)
 
-  const { currentUser } = useXoCurrentUserResource()
+  const { currentUser } = useXoCurrentUser()
 
   const { open: openDrawer } = useOverlay({
     component: () => import('@/modules/kubernetes/components/drawer/CreateClusterDrawer.vue'),
