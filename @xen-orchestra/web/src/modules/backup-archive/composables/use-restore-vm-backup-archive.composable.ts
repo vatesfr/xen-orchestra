@@ -15,7 +15,7 @@ import type { FrontXoVmBackupArchive } from '@/modules/backup-archive/remote-res
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { reactiveComputed } from '@vueuse/core'
-import { type MaybeRefOrGetter, ref } from 'vue'
+import { computed, type MaybeRefOrGetter, ref } from 'vue'
 
 export function useRestoreVmBackupArchive(rawBackupArchive: MaybeRefOrGetter<FrontXoVmBackupArchive>) {
   const backupArchive = toComputed(rawBackupArchive)
@@ -26,11 +26,24 @@ export function useRestoreVmBackupArchive(rawBackupArchive: MaybeRefOrGetter<Fro
 
   const downloadFilesPayload = ref<VmBackupArchiveDownloadFilesPayload>()
 
-  const { run: runRestoreVm } = useXoBackupArchiveRestoreVmJob(backupArchive, restoreVmPayload)
+  const { run: runRestoreVm, isRestricted: isRestoreVmRestricted } = useXoBackupArchiveRestoreVmJob(
+    backupArchive,
+    restoreVmPayload
+  )
 
-  const { run: runAttachDisk } = useXoBackupArchiveAttachDiskJob(backupArchive, attachDiskPayload)
+  const { run: runAttachDisk, isRestricted: isAttachDiskRestricted } = useXoBackupArchiveAttachDiskJob(
+    backupArchive,
+    attachDiskPayload
+  )
 
-  const { run: runDownloadFiles } = useXoBackupArchiveDownloadFilesJob(downloadFilesPayload)
+  const { run: runDownloadFiles, isRestricted: isDownloadFilesRestricted } = useXoBackupArchiveDownloadFilesJob(
+    backupArchive,
+    downloadFilesPayload
+  )
+
+  const isRestoreVmBackupArchiveRestricted = computed(
+    () => isRestoreVmRestricted.value && isAttachDiskRestricted.value && isDownloadFilesRestricted.value
+  )
 
   const { open } = useOverlay({
     component: () => import('@/modules/backup-archive/components/drawer/RestoreVmBackupArchiveDrawer.vue'),
@@ -65,5 +78,6 @@ export function useRestoreVmBackupArchive(rawBackupArchive: MaybeRefOrGetter<Fro
 
   return {
     restoreVmBackupArchive,
+    isRestoreVmBackupArchiveRestricted,
   }
 }

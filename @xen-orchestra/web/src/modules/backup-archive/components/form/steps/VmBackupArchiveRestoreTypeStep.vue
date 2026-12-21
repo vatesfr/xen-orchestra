@@ -15,18 +15,13 @@
         accent="brand"
         :value="option.value"
         :icon="option.icon"
+        :description="option.description"
         :disabled="option.disabled"
+        :disabled-reason="option.disabledReason"
       >
         {{ option.label }}
         <template v-if="option.tag !== undefined" #tag>
           <UiTag :accent="option.tag.accent" :variant="option.tag.variant">{{ option.tag.label }}</UiTag>
-        </template>
-        <template #description>
-          {{ option.description }}
-          <span v-if="option.disabledReason !== undefined" class="disabled-reason">
-            <VtsIcon name="fa:lock" size="small" />
-            {{ option.disabledReason }}
-          </span>
         </template>
       </UiRichRadioButton>
     </UiRichRadioButtonGroup>
@@ -41,7 +36,6 @@ import type {
 } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-form.ts'
 import { formatErrorMessage } from '@/shared/utils/form-error-message.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
-import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import UiGroupSubcategory from '@core/components/ui/group-subcategory/UiGroupSubcategory.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiLabel from '@core/components/ui/label/UiLabel.vue'
@@ -68,11 +62,5 @@ const errorMessage = computed(() => formatErrorMessage(error))
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
-
-  .disabled-reason {
-    display: flex;
-    align-items: center;
-    gap: 0.8rem;
-  }
 }
 </style>
