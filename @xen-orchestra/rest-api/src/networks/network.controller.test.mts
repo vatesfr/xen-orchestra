@@ -65,7 +65,7 @@ describe('updateNetworkActions', () => {
 })
 
 describe('NetworkController.updateNetwork', () => {
-  it('forwards only the seven declared fields to network_edit, with the ref of the network the route got', async () => {
+  it('forwards only the declared fields to network_edit, with the ref of the network the route got', async () => {
     const editCalls: unknown[][] = []
     const restApi = {
       getXapiObject: (id: string) => {
@@ -86,7 +86,6 @@ describe('NetworkController.updateNetwork', () => {
       automatic: true,
       defaultIsLocked: false,
       insecureNbd: false,
-      MTU: 9000,
       name_description: 'description',
       name_label: 'label',
       nbd: true,
@@ -102,7 +101,6 @@ describe('NetworkController.updateNetwork', () => {
           automatic: true,
           defaultIsLocked: false,
           insecureNbd: false,
-          MTU: 9000,
           name_description: 'description',
           name_label: 'label',
           nbd: true,

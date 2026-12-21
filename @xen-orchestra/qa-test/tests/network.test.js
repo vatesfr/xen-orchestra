@@ -122,14 +122,14 @@ describe('REST API — PATCH /networks/{id}', () => {
     await waitForNetwork({ automatic: false, defaultIsLocked: false })
   })
 
-  it('updates the MTU', async () => {
-    await admin.patch(networkPath, { MTU: 9000 })
+  it('changes the MTU', async () => {
+    await admin.post(`${networkPath}/actions/change_mtu?sync=true`, { MTU: 9000 })
     await waitForNetwork({ MTU: 9000 })
   })
 
   it('refuses an MTU below 68 or not an integer, and keeps the current one', async () => {
-    await rejectsWithStatus(admin.patch(networkPath, { MTU: 67 }), 422)
-    await rejectsWithStatus(admin.patch(networkPath, { MTU: 1450.5 }), 422)
+    await rejectsWithStatus(admin.post(`${networkPath}/actions/change_mtu?sync=true`, { MTU: 67 }), 422)
+    await rejectsWithStatus(admin.post(`${networkPath}/actions/change_mtu?sync=true`, { MTU: 1450.5 }), 422)
     assert.equal((await getNetwork()).MTU, 9000)
   })
 
@@ -195,7 +195,7 @@ describe('REST API — PATCH /networks/{id}', () => {
     })
 
     it('cannot change the MTU', async () => {
-      await rejectsWithStatus(user.patch(networkPath, { MTU: 1500 }), 403)
+      await rejectsWithStatus(user.post(`${networkPath}/actions/change_mtu?sync=true`, { MTU: 1500 }), 403)
       assert.equal((await getNetwork()).MTU, 9000)
     })
 

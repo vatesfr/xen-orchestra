@@ -7,6 +7,7 @@ import {
   Middlewares,
   Patch,
   Path,
+  Post,
   Put,
   Query,
   Request,
@@ -26,6 +27,7 @@ import { escapeUnsafeComplexMatcher } from '../helpers/utils.helper.mjs'
 import { genericAlarmsExample } from '../open-api/oa-examples/alarm.oa-example.mjs'
 import { network, networkIds, partialNetworks } from '../open-api/oa-examples/network.oa-example.mjs'
 import {
+  asynchronousActionResp,
   badRequestResp,
   forbiddenOperationResp,
   internalServerErrorResp,
@@ -36,14 +38,17 @@ import {
   type Unbrand,
 } from '../open-api/common/response.common.mjs'
 import { RestApi } from '../rest-api/rest-api.mjs'
+import type { CreateActionReturnType } from '../abstract-classes/base-controller.mjs'
 import type { SendObjects } from '../helpers/helper.type.mjs'
 import { XapiXoController } from '../abstract-classes/xapi-xo-controller.mjs'
 import { messageIds, partialMessages } from '../open-api/oa-examples/message.oa-example.mjs'
-import { partialTasks, taskIds } from '../open-api/oa-examples/task.oa-example.mjs'
+import { partialTasks, taskIds, taskLocation } from '../open-api/oa-examples/task.oa-example.mjs'
 import { acl, actionsFromBody } from '../middlewares/acl.middleware.mjs'
 import type { AuthenticatedRequest } from '../helpers/helper.type.mjs'
 
-type UpdateNetworkRequestBody = EditNetworkProps
+// MTU is changed by the change_mtu action, not a PATCH: its write replugs the network's PIFs and VIFs
+type UpdateNetworkRequestBody = Omit<EditNetworkProps, 'MTU'>
+type ChangeNetworkMtuRequestBody = Required<Pick<EditNetworkProps, 'MTU'>>
 
 // tsoa coerces a boolean body field (bodyCoercion: true): "true" in any case, or an array holding it, is true.
 // This runs before tsoa, so it must read the value the same way, or a string "true" would remove the other NBD
@@ -60,7 +65,6 @@ export function updateNetworkActions({ req }: { req: AuthenticatedRequest }) {
     'update:automatic',
     'update:defaultIsLocked',
     'update:insecureNbd',
-    'update:MTU',
     'update:name_description',
     'update:name_label',
     'update:nbd',
@@ -133,9 +137,8 @@ export class NetworkController extends XapiXoController<XoNetwork> {
 
   /**
    * Partial update of a network: only the fields present in the body are modified.
+   * To change the MTU, use `POST /networks/{id}/actions/change_mtu`.
    *
-   * Changing `MTU` unplugs and replugs the network's PIFs and the VIFs of its running VMs: their
-   * traffic is briefly interrupted.
    * `nbd` and `insecureNbd` are mutually exclusive; setting one to `false` only removes that purpose.
    * `automatic` adds the network to new VMs automatically; `defaultIsLocked` blocks the traffic of
    * VIFs with no allowed IP.
@@ -146,7 +149,7 @@ export class NetworkController extends XapiXoController<XoNetwork> {
    *   insecure NBD purpose); with `insecureNbd: true`, also action: update:nbd (it removes the NBD purpose)
    *
    * @example id "9fe12ca3-d75d-cfb0-492e-cfd2bc6c568f"
-   * @example body { "name_label": "backups", "MTU": 9000, "insecureNbd": true }
+   * @example body { "name_label": "backups", "insecureNbd": true }
    */
   @Extension('x-mcp-exposure', 'confirm')
   @Patch('{id}')
@@ -165,17 +168,60 @@ export class NetworkController extends XapiXoController<XoNetwork> {
   @Response(internalServerErrorResp.status, internalServerErrorResp.description)
   async updateNetwork(@Path() id: string, @Body() body: UpdateNetworkRequestBody): Promise<void> {
     const network = this.getXapiObject(id as XoNetwork['id'])
-    const { automatic, defaultIsLocked, insecureNbd, MTU, name_description, name_label, nbd } = body
+    const { automatic, defaultIsLocked, insecureNbd, name_description, name_label, nbd } = body
 
     // forward only the declared fields: the ACL above checked their privileges and the NBD purpose each one removes
     await network.$xapi.network_edit(network.$ref, {
       automatic,
       defaultIsLocked,
       insecureNbd,
-      MTU,
       name_description,
       name_label,
       nbd,
+    })
+  }
+
+  /**
+   * Change the MTU of a network.
+   * It unplugs and replugs the network's PIFs and the VIFs of its running VMs: their traffic is briefly
+   * interrupted. An MTU equal to the current one changes nothing.
+   *
+   * Required privilege:
+   * - resource: network, action: update:MTU
+   *
+   * @example id "9fe12ca3-d75d-cfb0-492e-cfd2bc6c568f"
+   * @example body { "MTU": 9000 }
+   */
+  @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/change_mtu')
+  @Middlewares([json(), acl({ resource: 'network', action: 'update:MTU', objectId: 'params.id' })])
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(noContentResp.status, noContentResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(invalidParametersResp.status, invalidParametersResp.description)
+  @Response(internalServerErrorResp.status, internalServerErrorResp.description)
+  changeNetworkMtu(
+    @Path() id: string,
+    @Body() body: ChangeNetworkMtuRequestBody,
+    @Query() sync?: boolean
+  ): CreateActionReturnType<void> {
+    const networkId = id as XoNetwork['id']
+    const { MTU } = body
+    const action = async () => {
+      const network = this.getXapiObject(networkId)
+      await network.$xapi.network_edit(network.$ref, { MTU })
+    }
+
+    return this.createAction<void>(action, {
+      sync,
+      statusCode: noContentResp.status,
+      taskProperties: {
+        name: 'change network MTU',
+        objectId: networkId,
+        params: { MTU },
+      },
     })
   }
 

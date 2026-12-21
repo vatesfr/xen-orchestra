@@ -12,8 +12,8 @@
 - [Backups/Replication] CBT is enabled on the replicated disks before the snapshot of the replicated VM. A disk whose CBT cannot be enabled is still replicated, with a warning in the backup log, except when the target storage repository does not support CBT (e.g. XOSTOR) (PR [#11071](https://github.com/vatesfr/xen-orchestra/pull/11071))
 - [XO6/Users] The user creation form now states that the email address is currently used for sign in (PR [#11099](https://github.com/vatesfr/xen-orchestra/pull/11099))
 - [Rolling Pool Update] A rolling pool update or reboot is refused when a running or paused VM has an `hvm_serial` value that an up-to-date XCP-ng host rejects, as the VM would crash during its migration. XO shows the VMs, the value and the commands to remove it (PR [#11084](https://github.com/vatesfr/xen-orchestra/pull/11084))
-- [REST API/Networks] A network's name, description, MTU, NBD, `automatic` flag and default locking mode can be changed with `PATCH /rest/v0/networks/{id}` (PR [#10991](https://github.com/vatesfr/xen-orchestra/pull/10991))
-- [REST API/Networks] Network creation accepts `name_label`, `name_description` and `MTU`, the names `PATCH /rest/v0/networks/{id}` takes, and `pifId`; `name`, `description`, `mtu` and `pif` are deprecated but still work (PR [#10991](https://github.com/vatesfr/xen-orchestra/pull/10991))
+- [REST API/Networks] A network's name, description, NBD, `automatic` flag and default locking mode can be changed with `PATCH /rest/v0/networks/{id}`, and its MTU with `POST /rest/v0/networks/{id}/actions/change_mtu` (PR [#10991](https://github.com/vatesfr/xen-orchestra/pull/10991))
+- [REST API/Networks] Network creation accepts `name_label`, `name_description` and `MTU`, the names `GET /rest/v0/networks/{id}` returns, and `pifId`; `name`, `description`, `mtu` and `pif` are deprecated but still work (PR [#10991](https://github.com/vatesfr/xen-orchestra/pull/10991))
 
 ### Bug fixes
 
