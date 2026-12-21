@@ -410,3 +410,169 @@ describe('ImportVmBackup#run() after an abort', () => {
     )
   })
 })
+
+describe('ImportVmBackup#estimateRestoreSize()', () => {
+  const VHD_BLOCK_SIZE = 2 * 1024 * 1024
+
+  // only what is needed to count the blocks of a disk: no data is ever read
+  function fakeDisk(blocks) {
+    const indexes = new Set(blocks)
+    return {
+      closed: false,
+      getBlockIndexes: () => [...indexes],
+      getBlockIndexesCount: () => indexes.size,
+      getBlockSize: () => VHD_BLOCK_SIZE,
+      getVirtualSize: () => 10 * VHD_BLOCK_SIZE,
+      hasBlock: index => indexes.has(index),
+      isDifferencing: () => false,
+      async close() {
+        this.closed = true
+      },
+    }
+  }
+
+  // an estimate only reads: any other call to XAPI would change the destination pool
+  const readOnlyXapi = (reads = {}) => ({
+    call(method, ...args) {
+      assert.fail(`unexpected XAPI call ${method}(${args.join(', ')})`)
+    },
+    ...reads,
+  })
+
+  function makeEstimator({
+    blocks = {},
+    mapVdisSrs,
+    metadataProps,
+    xapi = readOnlyXapi(),
+    useDifferentialRestore,
+  } = {}) {
+    const metadata = { ...makeMetadata(), ...metadataProps }
+    for (const vdi of Object.values(metadata.vdis)) {
+      vdi.virtual_size = 10 * VHD_BLOCK_SIZE
+    }
+    const opened = []
+    const adapter = {
+      ...makeAdapter(metadata),
+      readFullVmBackup() {
+        assert.fail('the XVA of a full backup must not be read')
+      },
+      readIncrementalVmBackup(_metadata, excludedVdiUuids) {
+        const vdis = pickBy(metadata.vdis, vdi => !excludedVdiUuids.has(vdi.uuid))
+        const disks = {}
+        for (const [ref, vdi] of Object.entries(vdis)) {
+          disks[ref] = fakeDisk(blocks[vdi.uuid] ?? [])
+          opened.push(disks[ref])
+        }
+        return { disks, vbds: metadata.vbds, vdis, version: '1.0.0', vifs: {}, vm: metadata.vm, vtpms: [] }
+      },
+    }
+    const liveMount = makeLiveMount()
+    const importer = new ImportVmBackup({
+      adapter,
+      liveMount,
+      metadata,
+      settings: { mapVdisSrs, useDifferentialRestore },
+      srUuid: DEFAULT_SR,
+      xapi,
+    })
+    return { adapter, importer, liveMount, opened }
+  }
+
+  it('is the size of the XVA for a full backup', async () => {
+    const { importer } = makeEstimator({ metadataProps: { mode: 'full', size: 1234 } })
+
+    assert.deepEqual(await importer.estimateRestoreSize(), { size: 1234, disks: {} })
+  })
+
+  it('counts the blocks of each disk of an incremental backup', async () => {
+    const { importer } = makeEstimator({ blocks: { [SYSTEM.uuid]: [0, 1, 2], [DATA.uuid]: [5] } })
+
+    assert.deepEqual(await importer.estimateRestoreSize(), {
+      size: 4 * VHD_BLOCK_SIZE,
+      disks: {
+        [SYSTEM.uuid]: { method: 'transfer', size: 3 * VHD_BLOCK_SIZE },
+        [DATA.uuid]: { method: 'transfer', size: VHD_BLOCK_SIZE },
+      },
+    })
+  })
+
+  it('counts nothing for an ignored disk, and does not open it', async () => {
+    const { importer, opened } = makeEstimator({
+      blocks: { [SYSTEM.uuid]: [0], [DATA.uuid]: [0, 1] },
+      mapVdisSrs: { [DATA.uuid]: { type: 'ignore' } },
+    })
+
+    const { size, disks } = await importer.estimateRestoreSize()
+
+    assert.equal(size, VHD_BLOCK_SIZE)
+    assert.deepEqual(disks[DATA.uuid], { method: 'ignore', size: 0 })
+    assert.equal(opened.length, 1)
+  })
+
+  it('counts nothing for a live mounted disk, and mounts nothing', async () => {
+    const { importer, liveMount, opened } = makeEstimator({
+      blocks: { [SYSTEM.uuid]: [0], [DATA.uuid]: [0, 1] },
+      mapVdisSrs: { [DATA.uuid]: { type: 'live-mount', host: HOST } },
+    })
+
+    const { size, disks } = await importer.estimateRestoreSize()
+
+    assert.equal(size, VHD_BLOCK_SIZE)
+    assert.deepEqual(disks[DATA.uuid], { method: 'live-mount', size: 0 })
+    assert.deepEqual(liveMount.mounted, [])
+    assert.equal(opened.length, 1)
+  })
+
+  it('closes every disk it opened', async () => {
+    const { importer, opened } = makeEstimator({ blocks: { [SYSTEM.uuid]: [0], [DATA.uuid]: [0] } })
+
+    await importer.estimateRestoreSize()
+
+    assert.equal(opened.length, 2)
+    assert.ok(opened.every(disk => disk.closed))
+  })
+
+  it('closes every disk it opened when it fails', async () => {
+    const { adapter, importer, opened } = makeEstimator()
+    const { readIncrementalVmBackup } = adapter
+    adapter.readIncrementalVmBackup = (...args) => {
+      const backup = readIncrementalVmBackup(...args)
+      backup.disks[DATA.ref].getBlockIndexesCount = () => {
+        throw new Error('unreadable block table')
+      }
+      return backup
+    }
+
+    await assert.rejects(importer.estimateRestoreSize(), /unreadable block table/)
+    assert.equal(opened.length, 2)
+    assert.ok(opened.every(disk => disk.closed))
+  })
+
+  // a snapshot whose backup is the very file being restored is cloned as is: nothing is sent
+  it('counts nothing for a disk which reuses a snapshot as is', async () => {
+    const metadata = makeMetadata()
+    const snapshot = { uuid: DATA.uuid, type: 'user', snapshot_time: 1, $SR: { uuid: DEFAULT_SR } }
+    const { adapter, importer } = makeEstimator({
+      mapVdisSrs: { [SYSTEM.uuid]: { type: 'ignore' } },
+      useDifferentialRestore: true,
+      xapi: readOnlyXapi({
+        getRecordByUuid: (type, uuid) => (uuid === DATA.liveUuid ? { snapshots: ['OpaqueRef:snapshot'] } : undefined),
+        getRecord: () => snapshot,
+      }),
+    })
+    adapter.listVmBackups = () => [{ vdis: metadata.vdis, vhds: metadata.vhds }]
+    adapter._handler = {
+      openFile() {
+        assert.fail('a reused snapshot must not open the backup chain')
+      },
+    }
+
+    assert.deepEqual(await importer.estimateRestoreSize(), {
+      size: 0,
+      disks: {
+        [SYSTEM.uuid]: { method: 'ignore', size: 0 },
+        [DATA.uuid]: { method: 'snapshot', size: 0 },
+      },
+    })
+  })
+})

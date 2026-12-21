@@ -16,6 +16,7 @@ import { NegativeDisk } from '@xen-orchestra/disk-transform'
 import { normalizeVdiRestoreTargets } from './_vdiRestoreTargets.mjs'
 import { openDiskChain } from '@xen-orchestra/backup-archive/disks'
 import { resetVmOtherConfig } from './_otherConfig.mjs'
+import { estimateDiskTransferSize } from './_restoreSize.mjs'
 
 const { debug, info, warn } = createLogger('xo:backups:importVmBackup')
 async function resolveUuid(xapi, cache, uuid, type) {
@@ -236,23 +237,88 @@ export class ImportVmBackup {
     }
   }
 
-  async _decorateIncrementalVmMetadata() {
-    const { additionalVmTag, useDifferentialRestore } = this._importIncrementalVmSettings
+  /**
+   * Open the disks an incremental restore reads, as the restore would, without changing anything on
+   * the destination pool: shared by the restore and its estimate, so both pick the same disks.
+   *
+   * The caller owns the opened disks: on success, it is the one closing them.
+   */
+  async #openIncrementalDisks() {
     const targets = this._vdiRestoreTargets
 
     this.#checkTargetsMatchBackup()
 
     // a live mounted disk stays on the backup repository and is served from there, so it is left
-    // out of the disks to read, exactly like an ignored one, then added back below
-    const liveMountedVdiUuids = targets.getLiveMountedVdiUuids()
-    const excludedVdiUuids = new Set([...targets.getIgnoredVdiUuids(), ...liveMountedVdiUuids])
+    // out of the disks to read, exactly like an ignored one
+    const excludedVdiUuids = new Set([...targets.getIgnoredVdiUuids(), ...targets.getLiveMountedVdiUuids()])
 
-    let backup
-    if (useDifferentialRestore) {
-      backup = await this._reuseNearestSnapshot(excludedVdiUuids)
-    } else {
-      backup = await this._adapter.readIncrementalVmBackup(this._metadata, excludedVdiUuids)
+    return this._importIncrementalVmSettings.useDifferentialRestore
+      ? this._reuseNearestSnapshot(excludedVdiUuids)
+      : this._adapter.readIncrementalVmBackup(this._metadata, excludedVdiUuids)
+  }
+
+  #assertNoLiveMountOfFullBackup() {
+    if (this._vdiRestoreTargets.getLiveMountedVdiUuids().size > 0) {
+      // a full backup is a single XVA stream: there is no per disk handling at all
+      throw new Error('live mounting a disk is only supported when restoring an incremental backup')
     }
+  }
+
+  /**
+   * How much data restoring this backup with these settings would send to the destination pool, without
+   * restoring it.
+   *
+   * Exact at the time of the call: a differential restore depends on the snapshots on the destination
+   * pool, and falls back to a full transfer of a disk whose snapshot is gone by then. Only the data is
+   * counted, not the headers and block tables of the streams.
+   *
+   * @returns {Promise<{ size: number, disks: Record<string, { method: 'transfer' | 'differential' | 'snapshot' | 'ignore' | 'live-mount', size: number }> }>}
+   * `disks` is keyed by the uuid of the VDI as stored in the backup, empty for a full backup
+   */
+  async estimateRestoreSize() {
+    const metadata = this._metadata
+    if (metadata.mode === 'full') {
+      this.#assertNoLiveMountOfFullBackup()
+      return { size: metadata.size, disks: {} }
+    }
+    assert.strictEqual(metadata.mode, 'delta')
+
+    const targets = this._vdiRestoreTargets
+    const backup = await this.#openIncrementalDisks()
+    try {
+      const disks = {}
+      let size = 0
+      for (const [vdiRef, { uuid }] of Object.entries(metadata.vdis)) {
+        const { type } = targets.get(uuid)
+        let estimate
+        if (type === 'ignore' || type === 'live-mount') {
+          estimate = { method: type, size: 0 }
+        } else {
+          const disk = backup.disks[vdiRef]
+          const vdi = backup.vdis[vdiRef]
+          if (disk === undefined) {
+            // `_reuseNearestSnapshot` found a snapshot holding exactly this backup: it is cloned as is
+            estimate = { method: 'snapshot', size: 0 }
+          } else {
+            estimate = {
+              method: vdi.baseVdi === undefined ? 'transfer' : 'differential',
+              size: estimateDiskTransferSize(disk, vdi),
+            }
+          }
+        }
+        disks[uuid] = estimate
+        size += estimate.size
+      }
+      return { size, disks }
+    } finally {
+      await Promise.all(Object.values(backup.disks).map(disk => disk.close()))
+    }
+  }
+
+  async _decorateIncrementalVmMetadata() {
+    const { additionalVmTag } = this._importIncrementalVmSettings
+
+    const backup = await this.#openIncrementalDisks()
     const xapi = this._xapi
 
     const cache = new Map()
@@ -421,10 +487,7 @@ export class ImportVmBackup {
     const { newMacAddresses, vmNamePrefix, additionalVmTag } = this._importIncrementalVmSettings
     let backup
     if (isFull) {
-      if (this._vdiRestoreTargets.getLiveMountedVdiUuids().size > 0) {
-        // a full backup is a single XVA stream: there is no per disk handling at all
-        throw new Error('live mounting a disk is only supported when restoring an incremental backup')
-      }
+      this.#assertNoLiveMountOfFullBackup()
       backup = await adapter.readFullVmBackup(metadata)
       sizeContainer.readTask = new SourceReadTask('read')
       watchStreamSize(backup, sizeContainer)

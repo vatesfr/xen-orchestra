@@ -13,6 +13,7 @@ import type {
   XoSr,
   XoVm,
   XoVmBackupArchive,
+  XoVmBackupRestoreSizeEstimate,
 } from '@vates/types'
 
 import type { RestApi } from '../rest-api/rest-api.mjs'
@@ -326,5 +327,20 @@ export class BackupArchiveService {
     await this.getVmBackupArchive(id)
 
     return this.#restApi.xoApp.importVmBackupNg(id, srId, settings)
+  }
+
+  /**
+   * How much data restoring a VM backup archive on the given SR, with these settings, would transfer.
+   *
+   * Throws `noSuchObject` if the id is not the one of an existing VM backup archive.
+   */
+  async estimateRestoreSize(
+    id: XoVmBackupArchive['id'],
+    srId: XoSr['id'],
+    settings?: Parameters<XoApp['estimateVmBackupRestoreSize']>[2]
+  ): Promise<XoVmBackupRestoreSizeEstimate> {
+    await this.getVmBackupArchive(id)
+
+    return this.#restApi.xoApp.estimateVmBackupRestoreSize(id, srId, settings)
   }
 }

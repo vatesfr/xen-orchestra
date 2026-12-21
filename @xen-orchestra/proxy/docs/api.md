@@ -149,6 +149,24 @@ declare namespace backup {
     port: number
   }
 
+  interface RestoreSizeEstimate {
+    // bytes a restore would transfer: the data only, not the headers of the disk streams
+    size: number
+    // per disk, keyed by the uuid the disk has in the backup, empty for a full backup
+    disks: Record<string, { method: 'transfer' | 'differential' | 'snapshot' | 'ignore' | 'live-mount'; size: number }>
+  }
+
+  // How much data `importVmBackup` would transfer with the same parameters, without restoring
+  // anything. Exact at the time of the call: a differential restore depends on the snapshots
+  // present on the destination pool then.
+  function estimateVmBackupRestoreSize(_: {
+    backupId: string
+    remote: Remote
+    settings?: { mapVdisSrs?: object; useDifferentialRestore?: boolean }
+    srUuid: string
+    xapi: Xapi
+  }): RestoreSizeEstimate
+
   interface RestoredVm {
     // UUID of the restored VM
     id: string

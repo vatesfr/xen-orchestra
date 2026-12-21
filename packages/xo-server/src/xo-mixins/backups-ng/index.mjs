@@ -42,6 +42,9 @@ const logger = createLogger('xo:xo-mixins:backups-ng')
  */
 
 // a remote whose listing failed is not listed again before this delay
+// JSON-RPC code of a method the proxy does not implement
+const METHOD_NOT_FOUND = -32601
+
 const LISTING_RETRY_DELAY = 30e3
 const LISTING_TIMEOUT = 30e3
 const LISTING_RETRY_MAX_DELAY = 60 * 60 * 1e3 // cap at 1h
@@ -802,6 +805,58 @@ export default class BackupNg {
       return result.id
     } finally {
       this._runningRestores.delete(rootTaskId)
+    }
+  }
+
+  /**
+   * How much data `importVmBackupNg()` would transfer with the same parameters, without restoring anything: see
+   * `ImportVmBackup#estimateRestoreSize()`.
+   *
+   * Run where the restore would run: on the proxy of the backup repository, if it has one.
+   *
+   * @param {XoVmBackupArchive['id']} id
+   * @param {import('@vates/types').XoSr['id']} srId
+   * @param {object} [settings] - as `importVmBackupNg()` takes them
+   */
+  async estimateVmBackupRestoreSize(id, srId, settings) {
+    const app = this._app
+    const sr = app.getXapi(srId).getObject(srId)
+
+    const { metadataFilename, remoteId } = parseVmBackupId(id)
+    const remote = await app.getRemoteWithCredentials(remoteId)
+
+    if (remote.proxy === undefined) {
+      return Disposable.use(app.getBackupsRemoteAdapter(remote), async adapter =>
+        new ImportVmBackup({
+          adapter,
+          metadata: await adapter.readVmBackupMetadata(metadataFilename),
+          settings,
+          srUuid: sr.uuid,
+          xapi: app.getXapi(srId),
+        }).estimateRestoreSize()
+      )
+    }
+
+    // httpProxy is ignored when using XO Proxy
+    const { allowUnauthorized, host, password, username } = await app.getXenServerWithCredentials(
+      app.getXenServerIdByObject(sr.$id)
+    )
+    try {
+      return await app.callProxyMethod(remote.proxy, 'backup.estimateVmBackupRestoreSize', {
+        backupId: metadataFilename,
+        remote: { url: remote.url, options: remote.options },
+        settings,
+        srUuid: sr.uuid,
+        xapi: { allowUnauthorized, credentials: { username, password }, url: host },
+      })
+    } catch (error) {
+      // a proxy which predates this method answers `method not found`, which says nothing about what is missing
+      if (error?.code === METHOD_NOT_FOUND) {
+        throw new Error(`the proxy ${remote.proxy} is too old to estimate the size of a restore, upgrade it`, {
+          cause: error,
+        })
+      }
+      throw error
     }
   }
 

@@ -17,6 +17,13 @@ import { toQcow2Stream } from '@xen-orchestra/qcow2'
 
 const ensureArray = value => (value === undefined ? [] : Array.isArray(value) ? value : [value])
 
+export function getVdiFormat(vdi) {
+  if (vdi.virtual_size > VHD_MAX_SIZE) {
+    return 'qcow2'
+  }
+  return 'vhd'
+}
+
 // The dynamic memory range MUST respect this inequality at any moment: static_min <= dynamic_min <= dynamic_max <= static_max.
 // VM.set_memory_limits sets all four fields atomically, so there is no intermediate state for XAPI to reject
 export async function updateMemoryFields(xapi, targetVm, vmRecord) {
@@ -378,13 +385,12 @@ export const importIncrementalVm = defer(async function importIncrementalVm(
         await disk.init()
       }
 
-      let stream, format
-      if (vdi.virtual_size > VHD_MAX_SIZE) {
+      const format = getVdiFormat(vdi)
+      let stream
+      if (format === 'qcow2') {
         stream = await toQcow2Stream(disk)
-        format = 'qcow2'
       } else {
         stream = await toVhdStream(disk)
-        format = 'vhd'
       }
 
       await vdi.$importContent(stream, { signal, format })

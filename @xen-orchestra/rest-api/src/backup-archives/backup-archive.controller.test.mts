@@ -334,3 +334,192 @@ describe('getArchiveIdsToCheckForDeletion()', () => {
     assert.deepEqual(getIds('admin', { ids: [archiveId] }), [])
   })
 })
+
+describe('BackupArchiveController.estimateRestoreSize', () => {
+  const ESTIMATE = { size: 42, disks: {} }
+
+  let estimateCalls: unknown[][]
+  let controller: BackupArchiveController
+  let archiveMode: 'delta' | 'full'
+  let restApi: RestApi
+  let service: BackupArchiveService
+
+  beforeEach(() => {
+    estimateCalls = []
+    archiveMode = 'delta'
+
+    restApi = {
+      // an estimate mounts nothing: a user who is not an administrator may name a live mount
+      getCurrentUser: () => ({ id: 'user', permission: 'none' }),
+      getObject: (id: string, type: string) => {
+        if (KNOWN_OBJECTS[id] !== type) {
+          throw noSuchObject(id, type)
+        }
+        return { id, uuid: id, type }
+      },
+      tasks: {
+        create: () => assert.fail('an estimate is a read, not a task'),
+      },
+    } as unknown as RestApi
+
+    service = {
+      getVmBackupArchive: async (id: string) => {
+        if (id !== ARCHIVE_ID) {
+          throw noSuchObject(id, 'backup-archive')
+        }
+        return { id, mode: archiveMode, disks: [{ uuid: 'disk-1' }, { uuid: 'disk-2' }, { uuid: 'disk-3' }] }
+      },
+      estimateRestoreSize: async (...args: unknown[]) => {
+        estimateCalls.push(args)
+        return ESTIMATE
+      },
+    } as unknown as BackupArchiveService
+
+    controller = new BackupArchiveController(restApi, service)
+  })
+
+  it('returns the estimate, with the settings named as the restore takes them', async () => {
+    const body = {
+      srId: SR_ID,
+      useDifferentialRestore: true,
+      targetByDiskUuid: {
+        'disk-1': { type: 'restore' as const, srId: OTHER_SR_ID },
+        'disk-2': { type: 'live-mount' as const, hostId: HOST_ID, cacheSrId: CACHE_SR_ID },
+        'disk-3': { type: 'ignore' as const },
+      },
+    }
+
+    assert.deepEqual(await controller.estimateRestoreSize(ARCHIVE_ID, body), ESTIMATE)
+    assert.deepEqual(estimateCalls, [
+      [
+        ARCHIVE_ID,
+        SR_ID,
+        {
+          useDifferentialRestore: true,
+          mapVdisSrs: {
+            'disk-1': { type: 'restore', sr: OTHER_SR_ID },
+            'disk-2': { type: 'live-mount', host: HOST_ID, cacheSr: CACHE_SR_ID },
+            'disk-3': { type: 'ignore' },
+          },
+        },
+      ],
+    ])
+  })
+
+  it('passes no settings when none are given', async () => {
+    assert.deepEqual(await controller.estimateRestoreSize(ARCHIVE_ID, { srId: SR_ID }), ESTIMATE)
+    assert.deepEqual(estimateCalls, [[ARCHIVE_ID, SR_ID, {}]])
+  })
+
+  for (const [label, id] of [
+    ['an unknown archive', ARCHIVE_ID.replace('20250801', '20250802')],
+    ['an XO config backup archive', CONFIG_ARCHIVE_ID],
+  ] as const) {
+    it(`rejects ${label}`, async () => {
+      await assert.rejects(controller.estimateRestoreSize(id, { srId: SR_ID }), error =>
+        noSuchObject.is(error, { id, type: 'backup-archive' })
+      )
+      assert.deepEqual(estimateCalls, [])
+    })
+  }
+
+  it('rejects an unknown SR', async () => {
+    await assert.rejects(controller.estimateRestoreSize(ARCHIVE_ID, { srId: 'unknown-sr' }), error =>
+      noSuchObject.is(error, { id: 'unknown-sr', type: 'SR' })
+    )
+    assert.deepEqual(estimateCalls, [])
+  })
+
+  it('rejects a disk which is not part of the archive', async () => {
+    await assert.rejects(
+      controller.estimateRestoreSize(ARCHIVE_ID, {
+        srId: SR_ID,
+        targetByDiskUuid: { 'unknown-disk': { type: 'ignore' } },
+      }),
+      error => invalidParameters.is(error)
+    )
+    assert.deepEqual(estimateCalls, [])
+  })
+
+  it('rejects a disk map on a full backup', async () => {
+    archiveMode = 'full'
+
+    await assert.rejects(
+      controller.estimateRestoreSize(ARCHIVE_ID, { srId: SR_ID, targetByDiskUuid: { 'disk-1': { type: 'ignore' } } }),
+      error => invalidParameters.is(error)
+    )
+    assert.deepEqual(estimateCalls, [])
+  })
+
+  // the same privileges as a restore: an estimate tells which snapshots exist on the destination SRs
+  describe('privileges', () => {
+    let privileges: unknown[]
+    let req: AuthenticatedRequest
+
+    beforeEach(() => {
+      privileges = []
+      if (iocContainer.isBound(RestApi)) {
+        iocContainer.unbind(RestApi)
+      }
+      iocContainer.bind(RestApi).toConstantValue({
+        getCurrentUser: () => ({ id: 'user', permission: 'none' }),
+        getObject: restApi.getObject,
+        ioc: { get: (id: unknown) => (id === BackupArchiveService ? service : undefined) },
+        xoApp: { getAclV2UserPrivileges: async () => privileges },
+      } as unknown as RestApi)
+
+      req = {
+        body: { srId: SR_ID, targetByDiskUuid: { 'disk-1': { type: 'restore', srId: OTHER_SR_ID } } },
+        params: { id: ARCHIVE_ID },
+        res: { locals: { authType: 'token' } },
+        route: {
+          path: '/backup-archives/:id/restore_size',
+          stack: fetchMiddlewares(BackupArchiveController.prototype.estimateRestoreSize).flat(),
+        },
+      } as unknown as AuthenticatedRequest
+    })
+
+    const runAcl = () =>
+      new Promise<unknown>(resolve => {
+        const middleware = req.route.stack.find(layer => layer.name === ACL_MIDDLEWARE_NAME) as unknown as (
+          req: AuthenticatedRequest,
+          res: Response,
+          next: NextFunction
+        ) => unknown
+        middleware(req, {} as Response, resolve as NextFunction)
+      })
+
+    const privilege = (resource: string, action: string) => ({ action, effect: 'allow', resource })
+    const allPrivileges = () => [
+      privilege('backup-archive', 'restore'),
+      privilege('backup-archive', 'read'),
+      privilege('sr', 'import:vm'),
+    ]
+
+    it('lets a user with every privilege estimate', async () => {
+      privileges = allPrivileges()
+
+      assert.equal(await runAcl(), undefined)
+    })
+
+    for (const [resource, action] of [
+      ['backup-archive', 'restore'],
+      ['backup-archive', 'read'],
+      ['sr', 'import:vm'],
+    ] as const) {
+      it(`refuses a user without ${resource}:${action}`, async () => {
+        privileges = allPrivileges().filter(p => p.resource !== resource || p.action !== action)
+
+        const error = (await runAcl()) as Error
+        assert.equal(error?.message, 'not enough privileges')
+      })
+    }
+
+    it('checks every SR of the disk map, not only srId', async () => {
+      privileges = allPrivileges().map(p => (p.resource === 'sr' ? { ...p, selector: `id:${SR_ID}` } : p))
+
+      const error = (await runAcl()) as Error
+      assert.equal(error?.message, 'not enough privileges')
+    })
+  })
+})

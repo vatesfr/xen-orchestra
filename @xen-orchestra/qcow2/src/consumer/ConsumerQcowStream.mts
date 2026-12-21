@@ -6,7 +6,7 @@ import { Readable } from 'node:stream'
 // in ./docs/qcow2.rst
 
 const REFCOUNT_BYTES = 2 // Size of a reference count entry (spec: refcount_bits=16 default)
-const CLUSTER_SIZE = 64 * 1024 // Standard cluster size (must be power of 2 between 512 and 2M)
+export const CLUSTER_SIZE = 64 * 1024 // Standard cluster size (must be power of 2 between 512 and 2M)
 const L2_ADDRESS_ENTRY_SIZE = 8 // Size of L2 table entries (64 bits)
 const NB_L2_ENTRIES_PER_CLUSTER = CLUSTER_SIZE / L2_ADDRESS_ENTRY_SIZE
 
