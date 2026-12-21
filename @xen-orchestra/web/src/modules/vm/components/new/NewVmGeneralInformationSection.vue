@@ -62,16 +62,22 @@ const { t } = useI18n()
 
 const uiStore = useUiStore()
 
-const { vmState, hosts, canCopyBiosStrings, selectedTemplateHasBiosStrings, errors, errorMessages, fieldIds } =
-  useNewVmForm()
+const {
+  vmState,
+  hosts,
+  canCopyBiosStrings,
+  selectedTemplateHasBiosStrings,
+  isPoolHaEnabled,
+  errors,
+  errorMessages,
+  fieldIds,
+} = useNewVmForm()
 
 const { haOptions, getHaLabel, haDescription } = useNewVmHighAvailability(() => vmState.highAvailability)
 
 const haMessages = computed<InputWrapperMessage>(() => [
   haDescription.value,
-  ...(vmState.pool?.HA_enabled === false
-    ? [{ content: t('new-vm:ha-pool-disabled'), accent: 'warning' as const }]
-    : []),
+  ...(isPoolHaEnabled.value ? [] : [{ content: t('new-vm:ha-pool-disabled'), accent: 'warning' as const }]),
 ])
 
 const { id: bootFirmwareSelectId } = useFormSelect(BOOT_FIRMWARE_OPTIONS, {
