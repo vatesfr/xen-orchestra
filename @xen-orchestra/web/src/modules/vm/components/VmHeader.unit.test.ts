@@ -1,5 +1,6 @@
 import VmHeader from '@/modules/vm/components/VmHeader.vue'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createTestRouter } from '@/test/create-test-router.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { findHeadBarLabel, findHeadBarLoader, getHeadBarActions, getHeadBarIcon } from '@/test/find-header.ts'
@@ -7,6 +8,7 @@ import { findTooltipContent } from '@/test/find-tooltip-content.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { taskCollectionMock, mockXoTaskCollection } from '@/test/mock-xo-task-collection.ts'
 import { objectIcon } from '@core/icons'
@@ -148,3 +150,23 @@ for (const { name, vm, icon } of PENDING_OPERATION_CASES) {
     expect(findHeadBarLoader(wrapper, { nextToLabel: true }).exists()).toBe(true)
   })
 }
+
+function findConsoleTab(wrapper: Awaited<ReturnType<typeof mountHeader>>) {
+  return findTabs(wrapper).find(tab => tab.text() === t('console'))!
+}
+
+it('restricts the console tab for a user without the privilege to open the console', async () => {
+  currentUserMock.logInUser()
+
+  const wrapper = await mountHeader()
+
+  expect(findConsoleTab(wrapper).props('restricted')).toBe(true)
+})
+
+it('does not restrict the console tab for a user with the privilege to open the console', async () => {
+  currentUserMock.logInUser([createPrivilege({ resource: 'vm', action: 'console' })])
+
+  const wrapper = await mountHeader()
+
+  expect(findConsoleTab(wrapper).props('restricted')).toBe(false)
+})

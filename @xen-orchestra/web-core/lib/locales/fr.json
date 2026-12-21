@@ -530,6 +530,7 @@
   "console-keyboard-layout": "Disposition du clavier invité",
   "console-keyboard-layout-not-applicable": "Non applicable : les caractères sont envoyés tels quels à cette console",
   "console-offline": "Console hors ligne",
+  "console-restricted-reason": "Vous n'avez pas la permission d'ouvrir cette console.",
   "console-type-text-skipped": "Non tapés, absents de la disposition choisie : {chars}",
   "console-unavailable": "Console indisponible",
   "console-unavailable-reason": "La console est actuellement indisponible car {type} est éteint.",

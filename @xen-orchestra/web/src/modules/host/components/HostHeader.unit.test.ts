@@ -1,6 +1,7 @@
 import HostHeader from '@/modules/host/components/HostHeader.vue'
 import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import { createHost } from '@/test/create-host.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createTestRouter } from '@/test/create-test-router.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { findHeadBarLabel, findHeadBarLoader, findHeadBarStatus, getHeadBarIcon } from '@/test/find-header.ts'
@@ -8,11 +9,13 @@ import { findTooltipContent } from '@/test/find-tooltip-content.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { taskCollectionMock, mockXoTaskCollection } from '@/test/mock-xo-task-collection.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import { objectIcon } from '@core/icons'
+import { findTabs } from '@core-test/find-tabs.ts'
 import { HOST_ALLOWED_OPERATIONS, HOST_POWER_STATE, VM_OPERATIONS } from '@vates/types'
 import { mount } from '@vue/test-utils'
 
@@ -134,4 +137,24 @@ it('shows nothing next to the title when the host is neither master nor changing
   const wrapper = mountHeader(createHost({ current_operations: {} }))
 
   expect(findHeadBarStatus(wrapper).exists()).toBe(false)
+})
+
+function findConsoleTab(wrapper: ReturnType<typeof mountHeader>) {
+  return findTabs(wrapper).find(tab => tab.text() === t('console'))!
+}
+
+it('restricts the console tab for a user without the privilege to open the console', () => {
+  currentUserMock.logInUser()
+
+  const wrapper = mountHeader()
+
+  expect(findConsoleTab(wrapper).props('restricted')).toBe(true)
+})
+
+it('does not restrict the console tab for a user with the privilege to open the console', () => {
+  currentUserMock.logInUser([createPrivilege({ resource: 'host', action: 'console' })])
+
+  const wrapper = mountHeader()
+
+  expect(findConsoleTab(wrapper).props('restricted')).toBe(false)
 })
