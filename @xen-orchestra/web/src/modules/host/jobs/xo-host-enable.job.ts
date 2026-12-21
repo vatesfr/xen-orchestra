@@ -29,8 +29,6 @@ export const useXoHostEnableJob = defineJob('host.enable', [xoHostArg], () => {
         throw new JobError(t('job:host-enable:missing-host'))
       }
 
-      requirePrivilege({ resource: 'host', action: 'enable', objects: host, knownFields: hostFields })
-
       if (isHostOperationPending(host, HOST_ALLOWED_OPERATIONS.ENABLE)) {
         throw new JobRunningError(t('job:enable:in-progress'))
       }
@@ -38,6 +36,8 @@ export const useXoHostEnableJob = defineJob('host.enable', [xoHostArg], () => {
       if (isHostOperationPending(host, HOST_ALLOWED_OPERATIONS.EVACUATE)) {
         throw new JobRunningError(t('job:host-evacuate:in-progress'))
       }
+
+      requirePrivilege({ resource: 'host', action: 'enable', objects: host, knownFields: hostFields })
     },
   }
 })

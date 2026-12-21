@@ -31,13 +31,13 @@ export const useXoHostDetachJob = defineJob('host.detach', [xoHostArg], () => {
         throw new JobError(t('job:host-detach:missing-host'))
       }
 
-      requirePrivilege({ resource: 'host', action: 'detach', objects: host, knownFields: hostFields })
-
       const pool = getPoolById(host.$pool)
 
       if (pool && isPoolOperationPending(pool, POOL_ALLOWED_OPERATIONS.EJECT)) {
         throw new JobRunningError(t('job:host-detach:in-progress'))
       }
+
+      requirePrivilege({ resource: 'host', action: 'detach', objects: host, knownFields: hostFields })
 
       if (pool?.master === host.id) {
         throw new JobError(t('job:host-detach:master-host'))

@@ -40,11 +40,11 @@ export const useXoVmResumeJob = defineJob('vm.resume', [xoVmsArg], () => {
         throw new JobError(t('job:vm-resume:missing-vm'))
       }
 
-      requirePrivilege({ resource: 'vm', action: 'resume', objects: vms, knownFields: vmFields })
-
       if (areVmsOperationPending(vms, VM_OPERATIONS.RESUME)) {
         throw new JobRunningError(t('job:vm-resume:in-progress'))
       }
+
+      requirePrivilege({ resource: 'vm', action: 'resume', objects: vms, knownFields: vmFields })
 
       if (notAllVmsAllowingOperation(vms, VM_OPERATIONS.RESUME)) {
         throw new JobError(t('job:vm-resume:bad-power-state'))

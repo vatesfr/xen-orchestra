@@ -40,11 +40,11 @@ export const useXoVmUnpauseJob = defineJob('vm.resume', [xoVmsArg], () => {
         throw new JobError(t('job:vm-resume:missing-vm'))
       }
 
-      requirePrivilege({ resource: 'vm', action: 'unpause', objects: vms, knownFields: vmFields })
-
       if (areVmsOperationPending(vms, VM_OPERATIONS.UNPAUSE)) {
         throw new JobRunningError(t('job:vm-resume:in-progress'))
       }
+
+      requirePrivilege({ resource: 'vm', action: 'unpause', objects: vms, knownFields: vmFields })
 
       if (notAllVmsAllowingOperation(vms, VM_OPERATIONS.UNPAUSE)) {
         throw new JobError(t('job:vm-resume:bad-power-state'))

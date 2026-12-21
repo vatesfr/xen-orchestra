@@ -43,11 +43,11 @@ export const useXoVmStartOnJob = defineJob('vm.start-on', [xoVmsArg, xoVmHostArg
         throw new JobError(t('job:vm-start-on:missing-vm'))
       }
 
-      requirePrivilege({ resource: 'vm', action: 'start', objects: vms, knownFields: vmFields })
-
       if (areVmsOperationPending(vms, VM_OPERATIONS.START_ON)) {
         throw new JobRunningError(t('job:vm-start-on:in-progress'))
       }
+
+      requirePrivilege({ resource: 'vm', action: 'start', objects: vms, knownFields: vmFields })
 
       if (!host) {
         throw new JobError(t('job:vm-start-on:missing-host'))

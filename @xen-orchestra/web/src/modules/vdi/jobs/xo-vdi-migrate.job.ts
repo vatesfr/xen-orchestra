@@ -38,7 +38,7 @@ export const useXoVdiMigrateJob = defineJob('vdi.migrate', [xoVdisArg, xoSrIdArg
 
     validate: (isRunning, vdis: FrontXoVdi[] | undefined) => {
       if (isRunning) {
-        throw new JobRunningError(t('job:migrate:in-progress'))
+        throw new JobRunningError(t('job:vdi-migrate:in-progress'))
       }
 
       requirePrivilege({ resource: 'sr', action: 'migrate-receive', objects: {}, knownFields: [] })

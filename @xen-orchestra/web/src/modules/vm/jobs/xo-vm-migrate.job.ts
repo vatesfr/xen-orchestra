@@ -45,14 +45,14 @@ export const useXoVmMigrateJob = defineJob('vm.migrate', [xoVmArg, xoVmMigratePa
         throw new JobError(t('job:vm-migrate:missing-vm'))
       }
 
+      if (isVmOperationPending(vm, MIGRATION_OPERATIONS)) {
+        throw new JobRunningError(t('job:vm-migrate:in-progress'))
+      }
+
       requirePrivilege({ resource: 'vm', action: 'migrate-send', objects: vm, knownFields: vmFields })
 
       if (areMigrationHostsRestricted(vm)) {
         throw new JobRestrictedError(t('permission-required'))
-      }
-
-      if (isVmOperationPending(vm, MIGRATION_OPERATIONS)) {
-        throw new JobRunningError(t('job:vm-migrate:in-progress'))
       }
 
       if (vm.power_state === VM_POWER_STATE.PAUSED) {

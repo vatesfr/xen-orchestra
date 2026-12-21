@@ -51,11 +51,11 @@ export const useXoVmDuplicateJob = defineJob('vm.duplicate', [xoVmsArg, payloadA
         throw new JobError(t('job:vm-copy:missing-vm'))
       }
 
-      requirePrivilege({ resource: 'vm', action: 'clone', objects: vms, knownFields: vmFields })
-
       if (areVmsOperationPending(vms, [VM_OPERATIONS.CLONE, VM_OPERATIONS.COPY])) {
         throw new JobRunningError(t('job:vm-copy:in-progress'))
       }
+
+      requirePrivilege({ resource: 'vm', action: 'clone', objects: vms, knownFields: vmFields })
     },
   }
 })

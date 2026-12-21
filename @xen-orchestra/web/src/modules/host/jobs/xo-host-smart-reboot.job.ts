@@ -32,8 +32,6 @@ export const useXoHostSmartRebootJob = defineJob('host.smart-reboot', [xoHostArg
         throw new JobError(t('job:host-smart-reboot:missing-host'))
       }
 
-      requirePrivilege({ resource: 'host', action: 'reboot:smart', objects: host, knownFields: hostFields })
-
       const residentVms = vmsByHost.value.get(host.id) ?? []
 
       if (isHostOperationPending(host, HOST_ALLOWED_OPERATIONS.REBOOT)) {
@@ -51,6 +49,8 @@ export const useXoHostSmartRebootJob = defineJob('host.smart-reboot', [xoHostArg
       if (areVmsOperationPending(residentVms, VM_OPERATIONS.HARD_SHUTDOWN)) {
         throw new JobRunningError(t('job:host-smart-reboot:vm-hard-shutdown-in-progress'))
       }
+
+      requirePrivilege({ resource: 'host', action: 'reboot:smart', objects: host, knownFields: hostFields })
 
       if (host.power_state !== HOST_POWER_STATE.RUNNING) {
         throw new JobError(t('job:host-smart-reboot:bad-power-state'))

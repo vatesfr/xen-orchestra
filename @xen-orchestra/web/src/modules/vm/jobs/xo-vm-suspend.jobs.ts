@@ -40,11 +40,11 @@ export const useXoVmSuspendJob = defineJob('vm.suspend', [xoVmsArg], () => {
         throw new JobError(t('job:vm-suspend:missing-vm'))
       }
 
-      requirePrivilege({ resource: 'vm', action: 'suspend', objects: vms, knownFields: vmFields })
-
       if (areVmsOperationPending(vms, VM_OPERATIONS.SUSPEND)) {
         throw new JobRunningError(t('job:vm-suspend:in-progress'))
       }
+
+      requirePrivilege({ resource: 'vm', action: 'suspend', objects: vms, knownFields: vmFields })
 
       if (notAllVmsAllowingOperation(vms, VM_OPERATIONS.SUSPEND)) {
         throw new JobError(t('job:vm-suspend:bad-power-state'))

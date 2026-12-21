@@ -54,13 +54,13 @@ const myJob = defineJob('processItems', [userIdArg, itemsArg, optionsArg], () =>
       throw new JobError('User ID required')
     }
 
-    if (!canProcessItems(userId, items)) {
-      throw new JobRestrictedError('Permission required')
-    }
-
     // You can add your own running check to the internal one
     if (isProcessingItems(userId, items)) {
       throw new JobRunningError('Items are being processed')
+    }
+
+    if (!canProcessItems(userId, items)) {
+      throw new JobRestrictedError('Permission required')
     }
   },
   run(userId, items, force) {
@@ -110,6 +110,8 @@ const {
 Throw a `JobRestrictedError` from `validate` when the user is not allowed to run the job. `isRestricted` is then `true`, and `canRun` is `false`.
 
 `validate` stops at the first error it throws. Check the permission as soon as its arguments are there: `isRestricted` is then `true` whatever else prevents the job from running.
+
+Throw your own `JobRunningError` before the permission check: `isRunning` then stays `true` for a user who is not allowed to run the job.
 
 ### Detaching a job from its caller
 

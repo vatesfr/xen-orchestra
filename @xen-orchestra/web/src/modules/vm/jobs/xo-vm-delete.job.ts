@@ -37,11 +37,11 @@ export const useXoVmDeleteJob = defineJob('vm.delete', [xoVmsArg], () => {
         throw new JobError(t('job:vm-delete:missing-vm'))
       }
 
-      requirePrivilege({ resource: 'vm', action: 'delete', objects: vms, knownFields: vmFields })
-
       if (areVmsOperationPending(vms, VM_OPERATIONS.DESTROY)) {
         throw new JobRunningError(t('job:delete:in-progress'))
       }
+
+      requirePrivilege({ resource: 'vm', action: 'delete', objects: vms, knownFields: vmFields })
 
       if (vms.some(vm => vm.blockedOperations.destroy)) {
         throw new JobError(t('job:vm-delete:blocked-operation'))
