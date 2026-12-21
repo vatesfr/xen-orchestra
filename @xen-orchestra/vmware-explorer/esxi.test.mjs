@@ -1383,6 +1383,7 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
   /**
    * @param {object} [options]
    * @param {string} [options.vmPathName] - `files.vmPathName` reported for the VM
+   * @param {string} [options.vmsd] - content of the vmsd of the VM, which has none by default
    * @param {number} [options.vmsdStatus] - status of the response to the vmsd request
    * @param {object | object[]} [options.device] - `hardware.device` of the config of the VM
    * @param {object | null} [options.guestNet] - `guest.net` of the VM, null when the guest does not report it
@@ -1391,7 +1392,8 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
   const transferableEsxi = async ({
     vmx = VMX,
     vmPathName = '[ds main] a.vm/a.vm.vmx',
-    vmsdStatus = 404,
+    vmsd,
+    vmsdStatus = vmsd === undefined ? 404 : 200,
     device = [VMXNET3, E1000E],
     guestNet = GUEST_NET,
     datastoreSummaries = DATASTORE_SUMMARIES,
@@ -1426,7 +1428,7 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
           return response({ body: vmx })
         }
         if (path.endsWith('.vmsd')) {
-          return response({ status: vmsdStatus, statusText: 'Not Found', body: '' })
+          return response({ status: vmsdStatus, statusText: 'Not Found', body: vmsd ?? '' })
         }
         return response({ body: DESCRIPTOR })
       },
@@ -1530,6 +1532,38 @@ nvme0:1.present = "FALSE"
     assert.deepEqual(
       requested.filter(path => !path.endsWith('.vmx') && !path.endsWith('.vmsd')),
       ['/folder/a.vm/vm-000001.vmdk']
+    )
+  })
+
+  it('gives an NVMe disk the node its snapshots have', async function () {
+    // the chains are built by node: the active disk has to carry the one the vmsd gives to its snapshot
+    const { esxi } = await transferableEsxi({
+      vmx: `nvme0.present = "TRUE"
+nvme0:0.fileName = "vm-000001.vmdk"
+nvme0:0.present = "TRUE"
+`,
+      vmsd: `.encoding = "UTF-8"
+snapshot.lastUID = "1"
+snapshot.current = "1"
+snapshot0.uid = "1"
+snapshot0.filename = "vm-Snapshot1.vmsn"
+snapshot0.displayName = "before"
+snapshot0.numDisks = "1"
+snapshot0.disk0.fileName = "vm.vmdk"
+snapshot0.disk0.node = "nvme0:0"
+snapshot.numSnapshots = "1"
+`,
+    })
+
+    const { disks, snapshots } = await esxi.getTransferableVmMetadata('vm-1')
+
+    assert.deepEqual(
+      disks.map(({ node, diskPath }) => ({ node, diskPath })),
+      [{ node: 'nvme0:0', diskPath: 'a.vm/vm-000001.vmdk' }]
+    )
+    assert.deepEqual(
+      snapshots.snapshots[0].disks.map(({ node, diskPath }) => ({ node, diskPath })),
+      [{ node: 'nvme0:0', diskPath: 'a.vm/vm.vmdk' }]
     )
   })
 

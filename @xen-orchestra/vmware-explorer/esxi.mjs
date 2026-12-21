@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { Agent } from 'undici'
 
 import { normalizeDatastorePath, parseDatastorePath, resolveDiskLocation } from './_paths.mjs'
-import { buildInventory, parseDevices, parseGuestNics, reachingHostIds } from './_inventory.mjs'
+import { buildInventory, CONTROLLER_PREFIXES, parseDevices, parseGuestNics, reachingHostIds } from './_inventory.mjs'
 import { getCertificateThumbprint } from './_thumbprint.mjs'
 import { formatVecturaArgs, VECTURA_BIN } from './_vectura.mjs'
 import { COWD_HEADER_LENGTH, grainDirectoryToDataMap, parseCowdHeader } from './parsers/cowd.mjs'
@@ -41,6 +41,9 @@ const DESCRIPTOR_CONCURRENCY = 4
 // each datastore is two small property reads
 const DATASTORE_CONCURRENCY = 4
 const DEFAULT_HEADERS_TIMEOUT = 60e3
+// the channels of the vmx which can hold a disk: built from the prefixes the inventory names the
+// disks by, a controller known to one and not to the other gave a VM imported without its disks
+const DISK_CHANNEL_REGEXP = new RegExp(`^(${[...new Set(Object.values(CONTROLLER_PREFIXES))].join('|')})[0-9]+$`)
 const DEFAULT_RETRY_DELAY = 2e3
 // every caller of `#waitForTaskEnd` passes its own deadline, this is only the guardrail for the
 // next one: the timeout is compared against, so an undefined one would poll for ever
@@ -759,7 +762,7 @@ export default class Esxi extends EventEmitter {
     let cdrom = false
 
     for (const key of Object.keys(vmx)) {
-      const channelMatches = key.match(/^(scsi|ide|sata|nvme)[0-9]+$/)
+      const channelMatches = key.match(DISK_CHANNEL_REGEXP)
       if (channelMatches === null) {
         continue
       }
