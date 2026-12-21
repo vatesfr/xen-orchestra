@@ -23,7 +23,7 @@
 - [Backups/Replication] Fix the replication failing with `INVALID_VALUE` after raising the number of vCPUs of the source VM above its previous maximum (Issue [#10585](https://github.com/vatesfr/xen-orchestra/issues/10585), PR [#11046](https://github.com/vatesfr/xen-orchestra/pull/11046))
 - [Backups] When the destruction of a VM (e.g. an old snapshot or replica) fails because one of its disks is in use (`VDI_IN_USE`), XO disconnects its disks from the control domain before retrying, as it already did for a disk alone (PR [#11029](https://github.com/vatesfr/xen-orchestra/pull/11029))
 - [Servers] Pools reached through a slow link (512 kbit/s or less, e.g. satellite) no longer stay stuck synchronizing forever: large updates from the pool are no longer cut after 66 seconds (PR [#11061](https://github.com/vatesfr/xen-orchestra/pull/11061))
-- [Proxies] Upgrading a proxy no longer fails with `fetch failed` when the proxy restarts at the end of a successful upgrade (PR [#](https://github.com/vatesfr/xen-orchestra/pull/))
+- [Proxies] Upgrading a proxy no longer fails with `fetch failed` when the proxy restarts at the end of a successful upgrade (PR [#11117](https://github.com/vatesfr/xen-orchestra/pull/11117))
 
 ### Packages to release
 
