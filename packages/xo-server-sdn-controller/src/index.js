@@ -225,6 +225,12 @@ async function createTunnel(host, network, hostPif) {
     }
     const tunnel = await host.$xapi._getOrWaitObject(tunnelRef)
     await tunnel.$xapi._waitObjectState(tunnel.access_PIF, pif => pif.currently_attached)
+    log.debug('New tunnel added', {
+      network: network.name_label,
+      host: host.name_label,
+      pool: host.$pool.name_label,
+    })
+    return tunnel
   } catch (error) {
     log.error('Error while creating tunnel', {
       error,
@@ -232,14 +238,7 @@ async function createTunnel(host, network, hostPif) {
       host: host.name_label,
       pool: host.$pool.name_label,
     })
-    return
   }
-
-  log.debug('New tunnel added', {
-    network: network.name_label,
-    host: host.name_label,
-    pool: host.$pool.name_label,
-  })
 }
 
 function getHostTunnelForNetwork(host, networkRef) {
@@ -1324,8 +1323,8 @@ class SDNController extends EventEmitter {
         host: pif.$host.name_label,
         pool: pif.$pool.name_label,
       })
-
-      await this._addHostToPrivateNetwork(pif.$host, pif.$network)
+      const tunnel = getHostTunnelForNetwork(pif.$host, pif.network)
+      await this._addHostToPrivateNetwork(pif.$host, privateNetwork, tunnel)
     }
   }
 
@@ -1351,28 +1350,10 @@ class SDNController extends EventEmitter {
     }
 
     this._setBridgeControllerForHost(host)
-
-    const privateNetworks = filter(
-      this.privateNetworks,
-      privateNetwork => privateNetwork.networks[host.$pool.uuid] !== undefined
-    )
-    for (const privateNetwork of privateNetworks) {
-      const network = privateNetwork.networks[host.$pool.uuid]
-      const tunnel = getHostTunnelForNetwork(host, network.$ref)
-      if (tunnel !== undefined) {
-        continue
-      }
-
-      const transportPif = await privateNetwork.getTransportPif(network)
-      const hostPif = host.$PIFs.find(pif => pif.network === transportPif.network)
-
-      await createTunnel(host, network, hostPif)
-    }
-
-    await this._addHostToPrivateNetworks(host)
+    await this._addHostToPoolPrivateNetworks(host)
   }
 
-  _hostMetricsUpdated(hostMetrics) {
+  async _hostMetricsUpdated(hostMetrics) {
     const ovsdbClient = find(this.ovsdbClients, client => client.host.metrics === hostMetrics.$ref)
 
     if (ovsdbClient === undefined || !ovsdbClient.host.enabled) {
@@ -1380,7 +1361,7 @@ class SDNController extends EventEmitter {
     }
 
     if (hostMetrics.live) {
-      return this._addHostToPrivateNetworks(ovsdbClient.host)
+      return await this._addHostToPoolPrivateNetworks(ovsdbClient.host)
     }
 
     return this._hostUnreachable(ovsdbClient.host)
@@ -1528,26 +1509,41 @@ class SDNController extends EventEmitter {
 
   // ---------------------------------------------------------------------------
 
-  async _addHostToPrivateNetwork(host, network) {
-    const tunnel = getHostTunnelForNetwork(host, network.$ref)
-    if (tunnel === undefined) {
-      log.info('Unable to add host to network: no tunnel available', {
+  // Plug the tunnel accessPif so that XAPI creates the OVS bridge (xapiN) for that network
+  async _plugAccessPif(host, tunnel) {
+    const xapi = host.$xapi
+    const accessPif = xapi.getObjectByRef(tunnel.access_PIF)
+    if (accessPif.host !== host.$ref) {
+      return
+    }
+
+    const network = accessPif.$network
+
+    if (!accessPif.currently_attached) {
+      try {
+        await xapi.call('PIF.plug', accessPif.$ref)
+      } catch (error) {
+        log.error('Error while plugging PIF', {
+          error,
+          pif: accessPif.device,
+          network: network.name_label,
+          host: host.name_label,
+          pool: host.$pool.name_label,
+        })
+        return
+      }
+
+      log.debug('PIF plugged', {
+        pif: accessPif.device,
         network: network.name_label,
         host: host.name_label,
         pool: host.$pool.name_label,
       })
-      return
     }
+  }
 
-    const privateNetwork = find(
-      this.privateNetworks,
-      privateNetwork => privateNetwork.networks[host.$pool.uuid]?.$ref === network.$ref
-    )
-    if (privateNetwork === undefined) {
-      // TODO: log error?
-      return
-    }
-
+  async _addHostToPrivateNetwork(host, privateNetwork, tunnel) {
+    await this._plugAccessPif(host, tunnel)
     const centerNetwork = privateNetwork.networks[privateNetwork.center.$pool.uuid]
     const starCenterTunnel = getHostTunnelForNetwork(privateNetwork.center, centerNetwork.$ref)
     await tunnel.set_status({ active: 'false' })
@@ -1559,41 +1555,20 @@ class SDNController extends EventEmitter {
     }
   }
 
-  async _addHostToPrivateNetworks(host) {
-    const xapi = host.$xapi
-
-    const tunnels = Object.values(xapi.objects.indexes.type.tunnel ?? {})
-    for (const tunnel of tunnels) {
-      const accessPif = xapi.getObjectByRef(tunnel.access_PIF)
-      if (accessPif.host !== host.$ref) {
-        continue
+  async _addHostToPoolPrivateNetworks(host) {
+    const privateNetworks = filter(
+      this.privateNetworks,
+      privateNetwork => privateNetwork.networks[host.$pool.uuid] !== undefined
+    )
+    for (const privateNetwork of privateNetworks) {
+      const network = privateNetwork.networks[host.$pool.uuid]
+      let tunnel = getHostTunnelForNetwork(host, network.$ref)
+      if (tunnel === undefined) {
+        const transportPif = await privateNetwork.getTransportPif(network)
+        const hostPif = host.$PIFs.find(pif => pif.network === transportPif.network)
+        tunnel = await createTunnel(host, network, hostPif)
       }
-
-      const network = accessPif.$network
-
-      if (!accessPif.currently_attached) {
-        try {
-          await xapi.call('PIF.plug', accessPif.$ref)
-        } catch (error) {
-          log.error('Error while plugging PIF', {
-            error,
-            pif: accessPif.device,
-            network: network.name_label,
-            host: host.name_label,
-            pool: host.$pool.name_label,
-          })
-          continue
-        }
-
-        log.debug('PIF plugged', {
-          pif: accessPif.device,
-          network: network.name_label,
-          host: host.name_label,
-          pool: host.$pool.name_label,
-        })
-      }
-
-      await this._addHostToPrivateNetwork(host, network)
+      await this._addHostToPrivateNetwork(host, privateNetwork, tunnel)
     }
   }
 
