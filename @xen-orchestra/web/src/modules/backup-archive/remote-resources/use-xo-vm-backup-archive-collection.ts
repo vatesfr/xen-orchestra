@@ -7,7 +7,7 @@ import { toValue } from 'vue'
 
 export type FrontXoVmBackupArchive = Pick<XoVmBackupArchive, (typeof vmBackupArchiveFields)[number]>
 
-const vmBackupArchiveFields = [
+export const vmBackupArchiveFields = [
   'id',
   'size',
   'sizeOnDisk',
