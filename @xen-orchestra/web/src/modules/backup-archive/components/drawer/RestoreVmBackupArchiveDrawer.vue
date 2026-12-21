@@ -22,11 +22,6 @@
                 v-else-if="formData.restoreType === 'download-files'"
                 :form="downloadFiles"
               />
-              <VmBackupArchiveRestoreExportDiskStep
-                v-else-if="formData.restoreType === 'export-disk'"
-                :form="exportDisk"
-              />
-              <VmBackupArchiveRestoreExportVmStep v-else-if="formData.restoreType === 'export-vm'" :form="exportVm" />
             </template>
             <VmBackupArchiveRestoreReviewStep
               v-else
@@ -54,16 +49,6 @@
                 :form="downloadFiles"
                 @edit="goToStep('options')"
               />
-              <VmBackupArchiveRestoreExportDiskReview
-                v-else-if="formData.restoreType === 'export-disk'"
-                :form="exportDisk"
-                @edit="goToStep('options')"
-              />
-              <VmBackupArchiveRestoreExportVmReview
-                v-else-if="formData.restoreType === 'export-vm'"
-                :form="exportVm"
-                @edit="goToStep('options')"
-              />
             </VmBackupArchiveRestoreReviewStep>
           </div>
         </UiStepper>
@@ -86,14 +71,10 @@
 import VmBackupArchiveRestoreAttachDiskReview from '@/modules/backup-archive/components/form/review/VmBackupArchiveRestoreAttachDiskReview.vue'
 import VmBackupArchiveRestoreCopyReview from '@/modules/backup-archive/components/form/review/VmBackupArchiveRestoreCopyReview.vue'
 import VmBackupArchiveRestoreDownloadFilesReview from '@/modules/backup-archive/components/form/review/VmBackupArchiveRestoreDownloadFilesReview.vue'
-import VmBackupArchiveRestoreExportDiskReview from '@/modules/backup-archive/components/form/review/VmBackupArchiveRestoreExportDiskReview.vue'
-import VmBackupArchiveRestoreExportVmReview from '@/modules/backup-archive/components/form/review/VmBackupArchiveRestoreExportVmReview.vue'
 import VmBackupArchiveRestoreLiveReview from '@/modules/backup-archive/components/form/review/VmBackupArchiveRestoreLiveReview.vue'
 import VmBackupArchiveRestoreAttachDiskStep from '@/modules/backup-archive/components/form/steps/VmBackupArchiveRestoreAttachDiskStep.vue'
 import VmBackupArchiveRestoreCopyStep from '@/modules/backup-archive/components/form/steps/VmBackupArchiveRestoreCopyStep.vue'
 import VmBackupArchiveRestoreDownloadFilesStep from '@/modules/backup-archive/components/form/steps/VmBackupArchiveRestoreDownloadFilesStep.vue'
-import VmBackupArchiveRestoreExportDiskStep from '@/modules/backup-archive/components/form/steps/VmBackupArchiveRestoreExportDiskStep.vue'
-import VmBackupArchiveRestoreExportVmStep from '@/modules/backup-archive/components/form/steps/VmBackupArchiveRestoreExportVmStep.vue'
 import VmBackupArchiveRestoreLiveStep from '@/modules/backup-archive/components/form/steps/VmBackupArchiveRestoreLiveStep.vue'
 import VmBackupArchiveRestoreReviewStep from '@/modules/backup-archive/components/form/steps/VmBackupArchiveRestoreReviewStep.vue'
 import VmBackupArchiveRestoreTypeStep from '@/modules/backup-archive/components/form/steps/VmBackupArchiveRestoreTypeStep.vue'
@@ -130,8 +111,6 @@ const {
   live,
   attachDisk,
   downloadFiles,
-  exportDisk,
-  exportVm,
   restoreTypeLabel,
   restoreTypeIcon,
   currentStep,

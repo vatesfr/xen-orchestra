@@ -1,8 +1,6 @@
 import { useRestoreVmBackupArchiveAttachDiskForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-attach-disk-form.ts'
 import { useRestoreVmBackupArchiveCopyForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-copy-form.ts'
 import { useRestoreVmBackupArchiveDownloadFilesForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-download-files-form.ts'
-import { useRestoreVmBackupArchiveExportDiskForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-export-disk-form.ts'
-import { useRestoreVmBackupArchiveExportVmForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-export-vm-form.ts'
 import { useRestoreVmBackupArchiveLiveForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-live-form.ts'
 import type { VmBackupArchiveAttachDiskPayload } from '@/modules/backup-archive/jobs/xo-backup-archive-attach-disk.job.ts'
 import type { VmBackupArchiveDownloadFilesPayload } from '@/modules/backup-archive/jobs/xo-backup-archive-download-files.job.ts'
@@ -30,8 +28,6 @@ export type VmBackupArchiveRestoreType =
   | 'live'
   | 'attach-disk'
   | 'download-files'
-  | 'export-disk'
-  | 'export-vm'
 
 export type VmBackupArchiveRestoreTypeOption = {
   value: VmBackupArchiveRestoreType
@@ -62,7 +58,6 @@ const INCREMENTAL_ONLY_RESTORE_TYPES: VmBackupArchiveRestoreType[] = [
   'live',
   'attach-disk',
   'download-files',
-  'export-disk',
 ]
 
 export function useRestoreVmBackupArchiveForm(rawBackupArchive: MaybeRefOrGetter<FrontXoVmBackupArchive>) {
@@ -105,8 +100,6 @@ export function useRestoreVmBackupArchiveForm(rawBackupArchive: MaybeRefOrGetter
         return !isAdmin.value
       case 'download-files':
         return !canMount.value
-      default:
-        return false
     }
   }
 
@@ -175,16 +168,6 @@ export function useRestoreVmBackupArchiveForm(rawBackupArchive: MaybeRefOrGetter
           description: t('download-files-description'),
           icon: 'fa:file',
         }),
-        createRestoreTypeOption('export-disk', {
-          label: t('export-a-disk'),
-          description: t('export-a-disk-description'),
-          icon: 'object:vdi',
-        }),
-        createRestoreTypeOption('export-vm', {
-          label: t('export-the-vm'),
-          description: t('export-the-vm-description'),
-          icon: 'fa:upload',
-        }),
       ],
     },
   ])
@@ -204,17 +187,11 @@ export function useRestoreVmBackupArchiveForm(rawBackupArchive: MaybeRefOrGetter
     () => formData.restoreType === 'download-files'
   )
 
-  const exportDisk = useRestoreVmBackupArchiveExportDiskForm(backupArchive)
-
-  const exportVm = useRestoreVmBackupArchiveExportVmForm(backupArchive)
-
   const restoreTypeForms = {
     copy,
     live,
     'attach-disk': attachDisk,
     'download-files': downloadFiles,
-    'export-disk': exportDisk,
-    'export-vm': exportVm,
   } satisfies Record<VmBackupArchiveRestoreType, { validate: () => Promise<boolean> }>
 
   const selectedRestoreTypeOption = computed(() =>
@@ -249,10 +226,6 @@ export function useRestoreVmBackupArchiveForm(rawBackupArchive: MaybeRefOrGetter
         return t('action:attach-disk')
       case 'download-files':
         return t('action:download')
-      case 'export-disk':
-        return exportDisk.formData.destination === 'download' ? t('action:download') : t('action:export')
-      case 'export-vm':
-        return t('action:export')
       default:
         return t('action:restore')
     }
@@ -318,8 +291,6 @@ export function useRestoreVmBackupArchiveForm(rawBackupArchive: MaybeRefOrGetter
     live,
     attachDisk,
     downloadFiles,
-    exportDisk,
-    exportVm,
     restoreTypeLabel,
     restoreTypeIcon,
     currentStep,

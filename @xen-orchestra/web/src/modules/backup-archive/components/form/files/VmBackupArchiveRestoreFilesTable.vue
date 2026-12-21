@@ -6,8 +6,6 @@
           <UiCheckbox v-model="pageSelectionModel" accent="brand" :aria-label="t('select-everything-on-this-page')" />
         </VtsHeaderCell>
         <VtsHeaderCell>{{ t('name') }}</VtsHeaderCell>
-        <VtsHeaderCell>{{ t('size') }}</VtsHeaderCell>
-        <VtsHeaderCell>{{ t('modified') }}</VtsHeaderCell>
       </tr>
     </thead>
     <tbody>
@@ -43,8 +41,6 @@
             </UiTag>
           </div>
         </UiTableCell>
-        <UiTableCell>{{ row.size === undefined ? '' : formatSize(row.size, 1) }}</UiTableCell>
-        <UiTableCell />
       </VtsRow>
     </tbody>
   </VtsTable>
@@ -66,7 +62,6 @@ import UiTableCell from '@core/components/ui/table-cell/UiTableCell.vue'
 import UiTag from '@core/components/ui/tag/UiTag.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
-import { formatSize } from '@core/utils/size.util.ts'
 import { watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
