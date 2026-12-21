@@ -168,3 +168,22 @@ const userSort = useTableSort({
   queryParam: 'users.sort',
 })
 ```
+
+# Column visibility
+
+Pass `columnVisibility: { id }` to the columns set to let the user show and hide its columns.
+
+```ts
+const { HeadCells, BodyCells } = useUserTableColumns({
+  columnVisibility: { id: 'users' },
+  body: (user: User) => ({
+    // ...
+  }),
+})
+```
+
+- Only the columns with a `label` are listed: a column definition sets it, usually to its `headerLabel` (`label: config?.headerLabel`). The others (checkbox, actions, buttons, inputs) always stay visible.
+- The first listed column is locked: it can't be hidden, so a table never ends up without a data column.
+- The hidden columns are saved in the local storage under `<id>.hidden-columns` (`users.hidden-columns` here), like the page size of `usePagination` (`<id>.per-page`). A column added to the set later is shown, since only the hidden ones are saved.
+
+The "Properties" button (`VtsTableProperties`) is rendered in the head of the actions column (`useActionColumn`), by `VtsActionHeaderCell`, which reads the columns with `useColumnVisibilityControl`. A columns set without an actions column gets no button: render `VtsTableProperties` with the control yourself.

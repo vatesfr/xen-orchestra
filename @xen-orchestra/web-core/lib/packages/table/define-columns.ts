@@ -1,7 +1,12 @@
 import { provideColumnSortControl } from '@core/packages/table/column-sort-control.ts'
+import {
+  type ColumnVisibilityControl,
+  provideColumnVisibilityControl,
+} from '@core/packages/table/column-visibility-control.ts'
 import type { AreAllPropertiesOptional, Columns, TableSort } from '@core/packages/table/types.ts'
+import { useLocalStorage } from '@vueuse/core'
 import { objectOmit, toReactive } from '@vueuse/shared'
-import { type Component, computed, defineComponent, Fragment, h, ref, type Ref, type VNode } from 'vue'
+import { type Component, computed, defineComponent, Fragment, h, ref, type Ref, toValue, type VNode } from 'vue'
 
 function createSortableHeadCellRenderer<TSortableId extends string>(sort: TableSort<TSortableId>) {
   const SortableHeadCell = defineComponent({
@@ -52,6 +57,7 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
       exclude?: TExcludedId[]
       body: (item: TBodyItem) => Omit<TBodyRenderers, TExcludedId>
       sort?: TableSort<Extract<keyof TColumns, string>>
+      columnVisibility?: { id: string }
     } & (AreAllPropertiesOptional<Omit<THeadRenderers, TExcludedId>> extends true
       ? { head?: (item: THeadItem) => Omit<THeadRenderers, TExcludedId> }
       : { head: (item: THeadItem) => Omit<THeadRenderers, TExcludedId> }),
@@ -64,14 +70,29 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
 
     const availableColumns = objectOmit(allColumns, config.exclude ?? []) as $TAvailableColumns
 
-    const hiddenColumnIds = ref(new Set()) as Ref<Set<$TAvailableColumnId>>
+    const hiddenColumnIds = (
+      config.columnVisibility === undefined
+        ? ref(new Set())
+        : useLocalStorage(`${config.columnVisibility.id}.hidden-columns`, new Set())
+    ) as Ref<Set<$TAvailableColumnId>>
 
-    const visibleColumnIds = computed(
-      () =>
-        Object.keys(availableColumns).filter(
-          id => !hiddenColumnIds.value.has(id as $TAvailableColumnId)
-        ) as $TAvailableColumnId[]
+    const labelledColumns = computed(() =>
+      Object.entries(availableColumns as Columns).flatMap(([id, column]) => {
+        const label = toValue(column.label)
+
+        return label ? [{ id, label }] : []
+      })
     )
+
+    const lockedColumnId = computed(() =>
+      config.columnVisibility === undefined ? undefined : labelledColumns.value[0]?.id
+    )
+
+    function isVisible(columnId: string) {
+      return columnId === lockedColumnId.value || !hiddenColumnIds.value.has(columnId as $TAvailableColumnId)
+    }
+
+    const visibleColumnIds = computed(() => Object.keys(availableColumns).filter(isVisible) as $TAvailableColumnId[])
 
     const colspan = computed(() => visibleColumnIds.value.length)
 
@@ -85,6 +106,35 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
       }
     }
 
+    function createVisibilityControl(): ColumnVisibilityControl {
+      const columns = computed(() =>
+        labelledColumns.value.map(({ id, label }) => ({
+          id,
+          label,
+          locked: id === lockedColumnId.value,
+          visible: isVisible(id),
+        }))
+      )
+
+      return {
+        columns,
+        toggle: (columnId, visible) => {
+          if (columns.value.some(column => column.id === columnId && !column.locked)) {
+            toggle(columnId as $TAvailableColumnId, visible)
+          }
+        },
+        showAll: () => columns.value.forEach(column => toggle(column.id as $TAvailableColumnId, true)),
+        hideAll: () =>
+          columns.value.forEach(column => {
+            if (!column.locked) {
+              toggle(column.id as $TAvailableColumnId, false)
+            }
+          }),
+      }
+    }
+
+    const visibilityControl = config.columnVisibility === undefined ? undefined : createVisibilityControl()
+
     const HeadCells = defineComponent({
       props: {
         item: {
@@ -93,6 +143,10 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
         },
       },
       setup(props) {
+        if (visibilityControl !== undefined) {
+          provideColumnVisibilityControl(visibilityControl)
+        }
+
         const headCellRenderers = config.head?.(props.item as THeadItem) ?? ({} as THeadRenderers)
 
         return () =>

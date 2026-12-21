@@ -1,5 +1,9 @@
 import UiColumnHeader from '@core/components/ui/column-header/UiColumnHeader.vue'
 import { type ColumnSortControl, useColumnSortControl } from '@core/packages/table/column-sort-control.ts'
+import {
+  type ColumnVisibilityControl,
+  useColumnVisibilityControl,
+} from '@core/packages/table/column-visibility-control.ts'
 import { defineColumns } from '@core/packages/table/define-columns.ts'
 import type { ColumnSort } from '@core/packages/table/types.ts'
 import { useTableSort } from '@core/packages/table/use-table-sort.ts'
@@ -8,7 +12,7 @@ import { useTextColumn } from '@core/tables/column-definitions/text-column.ts'
 import { findMenuItem } from '@core-test/find-menu-item.ts'
 import { mountWithSetup, mountWithSetupResult } from '@core-test/mount-with-setup.ts'
 import { flushPromises } from '@vue/test-utils'
-import { defineComponent, h, type PropType } from 'vue'
+import { defineComponent, h, nextTick, type PropType } from 'vue'
 
 type Vm = { name: string; description: string; vcpus: number }
 
@@ -203,5 +207,133 @@ describe('sort', () => {
 
       return () => null
     })
+  })
+})
+
+describe('column visibility control', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  const useSelectableVmColumns = defineColumns(() => ({
+    selection: useTextColumn(),
+    name: useTextColumn({ headerLabel: 'Name' }),
+    description: useTextColumn({ headerLabel: 'Description' }),
+    vcpus: useNumberColumn({ headerLabel: 'vCPUs' }),
+  }))
+
+  function mountSelectableVmColumns({ columnVisibility }: { columnVisibility?: { id: string } } = {}) {
+    const captured: { control?: ColumnVisibilityControl } = {}
+
+    const ControlHead = defineComponent({
+      setup() {
+        captured.control = useColumnVisibilityControl()
+
+        return () => h('th')
+      },
+    })
+
+    const wrapper = mountWithSetup(() => {
+      const { HeadCells, BodyCells } = useSelectableVmColumns({
+        columnVisibility,
+        head: () => ({ selection: () => h(ControlHead) }),
+        body: (vm: Vm) => ({
+          selection: r => r(''),
+          name: r => r(vm.name),
+          description: r => r(vm.description),
+          vcpus: r => r(vm.vcpus),
+        }),
+      })
+
+      return () =>
+        h('table', [h('thead', [h('tr', [h(HeadCells)])]), h('tbody', [h('tr', [h(BodyCells, { item: vms[0] })])])])
+    })
+
+    function getControl() {
+      if (captured.control === undefined) {
+        throw new Error('The heads received no column visibility control')
+      }
+
+      return captured.control
+    }
+
+    return {
+      control: captured.control,
+      getControl,
+      readHeads: () => wrapper.findAll('thead th').map(head => head.text()),
+      countBodyCells: () => wrapper.findAll('tbody td').length,
+    }
+  }
+
+  it('is only provided to the heads of a columns set with columnVisibility', () => {
+    expect(mountSelectableVmColumns().control).toBeUndefined()
+    expect(mountSelectableVmColumns({ columnVisibility: { id: 'vms' } }).control).toBeDefined()
+  })
+
+  it('lists the columns with a label, the first one locked', () => {
+    const { getControl } = mountSelectableVmColumns({ columnVisibility: { id: 'vms' } })
+
+    expect(getControl().columns.value).toEqual([
+      { id: 'name', label: 'Name', visible: true, locked: true },
+      { id: 'description', label: 'Description', visible: true, locked: false },
+      { id: 'vcpus', label: 'vCPUs', visible: true, locked: false },
+    ])
+  })
+
+  it('hides a column from the head and body cells, and shows it again', async () => {
+    const { getControl, readHeads, countBodyCells } = mountSelectableVmColumns({ columnVisibility: { id: 'vms' } })
+
+    getControl().toggle('description', false)
+    await nextTick()
+
+    expect(readHeads()).toEqual(['', 'Name', 'vCPUs'])
+    expect(countBodyCells()).toBe(3)
+    expect(getControl().columns.value.find(column => column.id === 'description')?.visible).toBe(false)
+
+    getControl().toggle('description', true)
+    await nextTick()
+
+    expect(readHeads()).toEqual(['', 'Name', 'Description', 'vCPUs'])
+  })
+
+  it('never hides the locked column', async () => {
+    const { getControl, readHeads } = mountSelectableVmColumns({ columnVisibility: { id: 'vms' } })
+
+    getControl().toggle('name', false)
+    getControl().hideAll()
+    await nextTick()
+
+    expect(readHeads()).toEqual(['', 'Name'])
+  })
+
+  it('shows every column again with showAll', async () => {
+    const { getControl, readHeads } = mountSelectableVmColumns({ columnVisibility: { id: 'vms' } })
+
+    getControl().hideAll()
+    await nextTick()
+    getControl().showAll()
+    await nextTick()
+
+    expect(readHeads()).toEqual(['', 'Name', 'Description', 'vCPUs'])
+  })
+
+  it('remembers the hidden columns in the local storage', async () => {
+    const { getControl } = mountSelectableVmColumns({ columnVisibility: { id: 'vms' } })
+
+    getControl().toggle('description', false)
+    await nextTick()
+
+    expect(JSON.parse(localStorage.getItem('vms.hidden-columns') ?? '[]')).toEqual(['description'])
+    expect(mountSelectableVmColumns({ columnVisibility: { id: 'vms' } }).readHeads()).toEqual(['', 'Name', 'vCPUs'])
+  })
+
+  it('shows the locked column even when the local storage hides it', () => {
+    localStorage.setItem('vms.hidden-columns', JSON.stringify(['name', 'vcpus']))
+
+    expect(mountSelectableVmColumns({ columnVisibility: { id: 'vms' } }).readHeads()).toEqual([
+      '',
+      'Name',
+      'Description',
+    ])
   })
 })

@@ -1,0 +1,74 @@
+import VtsTableProperties from '@core/components/table/VtsTableProperties.vue'
+import { defineColumns } from '@core/packages/table/define-columns.ts'
+import { useActionColumn } from '@core/tables/column-definitions/action-column.ts'
+import { useNumberColumn } from '@core/tables/column-definitions/number-column.ts'
+import { useTextColumn } from '@core/tables/column-definitions/text-column.ts'
+import { mountWithSetup } from '@core-test/mount-with-setup.ts'
+import { h, nextTick } from 'vue'
+
+type Vm = { name: string; vcpus: number }
+
+const useVmColumns = defineColumns(() => ({
+  name: useTextColumn({ headerLabel: 'Name' }),
+  vcpus: useNumberColumn({ headerLabel: 'vCPUs' }),
+  actions: useActionColumn({}),
+}))
+
+function mountVmColumns({ columnVisibility }: { columnVisibility?: { id: string } } = {}) {
+  const wrapper = mountWithSetup(() => {
+    const { HeadCells } = useVmColumns({
+      columnVisibility,
+      body: (vm: Vm) => ({
+        name: r => r(vm.name),
+        vcpus: r => r(vm.vcpus),
+        actions: r => r({ onClick: () => {} }),
+      }),
+    })
+
+    return () => h('table', [h('thead', [h('tr', [h(HeadCells)])])])
+  })
+
+  return {
+    wrapper,
+    readHeads: () => wrapper.findAll('thead th').map(head => head.text()),
+  }
+}
+
+beforeEach(() => {
+  localStorage.clear()
+})
+
+it('renders no properties button without column visibility', () => {
+  const { wrapper } = mountVmColumns()
+
+  expect(wrapper.findComponent(VtsTableProperties).exists()).toBe(false)
+})
+
+it('gives the properties button the columns, the locked one disabled', () => {
+  const { wrapper } = mountVmColumns({ columnVisibility: { id: 'vms' } })
+
+  expect(wrapper.getComponent(VtsTableProperties).props('properties')).toEqual([
+    { id: 'name', label: 'Name', visible: true, disabled: true },
+    { id: 'vcpus', label: 'vCPUs', visible: true, disabled: false },
+  ])
+})
+
+it('shows and hides the columns from the properties button', async () => {
+  const { wrapper, readHeads } = mountVmColumns({ columnVisibility: { id: 'vms' } })
+  const button = wrapper.getComponent(VtsTableProperties)
+
+  button.vm.$emit('toggle', 'vcpus', false)
+  await nextTick()
+
+  expect(readHeads()).toEqual(['Name', ''])
+
+  button.vm.$emit('showAll')
+  await nextTick()
+
+  expect(readHeads()).toEqual(['Name', 'vCPUs', ''])
+
+  button.vm.$emit('hideAll')
+  await nextTick()
+
+  expect(readHeads()).toEqual(['Name', ''])
+})

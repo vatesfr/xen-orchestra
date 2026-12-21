@@ -1,6 +1,7 @@
-import type { ComputedRef, VNode } from 'vue'
+import type { ComputedRef, MaybeRefOrGetter, VNode } from 'vue'
 
 export type ColumnRenderer<THeadArgs extends any[], TBodyArgs extends any[]> = {
+  label?: MaybeRefOrGetter<string | undefined>
   renderHead: (...args: THeadArgs) => VNode
   renderBody: (...args: TBodyArgs) => VNode
 }
