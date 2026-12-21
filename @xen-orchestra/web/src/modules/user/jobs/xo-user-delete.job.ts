@@ -28,12 +28,12 @@ export const useXoUserDeleteJob = defineJob('user.delete', [xoUsersArg], () => {
     },
 
     validate: (isRunning, users: FrontXoUser[]) => {
-      if (users.length === 0) {
-        throw new JobError(t('job:user-delete:missing-user'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:delete:in-progress'))
+      }
+
+      if (users.length === 0) {
+        throw new JobError(t('job:user-delete:missing-user'))
       }
 
       if (users.some(user => user.id === currentUser.value?.id)) {

@@ -73,7 +73,7 @@ describe('isRestricted', () => {
     expect(job.canRun).toBe(false)
   })
 
-  it('is not set for a host that cannot be shut down in its power state', () => {
+  it('is set even for a host that cannot be shut down in its power state', () => {
     currentUserMock.setAdmin(false)
 
     const job = mountShutdownJob({
@@ -81,7 +81,7 @@ describe('isRestricted', () => {
       isEmergencyShutdown: false,
     })
 
-    expect(job.isRestricted).toBe(false)
+    expect(job.isRestricted).toBe(true)
     expect(job.canRun).toBe(false)
   })
 })

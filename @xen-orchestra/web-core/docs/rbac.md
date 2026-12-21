@@ -48,11 +48,11 @@ export const useXoVmStartJob = defineJob('vm.start', [xoVmsArg], () => {
         throw new JobError(t('job:vm-start:missing-vm'))
       }
 
-      requirePrivilege({ resource: 'vm', action: 'start', objects: vms, knownFields: vmFields })
-
       if (areVmsOperationPending(vms, VM_OPERATIONS.START)) {
         throw new JobRunningError(t('job:vm-start:in-progress'))
       }
+
+      requirePrivilege({ resource: 'vm', action: 'start', objects: vms, knownFields: vmFields })
 
       if (notAllVmsAllowingOperation(vms, VM_OPERATIONS.START)) {
         throw new JobError(t('job:vm-start:bad-power-state'))
@@ -64,6 +64,8 @@ export const useXoVmStartJob = defineJob('vm.start', [xoVmsArg], () => {
 ```
 
 Check the privilege **as soon as you can**: right after the checks that give you the objects it needs. Here, the job cannot check a privilege on VMs before it knows there are VMs.
+
+Check an operation already in progress on these objects (`JobRunningError`) before the privilege. `isRunning` is then `true` for every user while the VM starts, even when someone else started it, and the button shows it is busy.
 
 `validate` stops at the first error. A user who is not allowed must see "Permission required" first. Otherwise they fix another reason, then find out they are not allowed anyway.
 

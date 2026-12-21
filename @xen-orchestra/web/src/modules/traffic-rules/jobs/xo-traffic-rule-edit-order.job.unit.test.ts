@@ -242,12 +242,12 @@ describe('isRestricted', () => {
     expect(job.canRun).toBe(true)
   })
 
-  it('is not set when there are not enough rules to reorder', () => {
+  it('is set even when there are not enough rules to reorder', () => {
     currentUserMock.setAdmin(false)
 
     const job = mountEditOrderJob([NETWORK_RULE], undefined)
 
-    expect(job.isRestricted).toBe(false)
+    expect(job.isRestricted).toBe(true)
     expect(job.canRun).toBe(false)
   })
 })

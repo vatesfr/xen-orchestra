@@ -35,12 +35,12 @@ export const useXoBackupArchiveDeleteJob = defineJob('backup-archive.delete', [x
     },
 
     validate: (isRunning, backupArchives: FrontXoBackupArchive[] | undefined) => {
-      if (!backupArchives || backupArchives.length === 0) {
-        throw new JobError(t('job:backup-archive-delete:missing-backup-archive'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:backup-archive-delete:in-progress'))
+      }
+
+      if (!backupArchives || backupArchives.length === 0) {
+        throw new JobError(t('job:backup-archive-delete:missing-backup-archive'))
       }
 
       requirePrivilege({

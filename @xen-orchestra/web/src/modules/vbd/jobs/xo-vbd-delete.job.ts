@@ -29,13 +29,15 @@ export const useXoVbdDeleteJob = defineJob('vbd.delete', [xoVbdsArg, xoOptionalV
     },
 
     validate: (isRunning, vbds: FrontXoVbd[], vm: FrontXoVm | undefined) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:delete:in-progress'))
+      }
+
       if (!vbds || vbds.length === 0) {
         throw new JobError(t('job:vbd-delete:missing-vbd'))
       }
 
-      if (isRunning) {
-        throw new JobRunningError(t('job:delete:in-progress'))
-      }
+      requirePrivilege({ resource: 'vbd', action: 'delete', objects: vbds, knownFields: vbdFields })
 
       if (vbds.some(vbd => vbd.attached && vbd.VM === vm?.id)) {
         throw new JobError(t('vm-running'))
@@ -44,8 +46,6 @@ export const useXoVbdDeleteJob = defineJob('vbd.delete', [xoVbdsArg, xoOptionalV
       if (vbds.some(vbd => vbd.attached)) {
         throw new JobError(t('vdi-in-use'))
       }
-
-      requirePrivilege({ resource: 'vbd', action: 'delete', objects: vbds, knownFields: vbdFields })
     },
   }
 })
