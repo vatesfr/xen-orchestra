@@ -635,7 +635,9 @@ So unlike with Citrix Hypervisor, Xen Orchestra will not fetch or download updat
 
 #### Rolling Pool Updates (RPU)
 
-Also known as RPU, **this is the advised way to update your pool**. By just clicking on one button, Xen Orchestra will automatically move VMs around, apply updates and reboot the hosts, without any service interruption. The following button is available in the **Pool** view of the **Patches** tab:
+Also known as RPU, **this is the advised way to update your pool**. By just clicking on one button, Xen Orchestra will automatically move VMs around, apply updates and reboot the hosts, without any service interruption.
+
+Since XO 6.12, you start and follow a rolling pool update from the **Updates** tab of the pool page in XO 6 (see [below](#rolling-pool-update-in-xo-6)). In XO 5, the same update is started from the **Rolling pool update** button of the **Patches** tab, in the **Pool** view:
 
 <UiDetail src="/img/xo5/rpubutton.png" alt="The Rolling Pool Update button on the pool Patches tab" width={340} />
 
@@ -654,6 +656,62 @@ restartHostTimeout = '40 minutes'
 :::
 
 <UiDetail src="/img/xo5/rpu1.png" alt="XO orchestrates everything: evacuate, patch, reboot, repeat on each host" width={620} />
+
+##### Rolling pool update in XO 6
+
+Open the pool in XO 6, then its **Updates** tab. A rolling pool update runs in `xo-server`, not in your browser: you can leave the page or close XO 6 while it runs, and come back to the tab to follow it. The tab also shows an update started from XO 5, from a scheduled job or from the API.
+
+###### Before the start
+
+When no update is running, the tab shows two cards:
+
+- **Missing patches**: the patches missing on the hosts of the pool, with their count. When nothing is missing, the tab shows **Pool up to date**.
+- **Before you start**: the checks XO runs on the pool before an update. Each check shows its result, and the objects concerned with a link to them: for example the hosts that are disabled or halted, the VMs that cannot be migrated and why (not enough free memory on the other hosts, a disk on a storage the other hosts cannot reach, missing guest tools…), the running backups, the pending guidances, the state of XOSTOR, or a previous rolling update left unfinished. Some checks only tell you what XO will do during the update, such as pausing high availability, the load balancer plans and the backup schedules.
+
+A check that fails blocks the update. Fix it, then come back to the tab. Some blocking checks can be lifted when you start the update instead, with an option offered in the confirmation dialog:
+
+- **Accept the current state of the pool as the baseline**: the pool was left partially updated by a previous run, and this run completes it.
+- **Start even though backups are running**.
+- **Shut down the VMs pinned to a host**: VMs that cannot be migrated (PCI passthrough, vGPU, SR-IOV VIF) are shut down before their host reboots and started again on it afterwards.
+
+**Start rolling update** stays disabled while a blocking check remains that none of these options lifts.
+
+:::warning
+Since XO 6.12, a rolling pool update or reboot is refused when a running or paused VM has an `hvm_serial` value that an up-to-date XCP-ng host rejects: the VM would crash during its migration. The check lists the VMs, the value and the commands to remove it. If nobody set this value on purpose, contact your support before changing it.
+:::
+
+###### Following the update
+
+Once started, the tab shows the run: its status, start date, attempt number, estimated end and overall progress. Each host of the pool comes with its status (pending, running, updated, not needed, failed, interrupted) and its steps: **XOSTOR** (on a pool with XOSTOR only), **Evacuate**, **Update**, **Reboot**, **Enable** and **Restore VMs**.
+
+Depending on what happens, more cards appear:
+
+- **VMs not brought back**: the VMs that were deleted, stopped or could not be migrated back to their host.
+- **Changes made during the update**: what someone changed in the pool during the run, for example a setting XO had disabled and that was enabled again.
+- **Left to restore**: what the run changed and has not restored yet (hosts, VMs, high availability, load balancer plans, schedules…). Each item that can be restored has a **Restore** button.
+- **Tasks**: the subtasks of the run. Select one to see its details in the side panel.
+- **Error details**: the full error of the last failure.
+
+###### Resuming or closing an update
+
+When the run stops, the tab offers to finish it:
+
+- **Resume**: the update starts again from the host it stopped on. A host already updated is updated and rebooted again only if new patches were released since. If someone changed the pool during the run, you must accept these changes before resuming; you can also choose to resume even though backups are running.
+- **Retry migration**: shown instead of **Resume** when every host was updated and only the migration of some VMs back to their host failed.
+- **Close run**: closes the record of the run, after restoring what it left changed. The close is refused while items are left to restore.
+- **Force close**: closes the run as it is. What it left changed is not restored, and is listed in the task.
+
+If XO cannot read the record of the previous run, the tab only offers **Force close**, which you need before starting a new update.
+
+:::tip
+If `xo-server` restarts during a rolling pool update, the update resumes on its own once the pool is connected again, a single time. If this automatic resume is refused (license, running backup, changes to accept…), the run stays interrupted and waits for you to resume it from the **Updates** tab.
+:::
+
+Users who are not allowed to run a rolling update on the pool still see its missing patches, with **Start rolling update** marked as restricted.
+
+##### Rolling pool update in XO 5
+
+In XO 5, click the **Rolling pool update** button of the pool **Patches** tab shown above. The run can then be followed, resumed or closed from the **Updates** tab of the pool in XO 6, like one started there.
 
 ##### Scheduling a RPU
 
@@ -682,7 +740,7 @@ The path of the trace file is logged in `journalctl -u xo-server` when the RPU s
 
 A heartbeat stuck on `"status": "pending"` with an old `lastUpdated` means the run died mid-flight. When `xo-server` comes back, it marks the task as `interrupted`, stamps the heartbeat with the last time the run was alive, and logs a line pointing at the trace.
 
-There's no resume yet: just launch the RPU again. Hosts that were already patched have nothing left to install, so the new run goes through them quickly.
+An interrupted run is resumed once on its own when the pool is connected again. Otherwise, resume or close it from the [**Updates** tab of the pool in XO 6](#resuming-or-closing-an-update).
 
 :::tip
 Only one RPU or rolling pool reboot can run at a time on a given pool. A second attempt is rejected with an explicit error, not queued.

@@ -4,7 +4,7 @@ sidebar_position: 3
 
 # Backups in XO 6
 
-XO 6 puts backup health where you look every day: on the dashboards. This page covers what you can see and follow from XO 6; creating and editing backup jobs is currently done in XO 5 (see [XO 6 and XO 5](../whats-new/xo6vsxo5.md)).
+XO 6 puts backup health where you look every day: on the dashboards. Since XO 6.12, you can also create and edit backup jobs, manage backup archives and proxies from XO 6; restoring is still done in XO 5 (see [XO 6 and XO 5](../whats-new/xo6vsxo5.md)).
 
 ## Backup health on the dashboard
 
@@ -18,7 +18,7 @@ The Xen Orchestra dashboard dedicates three panels to data protection:
 
 ## The Backups view
 
-The **Backups** tab at the Xen Orchestra level lists your backup jobs, with their mode (rolling snapshot, delta, full and so on), the outcome of their last 3 runs, and their schedules. Each job opens on its own page with four tabs: **Runs** (the execution history), **Configuration**, **Backed up VMs** and **Targets**, plus a marked link to configure the job in XO 5.
+The **Backups** tab at the Xen Orchestra level lists your backup jobs, with their mode (rolling snapshot, delta, full and so on), the outcome of their last 3 runs, and their schedules. Each job opens on its own page with four tabs: **Logs** (the execution history), **Configuration**, **Backed up VMs** and **Backup targets**. From the job page, you can also edit, run, enable or disable, duplicate and delete the job.
 
 <UiShot light="/img/xo6/backup-jobs-light.png" dark="/img/xo6/backup-jobs-dark.png" alt="The backup jobs list" url="https://your-xo/v6/#/backups" />
 
@@ -36,4 +36,11 @@ The **Backups** tab of the VM lists the jobs covering that specific VM.
 
 ## Where the rest lives
 
-Backup restore, job creation and editing, backup repositories (S3, NFS, SMB and Azure), mirror backups, sequences and health checks are managed in XO 5 for now, and are documented in the [XO 5 backup documentation](./backup-features-and-settings.md). Everything you configure there is immediately reflected in the XO 6 views above.
+In XO 6, **Administration > Backup & Replication** also gathers:
+
+- **Backup jobs**: create and edit VM backup, mirror and metadata jobs, health checks included. A job with several schedules can only be edited in XO 5.
+- **Backup repositories**: create and edit them.
+- **Backup archives**: the VM, XO configuration and pool metadata archives, each with a detail page. Delete archives, or run a health check to make sure an archive restores and boots on a storage repository.
+- **Proxies**: their status, available updates and the jobs and repositories using them; edit, upgrade, force upgrade or delete them. Deploying a new proxy is still done in XO 5.
+
+Restore and sequences are still managed in XO 5, and are documented in the [XO 5 backup documentation](./backup-features-and-settings.md). Everything you configure there is immediately reflected in the XO 6 views above.
