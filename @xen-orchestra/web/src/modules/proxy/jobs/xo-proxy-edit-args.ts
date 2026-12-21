@@ -2,7 +2,6 @@ import { defineJobArg } from '@core/packages/job'
 
 export type XoProxyEditPayload = {
   name?: string
-  address?: string | null
   vmUuid?: string | null
 }
 

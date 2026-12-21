@@ -1,6 +1,7 @@
 import { useXoProxyEditForm } from '@/modules/proxy/form/use-xo-proxy-edit-form.ts'
 import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import { createProxy } from '@/test/create-proxy.ts'
+import { t } from '@/test/i18n.ts'
 import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 
@@ -19,10 +20,10 @@ function mountEditForm(source: FrontXoProxy = proxy) {
 }
 
 describe('formData', () => {
-  it('starts from the proxy, with empty strings for a missing address or VM', () => {
-    const result = mountEditForm(createProxy({ name: 'proxy-dr', address: undefined, vmUuid: VM_UUID }))
+  it('starts from the proxy, with an empty string for a missing VM', () => {
+    const result = mountEditForm(createProxy({ name: 'proxy-dr', vmUuid: undefined }))
 
-    expect({ ...result.formData }).toEqual({ name: 'proxy-dr', address: '', vmUuid: VM_UUID })
+    expect({ ...result.formData }).toEqual({ name: 'proxy-dr', vmUuid: '' })
   })
 })
 
@@ -41,16 +42,8 @@ describe('validateAndBuildPayload', () => {
   it('contains only the changed fields', async () => {
     const result = mountEditForm()
     result.formData.name = 'proxy-site-c'
-    result.formData.address = '10.0.3.20:443'
 
-    expect(await result.validateAndBuildPayload()).toEqual({ name: 'proxy-site-c', address: '10.0.3.20:443' })
-  })
-
-  it('removes the address with null when its field is emptied and a VM is selected', async () => {
-    const result = mountEditForm()
-    result.formData.address = ''
-
-    expect(await result.validateAndBuildPayload()).toEqual({ address: null })
+    expect(await result.validateAndBuildPayload()).toEqual({ name: 'proxy-site-c' })
   })
 
   it('removes the VM with null when no VM is selected and an address is set', async () => {
@@ -60,12 +53,12 @@ describe('validateAndBuildPayload', () => {
     expect(await result.validateAndBuildPayload()).toEqual({ vmUuid: null })
   })
 
-  it('gives no payload when both the address and the VM are emptied', async () => {
-    const result = mountEditForm()
-    result.formData.address = ''
+  it('gives no payload when no VM is selected and the proxy has no address', async () => {
+    const result = mountEditForm(createProxy({ address: undefined, vmUuid: VM_UUID }))
     result.formData.vmUuid = ''
 
     expect(await result.validateAndBuildPayload()).toBeUndefined()
+    expect(result.vmSelectBindings.error).toMatchObject({ content: t('vm-required') })
   })
 
   it('sets a VM on a proxy which had none', async () => {
