@@ -17,6 +17,8 @@
 - [REST API] Expose the size transferred by each VM backup (`transferredSize`), to measure the network usage of backups (PR [#11092](https://github.com/vatesfr/xen-orchestra/pull/11092))
 - [XO6/Tasks] Show the object of each task (VM, host, pool, SR or server) next to its name and in its details, and filter the tasks by object or by ID (PR [#11105](https://github.com/vatesfr/xen-orchestra/pull/11105))
 - [XO6/RBAC] In the VM and VDI migration drawers, the hosts and SRs a user is not allowed to migrate to stay listed but cannot be selected, with a "Permission required" hint, and "Migrate" is restricted when no destination is allowed (PR [#11096](https://github.com/vatesfr/xen-orchestra/pull/11096))
+- [XO6/RBAC] In the "Existing host" drawer of a pool, the hosts a user is not allowed to add to a pool stay listed but cannot be selected, with a "Permission required" hint, and "Existing host" is restricted when no host is allowed (PR [#11098](https://github.com/vatesfr/xen-orchestra/pull/11098))
+- [XO6/VM] In the VM creation form, the pools, templates, ISOs and affinity hosts you are not allowed to use are shown as restricted and can no longer be selected (PR [#11100](https://github.com/vatesfr/xen-orchestra/pull/11100))
 
 ### Bug fixes
 
@@ -24,10 +26,12 @@
 
 - [Remotes] Disabling and re-enabling an NFS remote no longer leaks file descriptors, contribution by [@pcbeingused33](https://github.com/pcbeingused33), fixes issue [#11064](https://github.com/vatesfr/xen-orchestra/issues/11064) (PR [#11076](https://github.com/vatesfr/xen-orchestra/pull/11076))
 - [Backups/Replication] Fix the replication failing with `INVALID_VALUE` after raising the number of vCPUs of the source VM above its previous maximum (Issue [#10585](https://github.com/vatesfr/xen-orchestra/issues/10585), PR [#11046](https://github.com/vatesfr/xen-orchestra/pull/11046))
+- [VM] Fix attaching an existing disk to a VM whose resource set has been deleted failing with `no such object` (Issue [#10786](https://github.com/vatesfr/xen-orchestra/issues/10786)) (PR [#10995](https://github.com/vatesfr/xen-orchestra/pull/10995))
 - [Backups] When the destruction of a VM (e.g. an old snapshot or replica) fails because one of its disks is in use (`VDI_IN_USE`), XO disconnects its disks from the control domain before retrying, as it already did for a disk alone (PR [#11029](https://github.com/vatesfr/xen-orchestra/pull/11029))
 - [Servers] Pools reached through a slow link (512 kbit/s or less, e.g. satellite) no longer stay stuck synchronizing forever: large updates from the pool are no longer cut after 66 seconds (PR [#11061](https://github.com/vatesfr/xen-orchestra/pull/11061))
 - [Backup/Restore] Fix `Cannot read properties of undefined (reading '_dispose')` hiding the actual error when a disk live mount fails on a proxy, and release the resources of a restore run by a proxy (PR [#11087](https://github.com/vatesfr/xen-orchestra/pull/11087))
-- [VM] Fix attaching an existing disk to a VM whose resource set has been deleted failing with `no such object` (Issue [#10786](https://github.com/vatesfr/xen-orchestra/issues/10786)) (PR [#10995](https://github.com/vatesfr/xen-orchestra/pull/10995))
+- [XO6/RBAC] Show "Permission required" on an action the user is not allowed to run, even when the state of the object also prevents it (PR [#11113](https://github.com/vatesfr/xen-orchestra/pull/11113))
+- [XO5] Deleting a task from XO5 no longer fails with `cross-site request rejected` [Forum#12618](https://xcp-ng.org/forum/topic/12618/error-cross-site-request-rejected) (PR [#11097](https://github.com/vatesfr/xen-orchestra/pull/11097))
 
 ### Packages to release
 

@@ -20,12 +20,12 @@ export const useXoProxyDeleteJob = defineJob('proxy.delete', [xoProxiesArg], () 
       return results
     },
     validate(isRunning, proxies: FrontXoProxy[]) {
-      if (proxies.length === 0) {
-        throw new JobError(t('job:proxy:missing-proxy'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:proxy-delete:in-progress'))
+      }
+
+      if (proxies.length === 0) {
+        throw new JobError(t('job:proxy:missing-proxy'))
       }
     },
   }

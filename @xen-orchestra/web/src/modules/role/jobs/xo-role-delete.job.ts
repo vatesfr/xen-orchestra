@@ -25,12 +25,12 @@ export const useXoRoleDeleteJob = defineJob('role.delete', [xoRolesArg], () => {
     },
 
     validate: (isRunning, roles: FrontXoRole[]) => {
-      if (roles.length === 0) {
-        throw new JobError(t('job:role-delete:missing-role'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:delete:in-progress'))
+      }
+
+      if (roles.length === 0) {
+        throw new JobError(t('job:role-delete:missing-role'))
       }
 
       if (roles.some(role => role.userIds.length > 0 || role.groupIds.length > 0)) {
