@@ -31,6 +31,7 @@
 - [Backup/Restore] Fix `Cannot read properties of undefined (reading '_dispose')` hiding the actual error when a disk live mount fails on a proxy, and release the resources of a restore run by a proxy (PR [#11087](https://github.com/vatesfr/xen-orchestra/pull/11087))
 - [XO6/RBAC] Show "Permission required" on an action the user is not allowed to run, even when the state of the object also prevents it (PR [#11113](https://github.com/vatesfr/xen-orchestra/pull/11113))
 - [XO5] Deleting a task from XO5 no longer fails with `cross-site request rejected` [Forum#12618](https://xcp-ng.org/forum/topic/12618/error-cross-site-request-rejected) (PR [#11097](https://github.com/vatesfr/xen-orchestra/pull/11097))
+- [V2V] Import the disks attached to an NVMe controller: the VM was imported without them, or with the content of its last snapshot only (PR [#11119](https://github.com/vatesfr/xen-orchestra/pull/11119))
 
 ### Packages to release
 
