@@ -29,12 +29,12 @@ export const useXoGroupDeleteJob = defineJob('group.delete', [xoGroupsArg], () =
     },
 
     validate: (isRunning, groups: FrontXoGroup[]) => {
-      if (groups.length === 0) {
-        throw new JobError(t('job:group-delete:missing-group'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:delete:in-progress'))
+      }
+
+      if (groups.length === 0) {
+        throw new JobError(t('job:group-delete:missing-group'))
       }
 
       if (groups.some(group => group.provider !== undefined)) {

@@ -33,13 +33,15 @@ export const useXoVbdDisconnectJob = defineJob('vbd.disconnect', [xoVbdsArg, xoO
     },
 
     validate: (isRunning, vbds: FrontXoVbd[], vm: FrontXoVm | undefined) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:disconnect:in-progress'))
+      }
+
       if (!vbds || vbds.length === 0) {
         throw new JobError(t('job:vbd-disconnect:missing-vbd'))
       }
 
-      if (isRunning) {
-        throw new JobRunningError(t('job:disconnect:in-progress'))
-      }
+      requirePrivilege({ resource: 'vbd', action: 'disconnect', objects: vbds, knownFields: vbdFields })
 
       if (vbds.some(vbd => !vbd.attached)) {
         throw new JobError(t('job:vbd-disconnect:vbd-disconnected'))
@@ -52,8 +54,6 @@ export const useXoVbdDisconnectJob = defineJob('vbd.disconnect', [xoVbdsArg, xoO
       if (!vm.managementAgentDetected || !vm.pvDriversDetected) {
         throw new JobError(t('vm-tools-missing'))
       }
-
-      requirePrivilege({ resource: 'vbd', action: 'disconnect', objects: vbds, knownFields: vbdFields })
     },
   }
 })
