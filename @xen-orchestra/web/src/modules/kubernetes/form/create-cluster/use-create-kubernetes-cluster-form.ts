@@ -9,7 +9,7 @@ import {
 } from '@/modules/kubernetes/utils/kubernetes-cluster-form.util.ts'
 import { integer, ipv4OrCidr, maxLength, minValue, required, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
-import { reactive, watch } from 'vue'
+import { computed, type MaybeRefOrGetter, reactive, toValue, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 export const DESCRIPTION_MAX_LENGTH = 4000
@@ -18,12 +18,19 @@ export type KubernetesClusterForm = ReturnType<typeof useCreateKubernetesCluster
 
 /**
  * When a cluster is provided, the form is in edit mode: it is prefilled with the cluster data
- * and only the description and replicas fields are editable and validated
+ * and only the description and replicas fields are editable and validated.
+ * The replicas follow the cluster pause state: CAPI refuses to scale a paused cluster
  */
-export function useCreateKubernetesClusterForm(cluster?: XoKubernetesCluster) {
+export function useCreateKubernetesClusterForm(rawCluster?: MaybeRefOrGetter<XoKubernetesCluster>) {
   const { t } = useI18n()
 
+  const cluster = toValue(rawCluster)
+
   const isEditMode = cluster !== undefined
+
+  const replicasDisabledReason = computed(() =>
+    toValue(rawCluster)?.is_reconciliation_paused ? t('scaling-disabled-while-reconciliation-paused') : undefined
+  )
 
   const formData = reactive<CreateKubernetesClusterFormData>(
     isEditMode
@@ -113,6 +120,8 @@ export function useCreateKubernetesClusterForm(cluster?: XoKubernetesCluster) {
       suffix: t('replicas'),
       info: t('value-by-default', { value: 1 }),
       min: 1,
+      disabled: replicasDisabledReason.value !== undefined,
+      disabledReason: replicasDisabledReason.value,
     })),
     workerReplicas: useField('worker_replicas', () => ({
       label: t('worker-replicas'),
@@ -120,6 +129,8 @@ export function useCreateKubernetesClusterForm(cluster?: XoKubernetesCluster) {
       suffix: t('replicas'),
       info: t('value-by-default', { value: 1 }),
       min: 1,
+      disabled: replicasDisabledReason.value !== undefined,
+      disabledReason: replicasDisabledReason.value,
     })),
     controlPlaneIp: useField('control_plane_ip', () => ({
       label: t('control-plane-ip'),

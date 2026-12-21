@@ -2066,6 +2066,7 @@
   "save-pools-metadata": "Sauvegarder les métadonnées des pools",
   "save-xo-config": "Sauvegarder la config XO",
   "scaling": "Redimensionnement en cours",
+  "scaling-disabled-while-reconciliation-paused": "Le redimensionnement est désactivé tant que la réconciliation est en pause",
   "scan-pifs": "Scan PIFs",
   "schedulable": "Planifiable",
   "schedule": "Planification",

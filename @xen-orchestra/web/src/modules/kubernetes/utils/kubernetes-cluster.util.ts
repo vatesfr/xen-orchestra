@@ -150,7 +150,8 @@ export type KubernetesClusterUpdate = {
 }
 
 /**
- * Returns the updates to send to CAPI, skipping the fields that are unchanged
+ * Returns the updates to send to CAPI, skipping the fields that are unchanged,
+ * and the replicas of a paused cluster, which CAPI refuses to scale
  */
 export function getClusterUpdates(
   cluster: XoKubernetesCluster,
@@ -163,6 +164,10 @@ export function getClusterUpdates(
       endpoint: `kubernetes/clusters/${cluster.id}/description`,
       body: { description: payload.description },
     })
+  }
+
+  if (cluster.is_reconciliation_paused) {
+    return updates
   }
 
   if (payload.control_plane_replicas !== cluster.control_plane_status.desired_replicas) {

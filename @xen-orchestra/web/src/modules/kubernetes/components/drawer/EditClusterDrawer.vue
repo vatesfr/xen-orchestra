@@ -38,7 +38,7 @@ const { t } = useI18n()
 
 const clusterTags = computed(() => kubernetesTagsToStrings(cluster.tags))
 
-const { bindings, validateAndBuildEditPayload } = useCreateKubernetesClusterForm(cluster)
+const { bindings, validateAndBuildEditPayload } = useCreateKubernetesClusterForm(() => cluster)
 
 async function handleConfirm() {
   const payload = await validateAndBuildEditPayload()

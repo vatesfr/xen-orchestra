@@ -1,5 +1,5 @@
 <template>
-  <VtsInputWrapper :label :message="messages">
+  <VtsInputWrapper :label :message="messages" wrap-message :disabled-reason>
     <UiInput
       v-model.number="model"
       accent="neutral"
@@ -28,6 +28,7 @@ const { info, warning, error, suffix } = defineProps<{
   info?: string
   required?: boolean
   disabled?: boolean
+  disabledReason?: string
   min?: number
 }>()
 

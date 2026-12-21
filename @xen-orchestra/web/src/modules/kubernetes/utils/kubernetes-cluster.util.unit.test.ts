@@ -241,6 +241,18 @@ describe('getClusterUpdates', () => {
       },
     ])
   })
+
+  it('returns no replicas update for a paused cluster, which CAPI refuses to scale', () => {
+    const pausedCluster = createKubernetesCluster({ description: 'Production cluster', is_reconciliation_paused: true })
+
+    expect(
+      getClusterUpdates(pausedCluster, {
+        description: 'Staging cluster',
+        control_plane_replicas: unchangedPayload.control_plane_replicas + 2,
+        worker_replicas: unchangedPayload.worker_replicas + 1,
+      })
+    ).toEqual([{ endpoint: 'kubernetes/clusters/cluster-1/description', body: { description: 'Staging cluster' } }])
+  })
 })
 
 const settledNodesStatus: XoKubernetesCluster['control_plane_status'] = {

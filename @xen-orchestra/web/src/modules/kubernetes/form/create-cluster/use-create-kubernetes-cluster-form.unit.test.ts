@@ -232,6 +232,23 @@ describe('edit mode', () => {
     expect(bindings.controlPlaneIp.disabledReason).toBe(t('control-plane-ip-cannot-be-changed-after-creation'))
     expect(bindings.vmNamePrefix.disabledReason).toBe(t('vm-name-prefix-cannot-be-changed-after-creation'))
   })
+
+  it('keeps the replicas editable while the reconciliation runs', () => {
+    const { bindings } = mountEditKubernetesClusterForm()
+
+    expect(bindings.controlPlaneReplicas).toMatchObject({ disabled: false, disabledReason: undefined })
+    expect(bindings.workerReplicas).toMatchObject({ disabled: false, disabledReason: undefined })
+  })
+
+  it('disables the replicas of a paused cluster, which CAPI refuses to scale, and tells why', () => {
+    const { bindings } = mountComposable(() =>
+      useCreateKubernetesClusterForm({ ...editedCluster, is_reconciliation_paused: true })
+    ).wrapper.vm
+    const lock = { disabled: true, disabledReason: t('scaling-disabled-while-reconciliation-paused') }
+
+    expect(bindings.controlPlaneReplicas).toMatchObject(lock)
+    expect(bindings.workerReplicas).toMatchObject(lock)
+  })
 })
 
 describe('creation mode', () => {

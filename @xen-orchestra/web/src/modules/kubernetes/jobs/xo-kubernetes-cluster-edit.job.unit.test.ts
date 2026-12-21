@@ -47,15 +47,29 @@ describe('run', () => {
 
     expect(put).toHaveBeenCalledTimes(1)
   })
+
+  it('only sends the description of a paused cluster, since CAPI refuses to scale it', async () => {
+    const pausedCluster = createKubernetesCluster({ description: 'Production cluster', is_reconciliation_paused: true })
+
+    await mountEditJob(pausedCluster, changedPayload).run()
+
+    expect(put.mock.calls).toEqual([
+      ['kubernetes/clusters/cluster-1/description', { description: changedPayload.description }],
+    ])
+  })
 })
 
 describe('validate', () => {
-  itCanRun(
-    (['Provisioned', 'Running', 'Updating'] as const satisfies KubernetesClusterPhase[]).map(phase => ({
+  itCanRun([
+    ...(['Provisioned', 'Running', 'Updating'] as const satisfies KubernetesClusterPhase[]).map(phase => ({
       name: `can run on a ${phase} cluster`,
       mountJob: () => mountEditJob(createKubernetesCluster({ phase })),
-    }))
-  )
+    })),
+    {
+      name: 'can run on a paused cluster, to edit its description',
+      mountJob: () => mountEditJob(createKubernetesCluster({ is_reconciliation_paused: true })),
+    },
+  ])
 
   itCannotRun([
     {

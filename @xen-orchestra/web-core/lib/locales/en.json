@@ -2066,6 +2066,7 @@
   "save-pools-metadata": "Save Pools metadata",
   "save-xo-config": "Save XO config",
   "scaling": "Scaling",
+  "scaling-disabled-while-reconciliation-paused": "Scaling is disabled while reconciliation is paused",
   "scan-pifs": "Scan PIFs",
   "schedulable": "Schedulable",
   "schedule": "Schedule",
