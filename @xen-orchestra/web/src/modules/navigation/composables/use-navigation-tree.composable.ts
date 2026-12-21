@@ -26,6 +26,10 @@ export function useNavigationTree(options: { frozen?: MaybeRefOrGetter<boolean> 
       return true
     }
 
+    if (node.discriminator?.startsWith('kubernetes')) {
+      return true
+    }
+
     const poolId =
       node.discriminator === 'pool' ? (node as PoolBranch).data.id : (node as HostBranch | VmLeaf).data.$pool
 

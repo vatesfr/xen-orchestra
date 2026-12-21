@@ -8,8 +8,13 @@
   <KubernetesClusterTreeItem
     v-else-if="node.discriminator === 'kubernetes-cluster'"
     :branch="node as KubernetesClusterBranch"
+    :removed
   />
-  <KubernetesNodeTreeItem v-else-if="node.discriminator === 'kubernetes-node'" :leaf="node as KubernetesNodeLeaf" />
+  <KubernetesNodeTreeItem
+    v-else-if="node.discriminator === 'kubernetes-node'"
+    :leaf="node as KubernetesNodeLeaf"
+    :removed
+  />
   <KubernetesNamespaceTreeItem
     v-else-if="node.discriminator === 'kubernetes-namespace'"
     :branch="node as KubernetesNamespaceBranch"

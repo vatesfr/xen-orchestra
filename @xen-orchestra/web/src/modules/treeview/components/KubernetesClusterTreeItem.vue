@@ -7,13 +7,13 @@
       </template>
       <template #addons>
         <UiLoader
-          v-if="isChangingState"
+          v-if="removed || isChangingState"
           v-tooltip="{
             placement: 'top',
-            content: currentOperation,
+            content: operationLabel,
           }"
         />
-        <VtsActionsMenu :key="branch.data.id" placement="bottom-start">
+        <VtsActionsMenu :key="branch.data.id" :disabled="removed" placement="bottom-start">
           <ClusterActions :cluster="branch.data" />
         </VtsActionsMenu>
       </template>
@@ -23,6 +23,7 @@
 
 <script lang="ts" setup>
 import ClusterActions from '@/modules/kubernetes/components/actions/ClusterActions.vue'
+import { useXoKubernetesClusterOperationLabel } from '@/modules/kubernetes/composables/xo-kubernetes-cluster-operation-label.composable.ts'
 import { useXoKubernetesClusterUtils } from '@/modules/kubernetes/composables/xo-kubernetes-cluster-utils.composable.ts'
 import { getKubernetesClusterIcon } from '@/modules/kubernetes/utils/kubernetes-cluster.util.ts'
 import { getKubernetesClusterRoute } from '@/modules/kubernetes/utils/kubernetes-routes.util.ts'
@@ -33,20 +34,28 @@ import VtsTreeItem from '@core/components/tree/VtsTreeItem.vue'
 import UiLoader from '@core/components/ui/loader/UiLoader.vue'
 import UiTreeItemLabel from '@core/components/ui/tree-item-label/UiTreeItemLabel.vue'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
+import { objectIcon } from '@core/icons'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { branch } = defineProps<{
+const { branch, removed } = defineProps<{
   branch: KubernetesClusterBranch
+  removed: boolean
 }>()
 
 const { t } = useI18n()
 
 const { isChangingState, currentOperation } = useXoKubernetesClusterUtils(() => branch.data)
 
-const clusterIcon = computed(() => getKubernetesClusterIcon(branch.data))
+const { getClusterOperationLabel } = useXoKubernetesClusterOperationLabel()
+
+const operationLabel = computed(() => (removed ? getClusterOperationLabel('deleting') : currentOperation.value))
+
+const clusterIcon = computed(() =>
+  removed ? objectIcon('kubernetes-cluster', 'busy') : getKubernetesClusterIcon(branch.data)
+)
 
 const clusterIconTooltip = computed(
-  () => currentOperation.value || (branch.data.is_reconciliation_paused ? t('reconciliation-paused') : '')
+  () => operationLabel.value || (branch.data.is_reconciliation_paused ? t('reconciliation-paused') : '')
 )
 </script>
