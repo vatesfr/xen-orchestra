@@ -290,6 +290,8 @@ class SDNController extends EventEmitter {
 
     this._newHosts = []
     this.privateNetworks = {}
+    // Detection of field changes in host-metric
+    this._hostLiveStates = new Map()
 
     this._networks = new Map()
     this._starCenters = new Map()
@@ -302,7 +304,9 @@ class SDNController extends EventEmitter {
 
     this._prevVni = 0
 
+    // Configuration of the switch layout (bridges, ports, tunnels)
     this.ovsdbClients = {}
+    // Configuration of the openflow controller
     this.ofChannels = {}
 
     this._tlsHelper = new TlsHelper()
@@ -522,6 +526,7 @@ class SDNController extends EventEmitter {
       for (const host of hosts) {
         this._getOrCreateOvsdbClient(host)
         await this._getOrCreateOfChannel(host)
+        this._hostLiveStates.set(host.$metrics.$id, host.$metrics.live)
       }
 
       // Add already existing private networks
@@ -1243,6 +1248,7 @@ class SDNController extends EventEmitter {
       try {
         this.ovsdbClients = omitBy(this.ovsdbClients, client => client.host?.$id === id)
         this.ofChannels = omitBy(this.ofChannels, channel => channel.host?.$id === id)
+        this._hostLiveStates.delete(id)
 
         // If a Star center host is removed: re-elect a new center where needed
         const starCenterRef = this._starCenters.get(id)
@@ -1354,17 +1360,23 @@ class SDNController extends EventEmitter {
   }
 
   async _hostMetricsUpdated(hostMetrics) {
-    const ovsdbClient = find(this.ovsdbClients, client => client.host.metrics === hostMetrics.$ref)
-
-    if (ovsdbClient === undefined || !ovsdbClient.host.enabled) {
+    const previousLive = this._hostLiveStates.get(hostMetrics.$id)
+    this._hostLiveStates.set(hostMetrics.$id, hostMetrics.live)
+    if (previousLive === undefined || previousLive === hostMetrics.live) {
       return
     }
 
-    if (hostMetrics.live) {
-      return await this._addHostToPoolPrivateNetworks(ovsdbClient.host)
+    // Lookup the host in XAPI cache since ovsdbClient is not updated
+    const host = Object.values(hostMetrics.$xapi.objects.indexes.type.host ?? {}).find(
+      host => host.metrics === hostMetrics.$ref
+    )
+    if (host === undefined || !host.enabled || this.ovsdbClients[host.$ref] === undefined) {
+      return
     }
 
-    return this._hostUnreachable(ovsdbClient.host)
+    return hostMetrics.live
+      ? await this._addHostToPrivateNetworks(host) // false → true: back after an outage
+      : this._hostUnreachable(host) // true → false: lost
   }
 
   async _vmUpdated(vm) {
