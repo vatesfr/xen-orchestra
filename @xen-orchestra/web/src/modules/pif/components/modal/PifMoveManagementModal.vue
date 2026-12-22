@@ -5,7 +5,14 @@
     </template>
 
     <template #content>
-      {{ t('modal:pif-move-management-info', { host, ip }) }}
+      <I18nT keypath="modal:pif-move-management-info" scope="global" tag="div">
+        <template #host>
+          <strong>{{ host }}</strong>
+        </template>
+        <template #ip>
+          <strong>{{ ip }}</strong>
+        </template>
+      </I18nT>
     </template>
 
     <template #buttons>
@@ -21,7 +28,7 @@
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
 import UiModal from '@core/components/ui/modal/UiModal.vue'
-import { useI18n } from 'vue-i18n'
+import { I18nT, useI18n } from 'vue-i18n'
 
 defineProps<{
   host: string
