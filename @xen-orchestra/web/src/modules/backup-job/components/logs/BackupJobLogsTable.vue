@@ -13,11 +13,11 @@
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow v-for="log of paginatedBackupLogs" :key="log.id" :selected="selectedBackupLogId === log.id">
+      <VtsTableBody v-slot="{ item: log }" :items="paginatedBackupLogs" :get-item-id="log => log.id">
+        <VtsRow :selected="selectedBackupLogId === log.id">
           <BodyCells :item="log" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
   </div>
 </template>
@@ -35,6 +35,7 @@ import { useXoScheduleCollection } from '@/modules/schedule/remote-resources/use
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'

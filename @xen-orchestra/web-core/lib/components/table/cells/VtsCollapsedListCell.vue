@@ -1,7 +1,7 @@
 <template>
-  <UiTableCell>
+  <UiTableCell :capped :class="{ expanded: isExpanded }">
     <div v-if="items.length > 1 && !isExpanded" class="content">
-      {{ items[0] }}
+      <span v-tooltip class="text text-ellipsis">{{ items[0] }}</span>
       <UiButton
         accent="brand"
         size="small"
@@ -15,7 +15,7 @@
     <ul v-else>
       <li v-for="(item, index) of items" :key="index">
         <div class="content">
-          {{ item }}
+          <span v-tooltip class="text text-ellipsis">{{ item }}</span>
           <UiButton
             v-if="isExpanded && index === 0"
             accent="brand"
@@ -36,11 +36,13 @@
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiTableCell from '@core/components/ui/table-cell/UiTableCell.vue'
+import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import type { MaybeArray } from '@core/types/utility.type.ts'
 import { useToggle } from '@vueuse/shared'
 
 defineProps<{
   items: MaybeArray<string>
+  capped?: boolean
 }>()
 
 const [isExpanded, toggleExpand] = useToggle()
@@ -53,7 +55,13 @@ const [isExpanded, toggleExpand] = useToggle()
   align-items: center;
 
   .more {
+    flex-shrink: 0;
     color: var(--color-neutral-txt-secondary);
   }
+}
+
+.expanded .text {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 </style>

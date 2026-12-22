@@ -17,15 +17,11 @@
         <HeadCells />
       </tr>
     </thead>
-    <tbody>
-      <VtsRow
-        v-for="backupJob of paginatedBackupJobs"
-        :key="backupJob.id"
-        :selected="selectedBackupJobId === backupJob.id"
-      >
+    <VtsTableBody v-slot="{ item: backupJob }" :items="paginatedBackupJobs" :get-item-id="backupJob => backupJob.id">
+      <VtsRow :selected="selectedBackupJobId === backupJob.id">
         <BodyCells :item="backupJob" />
       </VtsRow>
-    </tbody>
+    </VtsTableBody>
   </VtsTable>
 </template>
 
@@ -45,6 +41,7 @@ import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'

@@ -27,11 +27,11 @@
               <HeadCells />
             </tr>
           </thead>
-          <tbody>
-            <VtsRow v-for="rule of paginatedRules" :key="rule.id">
+          <VtsTableBody v-slot="{ item: rule }" :items="paginatedRules" :get-item-id="rule => rule.id">
+            <VtsRow>
               <BodyCells :item="rule" />
             </VtsRow>
-          </tbody>
+          </VtsTableBody>
         </VtsTable>
       </div>
     </template>
@@ -58,6 +58,7 @@ import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelBut
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'

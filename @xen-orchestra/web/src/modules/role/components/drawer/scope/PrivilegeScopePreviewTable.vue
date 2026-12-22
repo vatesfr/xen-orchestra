@@ -5,11 +5,11 @@
         <HeadCells />
       </tr>
     </thead>
-    <tbody>
-      <VtsRow v-for="object of paginatedObjects" :key="object.id">
+    <VtsTableBody v-slot="{ item: object }" :items="paginatedObjects" :get-item-id="object => object.id">
+      <VtsRow>
         <BodyCells :item="object" />
       </VtsRow>
-    </tbody>
+    </VtsTableBody>
   </VtsTable>
 </template>
 
@@ -20,6 +20,7 @@ import type { PrivilegeScopeObject } from '@/modules/role/types.ts'
 import type { SelectablePrivilegeResource } from '@/modules/role/utils/privilege-catalogue.util.ts'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { usePrivilegeScopeObjectColumns } from '@core/tables/column-sets/privilege-scope-object-columns.ts'
