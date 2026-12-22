@@ -71,7 +71,7 @@ delete_.params = {
 export { delete_ as delete }
 
 export async function runSequence({ schedules }) {
-  const t = this.tasks.create({ type: 'xo:schedule:sequence', name: 'Schedule sequence' })
+  const t = this.tasks.create({ type: 'xo:schedule:sequence', name: 'Schedule sequence' }, { abortable: true })
   await t.run(async () => {
     const nb = schedules.length
     const signal = Task.abortSignal
@@ -83,9 +83,10 @@ export async function runSequence({ schedules }) {
       const schedule = await this.getSchedule(idSchedule)
       const job = await this.getJob(schedule.jobId)
       // a failing job must not prevent the next jobs in the sequence from running
-      await this.runJob(job, schedule).catch(error =>
+      await this.runJob(job, schedule).catch(error => {
+        signal.throwIfAborted()
         log.warn('job failed, continuing sequence', { error, jobId: job.id })
-      )
+      })
       Task.set('progress', Math.round(((i + 1) * 100) / nb))
     }
   })
