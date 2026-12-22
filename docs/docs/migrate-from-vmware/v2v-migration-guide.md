@@ -337,6 +337,14 @@ Understanding the warm migration mechanism helps you follow the progress:
 
 As long as the import is partial (the source VM is still live), XO blocks the destination VM from starting normally, to prevent both copies from running at once.
 
+### Abort a running migration
+
+Abort the task of the migration: **Abort** in its side panel in XO 6, or **Cancel** in the **XO tasks** table of the Tasks page in XO 5.
+
+- The VMs being imported stop as soon as possible, and the VMs that have not started are not imported.
+- The VMs already imported are kept.
+- XO does not start again a source VM that it has already stopped.
+
 ### Perform the first migration attempt
 
 1. **Start the V2V migration** in Xen Orchestra, with the **Stop the source VM** option disabled (it is enabled by default).\
