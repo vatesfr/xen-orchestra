@@ -111,7 +111,7 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
         labelledColumns.value.map(({ id, label }) => ({
           id,
           label,
-          locked: id === lockedColumnId.value,
+          disabled: id === lockedColumnId.value,
           visible: isVisible(id),
         }))
       )
@@ -119,14 +119,14 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
       return {
         columns,
         toggle: (columnId, visible) => {
-          if (columns.value.some(column => column.id === columnId && !column.locked)) {
+          if (columns.value.some(column => column.id === columnId && !column.disabled)) {
             toggle(columnId as $TAvailableColumnId, visible)
           }
         },
         showAll: () => columns.value.forEach(column => toggle(column.id as $TAvailableColumnId, true)),
         hideAll: () =>
           columns.value.forEach(column => {
-            if (!column.locked) {
+            if (!column.disabled) {
               toggle(column.id as $TAvailableColumnId, false)
             }
           }),

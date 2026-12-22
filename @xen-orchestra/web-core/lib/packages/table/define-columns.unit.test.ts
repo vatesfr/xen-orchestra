@@ -211,10 +211,6 @@ describe('sort', () => {
 })
 
 describe('column visibility control', () => {
-  beforeEach(() => {
-    localStorage.clear()
-  })
-
   const useSelectableVmColumns = defineColumns(() => ({
     selection: useTextColumn(),
     name: useTextColumn({ headerLabel: 'Name' }),
@@ -222,7 +218,14 @@ describe('column visibility control', () => {
     vcpus: useNumberColumn({ headerLabel: 'vCPUs' }),
   }))
 
-  function mountSelectableVmColumns({ columnVisibility }: { columnVisibility?: { id: string } } = {}) {
+  function mountSelectableVmColumns({
+    columnVisibility,
+    hiddenColumns = [],
+  }: { columnVisibility?: { id: string }; hiddenColumns?: string[] } = {}) {
+    if (columnVisibility !== undefined) {
+      localStorage.setItem(`${columnVisibility.id}.hidden-columns`, JSON.stringify(hiddenColumns))
+    }
+
     const captured: { control?: ColumnVisibilityControl } = {}
 
     const ControlHead = defineComponent({
@@ -270,13 +273,13 @@ describe('column visibility control', () => {
     expect(mountSelectableVmColumns({ columnVisibility: { id: 'vms' } }).control).toBeDefined()
   })
 
-  it('lists the columns with a label, the first one locked', () => {
+  it('lists the columns with a label, the first one disabled', () => {
     const { getControl } = mountSelectableVmColumns({ columnVisibility: { id: 'vms' } })
 
     expect(getControl().columns.value).toEqual([
-      { id: 'name', label: 'Name', visible: true, locked: true },
-      { id: 'description', label: 'Description', visible: true, locked: false },
-      { id: 'vcpus', label: 'vCPUs', visible: true, locked: false },
+      { id: 'name', label: 'Name', visible: true, disabled: true },
+      { id: 'description', label: 'Description', visible: true, disabled: false },
+      { id: 'vcpus', label: 'vCPUs', visible: true, disabled: false },
     ])
   })
 
@@ -323,17 +326,22 @@ describe('column visibility control', () => {
     getControl().toggle('description', false)
     await nextTick()
 
-    expect(JSON.parse(localStorage.getItem('vms.hidden-columns') ?? '[]')).toEqual(['description'])
-    expect(mountSelectableVmColumns({ columnVisibility: { id: 'vms' } }).readHeads()).toEqual(['', 'Name', 'vCPUs'])
+    const hiddenColumns = JSON.parse(localStorage.getItem('vms.hidden-columns') ?? '[]')
+
+    expect(hiddenColumns).toEqual(['description'])
+    expect(mountSelectableVmColumns({ columnVisibility: { id: 'vms' }, hiddenColumns }).readHeads()).toEqual([
+      '',
+      'Name',
+      'vCPUs',
+    ])
   })
 
   it('shows the locked column even when the local storage hides it', () => {
-    localStorage.setItem('vms.hidden-columns', JSON.stringify(['name', 'vcpus']))
+    const { readHeads } = mountSelectableVmColumns({
+      columnVisibility: { id: 'vms' },
+      hiddenColumns: ['name', 'vcpus'],
+    })
 
-    expect(mountSelectableVmColumns({ columnVisibility: { id: 'vms' } }).readHeads()).toEqual([
-      '',
-      'Name',
-      'Description',
-    ])
+    expect(readHeads()).toEqual(['', 'Name', 'Description'])
   })
 })

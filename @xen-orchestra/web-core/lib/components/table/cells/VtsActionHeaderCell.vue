@@ -3,7 +3,7 @@
     <div v-if="visibilityControl" class="content">
       <slot />
       <VtsTableProperties
-        :properties
+        :properties="visibilityControl.columns.value"
         @toggle="visibilityControl.toggle"
         @show-all="visibilityControl.showAll"
         @hide-all="visibilityControl.hideAll"
@@ -16,25 +16,13 @@
 <script lang="ts" setup>
 import VtsHeaderCell from '@core/components/table/cells/VtsHeaderCell.vue'
 import VtsTableProperties from '@core/components/table/VtsTableProperties.vue'
-import type { TableProperty } from '@core/components/ui/table-properties/UiTableProperties.vue'
 import { useColumnVisibilityControl } from '@core/packages/table'
-import { computed } from 'vue'
 
 defineSlots<{
   default(): any
 }>()
 
 const visibilityControl = useColumnVisibilityControl()
-
-const properties = computed(
-  (): TableProperty[] =>
-    visibilityControl?.columns.value.map(column => ({
-      id: column.id,
-      label: column.label,
-      visible: column.visible,
-      disabled: column.locked,
-    })) ?? []
-)
 </script>
 
 <style lang="postcss" scoped>

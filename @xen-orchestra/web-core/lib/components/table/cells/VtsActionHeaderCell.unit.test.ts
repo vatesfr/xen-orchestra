@@ -15,6 +15,10 @@ const useVmColumns = defineColumns(() => ({
 }))
 
 function mountVmColumns({ columnVisibility }: { columnVisibility?: { id: string } } = {}) {
+  if (columnVisibility !== undefined) {
+    localStorage.removeItem(`${columnVisibility.id}.hidden-columns`)
+  }
+
   const wrapper = mountWithSetup(() => {
     const { HeadCells } = useVmColumns({
       columnVisibility,
@@ -33,10 +37,6 @@ function mountVmColumns({ columnVisibility }: { columnVisibility?: { id: string 
     readHeads: () => wrapper.findAll('thead th').map(head => head.text()),
   }
 }
-
-beforeEach(() => {
-  localStorage.clear()
-})
 
 it('renders no properties button without column visibility', () => {
   const { wrapper } = mountVmColumns()

@@ -4,7 +4,7 @@ export type ColumnVisibility = {
   id: string
   label: string
   visible: boolean
-  locked: boolean
+  disabled: boolean
 }
 
 export type ColumnVisibilityControl = {

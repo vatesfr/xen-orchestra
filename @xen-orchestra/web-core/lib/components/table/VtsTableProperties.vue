@@ -13,33 +13,23 @@
     @click="toggleOpen()"
   />
   <Teleport to="body">
-    <Transition v-if="uiStore.isSmall" name="slide">
+    <Transition :css="uiStore.isSmall" name="slide">
       <UiTableProperties
         v-if="isOpen"
         :id="panelId"
         ref="panel"
+        :aria-modal="uiStore.isSmall ? 'true' : undefined"
+        :class="{ mobile: uiStore.isSmall, 'in-current-overlay': isInCurrentOverlay }"
+        :mobile="uiStore.isSmall"
         :properties
-        :style="{ transition: transformTransition }"
-        class="vts-table-properties mobile"
-        mobile
+        :style="uiStore.isSmall ? { transition: transformTransition } : undefined"
+        class="vts-table-properties"
         @close="close(true)"
-        @toggle="(id: string, visible: boolean) => emit('toggle', id, visible)"
+        @toggle="(id, visible) => emit('toggle', id, visible)"
         @show-all="emit('showAll')"
         @hide-all="emit('hideAll')"
       />
     </Transition>
-    <UiTableProperties
-      v-else-if="isOpen"
-      :id="panelId"
-      ref="panel"
-      :class="{ 'in-current-overlay': isInCurrentOverlay }"
-      :properties
-      class="vts-table-properties"
-      @close="close(true)"
-      @toggle="(id: string, visible: boolean) => emit('toggle', id, visible)"
-      @show-all="emit('showAll')"
-      @hide-all="emit('hideAll')"
-    />
   </Teleport>
 </template>
 
@@ -51,7 +41,7 @@ import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { PANEL_TRANSITION_DURATION } from '@core/stores/panel.store.ts'
 import { useUiStore } from '@core/stores/ui.store.ts'
 import { unrefElement } from '@vueuse/core'
-import { type ComponentPublicInstance, computed, nextTick, ref, useId, useTemplateRef } from 'vue'
+import { type ComponentPublicInstance, computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 defineProps<{
@@ -87,9 +77,12 @@ const { isInCurrentOverlay, close } = useMenuPopup(() => (uiStore.isSmall ? unde
   anchor: triggerElement,
   placement: 'bottom-end',
   closesOnClickOutside: true,
-  hasOpenSubmenu: false,
-  onClosed: () => {},
 })
+
+watch(
+  () => uiStore.isSmall,
+  () => close(panelElement.value?.contains(document.activeElement) === true)
+)
 
 async function toggleOpen() {
   if (isOpen.value) {

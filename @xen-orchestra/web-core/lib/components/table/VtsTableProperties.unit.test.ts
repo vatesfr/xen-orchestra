@@ -3,8 +3,10 @@ import UiTableProperties, { type TableProperty } from '@core/components/ui/table
 import { createGlobalTestConfig } from '@core-test/create-global-test-config.ts'
 import { getButton } from '@core-test/get-button.ts'
 import { t } from '@core-test/i18n.ts'
+import { getPropertyCheckbox } from '@core-test/table-properties.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import type { Window as HappyDomWindow } from 'happy-dom'
+import { nextTick } from 'vue'
 
 const LARGE_SCREEN_WIDTH = 1280
 
@@ -16,8 +18,12 @@ const properties: TableProperty[] = [
   { id: 'vcpus', label: 'vCPUs', visible: true },
 ]
 
-function mountTableProperties({ width = LARGE_SCREEN_WIDTH }: { width?: number } = {}) {
+function setScreenWidth(width: number) {
   ;(window as unknown as HappyDomWindow).happyDOM.setViewport({ width })
+}
+
+function mountTableProperties({ width = LARGE_SCREEN_WIDTH }: { width?: number } = {}) {
+  setScreenWidth(width)
 
   return mount(VtsTableProperties, {
     props: { properties },
@@ -56,7 +62,7 @@ it('forwards the changes made in the panel', async () => {
   const wrapper = mountTableProperties()
   const panel = await openPanel(wrapper)
 
-  await panel.findAll('input')[1].setValue(true)
+  await getPropertyCheckbox(panel, 'Description').setValue(true)
   await getButton(panel, t('action:see-all')).trigger('click')
   await getButton(panel, t('action:hide-all')).trigger('click')
 
@@ -94,7 +100,7 @@ it('closes the panel on Escape', async () => {
   await openPanel(wrapper)
 
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-  await wrapper.vm.$nextTick()
+  await nextTick()
 
   expect(isPanelOpen(wrapper)).toBe(false)
 })
@@ -104,4 +110,17 @@ it('opens the mobile panel on a small screen', async () => {
   const panel = await openPanel(wrapper)
 
   expect(panel.props('mobile')).toBe(true)
+  expect(panel.attributes('aria-modal')).toBe('true')
+})
+
+it('closes the panel when the screen becomes small, giving the focus back to its button', async () => {
+  const wrapper = mountTableProperties()
+  const panel = await openPanel(wrapper)
+  getPropertyCheckbox(panel, 'Description').element.focus()
+
+  setScreenWidth(SMALL_SCREEN_WIDTH)
+  await nextTick()
+
+  expect(isPanelOpen(wrapper)).toBe(false)
+  expect(document.activeElement).toBe(getTrigger(wrapper).element)
 })
