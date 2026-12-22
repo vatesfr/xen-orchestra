@@ -42,9 +42,7 @@ function mountActions(task: FrontXoTask) {
   return { taskRef, actions: mountComposable(() => useXoTaskAbortActions(taskRef)).wrapper.vm }
 }
 
-const ABORT_MODAL = 0
-
-const STOP_CLEANUP_MODAL = 1
+const getModalOpenings = () => overlayMock.getOverlay().open.mock.calls
 
 describe('a metadata backup run', () => {
   it('cannot be aborted at either level', () => {
@@ -76,10 +74,7 @@ describe('Abort', () => {
 
     actions.abortAction.onClick?.()
 
-    expect(overlayMock.getOverlay(ABORT_MODAL).open.mock.calls).toEqual([
-      [{ props: { skipCleanup: false, jobName: 'Nightly' } }],
-    ])
-    expect(overlayMock.getOverlay(STOP_CLEANUP_MODAL).open).not.toHaveBeenCalled()
+    expect(getModalOpenings()).toMatchObject([[{ props: { skipCleanup: false, jobName: 'Nightly' } }]])
     expect(post).not.toHaveBeenCalled()
   })
 
@@ -88,9 +83,7 @@ describe('Abort', () => {
 
     actions.abortAction.onClick?.()
 
-    expect(overlayMock.getOverlay(ABORT_MODAL).open.mock.calls).toEqual([
-      [{ props: { skipCleanup: false, jobName: t('untitled') } }],
-    ])
+    expect(getModalOpenings()).toMatchObject([[{ props: { skipCleanup: false, jobName: t('untitled') } }]])
   })
 
   it('aborts the run once confirmed', () => {
@@ -111,6 +104,12 @@ describe('Abort', () => {
       getAction: () => mountActions(createRun('backup')).actions.abortAction,
       setJobState: abortJob.setState,
       errorMessage: t('job:task-abort:requested'),
+    })
+
+    it('is restricted when the job is restricted', () => {
+      abortJob.setState({ canRun: false, isRestricted: true })
+
+      expect(mountActions(createRun('backup')).actions.abortAction.restricted).toBe(true)
     })
   })
 })
@@ -151,10 +150,7 @@ describe('Stop cleanup now', () => {
 
     actions.stopCleanupAction.onClick?.()
 
-    expect(overlayMock.getOverlay(STOP_CLEANUP_MODAL).open.mock.calls).toEqual([
-      [{ props: { skipCleanup: true, jobName: 'Nightly' } }],
-    ])
-    expect(overlayMock.getOverlay(ABORT_MODAL).open).not.toHaveBeenCalled()
+    expect(getModalOpenings()).toMatchObject([[{ props: { skipCleanup: true, jobName: 'Nightly' } }]])
     expect(post).not.toHaveBeenCalled()
   })
 
@@ -176,6 +172,14 @@ describe('Stop cleanup now', () => {
       getAction: () => mountActions(createRun('backup', { abortionRequestedAt: 1 })).actions.stopCleanupAction,
       setJobState: stopCleanupJob.setState,
       errorMessage: t('job:task-stop-cleanup:abort-first'),
+    })
+
+    it('is restricted when the job is restricted', () => {
+      stopCleanupJob.setState({ canRun: false, isRestricted: true })
+
+      expect(mountActions(createRun('backup', { abortionRequestedAt: 1 })).actions.stopCleanupAction.restricted).toBe(
+        true
+      )
     })
   })
 })

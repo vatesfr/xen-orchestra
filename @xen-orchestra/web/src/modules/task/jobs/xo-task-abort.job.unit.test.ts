@@ -2,10 +2,12 @@ import { useXoTaskAbortJob } from '@/modules/task/jobs/xo-task-abort.job.ts'
 import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createApiError } from '@/test/create-api-error.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createTask } from '@/test/create-task.ts'
 import { t } from '@/test/i18n.ts'
 import { itCanRun, itCannotRun } from '@/test/job-cases.ts'
 import { expectJobRunning } from '@/test/job-running.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
 
@@ -75,5 +77,34 @@ describe('validate', () => {
     post.mockReturnValue(new Promise(() => {}))
 
     expectJobRunning(mountAbortJob(createRun('backup')), t('job:task-abort:in-progress'))
+  })
+})
+
+describe('isRestricted', () => {
+  it('is set for a user without the privilege to abort the task', () => {
+    currentUserMock.logInUser()
+
+    const job = mountAbortJob(createRun('backup'))
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is not set for a user with the privilege to abort the task', () => {
+    currentUserMock.logInUser([createPrivilege({ resource: 'task', action: 'abort' })])
+
+    const job = mountAbortJob(createRun('backup'))
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(true)
+  })
+
+  it('is set before the state of the task is checked', () => {
+    currentUserMock.logInUser()
+
+    const job = mountAbortJob(createRun('backup', { status: 'interrupted', end: 1 }))
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.errorMessage).toBe(t('permission-required'))
   })
 })

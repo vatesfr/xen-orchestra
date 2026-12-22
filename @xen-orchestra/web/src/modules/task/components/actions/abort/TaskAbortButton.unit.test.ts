@@ -22,10 +22,6 @@ beforeEach(() => {
   overlayMock.reset()
 })
 
-const ABORT_MODAL = 0
-
-const STOP_CLEANUP_MODAL = 1
-
 function mountButton() {
   return mount(TaskAbortButton, {
     props: { task: createTask({ properties: { name: 'backup run', type: 'backup', jobName: 'Nightly' } }) },
@@ -44,8 +40,9 @@ it('offers to abort the run', () => {
 it('asks to confirm the abort when clicked', async () => {
   await mountButton().trigger('click')
 
-  expect(overlayMock.getOverlay(ABORT_MODAL).open).toHaveBeenCalledOnce()
-  expect(overlayMock.getOverlay(STOP_CLEANUP_MODAL).open).not.toHaveBeenCalled()
+  expect(overlayMock.getOverlay().open.mock.calls).toMatchObject([
+    [{ props: { skipCleanup: false, jobName: 'Nightly' } }],
+  ])
 })
 
 it('disables the button, with the reason as tooltip, when the abort cannot run', async () => {
@@ -64,4 +61,10 @@ it('shows the button as busy while the abort runs', () => {
   abortJob.setState({ canRun: false, isRunning: true })
 
   expect(mountButton().props('busy')).toBe(true)
+})
+
+it('is restricted when the job is restricted', () => {
+  abortJob.setState({ canRun: false, isRestricted: true })
+
+  expect(mountButton().props('restricted')).toBe(true)
 })

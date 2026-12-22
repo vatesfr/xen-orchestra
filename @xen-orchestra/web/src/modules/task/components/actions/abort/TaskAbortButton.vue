@@ -6,6 +6,7 @@
     :icon="abortAction.icon"
     :disabled="abortAction.disabled"
     :busy="abortAction.busy"
+    :restricted="abortAction.restricted"
     @click="abortAction.onClick()"
   >
     {{ abortAction.label }}

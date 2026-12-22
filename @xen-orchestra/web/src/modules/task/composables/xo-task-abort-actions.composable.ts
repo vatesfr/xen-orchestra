@@ -17,6 +17,7 @@ export function useXoTaskAbortActions(rawTask: MaybeRefOrGetter<FrontXoTask | un
     canRun: canAbort,
     isRunning: isAborting,
     errorMessage: abortErrorMessage,
+    isRestricted: isAbortRestricted,
   } = useXoTaskAbortJob(task)
 
   const {
@@ -24,6 +25,7 @@ export function useXoTaskAbortActions(rawTask: MaybeRefOrGetter<FrontXoTask | un
     canRun: canStopCleanup,
     isRunning: isStoppingCleanup,
     errorMessage: stopCleanupErrorMessage,
+    isRestricted: isStopCleanupRestricted,
   } = useXoTaskStopCleanupJob(task)
 
   const jobName = computed(() => {
@@ -35,15 +37,7 @@ export function useXoTaskAbortActions(rawTask: MaybeRefOrGetter<FrontXoTask | un
   const { open: openAbortModal } = useOverlay({
     component: () => import('@/modules/task/components/modal/TaskAbortModal.vue'),
     events: {
-      onConfirm: () => abort({ detached: true }),
-      onCancel: true,
-    },
-  })
-
-  const { open: openStopCleanupModal } = useOverlay({
-    component: () => import('@/modules/task/components/modal/TaskAbortModal.vue'),
-    events: {
-      onConfirm: () => stopCleanup({ detached: true }),
+      onConfirm: true,
       onCancel: true,
     },
   })
@@ -52,10 +46,15 @@ export function useXoTaskAbortActions(rawTask: MaybeRefOrGetter<FrontXoTask | un
     (): LeafActionItem => ({
       label: t('action:abort'),
       icon: 'action:close-cancel-clear',
-      onClick: () => openAbortModal({ props: { skipCleanup: false, jobName: jobName.value } }),
+      onClick: () =>
+        openAbortModal({
+          props: { skipCleanup: false, jobName: jobName.value },
+          events: { onConfirm: () => abort({ detached: true }) },
+        }),
       disabled: !canAbort.value,
       busy: isAborting.value,
       hint: abortErrorMessage.value,
+      restricted: isAbortRestricted.value,
     })
   )
 
@@ -63,10 +62,15 @@ export function useXoTaskAbortActions(rawTask: MaybeRefOrGetter<FrontXoTask | un
     (): LeafActionItem => ({
       label: t('action:stop-cleanup-now'),
       icon: 'fa:stop',
-      onClick: () => openStopCleanupModal({ props: { skipCleanup: true, jobName: jobName.value } }),
+      onClick: () =>
+        openAbortModal({
+          props: { skipCleanup: true, jobName: jobName.value },
+          events: { onConfirm: () => stopCleanup({ detached: true }) },
+        }),
       disabled: !canStopCleanup.value,
       busy: isStoppingCleanup.value,
       hint: stopCleanupErrorMessage.value,
+      restricted: isStopCleanupRestricted.value,
     })
   )
 

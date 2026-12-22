@@ -22,10 +22,6 @@ beforeEach(() => {
   overlayMock.reset()
 })
 
-const ABORT_MODAL = 0
-
-const STOP_CLEANUP_MODAL = 1
-
 function mountButton() {
   return mount(TaskStopCleanupButton, {
     props: {
@@ -49,8 +45,9 @@ it('offers to stop the cleanup of the run', () => {
 it('asks to confirm the stop of the cleanup when clicked', async () => {
   await mountButton().trigger('click')
 
-  expect(overlayMock.getOverlay(STOP_CLEANUP_MODAL).open).toHaveBeenCalledOnce()
-  expect(overlayMock.getOverlay(ABORT_MODAL).open).not.toHaveBeenCalled()
+  expect(overlayMock.getOverlay().open.mock.calls).toMatchObject([
+    [{ props: { skipCleanup: true, jobName: 'Nightly' } }],
+  ])
 })
 
 it('disables the button, with the reason as tooltip, when the stop of the cleanup cannot run', async () => {
@@ -69,4 +66,10 @@ it('shows the button as busy while the stop of the cleanup runs', () => {
   stopCleanupJob.setState({ canRun: false, isRunning: true })
 
   expect(mountButton().props('busy')).toBe(true)
+})
+
+it('is restricted when the job is restricted', () => {
+  stopCleanupJob.setState({ canRun: false, isRestricted: true })
+
+  expect(mountButton().props('restricted')).toBe(true)
 })

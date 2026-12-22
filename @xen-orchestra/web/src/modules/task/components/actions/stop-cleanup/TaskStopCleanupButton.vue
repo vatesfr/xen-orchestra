@@ -6,6 +6,7 @@
     :icon="stopCleanupAction.icon"
     :disabled="stopCleanupAction.disabled"
     :busy="stopCleanupAction.busy"
+    :restricted="stopCleanupAction.restricted"
     @click="stopCleanupAction.onClick()"
   >
     {{ stopCleanupAction.label }}
