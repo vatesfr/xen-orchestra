@@ -280,17 +280,19 @@ The **Checks** column tells whether each VM is ready. A VM with one of these che
 
 A VM with the **Already migrated, confirmation at launch** check is only migrated again after your confirmation, in the **Review** step.
 
-### Review
+### Review {#-review}
 
 Set the **Default options** of the launch:
 
 - **Stop the source VM**: enabled by default. The source VM is stopped before the last delta transfer. This is needed to fully transfer a running VM.
+- **Prepare the guest for XCP-ng (docking)**: disabled by default. Once the import is complete, the [Autopilot docking](#-autopilot-docking) prepares the VM to run on XCP-ng. It needs a complete import and the [docking ISO](#-deploy-the-docking-iso) on the destination pool.
+- **Start the VM on XCP-ng**: disabled by default. The VM is started once its import is complete. It needs a complete import.
 - **Stop on error**: enabled by default. The migration stops on the first error when importing VMs.
 - **Concurrent VMs**: the number of VMs imported at the same time, 2 by default (from 1 to 8).
 
 <UiShot light="/img/xo6/v2v-review-light.png" dark="/img/xo6/v2v-review-dark.png" alt="The Review step of the migration wizard, with the default options and the per-VM options" url="https://your-xo/v6/#/admin/v2v/migrate?step=review" />
 
-In the **Per-VM options** table, you can override the **Stop source** option for each VM.
+In the **Per-VM options** table, you can override the **Stop source**, **Docking** and **Start on XCP-ng** options for each VM.
 
 Before the launch, VMs are grouped as follows:
 
@@ -304,7 +306,7 @@ Click **Launch \{n\} VMs** to start the migration. The migration runs in a task:
 ### Limitations {#-limitations}
 
 - The **Tags** and **Keep MAC addresses** options of the **Mapping** step are not applied yet.
-- The **Start the VM on XCP-ng** and **Automatically clean up the VM** options are not supported yet.
+- The **Automatically clean up the VM** option is not supported yet.
 - Do not launch the migration of the same VM twice at the same time: both imports would use the same partial import.
 
 ### Using XO 5 (legacy) {#-using-xo-5}
@@ -392,8 +394,20 @@ Once the migration is complete:
 A VM imported from VMware does not always boot on XCP-ng as is: its initramfs may lack the Xen drivers, its network interfaces are renamed, the VMware Tools fail without their virtual hardware, and the XCP-ng guest tools are missing. The Autopilot docking takes care of it, before the guest OS ever boots on XCP-ng.
 
 :::warning
-The Autopilot docking is experimental. The docking ISO is not distributed yet: build it from the [`@xen-orchestra/autopilot-docking`](https://github.com/vatesfr/xen-orchestra/tree/master/@xen-orchestra/autopilot-docking) package, as its README describes, then deploy it on the pool.
+The Autopilot docking is experimental.
 :::
+
+### Deploy the docking ISO {#-deploy-the-docking-iso}
+
+The docking needs its ISO on the destination pool. Without it, the import fails before any transfer, with the error `no docking ISO vates-autopilot-docking-<YYYYMMDDTHHMMSSZ>-<commit or version>.iso in the pool`.
+
+1. Download the ISO: [`vates-autopilot-docking-20261218T080718Z-6.12.0.iso`](https://xoa.io/vates-autopilot-docking-20261218T080718Z-6.12.0.iso).
+2. Run `sha256sum` on the downloaded file, and compare the result with the [published SHA-256 checksum](https://xoa.io/vates-autopilot-docking-20261218T080718Z-6.12.0.iso.sha256).
+3. Add the ISO to an ISO storage repository (ISO SR) of the destination pool. Keep its file name: XO finds the ISO by its name.
+
+When several docking ISOs are deployed, XO uses the most recent one, based on the build date in the name.
+
+You can also build the ISO yourself from the [`@xen-orchestra/autopilot-docking`](https://github.com/vatesfr/xen-orchestra/tree/master/@xen-orchestra/autopilot-docking) package, as its README describes.
 
 ### How it works
 
@@ -406,9 +420,9 @@ Once the import is complete, XO:
 
 The import snapshot taken before the docking is the rollback path. A failed docking does not fail the import: the task reports it as a warning, with the reason, Secure Boot is restored as it was, and the VM is left powered off, even with `startVm`.
 
-The docking is off by default. It is available through the REST API: the `docking` option of `POST /rest/v0/pools/:id/actions/import_vms_from_vmware`.
+The docking is off by default. To enable it, tick **Prepare the guest for XCP-ng (docking)** in the [Review](#-review) step of the XO 6 wizard. In the REST API, it is the `docking` option of `POST /rest/v0/pools/:id/actions/import_vms_from_vmware`.
 
-With the `startVm` option as well, XO then starts the VM and follows its first boot on XCP-ng:
+With the **Start the VM on XCP-ng** option as well (`startVm` in the REST API), XO then starts the VM and follows its first boot on XCP-ng:
 
 1. Linux boots directly. Windows runs its first-boot phases: it installs the PV drivers and the management agent, and restarts on its own. When the first boot does not complete within 45 minutes, or gives up, XO stops the VM and boots the docking ISO again to read the state and the log of the first boot, which the task then reports.
 2. XO waits for the guest agent to report, unless the docking could not install one: the task then says to install it after the first boot.
@@ -416,7 +430,7 @@ With the `startVm` option as well, XO then starts the VM and follows its first b
 
 ### Requirements
 
-- **The docking ISO** must be deployed on the destination pool, in an ISO storage repository, under the name its build gives it, `vates-autopilot-docking-<date and time>-<commit>.iso` (see the warning above to build it). When several are deployed, the most recent one by name is used. Without it, the import fails before any transfer.
+- **The docking ISO**, in an ISO storage repository of the destination pool: see [Deploy the docking ISO](#-deploy-the-docking-iso).
 - **A complete import**: the source VM is powered off before the migration, or the `Stop source` option is enabled. A partial import of a running VM is not docked. The REST API refuses this combination.
 - **A clean shutdown of Windows**: a Windows VM that was powered off, rather than shut down from the guest, cannot be docked (`ntfs_unclean`): its volumes are left in a state that cannot be written offline. Keep the VMware Tools running so that `Stop source` shuts it down cleanly, or shut it down from Windows before the migration. Hibernation and Fast Startup are blocking too.
 - **A running source for Windows with several network cards in static addressing**: the static configuration of each old adapter is moved to the network card with the same MAC address, matched through the IP addresses that the VMware Tools report while the VM runs. Start the migration with the source VM running, its VMware Tools up, and the `Stop source` option enabled. Otherwise these adapters fall back to DHCP, and the task reports it. A single network card, or DHCP, does not need it, and neither does Linux.
