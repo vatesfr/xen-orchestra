@@ -57,7 +57,8 @@ export default class Tasks extends EventEmitter {
   // contains consolidated logs of all live and finished tasks
   #store
 
-  // abort handles of the running tasks, internal and external: `{ abort(reason, { skipCleanup }) }`
+  // running tasks, internal and external: `{ abort?(reason, { skipCleanup }) }`, without `abort` if the task cannot be
+  // aborted. The root log of a task with `abort` has `abortable: true` while it runs.
   #tasks = new Map()
 
   #onProgressBuffer = new Map()
@@ -158,13 +159,32 @@ export default class Tasks extends EventEmitter {
 
   #onProgress = makeOnProgress({
     onRootTaskEnd: taskLog => {
-      const { id } = taskLog
-      this.#tasks.delete(id)
+      this.#untrackTask(taskLog)
+    },
+    onRootTaskStart: taskLog => {
+      this.#flagIfAbortable(taskLog)
     },
     onTaskUpdate: taskLog => {
       this.#bufferTaskUpdate(taskLog)
     },
   })
+
+  /**
+   * @param {object} taskLog root log of a task that starts
+   */
+  #flagIfAbortable(taskLog) {
+    if (this.#tasks.get(taskLog.id)?.abort !== undefined) {
+      taskLog.abortable = true
+    }
+  }
+
+  /**
+   * @param {object} taskLog root log of a task that ended, which can no longer be aborted
+   */
+  #untrackTask(taskLog) {
+    this.#tasks.delete(taskLog.id)
+    delete taskLog.abortable
+  }
 
   #app
 
@@ -188,6 +208,7 @@ export default class Tasks extends EventEmitter {
         for await (const [, taskLog] of this.#store.iterator()) {
           if (taskLog.status === 'pending') {
             taskLog.status = 'interrupted'
+            delete taskLog.abortable
             taskLog.updatedAt = Date.now()
             await this.#store.put(taskLog.id, taskLog)
           }
@@ -265,7 +286,8 @@ export default class Tasks extends EventEmitter {
    *
    * Options:
    * - abort: `(reason, { skipCleanup }) => …` called by `tasks.abort(rootId, reason, { skipCleanup })` while the
-   *   root task runs. Without it, aborting the task fails with `forbiddenOperation`.
+   *   root task runs, whose log then has `abortable: true`. Without it, aborting the task fails with
+   *   `forbiddenOperation`.
    *   `skipCleanup` is `true` when the cleanup of the task must be stopped too (a second abort, see
    *   `Task#abortCleanup()`).
    *
@@ -289,8 +311,7 @@ export default class Tasks extends EventEmitter {
 
     const onProgress = makeOnProgress({
       onRootTaskEnd: (taskLog, event) => {
-        // the task can no longer be aborted once it ended
-        this.#tasks.delete(taskLog.id)
+        this.#untrackTask(taskLog)
         // subtasks the source left open end with their root: end() no longer sees them
         openRoots.delete(taskLog)
 
@@ -303,9 +324,8 @@ export default class Tasks extends EventEmitter {
       onRootTaskStart: (taskLog, event) => {
         // tracked here, once makeOnProgress has registered it, in case the caller's hook throws
         openRoots.add(taskLog)
-        if (abort !== undefined) {
-          this.#tasks.set(taskLog.id, { abort })
-        }
+        this.#tasks.set(taskLog.id, { abort })
+        this.#flagIfAbortable(taskLog)
         onRootTaskStart?.(taskLog, event)
       },
       onTaskUpdate: (taskLog, event) => {
@@ -403,6 +423,9 @@ export default class Tasks extends EventEmitter {
   }
 
   /**
+   * Fails with `forbiddenOperation` if the task is running but cannot be aborted, and with `noSuchObject` if it is not
+   * running.
+   *
    * @param {string} id
    * @param {*} [reason]
    * @param {object} [options]
@@ -411,17 +434,13 @@ export default class Tasks extends EventEmitter {
    */
   async abort(id, reason, { skipCleanup = false } = {}) {
     const task = this.#tasks.get(id)
-    if (task !== undefined) {
-      return task.abort(reason, { skipCleanup })
+    if (task === undefined) {
+      throw noSuchObject(id, 'task')
     }
-
-    // running external task without abort option
-    const liveLog = this.#liveLogs.get(id)
-    if (liveLog !== undefined && liveLog.status === 'pending') {
+    if (task.abort === undefined) {
       throw forbiddenOperation('abort', 'this task cannot be aborted')
     }
-
-    throw noSuchObject(id, 'task')
+    return task.abort(reason, { skipCleanup })
   }
 
   async clearLogs() {
@@ -435,24 +454,29 @@ export default class Tasks extends EventEmitter {
    * @param {string} params.name - Human readable name of the task
    * @param {string} [params.objectId] - Identifier of the object this task is related to
    * @param {string} [params.type] - Type of this task (e.g. `backup.vm`, `backup.metadata`)
+   * @param {object} [options]
+   * @param {boolean} [options.abortable] - Whether `tasks.abort()` is accepted for this task: only set it if the task
+   *   really stops when its `Task.abortSignal` is aborted. Its log then has `abortable: true` while it runs.
+   * @param {boolean} [options.clearLogOnSuccess] - Delete the log of the task if it succeeds
    *
    * @returns {Task}
    */
   create(
     { name, objectId, userId = this.#app.apiContext?.user?.id, type, ...props },
-    { clearLogOnSuccess = false } = {}
+    { abortable = false, clearLogOnSuccess = false } = {}
   ) {
-    const tasks = this.#tasks
-
     const task = new Task({ properties: { ...props, name, objectId, userId, type }, onProgress: this.#onProgress })
 
-    tasks.set(task.id, {
-      abort(reason, { skipCleanup = false } = {}) {
-        task.abort(reason)
-        if (skipCleanup) {
-          task.abortCleanup()
-        }
-      },
+    // tracked before its start, for watch()
+    this.#tasks.set(task.id, {
+      abort: abortable
+        ? (reason, { skipCleanup }) => {
+            task.abort(reason)
+            if (skipCleanup) {
+              task.abortCleanup()
+            }
+          }
+        : undefined,
     })
     if (clearLogOnSuccess) {
       this.#logsToClearOnSuccess.add(task.id)
