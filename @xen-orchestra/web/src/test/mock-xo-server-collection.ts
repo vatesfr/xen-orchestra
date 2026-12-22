@@ -11,14 +11,16 @@ import { computed, ref } from 'vue'
 // Shared state of the mocked server collection: a test sets the servers it needs, reset it in `beforeEach`
 export const serverCollectionMock = {
   servers: ref<FrontXoServer[]>([]),
+  areServersReady: ref(true),
   reset() {
     this.servers.value = []
+    this.areServersReady.value = true
   },
 }
 
 // Mocked with `mockXoServerCollection()`: as in the real collection, `serverByPool` leaves out the servers of no pool
 export const useXoServerCollection = (() => ({
-  ...createMockCollection('Server', 'Servers', serverCollectionMock.servers),
+  ...createMockCollection('Server', 'Servers', serverCollectionMock.servers, serverCollectionMock.areServersReady),
   serverByPool: computed(() =>
     groupBy(
       serverCollectionMock.servers.value.filter(server => server.poolId !== undefined),
