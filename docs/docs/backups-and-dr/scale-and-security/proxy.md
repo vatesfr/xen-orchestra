@@ -175,3 +175,19 @@ xoa network dhcp eth1
 :::tip
 As XOA uses the first IP address reported by XAPI to contact the proxy appliance, you may have to switch the network card order if you want your proxy to be connected through a specific IP address.
 :::
+
+## Changing the address used to reach a Proxy
+
+By default, Xen Orchestra contacts a proxy through the IP address of its VM. This is the right choice in most cases.
+
+Set an address only if Xen Orchestra cannot use that IP address, for example:
+
+- the proxy is behind a NAT or a port forwarding
+- the proxy VM has several network cards and the wrong IP address is used
+- the IP address of the proxy VM is not reported
+
+An administrator can change the address from the **Proxies** page of XO 5, or with the REST API: `PATCH /rest/v0/proxies/<proxy id>` with `{ "address": "<address>[:<port>]" }`.
+
+:::warning
+The address takes priority over the IP address of the VM. If it is outdated, Xen Orchestra contacts the wrong machine. To use the IP address of the VM again, clear the address in XO 5, or set it to `null` with the REST API.
+:::

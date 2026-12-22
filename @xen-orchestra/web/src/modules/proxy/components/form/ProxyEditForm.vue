@@ -3,10 +3,7 @@
     <VtsRequiredHint />
     <div class="section">
       <UiTitle>{{ t('proxy') }}</UiTitle>
-      <div class="row">
-        <FormTextInput v-bind="nameInputBindings" />
-        <FormTextInput v-bind="addressInputBindings" />
-      </div>
+      <FormTextInput v-bind="nameInputBindings" />
       <FormSelect v-bind="vmSelectBindings" />
     </div>
   </div>
@@ -27,7 +24,7 @@ const { proxy } = defineProps<{
 
 const { t } = useI18n()
 
-const { validateAndBuildPayload, nameInputBindings, addressInputBindings, vmSelectBindings } = useXoProxyEditForm(proxy)
+const { validateAndBuildPayload, nameInputBindings, vmSelectBindings } = useXoProxyEditForm(proxy)
 
 defineExpose({
   validate: validateAndBuildPayload,
@@ -45,12 +42,6 @@ defineExpose({
     display: flex;
     flex-direction: column;
     gap: 1.6rem;
-  }
-
-  .row {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 2.4rem;
   }
 }
 </style>

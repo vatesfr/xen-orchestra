@@ -21,9 +21,9 @@ function mountEditJob(proxy: FrontXoProxy | undefined, payload?: XoProxyEditPayl
 
 describe('run', () => {
   it('sends the changed fields of the proxy', async () => {
-    await mountEditJob(createProxy(), { name: 'Proxy site B', address: null }).run()
+    await mountEditJob(createProxy(), { name: 'Proxy site B', vmUuid: null }).run()
 
-    expect(patch).toHaveBeenCalledWith('proxies/proxy-1', { name: 'Proxy site B', address: null })
+    expect(patch).toHaveBeenCalledWith('proxies/proxy-1', { name: 'Proxy site B', vmUuid: null })
   })
 
   it.each([

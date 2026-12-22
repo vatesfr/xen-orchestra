@@ -23,7 +23,7 @@ beforeEach(() => {
 
 const proxy = createProxy()
 
-const PAYLOAD: XoProxyEditPayload = { name: 'Proxy site B', address: null }
+const PAYLOAD: XoProxyEditPayload = { name: 'Proxy site B', vmUuid: null }
 
 function mountEdit() {
   const result = mountComposable(() => useXoProxyEdit(() => proxy)).wrapper.vm
