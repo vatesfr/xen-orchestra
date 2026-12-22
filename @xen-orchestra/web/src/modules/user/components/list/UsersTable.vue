@@ -14,11 +14,11 @@
         <HeadCells />
       </tr>
     </thead>
-    <tbody>
-      <VtsRow v-for="user of paginatedUsers" :key="user.id" :selected="selectedUserId === user.id">
+    <VtsTableBody v-slot="{ item: user }" :items="paginatedUsers" :get-item-id="user => user.id">
+      <VtsRow :selected="selectedUserId === user.id">
         <BodyCells :item="user" />
       </VtsRow>
-    </tbody>
+    </VtsTableBody>
   </VtsTable>
 </template>
 
@@ -36,6 +36,7 @@ import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useTableSort } from '@core/packages/table'
 import VtsRow from '@xen-orchestra/web-core/components/table/VtsRow.vue'
 import VtsTable from '@xen-orchestra/web-core/components/table/VtsTable.vue'
+import VtsTableBody from '@xen-orchestra/web-core/components/table/VtsTableBody.vue'
 import UiTitle from '@xen-orchestra/web-core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@xen-orchestra/web-core/composables/pagination.composable.ts'
 import { useUserColumns } from '@xen-orchestra/web-core/tables/column-sets/user-columns.ts'

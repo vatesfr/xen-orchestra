@@ -15,11 +15,11 @@
             <HeadCells />
           </tr>
         </thead>
-        <tbody>
-          <VtsRow v-for="role of paginatedRoles" :key="role.id" :selected="selectedRoleId === role.id">
+        <VtsTableBody v-slot="{ item: role }" :items="paginatedRoles" :get-item-id="role => role.id">
+          <VtsRow :selected="selectedRoleId === role.id">
             <BodyCells :item="role" />
           </VtsRow>
-        </tbody>
+        </VtsTableBody>
       </VtsTable>
     </div>
   </div>
@@ -37,6 +37,7 @@ import type { ActionItem } from '@core/components/menu/VtsActionsMenu.vue'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import VtsTableBulkActions from '@core/components/table/VtsTableBulkActions.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'

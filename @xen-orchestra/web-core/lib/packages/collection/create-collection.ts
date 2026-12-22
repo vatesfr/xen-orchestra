@@ -1,4 +1,5 @@
 import { createUseSubset } from '@core/packages/collection/create-use-subset.ts'
+import { keepIfEqual } from '@core/utils/keep-if-equal.util.ts'
 import type {
   Collection,
   CollectionItem,
@@ -7,7 +8,7 @@ import type {
   FlagRegistry,
   UseFlagReturn,
 } from './types.ts'
-import { useArrayFilter, useArrayMap } from '@vueuse/core'
+import { useArrayFilter } from '@vueuse/core'
 import { computed, type ComputedRef } from 'vue'
 
 export function createCollection<
@@ -22,7 +23,12 @@ export function createCollection<
 
     const flaggedItems = useArrayFilter(items, item => item.flags[flag])
 
-    const ids = useArrayMap(flaggedItems, item => item.id)
+    const ids = computed<TId[]>(previousIds =>
+      keepIfEqual(
+        previousIds,
+        flaggedItems.value.map(item => item.id)
+      )
+    )
 
     const count = computed(() => flaggedItems.value.length)
 

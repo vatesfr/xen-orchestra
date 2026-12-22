@@ -8,6 +8,6 @@ export const usePrivilegeScopeObjectColumns = defineColumns(() => {
 
   return {
     checkbox: useCheckboxColumn(),
-    object: useLinkColumn({ headerLabel: () => t('name') }),
+    object: useLinkColumn({ headerLabel: () => t('name'), flexible: true }),
   }
 })

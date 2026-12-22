@@ -8,11 +8,11 @@
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow v-for="vm of paginatedVms" :key="vm.id">
+      <VtsTableBody v-slot="{ item: vm }" :items="paginatedVms" :get-item-id="vm => vm.id">
+        <VtsRow>
           <BodyCells :item="vm" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
 
     <UiInfo v-if="errorMessage !== undefined" accent="danger" wrap>{{ errorMessage }}</UiInfo>
@@ -30,6 +30,7 @@ import type { QueryBuilderSchema } from '@core/packages/query-builder/types.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'

@@ -7,11 +7,11 @@
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow v-for="group of paginatedGroups" :key="group.id">
+      <VtsTableBody v-slot="{ item: group }" :items="paginatedGroups" :get-item-id="group => group.id">
+        <VtsRow>
           <BodyCells :item="group" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
   </div>
 </template>
@@ -25,6 +25,7 @@ import type { FrontXoGroup } from '@/modules/group/remote-resources/use-xo-group
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableSelection } from '@core/composables/table-selection.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'

@@ -61,6 +61,28 @@ describe('filterableVms', () => {
 
     expect(result.filterableVms[0].ramSize).toBe(4294967296)
   })
+
+  it('keeps the same filterable VM while neither the VM nor its disks change, so that its row is not redrawn', () => {
+    const vm = createVm({ $VBDs: seedVmDisks([{ vdi: { size: 1000 } }]) })
+    const vms = ref([vm, createVm()])
+    const result = mountEnhancedData(vms)
+    const filterableVm = result.filterableVms[0]
+
+    vms.value = [vm, createVm()]
+
+    expect(result.filterableVms[0]).toBe(filterableVm)
+  })
+
+  it('gives a new filterable VM when the size of one of its disks changes', () => {
+    const vm = createVm({ $VBDs: seedVmDisks([{ vdi: { size: 1000 } }]) })
+    const result = mountEnhancedData([vm])
+    const filterableVm = result.filterableVms[0]
+
+    seedVmDisks([{ vdi: { size: 3000 } }])
+
+    expect(result.filterableVms[0]).not.toBe(filterableVm)
+    expect(result.filterableVms[0].diskSpaceSize).toBe(3000)
+  })
 })
 
 describe('getDisplayData', () => {

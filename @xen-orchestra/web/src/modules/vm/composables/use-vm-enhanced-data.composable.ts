@@ -7,7 +7,7 @@ import type { IconName } from '@core/icons'
 import { formatSizeRaw, type SizeInfo } from '@core/utils/size.util.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import type { XoVdi } from '@vates/types'
-import { computed, type MaybeRefOrGetter } from 'vue'
+import { computed, type MaybeRefOrGetter, toRaw } from 'vue'
 
 export interface VmFilterableData extends FrontXoVm {
   // Raw values for filtering
@@ -40,19 +40,32 @@ export function useVmEnhancedData(rawVms: MaybeRefOrGetter<FrontXoVm[]>) {
     }, 0)
   }
 
+  const filterableVmsCache = new WeakMap<FrontXoVm, VmFilterableData>()
+
   /**
    * Filterable data: raw values for Query Builder schema
    */
   const filterableVms = computed(() =>
-    vms.value.map(
-      vm =>
-        ({
-          ...vm,
-          ramSize: vm.memory.size, // raw bytes
-          diskSpaceSize: getRawDiskSpace(vm), // raw bytes
-          ipAddresses: getVmIpAddresses(vm),
-        }) as VmFilterableData
-    )
+    vms.value.map(sourceVm => {
+      const vm = toRaw(sourceVm)
+      const diskSpaceSize = getRawDiskSpace(vm)
+      const cachedFilterableVm = filterableVmsCache.get(vm)
+
+      if (cachedFilterableVm?.diskSpaceSize === diskSpaceSize) {
+        return cachedFilterableVm
+      }
+
+      const filterableVm: VmFilterableData = {
+        ...vm,
+        ramSize: vm.memory.size, // raw bytes
+        diskSpaceSize, // raw bytes
+        ipAddresses: getVmIpAddresses(vm),
+      }
+
+      filterableVmsCache.set(vm, filterableVm)
+
+      return filterableVm
+    })
   )
 
   /**
