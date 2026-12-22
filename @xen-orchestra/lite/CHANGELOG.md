@@ -4,7 +4,7 @@
 
 - [Tables] Tables with a lot of rows no longer freeze the browser when all their rows are shown (PR [#11133](https://github.com/vatesfr/xen-orchestra/pull/11133))
 - [XOA deploy] Fix success and error screens not displayed at the end of the deployment (PR [#10715](https://github.com/vatesfr/xen-orchestra/pull/10715))
-- [XOA deploy] Cancelling or failing a deployment now deletes the XOA VM and its disk (PR [#10715](https://github.com/vatesfr/xen-orchestra/pull/10715))
+- [XOA deploy] Cancelling or failing a deployment deletes the VM and its disk. New end screen for missing IP after deployment. (PR [#10715](https://github.com/vatesfr/xen-orchestra/pull/10715))
 
 ## **0.29.0** (2026-12-17)
 

@@ -18,6 +18,37 @@
         </UiButton>
       </template>
 
+      <!-- No IP address -->
+      <template v-else-if="isIpAddressMissing">
+        <div class="no-ip-address">
+          <h2>{{ t('xoa-deploy-no-ip-address') }}</h2>
+          <VtsIcon name="status:warning-circle" size="medium" />
+          <p>{{ t('xoa-deploy-no-ip-address-description') }}</p>
+        </div>
+        <VtsButtonGroup>
+          <UiButton
+            size="medium"
+            accent="danger"
+            variant="secondary"
+            left-icon="fa:trash"
+            :busy="isCancelling"
+            @click="deleteXoaVm()"
+          >
+            {{ t('action:delete-n-vms', { n: 1 }) }}
+          </UiButton>
+          <UiButton
+            size="medium"
+            accent="brand"
+            variant="primary"
+            left-icon="fa:arrow-up-right-from-square"
+            :disabled="xoaVm === undefined || isCancelling"
+            @click="openXoaConsole()"
+          >
+            {{ t('action:open-console-in-new-tab') }}
+          </UiButton>
+        </VtsButtonGroup>
+      </template>
+
       <!-- Success -->
       <template v-else-if="url !== undefined">
         <div>
@@ -206,6 +237,7 @@ import type { XenApiNetwork, XenApiSr, XenApiVm } from '@/libs/xen-api/xen-api.t
 import { usePageTitleStore } from '@/stores/page-title.store.ts'
 import { useNetworkStore } from '@/stores/xen-api/network.store.ts'
 import { useSrStore } from '@/stores/xen-api/sr.store.ts'
+import { useVmStore } from '@/stores/xen-api/vm.store.ts'
 import { useXenApiStore } from '@/stores/xen-api.store.ts'
 import VtsButtonGroup from '@core/components/button-group/VtsButtonGroup.vue'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
@@ -218,6 +250,7 @@ import UiLogEntryViewer from '@core/components/ui/log-entry-viewer/UiLogEntryVie
 import UiRadioButton from '@core/components/ui/radio-button/UiRadioButton.vue'
 import UiRadioButtonGroup from '@core/components/ui/radio-button-group/UiRadioButtonGroup.vue'
 import UiToggle from '@core/components/ui/toggle/UiToggle.vue'
+import { useDeleteModal } from '@core/composables/modals/use-delete-modal.ts'
 import { useFormSelect } from '@core/packages/form-select'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { useUiStore } from '@core/stores/ui.store.ts'
@@ -272,10 +305,14 @@ const filteredNetworks = computed(() =>
 const isDeploying = ref(false)
 const isDeployStarted = ref(false)
 const isCancelling = ref(false)
+const isIpAddressMissing = ref(false)
 const status = ref<string | undefined>()
 const error = ref<string | undefined>()
 const url = ref<string | undefined>()
 const vmRef = ref<XenApiVm['$ref'] | undefined>()
+
+const { getByOpaqueRef: getVmByOpaqueRef } = useVmStore().subscribe()
+const xoaVm = computed(() => (vmRef.value === undefined ? undefined : getVmByOpaqueRef(vmRef.value)))
 
 let abortDeploy: (() => Promise<void>) | undefined
 
@@ -318,6 +355,7 @@ const resetValues = () => {
   isDeployStarted.value = false
   isDeploying.value = false
   isCancelling.value = false
+  isIpAddressMissing.value = false
   status.value = undefined
   error.value = undefined
   url.value = undefined
@@ -326,6 +364,31 @@ const resetValues = () => {
 
 const openXoa = () => {
   window.open(url.value, '_blank', 'noopener')
+}
+
+const openXoaConsole = () => {
+  if (xoaVm.value === undefined) {
+    return
+  }
+
+  const { href } = router.resolve({ name: '/vm/[uuid]/console', params: { uuid: xoaVm.value.uuid } })
+  window.open(href, '_blank')
+}
+
+const { open: openDeleteModal } = useDeleteModal()
+
+const deleteXoaVm = () => {
+  openDeleteModal({
+    props: {
+      accent: 'danger',
+      subject: xoaVm.value?.name_label ?? t('xoa'),
+      description: t('vm-delete-warning'),
+      confirmLabel: t('action:delete-n-vms', { n: 1 }),
+    },
+    events: {
+      onConfirm: cancel,
+    },
+  })
 }
 
 // SR SELECTOR
@@ -465,10 +528,10 @@ const runDeploy = defer(async ($defer: Defer, signal: AbortSignal, sr: XenApiSr,
     await new Promise(resolve => setTimeout(resolve, 1e3)) // Sleep 1s
     networks = await xapi.call('VM_guest_metrics.get_networks', [metricsRef])
     signal.throwIfAborted()
-  } while (--attempts > 0 && networks?.['0/ip'] === undefined)
+  } while (networks?.['0/ip'] === undefined && --attempts > 0)
 
-  if (attempts === 0 || networks === undefined) {
-    status.value = t('deploy-xoa-status:not-responding')
+  if (networks?.['0/ip'] === undefined) {
+    isIpAddressMissing.value = true
     return
   }
 
@@ -615,6 +678,11 @@ async function cancel() {
 
   .error {
     text-align: center;
+  }
+
+  .no-ip-address {
+    text-align: center;
+    max-width: 60rem;
   }
 
   * {
