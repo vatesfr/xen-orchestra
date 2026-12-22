@@ -276,13 +276,12 @@ describe('column visibility control', () => {
     expect(returnedControl).toBe(control)
   })
 
-  it('lists the columns with a label, the first one disabled', () => {
+  it('lists the columns with a label, except the first one', () => {
     const { getControl } = mountSelectableVmColumns({ columnVisibility: createTableColumnVisibility() })
 
     expect(getControl().columns.value).toEqual([
-      { id: 'name', label: 'Name', visible: true, disabled: true },
-      { id: 'description', label: 'Description', visible: true, disabled: false },
-      { id: 'vcpus', label: 'vCPUs', visible: true, disabled: false },
+      { id: 'description', label: 'Description', visible: true },
+      { id: 'vcpus', label: 'vCPUs', visible: true },
     ])
   })
 

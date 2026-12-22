@@ -16,9 +16,13 @@ const useVmColumns = defineColumns(() => ({
   actions: useActionColumn({}),
 }))
 
-function mountVmColumns({ columnVisibility }: { columnVisibility?: TableColumnVisibility } = {}) {
+function mountVmColumns({
+  exclude,
+  columnVisibility,
+}: { exclude?: 'vcpus'[]; columnVisibility?: TableColumnVisibility } = {}) {
   const wrapper = mountWithSetup(() => {
     const { HeadCells } = useVmColumns({
+      exclude,
       columnVisibility,
       body: (vm: Vm) => ({
         name: r => r(vm.name),
@@ -42,12 +46,17 @@ it('renders no properties button without column visibility', () => {
   expect(wrapper.findComponent(VtsTableProperties).exists()).toBe(false)
 })
 
-it('gives the properties button the columns, the locked one disabled', () => {
+it('renders no properties button when no column can be hidden', () => {
+  const { wrapper } = mountVmColumns({ exclude: ['vcpus'], columnVisibility: createTableColumnVisibility() })
+
+  expect(wrapper.findComponent(VtsTableProperties).exists()).toBe(false)
+})
+
+it('gives the properties button the columns, except the locked one', () => {
   const { wrapper } = mountVmColumns({ columnVisibility: createTableColumnVisibility() })
 
   expect(wrapper.getComponent(VtsTableProperties).props('properties')).toEqual([
-    { id: 'name', label: 'Name', visible: true, disabled: true },
-    { id: 'vcpus', label: 'vCPUs', visible: true, disabled: false },
+    { id: 'vcpus', label: 'vCPUs', visible: true },
   ])
 })
 

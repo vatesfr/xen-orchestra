@@ -13,7 +13,6 @@ const LARGE_SCREEN_WIDTH = 1280
 const SMALL_SCREEN_WIDTH = 400
 
 const properties: TableProperty[] = [
-  { id: 'name', label: 'Name', visible: true, disabled: true },
   { id: 'description', label: 'Description', visible: false },
   { id: 'vcpus', label: 'vCPUs', visible: true },
 ]
@@ -53,11 +52,7 @@ it('opens the panel of the properties from its button', async () => {
 
   const panel = await openPanel(wrapper)
 
-  expect(panel.props('properties')).toEqual([
-    { ...properties[0], disabledReason: t('column-always-visible') },
-    properties[1],
-    properties[2],
-  ])
+  expect(panel.props('properties')).toEqual(properties)
   expect(panel.props('mobile')).toBe(false)
   expect(getTrigger(wrapper).attributes('aria-expanded')).toBe('true')
 })
