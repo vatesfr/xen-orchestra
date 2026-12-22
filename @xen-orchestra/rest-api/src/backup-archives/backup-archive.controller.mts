@@ -557,12 +557,13 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
   @Response(featureUnauthorized.status, featureUnauthorized.description)
   @Response(notFoundResp.status, notFoundResp.description)
   @Response(invalidParameters.status, invalidParameters.description)
-  healthCheckBackupArchive(
+  async healthCheckBackupArchive(
     @Path() id: string,
     @Body() body: HealthCheckBody,
     @Query() sync?: boolean
   ): CreateActionReturnType<void> {
     const archiveId = id as XoVmBackupArchive['id']
+    const abortable = await this.restApi.xoApp.isVmRestoreAbortable(archiveId)
 
     const action = async () => {
       await this.restApi.xoApp.checkFeatureAuthorization('BACKUP.HEALTHCHECK')
@@ -570,6 +571,7 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
     }
 
     return this.createAction<void>(action, {
+      abortable,
       sync,
       statusCode: noContentResp.status,
       taskProperties: { name: 'health check backup archive', objectId: archiveId, params: body },
@@ -635,6 +637,8 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
     this.restApi.getObject<XoSr>(srId as XoSr['id'], 'SR')
     const mapVdisSrs = targetByDiskUuid && this.#getMapVdisSrs(archive, targetByDiskUuid)
 
+    const abortable = await this.restApi.xoApp.isVmRestoreAbortable(archiveId)
+
     const action = async () => {
       const vmId = await this.#backupArchiveService.restoreVm(archiveId, srId as XoSr['id'], {
         ...settings,
@@ -648,6 +652,7 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
     }
 
     return this.createAction<{ id: Unbrand<XoVm>['id'] }>(action, {
+      abortable,
       sync,
       statusCode: createdResp.status,
       taskProperties: { name: 'restore VM backup archive', objectId: archiveId, params: body },

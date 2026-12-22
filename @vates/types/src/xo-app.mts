@@ -418,6 +418,8 @@ export type XoApp = EventEmitter & {
     srId: XoSr['id'],
     settings?: { mapVdisSrs?: Record<string, XoSr['id']> }
   ): Promise<void>
+  /** whether the restore and the health check of this archive follow the abort of their task */
+  isVmRestoreAbortable(backupId: XoVmBackupArchive['id']): Promise<boolean>
   /** restores the VM backup archive on the SR and returns the id of the restored VM */
   importVmBackupNg(
     backupId: XoVmBackupArchive['id'],

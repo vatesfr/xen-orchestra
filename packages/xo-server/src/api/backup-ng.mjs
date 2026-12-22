@@ -338,11 +338,23 @@ importVmBackup.params = {
   },
 }
 
+/**
+ * @this {import('@vates/types').XoApp}
+ * @param {{ id: import('@vates/types').XoVmBackupArchive['id'] }} params
+ */
+function isRestoreAbortable({ id }) {
+  return this.isVmRestoreAbortable(id)
+}
+
+importVmBackup.isAbortable = isRestoreAbortable
+
 export function checkBackup({ id, settings, sr }) {
   return this.checkVmBackupNg(id, sr, settings)
 }
 
 checkBackup.permission = 'admin'
+
+checkBackup.isAbortable = isRestoreAbortable
 
 checkBackup.params = {
   id: {

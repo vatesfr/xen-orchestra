@@ -38,9 +38,13 @@ describe('BackupArchiveController.restoreVm', () => {
   let permission: 'admin' | 'none'
   let restApi: RestApi
   let service: BackupArchiveService
+  let taskOptions: unknown[]
+  let abortable: boolean
 
   beforeEach(() => {
     tasks = []
+    taskOptions = []
+    abortable = true
     restoreCalls = []
     archiveMode = 'delta'
     permission = 'admin'
@@ -54,10 +58,16 @@ describe('BackupArchiveController.restoreVm', () => {
         return { id, uuid: id, type }
       },
       tasks: {
-        create: (properties: unknown) => {
+        create: (properties: unknown, options: unknown) => {
           tasks.push(properties)
+          taskOptions.push(options)
           return { id: 'task-1', properties, run: (fn: () => unknown) => fn() }
         },
+      },
+      xoApp: {
+        isVmRestoreAbortable: async () => abortable,
+        checkFeatureAuthorization: async () => {},
+        checkVmBackupNg: async () => {},
       },
     } as unknown as RestApi
 
@@ -116,6 +126,17 @@ describe('BackupArchiveController.restoreVm', () => {
       },
     ])
   })
+
+  for (const value of [true, false]) {
+    it(`creates ${value ? 'an abortable' : 'a non abortable'} task for the restore and the health check`, async () => {
+      abortable = value
+
+      await controller.restoreVm(ARCHIVE_ID, { srId: SR_ID }, true)
+      await controller.healthCheckBackupArchive(ARCHIVE_ID, { srId: SR_ID }, true)
+
+      assert.deepEqual(taskOptions, [{ abortable: value }, { abortable: value }])
+    })
+  }
 
   it('returns the id of the task when not sync', async () => {
     assert.deepEqual(await controller.restoreVm(ARCHIVE_ID, { srId: SR_ID }), { taskId: 'task-1' })

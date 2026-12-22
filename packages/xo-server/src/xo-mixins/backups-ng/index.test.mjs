@@ -7,7 +7,8 @@ import { formatJournalEvents, formatVmBackups } from '@xen-orchestra/backups/for
 import { makeOnProgress } from '@vates/task/combineEvents'
 import { Task } from '@vates/task'
 
-import BackupNg, { backupsListingRetryDelay, followCurrentTaskAbort } from './index.mjs'
+import * as backupApi from '../../api/backup-ng.mjs'
+import BackupNg, { backupsListingRetryDelay, createRestoreTask, followCurrentTaskAbort } from './index.mjs'
 import { filenameOf, journalEntryPath, metadataOf, VM } from './_vmBackupsFixtures.mjs'
 
 const { afterEach, beforeEach, describe, it, mock } = test
@@ -41,6 +42,56 @@ describe('backupsListingRetryDelay()', () => {
 
   it('is capped at 1h', () => {
     assert.equal(backupsListingRetryDelay(100), 60 * 60 * 1e3)
+  })
+})
+
+const createBackupNgOn = app => new BackupNg({ config: { getDuration }, hooks: { on() {} }, ...app })
+
+const BACKUP_ID = 'remote-1//xo-vm-backups/vm-1/20250801T080832Z.json'
+
+describe('isVmRestoreAbortable()', () => {
+  for (const [label, proxy, abortable] of [
+    ['without a proxy', undefined, true],
+    ['on a proxy, which does not follow the abort', 'proxy-1', false],
+  ]) {
+    it(`is ${abortable} for a repository ${label}`, async () => {
+      const backupNg = createBackupNgOn({ getRemote: async id => ({ id, proxy }) })
+
+      assert.equal(await backupNg.isVmRestoreAbortable(BACKUP_ID), abortable)
+    })
+  }
+
+  for (const method of ['importVmBackup', 'checkBackup']) {
+    it(`decides the abort of backupNg.${method}`, async () => {
+      const app = { isVmRestoreAbortable: async id => id === BACKUP_ID }
+
+      assert.equal(await backupApi[method].isAbortable.call(app, { id: BACKUP_ID }), true)
+    })
+  }
+})
+
+describe('createRestoreTask()', () => {
+  it('registers an abort which stops the steps not started yet', async () => {
+    let abort
+    const task = createRestoreTask({
+      createOnProgress: opts => {
+        abort = opts.abort
+        return () => {}
+      },
+      properties: { name: 'restore' },
+    })
+    let stepRan = false
+
+    await assert.rejects(
+      task.run(async () => {
+        abort(new Error('stop'))
+        await Task.run({ properties: { name: 'transfer' } }, () => {
+          stepRan = true
+        })
+      }),
+      { message: 'stop' }
+    )
+    assert.equal(stepRan, false)
   })
 })
 
