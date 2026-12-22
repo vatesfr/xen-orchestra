@@ -6,6 +6,18 @@
 
 export const SECTOR_SIZE = 512
 
+/** ESXi delta (`vmfsSparse`), not to be confused with the sparse extents below */
+export const COWD_MAGIC = 'COWD'
+
+/** ESXi delta (`seSparse`), a little endian integer */
+export const SESPARSE_MAGIC = 0xcafebabe
+
+/** first line of a descriptor stored in its own file */
+export const DESCRIPTOR_SIGNATURE = '# Disk DescriptorFile'
+
+/** far more than a real one, so that a corrupted size does not end in a huge allocation */
+export const MAX_DESCRIPTOR_SIZE = 1024 * 1024
+
 // ----------------------------------------------------------------------------
 // sparse extent header, shared by `monolithicSparse` and `streamOptimized`
 
@@ -30,6 +42,13 @@ export const GRAIN_DIRECTORY_AT_END = -1
 
 // ----------------------------------------------------------------------------
 // grain directory and grain tables
+
+/** with FLAG_ZEROED_GRAIN_TABLE_ENTRY, a grain full of zeros without data in the file */
+export const ZEROED_GRAIN_TABLE_ENTRY = 1
+
+/** from 4KiB to 2MiB, the block of a VHD */
+export const MIN_GRAIN_SIZE_SECTORS = 8
+export const MAX_GRAIN_SIZE_SECTORS = 4096
 
 /** the default grain of a stream optimized disk is 64KiB, like a qcow2 cluster */
 export const DEFAULT_GRAIN_SIZE_SECTORS = 128
