@@ -12,6 +12,7 @@ import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import UiCounter, { type CounterAccent, type CounterValue } from '@core/components/ui/counter/UiCounter.vue'
 import { vRestricted } from '@core/directives/restricted.directive.ts'
 import type { IconName } from '@core/icons'
+import { type TargetScale, toCssTargetScale } from '@core/utils/target-scale.util.ts'
 import { toVariants } from '@core/utils/to-variants.util.ts'
 import { computed } from 'vue'
 
@@ -27,7 +28,7 @@ const { accent, size, disabled, restricted, selected, counter, targetScale } = d
   restricted?: boolean
   selected?: boolean
   counter?: CounterValue | { value: CounterValue; accent: CounterAccent }
-  targetScale?: number | { x: number; y: number }
+  targetScale?: TargetScale
 }>()
 
 const counterProps = computed(() => {
@@ -42,15 +43,7 @@ const counterProps = computed(() => {
   return { value: counter, accent: 'info' } as const
 })
 
-const cssTargetScale = computed(() => {
-  const scale = targetScale ?? (size === 'small' ? 1.6 : 1)
-
-  if (typeof scale === 'number') {
-    return `scale(${scale})`
-  }
-
-  return `scale(${scale.x}, ${scale.y})`
-})
+const cssTargetScale = computed(() => toCssTargetScale(targetScale ?? (size === 'small' ? 1.6 : 1)))
 
 const classNames = computed(() => {
   return [
