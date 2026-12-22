@@ -2,7 +2,10 @@
   <TitleBar icon="fa:download">{{ t('action:deploy-xoa') }}</TitleBar>
   <div class="scroll-container">
     <div v-if="isDeployStarted" class="status">
-      <img src="@/assets/xo.svg" width="300" alt="Xen Orchestra" />
+      <div class="title">
+        <img src="@/assets/xo.svg" width="450" alt="Xen Orchestra" />
+        <h2 v-if="isDeploying" class="typo-h1">{{ t('xoa-deploy') }}</h2>
+      </div>
 
       <!-- Error -->
       <template v-if="error !== undefined">
@@ -68,15 +71,17 @@
 
       <!-- Deploying -->
       <template v-else>
-        <div>
-          <h2>{{ t('xoa-deploy') }}</h2>
-          <!-- TODO: add progress bar -->
-          <p>{{ isCancelling ? t('deploy-xoa-status:cancelling') : status }}</p>
-        </div>
-        <p class="warning">
-          <VtsIcon name="status:warning-circle" size="medium" />
-          {{ t('keep-page-open') }}
+        <p class="typo-body-regular deploy-status">
+          {{ isCancelling ? t('deploy-xoa-status:cancelling') : status }}
         </p>
+        <UiProgressBar
+          v-if="importProgress !== undefined"
+          class="import-progress"
+          accent="info"
+          :fill-width="`${importProgress}%`"
+          :legend="{ label: t('progress'), value: `${importProgress}%` }"
+        />
+        <UiInfo accent="warning" size="small">{{ t('keep-page-open') }}</UiInfo>
         <UiButton
           size="medium"
           :disabled="vmRef === undefined || isCancelling"
@@ -245,8 +250,10 @@ import VtsInputWrapper from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import VtsSelect from '@core/components/select/VtsSelect.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
+import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiInput from '@core/components/ui/input/UiInput.vue'
 import UiLogEntryViewer from '@core/components/ui/log-entry-viewer/UiLogEntryViewer.vue'
+import UiProgressBar from '@core/components/ui/progress-bar/UiProgressBar.vue'
 import UiRadioButton from '@core/components/ui/radio-button/UiRadioButton.vue'
 import UiRadioButtonGroup from '@core/components/ui/radio-button-group/UiRadioButtonGroup.vue'
 import UiToggle from '@core/components/ui/toggle/UiToggle.vue'
@@ -307,6 +314,7 @@ const isDeployStarted = ref(false)
 const isCancelling = ref(false)
 const isIpAddressMissing = ref(false)
 const status = ref<string | undefined>()
+const importProgress = ref<number | undefined>()
 const error = ref<string | undefined>()
 const url = ref<string | undefined>()
 const vmRef = ref<XenApiVm['$ref'] | undefined>()
@@ -357,6 +365,7 @@ const resetValues = () => {
   isCancelling.value = false
   isIpAddressMissing.value = false
   status.value = undefined
+  importProgress.value = undefined
   error.value = undefined
   url.value = undefined
   vmRef.value = undefined
@@ -447,16 +456,27 @@ const sshPwdConfirm = ref('')
 
 const runDeploy = defer(async ($defer: Defer, signal: AbortSignal, sr: XenApiSr, network: XenApiNetwork) => {
   status.value = t('deploy-xoa-status:importing')
+  importProgress.value = 0
 
-  const [xoaVmRef] = await xapi.call<XenApiVm['$ref'][]>('VM.import', [
-    'http://xoa.io/xva',
-    sr.$ref,
-    false, // full_restore
-    false, // force
-  ])
+  // no signal: on `task.cancel`, XAPI stops the download but the import task stays pending
+  const [xoaVmRef] = await xapi.callAsync<XenApiVm['$ref'][]>(
+    'VM.import',
+    [
+      'http://xoa.io/xva',
+      sr.$ref,
+      false, // full_restore
+      false, // force
+    ],
+    {
+      onProgress: progress => {
+        importProgress.value = Math.round(progress * 100)
+      },
+    }
+  )
   $defer.onFailure(() => xapi.vm.delete(xoaVmRef, { deleteDisks: true }))
   signal.throwIfAborted()
 
+  importProgress.value = undefined
   vmRef.value = xoaVmRef
   status.value = t('deploy-xoa-status:configuring')
 
@@ -511,11 +531,15 @@ const runDeploy = defer(async ($defer: Defer, signal: AbortSignal, sr: XenApiSr,
 
   status.value = t('deploy-xoa-status:starting')
 
-  await xapi.call('VM.start', [
-    xoaVmRef,
-    false, // start_paused
-    false, // force
-  ])
+  await xapi.callAsync(
+    'VM.start',
+    [
+      xoaVmRef,
+      false, // start_paused
+      false, // force
+    ],
+    { signal }
+  )
   signal.throwIfAborted()
 
   status.value = t('deploy-xoa-status:waiting')
@@ -664,7 +688,7 @@ async function cancel() {
 .status {
   display: flex;
   flex-direction: column;
-  gap: 42px;
+  gap: 4rem;
   justify-content: center;
   align-items: center;
   min-height: 76.5vh;
@@ -683,6 +707,20 @@ async function cancel() {
   .no-ip-address {
     text-align: center;
     max-width: 60rem;
+  }
+
+  .title {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .deploy-status {
+    color: var(--color-neutral-txt-secondary);
+  }
+
+  .import-progress {
+    width: 50rem;
   }
 
   * {
@@ -715,9 +753,5 @@ async function cancel() {
 
 .error-log {
   width: 60rem;
-}
-
-.warning {
-  color: var(--color-warning-txt-base);
 }
 </style>
