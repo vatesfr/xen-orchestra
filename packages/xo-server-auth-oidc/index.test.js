@@ -216,7 +216,7 @@ describe('AuthOidc login', () => {
         userinfo: { sub: 'someone-else', preferred_username: 'jdoe' },
       })
 
-      assert.notEqual(result.type, 'success')
+      assert.equal(result.type, 'fail')
       assert.equal(mockXo.registerUser2.mock.calls.length, 0)
     })
   })

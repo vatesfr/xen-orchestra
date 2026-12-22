@@ -130,7 +130,7 @@ class AuthOidc {
 
     conf.skipUserProfile = (req, claims) => {
       // the user info endpoint is optional in the discovery document
-      if (conf.userInfoURL === undefined) {
+      if (!conf.userInfoURL) {
         return true
       }
 
