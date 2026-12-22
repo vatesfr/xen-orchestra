@@ -37,15 +37,15 @@ export const useXoBackupJobDuplicateJob = defineJob('backup-job.duplicate', [xoB
     },
 
     validate: (isRunning, backupJobs: FrontAnyXoBackupJob[] | undefined) => {
-      if (!backupJobs || backupJobs.length === 0) {
-        throw new JobError(t('job:backup-job-duplicate:missing-backup-job'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:backup-job-duplicate:in-progress'))
       }
 
       requireAdmin()
+
+      if (!backupJobs || backupJobs.length === 0) {
+        throw new JobError(t('job:backup-job-duplicate:missing-backup-job'))
+      }
     },
   }
 })

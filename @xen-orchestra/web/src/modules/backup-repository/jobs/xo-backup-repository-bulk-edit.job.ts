@@ -39,12 +39,12 @@ export const useXoBackupRepositoryBulkEditJob = defineJob(
       },
 
       validate: (isRunning, brs: FrontXoBackupRepository[] | undefined) => {
-        if (!brs || brs.length === 0) {
-          throw new JobError(t('job:backup-repository-bulk-edit:missing-backup-repository'))
-        }
-
         if (isRunning) {
           throw new JobRunningError(t('job:backup-repository-bulk-edit:in-progress'))
+        }
+
+        if (!brs || brs.length === 0) {
+          throw new JobError(t('job:backup-repository-bulk-edit:missing-backup-repository'))
         }
       },
     }

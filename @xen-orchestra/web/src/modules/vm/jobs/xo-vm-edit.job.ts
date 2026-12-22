@@ -29,12 +29,12 @@ export const useXoVmEditJob = defineJob('vm.edit', [xoVmArg, payloadArg], () => 
     },
 
     validate(isRunning, vm: FrontXoVm | undefined, payload: EditVmPayload | undefined) {
-      if (vm === undefined) {
-        throw new JobError(t('job:vm-edit:missing-vm'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:edit:in-progress'))
+      }
+
+      if (vm === undefined) {
+        throw new JobError(t('job:vm-edit:missing-vm'))
       }
 
       if (payload === undefined) {

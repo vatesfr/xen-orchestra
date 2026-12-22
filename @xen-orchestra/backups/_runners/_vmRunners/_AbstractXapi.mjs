@@ -672,7 +672,7 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
     await this._selectBaseVm()
 
     await this._cleanMetadata()
-    await runCleanupStep('snapshot retention', () => this._removeUnusedSnapshots())
+    await runCleanupStep('source retention', () => this._removeUnusedSnapshots())
 
     const isRunning = vm.power_state === 'Running'
     const startAfter = isRunning && (settings.offlineBackup ? 'backup' : settings.offlineSnapshot && 'snapshot')
@@ -702,8 +702,14 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
       }
 
       await this._fetchJobSnapshots()
-      await runCleanupStep('snapshot retention', () => this._removeUnusedSnapshots())
-      await runCleanupStep('snapshot data removal', () => this._removeSnapshotData())
+      // rolling snapshot, then purge of the data of the snapshot used for this backup (CBT)
+      await runCleanupStep('source retention', async () => {
+        await this._removeUnusedSnapshots()
+        // the cleanup may have been skipped while the snapshots were removed: the next run purges the snapshot data
+        if (!this._isCleanupSkipped()) {
+          await this._removeSnapshotData()
+        }
+      })
     }
     await this._healthCheck()
   }

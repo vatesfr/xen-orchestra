@@ -260,13 +260,22 @@ export type PoolRollingUpdateRecoveryBlocked = {
 
 export type PoolRollingUpdateRecovery = PoolRollingUpdateRecoveryRun | PoolRollingUpdateRecoveryBlocked
 
+/** an `hvm_serial` refused by an updated host */
+export type InvalidHvmSerial = {
+  /** where the value comes from */
+  field: 'platform' | 'other_config'
+  value: string
+  /** to run on a host of the pool to remove every refused value of the VM */
+  commands: string[]
+}
+
 /** what a check of the precheck concerns, with why for a VM which cannot be migrated */
 export type PoolRollingUpdatePrecheckObject =
   | { type: 'host'; id: XoHost['id']; reason?: string }
   | { type: 'job'; id: string; reason?: string }
   | { type: 'pool'; id: XoPool['id']; reason?: string }
   | { type: 'schedule'; id: XoSchedule['id']; reason?: string }
-  | { type: 'VM'; id: XoVm['id']; reason?: string }
+  | { type: 'VM'; id: XoVm['id']; reason?: string; hvmSerial?: InvalidHvmSerial }
 
 /** One check of the precheck of a rolling pool update. A check which does not apply to the pool is absent */
 export type PoolRollingUpdatePrecheck = {
@@ -406,6 +415,24 @@ export type XoApp = EventEmitter & {
     srId: XoSr['id'],
     settings?: { mapVdisSrs?: Record<string, XoSr['id']> }
   ): Promise<void>
+  /** restores the VM backup archive on the SR and returns the id of the restored VM */
+  importVmBackupNg(
+    backupId: XoVmBackupArchive['id'],
+    srId: XoSr['id'],
+    settings?: {
+      additionalVmTag?: string
+      /** restore target of each disk, keyed by the `disks[].uuid` of the archive */
+      mapVdisSrs?: Record<
+        string,
+        | { type: 'restore'; sr?: XoSr['id'] }
+        | { type: 'live-mount'; host: XoHost['id']; cacheSr?: XoSr['id'] }
+        | { type: 'ignore' }
+      >
+      newMacAddresses?: boolean
+      useDifferentialRestore?: boolean
+      vmNamePrefix?: string
+    }
+  ): Promise<XoVm['id']>
   /* validate, apply and persist the configuration of a plugin */
   configurePlugin(id: string, configuration: unknown, mergeWithExisting?: boolean): Promise<void>
   /* connect a server (XCP-ng/XenServer) */

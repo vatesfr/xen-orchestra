@@ -42,9 +42,15 @@ export const useXoInternalNetworkCreateJob = defineJob('internal-network.create'
         throw new JobRunningError(t('job:create:in-progress'))
       }
 
+      requirePrivilege({ resource: 'network', action: 'create', objects: {}, knownFields: [] })
+
       if (payloads.length === 0) {
         throw new JobError(t('job:arg:missing-payload'))
       }
+
+      const pools = getPoolsByIds(payloads.map(payload => payload.poolId))
+
+      requirePrivilege({ resource: 'pool', action: 'create:network', objects: pools, knownFields: poolFields })
 
       payloads.forEach(payload => {
         if (payload.poolId === undefined) {
@@ -55,12 +61,6 @@ export const useXoInternalNetworkCreateJob = defineJob('internal-network.create'
           throw new JobError(t('job:arg:name-required'))
         }
       })
-
-      const pools = getPoolsByIds(payloads.map(payload => payload.poolId))
-
-      requirePrivilege({ resource: 'pool', action: 'create:network', objects: pools, knownFields: poolFields })
-
-      requirePrivilege({ resource: 'network', action: 'create', objects: {}, knownFields: [] })
     },
   }
 })

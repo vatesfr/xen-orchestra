@@ -28,12 +28,12 @@ export const useXoVmSnapshotRevertJob = defineJob(
       },
 
       validate: (isRunning, snapshot: FrontXoVmSnapshot | undefined) => {
-        if (!snapshot) {
-          throw new JobError(t('job:vm-snapshot-revert:missing-snapshot'))
-        }
-
         if (isRunning) {
           throw new JobRunningError(t('job:vm-snapshot-revert:in-progress'))
+        }
+
+        if (!snapshot) {
+          throw new JobError(t('job:vm-snapshot-revert:missing-snapshot'))
         }
 
         const vms = getVmsByIds([snapshot.$snapshot_of])
