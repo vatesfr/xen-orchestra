@@ -268,6 +268,9 @@ export class TaskController extends XoController<XoTask> {
    * Required privilege:
    * - resource: task, action: abort
    *
+   * Only a task with `abortable: true` can be aborted. The abort of any other running task fails with
+   * `forbiddenOperation`, and the task goes on.
+   *
    * Asks the task to stop. A backup job then runs its cleanup (removal of the snapshots, clean of the backup
    * directory and merge of the backups) before it ends.
    *

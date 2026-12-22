@@ -38,7 +38,12 @@ type TaskProperties<T extends XoRecord> = {
   [key: string]: unknown
 }
 
-type CreateActionOptions<T extends XoRecord> = {
+type RunTaskOptions = {
+  /** Whether the task can be aborted: only set it if `cb` really stops when its `Task.abortSignal` is aborted. */
+  abortable?: boolean
+}
+
+type CreateActionOptions<T extends XoRecord> = RunTaskOptions & {
   statusCode?: HttpStatusCodeLiteral
   sync?: boolean
   taskProperties: TaskProperties<T>
@@ -144,10 +149,11 @@ export abstract class BaseController<T extends XoRecord, IsSync extends boolean>
 
   runTask<CbType>(
     cb: (task: VatesTask) => MaybePromise<CbType>,
-    { name, type, ...properties }: TaskProperties<T> & { type: string }
+    { name, type, ...properties }: TaskProperties<T> & { type: string },
+    { abortable }: RunTaskOptions = {}
   ) {
     const taskProperties = { ...properties, name: 'REST API: ' + name, objectType: this.type, type: `xo:${type}` }
-    const task = this.restApi.tasks.create(taskProperties)
+    const task = this.restApi.tasks.create(taskProperties, { abortable })
     return { taskId: task.id, promise: task.run(() => cb(task)) }
   }
 
@@ -169,9 +175,13 @@ export abstract class BaseController<T extends XoRecord, IsSync extends boolean>
   ): CreateActionReturnType<CbType>
   async createAction<CbType>(
     cb: (task: VatesTask) => MaybePromise<CbType>,
-    { statusCode = 200, sync = false, taskProperties }: CreateActionOptions<T>
+    { abortable, statusCode = 200, sync = false, taskProperties }: CreateActionOptions<T>
   ): CreateActionReturnType<CbType> {
-    const { taskId, promise } = this.runTask(cb, { ...taskProperties, type: taskProperties.type ?? 'rest-api:action' })
+    const { taskId, promise } = this.runTask(
+      cb,
+      { ...taskProperties, type: taskProperties.type ?? 'rest-api:action' },
+      { abortable }
+    )
 
     if (sync) {
       this.setStatus(statusCode)
