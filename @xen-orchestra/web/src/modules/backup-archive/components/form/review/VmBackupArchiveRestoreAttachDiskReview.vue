@@ -1,14 +1,16 @@
 <template>
-  <BackupJobReviewSection :title="t('attach-a-disk-to-a-running-vm')" @edit="emit('edit')">
+  <VmBackupArchiveRestoreReviewSection :title="t('attach-a-disk-to-a-running-vm')" @edit="emit('edit')">
     <VtsTabularKeyValueList>
       <VtsTabularKeyValueRow :label="t('disk')">
         <template #value>
           <span class="value-with-icon">
             <VtsIcon size="medium" name="object:vdi" />
-            {{ selectedDiskOption?.label }}
-            <span v-if="selectedDiskOption?.description !== undefined" class="suffix">
-              {{ t('dot-prefix', { value: selectedDiskOption.description }) }}
-            </span>
+            <VtsInlineParts separator="bullet">
+              <span>{{ selectedDiskOption?.label }}</span>
+              <span v-if="selectedDiskOption?.description !== undefined" class="secondary">
+                {{ selectedDiskOption.description }}
+              </span>
+            </VtsInlineParts>
           </span>
         </template>
       </VtsTabularKeyValueRow>
@@ -16,10 +18,10 @@
         <template #value>
           <span class="value-with-icon">
             <VtsIcon size="medium" name="object:vm" />
-            {{ selectedVm?.name_label }}
-            <span v-if="selectedVmPoolName !== undefined" class="suffix">
-              {{ t('dot-prefix', { value: selectedVmPoolName }) }}
-            </span>
+            <VtsInlineParts separator="bullet">
+              <span>{{ selectedVm?.name_label }}</span>
+              <span v-if="selectedVmPoolName !== undefined" class="secondary">{{ selectedVmPoolName }}</span>
+            </VtsInlineParts>
           </span>
         </template>
       </VtsTabularKeyValueRow>
@@ -33,10 +35,10 @@
       </VtsTabularKeyValueRow>
       <VtsTabularKeyValueRow :label="t('attached-as')">
         <template #value>
-          {{ t('next-free-device-read-only') }}
-          <span v-if="nextFreeDevice !== undefined" class="suffix">
-            {{ t('dot-prefix', { value: nextFreeDevice }) }}
-          </span>
+          <VtsInlineParts separator="bullet">
+            <span>{{ t('next-free-device-read-only') }}</span>
+            <span v-if="nextFreeDevice !== undefined" class="secondary">{{ nextFreeDevice }}</span>
+          </VtsInlineParts>
         </template>
       </VtsTabularKeyValueRow>
     </VtsTabularKeyValueList>
@@ -47,13 +49,14 @@
         </template>
       </I18nT>
     </UiAlert>
-  </BackupJobReviewSection>
+  </VmBackupArchiveRestoreReviewSection>
 </template>
 
 <script lang="ts" setup>
+import VmBackupArchiveRestoreReviewSection from '@/modules/backup-archive/components/form/review/VmBackupArchiveRestoreReviewSection.vue'
 import type { RestoreVmBackupArchiveAttachDiskForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-attach-disk-form.ts'
-import BackupJobReviewSection from '@/modules/backup-job/components/form/review/BackupJobReviewSection.vue'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
+import VtsInlineParts from '@core/components/inline-parts/VtsInlineParts.vue'
 import VtsTabularKeyValueList from '@core/components/tabular-key-value-list/VtsTabularKeyValueList.vue'
 import VtsTabularKeyValueRow from '@core/components/tabular-key-value-row/VtsTabularKeyValueRow.vue'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
@@ -79,7 +82,7 @@ const { selectedDiskOption, selectedVm, selectedVmPoolName, vmHost, nextFreeDevi
   gap: 0.8rem;
 }
 
-.suffix {
+.secondary {
   color: var(--color-neutral-txt-secondary);
 }
 </style>

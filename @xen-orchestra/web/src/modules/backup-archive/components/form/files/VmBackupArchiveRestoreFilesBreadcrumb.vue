@@ -1,57 +1,15 @@
 <template>
-  <nav class="vm-backup-archive-restore-files-breadcrumb" :aria-label="t('aria:breadcrumb:label')">
-    <ol>
-      <li v-for="(crumb, index) of crumbs" :key="index">
-        <VtsResponsiveMenu v-if="crumb.type === 'ellipsis'" :title="t('hidden-folders')" placement="bottom-start">
-          <template #trigger="{ open, isOpen, bindings }">
-            <UiButtonIcon
-              v-bind="bindings"
-              :aria-label="t('show-hidden-folders')"
-              icon="fa:ellipsis"
-              accent="brand"
-              size="small"
-              :selected="isOpen"
-              @click="open($event)"
-            />
-          </template>
-          <MenuItem
-            v-for="item of crumb.items"
-            :key="item.depth"
-            accent="neutral"
-            icon="fa:folder-closed"
-            @click="emit('navigate', item.depth)"
-          >
-            {{ item.label }}
-          </MenuItem>
-        </VtsResponsiveMenu>
-        <UiButton
-          v-else-if="!crumb.isLast"
-          variant="tertiary"
-          accent="brand"
-          size="small"
-          @click="emit('navigate', crumb.depth)"
-        >
-          {{ crumb.label }}
-        </UiButton>
-        <span v-else class="typo-body-bold-small" aria-current="location">{{ crumb.label }}</span>
-        <VtsIcon v-if="index < crumbs.length - 1" name="fa:angle-right" size="small" />
-      </li>
-    </ol>
-  </nav>
+  <component :is="renderBreadcrumb" />
 </template>
 
 <script lang="ts" setup>
-import VtsIcon from '@core/components/icon/VtsIcon.vue'
-import MenuItem from '@core/components/menu/MenuItem.vue'
-import VtsResponsiveMenu from '@core/components/menu/VtsResponsiveMenu.vue'
-import UiButton from '@core/components/ui/button/UiButton.vue'
-import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-type Folder = { label: string; depth: number }
-
-type Crumb = ({ type: 'folder' } & Folder & { isLast: boolean }) | { type: 'ellipsis'; items: Folder[] }
+import VmBackupArchiveRestoreFilesBreadcrumbItem from '@/modules/backup-archive/components/form/files/VmBackupArchiveRestoreFilesBreadcrumbItem.vue'
+import type {
+  VmBackupArchiveRestoreFilesCrumb,
+  VmBackupArchiveRestoreFilesFolder,
+} from '@/modules/backup-archive/types/vm-backup-archive-restore-files-crumb.type.ts'
+import UiBreadcrumb from '@core/components/ui/breadcrumb/UiBreadcrumb.vue'
+import { computed, h } from 'vue'
 
 const { rootLabel, segments } = defineProps<{
   rootLabel: string
@@ -64,10 +22,8 @@ const emit = defineEmits<{
 
 const MAX_VISIBLE_CRUMBS = 4
 
-const { t } = useI18n()
-
-const crumbs = computed<Crumb[]>(() => {
-  const folders: Folder[] = [
+const crumbs = computed<VmBackupArchiveRestoreFilesCrumb[]>(() => {
+  const folders: VmBackupArchiveRestoreFilesFolder[] = [
     { label: rootLabel, depth: 0 },
     ...segments.map((segment, index) => ({ label: segment, depth: index + 1 })),
   ]
@@ -80,21 +36,11 @@ const crumbs = computed<Crumb[]>(() => {
       : { type: 'folder', ...folder, isLast: index === visibleFolders.length - 1 }
   )
 })
+
+const renderBreadcrumb = () =>
+  h(UiBreadcrumb, { size: 'small' }, () =>
+    crumbs.value.map(crumb =>
+      h(VmBackupArchiveRestoreFilesBreadcrumbItem, { crumb, onNavigate: (depth: number) => emit('navigate', depth) })
+    )
+  )
 </script>
-
-<style lang="postcss" scoped>
-.vm-backup-archive-restore-files-breadcrumb {
-  ol {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem;
-  }
-
-  li {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-}
-</style>

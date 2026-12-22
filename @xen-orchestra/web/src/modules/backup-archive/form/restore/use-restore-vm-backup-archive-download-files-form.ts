@@ -95,11 +95,11 @@ export function useRestoreVmBackupArchiveDownloadFilesForm(
   const { useField, useFormSelect, useSelect, validate, reset } = useValidatedForm(formData, {
     errors: {
       onSubmit: () => ({
-        diskId: { required: withMessage(required, () => t('select-a-disk')) },
+        diskId: { required: withMessage(required, () => t('disk-required')) },
         partitionId: {
           requiredIf: withMessage(
             requiredIf(() => hasPartitions.value),
-            () => t('select-a-partition')
+            () => t('partition-required')
           ),
         },
         selection: { required: withMessage(required, () => t('select-at-least-one-file-or-folder')) },
@@ -144,13 +144,13 @@ export function useRestoreVmBackupArchiveDownloadFilesForm(
   const bindings = reactive({
     disk: useSelect(diskSelectId, () => ({
       label: t('disk'),
-      infos: [t('download-files-disk-info')],
+      info: t('download-files-disk-info'),
     })),
     partition: useSelect(partitionSelectId, () => ({
       label: t('partition'),
-      infos: hasPartitions.value
-        ? [t('download-files-partition-info'), t('download-files-partition-unsupported-info')]
-        : [],
+      info: hasPartitions.value
+        ? `${t('download-files-partition-info')} ${t('download-files-partition-unsupported-info')}`
+        : undefined,
     })),
     selection: useField('selection'),
     format: useField('format', () => ({ label: t('format'), options: formatOptions.value })),

@@ -110,7 +110,7 @@ export function useRestoreVmBackupArchiveForm(rawBackupArchive: MaybeRefOrGetter
   const { useField, validate } = useValidatedForm(formData, {
     errors: {
       onSubmit: () => ({
-        restoreType: { required: withMessage(required, () => t('select-a-restore-type')) },
+        restoreType: { required: withMessage(required, () => t('restore-type-required')) },
       }),
     },
   })

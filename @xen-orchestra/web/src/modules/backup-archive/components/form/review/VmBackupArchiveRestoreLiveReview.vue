@@ -1,5 +1,5 @@
 <template>
-  <BackupJobReviewSection :title="t('start-now')" @edit="emit('edit')">
+  <VmBackupArchiveRestoreReviewSection :title="t('start-now')" @edit="emit('edit')">
     <UiSubtitle>{{ t('where-to-run') }}</UiSubtitle>
     <VtsTabularKeyValueList>
       <VtsTabularKeyValueRow :label="t('pool')">
@@ -32,10 +32,10 @@
     <VtsTabularKeyValueList>
       <VtsTabularKeyValueRow v-for="disk of form.diskSummaries.value" :key="disk.id" :label="disk.name">
         <template #value>
-          <span class="disk-value">
-            {{ disk.label }}
-            <span v-if="disk.size !== undefined" class="size">{{ t('dot-prefix', { value: disk.size }) }}</span>
-          </span>
+          <VtsInlineParts separator="bullet">
+            <span>{{ disk.label }}</span>
+            <span v-if="disk.size !== undefined" class="secondary">{{ disk.size }}</span>
+          </VtsInlineParts>
         </template>
       </VtsTabularKeyValueRow>
     </VtsTabularKeyValueList>
@@ -51,13 +51,14 @@
         </template>
       </VtsTabularKeyValueRow>
     </VtsTabularKeyValueList>
-  </BackupJobReviewSection>
+  </VmBackupArchiveRestoreReviewSection>
 </template>
 
 <script lang="ts" setup>
+import VmBackupArchiveRestoreReviewSection from '@/modules/backup-archive/components/form/review/VmBackupArchiveRestoreReviewSection.vue'
 import type { RestoreVmBackupArchiveLiveForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-live-form.ts'
-import BackupJobReviewSection from '@/modules/backup-job/components/form/review/BackupJobReviewSection.vue'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
+import VtsInlineParts from '@core/components/inline-parts/VtsInlineParts.vue'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
 import VtsTabularKeyValueList from '@core/components/tabular-key-value-list/VtsTabularKeyValueList.vue'
 import VtsTabularKeyValueRow from '@core/components/tabular-key-value-row/VtsTabularKeyValueRow.vue'
@@ -83,9 +84,7 @@ const { t } = useI18n()
   gap: 0.8rem;
 }
 
-.disk-value {
-  .size {
-    color: var(--color-neutral-txt-secondary);
-  }
+.secondary {
+  color: var(--color-neutral-txt-secondary);
 }
 </style>

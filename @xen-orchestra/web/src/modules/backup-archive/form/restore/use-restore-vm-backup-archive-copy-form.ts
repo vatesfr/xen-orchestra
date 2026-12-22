@@ -14,6 +14,7 @@ import {
   getBackupArchiveDisksTotalSize,
 } from '@/modules/backup-archive/utils/xo-vm-backup-archive-disk.util.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { useXoSrUtils } from '@/modules/storage-repository/composables/xo-sr-utils.composable.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import {
   type FrontXoVdiSnapshot,
@@ -83,8 +84,9 @@ export function useRestoreVmBackupArchiveCopyForm(rawBackupArchive: MaybeRefOrGe
     getSrById,
     getPoolDetails,
     getSrFreeSpace,
-    getSrDetails,
   } = useRestoreVmBackupArchiveDestination(backupArchive, () => formData.poolId)
+
+  const { getSrSelectLabel } = useXoSrUtils()
 
   const { vdiSnapshots } = useXoVdiSnapshotCollection()
 
@@ -125,11 +127,11 @@ export function useRestoreVmBackupArchiveCopyForm(rawBackupArchive: MaybeRefOrGe
           backupArchive.value.disks.length === 0 || formData.disks.some(disk => disk.action !== 'skip')
 
         return {
-          poolId: { required: withMessage(required, () => t('select-a-pool')) },
+          poolId: { required: withMessage(required, () => t('pool-required')) },
           defaultSrId: {
             requiredIf: withMessage(
               requiredIf(() => formData.poolId !== undefined),
-              () => t('select-a-storage')
+              () => t('sr-required')
             ),
             enoughSpace: withMessage(
               () => !isDefaultSrFull.value,
@@ -173,7 +175,6 @@ export function useRestoreVmBackupArchiveCopyForm(rawBackupArchive: MaybeRefOrGe
     searchable: true,
     required: true,
     placeholder: () => t('select-pool'),
-    searchPlaceholder: () => t('search-a-pool'),
     option: { label: 'name_label', value: 'id' },
   })
 
@@ -181,17 +182,21 @@ export function useRestoreVmBackupArchiveCopyForm(rawBackupArchive: MaybeRefOrGe
     searchable: true,
     required: true,
     disabled: () => formData.poolId === undefined,
-    placeholder: () => (formData.poolId === undefined ? t('select-a-pool-first') : t('action:select-storage')),
-    option: { label: 'name_label', value: 'id' },
+    placeholder: () => t('action:select-storage'),
+    option: { label: sr => getSrSelectLabel(sr), value: 'id' },
   })
 
+  const poolSelect = useSelect(poolSelectId, () => ({
+    label: t('pool'),
+    info: t('pools-where-vm-can-be-restored', { vm: vmName.value }),
+  }))
+
+  // `useSelect` erases the select type: the option slots of these selects need their properties
   const bindings = reactive({
-    poolId: useSelect(poolSelectId, () => ({
-      label: t('pool'),
-      info: t('pools-where-vm-can-be-restored', { vm: vmName.value }),
-    })),
+    poolId: computed(() => ({ ...poolSelect.value, id: poolSelectId })),
     defaultSrId: useSelect(defaultSrSelectId, () => ({
       label: t('default-storage'),
+      disabledReason: formData.poolId === undefined ? t('select-pool-first') : undefined,
       info:
         selectedPool.value === undefined
           ? t('storages-of-the-selected-pool')
@@ -324,7 +329,7 @@ export function useRestoreVmBackupArchiveCopyForm(rawBackupArchive: MaybeRefOrGe
   const disksSummary = computed(() => {
     const count = t('n-disks', { n: backupArchive.value.disks.length })
 
-    return disksTotalSize.value === undefined ? count : `${count} · ${formatSize(disksTotalSize.value, 1)}`
+    return disksTotalSize.value === undefined ? [count] : [count, formatSize(disksTotalSize.value, 1)]
   })
 
   const diskSummaries = computed(() =>
@@ -426,7 +431,6 @@ export function useRestoreVmBackupArchiveCopyForm(rawBackupArchive: MaybeRefOrGe
     readOnlyDiskNames,
     restorePayload,
     getPoolDetails,
-    getSrDetails,
     setDiskAction,
     setDiskSr,
     validate,

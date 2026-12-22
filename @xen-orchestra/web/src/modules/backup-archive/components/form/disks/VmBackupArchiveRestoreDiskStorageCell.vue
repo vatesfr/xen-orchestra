@@ -1,11 +1,7 @@
 <template>
   <div class="vm-backup-archive-restore-disk-storage-cell">
     <template v-if="isStorageAction">
-      <VtsSelect :id="srSelectId" accent="neutral">
-        <template #default="{ option }">
-          <VtsDetailedOption :option :details="getOptionDetails(option.source)" />
-        </template>
-      </VtsSelect>
+      <VtsSelect :id="srSelectId" accent="neutral" />
       <UiInfo v-if="row.srError !== undefined" accent="danger" wrap>{{ row.srError }}</UiInfo>
     </template>
     <span v-else-if="row.action === 'read-only'" class="static typo-body-regular-small">
@@ -18,21 +14,20 @@
 
 <script lang="ts" setup>
 import type { VmBackupArchiveRestoreDiskRow } from '@/modules/backup-archive/types/vm-backup-archive-restore-disk-row.type.ts'
+import { useXoSrUtils } from '@/modules/storage-repository/composables/xo-sr-utils.composable.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
-import VtsDetailedOption from '@core/components/select/VtsDetailedOption.vue'
 import VtsSelect from '@core/components/select/VtsSelect.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import { useFormSelect } from '@core/packages/form-select'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { row, srs, defaultSrLabel, getSrDetails } = defineProps<{
+const { row, srs, defaultSrLabel } = defineProps<{
   row: VmBackupArchiveRestoreDiskRow
   srs: FrontXoSr[]
   defaultSrLabel: string
   readOnlyLabel: string
-  getSrDetails: (sr: FrontXoSr) => string
 }>()
 
 const emit = defineEmits<{
@@ -40,6 +35,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+const { getSrSelectLabel } = useXoSrUtils()
 
 const isStorageAction = computed(() => row.action === 'copy' || row.action === 'read-write')
 
@@ -53,14 +50,10 @@ const { id: srSelectId } = useFormSelect(() => srs, {
   searchable: true,
   emptyOption: () => ({ label: defaultSrLabel, value: undefined }),
   option: {
-    label: 'name_label',
+    label: sr => getSrSelectLabel(sr),
     value: 'id',
   },
 })
-
-function getOptionDetails(source: FrontXoSr | symbol) {
-  return typeof source === 'symbol' ? undefined : getSrDetails(source)
-}
 </script>
 
 <style lang="postcss" scoped>

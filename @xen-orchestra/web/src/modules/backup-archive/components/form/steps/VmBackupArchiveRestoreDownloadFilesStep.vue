@@ -2,27 +2,16 @@
   <div class="vm-backup-archive-restore-download-files-step">
     <section class="section">
       <UiTitle>{{ t('source') }}</UiTitle>
-      <BackupJobFormRow>
-        <VtsInputWrapper :label="t('disk')" :message="mergeInputWrapperMessages(bindings.disk.infos, bindings.disk.error)">
-          <VtsSelect :id="bindings.disk.id" accent="neutral" />
-        </VtsInputWrapper>
-        <VtsInputWrapper
-          :label="t('partition')"
-          :message="mergeInputWrapperMessages(bindings.partition.infos, bindings.partition.error)"
-        >
-          <VtsSelect :id="bindings.partition.id" accent="neutral" />
-        </VtsInputWrapper>
-      </BackupJobFormRow>
+      <VmBackupArchiveRestoreFormRow>
+        <FormSelect v-bind="bindings.disk" />
+        <FormSelect v-bind="bindings.partition" />
+      </VmBackupArchiveRestoreFormRow>
       <UiInfo v-if="hasPartitionsError" accent="danger" wrap>{{ t('error-no-data') }}</UiInfo>
     </section>
 
     <section class="section">
-      <UiTitle>
-        {{ t('files') }}
-        <template #action>
-          <span class="typo-body-regular-small">{{ t('open-a-folder-by-its-name') }}</span>
-        </template>
-      </UiTitle>
+      <UiTitle>{{ t('files') }}</UiTitle>
+      <UiInfo accent="info" wrap>{{ t('open-a-folder-by-its-name') }}</UiInfo>
       <VmBackupArchiveRestoreFilesExplorer
         v-if="canBrowse && formData.diskId !== undefined"
         :key="`${formData.diskId}/${formData.partitionId}`"
@@ -44,13 +33,11 @@
 <script lang="ts" setup>
 import VmBackupArchiveRestoreFilesExplorer from '@/modules/backup-archive/components/form/files/VmBackupArchiveRestoreFilesExplorer.vue'
 import VmBackupArchiveRestoreRichRadioGroup from '@/modules/backup-archive/components/form/inputs/VmBackupArchiveRestoreRichRadioGroup.vue'
+import VmBackupArchiveRestoreFormRow from '@/modules/backup-archive/components/form/VmBackupArchiveRestoreFormRow.vue'
 import type { RestoreVmBackupArchiveDownloadFilesForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-download-files-form.ts'
-import BackupJobFormRow from '@/modules/backup-job/components/form/BackupJobFormRow.vue'
-import VtsInputWrapper from '@core/components/input-wrapper/VtsInputWrapper.vue'
-import VtsSelect from '@core/components/select/VtsSelect.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
-import { mergeInputWrapperMessages } from '@core/utils/input-wrapper-message.util.ts'
 import { useI18n } from 'vue-i18n'
 
 const { form } = defineProps<{
@@ -67,7 +54,6 @@ const { t } = useI18n()
   display: flex;
   flex-direction: column;
   gap: 4.8rem;
-  margin-block-start: 2.4rem;
   text-align: left;
 
   .section {

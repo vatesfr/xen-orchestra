@@ -7,7 +7,7 @@ import { h, type Ref } from 'vue'
 const COLUMN_WIDTH = '4rem'
 
 export type CheckboxCellBindings = {
-  selected: boolean
+  selected: boolean | undefined
   disabled?: boolean
   onToggle: () => void
 }

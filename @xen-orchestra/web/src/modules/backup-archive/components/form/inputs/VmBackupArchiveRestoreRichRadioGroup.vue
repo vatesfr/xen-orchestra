@@ -1,5 +1,5 @@
 <template>
-  <UiRichRadioButtonGroup :accent vertical :message="errorMessage">
+  <UiRichRadioButtonGroup :accent :info vertical :message="errorMessage">
     <template #label>
       <UiLabel accent="neutral" required>{{ label }}</UiLabel>
     </template>
@@ -28,6 +28,7 @@ import { computed } from 'vue'
 
 const { error } = defineProps<{
   label: string
+  info?: string
   options: VmBackupArchiveRestoreRadioOption<NonNullable<TValue>>[]
   error?: InputWrapperMessage
 }>()

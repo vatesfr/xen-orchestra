@@ -1,8 +1,11 @@
 <template>
   <div class="vm-backup-archive-restore-form-checkbox">
-    <UiRichCheckbox v-model="model" :description="info" accent="brand">
+    <UiRichCheckbox v-if="info" v-model="model" :description="info" accent="brand">
       {{ label }}
     </UiRichCheckbox>
+    <UiCheckbox v-else v-model="model" accent="brand">
+      {{ label }}
+    </UiCheckbox>
     <UiInfo v-if="errorMessage !== undefined" accent="danger" wrap>
       {{ errorMessage }}
     </UiInfo>
@@ -12,6 +15,7 @@
 <script lang="ts" setup>
 import { formatErrorMessage } from '@/shared/utils/form-error-message.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
+import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiRichCheckbox from '@core/components/ui/rich-checkbox/UiRichCheckbox.vue'
 import { computed } from 'vue'

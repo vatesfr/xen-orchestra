@@ -8,7 +8,7 @@
       <div class="restore-vm-backup-archive-drawer">
         <VmBackupArchiveRestoreSummary :backup-archive />
         <UiStepper ref="stepper" :steps :current-step="currentStepIndex">
-          <div class="step">
+          <div>
             <VtsRequiredHint v-if="currentStep !== 'review'" class="required-hint" />
             <VmBackupArchiveRestoreTypeStep v-if="currentStep === 'restore-type'" v-bind="bindings.restoreType" />
             <template v-else-if="currentStep === 'options'">
@@ -146,14 +146,8 @@ async function handleConfirm() {
   flex-direction: column;
   gap: 2.4rem;
 
-  .step {
-    display: flex;
-    flex-direction: column;
-    gap: 4.8rem;
-  }
-
   .required-hint {
-    margin-block-end: -3.2rem;
+    margin-block: 2.4rem;
   }
 }
 </style>
