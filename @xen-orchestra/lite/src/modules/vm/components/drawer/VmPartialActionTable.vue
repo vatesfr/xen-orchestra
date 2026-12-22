@@ -5,11 +5,11 @@
         <HeadCells />
       </tr>
     </thead>
-    <tbody>
-      <VtsRow v-for="vm of paginatedVms" :key="vm.$ref">
+    <VtsTableBody v-slot="{ item: vm }" :items="paginatedVms" :get-item-id="vm => vm.$ref">
+      <VtsRow>
         <BodyCells :item="vm" />
       </VtsRow>
-    </tbody>
+    </VtsTableBody>
   </VtsTable>
 </template>
 
@@ -18,6 +18,7 @@ import type { XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
 import { getVmIcon } from '@/modules/vm/utils/vm.util.ts'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { defineColumns } from '@core/packages/table'

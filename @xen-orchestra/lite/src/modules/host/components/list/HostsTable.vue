@@ -11,11 +11,11 @@
             <HeadCells />
           </tr>
         </thead>
-        <tbody>
-          <VtsRow v-for="host of paginatedHosts" :key="host.$ref" :selected="selectedHostId === host.uuid">
+        <VtsTableBody v-slot="{ item: host }" :items="paginatedHosts" :get-item-id="host => host.$ref">
+          <VtsRow :selected="selectedHostId === host.uuid">
             <BodyCells :item="host" />
           </VtsRow>
-        </tbody>
+        </VtsTableBody>
       </VtsTable>
     </div>
   </div>
@@ -30,6 +30,7 @@ import { usePifStore } from '@/stores/xen-api/pif.store.ts'
 import { usePoolStore } from '@/stores/xen-api/pool.store.ts'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiQuerySearchBar from '@core/components/ui/query-search-bar/UiQuerySearchBar.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
