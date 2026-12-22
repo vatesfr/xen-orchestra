@@ -260,7 +260,7 @@ const XO_TASKS_INDIVIDUAL_ACTIONS = [
     label: _('taskOpenRawLog'),
   },
   {
-    disabled: task => !(task.status === 'pending' && task.abortionRequestedAt === undefined),
+    disabled: task => !(task.abortable && task.status === 'pending' && task.abortionRequestedAt === undefined),
     handler: task => abortXoTask(task),
     icon: 'task-cancel',
     label: _('cancelTask'),
