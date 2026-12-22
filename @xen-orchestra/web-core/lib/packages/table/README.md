@@ -171,11 +171,13 @@ const userSort = useTableSort({
 
 # Column visibility
 
-Pass `columnVisibility: { id }` to the columns set to let the user show and hide its columns.
+Create the columns visibility with `useTableColumnVisibility(id)` and pass it to the columns set as `columnVisibility` to let the user show and hide its columns. Like the sort, it doesn't depend on the columns set: it can be read or changed from outside (`hiddenColumnIds`, `setVisible`). Its column ids are plain strings, not checked against the columns set: the `toggle` returned by the columns set takes checked ids.
 
 ```ts
+const userColumnVisibility = useTableColumnVisibility('users')
+
 const { HeadCells, BodyCells } = useUserTableColumns({
-  columnVisibility: { id: 'users' },
+  columnVisibility: userColumnVisibility,
   body: (user: User) => ({
     // ...
   }),
@@ -183,7 +185,7 @@ const { HeadCells, BodyCells } = useUserTableColumns({
 ```
 
 - Only the columns with a `label` are listed: a column definition sets it, usually to its `headerLabel` (`label: config?.headerLabel`). The others (checkbox, actions, buttons, inputs) always stay visible.
-- The first listed column is locked: it can't be hidden, so a table never ends up without a data column.
+- The first listed column is locked: it can't be hidden, so a table never ends up without a data column. The columns set removes it from `hiddenColumnIds` whenever it gets there (an older saved choice, a `setVisible` call), so `hiddenColumnIds` always lists the columns actually hidden.
 - The hidden columns are saved in the local storage under `<id>.hidden-columns` (`users.hidden-columns` here), like the page size of `usePagination` (`<id>.per-page`). A column added to the set later is shown, since only the hidden ones are saved.
 
-The "Properties" button (`VtsTableProperties`) is rendered in the head of the actions column (`useActionColumn`), by `VtsActionHeaderCell`, which reads the columns with `useColumnVisibilityControl`. A columns set without an actions column gets no button: render `VtsTableProperties` with the control yourself.
+The "Properties" button (`VtsTableProperties`) is rendered in the head of the actions column (`useActionColumn`), by `VtsActionHeaderCell`, which reads the columns with `useColumnVisibilityControl`. A columns set without an actions column gets no button: render `VtsTableProperties` yourself with the `visibilityControl` returned by the columns set (`undefined` without `columnVisibility`).

@@ -3,10 +3,10 @@ import {
   type ColumnVisibilityControl,
   provideColumnVisibilityControl,
 } from '@core/packages/table/column-visibility-control.ts'
-import type { AreAllPropertiesOptional, Columns, TableSort } from '@core/packages/table/types.ts'
-import { useLocalStorage } from '@vueuse/core'
+import type { AreAllPropertiesOptional, Columns, TableColumnVisibility, TableSort } from '@core/packages/table/types.ts'
+import { createTableColumnVisibility } from '@core/packages/table/use-table-column-visibility.ts'
 import { objectOmit, toReactive } from '@vueuse/shared'
-import { type Component, computed, defineComponent, Fragment, h, ref, type Ref, toValue, type VNode } from 'vue'
+import { type Component, computed, defineComponent, Fragment, h, toValue, type VNode, watch } from 'vue'
 
 function createSortableHeadCellRenderer<TSortableId extends string>(sort: TableSort<TSortableId>) {
   const SortableHeadCell = defineComponent({
@@ -57,7 +57,7 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
       exclude?: TExcludedId[]
       body: (item: TBodyItem) => Omit<TBodyRenderers, TExcludedId>
       sort?: TableSort<Extract<keyof TColumns, string>>
-      columnVisibility?: { id: string }
+      columnVisibility?: TableColumnVisibility
     } & (AreAllPropertiesOptional<Omit<THeadRenderers, TExcludedId>> extends true
       ? { head?: (item: THeadItem) => Omit<THeadRenderers, TExcludedId> }
       : { head: (item: THeadItem) => Omit<THeadRenderers, TExcludedId> }),
@@ -70,11 +70,7 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
 
     const availableColumns = objectOmit(allColumns, config.exclude ?? []) as $TAvailableColumns
 
-    const hiddenColumnIds = (
-      config.columnVisibility === undefined
-        ? ref(new Set())
-        : useLocalStorage(`${config.columnVisibility.id}.hidden-columns`, new Set())
-    ) as Ref<Set<$TAvailableColumnId>>
+    const columnVisibility = config.columnVisibility ?? createTableColumnVisibility()
 
     const labelledColumns = computed(() =>
       Object.entries(availableColumns as Columns).flatMap(([id, column]) => {
@@ -88,8 +84,22 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
       config.columnVisibility === undefined ? undefined : labelledColumns.value[0]?.id
     )
 
+    watch(
+      () => {
+        const columnId = lockedColumnId.value
+
+        return columnId !== undefined && columnVisibility.hiddenColumnIds.value.has(columnId) ? columnId : undefined
+      },
+      hiddenLockedColumnId => {
+        if (hiddenLockedColumnId !== undefined) {
+          columnVisibility.setVisible(hiddenLockedColumnId, true)
+        }
+      },
+      { immediate: true, flush: 'sync' }
+    )
+
     function isVisible(columnId: string) {
-      return columnId === lockedColumnId.value || !hiddenColumnIds.value.has(columnId as $TAvailableColumnId)
+      return !columnVisibility.hiddenColumnIds.value.has(columnId)
     }
 
     const visibleColumnIds = computed(() => Object.keys(availableColumns).filter(isVisible) as $TAvailableColumnId[])
@@ -98,12 +108,11 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
 
     const renderSortableHeadCell = config.sort === undefined ? undefined : createSortableHeadCellRenderer(config.sort)
 
-    function toggle(columnId: $TAvailableColumnId, visible: boolean = hiddenColumnIds.value.has(columnId)) {
-      if (visible) {
-        hiddenColumnIds.value.delete(columnId)
-      } else {
-        hiddenColumnIds.value.add(columnId)
-      }
+    function toggle(
+      columnId: $TAvailableColumnId,
+      visible: boolean = columnVisibility.hiddenColumnIds.value.has(columnId as string)
+    ) {
+      columnVisibility.setVisible(columnId as string, visible)
     }
 
     function createVisibilityControl(): ColumnVisibilityControl {
@@ -199,6 +208,7 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
       BodyCells: BodyCells as Component<{ item: TBodyItem }>,
       toggle,
       colspan,
+      visibilityControl,
     }
   }
 

@@ -1,5 +1,7 @@
 import VtsTableProperties from '@core/components/table/VtsTableProperties.vue'
 import { defineColumns } from '@core/packages/table/define-columns.ts'
+import type { TableColumnVisibility } from '@core/packages/table/types.ts'
+import { createTableColumnVisibility } from '@core/packages/table/use-table-column-visibility.ts'
 import { useActionColumn } from '@core/tables/column-definitions/action-column.ts'
 import { useNumberColumn } from '@core/tables/column-definitions/number-column.ts'
 import { useTextColumn } from '@core/tables/column-definitions/text-column.ts'
@@ -14,11 +16,7 @@ const useVmColumns = defineColumns(() => ({
   actions: useActionColumn({}),
 }))
 
-function mountVmColumns({ columnVisibility }: { columnVisibility?: { id: string } } = {}) {
-  if (columnVisibility !== undefined) {
-    localStorage.removeItem(`${columnVisibility.id}.hidden-columns`)
-  }
-
+function mountVmColumns({ columnVisibility }: { columnVisibility?: TableColumnVisibility } = {}) {
   const wrapper = mountWithSetup(() => {
     const { HeadCells } = useVmColumns({
       columnVisibility,
@@ -45,7 +43,7 @@ it('renders no properties button without column visibility', () => {
 })
 
 it('gives the properties button the columns, the locked one disabled', () => {
-  const { wrapper } = mountVmColumns({ columnVisibility: { id: 'vms' } })
+  const { wrapper } = mountVmColumns({ columnVisibility: createTableColumnVisibility() })
 
   expect(wrapper.getComponent(VtsTableProperties).props('properties')).toEqual([
     { id: 'name', label: 'Name', visible: true, disabled: true },
@@ -54,7 +52,7 @@ it('gives the properties button the columns, the locked one disabled', () => {
 })
 
 it('shows and hides the columns from the properties button', async () => {
-  const { wrapper, readHeads } = mountVmColumns({ columnVisibility: { id: 'vms' } })
+  const { wrapper, readHeads } = mountVmColumns({ columnVisibility: createTableColumnVisibility() })
   const button = wrapper.getComponent(VtsTableProperties)
 
   button.vm.$emit('toggle', 'vcpus', false)

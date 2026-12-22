@@ -39,7 +39,7 @@ import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableSelection } from '@core/composables/table-selection.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
-import { useTableSort } from '@core/packages/table'
+import { useTableColumnVisibility, useTableSort } from '@core/packages/table'
 import { useVmColumns } from '@core/tables/column-sets/vm-columns.ts'
 import { getNonEmptyTags } from '@core/utils/non-empty-tags.util.ts'
 import { sortTags } from '@core/utils/sort-tags.util.ts'
@@ -97,9 +97,11 @@ const {
   getItemId: vm => vm.id,
 })
 
+const vmColumnVisibility = useTableColumnVisibility('vms')
+
 const { HeadCells, BodyCells } = useVmColumns({
   exclude: ['pool', 'lastBackupDate'],
-  columnVisibility: { id: 'vms' },
+  columnVisibility: vmColumnVisibility,
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

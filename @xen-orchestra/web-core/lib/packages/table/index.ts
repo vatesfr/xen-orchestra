@@ -10,7 +10,9 @@ export type {
   ColumnSort,
   ColumnSortDirection,
   ColumnSortValue,
+  TableColumnVisibility,
   TableItemsSort,
   TableSort,
 } from './types.ts'
+export { useTableColumnVisibility } from './use-table-column-visibility.ts'
 export { useTableSort } from './use-table-sort.ts'

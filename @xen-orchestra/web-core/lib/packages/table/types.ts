@@ -1,4 +1,4 @@
-import type { ComputedRef, MaybeRefOrGetter, VNode } from 'vue'
+import type { ComputedRef, MaybeRefOrGetter, Ref, VNode } from 'vue'
 
 export type ColumnRenderer<THeadArgs extends any[], TBodyArgs extends any[]> = {
   label?: MaybeRefOrGetter<string | undefined>
@@ -25,6 +25,11 @@ export type TableSort<TSortableId extends string = string> = {
 
 export type TableItemsSort<TItem, TSortableId extends string = string> = TableSort<TSortableId> & {
   sortItems: (items: TItem[]) => TItem[]
+}
+
+export type TableColumnVisibility = {
+  hiddenColumnIds: Readonly<Ref<ReadonlySet<string>>>
+  setVisible(columnId: string, visible: boolean): void
 }
 
 export type AreAllPropertiesOptional<T> = Record<string, never> extends T ? true : false
