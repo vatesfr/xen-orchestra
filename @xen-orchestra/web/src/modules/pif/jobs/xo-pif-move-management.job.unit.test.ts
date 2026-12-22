@@ -121,7 +121,7 @@ describe('validate', () => {
     {
       name: 'cannot run when the target PIF is disconnected',
       mountJob: () => mountMoveManagementJob(createPif({ attached: false })),
-      errorMessage: t('job:pif-move-management:disconnected-pif'),
+      errorMessage: t('job:pif-move-management:pif-disconnected'),
     },
     {
       name: 'cannot run when the current management PIF IP mode is DHCP',
@@ -130,7 +130,7 @@ describe('validate', () => {
 
         return mountMoveManagementJob(TARGET_PIF)
       },
-      errorMessage: t('job:pif-move-management:missing-static-mode'),
+      errorMessage: t('job:pif-move-management:management-pif-not-static'),
     },
     {
       name: 'cannot run when the host has no management PIF',

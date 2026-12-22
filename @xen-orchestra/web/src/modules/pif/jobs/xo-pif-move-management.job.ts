@@ -46,7 +46,7 @@ export const useXoPifMoveManagementJob = defineJob('pif.move-management', [xoPif
       }
 
       if (!pif.attached) {
-        throw new JobError(t('job:pif-move-management:disconnected-pif'))
+        throw new JobError(t('job:pif-move-management:pif-disconnected'))
       }
 
       const network = getNetworkById(pif.$network)
@@ -68,7 +68,7 @@ export const useXoPifMoveManagementJob = defineJob('pif.move-management', [xoPif
       }
 
       if (currentManagementPif.mode !== IP_CONFIGURATION_MODE.STATIC) {
-        throw new JobError(t('job:pif-move-management:missing-static-mode'))
+        throw new JobError(t('job:pif-move-management:management-pif-not-static'))
       }
     },
   }
