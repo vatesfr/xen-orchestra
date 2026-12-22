@@ -2,7 +2,9 @@ import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
 import UiTableProperties, { type TableProperty } from '@core/components/ui/table-properties/UiTableProperties.vue'
 import { createGlobalTestConfig } from '@core-test/create-global-test-config.ts'
 import { getButton, getUiButton } from '@core-test/get-button.ts'
+import { getComponentByLabel } from '@core-test/get-component-by-label.ts'
 import { t } from '@core-test/i18n.ts'
+import { getPropertyCheckbox } from '@core-test/table-properties.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
 const properties: TableProperty[] = [
@@ -14,7 +16,8 @@ const properties: TableProperty[] = [
 function mountTableProperties(props: { properties?: TableProperty[]; mobile?: boolean } = {}) {
   return mount(UiTableProperties, {
     global: createGlobalTestConfig(),
-    props: { properties, ...props },
+    props: { properties, mobile: false, ...props },
+    attachTo: document.body,
   })
 }
 
@@ -38,19 +41,21 @@ it('lists each property with a checkbox checked when it is visible', () => {
   ])
 })
 
-it('labels each checkbox with its property', () => {
-  const item = mountTableProperties().findAll('.item')[1]
+it('toggles a property from its label', async () => {
+  const wrapper = mountTableProperties()
 
-  expect(item.get('.label').attributes('for')).toBe(item.get('input').attributes('id'))
+  await getComponentByLabel(wrapper.findAll('label'), 'Description').trigger('click')
+
+  expect(wrapper.emitted('toggle')).toEqual([['description', true]])
 })
 
 it.each([
-  { checkboxIndex: 1, id: 'description', visible: true },
-  { checkboxIndex: 2, id: 'vcpus', visible: false },
-])('emits the new visibility of the property whose checkbox changes', async ({ checkboxIndex, id, visible }) => {
+  { label: 'Description', id: 'description', visible: true },
+  { label: 'vCPUs', id: 'vcpus', visible: false },
+])('emits the new visibility of the property whose checkbox changes', async ({ label, id, visible }) => {
   const wrapper = mountTableProperties()
 
-  await wrapper.findAll('.item')[checkboxIndex].get('input').setValue(visible)
+  await getPropertyCheckbox(wrapper, label).setValue(visible)
 
   expect(wrapper.emitted('toggle')).toEqual([[id, visible]])
 })

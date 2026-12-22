@@ -6,7 +6,7 @@
         .type('TableProperty[]')
         .required()
         .help('Columns that can be shown or hidden. A `disabled` column stays as it is'),
-      prop('mobile').bool().widget(),
+      prop('mobile').bool().preset(false).required().widget(),
       event('toggle').args({ id: 'string', visible: 'boolean' }),
       event('showAll'),
       event('hideAll'),

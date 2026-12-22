@@ -34,21 +34,21 @@
       </UiButton>
     </div>
     <ul class="list">
-      <li v-for="property of properties" :key="property.id" class="item">
+      <li v-for="item of items" :key="item.id" class="item">
         <UiCheckbox
-          :id="getCheckboxId(property)"
-          :disabled="property.disabled"
-          :model-value="property.visible"
+          :id="item.checkboxId"
+          :disabled="item.disabled"
+          :model-value="item.visible"
           accent="brand"
-          @update:model-value="emit('toggle', property.id, !property.visible)"
+          @update:model-value="value => emit('toggle', item.id, value === true)"
         />
         <label
           v-tooltip
-          :class="{ disabled: property.disabled }"
-          :for="getCheckboxId(property)"
+          :class="{ disabled: item.disabled }"
+          :for="item.checkboxId"
           class="label typo-body-bold-small text-ellipsis"
         >
-          {{ property.label }}
+          {{ item.label }}
         </label>
       </li>
     </ul>
@@ -72,7 +72,7 @@ export type TableProperty = {
 
 const { properties } = defineProps<{
   properties: TableProperty[]
-  mobile?: boolean
+  mobile: boolean
 }>()
 
 const emit = defineEmits<{
@@ -88,15 +88,15 @@ const titleId = useId()
 
 const checkboxIdPrefix = useId()
 
+const items = computed(() =>
+  properties.map(property => ({ ...property, checkboxId: `${checkboxIdPrefix}-${property.id}` }))
+)
+
 const editableProperties = computed(() => properties.filter(property => !property.disabled))
 
 const areAllVisible = computed(() => editableProperties.value.every(property => property.visible))
 
 const areAllHidden = computed(() => editableProperties.value.every(property => !property.visible))
-
-function getCheckboxId(property: TableProperty) {
-  return `${checkboxIdPrefix}-${property.id}`
-}
 </script>
 
 <style lang="postcss" scoped>
@@ -147,7 +147,7 @@ function getCheckboxId(property: TableProperty) {
 
   .label {
     flex: 1;
-    min-width: 0;
+    min-inline-size: 0;
     padding-block: 1.2rem;
     color: var(--color-neutral-txt-primary);
     cursor: pointer;
