@@ -50,8 +50,8 @@ export function useRestoreVmBackupArchiveAttachDiskForm(rawBackupArchive: MaybeR
   const { useField, useFormSelect, useSelect, validate, reset } = useValidatedForm(formData, {
     errors: {
       onSubmit: () => ({
-        disk: { required: withMessage(required, () => t('select-a-disk-to-attach')) },
-        vm: { required: withMessage(required, () => t('select-a-vm')) },
+        disk: { required: withMessage(required, () => t('disk-required')) },
+        vm: { required: withMessage(required, () => t('vm-required')) },
       }),
     },
   })
@@ -79,12 +79,19 @@ export function useRestoreVmBackupArchiveAttachDiskForm(rawBackupArchive: MaybeR
     },
   })
 
+  const vmSelect = useSelect(vmSelectId, () => ({
+    label: t('vm'),
+    info: t('only-running-vms-are-listed-grouped-by-pool'),
+  }))
+
+  // `useSelect` erases the select type: the option slots of these selects need their properties
   const bindings = reactive({
-    disk: useField('disk', () => ({ label: t('disk'), options: diskOptions.value })),
-    vm: useSelect(vmSelectId, () => ({
-      label: t('vm'),
-      info: t('only-running-vms-are-listed-grouped-by-pool'),
+    disk: useField('disk', () => ({
+      label: t('disk'),
+      options: diskOptions.value,
+      info: t('the-disk-is-served-read-only-from-the-backup'),
     })),
+    vm: computed(() => ({ ...vmSelect.value, id: vmSelectId })),
   })
 
   const selectedVm = computed(() => (formData.vm === undefined ? undefined : getVmById(formData.vm)))

@@ -1,33 +1,37 @@
 <template>
-  <dl class="vm-backup-archive-restore-summary">
-    <div class="item">
-      <dt class="typo-body-regular-small label">{{ t('vm') }}</dt>
-      <dd class="typo-body-bold-small value">
-        <VtsIcon name="fa:desktop" size="medium" />
-        {{ vmName }}
-      </dd>
-    </div>
-    <div class="item">
-      <dt class="typo-body-regular-small label">{{ t('restore-point') }}</dt>
-      <dd class="typo-body-bold-small value">
-        <VtsIcon name="fa:calendar" size="medium" />
-        <span>
-          {{ formattedDate }}
-          <span class="typo-body-regular-small suffix">{{ t('dot-prefix', { value: modeLabel }) }}</span>
-        </span>
-      </dd>
-    </div>
-    <div class="item">
-      <dt class="typo-body-regular-small label">{{ t('repository') }}</dt>
-      <dd class="typo-body-bold-small value">
-        <VtsIcon name="fa:database" size="medium" />
-        {{ br?.name ?? backupArchive.backupRepository }}
-        <span v-if="proxy !== undefined" class="typo-body-regular-small suffix">
-          {{ t('via-proxy', { proxy: proxy.name }) }}
-        </span>
-      </dd>
-    </div>
-  </dl>
+  <UiCard class="vm-backup-archive-restore-summary">
+    <dl class="items">
+      <div class="item">
+        <dt class="typo-body-regular-small secondary">{{ t('vm') }}</dt>
+        <dd class="typo-body-bold-small value">
+          <VtsIcon name="object:vm" size="medium" />
+          {{ vmName }}
+        </dd>
+      </div>
+      <div class="item">
+        <dt class="typo-body-regular-small secondary">{{ t('restore-point') }}</dt>
+        <dd class="typo-body-bold-small value">
+          <VtsIcon name="fa:calendar" size="medium" />
+          <VtsInlineParts separator="bullet">
+            <span>{{ formattedDate }}</span>
+            <span class="typo-body-regular-small secondary">{{ modeLabel }}</span>
+          </VtsInlineParts>
+        </dd>
+      </div>
+      <div class="item">
+        <dt class="typo-body-regular-small secondary">{{ t('backup-repository') }}</dt>
+        <dd class="typo-body-bold-small value">
+          <VtsIcon name="object:br" size="medium" />
+          <VtsInlineParts separator="bullet">
+            <span>{{ br?.name ?? backupArchive.backupRepository }}</span>
+            <span v-if="proxy !== undefined" class="typo-body-regular-small secondary">
+              {{ t('via-proxy', { proxy: proxy.name }) }}
+            </span>
+          </VtsInlineParts>
+        </dd>
+      </div>
+    </dl>
+  </UiCard>
 </template>
 
 <script lang="ts" setup>
@@ -36,6 +40,8 @@ import { useXoBackupRepositoryCollection } from '@/modules/backup-repository/rem
 import { useXoProxyCollection } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import { type FrontXoVm, useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
+import VtsInlineParts from '@core/components/inline-parts/VtsInlineParts.vue'
+import UiCard from '@core/components/ui/card/UiCard.vue'
 import { formatDateTime } from '@core/utils/time.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -67,13 +73,13 @@ const modeLabel = computed(() => (backupArchive.mode === 'delta' ? t('incrementa
 
 <style lang="postcss" scoped>
 .vm-backup-archive-restore-summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-  gap: 1.6rem;
   padding: 1.6rem;
-  background-color: var(--color-neutral-background-primary);
-  border: 0.1rem solid var(--color-neutral-border);
-  border-radius: 0.8rem;
+
+  .items {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    gap: 1.6rem;
+  }
 
   .item {
     display: flex;
@@ -82,8 +88,7 @@ const modeLabel = computed(() => (backupArchive.mode === 'delta' ? t('incrementa
     min-width: 0;
   }
 
-  .label,
-  .suffix {
+  .secondary {
     color: var(--color-neutral-txt-secondary);
   }
 

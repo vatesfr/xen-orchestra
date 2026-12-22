@@ -1,3 +1,4 @@
+import { useXoaVm } from '@/modules/appliance/composables/use-xoa-vm.composable.ts'
 import { useRestoreVmBackupArchiveDestination } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-destination.ts'
 import type {
   VmBackupArchiveRestoreDiskTarget,
@@ -15,7 +16,9 @@ import {
 } from '@/modules/backup-archive/utils/xo-vm-backup-archive-disk.util.ts'
 import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { useXoSrUtils } from '@/modules/storage-repository/composables/xo-sr-utils.composable.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { required, requiredIf, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
 import { formatSize } from '@core/utils/size.util.ts'
@@ -76,19 +79,60 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
     poolMasterHost,
     poolDefaultStorageRepository,
     getSrById,
+    getPoolById,
+    getPoolStorageRepositories,
     getPoolDetails,
-    getSrDetails,
   } = useRestoreVmBackupArchiveDestination(backupArchive, () => formData.poolId)
 
   const selectedHost = computed(() => poolHosts.value.find(host => host.id === formData.hostId))
 
-  const hostStorageRepositories = computed(() =>
-    poolStorageRepositories.value.filter(sr => sr.shared || sr.$container === formData.hostId)
-  )
+  const { getSrSelectLabel } = useXoSrUtils()
 
-  function isHostStorageRepository(srId: FrontXoSr['id'] | undefined) {
-    return hostStorageRepositories.value.some(sr => sr.id === srId)
+  const { xoaVm } = useXoaVm()
+
+  const { useGetVmById } = useXoVmCollection()
+
+  const proxyVm = useGetVmById(() => proxy.value?.vmUuid)
+
+  const liveMountVm = computed(() => (proxy.value === undefined ? xoaVm.value : proxyVm.value))
+
+  const liveMountPool = computed(() => getPoolById(liveMountVm.value?.$pool))
+
+  const cacheStorageRepositories = computed(() => {
+    const vm = liveMountVm.value
+
+    if (vm === undefined) {
+      return poolStorageRepositories.value.filter(sr => sr.shared || sr.$container === formData.hostId)
+    }
+
+    return getPoolStorageRepositories(vm.$pool).filter(sr => sr.shared || sr.$container === vm.$container)
+  })
+
+  function isCacheStorageRepository(srId: FrontXoSr['id'] | undefined) {
+    return cacheStorageRepositories.value.some(sr => sr.id === srId)
   }
+
+  const defaultCacheSrId = computed(() => {
+    const pool = liveMountVm.value === undefined ? selectedPool.value : liveMountPool.value
+
+    return isCacheStorageRepository(pool?.default_SR) ? pool?.default_SR : undefined
+  })
+
+  const vmSrId = computed(() => poolDefaultStorageRepository.value?.id ?? poolStorageRepositories.value[0]?.id)
+
+  const hasReadWriteDisk = computed(() => formData.disks.some(disk => disk.action === 'read-write'))
+
+  const cacheSrInfo = computed(() => {
+    if (liveMountVm.value === undefined) {
+      return proxy.value === undefined
+        ? t('stores-what-vm-writes', { vm: vmName.value })
+        : t('stores-what-vm-writes-reachable-by-proxy', { vm: vmName.value, proxy: proxy.value.name })
+    }
+
+    return proxy.value === undefined
+      ? t('storages-of-pool-running-xo')
+      : t('storages-of-pool-running-proxy', { proxy: proxy.value.name })
+  })
 
   const selectedCacheSr = computed(() => getSrById(formData.cacheSrId))
 
@@ -108,17 +152,17 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
         const hasDiskToRestore = formData.disks.some(disk => disk.action !== 'skip')
 
         return {
-          poolId: { required: withMessage(required, () => t('select-a-pool')) },
+          poolId: { required: withMessage(required, () => t('pool-required')) },
           hostId: {
             requiredIf: withMessage(
               requiredIf(() => formData.poolId !== undefined),
-              () => t('select-a-host')
+              () => t('host-required')
             ),
           },
           cacheSrId: {
             requiredIf: withMessage(
-              requiredIf(() => formData.poolId !== undefined),
-              () => t('select-a-cache-storage')
+              requiredIf(() => formData.poolId !== undefined && hasReadWriteDisk.value),
+              () => t('cache-storage-required')
             ),
           },
           disks: {
@@ -143,35 +187,29 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
     () => formData.poolId,
     () => {
       formData.hostId = poolMasterHost.value?.id
-
-      formData.disks.forEach(disk => {
-        disk.srId = undefined
-      })
     }
   )
 
   watch(
-    () => formData.hostId,
+    () => cacheStorageRepositories.value.map(sr => sr.id).join(','),
     () => {
-      if (!isHostStorageRepository(formData.cacheSrId)) {
-        const defaultSrId = poolDefaultStorageRepository.value?.id
-
-        formData.cacheSrId = isHostStorageRepository(defaultSrId) ? defaultSrId : undefined
+      if (!isCacheStorageRepository(formData.cacheSrId)) {
+        formData.cacheSrId = defaultCacheSrId.value
       }
 
       formData.disks.forEach(disk => {
-        if (disk.srId !== undefined && !isHostStorageRepository(disk.srId)) {
+        if (disk.srId !== undefined && !isCacheStorageRepository(disk.srId)) {
           disk.srId = undefined
         }
       })
-    }
+    },
+    { immediate: true }
   )
 
   const { id: poolSelectId } = useFormSelect('poolId', compatiblePools, {
     searchable: true,
     required: true,
     placeholder: () => t('select-pool'),
-    searchPlaceholder: () => t('search-a-pool'),
     option: { label: 'name_label', value: 'id' },
   })
 
@@ -179,26 +217,29 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
     searchable: true,
     required: true,
     disabled: () => formData.poolId === undefined,
-    placeholder: () => (formData.poolId === undefined ? t('select-a-pool-first') : t('select-host')),
-    searchPlaceholder: () => t('search-a-host'),
+    placeholder: () => t('select-a-host'),
     option: { label: 'name_label', value: 'id' },
   })
 
-  const { id: cacheSrSelectId } = useFormSelect('cacheSrId', hostStorageRepositories, {
+  const { id: cacheSrSelectId } = useFormSelect('cacheSrId', cacheStorageRepositories, {
     searchable: true,
-    required: true,
+    required: hasReadWriteDisk,
     disabled: () => formData.poolId === undefined,
-    placeholder: () => (formData.poolId === undefined ? t('select-a-pool-first') : t('select-cache-storage')),
-    option: { label: 'name_label', value: 'id' },
+    placeholder: () => t('select-cache-storage'),
+    option: { label: sr => getSrSelectLabel(sr), value: 'id' },
   })
 
+  const poolSelect = useSelect(poolSelectId, () => ({
+    label: t('pool'),
+    info: t('pools-where-vm-can-be-restored', { vm: vmName.value }),
+  }))
+
+  // `useSelect` erases the select type: the option slots of these selects need their properties
   const bindings = reactive({
-    poolId: useSelect(poolSelectId, () => ({
-      label: t('pool'),
-      info: t('pools-where-vm-can-be-restored', { vm: vmName.value }),
-    })),
+    poolId: computed(() => ({ ...poolSelect.value, id: poolSelectId })),
     hostId: useSelect(hostSelectId, () => ({
       label: t('host'),
+      disabledReason: formData.poolId === undefined ? t('select-pool-first') : undefined,
       info:
         selectedPool.value === undefined
           ? t('hosts-of-the-selected-pool')
@@ -206,10 +247,8 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
     })),
     cacheSrId: useSelect(cacheSrSelectId, () => ({
       label: t('cache-storage'),
-      info:
-        proxy.value === undefined
-          ? t('stores-what-vm-writes', { vm: vmName.value })
-          : t('stores-what-vm-writes-reachable-by-proxy', { vm: vmName.value, proxy: proxy.value.name }),
+      disabledReason: formData.poolId === undefined ? t('select-pool-first') : undefined,
+      info: cacheSrInfo.value,
     })),
     disks: useField('disks'),
     newMacAddresses: useField('newMacAddresses', () => ({ label: t('generate-new-mac-addresses') })),
@@ -245,7 +284,7 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
     const count = t('n-disks', { n: backupArchive.value.disks.length })
     const totalSize = getBackupArchiveDisksTotalSize(backupArchive.value.disks)
 
-    return totalSize === undefined ? count : `${count} · ${formatSize(totalSize, 1)}`
+    return totalSize === undefined ? [count] : [count, formatSize(totalSize, 1)]
   })
 
   const diskSummaries = computed(() =>
@@ -278,16 +317,18 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
   const restorePayload = computed<VmBackupArchiveRestoreVmPayload | undefined>(() => {
     const { hostId, cacheSrId } = formData
 
-    if (hostId === undefined || cacheSrId === undefined) {
+    const srId = vmSrId.value
+
+    if (hostId === undefined || srId === undefined || (hasReadWriteDisk.value && cacheSrId === undefined)) {
       return undefined
     }
 
     const getDiskTarget = (diskId: string): VmBackupArchiveRestoreDiskTarget => {
-      const { action, srId } = getDiskSettings(diskId)
+      const { action, srId: diskSrId } = getDiskSettings(diskId)
 
       switch (action) {
         case 'read-write':
-          return { type: 'live-mount', hostId, cacheSrId: srId ?? cacheSrId }
+          return { type: 'live-mount', hostId, cacheSrId: diskSrId ?? cacheSrId }
         case 'read-only':
           return { type: 'live-mount', hostId }
         case 'skip':
@@ -297,7 +338,7 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
 
     return {
       body: {
-        srId: cacheSrId,
+        srId,
         targetByDiskUuid: Object.fromEntries(
           backupArchive.value.disks.map(disk => [disk.uuid, getDiskTarget(disk.id)])
         ),
@@ -334,7 +375,7 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
     selectedPool,
     selectedHost,
     selectedCacheSr,
-    hostStorageRepositories,
+    cacheStorageRepositories,
     diskRows,
     diskActionOptions,
     defaultSrLabel,
@@ -342,7 +383,6 @@ export function useRestoreVmBackupArchiveLiveForm(rawBackupArchive: MaybeRefOrGe
     diskSummaries,
     restorePayload,
     getPoolDetails,
-    getSrDetails,
     setDiskAction,
     setDiskSr,
     validate,

@@ -9,7 +9,6 @@ import {
 } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import { isWritableSrOfPool } from '@/modules/storage-repository/utils/xo-sr.util.ts'
 import { type FrontXoVm, useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { formatSize } from '@core/utils/size.util.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { computed, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -48,9 +47,11 @@ export function useRestoreVmBackupArchiveDestination(
 
   const selectedPool = computed(() => getPoolById(poolId.value))
 
-  const poolStorageRepositories = computed(() =>
-    srs.value.filter(sr => isWritableSrOfPool(sr, poolId.value) && sr.other_config['xo:live-mount'] === undefined)
-  )
+  function getPoolStorageRepositories(id: FrontXoPool['id'] | undefined) {
+    return srs.value.filter(sr => isWritableSrOfPool(sr, id) && sr.other_config['xo:live-mount'] === undefined)
+  }
+
+  const poolStorageRepositories = computed(() => getPoolStorageRepositories(poolId.value))
 
   const poolHosts = computed(() => (poolId.value === undefined ? [] : (hostsByPool.value.get(poolId.value) ?? [])))
 
@@ -70,10 +71,6 @@ export function useRestoreVmBackupArchiveDestination(
     return Math.max(sr.size - sr.physical_usage, 0)
   }
 
-  function getSrDetails(sr: FrontXoSr) {
-    return t('n-free', { size: formatSize(getSrFreeSpace(sr), 1) })
-  }
-
   return {
     vmName,
     backupRepository,
@@ -85,8 +82,9 @@ export function useRestoreVmBackupArchiveDestination(
     poolMasterHost,
     poolDefaultStorageRepository,
     getSrById,
+    getPoolById,
+    getPoolStorageRepositories,
     getPoolDetails,
     getSrFreeSpace,
-    getSrDetails,
   }
 }

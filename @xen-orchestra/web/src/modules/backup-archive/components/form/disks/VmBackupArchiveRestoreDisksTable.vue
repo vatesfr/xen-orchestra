@@ -17,7 +17,6 @@
 </template>
 
 <script lang="ts" setup>
-import { useVmBackupArchiveRestoreDiskColumns } from '@/modules/backup-archive/components/form/disks/use-vm-backup-archive-restore-disk-columns.ts'
 import VmBackupArchiveRestoreDiskCell from '@/modules/backup-archive/components/form/disks/VmBackupArchiveRestoreDiskCell.vue'
 import VmBackupArchiveRestoreDiskStorageCell from '@/modules/backup-archive/components/form/disks/VmBackupArchiveRestoreDiskStorageCell.vue'
 import type {
@@ -33,16 +32,16 @@ import VtsTable from '@core/components/table/VtsTable.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useFormSelect } from '@core/packages/form-select'
+import { useVmBackupArchiveRestoreDiskColumns } from '@core/tables/column-sets/vm-backup-archive-restore-disk-columns.ts'
 import { computed, h } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { rows, actionOptions, srs, defaultSrLabel, readOnlyLabel, getSrDetails, error } = defineProps<{
+const { rows, actionOptions, srs, defaultSrLabel, readOnlyLabel, error } = defineProps<{
   rows: VmBackupArchiveRestoreDiskRow[]
   actionOptions: VmBackupArchiveRestoreDiskActionOption[]
   srs: FrontXoSr[]
   defaultSrLabel: string
   readOnlyLabel: string
-  getSrDetails: (sr: FrontXoSr) => string
   error?: InputWrapperMessage
 }>()
 
@@ -85,7 +84,6 @@ const { HeadCells, BodyCells } = useVmBackupArchiveRestoreDiskColumns({
             srs,
             defaultSrLabel,
             readOnlyLabel,
-            getSrDetails,
             onSelectSr: (srId: FrontXoSr['id'] | undefined) => emit('selectSr', row.id, srId),
           })
         ),

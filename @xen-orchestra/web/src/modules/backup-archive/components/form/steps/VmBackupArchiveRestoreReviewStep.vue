@@ -1,6 +1,6 @@
 <template>
   <div class="vm-backup-archive-restore-review-step">
-    <BackupJobReviewSection :title="t('restore-type')" @edit="emit('edit')">
+    <VmBackupArchiveRestoreReviewSection :title="t('restore-type')" @edit="emit('edit')">
       <VtsTabularKeyValueList>
         <VtsTabularKeyValueRow :label="t('type')">
           <template #value>
@@ -11,13 +11,13 @@
           </template>
         </VtsTabularKeyValueRow>
       </VtsTabularKeyValueList>
-    </BackupJobReviewSection>
+    </VmBackupArchiveRestoreReviewSection>
     <slot />
   </div>
 </template>
 
 <script lang="ts" setup>
-import BackupJobReviewSection from '@/modules/backup-job/components/form/review/BackupJobReviewSection.vue'
+import VmBackupArchiveRestoreReviewSection from '@/modules/backup-archive/components/form/review/VmBackupArchiveRestoreReviewSection.vue'
 import type { IconName } from '@core/icons'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsTabularKeyValueList from '@core/components/tabular-key-value-list/VtsTabularKeyValueList.vue'
@@ -45,10 +45,6 @@ const { t } = useI18n()
   display: flex;
   flex-direction: column;
   gap: 2.4rem;
-
-  :deep(.backup-job-review-section .vts-tabular-key-value-list) {
-    row-gap: 1.6rem;
-  }
 
   .value-with-icon {
     display: flex;

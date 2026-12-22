@@ -2,40 +2,39 @@
   <div class="vm-backup-archive-restore-live-step">
     <div class="section">
       <UiTitle>{{ t('where-to-run') }}</UiTitle>
-      <BackupJobFormRow>
-        <BackupJobFormSelect v-bind="form.bindings.poolId">
+      <VmBackupArchiveRestoreFormRow>
+        <FormSelect v-bind="form.bindings.poolId">
           <template #option="{ option }">
             <VtsDetailedOption :option :details="form.getPoolDetails(option.source)" />
           </template>
-        </BackupJobFormSelect>
-        <BackupJobFormSelect v-bind="form.bindings.hostId" />
-      </BackupJobFormRow>
-      <BackupJobFormRow>
-        <BackupJobFormSelect v-bind="form.bindings.cacheSrId">
-          <template #option="{ option }">
-            <VtsDetailedOption :option :details="form.getSrDetails(option.source)" />
-          </template>
-        </BackupJobFormSelect>
-      </BackupJobFormRow>
+        </FormSelect>
+        <FormSelect v-bind="form.bindings.hostId" />
+      </VmBackupArchiveRestoreFormRow>
+      <VmBackupArchiveRestoreFormRow>
+        <FormSelect v-bind="form.bindings.cacheSrId" />
+      </VmBackupArchiveRestoreFormRow>
     </div>
 
     <div class="section">
       <UiTitle>
         {{ t('disks') }}
         <template #action>
-          <span class="summary typo-body-regular-small">{{ form.disksSummary.value }}</span>
+          <span class="summary typo-body-regular-small">
+            <VtsInlineParts separator="bullet">
+              <span v-for="part of form.disksSummary.value" :key="part">{{ part }}</span>
+            </VtsInlineParts>
+          </span>
         </template>
       </UiTitle>
       <VmBackupArchiveRestoreDisksTable
         :rows="form.diskRows.value"
         :action-options="form.diskActionOptions.value"
-        :srs="form.hostStorageRepositories.value"
+        :srs="form.cacheStorageRepositories.value"
         :default-sr-label="form.defaultSrLabel.value"
         :read-only-label
-        :get-sr-details="form.getSrDetails"
         :error="form.bindings.disks.error"
-        @select-action="(diskId, action) => form.setDiskAction(diskId, action)"
-        @select-sr="(diskId, srId) => form.setDiskSr(diskId, srId)"
+        @select-action="form.setDiskAction"
+        @select-sr="form.setDiskSr"
       />
       <UiAlert v-if="form.proxy.value !== undefined" accent="warning">
         {{ t('vm-depends-on-proxy', { vm: form.vmName.value, proxy: form.proxy.value.name }) }}
@@ -52,9 +51,10 @@
 <script lang="ts" setup>
 import VmBackupArchiveRestoreDisksTable from '@/modules/backup-archive/components/form/disks/VmBackupArchiveRestoreDisksTable.vue'
 import VmBackupArchiveRestoreFormCheckbox from '@/modules/backup-archive/components/form/inputs/VmBackupArchiveRestoreFormCheckbox.vue'
+import VmBackupArchiveRestoreFormRow from '@/modules/backup-archive/components/form/VmBackupArchiveRestoreFormRow.vue'
 import type { RestoreVmBackupArchiveLiveForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-live-form.ts'
-import BackupJobFormRow from '@/modules/backup-job/components/form/BackupJobFormRow.vue'
-import BackupJobFormSelect from '@/modules/backup-job/components/form/inputs/BackupJobFormSelect.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
+import VtsInlineParts from '@core/components/inline-parts/VtsInlineParts.vue'
 import VtsDetailedOption from '@core/components/select/VtsDetailedOption.vue'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
@@ -79,7 +79,6 @@ const readOnlyLabel = computed(() =>
   display: flex;
   flex-direction: column;
   gap: 4.8rem;
-  margin-block-start: 2.4rem;
   text-align: left;
 
   .section {

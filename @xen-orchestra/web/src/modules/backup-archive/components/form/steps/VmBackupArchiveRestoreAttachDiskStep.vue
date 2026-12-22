@@ -4,35 +4,38 @@
       <section class="section">
         <UiTitle>{{ t('disk') }}</UiTitle>
         <VmBackupArchiveRestoreRichRadioGroup v-bind="form.bindings.disk" />
-        <UiInfo accent="info" wrap>{{ t('the-disk-is-served-read-only-from-the-backup') }}</UiInfo>
       </section>
 
       <section class="section">
         <UiTitle>{{ t('target-vm') }}</UiTitle>
-        <VmBackupArchiveRestoreFormSelect v-bind="form.bindings.vm">
+        <FormSelect v-bind="form.bindings.vm">
           <template #option="{ option }">
             <VtsDetailedOption :option :details="option.properties.poolName" />
           </template>
-        </VmBackupArchiveRestoreFormSelect>
+        </FormSelect>
         <VtsTabularKeyValueList>
           <VtsTabularKeyValueRow :label="t('served-to')">
             <template #value>
               <span v-if="selectedVm !== undefined && vmHost !== undefined" class="value">
                 <VtsIcon name="object:host" size="medium" />
-                {{ vmHost.name_label }}
-                <span class="typo-body-regular-small suffix">
-                  {{ t('dot-prefix', { value: t('where-vm-runs', { vm: selectedVm.name_label }) }) }}
-                </span>
+                <VtsInlineParts separator="bullet">
+                  <span>{{ vmHost.name_label }}</span>
+                  <span class="typo-body-regular-small secondary">
+                    {{ t('where-vm-runs', { vm: selectedVm.name_label }) }}
+                  </span>
+                </VtsInlineParts>
               </span>
               <template v-else>{{ t('the-host-where-the-chosen-vm-runs') }}</template>
             </template>
           </VtsTabularKeyValueRow>
           <VtsTabularKeyValueRow :label="t('attached-as')">
             <template #value>
-              {{ t('next-free-device-read-only') }}
-              <span v-if="nextFreeDevice !== undefined" class="typo-body-regular-small suffix">
-                {{ t('dot-prefix', { value: nextFreeDevice }) }}
-              </span>
+              <VtsInlineParts separator="bullet">
+                <span>{{ t('next-free-device-read-only') }}</span>
+                <span v-if="nextFreeDevice !== undefined" class="typo-body-regular-small secondary">
+                  {{ nextFreeDevice }}
+                </span>
+              </VtsInlineParts>
             </template>
           </VtsTabularKeyValueRow>
         </VtsTabularKeyValueList>
@@ -52,10 +55,10 @@
               </template>
             </I18nT>
           </p>
-          <p v-if="selectedVm !== undefined" class="suffix">
+          <p v-if="selectedVm !== undefined" class="secondary">
             {{ t('detach-it-from-vm-page', { vm: selectedVm.name_label }) }}
           </p>
-          <p v-else class="suffix">{{ t('detach-it-from-the-vm-page') }}</p>
+          <p v-else class="secondary">{{ t('detach-it-from-the-vm-page') }}</p>
         </template>
       </UiAlert>
     </div>
@@ -63,15 +66,15 @@
 </template>
 
 <script lang="ts" setup>
-import VmBackupArchiveRestoreFormSelect from '@/modules/backup-archive/components/form/inputs/VmBackupArchiveRestoreFormSelect.vue'
 import VmBackupArchiveRestoreRichRadioGroup from '@/modules/backup-archive/components/form/inputs/VmBackupArchiveRestoreRichRadioGroup.vue'
 import type { RestoreVmBackupArchiveAttachDiskForm } from '@/modules/backup-archive/form/restore/use-restore-vm-backup-archive-attach-disk-form.ts'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
+import VtsInlineParts from '@core/components/inline-parts/VtsInlineParts.vue'
 import VtsDetailedOption from '@core/components/select/VtsDetailedOption.vue'
 import VtsTabularKeyValueList from '@core/components/tabular-key-value-list/VtsTabularKeyValueList.vue'
 import VtsTabularKeyValueRow from '@core/components/tabular-key-value-row/VtsTabularKeyValueRow.vue'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
-import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { I18nT, useI18n } from 'vue-i18n'
 
@@ -103,7 +106,7 @@ const { selectedVm, vmHost, nextFreeDevice, proxyName } = form
     gap: 1.6rem;
   }
 
-  .suffix {
+  .secondary {
     color: var(--color-neutral-txt-secondary);
   }
 
