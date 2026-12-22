@@ -5,7 +5,7 @@
     </template>
 
     <template #content>
-      {{ t('restore-xo-config-warning', { date }) }}
+      {{ t('modal:restore-xo-config-message', { date }) }}
     </template>
 
     <template #buttons>
