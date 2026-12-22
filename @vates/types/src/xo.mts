@@ -825,6 +825,8 @@ export type XoSm = BaseXapiXo & {
 }
 
 export type XoTask = {
+  /** Only on a running root task that can be aborted: aborting any other task is refused. */
+  abortable?: true
   abortionRequestedAt?: number
   data?: Record<string, string>
   end?: number
