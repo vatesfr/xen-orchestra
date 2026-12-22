@@ -41,13 +41,15 @@ export const useXoPifManagementReconfigureJob = defineJob('pif.management-reconf
     },
 
     validate: (isRunning, pif: FrontXoPif | undefined) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:pif-management-reconfigure:in-progress'))
+      }
+
       if (!pif) {
         throw new JobError(t('job:arg:missing-payload'))
       }
 
-      if (isRunning) {
-        throw new JobRunningError(t('job:pif-management-reconfigure:in-progress'))
-      }
+      requirePrivilege({ resource: 'pif', action: 'update:management', objects: pif, knownFields: pifFields })
 
       const host = getHostById(pif.$host)
 
@@ -68,8 +70,6 @@ export const useXoPifManagementReconfigureJob = defineJob('pif.management-reconf
       if (!hasIpConfiguration(pif)) {
         throw new JobError(t('job:pif-management-reconfigure:missing-ip'))
       }
-
-      requirePrivilege({ resource: 'pif', action: 'update:management', objects: pif, knownFields: pifFields })
     },
   }
 })

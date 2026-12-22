@@ -27,16 +27,16 @@ export const useXoRoleUsersAddJob = defineJob('role.users.add', [xoRolesArg, xoU
     },
 
     validate: (isRunning, roles: FrontXoRole[], users: FrontXoUser[]) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:add:in-progress'))
+      }
+
       if (roles.length === 0) {
         throw new JobError(t('job:role-users:missing-role'))
       }
 
       if (users.length === 0) {
         throw new JobError(t('job:role-users:missing-user'))
-      }
-
-      if (isRunning) {
-        throw new JobRunningError(t('job:add:in-progress'))
       }
     },
   }

@@ -1,9 +1,16 @@
+import { hostFields, useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import { poolFields, useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { useXoVdiCollection, vdiFields } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
+import {
+  useXoVmTemplateCollection,
+  vmTemplateFields,
+} from '@/modules/vm/remote-resources/use-xo-vm-template-collection.ts'
 import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, defineJobArg, JobError, JobRunningError } from '@core/packages/job'
 import type { XoGpuGroup, XoHost, XoPool, XoSr, XoTask, XoVdi, XoVgpuType, XoVm, XoVmTemplate } from '@vates/types'
+import { compact } from 'lodash-es'
 import type { Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -62,7 +69,14 @@ export const useXoVmCreateJob = defineJob('vm.create', [payloadsArg], () => {
   const { monitorTask } = useXoTaskUtils()
   const { t } = useI18n()
   const { getPoolsByIds } = useXoPoolCollection()
+  const { vmsTemplatesByPool } = useXoVmTemplateCollection()
+  const { getVdisByIds } = useXoVdiCollection()
+  const { getHostsByIds } = useXoHostCollection()
   const { requirePrivilege } = useJobPrivilegeRequirement()
+
+  function getTemplate({ poolId, template: templateUuid }: TCreateVmPayload) {
+    return vmsTemplatesByPool.value.get(poolId)?.find(template => template.uuid === templateUuid)
+  }
 
   return {
     run(payloads): Promise<PromiseSettledResult<XoVm['id']>[]> {
@@ -84,6 +98,29 @@ export const useXoVmCreateJob = defineJob('vm.create', [payloadsArg], () => {
       if (payloads.length === 0) {
         throw new JobError(t('job:arg:missing-payload'))
       }
+
+      const vmPayloads = payloads.map(payload => payload.value)
+
+      const pools = getPoolsByIds(vmPayloads.map(vmPayload => vmPayload.poolId))
+
+      requirePrivilege({ resource: 'pool', action: 'create:vm', objects: pools, knownFields: poolFields })
+
+      const templates = compact(vmPayloads.map(vmPayload => getTemplate(vmPayload)))
+
+      requirePrivilege({
+        resource: 'vm-template',
+        action: 'instantiate',
+        objects: templates,
+        knownFields: vmTemplateFields,
+      })
+
+      const isos = getVdisByIds(compact(vmPayloads.map(vmPayload => vmPayload.install?.repository)))
+
+      requirePrivilege({ resource: 'vdi', action: 'boot', objects: isos, knownFields: vdiFields })
+
+      const affinityHosts = getHostsByIds(compact(vmPayloads.map(vmPayload => vmPayload.affinity)))
+
+      requirePrivilege({ resource: 'host', action: 'allow-vm', objects: affinityHosts, knownFields: hostFields })
 
       payloads.forEach(payload => {
         const { value } = payload
@@ -111,10 +148,6 @@ export const useXoVmCreateJob = defineJob('vm.create', [payloadsArg], () => {
           throw new JobError(t('job:arg:sr-vdi-required'))
         }
       })
-
-      const pools = getPoolsByIds(payloads.map(payload => payload.value.poolId))
-
-      requirePrivilege({ resource: 'pool', action: 'create:vm', objects: pools, knownFields: poolFields })
     },
   }
 })

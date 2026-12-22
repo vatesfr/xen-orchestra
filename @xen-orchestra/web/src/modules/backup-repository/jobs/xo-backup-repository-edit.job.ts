@@ -27,12 +27,12 @@ export const useXoBackupRepositoryEditJob = defineJob('br.edit', [xoBackupReposi
     },
 
     validate(isRunning, br: FrontXoBackupRepository | undefined, payload: EditBackupRepositoryPayload | undefined) {
-      if (br === undefined) {
-        throw new JobError(t('job:arg:backup-repository-required'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:edit:in-progress'))
+      }
+
+      if (br === undefined) {
+        throw new JobError(t('job:arg:backup-repository-required'))
       }
 
       const currentBrInfo = parseBackupRepositoryUrl(br.url)

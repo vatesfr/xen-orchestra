@@ -119,6 +119,7 @@ export default class Backups {
       try {
         await runningBackups.runInProcess({
           properties: {
+            ...params.jobData,
             jobId: job.id,
             jobName: job.name,
             mode: job.mode,
@@ -201,10 +202,10 @@ export default class Backups {
         ],
         importVmBackup: [
           async ({ backupId, cacheXapi, remote, srUuid, settings, streamLogs = false, vm: vmUuid, xapi: xapiOpts }) => {
-            const {
-              dispose,
-              value: [adapter, xapi],
-            } = await Disposable.all([this.getAdapter(remote), this.getXapi(xapiOpts)])
+            const resources = await Disposable.all([this.getAdapter(remote), this.getXapi(xapiOpts)])
+            const [adapter, xapi] = resources.value
+            // `dispose` is a method: destructuring it loses `this`
+            const dispose = async () => resources.dispose()
 
             const metadata = await adapter.readVmBackupMetadata(backupId)
             const run = () =>
@@ -573,10 +574,11 @@ export default class Backups {
     if (cacheXapiOpts !== undefined) {
       resources.push(this.getXapi(cacheXapiOpts))
     }
-    const {
-      dispose,
-      value: [adapter, xapi, cacheXapi],
-    } = await Disposable.all(resources)
+    const disposable = await Disposable.all(resources)
+    const [adapter, xapi, cacheXapi] = disposable.value
+    // `dispose` is a method: destructuring it loses `this`, and the live mount mixin calls
+    // `release` on its own, long after this method returned
+    const dispose = async () => disposable.dispose()
     try {
       return await this._app.liveMount.mountDisk({
         cacheSrUuid,
@@ -590,7 +592,14 @@ export default class Backups {
         xapiLabels,
       })
     } catch (error) {
-      await dispose()
+      // the task of the restore carries the error: this log tells which proxy and which disk
+      warn('failed to live mount a disk', { cacheSrUuid, diskPath, error, hostUuid })
+      try {
+        await dispose()
+      } catch (disposeError) {
+        // never let the cleanup hide the error of the mount
+        warn('failed to release the resources of a failed live mount', { diskPath, error: disposeError })
+      }
       throw error
     }
   }

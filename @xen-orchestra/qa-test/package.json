@@ -22,7 +22,7 @@
   "dependencies": {
     "@vates/async-each": "^1.0.3",
     "@vates/read-chunk": "^1.2.1",
-    "@xen-orchestra/backups": "^1.2.0",
+    "@xen-orchestra/backups": "^1.3.0",
     "@xen-orchestra/fs": "^4.12.0",
     "@xen-orchestra/log": "^1.0.0",
     "@xen-orchestra/vmware-explorer": "^1.5.0",
@@ -55,6 +55,8 @@
     "report:smtp-test": "node --env-file-if-exists=.env scripts/run-and-report.mjs --smtp-test",
     "qa:backup:file-restore": "node --env-file-if-exists=.env --test tests/backup.file-restore.test.js",
     "qa:backup:restore-targets": "node --env-file-if-exists=.env --test tests/backup.restore-targets.test.js",
+    "qa:backup:live-mount-proxy": "node --env-file-if-exists=.env --test tests/backup.live-mount-proxy.test.js",
+    "qa:bench:live-mount-proxy": "node --env-file-if-exists=.env scripts/live-mount-proxy-bench.mjs",
     "qa:import:esxi": "node --env-file-if-exists=.env --test --test-force-exit tests/import.esxi.test.js",
     "qa:load:backup:delta": "node --env-file-if-exists=.env scripts/backup-load-delta.mjs"
   }
