@@ -31,3 +31,4 @@
 - [Job System](../lib/packages/job/README.md)
 - [Menu System](../lib/packages/menu/README.md)
 - [Overlay System](../lib/packages/overlay/README.md)
+- [Table System](../lib/packages/table/README.md) (columns, sorting, column visibility)
