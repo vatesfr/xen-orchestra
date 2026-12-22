@@ -32,6 +32,7 @@
 - [XO6/RBAC] Show "Permission required" on an action the user is not allowed to run, even when the state of the object also prevents it (PR [#11113](https://github.com/vatesfr/xen-orchestra/pull/11113))
 - [XO5] Deleting a task from XO5 no longer fails with `cross-site request rejected` [Forum#12618](https://xcp-ng.org/forum/topic/12618/error-cross-site-request-rejected) (PR [#11097](https://github.com/vatesfr/xen-orchestra/pull/11097))
 - [XO6/User/Group] The users and groups cards of the side panel no longer show "0" and "No users attached" or "No group attached" while they load (PR [#11125](https://github.com/vatesfr/xen-orchestra/pull/11125))
+- [Backups] A backup whose metadata could not be read during the cleanup (e.g. temporary storage error) is no longer deleted along with its disks: the cleanup of the VM is postponed to the next run (PR [#11137](https://github.com/vatesfr/xen-orchestra/pull/11137))
 
 ### Packages to release
 
