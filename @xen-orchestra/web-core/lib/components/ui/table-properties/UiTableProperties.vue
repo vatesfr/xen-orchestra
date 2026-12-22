@@ -50,6 +50,9 @@
         >
           {{ item.label }}
         </label>
+        <UiInfo v-if="item.disabledReason !== undefined" accent="locked" class="disabled-reason" size="small" wrap>
+          {{ item.disabledReason }}
+        </UiInfo>
       </li>
     </ul>
   </div>
@@ -59,6 +62,7 @@
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
+import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -68,6 +72,7 @@ export type TableProperty = {
   label: string
   visible: boolean
   disabled?: boolean
+  disabledReason?: string
 }
 
 const { properties } = defineProps<{
@@ -139,15 +144,19 @@ const areAllHidden = computed(() => editableProperties.value.every(property => !
   }
 
   .item {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 0.8rem;
+    column-gap: 0.8rem;
     padding-inline: 1.6rem;
   }
 
+  .disabled-reason {
+    grid-column: 2;
+    margin-block: -0.8rem 1.2rem;
+  }
+
   .label {
-    flex: 1;
-    min-inline-size: 0;
     padding-block: 1.2rem;
     color: var(--color-neutral-txt-primary);
     cursor: pointer;

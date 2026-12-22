@@ -5,7 +5,9 @@
       prop('properties')
         .type('TableProperty[]')
         .required()
-        .help('Columns that can be shown or hidden. A `disabled` column stays as it is'),
+        .help(
+          'Columns that can be shown or hidden. A `disabled` column stays as it is, its `disabledReason` is displayed under it'
+        ),
       prop('mobile').bool().preset(false).required().widget(),
       event('toggle').args({ id: 'string', visible: 'boolean' }),
       event('showAll'),
@@ -30,7 +32,7 @@ import UiTableProperties, { type TableProperty } from '@core/components/ui/table
 import { ref } from 'vue'
 
 const tableProperties = ref<TableProperty[]>([
-  { id: 'vm', label: 'VM', visible: true, disabled: true },
+  { id: 'vm', label: 'VM', visible: true, disabled: true, disabledReason: 'This column is always shown' },
   { id: 'description', label: 'Description', visible: true },
   { id: 'host', label: 'Host', visible: false },
   { id: 'ipv4', label: 'IPv4 addresses', visible: true },

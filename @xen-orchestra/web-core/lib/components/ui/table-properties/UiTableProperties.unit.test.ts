@@ -41,6 +41,13 @@ it('lists each property with a checkbox checked when it is visible', () => {
   ])
 })
 
+it('gives the reason of a disabled property under its label', () => {
+  const [name, ...others] = properties
+  const wrapper = mountTableProperties({ properties: [{ ...name, disabledReason: 'Always shown' }, ...others] })
+
+  expect(wrapper.findAll('.item').map(item => item.text())).toEqual(['NameAlways shown', 'Description', 'vCPUs'])
+})
+
 it('toggles a property from its label', async () => {
   const wrapper = mountTableProperties()
 
