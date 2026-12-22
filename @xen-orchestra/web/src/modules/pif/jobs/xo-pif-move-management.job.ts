@@ -14,7 +14,7 @@ export const useXoPifMoveManagementJob = defineJob('pif.move-management', [xoPif
   const { monitorTask } = useXoTaskUtils()
   const { getHostById } = useXoHostCollection()
   const { getNetworkById } = useXoNetworkCollection()
-  const { pifsByHost } = useXoPifCollection()
+  const { getManagementPifByHostId } = useXoPifCollection()
 
   return {
     async run(pif: FrontXoPif) {
@@ -58,9 +58,7 @@ export const useXoPifMoveManagementJob = defineJob('pif.move-management', [xoPif
         throw new JobError(t('job:pif-move-management:already-has-an-ip'))
       }
 
-      const hostPifs = pifsByHost.value.get(pif.$host)
-
-      const currentManagementPif = hostPifs?.find(p => p.management)
+      const currentManagementPif = getManagementPifByHostId(pif.$host)
 
       if (!currentManagementPif) {
         throw new JobError(t('job:pif-move-management:missing-management-pif'))

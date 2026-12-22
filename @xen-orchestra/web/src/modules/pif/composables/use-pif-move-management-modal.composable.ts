@@ -8,14 +8,14 @@ import { computed, type MaybeRefOrGetter } from 'vue'
 export function usePifMoveManagementModal(rawPif: MaybeRefOrGetter<FrontXoPif | undefined>) {
   const pif = toComputed(rawPif)
   const { getHostById } = useXoHostCollection()
-  const { pifsByHost } = useXoPifCollection()
+  const { getManagementPifByHostId } = useXoPifCollection()
   const hostName = computed(() => getHostById(pif.value?.$host)?.name_label ?? '')
 
   const currentManagementIp = computed(() => {
     if (pif.value === undefined) {
       return ''
     }
-    return pifsByHost.value.get(pif.value.$host)?.find(p => p.management)?.ip ?? ''
+    return getManagementPifByHostId(pif.value.$host)?.ip ?? ''
   })
 
   const { run, canRun, isRunning, errorMessage } = useXoPifMoveManagementJob(pif)
