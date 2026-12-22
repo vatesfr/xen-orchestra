@@ -110,6 +110,7 @@ const { pageRecords: paginatedSnapshots, paginationBindings } = usePagination('s
 
 const { HeadCells, BodyCells } = useSnapshotColumns({
   columnVisibility: snapshotColumnVisibility,
+  alwaysVisible: ['creationDate'],
   body: (snapshot: FrontXoVmSnapshot) => {
     const { deleteVmSnapshots, canDeleteVmSnapshots, isDeletingVmSnapshots, isDeleteVmSnapshotsRestricted } =
       useVmSnapshotDelete(() => [snapshot])
