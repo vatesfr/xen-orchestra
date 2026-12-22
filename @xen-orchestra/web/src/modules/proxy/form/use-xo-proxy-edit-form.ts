@@ -36,6 +36,7 @@ export function useXoProxyEditForm(proxy: FrontXoProxy) {
   })
 
   const { id: vmSelectId } = useFormSelect('vmUuid', vms, {
+    required: () => !proxy.address,
     searchable: true,
     placeholder: () => t('no-vm'),
     emptyOption: () => ({ value: '', label: t('no-vm') }),
