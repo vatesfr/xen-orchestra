@@ -126,10 +126,7 @@ export class BackupArchiveService {
 
     match = id.match(POOL_BACKUP_ARCHIVE_ID_REGEX)
     if (match !== null) {
-      const brId = match[1] as XoBackupRepository['id']
-      const poolId = match[3] as XoPool['id']
-      const { pool } = await this.#restApi.xoApp.listMetadataBackups([brId])
-      return this.#findArchive(pool[brId]?.[poolId], id as XoPoolBackupArchive['id'])
+      return this.getPoolBackupArchive(id as XoPoolBackupArchive['id'])
     }
 
     throw noSuchObject(id, 'backup-archive')
@@ -170,6 +167,35 @@ export class BackupArchiveService {
     await this.getConfigBackupArchive(id)
 
     await this.#restApi.xoApp.restoreMetadataBackup({ id })
+  }
+
+  /**
+   * Returns a pool metadata backup archive, the only type that `restorePoolMetadata` accepts.
+   */
+  async getPoolBackupArchive(id: XoPoolBackupArchive['id']): Promise<XoPoolBackupArchive> {
+    if (!POOL_BACKUP_ARCHIVE_ID_REGEX.test(id)) {
+      throw noSuchObject(id, 'backup-archive')
+    }
+
+    // the id is the path of the archive: read it directly instead of listing its backup repository
+    const archive = await this.#restApi.xoApp.getPoolMetadataBackup(id)
+    if (archive === undefined) {
+      throw noSuchObject(id, 'backup-archive')
+    }
+    return archive
+  }
+
+  /**
+   * @param poolId - the pool to restore the metadata on, which may not be the pool of the archive
+   */
+  async restorePoolMetadata(id: XoPoolBackupArchive['id'], poolId: XoPool['id']): Promise<void> {
+    // restoreMetadataBackup() also imports XO configs: never call it with an id that has not been
+    // checked to be an existing pool metadata archive
+    await this.getPoolBackupArchive(id)
+
+    const poolUuid = this.#restApi.getObject<XoPool>(poolId, 'pool').uuid
+
+    await this.#restApi.xoApp.restoreMetadataBackup({ id, poolUuid })
   }
 
   /**
