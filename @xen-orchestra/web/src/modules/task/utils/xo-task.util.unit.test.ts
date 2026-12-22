@@ -2,7 +2,6 @@ import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-co
 import {
   getTaskAverageReadingSpeed,
   getTaskReadingSpeed,
-  isAbortableBackupRun,
   isBackupRun,
   isCleanupSkipRequested,
 } from '@/modules/task/utils/xo-task.util.ts'
@@ -91,22 +90,6 @@ describe('isBackupRun', () => {
     expect(isBackupRun(createTask({ properties: { name: 'backup VM' } }))).toBe(false)
     expect(isBackupRun(createTask({ properties: { name: 'REST API: abort task' } }))).toBe(false)
     expect(isBackupRun(createTask({ properties: { name: 'API call: backupNg.runJob', type: 'backup' } }))).toBe(false)
-  })
-})
-
-describe('isAbortableBackupRun', () => {
-  it('is true for the run of a VM backup or a mirror backup job', () => {
-    expect(isAbortableBackupRun(backupRun('backup'))).toBe(true)
-    expect(isAbortableBackupRun(backupRun('mirrorBackup'))).toBe(true)
-  })
-
-  it('is false for the run of a metadata backup job', () => {
-    expect(isAbortableBackupRun(backupRun('metadataBackup'))).toBe(false)
-  })
-
-  it('is false for a task that is not a backup run, even with an abortable type', () => {
-    expect(isAbortableBackupRun(createTask({ properties: { name: 'backup VM' } }))).toBe(false)
-    expect(isAbortableBackupRun(createTask({ properties: { name: 'API call', type: 'backup' } }))).toBe(false)
   })
 })
 

@@ -36,14 +36,24 @@ it.each([
   ['VM backup', createRun('backup')],
   ['mirror backup', createRun('mirrorBackup')],
   ['metadata backup', createRun('metadataBackup')],
-])('offers the abort actions on the running run of a %s job', (_, task) => {
+])('offers the abort actions on the running run of a %s job, abortable or not', (_, task) => {
+  expect(mountSidePanel(task).getComponent(TaskAbortActions).props('task')).toEqual(task)
+})
+
+it('offers the abort actions on a running abortable task that is not a backup run', () => {
+  const task = createTask({ abortable: true, properties: { name: 'Schedule sequence' } })
+
   expect(mountSidePanel(task).getComponent(TaskAbortActions).props('task')).toEqual(task)
 })
 
 it.each([
   ['a subtask of a run', createTask({ properties: { name: 'backup VM' } })],
-  ['a task that is not a backup run', createTask({ properties: { name: 'REST API: abort task' } })],
+  ['another task that is not abortable', createTask({ properties: { name: 'REST API: abort task' } })],
   ['an ended run', createRun('backup', { status: 'interrupted', end: 1, abortionRequestedAt: 1 })],
+  [
+    'an ended task that is still marked abortable',
+    createTask({ abortable: true, status: 'success', end: 1, properties: { name: 'Schedule sequence' } }),
+  ],
 ])('offers no abort action on %s', (_, task) => {
   expect(mountSidePanel(task).findComponent(TaskAbortActions).exists()).toBe(false)
 })

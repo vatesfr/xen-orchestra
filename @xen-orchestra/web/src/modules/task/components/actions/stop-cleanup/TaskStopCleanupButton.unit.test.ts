@@ -46,7 +46,7 @@ it('asks to confirm the stop of the cleanup when clicked', async () => {
   await mountButton().trigger('click')
 
   expect(overlayMock.getOverlay().open.mock.calls).toMatchObject([
-    [{ props: { skipCleanup: true, jobName: 'Nightly' } }],
+    [{ props: { skipCleanup: true, isBackupRun: true, name: 'Nightly' } }],
   ])
 })
 

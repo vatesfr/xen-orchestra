@@ -8,13 +8,13 @@
     <template #title>
       {{
         skipCleanup
-          ? t('modal:confirm-task-stop-cleanup?', { job: jobName })
-          : t('modal:confirm-task-abort?', { job: jobName })
+          ? t('modal:confirm-task-stop-cleanup?', { job: name })
+          : t('modal:confirm-task-abort?', { job: name })
       }}
     </template>
 
     <template #content>
-      {{ skipCleanup ? t('modal:task-stop-cleanup-message') : t('modal:task-abort-message') }}
+      {{ message }}
     </template>
 
     <template #buttons>
@@ -30,11 +30,13 @@
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
 import UiModal from '@core/components/ui/modal/UiModal.vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { skipCleanup, jobName } = defineProps<{
+const { skipCleanup, isBackupRun, name } = defineProps<{
   skipCleanup: boolean
-  jobName: string
+  isBackupRun: boolean
+  name: string
 }>()
 
 const emit = defineEmits<{
@@ -43,4 +45,12 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+const message = computed(() => {
+  if (skipCleanup) {
+    return t('modal:task-stop-cleanup-message')
+  }
+
+  return isBackupRun ? t('modal:task-abort-message') : t('modal:task-abort-message:task')
+})
 </script>

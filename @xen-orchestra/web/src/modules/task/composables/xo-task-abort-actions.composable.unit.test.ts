@@ -32,6 +32,7 @@ const skipFailed = { message: 'cleanup skip failed', data: { type: 'cleanupSkipF
 const createRun = (type: string, overrides: Partial<FrontXoTask> = {}) =>
   createTask({
     id: 'run-1' as FrontXoTask['id'],
+    abortable: true,
     properties: { name: 'backup run', type, jobName: 'Nightly' },
     ...overrides,
   })
@@ -46,7 +47,7 @@ const getModalOpenings = () => overlayMock.getOverlay().open.mock.calls
 
 describe('a metadata backup run', () => {
   it('cannot be aborted at either level', () => {
-    const { actions } = mountActions(createRun('metadataBackup'))
+    const { actions } = mountActions(createRun('metadataBackup', { abortable: undefined }))
 
     expect(actions.abortAction).toMatchObject({ disabled: true, hint: t('job:task-abort:not-abortable') })
     expect(actions.stopCleanupAction).toMatchObject({ disabled: true, hint: t('job:task-stop-cleanup:not-abortable') })
@@ -74,7 +75,7 @@ describe('Abort', () => {
 
     actions.abortAction.onClick?.()
 
-    expect(getModalOpenings()).toMatchObject([[{ props: { skipCleanup: false, jobName: 'Nightly' } }]])
+    expect(getModalOpenings()).toMatchObject([[{ props: { skipCleanup: false, isBackupRun: true, name: 'Nightly' } }]])
     expect(post).not.toHaveBeenCalled()
   })
 
@@ -83,7 +84,19 @@ describe('Abort', () => {
 
     actions.abortAction.onClick?.()
 
-    expect(getModalOpenings()).toMatchObject([[{ props: { skipCleanup: false, jobName: t('untitled') } }]])
+    expect(getModalOpenings()).toMatchObject([
+      [{ props: { skipCleanup: false, isBackupRun: true, name: t('untitled') } }],
+    ])
+  })
+
+  it('names the task when it is not a backup run', () => {
+    const { actions } = mountActions(createTask({ abortable: true, properties: { name: 'Schedule sequence' } }))
+
+    actions.abortAction.onClick?.()
+
+    expect(getModalOpenings()).toMatchObject([
+      [{ props: { skipCleanup: false, isBackupRun: false, name: 'Schedule sequence' } }],
+    ])
   })
 
   it('aborts the run once confirmed', () => {
@@ -150,7 +163,7 @@ describe('Stop cleanup now', () => {
 
     actions.stopCleanupAction.onClick?.()
 
-    expect(getModalOpenings()).toMatchObject([[{ props: { skipCleanup: true, jobName: 'Nightly' } }]])
+    expect(getModalOpenings()).toMatchObject([[{ props: { skipCleanup: true, isBackupRun: true, name: 'Nightly' } }]])
     expect(post).not.toHaveBeenCalled()
   })
 

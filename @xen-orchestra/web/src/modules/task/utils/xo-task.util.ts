@@ -74,13 +74,6 @@ export function isBackupRun(task: FrontXoTask): boolean {
   return task.properties.name === 'backup run'
 }
 
-// the server refuses the abort of metadata backup runs
-const ABORTABLE_BACKUP_JOB_TYPES = ['backup', 'mirrorBackup']
-
-export function isAbortableBackupRun(task: FrontXoTask): boolean {
-  return isBackupRun(task) && ABORTABLE_BACKUP_JOB_TYPES.includes(task.properties.type as string)
-}
-
 function countByType(entries: FrontXoTask['infos'], type: string): number {
   return entries?.filter(entry => (entry.data as { type?: string } | undefined)?.type === type).length ?? 0
 }
