@@ -14,11 +14,11 @@
             <HeadCells />
           </tr>
         </thead>
-        <tbody>
-          <VtsRow v-for="vm in paginatedVms" :key="vm.$ref" :selected="selectedVmId === vm.uuid">
+        <VtsTableBody v-slot="{ item: vm }" :items="paginatedVms" :get-item-id="vm => vm.$ref">
+          <VtsRow :selected="selectedVmId === vm.uuid">
             <BodyCells :item="vm" />
           </VtsRow>
-        </tbody>
+        </VtsTableBody>
       </VtsTable>
     </div>
   </div>
@@ -39,6 +39,7 @@ import { useVmMetricsStore } from '@/stores/xen-api/vm-metrics.store.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'

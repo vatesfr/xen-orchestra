@@ -1,5 +1,9 @@
 # ChangeLog
 
+## **next**
+
+- [Tables] Tables with a lot of rows no longer freeze the browser when all their rows are shown (PR [#11133](https://github.com/vatesfr/xen-orchestra/pull/11133))
+
 ## **0.29.0** (2026-12-17)
 
 - [VMs] The VMs tables work like in XO 6: side panel, per-VM actions menu, query builder search and bulk actions (PR [#10936](https://github.com/vatesfr/xen-orchestra/pull/10936))
