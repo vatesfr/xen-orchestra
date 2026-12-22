@@ -1,13 +1,14 @@
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsSelect from '@core/components/select/VtsSelect.vue'
+import UiDropdown from '@core/components/ui/dropdown/UiDropdown.vue'
 import UiInput from '@core/components/ui/input/UiInput.vue'
 import type { IconName } from '@core/icons'
 import { t } from '@core-test/i18n.ts'
 import { mountSelect, renderSelect } from '@core-test/mount-with-select.ts'
 import { mountWithSetup } from '@core-test/mount-with-setup.ts'
 import { readForwardedFlag } from '@core-test/read-forwarded-flag.ts'
-import { findSelectOptionLabels, findShownSelections, openSelect } from '@core-test/select.ts'
-import type { VueWrapper } from '@vue/test-utils'
+import { findSelectOptionLabels, findShownSelections, openSelect, pickSelectOption } from '@core-test/select.ts'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { h, ref } from 'vue'
 
 const SUCCESS_ICON: IconName = 'status:success-circle'
@@ -19,6 +20,13 @@ function findTriggerIconNames(wrapper: VueWrapper) {
     .getComponent(UiInput)
     .findAllComponents(VtsIcon)
     .map(icon => icon.props('name'))
+}
+
+function mountSelectWithRestrictedFirstOption() {
+  return mountSelect({
+    sources: ['First', 'Second'],
+    config: { option: { restricted: source => source === 'First' } },
+  })
 }
 
 describe('VtsSelect', () => {
@@ -89,6 +97,42 @@ describe('VtsSelect', () => {
     await openSelect(wrapper)
 
     expect(wrapper.findAll('.custom-option').map(option => option.text())).toEqual(['First', 'Second'])
+  })
+
+  it('renders a restricted option as restricted', async () => {
+    const wrapper = mountSelectWithRestrictedFirstOption()
+
+    await openSelect(wrapper)
+
+    expect(wrapper.findAllComponents(UiDropdown).map(option => option.props('restricted'))).toEqual([true, false])
+  })
+
+  it('does not select a restricted option on click', async () => {
+    const wrapper = mountSelectWithRestrictedFirstOption()
+
+    await openSelect(wrapper)
+    await pickSelectOption(wrapper, 'First')
+
+    expect(findShownSelections(wrapper)).toEqual([''])
+  })
+
+  it('selects an option next to a restricted one on click', async () => {
+    const wrapper = mountSelectWithRestrictedFirstOption()
+
+    await openSelect(wrapper)
+    await pickSelectOption(wrapper, 'Second')
+
+    expect(findShownSelections(wrapper)).toEqual(['Second'])
+  })
+
+  it('skips a restricted option with the keyboard', async () => {
+    const wrapper = mountSelectWithRestrictedFirstOption()
+
+    await openSelect(wrapper)
+    await wrapper.get('.vts-select').trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+
+    expect(findShownSelections(wrapper)).toEqual(['Second'])
   })
 
   it.each([

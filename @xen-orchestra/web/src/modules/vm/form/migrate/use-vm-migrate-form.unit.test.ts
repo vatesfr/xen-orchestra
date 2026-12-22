@@ -8,8 +8,10 @@ import { createHost } from '@/test/create-host.ts'
 import { createNetwork } from '@/test/create-network.ts'
 import { createPif } from '@/test/create-pif.ts'
 import { createPool } from '@/test/create-pool.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposableUnderSetup } from '@/test/mount-with-setup.ts'
 import { injectOrThrow } from '@core-test/inject-or-throw.ts'
 import { nextTick } from 'vue'
@@ -122,6 +124,20 @@ describe('host select', () => {
     const { hostSelect } = mountVmMigrateForm()
 
     expect(hostSelect.allOptions.value.map(option => option.id)).toEqual([TARGET_HOST_ID, SECOND_TARGET_HOST_ID])
+  })
+
+  it('restricts the hosts the user is not allowed to migrate to', () => {
+    currentUserMock.logInUser([
+      createPrivilege({ resource: 'host', action: 'migrate-receive', selector: `id:${SECOND_TARGET_HOST_ID}` }),
+    ])
+
+    const { hostSelect } = mountVmMigrateForm()
+
+    const restrictionByHostId = Object.fromEntries(
+      hostSelect.allOptions.value.map(option => [option.id, option.properties.restricted])
+    )
+
+    expect(restrictionByHostId).toEqual({ [TARGET_HOST_ID]: true, [SECOND_TARGET_HOST_ID]: false })
   })
 
   it('resets the host when the pool changes', async () => {

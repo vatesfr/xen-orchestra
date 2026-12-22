@@ -43,11 +43,15 @@ export const useXoVmDuplicateJob = defineJob('vm.duplicate', [xoVmsArg, payloadA
     },
 
     validate(isRunning, vms?: FrontXoVm[]) {
+      if (isRunning) {
+        throw new JobRunningError(t('job:vm-copy:in-progress'))
+      }
+
       if (!vms || vms.length === 0) {
         throw new JobError(t('job:vm-copy:missing-vm'))
       }
 
-      if (isRunning || areVmsOperationPending(vms, [VM_OPERATIONS.CLONE, VM_OPERATIONS.COPY])) {
+      if (areVmsOperationPending(vms, [VM_OPERATIONS.CLONE, VM_OPERATIONS.COPY])) {
         throw new JobRunningError(t('job:vm-copy:in-progress'))
       }
 

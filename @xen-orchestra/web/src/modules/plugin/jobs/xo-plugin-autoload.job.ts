@@ -11,12 +11,12 @@ export const useXoPluginAutoloadJob = defineJob('plugin.autoload', [xoPluginArg,
       await updatePluginAutoload(plugin, autoload)
     },
     validate(isRunning, plugin) {
-      if (plugin === undefined) {
-        throw new JobError(t('job:plugin-autoload:missing-plugin'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:edit:in-progress'))
+      }
+
+      if (plugin === undefined) {
+        throw new JobError(t('job:plugin-autoload:missing-plugin'))
       }
     },
   }

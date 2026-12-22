@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import test from 'node:test'
 import { Readable } from 'node:stream'
+import { Task } from '@vates/task'
 import { invalidParameters } from 'xo-common/api-errors.js'
 
 // vdi.mjs cannot be imported alone (circular import with index.mjs)
@@ -33,6 +34,76 @@ async function resize(size, results = {}) {
   await Xapi.prototype.VDI_resize.call(xapi, VDI_REF, size)
   return calledMethods
 }
+
+test('VDI_destroy reports each VDI_IN_USE retry as a warning of the current task', async () => {
+  const xapi = new Xapi({ url: 'https://user:password@localhost', vdiDestroyRetryWhenInUse: { delay: 0, tries: 2 } })
+  let destroyCalls = 0
+  xapi.callAsync = async () => {
+    destroyCalls++
+    throw xapiError('VDI_IN_USE')
+  }
+  // no VBD to disconnect from the control domain
+  xapi.getField = async () => []
+
+  const warnings = []
+  const task = new Task({
+    onProgress(event) {
+      if (event.type === 'warning') {
+        warnings.push({ message: event.message, data: event.data })
+      }
+    },
+  })
+  await assert.rejects(
+    task.run(() => xapi.VDI_destroy(VDI_REF)),
+    { code: 'VDI_IN_USE' }
+  )
+
+  assert.equal(destroyCalls, 2)
+  assert.deepEqual(warnings, [{ message: 'VDI in use, retrying to destroy it', data: { vdiRef: VDI_REF, attempt: 1 } }])
+})
+
+test('VM_destroy disconnects the disks of the VM from the control domain before each VDI_IN_USE retry', async () => {
+  const VM_REF = 'OpaqueRef:vm'
+  const xapi = new Xapi({ url: 'https://user:password@localhost', vdiDestroyRetryWhenInUse: { delay: 0, tries: 2 } })
+  xapi.getRecord = async () => ({
+    blocked_operations: {},
+    other_config: {},
+    power_state: 'Halted',
+    set_is_a_template: async () => {},
+    snapshots: [],
+    VBDs: [],
+  })
+  xapi.VM_getDisks = async () => []
+  let destroyCalls = 0
+  xapi.callAsync = async method => {
+    assert.equal(method, 'VM.destroy')
+    destroyCalls++
+    throw xapiError('VDI_IN_USE')
+  }
+  const disconnectedVms = []
+  xapi.VM_disconnectFromControlDomain = async vmRef => {
+    disconnectedVms.push(vmRef)
+  }
+
+  const warnings = []
+  const task = new Task({
+    onProgress(event) {
+      if (event.type === 'warning') {
+        warnings.push({ message: event.message, data: event.data })
+      }
+    },
+  })
+  await assert.rejects(
+    task.run(() => xapi.VM_destroy(VM_REF)),
+    { code: 'VDI_IN_USE' }
+  )
+
+  assert.equal(destroyCalls, 2)
+  assert.deepEqual(disconnectedVms, [VM_REF])
+  assert.deepEqual(warnings, [
+    { message: 'a VDI of the VM is in use, retrying to destroy the VM', data: { vmRef: VM_REF, attempt: 1 } },
+  ])
+})
 
 test('refuses a size below the current one without calling XAPI', async () => {
   await assert.rejects(resize(CURRENT_SIZE - 1), error => invalidParameters.is(error))

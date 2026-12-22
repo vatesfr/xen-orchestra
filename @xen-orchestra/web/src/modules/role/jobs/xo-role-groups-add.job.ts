@@ -30,16 +30,16 @@ export const useXoRoleGroupsAddJob = defineJob('role.groups.add', [xoRolesArg, x
     },
 
     validate: (isRunning, roles: FrontXoRole[], groups: FrontXoGroup[]) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:add:in-progress'))
+      }
+
       if (roles.length === 0) {
         throw new JobError(t('job:role-groups:missing-role'))
       }
 
       if (groups.length === 0) {
         throw new JobError(t('job:role-groups:missing-group'))
-      }
-
-      if (isRunning) {
-        throw new JobRunningError(t('job:add:in-progress'))
       }
     },
   }

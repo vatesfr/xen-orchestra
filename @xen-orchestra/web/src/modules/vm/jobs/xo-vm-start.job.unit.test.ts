@@ -51,12 +51,12 @@ describe('isRestricted', () => {
     expect(job.isRestricted).toBe(true)
   })
 
-  it('is not set for a VM that cannot start in its power state', () => {
+  it('is set even for a VM that cannot start in its power state', () => {
     currentUserMock.setAdmin(false)
 
     const job = mountStartJob(createVm({ power_state: VM_POWER_STATE.RUNNING }))
 
-    expect(job.isRestricted).toBe(false)
+    expect(job.isRestricted).toBe(true)
     expect(job.canRun).toBe(false)
   })
 })

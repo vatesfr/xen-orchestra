@@ -644,6 +644,10 @@
       @extend .fa;
       @extend .fa-ban;
     }
+    &-stop-cleanup {
+      @extend .fa;
+      @extend .fa-stop;
+    }
     &-destroy {
       @extend .fa;
       @extend .fa-trash;
