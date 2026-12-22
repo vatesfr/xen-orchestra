@@ -211,9 +211,35 @@ the type, the remaining 60 bits an index.
 The offset of a grain is `grainAreaOffset + grainIndex × 4096`. One directory entry covers
 4096 grains of 4KiB, that is 16MiB.
 
+## Reading a sparse extent
+
+`openVmdk({ accessor, path })` detects the format from the content of the file and returns an
+initialized `RandomAccessDisk`. One class, `VmdkSparse`, reads `monolithicSparse` and
+`streamOptimized`: they are the same format, and the header tells whether the grains are compressed
+and where the tables are. The name of the variant does not: `qemu-img` writes the tables of its
+`streamOptimized` before the data.
+
+- the leading header is used if it gives the place of the grain directory. Otherwise the last three
+  sectors must be the `FOOTER` marker, the header and the `EOS` marker;
+- the grain tables are kept in memory, without the empty ones: at most 128MiB for a disk of 2TiB with
+  grains of 64KiB. The tables that follow each other in the file are read together;
+- the size of a block is the size of a grain, a power of 2 from 4KiB to 2MiB;
+- `hasBlock()` is true when the grain table entry is not 0. A zeroed grain is present, since it hides
+  the data of the parent;
+- the last grain can be shorter than the others, once decompressed or in the file: the end of the
+  block is filled with zeros;
+- a delta is opened alone. `isDifferencing()` is true if `parentCID` is not `ffffffff` or if there is
+  a `parentFileNameHint`, only the blocks of the file are listed, and opening the parent fails.
+
+Refused with an explicit error when the file is opened: separate descriptors, COWD, SeSparse, the
+extents of a split disk, grain tables of another size than 512 entries, compressed grains without
+markers, and tables outside of the file. The place and the content of a grain are checked when it is
+read.
+
 ## Planned reading architecture
 
-Not implemented yet, kept here so that the pieces land consistently.
+Not implemented yet, kept here so that the pieces land consistently: the separate descriptors, the
+ESXi deltas, the chains, and the stream and browser accessors.
 
 The disk classes only know the `FileAccessor` interface of `@xen-orchestra/disk-transform` — whose
 own documentation already plans for "other accessor, for example in browser or from a vmware
@@ -237,11 +263,10 @@ The sources all extend `RandomAccessDisk` and follow the contract of `Disk`: `ha
 it. The `lookMissingBlockInParent` flag of the previous implementations is replaced by composition
 with `DiskChain`.
 
-| Class                 | Block size                 | In memory                                                      | `hasBlock`                                                                              |
-| --------------------- | -------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `VmdkStreamOptimized` | grain size from the header | every grain table, like `QcowDisk.init()` loads the L2 tables  | grain table entry ≠ 0                                                                   |
-| `VmdkCowd`            | 2MiB, one grain table      | the grain directory only, grain tables are read on demand      | directory entry ≠ 0 — optimistic, an allocated table may only hold grains of the parent |
-| `VmdkSeSparse`        | 2MiB, 512 grains           | `Map<blockIndex, Float64Array(512)>` for allocated tables only | the block has at least one grain which is not "read the parent"                         |
+| Class          | Block size            | In memory                                                      | `hasBlock`                                                                              |
+| -------------- | --------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `VmdkCowd`     | 2MiB, one grain table | the grain directory only, grain tables are read on demand      | directory entry ≠ 0 — optimistic, an allocated table may only hold grains of the parent |
+| `VmdkSeSparse` | 2MiB, 512 grains      | `Map<blockIndex, Float64Array(512)>` for allocated tables only | the block has at least one grain which is not "read the parent"                         |
 
 2MiB for both deltas is not arbitrary: a chain must have a uniform block size, `DiskChain` returns
 the one of its first disk.
@@ -250,6 +275,5 @@ Reading a block of a delta means: build the grain map of the block (file offset,
 **merge contiguous file offsets into a single read**, read the parent block once and only if at
 least one grain comes from it and the parent chain has that block, zero fill otherwise.
 
-Two entry points: `openVmdk({ accessor, path })` for the disk alone — a delta then reports only its
-own data and reads zeros where the parent would answer — and `openVmdkChain({ accessor, path })`
-which follows `parentFileNameHint` up to the full disk and returns a `DiskChain`.
+`openVmdk({ accessor, path })` keeps opening the disk alone, and `openVmdkChain({ accessor, path })`
+follows `parentFileNameHint` up to the full disk and returns a `DiskChain`.
