@@ -2,6 +2,7 @@ import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-co
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { useNewSrForm } from '@/modules/storage-repository/form/new/use-new-sr-form.ts'
 import type { NewSrType } from '@/modules/storage-repository/types/xo-sr-create.type.ts'
+import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createHost } from '@/test/create-host.ts'
 import { createPool, DISKOR_POOL_NAME, OTHER_POOL_ID, UNKNOWN_POOL_ID } from '@/test/create-pool.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
@@ -10,10 +11,12 @@ import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { mountWithSetupResult } from '@/test/mount-with-setup.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 import type { FormSelectId } from '@core/packages/form-select'
 import { OVERLAY_ABORT_EVENT } from '@core/packages/overlay/symbols.ts'
 import { SR_ACCESS_MODE } from '@core/types/storage-repository.type.ts'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
+import { formatSize } from '@core/utils/size.util.ts'
 import { renderSelect } from '@core-test/mount-with-select.ts'
 import { chooseSelectOption } from '@core-test/select.ts'
 import { flushPromises } from '@vue/test-utils'
@@ -47,7 +50,7 @@ beforeEach(() => {
   seedPools()
 })
 
-// The modal asking to erase the device of an ext or LVM SR: the form opens it on submit, closed with `event`
+// The modal asking to type to confirm erasing the device of the SR: the form opens it on submit, closed with `event`
 function answerEraseConfirm(event: 'onConfirm' | 'onCancel' | typeof OVERLAY_ABORT_EVENT) {
   overlayMock.getOverlay().open.mockResolvedValue({ event, payload: undefined })
 }
@@ -80,10 +83,10 @@ const LOCATIONS = {
   smb: { field: 'serverInputBindings', value: 'nas' },
   smbiso: { field: 'serverInputBindings', value: 'nas' },
   local: { field: 'pathInputBindings', value: '/test/iso' },
-} as const satisfies Record<NewSrType, { field: keyof UnwrappedNewSrForm; value: string }>
+} as const satisfies Partial<Record<NewSrType, { field: keyof UnwrappedNewSrForm; value: string }>>
 
 // The minimal valid form of an SR of `type`: its name and the location field of its type
-async function fillSr(form: UnwrappedNewSrForm, type: NewSrType) {
+async function fillSr(form: UnwrappedNewSrForm, type: keyof typeof LOCATIONS) {
   const { field, value } = LOCATIONS[type]
 
   form.nameInputBindings['onUpdate:modelValue']('My SR')
@@ -283,6 +286,19 @@ describe('preferredImageFormatsSelectBindings', () => {
   })
 })
 
+function eraseConfirmProps(description: unknown) {
+  return {
+    props: {
+      accent: 'warning',
+      icon: 'status:warning-picto',
+      title: t('action:create-sr'),
+      description,
+      confirmationText: t('action:create-sr'),
+      confirmLabel: t('action:create'),
+    },
+  }
+}
+
 describe('submit with an erase confirmation', () => {
   it('does not ask to erase a device when the form is invalid', async () => {
     const form = mountNewSrForm({ hostId: SLAVE.id })
@@ -310,7 +326,88 @@ describe('submit with an erase confirmation', () => {
 
     await form.submit()
 
-    expect(overlayMock.getOverlay().open).toHaveBeenCalledWith({ props: { device: '/dev/sdb' } })
+    expect(overlayMock.getOverlay().open).toHaveBeenCalledWith(
+      eraseConfirmProps(t('sr-create-erase-confirm', { device: '/dev/sdb' }))
+    )
+  })
+
+  const HBA_DEVICE = {
+    hba: 'host1',
+    id: '0',
+    lun: 0,
+    path: '/dev/sdc',
+    scsiId: '3600',
+    serial: 's',
+    size: 0,
+    vendor: 'QEMU',
+  }
+
+  async function fillHbaSr(answerExists: () => Promise<unknown>) {
+    mockedExport(fetchPost).mockImplementation(async (endpoint: string) =>
+      endpoint.includes('probe_hba_exists') ? answerExists() : [HBA_DEVICE]
+    )
+    const form = mountNewSrForm()
+    form.nameInputBindings['onUpdate:modelValue']('My SR')
+    await chooseType(form, 'hba')
+
+    return form
+  }
+
+  it.each([
+    { existingSrUuids: [], asks: false },
+    { existingSrUuids: ['sr-1'], asks: true },
+  ])('asks to erase an HBA device holding $existingSrUuids.length SR: $asks', async ({ existingSrUuids, asks }) => {
+    const form = await fillHbaSr(async () => existingSrUuids)
+    await flushPromises()
+
+    expect(await form.submit()).toMatchObject({ SR_type: 'lvmohba', device_config: { SCSIid: '3600' } })
+    expect(overlayMock.getOverlay().open).toHaveBeenCalledTimes(asks ? 1 : 0)
+  })
+
+  it('asks to type to confirm erasing the SRs found on an HBA device', async () => {
+    const form = await fillHbaSr(async () => ['sr-1', 'sr-2'])
+    await flushPromises()
+
+    await form.submit()
+
+    const { vendor, id, scsiId, lun, path, size } = HBA_DEVICE
+    const device = `${vendor} ${id}: ${scsiId} - LUN: ${lun} - ${path} (${formatSize(size, 2)})`
+
+    expect(overlayMock.getOverlay().open).toHaveBeenCalledWith(
+      eraseConfirmProps(t('sr-create-erase-existing-srs-confirm', { device, n: 2 }))
+    )
+  })
+
+  it('waits for the SRs of the HBA device to be checked before creating the SR', async () => {
+    let answerExists!: (existingSrUuids: string[]) => void
+    const form = await fillHbaSr(
+      () =>
+        new Promise(resolve => {
+          answerExists = resolve
+        })
+    )
+    await flushPromises()
+
+    const submitted = form.submit()
+    await flushPromises()
+
+    expect(overlayMock.getOverlay().open).not.toHaveBeenCalled()
+
+    answerExists(['sr-1'])
+
+    expect(await submitted).toMatchObject({ SR_type: 'lvmohba' })
+    expect(overlayMock.getOverlay().open).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks to erase an HBA device whose SRs could not be checked', async () => {
+    const form = await fillHbaSr(async () => {
+      throw new Error('forbidden')
+    })
+    await flushPromises()
+
+    await form.submit()
+
+    expect(overlayMock.getOverlay().open).toHaveBeenCalledWith(eraseConfirmProps(expect.stringContaining('3600')))
   })
 
   it.each(['ext', 'lvm'] as const)('creates the %s SR once the erase is confirmed', async type => {

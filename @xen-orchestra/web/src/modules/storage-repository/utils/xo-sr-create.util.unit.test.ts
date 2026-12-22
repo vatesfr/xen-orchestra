@@ -26,17 +26,25 @@ function createFormData(overrides: Partial<NewSrFormData> & { type: NewSrType })
     password: 'pw',
     useAuth: true,
     preferredImageFormats: 'vhd',
+    nfsVersion: '',
+    nfsOptions: '',
+    serverPath: '',
+    subdirectory: '',
+    port: '',
+    iqn: undefined,
+    scsiId: '',
+    zfsLocation: '',
     ...overrides,
   }
 }
 
 describe('getAvailableSrTypes', () => {
   it('offers the shared types in shared access mode', () => {
-    expect(getAvailableSrTypes(SR_ACCESS_MODE.SHARED)).toEqual(['smb', 'smbiso'])
+    expect(getAvailableSrTypes(SR_ACCESS_MODE.SHARED)).toEqual(['hba', 'iscsi', 'nfs', 'smb', 'nfsiso', 'smbiso'])
   })
 
   it('offers the local types in local access mode', () => {
-    expect(getAvailableSrTypes(SR_ACCESS_MODE.LOCAL)).toEqual(['lvm', 'ext', 'local'])
+    expect(getAvailableSrTypes(SR_ACCESS_MODE.LOCAL)).toEqual(['lvm', 'ext', 'zfs', 'local'])
   })
 })
 
@@ -108,6 +116,85 @@ describe('buildNewSrRestPayload', () => {
 
   it.each(['smb', 'smbiso'] as const)('sends no credentials for a %s SR without them', type => {
     expect(buildNewSrRestPayload({ ...BASE_INPUT, type, server: 'nas' }).device_config).not.toHaveProperty('username')
+  })
+
+  it('configures the server, the export and the NFS settings of an NFS SR', () => {
+    const input: NewSrInput = {
+      ...BASE_INPUT,
+      type: 'nfs',
+      server: 'nas',
+      serverPath: '/export/vms',
+      nfsVersion: '4.1',
+      nfsOptions: 'soft',
+    }
+
+    expect(buildNewSrRestPayload(input)).toEqual({
+      hostId: HOST_ID,
+      name_label: 'My SR',
+      SR_type: 'nfs',
+      device_config: { server: 'nas', serverpath: '/export/vms', nfsversion: '4.1', options: 'soft' },
+    })
+  })
+
+  it.each([
+    { server: 'nas', location: 'nas:/export/iso' },
+    { server: 'fd00::1', location: '[fd00::1]:/export/iso' },
+  ])('creates an NFS ISO SR located at $location', ({ server, location }) => {
+    expect(
+      buildNewSrRestPayload({ ...BASE_INPUT, type: 'nfsiso', server, serverPath: '/export/iso' }).device_config
+    ).toEqual({ location })
+  })
+
+  it('targets the portal, the IQN and the LUN of an iSCSI SR, with its port and CHAP credentials', () => {
+    const input: NewSrInput = {
+      ...BASE_INPUT,
+      type: 'iscsi',
+      iqn: { iqn: 'iqn.2026-01.com.example:storage', ip: '10.0.0.2' },
+      scsiId: '36001405',
+      port: 3261,
+      username: 'chap',
+      password: 'secret',
+    }
+
+    expect(buildNewSrRestPayload(input)).toEqual({
+      hostId: HOST_ID,
+      name_label: 'My SR',
+      SR_type: 'lvmoiscsi',
+      device_config: {
+        target: '10.0.0.2',
+        targetIQN: 'iqn.2026-01.com.example:storage',
+        SCSIid: '36001405',
+        port: '3261',
+        chapuser: 'chap',
+        chappassword: 'secret',
+      },
+    })
+  })
+
+  it('sends no CHAP credentials for an iSCSI SR without its password', () => {
+    const payload = buildNewSrRestPayload({
+      ...BASE_INPUT,
+      type: 'iscsi',
+      iqn: { iqn: 'iqn.2026-01.com.example:storage', ip: '10.0.0.2' },
+      scsiId: '36001405',
+      username: 'chap',
+    })
+
+    expect(payload.device_config).not.toHaveProperty('chapuser')
+  })
+
+  it('targets the device of an HBA SR', () => {
+    expect(buildNewSrRestPayload({ ...BASE_INPUT, type: 'hba', scsiId: '36001405' })).toMatchObject({
+      SR_type: 'lvmohba',
+      device_config: { SCSIid: '36001405' },
+    })
+  })
+
+  it('creates a ZFS SR at the mountpoint of its pool', () => {
+    expect(buildNewSrRestPayload({ ...BASE_INPUT, type: 'zfs', location: '/tank' })).toMatchObject({
+      SR_type: 'zfs',
+      device_config: { location: '/tank' },
+    })
   })
 
   it('sends the preferred image formats when chosen', () => {
@@ -185,6 +272,35 @@ describe('buildNewSrInput', () => {
 
     expect(input).toMatchObject({ username: 'admin' })
     expect(input).not.toHaveProperty('password')
+  })
+
+  it('appends the subfolder to the export of an NFS SR, leaving out the NFS settings left empty', () => {
+    expect(
+      buildNewSrInput(createFormData({ type: 'nfs', serverPath: '/export/', subdirectory: '/vms' }), HOST_ID)
+    ).toEqual({
+      hostId: HOST_ID,
+      name: 'My SR',
+      description: 'Fast disks',
+      type: 'nfs',
+      server: 'nas',
+      serverPath: '/export/vms',
+      preferredImageFormats: 'vhd',
+    })
+  })
+
+  it('keeps the IQN, the LUN and the port of an iSCSI SR', () => {
+    const iqn = { iqn: 'iqn.2026-01.com.example:storage', ip: '10.0.0.2' }
+
+    expect(
+      buildNewSrInput(createFormData({ type: 'iscsi', iqn, scsiId: '36001405', port: '3261' }), HOST_ID)
+    ).toMatchObject({
+      type: 'iscsi',
+      iqn,
+      scsiId: '36001405',
+      port: 3261,
+      username: 'admin',
+      password: 'pw',
+    })
   })
 
   it('drops preferred image formats left empty', () => {
