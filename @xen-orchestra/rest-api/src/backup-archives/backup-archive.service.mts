@@ -186,14 +186,14 @@ export class BackupArchiveService {
   }
 
   /**
-   * @param poolId - the pool to restore the metadata on, by default the pool of the archive
+   * @param poolId - the pool to restore the metadata on, which may not be the pool of the archive
    */
-  async restorePoolMetadata(id: XoPoolBackupArchive['id'], poolId?: XoPool['id']): Promise<void> {
+  async restorePoolMetadata(id: XoPoolBackupArchive['id'], poolId: XoPool['id']): Promise<void> {
     // restoreMetadataBackup() also imports XO configs: never call it with an id that has not been
     // checked to be an existing pool metadata archive
-    const archive = await this.getPoolBackupArchive(id)
+    await this.getPoolBackupArchive(id)
 
-    const poolUuid = poolId !== undefined ? this.#restApi.getObject<XoPool>(poolId, 'pool').uuid : archive.pool.uuid
+    const poolUuid = this.#restApi.getObject<XoPool>(poolId, 'pool').uuid
 
     await this.#restApi.xoApp.restoreMetadataBackup({ id, poolUuid })
   }

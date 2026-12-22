@@ -406,15 +406,7 @@ describe('BackupArchiveService', () => {
   })
 
   describe('restorePoolMetadata', () => {
-    it('restores on the pool of the archive by default', async () => {
-      const { calls, service } = createConfigService()
-
-      await service.restorePoolMetadata(poolArchiveId)
-
-      assert.deepEqual(calls.at(-1), ['restoreMetadataBackup', { id: poolArchiveId, poolUuid }])
-    })
-
-    it('restores on the given pool', async () => {
+    it('restores on the given pool, not on the pool of the archive', async () => {
       const { calls, service } = createConfigService()
 
       await service.restorePoolMetadata(poolArchiveId, otherPoolUuid as XoPool['id'])
@@ -435,7 +427,10 @@ describe('BackupArchiveService', () => {
       it(`never restores ${label}`, async () => {
         const { calls, service } = createConfigService()
 
-        await assert.rejects(service.restorePoolMetadata(id as XoPoolBackupArchive['id']), isNoSuchObject)
+        await assert.rejects(
+          service.restorePoolMetadata(id as XoPoolBackupArchive['id'], otherPoolUuid as XoPool['id']),
+          isNoSuchObject
+        )
         assert.equal(hasRestored(calls), false)
       })
     }
@@ -444,7 +439,7 @@ describe('BackupArchiveService', () => {
       const restoreError = new Error('restore failed')
       const { service } = createConfigService({ restoreError })
 
-      await assert.rejects(service.restorePoolMetadata(poolArchiveId), restoreError)
+      await assert.rejects(service.restorePoolMetadata(poolArchiveId, otherPoolUuid as XoPool['id']), restoreError)
     })
   })
 })
