@@ -3,7 +3,6 @@ import { beforeEach, describe, it } from 'node:test'
 import { fetchMiddlewares } from 'tsoa'
 import type { NextFunction, Response } from 'express'
 import { forbiddenOperation, invalidParameters, noSuchObject } from 'xo-common/api-errors.js'
-import type { XoPool, XoPoolBackupArchive } from '@vates/types'
 
 import type { AuthenticatedRequest } from '../helpers/helper.type.mjs'
 import { iocContainer } from '../ioc/ioc.mjs'
@@ -340,16 +339,10 @@ const POOL_UUID = 'b7569d99-30f8-178a-7d94-801de3e29b5b'
 const OTHER_POOL_ID = '355ee47d-ff4c-4924-3db2-fd86ae629676'
 const POOL_ARCHIVE_ID = `231264c3-af43-4ec0-a3be-394c5b1fdbfc/xo-pool-metadata-backups/8db1c2da-2635-436f-8f78-62079fea3aa6/${POOL_UUID}/20250801T080832Z`
 
-function createPoolController({ connectedPools = [POOL_UUID, OTHER_POOL_ID] }: { connectedPools?: string[] } = {}) {
+function createPoolController() {
   const calls: unknown[][] = []
   const tasks: unknown[] = []
   const restApi = {
-    getObject: (id: string, type: string) => {
-      if (!connectedPools.includes(id)) {
-        throw noSuchObject(id, type)
-      }
-      return { id, uuid: id, type }
-    },
     tasks: {
       create: (properties: unknown) => {
         tasks.push(properties)
@@ -358,12 +351,6 @@ function createPoolController({ connectedPools = [POOL_UUID, OTHER_POOL_ID] }: {
     },
   } as unknown as RestApi
   const service = {
-    getPoolBackupArchive: async (id: XoPoolBackupArchive['id']) => {
-      if (id !== POOL_ARCHIVE_ID) {
-        throw noSuchObject(id, 'backup-archive')
-      }
-      return { id, pool: { uuid: POOL_UUID } }
-    },
     restorePoolMetadata: async (...args: unknown[]) => {
       calls.push(args)
     },
@@ -373,74 +360,69 @@ function createPoolController({ connectedPools = [POOL_UUID, OTHER_POOL_ID] }: {
 }
 
 describe('BackupArchiveController.restorePoolMetadata', () => {
-  it('restores on the pool of the archive in a task', async () => {
+  it('restores on the given pool in a task that records the body', async () => {
     const { calls, controller, tasks } = createPoolController()
+    const body = { poolId: OTHER_POOL_ID }
 
-    await controller.restorePoolMetadata(POOL_ARCHIVE_ID, undefined, true)
+    await controller.restorePoolMetadata(POOL_ARCHIVE_ID, body, true)
 
-    assert.deepEqual(calls, [[POOL_ARCHIVE_ID, undefined]])
+    assert.deepEqual(calls, [[POOL_ARCHIVE_ID, OTHER_POOL_ID]])
     assert.deepEqual(tasks, [
       {
         name: 'REST API: restore pool metadata',
         objectId: POOL_ARCHIVE_ID,
         objectType: 'backup-archive',
-        params: undefined,
+        params: body,
         type: 'xo:rest-api:action',
       },
     ])
     assert.equal(controller.getStatus(), 204)
   })
 
-  it('restores on the given pool and records the body in the task', async () => {
-    const { calls, controller, tasks } = createPoolController()
-    const body = { poolId: OTHER_POOL_ID }
+  it('returns the id of the task by default', async () => {
+    const { controller } = createPoolController()
 
-    assert.deepEqual(await controller.restorePoolMetadata(POOL_ARCHIVE_ID, body), { taskId: 'task-1' })
-
-    assert.deepEqual(calls, [[POOL_ARCHIVE_ID, OTHER_POOL_ID]])
-    assert.deepEqual((tasks[0] as { params: unknown }).params, body)
+    assert.deepEqual(await controller.restorePoolMetadata(POOL_ARCHIVE_ID, { poolId: OTHER_POOL_ID }), {
+      taskId: 'task-1',
+    })
     assert.equal(controller.getStatus(), 202)
   })
 
-  for (const [label, id, body, connectedPools, type] of [
-    ['the archive is unknown', 'unknown', undefined, undefined, 'backup-archive'],
-    ['the given pool is unknown', POOL_ARCHIVE_ID, { poolId: 'unknown' as XoPool['id'] }, undefined, 'pool'],
-    ['the pool of the archive is not connected', POOL_ARCHIVE_ID, undefined, [OTHER_POOL_ID], 'pool'],
-  ] as const) {
-    it(`throws noSuchObject before creating a task when ${label}`, async () => {
-      const { calls, controller, tasks } = createPoolController({
-        connectedPools: connectedPools as string[] | undefined,
-      })
-
-      await assert.rejects(controller.restorePoolMetadata(id, body), error => noSuchObject.is(error, { type }))
-      assert.deepEqual(tasks, [])
-      assert.deepEqual(calls, [])
-    })
-  }
-
   describe('privileges', () => {
+    let permission: 'admin' | 'none'
     let privileges: unknown[]
 
     beforeEach(() => {
+      permission = 'none'
       privileges = []
       if (iocContainer.isBound(RestApi)) {
         iocContainer.unbind(RestApi)
       }
       const service = {
-        getPoolBackupArchive: async (id: string) => ({ id, pool: { uuid: POOL_UUID } }),
+        getPoolBackupArchive: async (id: string) => {
+          if (id !== POOL_ARCHIVE_ID) {
+            throw noSuchObject(id, 'backup-archive')
+          }
+          return { id, pool: { uuid: POOL_UUID } }
+        },
       }
       iocContainer.bind(RestApi).toConstantValue({
-        getCurrentUser: () => ({ id: 'user', permission: 'none' }),
-        getObject: (id: string, type: string) => ({ id, uuid: id, type }),
+        getCurrentUser: () => ({ id: 'user', permission }),
+        getObject: (id: string, type: string) => {
+          if (type !== 'pool' || ![POOL_UUID, OTHER_POOL_ID].includes(id)) {
+            throw noSuchObject(id, type)
+          }
+          return { id, uuid: id, type }
+        },
         ioc: { get: (id: unknown) => (id === BackupArchiveService ? service : undefined) },
         xoApp: { getAclV2UserPrivileges: async () => privileges },
       } as unknown as RestApi)
     })
 
-    const runAcl = (body?: unknown) => {
+    const runAcl = ({ id = POOL_ARCHIVE_ID, poolId = OTHER_POOL_ID }: { id?: string; poolId?: string } = {}) => {
       const req = {
-        body,
-        params: { id: POOL_ARCHIVE_ID },
+        body: { poolId },
+        params: { id },
         res: { locals: { authType: 'token' } },
         route: {
           path: '/backup-archives/:id/actions/restore_pool_metadata',
@@ -485,15 +467,19 @@ describe('BackupArchiveController.restorePoolMetadata', () => {
       })
     }
 
-    it('checks the pool of the archive when no pool is given', async () => {
-      privileges = [
-        privilege('backup-archive', 'restore:pool-metadata'),
-        privilege('pool', 'restore-metadata', `id:${OTHER_POOL_ID}`),
-      ]
+    for (const userPermission of ['admin', 'none'] as const) {
+      for (const [label, params, type] of [
+        ['archive', { id: 'unknown' }, 'backup-archive'],
+        ['pool', { poolId: 'unknown' }, 'pool'],
+      ] as const) {
+        it(`throws noSuchObject on an unknown ${label} for a user with the permission ${userPermission}`, async () => {
+          permission = userPermission
+          privileges = [privilege('backup-archive', 'restore:pool-metadata'), privilege('pool', 'restore-metadata')]
 
-      const error = (await runAcl()) as Error
-      assert.equal(error?.message, 'not enough privileges')
-    })
+          assert.ok(noSuchObject.is(await runAcl(params), { type }))
+        })
+      }
+    }
 
     it('checks the given pool, not the pool of the archive', async () => {
       privileges = [

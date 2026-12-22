@@ -88,16 +88,6 @@ function getRestoreSrIds({ req }: { req: AuthenticatedRequest }) {
 }
 
 /**
- * Id of the pool whose database `restore_pool_metadata` overwrites: `poolId`, or else the pool the archive was
- * backed up from, whose UUID is in the id of the archive (`<BR>/xo-pool-metadata-backups/<schedule>/<pool>/<date>`).
- *
- * The archive privilege is checked first: an id that is not a pool metadata archive is not found before this runs.
- */
-function getRestorePoolId({ req }: { req: AuthenticatedRequest }) {
-  return (req.body?.poolId ?? String(req.params.id).split('/')[3]) as XoPool['id']
-}
-
-/**
  * Ids of the archives on which `POST /backup-archives/actions/delete` checks the privileges of the user.
  *
  * - administrators need no privilege: skip the lookup, which lists the backup repository
@@ -818,12 +808,11 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
    * is not found.
    *
    * Restore the database of a pool (XAPI metadata: hosts, VMs, storage repositories, networks…)
-   * from this archive. The current database of the pool is overwritten.
+   * from this archive on the pool given as `poolId`. The current database of this pool is overwritten
+   * with the one of the archive, whatever pool it comes from.
    *
-   * By default, the metadata are restored on the pool they were backed up from, which must be
-   * connected to this Xen Orchestra. Pass `poolId` to restore them on another pool, for instance
-   * after the hosts have been reinstalled: its database is overwritten with the one of the archive,
-   * whatever pool it comes from.
+   * `poolId` is required, even to restore the metadata on the pool they were backed up from. It can
+   * be another pool, for instance after the hosts have been reinstalled.
    *
    * @example id "1af95910-01b4-4e87-9c2f-d895cafe0776/xo-pool-metadata-backups/8db1c2da-2635-436f-8f78-62079fea3aa6/b7569d99-30f8-178a-7d94-801de3e29b5b/20250918T132942Z"
    * @example body { "poolId": "355ee47d-ff4c-4924-3db2-fd86ae629676" }
@@ -841,7 +830,7 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
         // any other archive is not found before the privileges are checked
         getObject: autoBindService(BackupArchiveService, 'getPoolBackupArchive'),
       },
-      { resource: 'pool', action: 'restore-metadata', objectId: getRestorePoolId },
+      { resource: 'pool', action: 'restore-metadata', objectId: 'body.poolId' },
     ]),
   ])
   @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
@@ -849,18 +838,13 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
   @Response(notFoundResp.status, notFoundResp.description)
   @Response(invalidParameters.status, invalidParameters.description)
-  async restorePoolMetadata(
+  restorePoolMetadata(
     @Path() id: string,
-    @Body() body?: { poolId?: string },
+    @Body() body: { poolId: string },
     @Query() sync?: boolean
   ): CreateActionReturnType<void> {
     const archiveId = id as XoPoolBackupArchive['id']
-    const poolId = body?.poolId as XoPool['id'] | undefined
-    // fail with a 404 instead of a failed task when the archive or the target pool does not exist
-    const archive = await this.#backupArchiveService.getPoolBackupArchive(archiveId)
-    this.restApi.getObject<XoPool>(poolId ?? (archive.pool.uuid as XoPool['id']), 'pool')
-
-    const action = () => this.#backupArchiveService.restorePoolMetadata(archiveId, poolId)
+    const action = () => this.#backupArchiveService.restorePoolMetadata(archiveId, body.poolId as XoPool['id'])
 
     return this.createAction<void>(action, {
       sync,
