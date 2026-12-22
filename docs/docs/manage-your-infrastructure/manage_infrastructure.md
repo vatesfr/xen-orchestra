@@ -651,6 +651,10 @@ XO will restart the hosts one by one and wait for each host to be up and running
 restartHostTimeout = '40 minutes'
 ```
 
+Likewise, XO waits up to 2 hours for a host to install its updates. Use `hostUpdateTimeout` in the same section to change it.
+
+If the packages of a host cannot be downloaded, XO tries again after 5, 10 and 30 minutes. If it still fails, the RPU stops, and the error tells you the state of the host and what to do next.
+
 :::
 
 <UiDetail src="/img/xo5/rpu1.png" alt="XO orchestrates everything: evacuate, patch, reboot, repeat on each host" width={620} />

@@ -20,6 +20,7 @@ import { listRpuPlanChange, noopRpuRecorder, noRpuResume } from '../../_rpuRecov
 import { rpuCheck } from '../../_rpuPrecheck.mjs'
 import { forEach, mapFilter, parseXml } from '../../utils.mjs'
 
+import { classifyHostUpdateFailure, getHostUpdateFailureMessage, isUpdaterBusyError } from '../_hostUpdateFailure.mjs'
 import { getLinstorIssues, truncateLinstorIssues, waitLinstorHealthy } from '../_linstorHealth.mjs'
 import { isHostRunning, useUpdateSystem } from '../utils.mjs'
 import { incorrectState, notImplemented } from 'xo-common/api-errors.js'
@@ -55,6 +56,10 @@ const PENDING_GUIDANCES_LEVEL = {
 
 const ENABLE_HOST_TIMEOUT = 60e3
 
+// between the attempts to update a host whose packages could not be downloaded:
+// the host stays evacuated in the meantime
+const HOST_UPDATE_RETRY_DELAYS = [5 * 60e3, 10 * 60e3, 30 * 60e3]
+
 const log = createLogger('xo:xapi')
 
 const _isXcp = host => host.software_version.product_brand === 'XCP-ng'
@@ -78,15 +83,11 @@ const listGuidancesRestartingVms = ({ guidance: { full, mandatory, recommended }
  */
 export const supportsRpuRecovery = host => _isXcp(host) || _isXsWithCdnUpdates(host)
 
-export const isUpdaterBusyError = error =>
-  error?.code === '-1' && typeof error.params?.[0] === 'string' && /plugin is busy/i.test(error.params[0])
-
 const LISTING_DEBOUNCE_TIME_MS = 60000
 
 // the update an interrupted attempt started outlives xo-server on the host: a
-// resumed attempt waits for it, as long as an update may last (see `_xcpUpdate`)
+// resumed attempt waits for it, as long as an update may last (`hostUpdateTimeout`)
 const UPDATER_BUSY_DELAY = 10e3
-const UPDATER_BUSY_TIMEOUT = 30 * 60e3
 
 async function _listMissingPatches(hostId) {
   const host = this.getObject(hostId)
@@ -235,7 +236,7 @@ const methods = {
   // packages), which an automatic resume right after a restart of xo-server
   // always meets: wait for its end
   async _listMissingPatchesOnResume(hostId) {
-    const deadline = Date.now() + UPDATER_BUSY_TIMEOUT
+    const deadline = Date.now() + this._hostUpdateTimeout
     return pRetry(
       async () => {
         await this.listMissingPatches(REMOVE_CACHE_ENTRY, hostId)
@@ -493,7 +494,10 @@ const methods = {
     hosts = hosts.sort(({ $ref }) => ($ref === this.pool.master ? -1 : 1))
     for (const host of hosts) {
       // With throw in case of error with XCP-ng>=8.2.1
-      const result = await this.callAsync('host.call_plugin', host.$ref, 'updater.py', 'update', {})
+      const result = await timeout.call(
+        this.callAsync('host.call_plugin', host.$ref, 'updater.py', 'update', {}),
+        this._hostUpdateTimeout
+      )
 
       // Defined and different than 0 in case of error with XCP-ng<8.2.1
       const { exit } = result
@@ -695,7 +699,7 @@ const methods = {
     hosts = hosts.sort(({ $ref }) => ($ref === this.pool.master ? -1 : 1))
 
     for (const host of hosts) {
-      await this.callAsync('host.apply_updates', host.$ref, hash)
+      await timeout.call(this.callAsync('host.apply_updates', host.$ref, hash), this._hostUpdateTimeout)
     }
 
     // recall the method to delete the cache entry after applying updates
@@ -1269,21 +1273,57 @@ const methods = {
             )
           }
         },
-        beforeRebootHost: host => {
-          if (rebootOnlyHostIds.has(host.uuid)) {
-            recorder.stepObserved(host.uuid, 'update')
+        beforeRebootHost: async (host, { enabled }) => {
+          const hostId = host.uuid
+          const hostName = host.name_label
+          if (rebootOnlyHostIds.has(hostId)) {
+            recorder.stepObserved(hostId, 'update')
             return
           }
-          if (isXcp || isXsWithCdnUpdates) {
-            recorder.stepRunning(host.uuid, 'update')
-            return Task.run(
-              { properties: { name: `Installing patches`, hostId: host.uuid, hostName: host.name_label } },
-              () => this.installPatches({ hosts: [host], xsHash })
-            ).then(result => {
-              recorder.stepObserved(host.uuid, 'update')
-              return result
-            })
+          if (!isXcp && !isXsWithCdnUpdates) {
+            return
           }
+
+          recorder.stepRunning(hostId, 'update')
+          try {
+            await Task.run({ properties: { name: `Installing patches`, hostId, hostName } }, () =>
+              pRetry(() => this.installPatches({ hosts: [host], xsHash }), {
+                delays: HOST_UPDATE_RETRY_DELAYS,
+                when: error => classifyHostUpdateFailure(error) === 'download-failed',
+                onRetry(error) {
+                  log.warn('packages of a host could not be downloaded, retrying', { error, hostId, delay: this.delay })
+                  Task.warning(
+                    `The packages could not be downloaded, new attempt in ${Math.round(this.delay / 60e3)} minutes`
+                  )
+                },
+              })
+            )
+          } catch (error) {
+            const failure = classifyHostUpdateFailure(error)
+            let hostState
+            if (failure === 'download-failed') {
+              if (resume.patchedHostIds.has(hostId)) {
+                // the previous attempt may have installed packages: the host
+                // still has to reboot, it does not receive VMs before that
+                hostState = 'previous-attempt'
+              } else {
+                recorder.stepPending(hostId, 'update')
+                hostState = enabled ? 'enabled' : 'already-disabled'
+                if (enabled) {
+                  try {
+                    await Task.run({ properties: { name: 'Enabling host', hostId, hostName } }, () =>
+                      this._enableHostOnceBooted(hostId)
+                    )
+                  } catch (error) {
+                    log.warn('host could not be enabled after its failed update', { error, hostId })
+                    hostState = 'enable-failed'
+                  }
+                }
+              }
+            }
+            throw new Error(getHostUpdateFailureMessage(hostName, failure, hostState), { cause: error })
+          }
+          recorder.stepObserved(hostId, 'update')
         },
         ignoreHost: host => {
           return !hasMissingPatchesByHost[host.uuid] && !rebootOnlyHostIds.has(host.uuid)

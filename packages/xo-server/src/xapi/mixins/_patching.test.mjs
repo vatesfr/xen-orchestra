@@ -99,6 +99,7 @@ class FakeXapi {
     this.pendingGuidances = {}
 
     this._restartHostTimeout = 60e3
+    this._hostUpdateTimeout = 2 * 60 * 60e3
   }
 
   // a host by uuid, or the metrics of a host by ref
@@ -183,7 +184,11 @@ class FakeXapi {
     this.steps.push(handledHosts.map(host => host.uuid))
     await beforeEvacuateVms()
     for (const host of handledHosts) {
-      await beforeRebootHost(host)
+      // the evacuation disables the host, its reboot enables it
+      const { enabled } = host
+      host.enabled = false
+      await beforeRebootHost(host, { enabled })
+      host.enabled = enabled
       this.linstorEvents.push(`reboot ${host.uuid}`)
       await afterHostIsBack?.(host)
     }
@@ -530,6 +535,139 @@ describe('rollingPoolUpdate', function () {
     })
   })
 
+  describe('update of a host which fails', function () {
+    const pluginError = (code, ...params) => Object.assign(new Error(`${code}(${params.join(', ')})`), { code, params })
+    const DOWNLOAD_FAILED = pluginError('1', 'yum failed', "stderr: '[Errno 256] No more mirrors to try.'")
+    const TRANSACTION_STARTED = pluginError('1', 'yum failed', "stdout: 'Running transaction\n  Updating : xapi'")
+    const BUSY = pluginError('-1', 'The updater plugin is busy (current operation: update)')
+    const TIMED_OUT = new TimeoutError()
+    const UNKNOWN = new Error('HOST_OFFLINE')
+
+    // `failures`: what each update of the host throws, in order, then it succeeds
+    const updateFailing = async (t, failures, { xapi = new FakeXapi([1, 0]), ...options } = {}) => {
+      t.mock.timers.enable({ apis: ['setTimeout'] })
+      let minutes = 0
+      const ticker = setInterval(() => {
+        minutes++
+        t.mock.timers.tick(60e3)
+      }, 1)
+
+      const updatedAt = []
+      const remaining = [...failures]
+      xapi.installPatches = async ({ hosts }) => {
+        assert.deepEqual(
+          hosts.map(host => host.uuid),
+          ['host-A']
+        )
+        updatedAt.push(minutes)
+        if (remaining.length !== 0) {
+          throw remaining.shift()
+        }
+      }
+
+      const updateSteps = []
+      const record = status => (hostId, name) => {
+        if (name === 'update') {
+          updateSteps.push(`${hostId} ${status}`)
+        }
+      }
+      const recorder = {
+        ...noopRpuRecorder,
+        stepRunning: record('running'),
+        stepObserved: record('observed'),
+        stepPending: record('pending'),
+      }
+      const error = await rollingPoolUpdate(xapi, { ...options, recorder }).finally(() => clearInterval(ticker))
+      const delays = updatedAt.slice(1).map((time, i) => time - updatedAt[i])
+      return { delays, error, updateSteps, xapi }
+    }
+    const always = error => Array.from({ length: 10 }, () => error)
+
+    it('tries again a download which failed, then goes on with the run', { timeout: 5e3 }, async function (t) {
+      const { delays, error, updateSteps, xapi } = await updateFailing(t, [DOWNLOAD_FAILED, DOWNLOAD_FAILED])
+
+      assert.equal(error, undefined)
+      assert.deepEqual(delays, [5, 10])
+      assert.deepEqual(updateSteps, ['host-A running', 'host-A observed'])
+      assert.deepEqual(xapi.enabledHosts, [])
+    })
+
+    it('enables the host again when its packages cannot be downloaded', { timeout: 5e3 }, async function (t) {
+      const { delays, error, updateSteps, xapi } = await updateFailing(t, always(DOWNLOAD_FAILED))
+
+      assert.deepEqual(delays, [5, 10, 30])
+      assert.equal(error.cause, DOWNLOAD_FAILED)
+      assert.match(error.message, /host A.*repository.*No package was installed.*enabled again/)
+      assert.deepEqual(updateSteps, ['host-A running', 'host-A pending'])
+      assert.deepEqual(xapi.enabledHosts, ['host-A'])
+    })
+
+    it('leaves disabled a host which was disabled before the run', { timeout: 5e3 }, async function (t) {
+      const xapi = new FakeXapi([1, 0])
+      xapi.hosts[0].enabled = false
+
+      const { error, updateSteps } = await updateFailing(t, always(DOWNLOAD_FAILED), { xapi })
+
+      assert.match(error.message, /already disabled/)
+      assert.deepEqual(updateSteps, ['host-A running', 'host-A pending'])
+      assert.deepEqual(xapi.enabledHosts, [])
+    })
+
+    it('reports the failed update when the host cannot be enabled again', { timeout: 5e3 }, async function (t) {
+      const xapi = new FakeXapi([1, 0])
+      xapi.enableHost = async () => {
+        throw new Error('cannot enable')
+      }
+
+      const { error, updateSteps } = await updateFailing(t, always(DOWNLOAD_FAILED), { xapi })
+
+      assert.equal(error.cause, DOWNLOAD_FAILED)
+      assert.match(error.message, /could not be enabled again/)
+      assert.deepEqual(updateSteps, ['host-A running', 'host-A pending'])
+    })
+
+    it('leaves disabled a host which a previous attempt started to update', { timeout: 5e3 }, async function (t) {
+      const resume = {
+        doneHostIds: new Set(),
+        unfinishedHosts: {},
+        patchedHostIds: new Set(['host-A']),
+        linstorUnverifiedHostIds: [],
+        hostsStarted: true,
+        hostOrder: ['host-A', 'host-B'],
+        vmHomeById: {},
+        haltedPinnedVms: {},
+      }
+
+      const { delays, error, updateSteps, xapi } = await updateFailing(t, always(DOWNLOAD_FAILED), {
+        acceptCurrentStateAsBaseline: true,
+        resume,
+      })
+
+      assert.deepEqual(delays, [5, 10, 30])
+      assert.match(error.message, /previous attempt/)
+      assert.deepEqual(updateSteps, ['host-A running'])
+      assert.deepEqual(xapi.enabledHosts, [])
+    })
+
+    for (const [name, failure, expectedMessage] of [
+      ['once packages started to be installed', TRANSACTION_STARTED, /partially updated/],
+      ['when the update may still be running', TIMED_OUT, /may still be running/],
+      ['when another update is running on the host', BUSY, /another update is running/i],
+      ['for an unknown reason', UNKNOWN, /may be partially updated/],
+    ]) {
+      it(`neither tries again nor enables the host ${name}`, { timeout: 5e3 }, async function (t) {
+        const { delays, error, updateSteps, xapi } = await updateFailing(t, always(failure))
+
+        assert.deepEqual(delays, [])
+        assert.equal(error.cause, failure)
+        assert.match(error.message, expectedMessage)
+        assert.match(error.message, /host A.*disabled/)
+        assert.deepEqual(updateSteps, ['host-A running'])
+        assert.deepEqual(xapi.enabledHosts, [])
+      })
+    }
+  })
+
   describe('resume', function () {
     // host-A done, unless the previous attempt stopped before any host
     const resumeOf = (hostsStarted, unfinishedHosts = {}) => ({
@@ -656,6 +794,18 @@ describe('rollingPoolUpdate', function () {
       const { error } = await resumeUpdate(xapi, unfinishedB())
 
       assert.equal(error?.message, 'repository unreachable')
+    })
+
+    it('waits for a busy updater as long as an update may last', async function (t) {
+      t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+      const xapi = new FakeXapi([0, 0])
+      // one attempt per tick: the updater is busy for 90 minutes
+      busyUpdaterOnB(xapi, 90)
+
+      const ticker = setInterval(() => t.mock.timers.tick(60e3), 1)
+      const { error } = await resumeUpdate(xapi, unfinishedB()).finally(() => clearInterval(ticker))
+
+      assert.equal(error, undefined)
     })
 
     it('fails the run once the updater stays busy longer than an update', async function (t) {
@@ -1016,6 +1166,32 @@ describe('rollingPoolUpdate', function () {
       assert.deepEqual(xapi.linstorEvents, [])
     })
   })
+})
+
+describe('installPatches()', function () {
+  for (const [name, softwareVersion, expectedMethod] of [
+    ['XCP-ng', XCP_NG, 'host.call_plugin'],
+    ['XenServer 8.4+', XS_CDN, 'host.apply_updates'],
+  ]) {
+    it(`stops waiting for a ${name} host which never answers`, { timeout: 5e3 }, async function (t) {
+      t.mock.timers.enable({ apis: ['setTimeout'] })
+      const xapi = new FakeXapi([1], { softwareVersion })
+      xapi._hostUpdateTimeout = 60e3
+      const methods = []
+      xapi.callAsync = method => {
+        methods.push(method)
+        return new Promise(() => {})
+      }
+
+      const promise = patchingMethods.installPatches.call(xapi, { hosts: xapi.hosts, xsHash: 'hash' })
+      const rejection = assert.rejects(promise, TimeoutError)
+      await new Promise(resolve => setImmediate(resolve))
+      t.mock.timers.tick(60e3)
+
+      await rejection
+      assert.deepEqual(methods, [expectedMethod])
+    })
+  }
 })
 
 describe('_updateLinstorPackages()', function () {
