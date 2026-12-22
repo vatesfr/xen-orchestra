@@ -1054,6 +1054,35 @@ test('it preserves VDI directory when handler.list() throws during lineage init'
   assert.ok(remaining.includes('snapshot.vhd'), 'VHD must survive when handler.list() throws during lineage init')
 })
 
+describe('orphan VDI directories', () => {
+  const cleanVm = () =>
+    VmBackupDirectory.cleanVm(handler, rootPath, { remove: true, logWarn: () => {}, logInfo: () => {} })
+
+  test('it deletes a VDI directory not referenced by any backup', async () => {
+    await generateVhd(`${basePath}/referenced.vhd`)
+    await handler.writeFile(
+      `${rootPath}/metadata.json`,
+      JSON.stringify({ mode: 'delta', vhds: [`${relativePath}/referenced.vhd`] })
+    )
+    await generateVhd(`${basePath2}/orphan.vhd`)
+
+    await cleanVm()
+
+    const vdiDirs = await handler.list(`${rootPath}/vdis/${jobId}`)
+    assert.deepEqual(vdiDirs, [vdiId], 'only the referenced VDI directory must remain')
+    assert.deepEqual(await handler.list(basePath), ['referenced.vhd'])
+  })
+
+  test('it deletes the VDI directories of a VM whose backup metadata have all been removed', async () => {
+    await generateVhd(`${basePath}/full.vhd`)
+    await generateVhd(`${basePath2}/full.vhd`)
+
+    await cleanVm()
+
+    assert.deepEqual(await handler.list(`${rootPath}/vdis/${jobId}`), [])
+  })
+})
+
 test('it does not create nor warn about the cache when none existed, even with a count mismatch', async () => {
   // a referenced disk + its metadata, but no cache.json.gz on disk
   await generateVhd(`${basePath}/diskA1.vhd`)
