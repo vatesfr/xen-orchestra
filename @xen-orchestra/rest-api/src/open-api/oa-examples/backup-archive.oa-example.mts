@@ -107,3 +107,12 @@ export const backupArchiveFiles = [
 ]
 
 export const restoredVmId = { id: '613f541c-4bed-fc77-7ca8-2db6b68f079c' }
+
+// a differential restore: the system disk reuses a snapshot as is, the data disk sends what changed since its snapshot
+export const restoreSizeEstimate = {
+  size: 5368709120,
+  disks: {
+    '1f0c1d4e-1d12-4f6b-bd4b-1c0e2f6d1a01': { method: 'snapshot', size: 0 },
+    '9a3c8e52-6b0e-4c5a-a1d7-7d4b0e8f2c02': { method: 'differential', size: 5368709120 },
+  },
+}

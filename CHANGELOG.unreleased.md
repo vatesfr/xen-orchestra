@@ -19,6 +19,7 @@
 - [XO6/RBAC] In the VM and VDI migration drawers, the hosts and SRs a user is not allowed to migrate to stay listed but cannot be selected, with a "Permission required" hint, and "Migrate" is restricted when no destination is allowed (PR [#11096](https://github.com/vatesfr/xen-orchestra/pull/11096))
 - [XO6/RBAC] In the "Existing host" drawer of a pool, the hosts a user is not allowed to add to a pool stay listed but cannot be selected, with a "Permission required" hint, and "Existing host" is restricted when no host is allowed (PR [#11098](https://github.com/vatesfr/xen-orchestra/pull/11098))
 - [XO6/VM] In the VM creation form, the pools, templates, ISOs and affinity hosts you are not allowed to use are shown as restricted and can no longer be selected (PR [#11100](https://github.com/vatesfr/xen-orchestra/pull/11100))
+- [REST API] `POST /rest/v0/backup-archives/{id}/restore_size` estimates how much data restoring a VM backup archive on an SR would transfer, with the restore's own settings, including differential restore (PR [#11120](https://github.com/vatesfr/xen-orchestra/pull/11120))
 
 ### Bug fixes
 
@@ -56,6 +57,7 @@
 - @xen-orchestra/mixins patch
 - @xen-orchestra/proxy minor
 - @xen-orchestra/qa-test minor
+- @xen-orchestra/qcow2 minor
 - @xen-orchestra/rest-api minor
 - @xen-orchestra/web minor
 - @xen-orchestra/web-core minor

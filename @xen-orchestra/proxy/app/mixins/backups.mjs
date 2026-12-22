@@ -200,6 +200,31 @@ export default class Backups {
             },
           },
         ],
+        estimateVmBackupRestoreSize: [
+          async ({ backupId, remote, srUuid, settings, xapi: xapiOpts }) => {
+            const {
+              dispose,
+              value: [adapter, xapi],
+            } = await Disposable.all([this.getAdapter(remote), this.getXapi(xapiOpts)])
+            try {
+              const metadata = await adapter.readVmBackupMetadata(backupId)
+              // nothing is mounted by an estimate: `liveMount` is not needed
+              return await new ImportVmBackup({ adapter, metadata, settings, srUuid, xapi }).estimateRestoreSize()
+            } finally {
+              await dispose()
+            }
+          },
+          {
+            description: 'estimate how much data restoring a VM backup would transfer',
+            params: {
+              backupId: { type: 'string' },
+              remote: { type: 'object' },
+              settings: { type: 'object', optional: true },
+              srUuid: { type: 'string' },
+              xapi: { type: 'object' },
+            },
+          },
+        ],
         importVmBackup: [
           async ({ backupId, cacheXapi, remote, srUuid, settings, streamLogs = false, vm: vmUuid, xapi: xapiOpts }) => {
             const resources = await Disposable.all([this.getAdapter(remote), this.getXapi(xapiOpts)])

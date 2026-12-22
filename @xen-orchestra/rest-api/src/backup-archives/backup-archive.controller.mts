@@ -29,6 +29,7 @@ import type {
   XoSr,
   XoVm,
   XoVmBackupArchive,
+  XoVmBackupRestoreSizeEstimate,
 } from '@vates/types'
 
 import {
@@ -54,6 +55,7 @@ import {
   backupArchiveIds,
   partialBackupArchives,
   restoredVmId,
+  restoreSizeEstimate,
 } from '../open-api/oa-examples/backup-archive.oa-example.mjs'
 import { taskLocation } from '../open-api/oa-examples/task.oa-example.mjs'
 import type { AuthenticatedRequest, SendObjects } from '../helpers/helper.type.mjs'
@@ -61,6 +63,7 @@ import { BASE_URL } from '../helpers/utils.helper.mjs'
 import { BACKUP_ARCHIVE_TYPES, BackupArchiveService, type BackupArchiveType } from './backup-archive.service.mjs'
 import type {
   DeleteBackupArchivesBody,
+  EstimateRestoreSizeBody,
   HealthCheckBody,
   MountLiveDiskBody,
   RestoreVmBody,
@@ -651,6 +654,63 @@ export class BackupArchiveController extends XoController<AnyXoBackupArchive> {
       sync,
       statusCode: createdResp.status,
       taskProperties: { name: 'restore VM backup archive', objectId: archiveId, params: body },
+    })
+  }
+
+  /**
+   * How much data restoring this VM backup archive with these parameters would transfer, without restoring it: meant
+   * to be shown before a restore. Takes the parameters of `actions/restore_vm` which decide what is transferred.
+   *
+   * Only the data of the disks is counted, not the headers of the disk streams. On an incremental backup, the disks
+   * are read from the backup repository to count their blocks, which may take a few seconds.
+   *
+   * With `useDifferentialRestore`, the estimate is exact at the time of the call: it depends on the snapshots present
+   * on the destination pool, and a disk whose snapshot is gone by the time of the restore is transferred in full.
+   *
+   * A read, not an action: it is a `POST` only because the parameters of a restore do not fit in a query string.
+   *
+   * Required privileges:
+   * - resource: backup-archive, action: restore
+   * - resource: backup-archive, action: read
+   * - resource: sr, action: import:vm (on `srId`, and on every `srId` of `targetByDiskUuid`)
+   *
+   * @example id "231264c3-af43-4ec0-a3be-394c5b1fdbfc//xo-vm-backups/6ef7c09e-677b-1e6f-0546-7ab30413c61c/20250801T080832Z.json"
+   * @example body { "srId": "c4284e12-37c9-7967-b9e8-83ef229c3e03", "useDifferentialRestore": true }
+   */
+  @Example(restoreSizeEstimate)
+  @Extension('x-mcp-exposure', 'allow')
+  @Post('{id}/restore_size')
+  @Middlewares([
+    json(),
+    // the same as a restore: it tells which snapshots exist on the destination SRs
+    acl([
+      {
+        resource: 'backup-archive',
+        actions: ['restore', 'read'],
+        objectId: 'params.id',
+        getObject: autoBindService(BackupArchiveService, 'getVmBackupArchive'),
+      },
+      { resource: 'sr', action: 'import:vm', objectIds: getRestoreSrIds },
+    ]),
+  ])
+  @SuccessResponse(200, 'OK')
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(invalidParameters.status, invalidParameters.description)
+  async estimateRestoreSize(
+    @Path() id: string,
+    @Body() body: EstimateRestoreSizeBody
+  ): Promise<XoVmBackupRestoreSizeEstimate> {
+    const archiveId = id as XoVmBackupArchive['id']
+    const { srId, targetByDiskUuid, useDifferentialRestore } = body
+
+    // the same checks as a restore, so that an estimate is refused exactly when the restore would be
+    const archive = await this.#backupArchiveService.getVmBackupArchive(archiveId)
+    this.restApi.getObject<XoSr>(srId as XoSr['id'], 'SR')
+    const mapVdisSrs = targetByDiskUuid && this.#getMapVdisSrs(archive, targetByDiskUuid)
+
+    return this.#backupArchiveService.estimateRestoreSize(archiveId, srId as XoSr['id'], {
+      ...(mapVdisSrs && { mapVdisSrs }),
+      ...(useDifferentialRestore !== undefined && { useDifferentialRestore }),
     })
   }
 

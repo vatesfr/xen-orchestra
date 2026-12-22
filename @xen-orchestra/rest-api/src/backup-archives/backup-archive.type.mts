@@ -57,6 +57,19 @@ export interface RestoreVmBody {
   vmNamePrefix?: string
 }
 
+/** The parameters of a restore which decide what it transfers: see `RestoreVmBody`. */
+export interface EstimateRestoreSizeBody {
+  /** SR on which the VM would be restored. */
+  srId: string
+  /**
+   * Restore target of each disk, keyed by one of the archive's `disks[].uuid`. A disk without entry would be copied onto `srId`.
+   * Incremental backups only: every disk of a full backup is copied onto `srId`.
+   */
+  targetByDiskUuid?: Record<string, RestoreVmDiskTarget>
+  /** Incremental backups only: reuse the data of the disks still present on the pool and transfer only the differences. */
+  useDifferentialRestore?: boolean
+}
+
 export interface HealthCheckBody {
   /** SR on which the archive is restored for the duration of the check. */
   srId: string

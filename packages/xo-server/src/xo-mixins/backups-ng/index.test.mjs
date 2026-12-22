@@ -1112,3 +1112,103 @@ describe('the backup executor in the main thread (backups.disableWorkers)', () =
     app.hooks.emit('stop')
   })
 })
+
+describe('estimateVmBackupRestoreSize()', () => {
+  const SR_ID = 'an-sr-id'
+  const METADATA_FILENAME = filenameOf(VM, '20260811T090000')
+  const ARCHIVE_ID = `${REMOTE_ID}/${METADATA_FILENAME}`
+  const SETTINGS = { mapVdisSrs: {}, useDifferentialRestore: true }
+
+  // `callProxyMethod` is only set for a repository attached to a proxy
+  const createBackupNgForEstimate = ({ callProxyMethod } = {}) => {
+    const proxy = callProxyMethod === undefined ? undefined : PROXY_ID
+    const app = {
+      callProxyMethod,
+      config: { getDuration },
+      // a full backup: its estimate is read from its metadata alone
+      getBackupsRemoteAdapter: () =>
+        new Disposable(() => {}, {
+          readVmBackupMetadata: async filename => {
+            assert.equal(filename, METADATA_FILENAME)
+            return { mode: 'full', size: 42 }
+          },
+        }),
+      getRemoteWithCredentials: async id => {
+        assert.equal(id, REMOTE_ID)
+        return { id: REMOTE_ID, options: 'some-options', proxy, url: 'file:///media/backup' }
+      },
+      getXapi: id => {
+        assert.equal(id, SR_ID)
+        return { getObject: () => ({ $id: SR_ID, uuid: 'sr-uuid' }) }
+      },
+      getXenServerIdByObject: () => 'a-server-id',
+      getXenServerWithCredentials: async () => ({
+        allowUnauthorized: true,
+        host: 'pool.example.org',
+        password: 'a-password',
+        username: 'a-user',
+      }),
+      hooks: new EventEmitter(),
+      registerJobExecutor() {},
+    }
+    return new BackupNg(app)
+  }
+
+  it('estimates in xo-server for a repository without a proxy', async () => {
+    const backupNg = createBackupNgForEstimate()
+
+    assert.deepEqual(await backupNg.estimateVmBackupRestoreSize(ARCHIVE_ID, SR_ID), { size: 42, disks: {} })
+  })
+
+  it('asks the proxy of the repository, with the parameters of a restore', async () => {
+    const calls = []
+    const backupNg = createBackupNgForEstimate({
+      callProxyMethod: async (proxyId, method, params) => {
+        calls.push({ proxyId, method, params })
+        return { size: 7, disks: {} }
+      },
+    })
+
+    assert.deepEqual(await backupNg.estimateVmBackupRestoreSize(ARCHIVE_ID, SR_ID, SETTINGS), { size: 7, disks: {} })
+    assert.deepEqual(calls, [
+      {
+        proxyId: PROXY_ID,
+        method: 'backup.estimateVmBackupRestoreSize',
+        params: {
+          backupId: METADATA_FILENAME,
+          remote: { url: 'file:///media/backup', options: 'some-options' },
+          settings: SETTINGS,
+          srUuid: 'sr-uuid',
+          xapi: {
+            allowUnauthorized: true,
+            credentials: { username: 'a-user', password: 'a-password' },
+            url: 'pool.example.org',
+          },
+        },
+      },
+    ])
+  })
+
+  it('asks to upgrade a proxy which does not know the method', async () => {
+    const backupNg = createBackupNgForEstimate({
+      callProxyMethod: async (_, method) => {
+        throw { code: -32601, message: `method not found: ${method}`, data: method } // eslint-disable-line no-throw-literal
+      },
+    })
+
+    await assert.rejects(backupNg.estimateVmBackupRestoreSize(ARCHIVE_ID, SR_ID), {
+      message: `the proxy ${PROXY_ID} is too old to estimate the size of a restore, upgrade it`,
+    })
+  })
+
+  it('forwards any other error of the proxy as is', async () => {
+    const error = new Error('the backup repository is unreachable')
+    const backupNg = createBackupNgForEstimate({
+      callProxyMethod: async () => {
+        throw error
+      },
+    })
+
+    await assert.rejects(backupNg.estimateVmBackupRestoreSize(ARCHIVE_ID, SR_ID), error)
+  })
+})

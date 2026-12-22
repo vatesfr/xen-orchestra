@@ -223,6 +223,27 @@ export type XoVmBackupArchive = {
   tags: string[]
 }
 
+/** What restoring one disk of a VM backup archive would transfer */
+export type XoVmBackupRestoreSizeEstimateDisk = {
+  /**
+   * - `transfer`: the whole disk is sent
+   * - `differential`: only the blocks changed since a snapshot on the destination pool are sent
+   * - `snapshot`: a snapshot on the destination pool already holds this backup, nothing is sent
+   * - `ignore` / `live-mount`: the disk is not copied
+   */
+  method: 'transfer' | 'differential' | 'snapshot' | 'ignore' | 'live-mount'
+  /** bytes */
+  size: number
+}
+
+/** How much data restoring a VM backup archive would transfer, data only, not the headers of the disk streams */
+export type XoVmBackupRestoreSizeEstimate = {
+  /** bytes, every disk included */
+  size: number
+  /** per disk, keyed by the `disks[].uuid` of the archive, empty for a full backup */
+  disks: Record<string, XoVmBackupRestoreSizeEstimateDisk>
+}
+
 // no `id` here: each archive type brands its own, an intersection of two brands would be `never`
 // and assignable to every other id
 type XoMetadataBackupArchive = {

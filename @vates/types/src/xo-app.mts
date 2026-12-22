@@ -28,6 +28,7 @@ import type {
   XoVm,
   XoVmBackupArchive,
   XoVmBackupJob,
+  XoVmBackupRestoreSizeEstimate,
   XoVmTemplate,
 } from './xo.mjs'
 import { VatesTask } from './lib/vates-task.mjs'
@@ -433,6 +434,15 @@ export type XoApp = EventEmitter & {
       vmNamePrefix?: string
     }
   ): Promise<XoVm['id']>
+  /**
+   * how much data `importVmBackupNg()` would transfer with the same parameters, without restoring anything: exact at
+   * the time of the call, a differential restore depends on the snapshots present on the destination pool then
+   */
+  estimateVmBackupRestoreSize(
+    backupId: XoVmBackupArchive['id'],
+    srId: XoSr['id'],
+    settings?: Pick<NonNullable<Parameters<XoApp['importVmBackupNg']>[2]>, 'mapVdisSrs' | 'useDifferentialRestore'>
+  ): Promise<XoVmBackupRestoreSizeEstimate>
   /* validate, apply and persist the configuration of a plugin */
   configurePlugin(id: string, configuration: unknown, mergeWithExisting?: boolean): Promise<void>
   /* connect a server (XCP-ng/XenServer) */
