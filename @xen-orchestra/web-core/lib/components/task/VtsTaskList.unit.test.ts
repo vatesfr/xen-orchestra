@@ -1,6 +1,7 @@
 import VtsTaskItem from '@core/components/task/VtsTaskItem.vue'
 import VtsTaskList from '@core/components/task/VtsTaskList.vue'
-import type { Task } from '@core/components/ui/task-item/UiTaskItem.vue'
+import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
+import UiTaskItem, { type Task } from '@core/components/ui/task-item/UiTaskItem.vue'
 import { createGlobalTestConfig } from '@core-test/create-global-test-config.ts'
 import { createTaskItem } from '@core-test/create-task-item.ts'
 import { mount } from '@vue/test-utils'
@@ -17,7 +18,15 @@ function createTasks(rootOverrides: Partial<Task> = {}) {
   ]
 }
 
-function mountTaskList(props: { selectedTaskId?: string; autoCollapseCompleted?: boolean; expandAll?: boolean } = {}) {
+function mountTaskList(
+  props: {
+    tasks?: Task[]
+    selectedTaskId?: string
+    showAbort?: boolean
+    autoCollapseCompleted?: boolean
+    expandAll?: boolean
+  } = {}
+) {
   return mount(VtsTaskList, { props: { tasks: createTasks(), ...props }, global: createGlobalTestConfig() })
 }
 
@@ -179,5 +188,34 @@ describe('autoCollapseCompleted', () => {
     await wrapper.setProps({ tasks: createTasks({ status: 'success', end: 100 }) })
 
     expect(getShownTaskIds(wrapper)).toEqual(['root', 'child', 'other'])
+  })
+})
+
+describe('showAbort', () => {
+  it('reserves the abort column of every task, subtasks included', () => {
+    const wrapper = mountTaskList({ showAbort: true, expandAll: true })
+
+    expect(wrapper.findAllComponents(UiTaskItem).map(item => item.props('showAbort'))).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+    ])
+  })
+
+  it('reserves no abort column by default', () => {
+    const wrapper = mountTaskList({ expandAll: true })
+
+    expect(wrapper.findAllComponents(UiTaskItem).some(item => item.props('showAbort'))).toBe(false)
+  })
+
+  it('emits abort with the id of the task whose abort button is clicked', async () => {
+    const wrapper = mountTaskList({ tasks: createTasks({ abortable: true }), showAbort: true })
+
+    // the first task item is the root
+    await wrapper.getComponent(UiTaskItem).getComponent(UiButtonIcon).trigger('click')
+
+    expect(wrapper.emitted('abort')).toEqual([['root']])
   })
 })

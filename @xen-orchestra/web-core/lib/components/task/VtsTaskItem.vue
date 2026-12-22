@@ -1,7 +1,15 @@
 <template>
   <VtsTreeItem :expanded :node-id="task.id" :has-children="hasSubTasks">
     <VtsTaskItemLabel :selected="isSelected" @toggle="emit('toggle')">
-      <UiTaskItem :task :show-eye-icon :show-unread :unread="isUnread" @select="id => select(id)" />
+      <UiTaskItem
+        :task
+        :show-eye-icon
+        :show-abort
+        :show-unread
+        :unread="isUnread"
+        @select="id => select(id)"
+        @abort="id => abort(id)"
+      />
     </VtsTaskItemLabel>
     <template v-if="hasSubTasks" #sublist>
       <VtsTaskListLevel :tasks="subTasks" />
@@ -26,7 +34,7 @@ const emit = defineEmits<{
   toggle: []
 }>()
 
-const { selectedTaskId, showEyeIcon, unreadTaskIds, select } = useTaskListContext()
+const { selectedTaskId, showEyeIcon, showAbort, unreadTaskIds, select, abort } = useTaskListContext()
 
 const subTasks = computed(() => task.subtasks ?? [])
 
