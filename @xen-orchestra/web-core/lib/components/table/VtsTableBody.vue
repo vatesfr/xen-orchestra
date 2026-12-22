@@ -1,12 +1,18 @@
 <template>
   <tbody ref="body">
-    <tr v-if="widestColumnWidths.length > 0" ref="columnSizerRow" aria-hidden="true">
+    <tr v-if="columnWidths.length > 0" ref="columnSizerRow" aria-hidden="true">
       <td
-        v-for="(width, index) of widestColumnWidths"
+        v-for="(width, index) of columnWidths"
         :key="index"
-        :style="{ minWidth: `${width}px` }"
+        :style="{ minWidth: flexibleColumns[index] ? '0px' : `${width}px` }"
         class="column-sizer"
-      />
+      >
+        <div
+          v-if="flexibleColumns[index]"
+          :style="{ gridTemplateColumns: `minmax(0, ${width}px)` }"
+          class="preferred-width"
+        />
+      </td>
     </tr>
     <tr v-if="topSpacerHeight > 0" aria-hidden="true" :style="{ height: `${topSpacerHeight}px` }" />
     <template v-for="row of visibleRows" :key="row.id">
@@ -49,7 +55,7 @@ const visibleRows = computed(() =>
   items.slice(startIndex.value, endIndex.value).map(item => ({ item, id: getItemId(item) }))
 )
 
-const widestColumnWidths = useWidestColumnWidths(
+const { columnWidths, flexibleColumns } = useWidestColumnWidths(
   () => (isVirtualized.value ? body.value : undefined),
   columnSizerRow,
   getItemElements,
@@ -61,5 +67,9 @@ const widestColumnWidths = useWidestColumnWidths(
 .column-sizer {
   box-sizing: border-box;
   padding: 0;
+}
+
+.preferred-width {
+  display: grid;
 }
 </style>
