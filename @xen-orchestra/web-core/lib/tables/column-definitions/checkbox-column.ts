@@ -6,6 +6,8 @@ import { h, type Ref } from 'vue'
 
 const COLUMN_WIDTH = '4rem'
 
+const CHECKBOX_TARGET_SCALE = 2.1
+
 export type CheckboxCellBindings = {
   selected: boolean
   disabled?: boolean
@@ -20,6 +22,7 @@ function renderHeadCheckbox(model: Ref<boolean | undefined>, options?: CheckboxH
   return h(UiCheckbox, {
     accent: 'brand',
     disabled: options?.disabled,
+    targetScale: CHECKBOX_TARGET_SCALE,
     modelValue: model.value,
     'onUpdate:modelValue': (value: boolean | undefined | string[]) => {
       model.value = value === true
@@ -31,6 +34,7 @@ function renderBodyCheckbox({ selected, disabled, onToggle }: CheckboxCellBindin
   return h(UiCheckbox, {
     accent: 'brand',
     disabled,
+    targetScale: CHECKBOX_TARGET_SCALE,
     modelValue: selected,
     'onUpdate:modelValue': onToggle,
   })
