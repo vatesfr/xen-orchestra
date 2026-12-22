@@ -70,6 +70,26 @@ export function findTaskById(tasks: FrontXoTask[], taskId: FrontXoTask['id']): F
   return undefined
 }
 
+export function isBackupRun(task: FrontXoTask): boolean {
+  return task.properties.name === 'backup run'
+}
+
+// the server refuses the abort of metadata backup runs
+const ABORTABLE_BACKUP_JOB_TYPES = ['backup', 'mirrorBackup']
+
+export function isAbortableBackupRun(task: FrontXoTask): boolean {
+  return isBackupRun(task) && ABORTABLE_BACKUP_JOB_TYPES.includes(task.properties.type as string)
+}
+
+function countByType(entries: FrontXoTask['infos'], type: string): number {
+  return entries?.filter(entry => (entry.data as { type?: string } | undefined)?.type === type).length ?? 0
+}
+
+export function isCleanupSkipRequested(task: FrontXoTask): boolean {
+  // a skip that failed is recorded as a warning, and can be requested again
+  return countByType(task.infos, 'cleanupSkipRequested') > countByType(task.warnings, 'cleanupSkipFailed')
+}
+
 export function getTaskRoute(taskId: FrontXoTask['id']): RouteLocationAsRelative {
   return {
     name: '/(site)/tasks',
