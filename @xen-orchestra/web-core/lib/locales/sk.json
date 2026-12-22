@@ -325,7 +325,6 @@
   "deploy-xoa-custom-ntp-servers": "Vlastné servery NTP (oddelené medzerami)",
   "deploy-xoa-status:configuring": "Konfigurácia XOA…",
   "deploy-xoa-status:importing": "Import XOA…",
-  "deploy-xoa-status:not-responding": "XOA nereaguje",
   "deploy-xoa-status:ready": "XOA je pripravene!",
   "deploy-xoa-status:starting": "Spúšťa sa XOA…",
   "deploy-xoa-status:waiting": "Čaká sa až XOA odpovie…",

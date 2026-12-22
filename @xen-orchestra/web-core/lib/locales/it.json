@@ -337,7 +337,6 @@
   "deploy-xoa-custom-ntp-servers": "Server NTP personalizzati (separati da spazi)",
   "deploy-xoa-status:configuring": "Sto configurando XOA…",
   "deploy-xoa-status:importing": "Sto importando XOA…",
-  "deploy-xoa-status:not-responding": "XOA non sta rispondendo",
   "deploy-xoa-status:ready": "XOA è pronto!",
   "deploy-xoa-status:starting": "Avviando XOA…",
   "deploy-xoa-status:waiting": "In attesa che XOA risponda…",

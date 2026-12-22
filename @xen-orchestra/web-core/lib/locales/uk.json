@@ -337,7 +337,6 @@
   "deploy-xoa-custom-ntp-servers": "Ваші NTP-сервери (розділені пробілом)",
   "deploy-xoa-status:configuring": "Налаштовуємо XOA…",
   "deploy-xoa-status:importing": "Імпортуємо XOA…",
-  "deploy-xoa-status:not-responding": "XOA не відповідає",
   "deploy-xoa-status:ready": "XOA готова!",
   "deploy-xoa-status:starting": "XOA запускається…",
   "deploy-xoa-status:waiting": "Чекаємо відповіді XOA…",

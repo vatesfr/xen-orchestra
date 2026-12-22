@@ -312,7 +312,6 @@
   "deploy-xoa-custom-ntp-servers": "Özel NTP sunucuları (boşlukla ayrılmış)",
   "deploy-xoa-status:configuring": "XOA yapılandırılıyor…",
   "deploy-xoa-status:importing": "XOA içe aktarılıyor…",
-  "deploy-xoa-status:not-responding": "XOA yanıt vermiyor",
   "deploy-xoa-status:ready": "XOA hazır!",
   "deploy-xoa-status:starting": "XOA başlatılıyor…",
   "deploy-xoa-status:waiting": "XOA'nın yanıt vermesi bekleniyor…",

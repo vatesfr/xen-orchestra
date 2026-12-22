@@ -337,7 +337,6 @@
   "deploy-xoa-custom-ntp-servers": "سرورهای NTP سفارشی (با فاصله از هم جدا شده اند)",
   "deploy-xoa-status:configuring": "پیکربندی XOA…",
   "deploy-xoa-status:importing": "وارد کردن XOA…",
-  "deploy-xoa-status:not-responding": "XOA پاسخی نمی دهد",
   "deploy-xoa-status:ready": "XOA آماده است!",
   "deploy-xoa-status:starting": "شروع XOA…",
   "deploy-xoa-status:waiting": "منتظر پاسخ XOA بمانید…",
