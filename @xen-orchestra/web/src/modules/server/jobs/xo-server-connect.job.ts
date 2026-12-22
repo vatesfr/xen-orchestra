@@ -34,6 +34,7 @@ export const useXoServerConnectJob = defineJob('server.connect', [xoServerIdsArg
       if (isRunning) {
         throw new JobRunningError(t('job:connect:in-progress'))
       }
+
       if (serverIds.length === 0 || serverIds.some(id => id.value === '')) {
         throw new JobError(t('job:server-connect:missing-server'))
       }

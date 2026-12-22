@@ -16,7 +16,7 @@ What you are about to build: a single `xen-orchestra` checkout containing the se
 
 This procedure is validated against a fresh **Debian 12 x64** install and works nearly identically on any dpkg-based system. RPM-based systems are close too, since most dependencies come from npm rather than the OS.
 
-In order to build xen-orchestra from sources, you will need at least 4GB of RAM.
+To build Xen Orchestra from sources, plan for at least 8 GB of RAM. With 4 GB, the build can run out of memory: see [Build troubleshooting](#heap-out-of-memory) for the fix.
 
 ## Requirements
 
@@ -191,6 +191,19 @@ rm -rf node_modules
 yarn
 yarn build
 `}</Terminal>
+
+### JavaScript heap out of memory {#heap-out-of-memory}
+
+On a machine with 4 GB of RAM, `yarn build` can stop with `JavaScript heap out of memory` (exit code 134). The type check of the XO 6 web interface needs more memory than Node.js allows by default on such a machine. You have two ways out:
+
+- give the VM more RAM (8 GB or more), then run `yarn build` again;
+- or raise Node.js's memory limit for the build:
+
+<Terminal shell title="build with a higher memory limit">{`
+NODE_OPTIONS=--max-old-space-size=4096 yarn build
+`}</Terminal>
+
+Use the same command each time you rebuild, including when [updating](#updating).
 
 ## sudo {#sudo}
 

@@ -70,12 +70,12 @@ describe('isRestricted', () => {
     expect(job.canRun).toBe(true)
   })
 
-  it('is not set for a host that cannot be disabled in its power state', () => {
+  it('is set even for a host that cannot be disabled in its power state', () => {
     currentUserMock.setAdmin(false)
 
     const job = mountDisableJob({ host: createHost({ power_state: HOST_POWER_STATE.HALTED }), evacuate: false })
 
-    expect(job.isRestricted).toBe(false)
+    expect(job.isRestricted).toBe(true)
     expect(job.canRun).toBe(false)
   })
 })

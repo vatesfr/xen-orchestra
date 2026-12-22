@@ -1,3 +1,5 @@
+import { useXoGroupCollection } from '@/modules/group/remote-resources/use-xo-group-collection.ts'
+import { useXoRoleCollection } from '@/modules/role/remote-resources/use-xo-role-collection.ts'
 import { xoUsersArg } from '@/modules/user/jobs/xo-user-args.ts'
 import { useXoCurrentUser } from '@/modules/user/remote-resources/use-xo-current-user.ts'
 import { type FrontXoUser, useXoUserCollection } from '@/modules/user/remote-resources/use-xo-user-collection.ts'
@@ -8,7 +10,11 @@ import { useI18n } from 'vue-i18n'
 export const useXoUserDeleteJob = defineJob('user.delete', [xoUsersArg], () => {
   const { t } = useI18n()
 
-  const { $context } = useXoUserCollection()
+  const { $context: userContext } = useXoUserCollection()
+
+  const { $context: groupContext } = useXoGroupCollection()
+
+  const { $context: roleContext } = useXoRoleCollection()
 
   const { currentUser } = useXoCurrentUser()
 
@@ -22,18 +28,20 @@ export const useXoUserDeleteJob = defineJob('user.delete', [xoUsersArg], () => {
         }
       })
 
-      $context.forceReload()
+      userContext.forceReload()
+      groupContext.forceReload()
+      roleContext.forceReload()
 
       return results
     },
 
     validate: (isRunning, users: FrontXoUser[]) => {
-      if (users.length === 0) {
-        throw new JobError(t('job:user-delete:missing-user'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:delete:in-progress'))
+      }
+
+      if (users.length === 0) {
+        throw new JobError(t('job:user-delete:missing-user'))
       }
 
       if (users.some(user => user.id === currentUser.value?.id)) {

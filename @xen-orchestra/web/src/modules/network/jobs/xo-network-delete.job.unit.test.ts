@@ -55,13 +55,13 @@ describe('isRestricted', () => {
     expect(job.canRun).toBe(false)
   })
 
-  it('is not set for a network that cannot be deleted while a physical PIF is connected to it', () => {
+  it('is set even for a network that cannot be deleted while a physical PIF is connected to it', () => {
     currentUserMock.setAdmin(false)
     xoCollectionsMock.pifs.value = [createPif({ $network: PHYSICAL_NETWORK.id })]
 
     const job = mountDeleteJob([PHYSICAL_NETWORK])
 
-    expect(job.isRestricted).toBe(false)
+    expect(job.isRestricted).toBe(true)
     expect(job.canRun).toBe(false)
   })
 })

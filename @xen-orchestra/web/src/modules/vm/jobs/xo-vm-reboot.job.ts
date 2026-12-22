@@ -32,13 +32,19 @@ export const useXoVmRebootJob = defineJob('vm.reboot', [xoVmsArg], () => {
     },
 
     validate: (isRunning, vms: FrontXoVm[]) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:vm-reboot:in-progress'))
+      }
+
       if (!vms || vms.length === 0) {
         throw new JobError(t('job:vm-reboot:missing-vm'))
       }
 
-      if (isRunning || areVmsOperationPending(vms, VM_OPERATIONS.CLEAN_REBOOT)) {
+      if (areVmsOperationPending(vms, VM_OPERATIONS.CLEAN_REBOOT)) {
         throw new JobRunningError(t('job:vm-reboot:in-progress'))
       }
+
+      requirePrivilege({ resource: 'vm', action: 'reboot:clean', objects: vms, knownFields: vmFields })
 
       if (notAllVmsAllowingOperation(vms, VM_OPERATIONS.CLEAN_REBOOT)) {
         throw new JobError(t('job:vm-reboot:bad-power-state'))
@@ -47,8 +53,6 @@ export const useXoVmRebootJob = defineJob('vm.reboot', [xoVmsArg], () => {
       if (vms.some(vm => vm.blockedOperations.clean_reboot)) {
         throw new JobError(t('job:vm-reboot:blocked-operation'))
       }
-
-      requirePrivilege({ resource: 'vm', action: 'reboot:clean', objects: vms, knownFields: vmFields })
     },
   }
 })

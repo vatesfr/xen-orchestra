@@ -31,16 +31,16 @@ export const useXoGroupUsersRemoveJob = defineJob('group.users.remove', [xoGroup
     },
 
     validate: (isRunning, groups: FrontXoGroup[], users: FrontXoUser[]) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:detach:in-progress'))
+      }
+
       if (groups.length === 0) {
         throw new JobError(t('job:group-users:missing-group'))
       }
 
       if (users.length === 0) {
         throw new JobError(t('job:group-users:missing-user'))
-      }
-
-      if (isRunning) {
-        throw new JobRunningError(t('job:detach:in-progress'))
       }
 
       if (groups.some(group => group.provider !== undefined)) {
