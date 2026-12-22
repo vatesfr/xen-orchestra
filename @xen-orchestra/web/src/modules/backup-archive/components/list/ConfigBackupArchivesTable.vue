@@ -28,6 +28,7 @@
 <script setup lang="ts">
 import BackupArchivesBulkActions from '@/modules/backup-archive/components/list/BackupArchivesBulkActions.vue'
 import { useBackupArchiveDelete } from '@/modules/backup-archive/composables/use-backup-archive-delete.composable.ts'
+import { useRestoreConfigBackupArchive } from '@/modules/backup-archive/composables/use-restore-config-backup-archive.composable.ts'
 import type { FrontXoConfigBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-config-backup-archive-collection.ts'
 import type { ConfigBackupArchiveFilterableData } from '@/modules/backup-archive/types/xo-backup-archive.type.ts'
 import { useXoBackupJobCollection } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
@@ -143,6 +144,14 @@ const { HeadCells, BodyCells } = useConfigBackupArchiveColumns({
     const { deleteBackupArchives, canDeleteBackupArchives, isDeletingBackupArchives, deleteBackupArchivesErrorMessage } =
       useBackupArchiveDelete(() => [backupArchive])
 
+    const {
+      restoreConfigBackupArchive,
+      canRestoreConfigBackupArchive,
+      isRestoringConfigBackupArchive,
+      restoreConfigBackupArchiveErrorMessage,
+      isRestoreConfigBackupArchiveRestricted,
+    } = useRestoreConfigBackupArchive(() => backupArchive)
+
     return {
       checkbox: r =>
         r({
@@ -170,6 +179,15 @@ const { HeadCells, BodyCells } = useConfigBackupArchiveColumns({
         r({
           onClick: () => (selectedBackupArchiveId.value = backupArchive.id),
           actions: [
+            {
+              label: t('action:restore'),
+              icon: 'fa:satellite',
+              onClick: () => restoreConfigBackupArchive(),
+              disabled: !canRestoreConfigBackupArchive.value,
+              busy: isRestoringConfigBackupArchive.value,
+              hint: restoreConfigBackupArchiveErrorMessage.value,
+              restricted: isRestoreConfigBackupArchiveRestricted.value,
+            },
             {
               label: t('action:delete'),
               icon: 'action:delete',
