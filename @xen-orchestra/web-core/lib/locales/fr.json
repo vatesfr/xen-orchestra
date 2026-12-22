@@ -504,6 +504,7 @@
   "cloud-config": "Cloud config",
   "cloud-init-config": "Configuration Cloud-init",
   "color-mode:auto": "Mode automatique",
+  "column-always-visible": "Cette colonne est toujours affichée",
   "coming-soon!": "Bientôt disponible !",
   "community": "Communauté",
   "community-name": "Communauté {name}",

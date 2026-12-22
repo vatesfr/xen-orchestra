@@ -4,9 +4,9 @@
       <slot />
       <VtsTableProperties
         :properties="visibilityControl.columns.value"
-        @toggle="visibilityControl.toggle"
-        @show-all="visibilityControl.showAll"
-        @hide-all="visibilityControl.hideAll"
+        @toggle="(columnId, visible) => visibilityControl?.toggle(columnId, visible)"
+        @show-all="visibilityControl.showAll()"
+        @hide-all="visibilityControl.hideAll()"
       />
     </div>
     <slot v-else />

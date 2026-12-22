@@ -69,6 +69,8 @@ const state = useTableState({
     rawVms.length === 0 ? t('no-vm-detected') : filteredVms.value.length === 0 ? { type: 'no-result' } : false,
 })
 
+const vmColumnVisibility = useTableColumnVisibility('vms')
+
 const vmSort = useTableSort({
   sortBy: {
     vm: (vm: VmFilterableData) => vm.name_label,
@@ -80,6 +82,7 @@ const vmSort = useTableSort({
   },
   defaultSort: { columnId: 'vm', direction: 'asc' },
   queryParam: 'vms.sort',
+  columnVisibility: vmColumnVisibility,
 })
 
 const { pageRecords: paginatedVms, paginationBindings } = usePagination('vms', filteredVms, { sort: vmSort })
@@ -96,8 +99,6 @@ const {
   pageItems: paginatedVms,
   getItemId: vm => vm.id,
 })
-
-const vmColumnVisibility = useTableColumnVisibility('vms')
 
 const { HeadCells, BodyCells } = useVmColumns({
   exclude: ['pool', 'lastBackupDate'],

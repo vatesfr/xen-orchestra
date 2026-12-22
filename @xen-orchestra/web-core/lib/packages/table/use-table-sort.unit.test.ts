@@ -1,4 +1,5 @@
-import type { ColumnSort } from '@core/packages/table/types.ts'
+import type { ColumnSort, TableColumnVisibility } from '@core/packages/table/types.ts'
+import { createTableColumnVisibility } from '@core/packages/table/use-table-column-visibility.ts'
 import { useTableSort } from '@core/packages/table/use-table-sort.ts'
 import { mountWithSetup, mountWithSetupResult } from '@core-test/mount-with-setup.ts'
 import { flushPromises } from '@vue/test-utils'
@@ -16,7 +17,12 @@ const vms: Vm[] = [
 function mountVmSort({
   defaultSort,
   queryParam,
-}: { defaultSort?: ColumnSort<'name' | 'vcpus'>; queryParam?: string } = {}) {
+  columnVisibility,
+}: {
+  defaultSort?: ColumnSort<'name' | 'vcpus'>
+  queryParam?: string
+  columnVisibility?: TableColumnVisibility
+} = {}) {
   const { result } = mountWithSetupResult(() => ({
     result: {
       sort: useTableSort({
@@ -26,6 +32,7 @@ function mountVmSort({
         },
         defaultSort,
         queryParam,
+        columnVisibility,
       }),
       route: useRoute(),
       router: useRouter(),
@@ -153,6 +160,38 @@ describe('defaultSort', () => {
 
       return () => null
     })
+  })
+})
+
+describe('with a columnVisibility', () => {
+  const defaultSort = { columnId: 'name', direction: 'asc' } as const
+
+  it.each([
+    { case: 'the default sort', defaultSort, expected: ['Backup', 'Database', 'Web'] },
+    { case: 'no sort without a default one', defaultSort: undefined, expected: ['Web', 'Database', 'Backup'] },
+  ])('goes back to $case while the sorted column is hidden', ({ defaultSort, expected }) => {
+    const columnVisibility = createTableColumnVisibility()
+    const { sort, readOrder } = mountVmSort({ defaultSort, columnVisibility })
+    sort.setSort('vcpus', 'desc')
+
+    columnVisibility.setVisible('vcpus', false)
+
+    expect(sort.activeSort.value).toEqual(defaultSort)
+    expect(readOrder()).toEqual(expected)
+
+    columnVisibility.setVisible('vcpus', true)
+
+    expect(sort.activeSort.value).toEqual({ columnId: 'vcpus', direction: 'desc' })
+    expect(readOrder()).toEqual(['Database', 'Web', 'Backup'])
+  })
+
+  it('keeps the default sort when its own column is hidden', () => {
+    const columnVisibility = createTableColumnVisibility()
+    const { sort } = mountVmSort({ defaultSort, columnVisibility })
+
+    columnVisibility.setVisible('name', false)
+
+    expect(sort.activeSort.value).toEqual(defaultSort)
   })
 })
 

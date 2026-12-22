@@ -21,7 +21,7 @@
         :aria-modal="uiStore.isSmall ? 'true' : undefined"
         :class="{ mobile: uiStore.isSmall, 'in-current-overlay': isInCurrentOverlay }"
         :mobile="uiStore.isSmall"
-        :properties
+        :properties="panelProperties"
         :style="uiStore.isSmall ? { transition: transformTransition } : undefined"
         class="vts-table-properties"
         @close="close(true)"
@@ -44,7 +44,7 @@ import { unrefElement } from '@vueuse/core'
 import { type ComponentPublicInstance, computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-defineProps<{
+const { properties } = defineProps<{
   properties: TableProperty[]
 }>()
 
@@ -59,6 +59,12 @@ const { t } = useI18n()
 const uiStore = useUiStore()
 
 const panelId = useId()
+
+const panelProperties = computed(() =>
+  properties.map(property =>
+    property.disabled ? { disabledReason: t('column-always-visible'), ...property } : property
+  )
+)
 
 const transformTransition = `transform ${PANEL_TRANSITION_DURATION}ms`
 
@@ -101,10 +107,6 @@ async function toggleOpen() {
 .vts-table-properties {
   z-index: var(--z-index-popup);
 
-  &.in-current-overlay {
-    z-index: var(--z-index-overlay-popup);
-  }
-
   &.mobile {
     position: fixed;
     inset: 0;
@@ -114,6 +116,10 @@ async function toggleOpen() {
     &.slide-leave-to {
       transform: translateX(100%);
     }
+  }
+
+  &.in-current-overlay {
+    z-index: var(--z-index-overlay-popup);
   }
 }
 </style>

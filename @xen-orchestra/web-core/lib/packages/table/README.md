@@ -176,7 +176,15 @@ Create the columns visibility with `useTableColumnVisibility(id)` and pass it to
 ```ts
 const userColumnVisibility = useTableColumnVisibility('users')
 
+const userSort = useTableSort({
+  sortBy: {
+    email: (user: User) => user.email,
+  },
+  columnVisibility: userColumnVisibility,
+})
+
 const { HeadCells, BodyCells } = useUserTableColumns({
+  sort: userSort,
   columnVisibility: userColumnVisibility,
   body: (user: User) => ({
     // ...
@@ -187,5 +195,6 @@ const { HeadCells, BodyCells } = useUserTableColumns({
 - Only the columns with a `label` are listed: a column definition sets it, usually to its `headerLabel` (`label: config?.headerLabel`). The others (checkbox, actions, buttons, inputs) always stay visible.
 - The first listed column is locked: it can't be hidden, so a table never ends up without a data column. The columns set removes it from `hiddenColumnIds` whenever it gets there (an older saved choice, a `setVisible` call), so `hiddenColumnIds` always lists the columns actually hidden.
 - The hidden columns are saved in the local storage under `<id>.hidden-columns` (`users.hidden-columns` here), like the page size of `usePagination` (`<id>.per-page`). A column added to the set later is shown, since only the hidden ones are saved.
+- If the table can be sorted, pass the same `columnVisibility` to `useTableSort`: while the column chosen by the user is hidden, the rows go back to the `defaultSort` (no sort without one), so they are never sorted by a column that the head doesn't show. The chosen sort applies again once its column is shown. The `defaultSort` applies even if its own column is hidden.
 
 The "Properties" button (`VtsTableProperties`) is rendered in the head of the actions column (`useActionColumn`), by `VtsActionHeaderCell`, which reads the columns with `useColumnVisibilityControl`. A columns set without an actions column gets no button: render `VtsTableProperties` yourself with the `visibilityControl` returned by the columns set (`undefined` without `columnVisibility`).

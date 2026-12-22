@@ -53,7 +53,11 @@ it('opens the panel of the properties from its button', async () => {
 
   const panel = await openPanel(wrapper)
 
-  expect(panel.props('properties')).toEqual(properties)
+  expect(panel.props('properties')).toEqual([
+    { ...properties[0], disabledReason: t('column-always-visible') },
+    properties[1],
+    properties[2],
+  ])
   expect(panel.props('mobile')).toBe(false)
   expect(getTrigger(wrapper).attributes('aria-expanded')).toBe('true')
 })
