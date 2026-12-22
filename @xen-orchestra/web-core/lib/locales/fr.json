@@ -153,6 +153,7 @@
   "action:go-back": "Revenir en arrière",
   "action:group": "Grouper",
   "action:hide": "Masquer",
+  "action:hide-all": "@:action:hide tout",
   "action:import": "Importer",
   "action:import-export": "Importer/Exporter",
   "action:install-app": "Installer {name}",
