@@ -42,7 +42,6 @@ import { icon } from '@core/icons'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
 import { useTableSort } from '@core/packages/table'
-import { type ActionItem } from '@core/tables/column-definitions/action-column.ts'
 import { usePifColumns } from '@core/tables/column-sets/pif-columns.ts'
 import { renderBodyCell } from '@core/tables/helpers/render-body-cell.ts'
 import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
@@ -165,7 +164,12 @@ const { HeadCells, BodyCells } = usePifColumns({
       errorMessage: reconfigureManagementErrorMessage,
     } = usePifManagementReconfigureModal(() => pif)
 
-    const { openModal: openMoveManagementModal, canRun: canMoveManagement } = usePifMoveManagementModal(() => pif)
+    const {
+      openModal: openMoveManagementModal,
+      canRun: canMoveManagement,
+      isRunning: isMovingManagement,
+      errorMessage: moveManagementErrorMessage,
+    } = usePifMoveManagementModal(() => pif)
 
     return {
       network: r =>
@@ -194,15 +198,14 @@ const { HeadCells, BodyCells } = usePifColumns({
               disabled: !canReconfigureManagement.value,
               busy: isReconfiguringManagement.value,
             },
-            ...(canMoveManagement.value
-              ? [
-                  {
-                    label: t('action:move-pif-management'),
-                    icon: 'status:primary-circle',
-                    onClick: () => openMoveManagementModal(),
-                  } satisfies ActionItem,
-                ]
-              : []),
+            {
+              label: t('action:move-pif-management'),
+              hint: moveManagementErrorMessage.value,
+              icon: canMoveManagement.value ? 'status:primary-circle' : 'status:primary-circle-disabled',
+              onClick: () => openMoveManagementModal(),
+              disabled: !canMoveManagement.value,
+              busy: isMovingManagement.value,
+            },
           ],
         }),
     }
