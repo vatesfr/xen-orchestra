@@ -27,19 +27,19 @@ export const useXoVifDeleteJob = defineJob('vif.delete', [xoVifsArg], () => {
     },
 
     validate: (isRunning, vifs: FrontXoVif[]) => {
-      if (!vifs || vifs.length === 0) {
-        throw new JobError(t('job:vif-delete:missing-vif'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:delete:in-progress'))
       }
 
-      if (vifs.some(vif => vif.attached)) {
-        throw new JobError(t('job:vif-delete:blocked-operation'))
+      if (!vifs || vifs.length === 0) {
+        throw new JobError(t('job:vif-delete:missing-vif'))
       }
 
       requirePrivilege({ resource: 'vif', action: 'delete', objects: vifs, knownFields: vifFields })
+
+      if (vifs.some(vif => vif.attached)) {
+        throw new JobError(t('job:vif-delete:blocked-operation'))
+      }
     },
   }
 })

@@ -30,12 +30,12 @@ export const useXoVmSnapshotDeleteJob = defineJob('vm-snapshot.delete', [xoVmSna
     },
 
     validate: (isRunning, snapshots: FrontXoVmSnapshot[]) => {
-      if (!snapshots || snapshots.length === 0) {
-        throw new JobError(t('job:snapshot-delete:missing-snapshot'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:delete:in-progress'))
+      }
+
+      if (!snapshots || snapshots.length === 0) {
+        throw new JobError(t('job:snapshot-delete:missing-snapshot'))
       }
 
       requirePrivilege({

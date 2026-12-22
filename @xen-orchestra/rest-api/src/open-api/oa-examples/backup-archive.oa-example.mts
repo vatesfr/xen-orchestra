@@ -70,6 +70,7 @@ export const backupArchive = {
   scheduleId: '8db1c2da-2635-436f-8f78-62079fea3aa6',
   size: 2058370,
   sizeOnDisk: 1048576,
+  transferredSize: 2058370,
   timestamp: 1758202182963,
   vm: {
     uuid: '7cf6150f-a978-09e6-6b41-0d1d41967bdc',
@@ -104,3 +105,5 @@ export const backupArchiveFiles = [
   { name: 'hosts', isFile: true, size: 221 },
   { name: 'passwd', isFile: true, size: 1872 },
 ]
+
+export const restoredVmId = { id: '613f541c-4bed-fc77-7ca8-2db6b68f079c' }

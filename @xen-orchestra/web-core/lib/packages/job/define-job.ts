@@ -82,7 +82,7 @@ export function defineJob<const TJobArgs extends JobArg[], TRunResult>(
       args.value.map<JobIdentity[]>((arg, index) => {
         const { toArray, identify } = jobArgs[index]
 
-        if (identify === false) {
+        if (identify === false || arg === undefined) {
           return [undefined]
         }
 

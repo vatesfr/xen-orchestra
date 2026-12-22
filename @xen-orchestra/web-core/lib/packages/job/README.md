@@ -42,8 +42,7 @@ const forceArg = defineJobArg<boolean>({
 ```typescript
 const myJob = defineJob('processItems', [userIdArg, itemsArg, optionsArg], () => ({
   validate(isRunning, userId, items) {
-    // You can use custom running check additional to internal one
-    if (isRunning || isProcessingItems(userId, items)) {
+    if (isRunning) {
       throw new JobRunningError('Items are being processed')
     }
 
@@ -53,6 +52,11 @@ const myJob = defineJob('processItems', [userIdArg, itemsArg, optionsArg], () =>
 
     if (!userId) {
       throw new JobError('User ID required')
+    }
+
+    // You can add your own running check to the internal one
+    if (isProcessingItems(userId, items)) {
+      throw new JobRunningError('Items are being processed')
     }
 
     if (!canProcessItems(userId, items)) {
@@ -75,6 +79,7 @@ When defining a job argument with `defineJobArg<string>({ toArray?: false })`, t
 - the `defineJob`'s `run` handler will receive a `string`
 - the `defineJob`'s `validate` handler will receive a `string | undefined`
 - the generated `useJob` will receive a `MaybeRefOrGetter<string | undefined>`
+- the `identify` function will receive a `string`: an `undefined` argument keeps `undefined` as its identity
 
 When defining a job argument with `defineJobArg<string>({ toArray: true })`, then:
 
@@ -104,7 +109,9 @@ const {
 
 Throw a `JobRestrictedError` from `validate` when the user is not allowed to run the job. `isRestricted` is then `true`, and `canRun` is `false`.
 
-`validate` stops at the first error it throws. Check the permission last: `isRestricted` is then `true` only when the permission is the one thing preventing the job from running.
+`validate` stops at the first error it throws. Check the permission as soon as its arguments are there: `isRestricted` is then `true` whatever else prevents the job from running.
+
+Throw your own `JobRunningError` before the permission check: `isRunning` then stays `true` for a user who is not allowed to run the job.
 
 ### Detaching a job from its caller
 

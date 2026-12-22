@@ -877,7 +877,7 @@ decorateClass(Vm, {
   destroy: [
     pRetry.wrap,
     function () {
-      return this._vdiDestroyRetryWhenInUse
+      return this._vmDestroyRetryWhenInUse
     },
   ],
   export: defer,
