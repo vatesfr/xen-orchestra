@@ -45,6 +45,7 @@ import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableSelection } from '@core/composables/table-selection.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
+import { useTableColumnVisibility } from '@core/packages/table'
 import { useRoleColumns } from '@core/tables/column-sets/role-columns.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -95,8 +96,11 @@ const {
   errorMessage: detachSelectedRolesErrorMessage,
 } = useXoRoleGroupsRemoveJob(selectedRoles, () => [group])
 
+const roleColumnVisibility = useTableColumnVisibility('group-roles')
+
 const { HeadCells, BodyCells } = useRoleColumns({
   exclude: ['group', 'users', 'groups'],
+  columnVisibility: roleColumnVisibility,
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

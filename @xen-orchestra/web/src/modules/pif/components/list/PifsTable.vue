@@ -41,7 +41,7 @@ import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
-import { useTableSort } from '@core/packages/table'
+import { useTableColumnVisibility, useTableSort } from '@core/packages/table'
 import { usePifColumns } from '@core/tables/column-sets/pif-columns.ts'
 import { renderBodyCell } from '@core/tables/helpers/render-body-cell.ts'
 import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
@@ -126,6 +126,8 @@ function getManagementIcon(pif: FrontXoPif) {
   }
 }
 
+const pifColumnVisibility = useTableColumnVisibility('pifs')
+
 const pifSort = useTableSort({
   sortBy: {
     network: (pif: FrontXoPif) => getNetwork(pif)?.name_label,
@@ -138,12 +140,14 @@ const pifSort = useTableSort({
   },
   defaultSort: { columnId: 'network', direction: 'asc' },
   queryParam: 'pifs.sort',
+  columnVisibility: pifColumnVisibility,
 })
 
 const { pageRecords: paginatedPifs, paginationBindings } = usePagination('pifs', filteredPifs, { sort: pifSort })
 
 const { HeadCells, BodyCells } = usePifColumns({
   exclude: ['selectItem'],
+  columnVisibility: pifColumnVisibility,
   body: (pif: FrontXoPif) => {
     const status = computed(() => getPifStatus(pif))
     const vlan = computed(() => getVlanData(pif.vlan))

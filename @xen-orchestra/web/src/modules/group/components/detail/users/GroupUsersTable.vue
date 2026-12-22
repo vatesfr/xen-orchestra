@@ -46,6 +46,7 @@ import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableSelection } from '@core/composables/table-selection.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
+import { useTableColumnVisibility } from '@core/packages/table'
 import { useUserColumns } from '@core/tables/column-sets/user-columns.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -96,8 +97,11 @@ const {
   errorMessage: detachSelectedUsersErrorMessage,
 } = useXoGroupUsersRemoveJob(() => [group], selectedUsers)
 
+const userColumnVisibility = useTableColumnVisibility('group-users')
+
 const { HeadCells, BodyCells } = useUserColumns({
   exclude: ['providers'],
+  columnVisibility: userColumnVisibility,
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

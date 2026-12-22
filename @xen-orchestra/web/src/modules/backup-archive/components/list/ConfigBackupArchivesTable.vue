@@ -45,7 +45,7 @@ import { useTableSelection } from '@core/composables/table-selection.composable.
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
-import { useTableSort } from '@core/packages/table'
+import { useTableColumnVisibility, useTableSort } from '@core/packages/table'
 import { useConfigBackupArchiveColumns } from '@core/tables/column-sets/config-backup-archive-columns.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { computed } from 'vue'
@@ -89,6 +89,8 @@ function getJobLabel(backupArchive: ConfigBackupArchiveFilterableData) {
   return job !== undefined ? (job.name ?? t('untitled')) : (backupArchive.jobName ?? backupArchive.jobId)
 }
 
+const configBackupArchiveColumnVisibility = useTableColumnVisibility('config-backup-archives')
+
 const configBackupArchiveSort = useTableSort({
   sortBy: {
     date: (backupArchive: ConfigBackupArchiveFilterableData) => backupArchive.timestamp,
@@ -98,6 +100,7 @@ const configBackupArchiveSort = useTableSort({
   },
   defaultSort: { columnId: 'date', direction: 'desc' },
   queryParam: 'config-backup-archives.sort',
+  columnVisibility: configBackupArchiveColumnVisibility,
 })
 
 const { pageRecords: paginatedBackupArchives, paginationBindings } = usePagination(
@@ -131,6 +134,7 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells } = useConfigBackupArchiveColumns({
+  columnVisibility: configBackupArchiveColumnVisibility,
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),
