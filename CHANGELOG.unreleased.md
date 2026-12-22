@@ -20,6 +20,7 @@
 - [XO6/RBAC] In the "Existing host" drawer of a pool, the hosts a user is not allowed to add to a pool stay listed but cannot be selected, with a "Permission required" hint, and "Existing host" is restricted when no host is allowed (PR [#11098](https://github.com/vatesfr/xen-orchestra/pull/11098))
 - [XO6/VM] In the VM creation form, the pools, templates, ISOs and affinity hosts you are not allowed to use are shown as restricted and can no longer be selected (PR [#11100](https://github.com/vatesfr/xen-orchestra/pull/11100))
 - [XO6/Tasks] Abort a running backup, replication or mirror backup job, and stop its cleanup, from the side panel of its task (PR [#11094](https://github.com/vatesfr/xen-orchestra/pull/11094))
+- [XO6/Backup archives] Restore a pool metadata backup archive (PR [#XXXXX](https://github.com/vatesfr/xen-orchestra/pull/XXXXX))
 
 ### Bug fixes
 

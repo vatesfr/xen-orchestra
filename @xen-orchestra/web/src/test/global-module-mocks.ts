@@ -31,6 +31,7 @@ vi.mock(import('@/modules/appliance/remote-resources/use-xoa-update-channels.ts'
 vi.mock(import('@/modules/backup-archive/composables/use-backup-archive-delete.composable.ts'), spyOnOriginal)
 vi.mock(import('@/modules/backup-archive/jobs/xo-backup-archive-delete.job.ts'), spyOnOriginal)
 vi.mock(import('@/modules/backup-archive/jobs/xo-backup-archive-health-check.job.ts'), spyOnOriginal)
+vi.mock(import('@/modules/backup-archive/jobs/xo-backup-archive-restore-pool-metadata.job.ts'), spyOnOriginal)
 vi.mock(import('@/modules/backup-archive/remote-resources/use-xo-config-backup-archive-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/backup-archive/remote-resources/use-xo-pool-backup-archive-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'), spyOnOriginal)

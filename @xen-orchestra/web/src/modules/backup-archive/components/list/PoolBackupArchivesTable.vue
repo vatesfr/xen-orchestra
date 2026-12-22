@@ -28,6 +28,7 @@
 <script setup lang="ts">
 import BackupArchivesBulkActions from '@/modules/backup-archive/components/list/BackupArchivesBulkActions.vue'
 import { useBackupArchiveDelete } from '@/modules/backup-archive/composables/use-backup-archive-delete.composable.ts'
+import { useRestorePoolBackupArchive } from '@/modules/backup-archive/composables/use-restore-pool-backup-archive.composable.ts'
 import type { FrontXoPoolBackupArchive } from '@/modules/backup-archive/remote-resources/use-xo-pool-backup-archive-collection.ts'
 import type { PoolBackupArchiveFilterableData } from '@/modules/backup-archive/types/xo-backup-archive.type.ts'
 import { useXoBackupRepositoryParsedUrl } from '@/modules/backup-repository/composables/use-xo-backup-repository-parsed-url.composable.ts'
@@ -144,6 +145,14 @@ const { HeadCells, BodyCells } = usePoolBackupArchiveColumns({
       deleteBackupArchivesErrorMessage,
     } = useBackupArchiveDelete(() => [backupArchive])
 
+    const {
+      restorePoolBackupArchive,
+      canRestorePoolBackupArchive,
+      isRestoringPoolBackupArchive,
+      restorePoolBackupArchiveErrorMessage,
+      isRestorePoolBackupArchiveRestricted,
+    } = useRestorePoolBackupArchive(() => backupArchive)
+
     return {
       checkbox: r =>
         r({
@@ -171,6 +180,15 @@ const { HeadCells, BodyCells } = usePoolBackupArchiveColumns({
         r({
           onClick: () => (selectedBackupArchiveId.value = backupArchive.id),
           actions: [
+            {
+              label: t('action:restore'),
+              icon: 'fa:satellite',
+              onClick: () => restorePoolBackupArchive(),
+              disabled: !canRestorePoolBackupArchive.value,
+              busy: isRestoringPoolBackupArchive.value,
+              hint: restorePoolBackupArchiveErrorMessage.value,
+              restricted: isRestorePoolBackupArchiveRestricted.value,
+            },
             {
               label: t('action:delete'),
               icon: 'action:delete',
