@@ -86,6 +86,19 @@ sudo systemctl restart xo-server
 
 XO 5 will now be served as the default UI.
 
+## Give access to XO 6 to users who are not administrators {#xo-6-non-admin-users}
+
+By default, users who are not administrators are redirected to XO 5 when they open XO 6. Since XO 6.12, you can let them use XO 6 with this setting of the `xo-server` configuration:
+
+```toml
+[xo6]
+allowNonAdminUsers = true
+```
+
+[Restart xo-server](#restart-the-service) to apply it.
+
+These users then only see the objects their [roles](../security/user-management/rbac.md) give them access to, and the actions they are not allowed to run are marked as restricted. The ACLs set in XO 5 do not apply in XO 6: assign roles to these users before you enable this setting.
+
 ## User to run XO-server as
 
 By default, XO-server runs as 'root'. You can change that by uncommenting these lines and choose whatever user/group you want:

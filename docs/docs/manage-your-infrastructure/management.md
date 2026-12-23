@@ -14,13 +14,13 @@ A pool page opens on its dashboard: host and VM status, alarms, the list of miss
 
 The other tabs cover the pool's building blocks:
 
-- **System**: identity and properties of the pool.
-- **Updates**: the missing patches of the pool and its [rolling pool update](#rolling-pool-update).
 - **Stats**: CPU, RAM, network and load charts over the last 10 minutes, 2 hours, week or year.
-- **Network**: pool-wide networks and host internal networks, each with a query builder and a details side panel. You can create networks (including bonded and host internal networks) and delete them; editing an existing network opens XO 5.
+- **System**: identity and properties of the pool.
+- **Network**: pool-wide networks, private networks and host internal networks, each with a query builder and a details side panel. You can create networks (including bonded, private and host internal networks) and delete them; editing an existing network is done in XO 5.
 - **Traffic rules**: all the traffic rules for a pool.
-- **Storage**: the pool's storage repositories, with connect, disconnect and delete actions (SR creation opens XO 5).
+- **Storage**: the pool's storage repositories, with connect, disconnect and delete actions. You can create LVM, EXT, SMB, local ISO and SMB ISO storage repositories; the other types are created in XO 5. Each storage repository has its own page, whose **VDIs** tab lists its disks and lets you create or import one.
 - **Tasks**: what happened on this pool.
+- **Updates**: the missing patches of the pool and its [rolling pool update](#rolling-pool-update).
 - **Hosts** and **VMs**: filtered lists scoped to this pool.
 
 From a pool you can also connect a new pool to Xen Orchestra (**Connect pool**, from the top level) and create a VM (**New VM**).
@@ -87,11 +87,13 @@ The host dashboard shows the quick info of the server: XCP-ng version, hardware 
 
 Two host tabs deserve a special mention:
 
-- **Console**: a live console to the XCP-ng host itself, with fullscreen mode, an option to open it chrome-less in a dedicated tab, and Ctrl+Alt+Del (a console clipboard is visible in the interface but marked coming soon).
+- **Console**: a live console to the XCP-ng host itself, with fullscreen mode, an option to open it chrome-less in a dedicated tab, Ctrl+Alt+Del, and a clipboard to send text to the console or get text from it.
 
 <UiShot light="/img/xo6/host-console-light.png" dark="/img/xo6/host-console-dark.png" alt="The host console" url="https://your-xo/v6/#/host/…/console" />
 
-- **Change state**: host power operations (start, shutdown) from the header of the page, plus enable, disable, PIF scanning and the bug-tools archive download from the host action menus.
+- **Stats**: CPU, RAM, network and load charts over the last 10 minutes, 2 hours, week or year.
+
+The power operations (start, reboot, smart reboot, shutdown, emergency shutdown) are in the header of the page. Its menu also lets you restart the toolstack, enable or disable the host, disable it and evacuate its VMs, detach or forget it, scan its PIFs and download its bug-tools archive.
 
 The remaining tabs (System, Network, Storage, Tasks, VMs) follow the same patterns as pools.
 
@@ -103,20 +105,23 @@ The VM page is where you will spend most of your time. Its dashboard gathers the
 
 ### Lifecycle
 
-The **Change state** menu in the header drives the VM lifecycle: pause, suspend, reboot, force reboot, shutdown and force shutdown (and start, or start on a specific host, for a halted VM). The VM action menu goes further: duplicate the VM, export it as XVA or OVA, snapshot it, or delete it.
+The header of the page drives the VM lifecycle: pause, suspend, reboot, force reboot, shutdown and force shutdown (and start, or start on a specific host, for a halted VM). The VM action menu goes further: edit the name, description and tags of the VM, migrate it to another host or pool, snapshot it, duplicate it (in its pool or to another one), export it as XVA or OVA, or delete it.
+
+In the VMs lists, you can select several VMs to change their state, snapshot them or delete them at once. Before a change of state, XO 6 shows the VMs that will be skipped, and why.
 
 <UiShot light="/img/xo6/vm-change-state-light.png" dark="/img/xo6/vm-change-state-dark.png" alt="VM power actions" url="https://your-xo/v6/#/vm/…/dashboard" />
 
 ### Console
 
-The **Console** tab is a full VNC console in the browser: fullscreen, open chrome-less in a new tab, and send Ctrl+Alt+Del (a two-way console clipboard is visible in the interface but marked coming soon).
+The **Console** tab is a full VNC console in the browser: fullscreen, open chrome-less in a new tab, send Ctrl+Alt+Del, and use the clipboard to send text to the VM or get text from it.
 
 <UiShot light="/img/xo6/vm-console-light.png" dark="/img/xo6/vm-console-dark.png" alt="The VM console" url="https://your-xo/v6/#/vm/…/console" />
 
-### Storage, network and snapshots
+### Storage, network, stats and snapshots {#storage-network-and-snapshots}
 
-- **VDIs**: the virtual disks of the VM, with real actions: create or attach a disk, connect and disconnect, migrate a VDI to another storage repository, export its content, detach or delete it.
+- **VDIs**: the virtual disks of the VM, with real actions: create or attach a disk, import a RAW or VHD file from your computer as a new disk, connect and disconnect, migrate a VDI to another storage repository, export its content, detach or delete it.
 - **Network**: its virtual interfaces, with connect, disconnect, delete and VIF creation.
+- **Stats**: CPU, RAM, network and disk charts over the last 10 minutes, 2 hours, week or year.
 - **Snapshots**: the snapshot history, with the last snapshot and last revert highlighted. Take a new snapshot, revert the VM to any of them, or delete them, directly from XO 6.
 
 <UiShot light="/img/xo6/vm-snapshots-light.png" dark="/img/xo6/vm-snapshots-dark.png" alt="VM snapshots" url="https://your-xo/v6/#/vm/…/snapshots" />
@@ -150,9 +155,26 @@ Everything is also available through the [REST API](../automation/restapi.md), w
 
 ## Users and administration
 
-The **Administration** tab of the sidebar covers who can access your Xen Orchestra. Since XO 6.12, **Users**, **Groups** and **Roles** are managed in XO 6: create and delete them, add users to groups, assign roles to users and groups, and create a role from a template with its privileges. Each user, group and role has its own detail page. Editing a user still happens in XO 5, and **LDAP/Auth providers** opens the authentication plugins.
+The **Administration** tab of the sidebar is reserved for administrators. It has four sections:
 
-<UiShot light="/img/xo6/administration-light.png" dark="/img/xo6/administration-dark.png" alt="The administration panel" url="https://your-xo/v6/#/admin/user-management/users" />
+- **Backup & Replication**: jobs, archives, backup repositories, logs and proxies. See [Backups in XO 6](../backups-and-dr/backups-in-xo6.md).
+- **V2V**: [migrate VMs from VMware](../migrate-from-vmware/v2v-migration-guide.md).
+- **User management**: users, groups, roles, and LDAP/Auth providers.
+- **Settings**: the [plugins](plugins/plugins.md) and, on XOA, the **Xen Orchestra Appliance** page, to [update XOA](../getting-started/updater.md#from-xo-6), register it and set its HTTP proxy.
+
+### Users, groups and roles
+
+Since XO 6.12, **Users**, **Groups** and **Roles** are managed in XO 6. This feature is in beta. You can:
+
+- create and delete users and groups, and choose which users belong to a group,
+- create a role from scratch or from a template, with its privileges, and delete it,
+- assign roles to users and groups.
+
+Each user, group and role has its own detail page. Some deletions are refused: your own user, a role that is still assigned, and a group synchronized from an external provider.
+
+Editing an existing user is not available in XO 6 yet: do it in XO 5.
+
+By default, users who are not administrators are redirected to XO 5: see [Give access to users who are not administrators](../getting-started/configuration.md#xo-6-non-admin-users).
 
 For the permission model itself (roles, scopes and delegation), see [RBAC](../security/user-management/rbac.md).
 

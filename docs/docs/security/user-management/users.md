@@ -4,7 +4,7 @@ sidebar_position: 2
 
 # Users
 
-<InterfaceNote>This page describes user management in the XO 5 interface. XO 6 currently lists users (with their groups and tokens); creating and editing them still happens here.</InterfaceNote>
+<InterfaceNote>This page describes user management in the XO 5 interface. Since XO 6.12, you can also create and delete users, groups and roles in XO 6 (beta), in **Administration → User management**: see [Users and administration](/manage-your-infrastructure/management.md#users-and-administration). Editing a user still happens here.</InterfaceNote>
 
 Xen Orchestra involves three distinct notions of "user account". Make sure you are looking at the right one:
 
