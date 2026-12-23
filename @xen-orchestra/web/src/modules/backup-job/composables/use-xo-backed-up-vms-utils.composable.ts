@@ -7,7 +7,10 @@ import {
   VM_EXPRESSION_KEY,
 } from '@/modules/backup-job/utils/backup-job-expression-context.util.ts'
 import { filterByQuery } from '@/modules/backup-job/utils/filter-by-query.util.ts'
-import { isBackupJobVmsSmartMode } from '@/modules/backup-job/utils/xo-backup-job.util.ts'
+import {
+  hasBackupJobSmartModeCriteria,
+  isBackupJobVmsSmartMode,
+} from '@/modules/backup-job/utils/xo-backup-job.util.ts'
 import { useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { useXoVmCollection, type FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { vmContainsNoBakTag } from '@/modules/vm/utils/xo-vm.util.ts'
@@ -54,25 +57,21 @@ export function useXoBackedUpVmsUtils(rawBackedUpVmsConfig: MaybeRefOrGetter<Fro
 
   const backedUpVmsCount = computed(() => backedUpVms.value.length)
 
+  const hasSmartModeCriteria = computed(() => hasBackupJobSmartModeCriteria(backedUpVmsConfig.value))
+
   const selectionType = computed((): BackupJobScopeType => {
     if (vmsExpression.value !== undefined) {
       return vmsExpression.value === ALL_EXPRESSION ? 'all' : 'smart'
     }
 
     if (isBackupJobVmsSmartMode(backedUpVmsConfig.value)) {
-      const { $pool, tags, power_state } = backedUpVmsConfig.value
-
-      return $pool === undefined && tags === undefined && power_state === undefined ? 'all' : 'smart'
+      return hasSmartModeCriteria.value ? 'smart' : 'all'
     }
 
     return 'manual'
   })
 
   const selectionTypeLabel = computed(() => getScopeTypeLabel(selectionType.value))
-
-  const hasSmartModeCriteria = computed(
-    () => isBackupJobVmsSmartMode(backedUpVmsConfig.value) && selectionType.value === 'smart'
-  )
 
   const smartModePools = computed(() => {
     if (!isBackupJobVmsSmartMode(backedUpVmsConfig.value) || backedUpVmsConfig.value.$pool === undefined) {

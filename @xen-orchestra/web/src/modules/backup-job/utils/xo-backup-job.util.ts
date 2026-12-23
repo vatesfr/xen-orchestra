@@ -116,3 +116,13 @@ export function isBackupJobVmsSmartMode(
 
   return !('id' in vmsConfig)
 }
+
+export function hasBackupJobSmartModeCriteria(vmsConfig: FrontXoVmBackupJob['vms'] | undefined): boolean {
+  if (!isBackupJobVmsSmartMode(vmsConfig)) {
+    return false
+  }
+
+  const { $pool, tags, power_state } = vmsConfig
+
+  return $pool !== undefined || tags !== undefined || power_state !== undefined
+}

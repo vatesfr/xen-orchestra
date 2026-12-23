@@ -20,6 +20,7 @@ import {
   getBackupJobStorageRepositoryInitialData,
 } from '@/modules/backup-job/utils/backup-job-target-initial-data.util.ts'
 import { getBackupJobTransferInitialData } from '@/modules/backup-job/utils/backup-job-transfer-initial-data.util.ts'
+import { hasBackupJobSmartModeCriteria } from '@/modules/backup-job/utils/xo-backup-job.util.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import type { FrontXoSchedule } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
@@ -46,6 +47,7 @@ function getVmBackupJobFormInitialData(
   formDataSet: BackupJobFormDataSet
 ): BackupJobFormDataSet {
   const vms = toBackupJobScope<FrontXoVm['id']>(backupJob.vms, VM_EXPRESSION_KEY)
+  const hasSmartModeCriteria = hasBackupJobSmartModeCriteria(backupJob.vms)
   const storageTargets: BackupJobStorageTarget[] = []
 
   if (hasBackupJobTarget(backupJob.remotes)) {
@@ -59,9 +61,10 @@ function getVmBackupJobFormInitialData(
   Object.assign(formDataSet.source, {
     dataSource: 'vm',
     mode: backupJob.mode,
-    scopeType: vms.scopeType,
+    scopeType: hasSmartModeCriteria ? 'smart' : vms.scopeType,
     vmIds: vms.ids,
     vmFilter: vms.filter,
+    smartModeVms: hasSmartModeCriteria ? backupJob.vms : undefined,
   })
 
   formDataSet.transfer = getBackupJobTransferInitialData(backupJob, general, schedule)

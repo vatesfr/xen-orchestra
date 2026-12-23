@@ -54,8 +54,13 @@
       :count-label="t('n-pools', { n: matchedPoolItems.length })"
       :overridden="wasDynamicSelection && overridden.poolFilter"
     />
+    <BackupJobFormSmartModeCriteria
+      v-if="smartModeCriteria !== undefined"
+      :vms="smartModeCriteria"
+      :items="matchedSelectionItems"
+    />
     <VtsQueryBuilderPreview
-      v-if="isDynamicVmSelection"
+      v-else-if="isDynamicVmSelection"
       :filter="form.formData.vmFilter"
       :schema="vmSelectionSchema"
       :items="matchedSelectionItems"
@@ -71,6 +76,7 @@
 
 <script lang="ts" setup>
 import BackupJobFormScopePreviewList from '@/modules/backup-job/components/form/BackupJobFormScopePreviewList.vue'
+import BackupJobFormSmartModeCriteria from '@/modules/backup-job/components/form/BackupJobFormSmartModeCriteria.vue'
 import BackupJobReviewScopePreview from '@/modules/backup-job/components/form/review/BackupJobReviewScopePreview.vue'
 import { useBackupJobReviewChanges } from '@/modules/backup-job/composables/use-backup-job-review-changes.composable.ts'
 import type {
@@ -137,6 +143,7 @@ const deletedPoolsLabel = computed(() =>
 const isDynamicPoolSelection = computed(() => form.hasPoolSelection.value && form.formData.scopeType === 'smart')
 
 const {
+  smartModeCriteria,
   vmSelectionSchema,
   matchedSelectionItems,
   selectedSelectionItems: selectedVmItems,

@@ -568,6 +568,23 @@ describe('toBackupJobPayload when editing', () => {
     return toBackupJobPayload(formDataSet, SCHEDULE_ID, true)
   }
 
+  it('does not send the VMs of a smart mode, so that its criteria are kept', () => {
+    const smartModeVms = { type: 'VM', tags: { __or: [['prod']] } }
+
+    expect(toEditPayload(createFormDataSet({ source: { scopeType: 'smart', smartModeVms } }))).toHaveProperty(
+      'vms',
+      undefined
+    )
+  })
+
+  it('replaces the criteria of a smart mode by the new selection', () => {
+    const smartModeVms = { type: 'VM', tags: { __or: [['prod']] } }
+
+    expect(
+      toEditPayload(createFormDataSet({ source: { scopeType: 'manual', vmIds: [VM_ID], smartModeVms } }))
+    ).toMatchObject({ vms: { id: { __or: [VM_ID] } } })
+  })
+
   it('removes the backup repositories of a VM backup with an empty pattern', () => {
     const payload = toEditPayload(createFormDataSet({ target: { storageTargets: ['storage-repository'] } }))
 
