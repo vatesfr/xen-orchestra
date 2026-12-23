@@ -15,23 +15,6 @@
       </div>
 
       <div class="row">
-        <span class="row-label typo-body-regular">{{ t('selector') }}</span>
-        <div class="selector">
-          <code class="selector-code typo-form-value-small">{{ selector }}</code>
-          <div class="selector-actions">
-            <VtsCopyButton :value="selector" />
-            <UiButtonIcon
-              icon="fa:arrow-up-right-from-square"
-              size="small"
-              accent="brand"
-              :disabled="selector === ''"
-              @click="openSelectorInNewTab()"
-            />
-          </div>
-        </div>
-      </div>
-
-      <div class="row">
         <span class="row-label typo-body-regular">{{ t('scope-preview') }}</span>
         <span v-if="!isUsable" class="typo-body-regular">{{ t('query-preview:unable-to-preview-scope') }}</span>
         <span v-else-if="items.length === 0" class="typo-body-regular">{{ t('query-preview:no-match') }}</span>
@@ -51,9 +34,7 @@
 </template>
 
 <script lang="ts" setup>
-import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
 import VtsQueryBuilderPreviewGroup from '@core/components/query-builder/VtsQueryBuilderPreviewGroup.vue'
-import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiCollapsibleList from '@core/components/ui/collapsible-list/UiCollapsibleList.vue'
 import UiLabel from '@core/components/ui/label/UiLabel.vue'
@@ -61,7 +42,7 @@ import UiObjectLink from '@core/components/ui/object-link/UiObjectLink.vue'
 import type { IconName } from '@core/icons'
 import type { QueryBuilderSchema } from '@core/packages/query-builder/types.ts'
 import { useQueryBuilder } from '@core/packages/query-builder/use-query-builder.ts'
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RouteLocationRaw } from 'vue-router'
 
@@ -94,22 +75,6 @@ watch(
 )
 
 const { rootGroup, isUsable } = useQueryBuilder(filterModel, () => schema)
-
-const selector = computed(() => {
-  if (!isUsable.value || items.length === 0) {
-    return ''
-  }
-
-  const ids = items.map(item => `id:${item.id}`)
-
-  return ids.length === 1 ? ids[0] : `|(${ids.join('\n')})`
-})
-
-function openSelectorInNewTab() {
-  const pre = document.createElement('pre')
-  pre.textContent = selector.value
-  window.open('', '_blank')?.document.body.appendChild(pre)
-}
 </script>
 
 <style lang="postcss" scoped>
@@ -124,36 +89,13 @@ function openSelectorInNewTab() {
 
   .row {
     display: grid;
-    grid-template-columns: 16rem 1fr;
+    grid-template-columns: 16rem minmax(0, 1fr);
     align-items: start;
     gap: 1.6rem;
   }
 
   .row-label {
     color: var(--color-neutral-txt-secondary);
-  }
-
-  .selector {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.8rem;
-  }
-
-  .selector-code {
-    flex: 1;
-    min-height: 3.2rem;
-    max-height: 16rem;
-    overflow-y: auto;
-    padding: 0.8rem 1.2rem;
-    white-space: pre-wrap;
-    word-break: break-all;
-    border-inline-start: 0.2rem solid var(--color-info-item-base);
-    background-color: var(--color-neutral-background-disabled);
-  }
-
-  .selector-actions {
-    display: flex;
-    gap: 0.4rem;
   }
 
   .items {

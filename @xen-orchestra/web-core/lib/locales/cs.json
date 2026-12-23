@@ -1840,7 +1840,6 @@
   "selected-vms": "Vybrané virt. stroje",
   "selected-vms-n": "Označené virt. stroje ({n})",
   "selection-query": "Dotaz výběru",
-  "selector": "Kolonka pro výběr",
   "self-signed-certificates": "Samy sebou podepsané certifikáty",
   "send-us-feedback": "Poskytnout nám zpětnou vazbu",
   "series-detail": "{name} · {direction}",
