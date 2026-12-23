@@ -66,11 +66,6 @@ async function setNbdPurposes($defer, networkRef, network, { nbd, insecureNbd })
 }
 
 export default class Network {
-  // shared by JSON-RPC network.set and the REST API's PATCH /networks/{id}, so that the NBD rules
-  // are written once
-  //
-  // the props are named after XoNetwork's fields, which the REST API exposes
-  //
   // the writes run one after the other, each one that succeeds registering its own rollback: a
   // failure on a later field restores the earlier ones, so a PATCH never leaves the network half
   // edited, and the caller gets the original error once the rollbacks are done. MTU comes last
