@@ -25,10 +25,10 @@ export function useWidestColumnWidths(
 
   const flexibleColumns = shallowRef<boolean[]>([])
 
-  const widestColumnWidths = shallowRef<number[]>([])
+  const columnWidths = shallowRef<number[]>([])
 
-  function setWidestColumnWidths(columnWidths: number[]) {
-    widestColumnWidths.value = keepIfEqual(widestColumnWidths.value, columnWidths)
+  function setColumnWidths(newColumnWidths: number[]) {
+    columnWidths.value = keepIfEqual(columnWidths.value, newColumnWidths)
   }
 
   function findFlexibleColumns() {
@@ -41,14 +41,16 @@ export function useWidestColumnWidths(
   }
 
   function forgetColumnWidths() {
-    setWidestColumnWidths(flexibleColumns.value.map(() => 0))
+    setColumnWidths(flexibleColumns.value.map(() => 0))
   }
 
   function keepWidestColumnWidths() {
-    setWidestColumnWidths(
-      flexibleColumns.value.map((isFlexible, index) =>
-        isFlexible ? 0 : Math.max(getColumnWidth(sizerRow.value?.cells[index]), widestColumnWidths.value[index] ?? 0)
-      )
+    setColumnWidths(
+      flexibleColumns.value.map((isFlexible, index) => {
+        const columnWidth = getColumnWidth(sizerRow.value?.cells[index])
+
+        return isFlexible ? columnWidth : Math.max(columnWidth, columnWidths.value[index] ?? 0)
+      })
     )
   }
 
@@ -72,5 +74,5 @@ export function useWidestColumnWidths(
 
   useResizeObserver(() => flexibleColumns.value.map((_, index) => sizerRow.value?.cells[index]), keepWidestColumnWidths)
 
-  return widestColumnWidths
+  return { columnWidths, flexibleColumns }
 }

@@ -5,6 +5,7 @@ import type { HeaderConfig } from '@core/tables/types.ts'
 import { h } from 'vue'
 
 export const useNumberColumn = defineColumn((headerConfig?: HeaderConfig) => ({
+  label: headerConfig?.headerLabel,
   renderHead: () => renderHeadCell(headerConfig?.headerLabel),
   renderBody: (number?: number | string, unit?: string) => h(VtsNumberCell, { unit }, () => number),
 }))

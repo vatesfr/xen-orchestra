@@ -39,7 +39,7 @@ import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableSelection } from '@core/composables/table-selection.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
-import { useTableSort } from '@core/packages/table'
+import { useTableColumnVisibility, useTableSort } from '@core/packages/table'
 import { useVmColumns } from '@core/tables/column-sets/vm-columns.ts'
 import { getNonEmptyTags } from '@core/utils/non-empty-tags.util.ts'
 import { sortTags } from '@core/utils/sort-tags.util.ts'
@@ -69,6 +69,8 @@ const state = useTableState({
     rawVms.length === 0 ? t('no-vm-detected') : filteredVms.value.length === 0 ? { type: 'no-result' } : false,
 })
 
+const vmColumnVisibility = useTableColumnVisibility('vms')
+
 const vmSort = useTableSort({
   sortBy: {
     vm: (vm: VmFilterableData) => vm.name_label,
@@ -80,6 +82,7 @@ const vmSort = useTableSort({
   },
   defaultSort: { columnId: 'vm', direction: 'asc' },
   queryParam: 'vms.sort',
+  columnVisibility: vmColumnVisibility,
 })
 
 const { pageRecords: paginatedVms, paginationBindings } = usePagination('vms', filteredVms, { sort: vmSort })
@@ -99,6 +102,7 @@ const {
 
 const { HeadCells, BodyCells } = useVmColumns({
   exclude: ['pool', 'lastBackupDate'],
+  columnVisibility: vmColumnVisibility,
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

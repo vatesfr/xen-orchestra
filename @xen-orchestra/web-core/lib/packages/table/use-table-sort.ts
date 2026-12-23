@@ -1,5 +1,11 @@
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
-import type { ColumnSort, ColumnSortDirection, ColumnSortValue, TableItemsSort } from '@core/packages/table/types.ts'
+import type {
+  ColumnSort,
+  ColumnSortDirection,
+  ColumnSortValue,
+  TableColumnVisibility,
+  TableItemsSort,
+} from '@core/packages/table/types.ts'
 import { compareStrings } from '@core/utils/compare-strings.util.ts'
 import { computed, type Ref, ref } from 'vue'
 
@@ -60,10 +66,12 @@ export function useTableSort<TItem, TSortableId extends string>({
   sortBy,
   defaultSort,
   queryParam,
+  columnVisibility,
 }: {
   sortBy: { [K in TSortableId]: (item: TItem) => ColumnSortValue }
   defaultSort?: ColumnSort<NoInfer<TSortableId>>
   queryParam?: string
+  columnVisibility?: TableColumnVisibility
 }): TableItemsSort<TItem, TSortableId> {
   const requestedSort = useRequestedSort(queryParam, defaultSort)
 
@@ -75,10 +83,14 @@ export function useTableSort<TItem, TSortableId extends string>({
     return isSortable(sort.columnId) && (sort.direction === 'asc' || sort.direction === 'desc')
   }
 
+  function isHidden(columnId: string) {
+    return columnVisibility !== undefined && columnVisibility.hiddenColumnIds.value.has(columnId)
+  }
+
   function getApplicableSort(): ColumnSort<TSortableId> | undefined {
     const sort = requestedSort.value
 
-    if (sort !== undefined && isApplicable(sort)) {
+    if (sort !== undefined && isApplicable(sort) && !isHidden(sort.columnId)) {
       return { columnId: sort.columnId, direction: sort.direction }
     }
 

@@ -8,6 +8,7 @@ import type { MaybeArray } from '@core/types/utility.type.ts'
 import { h } from 'vue'
 
 export const useTagColumn = defineColumn((config?: FixedWidthColumnConfig) => ({
+  label: config?.headerLabel,
   renderHead: () => renderHeadCell(config?.headerLabel),
   renderBody: (tag: MaybeArray<string>, accent: TagAccent = 'info', icon?: IconName) =>
     h(VtsTagCell, { tag, accent, icon, fixedWidth: config?.fixedWidth }),
