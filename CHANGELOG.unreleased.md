@@ -54,6 +54,7 @@
 
 - @vates/types minor
 - @xen-orchestra/acl minor
+- @xen-orchestra/async-map major
 - @xen-orchestra/backup-archive patch
 - @xen-orchestra/backups minor
 - @xen-orchestra/mixins patch
@@ -66,6 +67,7 @@
 - complex-matcher minor
 - xen-api patch
 - xo-server minor
+- xo-server-usage-report patch
 - xo-web minor
 
 <!--packages-end-->
