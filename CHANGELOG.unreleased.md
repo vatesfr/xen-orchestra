@@ -21,8 +21,8 @@
 - [XO6/VM] In the VM creation form, the pools, templates, ISOs and affinity hosts you are not allowed to use are shown as restricted and can no longer be selected (PR [#11100](https://github.com/vatesfr/xen-orchestra/pull/11100))
 - [XO6/Tasks] Abort a running backup, replication or mirror backup job, and stop its cleanup, from the side panel of its task (PR [#11094](https://github.com/vatesfr/xen-orchestra/pull/11094))
 - [XO6/VMs] Choose the columns shown in the VMs table from the "Properties" button of its actions column, and keep this choice in the browser (PR [#11123](https://github.com/vatesfr/xen-orchestra/pull/11123))
-- [REST API] The running tasks that can be aborted have `abortable: true`, and `POST /rest/v0/tasks/{id}/actions/abort` is refused with a 403 on the other ones (PR [#XXXXX](https://github.com/vatesfr/xen-orchestra/pull/XXXXX))
-- [Tasks] XO 5 and XO 6 offer to abort every task that can be, and only those: VM and mirror backup jobs, schedule sequences, VMware imports, and the restore and health check of a VM backup from a repository without a proxy (PR [#XXXXX](https://github.com/vatesfr/xen-orchestra/pull/XXXXX))
+- [REST API] The running tasks that can be aborted have `abortable: true`, and `POST /rest/v0/tasks/{id}/actions/abort` is refused with a 403 on the other ones (PR [#11139](https://github.com/vatesfr/xen-orchestra/pull/11139))
+- [Tasks] XO 5 and XO 6 offer to abort every task that can be, and only those: VM and mirror backup jobs, schedule sequences, VMware imports, and the restore and health check of a VM backup from a repository without a proxy (PR [#11139](https://github.com/vatesfr/xen-orchestra/pull/11139))
 
 ### Bug fixes
 
@@ -37,8 +37,8 @@
 - [XO5] Deleting a task from XO5 no longer fails with `cross-site request rejected` [Forum#12618](https://xcp-ng.org/forum/topic/12618/error-cross-site-request-rejected) (PR [#11097](https://github.com/vatesfr/xen-orchestra/pull/11097))
 - [XO6/User/Group] The users and groups cards of the side panel no longer show "0" and "No users attached" or "No group attached" while they load (PR [#11125](https://github.com/vatesfr/xen-orchestra/pull/11125))
 - [XO6/Tables] Tables and task lists with thousands of rows no longer freeze or crash the browser when all their rows are shown (PR [#11132](https://github.com/vatesfr/xen-orchestra/pull/11132))
-- [V2V] Aborting an import of several VMware VMs no longer starts the import of the VMs still waiting (PR [#XXXXX](https://github.com/vatesfr/xen-orchestra/pull/XXXXX))
-- [Schedules] A sequence aborted during its last job no longer ends as a success (PR [#XXXXX](https://github.com/vatesfr/xen-orchestra/pull/XXXXX))
+- [V2V] Aborting an import of several VMware VMs no longer starts the import of the VMs still waiting (PR [#11139](https://github.com/vatesfr/xen-orchestra/pull/11139))
+- [Schedules] A sequence aborted during its last job no longer ends as a success (PR [#11139](https://github.com/vatesfr/xen-orchestra/pull/11139))
 
 ### Packages to release
 
