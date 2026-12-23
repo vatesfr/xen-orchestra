@@ -145,6 +145,21 @@ describe('getBackupJobFormInitialData', () => {
           vmFilter: 'tags:prod',
         })
       })
+
+      it.each([
+        ['pools', { type: 'VM', $pool: { __or: ['pool-1'] } }],
+        ['tags', { type: 'VM', tags: { __not: { __or: [['dev']] } } }],
+        ['power state', { type: 'VM', power_state: 'Running' }],
+      ])('keeps the smart mode criteria on the %s', (_, vms) => {
+        expect(getData(createVmJob({ vms })).source).toMatchObject({ scopeType: 'smart', smartModeVms: vms })
+      })
+
+      it('targets every VM of a smart mode without criteria', () => {
+        const { scopeType, smartModeVms } = getData(createVmJob({ vms: { type: 'VM' } })).source
+
+        expect(scopeType).toBe('all')
+        expect(smartModeVms).toBeUndefined()
+      })
     })
 
     describe('storage targets', () => {

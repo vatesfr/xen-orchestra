@@ -2052,6 +2052,7 @@
   "skipped": "Ignoré",
   "skipped-vms": "Ignorées",
   "smart-mode": "Mode intelligent",
+  "smart-mode-criteria-edit-in-xo-5": "Les critères du @.lower:smart-mode ne sont modifiables que dans XO 5",
   "smb": "SMB",
   "smb-intended-for-windows": "Les remotes SMB sont destinés aux serveurs Windows. Pour les systèmes Linux, y compris la plupart des NAS utilisant Samba, utilisez NFS.",
   "smb-share-sample": "exemple : [adresse\\share]",

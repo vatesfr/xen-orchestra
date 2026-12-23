@@ -53,6 +53,10 @@
           />
           <BackupJobSourceVmTable v-else v-bind="bindings.vmIds" :vms :busy="!areVmsReady" />
         </template>
+        <template v-else-if="smartModeCriteria !== undefined">
+          <UiAlert accent="warning">{{ t('smart-mode-criteria-edit-in-xo-5') }}</UiAlert>
+          <BackupJobFormSmartModeCriteria :vms="smartModeCriteria" :items="matchedSelectionItems" />
+        </template>
         <BackupJobFormDynamicSelection
           v-else-if="bindings.scopeType.modelValue === 'smart'"
           v-bind="bindings.vmFilter"
@@ -82,6 +86,7 @@
 
 <script lang="ts" setup>
 import BackupJobFormRow from '@/modules/backup-job/components/form/BackupJobFormRow.vue'
+import BackupJobFormSmartModeCriteria from '@/modules/backup-job/components/form/BackupJobFormSmartModeCriteria.vue'
 import BackupJobFormCheckbox from '@/modules/backup-job/components/form/inputs/BackupJobFormCheckbox.vue'
 import BackupJobFormDynamicSelection from '@/modules/backup-job/components/form/inputs/BackupJobFormDynamicSelection.vue'
 import BackupJobFormRadio from '@/modules/backup-job/components/form/inputs/BackupJobFormRadio.vue'
@@ -93,6 +98,7 @@ import BackupJobSourceVmTable from '@/modules/backup-job/components/form/source/
 import type { BackupJobSourceForm } from '@/modules/backup-job/form/use-backup-job-source-form.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsOption from '@core/components/select/VtsOption.vue'
+import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiLabel from '@core/components/ui/label/UiLabel.vue'
 import { computed } from 'vue'
@@ -114,6 +120,7 @@ const {
   isMirror,
   isMetadata,
   hasVmSelection,
+  smartModeCriteria,
   vmSelectionSchema,
   matchedSelectionItems,
   pools,

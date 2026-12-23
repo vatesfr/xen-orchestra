@@ -1,4 +1,5 @@
 import type { useXoVmBackupArchiveCollection } from '@/modules/backup-archive/remote-resources/use-xo-vm-backup-archive-collection.ts'
+import BackupJobFormSmartModeCriteria from '@/modules/backup-job/components/form/BackupJobFormSmartModeCriteria.vue'
 import BackupJobFormCheckbox from '@/modules/backup-job/components/form/inputs/BackupJobFormCheckbox.vue'
 import BackupJobFormDynamicSelection from '@/modules/backup-job/components/form/inputs/BackupJobFormDynamicSelection.vue'
 import BackupJobFormSelect from '@/modules/backup-job/components/form/inputs/BackupJobFormSelect.vue'
@@ -24,6 +25,7 @@ import { findShownComponents } from '@/test/find-shown-components.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
+import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, reactive, ref } from 'vue'
 
@@ -108,6 +110,7 @@ function findRadioLabels(wrapper: VueWrapper) {
 }
 
 const SELECTIONS = [
+  BackupJobFormSmartModeCriteria,
   BackupJobSourceVmTable,
   BackupJobSourceBackupVmTable,
   BackupJobSourcePoolTable,
@@ -210,6 +213,13 @@ it('selects the pools of a metadata backup in a table', () => {
   expect(findSelection(mountSourceStep({ dataSource: 'metadata', scopeType: 'manual' }))).toEqual([
     BackupJobSourcePoolTable,
   ])
+})
+
+it('shows the smart mode criteria instead of a query', () => {
+  const wrapper = mountSourceStep({ scopeType: 'smart', smartModeVms: { type: 'VM', tags: { __or: [['prod']] } } })
+
+  expect(findSelection(wrapper)).toEqual([BackupJobFormSmartModeCriteria])
+  expect(wrapper.getComponent(UiAlert).text()).toBe(t('smart-mode-criteria-edit-in-xo-5'))
 })
 
 it('selects the objects with a query', () => {

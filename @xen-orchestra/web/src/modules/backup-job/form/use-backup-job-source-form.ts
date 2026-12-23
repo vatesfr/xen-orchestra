@@ -4,6 +4,8 @@ import {
   useBackupJobMirrorVms,
 } from '@/modules/backup-job/composables/use-backup-job-mirror-vms.composable.ts'
 import { useBackupJobScopeTypeOptions } from '@/modules/backup-job/composables/use-backup-job-scope-type-options.composable.ts'
+import { useXoBackedUpVmsUtils } from '@/modules/backup-job/composables/use-xo-backed-up-vms-utils.composable.ts'
+import type { FrontXoVmBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import type { BackupJobFormOption, BackupJobScopeType } from '@/modules/backup-job/types/backup-job-form.type.ts'
 import {
   type PoolExpressionContext,
@@ -48,6 +50,7 @@ export type BackupJobSourceFormData = {
   scopeType: BackupJobScopeType
   vmIds: FrontXoVm['id'][]
   vmFilter: string
+  smartModeVms?: FrontXoVmBackupJob['vms']
   poolIds: FrontXoPool['id'][]
   poolFilter: string
 }
@@ -120,7 +123,13 @@ export function useBackupJobSourceForm(
 
   const vmSelectionSchema = computed(() => (isMirror.value ? mirrorVmSchema : vmSchema))
 
-  const matchedVms = computed(() => filterByQuery(vms.value, formData.vmFilter))
+  const smartModeCriteria = computed(() => (formData.scopeType === 'smart' ? formData.smartModeVms : undefined))
+
+  const { backedUpVms: smartModeMatchedVms } = useXoBackedUpVmsUtils(() => smartModeCriteria.value ?? {})
+
+  const matchedVms = computed(() =>
+    smartModeCriteria.value !== undefined ? smartModeMatchedVms.value : filterByQuery(vms.value, formData.vmFilter)
+  )
 
   const selectedVms = computed(() => vms.value.filter(vm => formData.vmIds.includes(vm.id)))
 
@@ -174,7 +183,9 @@ export function useBackupJobSourceForm(
             () => t('select-at-least-one-object')
           ),
         },
-        vmFilter: dynamicSelectionRules(() => hasVmSelection.value && formData.scopeType === 'smart'),
+        vmFilter: dynamicSelectionRules(
+          () => hasVmSelection.value && formData.scopeType === 'smart' && smartModeCriteria.value === undefined
+        ),
         poolIds: {
           atLeastOne: withMessage(
             () => !hasPoolSelection.value || formData.scopeType !== 'manual' || formData.poolIds.length > 0,
@@ -313,6 +324,7 @@ export function useBackupJobSourceForm(
     isMetadata,
     isIncremental,
     hasVmSelection,
+    smartModeCriteria,
     vmSelectionSchema,
     matchedSelectionItems,
     selectedSelectionItems,

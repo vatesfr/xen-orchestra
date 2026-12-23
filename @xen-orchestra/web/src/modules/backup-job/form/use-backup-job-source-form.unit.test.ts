@@ -259,6 +259,23 @@ describe('matchedSelectionItems', () => {
   })
 })
 
+describe('smart mode criteria', () => {
+  const SMART_MODE_FORM_DATA: Partial<BackupJobSourceFormData> = {
+    scopeType: 'smart',
+    smartModeVms: { type: 'VM', tags: { __or: [['prod']] } },
+  }
+
+  it('matches the VMs meeting the criteria', () => {
+    const form = mountSourceForm(SMART_MODE_FORM_DATA)
+
+    expect(form.matchedSelectionItems.map(item => item.id)).toEqual([WEB_VM.id])
+  })
+
+  it('does not require a query', async () => {
+    expect(await mountSourceForm(SMART_MODE_FORM_DATA).validate()).toBe(true)
+  })
+})
+
 describe('selectedSelectionItems', () => {
   it('previews the manually selected VMs, with their pool', () => {
     const form = mountSourceForm({ scopeType: 'manual', vmIds: [WEB_VM.id] })

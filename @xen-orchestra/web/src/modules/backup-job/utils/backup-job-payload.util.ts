@@ -43,7 +43,7 @@ export type VmBackupJobPayload = BackupJobBasePayload & {
   type: 'backup'
   mode: 'delta' | 'full'
   compression: string | undefined
-  vms: BackupJobPattern
+  vms: BackupJobPattern | undefined
   srs: BackupJobPattern | undefined
 }
 
@@ -258,6 +258,14 @@ function getMirrorVmFilter(source: BackupJobSourceFormData): string | undefined 
   return toContextExpression(VM_EXPRESSION_KEY, source.vmFilter)
 }
 
+function getVmsPattern(source: BackupJobSourceFormData): BackupJobPattern | undefined {
+  if (source.scopeType === 'smart' && source.smartModeVms !== undefined) {
+    return undefined
+  }
+
+  return toPattern(source.scopeType, source.vmIds, toContextExpression(VM_EXPRESSION_KEY, source.vmFilter))
+}
+
 function toVmBackupJobPayload(
   { source, transfer, target, planning }: BackupJobFormDataSet,
   scheduleKey: string,
@@ -275,7 +283,7 @@ function toVmBackupJobPayload(
     mode: source.mode,
     compression: isIncremental ? undefined : transfer.compression,
     proxy: hasBackupRepository ? target.backupRepository.targetProxy : undefined,
-    vms: toPattern(source.scopeType, source.vmIds, toContextExpression(VM_EXPRESSION_KEY, source.vmFilter)),
+    vms: getVmsPattern(source),
     remotes: hasBackupRepository
       ? getBackupRepositoryPattern(target.backupRepository, ALL_EXPRESSION)
       : getRemovedTargetPattern(isEditing),
