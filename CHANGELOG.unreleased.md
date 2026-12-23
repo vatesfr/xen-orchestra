@@ -66,6 +66,7 @@
 - complex-matcher minor
 - xen-api patch
 - xo-server minor
+- xo-server-load-balancer patch
 - xo-web minor
 
 <!--packages-end-->
