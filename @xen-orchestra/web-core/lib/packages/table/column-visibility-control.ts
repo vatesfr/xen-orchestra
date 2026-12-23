@@ -1,5 +1,5 @@
 import type { Columns, TableColumnVisibility } from '@core/packages/table/types.ts'
-import { computed, type ComputedRef, inject, type InjectionKey, provide, toValue, watch } from 'vue'
+import { computed, type ComputedRef, inject, type InjectionKey, provide, toValue } from 'vue'
 
 export type ColumnVisibility = {
   id: string
@@ -28,39 +28,23 @@ export function createColumnVisibilityControl(
     })
   )
 
-  const lockedColumnId = computed(() => labelledColumns.value[0]?.id)
+  const hideableColumns = computed(() => labelledColumns.value.slice(1))
 
-  const hideableColumns = computed(() =>
-    labelledColumns.value
-      .filter(({ id }) => id !== lockedColumnId.value)
-      .map(({ id, label }) => ({ id, label, visible: !columnVisibility.hiddenColumnIds.value.has(id) }))
-  )
-
-  watch(
-    () => {
-      const columnId = lockedColumnId.value
-
-      return columnId !== undefined && columnVisibility.hiddenColumnIds.value.has(columnId) ? columnId : undefined
-    },
-    hiddenLockedColumnId => {
-      if (hiddenLockedColumnId !== undefined) {
-        columnVisibility.setVisible(hiddenLockedColumnId, true)
-      }
-    },
-    { immediate: true, flush: 'sync' }
-  )
+  columnVisibility.setHideableColumnIds(() => hideableColumns.value.map(column => column.id))
 
   function setAllVisible(visible: boolean) {
     hideableColumns.value.forEach(column => columnVisibility.setVisible(column.id, visible))
   }
 
   return {
-    columns: hideableColumns,
-    toggle: (columnId, visible) => {
-      if (hideableColumns.value.some(column => column.id === columnId)) {
-        columnVisibility.setVisible(columnId, visible)
-      }
-    },
+    columns: computed(() =>
+      hideableColumns.value.map(({ id, label }) => ({
+        id,
+        label,
+        visible: !columnVisibility.hiddenColumnIds.value.has(id),
+      }))
+    ),
+    toggle: (columnId, visible) => columnVisibility.setVisible(columnId, visible),
     showAll: () => setAllVisible(true),
     hideAll: () => setAllVisible(false),
   }

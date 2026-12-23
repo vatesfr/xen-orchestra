@@ -3,7 +3,7 @@ import { createTableColumnVisibility } from '@core/packages/table/use-table-colu
 import { useTableSort } from '@core/packages/table/use-table-sort.ts'
 import { mountWithSetup, mountWithSetupResult } from '@core-test/mount-with-setup.ts'
 import { flushPromises } from '@vue/test-utils'
-import { watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 type Vm = { name: string; vcpus: number }
@@ -183,6 +183,16 @@ describe('with a columnVisibility', () => {
 
     expect(sort.activeSort.value).toEqual({ columnId: 'vcpus', direction: 'desc' })
     expect(readOrder()).toEqual(['Database', 'Web', 'Backup'])
+  })
+
+  it('sorts by a column saved as hidden that can no longer be hidden', () => {
+    const columnVisibility = createTableColumnVisibility(ref(new Set(['vcpus'])))
+    columnVisibility.setHideableColumnIds(['name'])
+    const { sort } = mountVmSort({ defaultSort, columnVisibility })
+
+    sort.setSort('vcpus', 'desc')
+
+    expect(sort.activeSort.value).toEqual({ columnId: 'vcpus', direction: 'desc' })
   })
 
   it('keeps the default sort when its own column is hidden', () => {

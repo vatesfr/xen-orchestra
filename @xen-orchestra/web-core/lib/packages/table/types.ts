@@ -30,6 +30,7 @@ export type TableItemsSort<TItem, TSortableId extends string = string> = TableSo
 export type TableColumnVisibility = {
   hiddenColumnIds: Readonly<Ref<ReadonlySet<string>>>
   setVisible(columnId: string, visible: boolean): void
+  setHideableColumnIds(columnIds: MaybeRefOrGetter<string[]>): void
 }
 
 export type AreAllPropertiesOptional<T> = Record<string, never> extends T ? true : false

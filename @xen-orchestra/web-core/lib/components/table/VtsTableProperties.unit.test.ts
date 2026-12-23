@@ -123,3 +123,16 @@ it('closes the panel when the screen becomes small, giving the focus back to its
   expect(isPanelOpen(wrapper)).toBe(false)
   expect(document.activeElement).toBe(getTrigger(wrapper).element)
 })
+
+it('leaves the focus where it is when the screen becomes small once the panel is closed', async () => {
+  const wrapper = mountTableProperties()
+  const panel = await openPanel(wrapper)
+  getPropertyCheckbox(panel, 'Description').element.focus()
+  await getTrigger(wrapper).trigger('click')
+
+  setScreenWidth(SMALL_SCREEN_WIDTH)
+  await nextTick()
+
+  expect(isPanelOpen(wrapper)).toBe(false)
+  expect(document.activeElement).not.toBe(getTrigger(wrapper).element)
+})
