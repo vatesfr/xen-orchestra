@@ -353,6 +353,8 @@ export default class MigrateVm {
     })
     if (isRunning) {
       if (stopSource) {
+        // the snapshot does not follow the abort, and a subtask created after it would not see it
+        Task.abortSignal?.throwIfAborted()
         await Task.run({ properties: { name: 'stopping source VM' } }, async () => {
           // a clean shut down when the guest allows it: a power off leaves the file systems dirty
           const stoppedBy = await esxi.shutdown(vmId, { signal: Task.abortSignal })
