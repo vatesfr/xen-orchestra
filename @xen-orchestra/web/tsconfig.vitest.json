@@ -1,15 +1,20 @@
 {
   "extends": "./tsconfig.app.json",
+  // The tests and their helpers only: `tsconfig.app.json` checks all the app code, and including it here again cost
+  // several hundred MiB of heap. The app code the tests import is still checked here, and the declaration files are
+  // listed because nothing imports them
   "include": [
     "env.d.ts",
-    "./src/**/*",
-    "./src/**/*.vue",
+    "./src/**/*.d.ts",
+    "./src/**/*.unit.test.ts",
+    "./src/**/*.unit.spec.ts",
+    "./src/test/**/*",
     "../web-core/env.d.ts",
-    "../web-core/lib/**/*",
-    "../web-core/lib/**/*.vue",
+    "../web-core/lib/**/*.d.ts",
     "../web-core/test/**/*"
   ],
-  "exclude": ["../web-core/lib/**/*.unit.test.ts", "../web-core/lib/**/*.unit.spec.ts"],
+  // Otherwise inherited from `tsconfig.app.json`, which excludes the tests
+  "exclude": [],
   "compilerOptions": {
     "composite": false,
     "types": ["vitest/globals"],

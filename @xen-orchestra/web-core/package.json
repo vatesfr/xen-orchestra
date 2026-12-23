@@ -52,7 +52,7 @@
     "@types/novnc__novnc": "~1.5.0",
     "@vitejs/plugin-vue": "^6.0.0",
     "@vitest/ui": "^5.1.2",
-    "@vue/test-utils": "^2.4.11",
+    "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "^0.9.0",
     "happy-dom": "^20.0.0",
     "pinia": "^3.0.1",
