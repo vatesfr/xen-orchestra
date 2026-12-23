@@ -1568,16 +1568,17 @@ describe('scrub header trust', () => {
 
   test('a verified block keeps its header, only the date changes', async () => {
     await publish()
-    // TODO: once codecs are implemented, write a real brotli payload here: this
-    // test relies on decodeBlock skipping the hash check of non raw codecs
-    await writeHeader(buildBlockHeader(hash, BLOCK_SIZE, CODEC_BROTLI, 0))
+    // TODO: once codecs are implemented, write a real brotli payload here, to
+    // check a rewrite does not turn it back into a raw one
+    await writeHeader(buildBlockHeader(hash, BLOCK_SIZE, CODEC_RAW, 0))
     const before = Date.now()
 
     const disk = await createStoreDisk({ scrubEnabled: true })
     await disk.writeBlock({ index: 0, data })
 
+    assert.equal(disk.getBlocksCorrupted(), 0, 'not rewritten')
     const header = await readHeader()
-    assert.equal(header.codec, CODEC_BROTLI, 'codec kept')
+    assert.equal(header.codec, CODEC_RAW, 'codec kept')
     assert.equal(header.payloadHash, hash)
     assert.ok(header.verifiedAt >= before, 'date updated')
   })

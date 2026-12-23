@@ -179,15 +179,17 @@ export function decodeBlock(buffer: Buffer, expectedHash: BlockHash): { header: 
     throw new Error(`block hash mismatch: header says ${header.payloadHash}, expected ${expectedHash}`)
   }
 
-  const payload = buffer.subarray(HBD_HEADER_SIZE, expectedLength)
+  // TODO: when other codecs are supported, decode the payload here (decompress,
+  // decrypt) and check its hash; an authenticated encryption codec gets the
+  // same guarantee from its auth tag at decryption time
+  if (header.codec !== CODEC_RAW) {
+    throw new Error(`unsupported hbd block codec 0x${header.codec.toString(16)}`)
+  }
 
-  // Only raw payloads can be checked here. An authenticated encryption codec
-  // gets the same guarantee from its auth tag at decryption time.
-  if (header.codec === CODEC_RAW) {
-    const actualHash = sha256hex(payload)
-    if (actualHash !== expectedHash) {
-      throw new Error(`block corruption on read: expected ${expectedHash}, got ${actualHash}`)
-    }
+  const payload = buffer.subarray(HBD_HEADER_SIZE, expectedLength)
+  const actualHash = sha256hex(payload)
+  if (actualHash !== expectedHash) {
+    throw new Error(`block corruption on read: expected ${expectedHash}, got ${actualHash}`)
   }
 
   return { header, payload }
