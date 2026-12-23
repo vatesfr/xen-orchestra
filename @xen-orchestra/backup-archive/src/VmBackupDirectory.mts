@@ -45,7 +45,8 @@ export class VmBackupDirectory implements VmBackupInterface {
   #cacheExisted = false
 
   // Set by init(): a metadata file could not be loaded, so the disks and VDI directories it references
-  // are unknown: during this run, no disk is merged or deleted and no VDI directory is deleted as orphan.
+  // are unknown: during this run, no disk is merged or deleted and no VDI directory or root-level file (other than
+  // metadata) is deleted as orphan.
   #scanIncomplete = false
 
   // Set by init(): metadata files that could not be read (e.g. transient storage error). They may be
@@ -250,10 +251,18 @@ export class VmBackupDirectory implements VmBackupInterface {
       await this.#regenerateCache()
     }
 
-    // Delete root-level orphan files (stray xva, checksum, json, etc.), skip folders
+    // Delete root-level orphan files (stray xva, checksum, json, etc.), skip folders.
+    // When a metadata file could not be loaded, the files it references (e.g. the xva of a full backup) look
+    // orphan: only the orphan metadata files (invalid ones, unreadable ones being kept) are deleted during this run.
+    const removableOrphans = this.#scanIncomplete ? orphans.filter(orphan => orphan.endsWith('.json')) : orphans
+    if (remove && removableOrphans.length < orphans.length) {
+      this.opts.logWarn('some backup metadata could not be loaded, orphan files will not be deleted', {
+        path: this.rootPath,
+      })
+    }
     if (remove) {
       await asyncEach(
-        orphans,
+        removableOrphans,
         async (orphan: string) => {
           try {
             await this.handler.unlink(orphan)
@@ -277,7 +286,7 @@ export class VmBackupDirectory implements VmBackupInterface {
     // `removedFiles` lists the files this run removed, or would have removed if `remove` were set:
     // root-level orphans plus the files each archive deemed removable (e.g. the metadata of an
     // incomplete backup). Callers acting on it must therefore check `remove` themselves.
-    orphans.forEach(orphan => archiveRemovedFiles.add(orphan))
+    removableOrphans.forEach(orphan => archiveRemovedFiles.add(orphan))
     return {
       removedFiles: Array.from(archiveRemovedFiles),
       changedFiles: Array.from(changedFiles),

@@ -127,6 +127,50 @@ describe('VmBackupDirectory with full backups', { concurrency: 1 }, () => {
     assert.ok(!remainingFiles.includes('metadata.json'))
   })
 
+  test('clean() keeps a full backup whose metadata cannot be read', async () => {
+    await createFullBackupMetadata('full.json', 'full.xva')
+    await handler.writeFile(`${rootPath}/full.xva.checksum`, 'checksum')
+    // a real orphan: kept as well during this run, it cannot be told apart from the files of the unreadable backup
+    await handler.writeFile(`${rootPath}/orphan.xva`, 'orphan-content')
+
+    const originalReadFile = handler.readFile.bind(handler)
+    handler.readFile = async (path, opts) => {
+      if (typeof path === 'string' && path.endsWith('full.json')) {
+        throw Object.assign(new Error('Simulated transient storage error'), { code: 'EIO' })
+      }
+      return originalReadFile(path, opts)
+    }
+    const warnings = []
+    try {
+      await VmBackupDirectory.cleanVm(handler, rootPath, {
+        remove: true,
+        logWarn: message => warnings.push(message),
+        logInfo: () => {},
+      })
+    } finally {
+      handler.readFile = originalReadFile
+    }
+
+    assert.deepEqual((await handler.list(rootPath)).sort(), [
+      'full.json',
+      'full.xva',
+      'full.xva.checksum',
+      'orphan.xva',
+    ])
+    assert.ok(
+      warnings.includes('some backup metadata could not be loaded, orphan files will not be deleted'),
+      'skipping the deletion of orphan files must be logged'
+    )
+
+    // next run, the metadata is readable again: the backup is kept and the real orphan is deleted
+    await VmBackupDirectory.cleanVm(handler, rootPath, { remove: true, logWarn: () => {}, logInfo: () => {} })
+
+    const remainingFiles = await handler.list(rootPath)
+    assert.ok(remainingFiles.includes('full.json'))
+    assert.ok(remainingFiles.includes('full.xva'))
+    assert.ok(!remainingFiles.includes('orphan.xva'))
+  })
+
   test('clean() preserves cache.json.gz', async () => {
     await createFullBackupMetadata('backup1.json', 'backup1.xva')
     await handler.writeFile(
