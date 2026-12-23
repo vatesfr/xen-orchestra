@@ -1,3 +1,4 @@
+import { TASK_STATUS_TYPE } from '@/libs/xen-api/xen-api.enums.ts'
 import type {
   ObjectType,
   RawObjectType,
@@ -5,6 +6,7 @@ import type {
   RawXenApiRecord,
   TypeToRawType,
   XenApiRecord,
+  XenApiTask,
 } from '@/libs/xen-api/xen-api.types.ts'
 
 export const XEN_API_OBJECT_TYPES = {
@@ -79,4 +81,55 @@ export const buildXoObject = <T extends XenApiRecord<ObjectType>>(
     ...record,
     $ref: params.opaqueRef,
   } as T
+}
+
+const parseXmlRpcValue = (value: Element): unknown => {
+  const typedValue = value.firstElementChild
+
+  if (typedValue === null) {
+    return value.textContent
+  }
+
+  switch (typedValue.tagName) {
+    case 'array':
+      return Array.from(typedValue.querySelectorAll(':scope > data > value'), parseXmlRpcValue)
+    case 'boolean':
+      return typedValue.textContent === '1'
+    case 'double':
+    case 'i4':
+    case 'int':
+      return Number(typedValue.textContent)
+    case 'struct':
+      return Object.fromEntries(
+        Array.from(typedValue.children, ({ children: [name, memberValue] }) => [
+          name.textContent,
+          parseXmlRpcValue(memberValue),
+        ])
+      )
+    default:
+      return typedValue.textContent
+  }
+}
+
+export const getTaskResult = ({ status, result, error_info }: Pick<XenApiTask, 'status' | 'result' | 'error_info'>) => {
+  if (status === TASK_STATUS_TYPE.FAILURE) {
+    const [code, ...params] = error_info
+    throw Object.assign(new Error(code), { data: params })
+  }
+
+  if (status === TASK_STATUS_TYPE.CANCELLED) {
+    throw new Error('task cancelled')
+  }
+
+  if (result === '') {
+    return result
+  }
+
+  const document = new DOMParser().parseFromString(result, 'text/xml')
+
+  if (document.querySelector('parsererror') !== null) {
+    throw new Error(`cannot parse task result: ${result}`)
+  }
+
+  return parseXmlRpcValue(document.documentElement)
 }

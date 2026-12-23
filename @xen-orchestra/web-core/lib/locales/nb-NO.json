@@ -337,7 +337,6 @@
   "deploy-xoa-custom-ntp-servers": "Tilpassede NTP-servere (atskilt med mellomrom)",
   "deploy-xoa-status:configuring": "Konfigurerer XOA…",
   "deploy-xoa-status:importing": "Importerer XOA…",
-  "deploy-xoa-status:not-responding": "XOA svarer ikke",
   "deploy-xoa-status:ready": "XOA er klar!",
   "deploy-xoa-status:starting": "Starter XOA…",
   "deploy-xoa-status:waiting": "Venter på at XOA skal svare…",

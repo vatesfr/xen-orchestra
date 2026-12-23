@@ -10,6 +10,7 @@ import { createVdiOperations } from '@/libs/xen-api/operations/vdi-operations.ts
 import { createVifOperations } from '@/libs/xen-api/operations/vif-operations.ts'
 import { createVmOperations } from '@/libs/xen-api/operations/vm-operations.ts'
 import { createVtpmOperations } from '@/libs/xen-api/operations/vtpm-operations.ts'
+import { TASK_STATUS_TYPE } from '@/libs/xen-api/xen-api.enums.ts'
 import type {
   ObjectType,
   ObjectTypeToRecord,
@@ -24,8 +25,10 @@ import type {
   XenApiRecordEvent,
   XenApiRecordLoadErrorEvent,
   XenApiRecordModEvent,
+  XenApiTask,
 } from '@/libs/xen-api/xen-api.types.ts'
-import { buildXoObject, typeToRawType } from '@/libs/xen-api/xen-api.utils.ts'
+import { buildXoObject, getTaskResult, typeToRawType } from '@/libs/xen-api/xen-api.utils.ts'
+import { noop } from '@vueuse/core'
 import { JSONRPCClient } from 'json-rpc-2.0'
 
 export default class XenApi {
@@ -89,6 +92,40 @@ export default class XenApi {
 
   call = <T>(method: string, args: unknown[] = []): Promise<T> => {
     return this.request(method, [this._sessionId, ...args])
+  }
+
+  callAsync = async <T>(
+    method: string,
+    args: unknown[] = [],
+    { onProgress, signal }: { onProgress?: (progress: number) => void; signal?: AbortSignal } = {}
+  ): Promise<T> => {
+    signal?.throwIfAborted()
+
+    const taskRef = await this.call<XenApiTask['$ref']>(`Async.${method}`, args)
+
+    const cancelTask = () => this.call('task.cancel', [taskRef]).catch(noop)
+    signal?.addEventListener('abort', cancelTask, { once: true })
+    if (signal?.aborted) {
+      cancelTask()
+    }
+
+    try {
+      let task = await this.call<XenApiTask>('task.get_record', [taskRef])
+      while (task.status === TASK_STATUS_TYPE.PENDING || task.status === TASK_STATUS_TYPE.CANCELLING) {
+        onProgress?.(task.progress)
+        await new Promise(resolve => setTimeout(resolve, 1e3))
+        task = await this.call<XenApiTask>('task.get_record', [taskRef])
+      }
+
+      this.call('task.destroy', [taskRef]).catch(noop)
+
+      return getTaskResult(task) as T
+    } catch (error) {
+      signal?.throwIfAborted()
+      throw error
+    } finally {
+      signal?.removeEventListener('abort', cancelTask)
+    }
   }
 
   async getResource(

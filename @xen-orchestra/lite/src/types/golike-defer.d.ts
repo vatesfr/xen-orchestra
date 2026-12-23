@@ -6,7 +6,7 @@ declare module 'golike-defer' {
     onSuccess: (cb: Cb) => void
   }
 
-  function defer<T, A extends Array<unknown>>(fn: ($defer: Defer, ...args: A) => Promise<T> | T): () => Promise<T> | T
+  function defer<R, A extends Array<unknown>>(fn: ($defer: Defer, ...args: A) => R): (...args: A) => R
 
   export { defer }
 }

@@ -337,7 +337,6 @@
   "deploy-xoa-custom-ntp-servers": "Mukautetut NTP-palvelimet (välilyönnein erotettuina)",
   "deploy-xoa-status:configuring": "Määritetään XOA:ta…",
   "deploy-xoa-status:importing": "Tuodaan XOA:ta…",
-  "deploy-xoa-status:not-responding": "XOA ei vastaa",
   "deploy-xoa-status:ready": "XOA on valmis!",
   "deploy-xoa-status:starting": "Käynnistetään XOA:ta…",
   "deploy-xoa-status:waiting": "Odotetaan XOA:n vastausta…",
