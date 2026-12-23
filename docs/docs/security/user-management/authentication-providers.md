@@ -244,6 +244,13 @@ To access advanced options:
 
 #### Enabling Passkeys in XOA with Keycloak
 
+:::warning Don't lock yourself out
+If Keycloak is unreachable, nobody can sign in through it. Plan a way back in before you rely on it:
+
+- **Keep a local admin account.** Enabling `auth-oidc` doesn't disable password login: the XOA login page still offers **Sign in with password**. Keep at least one [built-in](#built-in) _admin_ account with a password, store its credentials somewhere safe, and consider protecting it with [TOTP](#otp-authentication-2fa).
+- **Don't host Keycloak only on the pool that XOA manages.** A Rolling Pool Update or a host reboot can stop or migrate its VM, locking you out of XOA right when you need it. Run it on separate hardware or another pool, ideally as several instances behind a load balancer.
+:::
+
 ##### Generating certificates
 
 To support passkeys in XOA, the Keycloak server must expose its OIDC endpoints over HTTPS.
