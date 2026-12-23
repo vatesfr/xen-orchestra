@@ -108,6 +108,24 @@ export const followCurrentTaskAbort = task => {
   return task
 }
 
+/**
+ * The root task of a VM restore run by this process, which can be aborted on its own or through its caller.
+ *
+ * @param {object} params
+ * @param {(opts: { abort: (reason?: unknown) => void }) => (event: object) => void} params.createOnProgress
+ * @param {object} params.properties
+ * @returns {Task}
+ */
+export const createRestoreTask = ({ createOnProgress, properties }) => {
+  const task = new Task({
+    properties,
+    onProgress: createOnProgress({ abort: reason => task.abort(reason) }),
+    // otherwise the transfer of a restore aborted while reading the backup would still run
+    skipSubtasksAfterAbort: true,
+  })
+  return followCurrentTaskAbort(task)
+}
+
 const extractIdsFromSimplePattern = pattern => {
   if (pattern === null || typeof pattern !== 'object') {
     return
@@ -755,28 +773,28 @@ export default class BackupNg {
         result = await Disposable.use(app.getBackupsRemoteAdapter(remote), async adapter => {
           const metadata = await adapter.readVmBackupMetadata(metadataFilename)
 
-          const onLogFct = app.tasks.createExternalProgressHandler({
-            onRootTaskStart: log => {
-              this._runningRestores.add(log.id)
-              rootTaskId = log.id
-            },
-            onTaskUpdate: (log, event) => {
-              handleBackupLog(log, event)
-            },
-          })
-
-          return followCurrentTaskAbort(
-            new Task({
-              properties: {
-                name: 'restore',
-                backupId: id,
-                jobId: metadata.jobId,
-                srId,
-                time: metadata.timestamp,
+          const createOnProgress = ({ abort }) =>
+            app.tasks.createExternalProgressHandler({
+              abort,
+              onRootTaskStart: log => {
+                this._runningRestores.add(log.id)
+                rootTaskId = log.id
               },
-              onProgress: onLogFct,
+              onTaskUpdate: (log, event) => {
+                handleBackupLog(log, event)
+              },
             })
-          ).run(async () =>
+
+          return createRestoreTask({
+            createOnProgress,
+            properties: {
+              name: 'restore',
+              backupId: id,
+              jobId: metadata.jobId,
+              srId,
+              time: metadata.timestamp,
+            },
+          }).run(async () =>
             new ImportVmBackup({
               adapter,
               // the mounts outlive this restore, so they get their own handler and their own
@@ -1099,18 +1117,33 @@ export default class BackupNg {
     return backupsByVmByRemote
   }
 
+  /**
+   * A restore delegated to a proxy does not follow the abort.
+   *
+   * @param {XoVmBackupArchive['id']} backupId
+   * @returns {Promise<boolean>}
+   */
+  async isVmRestoreAbortable(backupId) {
+    const { proxy } = await this._app.getRemote(parseVmBackupId(backupId).remoteId)
+    return proxy === undefined
+  }
+
   async checkVmBackupNg(backupId, srId, settings) {
     if (hasLiveMountTarget(settings?.mapVdisSrs)) {
       // the restored VM is destroyed at the end of the check, which would leave the mount behind
       throw invalidParameters('a backup health check cannot live mount a disk')
     }
 
+    const abortable = await this.isVmRestoreAbortable(backupId)
     await followCurrentTaskAbort(
-      this._app.tasks.create({
-        name: 'VM Backup Health Check',
-        objectId: backupId,
-        type: 'backup.vm.healthCheck',
-      })
+      this._app.tasks.create(
+        {
+          name: 'VM Backup Health Check',
+          objectId: backupId,
+          type: 'backup.vm.healthCheck',
+        },
+        { abortable }
+      )
     ).run(async () => {
       const app = this._app
       const xapi = app.getXapi(srId)
@@ -1122,6 +1155,8 @@ export default class BackupNg {
 
       const restoredVm = xapi.getObject(restoredId)
       try {
+        // the steps of the check are subtasks created from here, which would not follow an abort landed before
+        Task.abortSignal.throwIfAborted()
         await new HealthCheckVmBackup({
           restoredVm,
           xapi,

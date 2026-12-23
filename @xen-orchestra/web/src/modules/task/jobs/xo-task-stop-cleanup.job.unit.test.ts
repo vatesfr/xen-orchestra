@@ -23,6 +23,7 @@ const skipFailed = { message: 'cleanup skip failed', data: { type: 'cleanupSkipF
 const createAbortedRun = (type: string, overrides: Partial<FrontXoTask> = {}) =>
   createTask({
     id: 'run-1' as FrontXoTask['id'],
+    abortable: true,
     abortionRequestedAt: 1,
     properties: { name: 'backup run', type },
     ...overrides,
@@ -68,18 +69,22 @@ describe('validate', () => {
       errorMessage: t('job:task-stop-cleanup:missing-task'),
     },
     {
-      name: 'cannot run on a metadata backup run',
-      mountJob: () => mountStopCleanupJob(createAbortedRun('metadataBackup')),
+      name: 'cannot run on a backup run that is not abortable',
+      mountJob: () => mountStopCleanupJob(createAbortedRun('metadataBackup', { abortable: undefined })),
       errorMessage: t('job:task-stop-cleanup:not-abortable'),
     },
     {
-      name: 'cannot run on a task that is not a backup run',
-      mountJob: () => mountStopCleanupJob(createTask({ abortionRequestedAt: 1, properties: { name: 'backup VM' } })),
+      name: 'cannot run on a task that is not a backup run, even abortable',
+      mountJob: () =>
+        mountStopCleanupJob(
+          createTask({ abortable: true, abortionRequestedAt: 1, properties: { name: 'Schedule sequence' } })
+        ),
       errorMessage: t('job:task-stop-cleanup:not-abortable'),
     },
     {
-      name: 'cannot run on an ended run',
-      mountJob: () => mountStopCleanupJob(createAbortedRun('backup', { status: 'interrupted', end: 1 })),
+      name: 'cannot run on an ended run, which is no longer abortable',
+      mountJob: () =>
+        mountStopCleanupJob(createAbortedRun('backup', { abortable: undefined, status: 'interrupted', end: 1 })),
       errorMessage: t('job:task-stop-cleanup:ended'),
     },
     {

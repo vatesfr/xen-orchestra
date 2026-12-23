@@ -146,18 +146,19 @@ export class ScheduleController extends XoController<XoSchedule> {
   @Response(notFoundResp.status, notFoundResp.description)
   @Response(internalServerErrorResp.status, internalServerErrorResp.description)
   async runSchedule(@Path() id: string, @Query() sync?: boolean): CreateActionReturnType<void> {
-    const scheduleId = id as XoSchedule['id']
+    const xoApp = this.restApi.xoApp
+    const schedule = await this.getObject(id as XoSchedule['id'])
+    const job = await xoApp.getJob(schedule.jobId)
     const action = async () => {
-      const xoApp = this.restApi.xoApp
-      const schedule = await this.getObject(scheduleId)
-      const job = await xoApp.getJob(schedule.jobId)
       await xoApp.runJob(job, schedule)
     }
 
     return this.createAction<void>(action, {
+      // the runs of the other job types do not follow the abort of their caller
+      abortable: job.type === 'backup' || job.type === 'mirrorBackup',
       sync,
       statusCode: noContentResp.status,
-      taskProperties: { name: 'run schedule', objectId: scheduleId },
+      taskProperties: { name: 'run schedule', objectId: schedule.id },
     })
   }
 

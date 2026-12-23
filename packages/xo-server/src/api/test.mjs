@@ -112,7 +112,7 @@ changeConnectedXapiHostname.params = {
 // -------------------------------------------------------------------
 
 export async function createTask({ name, objectId, result, duration }) {
-  const task = this.tasks.create({ name, objectId, progress: 0 })
+  const task = this.tasks.create({ name, objectId, progress: 0 }, { abortable: true })
   task
     .run(async () => {
       const { abortSignal } = Task

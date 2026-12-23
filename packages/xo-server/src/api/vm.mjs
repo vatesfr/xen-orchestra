@@ -1493,9 +1493,10 @@ export async function importMultipleFromEsxi({
   user,
   vms,
 }) {
-  const task = await this.tasks.create({ name: `importing vms ${vms.join(',')}` })
+  const task = await this.tasks.create({ name: `importing vms ${vms.join(',')}` }, { abortable: true })
   let done = 0
   return task.run(async () => {
+    const { abortSignal } = Task
     Task.set('total', vms.length)
     Task.set('done', 0)
     Task.set('progress', 0)
@@ -1504,6 +1505,9 @@ export async function importMultipleFromEsxi({
       await asyncEach(
         vms,
         async vm => {
+          // a subtask created after the abort does not follow it: with `stopOnError: false`, the queued VMs would start
+          abortSignal.throwIfAborted()
+
           await Task.run({ properties: { name: `importing vm ${vm}` } }, async () => {
             try {
               const vmUuid = await this.migrationfromEsxi({

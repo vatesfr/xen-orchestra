@@ -29,6 +29,7 @@ import { compileXoJsonSchema } from './_xoJsonSchema.mjs'
 const log = createLogger('xo:api')
 
 const ALLOWED_METHOD_PROPS = {
+  isAbortable: true,
   description: true,
   params: true,
   permission: true,
@@ -276,7 +277,7 @@ export default class Api {
         function apiWrapper() {
           return method.apply(this, arguments)
         },
-        { description, params, permission, resolve, validate }
+        { description, isAbortable: method.isAbortable, params, permission, resolve, validate }
       )
     }
 
@@ -430,15 +431,20 @@ export default class Api {
 
       const resolvedParams = await resolveParams.call(app, method, params)
 
-      const run = () =>
-        name in NO_LOG_METHODS
-          ? method.call(app, resolvedParams)
-          : app.tasks
-              .create(
-                { name: 'API call: ' + name, method: name, params: data.params, type: 'api.call' },
-                { clearLogOnSuccess: true }
-              )
-              .run(() => method.call(app, resolvedParams))
+      const run = async () => {
+        if (name in NO_LOG_METHODS) {
+          return method.call(app, resolvedParams)
+        }
+
+        // a method whose work follows the abort of its task says so with `isAbortable()`
+        const abortable = (await method.isAbortable?.call(app, resolvedParams)) ?? false
+        return app.tasks
+          .create(
+            { name: 'API call: ' + name, method: name, params: data.params, type: 'api.call' },
+            { abortable, clearLogOnSuccess: true }
+          )
+          .run(() => method.call(app, resolvedParams))
+      }
 
       if (_log === undefined) {
         _log = app.config.getOptional(['api', 'logs', name]) ?? false

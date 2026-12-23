@@ -41,7 +41,7 @@ it('asks to confirm the abort when clicked', async () => {
   await mountButton().trigger('click')
 
   expect(overlayMock.getOverlay().open.mock.calls).toMatchObject([
-    [{ props: { skipCleanup: false, jobName: 'Nightly' } }],
+    [{ props: { skipCleanup: false, isBackupRun: true, name: 'Nightly' } }],
   ])
 })
 

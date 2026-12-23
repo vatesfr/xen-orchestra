@@ -1,6 +1,7 @@
 import { useXoTaskAbortJob } from '@/modules/task/jobs/xo-task-abort.job.ts'
 import { useXoTaskStopCleanupJob } from '@/modules/task/jobs/xo-task-stop-cleanup.job.ts'
 import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
+import { isBackupRun } from '@/modules/task/utils/xo-task.util.ts'
 import type { LeafActionItem } from '@core/components/menu/VtsActionsMenu.vue'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
@@ -28,10 +29,13 @@ export function useXoTaskAbortActions(rawTask: MaybeRefOrGetter<FrontXoTask | un
     isRestricted: isStopCleanupRestricted,
   } = useXoTaskStopCleanupJob(task)
 
-  const jobName = computed(() => {
-    const name = task.value?.properties.jobName
+  const isRun = computed(() => task.value !== undefined && isBackupRun(task.value))
 
-    return typeof name === 'string' && name !== '' ? name : t('untitled')
+  const name = computed(() => {
+    const properties = task.value?.properties
+    const rawName = isRun.value ? properties?.jobName : properties?.name
+
+    return typeof rawName === 'string' && rawName !== '' ? rawName : t('untitled')
   })
 
   const { open: openAbortModal } = useOverlay({
@@ -48,7 +52,7 @@ export function useXoTaskAbortActions(rawTask: MaybeRefOrGetter<FrontXoTask | un
       icon: 'action:close-cancel-clear',
       onClick: () =>
         openAbortModal({
-          props: { skipCleanup: false, jobName: jobName.value },
+          props: { skipCleanup: false, isBackupRun: isRun.value, name: name.value },
           events: { onConfirm: () => abort({ detached: true }) },
         }),
       disabled: !canAbort.value,
@@ -64,7 +68,7 @@ export function useXoTaskAbortActions(rawTask: MaybeRefOrGetter<FrontXoTask | un
       icon: 'fa:stop',
       onClick: () =>
         openAbortModal({
-          props: { skipCleanup: true, jobName: jobName.value },
+          props: { skipCleanup: true, isBackupRun: isRun.value, name: name.value },
           events: { onConfirm: () => stopCleanup({ detached: true }) },
         }),
       disabled: !canStopCleanup.value,

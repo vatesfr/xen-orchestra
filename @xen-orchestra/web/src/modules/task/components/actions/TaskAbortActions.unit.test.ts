@@ -28,3 +28,11 @@ it('offers to abort the run, then to stop its cleanup', () => {
   expect(wrapper.getComponent(TaskAbortButton).props('task')).toEqual(task)
   expect(wrapper.getComponent(TaskStopCleanupButton).props('task')).toEqual(task)
 })
+
+it('only offers to abort a task that is not a backup run', () => {
+  const task = createTask({ abortable: true, properties: { name: 'Schedule sequence' } })
+
+  const wrapper = mount(TaskAbortActions, { props: { task }, global: createGlobalTestConfig() })
+
+  expect(wrapper.findAllComponents(VtsActionButton).map(button => button.text())).toEqual([t('action:abort')])
+})

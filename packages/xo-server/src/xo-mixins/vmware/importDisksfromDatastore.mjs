@@ -227,6 +227,8 @@ export const importDisksFromDatastore = async function importDisksFromDatastore(
     // it again would only repeat the same failing reads before falling back
     return null
   })
+  // the abort is swallowed above, and the tasks of the disks, created after it, would not see it
+  Task.abortSignal?.throwIfAborted()
 
   // a path shared by two disks of the VM is told apart by their datastore
   const vmDisks = Object.values(chainsByNodes).flat()

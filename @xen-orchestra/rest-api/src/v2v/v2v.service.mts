@@ -76,6 +76,7 @@ export class V2vService {
   ): Promise<V2vStartResult> {
     const connectionParams = V2vService.toConnectionParams(connection)
     const result: V2vStartResult = {}
+    const { abortSignal } = Task
     let done = 0
     task.set('total', plans.length)
     task.set('done', 0)
@@ -85,6 +86,9 @@ export class V2vService {
       await asyncEach(
         plans,
         async ({ id, name, sr, network, disks, nics, template, stopSource, docking, startVm }) => {
+          // a subtask created after the abort does not follow it: with `stopOnError: false`, the queued VMs would start
+          abortSignal?.throwIfAborted()
+
           await Task.run({ properties: { name: `importing VM ${name}`, sourceVmId: id } }, async () => {
             try {
               result[id] = await this.#restApi.xoApp.migrationfromEsxi({

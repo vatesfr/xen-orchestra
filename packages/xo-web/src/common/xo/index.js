@@ -569,7 +569,7 @@ export const subscribeXoTasks = (() => {
   const subscribers = new Set()
 
   const basePath =
-    './rest/v0/tasks?fields=abortionRequestedAt,end,id,name,objectId,properties,start,status,updatedAt,href'
+    './rest/v0/tasks?fields=abortable,abortionRequestedAt,end,id,name,objectId,properties,start,status,updatedAt,href'
 
   const clearCacheDelay = 6e5 // 10m
   let clearCacheTimeout
@@ -3242,8 +3242,7 @@ export const destroyTasks = tasks =>
 // the server refuses the abort of metadata backup runs
 export const ABORTABLE_BACKUP_JOB_TYPES = ['backup', 'mirrorBackup']
 
-export const isAbortableBackupRun = task =>
-  task.properties?.name === 'backup run' && ABORTABLE_BACKUP_JOB_TYPES.includes(task.properties.type)
+export const isAbortableBackupRun = task => task.abortable === true && task.properties?.name === 'backup run'
 
 // a body with no string reason does not come from the REST API, e.g. the HTML page of a reverse proxy
 const getRestErrorMessage = async response => {

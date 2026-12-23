@@ -5,8 +5,8 @@ import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelBut
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
 import { mount } from '@vue/test-utils'
 
-function mountModal(skipCleanup: boolean) {
-  return mount(TaskAbortModal, { props: { skipCleanup, jobName: 'Nightly' }, global: createGlobalTestConfig() })
+function mountModal(skipCleanup: boolean, { isBackupRun = true, name = 'Nightly' } = {}) {
+  return mount(TaskAbortModal, { props: { skipCleanup, isBackupRun, name }, global: createGlobalTestConfig() })
 }
 
 it('asks to confirm the abort of the named job, whose cleanup still runs', () => {
@@ -14,6 +14,15 @@ it('asks to confirm the abort of the named job, whose cleanup still runs', () =>
 
   expect(wrapper.text()).toContain(t('modal:confirm-task-abort?', { job: 'Nightly' }))
   expect(wrapper.text()).toContain(t('modal:task-abort-message'))
+  expect(wrapper.getComponent(VtsOverlayConfirmButton).text()).toBe(t('action:abort'))
+})
+
+it('asks to confirm the abort of a named task that is not a backup run, without a word on a cleanup', () => {
+  const wrapper = mountModal(false, { isBackupRun: false, name: 'Schedule sequence' })
+
+  expect(wrapper.text()).toContain(t('modal:confirm-task-abort?', { job: 'Schedule sequence' }))
+  expect(wrapper.text()).toContain(t('modal:task-abort-message:task'))
+  expect(wrapper.text()).not.toContain(t('modal:task-abort-message'))
   expect(wrapper.getComponent(VtsOverlayConfirmButton).text()).toBe(t('action:abort'))
 })
 

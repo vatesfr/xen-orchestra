@@ -570,7 +570,7 @@ describe('Tasks', () => {
       const tasks = new Tasks(fake.app)
       await fake.start()
 
-      const task = tasks.create({ name: 'cleanup test' })
+      const task = tasks.create({ name: 'cleanup test' }, { abortable: true })
       const states = []
       await task.run(async () => {
         const abortSignal = Task.abortSignal
@@ -587,7 +587,7 @@ describe('Tasks', () => {
       const tasks = new Tasks(fake.app)
       await fake.start()
 
-      const task = tasks.create({ name: 'abort test' })
+      const task = tasks.create({ name: 'abort test' }, { abortable: true })
       const states = []
       await task.run(async () => {
         const abortSignal = Task.abortSignal
@@ -604,7 +604,7 @@ describe('Tasks', () => {
       const tasks = new Tasks(fake.app)
       await fake.start()
 
-      const task = tasks.create({ name: 'escalation test' })
+      const task = tasks.create({ name: 'escalation test' }, { abortable: true })
       const states = []
       await task.run(async () => {
         const cleanupSignal = Task.cleanupSignal
@@ -1588,6 +1588,27 @@ describe('Tasks', () => {
         })
       })
 
+      it('refuses to abort an internal task without the abortable option, with forbiddenOperation', async () => {
+        const fake = makeApp()
+        const tasks = new Tasks(fake.app)
+        await fake.start()
+
+        const task = tasks.create({ name: 'internal, not abortable' })
+        const isForbidden = error => forbiddenOperation.is(error)
+        await assert.rejects(tasks.abort(task.id), isForbidden, 'before its start')
+        await task.run(async () => {
+          await assert.rejects(tasks.abort(task.id, undefined, { skipCleanup: true }), isForbidden, 'while it runs')
+          assert.equal(Task.abortSignal.aborted, false)
+          assert.equal(Task.cleanupSignal.aborted, false)
+        })
+        await flush()
+
+        const log = fake.data.get(task.id)
+        assert.equal(log.status, 'success')
+        assert.equal(log.abortionRequestedAt, undefined)
+        await assert.rejects(tasks.abort(task.id), error => noSuchObject.is(error), 'after its end')
+      })
+
       it('answers noSuchObject for an unknown task', async () => {
         const fake = makeApp()
         const tasks = new Tasks(fake.app)
@@ -1615,7 +1636,7 @@ describe('Tasks', () => {
         const tasks = new Tasks(fake.app)
         await fake.start()
 
-        const task = tasks.create({ name: 'internal, abortable' })
+        const task = tasks.create({ name: 'internal, abortable' }, { abortable: true })
         const pRun = task.run(
           () =>
             new Promise((resolve, reject) => {
@@ -1626,6 +1647,135 @@ describe('Tasks', () => {
 
         await tasks.abort(task.id, 'stop')
         await assert.rejects(pRun, /aborted/)
+      })
+    })
+
+    describe('abortable flag', () => {
+      // `abortable` of the task `id` in each update sent to the watchers
+      const recordFlag = (tasks, id) => {
+        const flags = []
+        tasks.on('update', log => {
+          if (log.id === id) {
+            flags.push([log.status, log.abortable])
+          }
+        })
+        return flags
+      }
+
+      it('is set on a running external task with the abort option, from its first update to its end', async () => {
+        const fake = makeApp()
+        const tasks = new Tasks(fake.app)
+        await fake.start()
+
+        const id = 'ext-abortable'
+        const flags = recordFlag(tasks, id)
+        const startFlags = []
+        const onLogFct = tasks.createExternalProgressHandler({
+          abort: () => {},
+          onRootTaskStart: log => startFlags.push(log.abortable),
+        })
+        const timestamp = Date.now()
+        onLogFct({ type: 'start', id, timestamp, properties: { name: 'backup run' } })
+        onLogFct({ type: 'start', id: 'child', parentId: id, timestamp, properties: { name: 'backup VM' } })
+        await flush()
+
+        assert.deepEqual(startFlags, [true])
+        assert.equal(fake.data.get(id).abortable, true)
+        const log = await tasks.get(id)
+        assert.equal(log.abortable, true)
+        assert.equal('abortable' in log.tasks[0], false, 'only the root task can be aborted')
+
+        onLogFct({ type: 'end', id: 'child', timestamp, status: 'success' })
+        onLogFct({ type: 'end', id, timestamp, status: 'success' })
+        await flush()
+
+        assert.equal('abortable' in fake.data.get(id), false)
+        assert.deepEqual(flags, [
+          ['pending', true],
+          ['success', undefined],
+        ])
+      })
+
+      it('is removed from an external task ended with end()', async () => {
+        const fake = makeApp()
+        const tasks = new Tasks(fake.app)
+        await fake.start()
+
+        const id = 'ext-abortable-lost'
+        const onLogFct = tasks.createExternalProgressHandler({ abort: () => {} })
+        onLogFct({ type: 'start', id, timestamp: Date.now(), properties: { name: 'backup run' } })
+        await flush()
+        onLogFct.end()
+        await flush()
+
+        const log = fake.data.get(id)
+        assert.equal(log.status, 'interrupted')
+        assert.equal('abortable' in log, false)
+      })
+
+      it('is not set on an external task without the abort option', async () => {
+        const fake = makeApp()
+        const tasks = new Tasks(fake.app)
+        await fake.start()
+
+        const id = 'ext-not-abortable'
+        const onLogFct = tasks.createExternalProgressHandler()
+        onLogFct({ type: 'start', id, timestamp: Date.now(), properties: { name: 'metadata backup run' } })
+
+        assert.equal('abortable' in (await tasks.get(id)), false)
+      })
+
+      it('is set on a running internal task created with the abortable option, until its end', async () => {
+        const fake = makeApp()
+        const tasks = new Tasks(fake.app)
+        await fake.start()
+
+        const task = tasks.create({ name: 'internal' }, { abortable: true })
+        const flags = recordFlag(tasks, task.id)
+        await task.run(async () => {
+          await flush()
+          assert.equal((await tasks.get(task.id)).abortable, true)
+
+          await tasks.abort(task.id)
+          await flush()
+          assert.equal((await tasks.get(task.id)).abortable, true, 'its cleanup can still be aborted')
+        })
+        await flush()
+
+        assert.equal('abortable' in fake.data.get(task.id), false)
+        assert.deepEqual(flags, [
+          ['pending', true],
+          ['pending', true],
+          ['success', undefined],
+        ])
+      })
+
+      it('is not set on an internal task by default', async () => {
+        const fake = makeApp()
+        const tasks = new Tasks(fake.app)
+        await fake.start()
+
+        const task = tasks.create({ name: 'internal' })
+        await task.run(async () => {
+          assert.equal('abortable' in (await tasks.get(task.id)), false)
+        })
+      })
+
+      it('is removed at start from the tasks interrupted by the previous stop', async () => {
+        const fake = makeApp()
+        fake.data.set('old', {
+          abortable: true,
+          id: 'old',
+          properties: { name: 'backup run' },
+          start: 0,
+          status: 'pending',
+        })
+        const tasks = new Tasks(fake.app)
+        await fake.start()
+
+        const log = await tasks.get('old')
+        assert.equal(log.status, 'interrupted')
+        assert.equal('abortable' in log, false)
       })
     })
 

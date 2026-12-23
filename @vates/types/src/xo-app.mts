@@ -368,7 +368,10 @@ export type XoApp = EventEmitter & {
   tasks: EventEmitter & {
     abort(id: XoTask['id'], reason?: string, options?: { skipCleanup?: boolean }): Promise<void>
     clearLogs(): Promise<void>
-    create: (params: { name: string; objectId?: string; type?: string }) => VatesTask
+    create: (
+      params: { name: string; objectId?: string; type?: string },
+      options?: { abortable?: boolean; clearLogOnSuccess?: boolean }
+    ) => VatesTask
     deleteLog(id: XoTask['id']): Promise<void>
     get(id: XoTask['id']): Promise<XoTask>
     list(opts?: { filter?: string | ((obj: XoTask) => boolean); limit?: number }): AsyncGenerator<XoTask>
@@ -415,6 +418,8 @@ export type XoApp = EventEmitter & {
     srId: XoSr['id'],
     settings?: { mapVdisSrs?: Record<string, XoSr['id']> }
   ): Promise<void>
+  /** whether the restore and the health check of this archive follow the abort of their task */
+  isVmRestoreAbortable(backupId: XoVmBackupArchive['id']): Promise<boolean>
   /** restores the VM backup archive on the SR and returns the id of the restored VM */
   importVmBackupNg(
     backupId: XoVmBackupArchive['id'],

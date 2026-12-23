@@ -4,7 +4,7 @@ import { describe, it } from 'node:test'
 import cloneDeep from 'lodash/cloneDeep.js'
 import { invalidParameters } from 'xo-common/api-errors.js'
 
-import { checkParams } from './api.mjs'
+import Api, { checkParams } from './api.mjs'
 import { compileXoJsonSchema } from './_xoJsonSchema.mjs'
 import { signIn } from '../api/session.mjs'
 
@@ -33,6 +33,16 @@ describe('checkParams()', () => {
   it('refuses an own `__proto__` param', () => {
     const params = JSON.parse('{"__proto__": {"email": "admin@example.org"}}')
     assert.throws(() => checkParams({}, params), isInvalidParameters)
+  })
+})
+
+describe('Api#addApiMethod()', () => {
+  it('keeps isAbortable on the registered method', () => {
+    const api = new Api({ hooks: { on() {} } })
+
+    for (const name of ['backupNg.importVmBackup', 'backupNg.checkBackup']) {
+      assert.equal(typeof api.apiMethods[name].isAbortable, 'function', name)
+    }
   })
 })
 

@@ -392,6 +392,27 @@ describe('ImportVmBackup#run() after an abort', () => {
     assert.equal(xva.destroyed, true, 'the stream (a file handle or an S3 request) is not left open')
   })
 
+  it('closes the disks of an incremental backup when the abort lands while they are opened', async () => {
+    const { Task } = await import('@vates/task')
+    const vmTask = new Task({ skipSubtasksAfterAbort: true, onProgress() {} })
+    const { importer } = makeImporter()
+    const closed = []
+    const read = importer._adapter.readIncrementalVmBackup
+    importer._adapter.readIncrementalVmBackup = (...args) => {
+      const backup = read(...args)
+      for (const ref of Object.keys(backup.disks)) {
+        backup.disks[ref] = { close: async () => closed.push(ref) }
+      }
+      vmTask.abort()
+      return backup
+    }
+
+    const result = await vmTask.run(() => outcomeOf(importer.run())).catch(error => error.name)
+
+    assert.equal(result, 'AbortError')
+    assert.deepEqual(closed, [SYSTEM.ref, DATA.ref])
+  })
+
   it('restores a full backup outside a task, as the proxy does', async t => {
     // `golike-defer` logs the errors of the deferred functions instead of rejecting with them
     const logError = t.mock.method(console, 'error', () => {})

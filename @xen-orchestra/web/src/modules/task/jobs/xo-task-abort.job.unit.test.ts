@@ -18,7 +18,15 @@ beforeEach(() => {
 })
 
 const createRun = (type: string, overrides: Partial<FrontXoTask> = {}) =>
-  createTask({ id: 'run-1' as FrontXoTask['id'], properties: { name: 'backup run', type }, ...overrides })
+  createTask({
+    id: 'run-1' as FrontXoTask['id'],
+    abortable: true,
+    properties: { name: 'backup run', type },
+    ...overrides,
+  })
+
+const createSequence = (overrides: Partial<FrontXoTask> = {}) =>
+  createTask({ abortable: true, properties: { name: 'Schedule sequence' }, ...overrides })
 
 function mountAbortJob(task: FrontXoTask | undefined) {
   return mountComposable(() => useXoTaskAbortJob(task)).wrapper.vm
@@ -43,6 +51,7 @@ describe('validate', () => {
   itCanRun([
     { name: 'can run on a running VM backup run', mountJob: () => mountAbortJob(createRun('backup')) },
     { name: 'can run on a running mirror backup run', mountJob: () => mountAbortJob(createRun('mirrorBackup')) },
+    { name: 'can run on an abortable task that is not a backup run', mountJob: () => mountAbortJob(createSequence()) },
   ])
 
   itCannotRun([
@@ -52,24 +61,29 @@ describe('validate', () => {
       errorMessage: t('job:task-abort:missing-task'),
     },
     {
-      name: 'cannot run on a metadata backup run',
-      mountJob: () => mountAbortJob(createRun('metadataBackup')),
+      name: 'cannot run on a backup run that is not abortable',
+      mountJob: () => mountAbortJob(createRun('metadataBackup', { abortable: undefined })),
       errorMessage: t('job:task-abort:not-abortable'),
     },
     {
-      name: 'cannot run on a task that is not a backup run',
-      mountJob: () => mountAbortJob(createTask({ properties: { name: 'backup VM' } })),
-      errorMessage: t('job:task-abort:not-abortable'),
+      name: 'cannot run on another task that is not abortable',
+      mountJob: () => mountAbortJob(createTask({ properties: { name: 'REST API: abort task' } })),
+      errorMessage: t('job:task-abort:not-abortable:task'),
     },
     {
-      name: 'cannot run on an ended run',
-      mountJob: () => mountAbortJob(createRun('backup', { status: 'interrupted', end: 1 })),
+      name: 'cannot run on an ended run, which is no longer abortable',
+      mountJob: () => mountAbortJob(createRun('backup', { abortable: undefined, status: 'interrupted', end: 1 })),
       errorMessage: t('job:task-abort:ended'),
     },
     {
       name: 'cannot run once the abort is requested',
       mountJob: () => mountAbortJob(createRun('backup', { abortionRequestedAt: 1 })),
       errorMessage: t('job:task-abort:requested'),
+    },
+    {
+      name: 'cannot run once the abort of another task is requested',
+      mountJob: () => mountAbortJob(createSequence({ abortionRequestedAt: 1 })),
+      errorMessage: t('job:task-abort:requested:task'),
     },
   ])
 

@@ -679,6 +679,7 @@ export class PoolController extends XapiXoController<XoPool> {
     const plans = await this.#v2vService.prepareStart(body)
 
     return this.createAction<V2vStartResult>(task => this.#v2vService.start(task, body, plans), {
+      abortable: true,
       sync,
       taskProperties: {
         name: V2V_TASK_NAME,

@@ -1,6 +1,6 @@
 <template>
   <VtsSidePanel :has-selection="!!task" @close="emit('close')">
-    <template v-if="task && isRunningBackupRun" #actions>
+    <template v-if="task && hasAbortActions" #actions>
       <TaskAbortActions :task />
     </template>
     <template v-if="task">
@@ -41,7 +41,7 @@ const { trackOpenedTask } = useXoTasksUnread()
 
 trackOpenedTask(() => task?.id)
 
-const isRunningBackupRun = computed(() => task !== undefined && isBackupRun(task) && task.status === 'pending')
+const hasAbortActions = computed(() => task?.status === 'pending' && (task.abortable || isBackupRun(task)))
 
 const isError = computed(() => task && task.result && (task.status === 'failure' || task.status === 'interrupted'))
 </script>

@@ -12,6 +12,7 @@ type RollingOpts = NonNullable<Parameters<XoApp['rollingPoolUpdate']>[1]>
 
 function createController({ v2vService = {} }: { v2vService?: object } = {}) {
   const calls: unknown[] = []
+  const taskOptions: unknown[] = []
   const record =
     (orchestrator: string) =>
     async (_pool: XoPool, { parentTask, ...opts }: RollingOpts) => {
@@ -19,7 +20,12 @@ function createController({ v2vService = {} }: { v2vService?: object } = {}) {
     }
   const restApi = {
     getObject: () => pool,
-    tasks: { create: (properties: unknown) => ({ id: 'task-1', properties, run: (fn: () => unknown) => fn() }) },
+    tasks: {
+      create: (properties: unknown, options: unknown) => {
+        taskOptions.push(options)
+        return { id: 'task-1', properties, run: (fn: () => unknown) => fn() }
+      },
+    },
     xoApp: {
       finalizeRollingUpdate: record('finalizeRollingUpdate'),
       getRollingUpdatePrecheck: async (poolId: XoPool['id']) => [
@@ -40,7 +46,7 @@ function createController({ v2vService = {} }: { v2vService?: object } = {}) {
     {} as never,
     v2vService as never
   )
-  return { calls, controller }
+  return { calls, controller, taskOptions }
 }
 
 for (const [method, orchestrator] of [
@@ -118,7 +124,7 @@ describe('PoolController.getRollingUpdatePrecheck', () => {
 })
 
 describe('PoolController.importVmsFromVmware', () => {
-  it('runs the import in a task of the pool, without the credentials of the source', async () => {
+  it('runs the import in an abortable task of the pool, without the credentials of the source', async () => {
     const calls: unknown[] = []
     const plans = [{ id: 'vm-1' }, { id: 'vm-2' }]
     const v2vService = {
@@ -128,7 +134,7 @@ describe('PoolController.importVmsFromVmware', () => {
         return { 'vm-1': 'uuid-1', 'vm-2': 'uuid-2' }
       },
     }
-    const { controller } = createController({ v2vService })
+    const { controller, taskOptions } = createController({ v2vService })
     const body = {
       connection: { host: 'vcenter', username: 'user', password: 'secret' },
       defaults: { sr: 'sr-1', network: 'net-1', template: 'tpl-1' },
@@ -151,5 +157,6 @@ describe('PoolController.importVmsFromVmware', () => {
         plans,
       },
     ])
+    assert.deepEqual(taskOptions, [{ abortable: true }])
   })
 })
