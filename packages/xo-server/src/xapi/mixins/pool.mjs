@@ -391,7 +391,7 @@ const methods = {
             setProgress(restartSubtask, subtaskProgress)
 
             if (beforeRebootHost) {
-              await beforeRebootHost(host)
+              await beforeRebootHost(host, { enabled })
               rprProgress += progressStepPerHost
               setProgress(parentTask, rprProgress)
               subtaskProgress += subtaskProgressStep

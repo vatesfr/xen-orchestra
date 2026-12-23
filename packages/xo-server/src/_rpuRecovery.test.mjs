@@ -902,6 +902,28 @@ describe('createRpuRecoveryRecorder()', () => {
     assert.equal(stored().hosts.h1.lastError.message, 'second')
   })
 
+  it('an update which installed nothing is still to do once the host failed', async () => {
+    const { recorder, stored } = await makeRecorder()
+
+    recorder.setPlan({ hostOrder: ['h1'], vmHomeById: {} })
+    recorder.hostStarting('h1', '123', true)
+    recorder.stepRunning('h1', 'evacuate')
+    recorder.stepObserved('h1', 'evacuate')
+    recorder.stepRunning('h1', 'update')
+    recorder.stepPending('h1', 'update')
+    const error = new Error('repository unreachable')
+    recorder.hostFailed('h1', error)
+    await recorder.fail(error)
+
+    const record = stored()
+    assert.deepEqual(record.hosts.h1.steps.update, { status: 'pending' })
+    assert.equal(record.hosts.h1.lastError.message, 'repository unreachable')
+    assert.equal(isRpuHostAwaitingReboot(record, 'h1'), false)
+    const plan = planRpuResume(record)
+    assert.deepEqual(Object.keys(plan.unfinishedHosts), ['h1'])
+    assert.deepEqual(plan.patchedHostIds, new Set())
+  })
+
   it('a record kept succeeded forgets the error of a previous attempt', async () => {
     const { recorder, stored } = await makeRecorder()
 

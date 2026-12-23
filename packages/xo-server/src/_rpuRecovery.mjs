@@ -504,6 +504,7 @@ export const noopRpuRecorder = Object.freeze({
   hostSkipped: noop,
   hostFailed: noop,
   stepRunning: noop,
+  stepPending: noop,
   stepObserved: noop,
   stepNotNeeded: noop,
   stepFailed: noop,
@@ -723,6 +724,13 @@ export function createRpuRecoveryRecorder({ store, record }) {
     },
     stepRunning(hostId, name) {
       setStep(hostId, name, { status: 'running', startedAt: new Date().toISOString() })
+      write()
+    },
+    // a running step which stopped before it changed anything on the host:
+    // replaced instead of merged, for the record to read as if the step had
+    // never started, and hostFailed does not mark it as failed
+    stepPending(hostId, name) {
+      hostEntry(hostId).steps[name] = { status: 'pending' }
       write()
     },
     stepObserved(hostId, name) {

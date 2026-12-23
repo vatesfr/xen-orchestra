@@ -72,6 +72,7 @@ export const IPV6_CONFIG_MODES = ['None', 'DHCP', 'Static', 'Autoconf']
 export default class Xapi extends XapiBase {
   constructor({
     guessVhdSizeOnImport,
+    hostUpdateTimeout,
     maxUncoalescedVdis,
     restartHostTimeout,
     vdiExportConcurrency,
@@ -85,6 +86,7 @@ export default class Xapi extends XapiBase {
     super(opts)
 
     this._guessVhdSizeOnImport = guessVhdSizeOnImport
+    this._hostUpdateTimeout = parseDuration(hostUpdateTimeout)
     this._maxUncoalescedVdis = maxUncoalescedVdis
     this._restartHostTimeout = parseDuration(restartHostTimeout)
     this._vmEvacuationConcurrency = vmEvacuationConcurrency

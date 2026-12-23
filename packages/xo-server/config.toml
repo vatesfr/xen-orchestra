@@ -307,6 +307,9 @@ ignoreVmSnapshotResources = false
 
 [xapiOptions]
 
+# The duration XO will wait for a host to install its updates before assuming
+# it failed
+hostUpdateTimeout = '2 hours'
 maxUncoalescedVdis = 1
 # The duration XO will wait for a host to be live before assuming it failed to
 # restart

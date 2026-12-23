@@ -496,6 +496,30 @@ describe('rollingPoolReboot', function () {
     )
   })
 
+  it('tells beforeRebootHost whether the host was enabled before its evacuation', async function () {
+    const xapi = new FakeXapi([[30], [30]])
+    xapi.getObject('host-B').enabled = false
+    const clearHost = xapi.clearHost.bind(xapi)
+    xapi.clearHost = async host => {
+      await clearHost(host)
+      xapi.getObject(host.uuid).enabled = false
+    }
+    const calls = []
+
+    await rollingPoolReboot(xapi, {
+      beforeRebootHost: async (host, { enabled }) => {
+        calls.push([host.uuid, enabled])
+        // the fake does not model the end of the reboot
+        xapi.getObject(host.uuid).enabled = true
+      },
+    })
+
+    assert.deepEqual(calls, [
+      ['host-A', true],
+      ['host-B', false],
+    ])
+  })
+
   describe('afterHostIsBack', function () {
     // evacuations, reboots and calls of the hook, in order
     const spyXapi = xapi => {
