@@ -14,15 +14,11 @@
             <HeadCells />
           </tr>
         </thead>
-        <tbody>
-          <VtsRow
-            v-for="network of paginatedNetworks"
-            :key="network.uuid"
-            :selected="selectedNetworkId === network.uuid"
-          >
+        <VtsTableBody v-slot="{ item: network }" :items="paginatedNetworks" :get-item-id="network => network.uuid">
+          <VtsRow :selected="selectedNetworkId === network.uuid">
             <BodyCells :item="network" />
           </VtsRow>
-        </tbody>
+        </VtsTableBody>
       </VtsTable>
     </div>
   </div>
@@ -34,6 +30,7 @@ import NetworkDeleteButton from '@/modules/network/components/actions/delete/Net
 import { useNetworkStore } from '@/stores/xen-api/network.store.ts'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiQuerySearchBar from '@core/components/ui/query-search-bar/UiQuerySearchBar.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'

@@ -17,15 +17,11 @@
         <HeadCells />
       </tr>
     </thead>
-    <tbody>
-      <VtsRow
-        v-for="backupJob of paginatedBackupJobs"
-        :key="backupJob.id"
-        :selected="selectedBackupJobId === backupJob.id"
-      >
+    <VtsTableBody v-slot="{ item: backupJob }" :items="paginatedBackupJobs" :get-item-id="backupJob => backupJob.id">
+      <VtsRow :selected="selectedBackupJobId === backupJob.id">
         <BodyCells :item="backupJob" />
       </VtsRow>
-    </tbody>
+    </VtsTableBody>
   </VtsTable>
 </template>
 
@@ -41,9 +37,11 @@ import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/
 import { getBackupJobHealthCheckStatus, isBackupJobEnabled } from '@/modules/backup-job/utils/xo-backup-job.util.ts'
 import { useXoBackupLogCollection } from '@/modules/backup-log/remote-resources/use-xo-backup-log-collection.ts'
 import { useXoScheduleCollection } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
@@ -70,6 +68,8 @@ defineSlots<{
 }>()
 
 const { t } = useI18n()
+
+const { isAdmin } = useCurrentUserPrivileges()
 
 const { areBackupLogsReady } = useXoBackupLogCollection()
 
@@ -141,6 +141,9 @@ const { HeadCells, BodyCells } = useBackupJobColumns({
   body: (backupJob: FrontAnyXoBackupJob) => {
     const typeLabels = computed(() => getBackupJobTypeLabels(backupJob))
     const modeLabel = computed(() => getBackupJobModeLabel(backupJob))
+    const logsRoute = computed(() =>
+      isAdmin.value ? { name: '/admin/backup-job/[id]/logs' as const, params: { id: backupJob.id } } : undefined
+    )
     const lastRuns = useXoBackupJobLastRuns(() => backupJob)
     const healthCheckStatus = computed(() => getBackupJobHealthCheckStatus(backupJob))
     const hasMultipleSchedules = computed(() => (schedulesByJobId.value.get(backupJob.id)?.length ?? 0) > 1)
@@ -156,7 +159,7 @@ const { HeadCells, BodyCells } = useBackupJobColumns({
       backupJob: r =>
         r({
           label: backupJob.name ?? t('untitled'),
-          to: { name: '/admin/backup-job/[id]/logs', params: { id: backupJob.id } },
+          to: logsRoute.value,
           icon: 'object:backup-job',
           rightIcon: hasMultipleSchedules.value
             ? { icon: 'status:warning-circle', tooltip: t('multiple-schedules-split-in-xo5') }

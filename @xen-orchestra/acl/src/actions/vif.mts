@@ -11,6 +11,7 @@ export default {
     lockingMode: true,
     networkId: true,
     rateLimit: true,
+    trunks: true,
     txChecksumming: true,
     other_config: true,
   },

@@ -2,6 +2,7 @@ import { xoNetworkArg } from '@/modules/network/jobs/xo-network-args.ts'
 import type { FrontXoNetwork } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
 import { useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
+import { useTrafficRulePrivilegeRequirement } from '@/modules/traffic-rules/composables/use-traffic-rule-privilege-requirement.composable.ts'
 import { xoTrafficRulesArg } from '@/modules/traffic-rules/jobs/xo-traffic-rule-args.ts'
 import { orderedTrafficRulesArg } from '@/modules/traffic-rules/jobs/xo-traffic-rule-edit-order-args.ts'
 import {
@@ -23,6 +24,7 @@ export const useXoTrafficRuleEditOrderJob = defineJob(
     const { monitorTask } = useXoTaskUtils()
     const { t } = useI18n()
     const { getPoolById } = useXoPoolCollection()
+    const { requireTrafficRulesPrivilege } = useTrafficRulePrivilegeRequirement()
 
     return {
       async run(networkRules: TrafficRule[], orderedRules: TrafficRule[]) {
@@ -53,12 +55,14 @@ export const useXoTrafficRuleEditOrderJob = defineJob(
       },
 
       validate(isRunning, networkRules, _orderedRules, network: FrontXoNetwork | undefined) {
-        if (network === undefined) {
-          throw new JobError(t('job:arg:network-required'))
-        }
-
         if (isRunning) {
           throw new JobRunningError(t('job:edit:in-progress'))
+        }
+
+        requireTrafficRulesPrivilege(networkRules)
+
+        if (network === undefined) {
+          throw new JobError(t('job:arg:network-required'))
         }
 
         if (networkRules.length < MIN_RULES_TO_EDIT_ORDER) {

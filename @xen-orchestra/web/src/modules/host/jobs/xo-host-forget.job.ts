@@ -1,6 +1,7 @@
 import { xoHostArg } from '@/modules/host/jobs/xo-host-args.ts'
-import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
+import { type FrontXoHost, hostFields } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
@@ -10,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 export const useXoHostForgetJob = defineJob('host.forget', [xoHostArg], () => {
   const { t } = useI18n()
   const { monitorTask } = useXoTaskUtils()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(host: FrontXoHost) {
@@ -18,13 +20,15 @@ export const useXoHostForgetJob = defineJob('host.forget', [xoHostArg], () => {
     },
 
     validate: (isRunning, host: FrontXoHost | undefined) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:host-forget:in-progress'))
+      }
+
       if (!host) {
         throw new JobError(t('job:host-forget:missing-host'))
       }
 
-      if (isRunning) {
-        throw new JobRunningError(t('job:host-forget:in-progress'))
-      }
+      requirePrivilege({ resource: 'host', action: 'forget', objects: host, knownFields: hostFields })
 
       if (host.power_state !== HOST_POWER_STATE.HALTED) {
         throw new JobError(t('job:host-forget:bad-power-state'))

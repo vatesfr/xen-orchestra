@@ -12,6 +12,6 @@ export const usePoolColumns = defineColumns(() => {
     checkbox: useCheckboxColumn(),
     pool: useLinkColumn({ headerLabel: () => t('pool') }),
     description: useTruncatedTextColumn({ headerLabel: () => t('description') }),
-    tags: useTagColumn({ headerLabel: () => t('tags') }),
+    tags: useTagColumn({ headerLabel: () => t('tags'), fixedWidth: true }),
   }
 })

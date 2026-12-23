@@ -15,11 +15,11 @@
             <HeadCells />
           </tr>
         </thead>
-        <tbody>
-          <VtsRow v-for="sr of paginatedSrs" :key="sr.id" :selected="selectedSrId === sr.id">
+        <VtsTableBody v-slot="{ item: sr }" :items="paginatedSrs" :get-item-id="sr => sr.id">
+          <VtsRow :selected="selectedSrId === sr.id">
             <BodyCells :key="getSrPbdsSignature(sr, scope)" :item="sr" />
           </VtsRow>
-        </tbody>
+        </VtsTableBody>
       </VtsTable>
     </div>
   </div>
@@ -40,6 +40,7 @@ import type { SrScope } from '@core/types/storage-repository.type.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
@@ -127,7 +128,7 @@ const { HeadCells, BodyCells } = useSrColumns({
 
     const { srStatusIcon } = useXoSrUtils(sr, () => scope)
 
-    const { deleteSrs, canDeleteSrs, isDeletingSrs } = useSrDelete(() => [sr])
+    const { deleteSrs, canDeleteSrs, isDeletingSrs, isDeleteSrsRestricted } = useSrDelete(() => [sr])
 
     const {
       connectSrs,
@@ -138,6 +139,8 @@ const { HeadCells, BodyCells } = useSrColumns({
       isDisconnectingSrs,
       connectSrsErrorMessage,
       disconnectSrsErrorMessage,
+      isConnectSrsRestricted,
+      isDisconnectSrsRestricted,
       connectionTargetCount,
       disconnectionTargetCount,
     } = useSrConnection({
@@ -179,6 +182,7 @@ const { HeadCells, BodyCells } = useSrColumns({
               onClick: () => connectSrs(),
               busy: isConnectingSrs.value,
               disabled: !canConnectSrs.value,
+              restricted: isConnectSrsRestricted.value,
               hint: connectSrsErrorMessage.value,
             },
             {
@@ -187,6 +191,7 @@ const { HeadCells, BodyCells } = useSrColumns({
               onClick: () => disconnectSrs(),
               busy: isDisconnectingSrs.value,
               disabled: !canDisconnectSrs.value,
+              restricted: isDisconnectSrsRestricted.value,
               hint: disconnectSrsErrorMessage.value,
             },
             {
@@ -194,6 +199,7 @@ const { HeadCells, BodyCells } = useSrColumns({
               icon: 'action:delete',
               onClick: () => deleteSrs(),
               disabled: !canDeleteSrs.value,
+              restricted: isDeleteSrsRestricted.value,
               busy: isDeletingSrs.value,
               accent: 'danger',
             },

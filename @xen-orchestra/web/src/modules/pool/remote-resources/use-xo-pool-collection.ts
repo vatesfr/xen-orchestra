@@ -8,7 +8,7 @@ import { useSorted } from '@vueuse/core'
 
 export type FrontXoPool = Pick<XoPool, (typeof poolFields)[number]>
 
-const poolFields = [
+export const poolFields = [
   'id',
   'name_label',
   'master',

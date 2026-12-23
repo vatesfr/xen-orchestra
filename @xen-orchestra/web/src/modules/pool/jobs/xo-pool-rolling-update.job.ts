@@ -1,7 +1,8 @@
 import type { MissingPatch } from '@/modules/host/remote-resources/use-xo-host-missing-patches-collection.ts'
 import { xoPoolArg } from '@/modules/pool/jobs/xo-pool-args.ts'
-import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { type FrontXoPool, poolFields } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import type { RollingUpdateStartOptions } from '@/modules/pool/utils/rolling-update.util.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, defineJobArg, JobError, JobRunningError } from '@core/packages/job'
 import type { PoolRollingUpdatePrecheck } from '@vates/types'
@@ -18,6 +19,7 @@ export const useXoPoolRollingUpdateJob = defineJob(
   [xoPoolArg, startOptionsArg, checksArg, missingPatchesArg],
   () => {
     const { t } = useI18n()
+    const { requirePrivilege } = useJobPrivilegeRequirement()
 
     return {
       // The task is not awaited: a rolling update lasts, and it is followed from the recovery record of the pool
@@ -32,13 +34,15 @@ export const useXoPoolRollingUpdateJob = defineJob(
         checks: PoolRollingUpdatePrecheck[] | undefined,
         missingPatches: MissingPatch[] | undefined
       ) => {
+        if (isRunning) {
+          throw new JobRunningError(t('job:pool-rolling-update:in-progress'))
+        }
+
         if (pool === undefined) {
           throw new JobError(t('job:pool-rolling-update:missing-pool'))
         }
 
-        if (isRunning) {
-          throw new JobRunningError(t('job:pool-rolling-update:in-progress'))
-        }
+        requirePrivilege({ resource: 'pool', action: 'rolling-update', objects: pool, knownFields: poolFields })
 
         if (missingPatches === undefined) {
           throw new JobError(t('job:pool-rolling-update:missing-patches-unavailable'))

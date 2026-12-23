@@ -23,11 +23,13 @@ import {
 } from 'selectors'
 import {
   abortXoTask,
+  abortXoTaskCleanup,
   cancelTask,
   cancelTasks,
   deleteXoTaskLog,
   destroyTask,
   destroyTasks,
+  isAbortableBackupRun,
   subscribePermissions,
   subscribeXoTasks,
 } from 'xo'
@@ -259,9 +261,17 @@ const XO_TASKS_INDIVIDUAL_ACTIONS = [
   },
   {
     disabled: task => !(task.status === 'pending' && task.abortionRequestedAt === undefined),
-    handler: abortXoTask,
+    handler: task => abortXoTask(task),
     icon: 'task-cancel',
     label: _('cancelTask'),
+    level: 'danger',
+  },
+  {
+    disabled: task =>
+      !(isAbortableBackupRun(task) && task.status === 'pending' && task.abortionRequestedAt !== undefined),
+    handler: abortXoTaskCleanup,
+    icon: 'task-stop-cleanup',
+    label: _('stopCleanupNow'),
     level: 'danger',
   },
 ]

@@ -1,7 +1,8 @@
-import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
+import { type FrontXoHost, hostFields } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import { xoVmHostArg, xoVmsArg } from '@/modules/vm/jobs/xo-vm-args.ts'
-import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { type FrontXoVm, vmFields } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { areVmsOperationPending, notAllVmsAllowingOperation } from '@/modules/vm/utils/xo-vm.util.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
@@ -11,6 +12,7 @@ import { useI18n } from 'vue-i18n'
 export const useXoVmStartOnJob = defineJob('vm.start-on', [xoVmsArg, xoVmHostArg], () => {
   const { t } = useI18n()
   const { monitorTask } = useXoTaskUtils()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(vms: FrontXoVm[], host: FrontXoHost | undefined) {
@@ -33,17 +35,25 @@ export const useXoVmStartOnJob = defineJob('vm.start-on', [xoVmsArg, xoVmHostArg
     },
 
     validate: (isRunning, vms: FrontXoVm[], host: FrontXoHost | undefined) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:vm-start-on:in-progress'))
+      }
+
       if (!vms || vms.length === 0) {
         throw new JobError(t('job:vm-start-on:missing-vm'))
       }
 
-      if (isRunning || areVmsOperationPending(vms, VM_OPERATIONS.START_ON)) {
+      if (areVmsOperationPending(vms, VM_OPERATIONS.START_ON)) {
         throw new JobRunningError(t('job:vm-start-on:in-progress'))
       }
+
+      requirePrivilege({ resource: 'vm', action: 'start', objects: vms, knownFields: vmFields })
 
       if (!host) {
         throw new JobError(t('job:vm-start-on:missing-host'))
       }
+
+      requirePrivilege({ resource: 'host', action: 'allow-vm', objects: host, knownFields: hostFields })
 
       if (notAllVmsAllowingOperation(vms, VM_OPERATIONS.START_ON)) {
         throw new JobError(t('job:vm-start-on:bad-power-state'))

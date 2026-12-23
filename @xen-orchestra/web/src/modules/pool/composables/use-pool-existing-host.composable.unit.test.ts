@@ -7,9 +7,11 @@ import type { FrontXoServer } from '@/modules/server/remote-resources/use-xo-ser
 import { createHost } from '@/test/create-host.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
 import { createPool } from '@/test/create-pool.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createServer } from '@/test/create-server.ts'
 import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockXoServerCollection, serverCollectionMock } from '@/test/mock-xo-server-collection.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
@@ -109,5 +111,28 @@ describe('on confirm', () => {
     await flushPromises()
 
     expect(forgetJob.run).not.toHaveBeenCalled()
+  })
+})
+
+describe('isAddExistingHostRestricted', () => {
+  it('is true when adding a host to the pool is restricted', () => {
+    addHostJob.setState({ canRun: false, isRestricted: true })
+
+    expect(mountExistingHost().result.isAddExistingHostRestricted).toBe(true)
+  })
+
+  it('is true when the user can make none of the hosts join the pool', () => {
+    currentUserMock.logInUser([createPrivilege({ resource: 'host', action: 'join-pool' })])
+
+    expect(mountExistingHost().result.isAddExistingHostRestricted).toBe(true)
+  })
+
+  it('is false when the user can make a host join the pool', () => {
+    currentUserMock.logInUser([
+      createPrivilege({ resource: 'host', action: 'join-pool' }),
+      createPrivilege({ resource: 'server', action: 'delete' }),
+    ])
+
+    expect(mountExistingHost().result.isAddExistingHostRestricted).toBe(false)
   })
 })

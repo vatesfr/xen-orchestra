@@ -13,7 +13,9 @@ import { ImportVmBackup } from '@xen-orchestra/backups/ImportVmBackup.mjs'
 import { Readable } from 'stream'
 import { RemoteAdapter } from '@xen-orchestra/backups/RemoteAdapter.mjs'
 import { RestoreMetadataBackup } from '@xen-orchestra/backups/RestoreMetadataBackup.mjs'
+import { RunningBackups } from '@xen-orchestra/backups/RunningBackups.mjs'
 import { runBackupWorker } from '@xen-orchestra/backups/runBackupWorker.mjs'
+import { getKillDelay } from '@xen-orchestra/backups/_workerKill.mjs'
 import { Xapi } from '@xen-orchestra/xapi'
 import { Task } from '@vates/task'
 
@@ -47,6 +49,8 @@ export default class Backups {
       await fromCallback(execFile, 'pvscan', ['--cache'])
     })
 
+    const runningBackups = new RunningBackups()
+
     let run = (params, onLog) => {
       // don't change config during backup execution
       const config = app.config.get('backups')
@@ -71,16 +75,17 @@ export default class Backups {
           }).bind(this),
         }).run()
       } else {
-        return runBackupWorker(
-          {
-            config,
-            remoteOptions: app.config.get('remoteOptions'),
-            resourceCacheDelay: app.config.getDuration('resourceCacheDelay'),
-            xapiOptions: app.config.get('xapiOptions'),
-            ...params,
-          },
-          onLog
-        )
+        const workerParams = {
+          config,
+          remoteOptions: app.config.get('remoteOptions'),
+          resourceCacheDelay: app.config.getDuration('resourceCacheDelay'),
+          xapiOptions: app.config.get('xapiOptions'),
+          ...params,
+        }
+        if (onLog === undefined) {
+          return runBackupWorker(workerParams)
+        }
+        return runningBackups.runInWorker({ params: workerParams, onLog, killDelay: getKillDelay(app.config) })
       }
     }
 
@@ -112,20 +117,19 @@ export default class Backups {
 
       const { job, schedule } = params
       try {
-        await Task.run(
-          {
-            properties: {
-              jobId: job.id,
-              jobName: job.name,
-              mode: job.mode,
-              name: 'backup run',
-              reportWhen: job.settings['']?.reportWhen,
-              scheduleId: schedule.id,
-            },
-            onProgress: onLog,
+        await runningBackups.runInProcess({
+          properties: {
+            ...params.jobData,
+            jobId: job.id,
+            jobName: job.name,
+            mode: job.mode,
+            name: 'backup run',
+            reportWhen: job.settings['']?.reportWhen,
+            scheduleId: schedule.id,
           },
-          () => run(params)
-        )
+          onLog,
+          run: () => run(params),
+        })
       } catch (error) {
         // do not rethrow, everything is handled via logging
       }
@@ -133,6 +137,19 @@ export default class Backups {
 
     app.api.addMethods({
       backup: {
+        abort: [
+          ({ taskId, skipCleanup }) => {
+            runningBackups.abort(taskId, { skipCleanup })
+            return true
+          },
+          {
+            description: 'abort a running backup job, by the id of its root task',
+            params: {
+              taskId: { type: 'string' },
+              skipCleanup: { type: 'boolean', optional: true },
+            },
+          },
+        ],
         deleteMetadataBackup: [
           ({ backupId, remote }) =>
             Disposable.use(this.getAdapter(remote), adapter => adapter.deleteMetadataBackup(backupId)),
@@ -185,10 +202,10 @@ export default class Backups {
         ],
         importVmBackup: [
           async ({ backupId, cacheXapi, remote, srUuid, settings, streamLogs = false, vm: vmUuid, xapi: xapiOpts }) => {
-            const {
-              dispose,
-              value: [adapter, xapi],
-            } = await Disposable.all([this.getAdapter(remote), this.getXapi(xapiOpts)])
+            const resources = await Disposable.all([this.getAdapter(remote), this.getXapi(xapiOpts)])
+            const [adapter, xapi] = resources.value
+            // `dispose` is a method: destructuring it loses `this`
+            const dispose = async () => resources.dispose()
 
             const metadata = await adapter.readVmBackupMetadata(backupId)
             const run = () =>
@@ -557,10 +574,11 @@ export default class Backups {
     if (cacheXapiOpts !== undefined) {
       resources.push(this.getXapi(cacheXapiOpts))
     }
-    const {
-      dispose,
-      value: [adapter, xapi, cacheXapi],
-    } = await Disposable.all(resources)
+    const disposable = await Disposable.all(resources)
+    const [adapter, xapi, cacheXapi] = disposable.value
+    // `dispose` is a method: destructuring it loses `this`, and the live mount mixin calls
+    // `release` on its own, long after this method returned
+    const dispose = async () => disposable.dispose()
     try {
       return await this._app.liveMount.mountDisk({
         cacheSrUuid,
@@ -574,7 +592,14 @@ export default class Backups {
         xapiLabels,
       })
     } catch (error) {
-      await dispose()
+      // the task of the restore carries the error: this log tells which proxy and which disk
+      warn('failed to live mount a disk', { cacheSrUuid, diskPath, error, hostUuid })
+      try {
+        await dispose()
+      } catch (disposeError) {
+        // never let the cleanup hide the error of the mount
+        warn('failed to release the resources of a failed live mount', { diskPath, error: disposeError })
+      }
       throw error
     }
   }

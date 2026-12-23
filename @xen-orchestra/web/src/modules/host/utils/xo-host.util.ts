@@ -23,6 +23,10 @@ const SMART_REBOOT_SUSPENDING_VM_OPERATIONS: Partial<VM_OPERATIONS>[] = [
   VM_OPERATIONS.HARD_SHUTDOWN,
 ]
 
+export function isHostRunning(host: FrontXoHost) {
+  return host.power_state === HOST_POWER_STATE.RUNNING
+}
+
 export function isHostOperationPending(
   host: FrontXoHost,
   operations: HOST_ALLOWED_OPERATIONS[] | HOST_ALLOWED_OPERATIONS

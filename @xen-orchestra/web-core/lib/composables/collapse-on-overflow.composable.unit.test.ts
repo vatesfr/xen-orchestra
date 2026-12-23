@@ -1,24 +1,11 @@
 import { useCollapseOnOverflow } from '@core/composables/collapse-on-overflow.composable.ts'
 import { mountComposable } from '@core-test/mount-composable.ts'
+import { notifyResize, stubResizeObserver } from '@core-test/resize-observer.ts'
 import { flushPromises } from '@vue/test-utils'
 
 const MENU_WIDTH = 40
 
-let notifyResize: () => void
-
 let getCollapsedCount = () => 0
-
-class ManualResizeObserver {
-  constructor(callback: ResizeObserverCallback) {
-    notifyResize = () => callback([], this as unknown as ResizeObserver)
-  }
-
-  observe() {}
-
-  unobserve() {}
-
-  disconnect() {}
-}
 
 async function resize(change?: () => void) {
   change?.()
@@ -82,7 +69,7 @@ async function mountItems(itemWidths: number[], availableWidth: number) {
 
 describe('useCollapseOnOverflow', () => {
   beforeEach(() => {
-    vi.stubGlobal('ResizeObserver', ManualResizeObserver)
+    stubResizeObserver()
   })
 
   afterEach(() => {

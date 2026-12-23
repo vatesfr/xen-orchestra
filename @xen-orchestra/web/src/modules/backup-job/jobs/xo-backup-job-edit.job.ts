@@ -3,6 +3,7 @@ import { editPayloadArg } from '@/modules/backup-job/jobs/xo-backup-job-edit-arg
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import { type BackupJobPayload, mergeBackupJobSettings } from '@/modules/backup-job/utils/backup-job-payload.util.ts'
 import { useXoScheduleCollection } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { fetchPatch } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { omit } from 'lodash-es'
@@ -12,6 +13,7 @@ export type EditBackupJobPayload = BackupJobPayload
 
 export const useXoBackupJobEditJob = defineJob('backup-job.edit', [xoBackupJobArg, editPayloadArg], () => {
   const { t } = useI18n()
+  const { requireAdmin } = useJobPrivilegeRequirement()
   const { schedulesByJobId } = useXoScheduleCollection()
 
   return {
@@ -33,12 +35,14 @@ export const useXoBackupJobEditJob = defineJob('backup-job.edit', [xoBackupJobAr
     },
 
     validate(isRunning, backupJob: FrontAnyXoBackupJob | undefined) {
-      if (backupJob === undefined) {
-        throw new JobError(t('job:arg:backup-job-required'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:edit:in-progress'))
+      }
+
+      requireAdmin()
+
+      if (backupJob === undefined) {
+        throw new JobError(t('job:arg:backup-job-required'))
       }
 
       const scheduleCount = schedulesByJobId.value.get(backupJob.id)?.length ?? 0

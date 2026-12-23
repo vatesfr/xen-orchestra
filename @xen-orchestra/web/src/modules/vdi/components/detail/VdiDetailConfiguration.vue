@@ -7,7 +7,7 @@
       <VtsTabularKeyValueRow :label="t('format')" :value="format" />
       <VtsTabularKeyValueRow v-if="isFromSr" :label="t('vms')">
         <template #value>
-          <VmLinkList :vms />
+          <VmLinkList v-if="vms.length > 0" :vms />
         </template>
       </VtsTabularKeyValueRow>
       <VtsTabularKeyValueRow v-else :label="t('storage')">

@@ -7,7 +7,7 @@ import { openDiskChain } from '@xen-orchestra/backup-archive/disks'
 import { noSuchObject } from 'xo-common/api-errors.js'
 import { randomBytes } from 'node:crypto'
 
-import { createCache } from './_cache.mjs'
+import { createCache, destroyCacheVbd } from './_cache.mjs'
 import { detectLocalAddress, getHostAddresses } from './_address.mjs'
 import { createUfwFirewall } from './_firewall.mjs'
 import { createChapCredentials, probeScsiId } from './_target.mjs'
@@ -406,6 +406,19 @@ export default class LiveMount extends EventEmitter {
         }
       }
 
+      // before the host is asked to connect: a probe or a plug which fails afterwards leaves this as
+      // the only trace of where the host was told to connect, and from where it was allowed to
+      info('serving an iSCSI target', {
+        id,
+        iqn,
+        address,
+        port,
+        bindAddress: config.getOptional('iscsi.bindAddress'),
+        hostAddress,
+        allowedInitiatorAddresses: allowedInitiatorAddresses === undefined ? 'any' : [...allowedInitiatorAddresses],
+        firewallRule: firewallRule !== undefined,
+      })
+
       return {
         address,
         deviceConfig: {
@@ -665,7 +678,7 @@ export default class LiveMount extends EventEmitter {
       // already closed by the target, which owns the LUN — unless closing the target failed before
       // getting there, and an open descriptor would then block the unplug and leak the VDI
       await step('close the cache device', () => cache.device.close())
-      await step('destroy the cache VBD', () => cache.xapi.VBD_destroy(cache.vbdRef))
+      await step('destroy the cache VBD', () => destroyCacheVbd(cache.xapi, cache.vbdRef))
       await step('destroy the cache VDI', () => cache.xapi.VDI_destroy(cache.vdiRef))
     }
     await step('release the caller resources', () => release?.())

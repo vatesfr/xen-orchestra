@@ -11,11 +11,11 @@
             <HeadCells />
           </tr>
         </thead>
-        <tbody>
-          <VtsRow v-for="server of paginatedServers" :key="server.id" :selected="selectedServerId === server.id">
+        <VtsTableBody v-slot="{ item: server }" :items="paginatedServers" :get-item-id="server => server.id">
+          <VtsRow :selected="selectedServerId === server.id">
             <BodyCells :item="server" />
           </VtsRow>
-        </tbody>
+        </VtsTableBody>
       </VtsTable>
     </div>
   </div>
@@ -38,6 +38,7 @@ import {
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
@@ -129,9 +130,11 @@ const { HeadCells, BodyCells } = useServerColumns({
       run: connectServer,
       canRun: canConnectServer,
       isRunning: isConnectingServer,
+      isRestricted: isConnectServerRestricted,
     } = useXoServerConnectJob([serverIdArg])
 
-    const { disconnectServer, canDisconnectServer, isDisconnectingServer } = useServerDisconnect(() => server.id)
+    const { disconnectServer, canDisconnectServer, isDisconnectingServer, isDisconnectServerRestricted } =
+      useServerDisconnect(() => server.id)
 
     const {
       download: downloadBugTools,
@@ -147,7 +150,7 @@ const { HeadCells, BodyCells } = useServerColumns({
       }
     }
 
-    const { forgetServer, isForgettingServer } = useServerForget(
+    const { forgetServer, isForgettingServer, isForgetServerRestricted } = useServerForget(
       () => server.id,
       () => server.label
     )
@@ -179,6 +182,7 @@ const { HeadCells, BodyCells } = useServerColumns({
                   icon: 'action:disconnect',
                   busy: isDisconnectingServer.value,
                   disabled: !canDisconnectServer.value,
+                  restricted: isDisconnectServerRestricted.value,
                   onClick: () => disconnectServer(),
                   accent: 'danger',
                 }
@@ -187,6 +191,7 @@ const { HeadCells, BodyCells } = useServerColumns({
                   icon: 'action:connect',
                   busy: isConnectingServer.value,
                   disabled: !canConnectServer.value,
+                  restricted: isConnectServerRestricted.value,
                   onClick: () => handleConnect(),
                 },
             {
@@ -200,6 +205,7 @@ const { HeadCells, BodyCells } = useServerColumns({
               label: t('action:forget'),
               icon: 'action:forget',
               busy: isForgettingServer.value,
+              restricted: isForgetServerRestricted.value,
               onClick: () => forgetServer(),
               accent: 'danger',
             },

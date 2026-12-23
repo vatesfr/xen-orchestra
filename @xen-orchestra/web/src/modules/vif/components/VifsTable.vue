@@ -13,11 +13,11 @@
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow v-for="vif of paginatedVifs" :key="vif.id" :selected="selectedVifId === vif.id">
+      <VtsTableBody v-slot="{ item: vif }" :items="paginatedVifs" :get-item-id="vif => vif.id">
+        <VtsRow :selected="selectedVifId === vif.id">
           <BodyCells :item="vif" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
   </div>
 </template>
@@ -32,6 +32,7 @@ import { getVifRoute } from '@/modules/vif/utils/xo-vif.util.ts'
 import { type FrontXoVm, useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiQuerySearchBar from '@core/components/ui/query-search-bar/UiQuerySearchBar.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
@@ -119,7 +120,7 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
       network.value ? getPoolNetworkRoute(network.value.$pool, network.value.id) : undefined
     )
 
-    const { deleteVifs, canDeleteVifs, isDeletingVifs } = useVifDelete(() => [vif])
+    const { deleteVifs, canDeleteVifs, isDeletingVifs, isDeleteVifsRestricted } = useVifDelete(() => [vif])
 
     const {
       connectVifs,
@@ -130,6 +131,8 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
       isDisconnectingVifs,
       connectVifsErrorMessage,
       disconnectVifsErrorMessage,
+      isConnectVifsRestricted,
+      isDisconnectVifsRestricted,
     } = useVifConnection({
       vifs: () => [vif],
       vm: () => vm,
@@ -143,6 +146,7 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
           icon: 'action:connect',
           onClick: () => connectVifs(),
           disabled: !canConnectVifs.value,
+          restricted: isConnectVifsRestricted.value,
           busy: isConnectingVifs.value,
           hint: canConnectVifs.value ? undefined : connectVifsErrorMessage.value,
         } satisfies ActionItem,
@@ -151,6 +155,7 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
           icon: 'action:disconnect',
           onClick: () => disconnectVifs(),
           disabled: !canDisconnectVifs.value,
+          restricted: isDisconnectVifsRestricted.value,
           busy: isDisconnectingVifs.value,
           hint: canDisconnectVifs.value ? undefined : disconnectVifsErrorMessage.value,
         } satisfies ActionItem,
@@ -190,6 +195,7 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
               icon: 'action:delete',
               onClick: () => deleteVifs(),
               disabled: !canDeleteVifs.value,
+              restricted: isDeleteVifsRestricted.value,
               busy: isDeletingVifs.value,
               accent: 'danger',
             },

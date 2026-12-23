@@ -1,10 +1,11 @@
 <template>
   <MenuItem
-    v-tooltip="!canSmartRebootHost && smartRebootHostErrorMessage"
+    v-tooltip="!canSmartRebootHost && !isSmartRebootHostRestricted && smartRebootHostErrorMessage"
     accent="neutral"
     :disabled="!canSmartRebootHost"
     icon="action:smart-reboot"
     :busy="isSmartRebootingHost"
+    :restricted="isSmartRebootHostRestricted"
     @click="smartRebootHost()"
   >
     {{ t('action:smart-reboot') }}
@@ -30,6 +31,7 @@ const {
   canRun: canSmartRebootHost,
   isRunning: isSmartRebootingHost,
   errorMessage: smartRebootHostErrorMessage,
+  isRestricted: isSmartRebootHostRestricted,
 } = useXoHostSmartRebootJob(() => host)
 
 const { open: openActionModal } = useActionModal()

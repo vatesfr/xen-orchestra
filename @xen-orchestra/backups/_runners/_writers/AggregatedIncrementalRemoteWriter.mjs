@@ -69,7 +69,7 @@ export class AggregatedIncrementalRemoteWriter extends AbstractAggregatedRemoteW
   // remove the backups and remove the entries
   async cleanup() {
     if (!this.props.settings.deleteFirst) {
-      await runCleanupStep('retention', () => this.deleteOldBackups())
+      await runCleanupStep('destination retention', () => this.deleteOldBackups())
     }
     await Promise.all(this.writers.map(writer => writer.cleanup()))
   }

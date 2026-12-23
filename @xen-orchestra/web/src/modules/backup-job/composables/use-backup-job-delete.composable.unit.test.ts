@@ -16,6 +16,7 @@ import {
 import { t } from '@/test/i18n.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
 import { routeQueryMock, mockRouteQuery } from '@/test/mock-route-query.ts'
+import { mountComposable } from '@/test/mount-composable.ts'
 import { type MaybeRefOrGetter, toValue } from 'vue'
 
 const deleteJob = createJobStub(useXoBackupJobDeleteJob)
@@ -49,6 +50,16 @@ const deleteCase: SelectionJobCase<FrontAnyXoBackupJob> = {
   confirm: deleteAction.confirm,
   errorMessage: 'No such backup job',
 }
+
+describe('job', () => {
+  it('exposes whether the deletion is restricted', () => {
+    deleteJob.setState({ canRun: false, isRestricted: true })
+
+    const result = mountComposable(() => useBackupJobDelete([firstBackupJob])).wrapper.vm
+
+    expect(result.isDeleteBackupJobsRestricted).toBe(true)
+  })
+})
 
 describe('deleteBackupJobs', () => {
   itOpensSingleModal(

@@ -9,6 +9,7 @@ import { defer } from 'golike-defer'
 import { Task } from '@vates/task'
 import { formatDateTime } from '@xen-orchestra/xapi'
 
+import { enableCbt } from '../../_enableCbt.mjs'
 import { getOldEntries } from '../../_getOldEntries.mjs'
 import { runCleanupStep } from '../_runCleanupStep.mjs'
 import { Abstract } from './_Abstract.mjs'
@@ -222,13 +223,8 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
           await vm.$assertHealthyVdiChains()
         }
         if (settings.cbtDestroySnapshotData) {
-          try {
-            // enable CBT on all disks if we want to be able to purge snapshot data
-            const diskRefs = await xapi.VM_getDisks(vm.$ref)
-            await Promise.all(diskRefs.map(diskRef => xapi.callAsync('VDI.enable_cbt', diskRef)))
-          } catch (error) {
-            Task.info(`couldn't enable CBT`, error)
-          }
+          // enable CBT on all disks if we want to be able to purge snapshot data
+          await enableCbt(xapi, vm.$ref, error => Task.info(`couldn't enable CBT`, { error }))
         }
 
         const snapshotRef = await vm[settings.checkpointSnapshot ? '$checkpoint' : '$snapshot']({
@@ -676,7 +672,7 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
     await this._selectBaseVm()
 
     await this._cleanMetadata()
-    await runCleanupStep('snapshot retention', () => this._removeUnusedSnapshots())
+    await runCleanupStep('source retention', () => this._removeUnusedSnapshots())
 
     const isRunning = vm.power_state === 'Running'
     const startAfter = isRunning && (settings.offlineBackup ? 'backup' : settings.offlineSnapshot && 'snapshot')
@@ -706,8 +702,14 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
       }
 
       await this._fetchJobSnapshots()
-      await runCleanupStep('snapshot retention', () => this._removeUnusedSnapshots())
-      await runCleanupStep('snapshot data removal', () => this._removeSnapshotData())
+      // rolling snapshot, then purge of the data of the snapshot used for this backup (CBT)
+      await runCleanupStep('source retention', async () => {
+        await this._removeUnusedSnapshots()
+        // the cleanup may have been skipped while the snapshots were removed: the next run purges the snapshot data
+        if (!this._isCleanupSkipped()) {
+          await this._removeSnapshotData()
+        }
+      })
     }
     await this._healthCheck()
   }

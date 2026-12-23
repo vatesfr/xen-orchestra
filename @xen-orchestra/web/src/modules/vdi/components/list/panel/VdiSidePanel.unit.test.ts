@@ -15,11 +15,11 @@ import { createVbd } from '@/test/create-vbd.ts'
 import { createVdi } from '@/test/create-vdi.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { findShownComponents } from '@/test/find-shown-components.ts'
-import { findButton, getButton } from '@/test/get-button.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
 import VtsSidePanel from '@core/components/panel/VtsSidePanel.vue'
+import { findButton, getButton } from '@core-test/get-button.ts'
 import { mount } from '@vue/test-utils'
 
 mockXoVmDeviceCollections('vbd')

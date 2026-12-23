@@ -4,6 +4,7 @@ import type { FrontXoProxy } from '@/modules/proxy/remote-resources/use-xo-proxy
 import { createMetadataBackupJob, createMirrorBackupJob, createVmBackupJob } from '@/test/create-backup-job.ts'
 import { createProxy } from '@/test/create-proxy.ts'
 import { findCardLabelledValueLists, findCardLabelledValues } from '@/test/find-rendered-values.ts'
+import { findShownComponents } from '@/test/find-shown-components.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
@@ -168,7 +169,6 @@ describe('report recipients', () => {
       createMetadataBackupJob({ settings: { '': { reportRecipients: ['a@example.com'] } } })
     )
 
-    expect(wrapper.findComponent(VtsCopyAllMenuItem).exists()).toBe(false)
-    expect(wrapper.findComponent(UiButton).exists()).toBe(false)
+    expect(findShownComponents(wrapper, [VtsCopyAllMenuItem, UiButton])).toEqual([])
   })
 })

@@ -1,6 +1,8 @@
 import AdministrationMenu from '@/modules/admin/components/AdministrationMenu.vue'
+import BetaBadge from '@/shared/components/BetaBadge.vue'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import UiLink from '@core/components/ui/link/UiLink.vue'
 import { findLinks } from '@core-test/find-links.ts'
 import { type DOMWrapper, mount } from '@vue/test-utils'
 
@@ -18,6 +20,13 @@ function findSectionTitle(section: DOMWrapper<Element>) {
 
 function findSection(wrapper: ReturnType<typeof mountMenu>, title: string) {
   return findSections(wrapper).find(section => findSectionTitle(section) === title)
+}
+
+function findBetaLinkHrefs(wrapper: ReturnType<typeof mountMenu>) {
+  return wrapper
+    .findAllComponents(UiLink)
+    .filter(link => link.findComponent(BetaBadge).exists())
+    .map(link => link.attributes('href'))
 }
 
 it('lists the V2V migration between backups and user management', () => {
@@ -40,5 +49,13 @@ it('links the V2V section to the migration wizard', () => {
 
   expect(section === undefined ? undefined : findLinks(section, 'a')).toEqual([
     [t('migrate-vms'), '/admin/v2v/migrate'],
+  ])
+})
+
+it('flags only the users, groups and roles pages as beta', () => {
+  expect(findBetaLinkHrefs(mountMenu())).toEqual([
+    '/admin/user-management/users',
+    '/admin/user-management/groups',
+    '/admin/user-management/roles',
   ])
 })

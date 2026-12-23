@@ -8,7 +8,7 @@
           {{ t('vms') }}
         </template>
         <template #value>
-          <VmLinkList :vms />
+          <VmLinkList v-if="vms.length > 0" :vms />
         </template>
         <template v-if="vms.length > 0" #addons>
           <VtsCopyButton :value="vmNames" />
