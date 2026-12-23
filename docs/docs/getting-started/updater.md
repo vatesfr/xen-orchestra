@@ -21,19 +21,30 @@ For a newer base system, [replace your XOA](https://docs.vates.tech/kb/vkb-1031/
 By design, the updater is only available in XOA. If you are using XO from the sources, [update with `git` and rebuild](installation/install-from-sources.md#updating).
 :::
 
-:::info Updating from XO 6
-Updates are not managed from the XO 6 interface yet. From XO 6, click the **XO 5** link in the top-right corner, then open the **XOA → Updates** view: everything below happens there. Your appliance and both interfaces update together.
-:::
-
 ## Requirements
 
 In order to work, the updater needs access to `xen-orchestra.com` (port 443) and `nodejs.org` (port 443).
 
 ## Usage
 
-The updater is configurable directly from the web interface, or via the CLI.
+The updater is configurable directly from the web interface (XO 6 or XO 5), or via the CLI. Your appliance and both interfaces update together.
 
-### From the web interface
+### From XO 6 {#from-xo-6}
+
+Since XO 6.12, you can update XOA from XO 6: open **Administration → Settings → Xen Orchestra Appliance**. XO checks for updates when you open this page; you can also click **Check for updates**.
+
+- **Version**: the version you run and the next one, with its packages. When an update is available, click **Install update**. You can first take a snapshot of the XOA VM, which is recommended.
+- **Update settings**: the [release channel](#release-channel).
+- **Connection to Vates**: the HTTP proxy of the appliance, if it has no direct access to the Internet.
+- **Registration**: register the appliance, or change its account. An appliance that is not registered cannot be updated.
+
+:::warning
+`xo-server` restarts at the end of the update: everyone is disconnected for a few minutes, and the running tasks, such as backups, are stopped and marked as failed. XO 6 shows a banner to the connected users during the update.
+:::
+
+The health check of the appliance is still in XO 5. Going back from XO 6.12 to 6.11 is not possible from this page yet.
+
+### From XO 5 {#from-the-web-interface}
 
 The updater is available in the "Update" menu:
 
@@ -72,7 +83,7 @@ The stable channel is intended to be a version of Xen Orchestra that is already 
 The latest channel will include all the latest improvements available in Xen Orchestra. The version available in latest has already been QA'd by our team, but issues may still occur once deployed in vastly varying environments, such as our user base has.
 
 :::tip
-To select the release channel of your choice, go to the XOA > Updates view:
+To select the release channel of your choice, edit the **Update settings** in XO 6, or go to the **XOA → Updates** view in XO 5:
 <UiDetail src="/img/xoa/release-channels.png" alt="Choosing the release channel in the XOA Updates view" width={520} />
 :::
 

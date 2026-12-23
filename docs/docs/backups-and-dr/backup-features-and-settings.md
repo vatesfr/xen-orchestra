@@ -5,7 +5,7 @@ sidebar_position: 5
 
 # Backup features and settings
 
-<InterfaceNote>This page describes the backup configuration in the XO 5 interface. XO 6 already shows your jobs, their runs and each VM's protection status; creating, editing and restoring still happens here.</InterfaceNote>
+<InterfaceNote>This page describes the backup configuration in the XO 5 interface. In XO 6, you can create and edit backup jobs, and manage backup repositories and archives: see [Backups in XO 6](/backups-and-dr/backups-in-xo6.md). Restoring and sequences still happen here.</InterfaceNote>
 
 This section is dedicated to all general concepts about Xen Orchestra backups.
 

@@ -11,7 +11,7 @@ New to backups in XO? Start with these two:
 
 <CardGrid>
 <LinkCard title="Backup strategy guide" href="/backups-and-dr/backup_howto">Which backup type for which need: design your protection plan before clicking anything.</LinkCard>
-<LinkCard title="Backups in XO 6" href="/backups-and-dr/backups-in-xo6">Follow backup health from the new dashboards: job status, per-VM protection, restore points.</LinkCard>
+<LinkCard title="Backups in XO 6" href="/backups-and-dr/backups-in-xo6">Manage your backup jobs, repositories and archives, and follow backup health from the dashboards.</LinkCard>
 </CardGrid>
 
 ## Pick your backup type
