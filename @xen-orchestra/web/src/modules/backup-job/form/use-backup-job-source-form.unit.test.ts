@@ -69,9 +69,18 @@ mockModule(import('@/modules/proxy/remote-resources/use-xo-proxy-collection.ts')
   })) as unknown as typeof useXoProxyCollection,
 }))
 
+const backupRepositories = ref<FrontXoBackupRepository[]>([])
+const areBackupRepositoriesReady = ref(true)
+
+beforeEach(() => {
+  backupRepositories.value = [SOURCE_BR, PROXY_BR]
+  areBackupRepositoriesReady.value = true
+})
+
 mockModule(import('@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'), () => ({
   useXoBackupRepositoryCollection: (() => ({
-    backupRepositories: ref([SOURCE_BR, PROXY_BR]),
+    backupRepositories,
+    areBackupRepositoriesReady,
   })) as unknown as typeof useXoBackupRepositoryCollection,
 }))
 
@@ -197,6 +206,23 @@ describe('formData', () => {
     await flushPromises()
 
     expect(form.formData.sourceBackupRepository).toBeUndefined()
+  })
+
+  it('keeps the source backup repository while the backup repositories are loading', async () => {
+    backupRepositories.value = []
+    areBackupRepositoriesReady.value = false
+    const form = mountSourceForm(MIRROR_FORM_DATA)
+
+    backupRepositories.value = []
+    await flushPromises()
+
+    expect(form.formData.sourceBackupRepository).toBe(SOURCE_BR.id)
+
+    backupRepositories.value = [SOURCE_BR, PROXY_BR]
+    areBackupRepositoriesReady.value = true
+    await flushPromises()
+
+    expect(form.formData.sourceBackupRepository).toBe(SOURCE_BR.id)
   })
 })
 

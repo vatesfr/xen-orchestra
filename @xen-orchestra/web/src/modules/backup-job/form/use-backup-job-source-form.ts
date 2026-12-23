@@ -62,7 +62,7 @@ export function useBackupJobSourceForm(
 
   const { proxies } = useXoProxyCollection()
 
-  const { backupRepositories } = useXoBackupRepositoryCollection()
+  const { backupRepositories, areBackupRepositoriesReady } = useXoBackupRepositoryCollection()
 
   const { vms, areVmsReady } = useXoVmCollection()
 
@@ -239,6 +239,10 @@ export function useBackupJobSourceForm(
   )
 
   watch(compatibleSourceBackupRepositories, brs => {
+    if (!areBackupRepositoriesReady.value) {
+      return
+    }
+
     if (formData.sourceBackupRepository !== undefined && !brs.some(br => br.id === formData.sourceBackupRepository)) {
       formData.sourceBackupRepository = undefined
     }

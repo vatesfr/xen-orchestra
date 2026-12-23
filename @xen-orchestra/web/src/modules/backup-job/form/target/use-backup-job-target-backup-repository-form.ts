@@ -103,6 +103,10 @@ export function useBackupJobTargetBackupRepositoryForm(
   )
 
   watch(compatibleBackupRepositories, brs => {
+    if (!areBackupRepositoriesReady.value) {
+      return
+    }
+
     const compatibleIds = new Set(brs.map(br => br.id))
 
     if (formData.backupRepositoryIds.some(id => !compatibleIds.has(id))) {
