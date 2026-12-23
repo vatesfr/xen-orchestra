@@ -14,11 +14,11 @@
             <HeadCells />
           </tr>
         </thead>
-        <tbody>
-          <VtsRow v-for="vdi of paginatedVdis" :key="vdi.id" :selected="selectedVdiId === vdi.id">
+        <VtsTableBody v-slot="{ item: vdi }" :items="paginatedVdis" :get-item-id="vdi => vdi.id">
+          <VtsRow :selected="selectedVdiId === vdi.id">
             <BodyCells :item="vdi" />
           </VtsRow>
-        </tbody>
+        </VtsTableBody>
       </VtsTable>
     </div>
   </div>
@@ -38,6 +38,7 @@ import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collecti
 import type { VdiPageContext } from '@/shared/constants.ts'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiQuerySearchBar from '@core/components/ui/query-search-bar/UiQuerySearchBar.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'

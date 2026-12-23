@@ -80,6 +80,27 @@ const { HeadCells, BodyCells } = useUserTableColumns({
 </template>
 ```
 
+## In a `VtsTable`
+
+In a `VtsTable`, render the rows with `VtsTableBody` instead of a `<tbody>` with a `v-for`. Its slot renders the row of one item, and `getItemId` gives the key of each row. On a long list, such as "All" in the pagination, it only renders the rows on screen, so the page doesn't freeze.
+
+```html
+<template>
+  <VtsTable :pagination-bindings>
+    <thead>
+      <tr>
+        <HeadCells />
+      </tr>
+    </thead>
+    <VtsTableBody v-slot="{ item: user }" :items="paginatedUsers" :get-item-id="user => user.id">
+      <VtsRow>
+        <BodyCells :item="user" />
+      </VtsRow>
+    </VtsTableBody>
+  </VtsTable>
+</template>
+```
+
 # Sorting
 
 Create a sort with `useTableSort` and pass it to the columns set as `sort` to make columns sortable. Its `sortBy` object tells how:

@@ -1,5 +1,5 @@
 <template>
-  <UiTableCell capped>
+  <UiTableCell :capped="!fixedWidth" :class="{ 'fixed-width': fixedWidth }">
     <VtsCollapsedTagsList :tags :accent :icon :expanded="isExpanded" class="vts-tag-cell">
       <template #more="{ hiddenTags }">
         <UiButton
@@ -39,6 +39,7 @@ const { tag } = defineProps<{
   tag: MaybeArray<string>
   accent: TagAccent
   icon?: IconName
+  fixedWidth?: boolean
 }>()
 
 const { t } = useI18n()
@@ -49,6 +50,12 @@ const [isExpanded, toggleExpand] = useToggle()
 </script>
 
 <style lang="postcss" scoped>
+.fixed-width {
+  width: 18rem;
+  min-width: 18rem;
+  max-width: 18rem;
+}
+
 .vts-tag-cell {
   .more {
     margin-inline-start: auto;

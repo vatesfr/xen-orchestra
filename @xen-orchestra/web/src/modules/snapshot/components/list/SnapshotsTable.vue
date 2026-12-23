@@ -24,15 +24,11 @@
             <HeadCells />
           </tr>
         </thead>
-        <tbody>
-          <VtsRow
-            v-for="snapshot of paginatedSnapshots"
-            :key="snapshot.id"
-            :selected="selectedSnapshotId === snapshot.id"
-          >
+        <VtsTableBody v-slot="{ item: snapshot }" :items="paginatedSnapshots" :get-item-id="snapshot => snapshot.id">
+          <VtsRow :selected="selectedSnapshotId === snapshot.id">
             <BodyCells :item="snapshot" />
           </VtsRow>
-        </tbody>
+        </VtsTableBody>
       </VtsTable>
     </div>
   </div>
@@ -53,6 +49,7 @@ import { useTableSort } from '@core/packages/table'
 import { logicNot } from '@vueuse/math'
 import VtsRow from '@xen-orchestra/web-core/components/table/VtsRow.vue'
 import VtsTable from '@xen-orchestra/web-core/components/table/VtsTable.vue'
+import VtsTableBody from '@xen-orchestra/web-core/components/table/VtsTableBody.vue'
 import UiButton from '@xen-orchestra/web-core/components/ui/button/UiButton.vue'
 import UiQuerySearchBar from '@xen-orchestra/web-core/components/ui/query-search-bar/UiQuerySearchBar.vue'
 import UiTitle from '@xen-orchestra/web-core/components/ui/title/UiTitle.vue'

@@ -7,11 +7,11 @@
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow v-for="row of pageRows" :key="row.vm.id" :selected="row.item.isSelected">
+      <VtsTableBody v-slot="{ item: row }" :items="pageRows" :get-item-id="row => row.vm.id">
+        <VtsRow :selected="row.item.isSelected">
           <BodyCells :item="row" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
   </div>
 </template>
@@ -23,6 +23,7 @@ import type { V2vVmUpdate } from '@/modules/v2v/types/v2v-migration-list.type.ts
 import { renderInlinePartsCell } from '@/modules/v2v/utils/v2v-inline-parts-cell.util.ts'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'

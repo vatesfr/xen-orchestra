@@ -1,4 +1,4 @@
-import { type MaybeRefOrGetter, ref, type Ref, toValue, watch } from 'vue'
+import { type MaybeRefOrGetter, ref, type Ref, toValue, watch, watchEffect } from 'vue'
 import { useCollection } from './use-collection.ts'
 
 type User = { id: string; group: 'admin' | 'user' }
@@ -198,6 +198,20 @@ describe.each([
 
       expect(selection.isOn('user-1')).toBe(true)
       expect(selection.isOn('user-2')).toBe(false)
+    })
+
+    it('does not notify the readers of `isOn` when the sources change but not the flagged ids', () => {
+      const users = ref(createUsers())
+      const selection = useSelectableUsers(users).useFlag('selected')
+      const onRead = vi.fn()
+
+      selection.toggle('user-1')
+      watchEffect(() => onRead(selection.isOn('user-2')), { flush: 'sync' })
+
+      users.value = createUsers()
+
+      expect(onRead).toHaveBeenCalledTimes(1)
+      expect(selection.isOn('user-1')).toBe(true)
     })
 
     it('unflags a flagged item with `toggle`', () => {

@@ -8,11 +8,11 @@
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow v-for="vm of paginatedVms" :key="vm.id">
+      <VtsTableBody v-slot="{ item: vm }" :items="paginatedVms" :get-item-id="vm => vm.id">
+        <VtsRow>
           <BodyCells :item="vm" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
 
     <UiInfo v-if="errorMessage !== undefined" accent="danger" wrap>{{ errorMessage }}</UiInfo>
@@ -31,6 +31,7 @@ import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInpu
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
@@ -88,7 +89,11 @@ const { HeadCells, BodyCells } = useVmColumns({
     checkbox: r => r({ selected: isSelected(vm.id), onToggle: () => toggleSelection(vm.id) }),
     vm: r => r({ label: vm.name_label, to: `/vm/${vm.id}/dashboard`, icon: getDisplayData(vm).vmIcon }),
     pool: r =>
-      r({ label: getPoolById(vm.$pool)?.name_label ?? vm.$pool, to: `/pool/${vm.$pool}/dashboard`, icon: 'object:pool' }),
+      r({
+        label: getPoolById(vm.$pool)?.name_label ?? vm.$pool,
+        to: `/pool/${vm.$pool}/dashboard`,
+        icon: 'object:pool',
+      }),
     tags: r => r(vm.tags),
     lastBackupDate: r => (areBackupLogsReady.value ? r(getVmLastBackupDate(vm.id)) : renderLoadingCell()),
   }),

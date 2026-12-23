@@ -7,11 +7,11 @@
         <thead>
           <HeadCells />
         </thead>
-        <tbody>
-          <VtsRow v-for="host of paginatedHosts" :key="host.id" :selected="selectedHostId === host.id">
+        <VtsTableBody v-slot="{ item: host }" :items="paginatedHosts" :get-item-id="host => host.id">
+          <VtsRow :selected="selectedHostId === host.id">
             <BodyCells :item="host" />
           </VtsRow>
-        </tbody>
+        </VtsTableBody>
       </VtsTable>
     </div>
   </div>
@@ -31,6 +31,7 @@ import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/us
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
