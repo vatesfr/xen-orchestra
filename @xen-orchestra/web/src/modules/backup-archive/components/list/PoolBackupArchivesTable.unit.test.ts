@@ -19,9 +19,11 @@ import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections
 import { mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
 import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
+import { describeColumnVisibility } from '@/test/table-column-visibility.ts'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import { mount } from '@vue/test-utils'
 import { computed } from 'vue'
+import type { Router } from 'vue-router'
 
 const brsById = new Map<string, FrontXoBackupRepository>()
 
@@ -56,10 +58,10 @@ beforeEach(() => {
   brsById.clear()
 })
 
-function mountTable(backupArchives: FrontXoPoolBackupArchive[]) {
+function mountTable(backupArchives: FrontXoPoolBackupArchive[], router?: Router) {
   return mount(PoolBackupArchivesTable, {
     props: { backupArchives, busy: false, error: false },
-    global: createGlobalTestConfig(),
+    global: createGlobalTestConfig({ router }),
   })
 }
 
@@ -112,4 +114,32 @@ describe('BR', () => {
 
 it('shows that no archive is available when there is none', () => {
   expect(mountTable([]).text()).toContain(t('no-backup-archive-available'))
+})
+
+describeColumnVisibility({
+  mountTable: router =>
+    mountTable(
+      [
+        createPoolBackupArchive(
+          {
+            id: 'archive-1' as FrontXoPoolBackupArchive['id'],
+            backupRepository: 'br-2' as FrontXoBackupRepository['id'],
+            timestamp: 2,
+          },
+          { uuid: 'pool-1', name_label: 'Recent pool' }
+        ),
+        createPoolBackupArchive(
+          {
+            id: 'archive-2' as FrontXoPoolBackupArchive['id'],
+            backupRepository: 'br-1' as FrontXoBackupRepository['id'],
+            timestamp: 1,
+          },
+          { uuid: 'pool-2', name_label: 'Old pool' }
+        ),
+      ],
+      router
+    ),
+  tableId: 'pool-backup-archives',
+  column: { id: 'backupRepository', label: t('br') },
+  sort: { rowLabel: t('pool'), whileShown: ['Old pool', 'Recent pool'], onceHidden: ['Recent pool', 'Old pool'] },
 })

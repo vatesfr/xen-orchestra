@@ -12,6 +12,7 @@ import { backupLogCollectionMock, mockXoBackupLogCollection } from '@/test/mock-
 import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { scheduleCollectionMock, mockXoScheduleCollection } from '@/test/mock-xo-schedule-collection.ts'
+import { describeColumnVisibility } from '@/test/table-column-visibility.ts'
 import VtsStatus from '@core/components/status/VtsStatus.vue'
 import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
@@ -347,4 +348,18 @@ describe('sort', () => {
 
     expect(findBackupJobNames(wrapper)).toEqual(['Archive', t('untitled'), 'Weekly'])
   })
+})
+
+describeColumnVisibility({
+  mountTable: router =>
+    mountTable(
+      [
+        createVmBackupJob({ id: 'backup-job-1' as FrontAnyXoBackupJob['id'], name: 'Daily', mode: 'delta' }),
+        createVmBackupJob({ id: 'backup-job-2' as FrontAnyXoBackupJob['id'], name: 'Weekly', mode: 'full' }),
+      ],
+      router
+    ),
+  tableId: 'backup-jobs',
+  column: { id: 'mode', label: t('mode') },
+  sort: { rowLabel: t('backup-job'), whileShown: ['Weekly', 'Daily'], onceHidden: ['Daily', 'Weekly'] },
 })

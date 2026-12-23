@@ -49,7 +49,7 @@ import { useTableSelection } from '@core/composables/table-selection.composable.
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
-import { useTableSort } from '@core/packages/table'
+import { useTableColumnVisibility, useTableSort } from '@core/packages/table'
 import { useBackupJobColumns } from '@core/tables/column-sets/backup-job-columns.ts'
 import { renderLoadingCell } from '@core/tables/helpers/render-loading-cell.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
@@ -105,6 +105,8 @@ const { getBackupJobModeLabel } = useXoBackupJobModeLabel()
 const getEnabled = (backupJob: FrontAnyXoBackupJob) =>
   isBackupJobEnabled(schedulesByJobId.value.get(backupJob.id) ?? [])
 
+const backupJobColumnVisibility = useTableColumnVisibility('backup-jobs')
+
 const backupJobSort = useTableSort({
   sortBy: {
     backupJob: (backupJob: FrontAnyXoBackupJob) => backupJob.name ?? t('untitled'),
@@ -115,6 +117,7 @@ const backupJobSort = useTableSort({
   },
   defaultSort: { columnId: 'backupJob', direction: 'asc' },
   queryParam: 'backup-jobs.sort',
+  columnVisibility: backupJobColumnVisibility,
 })
 
 const { pageRecords: paginatedBackupJobs, paginationBindings } = usePagination('backup-jobs', filteredBackupJobs, {
@@ -135,6 +138,7 @@ const {
 })
 
 const { HeadCells, BodyCells } = useBackupJobColumns({
+  columnVisibility: backupJobColumnVisibility,
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

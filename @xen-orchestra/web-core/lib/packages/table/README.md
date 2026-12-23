@@ -173,6 +173,19 @@ const userSort = useTableSort({
 
 Create the columns visibility with `useTableColumnVisibility(id)` and pass it to the columns set as `columnVisibility` to let the user show and hide its columns. Like the sort, it is created before the columns set: it can be read or changed from outside (`hiddenColumnIds`, `setVisible`). Its column ids are plain strings, not typed after the columns set: the `toggle` returned by the columns set takes typed ids.
 
+## When to add it
+
+Add it to every table that lists objects and has an actions column: the "Properties" button is in the head of this column.
+
+Leave it out of a table used to fill in a form, such as a selection table in a drawer or the mapping table of the V2V import.
+
+## Adding it to a table
+
+1. Call `useTableColumnVisibility` with the `id` given to `usePagination`. It must be unique among all the tables of the app: two tables with the same `id` share their hidden columns.
+2. Pass the result to the columns set and, if the table can be sorted, to `useTableSort`.
+3. Check that the first column with a `label` is the one that identifies the row, such as its name: this is the one the user can't hide. If another column must stay too, add it to `alwaysVisible`.
+4. [Test it](#testing-the-column-visibility).
+
 ```ts
 const userColumnVisibility = useTableColumnVisibility('users')
 
@@ -192,10 +205,30 @@ const { HeadCells, BodyCells } = useUserTableColumns({
 })
 ```
 
+## How it works
+
 - Only the columns with a `label` can be hidden: a column definition sets it, usually to its `headerLabel` (`label: config?.headerLabel`). The others (checkbox, actions, buttons, inputs) always stay visible: `setVisible` and `toggle` ignore them.
-- The first column with a `label` is locked: it can't be hidden, so a table never ends up without a data column. The "Properties" panel doesn't list it, and `setVisible` and `toggle` ignore it.
+- The first column with a `label` is locked: it can't be hidden, so a table never ends up without a data column. Pass `alwaysVisible` to the columns set to lock other columns too (`alwaysVisible: ['creationDate']`). The "Properties" panel doesn't list the locked columns, and `setVisible` and `toggle` ignore them.
 - The hidden columns are saved in the local storage under `<id>.hidden-columns` (`users.hidden-columns` here), like the page size of `usePagination` (`<id>.per-page`). A column added to the set later is shown, since only the hidden ones are saved.
 - The columns set tells the `columnVisibility` which columns can be hidden, so `hiddenColumnIds` only lists the columns actually hidden: a saved id is ignored while its column is locked, excluded or removed. Two columns sets can't share the same `columnVisibility`.
-- If the table can be sorted, pass the same `columnVisibility` to `useTableSort`: while the column chosen by the user is hidden, the rows go back to the `defaultSort` (no sort without one), so they are never sorted by a column that the head doesn't show. The chosen sort applies again once its column is shown. The `defaultSort` applies even if its own column is hidden.
+- If the table can be sorted, pass the same `columnVisibility` to `useTableSort`: while the column chosen by the user is hidden, the rows go back to the `defaultSort` (no sort without one), so they are never sorted by a column that the head doesn't show. The chosen sort applies again once its column is shown. The `defaultSort` applies even if its own column is hidden: when that column isn't the first one, lock it with `alwaysVisible`.
 
 The "Properties" button (`VtsTableProperties`) is rendered in the head of the actions column (`useActionColumn`), by `VtsActionHeaderCell`, which reads the columns with `useColumnVisibilityControl`. It isn't rendered when the user has no column to hide. A columns set without an actions column gets no button: render `VtsTableProperties` yourself with the `visibilityControl` returned by the columns set (`undefined` without `columnVisibility`).
+
+## Testing the column visibility
+
+In XO 6, call `describeColumnVisibility` in the test file of the table. It checks that a column can be hidden, that the choice is saved under the `id` of the table and, with `sort`, that the rows are no longer sorted by a hidden column.
+
+```ts
+describeColumnVisibility({
+  mountTable: router =>
+    mount(GroupsTable, {
+      props: { groups: [createGroup()] },
+      global: createGlobalTestConfig({ router }),
+    }),
+  tableId: 'groups',
+  column: { id: 'users', label: t('users') },
+})
+```
+
+See [Factories](../../../../web/docs/tests/factories.md) for `describeColumnVisibility` and its `sort` option.

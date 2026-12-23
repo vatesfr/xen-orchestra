@@ -45,7 +45,7 @@ import { useTableSelection } from '@core/composables/table-selection.composable.
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
-import { useTableSort } from '@core/packages/table'
+import { useTableColumnVisibility, useTableSort } from '@core/packages/table'
 import { usePoolBackupArchiveColumns } from '@core/tables/column-sets/pool-backup-archive-columns.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { computed } from 'vue'
@@ -84,6 +84,8 @@ const schema = useQueryBuilderSchema<PoolBackupArchiveFilterableData>({
   backupRepositoryName: useStringSchema(t('backup-repository')),
 })
 
+const poolBackupArchiveColumnVisibility = useTableColumnVisibility('pool-backup-archives')
+
 const poolBackupArchiveSort = useTableSort({
   sortBy: {
     date: (backupArchive: PoolBackupArchiveFilterableData) => backupArchive.timestamp,
@@ -94,6 +96,7 @@ const poolBackupArchiveSort = useTableSort({
   },
   defaultSort: { columnId: 'date', direction: 'desc' },
   queryParam: 'pool-backup-archives.sort',
+  columnVisibility: poolBackupArchiveColumnVisibility,
 })
 
 const { pageRecords: paginatedBackupArchives, paginationBindings } = usePagination(
@@ -127,6 +130,7 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells } = usePoolBackupArchiveColumns({
+  columnVisibility: poolBackupArchiveColumnVisibility,
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

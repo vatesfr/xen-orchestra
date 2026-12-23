@@ -48,7 +48,7 @@ import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
-import { useTableSort } from '@core/packages/table'
+import { useTableColumnVisibility, useTableSort } from '@core/packages/table'
 import { useNetworkColumns } from '@core/tables/column-sets/network-columns.ts'
 import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
 import { useNumberSchema } from '@core/utils/query-builder/use-number-schema.ts'
@@ -123,6 +123,8 @@ const getDefaultLockingMode = (network: FrontXoNetwork) => t(getNetworkDefaultLo
 
 const getStatus = (network: FrontXoNetwork) => getNetworkStatus(getPifsByIds(network.PIFs))
 
+const networkColumnVisibility = useTableColumnVisibility(tableConfig.paginationId)
+
 const networkSort = useTableSort({
   sortBy: {
     network: (network: FrontXoNetwork) => network.name_label,
@@ -134,6 +136,7 @@ const networkSort = useTableSort({
   },
   defaultSort: { columnId: 'network', direction: 'asc' },
   queryParam: `${tableConfig.paginationId}.sort`,
+  columnVisibility: networkColumnVisibility,
 })
 
 const { pageRecords: paginatedNetworks, paginationBindings } = usePagination(
@@ -144,6 +147,7 @@ const { pageRecords: paginatedNetworks, paginationBindings } = usePagination(
 
 const { HeadCells, BodyCells } = useNetworkColumns({
   exclude: type === 'internal' ? ['vlan', 'status', 'selectItem'] : ['selectItem'],
+  columnVisibility: networkColumnVisibility,
   body: (network: FrontXoNetwork) => {
     const status = computed(() => getStatus(network))
     const { networkVlan, networkDefaultLockingMode } = useXoNetworkUtils(network)

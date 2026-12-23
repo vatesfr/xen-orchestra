@@ -46,7 +46,7 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useMapper } from '@core/packages/mapper/use-mapper.ts'
-import { useTableSort } from '@core/packages/table'
+import { useTableColumnVisibility, useTableSort } from '@core/packages/table'
 import { type ActionItem } from '@core/tables/column-definitions/action-column.ts'
 import { useVdiColumns } from '@core/tables/column-sets/vdi-columns.ts'
 import { CONNECTION_ACTION } from '@core/types/connection.ts'
@@ -83,6 +83,8 @@ const state = useTableState({
     vdis.length === 0 ? t('no-vdi-detected') : filteredVdis.value.length === 0 ? { type: 'no-result' } : false,
 })
 
+const vdiColumnVisibility = useTableColumnVisibility('vdis')
+
 const vdiSort = useTableSort({
   sortBy: {
     vdi: (vdi: FrontXoVdi) => vdi.name_label,
@@ -92,12 +94,14 @@ const vdiSort = useTableSort({
     format: (vdi: FrontXoVdi) => getVdiFormat(vdi.image_format),
   },
   queryParam: 'vdis.sort',
+  columnVisibility: vdiColumnVisibility,
 })
 
 const { pageRecords: paginatedVdis, paginationBindings } = usePagination('vdis', filteredVdis, { sort: vdiSort })
 
 const { HeadCells, BodyCells } = useVdiColumns({
   exclude: ['selectItem'],
+  columnVisibility: vdiColumnVisibility,
   body: (vdi: FrontXoVdi) => {
     const vbds = useGetVbdsByIds(vdi.$VBDs)
 

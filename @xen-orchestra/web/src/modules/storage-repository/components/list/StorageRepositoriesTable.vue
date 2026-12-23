@@ -47,7 +47,7 @@ import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
-import { useTableSort } from '@core/packages/table'
+import { useTableColumnVisibility, useTableSort } from '@core/packages/table'
 import { useSrColumns } from '@core/tables/column-sets/sr-columns.ts'
 import { shouldShowTargetCount } from '@core/utils/sr.utils.ts'
 import { getUsageRatio } from '@core/utils/usage-ratio.util.ts'
@@ -107,6 +107,8 @@ function getPrimaryIcon(sr: FrontXoSr) {
   }
 }
 
+const srColumnVisibility = useTableColumnVisibility('srs')
+
 const srSort = useTableSort({
   sortBy: {
     storageRepository: (sr: FrontXoSr) => sr.name_label,
@@ -117,12 +119,14 @@ const srSort = useTableSort({
   },
   defaultSort: { columnId: 'storageRepository', direction: 'asc' },
   queryParam: 'srs.sort',
+  columnVisibility: srColumnVisibility,
 })
 
 const { pageRecords: paginatedSrs, paginationBindings } = usePagination('srs', filteredSrs, { sort: srSort })
 
 const { HeadCells, BodyCells } = useSrColumns({
   exclude: ['checkbox'],
+  columnVisibility: srColumnVisibility,
   body: (sr: FrontXoSr) => {
     const rightIcon = computed(() => getPrimaryIcon(sr))
 

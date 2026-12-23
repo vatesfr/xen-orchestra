@@ -45,7 +45,7 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
-import { useTableSort } from '@core/packages/table'
+import { useTableColumnVisibility, useTableSort } from '@core/packages/table'
 import { useServerColumns } from '@core/tables/column-sets/server-columns.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { getStatusSortValue } from '@core/utils/status-sort-value.util.ts'
@@ -97,6 +97,8 @@ const state = useTableState({
 
 const displayServers = computed(() => filteredServers.value.map(server => getDisplayData(server)))
 
+const serverColumnVisibility = useTableColumnVisibility('servers')
+
 const serverSort = useTableSort({
   sortBy: {
     pool: (server: PoolDisplayData) => server.poolName,
@@ -105,6 +107,7 @@ const serverSort = useTableSort({
     primaryHost: (server: PoolDisplayData) => server.primaryHostName,
   },
   queryParam: 'servers.sort',
+  columnVisibility: serverColumnVisibility,
 })
 
 const { pageRecords: paginatedServers, paginationBindings } = usePagination('servers', displayServers, {
@@ -112,6 +115,7 @@ const { pageRecords: paginatedServers, paginationBindings } = usePagination('ser
 })
 
 const { HeadCells, BodyCells } = useServerColumns({
+  columnVisibility: serverColumnVisibility,
   body: (server: PoolDisplayData) => {
     const poolInfo = computed(() => ({
       label: server.poolName,
