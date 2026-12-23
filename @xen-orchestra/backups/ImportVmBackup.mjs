@@ -420,6 +420,7 @@ export class ImportVmBackup {
     const sizeContainer = { size: 0 }
     const { newMacAddresses, vmNamePrefix, additionalVmTag } = this._importIncrementalVmSettings
     let backup
+    let isTransferStarted = false
     if (isFull) {
       if (this._vdiRestoreTargets.getLiveMountedVdiUuids().size > 0) {
         // a full backup is a single XVA stream: there is no per disk handling at all
@@ -445,6 +446,17 @@ export class ImportVmBackup {
       for (const key in backup.disks) {
         backup.disks[key] = meterDisk(backup.disks[key], backup.vdis[key])
       }
+
+      // the import closes the disks, but the transfer subtask does not run when the restore is aborted before it
+      $defer.onFailure(async () => {
+        if (!isTransferStarted) {
+          await Promise.all(
+            Object.values(backup.disks).map(disk =>
+              disk?.close().catch(error => warn('failed to close a disk of an aborted restore', { error }))
+            )
+          )
+        }
+      })
     }
 
     return Task.run(
@@ -452,6 +464,7 @@ export class ImportVmBackup {
         properties: { name: 'transfer' },
       },
       async () => {
+        isTransferStarted = true
         const xapi = this._xapi
         const srRef = await xapi.call('SR.get_by_uuid', this._srUuid)
 
