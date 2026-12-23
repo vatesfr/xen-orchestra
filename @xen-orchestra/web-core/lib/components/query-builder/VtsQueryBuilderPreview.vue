@@ -100,9 +100,9 @@ const selector = computed(() => {
     return ''
   }
 
-  const uuids = items.map(item => `uuid:${item.id}`)
+  const ids = items.map(item => `id:${item.id}`)
 
-  return uuids.length === 1 ? uuids[0] : `|(${uuids.join('\n')})`
+  return ids.length === 1 ? ids[0] : `|(${ids.join('\n')})`
 })
 
 function openSelectorInNewTab() {
