@@ -2,6 +2,8 @@ import type { FrontXoPif } from '@/modules/pif/remote-resources/use-xo-pif-colle
 import type { Status } from '@core/components/status/VtsStatus.vue'
 import { CONNECTION_STATUS } from '@core/types/connection.ts'
 
+export const MANAGEMENT_MTU = 1500
+
 export function getPifStatus(pif: FrontXoPif): Status {
   if (!pif.attached) {
     return CONNECTION_STATUS.DISCONNECTED
