@@ -1,9 +1,16 @@
 import {
   COMPRESSION_DEFLATE,
+  COMPRESSION_NONE,
+  DEFAULT_NB_GRAIN_TABLE_ENTRIES,
   FLAG_COMPRESSED_GRAINS,
   FLAG_MARKERS,
   FLAG_NEW_LINE_TEST,
   FLAG_REDUNDANT_GRAIN_DIRECTORY,
+  GRAIN_TABLE_ENTRY_SIZE,
+  MAX_CAPACITY_SECTORS,
+  MAX_GRAIN_SIZE_SECTORS,
+  MIN_GRAIN_SIZE_SECTORS,
+  SECTOR_SIZE,
   SPARSE_HEADER_SIZE,
   SPARSE_MAGIC,
 } from './_constants.mjs'
@@ -64,6 +71,59 @@ export function unpackSparseHeader(buffer: Buffer): VmdkSparseHeader {
     grainDirectoryOffsetSectors: readSafeInt64LE(buffer, 56, 'grainDirectoryOffsetSectors'),
     overheadSectors: readSafeInt64LE(buffer, 64, 'overheadSectors'),
     compressionMethod: buffer.readUInt16LE(77),
+  }
+}
+
+/**
+ * Checks that a header describes something that can be read: a wrong value would otherwise give wrong
+ * data, or a huge allocation.
+ *
+ * @param header the one that gives the place of the grain directory: the footer, if there is one
+ * @param fileSize in bytes
+ */
+export function checkSparseHeader(header: VmdkSparseHeader, fileSize: number): void {
+  const { capacitySectors, compressionMethod, flags, grainDirectoryOffsetSectors, grainSizeSectors, numGTEsPerGT } =
+    header
+
+  if (capacitySectors <= 0 || capacitySectors > MAX_CAPACITY_SECTORS) {
+    throw new Error(
+      `unsupported VMDK, capacitySectors must be from 1 to ${MAX_CAPACITY_SECTORS}, got ${capacitySectors}`
+    )
+  }
+  if (
+    grainSizeSectors < MIN_GRAIN_SIZE_SECTORS ||
+    grainSizeSectors > MAX_GRAIN_SIZE_SECTORS ||
+    !Number.isInteger(Math.log2(grainSizeSectors))
+  ) {
+    throw new Error(
+      `unsupported VMDK, grainSizeSectors must be a power of 2 from ${MIN_GRAIN_SIZE_SECTORS} to ${MAX_GRAIN_SIZE_SECTORS}, got ${grainSizeSectors}`
+    )
+  }
+  if (numGTEsPerGT !== DEFAULT_NB_GRAIN_TABLE_ENTRIES) {
+    throw new Error(`unsupported VMDK, numGTEsPerGT must be ${DEFAULT_NB_GRAIN_TABLE_ENTRIES}, got ${numGTEsPerGT}`)
+  }
+
+  if (compressionMethod !== COMPRESSION_NONE && compressionMethod !== COMPRESSION_DEFLATE) {
+    throw new Error(`unsupported VMDK, unknown compressionMethod: ${compressionMethod}`)
+  }
+  const hasCompressedGrains = (flags & FLAG_COMPRESSED_GRAINS) !== 0
+  if (hasCompressedGrains !== (compressionMethod === COMPRESSION_DEFLATE)) {
+    throw new Error(
+      `invalid VMDK, compressionMethod ${compressionMethod} does not match the flags 0x${flags.toString(16)}`
+    )
+  }
+  if (hasCompressedGrains && (flags & FLAG_MARKERS) === 0) {
+    throw new Error(`unsupported VMDK, flags 0x${flags.toString(16)}: compressed grains without markers`)
+  }
+
+  const grainDirectorySize = Math.ceil(capacitySectors / (grainSizeSectors * numGTEsPerGT)) * GRAIN_TABLE_ENTRY_SIZE
+  if (
+    grainDirectoryOffsetSectors < SPARSE_HEADER_SIZE / SECTOR_SIZE ||
+    grainDirectoryOffsetSectors * SECTOR_SIZE + grainDirectorySize > fileSize
+  ) {
+    throw new Error(
+      `invalid VMDK, the grain directory is not inside the file, grainDirectoryOffsetSectors: ${grainDirectoryOffsetSectors}`
+    )
   }
 }
 
