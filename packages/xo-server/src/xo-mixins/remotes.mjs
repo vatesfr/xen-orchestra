@@ -50,7 +50,8 @@ const INVALID_URL_PARAMS = ['benchmarks', 'id', 'info', 'name', 'proxy', 'enable
 function validateUrl(url) {
   const parsedUrl = parse(url)
 
-  const { path, encryptionKey, useVhdDirectory } = parsedUrl
+  // same fallback as RemoteHandlerAbstract#getConfig('diskFormat')
+  const { path, encryptionKey, useVhdDirectory, diskFormat = useVhdDirectory ? 'vhdDirectory' : 'vhd' } = parsedUrl
   if (path !== undefined && basename(path) === 'xo-vm-backups') {
     throw invalidParameters('remote url should not end with xo-vm-backups')
   }
@@ -62,8 +63,9 @@ function validateUrl(url) {
     }
   }
 
+  // TODO: allow hbd once encrypted hbd remotes are tested
   const hasEncryption = encryptionKey !== undefined
-  const hasVhdDirectory = useVhdDirectory === true
+  const hasVhdDirectory = diskFormat === 'vhdDirectory'
   if (hasEncryption && !hasVhdDirectory) {
     throw invalidParameters('Encryption must be used with VHD directory (data blocks)')
   }
