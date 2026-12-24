@@ -1,6 +1,6 @@
 // Offset  Size  Field
 //      0     4  magic: 0x48424400 ("HBD\0")
-//      4     1  codec: 0x00 = raw (no compression),0x01= brotli compression  ,  reserved for future codecs,
+//      4     1  codec: 0x00 = raw (no compression), 0x01= brotli compression, reserved for future codecs,
 //      5     3  reserved for compression flags (zero)
 //      8     8  verified_at: Unix timestamp in milliseconds of last successful hash check (0 = never)
 //     16    32  payload_hash: SHA-256 of the raw (uncompressed, unencrypted) payload — redundant with

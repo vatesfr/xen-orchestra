@@ -149,7 +149,7 @@ export class RemoteDiskChain extends RemoteDisk {
   }
 
   /**
-   * Returns the parent non inizialized instance
+   * Returns the parent non-initialized instance
    * @returns {RemoteDisk}
    */
   instantiateParent() {

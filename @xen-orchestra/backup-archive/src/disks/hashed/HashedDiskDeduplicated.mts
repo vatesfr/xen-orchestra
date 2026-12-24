@@ -89,7 +89,7 @@ export class HashedDiskDeduplicated extends HashedDisk {
 
     this.#scrubEnabled = scrubEnabled && !this.#handler.isEncrypted
     if (scrubEnabled && !this.#scrubEnabled) {
-      warn("Scrubbing can't be enabled on a encrypted remote", { path: this.#path })
+      warn("Scrubbing can't be enabled on an encrypted remote", { path: this.#path })
     }
     this.#scrubMaxAgeMs = scrubMaxAgeMs
   }
@@ -793,7 +793,7 @@ export class HashedDiskDeduplicated extends HashedDisk {
         corrupted = true
       }
 
-      // update medata or rewrite block
+      // update metadata or rewrite block
       if (!corrupted) {
         await this.#handler.write(storePath, setVerifiedAt(headerBuffer, now), 0)
       } else {
