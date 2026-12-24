@@ -35,6 +35,7 @@
 - [XO5] Deleting a task from XO5 no longer fails with `cross-site request rejected` [Forum#12618](https://xcp-ng.org/forum/topic/12618/error-cross-site-request-rejected) (PR [#11097](https://github.com/vatesfr/xen-orchestra/pull/11097))
 - [XO6/User/Group] The users and groups cards of the side panel no longer show "0" and "No users attached" or "No group attached" while they load (PR [#11125](https://github.com/vatesfr/xen-orchestra/pull/11125))
 - [XO6/Tables] Tables and task lists with thousands of rows no longer freeze or crash the browser when all their rows are shown (PR [#11132](https://github.com/vatesfr/xen-orchestra/pull/11132))
+- [XO6/Dashboard] Fix the backup repositories card failing with `value must be a number` when a repository contains an old backup without a recorded size (Issue [#10702](https://github.com/vatesfr/xen-orchestra/issues/10702))
 
 ### Packages to release
 
