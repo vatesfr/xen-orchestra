@@ -53,6 +53,7 @@ export async function writeHbd(
       parentUuid,
       parentPath,
       dedupType: 'PER_BACKUP_REPOSITORY',
+      scrubEnabled: true,
     })
 
     let transferred = 0
