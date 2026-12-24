@@ -7,6 +7,7 @@ import { toArray } from '@core/utils/to-array.utils.ts'
 import { h } from 'vue'
 
 export const useCollapsedListColumn = defineColumn((config?: CappedColumnConfig) => ({
+  label: config?.headerLabel,
   renderHead: () => renderHeadCell(config?.headerLabel),
   renderBody: (items: MaybeArray<string>) => h(VtsCollapsedListCell, { items: toArray(items), capped: config?.capped }),
 }))

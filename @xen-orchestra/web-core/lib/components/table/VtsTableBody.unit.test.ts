@@ -158,6 +158,12 @@ function getKeptColumnWidths(wrapper: VueWrapper) {
   return wrapper.findAll('tr[aria-hidden="true"] > td').map(cell => (cell.element as HTMLElement).style.minWidth)
 }
 
+function getPreferredWidths(wrapper: VueWrapper) {
+  return wrapper
+    .findAll('tr[aria-hidden="true"] > td > div')
+    .map(cell => (cell.element as HTMLElement).style.gridTemplateColumns)
+}
+
 describe('VtsTableBody', () => {
   beforeEach(() => {
     heightAboveTable = 0
@@ -343,6 +349,12 @@ describe('VtsTableBody', () => {
       await scrollTo(0)
 
       expect(getKeptColumnWidths(wrapper)).toEqual(['0px', '150.9px'])
+    })
+
+    it('lets the flexible column shrink from its current width, so the others do not take its space', async () => {
+      const wrapper = await mountTaggedBody(shallowRef(createTaggedItems(1000)), renderRowWithFlexibleName)
+
+      expect(getPreferredWidths(wrapper)).toEqual(['minmax(0, 300px)'])
     })
 
     it('keeps the width of the columns of the rows on screen only, once the table gets narrower', async () => {

@@ -7,6 +7,7 @@ import type { FlexibleColumnConfig } from '@core/tables/types.ts'
 import { h } from 'vue'
 
 export const useTextColumn = defineColumn((config?: FlexibleColumnConfig) => ({
+  label: config?.headerLabel,
   renderHead: () => renderHeadCell(config?.headerLabel),
   renderBody: (content: string, props?: TextCellProps) =>
     h(VtsTextCell, { ...props, flexible: config?.flexible }, () =>
