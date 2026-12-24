@@ -5,6 +5,7 @@
     accent="brand"
     :disabled="!canMoveManagement"
     :busy="isMovingManagement"
+    :restricted="isMoveManagementRestricted"
     @click="openMoveManagementModal()"
   >
     <VtsIcon
@@ -34,5 +35,6 @@ const {
   canRun: canMoveManagement,
   isRunning: isMovingManagement,
   errorMessage: moveManagementErrorMessage,
+  isRestricted: isMoveManagementRestricted,
 } = usePifMoveManagementModal(() => pif)
 </script>

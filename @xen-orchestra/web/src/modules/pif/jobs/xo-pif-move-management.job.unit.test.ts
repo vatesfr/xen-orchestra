@@ -4,10 +4,12 @@ import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createHost } from '@/test/create-host.ts'
 import { createNetwork } from '@/test/create-network.ts'
 import { createPif } from '@/test/create-pif.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { t } from '@/test/i18n.ts'
 import { itCannotRun, itCanRun, itRejectsWithRequestError } from '@/test/job-cases.ts'
 import { expectJobRunning } from '@/test/job-running.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { answerPostsWithTask, mockXoTaskUtils, taskUtilsMock } from '@/test/mock-xo-task-utils.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
@@ -33,6 +35,15 @@ const CURRENT_MANAGEMENT_PIF = createPif({
 const MANAGEMENT_MTU = 1500
 
 const JUMBO_FRAMES_MTU = 9000
+
+const REQUIRED_PIF_ACTIONS = [
+  'update:dns',
+  'update:gateway',
+  'update:ip',
+  'update:management',
+  'update:mode',
+  'update:netmask',
+] as const
 
 const INVALID_MTU_MESSAGE = t('job:pif-move-management:invalid-mtu', { mtu: MANAGEMENT_MTU })
 
@@ -147,6 +158,36 @@ describe('validate', () => {
     monitorTask.mockReturnValue(new Promise(() => {}))
 
     expectJobRunning(mountMoveManagementJob(TARGET_PIF), t('job:pif-move-management:in-progress'))
+  })
+})
+
+describe('isRestricted', () => {
+  it('is set for a user without the privilege to move the management interface', () => {
+    currentUserMock.setAdmin(false)
+
+    const job = mountMoveManagementJob(TARGET_PIF)
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is not set for a user with the privilege to move the management interface', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = REQUIRED_PIF_ACTIONS.map(action => createPrivilege({ resource: 'pif', action }))
+
+    const job = mountMoveManagementJob(TARGET_PIF)
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(true)
+  })
+
+  it('is set even for a PIF that cannot become the management interface', () => {
+    currentUserMock.setAdmin(false)
+
+    const job = mountMoveManagementJob(CURRENT_MANAGEMENT_PIF)
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
   })
 })
 

@@ -18,7 +18,7 @@ export function usePifMoveManagementModal(rawPif: MaybeRefOrGetter<FrontXoPif | 
     return getManagementPifByHostId(pif.value.$host)?.ip ?? ''
   })
 
-  const { run, canRun, isRunning, errorMessage } = useXoPifMoveManagementJob(pif)
+  const { run, canRun, isRunning, errorMessage, isRestricted } = useXoPifMoveManagementJob(pif)
 
   const { open } = useOverlay({
     component: () => import('@/modules/pif/components/modal/PifMoveManagementModal.vue'),
@@ -39,5 +39,5 @@ export function usePifMoveManagementModal(rawPif: MaybeRefOrGetter<FrontXoPif | 
       },
     })
   }
-  return { openModal, canRun, isRunning, errorMessage }
+  return { openModal, canRun, isRunning, errorMessage, isRestricted }
 }

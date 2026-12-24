@@ -171,6 +171,7 @@ const { HeadCells, BodyCells } = usePifColumns({
       canRun: canMoveManagement,
       isRunning: isMovingManagement,
       errorMessage: moveManagementErrorMessage,
+      isRestricted: isMoveManagementRestricted,
     } = usePifMoveManagementModal(() => pif)
 
     return {
@@ -207,6 +208,7 @@ const { HeadCells, BodyCells } = usePifColumns({
               icon: canMoveManagement.value ? 'status:primary-circle' : 'status:primary-circle-disabled',
               onClick: () => openMoveManagementModal(),
               disabled: !canMoveManagement.value,
+              restricted: isMoveManagementRestricted.value,
               busy: isMovingManagement.value,
             },
           ],
