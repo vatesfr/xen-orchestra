@@ -222,19 +222,21 @@ and where the tables are. The name of the variant does not: `qemu-img` writes th
 - the leading header is used if it gives the place of the grain directory. Otherwise the last three
   sectors must be the `FOOTER` marker, the header and the `EOS` marker;
 - the grain tables are kept in memory, without the empty ones: at most 128MiB for a disk of 2TiB with
-  grains of 64KiB. The tables that follow each other in the file are read together;
+  grains of 64KiB. Above 256MiB the disk is refused. The tables that follow each other in the file are
+  read together;
 - the size of a block is the size of a grain, a power of 2 from 4KiB to 2MiB;
 - `hasBlock()` is true when the grain table entry is not 0. A zeroed grain is present, since it hides
   the data of the parent;
 - the last grain can be shorter than the others, once decompressed or in the file: the end of the
   block is filled with zeros;
+- the compressed length of a grain can include its padding: the zeros after the zlib stream are ignored;
 - a delta is opened alone. `isDifferencing()` is true if `parentCID` is not `ffffffff` or if there is
   a `parentFileNameHint`, only the blocks of the file are listed, and opening the parent fails.
 
 Refused with an explicit error when the file is opened: separate descriptors, COWD, SeSparse, the
-extents of a split disk, grain tables of another size than 512 entries, compressed grains without
-markers, and tables outside of the file. The place and the content of a grain are checked when it is
-read.
+extents of a split disk, disks larger than 64TiB, grain tables of another size than 512 entries,
+compressed grains without markers, and tables outside of the file. The place and the content of a
+grain are checked when it is read.
 
 ## Planned reading architecture
 

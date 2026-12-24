@@ -8,6 +8,7 @@ import {
   FLAG_MARKERS,
   FLAG_NEW_LINE_TEST,
   GRAIN_DIRECTORY_AT_END,
+  MAX_CAPACITY_SECTORS,
 } from './_constants.mjs'
 import { checkSparseHeader, type VmdkSparseHeader } from './_header.mjs'
 
@@ -47,10 +48,14 @@ describe('checkSparseHeader', () => {
     }
   })
 
+  test('accepts a disk of 64TiB', () => {
+    checkSparseHeader({ ...SPARSE, capacitySectors: MAX_CAPACITY_SECTORS }, 16 * FILE_SIZE)
+  })
+
   const refused: Array<[string, Partial<VmdkSparseHeader>, RegExp]> = [
     ['no capacity', { capacitySectors: 0 }, /capacitySectors.* 0$/],
     ['negative capacity', { capacitySectors: -1 }, /capacitySectors.* -1$/],
-    ['capacity too big in bytes', { capacitySectors: 2 ** 52 }, /capacitySectors.* 4503599627370496$/],
+    ['capacity too big', { capacitySectors: MAX_CAPACITY_SECTORS + 1 }, /capacitySectors.* 137438953473$/],
     ['no grain size', { grainSizeSectors: 0 }, /grainSizeSectors.* 0$/],
     ['grain too small', { grainSizeSectors: 4 }, /grainSizeSectors.* 4$/],
     ['grain too big', { grainSizeSectors: 8192 }, /grainSizeSectors.* 8192$/],

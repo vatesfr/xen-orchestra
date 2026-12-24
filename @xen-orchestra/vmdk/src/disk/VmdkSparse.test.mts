@@ -3,7 +3,13 @@ import { strict as assert } from 'node:assert'
 import { randomBytes } from 'node:crypto'
 import { DiskLargerBlock, type RandomAccessDisk } from '@xen-orchestra/disk-transform'
 
-import { GRAIN_TABLE_ENTRY_SIZE, MARKER_EOS, SECTOR_SIZE } from '../_constants.mjs'
+import {
+  GRAIN_TABLE_ENTRY_SIZE,
+  MARKER_EOS,
+  MAX_GRAIN_TABLES_SIZE,
+  roundToSector,
+  SECTOR_SIZE,
+} from '../_constants.mjs'
 import { unpackSparseHeader } from '../_header.mjs'
 import {
   buildSparseVmdk,
@@ -304,6 +310,15 @@ describe('VmdkSparse', () => {
     })
   })
 
+  test('reads a compressed block whose length includes the padding', async () => {
+    const { file, grainOffsets, third } = buildSmall({ compressed: true })
+    const offset = grainOffsets.get(2)!
+    const length = file.readUInt32LE(offset + 8)
+    file.writeUInt32LE(roundToSector(12 + length) - 12, offset + 8)
+    const { disk } = await open(file)
+    assert.ok((await disk.readBlock(2)).data.equals(third))
+  })
+
   describe('corrupted compressed blocks', () => {
     const alter = async (change: (vmdk: SparseVmdk, grainOffset: number) => void) => {
       const vmdk = buildSmall({ compressed: true })
@@ -407,6 +422,21 @@ describe('VmdkSparse', () => {
       }
       const truncated = file.subarray(0, tableOffsets[0] + 10 * 2048)
       await assertInitFails(truncated, /600 grain tables/)
+    })
+
+    test('refuses tables that would use too much memory', async () => {
+      // the same table many times, in a file that claims to be larger: the test itself stays small
+      const { file, tableOffsets } = buildSmall()
+      const nbTables = MAX_GRAIN_TABLES_SIZE / 2048 + 1
+      const directory = Buffer.alloc(roundToSector(nbTables * GRAIN_TABLE_ENTRY_SIZE))
+      for (let i = 0; i < nbTables; i++) {
+        directory.writeUInt32LE(tableOffsets[0] / SECTOR_SIZE, i * GRAIN_TABLE_ENTRY_SIZE)
+      }
+      file.writeBigInt64LE(BigInt(nbTables * 512 * GRAIN_SECTORS), 12)
+      file.writeBigInt64LE(BigInt(file.length / SECTOR_SIZE), 56)
+      const { accessor, disk } = createDisk(Buffer.concat([file, directory]))
+      accessor.getSize = async () => 2 * MAX_GRAIN_TABLES_SIZE
+      await assert.rejects(disk.init(), /grain tables .*268435456 bytes/)
     })
 
     test('entries after the end of the disk are ignored', async () => {

@@ -9,6 +9,7 @@ import {
   MARKER_EOS,
   MARKER_FOOTER,
   MAX_DESCRIPTOR_SIZE,
+  MAX_GRAIN_TABLES_SIZE,
   SECTOR_SIZE,
   SPARSE_HEADER_SIZE,
   ZEROED_GRAIN_TABLE_ENTRY,
@@ -225,6 +226,9 @@ export class VmdkSparse extends RandomAccessDisk {
           // a copy: a view would keep the whole read in memory
           grainTables.set(index, Buffer.from(table))
         }
+      }
+      if (grainTables.size * tableSize > MAX_GRAIN_TABLES_SIZE) {
+        throw new Error(`unsupported VMDK, its grain tables use more than ${MAX_GRAIN_TABLES_SIZE} bytes`)
       }
       first += nbToRead
     }

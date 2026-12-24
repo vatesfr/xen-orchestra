@@ -56,6 +56,15 @@ export const DEFAULT_GRAIN_SIZE_SECTORS = 128
 /** `numGTEsPerGT`: a grain table addresses 512 grains, that is 32MiB with the default grain size */
 export const DEFAULT_NB_GRAIN_TABLE_ENTRIES = 512
 
+/** 64TiB: vSphere does not create disks larger than 62TB */
+export const MAX_CAPACITY_SECTORS = 2 ** 37
+
+/**
+ * memory used by the grain tables, without the empty ones: 256MiB describe 4TiB of data with grains of 64KiB.
+ * `getBlockIndexes()` could not list much more: an array is limited to about 112 million elements
+ */
+export const MAX_GRAIN_TABLES_SIZE = 256 * 1024 * 1024
+
 /** grain directory and grain table entries are sector offsets stored on 32 bits */
 export const GRAIN_TABLE_ENTRY_SIZE = 4
 

@@ -7,6 +7,7 @@ import {
   FLAG_NEW_LINE_TEST,
   FLAG_REDUNDANT_GRAIN_DIRECTORY,
   GRAIN_TABLE_ENTRY_SIZE,
+  MAX_CAPACITY_SECTORS,
   MAX_GRAIN_SIZE_SECTORS,
   MIN_GRAIN_SIZE_SECTORS,
   SECTOR_SIZE,
@@ -84,8 +85,10 @@ export function checkSparseHeader(header: VmdkSparseHeader, fileSize: number): v
   const { capacitySectors, compressionMethod, flags, grainDirectoryOffsetSectors, grainSizeSectors, numGTEsPerGT } =
     header
 
-  if (capacitySectors <= 0 || !Number.isSafeInteger(capacitySectors * SECTOR_SIZE)) {
-    throw new Error(`invalid VMDK, capacitySectors is out of range: ${capacitySectors}`)
+  if (capacitySectors <= 0 || capacitySectors > MAX_CAPACITY_SECTORS) {
+    throw new Error(
+      `unsupported VMDK, capacitySectors must be from 1 to ${MAX_CAPACITY_SECTORS}, got ${capacitySectors}`
+    )
   }
   if (
     grainSizeSectors < MIN_GRAIN_SIZE_SECTORS ||
