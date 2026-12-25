@@ -266,13 +266,15 @@ export default class Plan {
     )
   }
 
-  _getAllRunningVms() {
+  _isIgnoredVm(vm) {
+    return vm.tags.some(tag => this._globalOptions.ignoredVmTags.has(tag))
+  }
+
+  _getAllRunningVms({ includeIgnored = false } = {}) {
     return filter(
       this.xo.getObjects(),
       object =>
-        object.type === 'VM' &&
-        object.power_state === 'Running' &&
-        !object.tags.some(tag => this._globalOptions.ignoredVmTags.has(tag))
+        object.type === 'VM' && object.power_state === 'Running' && (includeIgnored || !this._isIgnoredVm(object))
     )
   }
 
