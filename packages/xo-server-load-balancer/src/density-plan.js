@@ -1,4 +1,4 @@
-import { clone, filter, intersection, keyBy } from 'lodash'
+import { cloneDeep, filter, intersection, keyBy } from 'lodash'
 
 import Plan from './plan'
 import { debug as debugP } from './utils'
@@ -83,7 +83,8 @@ export default class DensityPlan extends Plan {
       const simulResults = await this._simulate({
         host: hostToOptimize,
         destinations: [[poolMaster], poolHosts, masters, otherHosts],
-        hostsAverages: clone(hostsAverages),
+        // the simulation updates the averages of the hosts, they must not be altered if it fails
+        hostsAverages: cloneDeep(hostsAverages),
       })
 
       if (simulResults) {
@@ -104,15 +105,22 @@ export default class DensityPlan extends Plan {
 
     debug(`Try to optimize Host (${hostId}).`)
 
-    const vms = filter(this._getAllRunningVms(), vm => vm.$container === hostId)
-    const vmsAverages = await this._getVmsAverages(vms, { [host.id]: host })
+    // ignored VMs are included because shutting down the host would evacuate them as well
+    const vms = filter(this._getAllRunningVms({ includeIgnored: true }), vm => vm.$container === hostId)
 
     for (const vm of vms) {
+      if (this._isIgnoredVm(vm)) {
+        debug(`VM (${vm.id}) of Host (${hostId}) must not be migrated.`)
+        return
+      }
+
       if (!vm.xenTools) {
         debug(`VM (${vm.id}) of Host (${hostId}) does not support pool migration.`)
         return
       }
     }
+
+    const vmsAverages = await this._getVmsAverages(vms, { [host.id]: host })
 
     // Sort vms by amount of memory. (+ -> -)
     vms.sort((a, b) => vmsAverages[b.id].memory - vmsAverages[a.id].memory)
