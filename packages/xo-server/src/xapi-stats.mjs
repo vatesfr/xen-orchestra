@@ -620,13 +620,22 @@ export default class XapiStats {
     const sr = xapi.getObject(srId)
 
     const hostsStats = {}
+    let firstError
     await Promise.all(
-      map(uniq(map(sr.$PBDs, 'host')), hostId =>
-        this.getHostStats(xapi, hostId, granularity).then(stats => {
+      map(uniq(map(sr.$PBDs, 'host')), async hostId => {
+        try {
+          const stats = await this.getHostStats(xapi, hostId, granularity)
           hostsStats[xapi.getObject(hostId).name_label] = stats
-        })
-      )
+        } catch (error) {
+          // an unreachable host must not hide the stats of the others
+          firstError ??= error
+        }
+      })
     )
+
+    if (firstError !== undefined && Object.keys(hostsStats).length === 0) {
+      throw firstError
+    }
 
     const srShortUUID = sr.uuid.slice(0, 8)
     return {
