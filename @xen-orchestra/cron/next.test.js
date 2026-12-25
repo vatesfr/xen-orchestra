@@ -46,4 +46,12 @@ describe('next()', () => {
   it('select the first sunday of the month', () => {
     assert.strictEqual(N('* * * * 0', '2018-03-31T00:00'), '2018-04-01T00:00')
   })
+
+  it('supports week-day ranges ending on sunday', () => {
+    // 2018-04-09 is a monday
+    assert.strictEqual(N('0 2 * * 6-7'), '2018-04-14T02:00')
+    assert.strictEqual(N('0 2 * * 6-7', '2018-04-14T02:00'), '2018-04-15T02:00')
+    assert.strictEqual(N('0 2 * * 6-7', '2018-04-15T02:00'), '2018-04-21T02:00')
+    assert.strictEqual(N('0 2 * * 0-7'), '2018-04-10T02:00')
+  })
 })
