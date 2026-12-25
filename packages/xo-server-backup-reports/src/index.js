@@ -436,7 +436,7 @@ class BackupReportsXoPlugin {
               text: markdown,
             })),
       this._xmppReceivers !== undefined &&
-        (xo.sendEmail === undefined
+        (xo.sendToXmppClient === undefined
           ? Promise.reject(new Error('transport-xmpp plugin not enabled'))
           : xo.sendToXmppClient({
               to: this._xmppReceivers,
