@@ -150,7 +150,8 @@ export class RrdHostVm extends MonitorStrategy {
     const xapi = this.#xo.getXapi(xoHost.uuid)
     const serverTimestamp = await getServerTimestamp(xapi, xoHost)
     const payload = {
-      host: xoHost,
+      // the XAPI record is necessary to select the address of the host: the PIFs of the XO object are UUIDs, not refs
+      host: this.#xo.getXapiObject(xoHost),
       query: {
         cf: 'AVERAGE',
         host: withHostData ? 'true' : 'false',
