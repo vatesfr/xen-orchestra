@@ -60,10 +60,6 @@ const createParser = ({ fields: [...fields], presets: { ...presets } }) => {
     const { aliasesRegExp } = field
     if (aliasesRegExp === undefined || isDigit(pattern[i])) {
       value = parseInteger()
-      const { post } = field
-      if (post !== undefined) {
-        value = post(value)
-      }
     } else {
       aliasesRegExp.lastIndex = i
       const matches = aliasesRegExp.exec(pattern)
@@ -75,9 +71,9 @@ const createParser = ({ fields: [...fields], presets: { ...presets } }) => {
       value = field.aliases[alias]
     }
 
-    const { range } = field
-    if (value < range[0] || value > range[1]) {
-      throw new SyntaxError(`${field.name}: ${value} is not between ${range[0]} and ${range[1]}`)
+    const { range, inputRange = range } = field
+    if (value < inputRange[0] || value > inputRange[1]) {
+      throw new SyntaxError(`${field.name}: ${value} is not between ${inputRange[0]} and ${inputRange[1]}`)
     }
     return value
   }
@@ -92,16 +88,27 @@ const createParser = ({ fields: [...fields], presets: { ...presets } }) => {
       step = parseInteger()
     } else {
       start = parseValue()
-      if (!match('-')) {
-        values.add(start)
-        return
+      if (match('-')) {
+        end = parseValue()
+        step = match('/') ? parseInteger() : 1
+      } else {
+        end = start
+        step = 1
       }
-      end = parseValue()
-      step = match('/') ? parseInteger() : 1
     }
 
+    if (step === 0) {
+      throw new SyntaxError(`${field.name}: step cannot be 0`)
+    }
+
+    // ranges can go past the end of the field: `fri-sun`, `6-7`, `22-2`
+    const [min, max] = field.range
+    const size = max - min + 1
+    if (end < start) {
+      end += size
+    }
     for (let i = start; i <= end; i += step) {
-      values.add(i)
+      values.add(min + ((i - min) % size))
     }
   }
 
@@ -172,7 +179,7 @@ module.exports = createParser({
     {
       aliases: 'sun mon tue wen thu fri sat'.split(' '),
       name: 'dayOfWeek',
-      post: value => (value === 7 ? 0 : value),
+      inputRange: [0, 7], // 0 and 7 both mean Sunday
       range: [0, 6],
     },
   ],
