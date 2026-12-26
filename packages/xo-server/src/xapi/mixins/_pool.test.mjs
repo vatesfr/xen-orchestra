@@ -1895,3 +1895,45 @@ describe('TWINSTOR', function () {
     })
   })
 })
+
+describe('_assertTwinstorSyncedAround', function () {
+  // `clearHost` runs while the storage is in `stateDuringClear`
+  const takeHostDown = async ({ state, stateDuringClear = state, bypass = false }) => {
+    const xapi = new FakeXapi([[30], [30]])
+    const twinstor = state === undefined ? undefined : withTwinstor(xapi, state)
+    const events = []
+    xapi.enableHost = async hostId => events.push(`enable ${hostId}`)
+    const error = await xapi
+      ._assertTwinstorSyncedAround('host-A', bypass, async () => {
+        events.push('clear')
+        twinstor?.setState(stateDuringClear)
+      })
+      .catch(error => error)
+    return { error, events }
+  }
+
+  for (const [description, options, expectedEvents] of [
+    ['takes the host down on a pool without TWINSTOR', {}, ['clear']],
+    ['takes the host down while the storage is in sync', { state: 'synced' }, ['clear']],
+    ['takes the host down when bypassed, without looking', { state: 'syncing', bypass: true }, ['clear']],
+  ]) {
+    it(description, async function () {
+      const { error, events } = await takeHostDown(options)
+      assert.equal(error, undefined)
+      assert.deepEqual(events, expectedEvents)
+    })
+  }
+
+  it('refuses before clearing the host while the storage is not in sync, and says how to force it', async function () {
+    const { error, events } = await takeHostDown({ state: 'syncing' })
+    assert.ok(incorrectState.is(error, { property: 'twinstorStorageState', actual: 'mirror is syncing' }))
+    assert.match(error.message, /not in sync \(mirror is syncing\).*bypassTwinstorCheck/)
+    assert.deepEqual(events, [])
+  })
+
+  it('refuses, and puts the host back in service, when the storage gets out of sync while it is cleared', async function () {
+    const { error, events } = await takeHostDown({ state: 'synced', stateDuringClear: 'degraded' })
+    assert.ok(incorrectState.is(error, { property: 'twinstorStorageState', actual: 'mirror is degraded' }))
+    assert.deepEqual(events, ['clear', 'enable host-A'])
+  })
+})

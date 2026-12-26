@@ -117,6 +117,7 @@ export class HostService {
     opts: {
       bypassBackupCheck?: boolean
       bypassEvacuate?: boolean
+      bypassTwinstorCheck?: boolean
     } = {}
   ): Promise<void> {
     await this.#restApi.xoApp.backupGuard(hostId, {
@@ -133,11 +134,12 @@ export class HostService {
       force: boolean
       bypassBackupCheck?: boolean
       bypassVersionCheck: boolean
+      bypassTwinstorCheck: boolean
     }
   ): Promise<void> {
     const { xapi } = await this.#rebootChecks(hostId, opts)
 
-    await xapi.rebootHost(hostId, opts.force)
+    await xapi.rebootHost(hostId, opts.force, { bypassTwinstorCheck: opts.bypassTwinstorCheck })
   }
 
   async smartRebootHost(
@@ -147,13 +149,19 @@ export class HostService {
       bypassVersionCheck: boolean
       bypassBlockedSuspend: boolean
       bypassCurrentVmCheck: boolean
+      bypassTwinstorCheck: boolean
     }
   ): Promise<void> {
     await this.#restApi.xoApp.checkFeatureAuthorization('SMART_REBOOT')
 
     const { xapi, xapiHost } = await this.#rebootChecks(hostId, opts)
 
-    await xapi.host_smartReboot(xapiHost.$ref, opts.bypassBlockedSuspend, opts.bypassCurrentVmCheck)
+    await xapi.host_smartReboot(
+      xapiHost.$ref,
+      opts.bypassBlockedSuspend,
+      opts.bypassCurrentVmCheck,
+      opts.bypassTwinstorCheck
+    )
   }
 
   async restartToolstack(

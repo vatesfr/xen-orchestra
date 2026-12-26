@@ -689,7 +689,7 @@ export class HostController extends XapiXoController<XoHost> {
    * Shutdown a host.
    *
    * @example id "b61a5c92-700e-4966-a13b-00633f03eea8"
-   * @example body { "bypassBackupCheck": false, "bypassEvacuate": false }
+   * @example body { "bypassBackupCheck": false, "bypassEvacuate": false, "bypassTwinstorCheck": false }
    */
   @Example(taskLocation)
   @Extension('x-mcp-exposure', 'deny')
@@ -708,6 +708,8 @@ export class HostController extends XapiXoController<XoHost> {
       bypassBackupCheck?: boolean
       /** Shut down without evacuating running VMs first. Defaults to false. */
       bypassEvacuate?: boolean
+      /** Shut down even though the pool's TWINSTOR storage is not in sync. Defaults to false. */
+      bypassTwinstorCheck?: boolean
     },
     @Query() sync?: boolean
   ): CreateActionReturnType<void> {
@@ -739,7 +741,8 @@ export class HostController extends XapiXoController<XoHost> {
    * @example body {
    *  "force": false,
    *  "bypassBackupCheck": false,
-   *  "bypassVersionCheck": false
+   *  "bypassVersionCheck": false,
+   *  "bypassTwinstorCheck": false
    * }
    */
   @Example(taskLocation)
@@ -761,6 +764,8 @@ export class HostController extends XapiXoController<XoHost> {
       bypassBackupCheck?: boolean
       /** Skip the version/upgrade compatibility check before rebooting. Defaults to false. */
       bypassVersionCheck?: boolean
+      /** Reboot even though the pool's TWINSTOR storage is not in sync. Defaults to the value of force. */
+      bypassTwinstorCheck?: boolean
     },
     @Query() sync?: boolean
   ): CreateActionReturnType<void> {
@@ -769,6 +774,7 @@ export class HostController extends XapiXoController<XoHost> {
       force,
       bypassBackupCheck: body?.bypassBackupCheck ?? force,
       bypassVersionCheck: body?.bypassVersionCheck ?? force,
+      bypassTwinstorCheck: body?.bypassTwinstorCheck ?? force,
     }
 
     const hostId = id as XoHost['id']
@@ -798,7 +804,8 @@ export class HostController extends XapiXoController<XoHost> {
    *  "bypassBackupCheck": false,
    *  "bypassVersionCheck": false,
    *  "bypassBlockedSuspend": false,
-   *  "bypassCurrentVmCheck": false
+   *  "bypassCurrentVmCheck": false,
+   *  "bypassTwinstorCheck": false
    * }
    */
   @Example(taskLocation)
@@ -823,6 +830,8 @@ export class HostController extends XapiXoController<XoHost> {
       bypassBlockedSuspend?: boolean
       /** Skip the check that blocks smart reboot when XOA is running on this host. Defaults to false. */
       bypassCurrentVmCheck?: boolean
+      /** Reboot even though the pool's TWINSTOR storage is not in sync. Defaults to false. */
+      bypassTwinstorCheck?: boolean
     },
     @Query() sync?: boolean
   ): CreateActionReturnType<void> {
@@ -831,6 +840,7 @@ export class HostController extends XapiXoController<XoHost> {
       bypassVersionCheck: body?.bypassVersionCheck ?? false,
       bypassBlockedSuspend: body?.bypassBlockedSuspend ?? false,
       bypassCurrentVmCheck: body?.bypassCurrentVmCheck ?? false,
+      bypassTwinstorCheck: body?.bypassTwinstorCheck ?? false,
     }
 
     const hostId = id as XoHost['id']
