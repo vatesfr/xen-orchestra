@@ -1,5 +1,5 @@
 import { asyncEach } from '@vates/async-each'
-import { pRetry, timeout } from 'promise-toolbox'
+import { pDelay, pRetry, timeout } from 'promise-toolbox'
 import { createLogger } from '@xen-orchestra/log'
 import { decorateObject } from '@vates/decorate-with'
 import { defer as deferrable } from 'golike-defer'
@@ -39,6 +39,31 @@ const isOnlyBlockedByRunningOperations = error =>
   error.code === 'CANNOT_EVACUATE_HOST' &&
   typeof error.params?.[0] === 'string' &&
   error.params[0].split('|').every(reason => reason.split(',')[0] === 'OTHER_OPERATION_IN_PROGRESS')
+
+// TWINSTOR mirrors an SR between the two hosts of a pool: while one copy
+// resyncs, the other host holds the only up-to-date one, so a host is only
+// taken down while the pool master advertises both copies in sync on the SR.
+//
+// The SR's `twinstor-updated-at` and each host's `twinstor-alive` are rewritten
+// every 60 seconds even when nothing changed: a stamp which did not move since
+// the state XO last accepted proves its writer is not speaking. With no such
+// state, a stamp must be younger than the 150 seconds TWINSTOR's own peer
+// interlock allows, against the pool's clock rather than XO's.
+const TWINSTOR_POLL_INTERVAL = 10e3
+const TWINSTOR_READ_TIMEOUT = 60e3
+const TWINSTOR_SCHEMA = '1'
+const TWINSTOR_STALE_PERIOD = 150e3
+
+// uninstalling TWINSTOR destroys its SR but leaves `twinstor-version` on the
+// hosts: only the SR tells whether the pool still uses it
+const isTwinstorSr = ({ other_config: c }) => c?.['twinstor-managed'] === 'true' || c?.['twinstor-synced'] !== undefined
+const isTwinstorHost = ({ other_config: c }) => c?.['twinstor-version'] !== undefined
+
+// The TWINSTOR daemon enables a host left disabled for 5 minutes, unless it
+// carries this marker. The second key tells the marker of a run from the one
+// of an operator
+const MAINTENANCE_MARKER = { MAINTENANCE_MODE: 'true', 'xo:rpuMaintenanceMode': 'true' }
+const NO_MAINTENANCE_MARKER = { MAINTENANCE_MODE: null, 'xo:rpuMaintenanceMode': null }
 
 const setProgress = (task, progress) => task.set('progress', Math.round(progress))
 
@@ -91,6 +116,27 @@ const methods = {
     const isDone = host => resume.doneHostIds.has(host.uuid)
     const skipHost = host => isDone(host) || (ignoreHost?.(host) ?? false)
     const skipMigrateBack = host => !isDone(host) && (ignoreHost?.(host) ?? false)
+
+    // refused before anything is changed when its storage is not in sync. A
+    // resumed run waits instead: the previous attempt may have just rebooted a
+    // host
+    const twinstor = this._getTwinstorGate()
+    if (twinstor !== undefined) {
+      if (resume.hostsStarted) {
+        await this._waitForTwinstorSync(twinstor, {}, { afterReboot: true })
+      } else {
+        twinstor.stamps = await this.assertTwinstorSynced(twinstor)
+      }
+    }
+    // the marker of a run which could not remove it, e.g. when xo-server
+    // stopped. Not on a disabled host, which a failed run may have left
+    // disabled on purpose
+    await asyncEach(
+      filter(this.objects.all, { $type: 'host' }).filter(
+        host => host.enabled && host.other_config['xo:rpuMaintenanceMode'] === 'true'
+      ),
+      host => host.update_other_config(NO_MAINTENANCE_MARKER)
+    )
 
     // a setting a previous attempt disabled stays disabled until the end of
     // this one, a setting disabled before the run is not in the record
@@ -381,6 +427,11 @@ const methods = {
 
             // again, the wait above may have been long
             this._assertNoInvalidHvmSerial()
+            const removeMaintenanceMarker = await this._setTwinstorMaintenanceMarker(twinstor, hostId)
+            // a host updated and not rebooted is left disabled when the run
+            // fails, see `restoreRpuLeftovers`: it keeps its marker too
+            let isAwaitingReboot = false
+            $defer(() => isAwaitingReboot || removeMaintenanceMarker())
             await Task.run({ properties: { name: `Evacuate`, hostId, hostName } }, async () => {
               await this.clearHost(host)
             })
@@ -391,6 +442,7 @@ const methods = {
             setProgress(restartSubtask, subtaskProgress)
 
             if (beforeRebootHost) {
+              isAwaitingReboot = true
               await beforeRebootHost(host)
               rprProgress += progressStepPerHost
               setProgress(parentTask, rprProgress)
@@ -398,11 +450,16 @@ const methods = {
               setProgress(restartSubtask, subtaskProgress)
             }
 
+            // evacuating and updating take long enough for the storage to have
+            // lost its redundancy since the previous wait
+            await this._waitForTwinstorSync(twinstor, { objectId: hostId, hostId, hostName })
+
             const rebootTime = await getServerTime()
             recorder.stepRunning(hostId, 'reboot')
             await Task.run({ properties: { name: `Restart`, hostId, hostName } }, async () => {
               await this.callAsync('host.reboot', host.$ref)
             })
+            isAwaitingReboot = false
 
             const waitingHostSubtask = new Task({
               properties: { name: `Waiting for host to be up`, objectId: hostId, hostId, hostName, progress: 0 },
@@ -410,6 +467,13 @@ const methods = {
             await waitingHostSubtask.run(async () => {
               await timeout.call(
                 (async () => {
+                  // the reboot ends the time the run keeps the host disabled: as
+                  // soon as it runs a new agent, the TWINSTOR daemon may enable it
+                  // if the toolstack fails to
+                  if (twinstor !== undefined) {
+                    await this._waitObjectState(hostId, host => rebootTime < host.other_config.agent_start_time * 1e3)
+                    await removeMaintenanceMarker()
+                  }
                   await Task.run(
                     {
                       properties: {
@@ -469,7 +533,8 @@ const methods = {
             }
 
             // after the pinned VMs: they do not stay halted for the time of
-            // the hook
+            // the waits. Also after the last host, before HA is restored
+            await this._waitForTwinstorSync(twinstor, { objectId: hostId, hostId, hostName }, { afterReboot: true })
             if (afterHostIsBack) {
               await afterHostIsBack(host)
               rprProgress += progressStepPerHost
@@ -544,6 +609,20 @@ const methods = {
     const haEnabled = this.pool.ha_enabled
     const toObject = host => ({ type: 'host', id: host.uuid })
 
+    const twinstorChecks = []
+    const twinstor = this._getTwinstorGate()
+    if (twinstor !== undefined) {
+      let reason
+      try {
+        reason = (await this._readTwinstor(twinstor)).blockedBy
+      } catch (error) {
+        reason = error.message
+      }
+      twinstorChecks.push(
+        rpuCheck('twinstorSync', 'blocking', reason === undefined ? [] : [{ type: 'pool', id: this.pool.uuid, reason }])
+      )
+    }
+
     const pinnedVms = []
     const otherVms = []
     await Promise.all(
@@ -569,7 +648,178 @@ const methods = {
         this._getVmsWithInvalidHvmSerial().map(({ id, ...hvmSerial }) => ({ type: 'VM', id, hvmSerial }))
       ),
       rpuCheck('pausedHa', 'info', haEnabled ? [{ type: 'pool', id: this.pool.uuid }] : []),
+      ...twinstorChecks,
     ]
+  },
+
+  // The records the TWINSTOR gate watches, undefined on a pool without it.
+  // Resolved once by a rolling run, while every record is in the cache
+  _getTwinstorGate() {
+    const srRefs = filter(this.objects.indexes.type.SR, isTwinstorSr).map(sr => sr.$ref)
+    if (srRefs.length === 0) {
+      return
+    }
+    return {
+      srRefs,
+      hostRefs: filter(this.objects.all, { $type: 'host' })
+        .filter(isTwinstorHost)
+        .map(host => host.$ref),
+      pollInterval: TWINSTOR_POLL_INTERVAL,
+    }
+  },
+
+  // One read of what the gate watches: the stamps read, and what keeps a host
+  // from being taken down, if anything. `stamps` are the ones of the state
+  // last accepted
+  async _readTwinstor({ srRefs, hostRefs, stamps: previous }) {
+    const readOtherConfig = (type, ref) => timeout.call(this.getField(type, ref, 'other_config'), TWINSTOR_READ_TIMEOUT)
+
+    let srs, hosts, now
+    try {
+      let servertime
+      ;[srs, hosts, servertime] = await Promise.all([
+        Promise.all(srRefs.map(ref => readOtherConfig('SR', ref))),
+        Promise.all(hostRefs.map(ref => readOtherConfig('host', ref))),
+        previous === undefined
+          ? timeout.call(this.call('host.get_servertime', this.pool.master), TWINSTOR_READ_TIMEOUT)
+          : undefined,
+      ])
+      // parseDateTime throws on an input it does not recognize
+      if (previous === undefined) {
+        now = parseDateTime(servertime) * 1e3
+      }
+    } catch (error) {
+      // the pool master may be reconnecting after its own reboot
+      log.warn('could not read the TWINSTOR state of the pool', { error })
+      return { blockedBy: `the TWINSTOR state of the pool could not be read: ${error.message}` }
+    }
+
+    const stamps = [...srs.map(_ => _['twinstor-updated-at']), ...hosts.map(_ => _['twinstor-alive'])]
+    // a missing stamp fails both comparisons
+    const isCurrent = i =>
+      previous === undefined
+        ? Math.abs(now - Number(stamps[i]) * 1e3) < TWINSTOR_STALE_PERIOD
+        : stamps[i] !== undefined && stamps[i] !== previous[i]
+
+    for (let i = 0; i < srs.length; ++i) {
+      const otherConfig = srs[i]
+
+      const schema = otherConfig['twinstor-schema']
+      if (schema !== undefined && schema !== TWINSTOR_SCHEMA) {
+        throw new Error(`unsupported TWINSTOR schema ${JSON.stringify(schema)}, update XO to roll this pool`)
+      }
+
+      // the daemon only rewrites the keys it believes changed: requiring both
+      // to agree makes a divergence fail closed
+      const state = otherConfig['twinstor-storage-state']
+      if (otherConfig['twinstor-synced'] !== 'true' || state !== 'synced') {
+        // `Number('')` is 0, which would invent a 0% resync
+        const progress = parseFloat(otherConfig['twinstor-sync-pct'])
+        return {
+          stamps,
+          blockedBy: `${this.getObject(srRefs[i]).name_label} is ${state ?? 'in an unknown state'}`,
+          progress: Number.isFinite(progress) ? progress : undefined,
+        }
+      }
+      if (!isCurrent(i)) {
+        return {
+          stamps,
+          blockedBy:
+            previous === undefined
+              ? 'TWINSTOR has not published its state recently, check that its daemon runs on the pool master'
+              : 'TWINSTOR has not published a new state yet',
+        }
+      }
+    }
+
+    for (let i = 0; i < hosts.length; ++i) {
+      // DRBD keeps replicating without the daemon, so the pair can look
+      // healthy while a host has no supervision at all
+      if (!isCurrent(srs.length + i)) {
+        return { stamps, blockedBy: `the TWINSTOR daemon is not running on ${this.getObject(hostRefs[i]).name_label}` }
+      }
+    }
+
+    return { stamps }
+  },
+
+  // Refuses a pool whose TWINSTOR storage is not in sync, returns the stamps
+  // read
+  async assertTwinstorSynced(gate = this._getTwinstorGate()) {
+    if (gate === undefined) {
+      return
+    }
+    const { blockedBy, stamps } = await this._readTwinstor(gate)
+    if (blockedBy !== undefined) {
+      throw incorrectState({
+        actual: blockedBy,
+        expected: 'synced',
+        object: this.pool.uuid,
+        property: 'twinstorStorageState',
+      })
+    }
+    return stamps
+  },
+
+  // Unlike `assertTwinstorSynced`, for a storage the run itself disturbed:
+  // waits until both copies are in sync with stamps which moved, then accepts
+  // that state.
+  //
+  // `afterReboot`: a host on its way down may have written one more heartbeat
+  // of the state which let it go, so only stamps which moved since the first
+  // read count
+  async _waitForTwinstorSync(gate, properties, { afterReboot = false } = {}) {
+    if (gate === undefined) {
+      return
+    }
+    await Task.run(
+      { properties: { name: 'Waiting for TWINSTOR storage to be in sync', ...properties, progress: 0 } },
+      async () => {
+        const deadline = Date.now() + this._twinstorSyncTimeout
+        let baseline = afterReboot
+        let result = await this._readTwinstor(gate)
+        while (baseline || result.blockedBy !== undefined) {
+          if (baseline && result.stamps !== undefined) {
+            gate.stamps = result.stamps
+            baseline = false
+          } else {
+            if (Date.now() >= deadline) {
+              throw new Error(
+                `TWINSTOR storage is not in sync after ${this._twinstorSyncTimeout / 1e3} seconds: ${result.blockedBy}`
+              )
+            }
+            Task.set('twinstorState', result.blockedBy)
+            Task.set('progress', Math.round(result.progress ?? 0))
+            await pDelay(gate.pollInterval)
+          }
+          result = await this._readTwinstor(gate)
+        }
+        gate.stamps = result.stamps
+        Task.set('twinstorState', 'synced')
+        Task.set('progress', 100)
+      }
+    )
+  },
+
+  // Sets the marker on a host of a TWINSTOR pool and returns how to remove it,
+  // which never throws. An operator's marker is left alone
+  async _setTwinstorMaintenanceMarker(gate, hostId) {
+    const host = this.getObject(hostId)
+    const { other_config } = host
+    if (
+      gate === undefined ||
+      (other_config.MAINTENANCE_MODE === 'true' && other_config['xo:rpuMaintenanceMode'] !== 'true')
+    ) {
+      return async () => {}
+    }
+    await host.update_other_config(MAINTENANCE_MARKER)
+    // removed once, unless it failed
+    let removal
+    return () =>
+      (removal ??= host.update_other_config(NO_MAINTENANCE_MARKER).catch(error => {
+        removal = undefined
+        log.warn('could not remove the maintenance marker of a host', { hostId, error })
+      }))
   },
 
   /**
