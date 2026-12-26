@@ -1035,6 +1035,109 @@ describe('rollingPoolReboot', function () {
   })
 })
 
+describe('rollingPoolReboot abort', function () {
+  // the run of a task the user aborts with `parentTask.abort(reason)`
+  const abortableRollingPoolReboot = async (xapi, { abortWhen, options } = {}) => {
+    const parentTask = new Task({ properties: { name: 'rolling pool reboot' } })
+
+    let error
+    await parentTask
+      .run(async () => {
+        abortWhen?.(reason => parentTask.abort(reason))
+        try {
+          await poolMethods.rollingPoolReboot.call(xapi, parentTask, options)
+        } catch (err) {
+          error = err
+        }
+      })
+      .catch(() => {})
+    return error
+  }
+
+  const withHa = xapi => {
+    xapi.pool.ha_enabled = true
+    xapi.pool.$ha_statefiles = [{ SR: 'OpaqueRef:sr-1', $SR: { uuid: 'sr-1' } }]
+    xapi.pool.ha_configuration = {}
+    xapi.pool.other_config.auto_poweron = 'true'
+    return xapi
+  }
+
+  // evacuations and reboots, in order
+  const spyHosts = xapi => {
+    const touched = []
+    const clearHost = xapi.clearHost.bind(xapi)
+    xapi.clearHost = async host => {
+      touched.push(`evacuate ${host.uuid}`)
+      return clearHost(host)
+    }
+    const callAsync = xapi.callAsync.bind(xapi)
+    xapi.callAsync = async (method, ref, ...args) => {
+      touched.push(`reboot ${xapi.getObject(ref).uuid}`)
+      return callAsync(method, ref, ...args)
+    }
+    return touched
+  }
+
+  it('changes nothing on the pool when aborted before it starts', async function () {
+    const { events, xapi } = settingsSpy(withHa(new FakeXapi([[30], [30]])))
+    const touched = spyHosts(xapi)
+
+    const error = await abortableRollingPoolReboot(xapi, {
+      abortWhen: abort => abort('aborted by the user'),
+    })
+
+    assert.equal(error, 'aborted by the user')
+    assert.deepEqual(events, [])
+    assert.deepEqual(touched, [])
+  })
+
+  it('stops before the setup hook and any host when aborted while it sets up, and restores the settings', async function () {
+    const { events, recorder, xapi } = settingsSpy(withHa(new FakeXapi([[30], [30]])))
+    const touched = spyHosts(xapi)
+    let abort
+    const call = xapi.call
+    // disabling HA takes long enough for the user to give up meanwhile
+    xapi.call = async (method, ...args) => {
+      if (method === 'pool.disable_ha') {
+        abort('aborted by the user')
+      }
+      return call(method, ...args)
+    }
+
+    let nPatchInstalls = 0
+    const error = await abortableRollingPoolReboot(xapi, {
+      abortWhen: abort_ => (abort = abort_),
+      options: { recorder, beforeEvacuateVms: async () => nPatchInstalls++ },
+    })
+
+    assert.equal(error, 'aborted by the user')
+    assert.deepEqual(touched, [])
+    assert.equal(nPatchInstalls, 0)
+    assert.ok(events.some(_ => _[0] === 'call' && _[1] === 'pool.enable_ha'))
+    assert.ok(events.some(_ => _[0] === 'other_config' && _[1] === 'auto_poweron' && _[2] === 'true'))
+  })
+
+  it('stops after the host being handled, and leaves the VMs where the evacuation put them', async function () {
+    const { events, xapi } = settingsSpy(withHa(new FakeXapi([[30], [30], [30]])))
+    const touched = spyHosts(xapi)
+    let abort
+    const callAsync = xapi.callAsync
+    xapi.callAsync = async (...args) => {
+      await callAsync(...args)
+      // not honoured once a host is on its way down
+      abort('aborted by the user')
+    }
+
+    const error = await abortableRollingPoolReboot(xapi, { abortWhen: abort_ => (abort = abort_) })
+
+    assert.equal(error, 'aborted by the user')
+    assert.deepEqual(touched, ['evacuate host-A', 'reboot host-A'])
+    assert.ok(events.some(_ => _[0] === 'call' && _[1] === 'pool.enable_ha'))
+    assert.equal(xapi.nMigrations, 0)
+    assert.deepEqual(xapi.strayedVms(), ['vm-a1'])
+  })
+})
+
 describe('restoreRpuLeftovers', function () {
   // what a run stopped after the evacuation of host A left: the host disabled,
   // its VM on host B, its pinned VM halted, HA and auto power-on disabled

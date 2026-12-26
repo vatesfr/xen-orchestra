@@ -115,6 +115,8 @@ task.start({ name: 'Rolling pool reboot', poolId: string, poolName: string })
 
 A pool can opt out of that phase entirely by setting `xo:rpuMigrateVmsBack` to `false` in its `other_config`, with `xo-cli pool.set id=<pool> rpuMigrateVmsBack=false` or with `xe pool-param-set uuid=<pool> other-config:xo:rpuMigrateVmsBack=false`. The run then ends after the reboots and leaves the VMs where the successive `host.evacuate` calls put them, which halves the migrations of the run. `Migrate VMs back` is replaced by a `Skip migrating VMs back` task, so a trace still tells a disabled phase apart from a run which died before reaching it. Without a load balancer to rebalance the pool afterwards, the placement stays scrambled and the host rebooted last stays empty.
 
+Aborting the task (`POST /rest/v0/tasks/<id>/actions/abort`) stops the run where nothing is in flight: before it changes anything, once HA and `auto_poweron` are disabled but before any host is touched, and between two hosts. A host on its way down is not stopped, the run stops once it is back. The cleanups then run as on any failure, `Migrate VMs back` does not run, and the run can be resumed like any interrupted one.
+
 ### Rolling pool update
 
 ```

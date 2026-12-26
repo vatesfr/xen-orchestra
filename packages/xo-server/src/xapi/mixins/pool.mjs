@@ -66,6 +66,9 @@ const methods = {
     $defer,
     parentTask,
     {
+      // the signal of the task the user aborts, captured while it is current:
+      // the subtasks created later miss an abort which landed before them
+      abortSignal = Task.abortSignal,
       // called with each host once it is back from its reboot, before the next
       // one is evacuated
       afterHostIsBack,
@@ -78,6 +81,9 @@ const methods = {
       resume = noRpuResume,
     } = {}
   ) {
+    // nothing has been changed yet
+    abortSignal?.throwIfAborted()
+
     // migrating the VMs back to their host doubles the migrations of the run: a
     // pool can opt out of that phase by setting this key to `false`
     const migrateVmsBack = this.pool.other_config['xo:rpuMigrateVmsBack'] !== 'false'
@@ -214,6 +220,10 @@ const methods = {
     const progressStepPerHost = progressStep / hosts.length
     let rprProgress = 0
 
+    // the settings above are restored like on any failure, and no host has
+    // been touched yet
+    abortSignal?.throwIfAborted()
+
     if (beforeEvacuateVms) {
       await beforeEvacuateVms()
       rprProgress += progressStep
@@ -269,6 +279,11 @@ const methods = {
         const hostName = host.name_label
 
         if (!skipHost(host)) {
+          // the one point where stopping is free: the previous host is back up
+          // and nothing has been done to this one yet. Not checked once a host
+          // is on its way down, there is no un-rebooting it
+          abortSignal?.throwIfAborted()
+
           // live values right before the run touches the host, `hosts` is a
           // snapshot from the start of the run: after a crash, comparing
           // agent_start_time to the current value tells whether this host
