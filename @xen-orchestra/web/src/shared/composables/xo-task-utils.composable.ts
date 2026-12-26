@@ -5,7 +5,8 @@ import { watch } from 'vue'
  * Normalize a Task error into a JS Error. Keep the original stacktrace
  */
 function normalizeError(taskError: Record<string, unknown> | undefined, taskId: FrontXoTask['id']) {
-  const error = new Error()
+  // the task error is kept as is: it carries the details of the error, e.g. its `data`
+  const error = new Error(undefined, { cause: taskError })
 
   if (taskError === undefined) {
     error.message = `Task ${taskId} failed without error details`

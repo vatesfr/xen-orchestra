@@ -13,11 +13,14 @@
 </template>
 
 <script lang="ts" setup>
+import { useXoHostRefusalModal } from '@/modules/host/composables/xo-host-refusal-modal.composable.ts'
+import type { XoHostBypassParams } from '@/modules/host/jobs/xo-host-bypass-args.ts'
 import { useXoHostSmartRebootJob } from '@/modules/host/jobs/xo-host-smart-reboot.job.ts'
 import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import MenuItem from '@core/components/menu/MenuItem.vue'
 import { useActionModal } from '@core/composables/modals/use-action-modal.ts'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { host } = defineProps<{
@@ -32,7 +35,13 @@ const {
   isRunning: isSmartRebootingHost,
   errorMessage: smartRebootHostErrorMessage,
   isRestricted: isSmartRebootHostRestricted,
-} = useXoHostSmartRebootJob(() => host)
+} = useXoHostSmartRebootJob(() => host, {})
+
+const bypassParams = ref<XoHostBypassParams>({})
+
+const { run: runAnyway } = useXoHostSmartRebootJob(() => host, bypassParams)
+
+const { confirmRefusedAction } = useXoHostRefusalModal()
 
 const { open: openActionModal } = useActionModal()
 
@@ -46,7 +55,15 @@ function smartRebootHost() {
       icon: 'status:info-picto',
     },
     events: {
-      onConfirm: () => run({ detached: true }),
+      onConfirm: () =>
+        run({
+          detached: true,
+          onSuccess: refusal =>
+            confirmRefusedAction(host, refusal, t('action:reboot-anyway'), params => {
+              bypassParams.value = params
+              runAnyway({ detached: true })
+            }),
+        }),
     },
   })
 }

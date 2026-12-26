@@ -16,7 +16,7 @@ function mountShutdownJob({
   host?: FrontXoHost
   isEmergencyShutdown: boolean
 }) {
-  return mountComposable(() => useXoHostShutdownJob(() => host, isEmergencyShutdown)).wrapper.vm
+  return mountComposable(() => useXoHostShutdownJob(() => host, isEmergencyShutdown, {})).wrapper.vm
 }
 
 beforeEach(() => {
