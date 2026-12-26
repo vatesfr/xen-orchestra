@@ -32,7 +32,7 @@ const {
   isRunning: isForceRebootingHost,
   errorMessage: forceRebootHostErrorMessage,
   isRestricted: isForceRebootHostRestricted,
-} = useXoHostRebootJob(() => host, true)
+} = useXoHostRebootJob(() => host, true, {})
 
 const { open: openActionModal } = useActionModal()
 

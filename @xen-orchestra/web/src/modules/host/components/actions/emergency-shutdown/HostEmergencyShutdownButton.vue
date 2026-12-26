@@ -32,7 +32,7 @@ const {
   isRunning: isEmergencyShuttingDownHost,
   errorMessage: emergencyShutdownHostErrorMessage,
   isRestricted: isEmergencyShutdownHostRestricted,
-} = useXoHostShutdownJob(() => host, true)
+} = useXoHostShutdownJob(() => host, true, {})
 
 const { open: openActionModal } = useActionModal()
 

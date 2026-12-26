@@ -23,6 +23,7 @@
 - [XO6/VMs] Choose the columns shown in the VMs table from the "Properties" button of its actions column, and keep this choice in the browser (PR [#11123](https://github.com/vatesfr/xen-orchestra/pull/11123))
 - [RPU/RPR] On a pool with a TWINSTOR storage, refuse to start while its two copies are not in sync, then wait for them to be in sync before each reboot and after each host is back, so that a host is never rebooted while the other one holds the only up-to-date copy of the data (PR [#10248](https://github.com/vatesfr/xen-orchestra/pull/10248))
 - [Host] On a pool with a TWINSTOR storage, refuse to reboot or shut down a host while the two copies of the data are not in sync, with the reason. XO 5 asks for a confirmation to go ahead anyway, and the API accepts `bypassTwinstorCheck` (PR [#11153](https://github.com/vatesfr/xen-orchestra/pull/11153))
+- [XO6/Host] On a pool with a TWINSTOR storage, a host reboot, smart reboot or shutdown refused because the two copies of the data are not in sync now shows the reason, and can be confirmed to go ahead anyway (PR [#11154](https://github.com/vatesfr/xen-orchestra/pull/11154))
 
 ### Bug fixes
 
