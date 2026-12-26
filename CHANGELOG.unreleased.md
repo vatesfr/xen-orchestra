@@ -22,6 +22,7 @@
 - [XO6/Tasks] Abort a running backup, replication or mirror backup job, and stop its cleanup, from the side panel of its task (PR [#11094](https://github.com/vatesfr/xen-orchestra/pull/11094))
 - [XO6/VMs] Choose the columns shown in the VMs table from the "Properties" button of its actions column, and keep this choice in the browser (PR [#11123](https://github.com/vatesfr/xen-orchestra/pull/11123))
 - [RPU/RPR] On a pool with a TWINSTOR storage, refuse to start while its two copies are not in sync, then wait for them to be in sync before each reboot and after each host is back, so that a host is never rebooted while the other one holds the only up-to-date copy of the data (PR [#10248](https://github.com/vatesfr/xen-orchestra/pull/10248))
+- [Host] On a pool with a TWINSTOR storage, refuse to reboot or shut down a host while the two copies of the data are not in sync, with the reason. XO 5 asks for a confirmation to go ahead anyway, and the API accepts `bypassTwinstorCheck` (PR [#11153](https://github.com/vatesfr/xen-orchestra/pull/11153))
 
 ### Bug fixes
 

@@ -1,5 +1,5 @@
 import { asyncEach } from '@vates/async-each'
-import { pDelay, pRetry, timeout } from 'promise-toolbox'
+import { ignoreErrors, pDelay, pRetry, timeout } from 'promise-toolbox'
 import { createLogger } from '@xen-orchestra/log'
 import { decorateObject } from '@vates/decorate-with'
 import { defer as deferrable } from 'golike-defer'
@@ -759,6 +759,35 @@ const methods = {
       })
     }
     return stamps
+  },
+
+  // For an operation which takes a host down, and which an operator can force
+  async _assertTwinstorSyncedForHost() {
+    try {
+      await this.assertTwinstorSynced()
+    } catch (error) {
+      if (incorrectState.is(error, { property: 'twinstorStorageState' })) {
+        error.message = `the TWINSTOR storage of the pool is not in sync (${error.data.actual}): taking this host down would leave the running VMs on a single copy of their data. It can be forced from XO 5, or with the bypassTwinstorCheck parameter`
+      }
+      throw error
+    }
+  },
+
+  // Checked again once `clearHost` is done: an evacuation takes long enough for
+  // the storage to lose its redundancy meanwhile. The host is then put back in
+  // service before the refusal
+  async _assertTwinstorSyncedAround(hostId, bypass, clearHost) {
+    if (bypass) {
+      return clearHost()
+    }
+    await this._assertTwinstorSyncedForHost()
+    await clearHost()
+    try {
+      await this._assertTwinstorSyncedForHost()
+    } catch (error) {
+      await ignoreErrors.call(this.enableHost(hostId))
+      throw error
+    }
   },
 
   // Unlike `assertTwinstorSynced`, for a storage the run itself disturbed:

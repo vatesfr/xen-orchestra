@@ -187,6 +187,8 @@ TWINSTOR enables a host which stays disabled for 5 minutes with healthy storage,
 
 The check covers the replication of the data as TWINSTOR advertises it, nothing more: it does not see the other conditions TWINSTOR reports on a host, such as writes acknowledged by a single host while the hosts were disconnected and not reconciled yet, or a storage target which stopped answering. Check `twinstor status` on both hosts before starting a rolling run.
 
+The same verdict guards the other operations which take a host of such a pool down: `host.restart`, with or without `suspendResidentVms`, `host.stop`, and the REST actions `clean_reboot`, `smart_reboot` and `clean_shutdown`. They cannot wait like a rolling run, so they refuse with an `incorrect state` on `twinstorStorageState`, whose `actual` says why. `bypassTwinstorCheck` goes ahead anyway; it defaults to `force` for `host.restart` and `clean_reboot`, to `false` otherwise. XO 5 asks for a confirmation and sets it. A reboot or a shutdown checks again once the host is evacuated, and puts the host back in service if it refuses then; a smart reboot checks once. The emergency shutdowns are never refused. The host shutdown of a load balancer density plan is refused too, with no bypass: the plan logs it and tries again on its next run.
+
 If the load balancer was loaded before the rolling pool update, its cooldown and re-enablement are reported as a separate root task. This task starts during cleanup after either success or failure, so its delay does not extend the rolling pool update task. If rolling pool updates overlap or another starts during the cooldown, the load balancer stays disabled and a fresh cooldown starts after the last update ends.
 
 ```
