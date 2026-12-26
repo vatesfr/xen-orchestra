@@ -4,7 +4,7 @@ import { Task } from '@xen-orchestra/mixins/Tasks.mjs'
 import { incorrectState } from 'xo-common/api-errors.js'
 
 import poolMethods from './pool.mjs'
-import { noopRpuRecorder } from '../../_rpuRecovery.mjs'
+import { noopRpuRecorder, noRpuResume } from '../../_rpuRecovery.mjs'
 
 const { describe, it } = test
 
@@ -63,7 +63,7 @@ class FakeXapi {
     })
 
     this.homeOf = new Map(this.vms.map(vm => [vm.uuid, vm.$resident_on.uuid]))
-    this.objects = { all: [...this.hosts, ...this.vms] }
+    this.objects = { all: [...this.hosts, ...this.vms], indexes: { type: {} } }
     this.pool = {
       uuid: 'pool-1',
       master: this.hosts[0].$ref,
@@ -1560,5 +1560,338 @@ describe('getRollingRebootPrecheck', function () {
     assert.deepEqual((await precheck(xapi)).vmsNotMigratable.objects, [
       { type: 'VM', id: 'OpaqueRef:vm-new', reason: 'HOST_NOT_ENOUGH_FREE_MEMORY' },
     ])
+  })
+})
+
+// TWINSTOR on a FakeXapi: the verdict of the pool master on the SR and the
+// heartbeat of each daemon on its host. While `beating`, every read finds new
+// stamps, as if a minute had passed
+const withTwinstor = (xapi, state = 'synced') => {
+  const sr = {
+    $type: 'SR',
+    $ref: 'OpaqueRef:sr-mirror',
+    name_label: 'mirror',
+    other_config: { 'twinstor-schema': '1' },
+  }
+  let clock = 1000
+  const twinstor = {
+    beating: true,
+    events: [],
+    // called before each read of the SR
+    onRead: () => {},
+    beat() {
+      sr.other_config['twinstor-updated-at'] = String(++clock)
+      for (const host of xapi.hosts) {
+        host.other_config['twinstor-alive'] = String(clock)
+      }
+    },
+    setState(state) {
+      sr.other_config['twinstor-synced'] = String(state === 'synced')
+      sr.other_config['twinstor-storage-state'] = state
+    },
+  }
+  twinstor.setState(state)
+  twinstor.beat()
+
+  xapi.objects.indexes.type.SR = { [sr.$ref]: sr }
+  xapi._twinstorSyncTimeout = 50
+  for (const host of xapi.hosts) {
+    host.other_config['twinstor-version'] = '0.7.8'
+    host.update_other_config = async entries => {
+      twinstor.events.push(`marker ${host.uuid} ${entries.MAINTENANCE_MODE}`)
+      Object.assign(host.other_config, entries)
+    }
+  }
+
+  const { call, getField, getObject } = xapi
+  xapi.call = async (method, ...args) =>
+    method === 'host.get_servertime' ? String(clock) : call.call(xapi, method, ...args)
+  xapi.getObject = (key, ...rest) => (key === sr.$ref ? sr : getObject.call(xapi, key, ...rest))
+  xapi.getField = async (type, ref, field) => {
+    if (field !== 'other_config') {
+      return getField.call(xapi, type, ref, field)
+    }
+    if (type === 'SR') {
+      twinstor.onRead()
+      if (twinstor.beating) {
+        twinstor.beat()
+      }
+    }
+    return { ...xapi.getObject(ref).other_config }
+  }
+  xapi._getTwinstorGate = function () {
+    const gate = poolMethods._getTwinstorGate.call(this)
+    return gate && { ...gate, pollInterval: 1 }
+  }
+  return twinstor
+}
+
+describe('TWINSTOR', function () {
+  // what the run does to the hosts and when it waits for the storage, in order
+  const spyRun = (xapi, twinstor) => {
+    const { events } = twinstor
+    const clearHost = xapi.clearHost.bind(xapi)
+    xapi.clearHost = async host => {
+      events.push(`evacuate ${host.uuid}`)
+      return clearHost(host)
+    }
+    const callAsync = xapi.callAsync.bind(xapi)
+    xapi.callAsync = async (method, ref, ...args) => {
+      events.push(`reboot ${xapi.getObject(ref).uuid}`)
+      return callAsync(method, ref, ...args)
+    }
+    xapi._waitForTwinstorSync = async function (gate, properties, options) {
+      events.push(
+        ['sync', properties.hostId, options?.afterReboot ? 'after reboot' : undefined].filter(Boolean).join(' ')
+      )
+      return poolMethods._waitForTwinstorSync.call(this, gate, properties, options)
+    }
+    return events
+  }
+
+  it('does nothing on a pool without TWINSTOR', async function () {
+    const xapi = new FakeXapi([[30], [30]])
+    const calls = []
+    const getField = xapi.getField.bind(xapi)
+    xapi.getField = async (type, ref, field) => {
+      calls.push(field)
+      return getField(type, ref, field)
+    }
+    const call = xapi.call.bind(xapi)
+    xapi.call = async (method, ...args) => {
+      calls.push(method)
+      return call(method, ...args)
+    }
+
+    const { error, taskNames } = await rollingPoolReboot(xapi, { afterHostIsBack: async () => {} })
+
+    assert.equal(error, undefined)
+    assert.ok(!taskNames.some(name => /TWINSTOR/.test(name)))
+    assert.deepEqual(
+      calls.filter(_ => _ !== 'host.get_servertime' && _ !== 'resident_VMs'),
+      []
+    )
+  })
+
+  it('refuses to start while the storage is not in sync, before changing anything', async function () {
+    const { events, recorder, xapi } = settingsSpy(new FakeXapi([[30], [30]]))
+    xapi.pool.other_config.auto_poweron = 'true'
+    const twinstor = withTwinstor(xapi, 'syncing')
+    spyRun(xapi, twinstor)
+
+    const { error } = await rollingPoolReboot(xapi, { recorder })
+
+    assert.ok(incorrectState.is(error, { property: 'twinstorStorageState', actual: 'mirror is syncing' }))
+    assert.deepEqual(events, [])
+    assert.deepEqual(twinstor.events, [])
+  })
+
+  it('waits before each reboot and after each host is back, the last one included, with the host marked', async function () {
+    const xapi = new FakeXapi([[30], [30]])
+    xapi.pool.other_config.auto_poweron = 'true'
+    const twinstor = withTwinstor(xapi)
+    const events = spyRun(xapi, twinstor)
+    // the reboot of host A starts a resync, which ends after a few reads
+    let nReadsLeft
+    const callAsync = xapi.callAsync
+    xapi.callAsync = async (...args) => {
+      await callAsync(...args)
+      if (nReadsLeft === undefined) {
+        twinstor.setState('syncing')
+        nReadsLeft = 3
+      }
+    }
+    twinstor.onRead = () => {
+      if (nReadsLeft !== undefined && --nReadsLeft === 0) {
+        twinstor.setState('synced')
+      }
+    }
+    xapi.pool.update_other_config = async (key, value) => events.push(`${key} ${value}`)
+
+    const { error } = await rollingPoolReboot(xapi)
+
+    assert.equal(error, undefined)
+    assert.deepEqual(events, [
+      'auto_poweron false',
+      'marker host-A true',
+      'evacuate host-A',
+      'sync host-A',
+      'reboot host-A',
+      'marker host-A null',
+      'sync host-A after reboot',
+      'marker host-B true',
+      'evacuate host-B',
+      'sync host-B',
+      'reboot host-B',
+      'marker host-B null',
+      'sync host-B after reboot',
+      'auto_poweron true',
+    ])
+  })
+
+  // a host on its way down may write one more heartbeat of the state which let
+  // it go, which a stamp change alone cannot tell from a new state
+  it('does not take a heartbeat written on the way down for a new state', async function () {
+    const xapi = new FakeXapi([[30], [30]])
+    const twinstor = withTwinstor(xapi)
+    const events = spyRun(xapi, twinstor)
+    const callAsync = xapi.callAsync
+    xapi.callAsync = async (...args) => {
+      await callAsync(...args)
+      twinstor.beat()
+      twinstor.beating = false
+    }
+
+    const { error } = await rollingPoolReboot(xapi)
+
+    assert.match(error?.message, /^TWINSTOR storage is not in sync after 0.05 seconds: TWINSTOR has not published/)
+    assert.ok(!events.includes('evacuate host-B'))
+  })
+
+  it('removes its marker when the run fails, and only its own', async function () {
+    const xapi = new FakeXapi([[30], [30], [30], [30]])
+    const twinstor = withTwinstor(xapi)
+    // set by an operator
+    xapi.hosts[0].other_config.MAINTENANCE_MODE = 'true'
+    // left by a run which could not remove it, and by one which left the host
+    // disabled on purpose
+    Object.assign(xapi.hosts[2].other_config, { MAINTENANCE_MODE: 'true', 'xo:rpuMaintenanceMode': 'true' })
+    Object.assign(xapi.hosts[3].other_config, { MAINTENANCE_MODE: 'true', 'xo:rpuMaintenanceMode': 'true' })
+    xapi.hosts[3].enabled = false
+    const clearHost = xapi.clearHost.bind(xapi)
+    xapi.clearHost = async host => {
+      if (host.uuid === 'host-B') {
+        throw new Error('CANNOT_EVACUATE_HOST')
+      }
+      return clearHost(host)
+    }
+
+    const { error } = await rollingPoolReboot(xapi)
+
+    assert.equal(error?.message, 'CANNOT_EVACUATE_HOST')
+    assert.deepEqual(twinstor.events, ['marker host-C null', 'marker host-B true', 'marker host-B null'])
+  })
+
+  // the run leaves such a host disabled until a resume reboots it
+  it('keeps its marker on a host updated and not rebooted when the run fails', async function () {
+    const xapi = new FakeXapi([[30], [30]])
+    const twinstor = withTwinstor(xapi)
+
+    const { error } = await rollingPoolReboot(xapi, {
+      beforeRebootHost: async () => {
+        throw new Error('yum failed')
+      },
+    })
+
+    assert.equal(error?.message, 'yum failed')
+    assert.deepEqual(twinstor.events, ['marker host-A true'])
+  })
+
+  it('waits instead of refusing when it resumes a previous attempt', async function () {
+    const xapi = new FakeXapi([[30], [30]])
+    const twinstor = withTwinstor(xapi, 'syncing')
+    const events = spyRun(xapi, twinstor)
+    let nReadsLeft = 3
+    twinstor.onRead = () => {
+      if (--nReadsLeft === 0) {
+        twinstor.setState('synced')
+      }
+    }
+
+    const { error } = await rollingPoolReboot(xapi, { resume: { ...noRpuResume, hostsStarted: true } })
+
+    assert.equal(error, undefined)
+    assert.equal(events[0], 'sync after reboot')
+  })
+
+  describe('_readTwinstor', function () {
+    const read = async (xapi, stamps) => xapi._readTwinstor({ ...xapi._getTwinstorGate(), stamps })
+    const setup = change => {
+      const xapi = new FakeXapi([[30]])
+      const twinstor = withTwinstor(xapi)
+      twinstor.beating = false
+      change?.(xapi, xapi.objects.indexes.type.SR['OpaqueRef:sr-mirror'].other_config)
+      return xapi
+    }
+    const STAMPS = ['1001', '1001']
+
+    for (const [description, change, stamps, blockedBy] of [
+      ['accepts a fresh synced state with nothing to compare with', undefined, undefined, undefined],
+      ['accepts stamps which moved since the state accepted', undefined, ['1000', '1000'], undefined],
+      [
+        'refuses stamps which did not move since the state accepted',
+        undefined,
+        STAMPS,
+        'TWINSTOR has not published a new state yet',
+      ],
+      [
+        'refuses an old state with nothing to compare with',
+        xapi => (xapi.call = async () => '2000'),
+        undefined,
+        /has not published its state recently/,
+      ],
+      [
+        'refuses while a daemon has stopped its heartbeat, however healthy the storage',
+        xapi => (xapi.hosts[0].other_config['twinstor-alive'] = '1'),
+        undefined,
+        'the TWINSTOR daemon is not running on host A',
+      ],
+      [
+        'refuses a resync, with its progress',
+        (_, sr) => Object.assign(sr, { 'twinstor-synced': 'false', 'twinstor-storage-state': 'syncing' }),
+        undefined,
+        'mirror is syncing',
+      ],
+      [
+        'refuses keys which disagree',
+        (_, sr) => (sr['twinstor-storage-state'] = 'degraded'),
+        undefined,
+        'mirror is degraded',
+      ],
+      [
+        'refuses an unreadable state, without failing',
+        xapi => (xapi.getField = async () => Promise.reject(new Error('ECONNRESET'))),
+        undefined,
+        /could not be read: ECONNRESET/,
+      ],
+      [
+        'refuses an unreadable pool clock, without failing',
+        xapi => (xapi.call = async () => 'not a date'),
+        undefined,
+        /could not be read/,
+      ],
+    ]) {
+      it(description, async function () {
+        const result = await read(setup(change), stamps)
+        if (blockedBy instanceof RegExp) {
+          assert.match(result.blockedBy, blockedBy)
+        } else {
+          assert.equal(result.blockedBy, blockedBy)
+        }
+      })
+    }
+
+    it('fails on a schema it does not know', async function () {
+      const xapi = setup((_, sr) => (sr['twinstor-schema'] = '2'))
+      await assert.rejects(read(xapi), /unsupported TWINSTOR schema "2"/)
+    })
+  })
+
+  it('is a blocking check of the precheck, with the reason, and absent without TWINSTOR', async function () {
+    const twinstorCheck = async state => {
+      const xapi = new FakeXapi([[30], [30]])
+      if (state !== undefined) {
+        withTwinstor(xapi, state)
+      }
+      return (await xapi.getRollingRebootPrecheck()).find(check => check.id === 'twinstorSync')
+    }
+
+    assert.equal(await twinstorCheck(), undefined)
+    assert.deepEqual(await twinstorCheck('synced'), { id: 'twinstorSync', result: 'passed', objects: [] })
+    assert.deepEqual(await twinstorCheck('degraded'), {
+      id: 'twinstorSync',
+      result: 'blocking',
+      objects: [{ type: 'pool', id: 'pool-1', reason: 'mirror is degraded' }],
+    })
   })
 })
