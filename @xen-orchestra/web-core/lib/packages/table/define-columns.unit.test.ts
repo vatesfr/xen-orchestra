@@ -219,7 +219,10 @@ describe('column visibility control', () => {
     vcpus: useNumberColumn({ headerLabel: 'vCPUs' }),
   }))
 
-  function mountSelectableVmColumns({ columnVisibility }: { columnVisibility?: TableColumnVisibility } = {}) {
+  function mountSelectableVmColumns({
+    columnVisibility,
+    alwaysVisible,
+  }: { columnVisibility?: TableColumnVisibility; alwaysVisible?: VmColumnId[] } = {}) {
     const captured: { control?: ColumnVisibilityControl } = {}
 
     const ControlHead = defineComponent({
@@ -233,6 +236,7 @@ describe('column visibility control', () => {
     const { wrapper, result } = mountWithSetupResult(() => {
       const { HeadCells, BodyCells, toggle, visibilityControl } = useSelectableVmColumns({
         columnVisibility,
+        alwaysVisible,
         head: () => ({ selection: () => h(ControlHead) }),
         body: (vm: Vm) => ({
           selection: r => r(''),
@@ -361,5 +365,20 @@ describe('column visibility control', () => {
 
     expect(readHeads()).toEqual(['', 'Name', 'Description'])
     expect([...columnVisibility.hiddenColumnIds.value]).toEqual(['vcpus'])
+  })
+
+  it('locks the always visible columns in addition to the first one', async () => {
+    const columnVisibility = createTableColumnVisibility(ref(new Set(['name', 'description', 'vcpus'])))
+    const { getControl, readHeads } = mountSelectableVmColumns({ columnVisibility, alwaysVisible: ['vcpus'] })
+
+    expect(readHeads()).toEqual(['', 'Name', 'vCPUs'])
+    expect([...columnVisibility.hiddenColumnIds.value]).toEqual(['description'])
+    expect(getControl().columns.value).toEqual([{ id: 'description', label: 'Description', visible: false }])
+
+    getControl().toggle('vcpus', false)
+    getControl().hideAll()
+    await nextTick()
+
+    expect(readHeads()).toEqual(['', 'Name', 'vCPUs'])
   })
 })

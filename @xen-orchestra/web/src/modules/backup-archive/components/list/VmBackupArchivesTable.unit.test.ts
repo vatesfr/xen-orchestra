@@ -17,11 +17,13 @@ import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections
 import { mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
 import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
+import { describeColumnVisibility } from '@/test/table-column-visibility.ts'
 import VtsTag from '@core/components/tag/VtsTag.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import { objectIcon } from '@core/icons'
 import { mount } from '@vue/test-utils'
 import { computed } from 'vue'
+import type { Router } from 'vue-router'
 
 const brsById = new Map<string, FrontXoBackupRepository>()
 
@@ -56,10 +58,10 @@ beforeEach(() => {
   brsById.clear()
 })
 
-function mountTable(backupArchives: FrontXoVmBackupArchive[]) {
+function mountTable(backupArchives: FrontXoVmBackupArchive[], router?: Router) {
   return mount(VmBackupArchivesTable, {
     props: { backupArchives, busy: false, error: false },
-    global: createGlobalTestConfig(),
+    global: createGlobalTestConfig({ router }),
   })
 }
 
@@ -87,9 +89,7 @@ describe('backup repository', () => {
     const br = createBr({ name: 'NFS repository' })
     brsById.set(br.id, br)
 
-    const brLink = findTableColumnCells(mountTable([createVmBackupArchive()]), t('br'))[0].getComponent(
-      UiLink
-    )
+    const brLink = findTableColumnCells(mountTable([createVmBackupArchive()]), t('br'))[0].getComponent(UiLink)
 
     expect(brLink.text()).toBe('NFS repository')
     expect(brLink.attributes('href')).toBe(`/admin/backup-repository/${br.id}/general`)
@@ -111,4 +111,28 @@ it('shows the long-term retention tags of the archive', () => {
 
 it('shows that no archive is available when there is none', () => {
   expect(mountTable([]).text()).toContain(t('no-backup-archive-available'))
+})
+
+describeColumnVisibility({
+  mountTable: router =>
+    mountTable(
+      [
+        createVmBackupArchive({
+          id: 'archive-1' as FrontXoVmBackupArchive['id'],
+          backupRepository: 'br-2' as FrontXoBackupRepository['id'],
+          vm: { ...createVmBackupArchive().vm, name_label: 'Recent VM' },
+          timestamp: 2,
+        }),
+        createVmBackupArchive({
+          id: 'archive-2' as FrontXoVmBackupArchive['id'],
+          backupRepository: 'br-1' as FrontXoBackupRepository['id'],
+          vm: { ...createVmBackupArchive().vm, name_label: 'Old VM' },
+          timestamp: 1,
+        }),
+      ],
+      router
+    ),
+  tableId: 'vm-backup-archives',
+  column: { id: 'backupRepository', label: t('br') },
+  sort: { rowLabel: t('vm'), whileShown: ['Old VM', 'Recent VM'], onceHidden: ['Recent VM', 'Old VM'] },
 })

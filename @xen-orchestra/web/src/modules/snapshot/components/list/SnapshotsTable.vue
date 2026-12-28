@@ -45,7 +45,7 @@ import { useSnapshotTrigger } from '@/modules/snapshot/composables/xo-snapshot-t
 import { useXo5VmSnapshotRoute } from '@/modules/snapshot/composables/xo-vm-snapshot-route-xo5.composable.ts'
 import { useXoVmSnapshotJob } from '@/modules/vm/jobs/xo-vm-snapshot.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { useTableSort } from '@core/packages/table'
+import { useTableColumnVisibility, useTableSort } from '@core/packages/table'
 import { logicNot } from '@vueuse/math'
 import VtsRow from '@xen-orchestra/web-core/components/table/VtsRow.vue'
 import VtsTable from '@xen-orchestra/web-core/components/table/VtsTable.vue'
@@ -90,6 +90,8 @@ const state = useTableState({
         : false,
 })
 
+const snapshotColumnVisibility = useTableColumnVisibility('snapshots')
+
 const snapshotSort = useTableSort({
   sortBy: {
     name: (snapshot: FrontXoVmSnapshot) => snapshot.name_label,
@@ -99,6 +101,7 @@ const snapshotSort = useTableSort({
   },
   defaultSort: { columnId: 'creationDate', direction: 'desc' },
   queryParam: 'snapshots.sort',
+  columnVisibility: snapshotColumnVisibility,
 })
 
 const { pageRecords: paginatedSnapshots, paginationBindings } = usePagination('snapshots', filteredSnapshots, {
@@ -106,6 +109,8 @@ const { pageRecords: paginatedSnapshots, paginationBindings } = usePagination('s
 })
 
 const { HeadCells, BodyCells } = useSnapshotColumns({
+  columnVisibility: snapshotColumnVisibility,
+  alwaysVisible: ['creationDate'],
   body: (snapshot: FrontXoVmSnapshot) => {
     const { deleteVmSnapshots, canDeleteVmSnapshots, isDeletingVmSnapshots, isDeleteVmSnapshotsRestricted } =
       useVmSnapshotDelete(() => [snapshot])

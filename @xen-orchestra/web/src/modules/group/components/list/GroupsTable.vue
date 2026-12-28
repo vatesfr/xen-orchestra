@@ -43,6 +43,7 @@ import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableSelection } from '@core/composables/table-selection.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
+import { useTableColumnVisibility } from '@core/packages/table'
 import { useGroupColumns } from '@core/tables/column-sets/group-columns.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -104,7 +105,10 @@ const bulkActions = computed<ActionItem[]>(() => [
   },
 ])
 
+const groupColumnVisibility = useTableColumnVisibility('groups')
+
 const { HeadCells, BodyCells } = useGroupColumns({
+  columnVisibility: groupColumnVisibility,
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

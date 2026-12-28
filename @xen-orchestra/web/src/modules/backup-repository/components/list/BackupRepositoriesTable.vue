@@ -51,7 +51,7 @@ import { useTableSelection } from '@core/composables/table-selection.composable.
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
-import { useTableSort } from '@core/packages/table'
+import { useTableColumnVisibility, useTableSort } from '@core/packages/table'
 import { useBackupRepositoryColumns } from '@core/tables/column-sets/backup-repository-columns.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { getStatusSortValue } from '@core/utils/status-sort-value.util.ts'
@@ -99,6 +99,8 @@ const getBrTypeLabel = (br: FrontXoBackupRepository) => getBackupRepositoryTypeL
 
 const getProxyName = (br: FrontXoBackupRepository) => (br.proxy ? getProxyById(br.proxy)?.name : undefined)
 
+const backupRepositoryColumnVisibility = useTableColumnVisibility('brs')
+
 const backupRepositorySort = useTableSort({
   sortBy: {
     backupRepository: (br: FrontXoBackupRepository) => br.name,
@@ -107,6 +109,7 @@ const backupRepositorySort = useTableSort({
     proxy: (br: FrontXoBackupRepository) => getProxyName(br),
   },
   queryParam: 'brs.sort',
+  columnVisibility: backupRepositoryColumnVisibility,
 })
 
 const { pageRecords: paginatedBrs, paginationBindings } = usePagination('brs', filteredBrs, {
@@ -127,6 +130,7 @@ const {
 })
 
 const { HeadCells, BodyCells } = useBackupRepositoryColumns({
+  columnVisibility: backupRepositoryColumnVisibility,
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

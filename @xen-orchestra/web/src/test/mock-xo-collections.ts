@@ -51,6 +51,7 @@ export const xoCollectionsMock = {
   networks: ref<FrontXoNetwork[]>([]),
   areNetworksReady: ref(true),
   pifs: ref<FrontXoPif[]>([]),
+  arePifsReady: ref(true),
   vdiIsosBySrName: ref<Record<string, FrontXoVdi[]>>({}),
   templates: ref<FrontXoVmTemplate[]>([]),
   areTemplatesReady: ref(true),
@@ -71,6 +72,7 @@ export const xoCollectionsMock = {
     this.networks.value = []
     this.areNetworksReady.value = true
     this.pifs.value = []
+    this.arePifsReady.value = true
     this.vdiIsosBySrName.value = {}
     this.templates.value = []
     this.areTemplatesReady.value = true
@@ -149,7 +151,7 @@ export const useXoPbdCollection = (() => ({
 })) as unknown as typeof realUseXoPbdCollection
 
 export const useXoPifCollection = (() => ({
-  ...createMockCollection('Pif', 'Pifs', xoCollectionsMock.pifs),
+  ...createMockCollection('Pif', 'Pifs', xoCollectionsMock.pifs, xoCollectionsMock.arePifsReady),
   pifsByHost: computed(() => groupBy(xoCollectionsMock.pifs.value, pif => pif.$host)),
   getPifsByNetworkId: (networkId: FrontXoNetwork['id']) =>
     xoCollectionsMock.pifs.value.filter(pif => pif.$network === networkId),

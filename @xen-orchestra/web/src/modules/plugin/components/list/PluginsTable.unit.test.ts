@@ -6,6 +6,7 @@ import { findTableColumn } from '@/test/find-table-cells.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { pluginActionsMock, mockXoPluginActions } from '@/test/mock-xo-plugin-actions.ts'
+import { describeColumnVisibility } from '@/test/table-column-visibility.ts'
 import VtsActionCell from '@core/components/table/cells/VtsActionCell.vue'
 import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import { mount } from '@vue/test-utils'
@@ -49,4 +50,19 @@ it('lists the plugins by name', () => {
     'backup-reports',
     'transport-slack',
   ])
+})
+
+describeColumnVisibility({
+  mountTable: router =>
+    mountTable(router, [
+      createPlugin({ id: 'auth-ldap' as FrontXoPlugin['id'], name: 'auth-ldap', version: '2.0.0' }),
+      createPlugin({ id: 'backup-reports' as FrontXoPlugin['id'], name: 'backup-reports', version: '1.0.0' }),
+    ]),
+  tableId: 'plugins',
+  column: { id: 'version', label: t('version') },
+  sort: {
+    rowLabel: t('plugin'),
+    whileShown: ['backup-reports', 'auth-ldap'],
+    onceHidden: ['auth-ldap', 'backup-reports'],
+  },
 })

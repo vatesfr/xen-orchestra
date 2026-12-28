@@ -48,7 +48,7 @@ import { useTableSelection } from '@core/composables/table-selection.composable.
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
-import { useTableSort } from '@core/packages/table'
+import { useTableColumnVisibility, useTableSort } from '@core/packages/table'
 import { useVmBackupArchiveColumns } from '@core/tables/column-sets/vm-backup-archive-columns.ts'
 import { getNonEmptyTags } from '@core/utils/non-empty-tags.util.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
@@ -92,6 +92,8 @@ const schema = useQueryBuilderSchema<VmBackupArchiveFilterableData>({
   tags: useStringSchema(t('tags')),
 })
 
+const vmBackupArchiveColumnVisibility = useTableColumnVisibility('vm-backup-archives')
+
 const vmBackupArchiveSort = useTableSort({
   sortBy: {
     date: (backupArchive: VmBackupArchiveFilterableData) => backupArchive.timestamp,
@@ -103,6 +105,7 @@ const vmBackupArchiveSort = useTableSort({
   },
   defaultSort: { columnId: 'date', direction: 'desc' },
   queryParam: 'vm-backup-archives.sort',
+  columnVisibility: vmBackupArchiveColumnVisibility,
 })
 
 const { pageRecords: paginatedBackupArchives, paginationBindings } = usePagination(
@@ -136,6 +139,7 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells } = useVmBackupArchiveColumns({
+  columnVisibility: vmBackupArchiveColumnVisibility,
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

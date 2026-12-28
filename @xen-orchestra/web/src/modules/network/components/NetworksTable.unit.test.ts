@@ -10,6 +10,7 @@ import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mockXoVmDeviceCollections } from '@/test/mock-xo-vm-device-collections.ts'
+import { describeColumnVisibility } from '@/test/table-column-visibility.ts'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import { mount } from '@vue/test-utils'
 
@@ -83,5 +84,30 @@ describe('sort', () => {
     const wrapper = mountTable(undefined, createNetworks(['Admin', 'Public', 'Backup', 'Storage']), router)
 
     expect(findTableColumn(wrapper, t('name'))).toEqual(['Storage', 'Backup', 'Admin', 'Public'])
+  })
+})
+
+describe.each([
+  { type: undefined, tableId: 'networks' },
+  { type: 'private' as const, tableId: 'private-networks' },
+  { type: 'internal' as const, tableId: 'internal-networks' },
+])('$tableId', ({ type, tableId }) => {
+  describeColumnVisibility({
+    mountTable: router =>
+      mountTable(
+        type,
+        [
+          createNetwork({ id: 'network-1' as FrontXoNetwork['id'], name_label: 'Admin', name_description: 'Staff' }),
+          createNetwork({
+            id: 'network-2' as FrontXoNetwork['id'],
+            name_label: 'Storage',
+            name_description: 'Backups',
+          }),
+        ],
+        router
+      ),
+    tableId,
+    column: { id: 'description', label: t('description') },
+    sort: { rowLabel: t('name'), whileShown: ['Storage', 'Admin'], onceHidden: ['Admin', 'Storage'] },
   })
 })

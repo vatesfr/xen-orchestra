@@ -33,7 +33,7 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableSelection } from '@core/composables/table-selection.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
-import { useTableSort } from '@core/packages/table'
+import { useTableColumnVisibility, useTableSort } from '@core/packages/table'
 import VtsRow from '@xen-orchestra/web-core/components/table/VtsRow.vue'
 import VtsTable from '@xen-orchestra/web-core/components/table/VtsTable.vue'
 import VtsTableBody from '@xen-orchestra/web-core/components/table/VtsTableBody.vue'
@@ -62,6 +62,8 @@ const state = useTableState({
     users.length === 0 ? t('no-user-detected') : filteredUsers.value.length === 0 ? { type: 'no-result' } : false,
 })
 
+const userColumnVisibility = useTableColumnVisibility('users')
+
 const userSort = useTableSort({
   sortBy: {
     username: (user: FrontXoUser) => user.name,
@@ -69,6 +71,7 @@ const userSort = useTableSort({
     providers: (user: FrontXoUser) => getUserProvidersLabel(user, t('local')),
   },
   queryParam: 'users.sort',
+  columnVisibility: userColumnVisibility,
 })
 
 const { pageRecords: paginatedUsers, paginationBindings } = usePagination('users', filteredUsers, { sort: userSort })
@@ -102,6 +105,7 @@ const bulkActions = computed<ActionItem[]>(() => [
 ])
 
 const { HeadCells, BodyCells } = useUserColumns({
+  columnVisibility: userColumnVisibility,
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

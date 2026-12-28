@@ -42,7 +42,7 @@ import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useVifLockingModeLabel } from '@core/composables/vif-locking-mode-label.composable.ts'
 import { icon } from '@core/icons'
 import { useMapper } from '@core/packages/mapper'
-import { useTableSort } from '@core/packages/table'
+import { useTableColumnVisibility, useTableSort } from '@core/packages/table'
 import { type ActionItem } from '@core/tables/column-definitions/action-column.ts'
 import { useVifNetworkColumns } from '@core/tables/column-sets/vif-network-columns.ts'
 import { renderBodyCell } from '@core/tables/helpers/render-body-cell.ts'
@@ -95,6 +95,8 @@ const getStatus = (vif: FrontXoVif) => (vif.attached ? CONNECTION_STATUS.CONNECT
 
 const { getLockingModeLabel } = useVifLockingModeLabel()
 
+const vifNetworkColumnVisibility = useTableColumnVisibility('vifs')
+
 const vifNetworkSort = useTableSort({
   sortBy: {
     network: (vif: FrontXoVif) => getNetworkName(vif),
@@ -106,11 +108,13 @@ const vifNetworkSort = useTableSort({
     lockingMode: (vif: FrontXoVif) => getLockingModeLabel(vif.lockingMode),
   },
   queryParam: 'vifs.sort',
+  columnVisibility: vifNetworkColumnVisibility,
 })
 
 const { pageRecords: paginatedVifs, paginationBindings } = usePagination('vifs', filteredVifs, { sort: vifNetworkSort })
 
 const { HeadCells, BodyCells } = useVifNetworkColumns({
+  columnVisibility: vifNetworkColumnVisibility,
   body: (vif: FrontXoVif) => {
     const ipAddresses = computed(() => getIpAddresses(vif))
 

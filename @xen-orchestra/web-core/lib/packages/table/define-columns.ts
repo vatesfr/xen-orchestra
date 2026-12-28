@@ -58,6 +58,7 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
       body: (item: TBodyItem) => Omit<TBodyRenderers, TExcludedId>
       sort?: TableSort<Extract<keyof TColumns, string>>
       columnVisibility?: TableColumnVisibility
+      alwaysVisible?: (keyof TColumns)[]
     } & (AreAllPropertiesOptional<Omit<THeadRenderers, TExcludedId>> extends true
       ? { head?: (item: THeadItem) => Omit<THeadRenderers, TExcludedId> }
       : { head: (item: THeadItem) => Omit<THeadRenderers, TExcludedId> }),
@@ -75,7 +76,11 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
     const visibilityControl =
       config.columnVisibility === undefined
         ? undefined
-        : createColumnVisibilityControl(availableColumns as Columns, config.columnVisibility)
+        : createColumnVisibilityControl(
+            availableColumns as Columns,
+            config.columnVisibility,
+            config.alwaysVisible as string[] | undefined
+          )
 
     const visibleColumnIds = computed(
       () =>

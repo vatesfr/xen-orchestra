@@ -37,7 +37,7 @@ import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
-import { useTableSort } from '@core/packages/table'
+import { useTableColumnVisibility, useTableSort } from '@core/packages/table'
 import { useHostColumns } from '@core/tables/column-sets/host-columns.ts'
 import { CONNECTION_STATUS } from '@core/types/connection.ts'
 import { SR_SCOPE_TYPE, type SrScope } from '@core/types/storage-repository.type.ts'
@@ -109,6 +109,8 @@ function getMasterIcon(host: FrontXoHost) {
   }
 }
 
+const hostColumnVisibility = useTableColumnVisibility('hosts')
+
 const hostSort = useTableSort({
   sortBy: {
     host: (host: FrontXoHost) => host.name_label,
@@ -119,12 +121,14 @@ const hostSort = useTableSort({
   },
   defaultSort: { columnId: 'host', direction: 'asc' },
   queryParam: 'hosts.sort',
+  columnVisibility: hostColumnVisibility,
 })
 
 const { pageRecords: paginatedHosts, paginationBindings } = usePagination('hosts', filteredHosts, { sort: hostSort })
 
 const { HeadCells, BodyCells } = useHostColumns({
   exclude: sr === undefined ? ['checkbox', 'srStatus', 'selectItem'] : ['checkbox', 'selectItem'],
+  columnVisibility: hostColumnVisibility,
   body: (host: FrontXoHost) => {
     const ipAddresses = computed(() => getIpAddresses(host))
     const hostIcon = computed(() => getHostIcon(host))

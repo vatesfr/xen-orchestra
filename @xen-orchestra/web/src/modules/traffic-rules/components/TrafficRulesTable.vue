@@ -65,7 +65,7 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
-import { useTableSort } from '@core/packages/table'
+import { useTableColumnVisibility, useTableSort } from '@core/packages/table'
 import { useTrafficRulesColumns } from '@core/tables/column-sets/traffic-rules-columns.ts'
 import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
 import { useNumberSchema } from '@core/utils/query-builder/use-number-schema.ts'
@@ -159,6 +159,8 @@ const state = useTableState({
         : false,
 })
 
+const trafficRulesColumnVisibility = useTableColumnVisibility('trafficRules')
+
 const trafficRulesSort = useTableSort({
   sortBy: {
     network: (rule: EnrichedTrafficRule) => rule.networkLabel,
@@ -171,6 +173,7 @@ const trafficRulesSort = useTableSort({
     object: (rule: EnrichedTrafficRule) => rule.objectLabel,
   },
   queryParam: 'trafficRules.sort',
+  columnVisibility: trafficRulesColumnVisibility,
 })
 
 const { pageRecords: paginatedRules, paginationBindings } = usePagination('trafficRules', filteredRules, {
@@ -179,6 +182,7 @@ const { pageRecords: paginatedRules, paginationBindings } = usePagination('traff
 
 const { HeadCells, BodyCells } = useTrafficRulesColumns({
   exclude: showPriority ? [] : ['priority'],
+  columnVisibility: trafficRulesColumnVisibility,
   body: (rule: EnrichedTrafficRule) => {
     const network = useGetNetworkById(() => rule.networkId)
 

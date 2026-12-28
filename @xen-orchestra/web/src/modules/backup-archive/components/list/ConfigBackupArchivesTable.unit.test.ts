@@ -19,9 +19,11 @@ import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { mockXoTaskUtils } from '@/test/mock-xo-task-utils.ts'
 import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
+import { describeColumnVisibility } from '@/test/table-column-visibility.ts'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import { mount } from '@vue/test-utils'
 import { computed } from 'vue'
+import type { Router } from 'vue-router'
 
 const brsById = new Map<string, FrontXoBackupRepository>()
 
@@ -67,10 +69,10 @@ beforeEach(() => {
   jobsById.clear()
 })
 
-function mountTable(backupArchives: FrontXoConfigBackupArchive[]) {
+function mountTable(backupArchives: FrontXoConfigBackupArchive[], router?: Router) {
   return mount(ConfigBackupArchivesTable, {
     props: { backupArchives, busy: false, error: false },
-    global: createGlobalTestConfig(),
+    global: createGlobalTestConfig({ router }),
   })
 }
 
@@ -113,4 +115,28 @@ describe('BR', () => {
 
 it('shows that no archive is available when there is none', () => {
   expect(mountTable([]).text()).toContain(t('no-backup-archive-available'))
+})
+
+describeColumnVisibility({
+  mountTable: router =>
+    mountTable(
+      [
+        createConfigBackupArchive({
+          id: 'archive-1' as FrontXoConfigBackupArchive['id'],
+          backupRepository: 'br-2' as FrontXoBackupRepository['id'],
+          jobName: 'Recent job',
+          timestamp: 2,
+        }),
+        createConfigBackupArchive({
+          id: 'archive-2' as FrontXoConfigBackupArchive['id'],
+          backupRepository: 'br-1' as FrontXoBackupRepository['id'],
+          jobName: 'Old job',
+          timestamp: 1,
+        }),
+      ],
+      router
+    ),
+  tableId: 'config-backup-archives',
+  column: { id: 'backupRepository', label: t('br') },
+  sort: { rowLabel: t('job'), whileShown: ['Old job', 'Recent job'], onceHidden: ['Recent job', 'Old job'] },
 })

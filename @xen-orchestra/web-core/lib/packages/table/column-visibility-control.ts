@@ -18,7 +18,8 @@ const IK_COLUMN_VISIBILITY_CONTROL = Symbol('IK_COLUMN_VISIBILITY_CONTROL') as I
 
 export function createColumnVisibilityControl(
   columns: Columns,
-  columnVisibility: TableColumnVisibility
+  columnVisibility: TableColumnVisibility,
+  alwaysVisibleIds: string[] = []
 ): ColumnVisibilityControl {
   const labelledColumns = computed(() =>
     Object.entries(columns).flatMap(([id, column]) => {
@@ -28,7 +29,9 @@ export function createColumnVisibilityControl(
     })
   )
 
-  const hideableColumns = computed(() => labelledColumns.value.slice(1))
+  const hideableColumns = computed(() =>
+    labelledColumns.value.slice(1).filter(({ id }) => !alwaysVisibleIds.includes(id))
+  )
 
   columnVisibility.setHideableColumnIds(() => hideableColumns.value.map(column => column.id))
 
