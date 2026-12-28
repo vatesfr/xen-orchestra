@@ -1,6 +1,8 @@
 import type { VdfDocument, VdfHostStatusDocument } from '@/modules/vdf/types.ts'
 import {
   agentGaps,
+  currentHostAlarms,
+  errorsExceptAlarms,
   effectiveLockingMode,
   enforcedVersion,
   hostState,
@@ -23,6 +25,66 @@ const status = (fields: Partial<VdfHostStatusDocument> = {}): VdfHostStatusDocum
   published: 'abc',
   policies: [{ name: 'app', tier: 'application', vifs: 1, realized: true }],
   ...fields,
+})
+
+describe('bridge alarms', () => {
+  const host = { id: 'A', name_label: 'alpha' }
+  const report = status({
+    alarms: [
+      { bridge: 'br0', kind: 'admission', text: 'pending' },
+      { bridge: 'br0', kind: 'tamper', text: 'tampered' },
+      { bridge: 'br0', kind: 'bond', text: 'unknown bond' },
+      { bridge: 'br0', kind: 'future', text: 'unknown alarm' },
+    ],
+    errors: [
+      'br0: pending',
+      'br0: pending elsewhere',
+      'br1: pending',
+      'br0: tampered',
+      'br0: unknown bond',
+      'br0: unknown alarm',
+    ],
+  })
+
+  it('shows admission without downgrading an up-to-date agent or its VMs, with or without the error echo', () => {
+    const alarms = [{ bridge: 'br0', kind: 'admission', text: 'pending' }]
+    for (const errors of [undefined, ['br0: pending']]) {
+      const current = status({ alarms, errors })
+      const state = hostState(current, 'abc', { now })
+      expect(state).toBe('up-to-date')
+      expect(currentHostAlarms([{ host, status: current, state }], 'admission')).toHaveLength(1)
+      expect(vmProtection({ quarantined: false, running: true, policyCount: 1, hostState: state })).toBe('protected')
+    }
+    const mixed = status({ alarms, errors: ['br0: pending', 'br0: reconcile failed'] })
+    expect(hostState(mixed, 'abc', { now })).toBe('error')
+    expect(hostState(report, 'abc', { now })).toBe('error')
+  })
+
+  it('only removes duplicates of the kinds displayed separately', () => {
+    expect(errorsExceptAlarms(report, 'admission')).toEqual(report.errors?.slice(1))
+    expect(errorsExceptAlarms(report, 'admission', 'bond', 'tamper')).toEqual([
+      'br0: pending elsewhere',
+      'br1: pending',
+      'br0: unknown alarm',
+    ])
+    expect(errorsExceptAlarms({ errors: ['br0: pending'] }, 'admission')).toEqual(['br0: pending'])
+  })
+
+  it('keeps bridges on different hosts distinct and ignores stale, halted or older agents', () => {
+    const hosts = [
+      { host, status: report, state: 'error' },
+      { host: { id: 'B', name_label: 'beta' }, status: report, state: 'behind' },
+      { host, status: report, state: 'stale' },
+      { host, status: report, state: 'disabled' },
+      { host, status: status(), state: 'up-to-date' },
+    ] as const
+    for (const kind of ['admission', 'bond', 'tamper'] as const) {
+      const alarms = currentHostAlarms(hosts, kind)
+      expect(alarms.map(alarm => alarm.host)).toEqual(['alpha', 'beta'])
+      expect(alarms[0].key).not.toBe(alarms[1].key)
+      expect(alarms.every(alarm => alarm.kind === kind)).toBe(true)
+    }
+  })
 })
 
 describe('ignoresEgress', () => {

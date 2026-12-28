@@ -57,10 +57,10 @@ export function hostState(
     return 'behind'
   }
 
-  // the document applied, but not everywhere: a bridge failing to
-  // reconcile, an id or a VDF lock the agent can't enforce (vdf#133). Its
-  // policies' realized flags say which
-  if ((status.errors?.length ?? 0) > 0) {
+  // A bridge failing to reconcile or an unenforced VDF lock can prevent
+  // policies from taking effect (vdf#133). An admission alert alone doesn't
+  // establish this, even if the agent also lists it in errors.
+  if (errorsExceptAlarms(status, 'admission').length > 0) {
     return 'error'
   }
 
@@ -228,6 +228,37 @@ export type VdfVmProtection =
 const NOT_ENFORCING: VdfHostState[] = ['unknown', 'stale', 'disabled']
 
 export const hostEnforces = (state: VdfHostState | undefined) => state !== undefined && !NOT_ENFORCING.includes(state)
+
+export type VdfAlarmHost = {
+  host: { id: string; name_label: string }
+  state: VdfHostState
+  status?: VdfHostStatusDocument
+}
+
+// The last report of a stopped or stale agent no longer describes the bridge.
+export function currentHostAlarms(hosts: readonly VdfAlarmHost[], kind: 'admission' | 'bond' | 'tamper') {
+  return hosts
+    .filter(({ state }) => hostEnforces(state))
+    .flatMap(({ host, status }) =>
+      (status?.alarms ?? [])
+        .filter(alarm => alarm.kind === kind)
+        .map(alarm => ({ ...alarm, host: host.name_label, key: `${host.id}|${alarm.bridge}|${alarm.text}` }))
+    )
+}
+
+// Suppress only the exact error of an alarm already displayed separately.
+// A similar message on another bridge, or an unknown alarm, still matters.
+export function errorsExceptAlarms(status: VdfHostStatusDocument | undefined, ...kinds: string[]) {
+  const errors = status?.errors ?? []
+  if (errors.length === 0 || !status?.alarms?.length) {
+    return errors
+  }
+
+  const reported = new Set(
+    status.alarms.filter(alarm => kinds.includes(alarm.kind)).map(alarm => `${alarm.bridge}: ${alarm.text}`)
+  )
+  return errors.filter(error => !reported.has(error))
+}
 
 // What the published document does for a VM now. It's enforced only on the
 // host the VM runs on (at its own VIFs), so a running VM is protected only

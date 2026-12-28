@@ -724,6 +724,8 @@
   "firewall:add-vms:not-published": "This group isn't published yet: the VMs get its tags now, but no host enforces the group until you publish it.",
   "firewall:add-vms:tags": "These VMs will be tagged:",
   "firewall:add-vms:title": "Add VMs to {group}",
+  "firewall:admission": "1 interface admission alert | {n} interface admission alerts",
+  "firewall:admission:bridge-only": "The agent reports admission alerts for the whole bridge. It does not identify which VM is affected.",
   "firewall:after-last-tier": "If no tier decides, the connection is allowed.",
   "firewall:all-ports": "all ports",
   "firewall:any": "Any",

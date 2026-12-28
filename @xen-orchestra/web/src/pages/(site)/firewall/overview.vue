@@ -287,7 +287,14 @@
             <!-- what the pool's own overview has to say first: its bridges tampered with, its exposed VMs, its hosts without a working agent, with a restarting one, or reporting errors -->
             <UiTableCell class="typo-body-regular-small">
               <span
-                v-if="row.tampered + row.exposed + row.hostsWithoutAgent + row.hostsRestarting + row.hostsInError > 0"
+                v-if="
+                  row.admissions ||
+                  row.tampered ||
+                  row.exposed ||
+                  row.hostsWithoutAgent ||
+                  row.hostsRestarting ||
+                  row.hostsInError
+                "
                 class="attention-tags"
               >
                 <RouterLink
@@ -297,6 +304,15 @@
                 >
                   <UiTag accent="danger" variant="primary">
                     {{ t('firewall:global:attention:tampered', { n: row.tampered }, row.tampered) }}
+                  </UiTag>
+                </RouterLink>
+                <RouterLink
+                  v-if="row.admissions > 0"
+                  :to="{ name: '/pool/[id]/firewall/overview', params: { id: row.pool.id } }"
+                  class="tag-link"
+                >
+                  <UiTag accent="warning" variant="secondary">
+                    {{ t('firewall:admission', { n: row.admissions }, row.admissions) }}
                   </UiTag>
                 </RouterLink>
                 <RouterLink
@@ -484,7 +500,7 @@ import { inGlobalScope, vdfGlobalRoute } from '@/modules/vdf/utils/vdf-global.ut
 import { isOutsideNotable } from '@/modules/vdf/utils/vdf-outside.util.ts'
 import { policiesByTier } from '@/modules/vdf/utils/vdf-policy.util.ts'
 import { allRules } from '@/modules/vdf/utils/vdf-rules.util.ts'
-import { hostEnforces, ignoresEgress } from '@/modules/vdf/utils/vdf-status.util.ts'
+import { currentHostAlarms, hostEnforces, ignoresEgress } from '@/modules/vdf/utils/vdf-status.util.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import VtsColumn from '@core/components/column/VtsColumn.vue'
 import VtsColumns from '@core/components/columns/VtsColumns.vue'
@@ -646,10 +662,9 @@ const poolRows = computed(() =>
         // an agent reporting errors, or refusing the published document:
         // what it says is on the pool's overview
         hostsInError: poolHosts.filter(({ state }) => state === 'error' || state === 'rejected').length,
+        admissions: currentHostAlarms(poolHosts, 'admission').length,
         // bridges tampered with: VDF's policy may have been bypassed there
-        tampered: poolHosts
-          .filter(({ state }) => hostEnforces(state))
-          .flatMap(({ status }) => (status?.alarms ?? []).filter(alarm => alarm.kind === 'tamper')).length,
+        tampered: currentHostAlarms(poolHosts, 'tamper').length,
       }
     })
 )

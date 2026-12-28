@@ -87,6 +87,7 @@
         </span>
       </template>
     </UiAlert>
+    <VdfAdmissionAlert v-if="host" :hosts="[host]" :bridges="attachedBridges" class="state-alert" />
     <!-- its host enforces the document, but reports errors where the VM is connected: a port failed closed, an alarm on its bridge, a policy not realized there -->
     <UiAlert v-if="hostProblems.length > 0" :accent="isTampered ? 'danger' : 'warning'" class="state-alert">
       {{
@@ -308,6 +309,7 @@
 import { useXoNetworkCollection } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import VdfDraftHint from '@/modules/vdf/components/overview/VdfDraftHint.vue'
+import VdfAdmissionAlert from '@/modules/vdf/components/VdfAdmissionAlert.vue'
 import VdfEffectivePolicy from '@/modules/vdf/components/VdfEffectivePolicy.vue'
 import VdfPreviewBadge from '@/modules/vdf/components/VdfPreviewBadge.vue'
 import VdfQuarantineLiftedAlert from '@/modules/vdf/components/VdfQuarantineLiftedAlert.vue'
@@ -341,7 +343,13 @@ import {
   VDF_UNPROTECTED_TAG,
 } from '@/modules/vdf/utils/vdf-networks.util.ts'
 import { effectiveTiers, groupUsage, reportedTierValue, vmGroupNames } from '@/modules/vdf/utils/vdf-policy.util.ts'
-import { joinedDirection, joinedVms, vmProtection, type VdfVmProtection } from '@/modules/vdf/utils/vdf-status.util.ts'
+import {
+  errorsExceptAlarms,
+  joinedDirection,
+  joinedVms,
+  vmProtection,
+  type VdfVmProtection,
+} from '@/modules/vdf/utils/vdf-status.util.ts'
 import { notInheritedTagsOf } from '@/modules/vdf/utils/vdf-tag-changes.util.ts'
 import {
   shadowedVifs,
@@ -730,9 +738,11 @@ const vmVifs = computed(() =>
 // bridges, those of no bridge (the host's), and its policies the host
 // doesn't realize, with why
 
-const vmBridges = computed(
-  () => new Set(vmVifs.value.map(vif => getNetworkById(vif.$network)?.bridge).filter(bridge => bridge !== undefined))
-)
+const bridgesOf = (vifs: FrontXoVif[]) =>
+  new Set(vifs.map(vif => getNetworkById(vif.$network)?.bridge).filter(bridge => bridge !== undefined))
+
+const vmBridges = computed(() => bridgesOf(vmVifs.value))
+const attachedBridges = computed(() => bridgesOf(vmVifs.value.filter(vif => vif.attached)))
 
 const poolBridges = computed(
   () => new Set(networks.value.filter(network => network.$pool === vm.$pool).map(network => network.bridge))
@@ -744,7 +754,8 @@ const hostProblems = computed(() => {
   }
 
   const status = host.value.status
-  const errors = (status?.errors ?? []).filter(error => {
+  // The bridge-wide admission report says nothing about this VM's policies.
+  const errors = errorsExceptAlarms(status, 'admission').filter(error => {
     const bridge = error.split(': ', 1)[0]
 
     return vmBridges.value.has(bridge) || !poolBridges.value.has(bridge)

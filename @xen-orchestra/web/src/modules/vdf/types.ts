@@ -400,7 +400,7 @@ export type VdfHistoryVersion = VdfHistoryEntry & {
 // host.other_config["vdf:status"], written by each host's agent
 export type VdfHostAlarm = {
   bridge: string
-  kind: 'tamper' | 'bond' | string
+  kind: 'tamper' | 'bond' | 'admission' | string
   text: string
 }
 
@@ -419,9 +419,8 @@ export type VdfHostStatusDocument = {
   gen?: Record<string, string>
   appliedAt?: string
   errors?: string[]
-  // of the errors, those that are alarms: a bridge tampered with (VDF's
-  // policy may have been bypassed there), a bond VDF can't read; absent
-  // from agents before them
+  // Bridge alarms can also appear in errors. Admission is reported for the
+  // bridge as a whole, without identifying an affected VM or VIF.
   alarms?: VdfHostAlarm[]
   saturated?: string[]
   // The agent sends null when enforcing quarantine without a published policy.

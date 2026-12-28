@@ -23,6 +23,8 @@
       :refresh="refreshLifecycle"
     />
 
+    <VdfAdmissionAlert :hosts="hostRows" />
+
     <UiAlert v-if="outside !== undefined" :accent="outside.sameIdentity ? 'danger' : 'warning'">
       {{ t('firewall:outside') }}
       <template #description>
@@ -137,7 +139,7 @@
           <UiLink
             v-for="row of problemHosts"
             :key="row.host.id"
-            v-tooltip="row.status?.rejected || (row.status?.errors ?? []).join('\n') || false"
+            v-tooltip="row.status?.rejected || row.errors.join('\n') || false"
             :to="{ hash: '#vdf-enforcement' }"
             size="small"
           >
@@ -422,7 +424,9 @@
         <UiInfo v-if="ignoresEgress(row.status, publishedDocument)" accent="warning" wrap>
           {{ t('firewall:overview:ignores-egress') }}
         </UiInfo>
-        <UiInfo v-for="error of row.status?.errors ?? []" :key="error" accent="danger" wrap>{{ error }}</UiInfo>
+        <UiInfo v-for="error of errorsExceptAlarms(row.status, 'admission')" :key="error" accent="danger" wrap>
+          {{ error }}
+        </UiInfo>
       </div>
 
       <VdfTechnicalDetails v-if="publishedPolicy?.key || hasHostStatus">
@@ -469,6 +473,7 @@ import VdfOverviewOnboarding from '@/modules/vdf/components/overview/VdfOverview
 import VdfPoolLifecycle from '@/modules/vdf/components/overview/VdfPoolLifecycle.vue'
 import VdfTechnicalDetails from '@/modules/vdf/components/overview/VdfTechnicalDetails.vue'
 import VdfServicesStatus from '@/modules/vdf/components/services/VdfServicesStatus.vue'
+import VdfAdmissionAlert from '@/modules/vdf/components/VdfAdmissionAlert.vue'
 import VdfGroupChip from '@/modules/vdf/components/VdfGroupChip.vue'
 import VdfHostStateInfo from '@/modules/vdf/components/VdfHostStateInfo.vue'
 import VdfQuarantineLiftedAlert from '@/modules/vdf/components/VdfQuarantineLiftedAlert.vue'
@@ -497,6 +502,8 @@ import {
 import { allRules } from '@/modules/vdf/utils/vdf-rules.util.ts'
 import {
   agentGaps,
+  currentHostAlarms,
+  errorsExceptAlarms,
   hostEnforces,
   ignoresEgress,
   joinedDirection,
@@ -878,31 +885,20 @@ const shadowedVms = computed(() => {
 const problemHosts = computed(() =>
   hostRows.value
     .map(row => {
-      const alarms = row.status?.alarms ?? []
-      const errors = (row.status?.errors ?? []).filter(error => !alarms.some(alarm => error.includes(alarm.text)))
+      const errors = errorsExceptAlarms(row.status, 'tamper', 'bond', 'admission')
 
       return {
         ...row,
+        errors,
         problems: errors.length + (row.status?.rejected ? 1 : 0) + (row.status?.restarts ? 1 : 0),
       }
     })
     .filter(({ state, problems }) => hostEnforces(state) && problems > 0)
 )
 
-// the agents' alarms (absent from agents before them), of hosts whose
-// status still holds
-const alarmsOf = (kind: string) =>
-  hostRows.value
-    .filter(({ state }) => hostEnforces(state))
-    .flatMap(({ host, status }) =>
-      (status?.alarms ?? [])
-        .filter(alarm => alarm.kind === kind)
-        .map(alarm => ({ ...alarm, host: host.name_label, key: `${host.id}|${alarm.bridge}|${alarm.text}` }))
-    )
+const tamperAlarms = computed(() => currentHostAlarms(hostRows.value, 'tamper'))
 
-const tamperAlarms = computed(() => alarmsOf('tamper'))
-
-const bondAlarms = computed(() => alarmsOf('bond'))
+const bondAlarms = computed(() => currentHostAlarms(hostRows.value, 'bond'))
 
 // anything but information: titled "Needs attention"
 const needsAttention = computed(
