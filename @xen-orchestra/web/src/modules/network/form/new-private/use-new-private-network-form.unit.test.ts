@@ -331,7 +331,7 @@ describe('validateAndBuildPayload', () => {
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
     await flushPromises()
-    expect(form.mtuInputBindings.error).toEqual(dangerMessage(form.t('form:error:integer')))
+    expect(form.mtuInputBindings.error).toEqual(toDangerMessage(form.t('form:error:integer')))
   })
 
   it('builds no payload with an MTU below the minimum, and reports it', async () => {
@@ -340,7 +340,7 @@ describe('validateAndBuildPayload', () => {
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
     await flushPromises()
-    expect(form.mtuInputBindings.error).toEqual(dangerMessage(form.t('form:error:minimum', { min: MTU_MINIMUM })))
+    expect(form.mtuInputBindings.error).toEqual(toDangerMessage(form.t('form:error:minimum', { min: MTU_MINIMUM })))
   })
 
   it('builds no payload without encapsulation, and reports it', async () => {
