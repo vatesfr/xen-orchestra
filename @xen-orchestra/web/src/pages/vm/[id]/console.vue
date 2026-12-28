@@ -15,7 +15,7 @@
       :is-console-available="isConsoleAvailable"
       @clipboard="clipboardText = $event"
     />
-    <template #actions>
+    <template v-if="isVmConsoleRunning || isAdmin" #actions>
       <template v-if="isVmConsoleRunning">
         <VtsActionsConsole :send-ctrl-alt-del="sendCtrlAltDel" />
         <VtsDivider type="stretch" />
@@ -24,16 +24,17 @@
           :is-console-connected="isConsoleConnected"
           :send-to-console="sendToConsole"
         />
-        <VtsDivider type="stretch" />
+        <VtsDivider v-if="isAdmin" type="stretch" />
       </template>
       <!-- also while the VM is halted: an ISO is usually inserted before starting the VM -->
-      <BrowserMediaCdDriveCard :vm />
+      <BrowserMediaCdDriveCard v-if="isAdmin" :vm />
     </template>
   </VtsLayoutConsole>
 </template>
 
 <script lang="ts" setup>
 import BrowserMediaCdDriveCard from '@/modules/browser-media/components/BrowserMediaCdDriveCard.vue'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { isVmOperationPending } from '@/modules/vm/utils/xo-vm.util.ts'
 import VtsActionsConsole from '@core/components/console/VtsActionsConsole.vue'
@@ -52,6 +53,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+const { isAdmin } = useCurrentUserPrivileges()
 
 const STOP_OPERATIONS = [
   VM_OPERATIONS.SHUTDOWN,

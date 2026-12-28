@@ -1,7 +1,7 @@
 <template>
   <div :class="uiStore.isSmall ? 'mobile' : undefined" class="vts-layout-console">
     <slot />
-    <UiCard class="card">
+    <UiCard v-if="$slots.actions" class="card">
       <slot name="actions" />
     </UiCard>
   </div>
@@ -13,7 +13,7 @@ import { useUiStore } from '@core/stores/ui.store.ts'
 
 defineSlots<{
   default(): any
-  actions(): any
+  actions?(): any
 }>()
 
 const uiStore = useUiStore()
