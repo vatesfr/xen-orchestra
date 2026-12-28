@@ -2,7 +2,6 @@ import appConf from 'app-conf'
 import assert from 'assert'
 import blocked from 'blocked-at'
 import Bluebird from 'bluebird'
-import compression from 'compression'
 import createExpress from 'express'
 import forOwn from 'lodash/forOwn.js'
 import has from 'lodash/has.js'
@@ -41,6 +40,7 @@ import fse from 'fs-extra'
 import { invalidCredentials } from 'xo-common/api-errors.js'
 import { Peer as JsonRpcPeer } from 'json-rpc-peer'
 
+import compression from './_compression.mjs'
 import ensureArray from './_ensureArray.mjs'
 import Xo from './xo.mjs'
 
@@ -204,7 +204,7 @@ async function createExpressApp(config) {
     )
   }
 
-  app.use(compression())
+  app.use(compression)
 
   let { sessionSecret } = config.http
   if (sessionSecret === undefined) {
