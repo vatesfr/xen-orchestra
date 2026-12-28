@@ -8,7 +8,7 @@
 import { AsyncResource } from 'node:async_hooks'
 import { execFile } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { Readable } from 'node:stream'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -32,7 +32,8 @@ const IMAGE_IDLE_TIMEOUT = 5 * 60e3
 // how long a satellite whose address is known is given to answer on SSH, in ms
 const SSH_READY_TIMEOUT = 3 * 60e3
 
-// every satellite is given the same host key, known under this name whatever its address
+// the name the host certificate of every satellite is issued for, and checked against whatever its
+// address
 const HOST_KEY_ALIAS = 'xo-satellite'
 
 const MARKER_RE = /^xo-satellite:(\S+)$/m
@@ -42,11 +43,20 @@ const MARKER_RE = /^xo-satellite:(\S+)$/m
  *
  * @typedef {object} SatelliteIdentity
  * @property {string} authorizedKey - public key XO logs in with, the only one a satellite accepts
+ * @property {string} caKeyFile - private key of the authority signing the host key of each satellite
+ * @property {string} dir
  * @property {string} fingerprint - of the two public keys: what tells a satellite of this XO
- * @property {string} hostPrivateKey - host key given to every satellite
- * @property {string} hostPublicKey
  * @property {string} identityFile - private key XO logs in with
- * @property {string} knownHostsFile
+ * @property {string} knownHostsFile - trusts the host certificates signed by the authority
+ */
+
+/**
+ * The host key of one satellite, and its certificate.
+ *
+ * @typedef {object} HostKey
+ * @property {string} certificate
+ * @property {string} privateKey
+ * @property {string} publicKey
  */
 
 /**
@@ -97,8 +107,8 @@ const isUsableHost = ({
 export async function getSatelliteIdentity(dir) {
   await mkdir(dir, { recursive: true, mode: 0o700 })
   const identityFile = join(dir, 'id_ed25519')
-  const hostKeyFile = join(dir, 'host_ed25519')
-  for (const file of [identityFile, hostKeyFile]) {
+  const caKeyFile = join(dir, 'ca_ed25519')
+  for (const file of [identityFile, caKeyFile]) {
     const exists = await access(file).then(
       () => true,
       () => false
@@ -108,35 +118,64 @@ export async function getSatelliteIdentity(dir) {
     }
   }
 
-  const [authorizedKey, hostPrivateKey, hostPublicKey] = await Promise.all([
+  const [authorizedKey, caPublicKey] = await Promise.all([
     readFile(identityFile + '.pub', 'utf8'),
-    readFile(hostKeyFile, 'utf8'),
-    readFile(hostKeyFile + '.pub', 'utf8'),
+    readFile(caKeyFile + '.pub', 'utf8'),
   ])
   const knownHostsFile = join(dir, 'known_hosts')
-  await writeFile(knownHostsFile, `${HOST_KEY_ALIAS} ${hostPublicKey}`)
+  await writeFile(knownHostsFile, `@cert-authority ${HOST_KEY_ALIAS} ${caPublicKey}`)
 
   return {
     authorizedKey: authorizedKey.trim(),
-    fingerprint: createHash('sha256').update(authorizedKey).update(hostPublicKey).digest('hex').slice(0, 16),
-    hostPrivateKey,
-    hostPublicKey: hostPublicKey.trim(),
+    caKeyFile,
+    dir,
+    fingerprint: createHash('sha256').update(authorizedKey).update(caPublicKey).digest('hex').slice(0, 16),
     identityFile,
     knownHostsFile,
   }
 }
 
 /**
- * The cloud-init user data of a satellite: the key XO logs in with, and the host key XO expects.
+ * Generates the host key of a satellite, and its certificate signed by the authority of this XO.
+ *
+ * Each satellite has its own: the private key sits in the configuration of its VM, where whoever
+ * reads it can only impersonate this satellite. The certificate does not expire.
  *
  * @param {SatelliteIdentity} identity
+ * @param {string} name - of the satellite, to tell its certificate from the others
+ * @returns {Promise<HostKey>}
+ */
+async function createHostKey({ caKeyFile, dir }, name) {
+  // next to the keys of XO, out of reach of the other users of the machine
+  const tmpDir = await mkdtemp(join(dir, 'host-'))
+  try {
+    const keyFile = join(tmpDir, 'ssh_host_ed25519_key')
+    await execFileAsync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', name, '-f', keyFile])
+    await execFileAsync('ssh-keygen', ['-q', '-s', caKeyFile, '-h', '-I', name, '-n', HOST_KEY_ALIAS, keyFile + '.pub'])
+    const [privateKey, publicKey, certificate] = await Promise.all([
+      readFile(keyFile, 'utf8'),
+      readFile(keyFile + '.pub', 'utf8'),
+      readFile(keyFile + '-cert.pub', 'utf8'),
+    ])
+    return { certificate: certificate.trim(), privateKey, publicKey: publicKey.trim() }
+  } finally {
+    await rm(tmpDir, { force: true, recursive: true })
+  }
+}
+
+/**
+ * The cloud-init user data of a satellite: the key XO logs in with, and the host key the satellite
+ * shows, certified by XO.
+ *
+ * @param {SatelliteIdentity} identity
+ * @param {HostKey} hostKey
  * @returns {string}
  */
-export function buildSatelliteUserData({ authorizedKey, hostPrivateKey, hostPublicKey }) {
+export function buildSatelliteUserData({ authorizedKey }, { certificate, privateKey, publicKey }) {
   // JSON is YAML
   return `#cloud-config\n${JSON.stringify({
     ssh_authorized_keys: [authorizedKey],
-    ssh_keys: { ed25519_private: hostPrivateKey, ed25519_public: hostPublicKey },
+    ssh_keys: { ed25519_private: privateKey, ed25519_public: publicKey, ed25519_certificate: certificate },
   })}\n`
 }
 
@@ -161,7 +200,7 @@ function sshArgs({ identityFile, knownHostsFile }, address, command = []) {
     'IdentitiesOnly=yes',
     '-o',
     'BatchMode=yes',
-    // only the host key XO gave to its satellites is accepted
+    // only a host certificate signed by the authority of this XO is accepted
     '-o',
     `UserKnownHostsFile=${knownHostsFile}`,
     '-o',
@@ -244,6 +283,7 @@ async function deploySatellite({ dataStore, esxi, hostId, httpRequest, identity,
       throw error
     }
     await esxi.upload(dataStore, `${name}/${extentName}`, Readable.fromWeb(extent.body), { signal, size })
+    const hostKey = await createHostKey(identity, name)
 
     return esxi.createVm(
       {
@@ -255,7 +295,7 @@ async function deploySatellite({ dataStore, esxi, hostId, httpRequest, identity,
         numCpus: SATELLITE_CPUS,
         memoryMb: SATELLITE_MEMORY_MB,
         extraConfig: {
-          'guestinfo.userdata': Buffer.from(buildSatelliteUserData(identity)).toString('base64'),
+          'guestinfo.userdata': Buffer.from(buildSatelliteUserData(identity, hostKey)).toString('base64'),
           'guestinfo.userdata.encoding': 'base64',
         },
       },
