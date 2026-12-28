@@ -1,12 +1,13 @@
 import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { extractVmHostId } from '@/modules/vm/utils/xo-vm.util.ts'
+import { extractVmHostId, isVmInactive } from '@/modules/vm/utils/xo-vm.util.ts'
 
 export type XoSiteTreePoolContent = {
   restrictedHostVms: FrontXoVm[]
   hosts: FrontXoHost[]
-  hostLessVms: FrontXoVm[]
+  activeHostLessVms: FrontXoVm[]
+  inactiveHostLessVms: FrontXoVm[]
 }
 
 export type XoSiteTreeLayout = {
@@ -16,7 +17,7 @@ export type XoSiteTreeLayout = {
 }
 
 export function createXoSiteTreePoolContent(): XoSiteTreePoolContent {
-  return { restrictedHostVms: [], hosts: [], hostLessVms: [] }
+  return { restrictedHostVms: [], hosts: [], activeHostLessVms: [], inactiveHostLessVms: [] }
 }
 
 export function buildXoSiteTreeLayout({
@@ -54,7 +55,13 @@ export function buildXoSiteTreeLayout({
       return
     }
 
-    content.hostLessVms.push(vm)
+    if (isVmInactive(vm)) {
+      content.inactiveHostLessVms.push(vm)
+
+      return
+    }
+
+    content.activeHostLessVms.push(vm)
   })
 
   return {

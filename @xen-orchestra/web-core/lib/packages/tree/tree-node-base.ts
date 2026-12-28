@@ -4,7 +4,7 @@ import type { Identifiable, Labeled, TreeContext, TreeNodeId, TreeNodeOptions } 
 export abstract class TreeNodeBase<TData extends object = any, TDiscriminator = any> {
   abstract readonly isBranch: boolean
   abstract passesFilterDownwards: boolean
-  abstract isExcluded: boolean
+  abstract failsFilterDownwards: boolean
   abstract statuses: Record<string, boolean>
 
   readonly treeId: string
@@ -84,6 +84,14 @@ export abstract class TreeNodeBase<TData extends object = any, TDiscriminator = 
 
   get passesFilterUpwards(): boolean {
     return this.passesFilter || (this.parent?.passesFilterUpwards ?? false)
+  }
+
+  get isFilteredOut(): boolean {
+    return !this.passesFilterUpwards && !this.passesFilterDownwards && this.failsFilterDownwards
+  }
+
+  get isExcluded(): boolean {
+    return this.parent?.isCollapsed === true || this.isFilteredOut
   }
 
   get isSelectable() {

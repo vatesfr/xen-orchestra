@@ -37,6 +37,7 @@ export type BaseTreeNodeOptions<TData extends object, TDiscriminator> = {
   discriminator?: TDiscriminator
   predicate?: (node: TreeNodeBase<TData, TDiscriminator>) => boolean | undefined
   selectable?: (data: TData) => boolean
+  collapsedByDefault?: (data: TData) => boolean
   meta?: any
 }
 
