@@ -5,6 +5,8 @@
 
 ### Security
 
+- [REST API] Requests that change something, and WebSocket connections, are now refused when they come from another origin, including another subdomain of the same site, whatever the authentication (e.g. HTTP basic credentials remembered by the browser) (PR [#11114](https://github.com/vatesfr/xen-orchestra/pull/11114))
+
 ### Enhancements
 
 > Users must be able to say: "Nice enhancement, I'm eager to test it"
@@ -21,6 +23,7 @@
 - [XO6/VM] In the VM creation form, the pools, templates, ISOs and affinity hosts you are not allowed to use are shown as restricted and can no longer be selected (PR [#11100](https://github.com/vatesfr/xen-orchestra/pull/11100))
 - [XO6/Tasks] Abort a running backup, replication or mirror backup job, and stop its cleanup, from the side panel of its task (PR [#11094](https://github.com/vatesfr/xen-orchestra/pull/11094))
 - [XO6/VMs] Choose the columns shown in the VMs table from the "Properties" button of its actions column, and keep this choice in the browser (PR [#11123](https://github.com/vatesfr/xen-orchestra/pull/11123))
+- [REST API] New WebSocket endpoints `GET /rest/v0/vms/{id}/console` and `GET /rest/v0/hosts/{id}/console` to open the console of a VM or of a host, with the new RBAC actions `vm: console` and `host: console` (PR [#11114](https://github.com/vatesfr/xen-orchestra/pull/11114))
 
 ### Bug fixes
 

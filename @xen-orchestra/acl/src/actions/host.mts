@@ -1,5 +1,6 @@
 export default {
   'allow-vm': true,
+  console: true,
   detach: true,
   disable: true,
   enable: true,
