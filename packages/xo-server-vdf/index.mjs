@@ -1971,8 +1971,7 @@ class VdfPlugin {
       return { ok: false, error: errors.join('; ') }
     }
     const document = this.#composeFor(poolId, snapshot.document)
-    // The master compacts JSON before computing its document id.
-    const text = JSON.stringify(document)
+    const text = serialize(document)
     const expected = docId(text)
     // An interrupted restore may already have published this exact policy.
     // Never overwrite an outside publish, including unrecognised keys.

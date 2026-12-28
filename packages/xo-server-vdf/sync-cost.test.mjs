@@ -218,15 +218,30 @@ async function measure({ pools, vms }) {
     assert.equal(rewritten, pools - 1)
 
     const status = await time(() => xo.route('get', '/global'))
-    const documentSize = Math.max(...Object.values(xo.xapis).map(xapi => xapi.pool.other_config['vdf:policy'].length))
-    return { pools, vms, publish, steady: median(steady), changed, rewritten, status, documentSize, storeWrites }
+    // The fake agent accepts any size. One escaped copy is a lower bound
+    // for the agent's JSON-RPC write, before other keys and older formats.
+    const policies = Object.values(xo.xapis).map(xapi => xapi.pool.other_config['vdf:policy'])
+    const documentSize = Math.max(...policies.map(policy => Buffer.byteLength(policy)))
+    const escaped = Math.max(...policies.map(policy => Buffer.byteLength(JSON.stringify(policy))))
+    return {
+      pools,
+      vms,
+      publish,
+      steady: median(steady),
+      changed,
+      rewritten,
+      status,
+      documentSize,
+      escaped,
+      storeWrites,
+    }
   } finally {
     plugin.unload()
   }
 }
 
 const row = r =>
-  `| ${r.pools} | ${r.vms} | ${r.steady.toFixed(0)} ms | ${r.changed.toFixed(0)} ms (${r.rewritten} pools) | ${r.publish.toFixed(0)} ms | ${r.status.toFixed(0)} ms | ${(r.documentSize / 1024).toFixed(0)} KiB | ${(r.storeWrites / 1024).toFixed(0)} KiB |`
+  `| ${r.pools} | ${r.vms} | ${r.steady.toFixed(0)} ms | ${r.changed.toFixed(0)} ms (${r.rewritten} pools) | ${r.publish.toFixed(0)} ms | ${r.status.toFixed(0)} ms | ${(r.documentSize / 1024).toFixed(0)} KiB | ${(r.escaped / 1024).toFixed(0)} KiB | ${(r.storeWrites / 1024).toFixed(0)} KiB |`
 
 const POLICY_ROUTE = '/pools/{id}/policy'
 
@@ -327,8 +342,8 @@ describe('global sync cost (vdf#42)', () => {
 
   test('the matrix (VDF_SYNC_BENCH=1)', { skip: process.env.VDF_SYNC_BENCH === undefined }, async t => {
     const lines = [
-      '| pools | running VMs | pass, nothing changed | pass, a VM joins a group | global publish | GET /global | pool document | store written (that change) |',
-      '| --- | --- | --- | --- | --- | --- | --- | --- |',
+      '| pools | running VMs | pass, nothing changed | pass, a VM joins a group | global publish | GET /global | pool document | escaped once | store written (that change) |',
+      '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ]
     // VDF_SYNC_BENCH=100x10000,200x20000: these sizes only
     const sizes = /x/.test(process.env.VDF_SYNC_BENCH)

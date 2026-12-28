@@ -232,7 +232,9 @@ export function withFormatVersion(document) {
   return document
 }
 
-export const serialize = document => JSON.stringify(document, null, 2)
+// The agent compacts policies before hashing and publishing. Send that
+// same representation to avoid spending the XAPI request budget on indenting.
+export const serialize = document => JSON.stringify(document)
 
 // key order doesn't matter when comparing documents
 export function canonical(value) {

@@ -23,12 +23,20 @@ import {
   remoteIpsFor,
   reservedTierPolicies,
   runningVmRecords,
+  serialize,
   vdfLockEnforcement,
   vmIfaces,
   vmIps,
   vmProtections,
   withFormatVersion,
 } from './global.mjs'
+
+test('wire policy has no indentation and keeps whitespace and escapes inside strings', () => {
+  const policy = { groups: { 'zone  A': { tags: ['a  b', 'é "ok"', 'line\nfeed'] } }, policies: [] }
+  const wire = serialize(policy)
+  assert.deepEqual(JSON.parse(wire), policy)
+  assert.equal(wire, JSON.stringify(policy))
+})
 
 const GLOBAL = {
   groups: {
