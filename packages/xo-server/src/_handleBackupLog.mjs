@@ -24,12 +24,19 @@ async function sendToNagios(app, jobName, vmBackupInfo) {
       duration: ms(vmBackupInfo.end - vmBackupInfo.start),
     }
 
+    let vmNameLabel
+    try {
+      vmNameLabel = app.getObject(messageToNagios.id).name_label
+    } catch {
+      vmNameLabel = vmBackupInfo.nameLabel ?? vmBackupInfo.id
+    }
+
     await app.sendPassiveCheck(
       {
         message: JSON.stringify(messageToNagios),
         status: NAGIOS_STATUSES[vmBackupInfo.result] ?? NAGIOS_CRITICAL,
       },
-      app.getObject(messageToNagios.id).name_label,
+      vmNameLabel,
       jobName
     )
   } catch (error) {
@@ -60,6 +67,7 @@ export const handleBackupLog = (taskLog, event, { app, jobName } = {}) => {
       const vmBackupInfo = {
         start: taskLog.start,
         id: taskLog.properties?.id,
+        nameLabel: taskLog.properties?.name_label,
         result: taskLog.status,
         end: taskLog.end,
         size: transferTask?.result?.size,

@@ -36,6 +36,7 @@
 - [XO6/User/Group] The users and groups cards of the side panel no longer show "0" and "No users attached" or "No group attached" while they load (PR [#11125](https://github.com/vatesfr/xen-orchestra/pull/11125))
 - [XO6/Tables] Tables and task lists with thousands of rows no longer freeze or crash the browser when all their rows are shown (PR [#11132](https://github.com/vatesfr/xen-orchestra/pull/11132))
 - [Backups/Reports] Fix the backup reports not sent by XMPP when the `transport-email` plugin is not enabled, and not sent to Slack and Icinga 2 when XMPP recipients are configured but the `transport-xmpp` plugin is not enabled (PR [#11150](https://github.com/vatesfr/xen-orchestra/pull/11150))
+- [Backups/Nagios] Send the actual backup status (warning/critical instead of OK) to Nagios passive checks, even when no transfer completed, and fall back to the logged VM name (or UUID) if the VM no longer exists (PR [#11156](https://github.com/vatesfr/xen-orchestra/pull/11156))
 
 ### Packages to release
 
