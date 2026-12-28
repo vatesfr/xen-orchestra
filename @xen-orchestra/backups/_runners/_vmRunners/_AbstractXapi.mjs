@@ -378,6 +378,10 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
     const jobId = this._jobId
     const xapi = this._xapi
 
+    // the snapshot just created may not have reached the cache yet
+    await xapi.barrier()
+    this._vm = xapi.getObject(this._vm.$ref, this._vm)
+
     const vdiCandidates = {}
     // only disks: an empty CD drive has an empty VDI ref, which would match the
     // snapshot_of of every VDI that is not a snapshot
@@ -701,9 +705,9 @@ export const AbstractXapi = class AbstractXapiVmBackupRunner extends Abstract {
         ignoreErrors.call(vm.$callAsync('start', false, false))
       }
 
-      await this._fetchJobSnapshots()
       // rolling snapshot, then purge of the data of the snapshot used for this backup (CBT)
       await runCleanupStep('source retention', async () => {
+        await this._fetchJobSnapshots()
         await this._removeUnusedSnapshots()
         // the cleanup may have been skipped while the snapshots were removed: the next run purges the snapshot data
         if (!this._isCleanupSkipped()) {

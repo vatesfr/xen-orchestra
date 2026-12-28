@@ -45,6 +45,7 @@
 - [XO6/Treeview] The outline of the item focused with the keyboard is no longer cut off at the bottom (PR [#11159](https://github.com/vatesfr/xen-orchestra/pull/11159))
 - [Usage report] The users added and removed since the previous report are now listed, instead of always showing "No added users!" and "No removed users!" (PR [#11151](https://github.com/vatesfr/xen-orchestra/pull/11151))
 - [Plugins/Load balancer] In density mode, a host running a VM with one of the "Ignored VM tags" is no longer evacuated and shut down, and a host which cannot be emptied no longer prevents the next ones from being emptied (PR [#11148](https://github.com/vatesfr/xen-orchestra/pull/11148))
+- [Backups] Rolling snapshot retention no longer keeps an extra snapshot when the newly created snapshot has not reached the XAPI event cache yet (Issue [#9985](https://github.com/vatesfr/xen-orchestra/issues/9985))
 
 ### Packages to release
 

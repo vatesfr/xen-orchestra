@@ -788,8 +788,12 @@ describe('_fetchJobSnapshots() diskless VM snapshot detection', () => {
     }
     return makeRunner({
       _jobId: 'job-1',
-      _vm: { uuid: 'vm-uuid', $VBDs: vmVbds, $snapshots: [jobSnapshot] },
-      _xapi: { objects: { indexes: { type: { VDI: {} } } } },
+      _vm: { $ref: 'vm-ref', uuid: 'vm-uuid', $VBDs: vmVbds, $snapshots: [jobSnapshot] },
+      _xapi: {
+        barrier: async () => {},
+        getObject: (_ref, defaultValue) => defaultValue,
+        objects: { indexes: { type: { VDI: {} } } },
+      },
     })
   }
   const trackedSnapshotRefs = runner => runner._disklessJobSnapshotVms.map(({ $ref }) => $ref)
@@ -1165,5 +1169,137 @@ describe('_snapshot() enables CBT before the snapshot when the snapshot data mus
     await Task.run({ onProgress() {} }, () => runner._snapshot())
 
     assert.deepEqual(calls, ['snapshot'])
+  })
+})
+
+describe('_fetchJobSnapshots() waits for XAPI cache sync before retention', () => {
+  const OLD_DATETIME = '20260101T00:00:00Z'
+  const NEW_DATETIME = '20260102T00:00:00Z'
+
+  it('removes the old VDI snapshot when the newly created snapshot only reaches the cache after barrier()', async () => {
+    const destroyed = []
+    const makeSnapshotVm = ($ref, name_label, datetime) => ({
+      $ref,
+      name_label,
+      is_control_domain: false,
+      $snapshot_of: 'live-vm-ref',
+      $VBDs: [],
+      other_config: {
+        [JOB_ID]: 'job-1',
+        [VM_UUID]: 'live-uuid',
+        [DATETIME]: datetime,
+      },
+    })
+    const oldSnapshotVm = makeSnapshotVm('vm-old', 'old', OLD_DATETIME)
+    const newSnapshotVm = makeSnapshotVm('vm-new', 'new', NEW_DATETIME)
+    const makeVdi = (uuid, $ref, datetime, snapshotVm) => ({
+      uuid,
+      $ref,
+      snapshot_of: 'live-vdi-ref',
+      other_config: {
+        [JOB_ID]: 'job-1',
+        [VM_UUID]: 'live-uuid',
+        [DATETIME]: datetime,
+        [SCHEDULE_ID]: 'schedule-1',
+        [EXPORTED_SUCCESSFULLY]: 'true',
+      },
+      $VBDs: [{ $VM: snapshotVm }],
+    })
+    const oldVdi = makeVdi('vdi-old-uuid', 'vdi-old', OLD_DATETIME, oldSnapshotVm)
+    const newVdi = makeVdi('vdi-new-uuid', 'vdi-new', NEW_DATETIME, newSnapshotVm)
+
+    // Before barrier(), only the previous run's snapshot is in the XAPI cache;
+    // the newly created snapshot arrives when barrier() flushes pending events.
+    const vdiCache = { 'vdi-old': oldVdi }
+    const registry = { 'vdi-old': oldVdi }
+
+    const runner = makeRunner({
+      _jobId: 'job-1',
+      _vm: {
+        $ref: 'live-vm-ref',
+        uuid: 'live-uuid',
+        $VBDs: [{ type: 'Disk', VDI: 'live-vdi-ref' }],
+        $snapshots: [],
+      },
+      _baseSettings: { snapshotRetention: 1 },
+      job: { mode: 'full', settings: {} },
+      _xapi: {
+        barrier: async () => {
+          vdiCache['vdi-new'] = newVdi
+          registry['vdi-new'] = newVdi
+        },
+        objects: { indexes: { type: { VDI: vdiCache } } },
+        getObject: (ref, defaultValue) => registry[ref] ?? defaultValue,
+        VM_destroy: async ref => {
+          destroyed.push(ref)
+        },
+        VDI_destroy: async ref => {
+          destroyed.push(ref)
+        },
+      },
+    })
+
+    await runner._fetchJobSnapshots()
+    await runner._removeUnusedSnapshots()
+
+    assert.deepEqual(destroyed, ['vm-old'], 'the old snapshot must be destroyed once the new snapshot is in the cache')
+  })
+
+  it('removes the old diskless snapshot when the newly created snapshot only reaches the cache after barrier()', async () => {
+    const destroyed = []
+    const makeDisklessSnapshot = ($ref, datetime) => ({
+      $ref,
+      name_label: $ref,
+      is_control_domain: false,
+      $snapshot_of: 'live-vm-ref',
+      $VBDs: [],
+      other_config: {
+        [JOB_ID]: 'job-1',
+        [VM_UUID]: 'live-uuid',
+        [DATETIME]: datetime,
+        [SCHEDULE_ID]: 'schedule-1',
+        [EXPORTED_SUCCESSFULLY]: 'true',
+      },
+    })
+    const oldSnap = makeDisklessSnapshot('vm-old', OLD_DATETIME)
+    const newSnap = makeDisklessSnapshot('vm-new', NEW_DATETIME)
+
+    const initialVm = Object.freeze({
+      $ref: 'live-vm-ref',
+      uuid: 'live-uuid',
+      $VBDs: [],
+      $snapshots: Object.freeze([oldSnap]),
+    })
+    const registry = { 'live-vm-ref': initialVm, 'vm-old': oldSnap }
+
+    const runner = makeRunner({
+      _jobId: 'job-1',
+      _vm: initialVm,
+      _baseSettings: { snapshotRetention: 1 },
+      job: { mode: 'full', settings: {} },
+      _xapi: {
+        barrier: async () => {
+          // xen-api freezes cached objects and replaces the registry entry on updates
+          registry['live-vm-ref'] = Object.freeze({
+            ...initialVm,
+            $snapshots: Object.freeze([oldSnap, newSnap]),
+          })
+          registry['vm-new'] = newSnap
+        },
+        objects: { indexes: { type: { VDI: {} } } },
+        getObject: (ref, defaultValue) => registry[ref] ?? defaultValue,
+        VM_destroy: async ref => {
+          destroyed.push(ref)
+        },
+        VDI_destroy: async ref => {
+          destroyed.push(ref)
+        },
+      },
+    })
+
+    await runner._fetchJobSnapshots()
+    await runner._removeUnusedSnapshots()
+
+    assert.deepEqual(destroyed, ['vm-old'], 'the old diskless snapshot must be destroyed once the new one is cached')
   })
 })
