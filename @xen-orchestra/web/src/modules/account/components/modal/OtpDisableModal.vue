@@ -5,10 +5,7 @@
     </template>
 
     <template #content>
-      <div class="otp-disable-modal">
-        <UiAlert v-if="wrongCode" accent="danger">{{ t('invalid-code') }}</UiAlert>
-        <FormTextInput v-bind="codeInputBindings" />
-      </div>
+      <FormTextInput v-bind="codeInputBindings" :error="codeInputBindings.error ?? codeServerError" />
     </template>
 
     <template #buttons>
@@ -21,16 +18,16 @@
 </template>
 
 <script lang="ts" setup>
+import { useServerFieldError } from '@/modules/account/composables/use-server-field-error.composable.ts'
 import { useDisableOtpForm } from '@/modules/account/form/use-disable-otp-form.ts'
 import type { DisableXoUserOtpPayload } from '@/modules/account/jobs/xo-user-otp-disable.job.ts'
 import FormTextInput from '@/shared/components/form/FormTextInput.vue'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
-import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiModal from '@core/components/ui/modal/UiModal.vue'
 import { useI18n } from 'vue-i18n'
 
-defineProps<{
+const { wrongCode } = defineProps<{
   wrongCode: boolean
 }>()
 
@@ -43,6 +40,11 @@ const { t } = useI18n()
 
 const { codeInputBindings, validateAndBuildPayload } = useDisableOtpForm()
 
+const codeServerError = useServerFieldError(
+  () => codeInputBindings.value.modelValue,
+  () => (wrongCode ? t('invalid-code') : undefined)
+)
+
 async function onConfirm() {
   const payload = await validateAndBuildPayload()
 
@@ -51,11 +53,3 @@ async function onConfirm() {
   }
 }
 </script>
-
-<style lang="postcss" scoped>
-.otp-disable-modal {
-  display: flex;
-  flex-direction: column;
-  gap: 2.4rem;
-}
-</style>

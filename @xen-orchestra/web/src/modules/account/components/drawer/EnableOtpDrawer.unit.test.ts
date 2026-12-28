@@ -7,7 +7,6 @@ import { requiredMessage } from '@/test/form-messages.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
-import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiTag from '@core/components/ui/tag/UiTag.vue'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -125,11 +124,11 @@ it('does not confirm when no code is entered', async () => {
 })
 
 it('shows no error by default', async () => {
-  expect((await mountDrawer()).findComponent(UiAlert).exists()).toBe(false)
+  expect(getInputMessage(await mountDrawer(), t('verification-code'))).toEqual([])
 })
 
 it('tells when the server refused the code', async () => {
   const wrapper = await mountDrawer({ wrongCode: true })
 
-  expect(wrapper.getComponent(UiAlert).text()).toBe(t('invalid-code'))
+  expect(getInputMessage(wrapper, t('verification-code'))).toEqual([toDangerMessage(t('invalid-code'))])
 })

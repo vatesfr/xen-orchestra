@@ -3,14 +3,14 @@
     <template #title>{{ t('action:edit-password') }}</template>
 
     <template #content>
-      <UiAlert v-if="errorMessage !== undefined" accent="danger" class="error">
-        {{ errorMessage }}
-      </UiAlert>
-
       <div class="edit-password-drawer">
         <UiTitle>{{ t('general-information') }}</UiTitle>
         <div class="fields">
-          <FormPasswordInput v-bind="oldPasswordInputBindings" class="full-row" />
+          <FormPasswordInput
+            v-bind="oldPasswordInputBindings"
+            :error="oldPasswordInputBindings.error ?? oldPasswordServerError"
+            class="full-row"
+          />
           <div class="new-password">
             <FormPasswordInput v-bind="newPasswordInputBindings" />
             <UiInfo accent="info" wrap>{{ t('password-strength-info') }}</UiInfo>
@@ -30,12 +30,12 @@
 </template>
 
 <script setup lang="ts">
+import { useServerFieldError } from '@/modules/account/composables/use-server-field-error.composable.ts'
 import { useChangePasswordForm } from '@/modules/account/form/use-change-password-form.ts'
 import type { ChangeXoUserPasswordPayload } from '@/modules/account/jobs/xo-user-password-change.job.ts'
 import FormPasswordInput from '@/shared/components/form/FormPasswordInput.vue'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
-import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
@@ -55,6 +55,11 @@ const { t } = useI18n()
 const { oldPasswordInputBindings, newPasswordInputBindings, confirmPasswordInputBindings, validateAndBuildPayload } =
   useChangePasswordForm()
 
+const oldPasswordServerError = useServerFieldError(
+  () => oldPasswordInputBindings.value.modelValue,
+  () => errorMessage
+)
+
 async function onConfirm() {
   const payload = await validateAndBuildPayload()
 
@@ -65,10 +70,6 @@ async function onConfirm() {
 </script>
 
 <style lang="postcss" scoped>
-.error {
-  margin-block-end: 2.4rem;
-}
-
 .edit-password-drawer {
   display: flex;
   flex-direction: column;

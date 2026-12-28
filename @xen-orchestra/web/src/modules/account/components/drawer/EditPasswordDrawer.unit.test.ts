@@ -4,7 +4,6 @@ import { findInputLabels, getInputMessage } from '@/test/find-input-labels.ts'
 import { findTitles } from '@/test/find-titles.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
@@ -97,9 +96,19 @@ it('does not confirm when the confirmation differs from the new password', async
 })
 
 it('shows no error by default', () => {
-  expect(mountDrawer().findComponent(UiAlert).exists()).toBe(false)
+  expect(getInputMessage(mountDrawer(), t('old-password'))).toBeUndefined()
 })
 
-it('shows why the password could not be changed', () => {
-  expect(mountDrawer('Wrong password').getComponent(UiAlert).text()).toBe('Wrong password')
+it('shows why the password could not be changed under the old password', () => {
+  const wrapper = mountDrawer('Wrong password')
+
+  expect(getInputMessage(wrapper, t('old-password'))).toEqual(toDangerMessage('Wrong password'))
+})
+
+it('clears the error once the old password is edited', async () => {
+  const wrapper = mountDrawer('Wrong password')
+
+  await fill(wrapper, t('old-password'), 'another-secret')
+
+  expect(getInputMessage(wrapper, t('old-password'))).toBeUndefined()
 })

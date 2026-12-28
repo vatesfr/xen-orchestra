@@ -9,8 +9,6 @@
             <div class="typo-h6">{{ t('xen-orchestra') }}</div>
             <VtsTabularKeyValueList>
               <VtsTabularKeyValueRow :label="t('version')" />
-              <VtsTabularKeyValueRow :label="t('current-commit')" />
-              <VtsTabularKeyValueRow :label="t('master-commit')" />
               <VtsTabularKeyValueRow :label="t('news')">
                 <template #value>
                   <UiLink size="medium" :href="XO_LINKS.BLOG">

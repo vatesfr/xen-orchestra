@@ -5,7 +5,7 @@ import { requiredMessage } from '@/test/form-messages.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
-import UiAlert from '@core/components/ui/alert/UiAlert.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { mount } from '@vue/test-utils'
 
 function mountModal(wrongCode = false) {
@@ -62,9 +62,17 @@ it('does not confirm when no code is entered', async () => {
 })
 
 it('shows no error by default', () => {
-  expect(mountModal().findComponent(UiAlert).exists()).toBe(false)
+  expect(getInputMessage(mountModal(), t('verification-code'))).toEqual([])
 })
 
 it('tells when the server refused the code', () => {
-  expect(mountModal(true).getComponent(UiAlert).text()).toBe(t('invalid-code'))
+  expect(getInputMessage(mountModal(true), t('verification-code'))).toEqual([toDangerMessage(t('invalid-code'))])
+})
+
+it('clears the error once the code is edited', async () => {
+  const wrapper = mountModal(true)
+
+  await wrapper.get('input').setValue('123456')
+
+  expect(getInputMessage(wrapper, t('verification-code'))).toEqual([])
 })

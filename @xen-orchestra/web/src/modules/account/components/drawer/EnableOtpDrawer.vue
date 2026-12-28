@@ -4,8 +4,6 @@
 
     <template #content>
       <div class="enable-otp-drawer">
-        <UiAlert v-if="wrongCode" accent="danger">{{ t('invalid-code') }}</UiAlert>
-
         <div class="section">
           <UiTitle>{{ t('otp-scan-qr-code') }}</UiTitle>
           <img v-if="qrCodeUrl" :src="qrCodeUrl" :alt="t('otp-qr-code-alt')" class="qr-code" />
@@ -19,7 +17,7 @@
 
         <div class="section">
           <UiTitle>{{ t('otp-enter-verification-code') }}</UiTitle>
-          <FormTextInput v-bind="codeInputBindings" />
+          <FormTextInput v-bind="codeInputBindings" :error="codeInputBindings.error ?? codeServerError" />
         </div>
       </div>
     </template>
@@ -34,20 +32,20 @@
 </template>
 
 <script setup lang="ts">
+import { useServerFieldError } from '@/modules/account/composables/use-server-field-error.composable.ts'
 import { useEnableOtpForm } from '@/modules/account/form/use-enable-otp-form.ts'
 import type { EnableXoUserOtpPayload } from '@/modules/account/jobs/xo-user-otp-enable.job.ts'
 import FormTextInput from '@/shared/components/form/FormTextInput.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
-import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
 import UiTag from '@core/components/ui/tag/UiTag.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import type { XoUser } from '@vates/types'
 import { useI18n } from 'vue-i18n'
 
-const { user } = defineProps<{
+const { user, wrongCode } = defineProps<{
   user: XoUser
   wrongCode: boolean
 }>()
@@ -60,6 +58,11 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const { secret, qrCodeUrl, codeInputBindings, validateAndBuildPayload } = useEnableOtpForm(() => user)
+
+const codeServerError = useServerFieldError(
+  () => codeInputBindings.value.modelValue,
+  () => (wrongCode ? t('invalid-code') : undefined)
+)
 
 async function onConfirm() {
   const payload = await validateAndBuildPayload()

@@ -7,7 +7,11 @@
       </template>
     </UiTitle>
     <VtsTabularKeyValueList>
-      <VtsTabularKeyValueRow :label="t('status')" :value="isOtpEnabled ? t('enabled') : t('disabled')" />
+      <VtsTabularKeyValueRow :label="t('status')">
+        <template #value>
+          <VtsStatus :status="isOtpEnabled" />
+        </template>
+      </VtsTabularKeyValueRow>
     </VtsTabularKeyValueList>
   </UiCard>
 </template>
@@ -15,6 +19,7 @@
 <script setup lang="ts">
 import AccountOtpToggleButton from '@/modules/account/components/actions/otp/AccountOtpToggleButton.vue'
 import { isXoUserOtpEnabled } from '@/modules/user/utils/xo-user.util.ts'
+import VtsStatus from '@core/components/status/VtsStatus.vue'
 import VtsTabularKeyValueList from '@core/components/tabular-key-value-list/VtsTabularKeyValueList.vue'
 import VtsTabularKeyValueRow from '@core/components/tabular-key-value-row/VtsTabularKeyValueRow.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
