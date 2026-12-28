@@ -19,15 +19,15 @@
     <div v-if="isPackageManagerLoaded" class="status-line typo-body-regular-small">
       <VtsInlineParts separator="bullet">
         <span v-if="lastRefreshedAt === undefined">{{ t('os-updates:never-refreshed') }}</span>
-        <span v-else>{{ t('os-updates:last-refresh', { timeAgo: lastRefreshTimeAgo }) }}</span>
+        <span v-else v-tooltip="formatDateTime(lastRefreshedAt)">
+          {{ t('os-updates:last-refresh', { timeAgo: lastRefreshTimeAgo }) }}
+        </span>
         <span>{{ t('os-updates:automatic-refresh', { hours: REFRESH_INTERVAL_HOURS }) }}</span>
         <span v-if="lastPackageUpgradeTask === undefined">{{ t('os-updates:no-upgrade-yet') }}</span>
         <span v-else class="last-upgrade">
           {{ t('os-updates:last-upgrade', { date: formatDateTime(lastPackageUpgradeTask.start) }) }}
           <UiTag :accent="lastUpgradeStatus.accent" variant="secondary">{{ lastUpgradeStatus.label }}</UiTag>
-          <UiLink size="small" :to="getTaskRoute(lastPackageUpgradeTask.id)">{{ t('os-updates:view-task') }}</UiLink>
         </span>
-        <UiLink size="small" :to="PACKAGE_UPGRADE_HISTORY_ROUTE">{{ t('os-updates:history') }}</UiLink>
       </VtsInlineParts>
     </div>
     <UiAlert v-if="pluginState === 'missing'" accent="danger">
@@ -106,14 +106,10 @@ import {
   useXoPluginCollection,
 } from '@/modules/plugin/remote-resources/use-xo-plugin-collection.ts'
 import { getPluginRoute, isPluginLoaded } from '@/modules/plugin/utils/xo-plugin.util.ts'
-import { getTaskRoute } from '@/modules/task/utils/xo-task.util.ts'
 import PackageUpgradePlanCard from '@/modules/xoa/components/plan/PackageUpgradePlanCard.vue'
 import OsUpdatesSummary from '@/modules/xoa/components/summary/OsUpdatesSummary.vue'
 import UpgradablePackagesTable from '@/modules/xoa/components/UpgradablePackagesTable.vue'
-import {
-  PACKAGE_UPGRADE_HISTORY_ROUTE,
-  useXoLastPackageUpgrade,
-} from '@/modules/xoa/composables/use-xo-last-package-upgrade.composable.ts'
+import { useXoLastPackageUpgrade } from '@/modules/xoa/composables/use-xo-last-package-upgrade.composable.ts'
 import { useXoPackageRefreshJob } from '@/modules/xoa/jobs/xo-package-refresh.job.ts'
 import { useXoPackageUpdates } from '@/modules/xoa/remote-resources/use-xo-package-updates.ts'
 import { getApiErrorMessage } from '@/shared/utils/api-error.util.ts'
@@ -125,6 +121,7 @@ import UiHeadBar from '@core/components/ui/head-bar/UiHeadBar.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiTag, { type TagAccent } from '@core/components/ui/tag/UiTag.vue'
 import { useTimeAgo } from '@core/composables/locale-time-ago.composable.ts'
+import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { useUiStore } from '@core/stores/ui.store.ts'
 import { formatDateTime } from '@core/utils/time.util.ts'
 import { computed, ref } from 'vue'

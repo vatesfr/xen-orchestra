@@ -12,7 +12,8 @@ export const useUpgradablePackageColumns = defineColumns(() => {
     checkbox: useCheckboxColumn(),
     // the name is what the user reads first: it keeps the room, the other columns truncate
     name: useTextColumn({ headerLabel: () => t('package'), flexible: true }),
-    version: useTruncatedTextColumn({ headerLabel: () => t('version') }),
+    currentVersion: useTruncatedTextColumn({ headerLabel: () => t('os-updates:current-version') }),
+    newVersion: useTruncatedTextColumn({ headerLabel: () => t('os-updates:new-version') }),
     release: useTagColumn({ headerLabel: () => t('release') }),
     description: useTruncatedTextColumn({ headerLabel: () => t('description') }),
   }

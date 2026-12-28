@@ -98,7 +98,8 @@ const { HeadCells, BodyCells } = useUpgradablePackageColumns({
         onToggle: () => toggleSelection(upgradablePackage.name),
       }),
     name: r => r(upgradablePackage.name),
-    version: r => r(`${upgradablePackage.installedVersion} → ${upgradablePackage.version}`),
+    currentVersion: r => r(upgradablePackage.installedVersion),
+    newVersion: r => r(upgradablePackage.version),
     release: r =>
       upgradablePackage.isSecurityUpdate ? r(t('security'), 'danger') : r(upgradablePackage.release, 'neutral'),
     description: r => r(upgradablePackage.description),
