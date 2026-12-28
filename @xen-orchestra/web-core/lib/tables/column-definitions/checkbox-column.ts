@@ -9,7 +9,7 @@ const COLUMN_STYLE = { width: '1%', minWidth: '4rem' }
 const CHECKBOX_TARGET_SCALE = 2.1
 
 export type CheckboxCellBindings = {
-  selected: boolean
+  selected: boolean | undefined
   disabled?: boolean
   onToggle: () => void
 }
