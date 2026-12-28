@@ -174,8 +174,10 @@ export function useTree<
     return undefined
   }
 
+  const findNode = (objectId: string | number) => findNodeByObjectId(nodes.value, objectId)
+
   const expandToNode = (objectId: string | number): TreeNode | undefined => {
-    const node = findNodeByObjectId(nodes.value, objectId)
+    const node = findNode(objectId)
     if (!node) {
       return undefined
     }
@@ -190,7 +192,11 @@ export function useTree<
   }
 
   const selectedNodes = computed(() => getNodes(Array.from(selectedIds.value.values())))
-  const expandedIds = computed(() => Array.from(nodesMap.value.keys()).filter(id => !collapsedIds.value.has(id)))
+  const expandedIds = computed(() =>
+    Array.from(nodesMap.value.values())
+      .filter(node => !node.isBranch || !node.isCollapsed)
+      .map(node => node.id)
+  )
   const activeNode = computed(() => getNode(activeId.value))
 
   const selectedLabel = computed(() => {
@@ -217,6 +223,7 @@ export function useTree<
     collapsedIds,
     expandedIds,
     options,
+    findNode,
     expandToNode,
   }
 }

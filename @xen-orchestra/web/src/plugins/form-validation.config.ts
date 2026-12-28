@@ -1,6 +1,7 @@
 import {
   defineFormValidationConfig,
   integer,
+  minValue,
   outOfRange,
   queryFilter,
   required,
@@ -15,6 +16,7 @@ export const formValidationConfig = defineFormValidationConfig({
 
     return {
       integer: withMessage(integer, () => t('form:error:integer')),
+      minValue: withMessage(minValue, ({ $params: [min] }) => t('form:error:minimum', { min })),
       outOfRange: withMessage(outOfRange, ({ $params: [min, max] }) => t('form:warning:out-of-range', { min, max })),
       queryFilter: withMessage(queryFilter, () => t('form:error:invalid-query')),
       required: withMessage(required, () => t('form:error:required')),

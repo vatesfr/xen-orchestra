@@ -4,7 +4,6 @@ import { createPif } from '@/test/create-pif.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { createVif } from '@/test/create-vif.ts'
 import { cancelDrawer, submitDrawer } from '@/test/drawer.ts'
-import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
@@ -12,6 +11,7 @@ import { vmDeviceCollectionsMock, mockXoVmDeviceCollections } from '@/test/mock-
 import { mountWithProps } from '@/test/mount-with-props.ts'
 import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
+import { getInputWrapper } from '@core-test/find-input-labels.ts'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 
 mockXoCollections('pool', 'network', 'pif')

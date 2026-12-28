@@ -88,6 +88,125 @@ describe('useTree', () => {
     })
   })
 
+  describe('collapsedByDefault', () => {
+    function setupCollapsedByDefaultTree() {
+      const hasFilter = ref(false)
+
+      const definitions = defineTree('hosts', [createHost([createVm('vm-1')])], host =>
+        defineTree('groups', [{ id: 'group', label: 'Group' }], { collapsedByDefault: () => !hasFilter.value }, () =>
+          defineTree('vms', host.vms)
+        )
+      )
+
+      const tree = useTree(definitions)
+
+      function getGroup() {
+        return tree.nodes.value[0].rawChildren[0]
+      }
+
+      return { hasFilter, getGroup, ...tree }
+    }
+
+    const COLLAPSED_IDS = ['hosts.host-1', 'hosts.groups.group']
+
+    const EXPANDED_IDS = [...COLLAPSED_IDS, 'hosts.groups.vms.vm-1']
+
+    it('starts collapsed', () => {
+      const { flatNodes, expandedIds } = setupCollapsedByDefaultTree()
+
+      expect(flatNodes.value.map(item => item.id)).toEqual(COLLAPSED_IDS)
+      expect(expandedIds.value).not.toContain('hosts.groups.group')
+    })
+
+    it('expands then collapses back when toggled', () => {
+      const { flatNodes, expandedIds, getGroup } = setupCollapsedByDefaultTree()
+
+      getGroup().toggleCollapse()
+
+      expect(flatNodes.value.map(item => item.id)).toEqual(EXPANDED_IDS)
+      expect(expandedIds.value).toContain('hosts.groups.group')
+
+      getGroup().toggleCollapse()
+
+      expect(flatNodes.value.map(item => item.id)).toEqual(COLLAPSED_IDS)
+    })
+
+    it('expands to show one of its nodes', () => {
+      const { flatNodes, expandToNode } = setupCollapsedByDefaultTree()
+
+      expandToNode('vm-1')
+
+      expect(flatNodes.value.map(item => item.id)).toEqual(EXPANDED_IDS)
+    })
+
+    it('stays collapsed when one of its nodes is only looked for', () => {
+      const { flatNodes, findNode } = setupCollapsedByDefaultTree()
+
+      expect(findNode('vm-1')?.id).toBe('hosts.groups.vms.vm-1')
+      expect(flatNodes.value.map(item => item.id)).toEqual(COLLAPSED_IDS)
+    })
+
+    it('collapses with its parent, and stays collapsed when its parent is expanded back', () => {
+      const { nodes, flatNodes, getGroup } = setupCollapsedByDefaultTree()
+      getGroup().toggleCollapse()
+
+      nodes.value[0].toggleCollapse()
+      nodes.value[0].toggleCollapse()
+
+      expect(flatNodes.value.map(item => item.id)).toEqual(COLLAPSED_IDS)
+    })
+
+    it('follows its default state when it changes', () => {
+      const { hasFilter, flatNodes } = setupCollapsedByDefaultTree()
+
+      hasFilter.value = true
+
+      expect(flatNodes.value.map(item => item.id)).toEqual(EXPANDED_IDS)
+    })
+  })
+
+  describe('isFilteredOut', () => {
+    function setupFilteredTree(filter: string | undefined) {
+      const predicate = ({ label }: { label: unknown }) => (filter === undefined ? undefined : label === filter)
+
+      const definitions = defineTree('hosts', [createHost([createVm('vm-1'), createVm('vm-2')])], { predicate }, host =>
+        defineTree('vms', host.vms, { predicate })
+      )
+
+      const { findNode, nodes } = useTree(definitions)
+
+      return { nodes, isFilteredOut: (objectId: string) => findNode(objectId)?.isFilteredOut }
+    }
+
+    it('is true only for the nodes which neither match the filter nor contain a match', () => {
+      const { isFilteredOut } = setupFilteredTree('vm-1')
+
+      expect(isFilteredOut('host-1')).toBe(false)
+      expect(isFilteredOut('vm-1')).toBe(false)
+      expect(isFilteredOut('vm-2')).toBe(true)
+    })
+
+    it('is false for the nodes of a branch which matches the filter', () => {
+      const { isFilteredOut } = setupFilteredTree('Host 1')
+
+      expect(isFilteredOut('vm-1')).toBe(false)
+    })
+
+    it('is true for a branch without any match', () => {
+      const { isFilteredOut } = setupFilteredTree('vm-3')
+
+      expect(isFilteredOut('host-1')).toBe(true)
+    })
+
+    it('is false for a node which is only hidden by its collapsed parent', () => {
+      const { nodes, isFilteredOut } = setupFilteredTree(undefined)
+
+      nodes.value[0].toggleCollapse(true)
+
+      expect(isFilteredOut('vm-1')).toBe(false)
+    })
+  })
+
   describe('frozen', () => {
     it('keeps a removed node in place and flags it as removed', () => {
       const { hosts, frozen, flatNodes } = setupTree([createVm('vm-1'), createVm('vm-2'), createVm('vm-3')])

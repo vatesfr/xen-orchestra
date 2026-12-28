@@ -4,11 +4,13 @@ import {
   type FormValidationConfig,
   integer,
   mergeValidationConfigs,
+  minValue,
   outOfRange,
   required,
   withMessage,
 } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
+import { MTU_MINIMUM, MTU_RANGE } from '@core/utils/network.utils.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -22,7 +24,10 @@ export type BaseNetworkFormData = {
   nbd: NetworkNbdMode
 }
 
-export function useNetworkFormBase<T extends BaseNetworkFormData>(formData: T, extraConfig?: FormValidationConfig<T>) {
+export function useNetworkFormBase<T extends BaseNetworkFormData>(
+  formData: T,
+  { extraConfig, hasPifs = true }: { extraConfig?: FormValidationConfig<T>; hasPifs?: boolean } = {}
+) {
   const { t } = useI18n()
 
   const baseConfig: FormValidationConfig<BaseNetworkFormData> = {
@@ -31,21 +36,30 @@ export function useNetworkFormBase<T extends BaseNetworkFormData>(formData: T, e
         name: { required: withMessage(required, () => t('name-required')) },
       }),
       onBlur: () => ({
-        mtu: { integer },
-      }),
-    },
-    warnings: {
-      onBlur: () => ({
         mtu: {
-          outOfRange: withMessage(outOfRange(1280, 9000), () =>
-            t('network-create:warning:mtu-out-of-range', { min: 1280, max: 9000 })
-          ),
+          integer,
+          minValue: minValue(MTU_MINIMUM),
         },
       }),
     },
+    // Only for networks backed by physical interfaces, whose MTU they must support
+    ...(hasPifs && {
+      warnings: {
+        onBlur: () => ({
+          mtu: {
+            outOfRange: withMessage(outOfRange(MTU_RANGE.min, MTU_RANGE.max), () =>
+              t('network-create:warning:mtu-out-of-range', MTU_RANGE)
+            ),
+          },
+        }),
+      },
+    }),
   }
 
-  const { useField, useSelect, validate } = useValidatedForm(formData, mergeValidationConfigs(baseConfig, extraConfig))
+  const { useField, useSelect, validate, hasWarnings } = useValidatedForm(
+    formData,
+    mergeValidationConfigs(baseConfig, extraConfig)
+  )
 
   const { pool } = usePoolStore().subscribe()
   const poolInputBindings = computed(() => ({
@@ -78,6 +92,7 @@ export function useNetworkFormBase<T extends BaseNetworkFormData>(formData: T, e
   }
 
   return {
+    hasWarnings,
     buildBasePayload,
     poolInputBindings,
     useField,
@@ -85,7 +100,10 @@ export function useNetworkFormBase<T extends BaseNetworkFormData>(formData: T, e
     validate,
     nameInputBindings: useField('name', () => ({ label: t('name'), required: true })),
     descriptionInputBindings: useField('description'),
-    mtuInputBindings: useField('mtu', () => ({ label: t('mtu'), info: t('mtu-default-value-message') })),
+    mtuInputBindings: useField('mtu', () => ({
+      label: t('mtu'),
+      info: hasPifs ? t('mtu-management-network-info') : undefined,
+    })),
     nbdRadioBindings: useField('nbd'),
   }
 }
