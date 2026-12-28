@@ -68,11 +68,8 @@
 - complex-matcher minor
 - xen-api patch
 - xo-server minor
-<<<<<<< HEAD
-- xo-server-usage-report patch
-=======
 - xo-server-backup-reports patch
->>>>>>> origin/master
+- xo-server-usage-report patch
 - xo-web minor
 
 <!--packages-end-->
