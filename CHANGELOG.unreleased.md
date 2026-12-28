@@ -45,6 +45,8 @@
 - [SDN Controller] Fix the direct OpenFlow channel failing against a bridge that also allows newer OpenFlow versions (`Unsupported OpenFlow version: 5`): the version is negotiated down to OpenFlow 1.1 as the OpenFlow specification requires
 - [SDN Controller] With the XAPI plugin, a traffic rule a host fails to apply or remove reports which host failed and why (e.g. `XENAPI_MISSING_PLUGIN(sdncontroller.py) on host-2`) instead of an empty error (PR [#10693](https://github.com/vatesfr/xen-orchestra/pull/10693))
 - [SDN Controller] Fix the first VIF traffic rule of a pool failing with `ECONNREFUSED` on the OpenFlow port (the bridges were given the controller only from the second rule on)
+- [Servers] Connecting to a pool no longer downloads all its messages twice: up to 5 MB less per connection, which matters on slow links (PR [#11062](https://github.com/vatesfr/xen-orchestra/pull/11062))
+- [Usage report] The users added and removed since the previous report are now listed, instead of always showing "No added users!" and "No removed users!" (PR [#11151](https://github.com/vatesfr/xen-orchestra/pull/11151))
 
 ### Packages to release
 
@@ -79,6 +81,7 @@
 - xo-server minor
 - xo-server-backup-reports patch
 - xo-server-sdn-controller patch
+- xo-server-usage-report patch
 - xo-web minor
 
 <!--packages-end-->
