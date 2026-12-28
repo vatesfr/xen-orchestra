@@ -1,12 +1,10 @@
 <template>
   <VtsLayoutConsole>
-    <VtsStateHero v-if="!isVmConsoleRunning" format="page" type="offline" size="large" class="state-hero">
-      <span>{{ t('console-offline') }}</span>
-      <span class="title typo-h1">{{ t('vm-not-running') }}</span>
-      <div class="description typo-body-bold">
-        <span>{{ t('console-unavailable-reason', { type: 'virtual machine' }) }}</span>
-        <span>{{ t('start-console', { type: 'VM' }) }}</span>
-      </div>
+    <VtsObjectOffHero v-if="vm.power_state === VM_POWER_STATE.HALTED" type="vm" />
+    <VtsObjectOffHero v-else-if="vm.power_state === VM_POWER_STATE.PAUSED" type="paused-vm" />
+    <VtsStateHero v-else-if="!isVmConsoleRunning" format="page" type="offline" size="large">
+      {{ t('console-unavailable') }}
+      <span v-if="vm.power_state === VM_POWER_STATE.SUSPENDED">{{ t('resume-vm') }}</span>
     </VtsStateHero>
     <VtsRemoteConsole
       v-else
@@ -36,15 +34,16 @@
 import BrowserMediaCdDriveCard from '@/modules/browser-media/components/BrowserMediaCdDriveCard.vue'
 import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { isVmOperationPending } from '@/modules/vm/utils/xo-vm.util.ts'
+import { isVmOperationPending, isVmRunning } from '@/modules/vm/utils/xo-vm.util.ts'
 import VtsActionsConsole from '@core/components/console/VtsActionsConsole.vue'
 import VtsClipboardConsole from '@core/components/console/VtsClipboardConsole.vue'
 import VtsLayoutConsole from '@core/components/console/VtsLayoutConsole.vue'
 import VtsRemoteConsole from '@core/components/console/VtsRemoteConsole.vue'
 import VtsDivider from '@core/components/divider/VtsDivider.vue'
+import VtsObjectOffHero from '@core/components/object-off-hero/VtsObjectOffHero.vue'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import { useRemoteConsole } from '@core/composables/remote-console.composable.ts'
-import { VM_OPERATIONS } from '@vates/types'
+import { VM_OPERATIONS, VM_POWER_STATE } from '@vates/types'
 import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -67,7 +66,7 @@ const STOP_OPERATIONS = [
 
 const url = computed(() => new URL(`/api/consoles/${props.vm.id}`, window.location.origin.replace(/^http/, 'ws')))
 
-const isVmConsoleRunning = computed(() => props.vm.power_state === 'Running' && props.vm.other.disable_pv_vnc !== '1')
+const isVmConsoleRunning = computed(() => isVmRunning(props.vm) && props.vm.other.disable_pv_vnc !== '1')
 
 const isConsoleAvailable = computed(() =>
   props.vm !== undefined ? !isVmOperationPending(props.vm, STOP_OPERATIONS) : false
@@ -76,21 +75,3 @@ const { clipboardText, isConsoleConnected, sendCtrlAltDel, sendToConsole } = use
   useTemplateRef('console-element')
 )
 </script>
-
-<style scoped lang="postcss">
-.state-hero {
-  flex: 1;
-  padding: 0.8rem;
-
-  .title {
-    color: var(--color-neutral-txt-primary);
-  }
-
-  .description {
-    display: flex;
-    flex-direction: column;
-    gap: 1.4rem;
-    color: var(--color-neutral-txt-secondary);
-  }
-}
-</style>

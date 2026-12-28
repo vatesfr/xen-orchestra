@@ -176,7 +176,6 @@ export function useBrowserMediaCdDrive(rawVm: MaybeRefOrGetter<FrontXoVm>) {
     servedIsoStats,
     isInserting,
     errorMessage,
-    insertedVdiId,
     insertedVdiName,
     areVmVbdsReady,
     hasCdDrive: computed(() => cdDriveVbds.value.length > 0),

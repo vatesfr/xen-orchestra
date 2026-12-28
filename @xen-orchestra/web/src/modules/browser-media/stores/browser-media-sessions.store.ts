@@ -7,9 +7,9 @@ import {
   type BrowserMediaEndReason,
   type BrowserMediaRefusal,
 } from '@/modules/browser-media/utils/xo-browser-media.util.ts'
-import { ApiError } from '@/shared/error/api.error.ts'
+import { getApiErrorMessage } from '@/shared/utils/api-error.util.ts'
+import { usePreventUnload } from '@core/composables/prevent-unload.composable.ts'
 import type { XoBrowserMediaSession, XoVm } from '@vates/types'
-import { useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
@@ -50,17 +50,6 @@ export type LocalBrowserMedia = {
 /** Asks xo-server to insert the ISO of a session, or to eject it, and resolves once it is done. */
 export type BrowserMediaRequest = (sessionId: XoBrowserMediaSession['id']) => Promise<unknown>
 
-// a session whose ISO the VM may be reading: closing the tab would cut the VM from it
-const SERVING_STATUSES: LocalBrowserMediaStatus[] = ['connecting', 'inserting', 'inserted', 'ejecting']
-
-function getErrorMessage(error: unknown) {
-  if (error instanceof ApiError && typeof error.cause?.error === 'string') {
-    return error.cause.error
-  }
-
-  return (error as Error).message
-}
-
 /**
  * The ISOs served by this browser tab: they survive navigating within XO 6, but closing or reloading the tab ejects
  * them.
@@ -85,12 +74,8 @@ export const useBrowserMediaSessionsStore = defineStore('browser-media-sessions'
     return endedSessionIds.value.has(sessionId)
   }
 
-  // asks for a confirmation, since it would eject the ISO from the VM
-  useEventListener(window, 'beforeunload', event => {
-    if ([...localSessions.value.values()].some(session => SERVING_STATUSES.includes(session.status))) {
-      event.preventDefault()
-    }
-  })
+  // A session outlives the insertion job, until the ISO is ejected or the connection ends.
+  usePreventUnload(() => Array.from(localSessions.value.values()).some(session => session.status !== 'ended'))
 
   /** The session of this tab for `vmId`, the reactive version, so that its updates are tracked. */
   function getLocalSession(vmId: XoVm['id']) {
@@ -170,7 +155,7 @@ export const useBrowserMediaSessionsStore = defineStore('browser-media-sessions'
             }
           },
           // e.g. the file was moved or deleted meanwhile
-          error => fail(session, { reason: 'read-failed', message: getErrorMessage(error) })
+          error => fail(session, { reason: 'read-failed', message: getApiErrorMessage(error) })
         )
       })
 
@@ -212,7 +197,7 @@ export const useBrowserMediaSessionsStore = defineStore('browser-media-sessions'
       const refusal = getBrowserMediaRefusal(error)
       fail(
         session,
-        refusal === 'unknown' ? { reason: 'unknown', message: getErrorMessage(error) } : { reason: refusal }
+        refusal === 'unknown' ? { reason: 'unknown', message: getApiErrorMessage(error) } : { reason: refusal }
       )
 
       throw error
@@ -257,7 +242,7 @@ export const useBrowserMediaSessionsStore = defineStore('browser-media-sessions'
       if (isCurrent(session)) {
         // kept, so that it can be retried while the tab still serves it
         session.status = sockets.has(vmId) ? 'inserted' : 'ended'
-        session.error = { reason: 'eject-failed', message: getErrorMessage(error) }
+        session.error = { reason: 'eject-failed', message: getApiErrorMessage(error) }
 
         throw error
       }

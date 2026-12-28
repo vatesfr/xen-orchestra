@@ -25,7 +25,7 @@
     <!-- an ISO streamed from a browser: this tab, or another one -->
     <template v-if="servedIso !== undefined">
       <div class="iso" role="status" aria-live="polite">
-        <span class="name typo-body-bold">{{ servedIso.name }}</span>
+        <VtsMiddleEllipsis :text="servedIso.name" class="typo-body-bold" />
         <span class="secondary typo-body-regular-small">
           <UiLoader v-if="isInserting || servedIso.status === 'ejecting'" />
           {{ servedIsoStatus }}
@@ -61,8 +61,8 @@
     </template>
 
     <!-- an ISO inserted by other means, e.g. from an ISO SR -->
-    <template v-else-if="insertedVdiId !== undefined">
-      <span class="name typo-body-bold">{{ insertedVdiName }}</span>
+    <template v-else-if="insertedVdiName !== undefined">
+      <VtsMiddleEllipsis :text="insertedVdiName" class="typo-body-bold" />
       <UiInfo accent="info" size="small" wrap>{{ t('browser-media:eject-first') }}</UiInfo>
     </template>
 
@@ -92,6 +92,8 @@ import { useXoBrowserMediaEjectJob } from '@/modules/browser-media/jobs/xo-brows
 import { useXoBrowserMediaInsertJob } from '@/modules/browser-media/jobs/xo-browser-media-insert.job.ts'
 import { useBrowserMediaSessionsStore } from '@/modules/browser-media/stores/browser-media-sessions.store.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { useApiErrorMessage } from '@/shared/composables/api-error-message.composable.ts'
+import VtsMiddleEllipsis from '@core/components/middle-ellipsis/VtsMiddleEllipsis.vue'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
@@ -108,6 +110,7 @@ const { vm } = defineProps<{
 }>()
 
 const { t } = useI18n()
+const { getErrorMessage } = useApiErrorMessage()
 
 const sessionsStore = useBrowserMediaSessionsStore()
 
@@ -118,7 +121,6 @@ const {
   servedIsoStats,
   isInserting,
   errorMessage,
-  insertedVdiId,
   insertedVdiName,
   areVmVbdsReady,
   hasCdDrive,
@@ -163,7 +165,7 @@ onChange(files => {
 
   insertion.catch(error => {
     if (localSession.value === undefined) {
-      pickError.value = (error as Error).message
+      pickError.value = getErrorMessage(error)
     }
     // otherwise, displayed from the session state
     console.error('Failed to insert the ISO:', error)
@@ -182,10 +184,6 @@ onChange(files => {
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
-  }
-
-  .name {
-    overflow-wrap: anywhere;
   }
 
   .secondary {
