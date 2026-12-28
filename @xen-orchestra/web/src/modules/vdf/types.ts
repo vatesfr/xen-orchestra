@@ -401,6 +401,8 @@ export type VdfHistoryVersion = VdfHistoryEntry & {
 export type VdfHostAlarm = {
   bridge: string
   kind: 'tamper' | 'bond' | 'admission' | string
+  reason?: string
+  count?: number
   text: string
 }
 

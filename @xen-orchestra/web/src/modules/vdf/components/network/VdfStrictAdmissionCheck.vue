@@ -2,6 +2,7 @@
   <details class="strict-admission-check" @toggle="expanded = ($event.target as HTMLDetailsElement).open">
     <summary class="typo-body-bold-small">{{ t('firewall:network:strict:check') }}</summary>
     <div v-if="expanded" class="report">
+      <UiInfo accent="muted" wrap>{{ t('firewall:network:strict:policy') }}</UiInfo>
       <div v-if="adminId">
         <UiButton variant="secondary" accent="brand" size="small" :busy @click="checkAll">
           {{ t('firewall:network:strict:full:check') }}

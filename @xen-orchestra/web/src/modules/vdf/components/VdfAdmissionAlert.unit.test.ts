@@ -46,3 +46,24 @@ it('only shows a bridge-level notice for a matching attached bridge on a VM page
   await wrapper.setProps({ bridges: new Set(['xapi2']) })
   expect(wrapper.text()).toBe('')
 })
+
+it('translates known isolation reasons and keeps plain text for older or unknown reports', () => {
+  const alarms = ['missing-policy', 'no-enforcement', 'monitor-only', 'pending', 'unknown'].map(reason => ({
+    bridge: 'xapi0',
+    kind: 'admission',
+    reason,
+    count: 2,
+    text: `fallback-${reason}`,
+  }))
+  alarms.push({ ...alarms[0], count: 0, text: 'invalid count' })
+  const wrapper = mount(VdfAdmissionAlert, {
+    props: { hosts: [{ ...row, status: { alarms } }] },
+    global: createGlobalTestConfig(),
+  })
+  for (const reason of ['missing-policy', 'no-enforcement', 'monitor-only', 'pending'] as const) {
+    expect(wrapper.text()).toContain(t(`firewall:admission:${reason}`, { n: 2 }, 2))
+    expect(wrapper.text()).not.toContain(`fallback-${reason}`)
+  }
+  expect(wrapper.text()).toContain('fallback-unknown')
+  expect(wrapper.text()).toContain('invalid count')
+})
