@@ -67,6 +67,9 @@ Old traces are garbage-collected on mtime (`rpu.tracesRetention`, 31 days by def
 | `incorrect state` with `property: 'linstorHealth'`, before any host is updated                                    | The pool has an XOSTOR storage which is not healthy: `actual` lists the offline nodes and the volumes which are not up to date. Nothing was updated nor restarted, and the backup schedules, the load balancer and WLB disabled for the run are restored. Fix the storage (`linstor node list`, `linstor resource list`), then relaunch.                   |
 | `incorrect state` with `property: 'linstorControllerHosts'`, on `Updating LINSTOR packages`                       | The LINSTOR controller runs on several hosts: `actual` lists them. Nothing was updated nor restarted, and the backup schedules, the load balancer and WLB disabled for the run are restored. Check `systemctl status linstor-controller` on those hosts, then relaunch once it runs on only one.                                                           |
 | `LINSTOR is not healthy after 1200 seconds: …` on `Waiting for LINSTOR to be healthy`                             | XOSTOR did not recover in time from the restart of its services or from the reboot of a host: the message names the nodes and volumes in the way. The run stops before evacuating the next host. Same timeout as the host restart, `xapiOptions.restartHostTimeout`. Resume once the volumes are `UpToDate`: the resume waits for them too.                |
+| `incorrect state` with `property: 'twinstorStorageState'`, before any host is updated                             | The TWINSTOR storage is not in sync: `actual` says why, e.g. `<SR> is syncing` or `the TWINSTOR daemon is not running on <host>`. Nothing was changed. Check `twinstor status` on both hosts, then relaunch once both copies are in sync.                                                                                                                  |
+| `TWINSTOR storage is not in sync after 1800 seconds: …` on `Waiting for TWINSTOR storage to be in sync`           | The storage did not get back in sync in time: the message says why. The run stops before rebooting the host, or before evacuating the next one. `xapiOptions.twinstorSyncTimeout`, for each wait. Resume once both copies are in sync: the resume waits for them too.                                                                                      |
+| `unsupported TWINSTOR schema`                                                                                     | The pool runs a TWINSTOR version whose advertisement this XO does not know. Update XO.                                                                                                                                                                                                                                                                     |
 | `the operations running on the VMs of host … did not finish within 10 minutes` on `Check evacuation precondition` | VMs of the host still have an operation running, e.g. a migration or a snapshot started outside the run: the run waits for them, 10 minutes at most. The evacuation an interrupted run left behind is not concerned: the resume waits for it without limit. `cause` holds the `CANNOT_EVACUATE_HOST` error of XAPI. Resume once these operations are over. |
 | Pool stays `disconnected` after the master rebooted, `EHOSTUNREACH`                                               | Stale connection error, the retry did not kick in yet. `POST /rest/v0/servers/<id>/actions/connect` reconnects immediately.                                                                                                                                                                                                                                |
 
@@ -88,6 +91,8 @@ task.start({ name: 'Rolling pool reboot', poolId: string, poolName: string })
 │  │  │  └─ task.end
 |  |  ├─ task.start({ name: 'Evacuate', hostId: string, hostName: string })
 │  │  │  └─ task.end
+|  |  ├─ task.start({ name: 'Waiting for TWINSTOR storage to be in sync', hostId: string, hostName: string, progress: number, twinstorState: string })
+│  │  │  └─ task.end
 |  |  ├─ task.start({ name: 'Restart', hostId: string, hostName: string })
 │  │  │  └─ task.end
 |  |  ├─ task.start({ name: 'Waiting for host to be up', hostId: string, hostName: string })
@@ -95,6 +100,8 @@ task.start({ name: 'Rolling pool reboot', poolId: string, poolName: string })
 |  |  ├─ task.start({ name: 'Restart pinned VMs', hostId: string, hostName: string })
 |  |  |  ├─ task.start({ name: `Restarting VM ${vmId} on host ${hostId}`, hostId: string, hostName: string, vmId: string, vmName: string })
 │  │  │  │  └─ task.end
+│  │  │  └─ task.end
+|  |  ├─ task.start({ name: 'Waiting for TWINSTOR storage to be in sync', hostId: string, hostName: string, progress: number, twinstorState: string })
 │  │  │  └─ task.end
 │  │  └─ task.end
 │  └─ task.end
@@ -140,6 +147,8 @@ task.start({ name: 'Rolling pool update', poolId: string, poolName: string })
 │  │  │  │  └─ task.end
 │  |  |  ├─ task.start({ name: 'Installing patches', hostId: string, hostName: string })
 │  │  │  │  └─ task.end
+│  |  |  ├─ task.start({ name: 'Waiting for TWINSTOR storage to be in sync', hostId: string, hostName: string, progress: number, twinstorState: string })
+│  │  │  │  └─ task.end
 │  |  |  ├─ task.start({ name: 'Restart', hostId: string, hostName: string })
 │  │  │  │  └─ task.end
 │  |  |  ├─ task.start({ name: 'Waiting for host to be up', hostId: string, hostName: string })
@@ -147,6 +156,8 @@ task.start({ name: 'Rolling pool update', poolId: string, poolName: string })
 │  |  |  ├─ task.start({ name: 'Restart pinned VMs', hostId: string, hostName: string })
 │  |  |  |  ├─ task.start({ name: `Restarting VM ${vmId} on host ${hostId}`, hostId: string, hostName: string, vmId: string, vmName: string })
 │  │  │  │  │  └─ task.end
+│  │  │  │  └─ task.end
+│  |  |  ├─ task.start({ name: 'Waiting for TWINSTOR storage to be in sync', hostId: string, hostName: string, progress: number, twinstorState: string })
 │  │  │  │  └─ task.end
 │  |  |  ├─ task.start({ name: 'Waiting for LINSTOR to be healthy', hostId: string, hostName: string })
 │  │  │  │  └─ task.end
@@ -167,6 +178,14 @@ task.start({ name: 'Rolling pool update', poolId: string, poolName: string })
 ```
 
 On a pool with an XOSTOR storage, the run only goes on while LINSTOR is healthy: every node online, every volume up to date. It is checked once before any host is updated or any LINSTOR service restarted, and a pool which is not healthy is refused. The backup schedules, the load balancer and WLB are already disabled by then: they are restored when the run is refused. The LINSTOR tasks above only exist on such a pool: the run waits for LINSTOR after it restarted its services, and after each host is back from its reboot, before the next one is evacuated. A resumed run starts with the same wait instead of the check. The capacity of the storage pools is not part of it. A host whose `linstor-manager` plugin has no health check is not checked.
+
+On a pool with a TWINSTOR SR, the run only takes a host down while TWINSTOR advertises both copies of the data in sync. It reads what the pool master publishes in the `other_config` of the SR, `twinstor-synced=true` and `twinstor-storage-state=synced`, both, with a current `twinstor-updated-at` heartbeat, and the `twinstor-alive` heartbeat of the daemon of each host. TWINSTOR rewrites both heartbeats every minute: one is current when it changed since the last state the run accepted or, with no such state, when it is less than 150 seconds old on the clock of the pool master. A `twinstor-schema` other than `1` fails the run.
+
+It is checked once before anything is changed, and a pool which is not in sync is refused: this is the `twinstorSync` check of the precheck. The TWINSTOR tasks above only exist on such a pool: the run waits for the storage before each reboot, and after each host is back from its reboot, the last one included, before the next one is evacuated or HA is restored. After a reboot, only a state published once the host is back counts, since the host may have written one more heartbeat on its way down. A resumed run starts with that wait instead of the check. Each wait lasts at most `xapiOptions.twinstorSyncTimeout`, 30 minutes by default; its `twinstorState` property says what it waits for, and its `progress` follows the resync.
+
+TWINSTOR enables a host which stays disabled for 5 minutes with healthy storage, unless the host has `MAINTENANCE_MODE=true` in its `other_config`. The run sets it, with `xo:rpuMaintenanceMode=true`, on each host it evacuates, and removes both once the host runs its new agent, or when the run fails. A host updated and not rebooted keeps them: the run leaves it disabled until a resume reboots it. A `MAINTENANCE_MODE` set by an operator is left alone, and one a run left on a host which is enabled again is removed by the next run.
+
+The check covers the replication of the data as TWINSTOR advertises it, nothing more: it does not see the other conditions TWINSTOR reports on a host, such as writes acknowledged by a single host while the hosts were disconnected and not reconciled yet, or a storage target which stopped answering. Check `twinstor status` on both hosts before starting a rolling run.
 
 If the load balancer was loaded before the rolling pool update, its cooldown and re-enablement are reported as a separate root task. This task starts during cleanup after either success or failure, so its delay does not extend the rolling pool update task. If rolling pool updates overlap or another starts during the cooldown, the load balancer stays disabled and a fresh cooldown starts after the last update ends.
 

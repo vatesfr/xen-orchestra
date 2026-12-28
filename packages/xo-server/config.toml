@@ -311,6 +311,9 @@ maxUncoalescedVdis = 1
 # The duration XO will wait for a host to be live before assuming it failed to
 # restart
 restartHostTimeout = '20 minutes'
+# The duration a rolling pool update or reboot waits for a TWINSTOR storage to
+# be back in sync, each time it waits
+twinstorSyncTimeout = '30 minutes'
 vdiDelayBeforeRemovingCloudConfigDrive = '5 min'
 vdiExportConcurrency = 12
 vmEvacuationConcurrency = 3
