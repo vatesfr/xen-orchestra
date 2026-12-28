@@ -15,7 +15,7 @@ import { getCoresPerSocket } from './_cpuTopology.mjs'
 import { assertKnownDevices, resolveDestinations } from './_deviceMapping.mjs'
 import { findUnresumableDisks, importMarksOf, VDI_DISK_PATH_KEY } from './_diskIdentity.mjs'
 import { getSourceId } from './_sourceId.mjs'
-import { findDockingIso, dockImportedVm } from './_docking.mjs'
+import { findDockingIso, dockImportedVm, warnIfDockingIsoOutdated } from './_docking.mjs'
 import { FIRST_BOOT_LEFT_TO_XO, isFirstBootLeftToXo } from './_dockingInputs.mjs'
 import { firstBootOfDockedVm } from './_firstBoot.mjs'
 import { finished, PassThrough } from 'node:stream'
@@ -495,7 +495,7 @@ export default class MigrateVm {
     assertKnownDevices(metadata, { srIdsByNode, networkIdsByNic, vmId })
     if (docking) {
       // a docking which cannot run would only be known once the disks are transferred
-      findDockingIso(xapi, { sourceVmId: vmId })
+      warnIfDockingIsoOutdated(findDockingIso(xapi, { sourceVmId: vmId }))
     }
     const { srsByNode, network, networksByNic } = resolveDestinations(app, {
       sr,

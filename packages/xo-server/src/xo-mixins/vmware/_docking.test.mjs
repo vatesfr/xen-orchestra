@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Task } from '@xen-orchestra/mixins/Tasks.mjs'
 
-import { diagnoseOffline, findDockingIso, dockImportedVm } from './_docking.mjs'
+import { diagnoseOffline, findDockingIso, dockImportedVm, warnIfDockingIsoOutdated } from './_docking.mjs'
 import { LATEST_DOCKING_ISO_URL, LATEST_DOCKING_ISO_VERSION } from './_dockingInputs.mjs'
 
 const VM_REF = 'OpaqueRef:vm'
@@ -200,19 +200,20 @@ test('findDockingIso', async t => {
     })
   })
 
-  await t.test('warns when the ISO is older than the latest Vates build, and uses it anyway', async () => {
+  await t.test('warnIfDockingIsoOutdated warns when the ISO is older than the latest Vates build', async () => {
     const { task, steps } = recordSteps()
     const name = 'vates-autopilot-docking-20261101T120000Z-12345678.iso'
-    assert.equal((await task.run(() => findDockingIso(poolWith(name), CONTEXT))).name_label, name)
+    await task.run(() => warnIfDockingIsoOutdated(findDockingIso(poolWith(name), CONTEXT)))
     assert.deepEqual(steps, [
       `warning: the docking ISO ${name} is older than the latest one: deploy ${LATEST_DOCKING_ISO_URL} on the pool`,
       'import: success',
     ])
   })
 
-  await t.test('does not warn for the latest Vates build', async () => {
+  await t.test('warnIfDockingIsoOutdated does not warn for the latest Vates build', async () => {
     const { task, steps } = recordSteps()
-    await task.run(() => findDockingIso(poolWith(`vates-autopilot-docking-${LATEST_DOCKING_ISO_VERSION}.iso`), CONTEXT))
+    const name = `vates-autopilot-docking-${LATEST_DOCKING_ISO_VERSION}.iso`
+    await task.run(() => warnIfDockingIsoOutdated(findDockingIso(poolWith(name), CONTEXT)))
     assert.deepEqual(steps, ['import: success'])
   })
 })
