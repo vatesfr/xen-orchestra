@@ -1,5 +1,5 @@
 import { areSomeVmOperationAllowed, isVmOperationPending } from '@/libs/vm.ts'
-import { VM_OPERATION, VM_POWER_STATE } from '@/libs/xen-api/xen-api.enums.ts'
+import { DOMAIN_TYPE, VM_OPERATION, VM_POWER_STATE } from '@/libs/xen-api/xen-api.enums.ts'
 import type {
   XenApiVbd,
   XenApiVdi,
@@ -132,6 +132,10 @@ export function getVmDomainType(vm: XenApiVm) {
   }
 
   return vm.HVM_boot_policy === '' ? 'pv' : 'hvm'
+}
+
+export function isPvVm(vm: XenApiVm) {
+  return getVmDomainType(vm) === DOMAIN_TYPE.PV
 }
 
 export type VmPowerStateAction =

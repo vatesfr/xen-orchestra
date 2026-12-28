@@ -3,6 +3,7 @@
 ## **next**
 
 - [Tables] Tables with a lot of rows no longer freeze the browser when all their rows are shown (PR [#11133](https://github.com/vatesfr/xen-orchestra/pull/11133))
+- [VM/VDIs] Add VDI actions: create a new VDI, attach an existing VDI, connect/disconnect, migrate to another SR, export, detach and delete (PR [#10967](https://github.com/vatesfr/xen-orchestra/pull/10967))
 
 ## **0.29.0** (2026-12-17)
 

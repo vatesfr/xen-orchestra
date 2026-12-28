@@ -159,16 +159,8 @@ export const actionIcons = defineIconPack({
   'move-down': constructIcon(faArrowDown),
   'move-up': constructIcon(faArrowUp),
   'import-export': [
-    {
-      icon: faArrowUpLong,
-      color: 'var(--color-neutral-txt-primary)',
-      translate: [-5, 0],
-    },
-    {
-      icon: faArrowDownLong,
-      color: 'var(--color-neutral-txt-primary)',
-      translate: [5, 0],
-    },
+    { ...constructIcon(faArrowUpLong), translate: [-5, 0] },
+    { ...constructIcon(faArrowDownLong), translate: [5, 0] },
   ],
   reboot: constructIcon(faArrowRotateRight),
   'force-reboot': constructBadgedIcon(faArrowRotateRight, faBolt),
