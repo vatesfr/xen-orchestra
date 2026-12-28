@@ -131,8 +131,9 @@ export default class IpPools {
     return countBy(ipPools, id => `ipPool:${id}`)
   }
 
+  // `force` bypasses the limits of the resource set, see `allocateLimitsInResourceSet`
   @synchronized()
-  allocIpAddresses(vifId, addAddresses, removeAddresses) {
+  allocIpAddresses(vifId, addAddresses, removeAddresses, force) {
     const updatedIpPools = {}
     const limits = {}
 
@@ -146,7 +147,7 @@ export default class IpPools {
       return () => {
         const saveIpPools = () => Promise.all(mapToArray(updatedIpPools, ipPool => this._save(ipPool)))
         return resourseSetId
-          ? this._app.allocateLimitsInResourceSet(limits, resourseSetId).then(saveIpPools)
+          ? this._app.allocateLimitsInResourceSet(limits, resourseSetId, force).then(saveIpPools)
           : saveIpPools()
       }
     })()

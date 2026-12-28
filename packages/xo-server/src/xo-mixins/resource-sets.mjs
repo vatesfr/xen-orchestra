@@ -396,7 +396,9 @@ export default class {
         return
       }
 
-      if ((limit.usage += quantity) > limit.total && !force) {
+      // `quantity` can be zero or negative (e.g. when reducing the CPUs of a VM),
+      // which must be possible even if the resource set is already over its limit
+      if ((limit.usage += quantity) > limit.total && quantity > 0 && !force) {
         throw notEnoughResources([
           {
             resourceSet: setId,
