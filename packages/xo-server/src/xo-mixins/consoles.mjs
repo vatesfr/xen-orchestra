@@ -67,7 +67,10 @@ export default class Consoles {
         log.info(`- Console proxy (${user.name} - ${ip})`)
       })
 
-      proxyConsole(connection, vmConsole, xapi.sessionId, agent)
+      proxyConsole(connection, vmConsole, xapi.sessionId, agent).catch(error => {
+        log.warn('console proxy failed', { error })
+        connection.close(1011, 'console proxy failed')
+      })
     })
   }
 }

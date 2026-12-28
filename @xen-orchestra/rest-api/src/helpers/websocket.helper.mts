@@ -1,10 +1,13 @@
 import type { EventEmitter } from 'node:events'
 import { ServerResponse, type IncomingMessage } from 'node:http'
 import type { Socket } from 'node:net'
+import { createLogger } from '@xen-orchestra/log'
 import type { Express, Request } from 'express'
 
 import { ApiError } from './error.helper.mjs'
 import { BASE_URL } from './utils.helper.mjs'
+
+const log = createLogger('xo:rest-api:websocket-helper')
 
 type Upgrade = { socket: Socket; head: Buffer }
 
@@ -19,6 +22,8 @@ export function routeUpgrades(express: Express) {
     if (!req.url?.toLowerCase().startsWith(`${BASE_URL}/`)) {
       return
     }
+
+    socket.on('error', error => log.debug('error from the upgraded socket', { error }))
 
     const res = new ServerResponse(req)
     res.assignSocket(socket)

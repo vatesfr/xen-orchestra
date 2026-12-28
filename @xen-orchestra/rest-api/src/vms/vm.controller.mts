@@ -1010,7 +1010,8 @@ export class VmController extends XapiXoController<XoVm> {
    * Required privilege:
    * - resource: vm, action: console
    *
-   * The console of the VM: a WebSocket carrying the VNC protocol (RFB), so the request must be a WebSocket upgrade
+   * The console of the VM: a WebSocket carrying the VNC protocol (RFB), so the request must be a WebSocket upgrade.
+   * A browser authenticates it with the `authenticationToken` or `token` cookie, and it is refused from another origin.
    *
    * @example id "f07ab729-c0e8-721c-45ec-f11276377030"
    */
