@@ -40,7 +40,7 @@ describe('usage report', () => {
     await plugin.load()
 
     // the template is loaded in the background when the plugin is imported
-    await retry(() => sendReport([]), { delay: 10, tries: 500, when: TypeError })
+    await retry(() => sendReport([]), { delay: 100, tries: 50, when: TypeError })
   })
 
   after(async () => {
