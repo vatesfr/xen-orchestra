@@ -5,6 +5,10 @@ import { createLogger } from '@xen-orchestra/log'
 
 const { warn } = createLogger('xo:server:handleBackupLog')
 
+// statuses of the Nagios passive checks, any other result is critical
+const NAGIOS_STATUSES = { __proto__: null, success: 0, skipped: 1 }
+const NAGIOS_CRITICAL = 2
+
 async function sendToNagios(app, jobName, vmBackupInfo) {
   if (app.sendPassiveCheck === undefined) {
     // Nagios plugin is not loaded
@@ -15,14 +19,15 @@ async function sendToNagios(app, jobName, vmBackupInfo) {
     const messageToNagios = {
       id: vmBackupInfo.id,
       result: vmBackupInfo.result,
-      size: humanFormat.bytes(vmBackupInfo.size),
+      // there is no size if the backup stopped before the end of the transfer
+      size: vmBackupInfo.size === undefined ? undefined : humanFormat.bytes(vmBackupInfo.size),
       duration: ms(vmBackupInfo.end - vmBackupInfo.start),
     }
 
     await app.sendPassiveCheck(
       {
         message: JSON.stringify(messageToNagios),
-        status: 0,
+        status: NAGIOS_STATUSES[vmBackupInfo.result] ?? NAGIOS_CRITICAL,
       },
       app.getObject(messageToNagios.id).name_label,
       jobName

@@ -125,4 +125,71 @@ describe('handleBackupLog()', () => {
 
     assert.equal(log.status, 'interrupted')
   })
+
+  it('sends the matching Nagios status and handles missing transfer size', async () => {
+    const cases = [
+      { name: 'success with transfer', status: 'success', transfer: true, expectedStatus: 0, expectedSize: '1 KiB' },
+      { name: 'failure with transfer', status: 'failure', transfer: true, expectedStatus: 2, expectedSize: '1 KiB' },
+      {
+        name: 'failure without transfer',
+        status: 'failure',
+        transfer: false,
+        expectedStatus: 2,
+        expectedSize: undefined,
+      },
+      {
+        name: 'skipped without transfer',
+        status: 'skipped',
+        transfer: false,
+        expectedStatus: 1,
+        expectedSize: undefined,
+      },
+      {
+        name: 'interrupted without transfer',
+        status: 'interrupted',
+        transfer: false,
+        expectedStatus: 2,
+        expectedSize: undefined,
+      },
+    ]
+
+    for (const { name, status, transfer, expectedStatus, expectedSize } of cases) {
+      const sent = []
+      const app = {
+        getObject: id => ({ name_label: `vm-${id}` }),
+        sendPassiveCheck: async (payload, vmNameLabel, jobName) => {
+          sent.push({ payload, vmNameLabel, jobName })
+        },
+      }
+      const log = {
+        id: 't',
+        status,
+        start: 0,
+        end: 60000,
+        properties: { type: 'VM', id: '1', name: 'backup VM' },
+        ...(status === 'failure' && { result: { message: 'SR_FULL' } }),
+        tasks: [
+          {
+            status: transfer ? 'success' : status,
+            properties: { name: 'export' },
+            tasks: transfer ? [{ status: 'success', properties: { name: 'transfer' }, result: { size: 1024 } }] : [],
+          },
+        ],
+      }
+
+      handleBackupLog(log, { type: 'end' }, { app, jobName: 'nightly' })
+      await new Promise(resolve => setImmediate(resolve))
+
+      assert.equal(sent.length, 1, `${name}: expected one Nagios passive check`)
+      assert.equal(sent[0].payload.status, expectedStatus, `${name}: unexpected Nagios status`)
+      assert.equal(sent[0].vmNameLabel, 'vm-1')
+      assert.equal(sent[0].jobName, 'nightly')
+
+      const message = JSON.parse(sent[0].payload.message)
+      assert.equal(message.id, '1')
+      assert.equal(message.result, status)
+      assert.equal(message.size, expectedSize, `${name}: unexpected size`)
+      assert.equal(message.duration, '1m')
+    }
+  })
 })
