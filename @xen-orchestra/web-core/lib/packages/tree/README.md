@@ -221,6 +221,49 @@ const frozen = useTreeFreeze(treeList)
 const { flatNodes } = useTree(definitions, { frozen })
 ```
 
+## Keyboard focus
+
+`RecycleScroller` gives the elements of its rows to other rows each time the list changes, so the keyboard focus is lost or
+moves to another row. Use the `useTreeFocus` composable to keep it on the same link or button of the same row. It takes the
+list element, whose rows must have the id of their object in `data-row-id`, except the ones the scroller keeps hidden (not
+`active`). Do not use `item.id`, which changes when the object moves to another branch.
+
+```vue
+<template #default="{ item, active }">
+  <TreeNodeRow :data-row-id="active ? item.node.dataId : undefined" />
+</template>
+```
+
+```ts
+useTreeFocus(() => scroller.value?.el)
+```
+
+## Sticky parents
+
+Use the `useTreeStickyParents` composable to keep the parents of the first visible row at the top of a scrolled list. It
+takes the scrolling element, the `flatNodes` and the height of a row in pixels, which must be the same for all rows. If
+the first row is not at the very top of the scrolling element, pass the space above it in pixels as `listOffset`.
+
+```ts
+const treeList = useTemplateRef('treeList')
+
+const { flatNodes } = useTree(definitions)
+
+const stickyParents = useTreeStickyParents(treeList, flatNodes, { itemHeight: 32 })
+```
+
+Each sticky parent has an `item` (its flat node) and an `offset`: its position in pixels from the top of the visible area.
+Render them inside the scrolling element, in a `position: sticky; top: 0` block whose height is `listOffset`. The scrolling
+element must have no top padding, which would shift the block down. With `RecycleScroller`, use its `before` slot and set
+`display: contents` on the wrapper of this slot, whose height would otherwise shift the rows.
+
+When a sticky parent is collapsed, the list scrolls so that this parent stays in place. It does not scroll when the whole
+`collapsedIds` set is replaced, for example when a filter is cleared.
+
+The sticky parents repeat rows of the list, so keep them for the mouse: set `aria-hidden` on their block and
+`tabindex="-1"` on their links and buttons, and remove the focus they get from a click or a closed menu. In the rows of the list, set `scroll-margin-block-start` on the links and buttons
+to the height of the parents of the row (`depth * itemHeight`), so that the keyboard focus is never hidden under them.
+
 ## `defineTree` helper
 
 The `defineTree` helper creates a collection of definitions in a more convenient way.
