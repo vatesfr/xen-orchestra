@@ -1,7 +1,12 @@
 import { strict as assert } from 'node:assert'
 import { describe, it } from 'node:test'
 
+import { captureLogs, createCaptureTransport } from '@xen-orchestra/log/capture'
+import { configure } from '@xen-orchestra/log/configure'
+
 import XapiStats from './xapi-stats.mjs'
+
+configure(createCaptureTransport())
 
 const SR_UUID = '0123abcd-0000-0000-0000-000000000000'
 const SR_SHORT_UUID = '0123abcd'
@@ -62,15 +67,24 @@ describe('XapiStats#getSrStats()', () => {
 
   // when the clock offset of the host is cached, the failure comes from the RRD request
   for (const failure of ['offline', 'unreachable']) {
-    it(`ignores an ${failure} host`, async () => {
+    it(`ignores an ${failure} host and logs a warning`, async () => {
+      const logs = []
       const xapi = makeXapi({ [failure]: ['h1'] })
-      const { interval, endTimestamp, stats } = await new XapiStats().getSrStats(xapi, 'sr', 'seconds')
+      const { interval, endTimestamp, stats } = await captureLogs(
+        log => logs.push(log),
+        () => new XapiStats().getSrStats(xapi, 'sr', 'seconds')
+      )
 
       assert.equal(interval, 5)
       assert(Number.isInteger(endTimestamp))
       assert.deepEqual(stats.iops, { r: [20, 40], w: [10, 10] })
       assert.deepEqual(stats.latency.r, [1, 3])
       assert.deepEqual(Object.keys(stats.iowait).sort(), ['host h2', 'host h3'])
+      assert.equal(logs.length, 1)
+      assert.equal(logs[0].namespace, 'xo:xapi-stats')
+      assert.equal(logs[0].data.sr, SR_UUID)
+      assert.equal(logs[0].data.host, 'OpaqueRef:h1')
+      assert(logs[0].data.error instanceof Error)
     })
   }
 
