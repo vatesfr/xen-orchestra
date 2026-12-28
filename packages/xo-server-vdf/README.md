@@ -12,7 +12,7 @@ Installed is not enabled: the plugin has a required setting, so xo-server leaves
 
 XO 6 shows the firewall only while `GET /rest/v0/plugins/vdf/info` answers, and the VM tab and Quarantine only in pools VDF manages: a host's agent wrote a status, or a policy is published (so a pool whose agents stopped or were removed still shows its VMs as exposed). Unloading the plugin is the off switch for XO: its routes and background sync stop, and the interface disappears within a minute. Policies already published stay enforced by the hosts' agents.
 
-In XAPI, the plugin writes `vdf:*` keys of `pool.other_config`: `vdf:global.owner` itself, the `vdf:policy*` keys through the master agent's `publish`. The VDF lock (below) writes a VIF's allowed addresses and its `other_config["vdf:locking"]`, nothing else of the VIF. It never writes host or network `other_config`, nor tags: XO 6 tags VMs and networks through XO's own REST API, as any tag edit. `index.test.mjs` ("what the plugin writes in XAPI") checks the code and every route.
+In XAPI, the plugin writes `vdf:*` keys of `pool.other_config`: `vdf:global.owner` itself, the `vdf:policy*` keys through the master agent's `publish`. The VDF lock (below) writes a VIF's allowed addresses and its `other_config["vdf:locking"]`, nothing else of the VIF. It never writes host or network `other_config`. Its only VM write is to add or remove the `vdf:quarantine` tag. The generic VM and network tag editors still use XO's standard REST routes. `index.test.mjs` ("what the plugin writes in XAPI") checks the code and every route.
 
 To stop enforcement too, without XO (from any host's shell, with the agent's own commands):
 
@@ -91,7 +91,23 @@ Both need what XO's VIF edit needs to change a locking mode: `operate` on the VI
 
 ## Permissions
 
-XO administrators can do everything. Other users, on a pool, do what XO core's firewall rights give them there (`hasFirewallRight`, the decision xo-server's `vdf:` tag guard makes too, vdf#141): the RBAC `firewall` privilege on the pool for each action, or the legacy ACL that counts as it, `view` for `read` and `administrate` for every action. Pool routes need `read` (the policy, history, trace, stats, rule log, monitor, SDN controller), except `check_policy` and `publish_policy` (`publish`, which a rollback is too) and `acknowledge_quarantine_lifted` (`quarantine:remove`). `GET policy` says what the user may do with the pool's firewall: `rights`, per action (`read`, `publish`, `membership`, `quarantine:add`, `quarantine:remove`), and `canEdit` (`publish`). The REST API's acl middleware can't take these routes: it ignores legacy ACLs, and refuses every non-administrator where the RBAC feature isn't licensed. The global configuration is for XO administrators only, as it applies to pools a user may not see: other users get it read-only from `GET /global`, with the pools and members whose firewall they may read.
+XO administrators can do everything. Other users, on a pool, do what XO core's firewall rights give them there (`hasFirewallRight`, the decision xo-server's `vdf:` tag guard makes too, vdf#141): the RBAC `firewall` privilege on the pool for each action, or the legacy ACL that counts as it, `view` for `read` and `administrate` for every action. Pool routes need `read` (the policy, history, trace, stats, rule log, monitor, SDN controller), except `check_policy` and `publish_policy` (`publish`, which a rollback is too) and `acknowledge_quarantine_lifted` (`quarantine:remove`). `GET policy` says what the user may do with the pool's firewall: `rights`, per action (`read`, `publish`, `membership`, `quarantine:add`, `quarantine:remove`), and `canEdit` (`publish`). The plugin checks firewall rights through XO core because the REST ACL middleware ignores legacy ACLs. The global configuration is for XO administrators only, as it applies to pools a user may not see: other users get it read-only from `GET /global`, with the pools and members whose firewall they may read.
+
+### Delegating VM quarantine
+
+`GET /rest/v0/plugins/vdf/info` advertises `supportsSetQuarantine: true` while the plugin is loaded. Send one request per VM to `POST /rest/v0/plugins/vdf/pools/{id}/actions/set_quarantine`. Use the pool ID shown when confirming the operation and the VM's ID in the body.
+
+```json
+{ "vm": "613f541c-4bed-fc77-7ca8-2db6b68f079c", "quarantined": true }
+```
+
+The operator needs `vm.read` on this VM, `firewall.read` on this pool and either `firewall.quarantine:add` for `true` or `firewall.quarantine:remove` for `false`. A legacy pool ACL can supply firewall permissions. VM visibility follows the REST VM read check, which requires RBAC for non-administrators. Scope VM visibility separately when delegating a subset of a pool. Other roles can broaden that visibility.
+
+A successful response contains `{ vm, quarantined, changed }`. Repeating a request for the current state still checks permissions and returns `changed: false`. An accepted change means XAPI stored the tag. A missing or stopped host agent may leave the VM unfiltered. Check agent status separately. The existing XO tag watcher records the actor and resolves any open external lift alert on re-quarantine.
+
+Keep successful results in a batch. Report failures per VM. A permission refusal returns 403, an unknown VM or pool returns 404, and a visible VM that moved to another pool returns 409. Refresh the selection before retrying. Never retry a failed request via the generic tag editor. An older plugin without the capability still requires the generic `vm.update:tags` privilege and the directional firewall permission.
+
+After building the REST API, run `VDF_REST_TEST=1 node --test index.test.mjs` in this directory to include the loopback HTTP test with the Firewall operator template.
 
 ## History
 

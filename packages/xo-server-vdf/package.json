@@ -28,7 +28,10 @@
     "@xen-orchestra/log": "^1.0.0"
   },
   "devDependencies": {
-    "ajv": "^8.0.3"
+    "@xen-orchestra/rest-api": "^0.45.1",
+    "ajv": "^8.0.3",
+    "express": "^4.16.2",
+    "xo-common": "^0.11.0"
   },
   "license": "AGPL-3.0-or-later",
   "author": {

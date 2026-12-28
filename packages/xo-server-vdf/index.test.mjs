@@ -7,6 +7,8 @@ import Ajv from 'ajv'
 import createPlugin, { docId, importStore, mergeMonitor, mergeUnchecked, publishedPolicy } from './index.mjs'
 
 const POOL = 'pool-1'
+const SET_QUARANTINE = '/pools/{id}/actions/set_quarantine'
+const QUARANTINE_TAG = 'vdf:quarantine'
 
 // XO's store (subleveldown over level-party): JSON values, notFound errors
 function fakeStore(initial = {}) {
@@ -172,6 +174,9 @@ function fakeXo({
     }
     return ''
   }
+  // The tag state in XAPI is authoritative even when the XO VM object
+  // has not caught up yet.
+  const vmTags = new Map(vms.map(vm => [vm.id, [...(vm.tags ?? [])]]))
   const calls = []
   const poolObjects = {}
   const xapis = {}
@@ -211,6 +216,20 @@ function fakeXo({
               .filter(host => host.$pool === id)
               .map(host => host._xapiRef)
           )
+        }
+        if (['VM.get_tags', 'VM.add_tags', 'VM.remove_tags'].includes(method)) {
+          const vm = vms.find(vm => vm.$pool === id && vm._xapiRef === hostRef)
+          assert.ok(vm)
+          calls.push({ pool: id, method, args: [hostRef, plugin] })
+          const tags = vmTags.get(vm.id)
+          if (method === 'VM.get_tags') {
+            return [...tags]
+          }
+          if (xo.writeError) {
+            throw xo.writeError
+          }
+          vmTags.set(vm.id, method === 'VM.add_tags' ? [...tags, plugin] : tags.filter(tag => tag !== plugin))
+          return ''
         }
         if (method.startsWith('VIF.')) {
           calls.push({ pool: id, method, args: [hostRef, plugin, fn].filter(arg => arg !== undefined) })
@@ -254,6 +273,20 @@ function fakeXo({
   let routes = []
   const xo = {
     calls,
+    vmTags,
+    notes: new Set(),
+    async checkTagsChange(user, vm, change) {
+      const add = change.added !== undefined
+      assert.deepEqual(change, add ? { added: [QUARANTINE_TAG] } : { removed: [QUARANTINE_TAG] })
+      if (!(await xo.hasFirewallRight(user, vm.$pool, add ? 'quarantine:add' : 'quarantine:remove'))) {
+        throw new Error('forbidden operation')
+      }
+      const note = { actor: user.id, vm: vm.id, change }
+      if (vm.tags.includes(QUARANTINE_TAG) !== add) {
+        xo.notes.add(note)
+      }
+      return () => xo.notes.delete(note)
+    },
     vifs: vifObjects,
     // XAPI's VIF records, by VIF id
     xapiVif: id => xapiVifs[vifObjects[id]._xapiRef],
@@ -432,9 +465,11 @@ describe('tech preview', () => {
     const plugin = await loaded(xo)
     assert.deepEqual((await xo.route('get', '/info', { user: { id: 'user', permission: 'none' } })).result, {
       techPreview: true,
+      supportsSetQuarantine: true,
     })
     plugin.unload()
     await assert.rejects(xo.route('get', '/info'))
+    await assert.rejects(xo.route('post', SET_QUARANTINE))
   })
 })
 
@@ -1331,6 +1366,7 @@ describe('firewall rights (vdf#141)', () => {
     ['post', '/pools/{id}/actions/check_policy', 'publish'],
     ['post', '/pools/{id}/actions/publish_policy', 'publish'],
     ['get', '/pools/{id}/history', 'read'],
+    ['post', SET_QUARANTINE, 'read'],
     ['post', '/pools/{id}/actions/acknowledge_quarantine_lifted', 'quarantine:remove'],
     ['get', '/pools/{id}/history/{entry}', 'read'],
     ['post', '/pools/{id}/actions/trace', 'read'],
@@ -1464,6 +1500,185 @@ describe('firewall rights (vdf#141)', () => {
     } finally {
       plugin.unload()
     }
+  })
+})
+
+describe('VM quarantine', () => {
+  const operator = { id: 'operator', permission: 'none' }
+  const ordinaryTags = ['production', 'vdf:role=app']
+  const makeVm = () => ({ id: 'vm-1', type: 'VM', _xapiRef: 'OpaqueRef:vm-1', $pool: 'A', tags: [...ordinaryTags] })
+  const set = (xo, quarantined, id = 'A', user = operator) =>
+    xo.route('post', SET_QUARANTINE, { params: { id }, body: { vm: 'vm-1', quarantined }, user })
+
+  test('changes one tag without an agent, serializes retries and checks both directions on every request', async t => {
+    const vm = makeVm()
+    const grant = ['operator', 'A', 'quarantine:add']
+    const xo = fakeXo({ vms: [vm], pools: { A: {}, B: {} }, privileges: [['operator', 'A', 'read'], grant] })
+    const plugin = await loaded(xo)
+    t.after(() => plugin.unload())
+
+    const [first, retry] = await Promise.all([set(xo, true), set(xo, true)])
+    assert.deepEqual(first, { status: 200, result: { vm: vm.id, quarantined: true, changed: true } })
+    assert.deepEqual(retry, { status: 200, result: { vm: vm.id, quarantined: true, changed: false } })
+    assert.deepEqual(xo.vmTags.get(vm.id), [...ordinaryTags, QUARANTINE_TAG])
+    assert.deepEqual([...xo.notes], [{ actor: operator.id, vm: vm.id, change: { added: [QUARANTINE_TAG] } }])
+    await assert.rejects(set(xo, false), /forbidden/)
+    grant[2] = 'quarantine:remove'
+    await assert.rejects(set(xo, true), /forbidden/) // a no-op still needs permission
+    assert.deepEqual((await set(xo, false)).result, { vm: vm.id, quarantined: false, changed: true })
+    assert.equal((await set(xo, false)).result.changed, false)
+    assert.deepEqual(xo.vmTags.get(vm.id), ordinaryTags)
+    assert.equal(xo.notes.size, 2)
+    assert.deepEqual(
+      xo.calls.filter(call => call.method !== 'VM.get_tags').map(call => call.method),
+      ['VM.add_tags', 'VM.remove_tags']
+    )
+  })
+
+  test('will not follow a moved VM, including a move while the tag guard is running', async t => {
+    const vm = makeVm()
+    const xo = fakeXo({ vms: [vm], pools: { A: {}, B: {} }, privileges: [['operator', 'A', '*']] })
+    const plugin = await loaded(xo)
+    t.after(() => plugin.unload())
+    const guard = xo.checkTagsChange
+    xo.checkTagsChange = async (...args) => {
+      const cancel = await guard(...args)
+      vm.$pool = 'B'
+      return cancel
+    }
+    assert.equal((await set(xo, true)).status, 409)
+    assert.equal((await set(xo, true, 'A', ADMIN)).status, 409)
+    assert.equal((await set(xo, true, 'B')).status, 403)
+    assert.equal(xo.notes.size, 0)
+    assert.deepEqual(
+      xo.calls.map(call => call.method),
+      ['VM.get_tags']
+    )
+  })
+
+  test('cancels the audit note on XAPI failure and lets the next request retry', async t => {
+    const xo = fakeXo({ vms: [makeVm()], pools: { A: {} }, acls: [['operator', 'A', 'administrate']] })
+    const plugin = await loaded(xo)
+    t.after(() => plugin.unload())
+    xo.writeError = new Error('XAPI failed')
+    await assert.rejects(set(xo, true), /XAPI failed/)
+    assert.equal(xo.notes.size, 0)
+    xo.writeError = undefined
+    assert.equal((await set(xo, true)).result.changed, true)
+    assert.equal(xo.notes.size, 1)
+  })
+
+  // Optional: needs a built REST API and a loopback listener. Exercise the
+  // real HTTP middleware, operator template, core tag guard and event watcher.
+  test('operator through REST', { skip: process.env.VDF_REST_TEST !== '1' }, async t => {
+    const { default: express } = await import('express')
+    const { default: setupRestApi } = await import('@xen-orchestra/rest-api')
+    const { featureUnauthorized, noSuchObject } = await import('xo-common/api-errors.js')
+    const { default: ReservedTags } = await import('../xo-server/src/xo-mixins/reserved-tags.mjs')
+    const { FIREWALL_OPERATOR } = await import('../xo-server/src/xo-mixins/acls-v2/template-roles.mjs')
+    const vm = makeVm()
+    const hidden = { ...vm, id: 'hidden', _xapiRef: 'OpaqueRef:hidden' }
+    const other = { ...vm, id: 'vm-2', _xapiRef: 'OpaqueRef:vm-2', $pool: 'B' }
+    const xo = fakeXo({ vms: [vm, hidden, other], pools: { A: {}, B: {} } })
+    const getObject = xo.getObject
+    xo.getObject = (id, type) => {
+      try {
+        return getObject(id, type)
+      } catch {
+        throw noSuchObject(id, type)
+      }
+    }
+    const privileges = FIREWALL_OPERATOR.privileges.map((privilege, i) => ({
+      ...privilege,
+      roleId: 'operator',
+      id: String(i),
+      selector: privilege.resource === 'firewall' ? 'id:A' : privilege.resource === 'vm' ? '!id:hidden' : undefined,
+    }))
+    xo.getAclV2UserPrivileges = async () => privileges
+    xo.hooks = new EventEmitter()
+    xo.objects = new EventEmitter()
+    xo.emit = (...args) => xo.events.emit(...args)
+    const guard = new ReservedTags(xo)
+    xo.hasFirewallRight = guard.hasFirewallRight.bind(guard)
+    xo.checkTagsChange = guard.checkTagsChange.bind(guard)
+    xo.hooks.emit('start')
+    const changes = []
+    xo.on('xo:reservedTagChanged', change => changes.push(change))
+
+    const app = express()
+    app.use((req, res, next) => {
+      req.cookies = {}
+      next()
+    })
+    xo.apiContext = { user: operator }
+    xo.runWithApiContext = (_, next) => next()
+    xo.tasks = { create: () => ({ run: cb => cb() }) }
+    const { mountExternalRoute } = setupRestApi(app, xo)
+    xo.registerRestRoutes = (routes, base) => {
+      const unregister = routes.map(route => mountExternalRoute({ ...route, endpoint: base + route.endpoint }))
+      return () => unregister.forEach(fn => fn())
+    }
+    const plugin = await loaded(xo)
+    t.after(() => plugin.unload())
+    // An external lift should appear in history and be resolved by this request.
+    xo.objects.emit('add', { [vm.id]: { ...vm, tags: [...vm.tags, QUARANTINE_TAG] } })
+    xo.objects.emit('update', { [vm.id]: vm })
+    const server = app.listen(0, '127.0.0.1')
+    t.after(() => server.close())
+    await new Promise((resolve, reject) => server.once('listening', resolve).once('error', reject))
+    const root = `http://127.0.0.1:${server.address().port}/rest/v0`
+    const request = (body, pool = 'A') =>
+      fetch(`${root}/plugins/vdf/pools/${pool}/actions/set_quarantine`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+    const add = { vm: vm.id, quarantined: true }
+    const remove = { vm: vm.id, quarantined: false }
+    assert.equal((await request({ quarantined: true })).status, 422)
+    assert.equal((await request({ vm: vm.id, quarantined: 'true' })).status, 422)
+    assert.equal((await request({ ...add, vm: 'unknown' })).status, 404)
+    assert.equal((await request({ ...add, vm: hidden.id })).status, 403)
+    assert.equal((await request({ ...add, vm: other.id })).status, 409)
+    assert.equal((await request({ ...add, vm: other.id }, 'B')).status, 403)
+    assert.equal((await fetch(`${root}/vms/${vm.id}/tags/ordinary`, { method: 'PUT' })).status, 403)
+    assert.equal(xo.calls.length, 0)
+    assert.deepEqual(await (await request({ ...add, tag: 'unrelated' })).json(), { ...add, changed: true })
+    const emitUpdate = () => {
+      vm.tags = xo.vmTags.get(vm.id)
+      xo.objects.emit('update', { [vm.id]: vm })
+    }
+    emitUpdate()
+    assert.deepEqual(vm.tags, [...ordinaryTags, QUARANTINE_TAG])
+    const [lift] = privileges.splice(
+      privileges.findIndex(p => p.action === 'quarantine:remove'),
+      1
+    )
+    assert.equal((await request(remove)).status, 403)
+    privileges.push(lift)
+    assert.deepEqual(await (await request(remove)).json(), { ...remove, changed: true })
+    emitUpdate()
+    assert.deepEqual(vm.tags, ordinaryTags)
+    assert.deepEqual(
+      changes.map(({ userId, change, outsideXo }) => [userId, change, outsideXo]),
+      [
+        [undefined, 'remove', true],
+        [operator.id, 'add', false],
+        [operator.id, 'remove', false],
+      ]
+    )
+    const history = await (await fetch(`${root}/plugins/vdf/pools/A/history`)).json()
+    assert.equal(history.tagChanges.length, 1)
+    assert.equal(history.tagChanges[0].resolution, 'requarantined')
+    xo.getAclV2UserPrivileges = async () => {
+      throw featureUnauthorized({ featureCode: 'RBAC' })
+    }
+    xo.hasPermissions = async () => true // legacy pool ACL cannot replace VM read
+    assert.equal((await request(add)).status, 403)
+    xo.apiContext.user = ADMIN
+    assert.equal((await request(add)).status, 200)
+    plugin.unload()
+    assert.equal((await request(remove)).status, 404)
   })
 })
 
@@ -1689,8 +1904,8 @@ describe('identity on import', () => {
 // vdf#42: in XAPI, the plugin writes vdf:* keys of pool.other_config only
 // (vdf:global.owner itself, vdf:policy* through the agent's publish), and
 // asks the hosts' vdf plugin for nothing else that writes. It never writes
-// host or network other_config, nor VM or network tags (XO 6 tags VMs and
-// networks through XO's own REST API, as any tag edit).
+// host or network other_config or network tags. Its only VM write is
+// the quarantine tag, one tag at a time.
 describe('what the plugin writes in XAPI', () => {
   const sources = ['index.mjs', 'global.mjs', 'history.mjs', 'trace.mjs']
 
@@ -1701,17 +1916,23 @@ describe('what the plugin writes in XAPI', () => {
   // whether an SDN controller is registered (XO's objects don't hold it)
   const VIF_READS = ['VIF.get_record', 'SDN_controller.get_all']
   // the hosts XAPI could start a VM on, for the placement guard (vdf#141)
-  const VM_READS = ['VM.get_possible_hosts']
+  const VM_READS = ['VM.get_possible_hosts', 'VM.get_tags']
+  const VM_WRITES = ['VM.add_tags', 'VM.remove_tags']
 
-  test('in the code: host.call_plugin, pool.update_other_config of the owner key, the VDF lock', async () => {
+  test('in the code: host.call_plugin, the owner key, VM quarantine and the VDF lock', async () => {
     const { readFile } = await import('node:fs/promises')
     for (const file of sources) {
       const code = await readFile(new URL(file, import.meta.url), 'utf8')
       for (const [, method, args] of code.matchAll(/\bxapi\.call\(\s*'([^']+)'([^)]*)\)/g)) {
         assert.ok(
-          ['host.call_plugin', ...VIF_WRITES, ...VIF_KEY_WRITES, ...VIF_READS, ...VM_READS].includes(method),
+          ['host.call_plugin', ...VIF_WRITES, ...VIF_KEY_WRITES, ...VIF_READS, ...VM_READS, ...VM_WRITES].includes(
+            method
+          ),
           `${file}: ${method}`
         )
+        if (VM_WRITES.includes(method)) {
+          assert.equal(args, ', ref, QUARANTINE_TAG', file)
+        }
         if (VIF_KEY_WRITES.includes(method)) {
           assert.match(args, /^, ref, VDF_LOCKING_KEY\b/, file)
         }
@@ -1720,7 +1941,7 @@ describe('what the plugin writes in XAPI', () => {
         assert.equal(key, 'OWNER_KEY', file)
       }
       assert.doesNotMatch(
-        code.replaceAll(/'VIF\.(add_to|remove_from)_other_config'/g, ''),
+        code.replaceAll(/'VIF\.(add_to|remove_from)_other_config'|'VM\.(add|remove)_tags'/g, ''),
         /\b(callAsync|set_other_config|add_to_other_config|remove_from_other_config|set_tags|add_tags|remove_tags|setField\w*|_setObjectProperties|setObjectProperties|editVm|editVif|editNetwork|editPool|editHost|set_locking_mode)\b/,
         file
       )
@@ -1773,10 +1994,12 @@ describe('what the plugin writes in XAPI', () => {
     return seen
   }
 
-  test('through every route: vdf:* pool keys, other keys untouched', async () => {
+  test('through every route: vdf:* pool keys, VM quarantine and the VDF lock', async () => {
     const foreign = { 'xo:resource-set': 'x', 'memory-ratio-hvm': '0.25' }
     const vm = {
       id: 'vm-a1',
+      type: 'VM',
+      _xapiRef: 'OpaqueRef:vm-a1',
       name_label: 'web-1',
       $pool: 'A',
       power_state: 'Running',
@@ -1818,6 +2041,8 @@ describe('what the plugin writes in XAPI', () => {
         ['get', '/pools/{id}/policy', { params: pool }],
         ['post', '/pools/{id}/actions/check_policy', { params: pool, body: { policy } }],
         ['post', '/pools/{id}/actions/publish_policy', { params: pool, body: { policy: text(document(80)) } }],
+        ['post', SET_QUARANTINE, { params: pool, body: { vm: vm.id, quarantined: true } }],
+        ['post', SET_QUARANTINE, { params: pool, body: { vm: vm.id, quarantined: false } }],
         ['get', '/pools/{id}/history', { params: pool }],
         ['get', '/pools/{id}/history/{entry}', { params: { id: 'A', entry: '1' } }],
         ['get', '/pools/{id}/stats', { params: pool }],
@@ -1846,6 +2071,11 @@ describe('what the plugin writes in XAPI', () => {
         []
       )
       for (const entry of seen.filter(entry => entry.call !== undefined)) {
+        if (VM_WRITES.includes(entry.call)) {
+          assert.equal(entry.target, vm._xapiRef)
+          assert.equal(entry.plugin, QUARANTINE_TAG)
+          continue
+        }
         if (entry.call.startsWith('VIF.')) {
           // the VDF lock's: on the VIF locked, its vdf:locking key only
           assert.ok([...VIF_WRITES, ...VIF_KEY_WRITES, ...VIF_READS].includes(entry.call), entry.call)

@@ -182,6 +182,13 @@ const PARAMS_ENTRY = {
 
 const PARAMS_GLOBAL_ENTRY = { entry: { type: 'string', example: '4' } }
 
+const QUARANTINE_TAG = 'vdf:quarantine'
+
+const BODY_QUARANTINE = {
+  vm: { type: 'string', description: 'the VM id' },
+  quarantined: { type: 'boolean', description: 'whether the VM should carry the quarantine tag' },
+}
+
 const BODY_ACKNOWLEDGE = {
   entry: { type: 'number', example: 3, description: 'the id of the entry, in the pool history tagChanges' },
 }
@@ -546,9 +553,8 @@ class VdfPlugin {
   // the store
   #seen = new Map()
 
-  // per scope: the publish in progress, so that each one compares with
-  // what the previous one wrote
-  #publishing = new Map()
+  // One publish per scope and one quarantine request per VM at a time.
+  #pendingWrites = new Map()
 
   constructor({ xo }) {
     this.#xo = xo
@@ -1316,14 +1322,17 @@ class VdfPlugin {
   // previous publish wrote. Taking a pool's lock also looks for changes made
   // outside this XO since it last looked (vdf#32).
   #serialized(scopeId, fn) {
-    const run = scopeId === GLOBAL_SCOPE ? fn : () => this.#watched(scopeId, fn)
-    const previous = this.#publishing.get(scopeId) ?? Promise.resolve()
+    return this.#enqueue(scopeId, scopeId === GLOBAL_SCOPE ? fn : () => this.#watched(scopeId, fn))
+  }
+
+  #enqueue(key, run) {
+    const previous = this.#pendingWrites.get(key) ?? Promise.resolve()
     const next = previous.then(run, run)
     const settled = next.catch(() => {})
-    this.#publishing.set(scopeId, settled)
+    this.#pendingWrites.set(key, settled)
     settled.then(() => {
-      if (this.#publishing.get(scopeId) === settled) {
-        this.#publishing.delete(scopeId)
+      if (this.#pendingWrites.get(key) === settled) {
+        this.#pendingWrites.delete(key)
       }
     })
     return next
@@ -1547,7 +1556,7 @@ class VdfPlugin {
   // is quarantined again, through XO or not, or someone acknowledges it.
   // Changes made through XO are left to XO's logs.
   #onReservedTagChange = change => {
-    const isRequarantine = change.objectType === 'VM' && change.tag === 'vdf:quarantine' && change.change === 'add'
+    const isRequarantine = change.objectType === 'VM' && change.tag === QUARANTINE_TAG && change.change === 'add'
     if (!change.outsideXo && !isRequarantine) {
       return
     }
@@ -2021,6 +2030,65 @@ class VdfPlugin {
     }
   }
 
+  // The REST middleware checks vm.read. The pool in the URL is what the
+  // operator saw. Never follow a VM into another pool, even for an admin.
+  async #setQuarantine({ req, res, restApi, createAction }) {
+    const poolId = req.params.id
+    const { vm: id, quarantined } = req.body
+    const user = restApi.getCurrentUser()
+    const vm = this.#xo.getObject(id, 'VM')
+    const conflict = () => {
+      res.status(409)
+      return { error: 'the VM changed pools or was replaced, refresh the VM before retrying' }
+    }
+    if (vm.id !== id || vm.$pool !== poolId) {
+      return conflict()
+    }
+
+    // An immediate retry can precede XO's cache update. Read the tags in
+    // XAPI so that only a real change leaves a note for the event watcher.
+    const xapi = this.#getXapi(poolId)
+    const ref = vm._xapiRef
+    const tags = await xapi.call('VM.get_tags', ref)
+    const change = quarantined ? { added: [QUARANTINE_TAG] } : { removed: [QUARANTINE_TAG] }
+    // The core guard checks the direction even on a no-op, and records the
+    // actor for the existing reserved tag log and external lift alerts.
+    const cancelNote = await this.#xo.checkTagsChange(user, { id, type: 'VM', $pool: poolId, tags }, change)
+    try {
+      const current = this.#xo.getObject(vm.id, 'VM')
+      if (current.$pool !== poolId || current._xapiRef !== ref) {
+        cancelNote?.()
+        return conflict()
+      }
+      const result = { vm: vm.id, quarantined, changed: tags.includes(QUARANTINE_TAG) !== quarantined }
+      if (!result.changed) {
+        return result
+      }
+
+      return await createAction(
+        async () => {
+          if (quarantined) {
+            await xapi.call('VM.add_tags', ref, QUARANTINE_TAG)
+          } else {
+            await xapi.call('VM.remove_tags', ref, QUARANTINE_TAG)
+          }
+          return result
+        },
+        {
+          sync: true,
+          taskProperties: {
+            name: quarantined ? 'quarantine VM' : 'lift VM quarantine',
+            objectId: vm.id,
+            objectType: 'VM',
+          },
+        }
+      )
+    } catch (error) {
+      cancelNote?.()
+      throw error
+    }
+  }
+
   // VDF LOCK (vdf#41): where XAPI refuses to lock a VIF (OPERATION_NOT_ALLOWED
   // while an SDN controller is registered), VDF enforces its allowed
   // addresses itself. They stay XAPI's (ipv4_allowed, ipv6_allowed, which
@@ -2259,7 +2327,7 @@ class VdfPlugin {
         tags: ['vdf'],
         responses: [{ status: 200, description: 'The plugin is loaded' }],
         scope: 'acl',
-        callback: () => ({ techPreview: true }),
+        callback: () => ({ techPreview: true, supportsSetQuarantine: true }),
       },
       {
         endpoint: '/global',
@@ -2504,6 +2572,26 @@ class VdfPlugin {
           entries: listEntries(await this.#history(req.params.id), entry => localPart(entry.document)),
           tagChanges: await this.#get(tagChangesKey(req.params.id), []),
         }),
+      }),
+      this.#poolRoute({
+        endpoint: '/pools/{id}/actions/set_quarantine',
+        method: 'post',
+        description:
+          'Set only the vdf:quarantine VM tag. Requires VM read access, firewall read and quarantine:add or quarantine:remove on the expected pool. The result reports the requested tag state, not agent enforcement.',
+        tags: ['vdf'],
+        params: PARAMS_ID,
+        body: BODY_QUARANTINE,
+        middlewares: [{ name: 'json' }, { name: 'acl', acls: { resource: 'vm', action: 'read', objectId: 'body.vm' } }],
+        responses: [
+          {
+            status: 200,
+            description: 'VM id, requested state and whether a tag was changed (vm, quarantined, changed)',
+          },
+          { status: 403, description: 'Insufficient VM or firewall permissions' },
+          { status: 404, description: 'Unknown VM or pool' },
+          { status: 409, description: 'The VM changed pools or was replaced' },
+        ],
+        callback: context => this.#enqueue(`vm:${context.req.body.vm}`, () => this.#setQuarantine(context)),
       }),
       this.#poolRoute({
         endpoint: '/pools/{id}/actions/acknowledge_quarantine_lifted',

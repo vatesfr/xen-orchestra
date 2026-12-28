@@ -21,6 +21,11 @@ const allows = (template, resource, action, object = { id: 'object', $pool: POOL
 describe('template roles', () => {
   const templates = Object.values(TEMPLATES)
 
+  it('keeps the firewall template IDs used for startup synchronization', () => {
+    assert.equal(FIREWALL_ADMINISTRATOR.roleTemplateId, 9)
+    assert.equal(FIREWALL_OPERATOR.roleTemplateId, 10)
+  })
+
   it('have distinct ids and names', () => {
     assert.equal(new Set(templates.map(template => template.roleTemplateId)).size, templates.length)
     assert.equal(new Set(templates.map(template => template.name)).size, templates.length)
@@ -68,11 +73,12 @@ describe('Firewall operator', () => {
     assert.equal(allows(FIREWALL_OPERATOR, 'firewall', 'membership', POOL), false)
   })
 
-  it("may see what the firewall pages show, and change VMs' tags only", () => {
+  it('may read the inventory without permission to edit tags or lock interfaces', () => {
     for (const resource of ['pool', 'host', 'network', 'vm', 'vif']) {
       assert.equal(allows(FIREWALL_OPERATOR, resource, 'read'), true, resource)
     }
-    assert.equal(allows(FIREWALL_OPERATOR, 'vm', 'update:tags'), true)
+    assert.equal(allows(FIREWALL_OPERATOR, 'vif', 'update:lockingMode'), false)
+    assert.equal(allows(FIREWALL_OPERATOR, 'vm', 'update:tags'), false)
     assert.equal(allows(FIREWALL_OPERATOR, 'network', 'update:tags'), false)
   })
 })

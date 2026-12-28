@@ -8,7 +8,7 @@ sidebar_position: 3
 RBAC is the access control system for the Xen Orchestra [REST API](../../automation/restapi.md) and the XO 6 interface. It lets you define exactly what each user or group can see and do, down to individual objects, without granting them full administrator access.
 
 :::note Where RBAC applies, and why it was once called "ACL v2"
-RBAC covers the **[REST API](../../automation/restapi.md)** and **XO 6**. The JSON-RPC API behind the XO 5 interface keeps the original [ACL system](./users.md#acls), and those ACLs are not available on the REST API.
+RBAC covers the **[REST API](../../automation/restapi.md)** and **XO 6**. The JSON-RPC API behind the XO 5 interface keeps the original [ACL system](./users.md#acls). Standard REST object permissions use RBAC. The [firewall](#firewall) also honors original ACLs on the pool.
 
 You may still come across this feature under the name **ACL v2**. That was only a working name while it was being built. It is a full rewrite of the original ACLs into a much broader model, so it is now called by what it actually is: RBAC. Same feature, current name.
 :::
@@ -89,7 +89,7 @@ To use them, **copy** a template into a new role and assign that copy to your us
 | **Storage administrator**   | Scoped admin for storage: full control over SRs, VDIs, VBDs, PBDs and backup repositories, read access to unmanaged VDIs and storage managers. |
 | **Administrator**           | Full access to the entire infrastructure and all XO objects, including every `firewall` action. |
 | **Firewall administrator**  | Every `firewall` action on every pool, reads what the firewall pages show, and updates the tags of VMs and networks.                        |
-| **Firewall operator**       | Sees every pool's firewall, quarantines VMs and lifts their quarantine, reads what the firewall pages show, and updates VM tags.            |
+| **Firewall operator**       | Reads the firewall and its inventory, quarantines VMs and lifts their quarantine. General tag editing requires a separate grant.                |
 
 The **Administrator** template and the two scoped administrator roles below were introduced in Xen Orchestra 6.6.
 
@@ -121,18 +121,26 @@ A Network administrator can therefore manage the whole network stack, from pool 
 
 ### Firewall roles
 
-The two firewall templates delegate the firewall (VDF) of the pools, see [Firewall](#firewall):
+The two templates for Vates Distributed Firewall (VDF) grant the following privileges across all pools by default.
 
 | Template                   | `firewall`                                    | Read                                   | `update:tags`   |
 | -------------------------- | --------------------------------------------- | -------------------------------------- | --------------- |
 | **Firewall administrator** | Every action (`*`)                            | `pool`, `host`, `network`, `vm`, `vif` | `vm`, `network` |
-| **Firewall operator**      | `read`, `quarantine:add`, `quarantine:remove` | `pool`, `host`, `network`, `vm`, `vif` | `vm`            |
+| **Firewall operator**      | `read`, `quarantine:add`, `quarantine:remove` | `pool`, `host`, `network`, `vm`, `vif` | None            |
 
-To delegate a firewall to specific pools, copy a template and edit the scope of each `firewall` privilege in XO 6. Select the pools manually or use a dynamic selector such as `name_label:prod`. The selector applies to the pool even when the action targets a VM.
+To create a **firewall viewer**, copy **Firewall operator** and keep only the six `read` privileges. This provides the inventory used by the firewall pages. The general **Read only** template covers many more resources. Both firewall templates leave interface locking and global firewall administration to separately authorized users.
 
-Scope the role's other privileges separately. For example, restrict `vm` `update:tags` to the VMs in those pools using `$pool:<pool-uuid>`. This privilege also allows changes to ordinary VM tags. The same applies to network tags for the **Firewall administrator** role. Neither template grants permission to lock network interfaces or edit the global firewall configuration.
+#### Delegate quarantine on one pool
 
-The **Administrator** template includes every `firewall` action. **Read only** includes `firewall` `read`. XO updates the templates at startup. Add the desired privileges to any existing copies.
+1. Copy **Firewall operator**. For each `firewall` privilege in XO 6, select the pool manually or use a dynamic selector such as `name_label:prod`. For one-way access, keep only the required quarantine direction alongside `read`. The parent action `quarantine` grants both directions.
+2. Scope each inventory privilege separately. For pool A, use `id:<pool-A-uuid>` on `pool` and `$pool:<pool-A-uuid>` on its objects. To narrow quarantine to a set of VMs, restrict `vm` `read` to those VMs, for example with `$pool:<pool-A-uuid> id:|(<vm-1-uuid> <vm-2-uuid>)`.
+3. Review all direct and group roles. A separate role granting broader VM read access can expand the VMs an operator can quarantine within pool A. A separate grant of `update:tags`, `update` or `*` on VMs can enable general tag editing. Check original ACLs too.
+
+A VM selector cannot limit the pool's firewall data. A reader can see pool-wide logs and alerts, and a user with `quarantine:remove` can acknowledge an external release anywhere in the pool. Use a separate pool when these operations require a different scope.
+
+#### Upgrade existing roles
+
+XO synchronizes the built-in templates at startup. Existing copies and custom roles retain their privileges. After upgrading the VDF plugin and XO 6, review older operator copies and remove `vm` `update:tags` if operators only need quarantine. Check for broader grants before assigning the role. Older plugins require the generic tag permission for quarantine. If you roll back to one of those versions, operators who lack that permission lose the quarantine actions in XO 6.
 
 In production, non-admin users can open XO 6 when `allowNonAdminUsers` is enabled in the `[xo6]` section of the xo-server configuration. The default is `false`. An XO administrator also needs to enable the VDF plugin for the firewall pages to appear.
 
@@ -201,21 +209,30 @@ This action makes the XO server send a GET request to the given URL, so the hold
 
 ### Firewall
 
-The `firewall` resource is a pool's firewall (VDF, the Vates Distributed Firewall). Its privileges are evaluated against the **pool**: a selector selects pools (`id: <pool-uuid>`, `name_label: prod`, `tags: dmz`), whatever the action.
+Each `firewall` selector applies to the **pool**, even for actions on a VM. XO 6 gets the effective pool rights from `GET /rest/v0/plugins/vdf/pools/{id}/policy`. The server checks authorization again on each request. To use the firewall pages, grant `firewall` `read` and the inventory reads listed under [Firewall roles](#firewall-roles).
 
-| Action              | Allows                                                                                                                                                                                    |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `read`              | See the pool's firewall: status, policies, history, rule log, trace                                                                                                                       |
-| `publish`           | Publish the pool's policies and groups (check, publish, roll back), and change the firewall's tags on its networks (`vdf:net=…`, `vdf:unprotected`): they decide where the policies apply |
-| `membership`        | Add or remove the firewall's group tags (`vdf:…`) on the pool's VMs, except the quarantine                                                                                                |
-| `quarantine:add`    | Quarantine a VM of the pool (add `vdf:quarantine`)                                                                                                                                        |
-| `quarantine:remove` | Lift a VM's quarantine (remove `vdf:quarantine`), and acknowledge a quarantine lifted outside XO                                                                                          |
+| Operation | Server decision | XO 6 behavior |
+| --- | --- | --- |
+| View status, policies, history, live traffic, logs or traces | `firewall` `read` on the pool | Shows the pool's firewall and the inventory the user can read. |
+| Quarantine a VM | `vm` `read` on the VM and `firewall` `read` plus `quarantine:add` on its current pool | Offers quarantine for a readable VM in a managed pool. |
+| Release a VM | Same reads and `quarantine:remove` on the current pool | Offers release independently of the right to quarantine. |
+| Acknowledge a release outside XO | `quarantine:remove` on the pool holding the alert | Resolves the alert in the history. The VM's tags stay unchanged. |
+| Check, publish or roll back pool policies and group definitions | `publish` on that pool | Enables editing and publication. Restoring a version creates a draft to publish. |
+| Add or remove a VM group tag | `membership` on the pool and `vm` `update:tags` on the VM | Enables membership changes for authorized VMs. |
+| Set network scope or mark a network unprotected | `publish` on the pool and `network` `update:tags` on the network | Enables reserved tag changes for authorized networks. |
+| Edit ordinary tags | `update:tags` on the VM or network | The generic editor follows the object's own privileges. |
+| View global configuration | Authenticated users can read the shared document and scope. Pool status and group members depend on `firewall` `read` for their pool. | Shows the shared configuration read-only to non-admin users. |
+| Check or publish across pools, view global history, or take ownership | XO administrator only | Reserves global administration for XO administrators. |
 
-Changing a `vdf:` tag takes two keys: the right to change the object's tags (`update:tags` on it through the REST API, the `administrate` ACL on it through the JSON-RPC API), and the matching `firewall` action on its pool, whichever API is used. With the first key only, a user still changes every other tag. The same `firewall` action is needed when a new VM (clone, copy, import, creation from a template) keeps the `vdf:` group tags of its source, otherwise they are removed from it, and when a VM with group tags migrates to another pool (`membership` on the destination pool). `vdf:quarantine` is always kept.
+**Dedicated quarantine action.** `POST /rest/v0/plugins/vdf/pools/{id}/actions/set_quarantine` accepts a VM ID and the desired state, for example `{"vm":"<vm-uuid>","quarantined":true}`. It changes only `vdf:quarantine`. The server rejects a VM that has moved to another pool. Repeating an authorized request for the current state returns `changed: false`. A successful response confirms the requested tag state. Verify enforcement separately on the host agent.
 
-Any `vdf:` tag on a network takes `publish`. A network tag (`vdf:net=…`, `vdf:unprotected`) on a VM means nothing to the firewall, but a group may select VMs by any tag: it takes both `membership` and `publish`.
+**Generic tag editors.** The REST API requires `update:tags` on the object, and JSON-RPC requires the original `administrate` permission on it. Both also check the corresponding firewall action for each reserved tag, even when the plugin is unloaded. This includes the direction of a quarantine change. Any `vdf:` tag on a network requires `publish`. A network tag (`vdf:net=…`, `vdf:unprotected`) on a VM requires both `membership` and `publish`.
 
-XO administrators have every right. The original [ACLs](./users.md#acls) still count: `administrate` on a pool counts as every `firewall` action on it, `view` as `read`. A `deny` privilege does not take away what an original ACL grants. The XO-wide firewall configuration stays reserved to administrators.
+Cloning, copying, importing or creating a VM from a template strips inherited group tags the creator cannot add. Inherited quarantine is preserved. Migrating a VM carrying group tags to another pool requires `membership` on the destination pool.
+
+**Original ACLs and licensing.** XO administrators have every right. On the pool, the original `view` permission grants firewall read access and `administrate` grants all five firewall actions. An RBAC `deny` cannot revoke these grants. Without the RBAC feature, only original ACLs and XO administrator rights count for pool actions. The dedicated quarantine endpoint also requires REST VM read access, so only XO administrators can use it without RBAC.
+
+**Global scope.** Even with a single-pool role, users can see the shared document, its scope and, in an IP conflict involving a visible member, address holders in other pools. Only XO administrators can see lost pools in the status list, resolve ownership conflicts or take over pools after restoring a configuration. Granting `firewall` `*` on every pool does not confer these XO administrator rights.
 
 ### XO management resources
 
@@ -356,7 +373,7 @@ Everything shown in the walkthrough (and more) is available as plain REST calls,
 | `GET` / `POST /acl-privileges`                 | List privileges / create a privilege inside a role             |
 | `GET` / `PATCH` / `DELETE /acl-privileges/:id` | Read, update or delete a privilege                             |
 
-In the XO 6 interface, the **Administration** section of the sidebar covers users and groups; role and privilege management itself currently happens through the REST API, as shown above. See [Users and administration](../../manage-your-infrastructure/management.md#users-and-administration).
+The **Administration** section of XO 6 includes users, groups and roles. You can also manage roles and privileges through the REST API as shown above. See [Users and administration](../../manage-your-infrastructure/management.md#users-and-administration).
 
 <UiShot light="/img/xo6/administration-light.png" dark="/img/xo6/administration-dark.png" alt="The Administration section in XO 6, where users and groups are managed" url="https://your-xo/v6/#/admin/user-management/users" />
 

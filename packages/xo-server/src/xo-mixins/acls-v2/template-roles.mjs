@@ -144,8 +144,8 @@ const FIREWALL_PAGES_READ = ['pool', 'host', 'network', 'vm', 'vif'].map(resourc
   effect: 'allow',
 }))
 
-// `update:tags` is the other key a firewall tag takes (on the VM or network
-// itself): it also lets them change the objects' other tags
+// Editing group membership and network scope through the tag editors also
+// grants access to ordinary tags. The dedicated quarantine action only needs VM read access and the pool rights.
 export const FIREWALL_ADMINISTRATOR = {
   roleTemplateId: 9,
   name: 'Firewall administrator',
@@ -161,12 +161,11 @@ export const FIREWALL_ADMINISTRATOR = {
 export const FIREWALL_OPERATOR = {
   roleTemplateId: 10,
   name: 'Firewall operator',
-  description: "See the pools' firewalls, quarantine VMs and lift their quarantine",
+  description: "See the pools' firewalls, quarantine VMs and lift their quarantine without general tag editing",
   privileges: [
     { action: 'read', resource: 'firewall', effect: 'allow' },
     { action: 'quarantine:add', resource: 'firewall', effect: 'allow' },
     { action: 'quarantine:remove', resource: 'firewall', effect: 'allow' },
     ...FIREWALL_PAGES_READ,
-    { action: 'update:tags', resource: 'vm', effect: 'allow' },
   ],
 }
