@@ -4,11 +4,11 @@ import BackupRepositoryGeneralStep from '@/modules/backup-repository/components/
 import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
 import { createBr } from '@/test/create-br.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
-import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { findShownComponents } from '@/test/find-shown-components.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
+import { getInputWrapper } from '@core-test/find-input-labels.ts'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { parse as parseBackupRepositoryUrl } from 'xo-remote-parser'
 
