@@ -49,6 +49,16 @@ import {
   summarize,
   tagChangeEntry,
 } from './history.mjs'
+import {
+  assertUnchanged,
+  conflict,
+  DISABLED_KEY,
+  disabledStatus,
+  hasPolicyKeys,
+  markerId,
+  readConfig,
+  unpublish,
+} from './lifecycle.mjs'
 import { trace } from './trace.mjs'
 
 const log = createLogger('xo:xo-server-vdf')
@@ -915,6 +925,7 @@ class VdfPlugin {
         at: Date.now(),
         name: pool.name_label,
         serverId,
+        ...(this.#isDisabled(pool.id) ? { disabled: true } : {}),
         records: byPool.get(pool.id) ?? [],
       }
     }
@@ -940,6 +951,7 @@ class VdfPlugin {
       return { members: {}, conflicts: [], overlaps: [] }
     }
     records ??= this.#inventory().records
+    scope = this.#effectiveScope(scope, records)
     const members = globalMembers({ global, records, scope })
     const duplicates = duplicateAddresses(records)
     const conflicts = memberConflicts(members, duplicates)
@@ -959,7 +971,7 @@ class VdfPlugin {
   }
 
   #isInScope(poolId) {
-    return this.#global !== undefined && inScope(this.#global.scope, poolId)
+    return this.#global !== undefined && inScope(this.#global.scope, poolId) && !this.#isDisabled(poolId)
   }
 
   // the XO whose global configuration the pool holds, if not this one
@@ -972,6 +984,9 @@ class VdfPlugin {
   // whatever global part it holds (or, in a pool another XO owns, with the
   // global part it holds)
   #poolDocument(poolId, text) {
+    if (this.#isDisabled(poolId)) {
+      return { error: 'This pool is disabled. An XO administrator must restore it before publishing.' }
+    }
     let document
     try {
       document = JSON.parse(text)
@@ -1079,6 +1094,9 @@ class VdfPlugin {
       if (xapi === undefined) {
         return { ok: false, unreachable: true, error: 'XO is not connected to this pool' }
       }
+      if (this.#isDisabled(poolId, xapi)) {
+        return { ok: true, state: 'out-of-scope', unchanged: true, disabled: true }
+      }
       const owner = this.#otherOwner(xapi)
       if (owner !== undefined) {
         return { ok: false, otherXo: true, owner: owner.name }
@@ -1133,7 +1151,8 @@ class VdfPlugin {
       const base = {
         id: pool.id,
         name: pool.name_label,
-        inScope: global !== undefined && inScope(global.scope, pool.id),
+        inScope: this.#isInScope(pool.id),
+        ...(this.#isDisabled(pool.id, xapi) ? { disabled: true } : {}),
       }
       if (xapi === undefined) {
         return { ...base, state: 'unreachable', sync: this.#syncs[pool.id] }
@@ -1149,6 +1168,9 @@ class VdfPlugin {
           ownerId: owner.id,
           sync: this.#syncs[pool.id],
         }
+      }
+      if (base.disabled) {
+        return { ...base, docId: published.docId, state: 'out-of-scope' }
       }
       const expected = this.#composeFor(pool.id, published.document, { analysis })
       // a pool in scope whose own policies came before the global ones
@@ -1176,7 +1198,8 @@ class VdfPlugin {
     const lost = lostPools.map(({ id, name, seenAt }) => ({
       id,
       name,
-      inScope: global !== undefined && inScope(global.scope, id),
+      inScope: this.#isInScope(id),
+      ...(this.#isDisabled(id) ? { disabled: true } : {}),
       state: 'unreachable',
       seenAt,
       sync: this.#syncs[id],
@@ -1257,7 +1280,7 @@ class VdfPlugin {
     const global = { document, scope }
     const analysis = this.#analysis(document, scope, records)
     const lost = lostPools
-      .filter(pool => inScope(scope, pool.id))
+      .filter(pool => inScope(scope, pool.id) && !this.#isDisabled(pool.id))
       .map(pool => ({
         id: pool.id,
         name: pool.name,
@@ -1272,6 +1295,9 @@ class VdfPlugin {
         const xapi = this.#connectedXapi(pool.id)
         if (xapi === undefined) {
           return { ...base, ok: false, unreachable: true, error: 'XO is not connected to this pool' }
+        }
+        if (this.#isDisabled(pool.id, xapi)) {
+          return { ...base, inScope: false, disabled: true, ok: true, skipped: true }
         }
         const owner = this.#otherOwner(xapi)
         if (owner !== undefined) {
@@ -1670,7 +1696,15 @@ class VdfPlugin {
   }
 
   async #appendHistory(scopeId, entries, entry) {
-    await this.#store.put(historyKey(scopeId), appendEntry(entries, { id: nextEntryId(entries), ...entry }))
+    const next = appendEntry(entries, { id: nextEntryId(entries), ...entry })
+    // Keep an active disable snapshot even if outside writes fill history.
+    if (entries[0]?.disable !== undefined && next[0] !== entries[0]) {
+      const current = this.#connectedXapi(scopeId)?.pool?.other_config
+      if (current !== undefined && entries[0].disable.id === markerId(current)) {
+        next.unshift(entries[0])
+      }
+    }
+    await this.#store.put(historyKey(scopeId), next)
   }
 
   #globalEntry(global, previous) {
@@ -1693,7 +1727,7 @@ class VdfPlugin {
   async #recordPoolPublish(poolId, before, after, user) {
     const entries = await this.#history(poolId)
     const last = entries[entries.length - 1]
-    if (last !== undefined && last.docId === after.docId) {
+    if (last !== undefined && last.disable === undefined && last.docId === after.docId) {
       return // published the same document again
     }
     let list = entries
@@ -1781,6 +1815,207 @@ class VdfPlugin {
         ? entries[index - 1]
         : entries.findLast((other, otherIndex) => otherIndex < index && other.docId === entry.previousDocId)
     return { ...entry, previous: previous ?? null }
+  }
+
+  // POOL LIFECYCLE (vdf#96)
+
+  // Keep the pool excluded between the XAPI write and its event. Once the
+  // event arrives (or on reconnect), the pool key alone is authoritative.
+  #pendingDisable = new Map()
+
+  #isDisabled(poolId, xapi = this.#connectedXapi(poolId)) {
+    if (xapi === undefined) {
+      return this.#vmCache[poolId]?.disabled === true
+    }
+    const disabled = xapi.pool?.other_config?.[DISABLED_KEY] !== undefined
+    if (disabled || this.#pendingDisable.get(poolId) !== xapi) {
+      this.#pendingDisable.delete(poolId)
+      return disabled
+    }
+    return true
+  }
+
+  // Scope remains the administrator's selection. An excluded pool neither
+  // receives global policies nor contributes members (even while lost).
+  // Its addresses still count when checking for duplicate addresses.
+  #effectiveScope(scope, records) {
+    const ids = new Set(records.map(record => record.pool))
+    const disabled = [...ids].filter(id => this.#isDisabled(id))
+    if (disabled.length === 0) {
+      return scope
+    }
+    for (const id of disabled) {
+      ids.delete(id)
+    }
+    return { pools: [...ids].filter(id => inScope(scope, id)) }
+  }
+
+  #lifecycleRoute(action) {
+    const disable = action === 'disable'
+    return {
+      endpoint: `/pools/{id}/actions/${action}`,
+      method: 'post',
+      description: disable
+        ? 'Save the policy in history, exclude the pool from global sync and unpublish its policy keys. Quarantine tags stay in place.'
+        : 'Restore this pool’s saved local rules with the current global configuration. Never forces an agent refusal.',
+      tags: ['vdf'],
+      params: PARAMS_ID,
+      body: {
+        revision: { type: 'number', description: 'Current global revision, 0 before the first global configuration' },
+        ...(disable
+          ? { expectedDocId: { type: 'string', description: 'Published document id from GET policy' } }
+          : { id: { type: 'string', description: 'Disabled state id from GET policy' } }),
+      },
+      middlewares: [{ name: 'json' }],
+      responses: [{ status: 200, description: 'Result (ok, error, conflict)' }],
+      callback: ({ req, res, restApi, createAction }) => {
+        const user = restApi.getCurrentUser({ throwUnauthenticated: false })
+        if (!isAdmin(user)) {
+          return forbidden(res, 'Only XO administrators can disable or restore a pool policy.')
+        }
+        const { id } = req.params
+        this.#xo.getObject(id, 'pool')
+        return createAction(
+          () =>
+            this.#serialized(GLOBAL_SCOPE, () =>
+              this.#serialized(id, async () => {
+                if (req.body.revision !== (this.#global?.revision ?? 0)) {
+                  return conflict('The global configuration changed. Reload the pool.')
+                }
+                try {
+                  const xapi = this.#getXapi(id)
+                  const current = await readConfig(xapi)
+                  assertUnchanged(xapi.pool.other_config, current)
+                  if (current[OWNER_KEY] !== undefined && poolOwner(current)?.id !== this.#instance.id) {
+                    return conflict('This XO does not own the global configuration on this pool.')
+                  }
+                  return disable
+                    ? await this.#disablePool(id, xapi, current, req.body.expectedDocId, user)
+                    : await this.#restorePool(id, xapi, current, req.body.id, user)
+                } catch (error) {
+                  log.warn(action + ' pool policy', { pool: id, error })
+                  return { ok: false, error: error.message, conflict: error.conflict }
+                }
+              })
+            ),
+          { sync: true, taskProperties: { name: `${action} firewall policy`, objectId: id, objectType: 'pool' } }
+        )
+      },
+    }
+  }
+
+  async #disablePool(poolId, xapi, current, expectedDocId, user) {
+    const before = publishedPolicy(current)
+    if (this.#isDisabled(poolId, xapi) || before.document == null || before.docId !== expectedDocId) {
+      return conflict('The pool has no matching published policy. Reload the pool.')
+    }
+    if (hasGlobalPart(before.document) && this.#global === undefined) {
+      return conflict('Recover the global configuration first to preserve the pool’s global rules.')
+    }
+    // A snapshot, not an assertion that the write succeeded. If the store
+    // fails, leave the pool untouched. The marker selects the snapshot.
+    const disable = {
+      id: randomUUID(),
+      docId: before.docId,
+      disabledAt: new Date().toISOString(),
+      disabledBy: userLabel(user) ?? null,
+    }
+    const entries = await this.#history(poolId)
+    await this.#appendHistory(poolId, entries, {
+      disable,
+      docId: before.docId,
+      previousDocId: entries.at(-1)?.docId ?? null,
+      publishedAt: disable.disabledAt,
+      publishedBy: disable.disabledBy,
+      document: before.document,
+      summary: summarize(entries.length === 0 ? null : localPart(entries.at(-1).document), localPart(before.document)),
+    })
+    const marker = JSON.stringify({ id: disable.id })
+    this.#pendingDisable.set(poolId, xapi)
+    try {
+      await unpublish(xapi, current, marker)
+    } catch (error) {
+      // A transport failure may also mean that only the reply was lost.
+      const observed = await readConfig(xapi)
+      if (observed[DISABLED_KEY] !== marker) {
+        this.#pendingDisable.delete(poolId)
+        throw error
+      }
+      if (hasPolicyKeys(observed) || observed[OWNER_KEY] !== current[OWNER_KEY]) {
+        throw error
+      }
+    }
+    await this.#expectOwn(xapi, { docIds: [''] }).catch(error =>
+      log.warn('recording the disable', { pool: poolId, error })
+    )
+    await this.#refreshVmCache()
+    this.#scheduleSync()
+    return { ok: true }
+  }
+
+  async #restorePool(poolId, xapi, current, id, user) {
+    if (!id || id !== markerId(current)) {
+      return conflict('The disabled state changed. Reload the pool.')
+    }
+    const entries = await this.#history(poolId)
+    const snapshot = entries.findLast(entry => entry.disable?.id === id)
+    if (snapshot?.document == null) {
+      return conflict('The saved policy is missing from this pool’s history. Recover the XO backup first.')
+    }
+    if (hasGlobalPart(snapshot.document) && this.#global === undefined) {
+      return conflict('Recover the global configuration first to preserve the pool’s global rules.')
+    }
+    const globalScope = inScope(this.#global?.scope, poolId)
+    const errors = checkLocalDocument(snapshot.document, { globalScope })
+    if (errors.length > 0) {
+      return { ok: false, error: errors.join('; ') }
+    }
+    const document = this.#composeFor(poolId, snapshot.document)
+    // The master compacts JSON before computing its document id.
+    const text = JSON.stringify(document)
+    const expected = docId(text)
+    // An interrupted restore may already have published this exact policy.
+    // Never overwrite an outside publish, including unrecognised keys.
+    const retry = hasPolicyKeys(current)
+    if (retry && (snapshot.restoring !== expected || publishedPolicy(current).text !== text)) {
+      return conflict('A policy was written while this pool was disabled. Review the pool before restoring.')
+    }
+    const check = await this.#onMaster(xapi, 'check', { policy: text })
+    if (!check.ok || check.refused) {
+      return { ok: false, error: check.refused || check.error || 'The agent refused the saved policy.' }
+    }
+    if (!retry) {
+      snapshot.restoring = expected
+      await this.#store.put(historyKey(poolId), entries)
+      assertUnchanged(current, await readConfig(xapi))
+      const result = await this.#publishOnPool(xapi, text)
+      if (!result.published) {
+        return { ok: false, error: result.error || 'The agent failed to restore the saved policy.' }
+      }
+    }
+    const after = await readConfig(xapi)
+    if (
+      markerId(after) !== id ||
+      publishedPolicy(after).text !== text ||
+      (after[OWNER_KEY] !== undefined && poolOwner(after)?.id !== this.#instance.id)
+    ) {
+      return conflict('The restored policy or its owner changed. Check the pool before continuing.')
+    }
+    try {
+      await xapi.call('pool.remove_from_other_config', xapi.pool.$ref, DISABLED_KEY)
+    } catch (error) {
+      if ((await readConfig(xapi))[DISABLED_KEY] !== undefined) {
+        throw error
+      }
+    }
+    const { [DISABLED_KEY]: _, ...restored } = after
+    assertUnchanged(restored, await readConfig(xapi))
+    this.#pendingDisable.delete(poolId)
+    await this.#recordPoolPublish(poolId, { document: null }, { document, docId: expected }, user).catch(error =>
+      log.warn('recording the restore', { pool: poolId, error })
+    )
+    this.#scheduleSync()
+    return { ok: true }
   }
 
   // POOL PUBLISH
@@ -2526,6 +2761,8 @@ class VdfPlugin {
           return { pools }
         },
       },
+      this.#lifecycleRoute('disable'),
+      this.#lifecycleRoute('restore'),
       this.#poolRoute({
         endpoint: '/pools/{id}/policy',
         method: 'get',
@@ -2534,14 +2771,27 @@ class VdfPlugin {
         tags: ['vdf'],
         params: PARAMS_ID,
         responses: [{ status: 200, description: 'Published policy' }],
-        callback: async ({ req }, can) => {
+        callback: async ({ req, restApi }, can) => {
           const xapi = this.#getXapi(req.params.id)
-          const policy = publishedPolicy(xapi.pool.other_config)
+          // The disable or restore response can precede its XAPI event.
+          const config = this.#isDisabled(req.params.id, xapi) ? await readConfig(xapi) : xapi.pool.other_config
+          // The write and its verification may both have lost their replies.
+          // Once XAPI confirms no marker is present, release that pending exclusion.
+          if (config[DISABLED_KEY] === undefined && !this.#pendingWrites.has(req.params.id)) {
+            this.#pendingDisable.delete(req.params.id)
+          }
+          const policy = publishedPolicy(config)
           const global = this.#global
           const owner = this.#otherOwner(xapi)
           const rights = await this.#rightsOnPool(can, req.params.id)
+          const disabled =
+            config[DISABLED_KEY] === undefined
+              ? null
+              : disabledStatus(config, await this.#history(req.params.id), this.#instance.id, policy.docId)
           return {
             ...policy,
+            disabled,
+            canManageLifecycle: isAdmin(restApi.getCurrentUser({ throwUnauthenticated: false })),
             // the last change made outside this XO (vdf#32)
             outside: (await this.#outsideOf(req.params.id, policy.docId)) ?? null,
             // VMs whose quarantine was lifted outside XO, not resolved since (vdf#141)
@@ -2550,10 +2800,10 @@ class VdfPlugin {
             // the RBAC `firewall` resource (vdf#141)
             rights,
             // may publish its policies
-            canEdit: rights.publish,
+            canEdit: rights.publish && disabled === null,
             global: {
               revision: global?.revision ?? 0,
-              inScope: global !== undefined && inScope(global.scope, req.params.id),
+              inScope: disabled === null && inScope(global?.scope, req.params.id),
               // the global part is another XO's
               owner: owner?.name,
             },

@@ -1,5 +1,6 @@
 import { describe, test } from 'node:test'
 import { strict as assert } from 'node:assert'
+import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 
 import Ajv from 'ajv'
@@ -188,6 +189,7 @@ function fakeXo({
       pool: {
         other_config: { ...otherConfig },
         master: 'OpaqueRef:master',
+        $ref: `OpaqueRef:${id}`,
         async update_other_config(key, value) {
           later(() => {
             const { [key]: _, ...rest } = xapi.pool.other_config
@@ -198,6 +200,20 @@ function fakeXo({
       objects: { all: {} },
       getObjectByRef: () => undefined,
       async call(method, hostRef, plugin, fn, args) {
+        if (method.startsWith('pool.')) {
+          assert.equal(hostRef, xapi.pool.$ref)
+          calls.push({ pool: id, method, args: [hostRef, plugin] })
+          if (method === 'pool.get_other_config') {
+            return { ...xapi.pool.other_config }
+          }
+          if (method === 'pool.set_other_config') {
+            xapi.pool.other_config = { ...plugin }
+            return ''
+          }
+          assert.equal(method, 'pool.remove_from_other_config')
+          delete xapi.pool.other_config[plugin]
+          return ''
+        }
         // vdf#41: `agent.sdn`: the pools with an SDN controller registered
         if (method === 'SDN_controller.get_all') {
           return agent.sdn?.includes(id) ? ['OpaqueRef:sdn'] : []
@@ -254,7 +270,12 @@ function fakeXo({
               warnings: [],
             })
           }
-          later(() => (xapi.pool.other_config = { ...xapi.pool.other_config, 'vdf:policy': args.policy }))
+          const keys = { 'vdf:policy': args.policy }
+          if (agent.mixed) {
+            keys['vdf:policy.v2'] = args.policy
+            keys['vdf:policy.v2.base'] = createHash('sha256').update(args.policy).digest('hex').slice(0, 16)
+          }
+          later(() => (xapi.pool.other_config = { ...xapi.pool.other_config, ...keys }))
           return JSON.stringify({
             ok: true,
             published: true,
@@ -1675,7 +1696,23 @@ describe('VM quarantine', () => {
     }
     xo.hasPermissions = async () => true // legacy pool ACL cannot replace VM read
     assert.equal((await request(add)).status, 403)
+    const lifecycle = (action, body) =>
+      fetch(`${root}/plugins/vdf/pools/A/actions/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+    const published = text(document())
+    xo.xapis.A.pool.other_config['vdf:policy'] = published
+    const disable = { expectedDocId: docId(published), revision: 0 }
+    assert.equal((await lifecycle('disable', disable)).status, 403)
+    assert.equal((await lifecycle('restore', { id: 'foreign', revision: 0 })).status, 403)
     xo.apiContext.user = ADMIN
+    assert.equal((await lifecycle('disable', { expectedDocId: disable.expectedDocId })).status, 422)
+    assert.deepEqual(await (await lifecycle('disable', disable)).json(), { ok: true })
+    const { disabled } = await (await fetch(`${root}/plugins/vdf/pools/A/policy`)).json()
+    assert.equal(disabled.canRestore, true)
+    assert.deepEqual(await (await lifecycle('restore', { id: disabled.id, revision: 0 })).json(), { ok: true })
     assert.equal((await request(add)).status, 200)
     plugin.unload()
     assert.equal((await request(remove)).status, 404)
@@ -1907,7 +1944,7 @@ describe('identity on import', () => {
 // host or network other_config or network tags. Its only VM write is
 // the quarantine tag, one tag at a time.
 describe('what the plugin writes in XAPI', () => {
-  const sources = ['index.mjs', 'global.mjs', 'history.mjs', 'trace.mjs']
+  const sources = ['index.mjs', 'global.mjs', 'history.mjs', 'lifecycle.mjs', 'trace.mjs']
 
   // the VDF lock (vdf#41): a VIF's allowed addresses, and its vdf:locking key
   const VIF_WRITES = ['VIF.set_ipv4_allowed', 'VIF.set_ipv6_allowed']
@@ -1918,6 +1955,7 @@ describe('what the plugin writes in XAPI', () => {
   // the hosts XAPI could start a VM on, for the placement guard (vdf#141)
   const VM_READS = ['VM.get_possible_hosts', 'VM.get_tags']
   const VM_WRITES = ['VM.add_tags', 'VM.remove_tags']
+  const POOL_CALLS = ['pool.get_other_config', 'pool.set_other_config', 'pool.remove_from_other_config']
 
   test('in the code: host.call_plugin, the owner key, VM quarantine and the VDF lock', async () => {
     const { readFile } = await import('node:fs/promises')
@@ -1925,11 +1963,24 @@ describe('what the plugin writes in XAPI', () => {
       const code = await readFile(new URL(file, import.meta.url), 'utf8')
       for (const [, method, args] of code.matchAll(/\bxapi\.call\(\s*'([^']+)'([^)]*)\)/g)) {
         assert.ok(
-          ['host.call_plugin', ...VIF_WRITES, ...VIF_KEY_WRITES, ...VIF_READS, ...VM_READS, ...VM_WRITES].includes(
-            method
-          ),
+          [
+            'host.call_plugin',
+            ...POOL_CALLS,
+            ...VIF_WRITES,
+            ...VIF_KEY_WRITES,
+            ...VIF_READS,
+            ...VM_READS,
+            ...VM_WRITES,
+          ].includes(method),
           `${file}: ${method}`
         )
+        if (method === 'pool.set_other_config') {
+          assert.equal(file, 'lifecycle.mjs')
+          assert.equal(args, ', xapi.pool.$ref, next')
+        }
+        if (method === 'pool.remove_from_other_config') {
+          assert.equal(args, ', xapi.pool.$ref, DISABLED_KEY')
+        }
         if (VM_WRITES.includes(method)) {
           assert.equal(args, ', ref, QUARANTINE_TAG', file)
         }
@@ -1941,7 +1992,10 @@ describe('what the plugin writes in XAPI', () => {
         assert.equal(key, 'OWNER_KEY', file)
       }
       assert.doesNotMatch(
-        code.replaceAll(/'VIF\.(add_to|remove_from)_other_config'|'VM\.(add|remove)_tags'/g, ''),
+        code.replaceAll(
+          /'pool\.(set|remove_from)_other_config'|'VIF\.(add_to|remove_from)_other_config'|'VM\.(add|remove)_tags'/g,
+          ''
+        ),
         /\b(callAsync|set_other_config|add_to_other_config|remove_from_other_config|set_tags|add_tags|remove_tags|setField\w*|_setObjectProperties|setObjectProperties|editVm|editVif|editNetwork|editPool|editHost|set_locking_mode)\b/,
         file
       )
@@ -2062,6 +2116,23 @@ describe('what the plugin writes in XAPI', () => {
       for (const [method, endpoint, options] of routes) {
         await xo.route(method, endpoint, options)
       }
+      const get = async () => (await xo.route('get', '/pools/{id}/policy', { params: pool })).result
+      const {
+        docId: expectedDocId,
+        global: { revision },
+      } = await get()
+      assert.equal(
+        (await xo.route('post', '/pools/{id}/actions/disable', { params: pool, body: { expectedDocId, revision } }))
+          .result.ok,
+        true
+      )
+      const {
+        disabled: { id },
+      } = await get()
+      assert.equal(
+        (await xo.route('post', '/pools/{id}/actions/restore', { params: pool, body: { id, revision } })).result.ok,
+        true
+      )
       // the placement guard, where XAPI picks the host (vdf#141)
       const [guard] = xo.placementGuards
       await guard.check({ operation: 'start', vm: { ...vm, power_state: 'Halted' }, host: undefined, pool })
@@ -2071,6 +2142,19 @@ describe('what the plugin writes in XAPI', () => {
         []
       )
       for (const entry of seen.filter(entry => entry.call !== undefined)) {
+        if (POOL_CALLS.includes(entry.call)) {
+          assert.equal(entry.target, 'OpaqueRef:A')
+          if (entry.call === 'pool.set_other_config') {
+            const { 'vdf:disabled': marker, 'vdf:global.owner': owner, ...rest } = entry.plugin
+            assert.ok(JSON.parse(marker).id)
+            assert.ok(JSON.parse(owner).id)
+            assert.deepEqual(rest, foreign)
+          }
+          if (entry.call === 'pool.remove_from_other_config') {
+            assert.equal(entry.plugin, 'vdf:disabled')
+          }
+          continue
+        }
         if (VM_WRITES.includes(entry.call)) {
           assert.equal(entry.target, vm._xapiRef)
           assert.equal(entry.plugin, QUARANTINE_TAG)
@@ -3726,5 +3810,314 @@ describe('hosts that can enforce', () => {
     } finally {
       plugin.unload()
     }
+  })
+})
+
+// vdf#96. The XAPI fake above uses the same master publish path for
+// restoring as it does for an ordinary publish, including a mixed pool.
+describe('pool lifecycle', () => {
+  const params = { id: POOL }
+  const policy = async (xo, user) => (await xo.route('get', '/pools/{id}/policy', { params, user })).result
+  const post = (xo, action, body, user) => xo.route('post', `/pools/{id}/actions/${action}`, { params, body, user })
+  const disable = async (xo, expectedDocId, revision = 0) =>
+    (await post(xo, 'disable', { expectedDocId, revision })).result
+  const restore = async (xo, id, revision = 0) => (await post(xo, 'restore', { id, revision })).result
+  const original = text(document(8080))
+  const initial = { 'vdf:policy': original }
+  const setup = async (t, options) => {
+    const xo = fakeXo({ otherConfig: initial, ...options })
+    const plugin = await loaded(xo)
+    t.after(() => plugin.unload())
+    return { xo, plugin }
+  }
+
+  test('only XO administrators can disable or restore, even with full firewall rights or a pool ACL', async t => {
+    const { xo } = await setup(t, {
+      privileges: [['rbac', POOL, '*']],
+      acls: [['legacy', POOL, 'administrate']],
+    })
+    for (const id of ['rbac', 'legacy']) {
+      const user = { id, permission: 'none' }
+      assert.equal((await policy(xo, user)).canManageLifecycle, false)
+      for (const action of ['disable', 'restore']) {
+        assert.equal((await post(xo, action, {}, user)).status, 403)
+        assert.equal(xo.routes.find(route => route.endpoint.endsWith('/' + action)).scope, undefined)
+      }
+    }
+    assert.equal(xo.calls.length, 0)
+    assert.equal((await policy(xo)).canManageLifecycle, true)
+    assert.deepEqual(xo.xapi.pool.other_config, initial)
+  })
+
+  test('removes all formats in one write and restores local rules with the current global revision after restart', async t => {
+    const vm = {
+      id: 'guest',
+      $pool: POOL,
+      power_state: 'Running',
+      tags: ['vdf:role=web', QUARANTINE_TAG],
+      addresses: { '0/ipv4/0': '10.0.0.1' },
+    }
+    const { xo, plugin } = await setup(t, {
+      pools: { [POOL]: { otherConfig: { ...initial, other: 'kept' } }, B: {} },
+      vms: [vm],
+    })
+    const publish = async (revision, port) =>
+      (
+        await xo.route('post', '/global/actions/publish', {
+          body: { policy: text(document(port)), scope: { all: true }, revision },
+        })
+      ).result
+    assert.equal((await publish(0, 80)).ok, true)
+    const active = await policy(xo)
+    assert.equal(active.global.inScope, true)
+    assert.equal(active.global.owner, undefined)
+    const config = xo.xapi.pool.other_config
+    Object.assign(config, { 'vdf:policy.v2.base': 'stale', 'vdf:policy.v9': 'stale', 'vdf:policy.forced': 'old' })
+    assert.deepEqual(await disable(xo, active.docId, 1), { ok: true })
+    assert.equal(xo.calls.filter(call => call.method === 'pool.set_other_config').length, 1)
+    assert.deepEqual(Object.keys(xo.xapi.pool.other_config).sort(), ['other', 'vdf:disabled', 'vdf:global.owner'])
+    const off = await policy(xo)
+    assert.equal(off.canEdit, false)
+    assert.equal(off.disabled.canRestore, true)
+    assert.equal(off.disabled.disabledBy, ADMIN.email)
+    assert.equal(off.disabled.docId, active.docId)
+    assert.equal(off.global.inScope, false)
+    assert.equal(off.document, null)
+    assert.deepEqual((await syncHistoryOf(xo)).at(-1).disable.id, off.disabled.id)
+    assert.equal((await post(xo, 'publish_policy', { policy: original, force: true })).result.published, false)
+    assert.equal((await post(xo, 'check_policy', { policy: original })).result.ok, false)
+    const global = await publish(1, 443)
+    assert.equal(global.ok, true)
+    assert.equal(global.pools.find(pool => pool.id === POOL).disabled, true)
+    await plugin.syncNow()
+    const status = (await xo.route('get', '/global')).result
+    assert.equal(status.pools.find(pool => pool.id === POOL).inScope, false)
+    assert.deepEqual(status.members.web, [])
+    assert.deepEqual(xo.vmTags.get(vm.id), vm.tags)
+    assert.equal(
+      xo.calls.some(call => call.method?.startsWith('VM.')),
+      false
+    )
+    const saved = xo.xapi.pool.other_config
+    xo.disconnect(POOL)
+    const disconnected = (await xo.route('get', '/global')).result
+    assert.deepEqual(disconnected.members.web, [])
+    assert.equal(disconnected.pools.find(pool => pool.id === POOL).disabled, true)
+    plugin.unload()
+
+    const restart = await setup(t, { store: xo.store, otherConfig: saved, agent: { mixed: true } })
+    await restart.plugin.syncNow()
+    assert.equal((await policy(restart.xo)).disabled.id, off.disabled.id)
+    assert.equal((await restore(restart.xo, off.disabled.id, 1)).conflict, true)
+    assert.equal((await restore(restart.xo, 'wrong-id', 2)).conflict, true)
+    assert.deepEqual(await restore(restart.xo, off.disabled.id, 2), { ok: true })
+    const activeAgain = await policy(restart.xo)
+    assert.equal(activeAgain.disabled, null)
+    assert.equal(activeAgain.global.inScope, true)
+    assert.equal(activeAgain.key, 'vdf:policy.v2')
+    assert.deepEqual(
+      activeAgain.document.policies.map(p => p.ingress[0].ports[0]),
+      [443, 8080]
+    )
+    assert.equal(restart.xo.xapi.pool.other_config['vdf:policy'], activeAgain.text)
+    assert.equal(restart.xo.xapi.pool.other_config.other, 'kept')
+    assert.equal((await syncHistoryOf(restart.xo)).at(-1).publishedBy, ADMIN.email)
+    assert.equal((await restore(restart.xo, off.disabled.id, 2)).conflict, true)
+  })
+
+  test('checks the live document, owner and required global revision; serializes racing requests', async t => {
+    const { xo } = await setup(t)
+    const expected = docId(original)
+    assert.equal((await disable(xo, 'wrong')).conflict, true)
+    assert.equal((await post(xo, 'disable', { expectedDocId: expected })).result.conflict, true)
+    xo.xapi.pool.other_config['vdf:global.owner'] = '{"id":"other","name":"other XO"}'
+    assert.equal((await disable(xo, expected)).conflict, true)
+    delete xo.xapi.pool.other_config['vdf:global.owner']
+    const call = xo.xapi.call
+    let reads = 0
+    xo.xapi.call = (method, ...args) => {
+      if (method === 'pool.get_other_config' && ++reads === 2) {
+        xo.xapi.pool.other_config['vdf:policy'] = text(document(25))
+      }
+      return call(method, ...args)
+    }
+    assert.equal((await disable(xo, expected)).conflict, true)
+    assert.equal(xo.xapi.pool.other_config['vdf:policy'], text(document(25)))
+    assert.equal(
+      xo.calls.some(call => call.method === 'pool.set_other_config'),
+      false
+    )
+    const now = (await policy(xo)).docId
+    const both = await Promise.all([disable(xo, now), disable(xo, now)])
+    assert.equal(both.filter(r => r.ok).length, 1)
+    assert.equal(both.filter(r => r.conflict).length, 1)
+    const { id } = (await policy(xo)).disabled
+    const restores = await Promise.all([restore(xo, id), restore(xo, id)])
+    assert.equal(restores.filter(r => r.ok).length, 1)
+    assert.equal(restores.filter(r => r.conflict).length, 1)
+  })
+
+  test('does not unpublish without a durable snapshot or lose the current policy on an XAPI failure', async t => {
+    const { xo } = await setup(t)
+    const put = xo.store.put
+    xo.store.put = (key, value) =>
+      key.startsWith('history:') ? Promise.reject(new Error('store unavailable')) : put(key, value)
+    assert.match((await disable(xo, docId(original))).error, /store unavailable/)
+    assert.equal(
+      xo.calls.some(call => call.method === 'pool.set_other_config'),
+      false
+    )
+    xo.store.put = put
+    const call = xo.xapi.call
+    xo.xapi.call = (method, ...args) =>
+      method === 'pool.set_other_config' ? Promise.reject(new Error('write refused')) : call(method, ...args)
+    assert.match((await disable(xo, docId(original))).error, /write refused/)
+    assert.deepEqual(xo.xapi.pool.other_config, initial)
+    assert.equal((await policy(xo)).disabled, null)
+  })
+
+  test('agent refusals keep the exclusion; interrupted cleanup is retryable without another publish', async t => {
+    const agent = { lacking: { [POOL]: [{ host: 'older-host' }] } }
+    const { xo } = await setup(t, { agent })
+    await disable(xo, docId(original))
+    const { id } = (await policy(xo)).disabled
+    assert.match((await restore(xo, id)).error, /older-host/)
+    assert.equal(
+      xo.calls.some(call => call.fn === 'publish'),
+      false
+    )
+    delete agent.lacking[POOL]
+    agent.refuse = [POOL]
+    assert.match((await restore(xo, id)).error, /refused by the agent/)
+    assert.equal((await policy(xo)).disabled.id, id)
+    agent.refuse = []
+    const call = xo.xapi.call
+    xo.xapi.call = (method, ...args) =>
+      method === 'pool.remove_from_other_config' ? Promise.reject(new Error('cleanup failed')) : call(method, ...args)
+    assert.match((await restore(xo, id)).error, /cleanup failed/)
+    assert.equal((await policy(xo)).disabled.canRestore, true)
+    xo.xapi.call = call
+    const writes = xo.calls.filter(call => call.fn === 'publish').length
+    assert.deepEqual(await restore(xo, id), { ok: true })
+    assert.equal(xo.calls.filter(call => call.fn === 'publish').length, writes)
+    assert.equal((await policy(xo)).disabled, null)
+  })
+
+  test('a delayed event and a lost reply cannot let sync republish into a disabled pool', async t => {
+    const { xo, plugin } = await setup(t)
+    await xo.route('post', '/global/actions/publish', {
+      body: { policy: text(document()), scope: { all: true }, revision: 0 },
+    })
+    const cached = xo.xapi.pool.other_config
+    let live
+    const call = xo.xapi.call
+    xo.xapi.call = (method, ...args) => {
+      if (method === 'pool.set_other_config') {
+        live = args[1]
+        throw new Error('reply lost')
+      }
+      return method === 'pool.get_other_config' && live ? { ...live } : call(method, ...args)
+    }
+    const expected = (await policy(xo)).docId
+    assert.deepEqual(await disable(xo, expected, 1), { ok: true })
+    assert.equal(xo.xapi.pool.other_config, cached)
+    assert.equal((await policy(xo)).document, null)
+    const writes = xo.calls.filter(call => call.fn === 'publish').length
+    await plugin.syncNow()
+    assert.equal((await post(xo, 'publish_policy', { policy: original })).result.published, false)
+    assert.equal(xo.calls.filter(call => call.fn === 'publish').length, writes)
+    xo.xapi.pool.other_config = live
+    xo.xapi.call = call
+    const { id } = (await policy(xo)).disabled
+    assert.deepEqual(await restore(xo, id, 1), { ok: true })
+  })
+
+  test('a write outside XO during agent validation wins, and an active snapshot survives history rotation', async t => {
+    const { xo, plugin } = await setup(t)
+    await disable(xo, docId(original))
+    const { id } = (await policy(xo)).disabled
+    const call = xo.xapi.call
+    const config = xo.xapi.pool.other_config
+    xo.xapi.call = (method, ...args) => {
+      if (method === 'host.call_plugin' && args[2] === 'check') {
+        config['vdf:policy'] = text(document(25))
+      }
+      return call(method, ...args)
+    }
+    assert.equal((await restore(xo, id)).conflict, true)
+    assert.equal(config['vdf:policy'], text(document(25)))
+    assert.equal(
+      xo.calls.some(call => call.fn === 'publish'),
+      false
+    )
+    xo.xapi.call = call
+    const entries = await xo.store.get('history:' + POOL)
+    for (let i = 2; i <= 50; i++) {
+      entries.push({ ...entries[0], disable: undefined, id: i })
+    }
+    await xo.store.put('history:' + POOL, entries)
+    await plugin.syncNow()
+    assert.equal((await syncHistoryOf(xo))[0].disable.id, id)
+    delete config['vdf:policy']
+    assert.deepEqual(await restore(xo, id), { ok: true })
+  })
+
+  test('the latest explicit scope wins on restore and the previous owner is removed', async t => {
+    const { xo } = await setup(t)
+    const publish = (revision, pools) =>
+      xo.route('post', '/global/actions/publish', {
+        body: { policy: text(document()), revision, scope: { pools } },
+      })
+    await publish(0, [POOL])
+    const active = await policy(xo)
+    assert.equal(active.global.inScope, true)
+    await disable(xo, active.docId, 1)
+    const { id } = (await policy(xo)).disabled
+    await publish(1, [])
+    assert.deepEqual(await restore(xo, id, 2), { ok: true })
+    const after = await policy(xo)
+    assert.equal(after.global.inScope, false)
+    assert.deepEqual(after.document, document(8080))
+    assert.equal(xo.xapi.pool.other_config['vdf:global.owner'], undefined)
+  })
+
+  test('a failed write whose verification also failed can be retried after a fresh read', async t => {
+    const { xo } = await setup(t)
+    const call = xo.xapi.call
+    let offline = false
+    xo.xapi.call = (method, ...args) => {
+      if (method === 'pool.set_other_config' || offline) {
+        offline = true
+        throw new Error('unavailable')
+      }
+      return call(method, ...args)
+    }
+    assert.match((await disable(xo, docId(original))).error, /unavailable/)
+    offline = false
+    xo.xapi.call = call
+    assert.equal((await policy(xo)).disabled, null)
+    assert.deepEqual(await disable(xo, docId(original)), { ok: true })
+  })
+
+  test('a foreign publish, an owner change or lost history never leads to a blind restore', async t => {
+    const { xo } = await setup(t)
+    await disable(xo, docId(original))
+    const { id } = (await policy(xo)).disabled
+    const config = xo.xapi.pool.other_config
+    config['vdf:global.owner'] = '{"id":"foreign"}'
+    assert.equal((await restore(xo, id)).conflict, true)
+    delete config['vdf:global.owner']
+    config['vdf:policy.v10'] = 'another document'
+    assert.equal((await restore(xo, id)).conflict, true)
+    assert.equal((await policy(xo)).disabled.canRestore, false)
+    assert.equal(config['vdf:policy.v10'], 'another document')
+    delete config['vdf:policy.v10']
+    await xo.store.del('history:' + POOL)
+    assert.equal((await restore(xo, id)).conflict, true)
+    assert.match((await policy(xo)).disabled.error, /missing/)
+    assert.equal(
+      xo.calls.some(call => call.fn === 'publish'),
+      false
+    )
   })
 })
