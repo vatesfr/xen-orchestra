@@ -175,7 +175,8 @@ const { HeadCells, BodyCells } = usePifColumns({
       isRestricted: isMoveManagementRestricted,
     } = usePifMoveManagementModal(() => pif)
 
-    const { forgetPifs, canForgetPifs, isForgettingPifs, forgetPifsErrorMessage } = usePifForget(() => [pif])
+    const { forgetPifs, canForgetPifs, isForgettingPifs, forgetPifsErrorMessage, isForgetPifsRestricted } =
+      usePifForget(() => [pif])
 
     return {
       network: r =>
@@ -221,6 +222,7 @@ const { HeadCells, BodyCells } = usePifColumns({
               busy: isForgettingPifs.value,
               disabled: !canForgetPifs.value,
               hint: forgetPifsErrorMessage.value,
+              restricted: isForgetPifsRestricted.value,
               accent: 'danger',
             },
           ],

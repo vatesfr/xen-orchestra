@@ -1,7 +1,7 @@
 import { useXoPifForgetJob } from '@/modules/pif/jobs/xo-pif-forget.job.ts'
 import type { FrontXoPif } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import { useForgetModal } from '@core/composables/modals/use-forget-modal.ts'
-import { useRouteQuery } from '@core/composables/route-query.composable.ts'
+import { useUnselectAfterDelete } from '@core/composables/unselect-after-delete.composable.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import type { MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -11,19 +11,21 @@ export function usePifForget(rawPifs: MaybeRefOrGetter<FrontXoPif[]>) {
 
   const { t } = useI18n()
 
-  const selectedPifId = useRouteQuery('id')
+  const { unselectIfDeleted } = useUnselectAfterDelete()
 
   const {
     run,
     canRun: canForgetPifs,
     isRunning: isForgettingPifs,
     errorMessage: forgetPifsErrorMessage,
+    isRestricted: isForgetPifsRestricted,
   } = useXoPifForgetJob(pifs)
 
   const { open } = useForgetModal()
 
   function forgetPifs() {
     const count = pifs.value.length
+    const pifIds = pifs.value.map(pif => pif.id)
 
     return open({
       props: {
@@ -35,19 +37,11 @@ export function usePifForget(rawPifs: MaybeRefOrGetter<FrontXoPif[]>) {
         onConfirm: () =>
           run({
             detached: true,
-            onSuccess: results => {
-              const isSelectedPifForgotten = results.some(
-                (result, index) => result.status === 'fulfilled' && pifs.value[index]?.id === selectedPifId.value
-              )
-
-              if (isSelectedPifForgotten) {
-                selectedPifId.value = ''
-              }
-            },
+            onSuccess: results => unselectIfDeleted(pifIds, results),
           }),
       },
     })
   }
 
-  return { forgetPifs, canForgetPifs, isForgettingPifs, forgetPifsErrorMessage }
+  return { forgetPifs, canForgetPifs, isForgettingPifs, forgetPifsErrorMessage, isForgetPifsRestricted }
 }

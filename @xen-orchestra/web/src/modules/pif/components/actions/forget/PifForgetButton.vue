@@ -3,6 +3,7 @@
     :hint="forgetPifsErrorMessage"
     :disabled="!canForgetPifs"
     :busy="isForgettingPifs"
+    :restricted="isForgetPifsRestricted"
     @click="forgetPifs()"
   />
 </template>
@@ -16,5 +17,7 @@ const { pif } = defineProps<{
   pif: FrontXoPif
 }>()
 
-const { forgetPifs, canForgetPifs, isForgettingPifs, forgetPifsErrorMessage } = usePifForget(() => [pif])
+const { forgetPifs, canForgetPifs, isForgettingPifs, forgetPifsErrorMessage, isForgetPifsRestricted } = usePifForget(
+  () => [pif]
+)
 </script>
