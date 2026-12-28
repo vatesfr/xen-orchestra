@@ -1,9 +1,9 @@
 import EditProxyDrawer from '@/modules/appliance/components/drawer/EditProxyDrawer.vue'
 import type { XoaProxy } from '@/modules/appliance/types/xoa-proxy.type.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
-import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { getInputWrapper } from '@core-test/find-input-labels.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
 const PROXY: XoaProxy = { protocol: 'http:', host: 'proxy.example.org', port: 3128, username: 'admin' }

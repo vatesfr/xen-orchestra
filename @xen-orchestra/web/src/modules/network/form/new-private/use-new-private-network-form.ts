@@ -1,5 +1,6 @@
 import { type FrontXoHost, useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import type { PrivateNetworkInterface } from '@/modules/network/form/new-private/use-private-network-interface.ts'
+import { MTU_ERROR_RULES } from '@/modules/network/form/use-network-form-base.ts'
 import { useNetworkPoolPrefill } from '@/modules/network/form/use-network-pool-prefill.ts'
 import type { NewPrivateNetworkPayload } from '@/modules/network/jobs/xo-private-network-create.job.ts'
 import { useXoNetworkCollection } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
@@ -60,6 +61,7 @@ export function useNewPrivateNetworkForm(poolId: MaybeRefOrGetter<FrontXoPool['i
         name: { required: withMessage(required, () => t('name-required')) },
         encapsulation: { required: withMessage(required, () => t('encapsulation-required')) },
       }),
+      onBlur: () => ({ mtu: MTU_ERROR_RULES }),
     },
   })
 
@@ -259,7 +261,7 @@ export function useNewPrivateNetworkForm(poolId: MaybeRefOrGetter<FrontXoPool['i
     encryptionUnavailableMessage,
     nameInputBindings: useField('name', () => ({ label: t('name'), required: true })),
     descriptionInputBindings: useField('description'),
-    mtuInputBindings: useField('mtu', () => ({ label: t('mtu'), info: t('mtu-default-value-message') })),
+    mtuInputBindings: useField('mtu', () => ({ label: t('mtu') })),
     encapsulationSelectBindings: useSelect(encapsulationSelectId, () => ({ label: t('encapsulation') })),
     preferredCenterSelectBindings: useSelect(preferredCenterSelectId, () => ({
       label: t('preferred-center'),
