@@ -12,18 +12,6 @@ export class Leaf<TData extends object = any, const TDiscriminator = any> extend
     return this.passesFilter === false
   }
 
-  get isExcluded() {
-    if (this.parent?.isCollapsed === true) {
-      return true
-    }
-
-    if (this.passesFilterUpwards) {
-      return false
-    }
-
-    return this.passesFilter === false
-  }
-
   get statuses(): LeafStatuses {
     return {
       active: this.isActive,

@@ -31,7 +31,7 @@ export function useNewVdiForm(rawVm: MaybeRefOrGetter<FrontXoVm | undefined>) {
       onSubmit: () => ({
         allocatedSpace: {
           required: withMessage(required, () => t('allocated-space-required')),
-          minValue: withMessage(minValue(1), () => t('form:error:minimum', { min: 1 })),
+          minValue: minValue(1),
         },
       }),
     },
