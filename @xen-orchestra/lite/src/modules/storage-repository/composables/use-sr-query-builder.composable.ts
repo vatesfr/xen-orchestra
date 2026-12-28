@@ -3,6 +3,7 @@ import { percent } from '@/libs/utils.ts'
 import type { XenApiPool, XenApiSr } from '@/libs/xen-api/xen-api.types.ts'
 import { useGetPbdsInScope } from '@/modules/storage-repository/composables/sr-utils.composable.ts'
 import { getPbdsConnectionStatus } from '@/modules/storage-repository/utils/pbd.util.ts'
+import { getSrVdis } from '@/modules/storage-repository/utils/sr.util.ts'
 import { useHostStore } from '@/stores/xen-api/host.store.ts'
 import { usePbdStore } from '@/stores/xen-api/pbd.store.ts'
 import { useSrStore } from '@/stores/xen-api/sr.store.ts'
@@ -50,7 +51,7 @@ export function useSrQueryBuilder(
   const { getPbdsInScope } = useGetPbdsInScope()
   const { getPbdsForSr } = usePbdStore().subscribe()
   const { getByOpaqueRef: getHostByOpaqueRef } = useHostStore().subscribe()
-  const { getByOpaqueRef: getVdiByOpaqueRef } = useVdiStore().subscribe()
+  const { getByOpaqueRefs: getVdisByOpaqueRefs } = useVdiStore().subscribe()
 
   const srs = toComputed(rawSrs)
   const pool = toComputed(rawPool)
@@ -58,8 +59,7 @@ export function useSrQueryBuilder(
 
   const filterableSrs = computed(() =>
     srs.value.map(sr => {
-      const vdis = sr.VDIs.map(vdiRef => getVdiByOpaqueRef(vdiRef)).filter(vdi => vdi !== undefined)
-      const vdisCount = vdis.filter(vdi => !vdi.is_a_snapshot).length
+      const { vdis, snapshots } = getSrVdis(sr, getVdisByOpaqueRefs)
 
       return {
         ...sr,
@@ -69,8 +69,8 @@ export function useSrQueryBuilder(
         provisioning: getAllocationStrategy(sr) ?? 'unknown',
         isHa: isHaSr(sr, pool.value),
         hostNames: getPbdsForSr(sr.$ref).map(pbd => getHostByOpaqueRef(pbd.host)?.name_label ?? ''),
-        vdisCount,
-        snapshotVdisCount: vdis.length - vdisCount,
+        vdisCount: vdis.length,
+        snapshotVdisCount: snapshots.length,
       } satisfies SrFilterableData
     })
   )
