@@ -5,8 +5,9 @@
 // XO keeps no record of its satellites: one is a VM whose annotation carries the fingerprint of the
 // SSH keys of this XO.
 
+import { AsyncResource } from 'node:async_hooks'
 import { execFile } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -66,11 +67,23 @@ function withLock(key, fn) {
     lock = limitConcurrency(1)(fn => fn())
     locks.set(key, lock)
   }
-  return lock(fn)
+  // a call which waited is run by the one which frees its place, in the context of that one: bound,
+  // its tasks stay those of its own import
+  return lock(AsyncResource.bind(fn))
 }
 
 // when several satellites can read the disks of a VM, each import takes the next one
 let nextSatellite = 0
+
+// how many imports read a disk through a satellite: they share its attachment, which the last one
+// to be done with it detaches
+const readersByMount = new Map()
+
+// a host which is disconnected, or in maintenance, runs no satellite
+const isUsableHost = ({
+  'runtime.connectionState': connectionState,
+  'runtime.inMaintenanceMode': inMaintenanceMode,
+} = {}) => connectionState === 'connected' && String(inMaintenanceMode) !== 'true'
 
 /**
  * Reads the keys of this XO for its satellites, generating them on first use.
@@ -177,7 +190,7 @@ async function waitForSsh(identity, address, { signal }) {
       return
     }
     if (error?.code === 'ENOENT' || Date.now() >= deadline) {
-      const sshError = new Error(`the satellite ${address} does not answer on SSH: ${error?.stderr ?? error?.message}`)
+      const sshError = new Error(`the satellite ${address} does not answer on SSH: ${error?.stderr || error?.message}`)
       sshError.code = 'SATELLITE_UNREACHABLE'
       sshError.address = address
       sshError.cause = error
@@ -203,8 +216,9 @@ async function deploySatellite({ dataStore, esxi, hostId, httpRequest, identity,
     throw error
   }
 
-  // one per host and per XO: deploying again after a failure reuses the folder
-  const name = `xo-v2v-satellite-${identity.fingerprint.slice(0, 8)}-${hostId}`
+  // never the name of another one: a satellite keeps its name, and its folder, when vSphere moves it
+  // to another host, and one may then have to be deployed where it was
+  const name = `xo-v2v-satellite-${identity.fingerprint.slice(0, 8)}-${randomBytes(3).toString('hex')}`
   return Task.run({ properties: { name: `deploying a satellite on the host ${hostId}`, hostId } }, async () => {
     const descriptor = await (await httpRequest(imageUrl, { signal, timeout: IMAGE_IDLE_TIMEOUT })).text()
     const descriptorName = basename(new URL(imageUrl).pathname)
@@ -278,17 +292,26 @@ export async function acquireSatellite({
   signal,
   sourceId,
 }) {
-  const hostIds = (await esxi.listHostsAbleToAttach(fileNames, { signal })).sort()
-  if (hostIds.length === 0) {
+  const mountingHostIds = await esxi.listHostsAbleToAttach(fileNames, { signal })
+  if (mountingHostIds.length === 0) {
     const error = new Error(`no host mounts the datastores of all these disks: ${fileNames.join(', ')}`)
+    error.code = 'NO_SATELLITE_HOST'
+    throw error
+  }
+  const hosts = await esxi.search('HostSystem', ['runtime.connectionState', 'runtime.inMaintenanceMode'])
+  const hostIds = mountingHostIds.filter(hostId => isUsableHost(hosts[hostId])).sort()
+  if (hostIds.length === 0) {
+    const error = new Error(
+      `the hosts mounting the datastores of these disks are disconnected or in maintenance: ${mountingHostIds.join(', ')}`
+    )
     error.code = 'NO_SATELLITE_HOST'
     throw error
   }
 
   // two imports must not deploy, or start, the same satellite
-  return withLock(sourceId, async () => {
+  const vmId = await withLock(sourceId, async () => {
     const vms = await esxi.search('VirtualMachine', ['config.annotation', 'runtime.host', 'runtime.powerState'])
-    // a satellite of this XO, on a host which mounts the datastores of the disks
+    // a satellite of this XO, on one of the hosts able to run it and to read the disks
     const isCandidate = ({ 'config.annotation': annotation = '', 'runtime.host': hostId }) =>
       MARKER_RE.exec(annotation)?.[1] === identity.fingerprint && hostIds.includes(hostId?.$value ?? hostId)
     const candidateIds = Object.keys(vms)
@@ -316,12 +339,15 @@ export async function acquireSatellite({
     if (!isRunning) {
       await esxi.powerOn(vmId, { signal })
     }
-
-    const address = await esxi.waitForGuestAddress(vmId, { signal })
-    await waitForSsh(identity, address, { signal })
-    Task.info('reading the disks through a satellite', { address, satellite: vmId })
-    return { address, lockKey: `${sourceId}/${vmId}`, vmId }
+    return vmId
   })
+
+  // out of the lock: the imports waiting for a satellite which does not answer give up together,
+  // instead of each one waiting in its turn
+  const address = await esxi.waitForGuestAddress(vmId, { signal })
+  await waitForSsh(identity, address, { signal })
+  Task.info('reading the disks through a satellite', { address, satellite: vmId })
+  return { address, lockKey: `${sourceId}/${vmId}`, vmId }
 }
 
 /**
@@ -337,14 +363,29 @@ export async function acquireSatellite({
  */
 export async function mountDiskOnSatellite({ esxi, fileName, identity, satellite, signal }) {
   const { address, lockKey, vmId } = satellite
+  const mountKey = `${lockKey}/${fileName}`
   // a satellite has one reconfiguration at a time: two attachments would take the same slot
-  const { deviceKey, unitNumber } = await withLock(lockKey, () => esxi.attachDisk(vmId, fileName, { signal }))
+  const { deviceKey, unitNumber } = await withLock(lockKey, async () => {
+    // a disk which is already attached is not attached again: its readers share the attachment
+    const slot = await esxi.attachDisk(vmId, fileName, { signal })
+    readersByMount.set(mountKey, (readersByMount.get(mountKey) ?? 0) + 1)
+    return slot
+  })
 
   return new Disposable(
     // without the signal: a disk is detached even from an aborted import. A failure must not fail an
     // import whose data is transferred, but a disk left attached stays locked on the source
     () =>
-      withLock(lockKey, () => esxi.detachDisk(vmId, deviceKey)).catch(error => {
+      withLock(lockKey, async () => {
+        const otherReaders = readersByMount.get(mountKey) - 1
+        if (otherReaders > 0) {
+          // another import still reads it
+          readersByMount.set(mountKey, otherReaders)
+          return
+        }
+        readersByMount.delete(mountKey)
+        await esxi.detachDisk(vmId, deviceKey)
+      }).catch(error => {
         warn('failed to detach a disk from its satellite', { deviceKey, error, fileName, satellite: vmId })
         Task.warning(`the disk ${fileName} is still attached to the satellite ${vmId}: ${error.message}`)
       }),

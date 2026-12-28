@@ -1217,9 +1217,15 @@ export default class Esxi extends EventEmitter {
       const address = await this.#retrieveProperty('VirtualMachine', vmId, 'guest.ipAddress', { signal }).catch(
         error => {
           // absent as long as the tools have nothing to report
-          if (error.code !== 'NO_PROPERTY') {
+          if (error.code === 'NO_PROPERTY') {
+            return
+          }
+          // the guest keeps booting on the host: a transient failure of a single poll must not end
+          // the wait
+          if (!isRetryableError(error)) {
             throw error
           }
+          warn('failed to read the address of a VM, will poll again', { error, vmId })
         }
       )
       if (address !== undefined) {
