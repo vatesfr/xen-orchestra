@@ -101,6 +101,49 @@ export class VmBackupDirectory implements VmBackupInterface {
         }
       }
     }
+
+    await this.#addUnreferencedLineages()
+  }
+
+  // Lineages of the VDI directories no archive references (e.g. all the metadata of the VM have been deleted): no
+  // disk of theirs is active, so lineage.clean() removes them, like the unused disks of a referenced VDI directory.
+  // A directory that cannot be listed or scanned gets no lineage: nothing is removed from it.
+  async #addUnreferencedLineages(): Promise<void> {
+    let jobDirs: string[]
+    try {
+      jobDirs = await this.handler.list(`${this.rootPath}/vdis`, { prependDir: true })
+    } catch (error) {
+      if (error?.code !== 'ENOENT') {
+        this.opts.logWarn('failed to list VDI directories', { path: this.rootPath, error })
+      }
+      return
+    }
+
+    for (const jobDir of jobDirs) {
+      let vdiDirs: string[]
+      try {
+        vdiDirs = await this.handler.list(jobDir, { prependDir: true })
+      } catch (error) {
+        this.opts.logWarn('failed to list VDI directories', { path: jobDir, error })
+        continue
+      }
+
+      for (const vdiDir of vdiDirs) {
+        this.opts.signal?.throwIfAborted()
+        if (this.#uniqueLineages!.has(vdiDir)) {
+          continue
+        }
+        const lineage = new RemoteDiskLineage(this.handler, vdiDir, this.opts)
+        try {
+          await lineage.init()
+        } catch (error) {
+          if (error?.code === 'NOT_SUPPORTED') throw error
+          this.opts.logWarn('failed to scan VDI directory', { vdiDir, error })
+          continue
+        }
+        this.#uniqueLineages!.set(vdiDir, lineage)
+      }
+    }
   }
 
   getAssociatedFiles({ prefix = false }) {

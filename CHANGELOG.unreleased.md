@@ -38,6 +38,7 @@
 - [Backups/Reports] Fix the backup reports not sent by XMPP when the `transport-email` plugin is not enabled, and not sent to Slack and Icinga 2 when XMPP recipients are configured but the `transport-xmpp` plugin is not enabled (PR [#11150](https://github.com/vatesfr/xen-orchestra/pull/11150))
 - [Servers] Connecting to a pool no longer downloads all its messages twice: up to 5 MB less per connection, which matters on slow links (PR [#11062](https://github.com/vatesfr/xen-orchestra/pull/11062))
 - [Usage report] The users added and removed since the previous report are now listed, instead of always showing "No added users!" and "No removed users!" (PR [#11151](https://github.com/vatesfr/xen-orchestra/pull/11151))
+- [Backups] "Free delta disk space" and the backup cleanup now remove the disks of a VM whose backups have all been deleted, and the disks left over from a previous job or a removed disk, instead of keeping them on the backup repository forever
 
 ### Packages to release
 

@@ -1054,6 +1054,62 @@ test('it preserves VDI directory when handler.list() throws during lineage init'
   assert.ok(remaining.includes('snapshot.vhd'), 'VHD must survive when handler.list() throws during lineage init')
 })
 
+describe('VDI directories not referenced by any backup', () => {
+  const cleanVm = () =>
+    VmBackupDirectory.cleanVm(handler, rootPath, { remove: true, logWarn: () => {}, logInfo: () => {} })
+
+  test('it removes the disks of a VM whose backup metadata have all been deleted', async () => {
+    const parent = await generateVhd(`${basePath}/parent.vhd`)
+    await generateVhd(`${basePath}/child.vhd`, {
+      header: { parentUnicodeName: 'parent.vhd', parentUuid: parent.footer.uuid },
+    })
+    await generateVhd(`${basePath2}/full.vhd`)
+
+    await cleanVm()
+
+    assert.deepEqual(await handler.list(basePath), [])
+    assert.deepEqual(await handler.list(basePath2), [])
+  })
+
+  test('it only removes the disks of the unreferenced VDI directory', async () => {
+    await generateVhd(`${basePath}/referenced.vhd`)
+    await handler.writeFile(
+      `${rootPath}/metadata.json`,
+      JSON.stringify({ mode: 'delta', vhds: [`${relativePath}/referenced.vhd`] })
+    )
+    await generateVhd(`${basePath2}/orphan.vhd`)
+
+    await cleanVm()
+
+    assert.deepEqual(await handler.list(basePath), ['referenced.vhd'])
+    assert.deepEqual(await handler.list(basePath2), [])
+  })
+
+  test('it removes no disk while a backup metadata cannot be read', async () => {
+    await generateVhd(`${basePath}/referenced.vhd`)
+    const metadataPath = `${rootPath}/metadata.json`
+    await handler.writeFile(metadataPath, JSON.stringify({ mode: 'delta', vhds: [`${relativePath}/referenced.vhd`] }))
+    await generateVhd(`${basePath2}/orphan.vhd`)
+
+    const readFile = handler.readFile.bind(handler)
+    handler.readFile = async (path, ...args) => {
+      if (path.endsWith('metadata.json')) {
+        throw Object.assign(new Error('Simulated transient storage error'), { code: 'EIO' })
+      }
+      return readFile(path, ...args)
+    }
+    try {
+      await cleanVm()
+    } finally {
+      handler.readFile = readFile
+    }
+
+    assert.deepEqual(await handler.list(basePath), ['referenced.vhd'], 'the disk of the unreadable metadata is kept')
+    assert.deepEqual(await handler.list(basePath2), ['orphan.vhd'], 'no disk is removed during this run')
+    assert.ok((await handler.list(rootPath)).includes('metadata.json'), 'the unreadable metadata is kept')
+  })
+})
+
 test('it does not create nor warn about the cache when none existed, even with a count mismatch', async () => {
   // a referenced disk + its metadata, but no cache.json.gz on disk
   await generateVhd(`${basePath}/diskA1.vhd`)
