@@ -11,7 +11,7 @@
     <div class="nbd">
       <NewNetworkNbdRadio v-bind="nbdRadioBindings" />
     </div>
-    <NewNetworkButtonsSection :cancel-to :submit-label="t('action:create-internal-network')" />
+    <NewNetworkButtonsSection :cancel-to />
   </form>
 </template>
 
@@ -23,7 +23,6 @@ import NewNetworkButtonsSection from '@/modules/network/components/form/new/NewN
 import { useNewInternalNetworkForm } from '@/modules/network/form/new-internal/use-new-internal-network-form.ts'
 import type { NewInternalNetworkPayload } from '@/modules/network/jobs/internal-network-create.job.ts'
 import VtsNumberInput from '@core/components/number-input/VtsNumberInput.vue'
-import { useI18n } from 'vue-i18n'
 import type { RouteLocationRaw } from 'vue-router'
 
 defineProps<{
@@ -33,8 +32,6 @@ defineProps<{
 const emit = defineEmits<{
   create: [data: NewInternalNetworkPayload]
 }>()
-
-const { t } = useI18n()
 
 const {
   poolInputBindings,

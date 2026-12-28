@@ -1,16 +1,16 @@
 <template>
   <UiDrawer class="new-internal-network-drawer" @confirm="handleConfirm()" @dismiss="emit('cancel')">
-    <template #title>{{ t('new-network:add-internal') }}</template>
+    <template #title>{{ t('action:create-host-internal-network') }}</template>
 
     <template #content>
-      <UiTitle>{{ t('configuration') }}</UiTitle>
+      <UiTitle>{{ t('general-information') }}</UiTitle>
       <VtsRequiredHint class="required-hint" />
       <NewInternalNetworkForm ref="form" :pool-id />
     </template>
 
     <template #buttons>
       <VtsOverlayCancelButton @click="emit('cancel')" />
-      <VtsOverlayConfirmButton>{{ t('action:create-internal-network') }}</VtsOverlayConfirmButton>
+      <VtsOverlayConfirmButton>{{ t('action:create') }}</VtsOverlayConfirmButton>
     </template>
   </UiDrawer>
 </template>

@@ -1,8 +1,8 @@
 import SetProxyDrawer from '@/modules/appliance/components/drawer/SetProxyDrawer.vue'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
-import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { getInputWrapper } from '@core-test/find-input-labels.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
 function mountDrawer() {

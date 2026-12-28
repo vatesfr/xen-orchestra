@@ -8,3 +8,7 @@ export function mergeInputWrapperMessages(...messages: (InputWrapperMessage | un
 export function toDangerMessage(content: string) {
   return { content, accent: 'danger' as const } satisfies InputWrapperMessage
 }
+
+export function toWarningMessage(content: string) {
+  return { content, accent: 'warning' as const } satisfies InputWrapperMessage
+}
