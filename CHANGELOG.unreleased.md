@@ -36,7 +36,7 @@
 - [XO6/User/Group] The users and groups cards of the side panel no longer show "0" and "No users attached" or "No group attached" while they load (PR [#11125](https://github.com/vatesfr/xen-orchestra/pull/11125))
 - [XO6/Tables] Tables and task lists with thousands of rows no longer freeze or crash the browser when all their rows are shown (PR [#11132](https://github.com/vatesfr/xen-orchestra/pull/11132))
 - [Backups/Reports] Fix the backup reports not sent by XMPP when the `transport-email` plugin is not enabled, and not sent to Slack and Icinga 2 when XMPP recipients are configured but the `transport-xmpp` plugin is not enabled (PR [#11150](https://github.com/vatesfr/xen-orchestra/pull/11150))
-- [Schedules] Cron patterns with a range ending on Sunday (`6-7`, `fri-sun`, `0-7`, `1-7`) or wrapping past the end of a field (`22-2`), which can be set from the REST API and `xo-cli`, now match the full range (note: existing saved schedules using these patterns will run more often than before), and a step of 0 (`*/0`) is rejected instead of looping forever (PR [#11147](https://github.com/vatesfr/xen-orchestra/pull/11147))
+- [Schedules] Cron patterns with a range ending on Sunday (`6-7`, `fri-sun`, `0-7`) or going past the end of a field (`22-2`), which can be set from the REST API and `xo-cli`, now run at the expected times, and a step of 0 (`*/0`) is rejected instead of looping forever. Some saved schedules will run more often: `0-7` now runs every day instead of only on Sunday, and a range of days ending on Sunday combined with a day of the month (`0 2 1 * 1-7`) now also runs on those days (PR [#11147](https://github.com/vatesfr/xen-orchestra/pull/11147))
 
 ### Packages to release
 
