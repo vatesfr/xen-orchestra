@@ -13,7 +13,7 @@ export const useXoUserPasswordChangeJob = defineJob('user.change-password', [cha
 
   return {
     async run(payload) {
-      await fetchPost('users/me/password', payload)
+      await fetchPost('users/me/actions/change_password', payload)
     },
 
     validate(isRunning, payload) {

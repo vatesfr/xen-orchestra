@@ -1,3 +1,7 @@
+import {
+  type AccountEditField,
+  useAccountEditPrivileges,
+} from '@/modules/account/composables/use-account-edit-privileges.composable.ts'
 import type { EditXoUserPayload } from '@/modules/user/jobs/xo-user-edit.job.ts'
 import { required, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
@@ -22,13 +26,24 @@ export function useEditAccountForm(user: XoUser) {
     email: user.email,
   })
 
-  const { useField, validate } = useValidatedForm(formData, {
+  const { useField, validate, isChanged, isEdited } = useValidatedForm(formData, {
     errors: {
       onSubmit: () => ({
         username: { required: withMessage(required, () => t('username-required')) },
+        email: { required: withMessage(required, () => t('email-mandatory')) },
       }),
     },
   })
+
+  const { restrictedFields } = useAccountEditPrivileges(user)
+
+  function isRestricted(field: AccountEditField) {
+    return restrictedFields.value.includes(field)
+  }
+
+  function getDisabledReason(field: AccountEditField) {
+    return isRestricted(field) ? t('permission-required') : undefined
+  }
 
   async function validateAndBuildPayload(): Promise<EditXoUserPayload | undefined> {
     const valid = await validate()
@@ -38,18 +53,40 @@ export function useEditAccountForm(user: XoUser) {
     }
 
     return {
-      username: formData.username,
-      firstname: formData.firstname,
-      lastname: formData.lastname,
-      ...(formData.email !== user.email && { email: formData.email }),
+      ...(isChanged('username') && { username: formData.username }),
+      ...(isChanged('firstname') && { firstname: formData.firstname }),
+      ...(isChanged('lastname') && { lastname: formData.lastname }),
+      ...(isChanged('email') && { name: formData.email }),
     }
   }
 
   return {
     validateAndBuildPayload,
-    usernameInputBindings: useField('username', () => ({ label: t('username'), required: true })),
-    firstnameInputBindings: useField('firstname', () => ({ label: t('first-name') })),
-    lastnameInputBindings: useField('lastname', () => ({ label: t('last-name') })),
-    emailInputBindings: useField('email', () => ({ label: t('email-address') })),
+    usernameInputBindings: useField('username', () => ({
+      label: t('username'),
+      required: true,
+      edited: isEdited('username'),
+      disabled: isRestricted('username'),
+      disabledReason: getDisabledReason('username'),
+    })),
+    firstnameInputBindings: useField('firstname', () => ({
+      label: t('first-name'),
+      edited: isEdited('firstname'),
+      disabled: isRestricted('firstname'),
+      disabledReason: getDisabledReason('firstname'),
+    })),
+    lastnameInputBindings: useField('lastname', () => ({
+      label: t('last-name'),
+      edited: isEdited('lastname'),
+      disabled: isRestricted('lastname'),
+      disabledReason: getDisabledReason('lastname'),
+    })),
+    emailInputBindings: useField('email', () => ({
+      label: t('email-address'),
+      required: true,
+      edited: isEdited('email'),
+      disabled: isRestricted('email'),
+      disabledReason: getDisabledReason('email'),
+    })),
   }
 }

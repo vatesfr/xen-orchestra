@@ -1,25 +1,19 @@
 import AccountEditButton from '@/modules/account/components/actions/edit/AccountEditButton.vue'
-import type { useEditAccount } from '@/modules/account/composables/use-edit-account.composable.ts'
+import { useEditAccount } from '@/modules/account/composables/use-edit-account.composable.ts'
 import { createUser } from '@/test/create-user.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 import type { XoUser } from '@vates/types'
 import { mount } from '@vue/test-utils'
 import { ref, toValue } from 'vue'
 
-const { useEdit, edit } = vi.hoisted(() => ({
-  useEdit: vi.fn(),
-  edit: vi.fn(),
-}))
+const useEdit = mockedExport(useEditAccount)
 
-// The composable runs the edit job, which calls the REST API
-vi.mock(import('@/modules/account/composables/use-edit-account.composable.ts'), () => ({
-  useEditAccount: useEdit as unknown as typeof useEditAccount,
-}))
+const edit = vi.fn()
 
 beforeEach(() => {
-  useEdit.mockReset()
   edit.mockReset()
 
   mockEdit()
@@ -28,13 +22,15 @@ beforeEach(() => {
 function mockEdit({
   canRun = true,
   isRunning = false,
+  isRestricted = false,
   errorMessage,
-}: { canRun?: boolean; isRunning?: boolean; errorMessage?: string } = {}) {
+}: { canRun?: boolean; isRunning?: boolean; isRestricted?: boolean; errorMessage?: string } = {}) {
   useEdit.mockReturnValue({
     editAccount: edit,
     canEditAccount: ref(canRun),
     isEditingAccount: ref(isRunning),
     editAccountErrorMessage: ref(errorMessage),
+    isEditAccountRestricted: ref(isRestricted),
   })
 }
 
@@ -80,4 +76,10 @@ it('shows the button as busy while the account is being edited', () => {
   mockEdit({ isRunning: true })
 
   expect(mountButton().getComponent(VtsActionButton).props('busy')).toBe(true)
+})
+
+it('restricts the button when the user is not allowed to edit the account', () => {
+  mockEdit({ isRestricted: true })
+
+  expect(mountButton().getComponent(VtsActionButton).props('restricted')).toBe(true)
 })

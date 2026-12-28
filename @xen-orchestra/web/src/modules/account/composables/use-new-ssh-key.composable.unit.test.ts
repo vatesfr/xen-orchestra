@@ -1,12 +1,12 @@
 import { useNewSshKey } from '@/modules/account/composables/use-new-ssh-key.composable.ts'
-import type { useXoSshKeyCreateJob } from '@/modules/account/jobs/xo-ssh-key-create.job.ts'
+import { useXoSshKeyCreateJob } from '@/modules/account/jobs/xo-ssh-key-create.job.ts'
 import type { SshKey } from '@/modules/account/types/ssh-key.type.ts'
 import { createJobResult } from '@/test/create-job-result.ts'
 import { createUser, createUserWithSshKeys } from '@/test/create-user.ts'
-import { overlayMock } from '@/test/mock-overlay.ts'
-import { userResourceMock } from '@/test/mock-xo-user.ts'
+import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import type { XoUser } from '@vates/types'
 import { type Ref, ref } from 'vue'
@@ -18,25 +18,17 @@ type OverlayOptions = {
   }
 }
 
-const { useCreateJob, run } = vi.hoisted(() => ({
-  useCreateJob: vi.fn(),
-  run: vi.fn(),
-}))
+const useCreateJob = mockedExport(useXoSshKeyCreateJob)
 
-vi.mock(import('@/modules/account/jobs/xo-ssh-key-create.job.ts'), () => ({
-  useXoSshKeyCreateJob: useCreateJob as unknown as typeof useXoSshKeyCreateJob,
-}))
+const run = vi.fn()
 
-vi.mock(import('@/modules/user/remote-resources/use-xo-user.ts'), () => import('@/test/mock-xo-user.ts'))
-
-vi.mock(import('@core/packages/overlay/use-overlay.ts'), () => import('@/test/mock-overlay.ts'))
+mockOverlay()
 
 const PAYLOAD: SshKey = { title: 'Laptop', key: 'ssh-ed25519 AAAA laptop' }
 
 beforeEach(() => {
-  useCreateJob.mockReset().mockReturnValue(createJobResult(run))
+  useCreateJob.mockReturnValue(createJobResult(run))
   run.mockReset()
-  userResourceMock.reset()
   overlayMock.reset()
 
   silenceConsoleError()
@@ -107,24 +99,34 @@ describe('openNewSshKeyDrawer', () => {
 })
 
 describe('onConfirm', () => {
-  it('runs the job with the confirmed SSH key, reloads the user, then closes the drawer', async () => {
+  it('runs the job with the confirmed SSH key, then closes the drawer', async () => {
     run.mockImplementation(async () => expect(getJobArgs().payload.value).toEqual(PAYLOAD))
     mountNewSshKey()
 
     const response = await overlayMock.getOverlay<OverlayOptions>().events.onConfirm(PAYLOAD)
 
     expect(run).toHaveBeenCalledOnce()
-    expect(userResourceMock.forceReload).toHaveBeenCalledOnce()
     expect(response).toBeUndefined()
   })
 
-  it('keeps the drawer open and does not reload the user when the job fails', async () => {
+  it('keeps the drawer open when the job fails', async () => {
     run.mockRejectedValue(new Error('Creation failed'))
     mountNewSshKey()
 
     const response = await overlayMock.getOverlay<OverlayOptions>().events.onConfirm(PAYLOAD)
 
     expect(response).toBe(KEEP_OVERLAY_OPEN)
-    expect(userResourceMock.forceReload).not.toHaveBeenCalled()
   })
+})
+
+it('exposes whether the SSH key is being created', () => {
+  useCreateJob.mockReturnValue(createJobResult(run, { canRun: false, isRunning: true }))
+
+  expect(mountNewSshKey().isCreatingSshKey).toBe(true)
+})
+
+it('exposes whether the job is restricted', () => {
+  useCreateJob.mockReturnValue(createJobResult(run, { canRun: false, isRestricted: true }))
+
+  expect(mountNewSshKey().isNewSshKeyRestricted).toBe(true)
 })

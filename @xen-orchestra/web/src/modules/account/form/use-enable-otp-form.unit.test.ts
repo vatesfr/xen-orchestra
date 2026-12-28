@@ -1,8 +1,9 @@
 import { useEnableOtpForm } from '@/modules/account/form/use-enable-otp-form.ts'
 import { createUser } from '@/test/create-user.ts'
-import { dangerMessage, requiredMessage } from '@/test/form-messages.ts'
+import { requiredMessage } from '@/test/form-messages.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { NOW } from '@/test/now.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { generate, generateURI } from 'otplib'
 import { toDataURL } from 'qrcode'
 
@@ -38,33 +39,35 @@ describe('qrCodeUrl', () => {
   })
 })
 
-describe('validateAndGetSecret', () => {
-  it('returns the secret when the code is valid', async () => {
+describe('validateAndBuildPayload', () => {
+  it('builds the payload from the secret and the code when the code is valid', async () => {
     const form = mountEnableOtpForm()
-    form.codeInputBindings['onUpdate:modelValue'](await getCodeAt(form, NOW / 1000))
+    const otp = await getCodeAt(form, NOW / 1000)
+    form.codeInputBindings['onUpdate:modelValue'](otp)
 
-    expect(await form.validateAndGetSecret()).toBe(form.secret)
+    expect(await form.validateAndBuildPayload()).toEqual({ secret: form.secret, otp })
   })
 
   it('accepts the code of the previous period', async () => {
     const form = mountEnableOtpForm()
-    form.codeInputBindings['onUpdate:modelValue'](await getCodeAt(form, NOW / 1000 - PERIOD))
+    const otp = await getCodeAt(form, NOW / 1000 - PERIOD)
+    form.codeInputBindings['onUpdate:modelValue'](otp)
 
-    expect(await form.validateAndGetSecret()).toBe(form.secret)
+    expect(await form.validateAndBuildPayload()).toEqual({ secret: form.secret, otp })
   })
 
   it('rejects the code of two periods ago', async () => {
     const form = mountEnableOtpForm()
     form.codeInputBindings['onUpdate:modelValue'](await getCodeAt(form, NOW / 1000 - 2 * PERIOD))
 
-    expect(await form.validateAndGetSecret()).toBeUndefined()
-    expect(form.codeInputBindings.error).toEqual(dangerMessage(form.t('invalid-code')))
+    expect(await form.validateAndBuildPayload()).toBeUndefined()
+    expect(form.codeInputBindings.error).toEqual(toDangerMessage(form.t('invalid-code')))
   })
 
   it('rejects an empty code', async () => {
     const form = mountEnableOtpForm()
 
-    expect(await form.validateAndGetSecret()).toBeUndefined()
+    expect(await form.validateAndBuildPayload()).toBeUndefined()
     expect(form.codeInputBindings.error).toEqual(requiredMessage())
   })
 
@@ -72,7 +75,7 @@ describe('validateAndGetSecret', () => {
     const form = mountEnableOtpForm()
     form.codeInputBindings['onUpdate:modelValue']('abc')
 
-    expect(await form.validateAndGetSecret()).toBeUndefined()
-    expect(form.codeInputBindings.error).toEqual(dangerMessage(form.t('invalid-code')))
+    expect(await form.validateAndBuildPayload()).toBeUndefined()
+    expect(form.codeInputBindings.error).toEqual(toDangerMessage(form.t('invalid-code')))
   })
 })

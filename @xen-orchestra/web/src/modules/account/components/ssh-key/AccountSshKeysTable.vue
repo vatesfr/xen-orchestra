@@ -78,10 +78,11 @@ const { HeadCells, BodyCells } = useSshKeyColumns({
   body: (sshKey: SshKey) => {
     const { copy, isSupported } = useCopyToClipboard(() => sshKey.key)
 
-    const { deleteSshKeys, canDeleteSshKeys, isDeletingSshKeys, deleteSshKeysErrorMessage } = useSshKeyDelete(
-      () => user,
-      () => [sshKey]
-    )
+    const { deleteSshKeys, canDeleteSshKeys, isDeletingSshKeys, deleteSshKeysErrorMessage, isDeleteSshKeysRestricted } =
+      useSshKeyDelete(
+        () => user,
+        () => [sshKey]
+      )
 
     return {
       checkbox: r =>
@@ -107,6 +108,7 @@ const { HeadCells, BodyCells } = useSshKeyColumns({
             disabled: !canDeleteSshKeys.value,
             busy: isDeletingSshKeys.value,
             hint: deleteSshKeysErrorMessage.value,
+            restricted: isDeleteSshKeysRestricted.value,
             accent: 'danger',
             separator: true,
           },

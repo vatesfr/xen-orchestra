@@ -1,24 +1,23 @@
 import { useXoSshKeyCreateJob } from '@/modules/account/jobs/xo-ssh-key-create.job.ts'
 import type { SshKey } from '@/modules/account/types/ssh-key.type.ts'
-import type { fetchPatch } from '@/shared/utils/fetch.util.ts'
+import { fetchPatch } from '@/shared/utils/fetch.util.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createUser, createUserWithSshKeys } from '@/test/create-user.ts'
 import { t } from '@/test/i18n.ts'
 import { expectJobRunning } from '@/test/job-running.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
+import { mockXoUser, userResourceMock } from '@/test/mock-xo-user.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 import type { XoUser } from '@vates/types'
 
-const { patch } = vi.hoisted(() => ({
-  patch: vi.fn(),
-}))
+const patch = mockedExport(fetchPatch)
 
-vi.mock(import('@/shared/utils/fetch.util.ts'), () => ({
-  fetchPatch: patch as unknown as typeof fetchPatch,
-}))
+mockXoUser()
 
 beforeEach(() => {
-  patch.mockReset()
-
   patch.mockResolvedValue(undefined)
+  userResourceMock.reset()
 })
 
 const existingKey: SshKey = { title: 'Laptop', key: 'ssh-rsa AAA' }
@@ -43,6 +42,31 @@ describe('run', () => {
     await mountCreateJob(user).run()
 
     expect(patch).toHaveBeenCalledWith(`users/${user.id}`, { preferences: { sshKeys: [newKey] } })
+  })
+
+  it('keeps the other preferences, except the OTP secret the API refuses', async () => {
+    const filters = { VM: { running: 'power_state:running' } }
+    const user = createUser({ preferences: { filters, otp: 'SECRET', sshKeys: [existingKey] } })
+
+    await mountCreateJob(user).run()
+
+    expect(patch).toHaveBeenCalledWith(`users/${user.id}`, { preferences: { filters, sshKeys: [existingKey, newKey] } })
+  })
+
+  it('reloads the user once the request succeeded', async () => {
+    patch.mockImplementation(async () => expect(userResourceMock.forceReload).not.toHaveBeenCalled())
+
+    await mountCreateJob(createUser()).run()
+
+    expect(userResourceMock.forceReload).toHaveBeenCalledOnce()
+  })
+
+  it('propagates the error of the request, without reloading the user', async () => {
+    const error = new Error('request failed')
+    patch.mockRejectedValue(error)
+
+    await expect(mountCreateJob(createUser()).run()).rejects.toBe(error)
+    expect(userResourceMock.forceReload).not.toHaveBeenCalled()
   })
 })
 
@@ -83,5 +107,17 @@ describe('validate', () => {
     patch.mockReturnValue(new Promise(() => {}))
 
     expectJobRunning(mountCreateJob(createUser()), t('job:create:in-progress'))
+  })
+
+  it('is restricted for a user without the privilege to update the preferences', () => {
+    currentUserMock.logInUser()
+
+    expect(mountCreateJob(createUser()).isRestricted).toBe(true)
+  })
+
+  it('is not restricted for a user with the privilege to update the preferences', () => {
+    currentUserMock.logInUser([createPrivilege({ resource: 'user', action: 'update:preferences' })])
+
+    expect(mountCreateJob(createUser()).isRestricted).toBe(false)
   })
 })

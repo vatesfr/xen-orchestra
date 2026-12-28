@@ -1,18 +1,13 @@
 <template>
-  <UiDrawer @confirm="emit('confirm', buildPayload())" @dismiss="emit('cancel')">
-    <template #title>{{ token ? t('action:edit-authentication-token') : t('action:new-authentication-token') }}</template>
+  <UiDrawer @confirm="onConfirm()" @dismiss="emit('cancel')">
+    <template #title>
+      {{ token ? t('action:edit-authentication-token') : t('action:new-authentication-token') }}
+    </template>
 
     <template #content>
       <div class="form">
-        <FormTextInput v-model="formData.description" :label="t('description')" />
-        <AuthenticationTokenFormDateInput
-          v-if="!token"
-          v-model="formData.expirationDate"
-          :label="t('expiration-date')"
-          :info="t('authentication-token-expiration-info')"
-          :min="minExpirationDate"
-          :max="maxExpirationDate"
-        />
+        <FormTextInput v-bind="descriptionInputBindings" />
+        <AuthenticationTokenFormDateInput v-if="!token" v-bind="expirationDateInputBindings" />
       </div>
     </template>
 
@@ -48,7 +43,16 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const { formData, minExpirationDate, maxExpirationDate, buildPayload } = useAuthenticationTokenForm(token)
+const { descriptionInputBindings, expirationDateInputBindings, validateAndBuildPayload } =
+  useAuthenticationTokenForm(token)
+
+async function onConfirm() {
+  const payload = await validateAndBuildPayload()
+
+  if (payload !== undefined) {
+    emit('confirm', payload)
+  }
+}
 </script>
 
 <style lang="postcss" scoped>

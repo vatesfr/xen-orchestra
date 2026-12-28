@@ -1,6 +1,5 @@
 import { useXoSshKeyDeleteJob } from '@/modules/account/jobs/xo-ssh-key-delete.job.ts'
 import type { SshKey } from '@/modules/account/types/ssh-key.type.ts'
-import { useXoUserResource } from '@/modules/user/remote-resources/use-xo-user.ts'
 import { useDeleteModal } from '@core/composables/modals/use-delete-modal.ts'
 import { useTypeToConfirmModal } from '@core/composables/modals/use-type-to-confirm-modal.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
@@ -14,17 +13,16 @@ export function useSshKeyDelete(rawUser: MaybeRefOrGetter<XoUser>, rawSshKeys: M
 
   const { t } = useI18n()
 
-  const { $context } = useXoUserResource({}, () => 'me')
-
   const {
     run,
     canRun: canDeleteSshKeys,
     isRunning: isDeletingSshKeys,
     errorMessage: deleteSshKeysErrorMessage,
+    isRestricted: isDeleteSshKeysRestricted,
   } = useXoSshKeyDeleteJob(user, sshKeys)
 
   function remove() {
-    run({ detached: true, onSuccess: () => $context.forceReload() })
+    run({ detached: true })
   }
 
   const { open: openDeleteModal } = useDeleteModal()
@@ -37,6 +35,7 @@ export function useSshKeyDelete(rawUser: MaybeRefOrGetter<XoUser>, rawSshKeys: M
     if (count === 1) {
       return openDeleteModal({
         props: {
+          accent: 'danger',
           subject: sshKeys.value[0]?.title || t('n-ssh-keys', 1),
           confirmLabel: t('action:delete'),
         },
@@ -48,8 +47,8 @@ export function useSshKeyDelete(rawUser: MaybeRefOrGetter<XoUser>, rawSshKeys: M
 
     return openTypeToConfirmModal({
       props: {
-        accent: 'warning',
-        icon: 'status:warning-picto',
+        accent: 'danger',
+        icon: 'status:danger-picto',
         title: t('modal:ssh-key-delete-title', { n: count }),
         description: t('modal:ssh-key-delete-message'),
         confirmationText: t('n-ssh-keys', { n: count }),
@@ -66,5 +65,6 @@ export function useSshKeyDelete(rawUser: MaybeRefOrGetter<XoUser>, rawSshKeys: M
     canDeleteSshKeys,
     isDeletingSshKeys,
     deleteSshKeysErrorMessage,
+    isDeleteSshKeysRestricted,
   }
 }

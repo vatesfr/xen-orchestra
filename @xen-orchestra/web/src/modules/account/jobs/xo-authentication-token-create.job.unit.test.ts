@@ -2,22 +2,15 @@ import {
   type NewAuthenticationTokenPayload,
   useXoAuthenticationTokenCreateJob,
 } from '@/modules/account/jobs/xo-authentication-token-create.job.ts'
-import type { fetchPost } from '@/shared/utils/fetch.util.ts'
+import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { t } from '@/test/i18n.ts'
 import { expectJobRunning } from '@/test/job-running.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 
-const { post } = vi.hoisted(() => ({
-  post: vi.fn(),
-}))
-
-vi.mock(import('@/shared/utils/fetch.util.ts'), () => ({
-  fetchPost: post as unknown as typeof fetchPost,
-}))
+const post = mockedExport(fetchPost)
 
 beforeEach(() => {
-  post.mockReset()
-
   post.mockResolvedValue(undefined)
 })
 

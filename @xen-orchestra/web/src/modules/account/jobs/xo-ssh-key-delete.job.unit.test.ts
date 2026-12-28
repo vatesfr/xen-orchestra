@@ -1,24 +1,23 @@
 import { useXoSshKeyDeleteJob } from '@/modules/account/jobs/xo-ssh-key-delete.job.ts'
 import type { SshKey } from '@/modules/account/types/ssh-key.type.ts'
-import type { fetchPatch } from '@/shared/utils/fetch.util.ts'
-import { createUserWithSshKeys } from '@/test/create-user.ts'
+import { fetchPatch } from '@/shared/utils/fetch.util.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
+import { createUser, createUserWithSshKeys } from '@/test/create-user.ts'
 import { t } from '@/test/i18n.ts'
 import { expectJobRunning } from '@/test/job-running.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
+import { mockXoUser, userResourceMock } from '@/test/mock-xo-user.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 import type { XoUser } from '@vates/types'
 
-const { patch } = vi.hoisted(() => ({
-  patch: vi.fn(),
-}))
+const patch = mockedExport(fetchPatch)
 
-vi.mock(import('@/shared/utils/fetch.util.ts'), () => ({
-  fetchPatch: patch as unknown as typeof fetchPatch,
-}))
+mockXoUser()
 
 beforeEach(() => {
-  patch.mockReset()
-
   patch.mockResolvedValue(undefined)
+  userResourceMock.reset()
 })
 
 const firstKey: SshKey = { title: 'Laptop', key: 'ssh-rsa AAA' }
@@ -49,6 +48,31 @@ describe('run', () => {
 
     expect(patch).toHaveBeenCalledWith(`users/${user.id}`, { preferences: { sshKeys: [secondKey, thirdKey] } })
   })
+
+  it('keeps the other preferences, except the OTP secret the API refuses', async () => {
+    const filters = { VM: { running: 'power_state:running' } }
+    const user = createUser({ preferences: { filters, otp: 'SECRET', sshKeys: [firstKey, secondKey] } })
+
+    await mountDeleteJob(user, [firstKey]).run()
+
+    expect(patch).toHaveBeenCalledWith(`users/${user.id}`, { preferences: { filters, sshKeys: [secondKey] } })
+  })
+
+  it('reloads the user once the request succeeded', async () => {
+    patch.mockImplementation(async () => expect(userResourceMock.forceReload).not.toHaveBeenCalled())
+
+    await mountDeleteJob(user, [firstKey]).run()
+
+    expect(userResourceMock.forceReload).toHaveBeenCalledOnce()
+  })
+
+  it('propagates the error of the request, without reloading the user', async () => {
+    const error = new Error('request failed')
+    patch.mockRejectedValue(error)
+
+    await expect(mountDeleteJob(user, [firstKey]).run()).rejects.toBe(error)
+    expect(userResourceMock.forceReload).not.toHaveBeenCalled()
+  })
 })
 
 describe('validate', () => {
@@ -77,5 +101,17 @@ describe('validate', () => {
     patch.mockReturnValue(new Promise(() => {}))
 
     expectJobRunning(mountDeleteJob(user, [firstKey]), t('job:delete:in-progress'))
+  })
+
+  it('is restricted for a user without the privilege to update the preferences', () => {
+    currentUserMock.logInUser()
+
+    expect(mountDeleteJob(user, [firstKey]).isRestricted).toBe(true)
+  })
+
+  it('is not restricted for a user with the privilege to update the preferences', () => {
+    currentUserMock.logInUser([createPrivilege({ resource: 'user', action: 'update:preferences' })])
+
+    expect(mountDeleteJob(user, [firstKey]).isRestricted).toBe(false)
   })
 })

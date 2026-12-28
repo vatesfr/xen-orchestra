@@ -1,20 +1,16 @@
 import { useXoAuthenticationTokenForgetJob } from '@/modules/account/jobs/xo-authentication-token-forget.job.ts'
-import type { fetchDelete } from '@/shared/utils/fetch.util.ts'
+import { fetchDelete } from '@/shared/utils/fetch.util.ts'
 import { createAuthenticationToken } from '@/test/create-authentication-token.ts'
 import { t } from '@/test/i18n.ts'
 import { expectJobRunning } from '@/test/job-running.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 import type { XoAuthenticationToken } from '@vates/types'
 
-const { remove } = vi.hoisted(() => ({ remove: vi.fn() }))
-
-vi.mock(import('@/shared/utils/fetch.util.ts'), () => ({
-  fetchDelete: remove as unknown as typeof fetchDelete,
-}))
+const remove = mockedExport(fetchDelete)
 
 beforeEach(() => {
-  remove.mockReset()
   document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
 
   remove.mockResolvedValue(undefined)

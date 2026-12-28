@@ -1,22 +1,24 @@
 import EnableOtpDrawer from '@/modules/account/components/drawer/EnableOtpDrawer.vue'
 import { createUser } from '@/test/create-user.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
-import { findInputLabels } from '@/test/find-input-labels.ts'
-import { findInputMessages } from '@/test/find-input-messages.ts'
+import { findInputLabels, getInputMessage } from '@/test/find-input-labels.ts'
 import { findTitles } from '@/test/find-titles.ts'
+import { requiredMessage } from '@/test/form-messages.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
+import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiTag from '@core/components/ui/tag/UiTag.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { flushPromises, mount } from '@vue/test-utils'
 import { generate, generateURI } from 'otplib'
 import { toDataURL } from 'qrcode'
 
 const user = createUser()
 
-async function mountDrawer({ settled = true } = {}) {
+async function mountDrawer({ settled = true, wrongCode = false } = {}) {
   const wrapper = mount(EnableOtpDrawer, {
-    props: { user },
+    props: { user, wrongCode },
     global: createGlobalTestConfig(),
   })
 
@@ -49,7 +51,11 @@ it('has a section to scan the QR code and one to enter the verification code', a
 
 it('shows the QR code of the secret', async () => {
   const wrapper = await mountDrawer()
-  const expected = await toDataURL(generateURI({ issuer: 'Xen Orchestra', label: user.email, secret: getSecret(wrapper) }))
+  const expected = await toDataURL(
+    generateURI({ issuer: 'Xen Orchestra', label: user.email, secret: getSecret(wrapper) })
+  )
+
+  await vi.waitFor(() => expect(wrapper.find('img').exists()).toBe(true))
 
   expect(wrapper.get('img').attributes()).toMatchObject({ src: expected, alt: t('otp-qr-code-alt') })
 })
@@ -65,7 +71,6 @@ it('shows the secret to enter manually, with a button to copy it', async () => {
 
   expect(getSecret(wrapper)).not.toBe('')
   expect(wrapper.getComponent(VtsCopyButton).props('value')).toBe(getSecret(wrapper))
-  expect(findInputMessages(wrapper)).toContain(t('otp-secret-manual'))
 })
 
 it('asks for the verification code', async () => {
@@ -89,14 +94,15 @@ it('cancels from the cancel button', async () => {
   expect(wrapper.emitted('confirm')).toBeUndefined()
 })
 
-it('confirms with the secret when the code is valid', async () => {
+it('confirms with the secret and the code when the code is valid', async () => {
   const wrapper = await mountDrawer()
   const secret = getSecret(wrapper)
-  await fillCode(wrapper, await generate({ secret }))
+  const otp = await generate({ secret })
+  await fillCode(wrapper, otp)
 
   await submitDrawer(wrapper)
 
-  expect(wrapper.emitted('confirm')).toEqual([[secret]])
+  expect(wrapper.emitted('confirm')).toEqual([[{ secret, otp }]])
 })
 
 it('does not confirm when the code is invalid', async () => {
@@ -106,7 +112,7 @@ it('does not confirm when the code is invalid', async () => {
   await submitDrawer(wrapper)
 
   expect(wrapper.emitted('confirm')).toBeUndefined()
-  expect(findInputMessages(wrapper)).toContain(t('invalid-code'))
+  expect(getInputMessage(wrapper, t('verification-code'))).toEqual([toDangerMessage(t('invalid-code'))])
 })
 
 it('does not confirm when no code is entered', async () => {
@@ -115,5 +121,15 @@ it('does not confirm when no code is entered', async () => {
   await submitDrawer(wrapper)
 
   expect(wrapper.emitted('confirm')).toBeUndefined()
-  expect(findInputMessages(wrapper)).toContain(t('form:error:required'))
+  expect(getInputMessage(wrapper, t('verification-code'))).toEqual([requiredMessage()])
+})
+
+it('shows no error by default', async () => {
+  expect((await mountDrawer()).findComponent(UiAlert).exists()).toBe(false)
+})
+
+it('tells when the server refused the code', async () => {
+  const wrapper = await mountDrawer({ wrongCode: true })
+
+  expect(wrapper.getComponent(UiAlert).text()).toBe(t('invalid-code'))
 })

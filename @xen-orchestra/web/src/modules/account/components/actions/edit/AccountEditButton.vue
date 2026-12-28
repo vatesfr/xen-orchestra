@@ -6,6 +6,7 @@
     icon="action:edit"
     :disabled="!canEditAccount"
     :busy="isEditingAccount"
+    :restricted="isEditAccountRestricted"
     @click="editAccount()"
   >
     {{ t('action:edit') }}
@@ -24,5 +25,6 @@ const { user } = defineProps<{
 
 const { t } = useI18n()
 
-const { editAccount, canEditAccount, isEditingAccount, editAccountErrorMessage } = useEditAccount(() => user)
+const { editAccount, canEditAccount, isEditingAccount, editAccountErrorMessage, isEditAccountRestricted } =
+  useEditAccount(() => user)
 </script>

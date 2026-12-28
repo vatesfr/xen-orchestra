@@ -1,23 +1,17 @@
 import AccountEditPasswordButton from '@/modules/account/components/actions/edit-password/AccountEditPasswordButton.vue'
-import type { useEditAccountPassword } from '@/modules/account/composables/use-edit-account-password.composable.ts'
+import { useEditAccountPassword } from '@/modules/account/composables/use-edit-account-password.composable.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 
-const { useEditPassword, editPassword } = vi.hoisted(() => ({
-  useEditPassword: vi.fn(),
-  editPassword: vi.fn(),
-}))
+const useEditPassword = mockedExport(useEditAccountPassword)
 
-// The composable runs the password change job, which calls the REST API
-vi.mock(import('@/modules/account/composables/use-edit-account-password.composable.ts'), () => ({
-  useEditAccountPassword: useEditPassword as unknown as typeof useEditAccountPassword,
-}))
+const editPassword = vi.fn()
 
 beforeEach(() => {
-  useEditPassword.mockReset()
   editPassword.mockReset()
 
   mockEditPassword()

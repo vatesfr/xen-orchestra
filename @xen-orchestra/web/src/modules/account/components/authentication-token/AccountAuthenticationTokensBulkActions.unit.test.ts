@@ -1,8 +1,9 @@
 import AccountAuthenticationTokensBulkActions from '@/modules/account/components/authentication-token/AccountAuthenticationTokensBulkActions.vue'
-import type { useAuthenticationTokenForget } from '@/modules/account/composables/use-authentication-token-forget.composable.ts'
+import { useAuthenticationTokenForget } from '@/modules/account/composables/use-authentication-token-forget.composable.ts'
 import { createAuthenticationToken } from '@/test/create-authentication-token.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 import type { ActionItem } from '@core/components/menu/VtsActionsMenu.vue'
 import VtsTableBulkActions from '@core/components/table/VtsTableBulkActions.vue'
 import type { XoAuthenticationToken } from '@vates/types'
@@ -11,19 +12,13 @@ import { ref, toValue } from 'vue'
 
 type MockedForgetState = { canRun?: boolean; isRunning?: boolean; errorMessage?: string }
 
-const { useForget, forget, forgetState } = vi.hoisted(() => ({
-  useForget: vi.fn(),
-  forget: vi.fn(),
-  forgetState: { current: {} as MockedForgetState },
-}))
+const useForget = mockedExport(useAuthenticationTokenForget)
 
-// The composable runs the forget job, which calls the REST API
-vi.mock(import('@/modules/account/composables/use-authentication-token-forget.composable.ts'), () => ({
-  useAuthenticationTokenForget: useForget as unknown as typeof useAuthenticationTokenForget,
-}))
+const forget = vi.fn()
+
+const forgetState = { current: {} as MockedForgetState }
 
 beforeEach(() => {
-  useForget.mockReset()
   forget.mockReset()
   forgetState.current = {}
 

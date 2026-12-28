@@ -1,13 +1,14 @@
 import { useEditAuthenticationToken } from '@/modules/account/composables/use-edit-authentication-token.composable.ts'
-import type {
-  EditAuthenticationTokenPayload,
+import {
+  type EditAuthenticationTokenPayload,
   useXoAuthenticationTokenEditJob,
 } from '@/modules/account/jobs/xo-authentication-token-edit.job.ts'
 import { createAuthenticationToken } from '@/test/create-authentication-token.ts'
 import { createJobResult } from '@/test/create-job-result.ts'
-import { overlayMock } from '@/test/mock-overlay.ts'
+import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import type { XoAuthenticationToken } from '@vates/types'
 import { type Ref, ref } from 'vue'
@@ -19,21 +20,16 @@ type OverlayOptions = {
   }
 }
 
-const { useEditJob, run } = vi.hoisted(() => ({
-  useEditJob: vi.fn(),
-  run: vi.fn(),
-}))
+const useEditJob = mockedExport(useXoAuthenticationTokenEditJob)
 
-vi.mock(import('@/modules/account/jobs/xo-authentication-token-edit.job.ts'), () => ({
-  useXoAuthenticationTokenEditJob: useEditJob as unknown as typeof useXoAuthenticationTokenEditJob,
-}))
+const run = vi.fn()
 
-vi.mock(import('@core/packages/overlay/use-overlay.ts'), () => import('@/test/mock-overlay.ts'))
+mockOverlay()
 
 const PAYLOAD: EditAuthenticationTokenPayload = { description: 'CI token' }
 
 beforeEach(() => {
-  useEditJob.mockReset().mockReturnValue(createJobResult(run))
+  useEditJob.mockReturnValue(createJobResult(run))
   run.mockReset()
   overlayMock.reset()
 
@@ -95,7 +91,9 @@ describe('editAuthenticationToken', () => {
     token.value = updatedToken
     wrapper.vm.editAuthenticationToken()
 
-    expect(overlayMock.getOverlay().open).toHaveBeenCalledWith({ props: expect.objectContaining({ token: updatedToken }) })
+    expect(overlayMock.getOverlay().open).toHaveBeenCalledWith({
+      props: expect.objectContaining({ token: updatedToken }),
+    })
   })
 
   it('closes the drawer when it is cancelled', () => {

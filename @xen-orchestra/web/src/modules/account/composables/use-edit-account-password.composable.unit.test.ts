@@ -1,12 +1,15 @@
 import { useEditAccountPassword } from '@/modules/account/composables/use-edit-account-password.composable.ts'
-import type {
-  ChangeXoUserPasswordPayload,
+import {
+  type ChangeXoUserPasswordPayload,
   useXoUserPasswordChangeJob,
 } from '@/modules/account/jobs/xo-user-password-change.job.ts'
+import { createApiError } from '@/test/create-api-error.ts'
 import { createJobResult } from '@/test/create-job-result.ts'
-import { overlayMock } from '@/test/mock-overlay.ts'
+import { t } from '@/test/i18n.ts'
+import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import type { Ref } from 'vue'
 
@@ -17,21 +20,16 @@ type OverlayOptions = {
   }
 }
 
-const { useChangeJob, run } = vi.hoisted(() => ({
-  useChangeJob: vi.fn(),
-  run: vi.fn(),
-}))
+const useChangeJob = mockedExport(useXoUserPasswordChangeJob)
 
-vi.mock(import('@/modules/account/jobs/xo-user-password-change.job.ts'), () => ({
-  useXoUserPasswordChangeJob: useChangeJob as unknown as typeof useXoUserPasswordChangeJob,
-}))
+const run = vi.fn()
 
-vi.mock(import('@core/packages/overlay/use-overlay.ts'), () => import('@/test/mock-overlay.ts'))
+mockOverlay()
 
 const PAYLOAD: ChangeXoUserPasswordPayload = { oldPassword: 'old-password', newPassword: 'new-password' }
 
 beforeEach(() => {
-  useChangeJob.mockReset().mockReturnValue(createJobResult(run))
+  useChangeJob.mockReturnValue(createJobResult(run))
   run.mockReset()
   overlayMock.reset()
 
@@ -92,5 +90,25 @@ describe('onConfirm', () => {
     const response = await overlayMock.getOverlay<OverlayOptions>().events.onConfirm(PAYLOAD)
 
     expect(response).toBe(KEEP_OVERLAY_OPEN)
+  })
+
+  it.each([
+    [403, t('password-change-wrong-old-password')],
+    [429, t('password-change-too-many-attempts')],
+    [500, undefined],
+  ])('gives the drawer the reason of a %i error, until it is opened again', async (status, errorMessage) => {
+    run.mockRejectedValue(createApiError(status))
+    const result = mountEditPassword()
+    result.editAccountPassword()
+    const { open, events } = overlayMock.getOverlay<OverlayOptions>()
+    const { props } = open.mock.calls[0][0]
+
+    await events.onConfirm(PAYLOAD)
+
+    expect(props.errorMessage).toBe(errorMessage)
+
+    result.editAccountPassword()
+
+    expect(props.errorMessage).toBeUndefined()
   })
 })

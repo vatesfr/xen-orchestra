@@ -1,7 +1,8 @@
 import { useNewSshKeyForm } from '@/modules/account/form/use-new-ssh-key-form.ts'
 import type { SshKey } from '@/modules/account/types/ssh-key.type.ts'
-import { dangerMessage, requiredMessage } from '@/test/form-messages.ts'
+import { requiredMessage } from '@/test/form-messages.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 
 function mountNewSshKeyForm(existingSshKeys: SshKey[] = []) {
   return mountComposableWithI18n(() => useNewSshKeyForm(() => existingSshKeys))
@@ -36,7 +37,7 @@ describe('validateAndBuildPayload', () => {
     form.keyInputBindings['onUpdate:modelValue']('ssh-rsa AAA')
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
-    expect(form.keyInputBindings.error).toEqual(dangerMessage(form.t('ssh-key-already-exists')))
+    expect(form.keyInputBindings.error).toEqual(toDangerMessage(form.t('ssh-key-already-exists')))
   })
 
   it('accepts a key different from the existing ones', async () => {

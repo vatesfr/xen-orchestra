@@ -18,10 +18,11 @@ const { user, sshKeys } = defineProps<{
 
 const { t } = useI18n()
 
-const { deleteSshKeys, canDeleteSshKeys, isDeletingSshKeys, deleteSshKeysErrorMessage } = useSshKeyDelete(
-  () => user,
-  () => sshKeys
-)
+const { deleteSshKeys, canDeleteSshKeys, isDeletingSshKeys, deleteSshKeysErrorMessage, isDeleteSshKeysRestricted } =
+  useSshKeyDelete(
+    () => user,
+    () => sshKeys
+  )
 
 const isSelectionEmpty = computed(() => sshKeys.length === 0)
 
@@ -33,6 +34,7 @@ const bulkActions = computed<ActionItem[]>(() => [
     disabled: !canDeleteSshKeys.value,
     busy: isDeletingSshKeys.value,
     hint: isSelectionEmpty.value ? t('no-ssh-key-selected') : deleteSshKeysErrorMessage.value,
+    restricted: isDeleteSshKeysRestricted.value,
     accent: 'danger',
   },
 ])

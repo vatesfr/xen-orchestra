@@ -1,10 +1,10 @@
 import AuthenticationTokenDrawer from '@/modules/account/components/drawer/AuthenticationTokenDrawer.vue'
 import { createAuthenticationToken } from '@/test/create-authentication-token.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
-import { findInputLabels } from '@/test/find-input-labels.ts'
-import { findInputMessages } from '@/test/find-input-messages.ts'
+import { findInputLabels, getInputMessage } from '@/test/find-input-labels.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import type { XoAuthenticationToken } from '@vates/types'
 import { mount } from '@vue/test-utils'
 
@@ -34,7 +34,7 @@ describe('for a new token', () => {
   })
 
   it('explains the expiration date', () => {
-    expect(findInputMessages(mountDrawer())).toEqual([t('authentication-token-expiration-info')])
+    expect(getInputMessage(mountDrawer(), t('expiration-date'))).toEqual([t('authentication-token-expiration-info')])
   })
 
   it('bounds the expiration date between tomorrow and 181 days from today', () => {
@@ -55,6 +55,18 @@ describe('for a new token', () => {
     await submitDrawer(wrapper)
 
     expect(wrapper.emitted('confirm')).toEqual([[{ description: 'CI' }]])
+  })
+
+  it('does not confirm with an expiration date out of range, and tells the allowed dates', async () => {
+    const wrapper = mountDrawer()
+    await wrapper.get('input[type="date"]').setValue('2026-09-08')
+
+    await submitDrawer(wrapper)
+
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+    expect(getInputMessage(wrapper, t('expiration-date'))).toContainEqual(
+      toDangerMessage(t('form:warning:out-of-range', { min: '2026-03-11', max: '2026-09-07' }))
+    )
   })
 
   it('confirms with the time left until the end of the chosen day', async () => {

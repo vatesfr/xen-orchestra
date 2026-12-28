@@ -1,7 +1,9 @@
 import { useEditAccountForm } from '@/modules/account/form/use-edit-account-form.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createUser } from '@/test/create-user.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import type { XoUser } from '@vates/types'
 
 function mountEditAccountForm(user: XoUser) {
@@ -35,23 +37,18 @@ describe('inputs', () => {
 })
 
 describe('validateAndBuildPayload', () => {
-  it('builds the payload without the email when it is unchanged', async () => {
+  it('only holds the edited fields', async () => {
     const form = mountEditAccountForm(user)
     form.firstnameInputBindings['onUpdate:modelValue']('Janet')
 
-    expect(await form.validateAndBuildPayload()).toEqual({ username: 'jane', firstname: 'Janet', lastname: 'Doe' })
+    expect(await form.validateAndBuildPayload()).toEqual({ firstname: 'Janet' })
   })
 
-  it('adds the email to the payload when it is changed', async () => {
+  it('sends the email as the name of the user, which the API reads it from', async () => {
     const form = mountEditAccountForm(user)
     form.emailInputBindings['onUpdate:modelValue']('new@example.org')
 
-    expect(await form.validateAndBuildPayload()).toEqual({
-      username: 'jane',
-      firstname: 'Jane',
-      lastname: 'Doe',
-      email: 'new@example.org',
-    })
+    expect(await form.validateAndBuildPayload()).toEqual({ name: 'new@example.org' })
   })
 
   it('rejects an empty username', async () => {
@@ -59,6 +56,28 @@ describe('validateAndBuildPayload', () => {
     form.usernameInputBindings['onUpdate:modelValue']('')
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
-    expect(form.usernameInputBindings.error).toEqual(dangerMessage(form.t('username-required')))
+    expect(form.usernameInputBindings.error).toEqual(toDangerMessage(form.t('username-required')))
+  })
+
+  it('rejects an empty email', async () => {
+    const form = mountEditAccountForm(user)
+    form.emailInputBindings['onUpdate:modelValue']('')
+
+    expect(await form.validateAndBuildPayload()).toBeUndefined()
+    expect(form.emailInputBindings.error).toEqual(toDangerMessage(form.t('email-mandatory')))
+  })
+})
+
+describe('privileges', () => {
+  it('disables the fields the user is not allowed to update and explains why', () => {
+    currentUserMock.logInUser([createPrivilege({ resource: 'user', action: 'update:firstname' })])
+
+    const form = mountEditAccountForm(user)
+    const restricted = { disabled: true, disabledReason: form.t('permission-required') }
+
+    expect(form.firstnameInputBindings).toMatchObject({ disabled: false, disabledReason: undefined })
+    expect(form.usernameInputBindings).toMatchObject(restricted)
+    expect(form.lastnameInputBindings).toMatchObject(restricted)
+    expect(form.emailInputBindings).toMatchObject(restricted)
   })
 })

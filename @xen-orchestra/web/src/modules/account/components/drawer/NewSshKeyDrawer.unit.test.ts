@@ -33,10 +33,6 @@ it('offers a title and a key', () => {
   expect(wrapper.get('.ui-textarea .ui-label').text()).toContain(t('public-key'))
 })
 
-it('explains what to paste in the key field', () => {
-  expect(findKeyMessages(mountDrawer())).toEqual([t('ssh-public-key-info')])
-})
-
 it('offers to cancel or to create', () => {
   expect(findDrawerButtonLabels(mountDrawer())).toEqual([t('cancel'), t('action:create')])
 })

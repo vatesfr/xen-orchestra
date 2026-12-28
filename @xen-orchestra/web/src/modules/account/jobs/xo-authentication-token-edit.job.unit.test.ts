@@ -1,22 +1,15 @@
 import { useXoAuthenticationTokenEditJob } from '@/modules/account/jobs/xo-authentication-token-edit.job.ts'
-import type { fetchPatch } from '@/shared/utils/fetch.util.ts'
+import { fetchPatch } from '@/shared/utils/fetch.util.ts'
 import { createAuthenticationToken } from '@/test/create-authentication-token.ts'
 import { t } from '@/test/i18n.ts'
 import { expectJobRunning } from '@/test/job-running.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 import type { XoAuthenticationToken } from '@vates/types'
 
-const { patch } = vi.hoisted(() => ({
-  patch: vi.fn(),
-}))
-
-vi.mock(import('@/shared/utils/fetch.util.ts'), () => ({
-  fetchPatch: patch as unknown as typeof fetchPatch,
-}))
+const patch = mockedExport(fetchPatch)
 
 beforeEach(() => {
-  patch.mockReset()
-
   patch.mockResolvedValue(undefined)
 })
 

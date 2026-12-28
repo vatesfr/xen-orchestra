@@ -1,7 +1,9 @@
+import { useAccountEditPrivileges } from '@/modules/account/composables/use-account-edit-privileges.composable.ts'
 import { type EditXoUserPayload, useXoUserEditJob } from '@/modules/user/jobs/xo-user-edit.job.ts'
-import { useXoUserResource } from '@/modules/user/remote-resources/use-xo-user.ts'
+import { ApiError } from '@/shared/error/api.error.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
+import { HttpCodes } from '@core/types/http-codes.type.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import type { XoUser } from '@vates/types'
 import { reactiveComputed } from '@vueuse/core'
@@ -10,9 +12,11 @@ import { type MaybeRefOrGetter, ref } from 'vue'
 export function useEditAccount(rawUser: MaybeRefOrGetter<XoUser>) {
   const user = toComputed(rawUser)
 
-  const { $context } = useXoUserResource({}, () => 'me')
+  const { isEditAccountRestricted } = useAccountEditPrivileges(user)
 
   const payload = ref<EditXoUserPayload>()
+
+  const alreadyExists = ref(false)
 
   const {
     run,
@@ -26,13 +30,17 @@ export function useEditAccount(rawUser: MaybeRefOrGetter<XoUser>) {
     events: {
       onConfirm: async (newPayload: EditXoUserPayload) => {
         payload.value = newPayload
+        alreadyExists.value = false
 
         try {
           await run()
-
-          $context.forceReload()
         } catch (error) {
-          console.error('Error when editing account', error)
+          if (error instanceof ApiError && error.status === HttpCodes.Conflict) {
+            alreadyExists.value = true
+          } else {
+            console.error('Error when editing account', error)
+          }
+
           return KEEP_OVERLAY_OPEN
         }
       },
@@ -42,9 +50,12 @@ export function useEditAccount(rawUser: MaybeRefOrGetter<XoUser>) {
 
   const props = reactiveComputed(() => ({
     user: user.value,
+    alreadyExists: alreadyExists.value,
   }))
 
   function editAccount() {
+    alreadyExists.value = false
+
     return open({ props })
   }
 
@@ -53,5 +64,6 @@ export function useEditAccount(rawUser: MaybeRefOrGetter<XoUser>) {
     canEditAccount,
     isEditingAccount,
     editAccountErrorMessage,
+    isEditAccountRestricted,
   }
 }

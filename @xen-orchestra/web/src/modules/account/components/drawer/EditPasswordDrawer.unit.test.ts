@@ -1,13 +1,16 @@
 import EditPasswordDrawer from '@/modules/account/components/drawer/EditPasswordDrawer.vue'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
-import { findInputLabels } from '@/test/find-input-labels.ts'
-import { findInputMessages } from '@/test/find-input-messages.ts'
+import { findInputLabels, getInputMessage } from '@/test/find-input-labels.ts'
+import { findTitles } from '@/test/find-titles.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import UiAlert from '@core/components/ui/alert/UiAlert.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
-function mountDrawer() {
+function mountDrawer(errorMessage?: string) {
   return mount(EditPasswordDrawer, {
+    props: { errorMessage },
     global: createGlobalTestConfig(),
   })
 }
@@ -43,8 +46,12 @@ it('offers the old password, the new one and its confirmation as password inputs
   expect(wrapper.findAll('input').map(input => input.attributes('type'))).toEqual(['password', 'password', 'password'])
 })
 
-it('warns that changing the password signs the user out of the other sessions', () => {
-  expect(findInputMessages(mountDrawer())).toContain(t('password-change-sign-out-info'))
+it('titles the fields with the general information', () => {
+  expect(findTitles(mountDrawer())).toEqual([t('general-information')])
+})
+
+it('advises to choose a strong password', () => {
+  expect(mountDrawer().text()).toContain(t('password-strength-info'))
 })
 
 it('offers to cancel or to save', () => {
@@ -84,5 +91,15 @@ it('does not confirm when the confirmation differs from the new password', async
   await submitDrawer(wrapper)
 
   expect(wrapper.emitted('confirm')).toBeUndefined()
-  expect(findInputMessages(wrapper)).toContain(t('password-confirmation-different'))
+  expect(getInputMessage(wrapper, t('confirm-new-password'))).toEqual(
+    toDangerMessage(t('form:error:password-mismatch'))
+  )
+})
+
+it('shows no error by default', () => {
+  expect(mountDrawer().findComponent(UiAlert).exists()).toBe(false)
+})
+
+it('shows why the password could not be changed', () => {
+  expect(mountDrawer('Wrong password').getComponent(UiAlert).text()).toBe('Wrong password')
 })

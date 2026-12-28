@@ -1,11 +1,13 @@
 import { useEditAccount } from '@/modules/account/composables/use-edit-account.composable.ts'
-import type { EditXoUserPayload, useXoUserEditJob } from '@/modules/user/jobs/xo-user-edit.job.ts'
+import { type EditXoUserPayload, useXoUserEditJob } from '@/modules/user/jobs/xo-user-edit.job.ts'
+import { createApiError } from '@/test/create-api-error.ts'
 import { createJobResult } from '@/test/create-job-result.ts'
 import { createUser } from '@/test/create-user.ts'
-import { overlayMock } from '@/test/mock-overlay.ts'
-import { userResourceMock } from '@/test/mock-xo-user.ts'
+import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import type { XoUser } from '@vates/types'
 import { type Ref, ref } from 'vue'
@@ -17,25 +19,17 @@ type OverlayOptions = {
   }
 }
 
-const { useEditJob, run } = vi.hoisted(() => ({
-  useEditJob: vi.fn(),
-  run: vi.fn(),
-}))
+const useEditJob = mockedExport(useXoUserEditJob)
 
-vi.mock(import('@/modules/user/jobs/xo-user-edit.job.ts'), () => ({
-  useXoUserEditJob: useEditJob as unknown as typeof useXoUserEditJob,
-}))
+const run = vi.fn()
 
-vi.mock(import('@/modules/user/remote-resources/use-xo-user.ts'), () => import('@/test/mock-xo-user.ts'))
+mockOverlay()
 
-vi.mock(import('@core/packages/overlay/use-overlay.ts'), () => import('@/test/mock-overlay.ts'))
-
-const PAYLOAD: EditXoUserPayload = { email: 'jane@example.org', firstname: 'Jane', lastname: 'Doe' }
+const PAYLOAD: EditXoUserPayload = { name: 'jane@example.org', firstname: 'Jane', lastname: 'Doe' }
 
 beforeEach(() => {
-  useEditJob.mockReset().mockReturnValue(createJobResult(run))
+  useEditJob.mockReturnValue(createJobResult(run))
   run.mockReset()
-  userResourceMock.reset()
   overlayMock.reset()
 
   silenceConsoleError()
@@ -93,7 +87,9 @@ describe('editAccount', () => {
     user.value = updatedUser
     wrapper.vm.editAccount()
 
-    expect(overlayMock.getOverlay().open).toHaveBeenCalledWith({ props: expect.objectContaining({ user: updatedUser }) })
+    expect(overlayMock.getOverlay().open).toHaveBeenCalledWith({
+      props: expect.objectContaining({ user: updatedUser }),
+    })
   })
 
   it('closes the drawer when it is cancelled', () => {
@@ -104,24 +100,55 @@ describe('editAccount', () => {
 })
 
 describe('onConfirm', () => {
-  it('runs the job with the confirmed payload, reloads the user, then closes the drawer', async () => {
+  it('runs the job with the confirmed payload, then closes the drawer', async () => {
     run.mockImplementation(async () => expect(getJobArgs().payload.value).toEqual(PAYLOAD))
     mountEditAccount()
 
     const response = await overlayMock.getOverlay<OverlayOptions>().events.onConfirm(PAYLOAD)
 
     expect(run).toHaveBeenCalledOnce()
-    expect(userResourceMock.forceReload).toHaveBeenCalledOnce()
     expect(response).toBeUndefined()
   })
 
-  it('keeps the drawer open and does not reload the user when the job fails', async () => {
+  it('keeps the drawer open when the job fails', async () => {
     run.mockRejectedValue(new Error('Edition failed'))
     mountEditAccount()
 
     const response = await overlayMock.getOverlay<OverlayOptions>().events.onConfirm(PAYLOAD)
 
     expect(response).toBe(KEEP_OVERLAY_OPEN)
-    expect(userResourceMock.forceReload).not.toHaveBeenCalled()
   })
+
+  it('tells the drawer when the username or the email is already used, until it is opened again', async () => {
+    run.mockRejectedValue(createApiError(409))
+    const result = mountEditAccount()
+    result.editAccount()
+    const { open, events } = overlayMock.getOverlay<OverlayOptions>()
+    const { props } = open.mock.calls[0][0]
+
+    const response = await events.onConfirm(PAYLOAD)
+
+    expect(response).toBe(KEEP_OVERLAY_OPEN)
+    expect(props.alreadyExists).toBe(true)
+
+    result.editAccount()
+
+    expect(props.alreadyExists).toBe(false)
+  })
+
+  it('does not blame the username or the email for another error', async () => {
+    run.mockRejectedValue(createApiError(500))
+    mountEditAccount().editAccount()
+    const { open, events } = overlayMock.getOverlay<OverlayOptions>()
+
+    await events.onConfirm(PAYLOAD)
+
+    expect(open.mock.calls[0][0].props.alreadyExists).toBe(false)
+  })
+})
+
+it('is restricted for a user without the privilege to update the account', () => {
+  currentUserMock.logInUser()
+
+  expect(mountEditAccount().isEditAccountRestricted).toBe(true)
 })

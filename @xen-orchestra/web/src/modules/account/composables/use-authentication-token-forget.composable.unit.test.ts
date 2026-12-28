@@ -1,36 +1,34 @@
 import { useAuthenticationTokenForget } from '@/modules/account/composables/use-authentication-token-forget.composable.ts'
-import type { useXoAuthenticationTokenForgetJob } from '@/modules/account/jobs/xo-authentication-token-forget.job.ts'
+import { useXoAuthenticationTokenForgetJob } from '@/modules/account/jobs/xo-authentication-token-forget.job.ts'
 import { getXoAuthenticationTokenLabel } from '@/modules/account/utils/xo-authentication-token.util.ts'
 import { createAuthenticationToken } from '@/test/create-authentication-token.ts'
 import { createJobResult } from '@/test/create-job-result.ts'
 import { t } from '@/test/i18n.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
+import { mockedExport, mockModule } from '@/test/spy-on-module.ts'
 import type { useForgetModal } from '@core/composables/modals/use-forget-modal.ts'
 import type { useTypeToConfirmModal } from '@core/composables/modals/use-type-to-confirm-modal.ts'
 import type { XoAuthenticationToken } from '@vates/types'
 
-const { run, useForgetJob, openForgetModal, openTypeToConfirmModal } = vi.hoisted(() => ({
-  run: vi.fn(),
-  useForgetJob: vi.fn(),
-  openForgetModal: vi.fn(),
-  openTypeToConfirmModal: vi.fn(),
-}))
+const run = vi.fn()
 
-vi.mock(import('@/modules/account/jobs/xo-authentication-token-forget.job.ts'), () => ({
-  useXoAuthenticationTokenForgetJob: useForgetJob as unknown as typeof useXoAuthenticationTokenForgetJob,
-}))
+const useForgetJob = mockedExport(useXoAuthenticationTokenForgetJob)
 
-vi.mock(import('@core/composables/modals/use-forget-modal.ts'), () => ({
+const openForgetModal = vi.fn()
+
+const openTypeToConfirmModal = vi.fn()
+
+mockModule(import('@core/composables/modals/use-forget-modal.ts'), () => ({
   useForgetModal: (() => ({ open: openForgetModal })) as unknown as typeof useForgetModal,
 }))
 
-vi.mock(import('@core/composables/modals/use-type-to-confirm-modal.ts'), () => ({
+mockModule(import('@core/composables/modals/use-type-to-confirm-modal.ts'), () => ({
   useTypeToConfirmModal: (() => ({ open: openTypeToConfirmModal })) as unknown as typeof useTypeToConfirmModal,
 }))
 
 beforeEach(() => {
   run.mockReset()
-  useForgetJob.mockReset().mockReturnValue(createJobResult(run))
+  useForgetJob.mockReturnValue(createJobResult(run))
   openForgetModal.mockReset()
   openTypeToConfirmModal.mockReset()
 })

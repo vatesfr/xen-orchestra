@@ -3,8 +3,6 @@
     <template #title>{{ t('action:new-ssh-key') }}</template>
 
     <template #content>
-      <VtsRequiredHint />
-
       <div class="form">
         <FormTextInput v-bind="titleInputBindings" />
         <SshKeyFormTextarea v-bind="keyInputBindings" />
@@ -27,7 +25,6 @@ import type { SshKey } from '@/modules/account/types/ssh-key.type.ts'
 import FormTextInput from '@/shared/components/form/FormTextInput.vue'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
-import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
 import { useI18n } from 'vue-i18n'
 
@@ -58,6 +55,5 @@ async function onConfirm() {
   display: flex;
   flex-direction: column;
   gap: 2.4rem;
-  margin-block-start: 2.4rem;
 }
 </style>

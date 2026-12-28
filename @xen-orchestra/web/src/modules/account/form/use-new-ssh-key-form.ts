@@ -50,7 +50,6 @@ export function useNewSshKeyForm(existingSshKeys: MaybeRefOrGetter<SshKey[]>) {
     keyInputBindings: useField('key', () => ({
       label: t('public-key'),
       required: true,
-      info: t('ssh-public-key-info'),
     })),
   }
 }

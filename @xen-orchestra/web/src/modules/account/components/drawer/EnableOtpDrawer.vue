@@ -4,10 +4,11 @@
 
     <template #content>
       <div class="enable-otp-drawer">
+        <UiAlert v-if="wrongCode" accent="danger">{{ t('invalid-code') }}</UiAlert>
+
         <div class="section">
           <UiTitle>{{ t('otp-scan-qr-code') }}</UiTitle>
           <img v-if="qrCodeUrl" :src="qrCodeUrl" :alt="t('otp-qr-code-alt')" class="qr-code" />
-          <UiInfo accent="info" wrap>{{ t('otp-secret-manual') }}</UiInfo>
           <div class="secret">
             <UiTag accent="neutral" variant="secondary">
               <span class="typo-body-bold">{{ secret }}</span>
@@ -18,7 +19,6 @@
 
         <div class="section">
           <UiTitle>{{ t('otp-enter-verification-code') }}</UiTitle>
-          <VtsRequiredHint />
           <FormTextInput v-bind="codeInputBindings" />
         </div>
       </div>
@@ -35,13 +35,13 @@
 
 <script setup lang="ts">
 import { useEnableOtpForm } from '@/modules/account/form/use-enable-otp-form.ts'
+import type { EnableXoUserOtpPayload } from '@/modules/account/jobs/xo-user-otp-enable.job.ts'
 import FormTextInput from '@/shared/components/form/FormTextInput.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
-import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
+import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
-import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiTag from '@core/components/ui/tag/UiTag.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import type { XoUser } from '@vates/types'
@@ -49,22 +49,23 @@ import { useI18n } from 'vue-i18n'
 
 const { user } = defineProps<{
   user: XoUser
+  wrongCode: boolean
 }>()
 
 const emit = defineEmits<{
   cancel: []
-  confirm: [secret: string]
+  confirm: [payload: EnableXoUserOtpPayload]
 }>()
 
 const { t } = useI18n()
 
-const { secret, qrCodeUrl, codeInputBindings, validateAndGetSecret } = useEnableOtpForm(() => user)
+const { secret, qrCodeUrl, codeInputBindings, validateAndBuildPayload } = useEnableOtpForm(() => user)
 
 async function onConfirm() {
-  const validSecret = await validateAndGetSecret()
+  const payload = await validateAndBuildPayload()
 
-  if (validSecret !== undefined) {
-    emit('confirm', validSecret)
+  if (payload !== undefined) {
+    emit('confirm', payload)
   }
 }
 </script>

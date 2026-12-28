@@ -1,11 +1,13 @@
 import { useNewAuthenticationToken } from '@/modules/account/composables/use-new-authentication-token.composable.ts'
-import type {
-  NewAuthenticationTokenPayload,
+import {
+  type NewAuthenticationTokenPayload,
   useXoAuthenticationTokenCreateJob,
 } from '@/modules/account/jobs/xo-authentication-token-create.job.ts'
-import { overlayMock } from '@/test/mock-overlay.ts'
+import { createJobResult } from '@/test/create-job-result.ts'
+import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import type { Ref } from 'vue'
 
@@ -16,27 +18,21 @@ type OverlayOptions = {
   }
 }
 
-const { useCreateJob, run } = vi.hoisted(() => ({
-  useCreateJob: vi.fn(),
-  run: vi.fn(),
-}))
+const useCreateJob = mockedExport(useXoAuthenticationTokenCreateJob)
 
-vi.mock(import('@/modules/account/jobs/xo-authentication-token-create.job.ts'), () => ({
-  useXoAuthenticationTokenCreateJob: useCreateJob as unknown as typeof useXoAuthenticationTokenCreateJob,
-}))
+const run = vi.fn()
 
-vi.mock(import('@core/packages/overlay/use-overlay.ts'), () => import('@/test/mock-overlay.ts'))
+mockOverlay()
 
 const PAYLOAD: NewAuthenticationTokenPayload = { description: 'CI token' }
 
 beforeEach(() => {
-  useCreateJob.mockReset()
   run.mockReset()
   overlayMock.reset()
 
   silenceConsoleError()
 
-  useCreateJob.mockReturnValue({ run })
+  useCreateJob.mockReturnValue(createJobResult(run))
 })
 
 function mountNewToken() {
@@ -63,6 +59,12 @@ it('closes the drawer when it is cancelled', () => {
   mountNewToken()
 
   expect(overlayMock.getOverlay<OverlayOptions>().events.onCancel).toBe(true)
+})
+
+it('exposes whether the token is being created', () => {
+  useCreateJob.mockReturnValue(createJobResult(run, { canRun: false, isRunning: true }))
+
+  expect(mountNewToken().isCreatingAuthenticationToken).toBe(true)
 })
 
 describe('onConfirm', () => {

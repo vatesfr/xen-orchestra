@@ -1,8 +1,9 @@
 import AccountOtpToggleButton from '@/modules/account/components/actions/otp/AccountOtpToggleButton.vue'
-import type { useAccountOtp } from '@/modules/account/composables/use-account-otp.composable.ts'
+import { useAccountOtp } from '@/modules/account/composables/use-account-otp.composable.ts'
 import { createUser } from '@/test/create-user.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 import type { XoUser } from '@vates/types'
 import { mount } from '@vue/test-utils'
@@ -10,19 +11,13 @@ import { ref, toValue } from 'vue'
 
 type MockedOtpState = { isOtpEnabled?: boolean; canRun?: boolean; isRunning?: boolean; errorMessage?: string }
 
-const { useOtp, enableOtp, disableOtp } = vi.hoisted(() => ({
-  useOtp: vi.fn(),
-  enableOtp: vi.fn(),
-  disableOtp: vi.fn(),
-}))
+const useOtp = mockedExport(useAccountOtp)
 
-// The composable runs the edit job, which calls the REST API, and opens the drawer and the modal
-vi.mock(import('@/modules/account/composables/use-account-otp.composable.ts'), () => ({
-  useAccountOtp: useOtp as unknown as typeof useAccountOtp,
-}))
+const enableOtp = vi.fn()
+
+const disableOtp = vi.fn()
 
 beforeEach(() => {
-  useOtp.mockReset()
   enableOtp.mockReset()
   disableOtp.mockReset()
 

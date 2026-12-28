@@ -1,4 +1,9 @@
-import { getXoUserSshKeys, isXoUserOtpEnabled, isXoUserSynchronized } from '@/modules/user/utils/xo-user.util.ts'
+import {
+  getXoUserPreferencesWithSshKeys,
+  getXoUserSshKeys,
+  isXoUserOtpEnabled,
+  isXoUserSynchronized,
+} from '@/modules/user/utils/xo-user.util.ts'
 import { createUser } from '@/test/create-user.ts'
 
 describe('getXoUserSshKeys', () => {
@@ -11,6 +16,18 @@ describe('getXoUserSshKeys', () => {
 
   it('returns no key for a user without SSH keys', () => {
     expect(getXoUserSshKeys(createUser())).toEqual([])
+  })
+})
+
+describe('getXoUserPreferencesWithSshKeys', () => {
+  it('replaces the SSH keys, keeps the other preferences and leaves the OTP secret out', () => {
+    const filters = { VM: { running: 'power_state:running' } }
+    const user = createUser({
+      preferences: { filters, otp: 'SECRET', sshKeys: [{ title: 'Laptop', key: 'ssh-rsa AAA' }] },
+    })
+    const sshKeys = [{ title: 'Desktop', key: 'ssh-rsa BBB' }]
+
+    expect(getXoUserPreferencesWithSshKeys(user, sshKeys)).toEqual({ filters, sshKeys })
   })
 })
 

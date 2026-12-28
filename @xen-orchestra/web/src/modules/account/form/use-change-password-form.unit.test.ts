@@ -1,6 +1,7 @@
 import { useChangePasswordForm } from '@/modules/account/form/use-change-password-form.ts'
-import { dangerMessage, requiredMessage } from '@/test/form-messages.ts'
+import { requiredMessage } from '@/test/form-messages.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 
 function mountChangePasswordForm() {
   return mountComposableWithI18n(() => useChangePasswordForm())
@@ -36,6 +37,6 @@ describe('validateAndBuildPayload', () => {
     fillForm(form, 'old-password', 'new-password', 'another-password')
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
-    expect(form.confirmPasswordInputBindings.error).toEqual(dangerMessage(form.t('password-confirmation-different')))
+    expect(form.confirmPasswordInputBindings.error).toEqual(toDangerMessage(form.t('form:error:password-mismatch')))
   })
 })

@@ -1,38 +1,31 @@
 import { useSshKeyDelete } from '@/modules/account/composables/use-ssh-key-delete.composable.ts'
-import type { useXoSshKeyDeleteJob } from '@/modules/account/jobs/xo-ssh-key-delete.job.ts'
+import { useXoSshKeyDeleteJob } from '@/modules/account/jobs/xo-ssh-key-delete.job.ts'
 import type { SshKey } from '@/modules/account/types/ssh-key.type.ts'
 import { createJobResult } from '@/test/create-job-result.ts'
 import { createUser } from '@/test/create-user.ts'
 import { t } from '@/test/i18n.ts'
-import { deleteModalMock } from '@/test/mock-delete-modal.ts'
-import { userResourceMock } from '@/test/mock-xo-user.ts'
+import { deleteModalMock, mockDeleteModal } from '@/test/mock-delete-modal.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
+import { mockedExport, mockModule } from '@/test/spy-on-module.ts'
 import type { useTypeToConfirmModal } from '@core/composables/modals/use-type-to-confirm-modal.ts'
 
-const { run, useDeleteJob, openTypeToConfirmModal } = vi.hoisted(() => ({
-  run: vi.fn(),
-  useDeleteJob: vi.fn(),
-  openTypeToConfirmModal: vi.fn(),
-}))
+const run = vi.fn()
 
-vi.mock(import('@/modules/account/jobs/xo-ssh-key-delete.job.ts'), () => ({
-  useXoSshKeyDeleteJob: useDeleteJob as unknown as typeof useXoSshKeyDeleteJob,
-}))
+const useDeleteJob = mockedExport(useXoSshKeyDeleteJob)
 
-vi.mock(import('@/modules/user/remote-resources/use-xo-user.ts'), () => import('@/test/mock-xo-user.ts'))
+const openTypeToConfirmModal = vi.fn()
 
-vi.mock(import('@core/composables/modals/use-delete-modal.ts'), () => import('@/test/mock-delete-modal.ts'))
+mockDeleteModal()
 
-vi.mock(import('@core/composables/modals/use-type-to-confirm-modal.ts'), () => ({
+mockModule(import('@core/composables/modals/use-type-to-confirm-modal.ts'), () => ({
   useTypeToConfirmModal: (() => ({ open: openTypeToConfirmModal })) as unknown as typeof useTypeToConfirmModal,
 }))
 
 beforeEach(() => {
   run.mockReset()
-  useDeleteJob.mockReset().mockReturnValue(createJobResult(run))
+  useDeleteJob.mockReturnValue(createJobResult(run))
   deleteModalMock.reset()
   openTypeToConfirmModal.mockReset()
-  userResourceMock.reset()
 })
 
 const user = createUser()
@@ -48,6 +41,7 @@ describe('deleteSshKeys', () => {
     mountDelete([laptopKey]).deleteSshKeys()
 
     expect(deleteModalMock.open.mock.calls[0][0].props).toEqual({
+      accent: 'danger',
       subject: 'Laptop',
       confirmLabel: t('action:delete'),
     })
@@ -64,8 +58,8 @@ describe('deleteSshKeys', () => {
     mountDelete([laptopKey, desktopKey]).deleteSshKeys()
 
     expect(openTypeToConfirmModal.mock.calls[0][0].props).toEqual({
-      accent: 'warning',
-      icon: 'status:warning-picto',
+      accent: 'danger',
+      icon: 'status:danger-picto',
       title: t('modal:ssh-key-delete-title', { n: 2 }),
       description: t('modal:ssh-key-delete-message'),
       confirmationText: t('n-ssh-keys', { n: 2 }),
@@ -88,18 +82,7 @@ describe('deleteSshKeys', () => {
 
     openModal.mock.calls[0][0].events.onConfirm()
 
-    expect(run).toHaveBeenCalledWith({ detached: true, onSuccess: expect.any(Function) })
-  })
-
-  it('reloads the user once the SSH keys are deleted', () => {
-    mountDelete().deleteSshKeys()
-    deleteModalMock.confirm()
-
-    expect(userResourceMock.forceReload).not.toHaveBeenCalled()
-
-    run.mock.calls[0][0].onSuccess()
-
-    expect(userResourceMock.forceReload).toHaveBeenCalledOnce()
+    expect(run).toHaveBeenCalledWith({ detached: true })
   })
 })
 
@@ -122,4 +105,10 @@ describe('job', () => {
     expect(result.isDeletingSshKeys).toBe(true)
     expect(result.deleteSshKeysErrorMessage).toBe('In progress')
   })
+})
+
+it('exposes whether the job is restricted', () => {
+  useDeleteJob.mockReturnValue(createJobResult(run, { canRun: false, isRestricted: true }))
+
+  expect(mountDelete().isDeleteSshKeysRestricted).toBe(true)
 })

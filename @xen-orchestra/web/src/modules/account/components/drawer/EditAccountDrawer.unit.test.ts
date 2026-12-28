@@ -1,18 +1,20 @@
 import EditAccountDrawer from '@/modules/account/components/drawer/EditAccountDrawer.vue'
 import { createUser } from '@/test/create-user.ts'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
-import { findInputLabels } from '@/test/find-input-labels.ts'
-import { findInputMessages } from '@/test/find-input-messages.ts'
+import { findInputLabels, getInputMessage } from '@/test/find-input-labels.ts'
+import { findTitles } from '@/test/find-titles.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import UiAlert from '@core/components/ui/alert/UiAlert.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import type { XoUser } from '@vates/types'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
 const USER = createUser({ username: 'jdoe', firstname: 'Jane', lastname: 'Doe', email: 'jane.doe@example.org' })
 
-function mountDrawer(user: XoUser = USER) {
+function mountDrawer(user: XoUser = USER, alreadyExists = false) {
   return mount(EditAccountDrawer, {
-    props: { user },
+    props: { user, alreadyExists },
     global: createGlobalTestConfig(),
   })
 }
@@ -33,6 +35,10 @@ async function fill(wrapper: VueWrapper, label: string, value: string) {
 
 it('titles the drawer with the edition of the account', () => {
   expect(mountDrawer().get('.ui-drawer .header').text()).toBe(t('action:edit-account'))
+})
+
+it('titles the fields with the general information', () => {
+  expect(findTitles(mountDrawer())).toEqual([t('general-information')])
 })
 
 it('offers the username, the names and the email address', () => {
@@ -84,9 +90,7 @@ it('confirms with the new email address when it changed', async () => {
 
   await submitDrawer(wrapper)
 
-  expect(wrapper.emitted('confirm')).toEqual([
-    [{ username: 'jdoe', firstname: 'Jane', lastname: 'Doe', email: 'jane@example.org' }],
-  ])
+  expect(wrapper.emitted('confirm')).toEqual([[{ name: 'jane@example.org' }]])
 })
 
 it('does not confirm when it is submitted without username', async () => {
@@ -96,5 +100,13 @@ it('does not confirm when it is submitted without username', async () => {
   await submitDrawer(wrapper)
 
   expect(wrapper.emitted('confirm')).toBeUndefined()
-  expect(findInputMessages(wrapper)).toEqual([t('username-required')])
+  expect(getInputMessage(wrapper, t('username'))).toEqual([toDangerMessage(t('username-required'))])
+})
+
+it('shows no error by default', () => {
+  expect(mountDrawer().findComponent(UiAlert).exists()).toBe(false)
+})
+
+it('tells when the username or the email address is already used', () => {
+  expect(mountDrawer(USER, true).getComponent(UiAlert).text()).toBe(t('account-edit-already-exists'))
 })

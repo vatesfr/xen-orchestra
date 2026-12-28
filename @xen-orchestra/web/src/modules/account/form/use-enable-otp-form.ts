@@ -1,3 +1,4 @@
+import type { EnableXoUserOtpPayload } from '@/modules/account/jobs/xo-user-otp-enable.job.ts'
 import { type Maybe, required, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
 import { toComputed } from '@core/utils/to-computed.util.ts'
@@ -50,14 +51,14 @@ export function useEnableOtpForm(rawUser: MaybeRefOrGetter<XoUser>) {
     },
   })
 
-  async function validateAndGetSecret() {
-    return (await validate()) ? secret : undefined
+  async function validateAndBuildPayload(): Promise<EnableXoUserOtpPayload | undefined> {
+    return (await validate()) ? { secret, otp: formData.code } : undefined
   }
 
   return {
     secret,
     qrCodeUrl,
-    validateAndGetSecret,
+    validateAndBuildPayload,
     codeInputBindings: useField('code', () => ({ label: t('verification-code'), required: true })),
   }
 }

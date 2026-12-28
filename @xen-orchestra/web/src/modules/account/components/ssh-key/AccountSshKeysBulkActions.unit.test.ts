@@ -1,40 +1,36 @@
 import AccountSshKeysBulkActions from '@/modules/account/components/ssh-key/AccountSshKeysBulkActions.vue'
-import type { useSshKeyDelete } from '@/modules/account/composables/use-ssh-key-delete.composable.ts'
+import { useSshKeyDelete } from '@/modules/account/composables/use-ssh-key-delete.composable.ts'
 import type { SshKey } from '@/modules/account/types/ssh-key.type.ts'
 import { createUser } from '@/test/create-user.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 import type { ActionItem } from '@core/components/menu/VtsActionsMenu.vue'
 import VtsTableBulkActions from '@core/components/table/VtsTableBulkActions.vue'
 import { mount } from '@vue/test-utils'
 import { ref, toValue } from 'vue'
 
-type MockedDeleteState = { canRun?: boolean; isRunning?: boolean; errorMessage?: string }
+type MockedDeleteState = { canRun?: boolean; isRunning?: boolean; isRestricted?: boolean; errorMessage?: string }
 
-const { useDelete, deleteKeys, deleteState } = vi.hoisted(() => ({
-  useDelete: vi.fn(),
-  deleteKeys: vi.fn(),
-  deleteState: { current: {} as MockedDeleteState },
-}))
+const useDelete = mockedExport(useSshKeyDelete)
 
-// The composable runs the delete job, which calls the REST API
-vi.mock(import('@/modules/account/composables/use-ssh-key-delete.composable.ts'), () => ({
-  useSshKeyDelete: useDelete as unknown as typeof useSshKeyDelete,
-}))
+const deleteKeys = vi.fn()
+
+const deleteState = { current: {} as MockedDeleteState }
 
 beforeEach(() => {
-  useDelete.mockReset()
   deleteKeys.mockReset()
   deleteState.current = {}
 
   useDelete.mockImplementation(() => {
-    const { canRun = true, isRunning = false, errorMessage } = deleteState.current
+    const { canRun = true, isRunning = false, isRestricted = false, errorMessage } = deleteState.current
 
     return {
       deleteSshKeys: deleteKeys,
       canDeleteSshKeys: ref(canRun),
       isDeletingSshKeys: ref(isRunning),
       deleteSshKeysErrorMessage: ref(errorMessage),
+      isDeleteSshKeysRestricted: ref(isRestricted),
     }
   })
 })
@@ -106,4 +102,10 @@ it('shows the action as busy while the SSH keys are being deleted', () => {
   deleteState.current = { isRunning: true }
 
   expect(findDeleteAction(mountBulkActions())).toMatchObject({ busy: true })
+})
+
+it('restricts the action when the user is not allowed to delete the SSH keys', () => {
+  deleteState.current = { canRun: false, isRestricted: true }
+
+  expect(findDeleteAction(mountBulkActions())).toMatchObject({ restricted: true })
 })

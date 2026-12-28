@@ -1,8 +1,7 @@
 <template>
-  <UiTextarea v-model.trim="model" :accent="errorMessage !== undefined ? 'danger' : 'brand'" :required>
+  <UiTextarea v-model.trim="model" :accent="errorMessage !== undefined ? 'danger' : 'neutral'" :required>
     {{ label }}
 
-    <template v-if="info" #info>{{ info }}</template>
     <template v-if="errorMessage !== undefined" #message>{{ errorMessage }}</template>
   </UiTextarea>
 </template>
@@ -14,7 +13,6 @@ import { computed } from 'vue'
 
 const { error } = defineProps<{
   label: string
-  info?: string
   error?: InputWrapperMessage
   required?: boolean
 }>()

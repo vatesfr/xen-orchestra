@@ -9,7 +9,7 @@ import { ref } from 'vue'
 export function useNewAuthenticationToken() {
   const payload = ref<NewAuthenticationTokenPayload>()
 
-  const { run } = useXoAuthenticationTokenCreateJob(payload)
+  const { run, isRunning: isCreatingAuthenticationToken } = useXoAuthenticationTokenCreateJob(payload)
 
   const { open: openNewAuthenticationTokenDrawer } = useOverlay({
     component: () => import('@/modules/account/components/drawer/AuthenticationTokenDrawer.vue'),
@@ -30,5 +30,6 @@ export function useNewAuthenticationToken() {
 
   return {
     openNewAuthenticationTokenDrawer,
+    isCreatingAuthenticationToken,
   }
 }
