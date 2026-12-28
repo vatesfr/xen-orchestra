@@ -412,7 +412,8 @@ export type VdfHostStatusDocument = {
   // from agents before them
   alarms?: VdfHostAlarm[]
   saturated?: string[]
-  policies?: VdfHostPolicyStatus[]
+  // The agent sends null when enforcing quarantine without a published policy.
+  policies?: VdfHostPolicyStatus[] | null
   // VIF locking of the host's protected or grouped VIFs (vdf#15); absent
   // from agents before it
   locking?: VdfHostLocking

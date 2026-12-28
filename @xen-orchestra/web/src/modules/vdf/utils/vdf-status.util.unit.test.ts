@@ -8,6 +8,7 @@ import {
   joinedDirection,
   joinedVmCount,
   joinedVms,
+  parseHostStatus,
   policyRealization,
   vmProtection,
 } from '@/modules/vdf/utils/vdf-status.util.ts'
@@ -108,6 +109,22 @@ describe('vmProtection', () => {
     expect(vm({ running: false })).toBe('protected-when-running')
     expect(vm({ policyCount: 0 })).toBe('unprotected')
     expect(vm({ quarantined: true, running: false, policyCount: 0 })).toBe('quarantined')
+  })
+
+  it('recognizes quarantine before the first publish while the agent is reporting', () => {
+    const agent = parseHostStatus({
+      'vdf:status': JSON.stringify({
+        heartbeat: new Date(now).toISOString(),
+        heartbeatSec: 15,
+        gen: { xapi0: '8953b6f00c6d' },
+        policies: null,
+      }),
+    })
+    const protection = (time: number) =>
+      vm({ quarantined: true, policyCount: 0, hostState: hostState(agent, '', { now: time }) })
+
+    expect(protection(now)).toBe('quarantined')
+    expect(protection(now + 31_000)).toBe('quarantine-not-enforced')
   })
 
   // #37: enforcement happens only on the host the VM runs on
