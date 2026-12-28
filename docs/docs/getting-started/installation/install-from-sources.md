@@ -37,16 +37,16 @@ The build uses the [Yarn](https://classic.yarnpkg.com/en/docs/install) package m
 
 ### System packages {#packages-and-prerequisites}
 
-A few system packages are needed (Redis is the database XO uses; the rest covers builds and the various remote types):
+A few system packages are needed (Redis is the database XO uses; the rest covers builds, the various remote types and reading VMware disks through a satellite):
 
 <Terminal shell title="Debian / Ubuntu — install the dependencies">{`
-apt-get install build-essential redis-server libpng-dev git python3-minimal libvhdi-utils lvm2 cifs-utils nfs-common ntfs-3g openssl libfuse2
+apt-get install build-essential redis-server libpng-dev git python3-minimal libvhdi-utils lvm2 cifs-utils nfs-common ntfs-3g openssl libfuse2 openssh-client
 `}</Terminal>
 
 On Fedora and older CentOS-like systems:
 
 <Terminal shell title="Fedora / CentOS-like — install the dependencies">{`
-dnf install redis libpng-devel git lvm2 cifs-utils make automake gcc gcc-c++ nfs-utils ntfs-3g openssl
+dnf install redis libpng-devel git lvm2 cifs-utils make automake gcc gcc-c++ nfs-utils ntfs-3g openssl openssh-clients
 `}</Terminal>
 
 :::note RHEL-family 10 and newer
@@ -55,7 +55,7 @@ Since release 10 of CentOS Stream, AlmaLinux and Rocky Linux, Redis is replaced 
 <Terminal shell title="RHEL-family 10 — install the dependencies">{`
 dnf install epel-release
 dnf config-manager --enable devel
-dnf install valkey valkey-compat-redis libpng-devel git lvm2 cifs-utils make automake gcc gcc-c++ nfs-utils ntfs-3g openssl
+dnf install valkey valkey-compat-redis libpng-devel git lvm2 cifs-utils make automake gcc gcc-c++ nfs-utils ntfs-3g openssl openssh-clients
 `}</Terminal>
 :::
 
