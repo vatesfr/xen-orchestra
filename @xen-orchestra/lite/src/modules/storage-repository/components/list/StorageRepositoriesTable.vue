@@ -3,7 +3,7 @@
     <UiTitle>
       {{ t('storage-repositories') }}
     </UiTitle>
-    <UiQuerySearchBar v-bind="searchBindings" />
+    <VtsQueryBuilder v-model="filter" :schema />
     <div class="container">
       <VtsTable :state :pagination-bindings sticky="right">
         <thead>
@@ -23,20 +23,23 @@
 
 <script setup lang="ts">
 import type { XenApiPool, XenApiSr } from '@/libs/xen-api/xen-api.types.ts'
-import { useGetPbdsInScope, useSrUtils } from '@/modules/storage-repository/composables/sr-utils.composable.ts'
+import { useGetPbdsInScope } from '@/modules/storage-repository/composables/sr-utils.composable.ts'
 import { useSrConnection } from '@/modules/storage-repository/composables/use-sr-connection.composable.ts'
 import { useSrDelete } from '@/modules/storage-repository/composables/use-sr-delete.composable.ts'
+import {
+  type SrFilterableData,
+  useSrQueryBuilder,
+} from '@/modules/storage-repository/composables/use-sr-query-builder.composable.ts'
 import { useSrStore } from '@/stores/xen-api/sr.store.ts'
+import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
 import VtsTableBody from '@core/components/table/VtsTableBody.vue'
-import UiQuerySearchBar from '@core/components/ui/query-search-bar/UiQuerySearchBar.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
-import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
-import { icon } from '@core/icons'
+import { icon, objectIcon } from '@core/icons'
 import { useTableSort } from '@core/packages/table'
 import { useSrColumns } from '@core/tables/column-sets/sr-columns.ts'
 import { type SrScope } from '@core/types/storage-repository.type.ts'
@@ -61,11 +64,18 @@ const {
 
 const { t } = useI18n()
 
-const { isReady, hasError, isDefaultSr } = useSrStore().subscribe()
+const { isReady, hasError } = useSrStore().subscribe()
 
 const selectedSrId = useRouteQuery('id')
 
-const { items: filteredSrs, searchBindings } = useSearchFilter(() => rawSrs)
+const {
+  items: filteredSrs,
+  filter,
+  schema,
+} = useSrQueryBuilder('srs', () => rawSrs, {
+  pool: () => pool,
+  scope: () => scope,
+})
 
 const state = useTableState({
   busy: () => busy ?? !isReady.value,
@@ -85,8 +95,8 @@ const state = useTableState({
 
 const { getSrPbdsSignature } = useGetPbdsInScope()
 
-function getPrimaryIcon(sr: XenApiSr) {
-  if (!isDefaultSr(sr, pool)) {
+function getPrimaryIcon(sr: SrFilterableData) {
+  if (!sr.isDefault) {
     return undefined
   }
 
@@ -100,11 +110,11 @@ const getAccessModeLabel = (sr: XenApiSr) => (sr.shared ? t('shared') : t('local
 
 const srSort = useTableSort({
   sortBy: {
-    storageRepository: (sr: XenApiSr) => sr.name_label,
-    description: (sr: XenApiSr) => sr.name_description,
-    storageFormat: (sr: XenApiSr) => sr.type,
-    accessMode: (sr: XenApiSr) => getAccessModeLabel(sr),
-    usedSpace: (sr: XenApiSr) => getUsageRatio(sr.physical_utilisation, sr.physical_size),
+    storageRepository: (sr: SrFilterableData) => sr.name_label,
+    description: (sr: SrFilterableData) => sr.name_description,
+    storageFormat: (sr: SrFilterableData) => sr.type,
+    accessMode: (sr: SrFilterableData) => getAccessModeLabel(sr),
+    usedSpace: (sr: SrFilterableData) => getUsageRatio(sr.physical_utilisation, sr.physical_size),
   },
   defaultSort: { columnId: 'storageRepository', direction: 'asc' },
   queryParam: 'srs.sort',
@@ -114,10 +124,8 @@ const { pageRecords: paginatedSrs, paginationBindings } = usePagination('srs', f
 
 const { HeadCells, BodyCells } = useSrColumns({
   exclude: ['checkbox'],
-  body: (sr: XenApiSr) => {
+  body: (sr: SrFilterableData) => {
     const rightIcon = computed(() => getPrimaryIcon(sr))
-
-    const { srStatusIcon } = useSrUtils(sr, () => scope)
 
     const { deleteSrs, canDeleteSrs, isDeletingSrs, deleteSrsErrorMessage } = useSrDelete(() => [sr])
 
@@ -153,7 +161,7 @@ const { HeadCells, BodyCells } = useSrColumns({
       storageRepository: r =>
         r({
           label: sr.name_label,
-          icon: srStatusIcon.value,
+          icon: objectIcon('sr', sr.status),
           rightIcon: rightIcon.value,
         }),
       description: r => r(sr.name_description),

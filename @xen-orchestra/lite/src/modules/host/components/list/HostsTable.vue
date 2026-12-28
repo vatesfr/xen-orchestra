@@ -3,7 +3,7 @@
     <UiTitle>
       {{ t('hosts') }}
     </UiTitle>
-    <UiQuerySearchBar v-bind="searchBindings" />
+    <VtsQueryBuilder v-model="filter" :schema />
     <div class="container">
       <VtsTable :pagination-bindings :state sticky="right">
         <thead>
@@ -23,19 +23,19 @@
 
 <script lang="ts" setup>
 import type { XenApiHost } from '@/libs/xen-api/xen-api.types.ts'
+import {
+  type HostFilterableData,
+  useHostQueryBuilder,
+} from '@/modules/host/composables/use-host-query-builder.composable.ts'
 import { getHostIcon } from '@/modules/host/utils/host.util.ts'
-import { getHostIpAddresses } from '@/modules/pif/utils/pif.util.ts'
-import { useHostMetricsStore } from '@/stores/xen-api/host-metrics.store.ts'
 import { usePifStore } from '@/stores/xen-api/pif.store.ts'
-import { usePoolStore } from '@/stores/xen-api/pool.store.ts'
+import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
 import VtsTableBody from '@core/components/table/VtsTableBody.vue'
-import UiQuerySearchBar from '@core/components/ui/query-search-bar/UiQuerySearchBar.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
-import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
 import { useTableSort } from '@core/packages/table'
@@ -57,9 +57,7 @@ const {
 
 const { t } = useI18n()
 
-const { getHostPowerState } = useHostMetricsStore().subscribe()
-const { isMasterHost } = usePoolStore().subscribe()
-const { pifsByHost, isReady: arePifsReady, hasError: hasPifError } = usePifStore().subscribe()
+const { isReady: arePifsReady, hasError: hasPifError } = usePifStore().subscribe()
 
 const isReady = logicAnd(() => !busy, arePifsReady)
 
@@ -67,7 +65,7 @@ const hasError = logicOr(() => error, hasPifError)
 
 const selectedHostId = useRouteQuery('id')
 
-const { items: filteredHosts, searchBindings } = useSearchFilter(() => rawHosts)
+const { items: filteredHosts, filter, schema } = useHostQueryBuilder('hosts', () => rawHosts)
 
 const state = useTableState({
   busy: logicNot(isReady),
@@ -85,8 +83,8 @@ const state = useTableState({
   },
 })
 
-function getMasterIcon(host: XenApiHost) {
-  if (!isMasterHost(host.$ref)) {
+function getMasterIcon(host: HostFilterableData) {
+  if (!host.isMaster) {
     return undefined
   }
 
@@ -96,14 +94,12 @@ function getMasterIcon(host: XenApiHost) {
   }
 }
 
-const getIpAddresses = (host: XenApiHost) => getHostIpAddresses(host.address, pifsByHost.value.get(host.$ref))
-
 const hostSort = useTableSort({
   sortBy: {
-    host: (host: XenApiHost) => host.name_label,
-    description: (host: XenApiHost) => host.name_description,
-    ipAddresses: (host: XenApiHost) => getIpAddresses(host)[0],
-    tags: (host: XenApiHost) => getNonEmptyTags(host.tags)[0],
+    host: (host: HostFilterableData) => host.name_label,
+    description: (host: HostFilterableData) => host.name_description,
+    ipAddresses: (host: HostFilterableData) => host.ipAddresses[0],
+    tags: (host: HostFilterableData) => getNonEmptyTags(host.tags)[0],
   },
   defaultSort: { columnId: 'host', direction: 'asc' },
   queryParam: 'hosts.sort',
@@ -113,9 +109,8 @@ const { pageRecords: paginatedHosts, paginationBindings } = usePagination('hosts
 
 const { HeadCells, BodyCells } = useHostColumns({
   exclude: ['checkbox', 'srStatus', 'actions'],
-  body: (host: XenApiHost) => {
-    const ipAddresses = computed(() => getIpAddresses(host))
-    const hostIcon = computed(() => getHostIcon(host, getHostPowerState(host)))
+  body: (host: HostFilterableData) => {
+    const hostIcon = computed(() => getHostIcon(host, host.power_state))
     const rightIcon = computed(() => getMasterIcon(host))
 
     return {
@@ -127,7 +122,7 @@ const { HeadCells, BodyCells } = useHostColumns({
           rightIcon: rightIcon.value,
         }),
       description: r => r(host.name_description),
-      ipAddresses: r => r(ipAddresses.value),
+      ipAddresses: r => r(host.ipAddresses),
       tags: r => r(host.tags),
       selectItem: r => r(() => (selectedHostId.value = host.uuid)),
     }
