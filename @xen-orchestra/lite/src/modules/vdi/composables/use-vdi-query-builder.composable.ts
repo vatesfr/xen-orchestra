@@ -8,13 +8,12 @@ import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-bu
 import { CONNECTION_STATUS } from '@core/types/connection.ts'
 import { getConnectionStatus } from '@core/utils/connection.util.ts'
 import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
+import { useGbSizeValues } from '@core/utils/query-builder/use-gb-size-values.ts'
 import { useNumberSchema } from '@core/utils/query-builder/use-number-schema.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { computed, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-const ONE_GB = 1024 ** 3
 
 type VdiStatus = ReturnType<typeof getConnectionStatus>
 
@@ -65,24 +64,12 @@ export function useVdiQueryBuilder(
 
   const { items, filter } = useQueryBuilderFilter(id, filterableVdis, filterOptions)
 
-  const sizeLabels = {
-    [ONE_GB]: t('n-gb', { n: 1 }),
-    [2 * ONE_GB]: t('n-gb', { n: 2 }),
-    [4 * ONE_GB]: t('n-gb', { n: 4 }),
-    [8 * ONE_GB]: t('n-gb', { n: 8 }),
-    [16 * ONE_GB]: t('n-gb', { n: 16 }),
-    [32 * ONE_GB]: t('n-gb', { n: 32 }),
-    [64 * ONE_GB]: t('n-gb', { n: 64 }),
-    [128 * ONE_GB]: t('n-gb', { n: 128 }),
-    [256 * ONE_GB]: t('n-gb', { n: 256 }),
-    [512 * ONE_GB]: t('n-gb', { n: 512 }),
-  }
+  const sizeLabels = useGbSizeValues([1, 2, 4, 8, 16, 32, 64, 128, 256, 512])
 
   const schema = useQueryBuilderSchema<VdiFilterableData>({
     '': useStringSchema(t('any-property')),
     name_label: useStringSchema(t('name')),
     name_description: useStringSchema(t('description')),
-    // The used space includes the whole snapshot chain, which can exceed the size: a size, not a percentage
     chainPhysicalUsage: useNumberSchema(t('used-space'), sizeLabels),
     virtual_size: useNumberSchema(t('size'), sizeLabels),
     // technical names, not translated

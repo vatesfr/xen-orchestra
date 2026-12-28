@@ -311,6 +311,7 @@ The utilities create appropriate operator sets:
 
 - **`useStringSchema(label, values?)`**: Creates string operators (contains, startsWith, endsWith, regex, glob, etc.). With predefined `values`, it limits to exact match operators (is, isNot).
 - **`useNumberSchema(label, values?)`**: Creates numeric comparison operators (>, <, >=, <=, =, !=).
+- **`useGbSizeValues(sizes)`**: Creates the preset `values` of a `useNumberSchema` for a size stored in bytes, e.g. `useGbSizeValues([1, 2, 4])` for 1, 2 and 4 GB.
 - **`useBooleanSchema(label, values)`**: Creates boolean operators (isEmpty, isNotEmpty).
 
 ### Supported Operators

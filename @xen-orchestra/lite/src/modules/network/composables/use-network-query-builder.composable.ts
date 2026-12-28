@@ -18,7 +18,6 @@ type NetworkStatus = ReturnType<typeof getConnectionStatus>
 
 export type NetworkFilterableData = XenApiNetwork & {
   status: NetworkStatus
-  // VLAN of the first PIF of the network (-1 when there is no VLAN, undefined when there is no PIF)
   vlan: number | undefined
   nbd: boolean
   pifsCount: number

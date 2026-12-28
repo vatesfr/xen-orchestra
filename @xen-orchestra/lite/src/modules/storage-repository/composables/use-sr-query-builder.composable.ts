@@ -12,13 +12,12 @@ import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-q
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
 import { CONNECTION_STATUS } from '@core/types/connection.ts'
 import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
+import { useGbSizeValues } from '@core/utils/query-builder/use-gb-size-values.ts'
 import { useNumberSchema } from '@core/utils/query-builder/use-number-schema.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { computed, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-const ONE_GB = 1024 ** 3
 
 type SrStatus = ReturnType<typeof getPbdsConnectionStatus>
 
@@ -119,15 +118,7 @@ export function useSrQueryBuilder(
       true: t('enabled'),
       false: t('disabled'),
     }),
-    physical_size: useNumberSchema(t('total-space'), {
-      [64 * ONE_GB]: t('n-gb', { n: 64 }),
-      [128 * ONE_GB]: t('n-gb', { n: 128 }),
-      [256 * ONE_GB]: t('n-gb', { n: 256 }),
-      [512 * ONE_GB]: t('n-gb', { n: 512 }),
-      [1024 * ONE_GB]: t('n-gb', { n: 1024 }),
-      [2048 * ONE_GB]: t('n-gb', { n: 2048 }),
-      [4096 * ONE_GB]: t('n-gb', { n: 4096 }),
-    }),
+    physical_size: useNumberSchema(t('total-space'), useGbSizeValues([64, 128, 256, 512, 1024, 2048, 4096])),
     hostNames: useStringSchema(t('hosts')),
     vdisCount: useNumberSchema(t('vdis')),
     snapshotVdisCount: useNumberSchema(t('snapshot-vdis')),
