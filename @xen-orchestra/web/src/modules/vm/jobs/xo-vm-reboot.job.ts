@@ -1,6 +1,7 @@
 import { xoVmsArg } from '@/modules/vm/jobs/xo-vm-args.ts'
-import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { type FrontXoVm, vmFields } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { areVmsOperationPending, notAllVmsAllowingOperation } from '@/modules/vm/utils/xo-vm.util.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
@@ -10,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 export const useXoVmRebootJob = defineJob('vm.reboot', [xoVmsArg], () => {
   const { t } = useI18n()
   const { monitorTask } = useXoTaskUtils()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(vms: FrontXoVm[]) {
@@ -30,13 +32,19 @@ export const useXoVmRebootJob = defineJob('vm.reboot', [xoVmsArg], () => {
     },
 
     validate: (isRunning, vms: FrontXoVm[]) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:vm-reboot:in-progress'))
+      }
+
       if (!vms || vms.length === 0) {
         throw new JobError(t('job:vm-reboot:missing-vm'))
       }
 
-      if (isRunning || areVmsOperationPending(vms, VM_OPERATIONS.CLEAN_REBOOT)) {
+      if (areVmsOperationPending(vms, VM_OPERATIONS.CLEAN_REBOOT)) {
         throw new JobRunningError(t('job:vm-reboot:in-progress'))
       }
+
+      requirePrivilege({ resource: 'vm', action: 'reboot:clean', objects: vms, knownFields: vmFields })
 
       if (notAllVmsAllowingOperation(vms, VM_OPERATIONS.CLEAN_REBOOT)) {
         throw new JobError(t('job:vm-reboot:bad-power-state'))

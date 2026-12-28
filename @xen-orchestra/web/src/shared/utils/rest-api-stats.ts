@@ -1,3 +1,5 @@
+import type { XapiStatsGranularity } from '@vates/types/common'
+
 // according to https://xapi-project.github.io/xen-api/metrics.html
 // The values are stored at intervals of:
 //  - 5 seconds for the past 10 minutes
@@ -18,7 +20,7 @@ export enum GRANULARITY {
   Days = 'days',
 }
 
-export const RRD_STEP_FROM_STRING: { [key in GRANULARITY]: RRD_STEP } = {
+export const RRD_STEP_FROM_STRING: Record<XapiStatsGranularity, RRD_STEP> = {
   [GRANULARITY.Seconds]: RRD_STEP.Seconds,
   [GRANULARITY.Minutes]: RRD_STEP.Minutes,
   [GRANULARITY.Hours]: RRD_STEP.Hours,

@@ -1,21 +1,17 @@
 <template>
-  <UiModal :accent :icon @confirm="isConfirmed && emit('confirm')" @dismiss="emit('cancel')">
+  <UiModal :accent :icon @confirm="handleConfirm()" @dismiss="emit('cancel')">
     <template #title>
       <span>{{ modalTexts.title }}</span>
     </template>
     <template #content>
       <div class="vts-action-modal">
         <p v-if="modalTexts.message">{{ modalTexts.message }}</p>
-        <VtsTypeToConfirmInput
-          v-if="confirmationText !== undefined"
-          v-model="isTypedTextConfirmed"
-          :confirmation-text
-        />
+        <VtsTypeToConfirmInput v-if="confirmationText !== undefined" ref="typeToConfirmInput" :confirmation-text />
       </div>
     </template>
     <template #buttons>
       <VtsOverlayCancelButton @click="emit('cancel')">{{ t('action:go-back') }}</VtsOverlayCancelButton>
-      <VtsOverlayConfirmButton :disabled="!isConfirmed">
+      <VtsOverlayConfirmButton>
         {{ modalTexts.action }}
       </VtsOverlayConfirmButton>
     </template>
@@ -30,8 +26,8 @@ import type { ModalAccent } from '@core/components/ui/modal/UiModal.vue'
 import UiModal from '@core/components/ui/modal/UiModal.vue'
 import type { IconName } from '@core/icons'
 import { useMapper } from '@core/packages/mapper/use-mapper.ts'
-import type { ActionsByObject, HostActions, ObjectType, VmActions } from '@core/types/object.type.ts'
-import { computed, ref } from 'vue'
+import type { ActionsByObject, HostActions, ObjectType, ProxyActions, VmActions } from '@core/types/object.type.ts'
+import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 type ActionTexts = {
@@ -49,6 +45,8 @@ type VtsActionModalVmProps = {
   action: VmActions
   vmCount: number
   hostName?: never
+  proxyCount?: never
+  proxyName?: never
 }
 
 type VtsActionModalHostProps = {
@@ -56,6 +54,17 @@ type VtsActionModalHostProps = {
   action: HostActions
   vmCount?: never
   hostName: string
+  proxyCount?: never
+  proxyName?: never
+}
+
+type VtsActionModalProxyProps = {
+  object: 'proxy'
+  action: ProxyActions
+  vmCount?: never
+  hostName?: never
+  proxyCount: number
+  proxyName?: string
 }
 
 const {
@@ -63,9 +72,11 @@ const {
   object,
   vmCount = 1,
   hostName,
+  proxyCount = 1,
+  proxyName,
   confirmationText,
 } = defineProps<
-  (VtsActionModalVmProps | VtsActionModalHostProps) & {
+  (VtsActionModalVmProps | VtsActionModalHostProps | VtsActionModalProxyProps) & {
     accent: ModalAccent
     icon: IconName
     confirmationText?: string
@@ -80,6 +91,7 @@ const emit = defineEmits<{
 const defaultActionByObject: ActionsByObject = {
   vm: 'shutdown',
   host: 'disable',
+  proxy: 'upgrade',
 }
 
 const { t } = useI18n()
@@ -167,6 +179,33 @@ const textMappingsByObject: TextMappingByObject = {
       message: t('modal:host-emergency-shutdown-message'),
       action: t('action:emergency-shutdown-host'),
     },
+    'enable-ssh': {
+      title: t('modal:confirm-host-enable-ssh', { host: hostName }),
+      message: t('modal:host-enable-ssh-message'),
+      action: t('action:enable-ssh'),
+    },
+    'disable-ssh': {
+      title: t('modal:confirm-host-disable-ssh', { host: hostName }),
+      message: t('modal:host-disable-ssh-message'),
+      action: t('action:disable-ssh'),
+    },
+  },
+  proxy: {
+    upgrade: {
+      title: t('modal:proxy-upgrade-title', { n: proxyCount, name: proxyName }),
+      message: t('modal:proxy-upgrade-message', { n: proxyCount }),
+      action: t('action:upgrade'),
+    },
+    'force-upgrade': {
+      title: t('modal:proxy-force-upgrade-title', { n: proxyCount, name: proxyName }),
+      message: t('modal:proxy-force-upgrade-message', { n: proxyCount }),
+      action: t('action:force-upgrade'),
+    },
+    'upgrade-anyway': {
+      title: t('modal:proxy-running-jobs-title', { n: proxyCount, name: proxyName }),
+      message: t('modal:proxy-running-jobs-message'),
+      action: t('action:upgrade-anyway'),
+    },
   },
 }
 
@@ -176,9 +215,15 @@ const modalTexts = useMapper(
   () => defaultActionByObject[object]
 )
 
-const isTypedTextConfirmed = ref(false)
+const typeToConfirmInput = useTemplateRef('typeToConfirmInput')
 
-const isConfirmed = computed(() => confirmationText === undefined || isTypedTextConfirmed.value)
+function handleConfirm() {
+  if (confirmationText !== undefined && !typeToConfirmInput.value?.validate()) {
+    return
+  }
+
+  emit('confirm')
+}
 </script>
 
 <style lang="postcss" scoped>

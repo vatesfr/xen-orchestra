@@ -1,9 +1,9 @@
 <!-- v5 -->
 <template>
-  <div class="vts-side-panel" :class="{ mobile: uiStore.isSmall }">
+  <div class="vts-side-panel" :class="{ mobile: uiStore.isSmall }" :inert="!panelStore.isExpanded">
     <VtsResizeHandle v-if="showResizeHandle" position="start" :resizable="panelStore" />
     <VtsPanel
-      :closable="hasSelection"
+      :closable="isClosable"
       :close-icon="uiStore.isSmall ? 'fa:angle-left' : 'action:close-cancel-clear'"
       class="panel"
       :style="{ transform }"
@@ -33,7 +33,7 @@
         />
       </template>
 
-      <VtsStateHero v-if="!hasSelection" format="panel" type="no-selection" size="medium" />
+      <VtsStateHero v-if="!hasSelection && !persistent" format="panel" type="no-selection" size="medium" />
       <slot v-else />
     </VtsPanel>
   </div>
@@ -45,14 +45,15 @@ import VtsResizeHandle from '@core/components/resize-handle/VtsResizeHandle.vue'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
-import { PANEL_TRANSITION_DURATION, usePanelStore } from '@core/stores/panel.store.ts'
+import { PANEL_TRANSFORM_TRANSITION, usePanelStore } from '@core/stores/panel.store.ts'
 import { useUiStore } from '@core/stores/ui.store.ts'
 import { IK_INFO_SIZE, IK_MENU_ACTION_HANDLER } from '@core/utils/injection-keys.util.ts'
 import { computed, provide, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { hasSelection } = defineProps<{
+const { hasSelection, persistent } = defineProps<{
   hasSelection?: boolean
+  persistent?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -73,9 +74,7 @@ const { t } = useI18n()
 
 const showResizeHandle = computed(() => !uiStore.isSmall && panelStore.isExpanded)
 
-const transform = computed(() => `translateX(${panelStore.cssHorizontalOffset})`)
-
-const transformTransition = `transform ${PANEL_TRANSITION_DURATION}ms`
+const transform = computed(() => (panelStore.isExpanded ? 'none' : `translateX(${panelStore.cssHorizontalOffset})`))
 
 provide(IK_INFO_SIZE, 'small')
 
@@ -84,6 +83,10 @@ provide(IK_MENU_ACTION_HANDLER, () => {
     handleClose()
   }
 })
+
+// A persistent panel shows its content even with no selection, which has nothing to clear: it only closes where closing
+// collapses it
+const isClosable = computed(() => hasSelection && (!persistent || panelStore.syncsOpenStateWithSelection))
 
 watch(
   [() => hasSelection, () => panelStore.isLocked, () => uiStore.isSmall],
@@ -110,7 +113,7 @@ function handleClose() {
 .vts-side-panel {
   .panel {
     width: v-bind('panelStore.cssWidth');
-    transition: v-bind(transformTransition);
+    transition: v-bind(PANEL_TRANSFORM_TRANSITION);
   }
 
   &:not(.mobile) {
@@ -129,7 +132,7 @@ function handleClose() {
   }
 
   &.mobile .panel {
-    z-index: 1010;
+    z-index: var(--z-index-panel);
     position: fixed;
     width: 100dvw;
     height: 100dvh;

@@ -27,6 +27,7 @@ export type FormOptionCollectionItemProperties<TCustomProperties extends Collect
   label: ComputedRef<string>
   selectedLabel: ComputedRef<string | undefined>
   disabled: ComputedRef<boolean>
+  restricted: ComputedRef<boolean>
   matching: ComputedRef<boolean>
 } & TCustomProperties
 

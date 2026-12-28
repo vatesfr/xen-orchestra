@@ -1,5 +1,6 @@
 export { default as host } from './host.mjs'
 export { default as network } from './network.mjs'
+export { default as PIF } from './pif.mjs'
 export { default as pool } from './pool.mjs'
 export { default as SR } from './sr.mjs'
 export { default as task } from './task.mjs'

@@ -1,0 +1,22 @@
+<template>
+  <UiButton
+    :busy="isSettingProxy"
+    accent="brand"
+    left-icon="action:edit"
+    size="small"
+    variant="tertiary"
+    @click="openSetProxyDrawer()"
+  >
+    {{ t('action:set-proxy') }}
+  </UiButton>
+</template>
+
+<script lang="ts" setup>
+import { useSetProxy } from '@/modules/appliance/composables/use-set-proxy.composable.ts'
+import UiButton from '@core/components/ui/button/UiButton.vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
+
+const { openSetProxyDrawer, isSettingProxy } = useSetProxy()
+</script>

@@ -1,6 +1,7 @@
 import {
   getBackupJobHealthCheckSrIds,
   getBackupJobHealthCheckStatus,
+  getBackupJobHealthCheckVmTags,
   getBackupLogsStatus,
   hasBackupJobSnapshotRetention,
   isBackupJobEnabled,
@@ -93,6 +94,28 @@ describe('getBackupJobHealthCheckSrIds', () => {
     })
 
     expect(getBackupJobHealthCheckSrIds(backupJob)).toEqual([])
+  })
+})
+
+describe('getBackupJobHealthCheckVmTags', () => {
+  it('has no health check tag for a metadata job', () => {
+    expect(getBackupJobHealthCheckVmTags(createMetadataBackupJob())).toEqual([])
+  })
+
+  it('lists the health check tags of every schedule, once', () => {
+    const backupJob = createVmBackupJob({
+      settings: {
+        '': {},
+        [firstScheduleId]: { ...healthCheck, healthCheckVmsWithTags: ['prod', 'web'] },
+        [secondScheduleId]: { ...healthCheck, healthCheckVmsWithTags: ['web', 'db'] },
+      },
+    })
+
+    expect(getBackupJobHealthCheckVmTags(backupJob)).toEqual(['prod', 'web', 'db'])
+  })
+
+  it('has no tag when the health check checks every VM', () => {
+    expect(getBackupJobHealthCheckVmTags(createVmBackupJob({ settings: { '': {}, [firstScheduleId]: healthCheck } }))).toEqual([])
   })
 })
 

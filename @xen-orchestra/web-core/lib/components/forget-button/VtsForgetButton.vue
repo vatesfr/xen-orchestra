@@ -1,5 +1,5 @@
 <template>
-  <VtsActionButton variant="tertiary" accent="danger" icon="action:forget" :hint :disabled :busy :on-click>
+  <VtsActionButton variant="tertiary" accent="danger" icon="action:forget" :hint :disabled :restricted :busy :on-click>
     {{ t('action:forget') }}
   </VtsActionButton>
 </template>
@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 defineProps<{
   busy?: boolean
   disabled?: boolean
+  restricted?: boolean
   hint?: string
   onClick?: () => unknown
 }>()

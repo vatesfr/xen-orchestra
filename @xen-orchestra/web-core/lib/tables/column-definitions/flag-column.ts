@@ -5,6 +5,7 @@ import type { HeaderConfig } from '@core/tables/types.ts'
 import { h } from 'vue'
 
 export const useFlagColumn = defineColumn((config?: HeaderConfig) => ({
+  label: config?.headerLabel,
   renderHead: () => renderHeadCell(config?.headerLabel),
   renderBody: (flagged: boolean) => h(VtsFlagCell, { flagged }),
 }))

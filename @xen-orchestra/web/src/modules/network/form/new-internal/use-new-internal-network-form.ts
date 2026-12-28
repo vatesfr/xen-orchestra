@@ -15,15 +15,20 @@ export function useNewInternalNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool[
   })
 
   const {
+    validate,
     buildBasePayload,
     poolSelectBindings,
     nameInputBindings,
     descriptionInputBindings,
     mtuInputBindings,
     nbdRadioBindings,
-  } = useNetworkFormBase(_poolId, formData)
+  } = useNetworkFormBase(_poolId, formData, { hasPifs: false })
 
   async function validateAndBuildPayload(): Promise<NewInternalNetworkPayload | undefined> {
+    if (!(await validate())) {
+      return undefined
+    }
+
     return buildBasePayload()
   }
 

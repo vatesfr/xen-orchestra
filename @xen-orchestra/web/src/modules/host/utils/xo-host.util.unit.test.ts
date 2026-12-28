@@ -1,15 +1,30 @@
 import {
   getHostCoreSocketInfo,
   getHostIcon,
+  getHostQuickActions,
   getHostManufacturerInfo,
   getHostRamProvisioning,
   getHostState,
   isHostOperationPending,
+  isHostRunning,
 } from '@/modules/host/utils/xo-host.util.ts'
 import { createHost } from '@/test/create-host.ts'
 import { objectIcon } from '@core/icons'
 import { formatSizeRaw } from '@core/utils/size.util.ts'
 import { HOST_ALLOWED_OPERATIONS, HOST_POWER_STATE } from '@vates/types'
+
+describe('isHostRunning', () => {
+  it('is running when the power state is Running', () => {
+    expect(isHostRunning(createHost({ power_state: HOST_POWER_STATE.RUNNING }))).toBe(true)
+  })
+
+  it.each([HOST_POWER_STATE.HALTED, HOST_POWER_STATE.UNKNOWN])(
+    'is not running when the power state is %s',
+    powerState => {
+      expect(isHostRunning(createHost({ power_state: powerState }))).toBe(false)
+    }
+  )
+})
 
 describe('isHostOperationPending', () => {
   it('matches a single operation', () => {
@@ -171,5 +186,15 @@ describe('getHostIcon', () => {
     })
 
     expect(getHostIcon(host)).toBe(objectIcon('host', 'running'))
+  })
+})
+
+describe('getHostQuickActions', () => {
+  it.each([
+    [HOST_POWER_STATE.RUNNING, ['new-vm', 'shutdown', 'reboot']],
+    [HOST_POWER_STATE.HALTED, ['new-vm', 'start']],
+    [HOST_POWER_STATE.UNKNOWN, ['new-vm', 'start']],
+  ])('lists the quick actions of a %s host, in order', (powerState, expected) => {
+    expect(getHostQuickActions(createHost({ power_state: powerState }))).toEqual(expected)
   })
 })

@@ -2,10 +2,12 @@ import { useXoBackupJobDeleteJob } from '@/modules/backup-job/jobs/xo-backup-job
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import { useDeleteModal } from '@core/composables/modals/use-delete-modal.ts'
 import { useTypeToConfirmModal } from '@core/composables/modals/use-type-to-confirm-modal.ts'
+import { useRedirectAfterDelete } from '@core/composables/redirect-after-delete.composable.ts'
 import { useUnselectAfterDelete } from '@core/composables/unselect-after-delete.composable.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import type { MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 
 export function useBackupJobDelete(rawBackupJobs: MaybeRefOrGetter<FrontAnyXoBackupJob[]>) {
   const backupJobs = toComputed(rawBackupJobs)
@@ -14,11 +16,19 @@ export function useBackupJobDelete(rawBackupJobs: MaybeRefOrGetter<FrontAnyXoBac
 
   const { unselectIfDeleted } = useUnselectAfterDelete()
 
+  const route = useRoute<'/admin/backup-job/[id]'>()
+
+  const { redirectIfOnObjectPage } = useRedirectAfterDelete({
+    isOnObjectPage: () => backupJobs.value.some(backupJob => backupJob.id === route.params.id),
+    redirectTo: { name: '/admin/backup-and-replication/jobs' },
+  })
+
   const {
     run,
     canRun: canDeleteBackupJobs,
     isRunning: isDeletingBackupJobs,
     errorMessage: deleteBackupJobsErrorMessage,
+    isRestricted: isDeleteBackupJobsRestricted,
   } = useXoBackupJobDeleteJob(backupJobs)
 
   function runDelete() {
@@ -26,8 +36,10 @@ export function useBackupJobDelete(rawBackupJobs: MaybeRefOrGetter<FrontAnyXoBac
 
     run({
       detached: true,
-      onSuccess: results => {
+      onSuccess: async results => {
         unselectIfDeleted(backupJobIds, results)
+
+        await redirectIfOnObjectPage(results)
       },
     })
   }
@@ -73,5 +85,6 @@ export function useBackupJobDelete(rawBackupJobs: MaybeRefOrGetter<FrontAnyXoBac
     canDeleteBackupJobs,
     isDeletingBackupJobs,
     deleteBackupJobsErrorMessage,
+    isDeleteBackupJobsRestricted,
   }
 }

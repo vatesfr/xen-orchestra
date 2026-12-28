@@ -10,7 +10,7 @@
         <VtsObjectIcon v-tooltip="powerState.text" type="host" size="medium" :state="hostState" />
       </template>
       <template #addons>
-        <UiLoader v-if="isChangingState" v-tooltip="currentOperation" />
+        <UiLoader v-if="removed || isChangingState" v-tooltip="!removed && currentOperation" />
         <VtsIcon v-if="isMaster" v-tooltip="t('master')" name="status:primary-circle" size="medium" />
         <UiCounter
           v-tooltip="t('running-vm', { count: runningVmsCount })"
@@ -19,8 +19,8 @@
           size="small"
           variant="secondary"
         />
-        <VtsActionsMenu placement="bottom-start">
-          <HostMoreActions :host="branch.data" show-change-state />
+        <VtsActionsMenu :key="branch.dataId" :disabled="removed" placement="bottom-start">
+          <HostMoreActions :host="branch.data" layout="change-state-submenu" />
         </VtsActionsMenu>
       </template>
     </UiTreeItemLabel>
@@ -46,6 +46,7 @@ import { useI18n } from 'vue-i18n'
 
 const { branch } = defineProps<{
   branch: HostBranch
+  removed: boolean
 }>()
 
 const { t } = useI18n()

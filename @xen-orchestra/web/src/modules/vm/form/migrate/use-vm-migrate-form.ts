@@ -1,5 +1,5 @@
 import { useXoHostOperationLabel } from '@/modules/host/composables/xo-host-operation-label.composable.ts'
-import { type FrontXoHost, useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
+import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import { getHostIcon } from '@/modules/host/utils/xo-host.util.ts'
 import {
   type FrontXoNetwork,
@@ -11,6 +11,7 @@ import { type FrontXoPool, useXoPoolCollection } from '@/modules/pool/remote-res
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
 import type { FrontXoVif } from '@/modules/vif/remote-resources/use-xo-vif-collection.ts'
+import { useVmMigrationHosts } from '@/modules/vm/composables/use-vm-migration-hosts.composable.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import { objectIcon } from '@core/icons'
@@ -41,7 +42,7 @@ export function useVmMigrateForm(rawVm: MaybeRefOrGetter<FrontXoVm>) {
   const vm = toComputed(rawVm)
 
   const { pools, useGetPoolById } = useXoPoolCollection()
-  const { hostsByPool } = useXoHostCollection()
+  const { getMigrationHosts, isMigrationHostRestricted } = useVmMigrationHosts()
   const { networks, getNetworkById } = useXoNetworkCollection()
   const { pifsByHost, getPifsByIds } = useXoPifCollection()
 
@@ -67,15 +68,7 @@ export function useVmMigrateForm(rawVm: MaybeRefOrGetter<FrontXoVm>) {
 
   const selectedPool = useGetPoolById(() => formData.pool)
 
-  const availableHosts = computed(() => {
-    if (formData.pool === undefined) {
-      return []
-    }
-
-    const poolHosts = hostsByPool.value.get(formData.pool) ?? []
-
-    return poolHosts.filter(host => host.id !== vm.value.$container)
-  })
+  const availableHosts = computed(() => getMigrationHosts(vm.value).filter(host => host.$pool === formData.pool))
 
   const selectedHostPifs = computed(() => {
     if (formData.host === undefined) {
@@ -178,6 +171,7 @@ export function useVmMigrateForm(rawVm: MaybeRefOrGetter<FrontXoVm>) {
       label: 'name_label',
       value: 'id',
       properties: host => ({ icon: getHostIcon(host), iconTooltip: getHostIconTooltip(host) }),
+      restricted: host => isMigrationHostRestricted(host),
     },
   })
 

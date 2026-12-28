@@ -1,6 +1,6 @@
 import { IK_JSON_SCHEMA_FORM } from '@/modules/plugin/form/use-json-schema-form.ts'
 import type { JsonSchemaPath } from '@/modules/plugin/utils/json-schema-validation.util.ts'
-import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { computed, inject, type MaybeRefOrGetter } from 'vue'
 
@@ -15,9 +15,7 @@ export function useJsonSchemaFieldValidation(rawPath: MaybeRefOrGetter<JsonSchem
   const errorMessage = computed(() => {
     const error = form?.getVisibleError(path.value)
 
-    return error === undefined
-      ? undefined
-      : ({ content: error.fieldMessage, accent: 'danger' } satisfies InputWrapperMessage)
+    return error === undefined ? undefined : toDangerMessage(error.fieldMessage)
   })
 
   const errorCount = computed(() => form?.countVisibleErrors(path.value) ?? 0)

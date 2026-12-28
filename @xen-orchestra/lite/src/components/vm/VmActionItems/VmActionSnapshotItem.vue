@@ -1,45 +1,26 @@
 <template>
-  <MenuItem
-    accent="neutral"
-    :busy="areSomeVmsSnapshotting"
-    :disabled="isDisabled"
+  <VtsActionButton
+    variant="tertiary"
+    accent="brand"
+    :busy="isSnapshotting"
     icon="fa:camera"
-    @click="handleSnapshot"
+    @click="snapshotVm({ detached: true })"
   >
     {{ t('snapshot') }}
-  </MenuItem>
+  </VtsActionButton>
 </template>
 
 <script lang="ts" setup>
-import { isVmOperationPending } from '@/libs/vm.ts'
-import { VM_OPERATION } from '@/libs/xen-api/xen-api.enums.ts'
+import { useVmSnapshotJob } from '@/jobs/vm-snapshot.job.ts'
 import type { XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
-import { useVmStore } from '@/stores/xen-api/vm.store.ts'
-import { useXenApiStore } from '@/stores/xen-api.store.ts'
-import MenuItem from '@core/components/menu/MenuItem.vue'
-import { computed } from 'vue'
+import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 import { useI18n } from 'vue-i18n'
 
-const props = defineProps<{
-  vmRefs: XenApiVm['$ref'][]
+const { vm } = defineProps<{
+  vm: XenApiVm
 }>()
 
 const { t } = useI18n()
 
-const { getByOpaqueRef } = useVmStore().subscribe()
-
-const vms = computed(() =>
-  props.vmRefs.map(vmRef => getByOpaqueRef(vmRef)).filter((vm): vm is XenApiVm => vm !== undefined)
-)
-
-const areSomeVmsSnapshotting = computed(() => vms.value.some(vm => isVmOperationPending(vm, VM_OPERATION.SNAPSHOT)))
-
-const isDisabled = computed(() => vms.value.length === 0 || areSomeVmsSnapshotting.value)
-
-const handleSnapshot = () => {
-  const vmRefsToSnapshot = Object.fromEntries(
-    vms.value.map(vm => [vm.$ref, `${vm.name_label}_${new Date().toISOString()}`])
-  )
-  return useXenApiStore().getXapi().vm.snapshot(vmRefsToSnapshot)
-}
+const { run: snapshotVm, isRunning: isSnapshotting } = useVmSnapshotJob(() => [vm])
 </script>

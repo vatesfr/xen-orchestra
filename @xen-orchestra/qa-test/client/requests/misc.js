@@ -28,6 +28,7 @@ export class BackupRepositoryRequest extends AbstractRequest {
    * @param {string} name - Name for the backup repository
    * @param {Object} options - Creation options
    * @param {string} [options.url] - @xen-orchestra/fs-compatible URL for the repository (e.g. file:///tmp/backups, s3://bucket/path). If not provided, uses BACKUP_REPOSITORY_URL environment variable.
+   * @param {string} [options.proxy] - id of the XO proxy which reads and writes the repository on behalf of XO
    * @returns {Promise<string>} Created backup repository ID
    * @throws {Error} If creation fails
    */
@@ -35,13 +36,15 @@ export class BackupRepositoryRequest extends AbstractRequest {
     this._ensureConnected()
 
     const url = options.url ?? getRequiredEnv('BACKUP_REPOSITORY_URL')
-    log.debug('Creating backup repository', { name, url })
+    const { proxy } = options
+    log.debug('Creating backup repository', { name, url, proxy })
 
     // Backup repository creation may not be available via REST API, use WebSocket directly
     try {
       const backupRepositoryResult = await this.dispatchClient.xoClient.call('remote.create', {
         name,
         url,
+        proxy,
       })
 
       const backupRepositoryId = backupRepositoryResult?.id || backupRepositoryResult

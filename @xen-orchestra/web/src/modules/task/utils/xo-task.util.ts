@@ -70,9 +70,87 @@ export function findTaskById(tasks: FrontXoTask[], taskId: FrontXoTask['id']): F
   return undefined
 }
 
+export function isBackupRun(task: FrontXoTask): boolean {
+  return task.properties.name === 'backup run'
+}
+
+// the server refuses the abort of metadata backup runs
+const ABORTABLE_BACKUP_JOB_TYPES = ['backup', 'mirrorBackup']
+
+export function isAbortableBackupRun(task: FrontXoTask): boolean {
+  return isBackupRun(task) && ABORTABLE_BACKUP_JOB_TYPES.includes(task.properties.type as string)
+}
+
+function countByType(entries: FrontXoTask['infos'], type: string): number {
+  return entries?.filter(entry => (entry.data as { type?: string } | undefined)?.type === type).length ?? 0
+}
+
+export function isCleanupSkipRequested(task: FrontXoTask): boolean {
+  // a skip that failed is recorded as a warning, and can be requested again
+  return countByType(task.infos, 'cleanupSkipRequested') > countByType(task.warnings, 'cleanupSkipFailed')
+}
+
 export function getTaskRoute(taskId: FrontXoTask['id']): RouteLocationAsRelative {
   return {
     name: '/(site)/tasks',
     query: { id: taskId },
   }
+}
+
+// sum of the reading speeds, in bytes per second, of the sources still read by a running task and its subtasks
+export function getTaskReadingSpeed(task: FrontXoTask): number | undefined {
+  // not `end`: a task interrupted by a restart of xo-server has none
+  if (task.status !== 'pending') {
+    return undefined
+  }
+
+  const { speed } = task.properties
+
+  if (typeof speed === 'number') {
+    return speed
+  }
+
+  let sum: number | undefined
+
+  for (const subtask of task.tasks ?? []) {
+    const subtaskSpeed = getTaskReadingSpeed(subtask)
+
+    if (subtaskSpeed !== undefined) {
+      sum = (sum ?? 0) + subtaskSpeed
+    }
+  }
+
+  return sum
+}
+
+function getTaskBytesRead(task: FrontXoTask): number | undefined {
+  const { bytesRead } = task.properties
+
+  if (typeof bytesRead === 'number') {
+    return bytesRead
+  }
+
+  let sum: number | undefined
+
+  for (const subtask of task.tasks ?? []) {
+    const subtaskBytesRead = getTaskBytesRead(subtask)
+
+    if (subtaskBytesRead !== undefined) {
+      sum = (sum ?? 0) + subtaskBytesRead
+    }
+  }
+
+  return sum
+}
+
+// bytes read by an ended task and its subtasks over its whole duration, which is more than the time spent reading for
+// the tasks that are not reading a source themselves
+export function getTaskAverageReadingSpeed(task: FrontXoTask): number | undefined {
+  if (task.end === undefined || task.end <= task.start) {
+    return undefined
+  }
+
+  const bytesRead = getTaskBytesRead(task)
+
+  return bytesRead !== undefined ? Math.round((bytesRead * 1e3) / (task.end - task.start)) : undefined
 }

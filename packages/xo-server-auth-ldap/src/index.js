@@ -374,8 +374,9 @@ class AuthLdap {
   }
 
   async _authenticate({ username, password }) {
-    if (username === undefined || password === undefined) {
-      logger.debug('require `username` and `password` to authenticate!')
+    // an empty password bind is an LDAP unauthenticated bind, which some directories accept
+    if (typeof username !== 'string' || username === '' || typeof password !== 'string' || password === '') {
+      logger.debug('require non-empty string `username` and `password` to authenticate!')
 
       return null
     }

@@ -193,12 +193,23 @@ export type XoVmBackupArchive = {
   id: Branded<'vm-backup-archive'>
   type: 'xo-vm-backup'
   backupRepository: XoBackupRepository['id']
-  disks: { id: string; name: string; uuid: XoVdiSnapshot['uuid'] }[]
+  disks: {
+    id: string
+    name: string
+    uuid: XoVdiSnapshot['uuid']
+    sizeOnDisk?: number
+    isDifferencing?: boolean
+  }[]
   isImmutable?: boolean
   jobId: XoVmBackupJob['id']
   mode: XoVmBackupJob['mode']
   scheduleId: XoSchedule['id']
+  /** Size of the backup, may be rewritten by merges */
   size: number
+  /** Space used on the backup repository, if known */
+  sizeOnDisk?: number
+  /** Transferred size */
+  transferredSize?: number
   timestamp: number
   vm: {
     uuid: XoVm['uuid']
@@ -209,10 +220,12 @@ export type XoVmBackupArchive = {
   differencingVhds?: number
   dynamicVhds?: number
   withMemory: boolean
+  tags: string[]
 }
 
+// no `id` here: each archive type brands its own, an intersection of two brands would be `never`
+// and assignable to every other id
 type XoMetadataBackupArchive = {
-  id: Branded<'metadata-backup-archive'>
   backupRepository: XoBackupRepository['id']
   jobId: XoVmBackupJob['id']
   jobName: XoVmBackupJob['name']
@@ -579,6 +592,9 @@ export type XoBrowserMediaSession = {
 
 export type XoProxy = {
   id: Branded<'proxy'>
+  /**
+   * @deprecated no replacement for this field
+   */
   url: string
   version?: string
   name: string
@@ -643,7 +659,7 @@ export type XoVmBackupJob = BaseXoJob & {
   proxy?: XoProxy['id']
   mode: 'full' | 'delta'
   remotes?: CMType.IdOr<XoBackupRepository['id']> | string
-  vms: CMType.IdOr<XoVm['id']> | Record<string, unknown>
+  vms: CMType.IdOr<XoVm['id']> | Record<string, unknown> | string
   srs?: CMType.IdOr<XoSr['id']> | string
   type: 'backup'
   settings: {
@@ -660,7 +676,7 @@ export type XoMetadataBackupJobScheduleSettings = {
 }
 export type XoMetadataBackupJob = BaseXoJob & {
   type: 'metadataBackup'
-  pools?: CMType.IdOr<XoPool['id']>
+  pools?: CMType.IdOr<XoPool['id']> | string
   remotes: CMType.IdOr<XoBackupRepository['id']>
   settings: {
     ''?: XoMetadataBackupJobGeneralSettings
@@ -693,6 +709,7 @@ export type XoMirrorBackupJob = BaseXoJob & {
   sourceRemote: XoBackupRepository['id']
   remotes: CMType.IdOr<XoBackupRepository['id']>
   proxy?: XoProxy['id']
+  filter?: { vm: { uuid: { __or: XoVm['id'][] } } } | null
   settings: {
     '': XoMirrorBackupGeneralSettings
     [scheduleId: XoSchedule['id']]: XoMirrorBackupScheduleSettings | undefined
@@ -864,7 +881,13 @@ export type XoUser = {
   name?: string
   permission: 'none' | 'admin'
   pw_hash?: string
-  preferences: Record<string, string>
+  preferences: {
+    defaultHomeFilters?: { [type: string]: string }
+    filters?: { [type: string]: { [name: string]: string } }
+    sshKeys?: { key: string; title: string }[]
+    xsCredentials?: { apikey: string; username: string }
+    otp?: string
+  }
   username?: string
 }
 
@@ -965,6 +988,12 @@ export type XoVif = BaseXapiXo & {
    * In kB/s
    */
   rateLimit?: number
+  /**
+   * VLANs this VIF is restricted to, every VLAN when empty
+   *
+   * Missing when the host has no VLAN filtering (xapi < 26.1.16)
+   */
+  trunks?: number[]
   txChecksumming: boolean
   type: 'VIF'
 }

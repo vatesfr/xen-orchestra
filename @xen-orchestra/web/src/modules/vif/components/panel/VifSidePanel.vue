@@ -71,7 +71,7 @@
               {{ t('locking-mode') }}
             </template>
             <template #value>
-              {{ vif.lockingMode }}
+              {{ lockingModeLabel }}
             </template>
           </VtsCardRowKeyValue>
           <!-- TX CHECK SUMMING -->
@@ -116,8 +116,9 @@ import { useXoNetworkCollection } from '@/modules/network/remote-resources/use-x
 import { getPoolNetworkRoute } from '@/modules/network/utils/xo-network.util.ts'
 import VifConnectionToggleButton from '@/modules/vif/components/actions/connection/VifConnectionToggleButton.vue'
 import VifDeleteButton from '@/modules/vif/components/actions/delete/VifDeleteButton.vue'
+import { useXoVifUtils } from '@/modules/vif/composables/xo-vif-utils.composable.ts'
 import type { FrontXoVif } from '@/modules/vif/remote-resources/use-xo-vif-collection.ts'
-import { getVifTrafficRoute } from '@/modules/vif/utils/xo-vif.util.ts'
+import { getVifRoute } from '@/modules/vif/utils/xo-vif.util.ts'
 import { type FrontXoVm, useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
 import VtsCardRowList from '@core/components/card/VtsCardRowList.vue'
@@ -145,8 +146,9 @@ const { t } = useI18n()
 
 const { useGetNetworkById } = useXoNetworkCollection()
 const { getVmById } = useXoVmCollection()
+const { lockingModeLabel } = useXoVifUtils(() => vif)
 
-const vifTo = computed(() => (vif !== undefined ? getVifTrafficRoute(vif.id) : undefined))
+const vifTo = computed(() => (vif !== undefined ? getVifRoute(vif.id) : undefined))
 
 const ipAddresses = computed(() => {
   if (vif === undefined) {

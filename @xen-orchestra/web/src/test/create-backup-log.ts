@@ -16,6 +16,7 @@ export function createBackupLog(overrides: Partial<FrontXoBackupLog> = {}): Fron
     end: 1_700_000_014_000,
     tasks: [],
     result: undefined,
+    warnings: undefined,
     ...overrides,
   }
 }

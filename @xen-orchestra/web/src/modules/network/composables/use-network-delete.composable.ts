@@ -18,6 +18,7 @@ export function useNetworkDelete(rawNetworks: MaybeRefOrGetter<FrontXoNetwork[]>
     isRunning: isDeletingNetworks,
     errorMessage: deleteNetworksErrorMessage,
     error: deleteNetworksError,
+    isRestricted: isDeleteNetworksRestricted,
   } = useXoNetworkDeleteJob(networks)
 
   const subject = computed(() => {
@@ -27,6 +28,7 @@ export function useNetworkDelete(rawNetworks: MaybeRefOrGetter<FrontXoNetwork[]>
       physical: t('n-networks', { n: count }),
       bonded: t('n-bonded-networks', { n: count }),
       internal: t('n-internal-networks', { n: count }),
+      private: t('n-private-networks', { n: count }),
     }
 
     return subjectsByType[getNetworkType(networks.value[0])]
@@ -62,5 +64,5 @@ export function useNetworkDelete(rawNetworks: MaybeRefOrGetter<FrontXoNetwork[]>
     })
   }
 
-  return { deleteNetworks, canDeleteNetworks, isDeletingNetworks }
+  return { deleteNetworks, canDeleteNetworks, isDeletingNetworks, isDeleteNetworksRestricted }
 }

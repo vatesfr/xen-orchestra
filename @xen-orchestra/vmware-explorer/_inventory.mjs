@@ -1,4 +1,4 @@
-import { parseDatastorePath } from './_paths.mjs'
+import { normalizeDatastorePath, parseDatastorePath } from './_paths.mjs'
 import { UNSAFE_KEYS } from './parsers/utils.mjs'
 import { asArray } from './soap/normalize.mjs'
 
@@ -79,7 +79,7 @@ const CONTROLLER_PREFIXES = {
  * @typedef {{ name?: string }} RawDatacenter
  * @typedef {{ name?: string, parent?: unknown }} RawCluster
  * @typedef {{ name?: string, parent?: unknown }} RawHost
- * @typedef {{ summary?: { name?: string, type?: string, capacity?: unknown, freeSpace?: unknown }, host?: unknown }} RawDatastore
+ * @typedef {{ summary?: { name?: string, type?: string, url?: string, capacity?: unknown, freeSpace?: unknown }, host?: unknown }} RawDatastore
  * @typedef {{ parent?: unknown }} RawChild
  * @typedef {{ name?: string }} RawNetwork
  * @typedef {{ name?: string, version?: string, instanceUuid?: string }} RawAboutInfo
@@ -89,7 +89,7 @@ const CONTROLLER_PREFIXES = {
  *   'config.annotation'?: string,
  *   'config.instanceUuid'?: string,
  *   'config.firmware'?: string,
- *   'config.bootOptions.efiSecureBootEnabled'?: unknown,
+ *   'config.bootOptions'?: { efiSecureBootEnabled?: unknown },
  *   'config.template'?: unknown,
  *   'config.hardware.numCPU'?: unknown,
  *   'config.hardware.memoryMB'?: unknown,
@@ -107,6 +107,8 @@ const CONTROLLER_PREFIXES = {
  * @property {string} label
  * @property {number} capacity - in bytes
  * @property {string | undefined} datastore - managed object reference
+ * @property {string | undefined} [datastoreUrl] - `/vmfs/volumes/<uuid>`, as the import records it on a VDI: only set
+ * by {@link buildInventory}
  * @property {string | undefined} diskMode - `persistent`, `independent_persistent`…
  * @property {boolean} rdm - raw device mapping, which cannot be read through the datastore
  * @property {boolean} encrypted
@@ -121,6 +123,7 @@ const CONTROLLER_PREFIXES = {
  * @property {string | undefined} macAddress
  * @property {string | undefined} addressType - `generated`, `manual` or `assigned`
  * @property {string | undefined} network - managed object reference, of a port group when distributed
+ * @property {number | undefined} pciSlotNumber - what the predictable name of the card in the guest derives from (192 → `ens192`)
  */
 
 /**
@@ -170,6 +173,7 @@ export function parseDevices(devices, portgroupsByKey = {}) {
         macAddress: device.macAddress,
         addressType: device.addressType,
         network: portgroupKey === undefined ? refOf(backing?.network) : portgroupsByKey[portgroupKey],
+        pciSlotNumber: toNumber(device.slotInfo?.pciSlotNumber),
       })
     }
   }
@@ -192,6 +196,32 @@ function chainPathsOf(backing) {
     }
   }
   return paths
+}
+
+/**
+ * @typedef {object} GuestNic - a network card as seen by the guest, reported by the VMware tools
+ * @property {string | undefined} key - device key of the card, undefined for a card of the guest only (VPN…)
+ * @property {string | undefined} macAddress
+ * @property {string[]} addresses - IPv4 and IPv6, without prefix
+ */
+
+/**
+ * The network cards seen by the guest, from `guest.net`: empty when the VMware tools do not run.
+ *
+ * @param {unknown} net - value of `guest.net`
+ * @returns {GuestNic[]}
+ */
+export function parseGuestNics(net) {
+  return asArray(net?.GuestNicInfo).map(nic => {
+    const deviceConfigId = Number(nic.deviceConfigId)
+    // `ipAddress` is deprecated in favour of `ipConfig`, which older tools do not fill
+    const configured = asArray(nic.ipConfig?.ipAddress).map(({ ipAddress }) => ipAddress)
+    return {
+      key: Number.isInteger(deviceConfigId) && deviceConfigId >= 0 ? String(deviceConfigId) : undefined,
+      macAddress: nic.macAddress,
+      addresses: configured.length !== 0 ? configured : asArray(nic.ipAddress),
+    }
+  })
 }
 
 /**
@@ -351,7 +381,7 @@ export function buildInventory({
         annotation: properties['config.annotation'],
         instanceUuid: properties['config.instanceUuid'],
         firmware: firmware === 'efi' ? 'uefi' : firmware,
-        secureBoot: isTrue(properties['config.bootOptions.efiSecureBootEnabled']),
+        secureBoot: isTrue(properties['config.bootOptions']?.efiSecureBootEnabled),
         isTemplate: isTrue(properties['config.template']),
         cpus: toNumber(properties['config.hardware.numCPU']),
         memory: memoryMb === undefined ? undefined : memoryMb * 1024 * 1024,
@@ -360,7 +390,11 @@ export function buildInventory({
         datastores: refsOf(properties.datastore),
         currentSnapshot: refOf(snapshot?.currentSnapshot),
         snapshotCount: countSnapshots(snapshot?.rootSnapshotList),
-        disks,
+        disks: disks.map(disk => {
+          // an inaccessible datastore can come without its summary
+          const url = datastores[disk.datastore]?.summary?.url
+          return { ...disk, datastoreUrl: url === undefined ? undefined : normalizeDatastorePath(url) }
+        }),
         nics,
       }
     }),

@@ -7,11 +7,11 @@ import { useTreeFilter } from '@core/composables/tree-filter.composable.ts'
 import { defineTree } from '@core/packages/tree/define-tree.ts'
 import { useTree } from '@core/packages/tree/use-tree.ts'
 import { logicAnd, logicOr } from '@vueuse/math'
-import { computed } from 'vue'
+import { computed, type MaybeRefOrGetter } from 'vue'
 
 const NO_HOST_REF = 'OpaqueRef:NULL' as XenApiHost['$ref']
 
-export function usePoolTree() {
+export function usePoolTree(options: { frozen?: MaybeRefOrGetter<boolean> } = {}) {
   const { pool, isReady: isPoolReady, hasError: hasPoolError } = usePoolStore().subscribe()
   const { records: hosts, isReady: areHostsReady, hasError: hasHostError } = useHostStore().subscribe()
   const { recordsByHostRef, isReady: areVmsReady, hasError: hasVmError } = useVmStore().subscribe()
@@ -64,7 +64,7 @@ export function usePoolTree() {
 
   const collapsedIds = useTreeCollapse('pool.collapsed', filter, hasFilter)
 
-  const { flatNodes, flatNodeIndexById, expandToNode } = useTree(definitions, { collapsedIds })
+  const { flatNodes, flatNodeIndexById, expandToNode } = useTree(definitions, { collapsedIds, frozen: options.frozen })
 
   return {
     isReady,

@@ -5,6 +5,7 @@ export const IS_XOA_BUILD = import.meta.env.VITE_XOA_BUILD === 'true'
 
 export const XO_LINKS = {
   BLOG: 'https://xen-orchestra.com/blog/',
+  CHANGELOG: 'https://github.com/vatesfr/xen-orchestra/blob/master/CHANGELOG.md',
   COMMUNITY: 'https://xcp-ng.org/forum/category/12/xen-orchestra',
   DOC: 'https://docs.xen-orchestra.com',
   DOC_SDN_CONTROLLER_MIGRATION:
@@ -12,6 +13,7 @@ export const XO_LINKS = {
   DOC_SDN_CONTROLLER_XAPI_PLUGIN:
     'https://docs.xen-orchestra.com/manage-your-infrastructure/networking/sdn_controller#xapi-plugin',
   TRANSLATION: 'https://translate.vates.tech/engage/xen-orchestra/',
+  VATES_ACCOUNT: 'https://account.vates.tech/',
 }
 
 export const XCP_LINKS = {

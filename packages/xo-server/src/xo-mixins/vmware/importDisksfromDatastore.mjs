@@ -10,9 +10,12 @@ import { TaskProgressHandler } from '@xen-orchestra/backups/_runners/_vmRunners/
 import {
   diskIsAlreadyImported,
   findPreviouslyImportedIndex,
+  toUserdevice,
+  VDI_DATASTORE_KEY,
   VDI_DISK_PATH_KEY,
   VDI_LEGACY_CID_KEY,
 } from './_diskIdentity.mjs'
+import { runDiskImports } from './_runDiskImports.mjs'
 
 const { warn } = createLogger('xo:importdiskfromdatastore')
 
@@ -73,7 +76,7 @@ export async function importStream(
 // any block size conversion for transfer to VHD
 const READ_BLOCK_SIZE = VHD_BLOCK_SIZE
 
-async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, userdevice, vmId }) {
+async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, userdevice, vmDisks, vmId }) {
   if (chainByNode.length === 0) {
     Task.info('Empty chain')
     return
@@ -83,7 +86,7 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
 
   const start = Date.now()
   const activeDisk = chainByNode[chainByNode.length - 1]
-  const { capacity, datastore: datastoreName, diskPath, descriptionLabel, nameLabel, uid } = activeDisk
+  const { capacity, datastore: datastoreName, datastoreUrl, diskPath, descriptionLabel, nameLabel, uid } = activeDisk
   let format
   let blockSize
   if (capacity > VHD_MAX_SIZE) {
@@ -97,7 +100,7 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
   Task.info(`Importing disk in ${format} format, with block of ${blockSize} bytes`)
 
   let baseDiskPath
-  const previouslyImportedIndex = findPreviouslyImportedIndex(existingVdis, chainByNode)
+  const previouslyImportedIndex = findPreviouslyImportedIndex(existingVdis, chainByNode, vmDisks)
   let existingVdi
   if (previouslyImportedIndex === chainByNode.length - 1) {
     Task.info(`Nothing to import in this chain, ${diskPath} has already been imported`)
@@ -112,7 +115,7 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
 
     // get the changed blocks of the next snapshot
     const existingDisk = chainByNode[previouslyImportedIndex]
-    existingVdi = diskIsAlreadyImported(existingVdis, existingDisk)
+    existingVdi = diskIsAlreadyImported(existingVdis, existingDisk, vmDisks)
     Task.info(`found a previous import`, { vdiRef: existingVdi.$ref })
 
     // the disk the previous import read is the point in time the delta is computed from
@@ -128,6 +131,9 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
     changeTracking,
     signal: Task.abortSignal,
   })
+  // the VDI created by this run: the marks are only written once its content is complete, so
+  // on a failure it cannot be resumed from and would only take the space of the disk on the SR
+  let createdVdiRef
   try {
     if (!existingVdi) {
       Task.info(`create a new VDI for ${diskPath}`)
@@ -144,6 +150,7 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
         virtual_size: alignedSize,
       }
       const vdiRef = await sr.$xapi.VDI_create(vdiMetadata)
+      createdVdiRef = vdiRef
       existingVdi = sr.$xapi.getObject(vdiRef, undefined) ?? (await sr.$xapi.waitObject(vdiRef))
 
       Task.info(
@@ -157,13 +164,14 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
         VDI: vdiRef,
         VM: vm.$ref,
         device: `xvd${String.fromCharCode('a'.charCodeAt(0) + userdevice)}`,
-        userdevice: String(userdevice < 3 ? userdevice : userdevice + 1),
+        userdevice: toUserdevice(userdevice),
       })
       Task.info(`vbd created `, diskPath)
     }
 
     const transferedBytes = await importStream({ esxi, dataMap, disk: activeDisk, vmId, format }, async stream => {
-      await existingVdi.$importContent(stream, { format })
+      // the signal cuts the upload too: the stream only sees the abort when XAPI pulls its next block
+      await existingVdi.$importContent(stream, { format, signal: Task.abortSignal })
     })
     const transfered = Math.round(transferedBytes / 1024 / 1024)
 
@@ -178,6 +186,7 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
      ${transfered} MB in ${duration} s (${speed}MB/s) from  ${previouslyImportedIndex === -1 ? 'base' : 'snapshot'}`
     )
     await sr.$xapi.setFieldEntries('VDI', existingVdi.$ref, 'other_config', {
+      [VDI_DATASTORE_KEY]: datastoreUrl,
       [VDI_DISK_PATH_KEY]: diskPath,
       [VDI_LEGACY_CID_KEY]: uid,
     })
@@ -186,6 +195,12 @@ async function importDiskChain({ esxi, sr, vm, chainByNode, changeTracking, user
     // same shape as the backup writers: becomes the result of the task
     return { size: transferedBytes }
   } catch (err) {
+    if (createdVdiRef !== undefined) {
+      // the VM is halted, its start is blocked: the VBD is not attached and goes with the VDI
+      await sr.$xapi.VDI_destroy(createdVdiRef).catch(error => {
+        warn('failed to destroy the VDI of a failed import', { error, diskPath, vdiRef: createdVdiRef, vmId })
+      })
+    }
     Task.warning(err)
     throw err
   }
@@ -213,20 +228,26 @@ export const importDisksFromDatastore = async function importDisksFromDatastore(
     return null
   })
 
-  return await Promise.all(
-    Object.keys(chainsByNodes).map(async (node, userdevice) =>
-      Task.run({ properties: { name: `Import of disks ${node}` } }, async () => {
-        const chainByNode = chainsByNodes[node]
-        return importDiskChain({
+  // a path shared by two disks of the VM is told apart by their datastore
+  const vmDisks = Object.values(chainsByNodes).flat()
+
+  // each disk runs in its own task, whose signal `importDiskChain` already follows: a disk aborted
+  // because another one failed has its VDI destroyed by the catch of `importDiskChain`
+  return runDiskImports(
+    Object.entries(chainsByNodes).map(([node, chainByNode], userdevice) => ({
+      node,
+      task: new Task({ properties: { name: `Import of disks ${node}` } }),
+      run: () =>
+        importDiskChain({
           esxi,
           vm,
           chainByNode,
           changeTracking,
           userdevice,
           sr: srsByNode[node] ?? sr,
+          vmDisks,
           vmId,
-        })
-      })
-    )
+        }),
+    }))
   )
 }

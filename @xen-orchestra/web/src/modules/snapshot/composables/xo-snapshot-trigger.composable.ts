@@ -4,7 +4,7 @@ import {
   useXoScheduleCollection,
 } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import type { FrontXoVmSnapshot } from '@/modules/snapshot/components/remote-resources/use-xo-vm-snapshot-collection.ts'
-import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import { icon } from '@core/icons'
 import { useI18n } from 'vue-i18n'
 
@@ -12,8 +12,8 @@ export function useSnapshotTrigger() {
   const { t } = useI18n()
 
   const { getScheduleById } = useXoScheduleCollection()
-  const { buildXo5Route } = useXoRoutes()
   const { getBackupJobById } = useXoBackupJobCollection()
+  const { isAdmin } = useCurrentUserPrivileges()
 
   function getSnapshotTrigger(snapshot: FrontXoVmSnapshot) {
     const scheduleId = snapshot.other?.['xo:backup:schedule'] as FrontXoSchedule['id']
@@ -24,13 +24,16 @@ export function useSnapshotTrigger() {
 
     const schedule = getScheduleById(scheduleId)
 
-    const href = buildXo5Route(`/backup/${schedule?.jobId}/edit`)
-
     const backupJob = getBackupJobById(schedule?.jobId)
+
+    const to =
+      backupJob !== undefined && isAdmin.value
+        ? { name: '/admin/backup-job/[id]/logs' as const, params: { id: backupJob.id } }
+        : undefined
 
     return {
       label: schedule?.name || t('unnamed'),
-      href,
+      to,
       icon: icon('object:backup-schedule'),
       suffix: backupJob?.name,
     }

@@ -14,7 +14,7 @@ import { computed, ref, watch } from 'vue'
 
 export type FrontXoSr = Pick<XoSr, (typeof srFields)[number]>
 
-const srFields = [
+export const srFields = [
   'id',
   'name_label',
   'name_description',

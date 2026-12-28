@@ -25,17 +25,11 @@
           <VtsCopyButton :value="vm.name_description" />
         </template>
       </VtsCardRowKeyValue>
-      <VtsCardRowKeyValue align-top>
-        <template #key>{{ t('tags') }}</template>
-        <template #value>
-          <UiTagsList v-if="vm.tags.length > 0">
-            <VtsTag v-for="tag in vm.tags" :key="tag" :value="tag" />
-          </UiTagsList>
-        </template>
+      <VmTagsEditor :vm class="typo-body-regular-small" icon-only wrap>
         <template v-if="vm.tags.length > 0" #addons>
-          <VtsCopyButton :value="vm.tags.join(', ')" />
+          <VtsCopyButton :value="sortedTags.join(', ')" />
         </template>
-      </VtsCardRowKeyValue>
+      </VmTagsEditor>
       <VtsCardRowKeyValue>
         <template #key>{{ t('pool') }}</template>
         <template #value>
@@ -100,14 +94,14 @@
         <template #value>
           <div class="value">
             <UiUserLogo size="extra-small" class="user-logo" />
-            <UiLink v-if="userLabel" size="small" :href="xo5UserHref">
-              {{ userLabel }}
+            <UiLink v-if="creator !== undefined" size="small" :href="xo5UserHref">
+              {{ creatorLabel }}
             </UiLink>
-            <span v-else>{{ t('unknown') }}</span>
+            <span v-else>{{ creatorLabel }}</span>
           </div>
         </template>
-        <template v-if="userLabel" #addons>
-          <VtsCopyButton :value="userLabel" />
+        <template v-if="creator !== undefined" #addons>
+          <VtsCopyButton :value="creatorLabel" />
         </template>
       </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>
@@ -124,8 +118,9 @@
 <script lang="ts" setup>
 import HostLink from '@/modules/host/components/HostLink.vue'
 import { useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import { useXoUserResource } from '@/modules/user/remote-resources/use-xo-user.ts'
+import VmTagsEditor from '@/modules/vm/components/tags/VmTagsEditor.vue'
 import VmGuestToolsStatus from '@/modules/vm/components/VmGuestToolsStatus.vue'
+import { useXoVmCreator } from '@/modules/vm/composables/xo-vm-creator.composable.ts'
 import { useXoVmUtils } from '@/modules/vm/composables/xo-vm-utils.composable.ts'
 import { type FrontXoVm, useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { useXoVmTemplateCollection } from '@/modules/vm/remote-resources/use-xo-vm-template-collection.ts'
@@ -135,12 +130,11 @@ import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
 import VtsCardRowList from '@core/components/card/VtsCardRowList.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
-import VtsTag from '@core/components/tag/VtsTag.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiPanelCard from '@core/components/ui/panel-card/UiPanelCard.vue'
 import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
-import UiTagsList from '@core/components/ui/tag/UiTagsList.vue'
 import UiUserLogo from '@core/components/ui/user-logo/UiUserLogo.vue'
+import { sortTags } from '@core/utils/sort-tags.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -150,16 +144,18 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
+const sortedTags = computed(() => sortTags(vm.tags))
+
 const { buildXo5Route } = useXoRoutes()
 
 const { useGetPoolById } = useXoPoolCollection()
 const { getVmHost } = useXoVmCollection()
 
-const { user } = useXoUserResource({}, () => vm.creation?.user)
+const { creator, creatorLabel } = useXoVmCreator(() => vm)
 
-const xo5UserHref = computed(() => (user.value !== undefined ? buildXo5Route(`/users/${user.value.id}`) : undefined))
-
-const userLabel = computed(() => user.value?.name || user.value?.email)
+const xo5UserHref = computed(() =>
+  creator.value !== undefined ? buildXo5Route(`/users/${creator.value.id}`) : undefined
+)
 
 const { templates } = useXoVmTemplateCollection()
 

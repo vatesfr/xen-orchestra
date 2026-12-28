@@ -1,51 +1,32 @@
 import { useBrowserMediaCdDrive } from '@/modules/browser-media/composables/use-browser-media-cd-drive.composable.ts'
-import type {
-  FrontXoBrowserMedia,
+import {
+  type FrontXoBrowserMedia,
   useXoBrowserMediaCollection,
 } from '@/modules/browser-media/remote-resources/use-xo-browser-media-collection.ts'
 import {
   type LocalBrowserMedia,
   useBrowserMediaSessionsStore,
 } from '@/modules/browser-media/stores/browser-media-sessions.store.ts'
-import type { useXoUserCollection } from '@/modules/user/remote-resources/use-xo-user-collection.ts'
-import type { FrontXoVbd, useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
-import type { useXoVdiCollection } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
+import { useXoUserCollection } from '@/modules/user/remote-resources/use-xo-user-collection.ts'
+import type { FrontXoVbd } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createVbd } from '@/test/create-vbd.ts'
 import { createVm } from '@/test/create-vm.ts'
+import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
+import { seedVmDisks } from '@/test/seed-vm-disks.ts'
+import { mockedExport } from '@/test/spy-on-module.ts'
 import { formatSize } from '@core/utils/size.util.ts'
 import { formatDateTime } from '@core/utils/time.util.ts'
 import type { XoBrowserMediaSession, XoUser } from '@vates/types'
-import { nextTick, ref } from 'vue'
+import { nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { getBrowserMediaByVmId, reloadBrowserMediaSessions, getVbdsByIds, getVdiById, getUserById } = vi.hoisted(() => ({
-  getBrowserMediaByVmId: vi.fn(),
-  reloadBrowserMediaSessions: vi.fn(),
-  getVbdsByIds: vi.fn(),
-  getVdiById: vi.fn(),
-  getUserById: vi.fn(),
-}))
+mockXoVmDeviceCollections('vbd', 'vdi')
 
-vi.mock(import('@/modules/browser-media/remote-resources/use-xo-browser-media-collection.ts'), () => ({
-  useXoBrowserMediaCollection: (() => ({
-    getBrowserMediaByVmId,
-    reloadBrowserMediaSessions,
-  })) as unknown as typeof useXoBrowserMediaCollection,
-}))
-
-vi.mock(import('@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'), () => ({
-  useXoVbdCollection: (() => ({ getVbdsByIds, areVbdsReady: { value: true } })) as unknown as typeof useXoVbdCollection,
-}))
-
-vi.mock(import('@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'), () => ({
-  useXoVdiCollection: (() => ({ getVdiById })) as unknown as typeof useXoVdiCollection,
-}))
-
-vi.mock(import('@/modules/user/remote-resources/use-xo-user-collection.ts'), () => ({
-  useXoUserCollection: (() => ({ getUserById })) as unknown as typeof useXoUserCollection,
-}))
+const getBrowserMediaByVmId = vi.fn()
+const reloadBrowserMediaSessions = vi.fn()
+const getUserById = vi.fn()
 
 const SESSION_ID = 'session-1' as XoBrowserMediaSession['id']
 
@@ -54,9 +35,11 @@ const EMPTY_CD_DRIVE = createVbd({ id: 'vbd-cd' as FrontXoVbd['id'], is_cd_drive
 beforeEach(() => {
   getBrowserMediaByVmId.mockReset()
   reloadBrowserMediaSessions.mockReset().mockResolvedValue(undefined)
-  getVbdsByIds.mockReset().mockReturnValue([EMPTY_CD_DRIVE])
-  getVdiById.mockReset()
   getUserById.mockReset()
+  mockedExport(useXoBrowserMediaCollection).mockReturnValue({ getBrowserMediaByVmId, reloadBrowserMediaSessions })
+  mockedExport(useXoUserCollection).mockReturnValue({ getUserById })
+  vmDeviceCollectionsMock.reset()
+  vmDeviceCollectionsMock.vbds.value = [EMPTY_CD_DRIVE]
 })
 
 function mountCdDrive(vm: FrontXoVm, localSession?: Omit<LocalBrowserMedia, 'vmId'>) {
@@ -171,10 +154,8 @@ describe('errorMessage', () => {
 
 describe('insertedVdiName', () => {
   it('is the name of an ISO inserted by other means', () => {
-    getVbdsByIds.mockReturnValue([createVbd({ is_cd_drive: true, VDI: 'vdi-sr-iso' as FrontXoVbd['VDI'] })])
-    getVdiById.mockReturnValue({ name_label: 'ubuntu.iso' })
-
-    const { wrapper } = mountCdDrive(createVmWithCdDrive())
+    const vm = createVm({ $VBDs: seedVmDisks([{ vbd: { is_cd_drive: true }, vdi: { name_label: 'ubuntu.iso' } }]) })
+    const { wrapper } = mountCdDrive(vm)
 
     expect(wrapper.vm.insertedVdiName).toBe('ubuntu.iso')
   })
@@ -182,9 +163,7 @@ describe('insertedVdiName', () => {
 
 describe('hasCdDrive', () => {
   it('is false for a VM without CD drive', () => {
-    getVbdsByIds.mockReturnValue([createVbd({ is_cd_drive: false })])
-
-    const { wrapper } = mountCdDrive(createVmWithCdDrive())
+    const { wrapper } = mountCdDrive(createVm({ $VBDs: seedVmDisks([{ vbd: { is_cd_drive: false } }]) }))
 
     expect(wrapper.vm.hasCdDrive).toBe(false)
   })
@@ -192,15 +171,8 @@ describe('hasCdDrive', () => {
 
 describe('reloading the browser media', () => {
   it('happens as soon as the CD drive changes, e.g. as another browser inserts an ISO', async () => {
-    const vm = ref(createVmWithCdDrive())
-    getVbdsByIds.mockImplementation((ids: string[]) =>
-      ids.includes('vbd-cd-filled')
-        ? [createVbd({ is_cd_drive: true, VDI: 'vdi-2' as FrontXoVbd['VDI'] })]
-        : [EMPTY_CD_DRIVE]
-    )
-
-    mountComposable(() => useBrowserMediaCdDrive(vm))
-    vm.value = createVm({ $VBDs: ['vbd-cd-filled'] as FrontXoVm['$VBDs'] })
+    mountCdDrive(createVmWithCdDrive())
+    vmDeviceCollectionsMock.vbds.value = [{ ...EMPTY_CD_DRIVE, VDI: 'vdi-2' as FrontXoVbd['VDI'] }]
     await nextTick()
 
     expect(reloadBrowserMediaSessions).toHaveBeenCalled()

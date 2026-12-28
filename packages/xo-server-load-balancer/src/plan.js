@@ -261,17 +261,20 @@ export default class Plan {
         includes(this._poolIds, object.$poolId) &&
         object.power_state === powerState &&
         !includes(this._excludedHosts, object.id) &&
-        object.enabled === true
+        // don't get disabled hosts, except when getting halted hosts (which are always disabled)
+        (object.enabled === true || powerState === 'Halted')
     )
   }
 
-  _getAllRunningVms() {
+  _isIgnoredVm(vm) {
+    return vm.tags.some(tag => this._globalOptions.ignoredVmTags.has(tag))
+  }
+
+  _getAllRunningVms({ includeIgnored = false } = {}) {
     return filter(
       this.xo.getObjects(),
       object =>
-        object.type === 'VM' &&
-        object.power_state === 'Running' &&
-        !object.tags.some(tag => this._globalOptions.ignoredVmTags.has(tag))
+        object.type === 'VM' && object.power_state === 'Running' && (includeIgnored || !this._isIgnoredVm(object))
     )
   }
 

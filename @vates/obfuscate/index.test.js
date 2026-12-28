@@ -3,7 +3,7 @@
 const { describe, it } = require('node:test')
 const assert = require('node:assert/strict')
 
-const { obfuscate, OBFUSCATED_VALUE, redact, redactUrls } = require('./')
+const { obfuscate, OBFUSCATED_VALUE, redact, redactUrlPath, redactUrls } = require('./')
 
 describe('redact()', () => {
   it('replaces sensitive entries at any depth, whatever their type, and keeps the keys', () => {
@@ -90,5 +90,37 @@ describe('redactUrls()', () => {
 
   it('returns strings without URLs as is', () => {
     assert.equal(redactUrls('user:pass@host'), 'user:pass@host')
+  })
+})
+
+describe('redactUrlPath()', () => {
+  it('replaces the id of an authentication token', () => {
+    assert.equal(
+      redactUrlPath('/rest/v0/users/me/authentication_tokens/secret'),
+      `/rest/v0/users/me/authentication_tokens/${OBFUSCATED_VALUE}`
+    )
+  })
+
+  it('keeps the query string and the rest of the path', () => {
+    assert.equal(
+      redactUrlPath('/rest/v0/users/me/authentication_tokens/secret/extra?fields=id', '*'),
+      '/rest/v0/users/me/authentication_tokens/*/extra?fields=id'
+    )
+  })
+
+  it('is case insensitive', () => {
+    assert.equal(
+      redactUrlPath('/rest/v0/users/me/Authentication_Tokens/secret', '*'),
+      '/rest/v0/users/me/Authentication_Tokens/*'
+    )
+  })
+
+  it('handles replacements containing $', () => {
+    assert.equal(redactUrlPath('/authentication_tokens/secret', '$1'), '/authentication_tokens/$1')
+  })
+
+  it('returns paths without secrets as is', () => {
+    assert.equal(redactUrlPath('/rest/v0/users/me/authentication_tokens'), '/rest/v0/users/me/authentication_tokens')
+    assert.equal(redactUrlPath('/rest/v0/vms?filter=power_state:Running'), '/rest/v0/vms?filter=power_state:Running')
   })
 })

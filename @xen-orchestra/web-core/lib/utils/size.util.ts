@@ -41,3 +41,7 @@ export function formatSize(bytes: number, decimals: number): string {
 
   return `${value} ${prefix}`
 }
+
+export function formatChartBytes(value: number | null): string {
+  return value === null ? '' : formatSize(value, 1)
+}

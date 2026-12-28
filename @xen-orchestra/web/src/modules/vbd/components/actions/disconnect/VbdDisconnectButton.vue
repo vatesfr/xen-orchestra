@@ -6,6 +6,7 @@
     :disabled="!canDisconnectVbds"
     icon="action:disconnect"
     :busy="isDisconnectingVbds"
+    :restricted="isDisconnectVbdsRestricted"
     @click="disconnectVbds()"
   >
     {{ t('action:disconnect') }}
@@ -26,7 +27,13 @@ const { vbd, vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { disconnectVbds, canDisconnectVbds, isDisconnectingVbds, disconnectVbdsErrorMessage } = useVbdConnection({
+const {
+  disconnectVbds,
+  canDisconnectVbds,
+  isDisconnectingVbds,
+  disconnectVbdsErrorMessage,
+  isDisconnectVbdsRestricted,
+} = useVbdConnection({
   vbds: () => [vbd],
   vm: () => vm,
 })

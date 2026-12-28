@@ -40,6 +40,7 @@ import type {
 } from '@vates/types'
 
 import { acl } from '../middlewares/acl.middleware.mjs'
+import { upgradeRequest } from '../helpers/websocket.helper.mjs'
 import { AlarmService } from '../alarms/alarm.service.mjs'
 import { escapeUnsafeComplexMatcher } from '../helpers/utils.helper.mjs'
 import { genericAlarmsExample } from '../open-api/oa-examples/alarm.oa-example.mjs'
@@ -222,6 +223,41 @@ export class HostController extends XapiXoController<XoHost> {
     res.setHeader('Content-Type', 'application/gzip')
 
     await pipeline(response.body, res)
+  }
+
+  /**
+   * Required privilege:
+   * - resource: host, action: console
+   *
+   * The console of the host (of its control domain): a WebSocket carrying the VNC protocol (RFB), so the request must
+   * be a WebSocket upgrade. A browser authenticates it with the `authenticationToken` cookie, and it is refused from
+   * another origin.
+   *
+   * @example id "b61a5c92-700e-4966-a13b-00633f03eea8"
+   */
+  @Extension('x-mcp-exposure', 'deny')
+  @Get('{id}/console')
+  @Middlewares(acl({ resource: 'host', action: 'console', objectId: 'params.id' }))
+  @SuccessResponse(101, 'Switching Protocols')
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(incorrectStateResp.status, 'The control domain of the host is unknown')
+  @Response(426, 'Not a WebSocket upgrade')
+  openHostConsole(@Request() req: ExRequest, @Path() id: string): Promise<void> {
+    const host = this.getObject(id as XoHost['id'])
+    if (host.controlDomain === undefined) {
+      throw incorrectState({
+        actual: undefined,
+        expected: 'a control domain',
+        object: host.id,
+        property: 'controlDomain',
+      })
+    }
+
+    const user = this.restApi.getCurrentUser()
+    return upgradeRequest(req, upgrade =>
+      this.restApi.xoApp.openConsole(host.controlDomain!, { ...upgrade, req, user, ip: req.ip ?? '' })
+    )
   }
 
   /**
@@ -451,6 +487,76 @@ export class HostController extends XapiXoController<XoHost> {
       statusCode: noContentResp.status,
       taskProperties: {
         name: 'reconfigure host management interface',
+        objectId: hostId,
+        params: body,
+      },
+    })
+  }
+
+  /**
+   * Required privilege:
+   * - resource: pif, actions: update:dns, update:gateway, update:ip, update:management,
+   *   update:mode, update:netmask (on the target PIF and on the previous management PIF)
+   *
+   * Move the management IP configuration (IP, netmask, gateway, DNS) of the host
+   * to the given PIF, then remove it from the previous management PIF.
+   *
+   * The target PIF must be attached and must not have an IP address configured.
+   * The current management PIF must use a static IP configuration.
+   *
+   * @example id "b61a5c92-700e-4966-a13b-00633f03eea8"
+   * @example body { "pifId": "d9e42451-3794-089f-de81-4ee0e6137bee" }
+   */
+  @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'deny')
+  @Post('{id}/actions/move_management_ip')
+  @Middlewares([
+    json(),
+    acl({
+      resource: 'pif',
+      actions: ['update:dns', 'update:gateway', 'update:ip', 'update:management', 'update:mode', 'update:netmask'],
+      objectIds: ({ req, restApi }) => {
+        const host = restApi.getObject<XoHost>(req.params.id as XoHost['id'], 'host')
+        const managementPif = host.$PIFs
+          .map(id => restApi.getObject<XoPif>(id as XoPif['id'], 'PIF'))
+          .find(hostPif => hostPif.management)
+        if (managementPif) {
+          return [req.body.pifId as XoPif['id'], managementPif.id]
+        } else {
+          return [req.body.pifId as XoPif['id']]
+        }
+      },
+    }),
+  ])
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(noContentResp.status, noContentResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(badRequestResp.status, badRequestResp.description)
+  @Response(invalidParametersResp.status, invalidParametersResp.description)
+  @Response(internalServerErrorResp.status, internalServerErrorResp.description)
+  @Response(incorrectStateResp.status, incorrectStateResp.description)
+  moveManagementIp(
+    @Path() id: string,
+    @Body() body: { pifId: string },
+    @Query() sync?: boolean
+  ): CreateActionReturnType<void> {
+    const hostId = id as XoHost['id']
+    const pif = this.restApi.getObject<XoPif>(body.pifId as XoPif['id'], 'PIF')
+
+    if (pif.$host !== hostId) {
+      throw invalidParameters(`the PIF ${pif.id} does not belong to host ${hostId}`)
+    }
+
+    const action = async () => {
+      await this.#hostService.moveManagementIp(hostId, body.pifId as XoPif['id'])
+    }
+
+    return this.createAction<void>(action, {
+      sync,
+      statusCode: noContentResp.status,
+      taskProperties: {
+        name: 'move management IP configuration',
         objectId: hostId,
         params: body,
       },

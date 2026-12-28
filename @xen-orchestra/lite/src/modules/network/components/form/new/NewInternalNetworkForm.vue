@@ -4,26 +4,25 @@
     <div class="row">
       <div class="column">
         <NetworkFormTextInput v-bind="nameInputBindings" />
-        <NetworkFormNumberInput v-bind="mtuInputBindings" />
+        <VtsNumberInput v-bind="mtuInputBindings" />
       </div>
       <NewNetworkDescriptionTextarea v-bind="descriptionInputBindings" />
     </div>
     <div class="nbd">
       <NewNetworkNbdRadio v-bind="nbdRadioBindings" />
     </div>
-    <NewNetworkButtonsSection :cancel-to :submit-label="t('action:create-internal-network')" />
+    <NewNetworkButtonsSection :cancel-to />
   </form>
 </template>
 
 <script setup lang="ts">
-import NetworkFormNumberInput from '@/modules/network/components/form/new/inputs/NetworkFormNumberInput.vue'
 import NetworkFormTextInput from '@/modules/network/components/form/new/inputs/NetworkFormTextInput.vue'
 import NewNetworkDescriptionTextarea from '@/modules/network/components/form/new/inputs/NewNetworkDescriptionTextarea.vue'
 import NewNetworkNbdRadio from '@/modules/network/components/form/new/inputs/NewNetworkNbdRadio.vue'
 import NewNetworkButtonsSection from '@/modules/network/components/form/new/NewNetworkButtonsSection.vue'
 import { useNewInternalNetworkForm } from '@/modules/network/form/new-internal/use-new-internal-network-form.ts'
 import type { NewInternalNetworkPayload } from '@/modules/network/jobs/internal-network-create.job.ts'
-import { useI18n } from 'vue-i18n'
+import VtsNumberInput from '@core/components/number-input/VtsNumberInput.vue'
 import type { RouteLocationRaw } from 'vue-router'
 
 defineProps<{
@@ -33,8 +32,6 @@ defineProps<{
 const emit = defineEmits<{
   create: [data: NewInternalNetworkPayload]
 }>()
-
-const { t } = useI18n()
 
 const {
   poolInputBindings,

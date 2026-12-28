@@ -6,13 +6,13 @@
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow v-for="row in paginatedRows" :key="row.vdi.id" :error="showErrors && flaggedVdiIds.has(row.vdi.id)">
+      <VtsTableBody v-slot="{ item: row }" :items="paginatedRows" :get-item-id="row => row.vdi.id">
+        <VtsRow :error="showErrors && flaggedVdiIds.has(row.vdi.id)">
           <BodyCells :item="row" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
-    <VtsFlagLegend v-if="flaggedRows.length > 0">{{ t('vdis-must-be-migrated') }}</VtsFlagLegend>
+    <UiOverridden v-if="flaggedRows.length > 0">{{ t('vdis-must-be-migrated') }}</UiOverridden>
     <VtsErrorList v-if="showErrors && flaggedRows.length > 0">
       <li v-for="row in flaggedRows" :key="row.vdi.id">
         {{ t('vdi-destination-sr-required', { name: row.vdi.name_label }) }}
@@ -28,9 +28,10 @@ import { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-co
 import { getVdiIcon } from '@/modules/vdi/utils/xo-vdi.util.ts'
 import type { VmMigrateVdiRow } from '@/modules/vm/form/migrate/use-vm-migrate-mapping-form.ts'
 import VtsErrorList from '@core/components/error-list/VtsErrorList.vue'
-import VtsFlagLegend from '@core/components/table/VtsFlagLegend.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
+import UiOverridden from '@core/components/ui/overridden/UiOverridden.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useFormSelect } from '@core/packages/form-select'
@@ -82,7 +83,7 @@ const { HeadCells, BodyCells } = useVmMigrateVdiColumns({
       },
     })
 
-    const usedSpace = formatSizeRaw(row.vdi.usage, 2)
+    const usedSpace = formatSizeRaw(row.vdi.chainPhysicalUsage, 2)
     const sourceSrName = row.sourceSr?.name_label ?? ''
 
     return {

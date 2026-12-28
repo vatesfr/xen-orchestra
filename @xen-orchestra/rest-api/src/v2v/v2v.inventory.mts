@@ -70,12 +70,23 @@ function toPortGroup(network: VmwareNetwork): XoV2vPortGroup {
   return { id: network.id as XoV2vPortGroup['id'], name: network.name, vlan }
 }
 
-function toDisk({ key, label, datastore, capacity, diskMode, rdm, encrypted, chainPaths }: VmwareVmDisk): XoV2vDisk {
+function toDisk({
+  key,
+  label,
+  datastore,
+  datastoreUrl,
+  capacity,
+  diskMode,
+  rdm,
+  encrypted,
+  chainPaths,
+}: VmwareVmDisk): XoV2vDisk {
   return {
     key: key as XoV2vDisk['key'],
     label,
     // a disk is always kept, even without a datastore: dropping it would hide it from the import
     datastoreId: (datastore ?? '') as XoV2vDatastore['id'],
+    datastoreUrl,
     capacity,
     mode: toDiskMode(diskMode),
     isRdm: rdm,

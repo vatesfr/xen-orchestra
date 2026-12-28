@@ -1,10 +1,11 @@
 <template>
   <MenuItem
-    v-tooltip="!canDetachHost && detachHostErrorMessage"
+    v-tooltip="!canDetachHost && !isDetachHostRestricted && detachHostErrorMessage"
     accent="warning"
     :disabled="!canDetachHost"
     icon="action:detach"
     :busy="isDetachingHost"
+    :restricted="isDetachHostRestricted"
     @click="detachHost()"
   >
     {{ t('action:detach') }}
@@ -37,6 +38,7 @@ const {
   canRun: canDetachHost,
   isRunning: isDetachingHost,
   errorMessage: detachHostErrorMessage,
+  isRestricted: isDetachHostRestricted,
 } = useXoHostDetachJob(() => host)
 
 const { open: openActionModal } = useActionModal()

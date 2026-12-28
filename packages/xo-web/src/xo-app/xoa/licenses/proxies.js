@@ -26,7 +26,7 @@ class ProxyLicensesForm extends Component {
           render: (
             <p>
               {_('proxyUnknownVm')}{' '}
-              <a href='https://xen-orchestra.com/' target='_blank' rel='noreferrer'>
+              <a href='https://vates.tech/en/contact/' target='_blank' rel='noreferrer'>
                 {_('contactUs')}
               </a>
             </p>
@@ -91,7 +91,7 @@ const INDIVIDUAL_ACTIONS = [
   {
     label: _('productSupport'),
     icon: 'support',
-    handler: () => window.open('https://xen-orchestra.com'),
+    handler: () => window.open('https://account.vates.tech/#/support'),
   },
 ]
 

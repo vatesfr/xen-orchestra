@@ -1,6 +1,6 @@
 <!-- v6 -->
 <template>
-  <div class="ui-info">
+  <div :class="toVariants({ accent })" class="ui-info">
     <VtsIcon class="icon" :name="icon" size="medium" />
     <p v-tooltip="!wrap" class="label" :class="[textSize, { 'text-ellipsis': !wrap }]">
       <slot />
@@ -14,9 +14,10 @@ import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import type { IconName } from '@core/icons'
 import { useMapper } from '@core/packages/mapper'
 import { IK_INFO_SIZE } from '@core/utils/injection-keys.util.ts'
+import { toVariants } from '@core/utils/to-variants.util.ts'
 import { inject } from 'vue'
 
-export type InfoAccent = 'info' | 'success' | 'warning' | 'danger' | 'muted'
+export type InfoAccent = 'info' | 'success' | 'warning' | 'danger' | 'muted' | 'locked'
 export type InfoSize = 'small' | 'medium'
 
 const { accent, size } = defineProps<{
@@ -37,6 +38,7 @@ const icon = useMapper<InfoAccent, IconName>(
     warning: 'status:warning-circle',
     danger: 'status:danger-circle',
     muted: 'status:disabled',
+    locked: 'fa:lock',
   },
   'muted'
 )
@@ -69,6 +71,10 @@ const textSize = useMapper<InfoSize, any>(
 
   &:has(.label:empty) .icon {
     transform: none;
+  }
+
+  &.accent--locked {
+    color: var(--color-neutral-txt-secondary);
   }
 }
 </style>

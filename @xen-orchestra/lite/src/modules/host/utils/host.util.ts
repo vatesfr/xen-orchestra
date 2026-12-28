@@ -3,6 +3,7 @@ import type { XenApiHost } from '@/libs/xen-api/xen-api.types.ts'
 import { objectIcon } from '@core/icons'
 import { HOST_POWER_STATE } from '@vates/types'
 import { castArray } from 'lodash-es'
+import { coerce, satisfies } from 'semver'
 
 export type HostState = Lowercase<HOST_POWER_STATE> | 'disabled'
 
@@ -44,6 +45,9 @@ export const getHostState = (host: XenApiHost | undefined, powerState: HOST_POWE
 
   return host.enabled ? 'running' : 'disabled'
 }
+
+export const isHostSshManageable = (host: XenApiHost) =>
+  satisfies(coerce(host.software_version.product_version) ?? '', '>=8.99')
 
 export const getHostIcon = (host: XenApiHost | undefined, powerState: HOST_POWER_STATE) =>
   objectIcon('host', getHostState(host, powerState))

@@ -41,7 +41,7 @@ const permissions = {
 
 const USER_COLUMNS = [
   {
-    name: _('userNameColumn'),
+    name: _('email'),
     itemRenderer: user =>
       isEmpty(user.authProviders) ? (
         <Editable.Text onChange={email => editUser(user, { email })} value={user.email} />
@@ -171,7 +171,7 @@ export default class Users extends Component {
             <input
               className='form-control'
               onChange={this.linkState('email')}
-              placeholder={intl.formatMessage(messages.userName)}
+              placeholder={intl.formatMessage(messages.email)}
               required
               type='text'
               value={email}

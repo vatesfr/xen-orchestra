@@ -1,8 +1,9 @@
 import { useBrowserMediaSessionsStore } from '@/modules/browser-media/stores/browser-media-sessions.store.ts'
 import { ApiError } from '@/shared/error/api.error.ts'
+import { createTestPinia } from '@core-test/test-pinia.ts'
 import type { XoBrowserMediaSession, XoVm } from '@vates/types'
 import { flushPromises } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
+import { setActivePinia } from 'pinia'
 
 const VM_ID = 'vm-1' as XoVm['id']
 const SESSION_ID = 'session-1' as XoBrowserMediaSession['id']
@@ -43,10 +44,16 @@ class FakeWebSocket extends EventTarget {
   }
 }
 
-vi.stubGlobal('WebSocket', FakeWebSocket)
+beforeEach(() => {
+  vi.stubGlobal('WebSocket', FakeWebSocket)
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 function setup() {
-  setActivePinia(createPinia())
+  setActivePinia(createTestPinia())
 
   return useBrowserMediaSessionsStore()
 }
@@ -192,5 +199,11 @@ describe('closing the tab', () => {
     window.dispatchEvent(event)
 
     expect(event.defaultPrevented).toBe(true)
+
+    await store.eject(VM_ID, async () => {})
+    const afterEject = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(afterEject)
+
+    expect(afterEject.defaultPrevented).toBe(false)
   })
 })

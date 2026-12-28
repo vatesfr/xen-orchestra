@@ -1,5 +1,12 @@
 <template>
-  <MenuItem v-if="canDisplay" accent="neutral" icon="fa:pause" :busy="isRunning" @click="pauseJob()">
+  <MenuItem
+    v-if="canDisplay"
+    accent="neutral"
+    icon="fa:pause"
+    :busy="isRunning"
+    :restricted="isRestricted"
+    @click="pauseJob()"
+  >
     {{ t('pause') }}
   </MenuItem>
 </template>
@@ -22,7 +29,7 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { run: pause, canRun, isRunning } = useXoVmPauseJob(() => [vm])
+const { run: pause, canRun, isRunning, isRestricted } = useXoVmPauseJob(() => [vm])
 const { xo5VmAdvancedHref } = useXo5VmRoute(() => vm)
 
 const canDisplay = computed(() => canRun.value || isVmAllowingOperation(vm, VM_OPERATIONS.PAUSE))
