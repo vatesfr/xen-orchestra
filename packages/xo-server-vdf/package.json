@@ -21,6 +21,9 @@
   },
   "type": "module",
   "main": "./index.mjs",
+  "scripts": {
+    "test": "VDF_REST_TEST=1 node --test"
+  },
   "engines": {
     "node": ">=20"
   },
