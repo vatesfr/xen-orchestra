@@ -19,6 +19,7 @@ import {
   OWNER_KEY,
   poolOwner,
   poolSyncState,
+  prepareRemoteIps,
   remoteIpsFor,
   reservedTierPolicies,
   runningVmRecords,
@@ -310,6 +311,31 @@ describe('members', () => {
 
     assert.deepEqual(remoteIpsFor('A', members), { admins: [], app: ['10.1.0.9'], db: ['10.1.0.20', 'fd00::20'] })
     assert.deepEqual(remoteIpsFor('B', members).app, ['10.0.0.5'])
+  })
+
+  test('an indexed pass matches full composition for shared, static, stale and conflicting IPs', () => {
+    const global = { ...GLOBAL, groups: { ...GLOBAL.groups, app: { ...GLOBAL.groups.app, ips: ['10.0.0.5'] } } }
+    const expanded = [
+      ...records,
+      { vm: 'clone', pool: 'A', tags: ['vdf:role=app'], ips: ['10.0.0.5', '10.0.0.6'] },
+      { vm: 'shared', pool: 'B', tags: ['vdf:role=app'], ips: ['10.0.0.6'] },
+      { vm: 'stale', pool: 'C', stale: true, tags: ['vdf:role=app'], ips: ['10.0.0.7'] },
+      { vm: 'outside', pool: 'D', tags: [], ips: ['10.1.0.9'] },
+    ]
+    const members = globalMembers({ global, records: expanded, scope: { pools: ['A', 'B', 'C'] } })
+    const conflicts = memberConflicts(members, duplicateAddresses(expanded))
+    const remote = prepareRemoteIps(members, conflicts)
+    for (const pool of ['A', 'B', 'C', 'D']) {
+      const expected = Object.fromEntries(
+        Object.entries(members).map(([name, list]) => {
+          const ips = list.filter(member => member.pool !== pool).flatMap(member => member.ips)
+          const allowed = ips.filter(ip => !conflicts.some(conflict => conflict.group === name && conflict.ip === ip))
+          return [name, [...new Set(allowed)].sort()]
+        })
+      )
+      assert.deepEqual(remote(pool), expected)
+      assert.deepEqual(compose(LOCAL, global, remote(pool)), compose(LOCAL, global, expected))
+    }
   })
 
   test('an IP another VM holds too is left out of the other pools, the overlap reported', () => {

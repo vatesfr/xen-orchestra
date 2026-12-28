@@ -1,4 +1,5 @@
 import { isIP } from 'node:net'
+import { isDeepStrictEqual } from 'node:util'
 
 // XO-wide firewall configuration: groups and policies XO writes into every
 // pool in scope, next to the pool's own. Agents never see XO, only their
@@ -177,7 +178,12 @@ export function compose(local, global, remoteIps = {}) {
   const policies = []
   if (global != null) {
     for (const [name, group] of Object.entries(global.groups ?? {})) {
-      const ips = [...new Set([...(group.ips ?? []), ...(remoteIps[name] ?? [])])].sort()
+      const remote = remoteIps[name] ?? []
+      // Already sorted and unique when prepared for a sync pass.
+      const ips =
+        !group.ips?.length && remote.every((ip, i) => i === 0 || remote[i - 1] < ip)
+          ? remote
+          : [...new Set([...(group.ips ?? []), ...remote])].sort()
       groups[globalName(name)] = { ...group, ips }
     }
     const peer = name => (name === 'any' ? 'any' : globalName(name))
@@ -243,7 +249,11 @@ export function canonical(value) {
   return value
 }
 
-export const sameDocument = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b))
+// Compare matching documents without re-encoding the (potentially large)
+// arrays of addresses. JSON equivalence still decides, e.g. for absent
+// vs undefined properties.
+export const sameDocument = (a, b) =>
+  isDeepStrictEqual(a, b) || JSON.stringify(canonical(a)) === JSON.stringify(canonical(b))
 
 // in-sync: the pool enforces what XO's global configuration says, remote
 // members included; behind: it enforces something else (a pool that was
@@ -571,25 +581,35 @@ export function addressOverlaps(duplicates, scope) {
   return overlaps
 }
 
-// For one pool: per global group, the IPs of its members in the other pools
-// (its own members are resolved by its agents, from the tags), without the
-// IPs another VM holds too.
-export function remoteIpsFor(poolId, members, conflicts = []) {
+// Once per pass and group, sort the addresses and remember which pool, if
+// any, is the sole source of each. A pool resolves its own members locally
+// but still needs a shared IP when another pool has a member with it.
+export function prepareRemoteIps(members, conflicts = []) {
   const excluded = new Set(conflicts.map(({ group, ip }) => `${group}\x00${ip}`))
-  return Object.fromEntries(
-    Object.entries(members).map(([name, list]) => [
-      name,
-      [
-        ...new Set(
-          list
-            .filter(member => member.pool !== poolId)
-            .flatMap(member => member.ips)
-            .filter(ip => !excluded.has(`${name}\x00${ip}`))
-        ),
-      ].sort(),
-    ])
-  )
+  const groups = Object.entries(members).map(([name, list]) => {
+    const source = new Map()
+    for (const { pool, ips } of list) {
+      for (const ip of ips) {
+        if (!excluded.has(`${name}\x00${ip}`)) {
+          source.set(ip, source.has(ip) && source.get(ip) !== pool ? null : pool)
+        }
+      }
+    }
+    const ips = [...source.keys()].sort()
+    const pools = ips.map(ip => source.get(ip))
+    const local = new Set(pools)
+    return { name, ips, pools, local }
+  })
+  return poolId =>
+    Object.fromEntries(
+      groups.map(({ name, ips, pools, local }) => [
+        name,
+        local.has(poolId) ? ips.filter((_, i) => pools[i] !== poolId) : ips,
+      ])
+    )
 }
+
+export const remoteIpsFor = (poolId, members, conflicts) => prepareRemoteIps(members, conflicts)(poolId)
 
 // A pool takes the global configuration of one XO only: the first one to
 // write a global part there records itself in the pool's other_config, and

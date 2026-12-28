@@ -29,7 +29,7 @@ import {
   OWNER_KEY,
   poolOwner,
   poolSyncState,
-  remoteIpsFor,
+  prepareRemoteIps,
   reservedTierPolicies,
   runningVmRecords,
   serialize,
@@ -109,7 +109,7 @@ const v9Base = (v1, v2, v3, v4, v5, v6, v7, v8) =>
 // short id of a document, as agents report it in host other_config vdf:status
 export const docId = text => (text ? sha256Hex(text, 6) : '')
 
-export function publishedPolicy(otherConfig) {
+export function publishedPolicy(otherConfig, previous) {
   const v1 = otherConfig[KEY_V1] ?? ''
   const v2 = otherConfig[KEY_V2] ?? ''
   const v3 = otherConfig[KEY_V3] ?? ''
@@ -145,6 +145,11 @@ export function publishedPolicy(otherConfig) {
     return { key: null, docId: '', text: null, document: null }
   }
 
+  // The key or text may have changed while awaiting the outside change
+  // tracker. Reuse a parsed document only on an exact match.
+  if (previous?.key === key && previous.text === text) {
+    return previous
+  }
   let document = null
   let parseError
   try {
@@ -940,18 +945,20 @@ class VdfPlugin {
     records ??= this.#inventory().records
     const members = globalMembers({ global, records, scope })
     const duplicates = duplicateAddresses(records)
-    return { members, conflicts: memberConflicts(members, duplicates), overlaps: addressOverlaps(duplicates, scope) }
+    const conflicts = memberConflicts(members, duplicates)
+    return {
+      members,
+      conflicts,
+      overlaps: addressOverlaps(duplicates, scope),
+      remoteIps: prepareRemoteIps(members, conflicts),
+    }
   }
 
   // the document a pool must hold: its own part, plus the global
   // configuration when it's in scope
   #composeFor(poolId, local, { global = this.#global, analysis = this.#analysis() } = {}) {
     const isInScope = global !== undefined && inScope(global.scope, poolId)
-    return compose(
-      local,
-      isInScope ? global.document : null,
-      isInScope ? remoteIpsFor(poolId, analysis.members, analysis.conflicts) : {}
-    )
+    return compose(local, isInScope ? global.document : null, isInScope ? analysis.remoteIps(poolId) : {})
   }
 
   #isInScope(poolId) {
@@ -1070,7 +1077,7 @@ class VdfPlugin {
   // compare-and-set on other_config, so a window remains between this read
   // and the agent's write, as short as the agent call.
   #syncPool(poolId, analysis) {
-    return this.#serialized(poolId, async () => {
+    return this.#serialized(poolId, async readPolicy => {
       const xapi = this.#connectedXapi(poolId)
       if (xapi === undefined) {
         return { ok: false, unreachable: true, error: 'XO is not connected to this pool' }
@@ -1079,7 +1086,7 @@ class VdfPlugin {
       if (owner !== undefined) {
         return { ok: false, otherXo: true, owner: owner.name }
       }
-      const published = publishedPolicy(xapi.pool.other_config ?? {})
+      const published = readPolicy(xapi.pool.other_config ?? {})
       const expected = this.#composeFor(poolId, published.document, { analysis })
       const state = poolSyncState({
         inScope: inScope(this.#global.scope, poolId),
@@ -1112,15 +1119,6 @@ class VdfPlugin {
 
   async #globalStatus(user) {
     const { pools, records, lostPools } = await this.#refreshVmCache()
-    const outside = Object.fromEntries(
-      await Promise.all(
-        pools.map(async pool => {
-          const xapi = this.#connectedXapi(pool.id)
-          const id = xapi === undefined ? undefined : publishedPolicy(xapi.pool?.other_config ?? {}).docId
-          return [pool.id, await this.#outsideOf(pool.id, id)]
-        })
-      )
-    )
     const global = this.#global
     const analysis = this.#analysis(global?.document, global?.scope, records)
     const admin = isAdmin(user)
@@ -1138,8 +1136,6 @@ class VdfPlugin {
         id: pool.id,
         name: pool.name_label,
         inScope: global !== undefined && inScope(global.scope, pool.id),
-        // the last change made there outside this XO (vdf#32)
-        ...(outside[pool.id] === undefined ? {} : { outside: outside[pool.id] }),
       }
       if (xapi === undefined) {
         return { ...base, state: 'unreachable', sync: this.#syncs[pool.id] }
@@ -1169,6 +1165,16 @@ class VdfPlugin {
         sync: this.#syncs[pool.id],
       }
     })
+    // Use the same document id for the state and the last change made
+    // there outside this XO (vdf#32).
+    await Promise.all(
+      connected.map(async pool => {
+        const outside = await this.#outsideOf(pool.id, pool.docId)
+        if (outside !== undefined) {
+          pool.outside = outside
+        }
+      })
+    )
     const lost = lostPools.map(({ id, name, seenAt }) => ({
       id,
       name,
@@ -1395,19 +1401,6 @@ class VdfPlugin {
     await this.#store.put(seenKey(poolId), seen)
   }
 
-  #poolState(xapi) {
-    const otherConfig = xapi.pool?.other_config ?? {}
-    const { docId: id, document } = publishedPolicy(otherConfig)
-    const owner = poolOwner(otherConfig)
-    return {
-      docId: id,
-      // the global part's id, to tell whether a change touched it
-      globalId: document == null ? '' : sha256Hex(JSON.stringify(canonical(globalPart(document))), 6),
-      owner: owner === undefined ? null : { id: owner.id, name: owner.name, since: owner.since },
-      document: document ?? null,
-    }
-  }
-
   // Records what this XO is writing in a pool: a document (its id, as
   // publishedPolicy will compute it) or an owner (null: removed)
   async #expectOwn(xapi, { docIds = [], owner }) {
@@ -1430,8 +1423,16 @@ class VdfPlugin {
   }
 
   async #watched(poolId, fn) {
-    await this.#noteOutside(poolId).catch(error => log.warn('changes outside this XO', { pool: poolId, error }))
-    return fn()
+    // Reuse a parsed document only within this pool's lock.
+    let previous
+    const readPolicy = otherConfig => {
+      previous = publishedPolicy(otherConfig, previous)
+      return previous
+    }
+    await this.#noteOutside(poolId, readPolicy).catch(error =>
+      log.warn('changes outside this XO', { pool: poolId, error })
+    )
+    return fn(readPolicy)
   }
 
   // a sync pass on a pool it doesn't write
@@ -1443,23 +1444,31 @@ class VdfPlugin {
   // document, so it can be reviewed and restored) and reported by GET policy
   // and GET /global. The same change seen again (two writers alternating)
   // only counts again.
-  async #noteOutside(poolId) {
+  async #noteOutside(poolId, readPolicy) {
     const xapi = this.#connectedXapi(poolId)
     if (xapi === undefined) {
       return
     }
-    const state = this.#poolState(xapi)
+    const otherConfig = xapi.pool?.other_config ?? {}
+    const { docId: id, document } = readPolicy(otherConfig)
+    const owner = poolOwner(otherConfig)
     const seen = await this.#seenOf(poolId)
-    const now = new Date().toISOString()
-    const { document, ...observed } = state
-    if (seen === null) {
-      // first sight: nothing to compare with
-      await this.#saveSeen(poolId, { ...observed, at: now })
+    const docChanged = id !== seen?.docId
+    const ownerChanged = ownerKey(owner) !== ownerKey(seen?.owner)
+    if (!docChanged && !ownerChanged) {
       return
     }
-    const docChanged = state.docId !== seen.docId
-    const ownerChanged = ownerKey(state.owner) !== ownerKey(seen.owner)
-    if (!docChanged && !ownerChanged) {
+
+    const now = new Date().toISOString()
+    const state = {
+      docId: id,
+      // Only a change needs a separate id for the global part.
+      globalId: document == null ? '' : sha256Hex(JSON.stringify(canonical(globalPart(document))), 6),
+      owner: owner === undefined ? null : { id: owner.id, name: owner.name, since: owner.since },
+    }
+    if (seen === null) {
+      // first sight: nothing to compare with
+      await this.#saveSeen(poolId, { ...state, at: now })
       return
     }
 
@@ -1479,7 +1488,7 @@ class VdfPlugin {
       owners: outsideOwner ? [] : expect.owners.slice(ownerIndex + 1),
     }
     if (!outsideDoc && !outsideOwner) {
-      await this.#saveSeen(poolId, { ...observed, at: now, expect: nextExpect, outside: seen.outside })
+      await this.#saveSeen(poolId, { ...state, at: now, expect: nextExpect, outside: seen.outside })
       return
     }
 
@@ -1545,7 +1554,7 @@ class VdfPlugin {
       sameIdentity: outside.sameIdentity,
     })
     await this.#saveSeen(poolId, {
-      ...observed,
+      ...state,
       at: now,
       expect: nextExpect,
       outside: { ...outside, docId: state.docId },

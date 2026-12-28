@@ -14,7 +14,7 @@ import { describe, test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { performance } from 'node:perf_hooks'
 
-import createPlugin, { docId } from './index.mjs'
+import createPlugin, { docId, publishedPolicy } from './index.mjs'
 
 // counts what is written, as XO's leveldb store would have to
 function fakeStore() {
@@ -225,6 +225,18 @@ const row = r =>
   `| ${r.pools} | ${r.vms} | ${r.steady.toFixed(0)} ms | ${r.changed.toFixed(0)} ms (${r.rewritten} pools) | ${r.publish.toFixed(0)} ms | ${r.status.toFixed(0)} ms | ${(r.documentSize / 1024).toFixed(0)} KiB | ${(r.storeWrites / 1024).toFixed(0)} KiB |`
 
 describe('global sync cost (vdf#42)', () => {
+  test('a policy read again in a pool lock is reused only while its text and key still match', () => {
+    const config = { 'vdf:policy': JSON.stringify(GLOBAL) }
+    const previous = publishedPolicy(config)
+    assert.equal(publishedPolicy(config, previous), previous)
+    config['vdf:policy'] = 'invalid'
+    assert.ok(publishedPolicy(config, previous).parseError)
+    config['vdf:policy'] = '{}'
+    assert.deepEqual(publishedPolicy(config, previous).document, {})
+    delete config['vdf:policy']
+    assert.equal(publishedPolicy(config, previous).document, null)
+  })
+
   test('one lookup per type per request or sync pass, regardless of pool count', async () => {
     const xo = largeXo({ pools: 10, vms: 100 })
     const plugin = createPlugin({ xo })
