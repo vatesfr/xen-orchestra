@@ -1,17 +1,14 @@
 <template>
   <UiTitle>
-    {{ t('dir:usage-costs-title') }}
+    {{ t('dir:usage') }}
     <template #action>
-      <UiButton accent="brand" left-icon="fa:download" size="medium" variant="secondary" @click="exportCsv()">
-        {{ t('dir:export-csv') }}
-      </UiButton>
+      <UiButton accent="brand" left-icon="fa:download" size="medium" variant="secondary" @click="exportCsv()"
+        >CSV</UiButton
+      >
     </template>
   </UiTitle>
-  <p class="typo-body-regular subtitle">
-    {{ monthLabel() }} · {{ t('dir:not-invoiced') }}
-    <template v-if="tenant.organization.costCenter">
-      · {{ t('dir:cost-center', { name: tenant.organization.costCenter }) }}</template
-    >
+  <p class="typo-body-regular muted">
+    {{ monthLabel(month) }} · {{ portal.currentGroup?.path }} · {{ t('dir:not-invoiced') }}
   </p>
 
   <UiCard>
@@ -19,90 +16,56 @@
       <div class="figures">
         <VtsKeyFigure
           :label="t('dir:month-to-date')"
-          :value="formatMoney(cost.total, tenant.currency)"
+          :value="formatMoney(portal.monthToDate, portal.currency)"
           accent="neutral"
           size="large"
-        >
-          <template #footnote>{{ t('dir:n-of-days', { n: elapsedDays, total: daysInMonth }) }}</template>
-        </VtsKeyFigure>
+        />
         <VtsKeyFigure
-          :label="t('dir:projected', { month: monthLabel() })"
-          :value="formatMoney(cost.projected, tenant.currency)"
+          :label="t('dir:projected', { month: monthLabel(month) })"
+          :value="formatMoney(projectMonth(portal.monthToDate, month), portal.currency)"
           accent="neutral"
           size="medium"
         >
-          <template #footnote>{{
-            t('dir:current-rate', { rate: formatRate(cost.hourlyRate, tenant.currency) })
-          }}</template>
+          <template #footnote>{{ t('dir:projected-hint') }}</template>
         </VtsKeyFigure>
-        <VtsStackedBarWithLegend :segments="segments" :max-value="{ value: cost.total }" />
       </div>
-      <CostChart class="chart" />
+      <CostChart />
     </div>
   </UiCard>
 
   <UiCard>
-    <UiCardTitle>
-      {{ t('dir:by-instance') }}
-      <template #description>{{ t('dir:by-instance-description') }}</template>
-    </UiCardTitle>
-    <VtsTable>
+    <UiCardTitle>{{ t('dir:by-instance') }}</UiCardTitle>
+    <VtsTable :state="rows.length === 0 ? { type: 'no-data', size: 'small' } : undefined">
       <thead>
         <tr>
           <VtsHeaderCell>{{ t('dir:instances') }}</VtsHeaderCell>
-          <VtsHeaderCell>{{ t('dir:tier') }}</VtsHeaderCell>
+          <VtsHeaderCell>{{ t('dir:running-hours') }}</VtsHeaderCell>
           <VtsHeaderCell>{{ t('dir:compute') }}</VtsHeaderCell>
           <VtsHeaderCell>{{ t('dir:storage') }}</VtsHeaderCell>
-          <VtsHeaderCell>{{ t('dir:snapshots') }}</VtsHeaderCell>
           <VtsHeaderCell>{{ t('dir:total') }}</VtsHeaderCell>
         </tr>
       </thead>
       <tbody>
-        <VtsRow v-for="row in tenant.projectCosts" :key="row.instance.id">
-          <VtsTextCell>
-            {{ row.instance.name }}
-            <span class="typo-body-regular-small muted">
-              · {{ t('dir:hours-running', { n: row.instance.runningHoursThisMonth }) }}</span
-            >
-          </VtsTextCell>
-          <VtsTagCell :tag="tenant.vmClassById(row.instance.vmClassId).name" accent="info" />
-          <VtsNumberCell>{{ formatMoney(row.compute, tenant.currency) }}</VtsNumberCell>
-          <VtsNumberCell>{{ formatMoney(row.storage, tenant.currency) }}</VtsNumberCell>
-          <VtsNumberCell>{{ formatMoney(row.snapshots, tenant.currency) }}</VtsNumberCell>
-          <VtsNumberCell
-            ><strong>{{ formatMoney(row.total, tenant.currency) }}</strong></VtsNumberCell
-          >
-        </VtsRow>
-        <VtsRow>
-          <VtsTextCell
-            ><strong>{{ t('dir:total') }}</strong></VtsTextCell
-          >
-          <VtsTextCell />
-          <VtsNumberCell>{{ formatMoney(cost.compute, tenant.currency) }}</VtsNumberCell>
-          <VtsNumberCell>{{ formatMoney(cost.storage, tenant.currency) }}</VtsNumberCell>
-          <VtsNumberCell>{{ formatMoney(cost.snapshots, tenant.currency) }}</VtsNumberCell>
-          <VtsNumberCell
-            ><strong>{{ formatMoney(cost.total, tenant.currency) }}</strong></VtsNumberCell
-          >
+        <VtsRow v-for="row in rows" :key="row.vm_uuid">
+          <VtsTextCell>{{ row.vm_name }}</VtsTextCell>
+          <VtsNumberCell>{{ formatNumber(row.running_hours) }}</VtsNumberCell>
+          <VtsNumberCell>{{ formatMoney(row.computeCost, portal.currency) }}</VtsNumberCell>
+          <VtsNumberCell>{{ formatMoney(row.storageCost, portal.currency) }}</VtsNumberCell>
+          <VtsNumberCell>{{ formatMoney(row.cost, portal.currency) }}</VtsNumberCell>
         </VtsRow>
       </tbody>
     </VtsTable>
-    <p class="typo-body-regular-small muted footnote">
-      {{ t('dir:usage-footnote', { provider: tenant.branding.name }) }}
-    </p>
+    <p class="typo-body-regular-small muted">{{ t('dir:usage-rules') }}</p>
   </UiCard>
 </template>
 
 <script lang="ts" setup>
 import CostChart from '@/components/CostChart.vue'
-import { endOfMonth, formatMoney, formatRate, monthLabel, startOfMonth } from '@/shared/format.ts'
-import { NOW } from '@/stores/fixtures.ts'
-import { useTenantStore } from '@/stores/tenant.store.ts'
+import { currentMonth, formatMoney, formatNumber, monthLabel, projectMonth } from '@/shared/format.ts'
+import { usePortalStore } from '@/stores/portal.store.ts'
 import VtsKeyFigure from '@core/components/key-figure/VtsKeyFigure.vue'
-import VtsStackedBarWithLegend from '@core/components/stacked-bar-with-legend/VtsStackedBarWithLegend.vue'
 import VtsHeaderCell from '@core/components/table/cells/VtsHeaderCell.vue'
 import VtsNumberCell from '@core/components/table/cells/VtsNumberCell.vue'
-import VtsTagCell from '@core/components/table/cells/VtsTagCell.vue'
 import VtsTextCell from '@core/components/table/cells/VtsTextCell.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
@@ -114,47 +77,48 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
-const tenant = useTenantStore()
+const portal = usePortalStore()
+const month = currentMonth()
 
-const cost = computed(() => tenant.monthToDate)
-
-const elapsedDays = NOW.getUTCDate()
-const daysInMonth = Math.round((endOfMonth(NOW).getTime() - startOfMonth(NOW).getTime()) / 86_400_000)
-
-const segments = computed(() => [
-  { label: t('dir:compute'), value: Number(cost.value.compute.toFixed(2)), accent: 'info' as const },
-  { label: t('dir:storage'), value: Number(cost.value.storage.toFixed(2)), accent: 'success' as const },
-  { label: t('dir:snapshots'), value: Number(cost.value.snapshots.toFixed(2)), accent: 'warning' as const },
-])
+const rows = computed(() => {
+  const rates = portal.catalog?.pricing.rates
+  return (portal.usage?.instances ?? []).map(row => {
+    const computeCost =
+      rates === undefined ? 0 : row.vcpu_hours * rates.vcpuHour + row.memory_gib_hours * rates.memoryGibHour
+    return { ...row, computeCost, storageCost: Math.max(0, row.cost - computeCost) }
+  })
+})
 
 function exportCsv() {
   const lines = [
-    ['instance', 'tier', 'running_hours', 'compute', 'storage', 'snapshots', 'total'].join(','),
-    ...tenant.projectCosts.map(row =>
+    'instance,running_hours,vcpu_hours,memory_gib_hours,storage_gib_hours,cost',
+    ...rows.value.map(row =>
       [
-        row.instance.name,
-        tenant.vmClassById(row.instance.vmClassId).name,
-        row.instance.runningHoursThisMonth,
-        row.compute.toFixed(4),
-        row.storage.toFixed(4),
-        row.snapshots.toFixed(4),
-        row.total.toFixed(4),
+        row.vm_name,
+        row.running_hours,
+        row.vcpu_hours,
+        row.memory_gib_hours,
+        Object.values(row.storage_gib_hours).reduce((a, b) => a + b, 0),
+        row.cost,
       ].join(',')
     ),
   ]
   const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }))
   const link = document.createElement('a')
   link.href = url
-  link.download = `${tenant.currentProject.name.toLowerCase()}-usage-${NOW.toISOString().slice(0, 7)}.csv`
+  link.download = `${portal.currentGroup?.path.replace('/', '-')}-${month}.csv`
   link.click()
   URL.revokeObjectURL(url)
 }
 </script>
 
 <style lang="postcss" scoped>
-.subtitle {
-  margin: -1.6rem 0 0;
+.muted {
   color: var(--color-neutral-txt-secondary);
+}
+
+p.muted:first-of-type {
+  margin: -1.6rem 0 0;
 }
 
 .summary {
@@ -172,13 +136,5 @@ function exportCsv() {
   display: flex;
   flex-direction: column;
   gap: 2.4rem;
-}
-
-.muted {
-  color: var(--color-neutral-txt-secondary);
-}
-
-.footnote {
-  margin: 1.6rem 0 0;
 }
 </style>

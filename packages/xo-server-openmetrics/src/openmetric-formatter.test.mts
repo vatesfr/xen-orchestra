@@ -16,6 +16,7 @@ import {
   formatHostUptimeMetrics,
   formatSrMetrics,
   formatVdiMetrics,
+  formatVmAllocationMetrics,
   formatVmStatusMetrics,
   formatVmUptimeMetrics,
   formatXostorAlarmsMetrics,
@@ -2391,6 +2392,63 @@ describe('formatVdiMetrics', () => {
 // ============================================================================
 // formatVmStatusMetrics Tests
 // ============================================================================
+
+describe('formatVmAllocationMetrics', () => {
+  it('emits the allocated vCPUs and memory with the owning group and creator', () => {
+    const result = formatVmAllocationMetrics([
+      {
+        uuid: 'vm-1',
+        name_label: 'web-01',
+        power_state: 'Halted',
+        pool_id: 'pool-1',
+        pool_name: 'Pool',
+        vcpus: 2,
+        memory_bytes: 2147483648,
+        group_id: 'group-1',
+        user_id: 'user-1',
+      },
+    ])
+
+    assert.deepEqual(
+      result.map(({ name, value, labels }) => ({ name, value, labels })),
+      [
+        {
+          name: 'xcp_vm_vcpus',
+          value: 2,
+          labels: {
+            pool_id: 'pool-1',
+            uuid: 'vm-1',
+            power_state: 'Halted',
+            vm_name: 'web-01',
+            group_id: 'group-1',
+            user_id: 'user-1',
+          },
+        },
+        {
+          name: 'xcp_vm_memory_allocated_bytes',
+          value: 2147483648,
+          labels: {
+            pool_id: 'pool-1',
+            uuid: 'vm-1',
+            power_state: 'Halted',
+            vm_name: 'web-01',
+            group_id: 'group-1',
+            user_id: 'user-1',
+          },
+        },
+      ]
+    )
+  })
+
+  it('omits the ownership labels and missing values of a VM without them', () => {
+    const result = formatVmAllocationMetrics([
+      { uuid: 'vm-2', name_label: '', power_state: 'Running', pool_id: 'pool-1', pool_name: 'Pool', vcpus: 1 },
+    ])
+
+    assert.equal(result.length, 1)
+    assert.deepEqual(result[0]!.labels, { pool_id: 'pool-1', uuid: 'vm-2', power_state: 'Running' })
+  })
+})
 
 describe('formatVmStatusMetrics', () => {
   it('should return empty array for empty input', () => {

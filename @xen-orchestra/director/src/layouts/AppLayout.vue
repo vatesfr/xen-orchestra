@@ -2,8 +2,8 @@
   <CoreLayout hide-connection-error class="app-layout">
     <template #header-start>
       <RouterLink class="logo-link" to="/">
-        <VtsIcon name="fa:city" size="medium" class="logo-icon" />
-        <UiLogoText :text="tenant.branding.name" />
+        <VtsIcon name="fa:city" size="medium" />
+        <UiLogoText :text="portal.branding.name" />
       </RouterLink>
       <UiButtonIcon
         :target-scale="1.8"
@@ -14,43 +14,31 @@
       />
     </template>
     <template #header-end>
-      <UiLink :href="tenant.branding.supportUrl" icon="fa:headset" size="medium">{{ t('dir:help-support') }}</UiLink>
       <AccountMenu />
     </template>
     <template #left-sidebar>
       <VtsLayoutSidebar side="left" :show-lock="false">
-        <template #header>
+        <template v-if="portal.projects.length > 0" #header>
           <ProjectSwitcher />
         </template>
-        <nav class="portal-nav">
-          <section v-for="section in sections" :key="section.title" class="nav-section">
-            <div class="section-title typo-h6">{{ section.title }}</div>
-            <ul class="nav-links">
-              <MenuItem
-                v-for="item in section.items"
-                :key="item.to"
-                :checked="isActive(item.to)"
-                accent="neutral"
-                :icon="item.icon"
-              >
-                <UiLink :to="item.to" size="small" class="nav-link">
-                  {{ item.label }}
-                  <UiCounter
-                    v-if="item.counter !== undefined"
-                    :value="item.counter"
-                    accent="neutral"
-                    size="small"
-                    variant="secondary"
-                  />
-                </UiLink>
-              </MenuItem>
-            </ul>
-          </section>
+        <nav class="portal-nav" :aria-label="t('dir:dashboard')">
+          <ul class="nav-links">
+            <MenuItem
+              v-for="item in items"
+              :key="item.to"
+              :checked="isActive(item.to)"
+              accent="neutral"
+              :icon="item.icon"
+            >
+              <UiLink :to="item.to" size="small" class="nav-link">{{ item.label }}</UiLink>
+            </MenuItem>
+          </ul>
         </nav>
       </VtsLayoutSidebar>
     </template>
     <template #content>
       <div class="page">
+        <UiAlert v-if="portal.error" accent="danger">{{ portal.error }}</UiAlert>
         <slot />
       </div>
     </template>
@@ -60,12 +48,12 @@
 <script lang="ts" setup>
 import AccountMenu from '@/components/AccountMenu.vue'
 import ProjectSwitcher from '@/components/ProjectSwitcher.vue'
-import { useTenantStore } from '@/stores/tenant.store.ts'
+import { usePortalStore } from '@/stores/portal.store.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsLayoutSidebar from '@core/components/layout/VtsLayoutSidebar.vue'
 import MenuItem from '@core/components/menu/MenuItem.vue'
+import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
-import UiCounter from '@core/components/ui/counter/UiCounter.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiLogoText from '@core/components/ui/logo-text/UiLogoText.vue'
 import type { IconName } from '@core/icons'
@@ -77,33 +65,26 @@ import { useRoute } from 'vue-router'
 
 defineSlots<{ default(): any }>()
 
-const route = useRoute()
-const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.startsWith(to))
-
 const { t } = useI18n()
-const tenant = useTenantStore()
+const portal = usePortalStore()
 const leftSidebar = useLeftSidebarStore()
+const route = useRoute()
 
-const sections = computed<
-  { title: string; items: { label: string; to: string; icon: IconName; counter?: number }[] }[]
->(() => [
-  {
-    title: t('dir:project'),
-    items: [
-      { label: t('dir:dashboard'), to: '/', icon: 'fa:bars-progress' },
-      { label: t('dir:instances'), to: '/instances', icon: 'fa:server', counter: tenant.projectInstances.length },
-      { label: t('dir:networking'), to: '/networking', icon: 'fa:network-wired' },
-      { label: t('dir:usage-costs'), to: '/usage', icon: 'fa:file-csv' },
-    ],
-  },
-  {
-    title: t('dir:settings'),
-    items: [
-      { label: t('dir:members'), to: '/members', icon: 'fa:user-astronaut' },
-      { label: t('dir:ssh-api-keys'), to: '/keys', icon: 'fa:key' },
-    ],
-  },
+const items = computed<{ label: string; to: string; icon: IconName }[]>(() => [
+  ...(portal.projects.length > 0
+    ? ([
+        { label: t('dir:dashboard'), to: '/', icon: 'fa:bars-progress' },
+        { label: t('dir:instances'), to: '/instances', icon: 'fa:server' },
+        { label: t('dir:usage'), to: '/usage', icon: 'fa:file-csv' },
+      ] as const)
+    : []),
+  { label: t('dir:groups'), to: '/groups', icon: 'fa:user-astronaut' },
+  ...(portal.me?.isProviderAdmin
+    ? ([{ label: t('dir:catalog'), to: '/admin/images', icon: 'fa:layer-group' }] as const)
+    : []),
 ])
+
+const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path.startsWith(to))
 </script>
 
 <style lang="postcss" scoped>
@@ -123,19 +104,11 @@ const sections = computed<
     gap: 2.4rem;
     max-width: 136rem;
     width: 100%;
+    box-sizing: border-box;
   }
 
   .portal-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 1.6rem;
     padding: 0.8rem 0;
-  }
-
-  .section-title {
-    color: var(--color-neutral-txt-secondary);
-    padding: 0 1.6rem 0.4rem;
-    text-transform: uppercase;
   }
 
   .nav-links {
@@ -145,8 +118,6 @@ const sections = computed<
   }
 
   .nav-link {
-    display: flex;
-    justify-content: space-between;
     width: 100%;
   }
 }

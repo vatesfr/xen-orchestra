@@ -1038,6 +1038,12 @@ export function transformMetric(
           labels.vm_name = vmInfo.name_label
         }
         labels.is_control_domain = vmInfo.is_control_domain ? 'true' : 'false'
+        if (vmInfo.group_id !== undefined) {
+          labels.group_id = vmInfo.group_id
+        }
+        if (vmInfo.user_id !== undefined) {
+          labels.user_id = vmInfo.user_id
+        }
         objectTags = vmInfo.tags
 
         // For VBD metrics, add vdi_name and sr_name
@@ -1410,6 +1416,13 @@ export function formatVmStatusMetrics(vmStatusList: VmStatusItem[]): FormattedMe
       labels.vm_name = vm.name_label
     }
 
+    if (vm.group_id !== undefined) {
+      labels.group_id = vm.group_id
+    }
+    if (vm.user_id !== undefined) {
+      labels.user_id = vm.user_id
+    }
+
     addTagsLabel(labels, vm.tags)
 
     metrics.push({
@@ -1420,6 +1433,54 @@ export function formatVmStatusMetrics(vmStatusList: VmStatusItem[]): FormattedMe
       value: 1,
       timestamp,
     })
+  }
+
+  return metrics
+}
+
+/**
+ * Format the resources allocated to each VM, whatever its power state: what a showback or billing tool counts.
+ * Same labels as `xcp_vm_status`, including the owning group and the creator when the VM has them.
+ *
+ * @param vmStatusList - Array of VM status data
+ * @returns `xcp_vm_vcpus` and `xcp_vm_memory_allocated_bytes` entries
+ */
+export function formatVmAllocationMetrics(vmStatusList: VmStatusItem[]): FormattedMetric[] {
+  const metrics: FormattedMetric[] = []
+  const timestamp = Math.floor(Date.now() / 1000)
+
+  for (const vm of vmStatusList) {
+    const labels: Record<string, string> = { pool_id: vm.pool_id, uuid: vm.uuid, power_state: vm.power_state }
+    if (vm.name_label !== '') {
+      labels.vm_name = vm.name_label
+    }
+    if (vm.group_id !== undefined) {
+      labels.group_id = vm.group_id
+    }
+    if (vm.user_id !== undefined) {
+      labels.user_id = vm.user_id
+    }
+
+    if (vm.vcpus !== undefined) {
+      metrics.push({
+        name: `${METRIC_PREFIX}_vm_vcpus`,
+        help: 'Number of vCPUs allocated to the VM, whatever its power state',
+        type: 'gauge',
+        labels,
+        value: vm.vcpus,
+        timestamp,
+      })
+    }
+    if (vm.memory_bytes !== undefined) {
+      metrics.push({
+        name: `${METRIC_PREFIX}_vm_memory_allocated_bytes`,
+        help: 'Memory allocated to the VM in bytes, whatever its power state',
+        type: 'gauge',
+        labels,
+        value: vm.memory_bytes,
+        timestamp,
+      })
+    }
   }
 
   return metrics

@@ -1,57 +1,48 @@
-import { NOW } from '@/stores/fixtures.ts'
+const LOCALE = 'fr-FR'
 
 export function formatMoney(value: number, currency: string, maximumFractionDigits = 2): string {
-  return new Intl.NumberFormat('en', { style: 'currency', currency, maximumFractionDigits }).format(value)
+  return new Intl.NumberFormat(LOCALE, { style: 'currency', currency, maximumFractionDigits }).format(value)
 }
 
-export function formatRate(value: number, currency: string): string {
-  return `${formatMoney(value, currency, 4)}/h`
+export function formatNumber(value: number, maximumFractionDigits = 1): string {
+  return new Intl.NumberFormat(LOCALE, { maximumFractionDigits }).format(value)
 }
 
-export function formatGiB(value: number): string {
-  return `${Number.isInteger(value) ? value : value.toFixed(2)} GiB`
+export function formatGiB(bytes: number): string {
+  return `${formatNumber(bytes / 1024 ** 3)} Gio`
 }
 
-const MS_PER_HOUR = 3_600_000
-const MS_PER_DAY = 24 * MS_PER_HOUR
-
-export function hoursBetween(from: Date, to: Date): number {
-  return Math.max(0, (to.getTime() - from.getTime()) / MS_PER_HOUR)
+export function formatDate(value: string | number): string {
+  return new Intl.DateTimeFormat(LOCALE, { dateStyle: 'long' }).format(new Date(value))
 }
 
-export function daysUntil(date: string, now: Date = NOW): number {
-  return Math.ceil((new Date(date).getTime() - now.getTime()) / MS_PER_DAY)
+export function monthLabel(month: string): string {
+  return new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(`${month}-01T00:00:00Z`)
+  )
 }
 
-/** "9 hours ago", "yesterday", "2 days ago" */
-export function formatRelative(date: string, now: Date = NOW): string {
-  const hours = hoursBetween(new Date(date), now)
-  if (hours < 1) {
-    return 'just now'
-  }
-  if (hours < 24) {
-    const h = Math.round(hours)
-    return `${h} hour${h > 1 ? 's' : ''} ago`
-  }
-  const days = Math.floor(hours / 24)
-  if (days === 1) {
-    return 'yesterday'
-  }
-  return `${days} days ago`
+export function currentMonth(): string {
+  return new Date().toISOString().slice(0, 7)
 }
 
-export function formatDate(date: string): string {
-  return new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(date))
+/** Linear projection of a month-to-date amount to the end of the month */
+export function projectMonth(total: number, month: string, now = new Date()): number {
+  const start = new Date(`${month}-01T00:00:00Z`)
+  const end = new Date(start)
+  end.setUTCMonth(end.getUTCMonth() + 1)
+  const elapsed = Math.min(now.getTime(), end.getTime()) - start.getTime()
+  return elapsed <= 0 ? 0 : (total * (end.getTime() - start.getTime())) / elapsed
 }
 
-export function startOfMonth(now: Date = NOW): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
+export const STATE_LABEL: Record<string, string> = {
+  Running: 'En marche',
+  Halted: 'Arrêtée',
+  Paused: 'En pause',
+  Suspended: 'Suspendue',
 }
 
-export function endOfMonth(now: Date = NOW): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
-}
-
-export function monthLabel(now: Date = NOW): string {
-  return new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(now)
+/** Memory allocated to a VM: the configured maximum, not the guest's current memory (0 while booting) */
+export function allocatedMemory(vm: { memory: { size: number; dynamic?: [number, number] } }): number {
+  return vm.memory.dynamic?.[1] ?? vm.memory.size
 }

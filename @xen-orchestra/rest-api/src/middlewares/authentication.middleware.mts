@@ -47,6 +47,11 @@ export async function expressAuthentication(req: AuthenticatedRequest, securityN
   return user
 }
 
+const JWT_RE = /^[\w-]+\.[\w-]+\.[\w-]*$/
+function isJwt(value: string): boolean {
+  return JWT_RE.test(value)
+}
+
 export function setupApiContext(xoApp: XoApp) {
   return async (req: Request, res: Response, next: NextFunction) => {
     const { cookies, headers, ip, query } = req
@@ -69,14 +74,20 @@ export function setupApiContext(xoApp: XoApp) {
       Object.assign(credentials, { token })
       res.locals.authType = 'token'
     } else {
-      const [, encoded] = authorization!.split(' ')
-      if (encoded === undefined) {
+      const [scheme, value] = authorization!.split(' ')
+      if (value === undefined) {
         return next(new ApiError('Malformed Authorization header', 400))
       }
 
-      const { username, password } = parseBasicCredentials(encoded)
-      Object.assign(credentials, { username, password, otp: query.otp })
-      res.locals.authType = 'basic'
+      if (scheme.toLowerCase() === 'bearer') {
+        // a signed JWT (handled by an authentication plugin such as xo-server-auth-jwt) or a plain XO token
+        Object.assign(credentials, isJwt(value) ? { bearer: value } : { token: value })
+        res.locals.authType = 'bearer'
+      } else {
+        const { username, password } = parseBasicCredentials(value)
+        Object.assign(credentials, { username, password, otp: query.otp })
+        res.locals.authType = 'basic'
+      }
     }
 
     try {

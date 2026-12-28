@@ -4,34 +4,28 @@
       <button v-bind="bindings" class="account-trigger" type="button" @click="open($event)">
         <UiAccountMenuButton :selected="isOpen" size="small" />
         <span class="account-name">
-          <span class="typo-body-bold-small">{{ tenant.currentUser.name }}</span>
-          <span class="typo-body-regular-small email">{{ tenant.currentUser.email }}</span>
+          <span class="typo-body-bold-small">{{ portal.me?.name }}</span>
+          <span class="typo-body-regular-small muted">{{ portal.me?.email }}</span>
         </span>
       </button>
     </template>
-    <MenuItem
-      v-for="user in tenant.users"
-      :key="user.id"
-      :checked="user.id === tenant.currentUserId"
-      accent="neutral"
-      icon="fa:circle-user"
-      @click="tenant.currentUserId = user.id"
-    >
-      {{ user.name }}
-    </MenuItem>
-    <MenuItem accent="neutral" icon="fa:arrow-right-from-bracket">{{ t('action:log-out') }}</MenuItem>
+    <MenuItem accent="neutral" icon="fa:arrow-right-from-bracket" @click="logout()">{{ t('dir:logout') }}</MenuItem>
   </VtsResponsiveMenu>
 </template>
 
 <script lang="ts" setup>
-import { useTenantStore } from '@/stores/tenant.store.ts'
+import { usePortalStore } from '@/stores/portal.store.ts'
 import MenuItem from '@core/components/menu/MenuItem.vue'
 import VtsResponsiveMenu from '@core/components/menu/VtsResponsiveMenu.vue'
 import UiAccountMenuButton from '@core/components/ui/account-menu-button/UiAccountMenuButton.vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
-const tenant = useTenantStore()
+const portal = usePortalStore()
+
+function logout() {
+  window.location.href = '/auth/logout'
+}
 </script>
 
 <style lang="postcss" scoped>
@@ -50,9 +44,9 @@ const tenant = useTenantStore()
     flex-direction: column;
     align-items: flex-start;
   }
+}
 
-  .email {
-    color: var(--color-neutral-txt-secondary);
-  }
+.muted {
+  color: var(--color-neutral-txt-secondary);
 }
 </style>

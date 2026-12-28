@@ -77,6 +77,8 @@ export interface VmLabelInfo {
   power_state: string // VM power state (Running, Paused, Halted, Suspended)
   vcpus?: number // vCPU count (vm.CPUs.max || number || 1), used to weight power share
   host_id?: string // residence host/pool id (vm.$container); informative label only
+  group_id?: string // group the VM belongs to (vm.creation.group), accounting key of XO Director
+  user_id?: string // creator of the VM (vm.creation.user)
   pool_id: string
   pool_name: string
   tags?: string[]
@@ -196,6 +198,11 @@ export type VmStatusItem = Pick<XoVm, 'uuid' | 'name_label' | 'power_state'> & {
   pool_id: string
   pool_name: string
   tags?: string[]
+  /** Allocated vCPUs and memory, whatever the power state (accounting of allocated resources) */
+  vcpus?: number
+  memory_bytes?: number
+  group_id?: string
+  user_id?: string
 }
 
 interface VmStatusPayload {
@@ -1394,6 +1401,11 @@ class OpenMetricsPlugin {
         pool_id: vm.$poolId,
         pool_name: poolLabelMap.get(vm.$poolId) ?? '',
         tags: vm.tags,
+        vcpus: vm.CPUs.number || vm.CPUs.max || 1,
+        // configured allocation (dynamic max): `memory.size` is the guest's actual memory, 0 while booting
+        memory_bytes: vm.memory.dynamic[1] ?? vm.memory.size,
+        group_id: vm.creation?.group,
+        user_id: vm.creation?.user,
       })
     }
 
@@ -2044,6 +2056,8 @@ class OpenMetricsPlugin {
         power_state: vm.power_state,
         vcpus: vm.CPUs.max || vm.CPUs.number || 1,
         host_id: vm.$container,
+        group_id: vm.creation?.group,
+        user_id: vm.creation?.user,
         pool_id: vm.$poolId,
         pool_name: poolLabelMap.get(vm.$poolId) ?? '',
         tags: vm.tags,

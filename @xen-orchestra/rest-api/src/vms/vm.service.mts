@@ -1,3 +1,4 @@
+import * as xoData from '@xen-orchestra/xapi/xoData.mjs'
 import { createLogger } from '@xen-orchestra/log'
 import { type Defer, defer } from 'golike-defer'
 import { Task } from '@vates/task'
@@ -17,6 +18,7 @@ import {
   XoVmSnapshot,
   type XenApiVdiWrapped,
   type XenApiVm,
+  type XoGroup,
   type XoPool,
   type XoVdi,
   type XoVm,
@@ -56,15 +58,37 @@ export class VmService {
       CreateVmAfterCreateParams & {
         pool: XoPool['id']
         template: XoVmTemplate['uuid']
+        group?: XoGroup['id']
       }
   ): Promise<XoVm['id']> {
-    const { pool, template, cloud_config, boot, destroy_cloud_config_vdi, network_config, createVtpm, ...rest } = params
+    const { pool, template, cloud_config, boot, destroy_cloud_config_vdi, network_config, createVtpm, group, ...rest } =
+      params
     const xoApp = this.#restApi.xoApp
     const xapi = xoApp.getXapi(pool)
     const currentUser = this.#restApi.getCurrentUser()
 
+    // The VM belongs to one group, the accounting key of XO Director: a non-admin must name a group they are in,
+    // or be in a single group
+    let groupId = group
+    if (currentUser.permission !== 'admin') {
+      const userGroups = currentUser.groups ?? []
+      if (groupId === undefined) {
+        if (userGroups.length > 1) {
+          throw invalidParameters('group is required for a user in several groups')
+        }
+        groupId = userGroups[0]
+      } else if (!userGroups.includes(groupId)) {
+        throw invalidParameters('the user is not a member of this group')
+      }
+    }
+
     const xapiVm = await xapi.createVm(template, rest, undefined, currentUser.id)
     $defer.onFailure(() => xapi.VM_destroy(xapiVm.$ref))
+
+    if (groupId !== undefined) {
+      const existing = xoData.extract(xapiVm)
+      await xoData.set(xapiVm, { creation: { ...existing?.creation, group: groupId } })
+    }
     const xoVm = this.#restApi.getObject<XoVm>(xapiVm.uuid as XoVm['id'], 'VM')
 
     if (createVtpm) {

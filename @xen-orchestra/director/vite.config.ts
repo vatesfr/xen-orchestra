@@ -15,6 +15,7 @@ export default defineConfig(({ mode }) => ({
     vueI18n({
       include: [
         fileURLToPath(new URL('../web-core/lib/locales/en.json', import.meta.url)),
+        fileURLToPath(new URL('../web-core/lib/locales/fr.json', import.meta.url)),
         fileURLToPath(new URL('./src/locales/**', import.meta.url)),
       ],
     }),

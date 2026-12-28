@@ -49,6 +49,8 @@ export type CreateVmParams = Parameters<Xapi['createVm']>[1]
  * Properties that is applied after the VM creation
  */
 export type CreateVmAfterCreateParams = {
+  /** Group the VM belongs to (XO Director accounting key). Required for a non-admin member of several groups. */
+  group?: string
   cloud_config?: string
   network_config?: string
   boot?: boolean

@@ -1,49 +1,46 @@
 # @xen-orchestra/director
 
-Proof of concept of the **XO Director** tenant portal: a multi-tenant self-service UI on top of Xen Orchestra.
-Design document: `director-design.md` at the root of the checkout.
+Proof of concept of **XO Director**, step 1 of `xo-director-v1(1).md`: portal, authentication, showback, Linux VM
+creation. No quotas.
 
-## What this is
+## Parts
 
-- A Vue 3 application built **only** with `@xen-orchestra/web-core` components, consumed from source through the
-  `@core` alias like `@xen-orchestra/web` does. No web-core component is modified or copied.
-- Tenant branding is a theme class on `:root` redefining web-core design tokens (`src/assets/css/theme-helios.pcss`).
-- Data is simulated: `src/stores/fixtures.ts` holds the "Helios Private Cloud" demo (organization, projects,
-  quotas, lifecycle limits, images with versions, offerings, tiers, instances, activity). `src/stores/tenant.store.ts`
-  computes quota usage and costs the way the design document describes (observed resources, classes, delta mode for
-  snapshots, backups included in the tier). Nothing calls XO yet.
+| Folder    | What                                                                                                   |
+| --------- | ------------------------------------------------------------------------------------------------------ |
+| `src/`    | Portal (Vue 3 on `@xen-orchestra/web-core`, consumed from source through `@core`, no component change) |
+| `server/` | Director service (Node, Express, PostgreSQL), its own `package.json` so the monorepo lock is untouched |
+| `deploy/` | Docker compose for the lab: Keycloak, PostgreSQL, Director serving the built portal                    |
+
+## How the pieces talk
+
+- The browser only talks to Director, with an HttpOnly session cookie. It never holds an XO or Keycloak token.
+- Director is the OpenID client of Keycloak (authorization code + PKCE), keeps the tokens server side and refreshes
+  them.
+- Every XO call carries the user's own Keycloak access token in `Authorization: Bearer`: REST API and console
+  websocket (relayed by Director, since a browser cannot set that header on a websocket). XO verifies it with the
+  `xo-server-auth-jwt` plugin and applies its ACL v2 roles. Director filters nothing.
+- A read-only XO service account resolves group names and the tier tags of SRs (`director:tier=<name>`), never VMs.
+- The collector scrapes XO OpenMetrics (`/openmetrics/metrics`): VM series carry `group_id` and `user_id`, plus
+  `xcp_vm_vcpus`, `xcp_vm_memory_allocated_bytes` and per-VDI virtual size with its SR. It accounts the time each
+  allocation was held, hour by hour, in PostgreSQL, rated with a versioned grid. The only access Director checks
+  itself is the usage of a group: the user must be in it, and an unknown group answers like a forbidden one.
 
 ## Pages
 
-| Route                    | Content                                                                               |
-| ------------------------ | ------------------------------------------------------------------------------------- |
-| `/`                      | Overview: tiles, cost chart with projection, quota bars, instances, activity          |
-| `/instances`             | Instances of the project with tier, image version, lifetime and state                 |
-| `/instances/new`         | Creation form: images and versions, offerings by family, disk, keys, lifetime         |
-| `/instances/:id/console` | noVNC console through the user's own XO session (XO enforces the `console` privilege) |
-| `/usage`                 | Month to date, breakdown, projection, per-instance table, CSV export                  |
-| `/members`               | Project roles and organization admins                                                 |
-| `/keys`                  | SSH keys (from the XO user preferences in the product) and API keys                   |
-| `/networking`            | Placeholder: out of scope of the design document for now                              |
+| Route            | Content                                                                  |
+| ---------------- | ------------------------------------------------------------------------ |
+| `/`              | Key figures, month cost with projection, instances of the selected group |
+| `/instances`     | Instances of the selected group                                          |
+| `/instances/new` | Name, image, size, storage tier, network, SSH keys, login, password      |
+| `/instances/:id` | Start, stop, reboot, snapshot, delete; console; CPU of the last hour     |
+| `/usage`         | Month to date, projection, per instance, CSV export                      |
+| `/groups`        | The user's groups, read only                                             |
 
-Switch the project with the selector at the top of the sidebar, and the user from the account menu. In dev mode the
-`D` key toggles dark mode.
-
-## Run
+## Develop
 
 ```
-cd @xen-orchestra/director
-yarn dev        # http://localhost:5180/
-yarn type-check
+yarn build                                  # portal into dist/
+cd server && npm install && npm test        # service unit tests (OpenMetrics parsing, rating)
 ```
 
-The package has no dependency of its own: everything is hoisted from the monorepo, exactly like `@xen-orchestra/web`.
-
-## Rules followed
-
-1. No change in `@xen-orchestra/web-core`.
-2. No component that should live in web-core: every component under `src/components` is a composition of web-core
-   atoms specific to the portal (project switcher, quota bars, cost chart, activity list, instance table).
-3. Where a web-core component lacks something, the page adapts to the component. The gaps are listed in
-   `WEBCORE_PROPOSALS.md`. The one exception made on request: `VtsKeyFigure`, added to web-core with its test and
-   doc, and used here for every key number.
+Deployment: see `deploy/README.md`. Gaps met in web-core: `WEBCORE_PROPOSALS.md`.

@@ -1,0 +1,60 @@
+# XO Director proof of concept: Keycloak + PostgreSQL + Director, plain HTTP, lab only
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: director
+      POSTGRES_PASSWORD: director-dev
+      POSTGRES_DB: director
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/10-keycloak.sql:ro
+    ports:
+      - '127.0.0.1:5432:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U director']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.2
+    restart: unless-stopped
+    command: start-dev --import-realm
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: director
+      KC_DB_PASSWORD: director-dev
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin-dev
+      KC_HOSTNAME: ${DIRECTOR_HOST}:8080
+      KC_HTTP_ENABLED: 'true'
+    volumes:
+      - ./realm-director.json:/opt/keycloak/data/import/realm-director.json:ro
+    ports:
+      - '8080:8080'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  director:
+    image: node:24-slim
+    restart: unless-stopped
+    working_dir: /app
+    command: sh -c 'npm install --omit=dev --no-audit --no-fund --loglevel=error && node index.mjs'
+    env_file: director.env
+    volumes:
+      - ./server:/app
+      - ./portal:/portal:ro
+    ports:
+      - '3000:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+
+volumes:
+  pgdata:

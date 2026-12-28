@@ -1,0 +1,22 @@
+{
+  "private": true,
+  "name": "@xen-orchestra/director-server",
+  "version": "0.0.0",
+  "description": "XO Director service (proof of concept): browser session over OpenID Connect, relay to XO with the user's own token, showback from XO OpenMetrics",
+  "type": "module",
+  "main": "index.mjs",
+  "scripts": {
+    "start": "node index.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "jose": "^6.0.0",
+    "pg": "^8.13.1",
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "AGPL-3.0-or-later"
+}

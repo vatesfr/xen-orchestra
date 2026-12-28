@@ -9,18 +9,27 @@
         variant="primary"
         @click="router.push('/instances/new')"
       >
-        {{ t('dir:new-instance') }}
+        {{ t('dir:create-instance') }}
       </UiButton>
     </template>
   </UiTitle>
+  <p class="typo-body-regular muted">
+    {{
+      t(
+        'dir:instances-in-group',
+        { n: portal.instances.length, group: portal.currentGroup?.path },
+        portal.instances.length
+      )
+    }}
+  </p>
   <UiCard>
-    <InstanceTable :instances="tenant.projectInstances" />
+    <InstanceTable :instances="portal.instances" />
   </UiCard>
 </template>
 
 <script lang="ts" setup>
 import InstanceTable from '@/components/InstanceTable.vue'
-import { useTenantStore } from '@/stores/tenant.store.ts'
+import { usePortalStore } from '@/stores/portal.store.ts'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
@@ -29,5 +38,12 @@ import { useRouter } from 'vue-router'
 
 const { t } = useI18n()
 const router = useRouter()
-const tenant = useTenantStore()
+const portal = usePortalStore()
 </script>
+
+<style lang="postcss" scoped>
+.muted {
+  margin: -1.6rem 0 0;
+  color: var(--color-neutral-txt-secondary);
+}
+</style>

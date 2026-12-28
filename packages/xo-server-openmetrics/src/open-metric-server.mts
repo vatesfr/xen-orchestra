@@ -28,6 +28,7 @@ import {
   formatSrMetrics,
   formatToOpenMetrics,
   formatVdiMetrics,
+  formatVmAllocationMetrics,
   formatVmStatusMetrics,
   formatVmUptimeMetrics,
   formatXoMetrics,
@@ -681,6 +682,10 @@ async function collectMetrics(): Promise<string> {
   const vmStatusOutput = vmStatusMetrics.length > 0 ? formatToOpenMetrics(vmStatusMetrics) : ''
   logger.debug('Formatted VM status metrics', { vmCount: vmStatusMetrics.length })
 
+  // Format VM allocation metrics (vCPUs, memory, whatever the power state)
+  const vmAllocationMetrics = formatVmAllocationMetrics(vmStatusData.vms)
+  const vmAllocationOutput = vmAllocationMetrics.length > 0 ? formatToOpenMetrics(vmAllocationMetrics) : ''
+
   // Format VM uptime metrics
   const vmUptimeMetrics = formatVmUptimeMetrics(credentials)
   const vmUptimeOutput = vmUptimeMetrics.length > 0 ? formatToOpenMetrics(vmUptimeMetrics) : ''
@@ -739,6 +744,9 @@ async function collectMetrics(): Promise<string> {
 
   if (vmStatusOutput !== '') {
     allMetricsSections.push(vmStatusOutput)
+  }
+  if (vmAllocationOutput !== '') {
+    allMetricsSections.push(vmAllocationOutput)
   }
 
   if (vmUptimeOutput !== '') {

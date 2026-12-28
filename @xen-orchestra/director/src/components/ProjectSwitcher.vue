@@ -11,36 +11,33 @@
         @click="open($event)"
       >
         <span class="switcher-label">
-          <span class="typo-body-regular-small org">{{ tenant.organization.name }}</span>
-          <span class="typo-body-bold-small">{{ tenant.currentProject.name }}</span>
+          <span class="typo-body-regular-small muted">{{ portal.currentGroup?.organization ?? '-' }}</span>
+          <span class="typo-body-bold-small">{{ portal.currentGroup?.project ?? '-' }}</span>
         </span>
       </UiDropdownButton>
     </template>
     <MenuItem
-      v-for="{ project, role } in tenant.myProjects"
-      :key="project.id"
-      :checked="project.id === tenant.currentProjectId"
+      v-for="group in portal.projects"
+      :key="group.id"
+      :checked="group.id === portal.currentGroup?.id"
       accent="neutral"
       icon="fa:layer-group"
-      @click="tenant.switchProject(project.id)"
+      @click="portal.selectGroup(group.id)"
     >
-      <span class="project-row">
-        <span>{{ project.name }}</span>
-        <span class="typo-body-regular-small role">{{ role }}</span>
-      </span>
+      {{ group.organization }} / {{ group.project }}
     </MenuItem>
   </VtsResponsiveMenu>
 </template>
 
 <script lang="ts" setup>
-import { useTenantStore } from '@/stores/tenant.store.ts'
+import { usePortalStore } from '@/stores/portal.store.ts'
 import MenuItem from '@core/components/menu/MenuItem.vue'
 import VtsResponsiveMenu from '@core/components/menu/VtsResponsiveMenu.vue'
 import UiDropdownButton from '@core/components/ui/dropdown-button/UiDropdownButton.vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
-const tenant = useTenantStore()
+const portal = usePortalStore()
 </script>
 
 <style lang="postcss" scoped>
@@ -53,20 +50,9 @@ const tenant = useTenantStore()
   flex-direction: column;
   align-items: flex-start;
   text-align: start;
-
-  .org {
-    color: var(--color-neutral-txt-secondary);
-  }
 }
 
-.project-row {
-  display: flex;
-  gap: 1.6rem;
-  align-items: baseline;
-
-  .role {
-    color: var(--color-neutral-txt-secondary);
-    text-transform: capitalize;
-  }
+.muted {
+  color: var(--color-neutral-txt-secondary);
 }
 </style>

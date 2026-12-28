@@ -1,0 +1,219 @@
+{
+  "realm": "director",
+  "enabled": true,
+  "displayName": "XO Director (dev)",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "groups": [
+    {
+      "name": "helios",
+      "subGroups": [
+        {
+          "name": "production"
+        },
+        {
+          "name": "staging"
+        },
+        {
+          "name": "org-admins"
+        }
+      ]
+    },
+    {
+      "name": "nova",
+      "subGroups": [
+        {
+          "name": "lab"
+        }
+      ]
+    },
+    {
+      "name": "director",
+      "subGroups": [
+        {
+          "name": "admins"
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "camille.martin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Camille",
+      "lastName": "Martin",
+      "email": "camille.martin@helios.example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "helios-demo-2026",
+          "temporary": false
+        }
+      ],
+      "groups": ["/helios/production", "/helios/staging", "/helios/org-admins"]
+    },
+    {
+      "username": "leo.bernard",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Leo",
+      "lastName": "Bernard",
+      "email": "leo.bernard@helios.example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "helios-demo-2026",
+          "temporary": false
+        }
+      ],
+      "groups": ["/helios/production", "/helios/staging"]
+    },
+    {
+      "username": "nora.petit",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Nora",
+      "lastName": "Petit",
+      "email": "nora.petit@helios.example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "helios-demo-2026",
+          "temporary": false
+        }
+      ],
+      "groups": ["/helios/staging"]
+    },
+    {
+      "username": "sam.dubois",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Sam",
+      "lastName": "Dubois",
+      "email": "sam.dubois@nova.example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "helios-demo-2026",
+          "temporary": false
+        }
+      ],
+      "groups": ["/nova/lab"]
+    },
+    {
+      "username": "provider.admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Provider",
+      "lastName": "Admin",
+      "email": "provider.admin@helios.example",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "helios-demo-2026",
+          "temporary": false
+        }
+      ],
+      "groups": ["/director/admins"]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "director",
+      "name": "XO Director portal",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "director-dev-secret",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["http://192.168.1.181:3000/*", "http://localhost:3000/*", "http://localhost:5180/*"],
+      "webOrigins": ["+"],
+      "attributes": {
+        "post.logout.redirect.uris": "+",
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": ["openid", "xo-groups", "xo-audience"]
+    }
+  ],
+  "clientScopes": [
+    {
+      "name": "xo-groups",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "username",
+            "claim.name": "preferred_username",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "email",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "email",
+            "claim.name": "email",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "xo-audience",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "xo audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "xen-orchestra",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

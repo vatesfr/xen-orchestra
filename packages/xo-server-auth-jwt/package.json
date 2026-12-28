@@ -1,0 +1,38 @@
+{
+  "private": true,
+  "name": "xo-server-auth-jwt",
+  "version": "0.0.0",
+  "description": "Authenticate XO API calls with a signed JWT access token (OpenID Connect issuer such as Keycloak), for front portals that relay the user's own token",
+  "keywords": [
+    "authentication",
+    "jwt",
+    "oidc",
+    "keycloak",
+    "xen-orchestra",
+    "xo-server"
+  ],
+  "homepage": "https://github.com/vatesfr/xen-orchestra/tree/master/packages/xo-server-auth-jwt",
+  "bugs": "https://github.com/vatesfr/xen-orchestra/issues",
+  "repository": {
+    "directory": "packages/xo-server-auth-jwt",
+    "type": "git",
+    "url": "https://github.com/vatesfr/xen-orchestra.git"
+  },
+  "type": "module",
+  "main": "index.mjs",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@xen-orchestra/log": "^0.7.1",
+    "jose": "^6.0.0"
+  },
+  "author": {
+    "name": "Vates SAS",
+    "url": "https://vates.fr"
+  },
+  "license": "AGPL-3.0-or-later",
+  "engines": {
+    "node": ">=20"
+  }
+}

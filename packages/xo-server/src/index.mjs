@@ -26,6 +26,7 @@ import WebSocket, { WebSocketServer } from 'ws'
 import { asyncMap } from '@xen-orchestra/async-map'
 import { xdgConfig } from 'xdg-basedir'
 import { createLogger } from '@xen-orchestra/log'
+import { hasPrivilegeOn } from '@xen-orchestra/acl'
 import { createRequire } from 'module'
 import { execFile } from 'node:child_process'
 import { parseDuration } from '@vates/parse-duration'
@@ -844,6 +845,24 @@ const setUpApi = (webServer, xo, config, useForwardedHeaders) => {
 
 const CONSOLE_PROXY_PATH_RE = /^\/api\/consoles\/(.*)$/
 
+// ACL v2 `console` privilege on the VM, or the legacy `operate` permission
+async function canOpenConsole(xo, user, vmId) {
+  if (user.permission === 'admin') {
+    return true
+  }
+
+  try {
+    const userPrivileges = await xo.getAclV2UserPrivileges(user.id)
+    if (hasPrivilegeOn({ user, resource: 'vm', action: 'console', objects: xo.getObject(vmId), userPrivileges })) {
+      return true
+    }
+  } catch (error) {
+    log.warn('ACL v2 console check failed, falling back to legacy ACLs', { error, vmId })
+  }
+
+  return xo.hasPermissions(user.id, [[vmId, 'operate']])
+}
+
 const setUpConsoleProxy = (webServer, xo, useForwardedHeaders) => {
   const webSocketServer = new WebSocketServer({
     noServer: true,
@@ -862,12 +881,22 @@ const setUpConsoleProxy = (webServer, xo, useForwardedHeaders) => {
 
       // TODO: factorize permissions checking in an Express middleware.
       {
-        const { token } = parseCookies(req.headers.cookie)
-
         const remoteAddress = proxyAddr(req, useForwardedHeaders)
 
-        const { user } = await xo.authenticateUser({ token }, { ip: remoteAddress })
-        if (!(await xo.hasPermissions(user.id, [[id, 'operate']]))) {
+        // a relaying portal (XO Director) cannot set cookies for XO: it sends the user's token in the
+        // `Authorization` header of the upgrade request instead
+        let credentials
+        const authorization = req.headers.authorization
+        if (authorization !== undefined && /^bearer /i.test(authorization)) {
+          const value = authorization.slice(7).trim()
+          credentials = /^[\w-]+\.[\w-]+\.[\w-]*$/.test(value) ? { bearer: value } : { token: value }
+        } else {
+          const { token } = parseCookies(req.headers.cookie)
+          credentials = { token }
+        }
+
+        const { user } = await xo.authenticateUser(credentials, { ip: remoteAddress })
+        if (!(await canOpenConsole(xo, user, id))) {
           throw invalidCredentials()
         }
 
