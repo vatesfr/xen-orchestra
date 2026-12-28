@@ -47,6 +47,7 @@ import SiteTreeList from '@/modules/treeview/components/SiteTreeList.vue'
 import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import { useXoCurrentUser } from '@/modules/user/remote-resources/use-xo-current-user.ts'
 import type { SidebarSide } from '@core/packages/sidebar'
+import type { TreeNode, TreeNodeId } from '@core/packages/tree/types.ts'
 import VtsLayoutSidebar from '@core/components/layout/VtsLayoutSidebar.vue'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import TabList from '@core/components/tab-list/TabList.vue'
@@ -90,9 +91,8 @@ const siteTreeList = useTemplateRef('siteTreeList')
 
 const isTreeFrozen = useTreeFreeze(siteTreeList)
 
-const { treeItems, treeItemIndexById, isReady, filter, isSearching, expandToNode } = useNavigationTree({
-  frozen: isTreeFrozen,
-})
+const { treeItems, treeItemIndexById, isReady, filter, hasFilter, isSearching, findNode, expandToNode } =
+  useNavigationTree({ frozen: isTreeFrozen })
 
 const route = useRoute<'/pool/[id]' | '/host/[id]' | '/vm/[id]'>()
 
@@ -118,31 +118,44 @@ useTreeSearchShortcut(treeSearch, {
 
 const isDevPage = computed(() => route.path.startsWith('/dev'))
 
-let scrolledToId: string | undefined
+const activeNode = computed(() => {
+  const node = route.params.id ? findNode(route.params.id) : undefined
+
+  return node?.isFilteredOut ? undefined : node
+})
+
+let lastScroll: { nodeId: TreeNodeId; parentId: TreeNodeId | undefined; hadFilter: boolean } | undefined
+
+function isAlreadyScrolledTo(node: TreeNode) {
+  return (
+    lastScroll?.nodeId === node.id &&
+    lastScroll.parentId === node.parent?.id &&
+    (hasFilter.value || !lastScroll.hadFilter)
+  )
+}
 
 async function scrollToActiveNode() {
-  const paramId = Array.isArray(route.params.id) ? route.params.id[0] : route.params.id
+  if (!route.params.id) {
+    lastScroll = undefined
 
-  if (!paramId) {
-    scrolledToId = undefined
     return
   }
 
-  if (paramId === scrolledToId) {
+  const node = activeNode.value
+
+  if (node === undefined || isAlreadyScrolledTo(node)) {
     return
   }
 
-  const node = expandToNode(paramId)
-  if (!node) {
-    return
-  }
+  expandToNode(route.params.id)
 
   const index = treeItemIndexById.value.get(node.id)
+
   if (index === undefined) {
     return
   }
 
-  scrolledToId = paramId
+  lastScroll = { nodeId: node.id, parentId: node.parent?.id, hadFilter: hasFilter.value }
 
   await nextTick()
 
@@ -150,7 +163,7 @@ async function scrollToActiveNode() {
 }
 
 watch(
-  [() => route.params.id, isReady, treeItems],
+  [() => route.params.id, activeNode, isReady, hasFilter, treeItems],
   () => {
     if (isReady.value) {
       scrollToActiveNode()
