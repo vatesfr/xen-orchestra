@@ -1,5 +1,4 @@
 import FormTagSelect from '@/shared/components/form/FormTagSelect.vue'
-import { findInputLabels } from '@/test/find-input-labels.ts'
 import { findTags } from '@/test/find-rendered-values.ts'
 import { findTooltipContent } from '@/test/find-tooltip-content.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
@@ -9,6 +8,7 @@ import VtsTagSelect, { type TagSelectChanges } from '@core/components/tag-select
 import UiInputTag from '@core/components/ui/input-tag/UiInputTag.vue'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { findAccentedInfos, findInfoLabels } from '@core-test/find-accented-labels.ts'
+import { findInputLabels } from '@core-test/find-input-labels.ts'
 import { readForwardedFlag } from '@core-test/read-forwarded-flag.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
 

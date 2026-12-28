@@ -39,11 +39,13 @@ const {
   descriptionInputBindings,
   nbdRadioBindings,
   bondModeSelectBindings,
+  hasWarnings,
   validateAndBuildPayload,
 } = useNewBondedNetworkForm(() => poolId)
 
 defineExpose({
   validate: validateAndBuildPayload,
+  hasWarnings,
 })
 </script>
 

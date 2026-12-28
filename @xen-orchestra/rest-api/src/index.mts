@@ -14,6 +14,7 @@ import { type OpenAPIV3 } from 'openapi-types'
 import { createExternalRouter, sendObjects } from './router/external-router.mjs'
 import { BASE_URL } from './helpers/utils.helper.mjs'
 import { rejectCrossSiteMutation } from './middlewares/csrf.middleware.mjs'
+import { routeUpgrades } from './helpers/websocket.helper.mjs'
 
 export { sendObjects }
 
@@ -49,6 +50,7 @@ const SWAGGER_UI_OPTIONS = {
 
 export default function setupRestApi(express: Express, xoApp: XoApp) {
   setupContainer(xoApp)
+  routeUpgrades(express)
 
   // Create dynamic router so it can be used by plugin to register rest routes
   const { mountExternalRoute, externalRouter } = createExternalRouter(swaggerOpenApiSpec)

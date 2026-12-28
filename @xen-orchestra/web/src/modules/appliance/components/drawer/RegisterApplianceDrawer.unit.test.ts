@@ -1,9 +1,9 @@
 import RegisterApplianceDrawer from '@/modules/appliance/components/drawer/RegisterApplianceDrawer.vue'
 import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
-import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
+import { getInputWrapper } from '@core-test/find-input-labels.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
 function mountDrawer(props: { wrongCredentials?: boolean; registeredAccount?: string } = {}) {

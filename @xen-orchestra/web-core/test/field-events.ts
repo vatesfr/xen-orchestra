@@ -1,4 +1,5 @@
-import type { VueWrapper } from '@vue/test-utils'
+import { getInputWrapper } from '@core-test/find-input-labels.ts'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
 
 type FieldWrapper = Pick<VueWrapper, 'get' | 'emitted'>
 
@@ -17,4 +18,13 @@ export async function blurField(wrapper: FieldWrapper, selector: string) {
   await wrapper.get(selector).trigger('blur')
 
   return wrapper.emitted('blur')
+}
+
+/**
+ * Sets the value of the input labelled `label`, and waits for its validation, which shows its messages, warnings
+ * included.
+ */
+export async function setInputValue(wrapper: VueWrapper, label: string, value: string) {
+  await getInputWrapper(wrapper, label).get('input').setValue(value)
+  await flushPromises()
 }
