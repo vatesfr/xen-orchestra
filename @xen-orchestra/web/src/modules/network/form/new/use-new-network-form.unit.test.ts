@@ -1,8 +1,9 @@
-import { useNewNetworkForm, VLAN_RANGE } from '@/modules/network/form/new/use-new-network-form.ts'
+import { useNewNetworkForm } from '@/modules/network/form/new/use-new-network-form.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
+import { VLAN_RANGE } from '@core/utils/network.utils.ts'
 import { flushPromises } from '@vue/test-utils'
 
 const POOL = createPool()

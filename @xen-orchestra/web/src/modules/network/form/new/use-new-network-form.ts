@@ -5,10 +5,9 @@ import { NETWORK_TYPE } from '@/modules/network/utils/xo-network.util.ts'
 import { type FrontXoPif } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import { type FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { between, integer, required, withMessage } from '@core/packages/form-validation'
+import { VLAN_RANGE } from '@core/utils/network.utils.ts'
 import { type MaybeRefOrGetter, reactive, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-export const VLAN_RANGE = { min: 0, max: 4094 }
 
 export type NewNetworkFormData = BaseNetworkFormData & {
   pif: FrontXoPif['id'] | undefined

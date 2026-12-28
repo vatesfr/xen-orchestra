@@ -3,10 +3,9 @@ import { type BaseNetworkFormData, useNetworkFormBase } from '@/modules/network/
 import { useNetworkPifSelect } from '@/modules/network/form/use-network-pif-select.ts'
 import type { NewNetworkPayload } from '@/modules/network/jobs/network-create.job.ts'
 import { between, type FormValidationConfig, integer, required, withMessage } from '@core/packages/form-validation'
+import { VLAN_RANGE } from '@core/utils/network.utils.ts'
 import { reactive, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-const VLAN_RANGE = { min: 0, max: 4094 }
 
 export type NewNetworkFormData = BaseNetworkFormData & {
   pifRef: XenApiPif['$ref'] | undefined

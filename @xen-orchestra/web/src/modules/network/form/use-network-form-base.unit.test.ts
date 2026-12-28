@@ -1,14 +1,10 @@
-import {
-  type BaseNetworkFormData,
-  MTU_MINIMUM,
-  MTU_RANGE,
-  useNetworkFormBase,
-} from '@/modules/network/form/use-network-form-base.ts'
+import { type BaseNetworkFormData, useNetworkFormBase } from '@/modules/network/form/use-network-form-base.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { createPool, UNKNOWN_POOL_ID } from '@/test/create-pool.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { toDangerMessage, toWarningMessage } from '@core/utils/input-wrapper-message.util.ts'
+import { MTU_MINIMUM, MTU_RANGE } from '@core/utils/network.utils.ts'
 import { flushPromises } from '@vue/test-utils'
 import { reactive } from 'vue'
 

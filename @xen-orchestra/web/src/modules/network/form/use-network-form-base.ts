@@ -2,6 +2,7 @@ import { useNetworkPoolPrefill } from '@/modules/network/form/use-network-pool-p
 import { type FrontXoPool, useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { useFormSelect } from '@core/packages/form-select'
 import {
+  type FormFieldRules,
   type FormValidationConfig,
   integer,
   mergeValidationConfigs,
@@ -11,12 +12,14 @@ import {
   withMessage,
 } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
+import { MTU_MINIMUM, MTU_RANGE } from '@core/utils/network.utils.ts'
 import { type MaybeRefOrGetter, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-export const MTU_MINIMUM = 68 // see RFC 791
-
-export const MTU_RANGE = { min: 1280, max: 9000 }
+export const MTU_ERROR_RULES = {
+  integer,
+  minValue: minValue(MTU_MINIMUM),
+} satisfies FormFieldRules<number | undefined>
 
 export type NetworkNbdMode = 'none' | 'nbd' | 'insecure-nbd'
 
@@ -50,12 +53,7 @@ export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string
         pool: { required: withMessage(required, () => t('pool-required')) },
         name: { required: withMessage(required, () => t('name-required')) },
       }),
-      onBlur: () => ({
-        mtu: {
-          integer,
-          minValue: minValue(MTU_MINIMUM),
-        },
-      }),
+      onBlur: () => ({ mtu: MTU_ERROR_RULES }),
     },
     // Only for networks backed by physical interfaces, whose MTU they must support
     ...(hasPifs && {

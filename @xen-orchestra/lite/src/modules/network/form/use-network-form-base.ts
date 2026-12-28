@@ -10,12 +10,9 @@ import {
   withMessage,
 } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
+import { MTU_MINIMUM, MTU_RANGE } from '@core/utils/network.utils.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-const MTU_MINIMUM = 68 // see RFC 791
-
-const MTU_RANGE = { min: 1280, max: 9000 }
 
 // 'nbd': NBD over TLS, 'insecure-nbd': NBD in clear, only on a network dedicated to backups
 export type NetworkNbdMode = 'none' | 'nbd' | 'insecure-nbd'
