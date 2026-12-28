@@ -27,7 +27,8 @@
             >
               {{ pool.name }}
             </UiCheckbox>
-            <UiInfo v-if="entering.includes(pool)" accent="info" wrap>{{ receives(pool.id) }}</UiInfo>
+            <UiInfo v-if="pool.disabled" accent="muted" wrap>{{ t('firewall:lifecycle:excluded') }}</UiInfo>
+            <UiInfo v-else-if="entering.includes(pool)" accent="info" wrap>{{ receives(pool.id) }}</UiInfo>
           </div>
           <UiAlert v-if="selected.size === 0" accent="warning">{{ t('firewall:global:scope:empty') }}</UiAlert>
         </div>
@@ -82,7 +83,9 @@ const { t } = useI18n()
 const mode = ref<'all' | 'selected'>(scope.all ? 'all' : 'selected')
 
 // switching to a selection starts from the pools currently in scope
-const selected = ref(new Set(scope.all ? pools.filter(pool => pool.inScope).map(pool => pool.id) : (scope.pools ?? [])))
+const selected = ref(
+  new Set(scope.all ? pools.filter(pool => pool.inScope || pool.disabled).map(pool => pool.id) : (scope.pools ?? []))
+)
 
 function togglePool(poolId: string, checked: boolean) {
   const next = new Set(selected.value)
@@ -101,6 +104,7 @@ function togglePool(poolId: string, checked: boolean) {
 const entering = computed(() =>
   pools.filter(
     pool =>
+      !pool.disabled &&
       !pool.inScope &&
       pool.state !== 'other-xo' &&
       pool.seenAt === undefined &&

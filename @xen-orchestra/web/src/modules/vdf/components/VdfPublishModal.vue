@@ -5,7 +5,8 @@
     </template>
     <template #content>
       <div class="vdf-publish-modal">
-        <UiAlert v-if="shown.isOutdated" accent="warning">
+        <UiAlert v-if="shown.isDisabled" accent="warning">{{ t('firewall:lifecycle:blocked') }}</UiAlert>
+        <UiAlert v-else-if="shown.isOutdated" accent="warning">
           {{ t('firewall:publish:outdated') }}
           <template #description>
             <UiButton variant="secondary" accent="warning" size="small" @click="emit('rebase')">
@@ -63,7 +64,7 @@
         </section>
 
         <!-- one line per pool: valid, rejected, checking -->
-        <section v-if="!shown.isOutdated" class="section">
+        <section v-if="!shown.isDisabled && !shown.isOutdated" class="section">
           <h3 class="typo-body-bold">{{ t('firewall:publish:validation') }}</h3>
           <UiInfo v-if="checkResult === undefined && checkError === undefined" accent="muted">
             <span class="checking"><VtsIcon name="fa:spinner" size="small" />{{ t('firewall:publish:checking') }}</span>
@@ -77,7 +78,10 @@
             </UiInfo>
             <div v-for="pool of checkResult.pools" :key="pool.id" class="pool-result">
               <span class="typo-body-bold-small pool-name">{{ pool.name }}</span>
-              <UiInfo v-if="pool.skipped" accent="muted" wrap>{{ t('firewall:global:check:out-of-scope') }}</UiInfo>
+              <UiInfo v-if="pool.disabled" accent="muted" wrap>{{ t('firewall:lifecycle:excluded') }}</UiInfo>
+              <UiInfo v-else-if="pool.skipped" accent="muted" wrap>
+                {{ t('firewall:global:check:out-of-scope') }}
+              </UiInfo>
               <UiInfo v-else-if="pool.unreachable" accent="warning" wrap>
                 {{ t('firewall:global:check:unreachable') }}
               </UiInfo>
@@ -146,7 +150,7 @@
         </details>
 
         <UiAlert v-if="shown.publishError" accent="danger">{{ shown.publishError }}</UiAlert>
-        <UiAlert v-else-if="!shown.isOutdated" accent="info">
+        <UiAlert v-else-if="!shown.isDisabled && !shown.isOutdated" accent="info">
           {{
             t(
               `${isGlobalScope(shown.scopeId) ? 'firewall:global:publish:effect' : 'firewall:publish:effect'}${isMonitorOnly ? ':monitor' : ''}`
@@ -249,6 +253,7 @@ const props = defineProps<{
   changeCount: number
   // someone published since: the draft must be rebased first
   isOutdated: boolean
+  isDisabled: boolean
   // VMs per group; undefined while VMs load
   memberCounts?: Record<string, number>
   publishError?: string
@@ -357,7 +362,7 @@ const reachPools = computed(() =>
   isGlobalScope(shown.value.scopeId)
     ? (globalStatus.value?.pools ?? []).filter(
         pool =>
-          inGlobalScope((shown.value.document as VdfGlobalDocument).scope, pool.id) &&
+          inGlobalScope((shown.value.document as VdfGlobalDocument).scope, pool) &&
           pool.state !== 'other-xo' &&
           pool.seenAt === undefined
       )
@@ -881,7 +886,7 @@ const isRefusedForHostsOnly = computed(() => {
 })
 
 const canPublishAnyway = computed(
-  () => !shown.value.isOutdated && shown.value.changeCount > 0 && isRefusedForHostsOnly.value
+  () => !shown.value.isDisabled && !shown.value.isOutdated && shown.value.changeCount > 0 && isRefusedForHostsOnly.value
 )
 
 const { open: openConfirm } = useOverlay({
@@ -928,6 +933,7 @@ const isRejected = computed(
 
 const canPublish = computed(
   () =>
+    !shown.value.isDisabled &&
     !shown.value.isOutdated &&
     shown.value.changeCount > 0 &&
     checkResult.value?.ok === true &&

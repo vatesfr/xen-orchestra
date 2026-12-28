@@ -52,13 +52,11 @@ export function useVdfGlobalPolicy() {
   const pools = computed(() => globalStatus.value?.pools ?? [])
 
   // pools the draft's scope covers (members of global groups come from them)
-  const scopePoolIds = computed(() =>
-    pools.value.filter(pool => inGlobalScope(scope.value, pool.id)).map(pool => pool.id)
-  )
+  const scopePoolIds = computed(() => pools.value.filter(pool => inGlobalScope(scope.value, pool)).map(pool => pool.id))
 
   // pools the published scope covers: what is enforced now
   const publishedScopePoolIds = computed(() =>
-    pools.value.filter(pool => inGlobalScope(publishedScope.value, pool.id)).map(pool => pool.id)
+    pools.value.filter(pool => inGlobalScope(publishedScope.value, pool)).map(pool => pool.id)
   )
 
   const inSyncPoolCount = computed(() => pools.value.filter(pool => pool.state === 'in-sync').length)

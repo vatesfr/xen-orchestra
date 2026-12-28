@@ -204,7 +204,11 @@
             </UiTableCell>
             <UiTableCell>
               <span class="sync">
+                <UiTag v-if="row.pool.disabled" accent="muted" variant="secondary">
+                  {{ t('firewall:lifecycle:excluded') }}
+                </UiTag>
                 <UiTag
+                  v-else
                   v-tooltip="t(`firewall:global:state:${row.pool.state}:info`, { xo: row.pool.owner })"
                   :accent="stateAccents[row.pool.state]"
                   variant="secondary"
@@ -584,7 +588,7 @@ async function changeScope() {
 
 // what a pool the draft brings into the scope will receive (vdf#47)
 const joiningPools = computed(() =>
-  pools.value.filter(pool => !pool.inScope && pool.state !== 'other-xo' && inGlobalScope(scope.value, pool.id))
+  pools.value.filter(pool => !pool.inScope && pool.state !== 'other-xo' && inGlobalScope(scope.value, pool))
 )
 
 const { receivesText } = useVdfGlobalReach(document, joiningPools)
@@ -626,7 +630,7 @@ const poolRows = computed(() =>
         pool,
         // changed outside this XO (vdf#32)
         outside: isOutsideNotable(pool.outside, outsideNow.value.getTime()) ? pool.outside : undefined,
-        inDraftScope: inGlobalScope(scope.value, pool.id),
+        inDraftScope: inGlobalScope(scope.value, pool),
         hosts: { n: poolHosts.filter(({ state }) => state === 'up-to-date').length, total: poolHosts.length },
         // agents older than outbound rules (vdf#53): the global ones are ignored there
         ignoringEgress: poolHosts.filter(({ status }) => ignoresEgress(status, publishedDocument.value)).length,

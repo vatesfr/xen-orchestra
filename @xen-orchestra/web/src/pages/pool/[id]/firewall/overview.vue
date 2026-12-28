@@ -15,6 +15,14 @@
       {{ t('firewall:error:unreadable', { error: publishedPolicy.parseError }) }}
     </UiAlert>
 
+    <VdfPoolLifecycle
+      :key="pool.id"
+      :pool
+      :policy="publishedPolicy"
+      :unavailable="hasPublishedPolicyError"
+      :refresh="refreshLifecycle"
+    />
+
     <UiAlert v-if="outside !== undefined" :accent="outside.sameIdentity ? 'danger' : 'warning'">
       {{ t('firewall:outside') }}
       <template #description>
@@ -47,7 +55,10 @@
     <!-- vdf#141: without policies, no Exposed list below; a quarantine may still go unenforced -->
     <VdfUnenforcedAlert v-if="publishedDocument.policies.length === 0" :pool-id="pool.id" />
 
-    <VdfDraftHint v-if="hasDraft" :to="{ name: '/pool/[id]/firewall/policies', params: { id: pool.id } }" />
+    <VdfDraftHint
+      v-if="hasDraft && !publishedPolicy?.disabled"
+      :to="{ name: '/pool/[id]/firewall/policies', params: { id: pool.id } }"
+    />
 
     <template v-if="publishedDocument.policies.length > 0">
       <VtsColumns>
@@ -310,7 +321,10 @@
       </UiButton>
     </UiCard>
 
-    <VdfOverviewOnboarding v-if="publishedDocument.policies.length === 0" :pool-id="pool.id" />
+    <VdfOverviewOnboarding
+      v-if="publishedDocument.policies.length === 0 && !publishedPolicy?.disabled"
+      :pool-id="pool.id"
+    />
 
     <!-- vdf#103: what the agents say of the DHCP servers and routers -->
     <VdfServicesStatus :pool-id="pool.id" show-link />
@@ -452,6 +466,7 @@ import HostLink from '@/modules/host/components/HostLink.vue'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import VdfDraftHint from '@/modules/vdf/components/overview/VdfDraftHint.vue'
 import VdfOverviewOnboarding from '@/modules/vdf/components/overview/VdfOverviewOnboarding.vue'
+import VdfPoolLifecycle from '@/modules/vdf/components/overview/VdfPoolLifecycle.vue'
 import VdfTechnicalDetails from '@/modules/vdf/components/overview/VdfTechnicalDetails.vue'
 import VdfServicesStatus from '@/modules/vdf/components/services/VdfServicesStatus.vue'
 import VdfGroupChip from '@/modules/vdf/components/VdfGroupChip.vue'
@@ -777,7 +792,11 @@ const globalPolicyCount = computed(
   () => publishedDocument.value.policies.filter(policy => isGlobalName(policy.name)).length
 )
 
-const { globalStatus } = useVdfGlobal()
+const { globalStatus, reloadGlobal } = useVdfGlobal()
+
+async function refreshLifecycle() {
+  await Promise.all([reloadPublishedPolicy(), reloadGlobal()])
+}
 
 const globalSyncState = computed(() => globalStatus.value?.pools.find(({ id }) => id === pool.id)?.state)
 

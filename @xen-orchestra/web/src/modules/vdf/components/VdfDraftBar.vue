@@ -13,7 +13,13 @@
         />
         <span class="typo-body-bold">{{ t('firewall:draft:changes', { n: changes.length }, changes.length) }}</span>
         <span class="typo-body-regular-small secondary">
-          {{ isDraftOutdated ? t('firewall:draft:outdated') : t('firewall:draft:info') }}
+          {{
+            isDisabled
+              ? t('firewall:lifecycle:draft')
+              : isDraftOutdated
+                ? t('firewall:draft:outdated')
+                : t('firewall:draft:info')
+          }}
         </span>
       </div>
       <template #addons>
@@ -22,7 +28,7 @@
             {{ t('firewall:draft:discard') }}
           </UiButton>
           <UiButton
-            v-if="isDraftOutdated"
+            v-if="isDraftOutdated && !isDisabled"
             variant="primary"
             accent="warning"
             size="small"
@@ -32,7 +38,7 @@
             {{ t('firewall:draft:rebase') }}
           </UiButton>
           <UiButton
-            v-else
+            v-else-if="!isDisabled"
             v-tooltip="!canEdit && readOnlyText"
             variant="primary"
             accent="brand"
@@ -107,12 +113,13 @@ function dismiss(id: string) {
   dismissedDocId.value = id
 }
 
-const { hasDraft, changes, isDraftOutdated, publishProgress, canEdit, otherXo } = (() => {
+const { hasDraft, changes, isDraftOutdated, publishProgress, canEdit, isDisabled, otherXo } = (() => {
   if (scope.kind === 'global') {
     const global = useVdfGlobalPolicy()
 
     return {
       ...global,
+      isDisabled: computed(() => false),
       otherXo: computed(() => undefined),
       publishProgress: computed(() => {
         const publish = global.lastPublish.value
@@ -144,6 +151,7 @@ const { hasDraft, changes, isDraftOutdated, publishProgress, canEdit, otherXo } 
       const publish = policy.lastPublish.value
 
       if (
+        policy.isDisabled.value ||
         publish === undefined ||
         publish.docId !== policy.publishedDocId.value ||
         publish.docId === dismissedDocId.value
@@ -187,7 +195,9 @@ onBeforeUnmount(() => clearTimeout(closeTimer))
 
 const { openPublish, openRebase, openDiscard, isPublishing } = useVdfPublish(() => scope)
 
-const readOnlyText = computed(() => t(isGlobal ? 'firewall:global:read-only' : 'firewall:read-only'))
+const readOnlyText = computed(() =>
+  t(isDisabled.value ? 'firewall:lifecycle:blocked' : isGlobal ? 'firewall:global:read-only' : 'firewall:read-only')
+)
 
 // on every page of the firewall: what the user can't change here
 const notices = computed(() => [

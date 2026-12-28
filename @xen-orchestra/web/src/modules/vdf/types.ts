@@ -157,6 +157,16 @@ export type VdfPublishedPolicy = {
   rights?: Partial<Record<'read' | 'publish' | 'membership' | 'quarantine:add' | 'quarantine:remove', boolean>>
   // whether the current user may publish to the pool (rights.publish)
   canEdit?: boolean
+  // Lifecycle controls require an XO administrator and a plugin that supports them.
+  canManageLifecycle?: boolean
+  disabled?: {
+    id: string
+    docId: string
+    disabledAt: string
+    disabledBy: string | null
+    canRestore: boolean
+    error?: string
+  } | null
   // owner: the XO whose global configuration the pool holds, if another one
   global?: { revision: number; inScope: boolean; owner?: string }
   // the last change made outside this XO
@@ -184,6 +194,7 @@ export type VdfGlobalPool = {
   id: string
   name: string
   inScope: boolean
+  disabled?: boolean
   state: VdfPoolSyncState
   docId?: string
   sync?: { at: number; ok: boolean; error?: string; state?: VdfPoolSyncState; revision?: number }
@@ -278,6 +289,7 @@ export type VdfCheckResult = {
     id: string
     name: string
     inScope: boolean
+    disabled?: boolean
     skipped?: boolean
     unreachable?: boolean
     // the pool holds another XO's global configuration

@@ -4,6 +4,7 @@ import {
   VDF_GLOBAL_SCOPE,
   VDF_LAST_RESERVED_TIER,
   type VdfDocument,
+  type VdfGlobalPool,
   type VdfGlobalScope,
   type VdfPublishedPolicy,
   type VdfScopeId,
@@ -41,8 +42,9 @@ export function isGlobalScope(scopeId: VdfScopeId) {
   return scopeId === VDF_GLOBAL_SCOPE
 }
 
-export function inGlobalScope(scope: VdfGlobalScope | undefined, poolId: string) {
-  return scope?.all === true || (scope?.pools ?? []).includes(poolId)
+// Disabling a pool suspends its participation without changing the saved selection.
+export function inGlobalScope(scope: VdfGlobalScope | undefined, pool: Pick<VdfGlobalPool, 'id' | 'disabled'>) {
+  return !pool.disabled && (scope?.all === true || (scope?.pools ?? []).includes(pool.id))
 }
 
 // A pool the global configuration applies to (this XO's, or another XO's

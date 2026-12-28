@@ -71,7 +71,7 @@ export function useVdfPublish(rawScope: MaybeRefOrGetter<VdfScope>) {
       onConfirm: async (forced?: string[]) => {
         // published since the draft started: rebase first, or their
         // changes would be undone
-        if (scope.isDraftOutdated.value) {
+        if (!scope.canEdit.value || scope.isDraftOutdated.value) {
           return KEEP_OVERLAY_OPEN
         }
 
@@ -100,12 +100,17 @@ export function useVdfPublish(rawScope: MaybeRefOrGetter<VdfScope>) {
     document: document.value,
     baseDocument: scope.baseDocument.value,
     changeCount: changes.value.length,
+    isDisabled: !scope.isGlobal && scope.isDisabled.value,
     isOutdated: scope.isDraftOutdated.value,
     memberCounts: memberCounts.value,
     publishError: publishError.value,
   }))
 
   async function openPublish() {
+    if (!scope.canEdit.value) {
+      return
+    }
+
     publishError.value = undefined
 
     const response = await openPublishModal({ props: publishProps })
@@ -121,7 +126,9 @@ export function useVdfPublish(rawScope: MaybeRefOrGetter<VdfScope>) {
     component: () => import('@/modules/vdf/components/draft/VdfRebaseModal.vue'),
     events: {
       onConfirm: (resolutions: Record<string, VdfResolution>) => {
-        scope.rebaseDraft(resolutions)
+        if (scope.isGlobal || !scope.isDisabled.value) {
+          scope.rebaseDraft(resolutions)
+        }
       },
       onCancel: true,
     },

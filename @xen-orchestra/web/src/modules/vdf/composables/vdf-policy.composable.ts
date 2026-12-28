@@ -26,7 +26,7 @@ export function useVdfPolicy(rawPool: MaybeRefOrGetter<FrontXoPool>) {
   // a vdf:policy key changes, whoever wrote it
   const policyKeysSignature = computed(() =>
     Object.entries(pool.value.otherConfig ?? {})
-      .filter(([key]) => key.startsWith('vdf:policy'))
+      .filter(([key]) => key.startsWith('vdf:policy') || key === 'vdf:disabled' || key === 'vdf:global.owner')
       .map(([key, value]) => `${key}=${value}`)
       .join('\n')
   )
@@ -46,7 +46,9 @@ export function useVdfPolicy(rawPool: MaybeRefOrGetter<FrontXoPool>) {
   // publishes follows it
   const { can } = useVdfFirewallRights(poolId)
 
-  const canEdit = computed(() => can('publish'))
+  const isDisabled = computed(() => publishedPolicy.value?.disabled != null)
+
+  const canEdit = computed(() => !isDisabled.value && can('publish'))
 
   const draftState = useVdfDraft(poolId, publishedDocument, publishedDocId, isPublishedPolicyReady, {
     lockGlobal: true,
@@ -115,6 +117,7 @@ export function useVdfPolicy(rawPool: MaybeRefOrGetter<FrontXoPool>) {
     reloadPublishedPolicy,
     globalInfo,
     canEdit,
+    isDisabled,
     hosts,
     areHostsReady,
     upToDateHostCount,

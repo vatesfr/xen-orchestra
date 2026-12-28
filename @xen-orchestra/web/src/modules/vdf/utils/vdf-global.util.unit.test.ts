@@ -5,6 +5,7 @@ import {
   composeWithGlobal,
   displayName,
   globalRuleId,
+  inGlobalScope,
   isReservedTier,
   policyReach,
   reservesTiers,
@@ -22,6 +23,14 @@ const published: VdfDocument = {
     { name: 'web', appliedTo: 'web', default: 'drop', ingress: [] },
   ],
 }
+
+it('suspends a disabled pool even in an explicit selection until it is restored', () => {
+  for (const scope of [{ all: true }, { pools: ['A'] }]) {
+    expect(inGlobalScope(scope, { id: 'A', disabled: true })).toBe(false)
+    expect(inGlobalScope(scope, { id: 'A' })).toBe(true)
+  }
+  expect(inGlobalScope({ pools: ['B'] }, { id: 'A' })).toBe(false)
+})
 
 describe('withGlobalOf', () => {
   it('keeps the published global part, whatever the draft holds', () => {
