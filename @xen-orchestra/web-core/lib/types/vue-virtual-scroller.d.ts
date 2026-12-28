@@ -55,6 +55,7 @@ declare module 'vue-virtual-scroller' {
   }
 
   export interface RecycleScrollerInstance {
+    readonly el: HTMLElement | undefined
     getScroll(): { start: number; end: number }
     scrollToItem(index: number, options?: ScrollToOptions): void
     scrollToPosition(position: number, options?: ScrollToOptions): void
