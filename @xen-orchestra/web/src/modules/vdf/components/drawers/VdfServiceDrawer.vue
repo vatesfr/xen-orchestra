@@ -13,7 +13,7 @@
         </UiInfo>
 
         <VtsInputWrapper :label="t('firewall:service-form:name')" :message="message('name')" wrap-message>
-          <UiInput v-model.trim="form.name" :accent="message('name') ? 'danger' : 'brand'" required />
+          <UiInput v-model.trim="form.name" :accent="message('name') ? 'danger' : 'neutral'" required />
         </VtsInputWrapper>
 
         <UiRadioButtonGroup :label="t('firewall:service-form:kind')" accent="brand" gap="narrow" vertical>
@@ -23,7 +23,7 @@
         </UiRadioButtonGroup>
 
         <VtsInputWrapper :label="t('firewall:service-form:group')" :message="message('group')" wrap-message>
-          <VtsSelect :id="groupSelectId" accent="brand" />
+          <VtsSelect :id="groupSelectId" accent="neutral" />
         </VtsInputWrapper>
         <UiInfo accent="muted" wrap>{{ t('firewall:service-form:group:info') }}</UiInfo>
         <div class="actions">
@@ -46,7 +46,7 @@
             <div class="add">
               <UiInput
                 v-model.trim="newMac"
-                :accent="message('macs') ? 'danger' : 'brand'"
+                :accent="message('macs') ? 'danger' : 'neutral'"
                 :aria-label="t('firewall:service-form:macs')"
                 placeholder="00:16:3e:aa:bb:cc"
                 @keydown.enter.prevent="addMac()"

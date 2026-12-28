@@ -3,13 +3,14 @@ import type { VdfTraceResult as Result, VdfTraceStage, VdfTraceWhatIf } from '@/
 import type { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockModule } from '@/test/spy-on-module.ts'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 
 // monitor mode's what-if passes on a hop (vdf#13), the isolated pass of a
 // policy as if alone in its tier (vdf#86) apart
 
-vi.mock(import('@/modules/vm/remote-resources/use-xo-vm-collection.ts'), () => ({
+mockModule(import('@/modules/vm/remote-resources/use-xo-vm-collection.ts'), () => ({
   useXoVmCollection: (() => ({ vms: ref([]) })) as unknown as typeof useXoVmCollection,
 }))
 

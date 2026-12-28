@@ -1,59 +1,36 @@
 <template>
   <MenuItem
-    v-tooltip="!areAllSelectedVmsHalted && t(isSingleAction ? 'vm-is-running' : 'selected-vms-in-execution')"
+    v-tooltip="isDisabled && copyVmErrorMessage"
     accent="neutral"
-    :busy="areSomeSelectedVmsCloning"
+    :busy="isCopyingVm"
     :disabled="isDisabled"
     icon="action:duplicate"
-    @click="handleCopy"
+    @click="copyVm({ detached: true })"
   >
     {{ t('action:copy') }}
   </MenuItem>
 </template>
 
 <script lang="ts" setup>
-import { isVmOperationPending } from '@/libs/vm.ts'
-import { VM_OPERATION, VM_POWER_STATE } from '@/libs/xen-api/xen-api.enums.ts'
+import { useVmCopyJob } from '@/jobs/vm-copy.job.ts'
 import type { XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
-import { useVmStore } from '@/stores/xen-api/vm.store.ts'
-import { useXenApiStore } from '@/stores/xen-api.store.ts'
 import MenuItem from '@core/components/menu/MenuItem.vue'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const props = defineProps<{
-  selectedRefs: XenApiVm['$ref'][]
-  isSingleAction?: boolean
+const { vm } = defineProps<{
+  vm: XenApiVm
 }>()
 
 const { t } = useI18n()
 
-const { getByOpaqueRef } = useVmStore().subscribe()
+const {
+  run: copyVm,
+  canRun: canCopyVm,
+  isRunning: isCopyingVm,
+  errorMessage: copyVmErrorMessage,
+} = useVmCopyJob(() => [vm])
 
-const selectedVms = computed(() =>
-  props.selectedRefs.map(vmRef => getByOpaqueRef(vmRef)).filter((vm): vm is XenApiVm => vm !== undefined)
-)
-
-const areAllSelectedVmsHalted = computed(
-  () =>
-    selectedVms.value.length > 0 &&
-    selectedVms.value.every(selectedVm => selectedVm.power_state === VM_POWER_STATE.HALTED)
-)
-
-const areSomeSelectedVmsCloning = computed(() =>
-  selectedVms.value.some(vm => isVmOperationPending(vm, VM_OPERATION.CLONE))
-)
-
-const isDisabled = computed(() => {
-  return selectedVms.value.length === 0 || !areAllSelectedVmsHalted.value
-})
-
-const handleCopy = async () => {
-  const xapiStore = useXenApiStore()
-
-  const vmRefsToClone = Object.fromEntries(selectedVms.value.map(vm => [vm.$ref, `${vm.name_label} (COPY)`]))
-
-  await xapiStore.getXapi().vm.clone(vmRefsToClone)
-}
+const isDisabled = computed(() => !canCopyVm.value && !isCopyingVm.value)
 </script>

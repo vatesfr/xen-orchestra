@@ -2,9 +2,10 @@ import VdfDroppedTable, { type VdfDroppedRow } from '@/modules/vdf/components/li
 import type { useVdfQuarantine } from '@/modules/vdf/composables/vdf-quarantine.composable.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockModule } from '@/test/spy-on-module.ts'
 import { flushPromises, mount } from '@vue/test-utils'
 
-vi.mock(import('@/modules/vdf/composables/vdf-quarantine.composable.ts'), () => ({
+mockModule(import('@/modules/vdf/composables/vdf-quarantine.composable.ts'), () => ({
   useVdfQuarantine: (() => ({
     quarantineAction: () => ({ label: 'Quarantine', onClick: () => undefined }),
   })) as unknown as typeof useVdfQuarantine,

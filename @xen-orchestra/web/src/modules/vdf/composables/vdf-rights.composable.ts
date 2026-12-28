@@ -20,14 +20,8 @@ import { useI18n } from 'vue-i18n'
  * aren't known (answer pending, plugin not loaded), nothing is locked: the
  * server decides, and its refusal is shown.
  *
- * With XO 6's RBAC helper (useCurrentUserPrivileges, upstream #10771),
- * `rights` below becomes, for the pool object:
- *
- *   Object.fromEntries(VDF_FIREWALL_ACTIONS.map(action =>
- *     [action, can({ resource: 'firewall', action, objects: pool })]))
- *
- * as long as that helper counts the legacy ACLs (administrate, view) as the
- * server does; the rest of this file and its callers stay as they are.
+ * useCurrentUserPrivileges().maybeCan checks RBAC only. Keep the server's
+ * decision for firewall actions because legacy pool ACLs still count.
  */
 export function useVdfFirewallRights(poolId: MaybeRefOrGetter<string | undefined>) {
   const { t } = useI18n()

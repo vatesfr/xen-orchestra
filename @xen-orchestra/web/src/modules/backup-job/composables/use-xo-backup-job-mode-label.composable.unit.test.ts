@@ -1,16 +1,10 @@
 import { useXoBackupJobModeLabel } from '@/modules/backup-job/composables/use-xo-backup-job-mode-label.composable.ts'
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import { createMetadataBackupJob, createMirrorBackupJob, createVmBackupJob } from '@/test/create-backup-job.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
-import { ref } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 
 function mountModeLabel(backupJob: FrontAnyXoBackupJob) {
-  return mountComposable(() => {
-    const { t } = useI18n()
-
-    return { modeLabel: useXoBackupJobModeLabel(backupJob), t }
-  }).wrapper.vm
+  return mountComposableWithI18n(() => ({ modeLabel: useXoBackupJobModeLabel().getBackupJobModeLabel(backupJob) }))
 }
 
 describe('useXoBackupJobModeLabel', () => {
@@ -36,18 +30,5 @@ describe('useXoBackupJobModeLabel', () => {
 
   it('has no mode for a metadata job', () => {
     expect(mountModeLabel(createMetadataBackupJob()).modeLabel).toBe('')
-  })
-
-  it('reacts to changes of the backup job', () => {
-    const backupJob = ref<FrontAnyXoBackupJob>(createVmBackupJob({ mode: 'full' }))
-    const { wrapper } = mountComposable(() => {
-      const { t } = useI18n()
-
-      return { modeLabel: useXoBackupJobModeLabel(backupJob), t }
-    })
-
-    backupJob.value = createVmBackupJob({ mode: 'delta' })
-
-    expect(wrapper.vm.modeLabel).toBe(wrapper.vm.t('incremental'))
   })
 })

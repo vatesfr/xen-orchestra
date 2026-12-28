@@ -112,6 +112,24 @@ autoUnmountPartitionDelay = '24h'
 # Disables VHD merges running in background
 disableMergeWorker = false
 
+# Runs the backup jobs not handled by an XO Proxy inside the xo-server process, instead of a dedicated backup
+# worker process for each job
+#
+# Such a job shares the process with the rest of XO.
+#disableWorkers = false
+
+# Once the cleanup of an aborted job is skipped, its backup worker is killed when nothing has been received from it
+# during this delay (a merge reports its progress)
+#
+# A merge reports its progress at least every 30 seconds while it copies blocks: a delay under 1 minute, which could kill
+# a worker in the middle of a merge, is replaced by the default.
+#
+# The cleanup steps that a skipped cleanup still runs without reporting anything (restart of a VM shut down for an
+# offline backup, restore of the blocked operations of the VM, end of a merge) may then not complete.
+#
+# 0 disables the kill.
+workerKillDelay = '5 min'
+
 # Mode to use for newly created backup directories
 #
 # https://en.wikipedia.org/wiki/File-system_permissions#Numeric_notation
@@ -138,6 +156,16 @@ writeBlockConcurrency = 16
 [blockedAtOptions]
 enabled = false
 threshold = 1000
+
+[browserMedia]
+# Administrators can stream an ISO from their browser into the CD drive of a VM
+# (experimental), served by the same iSCSI targets as the live mounts, see
+# `[iscsi]`. Set to `false` to disable it.
+enabled = true
+
+# Eject an ISO the VM has not read for this long, e.g. once an installation is
+# over: the VM cannot migrate nor be suspended while an ISO is inserted.
+idleTimeout = '1 hour'
 
 [http]
 # Trust X-Forwarded-* headers from loopback only: the proxies below (e.g.
@@ -238,6 +266,12 @@ requestTimeout = 0
 # in. Set to `false` to leave the firewall of this appliance alone.
 manageFirewall = 'ufw'
 
+# The iSCSI target of each mount only accepts connections from the addresses of
+# the host it is attached to (its management address and the ones of its PIFs),
+# so that nothing else can occupy its connection slots. Set to `false` when the
+# hosts reach this appliance through a NAT, which hides their own addresses.
+#restrictToHost = true
+
 [logs]
 # Display all logs matching this filter, regardless of their level
 #filter = 'xo:load-balancer'
@@ -322,6 +356,12 @@ maxEventsQueuedPerWatchClient = 1000
 
 [jsonrpc-api]
 xvaImportFromUrlTimeout = '6s'
+
+[xo6]
+
+# If false, users who are not administrators are redirected to XO 5 when they
+# open XO 6
+allowNonAdminUsers = false
 
 [xoa]
 

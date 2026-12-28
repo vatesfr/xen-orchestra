@@ -2,20 +2,20 @@ import NewBackupRepositoryDrawer from '@/modules/backup-repository/components/dr
 import BackupRepositoryDetailsStep from '@/modules/backup-repository/components/form/steps/BackupRepositoryDetailsStep.vue'
 import BackupRepositoryGeneralStep from '@/modules/backup-repository/components/form/steps/BackupRepositoryGeneralStep.vue'
 import NewBackupRepositoryReviewStep from '@/modules/backup-repository/components/form/steps/NewBackupRepositoryReviewStep.vue'
-import type { useXoProxyCollection } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import { findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
-import { getButton } from '@/test/get-button.ts'
+import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
+import { getButton } from '@core-test/get-button.ts'
+import { chooseSelectOption } from '@core-test/select.ts'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { computed, ref } from 'vue'
 
-vi.mock(import('@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'), () => ({
-  useXoProxyCollection: (() => ({
-    proxies: ref([]),
-    useGetProxyById: () => computed(() => undefined),
-  })) as unknown as typeof useXoProxyCollection,
-}))
+mockXoProxyCollection()
+
+beforeEach(() => {
+  proxyCollectionMock.reset()
+})
 
 const STEPS = {
   general: BackupRepositoryGeneralStep,
@@ -34,32 +34,8 @@ function findRenderedSteps(wrapper: VueWrapper) {
   return (Object.keys(STEPS) as (keyof typeof STEPS)[]).filter(step => wrapper.findComponent(STEPS[step]).exists())
 }
 
-function getField(wrapper: VueWrapper, label: string) {
-  const field = wrapper.findAll('.vts-input-wrapper').find(field => field.get('.ui-label').text().includes(label))
-
-  if (field === undefined) {
-    throw new Error(`No field labelled "${label}"`)
-  }
-
-  return field
-}
-
 async function fill(wrapper: VueWrapper, label: string, value: string) {
-  await getField(wrapper, label).get('input').setValue(value)
-}
-
-async function select(wrapper: VueWrapper, label: string, optionLabel: string) {
-  await getField(wrapper, label).get('.vts-select .ui-input').trigger('click')
-  await flushPromises()
-
-  const option = wrapper.findAll('.ui-dropdown').find(option => option.text().startsWith(optionLabel))
-
-  if (option === undefined) {
-    throw new Error(`No option "${optionLabel}" in the select labelled "${label}"`)
-  }
-
-  await option.trigger('click')
-  await flushPromises()
+  await getInputWrapper(wrapper, label).get('input').setValue(value)
 }
 
 async function clickButton(wrapper: VueWrapper, label: string) {
@@ -70,8 +46,11 @@ async function clickButton(wrapper: VueWrapper, label: string) {
 async function mountDrawerAtDetailsStep() {
   const wrapper = await mountDrawer()
   await fill(wrapper, t('name'), 'My repository')
-  await select(wrapper, t('type'), t('nfs'))
-  await select(wrapper, t('backup-format'), t('vhd-file'))
+  await chooseSelectOption(wrapper, t('nfs'), { container: getInputWrapper(wrapper, t('type')) })
+  await chooseSelectOption(wrapper, t('vhd-file'), {
+    container: getInputWrapper(wrapper, t('backup-format')),
+    detailed: true,
+  })
   await submitDrawer(wrapper)
 
   return wrapper

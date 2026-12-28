@@ -101,8 +101,8 @@
           <li v-for="member of visibleMembers" :key="member.vm.id" class="member">
             <UiChip
               accent="info"
-              :disabled="isUpdatingTags || networksOnly || membershipLock !== undefined"
-              :title="membershipLock ?? t('firewall:remove-vm:label', { vm: member.vm.name_label })"
+              :disabled="isUpdatingTags || networksOnly || member.lock !== undefined"
+              :title="member.lock ?? t('firewall:remove-vm:label', { vm: member.vm.name_label })"
               @remove="emit('removeVm', member.vm)"
             >
               <UiLink
@@ -149,6 +149,7 @@
 <script lang="ts" setup>
 import { useVdfInterfaces } from '@/modules/vdf/composables/vdf-interfaces.composable.ts'
 import { lockTarget, useVdfLock } from '@/modules/vdf/composables/vdf-lock.composable.ts'
+import { useVdfTagPrivileges } from '@/modules/vdf/composables/vdf-tag-privileges.composable.ts'
 import { useVdfVifLocks } from '@/modules/vdf/composables/vdf-vif-lock.composable.ts'
 import type { VdfGroup, VdfScopeId } from '@/modules/vdf/types.ts'
 import {
@@ -186,6 +187,7 @@ const {
   name,
   group,
   members,
+  membershipLock,
   poolNameOf,
   isPublished = true,
 } = defineProps<{
@@ -238,10 +240,13 @@ const isGlobal = computed(() => isGlobalName(name) || isGlobalScope(scopeId))
 // prefix (vdf#41)
 const untrustedOf = (vm: FrontXoVm) => groupInterfaces(vm, group).filter(iface => iface.untrusted)
 
+const { tagUpdateLock } = useVdfTagPrivileges()
+
 const memberRows = computed(() =>
   members.map(vm => {
     return {
       vm,
+      lock: membershipLock ?? tagUpdateLock(vm),
       icon: objectIcon('vm', toLower(vm.power_state)),
       // as agents count them, on the group's networks; IPv4 first
       ips: [...new Set(groupInterfaces(vm, group).flatMap(iface => iface.ips))].sort(

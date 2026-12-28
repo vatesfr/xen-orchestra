@@ -52,7 +52,12 @@
           <title>{{ edge.title }}</title>
           <!-- a wide transparent copy: easier to point at -->
           <path :d="edge.path" class="hit" />
-          <path :d="edge.path" class="line" :style="{ strokeWidth: edge.width }" :marker-end="`url(#${uid}-${edge.kind})`" />
+          <path
+            :d="edge.path"
+            class="line"
+            :style="{ strokeWidth: edge.width }"
+            :marker-end="`url(#${uid}-${edge.kind})`"
+          />
           <circle v-if="edge.kind === 'drop'" :cx="edge.end.x" :cy="edge.end.y" r="6" class="pulse" />
         </g>
 
@@ -90,7 +95,12 @@ import { useI18n } from 'vue-i18n'
 // connections, thicker with more of them. Red, pulsing at the destination:
 // what was dropped in the last minute (the rule log: rules and policies
 // that log their drops). A link traces one of its flows, in the drawer.
-const { poolId, document, connections, paused = false } = defineProps<{
+const {
+  poolId,
+  document,
+  connections,
+  paused = false,
+} = defineProps<{
   poolId: string
   // the published document: what the hosts enforce
   document: VdfDocument
@@ -104,7 +114,10 @@ const uid = useId()
 
 const { openTrace } = useVdfTraceDrawer()
 
-const { poolVms, membersOf } = useVdfMembers(() => poolId, () => document)
+const { poolVms, membersOf } = useVdfMembers(
+  () => poolId,
+  () => document
+)
 
 const { vmByIp } = useVdfIpNames(() => document)
 
@@ -223,7 +236,12 @@ const flows = computed<Flow[]>(() => {
             to: nodeOfIp(drop.dst ?? ''),
             kind: 'drop',
             count: drop.count,
-            trace: traceQuery(traceEnd(logged, ''), traceEnd(vmByIp.value.get(drop.dst ?? ''), drop.dst ?? ''), drop.proto, drop.port),
+            trace: traceQuery(
+              traceEnd(logged, ''),
+              traceEnd(vmByIp.value.get(drop.dst ?? ''), drop.dst ?? ''),
+              drop.proto,
+              drop.port
+            ),
             by: displayName(drop.policy),
           }
         : {
@@ -231,7 +249,12 @@ const flows = computed<Flow[]>(() => {
             to: nodeOfVm(logged),
             kind: 'drop',
             count: drop.count,
-            trace: traceQuery(traceEnd(vmByIp.value.get(drop.src), drop.src), traceEnd(logged, ''), drop.proto, drop.port),
+            trace: traceQuery(
+              traceEnd(vmByIp.value.get(drop.src), drop.src),
+              traceEnd(logged, ''),
+              drop.proto,
+              drop.port
+            ),
             by: displayName(drop.policy),
           }
     }
@@ -262,11 +285,7 @@ const nodes = computed(() => {
   const groups = [...new Set(document.policies.map(policy => policy.appliedTo))]
     .filter(name => held.has(name) || used.has(name))
     .sort((nameA, nameB) => displayName(nameA).localeCompare(displayName(nameB)))
-  const keys = [
-    ...(used.has(OUTSIDE) ? [OUTSIDE] : []),
-    ...groups,
-    ...(used.has(OTHER) ? [OTHER] : []),
-  ]
+  const keys = [...(used.has(OUTSIDE) ? [OUTSIDE] : []), ...groups, ...(used.has(OTHER) ? [OTHER] : [])]
   const membersCount = (key: string) => (key === OUTSIDE ? '' : String(held.get(key) ?? 0))
 
   return keys.map((key, index) => {

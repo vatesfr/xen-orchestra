@@ -19,10 +19,12 @@
     <template v-else>
       <div class="toolbar">
         <VtsInputWrapper v-if="policy === undefined" :label="t('firewall:policy')" class="policy-filter">
-          <VtsSelect :id="policySelectId" accent="brand" />
+          <VtsSelect :id="policySelectId" accent="neutral" />
         </VtsInputWrapper>
-        <UiQuerySearchBar class="search" @search="value => (search = value)" />
-        <VdfSwitch v-if="policy === undefined" v-model="showExpired">{{ t('firewall:monitor:show-expired') }}</VdfSwitch>
+        <UiQuerySearchBar v-model="search" class="search" />
+        <VdfSwitch v-if="policy === undefined" v-model="showExpired">
+          {{ t('firewall:monitor:show-expired') }}
+        </VdfSwitch>
         <VdfSwitch v-if="expectedCount > 0" v-model="showExpected">
           {{ t('firewall:monitor:show-expected', { n: expectedCount }, expectedCount) }}
         </VdfSwitch>

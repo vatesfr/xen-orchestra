@@ -1,6 +1,6 @@
 <template>
   <div ref="root" class="vdf-groups-table">
-    <UiQuerySearchBar v-if="isLong" @search="value => (search = value)" />
+    <UiQuerySearchBar v-if="isLong" v-model="search" />
     <!-- remeasured when columns drop: its sticky column's scroll shadow -->
     <VtsTable
       :key="`${isNarrow}-${isVeryNarrow}-${isPoolsNarrow}`"

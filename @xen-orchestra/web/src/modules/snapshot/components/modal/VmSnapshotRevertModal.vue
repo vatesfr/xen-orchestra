@@ -12,7 +12,12 @@
     <template #content>
       <div class="content">
         <p>{{ t('snapshot-revert-warning') }}</p>
-        <UiCheckbox v-model="snapshotBefore" accent="brand">
+        <UiCheckbox
+          v-model="snapshotBefore"
+          accent="brand"
+          :disabled="isSnapshotBeforeRestricted"
+          :disabled-reason="snapshotBeforeDisabledReason"
+        >
           {{ t('snapshot-revert-snapshot-before') }}
         </UiCheckbox>
       </div>
@@ -30,8 +35,12 @@ import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelBut
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
 import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
 import UiModal from '@core/components/ui/modal/UiModal.vue'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+const { isSnapshotBeforeRestricted } = defineProps<{
+  isSnapshotBeforeRestricted: boolean
+}>()
 
 const emit = defineEmits<{
   confirm: [snapshotBefore: boolean]
@@ -40,7 +49,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const snapshotBefore = ref(true)
+const snapshotBefore = ref(!isSnapshotBeforeRestricted)
+
+const snapshotBeforeDisabledReason = computed(() => (isSnapshotBeforeRestricted ? t('permission-required') : undefined))
 </script>
 
 <style lang="postcss" scoped>

@@ -5,6 +5,7 @@
     accent="brand"
     :disabled="!canReconfigureManagement"
     :busy="isReconfiguringManagement"
+    :restricted="isReconfigureManagementRestricted"
     @click="openManagementReconfigureModal()"
   >
     <VtsIcon
@@ -34,5 +35,6 @@ const {
   canRun: canReconfigureManagement,
   isRunning: isReconfiguringManagement,
   errorMessage: reconfigureManagementErrorMessage,
+  isRestricted: isReconfigureManagementRestricted,
 } = usePifManagementReconfigureModal(() => pif)
 </script>

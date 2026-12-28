@@ -4,7 +4,7 @@
     <template #content>
       <div class="vdf-add-vms-modal">
         <VtsInputWrapper :label="t('vms')">
-          <VtsSelect :id="vmSelectId" accent="brand" />
+          <VtsSelect :id="vmSelectId" accent="neutral" />
         </VtsInputWrapper>
         <div class="tags typo-body-regular-small">
           <span>{{ t('firewall:add-vms:tags') }}</span>
@@ -37,6 +37,7 @@
 <script lang="ts" setup>
 import VdfContentModal from '@/modules/vdf/components/VdfContentModal.vue'
 import { useVdfMonitorShadows } from '@/modules/vdf/composables/vdf-monitor-shadows.composable.ts'
+import { useVdfTagPrivileges } from '@/modules/vdf/composables/vdf-tag-privileges.composable.ts'
 import type { VdfDocument } from '@/modules/vdf/types.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import VtsInputWrapper from '@core/components/input-wrapper/VtsInputWrapper.vue'
@@ -76,13 +77,15 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
+const { isTagUpdateRestricted } = useVdfTagPrivileges()
+
 const selectedIds = ref<string[]>([])
 
 const { id: vmSelectId } = useFormSelect(() => candidates, {
   model: selectedIds,
   multiple: true,
   searchable: true,
-  option: { id: 'id', value: 'id', label: 'name_label' },
+  option: { id: 'id', value: 'id', label: 'name_label', restricted: vm => isTagUpdateRestricted(vm) },
 })
 
 const selectedVms = computed(() => candidates.filter(vm => selectedIds.value.includes(vm.id)))

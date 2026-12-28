@@ -3,12 +3,13 @@ import type { VdfPolicy } from '@/modules/vdf/types.ts'
 import type { VdfRuleBasePolicy } from '@/modules/vdf/utils/vdf-policy.util.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockModule } from '@/test/spy-on-module.ts'
 import { flushPromises, mount } from '@vue/test-utils'
 import { vi } from 'vitest'
 
 const openMonitorReport = vi.fn()
 
-vi.mock('@/modules/vdf/composables/vdf-monitor-drawer.composable.ts', () => ({
+mockModule(import('@/modules/vdf/composables/vdf-monitor-drawer.composable.ts'), () => ({
   useVdfMonitorDrawer: () => ({ openMonitorReport }),
 }))
 

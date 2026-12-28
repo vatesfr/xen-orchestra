@@ -1,15 +1,23 @@
 <template>
-  <VtsResponsiveMenu :title="resolvedLabel" :section-title="t('actions')" :placement @action="handleMenuAction?.()">
-    <template #trigger="{ open, isOpen }">
+  <VtsResponsiveMenu
+    :title="resolvedLabel"
+    :section-title="noSectionTitle ? undefined : t('actions')"
+    :placement
+    :disabled
+    @action="handleMenuAction?.()"
+  >
+    <template #trigger="{ open, isOpen, bindings }">
       <UiButtonIcon
         v-tooltip="{
           placement: 'top',
           content: resolvedLabel,
         }"
+        v-bind="bindings"
         :aria-label="resolvedLabel"
         icon="action:more-actions"
         accent="brand"
         :size
+        :disabled
         :selected="isOpen"
         @click="open($event)"
       />
@@ -43,6 +51,8 @@ const {
   actions?: ActionItem[]
   placement?: Options['placement']
   label?: string
+  noSectionTitle?: boolean
+  disabled?: boolean
 }>()
 
 defineSlots<{
@@ -60,6 +70,7 @@ type BaseActionItem = {
   hint?: string
   icon?: IconName
   disabled?: boolean
+  restricted?: boolean
   busy?: boolean
   accent?: MenuItemAccent
   separator?: boolean

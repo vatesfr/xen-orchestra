@@ -19,9 +19,7 @@ export function useVmTagSuggestions() {
   })
 
   const tagSuggestions = computed<TagSelectSuggestion[]>(() =>
-    Array.from(vmsCountByTag.value, ([tag, count]) => ({ tag, info: t('n-vms', { n: count }) })).sort(
-      (suggestion1, suggestion2) => suggestion1.tag.localeCompare(suggestion2.tag)
-    )
+    Array.from(vmsCountByTag.value, ([tag, count]) => ({ tag, info: t('n-vms', { n: count }) }))
   )
 
   return { tagSuggestions }

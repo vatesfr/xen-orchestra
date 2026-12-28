@@ -2,7 +2,7 @@
   <div ref="root" class="vdf-connections-table">
     <div class="toolbar">
       <VdfSwitch v-model="isGrouped">{{ t('firewall:live:group-connections') }}</VdfSwitch>
-      <UiQuerySearchBar class="search" @search="value => (search = value)" />
+      <UiQuerySearchBar v-model="search" class="search" />
     </div>
     <VtsTable :state :pagination-bindings horizontal>
       <thead>

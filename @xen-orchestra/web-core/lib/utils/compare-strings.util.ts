@@ -1,3 +1,5 @@
+const collator = new Intl.Collator(undefined, { numeric: true })
+
 export function compareStrings(string1: string, string2: string) {
-  return string1.localeCompare(string2, undefined, { numeric: true })
+  return collator.compare(string1, string2)
 }

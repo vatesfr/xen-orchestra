@@ -27,7 +27,8 @@
         <VdfPreviewBadge />
         <UiButton
           v-if="isQuarantined"
-          v-tooltip="quarantineLock(false) ?? false"
+          v-tooltip="!isTagUpdateRestricted(vm) && (quarantineLock(false) ?? false)"
+          :restricted="isTagUpdateRestricted(vm)"
           variant="primary"
           accent="brand"
           size="medium"
@@ -50,7 +51,8 @@
             />
           </template>
           <MenuItem
-            v-tooltip="quarantineLock(true) ?? false"
+            v-tooltip="!isTagUpdateRestricted(vm) && (quarantineLock(true) ?? false)"
+            :restricted="isTagUpdateRestricted(vm)"
             accent="danger"
             icon="fa:lock"
             :busy="isUpdatingTags"
@@ -232,7 +234,7 @@
           </UiTagsList>
           <span v-else class="secondary typo-body-regular-small">{{ t('firewall:vm:no-group') }}</span>
           <VtsInputWrapper v-if="joinableGroups.length > 0" :label="t('firewall:vm:join-group')">
-            <VtsSelect :id="joinSelectId" accent="brand" />
+            <VtsSelect :id="joinSelectId" accent="neutral" />
           </VtsInputWrapper>
           <!-- vdf#141: joining or leaving a group takes the membership right -->
           <span class="secondary typo-body-regular-small">{{ membershipLock ?? t('firewall:vm:groups:info') }}</span>
@@ -318,6 +320,7 @@ import { useVdfMonitorShadows } from '@/modules/vdf/composables/vdf-monitor-shad
 import { useVdfPolicy } from '@/modules/vdf/composables/vdf-policy.composable.ts'
 import { isVmQuarantined, useVdfQuarantine } from '@/modules/vdf/composables/vdf-quarantine.composable.ts'
 import { useVdfFirewallRights } from '@/modules/vdf/composables/vdf-rights.composable.ts'
+import { useVdfTagPrivileges } from '@/modules/vdf/composables/vdf-tag-privileges.composable.ts'
 import { useVdfTierLabel } from '@/modules/vdf/composables/vdf-tier-label.composable.ts'
 import { useVdfTraceDrawer } from '@/modules/vdf/composables/vdf-trace-drawer.composable.ts'
 import { useVdfTrafficRules } from '@/modules/vdf/composables/vdf-traffic-rules.composable.ts'
@@ -628,7 +631,9 @@ const groupToJoin = ref('')
 // joining or leaving a group takes `membership` on the pool's firewall
 const { lockReason } = useVdfFirewallRights(() => pool.id)
 
-const membershipLock = computed(() => lockReason('membership'))
+const { isTagUpdateRestricted, tagUpdateLock } = useVdfTagPrivileges()
+
+const membershipLock = computed(() => lockReason('membership') ?? tagUpdateLock(vm))
 
 const { id: joinSelectId } = useFormSelect(joinableGroups, {
   model: groupToJoin,

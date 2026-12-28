@@ -6,7 +6,7 @@
         <slot name="title-actions" />
       </template>
     </UiTitle>
-    <VtsQueryBuilder :model-value="filter" :schema @search="filter = $event" />
+    <VtsQueryBuilder v-bind="searchBindings" :schema />
     <div class="container">
       <VtsTable :state :pagination-bindings sticky="right">
         <thead>
@@ -14,11 +14,11 @@
             <HeadCells />
           </tr>
         </thead>
-        <tbody>
-          <VtsRow v-for="pif of paginatedPifs" :key="pif.id" :selected="selectedPifId === pif.id">
+        <VtsTableBody v-slot="{ item: pif }" :items="paginatedPifs" :get-item-id="pif => pif.id">
+          <VtsRow :selected="selectedPifId === pif.id">
             <BodyCells :item="pif" />
           </VtsRow>
-        </tbody>
+        </VtsTableBody>
       </VtsTable>
     </div>
   </div>
@@ -33,6 +33,7 @@ import { getPifStatus } from '@/modules/pif/utils/xo-pif.util.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
@@ -40,11 +41,13 @@ import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { usePifColumns } from '@core/tables/column-sets/pif-columns.ts'
 import { renderBodyCell } from '@core/tables/helpers/render-body-cell.ts'
 import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
 import { useNumberSchema } from '@core/utils/query-builder/use-number-schema.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
+import { getStatusSortValue } from '@core/utils/status-sort-value.util.ts'
 import { IP_CONFIGURATION_MODE } from '@vates/types'
 import { logicAnd, logicNot, logicOr } from '@vueuse/math'
 import { computed } from 'vue'
@@ -59,7 +62,7 @@ defineSlots<{
 }>()
 
 const { arePifsReady, hasPifFetchError } = useXoPifCollection()
-const { useGetNetworkById, areNetworksReady, hasNetworkFetchError } = useXoNetworkCollection()
+const { getNetworkById, areNetworksReady, hasNetworkFetchError } = useXoNetworkCollection()
 
 const isReady = logicAnd(arePifsReady, areNetworksReady)
 
@@ -69,7 +72,7 @@ const { t } = useI18n()
 
 const selectedPifId = useRouteQuery('id')
 
-const { items: filteredPifs, filter } = useQueryBuilderFilter('pifs', () => rawPifs)
+const { items: filteredPifs, searchBindings } = useQueryBuilderFilter('pifs', () => rawPifs)
 
 const schema = useQueryBuilderSchema<FrontXoPif>({
   '': useStringSchema(t('any-property')),
@@ -110,7 +113,7 @@ const getIpConfigurationMode = (ipMode: IP_CONFIGURATION_MODE) => {
   }
 }
 
-const { pageRecords: paginatedPifs, paginationBindings } = usePagination('pifs', filteredPifs)
+const getNetwork = (pif: FrontXoPif) => getNetworkById(pif.$network)
 
 function getManagementIcon(pif: FrontXoPif) {
   if (!pif.management) {
@@ -123,6 +126,22 @@ function getManagementIcon(pif: FrontXoPif) {
   }
 }
 
+const pifSort = useTableSort({
+  sortBy: {
+    network: (pif: FrontXoPif) => getNetwork(pif)?.name_label,
+    device: (pif: FrontXoPif) => pif.device,
+    status: (pif: FrontXoPif) => getStatusSortValue(getPifStatus(pif)),
+    vlan: (pif: FrontXoPif) => pif.vlan,
+    ip: (pif: FrontXoPif) => getIpAddresses(pif)[0],
+    mac: (pif: FrontXoPif) => pif.mac,
+    mode: (pif: FrontXoPif) => getIpConfigurationMode(pif.mode),
+  },
+  defaultSort: { columnId: 'network', direction: 'asc' },
+  queryParam: 'pifs.sort',
+})
+
+const { pageRecords: paginatedPifs, paginationBindings } = usePagination('pifs', filteredPifs, { sort: pifSort })
+
 const { HeadCells, BodyCells } = usePifColumns({
   exclude: ['selectItem'],
   body: (pif: FrontXoPif) => {
@@ -132,7 +151,7 @@ const { HeadCells, BodyCells } = usePifColumns({
     const mode = computed(() => getIpConfigurationMode(pif.mode))
     const rightIcon = computed(() => getManagementIcon(pif))
 
-    const network = useGetNetworkById(() => pif.$network)
+    const network = computed(() => getNetwork(pif))
 
     const poolNetworkRoute = computed(() =>
       network.value ? getPoolNetworkRoute(network.value.$pool, network.value.id) : undefined
@@ -143,6 +162,7 @@ const { HeadCells, BodyCells } = usePifColumns({
       canRun: canReconfigureManagement,
       isRunning: isReconfiguringManagement,
       errorMessage: reconfigureManagementErrorMessage,
+      isRestricted: isReconfigureManagementRestricted,
     } = usePifManagementReconfigureModal(() => pif)
 
     return {
@@ -170,12 +190,14 @@ const { HeadCells, BodyCells } = usePifColumns({
               icon: canReconfigureManagement.value ? 'status:primary-circle' : 'status:primary-circle-disabled',
               onClick: () => openManagementReconfigureModal(),
               disabled: !canReconfigureManagement.value,
+              restricted: isReconfigureManagementRestricted.value,
               busy: isReconfiguringManagement.value,
             },
           ],
         }),
     }
   },
+  sort: pifSort,
 })
 </script>
 

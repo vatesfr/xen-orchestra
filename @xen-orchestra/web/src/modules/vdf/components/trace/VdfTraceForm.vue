@@ -3,39 +3,43 @@
     <div class="fields">
       <div class="end">
         <VtsInputWrapper :label="t('firewall:trace:from')" class="end-select">
-          <VtsSelect :id="fromSelectId" accent="brand" />
+          <VtsSelect :id="fromSelectId" accent="neutral" />
         </VtsInputWrapper>
         <VtsInputWrapper v-if="form.from === EXTERNAL" :label="t('firewall:trace:external-ip')" class="ip">
           <UiInput
             v-model.trim="form.fromIp"
-            accent="brand"
+            accent="neutral"
             :placeholder="t('firewall:trace:external-ip:placeholder')"
           />
         </VtsInputWrapper>
         <VtsInputWrapper v-else-if="fromInterfaces.length > 1" :label="t('firewall:trace:interface')" class="iface">
-          <VtsSelect :id="fromIfaceSelectId" accent="brand" />
+          <VtsSelect :id="fromIfaceSelectId" accent="neutral" />
         </VtsInputWrapper>
       </div>
       <VtsIcon name="fa:arrow-right" size="medium" class="arrow" />
       <div class="end">
         <VtsInputWrapper :label="t('firewall:trace:to')" class="end-select">
-          <VtsSelect :id="toSelectId" accent="brand" />
+          <VtsSelect :id="toSelectId" accent="neutral" />
         </VtsInputWrapper>
         <VtsInputWrapper v-if="form.to === EXTERNAL" :label="t('firewall:trace:external-ip')" class="ip">
-          <UiInput v-model.trim="form.toIp" accent="brand" :placeholder="t('firewall:trace:external-ip:placeholder')" />
+          <UiInput
+            v-model.trim="form.toIp"
+            accent="neutral"
+            :placeholder="t('firewall:trace:external-ip:placeholder')"
+          />
         </VtsInputWrapper>
         <VtsInputWrapper v-else-if="toInterfaces.length > 1" :label="t('firewall:trace:interface')" class="iface">
-          <VtsSelect :id="toIfaceSelectId" accent="brand" />
+          <VtsSelect :id="toIfaceSelectId" accent="neutral" />
         </VtsInputWrapper>
       </div>
       <VtsInputWrapper :label="t('firewall:rule-form:protocol')" class="proto">
-        <VtsSelect :id="protoSelectId" accent="brand" />
+        <VtsSelect :id="protoSelectId" accent="neutral" />
       </VtsInputWrapper>
       <VtsInputWrapper v-if="hasPort" :label="t('firewall:trace:port')" class="port">
-        <UiInput v-model.number="form.port" accent="brand" type="number" />
+        <UiInput v-model.number="form.port" accent="neutral" type="number" />
       </VtsInputWrapper>
       <VtsInputWrapper :label="t('firewall:trace:connection')" class="state">
-        <VtsSelect :id="stateSelectId" accent="brand" />
+        <VtsSelect :id="stateSelectId" accent="neutral" />
       </VtsInputWrapper>
       <UiCheckbox v-if="form.proto === 'udp'" v-model="form.broadcast" accent="brand" class="broadcast">
         {{ t('firewall:trace:broadcast') }}

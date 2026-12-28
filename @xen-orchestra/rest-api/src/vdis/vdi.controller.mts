@@ -33,7 +33,6 @@ import type {
 } from '@vates/types'
 
 import { SUPPORTED_ACTIONS_BY_RESOURCE, type SupportedActions } from '@xen-orchestra/acl'
-import { invalidParameters } from 'xo-common/api-errors.js'
 
 import { acl, actionsFromBody } from '../middlewares/acl.middleware.mjs'
 import { AlarmService } from '../alarms/alarm.service.mjs'
@@ -245,11 +244,7 @@ export class VdiController extends XapiXoController<XoVdi> {
       await $xapi.call('VDI.set_name_description', $ref, name_description)
     }
     if (size !== undefined) {
-      const currentSize = this.getObject(id as XoVdi['id']).size
-      if (size < currentSize) {
-        throw invalidParameters(`cannot set new size (${size}) below the current size (${currentSize})`)
-      }
-      await $xapi.callAsync('VDI.resize', $ref, size)
+      await $xapi.VDI_resize($ref, size)
     }
   }
 
@@ -293,7 +288,6 @@ export class VdiController extends XapiXoController<XoVdi> {
    * Create an empty VDI.
    *
    * Required privileges:
-   * - resource: sr, action: import:vdi (on the target SR)
    * - resource: vdi, action: create
    *
    * @example body { "srId": "c4284e12-37c9-7967-b9e8-83ef229c3e03", "virtual_size": 10737418240, "name_label": "test VDI" }
@@ -301,13 +295,7 @@ export class VdiController extends XapiXoController<XoVdi> {
   @Example(vdiId)
   @Extension('x-mcp-exposure', 'confirm')
   @Post('')
-  @Middlewares([
-    json(),
-    acl([
-      { resource: 'sr', action: 'import:vdi', objectId: 'body.srId' },
-      { resource: 'vdi', action: 'create', object: ({ req }) => req.body },
-    ]),
-  ])
+  @Middlewares([json(), acl([{ resource: 'vdi', action: 'create', object: ({ req }) => req.body }])])
   @SuccessResponse(createdResp.status, createdResp.description)
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
   @Response(notFoundResp.status, notFoundResp.description)

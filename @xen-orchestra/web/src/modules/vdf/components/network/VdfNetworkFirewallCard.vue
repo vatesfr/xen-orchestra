@@ -17,10 +17,10 @@
         }}
       </UiInfo>
       <!-- vdf#141: vdf:unprotected takes the publish right on the pool -->
-      <span v-tooltip="lockReason('publish') ?? false" class="leave-out">
+      <span v-tooltip="networkLock ?? false" class="leave-out">
         <VdfSwitch
           :model-value="isUnprotected"
-          :disabled="isRunning || !can('publish')"
+          :disabled="isRunning || networkLock !== undefined"
           @update:model-value="setUnprotected($event === true)"
         >
           {{ t('firewall:network:leave-out') }}
@@ -39,6 +39,7 @@ import VdfSwitch from '@/modules/vdf/components/VdfSwitch.vue'
 import { provideVdfGroups } from '@/modules/vdf/composables/vdf-groups-context.composable.ts'
 import { useVdfInterfaces, useVdfNetworkTags } from '@/modules/vdf/composables/vdf-interfaces.composable.ts'
 import { useVdfFirewallRights } from '@/modules/vdf/composables/vdf-rights.composable.ts'
+import { useVdfTagPrivileges } from '@/modules/vdf/composables/vdf-tag-privileges.composable.ts'
 import { useVdfPublishedPolicy } from '@/modules/vdf/remote-resources/use-vdf-published-policy.ts'
 import { displayName } from '@/modules/vdf/utils/vdf-global.util.ts'
 import { enforcedPolicies } from '@/modules/vdf/utils/vdf-monitor.util.ts'
@@ -78,6 +79,10 @@ const { publishedPolicy } = useVdfPublishedPolicy({}, () => network.$pool)
 
 // shown with `read` on the pool's firewall, changed with `publish`
 const { can, lockReason } = useVdfFirewallRights(() => network.$pool)
+
+const { tagUpdateLock } = useVdfTagPrivileges()
+
+const networkLock = computed(() => lockReason('publish') ?? tagUpdateLock(network))
 
 const groups = computed(() => publishedPolicy.value?.document?.groups ?? {})
 

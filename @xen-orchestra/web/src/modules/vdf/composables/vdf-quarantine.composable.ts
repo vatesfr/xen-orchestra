@@ -1,5 +1,6 @@
 import { useVdfMembership } from '@/modules/vdf/composables/vdf-membership.composable.ts'
 import { useVdfFirewallRights } from '@/modules/vdf/composables/vdf-rights.composable.ts'
+import { useVdfTagPrivileges } from '@/modules/vdf/composables/vdf-tag-privileges.composable.ts'
 import { VDF_QUARANTINE_TAG } from '@/modules/vdf/types.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import type { MenuItemAccent } from '@core/components/menu/MenuItem.vue'
@@ -24,6 +25,7 @@ export function useVdfQuarantine(
 ) {
   const { t } = useI18n()
 
+  const { isTagUpdateRestricted } = useVdfTagPrivileges()
   const { lockReason } = useVdfFirewallRights(poolId)
 
   // why the user can't quarantine a VM of the pool (or lift its
@@ -44,7 +46,7 @@ export function useVdfQuarantine(
 
   // resolves to whether the tag was written
   async function confirmQuarantine(vm: FrontXoVm, quarantine = !isVmQuarantined(vm)) {
-    if (quarantineLock(quarantine) !== undefined) {
+    if (isTagUpdateRestricted(vm) || quarantineLock(quarantine) !== undefined) {
       return false
     }
 
@@ -90,6 +92,7 @@ export function useVdfQuarantine(
       icon: release ? 'fa:lock-open' : 'fa:lock',
       accent: release ? 'brand' : 'danger',
       busy: isUpdatingTags.value && pendingVmId.value === vm.id,
+      restricted: isTagUpdateRestricted(vm),
       disabled: lock !== undefined,
       hint: lock,
       // not awaited: menus show a click as busy until it settles, and this one

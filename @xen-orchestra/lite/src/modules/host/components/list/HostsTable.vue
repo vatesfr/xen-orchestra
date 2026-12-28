@@ -3,7 +3,7 @@
     <UiTitle>
       {{ t('hosts') }}
     </UiTitle>
-    <UiQuerySearchBar @search="(value: string) => (searchQuery = value)" />
+    <UiQuerySearchBar v-bind="searchBindings" />
     <div class="container">
       <VtsTable :pagination-bindings :state sticky="right">
         <thead>
@@ -11,11 +11,11 @@
             <HeadCells />
           </tr>
         </thead>
-        <tbody>
-          <VtsRow v-for="host of paginatedHosts" :key="host.$ref" :selected="selectedHostId === host.uuid">
+        <VtsTableBody v-slot="{ item: host }" :items="paginatedHosts" :get-item-id="host => host.$ref">
+          <VtsRow :selected="selectedHostId === host.uuid">
             <BodyCells :item="host" />
           </VtsRow>
-        </tbody>
+        </VtsTableBody>
       </VtsTable>
     </div>
   </div>
@@ -30,15 +30,19 @@ import { usePifStore } from '@/stores/xen-api/pif.store.ts'
 import { usePoolStore } from '@/stores/xen-api/pool.store.ts'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiQuerySearchBar from '@core/components/ui/query-search-bar/UiQuerySearchBar.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
+import { useSearchFilter } from '@core/composables/search-filter.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
+import { useTableSort } from '@core/packages/table'
 import { useHostColumns } from '@core/tables/column-sets/host-columns.ts'
+import { getNonEmptyTags } from '@core/utils/non-empty-tags.util.ts'
 import { logicAnd, logicNot, logicOr } from '@vueuse/math'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const {
@@ -63,19 +67,7 @@ const hasError = logicOr(() => error, hasPifError)
 
 const selectedHostId = useRouteQuery('id')
 
-const searchQuery = ref('')
-
-const filteredHosts = computed(() => {
-  const searchTerm = searchQuery.value.trim().toLocaleLowerCase()
-
-  if (!searchTerm) {
-    return rawHosts
-  }
-
-  return rawHosts.filter(host =>
-    Object.values(host).some(value => String(value).toLocaleLowerCase().includes(searchTerm))
-  )
-})
+const { items: filteredHosts, searchBindings } = useSearchFilter(() => rawHosts)
 
 const state = useTableState({
   busy: logicNot(isReady),
@@ -93,8 +85,6 @@ const state = useTableState({
   },
 })
 
-const { pageRecords: paginatedHosts, paginationBindings } = usePagination('hosts', filteredHosts)
-
 function getMasterIcon(host: XenApiHost) {
   if (!isMasterHost(host.$ref)) {
     return undefined
@@ -106,10 +96,25 @@ function getMasterIcon(host: XenApiHost) {
   }
 }
 
+const getIpAddresses = (host: XenApiHost) => getHostIpAddresses(host.address, pifsByHost.value.get(host.$ref))
+
+const hostSort = useTableSort({
+  sortBy: {
+    host: (host: XenApiHost) => host.name_label,
+    description: (host: XenApiHost) => host.name_description,
+    ipAddresses: (host: XenApiHost) => getIpAddresses(host)[0],
+    tags: (host: XenApiHost) => getNonEmptyTags(host.tags)[0],
+  },
+  defaultSort: { columnId: 'host', direction: 'asc' },
+  queryParam: 'hosts.sort',
+})
+
+const { pageRecords: paginatedHosts, paginationBindings } = usePagination('hosts', filteredHosts, { sort: hostSort })
+
 const { HeadCells, BodyCells } = useHostColumns({
-  exclude: ['checkbox', 'srStatus'],
+  exclude: ['checkbox', 'srStatus', 'actions'],
   body: (host: XenApiHost) => {
-    const ipAddresses = computed(() => getHostIpAddresses(host.address, pifsByHost.value.get(host.$ref)))
+    const ipAddresses = computed(() => getIpAddresses(host))
     const hostIcon = computed(() => getHostIcon(host, getHostPowerState(host)))
     const rightIcon = computed(() => getMasterIcon(host))
 
@@ -127,6 +132,7 @@ const { HeadCells, BodyCells } = useHostColumns({
       selectItem: r => r(() => (selectedHostId.value = host.uuid)),
     }
   },
+  sort: hostSort,
 })
 </script>
 

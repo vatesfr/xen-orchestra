@@ -1,17 +1,15 @@
-import { usePinnedAnchor } from '@core/composables/pinned-anchor.composable.ts'
 import { ifElse } from '@core/utils/if-else.utils.ts'
-import { autoUpdate, flip, type MaybeElement, type ReferenceElement, shift, size, useFloating } from '@floating-ui/vue'
+import { autoUpdate, flip, type MaybeElement, offset, type Placement, shift, size, useFloating } from '@floating-ui/vue'
 import { clamp, onClickOutside, useEventListener, whenever } from '@vueuse/core'
-import { computed, type MaybeRefOrGetter, provide, reactive, type Ref, ref, watch } from 'vue'
+import { computed, type MaybeRefOrGetter, provide, reactive, ref, toValue, watch } from 'vue'
 import { type FormOptionIndex, type FormSelect, IK_FORM_SELECT_CONTROLLER } from './types.ts'
 import { useFormSelectKeyboardNavigation } from './use-form-select-keyboard-navigation.ts'
 
 export type UseFormSelectControllerOptions = {
-  /*
-   * When set, the dropdown stays where the trigger was when it opened, relative to this container (which still follows
-   * the page scroll), instead of following the trigger
-   */
-  pinnedContainer?: MaybeRefOrGetter<HTMLElement | null | undefined>
+  fullscreen?: MaybeRefOrGetter<boolean>
+  // Keeps the dropdown on the side of the trigger it opened on, for a dropdown whose height changes while open
+  lockPlacement?: boolean
+  coverTrigger?: MaybeRefOrGetter<boolean>
 }
 
 export function useFormSelectController(select: FormSelect, options: UseFormSelectControllerOptions = {}) {
@@ -62,26 +60,43 @@ export function useFormSelectController(select: FormSelect, options: UseFormSele
 
   /* DROPDOWN PLACEMENT */
 
-  const floatingReference: Readonly<Ref<ReferenceElement | undefined>> =
-    options.pinnedContainer === undefined
-      ? triggerRef
-      : usePinnedAnchor({ reference: triggerRef, container: options.pinnedContainer, isPinned: isOpen })
+  const lockedPlacement = ref<Placement>()
 
-  const { floatingStyles } = useFloating(floatingReference, dropdownRef, {
+  const sizeMiddleware = size({
+    apply: ({ availableHeight, availableWidth, elements, rects }) => {
+      const isFullscreen = toValue(options.fullscreen)
+      elements.floating.style.maxWidth = isFullscreen ? '' : `${availableWidth}px`
+      elements.floating.style.maxHeight = isFullscreen ? '' : `${Math.min(500, availableHeight)}px`
+      elements.floating.style.width = isFullscreen || !toValue(options.coverTrigger) ? '' : `${rects.reference.width}px`
+    },
+  })
+
+  const {
+    floatingStyles: rawFloatingStyles,
+    placement,
+    isPositioned,
+  } = useFloating(triggerRef, dropdownRef, {
     whileElementsMounted: autoUpdate,
-    middleware: [
+    middleware: () => [
+      ...(toValue(options.coverTrigger) ? [offset(({ rects }) => -rects.reference.height)] : []),
       shift(),
-      flip(),
-      size({
-        apply: ({ availableHeight, elements }) => {
-          elements.floating.style.maxHeight = `${Math.min(500, availableHeight)}px`
-        },
-      }),
+      ...(lockedPlacement.value === undefined ? [flip()] : []),
+      sizeMiddleware,
     ],
-    placement: 'bottom-start',
+    placement: () => lockedPlacement.value ?? 'bottom-start',
     open: isOpen,
     strategy: 'fixed',
   })
+
+  // Flipping again as the height changes would make the dropdown jump to the other side of the trigger, and the
+  // `max-height` set by `size` for that side would keep it there
+  if (options.lockPlacement) {
+    watch(isPositioned, positioned => {
+      lockedPlacement.value = positioned ? placement.value : undefined
+    })
+  }
+
+  const floatingStyles = computed(() => (toValue(options.fullscreen) ? undefined : rawFloatingStyles.value))
 
   /* SEARCH */
 

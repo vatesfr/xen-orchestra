@@ -42,8 +42,7 @@ const forceArg = defineJobArg<boolean>({
 ```typescript
 const myJob = defineJob('processItems', [userIdArg, itemsArg, optionsArg], () => ({
   validate(isRunning, userId, items) {
-    // You can use custom running check additional to internal one
-    if (isRunning || isProcessingItems(userId, items)) {
+    if (isRunning) {
       throw new JobRunningError('Items are being processed')
     }
 
@@ -53,6 +52,15 @@ const myJob = defineJob('processItems', [userIdArg, itemsArg, optionsArg], () =>
 
     if (!userId) {
       throw new JobError('User ID required')
+    }
+
+    // You can add your own running check to the internal one
+    if (isProcessingItems(userId, items)) {
+      throw new JobRunningError('Items are being processed')
+    }
+
+    if (!canProcessItems(userId, items)) {
+      throw new JobRestrictedError('Permission required')
     }
   },
   run(userId, items, force) {
@@ -71,6 +79,7 @@ When defining a job argument with `defineJobArg<string>({ toArray?: false })`, t
 - the `defineJob`'s `run` handler will receive a `string`
 - the `defineJob`'s `validate` handler will receive a `string | undefined`
 - the generated `useJob` will receive a `MaybeRefOrGetter<string | undefined>`
+- the `identify` function will receive a `string`: an `undefined` argument keeps `undefined` as its identity
 
 When defining a job argument with `defineJobArg<string>({ toArray: true })`, then:
 
@@ -92,8 +101,17 @@ const {
   canRun, // A `boolean` computed
   errorMessage, // A `string | undefined` computed
   isRunning, // A `boolean` computed
+  isRestricted, // A `boolean` computed
 } = useMyJob(userId, selectedItems, false)
 ```
+
+### Restricting a job
+
+Throw a `JobRestrictedError` from `validate` when the user is not allowed to run the job. `isRestricted` is then `true`, and `canRun` is `false`.
+
+`validate` stops at the first error it throws. Check the permission as soon as its arguments are there: `isRestricted` is then `true` whatever else prevents the job from running.
+
+Throw your own `JobRunningError` before the permission check: `isRunning` then stays `true` for a user who is not allowed to run the job.
 
 ### Detaching a job from its caller
 
@@ -150,4 +168,15 @@ selectedItems.value = [{ id: 'A' }, { id: 'C' }]
 selectedItems.value = [{ id: 'C' }]
 
 // isRunning = false
+```
+
+### Warning before the page unloads
+
+Some jobs lose their work when the page unloads: an upload sent from the browser stops on a reload or a
+tab close. Pass `{ warnBeforeUnload: true }` as the 4th argument of `defineJob`: while a run of that
+job lasts, reloading or closing the page shows the browser's own leave-page dialog. The option is
+`false` by default.
+
+```typescript
+const useSendFileJob = defineJob('sendFile', [fileArg], () => ({ validate, run }), { warnBeforeUnload: true })
 ```

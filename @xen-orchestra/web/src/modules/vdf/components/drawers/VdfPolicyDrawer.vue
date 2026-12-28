@@ -9,7 +9,7 @@
         <VtsInputWrapper :label="t('firewall:policy-form:name')" :message="nameField.error" wrap-message>
           <UiInput
             v-model.trim="form.name"
-            :accent="nameField.error ? 'danger' : 'brand'"
+            :accent="nameField.error ? 'danger' : 'neutral'"
             required
             :placeholder="t('firewall:policy-form:name:placeholder')"
             @blur="nameField.onBlur()"
@@ -31,7 +31,7 @@
           </template>
         </UiAlert>
         <VtsInputWrapper :label="t('firewall:applied-to')" :message="appliedToMessages" wrap-message>
-          <VtsSelect :id="appliedToSelectId" accent="brand">
+          <VtsSelect :id="appliedToSelectId" accent="neutral">
             <template #default="{ option }">
               <VtsOption :option>
                 <span v-if="option.properties.isNew" class="new-group">
@@ -45,7 +45,7 @@
         </VtsInputWrapper>
 
         <VtsInputWrapper :label="t('firewall:tier')" :message="tierMessages" wrap-message>
-          <VtsSelect :id="tierSelectId" accent="brand" />
+          <VtsSelect :id="tierSelectId" accent="neutral" />
         </VtsInputWrapper>
 
         <UiRadioButtonGroup :label="t('firewall:policy-form:mode')" accent="brand" gap="wide">

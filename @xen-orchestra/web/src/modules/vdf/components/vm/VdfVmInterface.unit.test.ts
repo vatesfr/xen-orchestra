@@ -6,6 +6,7 @@ import { createHost } from '@/test/create-host.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockModule } from '@/test/spy-on-module.ts'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import { VM_POWER_STATE } from '@vates/types'
 import { mount } from '@vue/test-utils'
@@ -14,9 +15,9 @@ import { ref } from 'vue'
 // vdf#41: each interface says how it's locked, a VDF lock as its host's
 // agent enforces it
 
-const { hosts } = vi.hoisted(() => ({ hosts: { value: [] as FrontXoHost[] } }))
+const hosts = { value: [] as FrontXoHost[] }
 
-vi.mock(import('@/modules/host/remote-resources/use-xo-host-collection.ts'), () => ({
+mockModule(import('@/modules/host/remote-resources/use-xo-host-collection.ts'), () => ({
   useXoHostCollection: (() => ({ hosts: ref(hosts.value) })) as unknown as typeof useXoHostCollection,
 }))
 

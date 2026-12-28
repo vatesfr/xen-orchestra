@@ -1,21 +1,24 @@
 <template>
-  <MenuItem
-    v-if="(isPaused && canRun) || isRunning"
-    accent="neutral"
+  <VtsActionButton
+    v-if="isPaused || isRunning"
+    variant="tertiary"
+    accent="brand"
     icon="fa:play"
     :busy="isRunning"
+    :restricted="isRestricted"
     @click="unpauseJob()"
   >
     {{ t('action:resume') }}
-  </MenuItem>
+  </VtsActionButton>
 </template>
 
 <script setup lang="ts">
 import { useXoVmUnpauseJob } from '@/modules/vm/jobs/xo-vm-unpause.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import MenuItem from '@core/components/menu/MenuItem.vue'
+import { isVmAllowingOperation } from '@/modules/vm/utils/xo-vm.util.ts'
+import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 import { IK_CLOSE_MENU } from '@core/utils/injection-keys.util.ts'
-import { VM_POWER_STATE } from '@vates/types'
+import { VM_OPERATIONS } from '@vates/types'
 import { computed, inject } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -25,9 +28,9 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { run: unpause, canRun, isRunning } = useXoVmUnpauseJob(() => [vm])
+const { run: unpause, isRunning, isRestricted } = useXoVmUnpauseJob(() => [vm])
 
-const isPaused = computed(() => vm.power_state === VM_POWER_STATE.PAUSED)
+const isPaused = computed(() => isVmAllowingOperation(vm, VM_OPERATIONS.UNPAUSE))
 
 const closeMenu = inject(IK_CLOSE_MENU, undefined)
 

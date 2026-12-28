@@ -1,7 +1,8 @@
 <template>
   <MenuItem
     v-if="isOffered"
-    v-tooltip="action.hint ?? false"
+    v-tooltip="!action.restricted && (action.hint ?? false)"
+    :restricted="action.restricted"
     :accent="action.accent"
     :icon="action.icon"
     :busy="action.busy"

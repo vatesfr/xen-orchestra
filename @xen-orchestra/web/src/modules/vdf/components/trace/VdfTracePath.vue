@@ -230,7 +230,8 @@ const trackStyle = computed(() => {
 
     /* where it stops: the verdict, larger */
     &.stop .dot {
-      animation: reach 0.25s ease-out calc(var(--step) * var(--index)) both,
+      animation:
+        reach 0.25s ease-out calc(var(--step) * var(--index)) both,
         verdict 0.5s ease-out calc(var(--step) * var(--index) + 0.15s) both;
     }
 

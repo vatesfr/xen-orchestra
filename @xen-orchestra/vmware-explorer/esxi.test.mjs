@@ -696,7 +696,7 @@ describe('tasks', function () {
     const controller = new AbortController()
     const { esxi, vimClient } = await connectedEsxi({
       responses: {
-        CreateSnapshotEx_Task: () => startedTask(),
+        CreateSnapshot_Task: () => startedTask(),
         RetrievePropertiesEx: () => {
           controller.abort()
           return taskInfo('running')
@@ -1334,40 +1334,44 @@ createType="vmfs"
 RW 67108864 VMFS "vm-000001-flat.vmdk"
 `
 
-  const config = vmPathName => ({
+  const VMXNET3 = {
+    attributes: { 'xsi:type': 'VirtualVmxnet3' },
+    key: '4000',
+    deviceInfo: { label: 'Network adapter 1' },
+    macAddress: '00:0c:29:00:00:01',
+    addressType: 'generated',
+    backing: { network: moRef('Network', 'network-13') },
+    slotInfo: { pciSlotNumber: '192' },
+  }
+
+  const E1000E = {
+    attributes: { 'xsi:type': 'VirtualE1000e' },
+    key: '4001',
+    deviceInfo: { label: 'Network adapter 2' },
+    macAddress: '00:50:56:00:00:02',
+    addressType: 'manual',
+  }
+
+  // in the whole `config`, the devices are the repeated `device` elements of the hardware: the
+  // `ArrayOfVirtualDevice` holding `VirtualDevice` elements is only the value of
+  // `config.hardware.device` read on its own
+  const config = (vmPathName, device) => ({
     attributes: { 'xsi:type': 'VirtualMachineConfigInfo' },
     name: 'a vm',
     guestId: 'ubuntu64Guest',
     guestFullName: 'Ubuntu Linux (64-bit)',
     firmware: 'efi',
+    bootOptions: { efiSecureBootEnabled: 'true' },
     files: { vmPathName },
-    hardware: {
-      memoryMB: '2048',
-      numCPU: '2',
-      device: {
-        attributes: { 'xsi:type': 'ArrayOfVirtualDevice' },
-        VirtualDevice: [
-          {
-            attributes: { 'xsi:type': 'VirtualVmxnet3' },
-            key: '4000',
-            deviceInfo: { label: 'Network adapter 1' },
-            macAddress: '00:0c:29:00:00:01',
-            addressType: 'generated',
-            backing: { network: moRef('Network', 'network-13') },
-          },
-          {
-            attributes: { 'xsi:type': 'VirtualE1000e' },
-            key: '4001',
-            deviceInfo: { label: 'Network adapter 2' },
-            macAddress: '00:50:56:00:00:02',
-            addressType: 'manual',
-          },
-        ],
-      },
-    },
+    hardware: { memoryMB: '2048', numCPU: '2', device },
   })
 
   const RUNTIME = { attributes: { 'xsi:type': 'VirtualMachineRuntimeInfo' }, powerState: 'poweredOn' }
+
+  const GUEST_NET = {
+    attributes: { 'xsi:type': 'ArrayOfGuestNicInfo' },
+    GuestNicInfo: { macAddress: '00:0c:29:00:00:01', deviceConfigId: '4000', ipAddress: '10.0.0.5' },
+  }
 
   const DATASTORE_SUMMARIES = [
     {
@@ -1380,8 +1384,18 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
    * @param {object} [options]
    * @param {string} [options.vmPathName] - `files.vmPathName` reported for the VM
    * @param {number} [options.vmsdStatus] - status of the response to the vmsd request
+   * @param {object | object[]} [options.device] - `hardware.device` of the config of the VM
+   * @param {object | null} [options.guestNet] - `guest.net` of the VM, null when the guest does not report it
+   * @param {string} [options.vmx] - content of the vmx of the VM
    */
-  const transferableEsxi = async ({ vmPathName = '[ds main] a.vm/a.vm.vmx', vmsdStatus = 404 } = {}) => {
+  const transferableEsxi = async ({
+    vmx = VMX,
+    vmPathName = '[ds main] a.vm/a.vm.vmx',
+    vmsdStatus = 404,
+    device = [VMXNET3, E1000E],
+    guestNet = GUEST_NET,
+    datastoreSummaries = DATASTORE_SUMMARIES,
+  } = {}) => {
     const requested = []
     const { esxi } = await connectedEsxi({
       responses: {
@@ -1389,21 +1403,27 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
         RetrievePropertiesEx: ({ specSet }) => {
           const { pathSet, type } = specSet[0].propSet[0]
           if (type === 'Datastore') {
-            return page(DATASTORE_SUMMARIES)
+            return page(datastoreSummaries)
           }
           if (type !== 'VirtualMachine') {
             return page(DATACENTERS)
           }
+          if (pathSet[0] === 'guest.net') {
+            // vSphere leaves an unset property out of the answer
+            return guestNet === null
+              ? { returnval: { objects: [{ obj: moRef('VirtualMachine', 'vm-1') }] } }
+              : propertyOf('VirtualMachine', 'vm-1', 'guest.net', guestNet)
+          }
           return pathSet[0] === 'runtime'
             ? propertyOf('VirtualMachine', 'vm-1', 'runtime', RUNTIME)
-            : propertyOf('VirtualMachine', 'vm-1', 'config', config(vmPathName))
+            : propertyOf('VirtualMachine', 'vm-1', 'config', config(vmPathName, device))
         },
       },
       fetch: async (url, options) => {
         const path = url.pathname
         requested.push(path)
         if (path.endsWith('.vmx')) {
-          return response({ body: VMX })
+          return response({ body: vmx })
         }
         if (path.endsWith('.vmsd')) {
           return response({ status: vmsdStatus, statusText: 'Not Found', body: '' })
@@ -1426,6 +1446,69 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
     assert.equal(disks[0].diskPath, 'a.vm/vm-000001.vmdk')
   })
 
+  it('gives each disk the url of its datastore, which survives a rename', async function () {
+    const { esxi } = await transferableEsxi()
+
+    const { disks } = await esxi.getTransferableVmMetadata('vm-1')
+
+    assert.equal(disks[0].datastoreUrl, '/vmfs/volumes/uuid-1')
+  })
+
+  it('reads the url from the datastore its name resolves to, when two datacenters share the name', async function () {
+    // the id and the datacenter of a name are those of the last datastore listed with it
+    const { esxi } = await transferableEsxi({
+      datastoreSummaries: [
+        ...DATASTORE_SUMMARIES,
+        {
+          obj: moRef('Datastore', 'datastore-12'),
+          propSet: [{ name: 'summary', val: { attributes: {}, name: 'ds main', url: '/vmfs/volumes/uuid-2' } }],
+        },
+      ],
+    })
+
+    const { disks } = await esxi.getTransferableVmMetadata('vm-1')
+
+    assert.equal(disks[0].datastoreUrl, '/vmfs/volumes/uuid-2')
+  })
+  it('reads the keys of the vmx case-insensitively', async function () {
+    // as written by Veeam replicas: the cdrom used to be read as a disk named `undefined`
+    const { esxi, requested } = await transferableEsxi({
+      vmx: `scsi0.present = "TRUE"
+scsi0:0.deviceType = "scsi-hardDisk"
+scsi0:0.fileName = "vm-000001.vmdk"
+scsi0:0.present = "TRUE"
+ide0:0.devicetype = "atapi-cdrom"
+ide0:0.filename = "emptyBackingString"
+ide0:0.present = "TRUE"
+ide1:0.devicetype = "cdrom-image"
+ide1:0.fileName = "iso.iso"
+ide1:0.present = "TRUE"
+sata0:0.filename = "sata.vmdk"
+sata0:0.present = "TRUE"
+sata0:1.deviceType = "sata-hardDisk"
+sata0:1.fileName = "removed.vmdk"
+sata0:1.present = "FALSE"
+sata0:2.present = "TRUE"
+`,
+    })
+
+    const { cdrom, disks } = await esxi.getTransferableVmMetadata('vm-1')
+
+    assert.equal(cdrom, true)
+    assert.deepEqual(
+      disks.map(({ node, diskPath }) => ({ node, diskPath })),
+      [
+        { node: 'scsi0:0', diskPath: 'a.vm/vm-000001.vmdk' },
+        // an ide or sata disk may have no device type
+        { node: 'sata0:0', diskPath: 'a.vm/sata.vmdk' },
+      ]
+    )
+    assert.deepEqual(
+      requested.filter(path => !path.endsWith('.vmx') && !path.endsWith('.vmsd')),
+      ['/folder/a.vm/vm-000001.vmdk', '/folder/a.vm/sata.vmdk']
+    )
+  })
+
   it('unwraps every value of the config', async function () {
     const { esxi } = await transferableEsxi()
 
@@ -1436,10 +1519,12 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
     // used to be returned as a one element array
     assert.equal(metadata.guestFullName, 'Ubuntu Linux (64-bit)')
     assert.equal(metadata.firmware, 'uefi')
+    assert.equal(metadata.secureBoot, true)
     assert.equal(metadata.powerState, 'poweredOn')
     assert.equal(metadata.memory, 2048 * 1024 * 1024)
     assert.equal(metadata.nCpus, 2)
     assert.equal(metadata.cdrom, true)
+    assert.deepEqual(metadata.guestNics, [{ key: '4000', macAddress: '00:0c:29:00:00:01', addresses: ['10.0.0.5'] }])
     assert.deepEqual(metadata.networks, [
       {
         key: '4000',
@@ -1447,6 +1532,7 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
         macAddress: '00:0c:29:00:00:01',
         isGenerated: true,
         network: 'network-13',
+        pciSlotNumber: 192,
       },
       // a MAC set by hand is not in the vmx as a generated one: it used to be lost
       {
@@ -1455,8 +1541,27 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
         macAddress: '00:50:56:00:00:02',
         isGenerated: false,
         network: undefined,
+        pciSlotNumber: undefined,
       },
     ])
+  })
+
+  it('reads the card of a VM with a single device', async function () {
+    // the SOAP library returns a lone element as the element itself
+    const { esxi } = await transferableEsxi({ device: VMXNET3 })
+
+    const { networks } = await esxi.getTransferableVmMetadata('vm-1')
+
+    assert.deepEqual(
+      networks.map(({ key, macAddress }) => ({ key, macAddress })),
+      [{ key: '4000', macAddress: '00:0c:29:00:00:01' }]
+    )
+  })
+
+  it('reports no guest network card when the guest runs without the tools', async function () {
+    const { esxi } = await transferableEsxi({ guestNet: null })
+
+    assert.deepEqual((await esxi.getTransferableVmMetadata('vm-1')).guestNics, [])
   })
 
   it('treats a missing vmsd as a VM without snapshot', async function () {

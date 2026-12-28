@@ -5,8 +5,8 @@ import { EventEmitter } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Agent } from 'undici'
 
-import { parseDatastorePath, resolveDiskLocation } from './_paths.mjs'
-import { buildInventory, parseDevices, reachingHostIds } from './_inventory.mjs'
+import { normalizeDatastorePath, parseDatastorePath, resolveDiskLocation } from './_paths.mjs'
+import { buildInventory, parseDevices, parseGuestNics, reachingHostIds } from './_inventory.mjs'
 import { getCertificateThumbprint } from './_thumbprint.mjs'
 import { formatVecturaArgs, VECTURA_BIN } from './_vectura.mjs'
 import { COWD_HEADER_LENGTH, grainDirectoryToDataMap, parseCowdHeader } from './parsers/cowd.mjs'
@@ -575,9 +575,15 @@ export default class Esxi extends EventEmitter {
     const text = await vmdkRes.text()
     const parsed = parseVmdk(text)
 
+    // unlike its name, the url of a datastore does not change when it is renamed. Normalized: vCenter
+    // and a standalone ESXi do not report it in the same form
+    // the last one, as `#datastoreIds` does for a name used in several datacenters
+    const datastoreUrl = Object.entries(dataStores).findLast(([, { name }]) => name === diskDataStore)?.[0]
+
     return {
       ...parsed,
       datastore: diskDataStore,
+      datastoreUrl: datastoreUrl === undefined ? undefined : normalizeDatastorePath(datastoreUrl),
       path: dirname(diskPath),
       diskPath,
       descriptionLabel: '',
@@ -623,7 +629,9 @@ export default class Esxi extends EventEmitter {
           'config.annotation',
           'config.instanceUuid',
           'config.firmware',
-          'config.bootOptions.efiSecureBootEnabled',
+          // the whole object rather than `config.bootOptions.efiSecureBootEnabled`: that property only
+          // exists since vSphere 6.5, and an unknown path fails the whole request (InvalidProperty)
+          'config.bootOptions',
           'config.template',
           'config.hardware.numCPU',
           'config.hardware.memoryMB',
@@ -722,9 +730,10 @@ export default class Esxi extends EventEmitter {
   }
 
   async getTransferableVmMetadata(vmId, { signal } = {}) {
-    const [config, runtime] = await Promise.all([
+    const [config, runtime, guestNics] = await Promise.all([
       this.#retrieveProperty('VirtualMachine', vmId, 'config', { signal }),
       this.#retrieveProperty('VirtualMachine', vmId, 'runtime', { signal }),
+      this.#getGuestNics(vmId, { signal }),
     ])
 
     const vmPathName = config.files.vmPathName
@@ -763,28 +772,48 @@ export default class Esxi extends EventEmitter {
         if (typeof disk !== 'object' || disk === null) {
           continue
         }
-        if (disk.deviceType?.match(/cdrom/i)) {
+        // the keys of a vmx are case-insensitive: Veeam replicas write `devicetype` and `filename`
+        const {
+          devicetype: deviceType,
+          filename: fileName,
+          present,
+        } = Object.fromEntries(Object.entries(disk).map(([property, value]) => [property.toLowerCase(), value]))
+        // a removed device can leave its keys behind
+        if (present?.toUpperCase() === 'FALSE') {
+          continue
+        }
+        if (deviceType?.match(/cdrom/i)) {
           cdrom = true
           continue
         }
         // can be something other than a disk, like a controller card
-        if (channelType === 'scsi' && disk.deviceType !== 'scsi-hardDisk') {
+        if (channelType === 'scsi' && !deviceType?.match(/^scsi-hardDisk$/i)) {
+          continue
+        }
+        // an ide or sata disk may have no device type, but anything else is not a disk
+        if (deviceType !== undefined && !deviceType.match(/hardDisk$/i)) {
+          continue
+        }
+        if (fileName === undefined) {
           continue
         }
 
-        diskReferences.push({ fileName: disk.fileName, node: `${key}:${diskIndex}` })
+        diskReferences.push({ fileName, node: `${key}:${diskIndex}` })
       }
     }
 
     // the cards are read from the devices and not from the vmx: they carry the key the inventory names
-    // them by, the vmx only has the address of a generated MAC, and lists the cards which are not present
-    const networks = parseDevices(config.hardware?.device).nics.map(
-      ({ key, label, macAddress, addressType, network }) => ({
+    // them by, the vmx only has the address of a generated MAC, and lists the cards which are not present.
+    // In the whole `config` they are the `device` elements themselves, not wrapped in a `VirtualDevice`
+    // as the value of `config.hardware.device` is
+    const networks = parseDevices({ VirtualDevice: config.hardware?.device }).nics.map(
+      ({ key, label, macAddress, addressType, network, pciSlotNumber }) => ({
         key,
         label,
         macAddress,
         isGenerated: addressType === 'generated',
         network,
+        pciSlotNumber,
       })
     )
     const inspect = fileName => this.#inspectVmdk(dataStores, dataStore, dirname(vmxPath), fileName, { signal })
@@ -843,12 +872,36 @@ export default class Esxi extends EventEmitter {
       firmware: config.firmware === 'efi' ? 'uefi' : config.firmware, // bios or uefi
       // unlike the moref, it survives the VM being unregistered and registered again
       instanceUuid: config.instanceUuid,
+      secureBoot: isTrue(config.bootOptions?.efiSecureBootEnabled),
       powerState: runtime.powerState,
       snapshots,
       cdrom,
       disks,
       networks,
+      guestNics,
       vmId,
+    }
+  }
+
+  /**
+   * The addresses of the network cards as the guest sees them, while it runs with the VMware tools.
+   * Best effort: only used to carry a static network configuration over to XCP-ng.
+   *
+   * @param {string} vmId
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @returns {Promise<import('./_inventory.mjs').GuestNic[]>}
+   */
+  async #getGuestNics(vmId, { signal } = {}) {
+    try {
+      return parseGuestNics(await this.#retrieveProperty('VirtualMachine', vmId, 'guest.net', { signal }))
+    } catch (error) {
+      signal?.throwIfAborted()
+      // the property is absent when the guest does not run, or runs without the tools
+      if (error.code !== 'NO_PROPERTY') {
+        warn('failed to read the network cards of the guest', { error, vmId })
+      }
+      return []
     }
   }
 
@@ -1106,9 +1159,11 @@ export default class Esxi extends EventEmitter {
    * @returns {Promise<object>} the `info` of the successful task
    */
   async snapshot(vmId, name, description, { signal, timeout = 30 * 60e3 } = {}) {
+    // not `CreateSnapshotEx_Task`: it only exists since vSphere 8 (absent from the WSDL of older
+    // hosts), and its only addition, the quiesce spec, is not used
     return this.#runTask(
-      'CreateSnapshotEx_Task',
-      { _this: vmId, name, description, memory: false },
+      'CreateSnapshot_Task',
+      { _this: vmId, name, description, memory: false, quiesce: false },
       { signal, timeout }
     )
   }

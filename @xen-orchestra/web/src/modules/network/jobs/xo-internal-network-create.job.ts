@@ -1,4 +1,6 @@
 import type { BaseNetworkPayload } from '@/modules/network/form/use-network-form-base.ts'
+import { poolFields, useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, defineJobArg, JobError, JobRunningError } from '@core/packages/job'
@@ -16,6 +18,8 @@ const payloadsArg = defineJobArg<NewInternalNetworkPayload>({
 export const useXoInternalNetworkCreateJob = defineJob('internal-network.create', [payloadsArg], () => {
   const { monitorTask } = useXoTaskUtils()
   const { t } = useI18n()
+  const { getPoolsByIds } = useXoPoolCollection()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     run(payloads): Promise<PromiseSettledResult<XoNetwork['id']>[]> {
@@ -38,9 +42,15 @@ export const useXoInternalNetworkCreateJob = defineJob('internal-network.create'
         throw new JobRunningError(t('job:create:in-progress'))
       }
 
+      requirePrivilege({ resource: 'network', action: 'create', objects: {}, knownFields: [] })
+
       if (payloads.length === 0) {
         throw new JobError(t('job:arg:missing-payload'))
       }
+
+      const pools = getPoolsByIds(payloads.map(payload => payload.poolId))
+
+      requirePrivilege({ resource: 'pool', action: 'create:network', objects: pools, knownFields: poolFields })
 
       payloads.forEach(payload => {
         if (payload.poolId === undefined) {

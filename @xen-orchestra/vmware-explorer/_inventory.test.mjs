@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { countSnapshots, findDatacenter, parseDevices, parseVlan } from './_inventory.mjs'
+import {
+  buildInventory,
+  countSnapshots,
+  findDatacenter,
+  parseDevices,
+  parseGuestNics,
+  parseVlan,
+} from './_inventory.mjs'
 
 // shaped as the SOAP library returns them: the nested references and types are not normalized
 const typed = (type, value) => ({ attributes: { 'xsi:type': type }, ...value })
@@ -39,6 +46,7 @@ const DEVICES = {
       key: '4000',
       macAddress: '00:50:56:aa:bb:cc',
       addressType: 'assigned',
+      slotInfo: typed('VirtualDevicePciBusSlotInfo', { pciSlotNumber: '192' }),
       backing: typed('VirtualEthernetCardNetworkBackingInfo', { network: ref('Network', 'network-13') }),
     }),
     typed('VirtualE1000e', {
@@ -89,6 +97,14 @@ describe('parseDevices', function () {
     )
   })
 
+  it('reports the PCI slot of a card, when the host assigned one', function () {
+    const { nics } = parseDevices(DEVICES)
+    assert.deepEqual(
+      nics.map(({ pciSlotNumber }) => pciSlotNumber),
+      [192, undefined]
+    )
+  })
+
   it('does not fail on a VM without devices', function () {
     assert.deepEqual(parseDevices(undefined), { disks: [], nics: [] })
   })
@@ -98,6 +114,39 @@ describe('parseDevices', function () {
       VirtualDevice: typed('VirtualDisk', { key: '2001', controllerKey: '999', unitNumber: '0', capacityInKB: '1' }),
     })
     assert.equal(disks[0].key, 'device-2001')
+  })
+})
+
+describe('parseGuestNics', function () {
+  it('reports the addresses of each card, by device key', function () {
+    const nics = parseGuestNics({
+      GuestNicInfo: [
+        typed('GuestNicInfo', {
+          macAddress: '00:50:56:aa:bb:cc',
+          deviceConfigId: '4000',
+          ipAddress: ['10.0.0.5'],
+          ipConfig: {
+            ipAddress: [
+              { ipAddress: '10.0.0.5', prefixLength: '24' },
+              { ipAddress: 'fe80::1', prefixLength: '64' },
+            ],
+          },
+        }),
+        // older tools only fill the deprecated list
+        typed('GuestNicInfo', { macAddress: '00:50:56:aa:bb:cd', deviceConfigId: '4001', ipAddress: '10.0.1.5' }),
+        // a card of the guest only
+        typed('GuestNicInfo', { macAddress: '02:00:00:00:00:01', deviceConfigId: '-1' }),
+      ],
+    })
+    assert.deepEqual(nics, [
+      { key: '4000', macAddress: '00:50:56:aa:bb:cc', addresses: ['10.0.0.5', 'fe80::1'] },
+      { key: '4001', macAddress: '00:50:56:aa:bb:cd', addresses: ['10.0.1.5'] },
+      { key: undefined, macAddress: '02:00:00:00:00:01', addresses: [] },
+    ])
+  })
+
+  it('does not fail without tools', function () {
+    assert.deepEqual(parseGuestNics(undefined), [])
   })
 })
 
@@ -158,5 +207,74 @@ describe('findDatacenter', function () {
       ['group-b', 'group-a'],
     ])
     assert.equal(findDatacenter('group-a', loop, datacenterIds), undefined)
+  })
+})
+
+describe('buildInventory', function () {
+  const EMPTY = {
+    about: {},
+    datacenters: {},
+    clusters: {},
+    hosts: {},
+    datastores: {},
+    networks: {},
+    portgroups: {},
+    folders: {},
+    computeResources: {},
+  }
+
+  it('reads secure boot from the boot options, absent before vSphere 6.5', function () {
+    const { vms } = buildInventory({
+      ...EMPTY,
+      vms: {
+        'vm-65': { 'config.bootOptions': { efiSecureBootEnabled: 'true' } },
+        // ESXi 6.0: the boot options have no `efiSecureBootEnabled`
+        'vm-60': { 'config.bootOptions': { bootDelay: '0' } },
+        'vm-none': {},
+      },
+    })
+    assert.deepEqual(
+      vms.map(({ id, secureBoot }) => ({ id, secureBoot })),
+      [
+        { id: 'vm-65', secureBoot: true },
+        { id: 'vm-60', secureBoot: false },
+        { id: 'vm-none', secureBoot: false },
+      ]
+    )
+  })
+
+  it('gives each disk the url of its datastore, as the import records it on a VDI', function () {
+    const disk = (key, unitNumber, datastore) => ({
+      attributes: { 'xsi:type': 'VirtualDisk' },
+      key,
+      unitNumber,
+      capacityInBytes: '1024',
+      backing: { fileName: '[ds] vm/vm.vmdk', datastore },
+    })
+    const { vms } = buildInventory({
+      ...EMPTY,
+      datastores: {
+        // a vCenter and an ESXi do not write the url the same way
+        'datastore-1': { summary: { url: 'ds:///vmfs/volumes/uuid-1/' } },
+        'datastore-2': { summary: { url: '/vmfs/volumes/uuid-2' } },
+        // an inaccessible datastore can come without its summary
+        'datastore-3': {},
+      },
+      vms: {
+        'vm-1': {
+          'config.hardware.device': {
+            VirtualDevice: [
+              disk('2000', '0', 'datastore-1'),
+              disk('2001', '1', 'datastore-2'),
+              disk('2002', '2', 'datastore-3'),
+            ],
+          },
+        },
+      },
+    })
+    assert.deepEqual(
+      vms[0].disks.map(({ datastoreUrl }) => datastoreUrl),
+      ['/vmfs/volumes/uuid-1', '/vmfs/volumes/uuid-2', undefined]
+    )
   })
 })

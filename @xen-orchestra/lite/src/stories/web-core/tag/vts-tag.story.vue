@@ -10,7 +10,7 @@
         .help('Tags in the `term=label` form are displayed as a tertiary tag'),
       prop('accent')
         .type('TagAccent')
-        .enum('info', 'neutral', 'success', 'warning', 'danger', 'muted')
+        .enum('brand', 'info', 'neutral', 'success', 'warning', 'danger', 'muted')
         .default('info')
         .widget(),
       prop('variant')
@@ -19,6 +19,7 @@
         .default('secondary')
         .widget()
         .help('Ignored when the tag is displayed as a tertiary tag'),
+      iconProp().help('Ignored when the tag is displayed as a tertiary tag'),
       prop('wrap')
         .bool()
         .widget()
@@ -31,6 +32,6 @@
 
 <script lang="ts" setup>
 import ComponentStory from '@/components/component-story/ComponentStory.vue'
-import { prop } from '@/libs/story/story-param.ts'
+import { iconProp, prop } from '@/libs/story/story-param.ts'
 import VtsTag from '@core/components/tag/VtsTag.vue'
 </script>

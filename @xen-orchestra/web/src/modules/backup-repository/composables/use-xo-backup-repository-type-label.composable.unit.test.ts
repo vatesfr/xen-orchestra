@@ -1,15 +1,11 @@
 import { useXoBackupRepositoryTypeLabel } from '@/modules/backup-repository/composables/use-xo-backup-repository-type-label.composable.ts'
-import { mountComposable } from '@/test/mount-composable.ts'
-import { ref } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { BACKUP_REPOSITORY_TYPE, type BackupRepositoryType } from 'xo-remote-parser'
 
 function mountTypeLabel(type: BackupRepositoryType | undefined) {
-  return mountComposable(() => {
-    const { t } = useI18n()
-
-    return { typeLabel: useXoBackupRepositoryTypeLabel(type), t }
-  }).wrapper.vm
+  return mountComposableWithI18n(() => ({
+    typeLabel: useXoBackupRepositoryTypeLabel().getBackupRepositoryTypeLabel(type),
+  }))
 }
 
 describe('useXoBackupRepositoryTypeLabel', () => {
@@ -37,18 +33,5 @@ describe('useXoBackupRepositoryTypeLabel', () => {
     const result = mountTypeLabel(undefined)
 
     expect(result.typeLabel).toBe(result.t('unknown'))
-  })
-
-  it('reacts to changes of the source type', () => {
-    const type = ref<BackupRepositoryType | undefined>(BACKUP_REPOSITORY_TYPE.NFS)
-    const { wrapper } = mountComposable(() => {
-      const { t } = useI18n()
-
-      return { typeLabel: useXoBackupRepositoryTypeLabel(type), t }
-    })
-
-    type.value = BACKUP_REPOSITORY_TYPE.S3
-
-    expect(wrapper.vm.typeLabel).toBe(wrapper.vm.t('s3'))
   })
 })

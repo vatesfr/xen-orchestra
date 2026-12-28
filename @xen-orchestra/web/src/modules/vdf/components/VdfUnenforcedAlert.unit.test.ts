@@ -5,6 +5,7 @@ import type { useVdfUnenforced } from '@/modules/vdf/remote-resources/use-vdf-un
 import type { VdfUnenforced } from '@/modules/vdf/types.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockModule } from '@/test/spy-on-module.ts'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import { formatDateTime } from '@core/utils/time.util.ts'
 import { mount } from '@vue/test-utils'
@@ -13,13 +14,13 @@ import { ref } from 'vue'
 // vdf#141: hosts whose firewall agent can't enforce while protected VMs run
 // there, as the plugin lists them for the current user
 
-const { state } = vi.hoisted(() => ({ state: { enabled: true, canRead: true } }))
+const state = { enabled: true, canRead: true }
 
-vi.mock(import('@/modules/vdf/composables/vdf-availability.composable.ts'), () => ({
+mockModule(import('@/modules/vdf/composables/vdf-availability.composable.ts'), () => ({
   useVdfAvailability: (() => ({ isVdfEnabled: ref(state.enabled) })) as unknown as typeof useVdfAvailability,
 }))
 
-vi.mock(import('@/modules/vdf/composables/vdf-rights.composable.ts'), () => ({
+mockModule(import('@/modules/vdf/composables/vdf-rights.composable.ts'), () => ({
   useVdfFirewallRights: (() => ({
     can: (action: string) => action !== 'read' || state.canRead,
   })) as unknown as typeof useVdfFirewallRights,
@@ -67,7 +68,7 @@ const UNENFORCED: VdfUnenforced = {
   ],
 }
 
-vi.mock(import('@/modules/vdf/remote-resources/use-vdf-unenforced.ts'), () => ({
+mockModule(import('@/modules/vdf/remote-resources/use-vdf-unenforced.ts'), () => ({
   useVdfUnenforced: (() => ({ unenforced: ref(UNENFORCED) })) as unknown as typeof useVdfUnenforced,
 }))
 

@@ -27,7 +27,7 @@ body:
     id: xoa-channel
     attributes:
       label: Which release channel?
-      description: please consider creating a support ticket in [your dedicated support area](https://xen-orchestra.com/#!/member/support)
+      description: please consider creating a support ticket in [your dedicated support area](https://account.vates.tech/#/support)
       options:
         - stable
         - latest

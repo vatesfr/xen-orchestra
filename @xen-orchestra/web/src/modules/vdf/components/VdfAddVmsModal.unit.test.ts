@@ -2,9 +2,10 @@ import VdfAddVmsModal from '@/modules/vdf/components/VdfAddVmsModal.vue'
 import type { useVdfMonitorShadows } from '@/modules/vdf/composables/vdf-monitor-shadows.composable.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockModule } from '@/test/spy-on-module.ts'
 import { mount } from '@vue/test-utils'
 
-vi.mock(import('@/modules/vdf/composables/vdf-monitor-shadows.composable.ts'), () => ({
+mockModule(import('@/modules/vdf/composables/vdf-monitor-shadows.composable.ts'), () => ({
   useVdfMonitorShadows: (() => ({
     shadowsIn: () => [],
     shadowText: () => '',

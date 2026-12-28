@@ -11,12 +11,12 @@ export const useXoPluginConfigureJob = defineJob('plugin.configure', [xoPluginAr
       await fetchPut(`plugins/${plugin.id}/configuration`, configuration ?? {})
     },
     validate(isRunning, plugin) {
-      if (plugin === undefined) {
-        throw new JobError(t('job:plugin-configure:missing-plugin'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:edit:in-progress'))
+      }
+
+      if (plugin === undefined) {
+        throw new JobError(t('job:plugin-configure:missing-plugin'))
       }
 
       if (plugin.configurationSchema === undefined) {

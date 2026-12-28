@@ -1,11 +1,12 @@
 <template>
-  <slot :is-open :open name="trigger" />
+  <slot :bindings="triggerBindings" :is-open :open name="trigger" />
   <Teleport to="body">
-    <Transition name="slide">
+    <Transition name="mobile-panel">
       <UiPanel
         v-if="isOpen"
+        :id="dialogId"
         :aria-labelledby="titleId"
-        :style="{ transition: transformTransition }"
+        :style="{ transition: PANEL_TRANSFORM_TRANSITION }"
         aria-modal="true"
         class="vts-mobile-menu"
         role="dialog"
@@ -36,11 +37,11 @@
 
 <script lang="ts" setup>
 import VtsDropdownTitle from '@core/components/dropdown/VtsDropdownTitle.vue'
-import MenuList from '@core/components/menu/MenuList.vue'
+import MenuList, { type MenuTriggerBindings } from '@core/components/menu/MenuList.vue'
 import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import UiPanel from '@core/components/ui/panel/UiPanel.vue'
 import { useOverlayStore } from '@core/packages/overlay/use-overlay-store.ts'
-import { PANEL_TRANSITION_DURATION } from '@core/stores/panel.store.ts'
+import { PANEL_TRANSFORM_TRANSITION } from '@core/stores/panel.store.ts'
 import { IK_CLOSE_MENU, IK_MOBILE_MENU } from '@core/utils/injection-keys.util.ts'
 import { onKeyStroke } from '@vueuse/core'
 import { computed, provide, ref, shallowRef, type Slot, useId } from 'vue'
@@ -66,7 +67,7 @@ const emit = defineEmits<{
 
 defineSlots<{
   default(): any
-  trigger(props: { open: () => void; isOpen: boolean }): any
+  trigger(props: { open: () => void; isOpen: boolean; bindings: MenuTriggerBindings }): any
 }>()
 
 const { t } = useI18n()
@@ -75,14 +76,20 @@ const overlayStore = useOverlayStore()
 
 const titleId = useId()
 
+const dialogId = useId()
+
 const isOpen = ref(false)
 const submenus = shallowRef<MobileSubmenu[]>([])
+
+const triggerBindings = computed<MenuTriggerBindings>(() => ({
+  'aria-haspopup': 'dialog',
+  'aria-expanded': isOpen.value,
+  'aria-controls': isOpen.value ? dialogId : undefined,
+}))
 
 const currentSubmenu = computed(() => submenus.value.at(-1))
 
 const backLabel = computed(() => (currentSubmenu.value ? t('action:go-back') : t('action:close')))
-
-const transformTransition = `transform ${PANEL_TRANSITION_DURATION}ms`
 
 function open() {
   submenus.value = []
@@ -135,14 +142,9 @@ provide(IK_MOBILE_MENU, { openSubmenu })
 .vts-mobile-menu {
   position: fixed;
   inset: 0;
-  z-index: 1010;
+  z-index: var(--z-index-panel);
   border: none;
   border-radius: 0;
-
-  &.slide-enter-from,
-  &.slide-leave-to {
-    transform: translateX(100%);
-  }
 
   :deep(> .content) {
     padding: 0;

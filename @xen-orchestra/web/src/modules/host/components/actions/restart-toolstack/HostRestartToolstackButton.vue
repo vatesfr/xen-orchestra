@@ -1,10 +1,11 @@
 <template>
   <MenuItem
-    v-tooltip="!canRestartToolstack && restartToolstackErrorMessage"
+    v-tooltip="!canRestartToolstack && !isRestartToolstackRestricted && restartToolstackErrorMessage"
     accent="neutral"
     :disabled="!canRestartToolstack"
     icon="action:reboot"
     :busy="isRestartingToolstack"
+    :restricted="isRestartToolstackRestricted"
     @click="restartToolstack()"
   >
     {{ t('action:restart-toolstack') }}
@@ -30,6 +31,7 @@ const {
   canRun: canRestartToolstack,
   isRunning: isRestartingToolstack,
   errorMessage: restartToolstackErrorMessage,
+  isRestricted: isRestartToolstackRestricted,
 } = useXoHostRestartToolstackJob(() => host)
 
 const { open: openActionModal } = useActionModal()

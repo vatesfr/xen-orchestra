@@ -10,7 +10,7 @@
           variant="secondary"
           size="small"
         />
-        <VtsActionsMenu placement="bottom-start">
+        <VtsActionsMenu :key="branch.data.id" placement="bottom-start">
           <PoolTreeActions :pool="branch.data" />
         </VtsActionsMenu>
       </template>

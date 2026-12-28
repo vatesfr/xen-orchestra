@@ -12,3 +12,5 @@ export class JobError extends Error {
 }
 
 export class JobRunningError extends JobError {}
+
+export class JobRestrictedError extends JobError {}

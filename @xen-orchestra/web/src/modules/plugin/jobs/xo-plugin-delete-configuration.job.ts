@@ -12,12 +12,12 @@ export const useXoPluginDeleteConfigurationJob = defineJob('plugin.delete-config
       await fetchDelete(`plugins/${plugin.id}/configuration`)
     },
     validate(isRunning, plugin) {
-      if (plugin === undefined) {
-        throw new JobError(t('job:plugin-delete-configuration:missing-plugin'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:delete:in-progress'))
+      }
+
+      if (plugin === undefined) {
+        throw new JobError(t('job:plugin-delete-configuration:missing-plugin'))
       }
 
       if (plugin.configuration === undefined) {

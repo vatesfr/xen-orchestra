@@ -6,18 +6,17 @@ import {
 import { ApiError } from '@/shared/error/api.error.ts'
 import { t } from '@/test/i18n.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
+import { mockModule } from '@/test/spy-on-module.ts'
 import type { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 
 // vdf#141: a start, resume or migration the firewall refuses, and its
 // override (bypassFirewallCheck) for the users it allows
 
 // every modal opened (confirm or info) answers with `answer`, once `release` is called
-const { opened, modal } = vi.hoisted(() => ({
-  opened: [] as Record<string, unknown>[],
-  modal: { answer: 'onConfirm', release: Promise.resolve() as Promise<unknown> },
-}))
+const opened: Record<string, unknown>[] = []
+const modal = { answer: 'onConfirm', release: Promise.resolve() as Promise<unknown> }
 
-vi.mock(import('@core/packages/overlay/use-overlay.ts'), () => ({
+mockModule(import('@core/packages/overlay/use-overlay.ts'), () => ({
   useOverlay: (() => ({
     open: async ({ props }: { props: Record<string, unknown> }) => {
       opened.push(props)

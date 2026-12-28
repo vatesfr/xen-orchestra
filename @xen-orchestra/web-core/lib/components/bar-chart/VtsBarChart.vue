@@ -123,7 +123,8 @@ const extent = computed(() => {
   }
 })
 
-const valueOf = (value: number | null | undefined) => (value === null || value === undefined || isNaN(value) ? null : value)
+const valueOf = (value: number | null | undefined) =>
+  value === null || value === undefined || isNaN(value) ? null : value
 
 const option = computed<EChartsOption>(() => ({
   legend: {

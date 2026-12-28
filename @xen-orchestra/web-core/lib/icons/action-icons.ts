@@ -4,16 +4,19 @@ import { faCopy, faSquare as checkboxEmpty, type IconDefinition } from '@fortawe
 import {
   faAdd,
   faArrowCircleRight,
+  faArrowDown,
   faArrowDownLong,
   faArrowRight,
   faArrowRotateLeft,
   faArrowRotateRight,
+  faArrowUp,
   faArrowUpLong,
   faArrowUpRightFromSquare,
   faBan,
   faBars,
   faBolt,
   faCamera,
+  faCheckDouble,
   faCircle,
   faClone,
   faClose,
@@ -153,6 +156,8 @@ export const actionIcons = defineIconPack({
     color: 'var(--color-neutral-txt-primary)',
     rotate: 90,
   },
+  'move-down': constructIcon(faArrowDown),
+  'move-up': constructIcon(faArrowUp),
   'import-export': [
     {
       icon: faArrowUpLong,
@@ -190,6 +195,7 @@ export const actionIcons = defineIconPack({
   migrate: constructIcon(faRoute),
   snapshot: constructIcon(faCamera),
   download: constructIcon(faDownload),
+  'force-download': constructBadgedIcon(faDownload, faBolt),
   'health-check': constructIcon(faHeart),
   evacuate: constructIcon(faArrowCircleRight),
   'emergency-shutdown': [
@@ -207,4 +213,5 @@ export const actionIcons = defineIconPack({
       size: 10,
     },
   ],
+  read: constructIcon(faCheckDouble),
 })

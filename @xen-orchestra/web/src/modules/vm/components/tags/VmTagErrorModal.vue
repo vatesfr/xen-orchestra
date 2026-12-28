@@ -1,23 +1,27 @@
 <template>
-  <UiModal accent="danger" icon="status:danger-picto" @confirm="emit('confirm')" @dismiss="emit('confirm')">
-    <template #title>{{ title }}</template>
+  <VdfContentModal accent="danger" size="medium" @confirm="emit('confirm')" @dismiss="emit('confirm')">
+    <template #title>{{ t('error') }}</template>
 
-    <template #content>{{ description }}</template>
+    <template #content>
+      <div v-for="{ title, description } of errors" :key="title">
+        <strong>{{ title }}</strong>
+        <p>{{ description }}</p>
+      </div>
+    </template>
 
     <template #buttons>
       <VtsOverlayConfirmButton>{{ t('action:close') }}</VtsOverlayConfirmButton>
     </template>
-  </UiModal>
+  </VdfContentModal>
 </template>
 
 <script lang="ts" setup>
+import VdfContentModal from '@/modules/vdf/components/VdfContentModal.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
-import UiModal from '@core/components/ui/modal/UiModal.vue'
 import { useI18n } from 'vue-i18n'
 
 defineProps<{
-  title: string
-  description: string
+  errors: { title: string; description: string }[]
 }>()
 
 const emit = defineEmits<{

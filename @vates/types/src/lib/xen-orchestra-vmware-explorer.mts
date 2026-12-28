@@ -53,6 +53,8 @@ export type VmwareVmDisk = {
   label: string
   capacity: number
   datastore?: string
+  /** `/vmfs/volumes/<uuid>`, the normalized `summary.url` of its datastore */
+  datastoreUrl?: string
   diskMode?: string
   rdm: boolean
   encrypted: boolean
@@ -67,6 +69,8 @@ export type VmwareVmNic = {
   macAddress?: string
   addressType?: string
   network?: string
+  /** what the predictable name of the card in the guest derives from (192 → `ens192`) */
+  pciSlotNumber?: number
 }
 
 export type VmwareVm = {

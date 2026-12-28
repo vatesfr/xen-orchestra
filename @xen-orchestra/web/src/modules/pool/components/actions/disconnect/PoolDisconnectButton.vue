@@ -4,6 +4,7 @@
     icon="action:disconnect"
     :busy="isDisconnectingServer"
     :disabled="!canDisconnectServer"
+    :restricted="isDisconnectServerRestricted"
     @click="disconnectServer()"
   >
     {{ t('action:disconnect-pool') }}
@@ -27,5 +28,6 @@ const { serverByPool } = useXoServerCollection()
 
 const serverId = computed(() => serverByPool.value.get(poolId)?.[0]?.id ?? ('' as XoServer['id']))
 
-const { disconnectServer, canDisconnectServer, isDisconnectingServer } = useServerDisconnect(serverId)
+const { disconnectServer, canDisconnectServer, isDisconnectingServer, isDisconnectServerRestricted } =
+  useServerDisconnect(serverId)
 </script>

@@ -1,5 +1,11 @@
 <template>
-  <VtsDeleteButton :hint="t('vif-connected')" :disabled="!canDeleteVifs" :busy="isDeletingVifs" @click="deleteVifs()" />
+  <VtsDeleteButton
+    :hint="t('vif-connected')"
+    :disabled="!canDeleteVifs"
+    :busy="isDeletingVifs"
+    :restricted="isDeleteVifsRestricted"
+    @click="deleteVifs()"
+  />
 </template>
 
 <script lang="ts" setup>
@@ -14,5 +20,5 @@ const { vif } = defineProps<{
 
 const { t } = useI18n()
 
-const { deleteVifs, canDeleteVifs, isDeletingVifs } = useVifDelete(() => [vif])
+const { deleteVifs, canDeleteVifs, isDeletingVifs, isDeleteVifsRestricted } = useVifDelete(() => [vif])
 </script>

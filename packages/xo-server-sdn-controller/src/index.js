@@ -12,6 +12,8 @@ import { invalidParameters, objectAlreadyExists } from 'xo-common/api-errors.js'
 
 import { OvsdbClient } from './protocol/ovsdb-client'
 import { PrivateNetwork } from './private-network/private-network'
+import { createPrivateNetworkRoute } from './private-network/rest-api'
+import { resolvePrivateNetworkPools } from './private-network/resolve-pools'
 import { TlsHelper } from './utils/tls-helper'
 import { instantiateController } from './openflow-controller'
 import { randomBytes } from 'crypto'
@@ -353,15 +355,10 @@ class SDNController extends EventEmitter {
   async load() {
     // ---------------- Private Network method ---------------------------------
 
-    const createPrivateNetwork = params =>
-      this._createPrivateNetwork({
-        encrypted: false,
-        mtu: 0,
-        ...params,
-        vni: ++this._prevVni,
-      })
+    const createPrivateNetwork = params => this._createPrivateNetwork(params)
 
-    createPrivateNetwork.description = 'Creates a pool-wide private network on a selected pool'
+    createPrivateNetwork.description =
+      'Creates a pool-wide private network on a selected pool. Returns the ids of the created networks, one per pool'
     createPrivateNetwork.params = {
       poolIds: {
         type: 'array',
@@ -396,7 +393,7 @@ class SDNController extends EventEmitter {
       direction: { type: 'string' },
       ipRange: { type: 'string' },
       port: { type: 'integer', optional: true },
-      priority: { type: 'integer', minimum: 0, maximum: 65535, optional: true },
+      priority: { type: 'integer', minimum: 1, maximum: 65535, optional: true },
       protocol: { type: 'string' },
       vifId: { type: 'string' },
     }
@@ -416,7 +413,7 @@ class SDNController extends EventEmitter {
 
     const addNetworkRule = params => {
       this._checkTrafficRulePriority(params, params.priority)
-      return this._addNetworkRule(params)
+      return this._addNetworkRule(params, { strict: true })
     }
     addNetworkRule.description = 'Add an ACL rule to a network'
     addNetworkRule.params = {
@@ -424,13 +421,13 @@ class SDNController extends EventEmitter {
       direction: { type: 'string' },
       ipRange: { type: 'string' },
       port: { type: 'integer', optional: true },
-      priority: { type: 'integer', minimum: 0, maximum: 65535, optional: true },
+      priority: { type: 'integer', minimum: 1, maximum: 65535, optional: true },
       protocol: { type: 'string' },
       networkId: { type: 'string' },
     }
     addNetworkRule.permission = 'admin'
 
-    const deleteNetworkRule = params => this._deleteNetworkOfRule(params)
+    const deleteNetworkRule = params => this._deleteNetworkOfRule(params, true, { strict: true })
     deleteNetworkRule.description = 'Delete an ACL rule from a network'
     deleteNetworkRule.params = {
       direction: { type: 'string' },
@@ -456,7 +453,12 @@ class SDNController extends EventEmitter {
       },
     })
 
-    this._cleaners.push(this._xo.registerRestRoutes(createRestRoutes(this), '/plugins/sdn-controller'))
+    this._cleaners.push(
+      this._xo.registerRestRoutes(
+        [...createRestRoutes(this), createPrivateNetworkRoute(this)],
+        '/plugins/sdn-controller'
+      )
+    )
 
     forOwn(this._xo.getAllXapis(), xapi => {
       if (xapi.status === 'connected') {
@@ -720,6 +722,9 @@ class SDNController extends EventEmitter {
   // ===========================================================================
 
   // Run before anything is written, as the rule methods log their errors instead of throwing them
+  //
+  // 0 is refused, as XAPI reserves it. The delete methods still take it: a rule may have been given it
+  // before it was refused
   _checkTrafficRulePriority({ networkId, vifId }, priority) {
     if (this.#staticConfig.useDirectChannel) {
       if (priority !== undefined) {
@@ -733,8 +738,8 @@ class SDNController extends EventEmitter {
     if (priority === undefined) {
       return
     }
-    if (!Number.isInteger(priority) || priority < 0 || priority > 65535) {
-      throw invalidParameters(`traffic rule priority must be an integer from 0 to 65535, not ${priority}`)
+    if (!Number.isInteger(priority) || priority < 1 || priority > 65535) {
+      throw invalidParameters(`traffic rule priority must be an integer from 1 to 65535, not ${priority}`)
     }
     networkId ??= this._xo.getObject(vifId, 'VIF').$network
     const ruleWithPriority = listNetworkRules(this._xo, networkId).find(rule => rule.priority === priority)
@@ -801,10 +806,16 @@ class SDNController extends EventEmitter {
     }
   }
 
-  async _addNetworkRule({ networkId, allow, direction, ipRange = '', port, priority, protocol }) {
+  // strict: as _addRule's
+  async _addNetworkRule(
+    { networkId, allow, direction, ipRange = '', port, priority, protocol },
+    { strict = false } = {}
+  ) {
     try {
       const network = this._xo.getXapiObject(this._xo.getObject(networkId, 'network'))
       assert(network.$PIFs.length > 0, 'Network needs to be plugged to add a rule')
+
+      await this._setPoolControllerIfNeeded(network.$pool)
 
       const networkRules = JSON.parse(network.other_config['xo:sdn-controller:of-rules'] || '[]').map(JSON.parse)
 
@@ -868,6 +879,9 @@ class SDNController extends EventEmitter {
       } catch (error) {
         if (error.code === 'HOST_OFFLINE') {
           log.info('addNetworkRule: Ignoring HOST_OFFLINE', { network: networkId })
+        } else if (strict && !this.#staticConfig.useDirectChannel) {
+          // the XAPI plugin failed: the rule isn't recorded
+          throw error
         } else {
           // continue on error: it could be normal to fail
           // (if no port where to apply the rule for example)
@@ -892,6 +906,9 @@ class SDNController extends EventEmitter {
         ipRange,
         direction,
       })
+      if (strict) {
+        throw error
+      }
     }
   }
 
@@ -969,13 +986,17 @@ class SDNController extends EventEmitter {
     }
   }
 
+  // strict: as _deleteRule's
   async _deleteNetworkOfRule(
     { direction, ipRange = '', port, priority, protocol, networkId },
-    updateOtherConfig = true
+    updateOtherConfig = true,
+    { strict = false } = {}
   ) {
     try {
       let network = this._xo.getXapiObject(this._xo.getObject(networkId, 'network'))
       assert(network.$PIFs.length > 0, 'Network needs to be plugged to delete a rule')
+
+      await this._setPoolControllerIfNeeded(network.$pool)
 
       const networkRules = JSON.parse(network.other_config['xo:sdn-controller:of-rules'] || '[]').map(JSON.parse)
 
@@ -1012,7 +1033,7 @@ class SDNController extends EventEmitter {
           log.info('deleteNetworkOfRule: Ignoring HOST_OFFLINE', { network: networkId })
         } else {
           log.error('deleteNetworkOfRule: error while deleting OpenFlow rule', error)
-          if (this.#staticConfig.useDirectChannel === false) {
+          if (!this.#staticConfig.useDirectChannel) {
             // means that the xapi python plugin failed
             throw error
           }
@@ -1050,44 +1071,46 @@ class SDNController extends EventEmitter {
         ipRange,
         direction,
       })
+      if (strict) {
+        throw error
+      }
     }
   }
 
   // ---------------------------------------------------------------------------
 
+  // The parameters are all checked before the first network is created: the networks of the pools before a failure
+  // would stay
+  //
+  // The MTU is checked here for both APIs: the REST body can only declare a number, and XAPI reads an MTU of 0 or less
+  // as 1500, so a negative one would silently become the default
+  //
+  // With the XAPI plugin (useDirectChannel: false), a host without sdncontroller.py fails in
+  // _getOrCreateOfChannel: it is called on every host before the first network is created, and the
+  // loop reuses the channels it cached
   async _createPrivateNetwork({
     poolIds,
     pifIds,
     name,
     description,
     encapsulation,
-    vni,
-    encrypted,
-    mtu,
+    encrypted = false,
+    mtu = 0,
     preferredCenterId,
   }) {
-    const pools = poolIds.map(id => this._xo.getXapiObject(id, 'pool'))
-
-    let preferredCenter
-    if (preferredCenterId !== undefined) {
-      preferredCenter = this._xo.getXapiObject(this._xo.getObject(preferredCenterId, 'host'))
-
-      // Put pool of preferred center first
-      const preferredCenterPoolUuid = preferredCenter.$pool.uuid
-      const i = pools.findIndex(pool => pool.uuid === preferredCenterPoolUuid)
-      assert.notStrictEqual(i, -1)
-      poolIds[i] = poolIds[0]
-      poolIds[0] = preferredCenterPoolUuid
+    if (!Number.isInteger(mtu) || mtu < 0) {
+      throw invalidParameters(`MTU must be a non-negative integer, not ${mtu}`)
     }
+    const { poolPifs, preferredCenter } = resolvePrivateNetworkPools(this._xo, { poolIds, pifIds, preferredCenterId })
+    await asyncEach(
+      poolPifs.flatMap(([pool]) => Object.values(pool.$xapi.objects.indexes.type.host ?? {})),
+      host => this._getOrCreateOfChannel(host)
+    )
 
+    const vni = ++this._prevVni
     const privateNetwork = new PrivateNetwork(this, uuidv4(), preferredCenter)
-    for (const pool of pools) {
-      const pifId = pifIds.find(id => {
-        const pif = this._xo.getXapiObject(this._xo.getObject(id, 'PIF'))
-        return pif.$pool.$ref === pool.$ref
-      })
-      const pif = this._xo.getXapiObject(this._xo.getObject(pifId, 'PIF'))
-
+    const networkIds = []
+    for (const [pool, pif] of poolPifs) {
       // Create the private network
       const createdNetworkRef = await pool.$xapi.call('network.create', {
         name_label: name,
@@ -1128,7 +1151,9 @@ class SDNController extends EventEmitter {
       if (privateNetwork.center !== undefined) {
         this._starCenters.set(privateNetwork.center.$id, privateNetwork.center.$ref)
       }
+      networkIds.push(createdNetwork.$id)
     }
+    return networkIds
   }
 
   // ---------------------------------------------------------------------------

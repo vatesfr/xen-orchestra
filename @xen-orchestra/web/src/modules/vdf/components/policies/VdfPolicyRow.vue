@@ -161,7 +161,13 @@ import { useI18n } from 'vue-i18n'
 
 // A policy's section header in the rule base: what it protects, its
 // default, and where it isn't enforced (quiet when it is everywhere)
-const { entry, realization, spread, scopeId, publishedMonitored = false } = defineProps<{
+const {
+  entry,
+  realization,
+  spread,
+  scopeId,
+  publishedMonitored = false,
+} = defineProps<{
   scopeId: VdfScopeId
   entry: VdfRuleBasePolicy
   columns: number

@@ -306,7 +306,7 @@
     <VdfOverviewOnboarding v-if="publishedDocument.policies.length === 0" :pool-id="pool.id" />
 
     <!-- vdf#103: what the agents say of the DHCP servers and routers -->
-    <VdfServicesStatus :pool-id="pool.id" :link="{ name: '/pool/[id]/firewall/settings', params: { id: pool.id } }" />
+    <VdfServicesStatus :pool-id="pool.id" show-link />
 
     <UiCard v-if="publishedDocument.policies.length > 0">
       <UiTitle>

@@ -12,11 +12,7 @@ export function useVdfOutsideText() {
     t(`firewall:outside:${outsideKind(change)}`, { xo: change.owner?.name ?? '?' })
 
   const seen = (change: VdfOutsideChange) =>
-    t(
-      'firewall:outside:seen',
-      { n: change.times, date: formatDateTime(change.lastSeenAt) },
-      change.times
-    )
+    t('firewall:outside:seen', { n: change.times, date: formatDateTime(change.lastSeenAt) }, change.times)
 
   return { describe, seen, full: (change: VdfOutsideChange) => `${describe(change)} ${seen(change)}` }
 }

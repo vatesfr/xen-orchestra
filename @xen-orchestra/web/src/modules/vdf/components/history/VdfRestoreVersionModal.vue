@@ -44,9 +44,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const publishedLabel = computed(() =>
-  publishedAt === null
-    ? t('firewall:history:before-history')
-    : formatDateTime(publishedAt)
+  publishedAt === null ? t('firewall:history:before-history') : formatDateTime(publishedAt)
 )
 </script>
 

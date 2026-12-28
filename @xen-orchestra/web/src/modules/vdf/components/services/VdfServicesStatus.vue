@@ -1,9 +1,11 @@
 <template>
-  <component :is="link === undefined ? 'div' : UiCard" v-if="!isEmptyReport(report)" class="vdf-services-status">
-    <UiTitle v-if="link !== undefined">
+  <component :is="!showLink ? 'div' : UiCard" v-if="!isEmptyReport(report)" class="vdf-services-status">
+    <UiTitle v-if="showLink">
       {{ t('firewall:services') }}
       <template #action>
-        <UiLink :to="link" size="medium">{{ t('firewall:services:manage') }}</UiLink>
+        <UiLink :to="{ name: '/pool/[id]/firewall/settings', params: { id: poolId } }" size="medium">
+          {{ t('firewall:services:manage') }}
+        </UiLink>
       </template>
     </UiTitle>
     <!-- no service of a kind declared: today's trust in what comes from outside -->
@@ -77,7 +79,6 @@ import UiTag from '@core/components/ui/tag/UiTag.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { RouteLocationRaw } from 'vue-router'
 
 // What the pool's agents say of the infrastructure services (vdf#103):
 // kinds no service declares, bridges where forged MACs aren't dropped,
@@ -96,7 +97,7 @@ const {
   // the service declaring a sampled source now (its address), if any
   declaredBy?: (kind: VdfServiceKind, src: string) => string | undefined
   // a card of its own, linking to where services are declared (overview)
-  link?: RouteLocationRaw
+  showLink?: boolean
 }>()
 
 const emit = defineEmits<{

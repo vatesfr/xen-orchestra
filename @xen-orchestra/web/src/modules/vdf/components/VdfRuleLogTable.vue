@@ -6,7 +6,7 @@
           {{ t(`firewall:log:verdict:${option}`) }}
         </UiRadioButton>
       </UiRadioButtonGroup>
-      <UiQuerySearchBar class="search" @search="value => (search = value)" />
+      <UiQuerySearchBar v-model="search" class="search" />
       <VdfLiveIndicator v-if="paused === undefined" v-model:paused="isPaused" :label="t('firewall:log:refreshing')" />
     </div>
     <UiAlert v-if="hasRuleLogError && isRuleLogReady" accent="warning">

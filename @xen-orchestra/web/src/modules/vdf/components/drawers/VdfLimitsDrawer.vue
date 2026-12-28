@@ -25,7 +25,7 @@
         >
           <UiInput
             v-model.number="form.maxConnPerVIF"
-            :accent="ceilingField.error ? 'danger' : 'brand'"
+            :accent="ceilingField.error ? 'danger' : 'neutral'"
             type="number"
             min="1"
             required
@@ -43,7 +43,7 @@
         >
           <UiInput
             v-model.number="form.newConnPerSec"
-            :accent="meterField.error ? 'danger' : 'brand'"
+            :accent="meterField.error ? 'danger' : 'neutral'"
             type="number"
             min="1"
             required

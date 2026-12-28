@@ -11,12 +11,7 @@
           <div class="title-actions">
             <VdfSwitch v-if="hasHits" v-model="showHits">{{ t('firewall:show-hits') }}</VdfSwitch>
             <!-- the report of the policies in monitor mode: a pool's (vdf#13) -->
-            <UiLink
-              v-if="monitorRoute !== undefined"
-              :to="monitorRoute"
-              size="medium"
-              icon="fa:eye"
-            >
+            <UiLink v-if="monitorRoute !== undefined" :to="monitorRoute" size="medium" icon="fa:eye">
               {{ t('firewall:monitor:report') }}
             </UiLink>
             <UiButton variant="primary" accent="brand" size="medium" left-icon="fa:plus" @click="addPolicy()">
@@ -27,7 +22,7 @@
       </UiTitle>
 
       <div class="toolbar">
-        <UiQuerySearchBar class="search" @search="value => (search = value)" />
+        <UiQuerySearchBar v-model="search" class="search" />
         <UiButton
           variant="tertiary"
           accent="brand"
@@ -96,84 +91,84 @@
             @add-policy="tier => addPolicy(tier)"
           />
           <template v-for="tier of block.empty ? [] : block.tiers" :key="tier.value">
-          <VdfTierRow
-            :tier
-            :columns
-            :can-add="search === ''"
-            :reserved="reservedTiers && isReservedTier(tier.value)"
-            @add-policy="addPolicy(tier.value)"
-          />
-          <template v-for="entry of tier.policies" :key="`${entry.policy.name}:${entry.state}`">
-            <VdfPolicyRow
-              :scope-id
-              :entry
+            <VdfTierRow
+              :tier
               :columns
-              :members="membersOf(entry.policy.appliedTo).length"
-              :spread="interfaceSpread(entry.policy.appliedTo)"
-              :group-exists
-              :realization="realizationOf(entry.policy.name)"
-              :highlighted="isPolicyHighlighted(entry)"
-              :anchor-id="policyAnchor(entry.policy.name)"
-              :published-monitored="publishedMonitored.has(entry.policy.name)"
-              :collapsed="isCollapsible(entry) ? !isExpanded(entry) : undefined"
-              @toggle="toggleExpanded(entry.policy.name)"
-              @edit="editPolicy(entry.policy)"
-              @delete="confirmDeletePolicy(entry.policy.name)"
-              @restore="restorePolicy(entry.policy.name)"
-              @move="to => edit(target => movePolicy(target, entry.policy.name, to, isLocked))"
-              @add-rule="editRule(entry.policy.name)"
-              @add-egress-rule="editRule(entry.policy.name, undefined, { egress: true })"
-              @limit-networks="editGroup(entry.policy.appliedTo, undefined, { scoped: true })"
-              @set-mode="mode => setMode(entry.policy.name, mode)"
+              :can-add="search === ''"
+              :reserved="reservedTiers && isReservedTier(tier.value)"
+              @add-policy="addPolicy(tier.value)"
             />
-            <template v-if="!isCollapsible(entry) || isExpanded(entry)">
-            <VdfRuleRow
-              v-for="ruleEntry of entry.rules"
-              :key="`${ruleEntry.rule.id}:${ruleEntry.state}`"
-              :scope-id
-              :entry="ruleEntry"
-              :applied-to="entry.policy.appliedTo"
-              :locked="entry.locked"
-              :in-removed-policy="entry.state === 'removed'"
-              :members-of="memberCount"
-              :ips-of
-              :group-exists
-              :hits="showHits ? (hitsByRule.get(ruleEntry.rule.id) ?? null) : undefined"
-              :highlighted="isRuleHighlighted(entry, ruleEntry)"
-              :anchor-id="ruleAnchor(entry.policy.name, ruleEntry.rule.id)"
-              @edit="editRule(entry.policy.name, ruleEntry.rule)"
-              @delete="confirmDeleteRule(entry.policy.name, ruleEntry.rule.id)"
-              @restore="restoreRule(entry.policy.name, ruleEntry.rule.id)"
-              @move="to => edit(target => moveRule(target, entry.policy.name, ruleEntry.rule.id, to))"
-            />
-            <VdfRuleRow
-              v-for="ruleEntry of entry.egressRules"
-              :key="`${ruleEntry.rule.id}:${ruleEntry.state}`"
-              :scope-id
-              :entry="ruleEntry"
-              :applied-to="entry.policy.appliedTo"
-              :locked="entry.locked"
-              :in-removed-policy="entry.state === 'removed'"
-              :members-of="memberCount"
-              :ips-of
-              :group-exists
-              :hits="showHits ? (hitsByRule.get(ruleEntry.rule.id) ?? null) : undefined"
-              :highlighted="isRuleHighlighted(entry, ruleEntry)"
-              :anchor-id="ruleAnchor(entry.policy.name, ruleEntry.rule.id)"
-              @edit="editRule(entry.policy.name, ruleEntry.rule)"
-              @delete="confirmDeleteRule(entry.policy.name, ruleEntry.rule.id)"
-              @restore="restoreRule(entry.policy.name, ruleEntry.rule.id)"
-              @move="to => edit(target => moveRule(target, entry.policy.name, ruleEntry.rule.id, to))"
-            />
-            <VdfNoMatchRow
-              v-if="hasEgress(entry.policy)"
-              :policy="entry.policy"
-              :columns
-              :removed="entry.state === 'removed'"
-              egress
-            />
+            <template v-for="entry of tier.policies" :key="`${entry.policy.name}:${entry.state}`">
+              <VdfPolicyRow
+                :scope-id
+                :entry
+                :columns
+                :members="membersOf(entry.policy.appliedTo).length"
+                :spread="interfaceSpread(entry.policy.appliedTo)"
+                :group-exists
+                :realization="realizationOf(entry.policy.name)"
+                :highlighted="isPolicyHighlighted(entry)"
+                :anchor-id="policyAnchor(entry.policy.name)"
+                :published-monitored="publishedMonitored.has(entry.policy.name)"
+                :collapsed="isCollapsible(entry) ? !isExpanded(entry) : undefined"
+                @toggle="toggleExpanded(entry.policy.name)"
+                @edit="editPolicy(entry.policy)"
+                @delete="confirmDeletePolicy(entry.policy.name)"
+                @restore="restorePolicy(entry.policy.name)"
+                @move="to => edit(target => movePolicy(target, entry.policy.name, to, isLocked))"
+                @add-rule="editRule(entry.policy.name)"
+                @add-egress-rule="editRule(entry.policy.name, undefined, { egress: true })"
+                @limit-networks="editGroup(entry.policy.appliedTo, undefined, { scoped: true })"
+                @set-mode="mode => setMode(entry.policy.name, mode)"
+              />
+              <template v-if="!isCollapsible(entry) || isExpanded(entry)">
+                <VdfRuleRow
+                  v-for="ruleEntry of entry.rules"
+                  :key="`${ruleEntry.rule.id}:${ruleEntry.state}`"
+                  :scope-id
+                  :entry="ruleEntry"
+                  :applied-to="entry.policy.appliedTo"
+                  :locked="entry.locked"
+                  :in-removed-policy="entry.state === 'removed'"
+                  :members-of="memberCount"
+                  :ips-of
+                  :group-exists
+                  :hits="showHits ? (hitsByRule.get(ruleEntry.rule.id) ?? null) : undefined"
+                  :highlighted="isRuleHighlighted(entry, ruleEntry)"
+                  :anchor-id="ruleAnchor(entry.policy.name, ruleEntry.rule.id)"
+                  @edit="editRule(entry.policy.name, ruleEntry.rule)"
+                  @delete="confirmDeleteRule(entry.policy.name, ruleEntry.rule.id)"
+                  @restore="restoreRule(entry.policy.name, ruleEntry.rule.id)"
+                  @move="to => edit(target => moveRule(target, entry.policy.name, ruleEntry.rule.id, to))"
+                />
+                <VdfRuleRow
+                  v-for="ruleEntry of entry.egressRules"
+                  :key="`${ruleEntry.rule.id}:${ruleEntry.state}`"
+                  :scope-id
+                  :entry="ruleEntry"
+                  :applied-to="entry.policy.appliedTo"
+                  :locked="entry.locked"
+                  :in-removed-policy="entry.state === 'removed'"
+                  :members-of="memberCount"
+                  :ips-of
+                  :group-exists
+                  :hits="showHits ? (hitsByRule.get(ruleEntry.rule.id) ?? null) : undefined"
+                  :highlighted="isRuleHighlighted(entry, ruleEntry)"
+                  :anchor-id="ruleAnchor(entry.policy.name, ruleEntry.rule.id)"
+                  @edit="editRule(entry.policy.name, ruleEntry.rule)"
+                  @delete="confirmDeleteRule(entry.policy.name, ruleEntry.rule.id)"
+                  @restore="restoreRule(entry.policy.name, ruleEntry.rule.id)"
+                  @move="to => edit(target => moveRule(target, entry.policy.name, ruleEntry.rule.id, to))"
+                />
+                <VdfNoMatchRow
+                  v-if="hasEgress(entry.policy)"
+                  :policy="entry.policy"
+                  :columns
+                  :removed="entry.state === 'removed'"
+                  egress
+                />
+              </template>
             </template>
-          </template>
           </template>
         </tbody>
       </VtsTable>

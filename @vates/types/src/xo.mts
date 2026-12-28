@@ -194,12 +194,23 @@ export type XoVmBackupArchive = {
   id: Branded<'vm-backup-archive'>
   type: 'xo-vm-backup'
   backupRepository: XoBackupRepository['id']
-  disks: { id: string; name: string; uuid: XoVdiSnapshot['uuid'] }[]
+  disks: {
+    id: string
+    name: string
+    uuid: XoVdiSnapshot['uuid']
+    sizeOnDisk?: number
+    isDifferencing?: boolean
+  }[]
   isImmutable?: boolean
   jobId: XoVmBackupJob['id']
   mode: XoVmBackupJob['mode']
   scheduleId: XoSchedule['id']
+  /** Size of the backup, may be rewritten by merges */
   size: number
+  /** Space used on the backup repository, if known */
+  sizeOnDisk?: number
+  /** Transferred size */
+  transferredSize?: number
   timestamp: number
   vm: {
     uuid: XoVm['uuid']
@@ -210,10 +221,12 @@ export type XoVmBackupArchive = {
   differencingVhds?: number
   dynamicVhds?: number
   withMemory: boolean
+  tags: string[]
 }
 
+// no `id` here: each archive type brands its own, an intersection of two brands would be `never`
+// and assignable to every other id
 type XoMetadataBackupArchive = {
-  id: Branded<'metadata-backup-archive'>
   backupRepository: XoBackupRepository['id']
   jobId: XoVmBackupJob['id']
   jobName: XoVmBackupJob['name']
@@ -517,8 +530,73 @@ export type XoPlugin =
   | XoVdfPlugin
   | XoWebHooksPlugin
 
+/**
+ * An ISO selected in a browser and streamed from it, which can be inserted in the CD drive of a VM
+ * while the browser stays connected
+ */
+export type XoBrowserMediaSession = {
+  id: Branded<'browser-media'>
+  /** File name of the ISO, as selected in the browser */
+  name: string
+  /** Size of the ISO, in bytes */
+  size: number
+  /** User whose browser serves the ISO */
+  userId: XoUser['id']
+  /** Timestamp of the browser connection */
+  createdAt: number
+  /** Total of the bytes read from the browser */
+  bytesRead: number
+  /** Timestamp of the last read from the browser */
+  lastReadAt?: number
+} & (
+  | {
+      /** Not inserted in any VM */
+      status: 'connected'
+      vmId?: undefined
+      vdiId?: undefined
+      insertedAt?: undefined
+      /** Why the last insertion failed */
+      error?: string
+    }
+  | {
+      /** Being inserted in a VM */
+      status: 'inserting'
+      /** VM the ISO is being inserted in */
+      vmId: XoVm['id']
+      vdiId?: undefined
+      insertedAt?: undefined
+      error?: undefined
+    }
+  | {
+      /** Inserted in the CD drive of a VM */
+      status: 'inserted'
+      /** VM the ISO is inserted in */
+      vmId: XoVm['id']
+      /** VDI inserted in the CD drive of the VM */
+      vdiId: XoVdi['id']
+      /** Timestamp of the end of the insertion */
+      insertedAt: number
+      error?: undefined
+    }
+  | {
+      /** Being ejected, or a failed insertion being undone */
+      status: 'ejecting'
+      /** VM the ISO is ejected from */
+      vmId: XoVm['id']
+      /** VDI inserted in the CD drive of the VM, unless the insertion failed before */
+      vdiId?: XoVdi['id']
+      /** Timestamp of the end of the insertion, unless it failed */
+      insertedAt?: number
+      /** Why the insertion failed */
+      error?: string
+    }
+)
+
 export type XoProxy = {
   id: Branded<'proxy'>
+  /**
+   * @deprecated no replacement for this field
+   */
   url: string
   version?: string
   name: string
@@ -583,7 +661,7 @@ export type XoVmBackupJob = BaseXoJob & {
   proxy?: XoProxy['id']
   mode: 'full' | 'delta'
   remotes?: CMType.IdOr<XoBackupRepository['id']> | string
-  vms: CMType.IdOr<XoVm['id']> | Record<string, unknown>
+  vms: CMType.IdOr<XoVm['id']> | Record<string, unknown> | string
   srs?: CMType.IdOr<XoSr['id']> | string
   type: 'backup'
   settings: {
@@ -600,7 +678,7 @@ export type XoMetadataBackupJobScheduleSettings = {
 }
 export type XoMetadataBackupJob = BaseXoJob & {
   type: 'metadataBackup'
-  pools?: CMType.IdOr<XoPool['id']>
+  pools?: CMType.IdOr<XoPool['id']> | string
   remotes: CMType.IdOr<XoBackupRepository['id']>
   settings: {
     ''?: XoMetadataBackupJobGeneralSettings
@@ -633,6 +711,7 @@ export type XoMirrorBackupJob = BaseXoJob & {
   sourceRemote: XoBackupRepository['id']
   remotes: CMType.IdOr<XoBackupRepository['id']>
   proxy?: XoProxy['id']
+  filter?: { vm: { uuid: { __or: XoVm['id'][] } } } | null
   settings: {
     '': XoMirrorBackupGeneralSettings
     [scheduleId: XoSchedule['id']]: XoMirrorBackupScheduleSettings | undefined
@@ -765,6 +844,7 @@ export type XoTask = {
       | 'backup-job'
       | 'backup-log'
       | 'backup-repository'
+      | 'browser-media'
       | 'group'
       | 'plugin'
       | 'proxy'
@@ -803,7 +883,13 @@ export type XoUser = {
   name?: string
   permission: 'none' | 'admin'
   pw_hash?: string
-  preferences: Record<string, string>
+  preferences: {
+    defaultHomeFilters?: { [type: string]: string }
+    filters?: { [type: string]: { [name: string]: string } }
+    sshKeys?: { key: string; title: string }[]
+    xsCredentials?: { apikey: string; username: string }
+    otp?: string
+  }
   username?: string
 }
 
@@ -904,6 +990,12 @@ export type XoVif = BaseXapiXo & {
    * In kB/s
    */
   rateLimit?: number
+  /**
+   * VLANs this VIF is restricted to, every VLAN when empty
+   *
+   * Missing when the host has no VLAN filtering (xapi < 26.1.16)
+   */
+  trunks?: number[]
   txChecksumming: boolean
   type: 'VIF'
 }
@@ -981,6 +1073,7 @@ export type NonXapiXoRecord =
   | AnyXoJob
   | AnyXoLog
   | XoAuthenticationToken
+  | XoBrowserMediaSession
   | XoGroup
   | XoPlugin
   | XoProxy

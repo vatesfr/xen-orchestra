@@ -47,6 +47,8 @@ const makeXapi = ({
   vbdCreateError,
   // unlike `vbdCreateError`, the VBD exists: `VBD_create` creates it, then fails to plug it
   vbdPlugError,
+  // what each `VBD.unplug` answers, in turn: an error is thrown, anything else succeeds
+  vbdUnplugErrors = [],
   vbdDevice = 'xvdc',
   events,
   cacheSrPluggedOn = APPLIANCE_HOST_REF,
@@ -83,6 +85,17 @@ const makeXapi = ({
         return undefined
       case 'PBD.create':
         return 'OpaqueRef:pbd'
+      case 'VBD.unplug': {
+        const error = vbdUnplugErrors.shift()
+        if (error !== undefined) {
+          throw error
+        }
+        return undefined
+      }
+      case 'VBD.destroy':
+        cacheVdiVbds.delete(args[0])
+        log('cache VBD destroyed')
+        return undefined
       case 'SR.get_VDIs':
         return ['OpaqueRef:vdi']
       case 'SR.get_PBDs':
@@ -138,6 +151,9 @@ const makeXapi = ({
       if (type === 'host' && field === 'address') {
         return '10.20.30.40' // the host's own management address, as XAPI reports it
       }
+      if (type === 'host' && field === 'PIFs') {
+        return ['OpaqueRef:pif-management', 'OpaqueRef:pif-storage']
+      }
       return 'sr-uuid'
     },
     // `@xen-orchestra/xapi` exposes these as methods, not as `call()`s, so they need their own
@@ -163,17 +179,17 @@ const makeXapi = ({
       }
       return VBD_REF
     },
-    async VBD_destroy(ref) {
-      calls.push(['VBD_destroy', ref])
-      cacheVdiVbds.delete(ref)
-      log('cache VBD destroyed')
-    },
     getObjectByRef(ref) {
       assert.ok(ref in records, `unexpected record ${ref}`)
       return records[ref]
     },
     async getRecord(type, ref) {
       calls.push(['getRecord', type, ref])
+      if (type === 'PIF') {
+        return ref === 'OpaqueRef:pif-management'
+          ? { IP: '10.20.30.40', IPv6: ['fd00::40/64'] }
+          : { IP: '10.99.0.40', IPv6: [] }
+      }
       // the driver derives the VDI uuid from the LUN serial, so it differs from
       // the one we asked for
       return { uuid: nVdis > 1 ? `vdi-uuid-${nVdis}` : 'vdi-uuid', sm_config: vdiSmConfig ?? { SCSIid: SCSI_ID } }
@@ -210,6 +226,7 @@ const makeMixin = ({
   listenError,
   advertisedAddress = '192.168.1.8',
   manageFirewall,
+  restrictToHost,
   firewall = makeFirewall(),
   // thrown by the successive opens of the cache device, in order
   cacheDeviceOpenErrors = [],
@@ -228,6 +245,9 @@ const makeMixin = ({
         }
         if (path === 'iscsi.manageFirewall') {
           return manageFirewall
+        }
+        if (path === 'iscsi.restrictToHost') {
+          return restrictToHost
         }
         assert.equal(path, 'iscsi.bindAddress', `unexpected config key ${path}`)
         return config[path]
@@ -481,6 +501,218 @@ describe('mountDisk', () => {
   })
 })
 
+describe('serveBlockDevice', () => {
+  const lun = { open: async () => {}, getSize: () => 1024 * 1024, getBlockSize: () => 512 }
+
+  it('only accepts the addresses of the host, storage networks included', async () => {
+    const { mixin, target } = makeMixin()
+
+    await mixin.serveBlockDevice({ lun, xapi: makeXapi(), hostRef: HOST_REF })
+
+    assert.deepEqual(target.options.allowedInitiatorAddresses, ['10.20.30.40', 'fd00::40', '10.99.0.40'])
+  })
+
+  it('names the address the host connected from when the probe fails because of it', async () => {
+    const { mixin, target } = makeMixin()
+    const xapi = makeXapi({ probeError: new XapiError('SR_BACKEND_FAILURE_141', []) })
+    const listen = target.listen
+    target.listen = async () => {
+      await listen()
+      // the host connects through a NAT
+      target.options.onConnectionRefused('192.168.1.254')
+    }
+
+    await assert.rejects(
+      mixin.mountBlockDevice({ lun, xapi, hostRef: HOST_REF, kind: 'test', nameLabel: 'x', nameDescription: '' }),
+      /from 192\.168\.1\.254, which is not one of its addresses.*restrictToHost = false/
+    )
+  })
+
+  it('accepts any address when iscsi.restrictToHost is false, e.g. behind a NAT', async () => {
+    const { mixin, target } = makeMixin({ restrictToHost: false })
+
+    await mixin.serveBlockDevice({ lun, xapi: makeXapi(), hostRef: HOST_REF })
+
+    assert.equal(target.options.allowedInitiatorAddresses, undefined)
+  })
+
+  it('serves again under the identity of a previous target', async () => {
+    const { mixin, target } = makeMixin()
+    const chap = { user: 'xo-cafebabe', secret: '0123456789abcdef' }
+
+    const served = await mixin.serveBlockDevice({
+      lun,
+      xapi: makeXapi(),
+      hostRef: HOST_REF,
+      kind: 'browser-media',
+      id: 'cafebabe',
+      chap,
+      port: 45678,
+    })
+
+    assert.equal(target.options.port, 45678)
+    assert.equal(target.options.chap, chap)
+    assert.equal(target.options.iqn, 'iqn.2026-07.tech.vates.xo:browser-media-cafebabe')
+    assert.equal(served.iqn, target.options.iqn)
+    assert.deepEqual(served.deviceConfig, {
+      chapuser: chap.user,
+      chappassword: chap.secret,
+      port: '34567', // as the target reports it
+      target: '192.168.1.8',
+      targetIQN: served.iqn,
+    })
+
+    await served.close()
+    assert.equal(target.closed, true)
+  })
+
+  it('closes the firewall rule with the target', async () => {
+    const firewall = makeFirewall()
+    const { mixin } = makeMixin({ manageFirewall: 'ufw', firewall })
+
+    const served = await mixin.serveBlockDevice({ lun, xapi: makeXapi(), hostRef: HOST_REF, id: 'cafebabe' })
+    await served.close()
+
+    const rule = { source: '10.20.30.40', port: 34567, id: 'cafebabe' }
+    assert.deepEqual(
+      firewall.calls.filter(([method]) => method !== 'purge'),
+      [
+        ['open', rule],
+        ['close', rule],
+      ]
+    )
+  })
+})
+
+describe('mountBlockDevice', () => {
+  const makeLun = ({ readOnly } = {}) => ({
+    closed: false,
+    readOnly,
+    open: async () => {},
+    getSize: () => 790626304,
+    getBlockSize: () => 512,
+  })
+
+  it('names the target, the SR and the VDI after the caller, and follows the read-only flag of the LUN', async () => {
+    const { mixin, target } = makeMixin()
+    const xapi = makeXapi()
+    let released = false
+
+    const result = await mixin.mountBlockDevice({
+      lun: makeLun({ readOnly: true }),
+      xapi,
+      hostRef: HOST_REF,
+      kind: 'browser-media',
+      nameLabel: 'debian-13.5.0-amd64-netinst.iso',
+      nameDescription: 'streamed from a browser',
+      smConfig: { 'xo:browser-media': 'session-id' },
+      targetOptions: { maxTransferLength: 1024 * 1024 },
+      release: async () => {
+        released = true
+      },
+    })
+
+    assert.match(result.iqn, /^iqn\.2026-07\.tech\.vates\.xo:browser-media-[0-9a-f]{32}$/)
+    assert.equal(target.options.identity.serial, `xo-browser-media-${result.id}`)
+    assert.equal(target.options.maxTransferLength, 1024 * 1024)
+
+    const srIntroduce = xapi.calls.find(([method]) => method === 'SR.introduce')
+    assert.equal(srIntroduce[2], 'debian-13.5.0-amd64-netinst.iso')
+    assert.equal(srIntroduce[3], 'streamed from a browser')
+    const vdiIntroduce = xapi.calls.find(([method]) => method === 'VDI.introduce')
+    assert.equal(vdiIntroduce[2], 'debian-13.5.0-amd64-netinst.iso')
+    assert.equal(vdiIntroduce[3], 'streamed from a browser')
+    assert.equal(vdiIntroduce[7], true) // read_only
+    assert.equal(vdiIntroduce[13], 790626304)
+    assert.deepEqual(srIntroduce[7], { 'xo:browser-media': 'session-id' }) // sm_config, set atomically
+
+    await mixin.unmountBlockDevice(result.id)
+    assert.equal(target.closed, true)
+    assert.equal(released, true)
+    assert.ok(xapi.calls.some(([method]) => method === 'SR.forget'))
+  })
+
+  it('calls beforeUnmount before forgetting the SR, and keeps the mount when it fails', async () => {
+    const { mixin, target } = makeMixin()
+    const xapi = makeXapi()
+    let failing = true
+    const order = []
+    const { id } = await mixin.mountBlockDevice({
+      lun: makeLun({ readOnly: true }),
+      xapi,
+      hostRef: HOST_REF,
+      kind: 'browser-media',
+      nameLabel: 'iso',
+      nameDescription: '',
+      beforeUnmount: async () => {
+        order.push(['beforeUnmount', xapi.calls.some(([method]) => method === 'SR.forget')])
+        if (failing) {
+          throw new Error('VBD.eject failed')
+        }
+      },
+    })
+
+    await assert.rejects(mixin.unmountBlockDevice(id), /VBD\.eject failed/)
+    // nothing released: forgetting the SR now could leave the host with a datapath on it
+    assert.ok(!xapi.calls.some(([method]) => method === 'SR.forget'))
+    assert.equal(target.closed, false)
+    // a block device is not a disk
+    assert.deepEqual(mixin.listMountedDisks(), [])
+
+    failing = false
+    await mixin.unmountBlockDevice(id)
+    assert.deepEqual(order, [
+      ['beforeUnmount', false],
+      ['beforeUnmount', false],
+    ])
+    assert.ok(xapi.calls.some(([method]) => method === 'SR.forget'))
+    assert.equal(target.closed, true)
+    assert.deepEqual(mixin.listMountedDisks(), [])
+  })
+
+  it('shares a single unmount between concurrent callers, e.g. the stop hook and the owner', async () => {
+    const { mixin } = makeMixin()
+    const xapi = makeXapi()
+    let nBeforeUnmount = 0
+    const { id } = await mixin.mountBlockDevice({
+      lun: makeLun({ readOnly: true }),
+      xapi,
+      hostRef: HOST_REF,
+      kind: 'browser-media',
+      nameLabel: 'iso',
+      nameDescription: '',
+      beforeUnmount: async () => {
+        ++nBeforeUnmount
+        await new Promise(resolve => setTimeout(resolve, 10))
+      },
+    })
+    let nUnmounted = 0
+    mixin.on('unmounted', () => ++nUnmounted)
+
+    await Promise.all([mixin.unmountBlockDevice(id), mixin.unmountBlockDevice(id)])
+
+    assert.equal(nBeforeUnmount, 1)
+    assert.equal(nUnmounted, 1)
+    assert.equal(xapi.calls.filter(([method]) => method === 'SR.forget').length, 1)
+  })
+
+  it('introduces a writable VDI for a writable LUN', async () => {
+    const { mixin } = makeMixin()
+    const xapi = makeXapi()
+
+    await mixin.mountBlockDevice({
+      lun: makeLun(),
+      xapi,
+      hostRef: HOST_REF,
+      kind: 'test',
+      nameLabel: 'disk',
+      nameDescription: '',
+    })
+
+    assert.equal(xapi.calls.find(([method]) => method === 'VDI.introduce')[7], false)
+  })
+})
+
 describe('unmountDisk', () => {
   it('unplugs, forgets, closes the target and releases the caller resources', async () => {
     const { mixin, target } = makeMixin()
@@ -702,7 +934,7 @@ describe('after a reconnection', () => {
 
     assert.deepEqual(disconnected.calls, [])
     const methods = reconnected.calls.map(([method]) => method)
-    assert.ok(methods.includes('VBD_destroy'))
+    assert.ok(methods.includes('VBD.destroy'))
     assert.ok(methods.includes('VDI_destroy'))
   })
 
@@ -721,7 +953,7 @@ describe('after a reconnection', () => {
     assert.deepEqual(disconnectedCache.calls, [])
     assert.deepEqual(
       reconnectedCache.calls.map(([method]) => method),
-      ['VBD_destroy', 'VDI_destroy']
+      ['VBD.unplug', 'VBD.destroy', 'VDI_destroy']
     )
     // the mount itself stays on the connection of its own pool
     assert.equal(xapi.calls.at(-1)[0], 'SR.forget')
@@ -1035,7 +1267,7 @@ describe('the read cache', () => {
     const { id } = await mountDisk(mixin, xapi, { ...CACHE, cacheXapi })
     await mixin.unmountDisk(id)
 
-    const cacheMethods = ['VDI_create', 'VBD_create', 'VBD_destroy', 'VDI_destroy']
+    const cacheMethods = ['VDI_create', 'VBD_create', 'VBD.unplug', 'VBD.destroy', 'VDI_destroy']
     assert.deepEqual(
       cacheXapi.calls.map(([method]) => method).filter(method => cacheMethods.includes(method)),
       cacheMethods
@@ -1096,7 +1328,12 @@ describe('the read cache', () => {
 
     it('on a VBD that cannot be plugged, destroying both although its ref was never returned', async () => {
       const { mixin, events, disk } = makeMixin()
-      const xapi = makeXapi({ events, vbdPlugError: new Error('DEVICE_ALREADY_ATTACHED') })
+      const xapi = makeXapi({
+        events,
+        vbdPlugError: new Error('DEVICE_ALREADY_ATTACHED'),
+        // never plugged, so there is nothing to unplug
+        vbdUnplugErrors: [new XapiError('DEVICE_ALREADY_DETACHED', ['VBD'])],
+      })
 
       await assert.rejects(mountDisk(mixin, xapi, CACHE), /DEVICE_ALREADY_ATTACHED/)
 
@@ -1128,6 +1365,56 @@ describe('the read cache', () => {
     assert.deepEqual(events, ['target closed', 'cache device closed', 'cache VBD destroyed', 'cache VDI destroyed'])
   })
 
+  describe('unplugs the cache VBD cleanly', () => {
+    // a forced unplug removes the backend under the reads udev starts when the device is closed:
+    // they never complete, and the kernel of this appliance hangs
+    const rejected = () => new XapiError('DEVICE_DETACH_REJECTED', ['VBD', 'in use'])
+
+    // lets the pending retries run, past their delay instead of really waiting for it
+    const runRetries = async (t, promise) => {
+      const settled = promise.then(
+        () => true,
+        () => true
+      )
+      const pending = () => new Promise(resolve => setImmediate(resolve, false))
+      while (!(await Promise.race([settled, pending()]))) {
+        t.mock.timers.tick(1e3)
+      }
+      return promise
+    }
+
+    it('never forced, retrying while the kernel still uses the device', async t => {
+      t.mock.timers.enable({ apis: ['setTimeout'] })
+      const { mixin, events } = makeMixin()
+      const xapi = makeXapi({ events, vbdUnplugErrors: [rejected(), rejected()] })
+
+      const { id } = await mountDisk(mixin, xapi, CACHE)
+      xapi.calls.length = 0
+      await runRetries(t, mixin.unmountDisk(id))
+
+      assert.deepEqual(
+        xapi.calls.map(([method]) => method).filter(method => method.startsWith('VBD')),
+        ['VBD.unplug', 'VBD.unplug', 'VBD.unplug', 'VBD.destroy']
+      )
+      assert.ok(events.includes('cache VDI destroyed'))
+    })
+
+    it('leaving the VBD and the VDI rather than forcing it when the kernel keeps refusing', async t => {
+      t.mock.timers.enable({ apis: ['setTimeout'] })
+      const { mixin } = makeMixin()
+      const xapi = makeXapi({ vbdUnplugErrors: Array.from({ length: 10 }, rejected) })
+
+      const { id } = await mountDisk(mixin, xapi, CACHE)
+      xapi.calls.length = 0
+      await assert.rejects(runRetries(t, mixin.unmountDisk(id)), /failed to unmount live mount/)
+
+      const methods = xapi.calls.map(([method]) => method)
+      assert.equal(methods.filter(method => method === 'VBD.unplug').length, 10)
+      assert.ok(!methods.includes('VBD.unplug_force'))
+      assert.ok(!methods.includes('VBD.destroy'))
+    })
+  })
+
   it('destroys the VDI even when closing the target failed', async () => {
     const { mixin, target, events } = makeMixin()
     const xapi = makeXapi({ events })
@@ -1145,7 +1432,8 @@ describe('the read cache', () => {
 
   it('runs every later step when destroying the VBD fails', async () => {
     const { mixin, events } = makeMixin()
-    const xapi = makeXapi({ events })
+    // not a refusal of the kernel, which would be retried
+    const xapi = makeXapi({ events, vbdUnplugErrors: [new Error('still busy')] })
 
     let released = false
     const { id } = await mountDisk(mixin, xapi, {
@@ -1154,9 +1442,6 @@ describe('the read cache', () => {
         released = true
       },
     })
-    xapi.VBD_destroy = async () => {
-      throw new Error('still busy')
-    }
 
     await assert.rejects(
       mixin.unmountDisk(id).catch(error => {

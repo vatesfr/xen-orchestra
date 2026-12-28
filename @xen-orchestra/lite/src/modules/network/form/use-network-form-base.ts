@@ -51,7 +51,7 @@ export function useNetworkFormBase<T extends BaseNetworkFormData>(formData: T, e
   const poolInputBindings = computed(() => ({
     label: t('pool'),
     modelValue: pool.value?.name_label ?? '',
-    disabled: true,
+    readonly: true,
     required: true,
   }))
 

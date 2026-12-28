@@ -32,7 +32,7 @@
         <UiInfo accent="muted" wrap>{{ t(`firewall:rule-form:action:${form.action}`) }}</UiInfo>
 
         <VtsInputWrapper :label="peerText('label')" :message="sourceMessages" wrap-message>
-          <VtsSelect :id="sourceSelectId" accent="brand">
+          <VtsSelect :id="sourceSelectId" accent="neutral">
             <template #default="{ option }">
               <VtsOption :option>
                 <span v-if="option.properties.isNew" class="new-group">
@@ -61,12 +61,12 @@
 
         <div class="row">
           <VtsInputWrapper :label="t('firewall:rule-form:protocol')">
-            <VtsSelect :id="protocolSelectId" accent="brand" />
+            <VtsSelect :id="protocolSelectId" accent="neutral" />
           </VtsInputWrapper>
           <VtsInputWrapper v-if="hasPorts" :label="t('firewall:rule-form:ports')" :message="portsMessages" wrap-message>
             <UiInput
               v-model.trim="form.ports"
-              :accent="portsField.error ? 'danger' : 'brand'"
+              :accent="portsField.error ? 'danger' : 'neutral'"
               :placeholder="t('firewall:rule-form:ports:placeholder')"
               @blur="portsField.onBlur()"
             />
@@ -80,7 +80,7 @@
         <VtsInputWrapper v-if="form.log" :label="t('firewall:rule-form:log-label')">
           <UiInput
             v-model.trim="form.logLabel"
-            accent="brand"
+            accent="neutral"
             :placeholder="t('firewall:rule-form:log-label:placeholder')"
           />
         </VtsInputWrapper>

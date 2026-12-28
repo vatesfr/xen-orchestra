@@ -1,5 +1,10 @@
 <template>
-  <VtsDeleteButton :disabled="!canDeleteSrs" :busy="isDeletingSrs" @click="deleteSrs()" />
+  <VtsDeleteButton
+    :disabled="!canDeleteSrs"
+    :busy="isDeletingSrs"
+    :restricted="isDeleteSrsRestricted"
+    @click="deleteSrs()"
+  />
 </template>
 
 <script lang="ts" setup>
@@ -11,5 +16,5 @@ const { sr } = defineProps<{
   sr: FrontXoSr
 }>()
 
-const { deleteSrs, canDeleteSrs, isDeletingSrs } = useSrDelete(() => [sr])
+const { deleteSrs, canDeleteSrs, isDeletingSrs, isDeleteSrsRestricted } = useSrDelete(() => [sr])
 </script>

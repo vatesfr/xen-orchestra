@@ -5,13 +5,14 @@ import type { FrontXoVif } from '@/modules/vif/remote-resources/use-xo-vif-colle
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
+import { mockModule } from '@/test/spy-on-module.ts'
 
 // vdf#41: the pool overview lists VDF locks not enforced apart, an older
 // agent's included (it counts them among its unlocked VIFs)
 
-const { interfaces } = vi.hoisted(() => ({ interfaces: { value: new Map<string, VdfInterface[]>() } }))
+const interfaces = { value: new Map<string, VdfInterface[]>() }
 
-vi.mock(import('@/modules/vdf/composables/vdf-interfaces.composable.ts'), () => ({
+mockModule(import('@/modules/vdf/composables/vdf-interfaces.composable.ts'), () => ({
   useVdfInterfaces: (() => ({
     interfacesOf: (vm: FrontXoVm) => interfaces.value.get(vm.id) ?? [],
     groupInterfaces: (vm: FrontXoVm) => interfaces.value.get(vm.id) ?? [],

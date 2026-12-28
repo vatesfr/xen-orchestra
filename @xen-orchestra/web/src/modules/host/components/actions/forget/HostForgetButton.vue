@@ -1,10 +1,11 @@
 <template>
   <MenuItem
-    v-tooltip="!canForgetHost && forgetHostErrorMessage"
+    v-tooltip="!canForgetHost && !isForgetHostRestricted && forgetHostErrorMessage"
     accent="danger"
     :disabled="!canForgetHost"
     icon="action:forget"
     :busy="isForgettingHost"
+    :restricted="isForgetHostRestricted"
     @click="forgetHost()"
   >
     {{ t('action:forget') }}
@@ -37,6 +38,7 @@ const {
   canRun: canForgetHost,
   isRunning: isForgettingHost,
   errorMessage: forgetHostErrorMessage,
+  isRestricted: isForgetHostRestricted,
 } = useXoHostForgetJob(() => host)
 
 const { open: openActionModal } = useActionModal()

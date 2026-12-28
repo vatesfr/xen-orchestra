@@ -9,7 +9,7 @@
         <VtsInputWrapper :label="t('firewall:group-form:name')" :message="nameField.error" wrap-message>
           <UiInput
             v-model.trim="form.name"
-            :accent="nameField.error ? 'danger' : 'brand'"
+            :accent="nameField.error ? 'danger' : 'neutral'"
             required
             :placeholder="t('firewall:group-form:name:placeholder')"
             @blur="nameField.onBlur()"
@@ -36,7 +36,7 @@
             <div class="add">
               <UiInput
                 v-model.trim="newTag"
-                :accent="tagError ? 'danger' : 'brand'"
+                :accent="tagError ? 'danger' : 'neutral'"
                 :aria-label="t('firewall:group-form:tags')"
                 :placeholder="t('firewall:group-form:tags:placeholder')"
                 @keydown.enter.prevent="addTag()"
@@ -64,7 +64,7 @@
             <div class="add">
               <UiInput
                 v-model.trim="newIp"
-                :accent="ipError ? 'danger' : 'brand'"
+                :accent="ipError ? 'danger' : 'neutral'"
                 :aria-label="t('firewall:group-form:ips')"
                 :placeholder="t('firewall:group-form:ips:placeholder')"
                 @keydown.enter.prevent="addIp()"
@@ -98,7 +98,8 @@
                 v-for="network of scopeNetworks"
                 :key="network.id"
                 :model-value="form.networkIds.includes(network.id)"
-                :disabled="networkLock !== undefined"
+                :disabled="networkLock !== undefined || isTagUpdateRestricted(network)"
+                :disabled-reason="tagUpdateLock(network)"
                 accent="brand"
                 @update:model-value="toggleNetwork(network, $event === true)"
               >
@@ -114,7 +115,7 @@
             <VtsInputWrapper :label="t('firewall:group-form:network-tag')" :message="networkTagError" wrap-message>
               <UiInput
                 v-model.trim="form.networkTag"
-                :accent="networkTagError ? 'danger' : 'brand'"
+                :accent="networkTagError ? 'danger' : 'neutral'"
                 :disabled="networkLock !== undefined"
               />
             </VtsInputWrapper>
@@ -198,6 +199,7 @@ import type { FrontXoNetwork } from '@/modules/network/remote-resources/use-xo-n
 import { useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { useVdfInterfaces, useVdfNetworkTags } from '@/modules/vdf/composables/vdf-interfaces.composable.ts'
 import { useVdfFirewallRights } from '@/modules/vdf/composables/vdf-rights.composable.ts'
+import { useVdfTagPrivileges } from '@/modules/vdf/composables/vdf-tag-privileges.composable.ts'
 import { VDF_GLOBAL_PREFIX, VDF_QUARANTINE_TAG, type VdfGroup } from '@/modules/vdf/types.ts'
 import { displayName, isGlobalName } from '@/modules/vdf/utils/vdf-global.util.ts'
 import { isGroupTag } from '@/modules/vdf/utils/vdf-group-tags.util.ts'
@@ -376,6 +378,8 @@ const { setNetworkTag } = useVdfNetworkTags()
 // without it the networks stay as they are (the global configuration is
 // for XO administrators)
 const { lockReason } = useVdfFirewallRights(() => (poolIds.length === 1 ? poolIds[0] : undefined))
+
+const { isTagUpdateRestricted, tagUpdateLock } = useVdfTagPrivileges()
 
 const networkLock = computed(() => lockReason('publish'))
 

@@ -45,7 +45,7 @@
             <UiTextarea
               v-if="!isLocked(row)"
               v-model="row.text"
-              :accent="rowMessage(row)?.accent ?? 'brand'"
+              :accent="rowMessage(row)?.accent ?? 'neutral'"
               :disabled="isBulk && !row.selected"
               :rows="Math.max(isBulk ? 1 : 2, row.target.addresses.length)"
               :aria-label="t('firewall:lock:addresses-of', { label: rowLabel(row.target) })"

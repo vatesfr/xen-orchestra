@@ -609,15 +609,19 @@ export const subscribeXoTasks = (() => {
     if (abortController !== undefined) {
       return
     }
-    abortController = new AbortController()
+    const controller = (abortController = new AbortController())
     clearTimeout(clearCacheTimeout)
 
     while (true) {
       try {
         // starts watching collection
-        const resWatch = await fetch(basePath + '&ndjson=true&watch=true', { signal: abortController.signal })
+        const resWatch = await fetch(basePath + '&ndjson=true&watch=true', { signal: controller.signal })
 
         const applyEvent = ([event, object]) => {
+          // once aborted, the cache may belong to the stream of a new subscriber
+          if (controller.signal.aborted) {
+            return
+          }
           if (event === 'remove') {
             cache.delete(object.id)
           } else {
@@ -659,8 +663,11 @@ export const subscribeXoTasks = (() => {
 
         // fetches existing objects
         const fetching = (async () => {
-          const response = await fetch(basePath, { signal: abortController.signal })
+          const response = await fetch(basePath, { signal: controller.signal })
           const objects = await response.json()
+          if (controller.signal.aborted) {
+            return
+          }
           cache.clear()
           for (const object of objects) {
             cache.set(object.id, object)
@@ -681,7 +688,7 @@ export const subscribeXoTasks = (() => {
         // the iteration ended without an error: the server closed the stream
         notifyDisconnected()
       } catch (error) {
-        if (error === 'abort') {
+        if (controller.signal.aborted) {
           break
         }
 
@@ -691,9 +698,6 @@ export const subscribeXoTasks = (() => {
 
       await new Promise(resolve => setTimeout(resolve, 10e3))
     }
-
-    abortController = undefined
-    clearCacheTimeout = setTimeout(clearCache, clearCacheDelay)
   }
 
   return function subscribeXoTasks(cb) {
@@ -706,7 +710,10 @@ export const subscribeXoTasks = (() => {
     return once(function unsubscribeXoTasks() {
       subscribers.delete(cb)
       if (subscribers.size === 0) {
-        abortController.abort('abort')
+        abortController?.abort('abort')
+        // not reset at the end of the aborted stream: a subscriber coming back during the abort starts a new one
+        abortController = undefined
+        clearCacheTimeout = setTimeout(clearCache, clearCacheDelay)
       }
     })
   }
@@ -1061,6 +1068,23 @@ export const setPoolMaster = host =>
     }),
   }).then(() => _call('pool.setPoolMaster', { host: resolveId(host) }), noop)
 
+const alertVmsInvalidHvmSerial = (title, error) =>
+  alert(
+    title,
+    <div className='text-danger'>
+      <p>
+        <Icon icon='alarm' /> {_('rpuVmsInvalidHvmSerial')}
+      </p>
+      <ul>
+        {error.data.actual.map(({ id, field, value, commands }) => (
+          <li key={id}>
+            {renderXoItemFromId(id)} ({id}): {field}:hvm_serial = "{value}"<pre>{commands.join('\n')}</pre>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+
 export const rollingPoolReboot = async pool => {
   const poolId = resolveId(pool)
   await confirm({
@@ -1102,6 +1126,9 @@ export const rollingPoolReboot = async pool => {
           icon: 'pool-rolling-reboot',
         })
         return rpr({ bypassBackupCheck, shutdownPinnedVms: true })
+      }
+      if (incorrectState.is(error, { property: 'vmsInvalidHvmSerial' })) {
+        return alertVmsInvalidHvmSerial(_('rollingPoolReboot'), error)
       }
       throw error
     }
@@ -1601,6 +1628,9 @@ export const rollingPoolUpdate = async poolId => {
         })
         return rpu({ ...options, shutdownPinnedVms: true })
       }
+      if (incorrectState.is(err, { property: 'vmsInvalidHvmSerial' })) {
+        return alertVmsInvalidHvmSerial(_('rollingPoolUpdate'), err)
+      }
       if (incorrectState.is(err, { property: 'partiallyUpdatedPool' })) {
         await confirm({
           body: (
@@ -1637,6 +1667,32 @@ const RPU_UNRESTORED_ITEM_LABELS = {
   vm: 'rpuUnrestoredVm',
   wlb: 'rpuUnrestoredWlb',
 }
+
+const RPU_OPERATOR_CHANGE_LABELS = {
+  autoPowerOn: 'rpuOperatorChangeAutoPowerOn',
+  ha: 'rpuOperatorChangeHa',
+  haHeartbeatSr: 'rpuOperatorChangeHaHeartbeatSr',
+  host: 'rpuOperatorChangeHost',
+  schedule: 'rpuOperatorChangeSchedule',
+  vm: 'rpuOperatorChangeVm',
+  wlb: 'rpuOperatorChangeWlb',
+}
+
+export const renderRpuOperatorChanges = changes => (
+  <ul>
+    {changes.map(({ type, id, name, observed }) => {
+      const missing = observed === 'missing'
+      // a deleted object has no name left: its UUID identifies it
+      const object = name ?? (missing ? id : undefined)
+      return (
+        <li key={type + id}>
+          {_(type === 'schedule' && missing ? 'rpuOperatorChangeScheduleDeleted' : RPU_OPERATOR_CHANGE_LABELS[type])}
+          {object !== undefined && `: ${object}`}
+        </li>
+      )
+    })}
+  </ul>
+)
 
 export const finalizeRollingPoolUpdate = async poolId => {
   await confirm({
@@ -1677,8 +1733,62 @@ export const finalizeRollingPoolUpdate = async poolId => {
       icon: 'pool-rolling-update',
     })
     await _call('pool.finalizeRollingUpdate', { pool: poolId, force: true })
+  } finally {
+    // a refused finalization may have restored a part of the items
+    rollingUpdateRecoveryByPool[poolId]?.forceRefresh()
   }
-  rollingUpdateRecoveryByPool[poolId]?.forceRefresh()
+}
+
+export const resumeRollingPoolUpdate = async poolId => {
+  await confirm({
+    body: _('rpuRecoveryResumeConfirm'),
+    title: _('rpuRecoveryResume'),
+    icon: 'pool-rolling-update',
+  })
+
+  const resume = async (options = {}) => {
+    try {
+      await _call('pool.resumeRollingUpdate', { pool: poolId, ...options })
+      subscribeHostMissingPatches.forceRefresh()
+    } catch (err) {
+      // once the backup check is bypassed, the refusal comes from a run in progress
+      if (forbiddenOperation.is(err) && !options.bypassBackupCheck) {
+        await confirm({
+          body: (
+            <p className='text-warning'>
+              <Icon icon='alarm' /> {_('bypassBackupPoolModalMessage')}
+            </p>
+          ),
+          title: _('rpuRecoveryResume'),
+          icon: 'pool-rolling-update',
+        })
+        return resume({ ...options, bypassBackupCheck: true })
+      }
+      // settings changed by an operator since the update: kept once confirmed
+      if (incorrectState.is(err, { property: 'operatorChanges' }) && !options.acceptOperatorChanges) {
+        await confirm({
+          body: (
+            <div className='text-warning'>
+              <p>
+                <Icon icon='alarm' /> {_('rpuRecoveryAcceptOperatorChangesConfirm')}
+              </p>
+              {renderRpuOperatorChanges(err.data.actual)}
+            </div>
+          ),
+          title: _('rpuRecoveryResume'),
+          icon: 'pool-rolling-update',
+        })
+        return resume({ ...options, acceptOperatorChanges: true })
+      }
+      throw err
+    }
+  }
+
+  try {
+    await resume()
+  } finally {
+    rollingUpdateRecoveryByPool[poolId]?.forceRefresh()
+  }
 }
 
 export const installSupplementalPack = (host, file) => {
@@ -3129,17 +3239,42 @@ export const destroyTasks = tasks =>
 
 // XO Tasks --------------------------------------------------------------
 
-export const abortXoTask = async task => {
-  const response = await fetch(`./rest/v0/tasks/${task.id}/actions/abort`, { method: 'POST' })
+// the server refuses the abort of metadata backup runs
+export const ABORTABLE_BACKUP_JOB_TYPES = ['backup', 'mirrorBackup']
+
+export const isAbortableBackupRun = task =>
+  task.properties?.name === 'backup run' && ABORTABLE_BACKUP_JOB_TYPES.includes(task.properties.type)
+
+// a body with no string reason does not come from the REST API, e.g. the HTML page of a reverse proxy
+const getRestErrorMessage = async response => {
+  const body = await response.json().catch(noop)
+  const message = body?.data?.reason ?? body?.error
+  return typeof message === 'string' ? message : `${response.status} ${response.statusText}`
+}
+
+export const abortXoTask = async (task, { skipCleanup = false } = {}) => {
+  // `sync` makes a refusal the response, instead of the result of another task
+  const response = await fetch(
+    `./rest/v0/tasks/${task.id}/actions/abort?sync=true`,
+    skipCleanup
+      ? { body: JSON.stringify({ skipCleanup }), headers: { 'content-type': 'application/json' }, method: 'POST' }
+      : { method: 'POST' }
+  )
   if (!response.ok) {
-    throw new Error(await response.text())
+    throw new Error(await getRestErrorMessage(response))
   }
 }
+
+export const abortXoTaskCleanup = task =>
+  confirm({
+    title: _('stopCleanupNow'),
+    body: _('stopCleanupNowConfirm'),
+  }).then(() => abortXoTask(task, { skipCleanup: true }))
 
 export const deleteXoTaskLog = async task => {
   const response = await fetch(`./rest/v0/tasks/${task.id}`, { method: 'DELETE' })
   if (!response.ok) {
-    throw new Error(await response.text())
+    throw new Error(await getRestErrorMessage(response))
   }
 }
 
@@ -3167,14 +3302,14 @@ export const runJob = job => {
   return _call('job.runSequence', { idSequence: [resolveId(job)] })
 }
 
-export const cancelJob = ({ id, name, runId }) =>
+export const cancelJob = ({ job: { id, name }, runTask }) =>
   confirm({
     title: _('cancelJob'),
     body: _('cancelJobConfirm', {
       id: id.slice(0, 5),
       name: <strong>{name}</strong>,
     }),
-  }).then(() => _call('job.cancel', { runId }))
+  }).then(() => abortXoTask(runTask))
 
 // Backup/Schedule ---------------------------------------------------------
 
@@ -4226,6 +4361,8 @@ export const setXostor = (sr, params) => _call('xostor.set', { sr: resolveId(sr)
 
 export const getLicenses = ({ productType } = {}) => _call('xoa.licenses.getAll', { productType })
 
+export const getIsAirgap = () => _call('xoa.getIsAirgap')
+
 export const getLicense = (productId, boundObjectId) => _call('xoa.licenses.get', { productId, boundObjectId })
 
 export const bindLicense = (licenseId, boundObjectId) => _call('xoa.licenses.bind', { licenseId, boundObjectId })
@@ -4506,6 +4643,19 @@ export const esxiListVms = (host, user, password, sslVerify) =>
 export const esxiCheckInstall = () => _call('esxi.checkInstall')
 export const importVmsFromEsxi = params => _call('vm.importMultipleFromEsxi', params)
 
+export const uploadAirgapDataPack = file =>
+  _call('xoa.licenses.uploadAirgapDataPack').then(({ $sendTo }) =>
+    post($sendTo, file).then(async res => {
+      if (!res.ok) {
+        throw new Error(await res.text())
+      }
+      success(_('uploadAirgapDataPackSuccess'))
+    })
+  )
+export const exportAirgapLicenses = () =>
+  _call('xoa.licenses.exportAirgapLicenses').then(({ $getFrom: url }) => {
+    window.open(`.${url}`)
+  })
 // GitHub API ---------------------------------------------------------------
 const _callGithubApi = async (endpoint = '') => {
   const url = new URL('https://api.github.com/repos/vatesfr/xen-orchestra')

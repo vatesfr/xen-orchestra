@@ -27,12 +27,15 @@ import type {
   XenApiVm,
   XenApiVmWrapped,
   XoAlarm,
+  XoBrowserMediaSession,
   XoVmBackupJob,
   XoHost,
   XoTask,
+  XoVbd,
   XoVdi,
   XoVm,
   XoVmSnapshot,
+  XoVmTemplate,
   XoMessage,
   XoNetwork,
   XoVif,
@@ -197,6 +200,7 @@ export class VmController extends XapiXoController<XoVm> {
    *    "notes": "Docker containers: nginx, app-1, app-2"
    * }
    */
+  @Extension('x-mcp-exposure', 'confirm')
   @Patch('{id}')
   @Middlewares([
     json(),
@@ -674,6 +678,97 @@ export class VmController extends XapiXoController<XoVm> {
   }
 
   /**
+   * Eject CDs from the VM's CD drives. The VM must be halted or running.
+   *
+   * - Without `vbdIds`: ejects the CD inserted in the VM. Does nothing if no CD is inserted, and fails listing the VBDs
+   *   that can be ejected if several CDs are inserted.
+   * - With `vbdIds`: ejects these VBDs, which must be CD drives of the VM, whatever the number of inserted CDs. An
+   *   already empty drive is ignored.
+   *
+   * Required privilege:
+   * - resource: vm, action: eject-cd
+   *
+   * @example id "f07ab729-c0e8-721c-45ec-f11276377030"
+   * @example body { "vbdIds": ["5f9a4c0b-3548-6171-4396-699a0e56cc60"] }
+   */
+  @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/eject_cd')
+  @Middlewares([json(), acl({ resource: 'vm', action: 'eject-cd', objectId: 'params.id' })])
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(noContentResp.status, noContentResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(incorrectStateResp.status, incorrectStateResp.description)
+  @Response(invalidParametersResp.status, invalidParametersResp.description)
+  @Response(internalServerErrorResp.status, internalServerErrorResp.description)
+  async ejectCdVm(
+    @Path() id: string,
+    @Body() body?: { vbdIds?: string[] },
+    @Query() sync?: boolean
+  ): CreateActionReturnType<void> {
+    const vmId = id as XoVm['id']
+    const action = async () => {
+      await this.#vmService.ejectCd(vmId, body?.vbdIds as XoVbd['id'][] | undefined)
+    }
+
+    return this.createAction<void>(action, {
+      sync,
+      statusCode: noContentResp.status,
+      taskProperties: {
+        name: 'eject CD from VM',
+        objectId: vmId,
+        params: body,
+      },
+    })
+  }
+
+  /**
+   * The VM must be halted. Removable media (e.g. CDs) are ejected before the conversion.
+   *
+   * The template keeps the same ID as the VM and is then available under `/vm-templates/{id}`.
+   *
+   * Required privilege:
+   * - resource: vm, action: convert-to-template
+   *
+   * @example id "f07ab729-c0e8-721c-45ec-f11276377030"
+   */
+  @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/convert_to_template')
+  @Middlewares(acl({ resource: 'vm', action: 'convert-to-template', objectId: 'params.id' }))
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(createdResp.status, 'Template created')
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(incorrectStateResp.status, incorrectStateResp.description)
+  @Response(internalServerErrorResp.status, internalServerErrorResp.description)
+  async convertVmToTemplate(
+    @Path() id: string,
+    @Query() sync?: boolean
+  ): CreateActionReturnType<{ id: Unbrand<XoVmTemplate>['id'] }> {
+    const vmId = id as XoVm['id']
+    const action = async () => {
+      await this.#vmService.convertToTemplate(vmId)
+
+      if (sync) {
+        this.setHeader('Location', `${BASE_URL}/vm-templates/${vmId}`)
+      }
+
+      return { id: vmId }
+    }
+
+    return this.createAction<{ id: Unbrand<XoVmTemplate>['id'] }>(action, {
+      sync,
+      statusCode: createdResp.status,
+      taskProperties: {
+        name: 'convert VM to template',
+        objectId: vmId,
+      },
+    })
+  }
+
+  /**
    * Required privilege:
    * - resource: vm, action: revert-snapshot
    * - resource: vm, action: snapshot (if `snapshotBefore: true`)
@@ -780,6 +875,67 @@ export class VmController extends XapiXoController<XoVm> {
         name: 'snapshot VM',
         objectId: vmId,
       },
+    })
+  }
+
+  /**
+   * Experimental, restricted to administrators.
+   *
+   * Insert an ISO streamed from a browser in the CD drive of the VM: nothing is uploaded, and nothing is installed on
+   * the hosts. The ISO stays inserted for as long as the browser serving it stays connected, and is read: then it is
+   * ejected, see `POST /browser-media/{id}/actions/eject`. Meanwhile, the VM cannot migrate nor be suspended.
+   *
+   * The VM must be halted, or running with an empty CD drive. A halted VM without CD drive gets a bootable one, which
+   * is removed with the ISO if the VM is halted by then, and is otherwise left empty. A VM protected by HA is refused,
+   * since the ISO is attached to a single host.
+   *
+   * The browser serves the ISO over a WebSocket to `/api/browser-media`, authenticated by the `token` cookie of an
+   * administrator:
+   * 1. it sends `{"name": string, "size": number}`, the size being a multiple of 512 bytes between 32 KiB and 128 GiB;
+   * 2. it receives `{"session": string}`, the id of the browser media session, to pass as `browserMediaId`;
+   * 3. then it receives read requests `{"id": number, "offset": number, "length": number}` (at most 1 MiB), each
+   *    answered by a binary message: `id` as a big-endian uint32, followed by exactly `length` bytes of the ISO.
+   *
+   * Closing the WebSocket ejects the ISO. The server closes it with code `4400` on a protocol error, `4408` once the
+   * ISO is not read anymore, `4410` once it is ejected, and `4503` when the feature is unavailable.
+   *
+   * @example id "f07ab729-c0e8-721c-45ec-f11276377030"
+   * @example body { "browserMediaId": "3f1d0c9e8b7a6f5e4d3c2b1a09f8e7d6" }
+   */
+  @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/insert_browser_iso')
+  @Middlewares(json())
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(createdResp.status, 'ISO inserted')
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(
+    incorrectStateResp.status,
+    'The session or the VM is in the wrong state, or the VM already has an ISO streamed from a browser'
+  )
+  insertBrowserIso(
+    @Path() id: string,
+    @Body() body: { browserMediaId: string },
+    @Query() sync?: boolean
+  ): CreateActionReturnType<{ vdiId: XoVdi['id'] }> {
+    const vmId = id as XoVm['id']
+    const params = { id: body.browserMediaId as XoBrowserMediaSession['id'], vmId }
+    // reported as such rather than as a failed task
+    this.restApi.xoApp.assertBrowserMediaInsertable(params)
+
+    const action = async () => {
+      const result = await this.restApi.xoApp.insertBrowserMedia(params)
+      if (sync) {
+        this.setHeader('Location', `${BASE_URL}/vdis/${result.vdiId}`)
+      }
+      return result
+    }
+
+    return this.createAction<{ vdiId: XoVdi['id'] }>(action, {
+      sync,
+      statusCode: createdResp.status,
+      taskProperties: { name: 'insert browser ISO', objectId: vmId, params: body },
     })
   }
 

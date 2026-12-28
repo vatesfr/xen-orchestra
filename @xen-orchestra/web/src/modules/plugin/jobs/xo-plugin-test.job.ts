@@ -16,12 +16,12 @@ export const useXoPluginTestJob = defineJob('plugin.test', [xoPluginArg, xoPlugi
       await monitorTask(taskId)
     },
     validate(isRunning, plugin) {
-      if (plugin === undefined) {
-        throw new JobError(t('job:plugin-test:missing-plugin'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:plugin-test:in-progress'))
+      }
+
+      if (plugin === undefined) {
+        throw new JobError(t('job:plugin-test:missing-plugin'))
       }
 
       if (!plugin.testable) {

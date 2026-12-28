@@ -4,6 +4,7 @@ import type { VdfOutsideTagChange } from '@/modules/vdf/types.ts'
 import { findTooltipContent } from '@/test/find-tooltip-content.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockModule } from '@/test/spy-on-module.ts'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import { flushPromises, mount } from '@vue/test-utils'
 
@@ -11,9 +12,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 // the firewall right to lift quarantines on the pool acknowledges it
 
 // whether the current user may lift quarantines on the pool
-const { rights } = vi.hoisted(() => ({ rights: { liftQuarantine: true } }))
+const rights = { liftQuarantine: true }
 
-vi.mock(import('@/modules/vdf/composables/vdf-rights.composable.ts'), () => ({
+mockModule(import('@/modules/vdf/composables/vdf-rights.composable.ts'), () => ({
   useVdfFirewallRights: (() => ({
     can: (action: string) => action !== 'quarantine:remove' || rights.liftQuarantine,
     lockReason: (action: string) =>

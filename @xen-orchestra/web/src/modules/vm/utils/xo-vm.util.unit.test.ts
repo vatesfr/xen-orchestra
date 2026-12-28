@@ -1,17 +1,22 @@
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import {
-  areAllVmsHavingPowerState,
+  areAllVmsAllowingOperation,
   areVmsOperationPending,
   extractVmHostId,
+  getVmContainerVmsRoute,
   getVmIcon,
   getVmIpAddresses,
   getVmPendingPowerStateOperation,
+  getVmQuickActions,
+  getVmsAllowingOperation,
   getVmsPendingOperation,
-  isNoBakVmTag,
-  isSpecialVmTag,
+  getVmSkipReason,
+  hasVmGuestTools,
+  isVmAllowingOperation,
+  isVmMissingGuestToolsFor,
   isVmOperationPending,
-  notAllVmsHavingPowerState,
-  vmContainsNoBakTag,
+  isVmRunning,
+  notAllVmsAllowingOperation,
 } from '@/modules/vm/utils/xo-vm.util.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { objectIcon } from '@core/icons'
@@ -137,34 +142,139 @@ describe('getVmsPendingOperation', () => {
   })
 })
 
-describe('areAllVmsHavingPowerState', () => {
-  it('returns true when every VM matches one of the power states', () => {
+describe('areAllVmsAllowingOperation', () => {
+  it('returns true when every VM allows the operation', () => {
     const runningVm = createVm({ power_state: VM_POWER_STATE.RUNNING })
     const pausedVm = createVm({ power_state: VM_POWER_STATE.PAUSED })
 
-    expect(areAllVmsHavingPowerState([runningVm, pausedVm], [VM_POWER_STATE.RUNNING, VM_POWER_STATE.PAUSED])).toBe(true)
+    expect(areAllVmsAllowingOperation([runningVm, pausedVm], VM_OPERATIONS.CLEAN_REBOOT)).toBe(true)
   })
 
-  it('returns false when at least one VM does not match', () => {
+  it('returns false when at least one VM does not allow the operation', () => {
     const runningVm = createVm({ power_state: VM_POWER_STATE.RUNNING })
     const haltedVm = createVm({ power_state: VM_POWER_STATE.HALTED })
 
-    expect(areAllVmsHavingPowerState([runningVm, haltedVm], [VM_POWER_STATE.RUNNING])).toBe(false)
+    expect(areAllVmsAllowingOperation([runningVm, haltedVm], VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe(false)
   })
 })
 
-describe('notAllVmsHavingPowerState', () => {
-  it('returns false when every VM matches one of the power states', () => {
+describe('notAllVmsAllowingOperation', () => {
+  it('returns false when every VM allows the operation', () => {
     const runningVm = createVm({ power_state: VM_POWER_STATE.RUNNING })
 
-    expect(notAllVmsHavingPowerState([runningVm], [VM_POWER_STATE.RUNNING])).toBe(false)
+    expect(notAllVmsAllowingOperation([runningVm], VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe(false)
   })
 
-  it('returns true when at least one VM does not match', () => {
+  it('returns true when at least one VM does not allow the operation', () => {
     const runningVm = createVm({ power_state: VM_POWER_STATE.RUNNING })
     const haltedVm = createVm({ power_state: VM_POWER_STATE.HALTED })
 
-    expect(notAllVmsHavingPowerState([runningVm, haltedVm], [VM_POWER_STATE.RUNNING])).toBe(true)
+    expect(notAllVmsAllowingOperation([runningVm, haltedVm], VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe(true)
+  })
+})
+
+describe('isVmAllowingOperation', () => {
+  it('allows an operation from one of its power states', () => {
+    expect(isVmAllowingOperation(createVm({ power_state: VM_POWER_STATE.PAUSED }), VM_OPERATIONS.CLEAN_REBOOT)).toBe(
+      true
+    )
+  })
+
+  it('forbids an operation from another power state', () => {
+    expect(isVmAllowingOperation(createVm({ power_state: VM_POWER_STATE.HALTED }), VM_OPERATIONS.CLEAN_REBOOT)).toBe(
+      false
+    )
+  })
+})
+
+describe('getVmsAllowingOperation', () => {
+  it('keeps only the VMs in a power state allowing the operation', () => {
+    const runningVm = createVm({ id: 'vm-running' as FrontXoVm['id'], power_state: VM_POWER_STATE.RUNNING })
+    const pausedVm = createVm({ id: 'vm-paused' as FrontXoVm['id'], power_state: VM_POWER_STATE.PAUSED })
+    const haltedVm = createVm({ id: 'vm-halted' as FrontXoVm['id'], power_state: VM_POWER_STATE.HALTED })
+
+    expect(getVmsAllowingOperation([runningVm, pausedVm, haltedVm], VM_OPERATIONS.CLEAN_REBOOT)).toEqual([
+      runningVm,
+      pausedVm,
+    ])
+    expect(getVmsAllowingOperation([runningVm, pausedVm, haltedVm], VM_OPERATIONS.START)).toEqual([haltedVm])
+  })
+})
+
+describe('isVmRunning', () => {
+  it('is running when the power state is Running', () => {
+    expect(isVmRunning(createVm({ power_state: VM_POWER_STATE.RUNNING }))).toBe(true)
+  })
+
+  it.each([VM_POWER_STATE.PAUSED, VM_POWER_STATE.SUSPENDED, VM_POWER_STATE.HALTED])(
+    'is not running when the power state is %s',
+    powerState => {
+      expect(isVmRunning(createVm({ power_state: powerState }))).toBe(false)
+    }
+  )
+})
+
+describe('hasVmGuestTools', () => {
+  it('requires both the management agent and the PV drivers', () => {
+    expect(hasVmGuestTools(createVm({ managementAgentDetected: true, pvDriversDetected: true }))).toBe(true)
+    expect(hasVmGuestTools(createVm({ managementAgentDetected: false, pvDriversDetected: true }))).toBe(false)
+    expect(hasVmGuestTools(createVm({ managementAgentDetected: true, pvDriversDetected: false }))).toBe(false)
+  })
+})
+
+describe('isVmMissingGuestToolsFor', () => {
+  it('flags a clean operation on a VM without guest tools', () => {
+    expect(isVmMissingGuestToolsFor(createVm({ pvDriversDetected: false }), VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe(true)
+  })
+
+  it('does not flag a clean operation on a VM with guest tools', () => {
+    expect(isVmMissingGuestToolsFor(createVm(), VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe(false)
+  })
+
+  it('does not flag an operation that does not need guest tools', () => {
+    expect(isVmMissingGuestToolsFor(createVm({ pvDriversDetected: false }), VM_OPERATIONS.HARD_SHUTDOWN)).toBe(false)
+  })
+})
+
+describe('getVmSkipReason', () => {
+  const blockedShutdown = { clean_shutdown: 'Protected' } as FrontXoVm['blockedOperations']
+
+  it('keeps a VM able to run the operation', () => {
+    expect(getVmSkipReason(createVm(), VM_OPERATIONS.CLEAN_SHUTDOWN)).toBeUndefined()
+  })
+
+  it('skips a VM whose power state does not allow the operation', () => {
+    const haltedVm = createVm({ power_state: VM_POWER_STATE.HALTED })
+
+    expect(getVmSkipReason(haltedVm, VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe('power-state')
+  })
+
+  it('skips a VM protected against the operation', () => {
+    expect(getVmSkipReason(createVm({ blockedOperations: blockedShutdown }), VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe(
+      'blocked'
+    )
+  })
+
+  it('ignores the protection of another operation', () => {
+    expect(
+      getVmSkipReason(createVm({ blockedOperations: blockedShutdown }), VM_OPERATIONS.HARD_SHUTDOWN)
+    ).toBeUndefined()
+  })
+
+  it('skips a VM missing the guest tools the operation needs', () => {
+    expect(getVmSkipReason(createVm({ pvDriversDetected: false }), VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe('guest-tools')
+  })
+
+  it('reports the power state first, then the protection, then the guest tools', () => {
+    const haltedProtectedVm = createVm({
+      power_state: VM_POWER_STATE.HALTED,
+      blockedOperations: blockedShutdown,
+      pvDriversDetected: false,
+    })
+    const protectedVmWithoutGuestTools = createVm({ blockedOperations: blockedShutdown, pvDriversDetected: false })
+
+    expect(getVmSkipReason(haltedProtectedVm, VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe('power-state')
+    expect(getVmSkipReason(protectedVmWithoutGuestTools, VM_OPERATIONS.CLEAN_SHUTDOWN)).toBe('blocked')
   })
 })
 
@@ -202,48 +312,42 @@ describe('extractVmHostId', () => {
   })
 })
 
-describe('isSpecialVmTag', () => {
-  it('is true for a tag starting with "xo:"', () => {
-    expect(isSpecialVmTag('xo:notify-on-snapshot')).toBe(true)
+describe('getVmContainerVmsRoute', () => {
+  it('leads to the VMs of the host the VM runs on', () => {
+    const vm = createVm({
+      $container: 'host-1' as FrontXoVm['$container'],
+      $pool: 'pool-1' as FrontXoVm['$pool'],
+    })
+
+    expect(getVmContainerVmsRoute(vm)).toEqual({ name: '/host/[id]/vms', params: { id: 'host-1' } })
   })
 
-  it('is true for a "xo:" tag carrying a value', () => {
-    expect(isSpecialVmTag('xo:no-bak=Reason')).toBe(true)
-  })
+  it('leads to the VMs of its pool when the VM runs on no host', () => {
+    const vm = createVm({
+      $container: 'pool-1' as FrontXoVm['$container'],
+      $pool: 'pool-1' as FrontXoVm['$pool'],
+    })
 
-  it('is false for a regular tag', () => {
-    expect(isSpecialVmTag('production')).toBe(false)
-  })
-
-  it('is false when "xo:" only appears in the value of the tag', () => {
-    expect(isSpecialVmTag('env=xo:prod')).toBe(false)
-  })
-})
-
-describe('isNoBakVmTag', () => {
-  it('is true for the no-bak tag', () => {
-    expect(isNoBakVmTag('xo:no-bak')).toBe(true)
-  })
-
-  it('is true for the no-bak tag carrying a reason', () => {
-    expect(isNoBakVmTag('xo:no-bak=Excluded on purpose')).toBe(true)
-  })
-
-  it('is false for another special tag', () => {
-    expect(isNoBakVmTag('xo:no-bak-snapshot')).toBe(false)
-  })
-
-  it('is false for a regular tag', () => {
-    expect(isNoBakVmTag('production')).toBe(false)
+    expect(getVmContainerVmsRoute(vm)).toEqual({ name: '/pool/[id]/vms', params: { id: 'pool-1' } })
   })
 })
 
-describe('vmContainsNoBakTag', () => {
-  it('is true when one of the tags of the VM is the no-bak tag', () => {
-    expect(vmContainsNoBakTag(createVm({ tags: ['production', 'xo:no-bak=Reason'] }))).toBe(true)
+describe('getVmQuickActions', () => {
+  it.each([
+    [VM_POWER_STATE.RUNNING, ['shutdown', 'reboot', 'migrate', 'snapshot']],
+    [VM_POWER_STATE.HALTED, ['start', 'migrate', 'snapshot']],
+    [VM_POWER_STATE.PAUSED, ['unpause', 'migrate', 'snapshot']],
+    [VM_POWER_STATE.SUSPENDED, ['resume', 'migrate', 'snapshot']],
+  ])('lists the quick actions of a %s VM, in order', (powerState, expected) => {
+    expect(getVmQuickActions(createVm({ power_state: powerState }))).toEqual(expected)
   })
 
-  it('is false when the VM has no no-bak tag', () => {
-    expect(vmContainsNoBakTag(createVm({ tags: ['production', 'xo:notify-on-snapshot'] }))).toBe(false)
+  it('replaces the clean shutdown and reboot by the forced ones when the VM has no guest tools', () => {
+    expect(getVmQuickActions(createVm({ managementAgentDetected: false }))).toEqual([
+      'force-shutdown',
+      'force-reboot',
+      'migrate',
+      'snapshot',
+    ])
   })
 })

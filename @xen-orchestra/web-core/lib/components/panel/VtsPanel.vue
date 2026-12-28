@@ -81,8 +81,11 @@ const header = computed(() => actionButtons.value?.parentElement)
 
 const actionsCount = ref(0)
 
-const { collapsedCount, reset: resetCollapsedCount } = useCollapseOnOverflow(header, actionButtons, () =>
-  Math.max(actionsCount.value, 1)
+const { collapsedCount, reset: resetCollapsedCount } = useCollapseOnOverflow(
+  header,
+  actionButtons,
+  () => Math.max(actionsCount.value, 1),
+  { followContentWidth: true }
 )
 
 const collapsedActionsCount = computed(() => Math.min(collapsedCount.value, actionsCount.value))

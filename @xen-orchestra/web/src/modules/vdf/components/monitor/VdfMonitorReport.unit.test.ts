@@ -16,6 +16,7 @@ import { createTestRouter } from '@/test/create-test-router.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockModule } from '@/test/spy-on-module.ts'
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, ref } from 'vue'
 
@@ -23,23 +24,21 @@ import { computed, ref } from 'vue'
 // "alone" entries) out of the main report and suggestions, in a section of
 // its own, and says the agents cover a same-tier shadow when they do
 
-const { data } = vi.hoisted(() => ({
-  data: {
-    entries: [] as VdfMonitorEntry[],
-    unchecked: [] as VdfMonitorUnchecked[],
-    hosts: [] as FrontXoHost[],
-    shadows: [] as VdfMonitorShadow[],
-    // the draft (`edit` applies a change to it)
-    draft: undefined as VdfDocument | undefined,
-    edit: vi.fn(),
-    // the overlays opened (the Enforce confirmation), each confirmed
-    open: vi.fn<(options: { props: Record<string, unknown> }) => Promise<{ event: string }>>(async () => ({
-      event: 'onConfirm',
-    })),
-  },
-}))
+const data = {
+  entries: [] as VdfMonitorEntry[],
+  unchecked: [] as VdfMonitorUnchecked[],
+  hosts: [] as FrontXoHost[],
+  shadows: [] as VdfMonitorShadow[],
+  // the draft (`edit` applies a change to it)
+  draft: undefined as VdfDocument | undefined,
+  edit: vi.fn(),
+  // the overlays opened (the Enforce confirmation), each confirmed
+  open: vi.fn<(options: { props: Record<string, unknown> }) => Promise<{ event: string }>>(async () => ({
+    event: 'onConfirm',
+  })),
+}
 
-vi.mock(import('@core/packages/overlay/use-overlay.ts'), () => ({
+mockModule(import('@core/packages/overlay/use-overlay.ts'), () => ({
   useOverlay: (() => ({ open: data.open })) as never,
 }))
 
@@ -54,7 +53,7 @@ const DOCUMENT: VdfDocument = {
 
 const VM = createVm({ id: 'vm-cache' as FrontXoVm['id'], $pool: 'pool-1' as FrontXoVm['$pool'] })
 
-vi.mock(import('@/modules/vdf/remote-resources/use-vdf-monitor.ts'), () => ({
+mockModule(import('@/modules/vdf/remote-resources/use-vdf-monitor.ts'), () => ({
   useVdfMonitor: (() => ({
     monitor: ref({ entries: data.entries, unchecked: data.unchecked, errors: [] }),
     isMonitorReady: ref(true),
@@ -62,7 +61,7 @@ vi.mock(import('@/modules/vdf/remote-resources/use-vdf-monitor.ts'), () => ({
     monitorError: ref(undefined),
   })) as unknown as typeof useVdfMonitor,
 }))
-vi.mock(import('@/modules/vdf/composables/vdf-scope.composable.ts'), () => ({
+mockModule(import('@/modules/vdf/composables/vdf-scope.composable.ts'), () => ({
   useVdfScope: (() => ({
     document: computed(() => data.draft ?? DOCUMENT),
     publishedDocument: computed(() => DOCUMENT),
@@ -70,10 +69,10 @@ vi.mock(import('@/modules/vdf/composables/vdf-scope.composable.ts'), () => ({
     edit: data.edit,
   })) as unknown as typeof useVdfScope,
 }))
-vi.mock(import('@/modules/vdf/composables/vdf-ip-names.composable.ts'), () => ({
+mockModule(import('@/modules/vdf/composables/vdf-ip-names.composable.ts'), () => ({
   useVdfIpNames: (() => ({ vmByIp: ref(new Map()), groupsOfIp: () => [] })) as unknown as typeof useVdfIpNames,
 }))
-vi.mock(import('@/modules/vdf/composables/vdf-interfaces.composable.ts'), () => ({
+mockModule(import('@/modules/vdf/composables/vdf-interfaces.composable.ts'), () => ({
   useVdfInterfaces: (() => ({
     netTagsOfAddress: () => undefined,
     interfaceLabel: () => undefined,
@@ -81,26 +80,26 @@ vi.mock(import('@/modules/vdf/composables/vdf-interfaces.composable.ts'), () => 
     interfacesOf: () => [],
   })) as unknown as typeof useVdfInterfaces,
 }))
-vi.mock(import('@/modules/vdf/composables/vdf-members.composable.ts'), () => ({
+mockModule(import('@/modules/vdf/composables/vdf-members.composable.ts'), () => ({
   useVdfMembers: (() => ({ membersOf: () => [] })) as unknown as typeof useVdfMembers,
 }))
-vi.mock(import('@/modules/vdf/composables/vdf-monitor-expected.composable.ts'), () => ({
+mockModule(import('@/modules/vdf/composables/vdf-monitor-expected.composable.ts'), () => ({
   useVdfMonitorExpected: (() => ({
     isExpected: () => false,
     setExpected: vi.fn(),
   })) as unknown as typeof useVdfMonitorExpected,
 }))
-vi.mock(import('@/modules/vdf/composables/vdf-monitor-shadows.composable.ts'), () => ({
+mockModule(import('@/modules/vdf/composables/vdf-monitor-shadows.composable.ts'), () => ({
   useVdfMonitorShadows: (() => ({
     shadowsIn: () => data.shadows,
     shadowText: (shadow: VdfMonitorShadow) => `blind:${shadow.policy}`,
     coveredShadowText: (shadow: VdfMonitorShadow) => `covered:${shadow.policy}`,
   })) as unknown as typeof useVdfMonitorShadows,
 }))
-vi.mock(import('@/modules/vm/remote-resources/use-xo-vm-collection.ts'), () => ({
+mockModule(import('@/modules/vm/remote-resources/use-xo-vm-collection.ts'), () => ({
   useXoVmCollection: (() => ({ vms: ref([VM]) })) as unknown as typeof useXoVmCollection,
 }))
-vi.mock(import('@/modules/host/remote-resources/use-xo-host-collection.ts'), () => ({
+mockModule(import('@/modules/host/remote-resources/use-xo-host-collection.ts'), () => ({
   useXoHostCollection: (() => ({ hosts: ref(data.hosts) })) as unknown as typeof useXoHostCollection,
 }))
 

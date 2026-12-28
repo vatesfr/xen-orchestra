@@ -1,5 +1,5 @@
 <template>
-  <VtsQuickInfoCard class="vm-dashboard-quick-info" :loading="!areVmsReady">
+  <VtsQuickInfoCard :loading="!areVmsReady" class="vm-dashboard-quick-info">
     <VtsKeyValueList>
       <VtsKeyValueRow :label="t('state')">
         <template #value>
@@ -11,7 +11,7 @@
       </VtsKeyValueRow>
       <VtsKeyValueRow :label="t('ip-address')" :value="vm.mainIpAddress" copy />
       <VtsKeyValueRow :label="t('created-on')" :value="installDateFormatted" />
-      <VtsKeyValueRow :label="t('created-by')" :value="userLabel ?? t('unknown')" />
+      <VtsKeyValueRow :label="t('created-by')" :value="creatorLabel" />
       <VtsKeyValueRow :label="t('started')" :value="relativeStartTime" />
     </VtsKeyValueList>
     <VtsKeyValueList>
@@ -21,8 +21,8 @@
           <UiLink
             v-if="pool"
             :to="{ name: '/pool/[id]/dashboard', params: { id: pool.id } }"
-            size="medium"
             icon="object:pool"
+            size="medium"
           >
             {{ pool.name_label }}
           </UiLink>
@@ -34,6 +34,25 @@
       <VtsKeyValueRow :label="t('host')">
         <template #value>
           <HostLink v-if="host" :host="host" size="medium" />
+          <template v-else>
+            {{ t('none') }}
+          </template>
+        </template>
+      </VtsKeyValueRow>
+      <VtsKeyValueRow :label="t('storage')">
+        <template #value>
+          <ul v-if="srs.length > 0" class="storage">
+            <li v-for="sr in displayedSrs" :key="sr.id">
+              <UiLink :to="{ name: '/sr/[id]/general', params: { id: sr.id } }" icon="object:sr" size="medium">
+                {{ sr.name_label }}
+              </UiLink>
+            </li>
+            <li v-if="hiddenSrsCount > 0" class="hidden-srs-count">
+              <UiLink :to="{ name: '/vm/[id]/vdis', params: { id: vm.id } }" size="medium">
+                {{ t('plus-n', { n: hiddenSrsCount }) }}
+              </UiLink>
+            </li>
+          </ul>
           <template v-else>
             {{ t('none') }}
           </template>
@@ -54,25 +73,19 @@
       <VtsKeyValueRow :label="t('vcpus')" :value="String(vm.CPUs.number)" />
       <VtsKeyValueRow :label="t('ram')" :value="ram" />
     </VtsKeyValueList>
-    <VtsKeyValueList class="tags">
-      <VtsKeyValueRow>
-        <template #label>
-          <span class="tags-label">{{ t('tags') }}</span>
-        </template>
-        <template #value>
-          <VmTagsEditor :vm class="tags-editor" />
-        </template>
-      </VtsKeyValueRow>
-    </VtsKeyValueList>
+    <template #footer>
+      <VmTagsEditor :vm class="typo-body-regular" />
+    </template>
   </VtsQuickInfoCard>
 </template>
 
 <script lang="ts" setup>
 import HostLink from '@/modules/host/components/HostLink.vue'
 import { useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import { useXoUserResource } from '@/modules/user/remote-resources/use-xo-user.ts'
 import VmTagsEditor from '@/modules/vm/components/tags/VmTagsEditor.vue'
 import VmGuestToolsStatus from '@/modules/vm/components/VmGuestToolsStatus.vue'
+import { useXoVmCreator } from '@/modules/vm/composables/xo-vm-creator.composable.ts'
+import { useXoVmDisksSrs } from '@/modules/vm/composables/xo-vm-disks-srs.composable.ts'
 import { useXoVmUtils } from '@/modules/vm/composables/xo-vm-utils.composable.ts'
 import { type FrontXoVm, useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
@@ -96,9 +109,7 @@ const { getVmHost } = useXoVmCollection()
 
 const { powerState, installDateFormatted, relativeStartTime, guestToolsDisplay } = useXoVmUtils(() => vm)
 
-const { user } = useXoUserResource({}, () => vm.creation?.user)
-
-const userLabel = computed(() => user.value?.name || user.value?.email)
+const { creatorLabel } = useXoVmCreator(() => vm)
 
 const pool = useGetPoolById(vm.$pool)
 
@@ -109,24 +120,32 @@ const virtualizationType = computed(() =>
 )
 
 const host = computed(() => getVmHost(vm))
+
+const MAX_DISPLAYED_SRS = 1
+
+const { srs } = useXoVmDisksSrs(() => vm)
+
+const displayedSrs = computed(() => srs.value.slice(0, MAX_DISPLAYED_SRS))
+
+const hiddenSrsCount = computed(() => srs.value.length - displayedSrs.value.length)
 </script>
 
 <style lang="postcss" scoped>
 .vm-dashboard-quick-info {
+  .storage {
+    display: flex;
+    align-items: baseline;
+    gap: 0.8rem;
+  }
+
+  .hidden-srs-count {
+    flex-shrink: 0;
+  }
+
   .value {
     display: flex;
     align-items: center;
     gap: 0.8rem;
-  }
-
-  .tags {
-    grid-column: 1 / -1;
-    margin-block-start: -0.8rem;
-
-    .tags-label {
-      display: block;
-      padding-block: 0.4rem;
-    }
   }
 }
 </style>
