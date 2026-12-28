@@ -27,6 +27,7 @@
         </VdfSwitch>
       </span>
       <UiInfo v-if="error" accent="danger" wrap>{{ error }}</UiInfo>
+      <VdfStrictAdmissionCheck v-if="rights?.read && !isUnavailable" :key="network.id" :network />
     </div>
   </UiPanelCard>
 </template>
@@ -34,6 +35,7 @@
 <script lang="ts" setup>
 import type { FrontXoNetwork } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
 import { useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import VdfStrictAdmissionCheck from '@/modules/vdf/components/network/VdfStrictAdmissionCheck.vue'
 import VdfGroupChip from '@/modules/vdf/components/VdfGroupChip.vue'
 import VdfSwitch from '@/modules/vdf/components/VdfSwitch.vue'
 import { provideVdfGroups } from '@/modules/vdf/composables/vdf-groups-context.composable.ts'
@@ -78,7 +80,7 @@ const hasFirewall = computed(() => Object.keys(pool.value?.otherConfig ?? {}).so
 const { publishedPolicy } = useVdfPublishedPolicy({}, () => network.$pool)
 
 // shown with `read` on the pool's firewall, changed with `publish`
-const { can, lockReason } = useVdfFirewallRights(() => network.$pool)
+const { can, lockReason, rights, isUnavailable } = useVdfFirewallRights(() => network.$pool)
 
 const { tagUpdateLock } = useVdfTagPrivileges()
 

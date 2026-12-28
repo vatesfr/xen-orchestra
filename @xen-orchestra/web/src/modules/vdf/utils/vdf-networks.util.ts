@@ -1,4 +1,6 @@
+import type { FrontXoNetwork } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
 import type { VdfGroup } from '@/modules/vdf/types.ts'
+import type { FrontXoVif } from '@/modules/vif/remote-resources/use-xo-vif-collection.ts'
 
 // PER-NETWORK GROUPS (vdf#36): a group selects interfaces, those of its
 // VMs on networks carrying all its network tags (every interface when it
@@ -77,4 +79,30 @@ export function interfaceAddresses(
   return [...new Set(raw.filter(ip => !ip.includes('/') && !isLinkLocal(ip)))].sort(
     (ipA, ipB) => Number(ipA.includes(':')) - Number(ipB.includes(':')) || ipA.localeCompare(ipB)
   )
+}
+
+// Strict admission relies on inheriting XAPI's network default. Check the
+// configured mode even for detached VIFs and VMs the user cannot read.
+// GET /vifs only lists visible interfaces, so this cannot authorize activation.
+export function strictAdmissionCheck(network: Pick<FrontXoNetwork, 'id' | '$pool'>, vifs: readonly FrontXoVif[]) {
+  const blockers: { vif: FrontXoVif; mode: 'locked' | 'unlocked' | 'unknown' }[] = []
+  let inherited = 0
+  let excluded = 0
+
+  for (const vif of vifs) {
+    if (vif.$network !== network.id || vif.$pool !== network.$pool) {
+      continue
+    }
+
+    const mode = vif.lockingMode
+    if (mode === 'network_default') {
+      inherited++
+    } else if (mode === 'disabled') {
+      excluded++
+    } else {
+      blockers.push({ vif, mode: mode === 'locked' || mode === 'unlocked' ? mode : 'unknown' })
+    }
+  }
+
+  return { blockers, inherited, excluded, total: inherited + excluded + blockers.length }
 }

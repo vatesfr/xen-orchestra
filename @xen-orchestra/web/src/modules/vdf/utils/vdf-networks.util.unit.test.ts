@@ -4,7 +4,12 @@ import {
   isOnNetworks,
   networkTagFor,
   networkTagLabel,
+  strictAdmissionCheck,
 } from '@/modules/vdf/utils/vdf-networks.util.ts'
+import type { FrontXoVif } from '@/modules/vif/remote-resources/use-xo-vif-collection.ts'
+import { createNetwork } from '@/test/create-network.ts'
+import { OTHER_POOL_ID } from '@/test/create-pool.ts'
+import { createVif } from '@/test/create-vif.ts'
 import { describe, expect, it } from 'vitest'
 
 describe('network tags', () => {
@@ -34,4 +39,26 @@ describe('interfaceAddresses', () => {
     expect(interfaceAddresses({ device: '1', lockingMode: 'network_default' }, guest)).toEqual(['10.0.30.5', 'fd00::5'])
     expect(interfaceAddresses({ device: '2', lockingMode: 'unlocked' }, guest)).toEqual([])
   })
+})
+
+describe('strict admission pre-check', () => {
+  it.each([true, false])(
+    'checks configured modes independently of defaultIsLocked=%s and attachment',
+    defaultIsLocked => {
+      const network = createNetwork({ defaultIsLocked })
+      const check = strictAdmissionCheck(network, [
+        createVif({ lockingMode: 'network_default', other_config: { 'vdf:locking': 'locked' } }),
+        createVif({ lockingMode: 'disabled' }),
+        createVif({ lockingMode: 'locked', attached: false }),
+        createVif({ lockingMode: 'unlocked' }),
+        createVif({ lockingMode: undefined }),
+        createVif({ lockingMode: 'future' as FrontXoVif['lockingMode'] }),
+        createVif({ lockingMode: 'locked', $pool: OTHER_POOL_ID }),
+        createVif({ lockingMode: 'locked', $network: 'other' as typeof network.id }),
+      ])
+
+      expect(check).toMatchObject({ total: 6, inherited: 1, excluded: 1 })
+      expect(check.blockers.map(({ mode }) => mode)).toEqual(['locked', 'unlocked', 'unknown', 'unknown'])
+    }
+  )
 })
