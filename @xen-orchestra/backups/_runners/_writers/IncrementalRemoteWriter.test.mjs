@@ -177,7 +177,7 @@ describe('IncrementalRemoteWriter#cleanup() and abort', () => {
 
     assert.deepEqual(calls.deletedEntries, ['old2.json', 'old1.json'])
     assert.equal(
-      events.some(_ => _.type === 'start' && _.properties?.name === 'retention'),
+      events.some(_ => _.type === 'start' && _.properties?.name === 'destination retention'),
       false,
       'no retention subtask'
     )
@@ -194,7 +194,7 @@ describe('IncrementalRemoteWriter#cleanup() and abort', () => {
 
     assert.equal(afterBackupError, undefined)
     assert.deepEqual(calls.deletedEntries, ['old2.json', 'old1.json'])
-    const retentionStart = events.find(_ => _.type === 'start' && _.properties?.name === 'retention')
+    const retentionStart = events.find(_ => _.type === 'start' && _.properties?.name === 'destination retention')
     assert.notEqual(retentionStart, undefined)
     const retentionEnd = events.find(_ => _.type === 'end' && _.id === retentionStart.id)
     assert.equal(retentionEnd.status, 'success')

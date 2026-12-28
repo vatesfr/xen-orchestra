@@ -5,7 +5,7 @@ import {
   type FrontXoSr,
   useXoSrCollection,
 } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
-import { isWritableSrOfPool } from '@/modules/storage-repository/utils/xo-sr.util.ts'
+import { useVdiMigrationSrs } from '@/modules/vdi/composables/use-vdi-migration-srs.composable.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import { objectIcon } from '@core/icons'
@@ -36,13 +36,12 @@ export function useVdiMigrateForm(rawVdi: MaybeRefOrGetter<FrontXoVdi>) {
     },
   })
 
-  const { srs, useGetSrById } = useXoSrCollection()
+  const { useGetSrById } = useXoSrCollection()
+  const { getMigrationSrs, isMigrationSrRestricted } = useVdiMigrationSrs()
   const { getSrSelectLabel } = useXoSrUtils()
   const { pbdsBySr } = useXoPbdCollection()
 
-  const availableSrs = computed(() =>
-    srs.value.filter(sr => sr.id !== vdi.value.$SR && isWritableSrOfPool(sr, vdi.value.$pool))
-  )
+  const availableSrs = computed(() => getMigrationSrs(vdi.value))
 
   const currentSr = useGetSrById(() => vdi.value.$SR)
   const selectedSr = useGetSrById(() => formData.sr)
@@ -66,6 +65,7 @@ export function useVdiMigrateForm(rawVdi: MaybeRefOrGetter<FrontXoVdi>) {
       label: sr => getSrSelectLabel(sr),
       value: 'id',
       properties: sr => ({ icon: objectIcon('sr', getPbdsConnectionStatus(pbdsBySr.value.get(sr.id) ?? [])) }),
+      restricted: sr => isMigrationSrRestricted(sr),
     },
   })
 

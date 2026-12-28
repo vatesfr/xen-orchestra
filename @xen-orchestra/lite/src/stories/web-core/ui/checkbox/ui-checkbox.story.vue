@@ -6,6 +6,12 @@
       prop('value').str().help('Used when the model is an array'),
       prop('disabled').bool().widget(),
       prop('disabledReason').str().widget().help('Displayed with a lock icon under the messages when filled'),
+      prop('targetScale')
+        .type('number | { x: number; y: number }')
+        .default(1)
+        .preset({ x: 1, y: 1 })
+        .help('Meant to increase click target size if needed')
+        .widget(),
       slot(),
       slot('info'),
       slot('message'),

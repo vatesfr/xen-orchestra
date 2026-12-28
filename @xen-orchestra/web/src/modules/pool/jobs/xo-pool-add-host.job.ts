@@ -33,19 +33,19 @@ export const useXoPoolAddHostJob = defineJob('pool.add-host', [xoPoolArg, addHos
       await monitorTask(taskId)
     },
     validate(isRunning, pool: FrontXoPool | undefined, payload: PoolAddHostPayload | undefined) {
-      if (pool === undefined) {
-        throw new JobError(t('job:arg:pool-id-required'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:pool-add-host:in-progress'))
       }
 
-      if (payload !== undefined && payload.hostId === undefined) {
-        throw new JobError(t('job:arg:host-required'))
+      if (pool === undefined) {
+        throw new JobError(t('job:arg:pool-id-required'))
       }
 
       requirePrivilege({ resource: 'pool', action: 'add-host', objects: pool, knownFields: poolFields })
+
+      if (payload !== undefined && payload.hostId === undefined) {
+        throw new JobError(t('job:arg:host-required'))
+      }
 
       const host = payload === undefined ? undefined : getHostById(payload.hostId)
 

@@ -169,7 +169,9 @@ export class IncrementalRemoteWriter extends MixinRemoteWriter(AbstractIncrement
     this.cleanup = function () {
       return task.status === 'pending'
         ? cleanupInTask.apply(this, arguments)
-        : Task.run({ properties: { name: 'retention' }, cleanup: true }, () => cleanup.apply(this, arguments))
+        : Task.run({ properties: { name: 'destination retention' }, cleanup: true }, () =>
+            cleanup.apply(this, arguments)
+          )
     }
 
     // `afterBackup()` cleans the VM directory and releases its lock: it must run even when the task has already
@@ -334,6 +336,7 @@ export class IncrementalRemoteWriter extends MixinRemoteWriter(AbstractIncrement
 
     metadataContent.tags = await this.getLongTermRetentionTags(metadataContent)
     metadataContent.size = size // @todo return exactly the size written by this writer
+    metadataContent.transferredSize = size
     metadataContent.vhdsSizeOnDisk = vhdsSizeOnDisk
     this._metadataFileName = await adapter.writeVmBackupMetadata(vm.uuid, metadataContent)
 

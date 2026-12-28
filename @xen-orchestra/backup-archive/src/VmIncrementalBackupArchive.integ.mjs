@@ -526,6 +526,20 @@ test('it records the stream size of the merged disks in size when a size on disk
   )
 })
 
+test('it does not change the transferred size of a merged backup', async () => {
+  const metadata = await writeBackupWithOneDiskToMerge({ transferredSize: 12000 })
+
+  assert.equal(metadata.transferredSize, 12000)
+})
+
+test('it does not change the transferred size of a merged backup when a size on disk is unknown', async () => {
+  // `size` is rewritten in this case, `transferredSize` must not be
+  const metadata = await writeBackupWithOneDiskToMerge({ transferredSize: 12000 }, { mode: 'directory' })
+
+  assert.notEqual(metadata.size, 12000, 'metadata.size should have been rewritten by the merge')
+  assert.equal(metadata.transferredSize, 12000)
+})
+
 test('it keeps differencing a disk merged in the middle of a chain', async () => {
   // ancestor -> orphan -> child: the ancestor is still used by an older backup, only the orphan is merged
   const ancestor = await generateVhd(`${basePath}/ancestor.vhd`, { blocks: [0] })

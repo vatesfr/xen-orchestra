@@ -26,6 +26,9 @@ type SelectConfig = {
   searchable?: boolean
   searchPlaceholder?: string
   loading?: boolean
+  option?: {
+    restricted?: (source: string) => boolean
+  }
 }
 
 type ExposedSelect = ComponentExposed<typeof VtsSelect>

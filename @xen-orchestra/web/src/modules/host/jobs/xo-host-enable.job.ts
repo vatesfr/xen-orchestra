@@ -21,11 +21,15 @@ export const useXoHostEnableJob = defineJob('host.enable', [xoHostArg], () => {
     },
 
     validate: (isRunning, host: FrontXoHost | undefined) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:enable:in-progress'))
+      }
+
       if (!host) {
         throw new JobError(t('job:host-enable:missing-host'))
       }
 
-      if (isRunning || isHostOperationPending(host, HOST_ALLOWED_OPERATIONS.ENABLE)) {
+      if (isHostOperationPending(host, HOST_ALLOWED_OPERATIONS.ENABLE)) {
         throw new JobRunningError(t('job:enable:in-progress'))
       }
 

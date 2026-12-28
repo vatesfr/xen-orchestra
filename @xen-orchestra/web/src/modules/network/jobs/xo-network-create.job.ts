@@ -47,9 +47,15 @@ export const useXoNetworkCreateJob = defineJob('network.create', [payloadsArg], 
         throw new JobRunningError(t('job:create:in-progress'))
       }
 
+      requirePrivilege({ resource: 'network', action: 'create', objects: {}, knownFields: [] })
+
       if (payloads.length === 0) {
         throw new JobError(t('job:arg:missing-payload'))
       }
+
+      const pools = getPoolsByIds(payloads.map(payload => payload.poolId))
+
+      requirePrivilege({ resource: 'pool', action: 'create:network', objects: pools, knownFields: poolFields })
 
       payloads.forEach(payload => {
         if (payload.poolId === undefined) {
@@ -72,12 +78,6 @@ export const useXoNetworkCreateJob = defineJob('network.create', [payloadsArg], 
           throw new JobError(t('job:arg:nbd-and-insecure-nbd-exclusive'))
         }
       })
-
-      const pools = getPoolsByIds(payloads.map(payload => payload.poolId))
-
-      requirePrivilege({ resource: 'pool', action: 'create:network', objects: pools, knownFields: poolFields })
-
-      requirePrivilege({ resource: 'network', action: 'create', objects: {}, knownFields: [] })
     },
   }
 })

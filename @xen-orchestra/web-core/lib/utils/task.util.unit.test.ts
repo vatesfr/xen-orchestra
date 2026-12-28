@@ -112,4 +112,10 @@ describe('filterTasksByName', () => {
     expect(filterTasksByName([namePartsTask], 'migrate vm')).toEqual([namePartsTask])
     expect(filterTasksByName([namePartsTask], 'vm.migrate')).toEqual([])
   })
+
+  it('matches the object of the task', () => {
+    const objectTask = createTaskItem({ id: 'object', name: 'REST API: start VM', object: { text: 'Web server' } })
+
+    expect(filterTasksByName([objectTask, other], 'web server')).toEqual([objectTask])
+  })
 })

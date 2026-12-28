@@ -1,10 +1,10 @@
 import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
-import type { Task, TaskObjectSegment } from '@core/components/ui/task-item/UiTaskItem.vue'
+import type { Task } from '@core/components/ui/task-item/UiTaskItem.vue'
 
 export type ConvertXoTaskToCoreOptions = {
   userName?: string
   to?: Task['to'] | ((task: FrontXoTask) => Task['to'])
-  nameResolver?: (name: string) => TaskObjectSegment[] | undefined
+  nameResolver?: (properties: FrontXoTask['properties']) => Pick<Task, 'nameParts' | 'object'>
 }
 
 function mapXoTaskToCoreTask(task: FrontXoTask, userName?: string, to?: Task['to']): Task {
@@ -27,10 +27,15 @@ export function convertXoTaskToCore(task: FrontXoTask, options?: ConvertXoTaskTo
   const to = typeof options?.to === 'function' ? options.to(task) : options?.to
   const coreTask = mapXoTaskToCoreTask(task, options?.userName, to)
 
-  if (options?.nameResolver && task.properties.name) {
-    const nameParts = options.nameResolver(task.properties.name)
+  if (options?.nameResolver) {
+    const { nameParts, object } = options.nameResolver(task.properties)
+
     if (nameParts !== undefined) {
       coreTask.nameParts = nameParts
+    }
+
+    if (object !== undefined) {
+      coreTask.object = object
     }
   }
 

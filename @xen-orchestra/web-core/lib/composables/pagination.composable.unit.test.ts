@@ -3,6 +3,7 @@ import { useTableSort } from '@core/packages/table/use-table-sort.ts'
 import { createGlobalTestConfig } from '@core-test/create-global-test-config.ts'
 import { mountWithSetupResult } from '@core-test/mount-with-setup.ts'
 import { flushPromises } from '@vue/test-utils'
+import { type Ref, shallowRef } from 'vue'
 import type { Router } from 'vue-router'
 
 const numbers = [3, 5, 1, 4, 2]
@@ -71,5 +72,95 @@ describe('usePagination with a sort', () => {
     await flushPromises()
 
     expect(result.pagination.pageRecords.value).toEqual([3, 2])
+  })
+})
+
+describe('usePagination page size', () => {
+  const records = Array.from({ length: 250 }, (_, index) => index)
+
+  function mountPagination() {
+    const { result } = mountWithSetupResult(() => {
+      const pagination = usePagination('records', records, { ignoreRoute: true })
+
+      return { result: pagination, render: () => null }
+    })
+
+    return result
+  }
+
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('shows every record on a single page when the stored page size is "all"', () => {
+    localStorage.setItem('records.per-page', '-1')
+
+    const pagination = mountPagination()
+
+    expect(pagination.pageRecords.value).toHaveLength(250)
+    expect(pagination.isLastPage.value).toBe(true)
+  })
+
+  it('keeps the stored page size', () => {
+    localStorage.setItem('records.per-page', '48')
+
+    const pagination = mountPagination()
+
+    expect(pagination.showBy.value).toBe(48)
+    expect(pagination.pageRecords.value).toHaveLength(48)
+  })
+})
+
+describe('usePagination page records', () => {
+  type Item = { id: number; name: string }
+
+  function mountPaginationOf(items: Ref<Item[]>) {
+    const { result } = mountWithSetupResult(() => {
+      const pagination = usePagination('items', items, { ignoreRoute: true })
+
+      pagination.showBy.value = 2
+
+      return { result: pagination, render: () => null }
+    })
+
+    return result
+  }
+
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('keeps the same page when the records change elsewhere than on it, so that the rows are not redrawn', () => {
+    const [first, second, third] = [
+      { id: 1, name: 'first' },
+      { id: 2, name: 'second' },
+      { id: 3, name: 'third' },
+    ]
+    const items = shallowRef([first, second, third])
+    const pagination = mountPaginationOf(items)
+
+    const page = pagination.pageRecords.value
+
+    items.value = [first, second, { id: 3, name: 'renamed' }]
+
+    expect(pagination.pageRecords.value).toBe(page)
+  })
+
+  it('gives a new page when one of its records changes', () => {
+    const [first, second] = [
+      { id: 1, name: 'first' },
+      { id: 2, name: 'second' },
+    ]
+    const items = shallowRef([first, second])
+    const pagination = mountPaginationOf(items)
+
+    const page = pagination.pageRecords.value
+    const updatedSecond = { id: 2, name: 'renamed' }
+
+    items.value = [first, updatedSecond]
+
+    expect(pagination.pageRecords.value).not.toBe(page)
+    expect(pagination.pageRecords.value).toEqual([first, updatedSecond])
+    expect(pagination.pageRecords.value[1]).toBe(updatedSecond)
   })
 })

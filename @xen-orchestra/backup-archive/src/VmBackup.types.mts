@@ -12,6 +12,8 @@ export interface PartialBackupMetadata {
   vhdsSizeOnDisk?: Record<string, number>
   // Space used by the XVA of a full backup, .checksum included
   sizeOnDisk?: number
+  // Bytes transferred by the backup, never rewritten after the backup
+  transferredSize?: number
   jobId: string
   scheduleId: string
   timestamp: number

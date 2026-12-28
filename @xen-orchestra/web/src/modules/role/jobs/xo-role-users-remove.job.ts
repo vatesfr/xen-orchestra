@@ -27,16 +27,16 @@ export const useXoRoleUsersRemoveJob = defineJob('role.users.remove', [xoRolesAr
     },
 
     validate: (isRunning, roles: FrontXoRole[], users: FrontXoUser[]) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:detach:in-progress'))
+      }
+
       if (roles.length === 0) {
         throw new JobError(t('job:role-users:missing-role'))
       }
 
       if (users.length === 0) {
         throw new JobError(t('job:role-users:missing-user'))
-      }
-
-      if (isRunning) {
-        throw new JobRunningError(t('job:detach:in-progress'))
       }
 
       if (roles.some(role => users.some(user => !role.userIds.includes(user.id)))) {

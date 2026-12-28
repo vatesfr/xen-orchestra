@@ -10,11 +10,11 @@
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow v-for="vm of paginatedVms" :key="vm.id">
+      <VtsTableBody v-slot="{ item: vm }" :items="paginatedVms" :get-item-id="vm => vm.id">
+        <VtsRow>
           <BodyCells :item="vm" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
   </div>
 </template>
@@ -29,6 +29,7 @@ import { type FrontXoVm, useXoVmCollection } from '@/modules/vm/remote-resources
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'

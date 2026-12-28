@@ -51,6 +51,7 @@ export type UseFormSelectConfig<TSource, TCustomProperties extends CollectionIte
     label?: GetOptionLabel<TSource, TCustomProperties>
     selectedLabel?: (source: TSource, properties: TCustomProperties) => string
     disabled?: (source: TSource, properties: TCustomProperties) => boolean
+    restricted?: (source: TSource, properties: TCustomProperties) => boolean
     searchableTerm?: (source: TSource, properties: TCustomProperties) => MaybeArray<string>
   }
 }

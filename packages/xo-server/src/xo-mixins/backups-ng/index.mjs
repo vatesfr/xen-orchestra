@@ -90,6 +90,24 @@ const parseVmBackupId = id => {
   }
 }
 
+// Aborts `task` when the task it is created from is aborted.
+//
+// A task with its own `onProgress` is a root task: unlike a subtask, it does not follow the abort of
+// the task which runs it, so aborting the caller (a REST API task for instance) would leave it running.
+export const followCurrentTaskAbort = task => {
+  const signal = Task.abortSignal
+  if (signal === undefined) {
+    return task
+  }
+
+  if (signal.aborted) {
+    task.abort(signal.reason)
+  } else {
+    signal.addEventListener('abort', () => task.abort(signal.reason), { once: true })
+  }
+  return task
+}
+
 const extractIdsFromSimplePattern = pattern => {
   if (pattern === null || typeof pattern !== 'object') {
     return
@@ -747,8 +765,8 @@ export default class BackupNg {
             },
           })
 
-          return Task.run(
-            {
+          return followCurrentTaskAbort(
+            new Task({
               properties: {
                 name: 'restore',
                 backupId: id,
@@ -757,23 +775,23 @@ export default class BackupNg {
                 time: metadata.timestamp,
               },
               onProgress: onLogFct,
-            },
-            async () =>
-              new ImportVmBackup({
-                adapter,
-                // the mounts outlive this restore, so they get their own handler and their own
-                // lifecycle: `mountBackupArchiveDisk` already owns both, and validates the disk
-                // path against the archive
-                liveMount: {
-                  mountDisk: ({ cacheSrUuid, diskPath, hostId }) =>
-                    app.mountBackupArchiveDisk({ archiveId: id, cacheSrId: cacheSrUuid, diskId: diskPath, hostId }),
-                  unmountDisk: mountId => app.unmountBackupArchiveDisk(mountId),
-                },
-                metadata,
-                settings,
-                srUuid: srId,
-                xapi: await app.getXapi(srId),
-              }).run()
+            })
+          ).run(async () =>
+            new ImportVmBackup({
+              adapter,
+              // the mounts outlive this restore, so they get their own handler and their own
+              // lifecycle: `mountBackupArchiveDisk` already owns both, and validates the disk
+              // path against the archive
+              liveMount: {
+                mountDisk: ({ cacheSrUuid, diskPath, hostId }) =>
+                  app.mountBackupArchiveDisk({ archiveId: id, cacheSrId: cacheSrUuid, diskId: diskPath, hostId }),
+                unmountDisk: mountId => app.unmountBackupArchiveDisk(mountId),
+              },
+              metadata,
+              settings,
+              srUuid: srId,
+              xapi: await app.getXapi(srId),
+            }).run()
           )
         })
       }
@@ -1087,31 +1105,31 @@ export default class BackupNg {
       throw invalidParameters('a backup health check cannot live mount a disk')
     }
 
-    await this._app.tasks
-      .create({
+    await followCurrentTaskAbort(
+      this._app.tasks.create({
         name: 'VM Backup Health Check',
         objectId: backupId,
         type: 'backup.vm.healthCheck',
       })
-      .run(async () => {
-        const app = this._app
-        const xapi = app.getXapi(srId)
-        const restoredId = await this.importVmBackupNg(backupId, srId, {
-          ...settings,
-          additionalVmTag: 'xo:no-bak=Health Check',
-          vmNamePrefix: '[Health Check] ',
-        })
-
-        const restoredVm = xapi.getObject(restoredId)
-        try {
-          await new HealthCheckVmBackup({
-            restoredVm,
-            xapi,
-          }).run()
-        } finally {
-          await xapi.VM_destroy(restoredVm.$ref, { bypassBlockedOperation: true })
-        }
+    ).run(async () => {
+      const app = this._app
+      const xapi = app.getXapi(srId)
+      const restoredId = await this.importVmBackupNg(backupId, srId, {
+        ...settings,
+        additionalVmTag: 'xo:no-bak=Health Check',
+        vmNamePrefix: '[Health Check] ',
       })
+
+      const restoredVm = xapi.getObject(restoredId)
+      try {
+        await new HealthCheckVmBackup({
+          restoredVm,
+          xapi,
+        }).run()
+      } finally {
+        await xapi.VM_destroy(restoredVm.$ref, { bypassBlockedOperation: true })
+      }
+    })
   }
   /**
    * drops the debounced listing of a backup repository and its retry state, so that it is listed

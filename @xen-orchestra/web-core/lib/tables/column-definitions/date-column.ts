@@ -9,6 +9,7 @@ import { h } from 'vue'
 
 export const useDateColumn = defineColumn((config?: HeaderConfig) => {
   return {
+    label: config?.headerLabel,
     renderHead: () => renderHeadCell(config?.headerLabel),
     renderBody: (date?: DateLike, options?: { relative?: boolean }) => {
       return renderBodyCell(() => {

@@ -55,7 +55,7 @@ async function runSteps(writer, { afterTransfer = () => {} } = {}) {
   return { cleanupError, events }
 }
 
-const retentionTaskOf = events => events.find(_ => _.type === 'start' && _.properties?.name === 'retention')
+const retentionTaskOf = events => events.find(_ => _.type === 'start' && _.properties?.name === 'destination retention')
 
 for (const [label, healthCheckSr] of [
   ['without health check', undefined],

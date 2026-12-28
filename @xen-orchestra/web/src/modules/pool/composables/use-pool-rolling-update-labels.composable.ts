@@ -1,3 +1,4 @@
+import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { createMapper } from '@core/packages/mapper'
 import type {
   PoolRollingUpdatePrecheck,
@@ -5,6 +6,7 @@ import type {
   PoolRollingUpdateRecoveryOperatorChange,
   PoolRollingUpdateRecoveryUnrestoredItem,
   PoolRollingUpdateRecoveryVmConflict,
+  XoVm,
 } from '@vates/types'
 import { useI18n } from 'vue-i18n'
 
@@ -14,6 +16,8 @@ type RollingUpdateItemType =
 
 export function usePoolRollingUpdateLabels() {
   const { t } = useI18n()
+
+  const { getVmById } = useXoVmCollection()
 
   const getKnownCheckLabel = createMapper<string, string>(
     () => ({
@@ -33,6 +37,7 @@ export function usePoolRollingUpdateLabels() {
       runningBackups: t('rolling-update:check:running-backups'),
       runningRollingOperation: t('rolling-update:check:running-rolling-operation'),
       vmRestartGuidances: t('rolling-update:check:vm-restart-guidances'),
+      vmsInvalidHvmSerial: t('rolling-update:check:vms-invalid-hvm-serial'),
       vmsNotMigratable: t('rolling-update:check:vms-not-migratable'),
       unknown: '',
     }),
@@ -123,6 +128,14 @@ export function usePoolRollingUpdateLabels() {
 
     if (code === 'CANNOT_EVACUATE_HOST' && Array.isArray(params) && typeof params[0] === 'string') {
       return t('rolling-update:error:cannot-evacuate-host', { reason: getReasonLabel(params[0]) })
+    }
+
+    // the same check as before the run, done again before each evacuation: its own message is only "incorrect state"
+    const data = error.data as { property?: string; actual?: { id: XoVm['id'] }[] } | undefined
+    if (data?.property === 'vmsInvalidHvmSerial' && Array.isArray(data.actual)) {
+      const vms = data.actual.map(({ id }) => getVmById(id)?.name_label ?? id).join(', ')
+
+      return `${getCheckLabel('vmsInvalidHvmSerial')} (${vms})`
     }
 
     return message?.split('\n')[0] ?? (code !== undefined ? String(code) : t('error'))

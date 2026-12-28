@@ -13,15 +13,15 @@
         <HeadCells />
       </tr>
     </thead>
-    <tbody>
-      <VtsRow
-        v-for="backupArchive of paginatedBackupArchives"
-        :key="backupArchive.id"
-        :selected="selectedBackupArchiveId === backupArchive.id"
-      >
+    <VtsTableBody
+      v-slot="{ item: backupArchive }"
+      :items="paginatedBackupArchives"
+      :get-item-id="backupArchive => backupArchive.id"
+    >
+      <VtsRow :selected="selectedBackupArchiveId === backupArchive.id">
         <BodyCells :item="backupArchive" />
       </VtsRow>
-    </tbody>
+    </VtsTableBody>
   </VtsTable>
 </template>
 
@@ -37,6 +37,7 @@ import { type FrontXoPool, useXoPoolCollection } from '@/modules/pool/remote-res
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
@@ -136,8 +137,12 @@ const { HeadCells, BodyCells } = usePoolBackupArchiveColumns({
 
     const parsedBrUrl = useXoBackupRepositoryParsedUrl(() => br.value)
 
-    const { deleteBackupArchives, canDeleteBackupArchives, isDeletingBackupArchives, deleteBackupArchivesErrorMessage } =
-      useBackupArchiveDelete(() => [backupArchive])
+    const {
+      deleteBackupArchives,
+      canDeleteBackupArchives,
+      isDeletingBackupArchives,
+      deleteBackupArchivesErrorMessage,
+    } = useBackupArchiveDelete(() => [backupArchive])
 
     return {
       checkbox: r =>

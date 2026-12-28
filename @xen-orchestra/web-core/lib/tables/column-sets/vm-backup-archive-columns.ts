@@ -12,9 +12,9 @@ export const useVmBackupArchiveColumns = defineColumns(() => {
   return {
     checkbox: useCheckboxColumn(),
     date: useDateColumn({ headerLabel: () => t('date') }),
-    vm: useLinkOrTextColumn({ headerLabel: () => t('vm') }),
+    vm: useLinkOrTextColumn({ headerLabel: () => t('vm'), flexible: true }),
     backupRepository: useLinkOrTextColumn({ headerLabel: () => t('br') }),
-    tags: useTagColumn({ headerLabel: () => t('tags') }),
+    tags: useTagColumn({ headerLabel: () => t('tags'), fixedWidth: true }),
     actions: useActionColumn({}),
   }
 })

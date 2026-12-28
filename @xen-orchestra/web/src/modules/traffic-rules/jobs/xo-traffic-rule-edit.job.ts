@@ -54,7 +54,7 @@ export const useXoTrafficRuleEditJob = defineJob(
         }
 
         if (oldRules.length === 0) {
-          throw new JobError(t('job:arg:missing-payload'))
+          throw new JobError(t('job:traffic-rule-edit:missing-rule'))
         }
 
         requireTrafficRulesPrivilege(oldRules)

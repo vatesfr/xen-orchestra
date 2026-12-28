@@ -82,6 +82,7 @@
 <script lang="ts" setup>
 import NewVmSection from '@/modules/vm/components/new/NewVmSection.vue'
 import { useNewVmInstallModes } from '@/modules/vm/composables/use-new-vm-install-modes.composable.ts'
+import { useNewVmRestrictions } from '@/modules/vm/composables/use-new-vm-restrictions.composable.ts'
 import { useNewVmSshKeys } from '@/modules/vm/composables/use-new-vm-ssh-keys.composable.ts'
 import { useNewVmForm } from '@/modules/vm/form/new/use-new-vm-form.ts'
 import VtsSelect from '@core/components/select/VtsSelect.vue'
@@ -122,6 +123,8 @@ const { vmState, isDiskTemplate, isoVdis, getIsoLabel, errors, fieldIds } = useN
 
 const { installModeOptions } = useNewVmInstallModes(isDiskTemplate)
 
+const { isNewVmIsoRestricted } = useNewVmRestrictions()
+
 const { isSshKeyError, sshKeyErrorMessage, addSshKey, removeSshKey } = useNewVmSshKeys(vmState)
 
 const { id: isoSelectId } = useFormSelect(isoVdis, {
@@ -130,6 +133,7 @@ const { id: isoSelectId } = useFormSelect(isoVdis, {
   option: {
     value: 'id',
     label: vdi => getIsoLabel(vdi),
+    restricted: vdi => isNewVmIsoRestricted(vdi),
   },
 })
 </script>

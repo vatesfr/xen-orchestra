@@ -204,10 +204,12 @@ export type XoVmBackupArchive = {
   jobId: XoVmBackupJob['id']
   mode: XoVmBackupJob['mode']
   scheduleId: XoSchedule['id']
-  /** Transferred size */
+  /** Size of the backup, may be rewritten by merges */
   size: number
   /** Space used on the backup repository, if known */
   sizeOnDisk?: number
+  /** Transferred size */
+  transferredSize?: number
   timestamp: number
   vm: {
     uuid: XoVm['uuid']
@@ -850,7 +852,6 @@ export type XoTask = {
       | 'server'
       | 'task'
       | 'user'
-      | 'xo-config-backup-archive'
       | 'acl-privilege'
       | 'acl-role'
     params?: Record<string, unknown>

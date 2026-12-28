@@ -1,18 +1,23 @@
 import NewVmEnvironmentStep from '@/modules/vm/components/new/steps/NewVmEnvironmentStep.vue'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { findInputLabels } from '@/test/find-input-labels.ts'
+import { findRestrictedOptionLabels } from '@/test/find-restricted-option-labels.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import {
   chooseNewVmTemplate,
   mockNewVmCollections,
   mountUnderNewVmForm,
   NEW_VM_DISK_TEMPLATE,
+  NEW_VM_DISKLESS_TEMPLATE,
   NEW_VM_POOL,
   resetNewVmCollections,
   seedNewVmCollections,
 } from '@/test/new-vm-fixtures.ts'
+import VtsSelect from '@core/components/select/VtsSelect.vue'
 import { findAccentedInfos } from '@core-test/find-accented-labels.ts'
-import { findShownSelections } from '@core-test/select.ts'
+import { findShownSelections, openSelect } from '@core-test/select.ts'
 import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref } from 'vue'
 
@@ -85,4 +90,34 @@ it('shows the chosen pool and template again when coming back to the step after 
   await flushPromises()
 
   expect(findShownSelections(wrapper)).toEqual([NEW_VM_POOL.name_label, NEW_VM_DISK_TEMPLATE.name_label])
+})
+
+it('restricts the pools the user cannot create a VM on', async () => {
+  currentUserMock.logInUser([
+    createPrivilege({ resource: 'pool', action: 'create:vm', selector: `id:${NEW_VM_POOL.id}` }),
+  ])
+  const { wrapper } = mountStep()
+
+  const [poolSelect] = wrapper.findAllComponents(VtsSelect)
+  await openSelect(poolSelect)
+
+  expect(findRestrictedOptionLabels(wrapper)).toEqual(['Other pool'])
+})
+
+it('restricts the templates the user cannot instantiate', async () => {
+  currentUserMock.logInUser([
+    createPrivilege({
+      resource: 'vm-template',
+      action: 'instantiate',
+      selector: `id:${NEW_VM_DISKLESS_TEMPLATE.id}`,
+    }),
+  ])
+  const { wrapper, form } = mountStep()
+  form.vmState.pool = NEW_VM_POOL
+  await nextTick()
+
+  const [, templateSelect] = wrapper.findAllComponents(VtsSelect)
+  await openSelect(templateSelect)
+
+  expect(findRestrictedOptionLabels(wrapper)).toEqual([NEW_VM_DISK_TEMPLATE.name_label])
 })

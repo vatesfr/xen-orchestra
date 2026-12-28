@@ -44,6 +44,7 @@
 <script lang="ts" setup>
 import NewVmSection from '@/modules/vm/components/new/NewVmSection.vue'
 import { useNewVmHighAvailability } from '@/modules/vm/composables/use-new-vm-high-availability.composable.ts'
+import { useNewVmRestrictions } from '@/modules/vm/composables/use-new-vm-restrictions.composable.ts'
 import { useNewVmForm } from '@/modules/vm/form/new/use-new-vm-form.ts'
 import VtsInputWrapper, { type InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import VtsSelect from '@core/components/select/VtsSelect.vue'
@@ -67,6 +68,8 @@ const { vmState, hosts, canCopyBiosStrings, selectedTemplateHasBiosStrings, erro
 
 const { haOptions, getHaLabel, haDescription } = useNewVmHighAvailability(() => vmState.highAvailability)
 
+const { isNewVmAffinityHostRestricted } = useNewVmRestrictions()
+
 const haMessages = computed<InputWrapperMessage>(() => [
   haDescription.value,
   ...(vmState.pool?.HA_enabled === false
@@ -88,6 +91,7 @@ const { id: affinityHostSelectId } = useFormSelect(hosts, {
   option: {
     label: 'name_label',
     value: 'id',
+    restricted: host => isNewVmAffinityHostRestricted(host),
   },
 })
 

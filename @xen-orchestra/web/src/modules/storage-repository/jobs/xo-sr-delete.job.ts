@@ -23,12 +23,12 @@ export const useXoSrDeleteJob = defineJob('sr.delete', [xoSrArg], () => {
     },
 
     validate: (isRunning, srs: FrontXoSr[] | undefined) => {
-      if (!srs || srs.length === 0) {
-        throw new JobError(t('job:sr-delete:missing-sr'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:delete:in-progress'))
+      }
+
+      if (!srs || srs.length === 0) {
+        throw new JobError(t('job:sr-delete:missing-sr'))
       }
 
       requirePrivilege({ resource: 'sr', action: 'delete', objects: srs, knownFields: srFields })

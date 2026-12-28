@@ -13,20 +13,22 @@ import SortedTable from 'sorted-table'
 import StateButton from 'state-button'
 import Tooltip from 'tooltip'
 import { confirm } from 'modal'
-import { connectStore, formatSpeed } from 'utils'
+import { connectStore, formatSpeed, noop } from 'utils'
 import { createFilter, createGetObjectsOfType, createSelector } from 'selectors'
 import { createPredicate } from 'value-matcher'
 import { get } from '@xen-orchestra/defined'
-import { groupBy, isEmpty, map, some } from 'lodash'
+import { every, groupBy, isEmpty, map, size, some } from 'lodash'
 import { injectState, provideState } from 'reaclette'
 import { Proxy } from 'render-xo-item'
 import { smartModeToComplexMatcher } from 'smartModeToComplexMatcher'
 import { withRouter } from 'react-router'
 import {
+  ABORTABLE_BACKUP_JOB_TYPES,
   cancelJob,
   deleteBackupJobs,
   disableSchedule,
   enableSchedule,
+  isAbortableBackupRun,
   runBackupNgJob,
   runMetadataBackupJob,
   runMirrorBackupJob,
@@ -35,6 +37,7 @@ import {
   subscribeMetadataBackupJobs,
   subscribeMirrorBackupJobs,
   subscribeSchedules,
+  subscribeXoTasks,
 } from 'xo'
 
 import getSettingsWithNonDefaultValue from '../_getSettingsWithNonDefaultValue'
@@ -158,6 +161,29 @@ GoToLogs.propTypes = {
   scrollIntoLogs: PropTypes.func.isRequired,
 }
 
+const CancelJobButton = ({ job, runTask }) =>
+  ABORTABLE_BACKUP_JOB_TYPES.includes(job.type) ? (
+    <ActionButton
+      btnStyle='danger'
+      disabled={runTask === undefined || runTask.abortionRequestedAt !== undefined}
+      handler={cancelJob}
+      handlerParam={{ job, runTask }}
+      icon='cancel'
+      size='small'
+      tooltip={_(
+        runTask === undefined
+          ? 'backupJobRunTaskUnavailable'
+          : runTask.abortionRequestedAt === undefined
+            ? 'formCancel'
+            : 'backupJobAbortRequested'
+      )}
+    />
+  ) : (
+    <Tooltip content={_('backupJobCannotBeAborted')}>
+      <ActionButton btnStyle='danger' disabled handler={noop} icon='cancel' size='small' />
+    </Tooltip>
+  )
+
 const SchedulePreviewBody = decorate([
   addSubscriptions(({ schedule }) => ({
     lastRunLog: cb =>
@@ -192,7 +218,7 @@ const SchedulePreviewBody = decorate([
       )
       .count(),
   })),
-  ({ job, schedule, scrollIntoLogs, lastRunLog, nVms }) => (
+  ({ job, schedule, scrollIntoLogs, lastRunLog, nVms, runTask }) => (
     <Ul>
       <Li>
         <GoToLogs scheduleId={schedule.id} scrollIntoLogs={scrollIntoLogs}>
@@ -219,20 +245,7 @@ const SchedulePreviewBody = decorate([
           style={{ marginRight: '0.5em' }}
         />
         {job.runId !== undefined ? (
-          <Tooltip content={_('temporarilyDisabled')}>
-            <ActionButton
-              btnStyle='danger'
-              // 2020-01-29 Job cancellation will be disabled until we find a way to make it work.
-              // See https://github.com/vatesfr/xen-orchestra/issues/4657
-              disabled
-              handler={cancelJob}
-              handlerParam={job}
-              icon='cancel'
-              key='cancel'
-              size='small'
-              tooltip={_('formCancel')}
-            />
-          </Tooltip>
+          <CancelJobButton job={job} key='cancel' runTask={runTask} />
         ) : (
           <ActionButton
             btnStyle='primary'
@@ -254,10 +267,31 @@ const SchedulePreviewBody = decorate([
   ),
 ])
 
+// a run task changes on each event of its job: only a change of what the table shows re-renders it
+const haveSameRunTasks = (a, b) =>
+  size(a) === size(b) &&
+  every(a, (task, runId) => task.id === b[runId]?.id && task.abortionRequestedAt === b[runId].abortionRequestedAt)
+
 @addSubscriptions({
   jobs: subscribeBackupNgJobs,
   metadataJobs: subscribeMetadataBackupJobs,
   mirrorBackupJobs: subscribeMirrorBackupJobs,
+  // the run task of a job carries the `runId` of the job as `runJobId`, the backup log does not carry the run task
+  runTasksByRunId: cb => {
+    let previous = {}
+    return subscribeXoTasks(tasks => {
+      const runTasksByRunId = {}
+      for (const task of tasks.values()) {
+        if (task.status === 'pending' && isAbortableBackupRun(task)) {
+          runTasksByRunId[task.properties.runJobId] = task
+        }
+      }
+      if (!haveSameRunTasks(previous, runTasksByRunId)) {
+        previous = runTasksByRunId
+        cb(runTasksByRunId)
+      }
+    })
+  },
   schedulesByJob: cb =>
     subscribeSchedules(schedules => {
       cb(groupBy(schedules, 'jobId'))
@@ -306,11 +340,17 @@ class JobsTable extends React.Component {
         name: _('jobModes'),
       },
       {
-        itemRenderer: (job, { schedulesByJob, scrollIntoLogs }) =>
+        itemRenderer: (job, { runTasksByRunId, schedulesByJob, scrollIntoLogs }) =>
           map(
             get(() => schedulesByJob[job.id]),
             schedule => (
-              <SchedulePreviewBody job={job} key={schedule.id} schedule={schedule} scrollIntoLogs={scrollIntoLogs} />
+              <SchedulePreviewBody
+                job={job}
+                key={schedule.id}
+                runTask={runTasksByRunId?.[job.runId]}
+                schedule={schedule}
+                scrollIntoLogs={scrollIntoLogs}
+              />
             )
           ),
         name: _('jobSchedules'),
@@ -457,6 +497,7 @@ class JobsTable extends React.Component {
         actions={this._getActions()}
         collection={this._getCollection()}
         data-goTo={this._goTo}
+        data-runTasksByRunId={this.props.runTasksByRunId}
         data-schedulesByJob={this.props.schedulesByJob}
         data-scrollIntoLogs={this.props.scrollIntoLogs}
         stateUrlParam='s'

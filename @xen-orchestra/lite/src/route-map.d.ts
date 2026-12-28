@@ -1221,6 +1221,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/ui/table-properties/ui-table-properties': RouteRecordInfo<
+      '/story/web-core/ui/table-properties/ui-table-properties',
+      '/story/web-core/ui/table-properties/ui-table-properties',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/ui/table-selection/ui-table-selection': RouteRecordInfo<
       '/story/web-core/ui/table-selection/ui-table-selection',
       '/story/web-core/ui/table-selection/ui-table-selection',
@@ -2445,6 +2452,12 @@ declare module 'vue-router/auto-routes' {
     'src/stories/web-core/ui/table-pagination/ui-table-pagination.story.vue': {
       routes:
         | '/story/web-core/ui/table-pagination/ui-table-pagination'
+      views:
+        | never
+    }
+    'src/stories/web-core/ui/table-properties/ui-table-properties.story.vue': {
+      routes:
+        | '/story/web-core/ui/table-properties/ui-table-properties'
       views:
         | never
     }

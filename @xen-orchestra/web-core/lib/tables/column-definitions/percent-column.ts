@@ -9,6 +9,7 @@ export const usePercentColumn = defineColumn((headerConfig?: HeaderConfig) => {
   const { n } = useI18n()
 
   return {
+    label: headerConfig?.headerLabel,
     renderHead: () => renderHeadCell(headerConfig?.headerLabel),
     renderBody: (number: number) => h(VtsNumberCell, () => n(number, 'percent')),
   }

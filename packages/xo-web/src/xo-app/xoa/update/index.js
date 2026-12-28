@@ -24,6 +24,7 @@ import { Password, Select } from 'form'
 import {
   getAllProxies,
   getApplianceInfo,
+  getIsAirgap,
   getProxyApplianceUpdaterState,
   snapshotXoa,
   subscribeBackupNgJobs,
@@ -287,6 +288,8 @@ const Updates = decorate([
             } = await xoaUpdater.getLocalManifest()
             return { ...engine, ...installer2, ...updater, ...npm }
           },
+      isAirgap: () => getIsAirgap().catch(() => false),
+      isAirgapUpdaterError: ({ isAirgap }, { xoaUpdaterState }) => xoaUpdaterState === 'error' && isAirgap === true,
       isDisconnected: (_, { xoaUpdaterState }) => xoaUpdater === 'disconnected' || xoaUpdaterState === 'error',
       isProxyConfigEdited: state => PROXY_ENTRIES.some(entry => state[entry] !== undefined),
       isRegistered: (_, { xoaRegisterState }) => xoaRegisterState.state === 'registered',
@@ -351,7 +354,8 @@ const Updates = decorate([
           <Col mediumSize={6}>
             <Card>
               <CardHeader>
-                <UpdateTag /> {LABELS_BY_STATE[xoaUpdaterState]}
+                <UpdateTag />{' '}
+                {state.isAirgapUpdaterError ? _('airgapNoOnlineUpgrade') : LABELS_BY_STATE[xoaUpdaterState]}
               </CardHeader>
               <CardBlock>
                 <fieldset disabled={COMMUNITY}>
@@ -378,7 +382,7 @@ const Updates = decorate([
                       <Copiable tagName='pre'>{state.packagesList}</Copiable>
                     </p>
                   )}
-                  {state.isDisconnected && (
+                  {state.isDisconnected && !state.isAirgapUpdaterError && (
                     <p>
                       <a href='https://docs.xen-orchestra.com/updater#troubleshooting' target='_blank' rel='noreferrer'>
                         {_('updaterTroubleshootingLink')}
@@ -632,6 +636,12 @@ const COMPONENTS_BY_STATE = {
       <i className='fa fa-exclamation fa-stack-1x' />
     </span>
   ),
+  airgap: (
+    <span className='fa-stack'>
+      <i className='fa fa-circle fa-stack-2x text-info' />
+      <i className='fa fa-info fa-stack-1x fa-inverse' />
+    </span>
+  ),
   registerNeeded: <Icon icon='not-registered' className='text-warning' />,
   upgradeNeeded: (
     <span className='fa-stack'>
@@ -645,11 +655,25 @@ const TOOLTIPS_BY_STATE = {
   connected: _('waitingUpdateInfo'),
   disconnected: _('noUpdateInfo'),
   error: _('updaterError'),
+  airgap: _('airgapNoOnlineUpgrade'),
   registerNeeded: _('registerNeeded'),
   upgradeNeeded: _('mustUpgrade'),
   upToDate: _('upToDate'),
 }
 
-export const UpdateTag = connectStore(state => ({
-  state: state.xoaUpdaterState,
-}))(({ state }) => <Tooltip content={TOOLTIPS_BY_STATE[state]}>{COMPONENTS_BY_STATE[state]}</Tooltip>)
+export const UpdateTag = decorate([
+  connectStore(state => ({
+    updaterState: state.xoaUpdaterState,
+  })),
+  provideState({
+    computed: {
+      isAirgap: () => getIsAirgap().catch(() => false),
+      isAirgapUpdaterError: ({ isAirgap }, { updaterState }) => updaterState === 'error' && isAirgap === true,
+    },
+  }),
+  injectState,
+  ({ state, updaterState }) => {
+    const tagState = state.isAirgapUpdaterError ? 'airgap' : updaterState
+    return <Tooltip content={TOOLTIPS_BY_STATE[tagState]}>{COMPONENTS_BY_STATE[tagState]}</Tooltip>
+  },
+])

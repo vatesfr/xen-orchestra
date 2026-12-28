@@ -57,6 +57,7 @@ export function useFormSelect<
       label?: GetOptionLabel<TSource, TCustomProperties>
       selectedLabel?: (source: TSource, properties: TCustomProperties) => string
       disabled?: (source: TSource, properties: TCustomProperties) => boolean
+      restricted?: (source: TSource, properties: TCustomProperties) => boolean
       searchableTerm?: (source: TSource, properties: TCustomProperties) => MaybeArray<string>
     }
   }
@@ -96,6 +97,7 @@ export function useFormSelect<
       label?: GetOptionLabel<TSource, TCustomProperties>
       selectedLabel?: (source: TSource, properties: TCustomProperties) => string
       disabled?: (source: TSource, properties: TCustomProperties) => boolean
+      restricted?: (source: TSource, properties: TCustomProperties) => boolean
       searchableTerm?: (source: TSource, properties: TCustomProperties) => MaybeArray<string>
     }
   }
@@ -135,6 +137,7 @@ export function useFormSelect<
       label: GetOptionLabel<TSource, TCustomProperties>
       selectedLabel?: (source: TSource, properties: TCustomProperties) => string
       disabled?: (source: TSource, properties: TCustomProperties) => boolean
+      restricted?: (source: TSource, properties: TCustomProperties) => boolean
       searchableTerm?: (source: TSource, properties: TCustomProperties) => MaybeArray<string>
     }
   }
@@ -174,6 +177,7 @@ export function useFormSelect<
       label?: GetOptionLabel<TSource, TCustomProperties>
       selectedLabel?: (source: TSource, properties: TCustomProperties) => string
       disabled?: (source: TSource, properties: TCustomProperties) => boolean
+      restricted?: (source: TSource, properties: TCustomProperties) => boolean
       searchableTerm?: (source: TSource, properties: TCustomProperties) => MaybeArray<string>
     }
   }
@@ -213,6 +217,7 @@ export function useFormSelect<
       label: GetOptionLabel<TSource, TCustomProperties>
       selectedLabel?: (source: TSource, properties: TCustomProperties) => string
       disabled?: (source: TSource, properties: TCustomProperties) => boolean
+      restricted?: (source: TSource, properties: TCustomProperties) => boolean
       searchableTerm?: (source: TSource, properties: TCustomProperties) => MaybeArray<string>
     }
   }
@@ -252,6 +257,7 @@ export function useFormSelect<
       label?: GetOptionLabel<TSource, TCustomProperties>
       selectedLabel?: (source: TSource, properties: TCustomProperties) => string
       disabled?: (source: TSource, properties: TCustomProperties) => boolean
+      restricted?: (source: TSource, properties: TCustomProperties) => boolean
       searchableTerm?: (source: TSource, properties: TCustomProperties) => MaybeArray<string>
     }
   }
@@ -299,6 +305,7 @@ export function useFormSelect<
           selectedLabel: computed(() => emptyOption?.selectedLabel),
           matching: computed(() => normalizedSearchTerm.value === ''),
           disabled: computed(() => false),
+          restricted: computed(() => false),
           ...(emptyOption?.properties ?? ({} as TCustomProperties)),
         }
       }
@@ -306,7 +313,12 @@ export function useFormSelect<
       const customProperties = config?.option?.properties?.(source) ?? ({} as TCustomProperties)
       const label = computed(() => guessLabel(source, customProperties, config?.option?.label))
       const value = computed(() => guessValue(source, customProperties, config?.option?.value, index) as $TValue)
-      const disabled = computed(() => isDisabled.value || config?.option?.disabled?.(source, customProperties) === true)
+      const restricted = computed(() => config?.option?.restricted?.(source, customProperties) === true)
+
+      const disabled = computed(
+        () => isDisabled.value || restricted.value || config?.option?.disabled?.(source, customProperties) === true
+      )
+
       const searchableTerm = computed(() => config?.option?.searchableTerm?.(source, customProperties))
       const selectedLabel = computed(() => config?.option?.selectedLabel?.(source, customProperties))
 
@@ -327,6 +339,7 @@ export function useFormSelect<
         label,
         selectedLabel,
         disabled,
+        restricted,
         matching,
         ...customProperties,
       }

@@ -406,6 +406,19 @@ export default class LiveMount extends EventEmitter {
         }
       }
 
+      // before the host is asked to connect: a probe or a plug which fails afterwards leaves this as
+      // the only trace of where the host was told to connect, and from where it was allowed to
+      info('serving an iSCSI target', {
+        id,
+        iqn,
+        address,
+        port,
+        bindAddress: config.getOptional('iscsi.bindAddress'),
+        hostAddress,
+        allowedInitiatorAddresses: allowedInitiatorAddresses === undefined ? 'any' : [...allowedInitiatorAddresses],
+        firewallRule: firewallRule !== undefined,
+      })
+
       return {
         address,
         deviceConfig: {

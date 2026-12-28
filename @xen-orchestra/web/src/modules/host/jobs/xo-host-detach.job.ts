@@ -23,15 +23,21 @@ export const useXoHostDetachJob = defineJob('host.detach', [xoHostArg], () => {
     },
 
     validate: (isRunning, host: FrontXoHost | undefined) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:host-detach:in-progress'))
+      }
+
       if (!host) {
         throw new JobError(t('job:host-detach:missing-host'))
       }
 
       const pool = getPoolById(host.$pool)
 
-      if (isRunning || (pool && isPoolOperationPending(pool, POOL_ALLOWED_OPERATIONS.EJECT))) {
+      if (pool && isPoolOperationPending(pool, POOL_ALLOWED_OPERATIONS.EJECT)) {
         throw new JobRunningError(t('job:host-detach:in-progress'))
       }
+
+      requirePrivilege({ resource: 'host', action: 'detach', objects: host, knownFields: hostFields })
 
       if (pool?.master === host.id) {
         throw new JobError(t('job:host-detach:master-host'))
@@ -40,8 +46,6 @@ export const useXoHostDetachJob = defineJob('host.detach', [xoHostArg], () => {
       if (host.power_state !== HOST_POWER_STATE.RUNNING) {
         throw new JobError(t('job:host-detach:bad-power-state'))
       }
-
-      requirePrivilege({ resource: 'host', action: 'detach', objects: host, knownFields: hostFields })
     },
   }
 })

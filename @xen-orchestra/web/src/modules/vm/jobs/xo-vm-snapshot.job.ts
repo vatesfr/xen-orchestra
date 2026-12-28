@@ -32,11 +32,15 @@ export const useXoVmSnapshotJob = defineJob('vm.snapshot', [xoVmsArg], () => {
     },
 
     validate(isRunning, vms?: FrontXoVm[]) {
+      if (isRunning) {
+        throw new JobRunningError(t('job:vm-snapshot:in-progress'))
+      }
+
       if (!vms || vms.length === 0) {
         throw new JobError(t('job:vm-snapshot:missing-vm'))
       }
 
-      if (isRunning || areVmsOperationPending(vms, VM_OPERATIONS.SNAPSHOT)) {
+      if (areVmsOperationPending(vms, VM_OPERATIONS.SNAPSHOT)) {
         throw new JobRunningError(t('job:vm-snapshot:in-progress'))
       }
 

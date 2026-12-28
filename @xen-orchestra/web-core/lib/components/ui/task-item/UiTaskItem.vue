@@ -50,6 +50,7 @@ import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import type { LinkOptions } from '@core/composables/link-component.composable.ts'
 import { useTimeAgo } from '@core/composables/locale-time-ago.composable.ts'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
+import type { IconName } from '@core/icons'
 import { logicOr } from '@vueuse/math'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -60,6 +61,7 @@ export type TaskStatus = 'failure' | 'interrupted' | 'pending' | 'success'
 export type TaskObjectSegment = {
   text: string
   to?: RouteLocationRaw
+  icon?: IconName
 }
 
 export type Task = {
@@ -67,6 +69,7 @@ export type Task = {
   infos?: { data: unknown; message: string }[]
   name?: string
   nameParts?: TaskObjectSegment[]
+  object?: TaskObjectSegment
   to?: LinkOptions['to']
   progress?: number
   tag?: string

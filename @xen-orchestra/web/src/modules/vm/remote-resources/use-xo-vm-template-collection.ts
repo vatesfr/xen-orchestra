@@ -11,7 +11,7 @@ import { ref, watch } from 'vue'
 
 export type FrontXoVmTemplate = Pick<XoVmTemplate, (typeof vmTemplateFields)[number]>
 
-const vmTemplateFields = [
+export const vmTemplateFields = [
   'id',
   'uuid',
   'name_label',

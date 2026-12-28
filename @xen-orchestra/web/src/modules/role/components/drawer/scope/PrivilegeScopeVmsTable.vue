@@ -7,22 +7,23 @@
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow v-for="vm of paginatedVms" :key="vm.id">
+      <VtsTableBody v-slot="{ item: vm }" :items="paginatedVms" :get-item-id="vm => vm.id">
+        <VtsRow>
           <BodyCells :item="vm" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
   </div>
 </template>
 
 <script lang="ts" setup>
-import type { VmDisplayData } from '@/modules/vm/composables/use-vm-enhanced-data.composable.ts'
+import type { VmFilterableData } from '@/modules/vm/composables/use-vm-enhanced-data.composable.ts'
 import { useVmQueryBuilder } from '@/modules/vm/composables/use-vm-query-builder.composable.ts'
 import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableSelection } from '@core/composables/table-selection.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
@@ -66,9 +67,7 @@ const state = useTableState({
         : false,
 })
 
-const displayVms = computed(() => filteredVms.value.map(vm => getDisplayData(vm)))
-
-const { pageRecords: paginatedVms, paginationBindings } = usePagination('privilege-scope-vms', displayVms, {
+const { pageRecords: paginatedVms, paginationBindings } = usePagination('privilege-scope-vms', filteredVms, {
   ignoreRoute: true,
 })
 
@@ -85,15 +84,24 @@ const { HeadCells, BodyCells } = useVmColumns({
   head: () => ({
     checkbox: r => (readonly ? r() : r(pageSelectionModel)),
   }),
-  body: (vm: VmDisplayData) => ({
-    checkbox: r => (readonly ? r() : r({ selected: isSelected(vm.id), onToggle: () => toggleSelection(vm.id) })),
-    vm: r => r({ label: vm.name_label, to: { name: '/vm/[id]/dashboard', params: { id: vm.id } }, icon: vm.vmIcon }),
-    ipAddresses: r => r(vm.ipAddresses),
-    vcpus: r => r(vm.CPUs.number),
-    ram: r => r(vm.formattedRam.value, vm.formattedRam.prefix),
-    diskSpace: r => r(vm.formattedDiskSpace.value, vm.formattedDiskSpace.unit),
-    tags: r => r(vm.tags),
-  }),
+  body: (vm: VmFilterableData) => {
+    const displayVm = computed(() => getDisplayData(vm))
+
+    return {
+      checkbox: r => (readonly ? r() : r({ selected: isSelected(vm.id), onToggle: () => toggleSelection(vm.id) })),
+      vm: r =>
+        r({
+          label: vm.name_label,
+          to: { name: '/vm/[id]/dashboard', params: { id: vm.id } },
+          icon: displayVm.value.vmIcon,
+        }),
+      ipAddresses: r => r(vm.ipAddresses),
+      vcpus: r => r(vm.CPUs.number),
+      ram: r => r(displayVm.value.formattedRam.value, displayVm.value.formattedRam.prefix),
+      diskSpace: r => r(displayVm.value.formattedDiskSpace.value, displayVm.value.formattedDiskSpace.unit),
+      tags: r => r(vm.tags),
+    }
+  },
 })
 </script>
 

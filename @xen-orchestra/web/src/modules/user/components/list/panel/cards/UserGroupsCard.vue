@@ -1,8 +1,14 @@
 <template>
   <UiPanelCard class="user-groups-card">
-    <UiPanelCardTitle size="medium" :label="t('groups')" :counter="userGroups.length" />
+    <UiPanelCardTitle size="medium" :label="t('groups')" :counter="areGroupsReady ? userGroups.length : undefined" />
 
-    <UiLinkList v-if="userGroups.length > 0" variant="vertical">
+    <VtsStateHero v-if="hasGroupFetchError" type="error" format="card" horizontal size="extra-small">
+      {{ t('error-no-data') }}
+    </VtsStateHero>
+
+    <VtsStateHero v-else-if="!areGroupsReady" type="busy" format="card" horizontal size="extra-small" />
+
+    <UiLinkList v-else-if="userGroups.length > 0" variant="vertical">
       <UiLink
         v-for="group in userGroups"
         :key="group.id"
@@ -36,7 +42,7 @@ const { user } = defineProps<{
 
 const { t } = useI18n()
 
-const { useGetGroupsByIds } = useXoGroupCollection()
+const { useGetGroupsByIds, areGroupsReady, hasGroupFetchError } = useXoGroupCollection()
 
 const userGroups = useGetGroupsByIds(() => user.groups)
 </script>

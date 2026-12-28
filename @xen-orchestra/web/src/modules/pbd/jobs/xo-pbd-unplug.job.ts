@@ -29,19 +29,19 @@ export const useXoPbdUnplugJob = defineJob('pbd.unplug', [xoPbdsArg], () => {
     },
 
     validate: (isRunning, pbds: FrontXoPbd[] | undefined) => {
-      if (!pbds || pbds.length === 0) {
-        throw new JobError(t('job:pbd-unplug:missing-pbd'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:disconnect:in-progress'))
       }
 
-      if (pbds.some(pbd => !pbd.attached)) {
-        throw new JobError(t('job:pbd-unplug:pbd-disconnected'))
+      if (!pbds || pbds.length === 0) {
+        throw new JobError(t('job:pbd-unplug:missing-pbd'))
       }
 
       requirePrivilege({ resource: 'pbd', action: 'unplug', objects: pbds, knownFields: pbdFields })
+
+      if (pbds.some(pbd => !pbd.attached)) {
+        throw new JobError(t('job:pbd-unplug:pbd-disconnected'))
+      }
     },
   }
 })

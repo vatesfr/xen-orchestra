@@ -378,7 +378,9 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
     this.cleanup = function () {
       return task.status === 'pending'
         ? cleanupInTask.apply(this, arguments)
-        : Task.run({ properties: { name: 'retention' }, cleanup: true }, () => cleanup.apply(this, arguments))
+        : Task.run({ properties: { name: 'destination retention' }, cleanup: true }, () =>
+            cleanup.apply(this, arguments)
+          )
     }
 
     return this._prepare(isFull)

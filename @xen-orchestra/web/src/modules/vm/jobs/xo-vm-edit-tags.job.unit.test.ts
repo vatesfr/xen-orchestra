@@ -111,12 +111,12 @@ describe('isRestricted', () => {
     expect(job.canRun).toBe(false)
   })
 
-  it('is not set without changes, even without the privilege to edit the tags of the VM', () => {
+  it('is set even without changes, without the privilege to edit the tags of the VM', () => {
     currentUserMock.setAdmin(false)
 
     const job = mountEditTagsJob(vm, undefined)
 
-    expect(job.isRestricted).toBe(false)
+    expect(job.isRestricted).toBe(true)
     expect(job.canRun).toBe(false)
   })
 })

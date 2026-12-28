@@ -322,6 +322,7 @@ export const vmDashboard = {
         backupRepository: '1af95910-01b4-4e87-9c2f-d895cafe0776',
         size: 1058370,
         sizeOnDisk: 48576,
+        transferredSize: 1058370,
       },
       {
         id: '1af95910-01b4-4e87-9c2f-d895cafe0776//xo-vm-backups/613f541c-4bed-fc77-7ca8-2db6b68f079c/20251101T230026Z.json',
@@ -329,6 +330,7 @@ export const vmDashboard = {
         backupRepository: '1af95910-01b4-4e87-9c2f-d895cafe0776',
         size: 2058370,
         sizeOnDisk: 1048576,
+        transferredSize: 2058370,
       },
       {
         id: '1af95910-01b4-4e87-9c2f-d895cafe0776//xo-vm-backups/613f541c-4bed-fc77-7ca8-2db6b68f079c/20251031T230025Z.json',
@@ -336,6 +338,7 @@ export const vmDashboard = {
         backupRepository: '1af95910-01b4-4e87-9c2f-d895cafe0776',
         size: 3058370,
         sizeOnDisk: 2048576,
+        transferredSize: 3058370,
       },
     ],
   },

@@ -7,7 +7,7 @@ import { formatJournalEvents, formatVmBackups } from '@xen-orchestra/backups/for
 import { makeOnProgress } from '@vates/task/combineEvents'
 import { Task } from '@vates/task'
 
-import BackupNg, { backupsListingRetryDelay } from './index.mjs'
+import BackupNg, { backupsListingRetryDelay, followCurrentTaskAbort } from './index.mjs'
 import { filenameOf, journalEntryPath, metadataOf, VM } from './_vmBackupsFixtures.mjs'
 
 const { afterEach, beforeEach, describe, it, mock } = test
@@ -41,6 +41,47 @@ describe('backupsListingRetryDelay()', () => {
 
   it('is capped at 1h', () => {
     assert.equal(backupsListingRetryDelay(100), 60 * 60 * 1e3)
+  })
+})
+
+describe('followCurrentTaskAbort()', () => {
+  // resolves with the reason once the signal of the current task is aborted
+  const untilAborted = () =>
+    new Promise(resolve => {
+      const signal = Task.abortSignal
+      signal.addEventListener('abort', () => resolve(signal.reason), { once: true })
+    })
+
+  it('aborts a root task when the task running it is aborted', async () => {
+    const caller = new Task({ onProgress() {} })
+
+    const pReason = caller.run(() => followCurrentTaskAbort(new Task({ onProgress() {} })).run(untilAborted))
+    caller.abort('stop')
+
+    assert.equal(await pReason, 'stop')
+  })
+
+  it('aborts a root task created by an already aborted task', async () => {
+    const caller = new Task({ onProgress() {} })
+    let hasRun = false
+
+    await assert.rejects(
+      caller.run(() => {
+        caller.abort('stop')
+
+        return followCurrentTaskAbort(new Task({ onProgress() {} })).run(() => {
+          hasRun = true
+        })
+      }),
+      reason => reason === 'stop'
+    )
+    assert.equal(hasRun, false)
+  })
+
+  it('leaves a task created outside of any task alone', async () => {
+    const task = followCurrentTaskAbort(new Task({ onProgress() {} }))
+
+    assert.equal(await task.run(() => Task.abortSignal.aborted), false)
   })
 })
 

@@ -11,6 +11,7 @@ const { id, selectedValue } = useFormSelect(sources, {
     value: 'id', // optional if the source has a `value` or `id` property
     label: 'name', // optional if the source has a `label` property
     disabled: source => source.status === 'offline', // optional, defaults to false
+    restricted: source => !source.isAllowed, // optional, defaults to false
   },
   placeholder: 'Select an item',
   searchable: true,
@@ -45,6 +46,7 @@ const { id, selectedValue } = useFormSelect(sources, {
 | `option.label`          |    ~     | `keyof TSource \| (source, properties) => string`                 | Guessed         | Label of each option. Required if `TSource` has no `label`                   |
 | `option.selectedLabel`  |          | `(source, properties) => string`                                  | Same as `label` | Label of the option once selected                                            |
 | `option.disabled`       |          | `(source, properties) => boolean`                                 | `false`         | Whether an option is disabled                                                |
+| `option.restricted`     |          | `(source, properties) => boolean`                                 | `false`         | Whether the user has no permission to select an option                       |
 | `option.searchableTerm` |          | `(source, properties) => MaybeArray<string>`                      | Same as `label` | Searchable term(s) of each option                                            |
 | `option.properties`     |          | `(source) => TCustomProperties`                                   |                 | Custom properties of each option, passed to the other `option` functions     |
 
@@ -67,18 +69,25 @@ const { id, selectedValue } = useFormSelect(sources, {
 
 Each item in the `options` array is a `FormOption` object with these properties:
 
-|                         | Type                                     | Description                                            |
-| ----------------------- | ---------------------------------------- | ------------------------------------------------------ |
-| `id`                    | `TValue`                                 | Unique identifier for the option (from `getValue`)     |
-| `source`                | `TSource`                                | The original source object                             |
-| `flags`                 | `{ selected: boolean, active: boolean }` | State flags for selection and keyboard navigation      |
-| `properties`            | `object`                                 | Computed properties for the option                     |
-| &nbsp;⤷&nbsp;`label`    | `string`                                 | Human-readable option label (from `getLabel`)          |
-| &nbsp;⤷&nbsp;`matching` | `boolean`                                | Whether the option matches the current search term     |
-| &nbsp;⤷&nbsp;`disabled` | `boolean`                                | Whether the option is disabled                         |
-| &nbsp;⤷&nbsp;`multiple` | `boolean`                                | Whether multiple selection is enabled                  |
-| &nbsp;⤷&nbsp;`...`      | `any`                                    | Any other custom property defined in the config        |
-| `toggleFlag`            | `(flag, forcedValue?) => void`           | Method to toggle a flag (like 'selected') on this item |
+|                           | Type                                     | Description                                            |
+| ------------------------- | ---------------------------------------- | ------------------------------------------------------ |
+| `id`                      | `TValue`                                 | Unique identifier for the option (from `getValue`)     |
+| `source`                  | `TSource`                                | The original source object                             |
+| `flags`                   | `{ selected: boolean, active: boolean }` | State flags for selection and keyboard navigation      |
+| `properties`              | `object`                                 | Computed properties for the option                     |
+| &nbsp;⤷&nbsp;`label`      | `string`                                 | Human-readable option label (from `getLabel`)          |
+| &nbsp;⤷&nbsp;`matching`   | `boolean`                                | Whether the option matches the current search term     |
+| &nbsp;⤷&nbsp;`disabled`   | `boolean`                                | Whether the option is disabled or restricted           |
+| &nbsp;⤷&nbsp;`restricted` | `boolean`                                | Whether the option is restricted                       |
+| &nbsp;⤷&nbsp;`multiple`   | `boolean`                                | Whether multiple selection is enabled                  |
+| &nbsp;⤷&nbsp;`...`        | `any`                                    | Any other custom property defined in the config        |
+| `toggleFlag`              | `(flag, forcedValue?) => void`           | Method to toggle a flag (like 'selected') on this item |
+
+## Restricted options
+
+Use `option.restricted` for an option the user has no permission to select.
+
+A restricted option stays in the list, but it cannot be selected. Its `disabled` property is `true` too.
 
 ## Example: Basic usage with `VtsSelect`
 
