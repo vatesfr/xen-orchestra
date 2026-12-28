@@ -27,7 +27,12 @@
         </VdfSwitch>
       </span>
       <UiInfo v-if="error" accent="danger" wrap>{{ error }}</UiInfo>
-      <VdfStrictAdmissionCheck v-if="rights?.read && !isUnavailable" :key="network.id" :network />
+      <VdfStrictAdmissionCheck
+        v-if="rights?.read && !isUnavailable"
+        :key="network.id"
+        :network
+        :admin-granted="publishedPolicy?.canManageLifecycle === true"
+      />
     </div>
   </UiPanelCard>
 </template>

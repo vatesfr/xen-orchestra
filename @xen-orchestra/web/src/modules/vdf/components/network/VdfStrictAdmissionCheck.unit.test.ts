@@ -2,16 +2,20 @@ import VdfNetworkFirewallCard from '@/modules/vdf/components/network/VdfNetworkF
 import type { useVdfFirewallRights } from '@/modules/vdf/composables/vdf-rights.composable.ts'
 import type { useVdfPublishedPolicy } from '@/modules/vdf/remote-resources/use-vdf-published-policy.ts'
 import type { FrontXoVif, useXoVifCollection } from '@/modules/vif/remote-resources/use-xo-vif-collection.ts'
+import { ApiError } from '@/shared/error/api.error.ts'
+import { fetchGet } from '@/shared/utils/fetch.util.ts'
 import { createNetwork } from '@/test/create-network.ts'
 import { createPool } from '@/test/create-pool.ts'
+import { createUser } from '@/test/create-user.ts'
 import { createVif } from '@/test/create-vif.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
-import { mount } from '@vue/test-utils'
+import { mockedExport, mockModule } from '@/test/spy-on-module.ts'
+import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick, ref } from 'vue'
 
 mockXoCollections('pool', 'network', 'host')
@@ -21,6 +25,8 @@ const areVifsFetching = ref(false)
 const hasVifFetchError = ref(false)
 const rights = ref<{ read: boolean }>()
 const isUnavailable = ref(false)
+const publishedPolicy = ref<{ canManageLifecycle: boolean }>()
+const get = mockedExport(fetchGet)
 
 mockModule(import('@/modules/vif/remote-resources/use-xo-vif-collection.ts'), () => ({
   useXoVifCollection: (() => ({
@@ -39,7 +45,7 @@ mockModule(import('@/modules/vdf/composables/vdf-rights.composable.ts'), () => (
   })) as unknown as typeof useVdfFirewallRights,
 }))
 mockModule(import('@/modules/vdf/remote-resources/use-vdf-published-policy.ts'), () => ({
-  useVdfPublishedPolicy: (() => ({ publishedPolicy: ref() })) as unknown as typeof useVdfPublishedPolicy,
+  useVdfPublishedPolicy: (() => ({ publishedPolicy })) as unknown as typeof useVdfPublishedPolicy,
 }))
 
 beforeEach(() => {
@@ -48,6 +54,7 @@ beforeEach(() => {
   vmCollectionMock.reset()
   rights.value = { read: true }
   isUnavailable.value = false
+  publishedPolicy.value = undefined
   vifs.value = []
   areVifsFetching.value = false
   hasVifFetchError.value = false
@@ -60,8 +67,8 @@ function panel() {
   })
 }
 
-async function openCheck() {
-  const section = panel().get('details')
+async function openCheck(wrapper = panel()) {
+  const section = wrapper.get('details')
   section.element.open = true
   await section.trigger('toggle')
   return section
@@ -122,4 +129,144 @@ it('does not present an empty, loading or failed collection as compatible', asyn
   hasVifFetchError.value = true
   await nextTick()
   expect(section.text()).toContain(t('firewall:network:strict:error'))
+})
+
+describe('full XAPI locking mode check', () => {
+  const snapshot = {
+    poolId: 'pool-789',
+    networkId: 'network-123',
+    total: 3,
+    inherited: 1,
+    excluded: 1,
+    eligible: false,
+    blockers: [{ id: 'detached-vif', mode: 'unlocked' }],
+  }
+
+  beforeEach(() => {
+    publishedPolicy.value = { canManageLifecycle: true }
+    get.mockResolvedValue(snapshot)
+  })
+
+  it('requires both the current admin identity and the server admin grant', async () => {
+    currentUserMock.setAdmin(false)
+    const section = await openCheck()
+    expect(section.find('button').exists()).toBe(false)
+    expect(section.text()).toContain(t('firewall:network:strict:scope'))
+    currentUserMock.setAdmin(true)
+    await nextTick()
+    expect(section.get('button').text()).toContain(t('firewall:network:strict:full:check'))
+    publishedPolicy.value = { canManageLifecycle: false }
+    await nextTick()
+    expect(section.find('button').exists()).toBe(false)
+    expect(get).not.toHaveBeenCalled()
+  })
+
+  it('only reads on demand and shows the detached VIF even when the visible collection is unavailable', async () => {
+    hasVifFetchError.value = true
+    const section = await openCheck()
+    expect(get).not.toHaveBeenCalled()
+    await section.get('button').trigger('click')
+    await flushPromises()
+    expect(get.mock.calls).toEqual([['plugins/vdf/pools/pool-789/networks/network-123/strict_admission']])
+    expect(section.text()).toContain(t('firewall:network:strict:full:blocked', { n: 1 }, 1))
+    expect(section.text()).toContain(t('firewall:network:strict:unlocked'))
+    expect(section.text()).toContain('detached-vif')
+    expect(section.text()).toContain('XAPI')
+    expect(section.text()).not.toContain(t('firewall:network:strict:scope'))
+    expect(section.findAll('button')).toHaveLength(1)
+    publishedPolicy.value = { canManageLifecycle: false }
+    await nextTick()
+    expect(section.text()).not.toContain('detached-vif')
+    expect(section.find('button').exists()).toBe(false)
+  })
+
+  it('discards a clean snapshot when a VIF locking mode changes', async () => {
+    vifs.value = [createVif()]
+    get.mockResolvedValue({ ...snapshot, eligible: true, total: 2, blockers: [] })
+    const section = await openCheck()
+    await section.get('button').trigger('click')
+    await flushPromises()
+    expect(section.text()).toContain(t('firewall:network:strict:full:blocked', { n: 0 }, 0))
+    vifs.value = [createVif({ lockingMode: 'locked' })]
+    await nextTick()
+    expect(section.text()).toContain(t('firewall:network:strict:scope'))
+    expect(section.text()).toContain(t('firewall:network:strict:locked'))
+  })
+
+  it.each(['user', 'grant', 'network', 'close', 'VIF'])(
+    'ignores a late response after a change of %s',
+    async change => {
+      let finish!: (data: typeof snapshot) => void
+      get.mockReturnValue(
+        new Promise(resolve => {
+          finish = resolve
+        })
+      )
+      const wrapper = panel()
+      const section = await openCheck(wrapper)
+      await section.get('button').trigger('click')
+      expect(section.get('button').attributes('disabled')).toBeDefined()
+      if (change === 'user') {
+        currentUserMock.currentUser.value = createUser({
+          permission: 'admin',
+          id: 'new-user' as ReturnType<typeof createUser>['id'],
+        })
+      } else if (change === 'grant') {
+        publishedPolicy.value = { canManageLifecycle: false }
+        await nextTick()
+        publishedPolicy.value = { canManageLifecycle: true }
+      } else if (change === 'network') {
+        await wrapper.setProps({ network: createNetwork({ id: 'new-net' as ReturnType<typeof createNetwork>['id'] }) })
+        await openCheck(wrapper)
+      } else if (change === 'close') {
+        section.element.open = false
+        await section.trigger('toggle')
+        await openCheck(wrapper)
+      } else {
+        vifs.value = [createVif()]
+      }
+      await nextTick()
+      finish(snapshot)
+      await flushPromises()
+      expect(wrapper.text()).not.toContain('detached-vif')
+      expect(wrapper.text()).toContain(t('firewall:network:strict:scope'))
+      expect(wrapper.get('details button').attributes('disabled')).toBeUndefined()
+    }
+  )
+
+  it.each([
+    [409, 'conflict'],
+    [403, 'forbidden'],
+    [503, 'error'],
+    [404, 'error'],
+  ] as const)('shows no stale verdict after HTTP %i', async (status, key) => {
+    const section = await openCheck()
+    await section.get('button').trigger('click')
+    await flushPromises()
+    expect(section.text()).toContain('detached-vif')
+    get.mockRejectedValue(new ApiError('internal', { status }))
+    await section.get('button').trigger('click')
+    await flushPromises()
+    expect(section.text()).toContain(t(`firewall:network:strict:full:${key}`))
+    expect(section.text()).not.toContain('detached-vif')
+    expect(section.text()).not.toContain('internal')
+  })
+
+  it.each([
+    { poolId: 'other' },
+    { networkId: 'other' },
+    { total: 42 },
+    { inherited: -1 },
+    { eligible: true },
+    { blockers: undefined },
+    { blockers: [{ id: 'vif' }] },
+    { blockers: [{ id: 'vif', mode: 'future' }] },
+  ])('refuses incomplete or inconsistent responses %o', async delta => {
+    get.mockResolvedValue({ ...snapshot, ...delta })
+    const section = await openCheck()
+    await section.get('button').trigger('click')
+    await flushPromises()
+    expect(section.text()).toContain(t('firewall:network:strict:full:error'))
+    expect(section.text()).not.toContain('detached-vif')
+  })
 })
