@@ -125,6 +125,8 @@ Keep successful results in a batch. Report failures per VM. A permission refusal
 
 After building the REST API, run `VDF_REST_TEST=1 node --test index.test.mjs` in this directory to include the loopback HTTP test with the Firewall operator template.
 
+For the session test, also build `xo-server` and put `redis-server` on your PATH. Run `VDF_SESSION_TEST=1 node --test sessions.test.mjs` in this directory. The test starts its own Redis on a temporary Unix socket and serves REST on loopback. It creates disposable XO accounts, signs in through REST and exercises the cookie sessions, role copies, group changes, legacy ACLs and VM event stream. The inventory, XAPI writes and plugin store are simulated.
+
 ## History
 
 XO keeps the last 50 published documents per scope (each pool, and the global configuration) in its store, keys `history:<pool id>` and `history:global`: `{ id, docId | revision, previousDocId, publishedAt, publishedBy, summary, document }`. `summary` counts the groups, policies and rules added, removed and modified, plus the size of the document (for a pool, its own part: the global part has its own history). The first pool publish also records what the pool held before (`publishedAt: null`), and the stored global configuration starts the global history. Publishing the same document again adds nothing. The pool history covers publishes made through XO's pool routes, what the global sync writes into the pool (`sync: { revision, times }`: successive syncs with nothing in between are one entry, its summary counting the pool's own part, usually unchanged), and the changes made outside this XO (below). So every version a pool held is there, and each entry has the version it replaced.
