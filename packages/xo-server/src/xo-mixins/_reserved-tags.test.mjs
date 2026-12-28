@@ -776,6 +776,21 @@ describe('reserved tag changes reported by XAPI', () => {
     assert.equal(events[0].outsideXo, true)
   })
 
+  it('cancels the failed write alone, keeping a concurrent change and a later external release distinct', async () => {
+    const tagged = { ...VM, tags: ['web', 'vdf:quarantine'] }
+    const { mixin, events, update } = createWatching([tagged])
+    const change = { removed: ['vdf:quarantine'] }
+    const cancel = await mixin.checkTagsChange(QUARANTINE_REMOVE, tagged, change)
+    await mixin.checkTagsChange(POOL_ADMIN, tagged, change)
+    cancel()
+    update({ ...VM, tags: ['web'] })
+    assert.equal(events[0].userId, POOL_ADMIN.id)
+
+    update(tagged)
+    update({ ...VM, tags: ['web'] })
+    assert.equal(events[2].outsideXo, true)
+  })
+
   it('a note expires after 30 seconds', async t => {
     let now = 1_000_000
     t.mock.method(Date, 'now', () => now)

@@ -434,12 +434,12 @@ export type XoApp = EventEmitter & {
     bypass?: boolean
     vifNetworks?: Record<XoVif['id'], XoNetwork['id']>
   }): Promise<void>
-  /* throw if the user may not add or remove these tags on the object (tags reserved to the firewall) */
+  /** Check reserved tags and return a function to cancel the audit note if the write fails. */
   checkTagsChange(
     user: XoUser | undefined,
     object: XapiXoRecord,
     change: { added?: string[]; removed?: string[] }
-  ): Promise<void>
+  ): Promise<() => void>
   /* Throw if the proxy cannot be reached */
   checkProxyHealth(id: XoProxy['id']): Promise<void>
   /** restores the archive on the SR, starts the restored VM to check it boots, then destroys it */

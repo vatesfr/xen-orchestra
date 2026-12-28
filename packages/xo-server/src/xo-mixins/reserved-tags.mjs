@@ -88,8 +88,8 @@ const describeFirewallRight = (action, pool = 'the pool') =>
 //   changes nobody noted are part of its creation, not reported, while its
 //   `xo:creation` date is less than 30 seconds old (CREATION_WINDOW_MS);
 // - a change XO let through but that failed is never reported by XAPI: its
-//   note expires; one that changes nothing (adding a tag the object has,
-//   removing one it lacks) isn't noted.
+//   note can be canceled by the caller, otherwise it expires. A write that
+//   does not change the tags is not noted.
 export const RESERVED_TAG_CHANGE_EVENT = 'xo:reservedTagChanged'
 
 // how long a noted change waits for XAPI to report it: XAPI reports a change
@@ -156,29 +156,35 @@ export default class ReservedTags {
   #note(objectId, user, { added = [], removed = [] }) {
     const now = Date.now()
     for (const [key, notes] of this.#notes) {
-      const kept = notes.filter(note => now - note.at < NOTE_TTL_MS)
+      const kept = notes.filter(note => !note.canceled && now - note.at < NOTE_TTL_MS)
       if (kept.length === 0) {
         this.#notes.delete(key)
       } else {
         this.#notes.set(key, kept)
       }
     }
-    const userId = user?.id ?? 'xo'
+    // Share a single note across the tags in this write. A failed write
+    // must not claim a later external change, even for concurrent requests
+    // from the same user in the same millisecond.
+    const note = { user: user?.id ?? 'xo', at: now, canceled: false }
     for (const [change, tags] of [
       ['add', added],
       ['remove', removed],
     ]) {
       for (const tag of tags.filter(isReservedTag)) {
         const key = noteKey(objectId, change, tag)
-        this.#notes.set(key, [...(this.#notes.get(key) ?? []), { user: userId, at: now }])
+        this.#notes.set(key, [...(this.#notes.get(key) ?? []), note])
       }
+    }
+    return () => {
+      note.canceled = true
     }
   }
 
   // the user who made this change through XO (consumed), if any
   #matchNote(objectId, change, tag, now) {
     const key = noteKey(objectId, change, tag)
-    const notes = (this.#notes.get(key) ?? []).filter(note => now - note.at < NOTE_TTL_MS)
+    const notes = (this.#notes.get(key) ?? []).filter(note => !note.canceled && now - note.at < NOTE_TTL_MS)
     const note = notes.shift()
     if (notes.length === 0) {
       this.#notes.delete(key)
@@ -267,13 +273,14 @@ export default class ReservedTags {
    * @param {object | undefined} user - the XO user making the change
    * @param {object} object - the XO object the tags are written on (for a VM being created, its template)
    * @param {{ added?: string[], removed?: string[] }} change
+   * @returns {Promise<() => void>} Cancel the audit note if the write fails.
    * @throws {Error} `forbiddenOperation` if the change touches a reserved tag the user may not write
    */
   async checkTagsChange(user, object, { added = [], removed = [] }) {
     await this.#checkPermission(user, object, { added, removed })
     // a change that changes nothing produces no XAPI event: a note would wait for another change
     const tags = object.tags ?? []
-    this.#note(object.id, user, {
+    return this.#note(object.id, user, {
       added: added.filter(tag => !tags.includes(tag)),
       removed: removed.filter(tag => tags.includes(tag)),
     })
