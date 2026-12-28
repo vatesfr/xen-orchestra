@@ -337,7 +337,6 @@
   "deploy-xoa-custom-ntp-servers": "사용자 정의 NTP 서버 (공백으로 구분)",
   "deploy-xoa-status:configuring": "XOA를 설정하는 중…",
   "deploy-xoa-status:importing": "XOA를 가져오는 중…",
-  "deploy-xoa-status:not-responding": "XOA가 응답하지 않습니다",
   "deploy-xoa-status:ready": "XOA가 준비되었습니다!",
   "deploy-xoa-status:starting": "XOA를 시작하는 중…",
   "deploy-xoa-status:waiting": "XOA의 응답을 기다리는 중…",

@@ -454,7 +454,6 @@
   "deploy-xoa-custom-ntp-servers": "Anpassade NTP-servrar (separeras med mellanslag)",
   "deploy-xoa-status:configuring": "Konfigurerar XOA…",
   "deploy-xoa-status:importing": "Importerar XOA…",
-  "deploy-xoa-status:not-responding": "XOA svarar inte",
   "deploy-xoa-status:ready": "XOA är redo!",
   "deploy-xoa-status:starting": "Startar XOA…",
   "deploy-xoa-status:waiting": "Väntar på att XOA ska svara…",

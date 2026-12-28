@@ -478,6 +478,8 @@ export interface XenApiTask extends XenApiRecord<'task'> {
   finished: string
   status: string
   progress: number
+  result: string
+  error_info: string[]
 }
 
 export interface XenApiMessage<RelationType extends RawObjectType> extends XenApiRecord<'message'> {

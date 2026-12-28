@@ -563,7 +563,6 @@
   "deploy-xoa-custom-ntp-servers": "Uživatelsky určené NTP servery (oddělováno mezerou)",
   "deploy-xoa-status:configuring": "Nastavování XOA…",
   "deploy-xoa-status:importing": "Importování XOA…",
-  "deploy-xoa-status:not-responding": "XOA neodpovídá",
   "deploy-xoa-status:ready": "XOA je připraveno!",
   "deploy-xoa-status:starting": "Spouštění XOA…",
   "deploy-xoa-status:waiting": "Čeká se až XOA odpoví…",

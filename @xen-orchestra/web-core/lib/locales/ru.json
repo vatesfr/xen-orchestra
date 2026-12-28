@@ -337,7 +337,6 @@
   "deploy-xoa-custom-ntp-servers": "Свои NTP сервера (разделённые пробелом)",
   "deploy-xoa-status:configuring": "Настраиваем XOA…",
   "deploy-xoa-status:importing": "Импортируем XOA…",
-  "deploy-xoa-status:not-responding": "XOA не отвечает",
   "deploy-xoa-status:ready": "XOA готова!",
   "deploy-xoa-status:starting": "XOA запускается…",
   "deploy-xoa-status:waiting": "Ждем ответа XOA…",

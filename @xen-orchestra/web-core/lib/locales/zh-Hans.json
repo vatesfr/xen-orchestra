@@ -314,7 +314,6 @@
   "deploy-xoa-custom-ntp-servers": "自定义NTP服务器（空格分隔）",
   "deploy-xoa-status:configuring": "正在配置XOA…",
   "deploy-xoa-status:importing": "正在导入XOA…",
-  "deploy-xoa-status:not-responding": "XOA无响应",
   "deploy-xoa-status:ready": "XOA就绪！",
   "deploy-xoa-status:starting": "正在启动XOA…",
   "deploy-xoa-status:waiting": "等待XOA响应…",

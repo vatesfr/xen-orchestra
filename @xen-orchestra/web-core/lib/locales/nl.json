@@ -396,7 +396,6 @@
   "deploy-xoa-custom-ntp-servers": "Aangepaste NTP-servers (gescheiden door spaties)",
   "deploy-xoa-status:configuring": "XOA configureren…",
   "deploy-xoa-status:importing": "XOA importeren…",
-  "deploy-xoa-status:not-responding": "XOA reageert niet",
   "deploy-xoa-status:ready": "XOA is gereed!",
   "deploy-xoa-status:starting": "XOA starten…",
   "deploy-xoa-status:waiting": "Wachten op antwoord van XOA…",

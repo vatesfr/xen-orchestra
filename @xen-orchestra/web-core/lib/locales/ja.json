@@ -337,7 +337,6 @@
   "deploy-xoa-custom-ntp-servers": "カスタム NTP サーバー (スペース区切り)",
   "deploy-xoa-status:configuring": "XOA を設定しています…",
   "deploy-xoa-status:importing": "XOA をインポートしています…",
-  "deploy-xoa-status:not-responding": "XOA が応答していません",
   "deploy-xoa-status:ready": "XOA の準備ができました！",
   "deploy-xoa-status:starting": "XOA を起動しています…",
   "deploy-xoa-status:waiting": "XOA の応答を待っています…",
