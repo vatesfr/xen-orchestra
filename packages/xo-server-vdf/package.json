@@ -28,6 +28,7 @@
     "node": ">=20"
   },
   "dependencies": {
+    "@xen-orchestra/acl": "^1.11.0",
     "@xen-orchestra/log": "^1.0.0"
   },
   "devDependencies": {

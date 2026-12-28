@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { isIP } from 'node:net'
 import { hostname } from 'node:os'
 import { isDeepStrictEqual } from 'node:util'
+import { hasPrivilegeOn } from '@xen-orchestra/acl'
 import { createLogger } from '@xen-orchestra/log'
 
 import {
@@ -292,12 +293,20 @@ export function lockAddresses({ ipv4, ipv6 } = {}) {
   return result
 }
 
+const EXPECTED_NETWORK = {
+  type: 'string',
+  optional: true,
+  description: 'Network seen when the user confirmed the operation',
+}
+
 const BODY_VDF_LOCK = {
+  expectedNetworkId: EXPECTED_NETWORK,
   ipv4: { type: 'array', items: { type: 'string' }, example: ['192.168.1.10'] },
   ipv6: { type: 'array', items: { type: 'string' }, example: ['2001:db8::10'] },
 }
 
 const BODY_VDF_UNLOCK = {
+  expectedNetworkId: EXPECTED_NETWORK,
   clear: { type: 'boolean', optional: true, description: 'also empty its allowed addresses' },
 }
 
@@ -2374,28 +2383,87 @@ class VdfPlugin {
   // locks as soon as it sets the lists, so this is a path of its own. These
   // are the plugin's only VIF writes.
 
-  // a VIF route: as XO's vif.set with a locking mode, operate on the VIF and
-  // on its network (XO administrators: everything)
+  // The legacy permissions used by the plugin are independent of PATCH
+  // /vifs/{id} and the pool's firewall permissions.
+  #canOperateVif(user, vif) {
+    return (
+      isAdmin(user) ||
+      (user?.id !== undefined &&
+        vif.$network !== undefined &&
+        this.#xo.hasPermissions(user.id, [
+          [vif.id, 'operate'],
+          [vif.$network, 'operate'],
+        ]))
+    )
+  }
+
+  // Read only. Check selectors against complete XO objects, as the REST
+  // middleware does, including the read privilege before returning a row.
+  async #lockingRights(user, ids) {
+    const userPrivileges = isAdmin(user) ? [] : await this.#xo.getAclV2UserPrivileges(user.id)
+    const vifs = []
+    for (const id of new Set(ids)) {
+      let vif
+      try {
+        vif = this.#xo.getObject(id, 'VIF')
+      } catch {
+        continue
+      }
+      const can = action => hasPrivilegeOn({ user, userPrivileges, objects: vif, resource: 'vif', action })
+      if (vif.id === id && can('read')) {
+        vifs.push({
+          id,
+          poolId: vif.$pool,
+          networkId: vif.$network,
+          vmId: vif.$VM,
+          mode: vif.lockingMode,
+          requested: vif.other_config?.[VDF_LOCKING_KEY] === 'locked',
+          ipv4: can('update:allowedIpv4Addresses'),
+          ipv6: can('update:allowedIpv6Addresses'),
+          lockingMode: can('update:lockingMode'),
+          vdf: await this.#canOperateVif(user, vif),
+        })
+      }
+    }
+    return { vifs }
+  }
+
   #vifRoute({ callback, ...route }) {
     return {
       ...route,
       scope: 'acl',
       callback: async context => {
         const { req, res, restApi } = context
-        // throws no such object for an unknown VIF
         const vif = this.#xo.getObject(req.params.id, 'VIF')
-        const user = restApi.getCurrentUser({ throwUnauthenticated: false })
-        const allowed =
-          isAdmin(user) ||
-          (user !== undefined &&
-            (await this.#xo.hasPermissions(user.id, [
-              [vif.id, 'operate'],
-              [vif.$network, 'operate'],
-            ])))
-        if (!allowed) {
+        const networkId = vif.$network
+        if (!(await this.#canOperateVif(restApi.getCurrentUser({ throwUnauthenticated: false }), vif))) {
           return forbidden(res, 'this needs the operate permission on the interface and its network')
         }
-        return callback({ ...context, vif })
+        // An old client need not send the network. Still check the network
+        // authorized above against XAPI, even if an event has not arrived.
+        const { expectedNetworkId = networkId } = req.body ?? {}
+        const xapi = this.#getXapi(vif.$pool)
+        const record = await this.#vifRecord(xapi, vif)
+        const current = this.#xo.getObject(req.params.id, 'VIF')
+        const network = this.#networkOf(current)
+        if (
+          current.id !== req.params.id ||
+          networkId !== expectedNetworkId ||
+          current.$network !== networkId ||
+          current.$pool !== vif.$pool ||
+          current._xapiRef !== vif._xapiRef ||
+          current.$VM !== vif.$VM ||
+          record.uuid !== vif.id ||
+          network === undefined ||
+          network.id !== networkId ||
+          network.$pool !== vif.$pool ||
+          !network._xapiRef ||
+          record.network !== network._xapiRef
+        ) {
+          res.status(409)
+          return { error: 'The interface or its network changed. Reload the interface before retrying.' }
+        }
+        return callback({ ...context, vif: current, xapi, record, network })
       },
     }
   }
@@ -2564,13 +2632,13 @@ class VdfPlugin {
     }
   }
 
-  async #vdfLock(vif, body, res) {
+  async #vdfLock({ vif, xapi, record, network, req, res }) {
     const refuse = (status, error) => {
       res.status(status)
       return { error }
     }
     // everything checked before the first write
-    const addresses = lockAddresses(body)
+    const addresses = lockAddresses(req.body)
     if (addresses.error !== undefined) {
       return refuse(422, addresses.error)
     }
@@ -2583,9 +2651,6 @@ class VdfPlugin {
     if (unavailable !== undefined) {
       return refuse(409, unavailable)
     }
-    const xapi = this.#getXapi(vif.$pool)
-    const record = await this.#vifRecord(xapi, vif)
-    const network = this.#networkOf(vif)
     if (
       record.locking_mode === 'disabled' ||
       (record.locking_mode === 'network_default' && network?.defaultIsLocked === true)
@@ -2665,10 +2730,9 @@ class VdfPlugin {
   // XO's object says), then the allowed addresses with `clear`: the agent
   // never enforces an empty list. A VIF XAPI locks keeps its addresses: it
   // would be cut off.
-  async #vdfUnlock(vif, { clear = false }, res) {
-    const xapi = this.#getXapi(vif.$pool)
+  async #vdfUnlock({ vif, xapi, record, req, res }) {
+    const { clear = false } = req.body ?? {}
     const ref = vif._xapiRef
-    const record = await this.#vifRecord(xapi, vif)
     if (clear && record.locking_mode === 'locked') {
       res.status(409)
       return { error: 'this interface is locked by XAPI: its allowed addresses are what it may send from' }
@@ -3127,6 +3191,18 @@ class VdfPlugin {
           }
         },
       }),
+      {
+        endpoint: '/vifs/actions/check_locking',
+        method: 'post',
+        scope: 'acl',
+        description:
+          'Check the XAPI PATCH privileges and VDF lock/unlock permissions for readable VIFs. Does not change them.',
+        tags: ['vdf'],
+        body: { ids: { type: 'array', items: { type: 'string' } } },
+        middlewares: [{ name: 'json' }],
+        responses: [{ status: 200, description: 'Per-interface permissions on the current network' }],
+        callback: ({ req, restApi }) => this.#lockingRights(restApi.getCurrentUser(), req.body.ids),
+      },
       this.#vifRoute({
         endpoint: '/vifs/{id}/actions/vdf_lock',
         method: 'post',
@@ -3137,11 +3213,14 @@ class VdfPlugin {
         body: BODY_VDF_LOCK,
         middlewares: [{ name: 'json' }],
         responses: [
-          { status: 200, description: 'Locked: the addresses it may send from' },
+          {
+            status: 200,
+            description: 'VDF lock requested. Only enforced: true confirms application by the host agent.',
+          },
           { status: 409, description: 'VDF cannot lock this interface (error)' },
           { status: 422, description: 'No address given' },
         ],
-        callback: ({ req, res, vif }) => this.#vdfLock(vif, req.body, res),
+        callback: context => this.#vdfLock(context),
       }),
       this.#vifRoute({
         endpoint: '/vifs/{id}/actions/vdf_unlock',
@@ -3156,7 +3235,7 @@ class VdfPlugin {
           { status: 200, description: 'Unlocked, or still locked by XAPI' },
           { status: 409, description: 'clear refused on a VIF XAPI locks' },
         ],
-        callback: ({ req, res, vif }) => this.#vdfUnlock(vif, req.body ?? {}, res),
+        callback: context => this.#vdfUnlock(context),
       }),
     ]
   }

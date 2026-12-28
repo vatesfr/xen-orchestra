@@ -116,12 +116,25 @@ function fakeXo({
   const networkObjects = Object.fromEntries(
     Object.entries(networks).map(([id, network]) => [id, { id, type: 'network', tags: [], ...network }])
   )
+  for (const vif of Object.values(vifObjects)) {
+    const id = vif.$network
+    networkObjects[id] = {
+      id,
+      type: 'network',
+      tags: [],
+      $pool: vif.$pool,
+      _xapiRef: `OpaqueRef:${id}`,
+      ...networkObjects[id],
+    }
+  }
   // XAPI's VIF records, what XO's objects show once XAPI's events come back
   // (xo.vifEvents = false: they don't, XO's object stays as it was)
   const xapiVifs = Object.fromEntries(
     Object.values(vifObjects).map(vif => [
       vif._xapiRef,
       {
+        uuid: vif.id,
+        network: networkObjects[vif.$network]._xapiRef,
         locking_mode: vif.lockingMode,
         ipv4_allowed: [...vif.allowedIpv4Addresses],
         ipv6_allowed: [...vif.allowedIpv6Addresses],
@@ -1677,6 +1690,19 @@ describe('VM quarantine', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       })
+    const checkLocking = () =>
+      fetch(`${root}/plugins/vdf/vifs/actions/check_locking`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: vm.VIFs }),
+      })
+    const {
+      vifs: [operatorVif],
+    } = await (await checkLocking()).json()
+    assert.equal(operatorVif.id, vm.VIFs[0])
+    for (const key of ['ipv4', 'ipv6', 'lockingMode', 'vdf']) {
+      assert.equal(operatorVif[key], false)
+    }
     const add = { vm: vm.id, quarantined: true }
     const remove = { vm: vm.id, quarantined: false }
     assert.equal((await request({ quarantined: true })).status, 422)
@@ -1733,6 +1759,12 @@ describe('VM quarantine', () => {
     const check = () => fetch(`${root}/plugins/vdf/pools/A/networks/net-0/strict_admission`)
     assert.equal((await check()).status, 403)
     xo.apiContext.user = ADMIN
+    const {
+      vifs: [adminVif],
+    } = await (await checkLocking()).json()
+    for (const key of ['ipv4', 'ipv6', 'lockingMode', 'vdf']) {
+      assert.equal(adminVif[key], true)
+    }
     const response = await check()
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('cache-control'), 'no-store')
@@ -2335,6 +2367,7 @@ describe('what the plugin writes in XAPI', () => {
       const pool = { id: 'A' }
       const routes = [
         ['get', '/info'],
+        ['post', '/vifs/actions/check_locking', { body: { ids: ['vm-a1/vif0'] } }],
         ['post', '/global/actions/check', { body: global }],
         ['post', '/global/actions/publish', { body: { ...global, revision: 0 } }],
         ['get', '/global'],
@@ -3262,6 +3295,65 @@ describe('VDF lock', () => {
         assert.equal(answers.at(-1).locking, record.other_config['vdf:locking'] === 'locked' ? 'vdf' : 'unlocked')
       })
     }
+  })
+
+  test('checks every PATCH field separately, and VDF lock/unlock only via operate on both objects', async () => {
+    const user = { id: 'u1', permission: 'none' }
+    const acls = [['u1', vifId(), 'operate']]
+    const xo = fakeXo({ vms: [appVm()], hosts: supportingHost, acls })
+    const actions = ['read', 'update:allowedIpv4Addresses']
+    xo.getAclV2UserPrivileges = async () => actions.map(action => ({ resource: 'vif', action, effect: 'allow' }))
+    const rights = async (viewer = user) =>
+      (
+        await xo.route('post', '/vifs/actions/check_locking', {
+          user: viewer,
+          body: { ids: [vifId(), vifId(), 'missing'] },
+        })
+      ).result.vifs
+    await withPlugin(xo, async () => {
+      const expected = {
+        id: vifId(),
+        networkId: 'net-0',
+        poolId: POOL,
+        vmId: appVm().id,
+        mode: 'network_default',
+        requested: false,
+        ipv4: true,
+        ipv6: false,
+        lockingMode: false,
+        vdf: false,
+      }
+      assert.deepEqual(await rights(), [expected])
+      actions.push('update:allowedIpv6Addresses', 'update:lockingMode')
+      assert.deepEqual(await rights(), [{ ...expected, ipv6: true, lockingMode: true }])
+      acls.push(['u1', 'net-0', 'operate'])
+      assert.deepEqual(await rights(), [{ ...expected, ipv6: true, lockingMode: true, vdf: true }])
+      actions.shift()
+      assert.deepEqual(await rights(), [])
+      assert.deepEqual(await rights(ADMIN), [{ ...expected, ipv6: true, lockingMode: true, vdf: true }])
+      assert.deepEqual(xo.calls, [])
+      acls.pop()
+      assert.equal((await lock(xo, { user })).status, 403)
+      assert.equal((await unlock(xo, {}, { user })).status, 403)
+    })
+  })
+
+  test('refuses a stale network at confirmation, during ACL lookup and before the XO event', async () => {
+    const xo = fakeXo({ vms: [appVm()], hosts: supportingHost })
+    await withPlugin(xo, async () => {
+      assert.equal((await lock(xo, { body: { ...lockBody, expectedNetworkId: 'old' } })).status, 409)
+      assert.equal((await unlock(xo, { clear: true, expectedNetworkId: 'old' })).status, 409)
+      xo.xapiVif(vifId()).network = 'OpaqueRef:moved'
+      assert.equal((await lock(xo)).status, 409)
+      assert.equal((await unlock(xo)).status, 409)
+      xo.xapiVif(vifId()).network = 'OpaqueRef:net-0'
+      xo.hasPermissions = async () => {
+        xo.vifs[vifId()] = { ...xo.vifs[vifId()], $network: 'other' }
+        return true
+      }
+      assert.equal((await lock(xo, { user: { id: 'operator' } })).status, 409)
+      assert.deepEqual(vifCalls(xo), [])
+    })
   })
 
   test('never without operate on the interface and its network', async () => {
