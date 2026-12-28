@@ -26,7 +26,12 @@
     </UiAlert>
 
     <!-- vdf#141: a quarantine lifted outside this XO, until put back or acknowledged -->
-    <VdfQuarantineLiftedAlert :pool-id="pool.id" :changes="quarantineLifted" @acknowledged="reloadPublishedPolicy()">
+    <VdfQuarantineLiftedAlert
+      :pool-id="pool.id"
+      :changes="quarantineLifted"
+      @acknowledged="reloadPublishedPolicy()"
+      @requarantined="reloadPublishedPolicy()"
+    >
       <UiLink :to="{ name: '/pool/[id]/firewall/history', params: { id: pool.id } }" size="small">
         {{ t('firewall:outside:open-history') }}
       </UiLink>

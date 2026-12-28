@@ -27,15 +27,15 @@
         <VdfPreviewBadge />
         <UiButton
           v-if="isQuarantined"
-          v-tooltip="!isTagUpdateRestricted(vm) && (quarantineLock(false) ?? false)"
-          :restricted="isTagUpdateRestricted(vm)"
+          v-tooltip="!quarantine.restricted && (quarantine.hint ?? false)"
+          :restricted="quarantine.restricted"
           variant="primary"
           accent="brand"
           size="medium"
           left-icon="fa:lock-open"
-          :busy="isUpdatingTags"
-          :disabled="quarantineLock(false) !== undefined"
-          @click="confirmQuarantine(vm, false)"
+          :busy="quarantine.busy"
+          :disabled="quarantine.disabled"
+          @click="quarantine.onClick()"
         >
           {{ t('firewall:vm:release') }}
         </UiButton>
@@ -51,13 +51,13 @@
             />
           </template>
           <MenuItem
-            v-tooltip="!isTagUpdateRestricted(vm) && (quarantineLock(true) ?? false)"
-            :restricted="isTagUpdateRestricted(vm)"
+            v-tooltip="!quarantine.restricted && (quarantine.hint ?? false)"
+            :restricted="quarantine.restricted"
             accent="danger"
             icon="fa:lock"
-            :busy="isUpdatingTags"
-            :disabled="quarantineLock(true) !== undefined"
-            @click="confirmQuarantine(vm, true)"
+            :busy="quarantine.busy"
+            :disabled="quarantine.disabled"
+            @click="quarantine.onClick()"
           >
             {{ t('firewall:vm:quarantine-action') }}
           </MenuItem>
@@ -72,6 +72,7 @@
       vm
       class="state-alert"
       @acknowledged="reloadPublishedPolicy()"
+      @requarantined="reloadPublishedPolicy()"
     />
 
     <!-- what most changes what "Protected" means, in words, each with its way out -->
@@ -631,7 +632,7 @@ const groupToJoin = ref('')
 // joining or leaving a group takes `membership` on the pool's firewall
 const { lockReason } = useVdfFirewallRights(() => pool.id)
 
-const { isTagUpdateRestricted, tagUpdateLock } = useVdfTagPrivileges()
+const { tagUpdateLock } = useVdfTagPrivileges()
 
 const membershipLock = computed(() => lockReason('membership') ?? tagUpdateLock(vm))
 
@@ -769,9 +770,10 @@ const statusAccent = computed(() =>
 )
 
 // QUARANTINE: the same confirmation as the VM's header menu and the Live
-// tables; a failure shows through tagError
+// tables.
 
-const { confirmQuarantine, quarantineLock } = useVdfQuarantine(() => pool.id, membership)
+const { quarantineAction } = useVdfQuarantine(() => pool.id)
+const quarantine = computed(() => quarantineAction(vm))
 
 // LOCKING: an interface locked to the addresses its guest reports, after
 // a confirmation (vdf#15); with VDF where XAPI refuses, and unlocked from

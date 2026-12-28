@@ -1,12 +1,39 @@
 import VdfQuarantineLiftedAlert from '@/modules/vdf/components/VdfQuarantineLiftedAlert.vue'
 import type { useVdfFirewallRights } from '@/modules/vdf/composables/vdf-rights.composable.ts'
+import type { useVdfInfo } from '@/modules/vdf/remote-resources/use-vdf-info.ts'
 import type { VdfOutsideTagChange } from '@/modules/vdf/types.ts'
+import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { fetchPost } from '@/shared/utils/fetch.util.ts'
+import { createPool } from '@/test/create-pool.ts'
+import { createVm } from '@/test/create-vm.ts'
 import { findTooltipContent } from '@/test/find-tooltip-content.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
-import { mockModule } from '@/test/spy-on-module.ts'
+import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
+import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
+import { mockModule, mockedExport } from '@/test/spy-on-module.ts'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import { flushPromises, mount } from '@vue/test-utils'
+import { ref } from 'vue'
+
+mockXoCollections('pool', 'host')
+mockXoVmCollection()
+mockOverlay()
+mockModule(import('@/modules/vdf/remote-resources/use-vdf-info.ts'), () => ({
+  useVdfInfo: (() => ({
+    quarantineMode: ref('dedicated'),
+    info: ref({ techPreview: true }),
+    isVdfInfoReady: ref(true),
+    hasVdfInfoError: ref(false),
+  })) as unknown as typeof useVdfInfo,
+}))
+
+beforeEach(() => {
+  vmCollectionMock.reset()
+  xoCollectionsMock.reset()
+  overlayMock.reset()
+})
 
 // vdf#141: a quarantine lifted outside this XO, an alert until someone with
 // the firewall right to lift quarantines on the pool acknowledges it
@@ -73,4 +100,24 @@ it('acknowledges the entry through the plugin, then says so', async () => {
     expect.objectContaining({ method: 'POST', body: JSON.stringify({ entry: 4 }) })
   )
   expect(wrapper.emitted('acknowledged')).toHaveLength(1)
+})
+
+it('lets an add-only operator quarantine a visible VM again without acknowledging the lift', async () => {
+  const pool = createPool({ id: 'pool-1' as FrontXoVm['$pool'], otherConfig: { 'vdf:policy': '{}' } })
+  xoCollectionsMock.pools.value = [pool]
+  vmCollectionMock.vms.value = [createVm({ id: 'vm-1' as FrontXoVm['id'], $pool: pool.id })]
+  mockedExport(fetchPost).mockResolvedValue({ changed: true })
+  const wrapper = mountAlert(false)
+  overlayMock.getOverlay().open.mockResolvedValue({ event: 'onConfirm' })
+  const [acknowledge, quarantine] = wrapper.findAllComponents(UiButton)
+  expect(acknowledge.props('disabled')).toBe(true)
+  expect(quarantine.props('disabled')).toBe(false)
+  await quarantine.trigger('click')
+  await flushPromises()
+  expect(fetchPost).toHaveBeenCalledWith('plugins/vdf/pools/pool-1/actions/set_quarantine', {
+    vm: 'vm-1',
+    quarantined: true,
+  })
+  expect(wrapper.emitted('requarantined')).toHaveLength(1)
+  expect(wrapper.emitted('acknowledged')).toBeUndefined()
 })

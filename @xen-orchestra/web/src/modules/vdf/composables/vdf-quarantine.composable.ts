@@ -1,107 +1,130 @@
-import { useVdfMembership } from '@/modules/vdf/composables/vdf-membership.composable.ts'
+import { useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { useVdfAvailability } from '@/modules/vdf/composables/vdf-availability.composable.ts'
 import { useVdfFirewallRights } from '@/modules/vdf/composables/vdf-rights.composable.ts'
 import { useVdfTagPrivileges } from '@/modules/vdf/composables/vdf-tag-privileges.composable.ts'
+import { type QuarantineTarget, useVdfQuarantineJob } from '@/modules/vdf/jobs/vdf-quarantine.job.ts'
+import { useVdfInfo } from '@/modules/vdf/remote-resources/use-vdf-info.ts'
 import { VDF_QUARANTINE_TAG } from '@/modules/vdf/types.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import type { MenuItemAccent } from '@core/components/menu/MenuItem.vue'
 import type { LeafActionItem } from '@core/components/menu/VtsActionsMenu.vue'
 import { useInfoModal } from '@core/composables/modals/use-info-modal.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
-import { type MaybeRefOrGetter, ref } from 'vue'
+import { type MaybeRefOrGetter, ref, shallowRef, toValue } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 export function isVmQuarantined(vm: Pick<FrontXoVm, 'tags'>) {
   return vm.tags.includes(VDF_QUARANTINE_TAG)
 }
 
-// Quarantine and release wherever an incident is seen (the VM's firewall
-// page and header menu, Live, rule log): one confirmation, one tag job.
-// Given the page's membership (whose `tagError` it shows), failures are
-// left to it; otherwise they open a modal. `poolId`: the pool of the VMs it
-// is given, whose firewall rights decide (quarantine:add, quarantine:remove).
-export function useVdfQuarantine(
-  poolId: MaybeRefOrGetter<string | undefined>,
-  membership?: ReturnType<typeof useVdfMembership>
-) {
+// For a cross-pool selection there is no shared policy: the server decides
+// separately for each VM, including legacy ACLs on its own pool.
+export function useVdfQuarantine(poolId: MaybeRefOrGetter<string | undefined>) {
   const { t } = useI18n()
-
-  const { isTagUpdateRestricted } = useVdfTagPrivileges()
+  const { getPoolById } = useXoPoolCollection()
+  const { hasVdfAgent } = useVdfAvailability()
+  const { quarantineMode } = useVdfInfo()
+  const { tagUpdateLock } = useVdfTagPrivileges()
   const { lockReason } = useVdfFirewallRights(poolId)
 
-  // why the user can't quarantine a VM of the pool (or lift its
-  // quarantine), naming the right, if they can't
-  const quarantineLock = (quarantine: boolean) => lockReason(quarantine ? 'quarantine:add' : 'quarantine:remove')
-
-  const { setQuarantine, isUpdatingTags, tagError } = membership ?? useVdfMembership()
-
-  // the VM being (un)tagged, for its row's busy state
-  const pendingVmId = ref<string>()
+  const targets = shallowRef<QuarantineTarget[]>([])
+  const desired = ref(false)
+  const { run, isRunning } = useVdfQuarantineJob(targets, desired)
 
   const { open: openQuarantine } = useOverlay({
     component: () => import('@/modules/vdf/components/vm/VdfQuarantineModal.vue'),
     events: { onConfirm: true, onCancel: true },
   })
-
   const { open: openInfoModal } = useInfoModal()
 
-  // resolves to whether the tag was written
-  async function confirmQuarantine(vm: FrontXoVm, quarantine = !isVmQuarantined(vm)) {
-    if (isTagUpdateRestricted(vm) || quarantineLock(quarantine) !== undefined) {
+  function lock(vm: FrontXoVm, quarantined: boolean) {
+    if (quarantineMode.value === undefined) {
+      return t('firewall:gate:disabled')
+    }
+
+    const scope = toValue(poolId)
+    if (scope !== undefined && vm.$pool !== scope) {
+      return t('firewall:vm:quarantine:moved')
+    }
+
+    if (quarantined && !hasVdfAgent(vm.$pool)) {
+      return t('firewall:gate:no-agent')
+    }
+
+    const permission =
+      scope === undefined ? undefined : lockReason(quarantined ? 'quarantine:add' : 'quarantine:remove')
+    return permission ?? (quarantineMode.value === 'tags' ? tagUpdateLock(vm) : undefined)
+  }
+
+  async function confirmQuarantine(vms: FrontXoVm[], quarantined: boolean) {
+    const mode = quarantineMode.value
+    if (mode === undefined || isRunning.value || vms.every(vm => lock(vm, quarantined) !== undefined)) {
       return false
     }
 
-    const response = await openQuarantine({ props: { vmName: vm.name_label, release: !quarantine } })
+    const selection = vms.map(vm => ({ vm, poolId: vm.$pool, mode, lock: lock(vm, quarantined) }) as const)
+    const response = await openQuarantine({
+      props: {
+        release: !quarantined,
+        targets: selection.map(({ vm, poolId, lock }) => ({
+          id: vm.id,
+          name: vm.name_label,
+          pool: getPoolById(poolId)?.name_label ?? poolId,
+          lock,
+        })),
+      },
+    })
 
     if (response.event !== 'onConfirm') {
       return false
     }
 
-    pendingVmId.value = vm.id
-
+    // Keep the scope the user confirmed, even if a VM moved while the modal was open.
+    desired.value = quarantined
+    targets.value = selection.map(target => ({ ...target, lock: target.lock ?? lock(target.vm, quarantined) }))
     try {
-      await setQuarantine(vm, quarantine)
-
+      await run()
       return true
-    } catch {
-      if (membership === undefined) {
-        openInfoModal({
-          props: {
-            title: t('firewall:vm:tags-failed', { vm: vm.name_label }),
-            content: tagError.value ?? '',
-            icon: 'status:danger-circle',
-          },
-        })
-      }
-
+    } catch (error) {
+      openInfoModal({
+        props: {
+          title: t('firewall:vm:quarantine:failed'),
+          content: error instanceof Error ? error.message : String(error),
+          icon: 'status:danger-circle',
+        },
+      })
       return false
-    } finally {
-      pendingVmId.value = undefined
     }
   }
 
-  // a row's menu entry; `named`: the label names the VM (when the row is
-  // about something else, a connection or a log entry)
-  function quarantineAction(vm: FrontXoVm, { named = false } = {}): LeafActionItem & { accent: MenuItemAccent } {
-    const release = isVmQuarantined(vm)
-    const lock = quarantineLock(!release)
+  function action(vms: FrontXoVm[], quarantined: boolean, named = false): LeafActionItem & { accent: MenuItemAccent } {
+    const blocked = vms.every(vm => lock(vm, quarantined) !== undefined)
+    const hint = blocked ? lock(vms[0], quarantined) : undefined
 
     return {
       label: named
-        ? t(release ? 'firewall:vm:release-vm' : 'firewall:vm:quarantine-vm', { vm: vm.name_label })
-        : t(release ? 'firewall:vm:release-action' : 'firewall:vm:quarantine-action'),
-      icon: release ? 'fa:lock-open' : 'fa:lock',
-      accent: release ? 'brand' : 'danger',
-      busy: isUpdatingTags.value && pendingVmId.value === vm.id,
-      restricted: isTagUpdateRestricted(vm),
-      disabled: lock !== undefined,
-      hint: lock,
-      // not awaited: menus show a click as busy until it settles, and this one
-      // waits on the confirmation; `busy` above covers the tag write
+        ? t(quarantined ? 'firewall:vm:quarantine-vm' : 'firewall:vm:release-vm', { vm: vms[0].name_label })
+        : t(quarantined ? 'firewall:vm:quarantine-action' : 'firewall:vm:release-action'),
+      icon: quarantined ? 'fa:lock' : 'fa:lock-open',
+      accent: quarantined ? 'danger' : 'brand',
+      busy: isRunning.value && desired.value === quarantined && targets.value.some(({ vm }) => vms.includes(vm)),
+      restricted: quarantineMode.value === 'tags' && vms.every(vm => tagUpdateLock(vm) !== undefined),
+      disabled: blocked || isRunning.value,
+      hint,
       onClick: () => {
-        void confirmQuarantine(vm, !release)
+        void confirmQuarantine(vms, quarantined)
       },
     }
   }
 
-  return { confirmQuarantine, quarantineAction, quarantineLock, isUpdatingTags, pendingVmId }
+  const quarantineAction = (vm: FrontXoVm, { named = false } = {}) => action([vm], !isVmQuarantined(vm), named)
+
+  function bulkQuarantineActions(vms: FrontXoVm[]) {
+    return [true, false].flatMap(quarantined => {
+      const changes = vms.filter(vm => isVmQuarantined(vm) !== quarantined)
+      return changes.length === 0 ? [] : [action(changes, quarantined)]
+    })
+  }
+
+  return { quarantineAction, bulkQuarantineActions, confirmQuarantine }
 }

@@ -185,9 +185,5 @@ export function useVdfMembership() {
     return response.event === 'onConfirm' ? trySetTags([vm], tags, false) : false
   }
 
-  function setQuarantine(vm: FrontXoVm, quarantined: boolean) {
-    return setTags([vm], [VDF_QUARANTINE_TAG], quarantined)
-  }
-
-  return { setTags, addVmsToGroup, removeVmFromGroup, setQuarantine, isUpdatingTags, tagError }
+  return { setTags, addVmsToGroup, removeVmFromGroup, isUpdatingTags, tagError }
 }

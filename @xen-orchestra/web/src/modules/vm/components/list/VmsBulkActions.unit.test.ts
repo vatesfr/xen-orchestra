@@ -1,19 +1,42 @@
+import type { useVdfInfo } from '@/modules/vdf/remote-resources/use-vdf-info.ts'
+import type { useVdfPublishedPolicy } from '@/modules/vdf/remote-resources/use-vdf-published-policy.ts'
 import VmsBulkActions from '@/modules/vm/components/list/VmsBulkActions.vue'
 import type { useVmBulkPowerStateActions } from '@/modules/vm/composables/use-vm-bulk-power-state-actions.composable.ts'
 import type { useVmDelete } from '@/modules/vm/composables/use-vm-delete.composable.ts'
 import { useVmEdit } from '@/modules/vm/composables/use-vm-edit.composable.ts'
 import { useXoVmSnapshotJob } from '@/modules/vm/jobs/xo-vm-snapshot.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createActionItem } from '@/test/create-action-item.ts'
 import { createJobResult, createJobStub, toJobComposableResult } from '@/test/create-job-result.ts'
+import { createPool, OTHER_POOL_ID } from '@/test/create-pool.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
+import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mockModule, mockedExport } from '@/test/spy-on-module.ts'
 import type { ActionItem } from '@core/components/menu/VtsActionsMenu.vue'
 import VtsTableBulkActions, { type TableBulkAction } from '@core/components/table/VtsTableBulkActions.vue'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { type MaybeRefOrGetter, ref, toValue } from 'vue'
+
+mockXoCollections('pool', 'host')
+mockOverlay()
+mockModule(import('@/modules/vdf/remote-resources/use-vdf-info.ts'), () => ({
+  useVdfInfo: (() => ({
+    quarantineMode: ref('dedicated'),
+    info: ref({ techPreview: true }),
+    isVdfInfoReady: ref(true),
+    hasVdfInfoError: ref(false),
+  })) as unknown as typeof useVdfInfo,
+}))
+mockModule(import('@/modules/vdf/remote-resources/use-vdf-published-policy.ts'), () => ({
+  useVdfPublishedPolicy: (() => ({
+    publishedPolicy: ref({ canEdit: true }),
+    publishedPolicyError: ref(),
+  })) as unknown as typeof useVdfPublishedPolicy,
+}))
 
 const useSnapshotJob = mockedExport(useXoVmSnapshotJob)
 
@@ -37,6 +60,8 @@ mockModule(import('@/modules/vm/composables/use-vm-delete.composable.ts'), () =>
 }))
 
 beforeEach(() => {
+  xoCollectionsMock.reset()
+  overlayMock.reset()
   snapshot.mockReset()
   vmEdit.reset()
   deleteVms.mockReset()
@@ -190,4 +215,24 @@ describe('edit', () => {
 
     expect(editAction).toMatchObject({ busy: true, disabled: true, hint: 'Edit in progress' })
   })
+})
+
+it('confirms one mixed-pool quarantine and leaves already quarantined VMs alone', async () => {
+  const managed = { otherConfig: { 'vdf:policy': '{}' } }
+  xoCollectionsMock.pools.value = [createPool(managed), createPool({ ...managed, id: OTHER_POOL_ID })]
+  const third = createVm({ id: 'vm-3' as FrontXoVm['id'], tags: ['vdf:quarantine'] })
+  mockedExport(fetchPost).mockResolvedValue({ changed: true })
+  const wrapper = mountBulkActions([firstVm, { ...secondVm, $pool: OTHER_POOL_ID }, third])
+  const actions = wrapper.getComponent(VtsTableBulkActions).props('actions') ?? []
+  expect(actions.some(action => action.label === t('firewall:vm:release-action'))).toBe(true)
+  const modal = overlayMock.getOverlay()
+  modal.open.mockResolvedValue({ event: 'onConfirm' })
+  actions.find(action => action.label === t('firewall:vm:quarantine-action'))?.onClick?.()
+  await flushPromises()
+  expect(modal.open).toHaveBeenCalledOnce()
+  expect(modal.open.mock.calls[0][0].props.targets).toHaveLength(2)
+  expect(mockedExport(fetchPost).mock.calls).toEqual([
+    ['plugins/vdf/pools/pool-789/actions/set_quarantine', { vm: 'vm-1', quarantined: true }],
+    ['plugins/vdf/pools/pool-2/actions/set_quarantine', { vm: 'vm-2', quarantined: true }],
+  ])
 })

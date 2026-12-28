@@ -141,6 +141,7 @@ vi.mock(import('@/modules/vdf/composables/vdf-monitor-shadows.composable.ts'), s
 vi.mock(import('@/modules/vdf/composables/vdf-quarantine.composable.ts'), spyOnOriginal)
 vi.mock(import('@/modules/vdf/composables/vdf-rights.composable.ts'), spyOnOriginal)
 vi.mock(import('@/modules/vdf/composables/vdf-scope.composable.ts'), spyOnOriginal)
+vi.mock(import('@/modules/vdf/remote-resources/use-vdf-info.ts'), spyOnOriginal)
 vi.mock(import('@/modules/vdf/remote-resources/use-vdf-monitor.ts'), spyOnOriginal)
 vi.mock(import('@/modules/vdf/remote-resources/use-vdf-published-policy.ts'), spyOnOriginal)
 vi.mock(import('@/modules/vdf/remote-resources/use-vdf-unenforced.ts'), spyOnOriginal)

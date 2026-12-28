@@ -22,9 +22,10 @@
 - [XO6/Tasks] Abort a running backup, replication or mirror backup job, and stop its cleanup, from the side panel of its task (PR [#11094](https://github.com/vatesfr/xen-orchestra/pull/11094))
 - [XO6/VMs] Choose the columns shown in the VMs table from the "Properties" button of its actions column, and keep this choice in the browser (PR [#11123](https://github.com/vatesfr/xen-orchestra/pull/11123))
 - [RBAC] New `firewall` resource, for the firewall (VDF) of each pool: `read`, `publish`, `membership`, `quarantine:add` and `quarantine:remove`, evaluated against the pool so that a selector selects pools
-- [RBAC] The firewall's `vdf:` tags take a `firewall` privilege on the object's pool besides the right to change its tags, through the REST and JSON-RPC APIs: `membership` for group tags on VMs, `publish` for tags on networks (`vdf:net=…`, `vdf:unprotected`), `quarantine:add` and `quarantine:remove` for `vdf:quarantine`; `administrate` on the pool still counts
-- [RBAC] New template roles: _Firewall administrator_ (every `firewall` action) and _Firewall operator_ (see the firewall, quarantine VMs and lift their quarantine)
+- [RBAC] In generic tag editors, the firewall's `vdf:` tags take a `firewall` privilege on the object's pool besides the right to change its tags, through the REST and JSON-RPC APIs: `membership` for group tags on VMs, `publish` for tags on networks (`vdf:net=…`, `vdf:unprotected`), `quarantine:add` and `quarantine:remove` for `vdf:quarantine`; `administrate` on the pool still counts
+- [RBAC] New template roles: _Firewall administrator_ (every `firewall` action) and _Firewall operator_ (view the firewall, quarantine VMs and release them without general tag editing). Existing copies keep their permissions
 - [RBAC] The _Administrator_ template role has every `firewall` action, and _Read only_ has `firewall` `read` (roles copied from them before keep their privileges)
+- [XO6/Firewall] Quarantine or release selected VMs from the VM list. XO reports failures per VM and keeps successful changes. The new VDF action requires read access to each VM and its pool’s firewall, plus the corresponding quarantine permission on that pool
 - [XO6/Firewall] The firewall's controls follow the user's `firewall` rights on each pool: the Firewall tabs need `read`, publishing and network tags `publish`, group membership `membership`, quarantining a VM `quarantine:add` and lifting its quarantine `quarantine:remove`, in the VM tag editor too; what can't be done says which right it takes
 
 ### Bug fixes
