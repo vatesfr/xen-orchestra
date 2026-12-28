@@ -307,6 +307,19 @@ export default class ReservedTags {
    * @returns {Promise<boolean>}
    */
   async hasFirewallRight(user, poolId, action) {
+    return this.createFirewallRightChecker(user)(poolId, action)
+  }
+
+  // Create one checker per request for one user. Only RBAC privilege
+  // loading is shared, including concurrent checks. ACLs, selectors and
+  // actions are still evaluated on every call.
+  createFirewallRightChecker(user) {
+    let privileges
+    const loadPrivileges = () => (privileges ??= this._app.getAclV2UserPrivileges(user.id))
+    return (poolId, action) => this.#hasFirewallRight(user, poolId, action, loadPrivileges)
+  }
+
+  async #hasFirewallRight(user, poolId, action, loadPrivileges) {
     const legacyPermission = LEGACY_PERMISSION_BY_FIREWALL_ACTION[action]
     if (legacyPermission === undefined) {
       throw new TypeError(`unknown firewall action: ${action}`)
@@ -320,7 +333,7 @@ export default class ReservedTags {
 
     let userPrivileges
     try {
-      userPrivileges = await this._app.getAclV2UserPrivileges(user.id)
+      userPrivileges = await loadPrivileges()
     } catch (error) {
       if (featureUnauthorized.is(error)) {
         return false

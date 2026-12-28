@@ -1,57 +1,13 @@
 import assert from 'node:assert/strict'
-import { EventEmitter } from 'node:events'
 import { describe, it } from 'node:test'
 import { featureUnauthorized } from 'xo-common/api-errors.js'
 
-import ReservedTags from '../reserved-tags.mjs'
+import { createApp } from './_firewall-rights-fixture.mjs'
 import AclsV2 from './index.mjs'
-
-// Exercise the actual role assignments, lookups and pool selectors without a Redis server.
-function createApp() {
-  const values = new Map()
-  const sets = new Map()
-  const user = { id: 'alice', permission: 'none', groups: [] }
-  const app = {
-    _redis: {
-      get: async key => values.get(key) ?? null,
-      set: async (key, value) => values.set(key, value),
-      async sAdd(key, member) {
-        const set = sets.get(key) ?? new Set()
-        sets.set(key, set)
-        const size = set.size
-        return set.add(member).size - size
-      },
-      async sInter([first, ...others]) {
-        return [...(sets.get(first) ?? [])].filter(id => others.every(key => sets.get(key)?.has(id)))
-      },
-    },
-    hooks: new EventEmitter(),
-    addConfigManager() {},
-    touchXoObject() {},
-    checkFeatureAuthorization() {},
-    getUser: async id => {
-      assert.equal(id, user.id)
-      return user
-    },
-    getObject: (id, type) => ({ id, type, $pool: id }),
-    hasPermissions: async () => false,
-  }
-  const acl = new AclsV2(app)
-  app.getAclV2UserPrivileges = acl.getAclV2UserPrivileges.bind(acl)
-  app.hooks.emit('core started')
-  const tags = new ReservedTags(app)
-  const can = (action, pool = 'pool-a') => tags.hasFirewallRight(user, pool, action)
-  const createRole = (name, action, effect = 'allow') =>
-    acl.createAclV2Role({
-      name,
-      privileges: [{ resource: 'firewall', action, effect, selector: 'id:pool-a' }],
-    })
-  return { app, acl, user, can, createRole }
-}
 
 describe('firewall authorization through user and group roles', () => {
   it('uses the current assignments and the scope of each role on every call', async () => {
-    const { acl, user, can, createRole } = createApp()
+    const { acl, user, can, createRole } = createApp(AclsV2)
     const reader = await createRole('Reader', 'read')
     const responder = await createRole('Responder', 'quarantine:add')
     await acl.addAclV2GroupRole('soc', responder.id)
@@ -74,8 +30,50 @@ describe('firewall authorization through user and group roles', () => {
     assert.equal(await can('quarantine:add'), false)
   })
 
+  it('shares one load across concurrent checks of one request and reloads the next time', async () => {
+    const { app, acl, user, createRole, tags } = createApp(AclsV2)
+    const reader = await createRole('Reader', 'read')
+    const responder = await createRole('Responder', 'quarantine:add')
+    await acl.addAclV2GroupRole('readers', reader.id)
+    await acl.addAclV2GroupRole('responders', responder.id)
+    user.groups = ['readers', 'responders']
+    let loads = 0
+    app.getAclV2UserPrivileges = id => {
+      loads++
+      return acl.getAclV2UserPrivileges(id)
+    }
+    const check = tags.createFirewallRightChecker(user)
+    assert.deepEqual(
+      await Promise.all([check('pool-a', 'read'), check('pool-b', 'read'), check('pool-a', 'quarantine:add')]),
+      [true, false, true]
+    )
+    assert.equal(loads, 1)
+    app.hasPermissions = async () => true
+    assert.equal(await check('pool-b', 'read'), true)
+    assert.equal(loads, 1)
+    app.hasPermissions = async () => false
+    user.groups = []
+    assert.equal(await tags.createFirewallRightChecker(user)('pool-a', 'read'), false)
+    assert.equal(loads, 2)
+  })
+
+  it('propagates unexpected privilege errors and retries on the next request', async () => {
+    const { app, tags, user } = createApp(AclsV2)
+    let loads = 0
+    app.getAclV2UserPrivileges = async () => {
+      loads++
+      throw new Error('role store unavailable')
+    }
+    const check = tags.createFirewallRightChecker(user)
+    await assert.rejects(check('pool-a', 'read'), /role store unavailable/)
+    await assert.rejects(check('pool-b', 'read'), /role store unavailable/)
+    assert.equal(loads, 1)
+    app.getAclV2UserPrivileges = async () => []
+    assert.equal(await tags.createFirewallRightChecker(user)('pool-a', 'read'), false)
+  })
+
   it('honors a group deny over a direct grant but preserves the legacy pool ACL', async () => {
-    const { app, acl, user, can, createRole } = createApp()
+    const { app, acl, user, can, createRole } = createApp(AclsV2)
     const both = await createRole('Both directions', 'quarantine')
     const restrict = await createRole('No release', 'quarantine:remove', 'deny')
     await acl.addAclV2UserRole(user.id, both.id)
@@ -92,7 +90,7 @@ describe('firewall authorization through user and group roles', () => {
   })
 
   it('keeps only legacy grants and XO administrator rights when RBAC becomes unavailable', async () => {
-    const { app, acl, user, can, createRole } = createApp()
+    const { app, acl, user, can, createRole } = createApp(AclsV2)
     const operator = await createRole('Operator', 'quarantine')
     await acl.addAclV2UserRole(user.id, operator.id)
     assert.equal(await can('quarantine:add'), true)

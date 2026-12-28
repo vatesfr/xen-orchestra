@@ -9,6 +9,10 @@
 // prints a table: VDF_SYNC_BENCH=1 node --test sync-cost.test.mjs
 // (VDF_SYNC_BENCH=100x10000,200x20000 for these sizes only). The store
 // counts the bytes written, as XO's leveldb store would get them.
+//
+// VDF_RIGHTS_BENCH=1 additionally compares checks with and without a
+// request-scoped privilege loader on 200 pools and 2,000 VMs. It requires
+// a built xo-server for the real ACL models (Redis is simulated).
 
 import { describe, test } from 'node:test'
 import { strict as assert } from 'node:assert'
@@ -140,12 +144,12 @@ function largeXo({ pools: poolCount, vms: vmCount }) {
     getXenServerIdByObject: pool => `server-${pool.id}`,
     getAllXenServers: async () => Object.keys(xapis).map(id => ({ id: `server-${id}` })),
     hasPermissions: async () => true,
-    async route(method, endpoint, { params = {}, body, query = {} } = {}) {
+    async route(method, endpoint, { params = {}, body, query = {}, user = { id: 'admin', permission: 'admin' } } = {}) {
       const route = routes.find(route => route.method === method && route.endpoint === endpoint)
       return route.callback({
         req: { params, body, query },
         res: { status: () => {} },
-        restApi: { getCurrentUser: () => ({ id: 'admin', permission: 'admin' }) },
+        restApi: { getCurrentUser: () => user },
         createAction: cb => cb(),
       })
     },
@@ -224,6 +228,51 @@ async function measure({ pools, vms }) {
 const row = r =>
   `| ${r.pools} | ${r.vms} | ${r.steady.toFixed(0)} ms | ${r.changed.toFixed(0)} ms (${r.rewritten} pools) | ${r.publish.toFixed(0)} ms | ${r.status.toFixed(0)} ms | ${(r.documentSize / 1024).toFixed(0)} KiB | ${(r.storeWrites / 1024).toFixed(0)} KiB |`
 
+const POLICY_ROUTE = '/pools/{id}/policy'
+
+test('delegated reads reload privileges once per request and respect revocation', async t => {
+  const { default: ReservedTags } = await import('../xo-server/src/xo-mixins/reserved-tags.mjs')
+  const xo = largeXo({ pools: 10, vms: 100 })
+  const plugin = createPlugin({ xo })
+  await plugin.load()
+  t.after(() => plugin.unload())
+  await xo.route('post', '/global/actions/publish', {
+    body: { policy: JSON.stringify(GLOBAL), scope: { all: true }, revision: 0 },
+  })
+  const guard = new ReservedTags(xo)
+  const user = { id: 'delegate', permission: 'none' }
+  const params = { id: 'pool-0' }
+  const privileges = [{ resource: 'firewall', action: 'read', effect: 'allow', selector: 'id:pool-0' }]
+  let loads = 0
+  xo.getAclV2UserPrivileges = async id => {
+    loads++
+    return id === user.id ? privileges.slice() : []
+  }
+  xo.hasPermissions = async () => false
+  xo.hasFirewallRight = guard.hasFirewallRight.bind(guard)
+  xo.createFirewallRightChecker = guard.createFirewallRightChecker.bind(guard)
+  const policy = await xo.route('get', POLICY_ROUTE, { user, params })
+  assert.equal(policy.rights.read, true)
+  assert.equal(policy.rights.publish, false)
+  assert.equal(loads, 1)
+  const status = await xo.route('get', '/global', { user })
+  assert.deepEqual(
+    status.pools.map(pool => pool.id),
+    ['pool-0']
+  )
+  assert.equal(loads, 2)
+  await xo.route('get', '/unenforced', { user })
+  assert.equal(loads, 3)
+  privileges.length = 0
+  assert.ok((await xo.route('get', POLICY_ROUTE, { user, params })).error)
+  assert.equal(loads, 4)
+  assert.deepEqual((await xo.route('get', '/global', { user })).pools, [])
+  assert.equal(loads, 5)
+  xo.hasPermissions = async () => true
+  assert.equal((await xo.route('get', POLICY_ROUTE, { user, params })).rights.publish, true)
+  assert.equal(loads, 5)
+})
+
 describe('global sync cost (vdf#42)', () => {
   test('a policy read again in a pool lock is reused only while its text and key still match', () => {
     const config = { 'vdf:policy': JSON.stringify(GLOBAL) }
@@ -299,4 +348,100 @@ describe('global sync cost (vdf#42)', () => {
     }
     t.diagnostic('\n' + lines.join('\n'))
   })
+})
+
+// Compare both XO interfaces against the same pools, roles and groups.
+// Wall time spent in at least one check counts once even on GET policy,
+// where five actions are checked concurrently.
+test('delegated read cost', { skip: process.env.VDF_RIGHTS_BENCH !== '1' }, async t => {
+  const { default: AclsV2 } = await import('../xo-server/dist/xo-mixins/acls-v2/index.mjs')
+  const { createApp } = await import('../xo-server/src/xo-mixins/acls-v2/_firewall-rights-fixture.mjs')
+  const pools = 200
+  const xo = largeXo({ pools, vms: 2000 })
+  const plugin = createPlugin({ xo })
+  await plugin.load()
+  t.after(() => plugin.unload())
+  await xo.route('post', '/global/actions/publish', {
+    body: { policy: JSON.stringify(GLOBAL), scope: { all: true }, revision: 0 },
+  })
+  const lines = [
+    '| assignment | GET | loader | privilege loads | role reads | checks | rest of request |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+  ]
+  for (const assignment of ['direct', 'two groups', 'one pool', 'legacy ACL']) {
+    const { app, acl, user, createRole, tags } = createApp(AclsV2)
+    app.getObject = xo.getObject
+    const legacy = assignment === 'legacy ACL'
+    const groups = assignment === 'two groups'
+    const partial = assignment === 'one pool'
+    if (legacy) {
+      app.hasPermissions = async () => true
+    } else {
+      const reader = await createRole('Reader', 'read', 'allow', partial ? 'id:pool-0' : 'type:pool')
+      if (groups) {
+        const responder = await createRole('Responder', 'quarantine:add', 'allow', 'type:pool')
+        await acl.addAclV2GroupRole('soc', reader.id)
+        await acl.addAclV2GroupRole('responders', responder.id)
+        user.groups = ['soc', 'responders']
+      } else {
+        await acl.addAclV2UserRole(user.id, reader.id)
+      }
+    }
+
+    let loads, roles, checks, start
+    const getRole = acl.getAclV2Role.bind(acl)
+    acl.getAclV2Role = (...args) => {
+      roles++
+      return getRole(...args)
+    }
+    app.getAclV2UserPrivileges = id => {
+      loads++
+      return acl.getAclV2UserPrivileges(id)
+    }
+    let pending = 0
+    const timed =
+      check =>
+      async (...args) => {
+        if (pending++ === 0) {
+          start = performance.now()
+        }
+        try {
+          return await check(...args)
+        } finally {
+          if (--pending === 0) {
+            checks += performance.now() - start
+          }
+        }
+      }
+    xo.hasFirewallRight = timed(tags.hasFirewallRight.bind(tags))
+    for (const path of [POLICY_ROUTE, '/global']) {
+      const policy = path === POLICY_ROUTE
+      for (const shared of [false, true]) {
+        xo.createFirewallRightChecker = shared ? user => timed(tags.createFirewallRightChecker(user)) : undefined
+        const timings = []
+        for (let i = 0; i < 4; i++) {
+          checks = loads = roles = 0
+          const before = performance.now()
+          const response = await xo.route('get', path, { user, params: { id: 'pool-0' } })
+          const rest = performance.now() - before - checks
+          if (policy) {
+            assert.equal(response.rights.read, true)
+            assert.equal(response.rights['quarantine:add'], groups || legacy)
+          } else {
+            assert.equal(response.pools.length, partial ? 1 : pools)
+          }
+          assert.equal(loads, legacy ? 0 : shared ? 1 : policy ? 6 : pools)
+          assert.equal(roles, loads * (groups ? 2 : 1))
+          if (i !== 0) {
+            timings.push({ checks, rest })
+          }
+        }
+        const ms = key => median(timings.map(row => row[key])).toFixed(2) + ' ms'
+        lines.push(
+          `| ${assignment} | ${policy ? 'policy' : 'global'} | ${shared ? 'request' : 'action'} | ${loads} | ${roles} | ${ms('checks')} | ${ms('rest')} |`
+        )
+      }
+    }
+  }
+  t.diagnostic('\n' + lines.join('\n'))
 })

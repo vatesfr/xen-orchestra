@@ -626,7 +626,7 @@ class VdfPlugin {
         name: 'firewall',
         bypassRight: BYPASS_RIGHT,
         check: this.#placementCheck,
-        mayBypass: ({ user, pool }) => this.#can(user, pool.id, 'publish'),
+        mayBypass: async ({ user, pool }) => this.#checker(user)(pool.id, 'publish'),
       })
     }
   }
@@ -754,6 +754,7 @@ class VdfPlugin {
   // VMs the firewall protects run there, with them. None
   // in a pool without VDF (managesVdf): nothing was ever filtered there.
   async #unenforced(user) {
+    const can = this.#checker(user)
     const now = Date.now()
     // running, as XO 6 counts exposed VMs: a paused one exchanges nothing
     const vmsByHost = groupBy(
@@ -765,11 +766,7 @@ class VdfPlugin {
     for (const pool of this.#pools()) {
       const hosts = hostsByPool.get(pool.id) ?? []
       const xapi = this.#connectedXapi(pool.id)
-      if (
-        xapi === undefined ||
-        !managesVdf(xapi.pool?.other_config, hosts) ||
-        !(await this.#can(user, pool.id, 'read'))
-      ) {
+      if (xapi === undefined || !managesVdf(xapi.pool?.other_config, hosts) || !(await can(pool.id, 'read'))) {
         continue
       }
       const { docId: publishedDocId, documents } = this.#poolDocuments(pool.id, xapi)
@@ -1125,7 +1122,8 @@ class VdfPlugin {
     // a pool XO lost is no XO object any more: no ACL nor privilege can be
     // evaluated on it (XO core throws no such object), administrators only
     const lostIds = new Set(lostPools.map(pool => pool.id))
-    const canView = poolId => (lostIds.has(poolId) ? admin : this.#can(user, poolId, 'read'))
+    const can = this.#checker(user)
+    const canView = poolId => (lostIds.has(poolId) ? admin : can(poolId, 'read'))
     const poolName = Object.fromEntries([
       ...lostPools.map(pool => [pool.id, pool.name]),
       ...pools.map(pool => [pool.id, pool.name_label]),
@@ -2031,19 +2029,26 @@ class VdfPlugin {
   // The REST API's acl middleware can't decide this: it doesn't look at
   // legacy ACLs, and a route declaring it refuses every non-administrator
   // where the RBAC feature isn't licensed. Each pool route asks here.
-  async #can(user, poolId, action) {
+  #checker(user) {
+    if (isAdmin(user)) {
+      return () => true
+    }
     // xo-server allows its own work, done without a user: a request always has one
-    return isAdmin(user) || (user?.id !== undefined && (await this.#xo.hasFirewallRight(user, poolId, action)))
-  }
-
-  async #canOnPool(restApi, poolId, action) {
-    return this.#can(restApi.getCurrentUser({ throwUnauthenticated: false }), poolId, action)
+    if (user?.id === undefined) {
+      return () => false
+    }
+    // Never retain this checker across requests. Older XO cores check
+    // each action independently.
+    return (
+      this.#xo.createFirewallRightChecker?.(user) ??
+      ((poolId, action) => this.#xo.hasFirewallRight(user, poolId, action))
+    )
   }
 
   // what the current user may do with the pool's firewall, per action
-  async #rightsOnPool(restApi, poolId) {
+  async #rightsOnPool(can, poolId) {
     return Object.fromEntries(
-      await Promise.all(FIREWALL_ACTIONS.map(async action => [action, await this.#canOnPool(restApi, poolId, action)]))
+      await Promise.all(FIREWALL_ACTIONS.map(async action => [action, await can(poolId, action)]))
     )
   }
 
@@ -2056,13 +2061,14 @@ class VdfPlugin {
         const { req, res, restApi } = context
         // throws no such object for an unknown pool
         this.#xo.getObject(req.params.id, 'pool')
-        if (!(await this.#canOnPool(restApi, req.params.id, action))) {
+        const can = this.#checker(restApi.getCurrentUser({ throwUnauthenticated: false }))
+        if (!(await can(req.params.id, action))) {
           return forbidden(
             res,
             `this needs the firewall ${action} privilege on the pool, or the ${legacyPermissionFor(action)} permission on it`
           )
         }
-        return callback(context)
+        return callback(context, can)
       },
     }
   }
@@ -2528,12 +2534,12 @@ class VdfPlugin {
         tags: ['vdf'],
         params: PARAMS_ID,
         responses: [{ status: 200, description: 'Published policy' }],
-        callback: async ({ req, restApi }) => {
+        callback: async ({ req }, can) => {
           const xapi = this.#getXapi(req.params.id)
           const policy = publishedPolicy(xapi.pool.other_config)
           const global = this.#global
           const owner = this.#otherOwner(xapi)
-          const rights = await this.#rightsOnPool(restApi, req.params.id)
+          const rights = await this.#rightsOnPool(can, req.params.id)
           return {
             ...policy,
             // the last change made outside this XO (vdf#32)
