@@ -1,8 +1,8 @@
 import { useNewBondedNetworkForm } from '@/modules/network/form/new-bonded/use-new-bonded-network-form.ts'
 import { createPool } from '@/test/create-pool.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 
 mockXoCollections('pool', 'pif', 'network')
 
@@ -20,7 +20,7 @@ describe('interfaceSelectBindings', () => {
 
     await result.validateAndBuildPayload()
 
-    expect(result.interfaceSelectBindings.error).toEqual(dangerMessage(result.t('at-least-one-interface-required')))
+    expect(result.interfaceSelectBindings.error).toEqual(toDangerMessage(result.t('at-least-one-interface-required')))
   })
 })
 
@@ -30,6 +30,6 @@ describe('bondModeSelectBindings', () => {
 
     await result.validateAndBuildPayload()
 
-    expect(result.bondModeSelectBindings.error).toEqual(dangerMessage(result.t('bond-mode-required')))
+    expect(result.bondModeSelectBindings.error).toEqual(toDangerMessage(result.t('bond-mode-required')))
   })
 })

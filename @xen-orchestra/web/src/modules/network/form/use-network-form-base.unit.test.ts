@@ -6,9 +6,9 @@ import {
 } from '@/modules/network/form/use-network-form-base.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { createPool, UNKNOWN_POOL_ID } from '@/test/create-pool.ts'
-import { dangerMessage, warningMessage } from '@/test/form-messages.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { toDangerMessage, toWarningMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { flushPromises } from '@vue/test-utils'
 import { reactive } from 'vue'
 
@@ -52,14 +52,14 @@ describe('validate', () => {
     const result = mountNetworkFormBase(POOL.id, { name: '' })
 
     await expect(result.validate()).resolves.toBe(false)
-    expect(result.nameInputBindings.error).toEqual(dangerMessage(result.t('name-required')))
+    expect(result.nameInputBindings.error).toEqual(toDangerMessage(result.t('name-required')))
   })
 
   it('reports a missing pool when the given pool is unknown', async () => {
     const result = mountNetworkFormBase(UNKNOWN_POOL_ID, { name: 'Network' })
 
     await expect(result.validate()).resolves.toBe(false)
-    expect(result.poolSelectBindings.error).toEqual(dangerMessage(result.t('pool-required')))
+    expect(result.poolSelectBindings.error).toEqual(toDangerMessage(result.t('pool-required')))
   })
 
   it('passes with a pool and a name', async () => {
@@ -94,7 +94,7 @@ describe('mtuInputBindings', () => {
     await blurMtu(result)
 
     expect(result.mtuInputBindings.warning).toEqual(
-      warningMessage(result.t('network-create:warning:mtu-out-of-range', MTU_RANGE))
+      toWarningMessage(result.t('network-create:warning:mtu-out-of-range', MTU_RANGE))
     )
   })
 
@@ -139,7 +139,7 @@ describe('mtuInputBindings', () => {
 
     await blurMtu(result)
 
-    expect(result.mtuInputBindings.error).toEqual(dangerMessage(result.t('form:error:integer')))
+    expect(result.mtuInputBindings.error).toEqual(toDangerMessage(result.t('form:error:integer')))
   })
 
   it.each([MTU_MINIMUM - 1, 0, -1])('reports MTU %i as below the minimum on blur', async mtu => {
@@ -147,7 +147,7 @@ describe('mtuInputBindings', () => {
 
     await blurMtu(result)
 
-    expect(result.mtuInputBindings.error).toEqual(dangerMessage(result.t('form:error:minimum', { min: MTU_MINIMUM })))
+    expect(result.mtuInputBindings.error).toEqual(toDangerMessage(result.t('form:error:minimum', { min: MTU_MINIMUM })))
   })
 
   it('accepts the minimum MTU on blur', async () => {
@@ -171,7 +171,7 @@ describe('mtuInputBindings', () => {
 
     await blurMtu(result)
 
-    expect(result.mtuInputBindings.error).toEqual(dangerMessage(result.t('form:error:minimum', { min: MTU_MINIMUM })))
+    expect(result.mtuInputBindings.error).toEqual(toDangerMessage(result.t('form:error:minimum', { min: MTU_MINIMUM })))
   })
 })
 

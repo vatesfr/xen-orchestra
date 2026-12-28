@@ -83,13 +83,15 @@ Rules:
 
 ## Form messages
 
-A form test asserts the exact error or warning of a validated-form field binding instead of `toBeDefined()`: `toDangerMessage` (`@core/utils/input-wrapper-message.util.ts`, the util the forms build it with) for a given text, `form-messages.ts` for the shared ones:
+A form test asserts the exact error or warning of a validated-form field binding instead of `toBeDefined()`: `toDangerMessage` / `toWarningMessage` (`@core/utils/input-wrapper-message.util.ts`, the util the forms build it with) for a given text, `form-messages.ts` for the shared ones:
 
 ```typescript
 expect(form.passwordInputBindings.error).toEqual(toDangerMessage(form.t('password-required')))
 expect(form.usernameInputBindings.error).toEqual(invalidCredentialsMessage())
 expect(form.hostInputBindings.error).toEqual(requiredMessage())
-expect(form.mtuInputBindings.warning).toEqual(warningMessage(form.t('network-create:warning:mtu-out-of-range', range)))
+expect(form.mtuInputBindings.warning).toEqual(
+  toWarningMessage(form.t('network-create:warning:mtu-out-of-range', range))
+)
 ```
 
 `requiredMessage()` is the message of a `required` rule without its own `withMessage`: the app-wide `form:error:required`, installed by `createGlobalTestConfig()` like in `main.ts`.

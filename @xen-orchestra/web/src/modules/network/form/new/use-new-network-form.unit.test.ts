@@ -1,8 +1,8 @@
 import { useNewNetworkForm, VLAN_RANGE } from '@/modules/network/form/new/use-new-network-form.ts'
 import { createPool } from '@/test/create-pool.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { flushPromises } from '@vue/test-utils'
 
 const POOL = createPool()
@@ -38,7 +38,7 @@ describe('vlanInputBindings', () => {
 
     await result.validateAndBuildPayload()
 
-    expect(result.vlanInputBindings.error).toEqual(dangerMessage(result.t('vlan-required')))
+    expect(result.vlanInputBindings.error).toEqual(toDangerMessage(result.t('vlan-required')))
   })
 
   it('accepts VLAN 0', async () => {
@@ -56,7 +56,7 @@ describe('vlanInputBindings', () => {
     await blurVlan(result, vlan)
 
     expect(result.vlanInputBindings.error).toEqual(
-      dangerMessage(result.t('network-create:error:vlan-out-of-range', VLAN_RANGE))
+      toDangerMessage(result.t('network-create:error:vlan-out-of-range', VLAN_RANGE))
     )
   })
 
@@ -73,7 +73,7 @@ describe('vlanInputBindings', () => {
 
     await blurVlan(result, 10.5)
 
-    expect(result.vlanInputBindings.error).toEqual(dangerMessage(result.t('form:error:integer')))
+    expect(result.vlanInputBindings.error).toEqual(toDangerMessage(result.t('form:error:integer')))
   })
 })
 
@@ -83,6 +83,6 @@ describe('interfaceSelectBindings', () => {
 
     await result.validateAndBuildPayload()
 
-    expect(result.interfaceSelectBindings.error).toEqual(dangerMessage(result.t('interface-required')))
+    expect(result.interfaceSelectBindings.error).toEqual(toDangerMessage(result.t('interface-required')))
   })
 })
