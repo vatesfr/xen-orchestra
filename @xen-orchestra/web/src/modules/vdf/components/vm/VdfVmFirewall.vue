@@ -872,16 +872,19 @@ const { confirmUnlock } = useVdfUnlock()
 
   .status {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 1.6rem;
   }
 
   .status-alert {
-    flex: 1;
+    flex: 1 1 24rem;
+    min-width: 0;
   }
 
   .status-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.8rem;
   }

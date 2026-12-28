@@ -1,7 +1,12 @@
 <template>
   <div ref="root" class="vdf-rule-log-table">
     <div class="toolbar">
-      <UiRadioButtonGroup accent="brand" gap="wide" role="radiogroup" :aria-label="t('firewall:log:verdict')">
+      <UiRadioButtonGroup
+        accent="brand"
+        :gap="isNarrow ? 'narrow' : 'wide'"
+        role="radiogroup"
+        :aria-label="t('firewall:log:verdict')"
+      >
         <UiRadioButton v-for="option of verdicts" :key="option" v-model="verdict" :value="option" accent="brand">
           {{ t(`firewall:log:verdict:${option}`) }}
         </UiRadioButton>
