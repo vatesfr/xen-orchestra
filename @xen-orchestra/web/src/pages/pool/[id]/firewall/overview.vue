@@ -115,7 +115,9 @@
           </UiLink>
         </div>
         <div v-if="problemHosts.length > 0" class="status-item severity-danger">
-          <UiInfo accent="danger" wrap>{{ t('firewall:overview:host-problems', { n: problemHosts.length }, problemHosts.length) }}</UiInfo>
+          <UiInfo accent="danger" wrap>
+            {{ t('firewall:overview:host-problems', { n: problemHosts.length }, problemHosts.length) }}
+          </UiInfo>
           <UiLink
             v-for="row of problemHosts"
             :key="row.host.id"
