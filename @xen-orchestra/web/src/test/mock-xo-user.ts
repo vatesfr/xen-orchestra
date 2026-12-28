@@ -3,11 +3,13 @@ import { mockModule } from '@/test/spy-on-module.ts'
 import type { XoUser } from '@vates/types'
 import { computed, type MaybeRefOrGetter, ref, toValue } from 'vue'
 
-// Shared state of the mocked user resource: a test sets the user it fetches, reset it in `beforeEach`
+// Shared state of the mocked user resource: a test sets the user it fetches or asserts the reload it triggers, reset it in `beforeEach`
 export const userResourceMock = {
   user: ref<XoUser>(),
+  forceReload: vi.fn(),
   reset() {
     this.user.value = undefined
+    this.forceReload.mockReset()
   },
 }
 
@@ -21,7 +23,7 @@ export const useXoUserResource = ((options?: { isEnabled?: MaybeRefOrGetter<bool
     return userResourceMock.user.value
   })
 
-  return { user }
+  return { user, $context: { forceReload: userResourceMock.forceReload } }
 }) as unknown as typeof realUseXoUserResource
 
 // Replaces the module in every test of the file: call it at the top level of the test file

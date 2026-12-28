@@ -1,4 +1,6 @@
+import type { SshKey } from '@/modules/account/types/ssh-key.type.ts'
 import type { XoAuthenticationToken, XoUser } from '@vates/types'
+import { omit } from 'lodash-es'
 
 export function getUserProvidersLabel(user: Pick<XoUser, 'authProviders'>, localLabel: string) {
   const providerNames = Object.keys(user.authProviders ?? {})
@@ -22,4 +24,20 @@ export function getUserLastLoginTimestamp(tokens: XoAuthenticationToken[]) {
   }
 
   return mostRecentTimestamp
+}
+
+export function getXoUserSshKeys(user: XoUser): SshKey[] {
+  return user.preferences?.sshKeys ?? []
+}
+
+export function getXoUserPreferencesWithSshKeys(user: XoUser, sshKeys: SshKey[]) {
+  return { ...omit(user.preferences, 'otp'), sshKeys }
+}
+
+export function isXoUserOtpEnabled(user: XoUser) {
+  return user.preferences?.otp !== undefined
+}
+
+export function isXoUserSynchronized(user: XoUser) {
+  return Object.keys(user.authProviders ?? {}).length > 0
 }
