@@ -17,7 +17,7 @@
         <VtsTabularKeyValueRow v-if="selectedPartition !== undefined" :label="t('partition')">
           <template #value>
             <VtsInlineParts separator="bullet">
-              <span>{{ selectedPartition.name ?? selectedPartition.id }}</span>
+              <span>{{ selectedPartition.name || selectedPartition.id }}</span>
               <span class="secondary">{{ formatSize(selectedPartition.size, 1) }}</span>
             </VtsInlineParts>
           </template>

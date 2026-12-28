@@ -115,7 +115,7 @@ export function useRestoreVmBackupArchiveDownloadFilesForm(
   }
 
   function getPartitionLabel(partition: FrontXoBackupDiskPartition) {
-    return `${partition.name ?? partition.id} — ${formatSize(partition.size, 1)}`
+    return `${partition.name || partition.id} — ${formatSize(partition.size, 1)}`
   }
 
   const formatOptions = computed<VmBackupArchiveRestoreRadioOption<BackupArchiveFilesFormat>[]>(() => [
@@ -156,7 +156,7 @@ export function useRestoreVmBackupArchiveDownloadFilesForm(
     format: useField('format', () => ({ label: t('format'), options: formatOptions.value })),
   })
 
-  const rootLabel = computed(() => selectedPartition.value?.name ?? selectedDisk.value?.name ?? '')
+  const rootLabel = computed(() => selectedPartition.value?.name || selectedDisk.value?.name || '')
 
   const formatLabel = computed(() => formatOptions.value.find(option => option.value === formData.format)?.label)
 
