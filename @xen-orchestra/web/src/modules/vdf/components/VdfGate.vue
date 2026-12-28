@@ -12,6 +12,10 @@
   >
     {{ t('firewall:gate:no-agent') }}
   </VtsStateHero>
+  <VtsStateHero v-else-if="isPending" format="page" type="busy" size="medium" class="vdf-gate" />
+  <VtsStateHero v-else-if="isUnavailable" format="page" type="error" size="medium" class="vdf-gate">
+    {{ t('firewall:error:unreachable') }}
+  </VtsStateHero>
   <!-- vdf#141: the pool's firewall takes the read right -->
   <VtsStateHero
     v-else-if="poolId !== undefined && !can('read')"
@@ -42,7 +46,7 @@ const { t } = useI18n()
 
 const { isVdfEnabled, isVdfAvailabilityReady, hasVdfAgent } = useVdfAvailability()
 
-const { can, rightLabel } = useVdfFirewallRights(() => poolId)
+const { can, rightLabel, isPending, isUnavailable } = useVdfFirewallRights(() => poolId)
 </script>
 
 <style lang="postcss" scoped>

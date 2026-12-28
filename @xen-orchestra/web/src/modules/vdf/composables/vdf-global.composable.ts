@@ -67,7 +67,7 @@ export function useVdfGlobalPolicy() {
   const inScopePoolCount = computed(() => pools.value.filter(pool => pool.inScope && pool.state !== 'other-xo').length)
 
   // only XO administrators change the global configuration
-  const canEdit = computed(() => globalStatus.value?.canEdit !== false)
+  const canEdit = computed(() => !hasGlobalError.value && globalStatus.value?.canEdit === true)
 
   // HOSTS of the pools in scope, each against its own pool's document
 

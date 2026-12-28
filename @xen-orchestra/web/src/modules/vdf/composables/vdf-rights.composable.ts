@@ -16,9 +16,8 @@ import { useI18n } from 'vue-i18n'
  *
  * The rights come from the plugin's GET pools/{id}/policy, which xo-server
  * decides (hasFirewallRight: XO administrators, the RBAC `firewall`
- * privileges on the pool, the legacy ACLs that count as them). While they
- * aren't known (answer pending, plugin not loaded), nothing is locked: the
- * server decides, and its refusal is shown.
+ * privileges on the pool, the legacy ACLs that count as them). Wait for
+ * that answer before showing the pool page or offering quarantine.
  *
  * useCurrentUserPrivileges().maybeCan checks RBAC only. Keep the server's
  * decision for firewall actions because legacy pool ACLs still count.
@@ -28,30 +27,50 @@ export function useVdfFirewallRights(poolId: MaybeRefOrGetter<string | undefined
 
   const { isVdfEnabled } = useVdfAvailability()
 
+  const enabled = computed(() => isVdfEnabled.value && toValue(poolId) !== undefined)
   const { publishedPolicy, publishedPolicyError } = useVdfPublishedPolicy(
-    { isEnabled: computed(() => isVdfEnabled.value && toValue(poolId) !== undefined) },
+    { isEnabled: enabled },
     () => toValue(poolId) ?? ''
   )
 
   const rights = computed(() =>
-    isVdfEnabled.value && toValue(poolId) !== undefined
-      ? firewallRightsOf(publishedPolicy.value, publishedPolicyError.value)
-      : undefined
+    enabled.value ? firewallRightsOf(publishedPolicy.value, publishedPolicyError.value) : undefined
   )
 
-  // unknown counts as allowed: the server decides
-  const can = (action: VdfFirewallAction) => rights.value?.[action] !== false
+  const isPending = computed(() => enabled.value && !publishedPolicy.value && !publishedPolicyError.value)
+  const isUnavailable = computed(() => {
+    const error = publishedPolicyError.value
+    return enabled.value && error !== undefined && !('status' in error && error.status === 403)
+  })
+
+  // Keep the generic tag editor usable without the plugin. Quarantine and
+  // its acknowledgment, however, need an explicit, current pool decision.
+  function can(action: VdfFirewallAction) {
+    if (action.startsWith('quarantine:')) {
+      return !isUnavailable.value && rights.value?.read === true && rights.value[action] === true
+    }
+    return rights.value?.[action] !== false
+  }
 
   // the right in plain words
   const rightLabel = (action: VdfFirewallAction) => t(`firewall:right:${action}`)
 
   // why the user can't do it, naming the right, if they can't
-  const lockReason = (action: VdfFirewallAction) =>
-    can(action) ? undefined : t('firewall:requires-right', { right: rightLabel(action) })
+  function lockReason(action: VdfFirewallAction) {
+    if (can(action)) {
+      return
+    }
+
+    if (isPending.value || isUnavailable.value) {
+      return t(isPending.value ? 'loading' : 'firewall:error:unreachable')
+    }
+
+    return t('firewall:requires-right', { right: rightLabel(rights.value?.read === false ? 'read' : action) })
+  }
 
   // the first right adding or removing this `vdf:` tag takes that the user lacks
   const missingForTag = (tag: string, change: 'add' | 'remove', objectType: 'VM' | 'network' = 'VM') =>
     missingFirewallAction(rights.value, firewallActionsForTag(change, tag, objectType))
 
-  return { rights, can, rightLabel, lockReason, missingForTag }
+  return { rights, isPending, isUnavailable, can, rightLabel, lockReason, missingForTag }
 }
