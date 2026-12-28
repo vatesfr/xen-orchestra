@@ -1,8 +1,24 @@
 import {
   getResourceActions,
+  getSelectablePrivilegeResource,
   isActionCovered,
   removeCoveredActions,
 } from '@/modules/role/utils/privilege-catalogue.util.ts'
+
+describe('getSelectablePrivilegeResource', () => {
+  it('uses the pool collection and selector schema for firewall privileges', () => {
+    expect(getSelectablePrivilegeResource('firewall')).toBe('pool')
+  })
+
+  it('keeps resources with their own collection', () => {
+    expect(getSelectablePrivilegeResource('vm')).toBe('vm')
+  })
+
+  it('returns undefined without a collection', () => {
+    expect(getSelectablePrivilegeResource('vtpm')).toBeUndefined()
+    expect(getSelectablePrivilegeResource(undefined)).toBeUndefined()
+  })
+})
 
 describe('getResourceActions', () => {
   it('has no action without a resource', () => {
@@ -15,6 +31,18 @@ describe('getResourceActions', () => {
 
   it('lists the actions of the resource', () => {
     expect(getResourceActions('vm')).toEqual(expect.arrayContaining(['read', 'start', 'delete']))
+  })
+
+  it('offers the firewall actions when the selector targets pools', () => {
+    expect(getResourceActions('firewall')).toEqual([
+      '*',
+      'membership',
+      'publish',
+      'quarantine',
+      'quarantine:add',
+      'quarantine:remove',
+      'read',
+    ])
   })
 
   it('lists each sub-action right after its parent action', () => {

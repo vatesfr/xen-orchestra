@@ -128,9 +128,13 @@ The two firewall templates delegate the firewall (VDF) of the pools, see [Firewa
 | **Firewall administrator** | Every action (`*`)                            | `pool`, `host`, `network`, `vm`, `vif` | `vm`, `network` |
 | **Firewall operator**      | `read`, `quarantine:add`, `quarantine:remove` | `pool`, `host`, `network`, `vm`, `vif` | `vm`            |
 
-`update:tags` is the first of the two keys a firewall tag takes, so these roles can also change the other tags of VMs (and networks for the administrator). To limit a role to some pools, add a selector on the pool to its `firewall` privileges after copying it, e.g. `name_label: prod`.
+To delegate a firewall to specific pools, copy a template and edit the scope of each `firewall` privilege in XO 6. Select the pools manually or use a dynamic selector such as `name_label:prod`. The selector applies to the pool even when the action targets a VM.
 
-The **Administrator** template has every `firewall` action too, and **Read only** has `firewall` `read`. Templates are brought up to date at each start of XO, but not the roles copied from them: a copy made before XO knew the `firewall` resource doesn't have these privileges, add them to it.
+Scope the role's other privileges separately. For example, restrict `vm` `update:tags` to the VMs in those pools using `$pool:<pool-uuid>`. This privilege also allows changes to ordinary VM tags. The same applies to network tags for the **Firewall administrator** role. Neither template grants permission to lock network interfaces or edit the global firewall configuration.
+
+The **Administrator** template includes every `firewall` action. **Read only** includes `firewall` `read`. XO updates the templates at startup. Add the desired privileges to any existing copies.
+
+In production, non-admin users can open XO 6 when `allowNonAdminUsers` is enabled in the `[xo6]` section of the xo-server configuration. The default is `false`. An XO administrator also needs to enable the VDF plugin for the firewall pages to appear.
 
 To copy a template into an assignable role, use `POST /rest/v0/acl-roles/<template-id>/actions/copy`:
 

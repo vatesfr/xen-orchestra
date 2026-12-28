@@ -45,8 +45,17 @@ export const COLLECTION_PATHS = {
 
 export type SelectablePrivilegeResource = keyof typeof COLLECTION_PATHS
 
-export function isSelectablePrivilegeResource(resource: string): resource is SelectablePrivilegeResource {
+function hasCollection(resource: string): resource is SelectablePrivilegeResource {
   return Object.hasOwn(COLLECTION_PATHS, resource)
+}
+
+// Only the selector targets the pool. The action and the saved privilege still belong to the firewall.
+export function getSelectablePrivilegeResource(resource: string | undefined): SelectablePrivilegeResource | undefined {
+  if (resource === 'firewall') {
+    return 'pool'
+  }
+
+  return resource !== undefined && hasCollection(resource) ? resource : undefined
 }
 
 function flattenActions(actions: object, prefix = ''): string[] {

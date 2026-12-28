@@ -48,6 +48,16 @@ describe('getAvailablePrivilegeScopeTypes', () => {
     expect(getAvailablePrivilegeScopeTypes('vm')).toEqual(['all-objects', 'manual-selection', 'dynamic-selection'])
   })
 
+  it('offers manual and dynamic pool selection for a firewall privilege', () => {
+    expect(getAvailablePrivilegeScopeTypes('firewall')).toEqual([
+      'all-objects',
+      'manual-selection',
+      'dynamic-selection',
+    ])
+    expect(getPrivilegeScopeType('firewall', 'id:pool-1')).toBe('manual-selection')
+    expect(getPrivilegeScopeType('firewall', 'tags:production')).toBe('dynamic-selection')
+  })
+
   it('offers only the dynamic selection on top of all objects for a resource without manual selection', () => {
     expect(getAvailablePrivilegeScopeTypes('acl-privilege')).toEqual(['all-objects', 'dynamic-selection'])
   })

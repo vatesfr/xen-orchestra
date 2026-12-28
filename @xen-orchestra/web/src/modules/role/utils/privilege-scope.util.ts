@@ -1,4 +1,7 @@
-import { isSelectablePrivilegeResource, type PrivilegeResource } from '@/modules/role/utils/privilege-catalogue.util.ts'
+import {
+  getSelectablePrivilegeResource,
+  type PrivilegeResource,
+} from '@/modules/role/utils/privilege-catalogue.util.ts'
 import { NumberOrStringNode, Or, parse, Property, StringNode, type Node } from 'complex-matcher'
 
 // A manual selection is stored as a selector matching the selected ids, `id:|(id1 id2)`, which
@@ -53,11 +56,13 @@ const RESOURCES_WITHOUT_MANUAL_SELECTION: PrivilegeResource[] = [
 ]
 
 export function getAvailablePrivilegeScopeTypes(resource: string | undefined): PrivilegeScopeType[] {
-  if (resource === undefined || !isSelectablePrivilegeResource(resource)) {
+  const selectableResource = getSelectablePrivilegeResource(resource)
+
+  if (selectableResource === undefined) {
     return ['all-objects']
   }
 
-  if (RESOURCES_WITHOUT_MANUAL_SELECTION.includes(resource)) {
+  if (RESOURCES_WITHOUT_MANUAL_SELECTION.includes(selectableResource)) {
     return ['all-objects', 'dynamic-selection']
   }
 

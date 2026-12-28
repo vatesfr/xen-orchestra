@@ -42,7 +42,7 @@ import { usePrivilegeAppliedToIds } from '@/modules/role/composables/use-privile
 import { usePrivilegeScopeObjectsByIds } from '@/modules/role/composables/use-privilege-scope-objects-by-ids.composable.ts'
 import { usePrivilegeScopeTypeLabels } from '@/modules/role/composables/use-privilege-scope-type-labels.composable.ts'
 import type { FrontXoPrivilege } from '@/modules/role/remote-resources/use-xo-role-privileges-collection.ts'
-import { isSelectablePrivilegeResource } from '@/modules/role/utils/privilege-catalogue.util.ts'
+import { getSelectablePrivilegeResource } from '@/modules/role/utils/privilege-catalogue.util.ts'
 import { getPrivilegeScopeType } from '@/modules/role/utils/privilege-scope.util.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
@@ -65,9 +65,7 @@ const scopeTypeLabels = usePrivilegeScopeTypeLabels()
 
 const scopeType = computed(() => getPrivilegeScopeType(privilege.resource, privilege.selector))
 
-const selectableResource = computed(() =>
-  isSelectablePrivilegeResource(privilege.resource) ? privilege.resource : undefined
-)
+const selectableResource = computed(() => getSelectablePrivilegeResource(privilege.resource))
 
 const { appliedToIds, hasAppliedToIdsError } = usePrivilegeAppliedToIds(() => privilege)
 

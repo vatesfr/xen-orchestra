@@ -3,8 +3,8 @@ import { usePrivilegeSelectorSchema } from '@/modules/role/composables/use-privi
 import type { NewPrivilegePayload } from '@/modules/role/types.ts'
 import {
   getResourceActions,
+  getSelectablePrivilegeResource,
   isActionCovered,
-  isSelectablePrivilegeResource,
   PRIVILEGE_RESOURCES,
   type PrivilegeAction,
   type PrivilegeResource,
@@ -117,11 +117,7 @@ export function useNewPrivilegeForm(privilegeToEdit: NewPrivilegePayload | undef
     option: { label: 'label', value: 'value' },
   })
 
-  const selectableResource = computed(() => {
-    const { resource } = formData.details
-
-    return resource !== undefined && isSelectablePrivilegeResource(resource) ? resource : undefined
-  })
+  const selectableResource = computed(() => getSelectablePrivilegeResource(formData.details.resource))
 
   const availableScopeTypes = computed(() => getAvailablePrivilegeScopeTypes(formData.details.resource))
 
