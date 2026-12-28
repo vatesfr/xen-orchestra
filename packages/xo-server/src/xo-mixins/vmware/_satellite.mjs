@@ -60,6 +60,21 @@ const MARKER_RE = /^xo-satellite:(\S+)$/m
  */
 
 /**
+ * A satellite to read the disks through: it exists, and may have to be powered on.
+ *
+ * @typedef {object} ExistingSatellite
+ * @property {string} vmId
+ * @property {boolean} isRunning
+ */
+
+/**
+ * No satellite can read the disks: one has to be deployed on this host.
+ *
+ * @typedef {object} SatelliteToDeploy
+ * @property {string} hostId
+ */
+
+/**
  * A satellite which answers on SSH.
  *
  * @typedef {object} Satellite
@@ -305,6 +320,57 @@ async function deploySatellite({ dataStore, esxi, hostId, httpRequest, identity,
 }
 
 /**
+ * @param {ExistingSatellite | SatelliteToDeploy} choice
+ * @returns {choice is ExistingSatellite}
+ */
+const isExistingSatellite = choice => choice.vmId !== undefined
+
+/**
+ * Chooses the satellite the disks of an import are read through: one of this XO, running on a host
+ * which mounts their datastores and is connected and out of maintenance. When there are several,
+ * `turn` tells which one, so that successive imports spread over them. When there is none, the host
+ * to deploy one on.
+ *
+ * @param {object} params
+ * @param {ReadonlyArray<string>} params.fileNames - datastore paths of the disks, for the errors
+ * @param {string} params.fingerprint - of the keys of this XO, see {@link getSatelliteIdentity}
+ * @param {Record<string, object>} params.hosts - `runtime.connectionState` and
+ * `runtime.inMaintenanceMode` of the hosts, by id
+ * @param {ReadonlyArray<string>} params.mountingHostIds - the hosts which mount the datastores of all
+ * the disks
+ * @param {number} params.turn
+ * @param {Record<string, object>} params.vms - `config.annotation`, `runtime.host` and
+ * `runtime.powerState` of the VMs, by id
+ * @returns {ExistingSatellite | SatelliteToDeploy}
+ */
+export function chooseSatellite({ fileNames, fingerprint, hosts, mountingHostIds, turn, vms }) {
+  if (mountingHostIds.length === 0) {
+    const error = new Error(`no host mounts the datastores of all these disks: ${fileNames.join(', ')}`)
+    error.code = 'NO_SATELLITE_HOST'
+    throw error
+  }
+  const hostIds = mountingHostIds.filter(hostId => isUsableHost(hosts[hostId])).sort()
+  if (hostIds.length === 0) {
+    const error = new Error(
+      `the hosts mounting the datastores of these disks are disconnected or in maintenance: ${mountingHostIds.join(', ')}`
+    )
+    error.code = 'NO_SATELLITE_HOST'
+    throw error
+  }
+
+  const isCandidate = ({ 'config.annotation': annotation = '', 'runtime.host': hostId }) =>
+    MARKER_RE.exec(annotation)?.[1] === fingerprint && hostIds.includes(hostId?.$value ?? hostId)
+  const candidateIds = Object.keys(vms)
+    .filter(vmId => isCandidate(vms[vmId]))
+    .sort()
+  if (candidateIds.length === 0) {
+    return { hostId: hostIds[0] }
+  }
+  const vmId = candidateIds[turn % candidateIds.length]
+  return { vmId, isRunning: vms[vmId]['runtime.powerState'] === 'poweredOn' }
+}
+
+/**
  * Finds a satellite able to read these disks, deploying one when there is none, and waits for it to
  * answer.
  *
@@ -333,42 +399,30 @@ export async function acquireSatellite({
   sourceId,
 }) {
   const mountingHostIds = await esxi.listHostsAbleToAttach(fileNames, { signal })
-  if (mountingHostIds.length === 0) {
-    const error = new Error(`no host mounts the datastores of all these disks: ${fileNames.join(', ')}`)
-    error.code = 'NO_SATELLITE_HOST'
-    throw error
-  }
   const hosts = await esxi.search('HostSystem', ['runtime.connectionState', 'runtime.inMaintenanceMode'])
-  const hostIds = mountingHostIds.filter(hostId => isUsableHost(hosts[hostId])).sort()
-  if (hostIds.length === 0) {
-    const error = new Error(
-      `the hosts mounting the datastores of these disks are disconnected or in maintenance: ${mountingHostIds.join(', ')}`
-    )
-    error.code = 'NO_SATELLITE_HOST'
-    throw error
-  }
 
   // two imports must not deploy, or start, the same satellite
   const vmId = await withLock(sourceId, async () => {
     const vms = await esxi.search('VirtualMachine', ['config.annotation', 'runtime.host', 'runtime.powerState'])
-    // a satellite of this XO, on one of the hosts able to run it and to read the disks
-    const isCandidate = ({ 'config.annotation': annotation = '', 'runtime.host': hostId }) =>
-      MARKER_RE.exec(annotation)?.[1] === identity.fingerprint && hostIds.includes(hostId?.$value ?? hostId)
-    const candidateIds = Object.keys(vms)
-      .filter(vmId => isCandidate(vms[vmId]))
-      .sort()
+    const choice = chooseSatellite({
+      fileNames,
+      fingerprint: identity.fingerprint,
+      hosts,
+      mountingHostIds,
+      turn: nextSatellite++,
+      vms,
+    })
 
     let vmId
     let isRunning = false
-    if (candidateIds.length > 0) {
-      vmId = candidateIds[nextSatellite++ % candidateIds.length]
-      isRunning = vms[vmId]['runtime.powerState'] === 'poweredOn'
+    if (isExistingSatellite(choice)) {
+      ;({ vmId, isRunning } = choice)
     } else {
       vmId = await deploySatellite({
         // the one of the first disk, which its host mounts
         dataStore: /^\[([^\]]+)\]/.exec(fileNames[0])[1],
         esxi,
-        hostId: hostIds[0],
+        hostId: choice.hostId,
         httpRequest,
         identity,
         imageUrl,
