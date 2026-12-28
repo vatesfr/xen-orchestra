@@ -407,6 +407,19 @@ const FIREWALL_ACTIONS = ['read', 'publish', 'membership', 'quarantine:add', 'qu
 // the legacy ACL on the pool that counts as each firewall action, for messages
 const legacyPermissionFor = action => (action === 'read' ? 'view' : 'administrate')
 
+// Build an index for this request, preserving XO's order within each bucket.
+function groupBy(objects, key) {
+  const groups = new Map()
+  for (const object of objects) {
+    const id = object[key]
+    if (!groups.has(id)) {
+      groups.set(id, [])
+    }
+    groups.get(id).push(object)
+  }
+  return groups
+}
+
 function forbidden(res, message) {
   res.status(403)
   return { error: message }
@@ -683,7 +696,7 @@ class VdfPlugin {
   }
 
   #poolHosts(poolId) {
-    return Object.values(this.#xo.getObjects({ filter: { type: 'host' } })).filter(host => host.$pool === poolId)
+    return this.#objectsByType('host').filter(host => host.$pool === poolId)
   }
 
   // The placement guard: why a VM the firewall protects in the pool may not
@@ -738,23 +751,28 @@ class VdfPlugin {
   async #unenforced(user) {
     const now = Date.now()
     // running, as XO 6 counts exposed VMs: a paused one exchanges nothing
-    const vms = Object.values(this.#xo.getObjects({ filter: { type: 'VM' } })).filter(
-      vm => vm.power_state === 'Running'
+    const vmsByHost = groupBy(
+      this.#objectsByType('VM').filter(vm => vm.power_state === 'Running'),
+      '$container'
     )
-    const hosts = Object.values(this.#xo.getObjects({ filter: { type: 'host' } }))
+    const hostsByPool = groupBy(this.#objectsByType('host'), '$pool')
     const pools = []
     for (const pool of this.#pools()) {
+      const hosts = hostsByPool.get(pool.id) ?? []
       const xapi = this.#connectedXapi(pool.id)
       if (
         xapi === undefined ||
-        !managesVdf(xapi.pool?.other_config, this.#poolHosts(pool.id)) ||
+        !managesVdf(xapi.pool?.other_config, hosts) ||
         !(await this.#can(user, pool.id, 'read'))
       ) {
         continue
       }
       const { docId: publishedDocId, documents } = this.#poolDocuments(pool.id, xapi)
       const unenforced = []
-      for (const host of hosts.filter(host => host.$pool === pool.id && host.power_state === 'Running')) {
+      for (const host of hosts) {
+        if (host.power_state !== 'Running') {
+          continue
+        }
         const { enforces, state, reason, since } = hostEnforcement(
           host,
           hostStatus(host.otherConfig),
@@ -763,7 +781,7 @@ class VdfPlugin {
         )
         const exposed = enforces
           ? []
-          : vms.filter(vm => vm.$container === host.id && this.#protections(vm, pool.id, documents).length > 0)
+          : (vmsByHost.get(host.id) ?? []).filter(vm => this.#protections(vm, pool.id, documents).length > 0)
         if (exposed.length > 0) {
           unenforced.push({
             id: host.id,
@@ -784,8 +802,17 @@ class VdfPlugin {
 
   // GLOBAL CONFIGURATION
 
+  #objectsByType(type) {
+    // XO's type index is absent when there are no objects of this type.
+    return Object.values(
+      this.#xo.getObjectsByType === undefined
+        ? this.#xo.getObjects({ filter: { type } })
+        : (this.#xo.getObjectsByType(type) ?? {})
+    )
+  }
+
   #pools() {
-    return Object.values(this.#xo.getObjects({ filter: { type: 'pool' } }))
+    return this.#objectsByType('pool')
   }
 
   #connectedXapi(poolId) {
@@ -851,25 +878,33 @@ class VdfPlugin {
     }
   }
 
-  // running VMs of the connected pools, and the last known ones of the
-  // pools XO lost (stale)
-  #records() {
-    const connected = new Set(this.#pools().map(pool => pool.id))
-    const vms = Object.values(this.#xo.getObjects({ filter: { type: 'VM' } }))
-    return [
-      ...runningVmRecords(vms, this.#vifsOf, this.#networkOf, this.#enforcementOf()),
-      ...Object.entries(this.#vmCache)
-        .filter(([poolId]) => !connected.has(poolId))
-        .flatMap(([, { at, records }]) => records.map(record => ({ ...record, stale: true, seenAt: at }))),
-    ]
+  #runningRecords() {
+    return runningVmRecords(this.#objectsByType('VM'), this.#vifsOf, this.#networkOf, this.#enforcementOf())
+  }
+
+  // Include the last known VMs of pools XO lost, after the connected VMs.
+  #inventory(pools = this.#pools(), records = this.#runningRecords(), cache = this.#vmCache) {
+    const connected = new Set(pools.map(pool => pool.id))
+    const lostPools = []
+    for (const [id, entry] of Object.entries(cache)) {
+      if (!connected.has(id)) {
+        lostPools.push({ id, name: entry.name, seenAt: entry.at })
+        for (const record of entry.records) {
+          records.push({ ...record, stale: true, seenAt: entry.at })
+        }
+      }
+    }
+    return { pools, records, lostPools }
   }
 
   // Refreshes the saved VMs of the connected pools, and forgets the pools
   // whose server was removed from XO: their members are known gone.
   async #refreshVmCache() {
-    const records = this.#records().filter(record => !record.stale)
+    const pools = this.#pools()
+    const records = this.#runningRecords()
+    const byPool = groupBy(records, 'pool')
     const cache = {}
-    for (const pool of this.#pools()) {
+    for (const pool of pools) {
       let serverId
       try {
         serverId = this.#xo.getXenServerIdByObject(pool)
@@ -878,7 +913,7 @@ class VdfPlugin {
         at: Date.now(),
         name: pool.name_label,
         serverId,
-        records: records.filter(record => record.pool === pool.id),
+        records: byPool.get(pool.id) ?? [],
       }
     }
     const servers = new Set((await this.#xo.getAllXenServers?.())?.map(server => server.id))
@@ -894,22 +929,15 @@ class VdfPlugin {
       this.#vmCacheSavedAt = Date.now()
       await this.#store.put('vms', cache).catch(error => log.warn('saving VMs', { error }))
     }
-  }
-
-  // pools XO lost but still has a server for
-  #lostPools() {
-    const connected = new Set(this.#pools().map(pool => pool.id))
-    return Object.entries(this.#vmCache)
-      .filter(([poolId]) => !connected.has(poolId))
-      .map(([id, { name, at }]) => ({ id, name, seenAt: at }))
+    return this.#inventory(pools, records, cache)
   }
 
   // global members, and what their IPs share with other VMs
-  #analysis(global = this.#global?.document, scope = this.#global?.scope) {
+  #analysis(global = this.#global?.document, scope = this.#global?.scope, records) {
     if (global === undefined) {
       return { members: {}, conflicts: [], overlaps: [] }
     }
-    const records = this.#records()
+    records ??= this.#inventory().records
     const members = globalMembers({ global, records, scope })
     const duplicates = duplicateAddresses(records)
     return { members, conflicts: memberConflicts(members, duplicates), overlaps: addressOverlaps(duplicates, scope) }
@@ -1083,10 +1111,10 @@ class VdfPlugin {
   }
 
   async #globalStatus(user) {
-    await this.#refreshVmCache()
+    const { pools, records, lostPools } = await this.#refreshVmCache()
     const outside = Object.fromEntries(
       await Promise.all(
-        this.#pools().map(async pool => {
+        pools.map(async pool => {
           const xapi = this.#connectedXapi(pool.id)
           const id = xapi === undefined ? undefined : publishedPolicy(xapi.pool?.other_config ?? {}).docId
           return [pool.id, await this.#outsideOf(pool.id, id)]
@@ -1094,17 +1122,17 @@ class VdfPlugin {
       )
     )
     const global = this.#global
-    const analysis = this.#analysis()
+    const analysis = this.#analysis(global?.document, global?.scope, records)
     const admin = isAdmin(user)
     // a pool XO lost is no XO object any more: no ACL nor privilege can be
     // evaluated on it (XO core throws no such object), administrators only
-    const lostIds = new Set(this.#lostPools().map(pool => pool.id))
+    const lostIds = new Set(lostPools.map(pool => pool.id))
     const canView = poolId => (lostIds.has(poolId) ? admin : this.#can(user, poolId, 'read'))
     const poolName = Object.fromEntries([
-      ...this.#lostPools().map(pool => [pool.id, pool.name]),
-      ...this.#pools().map(pool => [pool.id, pool.name_label]),
+      ...lostPools.map(pool => [pool.id, pool.name]),
+      ...pools.map(pool => [pool.id, pool.name_label]),
     ])
-    const connected = this.#pools().map(pool => {
+    const connected = pools.map(pool => {
       const xapi = this.#connectedXapi(pool.id)
       const base = {
         id: pool.id,
@@ -1141,7 +1169,7 @@ class VdfPlugin {
         sync: this.#syncs[pool.id],
       }
     })
-    const lost = this.#lostPools().map(({ id, name, seenAt }) => ({
+    const lost = lostPools.map(({ id, name, seenAt }) => ({
       id,
       name,
       inScope: global !== undefined && inScope(global.scope, id),
@@ -1214,17 +1242,17 @@ class VdfPlugin {
     if (errors.length > 0) {
       return { ok: false, error: errors[0], pools: [] }
     }
-    await this.#refreshVmCache()
+    const { pools: connected, records, lostPools } = await this.#refreshVmCache()
     // a pool XO doesn't know (a typo, a pool removed from XO) would never
     // get the configuration, unnoticed
-    const known = new Set([...this.#pools().map(pool => pool.id), ...this.#lostPools().map(pool => pool.id)])
+    const known = new Set([...connected, ...lostPools].map(pool => pool.id))
     const unknown = (scope?.all === true ? [] : (scope?.pools ?? [])).filter(id => !known.has(id))
     if (unknown.length > 0) {
       return { ok: false, error: `unknown pool in the scope: ${unknown.join(', ')}`, pools: [] }
     }
     const global = { document, scope }
-    const analysis = this.#analysis(document, scope)
-    const lost = this.#lostPools()
+    const analysis = this.#analysis(document, scope, records)
+    const lost = lostPools
       .filter(pool => inScope(scope, pool.id))
       .map(pool => ({
         id: pool.id,
@@ -1235,7 +1263,7 @@ class VdfPlugin {
         error: 'XO is not connected to this pool',
       }))
     const pools = await Promise.all(
-      this.#pools().map(async pool => {
+      connected.map(async pool => {
         const base = { id: pool.id, name: pool.name_label, inScope: inScope(scope, pool.id) }
         const xapi = this.#connectedXapi(pool.id)
         if (xapi === undefined) {
@@ -1906,9 +1934,9 @@ class VdfPlugin {
         }
         return
       }
-      await this.#refreshVmCache()
-      const analysis = this.#analysis()
-      for (const pool of this.#pools()) {
+      const { pools, records } = await this.#refreshVmCache()
+      const analysis = this.#analysis(this.#global?.document, this.#global?.scope, records)
+      for (const pool of pools) {
         const last = this.#syncs[pool.id]
         if (last?.ok === false && Date.now() < (last.retryAt ?? last.at + SYNC_RETRY_MS)) {
           await this.#watch(pool.id)

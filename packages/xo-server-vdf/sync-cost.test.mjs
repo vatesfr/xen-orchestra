@@ -225,6 +225,40 @@ const row = r =>
   `| ${r.pools} | ${r.vms} | ${r.steady.toFixed(0)} ms | ${r.changed.toFixed(0)} ms (${r.rewritten} pools) | ${r.publish.toFixed(0)} ms | ${r.status.toFixed(0)} ms | ${(r.documentSize / 1024).toFixed(0)} KiB | ${(r.storeWrites / 1024).toFixed(0)} KiB |`
 
 describe('global sync cost (vdf#42)', () => {
+  test('one lookup per type per request or sync pass, regardless of pool count', async () => {
+    const xo = largeXo({ pools: 10, vms: 100 })
+    const plugin = createPlugin({ xo })
+    await plugin.load()
+    try {
+      await xo.route('post', '/global/actions/publish', {
+        body: { policy: JSON.stringify(GLOBAL), scope: { all: true }, revision: 0 },
+      })
+      const index = new Map()
+      for (const object of xo.all.values()) {
+        if (!index.has(object.type)) {
+          index.set(object.type, {})
+        }
+        index.get(object.type)[object.id] = object
+      }
+      const reads = []
+      xo.getObjects = () => assert.fail('unexpected scan of all objects')
+      xo.getObjectsByType = type => {
+        reads.push(type)
+        return index.get(type) // no hosts
+      }
+      const status = await xo.route('get', '/global')
+      assert.equal(status.pools.length, 10)
+      assert.equal(status.members.web.length, 10)
+      assert.deepEqual(reads.splice(0).sort(), ['VM', 'pool'])
+      assert.deepEqual(await xo.route('get', '/unenforced'), { pools: [] })
+      assert.deepEqual(reads.splice(0).sort(), ['VM', 'host', 'pool'])
+      await plugin.syncNow()
+      assert.deepEqual(reads.sort(), ['VM', 'pool'])
+    } finally {
+      plugin.unload()
+    }
+  })
+
   test('a pass on 20 pools and 2,000 VMs', async t => {
     const result = await measure({ pools: 20, vms: 2000 })
     t.diagnostic(row(result))

@@ -520,12 +520,17 @@ export function duplicateAddresses(records) {
   const holders = new Map()
   for (const record of records) {
     for (const ip of record.ips) {
-      holders.set(ip, [...(holders.get(ip) ?? []), record])
+      const list = holders.get(ip)
+      if (list === undefined) {
+        holders.set(ip, [record])
+      } else {
+        list.push(record)
+      }
     }
   }
   return new Map(
     [...holders]
-      .filter(([, list]) => new Set(list.map(record => record.vm)).size > 1)
+      .filter(([, list]) => list.some(record => record.vm !== list[0].vm))
       .sort(([a], [b]) => (a < b ? -1 : 1))
   )
 }

@@ -343,6 +343,13 @@ describe('members', () => {
     )
   })
 
+  test('a shared address retains all holders in order and repeated sightings of one VM are not duplicates', () => {
+    const records = Array.from({ length: 4120 }, (_, i) => ({ vm: String(i), ips: ['10.0.0.1'] }))
+    const sameVm = { vm: 'only', ips: ['10.0.0.2'] }
+    const duplicates = duplicateAddresses([...records, sameVm, sameVm])
+    assert.deepEqual([...duplicates], [['10.0.0.1', records]])
+  })
+
   test('members of a group may share an IP', () => {
     const shared = [
       { vm: 'x', vmName: 'x', pool: 'A', tags: ['vdf:role=app'], ips: ['10.9.0.1'], trusted: false },
