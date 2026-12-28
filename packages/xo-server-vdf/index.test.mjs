@@ -8,6 +8,7 @@ import Ajv from 'ajv'
 import createPlugin, { docId, importStore, mergeMonitor, mergeUnchecked, publishedPolicy } from './index.mjs'
 
 const POOL = 'pool-1'
+const STRICT_ADMISSION = '/pools/{id}/networks/{network}/strict_admission'
 const SET_QUARANTINE = '/pools/{id}/actions/set_quarantine'
 const QUARANTINE_TAG = 'vdf:quarantine'
 
@@ -187,6 +188,7 @@ function fakeXo({
     servers.add(`server-${id}`)
     const xapi = {
       pool: {
+        uuid: id,
         other_config: { ...otherConfig },
         master: 'OpaqueRef:master',
         $ref: `OpaqueRef:${id}`,
@@ -246,6 +248,22 @@ function fakeXo({
           }
           vmTags.set(vm.id, method === 'VM.add_tags' ? [...tags, plugin] : tags.filter(tag => tag !== plugin))
           return ''
+        }
+        if (method === 'network.get_record' || method === 'VIF.get_all_records') {
+          const records = Object.values(xapiVifs).filter(({ vif }) => vif.$pool === id)
+          if (method === 'network.get_record') {
+            const network = Object.values(networkObjects).find(n => n.$pool === id && n._xapiRef === hostRef)
+            return {
+              uuid: network.id,
+              VIFs: records.filter(({ vif }) => vif.$network === network.id).map(({ vif }) => vif._xapiRef),
+            }
+          }
+          return Object.fromEntries(
+            records.map(({ vif, locking_mode }) => [
+              vif._xapiRef,
+              { uuid: vif.id, network: networkObjects[vif.$network]._xapiRef, locking_mode },
+            ])
+          )
         }
         if (method.startsWith('VIF.')) {
           calls.push({ pool: id, method, args: [hostRef, plugin, fn].filter(arg => arg !== undefined) })
@@ -433,6 +451,7 @@ function fakeXo({
       assert.ok(route, `${method} ${endpoint}`)
       const res = {
         statusCode: 200,
+        setHeader() {},
         status(code) {
           this.statusCode = code
           return this
@@ -1600,7 +1619,11 @@ describe('VM quarantine', () => {
     const vm = makeVm()
     const hidden = { ...vm, id: 'hidden', _xapiRef: 'OpaqueRef:hidden' }
     const other = { ...vm, id: 'vm-2', _xapiRef: 'OpaqueRef:vm-2', $pool: 'B' }
-    const xo = fakeXo({ vms: [vm, hidden, other], pools: { A: {}, B: {} } })
+    const xo = fakeXo({
+      vms: [vm, hidden, other],
+      pools: { A: {}, B: {} },
+      networks: { 'net-0': { $pool: 'A', _xapiRef: 'OpaqueRef:net-0' } },
+    })
     const getObject = xo.getObject
     xo.getObject = (id, type) => {
       try {
@@ -1707,7 +1730,13 @@ describe('VM quarantine', () => {
     const disable = { expectedDocId: docId(published), revision: 0 }
     assert.equal((await lifecycle('disable', disable)).status, 403)
     assert.equal((await lifecycle('restore', { id: 'foreign', revision: 0 })).status, 403)
+    const check = () => fetch(`${root}/plugins/vdf/pools/A/networks/net-0/strict_admission`)
+    assert.equal((await check()).status, 403)
     xo.apiContext.user = ADMIN
+    const response = await check()
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+    assert.equal((await response.json()).total, 2)
     assert.equal((await lifecycle('disable', { expectedDocId: disable.expectedDocId })).status, 422)
     assert.deepEqual(await (await lifecycle('disable', disable)).json(), { ok: true })
     const { disabled } = await (await fetch(`${root}/plugins/vdf/pools/A/policy`)).json()
@@ -1717,6 +1746,225 @@ describe('VM quarantine', () => {
     plugin.unload()
     assert.equal((await request(remove)).status, 404)
   })
+})
+
+describe('strict admission VIF preflight (vdf#142)', () => {
+  const ref = 'OpaqueRef:network'
+  const params = { id: POOL, network: 'net' }
+  const check = (xo, user) => xo.route('get', STRICT_ADMISSION, { params, user })
+
+  async function inventory(t) {
+    const xo = fakeXo({
+      networks: { net: { $pool: POOL, _xapiRef: ref, VIFs: [] } },
+      privileges: [['delegate', POOL, '*']],
+      acls: [['delegate', POOL, 'administrate']],
+    })
+    const plugin = await loaded(xo)
+    t.after(() => plugin.unload())
+    const vif = { uuid: 'first', network: ref, locking_mode: 'network_default' }
+    const records = { 'OpaqueRef:one': vif }
+    const network = { uuid: 'net', VIFs: ['OpaqueRef:one'] }
+    const calls = []
+    const result = { xo, vif, records, network, calls, after: network }
+    xo.xapi.call = async (method, ...args) => {
+      calls.push([method, ...args])
+      if (method === 'network.get_record') {
+        return calls.length === 1 ? result.network : result.after
+      }
+      assert.equal(method, 'VIF.get_all_records')
+      return result.records
+    }
+    return result
+  }
+
+  test('uses the entire XAPI network, including detached VIFs, and only reads', async t => {
+    const { xo, network, records, calls } = await inventory(t)
+    for (const [uuid, locking_mode] of [
+      ['z', 'locked'],
+      ['a', 'unlocked'],
+      ['b', 'future'],
+      ['c', undefined],
+      ['d', 'disabled'],
+    ]) {
+      const key = `OpaqueRef:${uuid}`
+      network.VIFs.push(key)
+      records[key] = { uuid, locking_mode, network: ref, currently_attached: false }
+    }
+    records['OpaqueRef:unrelated'] = { uuid: 'other', network: 'OpaqueRef:another', locking_mode: 'locked' }
+    assert.deepEqual(await check(xo), {
+      status: 200,
+      result: {
+        poolId: POOL,
+        networkId: 'net',
+        eligible: false,
+        total: 6,
+        inherited: 1,
+        excluded: 1,
+        blockers: [
+          { id: 'a', mode: 'unlocked' },
+          { id: 'b', mode: 'unknown' },
+          { id: 'c', mode: 'unknown' },
+          { id: 'z', mode: 'locked' },
+        ],
+      },
+    })
+    assert.deepEqual(calls, [['network.get_record', ref], ['VIF.get_all_records'], ['network.get_record', ref]])
+  })
+
+  test('accepts a complete empty network and ignores membership ordering', async t => {
+    const data = await inventory(t)
+    data.records['OpaqueRef:two'] = { uuid: 'second', network: ref, locking_mode: 'disabled' }
+    data.network.VIFs.push('OpaqueRef:two')
+    data.after = { ...data.network, VIFs: [...data.network.VIFs].reverse() }
+    assert.deepEqual((await check(data.xo)).result, {
+      poolId: POOL,
+      networkId: 'net',
+      eligible: true,
+      total: 2,
+      inherited: 1,
+      excluded: 1,
+      blockers: [],
+    })
+    data.after.VIFs = []
+    data.records = {}
+    assert.equal((await check(data.xo)).result.eligible, true)
+  })
+
+  test('only XO administrators may request the full inventory', async t => {
+    const { xo, calls } = await inventory(t)
+    for (const user of [null, { id: 'delegate', permission: 'none' }]) {
+      assert.equal((await check(xo, user)).status, 403)
+    }
+    assert.deepEqual(calls, [])
+  })
+
+  for (const [name, status, change] of [
+    [
+      'wrong pool',
+      409,
+      d => {
+        d.xo.getObject('net', 'network').$pool = 'other'
+      },
+    ],
+    [
+      'wrong connection',
+      409,
+      d => {
+        d.xo.xapi.pool.uuid = 'other'
+      },
+    ],
+    [
+      'wrong network',
+      409,
+      d => {
+        d.network.uuid = 'other'
+      },
+    ],
+    [
+      'network replaced',
+      409,
+      d => {
+        d.after = { ...d.network, uuid: 'other' }
+      },
+    ],
+    [
+      'VIF moved',
+      409,
+      d => {
+        d.vif.network = 'OpaqueRef:elsewhere'
+      },
+    ],
+    [
+      'VIF missing from the network',
+      409,
+      d => {
+        d.network.VIFs = []
+      },
+    ],
+    [
+      'membership changed',
+      409,
+      d => {
+        d.after = { ...d.network, VIFs: [] }
+      },
+    ],
+    [
+      'partial VIF response',
+      503,
+      d => {
+        d.records = {}
+      },
+    ],
+    [
+      'missing VIF response',
+      503,
+      d => {
+        d.records = undefined
+      },
+    ],
+    [
+      'missing network VIFs',
+      503,
+      d => {
+        delete d.network.VIFs
+      },
+    ],
+    [
+      'missing VIF network',
+      503,
+      d => {
+        delete d.vif.network
+      },
+    ],
+    [
+      'missing VIF UUID',
+      503,
+      d => {
+        delete d.vif.uuid
+      },
+    ],
+    [
+      'invalid reference',
+      503,
+      d => {
+        d.network.VIFs = ['OpaqueRef:NULL']
+      },
+    ],
+    [
+      'duplicate reference',
+      503,
+      d => {
+        d.network.VIFs.push('OpaqueRef:one')
+      },
+    ],
+    [
+      'duplicate VIF UUID',
+      503,
+      d => {
+        d.network.VIFs.push('OpaqueRef:two')
+        d.records['OpaqueRef:two'] = d.vif
+      },
+    ],
+    [
+      'XAPI failure',
+      503,
+      d => {
+        d.xo.xapi.call = async () => {
+          throw new Error('transport details')
+        }
+      },
+    ],
+    ['disconnected pool', 503, d => d.xo.disconnect(POOL)],
+  ]) {
+    test(`no verdict on ${name}`, async t => {
+      const data = await inventory(t)
+      change(data)
+      const response = await check(data.xo)
+      assert.equal(response.status, status)
+      assert.deepEqual(Object.keys(response.result), ['error'])
+      assert.doesNotMatch(response.result.error, /transport details/)
+    })
+  }
 })
 
 describe('config export', () => {
@@ -1951,7 +2199,7 @@ describe('what the plugin writes in XAPI', () => {
   const VIF_KEY_WRITES = ['VIF.add_to_other_config', 'VIF.remove_from_other_config']
   // and reads the VIF back from XAPI, not from XO's lagging object, and
   // whether an SDN controller is registered (XO's objects don't hold it)
-  const VIF_READS = ['VIF.get_record', 'SDN_controller.get_all']
+  const VIF_READS = ['VIF.get_record', 'SDN_controller.get_all', 'VIF.get_all_records', 'network.get_record']
   // the hosts XAPI could start a VM on, for the placement guard (vdf#141)
   const VM_READS = ['VM.get_possible_hosts', 'VM.get_tags']
   const VM_WRITES = ['VM.add_tags', 'VM.remove_tags']
@@ -2064,6 +2312,7 @@ describe('what the plugin writes in XAPI', () => {
       pools: { A: { otherConfig: foreign }, B: { otherConfig: foreign }, C: { otherConfig: foreign } },
       vms: [{ ...vm, $container: 'host-a' }],
       vifs: { 'vm-a1/vif0': { other_config: { 'xo:foreign': 'kept' } } },
+      networks: { 'net-0': { $pool: 'A', _xapiRef: 'OpaqueRef:net-0' } },
       hosts: {
         'host-a': {
           $pool: 'A',
@@ -2101,6 +2350,7 @@ describe('what the plugin writes in XAPI', () => {
         ['get', '/pools/{id}/history/{entry}', { params: { id: 'A', entry: '1' } }],
         ['get', '/pools/{id}/stats', { params: pool }],
         ['get', '/pools/{id}/sdn_controller', { params: pool }],
+        ['get', STRICT_ADMISSION, { params: { ...pool, network: 'net-0' } }],
         ['get', '/pools/{id}/rule-log', { params: pool }],
         ['get', '/pools/{id}/monitor', { params: pool }],
         ['post', '/pools/{id}/actions/take_over_global', { params: { id: 'C' }, body: { expectedOwner: 'other' } }],
@@ -2158,6 +2408,11 @@ describe('what the plugin writes in XAPI', () => {
         if (VM_WRITES.includes(entry.call)) {
           assert.equal(entry.target, vm._xapiRef)
           assert.equal(entry.plugin, QUARANTINE_TAG)
+          continue
+        }
+        if (entry.call === 'network.get_record' || entry.call === 'VIF.get_all_records') {
+          assert.equal(entry.pool, 'A')
+          assert.equal(entry.target, entry.call === 'network.get_record' ? 'OpaqueRef:net-0' : undefined)
           continue
         }
         if (entry.call.startsWith('VIF.')) {

@@ -2430,6 +2430,105 @@ class VdfPlugin {
     }
   }
 
+  // vdf#142. Use a single pool-wide VIF snapshot (including detached
+  // interfaces), bounded by two reads of the network. Neither XO's event
+  // cache nor the VIFs visible to a delegated user can prove completeness.
+  async #strictAdmission(poolId, networkId, res) {
+    const unavailable = () => {
+      res.status(503)
+      return { error: 'Could not read the complete network and VIF inventory from XAPI.' }
+    }
+    const changed = () => {
+      res.status(409)
+      return { error: 'The pool, network or VIF membership is inconsistent or changed. Reload the network.' }
+    }
+    const validRef = ref => typeof ref === 'string' && /^OpaqueRef:\S+$/.test(ref) && ref !== 'OpaqueRef:NULL'
+    try {
+      const network = this.#xo.getObject(networkId, 'network')
+      if (network.$pool !== poolId || network.id !== networkId) {
+        return changed()
+      }
+      const ref = network._xapiRef
+      const xapi = this.#getXapi(poolId)
+      if (!validRef(ref) || !xapi?.pool?.uuid) {
+        return unavailable()
+      }
+      if (xapi.pool.uuid !== poolId) {
+        return changed()
+      }
+      const before = await xapi.call('network.get_record', ref)
+      if (!before?.uuid || !Array.isArray(before.VIFs)) {
+        return unavailable()
+      }
+      if (before.uuid !== networkId) {
+        return changed()
+      }
+      const members = new Set(before.VIFs)
+      if (members.size !== before.VIFs.length || !before.VIFs.every(validRef)) {
+        return unavailable()
+      }
+      const records = await xapi.call('VIF.get_all_records')
+      const after = await xapi.call('network.get_record', ref)
+      if (
+        !after?.uuid ||
+        !Array.isArray(after.VIFs) ||
+        records == null ||
+        typeof records !== 'object' ||
+        Array.isArray(records)
+      ) {
+        return unavailable()
+      }
+      const current = this.#xo.getObject(networkId, 'network')
+      if (
+        current.$pool !== poolId ||
+        current._xapiRef !== ref ||
+        this.#getXapi(poolId) !== xapi ||
+        xapi.pool.uuid !== poolId ||
+        after.uuid !== networkId ||
+        after.default_locking_mode !== before.default_locking_mode ||
+        after.VIFs.length !== members.size ||
+        !isDeepStrictEqual(new Set(after.VIFs), members)
+      ) {
+        return changed()
+      }
+
+      let inherited = 0
+      let excluded = 0
+      const blockers = []
+      const ids = new Set()
+      for (const [vifRef, vif] of Object.entries(records)) {
+        if (!validRef(vifRef) || !validRef(vif?.network)) {
+          return unavailable()
+        }
+        if (members.has(vifRef) !== (vif.network === ref)) {
+          return changed()
+        }
+        if (vif.network !== ref) {
+          continue
+        }
+        const { uuid: id, locking_mode: mode } = vif
+        if (typeof id !== 'string' || id.trim() === '' || ids.has(id)) {
+          return unavailable()
+        }
+        ids.add(id)
+        if (mode === 'network_default') {
+          inherited++
+        } else if (mode === 'disabled') {
+          excluded++
+        } else {
+          blockers.push({ id, mode: mode === 'locked' || mode === 'unlocked' ? mode : 'unknown' })
+        }
+      }
+      if (ids.size !== members.size) {
+        return unavailable()
+      }
+      blockers.sort((a, b) => a.id.localeCompare(b.id))
+      return { poolId, networkId, eligible: blockers.length === 0, total: ids.size, inherited, excluded, blockers }
+    } catch {
+      return unavailable()
+    }
+  }
+
   // the VIF as XAPI has it now: XO's object follows XAPI's events, after
   // writes return, so another lock or unlock may have landed meanwhile
   async #vifRecord(xapi, vif) {
@@ -2937,6 +3036,27 @@ class VdfPlugin {
           return trace(xapi, req.body, (hostRef, args) => this.#callPlugin(xapi, hostRef, 'trace', args))
         },
       }),
+      {
+        endpoint: '/pools/{id}/networks/{network}/strict_admission',
+        method: 'get',
+        description:
+          'Read XAPI to check the locking modes of all VIFs on this network, including detached ones. Does not enable strict admission or check agent readiness.',
+        tags: ['vdf'],
+        params: { ...PARAMS_ID, network: { type: 'string', description: 'Network UUID' } },
+        responses: [
+          { status: 200, description: 'VIF locking mode counts and blockers' },
+          { status: 403, description: 'Requires an XO administrator' },
+          { status: 409, description: 'Conflicting network inventory' },
+          { status: 503, description: 'Incomplete or unavailable XAPI inventory' },
+        ],
+        callback: ({ req, res, restApi }) => {
+          res.setHeader('Cache-Control', 'no-store')
+          if (!isAdmin(restApi.getCurrentUser({ throwUnauthenticated: false }))) {
+            return forbidden(res, 'Only XO administrators can check all VIF locking modes.')
+          }
+          return this.#strictAdmission(req.params.id, req.params.network, res)
+        },
+      },
       this.#poolRoute({
         endpoint: '/pools/{id}/sdn_controller',
         method: 'get',
