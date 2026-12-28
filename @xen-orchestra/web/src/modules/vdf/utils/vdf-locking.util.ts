@@ -234,7 +234,7 @@ export type VdfLockHost = { status: VdfHostStatusDocument | undefined; state: Vd
 // it can't enforce this VIF's; or it doesn't list it as enforced yet (just
 // locked, hot-plugged, the VM just migrated there); or its gate still
 // enforces other addresses than XAPI's (a change pending)
-export type VdfUnenforcedReason = 'agent' | 'old-agent' | 'reported' | 'pending' | 'changing'
+export type VdfUnenforcedReason = 'halted' | 'agent' | 'old-agent' | 'reported' | 'pending' | 'changing'
 
 // the same addresses, whatever their order and writing (case, zeros)
 export function sameAddresses(listA: readonly string[], listB: readonly string[]) {
@@ -337,8 +337,8 @@ export type VdfVifLockState = { lock: VdfVifLock; reason?: VdfUnenforcedReason; 
 // agent of the host the VM runs on lists it as enforced (the same rule as
 // XO's global sync, xo-server-vdf vmIfaces): otherwise the guest may use
 // any address, as on an unlocked VIF. A lock to a prefix, XAPI's or VDF's,
-// is untrusted too. A halted VM sends nothing: its VDF lock applies on the
-// host it starts on.
+// is untrusted too. A halted VM only has a requested lock until its host
+// reports enforcement.
 export function vifLock(
   vif: VdfLockVif & { id: string },
   networkDefaultIsLocked: boolean | undefined,
@@ -359,7 +359,7 @@ export function vifLock(
     return { lock: 'unlocked', untrusted: true }
   }
 
-  const reason = running ? vdfLockUnenforced(vif, host) : undefined
+  const reason = running ? vdfLockUnenforced(vif, host) : 'halted'
 
   return reason === undefined
     ? { lock: 'vdf', prefix, untrusted: prefix === true }

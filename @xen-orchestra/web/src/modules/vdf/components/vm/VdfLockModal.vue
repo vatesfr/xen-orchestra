@@ -26,7 +26,7 @@
                 v-if="isBulk"
                 v-model="row.selected"
                 accent="brand"
-                :disabled="isLocked(row)"
+                :disabled="isComplete(row) || !!restriction(row)"
                 :aria-label="rowLabel(row.target)"
               />
               <span class="typo-body-bold">{{ row.target.vmName }}</span>
@@ -35,15 +35,21 @@
                   t('firewall:live:interface', { device: row.target.device, network: row.target.networkName ?? '?' })
                 }}
               </span>
-              <UiInfo v-if="isLocked(row)" accent="success">
+              <UiInfo v-if="state.pending.includes(row.target.vifId)" accent="warning" wrap>
+                {{ t('firewall:lock:pending') }}
+              </UiInfo>
+              <UiInfo v-else-if="isComplete(row)" accent="success">
                 {{ t(isWithVdf(row) ? 'firewall:lock:locked:vdf' : 'firewall:lock:locked') }}
               </UiInfo>
               <UiTag v-else-if="isBulk && isWithVdf(row)" accent="info" variant="secondary">
                 {{ t('firewall:lock:with-vdf') }}
               </UiTag>
             </div>
+            <UiInfo v-if="!isComplete(row) && restriction(row)" accent="warning" wrap>
+              {{ restriction(row) }}
+            </UiInfo>
             <UiTextarea
-              v-if="!isLocked(row)"
+              v-if="!isComplete(row) && !restriction(row)"
               v-model="row.text"
               :accent="rowMessage(row)?.accent ?? 'neutral'"
               :disabled="isBulk && !row.selected"
@@ -56,10 +62,14 @@
               <template v-if="!isBulk">{{ t('firewall:lock:addresses') }}</template>
             </UiTextarea>
             <!-- UiTextarea's own message doesn't wrap -->
-            <UiInfo v-if="!isLocked(row) && rowMessage(row)" :accent="rowMessage(row)!.accent" wrap>
+            <UiInfo
+              v-if="!isComplete(row) && !restriction(row) && rowMessage(row)"
+              :accent="rowMessage(row)!.accent"
+              wrap
+            >
               {{ rowMessage(row)!.content }}
             </UiInfo>
-            <div v-if="!isLocked(row) && row.target.optional.length > 0" class="optional">
+            <div v-if="!isComplete(row) && !restriction(row) && row.target.optional.length > 0" class="optional">
               <span class="typo-body-regular-small">{{ t('firewall:lock:temporary') }}</span>
               <UiCheckbox
                 v-for="ip of row.target.optional"
@@ -73,30 +83,25 @@
               </UiCheckbox>
               <span class="secondary typo-body-regular-small">{{ t('firewall:lock:temporary:note') }}</span>
             </div>
-            <UiInfo v-if="state.errors[row.target.vifId] && !isLocked(row)" accent="danger" wrap>
+            <UiInfo v-if="state.errors[row.target.vifId] && !isComplete(row)" accent="danger" wrap>
               {{ t('firewall:lock:failed', { error: state.errors[row.target.vifId] }) }}
             </UiInfo>
             <!-- vdf#41: XAPI refused, or would refuse, because an SDN controller is registered -->
-            <template v-if="isSdnRefused(row) && !isLocked(row)">
-              <UiInfo v-if="row.target.vdfUnavailable === undefined" accent="info" wrap>
+            <template v-if="isSdnRefused(row) && !isComplete(row)">
+              <UiInfo v-if="!restriction(row)" accent="info" wrap>
                 {{ t(isSdnKnown(row) ? 'firewall:lock:vdf-upfront' : 'firewall:lock:vdf-offer') }}
               </UiInfo>
-              <UiInfo v-if="row.target.vdfUnavailable !== undefined && isSdnKnown(row)" accent="info" wrap>
+              <UiInfo v-if="restriction(row) && isSdnKnown(row)" accent="info" wrap>
                 {{ t('firewall:lock:sdn-known') }}
-              </UiInfo>
-              <UiInfo v-if="row.target.vdfUnavailable !== undefined" accent="warning" wrap>
-                {{
-                  t(`firewall:lock:vdf-unavailable:${row.target.vdfUnavailable}`, { host: row.target.hostName ?? '?' })
-                }}
               </UiInfo>
             </template>
           </li>
         </ul>
 
-        <UiAlert accent="warning">
+        <UiAlert v-if="toLock.length" accent="warning">
           {{ t(rows.every(row => isWithVdf(row)) ? 'firewall:lock:dhcp-warning:vdf' : 'firewall:lock:dhcp-warning') }}
         </UiAlert>
-        <UiAlert v-if="rows.some(row => isWithVdf(row))" accent="info">
+        <UiAlert v-if="toLock.some(row => isWithVdf(row))" accent="info">
           {{ t('firewall:lock:vdf-note') }}
           <template #description>{{ t('firewall:lock:vdf-link-local') }}</template>
         </UiAlert>
@@ -105,9 +110,9 @@
     </template>
     <template #buttons>
       <VtsOverlayCancelButton @click="emit('cancel')">
-        {{ state.locked.length > 0 ? t('action:close') : t('cancel') }}
+        {{ state.completed.length > 0 ? t('action:close') : t('cancel') }}
       </VtsOverlayCancelButton>
-      <VtsOverlayConfirmButton>
+      <VtsOverlayConfirmButton :disabled="toLock.length === 0">
         {{
           isBulk
             ? t('firewall:lock:confirm:group', { n: toLock.length })
@@ -180,7 +185,7 @@ const rows = reactive<Row[]>(
   }))
 )
 
-const isLocked = (row: Row) => state.locked.includes(row.target.vifId)
+const isComplete = (row: Row) => state.completed.includes(row.target.vifId)
 
 // vdf#41: XAPI refused to lock it, an SDN controller being registered, or
 // would: the plugin says the pool has one
@@ -194,12 +199,19 @@ const isSdnKnown = (row: Row) =>
 // locked with VDF: a relock of a VDF lock, or one XAPI refused that VDF
 // can lock (confirming again is the user's choice)
 const isWithVdf = (row: Row) =>
-  row.target.lock === 'vdf' ||
-  row.target.lock === 'vdf-unenforced' ||
-  (isSdnRefused(row) && row.target.vdfUnavailable === undefined)
+  row.target.lock === 'vdf' || row.target.lock === 'vdf-unenforced' || (isSdnRefused(row) && row.target.lock !== 'xapi')
 
-// the rows confirming sends: selected, and not locked yet
-const toLock = computed(() => rows.filter(row => row.selected && !isLocked(row)))
+function restriction(row: Row) {
+  const withVdf = isWithVdf(row)
+  const { target } = row
+  if (withVdf && target.vdfUnavailable) {
+    return t(`firewall:lock:vdf-unavailable:${target.vdfUnavailable}`, { host: target.hostName ?? '?' })
+  }
+  return state.restriction(target, withVdf ? 'vdf' : target.lock === 'xapi' ? 'relock' : 'xapi')
+}
+
+// Each blocked row is left out without changing the route of other rows.
+const toLock = computed(() => rows.filter(row => row.selected && !isComplete(row) && !restriction(row)))
 
 // set once confirming was tried: a missing address is then an error
 const isSubmitted = ref(false)
@@ -212,7 +224,7 @@ const rowAddresses = (row: Row) =>
   parseAddressList([row.text, ...row.target.optional.filter(ip => row.extras[ip])].join('\n'))
 
 function rowError(row: Row) {
-  if (!row.selected || isLocked(row)) {
+  if (!row.selected || isComplete(row)) {
     return undefined
   }
 

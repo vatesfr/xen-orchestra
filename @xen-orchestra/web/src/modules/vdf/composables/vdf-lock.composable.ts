@@ -1,4 +1,9 @@
 import type { FrontXoNetwork } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
+import {
+  type LockContext,
+  type LockRestriction,
+  useVdfLockRights,
+} from '@/modules/vdf/composables/vdf-lock-rights.composable.ts'
 import { useVdfLockJob, type VdfLockRequest } from '@/modules/vdf/jobs/vdf-lock.job.ts'
 import { useVdfUnlockJob, type VdfUnlockRequest } from '@/modules/vdf/jobs/vdf-unlock.job.ts'
 import type { VdfLockProposal, VdfVifLock } from '@/modules/vdf/utils/vdf-locking.util.ts'
@@ -9,8 +14,7 @@ import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { reactive, ref } from 'vue'
 
 // an interface the confirmation offers to lock
-export type VdfLockTarget = {
-  vifId: string
+export type VdfLockTarget = LockContext & {
   device: string
   vmName: string
   networkName: string | undefined
@@ -21,21 +25,20 @@ export type VdfLockTarget = {
   optional: string[]
   // a relock: what it's locked to now
   lockedTo?: string[]
-  // how it's locked now (vdf#41): a relock keeps XAPI's or VDF's lock
-  lock?: VdfVifLock
   // why VDF can't lock it (the agent of its host), if XAPI refuses to
   vdfUnavailable?: 'agent' | 'old-agent'
   // the host whose agent would enforce a VDF lock
   hostName?: string
-  // its pool, asked whether an SDN controller is registered (vdf#41)
-  poolId?: string
 }
 
 // what the confirmation shows of the lock in progress: the VIFs locked,
 // why the others failed (by VIF id), or why nothing was sent; the VIFs
 // XAPI refused to lock because an SDN controller is registered (vdf#41)
 export type VdfLockState = {
-  locked: string[]
+  restriction: LockRestriction
+  // Completed requests include those still awaiting agent confirmation.
+  completed: string[]
+  pending: string[]
   errors: Record<string, string>
   sdnRefused: string[]
   // the VIFs of a pool known to have an SDN controller before trying
@@ -66,6 +69,8 @@ export function lockTarget(
 ): VdfLockTarget {
   return {
     vifId: vif.id,
+    networkId: vif.$network,
+    vmId: vif.$VM,
     device: vif.device,
     vmName,
     networkName: network?.name_label,
@@ -117,6 +122,7 @@ async function sdnPools(poolIds: string[]) {
 // the pool has a controller, that offer comes at once, without the XAPI
 // lock that fails after setting the addresses (and replugs the VIF).
 export function useVdfLock() {
+  const checkRights = useVdfLockRights()
   const requests = ref<VdfLockRequest[]>([])
 
   const { run, isRunning } = useVdfLockJob(requests)
@@ -126,36 +132,65 @@ export function useVdfLock() {
     events: { onConfirm: (confirmed: VdfLockRequest[]) => confirmed, onCancel: true },
   })
 
-  // resolves to the VIFs locked (some may be, even when it was cancelled)
+  // Return applied locks only. A successful VDF request can still be
+  // waiting for its host to report enforcement.
   async function confirmLock(targets: VdfLockTarget[], { group }: { group?: string } = {}) {
     const poolIds = [...new Set(targets.flatMap(target => (target.poolId === undefined ? [] : [target.poolId])))]
+    const { refresh, restriction } = checkRights(targets)
+    const [controlled] = await Promise.all([sdnPools(poolIds), refresh()])
+    const byId = new Map(targets.map(target => [target.vifId, target]))
     const state = reactive<VdfLockState>({
-      locked: [],
+      restriction,
+      completed: [],
+      pending: [],
       errors: {},
       sdnRefused: [],
-      sdnController: sdnControlledVifs(targets, await sdnPools(poolIds)),
+      sdnController: sdnControlledVifs(targets, controlled),
     })
 
     await open({
       props: { targets, group, state },
       events: {
         onConfirm: async confirmed => {
-          requests.value = confirmed
           state.error = undefined
+          await refresh()
+          // Keep the user's choice of route. A permission failure must
+          // never switch a request from PATCH to VDF or vice versa.
+          requests.value = confirmed.flatMap(request => {
+            const target = byId.get(request.vifId)
+            if (
+              !target ||
+              state.completed.includes(request.vifId) ||
+              restriction(target, request.withVdf ? 'vdf' : request.xapiLocked ? 'relock' : 'xapi')
+            ) {
+              return []
+            }
+            return [{ ...request, expectedNetworkId: target.networkId }]
+          })
+          if (!requests.value.length) {
+            return KEEP_OVERLAY_OPEN
+          }
 
           try {
-            const failures = await run()
+            const { failures, pending } = await run()
 
+            state.pending.push(...pending)
             state.errors = Object.fromEntries([...failures].map(([vifId, failure]) => [vifId, failure.message]))
-            state.locked.push(...confirmed.map(request => request.vifId).filter(vifId => !failures.has(vifId)))
+            state.completed.push(...requests.value.map(request => request.vifId).filter(vifId => !failures.has(vifId)))
 
             for (const [vifId, failure] of failures) {
-              if (failure.kind === 'sdn-controller' && !state.sdnRefused.includes(vifId)) {
+              if (
+                failure.kind === 'sdn-controller' &&
+                byId.get(vifId)?.lock !== 'xapi' &&
+                !state.sdnRefused.includes(vifId)
+              ) {
                 state.sdnRefused.push(vifId)
               }
             }
 
-            return failures.size > 0 ? KEEP_OVERLAY_OPEN : confirmed
+            return failures.size > 0 || state.pending.length > 0 || requests.value.length !== confirmed.length
+              ? KEEP_OVERLAY_OPEN
+              : confirmed
           } catch (error) {
             state.error = error instanceof Error ? error.message : String(error)
 
@@ -165,15 +200,14 @@ export function useVdfLock() {
       },
     })
 
-    return [...state.locked]
+    return state.completed.filter(id => !state.pending.includes(id))
   }
 
   return { confirmLock, isLocking: isRunning }
 }
 
 // an interface VDF locks, to unlock
-export type VdfUnlockTarget = {
-  vifId: string
+export type VdfUnlockTarget = LockContext & {
   device: string
   vmName: string
   // what it's locked to
@@ -186,6 +220,7 @@ export type VdfUnlockTarget = {
 // clears them. Resolves to whether it was unlocked; a failure shows in the
 // confirmation, which stays open.
 export function useVdfUnlock() {
+  const checkRights = useVdfLockRights()
   const requests = ref<VdfUnlockRequest[]>([])
 
   const { run, isRunning } = useVdfUnlockJob(requests)
@@ -196,14 +231,20 @@ export function useVdfUnlock() {
   })
 
   async function confirmUnlock(target: VdfUnlockTarget) {
-    const state = reactive<{ error?: string }>({})
+    const { refresh, restriction } = checkRights([target])
+    await refresh()
+    const state = reactive<{ error?: string; restriction: LockRestriction }>({ restriction })
     let isUnlocked = false
 
     await open({
       props: { target, state },
       events: {
         onConfirm: async clear => {
-          requests.value = [{ vifId: target.vifId, clear }]
+          await refresh()
+          if (restriction(target, 'unlock')) {
+            return KEEP_OVERLAY_OPEN
+          }
+          requests.value = [{ vifId: target.vifId, clear, expectedNetworkId: target.networkId }]
           state.error = undefined
 
           try {

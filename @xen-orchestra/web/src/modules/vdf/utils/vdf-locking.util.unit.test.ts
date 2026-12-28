@@ -307,8 +307,11 @@ describe('VDF lock', () => {
       untrusted: false,
     })
     expect(vifLock(vif(), true, running(host())).lock).toBe('disabled')
-    // a halted VM sends nothing: its lock applies on the host it starts on
-    expect(vifLock(vif(), false, { running: false, host: undefined }).lock).toBe('vdf')
+    expect(vifLock(vif(), false, { running: false, host: undefined })).toMatchObject({
+      lock: 'vdf-unenforced',
+      reason: 'halted',
+      untrusted: true,
+    })
   })
 
   it('trusts a VDF lock only while every condition holds, the VIF listed as enforced', () => {

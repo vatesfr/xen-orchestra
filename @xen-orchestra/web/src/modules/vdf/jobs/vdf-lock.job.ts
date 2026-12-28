@@ -1,4 +1,4 @@
-import { lockErrorKind, type VdfLockErrorKind } from '@/modules/vdf/utils/vdf-locking.util.ts'
+import { lockErrorKind, sameAddresses, type VdfLockErrorKind } from '@/modules/vdf/utils/vdf-locking.util.ts'
 import { fetchPatch, fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, defineJobArg, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 // a VIF to lock, and the addresses it may then send from
 export type VdfLockRequest = {
   vifId: string
+  expectedNetworkId?: string
   ipv4: string[]
   ipv6: string[]
   // through VDF (vdf#41): where XAPI refuses to lock, VDF enforces the
@@ -45,7 +46,7 @@ export function lockCall(request: VdfLockRequest) {
     return {
       method: 'post' as const,
       endpoint: `plugins/vdf/vifs/${request.vifId}/actions/vdf_lock`,
-      body: { ipv4: request.ipv4, ipv6: request.ipv6 },
+      body: { ipv4: request.ipv4, ipv6: request.ipv6, expectedNetworkId: request.expectedNetworkId },
     }
   }
 
@@ -82,23 +83,44 @@ export const useVdfLockJob = defineJob('vdf.lock-vifs', [vdfLockRequestsArg], ()
       : { message: t(`firewall:lock:error:${known.kind}`, { detail: known.detail }), kind: known.kind }
   }
 
-  function lock(request: VdfLockRequest) {
+  async function lock(request: VdfLockRequest) {
     const { method, endpoint, body } = lockCall(request)
-
-    return method === 'post' ? fetchPost(endpoint, body) : fetchPatch(endpoint, body)
+    if (method === 'patch') {
+      await fetchPatch(endpoint, body)
+      return 'xapi'
+    }
+    const result = await fetchPost<{ vif: string; locking: string; enforced: boolean; ipv4: string[]; ipv6: string[] }>(
+      endpoint,
+      body
+    )
+    if (
+      result?.vif !== request.vifId ||
+      result.locking !== 'vdf' ||
+      !Array.isArray(result.ipv4) ||
+      !Array.isArray(result.ipv6) ||
+      !sameAddresses(result.ipv4, request.ipv4) ||
+      !sameAddresses(result.ipv6, request.ipv6)
+    ) {
+      throw new Error(t('firewall:lock:rights:changed'))
+    }
+    return result.enforced === true ? 'vdf' : 'pending'
   }
 
   return {
     async run(requests) {
       const results = await Promise.allSettled(requests.map(lock))
 
-      return new Map(
-        results.flatMap((result, index) =>
-          result.status === 'rejected'
-            ? [[requests[index].vifId, failure(result.reason, requests[index])] as const]
-            : []
-        )
-      )
+      const failures = new Map<string, VdfLockFailure>()
+      const pending: string[] = []
+      results.forEach((result, index) => {
+        const request = requests[index]
+        if (result.status === 'rejected') {
+          failures.set(request.vifId, failure(result.reason, request))
+        } else if (result.value === 'pending') {
+          pending.push(request.vifId)
+        }
+      })
+      return { failures, pending }
     },
 
     validate(isRunning, requests) {

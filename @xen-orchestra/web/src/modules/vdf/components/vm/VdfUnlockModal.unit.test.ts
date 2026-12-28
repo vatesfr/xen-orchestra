@@ -6,9 +6,12 @@ import { mount } from '@vue/test-utils'
 
 // vdf#41: unlocking a VDF lock keeps its allowed addresses unless cleared
 
-const mountModal = (allowed: string[]) =>
+const mountModal = (allowed: string[], restriction = () => undefined as string | undefined) =>
   mount(VdfUnlockModal, {
-    props: { target: { vifId: 'vif-1', device: '0', vmName: 'app-1', allowed }, state: {} },
+    props: {
+      target: { vifId: 'vif-1', networkId: 'net-1', vmId: 'vm-1', device: '0', vmName: 'app-1', allowed },
+      state: { restriction },
+    },
     global: createGlobalTestConfig(),
   })
 
@@ -25,4 +28,12 @@ it('keeps the allowed addresses by default, clears them when ticked', async () =
 
 it('offers no clearing without allowed addresses', () => {
   expect(mountModal([]).findComponent(UiCheckbox).exists()).toBe(false)
+})
+
+it('disables confirmation and clearing addresses without operate on both objects', () => {
+  const wrapper = mountModal(['10.0.0.5'], () => 'missing operate')
+  expect(wrapper.text()).toContain('missing operate')
+  expect(wrapper.findComponent(UiCheckbox).exists()).toBe(false)
+  wrapper.findComponent(VdfContentModal).vm.$emit('confirm')
+  expect(wrapper.emitted('confirm')).toBeUndefined()
 })

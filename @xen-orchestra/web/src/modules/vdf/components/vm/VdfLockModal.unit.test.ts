@@ -12,6 +12,8 @@ import { reactive } from 'vue'
 
 const target = (fields: Partial<VdfLockTarget> = {}): VdfLockTarget => ({
   vifId: 'vif-1',
+  vmId: 'vm-1',
+  networkId: 'net-1',
   device: '0',
   vmName: 'app-1',
   networkName: 'Pool-wide network',
@@ -38,7 +40,13 @@ const confirm = async (wrapper: ReturnType<typeof mountModal>) => {
 }
 
 it('locks with XAPI, then offers VDF once XAPI refused for the SDN controller', async () => {
-  const state = reactive<VdfLockState>({ locked: [], errors: {}, sdnRefused: [] })
+  const state = reactive<VdfLockState>({
+    restriction: () => undefined,
+    pending: [],
+    completed: [],
+    errors: {},
+    sdnRefused: [],
+  })
   const wrapper = mountModal([target()], state)
 
   expect(document.body.textContent).not.toContain(t('firewall:lock:vdf-offer'))
@@ -62,7 +70,14 @@ it('locks with XAPI, then offers VDF once XAPI refused for the SDN controller', 
 })
 
 it('offers VDF at once where the pool is known to have an SDN controller: no XAPI lock tried', async () => {
-  const state = reactive<VdfLockState>({ locked: [], errors: {}, sdnRefused: [], sdnController: ['vif-1'] })
+  const state = reactive<VdfLockState>({
+    restriction: () => undefined,
+    pending: [],
+    completed: [],
+    errors: {},
+    sdnRefused: [],
+    sdnController: ['vif-1'],
+  })
   const wrapper = mountModal([target()], state)
 
   expect(document.body.textContent).toContain(t('firewall:lock:vdf-upfront'))
@@ -75,26 +90,45 @@ it('offers VDF at once where the pool is known to have an SDN controller: no XAP
 })
 
 it('says the controller is there when VDF cannot lock it either', async () => {
-  const state = reactive<VdfLockState>({ locked: [], errors: {}, sdnRefused: [], sdnController: ['vif-1'] })
+  const state = reactive<VdfLockState>({
+    restriction: () => undefined,
+    pending: [],
+    completed: [],
+    errors: {},
+    sdnRefused: [],
+    sdnController: ['vif-1'],
+  })
   const wrapper = mountModal([target({ vdfUnavailable: 'agent' })], state)
 
   expect(document.body.textContent).toContain(t('firewall:lock:sdn-known'))
   expect(document.body.textContent).toContain(t('firewall:lock:vdf-unavailable:agent'))
-  expect((await confirm(wrapper))?.[0]).toMatchObject({ withVdf: false })
+  expect(await confirm(wrapper)).toBeUndefined()
   wrapper.unmount()
 })
 
-it("says why VDF can't lock it either, and retries with XAPI", async () => {
-  const state = reactive<VdfLockState>({ locked: [], errors: { 'vif-1': 'refused' }, sdnRefused: ['vif-1'] })
+it('blocks retry when both the controller and an old agent prevent locking', async () => {
+  const state = reactive<VdfLockState>({
+    restriction: () => undefined,
+    pending: [],
+    completed: [],
+    errors: { 'vif-1': 'refused' },
+    sdnRefused: ['vif-1'],
+  })
   const wrapper = mountModal([target({ vdfUnavailable: 'old-agent' })], state)
 
   expect(document.body.textContent).toContain(t('firewall:lock:vdf-unavailable:old-agent'))
-  expect((await confirm(wrapper))?.[0]).toMatchObject({ withVdf: false })
+  expect(await confirm(wrapper)).toBeUndefined()
   wrapper.unmount()
 })
 
 it('relocks a VDF lock with VDF, a XAPI lock without setting its mode', async () => {
-  const state = reactive<VdfLockState>({ locked: [], errors: {}, sdnRefused: [] })
+  const state = reactive<VdfLockState>({
+    restriction: () => undefined,
+    pending: [],
+    completed: [],
+    errors: {},
+    sdnRefused: [],
+  })
   const wrapper = mountModal(
     [target({ lock: 'vdf-unenforced', lockedTo: ['10.0.0.4'] }), target({ vifId: 'vif-2', lock: 'xapi' })],
     state,
@@ -105,5 +139,40 @@ it('relocks a VDF lock with VDF, a XAPI lock without setting its mode', async ()
     { vifId: 'vif-1', ipv4: ['10.0.0.5'], ipv6: [], withVdf: true, xapiLocked: false },
     { vifId: 'vif-2', ipv4: ['10.0.0.5'], ipv6: [], withVdf: false, xapiLocked: true },
   ])
+  wrapper.unmount()
+})
+
+it('checks the effective route again after SDN refusal and excludes blocked rows in a group', async () => {
+  const state = reactive<VdfLockState>({
+    restriction: (target, route) => (route === 'vdf' && target.vifId === 'vif-1' ? 'missing operate' : undefined),
+    pending: [],
+    completed: [],
+    errors: {},
+    sdnRefused: ['vif-1'],
+  })
+  const wrapper = mountModal([target(), target({ vifId: 'vif-2' })], state, 'group')
+  expect(document.body.textContent).toContain('missing operate')
+  expect(document.body.textContent).not.toContain(t('firewall:lock:vdf-offer'))
+  expect((await confirm(wrapper))?.map(request => request.vifId)).toEqual(['vif-2'])
+  wrapper.unmount()
+})
+
+it('distinguishes a requested lock from a lock applied by the agent and a completed XAPI lock', async () => {
+  const state = reactive<VdfLockState>({
+    restriction: () => undefined,
+    pending: ['vif-1'],
+    completed: ['vif-1', 'vif-2', 'vif-3'],
+    errors: {},
+    sdnRefused: [],
+  })
+  const wrapper = mountModal(
+    [target({ lock: 'vdf' }), target({ vifId: 'vif-2', lock: 'vdf' }), target({ vifId: 'vif-3' })],
+    state,
+    'group'
+  )
+  for (const key of ['pending', 'locked:vdf', 'locked']) {
+    expect(document.body.textContent).toContain(t(`firewall:lock:${key}`))
+  }
+  expect(await confirm(wrapper)).toBeUndefined()
   wrapper.unmount()
 })

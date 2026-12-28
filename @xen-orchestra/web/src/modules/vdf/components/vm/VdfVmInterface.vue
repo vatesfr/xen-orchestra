@@ -229,6 +229,9 @@ function lock(proposal: VdfLockProposal, lockedTo?: string[]) {
 function unlock() {
   emit('unlock', {
     vifId: vif.id,
+    networkId: vif.$network,
+    vmId: vif.$VM,
+    poolId: vif.$pool,
     device: vif.device,
     vmName: vm.name_label,
     allowed: [...(vif.allowedIpv4Addresses ?? []), ...(vif.allowedIpv6Addresses ?? [])],

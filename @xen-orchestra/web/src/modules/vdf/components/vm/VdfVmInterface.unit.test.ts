@@ -111,9 +111,11 @@ it('Unlocked, with its lock action', () => {
   expect(text).toContain(t('firewall:lock:action'))
 })
 
-it("a halted VM's VDF lock applies where it starts", () => {
+it('a halted VM has a requested VDF lock only', () => {
   hosts.value = []
-  expect(shown(vif(), createVm({ power_state: VM_POWER_STATE.HALTED }))).toContain(t('firewall:vm:locking:vdf'))
+  expect(shown(vif(), createVm({ power_state: VM_POWER_STATE.HALTED }))).toContain(
+    t('firewall:vm:locking:vdf-unenforced:halted')
+  )
 })
 
 it('a lock asked for says how it is locked now and whether VDF could lock it', async () => {

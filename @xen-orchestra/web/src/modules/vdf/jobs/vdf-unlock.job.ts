@@ -4,7 +4,7 @@ import { defineJob, defineJobArg, JobError, JobRunningError } from '@core/packag
 import { useI18n } from 'vue-i18n'
 
 // a VDF lock to remove (vdf#41); `clear`: its allowed addresses too
-export type VdfUnlockRequest = { vifId: string; clear: boolean }
+export type VdfUnlockRequest = { vifId: string; clear: boolean; expectedNetworkId: string }
 
 const vdfUnlockRequestsArg = defineJobArg({
   identify: (request: VdfUnlockRequest) => request.vifId,
@@ -21,7 +21,16 @@ export const useVdfUnlockJob = defineJob('vdf.unlock-vifs', [vdfUnlockRequestsAr
     async run(requests) {
       try {
         for (const request of requests) {
-          await fetchPost(`plugins/vdf/vifs/${request.vifId}/actions/vdf_unlock`, { clear: request.clear })
+          const result = await fetchPost<{ vif: string; locking: string }>(
+            `plugins/vdf/vifs/${request.vifId}/actions/vdf_unlock`,
+            {
+              clear: request.clear,
+              expectedNetworkId: request.expectedNetworkId,
+            }
+          )
+          if (result?.vif !== request.vifId || result.locking !== 'unlocked') {
+            throw new Error(t('firewall:lock:rights:changed'))
+          }
         }
       } catch (error) {
         throw new JobError(errorOf(error).message)

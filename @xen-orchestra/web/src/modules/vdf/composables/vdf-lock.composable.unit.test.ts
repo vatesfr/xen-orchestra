@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 
 const target = (vifId: string, fields: Partial<VdfLockTarget> = {}): VdfLockTarget => ({
   vifId,
+  networkId: 'net-1',
+  vmId: 'vm-1',
   device: '0',
   vmName: vifId,
   networkName: undefined,
