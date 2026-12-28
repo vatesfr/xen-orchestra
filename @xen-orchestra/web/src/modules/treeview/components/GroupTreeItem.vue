@@ -6,6 +6,15 @@
         <VtsIcon :name="branch.data.icon" size="medium" />
         <div v-tooltip class="text-ellipsis">{{ branch.data.label }}</div>
       </div>
+      <UiCounter
+        v-if="branch.data.counter"
+        v-tooltip="branch.data.counter.tooltip"
+        :value="branch.data.counter.value"
+        accent="brand"
+        class="counter"
+        size="small"
+        variant="secondary"
+      />
     </div>
   </VtsTreeItem>
 </template>
@@ -15,6 +24,7 @@ import type { GroupBranch } from '@/modules/treeview/types/tree.type.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsTreeItem from '@core/components/tree/VtsTreeItem.vue'
 import VtsTreeItemToggle from '@core/components/tree/VtsTreeItemToggle.vue'
+import UiCounter from '@core/components/ui/counter/UiCounter.vue'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { TREE_ITEM_SMALL_HEIGHT } from '@core/packages/tree/types.ts'
 
@@ -46,6 +56,10 @@ const height = `${TREE_ITEM_SMALL_HEIGHT}px`
     flex: 1;
     gap: 0.8rem;
     min-width: 0;
+  }
+
+  .counter {
+    margin-inline-end: calc(2.4rem + 0.4rem);
   }
 }
 </style>

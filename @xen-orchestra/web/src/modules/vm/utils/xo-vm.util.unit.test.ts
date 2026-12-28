@@ -13,6 +13,7 @@ import {
   getVmSkipReason,
   hasVmGuestTools,
   isVmAllowingOperation,
+  isVmInactive,
   isVmMissingGuestToolsFor,
   isVmOperationPending,
   isVmRunning,
@@ -212,6 +213,16 @@ describe('isVmRunning', () => {
       expect(isVmRunning(createVm({ power_state: powerState }))).toBe(false)
     }
   )
+})
+
+describe('isVmInactive', () => {
+  it.each([VM_POWER_STATE.HALTED, VM_POWER_STATE.SUSPENDED])('is inactive when the power state is %s', powerState => {
+    expect(isVmInactive(createVm({ power_state: powerState }))).toBe(true)
+  })
+
+  it.each([VM_POWER_STATE.RUNNING, VM_POWER_STATE.PAUSED])('is not inactive when the power state is %s', powerState => {
+    expect(isVmInactive(createVm({ power_state: powerState }))).toBe(false)
+  })
 })
 
 describe('hasVmGuestTools', () => {

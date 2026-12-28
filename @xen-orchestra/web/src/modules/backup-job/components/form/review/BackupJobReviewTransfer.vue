@@ -1,11 +1,7 @@
 <template>
   <UiSubtitle>{{ t('general-information') }}</UiSubtitle>
   <VtsTabularKeyValueList>
-    <ReviewRow
-      :label="t('source-speed-limit')"
-      :value="speedLimit"
-      :overridden="overridden.maxExportRate"
-    />
+    <ReviewRow :label="t('source-speed-limit')" :value="speedLimit" :overridden="overridden.maxExportRate" />
     <ReviewRow
       :label="t('vm-read-concurrency')"
       :value="form.formData.concurrency?.toString()"
@@ -35,7 +31,7 @@
         :week-days-overridden="wasKeyBackupDynamic && overridden.keyBackupWeekDays"
         :hours-overridden="wasKeyBackupDynamic && overridden.keyBackupHours"
       />
-      <ReviewRow :label="t('network-block-device-nbd')" :overridden="overridden.preferNbd">
+      <ReviewRow :label="t('network-block-device')" :overridden="overridden.preferNbd">
         <VtsStatus :status="form.bindings.preferNbd.modelValue" />
       </ReviewRow>
       <ReviewRow

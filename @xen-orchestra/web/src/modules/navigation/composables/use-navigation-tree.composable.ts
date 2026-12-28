@@ -10,7 +10,7 @@ import type { MaybeRefOrGetter } from 'vue'
 export function useNavigationTree(options: { frozen?: MaybeRefOrGetter<boolean> } = {}) {
   const { filter, predicate, isSearching, hasFilter } = useTreeFilter()
 
-  const { definitions, isReady } = useXoSiteTreeDefinitions(predicate)
+  const { definitions, isReady } = useXoSiteTreeDefinitions(predicate, hasFilter)
 
   const { isPoolConnected } = usePoolServerStatus()
 
@@ -27,7 +27,7 @@ export function useNavigationTree(options: { frozen?: MaybeRefOrGetter<boolean> 
 
   const collapsedIds = useTreeCollapse('site.collapsed', filter, hasFilter)
 
-  const { flatNodes, flatNodeIndexById, expandToNode } = useTree(definitions, {
+  const { flatNodes, flatNodeIndexById, findNode, expandToNode } = useTree(definitions, {
     collapsedIds,
     frozen: options.frozen,
     keepRemoved,
@@ -38,7 +38,9 @@ export function useNavigationTree(options: { frozen?: MaybeRefOrGetter<boolean> 
     treeItems: flatNodes,
     treeItemIndexById: flatNodeIndexById,
     filter,
+    hasFilter,
     isSearching,
+    findNode,
     expandToNode,
   }
 }

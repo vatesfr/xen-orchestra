@@ -5,6 +5,7 @@ import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collecti
 import { createHost } from '@/test/create-host.ts'
 import { createPool, UNKNOWN_POOL_ID } from '@/test/create-pool.ts'
 import { createVm } from '@/test/create-vm.ts'
+import { VM_POWER_STATE } from '@vates/types'
 
 const RESTRICTED_HOST_ID = 'host-restricted' as FrontXoHost['id']
 
@@ -23,7 +24,7 @@ function createVmOnNoHost(poolId: FrontXoPool['id'], id = 'vm-123') {
 }
 
 function createContent(overrides: Partial<XoSiteTreePoolContent> = {}): XoSiteTreePoolContent {
-  return { restrictedHostVms: [], hosts: [], hostLessVms: [], ...overrides }
+  return { restrictedHostVms: [], hosts: [], activeHostLessVms: [], inactiveHostLessVms: [], ...overrides }
 }
 
 describe('buildXoSiteTreeLayout', () => {
@@ -73,7 +74,16 @@ describe('buildXoSiteTreeLayout', () => {
     const vm = createVmOnNoHost(pool.id)
 
     expect(buildXoSiteTreeLayout({ pools: [pool], hosts: [host], vms: [vm] }).contentByPoolId).toEqual(
-      new Map([[pool.id, createContent({ hosts: [host], hostLessVms: [vm] })]])
+      new Map([[pool.id, createContent({ hosts: [host], activeHostLessVms: [vm] })]])
+    )
+  })
+
+  it('tells apart the inactive VMs on no host', () => {
+    const runningVm = createVmOnNoHost(pool.id, 'vm-1')
+    const haltedVm = { ...createVmOnNoHost(pool.id, 'vm-2'), power_state: VM_POWER_STATE.HALTED }
+
+    expect(buildXoSiteTreeLayout({ pools: [pool], hosts: [], vms: [haltedVm, runningVm] }).contentByPoolId).toEqual(
+      new Map([[pool.id, createContent({ activeHostLessVms: [runningVm], inactiveHostLessVms: [haltedVm] })]])
     )
   })
 
@@ -81,7 +91,7 @@ describe('buildXoSiteTreeLayout', () => {
     const vm = createVmOnNoHost(UNKNOWN_POOL_ID)
 
     expect(buildXoSiteTreeLayout({ pools: [pool], hosts: [host], vms: [vm] }).poolLessContent).toEqual(
-      createContent({ hostLessVms: [vm] })
+      createContent({ activeHostLessVms: [vm] })
     )
   })
 
@@ -115,8 +125,8 @@ describe('buildXoSiteTreeLayout', () => {
 
     expect(buildXoSiteTreeLayout({ pools: [pool], hosts: [], vms: [poolVm, poolLessVm] })).toEqual({
       hasPoolLevel: true,
-      poolLessContent: createContent({ hostLessVms: [poolLessVm] }),
-      contentByPoolId: new Map([[pool.id, createContent({ hostLessVms: [poolVm] })]]),
+      poolLessContent: createContent({ activeHostLessVms: [poolLessVm] }),
+      contentByPoolId: new Map([[pool.id, createContent({ activeHostLessVms: [poolVm] })]]),
     })
   })
 
@@ -143,7 +153,7 @@ describe('buildXoSiteTreeLayout', () => {
           secondPool.id,
           createContent({
             restrictedHostVms: [firstRestrictedHostVm, secondRestrictedHostVm],
-            hostLessVms: [firstVm, secondVm],
+            activeHostLessVms: [firstVm, secondVm],
           }),
         ],
       ])

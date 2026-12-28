@@ -10,6 +10,7 @@ import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections
 import { mockXoVmCollection, vmCollectionMock } from '@/test/mock-xo-vm-collection.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { useTree } from '@core/packages/tree/use-tree.ts'
+import { VM_POWER_STATE } from '@vates/types'
 
 mockXoCollections('pool', 'host')
 mockXoVmCollection()
@@ -28,18 +29,23 @@ const poolLessHost = createHost({
   $pool: UNKNOWN_POOL_ID,
 })
 
-function createNamedVm(name: string, location: { pool: FrontXoPool['id']; host?: FrontXoHost['id'] }) {
+function createNamedVm(
+  name: string,
+  location: { pool: FrontXoPool['id']; host?: FrontXoHost['id'] },
+  powerState: VM_POWER_STATE = VM_POWER_STATE.RUNNING
+) {
   return createVm({
     id: name as FrontXoVm['id'],
     name_label: name,
+    power_state: powerState,
     $pool: location.pool,
     $container: location.host ?? location.pool,
   })
 }
 
-function mountSiteTree() {
+function mountSiteTree({ hasFilter = false } = {}) {
   const tree = mountComposableWithI18n(() => {
-    const { definitions } = useXoSiteTreeDefinitions(() => undefined)
+    const { definitions } = useXoSiteTreeDefinitions(() => undefined, hasFilter)
 
     const { flatNodes } = useTree(definitions)
 
@@ -49,6 +55,9 @@ function mountSiteTree() {
   return {
     outline: tree.flatNodes.map(({ node, depth }) => `${'  '.repeat(depth)}${node.label}`),
     nodeIds: tree.flatNodes.map(({ id }) => id),
+    groupCounters: tree.flatNodes
+      .filter(({ node }) => node.discriminator === 'group')
+      .map(({ node }) => node.data.counter),
     t: tree.t,
   }
 }
@@ -194,5 +203,66 @@ describe('definitions', () => {
     const { nodeIds } = mountSiteTree()
 
     expect(new Set(nodeIds).size).toBe(nodeIds.length)
+  })
+
+  it('groups and counts the inactive VMs on no host after the other VMs of their pool', () => {
+    xoCollectionsMock.pools.value = [pool]
+    xoCollectionsMock.hosts.value = [host]
+    vmCollectionMock.vms.value = [
+      createNamedVm('Halted VM', { pool: pool.id }, VM_POWER_STATE.HALTED),
+      createNamedVm('Paused VM', { pool: pool.id }, VM_POWER_STATE.PAUSED),
+      createNamedVm('Running VM', { pool: pool.id }),
+      createNamedVm('Suspended VM', { pool: pool.id }, VM_POWER_STATE.SUSPENDED),
+    ]
+
+    const { outline, groupCounters, t } = mountSiteTree({ hasFilter: true })
+
+    expect(outline).toEqual([
+      XOA_NAME,
+      '  Pool',
+      '    Host',
+      '    Paused VM',
+      '    Running VM',
+      `    ${t('inactive-vms')}`,
+      '      Halted VM',
+      '      Suspended VM',
+    ])
+    expect(groupCounters).toEqual([{ value: 2, tooltip: t('vm:status:inactive:tooltip') }])
+  })
+
+  it('leaves the inactive VMs on a host, restricted or not, among the other VMs of this host', () => {
+    xoCollectionsMock.pools.value = [pool]
+    xoCollectionsMock.hosts.value = [host]
+    vmCollectionMock.vms.value = [
+      createNamedVm('Halted VM on restricted host', { pool: pool.id, host: RESTRICTED_HOST_ID }, VM_POWER_STATE.HALTED),
+      createNamedVm('Running VM on restricted host', { pool: pool.id, host: RESTRICTED_HOST_ID }),
+      createNamedVm('Halted VM on host', { pool: pool.id, host: host.id }, VM_POWER_STATE.HALTED),
+      createNamedVm('Running VM on host', { pool: pool.id, host: host.id }),
+    ]
+
+    const { outline, t } = mountSiteTree()
+
+    expect(outline).toEqual([
+      XOA_NAME,
+      '  Pool',
+      `    ${t('restricted-host')}`,
+      '      Halted VM on restricted host',
+      '      Running VM on restricted host',
+      '    Host',
+      '      Halted VM on host',
+      '      Running VM on host',
+    ])
+  })
+
+  it('collapses the group of inactive VMs by default', () => {
+    xoCollectionsMock.pools.value = [pool]
+    vmCollectionMock.vms.value = [
+      createNamedVm('Halted VM', { pool: pool.id }, VM_POWER_STATE.HALTED),
+      createNamedVm('Running VM', { pool: pool.id }),
+    ]
+
+    const { outline, t } = mountSiteTree()
+
+    expect(outline).toEqual([XOA_NAME, '  Pool', '    Running VM', `    ${t('inactive-vms')}`])
   })
 })
