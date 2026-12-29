@@ -87,6 +87,10 @@ export const useXoPifCollection = defineRemoteResource({
       return sortedPifs.value.filter(pif => pif.$network === networkId)
     }
 
+    function getManagementPifByHostId(hostId: FrontXoHost['id']) {
+      return sortedPifs.value.find(pif => pif.$host === hostId && pif.management)
+    }
+
     function getBondsDevices(pif: FrontXoPif) {
       if (!pif.isBondMaster || !pif.bondSlaves) {
         return []
@@ -100,6 +104,7 @@ export const useXoPifCollection = defineRemoteResource({
       hostMasterPifsByNetwork,
       pifsByHost,
       getPifsByNetworkId,
+      getManagementPifByHostId,
       getBondsDevices,
     }
   },
