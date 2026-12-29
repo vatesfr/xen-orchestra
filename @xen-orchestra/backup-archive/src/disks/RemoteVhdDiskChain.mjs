@@ -167,17 +167,18 @@ export class RemoteVhdDiskChain extends RemoteDisk {
   }
 
   /**
-   * Gets the indexes of all blocks in the VHD.
+   * Gets the indexes of all blocks in the chain, in ascending order: a QCOW2 can only be generated from a sorted disk.
    * @returns {Array<number>}
    */
   getBlockIndexes() {
-    const indexes = new Set()
-    for (const disk of this.#disks) {
-      for (const index of disk.getBlockIndexes()) {
-        indexes.add(index)
+    const nbBlocks = this.getMaxBlockCount()
+    const indexes = []
+    for (let index = 0; index < nbBlocks; index++) {
+      if (this.hasBlock(index)) {
+        indexes.push(index)
       }
     }
-    return [...indexes]
+    return indexes
   }
 
   /**
