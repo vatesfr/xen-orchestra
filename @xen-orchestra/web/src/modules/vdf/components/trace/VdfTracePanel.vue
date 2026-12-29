@@ -29,16 +29,15 @@ import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-co
 import VdfDraftHint from '@/modules/vdf/components/overview/VdfDraftHint.vue'
 import VdfTraceForm, { type VdfTraceQuery } from '@/modules/vdf/components/trace/VdfTraceForm.vue'
 import VdfTraceResult from '@/modules/vdf/components/trace/VdfTraceResult.vue'
-import { useVdfInterfaces } from '@/modules/vdf/composables/vdf-interfaces.composable.ts'
 import { useVdfMembers } from '@/modules/vdf/composables/vdf-members.composable.ts'
 import { useVdfPolicy } from '@/modules/vdf/composables/vdf-policy.composable.ts'
+import { useVdfTraceOptions } from '@/modules/vdf/composables/vdf-trace-options.composable.ts'
 import { useVdfTraceJob } from '@/modules/vdf/jobs/vdf-trace.job.ts'
 import type { VdfTraceRequest, VdfTraceResult as Result } from '@/modules/vdf/types.ts'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
-import { VM_POWER_STATE } from '@vates/types'
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 // A trace's form and result, on the Trace page and in the trace drawer.
@@ -64,29 +63,7 @@ const { publishedDocument, hasDraft } = useVdfPolicy(() => pool)
 
 const { poolVms, areVmsReady } = useVdfMembers(() => pool.id, publishedDocument)
 
-const { interfacesOf, areInterfacesReady } = useVdfInterfaces()
-
-const vmOptions = computed(() =>
-  [...poolVms.value]
-    .sort((vmA, vmB) => vmA.name_label.localeCompare(vmB.name_label))
-    .map(vm => ({
-      id: vm.id,
-      name: vm.name_label,
-      running: vm.power_state === VM_POWER_STATE.RUNNING,
-      // the interfaces with an address: a VM with several picks one (vdf#36)
-      interfaces: interfacesOf(vm)
-        .filter(iface => iface.ips.length > 0)
-        .map(iface => ({
-          ip: iface.ips[0],
-          network: iface.vif.$network,
-          label: t('firewall:trace:interface:option', {
-            device: iface.vif.device,
-            network: iface.network?.name_label ?? '?',
-            ip: iface.ips[0],
-          }),
-        })),
-    }))
-)
+const { vmOptions, areInterfacesReady } = useVdfTraceOptions(poolVms)
 
 const result = ref<Result>()
 

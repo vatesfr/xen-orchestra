@@ -200,7 +200,7 @@ function summary(result) {
 
 // callHop(hostRef, args) runs one hop through host.call_plugin and returns
 // the agent's JSON
-export async function trace(xapi, args, callHop) {
+function traceEnds(xapi, args) {
   const { from, to, proto, port, state, broadcast } = checkTraceArgs(args)
   // an end given as an address sets the family, so that a VM end named by
   // uuid takes its address of that family (a VM to an IPv6 outsider traces
@@ -220,6 +220,25 @@ export async function trace(xapi, args, callHop) {
     throw new Error('a broadcast trace needs a VM as destination')
   }
 
+  return { src, dst, proto, port, state, broadcast, family }
+}
+
+export function simulationProbe(xapi, args) {
+  const { src, dst, proto, port, state, broadcast } = traceEnds(xapi, args)
+  if (
+    broadcast ||
+    state !== 'new' ||
+    !['tcp', 'udp'].includes(proto) ||
+    (!src.external && !src.vif) ||
+    (!dst.external && !dst.vif)
+  ) {
+    throw new Error('Simulation requires a TCP or UDP unicast with known interfaces')
+  }
+  return { src: src.ip, dst: dst.ip, sourceVIF: src.vif, destinationVIF: dst.vif, proto, port }
+}
+
+export async function trace(xapi, args, callHop) {
+  const { src, dst, proto, port, state, broadcast, family } = traceEnds(xapi, args)
   // hops carry uuids and IPs, never names (the plugin only takes a safe
   // character set), and the addresses chosen here so that every host
   // traces the same packet

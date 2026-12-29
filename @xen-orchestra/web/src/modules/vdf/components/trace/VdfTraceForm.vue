@@ -38,10 +38,10 @@
       <VtsInputWrapper v-if="hasPort" :label="t('firewall:trace:port')" class="port">
         <UiInput v-model.number="form.port" accent="neutral" type="number" />
       </VtsInputWrapper>
-      <VtsInputWrapper :label="t('firewall:trace:connection')" class="state">
+      <VtsInputWrapper v-if="!simulation" :label="t('firewall:trace:connection')" class="state">
         <VtsSelect :id="stateSelectId" accent="neutral" />
       </VtsInputWrapper>
-      <UiCheckbox v-if="form.proto === 'udp'" v-model="form.broadcast" accent="brand" class="broadcast">
+      <UiCheckbox v-if="!simulation && form.proto === 'udp'" v-model="form.broadcast" accent="brand" class="broadcast">
         {{ t('firewall:trace:broadcast') }}
       </UiCheckbox>
       <UiButton
@@ -54,7 +54,7 @@
         :disabled="!canTrace"
         class="submit"
       >
-        {{ t('firewall:trace:run') }}
+        {{ t(simulation ? 'firewall:simulate:test' : 'firewall:trace:run') }}
       </UiButton>
     </div>
     <UiInfo v-for="vm of haltedEnds" :key="vm.id" accent="warning" wrap>
@@ -104,7 +104,12 @@ export type VdfTraceQuery = {
 
 // Mounted once the VMs are known: the selects only pick up the initial
 // values from the options present at creation.
-const { vms, initial } = defineProps<{
+const {
+  vms,
+  initial,
+  simulation = false,
+} = defineProps<{
+  simulation?: boolean
   vms: VdfTraceVmOption[]
   initial: VdfTraceQuery
   busy: boolean
@@ -308,7 +313,7 @@ const { id: protoSelectId } = useFormSelect(
     { value: 'udp', label: 'UDP' },
     { value: 'icmp', label: 'ICMP' },
     { value: 'any', label: t('firewall:any-protocol') },
-  ],
+  ].filter(item => !simulation || item.value === 'tcp' || item.value === 'udp'),
   { model: toRef(form, 'proto'), required: true, option: { id: 'value', value: 'value', label: 'label' } }
 )
 

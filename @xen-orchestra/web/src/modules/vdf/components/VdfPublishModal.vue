@@ -139,6 +139,18 @@
           </template>
         </section>
 
+        <VdfSimulation
+          v-if="
+            !isGlobalScope(shown.scopeId) &&
+            !shown.isOutdated &&
+            !shown.isDisabled &&
+            checkResult?.ok &&
+            checkResult.document
+          "
+          :pool-id="shown.scopeId"
+          :document="shown.document"
+          :candidate="checkResult.document"
+        />
         <!-- what the published document already warned about: once, folded -->
         <details v-if="unchanged.length > 0" class="unchanged">
           <summary class="typo-body-regular-small secondary">
@@ -175,6 +187,7 @@
 import { useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
 import VdfChangeList from '@/modules/vdf/components/history/VdfChangeList.vue'
 import VdfContentModal from '@/modules/vdf/components/VdfContentModal.vue'
+import VdfSimulation from '@/modules/vdf/components/VdfSimulation.vue'
 import { useVdfGlobalReach } from '@/modules/vdf/composables/vdf-global-reach.composable.ts'
 import { useVdfInterfaces } from '@/modules/vdf/composables/vdf-interfaces.composable.ts'
 import { useVdfIpNames } from '@/modules/vdf/composables/vdf-ip-names.composable.ts'

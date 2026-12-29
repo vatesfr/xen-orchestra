@@ -329,6 +329,15 @@
     />
 
     <!-- vdf#103: what the agents say of the DHCP servers and routers -->
+    <VdfCoverage
+      v-if="isReady && areInterfacesReady && publishedPolicy && !publishedPolicy.parseError && !hasPublishedPolicyError"
+      :vms="runningVms"
+      :document="publishedDocument"
+      :interfaces-of="interfacesOf"
+      :host-of="hostOf"
+      :revision="publishedPolicy.publicationId"
+      :doc-id="publishedPolicy.docId"
+    />
     <VdfServicesStatus :pool-id="pool.id" show-link />
 
     <UiCard v-if="publishedDocument.policies.length > 0">
@@ -474,6 +483,7 @@ import VdfPoolLifecycle from '@/modules/vdf/components/overview/VdfPoolLifecycle
 import VdfTechnicalDetails from '@/modules/vdf/components/overview/VdfTechnicalDetails.vue'
 import VdfServicesStatus from '@/modules/vdf/components/services/VdfServicesStatus.vue'
 import VdfAdmissionAlert from '@/modules/vdf/components/VdfAdmissionAlert.vue'
+import VdfCoverage from '@/modules/vdf/components/VdfCoverage.vue'
 import VdfGroupChip from '@/modules/vdf/components/VdfGroupChip.vue'
 import VdfHostStateInfo from '@/modules/vdf/components/VdfHostStateInfo.vue'
 import VdfQuarantineLiftedAlert from '@/modules/vdf/components/VdfQuarantineLiftedAlert.vue'
@@ -600,7 +610,7 @@ const quarantineLifted = computed(() => publishedPolicy.value?.quarantineLifted 
 // on a host without a working agent gets nothing there (#37)
 const isOnEnforcingHost = (vm: FrontXoVm) => hostEnforces(hostOf(vm)?.state)
 
-const { interfacesOf } = useVdfInterfaces()
+const { interfacesOf, areInterfacesReady } = useVdfInterfaces()
 
 // out of the firewall by choice (no interface, or only on vdf:unprotected
 // networks): nothing to enforce, wherever it runs

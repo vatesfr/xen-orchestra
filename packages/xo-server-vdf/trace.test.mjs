@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test'
 import { strict as assert } from 'node:assert'
 
-import { enforcementOf, trace, vmAddresses } from './trace.mjs'
+import { enforcementOf, simulationProbe, trace, vmAddresses } from './trace.mjs'
 
 // a trace's ends resolve addresses as agents count them (vdf#36)
 describe('trace: a VM addresses', () => {
@@ -121,6 +121,19 @@ describe('trace: the family of an end given as an address', () => {
     hops.length = 0
     return trace(xapi, { proto: 'tcp', port: 443, ...args }, callHop)
   }
+
+  test('the draft probe picks the same interface as trace and refuses broadcasts', () => {
+    const args = { from: 'vm-app', to: '2001:db8::99', proto: 'udp', port: 53 }
+    assert.deepEqual(simulationProbe(xapi, args), {
+      src: '2001:db8::2',
+      dst: args.to,
+      sourceVIF: 'vif-app',
+      destinationVIF: undefined,
+      proto: 'udp',
+      port: 53,
+    })
+    assert.throws(() => simulationProbe(xapi, { ...args, broadcast: true }))
+  })
 
   test('a VM to an IPv6 outsider traces from its IPv6 address', async () => {
     const result = await run({ from: 'vm-app', to: '2001:db8::99' })

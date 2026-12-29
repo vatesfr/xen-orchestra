@@ -147,6 +147,7 @@ export type VdfOutsideChange = {
 export type VdfPoolOwner = { id: string; name: string; since?: string }
 
 export type VdfPublishedPolicy = {
+  publicationId?: string
   key: string | null
   docId: string
   text: string | null
@@ -408,6 +409,9 @@ export type VdfHostAlarm = {
 }
 
 export type VdfHostStatusDocument = {
+  guardedVifs?: string[]
+  guardedMore?: number
+  handoffWaiting?: boolean
   desiredRevision?: string
   appliedRevision?: string
   applying?: string

@@ -5,7 +5,14 @@ import { EventEmitter } from 'node:events'
 
 import Ajv from 'ajv'
 
-import createPlugin, { docId, importStore, mergeMonitor, mergeUnchecked, publishedPolicy } from './index.mjs'
+import createPlugin, {
+  docId,
+  importStore,
+  mergeMonitor,
+  mergeUnchecked,
+  publicationId,
+  publishedPolicy,
+} from './index.mjs'
 
 const POOL = 'pool-1'
 const STRICT_ADMISSION = '/pools/{id}/networks/{network}/strict_admission'
@@ -387,6 +394,9 @@ function fakeXo({
     objects: { on() {}, removeListener() {} },
     // XO's app events: xo-server's reserved-tags mixin emits tag changes
     events: new EventEmitter(),
+    emit(...args) {
+      return xo.events.emit(...args)
+    },
     on(event, listener) {
       xo.events.on(event, listener)
     },
@@ -2464,7 +2474,10 @@ describe('what the plugin writes in XAPI', () => {
         }
         assert.equal(entry.call, 'host.call_plugin')
         assert.equal(entry.plugin, 'vdf')
-        assert.ok(['check', 'publish', 'stats', 'rule_log', 'monitor', 'trace'].includes(entry.fn), entry.fn)
+        assert.ok(
+          ['check', 'simulate', 'publish', 'stats', 'rule_log', 'monitor', 'trace'].includes(entry.fn),
+          entry.fn
+        )
       }
       assert.deepEqual(xo.vifs['vm-a1/vif0'].other_config, { 'xo:foreign': 'kept' })
       assert.equal(xo.vifs['vm-a1/vif0'].lockingMode, 'network_default')
@@ -3862,6 +3875,40 @@ describe('hosts that can enforce', () => {
     assert.equal(xo.placementGuards.size, 0)
   })
 
+  test('requires an exact current receipt for protected placements across XO operations', async () => {
+    const revision = 'b'.repeat(32)
+    const marker = revision + '.' + createHash('sha256').update(POLICY).digest('hex')
+    const fields = { desiredRevision: revision, appliedRevision: revision }
+    const hosts = { good: hostIn(POOL, status(fields)) }
+    for (const [id, delta] of Object.entries({
+      old: { appliedRevision: 'old' },
+      applying: { applying: 'doc' },
+      reject: { rejected: 'bad' },
+      bad: { errors: ['bridge'] },
+      waiting: { handoffWaiting: true },
+      shadow: { shadowed: [{}] },
+    })) {
+      hosts[id] = hostIn(POOL, status({ ...fields, ...delta }))
+    }
+    const { xo, check } = setUp({
+      pools: { [POOL]: { otherConfig: { 'vdf:policy': POLICY, 'vdf:publication': marker } } },
+      hosts,
+      vms: [WEB, PLAIN],
+    })
+    const plugin = await loaded(xo)
+    try {
+      for (const operation of ['start', 'resume', 'recoveryStart', 'migrate']) {
+        assert.equal(await check({ operation, vm: WEB, host: xo.hosts.good }), undefined)
+        for (const id of Object.keys(hosts).filter(id => id !== 'good')) {
+          assert.match((await check({ operation, vm: WEB, host: xo.hosts[id] })).reason, /not confirmed revision/)
+          assert.equal(await check({ operation, vm: PLAIN, host: xo.hosts[id] }), undefined)
+        }
+      }
+    } finally {
+      plugin.unload()
+    }
+  })
+
   test('refuses a protected VM on a host whose agent is missing or stuck, not one that rejected the policy', async () => {
     const rejecting = hostIn(POOL, status({ doc: 'older', rejected: 'unknown tier' }))
     const { xo, check } = setUp({ hosts: { ...HOSTS, 'h-rejecting': rejecting }, vms: [WEB] })
@@ -4467,4 +4514,123 @@ describe('pool lifecycle', () => {
       false
     )
   })
+})
+
+test('a receipt must name the exact selected policy bytes', () => {
+  const id = 'a'.repeat(32)
+  const config = { 'vdf:publication': id + '.' + createHash('sha256').update('{}').digest('hex') }
+  assert.equal(publicationId(config, '{}'), id)
+  assert.equal(publicationId(config, '{} '), undefined)
+  assert.equal(publicationId({}, '{}'), undefined)
+  assert.equal(publicationId({ 'vdf:publication': config['vdf:publication'].toUpperCase() }, '{}'), undefined)
+})
+
+test('simulation is opt-in and rejects a stale or offline host result without publishing', async () => {
+  const xo = fakeXo()
+  const plugin = await loaded(xo)
+  try {
+    const xapi = xo.xapis[POOL]
+    xapi.objects.all = Object.fromEntries(
+      ['ok', 'old', 'offline'].map(uuid => [uuid, { $type: 'host', uuid, $ref: uuid, enabled: uuid !== 'offline' }])
+    )
+    const calls = []
+    const orig = xapi.call
+    xapi.call = async (method, host, plugin, fn, args) => {
+      if (method !== 'host.call_plugin') return orig(method, host, plugin, fn, args)
+      calls.push(fn)
+      if (fn === 'check') return JSON.stringify({ ok: true, document: docId(args.policy) })
+      return JSON.stringify({ base: host === 'ok' ? '' : 'stale', candidate: docId(args.policy), checked: 1 })
+    }
+    const check = async simulate =>
+      (
+        await xo.route('post', '/pools/{id}/actions/check_policy', {
+          params: { id: POOL },
+          body: { policy: text(document()), simulate },
+        })
+      ).result
+    assert.equal((await check(false)).hosts, undefined)
+    const { hosts } = await check(true)
+    assert.equal(hosts[0].checked, 1)
+    assert.ok(hosts[1].error)
+    assert.ok(hosts[2].error)
+    assert.deepEqual(calls, ['check', 'check', 'simulate', 'simulate'])
+  } finally {
+    plugin.unload()
+  }
+})
+
+test('XO audit records outcomes without policy content and cannot break a publication', async () => {
+  const xo = fakeXo()
+  const plugin = await loaded(xo)
+  try {
+    const audit = []
+    xo.on('xo:audit', (event, record) => audit.push({ event, ...record }))
+    const publish = expectedDocId =>
+      xo.route('post', '/pools/{id}/actions/publish_policy', {
+        params: { id: POOL },
+        body: { policy: text(document()), expectedDocId },
+      })
+    await publish('stale')
+    await publish('')
+    assert.deepEqual(
+      audit.map(r => [r.event, r.userId, r.poolId, r.action, r.outcome]),
+      [
+        ['vdfAction', 'admin', POOL, 'publish', 'conflict'],
+        ['vdfAction', 'admin', POOL, 'publish', 'success'],
+      ]
+    )
+    assert.match(audit[1].docId, /^[a-f0-9]{12}$/)
+    assert.doesNotMatch(JSON.stringify(audit), /appliedTo|vdf:role|ingress/)
+    xo.on('xo:audit', () => {
+      throw new Error('audit offline')
+    })
+    assert.equal((await publish(audit[1].docId)).result.published, true)
+  } finally {
+    plugin.unload()
+  }
+})
+
+test('a publisher without read rights cannot sample live network data', async () => {
+  const user = { id: 'u', permission: 'none' }
+  const xo = fakeXo({ privileges: [[user.id, POOL, 'publish']] })
+  const plugin = await loaded(xo)
+  try {
+    const result = await xo.route('post', '/pools/{id}/actions/check_policy', {
+      user,
+      params: { id: POOL },
+      body: { policy: text(document()), simulate: true },
+    })
+    assert.equal(result.status, 403)
+    assert.equal(
+      xo.calls.some(r => r.fn === 'simulate'),
+      false
+    )
+  } finally {
+    plugin.unload()
+  }
+})
+test('only one alert while stale, then a recovery', async () => {
+  const policy = text(document())
+  const xo = fakeXo({
+    pools: { [POOL]: { otherConfig: { 'vdf:policy': policy } } },
+    hosts: { h: { $pool: POOL, otherConfig: { 'vdf:status': JSON.stringify({ heartbeat: '2001-01-01T00:00:00Z' }) } } },
+  })
+  const plugin = await loaded(xo)
+  const alerts = []
+  xo.on('xo:audit', (name, data) => {
+    if (name === 'vdfHealth') alerts.push(data.state)
+  })
+  try {
+    plugin.reportHealth()
+    plugin.reportHealth()
+    xo.hosts.h.otherConfig['vdf:status'] = JSON.stringify({
+      heartbeat: new Date().toISOString(),
+      doc: docId(policy),
+      published: docId(policy),
+    })
+    plugin.reportHealth()
+    assert.deepEqual(alerts, ['stale', 'up-to-date'])
+  } finally {
+    plugin.unload()
+  }
 })

@@ -60,7 +60,7 @@ import {
   readConfig,
   unpublish,
 } from './lifecycle.mjs'
-import { trace } from './trace.mjs'
+import { simulationProbe, trace } from './trace.mjs'
 
 const log = createLogger('xo:xo-server-vdf')
 
@@ -119,6 +119,20 @@ const v9Base = (v1, v2, v3, v4, v5, v6, v7, v8) =>
 
 // short id of a document, as agents report it in host other_config vdf:status
 export const docId = text => (text ? sha256Hex(text, 6) : '')
+
+// Same receipt as agent/publication.go. Validate against the selected
+// bytes, including after a downgrade or an out-of-band publication.
+export function publicationId(config, text) {
+  const value = config?.['vdf:publication']
+  if (
+    text &&
+    typeof value === 'string' &&
+    value.length === 97 &&
+    /^[a-f0-9]{32}\./.test(value) &&
+    value.slice(33) === sha256Hex(text, 32)
+  )
+    return value.slice(0, 32)
+}
 
 export function publishedPolicy(otherConfig, previous) {
   const v1 = otherConfig[KEY_V1] ?? ''
@@ -631,7 +645,10 @@ class VdfPlugin {
     // members of global groups follow XAPI events (tags, power state, IPs,
     // VIF locking), and a pool that was unreachable catches up
     this.#xo.objects.on('finish', this.#scheduleSync)
-    this.#syncInterval = setInterval(this.#scheduleSync, SYNC_RETRY_MS)
+    this.#syncInterval = setInterval(() => {
+      this.#scheduleSync()
+      this.reportHealth()
+    }, SYNC_RETRY_MS)
     this.#scheduleSync()
 
     this.#xo.on(RESERVED_TAG_CHANGE_EVENT, this.#onReservedTagChange)
@@ -665,6 +682,47 @@ class VdfPlugin {
     clearTimeout(this.#syncTimer)
   }
 
+  #previousHealth = new Map()
+
+  // Use XO's current objects once per retry interval, including during
+  // quiet periods. No extra XAPI calls. Only alert on state transitions.
+  reportHealth() {
+    try {
+      const next = new Map()
+      for (const [poolId, hosts] of groupBy(this.#objectsByType('host'), '$pool')) {
+        const xapi = this.#connectedXapi(poolId)
+        const config = xapi?.pool?.other_config
+        if (!config || this.#isDisabled(poolId, xapi) || !managesVdf(config, hosts)) continue
+        const policy = publishedPolicy(config)
+        const revision = publicationId(config, policy.text)
+        for (const host of hosts) {
+          if (host.power_state !== 'Running') continue
+          const status = hostStatus(host.otherConfig)
+          let { state } = hostEnforcement(host, status, policy.docId)
+          if (
+            state === 'up-to-date' &&
+            (status.applying ||
+              status.handoffWaiting ||
+              status.shadowed?.length ||
+              (revision !== undefined && (status.desiredRevision !== revision || status.appliedRevision !== revision)))
+          )
+            state = 'pending'
+          const previous = this.#previousHealth.get(host.id) ?? 'up-to-date'
+          if (previous !== state) {
+            const data = { poolId, hostId: host.id, state, previous, docId: policy.docId }
+            if (state === 'up-to-date') log.info('firewall agent recovered', data)
+            else log.warn('firewall agent needs attention', data)
+            this.#xo.emit('xo:audit', 'vdfHealth', data)
+          }
+          next.set(host.id, state)
+        }
+      }
+      this.#previousHealth = next
+    } catch (error) {
+      log.warn('checking firewall agent health', { error })
+    }
+  }
+
   // one sync pass now, as the timer runs it (tests, and measuring its cost,
   // vdf#42)
   async syncNow() {
@@ -687,7 +745,7 @@ class VdfPlugin {
     if (this.#isInScope(poolId) && this.#otherOwner(xapi) === undefined) {
       documents.push(compose(emptyDocument(), this.#global.document))
     }
-    return { docId: published.docId, documents }
+    return { docId: published.docId, documents, publishedText: published.text }
   }
 
   // A VM's interfaces by their network's tags in the pool it runs in or
@@ -739,12 +797,35 @@ class VdfPlugin {
     if (!intoPool && !managesVdf(xapi.pool?.other_config, this.#poolHosts(pool.id))) {
       return
     }
-    const { docId: publishedDocId, documents } = this.#poolDocuments(pool.id, xapi)
+    const { docId: publishedDocId, documents, publishedText } = this.#poolDocuments(pool.id, xapi)
     if (this.#protections(vm, pool.id, documents, vifNetworks).length === 0) {
       return
     }
     const now = Date.now()
-    const enforcementOf = host_ => hostEnforcement(host_, hostStatus(host_.otherConfig), publishedDocId, now)
+    // A receipt-bearing publication opts protected placements into exact
+    // acknowledgement. Existing workloads may still be on the last good
+    // policy, so keep hostEnforcement's reporting semantics unchanged.
+    const config = xapi.pool?.other_config
+    const revision = publicationId(config, publishedText)
+    const enforcementOf = host_ => {
+      const status = hostStatus(host_.otherConfig)
+      const health = hostEnforcement(host_, status, publishedDocId, now)
+      if (!health.enforces || revision === undefined) return health
+      if (
+        health.state !== 'up-to-date' ||
+        status.applying ||
+        status.handoffWaiting ||
+        status.shadowed?.length ||
+        status.desiredRevision !== revision ||
+        status.appliedRevision !== revision
+      ) {
+        return {
+          enforces: false,
+          reason: `the firewall agent on host "${host_.name_label ?? host_.id}" has not confirmed revision ${revision} (${health.state === 'up-to-date' ? 'pending' : health.state})`,
+        }
+      }
+      return health
+    }
 
     if (host !== undefined) {
       const enforcement = host.power_state === 'Running' ? enforcementOf(host) : undefined
@@ -1525,6 +1606,14 @@ class VdfPlugin {
       return
     }
 
+    this.#audit({
+      action: 'externalPolicy',
+      poolId,
+      outcome: 'observed',
+      docId: state.docId,
+      previousDocId: seen.docId,
+      ownerChanged: outsideOwner,
+    })
     const ours = this.#instance.id
     // unknown for a record from before the global part's id was kept
     const globalChanged = outsideDoc && seen.globalId !== undefined && state.globalId !== seen.globalId
@@ -1626,6 +1715,16 @@ class VdfPlugin {
   // is quarantined again, through XO or not, or someone acknowledges it.
   // Changes made through XO are left to XO's logs.
   #onReservedTagChange = change => {
+    if (change.outsideXo) {
+      this.#audit({
+        action: change.tag === QUARANTINE_TAG ? 'externalQuarantine' : 'externalMembership',
+        poolId: change.poolId,
+        objectId: change.objectId,
+        objectType: change.objectType,
+        change: change.change,
+        outcome: 'observed',
+      })
+    }
     const isRequarantine = change.objectType === 'VM' && change.tag === QUARANTINE_TAG && change.change === 'add'
     if (!change.outsideXo && !isRequarantine) {
       return
@@ -1859,6 +1958,48 @@ class VdfPlugin {
     return { pools: [...ids].filter(id => inScope(scope, id)) }
   }
 
+  // REST plugin actions don't go through xo:postCall. Send only identifiers
+  // and outcome to XO's existing audit trail and its optional SIEM forwarder.
+  #audit(fields) {
+    try {
+      this.#xo.emit('xo:audit', 'vdfAction', { timestamp: Date.now(), ...fields })
+    } catch (error) {
+      log.warn('recording a firewall action', { error })
+    }
+  }
+
+  async #audited(user, fields, perform) {
+    let result
+    try {
+      result = await perform()
+      return result
+    } finally {
+      const outcome =
+        result == null
+          ? 'unknown'
+          : result.partial
+            ? 'partial'
+            : result.conflict
+              ? 'conflict'
+              : result.published === false || result.ok === false || result.error
+                ? 'refused'
+                : 'success'
+      this.#audit({
+        ...fields,
+        userId: user?.id,
+        userName: user?.name ?? user?.email,
+        outcome,
+        ...(typeof result?.document === 'string' && /^[a-f0-9]{12}$/.test(result.document)
+          ? { docId: result.document }
+          : {}),
+        ...(typeof result?.publicationId === 'string' && /^[a-f0-9]{32}$/.test(result.publicationId)
+          ? { publicationId: result.publicationId }
+          : {}),
+        ...(Number.isSafeInteger(result?.revision) ? { revision: result.revision } : {}),
+      })
+    }
+  }
+
   #lifecycleRoute(action) {
     const disable = action === 'disable'
     return {
@@ -1886,26 +2027,28 @@ class VdfPlugin {
         this.#xo.getObject(id, 'pool')
         return createAction(
           () =>
-            this.#serialized(GLOBAL_SCOPE, () =>
-              this.#serialized(id, async () => {
-                if (req.body.revision !== (this.#global?.revision ?? 0)) {
-                  return conflict('The global configuration changed. Reload the pool.')
-                }
-                try {
-                  const xapi = this.#getXapi(id)
-                  const current = await readConfig(xapi)
-                  assertUnchanged(xapi.pool.other_config, current)
-                  if (current[OWNER_KEY] !== undefined && poolOwner(current)?.id !== this.#instance.id) {
-                    return conflict('This XO does not own the global configuration on this pool.')
+            this.#audited(user, { action, poolId: id }, () =>
+              this.#serialized(GLOBAL_SCOPE, () =>
+                this.#serialized(id, async () => {
+                  if (req.body.revision !== (this.#global?.revision ?? 0)) {
+                    return conflict('The global configuration changed. Reload the pool.')
                   }
-                  return disable
-                    ? await this.#disablePool(id, xapi, current, req.body.expectedDocId, user)
-                    : await this.#restorePool(id, xapi, current, req.body.id, user)
-                } catch (error) {
-                  log.warn(action + ' pool policy', { pool: id, error })
-                  return { ok: false, error: error.message, conflict: error.conflict }
-                }
-              })
+                  try {
+                    const xapi = this.#getXapi(id)
+                    const current = await readConfig(xapi)
+                    assertUnchanged(xapi.pool.other_config, current)
+                    if (current[OWNER_KEY] !== undefined && poolOwner(current)?.id !== this.#instance.id) {
+                      return conflict('This XO does not own the global configuration on this pool.')
+                    }
+                    return disable
+                      ? await this.#disablePool(id, xapi, current, req.body.expectedDocId, user)
+                      : await this.#restorePool(id, xapi, current, req.body.id, user)
+                  } catch (error) {
+                    log.warn(action + ' pool policy', { pool: id, error })
+                    return { ok: false, error: error.message, conflict: error.conflict }
+                  }
+                })
+              )
             ),
           { sync: true, taskProperties: { name: `${action} firewall policy`, objectId: id, objectType: 'pool' } }
         )
@@ -2352,14 +2495,15 @@ class VdfPlugin {
       }
 
       return await createAction(
-        async () => {
-          if (quarantined) {
-            await xapi.call('VM.add_tags', ref, QUARANTINE_TAG)
-          } else {
-            await xapi.call('VM.remove_tags', ref, QUARANTINE_TAG)
-          }
-          return result
-        },
+        () =>
+          this.#audited(user, { action: quarantined ? 'quarantine' : 'liftQuarantine', poolId, vmId: id }, async () => {
+            if (quarantined) {
+              await xapi.call('VM.add_tags', ref, QUARANTINE_TAG)
+            } else {
+              await xapi.call('VM.remove_tags', ref, QUARANTINE_TAG)
+            }
+            return result
+          }),
         {
           sync: true,
           taskProperties: {
@@ -2815,10 +2959,16 @@ class VdfPlugin {
         responses: [{ status: 200, description: 'Per-pool publish results' }],
         callback: ({ req, restApi, createAction }) => {
           const user = restApi.getCurrentUser({ throwUnauthenticated: false })
-          return createAction(() => this.#publishGlobal(req.body, user), {
-            sync: true,
-            taskProperties: { name: 'publish global firewall configuration' },
-          })
+          return createAction(
+            () =>
+              this.#audited(user, { action: 'publishGlobal', forceCount: req.body.forcePools?.length ?? 0 }, () =>
+                this.#publishGlobal(req.body, user)
+              ),
+            {
+              sync: true,
+              taskProperties: { name: 'publish global firewall configuration' },
+            }
+          )
         },
       },
       {
@@ -2952,6 +3102,7 @@ class VdfPlugin {
               : disabledStatus(config, await this.#history(req.params.id), this.#instance.id, policy.docId)
           return {
             ...policy,
+            publicationId: publicationId(config, policy.text),
             disabled,
             canManageLifecycle: isAdmin(restApi.getCurrentUser({ throwUnauthenticated: false })),
             // the last change made outside this XO (vdf#32)
@@ -2979,15 +3130,44 @@ class VdfPlugin {
         description: "Validate a policy document with the pool master's vdf-agent, without publishing it.",
         tags: ['vdf'],
         params: PARAMS_ID,
-        body: BODY_POLICY,
+        body: {
+          ...BODY_POLICY,
+          probe: { type: 'object', optional: true, fields: BODY_TRACE },
+          simulate: {
+            type: 'boolean',
+            optional: true,
+            description: 'Replay a bounded conntrack sample per host without publishing.',
+          },
+        },
         middlewares: [{ name: 'json', options: { limit: '8mb' } }],
         responses: [{ status: 200, description: 'Validation result (ok, error, warnings, version, keys, document)' }],
-        callback: ({ req }) => {
+        callback: async ({ req, res }, can) => {
+          if (req.body.simulate && !(await can(req.params.id, 'read')))
+            return forbidden(res, 'Simulation also requires firewall read access')
           const xapi = this.#getXapi(req.params.id)
           const { text, error } = this.#poolDocument(req.params.id, req.body.policy)
-          return error === undefined
-            ? this.#onMaster(xapi, 'check', { policy: text })
-            : { ok: false, error, warnings: [] }
+          if (error !== undefined) return { ok: false, error, warnings: [] }
+          const base = publishedPolicy(xapi.pool.other_config).docId
+          const check = await this.#onMaster(xapi, 'check', { policy: text })
+          if (!req.body.simulate || !check.ok) return check
+          const probe = req.body.probe === undefined ? undefined : simulationProbe(xapi, req.body.probe)
+          const hosts = await this.#onEachHost(xapi, 'simulate', {
+            policy: text,
+            ...(probe === undefined ? {} : { probe: JSON.stringify(probe) }),
+          })
+          if (base !== publishedPolicy(xapi.pool.other_config).docId) return { ...check, hosts: [] }
+          return {
+            ...check,
+            ...(probe === undefined
+              ? {}
+              : { directions: [...(probe.sourceVIF ? ['egress'] : []), ...(probe.destinationVIF ? ['ingress'] : [])] }),
+            hosts: hosts.map(report =>
+              report.error ||
+              (report.base === base && report.candidate === check.document && typeof report.checked === 'number')
+                ? report
+                : { host: report.host, hostName: report.hostName, error: 'Published or candidate policy changed' }
+            ),
+          }
         },
       }),
       this.#poolRoute({
@@ -3009,10 +3189,16 @@ class VdfPlugin {
         ],
         callback: ({ req, restApi, createAction }) => {
           const user = restApi.getCurrentUser({ throwUnauthenticated: false })
-          return createAction(() => this.#publishPool(req.params.id, req.body, user), {
-            sync: true,
-            taskProperties: { name: 'publish firewall policy', objectId: req.params.id, objectType: 'pool' },
-          })
+          return createAction(
+            () =>
+              this.#audited(user, { action: 'publish', poolId: req.params.id, force: req.body.force === true }, () =>
+                this.#publishPool(req.params.id, req.body, user)
+              ),
+            {
+              sync: true,
+              taskProperties: { name: 'publish firewall policy', objectId: req.params.id, objectType: 'pool' },
+            }
+          )
         },
       }),
       this.#poolRoute({

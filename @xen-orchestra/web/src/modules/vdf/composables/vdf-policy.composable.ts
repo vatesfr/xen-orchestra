@@ -28,7 +28,13 @@ export function useVdfPolicy(rawPool: MaybeRefOrGetter<FrontXoPool>) {
   // a vdf:policy key changes, whoever wrote it
   const policyKeysSignature = computed(() =>
     Object.entries(pool.value.otherConfig ?? {})
-      .filter(([key]) => key.startsWith('vdf:policy') || key === 'vdf:disabled' || key === 'vdf:global.owner')
+      .filter(
+        ([key]) =>
+          key.startsWith('vdf:policy') ||
+          key === 'vdf:publication' ||
+          key === 'vdf:disabled' ||
+          key === 'vdf:global.owner'
+      )
       .map(([key, value]) => `${key}=${value}`)
       .join('\n')
   )

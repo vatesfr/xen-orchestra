@@ -20,10 +20,11 @@ const HALTED = vmIn('Halted')
 const ADMIN = { id: 'admin', permission: 'admin' }
 const OPERATOR = { id: 'operator', email: 'op@example.org', permission: 'none' }
 
-function createGuards() {
+function createGuards(emit = () => {}) {
   const objects = { [POOL.id]: POOL, [POOL_2.id]: POOL_2 }
   // XO throws no such object for an unknown id
   const app = {
+    emit,
     getObject(id) {
       if (objects[id] === undefined) {
         throw new Error(`no such object ${id}`)
@@ -146,10 +147,12 @@ describe('placement guards', () => {
   })
 
   it('lets a user the guard allows override it, and logs it as a warning', async () => {
-    const guards = createGuards()
+    const audit = []
+    const guards = createGuards((topic, name, data) => audit.push([topic, name, data.outcome, data.userId]))
     guards.registerPlacementGuard(refusing({ mayBypass: user => user.id === 'operator' }).guard)
     logs.length = 0
     await guards.checkPlacement({ operation: 'start', user: OPERATOR, vm: HALTED, host: HOST, bypass: true })
+    assert.deepEqual(audit, [['xo:audit', 'placementGuard', 'overridden', 'operator']])
     assert.equal(logs.length, 1)
     assert.equal(logs[0].level, 40)
     assert.equal(logs[0].namespace, 'xo:placement-guards')

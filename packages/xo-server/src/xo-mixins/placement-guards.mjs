@@ -135,6 +135,20 @@ export default class PlacementGuards {
         )
         allowed = decided?.answer === true
       }
+      try {
+        this._app.emit('xo:audit', 'placementGuard', {
+          userId: user?.id,
+          userName: user?.email ?? user?.name,
+          operation,
+          guard: guard.name,
+          vmId: vm.id,
+          hostId: refusedHost?.id,
+          poolId: pool.id,
+          outcome: !bypass ? 'refused' : allowed ? 'overridden' : 'overrideDenied',
+        })
+      } catch (error) {
+        log.warn('recording placement decision', { error })
+      }
       if (!bypass) {
         placementRefused({
           operation,
