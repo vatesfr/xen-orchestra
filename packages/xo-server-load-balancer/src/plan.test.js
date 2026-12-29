@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import { strict as assert } from 'node:assert'
 
-import Plan from './plan.js'
+import Plan, { computeAverage } from './plan.js'
 
 function createPlan() {
   const plan = new Plan(undefined, undefined, undefined, {})
@@ -68,5 +68,35 @@ describe('Plan', function () {
         assert.deepEqual(plan._computeCoalitions(test.vms, test.affinityTags), test.expectedResult)
       })
     }
+  })
+})
+
+describe('computeAverage', function () {
+  it('returns undefined when there are no values', function () {
+    assert.equal(computeAverage(undefined), undefined)
+  })
+
+  it('counts zeros as real values', function () {
+    assert.equal(computeAverage([0, 0, 3]), 1)
+  })
+
+  it('ignores missing points', function () {
+    assert.equal(computeAverage([null, 2, null, 4]), 3)
+  })
+
+  it('returns 0 for an idle window, not NaN', function () {
+    assert.equal(computeAverage([1, 0, 0], 2), 0)
+  })
+
+  it('returns undefined instead of NaN when all points are missing', function () {
+    assert.equal(computeAverage([1, null, null], 2), undefined)
+  })
+
+  it('only uses the last nPoints values', function () {
+    assert.equal(computeAverage([10, 1, 3], 2), 2)
+  })
+
+  it('uses all values when nPoints exceeds their count', function () {
+    assert.equal(computeAverage([1, 3], 30), 2)
   })
 })

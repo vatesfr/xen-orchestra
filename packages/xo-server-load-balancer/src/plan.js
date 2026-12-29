@@ -57,7 +57,9 @@ export const debugVmToHostAffinity = str => debug(`vm-to-host affinity: ${str}`)
 // Averages.
 // ===================================================================
 
-function computeAverage(values, nPoints) {
+// missing points (null) are ignored, but 0 is a real value
+// returns undefined instead of NaN when there are no usable points
+export function computeAverage(values, nPoints) {
   if (values === undefined) {
     return
   }
@@ -66,19 +68,18 @@ function computeAverage(values, nPoints) {
   let tot = 0
 
   const { length } = values
-  const start = nPoints !== undefined ? length - nPoints : 0
+  const start = nPoints !== undefined ? Math.max(0, length - nPoints) : 0
 
   for (let i = start; i < length; i++) {
     const value = values[i]
 
-    sum += value || 0
-
-    if (value) {
+    if (Number.isFinite(value)) {
+      sum += value
       tot += 1
     }
   }
 
-  return sum / tot
+  return tot === 0 ? undefined : sum / tot
 }
 
 function computeResourcesAverage(objects, objectsStats, nPoints) {
