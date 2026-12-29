@@ -1054,6 +1054,116 @@ test('it preserves VDI directory when handler.list() throws during lineage init'
   assert.ok(remaining.includes('snapshot.vhd'), 'VHD must survive when handler.list() throws during lineage init')
 })
 
+describe('unreadable backup metadata', () => {
+  // a VM backed up 3 times: a full and 2 deltas of the same disk, one metadata per backup
+  async function setupChain() {
+    const full = await generateVhd(`${basePath}/1-full.vhd`, { blocks: [0, 1] })
+    const delta1 = await generateVhd(`${basePath}/2-delta.vhd`, {
+      header: { parentUnicodeName: '1-full.vhd', parentUuid: full.footer.uuid },
+      blocks: [1],
+    })
+    await generateVhd(`${basePath}/3-delta.vhd`, {
+      header: { parentUnicodeName: '2-delta.vhd', parentUuid: delta1.footer.uuid },
+      blocks: [2],
+    })
+    for (const [n, vhd] of [
+      [1, '1-full.vhd'],
+      [2, '2-delta.vhd'],
+      [3, '3-delta.vhd'],
+    ]) {
+      await handler.writeFile(
+        `${rootPath}/backup-${n}.json`,
+        JSON.stringify({ mode: 'delta', vhds: { vdi: `${relativePath}/${vhd}` } })
+      )
+    }
+  }
+
+  // runs cleanVm as reclaim space does, while reading `failingMetadata` fails with a transient error
+  async function cleanVmWithUnreadable(failingMetadata) {
+    const originalReadFile = handler.readFile.bind(handler)
+    handler.readFile = async (path, opts) => {
+      if (typeof path === 'string' && path.endsWith(failingMetadata)) {
+        throw Object.assign(new Error('Simulated transient storage error'), { code: 'EIO' })
+      }
+      return originalReadFile(path, opts)
+    }
+    const warnings = []
+    try {
+      await VmBackupDirectory.cleanVm(handler, rootPath, {
+        remove: true,
+        merge: true,
+        logWarn: message => warnings.push(message),
+        logInfo: () => {},
+      })
+    } finally {
+      handler.readFile = originalReadFile
+    }
+    return warnings
+  }
+
+  const listMetadata = async () => (await handler.list(rootPath)).filter(file => file.endsWith('.json')).sort()
+
+  test('it keeps the newest backup and its disk when its metadata cannot be read', async () => {
+    await setupChain()
+
+    const warnings = await cleanVmWithUnreadable('backup-3.json')
+
+    assert.deepEqual(await listMetadata(), ['backup-1.json', 'backup-2.json', 'backup-3.json'])
+    assert.deepEqual((await handler.list(basePath)).sort(), ['1-full.vhd', '2-delta.vhd', '3-delta.vhd'])
+    assert.ok(
+      warnings.includes('some backup metadata could not be loaded, orphan VDI directories will not be deleted'),
+      'skipping the deletion of orphan VDI directories must be logged'
+    )
+  })
+
+  test('it does not merge the disk of a backup whose metadata cannot be read', async () => {
+    await setupChain()
+
+    await cleanVmWithUnreadable('backup-2.json')
+
+    assert.deepEqual(await listMetadata(), ['backup-1.json', 'backup-2.json', 'backup-3.json'])
+    assert.deepEqual((await handler.list(basePath)).sort(), ['1-full.vhd', '2-delta.vhd', '3-delta.vhd'])
+  })
+
+  test('it keeps the only backup of a disk when its metadata cannot be read', async () => {
+    await generateVhd(`${basePath}/1-full.vhd`, { blocks: [0] })
+    await handler.writeFile(
+      `${rootPath}/backup-1.json`,
+      JSON.stringify({ mode: 'delta', vhds: { vdi: `${relativePath}/1-full.vhd` } })
+    )
+
+    await cleanVmWithUnreadable('backup-1.json')
+
+    assert.deepEqual(await listMetadata(), ['backup-1.json'])
+    assert.deepEqual(await handler.list(basePath), ['1-full.vhd'])
+  })
+
+  test('it cleans normally once the metadata can be read again', async () => {
+    await setupChain()
+    await cleanVmWithUnreadable('backup-3.json')
+
+    const warnings = []
+    await VmBackupDirectory.cleanVm(handler, rootPath, {
+      remove: true,
+      merge: true,
+      logWarn: message => warnings.push(message),
+      logInfo: () => {},
+    })
+
+    assert.deepEqual(await listMetadata(), ['backup-1.json', 'backup-2.json', 'backup-3.json'])
+    assert.deepEqual((await handler.list(basePath)).sort(), ['1-full.vhd', '2-delta.vhd', '3-delta.vhd'])
+    assert.ok(!warnings.some(message => message.startsWith('Issue loading')))
+  })
+
+  test('it still removes a metadata file that is not valid JSON', async () => {
+    await handler.writeFile(`${rootPath}/invalid.json`, '{ not json')
+
+    await VmBackupDirectory.cleanVm(handler, rootPath, { remove: true, logWarn: () => {}, logInfo: () => {} })
+
+    assert.deepEqual(await listMetadata(), [])
+  })
+})
+
 test('it does not create nor warn about the cache when none existed, even with a count mismatch', async () => {
   // a referenced disk + its metadata, but no cache.json.gz on disk
   await generateVhd(`${basePath}/diskA1.vhd`)
