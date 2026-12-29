@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import { strict as assert } from 'node:assert'
 
-import Plan, { computeAverage } from './plan.js'
+import Plan, { computeAverage, computeAverageCpu, hasValidAverages } from './plan.js'
 
 function createPlan() {
   const plan = new Plan(undefined, undefined, undefined, {})
@@ -98,5 +98,41 @@ describe('computeAverage', function () {
 
   it('uses all values when nPoints exceeds their count', function () {
     assert.equal(computeAverage([1, 3], 30), 2)
+  })
+})
+
+describe('computeAverageCpu', function () {
+  it('weights hosts by their number of CPUs', function () {
+    assert.equal(computeAverageCpu({ a: { cpu: 10, nCpus: 1 }, b: { cpu: 40, nCpus: 2 } }), 30)
+  })
+
+  it('ignores hosts with missing stats', function () {
+    assert.equal(
+      computeAverageCpu({
+        a: { cpu: 10, nCpus: 4 },
+        noCpu: { cpu: undefined, nCpus: 4 },
+        nanCpu: { cpu: NaN, nCpus: 4 },
+        noCpus: { cpu: 50, nCpus: 0 },
+      }),
+      10
+    )
+  })
+
+  it('returns undefined instead of NaN when no host has stats', function () {
+    assert.equal(computeAverageCpu({}), undefined)
+    assert.equal(computeAverageCpu({ a: { cpu: undefined, nCpus: 4 } }), undefined)
+  })
+})
+
+describe('hasValidAverages', function () {
+  it('accepts finite values, including 0', function () {
+    assert.equal(hasValidAverages({ cpu: 0, memory: 12 }, 'cpu', 'memory'), true)
+  })
+
+  it('rejects undefined, NaN or missing values', function () {
+    assert.equal(hasValidAverages(undefined, 'cpu'), false)
+    assert.equal(hasValidAverages({ cpu: undefined }, 'cpu'), false)
+    assert.equal(hasValidAverages({ cpu: NaN }, 'cpu'), false)
+    assert.equal(hasValidAverages({ cpu: 1 }, 'cpu', 'memory'), false)
   })
 })

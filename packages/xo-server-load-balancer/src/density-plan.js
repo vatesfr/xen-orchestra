@@ -1,6 +1,6 @@
 import { cloneDeep, filter, intersection, keyBy } from 'lodash'
 
-import Plan from './plan'
+import Plan, { hasValidAverages } from './plan'
 import { debug as debugP } from './utils'
 
 export const debug = str => debugP(`density: ${str}`)
@@ -122,6 +122,14 @@ export default class DensityPlan extends Plan {
 
     const vmsAverages = await this._getVmsAverages(vms, { [host.id]: host })
 
+    // the host can only be emptied if a destination is found for each of its VMs
+    for (const vm of vms) {
+      if (!hasValidAverages(vmsAverages[vm.id], 'cpu', 'memory')) {
+        debug(`VM (${vm.id}) of Host (${hostId}) has missing stats.`)
+        return
+      }
+    }
+
     // Sort vms by amount of memory. (+ -> -)
     vms.sort((a, b) => vmsAverages[b.id].memory - vmsAverages[a.id].memory)
 
@@ -161,7 +169,7 @@ export default class DensityPlan extends Plan {
       // Simulate the VM move on a destinations set.
       for (const subDestinations of destinations) {
         const eligibleDestinations = filter(subDestinations, host => {
-          if (host == null) {
+          if (host == null || !hasValidAverages(hostsAverages[host.id], 'cpu', 'memoryFree')) {
             return false
           }
           const params = { vm, sourceHostId: hostId, destinationHostId: host.id }

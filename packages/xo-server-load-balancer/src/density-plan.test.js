@@ -8,7 +8,7 @@ const POOL_ID = 'pool'
 
 const series = value => Array(30).fill(value)
 
-const createHost = (id, { memoryFree }) => ({
+const createHost = (id, { memoryFree, cpu = 5 }) => ({
   id,
   _xapiId: id,
   type: 'host',
@@ -18,10 +18,11 @@ const createHost = (id, { memoryFree }) => ({
   enabled: true,
   powerOnMode: 'wake-on-lan',
   CPUs: { cpu_count: '4' },
-  stats: { cpus: [series(5)], memory: series(64 * GiB), memoryFree: series(memoryFree) },
+  tags: [],
+  stats: { cpus: [series(cpu)], memory: series(64 * GiB), memoryFree: series(memoryFree) },
 })
 
-const createVm = (id, hostId, { memory, tags = [] }) => ({
+const createVm = (id, hostId, { memory, tags = [], cpu = 1 }) => ({
   id,
   _xapiId: id,
   type: 'VM',
@@ -30,11 +31,11 @@ const createVm = (id, hostId, { memory, tags = [] }) => ({
   power_state: 'Running',
   xenTools: true,
   tags,
-  stats: { cpus: [series(1)], memory: series(memory) },
+  stats: { cpus: [series(cpu)], memory: series(memory) },
 })
 
 // Runs a density plan on a fake pool and returns the VMs moved and the hosts shut down.
-async function runPlan({ hosts, vms, ignoredVmTags = [] }) {
+async function runPlan({ hosts, vms, ignoredVmTags = [], config = {} }) {
   const objects = { [POOL_ID]: { id: POOL_ID, type: 'pool', master: 'master' } }
   for (const object of [...hosts, ...vms]) {
     objects[object.id] = object
@@ -63,7 +64,7 @@ async function runPlan({ hosts, vms, ignoredVmTags = [] }) {
   }
 
   const globalOptions = { ignoredVmTags: new Set(ignoredVmTags), migrationCooldown: 0, migrationHistory: new Map() }
-  await new DensityPlan(xo, 'density', [POOL_ID], {}, globalOptions, fn => fn()).execute()
+  await new DensityPlan(xo, 'density', [POOL_ID], config, globalOptions, fn => fn()).execute()
 
   return { moved, shutdown }
 }
@@ -110,5 +111,44 @@ describe('DensityPlan', function () {
       ],
     })
     assert.deepEqual(result, { moved: ['vm3'], shutdown: ['host2'] })
+  })
+
+  it('does not empty a host running a VM without stats', async function () {
+    const result = await runPlan({
+      hosts: [createHost('master', { memoryFree: 32 * GiB }), createHost('host1', { memoryFree: 50 * GiB })],
+      vms: [
+        createVm('vm1', 'host1', { memory: 4 * GiB }),
+        createVm('noStats', 'host1', { memory: 4 * GiB, cpu: null }),
+      ],
+    })
+    assert.deepEqual(result, { moved: [], shutdown: [] })
+  })
+
+  it('does not migrate VMs to a host without stats', async function () {
+    const result = await runPlan({
+      hosts: [createHost('master', { memoryFree: 32 * GiB, cpu: null }), createHost('host1', { memoryFree: 50 * GiB })],
+      vms: [createVm('vm1', 'host1', { memory: 4 * GiB })],
+    })
+    assert.deepEqual(result, { moved: [], shutdown: [] })
+  })
+
+  it('does not migrate a VM without stats to satisfy affinity', async function () {
+    const run = noStatsCpu =>
+      runPlan({
+        hosts: [
+          createHost('master', { memoryFree: 2 * GiB }),
+          // the affinity destination is the host with the least free memory
+          createHost('host1', { memoryFree: 3 * GiB }),
+          createHost('host2', { memoryFree: 4 * GiB }),
+        ],
+        vms: [
+          createVm('vm1', 'host1', { memory: GiB, tags: ['group'] }),
+          createVm('vm2', 'host2', { memory: GiB, tags: ['group'], cpu: noStatsCpu }),
+        ],
+        config: { affinityTags: ['group'] },
+      })
+
+    assert.ok((await run(1)).moved.includes('vm2'), 'control: VM with stats is migrated')
+    assert.ok(!(await run(null)).moved.includes('vm2'), 'VM without stats is not migrated')
   })
 })
