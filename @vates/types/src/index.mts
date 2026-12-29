@@ -9,3 +9,5 @@ export * from './lib/xen-orchestra-v2v.mjs'
 export * from './lib/complex-matcher.mjs'
 export * from './lib/rest-api.mjs'
 export * from './lib/xen-orchestra-vmware-explorer.mjs'
+// `@xen-orchestra/hyperv-explorer` is typed: the shape of its inventory is not declared a second time
+export type { HypervInventory, HypervVm, HypervVmDisk, HypervVmNic } from '@xen-orchestra/hyperv-explorer'

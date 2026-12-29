@@ -99,10 +99,10 @@ import { BASE_URL, escapeUnsafeComplexMatcher, NDJSON_CONTENT_TYPE } from '../he
 import { messageIds, partialMessages } from '../open-api/oa-examples/message.oa-example.mjs'
 import type { CreateActionReturnType } from '../abstract-classes/base-controller.mjs'
 import { NetworkService } from '../networks/network.service.mjs'
-import { v2vStartResult } from '../open-api/oa-examples/v2v.oa-example.mjs'
-import { V2V_TASK_PROPERTY } from '@vates/types'
+import { v2vHypervStartResult, v2vStartResult } from '../open-api/oa-examples/v2v.oa-example.mjs'
+import { V2V_PLATFORM, V2V_TASK_PROPERTY } from '@vates/types'
 import { V2vService, V2V_TASK_NAME } from '../v2v/v2v.service.mjs'
-import type { V2vStartBody, V2vStartResult } from '../v2v/v2v.type.mjs'
+import type { V2vPlatform, V2vStartBody, V2vStartResult } from '../v2v/v2v.type.mjs'
 
 @Route('pools')
 @Security('*')
@@ -668,17 +668,75 @@ export class PoolController extends XapiXoController<XoPool> {
   @Response(notFoundResp.status, notFoundResp.description)
   @Response(invalidParametersResp.status, invalidParametersResp.description)
   @Response(internalServerErrorResp.status, internalServerErrorResp.description)
-  async importVmsFromVmware(
+  importVmsFromVmware(
     @Path() id: string,
     @Body() body: V2vStartBody,
     @Query() sync?: boolean
   ): CreateActionReturnType<V2vStartResult> {
-    const poolId = id as XoPool['id']
+    return this.#importVms(V2V_PLATFORM.VMWARE, id as XoPool['id'], body, sync)
+  }
+
+  /**
+   * Imports a list of VMs from a Hyper-V host into this pool, with the same body, checks and task as
+   * `import_vms_from_vmware`. A VM already partially imported on this pool is resumed with a delta, otherwise
+   * it is imported entirely. With `stopSource`, the source VM is stopped before the last delta, which
+   * completes the import.
+   *
+   * The host is reached through WinRM over HTTP (port 5985 by default, `skipSslCheck` is ignored), with an
+   * administrator account. The disks are read from its SMB shares, which XO mounts: see the `smb` entry of
+   * `GET /v2v/status`.
+   *
+   * Each disk goes to the SR given for its key in `disks` (e.g. `scsi0:0`, as listed by
+   * `POST /v2v/inventory`), each network card to the network given for its key in `nics` (the id of the
+   * adapter), the others to the defaults.
+   *
+   * With `startVm`, the VM is started once the import is complete. `docking` is not supported for a Hyper-V
+   * source yet.
+   *
+   * The request is checked before the import starts: 422 with the list of the problems. On top of the checks of
+   * `import_vms_from_vmware`, a VM is refused when it is saved or paused, when it has no disk, or when one
+   * of its disks is a pass-through disk, is shared, cannot be read by the host, or is not a VHDX file (a VHD
+   * has to be converted with `Convert-VHD` first).
+   *
+   * The task result is the UUID of the XCP-ng VM, by Hyper-V VM id.
+   *
+   * No ACL privilege covers this route: it is restricted to administrators.
+   *
+   * @example id "355ee47d-ff4c-4924-3db2-fd86ae629677"
+   * @example body { "connection": { "host": "hyperv.example.org", "username": "EXAMPLE\\administrator", "password": "secret" }, "defaults": { "sr": "c4284e12-37c9-7967-b9e8-83ef229c3e03", "network": "6b6ca0f5-6611-0636-4b0a-1fb1c815e898", "template": "0f3b3b5d-ef02-4fb5-9b7a-d4a2e5eb8e14", "stopSource": true }, "vms": [{ "id": "1e8398fc-336c-4f87-a41a-287049c48c5f" }], "concurrency": 2 }
+   */
+  @Example(taskLocation)
+  @Example(v2vHypervStartResult)
+  // the body carries the credentials of the source
+  @Extension('x-mcp-exposure', 'deny')
+  @Post('{id}/actions/import_vms_from_hyperv')
+  @Middlewares(json())
+  @Tags('v2v')
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(200, 'OK')
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(invalidParametersResp.status, invalidParametersResp.description)
+  @Response(internalServerErrorResp.status, internalServerErrorResp.description)
+  importVmsFromHyperv(
+    @Path() id: string,
+    @Body() body: V2vStartBody,
+    @Query() sync?: boolean
+  ): CreateActionReturnType<V2vStartResult> {
+    return this.#importVms(V2V_PLATFORM.HYPERV, id as XoPool['id'], body, sync)
+  }
+
+  async #importVms(
+    platform: V2vPlatform,
+    poolId: XoPool['id'],
+    body: V2vStartBody,
+    sync: boolean | undefined
+  ): CreateActionReturnType<V2vStartResult> {
     // 404 before anything is read from the source
     this.getObject(poolId)
-    const plans = await this.#v2vService.prepareStart(body)
+    const plans = await this.#v2vService.prepareStart(body, platform)
 
-    return this.createAction<V2vStartResult>(task => this.#v2vService.start(task, body, plans), {
+    return this.createAction<V2vStartResult>(task => this.#v2vService.start(task, body, plans, platform), {
       sync,
       taskProperties: {
         name: V2V_TASK_NAME,

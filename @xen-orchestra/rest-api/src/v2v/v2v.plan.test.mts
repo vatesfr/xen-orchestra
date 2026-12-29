@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { VmwareVm, XoV2vStartPayload, XoV2vStartPayloadVm } from '@vates/types'
+import type {
+  HypervVm,
+  HypervVmDisk,
+  VmwareVm,
+  XoV2vInventoryPayload,
+  XoV2vStartPayload,
+  XoV2vStartPayloadVm,
+} from '@vates/types'
 
-import { planMigration } from './v2v.plan.mjs'
-import type { V2vStartBody, V2vStartVm } from './v2v.type.mjs'
+import { planMigration, toPlannableHypervVm } from './v2v.plan.mjs'
+import type { V2vInventoryBody, V2vStartBody, V2vStartVm } from './v2v.type.mjs'
 
 // The front builds its request as `XoV2vStartPayload`, which cannot be the body of the route itself: its ids are
 // branded, which tsoa would validate as objects. Checked here at build time instead: the payload must be accepted,
@@ -14,6 +21,9 @@ type ExtraKeys =
   | Exclude<keyof XoV2vStartPayload, keyof V2vStartBody>
   | Exclude<keyof XoV2vStartPayloadVm, keyof V2vStartVm>
 export const noExtraKeyInFrontPayload: [ExtraKeys] extends [never] ? true : false = true
+// same for the platforms the front can ask the inventory of: each one must be accepted by the route
+const frontInventoryPayload = {} as XoV2vInventoryPayload
+export const acceptedFrontInventoryPayload: V2vInventoryBody = frontInventoryPayload
 
 const sourceVm = (id: string, { disks = ['scsi0:0'], nics = ['4000'] } = {}): VmwareVm => ({
   id,
@@ -179,5 +189,135 @@ describe('planMigration', function () {
       result.plans.map(({ id }) => id),
       ['vm-2']
     )
+  })
+})
+
+const hypervDisk = (disk: Partial<HypervVmDisk> = {}): HypervVmDisk => ({
+  key: 'scsi0:0',
+  label: 'Hard Drive',
+  controllerType: 'SCSI',
+  controllerNumber: 0,
+  controllerLocation: 0,
+  capacity: 1,
+  chainPaths: ['C:\\vms\\disk.vhdx'],
+  format: 'vhdx',
+  isPassThrough: false,
+  isShared: false,
+  ...disk,
+})
+
+const hypervVm = (vm: Partial<HypervVm> = {}): HypervVm => ({
+  id: 'vm-1',
+  name: 'name of vm-1',
+  notes: '',
+  state: 'Off',
+  powerState: 'poweredOff',
+  generation: 2,
+  firmware: 'uefi',
+  secureBoot: false,
+  cpus: 1,
+  memory: 1,
+  checkpointCount: 0,
+  disks: [hypervDisk()],
+  nics: [],
+  ...vm,
+})
+
+const planHyperv = (vm: HypervVm, body: Partial<V2vStartBody> = {}) =>
+  planMigration(makeBody(body), new Map([[vm.id, toPlannableHypervVm(vm)]]))
+
+describe('planMigration of Hyper-V VMs', function () {
+  it('plans a VM as it plans a VMware one', function () {
+    const result = planHyperv(hypervVm({ state: 'Running', powerState: 'poweredOn' }), {
+      vms: [{ id: 'vm-1', disks: { 'scsi0:0': 'sr-2' }, stopSource: true, startVm: true }],
+    })
+
+    assert.deepEqual(result.problems, [])
+    assert.deepEqual(result.plans, [
+      {
+        id: 'vm-1',
+        name: 'name of vm-1',
+        sr: 'sr-1',
+        network: 'net-1',
+        disks: { 'scsi0:0': 'sr-2' },
+        nics: {},
+        template: 'tpl-1',
+        stopSource: true,
+        docking: false,
+        startVm: true,
+      },
+    ])
+  })
+
+  it('keeps the checks which do not depend on the platform', function () {
+    const result = planHyperv(hypervVm({ state: 'Running', powerState: 'poweredOn' }), {
+      vms: [{ id: 'vm-1', tags: ['migrated-from:hyperv'], startVm: true }, { id: 'vm-1' }, { id: 'vm-unknown' }],
+    })
+
+    assert.deepEqual(result.problems, [
+      { vm: 'vm-1', field: 'tags', message: 'setting tags is not supported yet' },
+      {
+        vm: 'vm-1',
+        field: 'startVm',
+        message: 'the VM can only be started after a complete import: stop the source, or use stopSource',
+      },
+      { vm: 'vm-1', field: undefined, message: 'the VM is listed more than once' },
+      { vm: 'vm-unknown', field: undefined, message: 'no such VM on the source' },
+    ])
+  })
+
+  it('refuses the disks which cannot be imported, with the first reason of each', function () {
+    const result = planHyperv(
+      hypervVm({
+        disks: [
+          hypervDisk({ key: 'scsi0:0', capacity: undefined, chainPaths: [], format: undefined, isPassThrough: true }),
+          hypervDisk({ key: 'scsi0:1', format: 'vhdset', isShared: true }),
+          hypervDisk({ key: 'scsi0:2', format: undefined, error: 'the file is missing' }),
+          hypervDisk({ key: 'ide0:0', format: 'vhd' }),
+          hypervDisk({ key: 'ide0:1' }),
+        ],
+      })
+    )
+
+    assert.deepEqual(result.plans, [])
+    assert.deepEqual(
+      result.problems.map(({ field }) => field),
+      ['disks', 'disks', 'disks', 'disks']
+    )
+    assert.deepEqual(messagesOf(result), [
+      'the disk scsi0:0 is a pass-through disk, which cannot be imported',
+      'the disk scsi0:1 is shared, which cannot be imported',
+      'the disk scsi0:2 cannot be read by the host: the file is missing',
+      'the disk ide0:0 is not a VHDX file (vhd): convert it with Convert-VHD',
+    ])
+  })
+
+  it('refuses a VM without any disk', function () {
+    const result = planHyperv(hypervVm({ disks: [] }))
+
+    assert.deepEqual(result.problems, [{ vm: 'vm-1', field: 'disks', message: 'the VM has no disk' }])
+  })
+
+  it('refuses a VM which is neither running nor stopped', function () {
+    const result = planHyperv(hypervVm({ state: 'Saved', powerState: 'suspended' }), {
+      vms: [{ id: 'vm-1', stopSource: true }],
+    })
+
+    assert.deepEqual(messagesOf(result), ['the VM is saved: start it or shut it down before importing it'])
+  })
+
+  it('refuses the docking, whatever the state of the VM', function () {
+    const refused = planHyperv(hypervVm({ state: 'Running', powerState: 'poweredOn' }), {
+      defaults: { sr: 'sr-1', network: 'net-1', template: 'tpl-1', docking: true },
+    })
+    const accepted = planHyperv(hypervVm(), {
+      defaults: { sr: 'sr-1', network: 'net-1', template: 'tpl-1', docking: true },
+      vms: [{ id: 'vm-1', docking: false }],
+    })
+
+    assert.deepEqual(refused.problems, [
+      { vm: 'vm-1', field: 'docking', message: 'docking is not supported for a Hyper-V source yet' },
+    ])
+    assert.deepEqual(accepted.problems, [])
   })
 })

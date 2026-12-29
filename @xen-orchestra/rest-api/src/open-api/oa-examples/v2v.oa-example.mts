@@ -1,5 +1,6 @@
 export const v2vStatus = {
   vectura: { status: 'success' },
+  smb: { status: 'success' },
 }
 
 export const v2vInventory = {
@@ -58,6 +59,63 @@ export const v2vInventory = {
   ],
 }
 
+export const v2vHypervInventory = {
+  product: 'Microsoft Windows Server 2022 Datacenter',
+  version: '10.0.20348',
+  datacenters: [],
+  clusters: [],
+  hosts: [{ id: 'HYPERV-01', name: 'HYPERV-01' }],
+  datastores: [{ id: 'C:', name: 'C:', type: '', capacity: 0, free: 0, hostIds: ['HYPERV-01'] }],
+  portGroups: [
+    { id: '5d745ecf-993d-4e6c-93c9-e65b704c3ccb', name: 'external' },
+    { id: '5d745ecf-993d-4e6c-93c9-e65b704c3ccb/vlan-12', name: 'external', vlan: 12 },
+  ],
+  vms: [
+    {
+      id: '1e8398fc-336c-4f87-a41a-287049c48c5f',
+      instanceUuid: '1e8398fc-336c-4f87-a41a-287049c48c5f',
+      name: 'web-01',
+      description: '',
+      powerState: 'poweredOn',
+      hostId: 'HYPERV-01',
+      nCpus: 2,
+      memory: 4294967296,
+      firmware: 'uefi',
+      secureBoot: true,
+      datastoreIds: ['C:'],
+      snapshotCount: 1,
+      currentSnapshotId: 'd7e2688f-a055-41ba-bda8-05edc3c1f97e',
+      disks: [
+        {
+          key: 'scsi0:0',
+          label: 'Hard Drive on SCSI controller number 0 at location 0',
+          datastoreId: 'C:',
+          capacity: 42949672960,
+          mode: 'persistent',
+          isRdm: false,
+          isEncrypted: false,
+          chainPaths: [
+            'C:\\HyperV\\web-01\\web-01.vhdx',
+            'C:\\HyperV\\web-01\\web-01_04EE9BB8-9893-40B3-892B-47EBF0253221.avhdx',
+          ],
+        },
+      ],
+      nics: [
+        {
+          key: '034E22FB-2B6B-403F-A70C-ACED5CEC5955',
+          label: 'Network Adapter',
+          portGroupId: '5d745ecf-993d-4e6c-93c9-e65b704c3ccb/vlan-12',
+          macAddress: '00:15:5d:01:42:01',
+        },
+      ],
+    },
+  ],
+}
+
 export const v2vStartResult = {
   'vm-1042': '9d0d04f7-bb1f-8292-3294-17c6371827c5',
+}
+
+export const v2vHypervStartResult = {
+  '1e8398fc-336c-4f87-a41a-287049c48c5f': '9d0d04f7-bb1f-8292-3294-17c6371827c5',
 }
