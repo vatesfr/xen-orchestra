@@ -50,7 +50,7 @@
 - [Plugins/Load balancer] In density mode, a host running a VM with one of the "Ignored VM tags" is no longer evacuated and shut down, and a host which cannot be emptied no longer prevents the next ones from being emptied (PR [#11148](https://github.com/vatesfr/xen-orchestra/pull/11148))
 - [Console] A user with RBAC privileges can open the consoles of the VMs and hosts, with the `console` action of the `vm` and `host` resources. Without it, the console tab is shown as restricted (PR [#11115](https://github.com/vatesfr/xen-orchestra/pull/11115))
 - [Query builder] Remove "is empty" and "is not empty" operators from numeric filters, as they considered 0 as empty (PR [#10692](https://github.com/vatesfr/xen-orchestra/pull/10692))
-- [Self service] VMs restored from a backup and replicated VMs are no longer in the resource set of the original VM, which made its quotas inaccurate. Warm migrated VMs stay in their resource set
+- [Backup] VMs restored from a backup and replicated VMs are no longer in the resource set of the original VM (PR [#11166](https://github.com/vatesfr/xen-orchestra/pull/11166))
 
 ### Packages to release
 
