@@ -1,0 +1,56 @@
+{
+  "name": "@vates/winrm",
+  "version": "0.0.0",
+  "main": "dist/index.mjs",
+  "types": "dist/index.d.mts",
+  "license": "ISC",
+  "private": false,
+  "type": "module",
+  "description": "Run PowerShell scripts on a default-configured Windows host over WinRM (HTTP, NTLM, encrypted messages)",
+  "keywords": [
+    "winrm",
+    "ws-management",
+    "wsman",
+    "powershell",
+    "ntlm",
+    "hyper-v",
+    "windows"
+  ],
+  "dependencies": {
+    "@vates/ntlm": "^0.0.0",
+    "@xen-orchestra/log": "^1.0.0",
+    "fast-xml-parser": "^4.0.0",
+    "promise-toolbox": "^0.21.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.19.0",
+    "@types/node": "^22.0",
+    "rimraf": "^6.0.1",
+    "typescript": "~5.6",
+    "typescript-eslint": "^8.61.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "clean": "rimraf dist/",
+    "dev": "tsc --watch",
+    "postversion": "npm publish --access public",
+    "prebuild": "rimraf dist/",
+    "predev": "yarn run prebuild",
+    "test": "tsc && node --test \"dist/**/*.test.mjs\"",
+    "test-integration": "tsc && node --test \"dist/**/*.integ.mjs\""
+  },
+  "homepage": "https://github.com/vatesfr/xen-orchestra/tree/master/@vates/winrm",
+  "bugs": "https://github.com/vatesfr/xen-orchestra/issues",
+  "repository": {
+    "directory": "@vates/winrm",
+    "type": "git",
+    "url": "https://github.com/vatesfr/xen-orchestra.git"
+  },
+  "author": {
+    "name": "Vates SAS",
+    "url": "https://vates.fr"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
