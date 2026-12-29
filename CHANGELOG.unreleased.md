@@ -24,6 +24,7 @@
 - [XO6/Treeview] Group the halted and suspended VMs of each pool that are on no host under "Inactive VMs", collapsed by default (PR [#11158](https://github.com/vatesfr/xen-orchestra/pull/11158))
 - [XO6/Tasks] Abort a running backup, replication or mirror backup job, and stop its cleanup, from the side panel of its task (PR [#11094](https://github.com/vatesfr/xen-orchestra/pull/11094))
 - [XO6/VMs] Choose the columns shown in the VMs table from the "Properties" button of its actions column, and keep this choice in the browser (PR [#11123](https://github.com/vatesfr/xen-orchestra/pull/11123))
+- [XO6/Tables] The column headers stay visible while scrolling through a table (PR [#11167](https://github.com/vatesfr/xen-orchestra/pull/11167))
 - [REST API] New WebSocket endpoints `GET /rest/v0/vms/{id}/console` and `GET /rest/v0/hosts/{id}/console` to open the console of a VM or of a host, with the new RBAC actions `vm: console` and `host: console` (PR [#11114](https://github.com/vatesfr/xen-orchestra/pull/11114))
 - [XO6/Pool] Network creation forms: new titles, VLAN and MTU validation, and a "Create anyway" button when a warning is displayed (PR [#10374](https://github.com/vatesfr/xen-orchestra/pull/10374))
 
