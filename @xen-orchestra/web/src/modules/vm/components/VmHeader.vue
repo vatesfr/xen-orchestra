@@ -23,7 +23,7 @@
       </UiTabItem>
     </RouterLink>
     <RouterLink v-slot="{ isActive, href }" :to="{ name: '/vm/[id]/console', params: { id: vm.id } }" custom>
-      <UiTabItem :active="isActive" :href tag="a">
+      <UiTabItem :active="isActive" :href :restricted="isConsoleRestricted" tag="a">
         {{ t('console') }}
       </UiTabItem>
     </RouterLink>
@@ -66,9 +66,10 @@
 </template>
 
 <script lang="ts" setup>
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import VmHeaderActions from '@/modules/vm/components/actions/VmHeaderActions.vue'
 import { useXoVmUtils } from '@/modules/vm/composables/xo-vm-utils.composable.ts'
-import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { type FrontXoVm, vmFields } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { getVmIcon } from '@/modules/vm/utils/xo-vm.util.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import TabList from '@core/components/tab-list/TabList.vue'
@@ -86,4 +87,10 @@ const { t } = useI18n()
 const { hasPendingOperation, currentOperation, iconTooltip } = useXoVmUtils(() => vm)
 
 const vmIcon = computed(() => getVmIcon(vm))
+
+const { cannot } = useCurrentUserPrivileges()
+
+const isConsoleRestricted = computed(() =>
+  cannot({ resource: 'vm', action: 'console', objects: vm, knownFields: vmFields })
+)
 </script>

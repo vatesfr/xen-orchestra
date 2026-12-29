@@ -2,6 +2,7 @@
 <template>
   <component
     :is="resolvedTag"
+    v-restricted="restricted"
     :class="className"
     class="ui-tab-item"
     :href="resolvedHref"
@@ -15,16 +16,19 @@
 
 <script lang="ts" setup>
 import { useDisabled } from '@core/composables/disabled.composable.ts'
+import { vRestricted } from '@core/directives/restricted.directive.ts'
 import { useUiStore } from '@core/stores/ui.store.ts'
 import { computed } from 'vue'
 
 const {
   tag: rawTag = 'span',
   disabled,
+  restricted,
   active,
   href: rawHref,
 } = defineProps<{
   disabled?: boolean
+  restricted?: boolean
   active?: boolean
   tag?: string
   href?: string
@@ -35,7 +39,7 @@ const uiStore = useUiStore()
 const isDisabled = useDisabled(() => disabled)
 
 const resolvedTag = computed(() => {
-  if (isDisabled.value || (rawTag === 'a' && !rawHref)) {
+  if (isDisabled.value || restricted || (rawTag === 'a' && !rawHref)) {
     return 'span'
   }
 
@@ -49,6 +53,7 @@ const className = computed(() => {
     uiStore.isSmall ? 'typo-h6' : 'typo-h5',
     {
       disabled: isDisabled.value,
+      restricted,
       active,
     },
   ]
@@ -102,6 +107,17 @@ const className = computed(() => {
     color: var(--color-neutral-txt-secondary);
     background-color: transparent;
     border-block-end-color: transparent;
+  }
+
+  /* Unlike `.disabled`, keeps the pointer events to show the "Permission required" tooltip */
+  &.restricted {
+    cursor: not-allowed;
+    color: var(--color-neutral-txt-secondary);
+
+    &:not(.active) {
+      background-color: transparent;
+      border-block-end-color: transparent;
+    }
   }
 
   @media (--small) {
