@@ -26,6 +26,7 @@
 - [XO6/VMs] Choose the columns shown in the VMs table from the "Properties" button of its actions column, and keep this choice in the browser (PR [#11123](https://github.com/vatesfr/xen-orchestra/pull/11123))
 - [REST API] New WebSocket endpoints `GET /rest/v0/vms/{id}/console` and `GET /rest/v0/hosts/{id}/console` to open the console of a VM or of a host, with the new RBAC actions `vm: console` and `host: console` (PR [#11114](https://github.com/vatesfr/xen-orchestra/pull/11114))
 - [XO6/Pool] Network creation forms: new titles, VLAN and MTU validation, and a "Create anyway" button when a warning is displayed (PR [#10374](https://github.com/vatesfr/xen-orchestra/pull/10374))
+- [XO6/VM/Console] Administrators can now insert a local ISO into a VM’s CD drive from the console without uploading it first (experimental). Keep the tab open while the VM uses the ISO. Closing it ejects the ISO (PR [#10466](https://github.com/vatesfr/xen-orchestra/pull/10466))
 
 ### Bug fixes
 

@@ -40,3 +40,47 @@ describe('notCdDriveVbds', () => {
     expect(wrapper.vm.notCdDriveVbds).toHaveLength(0)
   })
 })
+
+describe('cdDriveVbds', () => {
+  it('keeps only the CD-drive VBDs', () => {
+    const vm = createVm({ $VBDs: seedVmDisks([{ vbd: { is_cd_drive: false } }, { vbd: { is_cd_drive: true } }]) })
+
+    const { wrapper } = mountComposable(() => useXoVmVbdsUtils(vm))
+
+    expect(wrapper.vm.cdDriveVbds).toHaveLength(1)
+    expect(wrapper.vm.cdDriveVbds[0].is_cd_drive).toBe(true)
+  })
+})
+
+describe('areVmVbdsReady', () => {
+  it('waits for the VM, even if the collection is ready', () => {
+    const vm = ref<FrontXoVm>()
+    const { wrapper } = mountComposable(() => useXoVmVbdsUtils(vm))
+
+    expect(wrapper.vm.areVmVbdsReady).toBe(false)
+    expect(wrapper.vm.cdDriveVbds).toHaveLength(0)
+    expect(wrapper.vm.notCdDriveVbds).toHaveLength(0)
+
+    vm.value = createVm({ $VBDs: [] })
+    expect(wrapper.vm.areVmVbdsReady).toBe(true)
+  })
+
+  it('waits for the collection to be ready', () => {
+    vmDeviceCollectionsMock.areVbdsReady.value = false
+    const { wrapper } = mountComposable(() => useXoVmVbdsUtils(createVm({ $VBDs: [] })))
+
+    expect(wrapper.vm.areVmVbdsReady).toBe(false)
+    vmDeviceCollectionsMock.areVbdsReady.value = true
+    expect(wrapper.vm.areVmVbdsReady).toBe(true)
+  })
+
+  it('waits for every VBD of the VM to be loaded', () => {
+    const vm = createVm({ $VBDs: seedVmDisks([{}, {}]) })
+    const { wrapper } = mountComposable(() => useXoVmVbdsUtils(vm))
+
+    seedVmDisks([{}])
+    expect(wrapper.vm.areVmVbdsReady).toBe(false)
+    seedVmDisks([{}, {}])
+    expect(wrapper.vm.areVmVbdsReady).toBe(true)
+  })
+})
