@@ -45,4 +45,17 @@ describe('allocateLimitsInResourceSet', function () {
     await resourceSets.allocateLimitsInResourceSet({ cpus: 4 }, SET_ID)
     assert.equal(getUsage(), 18)
   })
+
+  it('clamps usage to 0 when releasing more than the current usage', async function () {
+    const { getUsage, resourceSets } = createResourceSets({ total: 16, usage: 0 })
+    await resourceSets.allocateLimitsInResourceSet({ cpus: -2 }, SET_ID)
+    assert.equal(getUsage(), 0)
+  })
+
+  it('clamps usage to 0 when releasing on a limit without an existing entry', async function () {
+    const { resourceSets } = createResourceSets({ total: 16, usage: 0 })
+    await resourceSets.allocateLimitsInResourceSet({ memory: -1024 }, SET_ID)
+    const set = await resourceSets.getResourceSet(SET_ID)
+    assert.equal(set.limits.memory.usage, 0)
+  })
 })

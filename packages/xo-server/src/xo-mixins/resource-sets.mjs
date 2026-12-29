@@ -392,7 +392,7 @@ export default class {
     forEach(limits, (quantity, id) => {
       const limit = set.limits[id]
       if (!limit) {
-        set.limits[id] = { usage: quantity }
+        set.limits[id] = { usage: Math.max(0, quantity) }
         return
       }
 
@@ -407,6 +407,9 @@ export default class {
             requested: quantity,
           },
         ])
+      }
+      if (limit.usage < 0) {
+        limit.usage = 0
       }
     })
     await this._save(set)

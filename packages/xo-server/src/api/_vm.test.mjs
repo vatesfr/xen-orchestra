@@ -141,6 +141,17 @@ describe('vm.revert', function () {
     })
   }
 
+  it('clamps usage to 0 when reverting to a smaller snapshot with a too-low usage counter', async function () {
+    const { getUsage, revert, reverted } = await createApp({
+      limits: { cpus: { total: 16, usage: 0 } },
+      snapshotCpus: 2,
+      vmCpus: 4,
+    })
+    await revert()
+    assert.deepEqual(reverted, ['snapshot'])
+    assert.equal(await getUsage('cpus'), 0)
+  })
+
   it('restores the usage when the revert fails', async function () {
     const ips = ['10.0.0.1', '10.0.0.2']
     const { getUsage, revert } = await createApp({
