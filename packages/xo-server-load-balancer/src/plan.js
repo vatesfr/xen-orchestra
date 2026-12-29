@@ -408,6 +408,52 @@ export default class Plan {
     })
   }
 
+  _getObjectOrUndefined(id) {
+    if (id !== undefined) {
+      try {
+        return this.xo.getObject(id)
+      } catch (_) {
+        // treat object as missing
+      }
+    }
+  }
+
+  // Within a pool, migrating a VM to a host which cannot access one of its SRs (e.g. local storage)
+  // falls back to a storage motion which moves its disks to the pool's default SR: don't do that.
+  _canAccessVmStorage(vm, destinationHostId) {
+    const host = this._getObjectOrUndefined(destinationHostId)
+    if (host === undefined) {
+      return false
+    }
+    // don't prevent intended inter-pool migrations
+    if (host.$poolId !== vm.$poolId) {
+      return true
+    }
+
+    const hostSrIds = new Set()
+    for (const pbdId of host.$PBDs) {
+      const pbd = this._getObjectOrUndefined(pbdId)
+      if (pbd?.attached) {
+        hostSrIds.add(pbd.SR)
+      }
+    }
+
+    return vm.$VBDs.every(vbdId => {
+      const vbd = this._getObjectOrUndefined(vbdId)
+      if (vbd === undefined) {
+        // unknown VBD: its storage cannot be checked, don't risk it
+        return false
+      }
+      // empty drive: no storage to access
+      if (vbd.VDI == null) {
+        return true
+      }
+      // unresolved VDI or SR: its storage cannot be checked, don't risk it
+      const srId = this._getObjectOrUndefined(vbd.VDI)?.$SR
+      return srId !== undefined && hostSrIds.has(srId)
+    })
+  }
+
   // Matching more of the VM's vm-to-host affinity tags is better: compares against the VM's current
   // host so an already-misplaced VM (or a tag matching no host) never gets stuck.
   _wouldDeteriorateVmToHostAffinity({ vm, idToHost, sourceHostId, destinationHostId }) {
@@ -572,6 +618,7 @@ export default class Plan {
 
             const params = { vm, sourceHostId: sourceHost.id, destinationHostId: destinationHost.id }
             return (
+              this._canAccessVmStorage(vm, destinationHost.id) &&
               !this._wouldDeteriorateAffinity({ ...params, countsByHostId: affinityCountsByHostId }) &&
               !this._wouldDeteriorateAntiAffinity({ ...params, countsByHostId: antiAffinityCountsByHostId }) &&
               !this._wouldDeteriorateVmToHostAffinity({ ...params, idToHost })
@@ -835,6 +882,7 @@ export default class Plan {
             }
 
             return (
+              this._canAccessVmStorage(vm, destinationHost.id) &&
               !this._wouldDeteriorateAffinity({
                 vm,
                 countsByHostId: affinityCountsByHostId,
@@ -1180,22 +1228,37 @@ export default class Plan {
 
       debugAffinity(`VMs to migrate: ${sourceVms.map(vm => vm.name_label)}`)
 
-      for (const vm of sourceVms) {
+      // checks which don't depend on resources: must be done on every destination the VM may be sent to
+      const canMoveTo = (vm, host) => {
+        if (!this._canAccessVmStorage(vm, host.id)) {
+          debug(
+            `affinity: VM (${vm.id} "${vm.name_label}") cannot be migrated to Host (${host.id}) to satisfy affinity tag ${tag}: destination host cannot access its storage.`
+          )
+          return false
+        }
         if (
           this._wouldDeteriorateVmToHostAffinity({
             vm,
             idToHost,
             sourceHostId: sourceHost.id,
-            destinationHostId: destinationHost.id,
+            destinationHostId: host.id,
           })
         ) {
           debug(
-            `affinity: VM (${vm.id} "${vm.name_label}") cannot be migrated to satisfy affinity tag ${tag}: would deteriorate its vm-to-host affinity.`
+            `affinity: VM (${vm.id} "${vm.name_label}") cannot be migrated to Host (${host.id}) to satisfy affinity tag ${tag}: would deteriorate its vm-to-host affinity.`
           )
+          return false
+        }
+        return true
+      }
+
+      for (const vm of sourceVms) {
+        if (!canMoveTo(vm, destinationHost)) {
           continue
         }
 
         // if host can't receive all tagged VMs
+        let canMoveToDestination = true
         let loopCountdown = sortedHosts.length // a theoretically unnecessary safety against infinite while
         while (
           !hasValidAverages(hostsAverages[destinationHost.id], 'cpu', 'memoryFree') ||
@@ -1229,11 +1292,22 @@ export default class Plan {
               return promises
             }
             destinationHost = sortedHosts.pop()
+
+            // check the new destination before freeing up resources on it for this VM
+            if (!canMoveTo(vm, destinationHost)) {
+              canMoveToDestination = false
+              break
+            }
           }
           if (loopCountdown < 0) {
+            canMoveToDestination = false
             warn(`affinity: Broke out of potential infinite loop. This should not have happened.`)
             break
           }
+        }
+
+        if (!canMoveToDestination) {
+          continue
         }
 
         promises.push(
@@ -1316,6 +1390,7 @@ export default class Plan {
         }
         const params = { vm, sourceHostId: crowdedHost.id, destinationHostId: host.id }
         if (
+          !this._canAccessVmStorage(vm, host.id) ||
           this._wouldDeteriorateAffinity({ ...params, countsByHostId: affinityCountsByHostId }) ||
           this._wouldDeteriorateAntiAffinity({ ...params, countsByHostId: antiAffinityCountsByHostId }) ||
           this._wouldDeteriorateVmToHostAffinity({ ...params, idToHost })
@@ -1624,7 +1699,9 @@ export default class Plan {
     }
 
     const vmTags = intersection(vm.tags, this._vmToHostAffinityTags)
-    let eligibleHosts = allHosts.filter(host => vmTags.some(tag => host.tags.includes(tag)))
+    let eligibleHosts = allHosts.filter(
+      host => vmTags.some(tag => host.tags.includes(tag)) && this._canAccessVmStorage(vm, host.id)
+    )
     // preferring hosts matching more tags, then hosts with more free resources
     eligibleHosts = sortBy(eligibleHosts, [
       host => -vmTags.filter(tag => host.tags.includes(tag)).length,

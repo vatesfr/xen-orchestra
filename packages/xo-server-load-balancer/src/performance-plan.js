@@ -249,6 +249,7 @@ export default class PerformancePlan extends Plan {
         const params = { vm, sourceHostId: exceededHost.id, destinationHostId: host.id }
         return (
           hasValidAverages(hostsAverages[host.id], 'cpu', 'memoryFree') &&
+          this._canAccessVmStorage(vm, host.id) &&
           !this._wouldDeteriorateAffinity({ ...params, countsByHostId: affinityCountsByHostId }) &&
           !this._wouldDeteriorateAntiAffinity({ ...params, countsByHostId: antiAffinityCountsByHostId }) &&
           !this._wouldDeteriorateVmToHostAffinity({ ...params, idToHost })

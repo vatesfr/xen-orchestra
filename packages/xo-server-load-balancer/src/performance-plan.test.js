@@ -5,20 +5,54 @@ import PerformancePlan from './performance-plan.js'
 
 const GiB = 1024 * 1024 * 1024
 
-function createHost(id) {
-  return { id, name_label: id, $poolId: 'pool', tags: [] }
-}
+// a pool with a source and a destination host, a shared SR, and a local SR on the source host
+function createObjects() {
+  const objects = {}
+  const add = object => {
+    objects[object.id] = object
+    return object
+  }
 
-function createVm(id, hostId) {
-  return { id, name_label: id, $container: hostId, $poolId: 'pool', tags: [], xenTools: true }
+  for (const hostId of ['source', 'destination']) {
+    add({ id: `${hostId}-shared-pbd`, type: 'PBD', host: hostId, SR: 'shared-sr', attached: true })
+    add({ id: hostId, name_label: hostId, $poolId: 'pool', tags: [], $PBDs: [`${hostId}-shared-pbd`] })
+  }
+  add({ id: 'source-local-pbd', type: 'PBD', host: 'source', SR: 'source-local-sr', attached: true })
+  objects.source.$PBDs.push('source-local-pbd')
+
+  const addVm = (id, srId) => {
+    add({ id: `${id}-vdi`, $SR: srId })
+    add({ id: `${id}-vbd`, VDI: `${id}-vdi` })
+    return add({
+      id,
+      name_label: id,
+      $container: 'source',
+      $poolId: 'pool',
+      $VBDs: [`${id}-vbd`],
+      tags: [],
+      xenTools: true,
+    })
+  }
+
+  return { objects, addVm }
 }
 
 // default thresholds: CPU high 76.5%, low 54%
-async function optimize({ hostsAverages, vmsAverages }) {
-  const plan = new PerformancePlan({ getXapi: () => ({}) }, 'test', ['pool'], {}, { migrationHistory: new Map() })
-  const source = createHost('source')
-  const destination = createHost('destination')
-  const vms = Object.keys(vmsAverages).map(id => createVm(id, source.id))
+async function optimize({ hostsAverages, vmsAverages, localVmIds = [] }) {
+  const { objects, addVm } = createObjects()
+  const xo = {
+    getXapi: () => ({}),
+    getObject: id => {
+      if (objects[id] === undefined) {
+        throw new Error(`no such object ${id}`)
+      }
+      return objects[id]
+    },
+  }
+  const plan = new PerformancePlan(xo, 'test', ['pool'], {}, { migrationHistory: new Map() })
+  const source = objects.source
+  const destination = objects.destination
+  const vms = Object.keys(vmsAverages).map(id => addVm(id, localVmIds.includes(id) ? 'source-local-sr' : 'shared-sr'))
 
   const migratedVmIds = []
   plan._getAllRunningVms = () => vms
@@ -85,5 +119,20 @@ describe('PerformancePlan._optimize', function () {
       },
     })
     assert.deepEqual(migratedVmIds, [])
+  })
+
+  it('does not migrate VMs whose storage is not accessible from the destination', async function () {
+    const migratedVmIds = await optimize({
+      hostsAverages: {
+        source: { cpu: 80, memoryFree: 10 * GiB },
+        destination: { cpu: 10, memoryFree: 10 * GiB },
+      },
+      vmsAverages: {
+        onLocalStorage: { cpu: 30, memory: GiB },
+        onSharedStorage: { cpu: 25, memory: GiB },
+      },
+      localVmIds: ['onLocalStorage'],
+    })
+    assert.deepEqual(migratedVmIds, ['onSharedStorage'])
   })
 })
