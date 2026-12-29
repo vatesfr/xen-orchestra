@@ -26,7 +26,7 @@ import VtsTable from '@core/components/table/VtsTable.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
 import { useTableState } from '@core/composables/table-state.composable.ts'
-import { useBackupArchiveColumns } from '@core/tables/column-sets/vm-backup-archive-columns.ts'
+import { useVmDashboardBackupArchiveColumns } from '@core/tables/column-sets/vm-dashboard-backup-archive-columns.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -65,7 +65,7 @@ const state = useTableState({
       : false,
 })
 
-const { HeadCells, BodyCells } = useBackupArchiveColumns({
+const { HeadCells, BodyCells } = useVmDashboardBackupArchiveColumns({
   body: (archive: VmDashboardBackupArchive) => {
     const br = useGetBackupRepositoryById(archive.backupRepository)
 
@@ -77,7 +77,7 @@ const { HeadCells, BodyCells } = useBackupArchiveColumns({
           href: xo5BackupRepositories.value,
           icon: br.value?.enabled ? 'object:br:connected' : 'object:br:disconnected',
         }),
-      sizeOnDisk: r => renderSizeCell(archive.size, r),
+      sizeOnDisk: r => (archive.sizeOnDisk !== undefined ? renderSizeCell(archive.sizeOnDisk, r) : r('-')),
     }
   },
 })

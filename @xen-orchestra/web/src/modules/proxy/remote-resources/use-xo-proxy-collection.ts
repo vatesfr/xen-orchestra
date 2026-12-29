@@ -6,7 +6,7 @@ import type { XoProxy } from '@vates/types'
 
 export type FrontXoProxy = Pick<XoProxy, (typeof proxyFields)[number]>
 
-const proxyFields = ['id', 'name'] as const satisfies readonly (keyof XoProxy)[]
+const proxyFields = ['id', 'name', 'address', 'vmUuid', 'version'] as const satisfies readonly (keyof XoProxy)[]
 
 export const useXoProxyCollection = defineRemoteResource({
   url: `${BASE_URL}/proxies?fields=${proxyFields.join(',')}&ndjson=true`,

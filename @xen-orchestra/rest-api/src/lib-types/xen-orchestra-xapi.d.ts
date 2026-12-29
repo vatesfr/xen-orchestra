@@ -13,5 +13,8 @@ declare module '@xen-orchestra/xapi' {
 
   export const parseDateTime: ParseDateTime
 
+  /** Throws `invalidParameters` unless `mac` is a unicast MAC address (`aa:bb:cc:dd:ee:ff`) */
+  export function assertUnicastMacAddress(mac: string): void
+
   export const XapiDiskSource: new (params: XapiDiskSourceOptions) => XapiDiskSource
 }

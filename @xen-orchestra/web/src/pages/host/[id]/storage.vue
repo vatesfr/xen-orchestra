@@ -10,6 +10,7 @@
             <MenuItem
               icon="action:add"
               accent="neutral"
+              :restricted="isCreateSrRestricted"
               @click="openCreateSrDrawer({ poolId: host.$pool, hostId: host.id })"
             >
               {{ t('action:create-sr') }}
@@ -67,7 +68,7 @@ const selectedSr = useRouteQuery<FrontXoSr | undefined>('id', {
 
 const scope: SrScope = { type: SR_SCOPE_TYPE.HOST, hostId: host.id }
 
-const { openCreateSrDrawer } = useCreateSrDrawer()
+const { openCreateSrDrawer, isCreateSrRestricted } = useCreateSrDrawer()
 </script>
 
 <style scoped lang="postcss">

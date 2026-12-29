@@ -3,6 +3,7 @@
     :hint="forgetServerErrorMessage"
     :disabled="!canForgetServer"
     :busy="isForgettingServer"
+    :restricted="isForgetServerRestricted"
     @click="forgetServer()"
   />
 </template>
@@ -14,8 +15,9 @@ import VtsForgetButton from '@core/components/forget-button/VtsForgetButton.vue'
 
 const { server } = defineProps<{ server: FrontXoServer }>()
 
-const { forgetServer, canForgetServer, isForgettingServer, forgetServerErrorMessage } = useServerForget(
-  () => server.id,
-  () => server.label
-)
+const { forgetServer, canForgetServer, isForgettingServer, forgetServerErrorMessage, isForgetServerRestricted } =
+  useServerForget(
+    () => server.id,
+    () => server.label
+  )
 </script>

@@ -177,9 +177,14 @@ export function useBackupJobTransferForm(
 
   const vmTags = useVmTags()
 
+  const snapshotDisabledReason = computed(() =>
+    formData.offlineBackup ? t('unavailable-with-offline-backup') : undefined
+  )
+
   const { id: snapshotSyncTagSelectId } = useFormSelect('snapshotSyncTag', vmTags, {
     searchable: true,
     required: true,
+    disabled: () => formData.offlineBackup,
   })
 
   const bindings = reactive({
@@ -200,20 +205,34 @@ export function useBackupJobTransferForm(
       options: weekDayOptions.value,
     })),
     keyBackupHours: useField('keyBackupHours', () => ({ label: t('hours'), options: hourOptions.value })),
-    preferNbd: useField('preferNbd', () => ({ label: t('network-block-device-nbd'), info: t('nbd-backup-info') })),
+    preferNbd: useField('preferNbd', () => ({ label: t('network-block-device'), info: t('nbd-backup-info') })),
     nbdConcurrency: useField('nbdConcurrency', () => ({
       label: t('nbd-concurrency-per-disk'),
       required: true,
       info: t('value-by-default', { value: 1 }),
     })),
     offlineBackup: useField('offlineBackup', () => ({ label: t('offline-backup'), info: t('offline-backup-info') })),
-    snapshotMode: useField('snapshotMode', () => ({ label: t('snapshot-mode'), options: snapshotModeOptions.value })),
+    snapshotMode: useField('snapshotMode', () => ({
+      label: t('snapshot-mode'),
+      options: snapshotModeOptions.value,
+      disabled: formData.offlineBackup,
+      disabledReason: snapshotDisabledReason.value,
+    })),
     snapshotSync: useField('snapshotSync', () => ({
       label: t('snapshot-synchronisation'),
       options: snapshotSyncOptions.value,
+      disabled: formData.offlineBackup,
+      disabledReason: snapshotDisabledReason.value,
     })),
-    snapshotSyncTag: useSelect(snapshotSyncTagSelectId, () => ({ label: t('tag') })),
-    snapshotRetention: useField('snapshotRetention', () => ({ label: t('minimum-snapshots-to-retain') })),
+    snapshotSyncTag: useSelect(snapshotSyncTagSelectId, () => ({
+      label: t('tag'),
+      disabledReason: snapshotDisabledReason.value,
+    })),
+    snapshotRetention: useField('snapshotRetention', () => ({
+      label: t('minimum-snapshots-to-retain'),
+      disabled: formData.offlineBackup,
+      disabledReason: snapshotDisabledReason.value,
+    })),
   })
 
   return {

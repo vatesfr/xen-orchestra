@@ -46,7 +46,7 @@ const columnTransition = `grid-template-columns ${PANEL_TRANSITION_DURATION}ms`
   display: grid;
   grid-template-columns: minmax(0, 1fr) 0;
   grid-template-rows: minmax(0, 1fr);
-  overflow: hidden;
+  overflow: clip;
 
   .content {
     overflow-y: auto;

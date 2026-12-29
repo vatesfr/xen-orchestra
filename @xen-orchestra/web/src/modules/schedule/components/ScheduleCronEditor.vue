@@ -60,7 +60,7 @@
     <div class="summary">
       <div class="expression">
         <UiLabel accent="neutral">{{ t('resulting-expression') }}</UiLabel>
-        <UiInput :model-value="cron" accent="neutral" disabled />
+        <UiInput :model-value="cron" accent="neutral" readonly />
       </div>
       <ScheduleNextRuns :cron :timezone />
     </div>

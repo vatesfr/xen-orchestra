@@ -7,6 +7,7 @@ import {
   useBackupJobTransferForm,
 } from '@/modules/backup-job/form/use-backup-job-transfer-form.ts'
 import type { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { findAllGenericComponents } from '@/test/find-generic-components.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
@@ -106,9 +107,17 @@ it('offers the snapshot mode, its synchronisation and its retention', () => {
   expect(wrapper.findComponent(BackupJobFormSnapshotRetention).exists()).toBe(true)
 })
 
-it('takes no snapshot for an offline backup', () => {
+it('disables the snapshot settings of an offline backup', () => {
   const wrapper = mountTransferStep({ offlineBackup: true })
 
-  expect(findRadioLabels(wrapper)).not.toContain(t('snapshot-mode'))
-  expect(wrapper.findComponent(BackupJobFormSnapshotRetention).exists()).toBe(false)
+  const disabledRadios = findAllGenericComponents(wrapper, 'BackupJobFormRadio').filter(radio => radio.props('disabled'))
+  const retention = wrapper.findComponent(BackupJobFormSnapshotRetention)
+
+  expect(disabledRadios.map(radio => radio.props('label'))).toEqual([t('snapshot-mode'), t('snapshot-synchronisation')])
+  expect(disabledRadios.map(radio => radio.props('disabledReason'))).toEqual([
+    t('unavailable-with-offline-backup'),
+    t('unavailable-with-offline-backup'),
+  ])
+  expect(retention.props('disabled')).toBe(true)
+  expect(retention.props('disabledReason')).toBe(t('unavailable-with-offline-backup'))
 })

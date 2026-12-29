@@ -20,6 +20,7 @@ export function useVdiDelete(options: {
     canRun: canDeleteVdis,
     isRunning: isDeletingVdis,
     errorMessage: deleteVdisErrorMessage,
+    isRestricted: isDeleteVdisRestricted,
   } = useXoVdiDeleteJob(vdis, vm)
 
   const { open } = useDeleteModal()
@@ -39,5 +40,5 @@ export function useVdiDelete(options: {
     })
   }
 
-  return { deleteVdis, canDeleteVdis, isDeletingVdis, deleteVdisErrorMessage }
+  return { deleteVdis, canDeleteVdis, isDeletingVdis, deleteVdisErrorMessage, isDeleteVdisRestricted }
 }

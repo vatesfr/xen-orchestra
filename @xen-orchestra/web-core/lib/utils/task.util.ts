@@ -36,6 +36,10 @@ export function filterTaskTree(tasks: Task[], predicate: (task: Task) => boolean
   })
 }
 
+export function flattenTaskTree(tasks: Task[]): Task[] {
+  return tasks.flatMap(task => [task, ...flattenTaskTree(task.subtasks ?? [])])
+}
+
 export function filterTasksByName(tasks: Task[], search: string): Task[] {
   const searchTerm = search.trim().toLocaleLowerCase()
 
@@ -43,5 +47,7 @@ export function filterTasksByName(tasks: Task[], search: string): Task[] {
     return tasks
   }
 
-  return filterTaskTree(tasks, task => getTaskLabel(task).toLocaleLowerCase().includes(searchTerm))
+  return filterTaskTree(tasks, task =>
+    [getTaskLabel(task), task.object?.text ?? ''].some(text => text.toLocaleLowerCase().includes(searchTerm))
+  )
 }

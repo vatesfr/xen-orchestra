@@ -4,6 +4,7 @@ import { createBr } from '@/test/create-br.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
 import { t } from '@/test/i18n.ts'
 import { itRunsJobFromButton } from '@/test/job-button.ts'
+import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import { toValue } from 'vue'
 
@@ -62,3 +63,9 @@ for (const { state, enabled, action, label, icon, targetedState } of STATE_CASES
     })
   })
 }
+
+it('reserves the room of both its labels, so that it keeps its width when the state changes', () => {
+  const button = mountButton().getComponent(VtsActionButton)
+
+  expect(button.props('reservedLabels')).toEqual([t('action:connect'), t('action:disable')])
+})

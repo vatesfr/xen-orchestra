@@ -6,7 +6,7 @@ import type { XoVbd } from '@vates/types'
 
 export type FrontXoVbd = Pick<XoVbd, (typeof vbdFields)[number]>
 
-const vbdFields = [
+export const vbdFields = [
   'id',
   'VDI',
   'VM',

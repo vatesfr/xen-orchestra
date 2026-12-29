@@ -43,6 +43,7 @@ import PoolDashboardStorageUsage from '@/components/pool/dashboard/PoolDashboard
 import PoolDashboardTasks from '@/components/pool/dashboard/PoolDashboardTasks.vue'
 import PoolRamUsageChart from '@/components/pool/dashboard/ramUsage/PoolRamUsageChart.vue'
 import useFetchStats from '@/composables/fetch-stats.composable.ts'
+import { useRegisteredObjects } from '@/composables/registered-objects.composable.ts'
 import { GRANULARITY } from '@/libs/xapi-stats.ts'
 import type { XenApiHost, XenApiVm } from '@/libs/xen-api/xen-api.types.ts'
 import { usePageTitleStore } from '@/stores/page-title.store.ts'
@@ -50,8 +51,7 @@ import { useHostStore } from '@/stores/xen-api/host.store.ts'
 import { useVmStore } from '@/stores/xen-api/vm.store.ts'
 import { IK_HOST_LAST_WEEK_STATS, IK_HOST_STATS, IK_VM_STATS } from '@/types/injection-keys.ts'
 import { useUiStore } from '@core/stores/ui.store.ts'
-import { differenceBy } from 'lodash-es'
-import { provide, watch } from 'vue'
+import { provide } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 usePageTitleStore().setTitle(useI18n().t('dashboard'))
@@ -61,52 +61,19 @@ const uiStore = useUiStore()
 const { getStats: getHostStats, runningHosts } = useHostStore().subscribe()
 const { getStats: getVmStats, runningVms } = useVmStore().subscribe()
 
-const {
-  register: hostRegister,
-  unregister: hostUnregister,
-  stats: hostStats,
-} = useFetchStats<XenApiHost>(getHostStats, GRANULARITY.Seconds)
+const hostStats = useFetchStats<XenApiHost>(getHostStats, GRANULARITY.Seconds)
 
-const {
-  register: vmRegister,
-  unregister: vmUnregister,
-  stats: vmStats,
-} = useFetchStats<XenApiVm>(getVmStats, GRANULARITY.Seconds)
+const vmStats = useFetchStats<XenApiVm>(getVmStats, GRANULARITY.Seconds)
 
 const hostLastWeekStats = useFetchStats<XenApiHost>(getHostStats, GRANULARITY.Hours)
 
-provide(IK_HOST_STATS, hostStats)
-provide(IK_VM_STATS, vmStats)
+provide(IK_HOST_STATS, hostStats.stats)
+provide(IK_VM_STATS, vmStats.stats)
 provide(IK_HOST_LAST_WEEK_STATS, hostLastWeekStats)
 
-watch(runningHosts, (hosts, previousHosts) => {
-  // turned On
-  differenceBy(hosts, previousHosts ?? [], 'uuid').forEach(host => {
-    hostRegister(host)
-    hostLastWeekStats.register(host)
-  })
+useRegisteredObjects(runningHosts, hostStats, hostLastWeekStats)
 
-  // turned Off
-  differenceBy(previousHosts, hosts, 'uuid').forEach(host => {
-    hostUnregister(host)
-    hostLastWeekStats.unregister(host)
-  })
-})
-
-watch(runningVms, (vms, previousVms) => {
-  // turned On
-  differenceBy(vms, previousVms ?? [], 'uuid').forEach(vm => vmRegister(vm))
-
-  // turned Off
-  differenceBy(previousVms, vms, 'uuid').forEach(vm => vmUnregister(vm))
-})
-
-runningHosts.value.forEach(host => {
-  hostRegister(host)
-  hostLastWeekStats.register(host)
-})
-
-runningVms.value.forEach(vm => vmRegister(vm))
+useRegisteredObjects(runningVms, vmStats)
 </script>
 
 <script lang="ts">

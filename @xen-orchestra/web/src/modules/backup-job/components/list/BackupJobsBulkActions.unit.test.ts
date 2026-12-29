@@ -102,4 +102,16 @@ describe('with a selection', () => {
 
     expect(findActions(mountBulkActions()).duplicate.busy).toBe(true)
   })
+
+  it('restricts each action whose job is restricted', () => {
+    for (const job of Object.values(jobs)) {
+      job.setState({ canRun: false, isRestricted: true })
+    }
+
+    const { enable, disable, manualRun, duplicate, deleteAction } = findActions(mountBulkActions())
+
+    for (const action of [enable, disable, manualRun, duplicate, deleteAction]) {
+      expect(action.restricted).toBe(true)
+    }
+  })
 })

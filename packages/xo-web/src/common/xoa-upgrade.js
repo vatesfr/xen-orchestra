@@ -19,7 +19,7 @@ const Upgrade = connectStore({
           <p>{_('availableIn', { plan: getXoaPlan(required) })}</p>
           <p>
             <a
-              href={`https://xen-orchestra.com/#!/pricing?pk_campaign=xoa_${getXoaPlan()}_upgrade&pk_kwd=${place}`}
+              href={`https://vates.tech/en/pricing-and-support/?pk_campaign=xoa_${getXoaPlan()}_upgrade&pk_kwd=${place}`}
               target='_blank'
               rel='noreferrer'
               className='btn btn-primary btn-lg'

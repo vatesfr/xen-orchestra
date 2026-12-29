@@ -30,13 +30,15 @@ export function useVdiAttachForm(rawVm: MaybeRefOrGetter<FrontXoVm>) {
   })
 
   const { useFormSelect, useSelect, validate, attachedVdiIds, selectedSr, srSelectBindings } = useVdiFormBase(
-    vm,
+    () => ({ vm: vm.value }),
     formData,
     {
-      errors: {
-        onSubmit: () => ({
-          vdi: { required: withMessage(required, () => t('vdi-required')) },
-        }),
+      validation: {
+        errors: {
+          onSubmit: () => ({
+            vdi: { required: withMessage(required, () => t('vdi-required')) },
+          }),
+        },
       },
     }
   )
@@ -112,6 +114,7 @@ export function useVdiAttachForm(rawVm: MaybeRefOrGetter<FrontXoVm>) {
     srSelectBindings,
     vdiSelectBindings: useSelect(vdiSelectId, () => ({
       label: t('vdi'),
+      disabledReason: formData.sr === undefined ? t('select-storage-repository-first') : undefined,
       ...(vdiWarning.value !== undefined && { warning: vdiWarning.value }),
     })),
     readOnly,

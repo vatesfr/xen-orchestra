@@ -21,6 +21,7 @@ export function useVmResume(rawVms: MaybeRefOrGetter<FrontXoVm[]>) {
     canRun: canUnpause,
     isRunning: isUnpausing,
     errorMessage: unpauseErrorMessage,
+    isRestricted: isUnpauseRestricted,
   } = useXoVmUnpauseJob(pausedVms)
 
   const {
@@ -28,6 +29,7 @@ export function useVmResume(rawVms: MaybeRefOrGetter<FrontXoVm[]>) {
     canRun: canResume,
     isRunning: isResuming,
     errorMessage: resumeErrorMessage,
+    isRestricted: isResumeRestricted,
   } = useXoVmResumeJob(suspendedVms)
 
   const resumeVmsErrorMessage = computed(() => {
@@ -50,6 +52,8 @@ export function useVmResume(rawVms: MaybeRefOrGetter<FrontXoVm[]>) {
 
   const isResumingVms = computed(() => isUnpausing.value || isResuming.value)
 
+  const isResumeVmsRestricted = computed(() => isUnpauseRestricted.value || isResumeRestricted.value)
+
   function resumeVms() {
     if (pausedVms.value.length > 0) {
       unpause()
@@ -65,5 +69,6 @@ export function useVmResume(rawVms: MaybeRefOrGetter<FrontXoVm[]>) {
     canResumeVms,
     isResumingVms,
     resumeVmsErrorMessage,
+    isResumeVmsRestricted,
   }
 }

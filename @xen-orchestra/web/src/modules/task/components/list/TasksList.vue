@@ -8,7 +8,7 @@
         </UiToggle>
       </template>
     </UiTitle>
-    <UiQuerySearchBar v-bind="searchBindings" />
+    <VtsQueryBuilder v-bind="searchBindings" :schema />
     <div class="container">
       <div class="actions">
         <UiTableControlsBar :pagination-bindings />
@@ -20,6 +20,9 @@
       <VtsStateHero v-else-if="tasks.length === 0" format="table" type="no-data" size="small">
         {{ t('no-task-detected') }}
       </VtsStateHero>
+      <VtsStateHero v-else-if="hasNoSearchResult" format="table" type="no-result" size="small">
+        {{ t('no-result') }}
+      </VtsStateHero>
       <VtsTaskList
         v-else
         :tasks="tasksRecords"
@@ -29,26 +32,23 @@
         :expand-all="hasSearch"
         @select="id => (selectedTaskId = id)"
       />
-      <VtsStateHero v-if="hasNoSearchResult" format="table" type="no-result" size="small">
-        {{ t('no-result') }}
-      </VtsStateHero>
       <UiTableControlsBar :pagination-bindings />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useTaskQueryBuilder } from '@/modules/task/composables/use-task-query-builder.composable.ts'
 import type { Task } from '@core/components/ui/task-item/UiTaskItem.vue'
+import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import VtsTaskList from '@core/components/task/VtsTaskList.vue'
-import UiQuerySearchBar from '@core/components/ui/query-search-bar/UiQuerySearchBar.vue'
 import UiTableControlsBar from '@core/components/ui/table-controls-bar/UiTableControlsBar.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import UiToggle from '@core/components/ui/toggle/UiToggle.vue'
-import { useDebouncedSearch } from '@core/composables/debounced-search.composable.ts'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
-import { filterTasksByName, hasSubtask } from '@core/utils/task.util.ts'
+import { hasSubtask } from '@core/utils/task.util.ts'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -66,11 +66,9 @@ const selectedTaskId = useRouteQuery('id')
 
 const autoCollapseCompleted = ref(false)
 
-const { debouncedSearch, searchBindings } = useDebouncedSearch()
+const { items: filteredTasks, filter, searchBindings, schema } = useTaskQueryBuilder('tasks', () => tasks)
 
-const hasSearch = computed(() => debouncedSearch.value.trim() !== '')
-
-const filteredTasks = computed(() => filterTasksByName(tasks, debouncedSearch.value))
+const hasSearch = computed(() => filter.value.trim() !== '')
 
 const hasNoSearchResult = computed(() => hasSearch.value && filteredTasks.value.length === 0)
 

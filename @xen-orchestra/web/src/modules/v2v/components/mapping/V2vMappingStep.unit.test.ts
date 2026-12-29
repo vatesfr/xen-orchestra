@@ -2,8 +2,8 @@ import V2vMappingStep from '@/modules/v2v/components/mapping/V2vMappingStep.vue'
 import V2vMappingTable from '@/modules/v2v/components/mapping/V2vMappingTable.vue'
 import V2vVmSidePanel from '@/modules/v2v/components/panel/V2vVmSidePanel.vue'
 import { findV2vRouteQuery } from '@/test/create-v2v-wizard-router.ts'
+import { findShownComponents } from '@/test/find-shown-components.ts'
 import { findStateHeroTypes } from '@/test/find-state-hero-types.ts'
-import { getButton, getUiButton } from '@/test/get-button.ts'
 import { t } from '@/test/i18n.ts'
 import { deleteModalMock, mockDeleteModal } from '@/test/mock-delete-modal.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
@@ -16,6 +16,7 @@ import { V2V_GONE_VM_ID } from '@/test/v2v-mapping-step-fixtures.ts'
 import { readV2vMigrationListVmIds } from '@/test/v2v-migration-list-storage.ts'
 import { V2V_DB_VM, V2V_WEB_VM } from '@/test/v2v-vms-fixtures.ts'
 import VtsContentSidePanel from '@core/components/layout/VtsContentSidePanel.vue'
+import { getButton, getUiButton } from '@core-test/get-button.ts'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 
 mockXoV2vVmRowsCollections()
@@ -113,8 +114,7 @@ describe('VM panel', () => {
   it('lays the panel out as the side panel of the step, beside the table', async () => {
     const layout = (await mountStep()).wrapper.getComponent(VtsContentSidePanel)
 
-    expect(layout.findComponent(V2vVmSidePanel).exists()).toBe(true)
-    expect(layout.findComponent(V2vMappingTable).exists()).toBe(true)
+    expect(findShownComponents(layout, [V2vVmSidePanel, V2vMappingTable])).toEqual([V2vVmSidePanel, V2vMappingTable])
   })
 })
 

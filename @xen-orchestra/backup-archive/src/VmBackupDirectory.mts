@@ -13,6 +13,7 @@ import {
   PartialBackupMetadata,
   ResolvedBackupCleanOptions,
   DEFAULT_MERGE_CONCURRENCY,
+  MergedDisk,
 } from './VmBackup.types.mjs'
 import { cleanOrphanDiskDirs } from '@xen-orchestra/backup-archive/disks'
 import { asyncEach } from '@vates/async-each'
@@ -42,6 +43,15 @@ export class VmBackupDirectory implements VmBackupInterface {
 
   // Set by #checkCacheCount(): whether cache.json.gz existed at the start of the run.
   #cacheExisted = false
+
+  // Set by init(): a metadata file could not be loaded, so the disks and VDI directories it references
+  // are unknown: during this run, no disk is merged or deleted and no VDI directory or root-level file (other than
+  // metadata) is deleted as orphan.
+  #scanIncomplete = false
+
+  // Set by init(): metadata files that could not be read (e.g. transient storage error). They may be
+  // valid, so they are kept instead of being removed as orphan.
+  #unreadableMetadata: Set<string> = new Set()
 
   constructor(
     handler: RemoteHandlerAbstract,
@@ -78,13 +88,26 @@ export class VmBackupDirectory implements VmBackupInterface {
     this.files = (await this.handler.list(this.rootPath, { prependDir: true })).map(file => normalize(file))
     this.#checkResult = undefined
     this.#uniqueLineages = new Map()
+    this.#scanIncomplete = false
+    this.#unreadableMetadata = new Set()
 
     for (const fullPath of this.files.filter(path => path.endsWith('.json'))) {
+      // outside of the `try` below: an archive that fails to load is ignored, and its metadata would then be
+      // removed as an orphan
+      this.opts.signal?.throwIfAborted()
+
       let metadata: PartialBackupMetadata | undefined
+      let isRead = false
       try {
-        metadata = JSON.parse(await this.handler.readFile(fullPath)) satisfies PartialBackupMetadata
+        const content = await this.handler.readFile(fullPath)
+        isRead = true
+        metadata = JSON.parse(content) satisfies PartialBackupMetadata
       } catch (error) {
-        this.opts.logWarn(`Issue loading ${basename(fullPath)}`)
+        this.#scanIncomplete = true
+        if (!isRead) {
+          this.#unreadableMetadata.add(fullPath)
+        }
+        this.opts.logWarn(`Issue ${isRead ? 'parsing' : 'reading'} ${basename(fullPath)}`, { path: fullPath, error })
       }
       if (metadata !== undefined) {
         try {
@@ -92,6 +115,7 @@ export class VmBackupDirectory implements VmBackupInterface {
           this.backupArchives.set(fullPath, backupArchive)
         } catch (error) {
           if (error?.code === 'NOT_SUPPORTED') throw error
+          this.#scanIncomplete = true
           this.opts.logWarn(`Issue loading ${metadata.xva ?? metadata.vhds}`, { json: fullPath, backup: metadata })
         }
       }
@@ -107,6 +131,7 @@ export class VmBackupDirectory implements VmBackupInterface {
     await this.#checkCacheCount()
 
     for (const backupArchive of this.backupArchives.values()) {
+      this.opts.signal?.throwIfAborted()
       await backupArchive.check()
     }
 
@@ -115,6 +140,7 @@ export class VmBackupDirectory implements VmBackupInterface {
     const allUsedFiles = new Set<string>([
       ...Array.from(this.backupArchives.values()).flatMap(archive => archive.getAssociatedFiles({ prefix: true })),
       ...this.getAssociatedFiles({ prefix: true }),
+      ...this.#unreadableMetadata,
     ])
 
     for (const lineage of this.#uniqueLineages!.values()) {
@@ -131,38 +157,65 @@ export class VmBackupDirectory implements VmBackupInterface {
     remove = this.opts.remove ?? false,
     merge = this.opts.merge ?? false,
   }: ArchiveCleanOptions = {}): Promise<CleanResult> {
+    const { signal } = this.opts
+    signal?.throwIfAborted()
+
     // Use cached check result if available, otherwise run check now
     const { orphans } = this.#checkResult ?? (await this.check())
 
     let cacheNeedsRegen = false
     let someLineageMergedOrShouldBe = false
 
-    // Merge/delete orphan disks in VDI directories covered by archives; collect merged sizes per disk path
-    const allMergedSizes = new Map<string, number>()
+    // Merge/delete orphan disks in VDI directories covered by archives; collect merged sizes per disk path.
+    // When a metadata file could not be loaded, the disks it references look orphan: none is merged or deleted
+    // during this run.
+    if ((remove || merge) && this.#scanIncomplete) {
+      this.opts.logWarn('some backup metadata could not be loaded, unused disks will not be merged nor deleted', {
+        path: this.rootPath,
+      })
+    }
+    const lineageCleanOpts = this.#scanIncomplete ? { remove: false, merge: false } : { remove, merge }
+    const allMergedDisks = new Map<string, MergedDisk>()
     await asyncEach(
       Array.from(this.#uniqueLineages!.entries()),
       async ([_vdiDir, lineage]) => {
-        const { mergedSizes, removedFiles, merge: hasPendingMerge } = await lineage.clean({ remove, merge })
+        const { mergedDisks, removedFiles, merge: hasPendingMerge } = await lineage.clean(lineageCleanOpts)
         if (removedFiles.length > 0) {
           cacheNeedsRegen = true
         }
         if (hasPendingMerge) {
           someLineageMergedOrShouldBe = true
         }
-        for (const [diskPath, size] of mergedSizes || []) {
-          allMergedSizes.set(diskPath, (allMergedSizes.get(diskPath) ?? 0) + size)
+        for (const [diskPath, mergedDisk] of mergedDisks || []) {
+          allMergedDisks.set(diskPath, mergedDisk)
         }
       },
       { concurrency: DEFAULT_MERGE_CONCURRENCY }
     )
 
-    // Delete VDI directories not referenced by any archive
-    const coveredDirs = new Set(this.#uniqueLineages!.keys())
-    await cleanOrphanDiskDirs(this.handler, this.rootPath, coveredDirs, {
-      remove,
-      logWarn: this.opts.logWarn,
-      logInfo: this.opts.logInfo,
-    })
+    // Delete VDI directories not referenced by any archive, unless a metadata file could not be
+    // loaded: the VDI directories it references would wrongly look orphan
+    if (!signal?.aborted) {
+      if (remove && this.#scanIncomplete) {
+        this.opts.logWarn('some backup metadata could not be loaded, orphan VDI directories will not be deleted', {
+          path: this.rootPath,
+        })
+      }
+      const coveredDirs = new Set(this.#uniqueLineages!.keys())
+      await cleanOrphanDiskDirs(this.handler, this.rootPath, coveredDirs, {
+        remove: remove && !this.#scanIncomplete,
+        logWarn: this.opts.logWarn,
+        logInfo: this.opts.logInfo,
+      })
+    }
+
+    // The lineages resolve once stopped: the clean rejects here, unless a merge has completed. Such a merge has removed
+    // its state, so the next clean would not update the metadata of its backups. What follows is not stopped: the
+    // archive cleans remove metadata files and rewrite others, which the cache below and the journal written by the
+    // caller once the clean resolves must both record.
+    if (signal?.aborted && allMergedDisks.size === 0) {
+      throw signal.reason
+    }
 
     // Let each archive clean its own files (e.g. remove metadata for incomplete backups)
     // and update metadata with merged sizes if applicable
@@ -174,7 +227,7 @@ export class VmBackupDirectory implements VmBackupInterface {
       async ([metadataPath, archive]: [string, VmBackupInterface]) => {
         const { removedFiles, changedFiles: archiveChangedFiles } = await archive.clean({
           remove,
-          mergedSizes: allMergedSizes,
+          mergedDisks: allMergedDisks,
         })
         if (removedFiles.length > 0) {
           cacheNeedsRegen = true
@@ -194,14 +247,22 @@ export class VmBackupDirectory implements VmBackupInterface {
       this.backupArchives.delete(metadataPath)
     }
 
-    if (this.#cacheExisted && (allMergedSizes.size > 0 || cacheNeedsRegen || this.#cacheOutOfSync)) {
+    if (this.#cacheExisted && (allMergedDisks.size > 0 || cacheNeedsRegen || this.#cacheOutOfSync)) {
       await this.#regenerateCache()
     }
 
-    // Delete root-level orphan files (stray xva, checksum, json, etc.), skip folders
+    // Delete root-level orphan files (stray xva, checksum, json, etc.), skip folders.
+    // When a metadata file could not be loaded, the files it references (e.g. the xva of a full backup) look
+    // orphan: only the orphan metadata files (invalid ones, unreadable ones being kept) are deleted during this run.
+    const removableOrphans = this.#scanIncomplete ? orphans.filter(orphan => orphan.endsWith('.json')) : orphans
+    if (remove && removableOrphans.length < orphans.length) {
+      this.opts.logWarn('some backup metadata could not be loaded, orphan files will not be deleted', {
+        path: this.rootPath,
+      })
+    }
     if (remove) {
       await asyncEach(
-        orphans,
+        removableOrphans,
         async (orphan: string) => {
           try {
             await this.handler.unlink(orphan)
@@ -216,11 +277,16 @@ export class VmBackupDirectory implements VmBackupInterface {
         { concurrency: 2 }
       )
     }
-    const size = [...allMergedSizes.values()].reduce((total, merged) => total + merged, 0)
+
+    const sizeOnDisks = [...allMergedDisks.values()].map(({ sizeOnDisk }) => sizeOnDisk)
+    const size = sizeOnDisks.reduce<number | undefined>(
+      (total, merged) => (total !== undefined && merged !== undefined ? total + merged : undefined),
+      0
+    )
     // `removedFiles` lists the files this run removed, or would have removed if `remove` were set:
     // root-level orphans plus the files each archive deemed removable (e.g. the metadata of an
     // incomplete backup). Callers acting on it must therefore check `remove` themselves.
-    orphans.forEach(orphan => archiveRemovedFiles.add(orphan))
+    removableOrphans.forEach(orphan => archiveRemovedFiles.add(orphan))
     return {
       removedFiles: Array.from(archiveRemovedFiles),
       changedFiles: Array.from(changedFiles),

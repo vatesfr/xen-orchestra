@@ -129,7 +129,7 @@ defineExpose({
   min-width: v-bind(minWidth);
   max-height: 36.2rem; /* 8 Dropdown items */
   overflow: auto;
-  z-index: 1020;
+  z-index: var(--z-index-overlay-popup);
 
   .search-container {
     background-color: var(--color-neutral-background-primary);

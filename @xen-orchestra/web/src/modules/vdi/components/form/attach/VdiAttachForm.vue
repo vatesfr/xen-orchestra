@@ -32,12 +32,17 @@
         <FormCheckbox
           v-model="readOnly"
           :label="t('read-only')"
-          :info="forceReadOnly ? t('info:vdi-attached-rw') : undefined"
           :disabled="forceReadOnly"
+          :disabled-reason="forceReadOnly ? t('info:vdi-attached-rw') : undefined"
         />
       </div>
       <div>
-        <FormCheckbox v-model="bootable" :label="t('bootable')" :info="t('pv-vms-only')" :disabled="!isPv" />
+        <FormCheckbox
+          v-model="bootable"
+          :label="t('bootable')"
+          :disabled="!isPv"
+          :disabled-reason="!isPv ? t('pv-vms-only') : undefined"
+        />
       </div>
     </div>
   </div>

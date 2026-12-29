@@ -11,7 +11,7 @@ import { ref, watch } from 'vue'
 
 export type FrontXoNetwork = Pick<XoNetwork, (typeof networkFields)[number]>
 
-const networkFields = [
+export const networkFields = [
   'id',
   'defaultIsLocked',
   'name_label',

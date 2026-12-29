@@ -1,16 +1,17 @@
+import { IK_OVERLAY_KEY } from '@core/packages/overlay/injection-keys.ts'
 import { useOverlayStore } from '@core/packages/overlay/use-overlay-store.ts'
 import { placeOverlay } from '@core/utils/placement.util.ts'
 import { onClickOutside, useEventListener } from '@vueuse/core'
 import type { Options } from 'placement.js'
-import { type MaybeRefOrGetter, ref, type Ref, toValue, watch } from 'vue'
+import { computed, inject, type MaybeRefOrGetter, onScopeDispose, ref, type Ref, toValue, watch } from 'vue'
 
 type MenuPopupOptions = {
   isOpen: Ref<boolean>
   anchor: MaybeRefOrGetter<HTMLElement | undefined>
   placement: MaybeRefOrGetter<Options['placement']>
   closesOnClickOutside: boolean
-  hasOpenSubmenu: MaybeRefOrGetter<boolean>
-  onClosed: () => void
+  hasOpenSubmenu?: MaybeRefOrGetter<boolean>
+  onClosed?: () => void
 }
 
 export function useMenuPopup(
@@ -21,9 +22,15 @@ export function useMenuPopup(
 
   const overlayStore = useOverlayStore()
 
+  const overlayKey = inject(IK_OVERLAY_KEY, undefined)
+
+  const isInCurrentOverlay = computed(() => overlayKey !== undefined && overlayStore.isCurrent(overlayKey.value))
+
   let overlayCountOnOpen = 0
 
   let stopClickOutside: (() => void) | undefined
+
+  onScopeDispose(() => stopClickOutside?.())
 
   function close(restoreFocus = false) {
     isOpen.value = false
@@ -62,7 +69,7 @@ export function useMenuPopup(
       if (!opened) {
         stopClickOutside?.()
         stopClickOutside = undefined
-        onClosed()
+        onClosed?.()
         return
       }
 
@@ -106,5 +113,5 @@ export function useMenuPopup(
     { capture: true }
   )
 
-  return { placementSide, close }
+  return { placementSide, isInCurrentOverlay, close }
 }

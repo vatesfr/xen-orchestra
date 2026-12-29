@@ -6,7 +6,7 @@ import {
   getUnreadTaskIds,
   pruneReadActivity,
 } from '@/modules/task/utils/xo-tasks-unread.util.ts'
-import { keepIfEqual } from '@/shared/utils/keep-if-equal.util.ts'
+import { keepIfEqual } from '@core/utils/keep-if-equal.util.ts'
 import { findTask } from '@core/utils/task.util.ts'
 import { createSharedComposable, useLocalStorage } from '@vueuse/core'
 import { computed, type MaybeRefOrGetter, onScopeDispose, readonly, ref, toValue, watch } from 'vue'

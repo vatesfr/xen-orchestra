@@ -1,5 +1,5 @@
 <template>
-  <MenuItem accent="neutral" icon="action:download" @click="exportVm()">
+  <MenuItem accent="neutral" icon="action:download" :restricted="isExportVmRestricted" @click="exportVm()">
     {{ t('action:export') }}
   </MenuItem>
 </template>
@@ -16,5 +16,5 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { exportVm } = useVmExport(() => vm)
+const { exportVm, isExportVmRestricted } = useVmExport(() => vm)
 </script>

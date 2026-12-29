@@ -1,4 +1,5 @@
 import { useUiStore } from '@core/stores/ui.store.ts'
+import { IK_CHART_SERIES_COLORS } from '@core/utils/injection-keys.util.ts'
 import { storeToRefs, type Pinia } from 'pinia'
 import { computed, provide, ref, watch } from 'vue'
 import { THEME_KEY } from 'vue-echarts'
@@ -14,11 +15,18 @@ export const useChartTheme = (pinia?: Pinia) => {
     splitLine: style.getPropertyValue('--color-neutral-border'),
     primary: style.getPropertyValue('--color-brand-data'),
     secondary: style.getPropertyValue('--color-warning-data'),
+    info: style.getPropertyValue('--color-info-data'),
+    success: style.getPropertyValue('--color-success-data'),
   })
 
   const colors = ref(getColors())
 
   watch(colorMode, () => (colors.value = getColors()), { flush: 'post' })
+
+  provide(
+    IK_CHART_SERIES_COLORS,
+    computed(() => [colors.value.info, colors.value.secondary, colors.value.primary, colors.value.success])
+  )
 
   provide(
     THEME_KEY,

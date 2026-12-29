@@ -13,12 +13,12 @@ import { createSr } from '@/test/create-sr.ts'
 import { createV2vDestinationDefaults, createV2vMigrationList } from '@/test/create-v2v-migration-list.ts'
 import { createVmTemplate } from '@/test/create-vm-template.ts'
 import { findAllGenericComponents } from '@/test/find-generic-components.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { mountWithSetup } from '@/test/mount-with-setup.ts'
 import { seedV2vDestinationPools, V2V_MANAGEMENT_NETWORK_ID } from '@/test/seed-v2v-destination-pools.ts'
 import type { FormSelectId } from '@core/packages/form-select'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { renderSelect } from '@core-test/mount-with-select.ts'
 import { findSelectOptionLabels, findShownSelections, openSelect } from '@core-test/select.ts'
 import { flushPromises } from '@vue/test-utils'
@@ -266,10 +266,10 @@ describe('validate', () => {
     const form = mountDestinationForm()
 
     expect(await form.validate()).toBe(false)
-    expect(form.poolSelectBindings.error).toEqual(dangerMessage(form.t('pool-required')))
-    expect(form.srSelectBindings.error).toEqual(dangerMessage(form.t('sr-required')))
-    expect(form.networkSelectBindings.error).toEqual(dangerMessage(form.t('network-required')))
-    expect(form.templateSelectBindings.error).toEqual(dangerMessage(form.t('template-required')))
+    expect(form.poolSelectBindings.error).toEqual(toDangerMessage(form.t('pool-required')))
+    expect(form.srSelectBindings.error).toEqual(toDangerMessage(form.t('sr-required')))
+    expect(form.networkSelectBindings.error).toEqual(toDangerMessage(form.t('network-required')))
+    expect(form.templateSelectBindings.error).toEqual(toDangerMessage(form.t('template-required')))
   })
 
   it('accepts a complete destination', async () => {
@@ -284,7 +284,7 @@ describe('validate', () => {
     const form = await mountCompleteDestinationWithout('srs')
 
     expect(await form.validate()).toBe(false)
-    expect(form.srSelectBindings.error).toEqual(dangerMessage(form.t('sr-required')))
+    expect(form.srSelectBindings.error).toEqual(toDangerMessage(form.t('sr-required')))
   })
 })
 

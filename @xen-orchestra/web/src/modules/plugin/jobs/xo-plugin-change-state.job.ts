@@ -25,14 +25,14 @@ export const useXoPluginChangeStateJob = defineJob('plugin.change-state', [xoPlu
       }
     },
     validate(isRunning, plugin, loaded) {
-      if (plugin === undefined) {
-        throw new JobError(t('job:plugin-change-state:missing-plugin'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(
           loaded ? t('job:plugin-change-state:load-in-progress') : t('job:plugin-change-state:unload-in-progress')
         )
+      }
+
+      if (plugin === undefined) {
+        throw new JobError(t('job:plugin-change-state:missing-plugin'))
       }
 
       if (loaded) {

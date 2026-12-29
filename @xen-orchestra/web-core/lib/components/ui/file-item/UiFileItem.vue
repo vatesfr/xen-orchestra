@@ -33,6 +33,7 @@ import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiLoader from '@core/components/ui/loader/UiLoader.vue'
 import { useMapper } from '@core/packages/mapper/use-mapper.ts'
 import type { MaybeArray } from '@core/types/utility.type.ts'
+import { getFileExtension } from '@core/utils/file-name.util.ts'
 import { formatSize } from '@core/utils/size.util.ts'
 import { toArray } from '@core/utils/to-array.utils.ts'
 import { computed } from 'vue'
@@ -66,13 +67,7 @@ const iconName = useMapper(
   'uploading'
 )
 
-const nameTailLength = computed(() => {
-  const { name } = file
-  const extensionIndex = name.lastIndexOf('.')
-  const extensionLength = extensionIndex === -1 ? 0 : name.length - extensionIndex
-
-  return extensionLength + TAIL_BASE_NAME_LENGTH
-})
+const nameTailLength = computed(() => getFileExtension(file.name).length + TAIL_BASE_NAME_LENGTH)
 
 const formattedSize = computed(() => formatSize(file.size, 2))
 

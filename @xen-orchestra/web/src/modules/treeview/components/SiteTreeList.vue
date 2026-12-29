@@ -11,7 +11,7 @@
     class="site-tree-list"
   >
     <template #default="{ item }">
-      <TreeNodeRow :node="item.node" :depth="item.depth" />
+      <TreeNodeRow :node="item.node" :depth="item.depth" :removed="item.isRemoved" />
     </template>
   </RecycleScroller>
 </template>

@@ -1,5 +1,6 @@
 import type { FrontAnyXoBackupJob } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
 import { BACKUP_JOB_REPORT_WHEN_LABEL_KEYS } from '@/modules/backup-job/utils/backup-job-report-when.util.ts'
+import { hasBackupJobSnapshotRetention } from '@/modules/backup-job/utils/xo-backup-job.util.ts'
 import { useXoProxyCollection } from '@/modules/proxy/remote-resources/use-xo-proxy-collection.ts'
 import { formatSpeed } from '@core/utils/speed.util.ts'
 import { formatTimeout } from '@core/utils/time.util.ts'
@@ -55,6 +56,18 @@ export function useXoBackupJobSettings(rawBackupJob: MaybeRefOrGetter<FrontAnyXo
     return t('normal')
   })
 
+  const isVmBackupJob = computed(() => backupJob.value.type === 'backup')
+
+  const hasTransferSettings = computed(
+    () => backupJob.value.type === 'backup' || backupJob.value.type === 'mirrorBackup'
+  )
+
+  const canSetCompression = computed(() => backupJob.value.type === 'backup' && backupJob.value.mode === 'full')
+
+  const canSetOfflineBackup = computed(
+    () => backupJob.value.type === 'backup' && !hasBackupJobSnapshotRetention(backupJob.value)
+  )
+
   return {
     settings,
     formattedMaxExportRate,
@@ -63,5 +76,9 @@ export function useXoBackupJobSettings(rawBackupJob: MaybeRefOrGetter<FrontAnyXo
     reportWhenValueTranslation,
     snapshotModeTranslation,
     proxy,
+    isVmBackupJob,
+    hasTransferSettings,
+    canSetCompression,
+    canSetOfflineBackup,
   }
 }

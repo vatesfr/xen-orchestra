@@ -36,12 +36,12 @@ export const useXoBackupRepositoryChangeStateJob = defineJob(
       },
 
       validate: (isRunning, brs: FrontXoBackupRepository[] | undefined) => {
-        if (!brs || brs.length === 0) {
-          throw new JobError(t('job:backup-repository-change-state:missing-backup-repository'))
-        }
-
         if (isRunning) {
           throw new JobRunningError(t('job:backup-repository-change-state:in-progress'))
+        }
+
+        if (!brs || brs.length === 0) {
+          throw new JobError(t('job:backup-repository-change-state:missing-backup-repository'))
         }
       },
     }

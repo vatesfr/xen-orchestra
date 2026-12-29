@@ -2,8 +2,8 @@ import { useV2vConnectionForm } from '@/modules/v2v/form/use-v2v-connection-form
 import { createV2vRememberedConnection } from '@/test/create-v2v-connection.ts'
 import { describeCredentialsErrorWiring } from '@/test/credentials-error-wiring.ts'
 import { fillV2vConnectionForm } from '@/test/fill-v2v-connection-form.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { nextTick } from 'vue'
 
 function mountConnectionForm() {
@@ -42,10 +42,10 @@ describe('validate', () => {
     form.formData.port = ''
 
     expect(await form.validate()).toBe(false)
-    expect(form.hostInputBindings.error).toEqual(dangerMessage(form.t('host-required')))
-    expect(form.portInputBindings.error).toEqual(dangerMessage(form.t('port-required')))
-    expect(form.usernameInputBindings.error).toEqual(dangerMessage(form.t('username-required')))
-    expect(form.passwordInputBindings.error).toEqual(dangerMessage(form.t('password-required')))
+    expect(form.hostInputBindings.error).toEqual(toDangerMessage(form.t('host-required')))
+    expect(form.portInputBindings.error).toEqual(toDangerMessage(form.t('port-required')))
+    expect(form.usernameInputBindings.error).toEqual(toDangerMessage(form.t('username-required')))
+    expect(form.passwordInputBindings.error).toEqual(toDangerMessage(form.t('password-required')))
   })
 
   it('reports a host made of spaces only as missing', async () => {
@@ -54,7 +54,7 @@ describe('validate', () => {
     form.formData.host = '   '
 
     expect(await form.validate()).toBe(false)
-    expect(form.hostInputBindings.error).toEqual(dangerMessage(form.t('host-required')))
+    expect(form.hostInputBindings.error).toEqual(toDangerMessage(form.t('host-required')))
   })
 
   it.each(['0', '65536', 'abc'])('reports the invalid port %s', async port => {
@@ -63,7 +63,7 @@ describe('validate', () => {
     form.formData.port = port
 
     expect(await form.validate()).toBe(false)
-    expect(form.portInputBindings.error).toEqual(dangerMessage(form.t('invalid-port')))
+    expect(form.portInputBindings.error).toEqual(toDangerMessage(form.t('invalid-port')))
   })
 
   it.each(['1', '65535'])('accepts the port %s', async port => {

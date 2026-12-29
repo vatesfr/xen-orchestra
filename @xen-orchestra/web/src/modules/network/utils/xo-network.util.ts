@@ -46,6 +46,14 @@ export function getNetworkIcon(pifs: FrontXoPif[]): IconName {
   return objectIcon('network', getNetworkStatus(pifs))
 }
 
+export function getNetworkVlan(pifs: FrontXoPif[]): number | undefined {
+  return pifs[0]?.vlan
+}
+
+export function getNetworkDefaultLockingModeKey(network: FrontXoNetwork) {
+  return network.defaultIsLocked ? 'disabled' : 'unlocked'
+}
+
 export function getNetworkType(network: FrontXoNetwork): NetworkType {
   if (isPrivateNetwork(network)) {
     return NETWORK_TYPE.PRIVATE

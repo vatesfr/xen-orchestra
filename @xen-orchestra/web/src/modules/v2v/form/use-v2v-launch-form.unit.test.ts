@@ -1,6 +1,7 @@
 import { createV2vLaunchSettings } from '@/test/create-v2v-launch.ts'
-import { dangerMessage, requiredMessage } from '@/test/form-messages.ts'
+import { requiredMessage } from '@/test/form-messages.ts'
 import { mountV2vLaunchForm } from '@/test/mount-v2v-launch-form.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 
 async function validateConcurrency(concurrency: number) {
   const form = mountV2vLaunchForm()
@@ -47,7 +48,7 @@ describe('validate', () => {
 
     expect(isValid).toBe(false)
     expect(form.concurrencyInputBindings.error).toEqual(
-      dangerMessage(form.t('form:warning:out-of-range', { min: 1, max: 8 }))
+      toDangerMessage(form.t('form:warning:out-of-range', { min: 1, max: 8 }))
     )
   })
 
@@ -55,7 +56,7 @@ describe('validate', () => {
     const { form, isValid } = await validateConcurrency(1.5)
 
     expect(isValid).toBe(false)
-    expect(form.concurrencyInputBindings.error).toEqual(dangerMessage(form.t('form:error:integer')))
+    expect(form.concurrencyInputBindings.error).toEqual(toDangerMessage(form.t('form:error:integer')))
   })
 
   it('reports a missing concurrency', async () => {

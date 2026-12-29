@@ -3,10 +3,10 @@ import V2vMigratedVmItem from '@/modules/v2v/components/review/V2vMigratedVmItem
 import type { V2vMigratedVm } from '@/modules/v2v/types/v2v-launch.type.ts'
 import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
 import { createV2vMigratedVm } from '@/test/create-v2v-launch.ts'
-import { getCheckbox } from '@/test/get-checkbox.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import UiLink from '@core/components/ui/link/UiLink.vue'
+import { getCheckbox } from '@core-test/checkbox.ts'
 import { mount } from '@vue/test-utils'
 
 const DESTINATION_POOL_NAME = 'diskor'

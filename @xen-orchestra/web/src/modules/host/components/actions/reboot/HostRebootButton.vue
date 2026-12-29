@@ -5,6 +5,7 @@
     :disabled="!canRebootHost"
     icon="action:reboot"
     :busy="isRebootingHost"
+    :restricted="isRebootHostRestricted"
     :hint="rebootHostErrorMessage"
     @click="rebootHost()"
   >
@@ -30,6 +31,7 @@ const {
   canRun: canRebootHost,
   isRunning: isRebootingHost,
   errorMessage: rebootHostErrorMessage,
+  isRestricted: isRebootHostRestricted,
 } = useXoHostRebootJob(() => host, false)
 
 const { open: openActionModal } = useActionModal()

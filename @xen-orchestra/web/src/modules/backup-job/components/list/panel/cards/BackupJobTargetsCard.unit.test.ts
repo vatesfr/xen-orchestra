@@ -6,6 +6,7 @@ import { createSr } from '@/test/create-sr.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import VtsDivider from '@core/components/divider/VtsDivider.vue'
 import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
 import { findLinks } from '@core-test/find-links.ts'
@@ -44,6 +45,15 @@ it('lists the storage repositories, then the backup repositories, linked to thei
     ['Backup BR', '/admin/backup-repository/br-1/general'],
   ])
   expect(wrapper.findComponent(VtsDivider).exists()).toBe(true)
+})
+
+it('lists the backup repositories without link for a user who is not an admin', () => {
+  currentUserMock.setAdmin(false)
+
+  expect(findLinks(mountTargetsCard([sr], [br]))).toEqual([
+    ['Replication SR', '/sr/sr-1/general'],
+    ['Backup BR', undefined],
+  ])
 })
 
 it('counts every target of the backup job', () => {

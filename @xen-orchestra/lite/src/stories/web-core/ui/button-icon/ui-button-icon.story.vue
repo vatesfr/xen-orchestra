@@ -6,6 +6,7 @@
       prop('accent').required().enum('brand', 'info', 'warning', 'danger').preset('brand').widget(),
       prop('size').required().enum('small', 'medium', 'large').preset('medium').widget(),
       prop('disabled').bool().widget(),
+      prop('restricted').bool().widget(),
       prop('selected').bool().widget(),
       prop('counter')
         .type('CounterValue | { value: CounterValue; accent: CounterAccent }')

@@ -197,6 +197,7 @@ export const actionIcons = defineIconPack({
   migrate: constructIcon(faRoute),
   snapshot: constructIcon(faCamera),
   download: constructIcon(faDownload),
+  'force-download': constructBadgedIcon(faDownload, faBolt),
   'health-check': constructIcon(faHeart),
   evacuate: constructIcon(faArrowCircleRight),
   'emergency-shutdown': [

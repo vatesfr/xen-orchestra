@@ -5,9 +5,10 @@ import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-co
 import { createHost } from '@/test/create-host.ts'
 import { createEncryptedNetwork } from '@/test/create-network.ts'
 import { createPool, OTHER_POOL_ID, UNKNOWN_POOL_ID } from '@/test/create-pool.ts'
-import { dangerMessage } from '@/test/form-messages.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountWithSetupResult } from '@/test/mount-with-setup.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
+import { MTU_MINIMUM } from '@core/utils/network.utils.ts'
 import { renderSelect } from '@core-test/mount-with-select.ts'
 import { chooseSelectOption, findSelectOptionLabels, openSelect } from '@core-test/select.ts'
 import { TUNNEL_PROTOCOL } from '@vates/types'
@@ -321,7 +322,25 @@ describe('validateAndBuildPayload', () => {
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
     await flushPromises()
-    expect(form.nameInputBindings.error).toEqual(dangerMessage(form.t('name-required')))
+    expect(form.nameInputBindings.error).toEqual(toDangerMessage(form.t('name-required')))
+  })
+
+  it('builds no payload with a non-integer MTU, and reports it', async () => {
+    const { form } = await mountCompleteForm()
+    form.mtuInputBindings['onUpdate:modelValue'](1450.5)
+
+    expect(await form.validateAndBuildPayload()).toBeUndefined()
+    await flushPromises()
+    expect(form.mtuInputBindings.error).toEqual(toDangerMessage(form.t('form:error:integer')))
+  })
+
+  it('builds no payload with an MTU below the minimum, and reports it', async () => {
+    const { form } = await mountCompleteForm()
+    form.mtuInputBindings['onUpdate:modelValue'](MTU_MINIMUM - 1)
+
+    expect(await form.validateAndBuildPayload()).toBeUndefined()
+    await flushPromises()
+    expect(form.mtuInputBindings.error).toEqual(toDangerMessage(form.t('form:error:minimum', { min: MTU_MINIMUM })))
   })
 
   it('builds no payload without encapsulation, and reports it', async () => {
@@ -331,7 +350,7 @@ describe('validateAndBuildPayload', () => {
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
     await flushPromises()
-    expect(form.encapsulationSelectBindings.error).toEqual(dangerMessage(form.t('encapsulation-required')))
+    expect(form.encapsulationSelectBindings.error).toEqual(toDangerMessage(form.t('encapsulation-required')))
   })
 
   it('builds no payload while an interface is incomplete, and shows the interface errors', async () => {

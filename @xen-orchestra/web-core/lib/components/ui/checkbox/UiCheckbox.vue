@@ -1,7 +1,7 @@
 <!-- v9 -->
 <template>
   <div class="ui-checkbox">
-    <label :class="classNames" class="checkbox-label" v-bind="wrapperAttrs">
+    <label :class="[classNames, { 'has-label': slots.default }]" class="checkbox-label" v-bind="wrapperAttrs">
       <input
         v-model="checkboxModel"
         :disabled="isDisabled"
@@ -24,6 +24,9 @@
     <UiInfo v-if="slots.message && accent !== 'brand'" :accent>
       <slot name="message" />
     </UiInfo>
+    <UiInfo v-if="slots.disabledReason || disabledReason !== undefined" accent="locked">
+      <slot name="disabledReason">{{ disabledReason }}</slot>
+    </UiInfo>
   </div>
 </template>
 
@@ -32,6 +35,7 @@ import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import { type CheckboxModel, useCheckboxState } from '@core/composables/checkbox-state.composable.ts'
 import { useDisabled } from '@core/composables/disabled.composable.ts'
+import { type TargetScale, toCssTargetScale } from '@core/utils/target-scale.util.ts'
 import { toVariants } from '@core/utils/to-variants.util.ts'
 import { computed, type LabelHTMLAttributes, useAttrs } from 'vue'
 
@@ -39,11 +43,18 @@ type CheckboxAccent = 'brand' | 'warning' | 'danger'
 
 defineOptions({ inheritAttrs: false })
 
-const { accent, value, disabled } = defineProps<{
+const {
+  accent,
+  value,
+  disabled,
+  targetScale = 1,
+} = defineProps<{
   accent: CheckboxAccent
   value?: string
   disabled?: boolean
   wrapperAttrs?: LabelHTMLAttributes
+  disabledReason?: string
+  targetScale?: TargetScale
 }>()
 
 const checkboxModel = defineModel<CheckboxModel>({ default: undefined })
@@ -52,6 +63,7 @@ const slots = defineSlots<{
   default?(): any
   info?(): any
   message?(): any
+  disabledReason?(): any
 }>()
 
 const isDisabled = useDisabled(() => disabled)
@@ -64,6 +76,8 @@ const classNames = computed(() => [
 ])
 
 const { isIndeterminate, icon } = useCheckboxState(checkboxModel, () => value)
+
+const cssTargetScale = computed(() => toCssTargetScale(targetScale))
 
 const attrs = useAttrs()
 </script>
@@ -79,12 +93,27 @@ const attrs = useAttrs()
     align-items: center;
     gap: 0.4rem;
 
+    &.has-label {
+      align-items: flex-start;
+
+      .fake-checkbox {
+        margin-block-start: 0.4rem;
+      }
+    }
+
     .fake-checkbox {
       --checkbox-mark-color: var(--color-neutral-background-primary);
       position: relative;
       display: inline-flex;
       flex-shrink: 0;
       transition: color 0.125s ease-in-out;
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        transform: v-bind(cssTargetScale);
+      }
     }
 
     .input {

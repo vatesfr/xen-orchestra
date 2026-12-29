@@ -17,7 +17,7 @@ export const useHostColumns = defineColumns(() => {
     host: useLinkColumn({ headerLabel: () => t('host'), flexible: true }),
     description: useTruncatedTextColumn({ headerLabel: () => t('description') }),
     ipAddresses: useAddressColumn({ headerLabel: () => t('management-ip') }),
-    tags: useTagColumn({ headerLabel: () => t('tags') }),
+    tags: useTagColumn({ headerLabel: () => t('tags'), fixedWidth: true }),
     srStatus: useStatusColumn({ headerLabel: () => t('status') }),
     selectItem: useSelectItemColumn(),
     actions: useActionColumn({}),

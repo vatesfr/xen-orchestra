@@ -17,10 +17,10 @@ export type AsyncCacheEntry<T> = {
  * cache's state.
  *
  */
-export async function getFromAsyncCache<T>(
-  cache: Map<string, AsyncCacheEntry<MaybePromise<T>>>,
-  key: string,
-  fn: () => Promise<T>,
+export async function getFromAsyncCache<Key extends string, T>(
+  cache: Map<Key, AsyncCacheEntry<MaybePromise<T>>>,
+  key: NoInfer<Key>,
+  fn: () => Promise<NoInfer<T>>,
   { expiresIn = 60000, timeout = 5000, forceRefresh = false } = {}
 ): Promise<{ value: T | undefined; isExpired?: true } | undefined> {
   if (forceRefresh) {

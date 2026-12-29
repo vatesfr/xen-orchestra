@@ -1,15 +1,15 @@
 <template>
   <div class="backup-job-source-step">
     <div class="general">
-      <BackupJobFormRow>
+      <BackupJobFormRow class="name-status">
         <BackupJobFormTextInput v-bind="bindings.name" />
+        <BackupJobFormRadio
+          :label="bindings.enabled.label"
+          :options="bindings.enabled.options"
+          :model-value="bindings.enabled.modelValue ? 'enabled' : 'disabled'"
+          @update:model-value="value => bindings.enabled['onUpdate:modelValue'](value === 'enabled')"
+        />
       </BackupJobFormRow>
-      <UiToggle
-        :model-value="bindings.enabled.modelValue"
-        @update:model-value="value => bindings.enabled['onUpdate:modelValue'](value ?? false)"
-      >
-        {{ t('action:enable') }}
-      </UiToggle>
     </div>
     <BackupJobFormRadio v-bind="bindings.dataSource" />
     <div v-if="!isMetadata" class="mode">
@@ -95,7 +95,6 @@ import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsOption from '@core/components/select/VtsOption.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiLabel from '@core/components/ui/label/UiLabel.vue'
-import UiToggle from '@core/components/ui/toggle/UiToggle.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -140,6 +139,10 @@ const isSourceBackupRepositoryMissing = computed(
     display: flex;
     flex-direction: column;
     gap: 2.4rem;
+  }
+
+  .name-status {
+    column-gap: 8rem;
   }
 
   .mode {

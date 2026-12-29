@@ -4,6 +4,7 @@
     accent="brand"
     icon="action:migrate"
     :disabled="isDisabled"
+    :restricted="isMigrateVmRestricted"
     :busy="isMigratingVm"
     :hint="migrateVmErrorMessage"
     @click="migrateVm()"
@@ -25,7 +26,8 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { migrateVm, canMigrateVm, isMigratingVm, isMigrationBlocked, migrateVmErrorMessage } = useVmMigrate(() => vm)
+const { migrateVm, canMigrateVm, isMigratingVm, isMigrationBlocked, migrateVmErrorMessage, isMigrateVmRestricted } =
+  useVmMigrate(() => vm)
 
 const isDisabled = computed(() => !canMigrateVm.value && !isMigratingVm.value && !isMigrationBlocked.value)
 </script>

@@ -51,3 +51,12 @@ it('is disabled with the reason when no host can be added to the pool', async ()
   expect(await findTooltipContent(wrapper.getComponent(MenuItem).element)).toBe(t('job:arg:pool-id-required'))
   expect(newHost.run).not.toHaveBeenCalled()
 })
+
+it('is restricted, without the tooltip of the reason, when adding a host to the pool is restricted', async () => {
+  newHost.setState({ canRun: false, isRestricted: true })
+
+  const menuItem = mountButton().getComponent(MenuItem)
+
+  expect(menuItem.props('restricted')).toBe(true)
+  expect(await findTooltipContent(menuItem.element)).toBe(false)
+})

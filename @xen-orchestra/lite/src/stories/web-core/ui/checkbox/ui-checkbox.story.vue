@@ -5,9 +5,17 @@
       prop('accent').type('CheckboxAccent').required().enum('brand', 'warning', 'danger').preset('brand').widget(),
       prop('value').str().help('Used when the model is an array'),
       prop('disabled').bool().widget(),
+      prop('disabledReason').str().widget().help('Displayed with a lock icon under the messages when filled'),
+      prop('targetScale')
+        .type('number | { x: number; y: number }')
+        .default(1)
+        .preset({ x: 1, y: 1 })
+        .help('Meant to increase click target size if needed')
+        .widget(),
       slot(),
       slot('info'),
       slot('message'),
+      slot('disabledReason'),
       setting('defaultSlot').widget(text()).preset('Label'),
       setting('info').widget(text()).preset('Lorem ipsum dolor sit amet, consectetur adipiscing elit.'),
       setting('message').widget(text()).preset('Lorem ipsum dolor sit amet, consectetur adipiscing elit.'),

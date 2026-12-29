@@ -10,7 +10,7 @@ export const useBackedUpVmColumns = defineColumns(() => {
 
   return {
     checkbox: useCheckboxColumn(),
-    vm: useLinkOrTextColumn({ headerLabel: () => t('vm') }),
+    vm: useLinkOrTextColumn({ headerLabel: () => t('vm'), flexible: true }),
     backups: useNumberColumn({ headerLabel: () => t('backups') }),
     lastBackupDate: useDateColumn({ headerLabel: () => t('last-backup-date') }),
   }

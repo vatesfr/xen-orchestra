@@ -5,12 +5,14 @@
       prop('label').str().preset('Some label').widget(),
       prop('learnMoreUrl').str().widget(),
       prop('message').type('InputWrapperMessage').widget(object()).preset([]).help('See presets'),
+      prop('disabledReason').str().widget().help('Displayed with a lock icon under the messages when filled'),
       slot(),
       slot('label').help('Can be used in place of label prop'),
       slot('message')
         .prop('content', 'string')
         .prop('accent', 'InfoAccent')
         .help('Can be used to customize the content of each message'),
+      slot('disabledReason').help('Can be used in place of disabledReason prop'),
     ]"
     :presets
   >

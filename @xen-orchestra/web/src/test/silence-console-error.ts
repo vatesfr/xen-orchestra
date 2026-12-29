@@ -1,4 +1,9 @@
-// For a test expecting a failure the code under test logs: keeps the expected error out of the test output
+// For a test expecting a failure the code under test logs: keeps the expected error out of the test output, for this
+// test only
 export function silenceConsoleError() {
-  return vi.spyOn(console, 'error').mockImplementation(() => {})
+  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+  onTestFinished(() => consoleError.mockRestore())
+
+  return consoleError
 }

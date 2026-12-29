@@ -7,6 +7,7 @@
         :suggestions="tagSuggestions"
         :icon-only
         :busy="isSaving"
+        :restricted="isTagsEditionRestricted"
         @save="changes => saveTags(changes)"
       />
       <div v-if="slots.addons" class="addons">
@@ -42,7 +43,7 @@ const slots = defineSlots<{
 
 const { t } = useI18n()
 
-const { saveTags, isSaving } = useVmTagsEdition(() => vm)
+const { saveTags, isSaving, isTagsEditionRestricted } = useVmTagsEdition(() => vm)
 
 const { tagSuggestions } = useVmTagSuggestions()
 

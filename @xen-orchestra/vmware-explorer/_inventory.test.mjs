@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { countSnapshots, findDatacenter, parseDevices, parseGuestNics, parseVlan } from './_inventory.mjs'
+import {
+  buildInventory,
+  countSnapshots,
+  findDatacenter,
+  parseDevices,
+  parseGuestNics,
+  parseVlan,
+} from './_inventory.mjs'
 
 // shaped as the SOAP library returns them: the nested references and types are not normalized
 const typed = (type, value) => ({ attributes: { 'xsi:type': type }, ...value })
@@ -200,5 +207,74 @@ describe('findDatacenter', function () {
       ['group-b', 'group-a'],
     ])
     assert.equal(findDatacenter('group-a', loop, datacenterIds), undefined)
+  })
+})
+
+describe('buildInventory', function () {
+  const EMPTY = {
+    about: {},
+    datacenters: {},
+    clusters: {},
+    hosts: {},
+    datastores: {},
+    networks: {},
+    portgroups: {},
+    folders: {},
+    computeResources: {},
+  }
+
+  it('reads secure boot from the boot options, absent before vSphere 6.5', function () {
+    const { vms } = buildInventory({
+      ...EMPTY,
+      vms: {
+        'vm-65': { 'config.bootOptions': { efiSecureBootEnabled: 'true' } },
+        // ESXi 6.0: the boot options have no `efiSecureBootEnabled`
+        'vm-60': { 'config.bootOptions': { bootDelay: '0' } },
+        'vm-none': {},
+      },
+    })
+    assert.deepEqual(
+      vms.map(({ id, secureBoot }) => ({ id, secureBoot })),
+      [
+        { id: 'vm-65', secureBoot: true },
+        { id: 'vm-60', secureBoot: false },
+        { id: 'vm-none', secureBoot: false },
+      ]
+    )
+  })
+
+  it('gives each disk the url of its datastore, as the import records it on a VDI', function () {
+    const disk = (key, unitNumber, datastore) => ({
+      attributes: { 'xsi:type': 'VirtualDisk' },
+      key,
+      unitNumber,
+      capacityInBytes: '1024',
+      backing: { fileName: '[ds] vm/vm.vmdk', datastore },
+    })
+    const { vms } = buildInventory({
+      ...EMPTY,
+      datastores: {
+        // a vCenter and an ESXi do not write the url the same way
+        'datastore-1': { summary: { url: 'ds:///vmfs/volumes/uuid-1/' } },
+        'datastore-2': { summary: { url: '/vmfs/volumes/uuid-2' } },
+        // an inaccessible datastore can come without its summary
+        'datastore-3': {},
+      },
+      vms: {
+        'vm-1': {
+          'config.hardware.device': {
+            VirtualDevice: [
+              disk('2000', '0', 'datastore-1'),
+              disk('2001', '1', 'datastore-2'),
+              disk('2002', '2', 'datastore-3'),
+            ],
+          },
+        },
+      },
+    })
+    assert.deepEqual(
+      vms[0].disks.map(({ datastoreUrl }) => datastoreUrl),
+      ['/vmfs/volumes/uuid-1', '/vmfs/volumes/uuid-2', undefined]
+    )
   })
 })

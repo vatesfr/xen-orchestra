@@ -1,5 +1,5 @@
 <template>
-  <div :class="className" class="vts-layout-sidebar">
+  <div :class="className" class="vts-layout-sidebar" :inert="!sidebar.isExpanded">
     <VtsResizeHandle v-if="showResizeHandle" :position="resizeHandlePosition" :resizable="sidebar" />
     <div v-if="slots.header || (showLock && !ui.isSmall)" class="header">
       <div v-if="slots.header" class="start">
@@ -99,7 +99,7 @@ const className = computed(() => [
   height: 100%;
   background-color: var(--color-neutral-background-secondary);
   width: v-bind('sidebar.cssWidth');
-  z-index: 1010;
+  z-index: var(--z-index-panel);
   transition: v-bind(slideTransition);
 
   &.bordered {

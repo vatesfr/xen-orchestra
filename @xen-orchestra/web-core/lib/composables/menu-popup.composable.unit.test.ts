@@ -1,11 +1,14 @@
 import { useMenuPopup } from '@core/composables/menu-popup.composable.ts'
-import { useOverlayStore } from '@core/packages/overlay/use-overlay-store.ts'
+import { createGlobalTestConfig } from '@core-test/create-global-test-config.ts'
 import { mountWithSetupResult } from '@core-test/mount-with-setup.ts'
+import { provideOverlayKey, registerOverlay } from '@core-test/overlay.ts'
 import { h, nextTick, ref, useTemplateRef } from 'vue'
 
-type PopupOptions = Partial<Pick<Parameters<typeof useMenuPopup>[1], 'closesOnClickOutside' | 'hasOpenSubmenu'>>
+type PopupOptions = Partial<Pick<Parameters<typeof useMenuPopup>[1], 'closesOnClickOutside' | 'hasOpenSubmenu'>> & {
+  overlayKey?: symbol
+}
 
-async function mountOpenPopup(options: PopupOptions = {}) {
+async function mountOpenPopup({ overlayKey, ...options }: PopupOptions = {}) {
   const onClosed = vi.fn()
   const isOpen = ref(false)
 
@@ -31,7 +34,12 @@ async function mountOpenPopup(options: PopupOptions = {}) {
           ]),
       }
     },
-    { attachTo: document.body }
+    {
+      attachTo: document.body,
+      global: createGlobalTestConfig({
+        provide: provideOverlayKey(overlayKey),
+      }),
+    }
   )
 
   isOpen.value = true
@@ -46,18 +54,6 @@ function pressEscape() {
   window.dispatchEvent(event)
 
   return event
-}
-
-function registerModal() {
-  useOverlayStore().register({
-    key: Symbol('modal'),
-    component: { render: () => null },
-    props: {},
-    status: 'idle',
-    lastTrigger: undefined,
-    returnFocusTarget: null,
-    abort: () => {},
-  })
 }
 
 describe('useMenuPopup', () => {
@@ -91,7 +87,7 @@ describe('useMenuPopup', () => {
   it('leaves Escape to a modal opened after it', async () => {
     const { isOpen } = await mountOpenPopup()
 
-    registerModal()
+    registerOverlay()
 
     const event = pressEscape()
     await nextTick()
@@ -126,4 +122,43 @@ describe('useMenuPopup', () => {
       expect(isOpen.value).toBe(expected)
     }
   )
+
+  it('stops listening to clicks outside once unmounted', async () => {
+    const { wrapper, isOpen } = await mountOpenPopup()
+
+    wrapper.unmount()
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+
+    expect(isOpen.value).toBe(true)
+  })
+})
+
+describe('isInCurrentOverlay', () => {
+  it('is false for a menu opened from the page', async () => {
+    const { popup } = await mountOpenPopup()
+
+    registerOverlay()
+
+    expect(popup.isInCurrentOverlay.value).toBe(false)
+  })
+
+  it('is true for a menu opened from the topmost modal', async () => {
+    const modalKey = Symbol('modal')
+    const { popup } = await mountOpenPopup({ overlayKey: modalKey })
+
+    registerOverlay(modalKey)
+
+    expect(popup.isInCurrentOverlay.value).toBe(true)
+  })
+
+  it('turns false once a modal opens over the one of the menu', async () => {
+    const modalKey = Symbol('modal')
+    const { popup } = await mountOpenPopup({ overlayKey: modalKey })
+
+    registerOverlay(modalKey)
+    registerOverlay()
+
+    expect(popup.isInCurrentOverlay.value).toBe(false)
+  })
 })

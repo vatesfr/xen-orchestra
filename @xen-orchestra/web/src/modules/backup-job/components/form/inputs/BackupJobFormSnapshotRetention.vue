@@ -3,13 +3,13 @@
     <BackupJobFormRow>
       <div class="field">
         <UiLabel :accent="hasError ? 'danger' : 'neutral'" required>{{ label }}</UiLabel>
-        <UiInput v-model.number="model" :accent="hasError ? 'danger' : 'neutral'" type="number" required />
+        <UiInput v-model.number="model" :accent="hasError ? 'danger' : 'neutral'" :disabled required type="number" />
       </div>
     </BackupJobFormRow>
 
     <div class="messages">
       <UiInfo accent="info" wrap>{{ t('value-by-default', { value: 1 }) }}</UiInfo>
-      <div class="ephemeral typo-body-regular-small">
+      <div class="ephemeral typo-body-regular">
         <span>{{ t('ephemeral-snapshot-mode:title') }}</span>
         <ul>
           <li>{{ t('ephemeral-snapshot-mode:incremental') }}</li>
@@ -17,13 +17,14 @@
         </ul>
       </div>
       <UiInfo v-if="errorMessage !== undefined" accent="danger" wrap>{{ errorMessage }}</UiInfo>
+      <UiInfo v-if="disabledReason !== undefined" accent="locked" wrap>{{ disabledReason }}</UiInfo>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
 import BackupJobFormRow from '@/modules/backup-job/components/form/BackupJobFormRow.vue'
-import { formatErrorMessage } from '@/modules/backup-job/utils/backup-job-error-message.util.ts'
+import { formatErrorMessage } from '@/shared/utils/form-error-message.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiInput from '@core/components/ui/input/UiInput.vue'
@@ -34,6 +35,8 @@ import { useI18n } from 'vue-i18n'
 const { error } = defineProps<{
   label: string
   error?: InputWrapperMessage
+  disabled?: boolean
+  disabledReason?: string
 }>()
 
 const model = defineModel<number | undefined>({ required: true })
@@ -66,7 +69,6 @@ const hasError = computed(() => errorMessage.value !== undefined)
 
   .ephemeral {
     padding-inline-start: 2.4rem;
-    color: var(--color-neutral-txt-secondary);
 
     ul {
       padding-inline-start: 2rem;

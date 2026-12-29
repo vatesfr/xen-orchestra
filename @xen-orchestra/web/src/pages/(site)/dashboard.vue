@@ -1,5 +1,5 @@
 <template>
-  <div class="scroll-container">
+  <div v-if="isAdmin" class="scroll-container">
     <div class="site-dashboard" :class="{ mobile: uiStore.isSmall }">
       <SiteDashboardPoolsStatus class="pools-status" />
       <SiteDashboardHostsStatus class="hosts-status" />
@@ -33,18 +33,27 @@ import SiteDashboardStorageRepository from '@/modules/site/components/dashboard/
 import SiteDashboardVmsProtection from '@/modules/site/components/dashboard/SiteDashboardVmsProtection.vue'
 import SiteDashboardVmsStatus from '@/modules/site/components/dashboard/SiteDashboardVmsStatus.vue'
 import { useXoSrCollection } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { useXoVmControllerCollection } from '@/modules/vm/remote-resources/use-xo-vm-controller-collection.ts'
 import { useUiStore } from '@core/stores/ui.store.ts'
-import { logicAnd } from '@vueuse/math'
+import { whenever } from '@vueuse/core'
+import { logicAnd, logicNot } from '@vueuse/math'
+import { useRouter } from 'vue-router'
 
 const uiStore = useUiStore()
 
-const { alarms, hasAlarmFetchError, areAlarmsReady } = useXoAlarmCollection()
-const { areHostsReady } = useXoHostCollection()
-const { areVmsReady } = useXoVmCollection()
-const { areVmControllersReady } = useXoVmControllerCollection()
-const { areSrsReady } = useXoSrCollection()
+const router = useRouter()
+
+const { isAdmin } = useCurrentUserPrivileges()
+
+whenever(logicNot(isAdmin), () => router.replace({ name: '/(site)/vms' }), { immediate: true })
+
+const { alarms, hasAlarmFetchError, areAlarmsReady } = useXoAlarmCollection({ isEnabled: isAdmin })
+const { areHostsReady } = useXoHostCollection({ isEnabled: isAdmin })
+const { areVmsReady } = useXoVmCollection({ isEnabled: isAdmin })
+const { areVmControllersReady } = useXoVmControllerCollection({ isEnabled: isAdmin })
+const { areSrsReady } = useXoSrCollection({ isEnabled: isAdmin })
 
 const isReady = logicAnd(areAlarmsReady, areHostsReady, areVmsReady, areVmControllersReady, areSrsReady)
 </script>

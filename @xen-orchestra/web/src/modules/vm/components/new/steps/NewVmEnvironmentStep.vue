@@ -3,13 +3,19 @@
     <VtsInputWrapper :id="fieldIds.pool" :label="t('pool')" :message="errorMessages.pool">
       <VtsSelect :id="poolSelectId" :accent="errors.pool === undefined ? 'neutral' : 'danger'" />
     </VtsInputWrapper>
-    <VtsInputWrapper :id="fieldIds.template" :label="t('template')" :message="errorMessages.template">
+    <VtsInputWrapper
+      :id="fieldIds.template"
+      :label="t('template')"
+      :message="errorMessages.template"
+      :disabled-reason="vmState.pool === undefined ? t('select-pool-first') : undefined"
+    >
       <VtsSelect :id="templateSelectId" :accent="errors.template === undefined ? 'neutral' : 'danger'" />
     </VtsInputWrapper>
   </div>
 </template>
 
 <script lang="ts" setup>
+import { useNewVmRestrictions } from '@/modules/vm/composables/use-new-vm-restrictions.composable.ts'
 import { useNewVmForm } from '@/modules/vm/form/new/use-new-vm-form.ts'
 import VtsInputWrapper from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import VtsSelect from '@core/components/select/VtsSelect.vue'
@@ -23,6 +29,8 @@ const { t } = useI18n()
 const uiStore = useUiStore()
 
 const { vmState, pools, templates, errors, errorMessages, fieldIds } = useNewVmForm()
+
+const { isNewVmPoolRestricted, isNewVmTemplateRestricted } = useNewVmRestrictions()
 
 const poolId = computed({
   get: () => vmState.pool?.id,
@@ -45,6 +53,7 @@ const { id: poolSelectId } = useFormSelect(pools, {
   option: {
     label: 'name_label',
     value: 'id',
+    restricted: pool => isNewVmPoolRestricted(pool),
   },
 })
 
@@ -57,6 +66,7 @@ const { id: templateSelectId } = useFormSelect(templates, {
     id: 'uuid',
     label: 'name_label',
     value: 'uuid',
+    restricted: template => isNewVmTemplateRestricted(template),
   },
 })
 </script>

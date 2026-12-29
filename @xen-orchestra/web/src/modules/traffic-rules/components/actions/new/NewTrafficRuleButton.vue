@@ -1,6 +1,7 @@
 <template>
   <UiButton
     :busy="isCreatingTrafficRule"
+    :restricted="isCreateTrafficRuleRestricted"
     accent="brand"
     left-icon="fa:plus"
     size="medium"
@@ -25,7 +26,7 @@ const { poolId, vifId } = defineProps<{
 
 const { t } = useI18n()
 
-const { openNewTrafficRuleDrawer, isCreatingTrafficRule } = useNewTrafficRule(
+const { openNewTrafficRuleDrawer, isCreatingTrafficRule, isCreateTrafficRuleRestricted } = useNewTrafficRule(
   () => poolId,
   () => vifId
 )

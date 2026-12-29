@@ -6,11 +6,11 @@
       </tr>
     </thead>
     <tbody>
-      <VtsRow v-for="task of pendingTasks" :key="task.uuid">
-        <BodyCells :item="{ task, pending: true }" />
+      <VtsRow v-for="item of sortedPendingTasks" :key="item.task.uuid">
+        <BodyCells :item />
       </VtsRow>
-      <VtsRow v-for="task of finishedTasks" :key="task.uuid" class="finished">
-        <BodyCells :item="{ task, pending: false }" />
+      <VtsRow v-for="item of sortedFinishedTasks" :key="item.task.uuid" class="finished">
+        <BodyCells :item />
       </VtsRow>
     </tbody>
   </VtsTable>
@@ -23,7 +23,7 @@ import { useTaskStore } from '@/stores/xen-api/task.store.ts'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
 import { useTableState } from '@core/composables/table-state.composable.ts'
-import { defineColumns } from '@core/packages/table'
+import { defineColumns, useTableSort } from '@core/packages/table'
 import { useDateColumn } from '@core/tables/column-definitions/date-column.ts'
 import { useLinkColumn } from '@core/tables/column-definitions/link-column.ts'
 import { useProgressBarColumn } from '@core/tables/column-definitions/progress-bar-column.ts'
@@ -37,6 +37,7 @@ import { useI18n } from 'vue-i18n'
 const props = defineProps<{
   pendingTasks: XenApiTask[]
   finishedTasks?: XenApiTask[]
+  sortable?: boolean
 }>()
 
 const { hasError, isReady } = useTaskStore().subscribe()
@@ -67,12 +68,59 @@ const useTaskColumns = defineColumns(() => {
   }
 })
 
+type TaskItem = { task: XenApiTask; pending: boolean }
+
+const getHostName = (task: XenApiTask) => getHost(task.resident_on)?.name_label
+
+const getEstimatedEnd = (task: XenApiTask) => {
+  const createdAt = parseDateTime(task.created)
+
+  return createdAt + (Date.now() - createdAt) / task.progress
+}
+
+function getEnd({ task, pending }: TaskItem) {
+  if (!pending) {
+    return parseDateTime(task.finished)
+  }
+
+  const estimatedEnd = getEstimatedEnd(task)
+
+  return Number.isFinite(estimatedEnd) ? estimatedEnd : NaN
+}
+
+const tableSort = useTableSort({
+  sortBy: {
+    name: ({ task }: TaskItem) => task.name_label,
+    host: ({ task }: TaskItem) => getHostName(task),
+    progress: ({ task }: TaskItem) => task.progress,
+    started: ({ task }: TaskItem) => parseDateTime(task.created),
+    estimatedEnd: getEnd,
+  },
+  defaultSort: { columnId: 'started', direction: 'desc' },
+  queryParam: 'tasks.sort',
+})
+
+type TaskSortableId = Parameters<typeof tableSort.setSort>[0]
+
+// Checked at render time so the table follows changes of the `sortable` prop
+const taskSort: typeof tableSort = {
+  ...tableSort,
+  isSortable: (columnId): columnId is TaskSortableId => props.sortable === true && tableSort.isSortable(columnId),
+  sortItems: items => (props.sortable ? tableSort.sortItems(items) : items),
+}
+
+const sortedPendingTasks = computed(() => taskSort.sortItems(props.pendingTasks.map(task => ({ task, pending: true }))))
+
+const sortedFinishedTasks = computed(() =>
+  taskSort.sortItems((props.finishedTasks ?? []).map(task => ({ task, pending: false })))
+)
+
 const { HeadCells, BodyCells } = useTaskColumns({
-  body: ({ task, pending }: { task: XenApiTask; pending: boolean }) => {
+  body: ({ task, pending }: TaskItem) => {
     const host = computed(() => getHost(task.resident_on))
     const createdAt = computed(() => parseDateTime(task.created))
     const finishedAt = computed(() => (pending ? undefined : parseDateTime(task.finished)))
-    const estimatedEndAt = computed(() => createdAt.value + (new Date().getTime() - createdAt.value) / task.progress)
+    const estimatedEndAt = computed(() => getEstimatedEnd(task))
 
     return {
       name: r => r(task.name_label),
@@ -88,6 +136,7 @@ const { HeadCells, BodyCells } = useTaskColumns({
             : renderBodyCell(),
     }
   },
+  sort: taskSort,
 })
 </script>
 

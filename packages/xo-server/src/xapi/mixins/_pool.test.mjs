@@ -1,6 +1,7 @@
 import assert from 'assert/strict'
 import test from 'node:test'
 import { Task } from '@xen-orchestra/mixins/Tasks.mjs'
+import { incorrectState } from 'xo-common/api-errors.js'
 
 import poolMethods from './pool.mjs'
 import { noopRpuRecorder } from '../../_rpuRecovery.mjs'
@@ -33,6 +34,7 @@ class FakeXapi {
         metrics: `OpaqueRef:metrics-${letter}`,
         $metrics: { live: true },
         enabled: true,
+        current_operations: {},
         other_config: { agent_start_time: '0' },
         $call: async method => {
           if (method === 'get_vms_which_prevent_evacuation') {
@@ -114,6 +116,9 @@ class FakeXapi {
   }
 
   async barrier() {}
+
+  // xen-api resolves it when the connection is lost
+  disconnected = new Promise(() => {})
 
   async _waitObjectState() {}
 
@@ -776,11 +781,78 @@ describe('rollingPoolReboot', function () {
 
     // XAPI refuses the evacuation while a VM of the host has an operation
     // running, e.g. a migration started by the interrupted attempt
-    const operationInProgress = () =>
+    //
+    // XAPI gives the reasons as a single parameter: one `code,param,...` per VM, joined by `|`
+    const cannotEvacuate = (...reasons) =>
       Object.assign(new Error('CANNOT_EVACUATE_HOST'), {
         code: 'CANNOT_EVACUATE_HOST',
-        params: ['OTHER_OPERATION_IN_PROGRESS', 'VM', 'OpaqueRef:vm-b1', 'pool_migrate'],
+        params: [reasons.join('|')],
       })
+    const OPERATION_IN_PROGRESS = 'OTHER_OPERATION_IN_PROGRESS,VM,OpaqueRef:vm-b1,pool_migrate,OpaqueRef:task-1'
+    const operationInProgress = () =>
+      cannotEvacuate(
+        OPERATION_IN_PROGRESS,
+        'OTHER_OPERATION_IN_PROGRESS,VM,OpaqueRef:vm-b2,pool_migrate,OpaqueRef:task-2'
+      )
+    const resumeOnHostB = () => ({
+      doneHostIds: new Set(['host-A']),
+      hostsStarted: true,
+      hostOrder: ['host-A', 'host-B'],
+      vmHomeById: {},
+      haltedPinnedVms: {},
+    })
+
+    it('waits for the evacuation an interrupted attempt left running on the host before checking it again', async function () {
+      const xapi = new FakeXapi([[10], [10]])
+      const [, hostB] = xapi.hosts
+      hostB.current_operations = { 'OpaqueRef:task-1': 'evacuate' }
+      const events = []
+      xapi._waitObjectState = async (id, predicate) => {
+        if (id === hostB.uuid && 'OpaqueRef:task-1' in hostB.current_operations && !predicate(hostB)) {
+          hostB.current_operations = {}
+          assert.ok(predicate(hostB))
+          events.push('evacuation over')
+        }
+      }
+      const $call = hostB.$call
+      hostB.$call = async method => {
+        if (method === 'assert_can_evacuate') {
+          events.push(method)
+        }
+        return $call(method)
+      }
+
+      const { error } = await rollingPoolReboot(xapi, { resume: resumeOnHostB() })
+
+      assert.equal(error, undefined)
+      assert.deepEqual(events, ['evacuation over', 'assert_can_evacuate'])
+    })
+
+    it('fails instead of waiting forever for that evacuation when the connection to the pool is lost', async function () {
+      const xapi = new FakeXapi([[10], [10]])
+      const [, hostB] = xapi.hosts
+      hostB.current_operations = { 'OpaqueRef:task-1': 'evacuate' }
+      // xo-server replaces a lost connection with a new Xapi: this one gets no more events
+      xapi._waitObjectState = async id => {
+        if (id === hostB.uuid) {
+          return new Promise(() => {})
+        }
+      }
+      xapi.disconnected = Promise.resolve()
+      const checks = []
+      const $call = hostB.$call
+      hostB.$call = async method => {
+        if (method === 'assert_can_evacuate') {
+          checks.push(method)
+        }
+        return $call(method)
+      }
+
+      const { error } = await rollingPoolReboot(xapi, { resume: resumeOnHostB() })
+
+      assert.match(error?.message ?? '', /connection to the pool was lost/)
+      assert.deepEqual(checks, [])
+    })
 
     it('waits for the operations an interrupted attempt left running on the VMs of the host to evacuate', async function (t) {
       t.mock.timers.enable({ apis: ['setTimeout'] })
@@ -797,18 +869,51 @@ describe('rollingPoolReboot', function () {
       }
 
       const ticker = setInterval(() => t.mock.timers.tick(10e3), 1)
-      const { error } = await rollingPoolReboot(xapi, {
-        resume: {
-          doneHostIds: new Set(['host-A']),
-          hostsStarted: true,
-          hostOrder: ['host-A', 'host-B'],
-          vmHomeById: {},
-          haltedPinnedVms: {},
-        },
-      }).finally(() => clearInterval(ticker))
+      const { error } = await rollingPoolReboot(xapi, { resume: resumeOnHostB() }).finally(() => clearInterval(ticker))
 
       assert.equal(error, undefined)
       assert.equal(nRefusals, 0)
+    })
+
+    it('fails with an explicit error when these operations do not finish in time', async function (t) {
+      t.mock.timers.enable({ apis: ['setTimeout'] })
+      const xapi = new FakeXapi([[10], [10]])
+      const [, hostB] = xapi.hosts
+      let nChecks = 0
+      const $call = hostB.$call
+      hostB.$call = async method => {
+        if (method === 'assert_can_evacuate') {
+          nChecks++
+          throw operationInProgress()
+        }
+        return $call(method)
+      }
+
+      const ticker = setInterval(() => t.mock.timers.tick(10e3), 1)
+      const { error } = await rollingPoolReboot(xapi, { resume: resumeOnHostB() }).finally(() => clearInterval(ticker))
+
+      assert.equal(nChecks, 60)
+      assert.match(error?.message, /operations running on the VMs of host host-B did not finish within 10 minutes/)
+      assert.equal(error.cause?.code, 'CANNOT_EVACUATE_HOST')
+    })
+
+    it('does not wait when a VM also prevents the evacuation for another reason', async function () {
+      const xapi = new FakeXapi([[10], [10]])
+      const [, hostB] = xapi.hosts
+      let nChecks = 0
+      const $call = hostB.$call
+      hostB.$call = async method => {
+        if (method === 'assert_can_evacuate') {
+          nChecks++
+          throw cannotEvacuate(OPERATION_IN_PROGRESS, 'HOST_NOT_ENOUGH_FREE_MEMORY,OpaqueRef:vm-b2')
+        }
+        return $call(method)
+      }
+
+      const { error } = await rollingPoolReboot(xapi, { resume: resumeOnHostB() })
+
+      assert.equal(error?.code, 'CANNOT_EVACUATE_HOST')
+      assert.equal(nChecks, 1)
     })
 
     it('gives up on an evacuation the host keeps refusing for another reason', async function () {
@@ -819,23 +924,12 @@ describe('rollingPoolReboot', function () {
       hostB.$call = async method => {
         if (method === 'assert_can_evacuate') {
           nChecks++
-          throw Object.assign(new Error('CANNOT_EVACUATE_HOST'), {
-            code: 'CANNOT_EVACUATE_HOST',
-            params: ['HOST_NOT_ENOUGH_FREE_MEMORY'],
-          })
+          throw cannotEvacuate('HOST_NOT_ENOUGH_FREE_MEMORY,OpaqueRef:vm-b1')
         }
         return $call(method)
       }
 
-      const { error } = await rollingPoolReboot(xapi, {
-        resume: {
-          doneHostIds: new Set(['host-A']),
-          hostsStarted: true,
-          hostOrder: ['host-A', 'host-B'],
-          vmHomeById: {},
-          haltedPinnedVms: {},
-        },
-      })
+      const { error } = await rollingPoolReboot(xapi, { resume: resumeOnHostB() })
 
       assert.equal(error?.code, 'CANNOT_EVACUATE_HOST')
       assert.equal(nChecks, 1)
@@ -976,8 +1070,8 @@ describe('restoreRpuLeftovers', function () {
       { type: 'vm', id: 'vm-a1' },
       { type: 'haltedPinnedVm', id: 'vm-p' },
     ]
-    const restore = (items, patch) =>
-      Task.run({ properties: { name: 'finalize' } }, () =>
+    const restore = (items, patch, onProgress) =>
+      new Task({ properties: { name: 'finalize' }, onProgress }).run(() =>
         xapi.restoreRpuLeftovers({ record: { ...record, ...patch }, items, recorder })
       )
     return { events, items, recorder, restore, xapi }
@@ -1007,6 +1101,17 @@ describe('restoreRpuLeftovers', function () {
     }
     await restore(items)
     assert.deepEqual(events, restorationsAfterTheHost.slice(3))
+    assert.equal(xapi.vms[0].$resident_on.uuid, 'host-B')
+  })
+
+  it('does not migrate back a VM whose serial port is refused, and goes on', async function () {
+    const { events, items, restore, xapi } = setup()
+    xapi.vms[0].platform = { hvm_serial: 'file:/tmp/x' }
+    await restore(items)
+    assert.deepEqual(events, [
+      ['enableHost', 'host-A'],
+      ...restorationsAfterTheHost.filter(([name]) => name !== 'migrateVm'),
+    ])
     assert.equal(xapi.vms[0].$resident_on.uuid, 'host-B')
   })
 
@@ -1141,6 +1246,49 @@ describe('restoreRpuLeftovers', function () {
     ])
   })
 
+  it('restores a single item alone', async function () {
+    const expected = {
+      ha: [
+        ['call', 'pool.enable_ha', ['OpaqueRef:sr-1'], {}],
+        ['restored', 'ha'],
+      ],
+      autoPowerOn: [
+        ['other_config', 'auto_poweron', 'true'],
+        ['restored', 'autoPowerOn'],
+      ],
+      host: [['enableHost', 'host-A']],
+      vm: [['migrateVm', 'vm-a1', 'host-A']],
+      haltedPinnedVm: [
+        ['callAsync', 'VM.start_on', 'OpaqueRef:vm-p', 'OpaqueRef:host-A', false, false],
+        ['forgetHaltedPinnedVm', 'vm-p'],
+      ],
+    }
+    for (const item of setup().items) {
+      const { events, restore } = setup()
+      await restore([item])
+      assert.deepEqual(events, expected[item.type], item.type)
+    }
+  })
+
+  it('reports a pinned VM which did not start in the task', async function () {
+    const { items, restore, xapi } = setup()
+    xapi.callAsync = async () => {
+      throw new Error('HOST_NOT_ENOUGH_FREE_MEMORY')
+    }
+    const warnings = []
+    await restore([items[4]], undefined, event => {
+      if (event.type === 'warning') {
+        warnings.push([event.message, event.data])
+      }
+    })
+    assert.deepEqual(warnings, [
+      [
+        'failed to restart a pinned VM shut down by the rolling pool update: HOST_NOT_ENOUGH_FREE_MEMORY',
+        { vmRef: 'OpaqueRef:vm-p' },
+      ],
+    ])
+  })
+
   it('only restores what is listed, and leaves HA recorded without its heartbeat SRs to the operator', async function () {
     const { events, restore } = setup()
     await restore([{ type: 'ha', id: 'pool-1' }], { changedByRun: { ha: true } })
@@ -1149,5 +1297,268 @@ describe('restoreRpuLeftovers', function () {
     // restored by hand since the run: still in the record, not listed
     await restore([])
     assert.deepEqual(events, [])
+  })
+})
+
+describe('getRollingRebootPrecheck', function () {
+  const precheck = async xapi =>
+    Object.fromEntries((await xapi.getRollingRebootPrecheck()).map(check => [check.id, check]))
+
+  // what XAPI answers about the evacuation of host A
+  const blockHostA = (xapi, blockedVms) => {
+    xapi.hosts[0].$call = async method => {
+      if (method === 'get_vms_which_prevent_evacuation') {
+        return blockedVms
+      }
+      throw Object.assign(new Error('CANNOT_EVACUATE_HOST'), { code: 'CANNOT_EVACUATE_HOST' })
+    }
+  }
+
+  it('reports every check as passed on a pool ready to reboot', async function () {
+    const xapi = new FakeXapi([[10], [10]])
+
+    assert.deepEqual(await xapi.getRollingRebootPrecheck(), [
+      { id: 'hostsRunning', result: 'passed', objects: [] },
+      { id: 'hostsEnabled', result: 'passed', objects: [] },
+      { id: 'pinnedVms', result: 'passed', objects: [] },
+      { id: 'vmsNotMigratable', result: 'passed', objects: [] },
+      { id: 'vmsInvalidHvmSerial', result: 'passed', objects: [] },
+      { id: 'pausedHa', result: 'passed', objects: [] },
+    ])
+  })
+
+  it('reports the running and paused HVM VMs whose serial port an updated host refuses as blocking, as the start refuses them', async function () {
+    const xapi = new FakeXapi([[10, 10], [10]])
+    const refused = { platform: { hvm_serial: 'file:/tmp/x' }, other_config: {} }
+    Object.assign(xapi.vms[0], refused, { domain_type: 'hvm' })
+    Object.assign(xapi.vms[1], refused, { domain_type: 'hvm', power_state: 'Paused' })
+    Object.assign(xapi.vms[2], { platform: { hvm_serial: 'tcp::7001,server' }, other_config: {} })
+    for (const props of [
+      { power_state: 'Halted' },
+      { power_state: 'Suspended' },
+      { is_a_snapshot: true, power_state: 'Suspended' },
+      { is_a_template: true, power_state: 'Halted' },
+      { is_control_domain: true },
+      // no QEMU, so no serial port
+      { domain_type: 'pv' },
+      { domain_type: 'pv_in_pvh' },
+      { domain_type: 'pvh' },
+    ]) {
+      xapi.objects.all.push({
+        $type: 'VM',
+        uuid: 'vm-not-checked',
+        power_state: 'Running',
+        is_control_domain: false,
+        domain_type: 'hvm',
+        ...refused,
+        ...props,
+      })
+    }
+    xapi.pool.update_other_config = async () => {
+      throw new Error('the start must refuse the pool before changing it')
+    }
+    xapi.pool.other_config.auto_poweron = 'true'
+
+    const hvmSerial = id => ({
+      field: 'platform',
+      value: 'file:/tmp/x',
+      commands: [`xe vm-param-remove uuid=${id} param-name=platform param-key=hvm_serial`],
+    })
+    assert.deepEqual((await precheck(xapi)).vmsInvalidHvmSerial, {
+      id: 'vmsInvalidHvmSerial',
+      result: 'blocking',
+      objects: ['vm-a1', 'vm-a2'].map(id => ({ type: 'VM', id, hvmSerial: hvmSerial(id) })),
+    })
+    const { error } = await rollingPoolReboot(xapi, {})
+    assert.ok(incorrectState.is(error, { property: 'vmsInvalidHvmSerial' }), error)
+    assert.deepEqual(
+      error.data.actual,
+      ['vm-a1', 'vm-a2'].map(id => ({ id, ...hvmSerial(id) }))
+    )
+  })
+
+  it('checks the serial port of a VM according to the domain type it runs as, not the one of its next start', async function () {
+    const xapi = new FakeXapi([[10, 10, 10], [10]])
+    const refused = { platform: { hvm_serial: 'file:/tmp/x' }, other_config: {} }
+    Object.assign(xapi.vms[0], refused, { domain_type: 'pv', $metrics: { current_domain_type: 'hvm' } })
+    Object.assign(xapi.vms[1], refused, { domain_type: 'hvm', $metrics: { current_domain_type: 'pv' } })
+    Object.assign(xapi.vms[2], refused, { domain_type: 'hvm', $metrics: { current_domain_type: 'unspecified' } })
+
+    const { objects } = (await precheck(xapi)).vmsInvalidHvmSerial
+    assert.deepEqual(
+      objects.map(({ id }) => id),
+      ['vm-a1', 'vm-a3']
+    )
+  })
+
+  it('stops before the next evacuation when the serial port of a VM becomes refused during the run', async function () {
+    const xapi = new FakeXapi([[10], [10], [10]])
+    const evacuated = []
+    const { clearHost } = xapi
+    xapi.clearHost = async host => {
+      evacuated.push(host.uuid)
+      await clearHost.call(xapi, host)
+      xapi.vms[2].platform = { hvm_serial: 'file:/tmp/x' }
+    }
+
+    const { error } = await rollingPoolReboot(xapi, {})
+
+    assert.ok(incorrectState.is(error, { property: 'vmsInvalidHvmSerial' }), error)
+    assert.deepEqual(evacuated, ['host-A'])
+  })
+
+  it('checks the serial ports again after waiting for the evacuation precondition', async function () {
+    const xapi = new FakeXapi([[10], [10]])
+    const { $call } = xapi.hosts[0]
+    xapi.hosts[0].$call = async method => {
+      if (method === 'assert_can_evacuate') {
+        xapi.vms[1].platform = { hvm_serial: 'file:/tmp/x' }
+      }
+      return $call(method)
+    }
+    xapi.clearHost = async () => {
+      throw new Error('no host must be evacuated')
+    }
+
+    const { error } = await rollingPoolReboot(xapi, {})
+
+    assert.ok(incorrectState.is(error, { property: 'vmsInvalidHvmSerial' }), error)
+  })
+
+  it('leaves a VM where it is when its serial port becomes refused before its migration back', async function () {
+    const xapi = new FakeXapi([[10], [10, 10]])
+    const { callAsync, migrateVm } = xapi
+    const migrated = []
+    xapi.migrateVm = async (vmId, ...args) => {
+      migrated.push(vmId)
+      return migrateVm.call(xapi, vmId, ...args)
+    }
+    xapi.callAsync = async method => {
+      await callAsync.call(xapi, method)
+      // after the last evacuation
+      if (xapi._nReboots === xapi.hosts.length) {
+        xapi.vms[1].platform = { hvm_serial: 'file:/tmp/x' }
+      }
+    }
+    const recorder = stepSpyRecorder()
+
+    const { error } = await rollingPoolReboot(xapi, { recorder })
+
+    assert.equal(error, undefined)
+    assert.deepEqual(migrated, ['vm-b2'])
+    assert.deepEqual(xapi.strayedVms(), ['vm-b1'])
+    assert.deepEqual(
+      recorder.vmConflicts.map(({ vmId, reason }) => [vmId, reason]),
+      [['vm-b1', 'migration-failed']]
+    )
+    assert.match(recorder.vmConflicts[0].message, /xe vm-param-remove uuid=vm-b1 param-name=platform/)
+  })
+
+  it('only asks XAPI which VMs prevent an evacuation, and not to a host which is not running', async function () {
+    const xapi = new FakeXapi([[10], [10]])
+    xapi.hosts[1].$metrics.live = false
+    xapi.pool.update_other_config = async () => {
+      throw new Error('the precheck must not change the pool')
+    }
+    const calls = []
+    for (const host of xapi.hosts) {
+      host.$call = async method => {
+        calls.push([method, host.uuid])
+        return {}
+      }
+    }
+
+    await xapi.getRollingRebootPrecheck()
+
+    assert.deepEqual(calls, [['get_vms_which_prevent_evacuation', 'host-A']])
+  })
+
+  it('reports a host which is not running as blocking, as the start refuses it', async function () {
+    const xapi = new FakeXapi([[10], [10]])
+    xapi.hosts[1].$metrics.live = false
+
+    assert.deepEqual((await precheck(xapi)).hostsRunning, {
+      id: 'hostsRunning',
+      result: 'blocking',
+      objects: [{ type: 'host', id: 'host-B' }],
+    })
+    const { error } = await rollingPoolReboot(xapi, {})
+    assert.ok(incorrectState.is(error, { property: 'power_state', object: 'host-B' }), error)
+  })
+
+  it('reports a disabled host as informative', async function () {
+    const xapi = new FakeXapi([[10], [10]])
+    xapi.hosts[1].enabled = false
+
+    assert.deepEqual((await precheck(xapi)).hostsEnabled, {
+      id: 'hostsEnabled',
+      result: 'info',
+      objects: [{ type: 'host', id: 'host-B' }],
+    })
+  })
+
+  it('reports a pinned VM as blocking and names the option which lifts it, as the start refuses it', async function () {
+    const xapi = new FakeXapi([[10], [10]])
+    blockHostA(xapi, { 'OpaqueRef:vm-a1': ['VM_HAS_PCI_ATTACHED', 'OpaqueRef:vm-a1'] })
+
+    const checks = await precheck(xapi)
+    assert.deepEqual(checks.pinnedVms, {
+      id: 'pinnedVms',
+      result: 'blocking',
+      liftedBy: 'shutdownPinnedVms',
+      objects: [{ type: 'VM', id: 'vm-a1', reason: 'VM_HAS_PCI_ATTACHED' }],
+    })
+    assert.equal(checks.vmsNotMigratable.result, 'passed')
+    const { error } = await rollingPoolReboot(xapi, {})
+    assert.ok(incorrectState.is(error, { property: 'pinnedVms' }), error)
+    assert.deepEqual(error.data.actual, ['vm-a1'])
+  })
+
+  it('reports a VM which cannot migrate as blocking without an option, as the start refuses it', async function () {
+    const xapi = new FakeXapi([[10], [10]])
+    blockHostA(xapi, { 'OpaqueRef:vm-a1': ['HOST_NOT_ENOUGH_FREE_MEMORY'] })
+
+    const checks = await precheck(xapi)
+    assert.deepEqual(checks.vmsNotMigratable, {
+      id: 'vmsNotMigratable',
+      result: 'blocking',
+      objects: [{ type: 'VM', id: 'vm-a1', reason: 'HOST_NOT_ENOUGH_FREE_MEMORY' }],
+    })
+    assert.equal(checks.pinnedVms.result, 'passed')
+    const { error } = await rollingPoolReboot(xapi, {})
+    assert.equal(error.code, 'CANNOT_EVACUATE_HOST')
+  })
+
+  it('reports HA as paused by the run, and the VMs XAPI blocks under HA as not checked', async function () {
+    const xapi = new FakeXapi([[10], [10]])
+    xapi.pool.ha_enabled = true
+    blockHostA(xapi, { 'OpaqueRef:vm-a1': ['HA_OPERATION_WOULD_BREAK_FAILOVER_PLAN'] })
+
+    const checks = await precheck(xapi)
+    assert.deepEqual(checks.pausedHa, {
+      id: 'pausedHa',
+      result: 'info',
+      objects: [{ type: 'pool', id: 'pool-1' }],
+    })
+    assert.equal(checks.vmsNotMigratable.result, 'info')
+    // a pinned VM may hide behind the error code of HA
+    assert.equal(checks.pinnedVms, undefined)
+  })
+
+  it('still reports under HA a VM XAPI knows as pinned', async function () {
+    const xapi = new FakeXapi([[10], [10]])
+    xapi.pool.ha_enabled = true
+    blockHostA(xapi, { 'OpaqueRef:vm-a1': ['VM_HAS_PCI_ATTACHED', 'OpaqueRef:vm-a1'] })
+
+    assert.equal((await precheck(xapi)).pinnedVms.result, 'blocking')
+  })
+
+  it('reports a blocking VM which is not in the cache yet by its ref', async function () {
+    const xapi = new FakeXapi([[10], [10]])
+    blockHostA(xapi, { 'OpaqueRef:vm-new': ['HOST_NOT_ENOUGH_FREE_MEMORY'] })
+
+    assert.deepEqual((await precheck(xapi)).vmsNotMigratable.objects, [
+      { type: 'VM', id: 'OpaqueRef:vm-new', reason: 'HOST_NOT_ENOUGH_FREE_MEMORY' },
+    ])
   })
 })

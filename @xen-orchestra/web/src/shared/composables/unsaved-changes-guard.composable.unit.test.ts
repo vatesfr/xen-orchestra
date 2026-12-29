@@ -2,6 +2,7 @@ import { useUnsavedChangesGuard } from '@/shared/composables/unsaved-changes-gua
 import { createTestRouter } from '@/test/create-test-router.ts'
 import { discardChangesModalMock, mockDiscardChangesModal } from '@/test/mock-discard-changes-modal.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
+import { isUnloadPrevented } from '@core-test/is-unload-prevented.ts'
 import { flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
 
@@ -27,14 +28,6 @@ async function mountGuardOnNewVm(hasUnsavedChanges: boolean) {
   )
 
   return { router, wrapper, isDirty }
-}
-
-function closeTab() {
-  const event = new Event('beforeunload', { cancelable: true })
-
-  window.dispatchEvent(event)
-
-  return event
 }
 
 describe('leaving the page', () => {
@@ -112,12 +105,12 @@ describe('closing the tab', () => {
   it('lets the browser ask with unsaved changes', async () => {
     await mountGuardOnNewVm(true)
 
-    expect(closeTab().defaultPrevented).toBe(true)
+    expect(isUnloadPrevented()).toBe(true)
   })
 
   it('lets the tab close without unsaved changes', async () => {
     await mountGuardOnNewVm(false)
 
-    expect(closeTab().defaultPrevented).toBe(false)
+    expect(isUnloadPrevented()).toBe(false)
   })
 })

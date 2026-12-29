@@ -44,6 +44,7 @@ export function useTrafficRuleEditOrder(
     canRun: canEditTrafficRulesOrder,
     isRunning: isEditingTrafficRulesOrder,
     errorMessage: editTrafficRulesOrderErrorMessage,
+    isRestricted: isEditTrafficRulesOrderRestricted,
   } = useXoTrafficRuleEditOrderJob(networkRules, orderedRules, network)
 
   const { open } = useOverlay({
@@ -72,6 +73,7 @@ export function useTrafficRuleEditOrder(
     canEditTrafficRulesOrder,
     isEditingTrafficRulesOrder,
     editTrafficRulesOrderErrorMessage,
+    isEditTrafficRulesOrderRestricted,
     isXapiPluginRequired,
   }
 }

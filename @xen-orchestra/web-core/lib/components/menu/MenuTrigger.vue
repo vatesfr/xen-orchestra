@@ -1,10 +1,11 @@
 <!-- v1.0 -->
 <template>
   <div
+    :aria-checked="checked"
     :aria-disabled="disabled || undefined"
     :class="[{ active, selected, disabled }, className]"
+    :role="checked === undefined ? 'menuitem' : 'menuitemradio'"
     class="menu-trigger"
-    role="menuitem"
     tabindex="-1"
   >
     <VtsIcon :name="icon" size="medium" :busy />
@@ -19,13 +20,14 @@ import type { IconName } from '@core/icons'
 import { toVariants } from '@core/utils/to-variants.util.ts'
 import { computed } from 'vue'
 
-const { accent } = defineProps<{
+const { accent, checked = undefined } = defineProps<{
   accent: MenuItemAccent
   active?: boolean
   selected?: boolean
   busy?: boolean
   disabled?: boolean
   icon?: IconName
+  checked?: boolean
 }>()
 
 const className = computed(() => toVariants({ accent }))

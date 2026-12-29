@@ -1,17 +1,23 @@
 import NewVmInstallSettingsSection from '@/modules/vm/components/new/NewVmInstallSettingsSection.vue'
+import { createPrivilege } from '@/test/create-privilege.ts'
+import { findRestrictedOptionLabels } from '@/test/find-restricted-option-labels.ts'
 import { findTooltipContent } from '@/test/find-tooltip-content.ts'
 import { t } from '@/test/i18n.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import {
   chooseNewVmTemplate,
   mockNewVmCollections,
   mountUnderNewVmForm,
   NEW_VM_DISK_TEMPLATE,
   NEW_VM_DISKLESS_TEMPLATE,
+  NEW_VM_ISO,
+  NEW_VM_ISO_SR_NAME,
   resetNewVmCollections,
   seedNewVmCollections,
 } from '@/test/new-vm-fixtures.ts'
 import UiChip from '@core/components/ui/chip/UiChip.vue'
 import UiRadioButton from '@core/components/ui/radio-button/UiRadioButton.vue'
+import { openSelect } from '@core-test/select.ts'
 import { nextTick } from 'vue'
 
 mockNewVmCollections()
@@ -75,4 +81,32 @@ it('removes the SSH key whose chip is dismissed', async () => {
   wrapper.findAllComponents(UiChip)[0].vm.$emit('remove')
 
   expect(form.vmState.sshKeys).toEqual(['ssh-ed25519 BBB'])
+})
+
+async function openIsoSelect() {
+  const { wrapper, form } = await mountSection()
+
+  form.vmState.installMode = 'cdrom'
+  await nextTick()
+  await openSelect(wrapper)
+
+  return wrapper
+}
+
+describe('ISO', () => {
+  it('restricts the ISOs the user cannot boot a VM on', async () => {
+    currentUserMock.logInUser()
+
+    const wrapper = await openIsoSelect()
+
+    expect(findRestrictedOptionLabels(wrapper)).toEqual([`[${NEW_VM_ISO_SR_NAME}] ${NEW_VM_ISO.name_label}`])
+  })
+
+  it('restricts no ISO the user can boot a VM on', async () => {
+    currentUserMock.logInUser([createPrivilege({ resource: 'vdi', action: 'boot' })])
+
+    const wrapper = await openIsoSelect()
+
+    expect(findRestrictedOptionLabels(wrapper)).toEqual([])
+  })
 })

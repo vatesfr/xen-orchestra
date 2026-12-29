@@ -1,4 +1,5 @@
 import { useBackupJobDelete } from '@/modules/backup-job/composables/use-backup-job-delete.composable.ts'
+import { useEditBackupJob } from '@/modules/backup-job/composables/use-edit-backup-job.composable.ts'
 import { useXoBackupJobChangeStateJob } from '@/modules/backup-job/jobs/xo-backup-job-change-state.job.ts'
 import { useXoBackupJobDuplicateJob } from '@/modules/backup-job/jobs/xo-backup-job-duplicate.job.ts'
 import { useXoBackupJobRunJob } from '@/modules/backup-job/jobs/xo-backup-job-run.job.ts'
@@ -24,6 +25,7 @@ export function useXoBackupJobActions(rawBackupJob: MaybeRefOrGetter<FrontAnyXoB
     canRun: canChangeBackupJobsState,
     isRunning: isChangingBackupJobsState,
     errorMessage: changeBackupJobsStateErrorMessage,
+    isRestricted: isChangeBackupJobsStateRestricted,
   } = useXoBackupJobChangeStateJob(
     () => [backupJob.value],
     () => !isEnabled.value
@@ -34,6 +36,7 @@ export function useXoBackupJobActions(rawBackupJob: MaybeRefOrGetter<FrontAnyXoB
     canRun: canRunBackupJobs,
     isRunning: isRunningBackupJobs,
     errorMessage: runBackupJobsErrorMessage,
+    isRestricted: isRunBackupJobsRestricted,
   } = useXoBackupJobRunJob(() => [backupJob.value])
 
   const {
@@ -41,10 +44,31 @@ export function useXoBackupJobActions(rawBackupJob: MaybeRefOrGetter<FrontAnyXoB
     canRun: canDuplicateBackupJobs,
     isRunning: isDuplicatingBackupJobs,
     errorMessage: duplicateBackupJobsErrorMessage,
+    isRestricted: isDuplicateBackupJobsRestricted,
   } = useXoBackupJobDuplicateJob(() => [backupJob.value])
 
-  const { deleteBackupJobs, canDeleteBackupJobs, isDeletingBackupJobs, deleteBackupJobsErrorMessage } =
-    useBackupJobDelete(() => [backupJob.value])
+  const {
+    deleteBackupJobs,
+    canDeleteBackupJobs,
+    isDeletingBackupJobs,
+    deleteBackupJobsErrorMessage,
+    isDeleteBackupJobsRestricted,
+  } = useBackupJobDelete(() => [backupJob.value])
+
+  const { editBackupJob, canEditBackupJob, isEditingBackupJob, editBackupJobErrorMessage, isEditBackupJobRestricted } =
+    useEditBackupJob(backupJob)
+
+  const editAction = computed(
+    (): LeafActionItem => ({
+      label: t('action:edit'),
+      icon: 'action:edit',
+      onClick: () => editBackupJob(),
+      disabled: !canEditBackupJob.value,
+      busy: isEditingBackupJob.value,
+      hint: editBackupJobErrorMessage.value,
+      restricted: isEditBackupJobRestricted.value,
+    })
+  )
 
   const changeStateAction = computed(
     (): LeafActionItem => ({
@@ -54,6 +78,7 @@ export function useXoBackupJobActions(rawBackupJob: MaybeRefOrGetter<FrontAnyXoB
       disabled: !canChangeBackupJobsState.value,
       busy: isChangingBackupJobsState.value,
       hint: changeBackupJobsStateErrorMessage.value,
+      restricted: isChangeBackupJobsStateRestricted.value,
     })
   )
 
@@ -65,6 +90,7 @@ export function useXoBackupJobActions(rawBackupJob: MaybeRefOrGetter<FrontAnyXoB
       disabled: !canRunBackupJobs.value,
       busy: isRunningBackupJobs.value,
       hint: runBackupJobsErrorMessage.value,
+      restricted: isRunBackupJobsRestricted.value,
     })
   )
 
@@ -76,6 +102,7 @@ export function useXoBackupJobActions(rawBackupJob: MaybeRefOrGetter<FrontAnyXoB
       disabled: !canDuplicateBackupJobs.value,
       busy: isDuplicatingBackupJobs.value,
       hint: duplicateBackupJobsErrorMessage.value,
+      restricted: isDuplicateBackupJobsRestricted.value,
     })
   )
 
@@ -89,10 +116,11 @@ export function useXoBackupJobActions(rawBackupJob: MaybeRefOrGetter<FrontAnyXoB
       disabled: !canDeleteBackupJobs.value,
       busy: isDeletingBackupJobs.value,
       hint: deleteBackupJobsErrorMessage.value,
+      restricted: isDeleteBackupJobsRestricted.value,
     })
   )
 
-  const moreActions = computed(() => [changeStateAction.value, manualRunAction.value, duplicateAction.value])
+  const moreActions = computed(() => [manualRunAction.value, duplicateAction.value, deleteAction.value])
 
-  return { isEnabled, changeStateAction, manualRunAction, duplicateAction, deleteAction, moreActions }
+  return { isEnabled, editAction, changeStateAction, manualRunAction, duplicateAction, deleteAction, moreActions }
 }

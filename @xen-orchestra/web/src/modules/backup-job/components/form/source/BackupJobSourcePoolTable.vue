@@ -1,18 +1,18 @@
 <template>
   <div class="backup-job-source-pool-table">
-    <VtsQueryBuilder v-bind="searchBindings" :schema />
+    <VtsQueryBuilder :schema v-bind="searchBindings" />
 
-    <VtsTable :state :pagination-bindings :selection-bindings>
+    <VtsTable :pagination-bindings :selection-bindings :state>
       <thead>
         <tr>
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow v-for="pool of paginatedPools" :key="pool.id">
+      <VtsTableBody v-slot="{ item: pool }" :items="paginatedPools" :get-item-id="pool => pool.id">
+        <VtsRow>
           <BodyCells :item="pool" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
 
     <UiInfo v-if="errorMessage !== undefined" accent="danger" wrap>{{ errorMessage }}</UiInfo>
@@ -21,13 +21,14 @@
 
 <script lang="ts" setup>
 import { useBackupJobIdSelection } from '@/modules/backup-job/composables/use-backup-job-id-selection.composable.ts'
-import { formatErrorMessage } from '@/modules/backup-job/utils/backup-job-error-message.util.ts'
 import { usePoolQueryBuilder } from '@/modules/pool/composables/use-pool-query-builder.composable.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
+import { formatErrorMessage } from '@/shared/utils/form-error-message.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'

@@ -4,6 +4,7 @@ import { createV2vVmRow, getV2vVmNames } from '@/test/create-v2v-vm-row.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import type { QueryBuilderSchema } from '@core/packages/query-builder/types.ts'
 import { parseValues } from '@core/packages/query-builder/schema/parse-values.ts'
+import { getLabels } from '@core-test/query-builder.ts'
 import { V2V_VM_POWER_STATE } from '@vates/types'
 import { mapValues } from 'lodash-es'
 import { type MaybeRefOrGetter, nextTick, ref } from 'vue'
@@ -45,10 +46,6 @@ function mountQueryBuilder({
       powerLabels,
     }
   })
-}
-
-function getLabels(entries: Record<string, { label: string }> | undefined) {
-  return mapValues(entries, entry => entry.label)
 }
 
 function getValueLabels(schema: QueryBuilderSchema, property: string) {

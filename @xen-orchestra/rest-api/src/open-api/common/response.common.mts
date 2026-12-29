@@ -77,6 +77,11 @@ export const forbiddenOperationResp = {
   description: 'Forbidden',
 } as const
 
+export const tooManyRequestsResp = {
+  status: 429,
+  description: 'Too many requests',
+} as const
+
 export const badRequestResp = {
   status: 400,
   description: 'Bad request',

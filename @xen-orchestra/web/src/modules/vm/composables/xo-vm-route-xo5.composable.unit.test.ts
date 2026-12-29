@@ -6,10 +6,9 @@ import { mountComposable } from '@/test/mount-composable.ts'
 
 mockXoRoutes()
 
-it('builds the XO5 general, stats and advanced routes for the VM id', () => {
+it('builds the XO5 general and advanced routes for the VM id', () => {
   const { wrapper } = mountComposable(() => useXo5VmRoute(createVm({ id: 'vm-42' as FrontXoVm['id'] })))
 
   expect(wrapper.vm.xo5VmGeneralHref).toBe('https://xo5.example.com/#/vms/vm-42/general')
-  expect(wrapper.vm.xo5VmStatsHref).toBe('https://xo5.example.com/#/vms/vm-42/stats')
   expect(wrapper.vm.xo5VmAdvancedHref).toBe('https://xo5.example.com/#/vms/vm-42/advanced')
 })

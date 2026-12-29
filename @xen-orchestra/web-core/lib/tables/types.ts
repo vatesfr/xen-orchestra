@@ -7,3 +7,11 @@ export type HeaderConfig = {
 export type FlexibleColumnConfig = HeaderConfig & {
   flexible?: boolean
 }
+
+export type CappedColumnConfig = HeaderConfig & {
+  capped?: boolean
+}
+
+export type FixedWidthColumnConfig = HeaderConfig & {
+  fixedWidth?: boolean
+}

@@ -6,6 +6,9 @@
     <RouterTab :to="{ name: '/host/[uuid]/console', params: { uuid } }">
       {{ t('console') }}
     </RouterTab>
+    <RouterTab :to="{ name: '/host/[uuid]/stats', params: { uuid } }">
+      {{ t('stats') }}
+    </RouterTab>
     <RouterTab :to="{ name: '/host/[uuid]/system', params: { uuid } }">
       {{ t('system') }}
     </RouterTab>

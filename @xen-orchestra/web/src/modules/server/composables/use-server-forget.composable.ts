@@ -17,6 +17,7 @@ export function useServerForget(
     canRun: canForgetServer,
     isRunning: isForgettingServer,
     errorMessage: forgetServerErrorMessage,
+    isRestricted: isForgetServerRestricted,
   } = useXoServerForgetJob([serverId])
 
   const { open } = useOverlay({
@@ -33,5 +34,5 @@ export function useServerForget(
     })
   }
 
-  return { forgetServer, canForgetServer, isForgettingServer, forgetServerErrorMessage }
+  return { forgetServer, canForgetServer, isForgettingServer, forgetServerErrorMessage, isForgetServerRestricted }
 }

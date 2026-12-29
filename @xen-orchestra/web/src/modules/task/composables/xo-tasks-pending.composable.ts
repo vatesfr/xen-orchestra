@@ -1,6 +1,6 @@
 import { useXoTaskCollection } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
 import { getBatchProgress } from '@/modules/task/utils/xo-tasks-pending.util.ts'
-import { keepIfEqual } from '@/shared/utils/keep-if-equal.util.ts'
+import { keepIfEqual } from '@core/utils/keep-if-equal.util.ts'
 import { createSharedComposable } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 

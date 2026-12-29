@@ -5,6 +5,7 @@
     :disabled="!canStartHost"
     icon="fa:play"
     :busy="isStartingHost"
+    :restricted="isStartHostRestricted"
     :hint="startHostErrorMessage"
     @click="startHost()"
   >
@@ -30,6 +31,7 @@ const {
   canRun: canStartHost,
   isRunning: isStartingHost,
   errorMessage: startHostErrorMessage,
+  isRestricted: isStartHostRestricted,
 } = useXoHostStartJob(() => host)
 
 const { open: openActionModal } = useActionModal()

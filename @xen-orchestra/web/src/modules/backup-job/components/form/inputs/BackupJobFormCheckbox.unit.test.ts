@@ -1,6 +1,6 @@
 import BackupJobFormCheckbox from '@/modules/backup-job/components/form/inputs/BackupJobFormCheckbox.vue'
-import { getCheckbox } from '@/test/get-checkbox.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
+import { getCheckbox } from '@core-test/checkbox.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
 type CheckboxProps = InstanceType<typeof BackupJobFormCheckbox>['$props']
@@ -24,13 +24,14 @@ it('shows no message without info nor error', () => {
   expect(findMessages(mountCheckbox())).toEqual([])
 })
 
-it('shows the info, then the error', () => {
+it('shows the info as its description, then the error', () => {
   const wrapper = mountCheckbox({
     info: 'The VMs will be shut down',
     error: { content: 'Select at least one option', accent: 'danger' },
   })
 
-  expect(findMessages(wrapper)).toEqual(['The VMs will be shut down', 'Select at least one option'])
+  expect(wrapper.get('.ui-rich-checkbox .description').text()).toBe('The VMs will be shut down')
+  expect(findMessages(wrapper)).toEqual(['Select at least one option'])
 })
 
 it('is checked according to its model', () => {

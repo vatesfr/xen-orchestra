@@ -4,7 +4,9 @@ import { createLogger } from '@xen-orchestra/log'
 import { decorateObject } from '@vates/decorate-with'
 import { defer as deferrable } from 'golike-defer'
 import { incorrectState } from 'xo-common/api-errors.js'
-import { isHostRunning } from '../utils.mjs'
+import { isHostRunning, isVmHvm, isVmRunning } from '../utils.mjs'
+import { rpuCheck } from '../../_rpuPrecheck.mjs'
+import { getInvalidHvmSerial } from '../../_hvmSerial.mjs'
 import { isRpuHostAwaitingReboot, noopRpuRecorder, noRpuResume, restoreRpuSetting } from '../../_rpuRecovery.mjs'
 import { parseDateTime } from '@xen-orchestra/xapi'
 import { Task } from '@xen-orchestra/mixins/Tasks.mjs'
@@ -30,6 +32,13 @@ const PINNED_VM_START_CONCURRENCY = 2
 // finish, up to 10 minutes
 const EVACUATION_PRECONDITION_RETRY_DELAY = 10e3
 const EVACUATION_PRECONDITION_TRIES = 60
+
+// XAPI gives the reasons a host cannot be evacuated as a single parameter:
+// one `code,param,...` per VM, joined by `|`
+const isOnlyBlockedByRunningOperations = error =>
+  error.code === 'CANNOT_EVACUATE_HOST' &&
+  typeof error.params?.[0] === 'string' &&
+  error.params[0].split('|').every(reason => reason.split(',')[0] === 'OTHER_OPERATION_IN_PROGRESS')
 
 const setProgress = (task, progress) => task.set('progress', Math.round(progress))
 
@@ -72,6 +81,10 @@ const methods = {
     // migrating the VMs back to their host doubles the migrations of the run: a
     // pool can opt out of that phase by setting this key to `false`
     const migrateVmsBack = this.pool.other_config['xo:rpuMigrateVmsBack'] !== 'false'
+
+    // checked before anything is changed: such a VM crashes when it is
+    // migrated to an updated host
+    this._assertNoInvalidHvmSerial()
 
     // a host done by a previous attempt is neither evacuated nor rebooted
     // again, but its VMs still have to come back to it
@@ -276,6 +289,10 @@ const methods = {
             // evacuation precondition and the evacuation itself
             recorder.stepRunning(hostId, 'evacuate')
 
+            // a VM may have been started or changed since the initial check:
+            // checked before the pinned VMs are shut down for nothing
+            this._assertNoInvalidHvmSerial()
+
             let pinnedVmRefs = []
             if (shutdownPinnedVms) {
               // fresh query instead of reusing the initial check: the pool
@@ -318,17 +335,52 @@ const methods = {
 
             // the pool state may have changed since the initial check, e.g. while evacuating the previous hosts
             //
-            // a VM operation still running on the host, e.g. a migration left by
-            // an interrupted attempt, only delays the evacuation: wait for it
+            // a VM operation still running on the host only delays the evacuation: wait for it
             await Task.run({ properties: { name: `Check evacuation precondition`, hostId, hostName } }, async () => {
-              await pRetry(() => host.$call('assert_can_evacuate'), {
-                delay: EVACUATION_PRECONDITION_RETRY_DELAY,
-                tries: EVACUATION_PRECONDITION_TRIES,
-                when: error =>
-                  error.code === 'CANNOT_EVACUATE_HOST' && error.params?.[0] === 'OTHER_OPERATION_IN_PROGRESS',
-              })
+              // the evacuation of an interrupted attempt keeps running in XAPI, with no time limit
+              //
+              // XAPI counts its migrating VMs on both hosts: until it ends, the
+              // check may report a lack of memory instead of running operations
+              //
+              // xo-server replaces a lost connection with a new Xapi: this one
+              // gets no more events, so stop waiting when it disconnects
+              let waiting = true
+              try {
+                await Promise.race([
+                  this._waitObjectState(hostId, host => !Object.values(host.current_operations).includes('evacuate')),
+                  this.disconnected.then(() => {
+                    if (waiting) {
+                      throw new Error(
+                        `the connection to the pool was lost while waiting for the evacuation of host ${hostId} to end`
+                      )
+                    }
+                  }),
+                ])
+              } finally {
+                waiting = false
+              }
+
+              try {
+                await pRetry(() => host.$call('assert_can_evacuate'), {
+                  delay: EVACUATION_PRECONDITION_RETRY_DELAY,
+                  tries: EVACUATION_PRECONDITION_TRIES,
+                  when: isOnlyBlockedByRunningOperations,
+                })
+              } catch (error) {
+                if (isOnlyBlockedByRunningOperations(error)) {
+                  throw new Error(
+                    `the operations running on the VMs of host ${hostId} did not finish within ${
+                      (EVACUATION_PRECONDITION_RETRY_DELAY * EVACUATION_PRECONDITION_TRIES) / 60e3
+                    } minutes, the host cannot be evacuated`,
+                    { cause: error }
+                  )
+                }
+                throw error
+              }
             })
 
+            // again, the wait above may have been long
+            this._assertNoInvalidHvmSerial()
             await Task.run({ properties: { name: `Evacuate`, hostId, hostName } }, async () => {
               await this.clearHost(host)
             })
@@ -478,6 +530,96 @@ const methods = {
     setProgress(parentTask, 100)
   },
 
+  // What `rollingPoolReboot` checks before it touches a host, as the checks of
+  // the precheck of a rolling pool update. Changes nothing
+  //
+  // HA is not disabled here: while it is enabled, XAPI reports every
+  // non-protected VM as an evacuation blocker, the VMs which cannot migrate
+  // cannot be told apart and are only informative. A pinned VM may be among
+  // them under another error code: with such VMs and no VM known as pinned,
+  // the pinned VMs are not checked and their check is absent
+  async getRollingRebootPrecheck() {
+    const hosts = filter(this.objects.all, { $type: 'host' })
+    const runningHosts = hosts.filter(isHostRunning)
+    const haEnabled = this.pool.ha_enabled
+    const toObject = host => ({ type: 'host', id: host.uuid })
+
+    const pinnedVms = []
+    const otherVms = []
+    await Promise.all(
+      runningHosts.map(async host => {
+        const blockedVms = await host.$call('get_vms_which_prevent_evacuation')
+        for (const [vmRef, [errorCode]] of Object.entries(blockedVms)) {
+          const vms = PINNED_VM_ERROR_CODES.has(errorCode) ? pinnedVms : otherVms
+          vms.push({ type: 'VM', id: this.getObject(vmRef, undefined)?.uuid ?? vmRef, reason: errorCode })
+        }
+      })
+    )
+
+    return [
+      rpuCheck('hostsRunning', 'blocking', hosts.filter(host => !isHostRunning(host)).map(toObject)),
+      rpuCheck('hostsEnabled', 'info', runningHosts.filter(host => !host.enabled).map(toObject)),
+      ...(haEnabled && pinnedVms.length === 0 && otherVms.length > 0
+        ? []
+        : [rpuCheck('pinnedVms', 'blocking', pinnedVms, 'shutdownPinnedVms')]),
+      rpuCheck('vmsNotMigratable', haEnabled ? 'info' : 'blocking', otherVms),
+      rpuCheck(
+        'vmsInvalidHvmSerial',
+        'blocking',
+        this._getVmsWithInvalidHvmSerial().map(({ id, ...hvmSerial }) => ({ type: 'VM', id, hvmSerial }))
+      ),
+      rpuCheck('pausedHa', 'info', haEnabled ? [{ type: 'pool', id: this.pool.uuid }] : []),
+    ]
+  },
+
+  /**
+   * The VMs a rolling reboot would migrate and whose serial port is refused by
+   * an updated host (VSA-2026-063). Only HVM VMs: the other ones have no QEMU,
+   * so xenopsd never reads their `hvm_serial`
+   *
+   * A change of `domain_type` only applies at the next start of the VM: what it
+   * runs as is in its metrics
+   *
+   * @returns {Array<{ id: import('@vates/types').XoVm['id'] } & import('@vates/types').InvalidHvmSerial>}
+   */
+  _getVmsWithInvalidHvmSerial() {
+    const vms = []
+    for (const vm of filter(this.objects.all, { $type: 'VM', is_control_domain: false })) {
+      if (!isVmRunning(vm)) {
+        continue
+      }
+      const currentDomainType = vm.$metrics?.current_domain_type
+      const isHvm =
+        currentDomainType === undefined || currentDomainType === 'unspecified'
+          ? isVmHvm(vm)
+          : currentDomainType === 'hvm'
+      if (!isHvm) {
+        continue
+      }
+      const hvmSerial = getInvalidHvmSerial(vm)
+      if (hvmSerial !== undefined) {
+        vms.push({ id: vm.uuid, ...hvmSerial })
+      }
+    }
+    return vms
+  },
+
+  /**
+   * @returns {void}
+   * @throws {Error} `incorrectState` listing the VMs whose serial port an updated host refuses
+   */
+  _assertNoInvalidHvmSerial() {
+    const vms = this._getVmsWithInvalidHvmSerial()
+    if (vms.length > 0) {
+      throw incorrectState({
+        actual: vms,
+        expected: [],
+        object: this.pool.uuid,
+        property: 'vmsInvalidHvmSerial',
+      })
+    }
+  },
+
   // HA as the run found it: `ha` holds the uuids of its heartbeat SRs and its
   // configuration. Never throws
   _restoreRpuHa(recorder, ha) {
@@ -509,6 +651,7 @@ const methods = {
         }
       } catch (error) {
         log.warn('failed to restart a pinned VM shut down by a rolling pool reboot', { vmRef, error })
+        Task.warning(`failed to restart a pinned VM shut down by the rolling pool update: ${error.message}`, { vmRef })
       }
     }
   },
@@ -657,7 +800,18 @@ const methods = {
       try {
         await Task.run(
           { properties: { name: `Migrating VM ${vmId} back to host ${hostId}`, hostId, hostName, vmId, vmName } },
-          () => this.migrateVm(vmId, this, hostId)
+          () => {
+            // a VM may have been changed since the last check. Only this VM is
+            // left where it is: the other ones can still come back
+            const hvmSerial = this._getVmsWithInvalidHvmSerial().find(({ id }) => id === vmId)
+            if (hvmSerial !== undefined) {
+              const { commands, field, value } = hvmSerial
+              throw new Error(
+                `an updated host refuses the hvm_serial of this VM (${value}, in ${field}), migrating it would crash it. Run \`${commands.join(' && ')}\`, then restart the VM`
+              )
+            }
+            return this.migrateVm(vmId, this, hostId)
+          }
         )
       } catch (error) {
         return { code: error.code, host, hostId, hostName, message: error.message, vmId, vmName }

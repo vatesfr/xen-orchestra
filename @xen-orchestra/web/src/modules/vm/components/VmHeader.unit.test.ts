@@ -1,16 +1,19 @@
 import VmHeader from '@/modules/vm/components/VmHeader.vue'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { createTestRouter } from '@/test/create-test-router.ts'
 import { createVm } from '@/test/create-vm.ts'
 import { findHeadBarLabel, findHeadBarLoader, getHeadBarActions, getHeadBarIcon } from '@/test/find-header.ts'
 import { findTooltipContent } from '@/test/find-tooltip-content.ts'
-import { findButton } from '@/test/get-button.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mockXoRoutes } from '@/test/mock-xo-routes.ts'
 import { taskCollectionMock, mockXoTaskCollection } from '@/test/mock-xo-task-collection.ts'
 import { objectIcon } from '@core/icons'
+import { findTabs } from '@core-test/find-tabs.ts'
+import { findButton } from '@core-test/get-button.ts'
 import { VM_OPERATIONS, VM_POWER_STATE } from '@vates/types'
 import { mount } from '@vue/test-utils'
 
@@ -36,10 +39,6 @@ async function mountHeader(vm: FrontXoVm = createVm({ id: 'vm-42' as FrontXoVm['
     props: { vm },
     global: createGlobalTestConfig({ router }),
   })
-}
-
-function findTabs(wrapper: Awaited<ReturnType<typeof mountHeader>>) {
-  return wrapper.findAll('.ui-tab-item')
 }
 
 it('shows the name of the VM', async () => {
@@ -75,6 +74,7 @@ it('points every in-app tab at the page of that VM', async () => {
     '/vm/vm-42/dashboard',
     '/vm/vm-42/console',
     '/vm/vm-42/backups',
+    '/vm/vm-42/stats',
     '/vm/vm-42/system',
     '/vm/vm-42/networks',
     '/vm/vm-42/vdis',
@@ -83,20 +83,11 @@ it('points every in-app tab at the page of that VM', async () => {
   ])
 })
 
-it('sends the stats tab to XO 5 rather than to an in-app page', async () => {
-  const wrapper = await mountHeader()
-
-  const statsTab = findTabs(wrapper).find(tab => tab.text() === t('stats'))!
-
-  expect(statsTab.element.tagName).not.toBe('A')
-  expect(statsTab.get('a').attributes('href')).toBe('https://xo5.example.com/#/vms/vm-42/stats')
-})
-
 it('marks the tab of the current route as the active one', async () => {
   const wrapper = await mountHeader(createVm({ id: 'vm-42' as FrontXoVm['id'] }), '/vm/vm-42/system')
 
   const activeTabs = findTabs(wrapper)
-    .filter(tab => tab.classes('active'))
+    .filter(tab => tab.props('active'))
     .map(tab => tab.text())
 
   expect(activeTabs).toEqual([t('system')])
@@ -105,7 +96,7 @@ it('marks the tab of the current route as the active one', async () => {
 it('marks no tab as active while no VM page is open', async () => {
   const wrapper = await mountHeader()
 
-  expect(findTabs(wrapper).filter(tab => tab.classes('active'))).toHaveLength(0)
+  expect(findTabs(wrapper).filter(tab => tab.props('active'))).toHaveLength(0)
 })
 
 it('offers the quick actions of the VM and the more-actions menu', async () => {
@@ -159,3 +150,23 @@ for (const { name, vm, icon } of PENDING_OPERATION_CASES) {
     expect(findHeadBarLoader(wrapper, { nextToLabel: true }).exists()).toBe(true)
   })
 }
+
+function findConsoleTab(wrapper: Awaited<ReturnType<typeof mountHeader>>) {
+  return findTabs(wrapper).find(tab => tab.text() === t('console'))!
+}
+
+it('restricts the console tab for a user without the privilege to open the console', async () => {
+  currentUserMock.logInUser()
+
+  const wrapper = await mountHeader()
+
+  expect(findConsoleTab(wrapper).props('restricted')).toBe(true)
+})
+
+it('does not restrict the console tab for a user with the privilege to open the console', async () => {
+  currentUserMock.logInUser([createPrivilege({ resource: 'vm', action: 'console' })])
+
+  const wrapper = await mountHeader()
+
+  expect(findConsoleTab(wrapper).props('restricted')).toBe(false)
+})

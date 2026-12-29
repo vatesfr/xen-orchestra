@@ -1,5 +1,7 @@
 import { getV2vActiveMapping } from '@/modules/v2v/utils/v2v-active-mapping.util.ts'
+import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
 import type { FrontXoVif } from '@/modules/vif/remote-resources/use-xo-vif-collection.ts'
+import { createV2vVmWithDisks } from '@/test/create-v2v-inventory.ts'
 import { createVbd } from '@/test/create-vbd.ts'
 import { createVdi } from '@/test/create-vdi.ts'
 import { createVif } from '@/test/create-vif.ts'
@@ -13,7 +15,7 @@ import {
   V2V_VLAN_NETWORK,
   V2V_VLAN_NIC,
 } from '@/test/v2v-mapping-fixtures.ts'
-import { V2V_VDI_OTHER_CONFIG } from '@vates/types'
+import { V2V_VDI_OTHER_CONFIG, type XoSr, type XoV2vDisk } from '@vates/types'
 
 const [BASE_PATH, SNAPSHOT_PATH] = V2V_SYSTEM_DISK.chainPaths
 
@@ -63,6 +65,50 @@ describe('getV2vActiveMapping', () => {
       { disk: V2V_SYSTEM_DISK, srId: V2V_SSD_SR.id },
       { disk: V2V_DATA_DISK, srId: undefined },
     ])
+  })
+
+  describe('with two disks sharing a path on two datastores', () => {
+    const DS1_URL = '/vmfs/volumes/uuid-1'
+    const DS2_URL = '/vmfs/volumes/uuid-2'
+    const OTHER_SR_ID = 'sr-other' as XoSr['id']
+    const vm = createV2vVmWithDisks([
+      { key: 'scsi0:0' as XoV2vDisk['key'], datastoreUrl: DS1_URL, chainPaths: [BASE_PATH] },
+      { key: 'scsi0:1' as XoV2vDisk['key'], datastoreUrl: DS2_URL, chainPaths: [BASE_PATH] },
+    ])
+
+    function getSrIds(...imports: { srId: XoSr['id']; datastoreUrl?: string }[]) {
+      const vdis = imports.map(({ srId, datastoreUrl }, index) =>
+        createVdi({
+          id: `vdi-${index}` as FrontXoVdi['id'],
+          $SR: srId,
+          other_config: {
+            [V2V_VDI_OTHER_CONFIG.DISK_PATH]: BASE_PATH,
+            ...(datastoreUrl !== undefined && { [V2V_VDI_OTHER_CONFIG.DATASTORE_URL]: datastoreUrl }),
+          },
+        })
+      )
+      const vbds = vdis.map(vdi => createVbd({ VDI: vdi.id }))
+
+      return getV2vActiveMapping(vm, vdis, vbds, []).disks.map(({ srId }) => srId)
+    }
+
+    it('maps each disk to the SR of the VDI imported from its datastore', () => {
+      expect(
+        getSrIds({ srId: OTHER_SR_ID, datastoreUrl: DS2_URL }, { srId: V2V_SSD_SR.id, datastoreUrl: DS1_URL })
+      ).toEqual([V2V_SSD_SR.id, OTHER_SR_ID])
+    })
+
+    it('leaves unpaired the disk whose VDI has not been imported yet', () => {
+      expect(getSrIds({ srId: V2V_SSD_SR.id, datastoreUrl: DS2_URL })).toEqual([undefined, V2V_SSD_SR.id])
+    })
+
+    it('still maps a disk moved to another datastore since its import', () => {
+      expect(getSrIds({ srId: V2V_SSD_SR.id, datastoreUrl: '/vmfs/volumes/uuid-0' })[0]).toBe(V2V_SSD_SR.id)
+    })
+
+    it('maps a VDI imported before the datastore was recorded on its path alone', () => {
+      expect(getSrIds({ srId: V2V_SSD_SR.id })[0]).toBe(V2V_SSD_SR.id)
+    })
   })
 
   it('maps each NIC to the network of the VIF of its device, created in the NIC order', () => {

@@ -2,10 +2,11 @@ import type { PoolConnectionPayload } from '@/modules/pool/form/use-pool-connect
 import { useXoServerConnectJob } from '@/modules/server/jobs/xo-server-connect.job.ts'
 import { useXoServerCreateJob } from '@/modules/server/jobs/xo-server-create.job.ts'
 import { useXoServerForgetJob } from '@/modules/server/jobs/xo-server-forget.job.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import type { XoServer } from '@vates/types'
 import { logicOr } from '@vueuse/math'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 export function usePoolConnection() {
   const payload = ref<PoolConnectionPayload>({
@@ -25,6 +26,14 @@ export function usePoolConnection() {
   const { run: forget, isRunning: isForgettingServer } = useXoServerForgetJob([serverId])
 
   const isConnectingPool = logicOr(isCreatingServer, isConnectingServer, isForgettingServer)
+
+  const { cannot } = useCurrentUserPrivileges()
+
+  const isConnectPoolRestricted = computed(
+    () =>
+      cannot({ resource: 'server', action: 'create', objects: {} }) ||
+      cannot({ resource: 'server', action: 'connect', objects: {} })
+  )
 
   async function connectPool() {
     serverId.value = '' as XoServer['id']
@@ -77,5 +86,6 @@ export function usePoolConnection() {
   return {
     openPoolConnectionDrawer,
     isConnectingPool,
+    isConnectPoolRestricted,
   }
 }

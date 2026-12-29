@@ -32,11 +32,11 @@
             <HeadCells />
           </tr>
         </thead>
-        <tbody>
-          <VtsRow v-for="rule of paginatedRules" :key="rule.id" :selected="selectedRuleId === rule.id">
+        <VtsTableBody v-slot="{ item: rule }" :items="paginatedRules" :get-item-id="rule => rule.id">
+          <VtsRow :selected="selectedRuleId === rule.id">
             <BodyCells :item="rule" />
           </VtsRow>
-        </tbody>
+        </VtsTableBody>
       </VtsTable>
     </div>
   </div>
@@ -56,6 +56,7 @@ import { XO_LINKS } from '@/shared/constants.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
@@ -64,6 +65,7 @@ import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { useTrafficRulesColumns } from '@core/tables/column-sets/traffic-rules-columns.ts'
 import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
 import { useNumberSchema } from '@core/utils/query-builder/use-number-schema.ts'
@@ -131,8 +133,6 @@ const enrichedRules = computed(() =>
 )
 const { searchBindings, items: filteredRules } = useQueryBuilderFilter('trafficRule', () => enrichedRules.value)
 
-const { pageRecords: paginatedRules, paginationBindings } = usePagination('trafficRules', filteredRules)
-
 const schema = useQueryBuilderSchema<EnrichedTrafficRule>({
   '': useStringSchema(t('any-property')),
   networkLabel: useStringSchema(t('network')),
@@ -157,6 +157,24 @@ const state = useTableState({
       : filteredRules.value.length === 0
         ? { type: 'no-result' }
         : false,
+})
+
+const trafficRulesSort = useTableSort({
+  sortBy: {
+    network: (rule: EnrichedTrafficRule) => rule.networkLabel,
+    priority: (rule: EnrichedTrafficRule) => rule.rank,
+    policy: (rule: EnrichedTrafficRule) => getPolicy(rule).label,
+    protocol: (rule: EnrichedTrafficRule) => getTrafficRuleProtocolLabel(rule),
+    directionA: (rule: EnrichedTrafficRule) => rule.directionA,
+    target: (rule: EnrichedTrafficRule) => rule.ipRange,
+    directionB: (rule: EnrichedTrafficRule) => rule.directionB,
+    object: (rule: EnrichedTrafficRule) => rule.objectLabel,
+  },
+  queryParam: 'trafficRules.sort',
+})
+
+const { pageRecords: paginatedRules, paginationBindings } = usePagination('trafficRules', filteredRules, {
+  sort: trafficRulesSort,
 })
 
 const { HeadCells, BodyCells } = useTrafficRulesColumns({
@@ -194,6 +212,7 @@ const { HeadCells, BodyCells } = useTrafficRulesColumns({
         }),
     }
   },
+  sort: trafficRulesSort,
 })
 </script>
 

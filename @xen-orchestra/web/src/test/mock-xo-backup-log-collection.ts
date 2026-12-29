@@ -11,9 +11,11 @@ import { computed, ref } from 'vue'
 export const backupLogCollectionMock = {
   backupLogs: ref<FrontXoBackupLog[]>([]),
   areBackupLogsReady: ref(true),
+  hasBackupLogFetchError: ref(false),
   reset() {
     this.backupLogs.value = []
     this.areBackupLogsReady.value = true
+    this.hasBackupLogFetchError.value = false
   },
 }
 
@@ -27,6 +29,7 @@ const backupLogsByJobId = computed(() => groupBy(sortedBackupLogs.value, backupL
 // Mocked with `mockXoBackupLogCollection()`
 export const useXoBackupLogCollection = (() => ({
   ...createMockCollection('BackupLog', 'BackupLogs', sortedBackupLogs, backupLogCollectionMock.areBackupLogsReady),
+  hasBackupLogFetchError: backupLogCollectionMock.hasBackupLogFetchError,
   backupLogsByJobId,
   getLastNBackupLogsByJobId: (jobId: FrontXoBackupLog['jobId'], limit = 3) =>
     backupLogsByJobId.value.get(jobId)?.slice(0, limit) ?? [],

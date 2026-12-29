@@ -9,10 +9,11 @@
 <script lang="ts" setup>
 import { useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import SiteHeader from '@/modules/site/components/SiteHeader.vue'
+import { useSiteDefaultTab } from '@/modules/site/composables/use-site-default-tab.composable.ts'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import { useDefaultTab } from '@core/composables/default-tab.composable.ts'
 
-useDefaultTab('/(site)', 'dashboard')
+useDefaultTab('/(site)', useSiteDefaultTab().value)
 
 const { arePoolsReady } = useXoPoolCollection()
 </script>

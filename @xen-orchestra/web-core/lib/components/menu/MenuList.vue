@@ -7,7 +7,7 @@
       :id="menuId"
       ref="menu"
       :aria-orientation="horizontal ? 'horizontal' : undefined"
-      :class="{ horizontal, border: !noBorder }"
+      :class="{ horizontal, border: !noBorder, 'in-current-overlay': isInCurrentOverlay }"
       class="menu-list"
       role="menu"
       v-bind="$attrs"
@@ -98,7 +98,7 @@ provide(IK_MENU_LEVEL, level)
 
 provide(IK_IN_MENU, true)
 
-const { placementSide, close } = useMenuPopup(menu, {
+const { placementSide, isInCurrentOverlay, close } = useMenuPopup(menu, {
   isOpen,
   anchor: anchorElement,
   placement: () => placement ?? defaultPlacement.value,
@@ -153,8 +153,12 @@ defineExpose({ focusFirstItem })
   color: var(--color-neutral-txt-primary);
   border-radius: 0.4rem;
   background-color: var(--color-neutral-background-primary);
-  z-index: 1011;
+  z-index: var(--z-index-popup);
   overflow: auto;
+
+  &.in-current-overlay {
+    z-index: var(--z-index-overlay-popup);
+  }
 
   &.horizontal {
     flex-direction: row;

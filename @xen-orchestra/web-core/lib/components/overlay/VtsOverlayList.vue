@@ -70,7 +70,7 @@ watch([rootElement, () => overlayStore.overlays.map(overlay => overlay.key)], ([
   .backdrop {
     position: fixed;
     inset: 0;
-    z-index: 1015;
+    z-index: var(--z-index-overlay-backdrop);
     background-color: var(--color-opacity-primary);
     pointer-events: none;
 
@@ -88,7 +88,7 @@ watch([rootElement, () => overlayStore.overlays.map(overlay => overlay.key)], ([
   .overlays {
     position: fixed;
     inset: 0;
-    z-index: 1016;
+    z-index: var(--z-index-overlay);
 
     /* The container only positions the stacked modals; each modal catches its own
        clicks, so an empty container must let clicks through. */

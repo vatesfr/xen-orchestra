@@ -1,15 +1,17 @@
 import type { ActionItem } from '@core/components/menu/VtsActionsMenu.vue'
 import VtsActionCell from '@core/components/table/cells/VtsActionCell.vue'
+import VtsActionHeaderCell from '@core/components/table/cells/VtsActionHeaderCell.vue'
 import { defineColumn } from '@core/packages/table/define-column.ts'
 import type { ButtonIconConfig } from '@core/tables/column-definitions/button-icon-column.ts'
-import { renderHeadCell } from '@core/tables/helpers/render-head-cell.ts'
 import type { HeaderConfig } from '@core/tables/types.ts'
 import { type Component, h, toValue } from 'vue'
 
 export type { ActionItem }
 
+const COLUMN_STYLE = { width: '1%', minWidth: '8rem' }
+
 export const useActionColumn = defineColumn((config: HeaderConfig & Partial<ButtonIconConfig>) => ({
-  renderHead: () => renderHeadCell(config.headerLabel),
+  renderHead: () => h(VtsActionHeaderCell, { style: COLUMN_STYLE }, () => toValue(config.headerLabel)),
   renderBody: (params: {
     onClick: () => void
     actions?: ActionItem[]
@@ -26,6 +28,7 @@ export const useActionColumn = defineColumn((config: HeaderConfig & Partial<Butt
         buttonSize: toValue(config.buttonSize),
         actions: params.actions,
         onClick: params.onClick,
+        style: COLUMN_STYLE,
       },
       component ? () => h(component, props) : undefined
     )

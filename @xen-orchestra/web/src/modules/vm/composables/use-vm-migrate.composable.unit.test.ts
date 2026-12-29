@@ -110,3 +110,13 @@ describe('migrateVm', () => {
     expect(runMock).toHaveBeenCalledWith({ detached: true })
   })
 })
+
+describe('isMigrateVmRestricted', () => {
+  it('is true when the migration is restricted', () => {
+    useXoVmMigrateJobMock.mockReturnValue(createJobResult(runMock, { canRun: false, isRestricted: true }))
+
+    const { result } = mountVmMigrate()
+
+    expect(result.isMigrateVmRestricted).toBe(true)
+  })
+})

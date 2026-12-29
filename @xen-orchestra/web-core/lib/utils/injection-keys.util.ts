@@ -2,6 +2,8 @@ import type { InputWrapperController } from '@core/components/input-wrapper/VtsI
 import type { MobileMenuController } from '@core/components/menu/VtsMobileMenu.vue'
 import type { PanelActionsGroup } from '@core/components/panel/PanelActions.vue'
 import type { TaskListContext } from '@core/components/task/VtsTaskList.vue'
+import type { AccordionController } from '@core/components/ui/accordion/UiAccordion.vue'
+import type { AccordionItemContext } from '@core/components/ui/accordion-item/UiAccordionItem.vue'
 import type { InfoSize } from '@core/components/ui/info/UiInfo.vue'
 import type { ModalAccent } from '@core/components/ui/modal/UiModal.vue'
 import type { TreeItemLabelSize } from '@core/components/ui/tree-item-label/UiTreeItemLabel.vue'
@@ -10,6 +12,8 @@ import type { ValueFormatter } from '@core/types/chart.ts'
 import type { ComputedRef, InjectionKey, Ref } from 'vue'
 
 export const IK_CHART_VALUE_FORMATTER = Symbol('IK_CHART_VALUE_FORMATTER') as InjectionKey<ComputedRef<ValueFormatter>>
+
+export const IK_CHART_SERIES_COLORS = Symbol('IK_CHART_SERIES_COLORS') as InjectionKey<ComputedRef<string[]>>
 
 export const IK_TREE_ITEM_HAS_CHILDREN = Symbol('IK_TREE_ITEM_HAS_CHILDREN') as InjectionKey<Ref<boolean>>
 
@@ -50,3 +54,7 @@ export const IK_INPUT_WRAPPER_CONTROLLER = Symbol('IK_INPUT_WRAPPER_CONTROLLER')
 export const IK_OVERLAY_ACCENT = Symbol('IK_OVERLAY_ACCENT') as InjectionKey<ComputedRef<ModalAccent>>
 
 export const IK_INFO_SIZE = Symbol('IK_INFO_SIZE') as InjectionKey<InfoSize>
+
+export const IK_ACCORDION_CONTROLLER = Symbol('IK_ACCORDION_CONTROLLER') as InjectionKey<AccordionController>
+
+export const IK_ACCORDION_ITEM = Symbol('IK_ACCORDION_ITEM') as InjectionKey<AccordionItemContext>

@@ -1,4 +1,4 @@
-import { formatErrorMessage } from '@/modules/backup-job/utils/backup-job-error-message.util.ts'
+import { formatErrorMessage } from '@/shared/utils/form-error-message.util.ts'
 
 describe('formatErrorMessage', () => {
   it('has no message without error', () => {

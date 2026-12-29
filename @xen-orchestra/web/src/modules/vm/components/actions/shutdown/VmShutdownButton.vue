@@ -6,6 +6,7 @@
     :disabled="!canShutdown"
     icon="action:shutdown"
     :busy="isRunning"
+    :restricted="isRestricted"
     :hint="t('vm-tools-missing')"
     @click="openModal()"
   >
@@ -31,7 +32,7 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { run: shutdown, canRun, isRunning } = useXoVmShutdownJob(() => [vm])
+const { run: shutdown, canRun, isRunning, isRestricted } = useXoVmShutdownJob(() => [vm])
 
 const { xo5VmAdvancedHref } = useXo5VmRoute(() => vm)
 

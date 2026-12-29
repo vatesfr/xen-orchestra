@@ -32,6 +32,8 @@ import { BackupJobService } from '../backup-jobs/backup-job.service.mjs'
 
 const log = createLogger('xo:rest-api:xoa-service')
 
+const IS_EMPTY = { isEmpty: true } as const
+
 type DashboardAsyncCache = {
   backupRepositories: MaybePromise<DashboardBackupRepositoriesSizeInfo | IsEmptyData>
   backups: MaybePromise<DashboardBackupsInfo | IsEmptyData>
@@ -64,7 +66,7 @@ export class XoaService {
   async #getBackupRepositoriesSizeInfo(): Promise<
     IsMaybeExpired<DashboardBackupRepositoriesSizeInfo> | IsMaybeExpired<IsEmptyData> | undefined
   > {
-    const brResult = await getFromAsyncCache<DashboardAsyncCache['backupRepositories']>(
+    const brResult = await getFromAsyncCache(
       this.#dashboardAsyncCache as Map<
         'backupRepositories',
         AsyncCacheEntry<DashboardAsyncCache['backupRepositories']>
@@ -82,7 +84,7 @@ export class XoaService {
 
         const backupRepositories = await xoApp.getAllRemotes()
         if (backupRepositories.length === 0) {
-          return { isEmpty: true }
+          return IS_EMPTY
         }
 
         for (const backupRepository of backupRepositories) {
@@ -135,7 +137,7 @@ export class XoaService {
 
         // if only disabled BR
         if (otherBrSize === undefined && s3Brsize === undefined) {
-          return { isEmpty: true }
+          return IS_EMPTY
         }
 
         const result: DashboardBackupRepositoriesSizeInfo = {}
@@ -176,7 +178,7 @@ export class XoaService {
     )
 
     if (pools.length === 0 && hosts.length === 0 && srs.length === 0) {
-      return { isEmpty: true }
+      return IS_EMPTY
     }
 
     const maxLenght = Math.max(hosts.length, srs.length)
@@ -248,7 +250,7 @@ export class XoaService {
     const getHVSupportedVersions = this.#restApi.xoApp.getHVSupportedVersions
 
     if (getHVSupportedVersions === undefined) {
-      return { isEmpty: true }
+      return IS_EMPTY
     }
 
     const hvSupportedVersions = await getHVSupportedVersions()
@@ -333,7 +335,7 @@ export class XoaService {
     const srs = Object.values(writableSrs)
 
     if (srs.length === 0) {
-      return { isEmpty: true }
+      return IS_EMPTY
     }
 
     let replicated = 0
@@ -397,7 +399,7 @@ export class XoaService {
       }
     }
 
-    const backupsResult = await getFromAsyncCache<DashboardAsyncCache['backups']>(
+    const backupsResult = await getFromAsyncCache(
       this.#dashboardAsyncCache as Map<'backups', AsyncCacheEntry<DashboardAsyncCache['backups']>>,
       'backups',
       async () => {
@@ -413,7 +415,7 @@ export class XoaService {
         ])
 
         if (jobs.length === 0) {
-          return { isEmpty: true }
+          return IS_EMPTY
         }
 
         const logsByJob = groupBy(logs, 'jobId')

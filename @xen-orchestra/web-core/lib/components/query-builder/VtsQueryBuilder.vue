@@ -18,10 +18,10 @@
     </div>
 
     <VtsQueryBuilderButton
-      v-model="rootGroup"
+      :root-group
       :small="uiStore.isSmallOrMedium"
       :disabled="!isUsable"
-      @confirm="confirmQueryBuilder()"
+      @confirm="confirmQueryBuilder($event)"
       @cancel="resetFilter()"
     />
   </div>
@@ -53,10 +53,10 @@ const uiStore = useUiStore()
 
 const id = useId()
 
-const { rootGroup, isUsable, updateFilter, resetFilter } = useQueryBuilder(filter, () => schema)
+const { rootGroup, isUsable, resetFilter } = useQueryBuilder(filter, () => schema)
 
-function confirmQueryBuilder() {
-  updateFilter()
+function confirmQueryBuilder(editedFilter: string) {
+  filter.value = editedFilter
   emit('search')
 }
 

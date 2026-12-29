@@ -4,6 +4,7 @@ import { getAllVdis } from '@/modules/vm/utils/new-vm.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import { required, requiredIf, useFormValidation, withMessage } from '@core/packages/form-validation'
 import { focusField } from '@core/utils/focus-field.util.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { objectEntries } from '@core/utils/object.util.ts'
 import { mapValues } from 'lodash-es'
 import { computed, type MaybeRefOrGetter, nextTick, reactive, ref, toRef, toValue, useId } from 'vue'
@@ -173,7 +174,7 @@ export function useNewVmFormValidation(vmState: VmState, undersizedVdis: MaybeRe
 
   const errorMessages = computed(() =>
     mapValues(errors.value, (error): InputWrapperMessage | undefined =>
-      error === undefined ? undefined : { content: error, accent: 'danger' }
+      error === undefined ? undefined : toDangerMessage(error)
     )
   )
 

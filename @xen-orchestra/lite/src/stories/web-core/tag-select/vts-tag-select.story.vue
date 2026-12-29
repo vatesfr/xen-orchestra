@@ -9,6 +9,12 @@
       event('save')
         .args({ changes: 'TagSelectChanges' })
         .help('Emitted with the added and removed tags when clicking `Save`. `Cancel` discards the changes'),
+      event('close').help('Emitted when the dropdown closes, saved or not'),
+      slot('trigger')
+        .prop('bindings', 'TagSelectTriggerBindings')
+        .help(
+          'Replaces the trigger button. The element given `bindings` opens the dropdown, which covers it at its width, and gets the focus back once it closes'
+        ),
     ]"
   >
     <UiTagsList>
@@ -20,7 +26,7 @@
 
 <script lang="ts" setup>
 import ComponentStory from '@/components/component-story/ComponentStory.vue'
-import { event, prop } from '@/libs/story/story-param.ts'
+import { event, prop, slot } from '@/libs/story/story-param.ts'
 import VtsTag from '@core/components/tag/VtsTag.vue'
 import VtsTagSelect, {
   type TagSelectChanges,

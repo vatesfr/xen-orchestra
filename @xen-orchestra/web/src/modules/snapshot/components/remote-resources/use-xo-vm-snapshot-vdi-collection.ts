@@ -27,10 +27,11 @@ export const useXoVmSnapshotVdiCollection = defineRemoteResource({
         const [id] = context.args
         const snapshotId = toValue(id)
 
-        const { getVbdsByIds } = await waitForCollection(useOncePerScope(useXoVbdCollection, context))
+        const { vbds } = await waitForCollection(useOncePerScope(useXoVbdCollection, context))
 
-        const vbds = getVbdsByIds(vdiSnapshot.$VBDs)
-        return vbds.some(vbd => vbd.VM === snapshotId)
+        const vdiSnapshotVbdIds = new Set(vdiSnapshot.$VBDs)
+
+        return vbds.value.some(vbd => vbd.VM === snapshotId && vdiSnapshotVbdIds.has(vbd.id))
       },
     }),
   initialData: () => [] as FrontXoVdiSnapshot[],

@@ -35,12 +35,12 @@ export const useXoBackupRepositoryForgetJob = defineJob('backup-repository.forge
     },
 
     validate: (isRunning, brs: FrontXoBackupRepository[] | undefined) => {
-      if (!brs || brs.length === 0) {
-        throw new JobError(t('job:backup-repository-forget:missing-backup-repository'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:backup-repository-forget:in-progress'))
+      }
+
+      if (!brs || brs.length === 0) {
+        throw new JobError(t('job:backup-repository-forget:missing-backup-repository'))
       }
 
       const usingBackupJobs = new Set(brs.flatMap(br => getBackupJobsUsingBackupRepository(br.id, backupJobs.value)))

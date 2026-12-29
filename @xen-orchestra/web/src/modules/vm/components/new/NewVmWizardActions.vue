@@ -13,6 +13,7 @@
       type="submit"
       :busy="step === 'review' && busy"
       :disabled="step === 'review' && !canCreate"
+      :restricted="step === 'review' && restricted"
     >
       {{ submitLabel }}
     </UiButton>
@@ -29,6 +30,7 @@ const { step } = defineProps<{
   step: NewVmStep
   canCreate: boolean
   busy?: boolean
+  restricted?: boolean
 }>()
 
 const emit = defineEmits<{

@@ -14,16 +14,17 @@
   </UiLabelValueTag>
   <UiTag
     v-else
-    v-tooltip
+    v-tooltip="{ selector: '.value' }"
     :accent
+    :icon
     :removable
     :variant
     :class="{ truncate: !wrap }"
     class="vts-tag"
     @remove="emit('remove')"
   >
-    <span v-if="isEmpty" class="empty">{{ t('empty-tag') }}</span>
-    <template v-else>{{ value }}</template>
+    <span v-if="isEmpty" class="value empty">{{ t('empty-tag') }}</span>
+    <span v-else class="value">{{ value }}</span>
   </UiTag>
 </template>
 
@@ -31,6 +32,7 @@
 import UiLabelValueTag from '@core/components/ui/tag/UiLabelValueTag.vue'
 import UiTag, { type TagAccent } from '@core/components/ui/tag/UiTag.vue'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
+import type { IconName } from '@core/icons'
 import { hasEllipsis } from '@core/utils/has-ellipsis.util.ts'
 import { parseTag } from '@core/utils/parse-tag.util.ts'
 import { useResizeObserver } from '@vueuse/core'
@@ -47,6 +49,7 @@ const {
   value: string
   accent?: TagAccent
   variant?: TagVariant
+  icon?: IconName
   wrap?: boolean
   removable?: boolean
 }>()
@@ -85,10 +88,14 @@ watch(
 <style lang="postcss" scoped>
 .vts-tag {
   &.truncate {
-    display: block;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-width: 0;
+
+    .value {
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
 
   .empty {

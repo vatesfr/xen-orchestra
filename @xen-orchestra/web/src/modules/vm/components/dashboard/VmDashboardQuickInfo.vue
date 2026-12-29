@@ -11,7 +11,7 @@
       </VtsKeyValueRow>
       <VtsKeyValueRow :label="t('ip-address')" :value="vm.mainIpAddress" copy />
       <VtsKeyValueRow :label="t('created-on')" :value="installDateFormatted" />
-      <VtsKeyValueRow :label="t('created-by')" :value="userLabel ?? t('unknown')" />
+      <VtsKeyValueRow :label="t('created-by')" :value="creatorLabel" />
       <VtsKeyValueRow :label="t('started')" :value="relativeStartTime" />
     </VtsKeyValueList>
     <VtsKeyValueList>
@@ -82,9 +82,9 @@
 <script lang="ts" setup>
 import HostLink from '@/modules/host/components/HostLink.vue'
 import { useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
-import { useXoUserResource } from '@/modules/user/remote-resources/use-xo-user.ts'
 import VmTagsEditor from '@/modules/vm/components/tags/VmTagsEditor.vue'
 import VmGuestToolsStatus from '@/modules/vm/components/VmGuestToolsStatus.vue'
+import { useXoVmCreator } from '@/modules/vm/composables/xo-vm-creator.composable.ts'
 import { useXoVmDisksSrs } from '@/modules/vm/composables/xo-vm-disks-srs.composable.ts'
 import { useXoVmUtils } from '@/modules/vm/composables/xo-vm-utils.composable.ts'
 import { type FrontXoVm, useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
@@ -109,9 +109,7 @@ const { getVmHost } = useXoVmCollection()
 
 const { powerState, installDateFormatted, relativeStartTime, guestToolsDisplay } = useXoVmUtils(() => vm)
 
-const { user } = useXoUserResource({}, () => vm.creation?.user)
-
-const userLabel = computed(() => user.value?.name || user.value?.email)
+const { creatorLabel } = useXoVmCreator(() => vm)
 
 const pool = useGetPoolById(vm.$pool)
 

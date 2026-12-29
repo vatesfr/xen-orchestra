@@ -40,6 +40,7 @@
             :step="currentStep"
             :can-create
             :busy="isCreateJobRunning"
+            :restricted="isCreateRestricted"
             @back="back()"
             @cancel="cancel()"
           />
@@ -76,6 +77,7 @@ const {
   isCreating,
   isCreateJobRunning,
   canCreate,
+  isCreateRestricted,
   creationError,
   tasksRoute,
   next,

@@ -4,6 +4,7 @@
       :model-value
       accent="brand"
       :disabled
+      :disabled-reason
       @update:model-value="value => emit('update:modelValue', value === true)"
     >
       <slot>{{ label }}</slot>
@@ -32,6 +33,7 @@ const { warning } = defineProps<{
   info?: string
   warning?: InputWrapperMessage
   disabled?: boolean
+  disabledReason?: string
 }>()
 
 const emit = defineEmits<{

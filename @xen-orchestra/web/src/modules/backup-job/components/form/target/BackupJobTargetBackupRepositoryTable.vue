@@ -1,18 +1,18 @@
 <template>
   <div class="backup-job-target-backup-repository-table">
-    <VtsQueryBuilder v-bind="searchBindings" :schema />
+    <VtsQueryBuilder :schema v-bind="searchBindings" />
 
-    <VtsTable :state :pagination-bindings :selection-bindings>
+    <VtsTable :pagination-bindings :selection-bindings :state>
       <thead>
         <tr>
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow v-for="br of paginatedBrs" :key="br.id">
+      <VtsTableBody v-slot="{ item: br }" :items="paginatedBrs" :get-item-id="br => br.id">
+        <VtsRow>
           <BodyCells :item="br" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
 
     <UiInfo v-if="errorMessage !== undefined" accent="danger" wrap>{{ errorMessage }}</UiInfo>
@@ -21,7 +21,6 @@
 
 <script lang="ts" setup>
 import { useBackupJobIdSelection } from '@/modules/backup-job/composables/use-backup-job-id-selection.composable.ts'
-import { formatErrorMessage } from '@/modules/backup-job/utils/backup-job-error-message.util.ts'
 import { useBackupRepositoryQueryBuilder } from '@/modules/backup-repository/composables/use-backup-repository-query-builder.composable.ts'
 import { useXoBackupRepositoryParsedUrl } from '@/modules/backup-repository/composables/use-xo-backup-repository-parsed-url.composable.ts'
 import { useXoBackupRepositoryTypeLabel } from '@/modules/backup-repository/composables/use-xo-backup-repository-type-label.composable.ts'
@@ -30,10 +29,12 @@ import {
   getBackupRepositoryIcon,
   getBackupRepositoryStatus,
 } from '@/modules/backup-repository/utils/xo-backup-repository.util.ts'
+import { formatErrorMessage } from '@/shared/utils/form-error-message.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
@@ -51,6 +52,8 @@ const { brs, compatibleBrs, busy, error } = defineProps<{
 const selectedIds = defineModel<FrontXoBackupRepository['id'][]>({ required: true })
 
 const { t } = useI18n()
+
+const { getBackupRepositoryTypeLabel } = useXoBackupRepositoryTypeLabel()
 
 const {
   items: displayedBrs,
@@ -94,7 +97,7 @@ const { HeadCells, BodyCells } = useBackupRepositoryColumns({
   }),
   body: (br: FrontXoBackupRepository) => {
     const parsedBrUrl = useXoBackupRepositoryParsedUrl(() => br)
-    const typeLabel = useXoBackupRepositoryTypeLabel(() => parsedBrUrl.value?.type)
+    const typeLabel = computed(() => getBackupRepositoryTypeLabel(parsedBrUrl.value?.type))
 
     return {
       checkbox: r =>

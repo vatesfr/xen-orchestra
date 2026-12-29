@@ -14,12 +14,12 @@
 </template>
 
 <script lang="ts" setup>
-import { useChartPercentFormatter } from '@/shared/composables/chart-percent-formatter.composable.ts'
 import { buildCpuUsageSeries, getCpuUsageMaxValue } from '@/shared/utils/chart-stats.util.ts'
 import type { LinearChartData } from '@core/types/chart.ts'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
+import { useChartPercentFormatter } from '@core/composables/chart-percent-formatter.composable.ts'
 import type { XapiHostStats } from '@vates/types/common'
 import { computed, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'

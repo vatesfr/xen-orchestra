@@ -21,6 +21,7 @@ export function useServerDisconnect(rawServerId: MaybeRefOrGetter<FrontXoServer[
     canRun: canDisconnectServer,
     isRunning: isDisconnectingServer,
     errorMessage: disconnectServerErrorMessage,
+    isRestricted: isDisconnectServerRestricted,
   } = useXoServerDisconnectJob([serverId])
 
   const { open } = useOverlay({
@@ -37,5 +38,11 @@ export function useServerDisconnect(rawServerId: MaybeRefOrGetter<FrontXoServer[
     })
   }
 
-  return { disconnectServer, canDisconnectServer, isDisconnectingServer, disconnectServerErrorMessage }
+  return {
+    disconnectServer,
+    canDisconnectServer,
+    isDisconnectingServer,
+    disconnectServerErrorMessage,
+    isDisconnectServerRestricted,
+  }
 }

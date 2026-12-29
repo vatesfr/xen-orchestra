@@ -1,7 +1,7 @@
 <template>
   <div class="scroll-container">
     <div class="dashboard" :class="{ mobile: uiStore.isSmall }">
-      <div class="row first-row">
+      <div v-if="isAdmin" class="row first-row">
         <PoolDashboardStatus class="status" :pool-dashboard :has-error />
         <DashboardAlarms class="alarms" :alarms :is-ready :has-error="hasAlarmFetchError" />
         <PoolDashboardHostsPatches class="patches" :pool-dashboard :has-error />
@@ -9,16 +9,16 @@
 
       <div class="row second-row">
         <div class="column first-column">
-          <PoolDashboardStoragesUsage class="storage-usage" :pool-dashboard :has-error />
+          <PoolDashboardStoragesUsage v-if="isAdmin" class="storage-usage" :pool-dashboard :has-error />
           <PoolDashboardNetworkChart class="network-chart" :data :loading="isFetching" :error />
         </div>
         <div class="column second-column">
-          <PoolDashboardRamUsage class="ram-usage" :pool-dashboard :has-error />
+          <PoolDashboardRamUsage v-if="isAdmin" class="ram-usage" :pool-dashboard :has-error />
           <PoolDashboardRamChart class="ram-chart" :data :loading="isFetching" :error />
         </div>
         <div class="column third-column">
-          <PoolDashboardCpuProvisioning class="cpu-provisioning" :pool-dashboard :has-error />
-          <PoolDashboardCpuUsage class="cpu-usage" :pool-dashboard :has-error />
+          <PoolDashboardCpuProvisioning v-if="isAdmin" class="cpu-provisioning" :pool-dashboard :has-error />
+          <PoolDashboardCpuUsage v-if="isAdmin" class="cpu-usage" :pool-dashboard :has-error />
           <PoolDashboardCpuChart class="cpu-chart" :data :loading="isFetching" :error />
         </div>
       </div>
@@ -42,6 +42,7 @@ import PoolDashboardStoragesUsage from '@/modules/pool/components/dashboard/Pool
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { useXoPoolDashboard } from '@/modules/pool/remote-resources/use-xo-pool-dashboard.ts'
 import { useXoSrCollection } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { useXoVmControllerCollection } from '@/modules/vm/remote-resources/use-xo-vm-controller-collection.ts'
 import { useFetchStats } from '@/shared/composables/fetch-stats.composable.ts'
@@ -53,13 +54,15 @@ const { pool } = defineProps<{ pool: FrontXoPool }>()
 
 const { data, isFetching, error } = useFetchStats('pool', () => pool.id, GRANULARITY.Hours)
 
-const { poolDashboard, hasError } = useXoPoolDashboard({}, () => pool.id)
+const { isAdmin } = useCurrentUserPrivileges()
 
-const { useGetAlarmsByIds, areAlarmsReady, hasAlarmFetchError } = useXoAlarmCollection()
-const { areHostsReady } = useXoHostCollection()
-const { areVmsReady } = useXoVmCollection()
-const { areVmControllersReady } = useXoVmControllerCollection()
-const { areSrsReady } = useXoSrCollection()
+const { poolDashboard, hasError } = useXoPoolDashboard({ isEnabled: isAdmin }, () => pool.id)
+
+const { useGetAlarmsByIds, areAlarmsReady, hasAlarmFetchError } = useXoAlarmCollection({ isEnabled: isAdmin })
+const { areHostsReady } = useXoHostCollection({ isEnabled: isAdmin })
+const { areVmsReady } = useXoVmCollection({ isEnabled: isAdmin })
+const { areVmControllersReady } = useXoVmControllerCollection({ isEnabled: isAdmin })
+const { areSrsReady } = useXoSrCollection({ isEnabled: isAdmin })
 
 const isReady = logicAnd(areAlarmsReady, areHostsReady, areVmsReady, areVmControllersReady, areSrsReady)
 

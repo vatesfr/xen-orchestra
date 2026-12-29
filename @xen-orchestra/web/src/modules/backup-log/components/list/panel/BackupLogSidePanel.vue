@@ -3,15 +3,32 @@
     <template v-if="backupLog">
       <BackupLogInfosCard :backup-log />
       <BackupLogSizeAndSpeedCard :backup-log />
+      <BackupJobSchedulesCard v-if="schedules.length > 0" :schedules />
+      <TaskWarningsCard v-if="warnings.warnings.length > 0" :task="warnings" />
+      <BackupLogErrorsCard v-if="error.result !== undefined" :backup-log :error="error.result" />
+      <BackupLogBackedUpVmsCard v-if="job?.type === 'backup'" :backup-log />
     </template>
   </VtsSidePanel>
 </template>
 
 <script lang="ts" setup>
+import BackupJobSchedulesCard from '@/modules/backup-job/components/list/panel/cards/BackupJobSchedulesCard.vue'
+import { useXoBackupJobCollection } from '@/modules/backup-job/remote-resources/use-xo-backup-job-collection.ts'
+import BackupLogBackedUpVmsCard from '@/modules/backup-log/components/list/panel/cards/BackupLogBackedUpVmsCard.vue'
+import BackupLogErrorsCard from '@/modules/backup-log/components/list/panel/cards/BackupLogErrorsCard.vue'
 import BackupLogInfosCard from '@/modules/backup-log/components/list/panel/cards/BackupLogInfosCard.vue'
 import BackupLogSizeAndSpeedCard from '@/modules/backup-log/components/list/panel/cards/BackupLogSizeAndSpeedCard.vue'
 import type { FrontXoBackupLog } from '@/modules/backup-log/remote-resources/use-xo-backup-log-collection.ts'
+import { getBackupLogError } from '@/modules/backup-log/utils/xo-backup-log.util.ts'
+import {
+  type FrontXoSchedule,
+  useXoScheduleCollection,
+} from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
+import TaskWarningsCard from '@/modules/task/components/list/panel/cards/TaskWarningsCard.vue'
+import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
 import VtsSidePanel from '@core/components/panel/VtsSidePanel.vue'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const { backupLog } = defineProps<{
   backupLog?: FrontXoBackupLog
@@ -20,4 +37,33 @@ const { backupLog } = defineProps<{
 const emit = defineEmits<{
   close: []
 }>()
+
+const { t } = useI18n()
+
+const { useGetBackupJobById } = useXoBackupJobCollection()
+
+const { useGetScheduleById } = useXoScheduleCollection()
+
+const job = useGetBackupJobById(() => backupLog?.jobId)
+
+const schedule = useGetScheduleById(() => backupLog?.scheduleId as FrontXoSchedule['id'] | undefined)
+
+const schedules = computed(() => (schedule.value !== undefined ? [schedule.value] : []))
+
+const runError = computed(() => (backupLog !== undefined ? getBackupLogError(backupLog) : undefined))
+
+const warnings = computed(() => ({ warnings: (backupLog?.warnings as FrontXoTask['warnings']) ?? [] }))
+
+const error = computed(() => {
+  switch (backupLog?.status) {
+    case 'failure':
+      return { result: runError.value ?? { message: t('unknown-error') } }
+    case 'interrupted':
+      return { result: runError.value ?? { message: t('run-interrupted') } }
+    case 'skipped':
+      return { result: runError.value }
+    default:
+      return { result: undefined }
+  }
+})
 </script>

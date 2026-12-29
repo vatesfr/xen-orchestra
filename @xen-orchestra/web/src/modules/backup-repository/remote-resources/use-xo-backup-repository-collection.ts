@@ -15,6 +15,9 @@ const backupRepositoryFields = [
   'proxy',
   'benchmarks',
   'options',
+  'size',
+  'used',
+  'available',
 ] as const satisfies readonly (keyof XoBackupRepository)[]
 
 export const useXoBackupRepositoryCollection = defineRemoteResource({

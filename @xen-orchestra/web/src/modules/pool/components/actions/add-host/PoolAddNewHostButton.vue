@@ -1,11 +1,12 @@
 <template>
   <MenuItem
-    v-tooltip="!canAddNewHost && addNewHostErrorMessage"
+    v-tooltip="!canAddNewHost && !isAddNewHostRestricted && addNewHostErrorMessage"
     accent="neutral"
     icon="action:add"
     class="typo-body-bold-small"
     :disabled="!canAddNewHost"
     :busy="isAddingNewHost"
+    :restricted="isAddNewHostRestricted"
     @click="addNewHost()"
   >
     {{ t('new-host') }}
@@ -23,5 +24,7 @@ const { poolId } = defineProps<{ poolId: FrontXoPool['id'] }>()
 
 const { t } = useI18n()
 
-const { addNewHost, isAddingNewHost, canAddNewHost, addNewHostErrorMessage } = usePoolNewHost(() => poolId)
+const { addNewHost, isAddingNewHost, canAddNewHost, addNewHostErrorMessage, isAddNewHostRestricted } = usePoolNewHost(
+  () => poolId
+)
 </script>

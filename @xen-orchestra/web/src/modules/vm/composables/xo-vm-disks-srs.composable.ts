@@ -5,7 +5,7 @@ import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collecti
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { computed, type MaybeRefOrGetter } from 'vue'
 
-export function useXoVmDisksSrs(rawVm: MaybeRefOrGetter<FrontXoVm>) {
+export function useXoVmDisksSrs(rawVm: MaybeRefOrGetter<FrontXoVm | undefined>) {
   const vm = toComputed(rawVm)
 
   const { useGetVdisByIds } = useXoVdiCollection()

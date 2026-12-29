@@ -44,10 +44,10 @@ function findVmLinks(wrapper: ReturnType<typeof mountBackedUpVmsCard>) {
   return wrapper.findAll('li').flatMap(item => findLinks(item))
 }
 
-it('lists the VMs picked by hand, linked to their dashboard, without smart mode', () => {
+it('lists the VMs picked by hand, linked to their dashboard, as a manual selection', () => {
   const wrapper = mountBackedUpVmsCard({ id: { __or: ['vm-1' as FrontXoVm['id'], 'vm-2' as FrontXoVm['id']] } })
 
-  expect(findCardLabelledValues(wrapper)).toEqual({ [t('smart-mode')]: t('disabled') })
+  expect(findCardLabelledValues(wrapper)).toEqual({ [t('selection-query')]: t('manual-selection') })
   expect(findVmLinks(wrapper)).toEqual([
     ['VM 1', '/vm/vm-1/dashboard'],
     ['VM 2', '/vm/vm-2/dashboard'],
@@ -55,7 +55,7 @@ it('lists the VMs picked by hand, linked to their dashboard, without smart mode'
   expect(wrapper.getComponent(UiPanelCardTitle).props('counter')).toBe(2)
 })
 
-it('shows the filters of the smart mode', () => {
+it('shows the filters of the smart mode, without selection query', () => {
   const wrapper = mountBackedUpVmsCard({
     type: 'VM',
     $pool: { __and: [{ __or: [firstPool.id] }, { __not: { __or: [secondPool.id] } }] },
@@ -69,6 +69,7 @@ it('shows the filters of the smart mode', () => {
     [t('resident-on')]: 'First pool',
     [t('not-resident-on')]: 'Second pool',
   })
+  expect(findCardLabelledValues(wrapper)).not.toHaveProperty(t('selection-query'))
   expect(wrapper.findAllComponents(VtsTag).map(tag => tag.props('value'))).toEqual(['test', 'skip', 'xo:no-bak'])
 })
 
@@ -88,14 +89,16 @@ it('shows the first backed up VMs, offering to see the other ones', () => {
 it('shows the query of a dynamic selection with the VMs it matches', () => {
   const wrapper = mountBackedUpVmsCard('vm:(name_label:"VM 1")' as unknown as FrontXoVmBackupJob['vms'])
 
-  expect(wrapper.text()).toContain(t('dynamic-selection-query'))
-  expect(wrapper.text()).toContain('name_label:"VM 1"')
+  expect(findCardLabelledValues(wrapper)).toEqual({
+    [t('selection-query')]: t('dynamic-selection'),
+    [t('scope')]: 'name_label:"VM 1"',
+  })
   expect(wrapper.text()).not.toContain('vm:(')
   expect(findVmLinks(wrapper)).toEqual([['VM 1', '/vm/vm-1/dashboard']])
 })
 
-it('says that every VM is backed up by a smart mode without criteria', () => {
+it('shows a smart mode without criteria as all the VMs, without smart mode', () => {
   const wrapper = mountBackedUpVmsCard({ type: 'VM' })
 
-  expect(wrapper.text()).toContain(t('all-objects-vms'))
+  expect(findCardLabelledValues(wrapper)).toEqual({ [t('selection-query')]: t('all-objects-vms') })
 })

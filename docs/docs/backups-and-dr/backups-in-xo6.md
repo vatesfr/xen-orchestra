@@ -18,7 +18,7 @@ The Xen Orchestra dashboard dedicates three panels to data protection:
 
 ## The Backups view
 
-The **Backups** tab at the Xen Orchestra level lists your backup jobs, with their mode (rolling snapshot, delta, full and so on), the outcome of their last 3 runs, and their schedules. Each job opens on its own page with four tabs: **Runs** (the execution history), **Configuration**, **Backed up VMs** and **Targets**, plus a marked link to configure the job in XO 5.
+The **Backups** tab at the Xen Orchestra level lists your backup jobs, with their mode (rolling snapshot, delta, full and so on), the outcome of their last 3 runs, and their schedules. Each job opens on its own page with four tabs: **Logs** (the execution history), **Configuration**, **Backed up VMs** and **Backup targets**, plus a marked link to configure the job in XO 5.
 
 <UiShot light="/img/xo6/backup-jobs-light.png" dark="/img/xo6/backup-jobs-dark.png" alt="The backup jobs list" url="https://your-xo/v6/#/backups" />
 
@@ -33,6 +33,15 @@ Every VM dashboard answers the question "is this VM protected?" directly:
 The **Backups** tab of the VM lists the jobs covering that specific VM.
 
 <UiShot light="/img/xo6/vm-dashboard-light.png" dark="/img/xo6/vm-dashboard-dark.png" alt="A VM dashboard, with protection status and backup panels" url="https://your-xo/v6/#/vm/…/dashboard" />
+
+## Abort a running backup job
+
+A running backup, replication or mirror backup job can be aborted from XO 6, in the same two steps as [from XO 5](./backup-features-and-settings.md#abort-a-running-backup-job). On the job's page, open the **Logs** tab, select the run in progress and follow the link of its **Task** row: the side panel of that `backup run` task offers two actions, each asking for confirmation first.
+
+1. **Abort**: the job starts no new step and its transfers stop, but its cleanup still runs. The job then ends as interrupted.
+2. **Stop cleanup now**, once the job is aborted: the job ends as soon as possible. The snapshots, old backups and unfinished merges the cleanup would have removed are left in place: the next run of the job cleans them and reclaims their space.
+
+Metadata backup jobs cannot be aborted: both actions are disabled on their runs.
 
 ## Where the rest lives
 

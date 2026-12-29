@@ -3,6 +3,7 @@
     v-tooltip="isSdnControllerMissing && t('sdn-controller-plugin-required')"
     :busy="isCreatingPrivateNetwork"
     :disabled="!canCreatePrivateNetwork"
+    :restricted="isCreatePrivateNetworkRestricted"
     accent="brand"
     left-icon="fa:plus"
     size="medium"
@@ -26,6 +27,11 @@ const { pool } = defineProps<{
 
 const { t } = useI18n()
 
-const { openNewPrivateNetworkDrawer, isCreatingPrivateNetwork, canCreatePrivateNetwork, isSdnControllerMissing } =
-  useNewPrivateNetwork(() => pool)
+const {
+  openNewPrivateNetworkDrawer,
+  isCreatingPrivateNetwork,
+  canCreatePrivateNetwork,
+  isSdnControllerMissing,
+  isCreatePrivateNetworkRestricted,
+} = useNewPrivateNetwork(() => pool)
 </script>

@@ -1,4 +1,11 @@
-import { filterTasksByName, filterTaskTree, findTask, getTaskLabel, hasSubtask } from '@core/utils/task.util.ts'
+import {
+  filterTasksByName,
+  filterTaskTree,
+  findTask,
+  flattenTaskTree,
+  getTaskLabel,
+  hasSubtask,
+} from '@core/utils/task.util.ts'
 import { createTaskItem } from '@core-test/create-task-item.ts'
 
 const grandchild = createTaskItem({ id: 'grandchild', name: 'Transfer' })
@@ -82,6 +89,12 @@ describe('filterTaskTree', () => {
   })
 })
 
+describe('flattenTaskTree', () => {
+  it('lists every task followed by its subtasks, depth first', () => {
+    expect(flattenTaskTree(tasks)).toEqual([root, child, grandchild, sibling, other])
+  })
+})
+
 describe('filterTasksByName', () => {
   it('returns the tasks unchanged for a blank search', () => {
     expect(filterTasksByName(tasks, '  ')).toBe(tasks)
@@ -98,5 +111,11 @@ describe('filterTasksByName', () => {
   it('matches the label built from the name parts, not the raw name', () => {
     expect(filterTasksByName([namePartsTask], 'migrate vm')).toEqual([namePartsTask])
     expect(filterTasksByName([namePartsTask], 'vm.migrate')).toEqual([])
+  })
+
+  it('matches the object of the task', () => {
+    const objectTask = createTaskItem({ id: 'object', name: 'REST API: start VM', object: { text: 'Web server' } })
+
+    expect(filterTasksByName([objectTask, other], 'web server')).toEqual([objectTask])
   })
 })

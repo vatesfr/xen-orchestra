@@ -6,7 +6,9 @@ import {
 } from '@/modules/network/jobs/xo-internal-network-create.job.ts'
 import { createJobStub } from '@/test/create-job-result.ts'
 import { createPool } from '@/test/create-pool.ts'
+import { createPrivilege } from '@/test/create-privilege.ts'
 import { overlayMock, mockOverlay } from '@/test/mock-overlay.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { silenceConsoleError } from '@/test/silence-console-error.ts'
 import type { Component, Ref } from 'vue'
@@ -52,6 +54,31 @@ describe('isCreatingInternalNetwork', () => {
     createJob.setState({ isRunning: true })
 
     expect(mountNewInternalNetwork().isCreatingInternalNetwork).toBe(true)
+  })
+})
+
+describe('isCreateInternalNetworkRestricted', () => {
+  it('is true for a user without the privilege to create a network on the pool', () => {
+    currentUserMock.setAdmin(false)
+
+    expect(mountNewInternalNetwork().isCreateInternalNetworkRestricted).toBe(true)
+  })
+
+  it('is true for a user allowed to create a network on the pool, but not to create networks', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [createPrivilege({ resource: 'pool', action: 'create:network' })]
+
+    expect(mountNewInternalNetwork().isCreateInternalNetworkRestricted).toBe(true)
+  })
+
+  it('is false for a user with the privileges to create a network on the pool', () => {
+    currentUserMock.setAdmin(false)
+    currentUserMock.privileges.value = [
+      createPrivilege({ resource: 'pool', action: 'create:network' }),
+      createPrivilege({ resource: 'network', action: 'create' }),
+    ]
+
+    expect(mountNewInternalNetwork().isCreateInternalNetworkRestricted).toBe(false)
   })
 })
 

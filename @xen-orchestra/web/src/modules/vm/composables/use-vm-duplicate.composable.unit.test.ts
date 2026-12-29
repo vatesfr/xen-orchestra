@@ -69,6 +69,14 @@ describe('isDuplicatingVm', () => {
   })
 })
 
+describe('isDuplicateVmRestricted', () => {
+  it('is true when the duplication is restricted', () => {
+    createJob.setState({ canRun: false, isRestricted: true })
+
+    expect(mountVmDuplicate().isDuplicateVmRestricted).toBe(true)
+  })
+})
+
 describe('duplicateVm', () => {
   it('opens the duplication drawer on the VM', async () => {
     mountVmDuplicate().duplicateVm()

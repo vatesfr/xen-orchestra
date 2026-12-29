@@ -16,9 +16,14 @@ import { RemoteDisk } from './RemoteDisk.mjs'
 import { DISK_TYPES } from 'vhd-lib/_constants.js'
 import { isVhdAlias, resolveVhdAlias } from 'vhd-lib/aliases.js'
 import { stringify } from 'uuid'
-import { dirname, join } from 'node:path'
+import { dirname, join, basename } from 'node:path'
+import { createLogger } from '@xen-orchestra/log'
+import { MergeRemoteDisk } from './MergeRemoteDisk.mjs'
 import { RemoteVhdDiskChain } from './RemoteVhdDiskChain.mjs'
 import { normalize } from '@xen-orchestra/fs/path'
+
+// @ts-ignore
+const { info } = createLogger('remote-disk:vhd')
 
 export class RemoteVhdDisk extends RemoteDisk {
   /**
@@ -63,6 +68,25 @@ export class RemoteVhdDisk extends RemoteDisk {
   #rawBlocks = false
 
   /**
+   * set in init(): the path #path resolved to (the data of an alias)
+   * @type {string | undefined}
+   */
+  #dataPath
+
+  /**
+   * Where the blocks are read once a merge moved them out of the VHD directory opened by init(), see
+   * #findMovedBlocksSources()
+   * @type {Promise<RemoteVhdDisk[]> | undefined}
+   */
+  #movedBlocksSources
+
+  /**
+   * disks opened by #findMovedBlocksSources(), closed with this one
+   * @type {RemoteVhdDisk[]}
+   */
+  #openedSources = []
+
+  /**
    * @param {Object} params
    * @param {RemoteHandlerAbstract} params.handler
    * @param {string} params.path
@@ -87,10 +111,12 @@ export class RemoteVhdDisk extends RemoteDisk {
   async init(options = {}) {
     if (this.#vhd === undefined) {
       try {
-        const { value, dispose } = await openVhd(this.#handler, await resolveVhdAlias(this.#handler, this.#path), {
+        const dataPath = await resolveVhdAlias(this.#handler, this.#path)
+        const { value, dispose } = await openVhd(this.#handler, dataPath, {
           checkSecondFooter: !options.force,
         })
         this.#vhd = value
+        this.#dataPath = dataPath
 
         this.#dispose = dispose
 
@@ -123,6 +149,9 @@ export class RemoteVhdDisk extends RemoteDisk {
     const dispose = this.#dispose
     this.#dispose = () => Promise.resolve()
     await dispose()
+    const openedSources = this.#openedSources
+    this.#openedSources = []
+    await Promise.all(openedSources.map(source => source.close()))
   }
 
   /**
@@ -138,9 +167,9 @@ export class RemoteVhdDisk extends RemoteDisk {
   /**
    * @returns {number} size
    */
-  getSizeOnDisk() {
+  getStreamSize() {
     if (this.#vhd === undefined) {
-      throw new Error(`can't call getVirtualSize of a RemoteVhdDisk before init`)
+      throw new Error(`can't call getStreamSize of a RemoteVhdDisk before init`)
     }
 
     return this.#vhd.streamSize()
@@ -291,21 +320,159 @@ export class RemoteVhdDisk extends RemoteDisk {
     if (this.#vhd === undefined) {
       throw new Error(`can't call readBlock of a RemoteVhdDisk before init`)
     }
+    try {
+      return await this.#readBlockOf(this.#vhd, index)
+    } catch (error) {
+      // only the blocks of a VHD directory are moved by a merge
+      if (error.code !== 'ENOENT' || !(this.#vhd instanceof VhdDirectory)) {
+        throw error
+      }
+      return await this.#readMovedBlock(index, error)
+    }
+  }
+
+  /**
+   * @param {VhdFile | VhdDirectory} vhd
+   * @param {number} index
+   * @returns {Promise<DiskBlock | CompressedDiskBlock>} diskBlock
+   */
+  async #readBlockOf(vhd, index) {
     if (this.#rawBlocks) {
       /** @type {CompressedDiskBlock} */
       const block = {
         index,
         // only a VHD directory has a compression, checked in init()
-        data: await /** @type {VhdDirectory} */ (this.#vhd).readCompressedBlock(index),
+        data: await /** @type {VhdDirectory} */ (vhd).readCompressedBlock(index),
         compression: /** @type {string} */ (this.#rawBlocksCompression),
       }
       return block
     }
-    const { data } = await this.#vhd.readBlock(index)
+    const { data } = await vhd.readBlock(index)
     return {
       index,
       data,
     }
+  }
+
+  /**
+   * A merge running while this disk is read moves the blocks of its children (VHD directories) to its ancestor,
+   * then removes the children and retargets the alias of the last one to the ancestor: the block allocation table
+   * read by init() stays right (the merged disk holds every block this disk had) but a block file is missing.
+   *
+   * @param {number} index
+   * @param {Error} error the ENOENT
+   * @returns {Promise<DiskBlock | CompressedDiskBlock>}
+   */
+  async #readMovedBlock(index, error) {
+    if (this.#movedBlocksSources === undefined) {
+      this.#movedBlocksSources = this.#findMovedBlocksSources()
+      this.#movedBlocksSources.catch(() => {
+        this.#movedBlocksSources = undefined
+      })
+    }
+
+    let lastSourceError
+    for (const source of await this.#movedBlocksSources) {
+      try {
+        // the sources are read as this disk is, without their own fallback
+        return await source.#readBlockOf(/** @type {VhdDirectory} */ (source.#vhd), index)
+      } catch (sourceError) {
+        if (sourceError.code !== 'ENOENT') {
+          throw sourceError
+        }
+        lastSourceError = sourceError
+      }
+    }
+    // the sources may be outdated (a later merge moved the blocks again): look for them again on the next block
+    this.#movedBlocksSources = undefined
+    if (lastSourceError !== undefined) {
+      error.cause = lastSourceError
+    }
+    throw error
+  }
+
+  /**
+   * The disks that may hold the blocks moved out of the VHD directory opened by init(), newest copy first:
+   *
+   * - the disk its alias now points to, if a finished merge retargeted it (this disk was the last of the chain)
+   * - the ancestor of a merge now running on this disk, the first entry of the chain in its state file
+   *
+   * During the cleanup of a merge, the aliases are removed before the state file (the children's first, the
+   * ancestor's last): a missing alias is not a source. Empty if this disk was an intermediate of a finished merge:
+   * its blocks are in the disk the last one became (see RemoteVhdDiskChain).
+   *
+   * @returns {Promise<RemoteVhdDisk[]>}
+   */
+  async #findMovedBlocksSources() {
+    const handler = this.#handler
+    const path = this.#path
+
+    /** @type {string[]} */
+    const sourcePaths = []
+    let aliasTarget
+    try {
+      aliasTarget = await resolveVhdAlias(handler, path)
+    } catch (error) {
+      // the alias is removed during the cleanup of a merge, then recreated if this disk was the last of its chain
+      if (error.code !== 'ENOENT') {
+        throw error
+      }
+    }
+    if (aliasTarget !== undefined && aliasTarget !== this.#dataPath) {
+      sourcePaths.push(path)
+    }
+
+    const vdiDir = dirname(path)
+    const files = await handler.list(vdiDir, { prependDir: true })
+    const merges = await MergeRemoteDisk.findInterruptedMerges(handler, vdiDir, files, new Map(), new Map())
+    const normalizedPath = normalize(path)
+    for (const { chain } of merges.values()) {
+      // the ancestor of a merge (first entry) keeps its blocks: nothing to look for elsewhere
+      if (chain !== undefined && chain.indexOf(normalizedPath) > 0) {
+        sourcePaths.push(chain[0])
+        break
+      }
+    }
+
+    const sources = []
+    for (const sourcePath of sourcePaths) {
+      const source = new RemoteVhdDisk({ handler, path: sourcePath, rawBlocksCompression: this.#rawBlocksCompression })
+      // the footer of an ancestor is rewritten at the end of the merge, the block indexes are not needed: the
+      // blocks are read by path
+      try {
+        await source.init({ force: true, ignoreBlockIndexes: true })
+      } catch (error) {
+        // the ancestor's alias is removed at the end of the cleanup, before the state file: its data is then reached
+        // through the retargeted alias of the last child
+        if (error.code !== 'ENOENT') {
+          throw error
+        }
+        continue
+      }
+      this.#openedSources.push(source)
+      sources.push(source)
+    }
+    if (sources.length !== 0) {
+      info('blocks moved by a merge, reading them from the merged disks', {
+        disk: path,
+        sources: sources.map(source => source.#path),
+      })
+    }
+    return sources
+  }
+
+  /**
+   * Between two VHD directories, a block is moved (renamed) out of the child: the child cannot be read until the merge
+   * has completed.
+   * @param {RemoteDisk} childDisk
+   * @returns {Promise<boolean>} mergeMovesBlocks
+   */
+  async mergeMovesBlocks(childDisk) {
+    return (
+      (childDisk instanceof RemoteVhdDisk || childDisk instanceof RemoteVhdDiskChain) &&
+      (await this.isDirectory()) &&
+      (await childDisk.isDirectory())
+    )
   }
 
   /**
@@ -316,15 +483,11 @@ export class RemoteVhdDisk extends RemoteDisk {
    * @returns {Promise<number>} blockSize
    */
   async mergeBlock(childDisk, index, isResumingMerge) {
-    if (
-      (childDisk instanceof RemoteVhdDisk || childDisk instanceof RemoteVhdDiskChain) &&
-      (await this.isDirectory()) &&
-      (await childDisk.isDirectory())
-    ) {
+    if (await this.mergeMovesBlocks(childDisk)) {
+      // checked by mergeMovesBlocks()
+      const childVhd = /** @type {RemoteVhdDisk | RemoteVhdDiskChain} */ (childDisk)
       try {
-        await this.#handler.rename(childDisk.getBlockPath(index), this.getBlockPath(index))
-
-        this.setAllocatedBlocks([index])
+        await /** @type {VhdDirectory} */ (this.#vhd).moveBlockFrom(index, childVhd.getBlockPath(index))
       } catch (error) {
         // @ts-ignore
         if (error.code === 'ENOENT' && isResumingMerge === true) {
@@ -333,9 +496,6 @@ export class RemoteVhdDisk extends RemoteDisk {
 
           // it will throw an error if block is missing in parent
           // won't detect if the block was already in parent and is broken/missing in child
-
-          // since we can't know the initial size, this will create a discrepancy
-          // on the size
           const { data } = await this.readBlock(index)
           if (data.length !== this.getBlockSize()) {
             throw error
@@ -393,6 +553,39 @@ export class RemoteVhdDisk extends RemoteDisk {
 
     // Checks that the BAT is at least as big as the provided block count, if not, increases it and shift the blocks position
     await this.#vhd.ensureBatSize(blockCount)
+  }
+
+  /**
+   * Write the disk size to its size.json metadata file, if it is known.
+   * Does nothing to a VHD file
+   *
+   * @returns  {Promise<void>}
+   */
+  async saveSizeOnDisk() {
+    if (this.#vhd === undefined) {
+      throw new Error(`can't call saveSizeOnDisk of a RemoteVhdDisk before init`)
+    }
+
+    if (this.#vhd instanceof VhdDirectory) {
+      await this.#vhd.saveSize()
+    }
+  }
+
+  /**
+   * Returns the space used by the data and undefined if unknown
+   *
+   * @returns  {Promise<number|undefined>}
+   */
+  async readSizeOnDisk() {
+    if (this.#vhd === undefined) {
+      throw new Error(`can't call readSizeOnDisk of a RemoteVhdDisk before init`)
+    }
+
+    if (this.#vhd instanceof VhdDirectory) {
+      return this.#vhd.readSizeOnDisk()
+    } else {
+      return this.#handler.getSizeOnDisk(await resolveVhdAlias(this.#handler, this.#path))
+    }
   }
 
   /**
@@ -487,15 +680,29 @@ export class RemoteVhdDisk extends RemoteDisk {
 
   /**
    * Rename alias/disk
+   *
+   * A plain VHD file renamed to an alias is moved to the `data` directory next to the alias, which then points to it.
    * @param {string} newPath
    */
   async rename(newPath) {
     if (isVhdAlias(newPath)) {
-      const dataPath = await resolveVhdAlias(this.#handler, this.#path)
+      if (isVhdAlias(this.#path)) {
+        const dataPath = await resolveVhdAlias(this.#handler, this.#path)
 
-      await this.#handler.unlink(newPath)
-      await VhdAbstract.createAlias(this.#handler, newPath, dataPath)
-      await this.#handler.unlink(this.#path)
+        await this.#handler.unlink(newPath)
+        await VhdAbstract.createAlias(this.#handler, newPath, dataPath)
+        await this.#handler.unlink(this.#path)
+      } else {
+        // the file is the data itself: keep it, under `data` to be claimed by the alias
+        //
+        // if interrupted before the alias is created, the data stays in `data` without any alias, like when
+        // interrupted after `newPath` has been removed in the other case
+        const dataPath = join(dirname(newPath), 'data', basename(this.#path))
+        await this.#handler.rename(this.#path, dataPath)
+
+        await this.#handler.unlink(newPath)
+        await VhdAbstract.createAlias(this.#handler, newPath, dataPath)
+      }
 
       this.#path = newPath
     } else {

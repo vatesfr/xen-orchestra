@@ -8,6 +8,7 @@ import { findTableColumnCells } from '@/test/find-table-cells.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
+import { getInputWrapper } from '@core-test/find-input-labels.ts'
 import { chooseSelectOption } from '@core-test/select.ts'
 import { TUNNEL_PROTOCOL } from '@vates/types'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
@@ -36,19 +37,9 @@ async function mountDrawer() {
   return wrapper
 }
 
-function getField(wrapper: VueWrapper, label: string) {
-  const field = wrapper.findAll('.vts-input-wrapper').find(field => field.get('.ui-label').text().includes(label))
-
-  if (field === undefined) {
-    throw new Error(`No field labelled "${label}"`)
-  }
-
-  return field
-}
-
 async function fillDrawer(wrapper: VueWrapper) {
-  await getField(wrapper, t('name')).get('input').setValue('Private network')
-  await chooseSelectOption(wrapper, 'GRE', { container: getField(wrapper, t('encapsulation')) })
+  await getInputWrapper(wrapper, t('name')).get('input').setValue('Private network')
+  await chooseSelectOption(wrapper, 'GRE', { container: getInputWrapper(wrapper, t('encapsulation')) })
   await chooseSelectOption(wrapper, PIF.device, {
     container: findTableColumnCells(wrapper, t('pif'))[0],
     detailed: true,

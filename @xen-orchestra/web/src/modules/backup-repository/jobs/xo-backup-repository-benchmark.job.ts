@@ -38,12 +38,12 @@ export const useXoBackupRepositoryBenchmarkJob = defineJob(
       },
 
       validate: (isRunning, brs: FrontXoBackupRepository[] | undefined) => {
-        if (!brs || brs.length === 0) {
-          throw new JobError(t('job:backup-repository-benchmark:missing-backup-repository'))
-        }
-
         if (isRunning) {
           throw new JobRunningError(t('job:backup-repository-benchmark:in-progress'))
+        }
+
+        if (!brs || brs.length === 0) {
+          throw new JobError(t('job:backup-repository-benchmark:missing-backup-repository'))
         }
 
         const disabledBrsCount = brs.filter(br => !br.enabled).length

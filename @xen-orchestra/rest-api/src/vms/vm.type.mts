@@ -23,6 +23,8 @@ type VmDashboardBackupArchive = {
   timestamp: XoVmBackupArchive['timestamp']
   backupRepository: XoVmBackupArchive['backupRepository']
   size: XoVmBackupArchive['size']
+  sizeOnDisk?: XoVmBackupArchive['sizeOnDisk']
+  transferredSize?: XoVmBackupArchive['transferredSize']
 }
 
 export type VmDashboard = {

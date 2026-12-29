@@ -1,8 +1,8 @@
 import NewVmWizardActions from '@/modules/vm/components/new/NewVmWizardActions.vue'
 import type { NewVmStep } from '@/modules/vm/composables/use-new-vm-wizard.composable.ts'
-import { getButton, getUiButton } from '@/test/get-button.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import { getButton, getUiButton } from '@core-test/get-button.ts'
 import { mount } from '@vue/test-utils'
 
 function mountActions(step: NewVmStep, canCreate = true, busy = false) {
@@ -37,6 +37,22 @@ it('lets the user continue to the review whatever the creation state', () => {
   const wrapper = mountActions('configuration', false, true)
 
   expect(getUiButton(wrapper, t('action:continue-to-review')).props()).toMatchObject({ disabled: false, busy: false })
+})
+
+it('restricts the creation when the user is not allowed to create the VM', async () => {
+  const wrapper = mountActions('review', false)
+
+  await wrapper.setProps({ restricted: true })
+
+  expect(getUiButton(wrapper, t('action:create-n-vms', 1)).props('restricted')).toBe(true)
+})
+
+it('lets the user continue to the review when the creation is restricted', async () => {
+  const wrapper = mountActions('configuration', false)
+
+  await wrapper.setProps({ restricted: true })
+
+  expect(getUiButton(wrapper, t('action:continue-to-review')).props('restricted')).toBe(false)
 })
 
 it('shows the creation as busy while a VM is already being created', () => {

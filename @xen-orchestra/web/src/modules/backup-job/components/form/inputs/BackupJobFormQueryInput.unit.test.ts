@@ -1,9 +1,21 @@
 import BackupJobFormQueryInput from '@/modules/backup-job/components/form/inputs/BackupJobFormQueryInput.vue'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
+import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
+import type { QueryBuilderGroup } from '@core/packages/query-builder/types.ts'
+import VtsQueryBuilderButton from '@core/components/query-builder/VtsQueryBuilderButton.vue'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
 import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { getFirstFilter } from '@core-test/query-builder.ts'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
+
+type QueryBuilderModalOptions = { events: { onCancel: () => void } }
+
+mockOverlay()
+
+beforeEach(() => {
+  overlayMock.reset()
+})
 
 function mountQueryInput(initialFilter = '') {
   const filter = ref(initialFilter)
@@ -31,6 +43,15 @@ function mountQueryInput(initialFilter = '') {
 
 function getInput(wrapper: VueWrapper) {
   return wrapper.get<HTMLInputElement>('.ui-input input')
+}
+
+async function openQueryBuilder(wrapper: VueWrapper) {
+  await wrapper.getComponent(VtsQueryBuilderButton).get('button').trigger('click')
+
+  const modal = overlayMock.getOverlay<QueryBuilderModalOptions>()
+  const props: { modelValue: QueryBuilderGroup } = modal.open.mock.lastCall?.[0].props
+
+  return { modal, rootGroup: props.modelValue }
 }
 
 it('shows the query of its model', () => {
@@ -62,6 +83,28 @@ it('clears the query', async () => {
   await wrapper.get('.ui-input button').trigger('click')
 
   expect(filter.value).toBe('')
+})
+
+it('applies the query edited in the query builder once saved', async () => {
+  const { wrapper, filter } = mountQueryInput('name_label:web')
+  const { rootGroup } = await openQueryBuilder(wrapper)
+
+  getFirstFilter(rootGroup).value = 'db'
+  overlayMock.confirmOpened()
+
+  expect(filter.value).toBe('name_label:db')
+})
+
+it('drops the edits of the query builder once cancelled', async () => {
+  const { wrapper, filter } = mountQueryInput('name_label:web')
+  const { modal, rootGroup } = await openQueryBuilder(wrapper)
+
+  getFirstFilter(rootGroup).value = 'db'
+  modal.events.onCancel()
+  await flushPromises()
+
+  expect(filter.value).toBe('name_label:web')
+  expect((await openQueryBuilder(wrapper)).rootGroup.rawFilter).toBe('name_label:web')
 })
 
 it('shows the error', () => {

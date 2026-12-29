@@ -29,11 +29,7 @@
       <NetworkFormSelect class="preferred-center" v-bind="preferredCenterSelectBindings" />
       <div class="encryption">
         <FormCheckbox v-bind="encryptedCheckboxBindings" />
-        <UiInfo accent="info" wrap>{{ t('new-network:encryption-limit-info') }}</UiInfo>
         <UiInfo accent="info" wrap>{{ t('new-network:encryption-ipsec-info') }}</UiInfo>
-        <UiInfo v-if="encryptionUnavailableMessage" accent="info" wrap>
-          {{ encryptionUnavailableMessage }}
-        </UiInfo>
       </div>
     </template>
 
@@ -81,7 +77,6 @@ const {
   getExcludedPoolIds,
   showInterfaceErrors,
   interfaceErrors,
-  encryptionUnavailableMessage,
   nameInputBindings,
   mtuInputBindings,
   descriptionInputBindings,

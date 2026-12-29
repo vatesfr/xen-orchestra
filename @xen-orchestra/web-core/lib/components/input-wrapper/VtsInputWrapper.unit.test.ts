@@ -5,12 +5,23 @@ import UiInput from '@core/components/ui/input/UiInput.vue'
 import UiLabel from '@core/components/ui/label/UiLabel.vue'
 import { createGlobalTestConfig } from '@core-test/create-global-test-config.ts'
 import { findAccentedInfos, findInfoLabels } from '@core-test/find-accented-labels.ts'
+import { getDropZone } from '@core-test/get-drop-zone.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { h, nextTick, type VNode } from 'vue'
 
 type InputWrapperProps = InstanceType<typeof VtsInputWrapper>['$props']
 
 type InputProps = InstanceType<typeof UiInput>['$props']
+
+type FileUploaderProps = InstanceType<typeof UiFileUploader>['$props']
+
+function inputField(props: Partial<InputProps> = {}) {
+  return h(UiInput, { modelValue: '', accent: 'neutral', ...props })
+}
+
+function fileUploaderField(props: Partial<FileUploaderProps> = {}) {
+  return h(UiFileUploader, { accent: 'neutral', ...props })
+}
 
 function mountInputWrapper({
   props = {},
@@ -26,8 +37,13 @@ function mountInputWrapper({
   return mount(VtsInputWrapper, {
     global: createGlobalTestConfig(),
     props: { label: 'Name', ...props },
-    slots: { default: field ?? (() => h(UiInput, { modelValue: '', accent: 'neutral', ...input })), ...slots },
+    slots: { default: field ?? (() => inputField(input)), ...slots },
   })
+}
+
+const FIELDS = {
+  input: inputField,
+  'file uploader': fileUploaderField,
 }
 
 function findMessageIds(wrapper: VueWrapper) {
@@ -61,8 +77,13 @@ describe('VtsInputWrapper', () => {
     expect(label.props('href')).toBe('https://example.com')
   })
 
-  it.each([true, false])('marks the label as required when the input required is %s', async required => {
-    const wrapper = mountInputWrapper({ input: { required } })
+  it.each([
+    { field: 'input', required: true },
+    { field: 'input', required: false },
+    { field: 'file uploader', required: true },
+    { field: 'file uploader', required: false },
+  ] as const)('marks the label as required when the $field required is $required', async ({ field, required }) => {
+    const wrapper = mountInputWrapper({ field: () => FIELDS[field]({ required }) })
 
     await nextTick()
 
@@ -175,16 +196,16 @@ describe('VtsInputWrapper', () => {
   it('describes the file uploader with its messages', () => {
     const wrapper = mountInputWrapper({
       props: { label: 'File', message: 'Info' },
-      field: () => h(UiFileUploader, { accent: 'neutral' }),
+      field: () => fileUploaderField(),
     })
 
-    expect(wrapper.get('button.dropzone').attributes('aria-describedby')).toBe(findMessageIds(wrapper).join(' '))
+    expect(getDropZone(wrapper).attributes('aria-describedby')).toBe(findMessageIds(wrapper).join(' '))
   })
 
   it('keeps the file uploader accent with a success message', () => {
     const wrapper = mountInputWrapper({
       props: { message: { content: 'Valid', accent: 'success' } },
-      field: () => h(UiFileUploader, { accent: 'neutral' }),
+      field: () => fileUploaderField(),
     })
 
     expect(wrapper.getComponent(UiFileUploader).find('.accent--neutral').exists()).toBe(true)

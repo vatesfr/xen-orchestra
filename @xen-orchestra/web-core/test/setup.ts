@@ -1,3 +1,3 @@
-import { enableAutoUnmount } from '@vue/test-utils'
+import { registerTestCleanup } from '@core-test/register-test-cleanup.ts'
 
-enableAutoUnmount(afterEach)
+registerTestCleanup()

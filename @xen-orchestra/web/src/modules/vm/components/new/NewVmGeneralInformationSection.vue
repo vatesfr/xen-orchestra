@@ -8,17 +8,15 @@
         <VtsInputWrapper :label="t('boot-firmware')">
           <VtsSelect :id="bootFirmwareSelectId" accent="neutral" />
         </VtsInputWrapper>
-        <div
+        <UiCheckbox
           v-if="canCopyBiosStrings"
-          v-tooltip="{
-            placement: 'top-start',
-            content: selectedTemplateHasBiosStrings ? t('template-has-bios-strings') : undefined,
-          }"
+          v-model="vmState.copyHostBiosStrings"
+          accent="brand"
+          :disabled="selectedTemplateHasBiosStrings"
+          :disabled-reason="selectedTemplateHasBiosStrings ? t('template-has-bios-strings') : undefined"
         >
-          <UiCheckbox v-model="vmState.copyHostBiosStrings" accent="brand" :disabled="selectedTemplateHasBiosStrings">
-            {{ t('copy-host-bios-strings') }}
-          </UiCheckbox>
-        </div>
+          {{ t('copy-host-bios-strings') }}
+        </UiCheckbox>
         <UiCheckboxGroup v-else accent="brand" vertical>
           <UiCheckbox v-model="vmState.createVtpm" accent="brand">
             {{ t('vtpm') }}
@@ -46,6 +44,7 @@
 <script lang="ts" setup>
 import NewVmSection from '@/modules/vm/components/new/NewVmSection.vue'
 import { useNewVmHighAvailability } from '@/modules/vm/composables/use-new-vm-high-availability.composable.ts'
+import { useNewVmRestrictions } from '@/modules/vm/composables/use-new-vm-restrictions.composable.ts'
 import { useNewVmForm } from '@/modules/vm/form/new/use-new-vm-form.ts'
 import VtsInputWrapper, { type InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import VtsSelect from '@core/components/select/VtsSelect.vue'
@@ -53,7 +52,6 @@ import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
 import UiCheckboxGroup from '@core/components/ui/checkbox-group/UiCheckboxGroup.vue'
 import UiInput from '@core/components/ui/input/UiInput.vue'
 import UiTextarea from '@core/components/ui/text-area/UiTextarea.vue'
-import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { useFormSelect } from '@core/packages/form-select'
 import { useUiStore } from '@core/stores/ui.store.ts'
 import { computed, toRef } from 'vue'
@@ -69,6 +67,8 @@ const { vmState, hosts, canCopyBiosStrings, selectedTemplateHasBiosStrings, erro
   useNewVmForm()
 
 const { haOptions, getHaLabel, haDescription } = useNewVmHighAvailability(() => vmState.highAvailability)
+
+const { isNewVmAffinityHostRestricted } = useNewVmRestrictions()
 
 const haMessages = computed<InputWrapperMessage>(() => [
   haDescription.value,
@@ -91,6 +91,7 @@ const { id: affinityHostSelectId } = useFormSelect(hosts, {
   option: {
     label: 'name_label',
     value: 'id',
+    restricted: host => isNewVmAffinityHostRestricted(host),
   },
 })
 

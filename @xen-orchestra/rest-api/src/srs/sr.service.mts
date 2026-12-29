@@ -126,7 +126,8 @@ export class SrService {
   async importVdiFromUrl(
     id: XoSr['id'],
     url: URL,
-    { name_label, name_description }: Omit<ImportVdiFromUrlBody, 'url'>
+    { name_label, name_description }: Omit<ImportVdiFromUrlBody, 'url'>,
+    { onProgress }: { onProgress?: (progress: number) => void } = {}
   ): Promise<XoVdi['id']> {
     // never put the full URL in errors, it can contain secrets
     const { origin } = url
@@ -167,6 +168,7 @@ export class SrService {
         format: SUPPORTED_VDI_FORMAT.raw,
         name_label: name_label ?? getFileNameFromUrl(url),
         name_description,
+        onProgress,
       })
     } catch (error) {
       // the import can fail before reading the stream (e.g. `VDI.create` fails), close the download
