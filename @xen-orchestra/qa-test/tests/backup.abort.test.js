@@ -17,6 +17,7 @@ import {
   assertCleanupSkipRequested,
   assertNextRunSucceeded,
   assertNothingLeftBeforeTransfer,
+  assertRepositoryCleaned,
   assertStoppedMergeFinished,
   flattenTask,
   isPhaseCaught,
@@ -301,7 +302,8 @@ const SCENARIOS = [
         return
       }
 
-      await assertAborted(dispatchClient, { runTaskId, jobId: job.jobId })
+      const { runTask } = await assertAborted(dispatchClient, { runTaskId, jobId: job.jobId })
+      assertRepositoryCleaned(runTask)
       const after = await recordRunObjects(dispatchClient, { vm, jobId: job.jobId, backupRepository })
       await assertNothingLeftBeforeTransfer(dispatchClient, before, after, { jobId: job.jobId })
       await checkNextRun(context, job)
@@ -323,7 +325,8 @@ const SCENARIOS = [
         return
       }
 
-      await assertAborted(dispatchClient, { runTaskId, jobId: job.jobId })
+      const { runTask } = await assertAborted(dispatchClient, { runTaskId, jobId: job.jobId })
+      assertRepositoryCleaned(runTask)
       const after = await recordRunObjects(dispatchClient, { vm, jobId: job.jobId, backupRepository })
       await assertNothingLeftBeforeTransfer(dispatchClient, before, after, { jobId: job.jobId })
       await checkNextRun(context, job)
@@ -377,6 +380,7 @@ const SCENARIOS = [
       }
 
       const { runTask } = await assertAborted(dispatchClient, { runTaskId, jobId: job.jobId })
+      assertRepositoryCleaned(runTask)
       const merges = flattenTask(runTask).filter(task => task.properties?.name === 'merge')
       assert(
         merges.every(task => task.status === 'success'),
@@ -492,6 +496,7 @@ const SCENARIOS = [
       }
 
       const { runTask } = await assertAborted(dispatchClient, { runTaskId, jobId: job.jobId })
+      assertRepositoryCleaned(runTask)
       const vmStart = flattenTask(runTask).find(task => task.properties?.name === 'vmstart')
       assert.notStrictEqual(vmStart.status, 'success', 'the health check should not wait for the restored VM to boot')
       const sinceAbort = vmStart.end - runTask.abortionRequestedAt
@@ -520,7 +525,8 @@ const SCENARIOS = [
         return
       }
 
-      await assertAborted(dispatchClient, { runTaskId, jobId: job.jobId })
+      const { runTask } = await assertAborted(dispatchClient, { runTaskId, jobId: job.jobId })
+      assertRepositoryCleaned(runTask)
       const after = await recordRunObjects(dispatchClient, { vm, jobId: job.jobId, backupRepository })
       await assertNothingLeftBeforeTransfer(dispatchClient, before, after, { jobId: job.jobId })
       await checkNextRun(context, job)
@@ -547,6 +553,7 @@ const SCENARIOS = [
       }
 
       const { runTask } = await assertAborted(dispatchClient, { runTaskId, jobId: job.jobId })
+      assertRepositoryCleaned(runTask)
       const requests = runTask.infos.filter(info => info.message === 'abort requested')
       assert.strictEqual(
         requests.length,
@@ -594,6 +601,7 @@ const SCENARIOS = [
         `the run of the other job should end success, ended: ${otherRunTask.status}`
       )
       await assertAborted(dispatchClient, { runTaskId, jobId: job.jobId })
+      assertRepositoryCleaned(runTask)
       const after = await recordRunObjects(dispatchClient, { vm, jobId: job.jobId, backupRepository })
       await assertNothingLeftBeforeTransfer(dispatchClient, before, after, { jobId: job.jobId })
       await checkNextRun(context, job)

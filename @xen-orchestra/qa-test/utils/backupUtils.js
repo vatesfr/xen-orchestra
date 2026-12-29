@@ -598,6 +598,23 @@ export async function assertAborted(dispatchClient, { runTaskId, jobId }) {
 }
 
 /**
+ * Asserts that the cleanup of the repository succeeded after a level 1 abort: `clean-vm` removes the partial files of
+ * the run, which the REST API does not list. Its failure does not change the status of the run.
+ *
+ * @param {Object} runTask - The ended run task, of a job with a backup repository
+ */
+export function assertRepositoryCleaned(runTask) {
+  // the clean before the transfer ended before the abort, the merge scenario aborts during the one after it
+  const cleans = flattenTask(runTask).filter(
+    task => task.properties?.name === 'clean-vm' && task.end >= runTask.abortionRequestedAt
+  )
+  assert(
+    cleans.length > 0 && cleans.every(task => task.status === 'success'),
+    `the run task ${runTask.id} should have a successful clean-vm after the abort, has: ${cleans.map(task => task.status).join(', ') || 'none'}`
+  )
+}
+
+/**
  * Asserts that a run task records a level 2 abort: without it, the run got a level 1 abort only.
  *
  * @param {Object} runTask - The ended run task
