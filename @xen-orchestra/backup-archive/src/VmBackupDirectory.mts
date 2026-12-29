@@ -107,7 +107,7 @@ export class VmBackupDirectory implements VmBackupInterface {
         if (!isRead) {
           this.#unreadableMetadata.add(fullPath)
         }
-        this.opts.logWarn(`Issue loading ${basename(fullPath)}`)
+        this.opts.logWarn(`Issue ${isRead ? 'parsing' : 'reading'} ${basename(fullPath)}`, { path: fullPath, error })
       }
       if (metadata !== undefined) {
         try {
