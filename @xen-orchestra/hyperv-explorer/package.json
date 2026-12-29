@@ -1,0 +1,51 @@
+{
+  "name": "@xen-orchestra/hyperv-explorer",
+  "version": "0.0.0",
+  "main": "dist/index.mjs",
+  "types": "dist/index.d.mts",
+  "license": "AGPL-3.0-or-later",
+  "private": false,
+  "type": "module",
+  "description": "Read the inventory and the metadata of the VMs of a Hyper-V host through PowerShell",
+  "keywords": [
+    "hyper-v",
+    "hyperv",
+    "powershell",
+    "vhdx",
+    "xen-orchestra"
+  ],
+  "dependencies": {
+    "@xen-orchestra/log": "^1.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.19.0",
+    "@types/node": "^22.0",
+    "rimraf": "^6.0.1",
+    "typescript": "~5.6",
+    "typescript-eslint": "^8.61.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "clean": "rimraf dist/",
+    "dev": "tsc --watch",
+    "postversion": "npm publish --access public",
+    "prebuild": "rimraf dist/",
+    "predev": "yarn run prebuild",
+    "test": "tsc && node --test \"dist/**/*.test.mjs\"",
+    "test-integration": "tsc && node --test \"dist/**/*.integ.mjs\""
+  },
+  "homepage": "https://github.com/vatesfr/xen-orchestra/tree/master/@xen-orchestra/hyperv-explorer",
+  "bugs": "https://github.com/vatesfr/xen-orchestra/issues",
+  "repository": {
+    "directory": "@xen-orchestra/hyperv-explorer",
+    "type": "git",
+    "url": "https://github.com/vatesfr/xen-orchestra.git"
+  },
+  "author": {
+    "name": "Vates SAS",
+    "url": "https://vates.fr"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
