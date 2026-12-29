@@ -28,7 +28,7 @@ import { formatFilenameDate } from '../../_filenameDate.mjs'
 import { XapiDiskSource } from '@xen-orchestra/xapi'
 import { asyncEach } from '@vates/async-each'
 import { createLogger } from '@xen-orchestra/log'
-import { VM_POWER_STATE } from '@vates/types'
+import { RESOURCE_SET_KEY, VM_POWER_STATE } from '@vates/types'
 import { diskHasData } from './_diskHasData.mjs'
 
 const { debug, warn } = createLogger('xo:backups:IncrementalXapiWriter')
@@ -509,6 +509,7 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
     }
 
     if (!_warmMigration) {
+      delete vm.other_config[RESOURCE_SET_KEY]
       vm.tags.push('Continuous Replication')
     }
 

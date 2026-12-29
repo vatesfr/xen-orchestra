@@ -16,6 +16,7 @@ import { NegativeDisk } from '@xen-orchestra/disk-transform'
 import { normalizeVdiRestoreTargets } from './_vdiRestoreTargets.mjs'
 import { openDiskChain } from '@xen-orchestra/backup-archive/disks'
 import { resetVmOtherConfig } from './_otherConfig.mjs'
+import { RESOURCE_SET_KEY } from '@vates/types'
 
 const { debug, info, warn } = createLogger('xo:backups:importVmBackup')
 async function resolveUuid(xapi, cache, uuid, type) {
@@ -503,6 +504,7 @@ export class ImportVmBackup {
             `${vmNamePrefix ?? ''}${metadata.vm.name_label} (${formatFilenameDate(metadata.timestamp)})`
           ),
           xapi.call('VM.set_name_description', vmRef, desc),
+          xapi.setFieldEntries('VM', vmRef, 'other_config', { [RESOURCE_SET_KEY]: null }),
           resetVmOtherConfig(xapi, vmRef),
           this.#setLiveMountAffinity(vmRef),
         ])

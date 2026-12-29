@@ -836,6 +836,8 @@ export const COMMON_TAG = {
   NOBAK: 'xo:no-bak',
 } as const
 
+export const RESOURCE_SET_KEY = 'xo:resource_set'
+
 /**
  * a package of the XO appliance with another version available
  *

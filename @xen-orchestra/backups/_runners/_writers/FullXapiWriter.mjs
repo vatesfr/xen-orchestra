@@ -1,5 +1,6 @@
 import ignoreErrors from 'promise-toolbox/ignoreErrors'
 import { asyncMap, asyncMapSettled } from '@xen-orchestra/async-map'
+import { RESOURCE_SET_KEY } from '@vates/types'
 import { Task } from '@vates/task'
 
 import { formatFilenameDate } from '../../_filenameDate.mjs'
@@ -83,6 +84,8 @@ export class FullXapiWriter extends MixinXapiWriter(AbstractFullWriter) {
         srUuid,
         vmUuid: vm.uuid,
       }),
+      // a warm migrated VM replaces its source: it stays in its resource set
+      !_warmMigration && xapi.setFieldEntries('VM', targetVmRef, 'other_config', { [RESOURCE_SET_KEY]: null }),
     ])
 
     if (!skipDeleteOldEntries && !deleteFirst) {

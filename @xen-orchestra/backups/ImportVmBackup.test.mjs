@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import pickBy from 'lodash/pickBy.js'
+import { Readable } from 'node:stream'
+import { RESOURCE_SET_KEY } from '@vates/types'
 
 import { ImportVmBackup } from './ImportVmBackup.mjs'
 
@@ -408,5 +410,37 @@ describe('ImportVmBackup#run() after an abort', () => {
       logError.mock.calls.map(call => String(call.arguments[0])),
       []
     )
+  })
+})
+
+describe('ImportVmBackup#run() and resource sets', () => {
+  it('removes the restored VM from the resource set of the original VM', async () => {
+    const otherConfig = { [RESOURCE_SET_KEY]: '"set-id"', foo: 'bar' }
+    const importer = new ImportVmBackup({
+      adapter: { _handler: { _remote: {} }, readFullVmBackup: async () => Readable.from(['xva']) },
+      metadata: { ...makeMetadata(), mode: 'full' },
+      srUuid: DEFAULT_SR,
+      xapi: {
+        call: async () => 'OpaqueRef:sr',
+        getField: async () => 'restored-vm-uuid',
+        setFieldEntries: async (type, ref, field, entries) => {
+          assert.deepEqual([type, ref, field], ['VM', 'OpaqueRef:restored', 'other_config'])
+          for (const [key, value] of Object.entries(entries)) {
+            assert.equal(value, null)
+            delete otherConfig[key]
+          }
+        },
+        VM_getDisks: async () => [],
+        VM_import: async stream => {
+          stream.resume()
+          return 'OpaqueRef:restored'
+        },
+      },
+    })
+
+    const { id } = await importer.run()
+
+    assert.equal(id, 'restored-vm-uuid')
+    assert.deepEqual(otherConfig, { foo: 'bar' })
   })
 })
