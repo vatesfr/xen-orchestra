@@ -105,7 +105,7 @@ const {
 
 Keep `disabled` and `hint` as they are. A restricted job is also not runnable (`canRun` is `false`), and the component shows "Permission required" in place of the hint.
 
-These components have a `restricted` prop: `UiButton`, `UiButtonIcon`, `UiLink`, `MenuItem`, `VtsActionButton`, `VtsDeleteButton`, `VtsForgetButton` and `VtsTagSelect`.
+These components have a `restricted` prop: `UiButton`, `UiButtonIcon`, `UiLink`, `UiTabItem`, `MenuItem`, `VtsActionButton`, `VtsDeleteButton`, `VtsForgetButton` and `VtsTagSelect`.
 
 In a `VtsActionsMenu` or a `VtsTableBulkActions`, set `restricted` on the action item:
 
