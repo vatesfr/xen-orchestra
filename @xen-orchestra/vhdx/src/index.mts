@@ -1,0 +1,6 @@
+export { openVhdxDelta } from './delta.mjs'
+export type { VhdxHeader, VhdxMetadata, VhdxParentLocator } from './format.mjs'
+export { toBlockSize } from './toBlockSize.mjs'
+export { VhdxAccessor } from './VhdxAccessor.mjs'
+export { VhdxDisk, type VhdxDiskOptions } from './VhdxDisk.mjs'
+export { VhdxError, type VhdxErrorCode } from './VhdxError.mjs'

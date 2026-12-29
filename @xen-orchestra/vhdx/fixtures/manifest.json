@@ -1,0 +1,746 @@
+{
+  "files": [
+    {
+      "ops": [
+        {
+          "lba": 0,
+          "op": "write",
+          "count": 8,
+          "every": 1
+        },
+        {
+          "lba": 2040,
+          "op": "write",
+          "count": 16,
+          "every": 1
+        },
+        {
+          "lba": 6144,
+          "op": "write",
+          "count": 64,
+          "every": 1
+        },
+        {
+          "lba": 8292,
+          "op": "write",
+          "count": 4,
+          "every": 1
+        },
+        {
+          "lba": 20478,
+          "op": "write",
+          "count": 5,
+          "every": 1
+        }
+      ],
+      "physicalSectorSize": 4096,
+      "parentPath": "",
+      "blockSize": 1048576,
+      "fileSize": 10485760,
+      "file": "xo-vhdx-fx-a0-dyn-1m.vhdx",
+      "parent": null,
+      "chunkSize": 2097152,
+      "logicalSectorSize": 512,
+      "virtualSize": 10487296,
+      "vhdType": "Dynamic",
+      "tag": 1,
+      "sha256": {
+        "0": "b52f32e913a3b93858bf6265d8a0a8da71f4aee29bf90b1bfcad60d4b43fdd85",
+        "1": "3a85afb8f123d24b7ca6df763c1f855864f702b45743854b181d11f979f69fb7",
+        "2": "dd1b6e217803e5e68dc8b154094e311e94413891660a642dbcf39455f3d1564d",
+        "4": "02facf7c1548973932880d25e0786f79cc62bd72ca36bd0af845f6dcdeb5e87e",
+        "5": "847bfb6fdbfae5e720322fa8bad410c4711bc8ed32c2022602d2dfac19716903"
+      }
+    },
+    {
+      "ops": [
+        {
+          "lba": 4,
+          "op": "write",
+          "count": 8,
+          "every": 1
+        },
+        {
+          "lba": 6176,
+          "op": "write",
+          "count": 64,
+          "every": 1
+        },
+        {
+          "lba": 12288,
+          "op": "write",
+          "count": 4096,
+          "every": 512
+        },
+        {
+          "lba": 20480,
+          "op": "write",
+          "count": 3,
+          "every": 1
+        }
+      ],
+      "physicalSectorSize": 4096,
+      "parentPath": "C:\\xo-vhdx-fixtures\\unit\\xo-vhdx-fx-a0-dyn-1m.vhdx",
+      "blockSize": 2097152,
+      "fileSize": 13631488,
+      "file": "xo-vhdx-fx-a1-diff-2m.vhdx",
+      "parent": "xo-vhdx-fx-a0-dyn-1m.vhdx",
+      "chunkSize": 2097152,
+      "logicalSectorSize": 512,
+      "virtualSize": 10487296,
+      "vhdType": "Differencing",
+      "tag": 2,
+      "sha256": {
+        "0": "0b8e327567a8ecc2d0d3634f939a662ab694c4dd9a205ab18f60d7f83b06ad70",
+        "1": "86254beeb763349695671a49bb01888aab389203a249d5404ff1788c327f4110",
+        "2": "dd1b6e217803e5e68dc8b154094e311e94413891660a642dbcf39455f3d1564d",
+        "3": "190adb48e0720150d96b40503e0892d3ab531d3d4a5e25745f938e32d159c4a9",
+        "4": "02facf7c1548973932880d25e0786f79cc62bd72ca36bd0af845f6dcdeb5e87e",
+        "5": "0393e2961b6be925e26ac0fc7a9fa530e62c78cbfd7fcf6385eb01de6e743cd9"
+      }
+    },
+    {
+      "ops": [
+        {
+          "lba": 6,
+          "op": "write",
+          "count": 4,
+          "every": 1
+        },
+        {
+          "lba": 10000,
+          "op": "write",
+          "count": 16,
+          "every": 1
+        },
+        {
+          "lba": 20482,
+          "op": "write",
+          "count": 1,
+          "every": 1
+        }
+      ],
+      "physicalSectorSize": 4096,
+      "parentPath": "C:\\xo-vhdx-fixtures\\unit\\xo-vhdx-fx-a1-diff-2m.vhdx",
+      "blockSize": 33554432,
+      "fileSize": 38797312,
+      "file": "xo-vhdx-fx-a2-diff-32m.vhdx",
+      "parent": "xo-vhdx-fx-a1-diff-2m.vhdx",
+      "chunkSize": 2097152,
+      "logicalSectorSize": 512,
+      "virtualSize": 10487296,
+      "vhdType": "Differencing",
+      "tag": 3,
+      "sha256": {
+        "0": "97b7934f617b612e6c260b24cf65befe7d16ec2f69781fbf64c1c65315484253",
+        "1": "86254beeb763349695671a49bb01888aab389203a249d5404ff1788c327f4110",
+        "2": "562f3e38e17f72bf4948cee6c765ae16ee6704d2c79c2b33e64a90ed7166b0ee",
+        "3": "190adb48e0720150d96b40503e0892d3ab531d3d4a5e25745f938e32d159c4a9",
+        "4": "02facf7c1548973932880d25e0786f79cc62bd72ca36bd0af845f6dcdeb5e87e",
+        "5": "775e0814323398475b8046ac644089db9ec930ce694c4eb4f074027432e18b3b"
+      }
+    },
+    {
+      "ops": [
+        {
+          "lba": 0,
+          "op": "write",
+          "count": 8,
+          "every": 1
+        },
+        {
+          "lba": 4090,
+          "op": "write",
+          "count": 12,
+          "every": 1
+        },
+        {
+          "lba": 40000,
+          "op": "write",
+          "count": 64,
+          "every": 1
+        },
+        {
+          "lba": 65528,
+          "op": "write",
+          "count": 8,
+          "every": 1
+        }
+      ],
+      "physicalSectorSize": 4096,
+      "parentPath": "",
+      "blockSize": 33554432,
+      "fileSize": 37748736,
+      "file": "xo-vhdx-fx-b0-dyn-32m.vhdx",
+      "parent": null,
+      "chunkSize": 2097152,
+      "logicalSectorSize": 512,
+      "virtualSize": 34607104,
+      "vhdType": "Dynamic",
+      "tag": 1,
+      "sha256": {
+        "0": "44911c9da908ccb3de3775b81fff102e815216317854edcfc14bee6c4367f2ba",
+        "1": "2c53da59467bfaa7296167c789798c431615ebb7c659e45248ed5c42a1c09f9d",
+        "9": "f0213e14279e6a59a24a6af78e742066f08fe3d68cd58ebfcf0d15ef4129874f",
+        "15": "6f1c0ea4ecb94da180277b93062cdaae089d43fc085f2edf48822d3a16c1345b"
+      }
+    },
+    {
+      "ops": [
+        {
+          "lba": 2,
+          "op": "write",
+          "count": 4,
+          "every": 1
+        },
+        {
+          "lba": 4094,
+          "op": "write",
+          "count": 4,
+          "every": 1
+        },
+        {
+          "lba": 40032,
+          "op": "write",
+          "count": 64,
+          "every": 1
+        },
+        {
+          "lba": 65532,
+          "op": "write",
+          "count": 8,
+          "every": 1
+        },
+        {
+          "lba": 67584,
+          "op": "write",
+          "count": 8,
+          "every": 1
+        }
+      ],
+      "physicalSectorSize": 4096,
+      "parentPath": "C:\\xo-vhdx-fixtures\\unit\\xo-vhdx-fx-b0-dyn-32m.vhdx",
+      "blockSize": 2097152,
+      "fileSize": 15728640,
+      "file": "xo-vhdx-fx-b1-diff-2m.vhdx",
+      "parent": "xo-vhdx-fx-b0-dyn-32m.vhdx",
+      "chunkSize": 2097152,
+      "logicalSectorSize": 512,
+      "virtualSize": 34607104,
+      "vhdType": "Differencing",
+      "tag": 2,
+      "sha256": {
+        "0": "092fed02fd8331674b1e5f6e9b85410d7e074ef20ca14f4903958a291b8ae7ee",
+        "1": "a0f1f18bfd36689ab862d4c8b0131181e327c0a1a0154913d61570cab4c95ce6",
+        "9": "861478991559b86d811380ed7c13b027628e2a693b28ae04d7e2186c2b79f028",
+        "15": "1a6de36dcaedc38b1e73cff216d2e7ba8fa936109bf329dacb92bcd09dda5ee8",
+        "16": "6d2d9d6b160b3125e7845ccfe045185c6637ac35ab478e30080ce39a2f119914"
+      }
+    },
+    {
+      "ops": [
+        {
+          "lba": 3,
+          "op": "write",
+          "count": 2,
+          "every": 1
+        },
+        {
+          "lba": 40060,
+          "op": "write",
+          "count": 8,
+          "every": 1
+        },
+        {
+          "lba": 67000,
+          "op": "write",
+          "count": 16,
+          "every": 1
+        },
+        {
+          "lba": 20480,
+          "op": "write",
+          "count": 2048,
+          "every": 512
+        }
+      ],
+      "physicalSectorSize": 4096,
+      "parentPath": "C:\\xo-vhdx-fixtures\\unit\\xo-vhdx-fx-b1-diff-2m.vhdx",
+      "blockSize": 1048576,
+      "fileSize": 9437184,
+      "file": "xo-vhdx-fx-b2-diff-1m.vhdx",
+      "parent": "xo-vhdx-fx-b1-diff-2m.vhdx",
+      "chunkSize": 2097152,
+      "logicalSectorSize": 512,
+      "virtualSize": 34607104,
+      "vhdType": "Differencing",
+      "tag": 3,
+      "sha256": {
+        "0": "89ccb2bbcade74ede1523c2f02dea3058ad4f47048e9e140d6d303a25eb8c9b6",
+        "1": "a0f1f18bfd36689ab862d4c8b0131181e327c0a1a0154913d61570cab4c95ce6",
+        "5": "7f9ffe9368a82ea15b2a4c5e3f9f08fcf25be24b218cc4d3b933a010bf47ddd3",
+        "9": "6fa9b7a932aa8ca30700edff7f25d9efda6706b5a1666f13a41509f7d0f9dd29",
+        "15": "1a6de36dcaedc38b1e73cff216d2e7ba8fa936109bf329dacb92bcd09dda5ee8",
+        "16": "23b8752688a640657fe1b2c0fd7ea7e513850f58c9e798eab53c8ad6a981bfe3"
+      }
+    },
+    {
+      "ops": [
+        {
+          "lba": 0,
+          "op": "write",
+          "count": 2,
+          "every": 1
+        },
+        {
+          "lba": 510,
+          "op": "write",
+          "count": 4,
+          "every": 1
+        },
+        {
+          "lba": 1537,
+          "op": "write",
+          "count": 2,
+          "every": 1
+        }
+      ],
+      "physicalSectorSize": 4096,
+      "parentPath": "",
+      "blockSize": 2097152,
+      "fileSize": 10485760,
+      "file": "xo-vhdx-fx-c0-dyn-4k.vhdx",
+      "parent": null,
+      "chunkSize": 2097152,
+      "logicalSectorSize": 4096,
+      "virtualSize": 6303744,
+      "vhdType": "Dynamic",
+      "tag": 1,
+      "sha256": {
+        "0": "adc654947fc68d332776025eff334b7bdadea65e7084a61ce81c8e2327f60cf8",
+        "1": "6266c7327ca9a06071f31e49b4fadef9e186d47a2a9d9270504b47881153810f",
+        "3": "24ea574f8c3e75e365d101630011371f696852c5cc11b961a757060c39376d61"
+      }
+    },
+    {
+      "ops": [
+        {
+          "lba": 1,
+          "op": "write",
+          "count": 2,
+          "every": 1
+        },
+        {
+          "lba": 512,
+          "op": "write",
+          "count": 1,
+          "every": 1
+        },
+        {
+          "lba": 1538,
+          "op": "write",
+          "count": 1,
+          "every": 1
+        }
+      ],
+      "physicalSectorSize": 4096,
+      "parentPath": "C:\\xo-vhdx-fixtures\\unit\\xo-vhdx-fx-c0-dyn-4k.vhdx",
+      "blockSize": 2097152,
+      "fileSize": 11534336,
+      "file": "xo-vhdx-fx-c1-diff-4k.vhdx",
+      "parent": "xo-vhdx-fx-c0-dyn-4k.vhdx",
+      "chunkSize": 2097152,
+      "logicalSectorSize": 4096,
+      "virtualSize": 6303744,
+      "vhdType": "Differencing",
+      "tag": 2,
+      "sha256": {
+        "0": "ec918d164ebc82d2759e82bd5d2823e01c38217f4d41389f582df16b797c6ff7",
+        "1": "3c036c7ab6b0395353edc4afd6942ad6de37e0d00e9aabf4d12185211171ba7a",
+        "3": "cebadea4ddf51a961799191931750f029c7e4762cf42f90923d035c72a92d261"
+      }
+    },
+    {
+      "ops": [
+        {
+          "lba": 0,
+          "op": "write",
+          "count": 4,
+          "every": 1
+        },
+        {
+          "lba": 3000,
+          "op": "write",
+          "count": 8,
+          "every": 1
+        },
+        {
+          "lba": 6146,
+          "op": "write",
+          "count": 3,
+          "every": 1
+        }
+      ],
+      "physicalSectorSize": 4096,
+      "parentPath": "",
+      "blockSize": 0,
+      "fileSize": 8388608,
+      "file": "xo-vhdx-fx-d0-fixed.vhdx",
+      "parent": null,
+      "chunkSize": 2097152,
+      "logicalSectorSize": 512,
+      "virtualSize": 3148288,
+      "vhdType": "Fixed",
+      "tag": 1,
+      "sha256": {
+        "0": "2c27e69464d04d5f2e0a2950187fd76af970962d2ce8497b5705684ab83121aa",
+        "1": "53105aeb8fbc0b6e4deb6dad4ab2be304b759a7e7d2de9731b6a0865e0d718a0"
+      }
+    },
+    {
+      "ops": [
+        {
+          "lba": 2,
+          "op": "write",
+          "count": 4,
+          "every": 1
+        },
+        {
+          "lba": 6147,
+          "op": "write",
+          "count": 2,
+          "every": 1
+        }
+      ],
+      "physicalSectorSize": 4096,
+      "parentPath": "C:\\xo-vhdx-fixtures\\unit\\xo-vhdx-fx-d0-fixed.vhdx",
+      "blockSize": 2097152,
+      "fileSize": 9437184,
+      "file": "xo-vhdx-fx-d1-diff.vhdx",
+      "parent": "xo-vhdx-fx-d0-fixed.vhdx",
+      "chunkSize": 2097152,
+      "logicalSectorSize": 512,
+      "virtualSize": 3148288,
+      "vhdType": "Differencing",
+      "tag": 2,
+      "sha256": {
+        "0": "3be2fb4e5b08c8c63d4f6edac8fb6a8bb10d45182b6c5b794eb499d7dde35710",
+        "1": "7dddff7e85378013978feb561d9ba7e2617ea1416bc745b28a5d21a04fd90853"
+      }
+    },
+    {
+      "ops": [
+        {
+          "lba": 100,
+          "op": "write",
+          "count": 8,
+          "every": 1
+        },
+        {
+          "lba": 8388604,
+          "op": "write",
+          "count": 8,
+          "every": 1
+        },
+        {
+          "lba": 12582912,
+          "op": "write",
+          "count": 8,
+          "every": 1
+        },
+        {
+          "lba": 16778216,
+          "op": "write",
+          "count": 8,
+          "every": 1
+        },
+        {
+          "lba": 16785408,
+          "op": "write",
+          "count": 3,
+          "every": 1
+        }
+      ],
+      "physicalSectorSize": 4096,
+      "parentPath": "",
+      "blockSize": 1048576,
+      "fileSize": 10485760,
+      "file": "xo-vhdx-fx-f0-dyn-8g.vhdx",
+      "parent": null,
+      "chunkSize": 2097152,
+      "logicalSectorSize": 512,
+      "virtualSize": 8594130432,
+      "vhdType": "Dynamic",
+      "tag": 1,
+      "sha256": {
+        "0": "1c187e265a82e5fa734ca1929dda0fff5ffd9262eed5ff053ce8edc911873f1c",
+        "2047": "2eddeeed5af4969cad9c690720ae552dd3e6dc5642ccae7f909fe754c89253d1",
+        "2048": "76c2f96cafb40b2ee21172f874b8d6dff0b283eb8b2d45b7891613c897759ceb",
+        "3072": "26028c41849122d3c599d5fc87865a542fe766801f20b776858f5cd2c8319880",
+        "4096": "cf3049b0b170c94bc70ab02b9f1dea7d66a29eafb38effc937ed6a3bbe66bac0",
+        "4098": "2c1af60c66ba97fc30d90378a3e3a26e0ad21df29449bb036383a280ce06c804"
+      }
+    },
+    {
+      "ops": [
+        {
+          "lba": 104,
+          "op": "write",
+          "count": 4,
+          "every": 1
+        },
+        {
+          "lba": 8388606,
+          "op": "write",
+          "count": 4,
+          "every": 1
+        },
+        {
+          "lba": 10000000,
+          "op": "write",
+          "count": 16,
+          "every": 1
+        },
+        {
+          "lba": 12582916,
+          "op": "write",
+          "count": 8,
+          "every": 1
+        },
+        {
+          "lba": 16778220,
+          "op": "write",
+          "count": 2,
+          "every": 1
+        },
+        {
+          "lba": 16785410,
+          "op": "write",
+          "count": 1,
+          "every": 1
+        }
+      ],
+      "physicalSectorSize": 4096,
+      "parentPath": "C:\\xo-vhdx-fixtures\\unit\\xo-vhdx-fx-f0-dyn-8g.vhdx",
+      "blockSize": 2097152,
+      "fileSize": 22020096,
+      "file": "xo-vhdx-fx-f1-diff-8g.vhdx",
+      "parent": "xo-vhdx-fx-f0-dyn-8g.vhdx",
+      "chunkSize": 2097152,
+      "logicalSectorSize": 512,
+      "virtualSize": 8594130432,
+      "vhdType": "Differencing",
+      "tag": 2,
+      "sha256": {
+        "0": "94d526e59ee9f8ec3f64d1fb0be0f9e3723b0ac4841a9b20327f5477721a4df2",
+        "2047": "775a49a8b056ce9b9ba187e26769003e1de03772d409a677426167458feef384",
+        "2048": "5f80682d75ed3714fe063334db4c2ee35dc615ba3e87ec4205626cf134f7706b",
+        "2441": "97f98cc5b722b75d446c074e06b0e42b53210cc917c083750d0d3d67826330ab",
+        "3072": "0401a159e6f17da6628b94635f2bba49cc2669feeac25d29af535257930611dd",
+        "4096": "605bec264662d97391d4b1a510abc88e27ae3d8ede0c637c8599189b376180c3",
+        "4098": "8ec7d8de29221b56a9e4a62462e2ead0e14f57e684f1d1ddbad404625e16fbf1"
+      }
+    },
+    {
+      "ops": [
+        {
+          "lba": 0,
+          "op": "write",
+          "count": 8,
+          "every": 1
+        },
+        {
+          "lba": 4096,
+          "op": "write",
+          "count": 8,
+          "every": 1
+        },
+        {
+          "lba": 8192,
+          "op": "write",
+          "count": 8,
+          "every": 1
+        },
+        {
+          "lba": 12293,
+          "op": "write",
+          "count": 8,
+          "every": 1
+        },
+        {
+          "lba": 0,
+          "op": "trim",
+          "count": 4096
+        }
+      ],
+      "physicalSectorSize": 4096,
+      "parentPath": "",
+      "blockSize": 2097152,
+      "fileSize": 12582912,
+      "file": "xo-vhdx-fx-e0-dyn-2m.vhdx",
+      "parent": null,
+      "chunkSize": 2097152,
+      "logicalSectorSize": 512,
+      "virtualSize": 8388608,
+      "vhdType": "Dynamic",
+      "tag": 1,
+      "sha256": {
+        "1": "142624461403dd928aeb0e8d11d04a1cab353f7d5c3b2b5022828c0e6c04fbfe",
+        "2": "6388d05987d22c4e182712377fb3638b2cd1983b5f264dde6bf0db7ed231627b",
+        "3": "339d5dd8935b502596e8415a5a1459d360b3ea29e0a15b87c0222a813577b8d3"
+      }
+    },
+    {
+      "ops": [
+        {
+          "lba": 4100,
+          "op": "write",
+          "count": 4,
+          "every": 1
+        },
+        {
+          "lba": 4096,
+          "op": "trim",
+          "count": 4096
+        },
+        {
+          "lba": 8192,
+          "op": "trim",
+          "count": 4096
+        },
+        {
+          "lba": 12288,
+          "op": "write",
+          "count": 2,
+          "every": 1
+        },
+        {
+          "lba": 12300,
+          "op": "trim",
+          "count": 100
+        }
+      ],
+      "physicalSectorSize": 4096,
+      "parentPath": "C:\\xo-vhdx-fixtures\\unit\\xo-vhdx-fx-e0-dyn-2m.vhdx",
+      "blockSize": 2097152,
+      "fileSize": 9437184,
+      "file": "xo-vhdx-fx-e1-diff.vhdx",
+      "parent": "xo-vhdx-fx-e0-dyn-2m.vhdx",
+      "chunkSize": 2097152,
+      "logicalSectorSize": 512,
+      "virtualSize": 8388608,
+      "vhdType": "Differencing",
+      "tag": 2,
+      "sha256": {
+        "3": "5a7d1b54c3713e375e95a332fe1430e61269590030090ea0a994fc9086365490"
+      }
+    },
+    {
+      "ops": [
+        {
+          "lba": 0,
+          "op": "write",
+          "count": 8,
+          "every": 1
+        },
+        {
+          "lba": 30000,
+          "op": "write",
+          "count": 8,
+          "every": 1
+        }
+      ],
+      "physicalSectorSize": 4096,
+      "parentPath": "",
+      "blockSize": 33554432,
+      "fileSize": 37748736,
+      "file": "xo-vhdx-fx-g0-vm.vhdx",
+      "parent": null,
+      "chunkSize": 2097152,
+      "logicalSectorSize": 512,
+      "virtualSize": 41943040,
+      "vhdType": "Dynamic",
+      "tag": 1,
+      "sha256": {
+        "0": "b3dfe0329cc87b20442159b40de37c62174c0322ecd7cc7c82a3886e6fdf5dcd",
+        "7": "eae5fb4b03c07f707b85307f66e150911896ded46e46bc7349a9a3c9b2864b4d"
+      }
+    },
+    {
+      "ops": [
+        {
+          "lba": 4,
+          "op": "write",
+          "count": 4,
+          "every": 1
+        },
+        {
+          "lba": 30004,
+          "op": "write",
+          "count": 4,
+          "every": 1
+        },
+        {
+          "lba": 70002,
+          "op": "write",
+          "count": 2,
+          "every": 1
+        }
+      ],
+      "physicalSectorSize": 4096,
+      "parentPath": "C:\\xo-vhdx-fixtures\\unit\\xo-vhdx-fx-g0-vm.vhdx",
+      "blockSize": 2097152,
+      "fileSize": 11534336,
+      "file": "xo-vhdx-fx-g0-vm_0006E5C9-D957-4EB9-8EA3-1578CC3BD977.avhdx",
+      "parent": "xo-vhdx-fx-g0-vm.vhdx",
+      "chunkSize": 2097152,
+      "logicalSectorSize": 512,
+      "virtualSize": 41943040,
+      "vhdType": "Differencing",
+      "tag": 2,
+      "sha256": {
+        "0": "7204e0bf90548277aac26d6efcfbaea2bcbf8ea9d242f8669394e9374ee54d72",
+        "7": "7df002b80682951e03c3af47ed013dd340e782ff919a06bf0f65df7efd4b0c66",
+        "17": "f3c69bc90a3c3984bba0ee0215eed60d49ff77e32f729a2596c513d94dfb13ee"
+      }
+    },
+    {
+      "ops": [
+        {
+          "lba": 6,
+          "op": "write",
+          "count": 4,
+          "every": 1
+        },
+        {
+          "lba": 30006,
+          "op": "write",
+          "count": 4,
+          "every": 1
+        },
+        {
+          "lba": 70003,
+          "op": "write",
+          "count": 2,
+          "every": 1
+        }
+      ],
+      "physicalSectorSize": 4096,
+      "parentPath": "C:\\xo-vhdx-fixtures\\unit\\xo-vhdx-fx-g0-vm_0006E5C9-D957-4EB9-8EA3-1578CC3BD977.avhdx",
+      "blockSize": 2097152,
+      "fileSize": 11534336,
+      "file": "xo-vhdx-fx-g0-vm_6CE1555C-92A3-4472-8207-0E1DE046B11C.avhdx",
+      "parent": "xo-vhdx-fx-g0-vm_0006E5C9-D957-4EB9-8EA3-1578CC3BD977.avhdx",
+      "chunkSize": 2097152,
+      "logicalSectorSize": 512,
+      "virtualSize": 41943040,
+      "vhdType": "Differencing",
+      "tag": 3,
+      "sha256": {
+        "0": "f7412e260ee5269f5c044620c7fada11eedfbd1d86db0fcefca58b3279da7507",
+        "7": "84e12ff5ced3e418d9ecfcaecf8cc714e991d7a205d623d94fe191786f101149",
+        "17": "909b89c2a716534506ddef0ff862f3aa80914ecb7ee0143fb89e72208dc114b4"
+      }
+    }
+  ]
+}
