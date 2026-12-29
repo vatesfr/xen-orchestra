@@ -41,7 +41,7 @@ export function useVdfPublish(rawScope: MaybeRefOrGetter<VdfScope>) {
     } else {
       const result = await poolJob.run()
 
-      scope.recordPublish(result.document ?? '', monitorOnly)
+      scope.recordPublish(result.document ?? '', monitorOnly, result.publicationId)
     }
   }
 

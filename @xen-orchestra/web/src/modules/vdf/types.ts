@@ -268,6 +268,7 @@ export type VdfLackingHost = {
 }
 
 export type VdfCheckResult = {
+  publicationId?: string
   ok: boolean
   error?: string
   warnings?: string[]
@@ -407,6 +408,9 @@ export type VdfHostAlarm = {
 }
 
 export type VdfHostStatusDocument = {
+  desiredRevision?: string
+  appliedRevision?: string
+  applying?: string
   agent?: string
   // the newest policy format the agent reads; absent from agents before it
   maxFormat?: number

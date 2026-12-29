@@ -56,23 +56,37 @@
   </div>
   <div v-else-if="publishProgress !== undefined" class="vdf-draft-bar published" role="status">
     <UiAlert
-      :accent="publishProgress.done ? 'success' : publishProgress.failed.length > 0 ? 'warning' : 'info'"
+      :accent="publishProgress.done ? 'success' : publishProgress.incomplete ? 'warning' : 'info'"
       close
       @close="dismiss(publishProgress.id)"
     >
       {{
         t(
-          isGlobal
-            ? 'firewall:global:published:in-sync'
-            : publishProgress.monitorOnly
-              ? 'firewall:published:monitoring'
-              : 'firewall:published:enforcing',
+          !isGlobal && publishProgress.incomplete
+            ? 'firewall:published:incomplete'
+            : !isGlobal && !publishProgress.done
+              ? 'firewall:published:applying'
+              : isGlobal
+                ? 'firewall:global:published:in-sync'
+                : publishProgress.monitorOnly
+                  ? 'firewall:published:monitoring'
+                  : 'firewall:published:enforcing',
           { n: publishProgress.enforcing, total: publishProgress.total }
         )
       }}
       <template #description>
-        <template v-if="publishProgress.done">
+        <template v-if="publishProgress.done && publishProgress.legacy">
+          {{ t('firewall:published:legacy') }}
+        </template>
+        <template v-else-if="publishProgress.done">
           {{ publishProgress.monitorOnly ? t('firewall:published:done:monitor') : t('firewall:published:done') }}
+        </template>
+        <template v-else-if="!isGlobal && publishProgress.incomplete">
+          {{
+            publishProgress.failed.length
+              ? t('firewall:published:unconfirmed', { hosts: publishProgress.failed.join(', ') })
+              : t('firewall:published:no-hosts')
+          }}
         </template>
         <template v-else-if="publishProgress.failed.length > 0">
           {{ t('firewall:global:published:not-written', { pools: publishProgress.failed.join(', ') }) }}
@@ -88,6 +102,7 @@ import { useVdfGlobalPolicy } from '@/modules/vdf/composables/vdf-global.composa
 import { useVdfPolicy } from '@/modules/vdf/composables/vdf-policy.composable.ts'
 import { useVdfPublish } from '@/modules/vdf/composables/vdf-publish.composable.ts'
 import type { VdfScope } from '@/modules/vdf/composables/vdf-scope.composable.ts'
+import { publicationProgress } from '@/modules/vdf/utils/vdf-publication.util.ts'
 import VtsBanner from '@core/components/banner/VtsBanner.vue'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
@@ -137,38 +152,59 @@ const { hasDraft, changes, isDraftOutdated, publishProgress, canEdit, isDisabled
           .filter(pool => pool.inScope && pool.state !== 'in-sync' && pool.sync?.ok === false)
           .map(pool => (pool.sync?.error ? `${pool.name} (${pool.sync.error})` : pool.name))
 
-        return { id, enforcing, total, done: enforcing === total, failed, monitorOnly: publish.monitorOnly === true }
+        return {
+          id,
+          enforcing,
+          total,
+          done: enforcing === total,
+          failed,
+          incomplete: failed.length > 0,
+          legacy: false,
+          monitorOnly: publish.monitorOnly === true,
+        }
       }),
     }
   }
 
   const policy = useVdfPolicy(() => scope.pool)
+  const overdue = ref(false)
+  watch(
+    policy.lastPublish,
+    (publish, _, onCleanup) => {
+      overdue.value = false
+      if (publish !== undefined) {
+        const remaining = publish.at + 10_000 - Date.now()
+        const timer = setTimeout(
+          () => {
+            overdue.value = true
+          },
+          Math.max(0, remaining)
+        )
+        onCleanup(() => clearTimeout(timer))
+      }
+    },
+    { immediate: true }
+  )
 
   return {
     ...policy,
     otherXo: computed(() => policy.globalInfo.value?.owner),
     publishProgress: computed(() => {
       const publish = policy.lastPublish.value
+      const id = publish?.publicationId ?? `doc-${publish?.at}`
 
       if (
         policy.isDisabled.value ||
         publish === undefined ||
         publish.docId !== policy.publishedDocId.value ||
-        publish.docId === dismissedDocId.value
+        id === dismissedDocId.value
       ) {
         return undefined
       }
 
-      const enforcing = policy.hosts.value.filter(({ status }) => status?.doc === publish.docId).length
-      const total = policy.liveHostCount.value
-
-      // a pool publish is written by the call itself, or refused
       return {
-        id: publish.docId,
-        enforcing,
-        total,
-        done: enforcing === total,
-        failed: [] as string[],
+        id,
+        ...publicationProgress(policy.hosts.value, publish.publicationId, policy.areHostsReady.value, overdue.value),
         monitorOnly: publish.monitorOnly === true,
       }
     }),

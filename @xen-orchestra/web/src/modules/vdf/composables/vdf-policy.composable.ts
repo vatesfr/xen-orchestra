@@ -12,7 +12,9 @@ import { computed, type MaybeRefOrGetter, ref, toValue, watch } from 'vue'
 
 // last publish per pool, to show how fast every host enforced it;
 // monitorOnly: only policies in monitor mode changed (nothing is cut)
-const lastPublishes = ref<Record<string, { docId: string; at: number; monitorOnly?: boolean }>>({})
+const lastPublishes = ref<Record<string, { docId: string; publicationId?: string; at: number; monitorOnly?: boolean }>>(
+  {}
+)
 
 export function useVdfPolicy(rawPool: MaybeRefOrGetter<FrontXoPool>) {
   const pool = computed(() => toValue(rawPool))
@@ -98,8 +100,11 @@ export function useVdfPolicy(rawPool: MaybeRefOrGetter<FrontXoPool>) {
 
   const lastPublish = computed(() => lastPublishes.value[poolId.value])
 
-  function recordPublish(docId: string, monitorOnly = false) {
-    lastPublishes.value = { ...lastPublishes.value, [poolId.value]: { docId, at: Date.now(), monitorOnly } }
+  function recordPublish(docId: string, monitorOnly = false, publicationId?: string) {
+    lastPublishes.value = {
+      ...lastPublishes.value,
+      [poolId.value]: { docId, publicationId, at: Date.now(), monitorOnly },
+    }
     draftState.clearDraft()
     reloadPublishedPolicy()
   }
