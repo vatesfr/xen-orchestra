@@ -32,18 +32,19 @@ import {
 } from '@/test/v2v-mapping-fixtures.ts'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
-import type { XoV2vVm } from '@vates/types'
+import { V2V_PLATFORM, type XoV2vVm } from '@vates/types'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
 mockXoCollections('host', 'network', 'pbd', 'pool', 'sr', 'vmTemplate')
 
 // The tables and the fields render what the drawer hands them, each covered by its own test: here only the wiring
-// matters. As an overlay, the drawer renders outside the wizard: it is handed the inventory, never its connection
+// matters. As an overlay, the drawer renders outside the wizard: it is handed the inventory and its platform, never
+// its connection
 function mountDrawer({ vm = V2V_MAPPED_VM, listVm }: { vm?: XoV2vVm; listVm?: V2vMigrationListVm } = {}) {
   return mountV2vVmMappingComponent(
     (list, router) =>
       mount(V2vVmSettingsDrawer, {
-        props: { vm, list, inventory: V2V_MAPPING_INVENTORY },
+        props: { vm, list, inventory: V2V_MAPPING_INVENTORY, platform: V2V_PLATFORM.VMWARE },
         global: createGlobalTestConfig({
           router,
           stubs: { V2vDiskMappingTable: true, V2vNicMappingTable: true, V2vVmOptionsFields: true },

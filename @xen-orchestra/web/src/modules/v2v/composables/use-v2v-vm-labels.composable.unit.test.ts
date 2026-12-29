@@ -58,6 +58,7 @@ describe('getStatusTag', () => {
 
   it.each([
     ['rdm', 'v2v:unsupported-rdm-disk'],
+    ['pass-through', 'v2v:unsupported-pass-through-disk'],
     ['independent', 'v2v:unsupported-independent-disk'],
     ['encrypted', 'v2v:unsupported-encrypted-disk'],
   ] as const)('tags a VM unsupported for its %s disk', (unsupportedReason: V2vUnsupportedReason, labelKey) => {

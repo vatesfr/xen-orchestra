@@ -2,9 +2,15 @@ import { useV2vConnection } from '@/modules/v2v/composables/use-v2v-connection.c
 import { useV2vSourceStep } from '@/modules/v2v/composables/use-v2v-source-step.composable.ts'
 import type { V2vRememberedConnection } from '@/modules/v2v/types/v2v-remembered-connection.type.ts'
 import { getV2vSourceId } from '@/modules/v2v/utils/v2v-source.util.ts'
-import { createV2vConnection, createV2vRememberedConnection } from '@/test/create-v2v-connection.ts'
-import { createV2vInventory } from '@/test/create-v2v-inventory.ts'
+import {
+  createV2vConnection,
+  createV2vHypervConnection,
+  createV2vHypervRememberedConnection,
+  createV2vRememberedConnection,
+} from '@/test/create-v2v-connection.ts'
+import { createV2vHypervInventory, createV2vInventory } from '@/test/create-v2v-inventory.ts'
 import { createV2vWizardRouter, findV2vRouteQuery } from '@/test/create-v2v-wizard-router.ts'
+import { hasRequested } from '@/test/fetch-requests.ts'
 import { fillV2vConnectionForm } from '@/test/fill-v2v-connection-form.ts'
 import { invalidCredentialsMessage } from '@/test/form-messages.ts'
 import { deleteModalMock, mockDeleteModal } from '@/test/mock-delete-modal.ts'
@@ -57,6 +63,13 @@ async function submitConnection(result: SourceStep, connection: XoV2vConnection 
   await flushPromises()
 }
 
+const PREREQUISITE_ERROR = { state: 'error', error: 'not installed' } as const
+
+async function submitHypervConnection(result: SourceStep, connection: XoV2vConnection = createV2vHypervConnection()) {
+  result.form.platform = V2V_PLATFORM.HYPERV
+  await submitConnection(result, connection)
+}
+
 function withAndWithoutPassword(connection: V2vRememberedConnection): [string, V2vRememberedConnection][] {
   return [
     ['one', connection],
@@ -76,7 +89,7 @@ describe('submit', () => {
   })
 
   it('does not connect while the prerequisites are not met', async () => {
-    v2vStatusMock.canConnectV2vSource.value = false
+    v2vStatusMock.prerequisites.value[V2V_PLATFORM.VMWARE] = PREREQUISITE_ERROR
     const fetchMock = stubFetchResponse(200, createV2vInventory())
     const { result } = await mountSourceStep()
 
@@ -93,9 +106,47 @@ describe('submit', () => {
 
     await submitConnection(result, connection)
 
+    expect(result.context.platform.value).toBe(V2V_PLATFORM.VMWARE)
     expect(result.context.connection.value).toEqual(connection)
     expect(result.context.inventory.value).toEqual(inventory)
     expect(findV2vRouteQuery(router).step).toBe('destination')
+  })
+
+  it('asks the inventory of a Hyper-V host on its platform, and keeps that platform with the connection', async () => {
+    const inventory = createV2vHypervInventory()
+    stubFetchResponse(200, inventory)
+    const { result, router } = await mountSourceStep()
+    const connection = createV2vHypervConnection()
+
+    await submitHypervConnection(result, connection)
+
+    expect(hasRequested('POST', 'v2v/inventory', { platform: V2V_PLATFORM.HYPERV, connection })).toBe(true)
+    expect(result.context.platform.value).toBe(V2V_PLATFORM.HYPERV)
+    expect(result.context.connection.value).toEqual(connection)
+    expect(result.context.inventory.value).toEqual(inventory)
+    expect(findV2vRouteQuery(router).step).toBe('destination')
+  })
+
+  it('remembers a Hyper-V connection with its platform, identified by its address', async () => {
+    const inventory = createV2vHypervInventory()
+    stubFetchResponse(200, inventory)
+    const { result } = await mountSourceStep()
+    const connection = createV2vHypervConnection()
+    result.form.formData.remember = true
+
+    await submitHypervConnection(result, connection)
+
+    expect(result.rememberedConnections).toEqual([
+      {
+        ...connection,
+        platform: V2V_PLATFORM.HYPERV,
+        product: inventory.product,
+        version: inventory.version,
+        sourceId: `${connection.host}:${connection.port}`,
+        vmCount: inventory.vms.length,
+        lastUsedAt: NOW,
+      },
+    ])
   })
 
   it('remembers the connection with what the inventory told about the source when asked to', async () => {
@@ -157,6 +208,20 @@ describe('submit', () => {
     expect(findV2vRouteQuery(router).step).toBe('source')
   })
 
+  it('reports the login a Hyper-V host refused as the server explains it, not on the form', async () => {
+    const explanation = 'the Hyper-V host refused the login: wrong user name or password, or account not allowed'
+    stubV2vInvalidCredentialsResponse(explanation)
+    const { result, router } = await mountSourceStep()
+
+    await submitHypervConnection(result)
+
+    expect(result.connectionError).toBe(explanation)
+    expect(result.form.usernameInputBindings.error).toBeUndefined()
+    expect(result.form.passwordInputBindings.error).toBeUndefined()
+    expect(result.context.connection.value).toBeUndefined()
+    expect(findV2vRouteQuery(router).step).toBe('source')
+  })
+
   it('reports any other failure as a connection error', async () => {
     silenceConsoleError()
     stubFetchServerError()
@@ -180,7 +245,67 @@ describe('submit', () => {
   })
 })
 
+describe('prerequisite', () => {
+  it('is the one of the platform the form is on', async () => {
+    v2vStatusMock.prerequisites.value[V2V_PLATFORM.HYPERV] = PREREQUISITE_ERROR
+    const { result } = await mountSourceStep()
+
+    expect([result.prerequisite, result.canConnect]).toEqual([{ state: 'ok' }, true])
+
+    result.form.platform = V2V_PLATFORM.HYPERV
+
+    expect([result.prerequisite, result.canConnect]).toEqual([PREREQUISITE_ERROR, false])
+  })
+
+  it('does not connect to a Hyper-V host while SMB shares cannot be mounted', async () => {
+    v2vStatusMock.prerequisites.value[V2V_PLATFORM.HYPERV] = PREREQUISITE_ERROR
+    const fetchMock = stubFetchResponse(200, createV2vHypervInventory())
+    const { result } = await mountSourceStep()
+
+    await submitHypervConnection(result)
+
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('still connects to VMware then', async () => {
+    v2vStatusMock.prerequisites.value[V2V_PLATFORM.HYPERV] = PREREQUISITE_ERROR
+    stubFetchResponse(200, createV2vInventory())
+    const { result, router } = await mountSourceStep()
+
+    await submitConnection(result)
+
+    expect(findV2vRouteQuery(router).step).toBe('destination')
+  })
+})
+
+describe('connectablePlatforms', () => {
+  it('lists every platform while their prerequisites are met', async () => {
+    const { result } = await mountSourceStep()
+
+    expect(result.connectablePlatforms).toEqual([V2V_PLATFORM.VMWARE, V2V_PLATFORM.HYPERV])
+  })
+
+  it('leaves out a platform whose prerequisite is not met, whatever the platform of the form', async () => {
+    v2vStatusMock.prerequisites.value[V2V_PLATFORM.VMWARE] = PREREQUISITE_ERROR
+    const { result } = await mountSourceStep()
+
+    expect(result.connectablePlatforms).toEqual([V2V_PLATFORM.HYPERV])
+  })
+})
+
 describe('connectRemembered', () => {
+  it('connects to a remembered Hyper-V host on its platform, and keeps it remembered on it', async () => {
+    stubFetchResponse(200, createV2vHypervInventory())
+    const remembered = createV2vHypervRememberedConnection()
+    const { result } = await mountSourceStep([remembered])
+
+    await result.connectRemembered(remembered)
+    await flushPromises()
+
+    expect(result.context.platform.value).toBe(V2V_PLATFORM.HYPERV)
+    expect(result.rememberedConnections.map(connection => connection.platform)).toEqual([V2V_PLATFORM.HYPERV])
+  })
+
   it('connects at once with a remembered password', async () => {
     const inventory = createV2vInventory()
     stubFetchResponse(200, inventory)

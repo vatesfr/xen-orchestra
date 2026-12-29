@@ -4,7 +4,7 @@
     <div class="details">
       <div class="title typo-body-bold">
         {{ connection.host }}
-        <UiTag accent="neutral" variant="secondary">{{ t('vmware') }}</UiTag>
+        <UiTag accent="neutral" variant="secondary">{{ platformLabels[connection.platform] }}</UiTag>
       </div>
       <VtsInlineParts separator="bullet" class="description typo-body-regular-small">
         <span v-if="connection.product">{{ connection.product }} {{ connection.version }}</span>
@@ -55,6 +55,7 @@
 </template>
 
 <script lang="ts" setup>
+import { useV2vPlatformLabels } from '@/modules/v2v/composables/use-v2v-platform-labels.composable.ts'
 import { useV2vSourceStats } from '@/modules/v2v/composables/use-v2v-source-stats.composable.ts'
 import { useV2vVmLabels } from '@/modules/v2v/composables/use-v2v-vm-labels.composable.ts'
 import type { V2vRememberedConnection } from '@/modules/v2v/types/v2v-remembered-connection.type.ts'
@@ -88,6 +89,8 @@ const { t } = useI18n()
 const stats = useV2vSourceStats(() => connection.sourceId)
 
 const { getStatusCountLabel } = useV2vVmLabels()
+
+const { platformLabels } = useV2vPlatformLabels()
 
 const progressLabels = computed(() => {
   const counts = stats.value

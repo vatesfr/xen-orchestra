@@ -8,6 +8,7 @@ import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
 import { resetStubs } from '@/test/reset-stubs.ts'
 import { mockModule } from '@/test/spy-on-module.ts'
+import { V2V_PLATFORM } from '@vates/types'
 import { flushPromises, mount } from '@vue/test-utils'
 import { type Component, defineComponent, ref } from 'vue'
 
@@ -15,6 +16,7 @@ const sourceStepMock = {
   form: {},
   rememberedConnections: ref<ReturnType<typeof createV2vRememberedConnection>[]>([]),
   canConnect: ref(true),
+  connectablePlatforms: ref<V2V_PLATFORM[]>([]),
   isConnecting: ref(false),
   submit: vi.fn(),
   connectRemembered: vi.fn(async () => ({ isPasswordRequired: false })),
@@ -41,6 +43,7 @@ beforeEach(() => {
   vmCollectionMock.reset()
   sourceStepMock.rememberedConnections.value = [REMEMBERED]
   sourceStepMock.canConnect.value = true
+  sourceStepMock.connectablePlatforms.value = [V2V_PLATFORM.VMWARE]
   sourceStepMock.isConnecting.value = false
 })
 
@@ -56,6 +59,7 @@ it('shows the remembered connections next to the connection form', () => {
 
   expect(wrapper.getComponent(V2vRememberedConnectionsCard).getComponent(V2vRememberedConnectionList).props()).toEqual({
     connections: [REMEMBERED],
+    connectablePlatforms: [V2V_PLATFORM.VMWARE],
     disabled: false,
   })
   expect(wrapper.getComponent(V2vSourceConnectionForm).props()).toEqual({
@@ -67,14 +71,17 @@ it('shows the remembered connections next to the connection form', () => {
   })
 })
 
-it.each([
-  ['the prerequisites are not met', { canConnect: false, isConnecting: false }],
-  ['a connection is in progress', { canConnect: true, isConnecting: true }],
-])('disables the remembered connections while %s', (_, { canConnect, isConnecting }) => {
-  sourceStepMock.canConnect.value = canConnect
-  sourceStepMock.isConnecting.value = isConnecting
+it('disables the remembered connections while a connection is in progress', () => {
+  sourceStepMock.isConnecting.value = true
 
   expect(mountStep().getComponent(V2vRememberedConnectionList).props('disabled')).toBe(true)
+})
+
+// A remembered connection is on its own platform: the list tells which ones can connect, whatever the form is on
+it('leaves the remembered connections to the prerequisite of their own platform', () => {
+  sourceStepMock.canConnect.value = false
+
+  expect(mountStep().getComponent(V2vRememberedConnectionList).props('disabled')).toBe(false)
 })
 
 it.each([

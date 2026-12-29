@@ -1,5 +1,6 @@
 import type { V2vMigrationListVm } from '@/modules/v2v/types/v2v-migration-list.type.ts'
 import {
+  getV2vDefaultTags,
   getV2vOverride,
   getV2vTargetName,
   getV2vTargetOptionLabel,
@@ -28,6 +29,7 @@ import {
   V2V_VLAN_NIC,
   withV2vGoneDeviceOverrides,
 } from '@/test/v2v-mapping-fixtures.ts'
+import { V2V_PLATFORM } from '@vates/types'
 
 const DEFAULTS = createV2vDestinationDefaults()
 
@@ -36,6 +38,19 @@ const { srs, networks, templates } = V2V_POOL_OFFERS
 const DEFAULT_SR_TARGET = resolveV2vTarget(undefined, DEFAULTS.sr, srs)
 
 const DEFAULT_NETWORK_TARGET = resolveV2vTarget(undefined, DEFAULTS.network, networks)
+
+describe('getV2vDefaultTags', () => {
+  it.each([
+    [V2V_PLATFORM.VMWARE, ['migrated-from:vmware']],
+    [V2V_PLATFORM.HYPERV, ['migrated-from:hyperv']],
+  ])('tags a VM as migrated from %s', (platform, tags) => {
+    expect(getV2vDefaultTags(platform)).toEqual(tags)
+  })
+
+  it('has no tag without a connected source', () => {
+    expect(getV2vDefaultTags(undefined)).toEqual([])
+  })
+})
 
 describe('resolveV2vTarget', () => {
   it('takes the override over the default', () => {

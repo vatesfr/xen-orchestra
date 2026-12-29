@@ -7,12 +7,14 @@
     <VtsTable>
       <thead>
         <tr>
-          <HeadCells />
+          <DockingFreeHeadCells v-if="withoutDocking" />
+          <HeadCells v-else />
         </tr>
       </thead>
       <tbody>
         <VtsRow v-for="row of rows" :key="row.id">
-          <BodyCells :item="row" />
+          <DockingFreeBodyCells v-if="withoutDocking" :item="row" />
+          <BodyCells v-else :item="row" />
         </VtsRow>
       </tbody>
     </VtsTable>
@@ -38,6 +40,8 @@ import { useI18n } from 'vue-i18n'
 const { defaults } = defineProps<{
   rows: V2vVmLaunchOptionsRow[]
   defaults: V2vVmLaunchOptions
+  // A source that cannot be docked is not offered the option
+  withoutDocking?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -61,6 +65,15 @@ const { HeadCells, BodyCells } = useV2vVmLaunchOptionsColumns({
     vm: renderer => renderer(row.name),
     stopSource: () => renderOptionSelect(row, 'stopSource'),
     docking: () => renderOptionSelect(row, 'docking'),
+    startVm: () => renderOptionSelect(row, 'startVm'),
+  }),
+})
+
+const { HeadCells: DockingFreeHeadCells, BodyCells: DockingFreeBodyCells } = useV2vVmLaunchOptionsColumns({
+  exclude: ['docking'],
+  body: (row: V2vVmLaunchOptionsRow) => ({
+    vm: renderer => renderer(row.name),
+    stopSource: () => renderOptionSelect(row, 'stopSource'),
     startVm: () => renderOptionSelect(row, 'startVm'),
   }),
 })

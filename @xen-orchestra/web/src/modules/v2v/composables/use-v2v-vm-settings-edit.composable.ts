@@ -8,7 +8,7 @@ import { reactiveComputed } from '@vueuse/core'
 import type { MaybeRefOrGetter } from 'vue'
 
 // The drawer confirms the whole settings of the VM: they replace its stored overrides. As an overlay, it renders
-// outside the wizard: it is handed the inventory of the connected source
+// outside the wizard: it is handed the inventory and the platform of the connected source
 export function useV2vVmSettingsEdit(
   rawVm: MaybeRefOrGetter<XoV2vVm>,
   { list: rawList, updateVm }: { list: V2vVmTargetsOptions['list']; updateVm: V2vVmUpdate }
@@ -17,7 +17,7 @@ export function useV2vVmSettingsEdit(
 
   const list = toComputed(rawList)
 
-  const { inventory } = useV2vConnection()
+  const { platform, inventory } = useV2vConnection()
 
   const { open } = useOverlay({
     component: () => import('@/modules/v2v/components/drawer/V2vVmSettingsDrawer.vue'),
@@ -33,6 +33,7 @@ export function useV2vVmSettingsEdit(
     vm: vm.value,
     list: list.value,
     inventory: inventory.value,
+    platform: platform.value,
   }))
 
   function editVmSettings() {

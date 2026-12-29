@@ -4,10 +4,10 @@ import { useV2vVmTargets } from '@/modules/v2v/composables/use-v2v-vm-mapping.co
 import type { V2vVmTargetsOptions } from '@/modules/v2v/types/v2v-mapping.type.ts'
 import type { V2vVmOverrides, V2vMigrationListVm } from '@/modules/v2v/types/v2v-migration-list.type.ts'
 import {
+  getV2vDefaultTags,
   getV2vOverride,
   setV2vOverride,
   V2V_DEFAULT_KEEP_MAC,
-  V2V_DEFAULT_TAGS,
 } from '@/modules/v2v/utils/v2v-mapping.util.ts'
 import { findV2vMigrationListVm } from '@/modules/v2v/utils/v2v-migration-list.util.ts'
 import type { FrontXoVmTemplate } from '@/modules/vm/remote-resources/use-xo-vm-template-collection.ts'
@@ -16,7 +16,10 @@ import { omit, omitBy } from 'lodash-es'
 import { computed, type MaybeRefOrGetter, ref, toValue } from 'vue'
 
 // The settings of a VM are edited on a copy of its stored overrides, taken once: the stored list is never written
-export function useV2vVmMappingDraft(rawVm: MaybeRefOrGetter<XoV2vVm>, { list, inventory }: V2vVmTargetsOptions) {
+export function useV2vVmMappingDraft(
+  rawVm: MaybeRefOrGetter<XoV2vVm>,
+  { list, inventory, platform }: V2vVmTargetsOptions
+) {
   const draft = ref<V2vMigrationListVm>({ ...findV2vMigrationListVm(toValue(list), toValue(rawVm).id) })
 
   const defaults = computed(() => toValue(list).defaults)
@@ -44,7 +47,7 @@ export function useV2vVmMappingDraft(rawVm: MaybeRefOrGetter<XoV2vVm>, { list, i
   }
 
   function setTags(value: string[]) {
-    updateOverrides({ tags: getV2vOverride(value, V2V_DEFAULT_TAGS) })
+    updateOverrides({ tags: getV2vOverride(value, getV2vDefaultTags(toValue(platform))) })
   }
 
   function toOverrides(): V2vVmOverrides {
@@ -52,7 +55,7 @@ export function useV2vVmMappingDraft(rawVm: MaybeRefOrGetter<XoV2vVm>, { list, i
   }
 
   return {
-    ...useV2vVmTargets(rawVm, { list, listVm: draft, inventory }),
+    ...useV2vVmTargets(rawVm, { list, listVm: draft, inventory, platform }),
     setDiskSr,
     setNicNetwork,
     setTemplate,

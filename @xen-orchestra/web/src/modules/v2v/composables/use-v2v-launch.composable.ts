@@ -36,13 +36,13 @@ export function useV2vLaunch(
 
   const { getErrorMessage } = useApiErrorMessage()
 
-  const { connection } = useV2vConnection()
+  const { platform, connection } = useV2vConnection()
 
   const { getPoolById } = useXoPoolCollection()
 
   const labels = useV2vReviewLabels()
 
-  const form = useV2vLaunchForm()
+  const form = useV2vLaunchForm(platform)
 
   const overridesById = reactive(new Map<XoV2vVm['id'], V2vVmLaunchOverrides>())
 
@@ -71,7 +71,7 @@ export function useV2vLaunch(
 
   const payload = ref<XoV2vStartPayload>()
 
-  const { run, isRunning: isLaunching } = useXoV2vStartJob(destinationPool, payload)
+  const { run, isRunning: isLaunching } = useXoV2vStartJob(destinationPool, payload, platform)
 
   const launchError = ref<V2vLaunchError>()
 

@@ -1,12 +1,13 @@
 import type { V2vVmRow } from '@/modules/v2v/types/v2v-vm-row.type.ts'
 import { buildV2vVmRows, type V2vVmRowsInput } from '@/modules/v2v/utils/v2v-vm-rows.util.ts'
 import { createV2vInventory, createV2vVm } from '@/test/create-v2v-inventory.ts'
-import type { XoV2vVm } from '@vates/types'
+import { V2V_PLATFORM, type XoV2vVm } from '@vates/types'
 
 let createdRowCount = 0
 
 export function createV2vVmRowsInput(overrides: Partial<V2vVmRowsInput> = {}): V2vVmRowsInput {
   return {
+    platform: V2V_PLATFORM.VMWARE,
     inventory: createV2vInventory(),
     importVmsBySourceVmId: new Map(),
     runningSourceVmIds: new Set(),

@@ -11,9 +11,10 @@ import {
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { countOccurrences } from '@/shared/utils/count.util.ts'
 import { safePushInMap } from '@/shared/utils/map.util.ts'
-import type { XoV2vDatastore, XoV2vDisk, XoV2vInventory, XoV2vVm } from '@vates/types'
+import type { V2V_PLATFORM, XoV2vDatastore, XoV2vDisk, XoV2vInventory, XoV2vVm } from '@vates/types'
 
 export type V2vVmRowsInput = {
+  platform: V2V_PLATFORM | undefined
   inventory: Pick<XoV2vInventory, 'vms' | 'datastores'>
   importVmsBySourceVmId: Map<XoV2vVm['id'], FrontXoVm>
   runningSourceVmIds: Set<XoV2vVm['id']>
@@ -27,6 +28,7 @@ function sumDiskCapacities(disks: XoV2vDisk[]) {
 
 // An inventory can hold thousands of VMs: datastores and snapshots are indexed once, not searched per VM
 export function buildV2vVmRows({
+  platform,
   inventory,
   importVmsBySourceVmId,
   runningSourceVmIds,
@@ -42,7 +44,7 @@ export function buildV2vVmRows({
 
   return inventory.vms.map(vm => {
     const importVm = importVmsBySourceVmId.get(vm.id)
-    const unsupportedReason = getV2vUnsupportedReason(vm)
+    const unsupportedReason = getV2vUnsupportedReason(vm, platform)
     const importSnapshots = importVm === undefined ? [] : (snapshotsByVmId.get(importVm.id) ?? [])
 
     return {

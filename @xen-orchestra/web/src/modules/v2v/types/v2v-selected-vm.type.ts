@@ -28,6 +28,7 @@ export type V2vSelectedVmCheck =
 export type V2vVmCheck =
   | V2vUnsupportedCheck
   | { type: 'no-unsupported-disk'; level: 'ready' }
+  | { type: 'no-pass-through-disk'; level: 'ready' }
   | { type: 'snapshots'; level: 'warning'; count: number }
   | { type: 'no-snapshot'; level: 'ready' }
 

@@ -63,6 +63,8 @@ export function useV2vSelectedVmLabels() {
         return t('ready')
       case 'no-unsupported-disk':
         return t('v2v:check:no-unsupported-disk')
+      case 'no-pass-through-disk':
+        return t('v2v:check:no-pass-through-disk')
       case 'snapshots':
         return t('v2v:check:n-snapshots', { n: check.count })
       case 'no-snapshot':

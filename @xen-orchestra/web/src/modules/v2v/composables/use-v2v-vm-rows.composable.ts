@@ -10,7 +10,7 @@ import type { XoV2vVm } from '@vates/types'
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 
 export function useV2vVmRows(listVmIds: MaybeRefOrGetter<Set<XoV2vVm['id']>>) {
-  const { sourceId, inventory } = useV2vConnection()
+  const { platform, sourceId, inventory } = useV2vConnection()
 
   const { vms, areVmsReady } = useXoVmCollection()
 
@@ -35,6 +35,7 @@ export function useV2vVmRows(listVmIds: MaybeRefOrGetter<Set<XoV2vVm['id']>>) {
     }
 
     return buildV2vVmRows({
+      platform: platform.value,
       inventory: sourceInventory,
       importVmsBySourceVmId: importVms,
       runningSourceVmIds: runningSourceVmIds.value,

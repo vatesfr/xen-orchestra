@@ -2113,7 +2113,6 @@
   "v2v:check:n-snapshots": "1 zachycený stav zdrojového virt. stroje | {n} zachycené stavy zdrojového virt. stroje | {n} zachycených stavů zdrojového virt. stroje",
   "v2v:check:no-snapshot": "Na zdrojovém virt. stroji není žádný zachycený stav",
   "v2v:check:no-unsupported-disk": "Žádný nepodporovaný disk (RDM, nezávislý, šifrovaný)",
-  "v2v:choose-vmware-source": "Zvolte VMware zdroj",
   "v2v:connect-new-vmware-source": "Připojit nový VMware zdroj",
   "v2v:continues-on-pool-sr": "pokračuje na {pool}, repozitáři úložiště {srs}",
   "v2v:create-second-copy": "Vytvořit druhou kopii {name}",

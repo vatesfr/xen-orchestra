@@ -2,6 +2,7 @@ import { createV2vLaunchSettings } from '@/test/create-v2v-launch.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
 import { mountV2vLaunchForm } from '@/test/mount-v2v-launch-form.ts'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
+import { V2V_PLATFORM } from '@vates/types'
 
 async function validateConcurrency(concurrency: number) {
   const form = mountV2vLaunchForm()
@@ -32,6 +33,39 @@ it.each([
   const form = mountV2vLaunchForm()
 
   expect(form[bindings]).toMatchObject({ label: form.t(labelKey), info: form.t(infoKey) })
+})
+
+describe('stopSourceCheckboxBindings', () => {
+  it('tells how a Hyper-V VM is stopped, and read up to a checkpoint otherwise', () => {
+    const form = mountV2vLaunchForm(V2V_PLATFORM.HYPERV)
+
+    expect(form.stopSourceCheckboxBindings).toMatchObject({
+      label: form.t('v2v:stop-source-vm'),
+      info: form.t('v2v:hyperv:stop-source-vm-info'),
+    })
+  })
+})
+
+describe('dockingCheckboxBindings', () => {
+  it('offers to dock the guest of a VMware VM', () => {
+    const form = mountV2vLaunchForm()
+
+    expect(form.isDockingSupported).toBe(true)
+    expect(form.dockingCheckboxBindings).toMatchObject({ disabled: false, disabledReason: undefined })
+  })
+
+  it('does not offer to dock the guest of a Hyper-V VM, and tells why instead of what docking does', () => {
+    const form = mountV2vLaunchForm(V2V_PLATFORM.HYPERV)
+
+    expect(form.isDockingSupported).toBe(false)
+    expect(form.dockingCheckboxBindings).toMatchObject({
+      label: form.t('v2v:docking-vm'),
+      info: undefined,
+      disabled: true,
+      disabledReason: form.t('v2v:hyperv:docking-not-supported'),
+    })
+    expect(form.formData.docking).toBe(false)
+  })
 })
 
 describe('concurrencyInputBindings', () => {

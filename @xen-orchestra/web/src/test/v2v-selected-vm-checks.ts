@@ -17,8 +17,9 @@ export const V2V_SELECTED_VM_CHECK = {
   alreadyMigrated: { type: 'already-migrated', level: 'warning' },
 } as const satisfies Record<string, V2vSelectedVmCheck>
 
-// The checks a source VM passes
+// The checks a source VM passes, the disk one being told per platform
 export const V2V_VM_CHECK = {
   noUnsupportedDisk: { type: 'no-unsupported-disk', level: 'ready' },
+  noPassThroughDisk: { type: 'no-pass-through-disk', level: 'ready' },
   noSnapshot: { type: 'no-snapshot', level: 'ready' },
 } as const satisfies Record<string, V2vVmCheck>

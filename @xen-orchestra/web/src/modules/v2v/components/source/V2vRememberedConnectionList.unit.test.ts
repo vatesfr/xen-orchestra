@@ -1,10 +1,11 @@
 import V2vRememberedConnectionItem from '@/modules/v2v/components/source/V2vRememberedConnectionItem.vue'
 import V2vRememberedConnectionList from '@/modules/v2v/components/source/V2vRememberedConnectionList.vue'
 import type { V2vRememberedConnection } from '@/modules/v2v/types/v2v-remembered-connection.type.ts'
-import { createV2vRememberedConnection } from '@/test/create-v2v-connection.ts'
+import { createV2vHypervRememberedConnection, createV2vRememberedConnection } from '@/test/create-v2v-connection.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { vmCollectionMock, mockXoVmCollection } from '@/test/mock-xo-vm-collection.ts'
+import { V2V_PLATFORM } from '@vates/types'
 import { mount } from '@vue/test-utils'
 
 mockXoVmCollection()
@@ -13,9 +14,13 @@ beforeEach(() => {
   vmCollectionMock.reset()
 })
 
-function mountList(connections: V2vRememberedConnection[], disabled = false) {
+function mountList(
+  connections: V2vRememberedConnection[],
+  disabled = false,
+  connectablePlatforms = Object.values(V2V_PLATFORM)
+) {
   return mount(V2vRememberedConnectionList, {
-    props: { connections, disabled },
+    props: { connections, connectablePlatforms, disabled },
     global: createGlobalTestConfig(),
   })
 }
@@ -32,6 +37,14 @@ it('passes the disabled state to every item', () => {
   const items = mountList(CONNECTIONS, true).findAllComponents(V2vRememberedConnectionItem)
 
   expect(items.map(item => item.props('disabled'))).toEqual([true, true])
+})
+
+it('disables only the connections on a platform whose prerequisite is not met', () => {
+  const connections = [createV2vHypervRememberedConnection(), CONNECTIONS[0]]
+
+  const items = mountList(connections, false, [V2V_PLATFORM.VMWARE]).findAllComponents(V2vRememberedConnectionItem)
+
+  expect(items.map(item => item.props('disabled'))).toEqual([true, false])
 })
 
 it('shows an empty state without connection', () => {

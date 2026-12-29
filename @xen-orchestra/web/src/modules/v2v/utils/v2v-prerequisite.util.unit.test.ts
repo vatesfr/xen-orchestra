@@ -1,12 +1,15 @@
 import { getV2vPrerequisiteState, isV2vPrerequisiteOk } from '@/modules/v2v/utils/v2v-prerequisite.util.ts'
-import type { XoV2vStatus } from '@vates/types'
+import { V2V_PLATFORM, type XoV2vStatus } from '@vates/types'
 
-const VECTURA_OK: XoV2vStatus = { vectura: { status: 'success' } }
+const VECTURA_OK: XoV2vStatus = { vectura: { status: 'success' }, smb: { status: 'error', error: 'no mount.cifs' } }
 
-const VECTURA_ERROR: XoV2vStatus = { vectura: { status: 'error', error: 'vectura is not runnable' } }
+const VECTURA_ERROR: XoV2vStatus = {
+  vectura: { status: 'error', error: 'vectura is not runnable' },
+  smb: { status: 'success' },
+}
 
-function getState(status: XoV2vStatus | undefined, hasError = false) {
-  return getV2vPrerequisiteState({ status, hasError })
+function getState(status: XoV2vStatus | undefined, hasError = false, platform: V2V_PLATFORM = V2V_PLATFORM.VMWARE) {
+  return getV2vPrerequisiteState({ status, hasError, platform })
 }
 
 describe('getV2vPrerequisiteState', () => {
@@ -29,6 +32,18 @@ describe('getV2vPrerequisiteState', () => {
   it('keeps the received status when a later refresh fails', () => {
     expect(getState(VECTURA_OK, true)).toEqual({ state: 'ok' })
     expect(getState(VECTURA_ERROR, true)).toEqual({ state: 'error', error: 'vectura is not runnable' })
+  })
+
+  it('reads the SMB mount for Hyper-V, whatever vectura reports', () => {
+    expect(getState(VECTURA_ERROR, false, V2V_PLATFORM.HYPERV)).toEqual({ state: 'ok' })
+    expect(getState(VECTURA_OK, false, V2V_PLATFORM.HYPERV)).toEqual({ state: 'error', error: 'no mount.cifs' })
+  })
+
+  it.each([
+    ['checking until the status is received', false, { state: 'checking' }],
+    ['an error without detail when the status cannot be fetched', true, { state: 'error', error: undefined }],
+  ])('is %s for Hyper-V too', (_, hasError, state) => {
+    expect(getState(undefined, hasError, V2V_PLATFORM.HYPERV)).toEqual(state)
   })
 })
 

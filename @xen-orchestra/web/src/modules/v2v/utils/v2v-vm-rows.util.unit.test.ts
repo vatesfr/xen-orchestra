@@ -15,10 +15,16 @@ import {
   createV2vImportVm,
   createV2vPartialImportSnapshot,
 } from '@/test/create-v2v-import-vm.ts'
-import { createV2vInventory, createV2vVm, createV2vVmWithDisks } from '@/test/create-v2v-inventory.ts'
+import {
+  createV2vHypervDisk,
+  createV2vHypervVm,
+  createV2vInventory,
+  createV2vVm,
+  createV2vVmWithDisks,
+} from '@/test/create-v2v-inventory.ts'
 import { createV2vVmRow, createV2vVmRowsInput } from '@/test/create-v2v-vm-row.ts'
 import { V2V_DATASTORE_A, V2V_DATASTORE_B } from '@/test/v2v-vms-fixtures.ts'
-import { V2V_VM_POWER_STATE, type XoV2vDatastore, type XoV2vVm } from '@vates/types'
+import { V2V_PLATFORM, V2V_VM_POWER_STATE, type XoV2vDatastore, type XoV2vVm } from '@vates/types'
 
 const VM_1 = createV2vVm()
 
@@ -128,6 +134,19 @@ describe('buildV2vVmRows', () => {
     const vm = createV2vVmWithDisks([{ isRdm: true }])
 
     expect(buildRows([vm])[0]).toMatchObject({ supported: false, unsupportedReason: 'rdm' })
+  })
+
+  it('does not support a Hyper-V VM with a pass-through disk, on no volume', () => {
+    const vm = createV2vHypervVm({
+      disks: [createV2vHypervDisk({ isRdm: true, datastoreId: '' as XoV2vDatastore['id'], chainPaths: [] })],
+      datastoreIds: [],
+    })
+
+    expect(buildRows([vm], { platform: V2V_PLATFORM.HYPERV })[0]).toMatchObject({
+      datastore: [],
+      supported: false,
+      unsupportedReason: 'pass-through',
+    })
   })
 
   it('marks the VMs of the migration list', () => {

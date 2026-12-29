@@ -14,7 +14,7 @@ export type V2vRememberedConnection = Omit<XoV2vConnection, 'password'> & {
 
 export type V2vRememberedConnectionDetails = Pick<
   V2vRememberedConnection,
-  'product' | 'version' | 'sourceId' | 'vmCount' | 'lastUsedAt'
+  'platform' | 'product' | 'version' | 'sourceId' | 'vmCount' | 'lastUsedAt'
 >
 
 export type V2vRememberedConnectionsStorage = {

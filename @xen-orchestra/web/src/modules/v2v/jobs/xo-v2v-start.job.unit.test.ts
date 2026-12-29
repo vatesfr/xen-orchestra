@@ -13,14 +13,14 @@ import { hasRequested } from '@/test/fetch-requests.ts'
 import { itCannotRun, itCanRun } from '@/test/job-cases.ts'
 import { expectJobRunning } from '@/test/job-running.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
-import type { XoV2vStartPayload } from '@vates/types'
+import { V2V_PLATFORM, type XoV2vStartPayload } from '@vates/types'
 
 const POOL = createPool()
 
 const PAYLOAD = createV2vStartPayload()
 
-function mountStartJob(pool?: FrontXoPool, payload?: XoV2vStartPayload) {
-  return mountComposableWithI18n(() => useXoV2vStartJob(pool, payload))
+function mountStartJob(pool?: FrontXoPool, payload?: XoV2vStartPayload, platform: V2V_PLATFORM = V2V_PLATFORM.VMWARE) {
+  return mountComposableWithI18n(() => useXoV2vStartJob(pool, payload, platform))
 }
 
 describe('run', () => {
@@ -30,6 +30,13 @@ describe('run', () => {
     await expect(mountStartJob(POOL, PAYLOAD).run()).resolves.toBe(V2V_START_TASK_ID)
     expect(fetchMock).toHaveBeenCalledOnce()
     expect(hasRequested('POST', getV2vStartEndpoint(POOL.id), PAYLOAD)).toBe(true)
+  })
+
+  it('posts the payload to the Hyper-V import route of the pool for a Hyper-V source', async () => {
+    stubV2vStartAccepted()
+
+    await expect(mountStartJob(POOL, PAYLOAD, V2V_PLATFORM.HYPERV).run()).resolves.toBe(V2V_START_TASK_ID)
+    expect(hasRequested('POST', `pools/${POOL.id}/actions/import_vms_from_hyperv`, PAYLOAD)).toBe(true)
   })
 
   it('rejects with the API error the server answered', async () => {
@@ -57,6 +64,14 @@ describe('errorMessage', () => {
       errorMessage: (job: ReturnType<typeof mountStartJob>) => job.t(key),
     }))
   )
+
+  itCannotRun([
+    {
+      name: 'reports a source whose platform is unknown',
+      mountJob: () => mountComposableWithI18n(() => useXoV2vStartJob(POOL, PAYLOAD, undefined)),
+      errorMessage: job => job.t('job:arg:missing-payload'),
+    },
+  ])
 
   itCanRun([{ name: 'can run with a pool and a payload of one VM', mountJob: () => mountStartJob(POOL, PAYLOAD) }])
 })

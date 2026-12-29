@@ -1,11 +1,17 @@
 import { useV2vVmRows } from '@/modules/v2v/composables/use-v2v-vm-rows.composable.ts'
 import { createV2vImportTask } from '@/test/create-task.ts'
 import { createV2vImportVm, createV2vPartialImportSnapshot } from '@/test/create-v2v-import-vm.ts'
-import { createV2vInventory, createV2vVm } from '@/test/create-v2v-inventory.ts'
+import {
+  createV2vHypervDisk,
+  createV2vHypervInventory,
+  createV2vHypervVm,
+  createV2vInventory,
+  createV2vVm,
+} from '@/test/create-v2v-inventory.ts'
 import { v2vVmRowsCollectionsMock, mockXoV2vVmRowsCollections } from '@/test/mock-xo-v2v-vm-rows-collections.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
 import { createConnectedV2vContext, v2vConnectionProvide } from '@/test/v2v-connection-provide.ts'
-import type { XoV2vInventory, XoV2vVm } from '@vates/types'
+import { V2V_PLATFORM, type XoV2vInventory, type XoV2vVm } from '@vates/types'
 import { type MaybeRefOrGetter, ref } from 'vue'
 
 mockXoV2vVmRowsCollections()
@@ -21,9 +27,14 @@ const INVENTORY = createV2vInventory({ vms: [VM_1, VM_2] })
 function mountRows({
   listVmIds = new Set(),
   inventory = INVENTORY,
-}: { listVmIds?: MaybeRefOrGetter<Set<XoV2vVm['id']>>; inventory?: XoV2vInventory | null } = {}) {
+  platform,
+}: {
+  listVmIds?: MaybeRefOrGetter<Set<XoV2vVm['id']>>
+  inventory?: XoV2vInventory | null
+  platform?: V2V_PLATFORM
+} = {}) {
   return mountComposable(() => useV2vVmRows(listVmIds), {
-    provide: v2vConnectionProvide(inventory === null ? undefined : createConnectedV2vContext({ inventory })),
+    provide: v2vConnectionProvide(inventory === null ? undefined : createConnectedV2vContext({ inventory, platform })),
   }).wrapper.vm
 }
 
@@ -97,6 +108,14 @@ describe('rows', () => {
       [VM_1.name, 'none'],
       [VM_2.name, 'none'],
     ])
+  })
+
+  it('tells why a VM is unsupported in the words of the platform of the source', () => {
+    const inventory = createV2vHypervInventory({
+      vms: [createV2vHypervVm({ disks: [createV2vHypervDisk({ isRdm: true })] })],
+    })
+
+    expect(mountRows({ inventory, platform: V2V_PLATFORM.HYPERV }).rows[0].unsupportedReason).toBe('pass-through')
   })
 
   it('has no row without an inventory', () => {

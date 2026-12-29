@@ -1,4 +1,5 @@
 import { useV2vVmMappingDraft } from '@/modules/v2v/composables/use-v2v-vm-mapping-draft.composable.ts'
+import { getV2vDefaultTags } from '@/modules/v2v/utils/v2v-mapping.util.ts'
 import { createV2vMigrationListVm } from '@/test/create-v2v-migration-list.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import {
@@ -29,14 +30,15 @@ import {
   V2V_VLAN_NIC,
   createV2vOfferedTarget,
 } from '@/test/v2v-mapping-fixtures.ts'
+import { V2V_PLATFORM } from '@vates/types'
 import { nextTick } from 'vue'
 
 mockXoCollections('host', 'network', 'pbd', 'pool', 'sr', 'vmTemplate')
 
 function mountVmMappingDraft(options?: MountV2vVmMappingOptions) {
   return mountV2vVmMapping(
-    (migrationList, list, inventory) => ({
-      ...useV2vVmMappingDraft(V2V_MAPPED_VM, { list, inventory }),
+    (migrationList, list, inventory, platform) => ({
+      ...useV2vVmMappingDraft(V2V_MAPPED_VM, { list, inventory, platform }),
       updateStoredVm: migrationList.updateVm,
     }),
     options
@@ -218,6 +220,22 @@ describe('toOverrides', () => {
       ...V2V_LIST_VM_OVERRIDES,
       template: V2V_DEBIAN_TEMPLATE.id,
     })
+  })
+})
+
+describe('tags', () => {
+  it.each(Object.values(V2V_PLATFORM))('tags the VM as migrated from %s by default', platform => {
+    const draft = mountVmMappingDraft({ listVm: V2V_OTHER_LIST_VM, platform })
+
+    expect(draft.tags).toEqual(getV2vDefaultTags(platform))
+  })
+
+  it('leaves out the tags set back to the default of a Hyper-V source', () => {
+    const draft = mountVmMappingDraft({ listVm: V2V_FULLY_OVERRIDDEN_LIST_VM, platform: V2V_PLATFORM.HYPERV })
+
+    draft.setTags(getV2vDefaultTags(V2V_PLATFORM.HYPERV))
+
+    expect(draft.toOverrides()).not.toHaveProperty('tags')
   })
 })
 

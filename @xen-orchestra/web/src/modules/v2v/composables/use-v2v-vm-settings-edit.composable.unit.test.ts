@@ -8,6 +8,7 @@ import {
   V2V_MAPPED_VM,
   V2V_MAPPING_INVENTORY,
 } from '@/test/v2v-mapping-fixtures.ts'
+import { V2V_PLATFORM } from '@vates/types'
 
 type OverlayOptions = {
   events: {
@@ -35,13 +36,18 @@ function mountVmSettingsEdit() {
 }
 
 describe('editVmSettings', () => {
-  it('opens the drawer with the VM, its list and the inventory of the connected source', () => {
+  it('opens the drawer with the VM, its list, the inventory and the platform of the connected source', () => {
     const { result } = mountVmSettingsEdit()
 
     result.editVmSettings()
 
     expect(overlayMock.getOverlay().open).toHaveBeenCalledWith({
-      props: { vm: V2V_MAPPED_VM, list: result.list, inventory: V2V_MAPPING_INVENTORY },
+      props: {
+        vm: V2V_MAPPED_VM,
+        list: result.list,
+        inventory: V2V_MAPPING_INVENTORY,
+        platform: V2V_PLATFORM.VMWARE,
+      },
     })
   })
 

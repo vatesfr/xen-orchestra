@@ -1,9 +1,18 @@
 import { useV2vConnectionForm } from '@/modules/v2v/form/use-v2v-connection-form.ts'
-import { createV2vRememberedConnection } from '@/test/create-v2v-connection.ts'
+import {
+  createV2vHypervConnection,
+  createV2vHypervRememberedConnection,
+  createV2vRememberedConnection,
+} from '@/test/create-v2v-connection.ts'
 import { describeCredentialsErrorWiring } from '@/test/credentials-error-wiring.ts'
 import { fillV2vConnectionForm } from '@/test/fill-v2v-connection-form.ts'
+import { t } from '@/test/i18n.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
+import { mountWithSetup } from '@/test/mount-with-setup.ts'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
+import { renderSelect } from '@core-test/mount-with-select.ts'
+import { findSelectOptionLabels, findShownSelections, openSelect } from '@core-test/select.ts'
+import { V2V_PLATFORM } from '@vates/types'
 import { nextTick } from 'vue'
 
 function mountConnectionForm() {
@@ -20,6 +29,71 @@ describe('formData', () => {
       skipSslCheck: true,
       remember: false,
     })
+  })
+})
+
+describe('platform', () => {
+  it('starts on VMware', () => {
+    expect(mountConnectionForm().platform).toBe(V2V_PLATFORM.VMWARE)
+  })
+
+  it('moves the port to the WinRM one for Hyper-V, and back to HTTPS for VMware', () => {
+    const form = mountConnectionForm()
+
+    form.platform = V2V_PLATFORM.HYPERV
+
+    expect(form.formData.port).toBe('5985')
+
+    form.platform = V2V_PLATFORM.VMWARE
+
+    expect(form.formData.port).toBe('443')
+  })
+
+  it('keeps a port the user has set', () => {
+    const form = mountConnectionForm()
+    form.formData.port = '8443'
+
+    form.platform = V2V_PLATFORM.HYPERV
+
+    expect(form.formData.port).toBe('8443')
+  })
+})
+
+describe('platformSelectBindings', () => {
+  function mountPlatformSelect() {
+    return mountWithSetup(() => {
+      const form = useV2vConnectionForm()
+
+      return () => renderSelect(form.platformSelectBindings.value.id)
+    })
+  }
+
+  it('labels the select of the platform', () => {
+    const form = mountConnectionForm()
+
+    expect(form.platformSelectBindings.label).toBe(form.t('type'))
+  })
+
+  it('offers VMware then Hyper-V, VMware selected', async () => {
+    const wrapper = mountPlatformSelect()
+
+    await openSelect(wrapper)
+
+    expect(findSelectOptionLabels(wrapper)).toEqual([t('vmware'), t('hyperv')])
+    expect(findShownSelections(wrapper)).toEqual([t('vmware')])
+  })
+})
+
+describe('hasSslCheck', () => {
+  it.each([
+    [V2V_PLATFORM.VMWARE, true],
+    [V2V_PLATFORM.HYPERV, false],
+  ])('tells whether %s has a certificate to check (%s)', (platform, hasSslCheck) => {
+    const form = mountConnectionForm()
+
+    form.platform = platform
+
+    expect(form.hasSslCheck).toBe(hasSslCheck)
   })
 })
 
@@ -96,6 +170,16 @@ describe('connection', () => {
       skipSslCheck: false,
     })
   })
+
+  it('never skips the SSL check of a Hyper-V host, which has none', () => {
+    const form = mountConnectionForm()
+    const connection = createV2vHypervConnection()
+    form.platform = V2V_PLATFORM.HYPERV
+    fillV2vConnectionForm(form, connection)
+
+    expect(form.formData.skipSslCheck).toBe(true)
+    expect(form.connection).toEqual(connection)
+  })
 })
 
 describe('fill', () => {
@@ -112,6 +196,15 @@ describe('fill', () => {
       skipSslCheck: false,
       remember: true,
     })
+  })
+
+  it('fills the form with the platform of a remembered connection, on its own port', () => {
+    const form = mountConnectionForm()
+
+    form.fill(createV2vHypervRememberedConnection({ port: 443 }))
+
+    expect(form.platform).toBe(V2V_PLATFORM.HYPERV)
+    expect(form.formData.port).toBe('443')
   })
 
   it('leaves the password empty and stops remembering when the password was not remembered', () => {
@@ -136,6 +229,16 @@ describe('reset', () => {
 
     expect(form.formData).toEqual(mountConnectionForm().formData)
     expect(form.passwordInputBindings.error).toBeUndefined()
+  })
+
+  it('goes back to VMware', () => {
+    const form = mountConnectionForm()
+    form.fill(createV2vHypervRememberedConnection())
+
+    form.reset()
+
+    expect(form.platform).toBe(V2V_PLATFORM.VMWARE)
+    expect(form.formData.port).toBe('443')
   })
 })
 
