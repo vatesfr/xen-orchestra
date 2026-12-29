@@ -3,8 +3,10 @@ import { serverFields, useXoServerCollection } from '@/modules/server/remote-res
 import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { fetchDelete } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
+import { useI18n } from 'vue-i18n'
 
 export const useXoServerForgetJob = defineJob('server.remove', [xoServerIdsArg], () => {
+  const { t } = useI18n()
   const { getServersByIds } = useXoServerCollection()
   const { requirePrivilege } = useJobPrivilegeRequirement()
 
@@ -14,10 +16,11 @@ export const useXoServerForgetJob = defineJob('server.remove', [xoServerIdsArg],
     },
     validate(isRunning, serverIds) {
       if (isRunning) {
-        throw new JobRunningError('server connect already running')
+        throw new JobRunningError(t('job:server-forget:in-progress'))
       }
+
       if (serverIds.length === 0 || serverIds.some(id => id.value === '')) {
-        throw new JobError('server ids are required')
+        throw new JobError(t('job:server-forget:missing-server'))
       }
 
       const servers = getServersByIds(serverIds.map(serverId => serverId.value))

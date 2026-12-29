@@ -163,12 +163,12 @@ describe('isRestricted', () => {
     expect(job.canRun).toBe(true)
   })
 
-  it('is not set for a PIF that cannot become the management interface', () => {
+  it('is set even for a PIF that cannot become the management interface', () => {
     currentUserMock.setAdmin(false)
 
     const job = mountManagementReconfigureJob(PIF_WITHOUT_IP)
 
-    expect(job.isRestricted).toBe(false)
+    expect(job.isRestricted).toBe(true)
     expect(job.canRun).toBe(false)
   })
 })

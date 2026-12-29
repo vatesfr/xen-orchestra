@@ -30,7 +30,7 @@ export function useNewBondedNetworkForm() {
   const extraConfig: FormValidationConfig<NewBondedNetworkFormData> = {
     errors: {
       onSubmit: () => ({
-        pifRefs: { required: withMessage(required, () => t('interface-required')) },
+        pifRefs: { required: withMessage(required, () => t('at-least-one-interface-required')) },
         bondMode: { required: withMessage(required, () => t('bond-mode-required')) },
       }),
     },
@@ -38,6 +38,7 @@ export function useNewBondedNetworkForm() {
 
   const {
     buildBasePayload,
+    hasWarnings,
     poolInputBindings,
     useSelect,
     validate,
@@ -45,7 +46,7 @@ export function useNewBondedNetworkForm() {
     descriptionInputBindings,
     mtuInputBindings,
     nbdRadioBindings,
-  } = useNetworkFormBase(formData, extraConfig)
+  } = useNetworkFormBase(formData, { extraConfig })
 
   const { interfacesSelectId } = useNetworkPifSelect(toRef(formData, 'pifRefs'), {
     multiple: true,
@@ -81,6 +82,7 @@ export function useNewBondedNetworkForm() {
     nbdRadioBindings,
     interfaceSelectBindings: useSelect(interfacesSelectId, 'pifRefs', () => ({ label: t('interfaces') })),
     bondModeSelectBindings: useSelect(bondModeSelectId, 'bondMode', () => ({ label: t('bond-mode') })),
+    hasWarnings,
     validateAndBuildPayload,
   }
 }

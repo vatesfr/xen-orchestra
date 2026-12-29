@@ -11,7 +11,7 @@ export const useConfigBackupArchiveColumns = defineColumns(() => {
   return {
     checkbox: useCheckboxColumn(),
     date: useDateColumn({ headerLabel: () => t('date') }),
-    job: useLinkOrTextColumn({ headerLabel: () => t('job') }),
+    job: useLinkOrTextColumn({ headerLabel: () => t('job'), flexible: true }),
     backupRepository: useLinkOrTextColumn({ headerLabel: () => t('br') }),
     actions: useActionColumn({}),
   }

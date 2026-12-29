@@ -6,6 +6,8 @@ import { computed, watch } from 'vue'
 
 export const PANEL_TRANSITION_DURATION = 250
 
+export const PANEL_TRANSFORM_TRANSITION = `transform ${PANEL_TRANSITION_DURATION}ms`
+
 export const usePanelStore = defineStore('panel', () => {
   const uiStore = useUiStore()
   const isExpanded = useLocalStorage('panel.expanded', true, { listenToStorageChanges: false })

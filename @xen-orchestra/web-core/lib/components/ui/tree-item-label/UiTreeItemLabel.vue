@@ -88,6 +88,19 @@ const smallHeight = `${TREE_ITEM_SMALL_HEIGHT}px`
     &:hover {
       color: var(--color-neutral-txt-primary);
     }
+
+    &:focus-visible {
+      position: relative;
+      outline: none;
+
+      &::before {
+        content: '';
+        position: absolute;
+        inset: 0 -0.2rem 0 -0.4rem;
+        border: 0.2rem solid var(--color-brand-txt-base);
+        border-radius: 0.4rem;
+      }
+    }
   }
 
   .icon {

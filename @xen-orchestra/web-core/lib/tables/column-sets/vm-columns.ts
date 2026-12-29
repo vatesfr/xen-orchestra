@@ -18,7 +18,7 @@ export const useVmColumns = defineColumns(() => {
     vcpus: useNumberColumn({ headerLabel: () => t('vcpus') }),
     ram: useNumberColumn({ headerLabel: () => t('ram') }),
     diskSpace: useNumberColumn({ headerLabel: () => t('disk-space') }),
-    tags: useTagColumn({ headerLabel: () => t('tags') }),
+    tags: useTagColumn({ headerLabel: () => t('tags'), fixedWidth: true }),
     lastBackupDate: useDateColumn({ headerLabel: () => t('last-backup-date') }),
     actions: useActionColumn({}),
   }

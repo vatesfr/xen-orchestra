@@ -42,12 +42,12 @@ export const useXoProxyUpgradeJob = defineJob('proxy.upgrade', [xoProxiesArg, xo
       return results
     },
     validate(isRunning, proxies: FrontXoProxy[], options) {
-      if (proxies.length === 0) {
-        throw new JobError(t('job:proxy:missing-proxy'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:proxy-upgrade:in-progress'))
+      }
+
+      if (proxies.length === 0) {
+        throw new JobError(t('job:proxy:missing-proxy'))
       }
 
       if (options?.force) {

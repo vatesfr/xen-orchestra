@@ -1,6 +1,6 @@
 <!-- v7 -->
 <template>
-  <div v-tooltip="{ selector: '.text-ellipsis' }" :class="className" class="ui-dropdown">
+  <div v-restricted="restricted" v-tooltip="{ selector: '.text-ellipsis' }" :class="className" class="ui-dropdown">
     <UiCheckbox v-if="checkbox" :disabled :model-value="selected" accent="brand" />
     <slot name="icon">
       <VtsIcon :name="icon" size="medium" />
@@ -21,6 +21,7 @@
 <script lang="ts" setup>
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
+import { vRestricted } from '@core/directives/restricted.directive.ts'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import type { IconName } from '@core/icons'
 import { toVariants } from '@core/utils/to-variants.util.ts'
@@ -31,12 +32,14 @@ export type DropdownAccent = 'normal' | 'brand' | 'success' | 'warning' | 'dange
 const {
   accent,
   disabled: rawDisabled,
+  restricted,
   locked,
   selected,
   hover,
 } = defineProps<{
   accent: DropdownAccent
   disabled?: boolean
+  restricted?: boolean
   locked?: boolean
   selected?: boolean
   hover?: boolean
@@ -46,7 +49,7 @@ const {
   info?: string
 }>()
 
-const disabled = computed(() => rawDisabled || locked)
+const disabled = computed(() => rawDisabled || restricted || locked)
 
 const className = computed(() =>
   toVariants({

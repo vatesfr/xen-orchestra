@@ -33,13 +33,15 @@ export const useXoVifDisconnectJob = defineJob('vif.disconnect', [xoVifsArg, xoO
     },
 
     validate: (isRunning, vifs: FrontXoVif[], vm: FrontXoVm | undefined) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:disconnect:in-progress'))
+      }
+
       if (!vifs || vifs.length === 0) {
         throw new JobError(t('job:vif-disconnect:missing-vif'))
       }
 
-      if (isRunning) {
-        throw new JobRunningError(t('job:disconnect:in-progress'))
-      }
+      requirePrivilege({ resource: 'vif', action: 'disconnect', objects: vifs, knownFields: vifFields })
 
       if (vifs.some(vif => !vif.attached)) {
         throw new JobError(t('job:vif-disconnect:vif-disconnected'))
@@ -52,8 +54,6 @@ export const useXoVifDisconnectJob = defineJob('vif.disconnect', [xoVifsArg, xoO
       if (!vm.managementAgentDetected || !vm.pvDriversDetected) {
         throw new JobError(t('vm-tools-missing'))
       }
-
-      requirePrivilege({ resource: 'vif', action: 'disconnect', objects: vifs, knownFields: vifFields })
     },
   }
 })

@@ -217,12 +217,56 @@ describe('isRestricted', () => {
     expect(job.canRun).toBe(true)
   })
 
-  it('is not set for a VM that cannot be migrated in its power state', () => {
+  it('is set for a user allowed to receive a migration on the current host of the VM only', () => {
+    currentUserMock.logInUser([
+      migrateSendPrivilege,
+      createPrivilege({ resource: 'host', action: 'migrate-receive', selector: `id:${HOST_ID}` }),
+    ])
+
+    const job = mountMigrateJob(createVm({ $container: HOST_ID }), { payload: undefined })
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is not set for a user allowed to receive a migration on one of the other hosts', () => {
+    currentUserMock.logInUser([
+      migrateSendPrivilege,
+      createPrivilege({ resource: 'host', action: 'migrate-receive', selector: `id:${OTHER_POOL_HOST_ID}` }),
+    ])
+
+    const job = mountMigrateJob(createVm({ $container: HOST_ID }), { payload: undefined })
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(true)
+  })
+
+  it('is set for a user without any privilege to receive a migration while no host is listed', () => {
+    currentUserMock.logInUser([migrateSendPrivilege])
+    xoCollectionsMock.hosts.value = []
+
+    const job = mountMigrateJob(createVm(), { payload: undefined })
+
+    expect(job.isRestricted).toBe(true)
+    expect(job.canRun).toBe(false)
+  })
+
+  it('is not set without any other host to migrate the VM to', () => {
+    currentUserMock.logInUser([migrateSendPrivilege, migrateReceivePrivilege])
+    xoCollectionsMock.hosts.value = [createHost({ id: HOST_ID, $pool: POOL_ID })]
+
+    const job = mountMigrateJob(createVm({ $container: HOST_ID }), { payload: undefined })
+
+    expect(job.isRestricted).toBe(false)
+    expect(job.canRun).toBe(true)
+  })
+
+  it('is set even for a VM that cannot be migrated in its power state', () => {
     currentUserMock.setAdmin(false)
 
     const job = mountMigrateJob(createVm({ power_state: VM_POWER_STATE.PAUSED }))
 
-    expect(job.isRestricted).toBe(false)
+    expect(job.isRestricted).toBe(true)
     expect(job.canRun).toBe(false)
   })
 })

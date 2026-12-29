@@ -107,7 +107,7 @@ export function useNewUserForm() {
     usernameInputBindings: useField('username', () => ({ label: t('username'), required: true })),
     firstnameInputBindings: useField('firstname', () => ({ label: t('first-name'), required: true })),
     lastnameInputBindings: useField('lastname', () => ({ label: t('last-name'), required: true })),
-    emailInputBindings: useField('email', () => ({ label: t('email-address'), required: true })),
+    emailInputBindings: useField('email', () => ({ label: t('new-user:email-address'), required: true })),
     passwordInputBindings: useField('password', () => ({
       label: t('password'),
       type: 'password' as const,

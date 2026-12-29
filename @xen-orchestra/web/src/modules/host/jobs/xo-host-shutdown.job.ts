@@ -23,16 +23,16 @@ export const useXoHostShutdownJob = defineJob('host.shutdown', [xoHostArg, xoHos
     },
 
     validate: (isRunning, host: FrontXoHost | undefined, isEmergencyShutdown: boolean | undefined) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:host-shutdown:in-progress'))
+      }
+
       if (!host) {
         throw new JobError(t('job:host-shutdown:missing-host'))
       }
 
-      if (isRunning || isHostOperationPending(host, HOST_ALLOWED_OPERATIONS.SHUTDOWN)) {
+      if (isHostOperationPending(host, HOST_ALLOWED_OPERATIONS.SHUTDOWN)) {
         throw new JobRunningError(t('job:host-shutdown:in-progress'))
-      }
-
-      if (host.power_state !== HOST_POWER_STATE.RUNNING) {
-        throw new JobError(t('job:host-shutdown:bad-power-state'))
       }
 
       requirePrivilege({
@@ -41,6 +41,10 @@ export const useXoHostShutdownJob = defineJob('host.shutdown', [xoHostArg, xoHos
         objects: host,
         knownFields: hostFields,
       })
+
+      if (host.power_state !== HOST_POWER_STATE.RUNNING) {
+        throw new JobError(t('job:host-shutdown:bad-power-state'))
+      }
     },
   }
 })

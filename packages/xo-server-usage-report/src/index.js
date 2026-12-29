@@ -8,6 +8,7 @@ import { minify } from 'html-minifier'
 import humanFormat from 'human-format'
 import {
   concat,
+  difference,
   differenceBy,
   filter,
   find,
@@ -621,7 +622,10 @@ async function computeEvolution({ storedStatsPath, ...newStats }) {
     const vmsResourcesEvolution = getDiff(oldStatsVms.allVms, newStatsVms.allVms)
     const hostsResourcesEvolution = getDiff(oldStatsHosts.allHosts, newStatsHosts.allHosts)
 
-    const usersEvolution = getDiff(oldStats.users, newStats.users)
+    const usersEvolution = {
+      added: difference(newStats.usersEmail, oldStats.usersEmail),
+      removed: difference(oldStats.usersEmail, newStats.usersEmail),
+    }
 
     const newAllResourcesStats = newStats.allResources
     const oldAllResourcesStats = oldStats.allResources

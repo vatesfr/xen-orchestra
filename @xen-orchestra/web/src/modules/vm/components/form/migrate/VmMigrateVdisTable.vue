@@ -6,11 +6,11 @@
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow v-for="row in paginatedRows" :key="row.vdi.id" :error="showErrors && flaggedVdiIds.has(row.vdi.id)">
+      <VtsTableBody v-slot="{ item: row }" :items="paginatedRows" :get-item-id="row => row.vdi.id">
+        <VtsRow :error="showErrors && flaggedVdiIds.has(row.vdi.id)">
           <BodyCells :item="row" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
     <UiOverridden v-if="flaggedRows.length > 0">{{ t('vdis-must-be-migrated') }}</UiOverridden>
     <VtsErrorList v-if="showErrors && flaggedRows.length > 0">
@@ -30,6 +30,7 @@ import type { VmMigrateVdiRow } from '@/modules/vm/form/migrate/use-vm-migrate-m
 import VtsErrorList from '@core/components/error-list/VtsErrorList.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiOverridden from '@core/components/ui/overridden/UiOverridden.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'

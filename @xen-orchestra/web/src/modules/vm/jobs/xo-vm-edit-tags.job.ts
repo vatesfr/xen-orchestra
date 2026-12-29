@@ -35,6 +35,8 @@ export const useXoVmEditTagsJob = defineJob('vm.edit-tags', [xoVmArg, xoVmTagCha
         throw new JobError(t('job:vm-edit-tags:missing-vm'))
       }
 
+      requirePrivilege({ resource: 'vm', action: 'update:tags', objects: vm, knownFields: vmFields })
+
       if (changes === undefined) {
         throw new JobError(t('job:arg:missing-payload'))
       }
@@ -42,8 +44,6 @@ export const useXoVmEditTagsJob = defineJob('vm.edit-tags', [xoVmArg, xoVmTagCha
       if ([...changes.added, ...changes.removed].includes('')) {
         throw new JobError(t('job:vm-edit-tags:missing-tag'))
       }
-
-      requirePrivilege({ resource: 'vm', action: 'update:tags', objects: vm, knownFields: vmFields })
     },
   }
 })

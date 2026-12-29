@@ -295,17 +295,27 @@ export class MergeRemoteDisk {
 
     const merging = new Set()
     let counter = 0
+    /** @type {unknown} */
+    let mergeError
     await asyncEach(
       toMerge,
       async blockId => {
-        // `asyncEach`'s own `signal` would reject before the blocks in flight have settled, and the state must be
-        // written after them
-        if (isStoppable && this.#signal?.aborted) {
+        // `asyncEach`'s own `signal`, like its `stopOnError`, would reject before the blocks in flight have settled,
+        // and the state must be written after them: a block still in flight once `merge()` has thrown would move its
+        // data and rewrite the state while the next merge reads it
+        if (mergeError !== undefined || (isStoppable && this.#signal?.aborted)) {
           return
         }
         merging.add(blockId)
 
-        const blockSize = await parentDisk.mergeBlock(childDisk, blockId, this.#isResuming)
+        let blockSize
+        try {
+          blockSize = await parentDisk.mergeBlock(childDisk, blockId, this.#isResuming)
+        } catch (error) {
+          // the block stays in `merging`: the saved `currentBlock` never goes past it
+          mergeError ??= error
+          return
+        }
         this.#state.mergedDataSize += blockSize
 
         this.#state.currentBlock = Math.max(0, Math.min(...merging) - 1)
@@ -319,6 +329,10 @@ export class MergeRemoteDisk {
     )
 
     await this.#writeState()
+
+    if (mergeError !== undefined) {
+      throw mergeError
+    }
 
     // less than `nBlocks` when the merge has been stopped
     this.#onProgress({ total: nBlocks, done: counter })

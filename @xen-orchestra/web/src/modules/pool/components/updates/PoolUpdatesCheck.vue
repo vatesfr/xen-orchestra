@@ -3,6 +3,9 @@
     <UiInfo :accent="CHECK_ACCENTS[check.result]" wrap>
       {{ label }}
     </UiInfo>
+    <p v-if="check.id === 'vmsInvalidHvmSerial' && objects.length > 0" class="typo-body-regular-small">
+      {{ t('rolling-update:check:vms-invalid-hvm-serial-help') }}
+    </p>
     <ul v-if="objects.length > 0" class="objects typo-body-regular-small">
       <li v-for="object in objects" :key="object.key">
         <UiLink v-if="object.link !== undefined" v-bind="object.link" size="small">
@@ -10,6 +13,12 @@
         </UiLink>
         <template v-else>{{ object.name }}</template>
         <template v-if="object.reason !== undefined">{{ `: ${object.reason}` }}</template>
+        <template v-if="object.hvmSerial !== undefined">
+          {{ ` (${object.id}): ${object.hvmSerial.field}:hvm_serial = "${object.hvmSerial.value}"` }}
+          <VtsCodeSnippet v-for="command in object.hvmSerial.commands" :key="command" :content="command" copy>
+            <span class="command">{{ command }}</span>
+          </VtsCodeSnippet>
+        </template>
       </li>
     </ul>
   </div>
@@ -22,6 +31,7 @@ import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-co
 import { useXoScheduleCollection } from '@/modules/schedule/remote-resources/use-xo-schedule-collection.ts'
 import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
+import VtsCodeSnippet from '@core/components/code-snippet/VtsCodeSnippet.vue'
 import UiInfo, { type InfoAccent } from '@core/components/ui/info/UiInfo.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import type { PoolRollingUpdatePrecheck, PoolRollingUpdatePrecheckObject } from '@vates/types'
@@ -91,9 +101,11 @@ function getObjectLink(
 const objects = computed(() =>
   check.objects.map(object => ({
     key: `${object.type}/${object.id}`,
+    id: object.id,
     name: getObjectName(object),
     link: getObjectLink(object),
     reason: object.reason === undefined ? undefined : getReasonLabel(object.reason),
+    hvmSerial: object.type === 'VM' ? object.hvmSerial : undefined,
   }))
 )
 </script>
@@ -107,6 +119,12 @@ const objects = computed(() =>
   .objects {
     padding-inline-start: 2.4rem;
     color: var(--color-neutral-txt-secondary);
+  }
+
+  /* a command must be readable in full before it is run */
+  .command {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 }
 </style>

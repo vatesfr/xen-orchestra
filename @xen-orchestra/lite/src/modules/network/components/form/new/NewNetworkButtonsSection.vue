@@ -3,7 +3,7 @@
     <UiLink :to="cancelTo" size="medium">
       {{ t('cancel') }}
     </UiLink>
-    <UiButton type="submit" size="medium" accent="brand" variant="primary">
+    <UiButton type="submit" size="medium" :accent="accent ?? 'brand'" variant="primary">
       {{ submitLabel }}
     </UiButton>
   </div>
@@ -12,15 +12,18 @@
 <script lang="ts" setup>
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
+import { useCreateAnywayButton } from '@core/composables/create-anyway-button.composable.ts'
 import { useI18n } from 'vue-i18n'
 import type { RouteLocationRaw } from 'vue-router'
 
-defineProps<{
-  submitLabel: string
+const { hasWarnings = false } = defineProps<{
   cancelTo: RouteLocationRaw
+  hasWarnings?: boolean
 }>()
 
 const { t } = useI18n()
+
+const { accent, label: submitLabel } = useCreateAnywayButton(() => hasWarnings)
 </script>
 
 <style lang="postcss" scoped>

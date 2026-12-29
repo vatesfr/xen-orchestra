@@ -55,12 +55,14 @@ export const useXoTrafficRuleEditOrderJob = defineJob(
       },
 
       validate(isRunning, networkRules, _orderedRules, network: FrontXoNetwork | undefined) {
-        if (network === undefined) {
-          throw new JobError(t('job:arg:network-required'))
-        }
-
         if (isRunning) {
           throw new JobRunningError(t('job:edit:in-progress'))
+        }
+
+        requireTrafficRulesPrivilege(networkRules)
+
+        if (network === undefined) {
+          throw new JobError(t('job:arg:network-required'))
         }
 
         if (networkRules.length < MIN_RULES_TO_EDIT_ORDER) {
@@ -72,8 +74,6 @@ export const useXoTrafficRuleEditOrderJob = defineJob(
         if (!isNetworkRuleSupported(pool)) {
           throw new JobError(t('traffic-rules:xapi-plugin-required'))
         }
-
-        requireTrafficRulesPrivilege(networkRules)
       },
     }
   }

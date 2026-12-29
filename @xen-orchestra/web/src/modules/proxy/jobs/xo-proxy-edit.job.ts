@@ -16,12 +16,12 @@ export const useXoProxyEditJob = defineJob('proxy.edit', [xoProxyArg, xoProxyEdi
       await fetchPatch(`proxies/${proxy.id}`, payload)
     },
     validate(isRunning, proxy) {
-      if (proxy === undefined) {
-        throw new JobError(t('job:proxy:missing-proxy'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:proxy-edit:in-progress'))
+      }
+
+      if (proxy === undefined) {
+        throw new JobError(t('job:proxy:missing-proxy'))
       }
     },
   }

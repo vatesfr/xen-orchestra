@@ -3,11 +3,11 @@ import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/us
 import { createPrivilege } from '@/test/create-privilege.ts'
 import { createSr } from '@/test/create-sr.ts'
 import { cancelDrawer, submitDrawer } from '@/test/drawer.ts'
-import { getInputWrapper } from '@/test/find-input-labels.ts'
 import { t } from '@/test/i18n.ts'
 import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
 import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
+import { getInputWrapper } from '@core-test/find-input-labels.ts'
 import { findSelectOptionLabels, openSelect, pickSelectOption } from '@core-test/select.ts'
 import { flushPromises } from '@vue/test-utils'
 

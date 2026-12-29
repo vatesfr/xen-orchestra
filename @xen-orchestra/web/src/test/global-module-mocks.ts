@@ -117,6 +117,8 @@ vi.mock(import('@/modules/storage-repository/jobs/xo-sr-create.job.ts'), spyOnOr
 vi.mock(import('@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/task/composables/xo-running-task-count.composable.ts'), spyOnOriginal)
 vi.mock(import('@/modules/task/composables/xo-tasks-conversion.composable.ts'), spyOnOriginal)
+vi.mock(import('@/modules/task/jobs/xo-task-abort.job.ts'), spyOnOriginal)
+vi.mock(import('@/modules/task/jobs/xo-task-stop-cleanup.job.ts'), spyOnOriginal)
 vi.mock(import('@/modules/task/remote-resources/use-xo-task-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/traffic-rules/composables/use-new-traffic-rule.composable.ts'), spyOnOriginal)
 vi.mock(import('@/modules/traffic-rules/jobs/xo-traffic-rule-create.job.ts'), spyOnOriginal)

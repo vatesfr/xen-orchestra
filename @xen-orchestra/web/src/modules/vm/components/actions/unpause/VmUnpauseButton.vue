@@ -1,6 +1,6 @@
 <template>
   <VtsActionButton
-    v-if="(isPaused && canRun) || isRunning || isRestricted"
+    v-if="isPaused || isRunning"
     variant="tertiary"
     accent="brand"
     icon="fa:play"
@@ -28,7 +28,7 @@ const { vm } = defineProps<{
 
 const { t } = useI18n()
 
-const { run: unpause, canRun, isRunning, isRestricted } = useXoVmUnpauseJob(() => [vm])
+const { run: unpause, isRunning, isRestricted } = useXoVmUnpauseJob(() => [vm])
 
 const isPaused = computed(() => isVmAllowingOperation(vm, VM_OPERATIONS.UNPAUSE))
 

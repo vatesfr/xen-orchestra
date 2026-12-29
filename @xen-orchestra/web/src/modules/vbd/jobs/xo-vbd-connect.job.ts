@@ -33,13 +33,15 @@ export const useXoVbdConnectJob = defineJob('vbd.connect', [xoVbdsArg, xoOptiona
     },
 
     validate: (isRunning, vbds: FrontXoVbd[], vm: FrontXoVm | undefined) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:connect:in-progress'))
+      }
+
       if (!vbds || vbds.length === 0) {
         throw new JobError(t('job:vbd-connect:missing-vbd'))
       }
 
-      if (isRunning) {
-        throw new JobRunningError(t('job:connect:in-progress'))
-      }
+      requirePrivilege({ resource: 'vbd', action: 'connect', objects: vbds, knownFields: vbdFields })
 
       if (vbds.some(vbd => vbd.attached)) {
         throw new JobError(t('job:vbd-connect:vbd-already-connected'))
@@ -52,8 +54,6 @@ export const useXoVbdConnectJob = defineJob('vbd.connect', [xoVbdsArg, xoOptiona
       if (!vm.managementAgentDetected || !vm.pvDriversDetected) {
         throw new JobError(t('vm-tools-missing'))
       }
-
-      requirePrivilege({ resource: 'vbd', action: 'connect', objects: vbds, knownFields: vbdFields })
     },
   }
 })

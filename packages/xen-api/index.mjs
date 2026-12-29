@@ -133,6 +133,9 @@ function nodeRequest(url, { body, headers, maxRedirects = 5, signal, timeout, ..
 // in seconds!
 const EVENT_TIMEOUT = 60
 
+// in milliseconds, a bit more than the long poll
+const EVENT_RESPONSE_TIMEOUT = EVENT_TIMEOUT * 1e3 * 1.1
+
 // ===================================================================
 
 const { defineProperties, defineProperty, freeze, keys: getKeys } = Object
@@ -1071,7 +1074,7 @@ export class Xapi extends EventEmitter {
   // Private
   // ===========================================================================
 
-  async _call(method, args = [], timeout = this._callTimeout(method, args)) {
+  async _call(method, args = [], timeout = this._callTimeout(method, args), requestOpts) {
     // it pass server's credentials as param
     const obfuscated =
       method === 'session.login_with_password' ? '* obfuscated *' : Obfuscate.replace(args, '* obfuscated *')
@@ -1091,14 +1094,24 @@ export class Xapi extends EventEmitter {
     const callId = Math.random().toString(36).slice(2)
     const startTime = Date.now()
     debug(`${this._humanId}: ${method} started`, { callId, args: obfuscated })
+
+    // a call which fails (e.g. the timeout below) does not stop its request:
+    // without this signal, the response would keep being downloaded in the
+    // background, taking bandwidth from the next calls on a slow link
+    const controller = new AbortController()
     try {
-      const result = await pTimeout.call(this._addSyncStackTrace(this._transport(method, args)), timeout)
+      const result = await pTimeout.call(
+        this._addSyncStackTrace(this._transport(method, args, { ...requestOpts, signal: controller.signal })),
+        timeout
+      )
 
       const duration = Date.now() - startTime
       debug(`${this._humanId}: ${method} succeeded after ${ms(duration)}`, { callId, result })
 
       return result
     } catch (error) {
+      controller.abort()
+
       const duration = Date.now() - startTime
 
       debug(`${this._humanId}: ${method} failed after ${ms(duration)}`, { callId, error })
@@ -1646,9 +1659,14 @@ export class Xapi extends EventEmitter {
       const types = this._watchedTypes ?? this._types
 
       // initial fetch
-      await this._refreshCachedRecords(types)
+      //
+      // not the messages: the token returned by `event.inject` has a message
+      // generation of 0, so the first `event.from` returns them all (up to
+      // 10,000, a few MB) and fetching them here would download them twice
+      await this._refreshCachedRecords(types.filter(type => type !== 'message'))
       this._resolveObjectsFetched()
       this._resolveObjectsFetched = undefined
+      let messagesFetched = false
 
       // event loop
       const debounce = this._debounce
@@ -1669,7 +1687,16 @@ export class Xapi extends EventEmitter {
               fromToken,
               EVENT_TIMEOUT + 0.1, // must be float for XML-RPC transport
             ],
-            EVENT_TIMEOUT * 1e3 * 1.1
+            // the response can be large (all the messages of the pool after
+            // connecting, a burst of changes) and take minutes on a slow link:
+            // limiting its total duration to the long poll made XO resync
+            // forever, the total timeout is now only a safety net
+            //
+            // XAPI only sends the headers once the events are ready, so an
+            // unresponsive host is detected by `headersTimeout`, and a stalled
+            // transfer by `bodyTimeout` (inactivity)
+            60 * 60 * 1e3,
+            { headersTimeout: EVENT_RESPONSE_TIMEOUT, bodyTimeout: EVENT_RESPONSE_TIMEOUT }
           )
           this._lastEventFetchedTimestamp = Date.now()
           this._watchEventsError = undefined
@@ -1723,6 +1750,21 @@ export class Xapi extends EventEmitter {
         }
 
         fromToken = result.token
+
+        if (!messagesFetched) {
+          messagesFetched = true
+
+          // cached messages (from a previous sync) which are not in this first
+          // response no longer exist
+          const refs = new Set(result.events.map(event => event.ref))
+          const byRefs = this._objectsByRef
+          getKeys(byRefs).forEach(ref => {
+            if (byRefs[ref].$type === 'message' && !refs.has(ref)) {
+              result.events.push({ class: 'message', operation: 'del', ref })
+            }
+          })
+        }
+
         this._processEvents(result.events)
 
         // detect and fix disappearing tasks (e.g. when toolstack restarts)

@@ -117,12 +117,12 @@ describe('isRestricted', () => {
     expect(job.canRun).toBe(true)
   })
 
-  it('is not set before the drawer gives its payload', () => {
+  it('is set even before the drawer gives its payload', () => {
     currentUserMock.setAdmin(false)
 
     const job = mountCreateJob([])
 
-    expect(job.isRestricted).toBe(false)
+    expect(job.isRestricted).toBe(true)
     expect(job.canRun).toBe(false)
   })
 })

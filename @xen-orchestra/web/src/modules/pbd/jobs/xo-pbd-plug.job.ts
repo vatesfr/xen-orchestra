@@ -31,19 +31,19 @@ export const useXoPbdPlugJob = defineJob('pbd.plug', [xoPbdsArg], () => {
     },
 
     validate: (isRunning, pbds: FrontXoPbd[] | undefined) => {
-      if (!pbds || pbds.length === 0) {
-        throw new JobError(t('job:pbd-plug:missing-pbd'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:connect:in-progress'))
       }
 
-      if (pbds.some(pbd => pbd.attached)) {
-        throw new JobError(t('job:pbd-plug:pbd-connected'))
+      if (!pbds || pbds.length === 0) {
+        throw new JobError(t('job:pbd-plug:missing-pbd'))
       }
 
       requirePrivilege({ resource: 'pbd', action: 'plug', objects: pbds, knownFields: pbdFields })
+
+      if (pbds.some(pbd => pbd.attached)) {
+        throw new JobError(t('job:pbd-plug:pbd-connected'))
+      }
     },
   }
 })

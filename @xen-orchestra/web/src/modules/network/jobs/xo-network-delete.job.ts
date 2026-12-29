@@ -35,13 +35,15 @@ export const useXoNetworkDeleteJob = defineJob('network.delete', [payloadsArg], 
     },
 
     validate(isRunning, networks: FrontXoNetwork[]) {
+      if (isRunning) {
+        throw new JobRunningError(t('job:delete:in-progress'))
+      }
+
       if (!networks || networks.length === 0) {
         throw new JobError(t('job:arg:missing-payload'))
       }
 
-      if (isRunning) {
-        throw new JobRunningError(t('job:delete:in-progress'))
-      }
+      requirePrivilege({ resource: 'network', action: 'delete', objects: networks, knownFields: networkFields })
 
       const nPhysicalPif = networks.reduce(
         (count, network) =>
@@ -65,8 +67,6 @@ export const useXoNetworkDeleteJob = defineJob('network.delete', [payloadsArg], 
           NETWORK_DELETE_ERROR.VIFS_IN_USE
         )
       }
-
-      requirePrivilege({ resource: 'network', action: 'delete', objects: networks, knownFields: networkFields })
     },
   }
 })

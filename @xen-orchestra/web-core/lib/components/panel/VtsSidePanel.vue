@@ -45,7 +45,7 @@ import VtsResizeHandle from '@core/components/resize-handle/VtsResizeHandle.vue'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
-import { PANEL_TRANSITION_DURATION, usePanelStore } from '@core/stores/panel.store.ts'
+import { PANEL_TRANSFORM_TRANSITION, usePanelStore } from '@core/stores/panel.store.ts'
 import { useUiStore } from '@core/stores/ui.store.ts'
 import { IK_INFO_SIZE, IK_MENU_ACTION_HANDLER } from '@core/utils/injection-keys.util.ts'
 import { computed, provide, watch } from 'vue'
@@ -75,8 +75,6 @@ const { t } = useI18n()
 const showResizeHandle = computed(() => !uiStore.isSmall && panelStore.isExpanded)
 
 const transform = computed(() => (panelStore.isExpanded ? 'none' : `translateX(${panelStore.cssHorizontalOffset})`))
-
-const transformTransition = `transform ${PANEL_TRANSITION_DURATION}ms`
 
 provide(IK_INFO_SIZE, 'small')
 
@@ -115,7 +113,7 @@ function handleClose() {
 .vts-side-panel {
   .panel {
     width: v-bind('panelStore.cssWidth');
-    transition: v-bind(transformTransition);
+    transition: v-bind(PANEL_TRANSFORM_TRANSITION);
   }
 
   &:not(.mobile) {

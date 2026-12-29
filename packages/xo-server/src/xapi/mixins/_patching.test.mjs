@@ -161,6 +161,9 @@ class FakeXapi {
     return JSON.stringify(this.linstorHealth)
   }
 
+  // no VM with a refused serial port by default
+  _assertNoInvalidHvmSerial() {}
+
   async _updateLinstorPackages() {
     this.steps.push('linstor')
     this.linstorEvents.push('update')
@@ -325,6 +328,19 @@ describe('rollingPoolUpdate', function () {
       resources: {},
       errors: [{ code: 0x1020000, name: 'host-B', status: 'OFFLINE' }],
     }
+
+    it('is left alone when a VM has an invalid hvm_serial', async function () {
+      const xapi = new FakeXapi([1, 2, 0], { linstor: true })
+      xapi._assertNoInvalidHvmSerial = () => {
+        throw incorrectState({ actual: [], expected: [], object: 'pool-1', property: 'vmsInvalidHvmSerial' })
+      }
+
+      const error = await rollingPoolUpdate(xapi)
+
+      assert.ok(incorrectState.is(error, { property: 'vmsInvalidHvmSerial' }), error)
+      assert.deepEqual(xapi.linstorEvents, [])
+      assert.deepEqual(xapi.steps, [])
+    })
 
     it('refuses a pool whose LINSTOR is not healthy, before touching it', async function () {
       const xapi = new FakeXapi([1, 2, 0], { linstor: true })

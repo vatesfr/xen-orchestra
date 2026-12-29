@@ -8,7 +8,7 @@ import { toComputed } from '@core/utils/to-computed.util.ts'
 import { computed, type MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-type TaskFilterableData = Pick<Task, 'status' | 'tag' | 'userName'> & { name: string }
+type TaskFilterableData = Pick<Task, 'id' | 'status' | 'tag' | 'userName'> & { name: string; object?: string }
 
 export function useTaskQueryBuilder(
   id: string,
@@ -23,7 +23,14 @@ export function useTaskQueryBuilder(
     () =>
       new Map(
         flattenTaskTree(tasks.value).map<[TaskFilterableData, Task]>(task => [
-          { name: getTaskLabel(task), status: task.status, tag: task.tag, userName: task.userName },
+          {
+            id: task.id,
+            name: getTaskLabel(task),
+            object: task.object?.text,
+            status: task.status,
+            tag: task.tag,
+            userName: task.userName,
+          },
           task,
         ])
       )
@@ -45,8 +52,11 @@ export function useTaskQueryBuilder(
 
   const hasTaskUsers = computed(() => filterableTasks.value.some(task => task.userName !== undefined))
 
-  const { tag, userName, ...staticSchema } = useQueryBuilderSchema<TaskFilterableData>({
+  const hasTaskObjects = computed(() => filterableTasks.value.some(task => task.object !== undefined))
+
+  const { tag, userName, object, ...staticSchema } = useQueryBuilderSchema<TaskFilterableData>({
     '': useStringSchema(t('any-property')),
+    id: useStringSchema(t('id')),
     name: useStringSchema(t('name')),
     status: useStringSchema(t('status'), {
       pending: t('in-progress'),
@@ -55,12 +65,14 @@ export function useTaskQueryBuilder(
     }),
     tag: useStringSchema(t('task-type')),
     userName: useStringSchema(t('user')),
+    object: useStringSchema(t('object')),
   })
 
   const schema = computed<QueryBuilderSchema>(() => ({
     ...staticSchema,
     ...(hasTaskTypes.value && { tag }),
     ...(hasTaskUsers.value && { userName }),
+    ...(hasTaskObjects.value && { object }),
   }))
 
   return { items, filter, searchBindings, schema }

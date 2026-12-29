@@ -504,6 +504,11 @@ export interface Xapi {
       forceDeleteDefaultTemplate?: boolean
     }
   ): Promise<void>
+  /**
+   * enables CBT on every disk of the VM: every disk is tried, then the failures are thrown
+   * together as an `AggregateError` (`SR_OPERATION_NOT_SUPPORTED` on an SR without CBT, e.g. XOSTOR)
+   */
+  VM_enableCbt(vmRef: XenApiVm['$ref']): Promise<void>
   getResource(
     pathname: string,
     params?: { host?: XenApiHost; query?: Record<string, unknown>; task?: boolean | XenApiTask['$ref'] }

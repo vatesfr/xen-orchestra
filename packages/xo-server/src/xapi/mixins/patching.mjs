@@ -1137,6 +1137,9 @@ const methods = {
       }
     }
 
+    // also checked by the reboot, but the LINSTOR packages are updated before it
+    this._assertNoInvalidHvmSerial()
+
     // the LINSTOR packages are updated on every host and the XOSTOR services
     // restarted before the first reboot. That restart must not happen for a
     // run refused by one of the guards above, nor when no host needs an update,

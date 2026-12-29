@@ -1103,3 +1103,67 @@ describe('with the cleanup skipped', () => {
     )
   })
 })
+
+describe('_snapshot() enables CBT before the snapshot when the snapshot data must be purged', () => {
+  const makeCbtRunner = ({ enableCbt, cbtDestroySnapshotData = true }) => {
+    const calls = []
+    const runner = makeRunner({
+      _jobId: 'job-1',
+      scheduleId: 'schedule-1',
+      _settings: { bypassVdiChainsCheck: true, cbtDestroySnapshotData },
+      _getSnapshotNameLabel: () => 'snapshot-name',
+      _vm: {
+        $ref: 'vm-ref',
+        uuid: 'vm-uuid',
+        $snapshot: async () => {
+          calls.push('snapshot')
+          return 'snapshot-ref'
+        },
+      },
+      _xapi: {
+        VM_enableCbt: async vmRef => {
+          calls.push(`enableCbt:${vmRef}`)
+          return enableCbt()
+        },
+        VM_getDisks: async () => [],
+        setFieldEntries: async () => {},
+        setFieldEntry: async () => {},
+        getField: async () => [],
+        getRecords: async () => [],
+        getRecord: async (type, ref) => ({ $ref: ref, uuid: 'snapshot-uuid', set_name_label: async () => {} }),
+      },
+      _mustDoSnapshot: async () => true,
+    })
+    return { runner, calls }
+  }
+
+  it('enables CBT on the VM before taking the snapshot', async () => {
+    const { runner, calls } = makeCbtRunner({ enableCbt: async () => {} })
+
+    await Task.run({ onProgress() {} }, () => runner._snapshot())
+
+    assert.deepEqual(calls, ['enableCbt:vm-ref', 'snapshot'])
+    assert.equal(runner._exportedVm.$ref, 'snapshot-ref')
+  })
+
+  it('still takes the snapshot when CBT cannot be enabled', async () => {
+    const { runner, calls } = makeCbtRunner({
+      enableCbt: async () => {
+        throw Object.assign(new Error('aggregated'), { errors: [new Error('SR_OPERATION_NOT_SUPPORTED')] })
+      },
+    })
+
+    await Task.run({ onProgress() {} }, () => runner._snapshot())
+
+    assert.deepEqual(calls, ['enableCbt:vm-ref', 'snapshot'])
+    assert.equal(runner._exportedVm.$ref, 'snapshot-ref')
+  })
+
+  it('does not enable CBT when the snapshot data is kept', async () => {
+    const { runner, calls } = makeCbtRunner({ enableCbt: async () => {}, cbtDestroySnapshotData: false })
+
+    await Task.run({ onProgress() {} }, () => runner._snapshot())
+
+    assert.deepEqual(calls, ['snapshot'])
+  })
+})

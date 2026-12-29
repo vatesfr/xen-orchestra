@@ -20,19 +20,19 @@ export const useXoHostForgetJob = defineJob('host.forget', [xoHostArg], () => {
     },
 
     validate: (isRunning, host: FrontXoHost | undefined) => {
-      if (!host) {
-        throw new JobError(t('job:host-forget:missing-host'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:host-forget:in-progress'))
       }
 
-      if (host.power_state !== HOST_POWER_STATE.HALTED) {
-        throw new JobError(t('job:host-forget:bad-power-state'))
+      if (!host) {
+        throw new JobError(t('job:host-forget:missing-host'))
       }
 
       requirePrivilege({ resource: 'host', action: 'forget', objects: host, knownFields: hostFields })
+
+      if (host.power_state !== HOST_POWER_STATE.HALTED) {
+        throw new JobError(t('job:host-forget:bad-power-state'))
+      }
     },
   }
 })

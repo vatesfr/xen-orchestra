@@ -122,3 +122,79 @@ describe('run', () => {
     await expect(job.run()).rejects.toBeInstanceOf(JobRestrictedError)
   })
 })
+
+type TestItem = { id: string }
+
+const itemArg = defineJobArg({ identify: (item: TestItem) => item.id, toArray: false })
+
+const useItemJob = defineJob('item', [itemArg], () => ({
+  run: () => new Promise<void>(() => {}),
+  validate(isRunning, item) {
+    if (item === undefined) {
+      throw new JobError('Missing item')
+    }
+
+    if (isRunning) {
+      throw new JobRunningError('Running')
+    }
+  },
+}))
+
+function mountItemJob(item: MaybeRefOrGetter<TestItem | undefined>) {
+  return mountComposable(() => useItemJob(item)).wrapper.vm
+}
+
+describe('undefined argument', () => {
+  it('reports the validation error instead of calling identify', () => {
+    expect(mountItemJob(undefined).errorMessage).toBe('Missing item')
+  })
+
+  it('is running while a run started with the same undefined argument lasts', async () => {
+    const useOptionalItemJob = defineJob('optional-item', [itemArg], () => ({
+      run: () => new Promise<void>(() => {}),
+      validate(isRunning) {
+        if (isRunning) {
+          throw new JobRunningError('Running')
+        }
+      },
+    }))
+
+    const job = mountComposable(() => useOptionalItemJob(undefined)).wrapper.vm
+
+    void job.run()
+    await nextTick()
+
+    expect(job.isRunning).toBe(true)
+  })
+
+  it('is running while a run started with the same undefined primitive argument lasts', async () => {
+    const primitiveArg = defineJobArg<string>({ identify: true, toArray: false })
+
+    const usePrimitiveJob = defineJob('primitive', [primitiveArg], () => ({
+      run: () => new Promise<void>(() => {}),
+      validate(isRunning) {
+        if (isRunning) {
+          throw new JobRunningError('Running')
+        }
+      },
+    }))
+
+    const job = mountComposable(() => usePrimitiveJob(undefined)).wrapper.vm
+
+    void job.run()
+    await nextTick()
+
+    expect(job.isRunning).toBe(true)
+  })
+
+  it('identifies the argument once it is defined', async () => {
+    const item = ref<TestItem>()
+    const job = mountItemJob(item)
+
+    item.value = { id: 'item-1' }
+    void job.run()
+    await nextTick()
+
+    expect(job.isRunning).toBe(true)
+  })
+})

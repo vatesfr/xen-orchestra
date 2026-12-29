@@ -34,15 +34,18 @@ export const useXoServerDisconnectJob = defineJob('server.disconnect', [xoServer
       if (isRunning) {
         throw new JobRunningError(t('job:disconnect:in-progress'))
       }
+
       if (serverIds.length === 0 || serverIds.some(id => id.value === '')) {
         throw new JobError(t('job:server-disconnect:missing-server'))
       }
+
       const servers = getServersByIds(serverIds.map(id => id.value))
+
+      requirePrivilege({ resource: 'server', action: 'disconnect', objects: servers, knownFields: serverFields })
+
       if (servers.some(server => server.status !== 'connected')) {
         throw new JobError(t('job:server-disconnect:server-disconnected'))
       }
-
-      requirePrivilege({ resource: 'server', action: 'disconnect', objects: servers, knownFields: serverFields })
     },
   }
 })

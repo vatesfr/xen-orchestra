@@ -1,8 +1,8 @@
 import { type FrontXoHost, useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
+import { usePoolJoinableHosts } from '@/modules/pool/composables/use-pool-joinable-hosts.composable.ts'
 import { type PoolAddHostPayload, useXoPoolAddHostJob } from '@/modules/pool/jobs/xo-pool-add-host.job.ts'
 import { type FrontXoPool, useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { useXoServerForgetJob } from '@/modules/server/jobs/xo-server-forget.job.ts'
-import { useXoServerCollection } from '@/modules/server/remote-resources/use-xo-server-collection.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
@@ -18,7 +18,7 @@ export function usePoolExistingHost(rawPoolId: MaybeRefOrGetter<FrontXoPool['id'
   const pool = computed(() => getPoolById(poolId.value))
 
   const { getHostById } = useXoHostCollection()
-  const { serverByPool } = useXoServerCollection()
+  const { getSourceServer, areJoinableHostsRestricted } = usePoolJoinableHosts()
 
   const serverId = ref<XoServer['id']>('' as XoServer['id'])
   const addHostPayload = ref<PoolAddHostPayload>()
@@ -29,8 +29,12 @@ export function usePoolExistingHost(rawPoolId: MaybeRefOrGetter<FrontXoPool['id'
     isRunning: isAddingExistingHost,
     canRun: canAddExistingHost,
     errorMessage: addExistingHostErrorMessage,
-    isRestricted: isAddExistingHostRestricted,
+    isRestricted: isAddHostRestricted,
   } = useXoPoolAddHostJob(pool, addHostPayload)
+
+  const isAddExistingHostRestricted = computed(
+    () => isAddHostRestricted.value || areJoinableHostsRestricted(poolId.value)
+  )
 
   const { open } = useOverlay({
     component: () => import('@/modules/pool/components/drawer/PoolExistingHostDrawer.vue'),
@@ -40,8 +44,8 @@ export function usePoolExistingHost(rawPoolId: MaybeRefOrGetter<FrontXoPool['id'
           return KEEP_OVERLAY_OPEN
         }
 
-        const hostPoolId = getHostById(hostId)?.$pool
-        const sourceServerId = hostPoolId !== undefined ? serverByPool.value.get(hostPoolId)?.[0]?.id : undefined
+        const host = getHostById(hostId)
+        const sourceServerId = host === undefined ? undefined : getSourceServer(host)?.id
 
         addHostPayload.value = { hostId }
 

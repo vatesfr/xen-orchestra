@@ -21,7 +21,7 @@ export class AggregatedFullXapiWriter extends AbstractAggregatedXapiWriter {
   // delete replica if not using deleteFirst
   async afterBackup() {
     if (!this.props.settings.deleteFirst) {
-      await runCleanupStep('retention', () => this.deleteOldReplicas())
+      await runCleanupStep('destination retention', () => this.deleteOldReplicas())
     }
     await Promise.all(this.writers.map(writer => writer.afterBackup()))
   }

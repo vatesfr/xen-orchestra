@@ -164,6 +164,20 @@ describe('size on disk', () => {
   })
 })
 
+describe('transferred size', () => {
+  it('forwards transferredSize', () => {
+    const formatted = formatVmBackupAt(metadataOf({ size: 100, transferredSize: 42 }), FILENAME, REPOSITORY)
+
+    assert.equal(formatted.size, 100)
+    assert.equal(formatted.transferredSize, 42)
+  })
+
+  // `size` may have been rewritten by a merge: it is not a reliable transferred size
+  it('is unknown for a backup written before it was recorded, even with a size', () => {
+    assert.equal(formatVmBackupAt(metadataOf({ size: 100 }), FILENAME, REPOSITORY).transferredSize, undefined)
+  })
+})
+
 describe('is differencing', () => {
   const isVhdDifferencingOf = metadata => {
     const { disks } = formatVmBackupAt(metadata, FILENAME, REPOSITORY)

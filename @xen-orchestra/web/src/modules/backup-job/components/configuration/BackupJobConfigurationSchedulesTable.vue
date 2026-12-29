@@ -10,11 +10,11 @@
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow v-for="schedule of paginatedSchedules" :key="schedule.id">
+      <VtsTableBody v-slot="{ item: schedule }" :items="paginatedSchedules" :get-item-id="schedule => schedule.id">
+        <VtsRow>
           <BodyCells :item="schedule" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
   </div>
 </template>
@@ -31,6 +31,7 @@ import { getScheduleNextRun } from '@/modules/schedule/utils/xo-schedule.util.ts
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
@@ -78,9 +79,13 @@ const scheduleSort = useTableSort({
   queryParam: 'backup-job-schedules.sort',
 })
 
-const { pageRecords: paginatedSchedules, paginationBindings } = usePagination('backup-job-schedules', filteredSchedules, {
-  sort: scheduleSort,
-})
+const { pageRecords: paginatedSchedules, paginationBindings } = usePagination(
+  'backup-job-schedules',
+  filteredSchedules,
+  {
+    sort: scheduleSort,
+  }
+)
 
 const state = useTableState({
   busy: () => !areSchedulesReady.value,

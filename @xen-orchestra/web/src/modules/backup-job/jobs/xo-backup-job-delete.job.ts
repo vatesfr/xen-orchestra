@@ -23,15 +23,15 @@ export const useXoBackupJobDeleteJob = defineJob('backup-job.delete', [xoBackupJ
     },
 
     validate: (isRunning, backupJobs: FrontAnyXoBackupJob[] | undefined) => {
-      if (!backupJobs || backupJobs.length === 0) {
-        throw new JobError(t('job:backup-job-delete:missing-backup-job'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:backup-job-delete:in-progress'))
       }
 
       requireAdmin()
+
+      if (!backupJobs || backupJobs.length === 0) {
+        throw new JobError(t('job:backup-job-delete:missing-backup-job'))
+      }
     },
   }
 })

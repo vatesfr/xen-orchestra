@@ -81,6 +81,7 @@ export function formatVmBackup(backup) {
     scheduleId: backup.scheduleId,
     size: backup.size,
     sizeOnDisk: getVmBackupSizeOnDisk(backup),
+    transferredSize: backup.transferredSize,
     timestamp: backup.timestamp,
     vm: {
       uuid: backup.vm.uuid,
