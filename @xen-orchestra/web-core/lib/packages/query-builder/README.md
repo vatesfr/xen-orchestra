@@ -336,8 +336,8 @@ Query Builder supports these operators out of the box:
 | `greaterThanOrEqual` | Numeric comparison >=             | Yes           | `price:>=100`           |
 | `lessThan`           | Numeric comparison <              | Yes           | `price:<100`            |
 | `lessThanOrEqual`    | Numeric comparison <=             | Yes           | `price:<=100`           |
-| `isEmpty`            | Value is empty/null               | No            | `description?`          |
-| `isNotEmpty`         | Value is not empty/null           | No            | `!description?`         |
+| `isEmpty`            | Value is falsy ('', 0, false)     | No            | `!description?`         |
+| `isNotEmpty`         | Value is truthy                   | No            | `description?`          |
 
 ## Vue Components
 
