@@ -39,13 +39,15 @@
 - [XO6/RBAC] Show "Permission required" on an action the user is not allowed to run, even when the state of the object also prevents it (PR [#11113](https://github.com/vatesfr/xen-orchestra/pull/11113))
 - [XO5] Deleting a task from XO5 no longer fails with `cross-site request rejected` [Forum#12618](https://xcp-ng.org/forum/topic/12618/error-cross-site-request-rejected) (PR [#11097](https://github.com/vatesfr/xen-orchestra/pull/11097))
 - [XO6/User/Group] The users and groups cards of the side panel no longer show "0" and "No users attached" or "No group attached" while they load (PR [#11125](https://github.com/vatesfr/xen-orchestra/pull/11125))
+- [Backups] A backup whose metadata could not be read during the cleanup (e.g. temporary storage error) is no longer deleted along with its disks: the cleanup of the VM is postponed to the next run (PR [#11137](https://github.com/vatesfr/xen-orchestra/pull/11137))
 - [XO6/Tables] Tables and task lists with thousands of rows no longer freeze or crash the browser when all their rows are shown (PR [#11132](https://github.com/vatesfr/xen-orchestra/pull/11132))
 - [Backups/Reports] Fix the backup reports not sent by XMPP when the `transport-email` plugin is not enabled, and not sent to Slack and Icinga 2 when XMPP recipients are configured but the `transport-xmpp` plugin is not enabled (PR [#11150](https://github.com/vatesfr/xen-orchestra/pull/11150))
 - [Servers] Connecting to a pool no longer downloads all its messages twice: up to 5 MB less per connection, which matters on slow links (PR [#11062](https://github.com/vatesfr/xen-orchestra/pull/11062))
 - [XO6/Treeview] The outline of the item focused with the keyboard is no longer cut off at the bottom (PR [#11159](https://github.com/vatesfr/xen-orchestra/pull/11159))
 - [Usage report] The users added and removed since the previous report are now listed, instead of always showing "No added users!" and "No removed users!" (PR [#11151](https://github.com/vatesfr/xen-orchestra/pull/11151))
 - [Plugins/Load balancer] In density mode, a host running a VM with one of the "Ignored VM tags" is no longer evacuated and shut down, and a host which cannot be emptied no longer prevents the next ones from being emptied (PR [#11148](https://github.com/vatesfr/xen-orchestra/pull/11148))
-- [Self Service] A VM can be reverted to a snapshot, or its resources reduced, when its resource set is already over its limits, as long as it does not need more resources (Issue [#8615](https://github.com/vatesfr/xen-orchestra/issues/8615))
+- [Console] A user with RBAC privileges can open the consoles of the VMs and hosts, with the `console` action of the `vm` and `host` resources. Without it, the console tab is shown as restricted (PR [#11115](https://github.com/vatesfr/xen-orchestra/pull/11115))
+- [Self Service] A VM can be reverted to a snapshot, or its resources reduced, when its resource set is already over its limits, as long as it does not need more resources (Issue [#8615](https://github.com/vatesfr/xen-orchestra/issues/8615), PR [#11161](https://github.com/vatesfr/xen-orchestra/pull/11161))
 
 ### Packages to release
 
