@@ -1,6 +1,8 @@
 import { fetchGet } from '@/shared/utils/fetch.util.ts'
 
+const topologies = ['unknown', 'uplink', 'configuration', 'local', 'private'] as const
 export type StrictAdmissionSnapshot = {
+  migration?: { topology: (typeof topologies)[number]; blockedVifs: number }
   networkId: string
   poolId: string
   total: number
@@ -16,7 +18,7 @@ export async function checkVifLocking(poolId: string, networkId: string) {
   const snapshot = await fetchGet<StrictAdmissionSnapshot>(
     `plugins/vdf/pools/${encodeURIComponent(poolId)}/networks/${encodeURIComponent(networkId)}/strict_admission`
   )
-  const { total, inherited, excluded, eligible, blockers } = snapshot
+  const { total, inherited, excluded, eligible, blockers, migration } = snapshot
 
   if (
     snapshot.poolId !== poolId ||
@@ -25,6 +27,12 @@ export async function checkVifLocking(poolId: string, networkId: string) {
     !Array.isArray(blockers) ||
     total !== inherited + excluded + blockers.length ||
     eligible !== (blockers.length === 0) ||
+    (migration !== undefined &&
+      (migration === null ||
+        !topologies.includes(migration.topology) ||
+        !Number.isSafeInteger(migration.blockedVifs) ||
+        migration.blockedVifs < total - inherited ||
+        migration.blockedVifs > total)) ||
     !blockers.every(
       ({ id, mode }) => typeof id === 'string' && id.trim() && ['locked', 'unlocked', 'unknown'].includes(mode)
     ) ||

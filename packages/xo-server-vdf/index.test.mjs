@@ -1838,6 +1838,7 @@ describe('strict admission VIF preflight (vdf#142)', () => {
       result: {
         poolId: POOL,
         networkId: 'net',
+        migration: { topology: 'unknown', blockedVifs: 6 },
         eligible: false,
         total: 6,
         inherited: 1,
@@ -1861,6 +1862,7 @@ describe('strict admission VIF preflight (vdf#142)', () => {
     assert.deepEqual((await check(data.xo)).result, {
       poolId: POOL,
       networkId: 'net',
+      migration: { topology: 'unknown', blockedVifs: 2 },
       eligible: true,
       total: 2,
       inherited: 1,
@@ -1870,6 +1872,45 @@ describe('strict admission VIF preflight (vdf#142)', () => {
     data.after.VIFs = []
     data.records = {}
     assert.equal((await check(data.xo)).result.eligible, true)
+  })
+
+  test('distinguishes placement hints, private topology and VIF restrictions without extra calls', async t => {
+    const data = await inventory(t)
+    const { network, vif, xo } = data
+    Object.assign(network, {
+      PIFs: [],
+      tags: [],
+      managed: true,
+      default_locking_mode: 'disabled',
+      other_config: { 'vdf:strict': 'true' },
+    })
+    Object.assign(vif, { trunks: [], other_config: {} })
+    const verify = async (topology, blockedVifs = 0) => {
+      data.calls.length = 0
+      const { result } = await check(xo)
+      assert.deepEqual(result.migration, { topology, blockedVifs })
+      assert.equal(result.eligible, true)
+      assert.equal(data.calls.length, 3)
+    }
+    await verify('local')
+    network.other_config.assume_network_is_shared = 'true'
+    await verify('private')
+    vif.trunks = [9]
+    await verify('private', 1)
+    vif.trunks = []
+    vif.other_config = { 'vdf:locking': 'locked' }
+    await verify('private', 1)
+    vif.other_config = {}
+    network.tags = ['vdf:unprotected']
+    await verify('configuration')
+    network.tags = []
+    network.default_locking_mode = 'unlocked'
+    await verify('configuration')
+    network.PIFs = ['OpaqueRef:pif']
+    await verify('uplink')
+    data.calls.length = 0
+    data.after = { ...network, PIFs: [] }
+    assert.equal((await check(xo)).status, 409)
   })
 
   test('only XO administrators may request the full inventory', async t => {

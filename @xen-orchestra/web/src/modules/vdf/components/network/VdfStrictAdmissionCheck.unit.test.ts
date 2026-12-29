@@ -180,6 +180,21 @@ describe('full XAPI locking mode check', () => {
     expect(section.find('button').exists()).toBe(false)
   })
 
+  it('shows the strict migration limits only after a complete administrator check', async () => {
+    get.mockResolvedValue({ ...snapshot, migration: { topology: 'local', blockedVifs: 2 } })
+    const section = await openCheck()
+    expect(section.text()).not.toContain(t('firewall:network:strict:move:title'))
+    await section.get('button').trigger('click')
+    await flushPromises()
+    expect(section.text()).toContain(t('firewall:network:strict:move:local'))
+    expect(section.text()).toContain(t('firewall:network:strict:move:vifs', { n: 2 }))
+    get.mockResolvedValue({ ...snapshot, migration: { topology: 'private', blockedVifs: 0 } })
+    await section.get('button').trigger('click')
+    await flushPromises()
+    expect(section.text()).toContain(t('firewall:network:strict:full:error'))
+    expect(section.text()).not.toContain(t('firewall:network:strict:move:title'))
+  })
+
   it('discards a clean snapshot when a VIF locking mode changes', async () => {
     vifs.value = [createVif()]
     get.mockResolvedValue({ ...snapshot, eligible: true, total: 2, blockers: [] })

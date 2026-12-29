@@ -35,6 +35,7 @@ import {
   runningVmRecords,
   serialize,
   supportsVdfLock,
+  UNPROTECTED_TAG,
   VDF_LOCKING_KEY,
   vdfLockEnforcement,
   vmProtections,
@@ -2675,6 +2676,16 @@ class VdfPlugin {
       if (before.uuid !== networkId) {
         return changed()
       }
+      // Describe static prerequisites only. An XAPI placement hint neither
+      // extends L2 nor satisfies the HA planner's physical network checks.
+      const topology = record => ({
+        pifs: Array.isArray(record.PIFs) ? new Set(record.PIFs) : undefined,
+        strict: record.other_config?.['vdf:strict'],
+        shared: record.other_config?.assume_network_is_shared,
+        managed: record.managed,
+        unprotected: Array.isArray(record.tags) ? record.tags.includes(UNPROTECTED_TAG) : undefined,
+      })
+      const networkFacts = topology(before)
       const members = new Set(before.VIFs)
       if (members.size !== before.VIFs.length || !before.VIFs.every(validRef)) {
         return unavailable()
@@ -2698,6 +2709,7 @@ class VdfPlugin {
         xapi.pool.uuid !== poolId ||
         after.uuid !== networkId ||
         after.default_locking_mode !== before.default_locking_mode ||
+        !isDeepStrictEqual(networkFacts, topology(after)) ||
         after.VIFs.length !== members.size ||
         !isDeepStrictEqual(new Set(after.VIFs), members)
       ) {
@@ -2705,6 +2717,7 @@ class VdfPlugin {
       }
 
       let inherited = 0
+      let migrationBlockers = 0
       let excluded = 0
       const blockers = []
       const ids = new Set()
@@ -2723,6 +2736,17 @@ class VdfPlugin {
           return unavailable()
         }
         ids.add(id)
+        if (
+          mode !== 'network_default' ||
+          !Array.isArray(vif.trunks) ||
+          vif.trunks.length !== 0 ||
+          vif.other_config == null ||
+          typeof vif.other_config !== 'object' ||
+          Array.isArray(vif.other_config) ||
+          vif.other_config[VDF_LOCKING_KEY] === 'locked'
+        ) {
+          migrationBlockers++
+        }
         if (mode === 'network_default') {
           inherited++
         } else if (mode === 'disabled') {
@@ -2735,7 +2759,33 @@ class VdfPlugin {
         return unavailable()
       }
       blockers.sort((a, b) => a.id.localeCompare(b.id))
-      return { poolId, networkId, eligible: blockers.length === 0, total: ids.size, inherited, excluded, blockers }
+      const { pifs, strict, shared, managed, unprotected } = networkFacts
+      let topologyStatus = 'unknown'
+      if (pifs?.size > 0) {
+        topologyStatus = 'uplink'
+      } else if (
+        pifs !== undefined &&
+        unprotected !== undefined &&
+        typeof managed === 'boolean' &&
+        before.default_locking_mode != null &&
+        before.other_config != null
+      ) {
+        if (strict !== 'true' || unprotected || before.default_locking_mode !== 'disabled') {
+          topologyStatus = 'configuration'
+        } else {
+          topologyStatus = managed && shared !== 'true' ? 'local' : 'private'
+        }
+      }
+      return {
+        poolId,
+        networkId,
+        eligible: blockers.length === 0,
+        total: ids.size,
+        inherited,
+        excluded,
+        blockers,
+        migration: { topology: topologyStatus, blockedVifs: migrationBlockers },
+      }
     } catch {
       return unavailable()
     }

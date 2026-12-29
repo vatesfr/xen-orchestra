@@ -49,6 +49,15 @@
             </li>
           </ul>
         </template>
+        <template v-if="snapshot">
+          <strong>{{ t('firewall:network:strict:move:title') }}</strong>
+          <UiInfo :accent="snapshot.data.migration?.topology === 'private' ? 'muted' : 'warning'" wrap>
+            {{ t(`firewall:network:strict:move:${snapshot.data.migration?.topology ?? 'unknown'}`) }}
+          </UiInfo>
+          <span v-if="snapshot.data.migration?.blockedVifs">
+            {{ t('firewall:network:strict:move:vifs', { n: snapshot.data.migration.blockedVifs }) }}
+          </span>
+        </template>
       </template>
     </div>
   </details>
