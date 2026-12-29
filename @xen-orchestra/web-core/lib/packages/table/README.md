@@ -101,6 +101,20 @@ In a `VtsTable`, render the rows with `VtsTableBody` instead of a `<tbody>` with
 </template>
 ```
 
+The `<thead>` sticks to the top of the element the table scrolls in. That element sets `--vts-table-sticky-top` when the default position doesn't suit it:
+
+- **It has a top padding**: the opposite of this padding, otherwise the rows show above the head.
+- **It has no line above it**: `0.1rem`, otherwise the top border of the head is hidden once stuck.
+
+```css
+.card-container {
+  --vts-table-sticky-top: -0.8rem;
+
+  overflow-y: auto;
+  padding: 0.8rem;
+}
+```
+
 # Sorting
 
 Create a sort with `useTableSort` and pass it to the columns set as `sort` to make columns sortable. Its `sortBy` object tells how:

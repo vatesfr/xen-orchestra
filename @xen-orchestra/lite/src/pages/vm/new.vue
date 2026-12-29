@@ -952,6 +952,8 @@ watch(
   flex-direction: column;
 
   .card-container {
+    --vts-table-sticky-top: -0.8rem;
+
     flex: 1;
     min-height: 0;
     overflow-y: auto;

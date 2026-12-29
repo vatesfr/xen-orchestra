@@ -32,6 +32,8 @@ const { currentStep, summary, poolId } = useV2vWizard()
   flex-direction: column;
 
   .content {
+    --vts-table-sticky-top: -1.6rem;
+
     flex: 1;
     min-height: 0;
     overflow-y: auto;
