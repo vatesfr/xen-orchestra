@@ -288,6 +288,54 @@ class Netbox {
 
   // ---------------------------------------------------------------------------
 
+  async #syncMacAddresses(nbIfs) {
+    // Earlier 4.2 releases cannot assign a new MAC to an interface (NetBox #18363).
+    if (semver.lt(this.#netboxVersion, '4.2.2')) {
+      log.warn('Synchronizing MAC addresses requires Netbox 4.2.2 or later')
+      return
+    }
+
+    const toCreate = []
+    const toUpdate = []
+    const primaryChanges = []
+    for (const nbIf of Object.values(nbIfs)) {
+      const mac = this.getObject(nbIf.custom_fields.uuid)?.MAC?.toUpperCase()
+      const primary = nbIf.primary_mac_address
+      if (!mac || primary?.mac_address?.toUpperCase() === mac) {
+        continue
+      }
+
+      const existing = nbIf.mac_addresses?.find(address => address.mac_address.toUpperCase() === mac)
+      if (existing !== undefined) {
+        primaryChanges.push({ id: nbIf.id, primary_mac_address: existing.id })
+      } else if (primary != null) {
+        toUpdate.push({ id: primary.id, mac_address: mac })
+      } else {
+        toCreate.push({
+          mac_address: mac,
+          assigned_object_type: 'virtualization.vminterface',
+          assigned_object_id: nbIf.id,
+        })
+      }
+    }
+
+    try {
+      await this.#request('/dcim/mac-addresses/', 'PATCH', toUpdate)
+      const created = await this.#request('/dcim/mac-addresses/', 'POST', toCreate)
+      for (const mac of created) {
+        primaryChanges.push({ id: mac.assigned_object_id, primary_mac_address: mac.id })
+      }
+    } catch (error) {
+      if (error?.response?.status !== 403) {
+        throw error
+      }
+      log.warn('Cannot synchronize MAC addresses, check Netbox permissions for DCIM > MAC address')
+    }
+
+    const updated = await this.#request('/virtualization/interfaces/', 'PATCH', primaryChanges)
+    Object.assign(nbIfs, keyBy(updated, 'custom_fields.uuid'))
+  }
+
   async #synchronize(xoPools = this.#xoPools) {
     await this.#checkNetboxVersion()
     await this.#checkCustomFields()
@@ -741,6 +789,7 @@ class Netbox {
 
     log.info('Synchronizing VIFs')
 
+    const useMacObjects = this.#netboxVersion !== undefined && semver.satisfies(this.#netboxVersion, '>=4.2')
     const createNbIf = (xoVif, xoVm) => {
       const name = `eth${xoVif.device}`
       const nbVm = nbVms[xoVm.uuid]
@@ -748,7 +797,10 @@ class Netbox {
       const nbIf = {
         custom_fields: { uuid: xoVif.uuid },
         name,
-        mac_address: xoVif.MAC.toUpperCase(),
+      }
+
+      if (!useMacObjects && xoVif.MAC) {
+        nbIf.mac_address = xoVif.MAC.toUpperCase()
       }
 
       if (nbVm !== undefined) {
@@ -806,6 +858,10 @@ class Netbox {
     newIfs.push(...(await this.#request('/virtualization/interfaces/', 'POST', ifsToCreate)))
 
     Object.assign(nbIfs, keyBy(newIfs, 'custom_fields.uuid'))
+
+    if (useMacObjects) {
+      await this.#syncMacAddresses(nbIfs)
+    }
 
     // IPs ---------------------------------------------------------------------
 
