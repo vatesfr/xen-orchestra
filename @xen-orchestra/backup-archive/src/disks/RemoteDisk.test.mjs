@@ -279,6 +279,64 @@ describe('tests RemoteVhdDiskChain', { concurrency: 1 }, () => {
     assert.equal(readBlock.data.length, 2097152, 'block should be readable')
   })
 
+  for (const mode of ['file', 'directory']) {
+    const opts = { mode, useAlias: mode === 'directory' }
+    const suffix = opts.useAlias ? '.alias.vhd' : ''
+
+    test(`RemoteVhdDiskChain should list and generate its blocks in ascending order, VHD ${mode}`, async () => {
+      const chainParent = await generateVhd(`${basePath}/parent.vhd`, { ...opts, blocks: [0, 3] })
+      await generateVhd(`${basePath}/child.vhd`, {
+        ...opts,
+        header: {
+          parentUnicodeName: 'parent.vhd',
+          parentUuid: chainParent.footer.uuid,
+        },
+        blocks: [1, 3],
+      })
+
+      const parent = new RemoteVhdDisk({ handler, path: `${basePath}/parent.vhd${suffix}` })
+      const child = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd${suffix}` })
+      const diskChain = new RemoteVhdDiskChain({ disks: [parent, child] })
+      await diskChain.init({ force: false })
+
+      assert.deepEqual(diskChain.getBlockIndexes(), [0, 1, 3])
+
+      const generated = []
+      for await (const { index } of diskChain.diskBlocks()) {
+        generated.push(index)
+      }
+      assert.deepEqual(generated, [0, 1, 3])
+    })
+
+    test(`RemoteVhdDiskChain should list the blocks added after the end of a smaller parent, VHD ${mode}`, async () => {
+      const blockSize = VHDHEADER.blockSize
+      const chainParent = await generateVhd(`${basePath}/parent.vhd`, {
+        ...opts,
+        header: { maxTableEntries: 2 },
+        footer: { originalSize: 2 * blockSize, currentSize: 2 * blockSize },
+        blocks: [1],
+      })
+      await generateVhd(`${basePath}/child.vhd`, {
+        ...opts,
+        header: {
+          maxTableEntries: 4,
+          parentUnicodeName: 'parent.vhd',
+          parentUuid: chainParent.footer.uuid,
+        },
+        footer: { originalSize: 4 * blockSize, currentSize: 4 * blockSize },
+        blocks: [0, 3],
+      })
+
+      const parent = new RemoteVhdDisk({ handler, path: `${basePath}/parent.vhd${suffix}` })
+      const child = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd${suffix}` })
+      const diskChain = new RemoteVhdDiskChain({ disks: [parent, child] })
+      await diskChain.init({ force: false })
+
+      assert.deepEqual(diskChain.getBlockIndexes(), [0, 1, 3])
+      await diskChain.close()
+    })
+  }
+
   test('RemoteVhdDiskChain should closes disks on init error', async () => {
     // Create parent and child VHDs
     const chainParent = await generateVhd(`${basePath}/parent.vhd`, { blocks: [0] })
