@@ -64,6 +64,7 @@ function mountVmColumns({ defaultSort }: { defaultSort?: ColumnSort<'name' | 'vc
     })
 
     const { HeadCells } = useVmColumns({
+      columns: ['name', 'description', 'vcpus'],
       head: () => ({
         name: () => h(SortControlHead, { columnId: 'name' }),
         description: () => h(SortControlHead, { columnId: 'description' }),
@@ -102,6 +103,96 @@ function mountVmColumns({ defaultSort }: { defaultSort?: ColumnSort<'name' | 'vc
     readOrder: (items = vms) => result.sortItems(items).map(vm => vm.name),
   }
 }
+
+describe('columns', () => {
+  it('renders the given columns only, in the given order', () => {
+    const wrapper = mountWithSetup(() => {
+      const { HeadCells, BodyCells } = useVmColumns({
+        columns: ['vcpus', 'name'],
+        body: (vm: Vm) => ({
+          name: r => r(vm.name),
+          vcpus: r => r(vm.vcpus),
+        }),
+      })
+
+      return () =>
+        h('table', [h('thead', [h('tr', [h(HeadCells)])]), h('tbody', [h('tr', [h(BodyCells, { item: vms[0] })])])])
+    })
+
+    expect(wrapper.findAll('thead th').map(head => head.text())).toEqual(['vCPUs', 'Name'])
+    expect(wrapper.findAll('tbody td').map(cell => cell.text())).toEqual(['4', 'Web'])
+  })
+
+  it('only accepts head keys that are in columns', () => {
+    mountWithSetup(() => {
+      const body = () => ({ name: () => h('td') })
+
+      useVmColumns({
+        columns: ['name'],
+        // @ts-expect-error `vcpus` isn't in `columns`
+        head: () => ({ name: () => h('th'), vcpus: () => h('th') }),
+        body,
+      })
+
+      useVmColumns({
+        columns: ['name'],
+        // @ts-expect-error `unknown` isn't a column
+        head: () => ({ name: () => h('th'), unknown: () => h('th') }),
+        body,
+      })
+
+      useVmColumns({
+        columns: ['name'],
+        // @ts-expect-error `unknown` isn't a column
+        head: () => ({ unknown: () => h('th') }),
+        body,
+      })
+
+      return () => null
+    })
+  })
+
+  it('only accepts a body with exactly the keys that are in columns', () => {
+    mountWithSetup(() => {
+      useVmColumns({
+        columns: ['name'],
+        // @ts-expect-error `vcpus` isn't in `columns`
+        body: () => ({ name: () => h('td'), vcpus: () => h('td') }),
+      })
+
+      useVmColumns({
+        columns: ['name'],
+        // @ts-expect-error `unknown` isn't a column
+        body: () => ({ name: () => h('td'), unknown: () => h('td') }),
+      })
+
+      useVmColumns({
+        columns: ['name', 'vcpus'],
+        // @ts-expect-error `vcpus` is missing
+        body: () => ({ name: () => h('td') }),
+      })
+
+      return () => null
+    })
+  })
+
+  it('requires the head of a column whose head needs an argument', () => {
+    const useLabelColumns = defineColumns(() => ({
+      label: { renderHead: (label: string) => h('th', label), renderBody: () => h('td') },
+    }))
+
+    mountWithSetup(() => {
+      const body = () => ({ label: () => h('td') })
+
+      useLabelColumns({ columns: ['label'], head: () => ({ label: r => r('Label') }), body })
+
+      // @ts-expect-error `head` is missing
+      useLabelColumns({ columns: ['label'], body })
+
+      return () => null
+    })
+  })
+})
 
 describe('sort control', () => {
   it.each([
@@ -144,6 +235,7 @@ describe('HeadCells', () => {
       const sort = useTableSort({ sortBy: { vcpus: (vm: Vm) => vm.vcpus } })
 
       const { HeadCells } = useVmColumns({
+        columns: ['name', 'description', 'vcpus'],
         body: (vm: Vm) => ({
           name: r => r(vm.name),
           description: r => r(vm.description),
@@ -174,6 +266,7 @@ describe('HeadCells', () => {
       const sort = useTableSort({ sortBy: { name: (vm: Vm) => vm.name } })
 
       const { HeadCells } = useVmColumns({
+        columns: ['name', 'description', 'vcpus'],
         head: () => ({
           name: () => h('th', 'Name'),
           description: () => h('th', 'Description'),
@@ -232,6 +325,7 @@ describe('column visibility control', () => {
 
     const { wrapper, result } = mountWithSetupResult(() => {
       const { HeadCells, BodyCells, toggle, visibilityControl } = useSelectableVmColumns({
+        columns: ['selection', 'name', 'description', 'vcpus'],
         columnVisibility,
         head: () => ({ selection: () => h(ControlHead) }),
         body: (vm: Vm) => ({

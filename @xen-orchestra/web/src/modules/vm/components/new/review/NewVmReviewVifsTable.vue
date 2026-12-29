@@ -35,6 +35,7 @@ defineProps<{
 const { t } = useI18n()
 
 const { HeadCells, BodyCells } = useNewVmReviewVifColumns({
+  columns: ['rank', 'network', 'mac', 'marker'],
   body: (vif: NewVmReviewVif) => ({
     rank: r => r(vif.rank),
     network: r => r(vif.network),

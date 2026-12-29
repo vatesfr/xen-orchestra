@@ -96,6 +96,7 @@ const {
 } = useXoGroupUsersRemoveJob(selectedGroups, () => [user])
 
 const { HeadCells, BodyCells } = useGroupColumns({
+  columns: ['checkbox', 'name', 'provider', 'users', 'roles', 'actions'],
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

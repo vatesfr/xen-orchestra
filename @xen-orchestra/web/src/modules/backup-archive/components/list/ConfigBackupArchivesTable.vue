@@ -131,6 +131,7 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells } = useConfigBackupArchiveColumns({
+  columns: ['checkbox', 'date', 'job', 'backupRepository', 'actions'],
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

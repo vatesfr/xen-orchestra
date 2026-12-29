@@ -98,7 +98,7 @@ function getPrimaryIcon(sr: FrontXoSr) {
 }
 
 const { HeadCells, BodyCells } = useSrColumns({
-  exclude: ['actions'],
+  columns: ['checkbox', 'storageRepository', 'description', 'storageFormat', 'accessMode', 'usedSpace'],
   head: () => ({
     checkbox: r => (readonly ? r() : r(pageSelectionModel)),
   }),

@@ -72,6 +72,7 @@ const state = useTableState({
 const errorMessage = computed(() => formatErrorMessage(error))
 
 const { HeadCells, BodyCells } = usePoolColumns({
+  columns: ['checkbox', 'pool', 'description', 'tags'],
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

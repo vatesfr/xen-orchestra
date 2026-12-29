@@ -78,7 +78,7 @@ const vdiSort = useTableSort({
 const { pageRecords: paginatedVdis, paginationBindings } = usePagination('vdis', filteredVdis, { sort: vdiSort })
 
 const { HeadCells, BodyCells } = useVdiColumns({
-  exclude: ['actions'],
+  columns: ['vdi', 'description', 'usedSpace', 'size', 'format', 'selectItem'],
   body: (vdi: XenApiVdi) => {
     const vdiVbds = computed(() => vbds.filter(vbd => vbd.VDI === vdi.$ref))
     const usedSpace = computed(() => formatSizeRaw(getChainPhysicalUsage(vdi), 2))

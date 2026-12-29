@@ -85,6 +85,7 @@ const state = useTableState({
 })
 
 const { BodyCells } = useAlarmColumns({
+  columns: ['time', 'description', 'level', 'onObject', 'object'],
   body: (alarm: XenApiAlarm<RawObjectType>) => ({
     time: r => r(alarm.timestamp, { relative: true }),
     description: r => r(t(`alarm-type:${alarm.type}`, { n: alarm.triggerLevel * 100 })),

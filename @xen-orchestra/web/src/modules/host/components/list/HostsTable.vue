@@ -124,7 +124,10 @@ const hostSort = useTableSort({
 const { pageRecords: paginatedHosts, paginationBindings } = usePagination('hosts', filteredHosts, { sort: hostSort })
 
 const { HeadCells, BodyCells } = useHostColumns({
-  exclude: sr === undefined ? ['checkbox', 'srStatus', 'selectItem'] : ['checkbox', 'selectItem'],
+  columns:
+    sr === undefined
+      ? ['host', 'description', 'ipAddresses', 'tags', 'actions']
+      : ['host', 'description', 'ipAddresses', 'tags', 'srStatus', 'actions'],
   body: (host: FrontXoHost) => {
     const ipAddresses = computed(() => getIpAddresses(host))
     const hostIcon = computed(() => getHostIcon(host))

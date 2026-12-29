@@ -143,7 +143,7 @@ const pifSort = useTableSort({
 const { pageRecords: paginatedPifs, paginationBindings } = usePagination('pifs', filteredPifs, { sort: pifSort })
 
 const { HeadCells, BodyCells } = usePifColumns({
-  exclude: ['selectItem'],
+  columns: ['network', 'device', 'status', 'vlan', 'ip', 'mac', 'mode', 'actions'],
   body: (pif: FrontXoPif) => {
     const status = computed(() => getPifStatus(pif))
     const vlan = computed(() => getVlanData(pif.vlan))

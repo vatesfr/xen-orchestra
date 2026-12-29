@@ -75,7 +75,7 @@ watch(selectedIds, ids => {
 })
 
 const { HeadCells, BodyCells } = useUserColumns({
-  exclude: ['actions'],
+  columns: ['checkbox', 'username', 'firstName', 'lastName', 'email', 'providers'],
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

@@ -107,6 +107,7 @@ const { pageRecords: paginatedVms, paginationBindings } = usePagination('backup-
 })
 
 const { HeadCells, BodyCells } = useBackupLogVmColumns({
+  columns: ['vm', 'virtualSize'],
   body: (vm: BackupLogVmFilterableData) => {
     const xoVm = computed(() => getVmById(vm.id))
 

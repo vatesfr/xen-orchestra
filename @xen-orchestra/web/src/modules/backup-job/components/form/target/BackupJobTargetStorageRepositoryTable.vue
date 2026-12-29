@@ -79,7 +79,7 @@ const state = useTableState({
 const errorMessage = computed(() => formatErrorMessage(error))
 
 const { HeadCells, BodyCells } = useSrColumns({
-  exclude: ['description', 'accessMode', 'actions'],
+  columns: ['checkbox', 'storageRepository', 'storageFormat', 'usedSpace'],
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

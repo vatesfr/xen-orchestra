@@ -76,7 +76,7 @@ const head = () => ({
 })
 
 const { HeadCells: AllVmsHeadCells, BodyCells: AllVmsBodyCells } = useV2vVmColumns({
-  exclude: ['alsoOn', 'sizeOnDatastore'],
+  columns: ['checkbox', 'vm', 'power', 'datastores', 'size', 'migration', 'lastSync'],
   head,
   body: (row: V2vVmViewRow) => ({
     ...getSharedCells(row),
@@ -89,7 +89,7 @@ const { HeadCells: AllVmsHeadCells, BodyCells: AllVmsBodyCells } = useV2vVmColum
 })
 
 const { HeadCells: DatastoreHeadCells, BodyCells: DatastoreBodyCells } = useV2vVmColumns({
-  exclude: ['power', 'datastores', 'size', 'lastSync'],
+  columns: ['checkbox', 'vm', 'alsoOn', 'sizeOnDatastore', 'migration'],
   head,
   body: (row: V2vVmDatastoreViewRow) => ({
     ...getSharedCells(row),

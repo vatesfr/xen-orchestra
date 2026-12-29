@@ -106,6 +106,7 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells } = useProxyColumns({
+  columns: ['checkbox', 'proxy', 'version', 'updates', 'status', 'address', 'vm', 'actions'],
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

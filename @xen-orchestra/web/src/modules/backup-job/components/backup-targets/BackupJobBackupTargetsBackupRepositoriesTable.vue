@@ -78,6 +78,7 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells } = useBackupJobBackupRepositoryColumns({
+  columns: ['backupRepository', 'usedSpace', 'remainingSpace', 'totalCapacity'],
   body: (br: FrontXoBackupRepository) => {
     const parsedBrUrl = useXoBackupRepositoryParsedUrl(() => br)
 

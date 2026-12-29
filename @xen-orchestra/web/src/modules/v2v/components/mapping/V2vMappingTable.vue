@@ -50,6 +50,7 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells } = useV2vMappingColumns({
+  columns: ['vm', 'kind', 'mapping', 'check', 'actions'],
   body: (row: V2vMappingStepRow) => ({
     vm: renderer => renderer(row.item.name),
     kind: renderer => renderer(row.item.kind?.label ?? [], row.item.kind?.accent),

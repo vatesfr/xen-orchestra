@@ -130,6 +130,7 @@ const { pageRecords: paginatedBackupLogs, paginationBindings } = usePagination('
 })
 
 const { HeadCells, BodyCells } = useBackupLogColumns({
+  columns: ['job', 'backupDate', 'vm', 'sr', 'status', 'selectItem'],
   body: (log: BackupLogFilterableData) => {
     const vmIds = computed(() => getBackupLogVmIds(log))
 

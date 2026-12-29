@@ -143,7 +143,10 @@ const { pageRecords: paginatedNetworks, paginationBindings } = usePagination(
 )
 
 const { HeadCells, BodyCells } = useNetworkColumns({
-  exclude: type === 'internal' ? ['vlan', 'status', 'selectItem'] : ['selectItem'],
+  columns:
+    type === 'internal'
+      ? ['network', 'description', 'mtu', 'defaultLockingMode', 'actions']
+      : ['network', 'description', 'status', 'vlan', 'mtu', 'defaultLockingMode', 'actions'],
   body: (network: FrontXoNetwork) => {
     const status = computed(() => getStatus(network))
     const { networkVlan, networkDefaultLockingMode } = useXoNetworkUtils(network)

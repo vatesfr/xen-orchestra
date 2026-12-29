@@ -51,6 +51,7 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells } = useRoleTemplateColumns({
+  columns: ['name', 'description', 'privileges', 'select', 'selectItem'],
   body: (roleTemplate: FrontXoRoleTemplate) => ({
     name: r => r(roleTemplate.name, { leftIcon: { icon: 'fa:key' } }),
     description: r => r(roleTemplate.description ?? ''),

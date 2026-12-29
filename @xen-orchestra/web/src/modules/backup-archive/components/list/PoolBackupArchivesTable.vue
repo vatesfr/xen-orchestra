@@ -127,6 +127,7 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells } = usePoolBackupArchiveColumns({
+  columns: ['checkbox', 'date', 'pool', 'backupRepository', 'actions'],
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

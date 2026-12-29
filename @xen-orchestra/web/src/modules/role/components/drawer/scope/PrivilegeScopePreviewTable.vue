@@ -52,7 +52,7 @@ const { pageRecords: paginatedObjects, paginationBindings } = usePagination('pri
 })
 
 const { HeadCells, BodyCells } = usePrivilegeScopeObjectColumns({
-  exclude: ['checkbox'],
+  columns: ['object'],
   body: (object: PrivilegeScopeObject) => ({
     object: r => r({ label: object.label, to: object.to, icon: object.icon }),
   }),

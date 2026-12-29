@@ -47,7 +47,7 @@ const useVmPartialActionColumns = defineColumns(() => ({
 }))
 
 const { HeadCells, BodyCells } = useVmPartialActionColumns({
-  exclude: getReason === undefined ? ['reason'] : [],
+  columns: getReason === undefined ? ['vm'] : ['vm', 'reason'],
   body: (vm: XenApiVm) => ({
     vm: r =>
       r({

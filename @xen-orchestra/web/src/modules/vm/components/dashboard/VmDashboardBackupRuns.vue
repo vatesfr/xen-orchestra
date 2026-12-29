@@ -122,6 +122,7 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells } = useBackupRunColumns({
+  columns: ['date', 'backupArchiveStatus', 'backupJob'],
   body: (run: VmDashboardRun) => {
     return {
       date: r => r(run.timestamp),

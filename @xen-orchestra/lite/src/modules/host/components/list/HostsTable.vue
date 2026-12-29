@@ -112,7 +112,7 @@ const hostSort = useTableSort({
 const { pageRecords: paginatedHosts, paginationBindings } = usePagination('hosts', filteredHosts, { sort: hostSort })
 
 const { HeadCells, BodyCells } = useHostColumns({
-  exclude: ['checkbox', 'srStatus', 'actions'],
+  columns: ['host', 'description', 'ipAddresses', 'tags', 'selectItem'],
   body: (host: XenApiHost) => {
     const ipAddresses = computed(() => getIpAddresses(host))
     const hostIcon = computed(() => getHostIcon(host, getHostPowerState(host)))

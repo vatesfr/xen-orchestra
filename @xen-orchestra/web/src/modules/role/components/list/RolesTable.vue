@@ -113,7 +113,7 @@ const bulkActions = computed<ActionItem[]>(() => [
 ])
 
 const { HeadCells, BodyCells } = useRoleColumns({
-  exclude: ['group'],
+  columns: ['checkbox', 'name', 'description', 'users', 'groups', 'privileges', 'actions'],
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

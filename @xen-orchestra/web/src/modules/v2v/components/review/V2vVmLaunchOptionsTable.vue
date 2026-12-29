@@ -57,6 +57,7 @@ function renderOptionSelect(row: V2vVmLaunchOptionsRow, option: V2vVmLaunchOptio
 }
 
 const { HeadCells, BodyCells } = useV2vVmLaunchOptionsColumns({
+  columns: ['vm', 'stopSource', 'docking', 'startVm'],
   body: (row: V2vVmLaunchOptionsRow) => ({
     vm: renderer => renderer(row.name),
     stopSource: () => renderOptionSelect(row, 'stopSource'),

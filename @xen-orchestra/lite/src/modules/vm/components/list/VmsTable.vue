@@ -114,7 +114,7 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells } = useVmColumns({
-  exclude: ['pool', 'lastBackupDate'],
+  columns: ['checkbox', 'vm', 'ipAddresses', 'vcpus', 'ram', 'diskSpace', 'tags', 'actions'],
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

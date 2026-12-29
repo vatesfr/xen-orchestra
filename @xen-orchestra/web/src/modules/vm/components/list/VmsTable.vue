@@ -101,7 +101,7 @@ const {
 })
 
 const { HeadCells, BodyCells } = useVmColumns({
-  exclude: ['pool', 'lastBackupDate'],
+  columns: ['checkbox', 'vm', 'ipAddresses', 'vcpus', 'ram', 'diskSpace', 'tags', 'actions'],
   columnVisibility: vmColumnVisibility,
   head: () => ({
     checkbox: r => r(pageSelectionModel),

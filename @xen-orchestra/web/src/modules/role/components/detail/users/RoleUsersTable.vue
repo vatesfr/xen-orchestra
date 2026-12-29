@@ -99,7 +99,7 @@ const {
 } = useXoRoleUsersRemoveJob(() => [role], selectedUsers)
 
 const { HeadCells, BodyCells } = useUserColumns({
-  exclude: ['providers'],
+  columns: ['checkbox', 'username', 'firstName', 'lastName', 'email', 'actions'],
   head: () => ({
     checkbox: r => r(pageSelectionModel, { disabled: hasNoDirectUserOnPage.value }),
   }),

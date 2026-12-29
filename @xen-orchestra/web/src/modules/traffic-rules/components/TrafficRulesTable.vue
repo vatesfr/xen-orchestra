@@ -178,7 +178,9 @@ const { pageRecords: paginatedRules, paginationBindings } = usePagination('traff
 })
 
 const { HeadCells, BodyCells } = useTrafficRulesColumns({
-  exclude: showPriority ? [] : ['priority'],
+  columns: showPriority
+    ? ['network', 'priority', 'policy', 'protocol', 'directionA', 'target', 'directionB', 'object', 'actions']
+    : ['network', 'policy', 'protocol', 'directionA', 'target', 'directionB', 'object', 'actions'],
   body: (rule: EnrichedTrafficRule) => {
     const network = useGetNetworkById(() => rule.networkId)
 

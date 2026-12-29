@@ -17,12 +17,12 @@ const useVmColumns = defineColumns(() => ({
 }))
 
 function mountVmColumns({
-  exclude,
+  columns = ['name', 'vcpus', 'actions'],
   columnVisibility,
-}: { exclude?: 'vcpus'[]; columnVisibility?: TableColumnVisibility } = {}) {
+}: { columns?: ('name' | 'vcpus' | 'actions')[]; columnVisibility?: TableColumnVisibility } = {}) {
   const wrapper = mountWithSetup(() => {
     const { HeadCells } = useVmColumns({
-      exclude,
+      columns,
       columnVisibility,
       body: (vm: Vm) => ({
         name: r => r(vm.name),
@@ -47,7 +47,7 @@ it('renders no properties button without column visibility', () => {
 })
 
 it('renders no properties button when no column can be hidden', () => {
-  const { wrapper } = mountVmColumns({ exclude: ['vcpus'], columnVisibility: createTableColumnVisibility() })
+  const { wrapper } = mountVmColumns({ columns: ['name', 'actions'], columnVisibility: createTableColumnVisibility() })
 
   expect(wrapper.findComponent(VtsTableProperties).exists()).toBe(false)
 })

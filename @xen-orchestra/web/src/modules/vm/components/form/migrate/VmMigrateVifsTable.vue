@@ -77,6 +77,7 @@ function getNetworkVlan(network: FrontXoNetwork | undefined) {
 }
 
 const { HeadCells, BodyCells } = useVmMigrateVifColumns({
+  columns: ['fromNetwork', 'fromDevice', 'fromVlan', 'toNetwork', 'toVlan', 'flag'],
   body: (row: VmMigrateVifRow) => {
     const targetNetworkId = computed({
       get: () => row.targetNetworkId,

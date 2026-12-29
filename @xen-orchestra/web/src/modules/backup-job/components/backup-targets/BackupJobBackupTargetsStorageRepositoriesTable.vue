@@ -79,6 +79,7 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells } = useBackupJobSrColumns({
+  columns: ['storageRepository', 'usedSpace', 'remainingSpace', 'totalCapacity'],
   body: (sr: FrontXoSr) => {
     const { srStatusIcon } = useXoSrUtils(sr)
 

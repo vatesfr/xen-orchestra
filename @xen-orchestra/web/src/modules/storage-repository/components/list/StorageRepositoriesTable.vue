@@ -122,7 +122,7 @@ const srSort = useTableSort({
 const { pageRecords: paginatedSrs, paginationBindings } = usePagination('srs', filteredSrs, { sort: srSort })
 
 const { HeadCells, BodyCells } = useSrColumns({
-  exclude: ['checkbox'],
+  columns: ['storageRepository', 'description', 'storageFormat', 'accessMode', 'usedSpace', 'actions'],
   body: (sr: FrontXoSr) => {
     const rightIcon = computed(() => getPrimaryIcon(sr))
 

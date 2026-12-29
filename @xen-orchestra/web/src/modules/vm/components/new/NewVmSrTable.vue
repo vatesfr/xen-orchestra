@@ -70,6 +70,7 @@ const { rows, getErrorFieldId } = useNewVmTableRows(
 )
 
 const { HeadCells, BodyCells, colspan } = useNewVmSrColumns({
+  columns: ['rank', 'sr', 'diskName', 'size', 'description', 'remove'],
   body: (item: { vdi: Vdi; rank: number; onRemove: () => void }) => {
     const { vdi, onRemove } = item
 

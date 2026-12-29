@@ -127,6 +127,7 @@ const {
 })
 
 const { HeadCells, BodyCells } = useBackupRepositoryColumns({
+  columns: ['checkbox', 'backupRepository', 'status', 'type', 'proxy', 'actions'],
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

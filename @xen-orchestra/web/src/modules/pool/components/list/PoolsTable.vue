@@ -112,6 +112,7 @@ const { pageRecords: paginatedServers, paginationBindings } = usePagination('ser
 })
 
 const { HeadCells, BodyCells } = useServerColumns({
+  columns: ['pool', 'hostIp', 'status', 'primaryHost', 'actions'],
   body: (server: PoolDisplayData) => {
     const poolInfo = computed(() => ({
       label: server.poolName,

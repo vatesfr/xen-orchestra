@@ -42,19 +42,22 @@ const useUserTableColumns = defineColumns(() => ({
 
 # Using the columns set
 
-When using the columns set, you could have to provide `head` and/or `body` arguments based on whether any `renderHead` and/or `renderBody` used in the columns set expect arguments.
+Pass the columns to show as `columns`. It is required, and the columns are shown in the order of the list. So a column added to the set later doesn't change the existing tables.
+
+You may also need to provide `head` and/or `body` arguments based on whether any `renderHead` and/or `renderBody` used in the columns set expect arguments.
 
 ## Example
 
 The `body` function receives the row item (here, a `User`) and returns an object where:
 
-- **Keys** are column names (`fullName`, `email`, `age`)
+- **Keys** are the names of the columns to show (`fullName`, `email`, `age`)
 - **Values** are functions that receive the column's original renderer (`r`) and must return a VNode
 
 You can either use the original renderer by calling `r(data)`, or ignore it and return your own VNode.
 
 ```ts
 const { HeadCells, BodyCells } = useUserTableColumns({
+  columns: ['fullName', 'email', 'age'],
   body: (user: User) => ({
     fullName: r => r(`${user.firstName} ${user.lastName}`),
     email: r => r(user.email),
@@ -131,6 +134,7 @@ const userSort = useTableSort({
 const { pageRecords: paginatedUsers } = usePagination('users', users, { sort: userSort })
 
 const { HeadCells, BodyCells } = useUserTableColumns({
+  columns: ['fullName', 'email', 'age'],
   body: (user: User) => ({
     // ...
   }),
@@ -184,6 +188,7 @@ const userSort = useTableSort({
 })
 
 const { HeadCells, BodyCells } = useUserTableColumns({
+  columns: ['fullName', 'email', 'age'],
   sort: userSort,
   columnVisibility: userColumnVisibility,
   body: (user: User) => ({
@@ -194,8 +199,8 @@ const { HeadCells, BodyCells } = useUserTableColumns({
 
 - Only the columns with a `label` can be hidden: a column definition sets it, usually to its `headerLabel` (`label: config?.headerLabel`). The others (checkbox, actions, buttons, inputs) always stay visible: `setVisible` and `toggle` ignore them.
 - The first column with a `label` is locked: it can't be hidden, so a table never ends up without a data column. The "Properties" panel doesn't list it, and `setVisible` and `toggle` ignore it.
-- The hidden columns are saved in the local storage under `<id>.hidden-columns` (`users.hidden-columns` here), like the page size of `usePagination` (`<id>.per-page`). A column added to the set later is shown, since only the hidden ones are saved.
-- The columns set tells the `columnVisibility` which columns can be hidden, so `hiddenColumnIds` only lists the columns actually hidden: a saved id is ignored while its column is locked, excluded or removed. Two columns sets can't share the same `columnVisibility`.
+- The hidden columns are saved in the local storage under `<id>.hidden-columns` (`users.hidden-columns` here), like the page size of `usePagination` (`<id>.per-page`). A column added to `columns` later is shown, since only the hidden ones are saved.
+- The columns set tells the `columnVisibility` which columns can be hidden, so `hiddenColumnIds` only lists the columns actually hidden: a saved id is ignored while its column is locked or isn't in `columns`. Two columns sets can't share the same `columnVisibility`.
 - If the table can be sorted, pass the same `columnVisibility` to `useTableSort`: while the column chosen by the user is hidden, the rows go back to the `defaultSort` (no sort without one), so they are never sorted by a column that the head doesn't show. The chosen sort applies again once its column is shown. The `defaultSort` applies even if its own column is hidden.
 
 The "Properties" button (`VtsTableProperties`) is rendered in the head of the actions column (`useActionColumn`), by `VtsActionHeaderCell`, which reads the columns with `useColumnVisibilityControl`. It isn't rendered when the user has no column to hide. A columns set without an actions column gets no button: render `VtsTableProperties` yourself with the `visibilityControl` returned by the columns set (`undefined` without `columnVisibility`).

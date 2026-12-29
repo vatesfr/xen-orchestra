@@ -111,6 +111,7 @@ const vifNetworkSort = useTableSort({
 const { pageRecords: paginatedVifs, paginationBindings } = usePagination('vifs', filteredVifs, { sort: vifNetworkSort })
 
 const { HeadCells, BodyCells } = useVifNetworkColumns({
+  columns: ['vif', 'network', 'device', 'status', 'ipsAddresses', 'macAddresses', 'mtu', 'lockingMode', 'actions'],
   body: (vif: FrontXoVif) => {
     const ipAddresses = computed(() => getIpAddresses(vif))
 

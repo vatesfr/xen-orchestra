@@ -97,7 +97,7 @@ function getMasterIcon(host: FrontXoHost) {
 }
 
 const { HeadCells, BodyCells } = useHostColumns({
-  exclude: ['srStatus', 'selectItem', 'actions'],
+  columns: ['checkbox', 'host', 'description', 'ipAddresses', 'tags'],
   head: () => ({
     checkbox: r => (readonly ? r() : r(pageSelectionModel)),
   }),

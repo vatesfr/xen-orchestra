@@ -96,6 +96,7 @@ const { orderedRules, paginatedRules, paginationBindings, getNewRank, isFirstRul
   useTrafficRulesOrder(() => rules)
 
 const { HeadCells, BodyCells } = useTrafficRulesOrderColumns({
+  columns: ['rank', 'policy', 'protocol', 'directionA', 'target', 'directionB', 'object', 'moveButtons'],
   body: (rule: RankedTrafficRule) => {
     const [directionA, directionB] = getDirectionLabels(rule)
 

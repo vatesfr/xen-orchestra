@@ -102,6 +102,7 @@ const bulkActions = computed<ActionItem[]>(() => [
 ])
 
 const { HeadCells, BodyCells } = useUserColumns({
+  columns: ['checkbox', 'username', 'firstName', 'lastName', 'email', 'providers', 'actions'],
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

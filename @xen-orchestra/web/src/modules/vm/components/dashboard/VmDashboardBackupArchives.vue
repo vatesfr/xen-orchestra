@@ -66,6 +66,7 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells } = useVmDashboardBackupArchiveColumns({
+  columns: ['date', 'backupRepository', 'sizeOnDisk'],
   body: (archive: VmDashboardBackupArchive) => {
     const br = useGetBackupRepositoryById(archive.backupRepository)
 

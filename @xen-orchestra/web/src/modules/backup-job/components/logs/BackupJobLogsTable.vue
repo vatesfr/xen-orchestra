@@ -114,6 +114,7 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells } = useBackupJobLogColumns({
+  columns: ['startDate', 'endDate', 'duration', 'status', 'transferSize', 'selectItem'],
   body: (log: FrontXoBackupLog) => {
     const transferSize = computed(() => getTransferSize(log))
 

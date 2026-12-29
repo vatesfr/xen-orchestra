@@ -135,6 +135,7 @@ const {
 })
 
 const { HeadCells, BodyCells } = useBackupJobColumns({
+  columns: ['checkbox', 'backupJob', 'type', 'mode', 'lastRuns', 'status', 'healthCheck', 'actions'],
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

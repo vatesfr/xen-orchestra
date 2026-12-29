@@ -68,6 +68,7 @@ const { rows, getErrorFieldId } = useNewVmTableRows(
 )
 
 const { HeadCells, BodyCells, colspan } = useNewVmNetworkColumns({
+  columns: ['rank', 'interface', 'mac', 'remove'],
   body: (item: { vif: Vif; rank: number; onRemove: () => void }) => {
     const { vif, onRemove } = item
 

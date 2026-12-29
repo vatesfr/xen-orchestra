@@ -81,7 +81,7 @@ const state = useTableState({
 const errorMessage = computed(() => formatErrorMessage(error))
 
 const { HeadCells, BodyCells } = useVmColumns({
-  exclude: ['ipAddresses', 'vcpus', 'ram', 'diskSpace', 'actions'],
+  columns: ['checkbox', 'vm', 'pool', 'tags', 'lastBackupDate'],
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

@@ -48,6 +48,7 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells } = usePatchColumns({
+  columns: ['name', 'version'],
   body: (patch: XenApiPatchWithHostRefs) => ({
     name: r => r(patch.name),
     version: r => r(patch.version),

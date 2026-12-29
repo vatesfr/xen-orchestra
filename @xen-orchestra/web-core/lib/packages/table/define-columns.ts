@@ -5,7 +5,7 @@ import {
 } from '@core/packages/table/column-visibility-control.ts'
 import type { AreAllPropertiesOptional, Columns, TableColumnVisibility, TableSort } from '@core/packages/table/types.ts'
 import { createTableColumnVisibility } from '@core/packages/table/use-table-column-visibility.ts'
-import { objectOmit, toReactive } from '@vueuse/shared'
+import { objectPick, toReactive } from '@vueuse/shared'
 import { type Component, computed, defineComponent, Fragment, h, type VNode } from 'vue'
 
 function createSortableHeadCellRenderer<TSortableId extends string>(sort: TableSort<TSortableId>) {
@@ -33,42 +33,53 @@ function createSortableHeadCellRenderer<TSortableId extends string>(sort: TableS
     sort.isSortable(columnId) ? h(SortableHeadCell, { columnId }, renderHeadCell) : renderHeadCell()
 }
 
+type HeadRenderers<
+  TColumns extends Columns,
+  TColumnId extends keyof TColumns,
+  TWrittenKey extends PropertyKey = never,
+> = {
+  [K in TColumnId as [] extends Parameters<TColumns[K]['renderHead']> ? K : never]?: (
+    renderer: TColumns[K]['renderHead']
+  ) => VNode
+} & {
+  [K in TColumnId as [] extends Parameters<TColumns[K]['renderHead']> ? never : K]: (
+    renderer: TColumns[K]['renderHead']
+  ) => VNode
+} & {
+  [K in TWrittenKey]: K extends TColumnId ? unknown : never
+}
+
+type BodyRenderers<
+  TColumns extends Columns,
+  TColumnId extends keyof TColumns,
+  TWrittenKey extends PropertyKey = never,
+> = {
+  [K in TColumnId]: (renderer: TColumns[K]['renderBody']) => VNode
+} & {
+  [K in TWrittenKey]: K extends TColumnId ? unknown : never
+}
+
 export function defineColumns<TSetupArgs extends any[], TColumns extends Columns>(
   setup: (...args: TSetupArgs) => TColumns
 ) {
   function useColumns<
-    THeadRenderers extends {
-      [K in keyof TColumns as [] extends Parameters<TColumns[K]['renderHead']> ? K : never]?: (
-        renderer: TColumns[K]['renderHead']
-      ) => VNode
-    } & {
-      [K in keyof TColumns as [] extends Parameters<TColumns[K]['renderHead']> ? never : K]: (
-        renderer: TColumns[K]['renderHead']
-      ) => VNode
-    },
-    TBodyRenderers extends {
-      [K in keyof TColumns]: (renderer: TColumns[K]['renderBody']) => VNode
-    },
+    TColumnId extends keyof TColumns,
     THeadItem,
     TBodyItem,
-    TExcludedId extends keyof TColumns = never,
+    THeadKey extends PropertyKey,
+    TBodyKey extends PropertyKey,
   >(
     config: {
-      exclude?: TExcludedId[]
-      body: (item: TBodyItem) => Omit<TBodyRenderers, TExcludedId>
+      columns: TColumnId[]
+      body: (item: TBodyItem) => BodyRenderers<TColumns, TColumnId, TBodyKey>
       sort?: TableSort<Extract<keyof TColumns, string>>
       columnVisibility?: TableColumnVisibility
-    } & (AreAllPropertiesOptional<Omit<THeadRenderers, TExcludedId>> extends true
-      ? { head?: (item: THeadItem) => Omit<THeadRenderers, TExcludedId> }
-      : { head: (item: THeadItem) => Omit<THeadRenderers, TExcludedId> }),
+    } & (AreAllPropertiesOptional<HeadRenderers<TColumns, TColumnId>> extends true
+      ? { head?: (item: THeadItem) => HeadRenderers<TColumns, TColumnId, THeadKey> }
+      : { head: (item: THeadItem) => HeadRenderers<TColumns, TColumnId, THeadKey> }),
     ...args: TSetupArgs
   ) {
-    type $TAvailableColumns = Omit<TColumns, TExcludedId>
-    type $TAvailableColumnId = keyof $TAvailableColumns
-
-    const allColumns = setup(...args)
-
-    const availableColumns = objectOmit(allColumns, config.exclude ?? []) as $TAvailableColumns
+    const availableColumns = objectPick(setup(...args), config.columns)
 
     const columnVisibility = config.columnVisibility ?? createTableColumnVisibility()
 
@@ -81,7 +92,7 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
       () =>
         Object.keys(availableColumns).filter(
           columnId => !columnVisibility.hiddenColumnIds.value.has(columnId)
-        ) as $TAvailableColumnId[]
+        ) as TColumnId[]
     )
 
     const colspan = computed(() => visibleColumnIds.value.length)
@@ -89,7 +100,7 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
     const renderSortableHeadCell = config.sort === undefined ? undefined : createSortableHeadCellRenderer(config.sort)
 
     function toggle(
-      columnId: $TAvailableColumnId,
+      columnId: TColumnId,
       visible: boolean = columnVisibility.hiddenColumnIds.value.has(columnId as string)
     ) {
       columnVisibility.setVisible(columnId as string, visible)
@@ -107,7 +118,7 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
           provideColumnVisibilityControl(visibilityControl)
         }
 
-        const headCellRenderers = config.head?.(props.item as THeadItem) ?? ({} as THeadRenderers)
+        const headCellRenderers = config.head?.(props.item as THeadItem) ?? ({} as HeadRenderers<TColumns, TColumnId>)
 
         return () =>
           visibleColumnIds.value.map(columnId => {
@@ -134,8 +145,8 @@ export function defineColumns<TSetupArgs extends any[], TColumns extends Columns
         },
       },
       setup(props) {
-        const bodyCellRenderers =
-          config.body(toReactive(computed(() => props.item)) as TBodyItem) ?? ({} as TBodyRenderers)
+        const bodyCellRenderers: BodyRenderers<TColumns, TColumnId> =
+          config.body(toReactive(computed(() => props.item)) as TBodyItem) ?? ({} as BodyRenderers<TColumns, TColumnId>)
 
         return () =>
           visibleColumnIds.value.map(columnId => {

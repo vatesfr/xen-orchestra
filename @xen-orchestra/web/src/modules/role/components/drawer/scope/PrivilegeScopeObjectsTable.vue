@@ -78,6 +78,7 @@ const { pageSelectionModel, isSelected, toggleSelection, selectionBindings } = u
 })
 
 const { HeadCells, BodyCells } = usePrivilegeScopeObjectColumns({
+  columns: ['checkbox', 'object'],
   head: () => ({
     checkbox: r => (readonly ? r() : r(pageSelectionModel)),
   }),

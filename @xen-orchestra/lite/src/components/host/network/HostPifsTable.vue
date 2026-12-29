@@ -119,7 +119,7 @@ const pifSort = useTableSort({
 const { pageRecords: paginatedPifs, paginationBindings } = usePagination('pifs', filteredPifs, { sort: pifSort })
 
 const { HeadCells, BodyCells } = usePifColumns({
-  exclude: ['selectItem'],
+  columns: ['network', 'device', 'status', 'vlan', 'ip', 'mac', 'mode', 'actions'],
   body: (pif: XenApiPif) => {
     const name = computed(() => getNetworkName(pif.network))
     const status = computed(() => getPifStatus(pif))

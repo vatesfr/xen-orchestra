@@ -78,6 +78,7 @@ const state = useTableState({
 const errorMessage = computed(() => formatErrorMessage(error))
 
 const { HeadCells, BodyCells } = useBackedUpVmColumns({
+  columns: ['checkbox', 'vm', 'backups', 'lastBackupDate'],
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

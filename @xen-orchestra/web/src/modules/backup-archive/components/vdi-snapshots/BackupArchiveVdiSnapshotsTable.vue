@@ -83,6 +83,7 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells } = useBackupArchiveVdiSnapshotColumns({
+  columns: ['name', 'sizeOnDisk', 'delta', 'selectItem'],
   body: (disk: BackupArchiveDisk) => {
     const snapshot = computed(() => getVdiSnapshotById(disk.uuid as FrontXoVdiSnapshot['id']))
 

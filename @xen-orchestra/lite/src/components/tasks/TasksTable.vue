@@ -116,6 +116,7 @@ const sortedFinishedTasks = computed(() =>
 )
 
 const { HeadCells, BodyCells } = useTaskColumns({
+  columns: ['name', 'host', 'progress', 'started', 'estimatedEnd'],
   body: ({ task, pending }: TaskItem) => {
     const host = computed(() => getHost(task.resident_on))
     const createdAt = computed(() => parseDateTime(task.created))

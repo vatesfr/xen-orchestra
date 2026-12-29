@@ -77,6 +77,7 @@ const { t } = useI18n()
 const erroredInterfaceKeys = computed(() => new Set(errors.map(error => error.key)))
 
 const { HeadCells, BodyCells, colspan } = usePrivateNetworkInterfaceColumns({
+  columns: ['pool', 'pif', 'remove'],
   body: (item: { networkInterface: PrivateNetworkInterface; onRemove: (() => void) | undefined }) => {
     const { networkInterface } = item
 

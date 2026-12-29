@@ -106,6 +106,7 @@ function getLastRunsInfo(backupIssue: BackupIssue) {
 }
 
 const { HeadCells, BodyCells } = useBackupIssueColumns({
+  columns: ['job', 'lastRuns'],
   body: (issue: BackupIssue) => {
     const lastRuns = getLastRunsInfo(issue)
 

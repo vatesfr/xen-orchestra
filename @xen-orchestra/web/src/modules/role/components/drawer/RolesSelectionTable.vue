@@ -84,7 +84,7 @@ watch(selectedIds, ids => {
 })
 
 const { HeadCells, BodyCells } = useRoleColumns({
-  exclude: ['group', 'actions'],
+  columns: ['checkbox', 'name', 'description', 'users', 'groups', 'privileges'],
   head: () => ({
     checkbox: r => r(pageSelectionModel, { disabled: hasNoSelectableRoleOnPage.value }),
   }),

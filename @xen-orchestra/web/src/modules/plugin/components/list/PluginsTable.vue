@@ -82,6 +82,7 @@ const { pageRecords: paginatedPlugins, paginationBindings } = usePagination('plu
 })
 
 const { HeadCells, BodyCells } = usePluginColumns({
+  columns: ['plugin', 'version', 'description', 'loaded', 'autoload', 'actions'],
   body: (plugin: FrontXoPlugin) => {
     const { configureAction, loadAction, moreActions } = useXoPluginActions(() => plugin)
 

@@ -67,6 +67,7 @@ const { pageRecords: paginatedRows, paginationBindings } = usePagination('vm-mig
 const flaggedVdiIds = computed(() => new Set(flaggedRows.map(row => row.vdi.id)))
 
 const { HeadCells, BodyCells } = useVmMigrateVdiColumns({
+  columns: ['vdi', 'usedSpace', 'fromSr', 'toSr', 'flag'],
   body: (row: VmMigrateVdiRow) => {
     const targetSrId = computed({
       get: () => row.targetSrId,

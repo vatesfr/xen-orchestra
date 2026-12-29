@@ -99,6 +99,7 @@ const state = useTableState({
 })
 
 const { HeadCells, BodyCells } = useBackupJobScheduleColumns({
+  columns: ['schedule', 'id', 'status', 'cronPattern', 'lastRuns', 'nextRun'],
   body: (schedule: FrontXoSchedule) => {
     const lastRuns = useXoBackupJobLastRuns(
       () => backupJob,

@@ -48,7 +48,7 @@ const { pageRecords: paginatedPrivileges, paginationBindings } = usePagination('
 const scopeTypeLabels = usePrivilegeScopeTypeLabels()
 
 const { HeadCells, BodyCells } = usePrivilegeColumns({
-  exclude: ['index', 'selectItem'],
+  columns: ['resource', 'scope', 'appliedTo', 'action', 'effect', 'edit', 'remove'],
   body: (privilege: StagedPrivilege) => {
     const scopeLabel = computed(() => scopeTypeLabels[getPrivilegeScopeType(privilege.resource, privilege.selector)])
 

@@ -97,7 +97,7 @@ const vdiSort = useTableSort({
 const { pageRecords: paginatedVdis, paginationBindings } = usePagination('vdis', filteredVdis, { sort: vdiSort })
 
 const { HeadCells, BodyCells } = useVdiColumns({
-  exclude: ['selectItem'],
+  columns: ['vdi', 'description', 'usedSpace', 'size', 'format', 'actions'],
   body: (vdi: FrontXoVdi) => {
     const vbds = useGetVbdsByIds(vdi.$VBDs)
 

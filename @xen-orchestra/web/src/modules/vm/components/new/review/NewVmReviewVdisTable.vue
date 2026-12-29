@@ -35,6 +35,7 @@ defineProps<{
 const { t } = useI18n()
 
 const { HeadCells, BodyCells } = useNewVmReviewVdiColumns({
+  columns: ['rank', 'sr', 'diskName', 'size', 'description', 'creation', 'marker'],
   body: (vdi: NewVmReviewVdi) => ({
     rank: r => r(vdi.rank),
     sr: r => r(vdi.sr),

@@ -33,6 +33,7 @@ const emit = defineEmits<{
 }>()
 
 const { HeadCells, BodyCells } = useV2vNicMappingColumns({
+  columns: ['adapter', 'portGroup', 'mac', 'target', 'origin'],
   body: (row: V2vNicMappingRow) => ({
     adapter: renderer => renderer(row.label),
     portGroup: () => renderInlinePartsCell(row.portGroupParts),

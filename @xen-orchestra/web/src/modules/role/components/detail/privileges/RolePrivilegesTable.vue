@@ -74,7 +74,7 @@ const privilegeNumberById = computed(
 )
 
 const { HeadCells, BodyCells } = usePrivilegeColumns({
-  exclude: ['edit', 'remove'],
+  columns: ['index', 'resource', 'scope', 'appliedTo', 'action', 'effect', 'selectItem'],
   body: (privilege: FrontXoPrivilege) => {
     const appliedToCount = usePrivilegeAppliedToCount(privilege)
 

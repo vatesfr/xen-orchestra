@@ -80,7 +80,7 @@ const { pageSelectionModel, isSelected, toggleSelection, selectionBindings } = u
 })
 
 const { HeadCells, BodyCells } = useVmColumns({
-  exclude: ['pool', 'lastBackupDate', 'actions'],
+  columns: ['checkbox', 'vm', 'ipAddresses', 'vcpus', 'ram', 'diskSpace', 'tags'],
   head: () => ({
     checkbox: r => (readonly ? r() : r(pageSelectionModel)),
   }),

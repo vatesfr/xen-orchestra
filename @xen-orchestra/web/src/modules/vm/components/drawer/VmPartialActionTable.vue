@@ -40,7 +40,7 @@ const { pageRecords: paginatedVms, paginationBindings } = usePagination('vm-part
 })
 
 const { HeadCells, BodyCells } = useVmPartialActionColumns({
-  exclude: getReason === undefined ? ['reason'] : [],
+  columns: getReason === undefined ? ['vm'] : ['vm', 'reason'],
   body: (vm: FrontXoVm) => ({
     vm: r =>
       r({ label: vm.name_label, to: { name: '/vm/[id]/dashboard', params: { id: vm.id } }, icon: getVmIcon(vm) }),

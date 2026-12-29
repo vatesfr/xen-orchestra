@@ -91,7 +91,7 @@ const state = useTableState({
 const errorMessage = computed(() => formatErrorMessage(error))
 
 const { HeadCells, BodyCells } = useBackupRepositoryColumns({
-  exclude: ['proxy', 'actions'],
+  columns: ['checkbox', 'backupRepository', 'status', 'type'],
   head: () => ({
     checkbox: r => r(pageSelectionModel),
   }),

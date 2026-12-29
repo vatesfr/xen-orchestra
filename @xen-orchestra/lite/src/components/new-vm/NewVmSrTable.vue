@@ -49,7 +49,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const { HeadCells, BodyCells, colspan } = useNewVmSrColumns({
-  exclude: ['rank'],
+  columns: ['sr', 'diskName', 'size', 'description', 'remove'],
   body: ({ vdi, onRemove }: { vdi: Vdi; onRemove?: () => void }) => {
     const { id: srSelectId } = useFormSelect(() => srs, {
       model: toRef(vdi, 'SR'),

@@ -87,7 +87,7 @@ const { pageRecords: paginatedNetworks, paginationBindings } = usePagination('in
 })
 
 const { HeadCells, BodyCells } = useNetworkColumns({
-  exclude: ['status', 'vlan', 'selectItem'],
+  columns: ['network', 'description', 'mtu', 'defaultLockingMode', 'actions'],
   body: (network: XenApiNetwork) => ({
     network: r => r({ label: network.name_label }),
     description: r => r(network.name_description),

@@ -33,6 +33,7 @@ const emit = defineEmits<{
 }>()
 
 const { HeadCells, BodyCells } = useV2vDiskMappingColumns({
+  columns: ['disk', 'datastore', 'size', 'target', 'origin'],
   body: (row: V2vDiskMappingRow) => ({
     disk: renderer => renderer(row.label),
     datastore: renderer => renderer(row.datastore),
