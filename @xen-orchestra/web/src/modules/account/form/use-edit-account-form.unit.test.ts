@@ -66,6 +66,21 @@ describe('validateAndBuildPayload', () => {
     expect(await form.validateAndBuildPayload()).toBeUndefined()
     expect(form.emailInputBindings.error).toEqual(toDangerMessage(form.t('email-mandatory')))
   })
+
+  it('rejects a new email with an invalid format', async () => {
+    const form = mountEditAccountForm(user)
+    form.emailInputBindings['onUpdate:modelValue']('not-an-email')
+
+    expect(await form.validateAndBuildPayload()).toBeUndefined()
+    expect(form.emailInputBindings.error).toEqual(toDangerMessage(form.t('invalid-email')))
+  })
+
+  it('keeps an unchanged email that is not an address, so that the other fields stay editable', async () => {
+    const form = mountEditAccountForm({ ...user, email: 'admin' })
+    form.firstnameInputBindings['onUpdate:modelValue']('Janet')
+
+    expect(await form.validateAndBuildPayload()).toEqual({ firstname: 'Janet' })
+  })
 })
 
 describe('privileges', () => {

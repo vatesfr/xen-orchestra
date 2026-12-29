@@ -3,7 +3,7 @@ import {
   useAccountEditPrivileges,
 } from '@/modules/account/composables/use-account-edit-privileges.composable.ts'
 import type { EditXoUserPayload } from '@/modules/user/jobs/xo-user-edit.job.ts'
-import { required, withMessage } from '@core/packages/form-validation'
+import { applyIf, email, required, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
 import type { XoUser } from '@vates/types'
 import { reactive } from 'vue'
@@ -30,7 +30,13 @@ export function useEditAccountForm(user: XoUser) {
     errors: {
       onSubmit: () => ({
         username: { required: withMessage(required, () => t('username-required')) },
-        email: { required: withMessage(required, () => t('email-mandatory')) },
+        email: {
+          required: withMessage(required, () => t('email-mandatory')),
+          email: withMessage(
+            applyIf(() => formData.email !== user.email, email),
+            () => t('invalid-email')
+          ),
+        },
       }),
     },
   })
