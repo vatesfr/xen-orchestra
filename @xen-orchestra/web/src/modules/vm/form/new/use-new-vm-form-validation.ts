@@ -202,6 +202,15 @@ export function useNewVmFormValidation(vmState: VmState, undersizedVdis: MaybeRe
     focusField(firstFieldId)
   }
 
+  function handleBlur(field: 'pool' | 'template' | 'name' | 'iso') {
+    if (field === 'pool' || field === 'template') {
+      stepValidations.environment.handleBlur(field)
+      return
+    }
+
+    stepValidations.configuration.handleBlur(field)
+  }
+
   async function validateStep(step: NewVmValidatedStep) {
     if (step === 'environment') {
       return stepValidations.environment.validate()
@@ -231,6 +240,7 @@ export function useNewVmFormValidation(vmState: VmState, undersizedVdis: MaybeRe
     vdisValidation,
     fieldIds,
     focusFirstError,
+    handleBlur,
     validateStep,
     resetStep,
   }

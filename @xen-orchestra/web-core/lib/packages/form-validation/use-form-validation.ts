@@ -20,6 +20,11 @@ type RegleStatusAccessor = {
   $touch: () => void
 }
 
+const REGLE_OPTIONS = {
+  autoDirty: false,
+  rewardEarly: true,
+}
+
 /**
  * Calls `useRegle` with a simplified signature.
  *
@@ -32,8 +37,12 @@ function callUseRegle<TData extends Record<string, unknown>>(
   rules: FormRuleTree<TData> | (() => FormRuleTree<TData>)
 ): { r$: unknown } {
   return (
-    useRegle as unknown as (_data: TData, _rules: FormRuleTree<TData> | (() => FormRuleTree<TData>)) => { r$: unknown }
-  )(data, rules)
+    useRegle as unknown as (
+      _data: TData,
+      _rules: FormRuleTree<TData> | (() => FormRuleTree<TData>),
+      _options: typeof REGLE_OPTIONS
+    ) => { r$: unknown }
+  )(data, rules, REGLE_OPTIONS)
 }
 
 function toMessage(fieldErrors: unknown): string | undefined {
@@ -113,9 +122,10 @@ export function useFormValidation<TData extends Record<string, unknown>>(
 
   function handleBlur(field: keyof TData): void {
     const key = field as string
-    // Only touch blur-group fields — submit-group fields stay hidden until validate() is called.
     blurErrorRegle.$fields[key]?.$touch()
     blurWarningRegle.$fields[key]?.$touch()
+    submitErrorRegle.$fields[key]?.$touch()
+    submitWarningRegle.$fields[key]?.$touch()
   }
 
   function useFieldMetadata(field: keyof TData): () => FormFieldMetadata

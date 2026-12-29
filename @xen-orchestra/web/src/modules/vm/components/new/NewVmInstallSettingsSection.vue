@@ -16,10 +16,17 @@
         {{ option.label }}
       </UiRadioButton>
     </UiRadioButtonGroup>
-    <div v-if="vmState.installMode === 'cdrom'" :id="fieldIds.iso" class="iso" :class="{ mobile: uiStore.isSmall }">
+    <VtsInputWrapper
+      v-if="vmState.installMode === 'cdrom'"
+      :id="fieldIds.iso"
+      :label="t('new-vm:iso-file')"
+      :message="errorMessages.iso"
+      class="iso"
+      :class="{ mobile: uiStore.isSmall }"
+      @blur="handleBlur('iso')"
+    >
       <VtsSelect :id="isoSelectId" :accent="errors.iso === undefined ? 'neutral' : 'danger'" />
-      <UiInfo v-if="errors.iso !== undefined" accent="danger">{{ errors.iso }}</UiInfo>
-    </div>
+    </VtsInputWrapper>
     <div v-if="vmState.installMode === 'cloud-init-config'" class="custom-config" :class="{ mobile: uiStore.isSmall }">
       <UiTextarea v-model="vmState.cloudConfig" accent="neutral" :placeholder="DEFAULT_CLOUD_CONFIG_PLACEHOLDER">
         {{ t('user-config') }}
@@ -85,10 +92,10 @@ import { useNewVmInstallModes } from '@/modules/vm/composables/use-new-vm-instal
 import { useNewVmRestrictions } from '@/modules/vm/composables/use-new-vm-restrictions.composable.ts'
 import { useNewVmSshKeys } from '@/modules/vm/composables/use-new-vm-ssh-keys.composable.ts'
 import { useNewVmForm } from '@/modules/vm/form/new/use-new-vm-form.ts'
+import VtsInputWrapper from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import VtsSelect from '@core/components/select/VtsSelect.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiChip from '@core/components/ui/chip/UiChip.vue'
-import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiRadioButton from '@core/components/ui/radio-button/UiRadioButton.vue'
 import UiRadioButtonGroup from '@core/components/ui/radio-button-group/UiRadioButtonGroup.vue'
@@ -119,7 +126,7 @@ const { t } = useI18n()
 
 const uiStore = useUiStore()
 
-const { vmState, isDiskTemplate, isoVdis, getIsoLabel, errors, fieldIds } = useNewVmForm()
+const { vmState, isDiskTemplate, isoVdis, getIsoLabel, errors, fieldIds, errorMessages, handleBlur } = useNewVmForm()
 
 const { installModeOptions } = useNewVmInstallModes(isDiskTemplate)
 

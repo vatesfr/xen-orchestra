@@ -1,5 +1,5 @@
 <template>
-  <div class="vts-input-wrapper">
+  <div class="vts-input-wrapper" @focusout="handleFocusOut($event)">
     <UiLabel :accent="labelAccent" :for="id" :href="learnMoreUrl" :required="wrapperController.required" class="label">
       <slot name="label">{{ label }}</slot>
     </UiLabel>
@@ -49,6 +49,8 @@ const { message: rawMessage, disabledReason } = defineProps<{
   wrapMessage?: boolean
   disabledReason?: string
 }>()
+
+const emit = defineEmits<{ blur: [] }>()
 
 const slots = defineSlots<{
   default(): any
@@ -107,6 +109,17 @@ const wrapperController = reactive({
 }) satisfies InputWrapperController
 
 provide(IK_INPUT_WRAPPER_CONTROLLER, wrapperController)
+
+function handleFocusOut(event: FocusEvent) {
+  const wrapper = event.currentTarget as HTMLElement
+  const focusedElement = event.relatedTarget as Node | null
+
+  if (wrapper.contains(focusedElement)) {
+    return
+  }
+
+  emit('blur')
+}
 </script>
 
 <style lang="postcss" scoped>
