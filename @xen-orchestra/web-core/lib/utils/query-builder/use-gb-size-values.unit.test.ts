@@ -1,7 +1,6 @@
 import { ONE_GB, useGbSizeValues } from '@core/utils/query-builder/use-gb-size-values.ts'
 import { t } from '@core-test/i18n.ts'
 import { mountComposable } from '@core-test/mount-composable.ts'
-import { describe, expect, it } from 'vitest'
 
 function getGbSizeValues(sizes: number[]) {
   return mountComposable(() => ({ values: useGbSizeValues(sizes) })).wrapper.vm.values
