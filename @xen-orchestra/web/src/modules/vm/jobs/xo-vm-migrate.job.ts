@@ -31,11 +31,20 @@ export const useXoVmMigrateJob = defineJob('vm.migrate', [xoVmArg, xoVmMigratePa
         throw new JobError(t('job:vm-migrate:missing-host'))
       }
 
-      const { taskId } = await placeWithOverride(bypassFirewallCheck =>
-        fetchPost<{ taskId: XoTask['id'] }>(
-          `vms/${vm.id}/actions/migrate`,
-          bypassFirewallCheck ? { ...payload, bypassFirewallCheck } : payload
-        )
+      // Keep the destination and network mappings fixed while the user decides.
+      const vmId = vm.id
+      const request = {
+        ...payload,
+        ...(payload.networkIdByVifId && { networkIdByVifId: { ...payload.networkIdByVifId } }),
+        ...(payload.srIdByVdiId && { srIdByVdiId: { ...payload.srIdByVdiId } }),
+      }
+      const { taskId } = await placeWithOverride(
+        { operation: 'migrate', vmId, hostId: request.hostId },
+        bypassFirewallCheck =>
+          fetchPost<{ taskId: XoTask['id'] }>(
+            `vms/${vmId}/actions/migrate`,
+            bypassFirewallCheck ? { ...request, bypassFirewallCheck } : request
+          )
       )
 
       await monitorTask(taskId)

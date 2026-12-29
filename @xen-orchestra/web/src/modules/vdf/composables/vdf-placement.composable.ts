@@ -24,7 +24,18 @@ export function placementRefusalOf(error: unknown): VdfPlacementRefusal | undefi
 
   const data = error.cause?.data as Partial<VdfPlacementRefusal> | undefined
 
-  return data?.guard === 'firewall' && typeof data.reason === 'string' && typeof data.bypass?.allowed === 'boolean'
+  const validRef = (ref: VdfPlacementRefusal['vm'] | undefined) =>
+    typeof ref?.id === 'string' && ref.id !== '' && (ref.name === undefined || typeof ref.name === 'string')
+
+  return data?.guard === 'firewall' &&
+    (data.operation === 'start' || data.operation === 'resume' || data.operation === 'migrate') &&
+    validRef(data.vm) &&
+    (data.host === undefined || validRef(data.host)) &&
+    typeof data.reason === 'string' &&
+    data.reason.trim() !== '' &&
+    data.bypass?.parameter === 'bypassFirewallCheck' &&
+    typeof data.bypass.allowed === 'boolean' &&
+    typeof data.bypass.who === 'string'
     ? (data as VdfPlacementRefusal)
     : undefined
 }
@@ -56,13 +67,23 @@ export function useVdfPlacementOverride() {
     return answer
   }
 
-  async function placeWithOverride<T>(place: (bypassFirewallCheck: boolean) => Promise<T>): Promise<T> {
+  async function placeWithOverride<T>(
+    { operation, vmId, hostId }: { operation: VdfPlacementRefusal['operation']; vmId: string; hostId?: string },
+    place: (bypassFirewallCheck: boolean) => Promise<T>
+  ): Promise<T> {
     try {
       return await place(false)
     } catch (error) {
       const refusal = placementRefusalOf(error)
 
-      if (refusal === undefined) {
+      // A queued confirmation belongs to just one placement. Never retry
+      // another VM, operation or explicitly selected destination.
+      if (
+        refusal === undefined ||
+        refusal.operation !== operation ||
+        refusal.vm.id !== vmId ||
+        (hostId !== undefined && refusal.host?.id !== hostId)
+      ) {
         throw error
       }
 

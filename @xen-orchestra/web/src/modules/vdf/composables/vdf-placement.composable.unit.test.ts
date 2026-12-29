@@ -51,6 +51,7 @@ function placing(error: unknown) {
   return { calls, place }
 }
 
+const target = { operation: 'start', vmId: 'vm-1', hostId: 'host-2' } as const
 const mountOverride = () => mountComposable(() => useVdfPlacementOverride()).wrapper.vm
 
 beforeEach(() => {
@@ -69,7 +70,7 @@ it("tells the firewall's refusal from other errors", () => {
 it('asks a user allowed to override whether to go on without the firewall, and does', async () => {
   const { calls, place } = placing(refused(refusal(true)))
 
-  expect(await mountOverride().placeWithOverride(place)).toBe('placed')
+  expect(await mountOverride().placeWithOverride(target, place)).toBe('placed')
   expect(calls).toEqual([false, true])
   expect(opened).toEqual([
     expect.objectContaining({
@@ -85,7 +86,7 @@ it('goes no further when they go back', async () => {
   const { calls, place } = placing(error)
   modal.answer = 'onCancel'
 
-  await expect(mountOverride().placeWithOverride(place)).rejects.toBe(error)
+  await expect(mountOverride().placeWithOverride({ ...target, operation: 'migrate' }, place)).rejects.toBe(error)
   expect(calls).toEqual([false])
 })
 
@@ -93,7 +94,7 @@ it('tells the others why, and who may', async () => {
   const error = refused(refusal(false))
   const { calls, place } = placing(error)
 
-  await expect(mountOverride().placeWithOverride(place)).rejects.toBe(error)
+  await expect(mountOverride().placeWithOverride(target, place)).rejects.toBe(error)
   expect(calls).toEqual([false])
   expect(opened).toEqual([
     {
@@ -108,7 +109,7 @@ it('leaves any other error alone', async () => {
   const error = new ApiError('Internal', { status: 500 })
   const { calls, place } = placing(error)
 
-  await expect(mountOverride().placeWithOverride(place)).rejects.toBe(error)
+  await expect(mountOverride().placeWithOverride(target, place)).rejects.toBe(error)
   expect(calls).toEqual([false])
   expect(opened).toEqual([])
 })
@@ -118,8 +119,8 @@ it('asks about several VMs one after the other', async () => {
   modal.release = new Promise<void>(resolve => (release = resolve))
   const { placeWithOverride } = mountOverride()
 
-  const first = placeWithOverride(placing(refused(refusal(true))).place)
-  const second = placeWithOverride(placing(refused(refusal(true))).place)
+  const first = placeWithOverride(target, placing(refused(refusal(true))).place)
+  const second = placeWithOverride(target, placing(refused(refusal(true))).place)
   await vi.waitFor(() => expect(opened.length).toBe(1))
   // the second question waits for the first answer
   await new Promise(resolve => setTimeout(resolve, 20))
@@ -128,4 +129,21 @@ it('asks about several VMs one after the other', async () => {
 
   expect(await Promise.all([first, second])).toEqual(['placed', 'placed'])
   expect(opened.length).toBe(2)
+})
+
+it.each([
+  { vm: undefined },
+  { vm: { id: 'another-vm' } },
+  { host: { id: 'another-host' } },
+  { host: undefined },
+  { operation: 'migrate' },
+  { operation: 'unknown' },
+  { reason: ' ' },
+  { bypass: { allowed: true, parameter: 'unrelated', who: 'admins' } },
+])('does not offer an override for an unrelated or incomplete refusal %j', async patch => {
+  const error = refused({ ...refusal(true), ...patch })
+  const { calls, place } = placing(error)
+  await expect(mountOverride().placeWithOverride(target, place)).rejects.toBe(error)
+  expect(opened).toEqual([])
+  expect(calls).toEqual([false])
 })

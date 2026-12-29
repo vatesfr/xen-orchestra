@@ -286,26 +286,31 @@ describe('run', () => {
     expect(monitorTaskMock).toHaveBeenCalledWith(`task-of-vms/${vm.id}/actions/migrate`)
   })
 
-  it('retries the migration after the user confirms the firewall override', async () => {
+  it('retries only the original migration when the form changes during confirmation', async () => {
+    const vm = createVm()
     const refusal = {
       operation: 'migrate',
-      vm: { id: 'vm-1', name: 'web-1' },
+      vm: { id: vm.id, name: 'web-1' },
       host: { id: HOST_ID, name: 'xcp2' },
       guard: 'firewall',
       reason: 'no firewall agent on host "xcp2"',
       bypass: { parameter: 'bypassFirewallCheck', allowed: true, who: 'XO administrators' },
     }
     fetchPostMock.mockRejectedValueOnce(new ApiError('Forbidden', { status: 403, cause: { data: refusal } }))
-    const vm = createVm()
-    const job = mountMigrateJob(vm)
+    const form = structuredClone(payloadWithMovedDisk)
+    const job = mountMigrateJob(vm, { payload: form })
 
-    overlayMock.getOverlay().open.mockResolvedValue({ event: 'onConfirm' })
+    overlayMock.getOverlay().open.mockImplementationOnce(async () => {
+      form.hostId = OTHER_POOL_HOST_ID
+      Object.assign(form.srIdByVdiId!, { 'vdi-1': 'sr-2' })
+      return { event: 'onConfirm' as const }
+    })
 
     await job.run()
 
     expect(fetchPostMock.mock.calls).toEqual([
-      [`vms/${vm.id}/actions/migrate`, payload],
-      [`vms/${vm.id}/actions/migrate`, { ...payload, bypassFirewallCheck: true }],
+      [`vms/${vm.id}/actions/migrate`, payloadWithMovedDisk],
+      [`vms/${vm.id}/actions/migrate`, { ...payloadWithMovedDisk, bypassFirewallCheck: true }],
     ])
     expect(monitorTaskMock).toHaveBeenCalledWith(`task-of-vms/${vm.id}/actions/migrate`)
   })

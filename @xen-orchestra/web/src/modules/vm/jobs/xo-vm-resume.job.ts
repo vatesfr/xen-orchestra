@@ -19,9 +19,10 @@ export const useXoVmResumeJob = defineJob('vm.resume', [xoVmsArg], () => {
     async run(vms: FrontXoVm[]) {
       const results = await Promise.allSettled(
         vms.map(async vm => {
-          const { taskId } = await placeWithOverride(bypassFirewallCheck =>
+          const vmId = vm.id
+          const { taskId } = await placeWithOverride({ operation: 'resume', vmId }, bypassFirewallCheck =>
             fetchPost<{ taskId: XoTask['id'] }>(
-              `vms/${vm.id}/actions/resume`,
+              `vms/${vmId}/actions/resume`,
               bypassFirewallCheck ? { bypassFirewallCheck } : undefined
             )
           )
