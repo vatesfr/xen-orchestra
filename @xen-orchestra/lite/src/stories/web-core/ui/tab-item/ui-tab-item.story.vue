@@ -3,6 +3,7 @@
     v-slot="{ properties, settings }"
     :params="[
       prop('disabled').bool().widget().ctx(),
+      prop('restricted').bool().widget(),
       prop('active').bool().widget(),
       prop('tag').str().default('span').widget(),
       prop('href').str().widget(),
