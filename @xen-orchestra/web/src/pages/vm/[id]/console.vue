@@ -1,5 +1,10 @@
 <template>
-  <VtsStateHero v-if="!isVmConsoleRunning" format="page" type="offline" size="large" class="state-hero">
+  <VtsStateHero v-if="isConsoleRestricted" format="page" type="no-data" size="large" class="state-hero">
+    <span>{{ t('console-unavailable') }}</span>
+    <span class="title typo-h1">{{ t('permission-required') }}</span>
+    <span class="description typo-body-bold">{{ t('console-restricted-reason') }}</span>
+  </VtsStateHero>
+  <VtsStateHero v-else-if="!isVmConsoleRunning" format="page" type="offline" size="large" class="state-hero">
     <span>{{ t('console-offline') }}</span>
     <span class="title typo-h1">{{ t('vm-not-running') }}</span>
     <div class="description typo-body-bold">
@@ -27,8 +32,10 @@
 </template>
 
 <script lang="ts" setup>
-import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
+import { type FrontXoVm, vmFields } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { isVmOperationPending } from '@/modules/vm/utils/xo-vm.util.ts'
+import { BASE_URL } from '@/shared/utils/fetch.util.ts'
 import VtsActionsConsole from '@core/components/console/VtsActionsConsole.vue'
 import VtsClipboardConsole from '@core/components/console/VtsClipboardConsole.vue'
 import VtsLayoutConsole from '@core/components/console/VtsLayoutConsole.vue'
@@ -56,7 +63,15 @@ const STOP_OPERATIONS = [
   VM_OPERATIONS.SUSPEND,
 ]
 
-const url = computed(() => new URL(`/api/consoles/${props.vm.id}`, window.location.origin.replace(/^http/, 'ws')))
+const url = computed(
+  () => new URL(`${BASE_URL}/vms/${props.vm.id}/console`, window.location.origin.replace(/^http/, 'ws'))
+)
+
+const { cannot } = useCurrentUserPrivileges()
+
+const isConsoleRestricted = computed(() =>
+  cannot({ resource: 'vm', action: 'console', objects: props.vm, knownFields: vmFields })
+)
 
 const isVmConsoleRunning = computed(() => props.vm.power_state === 'Running' && props.vm.other.disable_pv_vnc !== '1')
 
