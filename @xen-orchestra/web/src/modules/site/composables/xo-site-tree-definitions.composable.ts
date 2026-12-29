@@ -13,10 +13,13 @@ import type { TreeNodeBase } from '@core/packages/tree/tree-node-base.ts'
 import type { TreeNodeDefinition } from '@core/packages/tree/types.ts'
 import { defineTree } from '@core/packages/tree/define-tree.ts'
 import { logicAnd } from '@vueuse/math'
-import { computed } from 'vue'
+import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-export function useXoSiteTreeDefinitions(predicate: (node: TreeNodeBase) => boolean | undefined) {
+export function useXoSiteTreeDefinitions(
+  predicate: (node: TreeNodeBase) => boolean | undefined,
+  hasFilter: MaybeRefOrGetter<boolean>
+) {
   const { t } = useI18n()
 
   const { pools, arePoolsReady } = useXoPoolCollection()
@@ -58,13 +61,14 @@ export function useXoSiteTreeDefinitions(predicate: (node: TreeNodeBase) => bool
 
   function defineGroupTree<TChildDefinition extends TreeNodeDefinition>(
     group: TreeGroup,
-    children: TChildDefinition[]
+    children: TChildDefinition[],
+    { collapsedByDefault }: { collapsedByDefault?: () => boolean } = {}
   ) {
     if (children.length === 0) {
       return []
     }
 
-    return defineTree('groups', [group], { discriminator: 'group' }, () => children)
+    return defineTree('groups', [group], { discriminator: 'group', collapsedByDefault }, () => children)
   }
 
   function definePoolContentTree(groupId: string, content: XoSiteTreePoolContent) {
@@ -74,7 +78,16 @@ export function useXoSiteTreeDefinitions(predicate: (node: TreeNodeBase) => bool
         defineVmTree(content.restrictedHostVms)
       ),
       ...defineHostTree(content.hosts),
-      ...defineVmTree(content.hostLessVms),
+      ...defineVmTree(content.activeHostLessVms),
+      ...defineGroupTree(
+        {
+          id: `inactive-vms:${groupId}`,
+          label: t('inactive-vms'),
+          counter: { value: content.inactiveHostLessVms.length, tooltip: t('vm:status:inactive:tooltip') },
+        },
+        defineVmTree(content.inactiveHostLessVms),
+        { collapsedByDefault: () => !toValue(hasFilter) }
+      ),
     ]
   }
 

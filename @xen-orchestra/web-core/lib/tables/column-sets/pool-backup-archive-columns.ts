@@ -11,7 +11,7 @@ export const usePoolBackupArchiveColumns = defineColumns(() => {
   return {
     checkbox: useCheckboxColumn(),
     date: useDateColumn({ headerLabel: () => t('date') }),
-    pool: useLinkOrTextColumn({ headerLabel: () => t('pool') }),
+    pool: useLinkOrTextColumn({ headerLabel: () => t('pool'), flexible: true }),
     backupRepository: useLinkOrTextColumn({ headerLabel: () => t('br') }),
     actions: useActionColumn({}),
   }

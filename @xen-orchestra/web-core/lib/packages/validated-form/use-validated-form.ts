@@ -13,7 +13,7 @@ import { useFormValidation } from '@core/packages/form-validation'
 import type { FormValidationConfig } from '@core/packages/form-validation/types.ts'
 import type { EmptyObject, MaybeArray } from '@core/types/utility.type.ts'
 import { cloneDeep, isEqual } from 'lodash-es'
-import { shallowReactive, toRaw, toRef, type MaybeRefOrGetter, type ComputedRef, type Ref } from 'vue'
+import { computed, shallowReactive, toRaw, toRef, type MaybeRefOrGetter, type ComputedRef, type Ref } from 'vue'
 
 export type ModelBinding<T> = { modelValue: T; 'onUpdate:modelValue': (value: T) => void }
 
@@ -68,6 +68,8 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
     reset: resetValidation,
     handleBlur: handleValidationBlur,
   } = useFormValidation(data, config)
+
+  const hasWarnings = computed(() => Object.values(rawWarnings.value).some(warning => warning !== undefined))
 
   const selectRegistry = new Map<FormSelectId, keyof TData>()
 
@@ -210,5 +212,6 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
     handleBlur,
     isChanged,
     isEdited,
+    hasWarnings,
   }
 }

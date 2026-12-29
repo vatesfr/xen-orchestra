@@ -41,9 +41,14 @@ const { align = 'start' } = defineProps<{
   }
 
   &.flexible {
-    width: 60rem;
     max-width: none;
     min-width: 20rem;
+
+    &::before {
+      content: '';
+      display: grid;
+      grid-template-columns: minmax(0, 60rem);
+    }
 
     > :slotted(*) {
       width: 0;

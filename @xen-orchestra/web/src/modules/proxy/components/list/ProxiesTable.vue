@@ -24,11 +24,11 @@
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow v-for="proxy of paginatedProxies" :key="proxy.id" :selected="selectedProxyId === proxy.id">
+      <VtsTableBody v-slot="{ item: proxy }" :items="paginatedProxies" :get-item-id="proxy => proxy.id">
+        <VtsRow :selected="selectedProxyId === proxy.id">
           <BodyCells :item="proxy" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
   </div>
 </template>
@@ -45,6 +45,7 @@ import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'

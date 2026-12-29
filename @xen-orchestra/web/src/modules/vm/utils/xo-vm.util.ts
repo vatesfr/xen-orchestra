@@ -117,6 +117,10 @@ export function isVmRunning(vm: FrontXoVm) {
   return vm.power_state === VM_POWER_STATE.RUNNING
 }
 
+export function isVmInactive(vm: FrontXoVm) {
+  return vm.power_state === VM_POWER_STATE.HALTED || vm.power_state === VM_POWER_STATE.SUSPENDED
+}
+
 export function hasVmGuestTools(vm: FrontXoVm) {
   return vm.managementAgentDetected && vm.pvDriversDetected
 }

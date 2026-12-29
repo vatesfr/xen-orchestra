@@ -9,19 +9,23 @@ import type { Leaf } from '@core/packages/tree/leaf.ts'
 export type TreeGroup = {
   id: string
   label: string
-  icon: IconName
+  icon?: IconName
+  counter?: {
+    value: number
+    tooltip: string
+  }
 }
 
 export type VmLeaf = Leaf<FrontXoVm, 'vm'>
 
 export type HostBranch = Branch<FrontXoHost, VmLeaf, 'host'>
 
-export type HostGroupBranch = Branch<TreeGroup, VmLeaf, 'group'>
+export type VmGroupBranch = Branch<TreeGroup, VmLeaf, 'group'>
 
-export type PoolBranch = Branch<FrontXoPool, HostGroupBranch | HostBranch | VmLeaf, 'pool'>
+export type PoolBranch = Branch<FrontXoPool, VmGroupBranch | HostBranch | VmLeaf, 'pool'>
 
-export type PoolGroupBranch = Branch<TreeGroup, HostGroupBranch | HostBranch | VmLeaf, 'group'>
+export type PoolGroupBranch = Branch<TreeGroup, VmGroupBranch | HostBranch | VmLeaf, 'group'>
 
-export type GroupBranch = HostGroupBranch | PoolGroupBranch
+export type GroupBranch = VmGroupBranch | PoolGroupBranch
 
 export type SiteBranch = Branch<XoSite, GroupBranch | PoolBranch | HostBranch | VmLeaf, 'site'>

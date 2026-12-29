@@ -8,11 +8,11 @@
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow v-for="disk of paginatedDisks" :key="disk.id" :selected="selectedDiskId === disk.id">
+      <VtsTableBody v-slot="{ item: disk }" :items="paginatedDisks" :get-item-id="disk => disk.id">
+        <VtsRow :selected="selectedDiskId === disk.id">
           <BodyCells :item="disk" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
   </div>
 </template>
@@ -25,6 +25,7 @@ import {
 } from '@/modules/vdi/remote-resources/use-xo-vdi-snapshot-collection.ts'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiQuerySearchBar from '@core/components/ui/query-search-bar/UiQuerySearchBar.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
@@ -63,9 +64,13 @@ const vdiSnapshotSort = useTableSort({
   queryParam: 'backup-archive-vdi-snapshots.sort',
 })
 
-const { pageRecords: paginatedDisks, paginationBindings } = usePagination('backup-archive-vdi-snapshots', filteredDisks, {
-  sort: vdiSnapshotSort,
-})
+const { pageRecords: paginatedDisks, paginationBindings } = usePagination(
+  'backup-archive-vdi-snapshots',
+  filteredDisks,
+  {
+    sort: vdiSnapshotSort,
+  }
+)
 
 const state = useTableState({
   empty: () => {
@@ -89,9 +94,7 @@ const { HeadCells, BodyCells } = useBackupArchiveVdiSnapshotColumns({
           label: disk.name || t('unknown'),
           icon: 'object:vdi-snapshot',
           to:
-            snapshot.value !== undefined
-              ? { name: '/vdi/[id]/general', params: { id: snapshot.value.id } }
-              : undefined,
+            snapshot.value !== undefined ? { name: '/vdi/[id]/general', params: { id: snapshot.value.id } } : undefined,
         }),
       sizeOnDisk: r => r(sizeOnDisk.value?.value, sizeOnDisk.value?.prefix),
       delta: r => r(disk.isDifferencing ?? []),

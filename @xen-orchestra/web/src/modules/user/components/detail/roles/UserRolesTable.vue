@@ -18,11 +18,11 @@
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow v-for="role of paginatedRoles" :key="role.id" :selected="selectedRoleId === role.id">
+      <VtsTableBody v-slot="{ item: role }" :items="paginatedRoles" :get-item-id="role => role.id">
+        <VtsRow :selected="selectedRoleId === role.id">
           <BodyCells :item="role" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
   </AssignmentsTableLayout>
 </template>
@@ -40,6 +40,7 @@ import AssignmentsTableLayout from '@/shared/components/AssignmentsTableLayout.v
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableSelection } from '@core/composables/table-selection.composable.ts'

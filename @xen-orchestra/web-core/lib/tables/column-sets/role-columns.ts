@@ -11,7 +11,7 @@ export const useRoleColumns = defineColumns(() => {
 
   return {
     checkbox: useCheckboxColumn(),
-    name: useLinkOrTextColumn({ headerLabel: () => t('name') }),
+    name: useLinkOrTextColumn({ headerLabel: () => t('name'), flexible: true }),
     group: useLinkOrTextColumn({ headerLabel: () => t('group') }),
     description: useTextColumn({ headerLabel: () => t('description') }),
     users: useNumberColumn({ headerLabel: () => t('users') }),

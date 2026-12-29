@@ -26,7 +26,7 @@ import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { hasEllipsis } from '@core/utils/has-ellipsis.util.ts'
 import { useResizeObserver } from '@vueuse/core'
 import { useToggle } from '@vueuse/shared'
-import { ref, useTemplateRef, watch } from 'vue'
+import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { content } = defineProps<{
@@ -49,8 +49,12 @@ useResizeObserver(textElement, () => updateTruncation())
 
 watch(
   () => content,
-  () => updateTruncation(),
-  { flush: 'post' }
+  async () => {
+    toggleExpanded(false)
+    isTruncated.value = false
+    await nextTick()
+    updateTruncation()
+  }
 )
 </script>
 

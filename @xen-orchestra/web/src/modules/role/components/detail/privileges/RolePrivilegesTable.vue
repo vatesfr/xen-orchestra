@@ -10,15 +10,11 @@
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow
-          v-for="privilege of paginatedPrivileges"
-          :key="privilege.id"
-          :selected="selectedPrivilegeId === privilege.id"
-        >
+      <VtsTableBody v-slot="{ item: privilege }" :items="paginatedPrivileges" :get-item-id="privilege => privilege.id">
+        <VtsRow :selected="selectedPrivilegeId === privilege.id">
           <BodyCells :item="privilege" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
   </div>
 </template>
@@ -33,6 +29,7 @@ import { EFFECT_ACCENTS } from '@/modules/role/utils/xo-privilege.util.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'

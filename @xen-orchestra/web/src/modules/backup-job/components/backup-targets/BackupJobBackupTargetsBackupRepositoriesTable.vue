@@ -10,11 +10,11 @@
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow v-for="br of paginatedBrs" :key="br.id">
+      <VtsTableBody v-slot="{ item: br }" :items="paginatedBrs" :get-item-id="br => br.id">
+        <VtsRow>
           <BodyCells :item="br" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
   </div>
 </template>
@@ -27,6 +27,7 @@ import { getBackupRepositoryIcon } from '@/modules/backup-repository/utils/xo-ba
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'

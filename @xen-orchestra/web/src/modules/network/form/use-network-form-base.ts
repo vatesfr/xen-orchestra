@@ -2,14 +2,24 @@ import { useNetworkPoolPrefill } from '@/modules/network/form/use-network-pool-p
 import { type FrontXoPool, useXoPoolCollection } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import { useFormSelect } from '@core/packages/form-select'
 import {
+  type FormFieldRules,
   type FormValidationConfig,
+  integer,
   mergeValidationConfigs,
+  minValue,
+  outOfRange,
   required,
   withMessage,
 } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
+import { MTU_MINIMUM, MTU_RANGE } from '@core/utils/network.utils.ts'
 import { type MaybeRefOrGetter, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+export const MTU_ERROR_RULES = {
+  integer,
+  minValue: minValue(MTU_MINIMUM),
+} satisfies FormFieldRules<number | undefined>
 
 export type NetworkNbdMode = 'none' | 'nbd' | 'insecure-nbd'
 
@@ -33,7 +43,7 @@ export type BaseNetworkPayload = {
 export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string, unknown>>(
   _poolId: MaybeRefOrGetter<FrontXoPool['id'] | undefined>,
   formData: T,
-  extraConfig?: FormValidationConfig<T>
+  { extraConfig, hasPifs = true }: { extraConfig?: FormValidationConfig<T>; hasPifs?: boolean } = {}
 ) {
   const { t } = useI18n()
 
@@ -43,10 +53,26 @@ export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string
         pool: { required: withMessage(required, () => t('pool-required')) },
         name: { required: withMessage(required, () => t('name-required')) },
       }),
+      onBlur: () => ({ mtu: MTU_ERROR_RULES }),
     },
+    // Only for networks backed by physical interfaces, whose MTU they must support
+    ...(hasPifs && {
+      warnings: {
+        onBlur: () => ({
+          mtu: {
+            outOfRange: withMessage(outOfRange(MTU_RANGE.min, MTU_RANGE.max), () =>
+              t('network-create:warning:mtu-out-of-range', MTU_RANGE)
+            ),
+          },
+        }),
+      },
+    }),
   }
 
-  const { useField, useSelect, validate } = useValidatedForm(formData, mergeValidationConfigs(baseConfig, extraConfig))
+  const { useField, useSelect, validate, hasWarnings } = useValidatedForm(
+    formData,
+    mergeValidationConfigs(baseConfig, extraConfig)
+  )
 
   const { pools, useGetPoolById } = useXoPoolCollection()
 
@@ -66,9 +92,13 @@ export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string
 
   const selectedPool = useGetPoolById(() => formData.pool)
 
-  function buildBasePayload(): BaseNetworkPayload {
+  function buildBasePayload(): BaseNetworkPayload | undefined {
+    if (formData.pool === undefined) {
+      return undefined
+    }
+
     return {
-      poolId: formData.pool!,
+      poolId: formData.pool,
       name: formData.name,
       ...(formData.description !== '' && { description: formData.description }),
       ...(typeof formData.mtu === 'number' && { mtu: formData.mtu }),
@@ -81,12 +111,16 @@ export function useNetworkFormBase<T extends BaseNetworkFormData & Record<string
     useField,
     useSelect,
     validate,
+    hasWarnings,
     selectedPool,
     buildBasePayload,
     poolSelectBindings: useSelect(poolSelectId, 'pool', () => ({ label: t('pool') })),
     nameInputBindings: useField('name', () => ({ label: t('name'), required: true })),
     descriptionInputBindings: useField('description', () => ({ label: t('description') })),
-    mtuInputBindings: useField('mtu', () => ({ label: t('mtu'), info: t('mtu-default-value-message') })),
+    mtuInputBindings: useField('mtu', () => ({
+      label: t('mtu'),
+      info: hasPifs ? t('mtu-management-network-info') : undefined,
+    })),
     nbdRadioBindings: useField('nbd'),
   }
 }

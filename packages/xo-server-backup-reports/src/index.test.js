@@ -169,3 +169,44 @@ describe('report of a VM backup', () => {
     assert.doesNotMatch(emails[0].text, /abort requested by|some info/)
   })
 })
+
+describe('sending of a report by XMPP', () => {
+  const XMPP_RECEIVERS = ['admin@xmpp.example.org']
+
+  // the plugin configured with XMPP recipients only, and an `xo` with the given transports
+  function createXmppReporter(transports) {
+    const plugin = createPlugin({ xo: transports })
+    plugin.configure({ toXmpp: XMPP_RECEIVERS })
+    return plugin
+  }
+
+  const report = { compactMarkdown: 'compact report', markdown: 'report', subject: 'subject', success: true }
+
+  it('does not need the email transport', async () => {
+    const xmppMessages = []
+    const plugin = createXmppReporter({
+      // like the actual transport, does not return a promise
+      sendToXmppClient: message => {
+        xmppMessages.push(message)
+      },
+    })
+
+    await plugin._sendReport(report)
+
+    assert.deepEqual(xmppMessages, [{ to: XMPP_RECEIVERS, message: 'compact report' }])
+  })
+
+  it('fails when the XMPP transport is not enabled, but still uses the other ones', async () => {
+    const slackMessages = []
+    const plugin = createXmppReporter({
+      sendEmail: async () => {},
+      sendSlackMessage: async ({ message }) => {
+        slackMessages.push(message)
+      },
+    })
+
+    await assert.rejects(plugin._sendReport(report), { message: 'transport-xmpp plugin not enabled' })
+
+    assert.deepEqual(slackMessages, ['compact report'])
+  })
+})

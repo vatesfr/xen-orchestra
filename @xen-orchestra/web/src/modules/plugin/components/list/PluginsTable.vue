@@ -8,11 +8,11 @@
         <HeadCells />
       </tr>
     </thead>
-    <tbody>
-      <VtsRow v-for="plugin of paginatedPlugins" :key="plugin.id" :selected="selectedPluginId === plugin.id">
+    <VtsTableBody v-slot="{ item: plugin }" :items="paginatedPlugins" :get-item-id="plugin => plugin.id">
+      <VtsRow :selected="selectedPluginId === plugin.id">
         <BodyCells :item="plugin" />
       </VtsRow>
-    </tbody>
+    </VtsTableBody>
   </VtsTable>
 </template>
 
@@ -23,6 +23,7 @@ import { getPluginDescription, getPluginRoute, isPluginLoaded } from '@/modules/
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'

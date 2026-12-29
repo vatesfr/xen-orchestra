@@ -2,12 +2,13 @@ import NewBondedNetworkDrawer from '@/modules/network/components/drawer/NewBonde
 import type { FrontXoPif } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import { createPif } from '@/test/create-pif.ts'
 import { createPool } from '@/test/create-pool.ts'
-import { cancelDrawer, submitDrawer } from '@/test/drawer.ts'
-import { getInputWrapper } from '@/test/find-input-labels.ts'
+import { cancelDrawer, getDrawerConfirmButton, submitDrawer } from '@/test/drawer.ts'
 import { t } from '@/test/i18n.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
 import { mountWithProps } from '@/test/mount-with-props.ts'
 import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
+import { setInputValue } from '@core-test/field-events.ts'
+import { getInputWrapper } from '@core-test/find-input-labels.ts'
 import { chooseSelectOption, pickSelectOption } from '@core-test/select.ts'
 import { BOND_MODE } from '@vates/types'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
@@ -70,6 +71,35 @@ describe('confirm', () => {
         },
       ],
     ])
+  })
+})
+
+describe('confirm button', () => {
+  it('creates the bonded network by default', async () => {
+    const wrapper = await mountDrawer()
+
+    expect(getDrawerConfirmButton(wrapper).text()).toBe(t('action:create'))
+    expect(getDrawerConfirmButton(wrapper).props('accent')).toBeUndefined()
+  })
+
+  it('creates anyway, in warning accent, when a warning is displayed', async () => {
+    const wrapper = await mountDrawer()
+    await fillDrawer(wrapper)
+
+    await setInputValue(wrapper, t('mtu'), '100')
+
+    expect(getDrawerConfirmButton(wrapper).text()).toBe(t('action:create-anyway'))
+    expect(getDrawerConfirmButton(wrapper).props('accent')).toBe('warning')
+  })
+
+  it('still confirms when a warning is displayed', async () => {
+    const wrapper = await mountDrawer()
+    await fillDrawer(wrapper)
+    await setInputValue(wrapper, t('mtu'), '100')
+
+    await submitDrawer(wrapper)
+
+    expect(wrapper.emitted('confirm')).toHaveLength(1)
   })
 })
 

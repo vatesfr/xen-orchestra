@@ -10,8 +10,8 @@ type MenuPopupOptions = {
   anchor: MaybeRefOrGetter<HTMLElement | undefined>
   placement: MaybeRefOrGetter<Options['placement']>
   closesOnClickOutside: boolean
-  hasOpenSubmenu: MaybeRefOrGetter<boolean>
-  onClosed: () => void
+  hasOpenSubmenu?: MaybeRefOrGetter<boolean>
+  onClosed?: () => void
 }
 
 export function useMenuPopup(
@@ -69,7 +69,7 @@ export function useMenuPopup(
       if (!opened) {
         stopClickOutside?.()
         stopClickOutside = undefined
-        onClosed()
+        onClosed?.()
         return
       }
 
