@@ -2643,6 +2643,130 @@ class VdfPlugin {
     }
   }
 
+  // This pilot uses PV ports on a physical VLAN. Its enrollment rules
+  // differ from the private network check. Never treat missing hosts as a pass.
+  async #dataAdmission(poolId, networkId, res, request) {
+    const reject = (status, error) => {
+      res.status(status)
+      return { error }
+    }
+    const xapi = this.#getXapi(poolId)
+    const network = this.#xo.getObject(networkId, 'network')
+    if (network.$pool !== poolId || xapi.pool?.uuid !== poolId || network.id !== networkId) {
+      return reject(409, 'Reload the network and pool.')
+    }
+    const inventory = async () => {
+      const current = this.#xo.getObject(networkId, 'network')
+      if (
+        current.$pool !== poolId ||
+        current._xapiRef !== network._xapiRef ||
+        this.#getXapi(poolId) !== xapi ||
+        xapi.pool?.uuid !== poolId ||
+        (await xapi.call('network.get_record', network._xapiRef))?.uuid !== networkId
+      ) {
+        throw new Error('network changed')
+      }
+      const records = await xapi.call('host.get_all_records')
+      const hosts = Object.entries(records)
+        .map(([ref, host]) => {
+          if (!/^OpaqueRef:\S+$/.test(ref) || ref === 'OpaqueRef:NULL' || typeof host.uuid !== 'string' || !host.uuid) {
+            throw new Error('incomplete host inventory')
+          }
+          return { ref, id: host.uuid, name: String(host.name_label ?? host.uuid), enabled: host.enabled === true }
+        })
+        .sort((a, b) => a.id.localeCompare(b.id))
+      if (hosts.length === 0 || new Set(hosts.map(host => host.id)).size !== hosts.length) {
+        throw new Error('inconsistent hosts')
+      }
+      return hosts
+    }
+    const read = async host => {
+      const row = { id: host.id, name: host.name, state: 'unavailable' }
+      if (!host.enabled) return row
+      try {
+        const d = await this.#callPlugin(xapi, host.ref, 'data_check', { network: networkId })
+        if (
+          d.network !== networkId ||
+          typeof d.digest !== 'string' ||
+          !/^[0-9a-f]{64}$/.test(d.digest) ||
+          !Number.isSafeInteger(d.guests) ||
+          d.guests < 0 ||
+          !Number.isInteger(d.vlan) ||
+          d.vlan < 1 ||
+          d.vlan > 4094 ||
+          !['shared', 'staged', 'helper', 'enrolled', 'link', 'matches', 'busy', 'loaded'].every(
+            key => typeof d[key] === 'boolean'
+          )
+        )
+          return row
+        const state = !d.enrolled
+          ? d.helper || d.staged || d.loaded
+            ? 'reload'
+            : 'idle'
+          : !d.matches
+            ? 'drift'
+            : !d.staged
+              ? d.helper
+                ? 'retiring'
+                : 'cleanup'
+              : !d.link
+                ? 'link'
+                : !d.helper || !d.loaded
+                  ? 'reload'
+                  : 'configured'
+        return { ...row, state, digest: d.digest, vlan: d.vlan, guests: d.guests, shared: d.shared, busy: d.busy }
+      } catch {
+        return row
+      }
+    }
+    try {
+      const hosts = await inventory()
+      const stable = async () => JSON.stringify(await inventory()) === JSON.stringify(hosts)
+      const rows = []
+      for (const host of hosts) rows.push(await read(host))
+      if (!(await stable())) return reject(409, 'Host membership changed.')
+      const first = rows[0]
+      const consistent =
+        first.digest !== undefined &&
+        rows.every(
+          h =>
+            h.digest === first.digest && h.guests === first.guests && h.vlan === first.vlan && h.shared === first.shared
+        )
+      const idle = consistent && rows.every(h => !h.busy)
+      const canStage =
+        idle &&
+        first.shared &&
+        first.guests > 0 &&
+        rows.every(h => ['idle', 'reload', 'configured'].includes(h.state)) &&
+        rows.some(h => h.state === 'idle')
+      const canRemove =
+        idle &&
+        first.shared &&
+        rows.some(h => !['idle', 'drift'].includes(h.state)) &&
+        rows.every(h => h.state !== 'drift')
+      if (request === undefined) return { poolId, networkId, hosts: rows, consistent, canStage, canRemove }
+      const { operation, digest, members } = request
+      if (
+        !(operation === 'stage-shared' ? canStage : operation === 'unstage' && canRemove) ||
+        digest !== first.digest ||
+        members !== JSON.stringify(rows.map(h => [h.id, h.state]))
+      ) {
+        return reject(409, 'Run the check again before changing enrollment.')
+      }
+      for (const [index, host] of hosts.entries()) {
+        if (operation === 'stage-shared' ? rows[index].state !== 'idle' : rows[index].state === 'idle') continue
+        if (!(await stable())) return reject(409, 'Host membership changed. Recheck all hosts.')
+        const fresh = await read(host)
+        if (fresh.busy || fresh.digest !== digest || fresh.state !== rows[index].state)
+          return reject(409, 'Host state changed. Recheck all hosts.')
+        await this.#callPlugin(xapi, host.ref, 'data_prepare', { network: networkId, operation, digest })
+      }
+      return { recheck: true }
+    } catch {
+      return reject(503, 'Incomplete inventory or interrupted operation. Recheck all hosts before restarting services.')
+    }
+  }
+
   // vdf#142. Use a single pool-wide VIF snapshot (including detached
   // interfaces), bounded by two reads of the network. Neither XO's event
   // cache nor the VIFs visible to a delegated user can prove completeness.
@@ -3336,6 +3460,37 @@ class VdfPlugin {
           return trace(xapi, req.body, (hostRef, args) => this.#callPlugin(xapi, hostRef, 'trace', args))
         },
       }),
+      ...['get', 'post'].map(method => ({
+        endpoint: '/pools/{id}/networks/{network}/data_admission',
+        method,
+        tags: ['vdf'],
+        description:
+          method === 'get'
+            ? 'Check experimental VLAN enrollment on every host.'
+            : 'Prepare or withdraw shared VLAN enrollment on idle hosts. Does not restart services.',
+        params: { ...PARAMS_ID, network: { type: 'string', description: 'Network UUID' } },
+        ...(method === 'post'
+          ? {
+              body: { operation: { type: 'string' }, digest: { type: 'string' }, members: { type: 'string' } },
+              middlewares: [{ name: 'json' }],
+            }
+          : {}),
+        responses: [
+          { status: 200, description: 'Host checks or recheck request' },
+          { status: 403, description: 'Administrator required' },
+          { status: 409, description: 'Recheck the pool' },
+          { status: 503, description: 'Incomplete operation' },
+        ],
+        callback: ({ req, res, restApi }) => {
+          res.setHeader('Cache-Control', 'no-store')
+          if (!isAdmin(restApi.getCurrentUser({ throwUnauthenticated: false })))
+            return forbidden(res, 'Only XO administrators can manage VLAN enrollment.')
+          const { id, network } = req.params
+          return method === 'get'
+            ? this.#dataAdmission(id, network, res)
+            : this.#enqueue('data:' + id, () => this.#dataAdmission(id, network, res, req.body ?? {}))
+        },
+      })),
       {
         endpoint: '/pools/{id}/networks/{network}/strict_admission',
         method: 'get',

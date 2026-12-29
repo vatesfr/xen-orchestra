@@ -24,7 +24,12 @@
           }}
         </span>
         <span v-else>{{ t('firewall:network:strict:scope') }}</span>
-        <UiInfo v-if="!snapshot && report.total === 0" accent="muted" wrap>
+        <VdfVlanAdmission
+          v-if="adminId && snapshot?.data.migration?.topology === 'uplink'"
+          :network-id="network.id"
+          :pool-id="network.$pool"
+        />
+        <UiInfo v-else-if="!snapshot && report.total === 0" accent="muted" wrap>
           {{ t('firewall:network:strict:empty') }}
         </UiInfo>
         <template v-else>
@@ -49,7 +54,7 @@
             </li>
           </ul>
         </template>
-        <template v-if="snapshot">
+        <template v-if="snapshot && snapshot.data.migration?.topology !== 'uplink'">
           <strong>{{ t('firewall:network:strict:move:title') }}</strong>
           <UiInfo :accent="snapshot.data.migration?.topology === 'private' ? 'muted' : 'warning'" wrap>
             {{ t(`firewall:network:strict:move:${snapshot.data.migration?.topology ?? 'unknown'}`) }}
@@ -66,6 +71,7 @@
 <script lang="ts" setup>
 import type { FrontXoNetwork } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
 import { useXoCurrentUser } from '@/modules/user/remote-resources/use-xo-current-user.ts'
+import VdfVlanAdmission from '@/modules/vdf/components/network/VdfVlanAdmission.vue'
 import { checkVifLocking, type StrictAdmissionSnapshot } from '@/modules/vdf/jobs/vdf-strict-admission.job.ts'
 import { strictAdmissionCheck } from '@/modules/vdf/utils/vdf-networks.util.ts'
 import { useXoVifCollection } from '@/modules/vif/remote-resources/use-xo-vif-collection.ts'

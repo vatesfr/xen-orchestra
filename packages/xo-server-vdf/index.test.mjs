@@ -2296,6 +2296,7 @@ describe('what the plugin writes in XAPI', () => {
         assert.ok(
           [
             'host.call_plugin',
+            'host.get_all_records', // administrator VLAN checks need complete pool membership
             ...POOL_CALLS,
             ...VIF_WRITES,
             ...VIF_KEY_WRITES,
@@ -4674,4 +4675,88 @@ test('only one alert while stale, then a recovery', async () => {
   } finally {
     plugin.unload()
   }
+})
+describe('shared VLAN host checks', () => {
+  const endpoint = '/pools/{id}/networks/{network}/data_admission'
+  const params = { id: POOL, network: 'net' }
+  async function setup(t) {
+    const xo = fakeXo({ networks: { net: { $pool: POOL, _xapiRef: 'OpaqueRef:network' } } })
+    const plugin = await loaded(xo)
+    t.after(() => plugin.unload())
+    const status = {
+      network: 'net',
+      digest: 'a'.repeat(64),
+      vlan: 743,
+      guests: 2,
+      shared: true,
+      busy: false,
+      enrolled: false,
+      matches: false,
+      link: false,
+      staged: false,
+      loaded: false,
+      helper: false,
+    }
+    const calls = []
+    const hosts = { 'OpaqueRef:1': { enabled: true, uuid: 'a' }, 'OpaqueRef:2': { enabled: true, uuid: 'b' } }
+    const fixture = {
+      hosts,
+      status,
+      calls,
+      check: user => xo.route('get', endpoint, { params, user }),
+      apply: (body, user) => xo.route('post', endpoint, { params, body, user }),
+    }
+    xo.xapi.call = async (method, ref, plugin, fn, args) => {
+      calls.push([method, ref, fn, args])
+      if (method === 'network.get_record') return { uuid: 'net' }
+      if (method === 'host.get_all_records') return hosts
+      assert.equal(method, 'host.call_plugin')
+      assert.equal(plugin, 'vdf')
+      if (fn === 'data_check') return JSON.stringify(status)
+      assert.equal(fn, 'data_prepare')
+      return '{}'
+    }
+    return fixture
+  }
+  test('only an administrator can inspect or stage', async t => {
+    const f = await setup(t)
+    const user = { id: 'u', permission: 'none' }
+    assert.equal((await f.check(user)).status, 403)
+    assert.equal((await f.apply({}, user)).status, 403)
+    assert.equal(f.calls.length, 0)
+  })
+  test('rechecks inventory, only forwards a bounded operation and refuses a busy host', async t => {
+    const f = await setup(t)
+    const { result } = await f.check()
+    assert.equal(result.canStage, true)
+    const body = {
+      operation: 'stage-shared',
+      digest: f.status.digest,
+      members: JSON.stringify(result.hosts.map(h => [h.id, h.state])),
+    }
+    assert.equal((await f.apply({ ...body, operation: 'restart' })).status, 409)
+    assert.equal((await f.apply({ ...body, digest: 'b'.repeat(64) })).status, 409)
+    f.status.busy = true
+    assert.equal((await f.apply(body)).status, 409)
+    f.status.busy = false
+    assert.equal((await f.apply(body)).status, 200)
+    assert.deepEqual(
+      f.calls.filter(c => c[2] === 'data_prepare').map(c => c[3]),
+      [1, 2].map(() => ({ network: 'net', digest: body.digest, operation: body.operation }))
+    )
+    f.hosts['OpaqueRef:2'].enabled = false
+    const report = (await f.check()).result
+    assert.equal(report.consistent, false)
+    assert.equal(report.canStage, false)
+    assert.equal(report.hosts[1].state, 'unavailable')
+  })
+  test('shows withdrawal steps and rejects incomplete host results', async t => {
+    const f = await setup(t)
+    Object.assign(f.status, { enrolled: true, matches: true, link: true, helper: true })
+    assert.equal((await f.check()).result.hosts[0].state, 'retiring')
+    f.status.helper = false
+    assert.equal((await f.check()).result.hosts[0].state, 'cleanup')
+    delete f.status.link
+    assert.equal((await f.check()).result.hosts[0].state, 'unavailable')
+  })
 })

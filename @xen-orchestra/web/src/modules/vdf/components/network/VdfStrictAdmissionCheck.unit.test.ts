@@ -3,7 +3,7 @@ import type { useVdfFirewallRights } from '@/modules/vdf/composables/vdf-rights.
 import type { useVdfPublishedPolicy } from '@/modules/vdf/remote-resources/use-vdf-published-policy.ts'
 import type { FrontXoVif, useXoVifCollection } from '@/modules/vif/remote-resources/use-xo-vif-collection.ts'
 import { ApiError } from '@/shared/error/api.error.ts'
-import { fetchGet } from '@/shared/utils/fetch.util.ts'
+import { fetchGet, fetchPost } from '@/shared/utils/fetch.util.ts'
 import { createNetwork } from '@/test/create-network.ts'
 import { createPool } from '@/test/create-pool.ts'
 import { createUser } from '@/test/create-user.ts'
@@ -178,6 +178,61 @@ describe('full XAPI locking mode check', () => {
     await nextTick()
     expect(section.text()).not.toContain('detached-vif')
     expect(section.find('button').exists()).toBe(false)
+  })
+
+  it('keeps the VLAN check separate, confirms preparation and rechecks every host', async () => {
+    const post = mockedExport(fetchPost)
+    post.mockResolvedValue({ recheck: true })
+    get.mockResolvedValueOnce({ ...snapshot, migration: { topology: 'uplink', blockedVifs: 2 } })
+    const section = await openCheck()
+    await section.get('button').trigger('click')
+    await flushPromises()
+    expect(section.text()).toContain(t('firewall:vlan:title'))
+    expect(section.text()).not.toContain('detached-vif')
+    const report = {
+      poolId: snapshot.poolId,
+      networkId: snapshot.networkId,
+      consistent: true,
+      canStage: true,
+      canRemove: false,
+      hosts: [
+        {
+          id: 'one',
+          name: 'Lab',
+          state: 'idle',
+          digest: 'a'.repeat(64),
+          busy: false,
+          shared: true,
+          guests: 2,
+          vlan: 743,
+        },
+      ],
+    }
+    get.mockResolvedValue(report)
+    const click = async (label: string) => {
+      const button = section.findAll('button').find(b => b.text().includes(label))
+      expect(button).toBeDefined()
+      await button!.trigger('click')
+      await flushPromises()
+    }
+    await click(t('firewall:vlan:check'))
+    expect(section.text()).toContain('Lab')
+    await click(t('firewall:vlan:stage'))
+    expect(post).not.toHaveBeenCalled()
+    await click(t('cancel'))
+    await click(t('firewall:vlan:stage'))
+    get.mockResolvedValue({
+      ...report,
+      canStage: false,
+      canRemove: true,
+      hosts: [{ ...report.hosts[0], state: 'reload' }],
+    })
+    await click(t('firewall:vlan:confirm'))
+    expect(post).toHaveBeenCalledOnce()
+    expect(section.text()).toContain(t('firewall:vlan:state:reload'))
+    publishedPolicy.value = { canManageLifecycle: false }
+    await nextTick()
+    expect(section.text()).not.toContain('Lab')
   })
 
   it('shows the strict migration limits only after a complete administrator check', async () => {
