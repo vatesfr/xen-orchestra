@@ -11,7 +11,7 @@ mockXoRoutes()
 
 const PAGE_CONTENT = 'Page content'
 
-const STUBS = { ApplianceUpgradeBanner: true }
+const STUBS = { ApplianceUpgradeBanner: true, OsUpgradeBanner: true }
 
 async function mountLayoutWithoutUi() {
   const router = createTestRouter()

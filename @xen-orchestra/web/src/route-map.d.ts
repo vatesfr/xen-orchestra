@@ -377,6 +377,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/admin/settings/os-updates': RouteRecordInfo<
+      '/admin/settings/os-updates',
+      '/admin/settings/os-updates',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/admin/settings/xoa': RouteRecordInfo<
       '/admin/settings/xoa',
       '/admin/settings/xoa',
@@ -1143,6 +1150,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/admin/role/templates.vue': {
       routes:
         | '/admin/role/templates'
+      views:
+        | never
+    }
+    'src/pages/admin/settings/os-updates.vue': {
+      routes:
+        | '/admin/settings/os-updates'
       views:
         | never
     }

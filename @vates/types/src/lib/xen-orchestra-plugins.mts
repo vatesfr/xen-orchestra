@@ -704,6 +704,17 @@ export type XoOpenmetricsPlugin = BaseXoPlugin<
 >
 
 // ===================================================================
+// package-manager
+
+/** not configurable: xo-server sends no `configurationSchema` */
+export type XoPackageManagerPlugin = Omit<
+  BaseXoPlugin<'package-manager', Record<string, never>, never>,
+  'configurationSchema'
+> & {
+  configurationSchema?: undefined
+}
+
+// ===================================================================
 // perf-alert
 
 type XoPerfAlertPluginMonitorSelection =

@@ -47,7 +47,11 @@ function closeSidebarOnSmallScreen() {
 }
 
 const settingsItems = computed(() => {
-  const items: AdminMenuSection['items'] = [{ label: t('plugins'), href: undefined, to: { name: '/admin/plugins' } }]
+  const items: AdminMenuSection['items'] = [
+    { label: t('plugins'), href: undefined, to: { name: '/admin/plugins' } },
+    // the OS updates work on any Debian-based server, not only the appliance
+    { label: t('os-updates'), href: undefined, to: { name: '/admin/settings/os-updates' } },
+  ]
 
   if (IS_XOA_BUILD) {
     items.push({ label: XOA_NAME, href: undefined, to: { name: '/admin/settings/xoa' } })
