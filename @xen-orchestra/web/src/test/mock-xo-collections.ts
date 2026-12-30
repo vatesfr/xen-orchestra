@@ -153,6 +153,8 @@ export const useXoPifCollection = (() => ({
   pifsByHost: computed(() => groupBy(xoCollectionsMock.pifs.value, pif => pif.$host)),
   getPifsByNetworkId: (networkId: FrontXoNetwork['id']) =>
     xoCollectionsMock.pifs.value.filter(pif => pif.$network === networkId),
+  getManagementPifByHostId: (hostId: FrontXoHost['id']) =>
+    xoCollectionsMock.pifs.value.find(pif => pif.$host === hostId && pif.management),
 })) as unknown as typeof realUseXoPifCollection
 
 export const useXoVmTemplateCollection = (() => ({
