@@ -193,75 +193,46 @@ describe('handleBackupLog()', () => {
     }
   })
 
-  it('falls back to the logged VM name_label when the VM no longer exists', async () => {
-    const sent = []
-    const app = {
-      getObject: id => {
-        throw new Error(`no such object ${id}`)
-      },
-      sendPassiveCheck: async (payload, vmNameLabel, jobName) => {
-        sent.push({ payload, vmNameLabel, jobName })
-      },
+  it('falls back to the logged VM name_label, then to the VM id, when the VM no longer exists', async () => {
+    const cases = [
+      { name: 'with name_label', properties: { name_label: 'my-vm' }, expectedVmNameLabel: 'my-vm' },
+      { name: 'without name_label', properties: {}, expectedVmNameLabel: 'vm-deleted' },
+    ]
+
+    for (const { name, properties, expectedVmNameLabel } of cases) {
+      const sent = []
+      const app = {
+        getObject: id => {
+          throw new Error(`no such object ${id}`)
+        },
+        sendPassiveCheck: async (payload, vmNameLabel, jobName) => {
+          sent.push({ payload, vmNameLabel, jobName })
+        },
+      }
+      const log = {
+        id: 't',
+        status: 'failure',
+        start: 0,
+        end: 60000,
+        properties: { type: 'VM', id: 'vm-deleted', name: 'backup VM', ...properties },
+        result: { message: 'VM_MISSING' },
+        tasks: [],
+      }
+
+      handleBackupLog(log, { type: 'end' }, { app, jobName: 'nightly' })
+      await new Promise(resolve => setImmediate(resolve))
+
+      assert.equal(sent.length, 1, `${name}: expected one Nagios passive check`)
+      assert.equal(sent[0].payload.status, 2, `${name}: unexpected Nagios status`)
+      assert.equal(sent[0].vmNameLabel, expectedVmNameLabel, `${name}: unexpected VM name`)
+      assert.equal(sent[0].jobName, 'nightly')
+
+      const message = JSON.parse(sent[0].payload.message)
+      assert.equal(message.id, 'vm-deleted')
+      assert.equal('nameLabel' in message, false)
+      assert.equal(message.result, 'failure')
+      assert.equal(message.size, undefined)
+      assert.equal(message.duration, '1m')
     }
-    const log = {
-      id: 't',
-      status: 'failure',
-      start: 0,
-      end: 60000,
-      properties: { type: 'VM', id: 'vm-deleted', name_label: 'my-vm', name: 'backup VM' },
-      result: { message: 'VM_MISSING' },
-      tasks: [],
-    }
-
-    handleBackupLog(log, { type: 'end' }, { app, jobName: 'nightly' })
-    await new Promise(resolve => setImmediate(resolve))
-
-    assert.equal(sent.length, 1)
-    assert.equal(sent[0].payload.status, 2)
-    assert.equal(sent[0].vmNameLabel, 'my-vm')
-    assert.equal(sent[0].jobName, 'nightly')
-
-    const message = JSON.parse(sent[0].payload.message)
-    assert.equal(message.id, 'vm-deleted')
-    assert.equal('nameLabel' in message, false)
-    assert.equal(message.result, 'failure')
-    assert.equal(message.size, undefined)
-    assert.equal(message.duration, '1m')
-  })
-
-  it('falls back to the VM id when the VM no longer exists and name_label is absent', async () => {
-    const sent = []
-    const app = {
-      getObject: id => {
-        throw new Error(`no such object ${id}`)
-      },
-      sendPassiveCheck: async (payload, vmNameLabel, jobName) => {
-        sent.push({ payload, vmNameLabel, jobName })
-      },
-    }
-    const log = {
-      id: 't',
-      status: 'failure',
-      start: 0,
-      end: 60000,
-      properties: { type: 'VM', id: 'vm-deleted', name: 'backup VM' },
-      result: { message: 'VM_MISSING' },
-      tasks: [],
-    }
-
-    handleBackupLog(log, { type: 'end' }, { app, jobName: 'nightly' })
-    await new Promise(resolve => setImmediate(resolve))
-
-    assert.equal(sent.length, 1)
-    assert.equal(sent[0].payload.status, 2)
-    assert.equal(sent[0].vmNameLabel, 'vm-deleted')
-    assert.equal(sent[0].jobName, 'nightly')
-
-    const message = JSON.parse(sent[0].payload.message)
-    assert.equal(message.id, 'vm-deleted')
-    assert.equal('nameLabel' in message, false)
-    assert.equal(message.result, 'failure')
-    assert.equal(message.size, undefined)
-    assert.equal(message.duration, '1m')
   })
 })
