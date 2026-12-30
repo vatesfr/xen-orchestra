@@ -123,33 +123,36 @@ const { HeadCells, BodyCells } = useAuthenticationTokenColumns({
       ipAddress: r => r(lastUse?.ip ?? ''),
       expiration: r => r(token.expiration),
       actions: r =>
-        r([
-          {
-            label: t('action:copy-token'),
-            icon: 'action:copy',
-            onClick: () => copy(),
-            disabled: !isSupported.value,
-            hint: isSupported.value ? undefined : t('copy-unavailable-http'),
-          },
-          {
-            label: t('action:edit-description'),
-            icon: 'action:edit',
-            onClick: () => editAuthenticationToken(),
-            disabled: !canEditAuthenticationToken.value,
-            busy: isEditingAuthenticationToken.value,
-            hint: editAuthenticationTokenErrorMessage.value,
-          },
-          {
-            label: t('action:forget'),
-            icon: 'action:forget',
-            onClick: () => forgetAuthenticationTokens(),
-            disabled: !canForgetAuthenticationTokens.value,
-            busy: isForgettingAuthenticationTokens.value,
-            hint: forgetAuthenticationTokensErrorMessage.value,
-            accent: 'danger',
-            separator: true,
-          },
-        ]),
+        r({
+          onClick: undefined,
+          actions: [
+            {
+              label: t('action:copy-token'),
+              icon: 'action:copy',
+              onClick: () => copy(),
+              disabled: !isSupported.value,
+              hint: isSupported.value ? undefined : t('copy-unavailable-http'),
+            },
+            {
+              label: t('action:edit-description'),
+              icon: 'action:edit',
+              onClick: () => editAuthenticationToken(),
+              disabled: !canEditAuthenticationToken.value,
+              busy: isEditingAuthenticationToken.value,
+              hint: editAuthenticationTokenErrorMessage.value,
+            },
+            {
+              label: t('action:forget'),
+              icon: 'action:forget',
+              onClick: () => forgetAuthenticationTokens(),
+              disabled: !canForgetAuthenticationTokens.value,
+              busy: isForgettingAuthenticationTokens.value,
+              hint: forgetAuthenticationTokensErrorMessage.value,
+              accent: 'danger',
+              separator: true,
+            },
+          ],
+        }),
     }
   },
 })

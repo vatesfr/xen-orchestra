@@ -93,26 +93,29 @@ const { HeadCells, BodyCells } = useSshKeyColumns({
       title: r => r(sshKey.title),
       key: r => r(sshKey.key),
       actions: r =>
-        r([
-          {
-            label: t('action:copy-key'),
-            icon: 'action:copy',
-            onClick: () => copy(),
-            disabled: !isSupported.value,
-            hint: isSupported.value ? undefined : t('copy-unavailable-http'),
-          },
-          {
-            label: t('action:delete'),
-            icon: 'action:delete',
-            onClick: () => deleteSshKeys(),
-            disabled: !canDeleteSshKeys.value,
-            busy: isDeletingSshKeys.value,
-            hint: deleteSshKeysErrorMessage.value,
-            restricted: isDeleteSshKeysRestricted.value,
-            accent: 'danger',
-            separator: true,
-          },
-        ]),
+        r({
+          onClick: undefined,
+          actions: [
+            {
+              label: t('action:copy-key'),
+              icon: 'action:copy',
+              onClick: () => copy(),
+              disabled: !isSupported.value,
+              hint: isSupported.value ? undefined : t('copy-unavailable-http'),
+            },
+            {
+              label: t('action:delete'),
+              icon: 'action:delete',
+              onClick: () => deleteSshKeys(),
+              disabled: !canDeleteSshKeys.value,
+              busy: isDeletingSshKeys.value,
+              hint: deleteSshKeysErrorMessage.value,
+              restricted: isDeleteSshKeysRestricted.value,
+              accent: 'danger',
+              separator: true,
+            },
+          ],
+        }),
     }
   },
 })

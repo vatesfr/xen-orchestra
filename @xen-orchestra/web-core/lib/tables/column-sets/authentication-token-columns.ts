@@ -1,5 +1,5 @@
 import { defineColumns } from '@core/packages/table/define-columns.ts'
-import { useActionsMenuColumn } from '@core/tables/column-definitions/actions-menu-column.ts'
+import { useActionColumn } from '@core/tables/column-definitions/action-column.ts'
 import { useCheckboxColumn } from '@core/tables/column-definitions/checkbox-column.ts'
 import { useDateColumn } from '@core/tables/column-definitions/date-column.ts'
 import { useTextColumn } from '@core/tables/column-definitions/text-column.ts'
@@ -15,6 +15,6 @@ export const useAuthenticationTokenColumns = defineColumns(() => {
     lastUse: useDateColumn({ headerLabel: () => t('last-use') }),
     ipAddress: useTextColumn({ headerLabel: () => t('ip-address') }),
     expiration: useDateColumn({ headerLabel: () => t('expiration-date') }),
-    actions: useActionsMenuColumn(),
+    actions: useActionColumn({}),
   }
 })

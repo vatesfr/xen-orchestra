@@ -1,5 +1,5 @@
 import { defineColumns } from '@core/packages/table/define-columns.ts'
-import { useActionsMenuColumn } from '@core/tables/column-definitions/actions-menu-column.ts'
+import { useActionColumn } from '@core/tables/column-definitions/action-column.ts'
 import { useCheckboxColumn } from '@core/tables/column-definitions/checkbox-column.ts'
 import { useTextColumn } from '@core/tables/column-definitions/text-column.ts'
 import { useTruncatedTextColumn } from '@core/tables/column-definitions/truncated-text-column.ts'
@@ -12,6 +12,6 @@ export const useSshKeyColumns = defineColumns(() => {
     checkbox: useCheckboxColumn(),
     title: useTextColumn({ headerLabel: () => t('title') }),
     key: useTruncatedTextColumn({ headerLabel: () => t('key') }),
-    actions: useActionsMenuColumn(),
+    actions: useActionColumn({}),
   }
 })

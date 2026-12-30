@@ -1,7 +1,8 @@
 <template>
   <UiTableCell align="center">
-    <div class="vts-action-cell">
+    <div class="vts-action-cell" :class="{ 'menu-only': buttonIcon === undefined }">
       <UiButtonIcon
+        v-if="buttonIcon !== undefined"
         :icon="buttonIcon"
         :accent="buttonAccent"
         :size="buttonSize"
@@ -28,7 +29,7 @@ const {
   buttonSize = 'small',
   actions = [],
 } = defineProps<{
-  buttonIcon: IconName
+  buttonIcon?: IconName
   buttonAccent?: ButtonIconAccent
   buttonSize?: ButtonIconSize
   actions?: ActionItem[]
@@ -47,5 +48,9 @@ defineSlots<{
 .vts-action-cell {
   display: flex;
   gap: 0.8rem;
+
+  &.menu-only {
+    justify-content: center;
+  }
 }
 </style>

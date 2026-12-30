@@ -13,7 +13,7 @@ const COLUMN_STYLE = { width: '1%', minWidth: '8rem' }
 export const useActionColumn = defineColumn((config: HeaderConfig & Partial<ButtonIconConfig>) => ({
   renderHead: () => h(VtsActionHeaderCell, { style: COLUMN_STYLE }, () => toValue(config.headerLabel)),
   renderBody: (params: {
-    onClick: () => void
+    onClick: (() => void) | undefined
     actions?: ActionItem[]
     component?: Component
     props?: Record<string, unknown>
@@ -23,7 +23,7 @@ export const useActionColumn = defineColumn((config: HeaderConfig & Partial<Butt
     return h(
       VtsActionCell,
       {
-        buttonIcon: toValue(config.buttonIcon ?? 'fa:eye'),
+        buttonIcon: params.onClick === undefined ? undefined : toValue(config.buttonIcon ?? 'fa:eye'),
         buttonAccent: toValue(config.buttonAccent),
         buttonSize: toValue(config.buttonSize),
         actions: params.actions,
