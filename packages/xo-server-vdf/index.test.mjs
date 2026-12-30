@@ -4835,3 +4835,42 @@ describe('shared VLAN host checks', () => {
     assert.equal((await f.check()).result.hosts[0].state, 'unavailable')
   })
 })
+
+test('info filters VDF incidents by pool and keeps one identity until the host recovers', async t => {
+  const who = { id: 'ops', permission: 'none' }
+  const policy = { 'vdf:policy': text(document()) }
+  const xo = fakeXo({
+    pools: {
+      A: { otherConfig: policy },
+      B: { otherConfig: policy },
+      C: {},
+      D: { otherConfig: { 'vdf:disabled': '{}' } },
+    },
+    hosts: {
+      first: { $pool: 'A' },
+      other: { $pool: 'B', otherConfig: { 'vdf:status': JSON.stringify({ heartbeat: '2000-01-01T00:00:00Z' }) } },
+      halted: { $pool: 'A', power_state: 'Halted' },
+      inactive: { $pool: 'C' },
+      disabled: { $pool: 'D', otherConfig: { 'vdf:status': '{}' } },
+    },
+    privileges: [[who.id, 'A', 'read']],
+  })
+  const plugin = await loaded(xo)
+  t.after(() => plugin.unload())
+  const info = async user => (await xo.route('get', '/info', { user })).result.agentAlerts ?? []
+  const alerts = await info(who)
+  assert.equal(alerts.length, 1)
+  const [incident] = alerts
+  assert.ok(incident.id)
+  assert.deepEqual(incident, { id: incident.id, host: 'first', poolId: 'A', state: 'missing' })
+  assert.deepEqual(await info({ id: 'outsider', permission: 'none' }), [])
+  assert.deepEqual((await info(ADMIN)).map(a => a.state).sort(), ['missing', 'stale'])
+  plugin.reportHealth()
+  assert.deepEqual(await info(who), alerts)
+  xo.hosts.first.otherConfig['vdf:status'] = JSON.stringify({ heartbeat: new Date().toISOString() })
+  plugin.reportHealth()
+  assert.deepEqual(await info(who), [])
+  delete xo.hosts.first.otherConfig['vdf:status']
+  plugin.reportHealth()
+  assert.notEqual((await info(who))[0].id, incident.id)
+})

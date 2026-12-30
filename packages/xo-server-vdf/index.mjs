@@ -672,6 +672,7 @@ class VdfPlugin {
   }
 
   unload() {
+    this.#agentIncidents = undefined
     if (loadedPlugin === this) {
       loadedPlugin = undefined
     }
@@ -687,12 +688,28 @@ class VdfPlugin {
   }
 
   #previousHealth = new Map()
+  #agentIncidents
+
+  // Reuse the minute health pass and the UI's existing capabilities poll.
+  // Cache incidents only, never a user's rights or the response.
+  async #agentAlerts(user) {
+    if (this.#agentIncidents === undefined) this.reportHealth()
+    const can = this.#checker(user)
+    const result = []
+    const byPool = groupBy([...(this.#agentIncidents?.values() ?? [])], 'poolId')
+    for (const [poolId, alerts] of byPool) {
+      const xapi = this.#connectedXapi(poolId)
+      if (xapi && !this.#isDisabled(poolId, xapi) && (await can(poolId, 'read'))) result.push(...alerts)
+    }
+    return result
+  }
 
   // Use XO's current objects once per retry interval, including during
   // quiet periods. No extra XAPI calls. Only alert on state transitions.
   reportHealth() {
     try {
       const next = new Map()
+      const incidents = new Map()
       for (const [poolId, hosts] of groupBy(this.#objectsByType('host'), '$pool')) {
         const xapi = this.#connectedXapi(poolId)
         const config = xapi?.pool?.other_config
@@ -718,9 +735,19 @@ class VdfPlugin {
             else log.warn('firewall agent needs attention', data)
             this.#xo.emit('xo:audit', 'vdfHealth', data)
           }
+          if (state === 'missing' || state === 'stopped' || state === 'stale') {
+            const previousIncident = this.#agentIncidents?.get(host.id)
+            incidents.set(host.id, {
+              id: previousIncident?.poolId === poolId ? previousIncident.id : randomUUID(),
+              poolId,
+              host: host.name_label || host.id,
+              state,
+            })
+          }
           next.set(host.id, state)
         }
       }
+      this.#agentIncidents = incidents
       this.#previousHealth = next
     } catch (error) {
       log.warn('checking firewall agent health', { error })
@@ -3188,7 +3215,16 @@ class VdfPlugin {
         tags: ['vdf'],
         responses: [{ status: 200, description: 'The plugin is loaded' }],
         scope: 'acl',
-        callback: () => ({ techPreview: true, supportsSetQuarantine: true, supportsSharedDrafts: true }),
+        callback: async ({ restApi, res }) => {
+          res.setHeader?.('Cache-Control', 'private, no-store')
+          const agentAlerts = await this.#agentAlerts(restApi.getCurrentUser({ throwUnauthenticated: false }))
+          return {
+            techPreview: true,
+            supportsSetQuarantine: true,
+            supportsSharedDrafts: true,
+            ...(agentAlerts.length ? { agentAlerts } : {}),
+          }
+        },
       },
       {
         endpoint: '/global',

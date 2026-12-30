@@ -30,6 +30,27 @@ Only XO administrators can do this. Even the full `firewall` privilege or a lega
 
 Both actions return `{ ok: true }` on success or `{ ok: false, error, conflict? }` on failure. Reload the policy after either result. A history snapshot may exist even when unpublishing failed. The marker identifies the active snapshot, retained through history rotation. Back up the XO configuration after disabling a pool. If the history is lost, restore a backup containing the snapshot before attempting recovery. If publication succeeded but removing the marker failed, retrying with the same resulting policy finishes cleanup without republishing. An outside write or a changed revision requires review. XO serializes its own writes and rereads XAPI before and after mutations. XAPI provides no compare-and-set on `pool.other_config`. Avoid simultaneous writes from other clients during the final read and write.
 
+An immediate restore can reach XO before it receives the disable event.
+XO briefly waits for its own pending event and rechecks the live configuration
+before proceeding. An intervening policy, owner or marker change still returns
+a conflict. After a successful restore, check that the agents report the
+published revision. The REST response can arrive before host convergence.
+
+## Agent alerts across XO 6
+
+A warning at the top of XO 6 links to the affected pool when a running host
+has no VDF report, has stopped its agent or has a stale heartbeat. XO uses
+the existing one-minute health pass and the browser's one-minute
+`GET /rest/v0/plugins/vdf/info` refresh. Allow up to two refresh intervals
+after the incident becomes detectable. No additional host polling is needed.
+
+The optional `agentAlerts` array is filtered by firewall read access on
+each request. Only connected pools using VDF are included. Disabled pools
+and halted hosts are skipped. **Hide** dismisses current incidents for this
+page session. A new incident after recovery has a new identifier and appears
+again. Configure external alerting separately using the existing `vdfHealth`
+audit events.
+
 ## Routes
 
 Under `/rest/v0/plugins/vdf/pools/{id}`:

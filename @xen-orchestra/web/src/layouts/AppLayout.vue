@@ -27,6 +27,7 @@
     </template>
     <template #banner>
       <ApplianceUpgradeBanner />
+      <VdfAgentBanner v-if="currentUser" />
     </template>
     <template #left-sidebar>
       <AppNavigationSidebar />
@@ -63,6 +64,7 @@ import MyTasksSidebar from '@/modules/task/components/MyTasksSidebar.vue'
 import ThirdParties from '@/modules/third-parties/components/ThirdParties.vue'
 import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
 import { useXoCurrentUser } from '@/modules/user/remote-resources/use-xo-current-user.ts'
+import VdfAgentBanner from '@/modules/vdf/components/VdfAgentBanner.vue'
 import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
