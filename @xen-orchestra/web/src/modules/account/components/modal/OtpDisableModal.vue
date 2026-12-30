@@ -1,5 +1,5 @@
 <template>
-  <UiModal accent="warning" icon="status:warning-picto" @confirm="onConfirm()" @dismiss="emit('cancel')">
+  <UiModal accent="warning" icon="status:warning-picto" @confirm="handleConfirm()" @dismiss="emit('cancel')">
     <template #title>
       {{ t('modal:otp-disable-title') }}
     </template>
@@ -45,7 +45,7 @@ const codeServerError = useServerFieldError(
   () => (wrongCode ? t('invalid-code') : undefined)
 )
 
-async function onConfirm() {
+async function handleConfirm() {
   const payload = await validateAndBuildPayload()
 
   if (payload !== undefined) {

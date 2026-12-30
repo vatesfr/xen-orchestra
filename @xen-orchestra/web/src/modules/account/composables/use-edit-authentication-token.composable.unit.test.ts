@@ -104,13 +104,11 @@ describe('editAuthenticationToken', () => {
 })
 
 describe('onConfirm', () => {
-  it('runs the job with the confirmed description only, then closes the drawer', async () => {
+  it('runs the job with the confirmed description, then closes the drawer', async () => {
     run.mockImplementation(async () => expect(getJobArgs().payload.value).toEqual(PAYLOAD))
     mountEditToken()
 
-    const response = await overlayMock
-      .getOverlay<OverlayOptions>()
-      .events.onConfirm({ ...PAYLOAD, expiration: 1 } as EditAuthenticationTokenPayload)
+    const response = await overlayMock.getOverlay<OverlayOptions>().events.onConfirm(PAYLOAD)
 
     expect(run).toHaveBeenCalledOnce()
     expect(response).toBeUndefined()

@@ -1,12 +1,11 @@
 import type { NewAuthenticationTokenPayload } from '@/modules/account/jobs/xo-authentication-token-create.job.ts'
 import { type Maybe, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
-import type { XoAuthenticationToken } from '@vates/types'
 import { useDateFormat } from '@vueuse/core'
 import { reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-export type AuthenticationTokenFormData = {
+export type NewAuthenticationTokenFormData = {
   description: string
   expirationDate: string
 }
@@ -15,11 +14,11 @@ const END_OF_DAY = 'T23:59:59'
 
 const MAX_EXPIRATION_DAYS = 181
 
-export function useAuthenticationTokenForm(token?: XoAuthenticationToken) {
+export function useNewAuthenticationTokenForm() {
   const { t } = useI18n()
 
-  const formData = reactive<AuthenticationTokenFormData>({
-    description: token?.description ?? '',
+  const formData = reactive<NewAuthenticationTokenFormData>({
+    description: '',
     expirationDate: '',
   })
 

@@ -1,4 +1,4 @@
-import AccountAuthenticationTokensBulkActions from '@/modules/account/components/authentication-token/AccountAuthenticationTokensBulkActions.vue'
+import AccountAuthenticationTokensBulkActions from '@/modules/account/components/authentication-tokens/AccountAuthenticationTokensBulkActions.vue'
 import { useAuthenticationTokenForget } from '@/modules/account/composables/use-authentication-token-forget.composable.ts'
 import { createAuthenticationToken } from '@/test/create-authentication-token.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'

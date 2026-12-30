@@ -24,7 +24,7 @@
 </template>
 
 <script setup lang="ts">
-import AccountAuthenticationTokensBulkActions from '@/modules/account/components/authentication-token/AccountAuthenticationTokensBulkActions.vue'
+import AccountAuthenticationTokensBulkActions from '@/modules/account/components/authentication-tokens/AccountAuthenticationTokensBulkActions.vue'
 import { useAuthenticationTokenForget } from '@/modules/account/composables/use-authentication-token-forget.composable.ts'
 import { useCurrentAuthenticationTokenId } from '@/modules/account/composables/use-current-authentication-token-id.composable.ts'
 import { useEditAuthenticationToken } from '@/modules/account/composables/use-edit-authentication-token.composable.ts'

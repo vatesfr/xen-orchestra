@@ -8,7 +8,7 @@ import type { XoUser } from '@vates/types'
 import { reactiveComputed } from '@vueuse/core'
 import { type MaybeRefOrGetter, ref } from 'vue'
 
-export function useNewSshKey(rawUser: MaybeRefOrGetter<XoUser | undefined>) {
+export function useNewSshKey(rawUser: MaybeRefOrGetter<XoUser>) {
   const user = toComputed(rawUser)
 
   const payload = ref<SshKey>()
@@ -33,7 +33,7 @@ export function useNewSshKey(rawUser: MaybeRefOrGetter<XoUser | undefined>) {
   })
 
   const newSshKeyDrawerProps = reactiveComputed(() => ({
-    existingSshKeys: user.value === undefined ? [] : getXoUserSshKeys(user.value),
+    existingSshKeys: getXoUserSshKeys(user.value),
   }))
 
   function openNewSshKeyDrawer() {

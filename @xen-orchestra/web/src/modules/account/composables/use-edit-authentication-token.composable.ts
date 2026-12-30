@@ -22,10 +22,10 @@ export function useEditAuthenticationToken(rawToken: MaybeRefOrGetter<XoAuthenti
   } = useXoAuthenticationTokenEditJob(token, payload)
 
   const { open } = useOverlay({
-    component: () => import('@/modules/account/components/drawer/AuthenticationTokenDrawer.vue'),
+    component: () => import('@/modules/account/components/drawer/EditAuthenticationTokenDrawer.vue'),
     events: {
-      onConfirm: async ({ description }: EditAuthenticationTokenPayload) => {
-        payload.value = { description }
+      onConfirm: async (newPayload: EditAuthenticationTokenPayload) => {
+        payload.value = newPayload
 
         try {
           await run()

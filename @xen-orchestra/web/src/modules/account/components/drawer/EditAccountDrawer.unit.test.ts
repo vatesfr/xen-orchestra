@@ -5,6 +5,7 @@ import { findInputLabels, getInputMessage } from '@/test/find-input-labels.ts'
 import { findTitles } from '@/test/find-titles.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import type { XoUser } from '@vates/types'
@@ -58,6 +59,10 @@ it('fills the username with the name of a user without username', () => {
   const wrapper = mountDrawer(createUser({ username: undefined, name: 'Jane Doe' }))
 
   expect(getField(wrapper, t('username')).get('input').element.value).toBe('Jane Doe')
+})
+
+it('explains the required fields', () => {
+  expect(mountDrawer().findComponent(VtsRequiredHint).exists()).toBe(true)
 })
 
 it('offers to cancel or to save', () => {

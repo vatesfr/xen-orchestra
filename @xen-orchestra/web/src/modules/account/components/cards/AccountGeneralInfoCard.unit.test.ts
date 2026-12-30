@@ -1,5 +1,5 @@
 import AccountEditButton from '@/modules/account/components/actions/edit/AccountEditButton.vue'
-import AccountInfoCard from '@/modules/account/components/cards/AccountInfoCard.vue'
+import AccountGeneralInfoCard from '@/modules/account/components/cards/AccountGeneralInfoCard.vue'
 import { createUser } from '@/test/create-user.ts'
 import { findLabelledValues } from '@/test/find-rendered-values.ts'
 import { findTitles } from '@/test/find-titles.ts'
@@ -9,7 +9,7 @@ import type { XoUser } from '@vates/types'
 import { mount } from '@vue/test-utils'
 
 function mountCard(user: XoUser = createUser()) {
-  return mount(AccountInfoCard, {
+  return mount(AccountGeneralInfoCard, {
     props: { user },
     global: createGlobalTestConfig({ stubs: { AccountEditButton: true } }),
   })

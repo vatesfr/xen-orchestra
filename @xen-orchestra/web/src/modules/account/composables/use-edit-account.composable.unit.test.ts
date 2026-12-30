@@ -110,6 +110,15 @@ describe('onConfirm', () => {
     expect(response).toBeUndefined()
   })
 
+  it('closes the drawer without running the job when nothing was changed', async () => {
+    mountEditAccount()
+
+    const response = await overlayMock.getOverlay<OverlayOptions>().events.onConfirm({})
+
+    expect(run).not.toHaveBeenCalled()
+    expect(response).toBeUndefined()
+  })
+
   it('keeps the drawer open when the job fails', async () => {
     run.mockRejectedValue(new Error('Edition failed'))
     mountEditAccount()

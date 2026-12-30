@@ -4,6 +4,7 @@ import { findInputLabels, getInputMessage } from '@/test/find-input-labels.ts'
 import { findTitles } from '@/test/find-titles.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
@@ -51,6 +52,10 @@ it('titles the fields with the general information', () => {
 
 it('advises to choose a strong password', () => {
   expect(mountDrawer().text()).toContain(t('password-strength-info'))
+})
+
+it('explains the required fields', () => {
+  expect(mountDrawer().findComponent(VtsRequiredHint).exists()).toBe(true)
 })
 
 it('offers to cancel or to save', () => {

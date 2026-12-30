@@ -29,6 +29,10 @@ export function useEditAccount(rawUser: MaybeRefOrGetter<XoUser>) {
     component: () => import('@/modules/account/components/drawer/EditAccountDrawer.vue'),
     events: {
       onConfirm: async (newPayload: EditXoUserPayload) => {
+        if (Object.keys(newPayload).length === 0) {
+          return
+        }
+
         payload.value = newPayload
         alreadyExists.value = false
 

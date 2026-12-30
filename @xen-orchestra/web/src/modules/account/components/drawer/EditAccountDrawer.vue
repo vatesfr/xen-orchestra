@@ -1,5 +1,5 @@
 <template>
-  <UiDrawer @confirm="onConfirm()" @dismiss="emit('cancel')">
+  <UiDrawer @confirm="handleConfirm()" @dismiss="emit('cancel')">
     <template #title>{{ t('action:edit-account') }}</template>
 
     <template #content>
@@ -9,6 +9,7 @@
 
       <div class="edit-account-drawer">
         <UiTitle>{{ t('general-information') }}</UiTitle>
+        <VtsRequiredHint />
         <div class="fields">
           <FormTextInput v-bind="usernameInputBindings" class="full-row" />
           <FormTextInput v-bind="firstnameInputBindings" />
@@ -33,6 +34,7 @@ import type { EditXoUserPayload } from '@/modules/user/jobs/xo-user-edit.job.ts'
 import FormTextInput from '@/shared/components/form/FormTextInput.vue'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
+import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
@@ -59,7 +61,7 @@ const {
   validateAndBuildPayload,
 } = useEditAccountForm(user)
 
-async function onConfirm() {
+async function handleConfirm() {
   const payload = await validateAndBuildPayload()
 
   if (payload !== undefined) {

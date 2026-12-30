@@ -1,20 +1,20 @@
 <template>
-  <UiDrawer @confirm="onConfirm()" @dismiss="emit('cancel')">
+  <UiDrawer @confirm="handleConfirm()" @dismiss="emit('cancel')">
     <template #title>
-      {{ token ? t('action:edit-authentication-token') : t('action:new-authentication-token') }}
+      {{ t('action:new-authentication-token') }}
     </template>
 
     <template #content>
       <div class="form">
         <FormTextInput v-bind="descriptionInputBindings" />
-        <AuthenticationTokenFormDateInput v-if="!token" v-bind="expirationDateInputBindings" />
+        <AuthenticationTokenFormDateInput v-bind="expirationDateInputBindings" />
       </div>
     </template>
 
     <template #buttons>
       <VtsOverlayCancelButton @click="emit('cancel')" />
       <VtsOverlayConfirmButton>
-        {{ token ? t('action:save') : t('action:create') }}
+        {{ t('action:create') }}
       </VtsOverlayConfirmButton>
     </template>
   </UiDrawer>
@@ -22,31 +22,25 @@
 
 <script setup lang="ts">
 import AuthenticationTokenFormDateInput from '@/modules/account/components/form/inputs/AuthenticationTokenFormDateInput.vue'
-import { useAuthenticationTokenForm } from '@/modules/account/form/use-authentication-token-form.ts'
+import { useNewAuthenticationTokenForm } from '@/modules/account/form/use-new-authentication-token-form.ts'
 import type { NewAuthenticationTokenPayload } from '@/modules/account/jobs/xo-authentication-token-create.job.ts'
-import type { EditAuthenticationTokenPayload } from '@/modules/account/jobs/xo-authentication-token-edit.job.ts'
 import FormTextInput from '@/shared/components/form/FormTextInput.vue'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
-import type { XoAuthenticationToken } from '@vates/types'
 import { useI18n } from 'vue-i18n'
-
-const { token } = defineProps<{
-  token?: XoAuthenticationToken
-}>()
 
 const emit = defineEmits<{
   cancel: []
-  confirm: [payload: NewAuthenticationTokenPayload | EditAuthenticationTokenPayload]
+  confirm: [payload: NewAuthenticationTokenPayload]
 }>()
 
 const { t } = useI18n()
 
 const { descriptionInputBindings, expirationDateInputBindings, validateAndBuildPayload } =
-  useAuthenticationTokenForm(token)
+  useNewAuthenticationTokenForm()
 
-async function onConfirm() {
+async function handleConfirm() {
   const payload = await validateAndBuildPayload()
 
   if (payload !== undefined) {
@@ -60,6 +54,5 @@ async function onConfirm() {
   display: flex;
   flex-direction: column;
   gap: 2.4rem;
-  margin-block-start: 2.4rem;
 }
 </style>

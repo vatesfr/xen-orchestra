@@ -1,11 +1,12 @@
 <template>
-  <UiDrawer @confirm="onConfirm()" @dismiss="emit('cancel')">
+  <UiDrawer @confirm="handleConfirm()" @dismiss="emit('cancel')">
     <template #title>{{ t('action:new-ssh-key') }}</template>
 
     <template #content>
       <div class="form">
+        <VtsRequiredHint />
         <FormTextInput v-bind="titleInputBindings" />
-        <SshKeyFormTextarea v-bind="keyInputBindings" />
+        <FormTextarea v-bind="keyInputBindings" />
       </div>
     </template>
 
@@ -19,12 +20,13 @@
 </template>
 
 <script setup lang="ts">
-import SshKeyFormTextarea from '@/modules/account/components/form/inputs/SshKeyFormTextarea.vue'
 import { useNewSshKeyForm } from '@/modules/account/form/use-new-ssh-key-form.ts'
 import type { SshKey } from '@/modules/account/types/ssh-key.type.ts'
+import FormTextarea from '@/shared/components/form/FormTextarea.vue'
 import FormTextInput from '@/shared/components/form/FormTextInput.vue'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
+import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
 import { useI18n } from 'vue-i18n'
 
@@ -41,7 +43,7 @@ const { t } = useI18n()
 
 const { titleInputBindings, keyInputBindings, validateAndBuildPayload } = useNewSshKeyForm(() => existingSshKeys)
 
-async function onConfirm() {
+async function handleConfirm() {
   const payload = await validateAndBuildPayload()
 
   if (payload !== undefined) {

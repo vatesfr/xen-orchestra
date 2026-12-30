@@ -1,4 +1,4 @@
-import AccountSshKeysBulkActions from '@/modules/account/components/ssh-key/AccountSshKeysBulkActions.vue'
+import AccountSshKeysBulkActions from '@/modules/account/components/ssh-keys/AccountSshKeysBulkActions.vue'
 import { useSshKeyDelete } from '@/modules/account/composables/use-ssh-key-delete.composable.ts'
 import type { SshKey } from '@/modules/account/types/ssh-key.type.ts'
 import { createUser } from '@/test/create-user.ts'

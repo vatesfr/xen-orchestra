@@ -1,15 +1,15 @@
-import { useChangePasswordForm } from '@/modules/account/form/use-change-password-form.ts'
+import { useEditPasswordForm } from '@/modules/account/form/use-edit-password-form.ts'
 import { requiredMessage } from '@/test/form-messages.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 
-function mountChangePasswordForm() {
-  return mountComposableWithI18n(() => useChangePasswordForm())
+function mountEditPasswordForm() {
+  return mountComposableWithI18n(() => useEditPasswordForm())
 }
 
-type ChangePasswordForm = ReturnType<typeof mountChangePasswordForm>
+type EditPasswordForm = ReturnType<typeof mountEditPasswordForm>
 
-function fillForm(form: ChangePasswordForm, oldPassword: string, newPassword: string, confirmPassword: string) {
+function fillForm(form: EditPasswordForm, oldPassword: string, newPassword: string, confirmPassword: string) {
   form.oldPasswordInputBindings['onUpdate:modelValue'](oldPassword)
   form.newPasswordInputBindings['onUpdate:modelValue'](newPassword)
   form.confirmPasswordInputBindings['onUpdate:modelValue'](confirmPassword)
@@ -17,14 +17,14 @@ function fillForm(form: ChangePasswordForm, oldPassword: string, newPassword: st
 
 describe('validateAndBuildPayload', () => {
   it('builds the payload from the old and the new passwords', async () => {
-    const form = mountChangePasswordForm()
+    const form = mountEditPasswordForm()
     fillForm(form, 'old-password', 'new-password', 'new-password')
 
     expect(await form.validateAndBuildPayload()).toEqual({ oldPassword: 'old-password', newPassword: 'new-password' })
   })
 
   it('rejects an empty form and reports the missing passwords on their fields', async () => {
-    const form = mountChangePasswordForm()
+    const form = mountEditPasswordForm()
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()
     expect(form.oldPasswordInputBindings.error).toEqual(requiredMessage())
@@ -33,7 +33,7 @@ describe('validateAndBuildPayload', () => {
   })
 
   it('rejects a confirmation different from the new password', async () => {
-    const form = mountChangePasswordForm()
+    const form = mountEditPasswordForm()
     fillForm(form, 'old-password', 'new-password', 'another-password')
 
     expect(await form.validateAndBuildPayload()).toBeUndefined()

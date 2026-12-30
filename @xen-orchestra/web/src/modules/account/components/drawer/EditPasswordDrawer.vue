@@ -1,10 +1,11 @@
 <template>
-  <UiDrawer @confirm="onConfirm()" @dismiss="emit('cancel')">
+  <UiDrawer @confirm="handleConfirm()" @dismiss="emit('cancel')">
     <template #title>{{ t('action:edit-password') }}</template>
 
     <template #content>
       <div class="edit-password-drawer">
         <UiTitle>{{ t('general-information') }}</UiTitle>
+        <VtsRequiredHint />
         <div class="fields">
           <FormPasswordInput
             v-bind="oldPasswordInputBindings"
@@ -31,11 +32,12 @@
 
 <script setup lang="ts">
 import { useServerFieldError } from '@/modules/account/composables/use-server-field-error.composable.ts'
-import { useChangePasswordForm } from '@/modules/account/form/use-change-password-form.ts'
+import { useEditPasswordForm } from '@/modules/account/form/use-edit-password-form.ts'
 import type { ChangeXoUserPasswordPayload } from '@/modules/account/jobs/xo-user-password-change.job.ts'
 import FormPasswordInput from '@/shared/components/form/FormPasswordInput.vue'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
+import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
@@ -53,14 +55,14 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const { oldPasswordInputBindings, newPasswordInputBindings, confirmPasswordInputBindings, validateAndBuildPayload } =
-  useChangePasswordForm()
+  useEditPasswordForm()
 
 const oldPasswordServerError = useServerFieldError(
   () => oldPasswordInputBindings.value.modelValue,
   () => errorMessage
 )
 
-async function onConfirm() {
+async function handleConfirm() {
   const payload = await validateAndBuildPayload()
 
   if (payload !== undefined) {

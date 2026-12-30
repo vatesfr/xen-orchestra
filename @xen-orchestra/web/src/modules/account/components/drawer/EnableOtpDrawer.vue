@@ -1,5 +1,5 @@
 <template>
-  <UiDrawer @confirm="onConfirm()" @dismiss="emit('cancel')">
+  <UiDrawer @confirm="handleConfirm()" @dismiss="emit('cancel')">
     <template #title>{{ t('action:enable-otp-authentication') }}</template>
 
     <template #content>
@@ -17,6 +17,7 @@
 
         <div class="section">
           <UiTitle>{{ t('otp-enter-verification-code') }}</UiTitle>
+          <VtsRequiredHint />
           <FormTextInput v-bind="codeInputBindings" :error="codeInputBindings.error ?? codeServerError" />
         </div>
       </div>
@@ -39,6 +40,7 @@ import FormTextInput from '@/shared/components/form/FormTextInput.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
+import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import UiDrawer from '@core/components/ui/drawer/UiDrawer.vue'
 import UiTag from '@core/components/ui/tag/UiTag.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
@@ -64,7 +66,7 @@ const codeServerError = useServerFieldError(
   () => (wrongCode ? t('invalid-code') : undefined)
 )
 
-async function onConfirm() {
+async function handleConfirm() {
   const payload = await validateAndBuildPayload()
 
   if (payload !== undefined) {
@@ -78,7 +80,6 @@ async function onConfirm() {
   display: flex;
   flex-direction: column;
   gap: 4.8rem;
-  margin-block-start: 2.4rem;
 
   .section {
     display: flex;

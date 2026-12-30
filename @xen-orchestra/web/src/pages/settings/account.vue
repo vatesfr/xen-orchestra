@@ -5,7 +5,7 @@
     <div class="container">
       <VtsColumns>
         <VtsColumn>
-          <AccountInfoCard :user />
+          <AccountGeneralInfoCard :user />
           <AccountSsoCard :user />
         </VtsColumn>
         <VtsColumn>
@@ -34,12 +34,12 @@
 <script setup lang="ts">
 import AccountNewAuthenticationTokenButton from '@/modules/account/components/actions/new-authentication-token/AccountNewAuthenticationTokenButton.vue'
 import AccountNewSshKeyButton from '@/modules/account/components/actions/new-ssh-key/AccountNewSshKeyButton.vue'
-import AccountAuthenticationTokensTable from '@/modules/account/components/authentication-token/AccountAuthenticationTokensTable.vue'
-import AccountInfoCard from '@/modules/account/components/cards/AccountInfoCard.vue'
+import AccountAuthenticationTokensTable from '@/modules/account/components/authentication-tokens/AccountAuthenticationTokensTable.vue'
+import AccountGeneralInfoCard from '@/modules/account/components/cards/AccountGeneralInfoCard.vue'
 import AccountOtpCard from '@/modules/account/components/cards/AccountOtpCard.vue'
 import AccountPasswordCard from '@/modules/account/components/cards/AccountPasswordCard.vue'
 import AccountSsoCard from '@/modules/account/components/cards/AccountSsoCard.vue'
-import AccountSshKeysTable from '@/modules/account/components/ssh-key/AccountSshKeysTable.vue'
+import AccountSshKeysTable from '@/modules/account/components/ssh-keys/AccountSshKeysTable.vue'
 import { useXoUserResource } from '@/modules/user/remote-resources/use-xo-user.ts'
 import VtsColumn from '@core/components/column/VtsColumn.vue'
 import VtsColumns from '@core/components/columns/VtsColumns.vue'

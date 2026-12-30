@@ -12,7 +12,7 @@ export function useNewAuthenticationToken() {
   const { run, isRunning: isCreatingAuthenticationToken } = useXoAuthenticationTokenCreateJob(payload)
 
   const { open: openNewAuthenticationTokenDrawer } = useOverlay({
-    component: () => import('@/modules/account/components/drawer/AuthenticationTokenDrawer.vue'),
+    component: () => import('@/modules/account/components/drawer/NewAuthenticationTokenDrawer.vue'),
     events: {
       onConfirm: async (newPayload: NewAuthenticationTokenPayload) => {
         payload.value = newPayload

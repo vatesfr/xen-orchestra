@@ -1,8 +1,6 @@
-import { useAuthenticationTokenForm } from '@/modules/account/form/use-authentication-token-form.ts'
-import { createAuthenticationToken } from '@/test/create-authentication-token.ts'
+import { useNewAuthenticationTokenForm } from '@/modules/account/form/use-new-authentication-token-form.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
-import type { XoAuthenticationToken } from '@vates/types'
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -13,23 +11,15 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function mountTokenForm(token?: XoAuthenticationToken) {
-  return mountComposableWithI18n(() => useAuthenticationTokenForm(token))
+function mountTokenForm() {
+  return mountComposableWithI18n(() => useNewAuthenticationTokenForm())
 }
 
-describe('initial values', () => {
-  it('are empty for a new token', () => {
-    const form = mountTokenForm()
+it('starts empty', () => {
+  const form = mountTokenForm()
 
-    expect(form.descriptionInputBindings.modelValue).toBe('')
-    expect(form.expirationDateInputBindings.modelValue).toBe('')
-  })
-
-  it('start with the description of the edited token', () => {
-    const form = mountTokenForm(createAuthenticationToken({ description: 'CI' }))
-
-    expect(form.descriptionInputBindings.modelValue).toBe('CI')
-  })
+  expect(form.descriptionInputBindings.modelValue).toBe('')
+  expect(form.expirationDateInputBindings.modelValue).toBe('')
 })
 
 it('bounds the expiration date between tomorrow and 181 days from today', () => {

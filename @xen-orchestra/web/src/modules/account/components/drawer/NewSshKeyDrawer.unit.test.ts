@@ -4,6 +4,7 @@ import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawe
 import { findInputLabels } from '@/test/find-input-labels.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
+import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 
 function mountDrawer(existingSshKeys: SshKey[] = []) {
@@ -31,6 +32,10 @@ it('offers a title and a key', () => {
 
   expect(findInputLabels(wrapper)).toEqual([t('title')])
   expect(wrapper.get('.ui-textarea .ui-label').text()).toContain(t('public-key'))
+})
+
+it('explains the required fields', () => {
+  expect(mountDrawer().findComponent(VtsRequiredHint).exists()).toBe(true)
 })
 
 it('offers to cancel or to create', () => {

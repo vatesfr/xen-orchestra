@@ -7,6 +7,7 @@ import { requiredMessage } from '@/test/form-messages.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
+import VtsRequiredHint from '@core/components/required-hint/VtsRequiredHint.vue'
 import UiTag from '@core/components/ui/tag/UiTag.vue'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -76,6 +77,10 @@ it('asks for the verification code', async () => {
   const wrapper = await mountDrawer()
 
   expect(findInputLabels(wrapper)).toEqual([t('verification-code')])
+})
+
+it('explains the required fields', async () => {
+  expect((await mountDrawer()).findComponent(VtsRequiredHint).exists()).toBe(true)
 })
 
 it('offers to cancel or to enable', async () => {

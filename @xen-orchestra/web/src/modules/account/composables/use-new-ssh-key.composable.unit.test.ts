@@ -34,12 +34,12 @@ beforeEach(() => {
   silenceConsoleError()
 })
 
-function mountNewSshKey(user: XoUser | undefined = createUser()) {
+function mountNewSshKey(user: XoUser = createUser()) {
   return mountComposable(() => useNewSshKey(user)).wrapper.vm
 }
 
 function getJobArgs() {
-  const [user, payload] = useCreateJob.mock.calls[0] as [Ref<XoUser | undefined>, Ref<SshKey | undefined>]
+  const [user, payload] = useCreateJob.mock.calls[0] as [Ref<XoUser>, Ref<SshKey | undefined>]
 
   return { user, payload }
 }
@@ -74,14 +74,8 @@ describe('openNewSshKeyDrawer', () => {
     expect(overlayMock.getOverlay().open).toHaveBeenCalledWith({ props: { existingSshKeys: [] } })
   })
 
-  it('opens the drawer without existing SSH keys while the user is not loaded', () => {
-    mountNewSshKey(undefined).openNewSshKeyDrawer()
-
-    expect(overlayMock.getOverlay().open).toHaveBeenCalledWith({ props: { existingSshKeys: [] } })
-  })
-
   it('opens the drawer with the SSH keys of the latest user', () => {
-    const user = ref<XoUser | undefined>(undefined)
+    const user = ref(createUser())
     const { wrapper } = mountComposable(() => useNewSshKey(user))
     const existingSshKeys: SshKey[] = [{ title: 'Desktop', key: 'ssh-ed25519 BBBB desktop' }]
 
