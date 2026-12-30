@@ -10,12 +10,13 @@ Lists and upgrades the packages of the server running XO, on any Debian-based sy
 the plugin fails with an explicit error elsewhere). Once loaded, the following REST routes are available to
 administrators:
 
-| Route                                                           | Description                                                                                         |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `GET /rest/v0/plugins/package-manager/updates`                  | Upgradable packages (from the local indexes), reboot flag and packages, last refresh time           |
-| `POST /rest/v0/plugins/package-manager/updates/actions/refresh` | `apt-get update`                                                                                    |
-| `POST /rest/v0/plugins/package-manager/updates/actions/plan`    | What the upgrade would do (packages, download size, disk space) and the pre-checks, changes nothing |
-| `POST /rest/v0/plugins/package-manager/updates/actions/upgrade` | Upgrade the packages, returns a task                                                                |
+| Route                                                           | Description                                                                                                    |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `GET /rest/v0/plugins/package-manager/updates`                  | Upgradable packages (from the local indexes), their download size, reboot flag and packages, last refresh time |
+| `POST /rest/v0/plugins/package-manager/updates/actions/refresh` | `apt-get update`                                                                                               |
+| `POST /rest/v0/plugins/package-manager/updates/actions/plan`    | What the upgrade would do (packages, download size, disk space) and the pre-checks, changes nothing            |
+| `POST /rest/v0/plugins/package-manager/updates/actions/upgrade` | Upgrade the packages, returns a task                                                                           |
+| `POST /rest/v0/plugins/package-manager/actions/reboot`          | Reboot the server, refused with a 409 while a package operation is in progress                                 |
 
 `plan` and `upgrade` take a JSON body: `packages`, the names to upgrade (all upgradable packages when omitted), and for
 `upgrade` `reboot`, to reboot the server right after the upgrade if a package requires it (the task ends first).

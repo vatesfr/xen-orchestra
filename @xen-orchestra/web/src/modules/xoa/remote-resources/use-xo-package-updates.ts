@@ -10,6 +10,8 @@ export type XoPackageUpdates = {
   rebootRequiredPackages: string[]
   /** when the plugin last refreshed the package indexes, undefined before its first refresh */
   lastRefreshedAt: number | undefined
+  /** bytes to download to upgrade all the packages, undefined when their upgrade cannot be planned */
+  downloadSize: number | undefined
 }
 
 // served by the `package-manager` plugin
@@ -20,6 +22,7 @@ export const useXoPackageUpdates = defineRemoteResource({
     isRebootRequired: false,
     rebootRequiredPackages: [],
     lastRefreshedAt: undefined,
+    downloadSize: undefined,
   }),
   // listing calls apt on the server: only reload after a refresh or an upgrade
   pollingIntervalMs: false,
@@ -33,6 +36,7 @@ export const useXoPackageUpdates = defineRemoteResource({
     isRebootRequired: computed(() => updates.value.isRebootRequired),
     rebootRequiredPackages: computed(() => updates.value.rebootRequiredPackages),
     lastRefreshedAt: computed(() => updates.value.lastRefreshedAt),
+    downloadSize: computed(() => updates.value.downloadSize),
     arePackageUpdatesReady: context.isReady,
     hasPackageUpdatesFetchError: context.hasError,
   }),

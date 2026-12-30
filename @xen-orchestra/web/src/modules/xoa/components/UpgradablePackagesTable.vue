@@ -1,22 +1,23 @@
 <template>
-  <!-- no count while the list is loading or failed: 0 would read as "nothing to install" -->
-  <UiTitle>
-    {{ busy || error ? t('os-updates:available-packages') : t('patches:n-available', packages.length) }}
-  </UiTitle>
+  <UiTitle>{{ t('os-updates:n-updates-available', packages.length) }}</UiTitle>
 
   <div class="filters">
     <VtsQueryBuilder v-bind="searchBindings" :schema />
     <UiToggle v-model="securityOnly">{{ t('os-updates:security-only') }}</UiToggle>
   </div>
 
-  <VtsTable :state :pagination-bindings :selection-bindings>
+  <VtsTable :state :pagination-bindings :selection-bindings sticky="right">
     <thead>
       <tr>
         <HeadCells />
       </tr>
     </thead>
     <tbody>
-      <VtsRow v-for="upgradablePackage of paginatedPackages" :key="upgradablePackage.name">
+      <VtsRow
+        v-for="upgradablePackage of paginatedPackages"
+        :key="upgradablePackage.name"
+        :selected="detailedPackageName === upgradablePackage.name"
+      >
         <BodyCells :item="upgradablePackage" />
       </VtsRow>
     </tbody>
@@ -30,6 +31,7 @@ import VtsTable from '@core/components/table/VtsTable.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import UiToggle from '@core/components/ui/toggle/UiToggle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
+import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableSelection } from '@core/composables/table-selection.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
@@ -40,16 +42,17 @@ import type { UpgradablePackage } from '@vates/types'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { packages, busy, error } = defineProps<{
+const { packages } = defineProps<{
   packages: UpgradablePackage[]
-  busy: boolean
-  error: boolean
 }>()
 
 // the packages checked in the table, kept across filters and pages
 const selectedPackageNames = defineModel<string[]>('selectedPackageNames', { required: true })
 
 const { t } = useI18n()
+
+// the package shown in the side panel of the page
+const detailedPackageName = useRouteQuery('id')
 
 const securityOnly = ref(false)
 
@@ -77,14 +80,7 @@ const schema = useQueryBuilderSchema<UpgradablePackage>({
 })
 
 const state = useTableState({
-  busy: () => busy,
-  error: () => error,
-  empty: () => {
-    if (packages.length === 0) {
-      return { type: 'all-done', message: t('patches-up-to-date') }
-    }
-    return filteredPackages.value.length === 0 ? { type: 'no-result' } : false
-  },
+  empty: () => (filteredPackages.value.length === 0 ? { type: 'no-result' } : false),
 })
 
 const { HeadCells, BodyCells } = useUpgradablePackageColumns({
@@ -98,11 +94,10 @@ const { HeadCells, BodyCells } = useUpgradablePackageColumns({
         onToggle: () => toggleSelection(upgradablePackage.name),
       }),
     name: r => r(upgradablePackage.name),
-    currentVersion: r => r(upgradablePackage.installedVersion),
-    newVersion: r => r(upgradablePackage.version),
+    version: r => r(`${upgradablePackage.installedVersion} → ${upgradablePackage.version}`),
     release: r =>
-      upgradablePackage.isSecurityUpdate ? r(t('security'), 'danger') : r(upgradablePackage.release, 'neutral'),
-    description: r => r(upgradablePackage.description),
+      upgradablePackage.isSecurityUpdate ? r(t('security'), 'warning') : r(upgradablePackage.release, 'neutral'),
+    selectItem: r => r(() => (detailedPackageName.value = upgradablePackage.name)),
   }),
 })
 </script>

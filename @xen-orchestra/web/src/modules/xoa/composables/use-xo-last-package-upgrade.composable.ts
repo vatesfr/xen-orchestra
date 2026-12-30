@@ -5,7 +5,8 @@ import { computed } from 'vue'
 export const PACKAGE_UPGRADE_TASK_NAME = 'REST API: upgrade packages'
 
 /**
- * The most recent upgrade of packages of the server, from the XO tasks
+ * The most recent upgrade of packages of the server, from the XO tasks: an upgrade started from another session, or
+ * before the page was reloaded, is seen as well
  */
 export function useXoLastPackageUpgrade() {
   const { tasks } = useXoTaskCollection()
@@ -23,5 +24,7 @@ export function useXoLastPackageUpgrade() {
     return lastTask
   })
 
-  return { lastPackageUpgradeTask }
+  const isUpgradingPackages = computed(() => lastPackageUpgradeTask.value?.status === 'pending')
+
+  return { lastPackageUpgradeTask, isUpgradingPackages }
 }

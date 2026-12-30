@@ -1,23 +1,32 @@
 <template>
   <UiCard class="package-upgrade-plan-card">
     <UiCardTitle>
-      {{ t('os-updates:plan') }}
-      <template #description>{{ t('os-updates:plan-description') }}</template>
+      {{ t('os-updates:before-you-start') }}
+      <template #description>{{ t('os-updates:before-you-start-description') }}</template>
     </UiCardTitle>
 
-    <UiRichRadioButtonGroup v-model="scope" accent="brand" :label="t('os-updates:what-to-install')" vertical :disabled>
+    <UiAlert v-if="hasFailedCheck" accent="danger">
+      <span class="typo-body-bold">{{ t('os-updates:upgrade-blocked') }}</span>
+      <template #description>{{ t('os-updates:upgrade-blocked-description') }}</template>
+    </UiAlert>
+    <UiAlert v-else-if="runningTaskCount > 0" accent="warning">
+      <span class="typo-body-bold">{{ t('os-updates:tasks-running', runningTaskCount) }}</span>
+      <template #description>{{ t('os-updates:tasks-running-description') }}</template>
+    </UiAlert>
+
+    <UiRichRadioButtonGroup v-model="scope" accent="brand" :label="t('os-updates:packages-to-upgrade')" vertical>
       <UiRichRadioButton v-model="scope" accent="brand" value="all">
         {{ t('os-updates:scope-all', upgradablePackages.length) }}
       </UiRichRadioButton>
       <UiRichRadioButton v-model="scope" accent="brand" value="security">
         {{ t('os-updates:scope-security', securityUpdatePackages.length) }}
       </UiRichRadioButton>
-      <UiRichRadioButton v-model="scope" accent="brand" value="selection">
+      <UiRichRadioButton v-if="selectedPackageNames.length > 0" v-model="scope" accent="brand" value="selection">
         {{ t('os-updates:scope-selection', selectedPackageNames.length) }}
       </UiRichRadioButton>
     </UiRichRadioButtonGroup>
 
-    <UiRichRadioButtonGroup v-model="how" accent="brand" :label="t('os-updates:how')" vertical :disabled>
+    <UiRichRadioButtonGroup v-model="how" accent="brand" :label="t('os-updates:reboot')" vertical>
       <UiRichRadioButton
         v-model="how"
         accent="brand"
@@ -39,7 +48,7 @@
 
     <div class="section">
       <div class="section-title">
-        <span class="typo-body-bold">{{ t('os-updates:pre-checks') }}</span>
+        <span class="typo-body-bold">{{ t('checks') }}</span>
         <UiButton
           v-if="isPlanEnabled"
           accent="brand"
@@ -49,39 +58,24 @@
           :disabled="isPlanning"
           @click="refreshPlan()"
         >
-          {{ t('action:run-again') }}
+          {{ t('action:check-again') }}
         </UiButton>
       </div>
 
-      <UiInfo v-if="!isPlanEnabled" accent="muted" wrap>{{ nothingToPlanMessage }}</UiInfo>
+      <UiInfo v-if="!isPlanEnabled" accent="muted" wrap>{{ t('os-updates:plan-nothing-to-upgrade') }}</UiInfo>
       <div v-else-if="isPlanning" class="planning typo-body-regular-small">
         <UiLoader />
-        {{ t('os-updates:planning') }}
+        {{ t('status:checking') }}
       </div>
       <UiAlert v-else-if="planError !== undefined" accent="danger">
         <span class="typo-body-bold">{{ t('os-updates:plan-failed') }}</span>
         <template #description>{{ planError.message }}</template>
       </UiAlert>
-      <template v-else-if="plan !== undefined">
-        <PackageUpgradeChecks :checks="plan.checks" />
-        <ul class="summary typo-body-regular-small">
-          <li>{{ t('os-updates:plan-upgraded', plan.upgraded.length) }}</li>
-          <li v-if="plan.newlyInstalled.length > 0">
-            {{ t('os-updates:plan-newly-installed', { packages: plan.newlyInstalled.join(', ') }) }}
-          </li>
-          <li>{{ t('os-updates:plan-download', { size: formatSize(plan.downloadSize, 1) }) }}</li>
-          <li v-if="plan.additionalDiskSpace > 0">
-            {{ t('os-updates:plan-disk-space-used', { size: formatSize(plan.additionalDiskSpace, 1) }) }}
-          </li>
-          <li v-else-if="plan.additionalDiskSpace < 0">
-            {{ t('os-updates:plan-disk-space-freed', { size: formatSize(-plan.additionalDiskSpace, 1) }) }}
-          </li>
-        </ul>
-      </template>
+      <PackageUpgradeChecks v-else-if="plan !== undefined" :checks="plan.checks" />
     </div>
 
     <div class="start">
-      <UiInfo v-if="how === undefined" accent="warning" wrap>{{ t('os-updates:choose-how') }}</UiInfo>
+      <UiInfo v-if="how === undefined" accent="warning" wrap>{{ t('os-updates:reboot-option-required') }}</UiInfo>
       <UiButton
         accent="brand"
         variant="primary"
@@ -90,7 +84,7 @@
         :busy="isUpgrading"
         @click="openUpgradeModal()"
       >
-        {{ t('action:start-upgrade') }}
+        {{ t('action:upgrade') }}
       </UiButton>
     </div>
   </UiCard>
@@ -109,27 +103,34 @@ import UiLoader from '@core/components/ui/loader/UiLoader.vue'
 import UiRichRadioButton from '@core/components/ui/rich-radio-button/UiRichRadioButton.vue'
 import UiRichRadioButtonGroup from '@core/components/ui/rich-radio-button-group/UiRichRadioButtonGroup.vue'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
-import { formatSize } from '@core/utils/size.util.ts'
 import type { PackageUpgradePlan, UpgradablePackage } from '@vates/types'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 type UpgradeScope = 'all' | 'security' | 'selection'
 
 type UpgradeHow = 'reboot-if-needed' | 'no-reboot'
 
-const { upgradablePackages, securityUpdatePackages, selectedPackageNames, disabled } = defineProps<{
+const { upgradablePackages, securityUpdatePackages, selectedPackageNames } = defineProps<{
   upgradablePackages: UpgradablePackage[]
   securityUpdatePackages: UpgradablePackage[]
   /** the packages checked in the table */
   selectedPackageNames: string[]
-  /** the plugin is not loaded: nothing can be planned */
-  disabled?: boolean
 }>()
 
 const { t } = useI18n()
 
 const scope = ref<UpgradeScope>('all')
+
+// the selection is only a choice while packages are checked in the table
+watch(
+  () => selectedPackageNames.length,
+  selectedPackageCount => {
+    if (selectedPackageCount === 0 && scope.value === 'selection') {
+      scope.value = 'all'
+    }
+  }
+)
 
 // undefined until the user chooses: rebooting the server is their call, nothing is picked for them
 const how = ref<UpgradeHow | undefined>()
@@ -147,17 +148,11 @@ const planPackageNames = computed<string[] | undefined>(() => {
   return selectedPackageNames
 })
 
+// a scope may hold no package (no security update): there is then nothing to plan
 const isPlanEnabled = computed(() => {
-  if (disabled) {
-    return false
-  }
   const packageNames = planPackageNames.value
   return packageNames === undefined ? upgradablePackages.length > 0 : packageNames.length > 0
 })
-
-const nothingToPlanMessage = computed(() =>
-  scope.value === 'selection' ? t('os-updates:plan-nothing-selected') : t('os-updates:plan-nothing-to-upgrade')
-)
 
 const { plan, isPlanning, planError, refreshPlan } = useXoPackageUpgradePlan(planPackageNames, isPlanEnabled)
 
@@ -169,14 +164,24 @@ const upgradeRequest = computed<PackageUpgradeRequest>(() => ({
 const { run: upgrade, canRun: canUpgrade, isRunning: isUpgrading } = useXoPackageUpgradeJob(upgradeRequest)
 
 // a warning (tasks running) is for the user to weigh, an error would make the upgrade fail
-const hasBlockingCheck = computed(() => plan.value?.checks.some(check => check.status === 'error') ?? true)
+const hasFailedCheck = computed(() => plan.value?.checks.some(check => check.status === 'error') ?? false)
+
+// the tasks a reboot would interrupt, see the `running-tasks` check
+const runningTaskCount = computed(() => {
+  for (const check of plan.value?.checks ?? []) {
+    if (check.id === 'running-tasks') {
+      return check.count
+    }
+  }
+  return 0
+})
 
 const canStart = computed(
   () =>
     isPlanEnabled.value &&
     !isPlanning.value &&
     plan.value !== undefined &&
-    !hasBlockingCheck.value &&
+    !hasFailedCheck.value &&
     how.value !== undefined &&
     canUpgrade.value
 )
@@ -205,7 +210,16 @@ function openUpgradeModal() {
   if (currentPlan === undefined) {
     return
   }
-  return open({ props: { ...splitPlannedPackages(currentPlan), reboot: reboot.value } })
+  const { chosenPackages, dependencyPackages } = splitPlannedPackages(currentPlan)
+  return open({
+    props: {
+      packageCount: chosenPackages.length,
+      dependencyPackages,
+      downloadSize: currentPlan.downloadSize,
+      additionalDiskSpace: currentPlan.additionalDiskSpace,
+      reboot: reboot.value,
+    },
+  })
 }
 </script>
 
@@ -235,13 +249,6 @@ function openUpgradeModal() {
     display: flex;
     flex-direction: column;
     gap: 0.8rem;
-  }
-
-  .summary {
-    margin: 0;
-    padding-inline-start: 1.6rem;
-    color: var(--color-neutral-txt-secondary);
-    overflow-wrap: anywhere;
   }
 }
 </style>

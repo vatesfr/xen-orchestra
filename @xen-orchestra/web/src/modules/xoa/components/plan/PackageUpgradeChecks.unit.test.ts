@@ -12,25 +12,22 @@ function findChecks(checks: PackageUpgradeCheck[]) {
   return wrapper.findAllComponents(UiInfo).map(info => [info.props('accent'), info.text()])
 }
 
-it('shows a passed check as a success', () => {
-  expect(
-    findChecks([
-      { id: 'running-tasks', status: 'ok', count: 0 },
-      { id: 'package-lock', status: 'ok' },
-      { id: 'interrupted-installation', status: 'ok', report: '' },
-      { id: 'disk-space', status: 'ok', free: 5e9, required: 1e6 },
-    ])
-  ).toEqual([
-    ['success', t('os-updates:check:no-running-task')],
-    ['success', t('os-updates:check:package-lock-ok')],
-    ['success', t('os-updates:check:no-interrupted-installation')],
-    ['success', t('os-updates:check:enough-disk-space', { free: formatSize(5e9, 1), required: formatSize(1e6, 1) })],
+const PASSED_CHECKS: PackageUpgradeCheck[] = [
+  { id: 'package-lock', status: 'ok' },
+  { id: 'interrupted-installation', status: 'ok', report: '' },
+  { id: 'disk-space', status: 'ok', free: 5e9, required: 1e6 },
+]
+
+it('sums up the checks on one line when they all passed', () => {
+  expect(findChecks([{ id: 'running-tasks', status: 'ok', count: 0 }, ...PASSED_CHECKS])).toEqual([
+    ['success', t('os-updates:all-checks-passed')],
   ])
 })
 
-it('shows the running tasks as a warning, with their count', () => {
-  expect(findChecks([{ id: 'running-tasks', status: 'warning', count: 2 }])).toEqual([
+it('shows the running tasks as a warning, with their count, before the count of the passed checks', () => {
+  expect(findChecks([...PASSED_CHECKS, { id: 'running-tasks', status: 'warning', count: 2 }])).toEqual([
     ['warning', t('os-updates:check:running-tasks', 2)],
+    ['success', t('os-updates:n-other-checks-passed', 3)],
   ])
 })
 
@@ -48,7 +45,7 @@ it('shows what would make the upgrade fail as a danger', () => {
   ])
 })
 
-it('shows a check which could not run as muted', () => {
+it('shows a check which could not run as muted, not as passed', () => {
   expect(findChecks([{ id: 'package-lock', status: 'unknown' }])).toEqual([
     ['muted', t('os-updates:check:package-lock-unknown')],
   ])

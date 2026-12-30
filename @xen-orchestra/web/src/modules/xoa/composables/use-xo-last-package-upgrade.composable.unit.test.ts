@@ -36,4 +36,13 @@ it('returns the most recent upgrade, whatever the order of the tasks', () => {
   const { wrapper } = mountComposable(() => useXoLastPackageUpgrade())
 
   expect(wrapper.vm.lastPackageUpgradeTask?.id).toBe('latest')
+  expect(wrapper.vm.isUpgradingPackages).toBe(false)
+})
+
+it('tells an upgrade is running while its task is pending', () => {
+  taskCollectionMock.tasks.value = [createUpgradeTask('old', NOW - 2000), createUpgradeTask('running', NOW, 'pending')]
+
+  const { wrapper } = mountComposable(() => useXoLastPackageUpgrade())
+
+  expect(wrapper.vm.isUpgradingPackages).toBe(true)
 })

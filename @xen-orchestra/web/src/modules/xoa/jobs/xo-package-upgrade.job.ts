@@ -1,5 +1,4 @@
 import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
-import { useXoPackageUpdates } from '@/modules/xoa/remote-resources/use-xo-package-updates.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, defineJobArg, JobRunningError } from '@core/packages/job'
@@ -21,25 +20,19 @@ const packageUpgradeRequestArg = defineJobArg<PackageUpgradeRequest>({
 /**
  * Upgrade packages of the server in an XO task, see `PackageUpgradeRequest`
  *
- * With a reboot, the task ends right before it: the next reload of the packages fails until the server is back.
+ * With a reboot, the task ends right before it.
  */
 export const useXoPackageUpgradeJob = defineJob('package.upgrade', [packageUpgradeRequestArg], () => {
   const { t } = useI18n()
   const { monitorTask } = useXoTaskUtils()
-  // only reloads the packages: the page decides when they are fetched
-  const { $context } = useXoPackageUpdates({ isEnabled: false })
 
   return {
     async run(request) {
-      try {
-        const { taskId } = await fetchPost<{ taskId: FrontXoTask['id'] }>(
-          'plugins/package-manager/updates/actions/upgrade',
-          request
-        )
-        await monitorTask(taskId)
-      } finally {
-        await $context.forceReload()
-      }
+      const { taskId } = await fetchPost<{ taskId: FrontXoTask['id'] }>(
+        'plugins/package-manager/updates/actions/upgrade',
+        request
+      )
+      await monitorTask(taskId)
     },
     validate(isRunning) {
       if (isRunning) {

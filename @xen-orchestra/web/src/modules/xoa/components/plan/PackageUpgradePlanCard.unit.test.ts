@@ -5,6 +5,7 @@ import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mockOverlay, overlayMock } from '@/test/mock-overlay.ts'
 import { mockedExport } from '@/test/spy-on-module.ts'
+import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import type { PackageUpgradeCheck, PackageUpgradePlan, UpgradablePackage } from '@vates/types'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -30,7 +31,7 @@ function createPlan(checks: PackageUpgradeCheck[]): PackageUpgradePlan {
     upgraded: ['curl', 'patch'],
     newlyInstalled: ['libcurl4'],
     downloadSize: 1000,
-    additionalDiskSpace: 0,
+    additionalDiskSpace: -500,
     checks,
   }
 }
@@ -69,7 +70,7 @@ async function mountCard(selectedPackageNames: string[] = []) {
 }
 
 function getStartButton(wrapper: Awaited<ReturnType<typeof mountCard>>) {
-  const button = wrapper.findAllComponents(UiButton).find(button => button.text() === t('action:start-upgrade'))
+  const button = wrapper.findAllComponents(UiButton).find(button => button.text() === t('action:upgrade'))
 
   if (button === undefined) {
     throw new Error('no start button')
@@ -89,6 +90,10 @@ async function chooseScope(wrapper: Awaited<ReturnType<typeof mountCard>>, scope
   await flushPromises()
 }
 
+function findAlertAccents(wrapper: Awaited<ReturnType<typeof mountCard>>) {
+  return wrapper.findAllComponents(UiAlert).map(alert => alert.props('accent'))
+}
+
 it('plans all the upgradable packages by default', async () => {
   mockPlan(createPlan(OK_CHECKS))
 
@@ -99,17 +104,17 @@ it('plans all the upgradable packages by default', async () => {
   expect(toValue(enabled)).toBe(true)
 })
 
-it('asks how to upgrade before the upgrade can start', async () => {
+it('asks for the reboot option before the upgrade can start', async () => {
   mockPlan(createPlan(OK_CHECKS))
 
   const wrapper = await mountCard()
 
-  expect(wrapper.text()).toContain(t('os-updates:choose-how'))
+  expect(wrapper.text()).toContain(t('os-updates:reboot-option-required'))
   expect(getStartButton(wrapper).props('disabled')).toBe(true)
 
   await chooseScope(wrapper, 'no-reboot')
 
-  expect(wrapper.text()).not.toContain(t('os-updates:choose-how'))
+  expect(wrapper.text()).not.toContain(t('os-updates:reboot-option-required'))
   expect(getStartButton(wrapper).props('disabled')).toBe(false)
 
   const [request] = useXoPackageUpgradeJobMock.mock.lastCall as [MaybeRefOrGetter<unknown>]
@@ -129,33 +134,48 @@ it('plans the security updates, then the selection', async () => {
   expect(toValue(packageNames)).toEqual(['patch'])
 })
 
-it('asks for a selection instead of planning an empty one', async () => {
+it('only offers the selection while packages are selected', async () => {
   mockPlan(createPlan(OK_CHECKS))
 
   const wrapper = await mountCard([])
-  const [, enabled] = getPlanArgs()
 
+  expect(wrapper.find('input[type="radio"][value="selection"]').exists()).toBe(false)
+
+  await wrapper.setProps({ selectedPackageNames: ['patch'] })
   await chooseScope(wrapper, 'selection')
+  const [packageNames] = getPlanArgs()
+  expect(toValue(packageNames)).toEqual(['patch'])
 
-  expect(toValue(enabled)).toBe(false)
-  expect(wrapper.text()).toContain(t('os-updates:plan-nothing-selected'))
+  // nothing selected anymore: back to all the packages
+  await wrapper.setProps({ selectedPackageNames: [] })
+  await flushPromises()
+
+  expect(wrapper.find('input[type="radio"][value="selection"]').exists()).toBe(false)
+  expect(toValue(packageNames)).toBeUndefined()
 })
 
 it('starts the upgrade after confirmation when the checks pass, warnings included', async () => {
-  mockPlan(createPlan([...OK_CHECKS, { id: 'running-tasks', status: 'warning', count: 1 }]))
+  mockPlan(createPlan([...OK_CHECKS, { id: 'running-tasks', status: 'warning', count: 2 }]))
 
   const wrapper = await mountCard()
   await chooseScope(wrapper, 'reboot-if-needed')
   const startButton = getStartButton(wrapper)
 
   expect(startButton.props('disabled')).toBe(false)
-  expect(wrapper.text()).toContain(t('os-updates:plan-newly-installed', { packages: 'libcurl4' }))
+  expect(findAlertAccents(wrapper)).toEqual(['warning'])
+  expect(wrapper.text()).toContain(t('os-updates:tasks-running', 2))
 
   await startButton.trigger('click')
   await flushPromises()
 
   expect(overlayMock.getOverlay().open).toHaveBeenCalledWith({
-    props: { chosenPackages: ['curl', 'patch'], dependencyPackages: ['libcurl4'], reboot: true },
+    props: {
+      packageCount: 2,
+      dependencyPackages: ['libcurl4'],
+      downloadSize: 1000,
+      additionalDiskSpace: -500,
+      reboot: true,
+    },
   })
 
   overlayMock.confirmOpened()
@@ -174,16 +194,26 @@ it('tells apart the chosen packages from the ones pulled in by the selection', a
   await flushPromises()
 
   expect(overlayMock.getOverlay().open).toHaveBeenCalledWith({
-    props: { chosenPackages: ['curl'], dependencyPackages: ['patch', 'libcurl4'], reboot: false },
+    props: expect.objectContaining({ packageCount: 1, dependencyPackages: ['patch', 'libcurl4'], reboot: false }),
   })
 })
 
-it('blocks the upgrade on a failed check', async () => {
-  mockPlan(createPlan([{ id: 'disk-space', status: 'error', free: 1, required: 1000 }]))
+it('blocks the upgrade on a failed check, whatever the reboot option', async () => {
+  mockPlan(
+    createPlan([
+      { id: 'disk-space', status: 'error', free: 1, required: 1000 },
+      { id: 'running-tasks', status: 'warning', count: 2 },
+    ])
+  )
 
   const wrapper = await mountCard()
+  await chooseScope(wrapper, 'no-reboot')
 
   expect(getStartButton(wrapper).props('disabled')).toBe(true)
+  // the blocking check is told, not the warning
+  expect(findAlertAccents(wrapper)).toEqual(['danger'])
+  expect(wrapper.text()).toContain(t('os-updates:upgrade-blocked'))
+  expect(wrapper.text()).not.toContain(t('os-updates:tasks-running', 2))
 })
 
 it('blocks the upgrade while planning or when the plan failed', async () => {
@@ -196,13 +226,27 @@ it('blocks the upgrade while planning or when the plan failed', async () => {
   expect(wrapper.text()).toContain('unmet dependencies')
 })
 
+it('plans nothing for a scope without package', async () => {
+  mockPlan(undefined)
+
+  const wrapper = mount(PackageUpgradePlanCard, {
+    props: { upgradablePackages: [PATCH], securityUpdatePackages: [], selectedPackageNames: [] },
+    global: createGlobalTestConfig(),
+  })
+  await chooseScope(wrapper, 'security')
+
+  const [, enabled] = getPlanArgs()
+  expect(toValue(enabled)).toBe(false)
+  expect(wrapper.text()).toContain(t('os-updates:plan-nothing-to-upgrade'))
+})
+
 it('plans again on demand', async () => {
   mockPlan(createPlan(OK_CHECKS))
 
   const wrapper = await mountCard()
-  const runAgain = wrapper.findAllComponents(UiButton).find(button => button.text() === t('action:run-again'))
+  const checkAgain = wrapper.findAllComponents(UiButton).find(button => button.text() === t('action:check-again'))
 
-  await runAgain?.trigger('click')
+  await checkAgain?.trigger('click')
 
   expect(refreshPlanMock).toHaveBeenCalledOnce()
 })

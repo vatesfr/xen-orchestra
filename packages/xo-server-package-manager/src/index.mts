@@ -7,7 +7,7 @@ import type {
 } from '@vates/types'
 import type { VatesTask } from '@vates/types/lib/vates/task'
 import { createLogger } from '@xen-orchestra/log'
-import { invalidParameters } from 'xo-common/api-errors.js'
+import { incorrectState, invalidParameters } from 'xo-common/api-errors.js'
 import {
   checkAptAvailable,
   getFreeDiskSpace,
@@ -32,13 +32,21 @@ export type PackageUpdates = {
   rebootRequiredPackages: string[]
   /** when the package indexes were last refreshed by this plugin, undefined before its first refresh */
   lastRefreshedAt: number | undefined
+  /** bytes to download to upgrade all the packages, undefined when their upgrade cannot be planned */
+  downloadSize: number | undefined
 }
 
 // apt runs dpkg several times during an upgrade: these statuses are not about a package
 const DPKG_ITEM = 'dpkg-exec'
 
-// lets the task end and its log be written before xo-server is stopped by the reboot
+// lets the task end and its log be written, or the response be sent, before xo-server is stopped by the reboot
 const REBOOT_DELAY = 5e3
+
+function scheduleReboot(): void {
+  setTimeout(() => {
+    rebootServer().catch(error => log.error('failed to reboot the server', { error }))
+  }, REBOOT_DELAY)
+}
 
 // `rebootRequested` is the option of the upgrade: the server only reboots when a package requires it
 type UpgradeOptions = { packageNames?: string[]; rebootRequested: boolean }
@@ -66,9 +74,22 @@ async function upgradeInTask(task: VatesTask, { packageNames, rebootRequested }:
 
   if (rebootRequested && (await isRebootRequired())) {
     task.info(`rebooting the server in ${REBOOT_DELAY / 1e3} seconds`, undefined)
-    setTimeout(() => {
-      rebootServer().catch(error => log.error('failed to reboot the server', { error }))
-    }, REBOOT_DELAY)
+    scheduleReboot()
+  }
+}
+
+/**
+ * Bytes to download to upgrade all the packages
+ *
+ * Undefined when the upgrade cannot be planned (unresolvable dependencies): the packages are still worth listing.
+ */
+async function getUpgradeDownloadSize(): Promise<number | undefined> {
+  try {
+    const simulation = await planUpgrade()
+    return simulation.downloadSize
+  } catch (error) {
+    log.warn('failed to compute the download size of the upgrade', { error })
+    return undefined
   }
 }
 
@@ -168,20 +189,23 @@ function createRestRoutes(xo: XoApp, state: { lastRefreshedAt: number | undefine
             isRebootRequired: { type: 'boolean', example: false },
             rebootRequiredPackages: { type: 'array', items: { type: 'string', example: 'linux-image-amd64' } },
             lastRefreshedAt: { type: 'number', optional: true, example: 1765980000000 },
+            downloadSize: { type: 'number', optional: true, example: 2733956 },
           },
         },
       ],
       callback: async (): Promise<PackageUpdates> => {
-        const [packages, rebootRequired, rebootRequiredPackages] = await Promise.all([
+        const [packages, rebootRequired, rebootRequiredPackages, downloadSize] = await Promise.all([
           listUpgradablePackages(),
           isRebootRequired(),
           getRebootRequiredPackages(),
+          getUpgradeDownloadSize(),
         ])
         return {
           packages,
           isRebootRequired: rebootRequired,
           rebootRequiredPackages,
           lastRefreshedAt: state.lastRefreshedAt,
+          downloadSize,
         }
       },
     },
@@ -252,6 +276,28 @@ function createRestRoutes(xo: XoApp, state: { lastRefreshedAt: number | undefine
         return createAction(task => upgradeInTask(task, { packageNames, rebootRequested }), {
           taskProperties: { name: UPGRADE_TASK_NAME, packages: packageNames, reboot: rebootRequested },
         })
+      },
+    },
+    {
+      method: 'post',
+      endpoint: 'plugins/package-manager/actions/reboot',
+      description: 'Reboot the server running XO, which stops xo-server. The response is sent before the reboot',
+      tags: ['package-manager'],
+      responses: [
+        { status: 204, description: 'Reboot requested' },
+        { status: 409, description: 'A package operation is in progress' },
+      ],
+      callback: async () => {
+        // a reboot would interrupt dpkg and leave packages half-installed
+        if (await isPackageOperationInProgress()) {
+          throw incorrectState({
+            actual: 'in progress',
+            expected: 'idle',
+            object: 'server',
+            property: 'packageOperation',
+          })
+        }
+        scheduleReboot()
       },
     },
   ]
