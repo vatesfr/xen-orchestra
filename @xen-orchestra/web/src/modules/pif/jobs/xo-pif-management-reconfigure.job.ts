@@ -2,6 +2,7 @@ import { useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host
 import { useXoNetworkCollection } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
 import { xoPifArg } from '@/modules/pif/jobs/xo-pif-args.ts'
 import { type FrontXoPif, pifFields } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
+import { MANAGEMENT_MTU } from '@/modules/pif/utils/xo-pif.util.ts'
 import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
@@ -14,8 +15,6 @@ import {
   type XoTask,
 } from '@vates/types'
 import { useI18n } from 'vue-i18n'
-
-const MANAGEMENT_MTU = 1500
 
 function hasIpConfiguration(pif: FrontXoPif) {
   return pif.primaryAddressType === PRIMARY_ADDRESS_TYPE.IPV6
