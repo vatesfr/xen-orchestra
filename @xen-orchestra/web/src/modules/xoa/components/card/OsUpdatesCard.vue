@@ -301,6 +301,11 @@ const lastUpgrade = computed<{ label: string; accent: InfoAccent } | undefined>(
     &.mobile {
       flex-direction: column;
     }
+
+    /* no illustration to centre the figures under: they start at the left edge like the title of the card */
+    &.mobile:not(.up-to-date) {
+      align-items: stretch;
+    }
   }
 
   .illustration {

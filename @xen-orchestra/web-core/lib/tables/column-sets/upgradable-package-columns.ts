@@ -11,8 +11,9 @@ export const useUpgradablePackageColumns = defineColumns(() => {
   return {
     checkbox: useCheckboxColumn(),
     name: useTextColumn({ headerLabel: () => t('package') }),
-    // `current → new`: cut with an ellipsis and shown in full by the tooltip of the cell
-    version: useTextColumn({ headerLabel: () => t('version') }),
+    // `current → new`: the only column that shrinks, so the release stays visible when the side panel narrows the
+    // table. Cut in the middle (the end of the new version is kept) and shown in full by the tooltip of the cell
+    version: useTextColumn({ headerLabel: () => t('version'), flexible: true }),
     release: useTagColumn({ headerLabel: () => t('release') }),
     selectItem: useSelectItemColumn(),
   }
