@@ -311,6 +311,7 @@ The utilities create appropriate operator sets:
 
 - **`useStringSchema(label, values?)`**: Creates string operators (contains, startsWith, endsWith, regex, glob, etc.). With predefined `values`, it limits to exact match operators (is, isNot).
 - **`useNumberSchema(label, values?)`**: Creates numeric comparison operators (>, <, >=, <=, =, !=).
+- **`useGbSizeValues(sizes)`**: Creates the preset `values` of a `useNumberSchema` for a size stored in bytes, e.g. `useGbSizeValues([1, 2, 4])` for 1, 2 and 4 GB.
 - **`useBooleanSchema(label, values)`**: Creates boolean operators (isEmpty, isNotEmpty).
 
 ### Supported Operators
@@ -335,8 +336,8 @@ Query Builder supports these operators out of the box:
 | `greaterThanOrEqual` | Numeric comparison >=             | Yes           | `price:>=100`           |
 | `lessThan`           | Numeric comparison <              | Yes           | `price:<100`            |
 | `lessThanOrEqual`    | Numeric comparison <=             | Yes           | `price:<=100`           |
-| `isEmpty`            | Value is empty/null               | No            | `description?`          |
-| `isNotEmpty`         | Value is not empty/null           | No            | `!description?`         |
+| `isEmpty`            | Value is falsy ('', 0, false)     | No            | `!description?`         |
+| `isNotEmpty`         | Value is truthy                   | No            | `description?`          |
 
 ## Vue Components
 

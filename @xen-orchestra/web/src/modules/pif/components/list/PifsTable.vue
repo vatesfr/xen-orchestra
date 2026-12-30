@@ -28,6 +28,7 @@
 import { useXoNetworkCollection } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
 import { getPoolNetworkRoute } from '@/modules/network/utils/xo-network.util.ts'
 import { usePifManagementReconfigureModal } from '@/modules/pif/composables/use-pif-management-reconfigure-modal.composable.ts'
+import { usePifMoveManagementModal } from '@/modules/pif/composables/use-pif-move-management-modal.composable.ts'
 import { type FrontXoPif, useXoPifCollection } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import { getPifStatus } from '@/modules/pif/utils/xo-pif.util.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
@@ -165,6 +166,14 @@ const { HeadCells, BodyCells } = usePifColumns({
       isRestricted: isReconfigureManagementRestricted,
     } = usePifManagementReconfigureModal(() => pif)
 
+    const {
+      openModal: openMoveManagementModal,
+      canRun: canMoveManagement,
+      isRunning: isMovingManagement,
+      errorMessage: moveManagementErrorMessage,
+      isRestricted: isMoveManagementRestricted,
+    } = usePifMoveManagementModal(() => pif)
+
     return {
       network: r =>
         network.value
@@ -192,6 +201,15 @@ const { HeadCells, BodyCells } = usePifColumns({
               disabled: !canReconfigureManagement.value,
               restricted: isReconfigureManagementRestricted.value,
               busy: isReconfiguringManagement.value,
+            },
+            {
+              label: t('action:move-pif-management'),
+              hint: moveManagementErrorMessage.value,
+              icon: canMoveManagement.value ? 'status:primary-circle' : 'status:primary-circle-disabled',
+              onClick: () => openMoveManagementModal(),
+              disabled: !canMoveManagement.value,
+              restricted: isMoveManagementRestricted.value,
+              busy: isMovingManagement.value,
             },
           ],
         }),
