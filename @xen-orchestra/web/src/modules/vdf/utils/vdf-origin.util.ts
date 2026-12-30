@@ -45,6 +45,15 @@ export function remoteOrigins(
   return result
 }
 
+// A cached lock is evidence from the last contact, not a current guarantee.
+// Ignore remote IPs XO excluded from the local group (e.g. address conflicts).
+export function unverifiedRemoteMembers(pool: string, ips: string[], members: VdfGlobalMember[]) {
+  const published = new Set(ips)
+  return members.filter(
+    member => member.pool !== pool && (member.stale || !member.trusted) && member.ips.some(ip => published.has(ip))
+  )
+}
+
 export function policyGroupWarnings(policy: VdfPolicy, count: (group: string) => number) {
   const names = new Set([
     policy.appliedTo,

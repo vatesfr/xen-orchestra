@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { addressOrigins, remoteOrigins, policyGroupWarnings } from './vdf-origin.util.ts'
+import { addressOrigins, remoteOrigins, policyGroupWarnings, unverifiedRemoteMembers } from './vdf-origin.util.ts'
 
 const ips = ['192.0.2.1']
 const xapi = { vif: { device: '0' }, lock: 'xapi' as const, ips, untrusted: false }
@@ -56,4 +56,19 @@ it('counts each relevant group once, including egress peers', () => {
     { name: 'g', n: 2 },
     { name: 'out', n: 2 },
   ])
+})
+
+it('counts stale published members once even when they used to be trusted', () => {
+  const member = { pool: 'b', vm: 'id', vmName: 'guest', ips, trusted: true }
+  const offline = { ...member, stale: true, pool: 'c', ips: [...ips, '2001:db8::1'] }
+  const unlocked = { ...member, pool: 'd', trusted: false }
+  expect(
+    unverifiedRemoteMembers('a', offline.ips, [
+      member,
+      offline,
+      unlocked,
+      { ...unlocked, pool: 'a' },
+      { ...unlocked, ips: ['192.0.2.2'] },
+    ])
+  ).toEqual([offline, unlocked])
 })
