@@ -201,11 +201,11 @@ Instead of relying solely on email notifications, this plugin sends the status o
 
 ### Overview
 
-When a backup job completes, Xen Orchestra sends a report. By using the plugin, the result (`Success`, `Warning`, or `Error`) is pushed to the Nagios command file.
+When a backup job completes, Xen Orchestra sends a report. By using the plugin, the result is pushed to the Nagios command file.
 
 - **Success**: sends an `OK` status.
-- **Warning**: sends a `WARNING` status.
-- **Error/Partial Success**: sends a `CRITICAL` status.
+- **Skipped**: sends a `WARNING` status.
+- **Error/Partial Success/Interrupted**: sends a `CRITICAL` status.
 
 By default, the plugin reports each VM under a Nagios **host** named after the VM (`{vm.name_label}`) and a **service** named after the backup job (`{job.name}`). You can customize both patterns in the plugin configuration, as long as the custom values still include the `{vm.name_label}` and `{job.name}` templates respectively.
 
