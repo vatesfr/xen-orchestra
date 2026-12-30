@@ -228,9 +228,17 @@ describe('Backup on a hbd (deduplicated) repository', { skip }, () => {
 
       const restoredVm = await dispatchClient.vm.details(restoredVmUuid)
       assert.ok(restoredVm, 'the restored VM exists')
+      // count VBDs, not VDIs: an ISO in the CD drive is a 'user' VDI but is never backed up
+      const countDisks = async vmUuid => {
+        const { $VBDs = [] } = await dispatchClient.vm.details(vmUuid)
+        const vbds = await Promise.all(
+          $VBDs.map(id => dispatchClient.restApiClient.get(`/rest/v0/vbds/${id}?fields=is_cd_drive,VDI`))
+        )
+        return vbds.filter(vbd => !vbd.is_cd_drive && vbd.VDI != null).length
+      }
       assert.strictEqual(
-        (await dispatchClient.vdi.getVdisForVm(restoredVmUuid)).length,
-        (await dispatchClient.vdi.getVdisForVm(vm.uuid)).length,
+        await countDisks(restoredVmUuid),
+        await countDisks(vm.uuid),
         'the restored VM has as many disks as the source'
       )
     })
