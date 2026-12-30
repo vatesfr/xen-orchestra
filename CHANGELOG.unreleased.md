@@ -33,7 +33,7 @@
 
 > Users must be able to say: "I had this issue, happy to know it's fixed"
 
-- [XO6/Settings] The selected theme and language are no longer lost when the browser is closed (fixes issue [#11142](https://github.com/vatesfr/xen-orchestra/issues/11142))
+- [XO6/Settings] The selected theme and language are no longer lost when the browser is closed (PR [#11174](https://github.com/vatesfr/xen-orchestra/pull/11174))
 - [Backup] Fix restore, live mount and mirror failing with `ENOENT: no such file or directory` on a block file when a merge of the backup chain runs at the same time
 - [Remotes] Disabling and re-enabling an NFS remote no longer leaks file descriptors, contribution by [@pcbeingused33](https://github.com/pcbeingused33), fixes issue [#11064](https://github.com/vatesfr/xen-orchestra/issues/11064) (PR [#11076](https://github.com/vatesfr/xen-orchestra/pull/11076))
 - [Backups/Replication] Fix the replication failing with `INVALID_VALUE` after raising the number of vCPUs of the source VM above its previous maximum (Issue [#10585](https://github.com/vatesfr/xen-orchestra/issues/10585), PR [#11046](https://github.com/vatesfr/xen-orchestra/pull/11046))
