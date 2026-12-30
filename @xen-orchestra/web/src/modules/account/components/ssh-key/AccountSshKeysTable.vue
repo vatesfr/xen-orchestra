@@ -94,7 +94,6 @@ const { HeadCells, BodyCells } = useSshKeyColumns({
       key: r => r(sshKey.key),
       actions: r =>
         r({
-          onClick: undefined,
           actions: [
             {
               label: t('action:copy-key'),

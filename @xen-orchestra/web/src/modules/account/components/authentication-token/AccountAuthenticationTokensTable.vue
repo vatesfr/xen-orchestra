@@ -124,7 +124,6 @@ const { HeadCells, BodyCells } = useAuthenticationTokenColumns({
       expiration: r => r(token.expiration),
       actions: r =>
         r({
-          onClick: undefined,
           actions: [
             {
               label: t('action:copy-token'),
