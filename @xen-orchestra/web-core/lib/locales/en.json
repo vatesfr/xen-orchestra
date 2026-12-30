@@ -1416,6 +1416,8 @@
   "firewall:onboarding:services:info": "Until they are, DHCP replies and router advertisements from outside a host reach protected VMs ahead of their policy.",
   "firewall:onboarding:title": "No policy published on this pool yet",
   "firewall:order": "#",
+  "firewall:origin:by": "from {names}",
+  "firewall:origin:contributors": "{verdict} (defaults from {list})",
   "firewall:origin:count": "{group} · 1 member with unverified IPs | {group} · {n} members with unverified IPs",
   "firewall:origin:device": "VIF {device}",
   "firewall:origin:guest": "Guest",

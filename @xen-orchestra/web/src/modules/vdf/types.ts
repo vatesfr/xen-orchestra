@@ -595,6 +595,7 @@ export type VdfTraceEnd = {
 }
 
 export type VdfTraceStage = {
+  defaults?: { policy: string; action: string }[]
   table: number
   priority: number
   match: string

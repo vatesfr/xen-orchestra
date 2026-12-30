@@ -20,7 +20,13 @@ import {
   ruleNumber,
 } from '@/modules/vdf/utils/vdf-global.util.ts'
 import { isMonitored, withFormatVersion } from '@/modules/vdf/utils/vdf-monitor.util.ts'
-import { isNetworksOnly, selectsByNetwork, VDF_UNPROTECTED_TAG } from '@/modules/vdf/utils/vdf-networks.util.ts'
+import {
+  groupNetworks,
+  isOnNetworks,
+  isNetworksOnly,
+  selectsByNetwork,
+  VDF_UNPROTECTED_TAG,
+} from '@/modules/vdf/utils/vdf-networks.util.ts'
 import { portBounds } from '@/modules/vdf/utils/vdf-ports.util.ts'
 import {
   allRules,
@@ -736,4 +742,41 @@ export function moveRule(document: VdfDocument, policyName: string, id: number, 
     rules.findIndex(rule => rule.id === id),
     to
   )
+}
+
+// Applied-to is resolved independently for each port. Use document order
+// to break ties, including global policies in the published pool document.
+export function interfaceDefaults(
+  policies: VdfPolicy[],
+  groups: VdfDocument['groups'],
+  tags: string[],
+  netTags: string[]
+) {
+  if (netTags.includes(VDF_UNPROTECTED_TAG)) return []
+  const selected = policies.filter(policy => {
+    const group = groups[policy.appliedTo]
+    return (
+      group &&
+      !isMonitored(policy) &&
+      isVmInGroup(tags, group, [netTags]) &&
+      isOnNetworks(netTags, groupNetworks(group))
+    )
+  })
+  return (['ingress', 'egress'] as const).flatMap(direction => {
+    const applicable = direction === 'egress' ? selected.filter(hasEgress) : selected
+    if (!applicable.length) return []
+    const action = tierDefault(applicable, direction)
+    const contributors = applicable.map(policy => ({
+      name: policy.name,
+      action: direction === 'ingress' ? policy.default : (policy.egressDefault ?? 'pass'),
+    }))
+    return [
+      {
+        direction,
+        action,
+        contributors,
+        winner: action === 'pass' ? undefined : contributors.find(item => item.action === action)?.name,
+      },
+    ]
+  })
 }

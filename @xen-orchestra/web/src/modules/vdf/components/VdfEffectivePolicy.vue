@@ -59,15 +59,13 @@
               {{ note }}
             </UiInfo>
           </div>
-          <div class="tier-default typo-body-regular-small">
-            <span class="secondary">
-              {{ tier.hasMonitored ? t('firewall:vm:no-rule-matches:enforced') : t('firewall:no-rule-matches') }}
-            </span>
-            <VdfActionTag :action="tier.default" is-default />
-          </div>
-          <div v-if="tier.egressDefault !== undefined" class="tier-default typo-body-regular-small">
-            <span class="secondary">{{ t('firewall:no-egress-rule-matches') }}</span>
-            <VdfActionTag :action="tier.egressDefault" is-default />
+          <div v-for="row of tier.defaults" :key="row.key" class="tier-default typo-body-regular-small">
+            <span class="secondary">{{ row.label }}</span>
+            <span>{{
+              t(row.direction === 'egress' ? 'firewall:no-egress-rule-matches' : 'firewall:no-rule-matches')
+            }}</span>
+            <VdfActionTag :action="row.action" is-default />
+            <span>{{ t('firewall:origin:by', { names: row.names }) }}</span>
           </div>
         </div>
       </li>
@@ -82,11 +80,12 @@
 import VdfRuleService from '@/modules/vdf/components/policies/VdfRuleService.vue'
 import VdfActionTag from '@/modules/vdf/components/VdfActionTag.vue'
 import VdfGroupChip from '@/modules/vdf/components/VdfGroupChip.vue'
+import type { VdfInterface } from '@/modules/vdf/composables/vdf-interfaces.composable.ts'
 import { useVdfTierLabel } from '@/modules/vdf/composables/vdf-tier-label.composable.ts'
 import type { VdfDocument } from '@/modules/vdf/types.ts'
 import { displayName, isGlobalName, ruleNumber, vdfPageRoute } from '@/modules/vdf/utils/vdf-global.util.ts'
 import { isMonitored } from '@/modules/vdf/utils/vdf-monitor.util.ts'
-import { effectiveTiers, ruleAction } from '@/modules/vdf/utils/vdf-policy.util.ts'
+import { effectiveTiers, interfaceDefaults, ruleAction } from '@/modules/vdf/utils/vdf-policy.util.ts'
 import { allRules, isEgressRule, rulePeer } from '@/modules/vdf/utils/vdf-rules.util.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
@@ -101,12 +100,13 @@ import { useI18n } from 'vue-i18n'
 // What decides a new connection to a VM, in evaluation order: each tier
 // with the policies that apply to the VM, their rules read as on the
 // policies board, and what the tier does when none matches
-const { poolId, document, vmTags, ifaceNetTags } = defineProps<{
+const { poolId, document, vmTags, ifaceNetTags, interfaces } = defineProps<{
   poolId: string
   document: VdfDocument
   vmTags: string[]
   // its interfaces' network tags: groups on networks alone (vdf#98)
   ifaceNetTags?: string[][]
+  interfaces: VdfInterface[]
   quarantined: boolean
   // per monitored policy: why its report can't see this VM (vdf#86)
   shadowNotes?: Record<string, string[]>
@@ -120,9 +120,17 @@ const tiers = computed(() =>
   effectiveTiers(vmTags, document, ifaceNetTags).map(tier => ({
     ...tier,
     label: tierLabel(tier.value),
-    // the tier's default is its enforced policies': say so next to a
-    // monitored one with its own
-    hasMonitored: tier.policies.some(isMonitored),
+    defaults: interfaces.flatMap(iface =>
+      interfaceDefaults(tier.policies, document.groups, vmTags, iface.netTags).map(row => ({
+        ...row,
+        key: iface.vif.id + row.direction,
+        label: t('firewall:live:interface', { device: iface.vif.device, network: iface.network?.name_label ?? '?' }),
+        names: row.contributors
+          .filter(c => row.winner === undefined || c.name === row.winner)
+          .map(c => (isGlobalName(c.name) ? t('firewall:global-name', { name: displayName(c.name) }) : c.name))
+          .join(', '),
+      }))
+    ),
     policies: tier.policies.map(policy => ({
       name: policy.name,
       label: displayName(policy.name),

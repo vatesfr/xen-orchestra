@@ -251,16 +251,31 @@ function stageLabel(stage: VdfTraceStage) {
   }
 
   if (stage.kind === 'tier-default') {
-    return stage.policy === undefined
-      ? t(stage.egress ? 'firewall:trace:stage:egress-tier-default' : 'firewall:trace:stage:tier-default', {
-          tier,
-          action: actionLabel(stage.action),
+    const verdict =
+      stage.policy === undefined
+        ? t(stage.egress ? 'firewall:trace:stage:egress-tier-default' : 'firewall:trace:stage:tier-default', {
+            tier,
+            action: actionLabel(stage.action),
+          })
+        : t(stage.egress ? 'firewall:trace:stage:egress-policy-default' : 'firewall:trace:stage:policy-default', {
+            tier,
+            policy: isGlobalName(stage.policy)
+              ? t('firewall:global-name', { name: displayName(stage.policy) })
+              : displayName(stage.policy),
+            action: actionLabel(stage.action),
+          })
+    if (!stage.defaults?.length || (stage.defaults.length === 1 && stage.policy)) return verdict
+    const list = stage.defaults
+      .map(item =>
+        t('firewall:origin:pair', {
+          first: isGlobalName(item.policy)
+            ? t('firewall:global-name', { name: displayName(item.policy) })
+            : item.policy,
+          second: actionLabel(item.action),
         })
-      : t(stage.egress ? 'firewall:trace:stage:egress-policy-default' : 'firewall:trace:stage:policy-default', {
-          tier,
-          policy: displayName(stage.policy),
-          action: actionLabel(stage.action),
-        })
+      )
+      .join(', ')
+    return t('firewall:origin:contributors', { verdict, list })
   }
 
   return xoNames(stage.text)

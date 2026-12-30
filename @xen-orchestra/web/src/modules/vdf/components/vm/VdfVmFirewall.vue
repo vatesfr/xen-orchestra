@@ -186,6 +186,7 @@
             :document="publishedDocument"
             :vm-tags="vm.tags"
             :iface-net-tags="ifaceNetTags"
+            :interfaces="interfacesOf(vm)"
             :quarantined="protection === 'quarantined'"
             :shadow-notes
           />
