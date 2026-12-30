@@ -23,6 +23,7 @@ import {
   remoteIpsFor,
   reservedTierPolicies,
   runningVmRecords,
+  staticPeerRisks,
   serialize,
   vdfLockEnforcement,
   vmIfaces,
@@ -945,4 +946,33 @@ describe('pools VDF manages (vdf#141)', () => {
     // the owner key alone is no policy
     assert.equal(managesVdf({ 'vdf:global.owner': '{}', 'xo:x': '1' }, []), false)
   })
+})
+
+test('warn about static peers only on a selected network shared with a running, untrusted interface', () => {
+  const doc = {
+    groups: { app: { tags: ['app'], networks: ['front'] }, gateway: { ips: ['192.0.2.1', '2001:db8::/64'] } },
+    policies: [
+      {
+        name: 'isolate',
+        appliedTo: 'app',
+        ingress: [{ from: 'gateway' }, { from: 'any' }],
+        egress: [{ to: 'gateway' }],
+      },
+    ],
+  }
+  const target = { tags: ['app'], ifaces: [{ network: 'a', netTags: ['front'], trusted: true }] }
+  const risk = extra =>
+    staticPeerRisks(doc, () => [
+      target,
+      { tags: [], ifaces: [{ network: 'a', netTags: ['front'], trusted: false, ...extra }] },
+    ])
+  assert.deepEqual(risk({}), [{ policy: 'isolate', peer: 'gateway' }])
+  for (const extra of [{ network: 'b' }, { disabled: true }, { trusted: true }]) assert.deepEqual(risk(extra), [])
+  target.ifaces[0].netTags = ['back']
+  assert.deepEqual(risk({}), [])
+  doc.groups.gateway.ips = []
+  assert.deepEqual(
+    staticPeerRisks(doc, () => assert.fail('no inventory read for tag-only peers')),
+    []
+  )
 })

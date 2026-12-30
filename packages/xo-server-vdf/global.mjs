@@ -462,6 +462,7 @@ export function vmIfaces(vm, vifs, networkOf = () => undefined, enforcement = un
           ),
       // a lock to a prefix lets the guest pick in it
       trusted: locked && !hasPrefix(vif),
+      ...(disabled ? { disabled: true } : {}),
     }
   })
   return ifaces.sort((a, b) => (a.device < b.device ? -1 : a.device > b.device ? 1 : 0))
@@ -772,4 +773,39 @@ export function vmProtections({ tags = [], ifaces, documents }) {
     }
   }
   return [...protections]
+}
+
+// A static peer (including a remote IP injected by XO) is matched by
+// address. Report only affected policy/group pairs, never inventory details.
+export function staticPeerRisks(document, records) {
+  const policies = arrayOf(document?.policies).flatMap(policy => {
+    const groups = new Set([...arrayOf(policy?.ingress).map(r => r?.from), ...arrayOf(policy?.egress).map(r => r?.to)])
+    const peers = [...groups].filter(name => name && name !== 'any' && arrayOf(document.groups?.[name]?.ips).length > 0)
+    return peers.length ? [{ policy, peers }] : []
+  })
+  if (!policies.length) return []
+  const active = records().filter(vm => !vm.stale && !vm.tags.includes(QUARANTINE_TAG))
+  const exposed = new Set()
+  for (const vm of active) {
+    for (const iface of vm.ifaces ?? []) {
+      if (!iface.disabled && !iface.trusted && iface.network) exposed.add(iface.network)
+    }
+  }
+  if (!exposed.size) return []
+  const matches = new Map()
+  return policies.flatMap(({ policy, peers }) => {
+    const group = document.groups?.[policy.appliedTo]
+    if (!group) return []
+    if (!matches.has(group)) {
+      matches.set(
+        group,
+        active.some(vm =>
+          selectedInterfaces(group, vm.tags, vm.ifaces ?? []).some(
+            iface => !iface.disabled && !iface.netTags.includes(UNPROTECTED_TAG) && exposed.has(iface.network)
+          )
+        )
+      )
+    }
+    return matches.get(group) ? peers.map(peer => ({ policy: policy.name, peer })) : []
+  })
 }

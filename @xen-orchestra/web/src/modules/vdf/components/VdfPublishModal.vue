@@ -760,6 +760,20 @@ const globalOf = (policy: string | undefined) =>
 
 const poolNames = computed(() => new Map((checkResult.value?.pools ?? []).map(pool => [pool.id, pool.name] as const)))
 
+const staticWarnings = computed<Warning[]>(() => {
+  const result = checkResult.value
+  if (!result) return []
+  return (result.pools ?? [result]).flatMap(pool =>
+    (pool.staticPeerRisks ?? []).map(({ policy, peer }) => ({
+      key: JSON.stringify(['static', 'id' in pool ? pool.id : '', policy, peer]),
+      accent: 'warning' as const,
+      pool: 'name' in pool ? String(pool.name) : undefined,
+      globalPolicy: globalOf(policy),
+      text: t('firewall:publish:static-peer', { policy: displayName(policy), group: displayName(peer) }),
+    }))
+  )
+})
+
 const allWarnings = computed<Warning[]>(() => {
   const agent =
     checkResult.value?.pools !== undefined
@@ -793,6 +807,7 @@ const allWarnings = computed<Warning[]>(() => {
   const all: Warning[] = [
     ...hosts,
     ...serviceWarnings.value,
+    ...staticWarnings.value,
     ...newShadowNotes.value.map(note => ({
       key: note.key,
       text: note.text,
@@ -820,6 +835,7 @@ const allWarnings = computed<Warning[]>(() => {
 
 const isRisky = computed(
   () =>
+    staticWarnings.value.length > 0 ||
     warnings.value.length > 0 ||
     enforced.value.some(item => item.flows > 0) ||
     newShadowNotes.value.some(note => !note.covered) ||

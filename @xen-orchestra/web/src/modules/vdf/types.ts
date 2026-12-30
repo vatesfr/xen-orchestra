@@ -269,6 +269,7 @@ export type VdfLackingHost = {
 }
 
 export type VdfCheckResult = {
+  staticPeerRisks?: { policy: string; peer: string }[]
   publicationId?: string
   ok: boolean
   error?: string

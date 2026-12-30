@@ -34,6 +34,7 @@ import {
   reservedTierPolicies,
   runningVmRecords,
   serialize,
+  staticPeerRisks,
   supportsVdfLock,
   UNPROTECTED_TAG,
   VDF_LOCKING_KEY,
@@ -981,6 +982,27 @@ class VdfPlugin {
     }
   }
 
+  #withPeerWarnings(result, document, records) {
+    if (!result.ok && !result.published) return result
+    try {
+      const risks = staticPeerRisks(document, records)
+      return risks.length ? { ...result, staticPeerRisks: risks } : result
+    } catch (error) {
+      // The write may already have succeeded. Preserve its receipt.
+      log.warn('checking static peer addresses', { error })
+      return { ...result, warnings: [...(result.warnings ?? []), 'Unable to verify IP locking for static peers.'] }
+    }
+  }
+
+  #recordsForWarnings(poolId) {
+    return runningVmRecords(
+      this.#objectsByType('VM').filter(vm => vm.$pool === poolId),
+      this.#vifsOf,
+      this.#networkOf,
+      this.#enforcementOf()
+    )
+  }
+
   #runningRecords() {
     return runningVmRecords(this.#objectsByType('VM'), this.#vifsOf, this.#networkOf, this.#enforcementOf())
   }
@@ -1370,6 +1392,7 @@ class VdfPlugin {
     }
     const global = { document, scope }
     const analysis = this.#analysis(document, scope, records)
+    const byPool = groupBy(records, 'pool')
     const lost = lostPools
       .filter(pool => inScope(scope, pool.id) && !this.#isDisabled(pool.id))
       .map(pool => ({
@@ -1427,7 +1450,11 @@ class VdfPlugin {
         }
         try {
           const text = serialize(next)
-          let result = await this.#onMaster(xapi, 'check', { policy: text })
+          let result = this.#withPeerWarnings(
+            await this.#onMaster(xapi, 'check', { policy: text }),
+            next,
+            () => byPool.get(pool.id) ?? []
+          )
           // hosts whose agent can't enforce the pool's document as written
           // (vdf#2): the pool refuses unless the publish is forced on it
           if (result.ok && Array.isArray(result.lacking) && result.lacking.length > 0) {
@@ -2207,7 +2234,9 @@ class VdfPlugin {
           user
         ).catch(error => log.warn('recording the publish', { pool: poolId, error }))
       }
-      return result
+      return result.published
+        ? this.#withPeerWarnings(result, JSON.parse(text), () => this.#recordsForWarnings(poolId))
+        : result
     })
   }
 
@@ -3322,7 +3351,10 @@ class VdfPlugin {
           const { text, error } = this.#poolDocument(req.params.id, req.body.policy)
           if (error !== undefined) return { ok: false, error, warnings: [] }
           const base = publishedPolicy(xapi.pool.other_config).docId
-          const check = await this.#onMaster(xapi, 'check', { policy: text })
+          const checked = await this.#onMaster(xapi, 'check', { policy: text })
+          const check = checked.ok
+            ? this.#withPeerWarnings(checked, JSON.parse(text), () => this.#recordsForWarnings(req.params.id))
+            : checked
           if (!req.body.simulate || !check.ok) return check
           const probe = req.body.probe === undefined ? undefined : simulationProbe(xapi, req.body.probe)
           const hosts = await this.#onEachHost(xapi, 'simulate', {

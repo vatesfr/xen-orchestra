@@ -1494,6 +1494,7 @@
   "firewall:coverage:unverified": "Unconfirmed",
   "firewall:coverage:version": "Target / applied",
   "firewall:coverage:vif": "VM · VIF · Network",
+  "firewall:publish:static-peer": "Policy {policy} uses static addresses from {group}. A VM on the same network has an unverified interface and could use one of those addresses. Check IP locking before publishing.",
   "firewall:services:delete-subject": "service {name}",
   "firewall:simulate:failed": "Sample unavailable or policy changed",
   "firewall:simulate:report": "{host} · {checked} decisions · {denied} new drops · {opened} new allows · {unknown} entries skipped",

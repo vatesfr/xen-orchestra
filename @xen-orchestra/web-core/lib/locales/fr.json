@@ -1494,6 +1494,7 @@
   "firewall:coverage:unverified": "Non confirmé",
   "firewall:coverage:version": "Cible / appliquée",
   "firewall:coverage:vif": "VM · VIF · Réseau",
+  "firewall:publish:static-peer": "La politique {policy} utilise des adresses statiques de {group}. Une VM du même réseau a une interface non vérifiée et pourrait utiliser une de ces adresses. Vérifiez le verrouillage IP avant publication.",
   "firewall:services:delete-subject": "le service {name}",
   "firewall:simulate:failed": "Échantillon indisponible ou politique modifiée",
   "firewall:simulate:report": "{host} · {checked} décisions · {denied} nouveaux refus · {opened} nouvelles autorisations · {unknown} entrées ignorées",
