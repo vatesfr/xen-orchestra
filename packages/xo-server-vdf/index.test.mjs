@@ -4480,6 +4480,40 @@ describe('pool lifecycle', () => {
     assert.equal((await policy(xo)).disabled, null)
   })
 
+  for (const outside of [false, true]) {
+    test('immediate restore while the disable event is delayed, external edit: ' + outside, async t => {
+      const { xo } = await setup(t)
+      const cached = xo.xapi.pool.other_config
+      const call = xo.xapi.call
+      let live
+      xo.xapi.call = (method, ...args) => {
+        if (method === 'pool.set_other_config') {
+          live = args[1]
+          return
+        }
+        if (method === 'pool.get_other_config' && live) return { ...live }
+        return call(method, ...args)
+      }
+      assert.deepEqual(await disable(xo, docId(original)), { ok: true })
+      const { id } = (await policy(xo)).disabled
+      assert.equal(xo.xapi.pool.other_config, cached)
+      assert.equal((await restore(xo, 'other')).conflict, true)
+      setTimeout(() => {
+        xo.xapi.pool.other_config = outside ? { ...live, 'vdf:policy': text(document(25)) } : live
+        xo.xapi.call = call
+      }, 10)
+      const result = await restore(xo, id)
+      if (outside) {
+        assert.equal(result.conflict, true)
+        assert.equal(xo.xapi.pool.other_config['vdf:policy'], text(document(25)))
+      } else {
+        assert.deepEqual(result, { ok: true })
+        assert.equal((await policy(xo)).disabled, null)
+      }
+      assert.equal(xo.calls.filter(call => call.fn === 'publish').length, outside ? 0 : 1)
+    })
+  }
+
   test('a delayed event and a lost reply cannot let sync republish into a disabled pool', async t => {
     const { xo, plugin } = await setup(t)
     await xo.route('post', '/global/actions/publish', {

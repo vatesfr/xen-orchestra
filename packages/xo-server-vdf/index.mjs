@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { isIP } from 'node:net'
 import { hostname } from 'node:os'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { isDeepStrictEqual } from 'node:util'
 import { hasPrivilegeOn } from '@xen-orchestra/acl'
 import { createLogger } from '@xen-orchestra/log'
@@ -2065,6 +2066,22 @@ class VdfPlugin {
                   try {
                     const xapi = this.#getXapi(id)
                     const current = await readConfig(xapi)
+                    // GET policy can already show our new snapshot before
+                    // the pool event reaches XO. Let that event catch up
+                    // on an immediate restore. Never retry a write or
+                    // accept a different marker, owner or policy.
+                    if (
+                      !disable &&
+                      this.#pendingDisable.get(id) === xapi &&
+                      markerId(current) === req.body.id &&
+                      xapi.pool.other_config[DISABLED_KEY] === undefined
+                    ) {
+                      for (const ms of [25, 50, 100, 200, 400, 800]) {
+                        await sleep(ms)
+                        if (xapi.pool.other_config[DISABLED_KEY] !== undefined) break
+                      }
+                      assertUnchanged(current, await readConfig(xapi))
+                    }
                     assertUnchanged(xapi.pool.other_config, current)
                     if (current[OWNER_KEY] !== undefined && poolOwner(current)?.id !== this.#instance.id) {
                       return conflict('This XO does not own the global configuration on this pool.')
