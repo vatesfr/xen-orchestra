@@ -2202,7 +2202,7 @@ class VdfPlugin {
 
   // refused, nothing written, if the pool's document isn't the one the edit
   // started from
-  #publishPool(poolId, { policy, expectedDocId, force = false }, user) {
+  #publishPool(poolId, { policy, expectedDocId, force = false }, user, canRead) {
     return this.#serialized(poolId, async () => {
       const xapi = this.#getXapi(poolId)
       const before = publishedPolicy(xapi.pool.other_config ?? {})
@@ -2234,10 +2234,9 @@ class VdfPlugin {
           { docId: result.document ?? docId(text), document, forced },
           user
         ).catch(error => log.warn('recording the publish', { pool: poolId, error }))
+        if (canRead && document) return this.#withPeerWarnings(result, document, () => this.#recordsForWarnings(poolId))
       }
-      return result.published
-        ? this.#withPeerWarnings(result, JSON.parse(text), () => this.#recordsForWarnings(poolId))
-        : result
+      return result
     })
   }
 
@@ -3403,16 +3402,17 @@ class VdfPlugin {
         middlewares: [{ name: 'json', options: { limit: '8mb' } }],
         responses: [{ status: 200, description: 'Validation result (ok, error, warnings, version, keys, document)' }],
         callback: async ({ req, res }, can) => {
-          if (req.body.simulate && !(await can(req.params.id, 'read')))
-            return forbidden(res, 'Simulation also requires firewall read access')
+          const canRead = await can(req.params.id, 'read')
+          if (req.body.simulate && !canRead) return forbidden(res, 'Simulation also requires firewall read access')
           const xapi = this.#getXapi(req.params.id)
           const { text, error } = this.#poolDocument(req.params.id, req.body.policy)
           if (error !== undefined) return { ok: false, error, warnings: [] }
           const base = publishedPolicy(xapi.pool.other_config).docId
           const checked = await this.#onMaster(xapi, 'check', { policy: text })
-          const check = checked.ok
-            ? this.#withPeerWarnings(checked, JSON.parse(text), () => this.#recordsForWarnings(req.params.id))
-            : checked
+          const check =
+            checked.ok && canRead
+              ? this.#withPeerWarnings(checked, JSON.parse(text), () => this.#recordsForWarnings(req.params.id))
+              : checked
           if (!req.body.simulate || !check.ok) return check
           const probe = req.body.probe === undefined ? undefined : simulationProbe(xapi, req.body.probe)
           const hosts = await this.#onEachHost(xapi, 'simulate', {
@@ -3451,12 +3451,13 @@ class VdfPlugin {
               'Publish result (published, ok, error, warnings, keys, document); conflict: true if the pool changed since expectedDocId',
           },
         ],
-        callback: ({ req, restApi, createAction }) => {
+        callback: async ({ req, restApi, createAction }, can) => {
           const user = restApi.getCurrentUser({ throwUnauthenticated: false })
+          const canRead = await can(req.params.id, 'read')
           return createAction(
             () =>
               this.#audited(user, { action: 'publish', poolId: req.params.id, force: req.body.force === true }, () =>
-                this.#publishPool(req.params.id, req.body, user)
+                this.#publishPool(req.params.id, req.body, user, canRead)
               ),
             {
               sync: true,

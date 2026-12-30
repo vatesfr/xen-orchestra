@@ -784,6 +784,43 @@ describe('mergeUnchecked', () => {
 })
 
 describe('pool publish', () => {
+  test('only readers see live static peer warnings on both check and publish', async t => {
+    const publisher = { id: 'publisher', permission: 'none' }
+    const xo = fakeXo({
+      vms: [
+        {
+          id: 'vm-1',
+          name_label: 'web',
+          $pool: POOL,
+          $container: 'h',
+          power_state: 'Running',
+          tags: ['vdf:role=web'],
+          addresses: { '0/ipv4/0': '10.0.0.5' },
+        },
+      ],
+      hosts: { h: { $pool: POOL } },
+      networks: { 'net-0': { $pool: POOL } },
+      privileges: [[publisher.id, POOL, 'publish']],
+    })
+    const plugin = await loaded(xo)
+    t.after(() => plugin.unload())
+    const doc = document()
+    doc.groups.gateway = { ips: ['10.0.0.1'] }
+    doc.policies[0].ingress[0].from = 'gateway'
+    for (const action of ['check_policy', 'publish_policy']) {
+      for (const user of [ADMIN, publisher]) {
+        const { result } = await xo.route('post', '/pools/{id}/actions/' + action, {
+          user,
+          params: { id: POOL },
+          body: { policy: text(doc) },
+        })
+        assert.equal(result.ok, true, result.error)
+        if (action === 'publish_policy') assert.equal(result.published, true)
+        assert.deepEqual(result.staticPeerRisks, user === ADMIN ? [{ policy: 'web', peer: 'gateway' }] : undefined)
+      }
+    }
+  })
+
   test('refused, nothing written, when the pool changed since the edit started', async () => {
     const xo = fakeXo({ otherConfig: { 'vdf:policy': text(document(22)) } })
     const plugin = await loaded(xo)

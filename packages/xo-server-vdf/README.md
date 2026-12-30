@@ -141,6 +141,25 @@ After building the REST API, run `VDF_REST_TEST=1 node --test index.test.mjs` in
 
 For the session test, also build `xo-server` and put `redis-server` on your PATH. Run `VDF_SESSION_TEST=1 node --test sessions.test.mjs` in this directory. The test starts its own Redis on a temporary Unix socket and serves REST on loopback. It creates disposable XO accounts, signs in through REST and exercises the cookie sessions, role copies, group changes, legacy ACLs and VM event stream. The inventory, XAPI writes and plugin store are simulated.
 
+## Static peers and interface trust
+
+XO 6 shows the source of each member address per interface. A guest report,
+an inactive VDF lock or a stale remote record cannot verify an address.
+The VM firewall view shows the winning ingress and egress defaults per
+interface and tier. Trace also shows all contributing defaults when the
+agent returns the optional `defaults` field.
+
+When a policy uses a peer group with IPs or prefixes, XO checks whether a
+running VM has an unverified interface on the same XAPI network as a policy
+target. Even a VM outside that policy can affect the decision. Check the
+interface locks on that network before relying on an address alone.
+
+The pool check and publish responses can include `staticPeerRisks` (policy
+and peer names) for users with both publish and read rights. Global checks
+report risks per pool. This is a snapshot of the inventory visible to XO.
+It cannot attest to external devices or other pools on the same physical
+network. The warning is advisory and changes no host rules.
+
 ## Shared drafts
 
 XO 6 saves edits automatically in the current browser. **Share draft in XO**
