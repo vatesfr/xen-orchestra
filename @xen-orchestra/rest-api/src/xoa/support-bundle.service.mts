@@ -20,6 +20,7 @@ import {
   collectXapiSecrets,
   getRpuTracePoolId,
   getXapiTypeGroup,
+  maskSecrets,
   parseRpuTraceLine,
   redactConfigEntry,
   redactXapiRecord,
@@ -71,7 +72,7 @@ export class SupportBundleService {
   /**
    * gzipped NDJSON lines encrypted with the passphrase, the last line is the manifest
    *
-   * the stream errors without manifest if a known secret is found in a line
+   * known secrets copied in unexpected values are masked, the stream errors without manifest if one still remains
    */
   async createExportStream(params: SupportBundleParams): Promise<Readable> {
     // done before streaming so that failures are reported as HTTP errors
@@ -145,10 +146,23 @@ export class SupportBundleService {
     tasksSince,
   }: PreparedExport) {
     const counts: Record<string, number> = {}
+    let maskedValues = 0
     const checked = <T extends { group: SupportBundleGroup }>(line: T): T => {
-      const leaks = findLeaks(line, secrets)
-      if (leaks.length !== 0) {
-        throw new Error(`secrets found in support bundle at ${leaks.join(', ')}`)
+      const copies = findLeaks(line, secrets)
+      if (copies.length !== 0) {
+        // only the content is masked, not the fields describing the line
+        const { data, raw, record, value } = line as Record<string, unknown>
+        const content = Object.fromEntries(
+          Object.entries({ data, raw, record, value }).filter(([, item]) => item !== undefined)
+        )
+        line = { ...line, ...maskSecrets(content, secrets) }
+
+        const leaks = findLeaks(line, secrets)
+        if (leaks.length !== 0) {
+          throw new Error(`secrets found in support bundle at ${leaks.join(', ')}`)
+        }
+        maskedValues += copies.length
+        log.debug('copies of secrets masked in support bundle', { group: line.group, paths: copies })
       }
       counts[line.group] = (counts[line.group] ?? 0) + 1
       return line
@@ -225,6 +239,7 @@ export class SupportBundleService {
       anonymized: anonymize,
       counts,
       checkedSecrets: secrets.size,
+      maskedValues,
     }
   }
 

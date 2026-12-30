@@ -200,6 +200,43 @@ export function collectXapiSecrets(secrets: Set<string>, type: string, record: R
   }
 }
 
+/**
+ * replaces the secrets found in the strings of a value, at any depth, whatever the key
+ *
+ * for the copies `redact()` cannot know about, like an S3 access key identical to its secret key; keys are kept as is
+ */
+export function maskSecrets<T>(value: T, secrets: Iterable<string>): T {
+  // longest first: a secret can contain another one
+  const sortedSecrets = [...secrets].sort((a, b) => b.length - a.length)
+
+  function mask(value: unknown): unknown {
+    if (typeof value === 'string') {
+      // split on the original string only, a secret must not be searched in the placeholder of another one
+      return sortedSecrets
+        .reduce(
+          (parts, secret) =>
+            parts.flatMap(part =>
+              part === undefined
+                ? [part]
+                : part.split(secret).flatMap((text, i) => (i === 0 ? [text] : [undefined, text]))
+            ),
+          [value] as (string | undefined)[]
+        )
+        .map(part => part ?? OBFUSCATED_VALUE)
+        .join('')
+    }
+    if (Array.isArray(value)) {
+      return value.map(mask)
+    }
+    if (typeof value === 'object' && value !== null) {
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mask(item)]))
+    }
+    return value
+  }
+
+  return mask(value) as T
+}
+
 // written by `openRpuTrace()` in xo-server/src/_rpuObservability.mjs: `<kind>-<poolId>-<timestamp>.<ext>`
 const RPU_TRACE_FILE_RE = /^(?:rpu-finalize|rpu|rpr)-(.+)-\d{8}T\d{9}Z\.(?:ndjson|heartbeat\.json)$/
 

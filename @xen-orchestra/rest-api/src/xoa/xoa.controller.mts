@@ -89,7 +89,7 @@ export class XoaController extends Controller {
    * copied in an error message is exported as is.
    *
    * The result is gzipped NDJSON once decrypted, the last line is a manifest: an export without it is incomplete,
-   * for instance because a secret has been found in an exported value.
+   * for instance because a secret could not be removed from an exported value.
    */
   @Extension('x-mcp-exposure', 'deny')
   @Post('xoa/support-bundle')

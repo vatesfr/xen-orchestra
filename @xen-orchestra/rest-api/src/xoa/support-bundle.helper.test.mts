@@ -9,6 +9,7 @@ import {
   collectXapiSecrets,
   getRpuTracePoolId,
   getXapiTypeGroup,
+  maskSecrets,
   parseRpuTraceLine,
   redactConfigEntry,
   redactXapiRecord,
@@ -103,6 +104,28 @@ describe('secrets collection', () => {
     collectXapiSecrets(secrets, 'pool', { repository_proxy_password: 'OpaqueRef:NULL' })
 
     assert.deepEqual([...secrets].sort(), ['chap-secret', 'cluster-token-value', 's3-secret-key', 'server-password'])
+  })
+})
+
+describe('maskSecrets', () => {
+  it('masks an S3 access key identical to its secret key', () => {
+    const remotes = [{ id: 'r', url: 's3://minioadmin:minioadmin@10.0.0.2:9000/bucket' }]
+    const secrets = new Set<string>()
+    collectConfigSecrets(secrets, 'remotes', remotes)
+    const redacted = redactConfigEntry('remotes', remotes)
+    assert.notDeepEqual(findLeaks(redacted, secrets), [])
+
+    const masked = maskSecrets(redacted, secrets)
+
+    assert.deepEqual(findLeaks(masked, secrets), [])
+    assert.deepEqual(masked, [{ id: 'r', url: `s3://${OBFUSCATED_VALUE}:${OBFUSCATED_VALUE}@10.0.0.2:9000/bucket` }])
+  })
+
+  it('masks every copy at any depth, the longest secret first, and keeps keys and other values', () => {
+    assert.deepEqual(
+      maskSecrets({ error: ['hunter2-long, hunter2 and hunter2'], hunter2: 1, end: null }, ['hunter2', 'hunter2-long']),
+      { error: [`${OBFUSCATED_VALUE}, ${OBFUSCATED_VALUE} and ${OBFUSCATED_VALUE}`], hunter2: 1, end: null }
+    )
   })
 })
 
