@@ -5,7 +5,7 @@
 - [Tables] Tables with a lot of rows no longer freeze the browser when all their rows are shown (PR [#11133](https://github.com/vatesfr/xen-orchestra/pull/11133))
 - [Network] Network creation forms: new titles, VLAN and MTU validation, and a "Create anyway" button when a warning is displayed (PR [#10374](https://github.com/vatesfr/xen-orchestra/pull/10374))
 - [Pool/Host/VM] Add query builder on networks, hosts, storage, PIFs, VIFs and VDIs tables (PR [#10692](https://github.com/vatesfr/xen-orchestra/pull/10692))
-- [Drawers/Modals] Selecting text and releasing the mouse outside of a drawer or a modal no longer closes it (PR [#XXXXX](https://github.com/vatesfr/xen-orchestra/pull/XXXXX))
+- [Drawers/Modals] Selecting text and releasing the mouse outside of a drawer or a modal no longer closes it (PR [#11176](https://github.com/vatesfr/xen-orchestra/pull/11176))
 
 ## **0.29.0** (2026-12-17)
 
