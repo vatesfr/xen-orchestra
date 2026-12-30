@@ -529,6 +529,7 @@ describe('tech preview', () => {
     assert.deepEqual((await xo.route('get', '/info', { user: { id: 'user', permission: 'none' } })).result, {
       techPreview: true,
       supportsSetQuarantine: true,
+      supportsSharedDrafts: true,
     })
     plugin.unload()
     await assert.rejects(xo.route('get', '/info'))
@@ -1425,6 +1426,9 @@ describe('firewall rights (vdf#141)', () => {
 
   // the pool routes, with the firewall action each one takes
   const POOL_ROUTES = [
+    ['get', '/pools/{id}/draft', 'publish'],
+    ['post', '/pools/{id}/actions/save_draft', 'publish'],
+    ['post', '/pools/{id}/actions/delete_draft', 'publish'],
     ['get', '/pools/{id}/policy', 'read'],
     ['post', '/pools/{id}/actions/check_policy', 'publish'],
     ['post', '/pools/{id}/actions/publish_policy', 'publish'],

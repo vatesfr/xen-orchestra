@@ -141,6 +141,30 @@ After building the REST API, run `VDF_REST_TEST=1 node --test index.test.mjs` in
 
 For the session test, also build `xo-server` and put `redis-server` on your PATH. Run `VDF_SESSION_TEST=1 node --test sessions.test.mjs` in this directory. The test starts its own Redis on a temporary Unix socket and serves REST on loopback. It creates disposable XO accounts, signs in through REST and exercises the cookie sessions, role copies, group changes, legacy ACLs and VM event stream. The inventory, XAPI writes and plugin store are simulated.
 
+## Shared drafts
+
+XO 6 saves edits automatically in the current browser. **Share draft in XO**
+saves a copy for other editors on the same XO. There is one shared copy per
+pool and one for the global configuration. Use **Open shared draft** to
+continue in another browser. Confirm before replacing local work. Opening a
+copy restores its original base, so changes published since then still trigger
+the usual review and rebase. Review and publish remain separate steps.
+Discarding or publishing the working copy leaves the shared copy available.
+Use **Remove shared copy** to delete it for everyone.
+
+The plugin advertises `supportsSharedDrafts` on `/info`. Under `/pools/{id}`
+both firewall read and publish rights are required. Under `/global` only XO
+administrators have access.
+
+- `GET /draft` returns the shared draft or null.
+- `POST /actions/save_draft` takes a JSON string `snapshot` containing
+  `document`, `baseDocId` and `baseDocument` (up to 4 MiB). XO checks the
+  shape, sets the author and timestamp, and assigns a new version.
+- Both saving and `POST /actions/delete_draft` take `expectedVersion` (empty
+  string for creation). A stale version returns HTTP 409. Refresh and
+  review both copies before choosing which one to keep. A single XO process
+  serializes edits per scope. There is no live co-editing or cross-XO sync.
+
 ## History
 
 XO keeps the last 50 published documents per scope (each pool, and the global configuration) in its store, keys `history:<pool id>` and `history:global`: `{ id, docId | revision, previousDocId, publishedAt, publishedBy, summary, document }`. `summary` counts the groups, policies and rules added, removed and modified, plus the size of the document (for a pool, its own part: the global part has its own history). The first pool publish also records what the pool held before (`publishedAt: null`), and the stored global configuration starts the global history. Publishing the same document again adds nothing. The pool history covers publishes made through XO's pool routes, what the global sync writes into the pool (`sync: { revision, times }`: successive syncs with nothing in between are one entry, its summary counting the pool's own part, usually unchanged), and the changes made outside this XO (below). So every version a pool held is there, and each entry has the version it replaced.
@@ -155,7 +179,7 @@ XO 6 shows it in the Firewall's History tab, where a version can be restored as 
 
 ## Config backup
 
-The plugin registers a `vdf` config manager, so XO's config export (Settings > Config) includes the global configuration, the histories and the sync records, and importing it restores them (a loaded plugin reloads them at once), but not the exported XO's identity (see "A restored or copied XO" above). Pool documents live in the pools and aren't part of it. The manager is registered once per process, when xo-server registers the plugin, whether it's loaded or not: importing an export that has a `vdf` entry into an XO without this plugin fails, as for any unknown config manager.
+The plugin registers a `vdf` config manager, so XO's config export (Settings > Config) includes the global configuration, shared drafts, the histories and the sync records, and importing it restores them (a loaded plugin reloads them at once), but not the exported XO's identity (see "A restored or copied XO" above). Pool documents live in the pools and aren't part of it. The manager is registered once per process, when xo-server registers the plugin, whether it's loaded or not: importing an export that has a `vdf` entry into an XO without this plugin fails, as for any unknown config manager.
 
 ## Requirements
 

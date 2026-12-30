@@ -2,7 +2,7 @@ import { BASE_URL } from '@/shared/utils/fetch.util.ts'
 import { defineRemoteResource } from '@core/packages/remote-resource/define-remote-resource.ts'
 import { computed, type Ref } from 'vue'
 
-type VdfInfo = { techPreview?: boolean; supportsSetQuarantine?: boolean }
+type VdfInfo = { techPreview?: boolean; supportsSetQuarantine?: boolean; supportsSharedDrafts?: boolean }
 
 // Answers while the vdf plugin is loaded (tech preview, opt-in): polled
 // slowly, so that unloading the plugin hides the firewall interface

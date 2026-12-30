@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { hasPrivilegeOn } from '@xen-orchestra/acl'
 import { createLogger } from '@xen-orchestra/log'
 
+import { draftSnapshot } from './draft.mjs'
 import {
   addressOverlaps,
   canonical,
@@ -3104,8 +3105,65 @@ class VdfPlugin {
     return this.#vifLocking(xapi, vif)
   }
 
+  // Saving a shared draft changes only this XO's plugin store. Serialize
+  // compare-and-swap per scope without running the publication watcher.
+  #draftRoutes(global) {
+    const prefix = global ? '/global' : '/pools/{id}'
+    const route = (path, description, body, run) => {
+      const config = {
+        endpoint: prefix + path,
+        method: body ? 'post' : 'get',
+        description,
+        tags: ['vdf'],
+        ...(global ? {} : { params: PARAMS_ID }),
+        ...(body ? { body, middlewares: [{ name: 'json', options: { limit: '8mb' } }] } : {}),
+        responses: [{ status: 200, description: 'Shared draft or null' }],
+        callback: async ({ req, res, restApi }, can) => {
+          const user = restApi.getCurrentUser({ throwUnauthenticated: false })
+          if (global ? !isAdmin(user) : !(await can(req.params.id, 'read')))
+            return forbidden(res, 'Shared drafts require read and publish access')
+          const key = global ? 'draft:global' : 'draft:pool:' + req.params.id
+          res.setHeader?.('Cache-Control', 'private, no-store')
+          return this.#enqueue(key, async () => {
+            const draft = await this.#get(key, null)
+            if (body && req.body.expectedVersion !== (draft?.version ?? '')) {
+              res.status(409)
+              return { error: 'Shared draft changed. Reload before saving.' }
+            }
+            return run({ key, draft, user, req, res })
+          })
+        },
+      }
+      return global ? config : this.#poolRoute({ ...config, action: 'publish' })
+    }
+    const version = { expectedVersion: { type: 'string', description: 'Last version seen, or empty for creation' } }
+    return [
+      route('/draft', 'Read the shared firewall draft', undefined, ({ draft }) => ({ draft })),
+      route(
+        '/actions/save_draft',
+        'Save a draft without publishing',
+        { ...version, snapshot: { type: 'string' } },
+        async ({ key, user, req, res }) => {
+          const draft = draftSnapshot(req.body.snapshot, global, userLabel(user))
+          if (!draft) {
+            res.status(400)
+            return { error: 'Invalid draft or missing base document' }
+          }
+          await this.#store.put(key, draft)
+          return { draft }
+        }
+      ),
+      route('/actions/delete_draft', 'Remove this version of the shared draft', version, async ({ key, draft }) => {
+        if (draft) await this.#store.del(key)
+        return { draft: null }
+      }),
+    ]
+  }
+
   #routes() {
     return [
+      ...this.#draftRoutes(true),
+      ...this.#draftRoutes(false),
       {
         endpoint: '/info',
         method: 'get',
@@ -3114,7 +3172,7 @@ class VdfPlugin {
         tags: ['vdf'],
         responses: [{ status: 200, description: 'The plugin is loaded' }],
         scope: 'acl',
-        callback: () => ({ techPreview: true, supportsSetQuarantine: true }),
+        callback: () => ({ techPreview: true, supportsSetQuarantine: true, supportsSharedDrafts: true }),
       },
       {
         endpoint: '/global',

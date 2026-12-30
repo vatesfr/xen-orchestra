@@ -100,6 +100,7 @@ async function setup(t) {
       getLogger() {}
       getStore() {
         return {
+          del: key => store.delete(key),
           has: key => store.has(key),
           get: key => store.get(key),
           put: async (key, value) => store.set(key, value),
@@ -246,6 +247,59 @@ async function subscribe(t, operator) {
 
 test('quarantine with XO sessions and Redis', { skip: process.env.VDF_SESSION_TEST !== '1' }, async t => {
   const { xo, login, changes, plugin } = await setup(t)
+  await t.test('shared firewall drafts across XO sessions', async () => {
+    const admin = await login('admin')
+    const editor = await login('editor')
+    const path = '/plugins/vdf/pools/A'
+    const global = '/plugins/vdf/global'
+    const document = { groups: { web: { tags: ['web'] } }, policies: [] }
+    const save = (expectedVersion = '', doc = document) => ({
+      expectedVersion,
+      snapshot: JSON.stringify({
+        document: doc,
+        baseDocument: doc,
+        baseDocId: 'original',
+        author: 'untrusted',
+        version: 'not-the-version',
+      }),
+    })
+    const get = async (user, p = path) => (await (await user.request(p + '/draft')).json()).draft
+    await editor.request(path + '/draft', 403)
+    const role = async action =>
+      xo.createAclV2Role({
+        name: 'draft-' + action,
+        privileges: [{ resource: 'firewall', action, effect: 'allow', selector: 'id:A' }],
+      })
+    await xo.addAclV2UserRole(editor.id, (await role('publish')).id)
+    await editor.request(path + '/actions/save_draft', 403, 'POST', save())
+    await xo.addAclV2UserRole(editor.id, (await role('read')).id)
+    assert.equal(await get(editor), null)
+    await editor.request(global + '/draft', 403)
+    await editor.request('/plugins/vdf/pools/B/draft', 403)
+    await admin.request(path + '/actions/save_draft', 400, 'POST', { expectedVersion: '', snapshot: '{}' })
+    const saved = (await (await editor.request(path + '/actions/save_draft', 200, 'POST', save())).json()).draft
+    assert.equal(saved.author, 'editor@example.test')
+    assert.notEqual(saved.version, 'not-the-version')
+    assert.deepEqual(await get(admin), saved)
+    assert.equal(await get(admin, global), null)
+    assert.equal(await get(admin, '/plugins/vdf/pools/B'), null)
+    const update = path + '/actions/save_draft'
+    const replies = await Promise.allSettled([
+      admin.request(update, 200, 'POST', save(saved.version)),
+      editor.request(update, 200, 'POST', save(saved.version)),
+    ])
+    assert.equal(replies.filter(x => x.status === 'fulfilled').length, 1)
+    assert.match(replies.find(x => x.status === 'rejected').reason.message, /409/)
+    const latest = await get(editor)
+    await editor.request(path + '/actions/delete_draft', 409, 'POST', { expectedVersion: saved.version })
+    await admin.request(path + '/actions/delete_draft', 200, 'POST', { expectedVersion: latest.version })
+    assert.equal(await get(editor), null)
+    await editor.request(update, 409, 'POST', save(saved.version))
+    await admin.request(global + '/actions/save_draft', 200, 'POST', save('', { ...document, scope: { all: true } }))
+    assert.equal((await get(admin, global)).document.scope.all, true)
+    assert.deepEqual(changes, [])
+  })
+
   const operator = await login('operator')
   await t.test('XO6 route configuration and no assigned role', async () => {
     await operator.policy('A', 403)

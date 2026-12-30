@@ -2,6 +2,13 @@
   <div v-if="notices.length > 0" class="vdf-draft-bar notices">
     <UiAlert v-for="notice of notices" :key="notice" accent="info">{{ notice }}</UiAlert>
   </div>
+  <VdfSharedDraft
+    v-if="canEdit && !isPublishing && info?.supportsSharedDrafts"
+    :key="sharedId"
+    :scope-id="sharedId"
+    :draft
+    @adopt="adoptSharedDraft"
+  />
   <div v-if="hasDraft" class="vdf-draft-bar">
     <VtsBanner :accent="isDraftOutdated ? 'warning' : 'brand'">
       <div class="text" role="status">
@@ -18,7 +25,7 @@
               ? t('firewall:lifecycle:draft')
               : isDraftOutdated
                 ? t('firewall:draft:outdated')
-                : t('firewall:draft:info')
+                : t(info?.supportsSharedDrafts ? 'firewall:shared:info' : 'firewall:draft:info')
           }}
         </span>
       </div>
@@ -98,10 +105,13 @@
 </template>
 
 <script lang="ts" setup>
+import VdfSharedDraft from '@/modules/vdf/components/draft/VdfSharedDraft.vue'
 import { useVdfGlobalPolicy } from '@/modules/vdf/composables/vdf-global.composable.ts'
 import { useVdfPolicy } from '@/modules/vdf/composables/vdf-policy.composable.ts'
 import { useVdfPublish } from '@/modules/vdf/composables/vdf-publish.composable.ts'
 import type { VdfScope } from '@/modules/vdf/composables/vdf-scope.composable.ts'
+import { useVdfInfo } from '@/modules/vdf/remote-resources/use-vdf-info.ts'
+import { VDF_GLOBAL_SCOPE } from '@/modules/vdf/types.ts'
 import { publicationProgress } from '@/modules/vdf/utils/vdf-publication.util.ts'
 import VtsBanner from '@core/components/banner/VtsBanner.vue'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
@@ -117,6 +127,8 @@ const { scope } = defineProps<{
 
 const { t } = useI18n()
 
+const { info } = useVdfInfo()
+const sharedId = computed(() => (scope.kind === 'global' ? VDF_GLOBAL_SCOPE : scope.pool.id))
 const isGlobal = scope.kind === 'global'
 
 // after a publish, the bar follows the hosts (the pools, for the global
@@ -128,7 +140,7 @@ function dismiss(id: string) {
   dismissedDocId.value = id
 }
 
-const { hasDraft, changes, isDraftOutdated, publishProgress, canEdit, isDisabled, otherXo } = (() => {
+const editor = (() => {
   if (scope.kind === 'global') {
     const global = useVdfGlobalPolicy()
 
@@ -210,6 +222,9 @@ const { hasDraft, changes, isDraftOutdated, publishProgress, canEdit, isDisabled
     }),
   }
 })()
+
+const { draft, adoptSharedDraft } = editor
+const { hasDraft, changes, isDraftOutdated, publishProgress, canEdit, isDisabled, otherXo } = editor
 
 const DONE_SHOWN_MS = 10_000
 

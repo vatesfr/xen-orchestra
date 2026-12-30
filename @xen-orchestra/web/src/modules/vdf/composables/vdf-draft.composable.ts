@@ -24,7 +24,9 @@ import { useLocalStorage } from '@vueuse/core'
 import { isEqual } from 'lodash-es'
 import { computed, type ComputedRef, type Ref } from 'vue'
 
-type VdfDraft = {
+export type VdfDraft = {
+  // Last shared version this working copy was based on, preserved on edit/rebase.
+  sharedVersion?: string
   // id of the published document the draft started from: when it changes
   // under the draft, someone else published meanwhile
   baseDocId: string
@@ -50,9 +52,7 @@ function insertionIndex<T>(list: T[], reference: T[], key: T, same: (a: T, b: T)
   return predecessor === undefined ? 0 : list.findIndex(item => same(item, predecessor)) + 1
 }
 
-// Drafts live in the browser until published, one per scope (a pool, or
-// the global configuration): the pools only ever hold the active policy,
-// and XO has no server-side draft store yet.
+// Local edits autosave in the browser. Only an explicit save updates XO.
 const drafts = useLocalStorage<Record<VdfScopeId, VdfDraft>>('vdf.drafts', {})
 
 // Edits of a scope's document. A pool's draft never touches the global
@@ -144,6 +144,7 @@ export function useVdfDraft(
     }
 
     writeDraft({
+      sharedVersion: current?.sharedVersion,
       baseDocId: current?.baseDocId ?? publishedDocId.value,
       baseDocument: current === undefined ? cloneDocument(publishedDocument.value) : current.baseDocument,
       document: nextDocument,
@@ -187,6 +188,7 @@ export function useVdfDraft(
         : {
             baseDocId: publishedDocId.value,
             baseDocument: cloneDocument(publishedDocument.value),
+            sharedVersion: draft.value.sharedVersion,
             document: merged,
             updatedAt: Date.now(),
           }
@@ -567,6 +569,7 @@ export function useVdfDraft(
 
   return {
     draft,
+    adoptSharedDraft: (copy: VdfDraft) => writeDraft(clone(copy)),
     document,
     baseDocument,
     changes,
