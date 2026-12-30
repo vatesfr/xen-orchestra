@@ -326,3 +326,9 @@ describe('per policy', () => {
     expect(wrapper.findAll('.policy-header').map(header => header.find('.typo-body-bold').text())).toEqual(['cache'])
   })
 })
+
+it('explains the per-interface scope when outgoing samples are present', async () => {
+  expect((await mountReport()).text()).not.toContain(t('firewall:monitor:egress-scope'))
+  data.entries = [entry({ egress: true, dst: '192.0.2.1' })]
+  expect((await mountReport()).text()).toContain(t('firewall:monitor:egress-scope'))
+})

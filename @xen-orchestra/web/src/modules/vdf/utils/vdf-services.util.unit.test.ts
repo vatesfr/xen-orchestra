@@ -5,6 +5,7 @@ import {
   isEmptyReport,
   isMac,
   serviceErrors,
+  suggestedGroupName,
   serviceDeclaring,
   serviceGroupChoices,
   servicesOfGroup,
@@ -203,4 +204,10 @@ describe('serviceDeclaring', () => {
     expect(serviceDeclaring(declared, 'router', 'fe80::1')).toBeUndefined()
     expect(serviceDeclaring(declared, 'dhcp4', '192.0.2.9')).toBeUndefined()
   })
+})
+
+it('suggests editable, valid and unused names only for address-prefilled groups', () => {
+  expect(suggestedGroupName(undefined, {})).toBe('')
+  expect(suggestedGroupName('2001:db8::1', {})).toBe('ip-2001-db8-1')
+  expect(suggestedGroupName('192.0.2.1', { 'ip-192.0.2.1': {}, 'ip-192.0.2.1-2': {} })).toBe('ip-192.0.2.1-3')
 })

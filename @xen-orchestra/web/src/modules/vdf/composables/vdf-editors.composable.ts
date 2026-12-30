@@ -14,6 +14,7 @@ import {
 import { byOwnThenGlobal, reservesTiers } from '@/modules/vdf/utils/vdf-global.util.ts'
 import { groupNetworks, isNetworksOnly } from '@/modules/vdf/utils/vdf-networks.util.ts'
 import { groupUsage, nextRuleId, toTierRef } from '@/modules/vdf/utils/vdf-policy.util.ts'
+import { suggestedGroupName } from '@/modules/vdf/utils/vdf-services.util.ts'
 import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { reactiveComputed } from '@vueuse/core'
@@ -120,7 +121,7 @@ export function useVdfEditors(rawScope: MaybeRefOrGetter<VdfScope>) {
 
     const response = await openGroup({
       props: {
-        name: name ?? '',
+        name: name ?? suggestedGroupName(prefill?.ips?.[0], document.value.groups),
         group: name === undefined ? { tags: [], ...prefill } : document.value.groups[name],
         isNew: name === undefined,
         otherGroupNames: Object.keys(document.value.groups).filter(groupName => groupName !== name),

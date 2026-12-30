@@ -17,6 +17,9 @@
     </VtsStateHero>
 
     <template v-else>
+      <UiInfo v-if="monitor?.entries.some(entry => entry.egress)" accent="muted" wrap>
+        {{ t('firewall:monitor:egress-scope') }}
+      </UiInfo>
       <div class="toolbar">
         <VtsInputWrapper v-if="policy === undefined" :label="t('firewall:policy')" class="policy-filter">
           <VtsSelect :id="policySelectId" accent="neutral" />
@@ -526,7 +529,7 @@ const policyHeaders = computed(() =>
     return {
       policy,
       flows: seenSince(monitor.value?.entries ?? [], policy.name, Date.now() - DAY).filter(
-        entry => !isExpected(entry) && coveringRuleId(entry) === undefined
+        entry => !isExpected(entry) && coveringRuleId(entry) === undefined && draftRuleId(entry) === undefined
       ).length,
       isGlobal: isGlobalName(policy.name),
       // still in the draft (not deleted there), and in monitor mode there
@@ -557,7 +560,7 @@ function flowText(entry: VdfMonitorEntry) {
 
 async function switchToEnforce(name: string) {
   const flows = seenSince(monitor.value?.entries ?? [], name, Date.now() - DAY)
-    .filter(entry => !isExpected(entry) && coveringRuleId(entry) === undefined)
+    .filter(entry => !isExpected(entry) && coveringRuleId(entry) === undefined && draftRuleId(entry) === undefined)
     .sort((entryA, entryB) => entryB.count - entryA.count)
   const response = await openEnforce({
     props: {

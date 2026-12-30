@@ -26,7 +26,10 @@
           <VtsSelect :id="groupSelectId" accent="neutral" />
         </VtsInputWrapper>
         <UiInfo accent="muted" wrap>{{ t('firewall:service-form:group:info') }}</UiInfo>
-        <div class="actions">
+        <div
+          v-if="address === undefined || !Object.values(groups).some(group => group.ips?.includes(address!))"
+          class="actions"
+        >
           <UiButton variant="secondary" accent="brand" size="small" left-icon="fa:plus" @click="newGroup()">
             {{
               address === undefined

@@ -3,7 +3,10 @@
     <UiTitle>
       {{ t('firewall:recent-drops') }}
       <template #action>
-        <UiLink :to="{ name: '/pool/[id]/firewall/rule-log', params: { id: poolId } }" size="medium">
+        <UiLink
+          :to="{ name: '/pool/[id]/firewall/rule-log', params: { id: poolId }, query: { verdict: 'drop' } }"
+          size="medium"
+        >
           {{ t('firewall:recent-drops:open-log') }}
         </UiLink>
       </template>
@@ -45,16 +48,18 @@ const {
   poolId,
   document,
   limit = 5,
+  paused = false,
 } = defineProps<{
   poolId: string
   // the published document, which decided these drops
   document: VdfDocument
   limit?: number
+  paused?: boolean
 }>()
 
 const { t, n } = useI18n()
 
-const { drops, isRuleLogReady, hasRuleLogError } = useVdfRecentDrops(() => poolId, { limit })
+const { drops, isRuleLogReady, hasRuleLogError } = useVdfRecentDrops(() => poolId, { limit, paused: () => paused })
 
 const { decision } = useVdfDecision(
   () => poolId,

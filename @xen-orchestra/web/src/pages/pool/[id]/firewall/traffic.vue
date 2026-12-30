@@ -91,7 +91,7 @@
             {{ t('firewall:live:chart:collecting') }}
           </VtsStateHero>
         </UiCard>
-        <UiCard>
+        <UiCard v-if="vmFilter === ''">
           <UiCardTitle>
             {{ t('firewall:log:chart:title') }}
             <template #description>{{ logCaption }}</template>
@@ -104,7 +104,7 @@
       </div>
 
       <!-- the flows dropped lately, each a trace away: the full rule log is a page of its own, as it runs long -->
-      <VdfRecentDropsCard :pool-id="pool.id" :document="publishedDocument" />
+      <VdfRecentDropsCard v-if="vmFilter === ''" :paused="isPaused" :pool-id="pool.id" :document="publishedDocument" />
 
       <UiCard>
         <UiTitle>{{ t('firewall:live:open-connections') }}</UiTitle>
@@ -171,7 +171,12 @@ const isPaused = ref(false)
 
 // the whole log per minute, beside the rates (the table below keeps its
 // filters to itself)
-const { ruleLog } = useVdfRuleLog({ isEnabled: computed(() => !isPaused.value) }, () => pool.id)
+const vmFilter = useRouteQuery('vm')
+
+const { ruleLog } = useVdfRuleLog(
+  { isEnabled: computed(() => !isPaused.value && vmFilter.value === '') },
+  () => pool.id
+)
 
 const { logSeries, logCaption } = useVdfRuleLogSeries(() => ruleLog.value?.entries ?? [])
 
@@ -202,7 +207,6 @@ const isTruncated = computed(() => hostStats.value.some(host => host.connections
 const vmById = computed(() => new Map(poolVms.value.map(vm => [vm.id, vm])))
 
 // `?vm=`, from a VM's firewall page: only what goes to or from it
-const vmFilter = useRouteQuery('vm')
 
 const filteredVm = computed(() => poolVms.value.find(vm => vm.id === vmFilter.value))
 

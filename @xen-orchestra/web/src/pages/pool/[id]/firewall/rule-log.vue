@@ -10,7 +10,7 @@
       </div>
     </Teleport>
     <UiCard>
-      <VdfRuleLogTable :pool-id="pool.id" :paused="isPaused" />
+      <VdfRuleLogTable v-model:verdict="verdict" :pool-id="pool.id" :paused="isPaused" />
     </UiCard>
   </div>
 </template>
@@ -23,6 +23,7 @@ import { VDF_NAV_ACTIONS_ID } from '@/modules/vdf/utils/vdf-global.util.ts'
 import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import { useInfoModal } from '@core/composables/modals/use-info-modal.ts'
+import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -36,6 +37,12 @@ const { pool } = defineProps<{
 const { t } = useI18n()
 
 const isPaused = ref(false)
+
+const verdict = useRouteQuery<'all' | 'allow' | 'drop'>('verdict', {
+  defaultQuery: 'all',
+  toData: (query: string) => (query === 'drop' || query === 'allow' ? query : 'all'),
+  toQuery: (value: string) => value,
+})
 
 const { open: openInfoModal } = useInfoModal()
 

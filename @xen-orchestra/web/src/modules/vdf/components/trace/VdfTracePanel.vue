@@ -15,7 +15,7 @@
     </UiCard>
 
     <UiCard v-if="traceError || result">
-      <UiAlert v-if="traceError" accent="danger">
+      <UiAlert v-if="traceError" role="alert" accent="danger">
         {{ t('firewall:trace:failed') }}
         <template #description>{{ traceError }}</template>
       </UiAlert>
@@ -76,6 +76,10 @@ const { run, isRunning: isTracing } = useVdfTraceJob(() => pool.id, request)
 async function runTrace(nextRequest: VdfTraceRequest, query: VdfTraceQuery) {
   emit('traced', JSON.parse(JSON.stringify(query)))
 
+  if (isTracing.value) {
+    return
+  }
+  result.value = undefined
   request.value = nextRequest
   traceError.value = undefined
   active.value = true

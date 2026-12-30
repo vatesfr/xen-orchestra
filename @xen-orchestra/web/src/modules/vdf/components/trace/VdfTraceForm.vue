@@ -38,12 +38,6 @@
       <VtsInputWrapper v-if="hasPort" :label="t('firewall:trace:port')" class="port">
         <UiInput v-model.number="form.port" accent="neutral" type="number" />
       </VtsInputWrapper>
-      <VtsInputWrapper v-if="!simulation" :label="t('firewall:trace:connection')" class="state">
-        <VtsSelect :id="stateSelectId" accent="neutral" />
-      </VtsInputWrapper>
-      <UiCheckbox v-if="!simulation && form.proto === 'udp'" v-model="form.broadcast" accent="brand" class="broadcast">
-        {{ t('firewall:trace:broadcast') }}
-      </UiCheckbox>
       <UiButton
         type="submit"
         variant="primary"
@@ -57,6 +51,17 @@
         {{ t(simulation ? 'firewall:simulate:test' : 'firewall:trace:run') }}
       </UiButton>
     </div>
+    <details v-if="!simulation" :open="form.state !== 'new' || (form.proto === 'udp' && form.broadcast)">
+      <summary>{{ t('firewall:trace:advanced') }}</summary>
+      <div class="fields">
+        <VtsInputWrapper :label="t('firewall:trace:connection')" class="state">
+          <VtsSelect :id="stateSelectId" accent="neutral" />
+        </VtsInputWrapper>
+        <UiCheckbox v-if="form.proto === 'udp'" v-model="form.broadcast" accent="brand" class="broadcast">
+          {{ t('firewall:trace:broadcast') }}
+        </UiCheckbox>
+      </div>
+    </details>
     <UiInfo v-for="vm of haltedEnds" :key="vm.id" accent="warning" wrap>
       {{ t('firewall:trace:vm-not-running', { vm: vm.name }) }}
     </UiInfo>
@@ -135,7 +140,7 @@ const form = reactive({
   fromIface: initial.fromiface ?? '',
   toIface: initial.toiface ?? '',
   proto: PROTOCOLS.includes(initial.proto as VdfProtocol) ? (initial.proto as VdfProtocol) : 'tcp',
-  port: initial.port === undefined ? 22 : Number(initial.port),
+  port: initial.port === undefined ? '' : Number(initial.port),
   state: STATES.includes(initial.state as never) ? (initial.state as NonNullable<VdfTraceRequest['state']>) : 'new',
   broadcast: initial.broadcast === '1',
 })
@@ -360,7 +365,7 @@ const canTrace = computed(
     fromSpec.value !== '' &&
     toSpec.value !== '' &&
     haltedEnds.value.length === 0 &&
-    (!hasPort.value || (form.port >= 1 && form.port <= 65535))
+    (!hasPort.value || (Number.isInteger(Number(form.port)) && Number(form.port) >= 1 && Number(form.port) <= 65535))
 )
 
 function submit() {
@@ -383,7 +388,7 @@ function submit() {
   }
 
   if (hasPort.value) {
-    request.port = form.port
+    request.port = Number(form.port)
     query.port = String(form.port)
   }
 
@@ -442,6 +447,11 @@ onMounted(() => {
 
   .port {
     width: 10rem;
+  }
+
+  summary {
+    cursor: pointer;
+    margin-block-end: 0.8rem;
   }
 
   .state {

@@ -40,7 +40,7 @@
             accent="danger"
             size="small"
             :aria-label="t('firewall:services:delete')"
-            @click="deleteService(row.service.name)"
+            @click="confirmDeleteService(row.service.name)"
           />
         </span>
       </div>
@@ -86,6 +86,7 @@ import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiTag from '@core/components/ui/tag/UiTag.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
+import { useDeleteModal } from '@core/composables/modals/use-delete-modal.ts'
 import { useInfoModal } from '@core/composables/modals/use-info-modal.ts'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { isEqual } from 'lodash-es'
@@ -103,6 +104,22 @@ const { t } = useI18n()
 const scope = useVdfScope(() => ({ kind: 'pool' as const, pool }))
 
 const { document, publishedDocument, deleteService } = scope
+
+const { open: openDeleteModal } = useDeleteModal()
+
+async function confirmDeleteService(name: string) {
+  const response = await openDeleteModal({
+    props: {
+      subject: t('firewall:services:delete-subject', { name }),
+      description: t('firewall:delete:draft-info'),
+      confirmLabel: t('firewall:services:delete'),
+    },
+  })
+
+  if (response.event === 'onConfirm') {
+    deleteService(name)
+  }
+}
 
 const { editService } = useVdfEditors(() => ({ kind: 'pool' as const, pool }))
 

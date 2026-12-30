@@ -114,6 +114,13 @@ const { HeadCells, BodyCells, toggle } = useVmColumns({
 // on a laptop, no column of zeros: spoofing shows when a VM spoofs
 const isNarrow = useVdfNarrow(useTemplateRef('table'), 100)
 
+watchEffect(() =>
+  toggle(
+    'status',
+    vms.some(vm => vm.quarantined || vm.saturated || vm.unlocked || vm.unprotected)
+  )
+)
+
 watchEffect(() => toggle('spoofing', !isNarrow.value || vms.some(vm => vm.spoofPerSec > 0)))
 </script>
 

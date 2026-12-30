@@ -44,6 +44,7 @@ const { openTrace } = useVdfTraceDrawer()
 <style lang="postcss" scoped>
 .vdf-firewall-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1.6rem;
   min-height: 5.6rem;
@@ -59,6 +60,7 @@ const { openTrace } = useVdfTraceDrawer()
 
   .actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
 
     /* narrow: the live dot and its button, without the words */

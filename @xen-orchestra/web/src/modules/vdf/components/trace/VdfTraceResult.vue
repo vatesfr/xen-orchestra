@@ -2,7 +2,9 @@
   <div class="vdf-trace-result">
     <div class="verdict">
       <UiAlert :accent="verdictAccent" class="verdict-alert">
-        <span class="typo-body-bold">{{ t(`firewall:trace:verdict:${verdict}`) }}</span>
+        <span role="status" aria-live="polite" class="typo-body-bold">{{
+          t(`firewall:trace:verdict:${verdict}`)
+        }}</span>
         <span class="ends">
           <span>{{ fromLabel }}</span>
           <VtsIcon name="fa:arrow-right" size="small" />

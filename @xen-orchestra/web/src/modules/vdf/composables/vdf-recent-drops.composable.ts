@@ -5,21 +5,25 @@ import { recentDrops } from '@/modules/vdf/utils/vdf-recent-drops.util.ts'
 import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { useNow } from '@vueuse/core'
-import { computed, type MaybeRefOrGetter } from 'vue'
+import { computed, type MaybeRefOrGetter, watch } from 'vue'
 
 export const VDF_RECENT_DROPS_WINDOW_MINUTES = 15
 
 // What a pool's rule log dropped lately, by flow, each with a trace of the
 // same packet ("why is it dropped?"). Only rules and policies that log what
 // they drop show up here.
-export function useVdfRecentDrops(rawPoolId: MaybeRefOrGetter<string>, { limit }: { limit: number }) {
+export function useVdfRecentDrops(
+  rawPoolId: MaybeRefOrGetter<string>,
+  { limit, paused = () => false }: { limit: number; paused?: () => boolean }
+) {
   const poolId = toComputed(rawPoolId)
 
-  const { ruleLog, isRuleLogReady, hasRuleLogError } = useVdfRuleLog({}, poolId)
+  const { ruleLog, isRuleLogReady, hasRuleLogError } = useVdfRuleLog({ isEnabled: computed(() => !paused()) }, poolId)
 
   const { vms } = useXoVmCollection()
 
-  const now = useNow({ interval: 5000 })
+  const { now, pause, resume } = useNow({ interval: 5000, controls: true })
+  watch(paused, value => (value ? pause() : resume()), { immediate: true })
 
   const poolVms = computed(() => vms.value.filter(vm => vm.$pool === poolId.value))
 

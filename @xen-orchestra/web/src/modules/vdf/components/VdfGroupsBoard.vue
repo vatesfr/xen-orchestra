@@ -278,7 +278,7 @@ async function confirmDeleteGroup(entry: GroupEntry) {
   const response = await openDeleteModal({
     props: {
       subject: t('firewall:delete-group:subject', { name: entry.label }),
-      description: t('firewall:delete:draft-info'),
+      description: t('firewall:delete-group:draft-info'),
       confirmLabel: t('firewall:delete-group'),
     },
   })

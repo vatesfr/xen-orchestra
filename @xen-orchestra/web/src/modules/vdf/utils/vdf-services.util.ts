@@ -1,5 +1,5 @@
 import type { VdfDocument, VdfGroup, VdfHostServices, VdfService, VdfServiceKind } from '@/modules/vdf/types.ts'
-import { isGlobalName } from '@/modules/vdf/utils/vdf-global.util.ts'
+import { displayName, isGlobalName } from '@/modules/vdf/utils/vdf-global.util.ts'
 import { isNetworksOnly } from '@/modules/vdf/utils/vdf-networks.util.ts'
 import { isEqual } from 'lodash-es'
 
@@ -219,4 +219,21 @@ export function serviceDeclaring(document: VdfDocument, kind: VdfServiceKind, sr
       service.kind === kind &&
       (document.groups[service.group]?.ips ?? []).some(ip => ip.toLowerCase().replace(/\/(32|128)$/, '') === address)
   )?.name
+}
+
+// The name remains editable. Do not silently reuse a group with other members.
+export function suggestedGroupName(address: string | undefined, groups: Record<string, VdfGroup>) {
+  if (!address) {
+    return ''
+  }
+
+  const used = new Set(Object.keys(groups).map(displayName))
+  const base = 'ip-' + address.replace(/[^A-Za-z0-9._-]+/g, '-')
+  let name = base
+
+  for (let i = 2; used.has(name); ++i) {
+    name = base + '-' + i
+  }
+
+  return name
 }

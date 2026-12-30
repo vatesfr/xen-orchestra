@@ -96,6 +96,8 @@ const {
   chart?: boolean
 }>()
 
+const verdict = defineModel<(typeof verdicts)[number]>('verdict', { default: 'all' })
+
 const { t, d } = useI18n()
 
 const router = useRouter()
@@ -124,8 +126,6 @@ const ofPool = <T extends { $pool: string }>(vm: T | undefined) => (vm?.$pool ==
 const { decision } = useVdfDecision(() => poolId, publishedDocument)
 
 const verdicts = ['all', 'drop', 'allow'] as const
-
-const verdict = ref<(typeof verdicts)[number]>('all')
 
 const search = ref('')
 
