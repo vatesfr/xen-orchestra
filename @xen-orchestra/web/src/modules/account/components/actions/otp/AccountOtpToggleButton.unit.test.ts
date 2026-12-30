@@ -81,6 +81,22 @@ describe('when the OTP is enabled', () => {
   })
 })
 
+it.each([
+  ['enable', false, 'status:success-circle'],
+  ['disable', true, 'action:disable'],
+])('shows the %s icon', (_label, isOtpEnabled, icon) => {
+  mockOtp({ isOtpEnabled })
+
+  expect(mountButton().getComponent(VtsActionButton).props('icon')).toBe(icon)
+})
+
+it('reserves the width of both labels', () => {
+  expect(mountButton().getComponent(VtsActionButton).props('reservedLabels')).toEqual([
+    t('action:enable'),
+    t('action:disable'),
+  ])
+})
+
 it('disables the button and explains why when the OTP cannot be edited', () => {
   mockOtp({ canRun: false, errorMessage: 'OTP edition in progress…' })
 

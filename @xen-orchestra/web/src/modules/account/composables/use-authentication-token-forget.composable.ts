@@ -33,8 +33,9 @@ export function useAuthenticationTokenForget(rawTokens: MaybeRefOrGetter<XoAuthe
     if (count === 1) {
       return openForgetModal({
         props: {
-          subject: tokens.value.map(getXoAuthenticationTokenLabel).join(', '),
-          confirmLabel: t('action:forget'),
+          subject: getXoAuthenticationTokenLabel(tokens.value[0]),
+          description: t('modal:authentication-token-forget-message', { n: 1 }),
+          confirmLabel: t('action:forget-n-tokens', { n: 1 }),
         },
         events: {
           onConfirm: forget,
@@ -47,7 +48,7 @@ export function useAuthenticationTokenForget(rawTokens: MaybeRefOrGetter<XoAuthe
         accent: 'danger',
         icon: 'status:danger-picto',
         title: t('modal:authentication-token-forget-title', { n: count }),
-        description: t('modal:authentication-token-forget-message'),
+        description: t('modal:authentication-token-forget-message', { n: count }),
         confirmationText: t('n-tokens', { n: count }),
         confirmLabel: t('action:forget-n-tokens', { n: count }),
       },

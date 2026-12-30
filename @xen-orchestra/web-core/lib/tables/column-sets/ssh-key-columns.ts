@@ -10,7 +10,7 @@ export const useSshKeyColumns = defineColumns(() => {
 
   return {
     checkbox: useCheckboxColumn(),
-    title: useTextColumn({ headerLabel: () => t('title') }),
+    title: useTextColumn({ headerLabel: () => t('title'), flexible: true }),
     key: useTruncatedTextColumn({ headerLabel: () => t('key') }),
     actions: useActionColumn({}),
   }

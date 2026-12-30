@@ -46,7 +46,8 @@ describe('forgetAuthenticationTokens', () => {
 
     expect(openForgetModal.mock.calls[0][0].props).toEqual({
       subject: getXoAuthenticationTokenLabel(firstToken),
-      confirmLabel: t('action:forget'),
+      description: t('modal:authentication-token-forget-message', { n: 1 }),
+      confirmLabel: t('action:forget-n-tokens', { n: 1 }),
     })
     expect(openTypeToConfirmModal).not.toHaveBeenCalled()
   })
@@ -58,7 +59,7 @@ describe('forgetAuthenticationTokens', () => {
       accent: 'danger',
       icon: 'status:danger-picto',
       title: t('modal:authentication-token-forget-title', { n: 2 }),
-      description: t('modal:authentication-token-forget-message'),
+      description: t('modal:authentication-token-forget-message', { n: 2 }),
       confirmationText: t('n-tokens', { n: 2 }),
       confirmLabel: t('action:forget-n-tokens', { n: 2 }),
     })

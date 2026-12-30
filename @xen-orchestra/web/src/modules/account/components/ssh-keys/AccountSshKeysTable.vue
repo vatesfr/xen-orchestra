@@ -14,11 +14,11 @@
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow v-for="sshKey of paginatedSshKeys" :key="sshKey.key">
+      <VtsTableBody v-slot="{ item: sshKey }" :items="paginatedSshKeys" :get-item-id="sshKey => sshKey.key">
+        <VtsRow>
           <BodyCells :item="sshKey" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
   </div>
 </template>
@@ -30,6 +30,7 @@ import type { SshKey } from '@/modules/account/types/ssh-key.type.ts'
 import { getXoUserSshKeys } from '@/modules/user/utils/xo-user.util.ts'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { useCopyToClipboard } from '@core/composables/copy.composable.ts'
 import { usePagination } from '@core/composables/pagination.composable.ts'

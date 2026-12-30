@@ -29,12 +29,12 @@ export const useXoSshKeyDeleteJob = defineJob('ssh-key.delete', [xoUserArg, sshK
     },
 
     validate(isRunning, user, sshKeys) {
-      if (user === undefined) {
-        throw new JobError(t('job:arg:user-required'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:delete:in-progress'))
+      }
+
+      if (user === undefined) {
+        throw new JobError(t('job:arg:user-required'))
       }
 
       requirePrivilege({

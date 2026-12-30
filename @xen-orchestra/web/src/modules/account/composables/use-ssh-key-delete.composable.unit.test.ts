@@ -43,7 +43,7 @@ describe('deleteSshKeys', () => {
     expect(deleteModalMock.open.mock.calls[0][0].props).toEqual({
       accent: 'danger',
       subject: 'Laptop',
-      confirmLabel: t('action:delete'),
+      confirmLabel: t('action:delete-n-ssh-keys', { n: 1 }),
     })
     expect(openTypeToConfirmModal).not.toHaveBeenCalled()
   })

@@ -24,12 +24,12 @@ export const useXoSshKeyCreateJob = defineJob('ssh-key.create', [xoUserArg, sshK
     },
 
     validate(isRunning, user, sshKey) {
-      if (user === undefined) {
-        throw new JobError(t('job:arg:user-required'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:create:in-progress'))
+      }
+
+      if (user === undefined) {
+        throw new JobError(t('job:arg:user-required'))
       }
 
       requirePrivilege({

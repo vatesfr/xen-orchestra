@@ -20,12 +20,12 @@ export const useXoAuthenticationTokenEditJob = defineJob(
       },
 
       validate(isRunning, token) {
-        if (token === undefined) {
-          throw new JobError(t('job:arg:authentication-token-required'))
-        }
-
         if (isRunning) {
           throw new JobRunningError(t('job:edit:in-progress'))
+        }
+
+        if (token === undefined) {
+          throw new JobError(t('job:arg:authentication-token-required'))
         }
       },
     }

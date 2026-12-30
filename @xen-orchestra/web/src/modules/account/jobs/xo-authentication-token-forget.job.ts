@@ -28,12 +28,12 @@ export const useXoAuthenticationTokenForgetJob = defineJob(
       },
 
       validate(isRunning, tokens) {
-        if (tokens.length === 0) {
-          throw new JobError(t('job:authentication-token-forget:missing-token'))
-        }
-
         if (isRunning) {
           throw new JobRunningError(t('job:authentication-token-forget:in-progress'))
+        }
+
+        if (tokens.length === 0) {
+          throw new JobError(t('job:authentication-token-forget:missing-token'))
         }
 
         if (tokens.some(token => token.id === currentTokenId.value)) {

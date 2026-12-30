@@ -25,12 +25,12 @@ export const useXoUserEditJob = defineJob('user.edit', [xoUserArg, editXoUserPay
     },
 
     validate(isRunning, user) {
-      if (user === undefined) {
-        throw new JobError(t('job:arg:user-required'))
-      }
-
       if (isRunning) {
         throw new JobRunningError(t('job:edit:in-progress'))
+      }
+
+      if (user === undefined) {
+        throw new JobError(t('job:arg:user-required'))
       }
     },
   }

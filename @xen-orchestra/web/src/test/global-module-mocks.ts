@@ -140,6 +140,7 @@ vi.mock(import('@/modules/traffic-rules/jobs/xo-traffic-rule-create.job.ts'), sp
 vi.mock(import('@/modules/user/jobs/xo-user-edit.job.ts'), spyOnOriginal)
 vi.mock(import('@/modules/user/remote-resources/use-xo-current-user-privilege-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/user/remote-resources/use-xo-current-user.ts'), spyOnOriginal)
+vi.mock(import('@/modules/user/remote-resources/use-xo-user-authentication-tokens-collection.ts'), spyOnOriginal)
 vi.mock(import('@/modules/user/remote-resources/use-xo-user.ts'), spyOnOriginal)
 vi.mock(import('@/modules/v2v/composables/use-v2v-destination-step.composable.ts'), spyOnOriginal)
 vi.mock(import('@/modules/v2v/composables/use-v2v-source-step.composable.ts'), spyOnOriginal)

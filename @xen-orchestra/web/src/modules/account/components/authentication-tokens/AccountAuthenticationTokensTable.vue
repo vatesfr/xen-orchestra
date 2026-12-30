@@ -14,11 +14,11 @@
           <HeadCells />
         </tr>
       </thead>
-      <tbody>
-        <VtsRow v-for="token of paginatedTokens" :key="token.id">
+      <VtsTableBody v-slot="{ item: token }" :items="paginatedTokens" :get-item-id="token => token.id">
+        <VtsRow>
           <BodyCells :item="token" />
         </VtsRow>
-      </tbody>
+      </VtsTableBody>
     </VtsTable>
   </div>
 </template>
@@ -35,6 +35,7 @@ import {
 import { useXoUserAuthenticationTokensCollection } from '@/modules/user/remote-resources/use-xo-user-authentication-tokens-collection.ts'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { useCopyToClipboard } from '@core/composables/copy.composable.ts'
 import { usePagination } from '@core/composables/pagination.composable.ts'
@@ -120,7 +121,7 @@ const { HeadCells, BodyCells } = useAuthenticationTokenColumns({
             : (token.description ?? '')
         ),
       lastUse: r => r(lastUse?.timestamp, { relative: true }),
-      ipAddress: r => r(lastUse?.ip ?? ''),
+      ipAddress: r => r(lastUse?.ip ?? []),
       expiration: r => r(token.expiration),
       actions: r =>
         r({

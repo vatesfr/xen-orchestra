@@ -37,7 +37,7 @@ export function useSshKeyDelete(rawUser: MaybeRefOrGetter<XoUser>, rawSshKeys: M
         props: {
           accent: 'danger',
           subject: sshKeys.value[0]?.title || t('n-ssh-keys', 1),
-          confirmLabel: t('action:delete'),
+          confirmLabel: t('action:delete-n-ssh-keys', { n: 1 }),
         },
         events: {
           onConfirm: remove,

@@ -3,8 +3,10 @@
     :hint="editOtpErrorMessage"
     variant="secondary"
     accent="brand"
+    :icon="isOtpEnabled ? 'action:disable' : 'status:success-circle'"
     :disabled="!canEditOtp"
     :busy="isEditingOtp"
+    :reserved-labels="[t('action:enable'), t('action:disable')]"
     @click="toggleOtp()"
   >
     {{ isOtpEnabled ? t('action:disable') : t('action:enable') }}
@@ -23,9 +25,7 @@ const { user } = defineProps<{
 
 const { t } = useI18n()
 
-const { isOtpEnabled, canEditOtp, isEditingOtp, editOtpErrorMessage, enableOtp, disableOtp } = useAccountOtp(
-  () => user
-)
+const { isOtpEnabled, canEditOtp, isEditingOtp, editOtpErrorMessage, enableOtp, disableOtp } = useAccountOtp(() => user)
 
 function toggleOtp() {
   return isOtpEnabled.value ? disableOtp() : enableOtp()
