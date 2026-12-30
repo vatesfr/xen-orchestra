@@ -1,5 +1,5 @@
 <template>
-  <VtsInputWrapper :label="t('network')" :message="error">
+  <VtsInputWrapper :label="t('network')" :message="error" :disabled-reason="disabledReason">
     <VtsSelect :id accent="neutral">
       <template v-if="slots.option" #default="slotProps">
         <slot name="option" v-bind="slotProps" />
@@ -20,6 +20,7 @@ export type VifNetworkSelectOption = FormOption<{ icon?: IconName }>
 defineProps<{
   id: FormSelectId
   error?: InputWrapperMessage
+  disabledReason?: string
 }>()
 
 const slots = defineSlots<{

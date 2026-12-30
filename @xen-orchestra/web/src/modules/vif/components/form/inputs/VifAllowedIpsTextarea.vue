@@ -1,5 +1,10 @@
 <template>
-  <UiTextarea v-model.trim="model" :accent="errorMessage !== undefined ? 'danger' : 'neutral'">
+  <UiTextarea
+    v-model.trim="model"
+    :accent="errorMessage !== undefined ? 'danger' : 'neutral'"
+    :disabled
+    :disabled-reason="disabledReason"
+  >
     {{ t('allowed-ips') }}
 
     <template #info>{{ t('allowed-ips-example') }}</template>
@@ -15,6 +20,8 @@ import { useI18n } from 'vue-i18n'
 
 const { error } = defineProps<{
   error?: InputWrapperMessage
+  disabled?: boolean
+  disabledReason?: string
 }>()
 
 const model = defineModel<string>({ required: true })

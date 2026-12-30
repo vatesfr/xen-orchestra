@@ -27,6 +27,7 @@ import { useXoNetworkCollection } from '@/modules/network/remote-resources/use-x
 import { getPoolNetworkRoute } from '@/modules/network/utils/xo-network.util.ts'
 import { useVifConnection } from '@/modules/vif/composables/use-vif-connection.composable.ts'
 import { useVifDelete } from '@/modules/vif/composables/use-vif-delete.composable.ts'
+import { useVifEdit } from '@/modules/vif/composables/use-vif-edit.composable.ts'
 import { type FrontXoVif, useXoVifCollection } from '@/modules/vif/remote-resources/use-xo-vif-collection.ts'
 import { getVifRoute } from '@/modules/vif/utils/xo-vif.util.ts'
 import { type FrontXoVm, useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
@@ -120,6 +121,8 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
       network.value ? getPoolNetworkRoute(network.value.$pool, network.value.id) : undefined
     )
 
+    const { editVif, canEditVif, isEditingVif, editVifErrorMessage, isEditVifRestricted } = useVifEdit(() => vif)
+
     const { deleteVifs, canDeleteVifs, isDeletingVifs, isDeleteVifsRestricted } = useVifDelete(() => [vif])
 
     const {
@@ -188,6 +191,15 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
         r({
           onClick: () => (selectedVifId.value = vif.id),
           actions: [
+            {
+              label: t('action:edit'),
+              hint: editVifErrorMessage.value,
+              icon: 'action:edit',
+              onClick: () => editVif(),
+              disabled: !canEditVif.value,
+              restricted: isEditVifRestricted.value,
+              busy: isEditingVif.value,
+            } satisfies ActionItem,
             connectionAction.value,
             {
               label: t('action:delete'),
