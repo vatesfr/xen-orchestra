@@ -103,6 +103,7 @@ import { v2vStartResult } from '../open-api/oa-examples/v2v.oa-example.mjs'
 import { V2V_TASK_PROPERTY } from '@vates/types'
 import { V2vService, V2V_TASK_NAME } from '../v2v/v2v.service.mjs'
 import type { V2vStartBody, V2vStartResult } from '../v2v/v2v.type.mjs'
+import { normalizeCreateVdiForRbac } from '../helpers/rbac.helper.mjs'
 
 @Route('pools')
 @Security('*')
@@ -578,7 +579,14 @@ export class PoolController extends XapiXoController<XoPool> {
           }
         },
       },
-      { resource: 'vdi', action: 'create', objects: ({ req }) => req.body.vdis },
+      {
+        resource: 'vdi',
+        action: 'create',
+        objects: ({ req }) =>
+          (req.body.vdis as CreateVmBody['vdis'])
+            // destroyed VDIs come from the template, nothing to create
+            ?.flatMap(vdi => ('destroy' in vdi ? [] : [normalizeCreateVdiForRbac(vdi)])),
+      },
       { resource: 'vif', action: 'create', objects: ({ req }) => req.body.vifs },
       { resource: 'host', action: 'allow-vm', objectId: 'body.affinity' },
     ]),

@@ -58,12 +58,20 @@ import { partialVdis, vdi, vdiId, vdiIds } from '../open-api/oa-examples/vdi.oa-
 import { VdiService } from './vdi.service.mjs'
 import { messageIds, partialMessages } from '../open-api/oa-examples/message.oa-example.mjs'
 import { taskIds, partialTasks, taskLocation } from '../open-api/oa-examples/task.oa-example.mjs'
+import { normalizeCreateVdiForRbac } from '../helpers/rbac.helper.mjs'
 
 type CreateVdiParams = Parameters<Xapi['VDI_create']>
-type CreateVdiBody = Omit<CreateVdiParams[0], 'SR' | 'other_config'> & {
+type CreateVdiBody = Omit<CreateVdiParams[0], 'SR' | 'other_config' | 'virtual_size'> & {
   srId: string
   other_config?: { [key: string]: string }
-} & CreateVdiParams[1]
+} & (
+    | { size: number }
+    | {
+        /** @deprecated use size */
+        virtual_size: number
+      }
+  ) &
+  CreateVdiParams[1]
 
 interface UpdateVdiRequestBody {
   name_label?: string
@@ -290,25 +298,37 @@ export class VdiController extends XapiXoController<XoVdi> {
    * Required privileges:
    * - resource: vdi, action: create
    *
-   * @example body { "srId": "c4284e12-37c9-7967-b9e8-83ef229c3e03", "virtual_size": 10737418240, "name_label": "test VDI" }
+   * @example body { "srId": "c4284e12-37c9-7967-b9e8-83ef229c3e03", "size": 10737418240, "name_label": "test VDI" }
    */
   @Example(vdiId)
   @Extension('x-mcp-exposure', 'confirm')
   @Post('')
-  @Middlewares([json(), acl([{ resource: 'vdi', action: 'create', object: ({ req }) => req.body }])])
+  @Middlewares([
+    json(),
+    acl([
+      {
+        resource: 'vdi',
+        action: 'create',
+        object: ({ req }) => normalizeCreateVdiForRbac(req.body),
+      },
+    ]),
+  ])
   @SuccessResponse(createdResp.status, createdResp.description)
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
   @Response(notFoundResp.status, notFoundResp.description)
+  @Response(invalidParametersResp.status, invalidParametersResp.description)
   @Response(internalServerErrorResp.status, internalServerErrorResp.description)
   async createVdi(@Body() body: CreateVdiBody): Promise<{ id: string }> {
     const { srId, sm_config, ...rest } = body
+    const { size, ...props } = 'size' in rest ? rest : { ...rest, size: rest.virtual_size }
     const xapiSr = this.restApi.getXapiObject<XoSr>(srId as XoSr['id'], 'SR')
     const xapi = xapiSr.$xapi
 
     const vdiRef = await xapi.VDI_create(
       {
-        ...rest,
+        ...props,
         SR: xapiSr.$ref,
+        virtual_size: size,
       },
       {
         sm_config,

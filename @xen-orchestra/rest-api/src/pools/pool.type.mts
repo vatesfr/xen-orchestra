@@ -68,14 +68,18 @@ export type CreateVmBody = Omit<
     | {
         name_label: string
         size: number
+        /** @deprecated use srId*/
         sr?: string
+        srId?: string
         name_description?: string
       }
     | {
         userdevice: string
         name_label?: string
         size?: number
+        /** @deprecated use srId*/
         sr?: string
+        srId?: string
         name_description?: string
       }
     | {
