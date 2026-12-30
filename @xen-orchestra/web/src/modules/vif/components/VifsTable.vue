@@ -27,7 +27,6 @@ import { useXoNetworkCollection } from '@/modules/network/remote-resources/use-x
 import { getPoolNetworkRoute } from '@/modules/network/utils/xo-network.util.ts'
 import { useVifConnection } from '@/modules/vif/composables/use-vif-connection.composable.ts'
 import { useVifDelete } from '@/modules/vif/composables/use-vif-delete.composable.ts'
-import { useVifEditPrivileges } from '@/modules/vif/composables/use-vif-edit-privileges.composable.ts'
 import { useVifEdit } from '@/modules/vif/composables/use-vif-edit.composable.ts'
 import { type FrontXoVif, useXoVifCollection } from '@/modules/vif/remote-resources/use-xo-vif-collection.ts'
 import { getVifRoute } from '@/modules/vif/utils/xo-vif.util.ts'
@@ -68,8 +67,6 @@ const { getNetworkById } = useXoNetworkCollection()
 const { getVmById } = useXoVmCollection()
 const { areVifsReady, hasVifFetchError } = useXoVifCollection()
 const { t } = useI18n()
-
-const { goToVifEdit } = useVifEdit()
 
 const selectedVifId = useRouteQuery('id')
 
@@ -124,7 +121,7 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
       network.value ? getPoolNetworkRoute(network.value.$pool, network.value.id) : undefined
     )
 
-    const { isEditVifRestricted } = useVifEditPrivileges(() => vif)
+    const { editVif, canEditVif, isEditingVif, editVifErrorMessage, isEditVifRestricted } = useVifEdit(() => vif)
 
     const { deleteVifs, canDeleteVifs, isDeletingVifs, isDeleteVifsRestricted } = useVifDelete(() => [vif])
 
@@ -196,9 +193,12 @@ const { HeadCells, BodyCells } = useVifNetworkColumns({
           actions: [
             {
               label: t('action:edit'),
+              hint: editVifErrorMessage.value,
               icon: 'action:edit',
-              onClick: () => goToVifEdit(vif),
+              onClick: () => editVif(),
+              disabled: !canEditVif.value,
               restricted: isEditVifRestricted.value,
+              busy: isEditingVif.value,
             } satisfies ActionItem,
             connectionAction.value,
             {

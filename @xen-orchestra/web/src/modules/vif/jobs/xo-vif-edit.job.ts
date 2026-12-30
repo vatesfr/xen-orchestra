@@ -123,8 +123,12 @@ export const useXoVifEditJob = defineJob('vif.edit', [xoVifArg, editVifPayloadAr
         throw new JobRunningError(t('job:edit:in-progress'))
       }
 
-      if (vif === undefined || payload === undefined) {
+      if (vif === undefined) {
         throw new JobError(t('job:arg:missing-payload'))
+      }
+
+      if (payload === undefined) {
+        return
       }
 
       for (const action of getUpdateVifActions(buildUpdateVifBody(vif, payload))) {
