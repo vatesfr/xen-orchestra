@@ -1375,7 +1375,7 @@ class SDNController extends EventEmitter {
     }
 
     return hostMetrics.live
-      ? await this._addHostToPrivateNetworks(host) // false → true: back after an outage
+      ? await this._addHostToPoolPrivateNetworks(host) // false → true: back after an outage
       : this._hostUnreachable(host) // true → false: lost
   }
 
