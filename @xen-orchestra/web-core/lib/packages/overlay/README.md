@@ -231,6 +231,22 @@ Inside the overlay component, use `useOverlayTrigger()` to wire the controls tha
 
 Each `useOverlayTrigger()` call creates a distinct trigger, so two buttons never show a spinner at the same time. It works from any component rendered inside an overlay, at any depth, and is inert when the component is not rendered in an overlay.
 
+## Backdrop click
+
+`useOverlayBackdrop(handler)` calls the handler when the backdrop is clicked, but only if the mouse was also pressed on it. Selecting text by dragging out of the overlay therefore does not close it:
+
+```vue
+<template>
+  <form @mousedown="handleMousedown" @click.self="handleClick">
+    <!-- ... -->
+  </form>
+</template>
+
+<script lang="ts" setup>
+const { handleMousedown, handleClick } = useOverlayBackdrop(() => emit('dismiss'))
+</script>
+```
+
 ## Escape key
 
 `useOverlayEscape(handler)` calls the handler when Escape is pressed, but only while the calling component is the current (topmost) overlay and is not already handling an event. The handler is expected to emit the component's own close event, so that Escape goes through the exact same pipeline as a pointer interaction:

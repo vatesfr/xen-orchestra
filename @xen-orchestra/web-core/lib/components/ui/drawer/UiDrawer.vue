@@ -1,5 +1,11 @@
 <template>
-  <form novalidate class="ui-drawer" @click.self="emit('dismiss')" @submit.prevent="emit('confirm')">
+  <form
+    novalidate
+    class="ui-drawer"
+    @mousedown="handleMousedown"
+    @click.self="handleClick"
+    @submit.prevent="emit('confirm')"
+  >
     <aside
       ref="dialog"
       :aria-labelledby="slots.title || title !== undefined ? titleId : undefined"
@@ -36,6 +42,7 @@
 <script lang="ts" setup>
 import VtsButtonGroup from '@core/components/button-group/VtsButtonGroup.vue'
 import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
+import { useOverlayBackdrop } from '@core/packages/overlay/use-overlay-backdrop.ts'
 import { useOverlayEscape } from '@core/packages/overlay/use-overlay-escape.ts'
 import { useOverlayFocus } from '@core/packages/overlay/use-overlay-focus.ts'
 import { useId, useTemplateRef } from 'vue'
@@ -57,6 +64,8 @@ const slots = defineSlots<{
 }>()
 
 useOverlayEscape(() => emit('dismiss'))
+
+const { handleMousedown, handleClick } = useOverlayBackdrop(() => emit('dismiss'))
 
 useOverlayFocus(useTemplateRef('dialog'))
 
