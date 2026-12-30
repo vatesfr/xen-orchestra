@@ -56,6 +56,9 @@
             <span class="secondary">{{ t('firewall:default-action') }}</span>
             <VdfActionTag :action="entry.policy.default" is-default />
           </span>
+          <UiInfo v-for="warning in warnings" :key="warning.name" accent="warning" wrap>
+            {{ t('firewall:origin:count', { group: displayName(warning.name), n: warning.n }, warning.n) }}
+          </UiInfo>
           <UiInfo v-if="enforcement" :accent="enforcement.accent">{{ enforcement.label }}</UiInfo>
           <span v-if="collapsed" class="secondary typo-body-regular-small">
             {{ t('firewall:policy:rule-count', { n: ruleCount }, ruleCount) }}
@@ -172,6 +175,7 @@ const {
   entry: VdfRuleBasePolicy
   columns: number
   members: number
+  warnings?: { name: string; n: number }[]
   groupExists: (group: string) => boolean
   realization: VdfPolicyRealization
   highlighted: boolean

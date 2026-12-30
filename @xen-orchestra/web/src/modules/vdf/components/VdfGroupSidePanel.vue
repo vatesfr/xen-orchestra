@@ -34,6 +34,21 @@
             <ul v-if="group.ips?.length" class="ips">
               <li v-for="ip of group.ips" :key="ip">
                 <code>{{ ip }}</code>
+                <span v-for="(origin, i) of remote?.get(ip)" :key="i" class="origin">
+                  {{ t('firewall:origin:pair', { first: origin.pool, second: origin.vm }) }}
+                  <span v-if="origin.device !== undefined">{{
+                    t('firewall:origin:device', { device: origin.device })
+                  }}</span>
+                  <UiTag :accent="origin.trusted ? 'success' : 'warning'" variant="secondary">{{
+                    t('firewall:origin:pair', {
+                      first: t('firewall:origin:' + origin.source),
+                      second: t(origin.trusted ? 'firewall:origin:trusted' : 'firewall:origin:unverified'),
+                    })
+                  }}</UiTag>
+                </span>
+                <span v-if="!remote?.has(ip)" class="secondary">{{
+                  t(locked ? 'firewall:origin:unattributed' : 'firewall:origin:static')
+                }}</span>
               </li>
             </ul>
             <span v-else class="secondary">{{ t('none') }}</span>
@@ -114,10 +129,20 @@
               </UiLink>
             </UiChip>
             <span class="details typo-body-regular-small">
-              <code v-if="member.ips.length > 0" v-tooltip="member.ips.length > 1 ? member.ips.join('\n') : false">
-                {{ member.ips[0] }}
-                <template v-if="member.ips.length > 1">{{ t('plus-n', { n: member.ips.length - 1 }) }}</template>
-              </code>
+              <span v-for="origin of member.addresses" :key="origin.device + ':' + origin.ip" class="origin">
+                <code>{{
+                  t('firewall:origin:pair', {
+                    first: t('firewall:origin:device', { device: origin.device }),
+                    second: origin.ip,
+                  })
+                }}</code>
+                <UiTag :accent="origin.trusted ? 'success' : 'warning'" variant="secondary">{{
+                  t('firewall:origin:pair', {
+                    first: t('firewall:origin:' + origin.source),
+                    second: t(origin.trusted ? 'firewall:origin:trusted' : 'firewall:origin:unverified'),
+                  })
+                }}</UiTag>
+              </span>
               <UiTag v-if="!member.isRunning" accent="muted" variant="primary">
                 {{ t('firewall:membership:not-running') }}
               </UiTag>
@@ -151,6 +176,7 @@ import { useVdfInterfaces } from '@/modules/vdf/composables/vdf-interfaces.compo
 import { lockTarget, useVdfLock } from '@/modules/vdf/composables/vdf-lock.composable.ts'
 import { useVdfTagPrivileges } from '@/modules/vdf/composables/vdf-tag-privileges.composable.ts'
 import { useVdfVifLocks } from '@/modules/vdf/composables/vdf-vif-lock.composable.ts'
+import { useVdfGlobal } from '@/modules/vdf/remote-resources/use-vdf-global.ts'
 import type { VdfGroup, VdfScopeId } from '@/modules/vdf/types.ts'
 import {
   displayName,
@@ -161,6 +187,8 @@ import {
 } from '@/modules/vdf/utils/vdf-global.util.ts'
 import { lockProposal, reportedAddresses } from '@/modules/vdf/utils/vdf-locking.util.ts'
 import { groupNetworks, isNetworksOnly, networkTagLabel } from '@/modules/vdf/utils/vdf-networks.util.ts'
+import { addressOrigins, remoteOrigins } from '@/modules/vdf/utils/vdf-origin.util.ts'
+import { useXoVmCollection } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
@@ -220,6 +248,15 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const { groupInterfaces } = useVdfInterfaces()
+const { getVmById } = useXoVmCollection()
+const { globalStatus } = useVdfGlobal({ isEnabled: computed(() => isGlobalName(name) && !isGlobalScope(scopeId)) })
+const remote = computed(() => {
+  if (!name || !isGlobalName(name) || isGlobalScope(scopeId)) return undefined
+  return remoteOrigins(scopeId, group?.ips ?? [], globalStatus.value?.members[displayName(name)] ?? [], member => {
+    const vm = getVmById(member.vm as FrontXoVm['id'])
+    return vm?.$pool === member.pool && vm.power_state === VM_POWER_STATE.RUNNING ? groupInterfaces(vm, group) : []
+  })
+})
 
 // a group on networks alone (vdf#98): its members are by network, not tags
 const networksOnly = computed(() => isNetworksOnly(group))
@@ -248,10 +285,7 @@ const memberRows = computed(() =>
       vm,
       lock: membershipLock ?? tagUpdateLock(vm),
       icon: objectIcon('vm', toLower(vm.power_state)),
-      // as agents count them, on the group's networks; IPv4 first
-      ips: [...new Set(groupInterfaces(vm, group).flatMap(iface => iface.ips))].sort(
-        (ipA, ipB) => Number(ipA.includes(':')) - Number(ipB.includes(':'))
-      ),
+      addresses: addressOrigins(groupInterfaces(vm, group), vm.power_state === VM_POWER_STATE.RUNNING),
       isRunning: vm.power_state === VM_POWER_STATE.RUNNING,
       isUnlocked: untrustedOf(vm).length > 0,
       pool: poolNameOf?.(vm),
@@ -314,6 +348,14 @@ function lockAll() {
     flex-direction: column;
     gap: 0.4rem;
     min-width: 0;
+  }
+
+  .origin {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    overflow-wrap: anywhere;
+    max-width: 100%;
   }
 
   .ips code {

@@ -104,6 +104,9 @@
                 :entry
                 :columns
                 :members="membersOf(entry.policy.appliedTo).length"
+                :warnings="
+                  untrusted ? policyGroupWarnings(entry.policy, group => untrusted?.untrustedOf(group).length ?? 0) : []
+                "
                 :spread="interfaceSpread(entry.policy.appliedTo)"
                 :group-exists
                 :realization="realizationOf(entry.policy.name)"
@@ -190,6 +193,7 @@ import { provideVdfGroups } from '@/modules/vdf/composables/vdf-groups-context.c
 import { useVdfInterfaces } from '@/modules/vdf/composables/vdf-interfaces.composable.ts'
 import { useVdfRuleHits } from '@/modules/vdf/composables/vdf-rule-hits.composable.ts'
 import { useVdfScope, type VdfScope } from '@/modules/vdf/composables/vdf-scope.composable.ts'
+import { useVdfUntrustedMembers } from '@/modules/vdf/composables/vdf-untrusted.composable.ts'
 import type { VdfPolicyMode, VdfProtocol } from '@/modules/vdf/types.ts'
 import {
   displayName,
@@ -200,6 +204,7 @@ import {
 } from '@/modules/vdf/utils/vdf-global.util.ts'
 import { isMonitored } from '@/modules/vdf/utils/vdf-monitor.util.ts'
 import { groupNetworks, isNetworksOnly } from '@/modules/vdf/utils/vdf-networks.util.ts'
+import { policyGroupWarnings } from '@/modules/vdf/utils/vdf-origin.util.ts'
 import {
   filterRuleBase,
   movePolicy,
@@ -288,6 +293,7 @@ const ownReservedPolicies = computed(() => (reservedTiers.value ? reservedTierPo
 provideVdfGroups(() => document.value.groups)
 
 const { interfacesOf } = useVdfInterfaces()
+const untrusted = isGlobal ? undefined : useVdfUntrustedMembers(scopeId, document)
 
 // A group without networks applied to VMs with interfaces on several
 // networks: every one gets the policy, which may not be meant (vdf#36)
