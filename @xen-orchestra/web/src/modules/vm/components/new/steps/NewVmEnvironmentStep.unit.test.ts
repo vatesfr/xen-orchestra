@@ -15,10 +15,11 @@ import {
   seedNewVmCollections,
 } from '@/test/new-vm-fixtures.ts'
 import VtsSelect from '@core/components/select/VtsSelect.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { findAccentedInfos } from '@core-test/find-accented-labels.ts'
-import { findInputLabels } from '@core-test/find-input-labels.ts'
+import { findInputLabels, getInputMessage, getInputWrapper } from '@core-test/find-input-labels.ts'
 import { findShownSelections, openSelect } from '@core-test/select.ts'
-import { flushPromises } from '@vue/test-utils'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref } from 'vue'
 
 mockNewVmCollections()
@@ -31,6 +32,11 @@ function mountStep() {
   seedNewVmCollections()
 
   return mountUnderNewVmForm(NewVmEnvironmentStep)
+}
+
+async function leaveSelect(wrapper: VueWrapper, label: string) {
+  await getInputWrapper(wrapper, label).get('input').trigger('focusout')
+  await nextTick()
 }
 
 it('asks for the pool, then the template', () => {
@@ -52,6 +58,24 @@ it('tells that the pool and the template are required once the step is validated
     { label: t('form:error:required'), accent: 'danger' },
     { label: t('select-pool-first'), accent: 'locked' },
   ])
+})
+
+it('tells that the pool is required once left without choosing one', async () => {
+  const { wrapper } = mountStep()
+
+  await leaveSelect(wrapper, t('pool'))
+
+  expect(getInputMessage(wrapper, t('pool'))).toEqual(toDangerMessage(t('form:error:required')))
+})
+
+it('tells that the template is required once left without choosing one', async () => {
+  const { wrapper, form } = mountStep()
+  form.vmState.pool = NEW_VM_POOL
+  await nextTick()
+
+  await leaveSelect(wrapper, t('template'))
+
+  expect(getInputMessage(wrapper, t('template'))).toEqual(toDangerMessage(t('form:error:required')))
 })
 
 it('shows no error once the pool and the template are chosen', async () => {

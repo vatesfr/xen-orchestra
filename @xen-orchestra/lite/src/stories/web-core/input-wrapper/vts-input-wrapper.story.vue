@@ -6,6 +6,7 @@
       prop('learnMoreUrl').str().widget(),
       prop('message').type('InputWrapperMessage').widget(object()).preset([]).help('See presets'),
       prop('disabledReason').str().widget().help('Displayed with a lock icon under the messages when filled'),
+      event('blur').help('Emitted when the focus leaves the wrapper, not when it moves inside it'),
       slot(),
       slot('label').help('Can be used in place of label prop'),
       slot('message')
@@ -24,7 +25,7 @@
 
 <script lang="ts" setup>
 import ComponentStory from '@/components/component-story/ComponentStory.vue'
-import { prop, slot } from '@/libs/story/story-param.ts'
+import { event, prop, slot } from '@/libs/story/story-param.ts'
 import { object } from '@/libs/story/story-widget.ts'
 import VtsInputWrapper from '@core/components/input-wrapper/VtsInputWrapper.vue'
 

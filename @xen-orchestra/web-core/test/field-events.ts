@@ -21,10 +21,14 @@ export async function blurField(wrapper: FieldWrapper, selector: string) {
 }
 
 /**
- * Sets the value of the input labelled `label`, and waits for its validation, which shows its messages, warnings
- * included.
+ * Sets the value of the input labelled `label` and leaves it, then waits for its validation, which shows its messages,
+ * warnings included.
  */
 export async function setInputValue(wrapper: VueWrapper, label: string, value: string) {
-  await getInputWrapper(wrapper, label).get('input').setValue(value)
+  const input = getInputWrapper(wrapper, label).get('input')
+
+  await input.setValue(value)
+  await input.trigger('blur')
+  await input.trigger('focusout')
   await flushPromises()
 }

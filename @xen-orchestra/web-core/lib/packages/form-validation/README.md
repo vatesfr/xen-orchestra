@@ -13,7 +13,7 @@ const { errors, warnings, validate, handleBlur, reset, useFieldMetadata } = useF
     onBlur: () => ({
       age: { integer },
     }),
-    // onSubmit → shown only when validate() is called
+    // onSubmit → shown when the user leaves the field too, or when validate() is called
     onSubmit: () => ({
       label: { required: withMessage(required, t('label-required')) },
     }),
@@ -42,14 +42,19 @@ const { errors, warnings, validate, handleBlur, reset, useFieldMetadata } = useF
 
 ### `FormValidationRuleGroup<TData>`
 
-Rules are split into two groups that control when they become visible:
+Rules are split into two groups:
 
-| Key        | Description                                                       |
-| ---------- | ----------------------------------------------------------------- |
-| `onBlur`   | Rules shown when the user leaves a field (`handleBlur` is called) |
-| `onSubmit` | Rules shown only when `validate()` is called                      |
+| Key        | Description                                  |
+| ---------- | -------------------------------------------- |
+| `onBlur`   | Rules about the value itself, e.g. its range |
+| `onSubmit` | Rules needed to submit, e.g. `required`      |
 
-Both groups are optional. A single field can have different rules in each group — for example, `required` in `onSubmit` (avoid surfacing the error while the user is still navigating) and a range check in `onBlur` (immediate feedback when leaving the field).
+Both groups are optional, and a single field can have different rules in each. They show their messages at the same time:
+
+- nothing is shown while the user is typing
+- the messages of a field appear when the user leaves it (`handleBlur` is called)
+- the messages of every field, even never entered, appear when `validate()` is called
+- a displayed message disappears as soon as the value becomes valid, and only comes back the next time the field is left or `validate()` is called
 
 Each group accepts either a plain rule tree object or a getter function — use a getter to keep translated messages reactive across locale changes:
 
@@ -65,11 +70,11 @@ errors: {
 
 |                    | Type                                                   | Description                                                                                                       |
 | ------------------ | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `errors`           | `ComputedRef<FormFieldMessages<TData>>`                | Per-field blocking message strings. A field is populated only after it is touched or `validate()` is called.      |
+| `errors`           | `ComputedRef<FormFieldMessages<TData>>`                | Per-field blocking message strings. A field is populated after `handleBlur(field)` or `validate()` is called.     |
 | `warnings`         | `ComputedRef<FormFieldMessages<TData>>`                | Per-field advisory message strings. A field is populated after `handleBlur(field)` or `validate()` is called.     |
 | `validate`         | `() => Promise<boolean>`                               | Touches all warning fields, validates all error rules, and returns `true` when the form is valid. Call on submit. |
 | `reset`            | `() => void`                                           | Resets dirty flags and clears all messages for both errors and warnings.                                          |
-| `handleBlur`       | `(field: keyof TData) => void`                         | Marks a field dirty in the `onBlur` rule groups. Call on field blur.                                              |
+| `handleBlur`       | `(field: keyof TData) => void`                         | Shows the errors and warnings of a field, whatever their rule group. Call when the user leaves the field.         |
 | `useFieldMetadata` | `(field, extras?) => () => FormFieldMetadata & extras` | Returns a metadata factory ready to pass to `useField`. Bundles error, warning, and the blur handler.             |
 
 `FormFieldMessages<TData>` is `{ [K in keyof TData]: string | undefined }` — all fields are always present; the value is `undefined` when there is no active message.
@@ -80,7 +85,7 @@ To wire these into `VtsInputWrapper`-based components, each string must be conve
 
 | Level   | Gates submit | When shown                                                 |
 | ------- | :----------: | ---------------------------------------------------------- |
-| Error   |      ✓       | After the field is touched or `validate()` is called       |
+| Error   |      ✓       | After `handleBlur(field)` (blur) or `validate()` is called |
 | Warning |              | After `handleBlur(field)` (blur) or `validate()` is called |
 
 ## Example: complete form composable
@@ -106,12 +111,12 @@ export function useMyForm() {
 
   const { validate, reset, useFieldMetadata } = useFormValidation(formData, {
     errors: {
-      // Show 'required' only on submit — don't nag the user before they've had a chance to fill in the form.
+      // Needed to submit: shown when the user leaves the field empty, or on submit.
       onSubmit: () => ({
         label: { required: withMessage(required, t('label-required')) },
         age: { required: withMessage(required, t('age-required')) },
       }),
-      // Show format errors as soon as the user leaves the field.
+      // Format of the value: shown when the user leaves the field, or on submit.
       onBlur: () => ({
         age: { integer },
       }),
