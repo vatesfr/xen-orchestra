@@ -122,10 +122,9 @@ const DiskImport = decorate([
       linkState,
       onChangeDescription:
         (_, { target: { name, value } }) =>
-        ({ mapDescriptions }) => {
-          mapDescriptions[name] = value
-          return { mapDescriptions }
-        },
+        ({ mapDescriptions }) => ({
+          mapDescriptions: { ...mapDescriptions, [name]: value },
+        }),
       onChangeFileType: (_, fileType) => ({ fileType }),
       onChangeName:
         (_, { target: { name, value } }) =>
