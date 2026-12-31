@@ -74,6 +74,7 @@
 - @xen-orchestra/acl minor
 - @xen-orchestra/backup-archive patch
 - @xen-orchestra/backups minor
+- @xen-orchestra/disk-transform patch
 - @xen-orchestra/mixins patch
 - @xen-orchestra/proxy minor
 - @xen-orchestra/qa-test minor

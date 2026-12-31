@@ -1,7 +1,5 @@
 import { Disk, DiskBlock, RandomAccessDisk } from '@xen-orchestra/disk-transform'
 
-import assert from 'node:assert'
-
 interface Qcow2Header {
   magic: number
   version: number
@@ -44,7 +42,9 @@ export abstract class QcowDisk extends RandomAccessDisk {
   }
   getVirtualSize(): number {
     const size = this.header.size
-    assert.ok(size < Number.MAX_SAFE_INTEGER)
+    if (size >= Number.MAX_SAFE_INTEGER) {
+      throw new Error(`virtual size ${size} is too big`)
+    }
     return Number(size)
   }
   getBlockSize(): number {
@@ -148,7 +148,9 @@ export abstract class QcowDisk extends RandomAccessDisk {
       throw new Error('qcow2 files with extended L2 entries are not supported')
     }
 
-    assert.ok(this.header.l1_table_offset < Number.MAX_SAFE_INTEGER)
+    if (this.header.l1_table_offset >= Number.MAX_SAFE_INTEGER) {
+      throw new Error(`L1 table offset ${this.header.l1_table_offset} is too big`)
+    }
     const l1TableBuffer = await this.readBuffer(Number(this.header.l1_table_offset), this.header.l1_size * 8)
     const nbClustersInFile = Math.ceil(this.getVirtualSize() / this.getBlockSize())
     this.#nbClusterPerL2Table = this.getBlockSize() / L2_ENTRY_SIZE
