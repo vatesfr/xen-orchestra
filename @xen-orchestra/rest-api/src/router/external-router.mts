@@ -138,6 +138,7 @@ export function createExternalRouter(swaggerOpenApiSpec: OpenAPIV3.Document): {
       route.method,
       route.endpoint,
       tags,
+      route.deprecated,
       paramsSchema,
       querySchema,
       bodySchema,
@@ -173,6 +174,7 @@ function addPathToSwagger(
   method: string,
   fullPath: string,
   tags: string[],
+  deprecated: boolean | undefined,
   paramsSchema: z.ZodType | undefined,
   querySchema: z.ZodType | undefined,
   bodySchema: z.ZodType | undefined,
@@ -187,6 +189,7 @@ function addPathToSwagger(
 
   const operation: OpenAPIV3.OperationObject = {
     tags: [...tags, 'external'],
+    deprecated,
     description,
     parameters: [],
     responses: {},

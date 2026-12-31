@@ -1,5 +1,5 @@
 import type { ArrayFilterPredicate, KeyOfByValue } from '@core/types/utility.type.ts'
-import type { ComputedRef, MaybeRefOrGetter, Reactive } from 'vue'
+import type { ComputedRef, MaybeRef, Reactive, Ref } from 'vue'
 
 export type CollectionItem<
   TSource = unknown,
@@ -28,6 +28,15 @@ export type Collection<
   useSubset: (filter: ArrayFilterPredicate<$TItem>) => Collection<TSource, TFlag, TProperties, TId>
 }
 
+export type RootCollection<
+  TSource = unknown,
+  TFlag extends string = string,
+  TProperties extends CollectionItemProperties = CollectionItemProperties,
+  TId extends CollectionItemId = PickSourceId<TSource, 'id'>,
+> = Collection<TSource, TFlag, TProperties, TId> & {
+  clearFlag: (flag: TFlag) => void
+}
+
 export type CollectionItemProperties = Record<PropertyKey, unknown>
 
 export type CollectionItemId = string | number
@@ -46,16 +55,21 @@ export type ExtractSourceId<TSource, TGetId extends GetItemId<TSource>> = TGetId
       ? TSource
       : PickSourceId<TSource, 'id'>
 
-export type FlagConfig = {
-  multiple?: MaybeRefOrGetter<boolean>
+export type FlagConfig<TId extends CollectionItemId = CollectionItemId> = {
+  multiple?: MaybeRef<boolean>
+  ids?: Ref<TId[]>
 }
 
-export type CollectionConfigFlags<TFlag extends string> = TFlag[] | Record<TFlag, FlagConfig>
+export type CollectionConfigFlags<TFlag extends string, TId extends CollectionItemId = CollectionItemId> = Record<
+  TFlag,
+  true | FlagConfig<TId>
+>
 
 export type FlagRegistry<TId extends CollectionItemId, TFlag extends string> = {
   isFlagged: (id: TId, flag: TFlag) => boolean
   isFlagDefined: (flag: TFlag) => boolean
   toggleFlag: (id: TId, flag: TFlag, shouldBeFlagged?: boolean) => void
+  toggleFlags: (ids: TId[], flag: TFlag, shouldBeFlagged: boolean) => void
   clearFlag: (flag: TFlag) => void
   isMultipleAllowed: (flag: TFlag) => boolean
   assertFlag: (flag: TFlag) => void
@@ -74,6 +88,7 @@ export type UseFlagReturn<
   areAllOn: ComputedRef<boolean>
   areSomeOn: ComputedRef<boolean>
   areNoneOn: ComputedRef<boolean>
+  isOn: (id: TId) => boolean
   toggle: (id: TId, shouldBeFlagged?: boolean) => void
   toggleAll: (shouldBeFlagged?: boolean) => void
   useSubset: (filter: ArrayFilterPredicate<$TItem>) => Collection<TSource, TFlag, TProperties, TId>

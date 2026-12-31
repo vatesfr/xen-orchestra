@@ -1,3 +1,4 @@
+import { useTrafficRulePrivilegeRequirement } from '@/modules/traffic-rules/composables/use-traffic-rule-privilege-requirement.composable.ts'
 import { xoTrafficRulesArg } from '@/modules/traffic-rules/jobs/xo-traffic-rule-args.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
@@ -8,6 +9,7 @@ import { useI18n } from 'vue-i18n'
 export const useXoTrafficRuleDeleteJob = defineJob('traffic-rule.delete', [xoTrafficRulesArg], () => {
   const { t } = useI18n()
   const { monitorTask } = useXoTaskUtils()
+  const { requireTrafficRulesPrivilege } = useTrafficRulePrivilegeRequirement()
 
   return {
     async run(rules: TrafficRule[]) {
@@ -27,6 +29,10 @@ export const useXoTrafficRuleDeleteJob = defineJob('traffic-rule.delete', [xoTra
 
           if (rule.port !== undefined) {
             body.port = rule.port
+          }
+
+          if (rule.priority !== undefined) {
+            body.priority = rule.priority
           }
 
           if (rule.type === 'VIF') {
@@ -50,12 +56,15 @@ export const useXoTrafficRuleDeleteJob = defineJob('traffic-rule.delete', [xoTra
     },
 
     validate: (isRunning, rules: TrafficRule[]) => {
-      if (rules.length === 0) {
-        throw new JobError(t('job:traffic-rule-delete:missing-rule'))
-      }
       if (isRunning) {
         throw new JobRunningError(t('job:delete:in-progress'))
       }
+
+      if (rules.length === 0) {
+        throw new JobError(t('job:traffic-rule-delete:missing-rule'))
+      }
+
+      requireTrafficRulesPrivilege(rules)
     },
   }
 })

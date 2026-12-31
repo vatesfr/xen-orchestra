@@ -50,6 +50,11 @@ describe('getProxyTargetUrl()', () => {
     assert.equal(targetUrl.href, 'https://localhost:8443/api')
   })
 
+  it('marks [port] targets as self so that their Host is kept', () => {
+    assert.equal(getProxyTargetUrl('[protocol]//localhost:[port]/rest', 'http:', { port: 80 }).isSelf, true)
+    assert.equal(getProxyTargetUrl('http://localhost:9004', 'http:', { port: 80 }).isSelf, false)
+  })
+
   it('upgrades ws to wss on secure configs', () => {
     const { targetUrl } = getProxyTargetUrl('[protocol]//localhost:[port]/api', 'ws:', {
       hostname: '10.0.0.1',

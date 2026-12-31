@@ -356,6 +356,51 @@ describe('multi-domain authentication', () => {
 
 // ===================================================================
 
+describe('AuthLdap._authenticate credential guard', () => {
+  // Regression: an empty password bind is an LDAP unauthenticated bind, accepted by AD
+  function withLdapMocks() {
+    let searchEntries = []
+    const bindCalls = []
+    mock.method(Client.prototype, 'bind', async function (dn, password) {
+      bindCalls.push({ dn, password })
+    })
+    mock.method(Client.prototype, 'search', async function () {
+      return { searchEntries }
+    })
+    const plugin = createPlugin({ xo: { registerUser2: async (provider, { user: { id } }) => ({ id: `xo-${id}` }) } })
+    plugin._domains = [PRIMARY_DOMAIN]
+    return {
+      setEntries: entries => (searchEntries = entries),
+      bindCalls,
+      plugin,
+    }
+  }
+
+  for (const credentials of [
+    { username: 'alice', password: null },
+    { username: 'alice', password: undefined },
+    { username: 'alice', password: '' },
+    { username: '', password: 'secret' },
+    { username: 'alice' },
+  ]) {
+    test(`rejects ${JSON.stringify(credentials)} without binding`, async () => {
+      const { plugin, bindCalls } = withLdapMocks()
+      assert.equal(await plugin._authenticate(credentials), null)
+      assert.equal(bindCalls.length, 0)
+    })
+  }
+
+  test('still authenticates valid string credentials', async () => {
+    const { plugin, setEntries, bindCalls } = withLdapMocks()
+    setEntries([{ dn: 'uid=alice,dc=primary,dc=com', uid: 'alice' }])
+    const result = await plugin._authenticate({ username: 'alice', password: 'secret' })
+    assert.equal(result.userId, 'xo-alice')
+    assert.deepEqual(bindCalls, [{ dn: 'uid=alice,dc=primary,dc=com', password: 'secret' }])
+  })
+})
+
+// ===================================================================
+
 describe('ldap.synchronizeGroups API', () => {
   function makeApiPlugin(domains) {
     let capturedMethods

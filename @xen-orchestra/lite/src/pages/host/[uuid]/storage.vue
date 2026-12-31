@@ -3,13 +3,15 @@
     <UiCard class="container">
       <StorageRepositoriesTable v-if="pool && host && scope" :srs :pool :scope :busy="!isReady" :error="hasError" />
     </UiCard>
-    <StorageRepositorySidePanel
-      v-if="pool && host && scope"
-      :sr="selectedSr"
-      :pool
-      :scope
-      @close="selectedSr = undefined"
-    />
+    <template #panel>
+      <StorageRepositorySidePanel
+        v-if="pool && host && scope"
+        :sr="selectedSr"
+        :pool
+        :scope
+        @close="selectedSr = undefined"
+      />
+    </template>
   </VtsContentSidePanel>
 </template>
 
@@ -27,7 +29,6 @@ import UiCard from '@core/components/ui/card/UiCard.vue'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useUiStore } from '@core/stores/ui.store.ts'
 import { SR_SCOPE_TYPE, type SrScope } from '@core/types/storage-repository.type.ts'
-import { sortByNameLabel } from '@core/utils/sort-by-name-label.util.ts'
 import { logicAnd } from '@vueuse/math'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -40,8 +41,8 @@ usePageTitleStore().setTitle(t('storage'))
 const route = useRoute<'/host/[uuid]/storage'>()
 
 const { getByUuid: getHostByUuid } = useHostStore().subscribe()
-const { getByOpaqueRef: getSrByOpaqueRef, isReady: areSrsReady, hasError } = useSrStore().subscribe()
-const { getPbdsForHost, isReady: arePbdsReady } = usePbdStore().subscribe()
+const { getSrsForHost, isReady: areSrsReady, hasError } = useSrStore().subscribe()
+const { isReady: arePbdsReady } = usePbdStore().subscribe()
 const { pool } = usePoolStore().subscribe()
 const uiStore = useUiStore()
 
@@ -65,19 +66,7 @@ const srs = computed((): XenApiSr[] => {
     return []
   }
 
-  const hostPbds = getPbdsForHost(host.value.$ref)
-
-  return hostPbds
-    .reduce<XenApiSr[]>((acc, pbd) => {
-      const sr = getSrByOpaqueRef(pbd.SR)
-
-      if (sr !== undefined) {
-        acc.push(sr)
-      }
-
-      return acc
-    }, [])
-    .sort(sortByNameLabel)
+  return getSrsForHost(host.value.$ref)
 })
 
 const selectedSr = useRouteQuery<XenApiSr | undefined>('id', {

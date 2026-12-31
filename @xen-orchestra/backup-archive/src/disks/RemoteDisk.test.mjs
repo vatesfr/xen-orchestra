@@ -13,11 +13,35 @@ import { RemoteVhdDiskChain } from './RemoteVhdDiskChain.mjs'
 import { dirname, basename } from 'node:path'
 import { rimraf } from 'rimraf'
 import { MergeRemoteDisk } from './MergeRemoteDisk.mjs'
+import { resolveVhdAlias } from 'vhd-lib/aliases.js'
+import { normalize, relativeFromFile } from '@xen-orchestra/fs/path'
+import { openDiskChain } from './openDiskChain.mjs'
 
 const { beforeEach, afterEach, describe } = test
 
 let tempDir, handler, jobId, vdiId, basePath, relativePath
 const rootPath = 'xo-vm-backups/VMUUID'
+
+// sum of the stored size of every file under `entry`, the reference `VhdDirectory#sizeOnDisk` is checked against
+async function getFullSize(handler, entry) {
+  let files
+  try {
+    files = await handler.list(entry, { prependDir: true })
+  } catch (error) {
+    if (error.code === 'ENOTDIR') {
+      return await handler.getSizeOnDisk(entry)
+    } else {
+      throw error
+    }
+  }
+
+  let size = 0
+  for (const file of files) {
+    size += await getFullSize(handler, file)
+  }
+
+  return size
+}
 
 beforeEach(async () => {
   tempDir = await pFromCallback(cb => tmp.dir(cb))
@@ -75,6 +99,9 @@ async function generateVhd(path, opts = {}) {
   await vhd.writeBlockAllocationTable()
   await vhd.writeHeader()
   await vhd.writeFooter()
+  if (opts.mode === 'directory' && opts.writeSize !== false) {
+    await vhd.saveSize()
+  }
   return vhd
 }
 
@@ -220,7 +247,7 @@ describe('tests RemoteVhdDiskChain', { concurrency: 1 }, () => {
     const parent = new RemoteVhdDisk({ handler, path: `${basePath}/parent.vhd` })
     const child = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd` })
     const child_2 = new RemoteVhdDisk({ handler, path: `${basePath}/child_2.vhd` })
-    const diskChain = new RemoteVhdDiskChain({ disks: [parent, child, child_2] })
+    const diskChain = new RemoteVhdDiskChain({ handler, disks: [parent, child, child_2] })
 
     await diskChain.init({ force: false })
 
@@ -244,7 +271,7 @@ describe('tests RemoteVhdDiskChain', { concurrency: 1 }, () => {
 
     const parent = new RemoteVhdDisk({ handler, path: `${basePath}/parent.vhd.alias.vhd` })
     const child = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd.alias.vhd` })
-    const directoryChain = new RemoteVhdDiskChain({ disks: [parent, child] })
+    const directoryChain = new RemoteVhdDiskChain({ handler, disks: [parent, child] })
 
     await directoryChain.init({ force: false })
 
@@ -266,7 +293,7 @@ describe('tests RemoteVhdDiskChain', { concurrency: 1 }, () => {
 
     const parent = new RemoteVhdDisk({ handler, path: `${basePath}/parent.vhd` })
     const child = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd` })
-    const diskChain = new RemoteVhdDiskChain({ disks: [parent, child] })
+    const diskChain = new RemoteVhdDiskChain({ handler, disks: [parent, child] })
 
     // Override the disks close method to monitor their execution
     let parentClosed = false
@@ -308,7 +335,7 @@ describe('tests RemoteVhdDiskChain', { concurrency: 1 }, () => {
 
     const disk1 = new RemoteVhdDisk({ handler, path: `${basePath}/disk_1.vhd` })
     const disk2 = new RemoteVhdDisk({ handler, path: `${basePath}/disk_2.vhd` })
-    const diskChain = new RemoteVhdDiskChain({ disks: [disk1, disk2] })
+    const diskChain = new RemoteVhdDiskChain({ handler, disks: [disk1, disk2] })
 
     try {
       await diskChain.init({ force: true })
@@ -317,6 +344,235 @@ describe('tests RemoteVhdDiskChain', { concurrency: 1 }, () => {
       return
     }
     assert.strictEqual(true, false, "Can't init vhd directory with non differencing child disks")
+  })
+})
+
+/**
+ * RemoteVhdDiskChain read while a merge moves blocks
+ */
+describe('tests RemoteVhdDiskChain reading blocks moved by a merge', { concurrency: 1 }, () => {
+  const FULL_BLOCK_SIZE = 2 * 1024 * 1024 + 512
+
+  // ancestor [0, 1] <- child_1 [2, 5] <- child_2 [3, 5], all VHD directories behind aliases, as backups are stored
+  // block 5 of child_2 is filled with 0xff: a stale copy, filled with 5, stays in child_1
+  async function generateAliasChain() {
+    const ancestor = await generateVhd(`${basePath}/ancestor.vhd`, {
+      blocks: [0, 1],
+      mode: 'directory',
+      useAlias: true,
+    })
+    const child1 = await generateVhd(`${basePath}/child_1.vhd`, {
+      header: { parentUnicodeName: 'ancestor.vhd.alias.vhd', parentUuid: ancestor.footer.uuid },
+      blocks: [2, 5],
+      mode: 'directory',
+      useAlias: true,
+    })
+    await generateVhd(`${basePath}/child_2.vhd`, {
+      header: { parentUnicodeName: 'child_1.vhd.alias.vhd', parentUuid: child1.footer.uuid },
+      blocks: [3, 5],
+      mode: 'directory',
+      useAlias: true,
+    })
+    await handler.writeFile(`${basePath}/data/child_2.vhd/blocks/0/5`, Buffer.alloc(FULL_BLOCK_SIZE, 0xff), {
+      flags: 'w',
+    })
+  }
+
+  // what MergeRemoteDisk leaves on the remote while it moves the blocks of [ancestor, ...children]
+  async function writeRunningMergeState(children) {
+    const statePath = `${basePath}/.ancestor.vhd.alias.vhd.merge.json`
+    const chain = [`${basePath}/ancestor.vhd.alias.vhd`, ...children.map(child => `${basePath}/${child}.alias.vhd`)]
+    await handler.writeFile(
+      statePath,
+      JSON.stringify({
+        step: 'mergeBlocks',
+        currentBlock: 0,
+        mergedDataSize: 0,
+        child: {},
+        parent: {},
+        chain: chain.map(path => relativeFromFile(statePath, path)),
+      })
+    )
+  }
+
+  function moveBlockToAncestor(child, blockId) {
+    return handler.rename(
+      `${basePath}/data/${child}/blocks/0/${blockId}`,
+      `${basePath}/data/ancestor.vhd/blocks/0/${blockId}`
+    )
+  }
+
+  async function assertBlockFilledWith(chain, blockId, fill) {
+    const { data } = await chain.readBlock(blockId)
+    assert.equal(data.length, 2 * 1024 * 1024)
+    assert.equal(data[0], fill, `block ${blockId} should be filled with ${fill}`)
+    assert.equal(data[data.length - 1], fill, `block ${blockId} should be filled with ${fill}`)
+  }
+
+  test('reads the blocks a running merge moved to its ancestor, not a stale copy of an intermediate disk', async () => {
+    await generateAliasChain()
+    const chain = await openDiskChain({ handler, path: `${basePath}/child_2.vhd.alias.vhd` })
+    try {
+      await assertBlockFilledWith(chain, 5, 0xff)
+
+      await writeRunningMergeState(['child_1.vhd', 'child_2.vhd'])
+      await moveBlockToAncestor('child_2.vhd', 3)
+      await moveBlockToAncestor('child_2.vhd', 5)
+
+      await assertBlockFilledWith(chain, 3, 3)
+      await assertBlockFilledWith(chain, 5, 0xff)
+      // not moved yet
+      await assertBlockFilledWith(chain, 2, 2)
+      await assertBlockFilledWith(chain, 0, 0)
+    } finally {
+      await chain.close()
+    }
+  })
+
+  test('finds the ancestor of a running merge above the root of the chain', async () => {
+    await generateAliasChain()
+    const chain = await openDiskChain({
+      handler,
+      path: `${basePath}/child_2.vhd.alias.vhd`,
+      until: normalize(`${basePath}/ancestor.vhd.alias.vhd`),
+    })
+    try {
+      await writeRunningMergeState(['child_1.vhd', 'child_2.vhd'])
+      await moveBlockToAncestor('child_2.vhd', 3)
+      await moveBlockToAncestor('child_1.vhd', 2)
+
+      await assertBlockFilledWith(chain, 3, 3)
+      await assertBlockFilledWith(chain, 2, 2)
+    } finally {
+      await chain.close()
+    }
+  })
+
+  test('reads the blocks from the disk a finished merge left', async () => {
+    await generateAliasChain()
+    const chain = await openDiskChain({ handler, path: `${basePath}/child_2.vhd.alias.vhd` })
+    try {
+      await assertBlockFilledWith(chain, 3, 3)
+
+      const parent = new RemoteVhdDisk({ handler, path: `${basePath}/ancestor.vhd.alias.vhd` })
+      const child1 = new RemoteVhdDisk({ handler, path: `${basePath}/child_1.vhd.alias.vhd` })
+      const child2 = new RemoteVhdDisk({ handler, path: `${basePath}/child_2.vhd.alias.vhd` })
+      const childDiskChain = new RemoteVhdDiskChain({ handler, disks: [child1, child2] })
+      await parent.init({ force: false })
+      await childDiskChain.init({ force: false })
+      await new MergeRemoteDisk(handler, { removeUnused: true }).merge(parent, childDiskChain)
+      await parent.close()
+      await childDiskChain.close()
+      assert.deepEqual(await handler.list(basePath), ['child_2.vhd.alias.vhd', 'data'])
+      assert.deepEqual(await handler.list(`${basePath}/data`), ['ancestor.vhd'])
+
+      // child_1 is gone with its alias, child_2's alias now points to the merged disk
+      await assertBlockFilledWith(chain, 2, 2)
+      await assertBlockFilledWith(chain, 3, 3)
+      await assertBlockFilledWith(chain, 5, 0xff)
+      await assertBlockFilledWith(chain, 0, 0)
+    } finally {
+      await chain.close()
+    }
+  })
+
+  test('RemoteVhdDisk alone reads its blocks moved by a running merge, then from the disk the merge left', async () => {
+    await generateAliasChain()
+    const disk = new RemoteVhdDisk({ handler, path: `${basePath}/child_2.vhd.alias.vhd` })
+    await disk.init({ force: false })
+    try {
+      await writeRunningMergeState(['child_1.vhd', 'child_2.vhd'])
+      await moveBlockToAncestor('child_2.vhd', 5)
+      await assertBlockFilledWith(disk, 5, 0xff)
+      await assertBlockFilledWith(disk, 3, 3)
+
+      // the merge ends: child_2 keeps only its alias, pointing to the merged ancestor
+      await moveBlockToAncestor('child_2.vhd', 3)
+      await handler.unlink(`${basePath}/.ancestor.vhd.alias.vhd.merge.json`)
+      await handler.rmtree(`${basePath}/data/child_2.vhd`)
+      await handler.unlink(`${basePath}/child_2.vhd.alias.vhd`)
+      await VhdAbstract.createAlias(handler, `${basePath}/child_2.vhd.alias.vhd`, `${basePath}/data/ancestor.vhd`)
+      await assertBlockFilledWith(disk, 3, 3)
+      await assertBlockFilledWith(disk, 5, 0xff)
+    } finally {
+      await disk.close()
+    }
+  })
+
+  // the cleanup of a merge removes the children (data and aliases), recreates the alias of the last one towards the
+  // ancestor's data, removes the ancestor's alias, then the state file
+  async function moveEveryBlockToAncestor() {
+    for (const [child, blockIds] of [
+      ['child_1.vhd', [2, 5]],
+      ['child_2.vhd', [3, 5]],
+    ]) {
+      for (const blockId of blockIds) {
+        await moveBlockToAncestor(child, blockId)
+      }
+    }
+  }
+
+  test('reads from the ancestor while the children are removed and their alias not yet recreated', async () => {
+    await generateAliasChain()
+    const chain = await openDiskChain({ handler, path: `${basePath}/child_2.vhd.alias.vhd` })
+    try {
+      await writeRunningMergeState(['child_1.vhd', 'child_2.vhd'])
+      await moveEveryBlockToAncestor()
+      for (const child of ['child_1.vhd', 'child_2.vhd']) {
+        await handler.rmtree(`${basePath}/data/${child}`)
+        await handler.unlink(`${basePath}/${child}.alias.vhd`)
+      }
+
+      // the last disk of the chain has no alias anymore: the ancestor comes from the state file
+      await assertBlockFilledWith(chain, 3, 3)
+      await assertBlockFilledWith(chain, 5, 0xff)
+      // an intermediate one too
+      await assertBlockFilledWith(chain, 2, 2)
+    } finally {
+      await chain.close()
+    }
+  })
+
+  test('reads from the retargeted alias while the ancestor alias is removed and the state file not yet', async () => {
+    await generateAliasChain()
+    const chain = await openDiskChain({ handler, path: `${basePath}/child_2.vhd.alias.vhd` })
+    try {
+      await writeRunningMergeState(['child_1.vhd', 'child_2.vhd'])
+      await moveEveryBlockToAncestor()
+      for (const child of ['child_1.vhd', 'child_2.vhd']) {
+        await handler.rmtree(`${basePath}/data/${child}`)
+        await handler.unlink(`${basePath}/${child}.alias.vhd`)
+      }
+      await VhdAbstract.createAlias(handler, `${basePath}/child_2.vhd.alias.vhd`, `${basePath}/data/ancestor.vhd`)
+      await handler.unlink(`${basePath}/ancestor.vhd.alias.vhd`)
+
+      // the ancestor named by the state file cannot be opened: the retargeted alias of the last disk is enough
+      await assertBlockFilledWith(chain, 3, 3)
+      await assertBlockFilledWith(chain, 5, 0xff)
+      // an intermediate one has neither: its survivor reads through its retargeted alias
+      await assertBlockFilledWith(chain, 2, 2)
+    } finally {
+      await chain.close()
+    }
+  })
+
+  test('fails on a block missing without a merge', async () => {
+    await generateAliasChain()
+    const chain = await openDiskChain({ handler, path: `${basePath}/child_2.vhd.alias.vhd` })
+    try {
+      await handler.unlink(`${basePath}/data/child_2.vhd/blocks/0/3`)
+      // the error of the read itself, not one of the lookups of a merge
+      await assert.rejects(chain.readBlock(3), error => {
+        assert.equal(error.code, 'ENOENT')
+        assert.ok(error.path.endsWith('/data/child_2.vhd/blocks/0/3'), error.path)
+        assert.equal(error.cause, undefined)
+        return true
+      })
+      // still readable, the chain does not swallow the error
+      await assertBlockFilledWith(chain, 2, 2)
+    } finally {
+      await chain.close()
+    }
   })
 })
 
@@ -350,9 +606,12 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
 
     const result = await mergeRemoteDisk.merge(parent, child)
 
-    assert.ok(result.finalDiskSize > 0, 'merged disks should have non-zero size')
+    assert.equal(result.finalSizeOnDisk, await handler.getSizeOnDisk(`${basePath}/child.vhd`))
+
+    assert.ok(result.finalSizeOnDisk > 0, 'merged disks should have non-zero size')
     assert.ok(result.mergedDataSize > 0, 'merged data size should be > 0')
     assert.ok(progressCalls > 0, 'onProgress should have been called')
+    assert.equal(result.isDifferencing, false, 'the merged disk should not be differencing, like its parent')
 
     // Check that ancestor was renamed to child
     const remainingDisks = await handler.list(basePath)
@@ -360,6 +619,27 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
 
     const parentIndexes = parent.getBlockIndexes()
     assert.deepEqual(parentIndexes, expectedIndexes, 'all child blocks should be merged into parent')
+  })
+
+  test('MergeRemoteDisk merges into a differencing parent a disk which stays differencing', async () => {
+    // the parent has its own parent: merging its child into it does not make it a full disk
+    await generateVhd(`${basePath}/ancestor.vhd`, {
+      header: { parentUnicodeName: 'grandAncestor.vhd', parentUuid: uniqueIdBuffer() },
+      blocks: [0, 1],
+    })
+    await generateVhd(`${basePath}/child.vhd`, { blocks: [2, 3] })
+
+    const parent = new RemoteVhdDisk({ handler, path: `${basePath}/ancestor.vhd` })
+    const child = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd` })
+
+    const mergeRemoteDisk = new MergeRemoteDisk(handler, { removeUnused: true })
+
+    await parent.init()
+    await child.init()
+
+    const result = await mergeRemoteDisk.merge(parent, child)
+
+    assert.equal(result.isDifferencing, true)
   })
 
   test('MergeRemoteDisk merges a simple ancestor VHD + child VHD chain', async () => {
@@ -390,7 +670,7 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
     const child1 = new RemoteVhdDisk({ handler, path: `${basePath}/child_1.vhd` })
     const child2 = new RemoteVhdDisk({ handler, path: `${basePath}/child_2.vhd` })
     const child3 = new RemoteVhdDisk({ handler, path: `${basePath}/child_3.vhd` })
-    const childDiskChain = new RemoteVhdDiskChain({ disks: [child1, child2, child3] })
+    const childDiskChain = new RemoteVhdDiskChain({ handler, disks: [child1, child2, child3] })
 
     const mergeRemoteDisk = new MergeRemoteDisk(handler, { onProgress, removeUnused: true })
 
@@ -412,7 +692,7 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
 
     const result = await mergeRemoteDisk.merge(parent, childDiskChain)
 
-    assert.ok(result.finalDiskSize > 0, 'merged disks should have non-zero size')
+    assert.ok(result.finalSizeOnDisk > 0, 'merged disks should have non-zero size')
     assert.ok(result.mergedDataSize > 0, 'merged data size should be > 0')
     assert.ok(progressCalls > 0, 'onProgress should have been called')
 
@@ -450,7 +730,7 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
 
     const result = await mergeRemoteDisk.merge(parent, child)
 
-    assert.ok(result.finalDiskSize > 0, 'merged disks should have non-zero size')
+    assert.ok(result.finalSizeOnDisk > 0, 'merged disks should have non-zero size')
     assert.ok(result.mergedDataSize > 0, 'merged data size should be > 0')
     assert.ok(progressCalls > 0, 'onProgress should have been called')
 
@@ -488,7 +768,7 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
     const parent = new RemoteVhdDisk({ handler, path: `${basePath}/ancestor.vhd.alias.vhd` })
     const child1 = new RemoteVhdDisk({ handler, path: `${basePath}/child_1.vhd.alias.vhd` })
     const child2 = new RemoteVhdDisk({ handler, path: `${basePath}/child_2.vhd.alias.vhd` })
-    const childDiskChain = new RemoteVhdDiskChain({ disks: [child1, child2] })
+    const childDiskChain = new RemoteVhdDiskChain({ handler, disks: [child1, child2] })
 
     const mergeRemoteDisk = new MergeRemoteDisk(handler, { onProgress, removeUnused: true })
 
@@ -505,7 +785,7 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
 
     const result = await mergeRemoteDisk.merge(parent, childDiskChain)
 
-    assert.ok(result.finalDiskSize > 0, 'merged disks should have non-zero size')
+    assert.ok(result.finalSizeOnDisk > 0, 'merged disks should have non-zero size')
     assert.ok(result.mergedDataSize > 0, 'merged data size should be > 0')
     assert.ok(progressCalls > 0, 'onProgress should have been called')
 
@@ -546,7 +826,7 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
 
     const result = await mergeRemoteDisk.merge(parent, child)
 
-    assert.ok(result.finalDiskSize > 0, 'merged disks should have non-zero size')
+    assert.ok(result.finalSizeOnDisk > 0, 'merged disks should have non-zero size')
     assert.ok(result.mergedDataSize > 0, 'merged data size should be > 0')
     assert.ok(progressCalls > 0, 'onProgress should have been called')
 
@@ -587,7 +867,7 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
 
     const result = await mergeRemoteDisk.merge(parent, child)
 
-    assert.ok(result.finalDiskSize > 0, 'merged disks should have non-zero size')
+    assert.ok(result.finalSizeOnDisk > 0, 'merged disks should have non-zero size')
     assert.ok(result.mergedDataSize > 0, 'merged data size should be > 0')
     assert.ok(progressCalls > 0, 'onProgress should have been called')
 
@@ -595,11 +875,33 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
     const remainingDisks = await handler.list(basePath)
     assert.deepEqual(remainingDisks, ['child.vhd.alias.vhd', 'data'])
 
+    // the ancestor is a plain file: it has been moved under `data` to be the target of the alias
     const remainingDatas = await handler.list(basePath + '/data')
-    assert.deepEqual(remainingDatas, [])
+    assert.deepEqual(remainingDatas, ['ancestor.vhd'])
+
+    const aliasPath = `${basePath}/child.vhd.alias.vhd`
+    const dataPath = `${basePath}/data/ancestor.vhd`
+    assert.equal(normalize(await resolveVhdAlias(handler, aliasPath)), normalize(dataPath))
+    assert.equal(
+      result.finalSizeOnDisk,
+      (await handler.getSizeOnDisk(dataPath)) + (await handler.getSizeOnDisk(aliasPath))
+    )
 
     const parentIndexes = parent.getBlockIndexes()
     assert.deepEqual(parentIndexes, expectedIndexes, 'all child blocks should be merged into parent')
+
+    // the merged data are readable through the alias
+    const merged = new RemoteVhdDisk({ handler, path: aliasPath })
+    await merged.init()
+    try {
+      const { data } = await merged.readBlock(2)
+      assert.ok(
+        data.every(byte => byte === 2),
+        'block 2 should come from the child'
+      )
+    } finally {
+      await merged.close()
+    }
   })
 
   test('MergeRemoteDisk merges a alias ancestor VHD directory + alias child VHD directory', async () => {
@@ -628,7 +930,7 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
 
     const result = await mergeRemoteDisk.merge(parent, child)
 
-    assert.ok(result.finalDiskSize > 0, 'merged disks should have non-zero size')
+    assert.ok(result.finalSizeOnDisk > 0, 'merged disks should have non-zero size')
     assert.ok(result.mergedDataSize > 0, 'merged data size should be > 0')
     assert.ok(progressCalls > 0, 'onProgress should have been called')
 
@@ -694,6 +996,55 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
     assert.equal(threw, true, 'merge should throw')
     assert.equal(parentClosed, true, 'parent disk should be closed on error')
     assert.equal(childClosed, true, 'child disk should be closed on error')
+  })
+
+  // A block still in flight once the merge has failed would move its data and rewrite the merge state while the next
+  // merge reads it
+  test('MergeRemoteDisk waits for the blocks in flight before failing', async () => {
+    // two VHD directories: their blocks are merged concurrently
+    await generateVhd(`${basePath}/ancestor.vhd`, { blocks: [0], mode: 'directory', useAlias: true })
+    await generateVhd(`${basePath}/child.vhd`, { blocks: [1, 2], mode: 'directory', useAlias: true })
+
+    const parent = new RemoteVhdDisk({ handler, path: `${basePath}/ancestor.vhd.alias.vhd` })
+    const child = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd.alias.vhd` })
+    await parent.init()
+    await child.init()
+
+    let releaseFirstBlock
+    const firstBlockReleased = new Promise(resolve => {
+      releaseFirstBlock = resolve
+    })
+    let blockInFlight = false
+    let calls = 0
+    const originalMergeBlock = parent.mergeBlock.bind(parent)
+    parent.mergeBlock = async (childDisk, index, isResumingMerge) => {
+      if (++calls === 2) {
+        // released after the microtasks of the failure: `merge()` would close the disks in between if it did not
+        // wait for the first block
+        setImmediate(releaseFirstBlock)
+        throw new Error('simulated write error')
+      }
+      blockInFlight = true
+      try {
+        await firstBlockReleased
+        return await originalMergeBlock(childDisk, index, isResumingMerge)
+      } finally {
+        blockInFlight = false
+      }
+    }
+
+    let blockInFlightAtClose
+    const originalParentClose = parent.close.bind(parent)
+    parent.close = async () => {
+      blockInFlightAtClose = blockInFlight
+      await originalParentClose()
+    }
+
+    const mergeRemoteDisk = new MergeRemoteDisk(handler, { removeUnused: true })
+    await assert.rejects(mergeRemoteDisk.merge(parent, child), { message: 'simulated write error' })
+
+    assert.equal(calls, 2)
+    assert.equal(blockInFlightAtClose, false, 'the disks are closed once the block in flight has settled')
   })
 
   test('mergeRemoteDisk resumes after interruption', async () => {
@@ -767,7 +1118,7 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
     const result = await mergeRemoteDisk.merge(parent2, child2)
 
     // Verify merge completed
-    assert.ok(result.finalDiskSize > 0, 'final disk size should be > 0')
+    assert.ok(result.finalSizeOnDisk > 0, 'final disk size should be > 0')
     assert.ok(result.mergedDataSize > 0, 'merged data size should be > 0')
 
     // Verify state file removed after successful resume
@@ -863,7 +1214,7 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
     const result = await mergeRemoteDisk.merge(parent2, child2)
 
     // Verify merge completed
-    assert.ok(result.finalDiskSize > 0, 'final disk size should be > 0')
+    assert.strictEqual(result.finalSizeOnDisk, undefined, 'the size of a resumed merge is unknown')
     assert.ok(result.mergedDataSize > 0, 'merged data size should be > 0')
 
     // Verify state file removed after successful resume
@@ -906,7 +1257,7 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
     const parent = new RemoteVhdDisk({ handler, path: `${basePath}/ancestor.vhd` })
     const child1 = new RemoteVhdDisk({ handler, path: `${basePath}/child_1.vhd` })
     const child2 = new RemoteVhdDisk({ handler, path: `${basePath}/child_2.vhd` })
-    const childDiskChain = new RemoteVhdDiskChain({ disks: [child1, child2] })
+    const childDiskChain = new RemoteVhdDiskChain({ handler, disks: [child1, child2] })
 
     const mergeRemoteDisk = new MergeRemoteDisk(handler, { removeUnused: true, writeStateDelay: 0 })
 
@@ -946,7 +1297,7 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
     const parent2 = new RemoteVhdDisk({ handler, path: `${basePath}/ancestor.vhd` })
     const child1b = new RemoteVhdDisk({ handler, path: `${basePath}/child_1.vhd` })
     const child2b = new RemoteVhdDisk({ handler, path: `${basePath}/child_2.vhd` })
-    const childDiskChain2 = new RemoteVhdDiskChain({ disks: [child1b, child2b] })
+    const childDiskChain2 = new RemoteVhdDiskChain({ handler, disks: [child1b, child2b] })
 
     assert.ok(await mergeRemoteDisk.isResuming(parent2), 'merge should be resuming')
 
@@ -957,7 +1308,7 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
 
     const result = await mergeRemoteDisk.merge(parent2, childDiskChain2)
 
-    assert.ok(result.finalDiskSize > 0, 'final disk size should be > 0')
+    assert.ok(result.finalSizeOnDisk > 0, 'final disk size should be > 0')
 
     assert.equal(
       (await handler.list(basePath)).includes(stateFileName),
@@ -1046,6 +1397,281 @@ describe('tests MergeRemoteDisk', { concurrency: 1 }, () => {
 
     const parentIndexes = parent.getBlockIndexes()
     assert.deepEqual(parentIndexes, expectedIndexes, 'all child blocks should be merged into parent')
+  })
+
+  test('mergeRemoteDisk merge on a parent with a size computes the correct size', async () => {
+    // Create ancestor and child VHDs
+    await generateVhd(`${basePath}/ancestor.vhd`, { blocks: [0, 1], mode: 'directory', useAlias: true })
+    await generateVhd(`${basePath}/child.vhd`, { blocks: [2, 3], mode: 'directory', useAlias: true })
+
+    const parent = new RemoteVhdDisk({ handler, path: `${basePath}/ancestor.vhd.alias.vhd` })
+    const child = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd.alias.vhd` })
+
+    const mergeRemoteDisk = new MergeRemoteDisk(handler, { removeUnused: true })
+
+    const isResumingMerge = await mergeRemoteDisk.isResuming(parent)
+
+    await parent.init({ force: isResumingMerge })
+    await child.init({ force: isResumingMerge })
+
+    assert.strictEqual(typeof (await parent.readSizeOnDisk()), 'number')
+
+    const result = await mergeRemoteDisk.merge(parent, child)
+
+    assert.equal(
+      result.finalSizeOnDisk,
+      (await getFullSize(handler, `${basePath}/data/ancestor.vhd`)) +
+        (await handler.getSizeOnDisk(`${basePath}/child.vhd.alias.vhd`))
+    )
+
+    const resultingDisk = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd.alias.vhd` })
+    await resultingDisk.init()
+
+    assert.strictEqual(
+      await resultingDisk.readSizeOnDisk(),
+      await getFullSize(handler, `${basePath}/data/ancestor.vhd`)
+    )
+  })
+
+  test('mergeRemoteDisk merge on a parent without a size has undefined size', async () => {
+    // Create ancestor and child VHDs
+    await generateVhd(`${basePath}/ancestor.vhd`, {
+      blocks: [0, 1],
+      mode: 'directory',
+      useAlias: true,
+      writeSize: false,
+    })
+    await generateVhd(`${basePath}/child.vhd`, { blocks: [2, 3], mode: 'directory', useAlias: true, writeSize: false })
+
+    const parent = new RemoteVhdDisk({ handler, path: `${basePath}/ancestor.vhd.alias.vhd` })
+    const child = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd.alias.vhd` })
+
+    const mergeRemoteDisk = new MergeRemoteDisk(handler, { removeUnused: true })
+
+    const isResumingMerge = await mergeRemoteDisk.isResuming(parent)
+
+    await parent.init({ force: isResumingMerge })
+    await child.init({ force: isResumingMerge })
+
+    assert.strictEqual(await parent.readSizeOnDisk(), undefined)
+
+    const result = await mergeRemoteDisk.merge(parent, child)
+
+    assert.equal(result.finalSizeOnDisk, undefined)
+
+    const resultingDisk = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd.alias.vhd` })
+    await resultingDisk.init()
+
+    assert.strictEqual(await resultingDisk.readSizeOnDisk(), undefined)
+  })
+
+  test('mergeRemoteDisk merge on a parent with a size does not recompute it', async t => {
+    await generateVhd(`${basePath}/ancestor.vhd`, { blocks: [0, 1], mode: 'directory', useAlias: true })
+    await generateVhd(`${basePath}/child.vhd`, { blocks: [1, 2], mode: 'directory', useAlias: true })
+
+    const parent = new RemoteVhdDisk({ handler, path: `${basePath}/ancestor.vhd.alias.vhd` })
+    const child = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd.alias.vhd` })
+
+    const mergeRemoteDisk = new MergeRemoteDisk(handler, { removeUnused: true })
+
+    const isResumingMerge = await mergeRemoteDisk.isResuming(parent)
+
+    await parent.init({ force: isResumingMerge })
+    await child.init({ force: isResumingMerge })
+
+    // listing and stating every block is what the stored size avoids
+    const list = t.mock.method(handler, 'list')
+
+    const result = await mergeRemoteDisk.merge(parent, child)
+
+    assert.equal(list.mock.callCount(), 0, 'the size should be updated, not recomputed')
+    assert.equal(
+      result.finalSizeOnDisk,
+      (await getFullSize(handler, `${basePath}/data/ancestor.vhd`)) +
+        (await handler.getSizeOnDisk(`${basePath}/child.vhd.alias.vhd`))
+    )
+  })
+
+  // the size on disk is only informative: failing to measure it must not fail the merge
+  for (const [failure, mockFailure] of [
+    [
+      'reading the size',
+      (t, parent) =>
+        t.mock.method(parent, 'readSizeOnDisk', async () => {
+          throw new Error('read failure')
+        }),
+    ],
+    [
+      'saving the size',
+      (t, parent) =>
+        t.mock.method(parent, 'saveSizeOnDisk', async () => {
+          throw new Error('save failure')
+        }),
+    ],
+    [
+      'measuring the alias',
+      t => {
+        const getSizeOnDisk = handler.getSizeOnDisk.bind(handler)
+        t.mock.method(handler, 'getSizeOnDisk', async path => {
+          if (path.endsWith('child.vhd.alias.vhd')) {
+            throw new Error('stat failure')
+          }
+          return getSizeOnDisk(path)
+        })
+      },
+    ],
+  ]) {
+    test(`mergeRemoteDisk merges and has undefined size when ${failure} fails`, async t => {
+      await generateVhd(`${basePath}/ancestor.vhd`, { blocks: [0, 1], mode: 'directory', useAlias: true })
+      await generateVhd(`${basePath}/child.vhd`, { blocks: [2, 3], mode: 'directory', useAlias: true })
+
+      const parent = new RemoteVhdDisk({ handler, path: `${basePath}/ancestor.vhd.alias.vhd` })
+      const child = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd.alias.vhd` })
+
+      const mergeRemoteDisk = new MergeRemoteDisk(handler, { removeUnused: true })
+
+      await parent.init()
+      await child.init()
+
+      mockFailure(t, parent)
+
+      const result = await mergeRemoteDisk.merge(parent, child)
+
+      if (failure === 'saving the size') {
+        // the size known in memory is still returned, but it is not stored
+        assert.equal(typeof result.finalSizeOnDisk, 'number')
+      } else {
+        assert.equal(result.finalSizeOnDisk, undefined)
+      }
+
+      t.mock.restoreAll()
+
+      const resultingDisk = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd.alias.vhd` })
+      await resultingDisk.init()
+      try {
+        for (const blockId of [0, 1, 2, 3]) {
+          assert.ok(resultingDisk.hasBlock(blockId), `block ${blockId} should be merged`)
+        }
+        if (failure !== 'measuring the alias') {
+          assert.equal(await resultingDisk.readSizeOnDisk(), undefined, 'no valid size.json should be stored')
+        }
+      } finally {
+        await resultingDisk.close()
+      }
+    })
+  }
+
+  test('mergeRemoteDisk merge on a parent with a stale size has undefined size', async () => {
+    await generateVhd(`${basePath}/ancestor.vhd`, { blocks: [0, 1], mode: 'directory', useAlias: true })
+    await generateVhd(`${basePath}/child.vhd`, { blocks: [2, 3], mode: 'directory', useAlias: true })
+
+    // like a merge done by a version which does not know size.json: a block is added and the footer takes the UUID
+    // of the merged child, but size.json is not updated
+    const { value: ancestor, dispose } = await VhdDirectory.open(handler, `${basePath}/data/ancestor.vhd`, {
+      flags: 'r+',
+    })
+    try {
+      await ancestor.readBlockAllocationTable()
+      await ancestor.writeEntireBlock({ id: 4, buffer: Buffer.alloc(2 * 1024 * 1024 + 512, 4) })
+      await ancestor.writeBlockAllocationTable()
+      ancestor.footer.uuid = uniqueIdBuffer()
+      await ancestor.writeFooter()
+    } finally {
+      await dispose()
+    }
+
+    const parent = new RemoteVhdDisk({ handler, path: `${basePath}/ancestor.vhd.alias.vhd` })
+    const child = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd.alias.vhd` })
+
+    const mergeRemoteDisk = new MergeRemoteDisk(handler, { removeUnused: true })
+
+    const isResumingMerge = await mergeRemoteDisk.isResuming(parent)
+
+    await parent.init({ force: isResumingMerge })
+    await child.init({ force: isResumingMerge })
+
+    assert.strictEqual(await parent.readSizeOnDisk(), undefined, 'a stale size must not be trusted')
+
+    const result = await mergeRemoteDisk.merge(parent, child)
+
+    assert.equal(result.finalSizeOnDisk, undefined)
+
+    const resultingDisk = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd.alias.vhd` })
+    await resultingDisk.init()
+
+    assert.strictEqual(await resultingDisk.readSizeOnDisk(), undefined)
+  })
+
+  test('mergeRemoteDisk resumes after interruption has undefined size', async () => {
+    // Create parent and child VHDs
+    await generateVhd(`${basePath}/ancestor.vhd`, { blocks: [0, 1], mode: 'directory', useAlias: true })
+    await generateVhd(`${basePath}/child.vhd`, {
+      blocks: [2, 3, 4, 5, 6, 7, 8, 9, 10],
+      mode: 'directory',
+      useAlias: true,
+    })
+
+    const parent = new RemoteVhdDisk({ handler, path: `${basePath}/ancestor.vhd.alias.vhd` })
+    const child = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd.alias.vhd` })
+
+    const mergeRemoteDisk = new MergeRemoteDisk(handler, { removeUnused: true, writeStateDelay: 0 })
+
+    let isResuming = await mergeRemoteDisk.isResuming(parent)
+
+    assert.ok(!isResuming, 'merge is not resuming')
+
+    await parent.init({ force: isResuming })
+    await child.init({ force: isResuming })
+
+    // Track merge progress
+    let blocksMerged = 0
+    const originalMergeBlock = parent.mergeBlock.bind(parent)
+
+    // Make mergeBlock fail on the second block
+    parent.mergeBlock = async (childDisk, index, isResumingMerge) => {
+      if (blocksMerged === 5) {
+        throw new Error('simulated interruption')
+      }
+      blocksMerged++
+      return originalMergeBlock(childDisk, index, isResumingMerge)
+    }
+
+    // First merge attempt should throw
+    let threw = false
+    try {
+      await mergeRemoteDisk.merge(parent, child)
+    } catch (err) {
+      threw = true
+      assert.equal(err.message, 'simulated interruption')
+    }
+    assert.equal(threw, true, 'merge should throw on simulated interruption')
+
+    // Verify that state file exists
+    assert.ok(
+      (await handler.list(dirname(parent.getPath()))).includes(`.${basename(parent.getPath())}.merge.json`),
+      'merge state file should exist after failure'
+    )
+
+    // Recreate new remoteDisks to simulate a new operation
+    const parent2 = new RemoteVhdDisk({ handler, path: `${basePath}/ancestor.vhd.alias.vhd` })
+    const child2 = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd.alias.vhd` })
+
+    isResuming = await mergeRemoteDisk.isResuming(parent)
+
+    assert.ok(isResuming, 'merge is resuming')
+
+    await parent2.init({ force: isResuming })
+    await child2.init({ force: isResuming })
+
+    // Resume merge
+    const result = await mergeRemoteDisk.merge(parent2, child2)
+
+    assert.equal(result.finalSizeOnDisk, undefined)
+
+    const resultingDisk = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd.alias.vhd` })
+    await resultingDisk.init()
+
+    assert.strictEqual(await resultingDisk.readSizeOnDisk(), undefined)
   })
 })
 
@@ -1138,7 +1764,7 @@ describe('benchmark MergeRemoteDisk', { concurrency: 1 }, () => {
     const parent = new RemoteVhdDisk({ handler, path: `${basePath}/ancestor.vhd.alias.vhd` })
     // Replicate _mergeVhdChain exactly: child disks are wrapped in a RemoteVhdDiskChain
     const childDisk = new RemoteVhdDisk({ handler, path: `${basePath}/child.vhd.alias.vhd` })
-    const childChain = new RemoteVhdDiskChain({ disks: [childDisk] })
+    const childChain = new RemoteVhdDiskChain({ handler, disks: [childDisk] })
 
     const mergeRemoteDisk = new MergeRemoteDisk(handler, { removeUnused: true })
     // init pattern matches _mergeVhdChain: parent individually, chain for all children

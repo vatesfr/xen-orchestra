@@ -3,10 +3,11 @@
     <UiTitle>
       {{ t('storage-repositories') }}
       <template #action>
+        <slot name="title-actions" />
         <UiLink size="medium" :href>{{ t('configure-in-xo-5') }}</UiLink>
       </template>
     </UiTitle>
-    <VtsQueryBuilder v-model="filter" :schema />
+    <VtsQueryBuilder v-bind="searchBindings" :schema />
     <div class="container">
       <VtsTable :state :pagination-bindings sticky="right">
         <thead>
@@ -14,11 +15,11 @@
             <HeadCells />
           </tr>
         </thead>
-        <tbody>
-          <VtsRow v-for="sr of paginatedSrs" :key="sr.id" :selected="selectedSrId === sr.id">
+        <VtsTableBody v-slot="{ item: sr }" :items="paginatedSrs" :get-item-id="sr => sr.id">
+          <VtsRow :selected="selectedSrId === sr.id">
             <BodyCells :key="getSrPbdsSignature(sr, scope)" :item="sr" />
           </VtsRow>
-        </tbody>
+        </VtsTableBody>
       </VtsTable>
     </div>
   </div>
@@ -27,6 +28,7 @@
 <script setup lang="ts">
 import { useSrConnection } from '@/modules/storage-repository/composables/use-sr-connection.composable.ts'
 import { useSrDelete } from '@/modules/storage-repository/composables/use-sr-delete.composable.ts'
+import { useSrQueryBuilder } from '@/modules/storage-repository/composables/use-sr-query-builder.composable.ts'
 import { useGetPbdsInScope, useXoSrUtils } from '@/modules/storage-repository/composables/xo-sr-utils.composable.ts'
 import {
   useXoSrCollection,
@@ -38,18 +40,17 @@ import type { SrScope } from '@core/types/storage-repository.type.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
 import { icon } from '@core/icons'
-import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
-import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableSort } from '@core/packages/table'
 import { useSrColumns } from '@core/tables/column-sets/sr-columns.ts'
-import { useBooleanSchema } from '@core/utils/query-builder/use-boolean-schema.ts'
-import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
 import { shouldShowTargetCount } from '@core/utils/sr.utils.ts'
+import { getUsageRatio } from '@core/utils/usage-ratio.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -65,6 +66,10 @@ const {
   error?: boolean
 }>()
 
+defineSlots<{
+  'title-actions'(): any
+}>()
+
 const { t } = useI18n()
 
 const { buildXo5Route } = useXoRoutes()
@@ -74,18 +79,9 @@ const selectedSrId = useRouteQuery('id')
 
 const { isDefaultSr } = useXoSrCollection()
 
-const { filter, items: filteredSrs } = useQueryBuilderFilter('sr', () => rawSrs)
+const { getSrAccessModeLabel } = useXoSrUtils()
 
-const schema = useQueryBuilderSchema<FrontXoSr>({
-  '': useStringSchema(t('any-property')),
-  name_label: useStringSchema(t('name')),
-  name_description: useStringSchema(t('description')),
-  SR_type: useStringSchema(t('storage-format')),
-  shared: useBooleanSchema(t('access-mode'), {
-    true: t('shared'),
-    false: t('local'),
-  }),
-})
+const { items: filteredSrs, searchBindings, schema } = useSrQueryBuilder('sr', () => rawSrs)
 
 const state = useTableState({
   busy: () => busy,
@@ -97,8 +93,6 @@ const state = useTableState({
         ? { type: 'no-result' }
         : false,
 })
-
-const { pageRecords: paginatedSrs, paginationBindings } = usePagination('srs', filteredSrs)
 
 const { getSrPbdsSignature } = useGetPbdsInScope()
 
@@ -113,13 +107,28 @@ function getPrimaryIcon(sr: FrontXoSr) {
   }
 }
 
+const srSort = useTableSort({
+  sortBy: {
+    storageRepository: (sr: FrontXoSr) => sr.name_label,
+    description: (sr: FrontXoSr) => sr.name_description,
+    storageFormat: (sr: FrontXoSr) => sr.SR_type,
+    accessMode: (sr: FrontXoSr) => getSrAccessModeLabel(sr),
+    usedSpace: (sr: FrontXoSr) => getUsageRatio(sr.physical_usage, sr.size),
+  },
+  defaultSort: { columnId: 'storageRepository', direction: 'asc' },
+  queryParam: 'srs.sort',
+})
+
+const { pageRecords: paginatedSrs, paginationBindings } = usePagination('srs', filteredSrs, { sort: srSort })
+
 const { HeadCells, BodyCells } = useSrColumns({
+  exclude: ['checkbox'],
   body: (sr: FrontXoSr) => {
     const rightIcon = computed(() => getPrimaryIcon(sr))
 
-    const { srStatusIcon, getSrAccessModeLabel } = useXoSrUtils(sr, () => scope)
+    const { srStatusIcon } = useXoSrUtils(sr, () => scope)
 
-    const { deleteSrs, canDeleteSrs, isDeletingSrs } = useSrDelete(() => [sr])
+    const { deleteSrs, canDeleteSrs, isDeletingSrs, isDeleteSrsRestricted } = useSrDelete(() => [sr])
 
     const {
       connectSrs,
@@ -130,6 +139,8 @@ const { HeadCells, BodyCells } = useSrColumns({
       isDisconnectingSrs,
       connectSrsErrorMessage,
       disconnectSrsErrorMessage,
+      isConnectSrsRestricted,
+      isDisconnectSrsRestricted,
       connectionTargetCount,
       disconnectionTargetCount,
     } = useSrConnection({
@@ -171,6 +182,7 @@ const { HeadCells, BodyCells } = useSrColumns({
               onClick: () => connectSrs(),
               busy: isConnectingSrs.value,
               disabled: !canConnectSrs.value,
+              restricted: isConnectSrsRestricted.value,
               hint: connectSrsErrorMessage.value,
             },
             {
@@ -179,6 +191,7 @@ const { HeadCells, BodyCells } = useSrColumns({
               onClick: () => disconnectSrs(),
               busy: isDisconnectingSrs.value,
               disabled: !canDisconnectSrs.value,
+              restricted: isDisconnectSrsRestricted.value,
               hint: disconnectSrsErrorMessage.value,
             },
             {
@@ -186,12 +199,15 @@ const { HeadCells, BodyCells } = useSrColumns({
               icon: 'action:delete',
               onClick: () => deleteSrs(),
               disabled: !canDeleteSrs.value,
+              restricted: isDeleteSrsRestricted.value,
               busy: isDeletingSrs.value,
+              accent: 'danger',
             },
           ],
         }),
     }
   },
+  sort: srSort,
 })
 </script>
 

@@ -84,6 +84,15 @@ export const getDefaultSchedule = () => ({
 })
 
 /**
+ * Temporary ID shared by schedule configuration and settings when creating a backup job.
+ *
+ * xo-server replaces it with the schedule's real ID.
+ * It must not be empty ('') because '' is the key of the general settings and
+ * REST API refuses it for a schedule.
+ */
+export const TEMPORARY_SCHEDULE_ID = 'temporary-schedule-id'
+
+/**
  * Simple delay function.
  *
  * @param {number} ms - Milliseconds to delay
@@ -343,6 +352,21 @@ export function findTaskByMessage(logEntry, message) {
   }
 
   return search(logEntry.tasks || [])
+}
+
+/**
+ * Finds the first info matching a given message name in a backup log entry.
+ *
+ * Only the infos of the log itself are searched: the infos emitted on the root
+ * task are merged into it (see `taskFormatAdapter()` in
+ * xo-server/src/xo-mixins/backups-ng-logs.mjs).
+ *
+ * @param {Object} logEntry - Backup log entry from XenOrchestra
+ * @param {string} message - Info message to search for (e.g., 'vms', 'synchronized snapshot')
+ * @returns {Object|null} The matching info or null if not found
+ */
+export function findInfoByMessage(logEntry, message) {
+  return logEntry.infos?.find(info => info.message === message) ?? null
 }
 
 // =============================================================================

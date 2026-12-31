@@ -12,8 +12,10 @@
       prop('size').type('ButtonSize').enum('small', 'medium').preset('medium').required().widget(),
       prop('busy').bool().widget(),
       prop('disabled').bool().widget().ctx(),
+      prop('restricted').bool().widget(),
       prop('lockIcon').bool().widget(),
       iconProp('leftIcon'),
+      iconProp('rightIcon'),
       setting('label').preset('Click me').widget(),
     ]"
     :presets="{

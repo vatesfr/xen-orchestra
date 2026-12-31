@@ -7,7 +7,10 @@ import { CONNECTION_ACTION } from '@core/types/connection.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import type { MaybeRefOrGetter } from 'vue'
 
-export function useVbdConnection(options: { vbds: MaybeRefOrGetter<FrontXoVbd[]>; vm: MaybeRefOrGetter<FrontXoVm> }) {
+export function useVbdConnection(options: {
+  vbds: MaybeRefOrGetter<FrontXoVbd[]>
+  vm: MaybeRefOrGetter<FrontXoVm | undefined>
+}) {
   const vbds = toComputed(options.vbds)
   const vm = toComputed(options.vm)
 
@@ -16,6 +19,7 @@ export function useVbdConnection(options: { vbds: MaybeRefOrGetter<FrontXoVbd[]>
     canRun: canConnectVbds,
     isRunning: isConnectingVbds,
     errorMessage: connectVbdsErrorMessage,
+    isRestricted: isConnectVbdsRestricted,
   } = useXoVbdConnectJob(vbds, vm)
 
   const {
@@ -23,6 +27,7 @@ export function useVbdConnection(options: { vbds: MaybeRefOrGetter<FrontXoVbd[]>
     canRun: canDisconnectVbds,
     isRunning: isDisconnectingVbds,
     errorMessage: disconnectVbdsErrorMessage,
+    isRestricted: isDisconnectVbdsRestricted,
   } = useXoVbdDisconnectJob(vbds, vm)
 
   const { open } = useOverlay({
@@ -40,13 +45,7 @@ export function useVbdConnection(options: { vbds: MaybeRefOrGetter<FrontXoVbd[]>
         count: vbds.value.length,
       },
       events: {
-        onConfirm: async () => {
-          try {
-            await runConnect()
-          } catch (error) {
-            console.error('Error when connecting VBD:', error)
-          }
-        },
+        onConfirm: () => runConnect({ detached: true }),
       },
     })
   }
@@ -58,13 +57,7 @@ export function useVbdConnection(options: { vbds: MaybeRefOrGetter<FrontXoVbd[]>
         count: vbds.value.length,
       },
       events: {
-        onConfirm: async () => {
-          try {
-            await runDisconnect()
-          } catch (error) {
-            console.error('Error when disconnecting VBD:', error)
-          }
-        },
+        onConfirm: () => runDisconnect({ detached: true }),
       },
     })
   }
@@ -78,5 +71,7 @@ export function useVbdConnection(options: { vbds: MaybeRefOrGetter<FrontXoVbd[]>
     isDisconnectingVbds,
     connectVbdsErrorMessage,
     disconnectVbdsErrorMessage,
+    isConnectVbdsRestricted,
+    isDisconnectVbdsRestricted,
   }
 }

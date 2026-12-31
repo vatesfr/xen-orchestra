@@ -23,6 +23,10 @@ const SMART_REBOOT_SUSPENDING_VM_OPERATIONS: Partial<VM_OPERATIONS>[] = [
   VM_OPERATIONS.HARD_SHUTDOWN,
 ]
 
+export function isHostRunning(host: FrontXoHost) {
+  return host.power_state === HOST_POWER_STATE.RUNNING
+}
+
 export function isHostOperationPending(
   host: FrontXoHost,
   operations: HOST_ALLOWED_OPERATIONS[] | HOST_ALLOWED_OPERATIONS
@@ -92,5 +96,19 @@ export function getHostRamProvisioning(host: FrontXoHost): { total: SizeInfo; us
 }
 
 export function getHostIcon(host: FrontXoHost | undefined) {
+  if (host === undefined) {
+    return objectIcon('host', 'unknown')
+  }
+
+  if (getHostPendingStateOperation(host) !== undefined) {
+    return objectIcon('host', 'busy')
+  }
+
   return objectIcon('host', getHostState(host))
+}
+
+export type HostQuickAction = 'new-vm' | 'start' | 'shutdown' | 'reboot'
+
+export function getHostQuickActions(host: FrontXoHost): HostQuickAction[] {
+  return host.power_state === HOST_POWER_STATE.RUNNING ? ['new-vm', 'shutdown', 'reboot'] : ['new-vm', 'start']
 }

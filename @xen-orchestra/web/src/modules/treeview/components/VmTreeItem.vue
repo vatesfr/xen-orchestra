@@ -3,36 +3,19 @@
     <UiTreeItemLabel :route="`/vm/${leaf.data.id}`" no-indent>
       {{ leaf.data.name_label }}
       <template #icon>
-        <VtsObjectIcon
-          v-tooltip="leaf.data.power_state"
-          :state="leaf.data.power_state.toLocaleLowerCase() as POWER_STATE"
-          size="medium"
-          type="vm"
-        />
+        <VtsIcon :name="vmIcon" :tooltip="vmIconTooltip" size="medium" />
       </template>
       <template #addons>
         <UiLoader
-          v-if="isChangingState"
+          v-if="isDeleting || hasPendingOperation"
           v-tooltip="{
             placement: 'top',
-            content: currentOperation,
+            content: isDeleting ? t('operation:destroy') : currentOperation,
           }"
         />
-        <MenuList placement="bottom-start">
-          <template #trigger="{ open }">
-            <UiButtonIcon
-              v-tooltip="{
-                placement: 'top',
-                content: t('quick-actions'),
-              }"
-              icon="action:more-actions"
-              accent="brand"
-              size="small"
-              @click="open($event)"
-            />
-          </template>
+        <VtsActionsMenu :key="leaf.data.id" :disabled="isDeleting" placement="bottom-start">
           <VmActions :vm="leaf.data" />
-        </MenuList>
+        </VtsActionsMenu>
       </template>
     </UiTreeItemLabel>
   </VtsTreeItem>
@@ -42,21 +25,34 @@
 import type { VmLeaf } from '@/modules/treeview/types/tree.type.ts'
 import VmActions from '@/modules/vm/components/actions/VmActions.vue'
 import { useXoVmUtils } from '@/modules/vm/composables/xo-vm-utils.composable.ts'
-import type { POWER_STATE } from '@core/types/power-state.type.ts'
-import MenuList from '@core/components/menu/MenuList.vue'
-import VtsObjectIcon from '@core/components/object-icon/VtsObjectIcon.vue'
+import { useXoVmDeleteJob } from '@/modules/vm/jobs/xo-vm-delete.job.ts'
+import { getVmIcon } from '@/modules/vm/utils/xo-vm.util.ts'
+import VtsIcon from '@core/components/icon/VtsIcon.vue'
+import VtsActionsMenu from '@core/components/menu/VtsActionsMenu.vue'
 import VtsTreeItem from '@core/components/tree/VtsTreeItem.vue'
-import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import UiLoader from '@core/components/ui/loader/UiLoader.vue'
 import UiTreeItemLabel from '@core/components/ui/tree-item-label/UiTreeItemLabel.vue'
 import { vTooltip } from '@core/directives/tooltip.directive.ts'
+import { objectIcon } from '@core/icons'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { leaf } = defineProps<{
+const { leaf, removed } = defineProps<{
   leaf: VmLeaf
+  removed: boolean
 }>()
 
 const { t } = useI18n()
 
-const { isChangingState, currentOperation } = useXoVmUtils(() => leaf.data)
+const { powerState, hasPendingOperation, currentOperation, iconTooltip } = useXoVmUtils(() => leaf.data)
+
+const { isRunning: isDeleteRunning } = useXoVmDeleteJob(() => leaf.data)
+
+const isDeleting = computed(() => removed || isDeleteRunning.value)
+
+const vmIcon = computed(() => (isDeleting.value ? objectIcon('vm', 'busy') : getVmIcon(leaf.data)))
+
+const vmIconTooltip = computed(() =>
+  isDeleting.value ? t('operation:destroy') : iconTooltip.value || powerState.value.text
+)
 </script>
