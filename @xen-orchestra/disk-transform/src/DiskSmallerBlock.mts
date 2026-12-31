@@ -1,4 +1,3 @@
-import assert, { throws } from 'node:assert'
 import { RandomAccessDisk, type Disk, type DiskBlock } from './Disk.mjs'
 import { DiskPassthrough } from './DiskPassthrough.mjs'
 
@@ -11,16 +10,17 @@ export class DiskSmallerBlock extends DiskPassthrough {
 
   constructor(source: Disk, blockSize: number) {
     super(source)
-    assert.ok(
-      blockSize <= source.getBlockSize(),
-      `target block size ${blockSize} must be smaller than the source block size ${source.getBlockSize()} `
-    )
+    if (blockSize > source.getBlockSize()) {
+      throw new Error(
+        `target block size ${blockSize} must be smaller than the source block size ${source.getBlockSize()} `
+      )
+    }
 
-    assert.strictEqual(
-      source.getBlockSize() % blockSize,
-      0,
-      `source block size ${blockSize} must be a multiple of the target block size ${source.getBlockSize()} `
-    )
+    if (source.getBlockSize() % blockSize !== 0) {
+      throw new Error(
+        `source block size ${blockSize} must be a multiple of the target block size ${source.getBlockSize()} `
+      )
+    }
     this.#blockSize = blockSize
     this.#blockRatio = source.getBlockSize() / blockSize
     this.#maxBlockIndex = Math.ceil(this.getVirtualSize() / this.getBlockSize())

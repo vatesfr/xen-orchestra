@@ -1,4 +1,3 @@
-import assert from 'node:assert'
 import { DiskBlock, RandomAccessDisk } from './Disk.mjs'
 import { RandomDiskPassthrough } from './DiskPassthrough.mjs'
 import { DiskChain } from './DiskChain.mjs'
@@ -14,16 +13,17 @@ export class DiskLargerBlock extends RandomAccessDisk {
   constructor(source: RandomAccessDisk, blockSize: number) {
     super()
     this.#source = source
-    assert.ok(
-      blockSize >= source.getBlockSize(),
-      `target block size ${blockSize} must be bigger than the source block size ${source.getBlockSize()} `
-    )
+    if (blockSize < source.getBlockSize()) {
+      throw new Error(
+        `target block size ${blockSize} must be bigger than the source block size ${source.getBlockSize()} `
+      )
+    }
 
-    assert.strictEqual(
-      blockSize % source.getBlockSize(),
-      0,
-      `target block size ${blockSize} must be a multiple of the source block size ${source.getBlockSize()} `
-    )
+    if (blockSize % source.getBlockSize() !== 0) {
+      throw new Error(
+        `target block size ${blockSize} must be a multiple of the source block size ${source.getBlockSize()} `
+      )
+    }
     this.#blockSize = blockSize
   }
   openSource(): Promise<RandomAccessDisk> {

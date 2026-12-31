@@ -74,14 +74,17 @@
 - @xen-orchestra/acl minor
 - @xen-orchestra/backup-archive patch
 - @xen-orchestra/backups minor
+- @xen-orchestra/disk-transform patch
 - @xen-orchestra/mixins patch
 - @xen-orchestra/proxy minor
 - @xen-orchestra/qa-test minor
+- @xen-orchestra/qcow2 patch
 - @xen-orchestra/rest-api minor
 - @xen-orchestra/web minor
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi patch
 - complex-matcher minor
+- vhd-lib minor
 - xen-api patch
 - xo-server minor
 - xo-server-backup-reports patch

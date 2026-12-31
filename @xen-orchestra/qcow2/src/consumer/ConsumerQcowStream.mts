@@ -1,6 +1,5 @@
 import { DiskLargerBlock, DiskSmallerBlock, Disk, RandomAccessDisk, DiskBlock } from '@xen-orchestra/disk-transform'
-import assert from 'node:assert'
-import { Readable } from 'node:stream'
+import type { Readable } from 'node:stream'
 
 // QCOW2 constants based on specification:
 // in ./docs/qcow2.rst
@@ -48,7 +47,9 @@ export class QcowStreamGenerator {
     } else {
       this.#disk = disk
     }
-    assert.strictEqual(this.#disk.getBlockSize(), CLUSTER_SIZE)
+    if (this.#disk.getBlockSize() !== CLUSTER_SIZE) {
+      throw new Error(`Expecting a block size of ${CLUSTER_SIZE}, got ${this.#disk.getBlockSize()}`)
+    }
   }
 
   /**
@@ -59,6 +60,12 @@ export class QcowStreamGenerator {
   *#trackAndYield(buffer: Buffer): Generator<Buffer, void, unknown> {
     this.#offset += buffer.length
     yield buffer
+  }
+
+  #checkOffset(expected: number, step: string): void {
+    if (this.#offset !== expected) {
+      throw new Error(`Expecting offset ${expected} after the ${step}, got ${this.#offset}`)
+    }
   }
 
   /**
@@ -91,7 +98,7 @@ export class QcowStreamGenerator {
     const groupHasData = new Uint8Array(nbL1Entries)
     let nbAllocatedBlocks = 0
 
-    let lastYield = process.hrtime.bigint()
+    let lastYield = performance.now()
     for (let i = 0; i < nbTotalBlocks; i++) {
       if (disk.hasBlock(i)) {
         bitmap[i >> 3] |= 1 << (i & 7)
@@ -101,10 +108,10 @@ export class QcowStreamGenerator {
       // check the clock every 65536 blocks: cheap enough to not affect throughput, frequent
       // enough to keep a single stretch of synchronous work under ~15ms
       if ((i & 0xffff) === 0) {
-        const now = process.hrtime.bigint()
-        if (Number(now - lastYield) / 1e6 > 15) {
-          await new Promise(resolve => setImmediate(resolve))
-          lastYield = process.hrtime.bigint()
+        const now = performance.now()
+        if (now - lastYield > 15) {
+          await new Promise(resolve => setTimeout(resolve))
+          lastYield = performance.now()
           signal?.throwIfAborted()
         }
       }
@@ -198,7 +205,7 @@ export class QcowStreamGenerator {
 
     // Write L1 entries pointing to L2 tables
     for (let i = 0; i < nbRefCountClusters; i++) {
-      l1Table.writeBigUint64BE(BigInt(l2Offset), i * 8)
+      l1Table.writeBigUInt64BE(BigInt(l2Offset), i * 8)
       l2Offset += CLUSTER_SIZE
     }
     yield* this.#trackAndYield(l1Table)
@@ -247,7 +254,7 @@ export class QcowStreamGenerator {
     // First pass: determine which L2 tables are needed
     for (let i = 0; i < nbL1Entries; i++) {
       if (groupHasData[i]) {
-        l1Table.writeBigUint64BE(BigInt(l2Offset) | QCOW_OFLAG_COPIED, i * 8)
+        l1Table.writeBigUInt64BE(BigInt(l2Offset) | QCOW_OFLAG_COPIED, i * 8)
         l2Offset += CLUSTER_SIZE
       }
     }
@@ -269,7 +276,7 @@ export class QcowStreamGenerator {
 
         if (hasBlock(blockIndex)) {
           // Write cluster offset with COPIED flag
-          l2Table.writeBigUint64BE(BigInt(dataClusterOffset) | QCOW_OFLAG_COPIED, j * 8)
+          l2Table.writeBigUInt64BE(BigInt(dataClusterOffset) | QCOW_OFLAG_COPIED, j * 8)
           dataClusterOffset += CLUSTER_SIZE
         }
       }
@@ -279,11 +286,10 @@ export class QcowStreamGenerator {
   }
 
   /**
-   * Creates a Readable stream from the generator
-   * @param signal Optional AbortSignal to cancel the stream
-   * @returns Readable stream with optional length property
+   * Computes the size of the file and creates the generator of its content, without any Node API except `Buffer`
+   * @param signal Optional AbortSignal to cancel the generation
    */
-  async stream(signal?: AbortSignal): Promise<WithLength<Readable>> {
+  async generate(signal?: AbortSignal): Promise<{ length: number; chunks: AsyncGenerator<Buffer, void, unknown> }> {
     const disk = this.#disk
     // Single cooperative pass over every block: builds the presence bitmap/summary and the
     // allocated block count, reused by both the size computations below and the addressing
@@ -298,7 +304,7 @@ export class QcowStreamGenerator {
     const header = getAlignedBuffer(1)
     header.writeUint32BE(0x514649fb, 0) // Magic ('QFI\xfb')
     header.writeUint32BE(2, 4) // Version 2
-    header.writeBigUint64BE(0n, 8) // backing_file_offset (none)
+    header.writeBigUInt64BE(0n, 8) // backing_file_offset (none)
     header.writeUInt32BE(0, 16) // backing_file_size (none)
     header.writeUInt32BE(Math.log2(CLUSTER_SIZE), 20) // cluster_bits
     header.writeBigUInt64BE(BigInt(nbTotalBlocks * disk.getBlockSize()), 24) //aligned size
@@ -318,15 +324,11 @@ export class QcowStreamGenerator {
       // Yield all parts in order
       signal?.throwIfAborted()
       yield* self.#trackAndYield(header)
-      assert.strictEqual(self.#offset, CLUSTER_SIZE, 'header aligned')
+      self.#checkOffset(CLUSTER_SIZE, 'header')
       yield* self.#yieldRefCounts(expectedStreamLength / CLUSTER_SIZE)
-      assert.strictEqual(self.#offset, CLUSTER_SIZE + refCountL1Size + refCountL2Size, 'refcounts aligned')
+      self.#checkOffset(CLUSTER_SIZE + refCountL1Size + refCountL2Size, 'refcounts')
       yield* self.#yieldAddressingTables(bitmap, groupHasData, nbTotalBlocks, nbL1Entries)
-      assert.strictEqual(
-        self.#offset,
-        CLUSTER_SIZE + refCountL1Size + refCountL2Size + addressTableSize,
-        'addresses aligned'
-      )
+      self.#checkOffset(CLUSTER_SIZE + refCountL1Size + refCountL2Size + addressTableSize, 'addressing tables')
 
       // Yield data clusters
       let nbGeneratedBlock = 0
@@ -354,19 +356,29 @@ export class QcowStreamGenerator {
         nbGeneratedBlock++
       }
 
-      assert.strictEqual(
-        nbGeneratedBlock,
-        nbAllocatedBlocks,
-        `expected ${nbAllocatedBlocks}, yield ${nbGeneratedBlock}`
-      )
+      if (nbGeneratedBlock !== nbAllocatedBlocks) {
+        throw new Error(`Expecting ${nbAllocatedBlocks} blocks, got ${nbGeneratedBlock}`)
+      }
       // Verify we generated the expected amount of data
-      assert.strictEqual(self.#offset, expectedStreamLength, 'stream length')
+      self.#checkOffset(expectedStreamLength, 'data')
     }
-    const stream = Readable.from(generator(), {
+    return { length: expectedStreamLength, chunks: generator() }
+  }
+
+  /**
+   * Creates a Readable stream from the generator, only available in Node
+   * @param signal Optional AbortSignal to cancel the stream
+   * @returns Readable stream with optional length property
+   */
+  async stream(signal?: AbortSignal): Promise<WithLength<Readable>> {
+    const { length, chunks } = await this.generate(signal)
+    // imported here to be able to load this module in a browser
+    const { Readable } = await import('node:stream')
+    const stream = Readable.from(chunks, {
       highWaterMark: 10 * 1024 * 1024,
       objectMode: false,
     }) as WithLength<Readable>
-    stream.length = expectedStreamLength
+    stream.length = length
     return stream
   }
 }

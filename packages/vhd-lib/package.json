@@ -20,6 +20,7 @@
     "@vates/read-chunk": "^1.2.1",
     "@vates/stream-reader": "^0.1.0",
     "@xen-orchestra/async-map": "^0.1.5",
+    "@xen-orchestra/disk-transform": "^1.4.0",
     "@xen-orchestra/fs": "^4.12.0",
     "@xen-orchestra/log": "^1.0.0",
     "async-iterator-to-stream": "^1.0.2",
@@ -33,7 +34,6 @@
     "uuid": "^9.0.0"
   },
   "devDependencies": {
-    "@xen-orchestra/disk-transform": "^1.4.0",
     "@xen-orchestra/fs": "^4.12.0",
     "execa": "^5.0.0",
     "get-stream": "^6.0.0",
@@ -42,6 +42,7 @@
   },
   "scripts": {
     "postversion": "npm publish",
+    "test": "node --test disk/*.test.mjs",
     "test-integration": "node --test ./*.integ.js tests/*.integ.js Vhd/*.integ.js disk-consumer/*.integ.mjs"
   },
   "author": {
