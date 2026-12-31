@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { Readable } from 'node:stream'
+import { RESOURCE_SET_KEY } from '@vates/types'
 import { Task } from '@vates/task'
 import { Constants } from 'vhd-lib'
 import { createFooter, createHeader } from 'vhd-lib/_createFooterHeader.js'
@@ -237,5 +238,43 @@ describe('IncrementalXapiWriter#checkBaseVdis()', () => {
       writer.checkBaseVdis(new Map([['base', 'source']]), new Map([['base', 'content-key']])),
       error => assertReplicaDiskStateError(error, 'the export of the replica disk fell back to a full')
     )
+  })
+})
+
+describe('IncrementalXapiWriter#_transfer() and resource sets', () => {
+  // returns the `other_config` the replicated VM is created with
+  async function replicate(settings) {
+    let created
+    const writer = new IncrementalXapiWriter({
+      config: {},
+      job: { id: 'job' },
+      schedule: { id: 'schedule' },
+      settings,
+      sr: {
+        name_label: 'sr',
+        uuid: 'sr',
+        $xapi: {
+          VM_create: async record => {
+            created = record
+            throw new Error('stop after the creation')
+          },
+        },
+      },
+      vmUuid: 'vm',
+    })
+    const vm = { uuid: 'vm', name_label: 'vm', other_config: { [RESOURCE_SET_KEY]: '"set-id"', foo: 'bar' }, tags: [] }
+    const deltaExport = { disks: {}, vbds: {}, vdis: {}, version: '1.1.0', vifs: {}, vm, vtpms: [] }
+
+    await assert.rejects(writer._transfer({ timestamp: 0, deltaExport, vm }), { message: 'stop after the creation' })
+    assert.equal(created.other_config.foo, 'bar')
+    return created.other_config
+  }
+
+  it('does not put the replica in the resource set of the source', async () => {
+    assert.equal(RESOURCE_SET_KEY in (await replicate({})), false)
+  })
+
+  it('keeps the resource set for a warm migration', async () => {
+    assert.equal((await replicate({ _warmMigration: true }))[RESOURCE_SET_KEY], '"set-id"')
   })
 })
