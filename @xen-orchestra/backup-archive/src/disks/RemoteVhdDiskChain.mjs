@@ -10,17 +10,12 @@
 import { createLogger } from '@xen-orchestra/log'
 import { resolveVhdAlias } from 'vhd-lib/aliases.js'
 
-import { RemoteDisk } from './RemoteDisk.mjs'
+import { RemoteDiskChain } from './RemoteDiskChain.mjs'
 
 // @ts-ignore
 const { info } = createLogger('remote-disk:chain')
 
-export class RemoteVhdDiskChain extends RemoteDisk {
-  /**
-   * @type {RemoteVhdDisk[]}
-   */
-  #disks
-
+export class RemoteVhdDiskChain extends RemoteDiskChain {
   /**
    * @type {RemoteHandlerAbstract}
    */
@@ -60,56 +55,16 @@ export class RemoteVhdDiskChain extends RemoteDisk {
    * @param {RemoteHandlerAbstract} params.handler
    */
   constructor({ disks, handler }) {
-    super()
-    this.#disks = disks
+    super({ disks })
     this.#handler = handler
   }
 
   /**
-   * Initializes the VHD chain
-   * @param {Object} options
-   * @param {boolean} options.force
-   * @returns {Promise<void>}
+   * The VHD disks of the chain, oldest first
+   * @returns {RemoteVhdDisk[]}
    */
-  async init(options) {
-    try {
-      await Promise.all(this.#disks.map(disk => disk.init(options)))
-      let parentUuid = ''
-      for (const [index, disk] of this.#disks.entries()) {
-        if (index !== 0) {
-          if (!disk.isDifferencing()) {
-            throw Object.assign(new Error("Can't init vhd directory with non differencing child disks"), {
-              code: 'NOT_SUPPORTED',
-            })
-          }
-          if (disk.getParentUuid() !== parentUuid) {
-            throw Object.assign(new Error("Can't init vhd directory with incorrect parentage"), {
-              code: 'NOT_SUPPORTED',
-            })
-          }
-        }
-
-        parentUuid = disk.getUuid()
-      }
-    } catch (error) {
-      await this.close()
-      throw error
-    }
-  }
-
-  /**
-   * Closes the VHD.
-   * @returns {Promise<void>}
-   */
-  async close() {
-    await Promise.all(this.#disks.map(disk => disk.close()))
-  }
-
-  /**
-   * @returns {number}
-   */
-  getVirtualSize() {
-    return this.#disks[this.#disks.length - 1].getVirtualSize()
+  get disks() {
+    return /** @type {RemoteVhdDisk[]} */ (super.disks)
   }
 
   /**
@@ -130,103 +85,14 @@ export class RemoteVhdDiskChain extends RemoteDisk {
   }
 
   /**
-   * @returns {number}
-   */
-  getBlockSize() {
-    return this.#disks[this.#disks.length - 1].getBlockSize()
-  }
-
-  /**
-   * @returns {string}
-   */
-  getPath() {
-    return this.#disks[this.#disks.length - 1].getPath()
-  }
-
-  /**
-   * Disk chains return an array of disk paths.
-   *
-   * @returns {string[]}
-   */
-  getPaths() {
-    return this.#disks.map(disk => disk.getPath())
-  }
-
-  /**
-   * @returns {string}
-   */
-  getUuid() {
-    return this.#disks[this.#disks.length - 1].getUuid()
-  }
-
-  /**
-   * @returns {Promise<boolean>} canMergeConcurently
-   */
-  async canMergeConcurently() {
-    return this.isDirectory()
-  }
-
-  /**
-   * @returns {number} getMaxBlockCount
-   */
-  getMaxBlockCount() {
-    return this.#disks[this.#disks.length - 1].getMaxBlockCount()
-  }
-
-  /**
-   * Checks if the VHD contains a specific block.
-   * @param {number} index
-   * @returns {boolean}
-   */
-  hasBlock(index) {
-    for (const disk of this.#disks) {
-      if (disk.hasBlock(index)) {
-        return true
-      }
-    }
-
-    return false
-  }
-
-  /**
-   * Gets the indexes of all blocks in the VHD.
-   * @returns {Array<number>}
-   */
-  getBlockIndexes() {
-    const indexes = new Set()
-    for (const disk of this.#disks) {
-      for (const index of disk.getBlockIndexes()) {
-        indexes.add(index)
-      }
-    }
-    return [...indexes]
-  }
-
-  /**
-   * Returns the parent non inizialized instance
-   * @returns {RemoteDisk}
-   */
-  instantiateParent() {
-    return this.#disks[0].instantiateParent()
-  }
-
-  /**
-   * Writes a full block into this VHD.
-   * @param {DiskBlock} diskBlock
-   * @return {Promise<number>} blockSize
-   */
-  async writeBlock(diskBlock) {
-    throw new Error(`Can't write blocks into a disk chain`)
-  }
-
-  /**
    * Reads a specific block from the VHD.
    * @param {number} index
    * @returns {Promise<DiskBlock>} diskBlock
    */
   async readBlock(index) {
-    for (let diskIndex = this.#disks.length - 1; diskIndex >= 0; diskIndex--) {
-      const disk = this.#disks[diskIndex]
+    const disks = this.disks
+    for (let diskIndex = disks.length - 1; diskIndex >= 0; diskIndex--) {
+      const disk = disks[diskIndex]
       if (disk.hasBlock(index)) {
         try {
           return await disk.readBlock(index)
@@ -248,33 +114,34 @@ export class RemoteVhdDiskChain extends RemoteDisk {
    *
    * A disk still on the remote already looked for its moved blocks: its ENOENT is final.
    *
-   * @param {number} diskIndex index in #disks of the disk missing the block
+   * @param {number} diskIndex index in disks of the disk missing the block
    * @param {number} index
    * @param {Error} error the ENOENT
    * @returns {Promise<DiskBlock>}
    */
   async #readFromSurvivor(diskIndex, index, error) {
+    const disks = this.disks
     let survivorIndex = this.#survivors.get(diskIndex)
     if (survivorIndex === undefined) {
       if (await this.#isOnRemote(diskIndex)) {
         throw error
       }
       survivorIndex = diskIndex + 1
-      while (survivorIndex < this.#disks.length && !(await this.#isOnRemote(survivorIndex))) {
+      while (survivorIndex < disks.length && !(await this.#isOnRemote(survivorIndex))) {
         survivorIndex++
       }
-      if (survivorIndex === this.#disks.length) {
+      if (survivorIndex === disks.length) {
         throw error
       }
       this.#survivors.set(diskIndex, survivorIndex)
       info('disk removed by a merge, reading its blocks from its descendant', {
-        disk: this.#disks[diskIndex].getPath(),
-        survivor: this.#disks[survivorIndex].getPath(),
+        disk: disks[diskIndex].getPath(),
+        survivor: disks[survivorIndex].getPath(),
       })
     }
 
     try {
-      return await this.#disks[survivorIndex].readBlock(index)
+      return await disks[survivorIndex].readBlock(index)
     } catch (survivorError) {
       if (survivorError.code !== 'ENOENT') {
         throw survivorError
@@ -292,7 +159,7 @@ export class RemoteVhdDiskChain extends RemoteDisk {
    */
   async #isOnRemote(diskIndex) {
     try {
-      await resolveVhdAlias(this.#handler, this.#disks[diskIndex].getPath())
+      await resolveVhdAlias(this.#handler, this.disks[diskIndex].getPath())
       return true
     } catch (error) {
       if (error.code !== 'ENOENT') {
@@ -303,22 +170,10 @@ export class RemoteVhdDiskChain extends RemoteDisk {
   }
 
   /**
-   * Reads a specific block from the child disk to copy/move it to this disk.
-   * @param {RemoteDisk} childDisk
-   * @param {number} index
-   * @param {boolean} isResumingMerge
-   * @returns {Promise<number>} blockSize
+   * @returns {Promise<boolean>} canMergeConcurently
    */
-  async mergeBlock(childDisk, index, isResumingMerge) {
-    throw new Error(`Can't merge block into a disk chain`)
-  }
-
-  /**
-   * @param {RemoteDisk} childDisk
-   * @returns {Promise<boolean>} mergeMovesBlocks
-   */
-  async mergeMovesBlocks(childDisk) {
-    throw new Error(`Can't merge block into a disk chain`)
+  async canMergeConcurently() {
+    return this.isDirectory()
   }
 
   /**
@@ -327,81 +182,18 @@ export class RemoteVhdDiskChain extends RemoteDisk {
    * @returns {string} blockPath
    */
   getBlockPath(index) {
-    for (const disk of [...this.#disks].reverse()) {
-      if (disk.hasBlock(index)) {
-        return disk.getBlockPath(index)
-      }
+    const disk = /** @type {RemoteVhdDisk | undefined} */ (this.newestDiskWith(index))
+    if (disk === undefined) {
+      throw new Error(`Block ${index} not found in chain`)
     }
-
-    throw new Error(`Block ${index} not found in chain`)
+    return disk.getBlockPath(index)
   }
 
   /**
    * @returns {VhdFooter}
    */
   getMetadata() {
-    return this.#disks[this.#disks.length - 1].getMetadata()
-  }
-
-  /**
-   * @param {RemoteDisk} childDisk
-   * @returns {Promise<void>}
-   */
-  async flushMetadata(childDisk) {
-    throw new Error(`Can't flush metadata on a disk chain`)
-  }
-
-  /**
-   * Write the disk size to its size.json metadata file, if it is known.
-   *
-   * @returns  {Promise<void>}
-   */
-  async saveSizeOnDisk() {
-    throw new Error(`Can't save size on disk on a disk chain`)
-  }
-
-  /**
-   * Returns the space used by the data and undefined if unknown
-   *
-   * @returns  {Promise<number|undefined>}
-   */
-  async readSizeOnDisk() {
-    throw new Error(`Can't get size on disk on a disk chain`)
-  }
-
-  /**
-   * @param {RemoteDisk} childDisk
-   * @returns {Promise<void>}
-   */
-  mergeMetadata(childDisk) {
-    throw new Error(`Can't merge metadata on a disk chain`)
-  }
-
-  /**
-   * Checks if the VHD is a differencing disk.
-   * @returns {boolean}
-   */
-  isDifferencing() {
-    return this.#disks[0].isDifferencing()
-  }
-
-  /**
-   * Abstract
-   * Rename alias/disk
-   * @param {string} newPath
-   */
-  async rename(newPath) {
-    throw new Error(`Can't rename a disk chain`)
-  }
-
-  /**
-   * Deletes all the disks
-   * @param {Object} options
-   */
-  async unlink({ force = false } = {}) {
-    for (const disk of this.#disks) {
-      await disk.unlink({ force })
-    }
+    return /** @type {VhdFooter} */ (super.getMetadata())
   }
 
   /**
@@ -409,7 +201,7 @@ export class RemoteVhdDiskChain extends RemoteDisk {
    * @returns {Promise<boolean>}
    */
   async isDirectory() {
-    for (const disk of this.#disks) {
+    for (const disk of this.disks) {
       if (!(await disk.isDirectory())) {
         return false
       }
@@ -418,22 +210,10 @@ export class RemoteVhdDiskChain extends RemoteDisk {
   }
 
   /**
-   * Checks the integrity of the disk's external reference (e.g. alias target).
-   * @param {Object} [opts]
-   * @param {boolean} [opts.remove]
-   * @param {Function} [opts.logWarn]
-   * @param {Function} [opts.logInfo]
-   * @returns {Promise<string | undefined>}
-   */
-  async clean(opts = {}) {
-    throw new Error(`Can't clean a disk chain`)
-  }
-
-  /**
    *
    * @returns {RemoteVhdDisk|undefined}
    */
   getRootDisk() {
-    return this.#disks[0]
+    return /** @type {RemoteVhdDisk|undefined} */ (super.getRootDisk())
   }
 }

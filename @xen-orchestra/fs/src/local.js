@@ -145,9 +145,18 @@ export default class LocalHandler extends RemoteHandlerAbstract {
     return info
   }
 
+  async _getLinkCount(path) {
+    const stats = await this.#addSyncStackTrace(fs.stat, this.getFilePath(path))
+    return stats.nlink
+  }
+
   async _getSize(file) {
     const stats = await this.#addSyncStackTrace(fs.stat, this.getFilePath(typeof file === 'string' ? file : file.path))
     return stats.size
+  }
+
+  async _link(existingPath, newPath) {
+    return this.#addSyncStackTrace(fs.link, this.getFilePath(existingPath), this.getFilePath(newPath))
   }
 
   async _list(dir) {

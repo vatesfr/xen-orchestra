@@ -2,11 +2,17 @@ import type { Readable, Writable } from 'stream'
 
 // ─── Supporting types ────────────────────────────────────────────────────────
 
+/** thrown when a handler does not support an operation, never retried */
+export declare class NotImplementedError extends Error {
+  code: 'ENOTIMP'
+}
+
 export interface RemoteInfo {
   url: string
   encryptionKey?: string
   immutable?: boolean
-  useVhdDirectory?: boolean
+  useVhdDirectory?: boolean // legacy, read through diskFormat
+  diskFormat?: DiskFormat
   compressionType?: string
   [key: string]: unknown
 }
@@ -112,6 +118,8 @@ export interface LockDisposer {
   dispose: () => Promise<void>
 }
 
+export type DiskFormat = 'vhd' | 'vhdDirectory' | 'hbd'
+
 // ─── Abstract base class ─────────────────────────────────────────────────────
 
 export abstract class RemoteHandlerAbstract {
@@ -121,17 +129,18 @@ export abstract class RemoteHandlerAbstract {
   abstract get encryptionAlgorithm(): string
   abstract sync(): Promise<void>
   abstract forget(): Promise<void>
+  abstract link(existingPath: string, newPath: string): Promise<void>
   abstract list(dir: string, options?: ListOptions): Promise<string[]>
   abstract mkdir(dir: string, options?: MkdirOptions): Promise<void>
   abstract mktree(dir: string, options?: MkdirOptions): Promise<void>
   abstract rmdir(dir: string): Promise<void>
   abstract rmtree(dir: string): Promise<void>
   abstract createReadStream(
-    file: FileArg,
+    file: FileDescriptor,
     options?: ReadStreamOptions
   ): Promise<Readable & { length?: number; maxStreamLength?: number }>
 
-  abstract readFile(file: string, options?: ReadFileOptions): Promise<string>
+  abstract readFile(file: string, options?: ReadFileOptions): Promise<Buffer>
 
   abstract read(file: FileDescriptor, buffer: Buffer, position?: number): Promise<ReadResult>
 
@@ -139,7 +148,7 @@ export abstract class RemoteHandlerAbstract {
   abstract outputFile(file: string, data: string | Buffer | Buffer[], options?: OutputFileOptions): Promise<void>
   abstract writeFile(file: string, data: string | Buffer, options?: WriteFileOptions): Promise<void>
 
-  abstract write(file: FileArg, buffer: Buffer, position?: number): Promise<void>
+  abstract write(file: FileDescriptor, buffer: Buffer, position?: number): Promise<void>
   abstract truncate(file: string, len: number): Promise<void>
 
   // ── File management ──────────────────────────────────────────────────────
@@ -156,14 +165,14 @@ export abstract class RemoteHandlerAbstract {
   abstract closeFile(fd: FileDescriptor): Promise<void>
 
   abstract getInfo(): Promise<RemoteInfoResult>
-
+  abstract getLinkCount(path: string): Promise<number>
   abstract getSize(file: FileDescriptor): Promise<number>
   abstract getSizeOnDisk(file: FileDescriptor): Promise<number>
   abstract lock(path: string): Promise<LockDisposer>
   abstract test(): Promise<TestResult>
   abstract isImmutable(): boolean
-  abstract getConfig(key: 'useVhdDirectory'): boolean | undefined
   abstract getConfig(key: 'compressionType'): string | undefined
+  abstract getConfig(key: 'diskFormat'): DiskFormat
   abstract getConfig(key: string): unknown
   abstract addPrefix(prefix: string): RemoteHandlerAbstract
 }

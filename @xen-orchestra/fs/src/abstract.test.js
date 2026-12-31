@@ -6,7 +6,7 @@ import { DEFAULT_ENCRYPTION_ALGORITHM, _getEncryptor } from './_encryptor'
 import { Disposable, pFromCallback, TimeoutError } from 'promise-toolbox'
 import { getSyncedHandler } from '.'
 import { rimraf } from 'rimraf'
-import AbstractHandler from './abstract'
+import AbstractHandler, { NotImplementedError } from './abstract'
 import fs from 'fs-extra'
 import tmp from 'tmp'
 
@@ -58,6 +58,25 @@ describe('closeFile()', () => {
   })
 })
 
+describe('NotImplementedError', () => {
+  it('is thrown by an operation the handler does not implement', async () => {
+    const testHandler = new TestHandler()
+
+    await assert.rejects(testHandler.link('a', 'b'), error => {
+      assert.ok(error instanceof NotImplementedError)
+      assert.equal(error.code, 'ENOTIMP')
+      return true
+    })
+  })
+
+  it('is never retried', () => {
+    const testHandler = new TestHandler()
+
+    assert.equal(testHandler._conditionRetry(new NotImplementedError()), false)
+    assert.equal(testHandler._conditionRetry(new Error('transient')), true, 'an error without code still is')
+  })
+})
+
 describe('getConfig()', () => {
   it('is undefined when not set on the remote', () => {
     assert.equal(new TestHandler().getConfig('compressionType'), undefined)
@@ -65,6 +84,18 @@ describe('getConfig()', () => {
 
   it('reads the remote-level compressionType override', () => {
     assert.equal(new TestHandler({ compressionType: 'brotli' }).getConfig('compressionType'), 'brotli')
+  })
+
+  it('defaults diskFormat to vhd when the remote does not set it', () => {
+    assert.equal(new TestHandler().getConfig('diskFormat'), 'vhd')
+  })
+
+  it('defaults useVhdDirectory is undefined', () => {
+    assert.equal(new TestHandler().getConfig('useVhdDirectory'), undefined)
+  })
+
+  it('reads the remote-level diskFormat', () => {
+    assert.equal(new TestHandler({ diskFormat: 'hbd' }).getConfig('diskFormat'), 'hbd')
   })
 })
 

@@ -8,7 +8,8 @@
   "main": "./dist/index.mjs",
   "exports": {
     ".": "./dist/index.mjs",
-    "./disks": "./dist/disks/index.mjs"
+    "./disks": "./dist/disks/index.mjs",
+    "./disks/hashed": "./dist/disks/hashed/index.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.19.0",
@@ -32,7 +33,9 @@
     "uuid": "^9.0.0",
     "promise-toolbox": "^0.21.0",
     "@vates/async-each": "^1.0.1",
-    "vhd-lib": "^5.0.0"
+    "vhd-lib": "^5.0.0",
+    "compare-versions": "^6.1.1",
+    "@vates/read-chunk": "^1.2.1"
   },
   "scripts": {
     "build": "yarn run clean && tsc",

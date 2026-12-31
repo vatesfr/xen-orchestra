@@ -1,21 +1,15 @@
-import { RemoteVhdDisk } from './RemoteVhdDisk.mjs'
-
+import { instantiateDisk } from './instantiateDisk.mjs'
+export { isDisk } from './instantiateDisk.mjs'
 export { RemoteDisk } from './RemoteDisk.mjs'
 export { RemoteVhdDisk } from './RemoteVhdDisk.mjs'
 export { openDiskChain } from './openDiskChain.mjs'
 export { MergeRemoteDisk } from './MergeRemoteDisk.mjs'
-
-const DISK_EXTENSIONS = ['.vhd']
 
 /**
  * @typedef {import('@xen-orchestra/fs').RemoteHandlerAbstract} RemoteHandlerAbstract
  * @typedef {import('./RemoteDisk.mjs').RemoteDisk} RemoteDisk
  * @typedef {import('./MergeRemoteDisk.mjs').MergeState} MergeState
  */
-
-export function isDisk(path) {
-  return DISK_EXTENSIONS.some(ext => path.endsWith(ext))
-}
 
 /**
  *
@@ -27,7 +21,7 @@ export function isDisk(path) {
  * @returns {Promise<Disposable<RemoteDisk>>}
  */
 export async function openDisposableDisk({ handler, path, force = false, ignoreBlockIndexes = false }) {
-  const disk = new RemoteVhdDisk({ handler, path })
+  const disk = instantiateDisk(handler, path)
   if (ignoreBlockIndexes) {
     // Best-effort init: return the disk even if init fails so that callers
     // can still use operations that work without a fully-opened VHD (e.g. unlink, checkAlias).
@@ -50,7 +44,7 @@ export async function openDisposableDisk({ handler, path, force = false, ignoreB
  * @returns {Promise<RemoteDisk>}
  */
 export async function openDisk({ handler, path, force = false, ignoreBlockIndexes = false }) {
-  const disk = new RemoteVhdDisk({ handler, path })
+  const disk = instantiateDisk(handler, path)
   if (ignoreBlockIndexes) {
     // Best-effort init: return the disk even if init fails so that callers
     // can still use operations that work without a fully-opened VHD (e.g. unlink, checkAlias).
