@@ -22,6 +22,7 @@ import {
   HBD_HEADER_SIZE,
   HBD_MAGIC,
   parseBlockHeader,
+  scanBlockStore,
   sha256hex,
 } from '@xen-orchestra/backup-archive/disks/hashed'
 
@@ -80,12 +81,9 @@ async function listFiles(dir) {
 }
 
 describe('hbdPaths', () => {
-  test('blockRelPath splits the hash into 4 segments of 16 chars', () => {
+  test('blockRelPath convert the hash into 3 segments <ab>/<cd>/<hash>', () => {
     const hash = sha256hex(Buffer.from('x'))
-    const segments = blockRelPath(hash).split('/')
-    assert.equal(segments.length, 4)
-    segments.forEach(segment => assert.equal(segment.length, 16))
-    assert.equal(segments.join(''), hash)
+    assert.deepEqual(blockRelPath(hash).split('/'), [hash.slice(0, 2), hash.slice(2, 4), hash])
   })
 
   test('asBlockHash rejects anything that is not a lowercase sha256 hex', () => {
@@ -1000,5 +998,260 @@ describe('rename', () => {
     }
     assert.equal(disk.getPath(), `/${diskPath}`)
     await handler.readFile(diskPath)
+  })
+})
+
+describe('cleanOrphanBats', () => {
+  const dataDir = () => `${diskDir}/data/${DISK_UUID}`
+  const listData = async () => (await handler.list(dataDir())).sort()
+
+  test('removes a leftover BAT and keeps the current one', async () => {
+    const disk = await createDisk()
+    await disk.writeBlock({ index: 0, data: block(0xaa) })
+    await disk.flushMetadata()
+    const current = disk.getMetadata().hashesPath.split('/').pop()
+    await handler.writeFile(`${dataDir()}/hashes.1.abcd1234.hash`, Buffer.alloc(HASH_SIZE * 10), { flags: 'wx' })
+
+    await disk.checkAndClean()
+
+    assert.deepEqual(await listData(), ['blocks', current])
+    const reopened = new HashedDiskDeduplicated({ handler, path: diskPath })
+    await reopened.init()
+    assert.ok((await reopened.readBlock(0)).data.equals(block(0xaa)))
+  })
+
+  test('removes every leftover BAT', async () => {
+    const disk = await createDisk()
+    const current = disk.getMetadata().hashesPath.split('/').pop()
+    for (const name of ['hashes.1.aaaa0000.hash', 'hashes.2.bbbb0000.hash', 'hashes.3.cccc0000.hash']) {
+      await handler.writeFile(`${dataDir()}/${name}`, 'x', { flags: 'wx' })
+    }
+
+    await disk.checkAndClean()
+
+    assert.deepEqual(await listData(), [current])
+  })
+
+  test('leaves the other files of the data directory alone', async () => {
+    const disk = await createDisk()
+    await disk.writeBlock({ index: 0, data: block(0xaa) })
+    await handler.writeFile(`${dataDir()}/notes.txt`, 'x', { flags: 'wx' })
+    await handler.writeFile(`${dataDir()}/hashes.hash`, 'x', { flags: 'wx' })
+
+    await disk.checkAndClean()
+
+    assert.ok((await listData()).includes('notes.txt'))
+    assert.ok((await listData()).includes('hashes.hash'), 'not a hashes file name')
+    assert.ok((await disk.readBlock(0)).data.equals(block(0xaa)))
+  })
+
+  test('empties blocks/.tmp of a store disk', async () => {
+    const disk = await createDisk({ dedupType: 'PER_BACKUP_REPOSITORY', blockStorePath: 'xo-block-store' })
+    await disk.writeBlock({ index: 0, data: block(0xaa) })
+    // a store write interrupted between its temp file and the store link
+    await handler.writeFile(`${dataDir()}/blocks/.tmp/leftover`, 'x', { flags: 'wx' })
+
+    await disk.checkAndClean()
+
+    assert.deepEqual(await handler.list(`${dataDir()}/blocks/.tmp`), [])
+    assert.ok((await disk.readBlock(0)).data.equals(block(0xaa)))
+  })
+
+  test('does not fail without a blocks/.tmp directory', async () => {
+    const disk = await createDisk({ dedupType: 'PER_BACKUP_REPOSITORY', blockStorePath: 'xo-block-store' })
+
+    await disk.checkAndClean()
+  })
+})
+
+describe('scanBlockStore', () => {
+  const STORE = 'xo-block-store'
+  const createStoreDisk = () => createDisk({ dedupType: 'PER_BACKUP_REPOSITORY', blockStorePath: STORE })
+  const storeDirOf = data => `${STORE}/${blockRelPath(sha256hex(data))}`
+  // a store file no disk links to, as a crash or a missed release leaves it
+  const writeOrphan = (data, copy = 0) => handler.outputFile(`${storeDirOf(data)}/${copy}`, data, { flags: 'wx' })
+  const listStore = () =>
+    listFiles(STORE).catch(error => {
+      if (error.code === 'ENOENT') {
+        return []
+      }
+      throw error
+    })
+
+  test('removes a store file no disk links to', async () => {
+    await writeOrphan(block(0xaa))
+
+    assert.deepEqual(await scanBlockStore(handler, STORE, { remove: true }), { removed: 1 })
+    assert.deepEqual(await listStore(), [])
+  })
+
+  test('keeps a store file still linked by a disk', async () => {
+    const disk = await createStoreDisk()
+    await disk.writeBlock({ index: 0, data: block(0xaa) })
+
+    assert.deepEqual(await scanBlockStore(handler, STORE, { remove: true }), { removed: 0 })
+    assert.equal((await listStore()).length, 1)
+    assert.ok((await disk.readBlock(0)).data.equals(block(0xaa)))
+  })
+
+  test('a missing store is not an error', async () => {
+    assert.deepEqual(await scanBlockStore(handler, STORE, { remove: true }), { removed: 0 })
+  })
+
+  test('removes an orphan overflow copy and keeps the copy in use', async () => {
+    const disk = await createStoreDisk()
+    await disk.writeBlock({ index: 0, data: block(0xaa) })
+    await writeOrphan(block(0xaa), 1)
+
+    assert.deepEqual(await scanBlockStore(handler, STORE, { remove: true }), { removed: 1 })
+    assert.deepEqual(await listStore(), [`/${storeDirOf(block(0xaa))}/0`])
+  })
+
+  test('leaves a file outside the store layout alone', async () => {
+    await handler.outputFile(`${STORE}/stray.txt`, 'x', { flags: 'wx' })
+    await writeOrphan(block(0xaa))
+
+    assert.deepEqual(await scanBlockStore(handler, STORE, { remove: true }), { removed: 1 })
+    assert.deepEqual(await listStore(), [`/${STORE}/stray.txt`])
+  })
+
+  test('a dry run reports the orphans and removes nothing', async () => {
+    await writeOrphan(block(0xaa))
+    const logged = []
+
+    const result = await scanBlockStore(handler, STORE, { logDebug: (message, data) => logged.push(data.path) })
+
+    assert.deepEqual(result, { removed: 1 }, 'counts what would be removed')
+    assert.equal((await listStore()).length, 1)
+    assert.deepEqual(logged, [`/${storeDirOf(block(0xaa))}/0`])
+  })
+})
+
+describe('EMLINK', () => {
+  const STORE = 'xo-block-store'
+  const data = block(0xaa)
+  const storeDir = `/${STORE}/${blockRelPath(sha256hex(data))}`
+
+  const createStoreDisk = () =>
+    HashedDiskDeduplicated.create({
+      handler,
+      path: `xo-vm-backups/VMUUID/vdis/${uuid.v4()}/20260814T120000000Z.hbd`,
+      virtualSize: VIRTUAL_SIZE,
+      blockSize: BLOCK_SIZE,
+      uuid: uuid.v4(),
+      dedupType: 'PER_BACKUP_REPOSITORY',
+      blockStorePath: STORE,
+    })
+
+  const nlink = async path => (await stat(join(tempDir, path))).nlink
+
+  // from now on, store copy 0 has reached the link limit of the filesystem
+  function fillFirstCopy() {
+    const link = handler.link
+    handler.link = async (existingPath, newPath) => {
+      if (existingPath.endsWith('/0') && newPath.includes('/blocks/')) {
+        throw Object.assign(new Error('EMLINK: too many links'), { code: 'EMLINK' })
+      }
+      return link.call(handler, existingPath, newPath)
+    }
+  }
+
+  test('a full store copy makes the next disk use a new copy', async () => {
+    const a = await createStoreDisk()
+    await a.writeBlock({ index: 0, data })
+    fillFirstCopy()
+
+    const b = await createStoreDisk()
+    await b.writeBlock({ index: 0, data })
+
+    assert.deepEqual((await listFiles(STORE)).sort(), [`${storeDir}/0`, `${storeDir}/1`])
+    assert.equal(await nlink(`${storeDir}/0`), 2, 'store copy + a')
+    assert.equal(await nlink(`${storeDir}/1`), 2, 'store copy + b')
+    assert.ok((await a.readBlock(0)).data.equals(data))
+    assert.ok((await b.readBlock(0)).data.equals(data))
+  })
+
+  test('releasing the last disk of an overflow copy removes that copy only', async () => {
+    const a = await createStoreDisk()
+    await a.writeBlock({ index: 0, data })
+    fillFirstCopy()
+    const b = await createStoreDisk()
+    await b.writeBlock({ index: 0, data })
+
+    await b.unlink()
+
+    assert.deepEqual(await listFiles(STORE), [`${storeDir}/0`])
+    assert.equal(await nlink(`${storeDir}/0`), 2, 'a still holds copy 0')
+    assert.ok((await a.readBlock(0)).data.equals(data))
+  })
+
+  test('an existing overflow copy is reused instead of creating another one', async () => {
+    const a = await createStoreDisk()
+    await a.writeBlock({ index: 0, data })
+    fillFirstCopy()
+    const b = await createStoreDisk()
+    await b.writeBlock({ index: 0, data })
+
+    const c = await createStoreDisk()
+    await c.writeBlock({ index: 0, data })
+
+    assert.deepEqual((await listFiles(STORE)).sort(), [`${storeDir}/0`, `${storeDir}/1`])
+    assert.equal(await nlink(`${storeDir}/1`), 3, 'store copy + b + c')
+    assert.ok((await c.readBlock(0)).data.equals(data))
+  })
+})
+
+describe('store directory', () => {
+  const STORE = 'xo-block-store'
+  const data = block(0xaa)
+  const hash = sha256hex(data)
+  // <store>/<ab>/<cd>: the fan-out levels, kept; <hash>: removed once empty
+  const fanOutDir = `${STORE}/${hash.slice(0, 2)}/${hash.slice(2, 4)}`
+
+  const createStoreDisk = () =>
+    HashedDiskDeduplicated.create({
+      handler,
+      path: `xo-vm-backups/VMUUID/vdis/${uuid.v4()}/20260814T120000000Z.hbd`,
+      virtualSize: VIRTUAL_SIZE,
+      blockSize: BLOCK_SIZE,
+      uuid: uuid.v4(),
+      dedupType: 'PER_BACKUP_REPOSITORY',
+      blockStorePath: STORE,
+    })
+
+  test('releasing the last disk removes the hash directory, not the fan-out ones', async () => {
+    const disk = await createStoreDisk()
+    await disk.writeBlock({ index: 0, data })
+    await disk.close()
+
+    await disk.unlink()
+
+    assert.deepEqual(await handler.list(fanOutDir), [], 'no <hash> directory left')
+  })
+
+  test('a copy still in use keeps the hash directory', async () => {
+    const disk = await createStoreDisk()
+    await disk.writeBlock({ index: 0, data })
+    // an overflow copy some other disk still links
+    await handler.outputFile(`${fanOutDir}/${hash}/1`, data, { flags: 'wx' })
+    await handler.link(`${fanOutDir}/${hash}/1`, 'elsewhere/link')
+    await disk.close()
+
+    await disk.unlink()
+
+    assert.deepEqual(await handler.list(`${fanOutDir}/${hash}`), ['1'])
+  })
+
+  test('writing the block again recreates the hash directory', async () => {
+    const first = await createStoreDisk()
+    await first.writeBlock({ index: 0, data })
+    await first.close()
+    await first.unlink()
+
+    const second = await createStoreDisk()
+    await second.writeBlock({ index: 0, data })
+
+    assert.deepEqual(await handler.list(`${fanOutDir}/${hash}`), ['0'])
+    assert.ok((await second.readBlock(0)).data.equals(data))
   })
 })
