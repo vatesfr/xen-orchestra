@@ -67,6 +67,8 @@ export class XapiDiskSource extends DiskPassthrough {
 
   #abortListenerAdded = false
   #closing = false
+  /** @type {string | undefined} */
+  #exportFormat
   /**
    * @param {Object} params
    * @param {any} params.xapi
@@ -79,6 +81,10 @@ export class XapiDiskSource extends DiskPassthrough {
    * @param {boolean} [params.onlyListChangedBlocks=false] When true, skips NBD client creation; only getBlockIndexes() may be called, readBlock() will throw.
    * @param {AbortSignal} [params.signal] once aborted, the XAPI export is cancelled, no more block is read and the
    *   source is closed
+   * @param {'vhd'|'qcow2'} [params.exportFormat] Forces the export format instead of deriving it
+   *   from the VDI's `sm_config['image-format']`. XAPI converts on the fly, so either format can be
+   *   requested for any VDI. Intended for tests that need to exercise both of our stream readers
+   *   without provisioning one SR per image format.
    */
   constructor({
     xapi,
@@ -90,8 +96,14 @@ export class XapiDiskSource extends DiskPassthrough {
     timeout = 20 * 60 * 1000,
     onlyListChangedBlocks = false,
     signal,
+    exportFormat,
   }) {
     super(undefined)
+    if (exportFormat !== undefined && exportFormat !== VDI_FORMAT_VHD && exportFormat !== VDI_FORMAT_QCOW2) {
+      throw new Error(
+        `unsupported exportFormat ${JSON.stringify(exportFormat)}, expected ${VDI_FORMAT_VHD} or ${VDI_FORMAT_QCOW2}`
+      )
+    }
     this.#baseRef = baseRef
     this.#blockSize = blockSize
     this.#nbdConcurrency = nbdConcurrency
@@ -101,6 +113,7 @@ export class XapiDiskSource extends DiskPassthrough {
     this.#xapi = xapi
     this.#onlyListChangedBlocks = onlyListChangedBlocks
     this.#signal = signal
+    this.#exportFormat = exportFormat
   }
 
   /**
@@ -180,6 +193,13 @@ export class XapiDiskSource extends DiskPassthrough {
   async #getPreferedExportFormat() {
     const xapi = this.#xapi
     const vdiRef = this.#vdiRef
+
+    // An explicit format wins over whatever the storage holds: XAPI is responsible for emitting the
+    // requested format, and forcing it is the only way to exercise both of our stream readers
+    // against a single SR.
+    if (this.#exportFormat !== undefined) {
+      return this.#exportFormat
+    }
 
     try {
       const sm_config = await xapi.getField('VDI', vdiRef, 'sm_config')
