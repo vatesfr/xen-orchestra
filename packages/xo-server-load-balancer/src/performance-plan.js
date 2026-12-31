@@ -1,6 +1,6 @@
 import { filter, intersection, keyBy } from 'lodash'
 
-import Plan from './plan'
+import Plan, { hasValidAverages } from './plan'
 import { debug as debugP } from './utils'
 
 export const debug = str => debugP(`performance: ${str}`)
@@ -172,8 +172,21 @@ export default class PerformancePlan extends Plan {
   }
 
   async _optimize({ exceededHost, hosts, hostsAverages, poolAverage, thresholds = this._thresholds }) {
-    const vms = filter(this._getAllRunningVms(), vm => vm.$container === exceededHost.id)
-    const vmsAverages = await this._getVmsAverages(vms, { [exceededHost.id]: exceededHost })
+    const exceededAverages = hostsAverages[exceededHost.id]
+    if (!hasValidAverages(exceededAverages, 'cpu', 'memoryFree')) {
+      debug(`Host (${exceededHost.id}) has missing stats, skipping its optimization.`)
+      return
+    }
+
+    const vmsOnHost = filter(this._getAllRunningVms(), vm => vm.$container === exceededHost.id)
+    const vmsAverages = await this._getVmsAverages(vmsOnHost, { [exceededHost.id]: exceededHost })
+    const vms = filter(vmsOnHost, vm => {
+      if (hasValidAverages(vmsAverages[vm.id], 'cpu', 'memory')) {
+        return true
+      }
+      debug(`VM (${vm.id}) of Host (${exceededHost.id}) has missing stats, skipping.`)
+      return false
+    })
 
     // per-host counts of affinity/anti-affinity tagged VMs, to check whether a candidate destination
     // would deteriorate a VM's constraints, instead of blocking its migration entirely.
@@ -206,7 +219,6 @@ export default class PerformancePlan extends Plan {
       return bAverages.cpu - aAverages.cpu
     })
 
-    const exceededAverages = hostsAverages[exceededHost.id]
     const promises = []
 
     const xapiSrc = this.xo.getXapi(exceededHost)
@@ -236,6 +248,8 @@ export default class PerformancePlan extends Plan {
       const candidateHosts = filter(hosts, host => {
         const params = { vm, sourceHostId: exceededHost.id, destinationHostId: host.id }
         return (
+          hasValidAverages(hostsAverages[host.id], 'cpu', 'memoryFree') &&
+          this._canAccessVmStorage(vm, host.id) &&
           !this._wouldDeteriorateAffinity({ ...params, countsByHostId: affinityCountsByHostId }) &&
           !this._wouldDeteriorateAntiAffinity({ ...params, countsByHostId: antiAffinityCountsByHostId }) &&
           !this._wouldDeteriorateVmToHostAffinity({ ...params, idToHost })
@@ -277,7 +291,7 @@ export default class PerformancePlan extends Plan {
         destinationAverages.cpu + vmAverages.cpu >= thresholds.cpu.low ||
         destinationAverages.memoryFree - vmAverages.memory <= thresholds.memoryFree.high ||
         (!state.cpu &&
-          !state.memory &&
+          !state.mem &&
           (exceededAverages.cpu - vmAverages.cpu < destinationAverages.cpu + vmAverages.cpu ||
             exceededAverages.memoryFree + vmAverages.memory > destinationAverages.memoryFree - vmAverages.memory))
       ) {

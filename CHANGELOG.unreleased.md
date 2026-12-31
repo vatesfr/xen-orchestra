@@ -53,6 +53,8 @@
 - [Plugins/Load balancer] In density mode, a host running a VM with one of the "Ignored VM tags" is no longer evacuated and shut down, and a host which cannot be emptied no longer prevents the next ones from being emptied (PR [#11148](https://github.com/vatesfr/xen-orchestra/pull/11148))
 - [Console] A user with RBAC privileges can open the consoles of the VMs and hosts, with the `console` action of the `vm` and `host` resources. Without it, the console tab is shown as restricted (PR [#11115](https://github.com/vatesfr/xen-orchestra/pull/11115))
 - [Query builder] Remove "is empty" and "is not empty" operators from numeric filters, as they considered 0 as empty (PR [#10692](https://github.com/vatesfr/xen-orchestra/pull/10692))
+- [Plugins/Load balancer] Fix VMs without CPU stats (e.g. just started) being migrated [Forum#12620](https://xcp-ng.org/forum/topic/12620) (PR [#11110](https://github.com/vatesfr/xen-orchestra/pull/11110))
+- [Plugins/Load balancer] Prevent unwanted storage motion migrations [Forum#12620](https://xcp-ng.org/forum/topic/12620) (PR [#11110](https://github.com/vatesfr/xen-orchestra/pull/11110))
 
 ### Packages to release
 
