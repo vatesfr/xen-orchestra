@@ -9,7 +9,7 @@ sidebar_position: 4
 XO 6 is the new generation of the Xen Orchestra web interface. Since its first official release, it is the default interface of your Xen Orchestra: log in as usual and you land in XO 6.
 
 :::info
-XO 6 currently requires an administrator account: other users are redirected to XO 5 for now. XO 6 and XO 5 run side by side on the same Xen Orchestra and manage the same infrastructure. You can switch to XO 5 at any time with the **XO 5** link in the top-right corner, and some advanced operations open directly in XO 5 (they are clearly marked with an external-link icon). See [XO 6 and XO 5](../whats-new/xo6vsxo5.md) for the current split.
+By default, XO 6 is reserved for administrators, and other users are redirected to XO 5: see [how to give them access](configuration.md#xo-6-non-admin-users). XO 6 and XO 5 run side by side on the same Xen Orchestra and manage the same infrastructure. You can switch to XO 5 at any time with the **XO 5** link in the top-right corner, and some advanced operations open directly in XO 5 (they are clearly marked with an external-link icon). See [XO 6 and XO 5](../whats-new/xo6vsxo5.md) for the current split.
 :::
 
 ## Accessing XO 6
@@ -32,7 +32,7 @@ The top bar carries the **XO 5** switch, the **Third party apps** menu (with the
 
 ## Make it yours
 
-The **Settings** page (from the account menu) lets you pick a light, dark or automatic color mode, one of five interface themes (default, nord, solarized, dracula, monokai), and your language: the interface is translated into 21 languages, with community translations managed on Weblate.
+The **Settings** page (from the account menu) lets you pick a light, dark or automatic color mode, one of five interface themes (default, nord, solarized, dracula, monokai), and your language: the interface is translated into 23 languages, with community translations managed on Weblate.
 
 ## Navigating with the tree view
 
@@ -42,7 +42,7 @@ The **search field** filters the whole tree as you type, which is the fastest wa
 
 <UiShot light="/img/xo6/treeview-search-light.png" dark="/img/xo6/treeview-search-dark.png" alt="Filtering the tree view" url="https://your-xo/v6/#/dashboard" />
 
-Next to the tree view, the **Administration** tab of the sidebar gives access to user management (see [Users and administration](../manage-your-infrastructure/management.md#users-and-administration)).
+Next to the tree view, the **Administration** tab of the sidebar gives administrators access to backups, VMware migration, user management and settings (see [Users and administration](../manage-your-infrastructure/management.md#users-and-administration)).
 
 ## Your first tour
 

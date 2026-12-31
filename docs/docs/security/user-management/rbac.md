@@ -318,9 +318,7 @@ Everything shown in the walkthrough (and more) is available as plain REST calls,
 | `GET` / `POST /acl-privileges`                 | List privileges / create a privilege inside a role             |
 | `GET` / `PATCH` / `DELETE /acl-privileges/:id` | Read, update or delete a privilege                             |
 
-In the XO 6 interface, the **Administration** section of the sidebar covers users and groups; role and privilege management itself currently happens through the REST API, as shown above. See [Users and administration](../../manage-your-infrastructure/management.md#users-and-administration).
-
-<UiShot light="/img/xo6/administration-light.png" dark="/img/xo6/administration-dark.png" alt="The Administration section in XO 6, where users and groups are managed" url="https://your-xo/v6/#/admin/user-management/users" />
+Since XO 6.12, you can also manage roles in the XO 6 interface, in **Administration → User management → Roles** (beta): create a role from scratch or from a template, with its privileges, assign it to users and groups, or delete it. Editing an existing role still happens through the REST API. See [Users and administration](../../manage-your-infrastructure/management.md#users-and-administration).
 
 ---
 

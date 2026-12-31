@@ -4,7 +4,7 @@ sidebar_position: 1
 
 # SDN controller
 
-<InterfaceNote>Private networks are currently created and managed from XO 5. Traffic rules moved ahead in [XO 6](../management.md#traffic-rules), with more capabilities than the XO 5 equivalent.</InterfaceNote>
+<InterfaceNote>The steps on this page to create private networks use XO 5. Since XO 6.11, you can also create them in XO 6, from the **Network** tab of a pool. Traffic rules moved ahead in [XO 6](../management.md#traffic-rules), with more capabilities than the XO 5 equivalent.</InterfaceNote>
 
 :::tip
 Be sure to enable the plugin on only one XOA instance.

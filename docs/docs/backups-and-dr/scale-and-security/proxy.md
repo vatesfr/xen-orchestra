@@ -88,6 +88,12 @@ XO proxies require the following resources:
 
 4. If you have an available license, it will be automatically bound to your newly deployed proxy.
 
+## Manage proxies in XO 6
+
+Since XO 6.12, your deployed proxies are listed in XO 6, in **Administration → Backup & Replication → Proxies**, with their status, their available updates, and the backup jobs and backup repositories using them. From there, you can edit, upgrade, force the upgrade of, or delete a proxy. Deleting a proxy also destroys its VM.
+
+Deploying a proxy is still done in XO 5, as described above.
+
 ## Backup repository through a proxy {#proxy-remote-creation}
 
 Once a proxy is deployed in your infrastructure, you can create a backup repository (BR) handled by that proxy, using the usual form (still labeled _Remotes_ in XO 5). Simply pick the proxy in the **Proxy** selector: the proxy will mount the BR itself and handle all data streams to it.

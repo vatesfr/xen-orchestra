@@ -4,7 +4,7 @@ sidebar_position: 2
 
 # Management in XO 5
 
-<InterfaceNote>This page describes infrastructure management in the XO 5 interface. XO 6 already covers inspection of pools, hosts, networks and storage, host power actions, network and VIF creation.</InterfaceNote>
+<InterfaceNote>This page describes infrastructure management in the XO 5 interface. XO 6 already covers most day-to-day operations on pools, hosts, VMs, networks and storage, and rolling pool updates: see [Management in XO 6](/manage-your-infrastructure/management.md).</InterfaceNote>
 
 Xen Orchestra is built on one idea: **a single interface for all your pools, hosts and VMs, from any device**: creation, modification, metrics and statistics for every object of your XCP-ng infrastructure. This page covers those day-to-day operations in XO 5.
 
@@ -635,7 +635,9 @@ So unlike with Citrix Hypervisor, Xen Orchestra will not fetch or download updat
 
 #### Rolling Pool Updates (RPU)
 
-Also known as RPU, **this is the advised way to update your pool**. By just clicking on one button, Xen Orchestra will automatically move VMs around, apply updates and reboot the hosts, without any service interruption. The following button is available in the **Pool** view of the **Patches** tab:
+Also known as RPU, **this is the advised way to update your pool**. By just clicking on one button, Xen Orchestra will automatically move VMs around, apply updates and reboot the hosts, without any service interruption.
+
+Since XO 6.12, you can start, follow, resume and close a rolling pool update from the **Updates** tab of the pool in XO 6: see [Rolling pool update in XO 6](management.md#rolling-pool-update). In XO 5, the update is started from the **Rolling pool update** button of the **Patches** tab, in the **Pool** view, and can then be followed from the XO 6 **Updates** tab like one started there:
 
 <UiDetail src="/img/xo5/rpubutton.png" alt="The Rolling Pool Update button on the pool Patches tab" width={340} />
 
@@ -682,7 +684,7 @@ The path of the trace file is logged in `journalctl -u xo-server` when the RPU s
 
 A heartbeat stuck on `"status": "pending"` with an old `lastUpdated` means the run died mid-flight. When `xo-server` comes back, it marks the task as `interrupted`, stamps the heartbeat with the last time the run was alive, and logs a line pointing at the trace.
 
-There's no resume yet: just launch the RPU again. Hosts that were already patched have nothing left to install, so the new run goes through them quickly.
+An interrupted run is resumed once on its own when the pool is connected again. Otherwise, resume or close it from the [**Updates** tab of the pool in XO 6](management.md#resuming-or-closing-an-update).
 
 :::tip
 Only one RPU or rolling pool reboot can run at a time on a given pool. A second attempt is rejected with an explicit error, not queued.
