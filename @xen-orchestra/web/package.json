@@ -4,11 +4,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "run-p type-check \"build-only {@}\" --",
+    "build": "run-s type-check:per-project \"build-only {@}\" --",
     "optimize": "vite optimize --force",
     "preview": "vite preview",
     "build-only": "vite build",
     "type-check": "vue-tsc --build --force",
+    "type-check:per-project": "vue-tsc --build --force tsconfig.node.json tsconfig.app.json && vue-tsc --build --force tsconfig.vitest.json",
     "prepublishOnly": "yarn run build-only",
     "test": "vitest run",
     "test:ui": "vitest --ui"
