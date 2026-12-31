@@ -20,6 +20,8 @@ defineProps<{ backupJob: FrontAnyXoBackupJob }>()
 
 <style scoped lang="postcss">
 .configuration {
+  --vts-table-sticky-top: -0.8rem;
+
   flex: 1;
   min-height: 0;
   overflow-y: auto;

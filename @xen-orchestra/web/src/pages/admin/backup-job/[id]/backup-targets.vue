@@ -37,6 +37,8 @@ const { areBackupRepositoriesReady, hasBackupRepositoryFetchError } = useXoBacku
 
 <style scoped lang="postcss">
 .backup-targets {
+  --vts-table-sticky-top: -0.8rem;
+
   flex: 1;
   min-height: 0;
   overflow-y: auto;

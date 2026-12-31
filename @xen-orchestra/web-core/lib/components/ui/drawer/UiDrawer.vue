@@ -90,6 +90,8 @@ const titleId = useId()
     }
 
     .content {
+      --vts-table-sticky-top: -2.4rem;
+
       overflow: auto;
       flex: 1;
       padding: 2.4rem;

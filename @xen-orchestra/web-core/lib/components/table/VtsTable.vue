@@ -5,8 +5,8 @@
     </VtsStateHero>
     <div v-else class="table-container">
       <UiTableControlsBar v-if="controlsBarProps" v-bind="controlsBarProps" />
-      <div ref="wrapper" class="wrapper">
-        <table class="table" :class="{ fixed }" vertical-border>
+      <div ref="wrapper" class="wrapper" :class="{ scrollable: canScroll }">
+        <table ref="table" class="table" :class="{ fixed }" vertical-border>
           <slot />
         </table>
       </div>
@@ -59,12 +59,15 @@ const controlsBarProps = computed<TableControlsBarProps | undefined>(() => {
 
 const wrapper = useTemplateRef('wrapper')
 
-const { arrivedState } = useScroll(wrapper)
+const table = useTemplateRef('table')
+
+const { arrivedState, measure } = useScroll(wrapper)
 
 const canScroll = ref(false)
 
-useResizeObserver(wrapper, ([entry]) => {
-  canScroll.value = hasEllipsis(entry.target)
+useResizeObserver([wrapper, table], () => {
+  canScroll.value = hasEllipsis(wrapper.value)
+  measure()
 })
 
 const className = computed(() =>
@@ -91,7 +94,10 @@ const className = computed(() =>
 
   .wrapper {
     max-width: 100%;
-    overflow: auto;
+
+    &.scrollable {
+      overflow: auto clip;
+    }
   }
 
   .table {
@@ -107,6 +113,25 @@ const className = computed(() =>
     &.fixed {
       table-layout: fixed;
       width: 100%;
+    }
+
+    :deep(thead) {
+      position: sticky;
+      inset-block-start: calc(var(--vts-table-sticky-top, 0rem) - 0.1rem);
+      z-index: 3;
+    }
+
+    :deep(thead th::after) {
+      content: '';
+      position: absolute;
+      inset-block-start: 100%;
+      inset-inline: 0;
+      block-size: 0.1rem;
+      background-color: var(--color-neutral-border);
+    }
+
+    :deep(tbody :focus-visible) {
+      scroll-margin-block-start: 7rem;
     }
   }
 
@@ -135,14 +160,14 @@ const className = computed(() =>
     :deep(td:last-child) {
       position: sticky;
       right: 0;
-      border-left: 0.3rem solid var(--color-brand-item-base);
-      transition: border-left 0.1s ease-out;
+      box-shadow: -0.3rem 0 0 var(--color-brand-item-base);
+      transition: box-shadow 0.1s ease-out;
     }
 
     &.stuck--right {
       :deep(th:last-child),
       :deep(td:last-child) {
-        border-left-color: var(--color-neutral-border);
+        box-shadow: -0.3rem 0 0 var(--color-neutral-border);
       }
     }
   }

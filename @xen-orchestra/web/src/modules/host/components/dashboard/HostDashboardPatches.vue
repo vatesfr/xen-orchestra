@@ -48,6 +48,8 @@ const noMissingPatches = computed(() => nMissingPatches.value === 0)
   }
 
   .table-wrapper {
+    --vts-table-sticky-top: 0.1rem;
+
     overflow-y: auto;
     margin-inline: -2.4rem;
     margin-block-end: -1.2rem;

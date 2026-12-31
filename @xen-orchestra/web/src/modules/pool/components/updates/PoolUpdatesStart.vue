@@ -92,7 +92,6 @@ const { checks, isPrecheckReady, hasPrecheckError } = useXoPoolRollingUpdatePrec
 <style lang="postcss" scoped>
 .pool-updates-start {
   .table-wrapper {
-    overflow-y: auto;
     margin-inline: -2.4rem;
     border-block: 0.1rem solid var(--color-neutral-border);
   }

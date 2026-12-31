@@ -124,6 +124,8 @@ const { HeadCells, BodyCells } = useBackupIssueColumns({
 
 <style lang="postcss" scoped>
 .backup-items {
+  --vts-table-sticky-top: 0.1rem;
+
   max-height: 30rem;
   overflow-y: auto;
   margin-inline: -2.4rem;

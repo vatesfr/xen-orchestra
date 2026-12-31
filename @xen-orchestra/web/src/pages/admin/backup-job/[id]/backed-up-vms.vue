@@ -21,6 +21,8 @@ const { areVmsReady, hasVmFetchError } = useXoVmCollection()
 
 <style scoped lang="postcss">
 .backed-up-vms {
+  --vts-table-sticky-top: -0.8rem;
+
   flex: 1;
   min-height: 0;
   overflow-y: auto;
