@@ -10,6 +10,10 @@ const SESSION_REF = 'OpaqueRef:support-bundle-session'
 // XO uses 60s, don't let a client hold a connection longer
 const MAX_EVENT_WAIT = 60e3
 
+// token returned by `event.inject`, with which a client asks for its first events
+const FIRST_EVENTS_TOKEN = '0'
+const NEXT_EVENTS_TOKEN = '1'
+
 class XapiError extends Error {
   constructor(code, params) {
     super(code)
@@ -21,7 +25,7 @@ class XapiError extends Error {
 /**
  * Read-only XAPI serving records over JSON-RPC, enough for XO to connect and display them
  *
- * Unknown methods fail with `MESSAGE_METHOD_UNKNOWN`, no events are ever emitted.
+ * Unknown methods fail with `MESSAGE_METHOD_UNKNOWN`, the only events ever emitted are the messages, once.
  *
  * @param {Record<string, Record<string, object>>} recordsByType records by ref by XAPI type
  * @param {{ host?: string, port?: number }} [opts]
@@ -32,12 +36,23 @@ export async function createFakeXapi(recordsByType, { host = '127.0.0.1', port =
   const typesByLcType = new Map(types.map(type => [type.toLowerCase(), type]))
   const abortController = new AbortController()
 
+  // XO never calls `message.get_all_records`: like XAPI does, all the messages are sent as its first events
+  const messageEvents = Object.entries(recordsByType[typesByLcType.get('message')] ?? {}).map(([ref, snapshot]) => ({
+    class: 'message',
+    operation: 'add',
+    ref,
+    snapshot,
+  }))
+
   const handlers = {
     'event.from': async ([, , token, timeout]) => {
+      if (token === FIRST_EVENTS_TOKEN) {
+        return { events: messageEvents, token: NEXT_EVENTS_TOKEN, valid_ref_counts: {} }
+      }
       await pDelay(Math.min(timeout * 1e3, MAX_EVENT_WAIT), undefined, { signal: abortController.signal })
       return { events: [], token, valid_ref_counts: {} }
     },
-    'event.inject': () => '0',
+    'event.inject': () => FIRST_EVENTS_TOKEN,
     'session.login_with_password': () => SESSION_REF,
     'session.logout': () => '',
     'system.listMethods': () => [...types.map(type => type + '.get_all_records'), 'event.from', 'event.inject'],

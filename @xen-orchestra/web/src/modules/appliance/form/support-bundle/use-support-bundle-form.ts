@@ -131,7 +131,6 @@ export function useSupportBundleForm() {
     })),
     anonymizeCheckboxBindings: useField('anonymize', () => ({
       label: t('appliance:support-bundle-anonymize'),
-      info: t('appliance:support-bundle-anonymize-info'),
     })),
     groupsBindings: useField('groups', () => ({ options: groupOptions.value })),
     poolsSelectBindings: useSelect(poolsSelectId, () => ({

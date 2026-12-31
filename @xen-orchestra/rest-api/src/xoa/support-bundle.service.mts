@@ -14,7 +14,7 @@ import type { SupportBundleParams, SupportBundleGroup } from './support-bundle.t
 
 import {
   CONFIG_ENTRIES_BY_GROUP,
-  anonymizeFreeText,
+  anonymizeTask,
   SECRET_SOURCE_CONFIG_ENTRIES,
   collectConfigSecrets,
   collectXapiSecrets,
@@ -219,7 +219,7 @@ export class SupportBundleService {
             group: 'tasks',
             store,
             key,
-            value: anonymize ? anonymizeFreeText(redacted) : redacted,
+            value: anonymize ? anonymizeTask(redacted) : redacted,
           })
         }
       }

@@ -5,6 +5,7 @@ import { findLeaks, OBFUSCATED_VALUE } from '@vates/obfuscate'
 import {
   ANONYMIZED_VALUE,
   anonymizeFreeText,
+  anonymizeTask,
   collectConfigSecrets,
   collectXapiSecrets,
   getRpuTracePoolId,
@@ -148,7 +149,7 @@ describe('RPU traces', () => {
 })
 
 describe('anonymization', () => {
-  it('replaces the strings under free-text keys at any depth, keeping the structure and empty strings', () => {
+  it('replaces the name of an object by its identifier and the other free-text strings by a placeholder, at any depth', () => {
     const job = {
       id: 'j1',
       name: 'nightly',
@@ -158,26 +159,33 @@ describe('anonymization', () => {
 
     assert.deepEqual(anonymizeFreeText(job, new Set(['name', 'tags', 'reportRecipients'])), {
       id: 'j1',
-      name: ANONYMIZED_VALUE,
+      name: 'j1',
       vms: { tags: { __or: [ANONYMIZED_VALUE, ''] }, id: { __or: ['vm-1'] } },
       settings: { '': { reportRecipients: [ANONYMIZED_VALUE] } },
     })
   })
 
-  it('anonymizes config entries, including the ids of tags and the labels of servers', () => {
-    assert.deepEqual(redactConfigEntry('tags', [{ id: 'prod', color: '#fff' }], true), [
-      { id: ANONYMIZED_VALUE, color: '#fff' },
+  it('keeps the placeholder for a name without identifier, or whose identifier is free text like the id of a tag', () => {
+    assert.deepEqual(anonymizeFreeText({ args: { name_label: 'prod-db', uuid: '' } }), {
+      args: { name_label: ANONYMIZED_VALUE, uuid: '' },
+    })
+    assert.deepEqual(redactConfigEntry('tags', [{ id: 'prod', name: 'prod', color: '#fff' }], true), [
+      { id: ANONYMIZED_VALUE, name: ANONYMIZED_VALUE, color: '#fff' },
     ])
+  })
+
+  it('anonymizes config entries, including the labels of servers', () => {
     const [server] = redactConfigEntry(
       'xenServers',
       [{ id: 's1', host: '10.0.0.1', label: 'lab', username: 'root', password: 'pass' }],
       true
     ) as Record<string, string>[]
-    assert.equal(server.label, ANONYMIZED_VALUE)
+    assert.equal(server.label, 's1')
+    assert.equal(server.username, ANONYMIZED_VALUE)
     assert.equal(server.host, '10.0.0.1')
     assert.equal(server.password, OBFUSCATED_VALUE)
     assert.deepEqual(redactConfigEntry('users', [{ id: 'u', email: 'alice@example.org', pw_hash: 'h' }], true), [
-      { id: 'u', email: ANONYMIZED_VALUE, pw_hash: OBFUSCATED_VALUE },
+      { id: 'u', email: 'u', pw_hash: OBFUSCATED_VALUE },
     ])
   })
 
@@ -196,7 +204,7 @@ describe('anonymization', () => {
       ),
       {
         uuid: 'u',
-        name_label: ANONYMIZED_VALUE,
+        name_label: 'u',
         name_description: '',
         tags: [ANONYMIZED_VALUE],
         other_config: { 'xo:backup:vm': 'x' },
@@ -211,6 +219,46 @@ describe('anonymization', () => {
       { subject_identifier: 'S-1', other_config: { 'subject-name': ANONYMIZED_VALUE } }
     )
     assert.equal(redactXapiRecord('VM', { name_label: 'prod-db' }).name_label, 'prod-db')
+  })
+
+  it('replaces the serialized copies of a VM record', () => {
+    assert.deepEqual(
+      redactXapiRecord(
+        'VM',
+        {
+          uuid: 'u',
+          last_booted_record: "(('name_label' 'prod-db'))",
+          snapshot_metadata: "(('name_label' 'prod-db'))",
+        },
+        true
+      ),
+      { uuid: 'u', last_booted_record: ANONYMIZED_VALUE, snapshot_metadata: ANONYMIZED_VALUE }
+    )
+  })
+
+  it('anonymizes the job and user names of tasks and logs, including the user name repeated in the message', () => {
+    assert.deepEqual(anonymizeTask({ properties: { name: 'backup run', jobId: 'j1', jobName: 'nightly' } }), {
+      properties: { name: 'backup run', jobId: 'j1', jobName: 'j1' },
+    })
+    assert.deepEqual(
+      anonymizeTask({
+        message: 'alice@example.org | vm.start({"id":"vm-1"}) [3ms] =!> Error: nope',
+        data: { userId: 'u1', userName: 'alice@example.org', method: 'vm.start' },
+      }),
+      {
+        message: 'u1 | vm.start({"id":"vm-1"}) [3ms] =!> Error: nope',
+        data: { userId: 'u1', userName: 'u1', method: 'vm.start' },
+      }
+    )
+    assert.deepEqual(
+      anonymizeTask({ message: 'alice@example.org | vm.start() =!> Error', data: { userName: 'alice@example.org' } }),
+      {
+        message: `${ANONYMIZED_VALUE} | vm.start() =!> Error`,
+        data: { userName: ANONYMIZED_VALUE },
+      }
+    )
+    // an empty user name must not be searched in the message
+    assert.equal(anonymizeTask({ message: 'backup', data: { userName: '' } }).message, 'backup')
   })
 
   it('anonymizes the RPU trace lines', () => {

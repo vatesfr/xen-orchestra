@@ -58,18 +58,54 @@ const FREE_TEXT_KEYS = new Set([
   'body', // XAPI messages
   'email',
   'hostname',
+  'jobName', // tasks and backup logs
   'name_description',
   'name_label',
   'poolName',
   'reportRecipients',
   'tags',
+  'userName', // API error logs
   'username',
 ])
+// free-text fields specific to a XAPI type
+const XAPI_TYPE_FREE_TEXT_KEYS: Record<string, ReadonlySet<string>> = {
+  // name, display name and UPN of the AD/LDAP user
+  subject: new Set([...FREE_TEXT_KEYS, 'other_config']),
+  // serialized copies of the VM record: name, description, tags…
+  vm: new Set([...FREE_TEXT_KEYS, 'last_booted_record', 'snapshot_metadata']),
+}
 // `name` is only free text in the XO configuration: the `name` of a XAPI message is a code (e.g. `VM_STARTED`)
 const CONFIG_FREE_TEXT_KEYS = new Set([...FREE_TEXT_KEYS, 'label', 'name'])
+// the name of an object is replaced by its identifier, found next to it: objects stay distinguishable, and the
+// customer can tell which one it is
+const ID_KEY_BY_NAME_KEY = new Map([
+  ['email', 'id'],
+  ['jobName', 'jobId'],
+  ['label', 'id'],
+  ['name', 'id'],
+  ['name_label', 'uuid'],
+  ['userName', 'userId'],
+])
+
+/** identifier replacing the name under `nameKey` of an object, `undefined` when it has none */
+function getIdOfNamedObject(
+  object: Record<string, unknown>,
+  nameKey: string,
+  keys: ReadonlySet<string>
+): string | undefined {
+  const idKey = ID_KEY_BY_NAME_KEY.get(nameKey)
+  // an identifier which is itself free text is not one, like the `id` of a tag which is its name
+  if (idKey === undefined || !keys.has(nameKey) || keys.has(idKey)) {
+    return
+  }
+  const id = object[idKey]
+  return typeof id === 'string' && id !== '' ? id : undefined
+}
 
 /**
  * replaces the non-empty strings under the given keys, at any depth, keeping arrays and objects as they are
+ *
+ * the name of an object becomes its identifier when it has one, anything else becomes `ANONYMIZED_VALUE`
  *
  * not a leak search: a name copied in another field (e.g. an error message) is kept
  */
@@ -81,11 +117,43 @@ export function anonymizeFreeText<T>(value: T, keys: ReadonlySet<string> = FREE_
     return value.map(item => anonymizeFreeText(item, keys, inside)) as T
   }
   if (typeof value === 'object' && value !== null) {
+    const object = value as Record<string, unknown>
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, anonymizeFreeText(item, keys, inside || keys.has(key))])
+      Object.entries(object).map(([key, item]) => {
+        const id = inside ? undefined : getIdOfNamedObject(object, key, keys)
+        const isName = typeof item === 'string' && item !== ''
+        return [key, isName && id !== undefined ? id : anonymizeFreeText(item, keys, inside || keys.has(key))]
+      })
     ) as T
   }
   return value
+}
+
+function getLogUserName(log: Record<string, unknown>): unknown {
+  const { data } = log
+  return typeof data === 'object' && data !== null && 'userName' in data ? data.userName : undefined
+}
+
+/**
+ * anonymizes a task or a log
+ *
+ * an API error log repeats its `userName` in its message (`<userName> | <method>(<params>) …`): this copy is replaced too
+ */
+export function anonymizeTask(task: Record<string, unknown>): Record<string, unknown> {
+  const anonymized = anonymizeFreeText(task)
+  const { message } = task
+  const userName = getLogUserName(task)
+  const anonymizedUserName = getLogUserName(anonymized)
+  // an empty string would match everywhere
+  if (
+    typeof userName !== 'string' ||
+    userName === '' ||
+    typeof anonymizedUserName !== 'string' ||
+    typeof message !== 'string'
+  ) {
+    return anonymized
+  }
+  return { ...anonymized, message: message.replaceAll(userName, anonymizedUserName) }
 }
 
 function redactRemote(remote: ConfigItem): ConfigItem {
@@ -148,11 +216,7 @@ export function redactXapiRecord(
   if (!anonymize) {
     return redacted
   }
-  // the `other_config` of a subject holds the name, display name and UPN of the AD/LDAP user
-  return anonymizeFreeText(
-    redacted,
-    lcType === 'subject' ? new Set([...FREE_TEXT_KEYS, 'other_config']) : FREE_TEXT_KEYS
-  )
+  return anonymizeFreeText(redacted, XAPI_TYPE_FREE_TEXT_KEYS[lcType] ?? FREE_TEXT_KEYS)
 }
 
 function addSecret(secrets: Set<string>, value: unknown): void {

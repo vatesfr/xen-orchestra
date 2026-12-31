@@ -9,7 +9,11 @@
     <SupportBundleGroupsField v-bind="groupsBindings" />
     <FormSelect v-bind="poolsSelectBindings" />
     <FormSelect v-if="hasTasks" v-bind="tasksPeriodSelectBindings" />
-    <FormCheckbox v-bind="anonymizeCheckboxBindings" />
+    <div class="anonymize">
+      <FormCheckbox v-bind="anonymizeCheckboxBindings" />
+      <!-- not the info of the checkbox, which is cut after one line: this warning must be readable -->
+      <UiInfo accent="info" wrap>{{ t('appliance:support-bundle-anonymize-info') }}</UiInfo>
+    </div>
   </div>
 </template>
 
@@ -19,6 +23,7 @@ import { useSupportBundleForm } from '@/modules/appliance/form/support-bundle/us
 import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
 import FormPasswordInput from '@/shared/components/form/FormPasswordInput.vue'
 import FormSelect from '@/shared/components/form/FormSelect.vue'
+import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { useI18n } from 'vue-i18n'
 
@@ -54,6 +59,12 @@ defineExpose({
     @media (--small) {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+
+  .anonymize {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
   }
 }
 </style>

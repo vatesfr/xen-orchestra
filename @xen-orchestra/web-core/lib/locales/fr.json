@@ -389,7 +389,7 @@
   "appliance:support-bundle-all-pools": "Tous les pools",
   "appliance:support-bundle-all-tasks": "Toutes les tâches",
   "appliance:support-bundle-anonymize": "Anonymiser",
-  "appliance:support-bundle-anonymize-info": "Remplace les noms, descriptions, tags et e-mails. Un nom recopié ailleurs, par exemple dans un message d'erreur, est tout de même exporté, ainsi que les UUID et les adresses IP.",
+  "appliance:support-bundle-anonymize-info": "Remplace le nom de chaque objet par son identifiant, et retire les descriptions, tags et e-mails. Un nom recopié ailleurs, par exemple dans un message d'erreur, est tout de même exporté, ainsi que les adresses IP.",
   "appliance:support-bundle-content": "Contenu",
   "appliance:support-bundle-content-required": "Sélectionnez au moins un type de données à exporter.",
   "appliance:support-bundle-encrypted": "Le bundle est chiffré et ne contient aucun secret connu",
