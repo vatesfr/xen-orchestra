@@ -74,7 +74,7 @@ it('confirms with the edited repository when it is submitted', async () => {
 
   await submitDrawer(wrapper)
 
-  const [[payload]] = wrapper.emitted('confirm') as [[{ name: string; url: string }]]
+  const [[payload]] = wrapper.emitted('confirm') ?? []
 
   expect(payload.name).toBe('Weekly backups')
   expect(parseBackupRepositoryUrl(payload.url)).toMatchObject({ host: '192.168.1.20' })
