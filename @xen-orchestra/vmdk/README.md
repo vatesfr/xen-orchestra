@@ -39,7 +39,32 @@ const stream = await toVmdkStream(disk, { layout: 'withLength' })
 console.log(stream.length) // exact size of the file
 ```
 
-The format itself, and the reading side to come, are described in [docs/vmdk.md](./docs/vmdk.md).
+Open a `monolithicSparse` or `streamOptimized` VMDK as a `RandomAccessDisk`, through a `FileAccessor`
+such as a handler of `@xen-orchestra/fs`:
+
+```js
+import { getSyncedHandler } from '@xen-orchestra/fs'
+import { openVmdk } from '@xen-orchestra/vmdk'
+
+const { value: accessor, dispose } = await getSyncedHandler({ url: 'file:///path/to/folder' })
+const disk = await openVmdk({ accessor, path: 'my-disk.vmdk' })
+try {
+  if (disk.isDifferencing()) {
+    throw new Error('this disk is a delta, its parent is needed')
+  }
+  for (const index of disk.getBlockIndexes()) {
+    const { data } = await disk.readBlock(index)
+  }
+} finally {
+  await disk.close()
+  await dispose()
+}
+```
+
+A delta is opened alone and only has its own blocks. `isDifferencing()` must be checked before
+converting a disk: some conversions of a delta end without an error and give a wrong content.
+
+The format itself, and what is not supported yet, are described in [docs/vmdk.md](./docs/vmdk.md).
 
 ## Contributions
 
