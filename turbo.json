@@ -13,22 +13,6 @@
     "test": {
       "dependsOn": ["build"],
       "outputLogs": "errors-only"
-    },
-
-    // Babel only transpiles `src/`, this build does not read the dependencies. Not inheriting their hashes keeps
-    // xo-web, which bundles this package, from being rebuilt on any change in vhd-lib → @xen-orchestra/fs,
-    // @xen-orchestra/disk-transform…
-    "xo-vmdk-to-vhd#build": {
-      "dependsOn": [],
-      "outputLogs": "errors-only",
-      "outputs": ["dist/**"]
-    },
-    "xo-web#build": {
-      "dependsOn": ["^build"],
-      // the packages cut above that xo-vmdk-to-vhd pulls into the bundle, to update if it requires another one
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/vhd-lib/**", "$TURBO_ROOT$/@vates/read-chunk/**"],
-      "outputLogs": "errors-only",
-      "outputs": ["dist/**"]
     }
   }
 }
