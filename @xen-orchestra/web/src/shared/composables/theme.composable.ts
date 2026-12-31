@@ -49,7 +49,9 @@ export function useTheme() {
       return themes.find(theme => theme.id === cookieValue)?.id ?? DEFAULT_THEME
     },
     set: (value: ThemeId) => {
-      cookies.set(THEME_COOKIE_KEY, value)
+      // maxAge: without it this is a session cookie and the selected
+      // theme is lost when the browser is closed
+      cookies.set(THEME_COOKIE_KEY, value, { maxAge: 60 * 60 * 24 * 365 })
     },
   })
 

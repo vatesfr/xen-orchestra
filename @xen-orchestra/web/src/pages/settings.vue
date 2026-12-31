@@ -177,7 +177,9 @@ const { t, locale, availableLocales } = useI18n()
 const cookies = useCookies(['lang'])
 
 watch(locale, newLocale => {
-  cookies.set('lang', newLocale)
+  // maxAge: without it this is a session cookie and the selected
+  // language is lost when the browser is closed
+  cookies.set('lang', newLocale, { maxAge: 60 * 60 * 24 * 365 })
   window.location.reload()
 })
 
