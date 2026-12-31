@@ -92,6 +92,12 @@ function buildQcow2({
   return buf
 }
 
+// with a single L2 table, buildQcow2() puts it in the third cluster
+function setL2Flag(buf: Buffer, index: number, flag: bigint, clusterBits = 12): void {
+  const entryOffset = 2 * (1 << clusterBits) + index * 8
+  buf.writeBigUInt64BE(buf.readBigUInt64BE(entryOffset) | flag, entryOffset)
+}
+
 describe('QcowDisk', { concurrency: 1 }, () => {
   test('readBlock throws if init has not been called', async () => {
     const disk = new InMemoryQcowDisk(Buffer.alloc(0))
@@ -286,5 +292,54 @@ describe('QcowDisk', { concurrency: 1 }, () => {
       indexes,
       blocks.map(b => b.index).sort((a, b) => a - b)
     )
+  })
+
+  test('a zero cluster is not a block, even when it is still allocated', async () => {
+    const buf = buildQcow2({
+      blocks: [
+        { index: 0, fill: 0xaa },
+        { index: 1, fill: 0xbb },
+        { index: 2, fill: 0xcc },
+      ],
+    })
+    setL2Flag(buf, 1, 1n)
+
+    const disk = new InMemoryQcowDisk(buf)
+    await disk.init()
+
+    assert.equal(disk.hasBlock(1), false)
+    assert.deepEqual(disk.getBlockIndexes(), [0, 2])
+    assert.equal(disk.getBlockIndexesCount(), 2)
+    await assert.rejects(() => disk.readBlock(1), /unallocated/)
+  })
+
+  test('init refuses compressed clusters', async () => {
+    const buf = buildQcow2({
+      blocks: [
+        { index: 0, fill: 0xaa },
+        { index: 5, fill: 0xbb },
+      ],
+    })
+    setL2Flag(buf, 5, 1n << 62n)
+
+    await assert.rejects(() => new InMemoryQcowDisk(buf).init(), /compressed clusters are not supported/)
+  })
+
+  test('init refuses a backing file', async () => {
+    const buf = buildQcow2({ blocks: [{ index: 0, fill: 0xaa }] })
+    buf.writeBigUInt64BE(512n, 8)
+
+    await assert.rejects(() => new InMemoryQcowDisk(buf).init(), /backing file are not supported/)
+  })
+
+  test('init refuses extended L2 entries', async () => {
+    const buf = buildQcow2({ blocks: [{ index: 0, fill: 0xaa }] })
+    buf.writeBigUInt64BE(0x10n, 72)
+
+    await assert.rejects(() => new InMemoryQcowDisk(buf).init(), /extended L2 entries are not supported/)
+  })
+
+  test('init refuses a file which is not a qcow2', async () => {
+    await assert.rejects(() => new InMemoryQcowDisk(Buffer.alloc(1024)).init(), /not a qcow2 file/)
   })
 })

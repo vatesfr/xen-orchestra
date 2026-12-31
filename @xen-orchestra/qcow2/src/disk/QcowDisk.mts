@@ -23,10 +23,17 @@ interface Qcow2Header {
   header_length: number
 }
 
+const QCOW2_MAGIC = 0x514649fb // 'QFI\xfb'
+const EXTENDED_L2_FEATURE = 0x10n
+const L2_ENTRY_SIZE = 8
+
+// bit 62 of an L2 entry, as seen in its first byte: 16M entries (1TB disk) are checked on init, BigInt would be too slow
+const COMPRESSED_FLAG_IN_FIRST_BYTE = 0x40
+
 export abstract class QcowDisk extends RandomAccessDisk {
   #qcowHeader: Qcow2Header | undefined
   #nbClusterPerL2Table: number = 0
-  #l2Increment: number = 0
+  #hasZeroFlag = false
   #l2Tables: Buffer[] = []
 
   get header(): Qcow2Header {
@@ -49,10 +56,31 @@ export abstract class QcowDisk extends RandomAccessDisk {
     return this.header.backing_file_offset !== 0n
   }
 
+  /**
+   * @returns the offset of the cluster in the file, 0 if it has no data: unallocated, or reading as zeros.
+   * Both are the same here, since there is no backing file.
+   */
+  #getClusterOffset(l2TableBuffer: Buffer, entryOffset: number): number {
+    const entry = l2TableBuffer.readBigUInt64BE(entryOffset)
+    // a zero cluster can keep an allocated cluster, which contains stale data
+    if (this.#hasZeroFlag && (entry & 1n) !== 0n) {
+      return 0
+    }
+    return Number(entry & 0x00ffffffffffe0n)
+  }
+
+  #assertNoCompressedCluster(l2TableBuffer: Buffer): void {
+    for (let i = 0; i < l2TableBuffer.length; i += L2_ENTRY_SIZE) {
+      if ((l2TableBuffer[i] & COMPRESSED_FLAG_IN_FIRST_BYTE) !== 0) {
+        throw new Error('qcow2 files with compressed clusters are not supported')
+      }
+    }
+  }
+
   abstract readBuffer(offset: number, length: number): Promise<Buffer>
 
   async readBlock(index: number): Promise<DiskBlock> {
-    if (this.#nbClusterPerL2Table === 0 || this.#l2Increment === 0) {
+    if (this.#nbClusterPerL2Table === 0) {
       throw new Error(`QcowDisk.init() has not been called`)
     }
 
@@ -67,11 +95,11 @@ export abstract class QcowDisk extends RandomAccessDisk {
     const l2Index = index % this.#nbClusterPerL2Table
 
     // block index beyond the virtual disk's extent for this L2 table
-    if (l2Index * this.#l2Increment >= l2TableBuffer.length) {
+    if (l2Index * L2_ENTRY_SIZE >= l2TableBuffer.length) {
       throw new Error(`Can't read unallocated block, index:${index}`)
     }
 
-    const offset = Number(l2TableBuffer.readBigUInt64BE(l2Index * this.#l2Increment) & 0x00ffffffffffe0n)
+    const offset = this.#getClusterOffset(l2TableBuffer, l2Index * L2_ENTRY_SIZE)
 
     // block not allocated
     if (offset === 0) {
@@ -108,19 +136,25 @@ export abstract class QcowDisk extends RandomAccessDisk {
       header_length: buffer.readUInt32BE(100),
     }
 
-    assert.ok(this.header.l1_table_offset < Number.MAX_SAFE_INTEGER)
-    const extendedL2 = this.header.version === 3 && (this.header.incompatible_features & BigInt(0x10)) !== 0n
-    const l1TableBuffer = await this.readBuffer(Number(this.header.l1_table_offset), this.header.l1_size * 8)
-    const nbClustersInFile = Math.ceil(this.getVirtualSize() / this.getBlockSize())
-    this.#nbClusterPerL2Table = this.getBlockSize() / 8
-    if (extendedL2) {
-      this.#nbClusterPerL2Table = this.getBlockSize() / 16
+    if (this.header.magic !== QCOW2_MAGIC) {
+      throw new Error('not a qcow2 file: invalid header magic')
+    }
+    if (this.isDifferencing()) {
+      throw new Error('qcow2 files with a backing file are not supported')
     }
 
-    this.#l2Increment = 8
-    if (extendedL2) {
-      this.#l2Increment = 16
+    // the feature fields only exist since version 3
+    if (this.header.version === 3 && (this.header.incompatible_features & EXTENDED_L2_FEATURE) !== 0n) {
+      throw new Error('qcow2 files with extended L2 entries are not supported')
     }
+
+    assert.ok(this.header.l1_table_offset < Number.MAX_SAFE_INTEGER)
+    const l1TableBuffer = await this.readBuffer(Number(this.header.l1_table_offset), this.header.l1_size * 8)
+    const nbClustersInFile = Math.ceil(this.getVirtualSize() / this.getBlockSize())
+    this.#nbClusterPerL2Table = this.getBlockSize() / L2_ENTRY_SIZE
+
+    // bit 0 of an L2 entry is reserved in version 2
+    this.#hasZeroFlag = this.header.version === 3
 
     for (let i = 0; i < l1TableBuffer.length; i += 8) {
       const l2TableIndex = i / 8
@@ -131,7 +165,9 @@ export abstract class QcowDisk extends RandomAccessDisk {
           this.#nbClusterPerL2Table,
           nbClustersInFile - l2TableIndex * this.#nbClusterPerL2Table
         )
-        this.#l2Tables[l2TableIndex] = await this.readBuffer(l2Offset, nbClusterInTable * this.#l2Increment)
+        const l2TableBuffer = await this.readBuffer(l2Offset, nbClusterInTable * L2_ENTRY_SIZE)
+        this.#assertNoCompressedCluster(l2TableBuffer)
+        this.#l2Tables[l2TableIndex] = l2TableBuffer
       }
     }
   }
@@ -141,9 +177,9 @@ export abstract class QcowDisk extends RandomAccessDisk {
 
     this.#l2Tables.forEach((l2TableBuffer, l1Index) => {
       if (l2TableBuffer) {
-        for (let i = 0; i < l2TableBuffer.length; i += this.#l2Increment) {
-          if (Number(l2TableBuffer.readBigUInt64BE(i) & 0x00ffffffffffe0n) !== 0) {
-            blockIndexes.push(l1Index * this.#nbClusterPerL2Table + i / this.#l2Increment)
+        for (let i = 0; i < l2TableBuffer.length; i += L2_ENTRY_SIZE) {
+          if (this.#getClusterOffset(l2TableBuffer, i) !== 0) {
+            blockIndexes.push(l1Index * this.#nbClusterPerL2Table + i / L2_ENTRY_SIZE)
           }
         }
       }
@@ -158,8 +194,8 @@ export abstract class QcowDisk extends RandomAccessDisk {
     let count = 0
     this.#l2Tables.forEach(l2TableBuffer => {
       if (l2TableBuffer) {
-        for (let i = 0; i < l2TableBuffer.length; i += this.#l2Increment) {
-          if (Number(l2TableBuffer.readBigUInt64BE(i) & 0x00ffffffffffe0n) !== 0) {
+        for (let i = 0; i < l2TableBuffer.length; i += L2_ENTRY_SIZE) {
+          if (this.#getClusterOffset(l2TableBuffer, i) !== 0) {
             count++
           }
         }
@@ -169,7 +205,7 @@ export abstract class QcowDisk extends RandomAccessDisk {
   }
 
   hasBlock(index: number): boolean {
-    if (this.#nbClusterPerL2Table === 0 || this.#l2Increment === 0) {
+    if (this.#nbClusterPerL2Table === 0) {
       throw new Error(`QcowDisk.init() has not been called`)
     }
 
@@ -184,11 +220,11 @@ export abstract class QcowDisk extends RandomAccessDisk {
     const l2Index = index % this.#nbClusterPerL2Table
 
     // block index beyond the virtual disk's extent for this L2 table
-    if (l2Index * this.#l2Increment >= l2TableBuffer.length) {
+    if (l2Index * L2_ENTRY_SIZE >= l2TableBuffer.length) {
       return false
     }
 
-    const offset = Number(l2TableBuffer.readBigUInt64BE(l2Index * this.#l2Increment) & 0x00ffffffffffe0n)
+    const offset = this.#getClusterOffset(l2TableBuffer, l2Index * L2_ENTRY_SIZE)
 
     return offset !== 0
   }

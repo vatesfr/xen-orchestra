@@ -77,6 +77,7 @@
 - @xen-orchestra/mixins patch
 - @xen-orchestra/proxy minor
 - @xen-orchestra/qa-test minor
+- @xen-orchestra/qcow2 patch
 - @xen-orchestra/rest-api minor
 - @xen-orchestra/web minor
 - @xen-orchestra/web-core minor
