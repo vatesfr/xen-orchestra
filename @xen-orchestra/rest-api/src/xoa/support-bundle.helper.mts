@@ -54,6 +54,7 @@ type ConfigItem = Record<string, unknown>
 export const ANONYMIZED_VALUE = '[redacted]'
 
 // keys of the fields written by humans, in XAPI records, tasks and RPU traces
+// the name of a pool is kept, it is useful to debug: no `poolName` here
 const FREE_TEXT_KEYS = new Set([
   'body', // XAPI messages
   'email',
@@ -61,7 +62,6 @@ const FREE_TEXT_KEYS = new Set([
   'jobName', // tasks and backup logs
   'name_description',
   'name_label',
-  'poolName',
   'reportRecipients',
   'tags',
   'userName', // API error logs
@@ -86,6 +86,8 @@ const ID_KEY_BY_NAME_KEY = new Map([
   ['name_label', 'uuid'],
   ['userName', 'userId'],
 ])
+// key of the record of a pool, in the metadata backup archives and logs
+const POOL_RECORD_KEY = 'pool'
 
 /** identifier replacing the name under `nameKey` of an object, `undefined` when it has none */
 function getIdOfNamedObject(
@@ -107,9 +109,16 @@ function getIdOfNamedObject(
  *
  * the name of an object becomes its identifier when it has one, anything else becomes `ANONYMIZED_VALUE`
  *
+ * the name of a pool is kept: `isPool` tells that `value` is the record of a pool
+ *
  * not a leak search: a name copied in another field (e.g. an error message) is kept
  */
-export function anonymizeFreeText<T>(value: T, keys: ReadonlySet<string> = FREE_TEXT_KEYS, inside = false): T {
+export function anonymizeFreeText<T>(
+  value: T,
+  keys: ReadonlySet<string> = FREE_TEXT_KEYS,
+  inside = false,
+  isPool = false
+): T {
   if (typeof value === 'string') {
     return (inside && value !== '' ? ANONYMIZED_VALUE : value) as T
   }
@@ -120,9 +129,15 @@ export function anonymizeFreeText<T>(value: T, keys: ReadonlySet<string> = FREE_
     const object = value as Record<string, unknown>
     return Object.fromEntries(
       Object.entries(object).map(([key, item]) => {
+        if (isPool && key === 'name_label') {
+          return [key, item]
+        }
         const id = inside ? undefined : getIdOfNamedObject(object, key, keys)
         const isName = typeof item === 'string' && item !== ''
-        return [key, isName && id !== undefined ? id : anonymizeFreeText(item, keys, inside || keys.has(key))]
+        if (isName && id !== undefined) {
+          return [key, id]
+        }
+        return [key, anonymizeFreeText(item, keys, inside || keys.has(key), !inside && key === POOL_RECORD_KEY)]
       })
     ) as T
   }
@@ -225,7 +240,7 @@ export function redactXapiRecord(
   if (!anonymize) {
     return redacted
   }
-  return anonymizeFreeText(redacted, XAPI_TYPE_FREE_TEXT_KEYS[lcType] ?? FREE_TEXT_KEYS)
+  return anonymizeFreeText(redacted, XAPI_TYPE_FREE_TEXT_KEYS[lcType] ?? FREE_TEXT_KEYS, false, lcType === 'pool')
 }
 
 function addSecret(secrets: Set<string>, value: unknown): void {

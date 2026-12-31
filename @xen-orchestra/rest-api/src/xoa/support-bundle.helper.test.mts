@@ -222,6 +222,32 @@ describe('anonymization', () => {
     assert.equal(redactXapiRecord('VM', { name_label: 'prod-db' }).name_label, 'prod-db')
   })
 
+  it('keeps the name of a pool, in its record and in the copies of it', () => {
+    assert.deepEqual(
+      redactXapiRecord('pool', { uuid: 'pool-uuid', name_label: 'lab', name_description: 'main site' }, true),
+      { uuid: 'pool-uuid', name_label: 'lab', name_description: ANONYMIZED_VALUE }
+    )
+    // log of a metadata backup
+    assert.deepEqual(
+      anonymizeTask({
+        data: {
+          pool: { uuid: 'pool-uuid', name_label: 'lab', tags: ['prod'] },
+          poolMaster: { uuid: 'host-uuid', name_label: 'node1' },
+        },
+      }),
+      {
+        data: {
+          pool: { uuid: 'pool-uuid', name_label: 'lab', tags: [ANONYMIZED_VALUE] },
+          poolMaster: { uuid: 'host-uuid', name_label: 'host-uuid' },
+        },
+      }
+    )
+    // not a record: nothing to keep inside a free text field
+    assert.deepEqual(anonymizeTask({ tags: { pool: { name_label: 'lab' } } }), {
+      tags: { pool: { name_label: ANONYMIZED_VALUE } },
+    })
+  })
+
   it('replaces the serialized copies of a VM record', () => {
     assert.deepEqual(
       redactXapiRecord(
@@ -262,10 +288,11 @@ describe('anonymization', () => {
     assert.equal(anonymizeTask({ message: 'backup', data: { userName: '' } }).message, 'backup')
   })
 
-  it('anonymizes the RPU trace lines', () => {
-    assert.deepEqual(parseRpuTraceLine('{"properties":{"name":"Rolling pool update","poolName":"lab"}}', true), {
-      data: { properties: { name: 'Rolling pool update', poolName: ANONYMIZED_VALUE } },
-    })
+  it('anonymizes the RPU trace lines, keeping the name of the pool', () => {
+    assert.deepEqual(
+      parseRpuTraceLine('{"properties":{"name":"Rolling pool update","poolName":"lab","hostname":"node1"}}', true),
+      { data: { properties: { name: 'Rolling pool update', poolName: 'lab', hostname: ANONYMIZED_VALUE } } }
+    )
   })
 
   it('anonymizes the backup archives but not what identifies them', () => {
@@ -303,7 +330,8 @@ describe('anonymization', () => {
     assert.deepEqual(redactBackupArchive(poolArchive, true), {
       ...poolArchive,
       jobName: 'job',
-      pool: { uuid: 'pool-uuid', name_label: 'pool-uuid' },
+      // the name of the pool is kept
+      pool: { uuid: 'pool-uuid', name_label: 'lab' },
       poolMaster: { uuid: 'host-uuid', hostname: ANONYMIZED_VALUE, name_label: 'host-uuid' },
       scheduleName: ANONYMIZED_VALUE,
     })

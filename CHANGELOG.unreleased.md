@@ -29,7 +29,7 @@
 - [REST API] New WebSocket endpoints `GET /rest/v0/vms/{id}/console` and `GET /rest/v0/hosts/{id}/console` to open the console of a VM or of a host, with the new RBAC actions `vm: console` and `host: console` (PR [#11114](https://github.com/vatesfr/xen-orchestra/pull/11114))
 - [XO6/Pool] Network creation forms: new titles, VLAN and MTU validation, and a "Create anyway" button when a warning is displayed (PR [#10374](https://github.com/vatesfr/xen-orchestra/pull/10374))
 - [REST API] Restore the metadata of a pool from a backup archive with `POST /rest/v0/backup-archives/{id}/actions/restore_pool_metadata`, on the pool given as `poolId`, which needs the `restore:pool-metadata` privilege on `backup-archive` and the `restore-metadata` privilege on the target pool (PR [#11066](https://github.com/vatesfr/xen-orchestra/pull/11066))
-- [REST API] `POST /rest/v0/xoa/support-bundle` exports the state of XO (XAPI objects, configuration, tasks, rolling pool update/reboot traces and lists of backup archives) without its secrets (and, with `anonymize`, without the names, descriptions, tags and emails) and encrypted with a passphrase, to debug it in a dedicated XO (see `@xen-orchestra/virtual-support-twin`)
+- [REST API] `POST /rest/v0/xoa/support-bundle` exports the state of XO (XAPI objects, configuration, tasks, rolling pool update/reboot traces and lists of backup archives) without its secrets (and, with `anonymize`, without the names, except those of the pools, descriptions, tags and emails) and encrypted with a passphrase, to debug it in a dedicated XO (see `@xen-orchestra/virtual-support-twin`)
 - [XO6] Export an encrypted support bundle from the new Support page of the settings
 
 ### Bug fixes
