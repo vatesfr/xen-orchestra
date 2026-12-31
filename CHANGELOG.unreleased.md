@@ -7,6 +7,8 @@
 
 - [REST API] Requests that change something, and WebSocket connections, are now refused when they come from another origin, including another subdomain of the same site, whatever the authentication (e.g. HTTP basic credentials remembered by the browser) (PR [#11114](https://github.com/vatesfr/xen-orchestra/pull/11114))
 
+- [SBOM] Add CycloneDX generation script to check all dependencies in one json (PR [#10368](https://github.com/vatesfr/xen-orchestra/pull/10368))
+
 ### Enhancements
 
 > Users must be able to say: "Nice enhancement, I'm eager to test it"
