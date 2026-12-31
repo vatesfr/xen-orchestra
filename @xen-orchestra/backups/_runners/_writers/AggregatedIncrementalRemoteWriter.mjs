@@ -1,5 +1,17 @@
 import { AbstractAggregatedRemoteWriter } from './_AbstractAggregatedRemoteWriter.mjs'
+import { runCleanupStep } from '../_runCleanupStep.mjs'
+
 export class AggregatedIncrementalRemoteWriter extends AbstractAggregatedRemoteWriter {
+  /**
+   * the backup can land on any of the adapters, the compression is only known if they all use the same one
+   * (based on the adapters since the child writers are only created in beforeBackup())
+   * @returns {string | undefined} see RemoteAdapter#getVhdDirectoryCompression
+   */
+  getVhdDirectoryCompression() {
+    const compressions = new Set(Object.values(this.adapters).map(adapter => adapter.getVhdDirectoryCompression()))
+    return compressions.size === 1 ? [...compressions][0] : undefined
+  }
+
   async deleteOldBackupsOnAdapter(adapter, backups) {
     await adapter.deleteDeltaVmBackups(backups)
   }
@@ -57,7 +69,7 @@ export class AggregatedIncrementalRemoteWriter extends AbstractAggregatedRemoteW
   // remove the backups and remove the entries
   async cleanup() {
     if (!this.props.settings.deleteFirst) {
-      await this.deleteOldBackups()
+      await runCleanupStep('destination retention', () => this.deleteOldBackups())
     }
     await Promise.all(this.writers.map(writer => writer.cleanup()))
   }

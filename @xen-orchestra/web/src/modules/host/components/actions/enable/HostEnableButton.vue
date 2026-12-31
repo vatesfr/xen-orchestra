@@ -1,12 +1,13 @@
 <template>
   <MenuItem
-    v-tooltip="!canEnableHost && enableHostErrorMessage"
+    v-tooltip="!canEnableHost && !isEnableHostRestricted && enableHostErrorMessage"
     size="medium"
     variant="tertiary"
-    accent="brand"
+    accent="neutral"
     :disabled="!canEnableHost"
     icon="status:success-circle"
     :busy="isEnablingHost"
+    :restricted="isEnableHostRestricted"
     @click="openEnableHostModal()"
   >
     {{ t('action:enable') }}
@@ -32,19 +33,22 @@ const {
   canRun: canEnableHost,
   isRunning: isEnablingHost,
   errorMessage: enableHostErrorMessage,
+  isRestricted: isEnableHostRestricted,
 } = useXoHostEnableJob(() => host)
 
 const { open: openActionModal } = useActionModal()
 
 function openEnableHostModal() {
   return openActionModal({
-    events: { onConfirm: () => enableHost() },
     props: {
       accent: 'info',
       action: 'enable',
       object: 'host',
       hostName: host.name_label,
       icon: 'status:info-picto',
+    },
+    events: {
+      onConfirm: () => enableHost({ detached: true }),
     },
   })
 }

@@ -10,7 +10,7 @@ const pool = { id: 'pool-1', name_label: 'pool 1' } as XoPool
 
 type RollingOpts = NonNullable<Parameters<XoApp['rollingPoolUpdate']>[1]>
 
-function createController() {
+function createController({ v2vService = {} }: { v2vService?: object } = {}) {
   const calls: unknown[] = []
   const record =
     (orchestrator: string) =>
@@ -21,12 +21,25 @@ function createController() {
     getObject: () => pool,
     tasks: { create: (properties: unknown) => ({ id: 'task-1', properties, run: (fn: () => unknown) => fn() }) },
     xoApp: {
+      finalizeRollingUpdate: record('finalizeRollingUpdate'),
+      getRollingUpdatePrecheck: async (poolId: XoPool['id']) => [
+        { id: 'hostsRunning', result: 'passed', objects: [{ type: 'pool', id: poolId }] },
+      ],
+      restoreRollingUpdateItem: record('restoreRollingUpdateItem'),
+      resumeRollingPoolUpdate: record('resumeRollingPoolUpdate'),
       rollingPoolReboot: record('rollingPoolReboot'),
       rollingPoolUpdate: record('rollingPoolUpdate'),
     },
   } as unknown as RestApi
   // the injected services are not used by the rolling actions
-  const controller = new PoolController(restApi, {} as never, {} as never, {} as never, {} as never)
+  const controller = new PoolController(
+    restApi,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    v2vService as never
+  )
   return { calls, controller }
 }
 
@@ -49,3 +62,94 @@ for (const [method, orchestrator] of [
     })
   })
 }
+
+describe('PoolController.resumeRollingUpdate', () => {
+  it('forwards bypassBackupCheck and acceptOperatorChanges from the body to the orchestrator', async () => {
+    const { calls, controller } = createController()
+
+    await controller.resumeRollingUpdate('pool-1', undefined, true)
+    await controller.resumeRollingUpdate('pool-1', { bypassBackupCheck: true }, true)
+    await controller.resumeRollingUpdate('pool-1', { acceptOperatorChanges: true }, true)
+
+    assert.deepEqual(calls, [
+      { orchestrator: 'resumeRollingPoolUpdate', parentTask: 'task-1' },
+      { orchestrator: 'resumeRollingPoolUpdate', parentTask: 'task-1', bypassBackupCheck: true },
+      { orchestrator: 'resumeRollingPoolUpdate', parentTask: 'task-1', acceptOperatorChanges: true },
+    ])
+  })
+})
+
+describe('PoolController.finalizeRollingUpdate', () => {
+  it('forwards force from the body to the orchestrator', async () => {
+    const { calls, controller } = createController()
+
+    await controller.finalizeRollingUpdate('pool-1', undefined, true)
+    await controller.finalizeRollingUpdate('pool-1', { force: true }, true)
+
+    assert.deepEqual(calls, [
+      { orchestrator: 'finalizeRollingUpdate', parentTask: 'task-1' },
+      { orchestrator: 'finalizeRollingUpdate', parentTask: 'task-1', force: true },
+    ])
+  })
+})
+
+describe('PoolController.restoreRollingUpdateItem', () => {
+  it('forwards the item of the body to the orchestrator', async () => {
+    const { calls, controller } = createController()
+
+    await controller.restoreRollingUpdateItem('pool-1', { type: 'host', id: 'host-1' }, true)
+
+    assert.deepEqual(calls, [
+      { orchestrator: 'restoreRollingUpdateItem', parentTask: 'task-1', type: 'host', id: 'host-1' },
+    ])
+  })
+})
+
+describe('PoolController.getRollingUpdatePrecheck', () => {
+  it('returns the checks of the pool', async () => {
+    const { calls, controller } = createController()
+
+    assert.deepEqual(await controller.getRollingUpdatePrecheck('pool-1'), [
+      { id: 'hostsRunning', result: 'passed', objects: [{ type: 'pool', id: 'pool-1' }] },
+    ])
+    // read only: no task, no orchestrator
+    assert.deepEqual(calls, [])
+  })
+})
+
+describe('PoolController.importVmsFromVmware', () => {
+  it('runs the import in a task of the pool, without the credentials of the source', async () => {
+    const calls: unknown[] = []
+    const plans = [{ id: 'vm-1' }, { id: 'vm-2' }]
+    const v2vService = {
+      prepareStart: async () => plans,
+      start: async (task: { properties: unknown }, _body: unknown, startPlans: unknown) => {
+        calls.push({ task: task.properties, plans: startPlans })
+        return { 'vm-1': 'uuid-1', 'vm-2': 'uuid-2' }
+      },
+    }
+    const { controller } = createController({ v2vService })
+    const body = {
+      connection: { host: 'vcenter', username: 'user', password: 'secret' },
+      defaults: { sr: 'sr-1', network: 'net-1', template: 'tpl-1' },
+      vms: [{ id: 'vm-1' }, { id: 'vm-2' }],
+    }
+
+    const result = await controller.importVmsFromVmware('pool-1', body, true)
+
+    assert.deepEqual(result, { 'vm-1': 'uuid-1', 'vm-2': 'uuid-2' })
+    assert.deepEqual(calls, [
+      {
+        task: {
+          name: 'REST API: V2V migration',
+          type: 'xo:rest-api:action',
+          objectType: 'pool',
+          objectId: 'pool-1',
+          sourceVmIds: ['vm-1', 'vm-2'],
+          params: { host: 'vcenter' },
+        },
+        plans,
+      },
+    ])
+  })
+})

@@ -20,6 +20,7 @@ export function useVdiDelete(options: {
     canRun: canDeleteVdis,
     isRunning: isDeletingVdis,
     errorMessage: deleteVdisErrorMessage,
+    isRestricted: isDeleteVdisRestricted,
   } = useXoVdiDeleteJob(vdis, vm)
 
   const { open } = useDeleteModal()
@@ -28,22 +29,16 @@ export function useVdiDelete(options: {
     const count = vdis.value.length
 
     return open({
-      events: {
-        onConfirm: async () => {
-          try {
-            await run()
-          } catch (error) {
-            console.error('Error when deleting VDI:', error)
-          }
-        },
-      },
       props: {
         subject: t('n-vdis', { n: count }),
         description: t('vdi-delete-warning'),
         confirmLabel: t('action:delete-n-vdis', { n: count }),
       },
+      events: {
+        onConfirm: () => run({ detached: true }),
+      },
     })
   }
 
-  return { deleteVdis, canDeleteVdis, isDeletingVdis, deleteVdisErrorMessage }
+  return { deleteVdis, canDeleteVdis, isDeletingVdis, deleteVdisErrorMessage, isDeleteVdisRestricted }
 }

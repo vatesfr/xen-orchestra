@@ -1,4 +1,5 @@
 import _ from 'intl'
+import ActionButton from 'action-button'
 import Icon from 'icon'
 import React, { Component } from 'react'
 import SortedTable from 'sorted-table'
@@ -12,10 +13,13 @@ import { FormattedRelative, FormattedTime } from 'react-intl'
 import { getXoaPlan, ENTERPRISE } from 'xoa-plans'
 import { renderXoItemFromId } from 'render-xo-item'
 import {
+  finalizeRollingPoolUpdate,
   installAllPatchesOnPool,
   installPatches,
   isSrShared,
   isSrWritable,
+  renderRpuOperatorChanges,
+  resumeRollingPoolUpdate,
   rollingPoolUpdate,
   subscribeCurrentUser,
   subscribeHostMissingPatches,
@@ -23,6 +27,7 @@ import {
 } from 'xo'
 import filter from 'lodash/filter.js'
 import isEmpty from 'lodash/isEmpty.js'
+import map from 'lodash/map.js'
 import size from 'lodash/size.js'
 import some from 'lodash/some.js'
 import { isXsHostWithCdnPatches } from 'xo/utils'
@@ -138,17 +143,49 @@ const INDIVIDUAL_ACTIONS_XCP = [
   },
 ]
 
-// an incomplete update only warrants a warning in these statuses: live
-// statuses mean a run is in progress, absence of record means nothing to do
-const RPU_RECOVERY_VISIBLE_STATUSES = ['blocked', 'failed', 'interrupted']
+// a record only warrants a warning in these statuses: live statuses mean a
+// run is in progress, absence of record means nothing to do
+const RPU_RECOVERY_MESSAGES = {
+  'awaiting-acceptance': 'rpuRecoveryOperatorChanges',
+  blocked: 'rpuRecoveryBlocked',
+  failed: 'rpuRecoveryFailed',
+  interrupted: 'rpuRecoveryInterrupted',
+  succeeded: 'rpuRecoverySucceeded',
+}
 
-const RpuRecoveryBanner = ({ recovery }) => {
-  if (recovery == null || !RPU_RECOVERY_VISIBLE_STATUSES.includes(recovery.status)) {
+const RPU_RECOVERY_STEP_NAMES = ['evacuate', 'update', 'reboot', 'enable', 'linstorHealth', 'restoreVms']
+const isRpuStepOver = step => step?.status === 'observed-succeeded' || step?.status === 'not-needed'
+
+const RPU_VM_CONFLICT_MESSAGES = {
+  stopped: 'rpuRecoveryVmStopped',
+  deleted: 'rpuRecoveryVmDeleted',
+  'migration-failed': 'rpuRecoveryVmMigrationFailed',
+}
+
+const RpuRecoveryBanner = ({ poolId, recovery }) => {
+  const message = RPU_RECOVERY_MESSAGES[recovery?.status]
+  if (message === undefined) {
     return null
   }
 
-  const { blockedReason, hostOrder = [], hosts = {}, haltedPinnedVms = {}, lastError, status } = recovery
+  const {
+    attempt,
+    blockedReason,
+    hostOrder = [],
+    hosts = {},
+    haltedPinnedVms = {},
+    lastError,
+    operatorChanges = [],
+    planChange,
+    vmConflicts = [],
+  } = recovery
   const haltedVmIds = Object.keys(haltedPinnedVms)
+  // every host is updated, only VMs are left to bring home
+  const onlyVmsLeft =
+    hostOrder.length > 0 &&
+    hostOrder.every(hostId =>
+      RPU_RECOVERY_STEP_NAMES.every(name => name === 'restoreVms' || isRpuStepOver(hosts[hostId]?.steps?.[name]))
+    )
 
   return (
     <Row>
@@ -157,22 +194,33 @@ const RpuRecoveryBanner = ({ recovery }) => {
           <h4>
             <Icon icon='alarm' /> {_('rpuRecoveryIncompleteTitle')}
           </h4>
-          <p>
-            {status === 'interrupted'
-              ? _('rpuRecoveryInterrupted')
-              : status === 'failed'
-                ? _('rpuRecoveryFailed')
-                : _('rpuRecoveryBlocked')}
-          </p>
+          <p>{_(recovery.status === 'failed' && onlyVmsLeft ? 'rpuRecoveryVmsNotBack' : message)}</p>
+          {attempt > 1 && <p>{_('rpuRecoveryAttempt', { attempt })}</p>}
           {blockedReason !== undefined && <p>{blockedReason}</p>}
           {hostOrder.length > 0 && (
             <ul>
-              {hostOrder.map(hostId => (
-                <li key={hostId}>
-                  {renderXoItemFromId(hostId)} — {hosts[hostId]?.status}
-                </li>
-              ))}
+              {hostOrder.map(hostId => {
+                const { status, steps = {} } = hosts[hostId] ?? {}
+                // the remaining work of the host starts at its first unfinished step
+                const step = RPU_RECOVERY_STEP_NAMES.find(name => !isRpuStepOver(steps[name]))
+                return (
+                  <li key={hostId}>
+                    {renderXoItemFromId(hostId)} — {status}
+                    {status !== 'succeeded' && status !== 'not-needed' && step !== undefined && ` (${step})`}
+                  </li>
+                )
+              })}
             </ul>
+          )}
+          {planChange !== undefined && (
+            <div>
+              <strong>{_('rpuRecoveryPlanChanged')}</strong>
+              <ul>
+                {planChange.addedHostIds.map(hostId => (
+                  <li key={hostId}>{renderXoItemFromId(hostId)}</li>
+                ))}
+              </ul>
+            </div>
           )}
           {lastError != null && (
             <p>
@@ -189,6 +237,34 @@ const RpuRecoveryBanner = ({ recovery }) => {
               </ul>
             </div>
           )}
+          {operatorChanges.length > 0 && (
+            <div>
+              <strong>{_('rpuRecoveryOperatorChangesList')}</strong>
+              {renderRpuOperatorChanges(operatorChanges)}
+            </div>
+          )}
+          {vmConflicts.length > 0 && (
+            <div>
+              <strong>{_('rpuRecoveryVmConflicts')}</strong>
+              <ul>
+                {/* names, not items: the VM may have been deleted since */}
+                {vmConflicts.map(({ vmId, vmName, reason, message: error }) => (
+                  <li key={vmId}>
+                    {vmName ?? vmId} — {_(RPU_VM_CONFLICT_MESSAGES[reason])}
+                    {error !== undefined && ` (${error})`}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <ActionButton
+            btnStyle='warning'
+            handler={finalizeRollingPoolUpdate}
+            handlerParam={poolId}
+            icon='pool-rolling-update'
+          >
+            {_('rpuRecoveryFinalize')}
+          </ActionButton>
         </div>
       </Col>
     </Row>
@@ -227,11 +303,6 @@ const INSTALLED_PATCH_COLUMNS = [
   },
 ]
 
-@addSubscriptions(({ master, pool }) => ({
-  missingPatches: cb => subscribeHostMissingPatches(master, cb),
-  rollingUpdateRecovery: cb => subscribeRollingUpdateRecovery(pool, cb),
-  userPreferences: cb => subscribeCurrentUser(user => cb(user.preferences)),
-}))
 @connectStore(() => {
   const getSrs = createGetObjectsOfType('SR')
   const getPoolSrs = (state, props) =>
@@ -261,6 +332,24 @@ const INSTALLED_PATCH_COLUMNS = [
     poolSrs: getPoolSrs,
   }
 })
+// below the store connection: the subscriptions need the hosts of the pool
+@addSubscriptions(({ master, pool, poolHosts }) => ({
+  // the rolling pool update looks at every host: a current master over
+  // outdated members is still a pool to update
+  hasMissingPatchesByHost: cb => {
+    const byHost = {}
+    const unsubscribes = map(poolHosts, host =>
+      subscribeHostMissingPatches(host, patches => {
+        byHost[host.id] = !isEmpty(patches)
+        cb({ ...byHost })
+      })
+    )
+    return () => unsubscribes.forEach(unsubscribe => unsubscribe())
+  },
+  missingPatches: cb => subscribeHostMissingPatches(master, cb),
+  rollingUpdateRecovery: cb => subscribeRollingUpdateRecovery(pool, cb),
+  userPreferences: cb => subscribeCurrentUser(user => cb(user.preferences)),
+}))
 export default class TabPatches extends Component {
   getNVmsRunningOnLocalStorage = createSelector(
     () => this.props.runningVms,
@@ -280,6 +369,7 @@ export default class TabPatches extends Component {
 
   render() {
     const {
+      hasMissingPatchesByHost = {},
       hostPatches,
       master: { productBrand, version },
       missingPatches = [],
@@ -297,20 +387,28 @@ export default class TabPatches extends Component {
 
     const hasMultipleVmsRunningOnLocalStorage = this.getNVmsRunningOnLocalStorage() > 0
 
+    // xo-server refuses a new run as long as the previous one left a record
+    const hasIncompleteRun = rollingUpdateRecovery != null
+    const isResumable = rollingUpdateRecovery?.resumable === true
+
+    // with recovery, xo-server updates each host from its own missing patches;
+    // older XenServer and CH install the master's missing patches pool-wide
+    const supportsRpuRecovery = productBrand === 'XCP-ng' || _isXsHostWithCdnPatches
+
     return (
       <Upgrade place='poolPatches' required={2}>
         <Container>
-          <RpuRecoveryBanner recovery={rollingUpdateRecovery} />
+          <RpuRecoveryBanner poolId={pool.id} recovery={rollingUpdateRecovery} />
           <Row>
             <Col className='text-xs-right'>
-              {ROLLING_POOL_UPDATES_AVAILABLE && (
+              {ROLLING_POOL_UPDATES_AVAILABLE && isResumable && (
                 <TabButton
                   btnStyle='primary'
-                  disabled={isEmpty(missingPatches) || hasMultipleVmsRunningOnLocalStorage || isSingleHost}
-                  handler={rollingPoolUpdate}
+                  disabled={hasMultipleVmsRunningOnLocalStorage || isSingleHost}
+                  handler={resumeRollingPoolUpdate}
                   handlerParam={pool.id}
                   icon='pool-rolling-update'
-                  labelId='rollingPoolUpdate'
+                  labelId='rpuRecoveryResume'
                   tooltip={
                     hasMultipleVmsRunningOnLocalStorage
                       ? _('nVmsRunningOnLocalStorage', {
@@ -319,6 +417,32 @@ export default class TabPatches extends Component {
                       : isSingleHost
                         ? _('multiHostPoolUpdate')
                         : undefined
+                  }
+                />
+              )}
+              {ROLLING_POOL_UPDATES_AVAILABLE && !isResumable && (
+                <TabButton
+                  btnStyle='primary'
+                  disabled={
+                    (supportsRpuRecovery ? !some(hasMissingPatchesByHost) : isEmpty(missingPatches)) ||
+                    hasMultipleVmsRunningOnLocalStorage ||
+                    isSingleHost ||
+                    hasIncompleteRun
+                  }
+                  handler={rollingPoolUpdate}
+                  handlerParam={pool.id}
+                  icon='pool-rolling-update'
+                  labelId='rollingPoolUpdate'
+                  tooltip={
+                    hasIncompleteRun
+                      ? _('rpuRecoveryRecordExists')
+                      : hasMultipleVmsRunningOnLocalStorage
+                        ? _('nVmsRunningOnLocalStorage', {
+                            nVms: this.getNVmsRunningOnLocalStorage(),
+                          })
+                        : isSingleHost
+                          ? _('multiHostPoolUpdate')
+                          : undefined
                   }
                 />
               )}

@@ -21,18 +21,13 @@ export function useServerDisconnect(rawServerId: MaybeRefOrGetter<FrontXoServer[
     canRun: canDisconnectServer,
     isRunning: isDisconnectingServer,
     errorMessage: disconnectServerErrorMessage,
+    isRestricted: isDisconnectServerRestricted,
   } = useXoServerDisconnectJob([serverId])
 
   const { open } = useOverlay({
     component: () => import('@/modules/server/components/modal/ServerDisconnectModal.vue'),
     events: {
-      onConfirm: async () => {
-        try {
-          await run()
-        } catch (error) {
-          console.error('Error when disconnecting server:', error)
-        }
-      },
+      onConfirm: () => run({ detached: true }),
       onCancel: true,
     },
   })
@@ -43,5 +38,11 @@ export function useServerDisconnect(rawServerId: MaybeRefOrGetter<FrontXoServer[
     })
   }
 
-  return { disconnectServer, canDisconnectServer, isDisconnectingServer, disconnectServerErrorMessage }
+  return {
+    disconnectServer,
+    canDisconnectServer,
+    isDisconnectingServer,
+    disconnectServerErrorMessage,
+    isDisconnectServerRestricted,
+  }
 }

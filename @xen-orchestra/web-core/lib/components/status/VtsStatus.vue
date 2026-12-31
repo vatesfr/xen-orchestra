@@ -1,5 +1,11 @@
 <template>
-  <UiInfo v-tooltip="iconOnly ? currentStatus.text : false" :accent="currentStatus.accent">
+  <UiInfo
+    v-tooltip="iconOnly ? currentStatus.text : false"
+    class="vts-status"
+    :accent="currentStatus.accent"
+    :role="iconOnly ? 'img' : undefined"
+    :aria-label="iconOnly ? currentStatus.text : undefined"
+  >
     <template v-if="!iconOnly">{{ currentStatus.text }}</template>
   </UiInfo>
 </template>
@@ -19,12 +25,14 @@ export type Status =
   | 'disconnected-from-physical-device'
   | 'physically-disconnected'
   | 'unable-to-connect-to-the-pool'
+  | 'unable-to-connect'
   | 'success'
   | 'skipped'
   | 'interrupted'
   | 'failure'
   | 'pending'
   | 'enabled'
+  | 'at-least-one-enabled'
   | 'disabled'
   | 'allow'
   | 'drop'
@@ -49,12 +57,14 @@ const currentStatus = useMapper<Status, { text: string; accent: InfoAccent }>(
     ['disconnected-from-physical-device', { text: t('disconnected-from-physical-device'), accent: 'warning' }],
     ['physically-disconnected', { text: t('disconnected-from-physical-device'), accent: 'danger' }],
     ['unable-to-connect-to-the-pool', { text: t('unable-to-connect-to-the-pool'), accent: 'danger' }],
+    ['unable-to-connect', { text: t('unable-to-connect'), accent: 'danger' }],
     ['success', { text: t('success'), accent: 'success' }],
     ['skipped', { text: t('skipped'), accent: 'warning' }],
     ['interrupted', { text: t('interrupted'), accent: 'danger' }],
     ['failure', { text: t('failure'), accent: 'danger' }],
     ['pending', { text: t('in-progress'), accent: 'info' }],
     ['enabled', { text: t('enabled'), accent: 'success' }],
+    ['at-least-one-enabled', { text: t('at-least-one-enabled'), accent: 'success' }],
     ['disabled', { text: t('disabled'), accent: 'muted' }],
     ['allow', { text: t('allow'), accent: 'success' }],
     ['drop', { text: t('drop'), accent: 'danger' }],
@@ -64,3 +74,13 @@ const currentStatus = useMapper<Status, { text: string; accent: InfoAccent }>(
   false
 )
 </script>
+
+<style lang="postcss" scoped>
+.ui-info.vts-status {
+  align-items: center;
+
+  :deep(.icon) {
+    transform: none;
+  }
+}
+</style>

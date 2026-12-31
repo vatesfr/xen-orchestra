@@ -223,6 +223,11 @@ export const create = defer(async function ($defer, params) {
   }
 
   if (params.createVtpm) {
+    // the VM has inherited a copy of the VTPM of its template and cannot have a second one
+    for (const inheritedVtpmRef of await xapi.getField('VM', xapiVm.$ref, 'VTPMs')) {
+      await xapi.call('VTPM.destroy', inheritedVtpmRef)
+    }
+
     const vtpmRef = await xapi.VTPM_create({ VM: xapiVm.$ref })
     $defer.onFailure(() => xapi.call('VTPM.destroy', vtpmRef))
   }
@@ -972,19 +977,7 @@ export async function convertToTemplate({ vm }) {
   // Convert to a template requires pool admin permission.
   await this.checkPermissions([[vm.$pool, 'administrate']])
 
-  const xapi = this.getXapi(vm)
-  const xapiVm = xapi.getObjectByRef(vm._xapiRef)
-
-  // Attempts to eject all removable media
-  const ignoreNotRemovable = error => {
-    const { code } = error
-    if (code !== 'VBD_IS_EMPTY' && code !== 'VBD_NOT_REMOVABLE_MEDIA') {
-      throw error
-    }
-  }
-  await asyncEach(xapiVm.VBDs, ref => xapi.callAsync('VBD.eject', ref).catch(ignoreNotRemovable))
-
-  await xapiVm.set_is_a_template(true)
+  await this.getXapi(vm).VM_convertToTemplate(vm._xapiRef)
 }
 
 convertToTemplate.params = {
@@ -1476,6 +1469,12 @@ importFromEsxi.params = {
   workDirRemote: { type: 'string', optional: true },
 }
 
+importFromEsxi.resolve = {
+  network: ['network', 'network', 'administrate'],
+  sr: ['sr', 'SR', 'administrate'],
+  template: ['template', 'VM-template', 'administrate'],
+}
+
 /**
  * on success:  returns an object, the keys are the esxi id, and the values are the created vm uuid
  * On error: throw an error. If stopOnError is false, continue when an error occurs, throws an error at the end with a 'succeeded'
@@ -1577,6 +1576,12 @@ importMultipleFromEsxi.params = {
     uniqueItems: true,
   },
   workDirRemote: { type: 'string', optional: true },
+}
+
+importMultipleFromEsxi.resolve = {
+  network: ['network', 'network', 'administrate'],
+  sr: ['sr', 'SR', 'administrate'],
+  template: ['template', 'VM-template', 'administrate'],
 }
 
 // -------------------------------------------------------------------

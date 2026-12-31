@@ -3,17 +3,22 @@
     <UiTitle>
       {{ t('vms') }}
     </UiTitle>
-    <VtsQueryBuilder v-model="filter" :schema />
+    <div class="filters">
+      <VtsQueryBuilder v-bind="searchBindings" :schema />
+      <VmsBulkActions :vms="selectedVms" />
+    </div>
     <div class="container">
-      <VtsTable :state :pagination-bindings sticky="right">
+      <VtsTable :state :pagination-bindings :selection-bindings sticky="right">
         <thead>
-          <HeadCells />
+          <tr>
+            <HeadCells />
+          </tr>
         </thead>
-        <tbody>
-          <VtsRow v-for="vm of paginatedVms" :key="vm.id" :selected="selectedVmId === vm.id">
+        <VtsTableBody v-slot="{ item: vm }" :items="paginatedVms" :get-item-id="vm => vm.id">
+          <VtsRow :selected="selectedVmId === vm.id">
             <BodyCells :item="vm" />
           </VtsRow>
-        </tbody>
+        </VtsTableBody>
       </VtsTable>
     </div>
   </div>
@@ -21,26 +26,23 @@
 
 <script setup lang="ts">
 import VmActions from '@/modules/vm/components/actions/VmActions.vue'
-import {
-  useVmEnhancedData,
-  type VmDisplayData,
-  type VmFilterableData,
-} from '@/modules/vm/composables/use-vm-enhanced-data.composable.ts'
+import VmsBulkActions from '@/modules/vm/components/list/VmsBulkActions.vue'
+import type { VmFilterableData } from '@/modules/vm/composables/use-vm-enhanced-data.composable.ts'
+import { useVmQueryBuilder } from '@/modules/vm/composables/use-vm-query-builder.composable.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { ONE_GB } from '@/shared/constants.ts'
 import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
+import { useTableSelection } from '@core/composables/table-selection.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
-import { useQueryBuilderSchema } from '@core/packages/query-builder/schema/use-query-builder-schema.ts'
-import { useQueryBuilderFilter } from '@core/packages/query-builder/use-query-builder-filter.ts'
+import { useTableColumnVisibility, useTableSort } from '@core/packages/table'
 import { useVmColumns } from '@core/tables/column-sets/vm-columns.ts'
-import { useNumberSchema } from '@core/utils/query-builder/use-number-schema.ts'
-import { useStringSchema } from '@core/utils/query-builder/use-string-schema.ts'
-import { VM_POWER_STATE } from '@vates/types'
+import { getNonEmptyTags } from '@core/utils/non-empty-tags.util.ts'
+import { sortTags } from '@core/utils/sort-tags.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -58,48 +60,7 @@ const { t } = useI18n()
 
 const selectedVmId = useRouteQuery('id')
 
-const { filterableVms, getDisplayData } = useVmEnhancedData(() => rawVms)
-
-const { items: filteredVms, filter } = useQueryBuilderFilter('vms', () => filterableVms.value)
-
-const schema = useQueryBuilderSchema<VmFilterableData>({
-  '': useStringSchema(t('any-property')),
-  id: useStringSchema(t('id')),
-  name_label: useStringSchema(t('name')),
-  name_description: useStringSchema(t('description')),
-  power_state: useStringSchema(t('power-state'), {
-    [VM_POWER_STATE.RUNNING]: t('status:running'),
-    [VM_POWER_STATE.HALTED]: t('status:halted'),
-    [VM_POWER_STATE.SUSPENDED]: t('status:suspended'),
-    [VM_POWER_STATE.PAUSED]: t('status:paused'),
-  }),
-  ipAddresses: useStringSchema(t('ip-addresses')),
-  'CPUs:number': useNumberSchema(t('vcpus')),
-  ramSize: useNumberSchema(t('ram'), {
-    [ONE_GB]: t('n-gb', { n: 1 }),
-    [2 * ONE_GB]: t('n-gb', { n: 2 }),
-    [4 * ONE_GB]: t('n-gb', { n: 4 }),
-    [8 * ONE_GB]: t('n-gb', { n: 8 }),
-    [16 * ONE_GB]: t('n-gb', { n: 16 }),
-    [32 * ONE_GB]: t('n-gb', { n: 32 }),
-    [64 * ONE_GB]: t('n-gb', { n: 64 }),
-    [128 * ONE_GB]: t('n-gb', { n: 128 }),
-    [256 * ONE_GB]: t('n-gb', { n: 256 }),
-  }),
-  diskSpaceSize: useNumberSchema(t('disk-space'), {
-    [ONE_GB]: t('n-gb', { n: 1 }),
-    [2 * ONE_GB]: t('n-gb', { n: 2 }),
-    [4 * ONE_GB]: t('n-gb', { n: 4 }),
-    [8 * ONE_GB]: t('n-gb', { n: 8 }),
-    [16 * ONE_GB]: t('n-gb', { n: 16 }),
-    [32 * ONE_GB]: t('n-gb', { n: 32 }),
-    [64 * ONE_GB]: t('n-gb', { n: 64 }),
-    [128 * ONE_GB]: t('n-gb', { n: 128 }),
-    [256 * ONE_GB]: t('n-gb', { n: 256 }),
-    [512 * ONE_GB]: t('n-gb', { n: 512 }),
-  }),
-  tags: useStringSchema(t('tags')),
-})
+const { items: filteredVms, searchBindings, schema, getDisplayData } = useVmQueryBuilder('vms', () => rawVms)
 
 const state = useTableState({
   busy: () => busy,
@@ -108,19 +69,64 @@ const state = useTableState({
     rawVms.length === 0 ? t('no-vm-detected') : filteredVms.value.length === 0 ? { type: 'no-result' } : false,
 })
 
-const displayVms = computed(() => filteredVms.value.map(vm => getDisplayData(vm)))
+const vmColumnVisibility = useTableColumnVisibility('vms')
 
-const { pageRecords: paginatedVms, paginationBindings } = usePagination('vms', displayVms)
+const vmSort = useTableSort({
+  sortBy: {
+    vm: (vm: VmFilterableData) => vm.name_label,
+    ipAddresses: (vm: VmFilterableData) => vm.ipAddresses[0],
+    vcpus: (vm: VmFilterableData) => vm.CPUs.number,
+    ram: (vm: VmFilterableData) => vm.ramSize,
+    diskSpace: (vm: VmFilterableData) => vm.diskSpaceSize,
+    tags: (vm: VmFilterableData) => getNonEmptyTags(sortTags(vm.tags))[0],
+  },
+  defaultSort: { columnId: 'vm', direction: 'asc' },
+  queryParam: 'vms.sort',
+  columnVisibility: vmColumnVisibility,
+})
+
+const { pageRecords: paginatedVms, paginationBindings } = usePagination('vms', filteredVms, { sort: vmSort })
+
+const {
+  selectedItems: selectedVms,
+  pageSelectionModel,
+  isSelected,
+  toggleSelection,
+  selectionBindings,
+} = useTableSelection({
+  items: () => rawVms,
+  filteredItems: filteredVms,
+  pageItems: paginatedVms,
+  getItemId: vm => vm.id,
+})
 
 const { HeadCells, BodyCells } = useVmColumns({
-  body: (vm: VmDisplayData) => {
+  exclude: ['pool', 'lastBackupDate'],
+  columnVisibility: vmColumnVisibility,
+  head: () => ({
+    checkbox: r => r(pageSelectionModel),
+  }),
+  body: (vm: VmFilterableData) => {
+    const displayVm = computed(() => getDisplayData(vm))
+
     return {
-      vm: r => r({ label: vm.name_label, to: `/vm/${vm.id}/dashboard`, icon: vm.vmIcon }),
+      checkbox: r =>
+        r({
+          selected: isSelected(vm.id),
+          onToggle: () => toggleSelection(vm.id),
+        }),
+      vm: r =>
+        r({
+          label: vm.name_label,
+          to: `/vm/${vm.id}/dashboard`,
+          icon: displayVm.value.vmIcon,
+          iconTooltip: displayVm.value.vmIconTooltip,
+        }),
       ipAddresses: r => r(vm.ipAddresses),
       vcpus: r => r(vm.CPUs.number),
-      ram: r => r(vm.formattedRam.value, vm.formattedRam.prefix),
-      diskSpace: r => r(vm.formattedDiskSpace.value, vm.formattedDiskSpace.unit),
-      tags: r => r(vm.tags),
+      ram: r => r(displayVm.value.formattedRam.value, displayVm.value.formattedRam.prefix),
+      diskSpace: r => r(displayVm.value.formattedDiskSpace.value, displayVm.value.formattedDiskSpace.prefix),
+      tags: r => r(sortTags(vm.tags), 'brand'),
       actions: r =>
         r({
           onClick: () => (selectedVmId.value = vm.id),
@@ -129,17 +135,20 @@ const { HeadCells, BodyCells } = useVmColumns({
         }),
     }
   },
+  sort: vmSort,
 })
 </script>
 
 <style scoped lang="postcss">
 .vms-table,
+.filters,
 .container {
   display: flex;
   flex-direction: column;
   gap: 2.4rem;
 }
 
+.filters,
 .container {
   gap: 0.8rem;
 }

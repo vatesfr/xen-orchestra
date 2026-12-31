@@ -14,7 +14,7 @@ import { createLogger } from '@xen-orchestra/log'
 import { EventEmitter } from 'events'
 import { Index } from 'xo-collection/index.js'
 import { jsonHash } from '@vates/json-hash'
-import { cancelable, defer, fromCallback, ignoreErrors, pDelay, pRetry, pTimeout } from 'promise-toolbox'
+import { defer, fromCallback, ignoreErrors, pDelay, pRetry, pTimeout } from 'promise-toolbox'
 import { limitConcurrency } from 'limit-concurrency-decorator'
 import { decorateClass } from '@vates/decorate-with'
 import { pipeline } from 'node:stream'
@@ -31,6 +31,13 @@ import XapiError from './_XapiError.mjs'
 import { noSuchObject } from 'xo-common/api-errors.js'
 
 const { debug } = createLogger('xen-api')
+
+export const DISCONNECTED_ERROR_CODE = 'XEN_API_DISCONNECTED'
+
+export const NO_SESSION_ERROR_CODE = 'XEN_API_NO_SESSION'
+const TRANSIENT_CONNECTION_ERROR_CODES = new Set(['ECONNREFUSED', 'ECONNRESET', 'EPIPE', 'UND_ERR_SOCKET'])
+const isTransientConnectionError = error =>
+  TRANSIENT_CONNECTION_ERROR_CODES.has(error?.code) || TRANSIENT_CONNECTION_ERROR_CODES.has(error?.cause?.code)
 
 // ===================================================================
 // Minimal `node:http(s)` request helper used by `putResource`.
@@ -125,6 +132,9 @@ function nodeRequest(url, { body, headers, maxRedirects = 5, signal, timeout, ..
 
 // in seconds!
 const EVENT_TIMEOUT = 60
+
+// in milliseconds, a bit more than the long poll
+const EVENT_RESPONSE_TIMEOUT = EVENT_TIMEOUT * 1e3 * 1.1
 
 // ===================================================================
 
@@ -239,6 +249,10 @@ export class Xapi extends EventEmitter {
     }
 
     const { httpProxy } = opts
+    // raw URL of the HTTP proxy, `_httpAgent` and `_undiciDispatcher` only
+    // cover the HTTP(S) requests, consumers of raw TCP connections (NBD) need
+    // the URL itself
+    this._httpProxy = httpProxy
     this._allowUnauthorized = opts.allowUnauthorized
     const dispatcherOpts = {
       // XAPI speaks HTTP/1.1 only; undici >= 8 offers h2 during ALPN by default,
@@ -264,7 +278,9 @@ export class Xapi extends EventEmitter {
       this._undiciDispatcher = new ProxyAgent({
         ...dispatcherOpts,
 
-        proxyTls: tlsOpts,
+        // the `allowH2` option above does not apply to the connection with the
+        // HTTP proxy: undici cannot tunnel through HTTP/2 and reconnects endlessly
+        proxyTls: { ...tlsOpts, allowH2: false },
         requestTls: tlsOpts,
         token,
         uri,
@@ -335,6 +351,14 @@ export class Xapi extends EventEmitter {
 
       this.watchEvents()
     }
+  }
+
+  get allowUnauthorized() {
+    return this._allowUnauthorized
+  }
+
+  get httpProxy() {
+    return this._httpProxy
   }
 
   get readOnly() {
@@ -455,23 +479,30 @@ export class Xapi extends EventEmitter {
         : this._sessionCall(method, args)
   }
 
-  async callAsync($cancelToken, method, ...args) {
+  async callAsync(signal, method, ...args) {
     if (this._readOnly && !isReadOnlyCall(method, args)) {
       throw new Error(`cannot call ${method}() in read only mode`)
     }
 
+    signal?.throwIfAborted()
+
     const taskRef = await this._sessionCall(`Async.${method}`, args)
-    $cancelToken.promise.then(() =>
-      // TODO: do not trigger if the task is already over
-      ignoreErrors.call(this._sessionCall('task.cancel', [taskRef]))
-    )
 
     const promise = this.watchTask(taskRef)
+
+    this._cancelTaskOnAbort(signal, taskRef, promise)
 
     const destroyTask = () => ignoreErrors.call(this._sessionCall('task.destroy', [taskRef]))
     promise.then(destroyTask, destroyTask)
 
-    return promise
+    try {
+      return await promise
+    } catch (error) {
+      // once the signal is aborted, the call rejects with its reason, as when it is aborted before the call, instead
+      // of the error of the cancelled task
+      signal?.throwIfAborted()
+      throw error
+    }
   }
 
   // ===========================================================================
@@ -568,10 +599,60 @@ export class Xapi extends EventEmitter {
   // HTTP requests
   // ===========================================================================
 
-  async getResource($cancelToken, pathname, { host, query, task } = {}) {
+  // stops the task when `signal` is aborted (right away if it already is), until the task settles
+  //
+  // `task.cancel` only stops a task that XAPI drives (an `Async.*` task, the task of a transfer whose request has been
+  // sent) and leaves a task that nothing drives pending forever: while `isDriven()` returns false, the task is marked as
+  // cancelled instead
+  _cancelTaskOnAbort(signal, taskRef, pTaskResult, isDriven = () => true) {
+    if (signal === undefined) {
+      return
+    }
+    const onAbort = () => {
+      if (isDriven()) {
+        ignoreErrors.call(this._sessionCall('task.cancel', [taskRef]))
+      } else {
+        this._setTaskCancelled(taskRef)
+      }
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+    const removeListener = () => signal.removeEventListener('abort', onAbort)
+    pTaskResult.then(removeListener, removeListener)
+    if (signal.aborted) {
+      onAbort()
+    }
+  }
+
+  // marks as cancelled a task that nothing drives, see `_cancelTaskOnAbort()`
+  _setTaskCancelled(taskRef) {
+    ignoreErrors.call(this._sessionCall('task.set_status', [taskRef, 'cancelled']))
+  }
+
+  // rejects if `signal` is already aborted, before any task or request is created
+  //
+  // a task passed by the caller will never be driven by a request: it is marked as cancelled
+  async _throwIfAbortedBeforeTransfer(signal, task) {
+    if (signal === undefined || !signal.aborted) {
+      return
+    }
+    if (task !== undefined && typeof task !== 'boolean') {
+      const taskRef = await Promise.resolve(task).catch(noop)
+      if (taskRef !== undefined) {
+        this._setTaskCancelled(taskRef)
+      }
+    }
+    signal.throwIfAborted()
+  }
+
+  async getResource(signal, pathname, { host, query, task } = {}) {
+    await this._throwIfAbortedBeforeTransfer(signal, task)
+
     const taskRef = await this._autoTask(task, `Xapi#getResource ${pathname}`)
 
     query = { ...query, session_id: this.sessionId }
+
+    // whether a request that drives the task has been sent, see `_cancelTaskOnAbort()`
+    let requestSent = false
 
     let pTaskResult
     if (taskRef !== undefined) {
@@ -581,9 +662,7 @@ export class Xapi extends EventEmitter {
       // the promise will be used later
       pTaskResult.catch(noop)
 
-      if (typeof $cancelToken.addHandler === 'function') {
-        $cancelToken.addHandler(() => pTaskResult)
-      }
+      this._cancelTaskOnAbort(signal, taskRef, pTaskResult, () => requestSent)
     }
 
     let url = new URL('http://localhost')
@@ -593,13 +672,18 @@ export class Xapi extends EventEmitter {
     const response = await this._addSyncStackTrace(
       pRetry(
         async () => {
+          // aborted while the task was created, the host address resolved or before following a redirection: no
+          // request has been sent, the task has been marked as cancelled
+          signal?.throwIfAborted()
+          requestSent = true
+
           return request(url, {
             dispatcher: this._undiciDispatcher,
             maxRedirections: 0,
             method: 'GET',
             path: pathname,
             query,
-            signal: $cancelToken,
+            signal,
           }).then(response => {
             const { statusCode } = response
             if (((statusCode / 100) | 0) === 2) {
@@ -613,6 +697,9 @@ export class Xapi extends EventEmitter {
         {
           when: error => error.response !== undefined && error.response.statusCode === 302,
           onRetry: async error => {
+            // the host has redirected the request, it does not drive the task
+            requestSent = false
+
             const response = error.response
             if (response === undefined || response.body === undefined) {
               throw error
@@ -635,14 +722,19 @@ export class Xapi extends EventEmitter {
     return response
   }
 
-  async putResource($cancelToken, body, pathname, { host, query, task } = {}) {
+  async putResource(signal, body, pathname, { host, query, task } = {}) {
     if (this._readOnly) {
       throw new Error('cannot put resource in read only mode')
     }
 
+    await this._throwIfAbortedBeforeTransfer(signal, task)
+
     const taskRef = await this._autoTask(task, `Xapi#putResource ${pathname}`)
 
     query = { ...query, session_id: this.sessionId }
+
+    // whether the request that drives the task has been sent, see `_cancelTaskOnAbort()`
+    let requestSent = false
 
     let pTaskResult
     if (taskRef !== undefined) {
@@ -652,9 +744,7 @@ export class Xapi extends EventEmitter {
       // the promise will be used later
       pTaskResult.catch(noop)
 
-      if (typeof $cancelToken.addHandler === 'function') {
-        $cancelToken.addHandler(() => pTaskResult)
-      }
+      this._cancelTaskOnAbort(signal, taskRef, pTaskResult, () => requestSent)
     }
 
     const headers = {}
@@ -686,7 +776,7 @@ export class Xapi extends EventEmitter {
         headers,
         method: 'PUT',
         rejectUnauthorized: !this._allowUnauthorized,
-        signal: $cancelToken,
+        signal,
 
         // this is an inactivity timeout (unclear in Node doc)
         timeout: this._httpInactivityTimeout,
@@ -696,6 +786,16 @@ export class Xapi extends EventEmitter {
 
         ...opts,
       })
+
+    // sends the request that drives the task
+    const doTaskRequest = url => {
+      // aborted while the task was created, the host address resolved or the redirections probed: no request has been
+      // sent, the task has been marked as cancelled
+      signal?.throwIfAborted()
+      requestSent = true
+
+      return doRequest(url)
+    }
 
     const dummyUrl = new URL(url)
     dummyUrl.searchParams.delete('task_id')
@@ -711,7 +811,7 @@ export class Xapi extends EventEmitter {
           }).then(
             response => {
               response.destroy()
-              return doRequest(url)
+              return doTaskRequest(url)
             },
             async error => {
               let response
@@ -726,21 +826,23 @@ export class Xapi extends EventEmitter {
                   // ensure the original query is sent
                   const newUrl = new URL(location, url)
                   newUrl.searchParams.set('task_id', query.task_id)
-                  return doRequest(await this._replaceHostAddressInUrl(newUrl))
+                  return doTaskRequest(await this._replaceHostAddressInUrl(newUrl))
                 }
               }
 
               throw error
             }
           )
-        : doRequest(url)
+        : doTaskRequest(url)
     )
 
     if (pTaskResult !== undefined) {
       if (useHack) {
         // In case of the hack, ignore (but log) the very probably `VDI_IO_ERROR` because it is usually irrelevant
+        //
+        // except for a VM import: a failed task means no VM has been created, and the caller needs the VM ref
         pTaskResult = pTaskResult.catch(error => {
-          if (error.code === 'VDI_IO_ERROR') {
+          if (error.code === 'VDI_IO_ERROR' && pathname !== '/import/') {
             console.warn(this._humanId, 'Xapi#putResource> task result ', pathname, error)
           } else {
             error.url = response.url
@@ -764,6 +866,14 @@ export class Xapi extends EventEmitter {
         await new Promise((resolve, reject) => {
           req.on('finish', resolve)
           response.on('error', reject)
+
+          // `nodeRequest()` forwards the request errors to the response, which does not emit them once it has
+          // ended: XAPI sends a complete 200 at the start of some uploads (e.g. `/import_raw_vdi/`), and an aborted
+          // upload would never settle
+          req.on('error', reject)
+          req.on('close', () =>
+            reject(Object.assign(new Error('Premature close'), { code: 'ERR_STREAM_PREMATURE_CLOSE' }))
+          )
         })
       }
 
@@ -904,8 +1014,23 @@ export class Xapi extends EventEmitter {
   }
 
   // manually run events watching if set to `false` in constructor
+  //
+  // `_watchEvents` only returns on a failure it does not handle (e.g. an exception thrown by a listener of
+  // the objects collection) and nothing restarts it: the cache would stay frozen on a connection which still
+  // looks alive. Disconnect instead: reconnecting is up to the owner of this connection, which listens to
+  // `disconnected` (xo-server does) and rebuilds what its listeners derived from the cache. Recovering in place
+  // would keep whatever state the failing listener left half-updated. An owner which does not reconnect (the
+  // backup worker, the proxy) sees its next call fail instead of waiting forever on a frozen cache.
   watchEvents() {
-    ignoreErrors.call(this._watchEvents())
+    ignoreErrors.call(
+      this._watchEvents().catch(error => {
+        console.warn(`${this._humanId}: the event loop failed, disconnecting`, error)
+        this._watchEventsError = error
+        return this.disconnect().catch(disconnectError => {
+          console.warn(`${this._humanId}: failed to disconnect after the event loop failed`, disconnectError)
+        })
+      })
+    )
   }
 
   async watchTask(ref) {
@@ -949,7 +1074,7 @@ export class Xapi extends EventEmitter {
   // Private
   // ===========================================================================
 
-  async _call(method, args = [], timeout = this._callTimeout(method, args)) {
+  async _call(method, args = [], timeout = this._callTimeout(method, args), requestOpts) {
     // it pass server's credentials as param
     const obfuscated =
       method === 'session.login_with_password' ? '* obfuscated *' : Obfuscate.replace(args, '* obfuscated *')
@@ -969,14 +1094,24 @@ export class Xapi extends EventEmitter {
     const callId = Math.random().toString(36).slice(2)
     const startTime = Date.now()
     debug(`${this._humanId}: ${method} started`, { callId, args: obfuscated })
+
+    // a call which fails (e.g. the timeout below) does not stop its request:
+    // without this signal, the response would keep being downloaded in the
+    // background, taking bandwidth from the next calls on a slow link
+    const controller = new AbortController()
     try {
-      const result = await pTimeout.call(this._addSyncStackTrace(this._transport(method, args)), timeout)
+      const result = await pTimeout.call(
+        this._addSyncStackTrace(this._transport(method, args, { ...requestOpts, signal: controller.signal })),
+        timeout
+      )
 
       const duration = Date.now() - startTime
       debug(`${this._humanId}: ${method} succeeded after ${ms(duration)}`, { callId, result })
 
       return result
     } catch (error) {
+      controller.abort()
+
       const duration = Date.now() - startTime
 
       debug(`${this._humanId}: ${method} failed after ${ms(duration)}`, { callId, error })
@@ -1005,6 +1140,13 @@ export class Xapi extends EventEmitter {
     return Promise.resolve(task)
   }
 
+  /**
+   * Settles like `promise`, unless the connection is closed first, in which case
+   * it rejects with an error whose `code` is `DISCONNECTED_ERROR_CODE`
+   *
+   * @param {Promise} promise
+   * @returns {Promise}
+   */
   _interruptOnDisconnect(promise) {
     let listener
     const pWrapper = new Promise((resolve, reject) => {
@@ -1012,7 +1154,9 @@ export class Xapi extends EventEmitter {
       this.on(
         DISCONNECTED,
         (listener = () => {
-          reject(new Error('disconnected'))
+          const error = new Error('disconnected')
+          error.code = DISCONNECTED_ERROR_CODE
+          reject(error)
         })
       )
     })
@@ -1037,7 +1181,11 @@ export class Xapi extends EventEmitter {
     try {
       return await pRetry(() => {
         const sessionId = this._sessionId
-        assert.notStrictEqual(sessionId, undefined)
+        if (sessionId === undefined) {
+          const error = new Error('no session, the connection to XAPI is being re-established')
+          error.code = NO_SESSION_ERROR_CODE
+          throw error
+        }
 
         const newArgs = [sessionId]
         if (args !== undefined) {
@@ -1055,6 +1203,17 @@ export class Xapi extends EventEmitter {
     }
   }
 
+  // The login is retried on `HOST_IS_SLAVE`, to follow the redirect to the
+  // master, and on transient connection errors, as a toolstack restart refuses
+  // or resets connections for a few seconds
+  //
+  // Both share the tries because they happen in a row: the new master refuses
+  // the connection while its toolstack restarts. That also allows a second
+  // redirect, which is still bounded.
+  //
+  // Timeouts are not retried: `_sessionOpenWithFailover` must reach the other
+  // pool members quickly when this host is down
+  //
   // FIXME: (probably rare) race condition leading to unnecessary login when:
   // 1. two calls using an invalid session start
   // 2. one fails with SESSION_INVALID and renew the session by calling
@@ -1063,10 +1222,12 @@ export class Xapi extends EventEmitter {
   // 4. the second call fails with SESSION_INVALID which leads to a new
   //    unnecessary renewal
   _sessionOpenRetryOptions = {
-    tries: 2,
-    when: { code: 'HOST_IS_SLAVE' },
+    tries: 3,
+    when: error => error?.code === 'HOST_IS_SLAVE' || isTransientConnectionError(error),
     onRetry: error => {
-      this._setUrl({ ...this._url, hostname: formatHostname(error.params[0]) })
+      if (error.code === 'HOST_IS_SLAVE') {
+        this._setUrl({ ...this._url, hostname: formatHostname(error.params[0]) })
+      }
     },
   }
   _sessionOpen = coalesceCalls(this._sessionOpen)
@@ -1498,9 +1659,14 @@ export class Xapi extends EventEmitter {
       const types = this._watchedTypes ?? this._types
 
       // initial fetch
-      await this._refreshCachedRecords(types)
+      //
+      // not the messages: the token returned by `event.inject` has a message
+      // generation of 0, so the first `event.from` returns them all (up to
+      // 10,000, a few MB) and fetching them here would download them twice
+      await this._refreshCachedRecords(types.filter(type => type !== 'message'))
       this._resolveObjectsFetched()
       this._resolveObjectsFetched = undefined
+      let messagesFetched = false
 
       // event loop
       const debounce = this._debounce
@@ -1521,7 +1687,16 @@ export class Xapi extends EventEmitter {
               fromToken,
               EVENT_TIMEOUT + 0.1, // must be float for XML-RPC transport
             ],
-            EVENT_TIMEOUT * 1e3 * 1.1
+            // the response can be large (all the messages of the pool after
+            // connecting, a burst of changes) and take minutes on a slow link:
+            // limiting its total duration to the long poll made XO resync
+            // forever, the total timeout is now only a safety net
+            //
+            // XAPI only sends the headers once the events are ready, so an
+            // unresponsive host is detected by `headersTimeout`, and a stalled
+            // transfer by `bodyTimeout` (inactivity)
+            60 * 60 * 1e3,
+            { headersTimeout: EVENT_RESPONSE_TIMEOUT, bodyTimeout: EVENT_RESPONSE_TIMEOUT }
           )
           this._lastEventFetchedTimestamp = Date.now()
           this._watchEventsError = undefined
@@ -1575,6 +1750,21 @@ export class Xapi extends EventEmitter {
         }
 
         fromToken = result.token
+
+        if (!messagesFetched) {
+          messagesFetched = true
+
+          // cached messages (from a previous sync) which are not in this first
+          // response no longer exist
+          const refs = new Set(result.events.map(event => event.ref))
+          const byRefs = this._objectsByRef
+          getKeys(byRefs).forEach(ref => {
+            if (byRefs[ref].$type === 'message' && !refs.has(ref)) {
+              result.events.push({ class: 'message', operation: 'del', ref })
+            }
+          })
+        }
+
         this._processEvents(result.events)
 
         // detect and fix disappearing tasks (e.g. when toolstack restarts)
@@ -1755,14 +1945,33 @@ export class Xapi extends EventEmitter {
   }
 }
 
-function cachable(fn, getCache) {
+// Removes the optional leading `AbortSignal` (or `undefined`, an empty slot) from
+// the arguments and passes it as the first parameter of `fn`
+//
+// A promise-toolbox `CancelToken` is no longer supported: it is rejected with a clear
+// error instead of being taken as the next argument
+function abortable(fn) {
+  return function (...args) {
+    const first = args[0]
+    if (first != null && typeof first.throwIfRequested === 'function') {
+      return Promise.reject(new TypeError('CancelToken is no longer supported, pass an AbortSignal instead'))
+    }
+    const signal = first == null || first instanceof AbortSignal ? (args.shift() ?? undefined) : undefined
+    return fn.call(this, signal, ...args)
+  }
+}
+
+// `getCache(args)` removes the cache (if any) from the arguments and returns it
+//
+// the cache key is computed from `getKeyArgs(args)`, the arguments which identify the call
+function cachable(fn, getCache, getKeyArgs = args => args) {
   return async function (...args) {
     const cache = getCache(args)
     if (cache === undefined) {
       return fn.apply(this, args)
     }
 
-    const key = this.computeCacheKey(...args)
+    const key = this.computeCacheKey(...getKeyArgs(args))
     if (cache.has(key)) {
       return cache.get(key)
     }
@@ -1786,6 +1995,7 @@ decorateClass(Xapi, {
       }
     },
   ],
+  // arguments: `[signal, cache?, method, ...args]`, the signal slot is filled by `abortable`
   callAsync: compose([
     [
       cachable,
@@ -1796,11 +2006,13 @@ decorateClass(Xapi, {
           return maybeCache
         }
       },
+      // the signal does not identify the call: same key as `call()`, with or without a signal
+      args => args.slice(1),
     ],
-    cancelable,
+    abortable,
   ]),
-  getResource: cancelable,
-  putResource: cancelable,
+  getResource: abortable,
+  putResource: abortable,
 })
 
 // ===================================================================

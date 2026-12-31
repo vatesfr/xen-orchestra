@@ -11,19 +11,24 @@ export function useNewInternalNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool[
     name: '',
     description: '',
     mtu: undefined,
-    nbd: false,
+    nbd: 'none',
   })
 
   const {
+    validate,
     buildBasePayload,
     poolSelectBindings,
     nameInputBindings,
     descriptionInputBindings,
     mtuInputBindings,
-    nbdCheckboxBindings,
-  } = useNetworkFormBase(_poolId, formData)
+    nbdRadioBindings,
+  } = useNetworkFormBase(_poolId, formData, { hasPifs: false })
 
   async function validateAndBuildPayload(): Promise<NewInternalNetworkPayload | undefined> {
+    if (!(await validate())) {
+      return undefined
+    }
+
     return buildBasePayload()
   }
 
@@ -32,7 +37,7 @@ export function useNewInternalNetworkForm(_poolId: MaybeRefOrGetter<FrontXoPool[
     nameInputBindings,
     descriptionInputBindings,
     mtuInputBindings,
-    nbdCheckboxBindings,
+    nbdRadioBindings,
     validateAndBuildPayload,
   }
 }

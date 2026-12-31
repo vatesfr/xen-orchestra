@@ -9,7 +9,7 @@
     <RouterTab :to="{ name: '/vm/[uuid]/alarms', params: { uuid } }" disabled>
       {{ t('alarms') }}
     </RouterTab>
-    <RouterTab :to="{ name: '/vm/[uuid]/stats', params: { uuid } }" disabled>
+    <RouterTab :to="{ name: '/vm/[uuid]/stats', params: { uuid } }">
       {{ t('stats') }}
     </RouterTab>
     <RouterTab :to="{ name: '/vm/[uuid]/system', params: { uuid } }">

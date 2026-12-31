@@ -1,12 +1,20 @@
 import { ifElse } from '@core/utils/if-else.utils.ts'
-import { autoUpdate, flip, type MaybeElement, shift, size, useFloating } from '@floating-ui/vue'
-import { clamp, onClickOutside, useEventListener, useFocusWithin, whenever } from '@vueuse/core'
-import { logicOr } from '@vueuse/math'
-import { computed, provide, reactive, ref, watch } from 'vue'
+import { autoUpdate, flip, type MaybeElement, offset, type Placement, shift, size, useFloating } from '@floating-ui/vue'
+import { clamp, onClickOutside, useEventListener, whenever } from '@vueuse/core'
+import { computed, type MaybeRefOrGetter, provide, reactive, ref, toValue, watch } from 'vue'
 import { type FormOptionIndex, type FormSelect, IK_FORM_SELECT_CONTROLLER } from './types.ts'
 import { useFormSelectKeyboardNavigation } from './use-form-select-keyboard-navigation.ts'
 
-export function useFormSelectController(select: FormSelect) {
+export type UseFormSelectControllerOptions = {
+  fullscreen?: MaybeRefOrGetter<boolean>
+  // Keeps the dropdown on the side of the trigger it opened on, for a dropdown whose height changes while open
+  lockPlacement?: boolean
+  coverTrigger?: MaybeRefOrGetter<boolean>
+}
+
+export function useFormSelectController(select: FormSelect, options: UseFormSelectControllerOptions = {}) {
+  const rootRef = ref<HTMLElement>()
+
   const activeOption = computed(() => select.options.value.find(option => option.flags.active))
 
   const isOpen = ref(false)
@@ -14,10 +22,6 @@ export function useFormSelectController(select: FormSelect) {
   /* TRIGGER */
 
   const triggerRef = ref<HTMLElement>()
-
-  const { focused: isTriggerFocused } = useFocusWithin(triggerRef)
-
-  const isActive = logicOr(isTriggerFocused, isOpen)
 
   useEventListener(triggerRef, 'click', () => openDropdown())
 
@@ -28,7 +32,7 @@ export function useFormSelectController(select: FormSelect) {
   /* KEYBOARD NAVIGATION */
 
   const { isNavigatingWithKeyboard, stopKeyboardNavigation } = useFormSelectKeyboardNavigation({
-    isActive,
+    target: rootRef,
     isMultiple: select.isMultiple,
     isOpen,
     onSelect: () => activeOption.value?.toggleFlag('selected', true),
@@ -46,23 +50,53 @@ export function useFormSelectController(select: FormSelect) {
 
   useEventListener(dropdownRef, 'mousemove', () => stopKeyboardNavigation())
 
+  useEventListener(dropdownRef, 'mousedown', event => {
+    if (event.target instanceof HTMLInputElement) {
+      return
+    }
+
+    event.preventDefault()
+  })
+
   /* DROPDOWN PLACEMENT */
 
-  const { floatingStyles } = useFloating(triggerRef, dropdownRef, {
+  const lockedPlacement = ref<Placement>()
+
+  const sizeMiddleware = size({
+    apply: ({ availableHeight, availableWidth, elements, rects }) => {
+      const isFullscreen = toValue(options.fullscreen)
+      elements.floating.style.maxWidth = isFullscreen ? '' : `${availableWidth}px`
+      elements.floating.style.maxHeight = isFullscreen ? '' : `${Math.min(500, availableHeight)}px`
+      elements.floating.style.width = isFullscreen || !toValue(options.coverTrigger) ? '' : `${rects.reference.width}px`
+    },
+  })
+
+  const {
+    floatingStyles: rawFloatingStyles,
+    placement,
+    isPositioned,
+  } = useFloating(triggerRef, dropdownRef, {
     whileElementsMounted: autoUpdate,
-    middleware: [
+    middleware: () => [
+      ...(toValue(options.coverTrigger) ? [offset(({ rects }) => -rects.reference.height)] : []),
       shift(),
-      flip(),
-      size({
-        apply: ({ availableHeight, elements }) => {
-          elements.floating.style.maxHeight = `${Math.min(500, availableHeight)}px`
-        },
-      }),
+      ...(lockedPlacement.value === undefined ? [flip()] : []),
+      sizeMiddleware,
     ],
-    placement: 'bottom-start',
+    placement: () => lockedPlacement.value ?? 'bottom-start',
     open: isOpen,
     strategy: 'fixed',
   })
+
+  // Flipping again as the height changes would make the dropdown jump to the other side of the trigger, and the
+  // `max-height` set by `size` for that side would keep it there
+  if (options.lockPlacement) {
+    watch(isPositioned, positioned => {
+      lockedPlacement.value = positioned ? placement.value : undefined
+    })
+  }
+
+  const floatingStyles = computed(() => (toValue(options.fullscreen) ? undefined : rawFloatingStyles.value))
 
   /* SEARCH */
 
@@ -80,7 +114,7 @@ export function useFormSelectController(select: FormSelect) {
     return true
   }
 
-  whenever(isOpen, () => focusSearch(), { flush: 'post' })
+  whenever(isOpen, () => focusSearchOrTrigger(), { flush: 'post' })
 
   const currentIndex = computed(() => select.options.value.findIndex(option => option.flags.active))
 
@@ -215,6 +249,7 @@ export function useFormSelectController(select: FormSelect) {
   )
 
   return {
+    rootRef,
     triggerRef,
     dropdownRef,
     searchRef,

@@ -1,69 +1,51 @@
 <template>
-  <form class="vts-query-builder" @submit.prevent="handleSubmit()">
+  <div class="vts-query-builder" role="search">
     <label :for="id" class="typo-body-regular-small label">
       {{ t('query-builder:label') }}
     </label>
     <div class="input-container">
       <UiInput
-        v-model="localFilter"
-        :accent="isUsable ? 'brand' : 'danger'"
+        :id
+        v-model="filter"
+        :accent="isUsable ? 'neutral' : 'danger'"
+        :busy
         :aria-label="uiStore.isSmall ? t('query-builder:label') : undefined"
         :placeholder="t('query-builder:placeholder')"
+        enterkeyhint="search"
         clearable
-        @clear="filter = localFilter"
+        @keydown.enter="handleEnterKey($event)"
       />
     </div>
 
-    <template v-if="uiStore.isSmallOrMedium">
-      <UiButtonIcon icon="fa:magnifying-glass" size="medium" accent="brand" />
-      <VtsQueryBuilderButton
-        v-model="rootGroup"
-        small
-        :disabled="!isUsable"
-        @confirm="updateFilter()"
-        @cancel="resetFilter"
-      />
-    </template>
-    <template v-else>
-      <UiButton size="medium" accent="brand" variant="secondary" type="submit">
-        {{ t('action:search') }}
-      </UiButton>
-
-      <VtsDivider type="stretch" />
-
-      <VtsQueryBuilderButton
-        v-model="rootGroup"
-        :disabled="!isUsable"
-        @confirm="updateFilter()"
-        @cancel="resetFilter"
-      />
-    </template>
-  </form>
+    <VtsQueryBuilderButton
+      :root-group
+      :small="uiStore.isSmallOrMedium"
+      :disabled="!isUsable"
+      @confirm="confirmQueryBuilder($event)"
+      @cancel="resetFilter()"
+    />
+  </div>
 </template>
 
 <script setup lang="ts">
-import VtsDivider from '@core/components/divider/VtsDivider.vue'
 import VtsQueryBuilderButton from '@core/components/query-builder/VtsQueryBuilderButton.vue'
-import UiButton from '@core/components/ui/button/UiButton.vue'
-import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import UiInput from '@core/components/ui/input/UiInput.vue'
 import type { QueryBuilderSchema } from '@core/packages/query-builder/types.ts'
 import { useQueryBuilder } from '@core/packages/query-builder/use-query-builder.ts'
 import { useUiStore } from '@core/stores/ui.store.ts'
-import { onMounted, ref, useId, watch } from 'vue'
+import { useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { schema } = defineProps<{
   schema: QueryBuilderSchema
+  busy?: boolean
+}>()
+
+const emit = defineEmits<{
+  search: []
 }>()
 
 const filter = defineModel<string>({ required: true })
-
-const localFilter = ref('')
-
-onMounted(() => {
-  localFilter.value = filter.value
-})
 
 const { t } = useI18n()
 
@@ -71,15 +53,22 @@ const uiStore = useUiStore()
 
 const id = useId()
 
-const { rootGroup, isUsable, updateFilter, resetFilter } = useQueryBuilder(filter, () => schema)
+const { rootGroup, isUsable, resetFilter } = useQueryBuilder(filter, () => schema)
 
-function handleSubmit() {
-  filter.value = localFilter.value
+function confirmQueryBuilder(editedFilter: string) {
+  filter.value = editedFilter
+  emit('search')
 }
 
-watch(filter, newFilter => {
-  localFilter.value = newFilter
-})
+function handleEnterKey(event: KeyboardEvent) {
+  // Ignore Enter when it confirms an IME composition
+  if (event.isComposing || event.keyCode === 229) {
+    return
+  }
+
+  event.preventDefault()
+  emit('search')
+}
 </script>
 
 <style lang="postcss" scoped>
@@ -94,6 +83,10 @@ watch(filter, newFilter => {
     .label {
       display: none;
     }
+  }
+
+  .label {
+    color: var(--color-neutral-txt-secondary);
   }
 
   .input-container {

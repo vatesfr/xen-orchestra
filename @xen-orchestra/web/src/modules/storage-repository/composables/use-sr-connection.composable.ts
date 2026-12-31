@@ -26,6 +26,7 @@ export function useSrConnection(options: { srs: MaybeRefOrGetter<FrontXoSr[]>; s
     canRun: canConnectSrs,
     isRunning: isConnectingSrs,
     errorMessage: connectSrsErrorMessage,
+    isRestricted: isConnectSrsRestricted,
   } = useXoPbdPlugJob(connectionTargets)
 
   const {
@@ -33,6 +34,7 @@ export function useSrConnection(options: { srs: MaybeRefOrGetter<FrontXoSr[]>; s
     canRun: canDisconnectSrs,
     isRunning: isDisconnectingSrs,
     errorMessage: disconnectSrsErrorMessage,
+    isRestricted: isDisconnectSrsRestricted,
   } = useXoPbdUnplugJob(disconnectionTargets)
 
   const { open } = useOverlay({
@@ -53,13 +55,7 @@ export function useSrConnection(options: { srs: MaybeRefOrGetter<FrontXoSr[]>; s
         hostsCount: connectionTargetCount.value,
       },
       events: {
-        onConfirm: async () => {
-          try {
-            await runConnect()
-          } catch (error) {
-            console.error('Error when connecting SR:', error)
-          }
-        },
+        onConfirm: () => runConnect({ detached: true }),
       },
     })
   }
@@ -74,13 +70,7 @@ export function useSrConnection(options: { srs: MaybeRefOrGetter<FrontXoSr[]>; s
         hostsCount: disconnectionTargetCount.value,
       },
       events: {
-        onConfirm: async () => {
-          try {
-            await runDisconnect()
-          } catch (error) {
-            console.error('Error when disconnecting SR:', error)
-          }
-        },
+        onConfirm: () => runDisconnect({ detached: true }),
       },
     })
   }
@@ -94,6 +84,8 @@ export function useSrConnection(options: { srs: MaybeRefOrGetter<FrontXoSr[]>; s
     isDisconnectingSrs,
     connectSrsErrorMessage,
     disconnectSrsErrorMessage,
+    isConnectSrsRestricted,
+    isDisconnectSrsRestricted,
     connectionTargetCount,
     disconnectionTargetCount,
   }

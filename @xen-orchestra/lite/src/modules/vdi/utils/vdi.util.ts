@@ -1,16 +1,20 @@
 import type { XenApiVbd, XenApiVdi } from '@/libs/xen-api/xen-api.types.ts'
 import { type IconName, objectIcon } from '@core/icons'
+import { createMapper } from '@core/packages/mapper'
+import { CONNECTION_STATUS } from '@core/types/connection.ts'
+import { getConnectionStatus } from '@core/utils/connection.util.ts'
+
+export const getVdiIconFromStatus = createMapper<ReturnType<typeof getConnectionStatus>, IconName>(
+  {
+    [CONNECTION_STATUS.CONNECTED]: objectIcon('vdi', 'attached'),
+    [CONNECTION_STATUS.PARTIALLY_CONNECTED]: objectIcon('vdi', 'warning'),
+    [CONNECTION_STATUS.DISCONNECTED]: objectIcon('vdi', 'detached'),
+  },
+  CONNECTION_STATUS.DISCONNECTED
+)
 
 export function getVdiIcon(vbds: XenApiVbd[]): IconName {
-  if (vbds.length === 0 || vbds.every(vbd => !vbd.currently_attached)) {
-    return objectIcon('vdi', 'detached')
-  }
-
-  if (vbds.every(vbd => vbd.currently_attached)) {
-    return objectIcon('vdi', 'attached')
-  }
-
-  return objectIcon('vdi', 'warning')
+  return getVdiIconFromStatus(getConnectionStatus(vbds.map(vbd => vbd.currently_attached)))
 }
 
 export function getVbdsForVdi(

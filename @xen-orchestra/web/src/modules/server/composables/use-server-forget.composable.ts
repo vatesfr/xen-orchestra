@@ -17,18 +17,13 @@ export function useServerForget(
     canRun: canForgetServer,
     isRunning: isForgettingServer,
     errorMessage: forgetServerErrorMessage,
+    isRestricted: isForgetServerRestricted,
   } = useXoServerForgetJob([serverId])
 
   const { open } = useOverlay({
     component: () => import('@/modules/server/components/modal/ServerForgetModal.vue'),
     events: {
-      onConfirm: async () => {
-        try {
-          await run()
-        } catch (error) {
-          console.error('Error when forgetting server:', error)
-        }
-      },
+      onConfirm: () => run({ detached: true }),
       onCancel: true,
     },
   })
@@ -39,5 +34,5 @@ export function useServerForget(
     })
   }
 
-  return { forgetServer, canForgetServer, isForgettingServer, forgetServerErrorMessage }
+  return { forgetServer, canForgetServer, isForgettingServer, forgetServerErrorMessage, isForgetServerRestricted }
 }
