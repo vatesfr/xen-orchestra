@@ -1,15 +1,16 @@
 <template>
   <UiPanelCard class="user-infos-card">
-    <UiCardTitle>
-      <div class="title">
-        <UiUserLogo size="small" />
-        <UiLink :href="xo5UsersHref" size="medium">
-          {{ user.name }}
-        </UiLink>
-      </div>
-    </UiCardTitle>
-    <div class="content">
-      <VtsCodeSnippet :content="user.id" copy />
+    <UiPanelCardTitle :id="user.id" size="medium">
+      <template #label>
+        <span class="name">
+          <UiUserLogo size="small" />
+          <UiLink :to="{ name: '/admin/user/[id]/general', params: { id: user.id } }" size="small">
+            {{ getUserDisplayName(user) }}
+          </UiLink>
+        </span>
+      </template>
+    </UiPanelCardTitle>
+    <VtsCardRowList>
       <VtsCardRowKeyValue truncate align-top>
         <template #key>{{ t('xoa-manager') }}</template>
         <template #value>{{ userPermission }}</template>
@@ -19,9 +20,23 @@
       </VtsCardRowKeyValue>
       <VtsCardRowKeyValue truncate align-top>
         <template #key>{{ t('last-login') }}</template>
-        <template #value>{{ lastLoginTimestamp }}</template>
-        <template v-if="lastLoginTimestamp" #addons>
-          <VtsCopyButton :value="lastLoginTimestamp" />
+        <template #value>{{ lastLogin }}</template>
+        <template v-if="lastLogin" #addons>
+          <VtsCopyButton :value="lastLogin" />
+        </template>
+      </VtsCardRowKeyValue>
+      <VtsCardRowKeyValue truncate align-top>
+        <template #key>{{ t('first-name') }}</template>
+        <template #value>{{ user.firstname }}</template>
+        <template v-if="user.firstname" #addons>
+          <VtsCopyButton :value="user.firstname" />
+        </template>
+      </VtsCardRowKeyValue>
+      <VtsCardRowKeyValue truncate align-top>
+        <template #key>{{ t('last-name') }}</template>
+        <template #value>{{ user.lastname }}</template>
+        <template v-if="user.lastname" #addons>
+          <VtsCopyButton :value="user.lastname" />
         </template>
       </VtsCardRowKeyValue>
       <VtsCardRowKeyValue truncate align-top>
@@ -35,20 +50,20 @@
         <template #key>{{ t('providers') }}</template>
         <template #value>{{ providers }}</template>
       </VtsCardRowKeyValue>
-    </div>
+    </VtsCardRowList>
   </UiPanelCard>
 </template>
 
 <script lang="ts" setup>
-import { useXoUserAuthenticationTokensCollection } from '@/modules/user/remote-resources/use-xo-user-authentication-tokens-collection.ts'
+import { useXoUserUtils } from '@/modules/user/composables/use-xo-user-utils.composable.ts'
 import type { FrontXoUser } from '@/modules/user/remote-resources/use-xo-user-collection.ts'
-import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
+import { getUserDisplayName } from '@/modules/user/utils/xo-user.util.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
-import VtsCodeSnippet from '@core/components/code-snippet/VtsCodeSnippet.vue'
+import VtsCardRowList from '@core/components/card/VtsCardRowList.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
-import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiPanelCard from '@core/components/ui/panel-card/UiPanelCard.vue'
+import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
 import UiUserLogo from '@core/components/ui/user-logo/UiUserLogo.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -57,36 +72,9 @@ const { user } = defineProps<{
   user: FrontXoUser
 }>()
 
-const { t, d } = useI18n()
+const { t } = useI18n()
 
-const { buildXo5Route } = useXoRoutes()
-
-const xo5UsersHref = computed(() => buildXo5Route('/settings/users'))
-
-const { userAuthenticationTokens } = useXoUserAuthenticationTokensCollection({}, () => user.id)
-
-const lastLoginTimestamp = computed(() => {
-  let mostRecentTimestamp: number | undefined
-
-  for (const token of userAuthenticationTokens.value ?? []) {
-    for (const usage of Object.values(token.last_uses ?? {})) {
-      if (mostRecentTimestamp === undefined || usage.timestamp > mostRecentTimestamp) {
-        mostRecentTimestamp = usage.timestamp
-      }
-    }
-  }
-
-  if (mostRecentTimestamp === undefined) {
-    return undefined
-  }
-
-  return d(mostRecentTimestamp, { dateStyle: 'short', timeStyle: 'medium' })
-})
-
-const providers = computed(() => {
-  const providerList = Object.keys(user.authProviders ?? {})
-  return providerList.length === 0 ? t('local') : providerList.join(', ')
-})
+const { lastLogin, providers } = useXoUserUtils(() => user)
 
 const userPermission = computed(() => {
   if (user.permission === 'none') {
@@ -98,16 +86,10 @@ const userPermission = computed(() => {
 
 <style scoped lang="postcss">
 .user-infos-card {
-  .title {
+  .name {
     display: flex;
     align-items: center;
     gap: 0.8rem;
-  }
-
-  .content {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
   }
 }
 </style>

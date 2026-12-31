@@ -1,20 +1,21 @@
 <template>
   <VtsSidePanel :has-selection="!!snapshot" @close="emit('close')">
     <template v-if="snapshot" #actions>
-      <UiButton
+      <VtsActionButton
         :disabled="!canRevertVmSnapshot || isDeletingVmSnapshots"
         :busy="isRevertingVmSnapshot"
-        size="medium"
+        :restricted="isRevertVmSnapshotRestricted"
         variant="tertiary"
         accent="brand"
-        left-icon="action:undo"
+        icon="action:undo"
         @click="revertVmSnapshot()"
       >
         {{ t('action:revert-vm-here') }}
-      </UiButton>
+      </VtsActionButton>
       <VtsDeleteButton
         :disabled="!canDeleteVmSnapshots || isRevertingVmSnapshot"
         :busy="isDeletingVmSnapshots"
+        :restricted="isDeleteVmSnapshotsRestricted"
         @click="deleteVmSnapshots()"
       />
     </template>
@@ -31,9 +32,9 @@ import SnapshotVdiCard from '@/modules/snapshot/components/list/panel/cards/Snap
 import type { FrontXoVmSnapshot } from '@/modules/snapshot/components/remote-resources/use-xo-vm-snapshot-collection.ts'
 import { useVmSnapshotDelete } from '@/modules/snapshot/composables/use-vm-snapshot-delete.composable.ts'
 import { useVmSnapshotRevert } from '@/modules/snapshot/composables/use-vm-snapshot-revert.composable.ts'
+import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 import VtsDeleteButton from '@core/components/delete-button/VtsDeleteButton.vue'
 import VtsSidePanel from '@core/components/panel/VtsSidePanel.vue'
-import UiButton from '@core/components/ui/button/UiButton.vue'
 import { useI18n } from 'vue-i18n'
 
 const { snapshot } = defineProps<{ snapshot?: FrontXoVmSnapshot }>()
@@ -44,9 +45,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const { deleteVmSnapshots, canDeleteVmSnapshots, isDeletingVmSnapshots } = useVmSnapshotDelete(() =>
-  snapshot !== undefined ? [snapshot] : []
-)
+const { deleteVmSnapshots, canDeleteVmSnapshots, isDeletingVmSnapshots, isDeleteVmSnapshotsRestricted } =
+  useVmSnapshotDelete(() => (snapshot !== undefined ? [snapshot] : []))
 
-const { revertVmSnapshot, canRevertVmSnapshot, isRevertingVmSnapshot } = useVmSnapshotRevert(() => snapshot)
+const { revertVmSnapshot, canRevertVmSnapshot, isRevertingVmSnapshot, isRevertVmSnapshotRestricted } =
+  useVmSnapshotRevert(() => snapshot)
 </script>

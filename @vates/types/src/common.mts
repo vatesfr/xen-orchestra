@@ -663,6 +663,19 @@ export const SUPPORTED_VDI_FORMAT = {
 
 export type SUPPORTED_VDI_FORMAT = (typeof SUPPORTED_VDI_FORMAT)[keyof typeof SUPPORTED_VDI_FORMAT]
 
+/**
+ * Formats a VDI can be exported to by XO: the XAPI ones, plus the ones XO generates
+ * itself from the blocks of the disk.
+ */
+export const SUPPORTED_VDI_EXPORT_FORMAT = {
+  raw: 'raw',
+  vhd: 'vhd',
+  qcow2: 'qcow2',
+  vmdk: 'vmdk',
+} as const
+
+export type SUPPORTED_VDI_EXPORT_FORMAT = (typeof SUPPORTED_VDI_EXPORT_FORMAT)[keyof typeof SUPPORTED_VDI_EXPORT_FORMAT]
+
 // ----- XAPI Stats
 
 type XapiStatsResponse<T> = {
@@ -746,6 +759,10 @@ export type TrafficRuleProtocol = (typeof TRAFFIC_RULE_PROTOCOLS)[number]
 export const SDN_CONTROLLER_OF_RULES_KEY = 'xo:sdn-controller:of-rules'
 export const SDN_CONTROLLER_OF_METHOD_KEY = 'xo:sdn-controller:of-method'
 export const SDN_CONTROLLER_OF_FORMAT_KEY = 'xo:sdn-controller:of-format'
+export const SDN_CONTROLLER_PRIVATE_NETWORK_UUID_KEY = 'xo:sdn-controller:private-network-uuid'
+export const SDN_CONTROLLER_ENCRYPTED_KEY = 'xo:sdn-controller:encrypted'
+export const SDN_CONTROLLER_ENCAPSULATION_KEY = 'xo:sdn-controller:encapsulation'
+export const SDN_CONTROLLER_PREFERRED_CENTER_KEY = 'xo:sdn-controller:preferred-center'
 export const TRAFFIC_RULE_PROTOCOLS = ['ARP', 'ICMP', 'IP', 'TCP', 'UDP'] as const
 export const TRAFFIC_RULE_PROTOCOLS_WITH_PORT: readonly TrafficRuleProtocol[] = ['TCP', 'UDP']
 
@@ -759,6 +776,7 @@ export type RawTrafficRule = {
   ipRange: string
   direction: TrafficRuleDirection
   port?: string
+  priority?: number
 }
 
 type BaseTrafficRule = RawTrafficRule & {
@@ -796,7 +814,37 @@ export const XAPI_TYPES: readonly string[] = [
   'SM',
 ] satisfies readonly XapiXoRecord['type'][]
 
-/** steps of a rolling pool update on one host, in execution order */
-export const RPU_RECOVERY_STEP_NAMES = ['evacuate', 'update', 'reboot', 'enable', 'restoreVms'] as const
+/**
+ * steps of a rolling pool update on one host, in execution order
+ *
+ * `linstor`, the update of the LINSTOR packages of a pool with XOSTOR, is done
+ * once for the whole pool before its first host: it is the same on every host
+ */
+export const RPU_RECOVERY_STEP_NAMES = [
+  'linstor',
+  'evacuate',
+  'update',
+  'reboot',
+  'enable',
+  'linstorHealth',
+  'restoreVms',
+] as const
 
 export type RPU_RECOVERY_STEP_NAME = (typeof RPU_RECOVERY_STEP_NAMES)[number]
+
+export const COMMON_TAG = {
+  NOBAK: 'xo:no-bak',
+} as const
+
+/**
+ * a package of the XO appliance with another version available
+ *
+ * Returned by `xoa-updater` as `upgradablePackages` at the end of an update check.
+ */
+export type XoaPackageUpdate = {
+  name: string
+  /** version which will be installed */
+  version: string
+  /** undefined: the package is not installed yet */
+  installedVersion?: string
+}

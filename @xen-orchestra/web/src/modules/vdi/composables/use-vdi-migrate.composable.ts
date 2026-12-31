@@ -1,7 +1,5 @@
-import { useVdiMigrateForm } from '@/modules/vdi/form/migrate/use-vdi-migrate-form.ts'
 import { useXoVdiMigrateJob } from '@/modules/vdi/jobs/xo-vdi-migrate.job.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
-import { KEEP_OVERLAY_OPEN } from '@core/packages/overlay/symbols.ts'
 import { useOverlay } from '@core/packages/overlay/use-overlay.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { reactiveComputed } from '@vueuse/core'
@@ -15,56 +13,45 @@ export function useVdiMigrate(rawVdi: MaybeRefOrGetter<FrontXoVdi>) {
   const route = useRoute()
   const router = useRouter()
 
-  const { srSelectBindings, requiresForceMigrate, validateAndGetSrId, reset } = useVdiMigrateForm(vdi)
-
   const {
     run,
     canRun: canMigrateVdi,
     isRunning: isMigratingVdi,
     errorMessage: migrateVdiErrorMessage,
+    isRestricted: isMigrateVdiRestricted,
   } = useXoVdiMigrateJob(() => [vdi.value], targetSrId)
 
   const { open } = useOverlay({
     component: () => import('@/modules/vdi/components/drawer/VdiMigrateDrawer.vue'),
     events: {
-      onConfirm: async () => {
-        const srId = await validateAndGetSrId()
-
-        if (srId === undefined) {
-          return KEEP_OVERLAY_OPEN
-        }
-
+      onConfirm: (srId: string) => {
         targetSrId.value = srId
 
         const migratedVdiId = vdi.value.id
 
-        try {
-          const [result] = await run()
+        run({
+          detached: true,
+          onSuccess: ([result]) => {
+            if (!result || result.status === 'rejected') {
+              console.error(`Failed to migrate VDI ${migratedVdiId}`)
+              return
+            }
 
-          if (!result || result.status === 'rejected') {
-            console.error(`Failed to migrate VDI ${migratedVdiId}`)
-            return
-          }
-
-          if (route.query.id === migratedVdiId) {
-            void router.replace({ query: { ...route.query, id: result.value.id } })
-          }
-        } catch (error) {
-          console.error('Error when migrating VDI:', error)
-        }
+            if (route.query.id === migratedVdiId) {
+              void router.replace({ query: { ...route.query, id: result.value.id } })
+            }
+          },
+        })
       },
       onCancel: true,
     },
   })
 
   const props = reactiveComputed(() => ({
-    srSelectBindings: srSelectBindings.value,
-    requiresForceMigrate: requiresForceMigrate.value,
+    vdi: vdi.value,
   }))
 
   function migrateVdi() {
-    reset()
-
     return open({ props })
   }
 
@@ -73,5 +60,6 @@ export function useVdiMigrate(rawVdi: MaybeRefOrGetter<FrontXoVdi>) {
     canMigrateVdi,
     isMigratingVdi,
     migrateVdiErrorMessage,
+    isMigrateVdiRestricted,
   }
 }

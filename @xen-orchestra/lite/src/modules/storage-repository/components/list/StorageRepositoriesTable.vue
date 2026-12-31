@@ -3,7 +3,7 @@
     <UiTitle>
       {{ t('storage-repositories') }}
     </UiTitle>
-    <UiQuerySearchBar @search="value => (searchQuery = value)" />
+    <VtsQueryBuilder v-model="filter" :schema />
     <div class="container">
       <VtsTable :state :pagination-bindings sticky="right">
         <thead>
@@ -11,11 +11,11 @@
             <HeadCells />
           </tr>
         </thead>
-        <tbody>
-          <VtsRow v-for="sr of paginatedSrs" :key="sr.uuid" :selected="selectedSrId === sr.uuid">
+        <VtsTableBody v-slot="{ item: sr }" :items="paginatedSrs" :get-item-id="sr => sr.uuid">
+          <VtsRow :selected="selectedSrId === sr.uuid">
             <BodyCells :key="getSrPbdsSignature(sr, scope)" :item="sr" />
           </VtsRow>
-        </tbody>
+        </VtsTableBody>
       </VtsTable>
     </div>
   </div>
@@ -23,22 +23,29 @@
 
 <script setup lang="ts">
 import type { XenApiPool, XenApiSr } from '@/libs/xen-api/xen-api.types.ts'
-import { useGetPbdsInScope, useSrUtils } from '@/modules/storage-repository/composables/sr-utils.composable.ts'
+import { useGetPbdsInScope } from '@/modules/storage-repository/composables/sr-utils.composable.ts'
 import { useSrConnection } from '@/modules/storage-repository/composables/use-sr-connection.composable.ts'
 import { useSrDelete } from '@/modules/storage-repository/composables/use-sr-delete.composable.ts'
+import {
+  type SrFilterableData,
+  useSrQueryBuilder,
+} from '@/modules/storage-repository/composables/use-sr-query-builder.composable.ts'
 import { useSrStore } from '@/stores/xen-api/sr.store.ts'
+import VtsQueryBuilder from '@core/components/query-builder/VtsQueryBuilder.vue'
 import VtsRow from '@core/components/table/VtsRow.vue'
 import VtsTable from '@core/components/table/VtsTable.vue'
-import UiQuerySearchBar from '@core/components/ui/query-search-bar/UiQuerySearchBar.vue'
+import VtsTableBody from '@core/components/table/VtsTableBody.vue'
 import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import { usePagination } from '@core/composables/pagination.composable.ts'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
 import { useTableState } from '@core/composables/table-state.composable.ts'
-import { icon } from '@core/icons'
+import { icon, objectIcon } from '@core/icons'
+import { useTableSort } from '@core/packages/table'
 import { useSrColumns } from '@core/tables/column-sets/sr-columns.ts'
 import { type SrScope } from '@core/types/storage-repository.type.ts'
 import { shouldShowTargetCount } from '@core/utils/sr.utils.ts'
-import { computed, ref } from 'vue'
+import { getUsageRatio } from '@core/utils/usage-ratio.util.ts'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const {
@@ -57,20 +64,17 @@ const {
 
 const { t } = useI18n()
 
-const { isReady, hasError, isDefaultSr } = useSrStore().subscribe()
+const { isReady, hasError } = useSrStore().subscribe()
 
 const selectedSrId = useRouteQuery('id')
 
-const searchQuery = ref('')
-
-const filteredSrs = computed(() => {
-  const searchTerm = searchQuery.value.trim().toLocaleLowerCase()
-
-  if (!searchTerm) {
-    return rawSrs
-  }
-
-  return rawSrs.filter(sr => Object.values(sr).some(value => String(value).toLocaleLowerCase().includes(searchTerm)))
+const {
+  items: filteredSrs,
+  filter,
+  schema,
+} = useSrQueryBuilder('srs', () => rawSrs, {
+  pool: () => pool,
+  scope: () => scope,
 })
 
 const state = useTableState({
@@ -89,12 +93,10 @@ const state = useTableState({
   },
 })
 
-const { pageRecords: paginatedSrs, paginationBindings } = usePagination('srs', filteredSrs)
-
 const { getSrPbdsSignature } = useGetPbdsInScope()
 
-function getPrimaryIcon(sr: XenApiSr) {
-  if (!isDefaultSr(sr, pool)) {
+function getPrimaryIcon(sr: SrFilterableData) {
+  if (!sr.isDefault) {
     return undefined
   }
 
@@ -104,11 +106,26 @@ function getPrimaryIcon(sr: XenApiSr) {
   }
 }
 
-const { HeadCells, BodyCells } = useSrColumns({
-  body: (sr: XenApiSr) => {
-    const rightIcon = computed(() => getPrimaryIcon(sr))
+const getAccessModeLabel = (sr: XenApiSr) => (sr.shared ? t('shared') : t('local'))
 
-    const { srStatusIcon } = useSrUtils(sr, () => scope)
+const srSort = useTableSort({
+  sortBy: {
+    storageRepository: (sr: SrFilterableData) => sr.name_label,
+    description: (sr: SrFilterableData) => sr.name_description,
+    storageFormat: (sr: SrFilterableData) => sr.type,
+    accessMode: (sr: SrFilterableData) => getAccessModeLabel(sr),
+    usedSpace: (sr: SrFilterableData) => getUsageRatio(sr.physical_utilisation, sr.physical_size),
+  },
+  defaultSort: { columnId: 'storageRepository', direction: 'asc' },
+  queryParam: 'srs.sort',
+})
+
+const { pageRecords: paginatedSrs, paginationBindings } = usePagination('srs', filteredSrs, { sort: srSort })
+
+const { HeadCells, BodyCells } = useSrColumns({
+  exclude: ['checkbox'],
+  body: (sr: SrFilterableData) => {
+    const rightIcon = computed(() => getPrimaryIcon(sr))
 
     const { deleteSrs, canDeleteSrs, isDeletingSrs, deleteSrsErrorMessage } = useSrDelete(() => [sr])
 
@@ -144,12 +161,12 @@ const { HeadCells, BodyCells } = useSrColumns({
       storageRepository: r =>
         r({
           label: sr.name_label,
-          icon: srStatusIcon.value,
+          icon: objectIcon('sr', sr.status),
           rightIcon: rightIcon.value,
         }),
       description: r => r(sr.name_description),
       storageFormat: r => r(sr.type),
-      accessMode: r => r(sr.shared ? t('shared') : t('local')),
+      accessMode: r => r(getAccessModeLabel(sr)),
       usedSpace: r => r(sr.physical_utilisation, sr.physical_size),
       actions: r =>
         r({
@@ -178,11 +195,13 @@ const { HeadCells, BodyCells } = useSrColumns({
               busy: isDeletingSrs.value,
               disabled: !canDeleteSrs.value,
               hint: deleteSrsErrorMessage.value,
+              accent: 'danger',
             },
           ],
         }),
     }
   },
+  sort: srSort,
 })
 </script>
 

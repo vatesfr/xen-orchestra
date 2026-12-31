@@ -13,10 +13,11 @@ The composable watches route changes and:
 
 ## Parameters
 
-| Name                  | Type     | Required | Description                                     |
-| --------------------- | -------- | :------: | ----------------------------------------------- |
-| `dispatcherRouteName` | `string` |    ✓     | Dispatcher page route name (e.g., '/pool/<id>') |
-| `defaultTab`          | `string` |    ✓     | Default tab name (e.g., 'dashboard')            |
+| Name                   | Type       | Required | Description                                                                              |
+| ---------------------- | ---------- | :------: | ---------------------------------------------------------------------------------------- |
+| `dispatcherRouteName`  | `string`   |    ✓     | Dispatcher page route name (e.g., '/pool/<id>')                                          |
+| `defaultTab`           | `string`   |    ✓     | Default tab name (e.g., 'dashboard')                                                     |
+| `options.ignoredPages` | `string[]` |          | Pages to ignore (e.g., 'edit'). An ignored page is never stored as the last visited tab. |
 
 ## Usage
 
@@ -38,6 +39,21 @@ useDefaultTab('/pool/[id]', 'dashboard')
 
 // User navigates back to /pool/456
 // → Automatic redirect to /pool/456/dashboard (default tab)
+```
+
+A page listed in `ignoredPages` is never stored as the last visited tab:
+
+```typescript
+useDefaultTab('/role/[id]', 'general', { ignoredPages: ['edit'] })
+
+// User navigates to /role/123/users
+// → 'users' is stored as the last visited tab
+
+// User navigates to /role/123/edit
+// → Nothing is stored
+
+// User navigates to /role/456
+// → Automatic redirect to /role/456/users
 ```
 
 ## Storage

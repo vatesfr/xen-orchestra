@@ -1,5 +1,6 @@
 export default {
   'allow-vm': true,
+  console: true,
   detach: true,
   disable: true,
   enable: true,
@@ -24,5 +25,15 @@ export default {
   start: true,
   update: {
     tags: true,
+  },
+  probe: {
+    nfs: true,
+    zfs: true,
+    hba: true,
+    iscsiiqn: true,
+    iscsilun: true,
+    'iscsi-exists': true,
+    'hba-exists': true,
+    'nfs-exists': true,
   },
 }

@@ -272,6 +272,21 @@ const CleanVmTask = ({ children, className, task }) =>
       <TaskError task={task} />
     </li>
   ) : null
+// the retention on the source (rolling snapshot, purge of the snapshot data) or on the destination is usually quick:
+// only shown while it waits, e.g. on XAPI retrying the destruction of a snapshot or replica still in use, or when it
+// ended with infos (e.g. the purge of the snapshot data), warnings or an error
+const RetentionTask = ({ children, className, task }) =>
+  task.status !== 'success' || task.warnings?.length > 0 || task.infos?.length > 0 ? (
+    <li className={className}>
+      <Icon icon='clean-vm' /> {task.message} <TaskStateInfos status={task.status} />
+      <TaskWarnings warnings={task.warnings} />
+      <TaskInfos infos={task.infos} />
+      {children}
+      <TaskStart task={task} />
+      <TaskEnd task={task} />
+      <TaskError task={task} />
+    </li>
+  ) : null
 const HealthCheckTask = ({ children, className, task }) => (
   <li className={className}>
     <Icon icon='health' /> {task.message} <TaskStateInfos status={task.status} />{' '}
@@ -399,6 +414,8 @@ const COMPONENT_BY_MESSAGE = {
   'health check': HealthCheckTask,
   vmstart: HealthCheckVmStartTask,
   'clean-vm': CleanVmTask,
+  'source retention': RetentionTask,
+  'destination retention': RetentionTask,
   'cloning-vm': CloningVmTask,
   'copying-vm': CopyingVmTask,
 }

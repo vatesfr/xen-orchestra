@@ -11,15 +11,20 @@ const WILDCARD_HOSTNAMES = new Set(['0.0.0.0', '::'])
  * (`localhost`, possibly rewritten to the bound address): such requests must
  * be sent directly, never through the HTTP proxy agent.
  *
+ * `isSelf` tells whether it points at xo-server itself (`[port]`, e.g.
+ * `/v5/rest`): such requests must keep the client's Host, the REST API CSRF
+ * check compares it to Origin.
+ *
  * @param {string} url
  * @param {'ws:' | 'http:'} protocol
  * @param {object} userHttpConfig - the `http.listen` entry used by the web UI
- * @returns {{ targetUrl: URL, isLocal: boolean }}
+ * @returns {{ targetUrl: URL, isLocal: boolean, isSelf: boolean }}
  */
 export function getProxyTargetUrl(url, protocol, userHttpConfig) {
   let target = url
 
-  if (target.includes('[port]')) {
+  const isSelf = target.includes('[port]')
+  if (isSelf) {
     target = target.replace(/\[port\]/g, userHttpConfig.port)
   }
   let dynamicProtocol = false
@@ -39,5 +44,5 @@ export function getProxyTargetUrl(url, protocol, userHttpConfig) {
     targetUrl.hostname = hostname
   }
 
-  return { targetUrl, isLocal }
+  return { targetUrl, isLocal, isSelf }
 }

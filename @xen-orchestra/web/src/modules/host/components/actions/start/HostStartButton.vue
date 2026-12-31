@@ -1,21 +1,23 @@
 <template>
-  <MenuItem
-    v-tooltip="!canStartHost && startHostErrorMessage"
+  <VtsActionButton
+    variant="tertiary"
+    accent="brand"
     :disabled="!canStartHost"
     icon="fa:play"
     :busy="isStartingHost"
+    :restricted="isStartHostRestricted"
+    :hint="startHostErrorMessage"
     @click="startHost()"
   >
     {{ t('action:start') }}
-  </MenuItem>
+  </VtsActionButton>
 </template>
 
 <script lang="ts" setup>
 import { useXoHostStartJob } from '@/modules/host/jobs/xo-host-start.job.ts'
 import type { FrontXoHost } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
-import MenuItem from '@core/components/menu/MenuItem.vue'
+import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 import { useActionModal } from '@core/composables/modals/use-action-modal.ts'
-import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { useI18n } from 'vue-i18n'
 
 const { host } = defineProps<{
@@ -29,21 +31,22 @@ const {
   canRun: canStartHost,
   isRunning: isStartingHost,
   errorMessage: startHostErrorMessage,
+  isRestricted: isStartHostRestricted,
 } = useXoHostStartJob(() => host)
 
 const { open: openActionModal } = useActionModal()
 
 function startHost() {
-  openActionModal({
-    events: {
-      onConfirm: () => run(),
-    },
+  return openActionModal({
     props: {
       accent: 'info',
       action: 'start',
       object: 'host',
       hostName: host.name_label,
       icon: 'status:info-picto',
+    },
+    events: {
+      onConfirm: () => run({ detached: true }),
     },
   })
 }

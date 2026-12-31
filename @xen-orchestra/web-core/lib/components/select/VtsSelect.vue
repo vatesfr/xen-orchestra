@@ -1,5 +1,5 @@
 <template>
-  <div :class="className" class="vts-select">
+  <div ref="rootRef" :class="className" class="vts-select">
     <UiInput
       ref="triggerRef"
       :accent
@@ -7,9 +7,13 @@
       :model-value="selectedLabel"
       :placeholder
       :required="isRequired"
-      right-icon="fa:angle-down"
       readonly
-    />
+    >
+      <template #right-icon>
+        <VtsIcon v-if="isSuccessIconVisible" name="status:success-circle" size="medium" />
+        <VtsIcon name="fa:angle-down" size="medium" class="right-icon" />
+      </template>
+    </UiInput>
 
     <template v-if="isOpen">
       <VtsBackdrop />
@@ -22,7 +26,7 @@
               v-model="searchTerm"
               :placeholder="searchPlaceholder"
               right-icon="fa:magnifying-glass"
-              accent="brand"
+              accent="neutral"
               detached
             />
           </div>
@@ -42,10 +46,15 @@
 
 <script generic="TSelectId extends FormSelectId" lang="ts" setup>
 import VtsBackdrop from '@core/components/backdrop/VtsBackdrop.vue'
+import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsOption from '@core/components/select/VtsOption.vue'
 import UiDropdown from '@core/components/ui/dropdown/UiDropdown.vue'
 import UiDropdownList from '@core/components/ui/dropdown/UiDropdownList.vue'
-import UiInput from '@core/components/ui/input/UiInput.vue'
+import UiInput, { type InputAccent } from '@core/components/ui/input/UiInput.vue'
+import {
+  INPUT_WRAPPER_ACCENTS,
+  useInputWrapperController,
+} from '@core/composables/input-wrapper-controller.composable.ts'
 import {
   type FormSelect,
   type FormSelectId,
@@ -53,12 +62,12 @@ import {
   useFormSelectController,
 } from '@core/packages/form-select'
 import { toVariants } from '@core/utils/to-variants.util.ts'
-import { useCurrentElement, useElementSize } from '@vueuse/core'
+import { useElementSize } from '@vueuse/core'
 import { computed, inject } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { accent, id } = defineProps<{
-  accent: 'brand' | 'warning' | 'danger'
+  accent: InputAccent
   id: TSelectId
 }>()
 
@@ -86,11 +95,21 @@ const {
   isLoading,
 } = select as FormSelect
 
-const { triggerRef, dropdownRef, searchRef, isOpen, floatingStyles } = useFormSelectController(select as FormSelect)
+const { rootRef, triggerRef, dropdownRef, searchRef, isOpen, floatingStyles } = useFormSelectController(
+  select as FormSelect
+)
 
 const className = computed(() => toVariants({ accent }))
 
-const { width } = useElementSize(useCurrentElement())
+// The trigger is a readonly input, which hides its own success icon: the select shows it instead
+const { accent: resolvedAccent } = useInputWrapperController({
+  accent: () => accent,
+  accents: INPUT_WRAPPER_ACCENTS,
+})
+
+const isSuccessIconVisible = computed(() => resolvedAccent.value === 'success' && !isDisabled.value)
+
+const { width } = useElementSize(rootRef)
 
 const minWidth = computed(() => `${width.value}px`)
 
@@ -106,16 +125,19 @@ defineExpose({
   }
 }
 
-/* Teleported */
 .dropdown-list {
   min-width: v-bind(minWidth);
   max-height: 36.2rem; /* 8 Dropdown items */
   overflow: auto;
-  z-index: 1020;
+  z-index: var(--z-index-overlay-popup);
 
   .search-container {
     background-color: var(--color-neutral-background-primary);
     padding: 0.4rem;
+
+    .ui-input:deep(input) {
+      width: 0;
+    }
   }
 }
 </style>

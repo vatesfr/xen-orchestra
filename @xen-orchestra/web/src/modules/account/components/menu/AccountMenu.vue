@@ -1,24 +1,25 @@
 <template>
-  <MenuList :disabled placement="bottom-end">
-    <template #trigger="{ isOpen, open }">
+  <VtsResponsiveMenu :title="t('account')" :section-title="t('menu')" :disabled placement="bottom-end">
+    <template #trigger="{ isOpen, open, bindings }">
       <UiAccountMenuButton
         v-tooltip="isOpen ? false : { content: t('account-organization-more'), placement: 'bottom-end' }"
+        v-bind="bindings"
         :selected="isOpen"
         size="medium"
         @click="open($event)"
       />
     </template>
 
-    <MenuItem v-for="(link, index) in links" :key="index">
+    <MenuItem v-for="(link, index) in links" :key="index" accent="brand">
       <UiLink size="small" class="link" v-bind="link.props">
         {{ link.label }}
       </UiLink>
     </MenuItem>
 
-    <MenuItem class="icon" icon="fa:arrow-right-from-bracket" @click="logout()">
+    <MenuItem accent="brand" icon="fa:arrow-right-from-bracket" @click="logout()">
       <span class="link">{{ t('action:log-out') }}</span>
     </MenuItem>
-  </MenuList>
+  </VtsResponsiveMenu>
 </template>
 
 <script lang="ts" setup>
@@ -26,7 +27,7 @@ import { XCP_LINKS, XO_LINKS } from '@/shared/constants.ts'
 import { useXoRoutes } from '@/shared/remote-resources/use-xo-routes.ts'
 import type { IconName } from '@core/icons'
 import MenuItem from '@core/components/menu/MenuItem.vue'
-import MenuList from '@core/components/menu/MenuList.vue'
+import VtsResponsiveMenu from '@core/components/menu/VtsResponsiveMenu.vue'
 import UiAccountMenuButton from '@core/components/ui/account-menu-button/UiAccountMenuButton.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import { type LinkOptions } from '@core/composables/link-component.composable.ts'
@@ -107,16 +108,5 @@ const links = computed<{ label: string; props: LinkOptions & { icon: IconName } 
   padding-block: 1.2rem;
   /* Make the link take the available width in the MenuItem component */
   flex-grow: 1;
-}
-.icon {
-  color: var(--color-brand-txt-base);
-
-  &:hover {
-    color: var(--color-brand-txt-hover);
-  }
-
-  &:active {
-    color: var(--color-brand-txt-active);
-  }
 }
 </style>

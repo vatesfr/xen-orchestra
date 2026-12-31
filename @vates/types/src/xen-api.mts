@@ -85,7 +85,7 @@ type WrapperXenApi<T, Type extends string, Fn = { (): void }> = T & {
   $pool: XenApiPool
   $type: Type
   $snapshot(params: {
-    cancelToken?: unknown
+    signal?: AbortSignal
     ignoredVdisTag?: string
     name_label?: string
     unplugVusbs?: boolean
@@ -652,6 +652,12 @@ export interface XenApiNetwork {
   VIFs: XenApiVif['$ref'][]
 }
 export interface XenApiNetworkWrapped extends WrapperXenApi<XenApiNetwork, 'network', XenApiNetworkCallMethods> {}
+
+type XenApiVifCallMethods = {
+  (method: 'add_trunks', vlan: number): Promise<void>
+  (method: 'remove_trunks', vlan: number): Promise<void>
+}
+
 export interface XenApiVif {
   $ref: Branded<'VIF'>
   allowed_operations: VIF_OPERATIONS[]
@@ -680,10 +686,12 @@ export interface XenApiVif {
   runtime_properties: Record<string, string>
   status_code: number
   status_detail: string
+  /** missing before xapi 26.1.16 */
+  trunks?: number[]
   uuid: string
   VM: XenApiVm['$ref']
 }
-export type XenApiVifWrapped = WrapperXenApi<XenApiVif, 'VIF'>
+export type XenApiVifWrapped = WrapperXenApi<XenApiVif, 'VIF', XenApiVifCallMethods>
 
 /** @deprecated */
 export interface XenApiVifMetrics {
@@ -824,7 +832,10 @@ export interface XenApiSr {
   VDIs: XenApiVdi['$ref'][]
   virtual_allocation: number
 }
-export type XenApiSrWrapped = WrapperXenApi<XenApiSr, 'SR', XenApiSrCallMethods>
+export type XenApiSrWrapped = WrapperXenApi<XenApiSr, 'SR', XenApiSrCallMethods> & {
+  // resolved by xen-api from `PBDs`
+  $PBDs: XenApiPbdWrapped[]
+}
 
 export interface XenApiSrStat {
   $ref: Branded<'sr_stat'>

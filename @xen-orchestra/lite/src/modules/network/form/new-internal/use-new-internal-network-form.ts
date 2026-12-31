@@ -7,7 +7,7 @@ export function useNewInternalNetworkForm() {
     name: '',
     description: '',
     mtu: undefined,
-    nbd: false,
+    nbd: 'none',
   })
 
   const {
@@ -17,8 +17,8 @@ export function useNewInternalNetworkForm() {
     nameInputBindings,
     descriptionInputBindings,
     mtuInputBindings,
-    nbdCheckboxBindings,
-  } = useNetworkFormBase(formData)
+    nbdRadioBindings,
+  } = useNetworkFormBase(formData, { hasPifs: false })
 
   async function validateAndBuildPayload(): Promise<NewInternalNetworkPayload | undefined> {
     const valid = await validate()
@@ -35,7 +35,7 @@ export function useNewInternalNetworkForm() {
     nameInputBindings,
     descriptionInputBindings,
     mtuInputBindings,
-    nbdCheckboxBindings,
+    nbdRadioBindings,
     validateAndBuildPayload,
   }
 }

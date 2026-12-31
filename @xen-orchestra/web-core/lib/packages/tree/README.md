@@ -24,6 +24,8 @@ useTree(definitions, options)
 | `definitions`              |    ✓     | `(LeafDefinition \| BranchDefinition)[]` |             | The definitions of the nodes in the collection        |
 | `options.allowMultiSelect` |          | `boolean`                                | `false`     | Whether more than one node can be selected at a time. |
 | `options.expand`           |          | `boolean`                                | `true`      | Whether all branches are initially expanded.          |
+| `options.frozen`           |          | `MaybeRefOrGetter<boolean>`              | `false`     | See Freezing the structure below                      |
+| `options.keepRemoved`      |          | `(node: TreeNode) => boolean`            | `undefined` | See Freezing the structure below                      |
 | `options.selectedLabel`    |          | `function \| object`                     | `undefined` | See below                                             |
 
 ### `options.selectedLabel`
@@ -38,14 +40,16 @@ This option allows you to customize the label of the selected nodes.
 
 ## `useTree` return values
 
-|                 | Type                                       |                                                                                    |
-| --------------- | ------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `nodes`         | `(Leaf \| Branch)[]`                       | Array of **visible** `Leaf` and `Branch` instances (See TreeNode Visibility below) |
-| `activeId`      | `Ref<string \| number \| undefined>`       | The active node id                                                                 |
-| `activeNode`    | `ComputedRef<Leaf \| Branch \| undefined>` | The active node instance                                                           |
-| `selectedIds`   | `Ref<(string \| number)[]>`                | Array of selected nodes id                                                         |
-| `selectedNodes` | `ComputedRef<(Leaf \| Branch)[]>`          | Array of selected nodes instance                                                   |
-| `selectedLabel` | `ComputedRef<string>`                      | The generator label for the selected nodes                                         |
+|                 | Type                                                          |                                                                                                              |
+| --------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `nodes`         | `(Leaf \| Branch)[]`                                          | Array of **visible** `Leaf` and `Branch` instances (See TreeNode Visibility below)                           |
+| `activeId`      | `Ref<string \| number \| undefined>`                          | The active node id                                                                                           |
+| `activeNode`    | `ComputedRef<Leaf \| Branch \| undefined>`                    | The active node instance                                                                                     |
+| `selectedIds`   | `Ref<(string \| number)[]>`                                   | Array of selected nodes id                                                                                   |
+| `selectedNodes` | `ComputedRef<(Leaf \| Branch)[]>`                             | Array of selected nodes instance                                                                             |
+| `selectedLabel` | `ComputedRef<string>`                                         | The generator label for the selected nodes                                                                   |
+| `findNode`      | `(objectId: string \| number) => Leaf \| Branch \| undefined` | Finds the node of an object, **visible or not**, without expanding its ancestors                             |
+| `expandToNode`  | `(objectId: string \| number) => Leaf \| Branch \| undefined` | Same as `findNode`, but also expands the branches leading to the node, and the node itself if it is a branch |
 
 ## `LeafDefinition`
 
@@ -170,6 +174,53 @@ It takes the `data` as first argument and will return:
 For basic filtering on label you can use the `useTreeFilter` composable which returns `filter` (`Ref<string>`) and a
 predefined `predicate` function (`(node: TreeNodeBase) => boolean | undefined`) which can be passed as an option.
 
+## Collapse state
+
+To persist which nodes are collapsed, use the `useTreeCollapse` composable and pass its result as the `collapsedIds`
+option. While a filter is active, collapsing is tracked separately and reset on every filter change, so searching never
+alters the user's own collapsed nodes.
+
+```ts
+const { filter, predicate, hasFilter } = useTreeFilter()
+
+const collapsedIds = useTreeCollapse('pool.collapsed', filter, hasFilter)
+
+const { nodes } = useTree(definitions, { collapsedIds })
+```
+
+A branch whose `collapsedByDefault` option returns `true` starts collapsed. `collapsedIds` holds the branches whose state
+differs from their default one: for such a branch, being in `collapsedIds` means that the user expanded it.
+
+Return `false` while a filter is active, so that these branches show the nodes it found:
+
+```ts
+const definitions = defineTree('archives', archives, { collapsedByDefault: () => !hasFilter.value }, ({ files }) =>
+  defineTree('files', files, { predicate })
+)
+
+const { nodes } = useTree(definitions, { collapsedIds })
+```
+
+## Freezing the structure
+
+While `options.frozen` is `true`, the nodes keep their place so that nothing moves under the user's pointer:
+
+- a node added to the data is hidden until the tree is unfrozen;
+- a node removed from the data stays in place with its last known data, and its flat node has `isRemoved: true`, unless `options.keepRemoved` returns `false` for it: it then disappears with its children;
+- a node moved to another parent (same `treeId` and same id) stays in place with its up-to-date data, and joins its new parent once the tree is unfrozen;
+- the other nodes keep their order but show their up-to-date data;
+- collapsing, expanding and filtering still apply.
+
+Use the `useTreeFreeze` composable to freeze the tree while the pointer is over its list or one of its menus is open.
+
+```ts
+const treeList = useTemplateRef('treeList')
+
+const frozen = useTreeFreeze(treeList)
+
+const { flatNodes } = useTree(definitions, { frozen })
+```
+
 ## `defineTree` helper
 
 The `defineTree` helper creates a collection of definitions in a more convenient way.
@@ -181,14 +232,15 @@ defineTree(entries, defineChildTree)
 defineTree(entries, options, defineChildTree)
 ```
 
-|                         |       Required       | Type                                                  | Default     |                                                                                 |
-| ----------------------- | :------------------: | ----------------------------------------------------- | ----------- | ------------------------------------------------------------------------------- |
-| `entries`               |          ✓           | `(TData extends object)[]`                            |             | array of entries for which to create a definition                               |
-| `options.getId`         |  If no `TData[id]`   | `keyof TData` \| (data: TData) => `string`\| `number` | `id`        | field or function to get a unique identifier for the node                       |
-| `options.getLabel`      | If no `TData[label]` | `keyof TData` \| (data: TData) => `string`            | `label`     | field or function to get a label for the node                                   |
-| `options.discriminator` |                      | `string`                                              | `undefined` | discriminator for the node when you mix different data types                    |
-| `options.predicate`     |                      | `(node: TreeNode) => boolean \| undefined`            | `undefined` | filter function that takes the data as first argument                           |
-| `defineChildTree`       |                      | `(data: TData) => TreeNodeDefinition[]`               |             | function that returns an array of definitions that are contained in this branch |
+|                              |       Required       | Type                                                  | Default     |                                                                                 |
+| ---------------------------- | :------------------: | ----------------------------------------------------- | ----------- | ------------------------------------------------------------------------------- |
+| `entries`                    |          ✓           | `(TData extends object)[]`                            |             | array of entries for which to create a definition                               |
+| `options.getId`              |  If no `TData[id]`   | `keyof TData` \| (data: TData) => `string`\| `number` | `id`        | field or function to get a unique identifier for the node                       |
+| `options.getLabel`           | If no `TData[label]` | `keyof TData` \| (data: TData) => `string`            | `label`     | field or function to get a label for the node                                   |
+| `options.discriminator`      |                      | `string`                                              | `undefined` | discriminator for the node when you mix different data types                    |
+| `options.predicate`          |                      | `(node: TreeNode) => boolean \| undefined`            | `undefined` | filter function that takes the data as first argument                           |
+| `options.collapsedByDefault` |                      | `(data: TData) => boolean`                            | `undefined` | whether the branch starts collapsed (see Collapse state above)                  |
+| `defineChildTree`            |                      | `(data: TData) => TreeNodeDefinition[]`               |             | function that returns an array of definitions that are contained in this branch |
 
 Let's take this `families` example:
 
@@ -318,6 +370,7 @@ const definitionsB = defineTree('user', entries, {
 | `isSelected`    | `boolean`                   | whether the node is selected                                        |
 | `isActive`      | `boolean`                   | whether the node is active                                          |
 | `isVisible`     | `boolean`                   | whether the node is visible (see TreeNode Visibility below)         |
+| `isFilteredOut` | `boolean`                   | whether the filter hides the node, even if its parent is expanded   |
 | `activate`      | `() => void`                | function to activate the node                                       |
 | `toggleSelect`  | `(force?: boolean) => void` | function to toggle the selection of the node                        |
 | `statuses`      | `{ [name]: boolean }`       | object of Node statuses (see below)                                 |

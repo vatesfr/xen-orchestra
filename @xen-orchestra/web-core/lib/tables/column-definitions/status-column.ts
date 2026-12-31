@@ -9,8 +9,11 @@ export const useStatusColumn = defineColumn((config?: HeaderConfig & Omit<Status
   const { t } = useI18n()
   const { headerLabel, ...statusCellProps } = config ?? {}
 
+  const label = headerLabel ?? (() => t('status'))
+
   return {
-    renderHead: () => renderHeadCell(headerLabel ?? t('status')),
+    label,
+    renderHead: () => renderHeadCell(label),
     renderBody: (status: StatusCellProps['status']) => h(VtsStatusCell, { status, ...statusCellProps }),
   }
 })
