@@ -2,6 +2,11 @@ import type { Readable, Writable } from 'stream'
 
 // ─── Supporting types ────────────────────────────────────────────────────────
 
+/** thrown when a handler does not support an operation, never retried */
+export declare class NotImplementedError extends Error {
+  code: 'ENOTIMP'
+}
+
 export interface RemoteInfo {
   url: string
   encryptionKey?: string
@@ -121,6 +126,7 @@ export abstract class RemoteHandlerAbstract {
   abstract get encryptionAlgorithm(): string
   abstract sync(): Promise<void>
   abstract forget(): Promise<void>
+  abstract link(existingPath: string, newPath: string): Promise<void>
   abstract list(dir: string, options?: ListOptions): Promise<string[]>
   abstract mkdir(dir: string, options?: MkdirOptions): Promise<void>
   abstract mktree(dir: string, options?: MkdirOptions): Promise<void>

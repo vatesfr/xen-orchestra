@@ -3,6 +3,8 @@ import type { RemoteHandlerAbstract } from '@xen-orchestra/fs'
 import { dirname, join } from 'node:path'
 import { Readable } from 'node:stream'
 import { isInDir, normalize } from '@xen-orchestra/fs/path'
+import pRetry from 'promise-toolbox/retry'
+import { createLogger } from '@xen-orchestra/log'
 
 import { HashedDisk } from './HashedDisk.mjs'
 import { BlockAllocationTable } from './BlockAllocationTable.mjs'
@@ -16,9 +18,13 @@ import {
   HbdFileError,
   sha256hex,
   VERSION,
+  type DedupType,
   type BlockHash,
   type HashedDiskMetadata,
 } from './hbdPaths.mjs'
+import { randomUUID } from 'node:crypto'
+
+const { warn } = createLogger('xo:backup-archive:hashed')
 
 /**
  * Content addressed disk: block index -> SHA-256 of the block payload, kept in a
@@ -30,15 +36,25 @@ export class HashedDiskDeduplicated extends HashedDisk {
   #metadata: HashedDiskMetadata | undefined
   #bat: BlockAllocationTable | undefined
   #blocksDir: string | undefined
+  #blockStorePath: string | undefined
   #dirty = false
 
-  constructor({ handler, path }: { handler: RemoteHandlerAbstract; path: string }) {
+  constructor({
+    handler,
+    path,
+    blockStorePath,
+  }: {
+    handler: RemoteHandlerAbstract
+    path: string
+    blockStorePath?: string
+  }) {
     super()
     this.#handler = handler
     // normalized once here so every path this disk hands out or derives has the
     // same shape: callers match them against paths listed from the handler, and
     // an unnormalized one silently fails to compare equal
     this.#path = normalize(path)
+    this.#blockStorePath = blockStorePath
   }
 
   /**
@@ -52,6 +68,8 @@ export class HashedDiskDeduplicated extends HashedDisk {
     uuid,
     parentUuid,
     parentPath,
+    dedupType = 'PER_DISK',
+    blockStorePath,
   }: {
     handler: RemoteHandlerAbstract
     path: string
@@ -60,6 +78,8 @@ export class HashedDiskDeduplicated extends HashedDisk {
     uuid: string
     parentUuid?: string
     parentPath?: string
+    dedupType?: DedupType
+    blockStorePath?: string
   }): Promise<HashedDiskDeduplicated> {
     const dataDir = dataDirName(uuid)
     const hashesPath = join(dataDir, hashesFileName(new Date()))
@@ -71,14 +91,18 @@ export class HashedDiskDeduplicated extends HashedDisk {
       uuid,
       parentUuid,
       parentPath,
-      dedupType: 'PER_DISK',
+      dedupType,
       localBlocksPath: `${dataDir}/blocks/`,
       hashesPath,
     } satisfies HashedDiskMetadata
 
+    if (metadata.dedupType === 'PER_BACKUP_REPOSITORY' && blockStorePath === undefined) {
+      throw new Error("Can't init PER_BACKUP_REPOSITORY without blockStorePath")
+    }
+
     const bat = BlockAllocationTable.allocate(Math.ceil(virtualSize / blockSize))
 
-    const disk = new HashedDiskDeduplicated({ handler, path })
+    const disk = new HashedDiskDeduplicated({ handler, path, blockStorePath })
     await handler.outputFile(disk.#resolve(hashesPath), bat.toBuffer(), { flags: 'wx' })
     await handler.outputFile(path, JSON.stringify(metadata), { flags: 'wx' })
 
@@ -120,6 +144,19 @@ export class HashedDiskDeduplicated extends HashedDisk {
       throw new Error(`can't use a HashedDiskDeduplicated before init`)
     }
     return join(this.#blocksDir, blockRelPath(hash))
+  }
+
+  /**
+   * @param hash always hex
+   * @returns complete path in store
+   * Rooted at the remote root, not the disk dir, so no #resolve: the root comes from
+   * the caller and the hash is always hex
+   */
+  #storePath(hash: BlockHash): string {
+    if (this.#blockStorePath === undefined) {
+      throw new Error(`disk ${this.#path} is PER_BACKUP_REPOSITORY but no blockStorePath was given`)
+    }
+    return join(this.#blockStorePath, blockRelPath(hash), '0')
   }
 
   // ---------------------------------------------------------------- lifecycle
@@ -247,6 +284,17 @@ export class HashedDiskDeduplicated extends HashedDisk {
     return this.#loadedBat.get(index)
   }
 
+  async #link(existingPath: string, newPath: string): Promise<void> {
+    try {
+      await this.#handler.link(existingPath, newPath)
+    } catch (error: unknown) {
+      // EEXIST => block already referenced by disk
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+        throw error
+      }
+    }
+  }
+
   /**
    * Writes the block file unless it is already there. 'wx' for concurrent cases
    */
@@ -261,6 +309,34 @@ export class HashedDiskDeduplicated extends HashedDisk {
       }
       // already stored, by another index of this disk or by a previous run
     }
+  }
+
+  async #addBlockReference(hash: BlockHash, data: Buffer): Promise<void> {
+    if (this.#loadedMetadata.dedupType === 'PER_DISK') {
+      return this.#storeBlock(hash, data)
+    }
+
+    const storePath = this.#storePath(hash)
+    const blockPath = this.#blockPath(hash)
+    try {
+      await this.#link(storePath, blockPath)
+      return
+    } catch (error: unknown) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        throw error
+      }
+    }
+
+    // link did not work, we need a new block
+    const tmp = join(this.#blocksDir!, '.tmp', randomUUID())
+    await this.#handler.outputFile(tmp, Buffer.concat([buildBlockHeader(hash), data]), { flags: 'wx' })
+    try {
+      await this.#link(tmp, storePath)
+    } finally {
+      await this.#handler.unlink(tmp, { checksum: false })
+    }
+
+    await this.#link(storePath, blockPath)
   }
 
   async readBlock(index: number): Promise<DiskBlock> {
@@ -297,7 +373,7 @@ export class HashedDiskDeduplicated extends HashedDisk {
       return blockSize
     }
 
-    await this.#storeBlock(hash, data)
+    await this.#addBlockReference(hash, data)
     bat.set(index, hash)
     this.#dirty = true
 
@@ -316,7 +392,8 @@ export class HashedDiskDeduplicated extends HashedDisk {
   /**
    * Writes the BAT to a new timestamped file, then points the hbd file at it.
    * The previous hashes file is never overwritten, so a crash between the two
-   * writes leaves the disk readable through the old one.
+   * writes leaves the disk readable through the old one. It is removed once
+   * the hbd points at the new one.
    */
   async flushMetadata(): Promise<void> {
     const metadata = this.#loadedMetadata
@@ -324,30 +401,29 @@ export class HashedDiskDeduplicated extends HashedDisk {
 
     // Every flush writes a new file: the one the hbd still points at must stay
     // intact, so a crash before the hbd is updated leaves the disk readable.
-    //
-    // Millisecond resolution is not unique enough for two flushes in a row, and
-    // an orphan from an interrupted flush may already hold the name, so let the
-    // exclusive write arbitrate rather than comparing path strings.
-    let date = new Date()
-    let hashesPath: string
-    for (let attempt = 0; ; attempt++) {
-      hashesPath = join(dataDir, hashesFileName(date))
-      try {
-        await this.#handler.outputFile(this.#resolve(hashesPath), this.#loadedBat.toBuffer(), { flags: 'wx' })
-        break
-      } catch (error: unknown) {
-        if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || attempt >= 1000) {
-          throw error
-        }
-        date = new Date(date.getTime() + 1)
-      }
-    }
+    // The name has a random part, a collision is only retried for safety.
+    const hashesPath: string = await pRetry(
+      async () => {
+        const path = join(dataDir, hashesFileName(new Date()))
+        await this.#handler.outputFile(this.#resolve(path), this.#loadedBat.toBuffer(), { flags: 'wx' })
+        return path
+      },
+      { delay: 0, tries: 3, when: { code: 'EEXIST' } }
+    )
 
     const newMetadata = { ...metadata, hashesPath }
     await this.#handler.outputStream(this.#path, Readable.from(JSON.stringify(newMetadata)), { checksum: false })
     this.#metadata = newMetadata
 
     this.#dirty = false
+
+    // the hbd no longer points at it. Best effort: the data dir is claimed as
+    // a whole, so a file left by a failure or a crash is only removed by check()
+    try {
+      await this.#handler.unlink(this.#resolve(metadata.hashesPath), { checksum: false })
+    } catch (error) {
+      warn('failed to remove the previous hashes file', { path: this.#path, hashesPath: metadata.hashesPath, error })
+    }
   }
 
   /**
@@ -368,8 +444,8 @@ export class HashedDiskDeduplicated extends HashedDisk {
   }
 
   async unlink(): Promise<void> {
-    await this.#handler.rmtree(this.#dataDir)
     await this.#handler.unlink(this.#path)
+    await this.#handler.rmtree(this.#dataDir)
 
     this.#metadata = undefined
     this.#bat = undefined

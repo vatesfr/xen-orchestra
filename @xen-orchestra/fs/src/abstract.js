@@ -16,6 +16,13 @@ import { createChecksumStream, validChecksumOfReadStream } from './checksum'
 import { DEFAULT_ENCRYPTION_ALGORITHM, UNENCRYPTED_ALGORITHM, _getEncryptor } from './_encryptor'
 
 const { info, warn } = createLogger('xo:fs:abstract')
+export class NotImplementedError extends Error {
+  constructor(message = 'Not implemented') {
+    super(message)
+    this.name = 'NotImplementedError'
+    this.code = 'ENOTIMP'
+  }
+}
 
 const checksumFile = file => file + '.checksum'
 const computeRate = (hrtime, size) => {
@@ -46,6 +53,7 @@ const WITH_LIMIT = [
   'copy',
   'getInfo',
   'getSizeOnDisk',
+  'link',
   'list',
   'mkdir',
   'openFile',
@@ -65,6 +73,7 @@ const WITH_RETRY = {
   _copy: {},
   _getInfo: {},
   _getSize: {},
+  _link: {},
   _list: {},
   _mkdir: {},
   _openFile: {},
@@ -91,6 +100,7 @@ const WITH_TIMEOUT = [
   '_createReadStream',
   '_getInfo',
   '_getSize',
+  '_link',
   '_list',
   '_rename',
   '_copy',
@@ -133,6 +143,10 @@ class PrefixWrapper {
       })
     }
     return entries
+  }
+
+  async link(existingPath, newPath) {
+    return this._handler.link(this._resolve(existingPath), this._resolve(newPath))
   }
 
   rename(oldPath, newPath) {
@@ -181,7 +195,18 @@ export default class RemoteHandlerAbstract {
   }
 
   _conditionRetry(error) {
-    return !['EEXIST', 'EISDIR', 'ENOTEMPTY', 'ENOENT', 'ENOTDIR', 'SystemInUse', 'ERR_ASSERTION'].includes(error?.code)
+    return ![
+      'EEXIST',
+      'EISDIR',
+      'ENOTEMPTY',
+      'ENOENT',
+      'ENOTDIR',
+      'ENOTIMP',
+      'ENOTSUP',
+      'EPERM',
+      'SystemInUse',
+      'ERR_ASSERTION',
+    ].includes(error?.code)
   }
 
   #applySafeGuards(options) {
@@ -239,7 +264,7 @@ export default class RemoteHandlerAbstract {
   // - some preprocessing may be applied on parameters that should not be done multiple times (e.g. prefixing paths)
 
   get type() {
-    throw new Error('Not implemented')
+    throw new NotImplementedError()
   }
 
   addPrefix(prefix) {
@@ -369,6 +394,23 @@ export default class RemoteHandlerAbstract {
 
   async getSizeOnDisk(file) {
     return this._getSize(typeof file === 'string' ? normalizePath(file) : file)
+  }
+
+  async #link(existingPath, newPath, createTree = true) {
+    try {
+      await this._link(existingPath, newPath)
+    } catch (error) {
+      // ENOENT can be a missing target directory OR a missing source
+      if (error.code === 'ENOENT' && createTree) {
+        await this._mktree(dirname(newPath))
+        return this.#link(existingPath, newPath, false)
+      }
+      throw error
+    }
+  }
+
+  async __link(existingPath, newPath) {
+    return this.#link(normalizePath(existingPath), normalizePath(newPath))
   }
 
   async __list(dir, { filter, ignoreMissing = false, prependDir = false } = {}) {
@@ -639,7 +681,7 @@ export default class RemoteHandlerAbstract {
   }
 
   async _closeFile(fd) {
-    throw new Error('Not implemented')
+    throw new NotImplementedError()
   }
 
   async _createOutputStream(file, { dirMode, ...options } = {}) {
@@ -656,13 +698,13 @@ export default class RemoteHandlerAbstract {
   }
 
   async _createReadStream(file, options) {
-    throw new Error('Not implemented')
+    throw new NotImplementedError()
   }
 
   // createWriteStream takes highWaterMark as option even if it's not documented.
   // Source: https://stackoverflow.com/questions/55026306/how-to-set-writeable-highwatermark
   async _createWriteStream(file, options) {
-    throw new Error('Not implemented')
+    throw new NotImplementedError()
   }
 
   // called to finalize the remote
@@ -677,15 +719,19 @@ export default class RemoteHandlerAbstract {
   }
 
   async _getSize(file) {
-    throw new Error('Not implemented')
+    throw new NotImplementedError()
+  }
+
+  async _link(existingPath, newPath) {
+    throw new NotImplementedError()
   }
 
   async _list(dir) {
-    throw new Error('Not implemented')
+    throw new NotImplementedError()
   }
 
   async _mkdir(dir) {
-    throw new Error('Not implemented')
+    throw new NotImplementedError()
   }
 
   async _mktree(dir, { mode } = {}) {
@@ -702,7 +748,7 @@ export default class RemoteHandlerAbstract {
   }
 
   async _openFile(path, flags) {
-    throw new Error('Not implemented')
+    throw new NotImplementedError()
   }
 
   async _outputFile(file, data, { dirMode, flags }) {
@@ -740,7 +786,7 @@ export default class RemoteHandlerAbstract {
   }
 
   _read(file, buffer, position) {
-    throw new Error('Not implemented')
+    throw new NotImplementedError()
   }
 
   _readFile(file, options) {
@@ -748,14 +794,14 @@ export default class RemoteHandlerAbstract {
   }
 
   async _rename(oldPath, newPath) {
-    throw new Error('Not implemented')
+    throw new NotImplementedError()
   }
   async _copy(oldPath, newPath) {
-    throw new Error('Not implemented')
+    throw new NotImplementedError()
   }
 
   async _rmdir(dir) {
-    throw new Error('Not implemented')
+    throw new NotImplementedError()
   }
 
   async _rmtree(dir) {
@@ -795,7 +841,7 @@ export default class RemoteHandlerAbstract {
   async _sync() {}
 
   async _unlink(file) {
-    throw new Error('Not implemented')
+    throw new NotImplementedError()
   }
 
   async _write(file, buffer, position) {
@@ -813,11 +859,11 @@ export default class RemoteHandlerAbstract {
   }
 
   async _writeFd(fd, buffer, position) {
-    throw new Error('Not implemented')
+    throw new NotImplementedError()
   }
 
   async _writeFile(file, data, options) {
-    throw new Error('Not implemented')
+    throw new NotImplementedError()
   }
 
   // whether _writeFile accepts an array of buffers (written one after the other, without concatenating them)

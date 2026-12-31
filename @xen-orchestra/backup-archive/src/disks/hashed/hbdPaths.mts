@@ -42,7 +42,7 @@ export function asBlockHash(value: string): BlockHash {
   return value as BlockHash
 }
 
-type DedupType = 'PER_BACKUP_REPOSITORY' | 'PER_DISK'
+export type DedupType = 'PER_BACKUP_REPOSITORY' | 'PER_DISK'
 
 export interface HashedDiskMetadata {
   version: string
@@ -179,7 +179,7 @@ export function decodeBlock(
 }
 
 export function hashesFileName(date: Date): string {
-  return `hashes.${date.getTime()}.hash`
+  return `hashes.${date.getTime()}.${crypto.randomBytes(4).toString('hex')}.hash`
 }
 
 export function sha256hex(data: Buffer): BlockHash {
