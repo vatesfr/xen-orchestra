@@ -25,6 +25,8 @@
 </template>
 
 <script setup lang="ts">
+import { useXoSrUtils } from '@/modules/storage-repository/composables/xo-sr-utils.composable.ts'
+import { useXoSrCollection } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import { useVbdConnection } from '@/modules/vbd/composables/use-vbd-connection.composable.ts'
 import { useVbdDelete } from '@/modules/vbd/composables/use-vbd-delete.composable.ts'
 import { useXoVbdCollection } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
@@ -70,9 +72,13 @@ const { t } = useI18n()
 
 const selectedVdiId = useRouteQuery('id')
 
-const { isFromVm } = useVdiPageContext(() => fromContext)
+const { isFromVm, isFromSr } = useVdiPageContext(() => fromContext)
 
 const { getVbdsByIds, useGetVbdsByIds } = useXoVbdCollection()
+
+const { getSrById, useGetSrById } = useXoSrCollection()
+
+const { getSrStatusIcon } = useXoSrUtils()
 
 const { items: filteredVdis, searchBindings } = useSearchFilter(() => vdis)
 
@@ -87,6 +93,7 @@ const vdiSort = useTableSort({
   sortBy: {
     vdi: (vdi: FrontXoVdi) => vdi.name_label,
     description: (vdi: FrontXoVdi) => vdi.name_description,
+    sr: (vdi: FrontXoVdi) => getSrById(vdi.$SR)?.name_label,
     usedSpace: (vdi: FrontXoVdi) => vdi.chainPhysicalUsage,
     size: (vdi: FrontXoVdi) => vdi.size,
     format: (vdi: FrontXoVdi) => getVdiFormat(vdi.image_format),
@@ -97,9 +104,11 @@ const vdiSort = useTableSort({
 const { pageRecords: paginatedVdis, paginationBindings } = usePagination('vdis', filteredVdis, { sort: vdiSort })
 
 const { HeadCells, BodyCells } = useVdiColumns({
-  exclude: ['selectItem'],
+  exclude: isFromSr.value ? ['sr', 'selectItem'] : ['selectItem'],
   body: (vdi: FrontXoVdi) => {
     const vbds = useGetVbdsByIds(vdi.$VBDs)
+
+    const sr = useGetSrById(() => vdi.$SR)
 
     const vbd = computed(() => vbds.value.find(vbd => vbd.VM === vm?.id))
 
@@ -210,6 +219,12 @@ const { HeadCells, BodyCells } = useVdiColumns({
           busyTooltip: busyMessage.value,
         }),
       description: r => r(vdi.name_description),
+      sr: r =>
+        r({
+          label: sr.value?.name_label ?? '',
+          to: sr.value ? { name: '/sr/[id]/general', params: { id: sr.value.id } } : undefined,
+          icon: sr.value ? getSrStatusIcon(sr.value) : undefined,
+        }),
       usedSpace: r => r(usedSpace.value.value, usedSpace.value.prefix),
       size: r => r(size.value.value, size.value.prefix),
       format: r => r(format.value),

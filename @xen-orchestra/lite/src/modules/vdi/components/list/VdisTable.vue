@@ -66,6 +66,7 @@ const vdiSort = useTableSort({
   sortBy: {
     vdi: (vdi: VdiFilterableData) => vdi.name_label,
     description: (vdi: VdiFilterableData) => vdi.name_description,
+    sr: (vdi: VdiFilterableData) => vdi.srName,
     usedSpace: (vdi: VdiFilterableData) => vdi.chainPhysicalUsage,
     size: (vdi: VdiFilterableData) => vdi.virtual_size,
     format: (vdi: VdiFilterableData) => vdi.format,
@@ -88,6 +89,7 @@ const { HeadCells, BodyCells } = useVdiColumns({
           icon: getVdiIconFromStatus(vdi.status),
         }),
       description: r => r(vdi.name_description),
+      sr: r => r({ label: vdi.srName, icon: vdi.srName ? 'object:sr' : undefined }),
       usedSpace: r => r(usedSpace.value.value, usedSpace.value.prefix),
       size: r => r(size.value.value, size.value.prefix),
       format: r => r(vdi.format),
