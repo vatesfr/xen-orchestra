@@ -10,7 +10,6 @@ import Koa from 'koa'
 import once from 'lodash/once.js'
 import Router from '@koa/router'
 import stubTrue from 'lodash/stubTrue.js'
-import Zone from 'node-zone'
 import { createLogger } from '@xen-orchestra/log'
 import { makeOnProgress } from '@vates/task/combineEvents'
 import { Task } from '@vates/task'
@@ -93,12 +92,9 @@ export default class Api {
         return
       }
 
-      const zone = Zone.current.fork('POST /api')
-      zone.data.profile = profile
-
       let result
       try {
-        result = await zone.run(() => this._call(body.method, body.params))
+        result = await this._call(body.method, body.params)
       } catch (error) {
         ctx.set('Content-Type', 'application/json')
         ctx.body = formatError(body.id, error)

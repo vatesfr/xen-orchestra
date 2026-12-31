@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 
 import * as SourceMapSupport from 'source-map-support'
-import Bluebird from 'bluebird'
 import execPromise from 'exec-promise'
 import { catchGlobalErrors } from '@xen-orchestra/log/configure'
 import { createCachedLookup } from '@vates/cached-dns.lookup'
@@ -22,15 +21,6 @@ try {
     handleUncaughtExceptions: false,
   })
 } catch (_) {}
-
-// Enable `async_hooks` because it's used by `@xen-orchestra/backups/Task` via `node-zone`
-//
-// See: http://bluebirdjs.com/docs/api/promise.config.html#async-hooks
-Bluebird.config({ asyncHooks: true })
-
-// Use Bluebird for all promises as it provides better performance and
-// less memory usage.
-global.Promise = Bluebird
 
 catchGlobalErrors(createLogger('xo:xo-server'))
 
