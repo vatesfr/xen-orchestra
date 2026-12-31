@@ -46,7 +46,15 @@ async function collectTasks(fn) {
     onProgress(event) {
       if (event.type === 'start') {
         const { name, ...properties } = event.properties
-        tasksById.set(event.id, { id: event.id, name, parentId: event.parentId, properties, progresses: [], speeds: [] })
+        tasksById.set(event.id, {
+          id: event.id,
+          name,
+          parentId: event.parentId,
+          properties,
+          histories: [],
+          progresses: [],
+          speeds: [],
+        })
         return
       }
       const task = tasksById.get(event.id)
@@ -59,6 +67,8 @@ async function collectTasks(fn) {
           task.speeds.push(event.value)
         } else if (event.name === 'progress') {
           task.progresses.push(event.value)
+        } else if (event.name === 'bytesReadHistory') {
+          task.histories.push(event.value)
         }
       } else if (event.type === 'end') {
         task.status = event.status
@@ -180,6 +190,92 @@ describe('SourceReadTask', () => {
 
       assert.deepEqual(tasks.read.progresses, [0, 50])
       assert.equal(tasks.read.status, 'failure')
+    } finally {
+      mock.timers.reset()
+    }
+  })
+
+  it('reports the history with the speed, ending with the final value', async () => {
+    mock.timers.enable({ apis: ['setInterval', 'Date'], now: 0 })
+    try {
+      const tasks = await collectTasks(async () => {
+        const readTask = new SourceReadTask('read')
+        readTask.onRead(5e3)
+        mock.timers.tick(5e3)
+        readTask.onRead(5e3)
+        mock.timers.tick(3e3)
+        readTask.onRead(5e3)
+        readTask.onEnd()
+      })
+
+      assert.deepEqual(tasks.read.histories, [
+        [[5e3, 5e3]],
+        [
+          [5e3, 5e3],
+          [8e3, 15e3],
+        ],
+      ])
+    } finally {
+      mock.timers.reset()
+    }
+  })
+
+  it('does not emit the history while the source is stalled, but records its flat part', async () => {
+    mock.timers.enable({ apis: ['setInterval', 'Date'], now: 0 })
+    try {
+      const tasks = await collectTasks(async () => {
+        const readTask = new SourceReadTask('read')
+        readTask.onRead(5e3)
+        mock.timers.tick(5e3)
+        // nothing read during 3 intervals, one tick each: a single tick runs all the callbacks at its end date
+        mock.timers.tick(5e3)
+        mock.timers.tick(5e3)
+        mock.timers.tick(5e3)
+        readTask.onRead(5e3)
+        mock.timers.tick(5e3)
+        // ends right after a sample: no duplicate timestamp
+        readTask.onEnd()
+      })
+
+      const flat = [
+        [5e3, 5e3],
+        [10e3, 5e3],
+        [15e3, 5e3],
+        [20e3, 5e3],
+        [25e3, 10e3],
+      ]
+      assert.deepEqual(tasks.read.histories, [[[5e3, 5e3]], flat, flat])
+    } finally {
+      mock.timers.reset()
+    }
+  })
+
+  it('bounds the history over a long reading', async () => {
+    mock.timers.enable({ apis: ['setInterval', 'Date'], now: 0 })
+    try {
+      const nbIntervals = 200
+      const tasks = await collectTasks(async () => {
+        const readTask = new SourceReadTask('read')
+        for (let i = 0; i < nbIntervals; i++) {
+          readTask.onRead(1e3)
+          mock.timers.tick(5e3)
+        }
+        readTask.onEnd()
+      })
+
+      for (const history of tasks.read.histories) {
+        // the samples plus the current value
+        assert.ok(history.length <= 21, `${history.length} samples`)
+      }
+      const history = tasks.read.histories.at(-1)
+      // covers the whole reading
+      assert.deepEqual(history[0], [5e3, 1e3])
+      assert.deepEqual(history.at(-1), [nbIntervals * 5e3, nbIntervals * 1e3])
+      for (let i = 1; i < history.length; i++) {
+        assert.ok(history[i][0] > history[i - 1][0])
+        // reading at a constant speed
+        assert.equal(history[i][1], history[i][0] / 5)
+      }
     } finally {
       mock.timers.reset()
     }

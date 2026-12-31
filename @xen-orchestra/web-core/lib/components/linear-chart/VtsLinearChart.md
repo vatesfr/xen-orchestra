@@ -31,3 +31,15 @@ const customValueFormatter = (value: number) => {
 }
 </script>
 ```
+
+## Compact variant
+
+Small variant for the side panel cards: no time axis, horizontal gridlines on the quarters of `maxValue`, which is the
+only labeled value with 0, and a legend with the latest value of each series. The first series is solid, the next ones
+dashed. `live` marks the end of the first series with a dot while it is still being drawn.
+
+```vue
+<template>
+  <VtsLinearChart compact :live="isRunning" :data :max-value="200" :value-formatter="formatSpeed" />
+</template>
+```

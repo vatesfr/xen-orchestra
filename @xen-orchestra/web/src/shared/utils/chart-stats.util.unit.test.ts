@@ -8,6 +8,7 @@ import {
   getCpuUsageMaxValue,
   getPairedUsageMaxValue,
   getRamUsageMaxValue,
+  getSpeedMaxValue,
   getUsedMemoryAtIndex,
   roundUpChartMax,
   sumAtIndex,
@@ -319,5 +320,24 @@ describe('getPairedUsageMaxValue', () => {
     const series: PairedUsageSeries = [[{ timestamp: 0, value: 10 }], [{ timestamp: 0, value: 20 }]]
 
     expect(getPairedUsageMaxValue(series, { step: 50 })).toBe(50)
+  })
+})
+
+describe('getSpeedMaxValue', () => {
+  const MIB = 1024 ** 2
+
+  it('falls back to 1 MiB/s without any speed', () => {
+    expect(getSpeedMaxValue([])).toBe(MIB)
+    expect(getSpeedMaxValue([{ timestamp: 0, value: 0 }])).toBe(MIB)
+  })
+
+  it('rounds the peak up to a round value in its unit', () => {
+    expect(getSpeedMaxValue([{ timestamp: 0, value: 182.4 * MIB }])).toBe(200 * MIB)
+    expect(getSpeedMaxValue([{ timestamp: 0, value: 45 * 1024 }])).toBe(50 * 1024)
+    expect(getSpeedMaxValue([{ timestamp: 0, value: 1.5 * 1024 ** 3 }])).toBe(2 * 1024 ** 3)
+  })
+
+  it('keeps a peak already round', () => {
+    expect(getSpeedMaxValue([{ timestamp: 0, value: 100 * MIB }])).toBe(100 * MIB)
   })
 })

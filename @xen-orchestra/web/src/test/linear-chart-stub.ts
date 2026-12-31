@@ -15,6 +15,8 @@ export const VtsLinearChartStub = defineComponent({
     data: { type: Array as PropType<LinearChartData>, required: true },
     maxValue: { type: Number, required: false },
     valueFormatter: { type: Function as PropType<ValueFormatter>, required: false },
+    compact: { type: Boolean, required: false },
+    live: { type: Boolean, required: false },
   },
   template: '<div class="vts-linear-chart-stub" />',
 })

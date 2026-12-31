@@ -106,3 +106,23 @@ export function getPairedUsageMaxValue(
 ): number {
   return getChartMaxValue([...firstSeries, ...secondSeries], { step, fallback: 100, headroom: 1.2 })
 }
+
+const SPEED_CHART_MAX_FALLBACK = 1024 ** 2 // 1 MiB/s
+
+/**
+ * Top of a speed chart: the peak rounded up to a round value in its unit, so its label reads well,
+ * e.g. 182.4 MiB/s → 200 MiB/s, 1.5 GiB/s → 2 GiB/s
+ */
+export function getSpeedMaxValue(series: ChartPoint[]): number {
+  const values = series.map(point => point.value || 0)
+  const peak = Math.max(0, ...values)
+
+  if (peak === 0) {
+    return SPEED_CHART_MAX_FALLBACK
+  }
+
+  const unit = 1024 ** Math.min(4, Math.floor(Math.log2(peak) / 10))
+  const step = unit * 10 ** Math.floor(Math.log10(peak / unit))
+
+  return roundUpChartMax(values, { step, fallback: SPEED_CHART_MAX_FALLBACK })
+}

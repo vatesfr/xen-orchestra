@@ -22,3 +22,13 @@ export function formatSpeed(bytesPerSecond: number): string {
 
   return `${value} ${prefix}`
 }
+
+export function formatChartSpeed(value: number | null): string {
+  if (value === null) {
+    return ''
+  }
+
+  const speed = formatSpeedRaw(value, { maxDecimals: 1 })
+
+  return `${speed.value} ${speed.prefix}`
+}

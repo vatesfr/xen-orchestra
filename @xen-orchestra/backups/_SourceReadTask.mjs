@@ -3,6 +3,9 @@ import { MeteredDisk } from '@xen-orchestra/disk-transform'
 
 const SPEED_INTERVAL = 5e3
 
+// enough for a chart, small enough to be emitted every interval
+const HISTORY_SIZE = 20
+
 /**
  * Reports the reading of a source (a disk, a XVA) in its own task, child of the current task
  *
@@ -18,12 +21,20 @@ const SPEED_INTERVAL = 5e3
  *
  * When the number of bytes to read is known, the `progress` property (a percentage) is reported with the speed
  *
+ * The bytes read over time are reported with the speed in the `bytesReadHistory` property, to draw a chart: samples
+ * (`[timestamp, bytesRead]`) covering the whole reading, at most `HISTORY_SIZE`, followed by the current value. The
+ * interval between samples starts at the speed interval and doubles when the history is full: every other sample is
+ * dropped, which loses resolution, not volume, as the values are cumulative
+ *
  * Implements `ReadMeter` from `@xen-orchestra/disk-transform`
  */
 export class SourceReadTask {
   #bytesRead = 0
   #bytesReadSinceLastSpeed = 0
   #bytesToRead
+  #history = []
+  #historyInterval = SPEED_INTERVAL
+  #lastHistoryBytesRead
   #lastProgress
   #lastSpeed
   #speedInterval
@@ -71,6 +82,36 @@ export class SourceReadTask {
       this.#task.set('speed', speed)
     }
     this.#reportProgress()
+    this.#reportHistory()
+  }
+
+  /**
+   * @param {boolean} [isFinal] always emits, the history then ends at the end of the reading
+   */
+  #reportHistory(isFinal = false) {
+    const now = Date.now()
+    const bytesRead = this.#bytesRead
+    const sample = [now, bytesRead]
+
+    const last = this.#history.at(-1)
+    if (last === undefined || now - last[0] >= this.#historyInterval) {
+      this.#history.push(sample)
+      if (this.#history.length > HISTORY_SIZE) {
+        // keep every other sample, and always the latest one
+        this.#history = this.#history.filter((_, i, history) => i % 2 === 0 || i === history.length - 1)
+        this.#historyInterval *= 2
+      }
+    }
+
+    // a source stalled for a long time must not emit an event every interval: its flat part is recorded in the
+    // history, emitted once the source resumes
+    if (isFinal || bytesRead !== this.#lastHistoryBytesRead) {
+      this.#lastHistoryBytesRead = bytesRead
+      // a copy, ending with the current value: the history is updated after being emitted
+      const history = this.#history.at(-1)[0] === now ? this.#history.slice(0, -1) : this.#history.slice()
+      history.push(sample)
+      this.#task.set('bytesReadHistory', history)
+    }
   }
 
   /**
@@ -101,6 +142,7 @@ export class SourceReadTask {
     }
     clearInterval(this.#speedInterval)
     task.set('bytesRead', this.#bytesRead)
+    this.#reportHistory(true)
     if (error === undefined) {
       // the UI shows the progress of an ended task: a success is complete, even a source producing less than expected
       this.#reportProgress(100)

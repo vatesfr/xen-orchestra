@@ -1,5 +1,6 @@
 import { useUiStore } from '@core/stores/ui.store.ts'
-import { IK_CHART_SERIES_COLORS } from '@core/utils/injection-keys.util.ts'
+import type { ChartColors } from '@core/types/chart.ts'
+import { IK_CHART_COLORS, IK_CHART_SERIES_COLORS } from '@core/utils/injection-keys.util.ts'
 import { storeToRefs, type Pinia } from 'pinia'
 import { computed, provide, ref, watch } from 'vue'
 import { THEME_KEY } from 'vue-echarts'
@@ -9,9 +10,10 @@ export const useChartTheme = (pinia?: Pinia) => {
 
   const style = window.getComputedStyle(window.document.documentElement)
 
-  const getColors = () => ({
+  const getColors = (): ChartColors => ({
     background: style.getPropertyValue('--color-neutral-background-primary'),
     text: style.getPropertyValue('--color-neutral-txt-secondary'),
+    textPrimary: style.getPropertyValue('--color-neutral-txt-primary'),
     splitLine: style.getPropertyValue('--color-neutral-border'),
     primary: style.getPropertyValue('--color-brand-data'),
     secondary: style.getPropertyValue('--color-warning-data'),
@@ -22,6 +24,9 @@ export const useChartTheme = (pinia?: Pinia) => {
   const colors = ref(getColors())
 
   watch(colorMode, () => (colors.value = getColors()), { flush: 'post' })
+
+  // for the parts of a chart the theme cannot style (tooltip content, compact variant)
+  provide(IK_CHART_COLORS, colors)
 
   provide(
     IK_CHART_SERIES_COLORS,
