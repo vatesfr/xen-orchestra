@@ -53,6 +53,8 @@ const settingsItems = computed(() => {
     items.push({ label: XOA_NAME, href: undefined, to: { name: '/admin/settings/xoa' } })
   }
 
+  items.push({ label: t('support'), href: undefined, to: { name: '/admin/settings/support' } })
+
   return items
 })
 

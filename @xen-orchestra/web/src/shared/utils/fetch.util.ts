@@ -10,34 +10,40 @@ const DEFAULT_OPTIONS: RequestInit = {
   credentials: 'same-origin',
 }
 
-export async function fetchRequest<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
+// An error does not always come from the REST API: an unknown route or a reverse proxy answers in HTML
+async function readErrorBody(response: Response): Promise<Record<string, unknown>> {
+  try {
+    return await response.json()
+  } catch {
+    return { error: `${response.status} ${response.statusText}`.trim() }
+  }
+}
+
+async function sendRequest<T>(
+  endpoint: string,
+  options: RequestInit,
+  readBody: (response: Response) => Promise<T>
+): Promise<T> {
   const requestOptions: RequestInit = {
     ...DEFAULT_OPTIONS,
     ...options,
     headers: {
       ...DEFAULT_OPTIONS.headers,
-      ...(options?.headers || {}),
+      ...(options.headers || {}),
     },
   }
 
   try {
     const response = await fetch(`${BASE_URL}/${endpoint}`, requestOptions)
 
-    let data: T | Record<string, unknown> | undefined
-    if (response.status !== HttpCodes.NoContent) {
-      data = await response.json()
-    } else {
-      data = undefined
-    }
-
     if (!response.ok) {
       throw new ApiError(response.statusText, {
-        cause: data as Record<string, unknown>,
+        cause: await readErrorBody(response),
         status: response.status,
       })
     }
 
-    return data as T
+    return await readBody(response)
   } catch (error) {
     if (error instanceof ApiError) {
       throw error
@@ -45,6 +51,12 @@ export async function fetchRequest<T = unknown>(endpoint: string, options: Reque
 
     throw new Error((error as Error).message)
   }
+}
+
+export async function fetchRequest<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  return sendRequest(endpoint, options, async response =>
+    response.status !== HttpCodes.NoContent ? await response.json() : undefined
+  )
 }
 
 function fetchWithBody<T>(method: 'PATCH' | 'POST' | 'PUT', endpoint: string, body?: unknown): Promise<T> {
@@ -101,4 +113,22 @@ export async function fetchUpload<T>(
     body: file,
     headers: { 'Content-Type': 'application/octet-stream' },
   })
+}
+
+export type DownloadedFile = {
+  content: Blob
+  // The name given by the server, if any
+  name: string | undefined
+}
+
+// Resolves once the whole file is received: rejects if the server interrupts it
+export async function fetchPostDownload(endpoint: string, body?: unknown): Promise<DownloadedFile> {
+  return sendRequest(
+    endpoint,
+    { method: 'POST', body: body !== undefined ? JSON.stringify(body) : undefined },
+    async response => ({
+      content: await response.blob(),
+      name: response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1],
+    })
+  )
 }
