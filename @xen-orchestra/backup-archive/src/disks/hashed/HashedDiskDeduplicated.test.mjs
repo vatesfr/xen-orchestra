@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
-import { stat } from 'node:fs/promises'
+import { open, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import tmp from 'tmp'
@@ -17,6 +17,7 @@ import {
   CODEC_BROTLI,
   CODEC_RAW,
   decodeBlock,
+  encodeBlock,
   HASH_SIZE,
   HashedDiskDeduplicated,
   HBD_HEADER_SIZE,
@@ -94,7 +95,7 @@ describe('hbdPaths', () => {
 
   test('block header round trips, and its magic reads as HBD in a dump', () => {
     const hash = sha256hex(Buffer.from('payload'))
-    const header = buildBlockHeader(hash, CODEC_BROTLI, 1786807233123)
+    const header = buildBlockHeader(hash, 1234, CODEC_BROTLI, 1786807233123)
 
     assert.equal(header.length, HBD_HEADER_SIZE)
     assert.equal(header.subarray(0, 4).toString('latin1'), 'HBD\0')
@@ -104,39 +105,60 @@ describe('hbdPaths', () => {
       codec: CODEC_BROTLI,
       verifiedAt: 1786807233123,
       payloadHash: hash,
+      payloadLength: 1234,
     })
 
     // reserved ranges must stay zeroed
     assert.ok(header.subarray(5, 8).every(byte => byte === 0))
-    assert.ok(header.subarray(48, HBD_HEADER_SIZE).every(byte => byte === 0))
+    assert.ok(header.subarray(52, HBD_HEADER_SIZE).every(byte => byte === 0))
   })
 
   test('buildBlockHeader defaults to raw, never verified', () => {
-    const header = parseBlockHeader(buildBlockHeader(sha256hex(Buffer.from('x'))))
+    const header = parseBlockHeader(buildBlockHeader(sha256hex(Buffer.from('x')), BLOCK_SIZE))
     assert.equal(header.codec, CODEC_RAW)
     assert.equal(header.verifiedAt, 0)
+  })
+
+  test('encodeBlock records the payload length, so a truncated file is caught without the block size', () => {
+    const data = block(0x42)
+    const hash = sha256hex(data)
+    const encoded = encodeBlock(hash, data)
+
+    assert.equal(parseBlockHeader(encoded).payloadLength, BLOCK_SIZE)
+    assert.ok(decodeBlock(encoded, hash).payload.equals(data))
+    assert.throws(() => decodeBlock(encoded.subarray(0, encoded.length - 1), hash), /truncated block/)
+  })
+
+  test('buildBlockHeader and decodeBlock refuse a block without payload length', () => {
+    const data = block(0x42)
+    const hash = sha256hex(data)
+    assert.throws(() => buildBlockHeader(hash, 0), /payloadLength must be a positive/)
+
+    const damaged = encodeBlock(hash, data)
+    damaged.fill(0, 48, 52) // payload length zeroed
+    assert.throws(() => decodeBlock(damaged, hash), /no payload length/)
   })
 
   test('decodeBlock returns the payload, and rejects every way it can be wrong', () => {
     const data = block(0x42)
     const hash = sha256hex(data)
-    const valid = Buffer.concat([buildBlockHeader(hash), data])
+    const valid = encodeBlock(hash, data)
 
-    assert.ok(decodeBlock(valid, BLOCK_SIZE, hash).payload.equals(data))
+    assert.ok(decodeBlock(valid, hash).payload.equals(data))
 
-    assert.throws(() => decodeBlock(valid.subarray(0, valid.length - 1), BLOCK_SIZE, hash), /truncated block/)
+    assert.throws(() => decodeBlock(valid.subarray(0, valid.length - 1), hash), /truncated block/)
 
     const badMagic = Buffer.from(valid)
     badMagic.writeUInt32BE(0xdeadbeef, 0)
-    assert.throws(() => decodeBlock(badMagic, BLOCK_SIZE, hash), /not a hbd block/)
+    assert.throws(() => decodeBlock(badMagic, hash), /not a hbd block/)
 
     // right path, content of another hash
-    assert.throws(() => decodeBlock(valid, BLOCK_SIZE, sha256hex(block(0x43))), /block hash mismatch/)
+    assert.throws(() => decodeBlock(valid, sha256hex(block(0x43))), /block hash mismatch/)
 
     // payload rotted while the header still claims the old hash
     const corrupted = Buffer.from(valid)
     corrupted[HBD_HEADER_SIZE + 10] ^= 0xff
-    assert.throws(() => decodeBlock(corrupted, BLOCK_SIZE, hash), /block corruption on read/)
+    assert.throws(() => decodeBlock(corrupted, hash), /block corruption on read/)
   })
 
   test('BlockAllocationTable stores hashes per entry, not per byte', () => {
@@ -1253,5 +1275,286 @@ describe('store directory', () => {
 
     assert.deepEqual(await handler.list(`${fanOutDir}/${hash}`), ['0'])
     assert.ok((await second.readBlock(0)).data.equals(data))
+  })
+})
+
+describe('scrub', () => {
+  const STORE = 'xo-block-store'
+  const data = block(0xaa)
+  const storeCopy = `/${STORE}/${blockRelPath(sha256hex(data))}/0`
+
+  const createStoreDisk = (opts = {}) =>
+    HashedDiskDeduplicated.create({
+      handler,
+      path: `xo-vm-backups/VMUUID/vdis/${uuid.v4()}/20260814T120000000Z.hbd`,
+      virtualSize: VIRTUAL_SIZE,
+      blockSize: BLOCK_SIZE,
+      uuid: uuid.v4(),
+      dedupType: 'PER_BACKUP_REPOSITORY',
+      blockStorePath: STORE,
+      ...opts,
+    })
+
+  const verifiedAt = async () => {
+    const header = Buffer.alloc(HBD_HEADER_SIZE)
+    await handler.read(storeCopy, header, 0)
+    return parseBlockHeader(header).verifiedAt
+  }
+
+  // full reads of the store copy, the costly part of a scrub
+  function countStoreReads() {
+    const counter = { reads: 0 }
+    const readFile = handler.readFile
+    handler.readFile = (path, ...args) => {
+      if (String(path).includes(STORE)) {
+        counter.reads++
+      }
+      return readFile.call(handler, path, ...args)
+    }
+    return counter
+  }
+
+  // flips a payload byte in place: same inode, so every disk link sees it
+  async function corruptStoreCopy() {
+    const file = await open(join(tempDir, storeCopy), 'r+')
+    try {
+      const byte = Buffer.alloc(1)
+      await file.read(byte, 0, 1, HBD_HEADER_SIZE + 1)
+      byte[0] ^= 0xff
+      await file.write(byte, 0, 1, HBD_HEADER_SIZE + 1)
+    } finally {
+      await file.close()
+    }
+  }
+
+  test('disabled: a dedup hit reads nothing from the store', async () => {
+    await (await createStoreDisk()).writeBlock({ index: 0, data })
+    const counter = countStoreReads()
+
+    const disk = await createStoreDisk()
+    await disk.writeBlock({ index: 0, data })
+
+    assert.equal(counter.reads, 0)
+    assert.equal(disk.getBlocksScrubbed(), 0)
+  })
+
+  test('a never verified block is checked on its first dedup hit', async () => {
+    await (await createStoreDisk()).writeBlock({ index: 0, data })
+    assert.equal(await verifiedAt(), 0)
+    const before = Date.now()
+
+    const disk = await createStoreDisk({ scrubEnabled: true })
+    await disk.writeBlock({ index: 0, data })
+
+    assert.equal(disk.getBlocksScrubbed(), 1)
+    assert.equal(disk.getBlocksCorrupted(), 0)
+    assert.ok((await verifiedAt()) >= before, 'verifiedAt updated')
+  })
+
+  test('a recently verified block is not read again', async () => {
+    await (await createStoreDisk()).writeBlock({ index: 0, data })
+    await (await createStoreDisk({ scrubEnabled: true })).writeBlock({ index: 0, data })
+    const counter = countStoreReads()
+
+    const disk = await createStoreDisk({ scrubEnabled: true })
+    await disk.writeBlock({ index: 0, data })
+
+    assert.equal(counter.reads, 0)
+    assert.equal(disk.getBlocksScrubbed(), 0)
+  })
+
+  test('a block verified too long ago is checked again', async () => {
+    await (await createStoreDisk()).writeBlock({ index: 0, data })
+    await (await createStoreDisk({ scrubEnabled: true })).writeBlock({ index: 0, data })
+    const previous = await verifiedAt()
+
+    const disk = await createStoreDisk({ scrubEnabled: true, scrubMaxAgeMs: 0 })
+    await disk.writeBlock({ index: 0, data })
+
+    assert.equal(disk.getBlocksScrubbed(), 1)
+    assert.ok((await verifiedAt()) >= previous)
+  })
+
+  test('a corrupted block is repaired, for every disk linking it', async () => {
+    const a = await createStoreDisk()
+    await a.writeBlock({ index: 0, data })
+    await corruptStoreCopy()
+    await assert.rejects(() => a.readBlock(0), /block corruption on read/)
+
+    const b = await createStoreDisk({ scrubEnabled: true })
+    await b.writeBlock({ index: 0, data })
+
+    assert.equal(b.getBlocksCorrupted(), 1)
+    assert.ok((await a.readBlock(0)).data.equals(data), 'a reads the repaired block through its own link')
+    assert.ok((await b.readBlock(0)).data.equals(data))
+    assert.equal((await stat(join(tempDir, storeCopy))).nlink, 3, 'still one shared inode')
+  })
+
+  test('the block just published is not scrubbed', async () => {
+    const disk = await createStoreDisk({ scrubEnabled: true })
+    await disk.writeBlock({ index: 0, data })
+
+    assert.equal(disk.getBlocksScrubbed(), 0)
+  })
+})
+
+describe('scanBlockStore verify', () => {
+  const STORE = 'xo-block-store'
+  const data = block(0xaa)
+  const storeCopy = `/${STORE}/${blockRelPath(sha256hex(data))}/0`
+
+  const linkedBlock = async () => {
+    const disk = await createDisk({ dedupType: 'PER_BACKUP_REPOSITORY', blockStorePath: STORE })
+    await disk.writeBlock({ index: 0, data })
+    return disk
+  }
+
+  test('a healthy store reports nothing', async () => {
+    await linkedBlock()
+    const warned = []
+
+    await scanBlockStore(handler, STORE, { verify: true, logWarn: (message, data) => warned.push(data.path) })
+
+    assert.deepEqual(warned, [])
+  })
+
+  test('a corrupted copy is reported and kept', async () => {
+    await linkedBlock()
+    const buffer = await handler.readFile(storeCopy)
+    buffer[HBD_HEADER_SIZE + 1] ^= 0xff
+    await handler.writeFile(storeCopy, buffer, { flags: 'w' })
+    const warned = []
+
+    await scanBlockStore(handler, STORE, {
+      verify: true,
+      remove: true,
+      logWarn: (message, data) => warned.push(data.path),
+    })
+
+    assert.deepEqual(warned, [storeCopy])
+    await handler.readFile(storeCopy)
+  })
+
+  test('a truncated copy is reported, the header knows the expected length', async () => {
+    await linkedBlock()
+    const buffer = await handler.readFile(storeCopy)
+    await handler.writeFile(storeCopy, buffer.subarray(0, buffer.length - 10), { flags: 'w' })
+    const warned = []
+
+    await scanBlockStore(handler, STORE, { verify: true, logWarn: (message, data) => warned.push(data.path) })
+
+    assert.deepEqual(warned, [storeCopy])
+  })
+
+  test('without verify, the copies in use are not read', async () => {
+    await linkedBlock()
+    let reads = 0
+    const readFile = handler.readFile
+    handler.readFile = (...args) => {
+      reads++
+      return readFile.apply(handler, args)
+    }
+
+    await scanBlockStore(handler, STORE)
+
+    assert.equal(reads, 0)
+  })
+})
+
+describe('scrub header trust', () => {
+  const STORE = 'xo-block-store'
+  const data = block(0xaa)
+  const hash = sha256hex(data)
+  const storeCopy = `/${STORE}/${blockRelPath(hash)}/0`
+  const DAY = 86400e3
+
+  const createStoreDisk = (opts = {}) =>
+    HashedDiskDeduplicated.create({
+      handler,
+      path: `xo-vm-backups/VMUUID/vdis/${uuid.v4()}/20260814T120000000Z.hbd`,
+      virtualSize: VIRTUAL_SIZE,
+      blockSize: BLOCK_SIZE,
+      uuid: uuid.v4(),
+      dedupType: 'PER_BACKUP_REPOSITORY',
+      blockStorePath: STORE,
+      ...opts,
+    })
+
+  const readHeader = async () => {
+    const header = Buffer.alloc(HBD_HEADER_SIZE)
+    await handler.read(storeCopy, header, 0)
+    return parseBlockHeader(header)
+  }
+
+  // overwrites the header in place: same inode, so every disk linking it sees it
+  async function writeHeader(header) {
+    const file = await open(join(tempDir, storeCopy), 'r+')
+    try {
+      await file.write(header, 0, header.length, 0)
+    } finally {
+      await file.close()
+    }
+  }
+
+  // a first disk publishes the block, never verified (verifiedAt = 0)
+  const publish = async () => (await createStoreDisk()).writeBlock({ index: 0, data })
+
+  test('a verifiedAt in the future does not skip the check', async () => {
+    await publish()
+    await writeHeader(buildBlockHeader(hash, BLOCK_SIZE, CODEC_RAW, Date.now() + DAY))
+
+    const disk = await createStoreDisk({ scrubEnabled: true })
+    await disk.writeBlock({ index: 0, data })
+
+    assert.equal(disk.getBlocksScrubbed(), 1)
+    assert.ok((await readHeader()).verifiedAt <= Date.now(), 'the date is set back to now')
+  })
+
+  test('a recent date behind a wrong magic is not trusted, and the block is repaired', async () => {
+    const a = await createStoreDisk()
+    await a.writeBlock({ index: 0, data })
+    const header = buildBlockHeader(hash, BLOCK_SIZE, CODEC_RAW, Date.now())
+    header.writeUInt32BE(0, 0) // magic broken, verifiedAt still recent
+    await writeHeader(header)
+
+    const b = await createStoreDisk({ scrubEnabled: true })
+    await b.writeBlock({ index: 0, data })
+
+    assert.equal(b.getBlocksCorrupted(), 1)
+    assert.equal((await readHeader()).magic, HBD_MAGIC)
+    assert.ok((await a.readBlock(0)).data.equals(data), 'repaired for every disk')
+  })
+
+  test('a read error is not a corruption: nothing is rewritten', async () => {
+    await publish()
+    const disk = await createStoreDisk({ scrubEnabled: true })
+    const readFile = handler.readFile
+    handler.readFile = (path, ...args) =>
+      String(path).includes(STORE)
+        ? Promise.reject(Object.assign(new Error('EIO: i/o error'), { code: 'EIO' }))
+        : readFile.call(handler, path, ...args)
+
+    await disk.writeBlock({ index: 0, data })
+
+    assert.equal(disk.getBlocksCorrupted(), 0)
+    assert.equal((await readHeader()).verifiedAt, 0, 'header untouched')
+    handler.readFile = readFile
+    assert.ok((await disk.readBlock(0)).data.equals(data))
+  })
+
+  test('a verified block keeps its header, only the date changes', async () => {
+    await publish()
+    // TODO: once codecs are implemented, write a real brotli payload here: this
+    // test relies on decodeBlock skipping the hash check of non raw codecs
+    await writeHeader(buildBlockHeader(hash, BLOCK_SIZE, CODEC_BROTLI, 0))
+    const before = Date.now()
+
+    const disk = await createStoreDisk({ scrubEnabled: true })
+    await disk.writeBlock({ index: 0, data })
+
+    const header = await readHeader()
+    assert.equal(header.codec, CODEC_BROTLI, 'codec kept')
+    assert.equal(header.payloadHash, hash)
+    assert.ok(header.verifiedAt >= before, 'date updated')
   })
 })

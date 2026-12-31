@@ -10,10 +10,10 @@ import { HashedDisk } from './HashedDisk.mjs'
 import { BlockAllocationTable } from './BlockAllocationTable.mjs'
 import {
   blockRelPath,
-  buildBlockHeader,
   checkVersion,
   dataDirName,
   decodeBlock,
+  encodeBlock,
   hashesFileName,
   HbdFileError,
   sha256hex,
@@ -22,6 +22,11 @@ import {
   type BlockHash,
   type HashedDiskMetadata,
   HashEntrySet,
+  HBD_HEADER_SIZE,
+  parseBlockHeader,
+  CODEC_RAW,
+  setVerifiedAt,
+  HBD_MAGIC,
 } from './hbdPaths.mjs'
 import { randomUUID } from 'node:crypto'
 
@@ -41,15 +46,23 @@ export class HashedDiskDeduplicated extends HashedDisk {
   #blockStorePath: string | undefined
   #dirty = false
   #oldBlockCount = 0
+  #scrubEnabled: boolean
+  #scrubMaxAgeMs: number
+  #blocksScrubbed = 0
+  #blocksCorrupted = 0
 
   constructor({
     handler,
     path,
     blockStorePath,
+    scrubEnabled = false,
+    scrubMaxAgeMs = 30 * 86400e3, // 30 days
   }: {
     handler: RemoteHandlerAbstract
     path: string
     blockStorePath?: string
+    scrubEnabled?: boolean
+    scrubMaxAgeMs?: number
   }) {
     super()
     this.#handler = handler
@@ -58,6 +71,12 @@ export class HashedDiskDeduplicated extends HashedDisk {
     // an unnormalized one silently fails to compare equal
     this.#path = normalize(path)
     this.#blockStorePath = blockStorePath
+
+    this.#scrubEnabled = scrubEnabled && !this.#handler.isEncrypted
+    if (scrubEnabled && !this.#scrubEnabled) {
+      warn("Scrubbing can't be enabled on a encrypted remote", { path: this.#path })
+    }
+    this.#scrubMaxAgeMs = scrubMaxAgeMs
   }
 
   /**
@@ -73,6 +92,8 @@ export class HashedDiskDeduplicated extends HashedDisk {
     parentPath,
     dedupType = 'PER_DISK',
     blockStorePath,
+    scrubEnabled,
+    scrubMaxAgeMs,
   }: {
     handler: RemoteHandlerAbstract
     path: string
@@ -83,6 +104,8 @@ export class HashedDiskDeduplicated extends HashedDisk {
     parentPath?: string
     dedupType?: DedupType
     blockStorePath?: string
+    scrubEnabled?: boolean
+    scrubMaxAgeMs?: number
   }): Promise<HashedDiskDeduplicated> {
     const dataDir = dataDirName(uuid)
     const hashesPath = join(dataDir, hashesFileName(new Date()))
@@ -105,7 +128,7 @@ export class HashedDiskDeduplicated extends HashedDisk {
 
     const bat = BlockAllocationTable.allocate(Math.ceil(virtualSize / blockSize))
 
-    const disk = new HashedDiskDeduplicated({ handler, path, blockStorePath })
+    const disk = new HashedDiskDeduplicated({ handler, path, blockStorePath, scrubEnabled, scrubMaxAgeMs })
     await handler.outputFile(disk.#resolve(hashesPath), bat.toBuffer(), { flags: 'wx' })
     await handler.outputFile(path, JSON.stringify(metadata), { flags: 'wx' })
 
@@ -211,6 +234,16 @@ export class HashedDiskDeduplicated extends HashedDisk {
     return this.#loadedBat.hashAt(index)
   }
 
+  /** store blocks fully reread and checked since this disk was opened */
+  getBlocksScrubbed(): number {
+    return this.#blocksScrubbed
+  }
+
+  /** store blocks found corrupted, and rewritten, since this disk was opened */
+  getBlocksCorrupted(): number {
+    return this.#blocksCorrupted
+  }
+
   // ---------------------------------------------------------------- public
 
   /**
@@ -291,7 +324,7 @@ export class HashedDiskDeduplicated extends HashedDisk {
     // reads the whole file: that is exactly header + payload, and unlike a
     // positional read it also works on an encrypted remote
     const buffer = await this.#handler.readFile(this.#blockPath(hash))
-    const { payload } = decodeBlock(buffer, this.getBlockSize(), hash)
+    const { payload } = decodeBlock(buffer, hash)
 
     return { index, data: payload }
   }
@@ -523,7 +556,7 @@ export class HashedDiskDeduplicated extends HashedDisk {
    */
   async #storeBlock(hash: BlockHash, data: Buffer): Promise<void> {
     try {
-      await this.#handler.outputFile(this.#blockPath(hash), Buffer.concat([buildBlockHeader(hash), data]), {
+      await this.#handler.outputFile(this.#blockPath(hash), encodeBlock(hash, data), {
         flags: 'wx',
       })
     } catch (error: unknown) {
@@ -543,7 +576,7 @@ export class HashedDiskDeduplicated extends HashedDisk {
     for (let copy = 0; ; copy++) {
       const storePath = this.#storePath(hash, copy)
       try {
-        return await this.#link(storePath, blockPath)
+        await this.#link(storePath, blockPath)
       } catch (error: unknown) {
         const { code } = error as NodeJS.ErrnoException
         if (code === 'EMLINK') {
@@ -552,17 +585,23 @@ export class HashedDiskDeduplicated extends HashedDisk {
         if (code !== 'ENOENT') {
           throw error
         }
+
+        // link did not work, we need a new block
+        const tmp = join(this.#tmpDir, randomUUID())
+        await this.#handler.outputFile(tmp, encodeBlock(hash, data), { flags: 'wx' })
+        try {
+          await this.#link(tmp, storePath)
+          await this.#link(storePath, blockPath)
+        } finally {
+          await this.#handler
+            .unlink(tmp, { checksum: false })
+            .catch(error => warn('failed to remove a temporary block file', { path: this.#path, tmp, error }))
+        }
+        return
       }
-      // link did not work, we need a new block
-      const tmp = join(this.#tmpDir, randomUUID())
-      await this.#handler.outputFile(tmp, Buffer.concat([buildBlockHeader(hash), data]), { flags: 'wx' })
-      try {
-        await this.#link(tmp, storePath)
-        await this.#link(storePath, blockPath)
-      } finally {
-        await this.#handler
-          .unlink(tmp, { checksum: false })
-          .catch(error => warn('failed to remove a temporary block file', { path: this.#path, tmp, error }))
+
+      if (this.#scrubEnabled) {
+        await this.#scrub(hash, data, storePath)
       }
       return
     }
@@ -662,5 +701,47 @@ export class HashedDiskDeduplicated extends HashedDisk {
   #setHash(index: number, hash: BlockHash): void {
     this.#loadedBat.set(index, hash)
     this.#dirty = true
+  }
+
+  async #scrub(hash: BlockHash, data: Buffer, storePath: string): Promise<void> {
+    try {
+      const headerBuffer = Buffer.alloc(HBD_HEADER_SIZE)
+      const now = Date.now()
+      // read metadata
+      await this.#handler.read(storePath, headerBuffer, 0)
+      const header = parseBlockHeader(headerBuffer)
+
+      // a header we can't trust (wrong magic, another hash, a date in the future)
+      // must not let its verifiedAt skip the check
+      const trusted = header.magic === HBD_MAGIC && header.payloadHash === hash && header.verifiedAt <= now
+      if (trusted && now - header.verifiedAt < this.#scrubMaxAgeMs) {
+        return
+      }
+
+      this.#blocksScrubbed++
+
+      // check block
+      const buffer = await this.#handler.readFile(storePath)
+
+      let corrupted = false
+      try {
+        decodeBlock(buffer, hash)
+      } catch {
+        corrupted = true
+      }
+
+      // update medata or rewrite block
+      if (!corrupted) {
+        await this.#handler.write(storePath, setVerifiedAt(headerBuffer, now), 0)
+      } else {
+        this.#blocksCorrupted++
+        warn('corrupted store block, repaired', { hash, storePath })
+        await this.#handler.outputFile(storePath, encodeBlock(hash, data, CODEC_RAW, now), {
+          flags: 'w',
+        })
+      }
+    } catch (error) {
+      warn('failed to scrub a store block', { hash, storePath, error })
+    }
   }
 }
