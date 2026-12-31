@@ -313,6 +313,7 @@ XO will try to find the right prefix for each IP address. If it can't find a pre
       - IPAM > prefix
     - "XO read-write" with all 4 actions enabled and object types:
       - DCIM > platform
+      - DCIM > MAC address (for NetBox 4.2.2 and later)
       - Extras > tag
       - IPAM > IP address
       - Tenancy > tenant (if you want to synchronize XO users with Netbox tenants)
