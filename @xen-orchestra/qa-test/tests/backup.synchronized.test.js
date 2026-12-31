@@ -7,9 +7,10 @@ import { FilterBuilder } from '../client/FilterBuilder.js'
 import {
   assertFullOrDelta,
   assertFullOrDeltaForSr,
-  findTaskByMessage,
+  findInfoByMessage,
   generateBackupJobName,
   getDefaultSchedule,
+  TEMPORARY_SCHEDULE_ID,
   getScheduleKey,
   getRequiredEnv,
 } from '../utils/index.js'
@@ -134,7 +135,10 @@ describe('Backup basic tests', () => {
       assertBackupSuccess(result, 'Synchronized full backup')
       assertFullOrDelta(result, backupRepository.id, { mustBeFull: true })
 
-      assert(findTaskByMessage(result, 'snapshot VMs') === null, `No batch snapshot should have been performed`)
+      assert(
+        findInfoByMessage(result, 'synchronized snapshot') === null,
+        `No batch snapshot should have been performed`
+      )
     })
 
     it('should run a synchronized delta backup and reuse the batch snapshots as the delta base on the second run', async () => {
@@ -158,9 +162,10 @@ describe('Backup basic tests', () => {
       const crConfig = {
         name: generateBackupJobName(),
         mode: 'delta',
-        schedules: { '': getDefaultSchedule() },
+        schedules: { [TEMPORARY_SCHEDULE_ID]: getDefaultSchedule() },
         settings: {
-          '': {
+          '': {},
+          [TEMPORARY_SCHEDULE_ID]: {
             timezone: 'Europe/Paris',
             copyRetention: 3,
             preferNbd: true,

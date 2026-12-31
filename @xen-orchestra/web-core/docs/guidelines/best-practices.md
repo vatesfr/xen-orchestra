@@ -50,6 +50,21 @@
   const isVmRunning = computed(() => vm.running_state === 'running')
   ```
 
+- Names MUST NOT start with an underscore. A destructured prop renamed to free its name for a derived value
+  MUST use the `raw` prefix:
+
+  ```ts
+  // ❌ Bad
+  const { accent: _accent } = defineProps<{ accent: InputAccent }>()
+  ```
+
+  ```ts
+  // ✅ Good
+  const { accent: rawAccent } = defineProps<{ accent: InputAccent }>()
+
+  const accent = computed(() => rawAccent)
+  ```
+
 ## Code formatting
 
 - Add blank lines between code blocks for better readability:
@@ -376,15 +391,101 @@ See [named routes documentation](https://router.vuejs.org/guide/essentials/named
 ❌ Bad
 
 ```vue
-<UiLink :to="`/vm/${vm.id}/dashboard`">
-  {{ t('dashboard') }}
-</UiLink>
+<template>
+  <UiLink :to="`/vm/${vm.id}/dashboard`">
+    {{ t('dashboard') }}
+  </UiLink>
+</template>
 ```
 
 ✅ Good
 
 ```vue
-<UiLink :to="{ name: '/vm/[id]/dashboard', params: { id: vm.id } }">
-  {{ t('dashboard') }}
-</UiLink>
+<template>
+  <UiLink :to="{ name: '/vm/[id]/dashboard', params: { id: vm.id } }">
+    {{ t('dashboard') }}
+  </UiLink>
+</template>
+```
+
+## Route params MUST NOT be passed as `undefined`
+
+When building a named route location for `<UiLink>`, `<RouterLink>`, or `router.push()`, Vue Router merges params with the active route. If a param value is `undefined`, the router reuses the current route’s param with the same name, which produces incorrect URLs.
+
+Either use a computed to return `undefined` as the route (disabling the link while still showing the component), or guard the link with a `v-if` (hide the link entirely).
+
+❌ Bad
+
+```vue
+<template>
+  <UiLink :to="{ name: '/vdi/[id]/general', params: { id: vdi.$snapshot_of } }">
+    {{ vdi.name_label }}
+  </UiLink>
+</template>
+```
+
+✅ Good
+
+```vue
+<template>
+  <UiLink :to="vdiRoute">{{ vdi.name_label }}</UiLink>
+</template
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { RouteLocationAsRelative } from 'vue-router'
+
+const vdiRoute = computed<RouteLocationAsRelative | undefined>(() => {
+  if (!vdi.$snapshot_of) {
+    return undefined
+  }
+
+  return {
+    name: '/vdi/[id]/general',
+    params: { id: vdi.$snapshot_of },
+  }
+})
+</script>
+```
+
+✅ Also good
+
+```vue
+<template>
+  <UiLink v-if="vdi.$snapshot_of" :to="{ name: '/vdi/[id]/general', params: { id: vdi.$snapshot_of } }">
+    {{ vdi.name_label }}
+  </UiLink>
+</template>
+```
+
+## Disabled form fields MUST explain why they are disabled
+
+When a form field is disabled by a business rule (it depends on another field, an incompatibility, permissions, the state of a resource…), it MUST receive a `disabledReason` (prop or slot). The reason is displayed with a lock icon under the field messages.
+
+Rule of thumb: if the user can act to unlock the field, or needs to understand why they can't, give a reason. If the field unlocks by itself (while data is loading or a form is being submitted), don't: the feedback belongs to the component that started the action.
+
+This applies to every component that supports it: `VtsInputWrapper` (and the fields it wraps: `UiInput`, `VtsSelect`, `VtsNumberInput`, `VtsTagsInput`, `VtsTagSelect`, `UiQuerySearchBar`, `UiFileUploader`), `UiTextarea`, `UiCheckbox`, `UiRadioButton`, `UiRichCheckbox`, `UiRichRadioButton` and the checkbox / radio button groups.
+
+- When a whole group is disabled, disable the group and give the reason to the group: it is displayed once under the group, not under each option.
+- When only some options are disabled, disable them one by one and give each its own reason, displayed under the option.
+
+❌ Bad
+
+```vue
+<UiCheckbox v-model="offlineBackup" accent="brand" :disabled="isMirror">
+  {{ t('offline-backup') }}
+</UiCheckbox>
+```
+
+✅ Good
+
+```vue
+<UiCheckbox
+  v-model="offlineBackup"
+  accent="brand"
+  :disabled="isMirror"
+  :disabled-reason="t('offline-backup-unavailable-for-mirror')"
+>
+  {{ t('offline-backup') }}
+</UiCheckbox>
 ```

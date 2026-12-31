@@ -76,7 +76,11 @@ export class XapiVhdCbtSource extends RandomAccessDisk {
 
     this.#virtualSize = size
 
-    this.#cbt = await this.#xapi.VDI_listChangedBlock(this.#ref, this.#baseRef)
+    const cbt = await this.#xapi.VDI_listChangedBlock(this.#ref, this.#baseRef)
+    // one bit per 64KiB block: the bitmap only ends on a UINT32 (one per 2MiB block) when the virtual
+    // size is a multiple of 2MiB. Pad it so the last, partial, 2MiB block can be read as a UINT32.
+    const padding = (4 - (cbt.length % 4)) % 4
+    this.#cbt = padding === 0 ? cbt : Buffer.concat([cbt, Buffer.alloc(padding, 0)])
     if (!this.#onlyListChangedBlocks) {
       const client = await connectNbdClientIfPossible(xapi, ref, nbdConcurrency)
       this.#nbdClient = client

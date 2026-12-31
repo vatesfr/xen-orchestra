@@ -7,7 +7,13 @@ The composable uses index-based pagination instead of page numbers, enabling URL
 ## Storage
 
 - Route query: `{id}.idx` stores start index
-- LocalStorage: `{id}.per-page` stores "Show by" value (default: 50)
+- LocalStorage: `{id}.per-page` stores "Show by" value (default: 24)
+
+With `ignoreRoute: true`, the start index is kept in memory instead of the route query (e.g. for a table inside an overlay, which must not change the URL).
+
+## Sorting
+
+With `sort` (a `useTableSort`, see the [table package](../packages/table/README.md#sorting)), the records are sorted before being paginated, and the pagination goes back to the first page when the sort changes.
 
 ## Key Points
 
@@ -23,10 +29,16 @@ The composable uses index-based pagination instead of page numbers, enabling URL
 // Basic usage
 const { pageRecords, paginationBindings } = usePagination('items', items)
 
+// Start index kept in memory
+const { pageRecords, paginationBindings } = usePagination('items', items, { ignoreRoute: true })
+
+// Sorted records
+const { pageRecords, paginationBindings } = usePagination('items', items, { sort: itemSort })
+
 // Template
 <div v-for="item in pageRecords" :key="item.id">
   {{ item.name }}
 </div>
 
-<UiTablePagination v-bind="paginationBindings" />
+<UiTablePagination v-bind="paginationBindings" size="large" />
 ```

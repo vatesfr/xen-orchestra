@@ -1,0 +1,90 @@
+import EditBackupRepositoryDrawer from '@/modules/backup-repository/components/drawer/EditBackupRepositoryDrawer.vue'
+import BackupRepositoryDetailsStep from '@/modules/backup-repository/components/form/steps/BackupRepositoryDetailsStep.vue'
+import BackupRepositoryGeneralStep from '@/modules/backup-repository/components/form/steps/BackupRepositoryGeneralStep.vue'
+import type { FrontXoBackupRepository } from '@/modules/backup-repository/remote-resources/use-xo-backup-repository-collection.ts'
+import { createBr } from '@/test/create-br.ts'
+import { cancelDrawer, findDrawerButtonLabels, submitDrawer } from '@/test/drawer.ts'
+import { findShownComponents } from '@/test/find-shown-components.ts'
+import { createGlobalTestConfig } from '@/test/global-test-config.ts'
+import { t } from '@/test/i18n.ts'
+import { proxyCollectionMock, mockXoProxyCollection } from '@/test/mock-xo-proxy-collection.ts'
+import { getInputWrapper } from '@core-test/find-input-labels.ts'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { parse as parseBackupRepositoryUrl } from 'xo-remote-parser'
+
+mockXoProxyCollection()
+
+beforeEach(() => {
+  proxyCollectionMock.reset()
+})
+
+const NFS_BR = createBr({ name: 'Nightly backups', url: 'nfs://192.168.1.10:2049:/exports/backups' })
+
+async function mountDrawer(br: FrontXoBackupRepository = NFS_BR) {
+  const wrapper = mount(EditBackupRepositoryDrawer, {
+    props: { br },
+    global: createGlobalTestConfig(),
+    attachTo: document.body,
+  })
+  await flushPromises()
+
+  return wrapper
+}
+
+async function fill(wrapper: VueWrapper, label: string, value: string) {
+  await getInputWrapper(wrapper, label).get('input').setValue(value)
+}
+
+it('shows the general information and the details of the repository type together', async () => {
+  const wrapper = await mountDrawer()
+
+  expect(findShownComponents(wrapper, [BackupRepositoryGeneralStep, BackupRepositoryDetailsStep])).toEqual([
+    BackupRepositoryGeneralStep,
+    BackupRepositoryDetailsStep,
+  ])
+  expect(wrapper.get('.details-section > .ui-title').text()).toBe(t('br-type-details', { type: t('nfs') }))
+})
+
+it('fills the fields from the repository', async () => {
+  const wrapper = await mountDrawer()
+
+  expect(getInputWrapper(wrapper, t('name')).get('input').element.value).toBe('Nightly backups')
+  expect(getInputWrapper(wrapper, t('host-or-ip-address')).get('input').element.value).toBe('192.168.1.10')
+})
+
+it('offers to cancel or to save', async () => {
+  const wrapper = await mountDrawer()
+
+  expect(findDrawerButtonLabels(wrapper)).toEqual([t('cancel'), t('action:save')])
+})
+
+it('cancels from the cancel button', async () => {
+  const wrapper = await mountDrawer()
+
+  await cancelDrawer(wrapper)
+
+  expect(wrapper.emitted('cancel')).toHaveLength(1)
+  expect(wrapper.emitted('confirm')).toBeUndefined()
+})
+
+it('confirms with the edited repository when it is submitted', async () => {
+  const wrapper = await mountDrawer()
+  await fill(wrapper, t('name'), 'Weekly backups')
+  await fill(wrapper, t('host-or-ip-address'), '192.168.1.20')
+
+  await submitDrawer(wrapper)
+
+  const [[payload]] = wrapper.emitted('confirm') as [[{ name: string; url: string }]]
+
+  expect(payload.name).toBe('Weekly backups')
+  expect(parseBackupRepositoryUrl(payload.url)).toMatchObject({ host: '192.168.1.20' })
+})
+
+it('does not confirm when it is submitted while invalid', async () => {
+  const wrapper = await mountDrawer()
+  await fill(wrapper, t('name'), '')
+
+  await submitDrawer(wrapper)
+
+  expect(wrapper.emitted('confirm')).toBeUndefined()
+})

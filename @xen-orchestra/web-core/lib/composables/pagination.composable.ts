@@ -1,12 +1,11 @@
-import type { TablePaginationSize } from '@core/components/ui/table-pagination/UiTablePagination.vue'
 import { useRouteQuery } from '@core/composables/route-query.composable.ts'
-import { useUiStore } from '@core/stores/ui.store.ts'
+import type { TableItemsSort } from '@core/packages/table'
+import { keepIfEqual } from '@core/utils/keep-if-equal.util.ts'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { clamp, useLocalStorage } from '@vueuse/core'
-import { computed, type MaybeRefOrGetter } from 'vue'
+import { computed, type MaybeRefOrGetter, ref, toValue, watch } from 'vue'
 
 export type PaginationBindings = {
-  size: TablePaginationSize
   showBy: number
   'onUpdate:showBy': (value: number) => void
   from: number
@@ -20,8 +19,17 @@ export type PaginationBindings = {
   onPrevious: () => void
 }
 
-export function usePagination<T>(id: string, _records: MaybeRefOrGetter<T[]>) {
-  const records = toComputed(_records)
+export function usePagination<T>(
+  id: string,
+  _records: MaybeRefOrGetter<T[]>,
+  options?: {
+    ignoreRoute?: boolean
+    sort?: Pick<TableItemsSort<T>, 'sortItems' | 'activeSort'>
+  }
+) {
+  const sort = options?.sort
+
+  const records = sort === undefined ? toComputed(_records) : computed(() => sort.sortItems(toValue(_records)))
 
   const showBy = useLocalStorage(`${id}.per-page`, 24)
 
@@ -36,11 +44,22 @@ export function usePagination<T>(id: string, _records: MaybeRefOrGetter<T[]>) {
     return Math.floor(index / pageSize.value) * pageSize.value
   }
 
-  const startIndex = useRouteQuery<number>(`${id}.idx`, {
-    defaultQuery: '0',
-    toData: value => toStartIndex(value),
-    toQuery: value => toStartIndex(value).toString(10),
-  })
+  function useLocalStartIndex() {
+    const localStartIndex = ref(0)
+
+    return computed({
+      get: () => toStartIndex(localStartIndex.value),
+      set: value => (localStartIndex.value = toStartIndex(value)),
+    })
+  }
+
+  const startIndex = options?.ignoreRoute
+    ? useLocalStartIndex()
+    : useRouteQuery<number>(`${id}.idx`, {
+        defaultQuery: '0',
+        toData: value => toStartIndex(value),
+        toQuery: value => toStartIndex(value).toString(10),
+      })
 
   const endIndex = computed(() => Math.min(startIndex.value + pageSize.value - 1, records.value.length - 1))
 
@@ -48,7 +67,9 @@ export function usePagination<T>(id: string, _records: MaybeRefOrGetter<T[]>) {
 
   const isLastPage = computed(() => endIndex.value >= records.value.length - 1)
 
-  const pageRecords = computed(() => records.value.slice(startIndex.value, endIndex.value + 1))
+  const pageRecords = computed<T[]>(previousPageRecords =>
+    keepIfEqual(previousPageRecords, records.value.slice(startIndex.value, endIndex.value + 1))
+  )
 
   function seek(predicate: (record: T) => boolean) {
     const index = records.value.findIndex(predicate)
@@ -78,10 +99,11 @@ export function usePagination<T>(id: string, _records: MaybeRefOrGetter<T[]>) {
     startIndex.value = records.value.length - 1
   }
 
-  const uiStore = useUiStore()
+  if (sort !== undefined) {
+    watch(sort.activeSort, () => goToFirstPage())
+  }
 
   const paginationBindings = computed<PaginationBindings>(() => ({
-    size: (uiStore.isSmall ? 'small' : 'medium') as TablePaginationSize,
     showBy: showBy.value,
     'onUpdate:showBy': (value: number) => (showBy.value = value),
     from: Math.max(0, startIndex.value + 1),

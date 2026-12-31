@@ -40,6 +40,7 @@ import type {
 } from '@vates/types'
 
 import { acl } from '../middlewares/acl.middleware.mjs'
+import { upgradeRequest } from '../helpers/websocket.helper.mjs'
 import { AlarmService } from '../alarms/alarm.service.mjs'
 import { escapeUnsafeComplexMatcher } from '../helpers/utils.helper.mjs'
 import { genericAlarmsExample } from '../open-api/oa-examples/alarm.oa-example.mjs'
@@ -50,6 +51,11 @@ import {
   hostMissingPatches,
   hostStats,
   partialHosts,
+  nfsExport,
+  srUuids,
+  hbaExport,
+  iscsiIqnExport,
+  iscsiLunExport,
 } from '../open-api/oa-examples/host.oa-example.mjs'
 import { RestApi } from '../rest-api/rest-api.mjs'
 import type { SendObjects } from '../helpers/helper.type.mjs'
@@ -72,6 +78,7 @@ import { HostService } from './host.service.mjs'
 import { messageIds, partialMessages } from '../open-api/oa-examples/message.oa-example.mjs'
 import { partialTasks, taskIds, taskLocation } from '../open-api/oa-examples/task.oa-example.mjs'
 import type { SupportedActions } from '@xen-orchestra/acl'
+import type { XoSrHbaExport, XoSrIscsiIqnsExport, XoSrIscsiLunsExport, XoSrNfsExport } from './host.type.mjs'
 
 @Route('hosts')
 @Security('*')
@@ -216,6 +223,41 @@ export class HostController extends XapiXoController<XoHost> {
     res.setHeader('Content-Type', 'application/gzip')
 
     await pipeline(response.body, res)
+  }
+
+  /**
+   * Required privilege:
+   * - resource: host, action: console
+   *
+   * The console of the host (of its control domain): a WebSocket carrying the VNC protocol (RFB), so the request must
+   * be a WebSocket upgrade. A browser authenticates it with the `authenticationToken` cookie, and it is refused from
+   * another origin.
+   *
+   * @example id "b61a5c92-700e-4966-a13b-00633f03eea8"
+   */
+  @Extension('x-mcp-exposure', 'deny')
+  @Get('{id}/console')
+  @Middlewares(acl({ resource: 'host', action: 'console', objectId: 'params.id' }))
+  @SuccessResponse(101, 'Switching Protocols')
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(incorrectStateResp.status, 'The control domain of the host is unknown')
+  @Response(426, 'Not a WebSocket upgrade')
+  openHostConsole(@Request() req: ExRequest, @Path() id: string): Promise<void> {
+    const host = this.getObject(id as XoHost['id'])
+    if (host.controlDomain === undefined) {
+      throw incorrectState({
+        actual: undefined,
+        expected: 'a control domain',
+        object: host.id,
+        property: 'controlDomain',
+      })
+    }
+
+    const user = this.restApi.getCurrentUser()
+    return upgradeRequest(req, upgrade =>
+      this.restApi.xoApp.openConsole(host.controlDomain!, { ...upgrade, req, user, ip: req.ip ?? '' })
+    )
   }
 
   /**
@@ -445,6 +487,76 @@ export class HostController extends XapiXoController<XoHost> {
       statusCode: noContentResp.status,
       taskProperties: {
         name: 'reconfigure host management interface',
+        objectId: hostId,
+        params: body,
+      },
+    })
+  }
+
+  /**
+   * Required privilege:
+   * - resource: pif, actions: update:dns, update:gateway, update:ip, update:management,
+   *   update:mode, update:netmask (on the target PIF and on the previous management PIF)
+   *
+   * Move the management IP configuration (IP, netmask, gateway, DNS) of the host
+   * to the given PIF, then remove it from the previous management PIF.
+   *
+   * The target PIF must be attached and must not have an IP address configured.
+   * The current management PIF must use a static IP configuration.
+   *
+   * @example id "b61a5c92-700e-4966-a13b-00633f03eea8"
+   * @example body { "pifId": "d9e42451-3794-089f-de81-4ee0e6137bee" }
+   */
+  @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'deny')
+  @Post('{id}/actions/move_management_ip')
+  @Middlewares([
+    json(),
+    acl({
+      resource: 'pif',
+      actions: ['update:dns', 'update:gateway', 'update:ip', 'update:management', 'update:mode', 'update:netmask'],
+      objectIds: ({ req, restApi }) => {
+        const host = restApi.getObject<XoHost>(req.params.id as XoHost['id'], 'host')
+        const managementPif = host.$PIFs
+          .map(id => restApi.getObject<XoPif>(id as XoPif['id'], 'PIF'))
+          .find(hostPif => hostPif.management)
+        if (managementPif) {
+          return [req.body.pifId as XoPif['id'], managementPif.id]
+        } else {
+          return [req.body.pifId as XoPif['id']]
+        }
+      },
+    }),
+  ])
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(noContentResp.status, noContentResp.description)
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(badRequestResp.status, badRequestResp.description)
+  @Response(invalidParametersResp.status, invalidParametersResp.description)
+  @Response(internalServerErrorResp.status, internalServerErrorResp.description)
+  @Response(incorrectStateResp.status, incorrectStateResp.description)
+  moveManagementIp(
+    @Path() id: string,
+    @Body() body: { pifId: string },
+    @Query() sync?: boolean
+  ): CreateActionReturnType<void> {
+    const hostId = id as XoHost['id']
+    const pif = this.restApi.getObject<XoPif>(body.pifId as XoPif['id'], 'PIF')
+
+    if (pif.$host !== hostId) {
+      throw invalidParameters(`the PIF ${pif.id} does not belong to host ${hostId}`)
+    }
+
+    const action = async () => {
+      await this.#hostService.moveManagementIp(hostId, body.pifId as XoPif['id'])
+    }
+
+    return this.createAction<void>(action, {
+      sync,
+      statusCode: noContentResp.status,
+      taskProperties: {
+        name: 'move management IP configuration',
         objectId: hostId,
         params: body,
       },
@@ -777,7 +889,7 @@ export class HostController extends XapiXoController<XoHost> {
    * Required privilege:
    * - resource: host, action: restart-toolstack
    *
-   * Restart a host's toolstack.
+   * Restart a host's toolstack. (requires the pool's HA to be disabled)
    *
    * @example id "b61a5c92-700e-4966-a13b-00633f03eea8"
    */
@@ -789,6 +901,7 @@ export class HostController extends XapiXoController<XoHost> {
   @Response(noContentResp.status, noContentResp.description)
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
   @Response(notFoundResp.status, notFoundResp.description)
+  @Response(incorrectStateResp.status, incorrectStateResp.description)
   @Response(internalServerErrorResp.status, internalServerErrorResp.description)
   restartHostToolstack(
     @Path() id: string,
@@ -928,6 +1041,10 @@ export class HostController extends XapiXoController<XoHost> {
     })
   }
 
+  #sanitizeProbeBody<T extends { chapPassword?: string }>(body: T): T {
+    return body.chapPassword !== undefined ? { ...body, chapPassword: '***obfuscated***' } : body
+  }
+
   /**
    * Required privilege:
    * - resource: host, action: scan-pifs
@@ -971,6 +1088,364 @@ export class HostController extends XapiXoController<XoHost> {
         name: 'scan pifs',
         objectId: hostId,
         objectType: 'host',
+      },
+    })
+  }
+
+  /**
+   * Detects all NFS shares (exports) on a NFS server and returns a table of exports with their paths and ACLs
+   *
+   * Required privilege:
+   * - resource: host, action: probe:nfs
+   *
+   * @example id "c4284e12-37c9-7967-b9e8-83ef229c3e03"
+   * @example body  {"server": "192.168.1.1", "nfsVersion": "4"}
+   */
+  @Example(taskLocation)
+  @Example(nfsExport)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/probe_nfs')
+  @Middlewares([json(), acl({ resource: 'host', action: 'probe:nfs', objectId: 'params.id' })])
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(200, 'OK')
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(internalServerErrorResp.status, internalServerErrorResp.description)
+  probeNfs(
+    @Path() id: string,
+    @Body()
+    body: {
+      server: string
+      nfsVersion?: string
+    },
+    @Query() sync?: boolean
+  ): CreateActionReturnType<XoSrNfsExport[]> {
+    const hostId = id as XoHost['id']
+    const action = () => {
+      return this.#hostService.probeNfs(hostId, body.server, body.nfsVersion)
+    }
+
+    return this.createAction<XoSrNfsExport[]>(action, {
+      sync,
+      statusCode: 200,
+      taskProperties: {
+        name: 'probe NFS exports',
+        objectId: hostId,
+        params: body,
+      },
+    })
+  }
+
+  /**
+   * Detects all ZFS pools and returns a dict of pools with their parameters { <poolname>: {<paramdict>}}
+   *
+   * Required privilege:
+   * - resource: host, action: probe:zfs
+   *
+   * @example id "c4284e12-37c9-7967-b9e8-83ef229c3e03"
+   */
+  //TODO: add @Example when we have a host using a zfs SR
+  @Example(taskLocation)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/probe_zfs')
+  @Middlewares(acl({ resource: 'host', action: 'probe:zfs', objectId: 'params.id' }))
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(200, 'OK')
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(internalServerErrorResp.status, internalServerErrorResp.description)
+  probeZfs(@Path() id: string, @Query() sync?: boolean): CreateActionReturnType<Record<string, unknown>> {
+    const hostId = id as XoHost['id']
+    const action = () => {
+      return this.#hostService.probeZfs(hostId)
+    }
+    //FIXME: fix the return type of the createAction
+    return this.createAction<Record<string, unknown>>(action, {
+      sync,
+      statusCode: 200,
+      taskProperties: {
+        name: 'probe ZFS pools',
+        objectId: hostId,
+      },
+    })
+  }
+
+  /**
+   * Detects all HBA devices on the host
+   *
+   * Required privilege:
+   * - resource: host, action: probe:hba
+   *
+   * @example id "c4284e12-37c9-7967-b9e8-83ef229c3e03"
+   */
+  @Example(taskLocation)
+  @Example(hbaExport)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/probe_hba')
+  @Middlewares(acl({ resource: 'host', action: 'probe:hba', objectId: 'params.id' }))
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(200, 'OK')
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(internalServerErrorResp.status, internalServerErrorResp.description)
+  probeHba(@Path() id: string, @Query() sync?: boolean): CreateActionReturnType<XoSrHbaExport[]> {
+    const hostId = id as XoHost['id']
+
+    const action = () => {
+      return this.#hostService.probeHba(hostId)
+    }
+
+    return this.createAction<XoSrHbaExport[]>(action, {
+      sync,
+      statusCode: 200,
+      taskProperties: {
+        name: 'probe HBA devices',
+        objectId: hostId,
+      },
+    })
+  }
+
+  /**
+   * Detects all iSCSI IQN on a Target (iSCSI "server")
+   * returns a table of IQN or empty table if no iSCSI connection to the target
+   *
+   * Required privilege:
+   * - resource: host, action: probe:iscsiiqn
+   *
+   * @example id "c4284e12-37c9-7967-b9e8-83ef229c3e03"
+   * @example body {"targetIp": "192.168.1.100", "port": 3260, "chapUser": "chapUser", "chapPassword": "chapPassword"}
+   */
+  @Example(taskLocation)
+  @Example(iscsiIqnExport)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/probe_iscsi_iqns')
+  @Middlewares([json(), acl({ resource: 'host', action: 'probe:iscsiiqn', objectId: 'params.id' })])
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(200, 'OK')
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(internalServerErrorResp.status, internalServerErrorResp.description)
+  probeIscsiIqns(
+    @Path() id: string,
+    @Body()
+    body: {
+      targetIp: string
+      port?: number
+      chapUser?: string
+      chapPassword?: string
+    },
+    @Query() sync?: boolean
+  ): CreateActionReturnType<XoSrIscsiIqnsExport[]> {
+    const hostId = id as XoHost['id']
+    const action = () => {
+      return this.#hostService.probeIscsiIqns(hostId, body.targetIp, body.port, body.chapUser, body.chapPassword)
+    }
+
+    return this.createAction<XoSrIscsiIqnsExport[]>(action, {
+      sync,
+      statusCode: 200,
+      taskProperties: {
+        name: 'probe iSCSI IQNs',
+        objectId: hostId,
+        params: this.#sanitizeProbeBody(body),
+      },
+    })
+  }
+
+  /**
+   * Detects all iSCSI ID and LUNs on a Target and return a LUN table
+   *
+   * Required privilege:
+   * - resource: host, action: probe:iscsilun
+   *
+   * @example id "c4284e12-37c9-7967-b9e8-83ef229c3e03"
+   * @example body  {"targetIp": "192.168.1.100", "targetIqn": "iqn.2018-01.com.example:storage.lun0", "port": 3260, "chapUser": "chapUser", "chapPassword": "chapPassword" }
+   */
+  @Example(taskLocation)
+  @Example(iscsiLunExport)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/probe_iscsi_luns')
+  @Middlewares([json(), acl({ resource: 'host', action: 'probe:iscsilun', objectId: 'params.id' })])
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(200, 'OK')
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(internalServerErrorResp.status, internalServerErrorResp.description)
+  probeIscsiLuns(
+    @Path() id: string,
+    @Body()
+    body: {
+      targetIp: string
+      targetIqn: string
+      port?: number
+      chapUser?: string
+      chapPassword?: string
+    },
+    @Query() sync?: boolean
+  ): CreateActionReturnType<XoSrIscsiLunsExport[]> {
+    const hostId = id as XoHost['id']
+    const action = () => {
+      return this.#hostService.probeIscsiLuns(
+        hostId,
+        body.targetIp,
+        body.targetIqn,
+        body.port,
+        body.chapUser,
+        body.chapPassword
+      )
+    }
+
+    return this.createAction<XoSrIscsiLunsExport[]>(action, {
+      sync,
+      statusCode: 200,
+      taskProperties: {
+        name: 'probe iSCSI LUNs',
+        objectId: hostId,
+        params: this.#sanitizeProbeBody(body),
+      },
+    })
+  }
+
+  /**
+   * Detects if this target already exists in XAPI
+   * returns a table of SR UUID, empty if no existing connections
+   *
+   * Required privilege:
+   * - resource: host, action: probe:iscsi-exists
+   *
+   * @example id "c4284e12-37c9-7967-b9e8-83ef229c3e03"
+   * @example body  {"targetIp": "192.168.1.100", "targetIqn": "iqn.2018-01.com.example:storage.lun0", "port": 3260, "chapUser": "chapUser", "chapPassword": "chapPassword" }
+   */
+  @Example(taskLocation)
+  @Example(srUuids)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/probe_iscsi_exists')
+  @Middlewares([json(), acl({ resource: 'host', action: 'probe:iscsi-exists', objectId: 'params.id' })])
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(200, 'OK')
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(internalServerErrorResp.status, internalServerErrorResp.description)
+  probeIscsiExists(
+    @Path() id: string,
+    @Body()
+    body: {
+      targetIp: string
+      targetIqn: string
+      scsiId: string
+      port?: number
+      chapUser?: string
+      chapPassword?: string
+    },
+    @Query() sync?: boolean
+  ): CreateActionReturnType<string[]> {
+    const hostId = id as XoHost['id']
+    const action = () => {
+      return this.#hostService.probeIscsiExists(
+        hostId,
+        body.targetIp,
+        body.targetIqn,
+        body.scsiId,
+        body.port,
+        body.chapUser,
+        body.chapPassword
+      )
+    }
+
+    return this.createAction<string[]>(action, {
+      sync,
+      statusCode: 200,
+      taskProperties: {
+        name: 'probe iSCSI SR existence',
+        objectId: hostId,
+        params: this.#sanitizeProbeBody(body),
+      },
+    })
+  }
+
+  /**
+   * Detect if this HBA already exists in XAPI
+   * returns a table of SR UUID, empty if no existing connections
+   *
+   * Required privilege:
+   * - resource: host, action: probe:hba-exists
+   *
+   * @example id "c4284e12-37c9-7967-b9e8-83ef229c3e03"
+   * @example body  {"scsiId": "360014050023c9f066c030d1185f8e7e2"}
+   */
+  @Example(taskLocation)
+  @Example(srUuids)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/probe_hba_exists')
+  @Middlewares([json(), acl({ resource: 'host', action: 'probe:hba-exists', objectId: 'params.id' })])
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(200, 'OK')
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(internalServerErrorResp.status, internalServerErrorResp.description)
+  probeHbaExists(
+    @Path() id: string,
+    @Body() body: { scsiId: string },
+    @Query() sync?: boolean
+  ): CreateActionReturnType<string[]> {
+    const hostId = id as XoHost['id']
+    const action = () => {
+      return this.#hostService.probeHbaExists(hostId, body.scsiId)
+    }
+
+    return this.createAction<string[]>(action, {
+      sync,
+      statusCode: 200,
+      taskProperties: {
+        name: 'probe HBA SR existence',
+        objectId: hostId,
+        params: body,
+      },
+    })
+  }
+
+  /**
+   * Detects if this NFS SR already exists in XAPI
+   * returns a table of SR UUID, empty if no existing connections
+   *
+   * Required privilege:
+   * - resource: host, action: probe:nfs-exists
+   *
+   * @example id "c4284e12-37c9-7967-b9e8-83ef229c3e03"
+   * @example body  {"server": "192.168.1.1", "serverPath": "/srv/nfs", "nfsVersion": "4"}
+   */
+  @Example(taskLocation)
+  @Example(srUuids)
+  @Extension('x-mcp-exposure', 'confirm')
+  @Post('{id}/actions/probe_nfs_exists')
+  @Middlewares([json(), acl({ resource: 'host', action: 'probe:nfs-exists', objectId: 'params.id' })])
+  @SuccessResponse(asynchronousActionResp.status, asynchronousActionResp.description)
+  @Response(200, 'OK')
+  @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
+  @Response(notFoundResp.status, notFoundResp.description)
+  @Response(internalServerErrorResp.status, internalServerErrorResp.description)
+  probeNfsExists(
+    @Path() id: string,
+    @Body()
+    body: {
+      server: string
+      serverPath: string
+      nfsVersion?: string
+    },
+    @Query() sync?: boolean
+  ): CreateActionReturnType<string[]> {
+    const hostId = id as XoHost['id']
+    const action = () => {
+      return this.#hostService.probeNfsExists(hostId, body.server, body.serverPath, body.nfsVersion)
+    }
+
+    return this.createAction<string[]>(action, {
+      sync,
+      statusCode: 200,
+      taskProperties: {
+        name: 'probe NFS SR existence',
+        objectId: hostId,
+        params: body,
       },
     })
   }

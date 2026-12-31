@@ -7,13 +7,15 @@ import { decorateMethodsWith } from '@vates/decorate-with'
 import { deduped } from '@vates/disposable/deduped.js'
 import { DurablePartition } from '@xen-orchestra/backups/DurablePartition.mjs'
 import { execFile } from 'child_process'
-import { formatVmBackups } from '@xen-orchestra/backups/formatVmBackups.mjs'
+import { formatJournalEvents, formatVmBackups } from '@xen-orchestra/backups/formatVmBackups.mjs'
 import { createRunner } from '@xen-orchestra/backups/Backup.mjs'
 import { ImportVmBackup } from '@xen-orchestra/backups/ImportVmBackup.mjs'
 import { Readable } from 'stream'
 import { RemoteAdapter } from '@xen-orchestra/backups/RemoteAdapter.mjs'
 import { RestoreMetadataBackup } from '@xen-orchestra/backups/RestoreMetadataBackup.mjs'
+import { RunningBackups } from '@xen-orchestra/backups/RunningBackups.mjs'
 import { runBackupWorker } from '@xen-orchestra/backups/runBackupWorker.mjs'
+import { getKillDelay } from '@xen-orchestra/backups/_workerKill.mjs'
 import { Xapi } from '@xen-orchestra/xapi'
 import { Task } from '@vates/task'
 
@@ -47,6 +49,8 @@ export default class Backups {
       await fromCallback(execFile, 'pvscan', ['--cache'])
     })
 
+    const runningBackups = new RunningBackups()
+
     let run = (params, onLog) => {
       // don't change config during backup execution
       const config = app.config.get('backups')
@@ -71,16 +75,17 @@ export default class Backups {
           }).bind(this),
         }).run()
       } else {
-        return runBackupWorker(
-          {
-            config,
-            remoteOptions: app.config.get('remoteOptions'),
-            resourceCacheDelay: app.config.getDuration('resourceCacheDelay'),
-            xapiOptions: app.config.get('xapiOptions'),
-            ...params,
-          },
-          onLog
-        )
+        const workerParams = {
+          config,
+          remoteOptions: app.config.get('remoteOptions'),
+          resourceCacheDelay: app.config.getDuration('resourceCacheDelay'),
+          xapiOptions: app.config.get('xapiOptions'),
+          ...params,
+        }
+        if (onLog === undefined) {
+          return runBackupWorker(workerParams)
+        }
+        return runningBackups.runInWorker({ params: workerParams, onLog, killDelay: getKillDelay(app.config) })
       }
     }
 
@@ -112,20 +117,19 @@ export default class Backups {
 
       const { job, schedule } = params
       try {
-        await Task.run(
-          {
-            properties: {
-              jobId: job.id,
-              jobName: job.name,
-              mode: job.mode,
-              name: 'backup run',
-              reportWhen: job.settings['']?.reportWhen,
-              scheduleId: schedule.id,
-            },
-            onProgress: onLog,
+        await runningBackups.runInProcess({
+          properties: {
+            ...params.jobData,
+            jobId: job.id,
+            jobName: job.name,
+            mode: job.mode,
+            name: 'backup run',
+            reportWhen: job.settings['']?.reportWhen,
+            scheduleId: schedule.id,
           },
-          () => run(params)
-        )
+          onLog,
+          run: () => run(params),
+        })
       } catch (error) {
         // do not rethrow, everything is handled via logging
       }
@@ -133,6 +137,19 @@ export default class Backups {
 
     app.api.addMethods({
       backup: {
+        abort: [
+          ({ taskId, skipCleanup }) => {
+            runningBackups.abort(taskId, { skipCleanup })
+            return true
+          },
+          {
+            description: 'abort a running backup job, by the id of its root task',
+            params: {
+              taskId: { type: 'string' },
+              skipCleanup: { type: 'boolean', optional: true },
+            },
+          },
+        ],
         deleteMetadataBackup: [
           ({ backupId, remote }) =>
             Disposable.use(this.getAdapter(remote), adapter => adapter.deleteMetadataBackup(backupId)),
@@ -156,13 +173,14 @@ export default class Backups {
           },
         ],
         deleteVmBackups: [
-          ({ filenames, remote }) =>
-            Disposable.use(this.getAdapter(remote), adapter => adapter.deleteVmBackups(filenames)),
+          ({ filenames, remote, immediate }) =>
+            Disposable.use(this.getAdapter(remote), adapter => adapter.deleteVmBackups(filenames, { immediate })),
           {
             description: 'delete VM backups',
             params: {
               filenames: { type: 'array', items: { type: 'string' } },
               remote: { type: 'object' },
+              immediate: { type: 'boolean', optional: true },
             },
           },
         ],
@@ -183,14 +201,38 @@ export default class Backups {
           },
         ],
         importVmBackup: [
-          async ({ backupId, remote, srUuid, settings, streamLogs = false, xapi: xapiOpts }) => {
-            const {
-              dispose,
-              value: [adapter, xapi],
-            } = await Disposable.all([this.getAdapter(remote), this.getXapi(xapiOpts)])
+          async ({ backupId, cacheXapi, remote, srUuid, settings, streamLogs = false, vm: vmUuid, xapi: xapiOpts }) => {
+            const resources = await Disposable.all([this.getAdapter(remote), this.getXapi(xapiOpts)])
+            const [adapter, xapi] = resources.value
+            // `dispose` is a method: destructuring it loses `this`
+            const dispose = async () => resources.dispose()
 
             const metadata = await adapter.readVmBackupMetadata(backupId)
-            const run = () => new ImportVmBackup({ adapter, metadata, settings, srUuid, xapi }).run()
+            const run = () =>
+              new ImportVmBackup({
+                adapter,
+                // a live mount outlives the restore which created it, so it cannot share the
+                // resources disposed at the end of this call: `#mountDisk` takes its own and
+                // releases them on unmount
+                liveMount: {
+                  mountDisk: ({ cacheSrUuid, diskPath, hostId, xapiLabels }) =>
+                    this.#mountDisk({
+                      cacheSrUuid,
+                      cacheXapi,
+                      diskPath,
+                      hostUuid: hostId,
+                      remote,
+                      vmUuid,
+                      xapi: xapiOpts,
+                      xapiLabels,
+                    }),
+                  unmountDisk: mountId => app.liveMount.unmountDisk(mountId),
+                },
+                metadata,
+                settings,
+                srUuid,
+                xapi,
+              }).run()
 
             if (streamLogs) {
               return runWithLogs(
@@ -222,10 +264,14 @@ export default class Backups {
             description: 'create a new VM from a backup',
             params: {
               backupId: { type: 'string' },
+              // connection options of the pool running this proxy, required by a cached live mount
+              cacheXapi: { type: 'object', optional: true },
               remote: { type: 'object' },
               settings: { type: 'object', optional: true },
               srUuid: { type: 'string' },
               streamLogs: { type: 'boolean', optional: true },
+              // uuid of this proxy's own VM, required by a cached live mount in `settings.mapVdisSrs`
+              vm: { type: 'string', optional: true },
               xapi: { type: 'object' },
             },
           },
@@ -310,6 +356,27 @@ export default class Backups {
             },
           },
         ],
+        listVmBackupsJournal: [
+          async ({ remote, remoteId, cursor, mustExist }) => {
+            // unlike `listVmBackups`, a repository which could not be read must reject: the caller
+            // purges its cache on failure, and would otherwise keep serving a listing it has no
+            // way to refresh
+            const { events, cursor: nextCursor } = await Disposable.use(this.getAdapter(remote), adapter =>
+              adapter.readBackupJournalEvents(cursor, { mustExist })
+            )
+
+            return { events: formatJournalEvents(events, remoteId), cursor: nextCursor }
+          },
+          {
+            description: 'read the backup journal of a remote, with the added and changed backups resolved',
+            params: {
+              remote: { type: 'object' },
+              remoteId: { type: 'string' },
+              cursor: { type: 'string', optional: true },
+              mustExist: { type: 'boolean', optional: true },
+            },
+          },
+        ],
         listRunningJobs: [
           () => Object.keys(runningJobs),
           {
@@ -337,6 +404,52 @@ export default class Backups {
                 type: 'object',
                 additionalProperties: { type: 'object' },
               },
+            },
+          },
+        ],
+        mountDisk: [
+          ({ cacheSr, cacheXapi, disk, host, nameLabel, remote, vm, xapi, xapiLabels = { srNameLabel: nameLabel } }) =>
+            this.#mountDisk({
+              cacheSrUuid: cacheSr,
+              cacheXapi,
+              diskPath: disk,
+              hostUuid: host,
+              remote,
+              vmUuid: vm,
+              xapi,
+              xapiLabels,
+            }),
+          {
+            description:
+              'serve a disk of a backup repository as an iSCSI LUN attached to a host as an SR, read-only unless cached',
+            params: {
+              // uuid of the SR of a local cache VDI, requires `vm` and `cacheXapi`
+              cacheSr: { type: 'string', optional: true },
+              // connection options of the pool running this proxy, which holds `cacheSr`
+              cacheXapi: { type: 'object', optional: true },
+              disk: { type: 'string' },
+              host: { type: 'string' },
+              // name of the SR, superseded by `xapiLabels.srNameLabel`: still sent by older XOs
+              nameLabel: { type: 'string', optional: true },
+              remote: { type: 'object' },
+              // uuid of this proxy's own VM, the cache VDI is plugged onto it
+              vm: { type: 'string', optional: true },
+              xapi: { type: 'object' },
+              // `{ srNameLabel?, vdiNameLabel?, vdiNameDescription? }`, see the live mount mixin
+              xapiLabels: { type: 'object', optional: true },
+            },
+          },
+        ],
+        purgeVmBackupsJournal: [
+          // `before` is computed by the caller: the horizon is the one of XO, whatever the clock of this proxy
+          ({ remote, before }) =>
+            Disposable.use(this.getAdapter(remote), adapter => adapter.purgeBackupJournal(before)),
+          {
+            description: 'remove the days of the backup journal of a remote before the one of a date',
+            params: {
+              remote: { type: 'object' },
+              // timestamp in ms
+              before: { type: 'number' },
             },
           },
         ],
@@ -386,6 +499,15 @@ export default class Backups {
             },
           },
         ],
+        unmountDisk: [
+          ({ id }) => app.liveMount.unmountDisk(id),
+          {
+            description: 'detach a disk mounted by mountDisk and stop serving it',
+            params: {
+              id: { type: 'string' },
+            },
+          },
+        ],
       },
     })
 
@@ -419,12 +541,74 @@ export default class Backups {
     })
   }
 
+  /**
+   * Serve a disk of a backup repository as an iSCSI LUN and attach it, as an SR, to a host of the
+   * pool `xapiOpts` points at. Read-only, unless it is cached.
+   *
+   * The adapter and the XAPI connection are acquired here but released by the unmount, not by the
+   * call which created the mount: the mount outlives it and needs both until it is torn down —
+   * the handler to serve every read, the XAPI connection to forget the SR.
+   *
+   * @param {object} params
+   * @param {string} params.diskPath - path of the disk on the backup repository
+   * @param {string} params.hostUuid - uuid of the host the disk is attached to
+   * @param {object} params.remote - backup repository holding the disk
+   * @param {object} params.xapi - connection options of the pool owning `hostUuid`
+   * @param {string} [params.cacheSrUuid] - SR of a local cache VDI, requires `vmUuid` and `cacheXapi`
+   * @param {object} [params.cacheXapi] - connection options of the pool running this proxy, which
+   * holds `cacheSrUuid`: it may not be the pool owning `hostUuid`
+   * @param {string} [params.vmUuid] - uuid of this proxy's own VM
+   * @param {object} [params.xapiLabels] - names of the SR and of the VDI shown to the user
+   */
+  async #mountDisk({
+    cacheSrUuid,
+    cacheXapi: cacheXapiOpts,
+    diskPath,
+    hostUuid,
+    remote,
+    vmUuid,
+    xapi: xapiOpts,
+    xapiLabels,
+  }) {
+    const resources = [this.getAdapter(remote), this.getXapi(xapiOpts)]
+    if (cacheXapiOpts !== undefined) {
+      resources.push(this.getXapi(cacheXapiOpts))
+    }
+    const disposable = await Disposable.all(resources)
+    const [adapter, xapi, cacheXapi] = disposable.value
+    // `dispose` is a method: destructuring it loses `this`, and the live mount mixin calls
+    // `release` on its own, long after this method returned
+    const dispose = async () => disposable.dispose()
+    try {
+      return await this._app.liveMount.mountDisk({
+        cacheSrUuid,
+        cacheXapi,
+        diskPath,
+        handler: adapter.handler,
+        hostRef: await xapi.call('host.get_by_uuid', hostUuid),
+        release: dispose,
+        vmUuid,
+        xapi,
+        xapiLabels,
+      })
+    } catch (error) {
+      // the task of the restore carries the error: this log tells which proxy and which disk
+      warn('failed to live mount a disk', { cacheSrUuid, diskPath, error, hostUuid })
+      try {
+        await dispose()
+      } catch (disposeError) {
+        // never let the cleanup hide the error of the mount
+        warn('failed to release the resources of a failed live mount', { diskPath, error: disposeError })
+      }
+      throw error
+    }
+  }
+
   *getAdapter(remote) {
     const app = this._app
     return new RemoteAdapter(yield app.remotes.getHandler(remote), {
       debounceResource: app.debounceResource.bind(app),
       dirMode: app.config.get('backups.dirMode'),
-      vhdDirectoryCompression: app.config.get('backups.vhdDirectoryCompression'),
       useGetDiskLegacy: app.config.getOptional('backups.useGetDiskLegacy'),
     })
   }

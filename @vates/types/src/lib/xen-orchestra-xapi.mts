@@ -4,6 +4,7 @@ import {
   XenApiHostWrapped,
   XenApiNetwork,
   XenApiNetworkWrapped,
+  XenApiPif,
   XenApiRecord,
   XenApiSr,
   XenApiTask,
@@ -25,6 +26,7 @@ import type {
   VM_OPERATIONS,
 } from '../common.mjs'
 import type { DiskPassthrough } from '@xen-orchestra/disk-transform'
+import type { EventEmitter } from 'node:events'
 import type { PassThrough, Readable } from 'node:stream'
 import type {
   XapiXoRecord,
@@ -97,6 +99,8 @@ export interface EditVifProps {
   lockingMode?: VIF_LOCKING_MODE
   // in kB/s, `null` removes the limit
   rateLimit?: number | null
+  // `[]` lets every VLAN through
+  trunks?: number[]
   txChecksumming?: boolean
 }
 
@@ -129,6 +133,8 @@ export type XsPatches = {
   uuid?: string
 }
 
+type WrappedRecordOfType<Type extends WrappedXenApiRecord['$type']> = Extract<WrappedXenApiRecord, { $type: Type }>
+
 export interface Xapi {
   status: string
   pool?: { uuid: string }
@@ -146,6 +152,14 @@ export interface Xapi {
     ref: T['$ref'],
     field: K
   ): Promise<T[K]>
+  // the record is inferred from `type`, for a JS caller which cannot spell it out as a type argument
+  getField<Type extends WrappedXenApiRecord['$type'], Field extends keyof WrappedRecordOfType<Type>>(
+    type: Type,
+    ref: WrappedRecordOfType<Type>['$ref'],
+    field: Field
+  ): Promise<WrappedRecordOfType<Type>[Field]>
+  /** Synchronous: the record as the object cache currently holds it. */
+  getObjectByRef<Ref extends WrappedXenApiRecord['$ref']>(ref: Ref): Extract<WrappedXenApiRecord, { $ref: Ref }>
   getObject: <
     XoRecord extends XapiXoRecord,
     WrappedRecord extends WrappedXenApiRecord = Extract<WrappedXenApiRecord, { $type: XoRecord['type'] }>,
@@ -179,7 +193,7 @@ export interface Xapi {
   deleteNetwork(id: XoNetwork['id']): Promise<void>
   deleteVif(vifId: XoVif['id']): Promise<void>
   disconnectVif(vifId: XoVif['id']): Promise<void>
-  exportVmOva(vmRef: XenApiVm['$ref']): Promise<PassThrough>
+  exportVmOva(vmRef: XenApiVm['$ref'], opts?: { signal?: AbortSignal }): Promise<PassThrough>
   emergencyShutdownHost(hostId: XoHost['id']): Promise<void>
   ejectHostFromPool(hostId: XoHost['id']): Promise<void>
   host_smartReboot(
@@ -279,9 +293,46 @@ export interface Xapi {
       type?: XoVdi['type']
       virtual_size?: XoVdi['size']
       xenstore_data?: Record<string, string>
+      onProgress?: (progress: number) => void
     }
   ): Promise<XenApiVdi['$ref']>
   SR_reclaimSpace(ref: XenApiSr['$ref']): Promise<void>
+  VBD_create(params: {
+    bootable?: boolean
+    currently_attached?: boolean
+    device?: string
+    empty?: boolean
+    mode?: VBD_MODE
+    other_config?: Record<string, string>
+    qos_algorithm_params?: Record<string, string>
+    qos_algorithm_type?: string
+    /** a plug failure, only logged otherwise, is thrown: the VBD exists all the same */
+    throwVbdPlug?: boolean
+    type?: VBD_TYPE
+    unpluggable?: boolean
+    userdevice?: string
+    VDI?: XenApiVdi['$ref']
+    VM: XenApiVm['$ref']
+  }): Promise<XenApiVbd['$ref']>
+  /** unplugs the VBD first, if needed */
+  VBD_destroy(ref: XenApiVbd['$ref']): Promise<void>
+  VDI_create(
+    params: {
+      name_description?: string
+      name_label: string
+      other_config?: Record<string, string>
+      read_only?: boolean
+      sharable?: boolean
+      SR?: XenApiSr['$ref']
+      tags?: string[]
+      type?: VDI_TYPE
+      virtual_size: number
+      xenstore_data?: Record<string, string>
+    },
+    opts?: { sm_config?: Record<string, string> }
+  ): Promise<XenApiVdi['$ref']>
+  /** a VDI which no longer exists counts as destroyed */
+  VDI_destroy(ref: XenApiVdi['$ref']): Promise<void>
   editVm(
     id: XoVm['id'],
     props: EditVmProps,
@@ -305,7 +356,7 @@ export interface Xapi {
   ): Promise<void>
   VM_export(
     vmRef: XenApiVm['$ref'],
-    opts?: { cancelToken?: unknown; compress?: boolean | 'zstd' | 'gzip'; useSnapshot?: boolean }
+    opts?: { signal?: AbortSignal; compress?: boolean | 'zstd' | 'gzip'; useSnapshot?: boolean }
   ): ReturnType<Xapi['getResource']>
   VM_import(
     stream: Readable,
@@ -372,6 +423,8 @@ export interface Xapi {
     srId: XenApiSr['$ref'] | XoSr['id'],
     opts?: { _failOnCbtError?: boolean }
   ): Promise<XenApiVdi>
+  PIF_destroy(ref: XenApiPif['$ref']): Promise<void>
+  PIF_forget(ref: XenApiPif['$ref']): Promise<void>
   VBD_create(params: {
     bootable?: boolean
     empty?: boolean
@@ -408,13 +461,14 @@ export interface Xapi {
   VDI_destroyCloudInitConfig(vdiRef: XenApiVdi['$ref'], opts?: { timeLimit?: number }): Promise<void>
   VDI_exportContent(
     vdiRef: XenApiVdi['$ref'],
-    opts: { baseRef?: string; cancelToken?: unknown; format: SUPPORTED_VDI_FORMAT }
+    opts: { baseRef?: string; signal?: AbortSignal; format: SUPPORTED_VDI_FORMAT }
   ): Promise<Readable & { length?: number }>
   VDI_importContent(
     vdiRef: XenApiVdi['$ref'],
     stream: Readable | Buffer,
-    opts: { cancelToken?: unknown; format: SUPPORTED_VDI_FORMAT }
+    opts: { signal?: AbortSignal; format: SUPPORTED_VDI_FORMAT; onProgress?: (progress: number) => void }
   ): Promise<void>
+  VDI_resize(vdiRef: XenApiVdi['$ref'], size: number): Promise<void>
   VIF_create(
     options: {
       currently_attached?: boolean
@@ -427,12 +481,15 @@ export interface Xapi {
       other_config?: Record<string, string>
       qos_algorithm_params?: Record<string, string>
       qos_algorithm_type?: string
+      trunks?: number[]
       VM: XenApiVm['$ref']
     },
     extraOptions?: {
       MAC?: string
     }
   ): Promise<XenApiVif['$ref']>
+  /** ejects all removable media (e.g. CDs) then flags the VM as a template */
+  VM_convertToTemplate(vmRef: XenApiVm['$ref']): Promise<void>
   VM_createCloudInitConfig(
     vmRef: XenApiVm['$ref'],
     cloudConfig: string,
@@ -447,6 +504,11 @@ export interface Xapi {
       forceDeleteDefaultTemplate?: boolean
     }
   ): Promise<void>
+  /**
+   * enables CBT on every disk of the VM: every disk is tried, then the failures are thrown
+   * together as an `AggregateError` (`SR_OPERATION_NOT_SUPPORTED` on an SR without CBT, e.g. XOSTOR)
+   */
+  VM_enableCbt(vmRef: XenApiVm['$ref']): Promise<void>
   getResource(
     pathname: string,
     params?: { host?: XenApiHost; query?: Record<string, unknown>; task?: boolean | XenApiTask['$ref'] }
@@ -470,6 +532,12 @@ export interface Xapi {
   destroySr(id: XoSr['id']): Promise<void>
   xostor_delete(ref: XenApiSr['$ref']): Promise<void>
   objects: {
+    // emits `add`/`update`/`remove` only while the connection watches the pool events
+    allIndexes: {
+      type: {
+        getEventEmitterByType(type: WrappedXenApiRecord['$type']): EventEmitter
+      }
+    }
     indexes: {
       type: {
         [XenApiRecord in WrappedXenApiRecord as XenApiRecord['$type']]: Record<XenApiRecord['uuid'], XenApiRecord>

@@ -24,7 +24,7 @@ const logger = createLogger('report-bug-button')
 
 const GITHUB_URL = 'https://github.com/vatesfr/xen-orchestra/issues/new'
 const GITHUB_BUG_TEMPLATE = 'bug_report.yml'
-const XO_SUPPORT_URL = 'https://xen-orchestra.com/#!/member/support'
+const XO_SUPPORT_URL = 'https://account.vates.tech/#/support'
 const SUPPORT_PANEL_URL = './api/support/create/ticket'
 
 const ADDITIONAL_FILES = [

@@ -1,9 +1,11 @@
 <template>
   <MenuItem
-    v-tooltip="!canDisableHost && disableHostErrorMessage"
+    v-tooltip="!canDisableHost && !isDisableHostRestricted && disableHostErrorMessage"
+    accent="neutral"
     :disabled="!canDisableHost"
     icon="action:disable"
     :busy="isDisablingHost"
+    :restricted="isDisableHostRestricted"
     @click="openDisableHostModal()"
   >
     {{ t('action:disable') }}
@@ -29,19 +31,22 @@ const {
   canRun: canDisableHost,
   isRunning: isDisablingHost,
   errorMessage: disableHostErrorMessage,
+  isRestricted: isDisableHostRestricted,
 } = useXoHostDisableJob(() => host, false)
 
 const { open: openActionModal } = useActionModal()
 
 function openDisableHostModal() {
   return openActionModal({
-    events: { onConfirm: () => disableHost() },
     props: {
       accent: 'info',
       action: 'disable',
       object: 'host',
       hostName: host.name_label,
       icon: 'status:info-picto',
+    },
+    events: {
+      onConfirm: () => disableHost({ detached: true }),
     },
   })
 }

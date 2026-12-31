@@ -249,11 +249,23 @@ installPatches.description = 'Install patches on hosts'
 
 // -------------------------------------------------------------------
 
-export const rollingUpdate = async function ({ bypassBackupCheck, pool, rebootVm, shutdownPinnedVms }) {
-  await this.rollingPoolUpdate(pool, { bypassBackupCheck, rebootVm, shutdownPinnedVms })
+export const rollingUpdate = async function ({
+  acceptCurrentStateAsBaseline,
+  bypassBackupCheck,
+  pool,
+  rebootVm,
+  shutdownPinnedVms,
+}) {
+  await this.rollingPoolUpdate(pool, { acceptCurrentStateAsBaseline, bypassBackupCheck, rebootVm, shutdownPinnedVms })
 }
 
 rollingUpdate.params = {
+  // start even though the master is up to date while another host is not:
+  // the pool was left partially updated and this run completes it
+  acceptCurrentStateAsBaseline: {
+    optional: true,
+    type: 'boolean',
+  },
   bypassBackupCheck: {
     optional: true,
     type: 'boolean',
@@ -277,8 +289,9 @@ rollingUpdate.resolve = {
 
 // -------------------------------------------------------------------
 
-export function getRollingUpdateRecovery({ pool }) {
-  return this.getRollingUpdateRecovery(pool.id)
+export async function getRollingUpdateRecovery({ pool }) {
+  // explicit null: the JSON-RPC layer would turn an undefined result into `true`
+  return (await this.getRollingUpdateRecovery(pool.id)) ?? null
 }
 
 getRollingUpdateRecovery.params = {
@@ -290,6 +303,54 @@ getRollingUpdateRecovery.resolve = {
 }
 
 getRollingUpdateRecovery.description = 'Get the recovery status of an incomplete rolling pool update, if any'
+
+// -------------------------------------------------------------------
+
+export async function finalizeRollingUpdate({ force, pool }) {
+  await this.finalizeRollingUpdate(pool, { force })
+}
+
+finalizeRollingUpdate.params = {
+  // close without restoring what the update left unrestored (or when its
+  // record cannot be read): the items are abandoned and listed in the task
+  force: {
+    optional: true,
+    type: 'boolean',
+  },
+  pool: { type: 'string' },
+}
+
+finalizeRollingUpdate.resolve = {
+  pool: ['pool', 'pool', 'administrate'],
+}
+
+finalizeRollingUpdate.description =
+  'Close the record of an incomplete rolling pool update, after restoring what it left unrestored'
+
+// -------------------------------------------------------------------
+
+export async function resumeRollingUpdate({ acceptOperatorChanges, bypassBackupCheck, pool }) {
+  await this.resumeRollingPoolUpdate(pool, { acceptOperatorChanges, bypassBackupCheck })
+}
+
+resumeRollingUpdate.params = {
+  acceptOperatorChanges: {
+    optional: true,
+    type: 'boolean',
+  },
+  bypassBackupCheck: {
+    optional: true,
+    type: 'boolean',
+  },
+  pool: { type: 'string' },
+}
+
+resumeRollingUpdate.resolve = {
+  pool: ['pool', 'pool', 'administrate'],
+}
+
+resumeRollingUpdate.description =
+  'Resume a failed or interrupted rolling pool update: the hosts with remaining work are handled, and a finished host is updated and rebooted again if patches were released since, the settings it left disabled stay disabled until the end, then are restored'
 
 // -------------------------------------------------------------------
 
@@ -432,6 +493,8 @@ installSupplementalPack.resolve = {
 export async function listPoolsMatchingCriteria(params) {
   return this.listPoolsMatchingCriteria(params)
 }
+
+listPoolsMatchingCriteria.permission = 'admin'
 
 listPoolsMatchingCriteria.params = {
   minAvailableHostMemory: { type: 'number', optional: true },

@@ -18,6 +18,8 @@ const ONE_DAY_MS = 24 * 60 * 60 * 1000
 const VM_UUID = 'aaaaaaaa-0000-0000-0000-000000000001'
 const JOB_UUID = 'bbbbbbbb-0000-0000-0000-000000000001'
 const VDI_UUID = 'cccccccc-0000-0000-0000-000000000001'
+const SCHEDULE_UUID = 'dddddddd-0000-0000-0000-000000000001'
+const POOL_UUID = 'eeeeeeee-0000-0000-0000-000000000001'
 
 /** Well past any reasonable immutabilityDuration. */
 const EXPIRED_DATE = '20240115T120000Z'
@@ -65,6 +67,20 @@ async function writeDisk(root: string, datetime: string) {
   await fs.writeFile(alias, path.relative(vdiDir, vhdDir))
 
   return { alias, vhdDir, blockFile }
+}
+
+// Creates a metadata backup run directory, the way XO lays them out, and returns its path:
+// - config: `xo-config-backups/<scheduleId>/<datetime>/`
+// - pool:   `xo-pool-metadata-backups/<scheduleId>/<poolUUID>/<datetime>/`
+async function writeMetadataBackup(root: string, kind: 'config' | 'pool', datetime: string): Promise<string> {
+  const dateDir =
+    kind === 'config'
+      ? path.join(root, 'xo-config-backups', SCHEDULE_UUID, datetime)
+      : path.join(root, 'xo-pool-metadata-backups', SCHEDULE_UUID, POOL_UUID, datetime)
+  await fs.mkdir(dateDir, { recursive: true })
+  await fs.writeFile(path.join(dateDir, 'data'), 'data')
+  await fs.writeFile(path.join(dateDir, 'metadata.json'), '{}')
+  return dateDir
 }
 
 // ---------------------------------------------------------------------------
@@ -174,4 +190,61 @@ describe('liftProtection/liftRemoteImmutability', async () => {
       await cleanupRoot(root)
     }
   })
+
+  for (const kind of ['config', 'pool'] as const) {
+    it(`lifts an expired ${kind} metadata backup, date directory included`, async () => {
+      const root = await makeRoot()
+      try {
+        const dateDir = await writeMetadataBackup(root, kind, EXPIRED_DATE)
+        // what the watcher does once metadata.json is written
+        await Directory.makeImmutable(dateDir)
+
+        await liftRemoteImmutability(root, ONE_DAY_MS, false)
+
+        assert.strictEqual(await Directory.isImmutable(dateDir), false, 'date directory should be lifted')
+        assert.strictEqual(
+          await Directory.isImmutable(path.join(dateDir, 'metadata.json')),
+          false,
+          'metadata.json should be lifted'
+        )
+        // what XO does when retention removes the backup
+        await fs.rm(dateDir, { recursive: true })
+      } finally {
+        await cleanupRoot(root)
+      }
+    })
+
+    it(`lifts an expired ${kind} metadata backup whose content was already lifted`, async () => {
+      const root = await makeRoot()
+      try {
+        const dateDir = await writeMetadataBackup(root, kind, EXPIRED_DATE)
+        // state left by the previous versions, which only lifted the content of the directory
+        await Directory.makeImmutable(dateDir)
+        await Directory.liftImmutabilityBatch([path.join(dateDir, 'data'), path.join(dateDir, 'metadata.json')])
+
+        // not a full scan: the fast path must still pick it up
+        await liftRemoteImmutability(root, ONE_DAY_MS, false)
+
+        assert.strictEqual(await Directory.isImmutable(dateDir), false, 'date directory should be lifted')
+        await fs.rm(dateDir, { recursive: true })
+      } finally {
+        await cleanupRoot(root)
+      }
+    })
+
+    it(`keeps a recent ${kind} metadata backup locked`, async () => {
+      const root = await makeRoot()
+      try {
+        const dateDir = await writeMetadataBackup(root, kind, RECENT_DATE)
+        await Directory.makeImmutable(dateDir)
+
+        await liftRemoteImmutability(root, ONE_DAY_MS, true)
+
+        assert.strictEqual(await Directory.isImmutable(dateDir), true, 'recent date directory must stay immutable')
+        await assert.rejects(fs.rm(dateDir, { recursive: true }), 'recent backup must not be deletable')
+      } finally {
+        await cleanupRoot(root)
+      }
+    })
+  }
 })

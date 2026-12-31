@@ -10,7 +10,7 @@ import { ref, watch } from 'vue'
 
 export type FrontXoPbd = Pick<XoPbd, (typeof pbdFields)[number]>
 
-const pbdFields = [
+export const pbdFields = [
   'id',
   'type',
   'attached',

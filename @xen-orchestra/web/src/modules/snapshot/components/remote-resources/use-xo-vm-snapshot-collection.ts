@@ -6,7 +6,7 @@ import type { XoVmSnapshot } from '@vates/types'
 
 export type FrontXoVmSnapshot = Pick<XoVmSnapshot, (typeof vmSnapshotFields)[number]>
 
-const vmSnapshotFields = [
+export const vmSnapshotFields = [
   '$snapshot_of',
   'name_label',
   'name_description',

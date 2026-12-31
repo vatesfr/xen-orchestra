@@ -1,5 +1,5 @@
 <template>
-  <UiDrawer class="vdi-migrate-drawer" @confirm="emit('confirm')" @dismiss="emit('cancel')">
+  <UiDrawer class="vdi-migrate-drawer" @confirm="handleConfirm()" @dismiss="emit('cancel')">
     <template #title>
       {{ t('action:migrate-vdi-on-sr') }}
     </template>
@@ -32,8 +32,8 @@
 
 <script lang="ts" setup>
 import VdiFormSelect from '@/modules/vdi/components/form/shared/VdiFormSelect.vue'
-import type { FormSelectId } from '@core/packages/form-select'
-import type { FieldMetadata } from '@core/packages/validated-form'
+import { useVdiMigrateForm } from '@/modules/vdi/form/migrate/use-vdi-migrate-form.ts'
+import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsOverlayCancelButton from '@core/components/overlay/VtsOverlayCancelButton.vue'
 import VtsOverlayConfirmButton from '@core/components/overlay/VtsOverlayConfirmButton.vue'
@@ -44,21 +44,30 @@ import { IK_OVERLAY_ACCENT } from '@core/utils/injection-keys.util.ts'
 import { computed, provide } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { requiresForceMigrate } = defineProps<{
-  srSelectBindings: { id: FormSelectId; label: string } & FieldMetadata
-  requiresForceMigrate: boolean
+const { vdi } = defineProps<{
+  vdi: FrontXoVdi
 }>()
 
 const emit = defineEmits<{
-  confirm: []
+  confirm: [srId: string]
   cancel: []
 }>()
 
 const { t } = useI18n()
 
+const { srSelectBindings, requiresForceMigrate, validateAndGetSrId } = useVdiMigrateForm(() => vdi)
+
+async function handleConfirm() {
+  const srId = await validateAndGetSrId()
+
+  if (srId !== undefined) {
+    emit('confirm', srId)
+  }
+}
+
 provide(
   IK_OVERLAY_ACCENT,
-  computed(() => (requiresForceMigrate ? 'warning' : 'info'))
+  computed(() => (requiresForceMigrate.value ? 'warning' : 'info'))
 )
 </script>
 

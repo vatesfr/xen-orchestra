@@ -18,10 +18,20 @@ import { ThrottledDisk, SynchronizedDisk } from '@xen-orchestra/disk-transform'
 import { AggregatedIncrementalRemoteWriter } from '../_writers/AggregatedIncrementalRemoteWriter.mjs'
 import { AggregatedIncrementalXapiWriter } from '../_writers/AggregatedIncrementalXapiWriter.mjs'
 import { TaskProgressHandler } from './_TaskProgressHandler.mjs'
+import { compileExpression, isExpression } from '../../_expressionPredicate.mjs'
+import { buildVmContext } from '../../_buildContext.mjs'
+import { meterDisk } from '../../_SourceReadTask.mjs'
 
 const { debug } = createLogger('xo:backups:IncrementalXapiVmBackup')
 
 export const IncrementalXapi = class IncrementalXapiVmBackupRunner extends AbstractXapi {
+  constructor(props) {
+    super(props)
+
+    const fullInterval = this._settings.fullInterval
+    this._fullIntervalPredicate = isExpression(fullInterval) ? compileExpression(fullInterval) : null
+  }
+
   _getWriters() {
     return [
       IncrementalRemoteWriter,
@@ -46,42 +56,54 @@ export const IncrementalXapi = class IncrementalXapiVmBackupRunner extends Abstr
     const deltaExport = await exportIncrementalVm(exportedVm, baseVdis, {
       nbdConcurrency: this._settings.nbdConcurrency,
       preferNbd: this._settings.preferNbd,
+      // the reads of the disks stop once the backup is aborted
+      signal: Task.abortSignal,
     })
 
-    const isVhdDifferencing = {}
-    let useNbd = false
+    // the disks are opened by the writers, just before their transfer
+    const sourceDisks = { ...deltaExport.disks }
     for (const key in deltaExport.disks) {
       let disk = deltaExport.disks[key]
       disk.addProgressHandler(new TaskProgressHandler())
-      isVhdDifferencing[key] = disk.isDifferencing()
-      if (!isFull && !isVhdDifferencing[key] && key !== exportedVm.$suspend_VDI?.$ref) {
-        Task.warning('Backup fell back to a full')
-      }
-      useNbd = useNbd || disk.useNbd()
+      // each disk is read once, whatever the number of writers
+      disk = meterDisk(disk, deltaExport.vdis[key])
       disk = new ThrottledDisk(disk, this._throttleGenerator)
       deltaExport.disks[key] = new SynchronizedDisk(disk)
-    }
-    if (useNbd) {
-      Task.info('Transfer data using NBD')
     }
 
     // @todo : reimplement throttle
 
-    await this._callWriters(
-      writer =>
-        writer.transfer({
-          deltaExport: forkDeltaExport(deltaExport, writer.constructor.name),
-          // freshly exported from XAPI by code that has the fix and the force-full gate
-          // (writer.checkBaseVdis ran before this transfer), so the chain is verified/forced
-          // clean; the tip's flag lets the next run skip re-probing
-          includeNonNbdQcow2Fix: true,
-          isVhdDifferencing,
-          timestamp: this.timestamp,
-          vm,
-          vmSnapshot: exportedVm,
-        }),
-      'writer.transfer()'
-    )
+    try {
+      await this._callWriters(
+        writer =>
+          writer.transfer({
+            deltaExport: forkDeltaExport(deltaExport, writer.constructor.name),
+            // freshly exported from XAPI by code that has the fix and the force-full gate
+            // (writer.checkBaseVdis ran before this transfer), so the chain is verified/forced
+            // clean; the tip's flag lets the next run skip re-probing
+            includeNonNbdQcow2Fix: true,
+            timestamp: this.timestamp,
+            vm,
+            vmSnapshot: exportedVm,
+          }),
+        'writer.transfer()'
+      )
+    } finally {
+      let useNbd = false
+      for (const [key, disk] of Object.entries(sourceDisks)) {
+        if (!disk.isInitialized()) {
+          // not reached before the transfer failed
+          continue
+        }
+        if (!isFull && !disk.isDifferencing() && key !== exportedVm.$suspend_VDI?.$ref) {
+          Task.warning('Backup fell back to a full')
+        }
+        useNbd = useNbd || disk.useNbd()
+      }
+      if (useNbd) {
+        Task.info('Transfer data using NBD')
+      }
+    }
 
     if (isFull) {
       await setVmDeltaChainLength(this._xapi, exportedVm.$ref, 0)
@@ -229,15 +251,17 @@ export const IncrementalXapi = class IncrementalXapiVmBackupRunner extends Abstr
     }
 
     // we do tafter checkbasevdis because we want the writer to know the target VM
-    // especially on replication when we alwayr update the same VM
+    // especially on replication when we always update the same VM
     const fullInterval = this._settings.fullInterval
-    if (fullInterval !== 0 && fullInterval <= deltaChainLength + 1) {
-      debug('not using base VM because fullInterval reached', {
-        fullInterval,
-        deltaChainLength,
-        eq: fullInterval < deltaChainLength + 1,
-        dc1: deltaChainLength + 1,
-      })
+    const chainLength = (deltaChainLength ?? 0) + 1
+    if (isExpression(fullInterval)) {
+      const context = buildVmContext(this._vm, this._runContext, chainLength)
+      if (this._fullIntervalPredicate(context)) {
+        debug('forcing full backup: fullInterval expression matched', { fullInterval })
+        return
+      }
+    } else if (fullInterval !== 0 && fullInterval <= chainLength) {
+      debug('not using base VM because fullInterval reached', { fullInterval, chainLength })
       return
     }
 
