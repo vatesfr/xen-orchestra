@@ -279,12 +279,26 @@ export const fileRestoreMethods = {
       })
     }
 
-    // norecovery prevents mount from attempting journal replay on a read-only device (ext3/ext4/xfs).
-    // Other filesystems don't support it, so fall back without it on failure.
-    try {
-      await mount([...options, 'norecovery'])
-    } catch (error) {
-      await mount(options)
+    // A filesystem rejects the options it doesn't know, so go from the most to the least specific:
+    // - nouuid (xfs only): the kernel refuses to mount two xfs with the same UUID, which is the case
+    //   of all the copies of a VM. LVM is also concerned: vgimportclone doesn't change the fs UUID.
+    // - norecovery (ext3/ext4/xfs): prevents journal replay, which fails on a read-only device.
+    const attempts = [['norecovery', 'nouuid'], ['norecovery'], []]
+    let mounted = false
+    let lastError
+    for (const extraOptions of attempts) {
+      try {
+        await mount([...options, ...extraOptions])
+        mounted = true
+        break
+      } catch (error) {
+        // only the last error is thrown, but for xfs the relevant one is the first
+        debug('mount attempt failed', { devicePath, extraOptions, error })
+        lastError = error
+      }
+    }
+    if (!mounted) {
+      throw lastError
     }
 
     try {

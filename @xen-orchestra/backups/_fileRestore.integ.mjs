@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import test from 'node:test'
 import { execFile } from 'node:child_process'
-import { copyFile, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { Stream } from 'node:stream'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -29,14 +29,15 @@ async function withLoop(imagePath, fn) {
   }
 }
 
-// Build a self-contained LVM image: a 64 MiB file holding one PV / VG / ext4 LV.
-async function createLvmImage(imagePath, vgName, lvName) {
-  await pExec('truncate', ['-s', '64M', imagePath])
+// Build a self-contained LVM image: a file holding one PV / VG / LV.
+async function createLvmImage(imagePath, vgName, lvName, { mkfs = ['mkfs.ext4', '-q'], size = '64M' } = {}) {
+  await pExec('truncate', ['-s', size, imagePath])
   await withLoop(imagePath, async loop => {
     await pExec('pvcreate', ['-f', '-y', loop])
     await pExec('vgcreate', [vgName, loop])
     await pExec('lvcreate', ['-y', '-l', '100%FREE', '-n', lvName, vgName])
-    await pExec('mkfs.ext4', ['-q', `/dev/${vgName}/${lvName}`])
+    const [command, ...args] = mkfs
+    await pExec(command, [...args, `/dev/${vgName}/${lvName}`])
     await pExec('vgchange', ['-an', vgName])
   })
 }
@@ -200,5 +201,67 @@ test('LVM file-restore against real losetup/dmsetup/lvm', { skip }, async t => {
   await t.test('leaves no dangling xo-pv-* dm-snapshots behind', async () => {
     const { stdout } = await pExec('dmsetup', ['ls']).catch(() => ({ stdout: '' }))
     assert.equal(/xo-pv-/.test(stdout), false, `leftover snapshots:\n${stdout}`)
+  })
+})
+
+// All the copies of a VM share their filesystem UUIDs, and the kernel refuses to mount two xfs with
+// the same UUID unless `nouuid` is used, an option which the other filesystems reject.
+test('mounts two copies of the same filesystem at the same time', { skip }, async t => {
+  const tmp = await mkdtemp(join(tmpdir(), 'xo-flr-uuid-'))
+  t.after(() => rm(tmp, { recursive: true, force: true }))
+  const adapter = new RemoteAdapter({})
+
+  // write a different content in each copy, to check that each mount exposes its own device
+  const writeMarker = async (image, content, options) => {
+    const mountDir = await mkdtemp(join(tmp, 'mnt-'))
+    await pExec('mount', ['-o', options, image, mountDir])
+    try {
+      await writeFile(join(mountDir, 'marker'), content)
+    } finally {
+      await pExec('umount', [mountDir])
+    }
+  }
+
+  // mkfs.xfs refuses to create a filesystem smaller than 300 MiB
+  for (const { mkfs, size, writeOptions = 'loop' } of [
+    { mkfs: ['mkfs.xfs', '-q'], size: '320M', writeOptions: 'loop,nouuid' },
+    { mkfs: ['mkfs.ext4', '-q'], size: '16M' },
+    { mkfs: ['mkfs.vfat'], size: '16M' },
+  ]) {
+    const [command, ...args] = mkfs
+    await t.test(command, async () => {
+      const image = join(tmp, `${command}.raw`)
+      const clone = join(tmp, `${command}.clone.raw`)
+      await pExec('truncate', ['-s', size, image])
+      await pExec(command, [...args, image])
+      await pExec('cp', ['--sparse=always', image, clone])
+      await writeMarker(image, 'original', writeOptions)
+      await writeMarker(clone, 'clone', writeOptions)
+
+      await Disposable.use(adapter._getPartition(image), adapter._getPartition(clone), async (a, b) => {
+        assert.equal(await readFile(join(a, 'marker'), 'utf8'), 'original')
+        assert.equal(await readFile(join(b, 'marker'), 'utf8'), 'clone')
+      })
+    })
+  }
+
+  await t.test('mkfs.xfs on LVM', async () => {
+    const image = join(tmp, 'lvm.raw')
+    const clone = join(tmp, 'lvm.clone.raw')
+    const vg = uniqueName()
+    const lv = 'root_lv'
+    await createLvmImage(image, vg, lv, { mkfs: ['mkfs.xfs', '-q'], size: '400M' })
+    await pExec('cp', ['--sparse=always', image, clone])
+
+    const mountLv = Disposable.factory(async function* (devicePath) {
+      const lvs = yield adapter._getLvmLogicalVolumes(devicePath, undefined, vg)
+      yield adapter._getPartition(lvs.find(_ => _.lv_name === lv).lv_path)
+    })
+    await Disposable.use(mountLv(image), mountLv(clone), async (a, b) => {
+      assert.notEqual(a, b)
+      for (const path of [a, b]) {
+        await pExec('mountpoint', ['-q', path])
+      }
+    })
   })
 })
