@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "run-p type-check:per-project \"build-only {@}\" --",
+    "build": "run-s type-check:per-project \"build-only {@}\" --",
     "optimize": "vite optimize --force",
     "preview": "vite preview",
     "build-only": "vite build",
