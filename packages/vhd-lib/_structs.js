@@ -1,6 +1,5 @@
 'use strict'
 
-const assert = require('assert')
 const fu = require('struct-fu')
 
 const { FOOTER_SIZE, HEADER_SIZE, PARENT_LOCATOR_ENTRIES } = require('./_constants')
@@ -43,7 +42,9 @@ const fuFooter = fu.struct([
   fu.char('reserved', 426), // 86
 ])
 exports.fuFooter = fuFooter
-assert.strictEqual(fuFooter.size, FOOTER_SIZE)
+if (fuFooter.size !== FOOTER_SIZE) {
+  throw new Error(`invalid footer size ${fuFooter.size}, expected ${FOOTER_SIZE}`)
+}
 
 const fuHeader = fu.struct([
   fu.char('cookie', 8),
@@ -72,7 +73,9 @@ const fuHeader = fu.struct([
 ])
 exports.fuHeader = fuHeader
 
-assert.strictEqual(fuHeader.size, HEADER_SIZE)
+if (fuHeader.size !== HEADER_SIZE) {
+  throw new Error(`invalid header size ${fuHeader.size}, expected ${HEADER_SIZE}`)
+}
 
 const packField = (field, value, buf) => {
   const { offset } = field

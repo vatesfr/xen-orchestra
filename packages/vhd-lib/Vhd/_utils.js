@@ -1,6 +1,5 @@
 'use strict'
 
-const assert = require('assert')
 const { BLOCK_UNUSED, SECTOR_SIZE } = require('../_constants')
 const { fuFooter, fuHeader, checksumStruct, unpackField } = require('../_structs')
 const checkFooter = require('../checkFooter')
@@ -28,7 +27,9 @@ exports.sectorsToBytes = sectorsToBytes
 const assertChecksum = (name, buf, struct) => {
   const actual = unpackField(struct.fields.checksum, buf)
   const expected = checksumStruct(buf, struct)
-  assert.strictEqual(actual, expected, `invalid ${name} checksum ${actual}, expected ${expected}`)
+  if (actual !== expected) {
+    throw new Error(`invalid ${name} checksum ${actual}, expected ${expected}`)
+  }
 }
 exports.assertChecksum = assertChecksum
 

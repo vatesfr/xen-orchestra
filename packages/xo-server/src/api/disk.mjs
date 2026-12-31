@@ -1,5 +1,4 @@
 import * as multiparty from 'multiparty'
-import assert from 'assert'
 import { createLogger } from '@xen-orchestra/log'
 import { defer } from 'golike-defer'
 import { format as jsonRpcFormat, JsonRpcError } from 'json-rpc-peer'
@@ -224,10 +223,9 @@ async function handleImport(req, res, { type, name, description, vmdkData, srId,
             case 'vhd':
               {
                 const footer = await peekFooterFromVhdStream(part).catch(e => {
-                  if (e instanceof assert.AssertionError) {
-                    throw new JsonRpcError(`Vhd file had an invalid header ${e}`)
-                  }
-                  throw e
+                  const error = new JsonRpcError(`Vhd file had an invalid header ${e}`)
+                  error.cause = e
+                  throw error
                 })
                 vhdStream = part
                 size = footer.currentSize

@@ -1,13 +1,11 @@
-import { Readable } from 'stream'
 import { BaseVhd, FULL_BLOCK_BITMAP } from './BaseVhd.mjs'
 import { DEFAULT_BLOCK_SIZE } from '../_constants.js'
 import { unpackFooter, unpackHeader } from 'vhd-lib/Vhd/_utils.js'
 import { fuFooter, fuHeader, checksumStruct } from 'vhd-lib/_structs.js'
-import assert from 'node:assert'
 import { isCompressedBlock } from './compressedBlock.mjs'
 
 /**
- * @typedef {Readable & { length: number }} VhdStream
+ * @typedef {import('node:stream').Readable & { length: number }} VhdStream
  */
 
 /**
@@ -34,10 +32,12 @@ export class DiskConsumerVhdStream extends BaseVhd {
   }
 
   /**
+   * Computes the size of the file and creates the generator of its content, without any Node API except `Buffer`
+   *
    * @param {AbortSignal} [signal]
-   * @returns {VhdStream}
+   * @returns {Promise<{ length: number, chunks: AsyncGenerator<Buffer> }>}
    */
-  async toStream(signal) {
+  async generate(signal) {
     const { uuid, parentUuid, parentPath } = this.#target
 
     // footer/header are yielded as raw bytes below (no separate writeFooter()/writeHeader()
@@ -71,7 +71,9 @@ export class DiskConsumerVhdStream extends BaseVhd {
       for await (const block of blockGenerator) {
         signal?.throwIfAborted()
         const { data, index } = block
-        assert.ok(!isCompressedBlock(block), `can't write a compressed block ${index} in a VHD file`)
+        if (isCompressedBlock(block)) {
+          throw new Error(`can't write a compressed block ${index} in a VHD file`)
+        }
         // only the last block can be truncated
         // but the stream expect a full block
         if (truncatedBlock !== null) {
@@ -91,9 +93,22 @@ export class DiskConsumerVhdStream extends BaseVhd {
       yield footer
     }
 
+    return { length: fileSize, chunks: generator() }
+  }
+
+  /**
+   * Only available in Node
+   *
+   * @param {AbortSignal} [signal]
+   * @returns {Promise<VhdStream>}
+   */
+  async toStream(signal) {
+    const { length, chunks } = await this.generate(signal)
+    // imported here to be able to load this module in a browser
+    const { Readable } = await import('node:stream')
     /** @type {VhdStream} */
-    const stream = Readable.from(generator(), { objectMode: false, highWaterMark: 10 * 1024 * 1024 })
-    stream.length = fileSize
+    const stream = Readable.from(chunks, { objectMode: false, highWaterMark: 10 * 1024 * 1024 })
+    stream.length = length
     return stream
   }
 }

@@ -84,6 +84,7 @@
 - @xen-orchestra/web-core minor
 - @xen-orchestra/xapi patch
 - complex-matcher minor
+- vhd-lib minor
 - xen-api patch
 - xo-server minor
 - xo-server-backup-reports patch
