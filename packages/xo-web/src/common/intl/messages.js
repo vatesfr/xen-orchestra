@@ -254,7 +254,7 @@ const messages = {
   backup: 'Backup',
   rollingSnapshot: 'Rolling Snapshot',
   deltaBackup: 'Delta Backup',
-  disasterRecovery: 'Disaster Recovery',
+  disasterRecovery: 'Full Replication',
   continuousReplication: 'Continuous Replication',
   backupType: 'Backup type',
   poolMetadata: 'Pool metadata',
