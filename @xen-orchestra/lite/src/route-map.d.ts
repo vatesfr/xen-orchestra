@@ -52,6 +52,7 @@ declare module 'vue-router/auto-routes' {
       | '/host/[uuid]/console'
       | '/host/[uuid]/dashboard'
       | '/host/[uuid]/network'
+      | '/host/[uuid]/stats'
       | '/host/[uuid]/storage'
       | '/host/[uuid]/system'
       | '/host/[uuid]/tasks'
@@ -74,6 +75,13 @@ declare module 'vue-router/auto-routes' {
     '/host/[uuid]/network': RouteRecordInfo<
       '/host/[uuid]/network',
       '/host/:uuid/network',
+      { uuid: ParamValue<true> },
+      { uuid: ParamValue<false> },
+      | never
+    >,
+    '/host/[uuid]/stats': RouteRecordInfo<
+      '/host/[uuid]/stats',
+      '/host/:uuid/stats',
       { uuid: ParamValue<true> },
       { uuid: ParamValue<false> },
       | never
@@ -296,6 +304,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/action-button/vts-action-button': RouteRecordInfo<
+      '/story/web-core/action-button/vts-action-button',
+      '/story/web-core/action-button/vts-action-button',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/banner/vts-banner': RouteRecordInfo<
       '/story/web-core/banner/vts-banner',
       '/story/web-core/banner/vts-banner',
@@ -317,6 +332,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/card/vts-card-row-list': RouteRecordInfo<
+      '/story/web-core/card/vts-card-row-list',
+      '/story/web-core/card/vts-card-row-list',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/cell-object/vts-cell-object': RouteRecordInfo<
       '/story/web-core/cell-object/vts-cell-object',
       '/story/web-core/cell-object/vts-cell-object',
@@ -334,6 +356,13 @@ declare module 'vue-router/auto-routes' {
     '/story/web-core/code-snippet/vts-code-snippet': RouteRecordInfo<
       '/story/web-core/code-snippet/vts-code-snippet',
       '/story/web-core/code-snippet/vts-code-snippet',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/collapsed-tags-list/vts-collapsed-tags-list': RouteRecordInfo<
+      '/story/web-core/collapsed-tags-list/vts-collapsed-tags-list',
+      '/story/web-core/collapsed-tags-list/vts-collapsed-tags-list',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -362,6 +391,41 @@ declare module 'vue-router/auto-routes' {
     '/story/web-core/dropdown-title/vts-dropdown-title': RouteRecordInfo<
       '/story/web-core/dropdown-title/vts-dropdown-title',
       '/story/web-core/dropdown-title/vts-dropdown-title',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/file-input/vts-file-input': RouteRecordInfo<
+      '/story/web-core/file-input/vts-file-input',
+      '/story/web-core/file-input/vts-file-input',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/file-uploader-container/vts-file-uploader-container': RouteRecordInfo<
+      '/story/web-core/file-uploader-container/vts-file-uploader-container',
+      '/story/web-core/file-uploader-container/vts-file-uploader-container',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/form-error-summary/vts-form-error-summary': RouteRecordInfo<
+      '/story/web-core/form-error-summary/vts-form-error-summary',
+      '/story/web-core/form-error-summary/vts-form-error-summary',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/head-bar/vts-head-bar-actions': RouteRecordInfo<
+      '/story/web-core/head-bar/vts-head-bar-actions',
+      '/story/web-core/head-bar/vts-head-bar-actions',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/inline-parts/vts-inline-parts': RouteRecordInfo<
+      '/story/web-core/inline-parts/vts-inline-parts',
+      '/story/web-core/inline-parts/vts-inline-parts',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -408,9 +472,79 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/menu/vts-action-items': RouteRecordInfo<
+      '/story/web-core/menu/vts-action-items',
+      '/story/web-core/menu/vts-action-items',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/menu/vts-change-state-menu': RouteRecordInfo<
+      '/story/web-core/menu/vts-change-state-menu',
+      '/story/web-core/menu/vts-change-state-menu',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/menu/vts-change-state-menu-item': RouteRecordInfo<
+      '/story/web-core/menu/vts-change-state-menu-item',
+      '/story/web-core/menu/vts-change-state-menu-item',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/menu/vts-menu-title': RouteRecordInfo<
+      '/story/web-core/menu/vts-menu-title',
+      '/story/web-core/menu/vts-menu-title',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/menu/vts-mobile-menu': RouteRecordInfo<
+      '/story/web-core/menu/vts-mobile-menu',
+      '/story/web-core/menu/vts-mobile-menu',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/menu/vts-responsive-menu': RouteRecordInfo<
+      '/story/web-core/menu/vts-responsive-menu',
+      '/story/web-core/menu/vts-responsive-menu',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/middle-ellipsis/vts-middle-ellipsis': RouteRecordInfo<
+      '/story/web-core/middle-ellipsis/vts-middle-ellipsis',
+      '/story/web-core/middle-ellipsis/vts-middle-ellipsis',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/modal/vts-error-modal': RouteRecordInfo<
+      '/story/web-core/modal/vts-error-modal',
+      '/story/web-core/modal/vts-error-modal',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/number-input/vts-number-input': RouteRecordInfo<
+      '/story/web-core/number-input/vts-number-input',
+      '/story/web-core/number-input/vts-number-input',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/object-icon/vts-object-icon': RouteRecordInfo<
       '/story/web-core/object-icon/vts-object-icon',
       '/story/web-core/object-icon/vts-object-icon',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/object-off-hero/vts-object-off-hero': RouteRecordInfo<
+      '/story/web-core/object-off-hero/vts-object-off-hero',
+      '/story/web-core/object-off-hero/vts-object-off-hero',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -443,6 +577,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/panel/vts-side-panel': RouteRecordInfo<
+      '/story/web-core/panel/vts-side-panel',
+      '/story/web-core/panel/vts-side-panel',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/resources/vts-resource': RouteRecordInfo<
       '/story/web-core/resources/vts-resource',
       '/story/web-core/resources/vts-resource',
@@ -453,6 +594,20 @@ declare module 'vue-router/auto-routes' {
     '/story/web-core/resources/vts-resources': RouteRecordInfo<
       '/story/web-core/resources/vts-resources',
       '/story/web-core/resources/vts-resources',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/select/vts-detailed-option': RouteRecordInfo<
+      '/story/web-core/select/vts-detailed-option',
+      '/story/web-core/select/vts-detailed-option',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/select/vts-dropdown-select': RouteRecordInfo<
+      '/story/web-core/select/vts-dropdown-select',
+      '/story/web-core/select/vts-dropdown-select',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -478,9 +633,30 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/stats-charts/vts-stats-charts': RouteRecordInfo<
+      '/story/web-core/stats-charts/vts-stats-charts',
+      '/story/web-core/stats-charts/vts-stats-charts',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/stats-layout/vts-stats-layout': RouteRecordInfo<
+      '/story/web-core/stats-layout/vts-stats-layout',
+      '/story/web-core/stats-layout/vts-stats-layout',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/status/vts-status': RouteRecordInfo<
       '/story/web-core/status/vts-status',
       '/story/web-core/status/vts-status',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/success-state-hero/vts-success-state-hero': RouteRecordInfo<
+      '/story/web-core/success-state-hero/vts-success-state-hero',
+      '/story/web-core/success-state-hero/vts-success-state-hero',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -513,6 +689,34 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/tag/vts-tag': RouteRecordInfo<
+      '/story/web-core/tag/vts-tag',
+      '/story/web-core/tag/vts-tag',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/tag-select/vts-tag-select': RouteRecordInfo<
+      '/story/web-core/tag-select/vts-tag-select',
+      '/story/web-core/tag-select/vts-tag-select',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/tags-input/vts-tags-input': RouteRecordInfo<
+      '/story/web-core/tags-input/vts-tags-input',
+      '/story/web-core/tags-input/vts-tags-input',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/task/vts-task-list': RouteRecordInfo<
+      '/story/web-core/task/vts-task-list',
+      '/story/web-core/task/vts-task-list',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/tree/vts-tree-item': RouteRecordInfo<
       '/story/web-core/tree/vts-tree-item',
       '/story/web-core/tree/vts-tree-item',
@@ -537,6 +741,20 @@ declare module 'vue-router/auto-routes' {
     '/story/web-core/tree/vts-tree-loading-item': RouteRecordInfo<
       '/story/web-core/tree/vts-tree-loading-item',
       '/story/web-core/tree/vts-tree-loading-item',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/tree/vts-tree-search': RouteRecordInfo<
+      '/story/web-core/tree/vts-tree-search',
+      '/story/web-core/tree/vts-tree-search',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/ui/accordion/ui-accordion': RouteRecordInfo<
+      '/story/web-core/ui/accordion/ui-accordion',
+      '/story/web-core/ui/accordion/ui-accordion',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -667,6 +885,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/ui/column-header/ui-column-header': RouteRecordInfo<
+      '/story/web-core/ui/column-header/ui-column-header',
+      '/story/web-core/ui/column-header/ui-column-header',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/ui/counter/ui-counter': RouteRecordInfo<
       '/story/web-core/ui/counter/ui-counter',
       '/story/web-core/ui/counter/ui-counter',
@@ -716,9 +941,44 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/ui/file-item/ui-file-item': RouteRecordInfo<
+      '/story/web-core/ui/file-item/ui-file-item',
+      '/story/web-core/ui/file-item/ui-file-item',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/ui/file-list/ui-file-list': RouteRecordInfo<
+      '/story/web-core/ui/file-list/ui-file-list',
+      '/story/web-core/ui/file-list/ui-file-list',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/ui/file-uploader/ui-file-uploader': RouteRecordInfo<
+      '/story/web-core/ui/file-uploader/ui-file-uploader',
+      '/story/web-core/ui/file-uploader/ui-file-uploader',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/ui/group-subcategory/ui-group-subcategory': RouteRecordInfo<
+      '/story/web-core/ui/group-subcategory/ui-group-subcategory',
+      '/story/web-core/ui/group-subcategory/ui-group-subcategory',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/ui/head-bar/ui-head-bar': RouteRecordInfo<
       '/story/web-core/ui/head-bar/ui-head-bar',
       '/story/web-core/ui/head-bar/ui-head-bar',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/ui/image-radio-button/ui-image-radio-button': RouteRecordInfo<
+      '/story/web-core/ui/image-radio-button/ui-image-radio-button',
+      '/story/web-core/ui/image-radio-button/ui-image-radio-button',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -740,6 +1000,13 @@ declare module 'vue-router/auto-routes' {
     '/story/web-core/ui/input/ui-textarea': RouteRecordInfo<
       '/story/web-core/ui/input/ui-textarea',
       '/story/web-core/ui/input/ui-textarea',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/ui/input-tag/ui-input-tag': RouteRecordInfo<
+      '/story/web-core/ui/input-tag/ui-input-tag',
+      '/story/web-core/ui/input-tag/ui-input-tag',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -772,6 +1039,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/ui/link-list/ui-link-list': RouteRecordInfo<
+      '/story/web-core/ui/link-list/ui-link-list',
+      '/story/web-core/ui/link-list/ui-link-list',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/ui/log-entry-viewer/ui-log-entry-viewer': RouteRecordInfo<
       '/story/web-core/ui/log-entry-viewer/ui-log-entry-viewer',
       '/story/web-core/ui/log-entry-viewer/ui-log-entry-viewer',
@@ -786,6 +1060,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/ui/menu-item/ui-menu-item': RouteRecordInfo<
+      '/story/web-core/ui/menu-item/ui-menu-item',
+      '/story/web-core/ui/menu-item/ui-menu-item',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/ui/modal/ui-modal': RouteRecordInfo<
       '/story/web-core/ui/modal/ui-modal',
       '/story/web-core/ui/modal/ui-modal',
@@ -793,9 +1074,23 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/ui/numbered-stepper/ui-numbered-stepper': RouteRecordInfo<
+      '/story/web-core/ui/numbered-stepper/ui-numbered-stepper',
+      '/story/web-core/ui/numbered-stepper/ui-numbered-stepper',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/ui/object-link/ui-object-link': RouteRecordInfo<
       '/story/web-core/ui/object-link/ui-object-link',
       '/story/web-core/ui/object-link/ui-object-link',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/ui/overridden/ui-overridden': RouteRecordInfo<
+      '/story/web-core/ui/overridden/ui-overridden',
+      '/story/web-core/ui/overridden/ui-overridden',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -810,6 +1105,13 @@ declare module 'vue-router/auto-routes' {
     '/story/web-core/ui/panel-card/ui-panel-card': RouteRecordInfo<
       '/story/web-core/ui/panel-card/ui-panel-card',
       '/story/web-core/ui/panel-card/ui-panel-card',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/ui/panel-card-title/ui-panel-card-title': RouteRecordInfo<
+      '/story/web-core/ui/panel-card-title/ui-panel-card-title',
+      '/story/web-core/ui/panel-card-title/ui-panel-card-title',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -842,9 +1144,30 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/ui/rich-checkbox/ui-rich-checkbox': RouteRecordInfo<
+      '/story/web-core/ui/rich-checkbox/ui-rich-checkbox',
+      '/story/web-core/ui/rich-checkbox/ui-rich-checkbox',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/ui/rich-checkbox-group/ui-rich-checkbox-group': RouteRecordInfo<
+      '/story/web-core/ui/rich-checkbox-group/ui-rich-checkbox-group',
+      '/story/web-core/ui/rich-checkbox-group/ui-rich-checkbox-group',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/ui/rich-radio-button/ui-rich-radio-button': RouteRecordInfo<
       '/story/web-core/ui/rich-radio-button/ui-rich-radio-button',
       '/story/web-core/ui/rich-radio-button/ui-rich-radio-button',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/ui/rich-radio-button-group/ui-rich-radio-button-group': RouteRecordInfo<
+      '/story/web-core/ui/rich-radio-button-group/ui-rich-radio-button-group',
+      '/story/web-core/ui/rich-radio-button-group/ui-rich-radio-button-group',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -884,9 +1207,37 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/story/web-core/ui/table-controls-bar/ui-table-controls-bar': RouteRecordInfo<
+      '/story/web-core/ui/table-controls-bar/ui-table-controls-bar',
+      '/story/web-core/ui/table-controls-bar/ui-table-controls-bar',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/story/web-core/ui/table-pagination/ui-table-pagination': RouteRecordInfo<
       '/story/web-core/ui/table-pagination/ui-table-pagination',
       '/story/web-core/ui/table-pagination/ui-table-pagination',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/ui/table-properties/ui-table-properties': RouteRecordInfo<
+      '/story/web-core/ui/table-properties/ui-table-properties',
+      '/story/web-core/ui/table-properties/ui-table-properties',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/ui/table-selection/ui-table-selection': RouteRecordInfo<
+      '/story/web-core/ui/table-selection/ui-table-selection',
+      '/story/web-core/ui/table-selection/ui-table-selection',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/story/web-core/ui/tag/ui-label-value-tag': RouteRecordInfo<
+      '/story/web-core/ui/tag/ui-label-value-tag',
+      '/story/web-core/ui/tag/ui-label-value-tag',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -905,23 +1256,9 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/story/web-core/ui/tag/ui-tertiary-tag': RouteRecordInfo<
-      '/story/web-core/ui/tag/ui-tertiary-tag',
-      '/story/web-core/ui/tag/ui-tertiary-tag',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
     '/story/web-core/ui/task-item/ui-task-item': RouteRecordInfo<
       '/story/web-core/ui/task-item/ui-task-item',
       '/story/web-core/ui/task-item/ui-task-item',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
-    '/story/web-core/ui/task-list/ui-task-list': RouteRecordInfo<
-      '/story/web-core/ui/task-list/ui-task-list',
-      '/story/web-core/ui/task-list/ui-task-list',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -947,13 +1284,6 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/story/web-core/ui/top-bottom-table/ui-top-bottom-table': RouteRecordInfo<
-      '/story/web-core/ui/top-bottom-table/ui-top-bottom-table',
-      '/story/web-core/ui/top-bottom-table/ui-top-bottom-table',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
     '/story/web-core/ui/tree-item-label/ui-tree-item-label': RouteRecordInfo<
       '/story/web-core/ui/tree-item-label/ui-tree-item-label',
       '/story/web-core/ui/tree-item-label/ui-tree-item-label',
@@ -971,6 +1301,34 @@ declare module 'vue-router/auto-routes' {
     '/story/web-core/ui/user-logo/user-logo': RouteRecordInfo<
       '/story/web-core/ui/user-logo/user-logo',
       '/story/web-core/ui/user-logo/user-logo',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/vif/[uuid]': RouteRecordInfo<
+      '/vif/[uuid]',
+      '/vif/:uuid',
+      { uuid: ParamValue<true> },
+      { uuid: ParamValue<false> },
+      | '/vif/[uuid]/general'
+    >,
+    '/vif/[uuid]/general': RouteRecordInfo<
+      '/vif/[uuid]/general',
+      '/vif/:uuid/general',
+      { uuid: ParamValue<true> },
+      { uuid: ParamValue<false> },
+      | never
+    >,
+    '/vif/edit': RouteRecordInfo<
+      '/vif/edit',
+      '/vif/edit',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/vif/new': RouteRecordInfo<
+      '/vif/new',
+      '/vif/new',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -1090,6 +1448,7 @@ declare module 'vue-router/auto-routes' {
         | '/host/[uuid]/console'
         | '/host/[uuid]/dashboard'
         | '/host/[uuid]/network'
+        | '/host/[uuid]/stats'
         | '/host/[uuid]/storage'
         | '/host/[uuid]/system'
         | '/host/[uuid]/tasks'
@@ -1112,6 +1471,12 @@ declare module 'vue-router/auto-routes' {
     'src/pages/host/[uuid]/network.vue': {
       routes:
         | '/host/[uuid]/network'
+      views:
+        | never
+    }
+    'src/pages/host/[uuid]/stats.vue': {
+      routes:
+        | '/host/[uuid]/stats'
       views:
         | never
     }
@@ -1304,6 +1669,12 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/stories/web-core/action-button/vts-action-button.story.vue': {
+      routes:
+        | '/story/web-core/action-button/vts-action-button'
+      views:
+        | never
+    }
     'src/stories/web-core/banner/vts-banner.story.vue': {
       routes:
         | '/story/web-core/banner/vts-banner'
@@ -1322,6 +1693,12 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/stories/web-core/card/vts-card-row-list.story.vue': {
+      routes:
+        | '/story/web-core/card/vts-card-row-list'
+      views:
+        | never
+    }
     'src/stories/web-core/cell-object/vts-cell-object.story.vue': {
       routes:
         | '/story/web-core/cell-object/vts-cell-object'
@@ -1337,6 +1714,12 @@ declare module 'vue-router/auto-routes' {
     'src/stories/web-core/code-snippet/vts-code-snippet.story.vue': {
       routes:
         | '/story/web-core/code-snippet/vts-code-snippet'
+      views:
+        | never
+    }
+    'src/stories/web-core/collapsed-tags-list/vts-collapsed-tags-list.story.vue': {
+      routes:
+        | '/story/web-core/collapsed-tags-list/vts-collapsed-tags-list'
       views:
         | never
     }
@@ -1361,6 +1744,36 @@ declare module 'vue-router/auto-routes' {
     'src/stories/web-core/dropdown-title/vts-dropdown-title.story.vue': {
       routes:
         | '/story/web-core/dropdown-title/vts-dropdown-title'
+      views:
+        | never
+    }
+    'src/stories/web-core/file-input/vts-file-input.story.vue': {
+      routes:
+        | '/story/web-core/file-input/vts-file-input'
+      views:
+        | never
+    }
+    'src/stories/web-core/file-uploader-container/vts-file-uploader-container.story.vue': {
+      routes:
+        | '/story/web-core/file-uploader-container/vts-file-uploader-container'
+      views:
+        | never
+    }
+    'src/stories/web-core/form-error-summary/vts-form-error-summary.story.vue': {
+      routes:
+        | '/story/web-core/form-error-summary/vts-form-error-summary'
+      views:
+        | never
+    }
+    'src/stories/web-core/head-bar/vts-head-bar-actions.story.vue': {
+      routes:
+        | '/story/web-core/head-bar/vts-head-bar-actions'
+      views:
+        | never
+    }
+    'src/stories/web-core/inline-parts/vts-inline-parts.story.vue': {
+      routes:
+        | '/story/web-core/inline-parts/vts-inline-parts'
       views:
         | never
     }
@@ -1400,9 +1813,69 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/stories/web-core/menu/vts-action-items.story.vue': {
+      routes:
+        | '/story/web-core/menu/vts-action-items'
+      views:
+        | never
+    }
+    'src/stories/web-core/menu/vts-change-state-menu.story.vue': {
+      routes:
+        | '/story/web-core/menu/vts-change-state-menu'
+      views:
+        | never
+    }
+    'src/stories/web-core/menu/vts-change-state-menu-item.story.vue': {
+      routes:
+        | '/story/web-core/menu/vts-change-state-menu-item'
+      views:
+        | never
+    }
+    'src/stories/web-core/menu/vts-menu-title.story.vue': {
+      routes:
+        | '/story/web-core/menu/vts-menu-title'
+      views:
+        | never
+    }
+    'src/stories/web-core/menu/vts-mobile-menu.story.vue': {
+      routes:
+        | '/story/web-core/menu/vts-mobile-menu'
+      views:
+        | never
+    }
+    'src/stories/web-core/menu/vts-responsive-menu.story.vue': {
+      routes:
+        | '/story/web-core/menu/vts-responsive-menu'
+      views:
+        | never
+    }
+    'src/stories/web-core/middle-ellipsis/vts-middle-ellipsis.story.vue': {
+      routes:
+        | '/story/web-core/middle-ellipsis/vts-middle-ellipsis'
+      views:
+        | never
+    }
+    'src/stories/web-core/modal/vts-error-modal.story.vue': {
+      routes:
+        | '/story/web-core/modal/vts-error-modal'
+      views:
+        | never
+    }
+    'src/stories/web-core/number-input/vts-number-input.story.vue': {
+      routes:
+        | '/story/web-core/number-input/vts-number-input'
+      views:
+        | never
+    }
     'src/stories/web-core/object-icon/vts-object-icon.story.vue': {
       routes:
         | '/story/web-core/object-icon/vts-object-icon'
+      views:
+        | never
+    }
+    'src/stories/web-core/object-off-hero/vts-object-off-hero.story.vue': {
+      routes:
+        | '/story/web-core/object-off-hero/vts-object-off-hero'
       views:
         | never
     }
@@ -1430,6 +1903,12 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/stories/web-core/panel/vts-side-panel.story.vue': {
+      routes:
+        | '/story/web-core/panel/vts-side-panel'
+      views:
+        | never
+    }
     'src/stories/web-core/resources/vts-resource.story.vue': {
       routes:
         | '/story/web-core/resources/vts-resource'
@@ -1439,6 +1918,18 @@ declare module 'vue-router/auto-routes' {
     'src/stories/web-core/resources/vts-resources.story.vue': {
       routes:
         | '/story/web-core/resources/vts-resources'
+      views:
+        | never
+    }
+    'src/stories/web-core/select/vts-detailed-option.story.vue': {
+      routes:
+        | '/story/web-core/select/vts-detailed-option'
+      views:
+        | never
+    }
+    'src/stories/web-core/select/vts-dropdown-select.story.vue': {
+      routes:
+        | '/story/web-core/select/vts-dropdown-select'
       views:
         | never
     }
@@ -1460,9 +1951,27 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/stories/web-core/stats-charts/vts-stats-charts.story.vue': {
+      routes:
+        | '/story/web-core/stats-charts/vts-stats-charts'
+      views:
+        | never
+    }
+    'src/stories/web-core/stats-layout/vts-stats-layout.story.vue': {
+      routes:
+        | '/story/web-core/stats-layout/vts-stats-layout'
+      views:
+        | never
+    }
     'src/stories/web-core/status/vts-status.story.vue': {
       routes:
         | '/story/web-core/status/vts-status'
+      views:
+        | never
+    }
+    'src/stories/web-core/success-state-hero/vts-success-state-hero.story.vue': {
+      routes:
+        | '/story/web-core/success-state-hero/vts-success-state-hero'
       views:
         | never
     }
@@ -1490,6 +1999,30 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/stories/web-core/tag/vts-tag.story.vue': {
+      routes:
+        | '/story/web-core/tag/vts-tag'
+      views:
+        | never
+    }
+    'src/stories/web-core/tag-select/vts-tag-select.story.vue': {
+      routes:
+        | '/story/web-core/tag-select/vts-tag-select'
+      views:
+        | never
+    }
+    'src/stories/web-core/tags-input/vts-tags-input.story.vue': {
+      routes:
+        | '/story/web-core/tags-input/vts-tags-input'
+      views:
+        | never
+    }
+    'src/stories/web-core/task/vts-task-list.story.vue': {
+      routes:
+        | '/story/web-core/task/vts-task-list'
+      views:
+        | never
+    }
     'src/stories/web-core/tree/vts-tree-item.story.vue': {
       routes:
         | '/story/web-core/tree/vts-tree-item'
@@ -1511,6 +2044,18 @@ declare module 'vue-router/auto-routes' {
     'src/stories/web-core/tree/vts-tree-loading-item.story.vue': {
       routes:
         | '/story/web-core/tree/vts-tree-loading-item'
+      views:
+        | never
+    }
+    'src/stories/web-core/tree/vts-tree-search.story.vue': {
+      routes:
+        | '/story/web-core/tree/vts-tree-search'
+      views:
+        | never
+    }
+    'src/stories/web-core/ui/accordion/ui-accordion.story.vue': {
+      routes:
+        | '/story/web-core/ui/accordion/ui-accordion'
       views:
         | never
     }
@@ -1622,6 +2167,12 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/stories/web-core/ui/column-header/ui-column-header.story.vue': {
+      routes:
+        | '/story/web-core/ui/column-header/ui-column-header'
+      views:
+        | never
+    }
     'src/stories/web-core/ui/counter/ui-counter.story.vue': {
       routes:
         | '/story/web-core/ui/counter/ui-counter'
@@ -1664,9 +2215,39 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/stories/web-core/ui/file-item/ui-file-item.story.vue': {
+      routes:
+        | '/story/web-core/ui/file-item/ui-file-item'
+      views:
+        | never
+    }
+    'src/stories/web-core/ui/file-list/ui-file-list.story.vue': {
+      routes:
+        | '/story/web-core/ui/file-list/ui-file-list'
+      views:
+        | never
+    }
+    'src/stories/web-core/ui/file-uploader/ui-file-uploader.story.vue': {
+      routes:
+        | '/story/web-core/ui/file-uploader/ui-file-uploader'
+      views:
+        | never
+    }
+    'src/stories/web-core/ui/group-subcategory/ui-group-subcategory.story.vue': {
+      routes:
+        | '/story/web-core/ui/group-subcategory/ui-group-subcategory'
+      views:
+        | never
+    }
     'src/stories/web-core/ui/head-bar/ui-head-bar.story.vue': {
       routes:
         | '/story/web-core/ui/head-bar/ui-head-bar'
+      views:
+        | never
+    }
+    'src/stories/web-core/ui/image-radio-button/ui-image-radio-button.story.vue': {
+      routes:
+        | '/story/web-core/ui/image-radio-button/ui-image-radio-button'
       views:
         | never
     }
@@ -1685,6 +2266,12 @@ declare module 'vue-router/auto-routes' {
     'src/stories/web-core/ui/input/ui-textarea.story.vue': {
       routes:
         | '/story/web-core/ui/input/ui-textarea'
+      views:
+        | never
+    }
+    'src/stories/web-core/ui/input-tag/ui-input-tag.story.vue': {
+      routes:
+        | '/story/web-core/ui/input-tag/ui-input-tag'
       views:
         | never
     }
@@ -1712,6 +2299,12 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/stories/web-core/ui/link-list/ui-link-list.story.vue': {
+      routes:
+        | '/story/web-core/ui/link-list/ui-link-list'
+      views:
+        | never
+    }
     'src/stories/web-core/ui/log-entry-viewer/ui-log-entry-viewer.story.vue': {
       routes:
         | '/story/web-core/ui/log-entry-viewer/ui-log-entry-viewer'
@@ -1724,15 +2317,33 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/stories/web-core/ui/menu-item/ui-menu-item.story.vue': {
+      routes:
+        | '/story/web-core/ui/menu-item/ui-menu-item'
+      views:
+        | never
+    }
     'src/stories/web-core/ui/modal/ui-modal.story.vue': {
       routes:
         | '/story/web-core/ui/modal/ui-modal'
       views:
         | never
     }
+    'src/stories/web-core/ui/numbered-stepper/ui-numbered-stepper.story.vue': {
+      routes:
+        | '/story/web-core/ui/numbered-stepper/ui-numbered-stepper'
+      views:
+        | never
+    }
     'src/stories/web-core/ui/object-link/ui-object-link.story.vue': {
       routes:
         | '/story/web-core/ui/object-link/ui-object-link'
+      views:
+        | never
+    }
+    'src/stories/web-core/ui/overridden/ui-overridden.story.vue': {
+      routes:
+        | '/story/web-core/ui/overridden/ui-overridden'
       views:
         | never
     }
@@ -1745,6 +2356,12 @@ declare module 'vue-router/auto-routes' {
     'src/stories/web-core/ui/panel-card/ui-panel-card.story.vue': {
       routes:
         | '/story/web-core/ui/panel-card/ui-panel-card'
+      views:
+        | never
+    }
+    'src/stories/web-core/ui/panel-card-title/ui-panel-card-title.story.vue': {
+      routes:
+        | '/story/web-core/ui/panel-card-title/ui-panel-card-title'
       views:
         | never
     }
@@ -1772,9 +2389,27 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/stories/web-core/ui/rich-checkbox/ui-rich-checkbox.story.vue': {
+      routes:
+        | '/story/web-core/ui/rich-checkbox/ui-rich-checkbox'
+      views:
+        | never
+    }
+    'src/stories/web-core/ui/rich-checkbox-group/ui-rich-checkbox-group.story.vue': {
+      routes:
+        | '/story/web-core/ui/rich-checkbox-group/ui-rich-checkbox-group'
+      views:
+        | never
+    }
     'src/stories/web-core/ui/rich-radio-button/ui-rich-radio-button.story.vue': {
       routes:
         | '/story/web-core/ui/rich-radio-button/ui-rich-radio-button'
+      views:
+        | never
+    }
+    'src/stories/web-core/ui/rich-radio-button-group/ui-rich-radio-button-group.story.vue': {
+      routes:
+        | '/story/web-core/ui/rich-radio-button-group/ui-rich-radio-button-group'
       views:
         | never
     }
@@ -1808,9 +2443,33 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
+    'src/stories/web-core/ui/table-controls-bar/ui-table-controls-bar.story.vue': {
+      routes:
+        | '/story/web-core/ui/table-controls-bar/ui-table-controls-bar'
+      views:
+        | never
+    }
     'src/stories/web-core/ui/table-pagination/ui-table-pagination.story.vue': {
       routes:
         | '/story/web-core/ui/table-pagination/ui-table-pagination'
+      views:
+        | never
+    }
+    'src/stories/web-core/ui/table-properties/ui-table-properties.story.vue': {
+      routes:
+        | '/story/web-core/ui/table-properties/ui-table-properties'
+      views:
+        | never
+    }
+    'src/stories/web-core/ui/table-selection/ui-table-selection.story.vue': {
+      routes:
+        | '/story/web-core/ui/table-selection/ui-table-selection'
+      views:
+        | never
+    }
+    'src/stories/web-core/ui/tag/ui-label-value-tag.story.vue': {
+      routes:
+        | '/story/web-core/ui/tag/ui-label-value-tag'
       views:
         | never
     }
@@ -1826,21 +2485,9 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
-    'src/stories/web-core/ui/tag/ui-tertiary-tag.story.vue': {
-      routes:
-        | '/story/web-core/ui/tag/ui-tertiary-tag'
-      views:
-        | never
-    }
     'src/stories/web-core/ui/task-item/ui-task-item.story.vue': {
       routes:
         | '/story/web-core/ui/task-item/ui-task-item'
-      views:
-        | never
-    }
-    'src/stories/web-core/ui/task-list/ui-task-list.story.vue': {
-      routes:
-        | '/story/web-core/ui/task-list/ui-task-list'
       views:
         | never
     }
@@ -1862,12 +2509,6 @@ declare module 'vue-router/auto-routes' {
       views:
         | never
     }
-    'src/stories/web-core/ui/top-bottom-table/ui-top-bottom-table.story.vue': {
-      routes:
-        | '/story/web-core/ui/top-bottom-table/ui-top-bottom-table'
-      views:
-        | never
-    }
     'src/stories/web-core/ui/tree-item-label/ui-tree-item-label.story.vue': {
       routes:
         | '/story/web-core/ui/tree-item-label/ui-tree-item-label'
@@ -1883,6 +2524,31 @@ declare module 'vue-router/auto-routes' {
     'src/stories/web-core/ui/user-logo/user-logo.story.vue': {
       routes:
         | '/story/web-core/ui/user-logo/user-logo'
+      views:
+        | never
+    }
+    'src/pages/vif/[uuid].vue': {
+      routes:
+        | '/vif/[uuid]'
+        | '/vif/[uuid]/general'
+      views:
+        | 'default'
+    }
+    'src/pages/vif/[uuid]/general.vue': {
+      routes:
+        | '/vif/[uuid]/general'
+      views:
+        | never
+    }
+    'src/pages/vif/edit.vue': {
+      routes:
+        | '/vif/edit'
+      views:
+        | never
+    }
+    'src/pages/vif/new.vue': {
+      routes:
+        | '/vif/new'
       views:
         | never
     }

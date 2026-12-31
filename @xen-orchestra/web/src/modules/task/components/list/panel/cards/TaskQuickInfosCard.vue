@@ -1,18 +1,45 @@
 <template>
   <UiPanelCard class="task-quick-infos-card">
-    <UiCardTitle v-if="nameParts !== undefined || task.properties.name !== undefined" class="text-ellipsis">
-      <div v-if="nameParts" class="title">
-        <VtsIcon name="fa:bars-progress" size="medium" />
-        <template v-for="(part, index) in nameParts" :key="index">
-          <UiLink size="small" :to="part.to">{{ part.text }}</UiLink>
+    <UiPanelCardTitle
+      :id="task.id"
+      size="medium"
+      :label="task.properties.name"
+      :icon="task.properties.name !== undefined ? 'fa:bars-progress' : undefined"
+    >
+      <template v-if="nameParts" #label>
+        <span>
+          <template v-for="(part, index) in nameParts" :key="index">
+            <UiLink
+              v-if="part.to !== undefined || part.icon !== undefined"
+              class="object"
+              size="small"
+              :to="part.to"
+              :icon="part.icon"
+            >
+              {{ part.text }}
+            </UiLink>
+            <template v-else>{{ part.text }}</template>
+          </template>
+        </span>
+      </template>
+    </UiPanelCardTitle>
+    <VtsCardRowList class="content">
+      <VtsCardRowKeyValue v-if="object !== undefined">
+        <template #key>{{ t('object') }}</template>
+        <template #value>
+          <UiLink size="small" :to="object.to" :icon="object.icon">{{ object.text }}</UiLink>
         </template>
-      </div>
-      <UiLink v-else size="small" icon="fa:bars-progress">
-        {{ task.properties.name }}
-      </UiLink>
-    </UiCardTitle>
-    <VtsCardObjectTitle :id="task.id" />
-    <div class="content">
+        <template v-if="!object.isUnknown" #addons>
+          <VtsCopyButton :value="object.text" />
+        </template>
+      </VtsCardRowKeyValue>
+      <VtsCardRowKeyValue v-if="objectId !== undefined">
+        <template #key>{{ t('object-id') }}</template>
+        <template #value>{{ objectId }}</template>
+        <template #addons>
+          <VtsCopyButton :value="objectId" />
+        </template>
+      </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>
         <template #key>{{ t('task-type') }}</template>
         <template #value>
@@ -46,7 +73,14 @@
           {{ formattedEndDate }}
         </template>
       </VtsCardRowKeyValue>
-
+      <VtsCardRowKeyValue v-if="formattedSize !== undefined">
+        <template #key>{{ t('size') }}</template>
+        <template #value>{{ formattedSize }}</template>
+      </VtsCardRowKeyValue>
+      <VtsCardRowKeyValue v-if="formattedSpeed !== undefined">
+        <template #key>{{ task.status === 'pending' ? t('reading-speed') : t('average-reading-speed') }}</template>
+        <template #value>{{ formattedSpeed }}</template>
+      </VtsCardRowKeyValue>
       <VtsCardRowKeyValue>
         <template #key>{{ t('status') }}</template>
         <template #value>
@@ -60,27 +94,30 @@
           <UiCircleProgressBar :accent="progressAccent" size="small" :value="progress" />
         </template>
       </VtsCardRowKeyValue>
-    </div>
+    </VtsCardRowList>
   </UiPanelCard>
 </template>
 
 <script lang="ts" setup>
 import { useXoTaskNameResolver } from '@/modules/task/composables/xo-task-name-resolver.composable.ts'
 import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
-import { getTaskAccents } from '@/modules/task/utils/xo-task.util.ts'
+import { getTaskObjectId } from '@/modules/task/utils/xo-task-object.util.ts'
+import { getTaskAccents, getTaskAverageReadingSpeed, getTaskReadingSpeed } from '@/modules/task/utils/xo-task.util.ts'
 import { useXoUserResource } from '@/modules/user/remote-resources/use-xo-user.ts'
 import VtsCardRowKeyValue from '@core/components/card/VtsCardRowKeyValue.vue'
-import VtsCardObjectTitle from '@core/components/card-object-title/VtsCardObjectTitle.vue'
+import VtsCardRowList from '@core/components/card/VtsCardRowList.vue'
 import VtsCopyButton from '@core/components/copy-button/VtsCopyButton.vue'
-import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import VtsTag from '@core/components/tag/VtsTag.vue'
-import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
 import UiCircleProgressBar from '@core/components/ui/circle-progress-bar/UiCircleProgressBar.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import UiPanelCard from '@core/components/ui/panel-card/UiPanelCard.vue'
+import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
 import UiTag from '@core/components/ui/tag/UiTag.vue'
 import UiTagsList from '@core/components/ui/tag/UiTagsList.vue'
 import UiUserLogo from '@core/components/ui/user-logo/UiUserLogo.vue'
+import { formatSize } from '@core/utils/size.util.ts'
+import { formatSpeed } from '@core/utils/speed.util.ts'
+import { formatDateTime } from '@core/utils/time.util.ts'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -88,11 +125,15 @@ const { task } = defineProps<{
   task: FrontXoTask
 }>()
 
-const { t, d } = useI18n()
+const { t } = useI18n()
 
-const { resolveTaskName } = useXoTaskNameResolver()
+const { resolveTaskObject, resolveUuidsInName } = useXoTaskNameResolver()
 
-const nameParts = computed(() => (task.properties.name ? resolveTaskName(task.properties.name) : undefined))
+const nameParts = computed(() => (task.properties.name ? resolveUuidsInName(task.properties.name) : undefined))
+
+const object = computed(() => resolveTaskObject(task.properties))
+
+const objectId = computed(() => getTaskObjectId(task.properties))
 
 const { user } = useXoUserResource({}, () => task.properties.userId)
 
@@ -109,10 +150,17 @@ const progress = computed(() => {
   return task.properties.progress ?? 100
 })
 
-const formattedStartDate = computed(() => d(task.start, { dateStyle: 'short', timeStyle: 'medium' }))
+// backup writers return `{ size }` in bytes as task result
+const formattedSize = computed(() => {
+  const size = task.result?.size
+
+  return typeof size === 'number' ? formatSize(size, 2) : undefined
+})
+
+const formattedStartDate = computed(() => formatDateTime(task.start))
 const formattedEndDate = computed(() => {
   if (task.end) {
-    return d(task.end, { dateStyle: 'short', timeStyle: 'medium' })
+    return formatDateTime(task.end)
   }
 
   const progress = task.properties.progress
@@ -121,29 +169,30 @@ const formattedEndDate = computed(() => {
     return '-'
   }
 
-  // TODO need to be improved and test with real data...
+  // progress is a percentage (0-100), not a ratio
   const elapsed = Date.now() - task.start
-  const estimatedTotal = elapsed / progress
+  const estimatedTotal = (elapsed * 100) / progress
   const endTimestamp = task.start + estimatedTotal
 
-  return d(endTimestamp, 'datetime_short')
+  return formatDateTime(endTimestamp)
+})
+
+// reading speed of the sources (disks, XVA) still read by this task and its subtasks, each source counted once whatever
+// the number of targets: this is not the writing speed. Once the task has ended, this is its average reading speed
+const formattedSpeed = computed(() => {
+  const bytesPerSecond = getTaskReadingSpeed(task) ?? getTaskAverageReadingSpeed(task)
+
+  return bytesPerSecond !== undefined ? formatSpeed(bytesPerSecond) : undefined
 })
 </script>
 
 <style scoped lang="postcss">
 .task-quick-infos-card {
-  .title {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.8rem;
-    align-items: center;
+  .object {
+    margin-inline-start: 0.8rem;
   }
 
   .content {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-
     .user {
       display: flex;
       align-items: center;

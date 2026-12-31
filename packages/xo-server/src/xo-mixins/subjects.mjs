@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
 import filter from 'lodash/filter.js'
+import uniqBy from 'lodash/uniqBy.js'
 import { createLogger } from '@xen-orchestra/log'
+import Obfuscate from '@vates/obfuscate'
 import { ignoreErrors } from 'promise-toolbox'
 import { hash, needsRehash, verify } from 'hashy'
 import { invalidCredentials, noSuchObject, objectAlreadyExists } from 'xo-common/api-errors.js'
 
 import * as XenStore from '../_XenStore.mjs'
 import { Groups } from '../models/group.mjs'
-import { Users } from '../models/user.mjs'
-import { forEach, isEmpty, lightSet } from '../utils.mjs'
+import { UNIQUE_FIELDS, Users } from '../models/user.mjs'
+import { forEach, isEmpty, lightSet, noop } from '../utils.mjs'
 
 /**
  * @typedef {import('@vates/types').XoApp} XoApp
@@ -20,6 +22,8 @@ const log = createLogger('xo:xo-mixins:subjects')
 
 const addToArraySet = (set, value) => (set !== undefined ? (set.includes(value) ? set : set.concat(value)) : [value])
 const removeFromArraySet = (set, value) => set && filter(set, current => current !== value)
+
+const onCacheInvalidationError = error => log.warn('failed to invalidate the object filter cache', { error })
 
 // ===================================================================
 
@@ -37,6 +41,18 @@ export default class {
         indexes: ['name'],
         crypto: app.cryptoCredentials,
       }))
+
+      for (const event of ['add', 'update']) {
+        groupsDb.on(event, groups => {
+          for (const group of groups) {
+            for (const userId of group.users ?? []) {
+              app.clearObjectFilterCache(userId).catch(onCacheInvalidationError)
+            }
+          }
+        })
+      }
+      groupsDb.on('remove', () => app.clearObjectFilterCache().catch(onCacheInvalidationError))
+
       app.hooks.emit('registerCollection', {
         collection: groupsDb,
         type: 'group',
@@ -45,13 +61,27 @@ export default class {
       const usersDb = (this._users = new Users({
         connection: redis,
         namespace: 'user',
-        indexes: ['email'],
+        indexes: UNIQUE_FIELDS,
         crypto: app.cryptoCredentials,
       }))
+
+      for (const event of ['add', 'update']) {
+        usersDb.on(event, models => {
+          for (const model of models) {
+            app.clearObjectFilterCache(model.id).catch(onCacheInvalidationError)
+          }
+        })
+      }
+      usersDb.on('remove', userIds => {
+        for (const userId of userIds) {
+          app.clearObjectFilterCache(userId).catch(onCacheInvalidationError)
+        }
+      })
+
       app.hooks.emit('registerCollection', {
         collection: usersDb,
         type: 'user',
-        decorate: user => this.#normalizeUser(user, { obfuscatePassword: true }),
+        decorate: user => this.#normalizeUser(user, { obfuscate: true }),
       })
 
       app.addConfigManager(
@@ -60,16 +90,21 @@ export default class {
         groups => groupsDb.update(groups),
         ['users']
       )
+      const findConflictUsers = async user => {
+        const matches = await Promise.all(
+          UNIQUE_FIELDS.filter(field => user[field] != null).map(field => usersDb.get({ [field]: user[field] }))
+        )
+        return uniqBy(matches.flat(), 'id').filter(({ id }) => id !== user.id)
+      }
       app.addConfigManager(
         'users',
         () => usersDb.get(),
         users =>
           Promise.all(
             users.map(async user => {
-              const userId = user.id
-              const conflictUsers = await usersDb.get({ email: user.email })
+              const conflictUsers = await findConflictUsers(user)
               if (!isEmpty(conflictUsers)) {
-                await Promise.all(conflictUsers.map(({ id }) => id !== userId && this.deleteUser(id)))
+                await Promise.all(conflictUsers.map(({ id }) => this.deleteUser(id)))
               }
               return usersDb.update(user)
             })
@@ -110,17 +145,8 @@ export default class {
 
     const aclV2Roles = await this._app.getAclV2UserRoles(id, { bypassAuthorization: true, fromGroup: false })
 
-    await this._users.remove(id)
-
     // Remove tokens of user.
-    this._app
-      .getAuthenticationTokensForUser(id)
-      .then(tokens => {
-        forEach(tokens, token => {
-          this._app.deleteAuthenticationToken(id)::ignoreErrors()
-        })
-      })
-      ::ignoreErrors()
+    await this._app.deleteAuthenticationTokens({ filter: { user_id: id } }).catch(noop)
 
     // Remove ACLs for this user.
     this._app.getAclsForSubject(id).then(acls => {
@@ -140,6 +166,8 @@ export default class {
         ::ignoreErrors()
     })
 
+    await this._users.remove(id)
+
     for (const connection of this._app.apiConnections) {
       if (connection.get('user_id', undefined) === id) {
         connection.close()
@@ -154,20 +182,33 @@ export default class {
   async updateUser(
     id,
     {
-      // TODO: remove
       email,
-
       authProviders,
+      firstname,
+      lastname,
+      // kept for historical reasons
       name = email,
       password,
       permission,
       preferences,
+      username,
     }
   ) {
     const user = await this.getUser(id)
 
+    name = name?.trim()
     if (name) {
       user.name = name
+    }
+    if (firstname !== undefined) {
+      user.firstname = firstname
+    }
+    if (lastname !== undefined) {
+      user.lastname = lastname
+    }
+    username = username?.trim()
+    if (username) {
+      user.username = username
     }
     if (permission) {
       user.permission = permission
@@ -177,7 +218,7 @@ export default class {
     }
 
     const newPreferences = { ...user.preferences }
-    forEach(preferences, (value, name) => {
+    forEach(Obfuscate.merge(preferences, user.preferences), (value, name) => {
       if (value == null) {
         delete newPreferences[name]
       } else {
@@ -214,22 +255,10 @@ export default class {
       throw new Error('current user cannot be without password and auth providers')
     }
 
-    // TODO: remove
     user.email = user.name
     delete user.name
 
-    try {
-      await this._users.update(user)
-    } catch (error) {
-      if (error.message === `the user ${user.email} already exists`) {
-        const existingUser = await this._users.first({ email: user.email })
-        throw objectAlreadyExists({
-          objectId: existingUser.id,
-          objectType: 'user',
-        })
-      }
-      throw error
-    }
+    await this._users.update(user)
   }
 
   // Merge this method in getUser() when plain objects.
@@ -244,21 +273,29 @@ export default class {
 
   // TODO: this method will no longer be async when users are
   // integrated to the main collection.
-  async getUser(id, { obfuscatePassword = false } = {}) {
+  async getUser(id, { obfuscate = false } = {}) {
     const user = await this._getUser(id)
 
-    return this.#normalizeUser(user, { obfuscatePassword })
+    return this.#normalizeUser(user, { obfuscate })
   }
 
-  #normalizeUser(user, { obfuscatePassword = false } = {}) {
-    const normalizedUser = { ...user }
+  #normalizeUser(user, { obfuscate = false } = {}) {
+    const normalizedUser = obfuscate ? structuredClone(user) : { ...user }
 
-    if (normalizedUser.pw_hash !== undefined && obfuscatePassword) {
-      normalizedUser.pw_hash = '***obfuscated***'
+    if (obfuscate) {
+      if (normalizedUser.pw_hash !== undefined) {
+        normalizedUser.pw_hash = Obfuscate.OBFUSCATED_VALUE
+      }
+
+      if (normalizedUser.preferences.otp !== undefined) {
+        normalizedUser.preferences.otp = Obfuscate.OBFUSCATED_VALUE
+      }
+
+      if (normalizedUser.preferences.xsCredentials?.apikey !== undefined) {
+        normalizedUser.preferences.xsCredentials.apikey = Obfuscate.OBFUSCATED_VALUE
+      }
     }
 
-    // TODO: remove when no longer the email property has been
-    // completely eradicated.
     if (!('name' in user)) {
       normalizedUser.name = user.email
     }
@@ -266,17 +303,16 @@ export default class {
     return normalizedUser
   }
 
-  async getAllUsers({ obfuscatePassword = false } = {}) {
+  async getAllUsers({ obfuscate = false } = {}) {
     const users = await this._users.get()
 
     return users.map(user => {
-      return this.#normalizeUser(user, { obfuscatePassword })
+      return this.#normalizeUser(user, { obfuscate })
     })
   }
 
-  async getUserByName(username, returnNullIfMissing) {
-    // TODO: change `email` by `username`.
-    const user = await this._users.first({ email: username })
+  async getUserByName(name, returnNullIfMissing) {
+    const user = await this._users.first({ email: name })
     if (user !== undefined) {
       return this.#normalizeUser(user)
     }
@@ -285,7 +321,7 @@ export default class {
       return null
     }
 
-    throw noSuchObject(username, 'user')
+    throw noSuchObject(name, 'user')
   }
 
   async registerUser() {
@@ -309,15 +345,15 @@ export default class {
     // Get the XO user bound to the provider's user
     let user = users.find(user => user.authProviders?.[providerId]?.id === id)
 
-    // If that XO user doesn't exist or doesn't have the correct username, there
-    // is a chance that there is another XO user that already has that username
+    // If that XO user doesn't exist or doesn't have the correct name, there
+    // is a chance that there is another XO user that already has that name
     let conflictingUser
     if (user?.email !== name) {
       conflictingUser = users.find(user => user.email === name)
 
       if (conflictingUser !== undefined) {
         if (!this._app.config.get('authentication.mergeProvidersUsers')) {
-          throw new Error(`User with username ${name} already exists`)
+          throw new Error(`User with name ${name} already exists`)
         }
         if (user !== undefined) {
           // TODO: merge `conflictingUser` into `user` and delete
@@ -342,7 +378,7 @@ export default class {
         authProviders: { [providerId]: { id, data } },
       })
     } else {
-      // If the user has more than 1 auth provider: don't update the username to
+      // If the user has more than 1 auth provider: don't update the name to
       // avoid conflicts
       await this.updateUser(user.id, {
         name:
@@ -383,6 +419,12 @@ export default class {
     }
 
     return true
+  }
+
+  // fields synchronized users should not be able to modify
+  getUserIdentityFields() {
+    // returning both name and email for convenience though they are the same value
+    return ['email', 'firstname', 'lastname', 'name', 'password', 'username']
   }
 
   // -----------------------------------------------------------------

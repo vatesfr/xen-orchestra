@@ -1,6 +1,9 @@
 import { useXoHostCollection } from '@/modules/host/remote-resources/use-xo-host-collection.ts'
+import { useXoNetworkCollection } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
 import { xoPifArg } from '@/modules/pif/jobs/xo-pif-args.ts'
-import type { FrontXoPif } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
+import { type FrontXoPif, pifFields } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
+import { MANAGEMENT_MTU } from '@/modules/pif/utils/xo-pif.util.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
@@ -23,6 +26,8 @@ export const useXoPifManagementReconfigureJob = defineJob('pif.management-reconf
   const { t } = useI18n()
   const { monitorTask } = useXoTaskUtils()
   const { getHostById } = useXoHostCollection()
+  const { getNetworkById } = useXoNetworkCollection()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(pif: FrontXoPif) {
@@ -35,13 +40,15 @@ export const useXoPifManagementReconfigureJob = defineJob('pif.management-reconf
     },
 
     validate: (isRunning, pif: FrontXoPif | undefined) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:pif-management-reconfigure:in-progress'))
+      }
+
       if (!pif) {
         throw new JobError(t('job:arg:missing-payload'))
       }
 
-      if (isRunning) {
-        throw new JobRunningError(t('job:pif-management-reconfigure:in-progress'))
-      }
+      requirePrivilege({ resource: 'pif', action: 'update:management', objects: pif, knownFields: pifFields })
 
       const host = getHostById(pif.$host)
 
@@ -51,6 +58,12 @@ export const useXoPifManagementReconfigureJob = defineJob('pif.management-reconf
 
       if (pif.management) {
         throw new JobError(t('job:pif-management-reconfigure:current-pif'))
+      }
+
+      const network = getNetworkById(pif.$network)
+
+      if (network?.MTU !== MANAGEMENT_MTU) {
+        throw new JobError(t('job:pif-management-reconfigure:invalid-mtu', { mtu: MANAGEMENT_MTU }))
       }
 
       if (!hasIpConfiguration(pif)) {

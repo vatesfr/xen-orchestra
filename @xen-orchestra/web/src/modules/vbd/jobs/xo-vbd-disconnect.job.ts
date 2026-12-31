@@ -1,16 +1,18 @@
 import { xoVbdsArg } from '@/modules/vbd/jobs/xo-vbd-args.ts'
-import type { FrontXoVbd } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
-import { xoVmArg } from '@/modules/vm/jobs/xo-vm-args.ts'
+import { type FrontXoVbd, vbdFields } from '@/modules/vbd/remote-resources/use-xo-vbd-collection.ts'
+import { xoOptionalVmArg } from '@/modules/vm/jobs/xo-vm-args.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
+import { useJobPrivilegeRequirement } from '@/shared/composables/job-privilege-requirement.composable.ts'
 import { useXoTaskUtils } from '@/shared/composables/xo-task-utils.composable.ts'
 import { fetchPost } from '@/shared/utils/fetch.util.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { VM_POWER_STATE, type XoTask } from '@vates/types'
 import { useI18n } from 'vue-i18n'
 
-export const useXoVbdDisconnectJob = defineJob('vbd.disconnect', [xoVbdsArg, xoVmArg], () => {
+export const useXoVbdDisconnectJob = defineJob('vbd.disconnect', [xoVbdsArg, xoOptionalVmArg], () => {
   const { t } = useI18n()
   const { monitorTask } = useXoTaskUtils()
+  const { requirePrivilege } = useJobPrivilegeRequirement()
 
   return {
     async run(vbds: FrontXoVbd[]) {
@@ -31,13 +33,15 @@ export const useXoVbdDisconnectJob = defineJob('vbd.disconnect', [xoVbdsArg, xoV
     },
 
     validate: (isRunning, vbds: FrontXoVbd[], vm: FrontXoVm | undefined) => {
+      if (isRunning) {
+        throw new JobRunningError(t('job:disconnect:in-progress'))
+      }
+
       if (!vbds || vbds.length === 0) {
         throw new JobError(t('job:vbd-disconnect:missing-vbd'))
       }
 
-      if (isRunning) {
-        throw new JobRunningError(t('job:disconnect:in-progress'))
-      }
+      requirePrivilege({ resource: 'vbd', action: 'disconnect', objects: vbds, knownFields: vbdFields })
 
       if (vbds.some(vbd => !vbd.attached)) {
         throw new JobError(t('job:vbd-disconnect:vbd-disconnected'))

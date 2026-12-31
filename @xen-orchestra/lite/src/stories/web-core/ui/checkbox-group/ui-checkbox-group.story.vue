@@ -6,13 +6,20 @@
       prop('label').str().widget().preset('Label'),
       prop('info').str().widget().preset('message'),
       prop('vertical').bool().widget(),
+      prop('disabled').bool().widget().help('Disables every option of the group'),
+      prop('disabledReason').str().widget().help('Displayed with a lock icon under the messages when filled'),
       slot().help('Meant to receive a list of checkboxes component'),
       slot('label').help('Meant to receive a label UiLabel component or another component'),
       slot('info').help('Meant to receive a message info or UiInfo component or another component'),
+      slot('disabledReason').help('Meant to receive a UiInfo component or another component'),
     ]"
   >
     <UiCheckboxGroup v-bind="properties">
-      <UiCheckbox v-for="(label, index) in labels" v-bind="properties" :key="index">
+      <UiCheckbox
+        v-for="(label, index) in labels"
+        v-bind="{ ...properties, disabled: undefined, disabledReason: undefined }"
+        :key="index"
+      >
         {{ label }}
       </UiCheckbox>
     </UiCheckboxGroup>

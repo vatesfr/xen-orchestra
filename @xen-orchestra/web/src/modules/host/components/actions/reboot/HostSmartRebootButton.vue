@@ -1,9 +1,11 @@
 <template>
   <MenuItem
-    v-tooltip="!canSmartRebootHost && smartRebootHostErrorMessage"
+    v-tooltip="!canSmartRebootHost && !isSmartRebootHostRestricted && smartRebootHostErrorMessage"
+    accent="neutral"
     :disabled="!canSmartRebootHost"
     icon="action:smart-reboot"
     :busy="isSmartRebootingHost"
+    :restricted="isSmartRebootHostRestricted"
     @click="smartRebootHost()"
   >
     {{ t('action:smart-reboot') }}
@@ -29,12 +31,13 @@ const {
   canRun: canSmartRebootHost,
   isRunning: isSmartRebootingHost,
   errorMessage: smartRebootHostErrorMessage,
+  isRestricted: isSmartRebootHostRestricted,
 } = useXoHostSmartRebootJob(() => host)
 
 const { open: openActionModal } = useActionModal()
 
-async function smartRebootHost() {
-  const { event } = await openActionModal({
+function smartRebootHost() {
+  return openActionModal({
     props: {
       accent: 'info',
       action: 'smart-reboot',
@@ -42,12 +45,9 @@ async function smartRebootHost() {
       hostName: host.name_label,
       icon: 'status:info-picto',
     },
+    events: {
+      onConfirm: () => run({ detached: true }),
+    },
   })
-
-  if (event !== 'onConfirm') {
-    return
-  }
-
-  await run()
 }
 </script>

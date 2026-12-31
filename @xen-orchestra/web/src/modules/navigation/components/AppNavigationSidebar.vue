@@ -1,9 +1,9 @@
 <template>
   <VtsLayoutSidebar :side class="app-navigation-sidebar">
-    <template #header>
-      <TabList class="sidebar-tabs">
+    <template v-if="!isKnownNonAdmin" #header>
+      <TabList :label="t('navigation')" class="sidebar-tabs">
         <UiTabItem
-          :active="activeSidebarPanel === SIDEBAR_PANEL.TREEVIEW"
+          :active="displayedSidebarPanel === SIDEBAR_PANEL.TREEVIEW"
           tag="button"
           type="button"
           class="sidebar-tab"
@@ -12,7 +12,7 @@
           {{ t('treeview') }}
         </UiTabItem>
         <UiTabItem
-          :active="activeSidebarPanel === SIDEBAR_PANEL.ADMINISTRATION"
+          :active="displayedSidebarPanel === SIDEBAR_PANEL.ADMINISTRATION"
           tag="button"
           type="button"
           class="sidebar-tab"
@@ -22,13 +22,13 @@
         </UiTabItem>
       </TabList>
     </template>
-    <template v-if="activeSidebarPanel === SIDEBAR_PANEL.TREEVIEW" #subheader>
-      <SidebarSearch v-model="filter" />
+    <template v-if="displayedSidebarPanel === SIDEBAR_PANEL.TREEVIEW" #subheader>
+      <VtsTreeSearch ref="treeSearch" v-model="filter" />
     </template>
-    <template v-if="activeSidebarPanel === SIDEBAR_PANEL.TREEVIEW">
+    <template v-if="displayedSidebarPanel === SIDEBAR_PANEL.TREEVIEW">
       <VtsStateHero v-if="!isConnected && !isDevPage" format="card" type="busy" size="medium" class="loader" />
       <VtsTreeList v-else-if="!isReady">
-        <VtsTreeLoadingItem v-for="i in 5" :key="i" icon="object:pool" />
+        <VtsTreeLoadingItem v-for="i in 5" :key="i" icon="object:pool" size="small" />
       </VtsTreeList>
       <VtsStateHero v-else-if="isSearching" format="card" type="busy" size="medium" class="loader" />
       <VtsStateHero v-else-if="treeItems.length === 0" format="card" size="medium" type="no-result">
@@ -42,16 +42,21 @@
 
 <script lang="ts" setup>
 import AdministrationMenu from '@/modules/admin/components/AdministrationMenu.vue'
-import { useXoSiteTree } from '@/modules/site/composables/xo-site-tree.composable.ts'
-import SidebarSearch from '@/modules/treeview/components/SidebarSearch.vue'
+import { useNavigationTree } from '@/modules/navigation/composables/use-navigation-tree.composable.ts'
 import SiteTreeList from '@/modules/treeview/components/SiteTreeList.vue'
+import { useCurrentUserPrivileges } from '@/modules/user/composables/use-current-user-privileges.composable.ts'
+import { useXoCurrentUser } from '@/modules/user/remote-resources/use-xo-current-user.ts'
 import type { SidebarSide } from '@core/packages/sidebar'
+import type { TreeNode, TreeNodeId } from '@core/packages/tree/types.ts'
 import VtsLayoutSidebar from '@core/components/layout/VtsLayoutSidebar.vue'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
 import TabList from '@core/components/tab-list/TabList.vue'
 import VtsTreeList from '@core/components/tree/VtsTreeList.vue'
 import VtsTreeLoadingItem from '@core/components/tree/VtsTreeLoadingItem.vue'
+import VtsTreeSearch from '@core/components/tree/VtsTreeSearch.vue'
 import UiTabItem from '@core/components/ui/tab-item/UiTabItem.vue'
+import { useTreeFreeze } from '@core/composables/tree-freeze.composable.ts'
+import { useTreeSearchShortcut } from '@core/composables/tree-search-shortcut.composable.ts'
 import { useSseStore } from '@core/packages/remote-resource/sse.store.ts'
 import { watchImmediate } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
@@ -69,6 +74,12 @@ const sseStore = useSseStore()
 
 const { isConnected } = storeToRefs(sseStore)
 
+const { currentUser } = useXoCurrentUser()
+
+const { isAdmin } = useCurrentUserPrivileges()
+
+const isKnownNonAdmin = computed(() => currentUser.value !== undefined && !isAdmin.value)
+
 const SIDEBAR_PANEL = {
   TREEVIEW: 'treeview',
   ADMINISTRATION: 'admin',
@@ -76,11 +87,20 @@ const SIDEBAR_PANEL = {
 
 type SidebarPanel = (typeof SIDEBAR_PANEL)[keyof typeof SIDEBAR_PANEL]
 
-const { treeItems, treeItemIndexById, isReady, filter, isSearching, expandToNode } = useXoSiteTree()
+const siteTreeList = useTemplateRef('siteTreeList')
+
+const isTreeFrozen = useTreeFreeze(siteTreeList)
+
+const { treeItems, treeItemIndexById, isReady, filter, hasFilter, isSearching, findNode, expandToNode } =
+  useNavigationTree({ frozen: isTreeFrozen })
 
 const route = useRoute<'/pool/[id]' | '/host/[id]' | '/vm/[id]'>()
 
 const activeSidebarPanel = ref<SidebarPanel>(SIDEBAR_PANEL.TREEVIEW)
+
+const displayedSidebarPanel = computed(() =>
+  isKnownNonAdmin.value ? SIDEBAR_PANEL.TREEVIEW : activeSidebarPanel.value
+)
 
 watchImmediate(
   () => route.path,
@@ -89,35 +109,53 @@ watchImmediate(
   }
 )
 
-const siteTreeList = useTemplateRef('siteTreeList')
+const treeSearch = useTemplateRef('treeSearch')
+
+useTreeSearchShortcut(treeSearch, {
+  side: () => side,
+  beforeFocus: () => (activeSidebarPanel.value = SIDEBAR_PANEL.TREEVIEW),
+})
 
 const isDevPage = computed(() => route.path.startsWith('/dev'))
 
-let scrolledToId: string | undefined
+const activeNode = computed(() => {
+  const node = route.params.id ? findNode(route.params.id) : undefined
+
+  return node?.isFilteredOut ? undefined : node
+})
+
+let lastScroll: { nodeId: TreeNodeId; parentId: TreeNodeId | undefined; hadFilter: boolean } | undefined
+
+function isAlreadyScrolledTo(node: TreeNode) {
+  return (
+    lastScroll?.nodeId === node.id &&
+    lastScroll.parentId === node.parent?.id &&
+    (hasFilter.value || !lastScroll.hadFilter)
+  )
+}
 
 async function scrollToActiveNode() {
-  const paramId = Array.isArray(route.params.id) ? route.params.id[0] : route.params.id
+  if (!route.params.id) {
+    lastScroll = undefined
 
-  if (!paramId) {
-    scrolledToId = undefined
     return
   }
 
-  if (paramId === scrolledToId) {
+  const node = activeNode.value
+
+  if (node === undefined || isAlreadyScrolledTo(node)) {
     return
   }
 
-  const node = expandToNode(paramId)
-  if (!node) {
-    return
-  }
+  expandToNode(route.params.id)
 
   const index = treeItemIndexById.value.get(node.id)
+
   if (index === undefined) {
     return
   }
 
-  scrolledToId = paramId
+  lastScroll = { nodeId: node.id, parentId: node.parent?.id, hadFilter: hasFilter.value }
 
   await nextTick()
 
@@ -125,7 +163,7 @@ async function scrollToActiveNode() {
 }
 
 watch(
-  [() => route.params.id, isReady, treeItems],
+  [() => route.params.id, activeNode, isReady, hasFilter, treeItems],
   () => {
     if (isReady.value) {
       scrollToActiveNode()

@@ -90,6 +90,11 @@ export function useMultiStepValidatedForm<
     }
   }
 
+  function markStepUntouched(stepName: keyof TSteps & string): void {
+    stepForms[stepName].reset()
+    stepValidStates.delete(stepName)
+  }
+
   async function next(): Promise<boolean> {
     const isValid = await validateStep(stepKeys[currentStepIndex.value])
 
@@ -103,6 +108,14 @@ export function useMultiStepValidatedForm<
   function back(): void {
     if (currentStepIndex.value > 0) {
       currentStepIndex.value--
+    }
+  }
+
+  function backTo(stepName: keyof TSteps & string): void {
+    const stepIndex = stepKeys.indexOf(stepName)
+
+    if (stepIndex < currentStepIndex.value) {
+      currentStepIndex.value = stepIndex
     }
   }
 
@@ -190,11 +203,13 @@ export function useMultiStepValidatedForm<
     currentStep,
     next,
     back,
+    backTo,
     isStepValid,
     areAllStepsValid,
     isValidating,
     validateStep,
     validateAllSteps,
+    markStepUntouched,
   }
 }
 

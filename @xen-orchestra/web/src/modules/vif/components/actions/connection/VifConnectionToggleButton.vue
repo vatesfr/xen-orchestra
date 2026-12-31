@@ -1,24 +1,24 @@
 <template>
-  <UiButton
-    v-tooltip="!connection.canToggle && connection.errorMessage"
-    size="medium"
+  <VtsActionButton
+    :hint="connection.errorMessage"
     variant="tertiary"
     accent="brand"
     :disabled="!connection.canToggle"
-    :left-icon="connection.icon"
+    :icon="connection.icon"
     :busy="connection.isToggling"
+    :reserved-labels="[t('action:connect'), t('action:disconnect')]"
+    :restricted="connection.isRestricted"
     @click="connection.toggle()"
   >
     {{ connection.label }}
-  </UiButton>
+  </VtsActionButton>
 </template>
 
 <script lang="ts" setup>
 import { useVifConnection } from '@/modules/vif/composables/use-vif-connection.composable.ts'
 import type { FrontXoVif } from '@/modules/vif/remote-resources/use-xo-vif-collection.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import UiButton from '@core/components/ui/button/UiButton.vue'
-import { vTooltip } from '@core/directives/tooltip.directive.ts'
+import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 import { useMapper } from '@core/packages/mapper'
 import { CONNECTION_ACTION } from '@core/types/connection.ts'
 import { useI18n } from 'vue-i18n'
@@ -39,6 +39,8 @@ const {
   isDisconnectingVifs,
   connectVifsErrorMessage,
   disconnectVifsErrorMessage,
+  isConnectVifsRestricted,
+  isDisconnectVifsRestricted,
 } = useVifConnection({
   vifs: () => [vif],
   vm: () => vm,
@@ -54,6 +56,7 @@ const connection = useMapper(
       canToggle: canConnectVifs.value,
       isToggling: isConnectingVifs.value,
       errorMessage: connectVifsErrorMessage.value,
+      isRestricted: isConnectVifsRestricted.value,
     },
     disconnect: {
       label: t('action:disconnect'),
@@ -62,6 +65,7 @@ const connection = useMapper(
       canToggle: canDisconnectVifs.value,
       isToggling: isDisconnectingVifs.value,
       errorMessage: disconnectVifsErrorMessage.value,
+      isRestricted: isDisconnectVifsRestricted.value,
     },
   }),
   'connect'

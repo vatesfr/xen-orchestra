@@ -68,10 +68,12 @@ export class XoaController extends Controller {
   @Get('gui-routes')
   async getGuiRoutes(): Promise<XoGuiRoutes> {
     const { v5, v6 } = await this.#restApi.xoApp.config.getGuiRoutes()
+    const xo6AllowNonAdminUsers = this.#restApi.xoApp.config.get<boolean>('xo6.allowNonAdminUsers')
 
     return {
       xo5: v5?.url,
       xo6: v6?.url,
+      xo6AllowNonAdminUsers,
     }
   }
 }

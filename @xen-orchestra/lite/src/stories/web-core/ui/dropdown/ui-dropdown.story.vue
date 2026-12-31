@@ -10,6 +10,7 @@
         .preset('brand')
         .widget(),
       prop('disabled').bool().widget(),
+      prop('restricted').bool().widget(),
       prop('locked').bool().widget(),
       prop('selected').bool().widget(),
       prop('hover').bool().widget(),

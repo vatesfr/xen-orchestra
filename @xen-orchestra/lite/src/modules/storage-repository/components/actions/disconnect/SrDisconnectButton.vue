@@ -1,6 +1,8 @@
 <template>
-  <MenuItem
-    v-tooltip="!canDisconnectSrs && disconnectSrsErrorMessage"
+  <VtsActionButton
+    :hint="disconnectSrsErrorMessage"
+    variant="tertiary"
+    accent="brand"
     icon="action:disconnect"
     :disabled="!canDisconnectSrs"
     :busy="isDisconnectingSrs"
@@ -14,19 +16,16 @@
       variant="secondary"
       size="small"
     />
-    <i v-if="hint">{{ hint }}</i>
-  </MenuItem>
+  </VtsActionButton>
 </template>
 
 <script lang="ts" setup>
 import type { XenApiSr } from '@/libs/xen-api/xen-api.types.ts'
 import { useSrConnection } from '@/modules/storage-repository/composables/use-sr-connection.composable.ts'
-import MenuItem from '@core/components/menu/MenuItem.vue'
+import VtsActionButton from '@core/components/action-button/VtsActionButton.vue'
 import UiCounter from '@core/components/ui/counter/UiCounter.vue'
-import { vTooltip } from '@core/directives/tooltip.directive.ts'
 import { type SrScope } from '@core/types/storage-repository.type.ts'
 import { shouldShowTargetCount } from '@core/utils/sr.utils.ts'
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { sr, scope } = defineProps<{
@@ -41,6 +40,4 @@ const { disconnectSrs, canDisconnectSrs, isDisconnectingSrs, disconnectSrsErrorM
     srs: () => [sr],
     scope: () => scope,
   })
-
-const hint = computed(() => (!canDisconnectSrs.value ? disconnectSrsErrorMessage.value : undefined))
 </script>

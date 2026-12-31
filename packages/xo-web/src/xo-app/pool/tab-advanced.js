@@ -72,6 +72,10 @@ const BindLicensesButton = decorate([
           return error(_('licensesBinding'), _('notEnoughXcpngLicenses'))
         }
 
+        // undefined when the list of supported versions could not be fetched (e.g. on an airgap XOA): the hosts are then
+        // considered supported, as in home/host-item.js
+        const xcpngSupportedVersions = this.props.hvSupportedVersions?.['XCP-ng']
+
         const hostsWithoutLicense = poolHosts.filter(host => {
           const license = this.state.xcpngLicenseByBoundObjectId?.[host.id]
           return license === undefined || license.expires < Date.now()
@@ -104,7 +108,7 @@ const BindLicensesButton = decorate([
             fullySupportedPoolIds.push(poolId)
           }
 
-          if (!satisfies(hostToBind.version, this.props.hvSupportedVersions['XCP-ng'])) {
+          if (xcpngSupportedVersions !== undefined && !satisfies(hostToBind.version, xcpngSupportedVersions)) {
             unsupportedXcpngHostIds.push(hostToBind.id)
           }
         })

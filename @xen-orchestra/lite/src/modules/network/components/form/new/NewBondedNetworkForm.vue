@@ -7,27 +7,26 @@
     <div class="row">
       <div class="column">
         <NetworkFormTextInput v-bind="nameInputBindings" />
-        <NetworkFormNumberInput v-bind="mtuInputBindings" />
+        <VtsNumberInput v-bind="mtuInputBindings" />
       </div>
       <NewNetworkDescriptionTextarea v-bind="descriptionInputBindings" />
     </div>
     <NetworkFormSelect v-bind="bondModeSelectBindings" class="bond-mode" />
-    <NewNetworkNbdCheckbox class="nbd" v-bind="nbdCheckboxBindings" />
-    <NewNetworkButtonsSection :cancel-to :submit-label="t('action:create-bonded-network')" />
+    <NewNetworkNbdRadio class="nbd" v-bind="nbdRadioBindings" />
+    <NewNetworkButtonsSection :cancel-to :has-warnings />
   </VtsForm>
 </template>
 
 <script lang="ts" setup>
-import NetworkFormNumberInput from '@/modules/network/components/form/new/inputs/NetworkFormNumberInput.vue'
 import NetworkFormSelect from '@/modules/network/components/form/new/inputs/NetworkFormSelect.vue'
 import NetworkFormTextInput from '@/modules/network/components/form/new/inputs/NetworkFormTextInput.vue'
 import NewNetworkDescriptionTextarea from '@/modules/network/components/form/new/inputs/NewNetworkDescriptionTextarea.vue'
-import NewNetworkNbdCheckbox from '@/modules/network/components/form/new/inputs/NewNetworkNbdCheckbox.vue'
+import NewNetworkNbdRadio from '@/modules/network/components/form/new/inputs/NewNetworkNbdRadio.vue'
 import NewNetworkButtonsSection from '@/modules/network/components/form/new/NewNetworkButtonsSection.vue'
 import { useNewBondedNetworkForm } from '@/modules/network/form/new-bonded/use-new-bonded-network-form.ts'
 import type { NewBondedNetworkPayload } from '@/modules/network/jobs/bonded-network-create.job.ts'
 import VtsForm from '@core/components/form/VtsForm.vue'
-import { useI18n } from 'vue-i18n'
+import VtsNumberInput from '@core/components/number-input/VtsNumberInput.vue'
 import type { RouteLocationRaw } from 'vue-router'
 
 defineProps<{
@@ -38,16 +37,15 @@ const emit = defineEmits<{
   create: [data: NewBondedNetworkPayload]
 }>()
 
-const { t } = useI18n()
-
 const {
   poolInputBindings,
   interfaceSelectBindings,
   nameInputBindings,
   mtuInputBindings,
   descriptionInputBindings,
-  nbdCheckboxBindings,
+  nbdRadioBindings,
   bondModeSelectBindings,
+  hasWarnings,
   validateAndBuildPayload,
 } = useNewBondedNetworkForm()
 
@@ -90,7 +88,7 @@ async function onSubmit() {
     }
   }
 
-  :has(.nbd),
+  .nbd,
   .bond-mode {
     margin-block-start: 2.4rem;
   }

@@ -1,7 +1,7 @@
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import type { CollectionItemProperties, GetItemId } from '@core/packages/collection'
 import { useFormBindings } from '@core/packages/form-bindings'
-import { useFormSelect as _useFormSelect } from '@core/packages/form-select'
+import { useFormSelect as useBaseFormSelect } from '@core/packages/form-select'
 import type {
   ExtractValue,
   FormSelectId,
@@ -12,7 +12,8 @@ import type {
 import { useFormValidation } from '@core/packages/form-validation'
 import type { FormValidationConfig } from '@core/packages/form-validation/types.ts'
 import type { EmptyObject, MaybeArray } from '@core/types/utility.type.ts'
-import { toRef, type MaybeRefOrGetter, type ComputedRef, type Ref } from 'vue'
+import { cloneDeep, isEqual } from 'lodash-es'
+import { computed, shallowReactive, toRaw, toRef, type MaybeRefOrGetter, type ComputedRef, type Ref } from 'vue'
 
 export type ModelBinding<T> = { modelValue: T; 'onUpdate:modelValue': (value: T) => void }
 
@@ -50,6 +51,7 @@ export type UseFormSelectConfig<TSource, TCustomProperties extends CollectionIte
     label?: GetOptionLabel<TSource, TCustomProperties>
     selectedLabel?: (source: TSource, properties: TCustomProperties) => string
     disabled?: (source: TSource, properties: TCustomProperties) => boolean
+    restricted?: (source: TSource, properties: TCustomProperties) => boolean
     searchableTerm?: (source: TSource, properties: TCustomProperties) => MaybeArray<string>
   }
 }
@@ -58,10 +60,45 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
   data: TData,
   config: FormValidationConfig<TData>
 ) {
-  const { useField: _useField, useSelect: _useSelect } = useFormBindings(data)
-  const { errors: rawErrors, warnings: rawWarnings, validate, reset, handleBlur } = useFormValidation(data, config)
+  const { useField: useBindingField, useSelect: useBindingSelect } = useFormBindings(data)
+  const {
+    errors: rawErrors,
+    warnings: rawWarnings,
+    validate,
+    reset: resetValidation,
+    handleBlur: handleValidationBlur,
+  } = useFormValidation(data, config)
+
+  const hasWarnings = computed(() => Object.values(rawWarnings.value).some(warning => warning !== undefined))
 
   const selectRegistry = new Map<FormSelectId, keyof TData>()
+
+  const initialData = cloneDeep(toRaw(data))
+
+  const leftFields = shallowReactive(new Set<keyof TData>())
+
+  function handleBlur(key: keyof TData) {
+    handleValidationBlur(key)
+    leftFields.add(key)
+  }
+
+  function reset() {
+    resetValidation()
+    leftFields.clear()
+  }
+
+  function isChanged(key: keyof TData) {
+    return !isEqual(data[key], initialData[key])
+  }
+
+  function isEdited(key: keyof TData) {
+    return (
+      leftFields.has(key) &&
+      isChanged(key) &&
+      rawErrors.value[key] === undefined &&
+      rawWarnings.value[key] === undefined
+    )
+  }
 
   function fieldMetadata(key: keyof TData): () => FieldMetadata {
     return () => ({
@@ -75,12 +112,9 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
     key: keyof TData,
     extras: () => E
   ): () => FieldMetadata & E {
-    return () => ({
-      error: toMessage(rawErrors.value[key], 'danger'),
-      warning: toMessage(rawWarnings.value[key], 'warning'),
-      onBlur: () => handleBlur(key),
-      ...extras(),
-    })
+    const metadata = fieldMetadata(key)
+
+    return () => ({ ...metadata(), ...extras() })
   }
 
   function useField<K extends keyof TData>(key: K): ComputedRef<ModelBinding<TData[K]> & FieldMetadata>
@@ -93,10 +127,10 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
     extras?: () => E
   ) {
     if (extras !== undefined) {
-      return _useField(key, fieldMetadataWithExtras(key, extras))
+      return useBindingField(key, fieldMetadataWithExtras(key, extras))
     }
 
-    return _useField(key, fieldMetadata(key))
+    return useBindingField(key, fieldMetadata(key))
   }
 
   function useFormSelect<
@@ -114,7 +148,7 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
     const model = toRef(data, key) as Ref<unknown>
 
     const result = (
-      _useFormSelect as unknown as (
+      useBaseFormSelect as unknown as (
         sources: MaybeRefOrGetter<TSource[]>,
         config: UseFormSelectConfig<TSource, TCustomProperties> & { model: Ref<unknown> }
       ) => UseFormSelectReturn<TCustomProperties, TSource, $TValue | TEmptyValue, TMultiple>
@@ -147,7 +181,7 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
       const key = keyOrExtras as keyof TData
       const metadata = extras !== undefined ? fieldMetadataWithExtras(key, extras) : fieldMetadata(key)
 
-      return _useSelect(id, metadata)
+      return useBindingSelect(id, metadata)
     }
 
     const extrasFromRegistry = keyOrExtras as (() => E) | undefined
@@ -159,14 +193,14 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
           ? fieldMetadataWithExtras(registryKey, extrasFromRegistry)
           : fieldMetadata(registryKey)
 
-      return _useSelect(id, metadata)
+      return useBindingSelect(id, metadata)
     }
 
     if (extrasFromRegistry !== undefined) {
-      return _useSelect(id, extrasFromRegistry)
+      return useBindingSelect(id, extrasFromRegistry)
     }
 
-    return _useSelect(id)
+    return useBindingSelect(id)
   }
 
   return {
@@ -176,5 +210,8 @@ export function useValidatedForm<TData extends Record<string, unknown>>(
     validate,
     reset,
     handleBlur,
+    isChanged,
+    isEdited,
+    hasWarnings,
   }
 }

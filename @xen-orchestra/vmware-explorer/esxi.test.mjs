@@ -4,6 +4,7 @@ import { once } from 'node:events'
 
 import { connectedEsxi, DATACENTERS, FakeVimClient, moRef, page, response } from './esxi.fixtures.mjs'
 import Esxi from './esxi.mjs'
+import { VECTURA_BIN } from './_vectura.mjs'
 
 describe('search', function () {
   it('destroys the container view it created', async function () {
@@ -115,6 +116,111 @@ describe('search', function () {
       attributes: { 'xsi:type': 'RetrieveOptions' },
       maxObjects: 10,
     })
+  })
+})
+
+describe('getInventory', function () {
+  it('reads every kind of object once, with the properties it needs only', async function () {
+    const typesByPage = {
+      Datacenter: DATACENTERS,
+      HostSystem: [
+        {
+          obj: moRef('HostSystem', 'host-10'),
+          propSet: [
+            { name: 'name', val: { $value: 'esx1' } },
+            { name: 'parent', val: moRef('ClusterComputeResource', 'domain-c7') },
+          ],
+        },
+      ],
+      // the cluster sits in a subfolder of the host folder of its datacenter
+      ComputeResource: [
+        {
+          obj: moRef('ClusterComputeResource', 'domain-c7'),
+          propSet: { name: 'parent', val: moRef('Folder', 'group-h20') },
+        },
+      ],
+      Folder: [
+        { obj: moRef('Folder', 'group-h20'), propSet: { name: 'parent', val: moRef('Folder', 'group-h4') } },
+        { obj: moRef('Folder', 'group-h4'), propSet: { name: 'parent', val: moRef('Datacenter', 'datacenter-1') } },
+      ],
+      Datastore: [
+        {
+          obj: moRef('Datastore', 'datastore-11'),
+          propSet: [
+            { name: 'summary', val: { name: 'ds1', accessible: 'true' } },
+            {
+              name: 'host',
+              val: {
+                DatastoreHostMount: [
+                  { key: moRef('HostSystem', 'host-10'), mountInfo: { mounted: 'true', accessible: 'true' } },
+                  { key: moRef('HostSystem', 'host-11'), mountInfo: { mounted: 'true', accessible: 'false' } },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+      Network: [{ obj: moRef('DistributedVirtualPortgroup', 'dvportgroup-5'), propSet: { name: 'name', val: 'prod' } }],
+      DistributedVirtualPortgroup: [
+        {
+          obj: moRef('DistributedVirtualPortgroup', 'dvportgroup-5'),
+          propSet: [
+            { name: 'key', val: 'dvpg-key' },
+            { name: 'config.defaultPortConfig', val: { attributes: {}, vlan: { vlanId: '12' } } },
+          ],
+        },
+      ],
+      VirtualMachine: [
+        {
+          obj: moRef('VirtualMachine', 'vm-1'),
+          propSet: [
+            { name: 'config.name', val: 'web' },
+            { name: 'config.firmware', val: 'efi' },
+            { name: 'config.hardware.memoryMB', val: '1024' },
+            { name: 'runtime.powerState', val: 'poweredOn' },
+            { name: 'runtime.host', val: moRef('HostSystem', 'host-10') },
+            {
+              name: 'config.hardware.device',
+              val: {
+                attributes: { 'xsi:type': 'ArrayOfVirtualDevice' },
+                VirtualDevice: {
+                  attributes: { 'xsi:type': 'VirtualVmxnet3' },
+                  key: '4000',
+                  macAddress: '00:50:56:aa:bb:cc',
+                  backing: { port: { portgroupKey: 'dvpg-key' } },
+                },
+              },
+            },
+          ],
+        },
+      ],
+    }
+    const { esxi, vimClient } = await connectedEsxi({
+      responses: { RetrievePropertiesEx: ({ specSet }) => page(typesByPage[specSet[0].propSet[0].type] ?? []) },
+    })
+    vimClient.serviceContent.about = { name: 'VMware vCenter Server', instanceUuid: 'vc-1' }
+
+    const inventory = await esxi.getInventory()
+
+    const requested = vimClient.callsTo('RetrievePropertiesEx').map(({ args }) => args.specSet[0].propSet[0])
+    const vmSpec = requested.find(({ type }) => type === 'VirtualMachine')
+    assert.ok(!vmSpec.pathSet.includes('config'), 'the whole config is never requested')
+    assert.equal(vimClient.callsTo('DestroyView').length, requested.length)
+
+    assert.equal(inventory.product, 'VMware vCenter Server')
+    assert.equal(inventory.instanceUuid, 'vc-1')
+    assert.deepEqual(inventory.hosts, [
+      { id: 'host-10', name: 'esx1', parent: 'domain-c7', datacenter: 'datacenter-1' },
+    ])
+    assert.deepEqual(inventory.datastores[0].hosts, ['host-10'], 'only the hosts which can reach the datastore')
+    assert.deepEqual(inventory.networks, [{ id: 'dvportgroup-5', name: 'prod', distributed: true, vlan: 12 }])
+    const [vm] = inventory.vms
+    assert.equal(vm.id, 'vm-1')
+    assert.equal(vm.firmware, 'uefi')
+    assert.equal(vm.memory, 1024 * 1024 * 1024)
+    assert.equal(vm.host, 'host-10')
+    assert.equal(vm.nics[0].network, 'dvportgroup-5')
+    assert.deepEqual(vm.disks, [])
   })
 })
 
@@ -347,6 +453,172 @@ const taskInfo = (state, extra = {}) =>
 
 const startedTask = () => ({ returnval: moRef('Task', 'task-1') })
 
+describe('shutdown', function () {
+  /**
+   * @param {object} params
+   * @param {string} [params.toolsStatus] - `guest.toolsRunningStatus`
+   * @param {Array<string | Error>} params.powerStates - successive answers for `runtime.powerState`, an
+   * error is thrown, the last one repeats
+   * @param {() => object} [params.shutdownGuest] - answer to `ShutdownGuest`, may throw
+   * @param {string} [params.powerOffState] - state of the `PowerOffVM_Task`
+   */
+  const shutdownEsxi = ({
+    toolsStatus = 'guestToolsRunning',
+    powerStates,
+    shutdownGuest = () => ({}),
+    powerOffState = 'success',
+  }) => {
+    const states = [...powerStates]
+    return connectedEsxi({
+      responses: {
+        ShutdownGuest: shutdownGuest,
+        PowerOffVM_Task: () => startedTask(),
+        RetrievePropertiesEx: ({ specSet }) => {
+          const { pathSet, type } = specSet[0].propSet[0]
+          if (type === 'Task') {
+            return powerOffState === 'success'
+              ? taskInfo('success')
+              : taskInfo(powerOffState, {
+                  error: {
+                    attributes: { 'xsi:type': 'LocalizedMethodFault' },
+                    fault: { attributes: { 'xsi:type': 'InvalidPowerState' } },
+                    localizedMessage: 'The attempted operation cannot be performed in the current state (Powered off).',
+                  },
+                })
+          }
+          if (pathSet[0] === 'guest.toolsRunningStatus') {
+            return propertyOf('VirtualMachine', 'vm-1', pathSet[0], toolsStatus)
+          }
+          const state = states.length > 1 ? states.shift() : states[0]
+          if (state instanceof Error) {
+            throw state
+          }
+          return propertyOf('VirtualMachine', 'vm-1', pathSet[0], state)
+        },
+      },
+    })
+  }
+
+  it('asks the guest to shut down and waits for it', async function () {
+    const { esxi, vimClient } = await shutdownEsxi({ powerStates: ['poweredOn', 'poweredOn', 'poweredOff'] })
+
+    assert.equal(await esxi.shutdown('vm-1', { pollInterval: 1 }), 'shutdown')
+    assert.deepEqual(vimClient.callsTo('ShutdownGuest')[0].args, { _this: 'vm-1' })
+    assert.equal(vimClient.callsTo('PowerOffVM_Task').length, 0)
+  })
+
+  it('powers the VM off when the VMware tools do not run', async function () {
+    const { esxi, vimClient } = await shutdownEsxi({ toolsStatus: 'guestToolsNotRunning', powerStates: ['poweredOn'] })
+
+    assert.equal(await esxi.shutdown('vm-1', { pollInterval: 1 }), 'powerOff')
+    assert.equal(vimClient.callsTo('ShutdownGuest').length, 0)
+    assert.equal(vimClient.callsTo('PowerOffVM_Task').length, 1)
+  })
+
+  it('powers the VM off when the guest refuses, or does not shut down in time', async function () {
+    const refusing = await shutdownEsxi({
+      powerStates: ['poweredOn'],
+      shutdownGuest: () => {
+        throw Object.assign(new Error('ToolsUnavailable'), { code: 'ToolsUnavailable' })
+      },
+    })
+    assert.equal(await refusing.esxi.shutdown('vm-1', { pollInterval: 1 }), 'powerOff')
+
+    const stuck = await shutdownEsxi({ powerStates: ['poweredOn'] })
+    assert.equal(await stuck.esxi.shutdown('vm-1', { pollInterval: 1, timeout: 5 }), 'powerOff')
+    assert.equal(stuck.vimClient.callsTo('PowerOffVM_Task').length, 1)
+  })
+
+  it('polls again when reading the power state fails transiently', async function () {
+    const reset = Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' })
+    const { esxi, vimClient } = await shutdownEsxi({ powerStates: ['poweredOn', reset, 'poweredOn', 'poweredOff'] })
+
+    assert.equal(await esxi.shutdown('vm-1', { pollInterval: 1 }), 'shutdown')
+    assert.equal(vimClient.callsTo('PowerOffVM_Task').length, 0)
+  })
+
+  it('succeeds when the power off is refused because the VM is already off', async function () {
+    // the read while waiting, then the one after the refused power off
+    const { esxi, vimClient } = await shutdownEsxi({ powerStates: ['poweredOn', 'poweredOff'], powerOffState: 'error' })
+
+    assert.equal(await esxi.shutdown('vm-1', { pollInterval: 1, timeout: 0 }), 'shutdown')
+    assert.equal(vimClient.callsTo('PowerOffVM_Task').length, 1)
+  })
+
+  it('fails when the power off is refused and the VM is still running', async function () {
+    const { esxi } = await shutdownEsxi({
+      toolsStatus: 'guestToolsNotRunning',
+      powerStates: ['poweredOn'],
+      powerOffState: 'error',
+    })
+
+    await assert.rejects(esxi.shutdown('vm-1', { pollInterval: 1 }))
+  })
+})
+
+describe('removeSnapshot', function () {
+  it('removes only the snapshot, and consolidates its disks', async function () {
+    const { esxi, vimClient } = await connectedEsxi({
+      responses: {
+        RemoveSnapshot_Task: () => startedTask(),
+        RetrievePropertiesEx: () => taskInfo('success'),
+      },
+    })
+
+    await esxi.removeSnapshot('snapshot-1')
+    assert.deepEqual(vimClient.callsTo('RemoveSnapshot_Task')[0].args, {
+      _this: 'snapshot-1',
+      removeChildren: false,
+      consolidate: true,
+    })
+  })
+})
+
+describe('enableChangeTracking', function () {
+  // `undefined` answers the property as absent, like a VM which has never been tracked
+  const trackingEsxi = enabled =>
+    connectedEsxi({
+      responses: {
+        ReconfigVM_Task: () => startedTask(),
+        RetrievePropertiesEx: ({ specSet }) => {
+          const { pathSet, type } = specSet[0].propSet[0]
+          if (type === 'Task') {
+            return taskInfo('success')
+          }
+          return enabled === undefined
+            ? { returnval: { objects: [{ obj: moRef('VirtualMachine', 'vm-1'), propSet: [] }] } }
+            : propertyOf('VirtualMachine', 'vm-1', pathSet[0], enabled)
+        },
+      },
+    })
+
+  it('turns the tracking on when it is off', async function () {
+    const { esxi, vimClient } = await trackingEsxi('false')
+
+    assert.equal(await esxi.enableChangeTracking('vm-1'), true)
+    const [{ args }] = vimClient.callsTo('ReconfigVM_Task')
+    assert.equal(args._this, 'vm-1')
+    assert.deepEqual(args.spec, {
+      attributes: { 'xsi:type': 'VirtualMachineConfigSpec' },
+      changeTrackingEnabled: true,
+    })
+  })
+
+  it('turns the tracking on when the VM has never been tracked', async function () {
+    const { esxi, vimClient } = await trackingEsxi(undefined)
+
+    assert.equal(await esxi.enableChangeTracking('vm-1'), true)
+    assert.equal(vimClient.callsTo('ReconfigVM_Task').length, 1)
+  })
+
+  it('does not reconfigure a VM already tracked', async function () {
+    const { esxi, vimClient } = await trackingEsxi('true')
+
+    assert.equal(await esxi.enableChangeTracking('vm-1'), false)
+    assert.equal(vimClient.callsTo('ReconfigVM_Task').length, 0)
+  })
+})
+
 describe('tasks', function () {
   it('resolves with the info of the successful task', async function () {
     const { esxi, vimClient } = await connectedEsxi({
@@ -424,7 +696,7 @@ describe('tasks', function () {
     const controller = new AbortController()
     const { esxi, vimClient } = await connectedEsxi({
       responses: {
-        CreateSnapshotEx_Task: () => startedTask(),
+        CreateSnapshot_Task: () => startedTask(),
         RetrievePropertiesEx: () => {
           controller.abort()
           return taskInfo('running')
@@ -520,6 +792,417 @@ describe('tasks', function () {
     })
 
     await assert.rejects(esxi.powerOff('vm-1'), { code: 'NO_PROPERTY' })
+  })
+})
+
+describe('attachDisk / detachDisk', function () {
+  const FILE_NAME = '[ds main] other.vm/other.vmdk'
+  const scsi = (key, busNumber, extra = {}) => ({
+    attributes: { 'xsi:type': 'ParaVirtualSCSIController' },
+    key,
+    busNumber,
+    scsiCtlrUnitNumber: 7,
+    ...extra,
+  })
+  const disk = ({ key, controllerKey, unitNumber, fileName = '[ds main] a.vm/a.vmdk' }) => ({
+    attributes: { 'xsi:type': 'VirtualDisk' },
+    key,
+    controllerKey,
+    unitNumber,
+    capacityInKB: 1024,
+    backing: { attributes: { 'xsi:type': 'VirtualDiskFlatVer2BackingInfo' }, fileName },
+  })
+
+  // answers the devices of the VM, which the reconfiguration replaces with `after`
+  const reconfigEsxi = async ({ before, after = before }) => {
+    let reconfigured = false
+    const { esxi, vimClient } = await connectedEsxi({
+      responses: {
+        ReconfigVM_Task: () => {
+          reconfigured = true
+          return startedTask()
+        },
+        RetrievePropertiesEx: ({ specSet }) => {
+          const { type } = specSet[0].propSet[0]
+          if (type === 'Task') {
+            return taskInfo('success')
+          }
+          return propertyOf('VirtualMachine', 'vm-1', 'config.hardware.device', {
+            attributes: { 'xsi:type': 'ArrayOfVirtualDevice' },
+            VirtualDevice: reconfigured ? after : before,
+          })
+        },
+      },
+    })
+    return { esxi, vimClient }
+  }
+
+  const deviceChangeOf = vimClient => {
+    const [{ args }] = vimClient.callsTo('ReconfigVM_Task')
+    assert.equal(args._this, 'vm-1')
+    return args.spec.deviceChange[0]
+  }
+
+  it('attaches the disk in a mode which never writes to its file, on the first free SCSI unit', async function () {
+    const before = [
+      scsi(1001, 1),
+      scsi(1000, 0),
+      disk({ key: 2000, controllerKey: 1000, unitNumber: 0 }),
+      disk({ key: 2001, controllerKey: 1000, unitNumber: 1 }),
+    ]
+    const { esxi, vimClient } = await reconfigEsxi({
+      before,
+      after: [...before, disk({ key: 2002, controllerKey: 1000, unitNumber: 2, fileName: FILE_NAME })],
+    })
+
+    assert.deepEqual(await esxi.attachDisk('vm-1', FILE_NAME), { controllerKey: 1000, deviceKey: 2002, unitNumber: 2 })
+
+    const change = deviceChangeOf(vimClient)
+    assert.equal(change.operation, 'add')
+    // an existing file is used as is, `create` would make a new one
+    assert.equal(change.fileOperation, undefined)
+    assert.deepEqual(change.device, {
+      attributes: { 'xsi:type': 'VirtualDisk' },
+      key: -1,
+      backing: {
+        attributes: { 'xsi:type': 'VirtualDiskFlatVer2BackingInfo' },
+        fileName: FILE_NAME,
+        diskMode: 'independent_nonpersistent',
+      },
+      controllerKey: 1000,
+      unitNumber: 2,
+      capacityInKB: 0,
+    })
+    // the schema is a sequence: the order of the elements is the order of the keys
+    assert.deepEqual(Object.keys(change.device), [
+      'attributes',
+      'key',
+      'backing',
+      'controllerKey',
+      'unitNumber',
+      'capacityInKB',
+    ])
+  })
+
+  it('skips the unit of the controller itself', async function () {
+    const before = [
+      scsi(1000, 0),
+      ...[0, 1, 2, 3, 4, 5, 6].map(unitNumber => disk({ key: 2000 + unitNumber, controllerKey: 1000, unitNumber })),
+    ]
+    const { esxi, vimClient } = await reconfigEsxi({
+      before,
+      after: [...before, disk({ key: 2008, controllerKey: 1000, unitNumber: 8, fileName: FILE_NAME })],
+    })
+
+    assert.equal((await esxi.attachDisk('vm-1', FILE_NAME)).unitNumber, 8)
+    assert.equal(deviceChangeOf(vimClient).device.unitNumber, 8)
+  })
+
+  it('moves on to the next controller when one is full', async function () {
+    const full = Array.from({ length: 16 }, (_, unitNumber) => unitNumber)
+      .filter(unitNumber => unitNumber !== 7)
+      .map(unitNumber => disk({ key: 2000 + unitNumber, controllerKey: 1000, unitNumber }))
+    const before = [scsi(1000, 0), scsi(1001, 1), ...full]
+    const { esxi } = await reconfigEsxi({
+      before,
+      after: [...before, disk({ key: 2100, controllerKey: 1001, unitNumber: 0, fileName: FILE_NAME })],
+    })
+
+    assert.deepEqual(await esxi.attachDisk('vm-1', FILE_NAME), { controllerKey: 1001, deviceKey: 2100, unitNumber: 0 })
+  })
+
+  it('reports a VM without any free SCSI slot', async function () {
+    // an IDE controller is not a candidate
+    const { esxi, vimClient } = await reconfigEsxi({
+      before: [{ attributes: { 'xsi:type': 'VirtualIDEController' }, key: 200, busNumber: 0 }],
+    })
+
+    await assert.rejects(esxi.attachDisk('vm-1', FILE_NAME), { code: 'NO_FREE_SLOT', vmId: 'vm-1' })
+    assert.equal(vimClient.callsTo('ReconfigVM_Task').length, 0)
+  })
+
+  it('uses the slot named by the caller', async function () {
+    const before = [scsi(1000, 0)]
+    const { esxi, vimClient } = await reconfigEsxi({
+      before,
+      after: [...before, disk({ key: 16000, controllerKey: 15000, unitNumber: 3, fileName: FILE_NAME })],
+    })
+
+    assert.deepEqual(await esxi.attachDisk('vm-1', FILE_NAME, { controllerKey: 15000, unitNumber: 3 }), {
+      controllerKey: 15000,
+      deviceKey: 16000,
+      unitNumber: 3,
+    })
+    // the devices are only read once, after the reconfiguration
+    assert.equal(vimClient.callsTo('RetrievePropertiesEx').length, 2)
+  })
+
+  it('refuses half a slot', async function () {
+    const { esxi, vimClient } = await reconfigEsxi({ before: [] })
+
+    await assert.rejects(esxi.attachDisk('vm-1', FILE_NAME, { controllerKey: 1000 }), { code: 'INVALID_SLOT' })
+    assert.equal(vimClient.calls.length, 0)
+  })
+
+  it('fails when the disk is not where it was attached', async function () {
+    const before = [scsi(1000, 0)]
+    const { esxi } = await reconfigEsxi({
+      before,
+      after: [...before, disk({ key: 2000, controllerKey: 1000, unitNumber: 0, fileName: '[ds main] else.vmdk' })],
+    })
+
+    await assert.rejects(esxi.attachDisk('vm-1', FILE_NAME), { code: 'DISK_NOT_ATTACHED', vmId: 'vm-1' })
+  })
+
+  it('detaches a disk without deleting its file', async function () {
+    const { esxi, vimClient } = await reconfigEsxi({
+      before: [scsi(1000, 0), disk({ key: 2002, controllerKey: 1000, unitNumber: 2, fileName: FILE_NAME })],
+    })
+
+    await esxi.detachDisk('vm-1', 2002)
+
+    const change = deviceChangeOf(vimClient)
+    assert.equal(change.operation, 'remove')
+    // `destroy` would delete the file from the datastore
+    assert.equal(change.fileOperation, undefined)
+    assert.deepEqual(change.device, {
+      attributes: { 'xsi:type': 'VirtualDisk' },
+      key: 2002,
+      controllerKey: 1000,
+      unitNumber: 2,
+      capacityInKB: 1024,
+    })
+  })
+
+  it('refuses to detach a device which is not a disk', async function () {
+    const { esxi, vimClient } = await reconfigEsxi({ before: [scsi(1000, 0)] })
+
+    await assert.rejects(esxi.detachDisk('vm-1', 1000), { code: 'NO_SUCH_DISK', vmId: 'vm-1' })
+    await assert.rejects(esxi.detachDisk('vm-1', 4242), { code: 'NO_SUCH_DISK' })
+    assert.equal(vimClient.callsTo('ReconfigVM_Task').length, 0)
+  })
+})
+
+describe('checkDiskAttachable', function () {
+  const FILE_NAME = '[ds main] other.vm/other.vmdk'
+
+  const mount = (hostId, { mounted = true, accessible = true, inaccessibleReason } = {}) => ({
+    attributes: { 'xsi:type': 'DatastoreHostMount' },
+    key: moRef('HostSystem', hostId),
+    mountInfo: { accessMode: 'readWrite', mounted, accessible, inaccessibleReason },
+  })
+
+  const checkEsxi = async ({
+    summary = { accessible: true, multipleHostAccess: true, type: 'vsan' },
+    mounts = [mount('host-1'), mount('host-2')],
+  } = {}) => {
+    const properties = {
+      'VirtualMachine:vm-1:runtime.host': moRef('HostSystem', 'host-2'),
+      'Datastore:datastore-11:summary': { attributes: { 'xsi:type': 'DatastoreSummary' }, ...summary },
+      'Datastore:datastore-11:host': {
+        attributes: { 'xsi:type': 'ArrayOfDatastoreHostMount' },
+        DatastoreHostMount: mounts,
+      },
+    }
+    const fetched = []
+    const { esxi, vimClient } = await connectedEsxi({
+      // the file is never read, it could take a lock of its own
+      fetch: async url => {
+        fetched.push(url)
+        return response({ status: 500 })
+      },
+      responses: {
+        RetrievePropertiesEx: ({ specSet }) => {
+          const { type, pathSet } = specSet[0].propSet[0]
+          const id = specSet[0].objectSet[0].obj.$value
+          return propertyOf(type, id, pathSet[0], properties[`${type}:${id}:${pathSet[0]}`])
+        },
+      },
+    })
+    return { esxi, fetched, vimClient }
+  }
+
+  it('accepts a disk on a datastore the host of the VM mounts', async function () {
+    const { esxi, fetched } = await checkEsxi()
+
+    assert.deepEqual(await esxi.checkDiskAttachable('vm-1', FILE_NAME), {
+      attachable: true,
+      datastoreType: 'vsan',
+      shared: true,
+    })
+    assert.equal(fetched.length, 0)
+  })
+
+  it('reads the booleans whether the SOAP library converted them or not', async function () {
+    const { esxi } = await checkEsxi({
+      summary: { accessible: 'true', multipleHostAccess: 'false', type: 'VMFS' },
+      mounts: [mount('host-2', { mounted: 'true', accessible: 'true' })],
+    })
+
+    assert.deepEqual(await esxi.checkDiskAttachable('vm-1', FILE_NAME), {
+      attachable: true,
+      datastoreType: 'VMFS',
+      shared: false,
+    })
+  })
+
+  it('refuses a local datastore of another host', async function () {
+    const { esxi, fetched } = await checkEsxi({
+      summary: { accessible: true, multipleHostAccess: false, type: 'VMFS' },
+      mounts: mount('host-1'),
+    })
+
+    assert.deepEqual(await esxi.checkDiskAttachable('vm-1', FILE_NAME), {
+      attachable: false,
+      code: 'DATASTORE_NOT_MOUNTED',
+      reason: 'the host host-2 of the VM vm-1 does not mount the datastore ds main',
+      datastoreType: 'VMFS',
+      shared: false,
+    })
+    assert.equal(fetched.length, 0)
+  })
+
+  it('refuses a datastore the host of the VM cannot reach', async function () {
+    const { esxi } = await checkEsxi({
+      summary: { accessible: true, multipleHostAccess: true, type: 'NFS' },
+      mounts: [mount('host-1'), mount('host-2', { accessible: false, inaccessibleReason: 'AllPathsDown_Start' })],
+    })
+
+    const result = await esxi.checkDiskAttachable('vm-1', FILE_NAME)
+    assert.equal(result.code, 'DATASTORE_NOT_MOUNTED')
+    assert.match(result.reason, /AllPathsDown_Start$/)
+  })
+
+  it('refuses an inaccessible datastore', async function () {
+    const { esxi } = await checkEsxi({
+      summary: { accessible: false, inaccessibleReason: 'lost', multipleHostAccess: true, type: 'NFS' },
+    })
+
+    const result = await esxi.checkDiskAttachable('vm-1', FILE_NAME)
+    assert.equal(result.attachable, false)
+    assert.equal(result.code, 'DATASTORE_INACCESSIBLE')
+  })
+
+  it('throws when the host cannot be asked, instead of answering about the disk', async function () {
+    const { esxi, vimClient } = await checkEsxi()
+    vimClient.responses.RetrievePropertiesEx = () => {
+      throw Object.assign(new Error('connection reset'), { code: 'ECONNRESET' })
+    }
+
+    await assert.rejects(esxi.checkDiskAttachable('vm-1', FILE_NAME), { code: 'ECONNRESET' })
+  })
+
+  it('throws on a path it cannot place, without asking the host', async function () {
+    // the paths come from the inventory: answering "not attachable" would hide a bug or a stale inventory
+    const { esxi, vimClient } = await checkEsxi()
+
+    await assert.rejects(esxi.checkDiskAttachable('vm-1', '[nope] a.vmdk'), {
+      code: 'DATASTORE_NOT_FOUND',
+      dataStore: 'nope',
+      dataStores: ['ds main', 'ds2', 'ds3'],
+      filePath: '[nope] a.vmdk',
+    })
+    await assert.rejects(esxi.checkDiskAttachable('vm-1', 'a.vmdk'), { code: 'INVALID_PATH', filePath: 'a.vmdk' })
+    assert.equal(vimClient.calls.length, 0)
+  })
+})
+
+describe('listHostsAbleToAttach', function () {
+  const mount = (hostId, { mounted = true, accessible = true } = {}) => ({
+    key: moRef('HostSystem', hostId),
+    mountInfo: { mounted, accessible },
+  })
+  const SHARED = { accessible: true, multipleHostAccess: true, type: 'vsan' }
+
+  // `ds main` is datastore-11, `ds2` datastore-12 and `ds3` datastore-21
+  const hostsEsxi = async datastores => {
+    const fetched = []
+    const { esxi, vimClient } = await connectedEsxi({
+      fetch: async url => {
+        fetched.push(url)
+        return response({ status: 500 })
+      },
+      responses: {
+        RetrievePropertiesEx: ({ specSet }) => {
+          const { type, pathSet } = specSet[0].propSet[0]
+          const id = specSet[0].objectSet[0].obj.$value
+          if (type === 'HostSystem') {
+            return page([
+              { obj: moRef('HostSystem', 'host-1'), propSet: [{ name: 'name', val: 'esxi-1' }] },
+              { obj: moRef('HostSystem', 'host-2'), propSet: [{ name: 'name', val: 'esxi-2' }] },
+            ])
+          }
+          const { summary = SHARED, mounts } = datastores[id]
+          const val = pathSet[0] === 'summary' ? summary : { DatastoreHostMount: mounts }
+          return propertyOf(type, id, pathSet[0], val)
+        },
+      },
+    })
+    return { esxi, fetched, vimClient }
+  }
+
+  it('keeps the hosts which reach the datastore of every disk', async function () {
+    const { esxi, fetched, vimClient } = await hostsEsxi({
+      'datastore-11': { mounts: [mount('host-1'), mount('host-2'), mount('host-3')] },
+      // a local datastore of host-2
+      'datastore-12': { summary: { ...SHARED, multipleHostAccess: false }, mounts: mount('host-2') },
+    })
+
+    assert.deepEqual(
+      await esxi.listHostsAbleToAttach([
+        '[ds main] a.vm/a.vmdk',
+        '[ds2] b.vm/b.vmdk',
+        // a second disk on the same datastore
+        '[ds main] a.vm/a_1.vmdk',
+      ]),
+      ['host-2']
+    )
+    // each datastore is asked once, its summary and its mounts
+    assert.equal(vimClient.callsTo('RetrievePropertiesEx').length, 4)
+    // the files are never read, it could take a lock of their own
+    assert.equal(fetched.length, 0)
+  })
+
+  it('leaves out a host which mounts a datastore but cannot reach it', async function () {
+    const { esxi } = await hostsEsxi({
+      'datastore-11': {
+        mounts: [mount('host-1', { accessible: false }), mount('host-2'), mount('host-3', { mounted: 'false' })],
+      },
+    })
+
+    assert.deepEqual(await esxi.listHostsAbleToAttach(['[ds main] a.vm/a.vmdk']), ['host-2'])
+  })
+
+  it('answers no host when a datastore is not accessible', async function () {
+    const { esxi } = await hostsEsxi({
+      'datastore-11': { mounts: [mount('host-1')] },
+      'datastore-21': { summary: { ...SHARED, accessible: 'false' }, mounts: [mount('host-1')] },
+    })
+
+    assert.deepEqual(await esxi.listHostsAbleToAttach(['[ds main] a.vmdk', '[ds3] b.vmdk']), [])
+  })
+
+  it('answers no host when no host reaches all the datastores', async function () {
+    const { esxi } = await hostsEsxi({
+      'datastore-11': { mounts: [mount('host-1')] },
+      'datastore-12': { mounts: [mount('host-2')] },
+    })
+
+    assert.deepEqual(await esxi.listHostsAbleToAttach(['[ds main] a.vmdk', '[ds2] b.vmdk']), [])
+  })
+
+  it('answers every host when there is no disk', async function () {
+    const { esxi } = await hostsEsxi({})
+
+    assert.deepEqual(await esxi.listHostsAbleToAttach([]), ['host-1', 'host-2'])
+  })
+
+  it('throws on a path it cannot place, without asking the host', async function () {
+    const { esxi, vimClient } = await hostsEsxi({})
+
+    await assert.rejects(esxi.listHostsAbleToAttach(['[ds main] a.vmdk', 'a.vmdk']), { code: 'INVALID_PATH' })
+    await assert.rejects(esxi.listHostsAbleToAttach(['[nope] a.vmdk']), { code: 'DATASTORE_NOT_FOUND' })
+    assert.equal(vimClient.calls.length, 0)
   })
 })
 
@@ -651,17 +1334,44 @@ createType="vmfs"
 RW 67108864 VMFS "vm-000001-flat.vmdk"
 `
 
-  const config = vmPathName => ({
+  const VMXNET3 = {
+    attributes: { 'xsi:type': 'VirtualVmxnet3' },
+    key: '4000',
+    deviceInfo: { label: 'Network adapter 1' },
+    macAddress: '00:0c:29:00:00:01',
+    addressType: 'generated',
+    backing: { network: moRef('Network', 'network-13') },
+    slotInfo: { pciSlotNumber: '192' },
+  }
+
+  const E1000E = {
+    attributes: { 'xsi:type': 'VirtualE1000e' },
+    key: '4001',
+    deviceInfo: { label: 'Network adapter 2' },
+    macAddress: '00:50:56:00:00:02',
+    addressType: 'manual',
+  }
+
+  // in the whole `config`, the devices are the repeated `device` elements of the hardware: the
+  // `ArrayOfVirtualDevice` holding `VirtualDevice` elements is only the value of
+  // `config.hardware.device` read on its own
+  const config = (vmPathName, device) => ({
     attributes: { 'xsi:type': 'VirtualMachineConfigInfo' },
     name: 'a vm',
     guestId: 'ubuntu64Guest',
     guestFullName: 'Ubuntu Linux (64-bit)',
     firmware: 'efi',
+    bootOptions: { efiSecureBootEnabled: 'true' },
     files: { vmPathName },
-    hardware: { memoryMB: '2048', numCPU: '2' },
+    hardware: { memoryMB: '2048', numCPU: '2', device },
   })
 
   const RUNTIME = { attributes: { 'xsi:type': 'VirtualMachineRuntimeInfo' }, powerState: 'poweredOn' }
+
+  const GUEST_NET = {
+    attributes: { 'xsi:type': 'ArrayOfGuestNicInfo' },
+    GuestNicInfo: { macAddress: '00:0c:29:00:00:01', deviceConfigId: '4000', ipAddress: '10.0.0.5' },
+  }
 
   const DATASTORE_SUMMARIES = [
     {
@@ -674,8 +1384,18 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
    * @param {object} [options]
    * @param {string} [options.vmPathName] - `files.vmPathName` reported for the VM
    * @param {number} [options.vmsdStatus] - status of the response to the vmsd request
+   * @param {object | object[]} [options.device] - `hardware.device` of the config of the VM
+   * @param {object | null} [options.guestNet] - `guest.net` of the VM, null when the guest does not report it
+   * @param {string} [options.vmx] - content of the vmx of the VM
    */
-  const transferableEsxi = async ({ vmPathName = '[ds main] a.vm/a.vm.vmx', vmsdStatus = 404 } = {}) => {
+  const transferableEsxi = async ({
+    vmx = VMX,
+    vmPathName = '[ds main] a.vm/a.vm.vmx',
+    vmsdStatus = 404,
+    device = [VMXNET3, E1000E],
+    guestNet = GUEST_NET,
+    datastoreSummaries = DATASTORE_SUMMARIES,
+  } = {}) => {
     const requested = []
     const { esxi } = await connectedEsxi({
       responses: {
@@ -683,21 +1403,27 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
         RetrievePropertiesEx: ({ specSet }) => {
           const { pathSet, type } = specSet[0].propSet[0]
           if (type === 'Datastore') {
-            return page(DATASTORE_SUMMARIES)
+            return page(datastoreSummaries)
           }
           if (type !== 'VirtualMachine') {
             return page(DATACENTERS)
           }
+          if (pathSet[0] === 'guest.net') {
+            // vSphere leaves an unset property out of the answer
+            return guestNet === null
+              ? { returnval: { objects: [{ obj: moRef('VirtualMachine', 'vm-1') }] } }
+              : propertyOf('VirtualMachine', 'vm-1', 'guest.net', guestNet)
+          }
           return pathSet[0] === 'runtime'
             ? propertyOf('VirtualMachine', 'vm-1', 'runtime', RUNTIME)
-            : propertyOf('VirtualMachine', 'vm-1', 'config', config(vmPathName))
+            : propertyOf('VirtualMachine', 'vm-1', 'config', config(vmPathName, device))
         },
       },
       fetch: async (url, options) => {
         const path = url.pathname
         requested.push(path)
         if (path.endsWith('.vmx')) {
-          return response({ body: VMX })
+          return response({ body: vmx })
         }
         if (path.endsWith('.vmsd')) {
           return response({ status: vmsdStatus, statusText: 'Not Found', body: '' })
@@ -720,6 +1446,69 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
     assert.equal(disks[0].diskPath, 'a.vm/vm-000001.vmdk')
   })
 
+  it('gives each disk the url of its datastore, which survives a rename', async function () {
+    const { esxi } = await transferableEsxi()
+
+    const { disks } = await esxi.getTransferableVmMetadata('vm-1')
+
+    assert.equal(disks[0].datastoreUrl, '/vmfs/volumes/uuid-1')
+  })
+
+  it('reads the url from the datastore its name resolves to, when two datacenters share the name', async function () {
+    // the id and the datacenter of a name are those of the last datastore listed with it
+    const { esxi } = await transferableEsxi({
+      datastoreSummaries: [
+        ...DATASTORE_SUMMARIES,
+        {
+          obj: moRef('Datastore', 'datastore-12'),
+          propSet: [{ name: 'summary', val: { attributes: {}, name: 'ds main', url: '/vmfs/volumes/uuid-2' } }],
+        },
+      ],
+    })
+
+    const { disks } = await esxi.getTransferableVmMetadata('vm-1')
+
+    assert.equal(disks[0].datastoreUrl, '/vmfs/volumes/uuid-2')
+  })
+  it('reads the keys of the vmx case-insensitively', async function () {
+    // as written by Veeam replicas: the cdrom used to be read as a disk named `undefined`
+    const { esxi, requested } = await transferableEsxi({
+      vmx: `scsi0.present = "TRUE"
+scsi0:0.deviceType = "scsi-hardDisk"
+scsi0:0.fileName = "vm-000001.vmdk"
+scsi0:0.present = "TRUE"
+ide0:0.devicetype = "atapi-cdrom"
+ide0:0.filename = "emptyBackingString"
+ide0:0.present = "TRUE"
+ide1:0.devicetype = "cdrom-image"
+ide1:0.fileName = "iso.iso"
+ide1:0.present = "TRUE"
+sata0:0.filename = "sata.vmdk"
+sata0:0.present = "TRUE"
+sata0:1.deviceType = "sata-hardDisk"
+sata0:1.fileName = "removed.vmdk"
+sata0:1.present = "FALSE"
+sata0:2.present = "TRUE"
+`,
+    })
+
+    const { cdrom, disks } = await esxi.getTransferableVmMetadata('vm-1')
+
+    assert.equal(cdrom, true)
+    assert.deepEqual(
+      disks.map(({ node, diskPath }) => ({ node, diskPath })),
+      [
+        { node: 'scsi0:0', diskPath: 'a.vm/vm-000001.vmdk' },
+        // an ide or sata disk may have no device type
+        { node: 'sata0:0', diskPath: 'a.vm/sata.vmdk' },
+      ]
+    )
+    assert.deepEqual(
+      requested.filter(path => !path.endsWith('.vmx') && !path.endsWith('.vmsd')),
+      ['/folder/a.vm/vm-000001.vmdk', '/folder/a.vm/sata.vmdk']
+    )
+  })
+
   it('unwraps every value of the config', async function () {
     const { esxi } = await transferableEsxi()
 
@@ -730,11 +1519,49 @@ RW 67108864 VMFS "vm-000001-flat.vmdk"
     // used to be returned as a one element array
     assert.equal(metadata.guestFullName, 'Ubuntu Linux (64-bit)')
     assert.equal(metadata.firmware, 'uefi')
+    assert.equal(metadata.secureBoot, true)
     assert.equal(metadata.powerState, 'poweredOn')
     assert.equal(metadata.memory, 2048 * 1024 * 1024)
     assert.equal(metadata.nCpus, 2)
     assert.equal(metadata.cdrom, true)
-    assert.deepEqual(metadata.networks, [{ label: 'VM Network', macAddress: '00:0c:29:00:00:01', isGenerated: true }])
+    assert.deepEqual(metadata.guestNics, [{ key: '4000', macAddress: '00:0c:29:00:00:01', addresses: ['10.0.0.5'] }])
+    assert.deepEqual(metadata.networks, [
+      {
+        key: '4000',
+        label: 'Network adapter 1',
+        macAddress: '00:0c:29:00:00:01',
+        isGenerated: true,
+        network: 'network-13',
+        pciSlotNumber: 192,
+      },
+      // a MAC set by hand is not in the vmx as a generated one: it used to be lost
+      {
+        key: '4001',
+        label: 'Network adapter 2',
+        macAddress: '00:50:56:00:00:02',
+        isGenerated: false,
+        network: undefined,
+        pciSlotNumber: undefined,
+      },
+    ])
+  })
+
+  it('reads the card of a VM with a single device', async function () {
+    // the SOAP library returns a lone element as the element itself
+    const { esxi } = await transferableEsxi({ device: VMXNET3 })
+
+    const { networks } = await esxi.getTransferableVmMetadata('vm-1')
+
+    assert.deepEqual(
+      networks.map(({ key, macAddress }) => ({ key, macAddress })),
+      [{ key: '4000', macAddress: '00:0c:29:00:00:01' }]
+    )
+  })
+
+  it('reports no guest network card when the guest runs without the tools', async function () {
+    const { esxi } = await transferableEsxi({ guestNet: null })
+
+    assert.deepEqual((await esxi.getTransferableVmMetadata('vm-1')).guestNics, [])
   })
 
   it('treats a missing vmsd as a VM without snapshot', async function () {
@@ -779,12 +1606,6 @@ describe('keepAlive', function () {
 describe('getDataMap', function () {
   const BLOCK_LENGTH = 4096 * 512
 
-  // the thumbprint is the first step of a spawn: failing it sends the code down the fallback
-  // without binding a port nor writing a temporary file
-  const failingThumbprint = async () => {
-    throw new Error('no vddk on this machine')
-  }
-
   const DELTA_DESCRIPTOR = `# Disk DescriptorFile
 version=1
 CID=d7980f7a
@@ -827,7 +1648,6 @@ RW 16384 VMFSSPARSE "vm-000001-delta.vmdk"
         return response({ status: 206, body: DELTA_DESCRIPTOR })
       },
     })
-    esxi.getServerThumbprint = failingThumbprint
 
     const dataMap = await esxi.getDataMap('vm-1', 'ds main', 'a.vm/vm-000001.vmdk', {
       baseDiskPath: 'a.vm/vm.vmdk',
@@ -854,14 +1674,13 @@ RW 16384 VMFSSPARSE "vm-000001-delta.vmdk"
       fetch: async url =>
         response({ status: 206, body: url.pathname.endsWith('-delta.vmdk') ? header : DELTA_DESCRIPTOR }),
     })
-    esxi.getServerThumbprint = failingThumbprint
 
     await assert.rejects(esxi.getDataMap('vm-1', 'ds main', 'a.vm/vm-000001.vmdk', { baseDiskPath: 'a.vm/vm.vmdk' }), {
       code: 'NO_DATA_MAP',
     })
   })
 
-  // the change tracking of the host answers a delta without an nbdkit server nor the vddk
+  // the change tracking of the host answers a delta without exporting the disk at all
   describe('from the change tracking', function () {
     const CAPACITY = 16 * 1024 * 1024 * 1024
     const ACTIVE = '[ds main] a.vm/vm-000001.vmdk'
@@ -938,8 +1757,7 @@ RW 16384 VMFSSPARSE "vm-000001-delta.vmdk"
         // fallback which reaches the network would answer with a DNS failure a few seconds later
         fetch: async () => response({ status: 206, body: 'not a vmdk descriptor' }),
       })
-      // the vddk and the metadata reading must never be reached by a successful CBT query
-      esxi.getServerThumbprint = failingThumbprint
+      // the metadata reading must never be reached by a successful CBT query
       return { esxi, vimClient }
     }
 
@@ -1032,7 +1850,7 @@ RW 16384 VMFSSPARSE "vm-000001-delta.vmdk"
     it('falls back when no snapshot recorded a changeId for the disk of the previous import', async function () {
       const { esxi, vimClient } = await cbtEsxi({ changeId: null })
 
-      // the vddk then the metadata reading, which has nothing to read from the fake responses
+      // the metadata reading, which has nothing to read from the fake responses
       await assert.rejects(
         esxi.getDataMap('vm-1', 'ds main', 'a.vm/vm-000001.vmdk', { baseDiskPath: 'a.vm/vm.vmdk' }),
         { code: 'NO_DATA_MAP' }
@@ -1072,9 +1890,8 @@ RW 16384 VMFSSPARSE "vm-000001-delta.vmdk"
           return response({ status: 206, body: 'not a vmdk descriptor' })
         },
       })
-      esxi.getServerThumbprint = failingThumbprint
 
-      // the vddk and the metadata reading both describe a single link of the chain: handing one
+      // the metadata reading describes a single link of the chain: handing one
       // over as the map of a whole disk would drop everything its parents hold
       assert.equal(await esxi.getDataMap('vm-1', 'ds main', 'a.vm/vm-000001.vmdk'), undefined)
       assert.deepEqual(fetched, [])
@@ -1135,5 +1952,97 @@ RW 16384 VMFSSPARSE "vm-000001-delta.vmdk"
       )
       assert.equal(vimClient.callsTo('QueryChangedDiskAreas').length, 1)
     })
+
+    describe('isChangeTrackingReady', function () {
+      it('is ready when the host answers for every disk of a powered off VM', async function () {
+        const { esxi, vimClient } = await cbtEsxi()
+
+        assert.equal(await esxi.isChangeTrackingReady('vm-1'), true)
+        // a single answer per disk is enough, the disk is not walked
+        const queries = vimClient.callsTo('QueryChangedDiskAreas')
+        assert.equal(queries.length, 1)
+        assert.deepEqual(queries[0].args, { _this: 'vm-1', deviceKey: 2000, startOffset: 0, changeId: '*' })
+      })
+
+      it('is not ready when the host refuses to answer for a disk of a powered off VM', async function () {
+        const { esxi } = await cbtEsxi({
+          queryChangedDiskAreas: () => {
+            throw Object.assign(new Error('FileFault'), { code: 'FileFault' })
+          },
+        })
+
+        assert.equal(await esxi.isChangeTrackingReady('vm-1'), false)
+      })
+
+      it('is ready when the current snapshot of a running VM recorded a changeId', async function () {
+        const { esxi, vimClient } = await cbtEsxi({ powerState: 'poweredOn' })
+
+        assert.equal(await esxi.isChangeTrackingReady('vm-1'), true)
+        assert.equal(vimClient.callsTo('QueryChangedDiskAreas').length, 0)
+      })
+
+      it('is not ready when the current snapshot of a running VM predates the tracking', async function () {
+        // e.g. a previous run turned the tracking on, then failed before taking its snapshot
+        const { esxi } = await cbtEsxi({ powerState: 'poweredOn', changeId: null })
+
+        assert.equal(await esxi.isChangeTrackingReady('vm-1'), false)
+      })
+    })
+  })
+})
+
+describe('getVecturaSpawnSettings', function () {
+  const vecturaEsxi = async () => {
+    const { esxi } = await connectedEsxi()
+    // the only step needing the real host
+    esxi.getServerThumbprint = async () => 'sha256:AA:BB:CC'
+    return esxi
+  }
+
+  it('builds the vectura command line of one disk', async function () {
+    const esxi = await vecturaEsxi()
+
+    const { args, command, exportname } = await esxi.getVecturaSpawnSettings('1', '[ds main] vm/vm.vmdk')
+
+    assert.equal(command, VECTURA_BIN)
+    assert.deepEqual(args, [
+      'serve',
+      '--host',
+      'esxi.test',
+      '--user',
+      'user',
+      '--vm-id',
+      '1',
+      '--disk',
+      '[ds main] vm/vm.vmdk',
+      '--thumbprint',
+      'sha256:AA:BB:CC',
+    ])
+    // vectura serves a single unnamed export
+    assert.equal(exportname, '')
+  })
+
+  it('passes the password through the environment and never on the command line', async function () {
+    const esxi = await vecturaEsxi()
+
+    const { args, env } = await esxi.getVecturaSpawnSettings('1', '[ds main] vm/vm.vmdk')
+
+    assert.equal(env.VECTURA_PASSWORD, 'password')
+    assert.equal(
+      args.some(argument => argument.includes('password')),
+      false
+    )
+  })
+
+  it('leaves compression and depth out unless they are asked for', async function () {
+    const esxi = await vecturaEsxi()
+
+    const { args } = await esxi.getVecturaSpawnSettings('1', '[ds main] vm/vm.vmdk', { compression: 'none', depth: 4 })
+
+    assert.deepEqual(args.slice(-4), ['--compression', 'none', '--depth', '4'])
+
+    const { args: bare } = await esxi.getVecturaSpawnSettings('1', '[ds main] vm/vm.vmdk')
+    assert.equal(bare.includes('--compression'), false)
+    assert.equal(bare.includes('--depth'), false)
   })
 })
