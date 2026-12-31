@@ -101,7 +101,7 @@ export class VmBackupDirectory implements VmBackupInterface {
       try {
         const content = await this.handler.readFile(fullPath)
         isRead = true
-        metadata = JSON.parse(content) satisfies PartialBackupMetadata
+        metadata = JSON.parse(content.toString()) satisfies PartialBackupMetadata
       } catch (error) {
         this.#scanIncomplete = true
         if (!isRead) {

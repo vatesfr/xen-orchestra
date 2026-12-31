@@ -152,7 +152,7 @@ export class MergeRemoteDisk {
 
     try {
       const mergeStateContent = await this.#handler.readFile(this.#statePath)
-      this.#state = JSON.parse(mergeStateContent)
+      this.#state = JSON.parse(mergeStateContent.toString())
 
       // work-around to bugs introduced in 97d94b795 and 4e50858
       //
@@ -444,7 +444,7 @@ export class MergeRemoteDisk {
       let chain
       let step
       try {
-        const state = JSON.parse(await handler.readFile(filePath))
+        const state = JSON.parse((await handler.readFile(filePath)).toString())
         // disks are only removed during the cleanup step, so the caller needs the step to tell
         // an expected gap in the chain from a lineage that lost data
         step = state?.step ?? 'mergeBlocks'
