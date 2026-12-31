@@ -1,6 +1,13 @@
 <!-- v4 -->
 <template>
-  <form :class="className" class="ui-modal" novalidate @click.self="emit('dismiss')" @submit.prevent="emit('confirm')">
+  <form
+    :class="className"
+    class="ui-modal"
+    novalidate
+    @mousedown="handleMousedown"
+    @click.self="handleClick"
+    @submit.prevent="emit('confirm')"
+  >
     <div
       ref="dialog"
       :aria-labelledby="slots.title ? titleId : undefined"
@@ -39,6 +46,7 @@ import VtsButtonGroup from '@core/components/button-group/VtsButtonGroup.vue'
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import UiButtonIcon from '@core/components/ui/button-icon/UiButtonIcon.vue'
 import type { IconName } from '@core/icons'
+import { useOverlayBackdrop } from '@core/packages/overlay/use-overlay-backdrop.ts'
 import { useOverlayEscape } from '@core/packages/overlay/use-overlay-escape.ts'
 import { useOverlayFocus } from '@core/packages/overlay/use-overlay-focus.ts'
 import { IK_OVERLAY_ACCENT } from '@core/utils/injection-keys.util.ts'
@@ -65,6 +73,8 @@ const slots = defineSlots<{
 }>()
 
 useOverlayEscape(() => emit('dismiss'))
+
+const { handleMousedown, handleClick } = useOverlayBackdrop(() => emit('dismiss'))
 
 useOverlayFocus(useTemplateRef('dialog'))
 
