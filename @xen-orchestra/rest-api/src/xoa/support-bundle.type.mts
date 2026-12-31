@@ -1,4 +1,17 @@
-export type SupportBundleGroup = 'backups' | 'misc' | 'plugins' | 'pools' | 'tasks' | 'users' | 'vms' | 'xapiMessages'
+/**
+ * `backupArchives`: the lists of the archives (VMs, XO configs and pool metadata) of the enabled backup repositories,
+ * which may have to be read to list them. They are attached to the backup repositories of the `backups` group.
+ */
+export type SupportBundleGroup =
+  | 'backupArchives'
+  | 'backups'
+  | 'misc'
+  | 'plugins'
+  | 'pools'
+  | 'tasks'
+  | 'users'
+  | 'vms'
+  | 'xapiMessages'
 
 export type SupportBundleParams = {
   /**

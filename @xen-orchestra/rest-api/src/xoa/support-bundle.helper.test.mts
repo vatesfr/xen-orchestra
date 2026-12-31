@@ -12,6 +12,7 @@ import {
   getXapiTypeGroup,
   maskSecrets,
   parseRpuTraceLine,
+  redactBackupArchive,
   redactConfigEntry,
   redactXapiRecord,
 } from './support-bundle.helper.mjs'
@@ -264,6 +265,47 @@ describe('anonymization', () => {
   it('anonymizes the RPU trace lines', () => {
     assert.deepEqual(parseRpuTraceLine('{"properties":{"name":"Rolling pool update","poolName":"lab"}}', true), {
       data: { properties: { name: 'Rolling pool update', poolName: ANONYMIZED_VALUE } },
+    })
+  })
+
+  it('anonymizes the backup archives but not what identifies them', () => {
+    const vmArchive = {
+      id: 'br//xo-vm-backups/vm-uuid/20261209T112012Z.json',
+      backupRepository: 'br',
+      disks: [
+        { id: '/xo-vm-backups/vm-uuid/vdis/job/vdi-uuid/20261209T112012Z.vhd', name: 'system', uuid: 'vdi-uuid' },
+      ],
+      jobId: 'job',
+      mode: 'delta',
+      tags: ['prod'],
+      timestamp: 1,
+      type: 'xo-vm-backup',
+      vm: { uuid: 'vm-uuid', name_label: 'web', name_description: 'front', tags: ['prod'] },
+    }
+    assert.deepEqual(redactBackupArchive(vmArchive), vmArchive)
+    assert.deepEqual(redactBackupArchive(vmArchive, true), {
+      ...vmArchive,
+      disks: [{ ...vmArchive.disks[0], name: vmArchive.disks[0].id }],
+      tags: [ANONYMIZED_VALUE],
+      vm: { uuid: 'vm-uuid', name_label: 'vm-uuid', name_description: ANONYMIZED_VALUE, tags: [ANONYMIZED_VALUE] },
+    })
+
+    const poolArchive = {
+      id: 'br/xo-pool-metadata-backups/schedule/pool-uuid/20261209T112012Z',
+      jobId: 'job',
+      jobName: 'nightly',
+      pool: { uuid: 'pool-uuid', name_label: 'lab' },
+      poolMaster: { uuid: 'host-uuid', hostname: 'node1', name_label: 'node1' },
+      scheduleId: 'schedule',
+      scheduleName: 'at night',
+      type: 'xo-pool-metadata-backup',
+    }
+    assert.deepEqual(redactBackupArchive(poolArchive, true), {
+      ...poolArchive,
+      jobName: 'job',
+      pool: { uuid: 'pool-uuid', name_label: 'pool-uuid' },
+      poolMaster: { uuid: 'host-uuid', hostname: ANONYMIZED_VALUE, name_label: 'host-uuid' },
+      scheduleName: ANONYMIZED_VALUE,
     })
   })
 })

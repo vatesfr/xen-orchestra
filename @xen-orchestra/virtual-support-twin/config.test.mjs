@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { ENABLED_AT_CUSTOMER, neutralizeConfig } from './config.mjs'
+import { ENABLED_AT_CUSTOMER, NO_PROXY_AT_CUSTOMER, neutralizeConfig } from './config.mjs'
 
 describe('neutralizeConfig()', () => {
   const currentUser = { id: 'admin-id', email: 'admin@admin.net' }
@@ -28,6 +28,40 @@ describe('neutralizeConfig()', () => {
         plugins: [{ id: 'p', autoload: true }],
       }
     )
+  })
+
+  describe('with a fake proxy serving the backup archives', () => {
+    const archivesProxy = { id: 'fake', address: '127.0.0.1:1234', backupRepositoryIds: new Set(['a', 'b', 'c']) }
+    const { proxies, remotes } = neutralizeConfig(
+      {
+        proxies: [{ id: 'p', name: 'site B', vmUuid: 'vm', authenticationToken: 'placeholder' }],
+        remotes: [
+          { id: 'a', enabled: true },
+          { id: 'b', enabled: true, proxy: 'p' },
+          { id: 'c', enabled: true, proxy: 'unknown' },
+          { id: 'not listed', enabled: true, proxy: 'p' },
+        ],
+      },
+      { archivesProxy, currentUser, urlsByPool }
+    )
+
+    it('enables the backup repositories it knows, attached to it unless they had a proxy', () => {
+      assert.deepEqual(remotes, [
+        { id: 'a', enabled: true, proxy: 'fake' },
+        { id: 'b', enabled: true, proxy: 'p' },
+        { id: 'c', enabled: true, proxy: 'fake' },
+        { id: 'not listed', enabled: false, proxy: 'p' },
+      ])
+    })
+
+    it('imports the proxies of the customer as other names of the fake proxy', () => {
+      const fake = { address: '127.0.0.1:1234', authenticationToken: proxies[0].authenticationToken }
+      assert.notEqual(fake.authenticationToken, 'placeholder')
+      assert.deepEqual(proxies, [
+        { id: 'fake', name: NO_PROXY_AT_CUSTOMER, ...fake },
+        { id: 'p', name: 'site B', ...fake },
+      ])
+    })
   })
 
   it('points servers to the fake XAPIs, and disables the others', () => {

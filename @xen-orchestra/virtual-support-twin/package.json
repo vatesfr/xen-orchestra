@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@xen-orchestra/log": "^0.7.2",
+    "@xen-orchestra/self-signed": "^0.2.1",
     "openpgp": "^5.0.0"
   },
   "devDependencies": {

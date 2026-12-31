@@ -64,6 +64,7 @@ export function useSupportBundleForm() {
     xapiMessages: t('appliance:support-bundle-group-xapi-messages'),
     tasks: t('appliance:support-bundle-group-tasks'),
     backups: t('backups'),
+    backupArchives: t('appliance:support-bundle-group-backup-archives'),
     users: t('appliance:support-bundle-group-users'),
     plugins: t('plugins'),
     misc: t('appliance:support-bundle-group-misc'),

@@ -6,9 +6,9 @@
 ARG NODE_VERSION=24
 FROM node:${NODE_VERSION}-bookworm-slim
 
-# libfuse2 is loaded by xo-server at startup
+# libfuse2 is loaded by xo-server at startup, openssl generates the certificate of the fake proxy
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends curl libfuse2 redis-server \
+  && apt-get install -y --no-install-recommends curl libfuse2 openssl redis-server \
   && rm -rf /var/lib/apt/lists/*
 
 COPY xo-server.toml /etc/xo-server/config.toml

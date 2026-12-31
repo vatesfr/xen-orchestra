@@ -156,6 +156,15 @@ export function anonymizeTask(task: Record<string, unknown>): Record<string, unk
   return { ...anonymized, message: message.replaceAll(userName, anonymizedUserName) }
 }
 
+// `name` of the disks of a VM backup, `scheduleName` of a metadata backup
+const BACKUP_ARCHIVE_FREE_TEXT_KEYS = new Set([...CONFIG_FREE_TEXT_KEYS, 'scheduleName'])
+
+/** archive as returned by `GET /rest/v0/backup-archives`, a pool metadata one embeds the records of its pool and master */
+export function redactBackupArchive<T>(archive: T, anonymize = false): T {
+  const redacted = redact(archive)
+  return anonymize ? anonymizeFreeText(redacted, BACKUP_ARCHIVE_FREE_TEXT_KEYS) : redacted
+}
+
 function redactRemote(remote: ConfigItem): ConfigItem {
   const { url, options } = remote
   const redacted = redact(remote)

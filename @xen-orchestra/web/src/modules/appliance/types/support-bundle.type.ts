@@ -6,6 +6,7 @@ export const SUPPORT_BUNDLE_GROUPS = [
   'xapiMessages',
   'tasks',
   'backups',
+  'backupArchives',
   'users',
   'plugins',
   'misc',

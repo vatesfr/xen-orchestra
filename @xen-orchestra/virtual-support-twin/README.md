@@ -39,9 +39,10 @@ mkdir rpu-traces
 docker run … -v ./rpu-traces:/var/lib/xo-server/data/rpu-traces virtual-support-twin /bundle.pgp
 ```
 
-The configuration is imported with the `xo.importConfig` JSON-RPC method, the tasks are written in the database with the modules of xo-server. Each pool is served by a read-only fake XAPI inside the container. To avoid acting on the original infrastructure:
+The configuration is imported with the `xo.importConfig` JSON-RPC method, the tasks are written in the database with the modules of xo-server. Each pool is served by a read-only fake XAPI inside the container, and the lists of backup archives by a read-only fake proxy. To avoid acting on the original infrastructure:
 
 - imported backup repositories and schedules are disabled, proxies and plugin configurations are not imported; the schedules enabled by the customer are named `[enabled at customer] <name>`
+- the backup repositories whose archives are in the bundle keep their URL but are enabled and attached to the fake proxy: XO never opens such a backup repository itself, it asks its proxy, which only knows how to list the archives (anything else, like a restore, fails with `Method not found`). The proxies of the customer are then imported as other names of this fake proxy, and a backup repository stays attached to its own; those which had none are attached to the proxy named `No proxy at customer (backup archives of the support bundle)`
 - the XO never learns the addresses of the original hosts
 - the fake XAPIs reject every call which is not a read (`MESSAGE_METHOD_UNKNOWN`)
 

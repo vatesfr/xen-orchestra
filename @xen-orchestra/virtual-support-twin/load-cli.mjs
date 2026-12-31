@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import * as openpgp from 'openpgp'
+import { genSelfSignedCert } from '@xen-orchestra/self-signed'
 import { createGunzip } from 'node:zlib'
 import { createInterface } from 'node:readline'
 import { createReadStream } from 'node:fs'
@@ -9,8 +10,10 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { pipeline } from 'node:stream/promises'
+import { randomUUID } from 'node:crypto'
 
 import { connectXo } from './xo-api.mjs'
+import { createFakeProxy } from './fake-proxy.mjs'
 import { createFakeXapi } from './fake-xapi.mjs'
 import { createRpuTracesWriter } from './rpu-traces.mjs'
 import { neutralizeConfig } from './config.mjs'
@@ -19,13 +22,15 @@ const USAGE = `
 Usage: load-cli.mjs <bundle.ndjson.gz.pgp> [options]
 
   Loads a support bundle in an EMPTY dedicated XO (no servers, no tasks), then serves its XAPI objects
-  until interrupted. Run it on the XO machine, as the user of xo-server, to access its database.
+  and its lists of backup archives until interrupted. Run it on the XO machine, as the user of xo-server,
+  to access its database.
 
   --xo         URL of the XO (default: http://localhost)
   --xo-server  directory of xo-server (default: the one of this repository)
   --datadir    datadir of xo-server (default: /var/lib/xo-server/data), the RPU/RPR traces are written in
                its rpu-traces directory
-  --host       address on which the fake XAPIs listen, must be reachable by the XO (default: 127.0.0.1)
+  --host       address on which the fake XAPIs and the fake proxy listen, must be reachable by the XO
+               (default: 127.0.0.1)
 
   Environment:
     XO_SUPPORT_BUNDLE_PASSPHRASE  passphrase of the bundle
@@ -96,8 +101,9 @@ async function main(args) {
     throw new Error('XO_SUPPORT_BUNDLE_PASSPHRASE must be set')
   }
 
-  // first pass: XAPI objects are kept in memory to be served, like XO does
+  // first pass: XAPI objects and backup archives are kept in memory to be served, like XO does
   const recordsByTypeByPool = new Map()
+  const backupArchives = []
   let manifest
   for await (const line of readBundleLines(bundlePath, passphrase)) {
     if (line.kind === 'xapi') {
@@ -109,6 +115,8 @@ async function main(args) {
         // XO falls back to the pool members addresses when the XAPI is unreachable, never reach the original hosts
         line.type.toLowerCase() === 'host' ? { ...line.record, address: values.host } : line.record
       ;(recordsByType[line.type] ??= {})[line.ref] = record
+    } else if (line.kind === 'backupArchive') {
+      backupArchives.push(line.data)
     } else if (line.kind === 'manifest') {
       manifest = line
     }
@@ -120,8 +128,8 @@ async function main(args) {
   const xo = await connectXo(values.xo)
   const taskStores = openTaskStores(values['xo-server'], values.datadir)
   const rpuTraces = createRpuTracesWriter(join(values.datadir, 'rpu-traces'))
-  const fakeXapis = []
-  const closeFakeXapis = () => Promise.all(fakeXapis.map(fakeXapi => fakeXapi.close()))
+  const fakeServers = []
+  const closeFakeServers = () => Promise.all(fakeServers.map(fakeServer => fakeServer.close()))
   try {
     const currentUser = await xo.call('session.signIn', { email, password })
 
@@ -151,9 +159,28 @@ async function main(args) {
     const urlsByPool = new Map()
     for (const [poolId, recordsByType] of recordsByTypeByPool) {
       const fakeXapi = await createFakeXapi(recordsByType, { host: values.host })
-      fakeXapis.push(fakeXapi)
+      fakeServers.push(fakeXapi)
       urlsByPool.set(poolId, fakeXapi.url)
       console.log('pool %s served on %s', poolId, fakeXapi.url)
+    }
+
+    // the backup repositories whose archives have been exported, even when they have none
+    const { listedBackupRepositories = [] } = manifest
+    let archivesProxy
+    if (listedBackupRepositories.length !== 0) {
+      const fakeProxy = await createFakeProxy(backupArchives, { ...(await genSelfSignedCert()), host: values.host })
+      fakeServers.push(fakeProxy)
+      archivesProxy = {
+        id: randomUUID(),
+        address: fakeProxy.address,
+        backupRepositoryIds: new Set(listedBackupRepositories),
+      }
+      console.log(
+        '%d archives of %d backup repositories served on https://%s',
+        backupArchives.length,
+        listedBackupRepositories.length,
+        fakeProxy.address
+      )
     }
 
     // second pass: tasks are written in the database, the configuration is imported by XO
@@ -170,7 +197,7 @@ async function main(args) {
       }
     }
 
-    const importedConfig = neutralizeConfig(config, { currentUser, urlsByPool })
+    const importedConfig = neutralizeConfig(config, { archivesProxy, currentUser, urlsByPool })
     const { $sendTo } = await xo.call('xo.importConfig')
     const res = await fetch(new URL($sendTo, values.xo), { method: 'POST', body: JSON.stringify(importedConfig) })
     if (!res.ok) {
@@ -183,7 +210,7 @@ async function main(args) {
       Object.keys(importedConfig).join(', ')
     )
   } catch (error) {
-    await closeFakeXapis()
+    await closeFakeServers()
     throw error
   } finally {
     xo.close()
@@ -192,7 +219,7 @@ async function main(args) {
   }
 
   console.log('serving the XAPI objects, press Ctrl+C to stop')
-  process.once('SIGINT', closeFakeXapis)
+  process.once('SIGINT', closeFakeServers)
 }
 
 main(process.argv.slice(2)).catch(error => {

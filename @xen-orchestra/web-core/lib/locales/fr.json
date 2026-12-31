@@ -395,6 +395,7 @@
   "appliance:support-bundle-encrypted": "Le bundle est chiffré et ne contient aucun secret connu",
   "appliance:support-bundle-encrypted-description": "Les mots de passe, jetons et clés sont retirés. Envoyez la phrase secrète séparément du fichier : sans elle, le bundle est illisible.",
   "appliance:support-bundle-export-failed": "Le bundle de support n'a pas pu être exporté",
+  "appliance:support-bundle-group-backup-archives": "Listes des archives de sauvegarde",
   "appliance:support-bundle-group-misc": "Tags, configurations cloud, pools d'IP et jeux de ressources",
   "appliance:support-bundle-group-pools": "Pools, hôtes, stockage et réseaux",
   "appliance:support-bundle-group-tasks": "Tâches, journaux de sauvegarde et traces des mises à jour progressives",

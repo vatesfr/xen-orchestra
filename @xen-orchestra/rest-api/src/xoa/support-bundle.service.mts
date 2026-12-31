@@ -8,7 +8,8 @@ import { open, readdir } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 import { createGzip } from 'node:zlib'
 import { pipeline } from 'node:stream/promises'
-import type { XoPool, XoServer } from '@vates/types'
+import pTimeout from 'promise-toolbox/timeout'
+import type { AnyXoBackupArchive, XoBackupRepository, XoPool, XoServer } from '@vates/types'
 
 import type { SupportBundleParams, SupportBundleGroup } from './support-bundle.type.mjs'
 
@@ -22,6 +23,7 @@ import {
   getXapiTypeGroup,
   maskSecrets,
   parseRpuTraceLine,
+  redactBackupArchive,
   redactConfigEntry,
   redactXapiRecord,
 } from './support-bundle.helper.mjs'
@@ -31,6 +33,7 @@ import { RestApi } from '../rest-api/rest-api.mjs'
 const log = createLogger('xo:rest-api:support-bundle')
 
 const ALL_GROUPS: SupportBundleGroup[] = [
+  'backupArchives',
   'backups',
   'misc',
   'plugins',
@@ -46,6 +49,9 @@ const TASK_STORES = [
   { store: 'tasks', timestampField: 'start' },
   { store: 'logs', timestampField: 'time' },
 ]
+
+// unlike the listing of the VM backups, the one of the metadata backups is not bounded by xo-server: same limit
+const METADATA_BACKUPS_LISTING_TIMEOUT = 30e3
 
 type XapiRecord = Record<string, unknown>
 type PoolXapi = {
@@ -228,6 +234,26 @@ export class SupportBundleService {
       }
     }
 
+    let listedBackupRepositories: XoBackupRepository['id'][] | undefined
+    if (selectedGroups.has('backupArchives')) {
+      listedBackupRepositories = []
+      for (const { enabled, id } of await this.#restApi.xoApp.getAllRemotes()) {
+        // a disabled backup repository cannot be read
+        const archives = enabled ? await this.#listBackupArchives(id) : undefined
+        if (archives === undefined) {
+          continue
+        }
+        listedBackupRepositories.push(id)
+        for (const archive of archives) {
+          yield checked({
+            kind: 'backupArchive',
+            group: 'backupArchives',
+            data: redactBackupArchive(archive, anonymize),
+          })
+        }
+      }
+    }
+
     yield {
       kind: 'manifest',
       date: Date.now(),
@@ -237,9 +263,40 @@ export class SupportBundleService {
       pools,
       tasksSince,
       anonymized: anonymize,
+      // those whose archives are all exported, even when they have none
+      listedBackupRepositories,
       counts,
       checkedSecrets: secrets.size,
       maskedValues,
+    }
+  }
+
+  /**
+   * archives of all types of a backup repository, as `GET /rest/v0/backup-archives` returns them
+   *
+   * @returns `undefined` when its VM backups cannot be listed, its metadata backups are skipped when they cannot
+   */
+  async #listBackupArchives(backupRepositoryId: XoBackupRepository['id']): Promise<AnyXoBackupArchive[] | undefined> {
+    const { xoApp } = this.#restApi
+
+    // from the memory of xo-server, which reads the backup repository if it has not listed it yet
+    const { [backupRepositoryId]: vmArchivesByVm } = await xoApp.listVmBackupsNg([backupRepositoryId])
+    if (vmArchivesByVm == null) {
+      log.warn('backup archives not exported, the backup repository cannot be listed', { backupRepositoryId })
+      return
+    }
+    // xo-server returns the whole listing of a backup repository: its archives are referenced, not copied
+    const vmArchives: AnyXoBackupArchive[] = Object.values(vmArchivesByVm).flat()
+
+    try {
+      const { xo, pool } = await pTimeout.call(
+        xoApp.listMetadataBackups([backupRepositoryId]),
+        METADATA_BACKUPS_LISTING_TIMEOUT
+      )
+      return vmArchives.concat(xo[backupRepositoryId] ?? [], Object.values(pool[backupRepositoryId] ?? {}).flat())
+    } catch (error) {
+      log.warn('metadata backup archives not exported', { error, backupRepositoryId })
+      return vmArchives
     }
   }
 

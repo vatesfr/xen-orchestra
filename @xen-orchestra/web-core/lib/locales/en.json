@@ -395,6 +395,7 @@
   "appliance:support-bundle-encrypted": "The bundle is encrypted, and contains no known secret",
   "appliance:support-bundle-encrypted-description": "Passwords, tokens and keys are removed. Send the passphrase separately from the file: without it, the bundle can't be read.",
   "appliance:support-bundle-export-failed": "The support bundle couldn't be exported",
+  "appliance:support-bundle-group-backup-archives": "Lists of backup archives",
   "appliance:support-bundle-group-misc": "Tags, cloud configs, IP pools and resource sets",
   "appliance:support-bundle-group-pools": "Pools, hosts, storage and networks",
   "appliance:support-bundle-group-tasks": "Tasks, backup logs and rolling update traces",
