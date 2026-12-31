@@ -8,6 +8,8 @@ import { getHandler } from '@xen-orchestra/fs'
 import { relativeFromFile } from '@xen-orchestra/fs/path'
 import { Disposable, pFromCallback } from 'promise-toolbox'
 import { RandomAccessDisk } from '@xen-orchestra/disk-transform'
+import { openDisposableDisk } from '@xen-orchestra/backup-archive/disks'
+import { BLOCK_STORE_PATH, HashedDiskDeduplicated } from '@xen-orchestra/backup-archive/disks/hashed'
 import { RemoteAdapter } from './RemoteAdapter.mjs'
 import { checkDisk } from './_runners/_writers/_checkDisk.mjs'
 import { formatFilenameDate } from './_filenameDate.mjs'
@@ -62,8 +64,18 @@ afterEach(async () => {
 const uniqueId = () => uuid.v1()
 const uniqueIdBuffer = () => uuid.v1({}, Buffer.alloc(16))
 
-async function getAdapter({ useVhdDirectory = false, remoteCompressionType } = {}) {
-  handler = getHandler({ url: `file://${tempDir}`, useVhdDirectory, compressionType: remoteCompressionType })
+async function getAdapter({
+  useVhdDirectory = false,
+  diskFormat,
+  vhdDirectoryCompression,
+  remoteCompressionType,
+} = {}) {
+  handler = getHandler({
+    url: `file://${tempDir}`,
+    useVhdDirectory,
+    diskFormat,
+    compressionType: remoteCompressionType,
+  })
   await handler.sync()
   return new RemoteAdapter(handler)
 }
@@ -186,6 +198,56 @@ describe('RemoteAdapter#isMergeableParent', { concurrency: 1 }, () => {
   }
 })
 
+// a folder can hold disks of several formats, but a chain never mixes them: only a disk
+// of the format this remote writes can be the parent of the next delta
+describe('RemoteAdapter#isMergeableParent across disk formats', { concurrency: 1 }, () => {
+  const COMPRESSION = 'brotli'
+  // disk kind on the remote -> the only remote format that may chain onto it
+  const DISK_KINDS = {
+    file: 'vhd',
+    directory: 'vhdDirectory',
+    hbd: 'hbd',
+  }
+
+  async function createParent(kind, diskUuid) {
+    if (kind === 'hbd') {
+      const path = `${basePath}/disk.hbd`
+      const disk = await HashedDiskDeduplicated.create({
+        handler,
+        path,
+        virtualSize: DEFAULT_BLOCK_SIZE,
+        blockSize: DEFAULT_BLOCK_SIZE,
+        uuid: uuid.stringify(diskUuid),
+        dedupType: 'PER_BACKUP_REPOSITORY',
+      })
+      await disk.close()
+      return path
+    }
+    await generateVhd(`${basePath}/disk.vhd`, {
+      mode: kind,
+      compression: kind === 'directory' ? COMPRESSION : undefined,
+      uuid: diskUuid,
+    })
+    return kind === 'directory' ? `${basePath}/disk.vhd.alias.vhd` : `${basePath}/disk.vhd`
+  }
+
+  for (const [kind, matchingFormat] of Object.entries(DISK_KINDS)) {
+    for (const diskFormat of Object.values(DISK_KINDS)) {
+      for (const uuidMatches of [false, true]) {
+        const expected = uuidMatches && diskFormat === matchingFormat
+
+        test(`${kind} disk on a ${diskFormat} remote, uuidMatches=${uuidMatches} -> ${expected}`, async () => {
+          const adapter = await getAdapter({ diskFormat, remoteCompressionType: COMPRESSION })
+          const targetUuid = uniqueIdBuffer()
+          const path = await createParent(kind, uuidMatches ? targetUuid : uniqueIdBuffer())
+
+          assert.equal(await adapter.isMergeableParent(targetUuid, path), expected)
+        })
+      }
+    }
+  }
+})
+
 describe('RemoteAdapter#isMergeableParent compression resolution', { concurrency: 1 }, () => {
   test('the compressionType of the remote is the one compared against', async () => {
     const adapter = await getAdapter({ useVhdDirectory: true, remoteCompressionType: 'gzip' })
@@ -223,7 +285,7 @@ describe('RemoteAdapter#isMergeableParent compression resolution', { concurrency
 
 const DEFAULT_BLOCK_SIZE = 0x00200000 // 2MB, from vhd-lib spec
 
-// minimal source disk, enough for writeVhd() to produce a real, readable VHD
+// minimal source disk, enough for writeDisk() to produce a real, readable VHD
 class MockDisk extends RandomAccessDisk {
   #size
   #blockIndexes
@@ -270,15 +332,15 @@ class MockDisk extends RandomAccessDisk {
 
 // IncrementalRemoteWriter._transfer(): the disk is written
 // through the adapter, and the *real* checkDisk() is used as the validator
-describe('RemoteAdapter#writeVhd validated by checkDisk', { concurrency: 1 }, () => {
+describe('RemoteAdapter#writeDisk validated by checkDisk', { concurrency: 1 }, () => {
   for (const useVhdDirectory of [false, true]) {
     const mode = useVhdDirectory ? 'directory' : 'file'
 
     test(`${mode}: writes a base disk that passes validation and reads back`, async () => {
       const adapter = await getAdapter({ useVhdDirectory })
-      const path = `${basePath}/${adapter.getVhdFileName('base')}`
+      const path = `${basePath}/${adapter.getDiskFileName('base')}`
 
-      const { size, sizeOnDisk } = await adapter.writeVhd(path, new MockDisk(2, [0, 1], 0x42), {
+      const { size, sizeOnDisk } = await adapter.writeDisk(path, new MockDisk(2, [0, 1], 0x42), {
         validator: tmpPath => checkDisk(handler, tmpPath),
         uuid: uniqueIdBuffer(),
       })
@@ -307,15 +369,15 @@ describe('RemoteAdapter#writeVhd validated by checkDisk', { concurrency: 1 }, ()
 
     test(`${mode}: writes a differencing disk chained to its parent that passes validation`, async () => {
       const adapter = await getAdapter({ useVhdDirectory })
-      const parentPath = `${basePath}/${adapter.getVhdFileName('20000101T000000Z')}`
-      const childPath = `${basePath}/${adapter.getVhdFileName('20000102T000000Z')}`
+      const parentPath = `${basePath}/${adapter.getDiskFileName('20000101T000000Z')}`
+      const childPath = `${basePath}/${adapter.getDiskFileName('20000102T000000Z')}`
       const parentUuid = uniqueIdBuffer()
 
-      await adapter.writeVhd(parentPath, new MockDisk(2, [0, 1], 0xaa), {
+      await adapter.writeDisk(parentPath, new MockDisk(2, [0, 1], 0xaa), {
         validator: tmpPath => checkDisk(handler, tmpPath),
         uuid: parentUuid,
       })
-      await adapter.writeVhd(childPath, new MockDisk(2, [1], 0xbb, { differencing: true }), {
+      await adapter.writeDisk(childPath, new MockDisk(2, [1], 0xbb, { differencing: true }), {
         validator: tmpPath => checkDisk(handler, tmpPath),
         uuid: uniqueIdBuffer(),
         parentUuid,
@@ -331,10 +393,10 @@ describe('RemoteAdapter#writeVhd validated by checkDisk', { concurrency: 1 }, ()
 
     test(`${mode}: a rejected validation leaves no disk behind`, async () => {
       const adapter = await getAdapter({ useVhdDirectory })
-      const path = `${basePath}/${adapter.getVhdFileName('base')}`
+      const path = `${basePath}/${adapter.getDiskFileName('base')}`
 
       await assert.rejects(
-        adapter.writeVhd(path, new MockDisk(1, [0], 0x11), {
+        adapter.writeDisk(path, new MockDisk(1, [0], 0x11), {
           validator: async () => {
             throw new Error('boom')
           },
@@ -351,7 +413,7 @@ describe('RemoteAdapter#writeVhd validated by checkDisk', { concurrency: 1 }, ()
 
     test(`${mode}: an aborted write stops and leaves no disk behind`, async () => {
       const adapter = await getAdapter({ useVhdDirectory })
-      const path = `${basePath}/${adapter.getVhdFileName('base')}`
+      const path = `${basePath}/${adapter.getDiskFileName('base')}`
       const controller = new AbortController()
       const read = []
       // the backup is aborted once the first block has been read
@@ -366,7 +428,7 @@ describe('RemoteAdapter#writeVhd validated by checkDisk', { concurrency: 1 }, ()
       }
 
       await assert.rejects(
-        adapter.writeVhd(path, new AbortedDisk(8, [0, 1, 2, 3, 4, 5, 6, 7], 0x11), {
+        adapter.writeDisk(path, new AbortedDisk(8, [0, 1, 2, 3, 4, 5, 6, 7], 0x11), {
           signal: controller.signal,
           uuid: uniqueIdBuffer(),
         }),
@@ -379,13 +441,114 @@ describe('RemoteAdapter#writeVhd validated by checkDisk', { concurrency: 1 }, ()
   }
 })
 
+// every `<hash>` entry of the shared block store
+async function listBlockStore() {
+  const hashes = []
+  for (const ab of await handler.list(BLOCK_STORE_PATH, { ignoreMissing: true })) {
+    for (const cd of await handler.list(`${BLOCK_STORE_PATH}/${ab}`)) {
+      hashes.push(...(await handler.list(`${BLOCK_STORE_PATH}/${ab}/${cd}`)))
+    }
+  }
+  return hashes
+}
+
+describe('RemoteAdapter#writeDisk on a hbd remote', { concurrency: 1 }, () => {
+  const writeHbdDisk = (adapter, path, disk, opts) =>
+    adapter.writeDisk(path, disk, {
+      validator: tmpPath => checkDisk(handler, tmpPath),
+      uuid: uniqueIdBuffer(),
+      ...opts,
+    })
+
+  test('names the disk file .hbd', async () => {
+    const adapter = await getAdapter({ diskFormat: 'hbd' })
+
+    assert.equal(adapter.getDiskFileName('20000101T000000Z'), '20000101T000000Z.hbd')
+  })
+
+  test('writes a base disk that passes validation and reads back', async () => {
+    const adapter = await getAdapter({ diskFormat: 'hbd' })
+    const path = `${basePath}/${adapter.getDiskFileName('base')}`
+    const source = new MockDisk(2, [0, 1], 0x42)
+    const diskUuid = uniqueIdBuffer()
+
+    const { size } = await writeHbdDisk(adapter, path, source, { uuid: diskUuid })
+
+    // what was read from the source: its 2 blocks, not its (geometry rounded) virtual size
+    assert.equal(size, 2 * DEFAULT_BLOCK_SIZE)
+    await Disposable.use(openDisposableDisk({ handler, path }), async disk => {
+      // the writer passes packed uuids, the hbd metadata holds them as strings
+      assert.equal(disk.getUuid(), uuid.stringify(diskUuid))
+      assert.equal(disk.isDifferencing(), false)
+      assert.deepEqual(disk.getBlockIndexes(), [0, 1])
+      for (const index of [0, 1]) {
+        const { data } = await disk.readBlock(index)
+        const expected = (await source.readBlock(index)).data
+        assert.deepEqual(data.subarray(0, expected.length), expected, `block ${index} should match the source`)
+      }
+    })
+  })
+
+  test('writes a differencing disk chained to its parent that passes validation', async () => {
+    const adapter = await getAdapter({ diskFormat: 'hbd' })
+    const parentPath = `${basePath}/${adapter.getDiskFileName('20000101T000000Z')}`
+    const childPath = `${basePath}/${adapter.getDiskFileName('20000102T000000Z')}`
+    const parentUuid = uniqueIdBuffer()
+
+    await writeHbdDisk(adapter, parentPath, new MockDisk(2, [0, 1], 0xaa), { uuid: parentUuid })
+    await writeHbdDisk(adapter, childPath, new MockDisk(2, [1], 0xbb, { differencing: true }), {
+      parentUuid,
+      parentPath: relativeFromFile(childPath, parentPath),
+    })
+
+    await Disposable.use(openDisposableDisk({ handler, path: childPath }), async disk => {
+      assert.equal(disk.isDifferencing(), true)
+      assert.equal(disk.getParentUuid(), uuid.stringify(parentUuid))
+      assert.equal(disk.getParentPath(), `/${parentPath}`)
+      assert.deepEqual(disk.getBlockIndexes(), [1])
+    })
+  })
+
+  test('identical content is stored once for the whole remote', async () => {
+    const adapter = await getAdapter({ diskFormat: 'hbd' })
+    const otherBasePath = `${rootPath}/vdis/${jobId}/${uniqueId()}`
+
+    await writeHbdDisk(adapter, `${basePath}/${adapter.getDiskFileName('a')}`, new MockDisk(2, [0, 1], 0x42))
+    const storeAfterFirst = await listBlockStore()
+
+    // another VDI of the same remote, same content
+    await writeHbdDisk(adapter, `${otherBasePath}/${adapter.getDiskFileName('b')}`, new MockDisk(2, [0, 1], 0x42))
+
+    assert.deepEqual((await listBlockStore()).sort(), storeAfterFirst.sort())
+  })
+
+  test('a rejected validation leaves no disk and no block behind', async () => {
+    const adapter = await getAdapter({ diskFormat: 'hbd' })
+    const path = `${basePath}/${adapter.getDiskFileName('base')}`
+
+    await assert.rejects(
+      writeHbdDisk(adapter, path, new MockDisk(1, [0], 0x11), {
+        validator: async () => {
+          throw new Error('boom')
+        },
+      }),
+      /boom/
+    )
+
+    // `data/` itself is shared with the other disks of the directory
+    assert.deepEqual(await handler.list(basePath, { ignoreMissing: true }), ['data'])
+    assert.deepEqual(await handler.list(`${basePath}/data`, { ignoreMissing: true }), [])
+    assert.deepEqual(await listBlockStore(), [])
+  })
+})
+
 // IncrementalRemote runner when source and targets use the same compression: the blocks are copied as stored
 describe('RemoteAdapter raw blocks copy', { concurrency: 1 }, () => {
   // copy a disk the way the IncrementalRemote runner does, and check the target content
   async function copyAndCheck(adapter, sourcePath, { rawBlocksCompression, expectedCompression }) {
-    const targetPath = `${basePath}/${adapter.getVhdFileName('target')}`
+    const targetPath = `${basePath}/${adapter.getDiskFileName('target')}`
     const source = await adapter._createVhdDisk(handler, sourcePath, { useChain: false, rawBlocksCompression })
-    await adapter.writeVhd(targetPath, source, {
+    await adapter.writeDisk(targetPath, source, {
       validator: tmpPath => checkDisk(handler, tmpPath),
       uuid: uniqueIdBuffer(),
     })
@@ -406,8 +569,8 @@ describe('RemoteAdapter raw blocks copy', { concurrency: 1 }, () => {
   for (const compression of ['brotli', 'gzip', 'none']) {
     test(`${compression}: a disk read with the same compression is copied as stored, readable and identical`, async () => {
       const adapter = await getAdapter({ useVhdDirectory: true, remoteCompressionType: compression })
-      const sourcePath = `${basePath}/${adapter.getVhdFileName('source')}`
-      await adapter.writeVhd(sourcePath, new MockDisk(3, [0, 2], 0x42), { uuid: uniqueIdBuffer() })
+      const sourcePath = `${basePath}/${adapter.getDiskFileName('source')}`
+      await adapter.writeDisk(sourcePath, new MockDisk(3, [0, 2], 0x42), { uuid: uniqueIdBuffer() })
 
       const source = await adapter._createVhdDisk(handler, sourcePath, {
         useChain: false,
@@ -426,8 +589,8 @@ describe('RemoteAdapter raw blocks copy', { concurrency: 1 }, () => {
 
   test('a disk written before a compression change is read normally and copied', async () => {
     const gzipAdapter = await getAdapter({ useVhdDirectory: true, remoteCompressionType: 'gzip' })
-    const sourcePath = `${basePath}/${gzipAdapter.getVhdFileName('source')}`
-    await gzipAdapter.writeVhd(sourcePath, new MockDisk(3, [0, 2], 0x42), { uuid: uniqueIdBuffer() })
+    const sourcePath = `${basePath}/${gzipAdapter.getDiskFileName('source')}`
+    await gzipAdapter.writeDisk(sourcePath, new MockDisk(3, [0, 2], 0x42), { uuid: uniqueIdBuffer() })
     await handler.forget()
 
     const brotliAdapter = await getAdapter({ useVhdDirectory: true, remoteCompressionType: 'brotli' })
@@ -445,8 +608,8 @@ describe('RemoteAdapter raw blocks copy', { concurrency: 1 }, () => {
 
   test('a VHD file written before the switch to VHD directories is read normally and copied', async () => {
     const fileAdapter = await getAdapter({ useVhdDirectory: false })
-    const sourcePath = `${basePath}/${fileAdapter.getVhdFileName('source')}`
-    await fileAdapter.writeVhd(sourcePath, new MockDisk(3, [0, 2], 0x42), { uuid: uniqueIdBuffer() })
+    const sourcePath = `${basePath}/${fileAdapter.getDiskFileName('source')}`
+    await fileAdapter.writeDisk(sourcePath, new MockDisk(3, [0, 2], 0x42), { uuid: uniqueIdBuffer() })
     await handler.forget()
 
     const directoryAdapter = await getAdapter({ useVhdDirectory: true, remoteCompressionType: 'brotli' })
@@ -469,8 +632,8 @@ describe('RemoteAdapter raw blocks copy', { concurrency: 1 }, () => {
   test('a VHD directory target refuses blocks compressed differently', async () => {
     const adapter = await getAdapter({ useVhdDirectory: true, remoteCompressionType: 'brotli' })
     await assert.rejects(
-      adapter.writeVhd(
-        `${basePath}/${adapter.getVhdFileName('target')}`,
+      adapter.writeDisk(
+        `${basePath}/${adapter.getDiskFileName('target')}`,
         new MockCompressedDisk('gzip', 1, [0], 0x42),
         {
           uuid: uniqueIdBuffer(),

@@ -7,6 +7,7 @@
  * @typedef {import('@xen-orchestra/disk-transform').DiskBlock} DiskBlock
  * @typedef {import('vhd-lib/disk-consumer/compressedBlock.mjs').CompressedDiskBlock} CompressedDiskBlock
  * @typedef {import('@xen-orchestra/fs').RemoteHandlerAbstract} RemoteHandlerAbstract
+ * @typedef {import('@xen-orchestra/fs').DiskFormat} DiskFormat
  *
 
  */
@@ -20,7 +21,7 @@ import { dirname, join, basename } from 'node:path'
 import { createLogger } from '@xen-orchestra/log'
 import { MergeRemoteDisk } from './MergeRemoteDisk.mjs'
 import { RemoteVhdDiskChain } from './RemoteVhdDiskChain.mjs'
-import { normalize } from '@xen-orchestra/fs/path'
+import { isInDir, normalize } from '@xen-orchestra/fs/path'
 
 // @ts-ignore
 const { info } = createLogger('remote-disk:vhd')
@@ -665,17 +666,18 @@ export class RemoteVhdDisk extends RemoteDisk {
    * sub-format (VHD directory vs plain) and, for directories, the compression codec
    * must match what this remote would write for a new disk.
    * @param {string} parentUuid
+   * @param {{ diskFormat: DiskFormat }} options format of the disks written to the remote
    * @returns {Promise<boolean>}
    */
-  async isMergeableParent(parentUuid) {
-    if (!(await super.isMergeableParent(parentUuid))) {
+  async isMergeableParent(parentUuid, { diskFormat }) {
+    if (!(await super.isMergeableParent(parentUuid, { diskFormat }))) {
       return false
     }
-
-    const useVhdDirectory = this.#handler.getConfig('useVhdDirectory') ?? false
     const compressionType = this.#handler.getConfig('compressionType') ?? 'brotli'
     const isDirectory = await this.isDirectory()
-    return isDirectory ? useVhdDirectory && this.#getCompressionType() === compressionType : !useVhdDirectory
+    return isDirectory
+      ? diskFormat === 'vhdDirectory' && this.#getCompressionType() === compressionType
+      : diskFormat === 'vhd'
   }
 
   /**
@@ -799,18 +801,15 @@ export class RemoteVhdDisk extends RemoteDisk {
    * @returns {Promise<string[]>}
    */
   async listAssociatedFiles(dir) {
-    const prefix = normalize(dir.endsWith('/') ? dir : dir + '/')
-    const isInDir = /** @param {string} p */ p => p === dir || p.startsWith(prefix)
-
     const files = []
-    if (isInDir(this.#path)) {
+    if (isInDir(this.#path, dir)) {
       files.push(this.#path)
     }
 
     if (isVhdAlias(this.#path)) {
       try {
         const resolved = await resolveVhdAlias(this.#handler, this.#path)
-        if (isInDir(resolved)) {
+        if (isInDir(resolved, dir)) {
           files.push(resolved)
         }
       } catch {

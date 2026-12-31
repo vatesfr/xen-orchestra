@@ -72,8 +72,10 @@
 
 - @vates/types minor
 - @xen-orchestra/acl minor
-- @xen-orchestra/backup-archive patch
+- @xen-orchestra/backup-archive minor
 - @xen-orchestra/backups minor
+- @xen-orchestra/disk-cli minor
+- @xen-orchestra/fs minor
 - @xen-orchestra/mixins patch
 - @xen-orchestra/proxy minor
 - @xen-orchestra/qa-test minor

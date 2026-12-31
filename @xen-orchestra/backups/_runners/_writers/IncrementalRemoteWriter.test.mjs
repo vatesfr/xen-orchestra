@@ -216,10 +216,10 @@ describe('IncrementalRemoteWriter#transfer() after an abort', () => {
     const vmTask = new Task({ skipSubtasksAfterAbort: true, onProgress() {} })
     const writer = new IncrementalRemoteWriter({
       adapter: {
-        getVhdFileName: basename => `${basename}.vhd`,
+        getDiskFileName: basename => `${basename}.vhd`,
         handler: { readFile: async () => Promise.reject(new Error('no such file')) },
         listVmBackups: async () => [],
-        writeVhd: async (path, disk, { signal }) => {
+        writeDisk: async (path, disk, { signal }) => {
           if (signal?.aborted) {
             throw signal.reason
           }
