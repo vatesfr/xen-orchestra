@@ -210,4 +210,20 @@ describe('VtsInputWrapper', () => {
 
     expect(wrapper.getComponent(UiFileUploader).find('.accent--neutral').exists()).toBe(true)
   })
+
+  it('emits blur when the focus leaves it', async () => {
+    const wrapper = mountInputWrapper()
+
+    await wrapper.get('input').trigger('focusout')
+
+    expect(wrapper.emitted('blur')).toHaveLength(1)
+  })
+
+  it('emits no blur when the focus moves inside it', async () => {
+    const wrapper = mountInputWrapper({ field: () => h('div', [h('input'), h('button')]) })
+
+    await wrapper.get('input').trigger('focusout', { relatedTarget: wrapper.get('button').element })
+
+    expect(wrapper.emitted('blur')).toBeUndefined()
+  })
 })

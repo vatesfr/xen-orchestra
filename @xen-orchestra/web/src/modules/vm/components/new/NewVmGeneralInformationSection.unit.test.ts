@@ -1,6 +1,7 @@
 import NewVmGeneralInformationSection from '@/modules/vm/components/new/NewVmGeneralInformationSection.vue'
 import { createPrivilege } from '@/test/create-privilege.ts'
 import { findRestrictedOptionLabels } from '@/test/find-restricted-option-labels.ts'
+import { t } from '@/test/i18n.ts'
 import { currentUserMock } from '@/test/mock-xo-current-user.ts'
 import {
   chooseNewVmTemplate,
@@ -11,6 +12,9 @@ import {
   seedNewVmCollections,
 } from '@/test/new-vm-fixtures.ts'
 import VtsSelect from '@core/components/select/VtsSelect.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
+import { setInputValue } from '@core-test/field-events.ts'
+import { getInputMessage } from '@core-test/find-input-labels.ts'
 import { openSelect } from '@core-test/select.ts'
 
 mockNewVmCollections()
@@ -32,6 +36,14 @@ async function openAffinityHostSelect() {
 
   return wrapper
 }
+
+it('tells that the name is required once left empty', async () => {
+  const { wrapper } = mountUnderNewVmForm(NewVmGeneralInformationSection)
+
+  await setInputValue(wrapper, t('new-vm:name'), '')
+
+  expect(getInputMessage(wrapper, t('new-vm:name'))).toEqual(toDangerMessage(t('form:error:required')))
+})
 
 describe('affinity host', () => {
   it('restricts the hosts the user cannot run a VM on', async () => {

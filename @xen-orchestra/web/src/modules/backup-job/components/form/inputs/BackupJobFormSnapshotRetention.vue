@@ -3,7 +3,14 @@
     <BackupJobFormRow>
       <div class="field">
         <UiLabel :accent="hasError ? 'danger' : 'neutral'" required>{{ label }}</UiLabel>
-        <UiInput v-model.number="model" :accent="hasError ? 'danger' : 'neutral'" :disabled required type="number" />
+        <UiInput
+          v-model.number="model"
+          :accent="hasError ? 'danger' : 'neutral'"
+          :disabled
+          required
+          type="number"
+          @blur="emit('blur')"
+        />
       </div>
     </BackupJobFormRow>
 
@@ -38,6 +45,8 @@ const { error } = defineProps<{
   disabled?: boolean
   disabledReason?: string
 }>()
+
+const emit = defineEmits<{ blur: [] }>()
 
 const model = defineModel<number | undefined>({ required: true })
 

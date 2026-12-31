@@ -17,6 +17,8 @@ import {
 } from '@/test/new-vm-fixtures.ts'
 import UiChip from '@core/components/ui/chip/UiChip.vue'
 import UiRadioButton from '@core/components/ui/radio-button/UiRadioButton.vue'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
+import { getInputMessage, getInputWrapper } from '@core-test/find-input-labels.ts'
 import { openSelect } from '@core-test/select.ts'
 import { nextTick } from 'vue'
 
@@ -94,6 +96,17 @@ async function openIsoSelect() {
 }
 
 describe('ISO', () => {
+  it('is required once left without choosing one', async () => {
+    const { wrapper, form } = await mountSection()
+    form.vmState.installMode = 'cdrom'
+    await nextTick()
+
+    await getInputWrapper(wrapper, t('new-vm:iso-file')).get('input').trigger('focusout')
+    await nextTick()
+
+    expect(getInputMessage(wrapper, t('new-vm:iso-file'))).toEqual(toDangerMessage(t('form:error:required')))
+  })
+
   it('restricts the ISOs the user cannot boot a VM on', async () => {
     currentUserMock.logInUser()
 

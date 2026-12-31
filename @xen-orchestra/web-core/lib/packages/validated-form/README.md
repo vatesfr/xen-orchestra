@@ -87,11 +87,11 @@ Both overloads return a `ComputedRef` merging `{ id }`, `FieldMetadata`, and any
 
 #### Delegated from `useFormValidation`
 
-| Property     | Type                           | Description                                                                      |
-| ------------ | ------------------------------ | -------------------------------------------------------------------------------- |
-| `validate`   | `() => Promise<boolean>`       | Validates all error rules and touches warning fields. Returns `true` when valid  |
-| `reset`      | `() => void`                   | Resets all dirty flags and clears all messages                                   |
-| `handleBlur` | `(field: keyof TData) => void` | Marks a field dirty in the `onBlur` rule groups (called automatically by fields) |
+| Property     | Type                           | Description                                                                                  |
+| ------------ | ------------------------------ | -------------------------------------------------------------------------------------------- |
+| `validate`   | `() => Promise<boolean>`       | Validates all error rules and touches warning fields. Returns `true` when valid              |
+| `reset`      | `() => void`                   | Resets all dirty flags and clears all messages                                               |
+| `handleBlur` | `(field: keyof TData) => void` | Shows the errors and warnings of a field (called automatically when the user leaves a field) |
 
 #### Form state
 
@@ -262,18 +262,18 @@ Each step config is a `FormValidationConfig` scoped to its own sub-object: writi
 
 #### Validation state
 
-| Property            | Type                                           | Description                                                                                                                          |
-| ------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `areAllStepsValid`  | `ComputedRef<boolean>`                         | `true` only when every step has been validated and all pass                                                                          |
-| `isStepValid`       | `(step: keyof TSteps) => boolean \| undefined` | Last known validation result for a step; `undefined` if the step has never been validated                                            |
-| `isValidating`      | `Ref<boolean>`                                 | `true` while `validateAllSteps()` is in flight; guards against concurrent calls                                                      |
-| `validateStep`      | `(step: keyof TSteps) => Promise<boolean>`     | Validates a single step by name and stores the result                                                                                |
-| `validateAllSteps`  | `() => Promise<boolean>`                       | Validates all steps concurrently. Returns `true` only if every step passes                                                           |
-| `markStepUntouched` | `(step: keyof TSteps & string) => void`        | Marks a step as untouched: its errors and warnings are hidden until the user edits or validates it again. Its values are not changed |
+| Property            | Type                                           | Description                                                                                                                                             |
+| ------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `areAllStepsValid`  | `ComputedRef<boolean>`                         | `true` only when every step has been validated and all pass                                                                                             |
+| `isStepValid`       | `(step: keyof TSteps) => boolean \| undefined` | Last known validation result for a step; `undefined` if the step has never been validated                                                               |
+| `isValidating`      | `Ref<boolean>`                                 | `true` while `validateAllSteps()` is in flight; guards against concurrent calls                                                                         |
+| `validateStep`      | `(step: keyof TSteps) => Promise<boolean>`     | Validates a single step by name and stores the result                                                                                                   |
+| `validateAllSteps`  | `() => Promise<boolean>`                       | Validates all steps concurrently. Returns `true` only if every step passes                                                                              |
+| `markStepUntouched` | `(step: keyof TSteps & string) => void`        | Marks a step as untouched: its errors and warnings are hidden until the user leaves one of its fields or validates it again. Its values are not changed |
 
 `validateAllSteps` is a no-op (returns `false`) when `isValidating` is already `true`.
 
-A field displays its error only once the user has edited it. `markStepUntouched` marks the current values of a step as untouched.
+A field displays its messages only once the user has left it, or once its step is validated. `markStepUntouched` marks the current values of a step as untouched.
 
 ### Example: wizard form with navigation and per-step validation
 

@@ -19,10 +19,11 @@ function useOrderForm() {
 }
 
 describe('markStepUntouched', () => {
-  it('clears the error of a value emptied from code', async () => {
+  it('clears the error of a field left empty', async () => {
     const { formData, addressesField, markStepUntouched } = useOrderForm()
 
     formData.delivery.addresses = []
+    addressesField.value.onBlur()
     await nextTick()
 
     expect(addressesField.value.error).toBeDefined()

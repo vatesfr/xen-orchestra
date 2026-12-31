@@ -1,6 +1,6 @@
 <template>
   <div class="new-vm-environment-step" :class="{ mobile: uiStore.isSmall }">
-    <VtsInputWrapper :id="fieldIds.pool" :label="t('pool')" :message="errorMessages.pool">
+    <VtsInputWrapper :id="fieldIds.pool" :label="t('pool')" :message="errorMessages.pool" @blur="handleBlur('pool')">
       <VtsSelect :id="poolSelectId" :accent="errors.pool === undefined ? 'neutral' : 'danger'" />
     </VtsInputWrapper>
     <VtsInputWrapper
@@ -8,6 +8,7 @@
       :label="t('template')"
       :message="errorMessages.template"
       :disabled-reason="vmState.pool === undefined ? t('select-pool-first') : undefined"
+      @blur="handleBlur('template')"
     >
       <VtsSelect :id="templateSelectId" :accent="errors.template === undefined ? 'neutral' : 'danger'" />
     </VtsInputWrapper>
@@ -28,7 +29,7 @@ const { t } = useI18n()
 
 const uiStore = useUiStore()
 
-const { vmState, pools, templates, errors, errorMessages, fieldIds } = useNewVmForm()
+const { vmState, pools, templates, errors, errorMessages, fieldIds, handleBlur } = useNewVmForm()
 
 const { isNewVmPoolRestricted, isNewVmTemplateRestricted } = useNewVmRestrictions()
 

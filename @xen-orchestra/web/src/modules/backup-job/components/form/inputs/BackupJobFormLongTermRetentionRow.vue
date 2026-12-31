@@ -8,6 +8,7 @@
               v-model.number="retention"
               :accent="errorMessage !== undefined ? 'danger' : 'neutral'"
               type="number"
+              @blur="emit('blur')"
             />
           </span>
         </template>
@@ -42,6 +43,8 @@ const { error } = defineProps<{
   keepSelectId: FormSelectId
   error?: InputWrapperMessage
 }>()
+
+const emit = defineEmits<{ blur: [] }>()
 
 const retention = defineModel<number | undefined>({ required: true })
 

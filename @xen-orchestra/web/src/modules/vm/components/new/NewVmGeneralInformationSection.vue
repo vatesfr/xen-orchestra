@@ -2,7 +2,12 @@
   <NewVmSection :title="t('general-information')" class="new-vm-general-information-section">
     <div class="columns" :class="{ mobile: uiStore.isSmall }">
       <div class="column">
-        <VtsInputWrapper :id="fieldIds.name" :label="t('new-vm:name')" :message="errorMessages.name">
+        <VtsInputWrapper
+          :id="fieldIds.name"
+          :label="t('new-vm:name')"
+          :message="errorMessages.name"
+          @blur="handleBlur('name')"
+        >
           <UiInput v-model.trim="vmState.name" :accent="errors.name === undefined ? 'neutral' : 'danger'" required />
         </VtsInputWrapper>
         <VtsInputWrapper :label="t('boot-firmware')">
@@ -63,8 +68,16 @@ const { t } = useI18n()
 
 const uiStore = useUiStore()
 
-const { vmState, hosts, canCopyBiosStrings, selectedTemplateHasBiosStrings, errors, errorMessages, fieldIds } =
-  useNewVmForm()
+const {
+  vmState,
+  hosts,
+  canCopyBiosStrings,
+  selectedTemplateHasBiosStrings,
+  errors,
+  errorMessages,
+  fieldIds,
+  handleBlur,
+} = useNewVmForm()
 
 const { haOptions, getHaLabel, haDescription } = useNewVmHighAvailability(() => vmState.highAvailability)
 

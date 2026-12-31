@@ -1,6 +1,13 @@
 <template>
   <div class="backup-job-form-dynamic-selection">
-    <BackupJobFormQueryInput v-model="filter" :label="t('dynamic-selection-query')" :schema :error required />
+    <BackupJobFormQueryInput
+      v-model="filter"
+      :label="t('dynamic-selection-query')"
+      :schema
+      :error
+      required
+      @blur="emit('blur')"
+    />
     <VtsQueryBuilderPreview v-if="filter !== ''" :filter :schema :items :count-label>
       <template #items>
         <BackupJobFormScopePreviewList :items />
@@ -25,6 +32,8 @@ defineProps<{
   countLabel: string
   error?: InputWrapperMessage
 }>()
+
+const emit = defineEmits<{ blur: [] }>()
 
 const filter = defineModel<string>({ required: true })
 

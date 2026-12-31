@@ -2,6 +2,7 @@ import { type NewVmUndersizedVdi, useNewVmFormValidation } from '@/modules/vm/fo
 import type { Vdi, Vif, VmState } from '@/modules/vm/types/new-xo-vm.type.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { createNewVmState, NEW_VM_ISO, NEW_VM_NETWORK, NEW_VM_SR } from '@/test/new-vm-fixtures.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { type MaybeRefOrGetter, nextTick, reactive, ref } from 'vue'
 
 const NEW_VDI: Vdi = { key: 'new-vdi', name_label: 'New disk', name_description: '', size: 1, sr: NEW_VM_SR.id }
@@ -72,6 +73,23 @@ describe('errors', () => {
     validation.resetStep('configuration')
 
     expect(validation.errors).toEqual({})
+  })
+})
+
+describe('handleBlur', () => {
+  it.each(['pool', 'template', 'name', 'iso'] as const)('shows the error of the %s left empty, alone', async field => {
+    const validation = mountValidation({
+      pool: undefined,
+      new_vm_template: undefined,
+      name: '',
+      installMode: 'cdrom',
+      selectedVdi: undefined,
+    })
+
+    validation.handleBlur(field)
+    await nextTick()
+
+    expect(validation.errorMessages).toEqual({ [field]: toDangerMessage(validation.t('form:error:required')) })
   })
 })
 
