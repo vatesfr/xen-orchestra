@@ -11,7 +11,7 @@ import { ref, watch } from 'vue'
 
 export type FrontXoHost = Pick<XoHost, (typeof hostFields)[number]>
 
-const hostFields = [
+export const hostFields = [
   'id',
   'name_label',
   'name_description',

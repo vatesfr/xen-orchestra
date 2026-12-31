@@ -1,6 +1,7 @@
 import { vmsArg } from '@/jobs/args.ts'
 import { isVmOperationPending } from '@/libs/vm.ts'
-import { VM_OPERATION, VM_POWER_STATE } from '@/libs/xen-api/xen-api.enums.ts'
+import { VM_OPERATION } from '@/libs/xen-api/xen-api.enums.ts'
+import { areAllVmsAllowingPowerStateAction } from '@/modules/vm/utils/vm.util.ts'
 import { useXenApiStore } from '@/stores/xen-api.store.ts'
 import { defineJob, JobError, JobRunningError } from '@core/packages/job'
 import { useI18n } from 'vue-i18n'
@@ -20,7 +21,7 @@ export const useVmResumeJob = defineJob('vm.resume', [vmsArg], () => {
         throw new JobRunningError(t('job:vm-resume:in-progress'))
       }
 
-      if (!vms.every(vm => vm.power_state === VM_POWER_STATE.PAUSED || vm.power_state === VM_POWER_STATE.SUSPENDED)) {
+      if (!areAllVmsAllowingPowerStateAction(vms, 'resume')) {
         throw new JobError(t('job:vm-resume:bad-power-state'))
       }
     },

@@ -1,16 +1,16 @@
 <template>
   <ComponentStory
     v-slot="{ properties }"
+    :presets
     :params="[
-      prop('task').type('object').required().widget().preset(task),
-      prop('expanded').type('boolean').widget(boolean()).preset(false),
-      prop('depth').type('number').required().preset(1),
-      event('select'),
+      prop('task').type('object').required().widget().preset(pendingBackupTask),
+      prop('showEyeIcon').type('boolean').widget(boolean()).preset(true),
+      prop('showUnread').bool().widget().help('Reserves the unread dot column'),
+      prop('unread').bool().widget(),
+      event('select').args({ id: 'string' }),
     ]"
   >
-    <ul>
-      <UiTaskItem v-bind="properties" />
-    </ul>
+    <UiTaskItem v-bind="properties" />
   </ComponentStory>
 </template>
 
@@ -18,21 +18,43 @@
 import ComponentStory from '@/components/component-story/ComponentStory.vue'
 import { event, prop } from '@/libs/story/story-param.ts'
 import { boolean } from '@/libs/story/story-widget.ts'
-import UiTaskItem, { type Task } from '@core/components/ui/task-item/UiTaskItem.vue'
+import {
+  completedWithRootLinkTask,
+  failedWithWarningsTask,
+  migrationNamePartsTask,
+  pendingBackupTask,
+} from '@/stories/web-core/ui/task-item/mock-tasks.ts'
+import UiTaskItem from '@core/components/ui/task-item/UiTaskItem.vue'
 
-const task: Task = {
-  id: '1',
-  name: 'VM backup',
-  status: 'pending',
-  progress: 25,
-  subtasks: [
-    {
-      id: '1-1',
-      name: 'Snapshot',
-      end: Date.now() - 1000 * 60 * 3,
-      status: 'success',
-      progress: 100,
+const presets: Record<
+  string,
+  {
+    props?: Record<string, unknown>
+  }
+> = {
+  'Pending backup': {
+    props: {
+      task: pendingBackupTask,
+      showEyeIcon: true,
     },
-  ],
+  },
+  'Completed + root link': {
+    props: {
+      task: completedWithRootLinkTask,
+      showEyeIcon: true,
+    },
+  },
+  'Failed + warnings': {
+    props: {
+      task: failedWithWarningsTask,
+      showEyeIcon: true,
+    },
+  },
+  'Migration (nameParts)': {
+    props: {
+      task: migrationNamePartsTask,
+      showEyeIcon: true,
+    },
+  },
 }
 </script>

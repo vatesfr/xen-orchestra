@@ -1,0 +1,256 @@
+import { useVdiCreateOrImportForm } from '@/modules/vdi/form/use-vdi-create-or-import-form.ts'
+import type { VdiFormTarget } from '@/modules/vdi/utils/vdi-form-target.util.ts'
+import { VDI_SOURCE } from '@/shared/constants.ts'
+import { t } from '@/test/i18n.ts'
+import { mockXoCollections, xoCollectionsMock } from '@/test/mock-xo-collections.ts'
+import { currentUserMock } from '@/test/mock-xo-current-user.ts'
+import { mockXoVmDeviceCollections, vmDeviceCollectionsMock } from '@/test/mock-xo-vm-device-collections.ts'
+import { mountWithSetupResult } from '@/test/mount-with-setup.ts'
+import {
+  DETACHED_EMPTY_VDI_PAYLOAD,
+  DETACHED_IMPORT_VDI_PAYLOAD,
+  EMPTY_VDI_PAYLOAD,
+  createEmptyVdiPrivilege,
+  createVdiUploadPrivilege,
+  EMPTY_VDI_RESULT,
+  IMPORT_VDI_RESULT,
+  VDI_FORM_FILE,
+  VDI_FORM_OTHER_SR,
+  VDI_FORM_SR,
+  VDI_FORM_SR_TARGET,
+  VDI_FORM_VM,
+  VDI_SHARED_PAYLOAD,
+} from '@/test/vdi-form-fixtures.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
+import { renderSelect } from '@core-test/mount-with-select.ts'
+import { findSelectOptionLabels, openSelect, pickSelectOption } from '@core-test/select.ts'
+import { flushPromises } from '@vue/test-utils'
+
+mockXoCollections('pool', 'host', 'sr', 'pbd')
+mockXoVmDeviceCollections('vbd', 'vdi')
+
+beforeEach(() => {
+  xoCollectionsMock.reset()
+  vmDeviceCollectionsMock.reset()
+  xoCollectionsMock.srs.value = [VDI_FORM_SR]
+})
+
+async function mountForm(target: VdiFormTarget = { vm: VDI_FORM_VM }) {
+  const { wrapper, result: form } = mountWithSetupResult(() => {
+    const form = useVdiCreateOrImportForm(target)
+
+    return { result: form, render: () => renderSelect(form.srSelectBindings.value.id) }
+  })
+  await flushPromises()
+
+  // The SR at that position in the collection
+  async function pickSr(index: number) {
+    await openSelect(wrapper)
+    await pickSelectOption(wrapper, findSelectOptionLabels(wrapper)[index])
+  }
+
+  function fillName() {
+    form.nameInputBindings.value['onUpdate:modelValue'](VDI_SHARED_PAYLOAD.name_label)
+  }
+
+  // The SR and the name
+  async function fillShared() {
+    await pickSr(0)
+    fillName()
+  }
+
+  function fillAllocatedSpace() {
+    form.sourceForms.empty.allocatedSpaceBindings.value['onUpdate:modelValue'](10)
+  }
+
+  // The shared fields and the allocated space of the Empty source
+  async function fill() {
+    await fillShared()
+    fillAllocatedSpace()
+  }
+
+  async function findSrLabels() {
+    await openSelect(wrapper)
+
+    return findSelectOptionLabels(wrapper)
+  }
+
+  return { form, fill, fillShared, fillAllocatedSpace, fillName, pickSr, findSrLabels }
+}
+
+type MountedForm = Awaited<ReturnType<typeof mountForm>>
+
+describe('validateAndBuildPayload', () => {
+  it('reports what is missing in the shared fields and in the fields of the source together', async () => {
+    const { form } = await mountForm()
+
+    expect(await form.validateAndBuildPayload()).toBeUndefined()
+    expect(form.srSelectBindings.value.error).toEqual(toDangerMessage(t('sr-required')))
+    expect(form.nameInputBindings.value.error).toEqual(toDangerMessage(t('name-required')))
+    expect(form.sourceForms.empty.allocatedSpaceBindings.value.error).toEqual(
+      toDangerMessage(t('allocated-space-required'))
+    )
+  })
+
+  it.each([
+    ['a shared field', (mounted: MountedForm) => mounted.fillAllocatedSpace()],
+    ['a field of the source', (mounted: MountedForm) => mounted.fillShared()],
+  ])('builds no payload while %s is missing', async (_, fillTheOthers) => {
+    const mounted = await mountForm()
+    await fillTheOthers(mounted)
+
+    expect(await mounted.form.validateAndBuildPayload()).toBeUndefined()
+  })
+
+  it('creates an empty VDI on the VM from the Empty source', async () => {
+    const { form, fill } = await mountForm()
+    await fill()
+
+    expect(await form.validateAndBuildPayload()).toEqual(EMPTY_VDI_RESULT)
+  })
+
+  it.each([
+    ['without an empty description', '', {}],
+    ['with its description', 'Data disk', { name_description: 'Data disk' }],
+  ])('describes the VDI %s', async (_, description, expectedDescription) => {
+    const { form, fill } = await mountForm()
+    await fill()
+    form.descriptionInputBindings.value['onUpdate:modelValue'](description)
+
+    expect((await form.validateAndBuildPayload())?.payload).toEqual({ ...EMPTY_VDI_PAYLOAD, ...expectedDescription })
+  })
+
+  it('imports the file on the VM from the File source, without its allocated space', async () => {
+    const { form, fillShared } = await mountForm()
+    await fillShared()
+    form.source.value = VDI_SOURCE.FILE
+    form.sourceForms.file.fileBindings.value.onSelect(VDI_FORM_FILE)
+
+    expect(await form.validateAndBuildPayload()).toEqual(IMPORT_VDI_RESULT)
+  })
+
+  describe('with an SR target', () => {
+    beforeEach(() => {
+      xoCollectionsMock.srs.value = [VDI_FORM_SR, VDI_FORM_OTHER_SR]
+    })
+
+    // Every field but the SR, for both sources
+    function fillAllButSr({ form, fillName, fillAllocatedSpace }: MountedForm) {
+      fillName()
+      fillAllocatedSpace()
+      form.sourceForms.file.fileBindings.value.onSelect(VDI_FORM_FILE)
+    }
+
+    it.each([
+      ['creates an empty VDI', VDI_SOURCE.EMPTY, DETACHED_EMPTY_VDI_PAYLOAD],
+      ['imports the file', VDI_SOURCE.FILE, DETACHED_IMPORT_VDI_PAYLOAD],
+    ])('%s on the preselected SR, attached to no VM', async (_, source, payload) => {
+      const mounted = await mountForm(VDI_FORM_SR_TARGET)
+      fillAllButSr(mounted)
+      mounted.form.source.value = source
+
+      expect(await mounted.form.validateAndBuildPayload()).toEqual({ source, payload })
+    })
+
+    it('creates the VDI on another SR once the user picked it', async () => {
+      const mounted = await mountForm(VDI_FORM_SR_TARGET)
+      fillAllButSr(mounted)
+
+      await mounted.pickSr(1)
+
+      expect((await mounted.form.validateAndBuildPayload())?.payload).toMatchObject({ srId: VDI_FORM_OTHER_SR.id })
+    })
+  })
+})
+
+describe('source', () => {
+  it('is Empty by default', async () => {
+    expect((await mountForm()).form.source.value).toBe(VDI_SOURCE.EMPTY)
+  })
+
+  it('keeps the values of each source while the user switches between them', async () => {
+    const { form, fill } = await mountForm()
+    await fill()
+    form.source.value = VDI_SOURCE.FILE
+    form.sourceForms.file.fileBindings.value.onSelect(VDI_FORM_FILE)
+
+    form.source.value = VDI_SOURCE.EMPTY
+    form.source.value = VDI_SOURCE.FILE
+
+    expect(form.sourceForms.empty.allocatedSpaceBindings.value.modelValue).toBe(10)
+    expect(form.sourceForms.file.fileBindings.value.file).toBe(VDI_FORM_FILE)
+  })
+})
+
+describe('for a user allowed to create on an SR and to import on another one', () => {
+  beforeEach(() => {
+    xoCollectionsMock.srs.value = [VDI_FORM_SR, VDI_FORM_OTHER_SR]
+    currentUserMock.logInUser([createEmptyVdiPrivilege(VDI_FORM_SR), createVdiUploadPrivilege(VDI_FORM_OTHER_SR)])
+  })
+
+  it('restricts no source', async () => {
+    expect((await mountForm()).form.restrictedSources.value).toEqual([])
+  })
+
+  it.each([
+    [VDI_SOURCE.EMPTY, VDI_FORM_SR],
+    [VDI_SOURCE.FILE, VDI_FORM_OTHER_SR],
+  ])('offers only the SR the %s source is allowed on', async (source, sr) => {
+    const { form, findSrLabels } = await mountForm()
+    form.source.value = source
+
+    expect(await findSrLabels()).toEqual([expect.stringContaining(sr.name_label)])
+  })
+
+  it('drops the picked SR once the chosen source is not allowed on it', async () => {
+    const { form, fillShared } = await mountForm()
+    await fillShared()
+    form.sourceForms.file.fileBindings.value.onSelect(VDI_FORM_FILE)
+
+    form.source.value = VDI_SOURCE.FILE
+    await flushPromises()
+
+    expect(await form.validateAndBuildPayload()).toBeUndefined()
+    expect(form.srSelectBindings.value.error).toEqual(toDangerMessage(t('sr-required')))
+  })
+
+  it('does not preselect an SR target the default source is not allowed on', async () => {
+    const { form, fillName, fillAllocatedSpace } = await mountForm({ sr: VDI_FORM_OTHER_SR })
+    fillName()
+    fillAllocatedSpace()
+
+    expect(await form.validateAndBuildPayload()).toBeUndefined()
+    expect(form.srSelectBindings.value.error).toEqual(toDangerMessage(t('sr-required')))
+  })
+})
+
+describe('for a user allowed to import only', () => {
+  beforeEach(() => {
+    currentUserMock.logInUser([createVdiUploadPrivilege()])
+  })
+
+  it('restricts the Empty source and starts on the File one', async () => {
+    const { form } = await mountForm()
+
+    expect(form.restrictedSources.value).toEqual([VDI_SOURCE.EMPTY])
+    expect(form.source.value).toBe(VDI_SOURCE.FILE)
+  })
+
+  it('preselects the SR target the File source is allowed on', async () => {
+    const { form, fillName } = await mountForm(VDI_FORM_SR_TARGET)
+    fillName()
+    form.sourceForms.file.fileBindings.value.onSelect(VDI_FORM_FILE)
+
+    expect((await form.validateAndBuildPayload())?.payload).toMatchObject({ srId: VDI_FORM_SR.id })
+  })
+})
+
+describe('nameInputBindings', () => {
+  it('takes the name of the file picked for an unnamed VDI', async () => {
+    const { form } = await mountForm()
+
+    form.sourceForms.file.fileBindings.value.onSelect(VDI_FORM_FILE)
+
+    expect(form.nameInputBindings.value.modelValue).toBe('my-disk')
+  })
+})

@@ -1,5 +1,7 @@
+import { useXoTaskNameResolver } from '@/modules/task/composables/xo-task-name-resolver.composable.ts'
 import { convertXoTaskToCore } from '@/modules/task/utils/convert-xo-task-to-core.util.ts'
-import { findTaskById } from '@/modules/task/utils/xo-task.util.ts'
+import { reuseUnchangedTasks } from '@/modules/task/utils/reuse-unchanged-tasks.util.ts'
+import { findTaskById, getTaskRoute } from '@/modules/task/utils/xo-task.util.ts'
 import { useWatchCollection } from '@/shared/composables/watch-collection.composable.ts'
 import { useXoCollectionState } from '@/shared/composables/xo-collection-state/use-xo-collection-state.ts'
 import { BASE_URL } from '@/shared/utils/fetch.util.ts'
@@ -8,13 +10,14 @@ import type { ResourceContext } from '@core/packages/remote-resource/types.ts'
 import { defineRemoteResource } from '@core/packages/remote-resource/define-remote-resource.ts'
 import type { XoTask } from '@vates/types'
 import { useSorted } from '@vueuse/core'
-import { ref, watch, type Ref } from 'vue'
+import { computed, type Ref } from 'vue'
 
 export type FrontXoTask = Pick<XoTask, (typeof taskFields)[number]>
 
 const ONE_DAY = 24 * 60 * 60 * 1000
 
 export const taskFields = [
+  'abortionRequestedAt',
   'id',
   'start',
   'end',
@@ -32,20 +35,21 @@ export function createTaskCollectionState<TArgs extends any[] = []>(
   context: ResourceContext<TArgs>
 ) {
   const sortedTasks = useSorted(tasks, (task1, task2) => task2.start - task1.start)
-  const lastDayTasks = ref<Task[]>([])
+  const { resolveTaskName } = useXoTaskNameResolver()
 
-  watch(sortedTasks, tasks => {
+  const lastDayTasks = computed<Task[]>(previousTasks => {
     const now = Date.now()
 
-    const tmpLastDayTasks: Task[] = []
+    const tasks = sortedTasks.value
+      .filter(task => now - task.start < ONE_DAY)
+      .map(task =>
+        convertXoTaskToCore(task, {
+          to: task => getTaskRoute(task.id),
+          nameResolver: resolveTaskName,
+        })
+      )
 
-    tasks.forEach(task => {
-      if (now - task.start < ONE_DAY) {
-        tmpLastDayTasks.push(convertXoTaskToCore(task))
-      }
-    })
-
-    lastDayTasks.value = tmpLastDayTasks
+    return reuseUnchangedTasks(previousTasks, tasks)
   })
 
   const getTaskById = (taskId: FrontXoTask['id']) => {

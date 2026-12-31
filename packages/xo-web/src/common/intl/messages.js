@@ -21,25 +21,11 @@ const messages = {
   hostIp: 'Host IP',
   interfaces: 'Interfaces',
   keyValue: '{key}: {value}',
-  esxiLibraryInfo: 'The V2V tool needs the vddk library, provided by Broadcom. Please download it from their website',
-  esxiLibraryLink: 'Download link',
-
-  esxiVddkLibrary: 'Drop the tar.gz file of the vddk library (linux)',
-  esxiVddkLibraryImport: 'Import and install the Vddk library. VDDK9 need nbdkit 1.42+',
-  esxiLibraryManualInstall:
-    'For other systems, you can install manually from https://gitlab.com/nbdkit/ . For reference the list of packages need for a debian 13 is **git dh-autoreconf pkg-config make libxml2-dev ocaml libc-bin**',
-  esxiLibraryAutoInstall: 'install {library} (debian based system)',
-  esxiLibraryInstalling:
-    "Installing {library} can take a few minutes. You can check the progress in the XO tasks screen while it's running.",
   esxiProgressLinkText: 'Track progress',
-
-  esxiLibraryOutdated:
-    '{library} library is outdated expecting {expectedVersion}, got {version}. Please uninstall it and install the required version.',
   esxiCheckingPrerequisite: 'Checking prerequisite on XO',
   esxiCheckedPrerequisite: 'Result of the prerequisite check on XO',
 
   esxiCheckingPrerequisiteError: 'Must be corrected before importing VM',
-  esxiCheckedPrerequisiteVersion: 'expected version {expectedVersion} , {version} installed',
   esxiImportSslCertificate: 'Skip SSL check',
   esxiImportRememberLogin: 'Remember connection in this browser',
   esxiImportRememberWarning:
@@ -123,7 +109,6 @@ const messages = {
   cpusMax: 'Max vCPUs',
   metadata: 'Metadata',
   chooseBackup: 'Choose a backup',
-  temporarilyDisabled: 'Temporarily disabled',
   clickToShowError: 'Click to show error',
   backupJobs: 'Backup jobs',
   iscsiSessions: '({ nSessions, number }) iSCSI session{nSessions, plural, one {} other {s}}',
@@ -588,6 +573,9 @@ const messages = {
   runBackupNgJobConfirm: 'Are you sure you want to run {name} ({id})?',
   runBackupJobWarningNVms: 'This job will backup {nVms, number} VM{nVms, plural, one {} other {s}}.',
   cancelJobConfirm: 'Are you sure you want to cancel {name} ({id})?',
+  backupJobCannotBeAborted: 'Metadata backup jobs cannot be aborted',
+  backupJobAbortRequested: 'Abort requested, its cleanup can be stopped from the XO tasks of the Tasks page',
+  backupJobRunTaskUnavailable: 'The task of this run is not available yet, or the proxy running it may need an update',
   scheduleDstWarning:
     'If your country participates in DST, it is advised that you avoid scheduling jobs at the time of change. e.g. 2AM to 3AM for US.',
 
@@ -651,6 +639,7 @@ const messages = {
     'Delete old backups before backing up the VMs. If the new backup fails, you will lose your old backups.',
   customTag: 'Custom tag',
   editJobNotFound: "The job you're trying to edit wasn't found",
+  editJobUsesExpressions: 'This job uses expressions which are not supported in XO 5, edit it in XO 6',
   preferNbd: 'Use NBD to transfer disk if available',
   preferNbdInformation: 'A network accessible by XO or the proxy must have NBD enabled.',
   distributeBackups: 'Distribute backups across backup repositories',
@@ -660,6 +649,9 @@ const messages = {
   distributeReplicationsInformation:
     'This will write exactly one replication of each VM backup instead of writing one per storage repository',
   nbdConcurrency: 'Number of NBD connection per disk',
+  diskPerVmConcurrency: 'Number of disks transferred in parallel per VM',
+  diskPerVmConcurrencyInformation:
+    'Each disk keeps an export open on the host during its transfer. Lower this value if the backups of VMs with several large disks fail with a timeout.',
   cbtDestroySnapshotData: 'Purge snapshot data when using CBT.',
   cbtDestroySnapshotDataInformation:
     "This will automatically enable Change Block Tracking (CBT) on the disks. The snapshot won't use any notable space on the SR, won't be shown in the UI and won't be usable to do a rollback nor differential restores",
@@ -856,12 +848,11 @@ const messages = {
   groupNameColumn: 'Name',
   groupUsersColumn: 'Users',
   addUserToGroupColumn: 'Add user',
-  userNameColumn: 'Username',
   userGroupsColumn: 'Member of',
   userCountGroups: '{nGroups, number} group{nGroups, plural, one {} other {s}}',
   userPermissionColumn: 'Permissions',
   userAuthColumn: 'Password / Authentication methods',
-  userName: 'Username',
+  email: 'Email',
   userPassword: 'Password',
   createUserButton: 'Create',
   noUserFound: 'No user found',
@@ -1060,7 +1051,10 @@ const messages = {
   networkAutomaticTooltip: 'Network(s) selected by default for new VMs',
   noNbdConnection: 'No NBD Connection',
   nbdConnection: 'NBD Connection',
-  insecureNbdConnection: 'Insecure NBD Connection (not allowed through XO)',
+  insecureNbdConnection: 'Insecure NBD Connection (not encrypted)',
+  insecureNbdConfirmTitle: 'Enable insecure NBD?',
+  insecureNbdConfirmBody:
+    'The disk data of the backups will travel unencrypted on this network. Only enable it on a network dedicated to backups and isolated from the VMs and the users (dedicated VLAN or physical network).',
   // ----- Pool patches tab -----
   multiHostPoolUpdate: "Rolling pool update can only work when there's multiple hosts in a pool with a shared storage",
   nVmsRunningOnLocalStorage:
@@ -1162,9 +1156,9 @@ const messages = {
   hostMultipathingSrs: 'Click to see concerned SRs',
   hostMultipathingPaths: '{nActives, number} of {nPaths, number} path{nPaths, plural, one {} other {s}}',
   hostMultipathingRequiredState:
-    'This action will not be fulfilled if a VM is in a running state. Please ensure that all VMs are evacuated or stopped before performing this action!',
+    'This action will not be fulfilled if a VM is in a running state on shared SRs. Please ensure that all VMs are evacuated or stopped before performing this action!',
   hostMultipathingWarning:
-    'The host{nHosts, plural, one {} other {s}} will lose their connection to the SRs. Do you want to continue?',
+    'The host{nHosts, plural, one {} other {s}} will lose their connection to the shared SRs. Do you want to continue?',
   hostXenServerVersion: 'Version',
   hostStatusEnabled: 'Enabled',
   hostStatusDisabled: 'Disabled',
@@ -1267,6 +1261,10 @@ const messages = {
   installAllPatchesRedirect: 'Go to pool',
   installAllPatchesOnHostContent:
     'The pool master must always be updated FIRST. Updating will automatically restart the toolstack. Running VMs will not be affected. Are you sure you want to continue and install all patches on this host?',
+  installAllPatchesOnHostMasterNotUpToDate:
+    'The pool master is not up to date. Installing patches on a host before its pool master can lead to severe issues. Update the pool master first, or use a rolling pool update.',
+  installAllPatchesOnHostMasterUnknown:
+    'Unable to check whether the pool master is up to date. Installing patches on a host before its pool master can lead to severe issues. Make sure the pool master is updated first, or use a rolling pool update.',
   installAllPatchesXostorWarning:
     'If you are using XOSTOR storage it is absolutely crucial that you update the XOSTOR services before patching your pool. Please refer to this documentation to update your XOSTOR services:',
   patchRelease: 'Release',
@@ -1296,10 +1294,55 @@ const messages = {
   rpuRecoveryInterrupted:
     'The last rolling pool update was interrupted by an xo-server restart. Some hosts may not be updated and some VMs may not be on their original host.',
   rpuRecoveryFailed:
-    'The last rolling pool update failed before completing. Some hosts may not be updated and some VMs may not be on their original host.',
+    'The last rolling pool update failed, or completed without restoring some of the settings it disabled. Some hosts may not be updated, some VMs may not be on their original host and some settings may still be disabled.',
+  rpuRecoveryVmsNotBack:
+    'The last rolling pool update updated every host but could not migrate some VMs back to their original host. A resume tries again.',
   rpuRecoveryBlocked: 'The state of the last rolling pool update could not be read. Manual review is required.',
   rpuRecoveryLastError: 'Last error:',
   rpuRecoveryHaltedPinnedVms: 'VMs shut down for the update and not started again yet:',
+  rpuRecoveryVmConflicts: 'VMs not migrated back to their original host:',
+  rpuRecoveryVmStopped: 'stopped during the update',
+  rpuRecoveryVmDeleted: 'deleted during the update',
+  rpuRecoveryVmMigrationFailed: 'could not be migrated',
+  rpuRecoveryRecordExists:
+    'A rolling pool update is in progress or was left incomplete. It must be resolved before a new one can start.',
+  rpuRecoverySucceeded:
+    'The last rolling pool update completed but its record was kept: it could not be removed, or some VMs were stopped or deleted during the update. A new one cannot start until it is finalized.',
+  rpuRecoveryAttempt: 'Attempt {attempt}',
+  rpuRecoveryPlanChanged:
+    'Hosts added to the update after it started, because of patches released since or because they joined the pool:',
+  rpuRecoveryResume: 'Resume',
+  rpuRecoveryResumeConfirm:
+    'Resume the rolling pool update: the hosts with remaining work are handled, and a host already finished is updated and rebooted again if patches were released since. Then the VMs are migrated back to their original host. The settings it left disabled (HA, auto power on, backup schedules, WLB, load balancer) stay disabled until the end, then are restored.',
+  rpuRecoveryFinalize: 'Finalize',
+  rpuRecoveryFinalizeConfirm:
+    'Finalize the last rolling pool update? What it changed and did not restore is restored first: disabled hosts are enabled, VMs are migrated back to their original host or started again, and the settings it disabled are enabled again. A host updated but not rebooted stays disabled: resume the update to finish it. Its record is then removed and a new rolling pool update is allowed. This is refused if something could not be restored.',
+  rpuRecoveryForceFinalizeConfirm:
+    'The following, changed by the update, is not restored: either it could not be, or it is a host updated but not rebooted, left disabled until the update is resumed. Finalize anyway? Nothing more will be restored: these items are abandoned and listed in the task.',
+  rpuRecoveryForceFinalizeUnknownConfirm:
+    'The record of the update could not be read, so what it changed and did not restore is unknown. Finalize anyway? Nothing will be restored: whatever the update left is abandoned, and the task records that the list is unknown.',
+  rpuUnrestoredHa: 'High Availability disabled',
+  rpuUnrestoredAutoPowerOn: 'Auto power on disabled',
+  rpuUnrestoredWlb: 'Workload Balancing disabled',
+  rpuUnrestoredLoadBalancer:
+    'Load balancer plugin unloaded. Unless xo-server restarted since the update, XO loads it again once the configured delay has elapsed (30 minutes by default): wait for it rather than finalizing or loading it manually',
+  rpuUnrestoredSchedule: 'Backup schedule disabled',
+  rpuUnrestoredHost: 'Host disabled',
+  rpuUnrestoredVm: 'VM away from its original host',
+  rpuUnrestoredHaltedPinnedVm: 'VM shut down for the update and not started again',
+  rpuRecoveryOperatorChanges:
+    'The resume of the last rolling pool update was stopped: some settings it left disabled, or some of its hosts, VMs or backup schedules, were changed since. Resume again to keep these changes.',
+  rpuRecoveryOperatorChangesList: 'Changed since the update:',
+  rpuRecoveryAcceptOperatorChangesConfirm:
+    'The following changes were made since the update stopped. Resume anyway? The update then starts from the pool as it is now, like a new update: what is enabled now is disabled while it runs and enabled again at its end, what was deleted is left out.',
+  rpuOperatorChangeHa: 'High Availability enabled again',
+  rpuOperatorChangeAutoPowerOn: 'Auto power on enabled again',
+  rpuOperatorChangeWlb: 'Workload Balancing enabled again',
+  rpuOperatorChangeSchedule: 'Backup schedule enabled again',
+  rpuOperatorChangeScheduleDeleted: 'Backup schedule deleted',
+  rpuOperatorChangeHaHeartbeatSr: 'HA heartbeat SR deleted, HA will not be enabled again',
+  rpuOperatorChangeHost: 'Host no longer in the pool',
+  rpuOperatorChangeVm: 'VM no longer in the pool',
   poolNeedsDefaultSr: 'The pool needs a default SR to install the patches.',
   vmsHaveCds: '{nVms, number} VM{nVms, plural, one {} other {s}} {nVms, plural, one {has} other {have}} CDs',
   ejectCds: 'Eject CDs',
@@ -1980,6 +2023,9 @@ const messages = {
   poolTasks: 'Pool tasks',
   xoTasks: 'XO tasks',
   cancelTask: 'Cancel',
+  stopCleanupNow: 'Stop cleanup now',
+  stopCleanupNowConfirm:
+    'The cleanup of this backup job will stop. The snapshots, old backups and unfinished merges it would have removed are left in place, and their space is reclaimed by the next run of the job. A backup worker that then sends nothing for 5 minutes by default is killed: a VM shut down for an offline backup may not be restarted.',
   destroyTask: 'Destroy',
   cancelTasks: 'Cancel selected tasks',
   destroyTasks: 'Destroy selected tasks',
@@ -2048,6 +2094,7 @@ const messages = {
   deleteVmBackupsTitle: 'Delete {vm} backups',
   deleteBackupsSelect: 'Select backups to delete:',
   deleteVmBackupsSelectAll: 'All',
+  deleteVmBackupsImmediate: 'Free delta disk space now',
   deleteVmBackupsBulkTitle: 'Delete backups',
   deleteVmBackupsBulkMessage:
     'Are you sure you want to delete all the backups from {nVms, number} VM{nVms, plural, one {} other {s}}?',
@@ -2181,6 +2228,20 @@ const messages = {
   chooseSrForEachVdisModalMainSr: 'Select main SR…',
   chooseSrForEachVdisModalVdiLabel: 'VDI',
   chooseSrForEachVdisModalSrLabel: 'SR*',
+  vdiTargetSelectAction: 'For each VDI, choose what to do (optional)',
+  vdiTargetActionLabel: 'Action',
+  vdiTargetDestinationLabel: 'Destination',
+  vdiTargetRestore: 'Restore',
+  vdiTargetLiveMount: 'Live mount (read only)',
+  vdiTargetLiveRestore: 'Live restore (read/write)',
+  vdiTargetLiveRestoreUnavailable: 'Live restore (read/write): unavailable, the VM running XO or the proxy is unknown',
+  vdiTargetCacheSr: 'SR holding the written data…',
+  vdiTargetIgnore: 'Do not restore',
+  vdiTargetUseMainSr: 'Use main SR',
+  vdiTargetSrRequired: 'Select an SR for this disk or a main SR',
+  vdiTargetHostRequired: 'Select a host to live mount this disk on',
+  vdiTargetLiveRestoreIncomplete: 'Select a host to live restore this disk on, and an SR to hold its data',
+  vdiTargetIncompleteDestinations: 'Some disks have no destination yet',
   deleteJobsModalTitle: 'Delete job{nJobs, plural, one {} other {s}}',
   deleteJobsModalMessage: 'Are you sure you want to delete {nJobs, number} job{nJobs, plural, one {} other {s}}?',
   deleteVbdsModalTitle: 'Delete VBD{nVbds, plural, one {} other {s}}',
@@ -2218,6 +2279,8 @@ const messages = {
   importBackupModalSelectBackup: 'Select your backup…',
   importBackupModalSelectSr: 'Select a destination SR…',
   deleteOrphanedVdisModalTitle: 'Delete orphaned snapshot VDIs',
+  failedToDeleteVdisTitle: 'Delete VDI{nVdis, plural, one {} other {s}} failed',
+  failedToDeleteVdisMessage: 'Failed to delete {nVdis, number} VDI{nVdis, plural, one {} other {s}}.',
   deleteOrphanedVdisModalMessage:
     'Are you sure you want to delete {nVdis, number} orphaned snapshot VDI{nVdis, plural, one {} other {s}}?',
   definitiveMessageModal: 'This operation is definitive.',
@@ -2251,7 +2314,6 @@ const messages = {
     'This VM contains a duplicate MAC address or has the same MAC address as another running VM. Do you want to continue?',
   vmsWithDuplicatedMacAddressesMessage:
     '{nVms, number} VM{nVms, plural, one {} other {s}} contain{nVms, plural, one {s} other {}} duplicate MAC addresses or {nVms, plural, one {has} other {have}} the same MAC addresses as other running VMs. Do you want to continue?',
-  ignoreVdi: 'Ignore this VDI',
   selectDestinationSr: 'Select a destination SR',
 
   // ----- Servers -----
@@ -2418,6 +2480,7 @@ const messages = {
   mustUpgrade: 'You need to update your XOA (new version is available)',
   registerNeeded: 'Your XOA is not registered for updates',
   updaterError: "Can't fetch update information",
+  airgapNoOnlineUpgrade: 'Airgap XOA - no online upgrade available',
   promptUpgradeReloadTitle: 'Upgrade successful',
   promptUpgradeReloadMessage:
     'Your XOA has successfully upgraded, and your browser must reload the application. Do you want to reload now ?',
@@ -2557,6 +2620,7 @@ const messages = {
   // ----- IPs ------
   ipPoolName: 'Name',
   ipPoolIps: 'IPs',
+  ipPoolIpsPlaceholder: 'IPs, e.g. 192.168.0.1-192.168.0.254;192.168.1.10',
   ipPoolNetworks: 'Networks',
   ipsNoIpPool: 'No IP pools',
   ipsCreate: 'Create',
@@ -2645,11 +2709,15 @@ const messages = {
 
   // ----- XO cloud config -----
   backedUpXoConfigs: 'Backed up XO Configs',
+  disableXoConfigCloudBackupConfirm:
+    'XO config backups on Vates servers will be deleted after their expiration period (100 days). Ensure you export the XO config to your own environment',
   manageXoConfigCloudBackup: 'Manage XO Config Cloud Backup',
   selectXoConfig: 'Select XO config',
   xoConfigCloudBackup: 'XO Config Cloud Backup',
   xoConfigCloudBackupTips:
     'Your encrypted configuration is securely stored inside your Vates account and backed up once a day',
+  xoCloudConfigAcknowledgment:
+    'I acknowledge that XO Config Cloud Backup is an optional feature outside the scope of my Vates VMS contract and does not replace my responsibility to maintain my own configuration backups. I enable it voluntarily, at my sole risk.',
   xoCloudConfigEnterPassphrase: 'Passphrase is required to encrypt backups',
   xoCloudConfigRestoreEnterPassphrase: 'Enter the passphrase:',
 
@@ -2702,6 +2770,10 @@ const messages = {
   rpuRequireVmsReboot: 'To fully apply the patches, some VMs will reboot. Are you sure you want to continue?',
   rpuShutdownPinnedVms:
     'The following VMs use a host-bound device (PCI passthrough, vGPU, SR-IOV VIFs) and cannot be migrated. They will be shut down before their host reboots and started again on it afterwards. Are you sure you want to continue?',
+  rpuVmsInvalidHvmSerial:
+    'These VMs have a serial console setting (hvm_serial) that recent hosts refuse: a live migration to such a host would stop them. If nobody set it on purpose, it may be the trace of an attack (VSA-2026-062): contact your support before changing it. Otherwise, remove it with the commands shown for each VM, on any host of the pool, then restart the VM: it keeps the old value until then, even after a migration. You can then run the update.',
+  rpuPartiallyUpdatedPool:
+    'The master is already up to date but the following hosts are not, for example after an interrupted rolling pool update. This update will start from that state and only update these hosts. Are you sure you want to continue?',
   selectDisks: 'Select disk(s)…',
   selectedDiskTypeIncompatibleXostor: 'Only disks of type "Disk" and "Raid" are accepted. Selected disk type: {type}.',
   setAsPreferred: 'Set as preferred',
@@ -2848,6 +2920,22 @@ const messages = {
   licensesManage: 'Manage the licenses',
   newLicense: 'New license',
   refreshLicenses: 'Refresh',
+  uploadAirgapDataPack: 'Upload',
+  uploadAirgapDataPackSuccess: 'Airgap data pack successfully uploaded',
+  uploadAirgapDataPackConfirmTitle: 'Upload airgap data pack',
+  uploadAirgapDataPackConfirmButton: 'Continue',
+  uploadAirgapDataPackFirstImportConfirmMessage:
+    'This appliance will switch to airgap mode: it will no longer contact Vates servers for its licenses and updates, but the license server embedded in this appliance. This cannot be undone from Xen Orchestra.',
+  uploadAirgapDataPackReimportConfirmMessage:
+    'This data pack will replace the license database of this appliance. Licenses activated since your last export will be lost: export your licenses and send them to Vates before continuing.',
+  dropFileHere: 'Drop your data file here',
+  airgapDataPackFileRejected: 'File {name} is not a valid airgap data pack (expected a .tar.xz archive)',
+  airgapDataPack: 'Airgap data pack',
+  airgapDataPackDescription:
+    'On an airgapped appliance, import the airgap data pack you received to register the appliance and update your licenses.',
+  removeAirgapDataPack: 'Remove this file',
+  exportAirgapLicenses: 'Export',
+  exportAirgapLicensesDescription: 'Export your current licenses and their bindings to send them back to Vates.',
   getLicensesError: 'Could not fetch licenses',
   licenseHasExpired: 'License has expired.',
   licenseBoundToOtherXoa: 'License bound to another XOA',
@@ -2895,10 +2983,8 @@ const messages = {
   noProxiesAvailable: 'No proxies available',
   checkProxyHealth: 'Test your proxy',
   updateProxyApplianceSettings: 'Update appliance settings',
-  urlNotFound: 'URL not found',
   proxyAuthToken: 'Authentication token',
   proxyConnectionFailedAfterRegistrationMessage: 'Unable to connect to this proxy. Do you want to forget it?',
-  proxyCopyUrl: 'Copy proxy URL',
   proxyError: 'Proxy error',
   proxyOptionalVmUuid: 'VM UUID is optional but recommended.',
   proxyTestSuccess: 'Test passed for {name}',

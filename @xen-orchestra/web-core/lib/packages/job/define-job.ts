@@ -1,5 +1,5 @@
 import type { JobArg, JobIdentity } from '@core/packages/job/define-job-arg.ts'
-import { JobError, JobRunningError } from '@core/packages/job/job-error.ts'
+import { JobError, JobRestrictedError, JobRunningError } from '@core/packages/job/job-error.ts'
 import { useJobStore } from '@core/packages/job/use-job-store.ts'
 import type { MaybeArray } from '@core/types/utility.type.ts'
 import { toArray as convertToArray } from '@core/utils/to-array.utils.ts'
@@ -31,18 +31,36 @@ export type JobSetup<TJobArgs extends JobArg[], TRunResult> = () => {
   validate: (isRunning: boolean, ...args: JobValidateArgs<TJobArgs>) => void
 }
 
+export type DetachedJobRunOptions<TRunResult> = {
+  detached: true
+  onSuccess?: (result: Awaited<TRunResult>) => unknown
+}
+
+export type AttachedJobRunOptions = {
+  detached?: false
+}
+
+export type DefineJobOptions = {
+  warnBeforeUnload?: boolean
+}
+
 export type Job<TRunResult> = {
-  run: () => Promise<TRunResult>
+  run: {
+    (options: DetachedJobRunOptions<TRunResult>): void
+    (options?: AttachedJobRunOptions): Promise<TRunResult>
+  }
   canRun: ComputedRef<boolean>
   error: ComputedRef<JobError | undefined>
   errorMessage: ComputedRef<string | undefined>
   isRunning: ComputedRef<boolean>
+  isRestricted: ComputedRef<boolean>
 }
 
 export function defineJob<const TJobArgs extends JobArg[], TRunResult>(
   name: string,
   jobArgs: TJobArgs,
-  setup: JobSetup<TJobArgs, TRunResult>
+  setup: JobSetup<TJobArgs, TRunResult>,
+  { warnBeforeUnload = false }: DefineJobOptions = {}
 ) {
   const jobId = Symbol('jobId')
 
@@ -64,7 +82,7 @@ export function defineJob<const TJobArgs extends JobArg[], TRunResult>(
       args.value.map<JobIdentity[]>((arg, index) => {
         const { toArray, identify } = jobArgs[index]
 
-        if (identify === false) {
+        if (identify === false || arg === undefined) {
           return [undefined]
         }
 
@@ -103,14 +121,16 @@ export function defineJob<const TJobArgs extends JobArg[], TRunResult>(
 
     const isRunning = computed(() => error.value instanceof JobRunningError)
 
+    const isRestricted = computed(() => error.value instanceof JobRestrictedError)
+
     const errorMessage = computed(() => error.value?.message)
 
     const canRun = computed(() => error.value === undefined)
 
-    async function run() {
+    async function execute() {
       validate()
 
-      const runId = jobStore.start(jobId, identities.value)
+      const runId = jobStore.start(jobId, identities.value, warnBeforeUnload)
 
       try {
         return await config.run(...(args.value as JobRunArgs<TJobArgs>))
@@ -119,12 +139,26 @@ export function defineJob<const TJobArgs extends JobArg[], TRunResult>(
       }
     }
 
+    function run(options: DetachedJobRunOptions<TRunResult>): void
+    function run(options?: AttachedJobRunOptions): Promise<TRunResult>
+    function run(options: DetachedJobRunOptions<TRunResult> | AttachedJobRunOptions = {}) {
+      if (options.detached !== true) {
+        return execute()
+      }
+
+      void execute().then(
+        result => options.onSuccess?.(result as Awaited<TRunResult>),
+        error => console.error(`Job "${name}" failed:`, error)
+      )
+    }
+
     return {
       run,
       canRun,
       error,
       errorMessage,
       isRunning,
+      isRestricted,
     } satisfies Job<TRunResult>
   }
 }

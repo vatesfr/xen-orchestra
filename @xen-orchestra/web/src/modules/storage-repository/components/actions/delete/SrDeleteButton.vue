@@ -1,26 +1,20 @@
 <template>
-  <MenuItem icon="action:delete" :disabled="!canDeleteSrs" :busy="isDeletingSrs" @click="deleteSrs()">
-    {{ t('action:delete') }}
-  </MenuItem>
+  <VtsDeleteButton
+    :disabled="!canDeleteSrs"
+    :busy="isDeletingSrs"
+    :restricted="isDeleteSrsRestricted"
+    @click="deleteSrs()"
+  />
 </template>
 
 <script lang="ts" setup>
 import { useSrDelete } from '@/modules/storage-repository/composables/use-sr-delete.composable.ts'
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
-import MenuItem from '@core/components/menu/MenuItem.vue'
-import { useI18n } from 'vue-i18n'
+import VtsDeleteButton from '@core/components/delete-button/VtsDeleteButton.vue'
 
 const { sr } = defineProps<{
   sr: FrontXoSr
 }>()
 
-const { t } = useI18n()
-
-const { deleteSrs, canDeleteSrs, isDeletingSrs } = useSrDelete(() => [sr])
+const { deleteSrs, canDeleteSrs, isDeletingSrs, isDeleteSrsRestricted } = useSrDelete(() => [sr])
 </script>
-
-<style lang="postcss" scoped>
-.delete {
-  color: var(--color-danger-item-base);
-}
-</style>

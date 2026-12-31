@@ -5,9 +5,8 @@ import {
   type FrontXoSr,
   useXoSrCollection,
 } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
-import { isSrWritable } from '@/modules/storage-repository/utils/xo-sr.util.ts'
+import { useVdiMigrationSrs } from '@/modules/vdi/composables/use-vdi-migration-srs.composable.ts'
 import type { FrontXoVdi } from '@/modules/vdi/remote-resources/use-xo-vdi-collection.ts'
-import { ONE_GB } from '@/shared/constants.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
 import { objectIcon } from '@core/icons'
 import { required } from '@core/packages/form-validation'
@@ -29,12 +28,7 @@ export function useVdiMigrateForm(rawVdi: MaybeRefOrGetter<FrontXoVdi>) {
     sr: undefined,
   })
 
-  const {
-    useFormSelect,
-    useSelect,
-    validate,
-    reset: resetValidation,
-  } = useValidatedForm(formData, {
+  const { useFormSelect, useSelect, validate } = useValidatedForm(formData, {
     errors: {
       onSubmit: () => ({
         sr: { required },
@@ -42,13 +36,12 @@ export function useVdiMigrateForm(rawVdi: MaybeRefOrGetter<FrontXoVdi>) {
     },
   })
 
-  const { srs, useGetSrById } = useXoSrCollection()
-  const { getSrLocation } = useXoSrUtils()
+  const { useGetSrById } = useXoSrCollection()
+  const { getMigrationSrs, isMigrationSrRestricted } = useVdiMigrationSrs()
+  const { getSrSelectLabel } = useXoSrUtils()
   const { pbdsBySr } = useXoPbdCollection()
 
-  const availableSrs = computed(() =>
-    srs.value.filter(sr => sr.$pool === vdi.value.$pool && sr.id !== vdi.value.$SR && isSrWritable(sr))
-  )
+  const availableSrs = computed(() => getMigrationSrs(vdi.value))
 
   const currentSr = useGetSrById(() => vdi.value.$SR)
   const selectedSr = useGetSrById(() => formData.sr)
@@ -69,12 +62,10 @@ export function useVdiMigrateForm(rawVdi: MaybeRefOrGetter<FrontXoVdi>) {
     required: true,
     placeholder: () => t('action:select-storage'),
     option: {
-      label: sr => {
-        const gbLeft = Math.floor(Math.max(sr.size - sr.physical_usage, 0) / ONE_GB)
-        return `${sr.name_label} (${getSrLocation(sr)}) - ${t('n-gb-left', { n: gbLeft })}`
-      },
+      label: sr => getSrSelectLabel(sr),
       value: 'id',
       properties: sr => ({ icon: objectIcon('sr', getPbdsConnectionStatus(pbdsBySr.value.get(sr.id) ?? [])) }),
+      restricted: sr => isMigrationSrRestricted(sr),
     },
   })
 
@@ -89,16 +80,10 @@ export function useVdiMigrateForm(rawVdi: MaybeRefOrGetter<FrontXoVdi>) {
     return isValid ? formData.sr : undefined
   }
 
-  function reset() {
-    formData.sr = undefined
-    resetValidation()
-  }
-
   return {
     srSelectBindings,
     selectedSr,
     requiresForceMigrate,
     validateAndGetSrId,
-    reset,
   }
 }

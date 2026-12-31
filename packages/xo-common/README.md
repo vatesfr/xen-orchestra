@@ -4,7 +4,7 @@
 
 [![Package Version](https://badgen.net/npm/v/xo-common)](https://npmjs.org/package/xo-common) ![License](https://badgen.net/npm/license/xo-common) [![PackagePhobia](https://badgen.net/bundlephobia/minzip/xo-common)](https://bundlephobia.com/result?p=xo-common) [![Node compatibility](https://badgen.net/npm/node/xo-common)](https://npmjs.org/package/xo-common)
 
-> Code shared between [XO](https://xen-orchestra.com) server and clients
+> Code shared between [XO](https://xen-orchestra.org) server and clients
 
 ## Install
 

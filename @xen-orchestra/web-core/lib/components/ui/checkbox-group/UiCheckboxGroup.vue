@@ -14,26 +14,37 @@
         {{ info }}
       </UiInfo>
     </slot>
+    <slot v-if="slots.disabledReason || disabledReason !== undefined" name="disabledReason">
+      <UiInfo accent="locked">
+        {{ disabledReason }}
+      </UiInfo>
+    </slot>
   </div>
 </template>
 
 <script setup lang="ts">
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiLabel from '@core/components/ui/label/UiLabel.vue'
+import { useDisabled } from '@core/composables/disabled.composable.ts'
 import { computed } from 'vue'
 
-const { accent } = defineProps<{
+const { accent, disabled } = defineProps<{
   accent: 'brand' | 'warning' | 'danger'
   label?: string
   info?: string
   vertical?: boolean
+  disabled?: boolean
+  disabledReason?: string
 }>()
 
 const slots = defineSlots<{
   default(): any
   label?(): any
   info?(): any
+  disabledReason?(): any
 }>()
+
+useDisabled(() => disabled)
 
 const labelAccent = computed(() => (accent === 'brand' ? 'neutral' : accent))
 </script>

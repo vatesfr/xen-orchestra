@@ -1,48 +1,56 @@
-<!-- WIP -->
+<!-- v11 -->
 <!-- TODO: Add complex icon -->
 <template>
-  <button :class="classNames" :disabled class="ui-button-icon" type="button">
+  <button v-restricted="restricted" :class="classNames" :disabled class="ui-button-icon" type="button">
     <VtsIcon :name="icon" size="current" />
-    <span v-if="dot" class="dot" />
+    <UiCounter v-if="counterProps !== undefined" v-bind="counterProps" size="small" variant="primary" class="counter" />
   </button>
 </template>
 
 <script lang="ts" setup>
 import VtsIcon from '@core/components/icon/VtsIcon.vue'
+import UiCounter, { type CounterAccent, type CounterValue } from '@core/components/ui/counter/UiCounter.vue'
+import { vRestricted } from '@core/directives/restricted.directive.ts'
 import type { IconName } from '@core/icons'
+import { type TargetScale, toCssTargetScale } from '@core/utils/target-scale.util.ts'
 import { toVariants } from '@core/utils/to-variants.util.ts'
 import { computed } from 'vue'
 
-export type ButtonIconAccent = 'brand' | 'warning' | 'danger'
+export type ButtonIconAccent = 'brand' | 'info' | 'warning' | 'danger'
 
 export type ButtonIconSize = 'small' | 'medium' | 'large'
 
-const { accent, size, disabled, selected, targetScale } = defineProps<{
+const { accent, size, disabled, restricted, selected, counter, targetScale } = defineProps<{
   icon: IconName
   size: ButtonIconSize
   accent: ButtonIconAccent
   disabled?: boolean
+  restricted?: boolean
   selected?: boolean
-  dot?: boolean
-  targetScale?: number | { x: number; y: number }
+  counter?: CounterValue | { value: CounterValue; accent: CounterAccent }
+  targetScale?: TargetScale
 }>()
 
-const cssTargetScale = computed(() => {
-  const scale = targetScale ?? (size === 'small' ? 1.6 : 1)
-
-  if (typeof scale === 'number') {
-    return `scale(${scale})`
+const counterProps = computed(() => {
+  if (counter === undefined) {
+    return undefined
   }
 
-  return `scale(${scale.x}, ${scale.y})`
+  if (typeof counter === 'object') {
+    return counter
+  }
+
+  return { value: counter, accent: 'info' } as const
 })
+
+const cssTargetScale = computed(() => toCssTargetScale(targetScale ?? (size === 'small' ? 1.6 : 1)))
 
 const classNames = computed(() => {
   return [
     toVariants({
       accent,
       size,
-      muted: disabled,
+      muted: disabled || restricted,
       selected,
     }),
   ]
@@ -61,15 +69,15 @@ const classNames = computed(() => {
   cursor: pointer;
   outline: none;
 
-  &:disabled {
+  &.muted {
     cursor: not-allowed;
   }
 
-  .dot {
+  .counter {
     position: absolute;
-    display: block;
-    border-radius: 50%;
-    background-color: var(--color-danger-txt-base);
+    top: 0;
+    right: 0;
+    transform: translate(50%, -50%);
   }
 
   &:focus-visible {
@@ -118,6 +126,37 @@ const classNames = computed(() => {
     }
   }
 
+  &.accent--info {
+    & {
+      color: var(--color-info-txt-base);
+      background-color: transparent;
+    }
+
+    &:hover {
+      color: var(--color-info-txt-hover);
+      background-color: var(--color-info-background-hover);
+    }
+
+    &:focus-visible::before {
+      border-color: var(--color-brand-txt-base);
+    }
+
+    &:active {
+      color: var(--color-info-txt-active);
+      background-color: var(--color-info-background-active);
+    }
+
+    &.selected {
+      color: var(--color-info-txt-base);
+      background-color: var(--color-info-background-selected);
+    }
+
+    &.muted {
+      color: var(--color-neutral-txt-secondary);
+      background-color: transparent;
+    }
+  }
+
   &.accent--warning {
     & {
       color: var(--color-warning-txt-base);
@@ -153,10 +192,6 @@ const classNames = computed(() => {
     & {
       color: var(--color-danger-txt-base);
       background-color: transparent;
-
-      .dot {
-        background-color: var(--color-warning-txt-base);
-      }
     }
 
     &:hover {
@@ -187,48 +222,21 @@ const classNames = computed(() => {
   /* SIZE VARIANTS */
 
   &.size--small {
-    & {
-      width: 2.4rem;
-      height: 2.4rem;
-      font-size: 1.6rem;
-    }
-
-    .dot {
-      width: 0.4rem;
-      height: 0.4rem;
-      top: 0.2rem;
-      right: 0.2rem;
-    }
+    width: 2.4rem;
+    height: 2.4rem;
+    font-size: 1.6rem;
   }
 
   &.size--medium {
-    & {
-      width: 3.2rem;
-      height: 3.2rem;
-      font-size: 2rem;
-    }
-
-    .dot {
-      width: 0.5rem;
-      height: 0.5rem;
-      top: 0.4rem;
-      right: 0.4rem;
-    }
+    width: 3.2rem;
+    height: 3.2rem;
+    font-size: 2rem;
   }
 
   &.size--large {
-    & {
-      width: 4rem;
-      height: 4rem;
-      font-size: 3.2rem;
-    }
-
-    .dot {
-      width: 0.8rem;
-      height: 0.8rem;
-      top: 0.8rem;
-      right: 0.8rem;
-    }
+    width: 4rem;
+    height: 4rem;
+    font-size: 3.2rem;
   }
 
   /*
