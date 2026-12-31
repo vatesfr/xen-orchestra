@@ -18,11 +18,11 @@ function createPlanningFormData(): BackupJobPlanningFormData {
   }
 }
 
-function mountPlanningForm() {
+function mountPlanningForm(formData: Partial<BackupJobPlanningFormData> = {}, { isMetadata = false } = {}) {
   return mountComposable(() => {
     const { t } = useI18n()
 
-    return { ...useBackupJobPlanningForm(reactive(createPlanningFormData())), t }
+    return { ...useBackupJobPlanningForm(reactive({ ...createPlanningFormData(), ...formData }), isMetadata), t }
   }).wrapper.vm
 }
 
@@ -58,6 +58,26 @@ describe('getReportWhenLabel', () => {
 describe('validate', () => {
   it('accepts the default planning', async () => {
     const form = mountPlanningForm()
+
+    expect(await form.validate()).toBe(true)
+  })
+
+  it('rejects a timeout that is not a number', async () => {
+    const form = mountPlanningForm({ timeout: NaN })
+
+    expect(await form.validate()).toBe(false)
+    expect(form.bindings.timeout.error).toMatchObject({ content: form.t('form:error:numeric') })
+  })
+
+  it.each([NaN, 1.5])('rejects %d retries, which is not an integer', async nRetriesVmBackupFailures => {
+    const form = mountPlanningForm({ nRetriesVmBackupFailures })
+
+    expect(await form.validate()).toBe(false)
+    expect(form.bindings.nRetriesVmBackupFailures.error).toMatchObject({ content: form.t('form:error:integer') })
+  })
+
+  it('ignores the failure handling of a metadata backup, which does not show it', async () => {
+    const form = mountPlanningForm({ timeout: NaN, nRetriesVmBackupFailures: NaN }, { isMetadata: true })
 
     expect(await form.validate()).toBe(true)
   })

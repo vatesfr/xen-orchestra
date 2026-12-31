@@ -23,7 +23,7 @@ function mountPlanningStep({ isMetadata = false } = {}) {
 
   const wrapper = mount(
     defineComponent(() => {
-      const { bindings } = useBackupJobPlanningForm(data)
+      const { bindings } = useBackupJobPlanningForm(data, isMetadata)
 
       return () => h(BackupJobPlanningStep, { bindings, isMetadata })
     }),

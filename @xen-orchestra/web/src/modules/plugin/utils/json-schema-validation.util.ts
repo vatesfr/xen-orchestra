@@ -15,6 +15,7 @@ export type JsonSchemaPath = string[]
 export type JsonSchemaFieldError =
   | { rule: 'required' }
   | { rule: 'integer' }
+  | { rule: 'numeric' }
   | { rule: 'minimum'; limit: number }
   | { rule: 'maximum'; limit: number }
   | { rule: 'min-items'; limit: number }
@@ -46,6 +47,10 @@ function getValueError(schema: JsonSchema, value: unknown): JsonSchemaFieldError
 
   if (isNotInteger) {
     return { rule: 'integer' }
+  }
+
+  if (Number.isNaN(value)) {
+    return { rule: 'numeric' }
   }
 
   if (schema.minimum !== undefined && value < schema.minimum) {

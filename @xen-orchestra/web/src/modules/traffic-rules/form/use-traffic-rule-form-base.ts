@@ -1,6 +1,8 @@
 import { RULE_STATUS } from '@/shared/constants.ts'
 import {
+  applyIf,
   type FormValidationConfig,
+  integer,
   ipv4OrCidr,
   mergeValidationConfigs,
   outOfRange,
@@ -50,6 +52,14 @@ export function useTrafficRuleFormBase<T extends BaseTrafficRuleFormData>(
           requiredIf: withMessage(
             requiredIf(() => protocolHasPort(formData.protocol)),
             () => t('port-required')
+          ),
+        },
+      }),
+      onBlur: () => ({
+        port: {
+          integer: withMessage(
+            applyIf(() => protocolHasPort(formData.protocol), integer),
+            () => t('form:error:integer')
           ),
         },
       }),

@@ -3,7 +3,7 @@ import { isFilled } from '@regle/rules'
 
 export const outOfRange = createRule({
   validator(value: Maybe<number>, min: number, max: number) {
-    if (!isFilled(value)) {
+    if (!isFilled(value) || Number.isNaN(value)) {
       return true
     }
 

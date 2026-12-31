@@ -399,10 +399,10 @@ describe('removeVdi', () => {
 })
 
 describe('undersizedExistingVdis', () => {
-  it('lists the template disks made smaller than in the template', async () => {
+  it.each([5, NaN])('lists a template disk given a size of %d, not at least the one of the template', async size => {
     const form = await mountFormOnTemplate()
 
-    form.vmState.existingVdis[0].size = 5
+    form.vmState.existingVdis[0].size = size
 
     expect(form.undersizedExistingVdis).toEqual([{ key: NEW_VM_TEMPLATE_VDI.id, minSize: 10 }])
   })

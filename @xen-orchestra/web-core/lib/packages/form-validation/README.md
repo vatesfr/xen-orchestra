@@ -223,21 +223,24 @@ export function useExtendedForm() {
 
 All rules from `@regle/rules` are re-exported from this package. Commonly used rules:
 
-| Rule          | Description                                                |
-| ------------- | ---------------------------------------------------------- |
-| `required`    | Value must be filled                                       |
-| `integer`     | Value must be an integer                                   |
-| `minValue`    | Value must be ≥ a minimum                                  |
-| `maxValue`    | Value must be ≤ a maximum                                  |
-| `minLength`   | String/array length must be ≥ a minimum                    |
-| `maxLength`   | String/array length must be ≤ a maximum                    |
-| `email`       | Value must be a valid email address                        |
-| `url`         | Value must be a valid URL                                  |
-| `requiredIf`  | Value is required when a condition holds                   |
-| `withMessage` | Attaches a custom message to any rule                      |
-| `isFilled`    | Type guard: checks if a value is defined                   |
-| `outOfRange`  | Number must be between `min` and `max` (passes when empty) |
-| `queryFilter` | String must be a parsable query filter (passes when empty) |
+| Rule          | Description                                                                                                            |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `required`    | Value must be filled                                                                                                   |
+| `integer`     | Value must be an integer                                                                                               |
+| `decimal`     | Value must be a number, with or without decimals                                                                       |
+| `minValue`    | Value must be ≥ a minimum                                                                                              |
+| `maxValue`    | Value must be ≤ a maximum                                                                                              |
+| `minLength`   | String/array length must be ≥ a minimum                                                                                |
+| `maxLength`   | String/array length must be ≤ a maximum                                                                                |
+| `email`       | Value must be a valid email address                                                                                    |
+| `url`         | Value must be a valid URL                                                                                              |
+| `requiredIf`  | Value is required when a condition holds                                                                               |
+| `withMessage` | Attaches a custom message to any rule                                                                                  |
+| `isFilled`    | Type guard: checks if a value is defined                                                                               |
+| `outOfRange`  | Number must be between `min` and `max` (passes when empty or `NaN`: add `integer` or `decimal` to reject invalid text) |
+| `queryFilter` | String must be a parsable query filter (passes when empty)                                                             |
+
+A number input gives `NaN` when its text is not a number, and `required`, `minValue` and `maxValue` accept `NaN`: always add `integer` or `decimal` to a number field.
 
 `type Maybe<T>` and `type FormRuleDeclaration<T>` are also re-exported for use in custom validator signatures.
 

@@ -74,6 +74,7 @@ describe('errors', () => {
       type: 'object',
       properties: {
         port: { type: 'integer', title: 'Port', minimum: 1, maximum: 65535 },
+        ratio: { type: 'number', title: 'Ratio' },
         hosts: { type: 'array', title: 'Hosts', items: { type: 'string' }, minItems: 2 },
       },
     }
@@ -90,6 +91,12 @@ describe('errors', () => {
         { port: 1.5 },
         t('form:error:integer'),
         t('form:error:field-integer', { field: 'Port' }),
+      ],
+      [
+        'a value that is not a number',
+        { ratio: NaN },
+        t('form:error:numeric'),
+        t('form:error:field-numeric', { field: 'Ratio' }),
       ],
       [
         'a number under the minimum',

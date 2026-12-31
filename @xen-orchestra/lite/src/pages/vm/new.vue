@@ -98,12 +98,12 @@
             <!-- RESOURCE MANAGEMENT SECTION -->
             <UiTitle>{{ t('resource-management') }}</UiTitle>
             <div class="resource-management-container">
-              <VtsInputWrapper :label="t('vcpus')">
-                <UiInput v-model.number="vmState.vCPU" type="number" accent="neutral" />
+              <VtsInputWrapper :label="t('vcpus')" :message="vcpuError">
+                <UiInput v-model="vmState.vCPU" type="number" accent="neutral" />
               </VtsInputWrapper>
               <!-- TODO remove (GB) when we can use new selector -->
-              <VtsInputWrapper :label="`${t('ram')} (GB)`">
-                <UiInput v-model.number="ramFormatted" type="number" accent="neutral" />
+              <VtsInputWrapper :label="`${t('ram')} (GB)`" :message="ramError">
+                <UiInput v-model="ramFormatted" type="number" accent="neutral" />
               </VtsInputWrapper>
               <VtsInputWrapper :label="t('topology')">
                 <div class="topology">
@@ -124,6 +124,9 @@
             <!-- STORAGE SECTION -->
             <UiTitle>{{ t('storage') }}</UiTitle>
             <NewVmSrTable :srs :vm-state @add="addStorageEntry()" @remove="index => deleteItem(vmState.vdis, index)" />
+            <UiInfo v-for="vdiSizeError of vdiSizeErrors" :key="vdiSizeError" accent="danger" wrap>
+              {{ vdiSizeError }}
+            </UiInfo>
             <!-- SETTINGS SECTION -->
             <UiTitle>{{ t('settings') }}</UiTitle>
             <UiCheckboxGroup accent="brand" :vertical="uiStore.isSmall">
@@ -138,8 +141,8 @@
             <VtsResources>
               <!-- TODO change label to manage pluralization when we can have multiple vm -->
               <VtsResource icon="object:vm" count="1" :label="t('vm')" />
-              <VtsResource icon="fa:microchip" :count="vmState.vCPU" :label="t('vcpus')" />
-              <VtsResource icon="fa:memory" :count="`${ramFormatted} GB`" :label="t('ram')" />
+              <VtsResource icon="fa:microchip" :count="vcpuSummary" :label="t('vcpus')" />
+              <VtsResource icon="fa:memory" :count="ramSummary" :label="t('ram')" />
               <VtsResource
                 icon="object:sr"
                 :count="vmState.existingVdis.length + vmState.vdis.length"
@@ -202,6 +205,7 @@ import UiCheckbox from '@core/components/ui/checkbox/UiCheckbox.vue'
 import UiCheckboxGroup from '@core/components/ui/checkbox-group/UiCheckboxGroup.vue'
 import UiChip from '@core/components/ui/chip/UiChip.vue'
 import UiHeadBar from '@core/components/ui/head-bar/UiHeadBar.vue'
+import UiInfo from '@core/components/ui/info/UiInfo.vue'
 import UiInput from '@core/components/ui/input/UiInput.vue'
 import UiRadioButton from '@core/components/ui/radio-button/UiRadioButton.vue'
 import UiRadioButtonGroup from '@core/components/ui/radio-button-group/UiRadioButtonGroup.vue'
@@ -210,6 +214,7 @@ import UiTitle from '@core/components/ui/title/UiTitle.vue'
 import UiToaster from '@core/components/ui/toaster/UiToaster.vue'
 import { useFormSelect } from '@core/packages/form-select'
 import { useUiStore } from '@core/stores/ui.store.ts'
+import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 
 // Vue imports
 import { type DOMAIN_TYPE, OPAQUE_REF, VBD_TYPE, type XenApiVtpm } from '@vates/types'
@@ -404,6 +409,28 @@ const hasInstallSettings = computed(() => {
 })
 
 const hasInvalidSrVdi = computed(() => vmState.vdis.some(vdi => vdi.SR && vdi.SR === OPAQUE_REF.EMPTY))
+
+const vcpuError = computed(() =>
+  Number.isInteger(vmState.vCPU) ? undefined : toDangerMessage(t('form:error:integer'))
+)
+
+const ramError = computed(() => (Number.isFinite(vmState.ram) ? undefined : toDangerMessage(t('form:error:numeric'))))
+
+const vdiSizeErrors = computed(() =>
+  vmState.vdis.flatMap(({ size }, index) =>
+    Number.isFinite(size)
+      ? []
+      : [t('new-vm:vdi-issue', { n: vmState.existingVdis.length + index + 1, issue: t('form:error:numeric') })]
+  )
+)
+
+const vcpuSummary = computed(() => (Number.isFinite(vmState.vCPU) ? vmState.vCPU : '-'))
+
+const ramSummary = computed(() => (Number.isFinite(vmState.ram) ? `${ramFormatted.value} GB` : '-'))
+
+const hasInvalidNumber = computed(
+  () => vcpuError.value !== undefined || ramError.value !== undefined || vdiSizeErrors.value.length > 0
+)
 
 const getDefaultNetworks = (template: XenApiVm) => {
   if (template === undefined) {
@@ -802,6 +829,10 @@ const _createVm = defer(async ($defer: Defer) => {
 })
 
 const createVm = async () => {
+  if (hasInvalidNumber.value) {
+    return
+  }
+
   const vmRefs = await _createVm()
 
   // BOOT VM AFTER CREATION

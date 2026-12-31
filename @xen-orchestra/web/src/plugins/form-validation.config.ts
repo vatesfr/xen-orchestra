@@ -1,4 +1,5 @@
 import {
+  decimal,
   defineFormValidationConfig,
   integer,
   minValue,
@@ -15,6 +16,7 @@ export const formValidationConfig = defineFormValidationConfig({
     const { t } = useI18n()
 
     return {
+      decimal: withMessage(decimal, () => t('form:error:numeric')),
       integer: withMessage(integer, () => t('form:error:integer')),
       minValue: withMessage(minValue, ({ $params: [min] }) => t('form:error:minimum', { min })),
       outOfRange: withMessage(outOfRange, ({ $params: [min, max] }) => t('form:warning:out-of-range', { min, max })),

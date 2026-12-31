@@ -39,7 +39,7 @@ export function useBackupJobFormBase(
     { isEditing }
   )
 
-  const planning = useBackupJobPlanningForm(reactive(initialFormDataSet.planning))
+  const planning = useBackupJobPlanningForm(reactive(initialFormDataSet.planning), isMetadata)
 
   const formDataSet: BackupJobFormDataSet = {
     source: source.formData,

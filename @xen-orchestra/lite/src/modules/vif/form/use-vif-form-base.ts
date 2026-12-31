@@ -4,6 +4,7 @@ import type { BaseVifPayload, VifPayload } from '@/modules/vif/jobs/vif-create.j
 import { useNetworkStore } from '@/stores/xen-api/network.store.ts'
 import { objectIcon } from '@core/icons'
 import {
+  decimal,
   type FormValidationConfig,
   ipAddresses,
   macAddress,
@@ -45,6 +46,7 @@ function useVifFormBaseValidation(): FormValidationConfig<BaseVifFormData> {
           macAddress: withMessage(or(macAddress(':'), macAddress('-')), t('invalid-mac-address')),
         },
         rateLimit: {
+          decimal,
           minValue: withMessage(minValue(0), t('invalid-rate-limit')),
         },
         allowedIps: {

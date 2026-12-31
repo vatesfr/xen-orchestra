@@ -15,7 +15,7 @@
       v-else
       :id="wrapperController?.id ?? id"
       ref="inputRef"
-      :value="modelValue"
+      :value="inputValue"
       :disabled
       :required
       :type
@@ -74,6 +74,7 @@ const {
   busy,
   readonly,
   clearable,
+  type,
 } = defineProps<{
   accent: InputAccent
   id?: string
@@ -102,8 +103,22 @@ const slots = defineSlots<{
   suffix?(): any
 }>()
 
+// Giving `NaN` to the input would erase the invalid text the user typed
+const inputValue = computed(() => (Number.isNaN(modelValue.value) ? undefined : modelValue.value))
+
+function getNumber(input: HTMLInputElement) {
+  // The browser gives an empty value for text that is not a number: `NaN` lets the form rules reject it
+  if (input.validity.badInput) {
+    return NaN
+  }
+
+  return input.value === '' ? undefined : input.valueAsNumber
+}
+
 function handleInput(event: Event) {
-  modelValue.value = (event.target as HTMLInputElement).value
+  const input = event.target as HTMLInputElement
+
+  modelValue.value = type === 'number' ? getNumber(input) : input.value
 }
 
 const attrs = useAttrs()

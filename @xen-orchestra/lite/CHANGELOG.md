@@ -5,6 +5,7 @@
 - [Tables] Tables with a lot of rows no longer freeze the browser when all their rows are shown (PR [#11133](https://github.com/vatesfr/xen-orchestra/pull/11133))
 - [Network] Network creation forms: new titles, VLAN and MTU validation, and a "Create anyway" button when a warning is displayed (PR [#10374](https://github.com/vatesfr/xen-orchestra/pull/10374))
 - [Pool/Host/VM] Add query builder on networks, hosts, storage, PIFs, VIFs and VDIs tables (PR [#10692](https://github.com/vatesfr/xen-orchestra/pull/10692))
+- [Forms] Number fields now show an error when the value is not a number, instead of ignoring it, in the network, VIF and VM creation forms (PR [#11177](https://github.com/vatesfr/xen-orchestra/pull/11177))
 
 ## **0.29.0** (2026-12-17)
 

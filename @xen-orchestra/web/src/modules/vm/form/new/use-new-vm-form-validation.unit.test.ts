@@ -49,6 +49,23 @@ describe('errors', () => {
     expect(validation.errors.name).toBe(validation.t('form:error:required'))
   })
 
+  it.each([
+    { label: 'a missing number of vCPUs', vCPU: undefined, key: 'form:error:required' },
+    { label: 'a number of vCPUs that is not a number', vCPU: NaN, key: 'form:error:integer' },
+  ])('reports $label', async ({ vCPU, key }) => {
+    const validation = mountValidation({ vCPU: vCPU as number })
+
+    expect(await validation.validateStep('configuration')).toBe(false)
+    expect(validation.errors.vCPU).toBe(validation.t(key))
+  })
+
+  it('reports a RAM that is not a number', async () => {
+    const validation = mountValidation({ ram: NaN })
+
+    expect(await validation.validateStep('configuration')).toBe(false)
+    expect(validation.errors.ram).toBe(validation.t('form:error:numeric'))
+  })
+
   it('requires an ISO when installing from one', async () => {
     const validation = mountValidation({ installMode: 'cdrom', selectedVdi: undefined })
 

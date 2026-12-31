@@ -1,6 +1,6 @@
 <template>
   <VtsInputGroup>
-    <UiInput v-model.number="sizeInput" accent="neutral" type="number" :max-decimals="3" />
+    <UiInput v-model="sizeInput" accent="neutral" type="number" :max-decimals="3" />
     <VtsSelect :id="prefixSelectId" accent="neutral" />
   </VtsInputGroup>
 </template>
@@ -53,7 +53,7 @@ const { id: prefixSelectId } = useFormSelect(
 )
 
 watch([sizeInput, prefixInput], ([newSize, newPrefix]) => {
-  if (newSize === '' || newSize === undefined) {
+  if (newSize === '' || newSize === undefined || Number.isNaN(newSize)) {
     return
   }
 

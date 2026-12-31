@@ -3,7 +3,7 @@
     <BackupJobFormRow>
       <div class="field">
         <UiLabel :accent="hasError ? 'danger' : 'neutral'" required>{{ label }}</UiLabel>
-        <UiInput v-model.number="model" :accent="hasError ? 'danger' : 'neutral'" :disabled required type="number" />
+        <UiInput v-model="model" :accent="hasError ? 'danger' : 'neutral'" :disabled required type="number" />
       </div>
     </BackupJobFormRow>
 

@@ -66,8 +66,22 @@ describe('validate', () => {
     expect(form.bindings.concurrency.error).toMatchObject({ content: form.t('vm-read-concurrency-mandatory') })
   })
 
-  it('requires a NBD concurrency of at least 1 for an incremental backup using NBD', async () => {
-    const form = mountTransferForm({ nbdConcurrency: 0 })
+  it('rejects a VM read concurrency that is not a number', async () => {
+    const form = mountTransferForm({ concurrency: NaN })
+
+    expect(await form.validate()).toBe(false)
+    expect(form.bindings.concurrency.error).toMatchObject({ content: form.t('form:error:integer') })
+  })
+
+  it('rejects a source speed limit that is not a number', async () => {
+    const form = mountTransferForm({ maxExportRate: NaN })
+
+    expect(await form.validate()).toBe(false)
+    expect(form.bindings.maxExportRate.error).toMatchObject({ content: form.t('form:error:numeric') })
+  })
+
+  it.each([0, NaN])('rejects a NBD concurrency of %d for an incremental backup using NBD', async nbdConcurrency => {
+    const form = mountTransferForm({ nbdConcurrency })
 
     expect(await form.validate()).toBe(false)
     expect(form.bindings.nbdConcurrency.error).toMatchObject({ content: form.t('must-be-at-least-n', { n: 1 }) })
