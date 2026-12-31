@@ -30,6 +30,7 @@ import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
 import UiLink from '@core/components/ui/link/UiLink.vue'
 import { getButton, getUiButton } from '@core-test/get-button.ts'
 import { getSuccessState } from '@core-test/get-success-state.ts'
+import { V2V_PLATFORM } from '@vates/types'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 
 mockXoV2vVmRowsCollections()
@@ -100,6 +101,16 @@ it('shows the default options, then the options of each launchable VM', async ()
     rows: [{ id: V2V_WEB_VM.id }, { id: V2V_DB_VM.id }],
     defaults: { stopSource: true, docking: false, startVm: false },
   })
+})
+
+it.each([
+  ['offers', V2V_PLATFORM.VMWARE, false],
+  ['does not offer', V2V_PLATFORM.HYPERV, true],
+])('%s to dock the VMs of a %s source', async (_, platform, isDockingDisabled) => {
+  const { wrapper } = await mountStep({ platform })
+
+  expect(wrapper.getComponent(V2vLaunchOptionsCard).props('dockingCheckboxBindings').disabled).toBe(isDockingDisabled)
+  expect(wrapper.getComponent(V2vVmLaunchOptionsTable).props('withoutDocking')).toBe(isDockingDisabled)
 })
 
 it('overrides stopping the source of a VM from its row', async () => {

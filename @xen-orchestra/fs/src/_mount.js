@@ -12,15 +12,24 @@ export default class MountHandler extends LocalHandler {
   #execa
   #keeper
   #params
+  #readOnly
   #realPath
 
-  constructor(remote, { mountsDir = join(tmpdir(), 'xo-fs-mounts'), useSudo = false, ...opts } = {}, params) {
+  // `readOnly`: mounted with `ro`, and nothing is ever written on the mount (see the keeper in `_sync`)
+  constructor(
+    remote,
+    { mountsDir = join(tmpdir(), 'xo-fs-mounts'), readOnly = false, useSudo = false, ...opts } = {},
+    params
+  ) {
     super(remote, opts)
 
     this.#execa = useSudo ? sudoExeca : execa
+    this.#readOnly = readOnly
     this.#params = {
       ...params,
-      options: [params.options, remote.options ?? params.defaultOptions].filter(_ => _ !== undefined).join(','),
+      options: [params.options, remote.options ?? params.defaultOptions, readOnly ? 'ro' : undefined]
+        .filter(_ => _ !== undefined)
+        .join(','),
     }
     this.#realPath = join(mountsDir, remote.id || Math.random().toString(36).slice(2))
   }
@@ -85,6 +94,11 @@ export default class MountHandler extends LocalHandler {
 
     // keep an open file on the mount to prevent it from being unmounted if used
     // by another handler/process
+    if (this.#readOnly) {
+      // no file can be created: the root directory of the mount is kept open instead
+      this.#keeper = await fs.open(realPath, 'r')
+      return
+    }
     const keeperPath = `${realPath}/.keeper_${Math.random().toString(36).slice(2)}`
     this.#keeper = await fs.open(keeperPath, 'w')
     ignoreErrors.call(fs.unlink(keeperPath))

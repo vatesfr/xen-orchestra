@@ -153,3 +153,45 @@ describe('PoolController.importVmsFromVmware', () => {
     ])
   })
 })
+
+describe('PoolController.importVmsFromHyperv', () => {
+  it('runs the same import as the one from VMware, for the Hyper-V platform', async () => {
+    const calls: unknown[] = []
+    const plans = [{ id: 'guid-1' }]
+    const v2vService = {
+      prepareStart: async (_body: unknown, platform: unknown) => {
+        calls.push({ prepareStart: platform })
+        return plans
+      },
+      start: async (task: { properties: unknown }, _body: unknown, startPlans: unknown, platform: unknown) => {
+        calls.push({ start: platform, task: task.properties, plans: startPlans })
+        return { 'guid-1': 'uuid-1' }
+      },
+    }
+    const { controller } = createController({ v2vService })
+    const body = {
+      connection: { host: 'hyperv', username: 'user', password: 'secret' },
+      defaults: { sr: 'sr-1', network: 'net-1', template: 'tpl-1' },
+      vms: [{ id: 'guid-1' }],
+    }
+
+    const result = await controller.importVmsFromHyperv('pool-1', body, true)
+
+    assert.deepEqual(result, { 'guid-1': 'uuid-1' })
+    assert.deepEqual(calls, [
+      { prepareStart: 'hyperv' },
+      {
+        start: 'hyperv',
+        task: {
+          name: 'REST API: V2V migration',
+          type: 'xo:rest-api:action',
+          objectType: 'pool',
+          objectId: 'pool-1',
+          sourceVmIds: ['guid-1'],
+          params: { host: 'hyperv' },
+        },
+        plans,
+      },
+    ])
+  })
+})

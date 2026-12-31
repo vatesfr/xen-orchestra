@@ -95,7 +95,7 @@ describe('summary', () => {
   it('asks for a VMware source on the source step', async () => {
     const { wizard } = await mountWizard()
 
-    expect(wizard.summary).toBe(wizard.t('v2v:choose-vmware-source'))
+    expect(wizard.summary).toBe(wizard.t('v2v:choose-source'))
   })
 
   it('names the source alone on the destination step, even once its pool is known', async () => {

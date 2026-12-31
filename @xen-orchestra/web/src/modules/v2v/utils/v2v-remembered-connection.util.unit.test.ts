@@ -14,6 +14,8 @@ import { getV2vAddress } from '@/modules/v2v/utils/v2v-source.util.ts'
 import {
   createOldAndRecentV2vRememberedConnections,
   createV2vConnection,
+  createV2vHypervConnection,
+  createV2vHypervRememberedConnection,
   createV2vRememberedConnection,
 } from '@/test/create-v2v-connection.ts'
 import { createV2vRememberedConnectionsStorage } from '@/test/v2v-remembered-connections-storage.ts'
@@ -40,6 +42,12 @@ describe('parseRememberedConnectionsStorage', () => {
       CONNECTION_A,
       createV2vRememberedConnection({ password: undefined }),
     ])
+
+    expect(parseRememberedConnectionsStorage(storage)).toEqual(storage)
+  })
+
+  it('keeps the connections of every platform', () => {
+    const storage = createV2vRememberedConnectionsStorage([CONNECTION_A, createV2vHypervRememberedConnection()])
 
     expect(parseRememberedConnectionsStorage(storage)).toEqual(storage)
   })
@@ -75,7 +83,7 @@ describe('parseRememberedConnectionsStorage', () => {
 
   it.each([
     ['a missing host', omit(CONNECTION_B, 'host')],
-    ['an unknown platform', { ...CONNECTION_B, platform: 'hyper-v' }],
+    ['an unknown platform', { ...CONNECTION_B, platform: 'proxmox' }],
     ['a text port', { ...CONNECTION_B, port: '443' }],
     ['a missing username', omit(CONNECTION_B, 'username')],
     ['a text SSL choice', { ...CONNECTION_B, skipSslCheck: 'true' }],
@@ -93,7 +101,14 @@ describe('parseRememberedConnectionsStorage', () => {
 })
 
 describe('createRememberedConnection', () => {
-  const details = { product: 'VMware ESXi', version: '7.0.3', sourceId: 'esxi.lab:443', vmCount: 9, lastUsedAt: 1 }
+  const details = {
+    platform: V2V_PLATFORM.VMWARE,
+    product: 'VMware ESXi',
+    version: '7.0.3',
+    sourceId: 'esxi.lab:443',
+    vmCount: 9,
+    lastUsedAt: 1,
+  }
 
   it('keeps the password when asked to', () => {
     const connection = createV2vConnection()
@@ -109,6 +124,14 @@ describe('createRememberedConnection', () => {
     expect(createRememberedConnection(createV2vConnection(), details, { withPassword: false })).not.toHaveProperty(
       'password'
     )
+  })
+
+  it('remembers the platform the source was connected on', () => {
+    const hypervDetails = { ...details, platform: V2V_PLATFORM.HYPERV }
+
+    expect(
+      createRememberedConnection(createV2vHypervConnection(), hypervDetails, { withPassword: true }).platform
+    ).toBe(V2V_PLATFORM.HYPERV)
   })
 })
 

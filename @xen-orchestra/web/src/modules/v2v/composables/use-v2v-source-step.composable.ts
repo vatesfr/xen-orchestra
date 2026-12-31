@@ -9,6 +9,7 @@ import type {
   V2vRememberedConnectionKey,
 } from '@/modules/v2v/types/v2v-remembered-connection.type.ts'
 import { isV2vInvalidCredentialsError } from '@/modules/v2v/utils/v2v-connection-error.util.ts'
+import { isV2vPrerequisiteOk } from '@/modules/v2v/utils/v2v-prerequisite.util.ts'
 import {
   createRememberedConnection,
   findRememberedConnection,
@@ -17,8 +18,8 @@ import {
 import { getV2vSourceId } from '@/modules/v2v/utils/v2v-source.util.ts'
 import { useApiErrorMessage } from '@/shared/composables/api-error-message.composable.ts'
 import { useDeleteModal } from '@core/composables/modals/use-delete-modal.ts'
-import type { XoV2vConnection } from '@vates/types'
-import { reactive, ref } from 'vue'
+import { V2V_PLATFORM, type XoV2vInventoryPayload } from '@vates/types'
+import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 export function useV2vSourceStep() {
@@ -34,25 +35,37 @@ export function useV2vSourceStep() {
 
   const { setConnection } = useV2vConnection()
 
-  const { v2vPrerequisite, canConnectV2vSource } = useXoV2vStatus()
+  const { getV2vPrerequisite } = useXoV2vStatus()
+
+  // The prerequisite of the platform the form is on
+  const prerequisite = computed(() => getV2vPrerequisite(form.platform.value))
+
+  const canConnect = computed(() => isV2vPrerequisiteOk(prerequisite.value))
+
+  // A remembered connection is on its own platform, whatever the one of the form
+  const connectablePlatforms = computed(() =>
+    Object.values(V2V_PLATFORM).filter(platform => isV2vPrerequisiteOk(getV2vPrerequisite(platform)))
+  )
 
   const { open: openForgetModal } = useDeleteModal()
 
-  const pendingConnection = ref<XoV2vConnection>()
+  const pendingSource = ref<XoV2vInventoryPayload>()
 
-  const { run: loadInventory, isRunning: isConnecting } = useXoV2vInventoryJob(pendingConnection)
+  const { run: loadInventory, isRunning: isConnecting } = useXoV2vInventoryJob(pendingSource)
 
   const connectionError = ref<string>()
 
   const editedKey = ref<V2vRememberedConnectionKey>()
 
-  async function connect(connection: XoV2vConnection) {
-    pendingConnection.value = connection
+  async function connect(source: XoV2vInventoryPayload) {
+    const { platform, connection } = source
+
+    pendingSource.value = source
 
     try {
       const inventory = await loadInventory()
 
-      setConnection(connection, inventory)
+      setConnection(platform, connection, inventory)
 
       const key = getRememberedConnectionKey(connection)
 
@@ -68,6 +81,7 @@ export function useV2vSourceStep() {
 
       if (shouldRemember) {
         const details = {
+          platform,
           product: inventory.product,
           version: inventory.version,
           sourceId: getV2vSourceId(connection, inventory.instanceUuid),
@@ -86,7 +100,10 @@ export function useV2vSourceStep() {
 
       await goToStep('destination')
     } catch (error) {
-      if (isV2vInvalidCredentialsError(error)) {
+      // Hyper-V refuses alike a wrong password and an account WinRM does not let in: the server tells them, not the form
+      const isWrongUsernameOrPassword = platform === V2V_PLATFORM.VMWARE && isV2vInvalidCredentialsError(error)
+
+      if (isWrongUsernameOrPassword) {
         form.showCredentialsError()
 
         return
@@ -99,7 +116,7 @@ export function useV2vSourceStep() {
   async function submit() {
     connectionError.value = undefined
 
-    if (!canConnectV2vSource.value) {
+    if (!canConnect.value) {
       return
     }
 
@@ -109,7 +126,7 @@ export function useV2vSourceStep() {
       return
     }
 
-    await connect(form.connection.value)
+    await connect({ platform: form.platform.value, connection: form.connection.value })
   }
 
   async function connectRemembered(rememberedConnection: V2vRememberedConnection) {
@@ -153,8 +170,9 @@ export function useV2vSourceStep() {
   return {
     form: reactive(form),
     rememberedConnections: connections,
-    prerequisite: v2vPrerequisite,
-    canConnect: canConnectV2vSource,
+    prerequisite,
+    canConnect,
+    connectablePlatforms,
     isConnecting,
     connectionError,
     submit,

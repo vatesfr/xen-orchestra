@@ -20,9 +20,9 @@ const ROWS = [DEFAULT_ROW, OVERRIDDEN_ROW]
 
 const DEFAULTS = { stopSource: true, docking: false, startVm: false }
 
-function mountTable() {
+function mountTable(withoutDocking?: boolean) {
   return mount(V2vVmLaunchOptionsTable, {
-    props: { rows: ROWS, defaults: DEFAULTS },
+    props: { rows: ROWS, defaults: DEFAULTS, withoutDocking },
     global: createGlobalTestConfig(),
   })
 }
@@ -42,6 +42,21 @@ it('shows the VM, then whether to stop its source, to dock it and to start it, i
     t('v2v:docking'),
     t('v2v:start-on-xcp-ng'),
   ])
+})
+
+it('does not offer to dock the VMs of a source that cannot be docked', () => {
+  const wrapper = mountTable(true)
+
+  expect(findTableHeaders(wrapper)).toEqual([t('vm'), t('v2v:stop-source'), t('v2v:start-on-xcp-ng')])
+  expect(findTableColumn(wrapper, t('vm'))).toEqual(['web-01', 'db-01'])
+})
+
+it('still emits the option picked for a VM of such a source', () => {
+  const wrapper = mountTable(true)
+
+  findOptionSelects(wrapper, t('v2v:start-on-xcp-ng'))[0].vm.$emit('update:modelValue', true)
+
+  expect(wrapper.emitted('changeOption')).toEqual([[ROWS[0].id, 'startVm', true]])
 })
 
 it('names each VM, in the given order', () => {

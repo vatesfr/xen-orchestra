@@ -11,7 +11,7 @@ import { createVmTemplate } from '@/test/create-vm-template.ts'
 import { mountComposableWithI18n } from '@/test/mount-composable.ts'
 import { mountOnV2vWizard } from '@/test/mount-on-v2v-wizard.ts'
 import { seedV2vListPool } from '@/test/seed-v2v-list-pool.ts'
-import { V2V_MAPPING_SOURCE, v2vConnectionProvide, v2vMappingConnectionProvide } from '@/test/v2v-connection-provide.ts'
+import { createConnectedV2vContext, V2V_MAPPING_SOURCE, v2vConnectionProvide } from '@/test/v2v-connection-provide.ts'
 import {
   V2V_DEBIAN_TEMPLATE,
   V2V_DISK_OVERRIDES,
@@ -22,7 +22,7 @@ import {
 } from '@/test/v2v-mapping-fixtures.ts'
 import { readV2vMigrationListStorage, seedV2vMigrationList } from '@/test/v2v-migration-list-storage.ts'
 import { V2V_LIST_POOL } from '@/test/v2v-wizard-fixtures.ts'
-import type { XoV2vInventory, XoV2vVm } from '@vates/types'
+import { V2V_PLATFORM, type XoV2vInventory, type XoV2vVm } from '@vates/types'
 import type { Router } from 'vue-router'
 
 /** The overrides of the mapped VM in the list: on its data disk and on its VLAN NIC. */
@@ -71,21 +71,27 @@ function seedV2vVmMappingList(listVm: V2vMigrationListVm) {
 export type MountV2vVmMappingOptions = {
   listVm?: V2vMigrationListVm
   isSourceConnected?: boolean
+  platform?: V2V_PLATFORM
 }
 
 /**
  * Stores a list holding `listVm` on a pool offering the mapping fixtures (another pool offers one target of each
  * kind), then mounts `useMapping` with the migration list of that pool and the mapping inventory as connected source,
- * also handed to `useMapping` (`undefined` without a connected source).
+ * on VMware unless told otherwise, both also handed to `useMapping` (`undefined` without a connected source).
  * Needs the destination collections mocked with `mock-xo-collections.ts`.
  */
 export function mountV2vVmMapping<TResult extends Record<string, unknown>>(
   useMapping: (
     migrationList: ReturnType<typeof useV2vMigrationList>,
     list: () => V2vMigrationList,
-    inventory: XoV2vInventory | undefined
+    inventory: XoV2vInventory | undefined,
+    platform: V2V_PLATFORM | undefined
   ) => TResult,
-  { listVm = V2V_OVERRIDDEN_LIST_VM, isSourceConnected = true }: MountV2vVmMappingOptions = {}
+  {
+    listVm = V2V_OVERRIDDEN_LIST_VM,
+    isSourceConnected = true,
+    platform = V2V_PLATFORM.VMWARE,
+  }: MountV2vVmMappingOptions = {}
 ) {
   const storedList = seedV2vVmMappingList(listVm)
 
@@ -96,10 +102,15 @@ export function mountV2vVmMapping<TResult extends Record<string, unknown>>(
       return useMapping(
         migrationList,
         () => migrationList.list.value as V2vMigrationList,
-        isSourceConnected ? V2V_MAPPING_INVENTORY : undefined
+        isSourceConnected ? V2V_MAPPING_INVENTORY : undefined,
+        isSourceConnected ? platform : undefined
       )
     },
-    { provide: isSourceConnected ? v2vMappingConnectionProvide() : v2vConnectionProvide() }
+    {
+      provide: v2vConnectionProvide(
+        isSourceConnected ? createConnectedV2vContext({ ...V2V_MAPPING_SOURCE, platform }) : undefined
+      ),
+    }
   )
 }
 

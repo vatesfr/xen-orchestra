@@ -2,16 +2,21 @@ import V2vPrerequisiteStatus from '@/modules/v2v/components/source/V2vPrerequisi
 import V2vSourceConnectionForm from '@/modules/v2v/components/source/V2vSourceConnectionForm.vue'
 import { useV2vConnectionForm } from '@/modules/v2v/form/use-v2v-connection-form.ts'
 import FormTextInput from '@/shared/components/form/FormTextInput.vue'
+import { findCardTitleLabel } from '@/test/find-card-title.ts'
+import { findSelectStubLabels } from '@/test/find-select-stub-labels.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
 import { t } from '@/test/i18n.ts'
 import { mountComposable } from '@/test/mount-composable.ts'
+import { mountWithSetupResult } from '@/test/mount-with-setup.ts'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
 import UiInput from '@core/components/ui/input/UiInput.vue'
 import { findInfoLabels } from '@core-test/find-accented-labels.ts'
 import { findInputLabels } from '@core-test/find-input-labels.ts'
 import { getButton, getUiButton } from '@core-test/get-button.ts'
+import { chooseSelectOption } from '@core-test/select.ts'
+import { V2V_PLATFORM } from '@vates/types'
 import { flushPromises, mount } from '@vue/test-utils'
-import { reactive } from 'vue'
+import { h, reactive } from 'vue'
 
 type FormProps = InstanceType<typeof V2vSourceConnectionForm>['$props']
 
@@ -19,6 +24,8 @@ function createForm() {
   return mountComposable(() => ({ form: reactive(useV2vConnectionForm()) })).wrapper.vm.form
 }
 
+// The select of the platform is defined by the form, here mounted apart: it is stubbed, its options are covered by
+// the test of the form
 function mountConnectionForm(props: Partial<FormProps> = {}, { attachTo }: { attachTo?: HTMLElement } = {}) {
   return mount(V2vSourceConnectionForm, {
     attachTo,
@@ -30,8 +37,15 @@ function mountConnectionForm(props: Partial<FormProps> = {}, { attachTo }: { att
       connectionError: undefined,
       ...props,
     },
-    global: createGlobalTestConfig(),
+    global: createGlobalTestConfig({ stubs: { FormSelect: true } }),
   })
+}
+
+function createHypervForm() {
+  const form = createForm()
+  form.platform = V2V_PLATFORM.HYPERV
+
+  return form
 }
 
 function getConnectButton(wrapper: ReturnType<typeof mountConnectionForm>) {
@@ -44,6 +58,48 @@ it('shows the prerequisite check', () => {
   expect(wrapper.getComponent(V2vPrerequisiteStatus).props('prerequisite')).toEqual({ state: 'checking' })
 })
 
+it.each([
+  [V2V_PLATFORM.VMWARE, 'v2v:connect-new-vmware-source'],
+  [V2V_PLATFORM.HYPERV, 'v2v:connect-new-hyperv-source'],
+])('connects a new %s source, checking the prerequisite of that platform', (platform, titleKey) => {
+  const form = createForm()
+  form.platform = platform
+  const wrapper = mountConnectionForm({ form })
+
+  expect(findCardTitleLabel(wrapper)).toBe(t(titleKey))
+  expect(wrapper.getComponent(V2vPrerequisiteStatus).props('platform')).toBe(platform)
+})
+
+it('asks for the platform of the source first', () => {
+  expect(findSelectStubLabels(mountConnectionForm())).toEqual([t('type')])
+})
+
+// As the source step does, the form is defined above the component: its real select then finds its options
+it('moves to a Hyper-V source once picked as the type of the source', async () => {
+  const { wrapper, result: form } = mountWithSetupResult(() => {
+    const form = reactive(useV2vConnectionForm())
+
+    return {
+      result: form,
+      render: () =>
+        h(V2vSourceConnectionForm, {
+          form,
+          prerequisite: { state: 'ok' },
+          canConnect: true,
+          isConnecting: false,
+          connectionError: undefined,
+        }),
+    }
+  })
+
+  await chooseSelectOption(wrapper, t('hyperv'))
+
+  expect(form.platform).toBe(V2V_PLATFORM.HYPERV)
+  expect(findCardTitleLabel(wrapper)).toBe(t('v2v:connect-new-hyperv-source'))
+  expect(form.formData.port).toBe('5985')
+  expect(wrapper.find('.option').exists()).toBe(false)
+})
+
 it('asks for the host, port, username and password, all required', () => {
   const wrapper = mountConnectionForm()
 
@@ -53,6 +109,17 @@ it('asks for the host, port, username and password, all required', () => {
 
 it('explains what skipping the SSL check means', () => {
   expect(mountConnectionForm().get('.option').text()).toBe(`${t('skip-ssl-check')}${t('skip-ssl-check-info')}`)
+})
+
+it('tells how a Hyper-V host is reached instead of the SSL check it does not have', () => {
+  const wrapper = mountConnectionForm({ form: createHypervForm() })
+
+  expect(wrapper.find('.option').exists()).toBe(false)
+  expect(findInfoLabels(wrapper)).toContain(t('v2v:hyperv:connection-info'))
+})
+
+it('does not tell how a Hyper-V host is reached for VMware', () => {
+  expect(findInfoLabels(mountConnectionForm())).not.toContain(t('v2v:hyperv:connection-info'))
 })
 
 it('focuses the password on request', () => {

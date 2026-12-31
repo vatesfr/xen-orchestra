@@ -1,6 +1,7 @@
 import { useXoSrUtils } from '@/modules/storage-repository/composables/xo-sr-utils.composable.ts'
 import { useV2vVmMapping } from '@/modules/v2v/composables/use-v2v-vm-mapping.composable.ts'
 import type { V2vAccentedLabel } from '@/modules/v2v/types/v2v-accented-label.type.ts'
+import { getV2vDefaultTags } from '@/modules/v2v/utils/v2v-mapping.util.ts'
 import { createV2vDisk, createV2vVm } from '@/test/create-v2v-inventory.ts'
 import { createV2vMigrationListVm } from '@/test/create-v2v-migration-list.ts'
 import { xoCollectionsMock, mockXoCollections } from '@/test/mock-xo-collections.ts'
@@ -19,7 +20,7 @@ import {
 } from '@/test/v2v-mapping-fixtures.ts'
 import { V2V_LIST_POOL } from '@/test/v2v-wizard-fixtures.ts'
 import type { InfoAccent } from '@core/components/ui/info/UiInfo.vue'
-import type { XoV2vDatastore, XoV2vHost, XoV2vVm } from '@vates/types'
+import { V2V_PLATFORM, type XoV2vDatastore, type XoV2vHost, type XoV2vVm } from '@vates/types'
 
 mockXoCollections('host', 'network', 'pbd', 'pool', 'sr', 'vmTemplate')
 
@@ -116,6 +117,12 @@ describe('checks', () => {
     ])
   })
 
+  it('checks the disks of a Hyper-V VM for what its inventory tells: a pass-through disk', () => {
+    const mapping = mountVmMapping({ platform: V2V_PLATFORM.HYPERV })
+
+    expect(mapping.checks[0]).toEqual({ label: mapping.t('v2v:check:no-pass-through-disk'), accent: 'success' })
+  })
+
   it('adds the issue of the VM in the list after the checks of its source', () => {
     const listIssue = { label: 'Import in progress', accent: 'danger' } as const
 
@@ -170,6 +177,10 @@ describe('keepMac', () => {
 describe('tags', () => {
   it('tags the VM as migrated from VMware by default', () => {
     expect(mountVmMapping().tags).toEqual(V2V_MIGRATED_VM_TAGS)
+  })
+
+  it('tags the VM of a Hyper-V source as migrated from Hyper-V by default', () => {
+    expect(mountVmMapping({ platform: V2V_PLATFORM.HYPERV }).tags).toEqual(getV2vDefaultTags(V2V_PLATFORM.HYPERV))
   })
 
   it('reads the stored tags', () => {

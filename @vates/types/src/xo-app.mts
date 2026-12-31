@@ -34,6 +34,7 @@ import type {
 } from './xo.mjs'
 import { VatesTask } from './lib/vates-task.mjs'
 import type { PluginRestRouteDefinition } from './lib/rest-api.mjs'
+import type { HypervInventory } from '@xen-orchestra/hyperv-explorer'
 import type { VmwareInventory } from './lib/xen-orchestra-vmware-explorer.mjs'
 import type { XoV2vStatus } from './lib/xen-orchestra-v2v.mjs'
 import type { RPU_RECOVERY_STEP_NAME } from './common.mjs'
@@ -325,6 +326,15 @@ export type EsxiConnectionParams = {
   sslVerify: boolean
 }
 
+export type HypervConnectionParams = {
+  host: string
+  /** WinRM over HTTP, 5985 by default */
+  port?: number
+  /** `user`, `DOMAIN\user` or `user@domain` */
+  username: string
+  password: string
+}
+
 export type XoApp = EventEmitter & {
   hooks: EventEmitter
   _redis: {
@@ -408,7 +418,9 @@ export type XoApp = EventEmitter & {
   /* Throw if no authorization */
   checkFeatureAuthorization(featureCode: FeatureCode): Promise<void>
   /* whether this machine can run the tools of an import from VMware */
-  checkEsxiDependencies(): Promise<XoV2vStatus>
+  checkEsxiDependencies(): Promise<Pick<XoV2vStatus, 'vectura'>>
+  /* whether this machine can mount the SMB shares the disks of an import from Hyper-V are read from (`mount.cifs`) */
+  checkHypervDependencies(): Promise<Pick<XoV2vStatus, 'smb'>>
   /* Throw if the proxy cannot be reached */
   checkProxyHealth(id: XoProxy['id']): Promise<void>
   /** restores the archive on the SR, starts the restored VM to check it boots, then destroys it */
@@ -653,6 +665,7 @@ export type XoApp = EventEmitter & {
   getUser: (id: XoUser['id'], opts?: { obfuscate?: boolean }) => Promise<XoUser>
   getUserIdentityFields(): string[]
   getEsxiInventory(params: EsxiConnectionParams): Promise<VmwareInventory>
+  getHypervInventory(params: HypervConnectionParams): Promise<HypervInventory>
   getXapi(maybeId: XapiXoRecord['id'] | XapiXoRecord): Xapi
   getXapiHostStats: (hostId: XoHost['id'], granularity?: XapiStatsGranularity) => Promise<XapiHostStats>
   getXapiObject: <T extends XapiXoRecord>(
@@ -717,6 +730,23 @@ export type XoApp = EventEmitter & {
       /** dock the guest once the import is complete, off by default. A failed docking does not fail the import */
       docking?: boolean
       /** start the VM once the import is complete, following the first boot of a docked guest, off by default */
+      startVm?: boolean
+    }
+  ): Promise<XoVm['uuid']>
+  /** imports one VM from Hyper-V, resuming a previous partial import when possible, returns the UUID of the XCP-ng VM */
+  migrationFromHyperv(
+    params: HypervConnectionParams & {
+      /** Hyper-V id (GUID) of the VM */
+      vm: string
+      sr: XoSr['id']
+      network: XoNetwork['id']
+      template: XoVmTemplate['id']
+      /** overrides `sr`, by disk key (e.g. `scsi0:0`) */
+      disks?: Record<string, XoSr['id']>
+      /** overrides `network`, by NIC key (id of the adapter) */
+      nics?: Record<string, XoNetwork['id']>
+      stopSource?: boolean
+      /** start the VM once the import is complete, off by default */
       startVm?: boolean
     }
   ): Promise<XoVm['uuid']>

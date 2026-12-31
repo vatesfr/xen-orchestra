@@ -1,8 +1,9 @@
 import { getV2vSourceId } from '@/modules/v2v/utils/v2v-source.util.ts'
-import type { XoV2vConnection, XoV2vInventory } from '@vates/types'
+import type { V2V_PLATFORM, XoV2vConnection, XoV2vInventory } from '@vates/types'
 import { computed, inject, type InjectionKey, provide, ref } from 'vue'
 
 export function createV2vConnectionContext() {
+  const platform = ref<V2V_PLATFORM>()
   const connection = ref<XoV2vConnection>()
   const inventory = ref<XoV2vInventory>()
 
@@ -14,12 +15,13 @@ export function createV2vConnectionContext() {
     return getV2vSourceId(connection.value, inventory.value.instanceUuid)
   })
 
-  function setConnection(newConnection: XoV2vConnection, newInventory: XoV2vInventory) {
+  function setConnection(newPlatform: V2V_PLATFORM, newConnection: XoV2vConnection, newInventory: XoV2vInventory) {
+    platform.value = newPlatform
     connection.value = newConnection
     inventory.value = newInventory
   }
 
-  return { connection, inventory, sourceId, setConnection }
+  return { platform, connection, inventory, sourceId, setConnection }
 }
 
 export type V2vConnectionContext = ReturnType<typeof createV2vConnectionContext>

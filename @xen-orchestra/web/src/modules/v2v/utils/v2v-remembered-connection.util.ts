@@ -4,7 +4,7 @@ import type {
   V2vRememberedConnectionKey,
   V2vRememberedConnectionsStorage,
 } from '@/modules/v2v/types/v2v-remembered-connection.type.ts'
-import { getV2vAddress, V2V_DEFAULT_PORT } from '@/modules/v2v/utils/v2v-source.util.ts'
+import { getV2vAddress, V2V_DEFAULT_PORTS } from '@/modules/v2v/utils/v2v-source.util.ts'
 import { V2V_PLATFORM, type XoV2vConnection } from '@vates/types'
 import { isPlainObject, omit } from 'lodash-es'
 
@@ -88,7 +88,6 @@ export function createRememberedConnection(
   return {
     ...(withPassword ? connection : omit(connection, 'password')),
     ...details,
-    platform: V2V_PLATFORM.VMWARE,
   }
 }
 
@@ -128,7 +127,8 @@ export function sortRememberedConnectionsByLastUse(connections: V2vRememberedCon
   )
 }
 
-// XO 5 stored a single connection with an optional port in its host, without the SSL choice (on by default there)
+// XO 5 stored a single connection, to VMware, with an optional port in its host, without the SSL choice (on by default
+// there)
 export function fromXo5RememberedConnection(stored: {
   host: string | null
   user: string | null
@@ -143,7 +143,7 @@ export function fromXo5RememberedConnection(stored: {
   return {
     platform: V2V_PLATFORM.VMWARE,
     host,
-    port: port === undefined ? V2V_DEFAULT_PORT : Number(port),
+    port: port === undefined ? V2V_DEFAULT_PORTS[V2V_PLATFORM.VMWARE] : Number(port),
     username: stored.user,
     ...(stored.password ? { password: stored.password } : {}),
     skipSslCheck: true,

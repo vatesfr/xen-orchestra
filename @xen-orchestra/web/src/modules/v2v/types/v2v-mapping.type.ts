@@ -2,7 +2,7 @@ import type { FrontXoNetwork } from '@/modules/network/remote-resources/use-xo-n
 import type { FrontXoSr } from '@/modules/storage-repository/remote-resources/use-xo-sr-collection.ts'
 import type { V2vMigrationList } from '@/modules/v2v/types/v2v-migration-list.type.ts'
 import type { FrontXoVmTemplate } from '@/modules/vm/remote-resources/use-xo-vm-template-collection.ts'
-import type { XoV2vDisk, XoV2vInventory, XoV2vNic } from '@vates/types'
+import type { V2V_PLATFORM, XoV2vDisk, XoV2vInventory, XoV2vNic } from '@vates/types'
 import type { MaybeRefOrGetter } from 'vue'
 
 export type V2vTargetOrigin = 'default' | 'overridden'
@@ -82,8 +82,10 @@ export type V2vActiveMappingRow = {
   destination?: string
 }
 
-// The inventory the disks and NICs are located in: handed in, since the settings drawer renders outside the wizard
+// The inventory the disks and NICs are located in, and the platform it was read from: handed in, since the settings
+// drawer renders outside the wizard
 export type V2vVmTargetsOptions = {
   list: MaybeRefOrGetter<V2vMigrationList>
   inventory: MaybeRefOrGetter<XoV2vInventory | undefined>
+  platform: MaybeRefOrGetter<V2V_PLATFORM | undefined>
 }

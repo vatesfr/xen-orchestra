@@ -2,6 +2,10 @@ import {
   V2V_DISK_MODE,
   V2V_FIRMWARE,
   V2V_VM_POWER_STATE,
+  type HypervInventory,
+  type HypervVm,
+  type HypervVmDisk,
+  type HypervVmNic,
   type VmwareCluster,
   type VmwareDatastore,
   type VmwareHost,
@@ -139,5 +143,113 @@ export function toXoV2vInventory(inventory: Readonly<VmwareInventory>): XoV2vInv
     datastores: inventory.datastores.map(toDatastore),
     portGroups: inventory.networks.map(toPortGroup),
     vms: inventory.vms.filter(isMigratableVm).map(toVm),
+  }
+}
+
+// A Hyper-V host has neither datacenter nor datastore, and sets the VLAN on the network cards: its inventory is
+// fitted to the same contract, so that the wizard shows it as it shows a standalone ESXi
+
+// the disks are files on a drive of the host (`C:`) or on a SMB share (`\\server\share`): this volume stands for the
+// datastore of VMware
+const WINDOWS_VOLUME_RE = /^(?:[A-Za-z]:|\\\\[^\\]+\\[^\\]+)/
+
+function toVolumeId(windowsPath: string | undefined): XoV2vDatastore['id'] | undefined {
+  const volume = windowsPath === undefined ? undefined : WINDOWS_VOLUME_RE.exec(windowsPath)?.[0]
+  // Windows paths are case-insensitive
+  return (volume?.startsWith('\\') ? volume.toLowerCase() : volume?.toUpperCase()) as XoV2vDatastore['id'] | undefined
+}
+
+// a VMware port group is a switch and a VLAN: a card with an access VLAN is given a port group of its own on its
+// switch, so that the VLAN is shown without anything specific to Hyper-V in the contract
+function toHypervPortGroupId({ switchId, vlan }: HypervVmNic): XoV2vPortGroup['id'] | undefined {
+  if (switchId === undefined) {
+    return undefined
+  }
+  return (vlan === undefined ? switchId : `${switchId}/vlan-${vlan}`) as XoV2vPortGroup['id']
+}
+
+function toHypervDisk({ key, label, capacity, chainPaths, isPassThrough }: HypervVmDisk): XoV2vDisk {
+  return {
+    key: key as XoV2vDisk['key'],
+    label,
+    // the volume of the attached file. A pass-through disk has no file: it is kept without datastore, as for VMware
+    datastoreId: toVolumeId(chainPaths.at(-1)) ?? ('' as XoV2vDatastore['id']),
+    // unknown for a pass-through disk and for a chain the host cannot read
+    capacity: capacity ?? 0,
+    // Hyper-V has no disk mode: a checkpoint always covers every disk, as it does for persistent VMware disks
+    mode: V2V_DISK_MODE.PERSISTENT,
+    isRdm: isPassThrough,
+    // Hyper-V does not encrypt the files of a disk
+    isEncrypted: false,
+    chainPaths,
+  }
+}
+
+function toHypervNic(nic: HypervVmNic): XoV2vNic {
+  return {
+    key: nic.key as XoV2vNic['key'],
+    label: nic.label,
+    portGroupId: toHypervPortGroupId(nic),
+    macAddress: nic.macAddress ?? '',
+  }
+}
+
+function toHypervVm(vm: HypervVm, hostId: XoV2vHost['id']): XoV2vVm {
+  // every volume the import reads: a parent file can be on another volume than the attached one
+  const volumeIds = vm.disks.flatMap(disk => disk.chainPaths.map(toVolumeId)).filter(id => id !== undefined)
+  return {
+    id: vm.id as XoV2vVm['id'],
+    // the id of a Hyper-V VM is already a GUID
+    instanceUuid: vm.id,
+    name: vm.name,
+    description: vm.notes,
+    powerState: vm.powerState,
+    hostId,
+    nCpus: vm.cpus,
+    memory: vm.memory,
+    firmware: vm.firmware,
+    secureBoot: vm.secureBoot,
+    datastoreIds: [...new Set(volumeIds)],
+    snapshotCount: vm.checkpointCount,
+    currentSnapshotId: vm.currentCheckpointId,
+    disks: vm.disks.map(toHypervDisk),
+    nics: vm.nics.map(toHypervNic),
+  }
+}
+
+export function hypervToXoV2vInventory({ host, switches, vms }: Readonly<HypervInventory>): XoV2vInventory {
+  // only the VMs of the host itself are listed, even when it is a node of a cluster: it is shown as a standalone host
+  const hostId = host.computerName as XoV2vHost['id']
+  const xoVms = vms.map(vm => toHypervVm(vm, hostId))
+
+  const portGroups = new Map<XoV2vPortGroup['id'], XoV2vPortGroup>()
+  for (const { id, name } of switches) {
+    portGroups.set(id as XoV2vPortGroup['id'], { id: id as XoV2vPortGroup['id'], name })
+  }
+  for (const nic of vms.flatMap(vm => vm.nics)) {
+    const id = toHypervPortGroupId(nic)
+    if (id !== undefined && !portGroups.has(id)) {
+      portGroups.set(id, { id, name: nic.switchName ?? id, vlan: nic.vlan })
+    }
+  }
+
+  return {
+    product: host.caption,
+    version: host.version,
+    // no `instanceUuid`: as a standalone ESXi, the host is identified by its connection address
+    datacenters: [],
+    clusters: [],
+    hosts: [{ id: hostId, name: host.computerName }],
+    // the host does not report the size of its volumes: 0, as for a VMware datastore without summary
+    datastores: [...new Set(xoVms.flatMap(vm => vm.datastoreIds))].map(id => ({
+      id,
+      name: id,
+      type: '',
+      capacity: 0,
+      free: 0,
+      hostIds: [hostId],
+    })),
+    portGroups: [...portGroups.values()],
+    vms: xoVms,
   }
 }

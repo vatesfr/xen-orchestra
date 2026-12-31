@@ -6,7 +6,7 @@ import {
 import { createV2vConnection } from '@/test/create-v2v-connection.ts'
 import { createV2vInventory } from '@/test/create-v2v-inventory.ts'
 import { V2V_MAPPING_INVENTORY } from '@/test/v2v-mapping-fixtures.ts'
-import type { XoV2vConnection, XoV2vInventory } from '@vates/types'
+import { V2V_PLATFORM, type XoV2vConnection, type XoV2vInventory } from '@vates/types'
 
 /**
  * The `provide` mounting option standing in for the V2V migration page, for a
@@ -19,15 +19,16 @@ export function v2vConnectionProvide(context: V2vConnectionContext = createV2vCo
 
 /**
  * A V2V connection context the source step has already connected, for the
- * steps that follow it.
+ * steps that follow it: to VMware unless told otherwise.
  */
 export function createConnectedV2vContext({
+  platform = V2V_PLATFORM.VMWARE,
   connection = createV2vConnection(),
   inventory = createV2vInventory(),
-}: { connection?: XoV2vConnection; inventory?: XoV2vInventory } = {}) {
+}: { platform?: V2V_PLATFORM; connection?: XoV2vConnection; inventory?: XoV2vInventory } = {}) {
   const context = createV2vConnectionContext()
 
-  context.setConnection(connection, inventory)
+  context.setConnection(platform, connection, inventory)
 
   return context
 }

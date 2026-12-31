@@ -47,6 +47,7 @@ export function useV2vVmLabels() {
 
   const unsupportedReasonLabels = computed<Record<V2vUnsupportedReason, string>>(() => ({
     rdm: t('v2v:unsupported-rdm-disk'),
+    'pass-through': t('v2v:unsupported-pass-through-disk'),
     independent: t('v2v:unsupported-independent-disk'),
     encrypted: t('v2v:unsupported-encrypted-disk'),
   }))

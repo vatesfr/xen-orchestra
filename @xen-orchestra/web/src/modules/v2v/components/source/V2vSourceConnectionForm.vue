@@ -1,18 +1,20 @@
 <template>
   <UiCard class="v2v-source-connection-form">
-    <UiCardTitle>{{ t('v2v:connect-new-vmware-source') }}</UiCardTitle>
-    <V2vPrerequisiteStatus :prerequisite />
+    <UiCardTitle>{{ title }}</UiCardTitle>
+    <V2vPrerequisiteStatus :prerequisite :platform="form.platform" />
     <VtsForm class="form" @submit="emit('submit')">
       <div class="fields">
+        <FormSelect v-bind="form.platformSelectBindings" class="platform" />
         <FormTextInput v-bind="form.hostInputBindings" class="host" />
         <FormTextInput v-bind="form.portInputBindings" />
         <FormTextInput v-bind="form.usernameInputBindings" class="credential" />
         <FormPasswordInput ref="passwordInput" v-bind="form.passwordInputBindings" class="credential" />
       </div>
-      <div class="option">
+      <div v-if="form.hasSslCheck" class="option">
         <FormCheckbox v-bind="form.skipSslCheckCheckboxBindings" />
         <span class="typo-body-regular-small hint">{{ t('skip-ssl-check-info') }}</span>
       </div>
+      <UiInfo v-else accent="info" wrap>{{ t('v2v:hyperv:connection-info') }}</UiInfo>
       <FormCheckbox v-bind="form.rememberCheckboxBindings" />
       <UiInfo v-if="form.formData.remember" accent="warning" wrap>
         {{ t('remember-credentials-warning') }}
@@ -46,6 +48,7 @@ import type { V2vConnectionForm } from '@/modules/v2v/form/use-v2v-connection-fo
 import type { V2vPrerequisiteState } from '@/modules/v2v/utils/v2v-prerequisite.util.ts'
 import FormCheckbox from '@/shared/components/form/FormCheckbox.vue'
 import FormPasswordInput from '@/shared/components/form/FormPasswordInput.vue'
+import FormSelect from '@/shared/components/form/FormSelect.vue'
 import FormTextInput from '@/shared/components/form/FormTextInput.vue'
 import VtsForm from '@core/components/form/VtsForm.vue'
 import UiAlert from '@core/components/ui/alert/UiAlert.vue'
@@ -53,10 +56,11 @@ import UiButton from '@core/components/ui/button/UiButton.vue'
 import UiCard from '@core/components/ui/card/UiCard.vue'
 import UiCardTitle from '@core/components/ui/card-title/UiCardTitle.vue'
 import UiInfo from '@core/components/ui/info/UiInfo.vue'
-import { type Reactive, useTemplateRef } from 'vue'
+import { V2V_PLATFORM } from '@vates/types'
+import { computed, type Reactive, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-defineProps<{
+const { form } = defineProps<{
   form: Reactive<V2vConnectionForm>
   prerequisite: V2vPrerequisiteState
   canConnect: boolean
@@ -70,6 +74,10 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+const title = computed(() =>
+  form.platform === V2V_PLATFORM.HYPERV ? t('v2v:connect-new-hyperv-source') : t('v2v:connect-new-vmware-source')
+)
 
 const passwordInput = useTemplateRef('passwordInput')
 
@@ -92,6 +100,10 @@ defineExpose({ focusPassword: () => passwordInput.value?.focus() })
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1.2rem;
+
+    .platform {
+      grid-column: span 4;
+    }
 
     .host {
       grid-column: span 3;

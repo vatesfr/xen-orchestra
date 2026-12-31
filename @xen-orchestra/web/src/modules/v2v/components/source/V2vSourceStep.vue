@@ -3,7 +3,8 @@
     <V2vRememberedConnectionsCard>
       <V2vRememberedConnectionList
         :connections="rememberedConnections"
-        :disabled="!canConnect || isConnecting"
+        :connectable-platforms
+        :disabled="isConnecting"
         @connect="connection => connectRememberedConnection(connection)"
         @edit="connection => editRemembered(connection)"
         @forget="connection => forgetRemembered(connection)"
@@ -38,6 +39,7 @@ const {
   rememberedConnections,
   prerequisite,
   canConnect,
+  connectablePlatforms,
   isConnecting,
   connectionError,
   submit,

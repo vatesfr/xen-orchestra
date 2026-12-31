@@ -34,7 +34,7 @@ export function useV2vWizard() {
 
   const summary = computed(() => {
     if (currentStep.value === 'source') {
-      return t('v2v:choose-vmware-source')
+      return t('v2v:choose-source')
     }
 
     const source = sourceHost.value

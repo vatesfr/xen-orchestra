@@ -6,7 +6,7 @@ import {
   fromXo5RememberedConnection,
   getRememberedConnectionKey,
 } from '@/modules/v2v/utils/v2v-remembered-connection.util.ts'
-import { V2V_DEFAULT_PORT } from '@/modules/v2v/utils/v2v-source.util.ts'
+import { V2V_DEFAULT_PORTS } from '@/modules/v2v/utils/v2v-source.util.ts'
 import {
   createOldAndRecentV2vRememberedConnections,
   createV2vRememberedConnection,
@@ -72,7 +72,11 @@ describe('connections', () => {
     const first = mountRememberedConnections()
 
     first.forget(
-      getRememberedConnectionKey({ host: XO5_CONNECTION.host, port: V2V_DEFAULT_PORT, username: XO5_CONNECTION.user })
+      getRememberedConnectionKey({
+        host: XO5_CONNECTION.host,
+        port: V2V_DEFAULT_PORTS.vmware,
+        username: XO5_CONNECTION.user,
+      })
     )
     await nextTick()
 

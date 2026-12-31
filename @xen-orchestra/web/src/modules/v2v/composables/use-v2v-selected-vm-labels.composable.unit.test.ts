@@ -27,6 +27,7 @@ describe('getCheckInfo', () => {
     ['an already migrated', V2V_SELECTED_VM_CHECK.alreadyMigrated, 'v2v:already-migrated-confirm-at-launch', 'warning'],
     ['an incompletely mapped', V2V_SELECTED_VM_CHECK.mappingIncomplete, 'v2v:check:mapping-incomplete', 'danger'],
     ['a fully supported', V2V_VM_CHECK.noUnsupportedDisk, 'v2v:check:no-unsupported-disk', 'success'],
+    ['a pass-through-free', V2V_VM_CHECK.noPassThroughDisk, 'v2v:check:no-pass-through-disk', 'success'],
     ['a snapshot-free', V2V_VM_CHECK.noSnapshot, 'v2v:check:no-snapshot', 'success'],
   ] as const)('tells %s VM', (_, check: V2vSelectedVmCheck | V2vVmCheck, labelKey, accent) => {
     const labels = mountLabels()
@@ -36,6 +37,7 @@ describe('getCheckInfo', () => {
 
   it.each([
     ['rdm', 'v2v:unsupported-rdm-disk'],
+    ['pass-through', 'v2v:unsupported-pass-through-disk'],
     ['independent', 'v2v:unsupported-independent-disk'],
     ['encrypted', 'v2v:unsupported-encrypted-disk'],
   ] as const)('tells a VM unsupported for its %s disk', (reason, labelKey) => {

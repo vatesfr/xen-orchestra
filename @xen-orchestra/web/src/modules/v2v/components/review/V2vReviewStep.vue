@@ -30,6 +30,7 @@
       v-if="vmLaunchOptionsRows.length > 0"
       :rows="vmLaunchOptionsRows"
       :defaults="formData"
+      :without-docking="!isDockingSupported"
       @change-option="(id, option, value) => changeVmLaunchOption(id, option, value)"
     />
     <V2vLaunchGroup :heading="groupHeadings.excluded" :count="excludedVms.length">
@@ -113,6 +114,7 @@ const {
   destinationPoolName,
   form: {
     formData,
+    isDockingSupported,
     stopSourceCheckboxBindings,
     dockingCheckboxBindings,
     startVmCheckboxBindings,

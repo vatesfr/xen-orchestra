@@ -13,7 +13,7 @@ import type {
   V2vTargetOption,
 } from '@/modules/v2v/types/v2v-mapping.type.ts'
 import type { V2vMigrationListVm } from '@/modules/v2v/types/v2v-migration-list.type.ts'
-import { getV2vVmMapping, V2V_DEFAULT_KEEP_MAC, V2V_DEFAULT_TAGS } from '@/modules/v2v/utils/v2v-mapping.util.ts'
+import { getV2vDefaultTags, getV2vVmMapping, V2V_DEFAULT_KEEP_MAC } from '@/modules/v2v/utils/v2v-mapping.util.ts'
 import { findV2vMigrationListVm } from '@/modules/v2v/utils/v2v-migration-list.util.ts'
 import { findV2vPortGroup, findV2vVmHost, getV2vDatastoreName } from '@/modules/v2v/utils/v2v-source.util.ts'
 import { getV2vVmChecks } from '@/modules/v2v/utils/v2v-vm-checks.util.ts'
@@ -40,6 +40,7 @@ export function useV2vVmTargets(
     list: rawList,
     listVm: rawListVm,
     inventory: rawInventory,
+    platform,
   }: V2vVmTargetsOptions & {
     // Where the overrides are read from, the VM of the list by default: a draft hands its copy
     listVm?: MaybeRefOrGetter<V2vMigrationListVm>
@@ -97,7 +98,7 @@ export function useV2vVmTargets(
 
   const keepMac = computed(() => listVm.value.keepMac ?? V2V_DEFAULT_KEEP_MAC)
 
-  const tags = computed(() => listVm.value.tags ?? V2V_DEFAULT_TAGS)
+  const tags = computed(() => listVm.value.tags ?? getV2vDefaultTags(toValue(platform)))
 
   return {
     diskRows,
@@ -116,7 +117,7 @@ export function useV2vVmTargets(
 export function useV2vVmMapping(rawVm: MaybeRefOrGetter<XoV2vVm>, options: V2vVmMappingOptions) {
   const { getCheckInfo } = useV2vSelectedVmLabels()
 
-  const { inventory } = useV2vConnection()
+  const { platform, inventory } = useV2vConnection()
 
   const vm = toComputed(rawVm)
 
@@ -127,11 +128,11 @@ export function useV2vVmMapping(rawVm: MaybeRefOrGetter<XoV2vVm>, options: V2vVm
   const hostName = computed(() => findV2vVmHost(inventory.value, vm.value)?.name)
 
   const checks = computed(() => {
-    const vmChecks = getV2vVmChecks(vm.value).map(check => getCheckInfo(check))
+    const vmChecks = getV2vVmChecks(vm.value, platform.value).map(check => getCheckInfo(check))
     const issue = toValue(options.listIssue)
 
     return issue === undefined ? vmChecks : [...vmChecks, issue]
   })
 
-  return { poolName, hostName, checks, ...useV2vVmTargets(rawVm, { list: options.list, inventory }) }
+  return { poolName, hostName, checks, ...useV2vVmTargets(rawVm, { list: options.list, inventory, platform }) }
 }

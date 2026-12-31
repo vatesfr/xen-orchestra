@@ -5,6 +5,7 @@ import type { V2vLaunchableVm } from '@/modules/v2v/types/v2v-launch.type.ts'
 import type { V2vMigrationList } from '@/modules/v2v/types/v2v-migration-list.type.ts'
 import {
   createV2vStartPayload,
+  getV2vStartEndpoint,
   settleV2vLaunch,
   stubV2vStartAccepted,
   stubV2vStartProblems,
@@ -24,6 +25,7 @@ import {
 } from '@/test/v2v-review-step-fixtures.ts'
 import { V2V_DB_VM, V2V_WEB_VM } from '@/test/v2v-vms-fixtures.ts'
 import { V2V_LIST_POOL } from '@/test/v2v-wizard-fixtures.ts'
+import { V2V_PLATFORM } from '@vates/types'
 import { flushPromises } from '@vue/test-utils'
 
 mockXoCollections('pool')
@@ -127,6 +129,18 @@ describe('launch', () => {
       true
     )
     expect(result.launched).toEqual({ count: 2, taskRoute: getTaskRoute(V2V_START_TASK_ID) })
+  })
+
+  it('starts the VMs of a Hyper-V source on its own route, with the same payload', async () => {
+    stubV2vStartAccepted()
+    const { result } = await mountLaunch({ platform: V2V_PLATFORM.HYPERV })
+
+    await settleV2vLaunch(result.launch)
+
+    const payload = createV2vStartPayload({ vms: V2V_REVIEW_START_VMS })
+
+    expect(hasRequested('POST', getV2vStartEndpoint(V2V_LIST_POOL.id, V2V_PLATFORM.HYPERV), payload)).toBe(true)
+    expect(hasRequested('POST', V2V_REVIEW_START_ENDPOINT)).toBe(false)
   })
 
   it('sends the mapping a new VM overrides on the list, and the overrides of the launch', async () => {

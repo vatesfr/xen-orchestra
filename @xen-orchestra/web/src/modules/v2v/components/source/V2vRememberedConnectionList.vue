@@ -4,7 +4,7 @@
       v-for="connection of connections"
       :key="getRememberedConnectionKey(connection)"
       :connection
-      :disabled
+      :disabled="disabled || !connectablePlatforms.includes(connection.platform)"
       @connect="connection => emit('connect', connection)"
       @edit="connection => emit('edit', connection)"
       @forget="connection => emit('forget', connection)"
@@ -21,10 +21,13 @@ import V2vRememberedConnectionItem from '@/modules/v2v/components/source/V2vReme
 import type { V2vRememberedConnection } from '@/modules/v2v/types/v2v-remembered-connection.type.ts'
 import { getRememberedConnectionKey } from '@/modules/v2v/utils/v2v-remembered-connection.util.ts'
 import VtsStateHero from '@core/components/state-hero/VtsStateHero.vue'
+import type { V2V_PLATFORM } from '@vates/types'
 import { useI18n } from 'vue-i18n'
 
 defineProps<{
   connections: V2vRememberedConnection[]
+  // The platforms whose prerequisite is met: a connection on another one cannot be used
+  connectablePlatforms: V2V_PLATFORM[]
   disabled?: boolean
 }>()
 

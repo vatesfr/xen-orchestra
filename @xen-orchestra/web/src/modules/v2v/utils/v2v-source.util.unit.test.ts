@@ -7,16 +7,25 @@ import {
   getV2vVmDatacenterName,
   isV2vVcenter,
   normalizeV2vHost,
+  V2V_DEFAULT_PORTS,
 } from '@/modules/v2v/utils/v2v-source.util.ts'
 import {
   createV2vDatacenter,
   createV2vDatastore,
   createV2vHost,
+  createV2vHypervInventory,
   createV2vInventory,
   createV2vPortGroup,
   createV2vVm,
+  V2V_HYPERV_TEST_SOURCE,
 } from '@/test/create-v2v-inventory.ts'
-import type { XoV2vDatastore, XoV2vHost, XoV2vPortGroup } from '@vates/types'
+import { V2V_PLATFORM, type XoV2vDatastore, type XoV2vHost, type XoV2vPortGroup } from '@vates/types'
+
+describe('V2V_DEFAULT_PORTS', () => {
+  it('is the HTTPS port for VMware and the WinRM HTTP port for Hyper-V', () => {
+    expect(V2V_DEFAULT_PORTS).toEqual({ [V2V_PLATFORM.VMWARE]: 443, [V2V_PLATFORM.HYPERV]: 5985 })
+  })
+})
 
 describe('normalizeV2vHost', () => {
   it('trims and lowercases the host', () => {
@@ -35,9 +44,12 @@ describe('isV2vVcenter', () => {
     expect(isV2vVcenter('VMware vCenter Server')).toBe(true)
   })
 
-  it.each(['VMware ESXi', undefined, '', 'Hyper-V'])('is false for any other product (%j)', product => {
-    expect(isV2vVcenter(product)).toBe(false)
-  })
+  it.each(['VMware ESXi', undefined, '', 'Hyper-V', V2V_HYPERV_TEST_SOURCE.product])(
+    'is false for any other product (%j)',
+    product => {
+      expect(isV2vVcenter(product)).toBe(false)
+    }
+  )
 })
 
 describe('getV2vSourceId', () => {
@@ -96,6 +108,12 @@ describe('getV2vVmDatacenterName', () => {
 
   it('names no datacenter without inventory', () => {
     expect(getV2vVmDatacenterName(undefined, VM)).toBeUndefined()
+  })
+
+  it('names no datacenter for the VM of a Hyper-V host, which belongs to none', () => {
+    const inventory = createV2vHypervInventory()
+
+    expect(getV2vVmDatacenterName(inventory, inventory.vms[0])).toBeUndefined()
   })
 })
 

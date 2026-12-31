@@ -1,16 +1,24 @@
+import { useV2vPlatformLabels } from '@/modules/v2v/composables/use-v2v-platform-labels.composable.ts'
 import type { V2vRememberedConnection } from '@/modules/v2v/types/v2v-remembered-connection.type.ts'
-import { V2V_DEFAULT_PORT } from '@/modules/v2v/utils/v2v-source.util.ts'
+import { V2V_DEFAULT_PORTS } from '@/modules/v2v/utils/v2v-source.util.ts'
 import { useCredentialsError } from '@/shared/composables/credentials-error.composable.ts'
+import { useFormSelect } from '@core/packages/form-select'
 import { port, required, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
-import type { XoV2vConnection } from '@vates/types'
-import { computed, reactive } from 'vue'
+import { V2V_PLATFORM, type XoV2vConnection } from '@vates/types'
+import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+const INITIAL_PLATFORM = V2V_PLATFORM.VMWARE
+
+function getDefaultPort(platform: V2V_PLATFORM) {
+  return String(V2V_DEFAULT_PORTS[platform])
+}
 
 function createInitialFormData() {
   return {
     host: '',
-    port: String(V2V_DEFAULT_PORT),
+    port: getDefaultPort(INITIAL_PLATFORM),
     username: '',
     password: '',
     skipSslCheck: true,
@@ -23,10 +31,27 @@ export type V2vConnectionForm = ReturnType<typeof useV2vConnectionForm>
 export function useV2vConnectionForm() {
   const { t } = useI18n()
 
+  const { platformLabels } = useV2vPlatformLabels()
+
   const formData = reactive(createInitialFormData())
+
+  const selectedPlatform = ref<V2V_PLATFORM>(INITIAL_PLATFORM)
+
+  // The port follows the platform, unless the user has set another one
+  const platform = computed({
+    get: () => selectedPlatform.value,
+    set: newPlatform => {
+      if (formData.port === getDefaultPort(selectedPlatform.value)) {
+        formData.port = getDefaultPort(newPlatform)
+      }
+
+      selectedPlatform.value = newPlatform
+    },
+  })
 
   const {
     useField,
+    useSelect,
     validate,
     reset: resetValidation,
   } = useValidatedForm(formData, {
@@ -43,6 +68,14 @@ export function useV2vConnectionForm() {
     },
   })
 
+  const { id: platformSelectId } = useFormSelect(Object.values(V2V_PLATFORM), {
+    model: platform,
+    required: true,
+    option: { label: source => platformLabels.value[source] },
+  })
+
+  const hasSslCheck = computed(() => platform.value === V2V_PLATFORM.VMWARE)
+
   const { showCredentialsError, withCredentialsError } = useCredentialsError([
     () => formData.username,
     () => formData.password,
@@ -53,10 +86,13 @@ export function useV2vConnectionForm() {
     port: Number(formData.port),
     username: formData.username,
     password: formData.password,
-    skipSslCheck: formData.skipSslCheck,
+    // WinRM is reached over HTTP: Hyper-V has no certificate to check, and the option is not offered
+    skipSslCheck: hasSslCheck.value && formData.skipSslCheck,
   }))
 
   function fill(rememberedConnection: V2vRememberedConnection) {
+    selectedPlatform.value = rememberedConnection.platform
+
     Object.assign(formData, {
       host: rememberedConnection.host,
       port: String(rememberedConnection.port),
@@ -69,17 +105,21 @@ export function useV2vConnectionForm() {
   }
 
   function reset() {
+    selectedPlatform.value = INITIAL_PLATFORM
     Object.assign(formData, createInitialFormData())
     resetValidation()
   }
 
   return {
     formData,
+    platform,
+    hasSslCheck,
     connection,
     validate,
     fill,
     reset,
     showCredentialsError,
+    platformSelectBindings: useSelect(platformSelectId, () => ({ label: t('type') })),
     hostInputBindings: useField('host', () => ({ label: t('host'), required: true })),
     portInputBindings: useField('port', () => ({ label: t('port'), required: true })),
     usernameInputBindings: withCredentialsError(useField('username', () => ({ label: t('username'), required: true }))),

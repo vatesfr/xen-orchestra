@@ -1,13 +1,16 @@
 import type { V2vResolvedTarget, V2vTargetOption, V2vVmMapping } from '@/modules/v2v/types/v2v-mapping.type.ts'
 import type { V2vDestinationDefaults, V2vMigrationListVm } from '@/modules/v2v/types/v2v-migration-list.type.ts'
 import { findOfferedId, type V2vPoolDestinationChoices } from '@/modules/v2v/utils/v2v-destination.util.ts'
-import { V2V_PLATFORM, type XoV2vVm } from '@vates/types'
+import type { V2V_PLATFORM, XoV2vVm } from '@vates/types'
 import { isEmpty, isEqual, omit, pick } from 'lodash-es'
 
 // Defaults of the per-VM options: the migration list has no list-level option for them
 export const V2V_DEFAULT_KEEP_MAC = true
 
-export const V2V_DEFAULT_TAGS = [`migrated-from:${V2V_PLATFORM.VMWARE}`]
+// Without a connected source, there is no platform to name
+export function getV2vDefaultTags(platform: V2V_PLATFORM | undefined): string[] {
+  return platform === undefined ? [] : [`migrated-from:${platform}`]
+}
 
 export function resolveV2vTarget<TId>(
   override: TId | undefined,

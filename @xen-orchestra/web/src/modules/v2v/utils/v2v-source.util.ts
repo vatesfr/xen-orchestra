@@ -1,6 +1,17 @@
-import type { XoV2vConnection, XoV2vDisk, XoV2vInventory, XoV2vNic, XoV2vVm } from '@vates/types'
+import {
+  V2V_PLATFORM,
+  type XoV2vConnection,
+  type XoV2vDisk,
+  type XoV2vInventory,
+  type XoV2vNic,
+  type XoV2vVm,
+} from '@vates/types'
 
-export const V2V_DEFAULT_PORT = 443
+// HTTPS for vSphere, WinRM over HTTP for Hyper-V
+export const V2V_DEFAULT_PORTS: Record<V2V_PLATFORM, number> = {
+  [V2V_PLATFORM.VMWARE]: 443,
+  [V2V_PLATFORM.HYPERV]: 5985,
+}
 
 export function normalizeV2vHost(host: string): string {
   return host.trim().toLowerCase()
@@ -14,7 +25,8 @@ export function isV2vVcenter(product: string | undefined): boolean {
   return product !== undefined && /vcenter/i.test(product)
 }
 
-// A standalone ESXi has no instance UUID: its identity is the address it is reached at (spec, accepted limitation)
+// A standalone ESXi or a Hyper-V host has no instance UUID: its identity is the address it is reached at (spec,
+// accepted limitation)
 export function getV2vSourceId(
   connection: Pick<XoV2vConnection, 'host' | 'port'>,
   instanceUuid: string | undefined

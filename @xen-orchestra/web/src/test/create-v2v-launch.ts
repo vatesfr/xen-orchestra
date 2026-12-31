@@ -13,7 +13,7 @@ import { V2V_VM_ID } from '@/test/create-v2v-inventory.ts'
 import { createV2vDestinationDefaults } from '@/test/create-v2v-migration-list.ts'
 import { stubFetchResponse } from '@/test/stub-fetch-response.ts'
 import { V2V_SELECTED_VM_CHECK } from '@/test/v2v-selected-vm-checks.ts'
-import type { XoTask } from '@vates/types'
+import { V2V_PLATFORM, type XoTask } from '@vates/types'
 import { flushPromises } from '@vue/test-utils'
 
 // The settings a launch starts with
@@ -61,9 +61,9 @@ export function createV2vMigratedVm(overrides: Partial<V2vMigratedVm> = {}): V2v
   }
 }
 
-// The route a launch on that pool is posted to
-export function getV2vStartEndpoint(poolId: FrontXoPool['id']) {
-  return `pools/${poolId}/actions/import_vms_from_vmware`
+// The route a launch on that pool is posted to, from VMware unless told otherwise
+export function getV2vStartEndpoint(poolId: FrontXoPool['id'], platform: V2V_PLATFORM = V2V_PLATFORM.VMWARE) {
+  return `pools/${poolId}/actions/import_vms_from_${platform}`
 }
 
 export const V2V_START_TASK_ID = 'task-1' as XoTask['id']

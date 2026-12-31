@@ -1,0 +1,41 @@
+{
+  "name": "@xen-orchestra/vhdx",
+  "version": "0.0.0",
+  "description": "read VHDX files, including differencing chains, as disks",
+  "main": "dist/index.mjs",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "postversion": "npm publish --access public",
+    "clean": "rimraf dist/",
+    "test": "tsc && node --test 'dist/**/*.test.mjs'",
+    "test-integration": "tsc && node --test 'dist/**/*.integ.mjs'"
+  },
+  "author": {
+    "name": "Vates SAS",
+    "url": "https://vates.fr"
+  },
+  "license": "ISC",
+  "private": false,
+  "homepage": "https://github.com/vatesfr/xen-orchestra/tree/master/@xen-orchestra/vhdx",
+  "bugs": "https://github.com/vatesfr/xen-orchestra/issues",
+  "repository": {
+    "directory": "@xen-orchestra/vhdx",
+    "type": "git",
+    "url": "https://github.com/vatesfr/xen-orchestra.git"
+  },
+  "engines": {
+    "node": ">=20.17"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.19.0",
+    "rimraf": "^6.0.1",
+    "@types/node": "^22.3.0",
+    "@xen-orchestra/qcow2": "^1.4.1",
+    "typescript": "~5.6",
+    "typescript-eslint": "^8.61.0"
+  },
+  "dependencies": {
+    "@xen-orchestra/disk-transform": "^1.4.0"
+  }
+}

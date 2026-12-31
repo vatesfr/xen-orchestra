@@ -1,7 +1,7 @@
 import V2vRememberedConnectionItem from '@/modules/v2v/components/source/V2vRememberedConnectionItem.vue'
 import type { V2vRememberedConnection } from '@/modules/v2v/types/v2v-remembered-connection.type.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { createV2vRememberedConnection } from '@/test/create-v2v-connection.ts'
+import { createV2vHypervRememberedConnection, createV2vRememberedConnection } from '@/test/create-v2v-connection.ts'
 import { createV2vImportVm } from '@/test/create-v2v-import-vm.ts'
 import { findParts } from '@/test/find-parts.ts'
 import { createGlobalTestConfig } from '@/test/global-test-config.ts'
@@ -45,6 +45,19 @@ it('shows the host with its platform', () => {
   const wrapper = mountItem(createV2vRememberedConnection({ host: 'vcenter-prod.lab' }))
 
   expect(findTitle(wrapper)).toBe(`vcenter-prod.lab ${t('vmware')}`)
+})
+
+it('shows a Hyper-V host with its platform, as a server, without an SSL choice it does not have', () => {
+  const connection = createV2vHypervRememberedConnection()
+  const wrapper = mountItem(connection)
+
+  expect(findTitle(wrapper)).toBe(`${connection.host} ${t('hyperv')}`)
+  expect(wrapper.getComponent(VtsIcon).props('name')).toBe('fa:server')
+  expect(findParts(wrapper, '.description')).toEqual([
+    `${connection.product} ${connection.version}`,
+    connection.username,
+    t('used-relative-time', { time: wrapper.getComponent(VtsRelativeTime).text() }),
+  ])
 })
 
 it('describes the product, the username, the last use and the SSL choice', () => {
