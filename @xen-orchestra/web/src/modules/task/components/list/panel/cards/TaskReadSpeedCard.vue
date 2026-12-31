@@ -10,10 +10,11 @@
 <script lang="ts" setup>
 import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
 import { getSpeedSeries, type ReadSample } from '@/modules/task/utils/task-read-history.util.ts'
-import { formatChartSpeed, getSpeedMaxValue } from '@/shared/utils/chart-stats.util.ts'
+import { getSpeedMaxValue } from '@/shared/utils/chart-stats.util.ts'
 import type { LinearChartData } from '@core/types/chart.ts'
 import UiPanelCard from '@core/components/ui/panel-card/UiPanelCard.vue'
 import UiPanelCardTitle from '@core/components/ui/panel-card-title/UiPanelCardTitle.vue'
+import { formatChartSpeed } from '@core/utils/speed.util.ts'
 import { formatTimeout } from '@core/utils/time.util.ts'
 import { useNow } from '@vueuse/core'
 import { computed, defineAsyncComponent } from 'vue'

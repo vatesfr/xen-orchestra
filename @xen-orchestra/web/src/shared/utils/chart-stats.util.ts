@@ -1,7 +1,6 @@
 import { ONE_GB } from '@/shared/constants.ts'
 import type { SampleValues, SamplesWindow } from '@core/types/chart.ts'
 import { getMaxSample, getSampleTimestamps } from '@core/utils/linear-chart-series.util.ts'
-import { formatSpeedRaw } from '@core/utils/speed.util.ts'
 
 export type ChartPoint = { timestamp: number; value: number }
 
@@ -106,16 +105,6 @@ export function getPairedUsageMaxValue(
   { step }: { step: number }
 ): number {
   return getChartMaxValue([...firstSeries, ...secondSeries], { step, fallback: 100, headroom: 1.2 })
-}
-
-export function formatChartSpeed(value: number | null): string {
-  if (value === null) {
-    return ''
-  }
-
-  const speed = formatSpeedRaw(value, { maxDecimals: 1 })
-
-  return `${speed.value} ${speed.prefix}`
 }
 
 const SPEED_CHART_MAX_FALLBACK = 1024 ** 2 // 1 MiB/s

@@ -4,7 +4,6 @@ import {
   buildPairedUsageSeries,
   buildRamUsageSeries,
   countSamples,
-  formatChartSpeed,
   getChartMaxValue,
   getCpuUsageMaxValue,
   getPairedUsageMaxValue,
@@ -321,16 +320,6 @@ describe('getPairedUsageMaxValue', () => {
     const series: PairedUsageSeries = [[{ timestamp: 0, value: 10 }], [{ timestamp: 0, value: 20 }]]
 
     expect(getPairedUsageMaxValue(series, { step: 50 })).toBe(50)
-  })
-})
-
-describe('formatChartSpeed', () => {
-  it('formats a speed with one decimal at most', () => {
-    expect(formatChartSpeed(182.44 * 1024 ** 2)).toBe('182.4 MiB/s')
-  })
-
-  it('leaves a missing value empty', () => {
-    expect(formatChartSpeed(null)).toBe('')
   })
 })
 
