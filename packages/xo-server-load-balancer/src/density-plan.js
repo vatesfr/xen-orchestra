@@ -1,4 +1,4 @@
-import { clone, filter } from 'lodash'
+import { cloneDeep, filter, intersection, keyBy } from 'lodash'
 
 import Plan from './plan'
 import { debug as debugP } from './utils'
@@ -17,6 +17,7 @@ export default class DensityPlan extends Plan {
   }
 
   async execute() {
+    await this._processVmToHostAffinity()
     await this._processAffinity()
     await this._processAntiAffinity()
 
@@ -82,7 +83,8 @@ export default class DensityPlan extends Plan {
       const simulResults = await this._simulate({
         host: hostToOptimize,
         destinations: [[poolMaster], poolHosts, masters, otherHosts],
-        hostsAverages: clone(hostsAverages),
+        // the simulation updates the averages of the hosts, they must not be altered if it fails
+        hostsAverages: cloneDeep(hostsAverages),
       })
 
       if (simulResults) {
@@ -103,31 +105,22 @@ export default class DensityPlan extends Plan {
 
     debug(`Try to optimize Host (${hostId}).`)
 
-    const vms = filter(this._getAllRunningVms(), vm => vm.$container === hostId)
-    const vmsAverages = await this._getVmsAverages(vms, { [host.id]: host })
+    // ignored VMs are included because shutting down the host would evacuate them as well
+    const vms = filter(this._getAllRunningVms({ includeIgnored: true }), vm => vm.$container === hostId)
 
     for (const vm of vms) {
+      if (this._isIgnoredVm(vm)) {
+        debug(`VM (${vm.id}) of Host (${hostId}) must not be migrated.`)
+        return
+      }
+
       if (!vm.xenTools) {
         debug(`VM (${vm.id}) of Host (${hostId}) does not support pool migration.`)
         return
       }
-
-      for (const tag of vm.tags) {
-        // TODO: Improve this piece of code. We could compute variance to check if the VM
-        // is migratable. But the code must be rewritten:
-        // - All VMs, hosts and stats must be fetched at one place.
-        // - It's necessary to maintain a dictionary of tags for each host.
-        // - ...
-        if (this._affinityTags.includes(tag)) {
-          debug(`VM (${vm.id}) of Host (${hostId}) cannot be migrated. It contains affinity tag '${tag}'.`)
-          return
-        }
-        if (this._antiAffinityTags.includes(tag)) {
-          debug(`VM (${vm.id}) of Host (${hostId}) cannot be migrated. It contains anti-affinity tag '${tag}'.`)
-          return
-        }
-      }
     }
+
+    const vmsAverages = await this._getVmsAverages(vms, { [host.id]: host })
 
     // Sort vms by amount of memory. (+ -> -)
     vms.sort((a, b) => vmsAverages[b.id].memory - vmsAverages[a.id].memory)
@@ -137,15 +130,51 @@ export default class DensityPlan extends Plan {
       moves: [],
     }
 
+    // per-host counts of affinity/anti-affinity tagged VMs, to check whether a candidate destination
+    // would deteriorate a VM's constraints, instead of blocking its migration entirely.
+    // include the host being emptied too, since counts get decremented on it as VMs are migrated away.
+    const allRelevantHosts = [host, ...filter(destinations.flat(), h => h != null)]
+    const idToHost = keyBy(allRelevantHosts, 'id')
+    const allRunningVms = this._getAllRunningVms()
+    const affinityCountsByHostId = this._affinityTags.length
+      ? keyBy(
+          this._getTaggedHosts({ hosts: allRelevantHosts, tagList: this._affinityTags, vms: allRunningVms }).hosts,
+          'id'
+        )
+      : undefined
+    const antiAffinityCountsByHostId = this._antiAffinityTags.length
+      ? keyBy(
+          this._getTaggedHosts({ hosts: allRelevantHosts, tagList: this._antiAffinityTags, vms: allRunningVms }).hosts,
+          'id'
+        )
+      : undefined
+
     // Try to find a destination for each VM.
     for (const vm of vms) {
       let move
 
+      // don't exclude VMs with meaningful tags entirely: only avoid destinations that would
+      // deteriorate the VM's affinity / anti-affinity / vm-to-host affinity constraints
+      const affinityTags = intersection(vm.tags, this._affinityTags)
+      const antiAffinityTags = intersection(vm.tags, this._antiAffinityTags)
+
       // Simulate the VM move on a destinations set.
       for (const subDestinations of destinations) {
+        const eligibleDestinations = filter(subDestinations, host => {
+          if (host == null) {
+            return false
+          }
+          const params = { vm, sourceHostId: hostId, destinationHostId: host.id }
+          return (
+            !this._wouldDeteriorateAffinity({ ...params, countsByHostId: affinityCountsByHostId }) &&
+            !this._wouldDeteriorateAntiAffinity({ ...params, countsByHostId: antiAffinityCountsByHostId }) &&
+            !this._wouldDeteriorateVmToHostAffinity({ ...params, idToHost })
+          )
+        })
+
         move = this._testMigration({
           vm,
-          destinations: subDestinations,
+          destinations: eligibleDestinations,
           hostsAverages,
           vmsAverages,
         })
@@ -153,6 +182,9 @@ export default class DensityPlan extends Plan {
         // Destination found.
         if (move) {
           simulResults.moves.push(move)
+          // keep our local counts in sync so later VMs in this loop aren't checked against stale data
+          this._adjustTagCounts(affinityCountsByHostId, affinityTags, hostId, move.destination.id)
+          this._adjustTagCounts(antiAffinityCountsByHostId, antiAffinityTags, hostId, move.destination.id)
           break
         }
       }

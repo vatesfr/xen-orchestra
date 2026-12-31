@@ -31,6 +31,7 @@ import {
   badRequestResp,
   createdResp,
   forbiddenOperationResp,
+  incorrectStateResp,
   invalidParameters,
   noContentResp,
   notFoundResp,
@@ -40,7 +41,7 @@ import {
 } from '../open-api/common/response.common.mjs'
 import { CreateActionReturnType } from '../abstract-classes/base-controller.mjs'
 import { BASE_URL, limitAndFilterArray } from '../helpers/utils.helper.mjs'
-import type { SendObjects } from '../helpers/helper.type.mjs'
+import type { SafeOmit, SendObjects, Simplify } from '../helpers/helper.type.mjs'
 import { taskLocation } from '../open-api/oa-examples/task.oa-example.mjs'
 import { XoController } from '../abstract-classes/xo-controller.mjs'
 import { entityId } from '../open-api/oa-examples/common.oa-example.mjs'
@@ -98,10 +99,15 @@ export class AclRoleController extends XoController<XoAclRole> {
   /**
    * Required privilege:
    * - resource: acl-role, action: create
+   * - resource: acl-privilege, action: create (if privileges is passed)
    *
    * @example body {
    *  "name": "VMs creator",
-   *  "description": "Allow to create VMs"
+   *  "description": "Allow to create VMs",
+   *  "privileges": [
+   *    {"resource":"vm-template", "action":"instantiate"},
+   *    {"resource":"pool", "action":"create:vm"}
+   *  ]
    * }
    */
   @Example(entityId)
@@ -109,17 +115,34 @@ export class AclRoleController extends XoController<XoAclRole> {
   @Post('')
   @Middlewares([
     json(),
-    acl({
-      resource: 'acl-role',
-      action: 'create',
-      object: ({ req }) => req.body,
-    }),
+    acl([
+      {
+        resource: 'acl-role',
+        action: 'create',
+        // extracts `privileges` because they have their own acl check
+        object: ({
+          req: {
+            body: { privileges, ...role },
+          },
+        }) => role,
+      },
+      {
+        resource: 'acl-privilege',
+        action: ({ req }) => (req.body.privileges !== undefined ? 'create' : undefined),
+        objects: ({ req }) => req.body.privileges,
+      },
+    ]),
   ])
   @SuccessResponse(createdResp.status, createdResp.description)
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
   @Response(invalidParameters.status, invalidParameters.description)
   async createAclV2Role(
-    @Body() body: { name: string; description?: string }
+    @Body()
+    body: {
+      name: string
+      description?: string
+      privileges?: Simplify<SafeOmit<AnyPrivilege, 'id' | 'roleId'>>[]
+    }
   ): Promise<{ id: Unbrand<XoAclRole>['id'] }> {
     const newRole = await this.restApi.xoApp.createAclV2Role(body)
     return { id: newRole.id }
@@ -367,6 +390,8 @@ export class AclRoleController extends XoController<XoAclRole> {
   /**
    * Attach an ACL V2 role to a user.
    *
+   * An admin cannot be given a role: the RBAC does not apply to them.
+   *
    * Required privilege:
    * - resource: acl-role, action: update:users
    *
@@ -387,13 +412,11 @@ export class AclRoleController extends XoController<XoAclRole> {
   @Response(forbiddenOperationResp.status, forbiddenOperationResp.description)
   @Response(notFoundResp.status, notFoundResp.description)
   @Response(resourceAlreadyExists.status, resourceAlreadyExists.description)
+  @Response(incorrectStateResp.status, incorrectStateResp.description)
   async attachAclV2User(@Path() id: string, @Path() userId: string): Promise<void> {
     const roleId = id as XoAclRole['id']
 
-    // addAclV2UserRole does not check if the user exists so we get the user here to make sure it exists.
-    const user = await this.restApi.xoApp.getUser(userId as XoUser['id'])
-
-    await this.restApi.xoApp.addAclV2UserRole(user.id, roleId)
+    await this.restApi.xoApp.addAclV2UserRole(userId as XoUser['id'], roleId)
   }
 
   /**
@@ -458,7 +481,7 @@ export class AclRoleController extends XoController<XoAclRole> {
         ? []
         : await Promise.all(
             role.userIds.map(userId =>
-              this.restApi.xoApp.getUser(userId, { obfuscatePassword: true }).catch(err => {
+              this.restApi.xoApp.getUser(userId, { obfuscate: true }).catch(err => {
                 log.warn(`cannot resolve user: ${userId}`, err)
                 // if the user is not resolvable (E.g. not properly removed) do not hide it (as even if it doesn't exist, it is attached, so need to be cleaned)
                 return { id: userId } as XoUser

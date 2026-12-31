@@ -188,7 +188,7 @@ export class HashedDiskDeduplicated extends HashedDisk {
   /**
    * Virtual usage: what the guest sees as allocated, not the deduplicated footprint
    */
-  getSizeOnDisk(): number {
+  getStreamSize(): number {
     return this.#loadedBat.countAllocated() * this.getBlockSize()
   }
 
@@ -232,6 +232,22 @@ export class HashedDiskDeduplicated extends HashedDisk {
   async canMergeConcurently(): Promise<boolean> {
     return true
   }
+
+  /**
+   * mergeBlock() links the block of the child: the child stays readable until the merge has completed
+   */
+  async mergeMovesBlocks(childDisk: unknown): Promise<boolean> {
+    return false
+  }
+
+  /**
+   * The blocks are shared with other disks: the space used by a single disk is not known
+   */
+  async readSizeOnDisk(): Promise<number | undefined> {
+    return undefined
+  }
+
+  async saveSizeOnDisk(): Promise<void> {}
 
   hasBlock(index: number): boolean {
     return !this.#loadedBat.isEmpty(index)

@@ -1,20 +1,25 @@
 <template>
-  <div class="vts-tree-line">
-    <div :class="{ 'tree-line-half-height': halfHeight }" class="tree-line-vertical" />
+  <div :class="className" class="vts-tree-line">
+    <div class="tree-line-vertical" />
     <div :class="{ right }" class="tree-line-horizontal" />
   </div>
 </template>
 
 <script lang="ts" setup>
-defineProps<{
-  halfHeight?: boolean
+import type { TreeItemLabelSize } from '@core/components/ui/tree-item-label/UiTreeItemLabel.vue'
+import { toVariants } from '@core/utils/to-variants.util.ts'
+import { computed } from 'vue'
+
+const { size = 'medium' } = defineProps<{
   right?: boolean
+  size?: TreeItemLabelSize
 }>()
+
+const className = computed(() => toVariants({ size }))
 </script>
 
 <style lang="postcss" scoped>
 .vts-tree-line {
-  flex: 0 1 1.5em;
   align-self: stretch;
   display: flex;
   align-items: center;
@@ -23,8 +28,6 @@ defineProps<{
   .tree-line-vertical {
     width: 0.1rem;
     background: var(--color-brand-txt-base);
-    height: calc(100% + 0.7rem);
-    transform: translateY(calc(0.7rem * -1));
   }
 
   .tree-line-horizontal {
@@ -36,13 +39,20 @@ defineProps<{
       background: var(--color-brand-txt-base);
     }
   }
-}
 
-.vts-tree-item:last-child {
-  > .ui-tree-item-label {
-    .tree-line-half-height {
-      align-self: start;
-      height: calc(50% + 0.7rem);
+  &.size--small {
+    flex: 0 1 1.6rem;
+
+    .tree-line-vertical {
+      height: 100%;
+    }
+  }
+
+  &.size--medium {
+    flex: 0 1 2.4rem;
+
+    .tree-line-vertical {
+      height: calc(100% + 0.2rem);
     }
   }
 }

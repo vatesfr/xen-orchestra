@@ -3,9 +3,9 @@ import humanFormat from 'human-format'
 
 import { asyncMapSettled } from '@xen-orchestra/async-map'
 import { Task } from '@vates/task'
-import ignoreErrors from 'promise-toolbox/ignoreErrors'
 
 import { getOldEntries } from '../../_getOldEntries.mjs'
+import { enableCbt } from '../../_enableCbt.mjs'
 import { importIncrementalVm } from '../../_incrementalVm.mjs'
 
 import { AbstractIncrementalWriter } from './_AbstractIncrementalWriter.mjs'
@@ -33,6 +33,28 @@ import { diskHasData } from './_diskHasData.mjs'
 
 const { debug, warn } = createLogger('xo:backups:IncrementalXapiWriter')
 
+/**
+ * The diff between a replica snapshot and its active disk could not be computed, so whether the replica can
+ * be chained onto is unknown.
+ *
+ * The cause's message is part of the message: `serializeError` of `@vates/task` copies `cause` as is, which
+ * loses it from the backup log, and `_callWriters` only reports the message in its warning.
+ */
+export class ReplicaDiskStateError extends Error {
+  /** @type {string | undefined} the UUID of the active replica VDI, when still known */
+  vdi
+
+  /**
+   * @param {string | undefined} vdiUuid
+   * @param {Error} cause
+   */
+  constructor(vdiUuid, cause) {
+    super(`can't check target replica disk state: ${cause.message}`)
+    this.cause = cause
+    this.vdi = vdiUuid
+  }
+}
+
 export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWriter) {
   // Map of source VDI UUID (COPY_OF) → validated active VDI on the target SR.
   // Built by checkBaseVdis, consumed by #decorateVmMetadata to set baseVdi.
@@ -50,6 +72,7 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
    * @param {Map<string, string>} baseUuidToSrcVdi - Source snapshot UUID → source active VDI UUID. Mutated in place.
    * @param {Map<string, string>} contentKeys - Source snapshot UUID → CONTENT_KEY value (empty for pre-CONTENT_KEY snapshots).
    * @returns {Promise<void>}
+   * @throws {ReplicaDiskStateError} when the state of a replica disk on the target SR cannot be checked
    */
   async checkBaseVdis(baseUuidToSrcVdi, contentKeys) {
     const sr = this._sr
@@ -66,6 +89,11 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
 
     const snapshotCandidates = new Map()
 
+    // skip orphan snapshots (active VDI destroyed): they can't be validated against an active disk
+    const replicaSnapshots = sr.$VDIs.filter(
+      vdi => vdi?.managed && vdi?.is_a_snapshot && vdi.$snapshot_of !== undefined
+    )
+
     for (const [baseUuid, srcVdiuid] of baseUuidToSrcVdi) {
       let target
 
@@ -73,11 +101,9 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
 
       if (contentKey !== undefined) {
         debug('got one content key, look for a candidate')
-        target = sr.$VDIs.find(
+        target = replicaSnapshots.find(
           vdi =>
-            vdi?.managed &&
-            vdi?.is_a_snapshot &&
-            vdi.other_config[CONTENT_KEY] === contentKey && // &&
+            vdi.other_config[CONTENT_KEY] === contentKey &&
             // ensure we don't replicate on ourself or any of the vdi in the source  chain
             vdi.$snapshot_of.uuid !== srcVdiuid
         )
@@ -86,13 +112,11 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
       // fall back for older snapshots
       if (target === undefined) {
         debug('content key not here or not found , look by jobid ')
-        target = sr.$VDIs.find(
+        target = replicaSnapshots.find(
           vdi =>
-            vdi?.managed &&
-            vdi?.is_a_snapshot &&
             vdi.other_config[JOB_ID] === this._job.id &&
             vdi.other_config[VM_UUID] === this._vmUuid &&
-            vdi?.other_config[COPY_OF] === baseUuid
+            vdi.other_config[COPY_OF] === baseUuid
         )
       }
       if (target !== undefined) {
@@ -266,6 +290,11 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
             preferNbd: this._settings.preferNbd,
           })
           await diffDisk.init()
+          // XapiDiskSource falls back to a full export when the delta can't be computed (e.g. broken chain):
+          // its block list is not the changes since the snapshot
+          if (!diffDisk.isDifferencing()) {
+            throw new Error('the export of the replica disk fell back to a full')
+          }
           if (diffDisk.getBlockIndexes().length === 0) {
             debug(' NO CHANGE , source detected ? ', !!sourceUuid)
             // no block modification since the common snapshot, we can chain VM and disk
@@ -286,8 +315,11 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
             })
           }
         } catch (error) {
-          debug('checkBaseVdis, skipping snapshot', { ref: snapshot.$ref, error })
-          return
+          // Not knowing the state of the replica disk (e.g. a broken chain or a diff computation that fails
+          // on qcow2) must not silently turn into a full: the new VM would then make the existing replica
+          // orphan as soon as the retention cleared its snapshots.
+          // Fail this writer instead, _callWriters drops it for this run.
+          throw new ReplicaDiskStateError(activeVdi?.uuid, error)
         } finally {
           await diffDisk?.close().catch(error => debug('checkBaseVdis, error closing', error))
           await sr.$xapi.VDI_disconnectFromControlDomain(snapshot.$ref)
@@ -298,8 +330,14 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
       },
       {
         concurrency: 4,
+        // wait for the checks of the other disks, and their cleanup, before failing: once the job has ended, the
+        // worker is disconnected from the XAPI
+        stopOnError: false,
       }
-    )
+    ).catch(error => {
+      // the first failed check, the other failures are of the same kind
+      throw error.errors?.[0] ?? error
+    })
 
     if (!canChainToTargetVm) {
       debug('checkBaseVdis,NOT a valid vm target')
@@ -327,11 +365,22 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
     })
     this._prepare = task.wrapInside(this._prepare)
     this.transfer = task.wrapInside(this.transfer)
+    // `cleanup()` applies the retention once the backup has been written: an abort that arrives after the transfer
+    // has already ended the task, the retention then runs in a cleanup subtask, which the abort does not stop
+    let cleanupInTask
     if (this._healthCheckSr !== undefined) {
-      this.cleanup = task.wrapInside(this.cleanup)
+      cleanupInTask = task.wrapInside(this.cleanup)
       this.healthCheck = task.wrap(this.healthCheck)
     } else {
-      this.cleanup = task.wrap(this.cleanup)
+      cleanupInTask = task.wrap(this.cleanup)
+    }
+    const cleanup = this.cleanup
+    this.cleanup = function () {
+      return task.status === 'pending'
+        ? cleanupInTask.apply(this, arguments)
+        : Task.run({ properties: { name: 'destination retention' }, cleanup: true }, () =>
+            cleanup.apply(this, arguments)
+          )
     }
 
     return this._prepare(isFull)
@@ -343,10 +392,37 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
     const vmUuid = this._vmUuid
     const scheduleId = this._schedule.id
 
-    // delete previous interrupted copies
-    ignoreErrors.call(asyncMapSettled(listReplicatedVms(xapi, scheduleId, undefined, vmUuid), vm => vm.$destroy))
+    const entries = listReplicatedVms(xapi, scheduleId, srUuid, vmUuid)
 
-    const allEntries = listReplicatedVms(xapi, scheduleId, srUuid, vmUuid)
+    // delete previous interrupted copies: #decorateVmMetadata sets DATETIME to this sentinel
+    // before a transfer starts and only updates it to the real timestamp once the transfer
+    // completes, so any entry still carrying it is a leftover from a transfer that never finished.
+    //
+    // Two cases must survive this cleanup regardless of the sentinel:
+    // - checkBaseVdis (which runs before _prepare) may already have validated this run's target
+    //   VM as chainable despite the sentinel (e.g. the interrupted transfer never wrote any data),
+    //   in which case it must survive to be reused, not be destroyed out from under this run.
+    // - an interrupted update of an existing target VM carries the sentinel on the live VM, not on
+    //   a snapshot, but that VM's snapshots are still valid restore points from earlier, completed
+    //   runs. Destroying it would cascade-destroy them too, so only a VM with no snapshots (a
+    //   brand new, never-completed replica) is safe to destroy here.
+    const interruptedEntries = entries.filter(
+      e =>
+        e.other_config[DATETIME] === formatFilenameDate(0) &&
+        e.$ref !== this._targetVmRef &&
+        (e.is_a_snapshot || e.snapshots.length === 0)
+    )
+    await Task.run({ properties: { name: 'cleanup interrupted entries' } }, async () => {
+      await asyncMapSettled(interruptedEntries, async vm => {
+        try {
+          await vm.$destroy({ bypassBlockedOperation: true })
+        } catch (error) {
+          warn('failed to cleanup interrupted entry', { error, vmUuid: vm.uuid })
+          Task.warning('failed to cleanup interrupted replication', { vmUuid: vm.uuid })
+        }
+      })
+    })
+    const allEntries = entries.filter(e => !interruptedEntries.includes(e))
 
     // In the snapshot-based flow a non-snapshot VM (the live target) coexists with its
     // snapshots (one per transfer). That VM must not be subject to retention — only its
@@ -357,14 +433,15 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
     retentionEntries.sort(compareReplicatedVmDatetime)
     this._oldEntries = getOldEntries(settings.copyRetention - 1, retentionEntries)
 
-    if (settings.deleteFirst && settings.skipDeleteOldEntries) {
+    if (settings.deleteFirst && !settings.skipDeleteOldEntries) {
       // we want to keep the baseVM when copying a delta
       // even if we want to keep only one after
       let mostRecentEntry
-      if (this._oldEntries.length > 1 && settings.copyRetention === 1 && !isFull) {
+      if (this._oldEntries.length > 0 && settings.copyRetention === 1 && !isFull) {
         mostRecentEntry = this._oldEntries.pop()
       }
       await this._deleteOldEntries()
+      await this._deleteOrphanVdis()
       this._oldEntries = mostRecentEntry !== undefined ? [mostRecentEntry] : []
     }
   }
@@ -372,11 +449,41 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
   async cleanup() {
     if (!this._settings.skipDeleteOldEntries) {
       await this._deleteOldEntries()
+      await this._deleteOrphanVdis()
     }
   }
 
   async _deleteOldEntries() {
     return asyncMapSettled(this._oldEntries, vm => vm.$destroy({ bypassBlockedOperation: true }))
+  }
+
+  // VDIs from this job/VM/SR that ended up detached from any VM, because a previous run
+  // was interrupted or a storage backend refused to destroy a VDI at import time.
+  // Destroying a VM only reaches the VDIs still attached to it, _deleteOldEntries never cleans them.
+  async _deleteOrphanVdis() {
+    const sr = this._sr
+    const vmUuid = this._vmUuid
+    const jobId = this._job.id
+
+    const orphanVdis = sr.$VDIs.filter(
+      vdi =>
+        vdi?.managed &&
+        vdi.other_config[JOB_ID] === jobId &&
+        vdi.other_config[VM_UUID] === vmUuid &&
+        vdi.other_config[REPLICATED_TO_SR_UUID] === sr.uuid &&
+        vdi.type !== 'suspend' &&
+        // a VBD or VM missing from the cache (e.g. just destroyed) keeps the VDI, next run will handle it
+        vdi.$VBDs.every(vbd => vbd?.$VM?.is_control_domain === true)
+    )
+
+    await asyncEach(
+      orphanVdis,
+      vdi =>
+        sr.$xapi
+          .call('VDI.destroy', vdi.$ref)
+          .catch(error => Task.warning('failed to delete orphan VDI', { vdi: vdi.uuid, error })),
+      { concurrency: 5 }
+    )
   }
 
   #decorateVmMetadata(backup, timestamp) {
@@ -392,6 +499,7 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
     vm.other_config[JOB_ID] = job.id
     vm.other_config[SCHEDULE_ID] = scheduleId
     vm.other_config[REPLICATED_TO_SR_UUID] = sr.uuid
+    vm.other_config[VM_UUID] = this._vmUuid
     // set the timestamp in the past to ensure any incomplete VM will be deleted on next run
     vm.other_config[DATETIME] = formatFilenameDate(0)
 
@@ -413,7 +521,7 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
       vdi.other_config[JOB_ID] = job.id
       vdi.other_config[SCHEDULE_ID] = scheduleId
       vdi.other_config[REPLICATED_TO_SR_UUID] = sr.uuid
-      vdi.other_config[VM_UUID] = vm.uuid
+      vdi.other_config[VM_UUID] = this._vmUuid
 
       const baseDeltaVdiUuid = vdi.other_config[BASE_DELTA_VDI]
       if (baseDeltaVdiUuid !== undefined) {
@@ -434,6 +542,13 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
     return backup
   }
 
+  // a replicated disk whose CBT cannot be enabled is kept as is: the replication never fails for it
+  async _enableCbtOnTarget(targetVmRef) {
+    await enableCbt(this._sr.$xapi, targetVmRef, error =>
+      Task.warning(`couldn't enable CBT on a replicated disk`, { error, targetVmRef })
+    )
+  }
+
   async _transfer({ timestamp, deltaExport, vm }) {
     const { _warmMigration } = this._settings
     const sr = this._sr
@@ -445,6 +560,10 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
     let targetVmRef
     await Task.run({ properties: { name: 'transfer' } }, async () => {
       targetVmRef = await importIncrementalVm(this.#decorateVmMetadata(deltaExport, timestamp), sr, {
+        diskConcurrency: this._settings.diskPerVmConcurrency,
+        initDisks: true,
+        // the import is stopped once the backup is aborted, and the VM and VDIs it created are destroyed
+        signal: Task.abortSignal,
         targetRef: this._targetVmRef,
       })
       // this also ensure the data are up to date on the snapshot
@@ -466,6 +585,9 @@ export class IncrementalXapiWriter extends MixinXapiWriter(AbstractIncrementalWr
         deltaExport.vm.name_description +
           ` -- last replication: ${formatFilenameDate(timestamp)} ${humanFormat.bytes(size)} read`
       )
+      // enable CBT on the replicated disks before the target snapshot: the next run can then
+      // list the blocks changed on the target since this snapshot through the XAPI
+      await this._enableCbtOnTarget(targetVmRef)
       // take a snapshot to ensure these data are not modified until next snapshot
       await Task.run({ properties: { name: 'target snapshot' } }, async () => {
         await xapi.VM_snapshot(targetVmRef, {

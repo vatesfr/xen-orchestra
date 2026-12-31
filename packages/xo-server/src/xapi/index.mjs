@@ -24,14 +24,14 @@ import tarStream from 'tar-stream'
 import uniq from 'lodash/uniq.js'
 import { asyncMap } from '@xen-orchestra/async-map'
 import { vmdkToVhd, vhdToVMDK, writeOvaOn } from 'xo-vmdk-to-vhd'
-import { cancelable, CancelToken, fromEvents, ignoreErrors, pRetry } from 'promise-toolbox'
+import { fromEvents, ignoreErrors, pRetry } from 'promise-toolbox'
 import { createLogger } from '@xen-orchestra/log'
 import { decorateWith } from '@vates/decorate-with'
 import { defer as deferrable } from 'golike-defer'
 import { limitConcurrency } from 'limit-concurrency-decorator'
 import { parseDuration } from '@vates/parse-duration'
 import { PassThrough, pipeline } from 'stream'
-import { forbiddenOperation, operationFailed } from 'xo-common/api-errors.js'
+import { forbiddenOperation, incorrectState, operationFailed } from 'xo-common/api-errors.js'
 import { parseDateTime, Xapi as XapiBase, XapiDiskSource } from '@xen-orchestra/xapi'
 import { Ref } from 'xen-api'
 import { synchronized } from 'decorator-synchronized'
@@ -297,16 +297,28 @@ export default class Xapi extends XapiBase {
   async setHostMultipathing($defer, hostId, multipathing) {
     const host = this.getObject(hostId)
 
+    // Only shared SRs are affected by multipathing, local SRs can stay connected.
+    //
+    // Unplugging a shared SR would break running VMs with disks on it, the
+    // user must migrate them first.
+    const vmsOnSharedSrs = host.$resident_VMs.filter(
+      vm => !vm.is_control_domain && vm.$VBDs.some(vbd => vbd.$VDI?.$SR?.shared)
+    )
+    if (vmsOnSharedSrs.length !== 0) {
+      throw forbiddenOperation(
+        'set host multipathing',
+        `the following VMs have disks on shared SRs and must be migrated first: ${vmsOnSharedSrs
+          .map(vm => vm?.name_label + ': ' + vm.uuid)
+          .join(', ')}`
+      )
+    }
+
     if (host.enabled) {
       await this.disableHost(hostId)
       $defer(() => this.enableHost(hostId))
     }
 
-    // Xen center evacuate running VMs before unplugging the PBDs.
-    // The evacuate method uses the live migration to migrate running VMs
-    // from host to another. It only works when a shared SR is present
-    // in the host. For this reason we chose to show a warning instead.
-    const pluggedPbds = host.$PBDs.filter(pbd => pbd.currently_attached)
+    const pluggedPbds = host.$PBDs.filter(pbd => pbd.currently_attached && pbd.$SR?.shared)
     await asyncMapSettled(pluggedPbds, async pbd => {
       const ref = pbd.$ref
       await this.unplugPbd(ref)
@@ -435,26 +447,26 @@ export default class Xapi extends XapiBase {
     const vm = this.getObject(vmId)
 
     if (vm.other_config.disable_pv_vnc === '1') {
-      throw new Error('console is disabled for this VM')
+      throw forbiddenOperation('open console', 'the console is disabled for this VM')
     }
 
     const console = find(vm.$consoles, { protocol: 'rfb' })
     if (!console) {
-      throw new Error('no RFB console found')
+      // e.g. a halted VM
+      throw incorrectState({ actual: vm.power_state, expected: 'Running', object: vm.uuid, property: 'power_state' })
     }
 
     return console
   }
 
-  @cancelable
-  async exportVmOva($cancelToken, vmRef) {
+  async exportVmOva(vmRef, { signal } = {}) {
     const vm = this.getObject(vmRef)
     const useSnapshot = isVmRunning(vm)
     let exportedVm
     if (useSnapshot) {
       const snapshotRef = await this.VM_snapshot(vmRef, {
         name_label: vm.name_label,
-        cancelToken: $cancelToken,
+        signal,
       })
       exportedVm = this.getObject(snapshotRef)
     } else {
@@ -467,7 +479,7 @@ export default class Xapi extends XapiBase {
         const vdi = blockDevice.$VDI
         collectedDisks.push({
           getStream: () => {
-            return vdi.$exportContent({ cancelToken: $cancelToken, format: VDI_FORMAT_VHD })
+            return vdi.$exportContent({ signal, format: VDI_FORMAT_VHD })
           },
           name: vdi.name_label,
           fileName: vdi.name_label + '.vmdk',
@@ -900,7 +912,7 @@ export default class Xapi extends XapiBase {
       return
     }
 
-    if (!targetPif.attached) {
+    if (!targetPif.currently_attached) {
       Task.warning('PIF is not attached', {
         pif: targetPif.uuid,
       })
@@ -1215,12 +1227,6 @@ export default class Xapi extends XapiBase {
     }
   }
 
-  _resizeVdi(vdi, size) {
-    log.debug(`Resizing VDI ${vdi.name_label} from ${vdi.virtual_size} to ${size}`)
-
-    return this.callAsync('VDI.resize', vdi.$ref, size)
-  }
-
   _getVmCdDrive(vm) {
     for (const vbd of vm.$VBDs) {
       if (vbd.type === 'CD') {
@@ -1275,7 +1281,10 @@ export default class Xapi extends XapiBase {
   }
 
   async resizeVdi(vdiId, size) {
-    await this._resizeVdi(this.getObject(vdiId), size)
+    const vdi = this.getObject(vdiId)
+    log.debug(`Resizing VDI ${vdi.name_label} from ${vdi.virtual_size} to ${size}`)
+
+    await this.VDI_resize(vdi.$ref, size)
   }
 
   async ejectCdFromVm(vmId) {
@@ -1300,9 +1309,9 @@ export default class Xapi extends XapiBase {
     return snap
   }
 
-  async exportVdiAsVmdk(vdi, filename, { cancelToken = CancelToken.none, base, nbdConcurrency, preferNbd } = {}) {
+  async exportVdiAsVmdk(vdi, filename, { signal, base, nbdConcurrency, preferNbd } = {}) {
     vdi = this.getObject(vdi)
-    const params = { cancelToken, format: VDI_FORMAT_VHD, nbdConcurrency, preferNbd }
+    const params = { signal, format: VDI_FORMAT_VHD, nbdConcurrency, preferNbd }
     if (base !== undefined) {
       params.base = base
     }
@@ -1314,7 +1323,7 @@ export default class Xapi extends XapiBase {
     return vmdkStream
   }
 
-  async exportVdiAsQcow2(vdi, filename, { cancelToken = CancelToken.none, base, nbdConcurrency, preferNbd } = {}) {
+  async exportVdiAsQcow2(vdi, filename, { signal, base, nbdConcurrency, preferNbd } = {}) {
     vdi = this.getObject(vdi)
 
     const disk = new XapiDiskSource({

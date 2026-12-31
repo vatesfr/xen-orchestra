@@ -48,20 +48,12 @@ export class Branch<
     return this.rawChildren.length > 0 && this.rawChildren.every(child => child.failsFilterDownwards)
   }
 
-  get isExcluded() {
-    if (this.parent?.isCollapsed === true) {
-      return true
-    }
-
-    if (this.passesFilterUpwards || this.passesFilterDownwards) {
-      return false
-    }
-
-    return this.failsFilterDownwards
+  get isCollapsedByDefault() {
+    return this.options.collapsedByDefault?.(this.data) ?? false
   }
 
   get isCollapsed() {
-    return this.context.collapsedIds.has(this.id)
+    return this.context.collapsedIds.has(this.id) !== this.isCollapsedByDefault
   }
 
   get areChildrenFullySelected(): boolean {
@@ -105,7 +97,7 @@ export class Branch<
   toggleCollapse(forcedValue?: boolean, recursive?: boolean) {
     const nextCollapsed = forcedValue ?? !this.isCollapsed
 
-    if (nextCollapsed) {
+    if (nextCollapsed !== this.isCollapsedByDefault) {
       this.context.collapsedIds.add(this.id)
     } else {
       this.context.collapsedIds.delete(this.id)

@@ -61,6 +61,53 @@ merge(obfuscated, original)
 // → { username: 'foo', password: 'bar', token: 'qux' }
 ```
 
+### `redact(value, [isSensitive], [options])`
+
+> Recursively replace sensitive entries with the same special tag as `obfuscate()`, whatever their type.
+>
+> Unlike `obfuscate()`, it uses a broader list of sensitive keys (`isExportSensitiveParam`) because redacted values are never merged back: it is meant for data leaving XO, such as support dumps or audit records. Keys are kept so that the structure stays usable.
+
+Options:
+
+- `replacement`: the special tag of `obfuscate()` by default
+- `urls`: whether to also apply `redactUrls()` to the other strings, `false` by default
+
+```js
+import { redact } from '@vates/obfuscate'
+
+redact({ username: 'foo', password: 'bar', cluster_token: { value: 'baz' } })
+// → {
+//   username: 'foo',
+//   password: 'obfuscated-q3oi6d9X8uenGvdLnHk2',
+//   cluster_token: 'obfuscated-q3oi6d9X8uenGvdLnHk2',
+// }
+
+redact({ error: 'cannot mount nfs://user:pass@host/path' }, undefined, { replacement: '*', urls: true })
+// → { error: 'cannot mount nfs://*@host/path' }
+```
+
+### `redactUrls(string, [replacement])`
+
+> Replace the credentials and the sensitive query parameters (e.g. `encryptionKey`) of the URLs in a string, wherever they are (e.g. in an error message).
+
+```js
+import { redactUrls } from '@vates/obfuscate'
+
+redactUrls('s3://KEY:secret@s3.lan/bucket?encryptionKey=foo', '*')
+// → 's3://*@s3.lan/bucket?encryptionKey=*'
+```
+
+### `redactUrlPath(string, [replacement])`
+
+> Replace the secrets found in the path of a URL (e.g. the id of an authentication token, which is the token itself), typically before logging a request.
+
+```js
+import { redactUrlPath } from '@vates/obfuscate'
+
+redactUrlPath('/rest/v0/users/me/authentication_tokens/N6Wp0SlQ3SI9?fields=id', '*')
+// → '/rest/v0/users/me/authentication_tokens/*?fields=id'
+```
+
 ## Contributions
 
 Contributions are _very_ welcomed, either on the documentation or on

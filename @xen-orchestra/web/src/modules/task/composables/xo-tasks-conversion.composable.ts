@@ -1,6 +1,7 @@
 import { useXoTaskNameResolver } from '@/modules/task/composables/xo-task-name-resolver.composable.ts'
 import type { FrontXoTask } from '@/modules/task/remote-resources/use-xo-task-collection.ts'
 import { convertXoTaskToCore } from '@/modules/task/utils/convert-xo-task-to-core.util.ts'
+import { reuseUnchangedTasks } from '@/modules/task/utils/reuse-unchanged-tasks.util.ts'
 import { useXoUserCollection } from '@/modules/user/remote-resources/use-xo-user-collection.ts'
 import type { Task } from '@core/components/ui/task-item/UiTaskItem.vue'
 import { toComputed } from '@core/utils/to-computed.util.ts'
@@ -13,35 +14,21 @@ export function useXoTasksConversion(rawTasks: MaybeRefOrGetter<FrontXoTask[]>) 
 
   const tasks = toComputed(rawTasks)
 
-  function convertTask(task: FrontXoTask, userName?: string): Task {
-    // tasks: undefined prevents convertXoTaskToCore from recursing into subtasks,
-    // since we handle subtask conversion ourselves below (to apply name resolution)
-    const coreTask = convertXoTaskToCore({ ...task, tasks: undefined }, userName)
+  const convertedTasks = computed<Task[]>(previousTasks =>
+    reuseUnchangedTasks(
+      previousTasks,
+      tasks.value.map(task => {
+        const userId = task.properties.userId
 
-    if (task.properties.name) {
-      const nameParts = resolveTaskName(task.properties.name)
-      if (nameParts !== undefined) {
-        coreTask.nameParts = nameParts
-      }
-    }
+        if (!userId) {
+          return convertXoTaskToCore(task, { nameResolver: resolveTaskName })
+        }
 
-    coreTask.subtasks = task.tasks?.map(subtask => convertTask(subtask, userName))
-
-    return coreTask
-  }
-
-  const convertedTasks = computed(() =>
-    tasks.value.map(task => {
-      const userId = task.properties.userId
-
-      if (!userId) {
-        return convertTask(task)
-      }
-
-      const user = getUserById(userId as XoUser['id'])
-      const userName = user?.name ?? user?.email
-      return convertTask(task, userName)
-    })
+        const user = getUserById(userId as XoUser['id'])
+        const userName = user?.name ?? user?.email
+        return convertXoTaskToCore(task, { userName, nameResolver: resolveTaskName })
+      })
+    )
   )
 
   return { convertedTasks }

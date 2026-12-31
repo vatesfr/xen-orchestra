@@ -4,16 +4,19 @@ import groupBy from 'lodash/groupBy.js'
 import { createLogger } from '@xen-orchestra/log'
 import { decorateWith } from '@vates/decorate-with'
 
-import { CancelToken, ignoreErrors } from 'promise-toolbox'
+import { ignoreErrors } from 'promise-toolbox'
 import { defer } from 'golike-defer'
 import { noSuchObject } from 'xo-common/api-errors.js'
 
 import Collection from '../../collection/redis.mjs'
 import patch from '../../patch.mjs'
-import { serializeError } from '../../utils.mjs'
+import { noop, serializeError } from '../../utils.mjs'
 
 import executeCall from './execute-call.mjs'
 import backupGuard from '../../api/_backupGuard.mjs'
+import { REMOVE_CACHE_ENTRY } from '../../_pDebounceWithKey.mjs'
+import { EventEmitter } from 'node:events'
+import { taskFormatAdapter } from '../backups-ng-logs.mjs'
 
 // ===================================================================
 
@@ -52,11 +55,17 @@ class JobsDb extends Collection {
 // -----------------------------------------------------------------------------
 
 export default class Jobs {
+  #backupLogsEe = new EventEmitter()
   get runningJobs() {
     return this._runningJobs
   }
 
+  get backupLogsEe() {
+    return this.#backupLogsEe
+  }
+
   constructor(app) {
+    /** @type {import('@vates/types').XoApp} */
     this._app = app
     const executors = (this._executors = { __proto__: null })
     this._logger = undefined
@@ -109,12 +118,17 @@ export default class Jobs {
   cancelJobRun(id) {
     const run = this._runs[id]
     if (run !== undefined) {
-      return run.cancel()
+      return run.abort()
     }
   }
 
   #normalizeJob(job) {
     job.runId = this._runningJobs[job.id]
+
+    if (this.isJobSequence(job)) {
+      job.createdBy ??= job.userId
+      job.updatedBy ??= job.userId
+    }
 
     return job
   }
@@ -167,12 +181,14 @@ export default class Jobs {
         promises.push(this._app.deleteSchedule(schedule.id))
       }
     })
-    return Promise.all(promises)
+    await Promise.all(promises)
   }
 
   @decorateWith(defer)
   async runJob($defer, job, schedule, data_) {
     const logger = this._logger
+    let unwatchBackupTask = noop
+
     const { id, type } = job
 
     const jobData = {
@@ -194,12 +210,46 @@ export default class Jobs {
       key: job.key,
       type,
     }
-    const runJobId = logger.notice(`Starting execution of ${id}.`, jobData)
+    const runJobId = await logger.notice(`Starting execution of ${id}.`, jobData, true)
+    const app = this._app
     // Links the backup log to the job run
     // We keep the jobs for this because of some mechanism related to jobs, like preventing double execution.
     jobData.runJobId = runJobId
 
-    const app = this._app
+    let previousBackupLog
+    let startBackupLog
+    // ensure we don't stop a backup job due to an issue when trying to fetch backup logs
+    async function safeGetBackupLog(runJobId, { bypassCache = false } = {}) {
+      try {
+        if (bypassCache) {
+          app.getBackupNgLogs(REMOVE_CACHE_ENTRY, runJobId)
+        }
+        return await app.getBackupNgLogs(runJobId)
+      } catch (error) {
+        log.error('cannot get backup-log', { error, runJobId })
+        return undefined
+      }
+    }
+
+    if (type === 'backup' || job.key === undefined) {
+      const safeBackupLog = await safeGetBackupLog(runJobId)
+      if (safeBackupLog === undefined) {
+        log.warn('SSE ignored to not interrupt the backup-job')
+      } else {
+        startBackupLog = {
+          ...safeBackupLog,
+          status: 'pending', // overwrite the status, because `getBackupNgLogs` return a `interrupted` status here. see `handleLog`
+        }
+        app.backupLogsEe.emit('add', startBackupLog)
+        previousBackupLog = startBackupLog
+      }
+    }
+
+    function emitBackupLogUpdate(backupLog) {
+      app.backupLogsEe.emit('update', backupLog, previousBackupLog)
+      previousBackupLog = backupLog
+    }
+
     try {
       let executor = this._executors[type]
       if (executor === undefined) {
@@ -282,24 +332,34 @@ export default class Jobs {
       $defer.call(connection, 'close')
       connection.set('user_id', job.userId)
 
-      const { cancel, token } = CancelToken.source()
+      const controller = new AbortController()
 
       const runs = this._runs
-      runs[runJobId] = { cancel }
+      runs[runJobId] = { abort: reason => controller.abort(reason) }
       $defer(() => delete runs[runJobId])
 
       // Links the job run to its backup log
       const jobUpdateFct = async backupTaskId => {
+        if (startBackupLog !== undefined) {
+          function onBackupTaskUpdate(task) {
+            const backupLog = { ...startBackupLog, tasks: [structuredClone(task)] }
+            taskFormatAdapter(backupLog)
+            emitBackupLogUpdate(backupLog)
+          }
+
+          app.tasks.on(backupTaskId, onBackupTaskUpdate)
+          unwatchBackupTask = () => app.tasks.off(backupTaskId, onBackupTaskUpdate)
+        }
+
         await logger.notice(`Adding backupTaskId to job run ${runJobId}`, {
           backupTaskId,
           event: 'job.backupTaskStart',
           runJobId,
         })
       }
-
       await executor({
         app,
-        cancelToken: token,
+        signal: controller.signal,
         connection,
         data: data_,
         job,
@@ -332,6 +392,16 @@ export default class Jobs {
       )
       app.emit('job:terminated', runJobId, { type })
       throw error
+    } finally {
+      if (startBackupLog !== undefined) {
+        unwatchBackupTask()
+        const safeBackupLog = await safeGetBackupLog(runJobId, { bypassCache: true })
+        if (safeBackupLog === undefined) {
+          log.warn('skip SSE event due to a not found backup-log')
+        } else {
+          emitBackupLogUpdate(safeBackupLog)
+        }
+      }
     }
   }
 

@@ -121,7 +121,7 @@ describe('HashedDiskChain', () => {
       written.map(_ => normalize(_.path))
     )
     assert.equal(chain.getRootDisk(), chain.disks[0])
-    assert.equal(chain.getSizeOnDisk(), (2 + 2 + 1) * BLOCK_SIZE)
+    assert.equal(chain.getStreamSize(), (2 + 2 + 1) * BLOCK_SIZE)
     assert.equal(await chain.canMergeConcurently(), true)
   })
 

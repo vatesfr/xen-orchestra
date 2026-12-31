@@ -1,4 +1,11 @@
-import { defineFormValidationConfig, integer, outOfRange, required, withMessage } from '@core/packages/form-validation'
+import {
+  defineFormValidationConfig,
+  integer,
+  minValue,
+  outOfRange,
+  required,
+  withMessage,
+} from '@core/packages/form-validation'
 import { useI18n } from 'vue-i18n'
 
 export const formValidationConfig = defineFormValidationConfig({
@@ -8,6 +15,7 @@ export const formValidationConfig = defineFormValidationConfig({
     return {
       required: withMessage(required, () => t('form:error:required')),
       integer: withMessage(integer, () => t('form:error:integer')),
+      minValue: withMessage(minValue, ({ $params: [min] }) => t('form:error:minimum', { min })),
       outOfRange: withMessage(outOfRange, ({ $params: [min, max] }) => t('form:warning:out-of-range', { min, max })),
     }
   },

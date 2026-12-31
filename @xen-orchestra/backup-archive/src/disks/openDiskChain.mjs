@@ -15,14 +15,15 @@ import { instantiateDisk } from './instantiateDisk.mjs'
  * The chain class of the disks' format: a chain never mixes formats
  * @param {string} path
  * @param {RemoteDisk[]} disks
+ * @param {RemoteHandlerAbstract} handler
  * @returns {RemoteDisk}
  */
-function newChain(path, disks) {
+function newChain(path, disks, handler) {
   if (disks.every(disk => disk instanceof HashedDiskDeduplicated)) {
     return new HashedDiskChain({ disks })
   }
   if (disks.every(disk => disk instanceof RemoteVhdDisk)) {
-    return new RemoteVhdDiskChain({ disks })
+    return new RemoteVhdDiskChain({ disks, handler })
   }
   throw new Error(`mixed disk formats in chain ${path}`)
 }
@@ -66,7 +67,7 @@ async function _openDiskChain($defer, { handler, path, until, force = false, ign
   if (!foundRootDisk) {
     throw new Error(`trying to open chain from ${path} to ${until}, root disk not found`)
   }
-  return newChain(path, disks)
+  return newChain(path, disks, handler)
 }
 
 /**

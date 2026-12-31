@@ -3,12 +3,15 @@ import { asyncMap, asyncMapSettled } from '@xen-orchestra/async-map'
 import { createLogger } from '@xen-orchestra/log'
 import { stringify } from 'uuid'
 import { decorateMethodsWith } from '@vates/decorate-with'
+import assert from 'node:assert'
 import { basename, dirname, join, resolve } from 'node:path'
+import { normalize } from '@xen-orchestra/fs/path'
 import { synchronized } from 'decorator-synchronized'
 import Disposable from 'promise-toolbox/Disposable'
 import groupBy from 'lodash/groupBy.js'
 import pickBy from 'lodash/pickBy.js'
 import reduce from 'lodash/reduce.js'
+import { Task } from '@vates/task'
 
 import { BACKUP_DIR } from './_getVmBackupDir.mjs'
 import {
@@ -22,7 +25,13 @@ import {
 import { fileRestoreDecorators, fileRestoreMethods } from './_fileRestore.mjs'
 import { formatFilenameDate } from './_filenameDate.mjs'
 import { isMetadataFile } from './_backupType.mjs'
-import { readBackupJournal, writeBackupJournalEntries, writeBackupJournalEntry } from './_backupJournal.mjs'
+import {
+  isKnownJournalEvent,
+  purgeBackupJournal,
+  readBackupJournal,
+  writeBackupJournalEntries,
+  writeBackupJournalEntry,
+} from './_backupJournal.mjs'
 import { isValidXva } from './_isValidXva.mjs'
 import { watchStreamSize } from './_watchStreamSize.mjs'
 
@@ -31,6 +40,7 @@ import { toVhdStream, writeToVhdDirectory } from 'vhd-lib/disk-consumer/index.mj
 import { writeHbd } from '@xen-orchestra/backup-archive/disks/hashed'
 
 import { ReadAhead } from '@xen-orchestra/disk-transform'
+import { getVmBackupSizeOnDisk } from './formatVmBackups.mjs'
 
 export const DIR_XO_CONFIG_BACKUPS = 'xo-config-backups'
 
@@ -59,6 +69,10 @@ export class RemoteAdapter {
     this._handler = handler
     this._readCacheListVmBackups = synchronized.withKey()(this._readCacheListVmBackups)
     this._useGetDiskLegacy = useGetDiskLegacy
+
+    // Cache of the partition list per diskId, populated by listPartitions and evicted by
+    // getDisk when the disk is unmounted
+    this._partitionsCache = new Map()
   }
 
   get handler() {
@@ -127,7 +141,7 @@ export class RemoteAdapter {
    * @param {import('./_backupJournal.mjs').BackupJournalReason} [opts.reason] what triggered the
    * deletion, as recorded in the journal
    */
-  async deleteDeltaVmBackups(backups, { reason = 'retention' } = {}) {
+  async deleteDeltaVmBackups(backups, { reason = 'retention', immediate = false } = {}) {
     // this will delete the json, unused VHDs will be detected by `cleanVm`
     await deleteDeltaVmBackupFiles(
       this._handler,
@@ -135,6 +149,62 @@ export class RemoteAdapter {
     )
 
     await this.#forgetVmBackups(backups, reason)
+
+    if (immediate) {
+      return this.#mergeVmDirsAfterDelete(backups)
+    }
+
+    return new Set()
+  }
+
+  // group by VM backup dir so multiple disks/backups deleted for the same
+  // VM in one call trigger a single merge, not one per backup
+  async #mergeVmDirsAfterDelete(backups) {
+    const dirs = new Set(backups.map(({ _filename }) => dirname(_filename)))
+    const mergedDirs = new Set()
+    await Task.run(
+      {
+        properties: {
+          name: 'clean VM',
+          total: dirs.size,
+        },
+      },
+      async () => {
+        let done = 0
+
+        await asyncEach(
+          dirs,
+          async dir => {
+            await Task.run(
+              {
+                properties: {
+                  name: `clean VM dir: ${dir}`,
+                },
+              },
+              async () => {
+                try {
+                  await this.cleanVm(dir, {
+                    remove: true,
+                    merge: true,
+                    logInfo: Task.info,
+                    logWarn: Task.warning,
+                  })
+                  mergedDirs.add(dir)
+                } catch (error) {
+                  Task.warning('failed to merge VM backup chain after immediate delete', { error, path: dir })
+                  throw error
+                }
+              }
+            )
+            done++
+            Task.set('progress', Math.round((done / dirs.size) * 100))
+          },
+          { concurrency: 2, stopOnError: false }
+        )
+      }
+    )
+
+    return mergedDirs
   }
 
   async deleteMetadataBackup(backupId) {
@@ -172,7 +242,7 @@ export class RemoteAdapter {
     return this.deleteVmBackups([file])
   }
 
-  async deleteVmBackups(files) {
+  async deleteVmBackups(files, { immediate = false } = {}) {
     const metadataOrNull = await asyncMap(files, async file => {
       try {
         return await this.readVmBackupMetadata(file)
@@ -203,8 +273,10 @@ export class RemoteAdapter {
       throw new Error('no deleter for backup modes: ' + unsupportedModes.join(', '))
     }
     const promises = []
+    let deltaBackupDirsPromise = Promise.resolve(new Set())
     if (delta !== undefined) {
-      promises.push(this.deleteDeltaVmBackups(delta, { reason: 'user' }))
+      deltaBackupDirsPromise = this.deleteDeltaVmBackups(delta, { reason: 'user', immediate })
+      promises.push(deltaBackupDirsPromise)
     }
     if (full !== undefined) {
       promises.push(this.deleteFullVmBackups(full, { reason: 'user' }))
@@ -214,17 +286,56 @@ export class RemoteAdapter {
     }
     await Promise.all(promises)
 
-    await asyncMap(new Set(files.map(file => dirname(file))), dir =>
-      // - don't merge in main process, unused VHDs will be merged in the next backup run
-      // - don't error in case this fails:
-      //   - if lock is already being held, a backup is running and cleanVm will be ran at the end
-      //   - otherwise, there is nothing more we can do, orphan file will be cleaned in the future
-      this.cleanVm(dir, { remove: true, logWarn: warn }).catch(noop)
+    const deltaBackupDirs = await deltaBackupDirsPromise
+    const otherBackupDirs = new Set(files.map(file => dirname(file)).filter(dir => !deltaBackupDirs.has(dir)))
+
+    await Task.run(
+      {
+        properties: {
+          name: 'clean VM of non-delta backups(full backups, ...) dirs',
+          total: otherBackupDirs.size,
+        },
+      },
+      async () => {
+        let processed = 0
+        await asyncEach(
+          otherBackupDirs,
+          async dir => {
+            await Task.run(
+              {
+                properties: {
+                  name: `clean VM dir: ${dir}`,
+                },
+              },
+              async () => {
+                // - don't merge in main process, unused VHDs will be merged in the next backup run
+                try {
+                  await this.cleanVm(dir, { remove: true, logWarn: warn })
+                } catch (error) {
+                  Task.warning('failed to remove VM backup', { error, path: dir })
+                  throw error
+                }
+              }
+            )
+            processed++
+            Task.set('progress', Math.round((processed / otherBackupDirs.size) * 100))
+          },
+          { concurrency: 2, stopOnError: false }
+        )
+      }
     )
   }
 
   useVhdDirectory() {
     return this.handler.getConfig('diskFormat') === 'vhdDirectory'
+  }
+
+  /**
+   * @returns {string | undefined} the compression of the VHD directories written on this remote ('none' if not
+   *   compressed), undefined if this remote writes plain VHD files
+   */
+  getVhdDirectoryCompression() {
+    return this.useVhdDirectory() ? (this.handler.getConfig('compressionType') ?? 'brotli') : undefined // compatibility layer
   }
 
   #useAlias() {
@@ -263,9 +374,13 @@ export class RemoteAdapter {
     return vmsUuids
   }
 
+  /**
+   * @returns {Promise<Record<string, import('./formatVmBackups.mjs').VmBackupMetadata[]>>} keyed by VM UUID,
+   * without the VMs which have no backups
+   */
   async listAllVmBackups() {
     const vmsUuids = await this.listAllVms()
-    const backups = { __proto__: null }
+    const backups = Object.create(null)
     await asyncEach(vmsUuids, async vmUuid => {
       const vmBackups = await this.listVmBackups(vmUuid)
       if (vmBackups.length !== 0) {
@@ -445,14 +560,107 @@ export class RemoteAdapter {
     return backups.sort(compareTimestamp)
   }
 
-  // read the backup events which happened on this remote after `since` (timestamp in ms),
-  // oldest first
+  // read the backup events which happened on this remote after `cursor`, oldest first
   /**
-   * @param {number} [since] timestamp in ms, exclusive
+   * @param {string} [cursor] path of the last entry already read, exclusive
+   * @param {object} [opts]
+   * @param {boolean} [opts.mustExist] whether a missing journal directory should throw
    * @returns {Promise<import('./_backupJournal.mjs').BackupJournalEntry[]>}
    */
-  async readBackupJournal(since) {
-    return readBackupJournal(this._handler, since)
+  async readBackupJournal(cursor, opts) {
+    return readBackupJournal(this._handler, cursor, opts)
+  }
+
+  /**
+   * @param {number} before timestamp in ms, the journal days before its own are removed
+   * @returns {Promise<void>}
+   */
+  async purgeBackupJournal(before) {
+    return purgeBackupJournal(this._handler, before)
+  }
+
+  // Same as `readBackupJournal()`, with the current metadata of the added and changed backups
+  // attached, so that a listing can be brought up to date from the result alone, in a single
+  // round-trip for a caller which is not on this host.
+  //
+  // The metadata is read back from the repository instead of being carried by the journal, so that
+  // the result always reflects the current content of the file, e.g. the size a merge updated.
+  /**
+   * @param {string} [cursor] path of the last entry already read, exclusive
+   * @param {object} [opts]
+   * @param {boolean} [opts.mustExist] whether a missing journal directory should throw
+   * @returns {Promise<{
+   *   events: import('./formatVmBackups.mjs').ResolvedJournalEvent[]
+   *   cursor: string | undefined
+   * }>} the cursor to pass on the next call: unchanged when nothing new was read
+   */
+  async readBackupJournalEvents(cursor, opts) {
+    const entries = await this.readBackupJournal(cursor, opts)
+
+    // the entries are oldest first, therefore the last event of a backup is its current state: a
+    // backup which was written then deleted costs no metadata read at all, and one which was
+    // rewritten several times costs a single one
+    const lastEventByFilename = new Map()
+    entries.forEach(({ event, filename, vmUuid }, index) => {
+      if (!isKnownJournalEvent(event)) {
+        warn('ignoring unsupported journal event', { event, filename })
+        return
+      }
+
+      // the entries are written by several code paths which don't agree on the leading slash
+      lastEventByFilename.set(normalize(filename), { event, index, vmUuid })
+    })
+
+    // the index, in `entries`, of the earliest one whose metadata could not be read: the cursor is
+    // clamped to just before it, so that the next call retries it instead of skipping it
+    let minFailedIndex = entries.length
+
+    // there is at most one event per backup left, therefore they can be resolved concurrently and
+    // the order `asyncEach` returns them in does not matter
+    const events = []
+    await asyncEach(lastEventByFilename, async ([filename, { event, index, vmUuid }]) => {
+      if (event === 'del') {
+        events.push({ event, vmUuid, filename })
+        return
+      }
+
+      let metadata
+      try {
+        metadata = await this.readVmBackupMetadata(filename)
+      } catch (error) {
+        if (error.code === 'ENOENT') {
+          // the metadata is gone while its last event says it should be there: it was deleted
+          // without being journaled, e.g. by a user or a third party tool directly on the
+          // repository. Report it as a deletion instead of waiting for the next full rebuild.
+          debug('reporting a backup whose metadata is missing as deleted', { event, filename })
+          events.push({ event: 'del', vmUuid, filename })
+          return
+        }
+
+        // One unreadable metadata must not fail the whole read: the caller would forget the
+        // repository and list it in full on every call for as long as the file stays unreadable,
+        // which is much more expensive than what this read costs.
+        //
+        // Its event is kept behind the cursor instead of being dropped, so that the next read
+        // tries it again: a transient failure costs nothing, and a permanent one only widens the
+        // window of a journal read, until the caller rebuilds from scratch anyway.
+        warn(`can't read the metadata of a backup an event is about`, { error, event, filename })
+        if (index < minFailedIndex) {
+          minFailedIndex = index
+        }
+        return
+      }
+
+      events.push({ event, vmUuid, filename, metadata })
+    })
+
+    // advance the cursor up to the last successfully read entry, oldest first: unchanged when
+    // nothing was read at all, or when the very first entry already failed
+    if (minFailedIndex > 0) {
+      cursor = entries[minFailedIndex - 1]._filename
+    }
+
+    return { events, cursor }
   }
 
   async writeVmBackupMetadata(vmUuid, metadata) {
@@ -490,12 +698,21 @@ export class RemoteAdapter {
     return path
   }
 
-  async writeDisk(path, disk, { validator = noop, writeBlockConcurrency, uuid, parentUuid, parentPath } = {}) {
+  /**
+   * `signal` stops the write once aborted: the partial disk is then removed
+   *
+   * @returns {Promise<{size: number, sizeOnDisk: number | undefined}>}
+   */
+  async writeDisk(path, disk, { signal, validator = noop, writeBlockConcurrency, uuid, parentUuid, parentPath } = {}) {
     const handler = this._handler
     const diskFormat = this.#diskFormat
     switch (diskFormat) {
       case 'vhd': {
-        const stream = await toVhdStream(disk, { uuid, parentUuid, parentPath })
+        const stream = await toVhdStream(disk, { signal, uuid, parentUuid, parentPath })
+        // the stream starts reading the disk before the output stream is piped (`outputStream()` creates it first): an
+        // error in between (an abort, a read error) must not be emitted without listener, which would crash the process
+        // the pipeline still fails with this error, kept by the stream
+        stream.on('error', noop)
         const size = await this.outputStream(path, stream, {
           validator,
           // no checksum for VHDs, because they will be invalidated by
@@ -503,30 +720,36 @@ export class RemoteAdapter {
           checksum: false,
         })
         await validator(path)
-        return size
+        const sizeOnDisk = await handler.getSizeOnDisk(path)
+        return { size, sizeOnDisk }
       }
       case 'vhdDirectory':
         return await writeToVhdDirectory({
           disk,
+          signal,
           target: {
             handler,
             path,
             concurrency: writeBlockConcurrency,
             validator,
-            compression: handler.getConfig('compressionType') ?? 'brotli', // compatibility layer
+            compression: this.getVhdDirectoryCompression(),
             uuid,
             parentUuid,
             parentPath,
           },
         })
-      case 'hbd':
-        return await writeHbd(handler, path, disk, {
+      case 'hbd': {
+        const size = await writeHbd(handler, path, disk, {
           uuid: stringify(uuid),
           parentUuid: parentUuid && stringify(parentUuid),
           parentPath,
           concurrency: writeBlockConcurrency,
           validator,
+          signal,
         })
+        // TODO: the blocks are shared by the whole repository, the size on disk of a single disk is not known yet
+        return { size, sizeOnDisk: undefined }
+      }
       default:
         throw new Error(`unknown disk format ${diskFormat} for ${path}`)
     }
@@ -539,7 +762,8 @@ export class RemoteAdapter {
   ) {
     const container = watchStreamSize(input)
     await this._handler.outputStream(path, input, {
-      checksum,
+      // a known checksum is the one of unencrypted data: an encrypted remote stores no checksum
+      checksum: typeof checksum === 'string' && this._handler.isEncrypted ? false : checksum,
       dirMode: this._dirMode,
       maxStreamLength,
       streamLength,
@@ -552,19 +776,24 @@ export class RemoteAdapter {
   }
 
   // open the  hierarchy of ancestors until we find a full one
-  async _createVhdDisk(handler, path, { useChain }) {
+  async _createVhdDisk(handler, path, { useChain, rawBlocksCompression }) {
     let disk
     if (useChain) {
+      assert.strictEqual(rawBlocksCompression, undefined, `can't read raw blocks of a disk chain`)
       disk = await openDiskChain({ handler, path })
     } else {
-      disk = new RemoteVhdDisk({ handler, path })
+      disk = new RemoteVhdDisk({ handler, path, rawBlocksCompression })
       await disk.init()
     }
     disk = new ReadAhead(disk)
     return disk
   }
 
-  async readIncrementalVmBackup(metadata, ignoredVdis, { useChain = true } = {}) {
+  /**
+   * `rawBlocksCompression`: the blocks of the VHD directories using this compression are read as stored (see
+   * RemoteVhdDisk), to be written as is in a remote using the same compression
+   */
+  async readIncrementalVmBackup(metadata, ignoredVdis, { useChain = true, rawBlocksCompression } = {}) {
     const handler = this._handler
     const { vbds, vhds, vifs, vm, vmSnapshot, vtpms } = metadata
     const dir = dirname(metadata._filename)
@@ -572,7 +801,7 @@ export class RemoteAdapter {
     const disks = {}
     await asyncMapSettled(Object.keys(vdis), async ref => {
       delete vdis[ref].baseVdi
-      disks[ref] = await this._createVhdDisk(handler, join(dir, vhds[ref]), { useChain })
+      disks[ref] = await this._createVhdDisk(handler, join(dir, vhds[ref]), { useChain, rawBlocksCompression })
     })
 
     return {
@@ -588,6 +817,28 @@ export class RemoteAdapter {
 
   readFullVmBackup(metadata) {
     return this._handler.createReadStream(resolve('/', dirname(metadata._filename), metadata.xva))
+  }
+
+  /**
+   * @returns {Promise<string | undefined>} the checksum of the XVA as stored, undefined if it is unknown (no checksum
+   *   file, or encrypted remote: the stored data are not the data read)
+   */
+  async readFullVmBackupChecksum(metadata) {
+    if (this._handler.isEncrypted) {
+      return
+    }
+    try {
+      const checksum = String(
+        await this._handler.readFile(resolve('/', dirname(metadata._filename), metadata.xva) + '.checksum')
+      ).trim()
+      // $<algorithm id>$<salt>$<hash>
+      return checksum.startsWith('$') ? checksum : undefined
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        return
+      }
+      throw error
+    }
   }
 
   async readVmBackupMetadata(path) {
@@ -670,9 +921,11 @@ export class RemoteAdapter {
     return reduce(
       backups,
       (prev, backup) => {
-        const _backup = Array.isArray(backup) ? this.#computeTotalBackupSizeRecursively(backup) : backup
+        const size = Array.isArray(backup)
+          ? this.#computeTotalBackupSizeRecursively(backup).onDisk
+          : (getVmBackupSizeOnDisk(backup) ?? backup.size)
         return {
-          onDisk: prev.onDisk + (_backup.onDisk ?? _backup.size),
+          onDisk: prev.onDisk + size,
         }
       },
       { onDisk: 0 }

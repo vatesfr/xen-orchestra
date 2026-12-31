@@ -7,7 +7,7 @@ import type { MaybeRefOrGetter } from 'vue'
 export function usePifManagementReconfigureModal(rawPif: MaybeRefOrGetter<FrontXoPif | undefined>) {
   const pif = toComputed(rawPif)
 
-  const { run, canRun, isRunning, errorMessage } = useXoPifManagementReconfigureJob(pif)
+  const { run, canRun, isRunning, errorMessage, isRestricted } = useXoPifManagementReconfigureJob(pif)
 
   const { open } = useOverlay({
     component: () => import('@/modules/pif/components/modal/PifManagementReconfigureModal.vue'),
@@ -20,15 +20,9 @@ export function usePifManagementReconfigureModal(rawPif: MaybeRefOrGetter<FrontX
   function openModal() {
     return open({
       events: {
-        onConfirm: async () => {
-          try {
-            void run()
-          } catch (error) {
-            console.error('Error when reconfiguring PIF management interface:', error)
-          }
-        },
+        onConfirm: () => run({ detached: true }),
       },
     })
   }
-  return { openModal, canRun, isRunning, errorMessage }
+  return { openModal, canRun, isRunning, errorMessage, isRestricted }
 }

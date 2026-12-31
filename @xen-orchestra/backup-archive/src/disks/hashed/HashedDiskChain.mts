@@ -31,9 +31,9 @@ export class HashedDiskChain extends RemoteDiskChain {
     return true
   }
 
-  /** Virtual usage of each disk, as HashedDiskDeduplicated.getSizeOnDisk */
-  getSizeOnDisk(): number {
-    return this.disks.reduce((size, disk) => size + disk.getSizeOnDisk(), 0)
+  /** Virtual usage of each disk, as HashedDiskDeduplicated.getStreamSize */
+  getStreamSize(): number {
+    return this.disks.reduce((size, disk) => size + disk.getStreamSize(), 0)
   }
 
   getRootDisk(): HashedDiskDeduplicated | undefined {

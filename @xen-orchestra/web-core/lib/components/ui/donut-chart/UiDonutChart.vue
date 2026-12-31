@@ -24,7 +24,7 @@ import VtsIcon from '@core/components/icon/VtsIcon.vue'
 import type { IconName } from '@core/icons'
 import { computed } from 'vue'
 
-export type DonutSegmentAccent = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'muted'
+export type DonutSegmentAccent = 'info' | 'secondary' | 'success' | 'warning' | 'danger' | 'muted'
 
 export type DonutSegment = {
   value: number
@@ -79,24 +79,24 @@ const computedSegments = computed(() => {
     stroke-width: 10;
     fill: transparent;
 
-    &.accent--neutral {
+    &.accent--info {
+      stroke: var(--color-info-data);
+    }
+
+    &.accent--secondary {
       stroke: var(--color-neutral-txt-secondary);
     }
 
-    &.accent--info {
-      stroke: var(--color-info-item-base);
-    }
-
     &.accent--success {
-      stroke: var(--color-success-item-base);
+      stroke: var(--color-success-data);
     }
 
     &.accent--warning {
-      stroke: var(--color-warning-item-base);
+      stroke: var(--color-warning-data);
     }
 
     &.accent--danger {
-      stroke: var(--color-danger-item-base);
+      stroke: var(--color-danger-data);
     }
 
     &.accent--muted {

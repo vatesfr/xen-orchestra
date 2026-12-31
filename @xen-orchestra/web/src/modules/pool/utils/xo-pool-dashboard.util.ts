@@ -1,8 +1,6 @@
 import type { XoPoolDashboard } from '@/modules/pool/types/xo-pool-dashboard.type.ts'
 import {
-  buildTimestamps,
   countSamples,
-  getMaxSample,
   getUsedMemoryAtIndex,
   RAM_CHART_MAX_FALLBACK,
   sumAtIndex,
@@ -10,6 +8,7 @@ import {
   type PairedUsageSeries,
 } from '@/shared/utils/chart-stats.util.ts'
 import type { ProgressBarGroupItem } from '@core/components/progress-bar-group/VtsProgressBarGroup.vue'
+import { getMaxSample, getSampleTimestamps } from '@core/utils/linear-chart-series.util.ts'
 import type { XapiHostStats, XapiPoolStats } from '@vates/types/common'
 
 type StorageUsage = NonNullable<NonNullable<XoPoolDashboard['srs']>['topFiveUsage']>[number]
@@ -36,7 +35,7 @@ function buildStackedTimeSeries(
     return []
   }
 
-  const timestamps = buildTimestamps(hostsStats[0], dataLength)
+  const timestamps = getSampleTimestamps(hostsStats[0], dataLength)
 
   return timestamps.map((timestamp, index) => {
     const value = hostsStats.reduce((sum, host) => sum + getHostValueAtIndex(host, index), 0)
@@ -88,38 +87,14 @@ export function getStoragesUsageTotals(storagesUsage: StorageUsage[]): { totalUs
   )
 }
 
-export function buildPercentProgressItems(usages: PercentUsage[]): ProgressBarGroupItem[] {
-  return usages.map(
-    usage =>
-      ({
-        id: usage.id,
-        label: usage.name_label,
-        current: usage.percent,
-        total: 100,
-      }) satisfies ProgressBarGroupItem
-  )
+export function toPercentProgressItem(usage: PercentUsage): ProgressBarGroupItem {
+  return { id: usage.id, label: usage.name_label, current: usage.percent, total: 100 }
 }
 
-export function buildHostsRamProgressItems(usages: HostRamUsage[]): ProgressBarGroupItem[] {
-  return usages.map(
-    usage =>
-      ({
-        id: usage.id,
-        label: usage.name_label,
-        current: usage.usage,
-        total: usage.size,
-      }) satisfies ProgressBarGroupItem
-  )
+export function toHostRamProgressItem(usage: HostRamUsage): ProgressBarGroupItem {
+  return { id: usage.id, label: usage.name_label, current: usage.usage, total: usage.size }
 }
 
-export function buildVmsRamProgressItems(usages: VmRamUsage[]): ProgressBarGroupItem[] {
-  return usages.map(
-    usage =>
-      ({
-        id: usage.id,
-        label: usage.name_label,
-        current: usage.memory - usage.memoryFree,
-        total: usage.memory,
-      }) satisfies ProgressBarGroupItem
-  )
+export function toVmRamProgressItem(usage: VmRamUsage): ProgressBarGroupItem {
+  return { id: usage.id, label: usage.name_label, current: usage.memory - usage.memoryFree, total: usage.memory }
 }

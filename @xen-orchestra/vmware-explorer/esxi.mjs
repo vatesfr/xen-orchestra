@@ -1,16 +1,16 @@
 import { asyncEach } from '@vates/async-each'
 import { createLogger } from '@xen-orchestra/log'
-import { dirname, join } from 'node:path'
+import { dirname } from 'node:path'
 import { EventEmitter } from 'node:events'
-import { Disposable, pTimeout } from 'promise-toolbox'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Agent } from 'undici'
 
-import { findFreePort, formatNbdkitArgs, waitForPort } from './_nbdkit.mjs'
-import { resolveDiskLocation } from './_paths.mjs'
+import { normalizeDatastorePath, parseDatastorePath, resolveDiskLocation } from './_paths.mjs'
+import { buildInventory, parseDevices, parseGuestNics, reachingHostIds } from './_inventory.mjs'
 import { getCertificateThumbprint } from './_thumbprint.mjs'
-import { VDDK_LIB_PATH } from './_vddk.mjs'
+import { formatVecturaArgs, VECTURA_BIN } from './_vectura.mjs'
 import { COWD_HEADER_LENGTH, grainDirectoryToDataMap, parseCowdHeader } from './parsers/cowd.mjs'
+import { UNSAFE_KEYS } from './parsers/utils.mjs'
 import parseVmdk from './parsers/vmdk.mjs'
 import parseVmsd from './parsers/vmsd.mjs'
 import parseVmx from './parsers/vmx.mjs'
@@ -23,17 +23,14 @@ import {
   queryChangedDiskAreasArgs,
   retrieveOptions,
   traversalSpec,
+  virtualDeviceConfigSpec,
+  virtualDisk,
+  virtualDiskFlatVer2BackingInfo,
+  virtualMachineConfigSpec,
 } from './soap/specs.mjs'
 import { VimClient } from './soap/VimClient.mjs'
-import { spawn } from 'node:child_process'
-import NbdClient from '@vates/nbd-client'
-
-import { tmpdir } from 'node:os'
-import fs from 'node:fs/promises'
 
 const { info, warn } = createLogger('xo:vmware-explorer:esxi')
-
-export { VDDK_LIB_DIR, VDDK_LIB_PATH } from './_vddk.mjs'
 
 const DEFAULT_DOWNLOAD_RETRIES = 4
 // a vmdk descriptor is a text file of a few hundred bytes, but a long parentFileNameHint pushes
@@ -41,6 +38,8 @@ const DEFAULT_DOWNLOAD_RETRIES = 4
 const DESCRIPTOR_READ_LENGTH = 4096
 // a vmdk descriptor is a small file, but the /folder endpoint of a host is not fast
 const DESCRIPTOR_CONCURRENCY = 4
+// each datastore is two small property reads
+const DATASTORE_CONCURRENCY = 4
 const DEFAULT_HEADERS_TIMEOUT = 60e3
 const DEFAULT_RETRY_DELAY = 2e3
 // every caller of `#waitForTaskEnd` passes its own deadline, this is only the guardrail for the
@@ -52,9 +51,6 @@ const DEFAULT_TASK_TIMEOUT = 60e3
 const MAX_CBT_QUERIES = 1024
 const MAX_RETRY_DELAY = 30e3
 const MAX_TASK_POLL_DELAY = 5e3
-const NBDKIT_KILL_TIMEOUT = 10e3
-// connecting the vddk library to the host can be slow
-const NBDKIT_READY_TIMEOUT = 60e3
 
 // a failure which will not fix itself must not be retried: a missing file, a rejected
 // authentication or a programming error only delay the report of the real problem
@@ -88,12 +84,6 @@ function isRetryableError(error) {
   // the host did not send its response headers in time
   return error?.name === 'TimeoutError'
 }
-
-const noop = () => {}
-
-// the options change what the server exports, so they are part of its identity
-const nbdServerKey = (vmId, diskPath, { compression, singleLink, threads }) =>
-  JSON.stringify([vmId, diskPath, singleLink, threads, compression])
 
 /**
  * Everything the change tracking of a VM is addressed by, as {@link Esxi#getChangeTracking} reads
@@ -134,6 +124,73 @@ function collectSnapshotIds(rootList, ids = []) {
 // a device of `config.hardware.device` is a VirtualDisk only through its declared type
 const isVirtualDisk = device => device?.attributes?.['xsi:type'] === 'VirtualDisk'
 
+// the SCSI controllers a disk can be hot added to, SATA and NVMe ones have to be named by the caller
+const SCSI_CONTROLLER_TYPES = new Set([
+  'ParaVirtualSCSIController',
+  'VirtualBusLogicController',
+  'VirtualLsiLogicController',
+  'VirtualLsiLogicSASController',
+])
+const SCSI_UNITS_PER_CONTROLLER = 16
+// the controller itself sits on the bus, at this unit unless it says otherwise
+const DEFAULT_SCSI_CONTROLLER_UNIT = 7
+
+// vSphere has no read-only disk mode: the writes of the guest go to a redo log, which is dropped
+// when the disk is detached or the VM powered off. The file itself is never written to, and an
+// independent disk is left out of the snapshots of the VM
+const READ_ONLY_DISK_MODE = 'independent_nonpersistent'
+
+/**
+ * A disk {@link Esxi#checkDiskAttachable} found nothing against.
+ *
+ * @typedef {object} AttachableDisk
+ * @property {true} attachable
+ * @property {string} datastoreType - `VMFS`, `NFS`, `NFS41`, `vsan`, `VVOL`, `PMEM`…
+ * @property {boolean} shared - whether more than one host can mount the datastore
+ */
+
+/**
+ * A disk the VM cannot be given, and why.
+ *
+ * @typedef {object} UnattachableDisk
+ * @property {false} attachable
+ * @property {'DATASTORE_INACCESSIBLE' | 'DATASTORE_NOT_MOUNTED'} code
+ * @property {string} reason
+ * @property {string} datastoreType
+ * @property {boolean} shared
+ */
+
+// the SOAP library does not always convert the booleans of the answer
+const isTrue = value => String(value) === 'true'
+
+const isScsiController = device => SCSI_CONTROLLER_TYPES.has(device?.attributes?.['xsi:type'])
+
+/**
+ * The first SCSI controller slot no device uses.
+ *
+ * @param {unknown} devices - value of `config.hardware.device`
+ * @returns {{ controllerKey: number, unitNumber: number } | undefined}
+ */
+function findFreeScsiSlot(devices) {
+  const allDevices = asArray(devices?.VirtualDevice)
+  // the SOAP library does not always convert the integers of the answer
+  const controllers = allDevices.filter(isScsiController).sort((a, b) => Number(a.busNumber) - Number(b.busNumber))
+  for (const controller of controllers) {
+    const controllerKey = Number(controller.key)
+    const usedUnits = new Set(
+      allDevices
+        .filter(device => Number(device.controllerKey) === controllerKey)
+        .map(device => Number(device.unitNumber))
+    )
+    usedUnits.add(Number(controller.scsiCtlrUnitNumber ?? DEFAULT_SCSI_CONTROLLER_UNIT))
+    for (let unitNumber = 0; unitNumber < SCSI_UNITS_PER_CONTROLLER; unitNumber++) {
+      if (!usedUnits.has(unitNumber)) {
+        return { controllerKey, unitNumber }
+      }
+    }
+  }
+}
+
 // `TaskInfo.error` is a LocalizedMethodFault: the concrete fault type is the `xsi:type` of its
 // `fault` element, and the parser may expose it at either level depending on the response
 const taskFaultType = error => error?.fault?.attributes?.['xsi:type'] ?? error?.attributes?.['xsi:type']
@@ -142,16 +199,15 @@ const taskFaultMessage = error => error?.localizedMessage ?? error?.fault?.local
 export default class Esxi extends EventEmitter {
   #connected
   #cookies
+  #datastoreIds // map datastore name => managed object reference
   #dcPaths // map datastore name => datacenter name
   #fetchImpl
   #host
   #httpsAgent
   #user
   #password
-  #spawn
   #thumbprint
   #vimClient
-  #nbdServers = new Map()
 
   /**
    * @param {string} host
@@ -160,19 +216,11 @@ export default class Esxi extends EventEmitter {
    * @param {boolean} sslVerify
    * @param {object} [options]
    * @param {typeof globalThis.fetch} [options.fetch] - injectable fetch implementation, for tests
-   * @param {typeof spawn} [options.spawn] - injectable process spawner, for tests
    * @param {object} [options.vimClient] - injectable SOAP client, for tests
    */
-  constructor(
-    host,
-    user,
-    password,
-    sslVerify,
-    { fetch: fetchImplementation, spawn: spawnImplementation, vimClient } = {}
-  ) {
+  constructor(host, user, password, sslVerify, { fetch: fetchImplementation, vimClient } = {}) {
     super()
     this.#fetchImpl = fetchImplementation ?? globalThis.fetch
-    this.#spawn = spawnImplementation ?? spawn
     this.#host = host.trim()
     this.#user = user
     this.#password = password
@@ -217,20 +265,10 @@ export default class Esxi extends EventEmitter {
    * @returns {Promise<void>}
    */
   async close() {
-    try {
-      // the servers would only be reaped by `--exit-with-parent`, i.e. when this process ends
-      await asyncEach([...this.#nbdServers.keys()], key => this.#killNbdServerByKey(key), {
-        concurrency: 4,
-        // every server must be tried: `asyncEach` stops on the first error by default, which would
-        // leave the other ones running
-        stopOnError: false,
-      })
-    } finally {
-      // a server refusing to die must not leave the session open on the host, nor the sockets of
-      // the agent
-      await this.#vimClient.close()
-      await this.#httpsAgent?.close()
-    }
+    // the vectura processes are owned by the `NbdStdioClient` reading through them, and stopped
+    // when it disconnects: there is nothing to reap here
+    await this.#vimClient.close()
+    await this.#httpsAgent?.close()
   }
 
   async #computeDatacenters() {
@@ -254,6 +292,7 @@ export default class Esxi extends EventEmitter {
       }
     }
     this.#dcPaths = dcPaths
+    this.#datastoreIds = Object.fromEntries(Object.entries(datastores).map(([id, { name }]) => [name, id]))
   }
 
   #findDatacenter(dataStore) {
@@ -268,6 +307,33 @@ export default class Esxi extends EventEmitter {
       throw error
     }
     return dcPath
+  }
+
+  // the paths come from the inventory: a path which cannot be placed is not an answer about the disk,
+  // it is a bug or a stale inventory. The datastores are only known once connected
+  /**
+   * @param {string} fileName - datastore path, e.g. `[datastore1] vm/vm.vmdk`
+   * @returns {{ datastoreId: string, datastoreName: string }}
+   */
+  #findDatastore(fileName) {
+    const datastoreName = parseDatastorePath(fileName)?.datastoreName
+    if (datastoreName === undefined) {
+      const error = new Error(`${fileName} is not a datastore path`)
+      error.code = 'INVALID_PATH'
+      error.filePath = fileName
+      throw error
+    }
+    const datastoreId = this.#datastoreIds[datastoreName]
+    if (datastoreId === undefined) {
+      const error = new Error(`the datastore ${datastoreName} of ${fileName} is unknown to ${this.#host}`)
+      error.code = 'DATASTORE_NOT_FOUND'
+      // same context as DATACENTER_NOT_FOUND
+      error.dataStore = datastoreName
+      error.dataStores = Object.keys(this.#datastoreIds)
+      error.filePath = fileName
+      throw error
+    }
+    return { datastoreId, datastoreName }
   }
 
   async #fetch(url, { range, signal, headersTimeout = DEFAULT_HEADERS_TIMEOUT } = {}) {
@@ -456,10 +522,18 @@ export default class Esxi extends EventEmitter {
         }
 
         for (const { obj, propSet } of asArray(returnval.objects)) {
+          // `obj.$value` and `name` come from the SOAP response, and are used as keys: a reserved
+          // one would repoint the prototype of `objects` instead of holding a data property
+          if (UNSAFE_KEYS.has(obj.$value)) {
+            continue
+          }
           // an object can be split across pages
           const objectProperties = (objects[obj.$value] ??= {})
           // `propSet` is absent for an object with no readable property
           for (const { name, val } of asArray(propSet)) {
+            if (UNSAFE_KEYS.has(name)) {
+              continue
+            }
             objectProperties[name] = normalizeSoapValue(val)
           }
         }
@@ -501,13 +575,96 @@ export default class Esxi extends EventEmitter {
     const text = await vmdkRes.text()
     const parsed = parseVmdk(text)
 
+    // unlike its name, the url of a datastore does not change when it is renamed. Normalized: vCenter
+    // and a standalone ESXi do not report it in the same form
+    // the last one, as `#datastoreIds` does for a name used in several datacenters
+    const datastoreUrl = Object.entries(dataStores).findLast(([, { name }]) => name === diskDataStore)?.[0]
+
     return {
       ...parsed,
       datastore: diskDataStore,
+      datastoreUrl: datastoreUrl === undefined ? undefined : normalizeDatastorePath(datastoreUrl),
       path: dirname(diskPath),
       diskPath,
       descriptionLabel: '',
     }
+  }
+
+  /**
+   * The instance UUID of the vCenter, a standalone ESXi has none.
+   *
+   * @returns {string | undefined}
+   */
+  get instanceUuid() {
+    /** @type {{ serviceContent?: { about?: import('./_inventory.mjs').RawAboutInfo } }} */
+    const vimClient = this.#vimClient
+    return vimClient.serviceContent?.about?.instanceUuid
+  }
+
+  /**
+   * Everything needed to choose what to migrate and where: the whole inventory, read once.
+   *
+   * Only the properties used are requested: `config` as a whole is large, and read for every VM.
+   * The objects reference each other through their managed object references.
+   *
+   * The device list of every VM is built: the wizard shows the disks and the network cards of all of
+   * them, and a start reads the inventory again so that it is planned against the current state.
+   *
+   * @returns {Promise<import('@vates/types').VmwareInventory>}
+   */
+  async getInventory() {
+    await this.#connected
+    /** @type {[Record<string, import('./_inventory.mjs').RawDatacenter>, Record<string, import('./_inventory.mjs').RawCluster>, Record<string, import('./_inventory.mjs').RawHost>, Record<string, import('./_inventory.mjs').RawDatastore>, Record<string, import('./_inventory.mjs').RawNetwork>, Record<string, import('./_inventory.mjs').RawPortgroup>, Record<string, import('./_inventory.mjs').RawVm>, Record<string, import('./_inventory.mjs').RawChild>, Record<string, import('./_inventory.mjs').RawChild>]} */
+    const [datacenters, clusters, hosts, datastores, networks, portgroups, vms, folders, computeResources] =
+      await Promise.all([
+        this.search('Datacenter', ['name']),
+        this.search('ClusterComputeResource', ['name', 'parent']),
+        this.search('HostSystem', ['name', 'parent']),
+        this.search('Datastore', ['summary', 'host']),
+        // the distributed port groups are networks too, with more properties of their own below
+        this.search('Network', ['name']),
+        this.search('DistributedVirtualPortgroup', ['name', 'key', 'config.defaultPortConfig']),
+        this.search('VirtualMachine', [
+          'config.name',
+          'config.annotation',
+          'config.instanceUuid',
+          'config.firmware',
+          // the whole object rather than `config.bootOptions.efiSecureBootEnabled`: that property only
+          // exists since vSphere 6.5, and an unknown path fails the whole request (InvalidProperty)
+          'config.bootOptions',
+          'config.template',
+          'config.hardware.numCPU',
+          'config.hardware.memoryMB',
+          'config.hardware.device',
+          'runtime.powerState',
+          'runtime.host',
+          'datastore',
+          'snapshot',
+        ]),
+        // only to walk up from a host or a cluster to its datacenter. A compute resource is the parent
+        // of a standalone host, and the clusters are compute resources too
+        this.search('Folder', ['parent']),
+        this.search('ComputeResource', ['parent']),
+      ])
+
+    // AboutInfo: `instanceUuid` is only set by a vCenter, `apiType` is `VirtualCenter` or `HostAgent`
+    /** @type {{ serviceContent?: { about?: import('./_inventory.mjs').RawAboutInfo } }} */
+    const vimClient = this.#vimClient
+    /** @type {import('./_inventory.mjs').RawAboutInfo} */
+    const about = vimClient.serviceContent?.about ?? {}
+
+    return buildInventory({
+      about,
+      datacenters,
+      clusters,
+      hosts,
+      datastores,
+      networks,
+      portgroups,
+      vms,
+      folders,
+      computeResources,
+    })
   }
 
   async getAllVmMetadata() {
@@ -573,21 +730,22 @@ export default class Esxi extends EventEmitter {
   }
 
   async getTransferableVmMetadata(vmId, { signal } = {}) {
-    const [config, runtime] = await Promise.all([
+    const [config, runtime, guestNics] = await Promise.all([
       this.#retrieveProperty('VirtualMachine', vmId, 'config', { signal }),
       this.#retrieveProperty('VirtualMachine', vmId, 'runtime', { signal }),
+      this.#getGuestNics(vmId, { signal }),
     ])
 
     const vmPathName = config.files.vmPathName
-    const matches = vmPathName.match(/^\[(.*)\] (.+\.vmx)$/)
-    if (matches === null) {
+    const vmxLocation = parseDatastorePath(vmPathName)
+    if (vmxLocation === undefined || !vmxLocation.path.endsWith('.vmx')) {
       // destructuring the null used to throw a TypeError naming nothing
       const error = new Error(`can't parse the path of the vmx of the VM ${vmId}: ${vmPathName}`)
       error.code = 'BAD_VMX_PATH'
       error.vmId = vmId
       throw error
     }
-    const [, dataStore, vmxPath] = matches
+    const { datastoreName: dataStore, path: vmxPath } = vmxLocation
 
     const res = await this.download(dataStore, vmxPath, { signal })
     const vmx = parseVmx(await res.text())
@@ -598,45 +756,66 @@ export default class Esxi extends EventEmitter {
     })
 
     const diskReferences = []
-    const networks = []
     let cdrom = false
 
     for (const key of Object.keys(vmx)) {
-      const channelMatches = key.match(/^(scsi|ide|ethernet|sata)[0-9]+$/)
+      const channelMatches = key.match(/^(scsi|ide|sata)[0-9]+$/)
       if (channelMatches === null) {
         continue
       }
       const channelType = channelMatches[1]
-      if (channelType === 'ide' || channelType === 'scsi' || channelType === 'sata' /* cdrom */) {
-        const diskChannel = vmx[key]
-        // the indexes of the channel are its own: iterating the compacted values used to label a
-        // channel holding only `scsi0:1` as `scsi0:0`, and `node` is the disk identity used to
-        // build the chains and to order the VBDs
-        for (const [diskIndex, disk] of Object.entries(diskChannel)) {
-          if (typeof disk !== 'object' || disk === null) {
-            continue
-          }
-          if (disk.deviceType?.match(/cdrom/i)) {
-            cdrom = true
-            continue
-          }
-          // can be something other than a disk, like a controller card
-          if (channelType === 'scsi' && disk.deviceType !== 'scsi-hardDisk') {
-            continue
-          }
-
-          diskReferences.push({ fileName: disk.fileName, node: `${key}:${diskIndex}` })
+      const diskChannel = vmx[key]
+      // the indexes of the channel are its own: iterating the compacted values used to label a
+      // channel holding only `scsi0:1` as `scsi0:0`, and `node` is the disk identity used to
+      // build the chains and to order the VBDs
+      for (const [diskIndex, disk] of Object.entries(diskChannel)) {
+        if (typeof disk !== 'object' || disk === null) {
+          continue
         }
-      } else if (channelType === 'ethernet') {
-        const ethernet = vmx[key]
+        // the keys of a vmx are case-insensitive: Veeam replicas write `devicetype` and `filename`
+        const {
+          devicetype: deviceType,
+          filename: fileName,
+          present,
+        } = Object.fromEntries(Object.entries(disk).map(([property, value]) => [property.toLowerCase(), value]))
+        // a removed device can leave its keys behind
+        if (present?.toUpperCase() === 'FALSE') {
+          continue
+        }
+        if (deviceType?.match(/cdrom/i)) {
+          cdrom = true
+          continue
+        }
+        // can be something other than a disk, like a controller card
+        if (channelType === 'scsi' && !deviceType?.match(/^scsi-hardDisk$/i)) {
+          continue
+        }
+        // an ide or sata disk may have no device type, but anything else is not a disk
+        if (deviceType !== undefined && !deviceType.match(/hardDisk$/i)) {
+          continue
+        }
+        if (fileName === undefined) {
+          continue
+        }
 
-        networks.push({
-          label: ethernet.networkName,
-          macAddress: ethernet.generatedAddress,
-          isGenerated: ethernet.addressType === 'generated',
-        })
+        diskReferences.push({ fileName, node: `${key}:${diskIndex}` })
       }
     }
+
+    // the cards are read from the devices and not from the vmx: they carry the key the inventory names
+    // them by, the vmx only has the address of a generated MAC, and lists the cards which are not present.
+    // In the whole `config` they are the `device` elements themselves, not wrapped in a `VirtualDevice`
+    // as the value of `config.hardware.device` is
+    const networks = parseDevices({ VirtualDevice: config.hardware?.device }).nics.map(
+      ({ key, label, macAddress, addressType, network, pciSlotNumber }) => ({
+        key,
+        label,
+        macAddress,
+        isGenerated: addressType === 'generated',
+        network,
+        pciSlotNumber,
+      })
+    )
     const inspect = fileName => this.#inspectVmdk(dataStores, dataStore, dirname(vmxPath), fileName, { signal })
 
     // one descriptor to download per disk: read serially, a long chain added a full round trip per
@@ -691,12 +870,38 @@ export default class Esxi extends EventEmitter {
       guestId: config.guestId,
       guestFullName: config.guestFullName,
       firmware: config.firmware === 'efi' ? 'uefi' : config.firmware, // bios or uefi
+      // unlike the moref, it survives the VM being unregistered and registered again
+      instanceUuid: config.instanceUuid,
+      secureBoot: isTrue(config.bootOptions?.efiSecureBootEnabled),
       powerState: runtime.powerState,
       snapshots,
       cdrom,
       disks,
       networks,
+      guestNics,
       vmId,
+    }
+  }
+
+  /**
+   * The addresses of the network cards as the guest sees them, while it runs with the VMware tools.
+   * Best effort: only used to carry a static network configuration over to XCP-ng.
+   *
+   * @param {string} vmId
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @returns {Promise<import('./_inventory.mjs').GuestNic[]>}
+   */
+  async #getGuestNics(vmId, { signal } = {}) {
+    try {
+      return parseGuestNics(await this.#retrieveProperty('VirtualMachine', vmId, 'guest.net', { signal }))
+    } catch (error) {
+      signal?.throwIfAborted()
+      // the property is absent when the guest does not run, or runs without the tools
+      if (error.code !== 'NO_PROPERTY') {
+        warn('failed to read the network cards of the guest', { error, vmId })
+      }
+      return []
     }
   }
 
@@ -819,6 +1024,85 @@ export default class Esxi extends EventEmitter {
   }
 
   /**
+   * Shuts the guest down cleanly through the VMware tools, and waits for the VM to be off.
+   *
+   * A power off is the guest losing power: Windows leaves its NTFS volumes dirty, which then cannot be
+   * written offline, e.g. by the repair ISO. The VM is powered off anyway when its tools do not run, when
+   * the guest refuses to shut down, or does not within `timeout`.
+   *
+   * @param {string} vmId - id of the VM, powered on
+   * @param {object} [options]
+   * @param {number} [options.timeout] - in ms, how long the guest is given to shut down
+   * @param {number} [options.pollInterval] - in ms, between two reads of the power state
+   * @param {AbortSignal} [options.signal]
+   * @returns {Promise<'shutdown' | 'powerOff'>} how the VM was stopped
+   */
+  async shutdown(vmId, { signal, timeout = 10 * 60e3, pollInterval = 5e3 } = {}) {
+    const toolsStatus = await this.#retrieveProperty('VirtualMachine', vmId, 'guest.toolsRunningStatus', {
+      signal,
+    }).catch(error => {
+      signal?.throwIfAborted()
+      warn('failed to read the state of the VMware tools', { error, vmId })
+    })
+
+    if (toolsStatus === 'guestToolsRunning') {
+      try {
+        // not a task: the call returns once the guest has been asked to shut down
+        await this.#vimClient.call('ShutdownGuest', { _this: vmId })
+        await this.#waitPoweredOff(vmId, { signal, timeout, pollInterval })
+        return 'shutdown'
+      } catch (error) {
+        signal?.throwIfAborted()
+        warn('the guest did not shut down, powering it off', { error, vmId })
+      }
+    } else {
+      info('the VMware tools do not run, powering the VM off', { toolsStatus, vmId })
+    }
+
+    try {
+      await this.powerOff(vmId, { signal })
+    } catch (error) {
+      signal?.throwIfAborted()
+      // the host refuses to power off a VM which is already off: the guest may have completed a shut
+      // down whose request failed on our side, or the VM may have been stopped since the caller read
+      // its power state, possibly long before
+      const powerState = await this.#retrieveProperty('VirtualMachine', vmId, 'runtime.powerState', { signal })
+      if (powerState === 'poweredOff') {
+        return 'shutdown'
+      }
+      throw error
+    }
+    return 'powerOff'
+  }
+
+  async #waitPoweredOff(vmId, { signal, timeout, pollInterval }) {
+    const deadline = Date.now() + timeout
+    for (;;) {
+      let powerState
+      try {
+        powerState = await this.#retrieveProperty('VirtualMachine', vmId, 'runtime.powerState', { signal })
+      } catch (error) {
+        // the guest keeps shutting down on the host: a transient failure of a single poll must not
+        // end in powering off a guest which is about to be off
+        if (!isRetryableError(error) || Date.now() >= deadline) {
+          throw error
+        }
+        warn('failed to read the power state of a VM, will poll again', { error, vmId })
+      }
+      if (powerState === 'poweredOff') {
+        return
+      }
+      if (Date.now() >= deadline) {
+        const error = new Error(`the VM ${vmId} is still running ${timeout}ms after its guest was asked to shut down`)
+        error.code = 'SHUTDOWN_TIMEOUT'
+        error.vmId = vmId
+        throw error
+      }
+      await delay(pollInterval, undefined, { signal })
+    }
+  }
+
+  /**
    * Powers on a VM, and waits for the hypervisor to have started it.
    *
    * @param {string} vmId - id of the VM
@@ -875,11 +1159,295 @@ export default class Esxi extends EventEmitter {
    * @returns {Promise<object>} the `info` of the successful task
    */
   async snapshot(vmId, name, description, { signal, timeout = 30 * 60e3 } = {}) {
+    // not `CreateSnapshotEx_Task`: it only exists since vSphere 8 (absent from the WSDL of older
+    // hosts), and its only addition, the quiesce spec, is not used
     return this.#runTask(
-      'CreateSnapshotEx_Task',
-      { _this: vmId, name, description, memory: false },
+      'CreateSnapshot_Task',
+      { _this: vmId, name, description, memory: false, quiesce: false },
       { signal, timeout }
     )
+  }
+
+  /**
+   * Removes a single snapshot, its children are kept, and consolidates its disks.
+   *
+   * @param {string} snapshotId - id of the snapshot, e.g. the `result` of {@link snapshot}
+   * @param {object} [options]
+   * @param {number} [options.timeout] - in ms
+   * @param {AbortSignal} [options.signal]
+   * @returns {Promise<object>} the `info` of the successful task
+   */
+  async removeSnapshot(snapshotId, { signal, timeout = 30 * 60e3 } = {}) {
+    return this.#runTask(
+      'RemoveSnapshot_Task',
+      { _this: snapshotId, removeChildren: false, consolidate: true },
+      { signal, timeout }
+    )
+  }
+
+  /**
+   * Turns the change tracking (CBT) of a VM on, when it is not already.
+   *
+   * The host only starts tracking when the disks are next opened, e.g. by a snapshot, running or
+   * not: until then it has no tracking file to answer from, and a snapshot taken before carries no
+   * `changeId`, no delta can be computed from it.
+   *
+   * @param {string} vmId - id of the VM
+   * @param {object} [options]
+   * @param {number} [options.timeout] - in ms
+   * @param {AbortSignal} [options.signal]
+   * @returns {Promise<boolean>} whether this call turned the tracking on
+   */
+  async enableChangeTracking(vmId, { signal, timeout = 5 * 60e3 } = {}) {
+    const enabled = await this.#retrieveProperty('VirtualMachine', vmId, 'config.changeTrackingEnabled', {
+      signal,
+    }).catch(error => {
+      // absent when the VM has never been tracked
+      if (error.code !== 'NO_PROPERTY') {
+        throw error
+      }
+    })
+    if (isTrue(enabled)) {
+      return false
+    }
+
+    await this.#runTask(
+      'ReconfigVM_Task',
+      { _this: vmId, spec: virtualMachineConfigSpec({ changeTrackingEnabled: true }) },
+      { signal, timeout }
+    )
+    info('change tracking enabled', { vmId })
+    return true
+  }
+
+  /**
+   * Attaches an existing vmdk to a VM, powered on or not, without ever writing to it.
+   *
+   * The disk is attached in `independent_nonpersistent` mode: the guest sees a writable disk, but its
+   * writes go to a redo log next to the VM, dropped on detach or power off. Whether the VM can open
+   * the file (datastore reachable from its host, file not locked by another running VM) is not
+   * checked here: the host refuses the reconfiguration and the task fails with its fault.
+   *
+   * Without a slot, the first free unit of the SCSI controllers of the VM is used, the controller
+   * sitting on the lowest bus first. Two concurrent attachments to the same VM may pick the same
+   * one, the second then fails.
+   *
+   * @param {string} vmId - id of the VM
+   * @param {string} fileName - datastore path of the descriptor, e.g. `[datastore1] vm/vm.vmdk`
+   * @param {object} [options]
+   * @param {number} [options.controllerKey] - key of the controller, with `unitNumber`
+   * @param {number} [options.unitNumber]
+   * @param {number} [options.timeout] - in ms
+   * @param {AbortSignal} [options.signal]
+   * @returns {Promise<{ controllerKey: number, deviceKey: number, unitNumber: number }>} what
+   * {@link detachDisk} expects
+   */
+  async attachDisk(vmId, fileName, { controllerKey, unitNumber, signal, timeout = 5 * 60e3 } = {}) {
+    if ((controllerKey === undefined) !== (unitNumber === undefined)) {
+      const error = new Error('controllerKey and unitNumber go together')
+      error.code = 'INVALID_SLOT'
+      throw error
+    }
+
+    const slot =
+      controllerKey === undefined
+        ? findFreeScsiSlot(await this.#retrieveProperty('VirtualMachine', vmId, 'config.hardware.device', { signal }))
+        : { controllerKey, unitNumber }
+    if (slot === undefined) {
+      const error = new Error(`no free SCSI slot on the VM ${vmId}`)
+      error.code = 'NO_FREE_SLOT'
+      error.vmId = vmId
+      throw error
+    }
+
+    await this.#runTask(
+      'ReconfigVM_Task',
+      {
+        _this: vmId,
+        spec: virtualMachineConfigSpec({
+          deviceChange: [
+            virtualDeviceConfigSpec({
+              operation: 'add',
+              // no `fileOperation`: the file already exists and must be used as is
+              device: virtualDisk({
+                // a negative key names a device which does not exist yet, the host assigns the real one
+                key: -1,
+                backing: virtualDiskFlatVer2BackingInfo({ fileName, diskMode: READ_ONLY_DISK_MODE }),
+                controllerKey: slot.controllerKey,
+                unitNumber: slot.unitNumber,
+                // mandatory in the schema, the host reads the capacity from the file
+                capacityInKB: 0,
+              }),
+            }),
+          ],
+        }),
+      },
+      { signal, timeout }
+    )
+
+    // the task does not tell which key the host assigned
+    const devices = await this.#retrieveProperty('VirtualMachine', vmId, 'config.hardware.device', { signal })
+    const attached = asArray(devices?.VirtualDevice).find(
+      device =>
+        isVirtualDisk(device) &&
+        Number(device.controllerKey) === slot.controllerKey &&
+        Number(device.unitNumber) === slot.unitNumber
+    )
+    if (attached === undefined || attached.backing?.fileName !== fileName) {
+      const error = new Error(`the disk ${fileName} is not on the VM ${vmId} after its attachment`)
+      error.code = 'DISK_NOT_ATTACHED'
+      error.vmId = vmId
+      throw error
+    }
+    info('disk attached', { fileName, vmId, ...slot })
+    return { ...slot, deviceKey: Number(attached.key) }
+  }
+
+  /**
+   * Whether a vmdk can be given to a VM by {@link attachDisk}, on any kind of datastore: local, shared
+   * or vSAN all come down to whether the host the VM runs on mounts the datastore.
+   *
+   * What is checked:
+   * - the datastore is accessible
+   * - the host of the VM mounts it, and can reach it
+   *
+   * The file itself is not looked at: its path comes from the inventory, and reading it could take
+   * a lock of its own. Nor is its lock: a disk of a snapshot or of a stopped VM can always be
+   * opened. A failure to ask the host is thrown, it is not an answer about the disk, and so is a
+   * path which is not a datastore path (`INVALID_PATH`) or on a datastore unknown to the host
+   * (`DATASTORE_NOT_FOUND`): it is a bug, or an inventory read before the datastore was added.
+   *
+   * @param {string} vmId - id of the VM
+   * @param {string} fileName - datastore path of the descriptor, e.g. `[datastore1] vm/vm.vmdk`
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @returns {Promise<AttachableDisk | UnattachableDisk>}
+   */
+  async checkDiskAttachable(vmId, fileName, { signal } = {}) {
+    await this.#connected
+    const { datastoreId, datastoreName } = this.#findDatastore(fileName)
+
+    const [hostId, summary, mounts] = await Promise.all([
+      this.#retrieveProperty('VirtualMachine', vmId, 'runtime.host', { signal }),
+      this.#retrieveProperty('Datastore', datastoreId, 'summary', { signal }),
+      this.#retrieveProperty('Datastore', datastoreId, 'host', { signal }),
+    ])
+
+    const datastoreType = summary?.type
+    const shared = isTrue(summary?.multipleHostAccess)
+    const unattachable = (code, reason) => ({ attachable: false, code, reason, datastoreType, shared })
+
+    if (!isTrue(summary?.accessible)) {
+      return unattachable(
+        'DATASTORE_INACCESSIBLE',
+        `the datastore ${datastoreName} is not accessible: ${summary?.inaccessibleReason ?? 'unknown reason'}`
+      )
+    }
+
+    if (!reachingHostIds(mounts).has(hostId)) {
+      // the reason of a host which mounts the datastore but cannot reach it
+      const mountInfo = asArray(mounts?.DatastoreHostMount).find(
+        ({ key }) => (key?.$value ?? key) === hostId
+      )?.mountInfo
+      return unattachable(
+        'DATASTORE_NOT_MOUNTED',
+        mountInfo === undefined
+          ? `the host ${hostId} of the VM ${vmId} does not mount the datastore ${datastoreName}`
+          : `the host ${hostId} of the VM ${vmId} cannot reach the datastore ${datastoreName}: ${mountInfo.inaccessibleReason ?? 'unknown reason'}`
+      )
+    }
+
+    return { attachable: true, datastoreType, shared }
+  }
+
+  /**
+   * The hosts on which a VM can be given every one of these disks by {@link attachDisk}.
+   *
+   * A host qualifies when it mounts, and can reach, the datastore of each disk. As in
+   * {@link checkDiskAttachable}, neither the files nor their locks are looked at. Whether the host is
+   * connected, or in maintenance, is not either: it only tells where the disks can be read from.
+   *
+   * @param {ReadonlyArray<string>} fileNames - datastore paths of the descriptors, e.g.
+   * `[datastore1] vm/vm.vmdk`
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @returns {Promise<string[]>} managed object references of the hosts, e.g. `host-12`. Empty when
+   * no host reaches all the datastores, which includes a datastore which is not accessible
+   */
+  async listHostsAbleToAttach(fileNames, { signal } = {}) {
+    await this.#connected
+
+    // the disks of a VM usually share a few datastores, each is only asked once
+    const datastoreIds = new Set(fileNames.map(fileName => this.#findDatastore(fileName).datastoreId))
+
+    if (datastoreIds.size === 0) {
+      // nothing to attach: any host will do
+      return Object.keys(await this.search('HostSystem', ['name']))
+    }
+
+    const reachingHostsByDatastore = []
+    await asyncEach(
+      datastoreIds,
+      async datastoreId => {
+        const [summary, mounts] = await Promise.all([
+          this.#retrieveProperty('Datastore', datastoreId, 'summary', { signal }),
+          this.#retrieveProperty('Datastore', datastoreId, 'host', { signal }),
+        ])
+        reachingHostsByDatastore.push(isTrue(summary?.accessible) ? reachingHostIds(mounts) : new Set())
+      },
+      { concurrency: DATASTORE_CONCURRENCY, signal }
+    )
+
+    const [first, ...others] = reachingHostsByDatastore
+    return [...first].filter(hostId => others.every(hostIds => hostIds.has(hostId)))
+  }
+
+  /**
+   * Detaches a disk from a VM, keeping its file.
+   *
+   * Any disk can be detached, not only one from {@link attachDisk}: removing the system disk of a
+   * running guest is the business of the caller. For a disk attached by {@link attachDisk}, the
+   * writes of the guest are dropped with it.
+   *
+   * @param {string} vmId - id of the VM
+   * @param {number} deviceKey - key of the VirtualDisk, as returned by {@link attachDisk}
+   * @param {object} [options]
+   * @param {number} [options.timeout] - in ms
+   * @param {AbortSignal} [options.signal]
+   * @returns {Promise<void>}
+   */
+  async detachDisk(vmId, deviceKey, { signal, timeout = 5 * 60e3 } = {}) {
+    const devices = await this.#retrieveProperty('VirtualMachine', vmId, 'config.hardware.device', { signal })
+    const disk = asArray(devices?.VirtualDevice).find(device => Number(device.key) === deviceKey)
+    if (!isVirtualDisk(disk)) {
+      const error = new Error(`the VM ${vmId} has no disk ${deviceKey}`)
+      error.code = 'NO_SUCH_DISK'
+      error.vmId = vmId
+      throw error
+    }
+
+    await this.#runTask(
+      'ReconfigVM_Task',
+      {
+        _this: vmId,
+        spec: virtualMachineConfigSpec({
+          deviceChange: [
+            virtualDeviceConfigSpec({
+              operation: 'remove',
+              // never a `fileOperation`: `destroy` would delete the file from the datastore
+              device: virtualDisk({
+                key: deviceKey,
+                controllerKey: Number(disk.controllerKey),
+                unitNumber: Number(disk.unitNumber),
+                capacityInKB: Number(disk.capacityInKB ?? 0),
+              }),
+            }),
+          ],
+        }),
+      },
+      { signal, timeout }
+    )
+    info('disk detached', { deviceKey, fileName: disk.backing?.fileName, vmId })
   }
 
   /**
@@ -956,10 +1524,10 @@ export default class Esxi extends EventEmitter {
   }
 
   /**
-   * SHA-1 fingerprint of the certificate of the host, as the vddk library expects it.
+   * SHA-256 fingerprint of the certificate of the host, as vectura's `--thumbprint` expects it.
    *
-   * Memoized: it used to be computed again for every nbdkit server, with two openssl processes
-   * every time.
+   * Memoized: it used to be computed again for every disk export, with two openssl processes every
+   * time.
    *
    * @returns {Promise<string>}
    */
@@ -978,186 +1546,38 @@ export default class Esxi extends EventEmitter {
   }
 
   /**
-   * Starts an nbdkit server exporting a disk of a VM, or shares the one already serving it.
+   * Settings of an `NbdStdioClient` reading one disk of a VM through vectura.
    *
-   * The server is stopped when the disposable is disposed, and a server shared by several callers
-   * survives until the last of them disposes: the caller no longer has to name it again, with the
-   * exact same options, to stop it.
+   * Nothing is started here: `vectura serve` speaks NBD on its own standard streams, so one process
+   * serves exactly one client, and the client is what spawns it, kills it on `disconnect()` and
+   * restarts it when a read is retried. The caller passes these settings, and `NbdStdioClient` as
+   * the `ClientClass`, to `NbdDisk`.
    *
    * @param {string} vmId
    * @param {string} diskPath - `[datastore] dir/disk.vmdk`
    * @param {object} [options]
-   * @param {string} [options.compression]
-   * @param {boolean} [options.singleLink] - export the top delta only
-   * @param {number} [options.threads]
-   * @returns {Promise<Disposable<{ died: Promise<object>, nbdInfos: object, process: object }>>}
+   * @param {string} [options.compression] - `skipz`, `zlib` or `none`, vectura defaults to `skipz`
+   * @param {number} [options.depth] - host reads in flight, 1 to 32, vectura defaults to 16
+   * @returns {Promise<{ args: Array<string>, command: string, env: object, exportname: string }>}
    */
-  async getNbdServer(vmId, diskPath, { compression = 'fastlz', singleLink = false, threads = 1 } = {}) {
-    const key = nbdServerKey(vmId, diskPath, { compression, singleLink, threads })
-
-    let entry = this.#nbdServers.get(key)
-    if (entry === undefined) {
-      // the promise is memoized, not its result: the previous implementation had six await points
-      // between the check and the registration, so two concurrent calls spawned two servers and
-      // orphaned the first one
-      entry = { pending: this.#spawnNbdKitProcess(vmId, diskPath, { compression, singleLink, threads }), users: 0 }
-      this.#nbdServers.set(key, entry)
-
-      // neither a failed spawn nor a dead server must be handed out to the next caller
-      const forget = () => {
-        if (this.#nbdServers.get(key) === entry) {
-          this.#nbdServers.delete(key)
-        }
-      }
-      entry.pending.then(server => server.died.then(forget), forget)
-    }
-
-    entry.users += 1
-
-    let server
-    try {
-      server = await entry.pending
-    } catch (error) {
-      entry.users -= 1
-      throw error
-    }
-
-    // `Disposable` refuses a second disposal itself, so this runs exactly once per caller
-    const dispose = async () => {
-      entry.users -= 1
-      // `close()` stops every server left, a disposal after it has nothing to do
-      if (entry.users === 0 && this.#nbdServers.get(key) === entry) {
-        await this.#killNbdServerByKey(key)
-      }
-    }
-
-    return new Disposable(dispose, server)
-  }
-
-  async #spawnNbdKitProcess(vmId, diskPath, { compression, singleLink, threads }) {
-    const thumbprint = await this.getServerThumbprint()
-    const port = await findFreePort()
-    const tmpDir = await fs.mkdtemp(join(tmpdir(), 'xo-server'))
-    const passFile = join(tmpDir, 'params')
-    const outFd = await fs.open(join(tmpDir, 'stdout'), 'a')
-    const errFd = await fs.open(join(tmpDir, 'stderr'), 'a')
-    // the file holds a password, and only the directory was protecting it
-    await fs.writeFile(passFile, this.#password, { mode: 0o600 })
-
-    const args = formatNbdkitArgs({
-      compression,
-      diskPath,
-      host: this.#host,
-      libdir: VDDK_LIB_PATH,
-      passFile,
-      port,
-      singleLink,
-      threads,
-      thumbprint,
-      user: this.#user,
-      vmId,
-    })
-
-    const nbdKitProcess = this.#spawn('nbdkit', args, {
-      cwd: tmpDir,
-      env: {
-        ...process.env,
-        LD_LIBRARY_PATH: `${VDDK_LIB_PATH}/lib64`,
-      },
-    })
-    nbdKitProcess.stdout.pipe(outFd.createWriteStream())
-    nbdKitProcess.stderr.pipe(errFd.createWriteStream())
-    info(`nbdkit logs of ${diskPath} are in ${tmpDir}`)
-
-    // `error` is emitted when the binary is missing: without a listener, it is an uncaught event
-    // which terminates the whole process
-    const died = new Promise(resolve => {
-      nbdKitProcess.once('error', error => resolve({ error }))
-      nbdKitProcess.once('exit', (code, signal) => resolve({ code, signal }))
-    })
-
-    died.then(async ({ code, error, signal }) => {
-      await Promise.all([outFd.close().catch(noop), errFd.close().catch(noop)])
-      if (error !== undefined) {
-        warn('nbdkit could not be started', { args, error, tmpDir })
-      } else if (code !== 0) {
-        warn(`nbdkit server process exited with code ${code} ,detailed logs are in ${tmpDir}/stderr `, { signal })
-      } else {
-        // nothing to look at, the logs would pile up in the temporary directory
-        await fs.rm(tmpDir, { force: true, recursive: true }).catch(noop)
-      }
-    })
-
-    // the readiness of the server and its death are racing: nbdkit exits on a bad thumbprint or a
-    // missing library, and waiting for the port would then burn the whole timeout
-    const failed = died.then(({ code, error }) => {
-      if (error !== undefined) {
-        // the spawn itself failed, and its own code already says why, e.g. `ENOENT` when nbdkit is
-        // not installed
-        throw error
-      }
-      const exited = new Error(
-        `nbdkit exited with code ${code} before being ready, detailed logs are in ${tmpDir}/stderr`
-      )
-      exited.code = 'NBDKIT_EXITED'
-      throw exited
-    })
-    failed.catch(noop) // the race is usually won by the readiness of the server
-
-    const readiness = new AbortController()
-    try {
-      await Promise.race([waitForPort(port, { signal: readiness.signal, timeout: NBDKIT_READY_TIMEOUT }), failed])
-    } catch (error) {
-      await this.#killNbdServer({ died, process: nbdKitProcess }, diskPath).catch(noop)
-      throw error
-    } finally {
-      // losing the race must not leave a probe running until its own timeout
-      readiness.abort()
-      // nbdkit reads the password once, while configuring its plugin, which is done by the time it
-      // listens
-      await fs.unlink(passFile).catch(error => warn('failed to remove the password file', { error, passFile }))
-    }
-
+  async getVecturaSpawnSettings(vmId, diskPath, { compression, depth } = {}) {
     return {
-      died,
-      nbdInfos: { address: '127.0.0.1', port, exportname: diskPath },
-      process: nbdKitProcess,
+      command: VECTURA_BIN,
+      args: formatVecturaArgs({
+        compression,
+        depth,
+        diskPath,
+        host: this.#host,
+        thumbprint: await this.getServerThumbprint(),
+        user: this.#user,
+        vmId,
+      }),
+      // vectura reads the password from there and nowhere else: never a flag, never a file, so it
+      // cannot be read from the command line of the process
+      env: { ...process.env, VECTURA_PASSWORD: this.#password },
+      // vectura serves a single unnamed export, the disk is already named by `--disk`
+      exportname: '',
     }
-  }
-
-  async #killNbdServer(server, label) {
-    const { died, process: nbdKitProcess } = server
-    if (nbdKitProcess.exitCode !== null || nbdKitProcess.signalCode !== null) {
-      return
-    }
-    nbdKitProcess.kill()
-    try {
-      await pTimeout.call(died, NBDKIT_KILL_TIMEOUT)
-    } catch (error) {
-      warn('nbdkit did not exit, killing it', { error, label, pid: nbdKitProcess.pid })
-      nbdKitProcess.kill('SIGKILL')
-      await died
-    }
-  }
-
-  async #killNbdServerByKey(key) {
-    const entry = this.#nbdServers.get(key)
-    if (entry === undefined) {
-      warn(`nbdkit server ${key} was already killed`)
-      return
-    }
-    // the entry used to be left in place, so the next spawn handed out a dead process listening on
-    // nothing
-    this.#nbdServers.delete(key)
-
-    let server
-    try {
-      server = await entry.pending
-    } catch {
-      // the spawn failed, there is nothing left to kill
-      return
-    }
-    await this.#killNbdServer(server, key)
   }
 
   /**
@@ -1324,10 +1744,53 @@ export default class Esxi extends EventEmitter {
   }
 
   /**
+   * Whether the change tracking of a VM already answers for every disk a transfer would read, in
+   * which case no snapshot is needed to start it.
+   *
+   * - powered on: the disks are read up to the current snapshot, which must have recorded a
+   *   `changeId` for each of them, the precondition of the delta which follows
+   * - powered off: the host is asked for every used block of each disk. It answers the same
+   *   FileFault whether the tracking was never started, or reset: a snapshot cures both
+   *
+   * An independent disk is left out: it is never snapshotted, so a snapshot cannot start its tracking.
+   *
+   * @param {string} vmId - id of the VM, its change tracking enabled
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @returns {Promise<boolean>}
+   */
+  async isChangeTrackingReady(vmId, { signal } = {}) {
+    const { currentSnapshotId, devices, powerState, snapshotDevices } = await this.getChangeTracking(vmId, { signal })
+    const isSnapshotted = device => isVirtualDisk(device) && !device.backing?.diskMode?.startsWith('independent')
+
+    if (powerState !== 'poweredOff') {
+      if (currentSnapshotId === undefined) {
+        // a powered on VM can only be asked through a snapshot
+        return false
+      }
+      const snapshotDisks = asArray(snapshotDevices.get(currentSnapshotId)?.VirtualDevice).filter(isSnapshotted)
+      return snapshotDisks.every(disk => disk.backing?.changeId !== undefined)
+    }
+
+    for (const disk of asArray(devices?.VirtualDevice).filter(isSnapshotted)) {
+      signal?.throwIfAborted()
+      try {
+        // the first answer is enough: a disk which is not tracked fails at once, no need to walk it
+        await this.#queryChangedDiskAreas(vmId, { changeId: '*', deviceKey: Number(disk.key), startOffset: 0 })
+      } catch (error) {
+        signal?.throwIfAborted()
+        info('the change tracking does not answer for a disk', { deviceKey: disk.key, error, vmId })
+        return false
+      }
+    }
+    return true
+  }
+
+  /**
    * Blocks of a disk to read, from the change tracking of the host.
    *
-   * Needs no nbdkit server, no vddk library and no nbdinfo: one call answers from the `-ctk.vmdk`
-   * the host maintains. Two questions, the same call:
+   * Needs nothing installed and no disk export: one call answers from the `-ctk.vmdk` the host
+   * maintains. Two questions, the same call:
    * - without `baseDiskPath`, every block the disk has ever used, across the whole chain
    * - with it, only the blocks written since the disk a previous import already read
    *
@@ -1432,37 +1895,6 @@ export default class Esxi extends EventEmitter {
     return areas
   }
 
-  async #getDataMapFromVddk(vmId, datastoreName, diskPath, signal) {
-    return Disposable.use(
-      this.getNbdServer(vmId, `[${datastoreName}] ${diskPath}`, { singleLink: true }),
-      async ({ nbdInfos }) => {
-        const start = Date.now()
-        info('nbd server for data map spawned')
-        signal?.throwIfAborted()
-
-        // the client is built here, and not before the server: a spawn which failed used to leave
-        // it undefined, and the `TypeError` of `nbdClient.disconnect()` replaced the real error,
-        // feeding the fallback with a misleading cause
-        const nbdClient = new NbdClient(nbdInfos)
-        try {
-          await nbdClient.connect()
-
-          info('nbd client for data map connected')
-
-          const dataMap = await nbdClient.getMap(signal)
-
-          info(
-            `got the data map of the single disk in ${Math.round((Date.now() - start) / 1000)} seconds ,${dataMap.length} blocks`
-          )
-
-          return dataMap
-        } finally {
-          await nbdClient.disconnect().catch(error => warn('error while disconnecting the nbd client', { error }))
-        }
-      }
-    )
-  }
-
   async #readRange(datastoreName, path, start, length, signal) {
     // an HTTP range is inclusive: asking for `0-512` reads 513 bytes
     const res = await this.download(datastoreName, path, { range: `${start}-${start + length - 1}`, signal })
@@ -1502,8 +1934,9 @@ export default class Esxi extends EventEmitter {
    * Blocks of a disk which hold data, used to read only what the disk uses.
    *
    * The change tracking of the host answers both questions and is asked first: it is a documented
-   * call every backup product has leaned on for years, where the map read through the vddk needs
-   * an nbdkit server, the vddk library and nbdinfo, all version-coupled.
+   * call every backup product has leaned on for years. When it refuses, the metadata of the delta
+   * is read straight from the datastore, which is the only other source left — vectura serves the
+   * disk and nothing else, there is no block map to ask it for.
    *
    * @param {string} vmId
    * @param {string} datastoreName
@@ -1530,19 +1963,12 @@ export default class Esxi extends EventEmitter {
     }
 
     if (baseDiskPath === undefined) {
-      // the other two sources describe a single link of the chain, which is not the disk being
-      // read: handing one of them over as the map of a whole disk would drop everything the
-      // parents hold. Reading the disk is the only other answer
+      // the metadata of a delta describes a single link of the chain, which is not the disk being
+      // read: handing it over as the map of a whole disk would drop everything the parents hold.
+      // Reading the disk is the only other answer
       return undefined
     }
 
-    try {
-      // We await the result of getDataMapFromVddk so we can catch errors and fallback to the direct metadata reading.
-      return await this.#getDataMapFromVddk(vmId, datastoreName, diskPath, signal)
-    } catch (error) {
-      signal?.throwIfAborted()
-      warn('error while getting datamap from vddk, fall back to a direct metadata reading', { error })
-      return this.#getDataMapFromCowd(datastoreName, diskPath, signal)
-    }
+    return this.#getDataMapFromCowd(datastoreName, diskPath, signal)
   }
 }

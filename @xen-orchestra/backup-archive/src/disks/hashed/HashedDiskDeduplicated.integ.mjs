@@ -55,7 +55,7 @@ test('a full disk round trips, and duplicate payloads are stored once', async ()
     }
 
     assert.equal(disk.getBlockIndexes().length, BLOCK_COUNT)
-    assert.equal(disk.getSizeOnDisk(), BLOCK_COUNT * BLOCK_SIZE)
+    assert.equal(disk.getStreamSize(), BLOCK_COUNT * BLOCK_SIZE)
 
     // the repeated payloads share a hash, so they share a file
     assert.equal(disk.getBlockHashAt(0), disk.getBlockHashAt(UNIQUE_PAYLOADS))

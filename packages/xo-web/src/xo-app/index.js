@@ -467,7 +467,7 @@ export default class XoApp extends Component {
               {plan !== 'Community' && registerNeeded && (
                 <div className='alert alert-danger mb-0'>
                   {_('notRegisteredDisclaimerInfo')}{' '}
-                  <a href='https://xen-orchestra.com/#!/signup' rel='noopener noreferrer' target='_blank'>
+                  <a href='https://account.vates.tech/' rel='noopener noreferrer' target='_blank'>
                     {_('notRegisteredDisclaimerCreateAccount')}
                   </a>{' '}
                   <Link to='/xoa/update'>{_('notRegisteredDisclaimerRegister')}</Link>

@@ -2,6 +2,8 @@ import {
   type FrontXoNetwork,
   useXoNetworkCollection,
 } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
+import { getNetworkStatus } from '@/modules/network/utils/xo-network.util.ts'
+import { useXoPifCollection } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
 import type { FrontXoPool } from '@/modules/pool/remote-resources/use-xo-pool-collection.ts'
 import {
   type BaseVifFormData,
@@ -10,11 +12,13 @@ import {
 } from '@/modules/vif/form/use-vif-form-base.ts'
 import type { NewVifPayload } from '@/modules/vif/jobs/xo-vif-create.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
-import { mergeValidationConfigs, required } from '@core/packages/form-validation'
+import { objectIcon } from '@core/icons'
+import { mergeValidationConfigs, required, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { useArrayFilter } from '@vueuse/shared'
 import { type MaybeRefOrGetter, reactive, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 export type NewVifFormData = BaseVifFormData & {
   network: FrontXoNetwork['id'] | undefined
@@ -27,7 +31,10 @@ export function useNewVifForm(
   const vmId = toComputed(rawVmId)
   const poolId = toComputed(rawPoolId)
 
+  const { t } = useI18n()
+
   const { networks } = useXoNetworkCollection()
+  const { getPifsByIds } = useXoPifCollection()
 
   const poolNetworks = useArrayFilter(networks, network => network.$pool === poolId.value)
 
@@ -44,7 +51,7 @@ export function useNewVifForm(
     mergeValidationConfigs<BaseVifFormData, NewVifFormData>(useVifFormBaseValidation(), {
       errors: {
         onSubmit: () => ({
-          network: { required },
+          network: { required: withMessage(required, () => t('network-required')) },
         }),
       },
     })
@@ -56,6 +63,7 @@ export function useNewVifForm(
     option: {
       label: 'name_label',
       value: 'id',
+      properties: network => ({ icon: objectIcon('network', getNetworkStatus(getPifsByIds(network.PIFs))) }),
     },
   })
 

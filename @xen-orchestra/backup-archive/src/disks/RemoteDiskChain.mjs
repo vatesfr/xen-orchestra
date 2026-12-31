@@ -190,6 +190,14 @@ export class RemoteDiskChain extends RemoteDisk {
   }
 
   /**
+   * @param {RemoteDisk} childDisk
+   * @returns {Promise<boolean>} mergeMovesBlocks
+   */
+  async mergeMovesBlocks(childDisk) {
+    throw new Error(`Can't merge block into a disk chain`)
+  }
+
+  /**
    * @returns {object}
    */
   getMetadata() {
@@ -202,6 +210,24 @@ export class RemoteDiskChain extends RemoteDisk {
    */
   async flushMetadata(childDisk) {
     throw new Error(`Can't flush metadata on a disk chain`)
+  }
+
+  /**
+   * Write the disk size to its size.json metadata file, if it is known.
+   *
+   * @returns  {Promise<void>}
+   */
+  async saveSizeOnDisk() {
+    throw new Error(`Can't save size on disk on a disk chain`)
+  }
+
+  /**
+   * Returns the space used by the data and undefined if unknown
+   *
+   * @returns  {Promise<number|undefined>}
+   */
+  async readSizeOnDisk() {
+    throw new Error(`Can't get size on disk on a disk chain`)
   }
 
   /**

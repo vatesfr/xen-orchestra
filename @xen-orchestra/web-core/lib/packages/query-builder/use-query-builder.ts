@@ -19,11 +19,11 @@ export function useQueryBuilder(
       const parsed = parse(filter.value)
       rootNode.value = handleNode({ node: parsed, negate: false, schema: schema.value })
     } catch {
-      return undefined
+      rootNode.value = undefined
     }
   }
 
-  watch(filter, () => generateRootNode(), { immediate: true })
+  watch([filter, schema], () => generateRootNode(), { immediate: true })
 
   const isUsable = computed(() => rootNode.value !== undefined)
 

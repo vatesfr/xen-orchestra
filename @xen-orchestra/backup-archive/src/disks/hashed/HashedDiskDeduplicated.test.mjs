@@ -215,7 +215,7 @@ describe('HashedDiskDeduplicated', () => {
     assert.equal(disk.getPath(), `/${diskPath}`, 'paths are normalized on the way in')
     assert.equal(disk.isDifferencing(), false)
     assert.deepEqual(disk.getBlockIndexes(), [])
-    assert.equal(disk.getSizeOnDisk(), 0)
+    assert.equal(disk.getStreamSize(), 0)
     assert.equal(disk.hasBlock(0), false)
   })
 
@@ -250,7 +250,7 @@ describe('HashedDiskDeduplicated', () => {
     assert.equal(await countBlockFiles(), 2, '3 writes, 2 unique payloads')
 
     // virtual usage, not the deduplicated footprint
-    assert.equal(disk.getSizeOnDisk(), 3 * BLOCK_SIZE)
+    assert.equal(disk.getStreamSize(), 3 * BLOCK_SIZE)
   })
 
   test('rejects a block that is not exactly blockSize, and an unallocated read', async () => {

@@ -12,6 +12,7 @@ import {
   getDefaultSchedule,
   getRequiredEnv,
   getScheduleKey,
+  TEMPORARY_SCHEDULE_ID,
 } from '../utils/index.js'
 import { assertBackupSuccess, assertRepositoryEmpty, resolveOrCreateBackupRepository } from '../utils/backupUtils.js'
 import { setup, teardown } from './setup.js'
@@ -27,6 +28,8 @@ const skip =
     : 'HBD_BACKUP_REPOSITORY_NAME and HBD_BACKUP_REPOSITORY_URL are not set'
 
 const RETENTION = 2
+// a run with a health check restores the whole disk: much longer than the default 5 minutes on a slow link
+const JOB_TIMEOUT = 60 * 60 * 1000
 
 /**
  * Every file below `dir`, relative to the remote root
@@ -93,7 +96,7 @@ describe('Backup on a hbd (deduplicated) repository', { skip }, () => {
     const name = generateBackupJobName()
     const config = backupConfig(name, getDefaultSchedule(), vm, repository, options)
     config.mode = mode
-    config.settings[''].exportRetention = RETENTION
+    config.settings[TEMPORARY_SCHEDULE_ID].exportRetention = RETENTION
 
     const jobId = await dispatchClient.backup.createBackupJob(config)
     tracker.trackResource('backupJob', jobId, { name, mode })
@@ -102,7 +105,7 @@ describe('Backup on a hbd (deduplicated) repository', { skip }, () => {
     tracker.trackResource('schedule', scheduleKey, { name, backupJobId: jobId })
 
     return async context => {
-      const result = await dispatchClient.backup.runJobAndGetLog(jobId, scheduleKey)
+      const result = await dispatchClient.backup.runJobAndGetLog(jobId, scheduleKey, { timeout: JOB_TIMEOUT })
       assertBackupSuccess(result, context)
       return result
     }
@@ -116,8 +119,16 @@ describe('Backup on a hbd (deduplicated) repository', { skip }, () => {
       mode,
       sourceRemote: source.id,
       remotes: { [destination.id]: {} },
-      schedules: { '': getDefaultSchedule() },
-      settings: { '': { exportRetention: RETENTION, mergeBackupsSynchronously: true, bypassVdiChainsCheck: true } },
+      schedules: { [TEMPORARY_SCHEDULE_ID]: getDefaultSchedule() },
+      settings: {
+        // general settings left empty, the settings go to the schedule
+        '': {},
+        [TEMPORARY_SCHEDULE_ID]: {
+          exportRetention: RETENTION,
+          mergeBackupsSynchronously: true,
+          bypassVdiChainsCheck: true,
+        },
+      },
     })
     tracker.trackResource('backupJob', jobId, { name, mode, type: 'mirrorBackup' })
     const scheduleKey = getScheduleKey(await dispatchClient.backup.details(jobId))
@@ -125,7 +136,7 @@ describe('Backup on a hbd (deduplicated) repository', { skip }, () => {
     tracker.trackResource('schedule', scheduleKey, { name, backupJobId: jobId })
 
     return async context => {
-      const result = await dispatchClient.backup.runMirrorJobAndGetLog(jobId, scheduleKey)
+      const result = await dispatchClient.backup.runJobAndGetLog(jobId, scheduleKey, { timeout: JOB_TIMEOUT })
       assertBackupSuccess(result, context)
       return result
     }
