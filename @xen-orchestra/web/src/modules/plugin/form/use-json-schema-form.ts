@@ -58,6 +58,8 @@ export function useJsonSchemaForm(
         return { fieldMessage: t('form:error:required'), message: t('form:error:field-required', { field }) }
       case 'integer':
         return { fieldMessage: t('form:error:integer'), message: t('form:error:field-integer', { field }) }
+      case 'numeric':
+        return { fieldMessage: t('form:error:numeric'), message: t('form:error:field-numeric', { field }) }
       case 'minimum':
         return {
           fieldMessage: t('form:error:minimum', { min: error.limit }),

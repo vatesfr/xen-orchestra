@@ -2,7 +2,7 @@ import { vifMacAddress } from '@/modules/vif/form/vif-mac-address.rule.ts'
 import type { Vdi, Vif, VmState } from '@/modules/vm/types/new-xo-vm.type.ts'
 import { getAllVdis } from '@/modules/vm/utils/new-vm.util.ts'
 import type { InputWrapperMessage } from '@core/components/input-wrapper/VtsInputWrapper.vue'
-import { required, requiredIf, useFormValidation, withMessage } from '@core/packages/form-validation'
+import { decimal, integer, required, requiredIf, useFormValidation, withMessage } from '@core/packages/form-validation'
 import { focusField } from '@core/utils/focus-field.util.ts'
 import { toDangerMessage } from '@core/utils/input-wrapper-message.util.ts'
 import { objectEntries } from '@core/utils/object.util.ts'
@@ -111,6 +111,8 @@ export function useNewVmFormValidation(vmState: VmState, undersizedVdis: MaybeRe
     template: useId(),
     iso: useId(),
     name: useId(),
+    vCPU: useId(),
+    ram: useId(),
     vifs: useId(),
     vdis: useId(),
   }
@@ -140,6 +142,8 @@ export function useNewVmFormValidation(vmState: VmState, undersizedVdis: MaybeRe
 
   const configurationFields = reactive({
     name: toRef(vmState, 'name'),
+    vCPU: toRef(vmState, 'vCPU'),
+    ram: toRef(vmState, 'ram'),
     iso: toRef(vmState, 'selectedVdi'),
   })
 
@@ -156,6 +160,8 @@ export function useNewVmFormValidation(vmState: VmState, undersizedVdis: MaybeRe
       errors: {
         onSubmit: () => ({
           name: { required },
+          vCPU: { required, integer },
+          ram: { decimal },
           iso: {
             requiredIf: withMessage(
               requiredIf(() => vmState.installMode === 'cdrom'),

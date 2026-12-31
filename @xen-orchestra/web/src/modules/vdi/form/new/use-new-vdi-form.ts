@@ -1,7 +1,7 @@
 import type { NewVdiPayload, VdiBasePayload } from '@/modules/vdi/jobs/xo-vdi-create.job.ts'
 import type { FrontXoVm } from '@/modules/vm/remote-resources/use-xo-vm-collection.ts'
 import { ONE_GB } from '@/shared/constants.ts'
-import { minValue, required, withMessage } from '@core/packages/form-validation'
+import { decimal, minValue, required, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { DOMAIN_TYPE } from '@vates/types'
@@ -31,6 +31,7 @@ export function useNewVdiForm(rawVm: MaybeRefOrGetter<FrontXoVm | undefined>) {
       onSubmit: () => ({
         allocatedSpace: {
           required: withMessage(required, () => t('allocated-space-required')),
+          decimal,
           minValue: minValue(1),
         },
       }),

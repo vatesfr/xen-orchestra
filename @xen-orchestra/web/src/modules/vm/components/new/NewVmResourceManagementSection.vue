@@ -1,12 +1,12 @@
 <template>
   <NewVmSection :title="t('resource-management')" class="new-vm-resource-management-section">
     <div class="fields" :class="{ mobile: uiStore.isSmall }">
-      <VtsInputWrapper :label="t('vcpus')">
-        <UiInput v-model.number="vmState.vCPU" type="number" accent="neutral" />
+      <VtsInputWrapper :id="fieldIds.vCPU" :label="t('vcpus')" :message="errorMessages.vCPU">
+        <UiInput v-model="vmState.vCPU" type="number" accent="neutral" />
       </VtsInputWrapper>
       <!-- TODO remove (GB) when we can use new selector -->
-      <VtsInputWrapper :label="`${t('ram')} (GB)`">
-        <UiInput v-model.number="ramInGiB" type="number" accent="neutral" />
+      <VtsInputWrapper :id="fieldIds.ram" :label="`${t('ram')} (GB)`" :message="errorMessages.ram">
+        <UiInput v-model="ramInGiB" type="number" accent="neutral" />
       </VtsInputWrapper>
       <VtsInputWrapper :label="t('topology')">
         <UiInput v-model.trim="vmState.topology" accent="neutral" readonly />
@@ -29,7 +29,7 @@ const { t } = useI18n()
 
 const uiStore = useUiStore()
 
-const { vmState } = useNewVmForm()
+const { vmState, errorMessages, fieldIds } = useNewVmForm()
 
 const ramInGiB = computed({
   get: () => bytesToGiB(vmState.ram),

@@ -1,11 +1,12 @@
-import { applyIf, minValue, queryFilter, requiredIf, withMessage } from '@core/packages/form-validation'
+import { and, applyIf, decimal, minValue, queryFilter, requiredIf, withMessage } from '@core/packages/form-validation'
 import { useI18n } from 'vue-i18n'
 
 export function useBackupJobFormRules() {
   const { t } = useI18n()
 
   function atLeast(min: number, isActive: () => boolean) {
-    return withMessage(applyIf(isActive, minValue(min)), () => t('must-be-at-least-n', { n: min }))
+    // `minValue` alone accepts `NaN`, the value of a number input holding invalid text
+    return withMessage(applyIf(isActive, and(decimal, minValue(min))), () => t('must-be-at-least-n', { n: min }))
   }
 
   function calendarRules(isActive: () => boolean, getWeekDays: () => number[]) {

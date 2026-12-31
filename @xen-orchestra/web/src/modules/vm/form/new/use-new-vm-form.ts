@@ -91,7 +91,8 @@ function createNewVmForm() {
     vmState.existingVdis.flatMap(vdi => {
       const minSize = defaultExistingVdis.value.find(existingVdi => existingVdi.id === vdi.id)?.size
 
-      return minSize !== undefined && vdi.size < minSize ? [{ key: vdi.key, minSize }] : []
+      // Not `vdi.size < minSize`: it is false for `NaN`, the size of a disk left empty or holding invalid text
+      return minSize !== undefined && !(vdi.size >= minSize) ? [{ key: vdi.key, minSize }] : []
     })
   )
 

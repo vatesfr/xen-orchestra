@@ -43,6 +43,26 @@ describe('UiInput', () => {
   })
 
   it.each([
+    { label: 'a number', typed: '12.5', expected: 12.5 },
+    { label: 'undefined when it is cleared', typed: '', expected: undefined },
+    { label: 'NaN when the text is not a number', typed: '1e', expected: NaN },
+  ])('updates the model of a number input with $label', async ({ typed, expected }) => {
+    const wrapper = mountField(UiInput, { type: 'number', modelValue: 5 })
+
+    expect(await setFieldValue(wrapper, 'input', typed)).toEqual([[expected]])
+  })
+
+  it('keeps the invalid text typed in a number input', async () => {
+    const wrapper = mountField(UiInput, { type: 'number', modelValue: undefined })
+    const input = wrapper.get('input').element
+    const setValue = vi.spyOn(input, 'value', 'set')
+
+    await wrapper.setProps({ modelValue: NaN, selected: true })
+
+    expect(setValue).not.toHaveBeenCalled()
+  })
+
+  it.each([
     { label: 'not clearable', props: { clearable: false } },
     { label: 'empty', props: { clearable: true, modelValue: '' } },
     { label: 'disabled', props: { clearable: true, disabled: true } },

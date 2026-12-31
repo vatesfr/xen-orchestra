@@ -2,7 +2,7 @@ import { useBackupJobFormRules } from '@/modules/backup-job/composables/use-back
 import type { BackupJobFormOption } from '@/modules/backup-job/types/backup-job-form.type.ts'
 import { useScheduleCalendarOptions } from '@/modules/schedule/composables/use-schedule-calendar-options.composable.ts'
 import { useVmTags } from '@/modules/vm/composables/use-vm-tags.composable.ts'
-import { required, requiredIf, withMessage } from '@core/packages/form-validation'
+import { decimal, integer, required, requiredIf, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
 import { toComputed } from '@core/utils/to-computed.util.ts'
 import { computed, type MaybeRefOrGetter, reactive } from 'vue'
@@ -64,7 +64,9 @@ export function useBackupJobTransferForm(
   const { useField, useFormSelect, useSelect, validate, reset } = useValidatedForm(formData, {
     errors: {
       onSubmit: () => ({
+        maxExportRate: { decimal },
         concurrency: {
+          integer,
           required: withMessage(required, () => t('vm-read-concurrency-mandatory')),
         },
         nbdConcurrency: {

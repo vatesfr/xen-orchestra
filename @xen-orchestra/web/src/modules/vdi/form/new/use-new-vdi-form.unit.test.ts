@@ -24,6 +24,7 @@ describe('allocatedSpaceBindings', () => {
 describe('validate', () => {
   it.each([
     ['a missing allocated space', undefined, 'allocated-space-required', {}],
+    ['an allocated space that is not a number', NaN, 'form:error:numeric', {}],
     ['an allocated space under 1 GiB', 0, 'form:error:minimum', { min: 1 }],
   ])('rejects %s and reports it on the field', async (_, allocatedSpace, key, params) => {
     const form = mountNewVdiForm({ allocatedSpace })

@@ -128,6 +128,10 @@ describe('getInvalidFields', () => {
       expect(getErrors({ port })).toEqual([])
     })
 
+    it('reports a value that is not a number for a number field', () => {
+      expect(getErrors({ ratio: NaN })).toEqual([{ path: ['ratio'], error: { rule: 'numeric' } }])
+    })
+
     it('accepts a decimal number for a number field', () => {
       expect(getErrors({ ratio: 1.5 })).toEqual([])
     })

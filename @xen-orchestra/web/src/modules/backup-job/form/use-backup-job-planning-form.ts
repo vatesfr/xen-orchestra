@@ -1,8 +1,10 @@
 import type { BackupJobFormOption } from '@/modules/backup-job/types/backup-job-form.type.ts'
 import type { XoBackupJobReportWhen } from '@/modules/backup-job/types/xo-backup-job.type.ts'
 import { BACKUP_JOB_REPORT_WHEN_LABEL_KEYS } from '@/modules/backup-job/utils/backup-job-report-when.util.ts'
+import { applyIf, decimal, integer, withMessage } from '@core/packages/form-validation'
 import { useValidatedForm } from '@core/packages/validated-form'
-import { computed, reactive } from 'vue'
+import { toComputed } from '@core/utils/to-computed.util.ts'
+import { computed, type MaybeRefOrGetter, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 export type BackupJobPlanningFormData = {
@@ -17,10 +19,28 @@ export type BackupJobPlanningFormData = {
 
 export type BackupJobPlanningForm = ReturnType<typeof useBackupJobPlanningForm>
 
-export function useBackupJobPlanningForm(formData: BackupJobPlanningFormData) {
+export function useBackupJobPlanningForm(
+  formData: BackupJobPlanningFormData,
+  rawIsMetadata: MaybeRefOrGetter<boolean>
+) {
   const { t } = useI18n()
 
-  const { useField, validate, reset } = useValidatedForm(formData, {})
+  const isMetadata = toComputed(rawIsMetadata)
+
+  const hasFailureHandling = () => !isMetadata.value
+
+  const { useField, validate, reset } = useValidatedForm(formData, {
+    errors: {
+      onSubmit: () => ({
+        timeout: {
+          decimal: withMessage(applyIf(hasFailureHandling, decimal), () => t('form:error:numeric')),
+        },
+        nRetriesVmBackupFailures: {
+          integer: withMessage(applyIf(hasFailureHandling, integer), () => t('form:error:integer')),
+        },
+      }),
+    },
+  })
 
   function getReportWhenLabel(reportWhen: XoBackupJobReportWhen): string {
     return t(BACKUP_JOB_REPORT_WHEN_LABEL_KEYS[reportWhen])
