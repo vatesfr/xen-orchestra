@@ -172,7 +172,9 @@ const methods = {
       const _vdisToUpdate = []
       const _vdisToDestroy = []
 
-      vdis.forEach(({ destroy, ...vdi }) => {
+      vdis.forEach(({ destroy, srId, sr, ...vdi }) => {
+        // sr is deprecated, use srId
+        vdi.srId = srId ?? sr
         const { userdevice } = vdi
 
         if (userdevice === undefined) {
@@ -222,7 +224,7 @@ const methods = {
           name_description: vdi.name_description,
           name_label: vdi.name_label,
           virtual_size: vdi.size,
-          SR: this.getObject(vdi.sr, 'SR').$ref,
+          SR: this.getObject(vdi.srId, 'SR').$ref,
         })
         $defer.onFailure(() => this.VDI_destroy(vdiRef))
 
@@ -239,13 +241,13 @@ const methods = {
       // Wait until all VDIs are created; otherwise, VBD_create may throw an OTHER_OPERATION_IN_PROGRESS error
       // in case a VDI is migrating
       await Promise.all(
-        _vdisToUpdate.map(async ({ $ref, sr, size, userdevice, ...properties }) => {
+        _vdisToUpdate.map(async ({ $ref, srId, size, userdevice, ...properties }) => {
           await this._setObjectProperties({ $ref, $type: 'VDI' }, properties)
 
           let _vdi = this.getObject($ref)
           // if another SR is set, move it there
-          if (sr !== undefined) {
-            _vdi = await this.moveVdi(_vdi.$id, sr)
+          if (srId !== undefined) {
+            _vdi = await this.moveVdi(_vdi.$id, srId)
           }
 
           // update VDI size if is bigger

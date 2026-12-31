@@ -69,3 +69,15 @@ export function getRbacResource(type: XoListenerType): SupportedResource {
 
   return resource
 }
+
+/**
+ * `sr` and `virtual_size` are deprecated, but still exposed for existing selectors.
+ * They must hold the same values as `srId` and `size`: the ones which are really used.
+ */
+export function normalizeCreateVdiForRbac<
+  T extends { size?: number; sr?: string; srId?: string; virtual_size?: number },
+>(vdi: T) {
+  const size = vdi.size ?? vdi.virtual_size
+  const srId = vdi.srId ?? vdi.sr
+  return { ...vdi, size, sr: srId, srId, virtual_size: size }
+}

@@ -379,14 +379,18 @@ export interface Xapi {
         | /** Create VDI */ {
             name_label: string
             size: number
+            /** @deprecated use srId */
             sr?: XoSr['id']
+            srId?: XoSr['id']
             name_description?: string
           }
         | /** Update VDI*/ {
             userdevice: string
             name_label?: string
             size?: number
+            /** @deprecated use srId */
             sr?: XoSr['id']
+            srId?: XoSr['id']
             name_description?: string
           }
         | /** Destroy VDI*/ { destroy: true; userdevice: string }

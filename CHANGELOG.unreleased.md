@@ -53,6 +53,7 @@
 - [Plugins/Load balancer] In density mode, a host running a VM with one of the "Ignored VM tags" is no longer evacuated and shut down, and a host which cannot be emptied no longer prevents the next ones from being emptied (PR [#11148](https://github.com/vatesfr/xen-orchestra/pull/11148))
 - [Console] A user with RBAC privileges can open the consoles of the VMs and hosts, with the `console` action of the `vm` and `host` resources. Without it, the console tab is shown as restricted (PR [#11115](https://github.com/vatesfr/xen-orchestra/pull/11115))
 - [Query builder] Remove "is empty" and "is not empty" operators from numeric filters, as they considered 0 as empty (PR [#10692](https://github.com/vatesfr/xen-orchestra/pull/10692))
+- [REST API/RBAC] A `vdi:create` privilege restricted to an SR or to a size now applies in the same way to `POST /rest/v0/vdis` and to the VDIs of `POST /rest/v0/pools/{id}/actions/create_vm`, whether its selector uses `srId` or `sr`, `size` or `virtual_size`. The VDIs of `create_vm` now accept `srId`, and `sr` is deprecated. `POST /rest/v0/vdis` now accepts `size`, and `virtual_size` is deprecated (PR [#11175](https://github.com/vatesfr/xen-orchestra/pull/11175))
 
 ### Packages to release
 
