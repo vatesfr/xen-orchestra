@@ -7,6 +7,7 @@
  * @typedef {import('@xen-orchestra/disk-transform').DiskBlock} DiskBlock
  * @typedef {import('vhd-lib/disk-consumer/compressedBlock.mjs').CompressedDiskBlock} CompressedDiskBlock
  * @typedef {import('@xen-orchestra/fs').RemoteHandlerAbstract} RemoteHandlerAbstract
+ * @typedef {import('@xen-orchestra/fs').DiskFormat} DiskFormat
  *
 
  */
@@ -665,17 +666,18 @@ export class RemoteVhdDisk extends RemoteDisk {
    * sub-format (VHD directory vs plain) and, for directories, the compression codec
    * must match what this remote would write for a new disk.
    * @param {string} parentUuid
+   * @param {{ diskFormat: DiskFormat }} options format of the disks written to the remote
    * @returns {Promise<boolean>}
    */
-  async isMergeableParent(parentUuid) {
-    if (!(await super.isMergeableParent(parentUuid))) {
+  async isMergeableParent(parentUuid, { diskFormat }) {
+    if (!(await super.isMergeableParent(parentUuid, { diskFormat }))) {
       return false
     }
-
-    const useVhdDirectory = this.#handler.getConfig('useVhdDirectory') ?? false
     const compressionType = this.#handler.getConfig('compressionType') ?? 'brotli'
     const isDirectory = await this.isDirectory()
-    return isDirectory ? useVhdDirectory && this.#getCompressionType() === compressionType : !useVhdDirectory
+    return isDirectory
+      ? diskFormat === 'vhdDirectory' && this.#getCompressionType() === compressionType
+      : diskFormat === 'vhd'
   }
 
   /**

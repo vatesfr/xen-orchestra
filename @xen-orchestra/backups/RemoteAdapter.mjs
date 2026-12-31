@@ -37,6 +37,8 @@ import { watchStreamSize } from './_watchStreamSize.mjs'
 
 import { RemoteVhdDisk, openDiskChain, openDisposableDisk } from '@xen-orchestra/backup-archive/disks'
 import { toVhdStream, writeToVhdDirectory } from 'vhd-lib/disk-consumer/index.mjs'
+import { writeHbd } from '@xen-orchestra/backup-archive/disks/hashed'
+
 import { ReadAhead } from '@xen-orchestra/disk-transform'
 import { getVmBackupSizeOnDisk } from './formatVmBackups.mjs'
 
@@ -85,8 +87,12 @@ export class RemoteAdapter {
   // a requirement here.
   async isMergeableParent(packedParentUid, path) {
     return await Disposable.use(openDisposableDisk({ handler: this.handler, path, ignoreBlockIndexes: true }), disk =>
-      disk.isMergeableParent(stringify(packedParentUid))
+      disk.isMergeableParent(stringify(packedParentUid), { diskFormat: this.#diskFormat })
     )
+  }
+
+  get #diskFormat() {
+    return this.handler.getConfig('diskFormat')
   }
 
   // Single funnel for all the backup deletions triggered by a user or by retention: forgets them
@@ -321,7 +327,7 @@ export class RemoteAdapter {
   }
 
   useVhdDirectory() {
-    return this.handler.getConfig('useVhdDirectory')
+    return this.handler.getConfig('diskFormat') === 'vhdDirectory'
   }
 
   /**
@@ -336,12 +342,16 @@ export class RemoteAdapter {
     return this.useVhdDirectory()
   }
 
-  // if we use alias on this remote, we have to name the file alias.vhd
-  getVhdFileName(baseName) {
-    if (this.#useAlias()) {
-      return `${baseName}.alias.vhd`
+  // if we use alias on this remote, we have to name the file alias.{vhd|hbd}
+  getDiskFileName(baseName) {
+    if (this.#diskFormat === 'hbd') {
+      return `${baseName}.hbd`
+    } else {
+      if (this.#useAlias()) {
+        return `${baseName}.alias.vhd`
+      }
+      return `${baseName}.vhd`
     }
-    return `${baseName}.vhd`
   }
 
   async listAllVms() {
@@ -689,43 +699,59 @@ export class RemoteAdapter {
   }
 
   /**
-   *  `signal` stops the write once aborted: the partial disk is then removed
-   * 
-   * @returns {Promise<{size: number, sizeOnDisk: number}>}
+   * `signal` stops the write once aborted: the partial disk is then removed
+   *
+   * @returns {Promise<{size: number, sizeOnDisk: number | undefined}>}
    */
-  async writeVhd(path, disk, { signal, validator = noop, writeBlockConcurrency, uuid, parentUuid, parentPath } = {}) {
+  async writeDisk(path, disk, { signal, validator = noop, writeBlockConcurrency, uuid, parentUuid, parentPath } = {}) {
     const handler = this._handler
-
-    if (this.useVhdDirectory()) {
-      return await writeToVhdDirectory({
-        disk,
-        signal,
-        target: {
-          handler,
-          path,
+    const diskFormat = this.#diskFormat
+    switch (diskFormat) {
+      case 'vhd': {
+        const stream = await toVhdStream(disk, { signal, uuid, parentUuid, parentPath })
+        // the stream starts reading the disk before the output stream is piped (`outputStream()` creates it first): an
+        // error in between (an abort, a read error) must not be emitted without listener, which would crash the process
+        // the pipeline still fails with this error, kept by the stream
+        stream.on('error', noop)
+        const size = await this.outputStream(path, stream, {
+          validator,
+          // no checksum for VHDs, because they will be invalidated by
+          // merges and chains
+          checksum: false,
+        })
+        await validator(path)
+        const sizeOnDisk = await handler.getSizeOnDisk(path)
+        return { size, sizeOnDisk }
+      }
+      case 'vhdDirectory':
+        return await writeToVhdDirectory({
+          disk,
+          signal,
+          target: {
+            handler,
+            path,
+            concurrency: writeBlockConcurrency,
+            validator,
+            compression: this.getVhdDirectoryCompression(),
+            uuid,
+            parentUuid,
+            parentPath,
+          },
+        })
+      case 'hbd': {
+        const size = await writeHbd(handler, path, disk, {
+          uuid: stringify(uuid),
+          parentUuid: parentUuid && stringify(parentUuid),
+          parentPath,
           concurrency: writeBlockConcurrency,
           validator,
-          compression: this.getVhdDirectoryCompression(),
-          uuid,
-          parentUuid,
-          parentPath,
-        },
-      })
-    } else {
-      const stream = await toVhdStream(disk, { signal, uuid, parentUuid, parentPath })
-      // the stream starts reading the disk before the output stream is piped (`outputStream()` creates it first): an
-      // error in between (an abort, a read error) must not be emitted without listener, which would crash the process
-      // the pipeline still fails with this error, kept by the stream
-      stream.on('error', noop)
-      const size = await this.outputStream(path, stream, {
-        validator,
-        // no checksum for VHDs, because they will be invalidated by
-        // merges and chains
-        checksum: false,
-      })
-      await validator(path)
-      const sizeOnDisk = await this._handler.getSizeOnDisk(path)
-      return { size, sizeOnDisk }
+          signal,
+        })
+        // TODO: the blocks are shared by the whole repository, the size on disk of a single disk is not known yet
+        return { size, sizeOnDisk: undefined }
+      }
+      default:
+        throw new Error(`unknown disk format ${diskFormat} for ${path}`)
     }
   }
 

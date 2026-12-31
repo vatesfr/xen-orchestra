@@ -1,5 +1,5 @@
 import type { DiskBlock } from '@xen-orchestra/disk-transform'
-import { type RemoteHandlerAbstract } from '@xen-orchestra/fs'
+import { type RemoteHandlerAbstract, type DiskFormat } from '@xen-orchestra/fs'
 import { basename, dirname, join } from 'node:path'
 import { Readable } from 'node:stream'
 import { isInDir, normalize } from '@xen-orchestra/fs/path'
@@ -7,6 +7,7 @@ import pRetry from 'promise-toolbox/retry'
 import { createLogger } from '@xen-orchestra/log'
 
 import { HashedDisk } from './HashedDisk.mjs'
+import { HashedDiskChain } from './HashedDiskChain.mjs'
 import { BlockAllocationTable } from './BlockAllocationTable.mjs'
 import {
   blockRelPath,
@@ -23,6 +24,7 @@ import {
   type HashedDiskMetadata,
   HashEntrySet,
   HBD_HEADER_SIZE,
+  BLOCK_STORE_PATH,
   parseBlockHeader,
   CODEC_RAW,
   setVerifiedAt,
@@ -30,7 +32,20 @@ import {
 } from './hbdPaths.mjs'
 import { randomUUID } from 'node:crypto'
 
-const { warn } = createLogger('xo:backup-archive:hbd')
+const { warn, debug } = createLogger('xo:backup-archive:hbd')
+
+const LEFTOVER_SAMPLE = 5
+
+/**
+ * What a hbd can be merged with: a single hbd, or a chain of them
+ */
+type MergeChild = HashedDiskDeduplicated | HashedDiskChain
+
+function assertMergeChild(childDisk: unknown): asserts childDisk is MergeChild {
+  if (!(childDisk instanceof HashedDiskDeduplicated || childDisk instanceof HashedDiskChain)) {
+    throw new Error(`can't merge different disk types`)
+  }
+}
 
 /**
  * Content addressed disk: block index -> SHA-256 of the block payload, kept in a
@@ -43,7 +58,7 @@ export class HashedDiskDeduplicated extends HashedDisk {
   #bat: BlockAllocationTable | undefined
   #dataDir: string | undefined
   #blocksDir: string | undefined
-  #blockStorePath: string | undefined
+  #blockStorePath: string
   #dirty = false
   #oldBlockCount = 0
   #scrubEnabled: boolean
@@ -54,7 +69,7 @@ export class HashedDiskDeduplicated extends HashedDisk {
   constructor({
     handler,
     path,
-    blockStorePath,
+    blockStorePath = BLOCK_STORE_PATH,
     scrubEnabled = false,
     scrubMaxAgeMs = 30 * 86400e3, // 30 days
   }: {
@@ -74,7 +89,7 @@ export class HashedDiskDeduplicated extends HashedDisk {
 
     this.#scrubEnabled = scrubEnabled && !this.#handler.isEncrypted
     if (scrubEnabled && !this.#scrubEnabled) {
-      warn("Scrubbing can't be enabled on a encrypted remote", { path: this.#path })
+      warn("Scrubbing can't be enabled on an encrypted remote", { path: this.#path })
     }
     this.#scrubMaxAgeMs = scrubMaxAgeMs
   }
@@ -91,7 +106,7 @@ export class HashedDiskDeduplicated extends HashedDisk {
     parentUuid,
     parentPath,
     dedupType = 'PER_DISK',
-    blockStorePath,
+    blockStorePath = BLOCK_STORE_PATH,
     scrubEnabled,
     scrubMaxAgeMs,
   }: {
@@ -121,10 +136,6 @@ export class HashedDiskDeduplicated extends HashedDisk {
       localBlocksPath: `${dataDir}/blocks/`,
       hashesPath,
     } satisfies HashedDiskMetadata
-
-    if (metadata.dedupType === 'PER_BACKUP_REPOSITORY' && blockStorePath === undefined) {
-      throw new Error("Can't init PER_BACKUP_REPOSITORY without blockStorePath")
-    }
 
     const bat = BlockAllocationTable.allocate(Math.ceil(virtualSize / blockSize))
 
@@ -177,7 +188,7 @@ export class HashedDiskDeduplicated extends HashedDisk {
   /**
    * Virtual usage: what the guest sees as allocated, not the deduplicated footprint
    */
-  getSizeOnDisk(): number {
+  getStreamSize(): number {
     return this.#loadedBat.countAllocated() * this.getBlockSize()
   }
 
@@ -222,6 +233,22 @@ export class HashedDiskDeduplicated extends HashedDisk {
     return true
   }
 
+  /**
+   * mergeBlock() links the block of the child: the child stays readable until the merge has completed
+   */
+  async mergeMovesBlocks(childDisk: unknown): Promise<boolean> {
+    return false
+  }
+
+  /**
+   * The blocks are shared with other disks: the space used by a single disk is not known
+   */
+  async readSizeOnDisk(): Promise<number | undefined> {
+    return undefined
+  }
+
+  async saveSizeOnDisk(): Promise<void> {}
+
   hasBlock(index: number): boolean {
     return !this.#loadedBat.isEmpty(index)
   }
@@ -234,6 +261,16 @@ export class HashedDiskDeduplicated extends HashedDisk {
     return this.#loadedBat.hashAt(index)
   }
 
+  /**
+   * Path of the file holding the block at this index, inside this disk
+   */
+  getBlockPath(index: number): string {
+    if (!this.hasBlock(index)) {
+      throw new Error(`no block at index ${index} of ${this.#path}`)
+    }
+    return this.#blockPath(this.getBlockHashAt(index))
+  }
+
   /** store blocks fully reread and checked since this disk was opened */
   getBlocksScrubbed(): number {
     return this.#blocksScrubbed
@@ -242,6 +279,24 @@ export class HashedDiskDeduplicated extends HashedDisk {
   /** store blocks found corrupted, and rewritten, since this disk was opened */
   getBlocksCorrupted(): number {
     return this.#blocksCorrupted
+  }
+
+  async isMergeableParent(parentUuid: string, { diskFormat }: { diskFormat: DiskFormat }): Promise<boolean> {
+    return (await super.isMergeableParent(parentUuid, { diskFormat })) && diskFormat === 'hbd'
+  }
+
+  /**
+   * The parent of a hbd is always opened as a hbd: a chain never mixes formats,
+   * a parent of another format fails at init
+   */
+  instantiateParent(): HashedDiskDeduplicated {
+    return new HashedDiskDeduplicated({
+      handler: this.#handler,
+      path: this.getParentPath(),
+      blockStorePath: this.#blockStorePath,
+      scrubEnabled: this.#scrubEnabled,
+      scrubMaxAgeMs: this.#scrubMaxAgeMs,
+    })
   }
 
   // ---------------------------------------------------------------- public
@@ -323,8 +378,15 @@ export class HashedDiskDeduplicated extends HashedDisk {
 
     // reads the whole file: that is exactly header + payload, and unlike a
     // positional read it also works on an encrypted remote
-    const buffer = await this.#handler.readFile(this.#blockPath(hash))
-    const { payload } = decodeBlock(buffer, hash)
+    const blockPath = this.#blockPath(hash)
+    const buffer = await this.#handler.readFile(blockPath)
+    let payload: Buffer
+    try {
+      ;({ payload } = decodeBlock(buffer, hash))
+    } catch (error: unknown) {
+      // says which file of which disk is broken
+      throw new HbdFileError(`${(error as Error).message} at index ${index} of ${this.#path}`, blockPath, error)
+    }
 
     return { index, data: payload }
   }
@@ -353,14 +415,19 @@ export class HashedDiskDeduplicated extends HashedDisk {
     return blockSize
   }
 
-  async mergeBlock(childDisk: HashedDiskDeduplicated, index: number, isResumingMerge: boolean): Promise<number> {
-    if (this.#loadedBat.sameAt(index, childDisk.#loadedBat, index)) {
+  /**
+   * The child is usually a chain (see openDiskChain): only its public methods are used
+   */
+  async mergeBlock(childDisk: MergeChild, index: number, isResumingMerge: boolean): Promise<number> {
+    if (!childDisk.hasBlock(index)) {
+      return 0
+    }
+    const childHash = childDisk.getBlockHashAt(index)
+    if (this.hasBlock(index) && this.getBlockHashAt(index) === childHash) {
       return 0
     }
 
-    const childHash = childDisk.getBlockHashAt(index)
-
-    await this.#link(childDisk.#blockPath(childHash), this.#blockPath(childHash))
+    await this.#link(childDisk.getBlockPath(index), this.#blockPath(childHash))
 
     this.#setHash(index, childHash)
     return this.getBlockSize()
@@ -390,7 +457,8 @@ export class HashedDiskDeduplicated extends HashedDisk {
    * the hbd points at the new one.
    */
   async flushMetadata(childDisk?: unknown): Promise<void> {
-    if (childDisk instanceof HashedDiskDeduplicated) {
+    if (childDisk !== undefined) {
+      assertMergeChild(childDisk)
       await this.#mergeWithChild(childDisk)
     }
     const metadata = this.#loadedMetadata
@@ -426,41 +494,55 @@ export class HashedDiskDeduplicated extends HashedDisk {
     }
   }
 
-  async #mergeWithChild(childDisk: HashedDiskDeduplicated): Promise<void> {
+  async #mergeWithChild(childDisk: MergeChild): Promise<void> {
     if (childDisk.getBlockSize() !== this.getBlockSize()) {
       throw new Error(`can't merge a ${childDisk.getBlockSize()} bytes block disk into a ${this.getBlockSize()} one`)
     }
-    const childBat = childDisk.#loadedBat
-    for (const index of childBat.indexes()) {
-      if (!this.#loadedBat.sameAt(index, childBat, index)) {
-        await this.mergeBlock(childDisk, index, true)
-      }
+    // mergeBlock skips the indexes already holding the child's content
+    for (const index of childDisk.getBlockIndexes()) {
+      await this.mergeBlock(childDisk, index, true)
     }
   }
 
-  async checkAndClean(): Promise<void> {
+  async clean({
+    remove = false,
+    logWarn = (message: string, data?: object) => {},
+    logInfo = (message: string, data?: object) => {},
+  } = {}): Promise<string | undefined> {
     const current = basename(this.#loadedMetadata.hashesPath)
+    const leftovers: string[] = []
     for (const filename of await this.#handler.list(this.#loadedDataDir)) {
       if (filename !== current && /^hashes\..+\.hash$/.test(filename)) {
-        await this.#handler
-          .unlink(join(this.#loadedDataDir, filename), { checksum: false })
-          .catch(error => warn('failed to clean a leftover file', { path: this.#path, filename, error }))
+        leftovers.push(join(this.#loadedDataDir, filename))
       }
     }
     if (this.#loadedMetadata.dedupType === 'PER_BACKUP_REPOSITORY') {
       const tmpDir = this.#tmpDir
       for (const filename of await this.#handler.list(tmpDir, { ignoreMissing: true })) {
-        await this.#handler
-          .unlink(join(tmpDir, filename), { checksum: false })
-          .catch(error => warn('failed to clean a leftover file', { path: this.#path, filename, error }))
+        leftovers.push(join(this.#tmpDir, filename))
       }
     }
+    if (leftovers.length > 0) {
+      logInfo('leftover files of a hashed disk', {
+        disk: this.#path,
+        count: leftovers.length,
+        sample: leftovers.slice(0, LEFTOVER_SAMPLE),
+      })
+    }
+    if (remove) {
+      for (const path of leftovers) {
+        debug('leftover file of a hashed disk', { disk: this.#path, path })
+        await this.#handler
+          .unlink(path, { checksum: false })
+          .catch(error => logWarn('failed to remove a leftover file', { path, error }))
+      }
+    }
+    return undefined
   }
 
-  async mergeMetadata(childDisk) {
-    if (!(childDisk instanceof HashedDiskDeduplicated)) {
-      throw new Error(`can't merge different disk types`)
-    }
+  async mergeMetadata(childDisk: unknown): Promise<void> {
+    assertMergeChild(childDisk)
+    // on a chain, the metadata of its newest disk
     const { uuid, virtualSize } = childDisk.getMetadata()
     if (Math.ceil(virtualSize / this.getBlockSize()) !== this.getMaxBlockCount()) {
       throw new Error(`the BAT of ${this.#path} is not sized for its child, resize first`)
@@ -534,9 +616,6 @@ export class HashedDiskDeduplicated extends HashedDisk {
    * the caller and the hash is always hex
    */
   #storePath(hash: BlockHash, copy = 0): string {
-    if (this.#blockStorePath === undefined) {
-      throw new Error(`disk ${this.#path} is PER_BACKUP_REPOSITORY but no blockStorePath was given`)
-    }
     return join(this.#blockStorePath, blockRelPath(hash), String(copy))
   }
 
@@ -730,7 +809,7 @@ export class HashedDiskDeduplicated extends HashedDisk {
         corrupted = true
       }
 
-      // update medata or rewrite block
+      // update metadata or rewrite block
       if (!corrupted) {
         await this.#handler.write(storePath, setVerifiedAt(headerBuffer, now), 0)
       } else {

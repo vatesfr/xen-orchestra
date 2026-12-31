@@ -1,6 +1,6 @@
 // Offset  Size  Field
 //      0     4  magic: 0x48424400 ("HBD\0")
-//      4     1  codec: 0x00 = raw (no compression),0x01= brotli compression  ,  reserved for future codecs,
+//      4     1  codec: 0x00 = raw (no compression), 0x01= brotli compression, reserved for future codecs,
 //      5     3  reserved for compression flags (zero)
 //      8     8  verified_at: Unix timestamp in milliseconds of last successful hash check (0 = never)
 //     16    32  payload_hash: SHA-256 of the raw (uncompressed, unencrypted) payload — redundant with
@@ -12,8 +12,6 @@ import crypto from 'node:crypto'
 import { validate as validateUuid } from 'uuid'
 import type { Branded } from '@vates/types'
 import { compareVersions } from 'compare-versions'
-import { createLogger } from '@xen-orchestra/log'
-const { warn } = createLogger('xo:backup-archive:hbd')
 
 export type BlockHash = Branded<'hbd-block-hash'>
 
@@ -21,6 +19,8 @@ export const VERSION = '0.0.1'
 export const HBD_HEADER_SIZE = 512
 export const HBD_MAGIC = 0x48424400
 export const HASH_SIZE = 32 // bytes, on disk
+// the block store, at the remote root: shared by every hashed disk of the remote
+export const BLOCK_STORE_PATH = 'xo-block-store'
 
 // block header field offsets, in bytes (see the layout table at the top of this file)
 const OFFSET_MAGIC = 0
@@ -179,16 +179,17 @@ export function decodeBlock(buffer: Buffer, expectedHash: BlockHash): { header: 
     throw new Error(`block hash mismatch: header says ${header.payloadHash}, expected ${expectedHash}`)
   }
 
-  const payload = buffer.subarray(HBD_HEADER_SIZE, expectedLength)
+  // TODO: when other codecs are supported, decode the payload here (decompress,
+  // decrypt) and check its hash; an authenticated encryption codec gets the
+  // same guarantee from its auth tag at decryption time
+  if (header.codec !== CODEC_RAW) {
+    throw new Error(`unsupported hbd block codec 0x${header.codec.toString(16)}`)
+  }
 
-  // Only raw payloads can be checked here. An authenticated encryption codec
-  // gets the same guarantee from its auth tag at decryption time.
-  if (header.codec === CODEC_RAW) {
-    const actualHash = sha256hex(payload)
-    if (actualHash !== expectedHash) {
-      warn('block corruption on read', { expected: expectedHash, actual: actualHash })
-      throw new Error(`block corruption on read: expected ${expectedHash}, got ${actualHash}`)
-    }
+  const payload = buffer.subarray(HBD_HEADER_SIZE, expectedLength)
+  const actualHash = sha256hex(payload)
+  if (actualHash !== expectedHash) {
+    throw new Error(`block corruption on read: expected ${expectedHash}, got ${actualHash}`)
   }
 
   return { header, payload }

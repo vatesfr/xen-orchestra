@@ -1,5 +1,7 @@
 export { BlockAllocationTable } from './BlockAllocationTable.mjs'
 export { HashedDisk } from './HashedDisk.mjs'
+export { HashedDiskChain } from './HashedDiskChain.mjs'
 export { HashedDiskDeduplicated } from './HashedDiskDeduplicated.mjs'
 export * from './hbdPaths.mjs'
 export { scanBlockStore } from './scanBlockStore.mjs'
+export { writeHbd } from './writeHbd.mjs'

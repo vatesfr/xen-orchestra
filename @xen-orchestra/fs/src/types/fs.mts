@@ -11,7 +11,8 @@ export interface RemoteInfo {
   url: string
   encryptionKey?: string
   immutable?: boolean
-  useVhdDirectory?: boolean
+  useVhdDirectory?: boolean // legacy, read through diskFormat
+  diskFormat?: DiskFormat
   compressionType?: string
   [key: string]: unknown
 }
@@ -117,6 +118,8 @@ export interface LockDisposer {
   dispose: () => Promise<void>
 }
 
+export type DiskFormat = 'vhd' | 'vhdDirectory' | 'hbd'
+
 // ─── Abstract base class ─────────────────────────────────────────────────────
 
 export abstract class RemoteHandlerAbstract {
@@ -168,8 +171,8 @@ export abstract class RemoteHandlerAbstract {
   abstract lock(path: string): Promise<LockDisposer>
   abstract test(): Promise<TestResult>
   abstract isImmutable(): boolean
-  abstract getConfig(key: 'useVhdDirectory'): boolean | undefined
   abstract getConfig(key: 'compressionType'): string | undefined
+  abstract getConfig(key: 'diskFormat'): DiskFormat
   abstract getConfig(key: string): unknown
   abstract addPrefix(prefix: string): RemoteHandlerAbstract
 }

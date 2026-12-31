@@ -18,6 +18,12 @@ const log = createLogger('xo:qa-test:backup-utils')
  */
 export const assertRepositoryEmpty = async (dispatchClient, repository) => {
   const backups = await dispatchClient.backup.listVmBackups([repository.id])
+  // xo-server returns `null` for a repository whose listing failed
+  if (backups[repository.id] === null) {
+    throw new Error(
+      `Failed to list the backups of repository "${repository.name}" (${repository.id}), check the xo-server logs`
+    )
+  }
   const count = Object.values(backups).flatMap(vmBackups => Object.values(vmBackups).flat()).length
 
   if (count > 0) {

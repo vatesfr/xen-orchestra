@@ -228,10 +228,11 @@ export class BackupRequest extends AbstractRequest {
    * @param {Object} [options]
    * @param {number} [options.runStartTime] - Only logs started after it are considered,
    *   defaults to 5 s before now (buffer for clock differences): pass `Date.now()` when runs follow each other closely
+   * @param {number} [options.timeout] - How long to wait for the log, in ms (default: 5 minutes)
    * @returns {Promise<Object>} Complete backup log with status and details
    * @throws {Error} If the job fails to start or times out
    */
-  async runJobAndGetLog(jobId, scheduleId, { runStartTime = Date.now() - 5000 } = {}) {
+  async runJobAndGetLog(jobId, scheduleId, { runStartTime = Date.now() - 5000, timeout = 300_000 } = {}) {
     this._ensureConnected()
 
     log.debug('Running backup job', { jobId, scheduleId })
@@ -262,7 +263,7 @@ export class BackupRequest extends AbstractRequest {
         return task.status === 'failure' ? { failedTask: task } : false
       },
       2000, // Check every 2 seconds
-      300_000, // 5 minute timeout
+      timeout,
       { exponentialBackoff: true, backoffMultiplier: 1.2, maxInterval: 10_000 }
     )
 
