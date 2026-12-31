@@ -512,7 +512,18 @@ class Vm {
           try {
             // Dont destroy if attached to other (non control domain) VMs
             for (const vbdRef of await this.getField('VDI', vdiRef, 'VBDs')) {
-              const vmRef2 = await this.getField('VBD', vbdRef, 'VM')
+              let vmRef2
+              try {
+                vmRef2 = await this.getField('VBD', vbdRef, 'VM')
+              } catch (error) {
+                // the VBD has been destroyed since the list was fetched (e.g. XAPI
+                // detaching the disk from the control domain at the end of an
+                // export): it no longer prevents the VDI from being destroyed
+                if (error.code === 'HANDLE_INVALID') {
+                  continue
+                }
+                throw error
+              }
               if (vmRef2 !== vmRef && !(await this.getField('VM', vmRef2, 'is_control_domain'))) {
                 return
               }

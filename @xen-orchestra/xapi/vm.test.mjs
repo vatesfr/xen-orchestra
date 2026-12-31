@@ -43,3 +43,45 @@ describe('VM_enableCbt()', () => {
     )
   })
 })
+
+describe('VM_destroy()', () => {
+  // call it on a fake XAPI, for a VM with a single disk which has 2 VBDs: the first one disappears before being read
+  async function destroy(otherVmRef) {
+    const destroyedVdis = []
+    const xapi = {
+      _vmDestroyRetryWhenInUse: { retries: 0 },
+      callAsync: async () => {},
+      getField: async (type, ref) => {
+        if (type === 'VDI') {
+          return ['vbd-gone', 'vbd-2']
+        }
+        if (type === 'VBD') {
+          if (ref === 'vbd-gone') {
+            throw xapiError('HANDLE_INVALID')
+          }
+          return otherVmRef
+        }
+        return ref === 'dom0-ref'
+      },
+      getRecord: async () => ({
+        blocked_operations: {},
+        other_config: {},
+        power_state: 'Halted',
+        set_is_a_template: async () => {},
+        snapshots: [],
+      }),
+      VDI_destroy: async vdiRef => destroyedVdis.push(vdiRef),
+      VM_getDisks: async () => ['vdi-ref'],
+    }
+    await Xapi.prototype.VM_destroy.call(xapi, 'vm-ref')
+    return destroyedVdis
+  }
+
+  it('destroys a disk even if one of its VBDs disappears in the meantime', async () => {
+    assert.deepEqual(await destroy('dom0-ref'), ['vdi-ref'])
+  })
+
+  it('still keeps a disk attached to another VM', async () => {
+    assert.deepEqual(await destroy('other-vm-ref'), [])
+  })
+})
