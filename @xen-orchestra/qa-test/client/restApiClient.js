@@ -155,16 +155,21 @@ export class RestApiClient {
    * Basic GET request method.
    *
    * @param {string} endpoint - API endpoint path
+   * @param {Object} [options]
+   * @param {AbortSignal} [options.signal] - Stops the request, which then rejects
+   * @param {(error: Error) => boolean} [options.isExpectedError] - Tells the errors handled by the caller, which are
+   *   thrown without a warning
    * @returns {Promise<Object>} Response from the API
    * @throws {Error} If the request fails or client is not connected
    */
-  async get(endpoint) {
+  async get(endpoint, { signal, isExpectedError = () => false } = {}) {
     try {
       const url = `${this.baseUrl}${endpoint}`
       const response = await this.#executeWithRetry(() =>
         fetch(url, {
           method: 'GET',
           headers: this.headers,
+          signal,
         })
       )
 
@@ -174,7 +179,9 @@ export class RestApiClient {
       }
       throw await RestApiClient.#httpError(response)
     } catch (error) {
-      log.warn('GET request failed on ' + endpoint, { error })
+      if (!isExpectedError(error)) {
+        log.warn('GET request failed on ' + endpoint, { error })
+      }
       throw error
     }
   }
