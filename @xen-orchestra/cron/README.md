@@ -34,6 +34,9 @@ A wildcard (`*`) can be used as a shortcut for the whole range
 Step values can be used in conjunctions with ranges. For instance,
 `1-7/2` is the same as `1,3,5,7`.
 
+A range can go past the end of its field: `fri-sun` is the same as
+`5,6,0` and `22-2` is the same as `22,23,0,1,2`.
+
 | Field            | Allowed values                                                     |
 | ---------------- | ------------------------------------------------------------------ |
 | minute           | 0-59                                                               |

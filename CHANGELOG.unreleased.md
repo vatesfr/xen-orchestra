@@ -53,6 +53,7 @@
 - [Plugins/Load balancer] In density mode, a host running a VM with one of the "Ignored VM tags" is no longer evacuated and shut down, and a host which cannot be emptied no longer prevents the next ones from being emptied (PR [#11148](https://github.com/vatesfr/xen-orchestra/pull/11148))
 - [Console] A user with RBAC privileges can open the consoles of the VMs and hosts, with the `console` action of the `vm` and `host` resources. Without it, the console tab is shown as restricted (PR [#11115](https://github.com/vatesfr/xen-orchestra/pull/11115))
 - [Query builder] Remove "is empty" and "is not empty" operators from numeric filters, as they considered 0 as empty (PR [#10692](https://github.com/vatesfr/xen-orchestra/pull/10692))
+- [Schedules] Cron patterns with a range ending on Sunday (`6-7`, `fri-sun`, `0-7`) or going past the end of a field (`22-2`), which can be set from the REST API and `xo-cli`, now run at the expected times, and a step of 0 (`*/0`) is rejected instead of looping forever. Some saved schedules will run more often: `0-7` now runs every day instead of only on Sunday, and a range of days ending on Sunday combined with a day of the month (`0 2 1 * 1-7`) now also runs on those days (PR [#11147](https://github.com/vatesfr/xen-orchestra/pull/11147))
 - [Proxy] Reduce the memory used by the main process of the proxy: it no longer tracks every asynchronous operation, which was only needed by the previous implementation of the backup tasks (PR [#11168](https://github.com/vatesfr/xen-orchestra/pull/11168))
 
 ### Packages to release
@@ -75,6 +76,7 @@
 - @xen-orchestra/acl minor
 - @xen-orchestra/backup-archive patch
 - @xen-orchestra/backups minor
+- @xen-orchestra/cron patch
 - @xen-orchestra/mixins patch
 - @xen-orchestra/proxy minor
 - @xen-orchestra/qa-test minor

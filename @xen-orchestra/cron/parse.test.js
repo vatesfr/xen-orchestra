@@ -47,4 +47,37 @@ describe('parse()', () => {
       dayOfWeek: [0],
     })
   })
+
+  it('dayOfWeek: ranges can end on sunday', () => {
+    const everyDay = [0, 1, 2, 3, 4, 5, 6]
+    const patterns = {
+      '6-7': [0, 6],
+      'sat-sun': [0, 6],
+      'fri-7': [0, 5, 6],
+      '1-7': everyDay,
+      '0-7': everyDay,
+      '1-7/2': [0, 1, 3, 5],
+      '7-2': [0, 1, 2],
+      '7-7': [0],
+    }
+    for (const pattern of Object.keys(patterns)) {
+      assert.deepStrictEqual(parse('* * * * ' + pattern), { dayOfWeek: patterns[pattern] }, pattern)
+    }
+
+    assert.throws(() => parse('* * * * 6-8'), { message: 'dayOfWeek: 8 is not between 0 and 7' })
+  })
+
+  it('ranges can go past the end of the field', () => {
+    assert.deepStrictEqual(parse('50-10/10 22-2 30-2 nov-feb *'), {
+      minute: [0, 10, 50],
+      hour: [0, 1, 2, 22, 23],
+      dayOfMonth: [1, 2, 30, 31],
+      month: [0, 1, 10, 11],
+    })
+  })
+
+  it('reports a step of 0', () => {
+    assert.throws(() => parse('*/0'), { message: 'minute: step cannot be 0' })
+    assert.throws(() => parse('* 1-5/0'), { message: 'hour: step cannot be 0' })
+  })
 })
