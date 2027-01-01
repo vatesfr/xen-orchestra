@@ -54,6 +54,7 @@
 - [Console] A user with RBAC privileges can open the consoles of the VMs and hosts, with the `console` action of the `vm` and `host` resources. Without it, the console tab is shown as restricted (PR [#11115](https://github.com/vatesfr/xen-orchestra/pull/11115))
 - [Query builder] Remove "is empty" and "is not empty" operators from numeric filters, as they considered 0 as empty (PR [#10692](https://github.com/vatesfr/xen-orchestra/pull/10692))
 - [Proxy] Reduce the memory used by the main process of the proxy: it no longer tracks every asynchronous operation, which was only needed by the previous implementation of the backup tasks (PR [#11168](https://github.com/vatesfr/xen-orchestra/pull/11168))
+- [Plugins/Perf-alert] Fetch host and VM stats through the backup network of the pool when there is one, instead of logging `Expected string, got 'N'` every minute (Issue [#10114](https://github.com/vatesfr/xen-orchestra/issues/10114), PR [#11146](https://github.com/vatesfr/xen-orchestra/pull/11146))
 
 ### Packages to release
 
@@ -87,6 +88,7 @@
 - xo-server minor
 - xo-server-backup-reports patch
 - xo-server-load-balancer patch
+- xo-server-perf-alert patch
 - xo-server-usage-report patch
 - xo-web minor
 
