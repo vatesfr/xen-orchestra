@@ -392,11 +392,13 @@ export default class {
     forEach(limits, (quantity, id) => {
       const limit = set.limits[id]
       if (!limit) {
-        set.limits[id] = { usage: quantity }
+        set.limits[id] = { usage: Math.max(0, quantity) }
         return
       }
 
-      if ((limit.usage += quantity) > limit.total && !force) {
+      // `quantity` can be zero or negative (e.g. when reducing the CPUs of a VM),
+      // which must be possible even if the resource set is already over its limit
+      if ((limit.usage += quantity) > limit.total && quantity > 0 && !force) {
         throw notEnoughResources([
           {
             resourceSet: setId,
@@ -405,6 +407,9 @@ export default class {
             requested: quantity,
           },
         ])
+      }
+      if (limit.usage < 0) {
+        limit.usage = 0
       }
     })
     await this._save(set)

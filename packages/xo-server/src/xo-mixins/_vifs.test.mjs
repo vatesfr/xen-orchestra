@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { Readable } from 'node:stream'
 import { invalidParameters } from 'xo-common/api-errors.js'
 
+import IpPools from './ip-pools.mjs'
+import ResourceSets from './resource-sets.mjs'
 import Vifs from './vifs.mjs'
 
 const VIF_ID = 'f07ab729-c0e8-721c-45ec-f11276377030'
@@ -122,7 +125,44 @@ function createApp({
     },
   }
 
-  return { calls, vifs: new Vifs(app) }
+  return { app, calls, vifs: new Vifs(app) }
+}
+
+/**
+ * Same as `createApp`, with the real quota and IP pools mixins: the VIF is on a self-service VM whose
+ * resource set is already over its IP pool limit
+ */
+function createAppOverLimit(options) {
+  const { app, vifs } = createApp(options)
+
+  const createStore = value => ({
+    createValueStream: () => Readable.from([structuredClone(value)]),
+    get: async () => structuredClone(value),
+    put: async (_id, newValue) => {
+      value = newValue
+    },
+  })
+  const addresses = Object.fromEntries([...IPV4_ADDRESSES, ...IPV6_ADDRESSES].map(ip => [ip, { vifs: [VIF_ID] }]))
+  const ipPoolsStore = createStore({ id: 'ip-pool', addresses, networks: ['network'] })
+  const resourceSetsStore = createStore({ id: 'set', limits: { 'ipPool:ip-pool': { total: 5, usage: 10 } } })
+
+  Object.assign(app, { apiContext: { permission: 'none' }, hooks: { on() {} } })
+  Object.assign(app.getXapi(), {
+    getObject: () => ({ $network: { $id: 'network' }, VM: 'OpaqueRef:vm' }),
+    xo: { getData: () => 'set' },
+  })
+  const resourceSets = Object.assign(new ResourceSets(app), { _store: resourceSetsStore })
+  const ipPools = Object.assign(new IpPools(app), { _store: ipPoolsStore })
+  app.allocateLimitsInResourceSet = (...args) => resourceSets.allocateLimitsInResourceSet(...args)
+  app.allocIpAddresses = (...args) => ipPools.allocIpAddresses(...args)
+
+  return {
+    getBookings: async () => ({
+      usage: (await resourceSetsStore.get()).limits['ipPool:ip-pool'].usage,
+      vifs: Object.values((await ipPoolsStore.get()).addresses).map(({ vifs }) => vifs),
+    }),
+    vifs,
+  }
 }
 
 describe('Vifs.moveVifToNetwork', () => {
@@ -133,7 +173,7 @@ describe('Vifs.moveVifToNetwork', () => {
     assert.deepEqual(calls, [
       ['allocIpAddresses', VIF_ID, undefined, [...IPV4_ADDRESSES, ...IPV6_ADDRESSES]],
       ['VIF.move', 'OpaqueRef:vif', 'OpaqueRef:network-b'],
-      ['allocIpAddresses', VIF_ID, NEW_IP_ADDRESSES],
+      ['allocIpAddresses', VIF_ID, NEW_IP_ADDRESSES, undefined, undefined],
       ['editVif', VIF_ID, { ipv4Allowed: NEW_IP_ADDRESSES, ipv6Allowed: [], lockingMode: undefined, rateLimit: 42 }],
     ])
   })
@@ -161,7 +201,7 @@ describe('Vifs.moveVifToNetwork', () => {
 
     await vifs.moveVifToNetwork(VIF_ID, NETWORK, { ipv4Allowed: NEW_IP_ADDRESSES })
     assert.deepEqual(calls.slice(-2), [
-      ['allocIpAddresses', VIF_ID, NEW_IP_ADDRESSES],
+      ['allocIpAddresses', VIF_ID, NEW_IP_ADDRESSES, undefined, undefined],
       ['editVif', VIF_ID, { ipv4Allowed: NEW_IP_ADDRESSES, ipv6Allowed: [], lockingMode: undefined }],
     ])
   })
@@ -175,7 +215,7 @@ describe('Vifs.moveVifToNetwork', () => {
     assert.deepEqual(calls, [
       ['allocIpAddresses', VIF_ID, undefined, [...IPV4_ADDRESSES, ...IPV6_ADDRESSES]],
       ['VIF.move', 'OpaqueRef:vif', 'OpaqueRef:network-b'],
-      ['allocIpAddresses', VIF_ID, [...IPV4_ADDRESSES, ...IPV6_ADDRESSES]],
+      ['allocIpAddresses', VIF_ID, [...IPV4_ADDRESSES, ...IPV6_ADDRESSES], undefined, true],
     ])
   })
 })
@@ -204,7 +244,7 @@ describe('Vifs.changeVifMac', () => {
       ['deleteVif', VIF_ID],
       ['VIF_create', EXPECTED_SETTINGS, NEW_MAC],
       ['VIF.plug', `OpaqueRef:vif-${NEW_MAC}`],
-      ['allocIpAddresses', NEW_VIF_ID, [...IPV4_ADDRESSES, ...IPV6_ADDRESSES]],
+      ['allocIpAddresses', NEW_VIF_ID, [...IPV4_ADDRESSES, ...IPV6_ADDRESSES], undefined, true],
     ])
   })
 
@@ -214,7 +254,7 @@ describe('Vifs.changeVifMac', () => {
     assert.equal(await vifs.changeVifMac(VIF_ID, NEW_MAC), NEW_VIF_ID)
     assert.deepEqual(calls.slice(2), [
       ['VIF_create', { ...EXPECTED_SETTINGS, currently_attached: true }, NEW_MAC],
-      ['allocIpAddresses', NEW_VIF_ID, [...IPV4_ADDRESSES, ...IPV6_ADDRESSES]],
+      ['allocIpAddresses', NEW_VIF_ID, [...IPV4_ADDRESSES, ...IPV6_ADDRESSES], undefined, true],
     ])
   })
 
@@ -225,7 +265,7 @@ describe('Vifs.changeVifMac', () => {
     assert.deepEqual(calls, [
       ['allocIpAddresses', VIF_ID, undefined, [...IPV4_ADDRESSES, ...IPV6_ADDRESSES]],
       ['deleteVif', VIF_ID],
-      ['allocIpAddresses', VIF_ID, [...IPV4_ADDRESSES, ...IPV6_ADDRESSES]],
+      ['allocIpAddresses', VIF_ID, [...IPV4_ADDRESSES, ...IPV6_ADDRESSES], undefined, true],
     ])
   })
 
@@ -240,7 +280,7 @@ describe('Vifs.changeVifMac', () => {
       ['VIF_create', EXPECTED_SETTINGS, NEW_MAC],
       ['VIF_create', EXPECTED_SETTINGS, ORIGINAL_MAC],
       ['VIF.plug', `OpaqueRef:vif-${ORIGINAL_MAC}`],
-      ['allocIpAddresses', 'restored-vif-id', [...IPV4_ADDRESSES, ...IPV6_ADDRESSES]],
+      ['allocIpAddresses', 'restored-vif-id', [...IPV4_ADDRESSES, ...IPV6_ADDRESSES], undefined, true],
     ])
   })
 
@@ -256,7 +296,7 @@ describe('Vifs.changeVifMac', () => {
       ['VIF.destroy', `OpaqueRef:vif-${NEW_MAC}`],
       ['VIF_create', EXPECTED_SETTINGS, ORIGINAL_MAC],
       ['VIF.plug', `OpaqueRef:vif-${ORIGINAL_MAC}`],
-      ['allocIpAddresses', 'restored-vif-id', [...IPV4_ADDRESSES, ...IPV6_ADDRESSES]],
+      ['allocIpAddresses', 'restored-vif-id', [...IPV4_ADDRESSES, ...IPV6_ADDRESSES], undefined, true],
     ])
   })
 
@@ -277,7 +317,13 @@ describe('Vifs.changeVifMac', () => {
     const { calls, vifs } = createApp({ failingMacs: [NEW_MAC], failingPlugs: [ORIGINAL_MAC] })
 
     await assert.rejects(vifs.changeVifMac(VIF_ID, NEW_MAC), { message: `VIF_create failed for ${NEW_MAC}` })
-    assert.deepEqual(calls.at(-1), ['allocIpAddresses', 'restored-vif-id', [...IPV4_ADDRESSES, ...IPV6_ADDRESSES]])
+    assert.deepEqual(calls.at(-1), [
+      'allocIpAddresses',
+      'restored-vif-id',
+      [...IPV4_ADDRESSES, ...IPV6_ADDRESSES],
+      undefined,
+      true,
+    ])
   })
 
   it('returns the new VIF ID without restoring it when its IP addresses cannot be allocated', async () => {
@@ -301,5 +347,35 @@ describe('Vifs.changeVifMac', () => {
       assert.equal('restoredVifId' in error, false)
       return true
     })
+  })
+})
+
+describe('Vifs in a resource set over its IP pool limit', () => {
+  it('books the IP addresses of the VIF recreated with a new MAC address', async () => {
+    const { getBookings, vifs } = createAppOverLimit()
+
+    assert.equal(await vifs.changeVifMac(VIF_ID, NEW_MAC), NEW_VIF_ID)
+    assert.deepEqual(await getBookings(), { usage: 10, vifs: [[NEW_VIF_ID], [NEW_VIF_ID]] })
+  })
+
+  it('books the IP addresses of the VIF restored after a failed MAC address change', async () => {
+    const { getBookings, vifs } = createAppOverLimit({ failingMacs: [NEW_MAC] })
+
+    await assert.rejects(vifs.changeVifMac(VIF_ID, NEW_MAC), { message: `VIF_create failed for ${NEW_MAC}` })
+    assert.deepEqual(await getBookings(), { usage: 10, vifs: [['restored-vif-id'], ['restored-vif-id']] })
+  })
+
+  it('gives the IP addresses back to the VIF when its deletion fails', async () => {
+    const { getBookings, vifs } = createAppOverLimit({ failingDeletion: true })
+
+    await assert.rejects(vifs.changeVifMac(VIF_ID, NEW_MAC), { message: 'deleteVif failed' })
+    assert.deepEqual(await getBookings(), { usage: 10, vifs: [[VIF_ID], [VIF_ID]] })
+  })
+
+  it('gives the IP addresses back to the VIF when its move fails', async () => {
+    const { getBookings, vifs } = createAppOverLimit({ failingMove: true })
+
+    await assert.rejects(vifs.moveVifToNetwork(VIF_ID, NETWORK), { message: 'VIF.move failed' })
+    assert.deepEqual(await getBookings(), { usage: 10, vifs: [[VIF_ID], [VIF_ID]] })
   })
 })

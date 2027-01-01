@@ -53,6 +53,7 @@
 - [Plugins/Load balancer] In density mode, a host running a VM with one of the "Ignored VM tags" is no longer evacuated and shut down, and a host which cannot be emptied no longer prevents the next ones from being emptied (PR [#11148](https://github.com/vatesfr/xen-orchestra/pull/11148))
 - [Console] A user with RBAC privileges can open the consoles of the VMs and hosts, with the `console` action of the `vm` and `host` resources. Without it, the console tab is shown as restricted (PR [#11115](https://github.com/vatesfr/xen-orchestra/pull/11115))
 - [Query builder] Remove "is empty" and "is not empty" operators from numeric filters, as they considered 0 as empty (PR [#10692](https://github.com/vatesfr/xen-orchestra/pull/10692))
+- [Self Service] A VM can be reverted to a snapshot, or its resources reduced, when its resource set is already over its limits, as long as it does not need more resources (Issue [#8615](https://github.com/vatesfr/xen-orchestra/issues/8615), PR [#11161](https://github.com/vatesfr/xen-orchestra/pull/11161))
 - [Proxy] Reduce the memory used by the main process of the proxy: it no longer tracks every asynchronous operation, which was only needed by the previous implementation of the backup tasks (PR [#11168](https://github.com/vatesfr/xen-orchestra/pull/11168))
 
 ### Packages to release

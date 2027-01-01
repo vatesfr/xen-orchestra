@@ -1193,9 +1193,17 @@ export const revert = defer(async function ($defer, { snapshot }) {
   const vm = this.getObject(snapshot.$snapshot_of)
   const { resourceSet } = vm
   if (resourceSet !== undefined) {
+    // The resources of the VM are replaced by those of the snapshot: only allocate
+    // the difference, otherwise a VM which does not need more resources could not
+    // be reverted when the resource set is already over its limits
     const vmUsage = await this.computeVmResourcesUsage(vm)
-    await this.releaseLimitsInResourceSet(vmUsage, resourceSet)
-    $defer.onFailure(() => this.allocateLimitsInResourceSet(vmUsage, resourceSet, true))
+    const snapshotUsage = await this.computeVmResourcesUsage(snapshot)
+    const usageDiff = {}
+    for (const id of Object.keys({ ...vmUsage, ...snapshotUsage })) {
+      usageDiff[id] = (snapshotUsage[id] ?? 0) - (vmUsage[id] ?? 0)
+    }
+    await this.allocateLimitsInResourceSet(usageDiff, resourceSet)
+    $defer.onFailure(() => this.releaseLimitsInResourceSet(usageDiff, resourceSet))
 
     // Deallocate IP addresses
     const vmIpsByVif = {}
@@ -1205,22 +1213,19 @@ export const revert = defer(async function ($defer, { snapshot }) {
     })
     await Promise.all(Object.entries(vmIpsByVif).map(([vifId, ips]) => this.allocIpAddresses(vifId, null, ips)))
     $defer.onFailure(() =>
-      Promise.all(Object.entries(vmIpsByVif).map(([vifId, ips]) => this.allocIpAddresses(vifId, ips)))
+      Promise.all(Object.entries(vmIpsByVif).map(([vifId, ips]) => this.allocIpAddresses(vifId, ips, null, true)))
     )
 
-    // Compute the resource usage of the snapshot that's being reverted as if it
-    // was used by the VM
-    const snapshotUsage = await this.computeVmResourcesUsage(snapshot)
-    await this.allocateLimitsInResourceSet(snapshotUsage, resourceSet)
-    $defer.onFailure(() => this.releaseLimitsInResourceSet(snapshotUsage, resourceSet))
-
-    // Reallocate the snapshot's IP addresses
+    // Reallocate the snapshot's IP addresses, without checking the limits again: those needed in
+    // addition to the ones of the VM are already part of the difference allocated above
     const snapshotIpsByVif = {}
     snapshot.VIFs.forEach(vifId => {
       const vif = this.getObject(vifId)
       snapshotIpsByVif[vifId] = [...vif.allowedIpv4Addresses, ...vif.allowedIpv6Addresses]
     })
-    await Promise.all(Object.entries(snapshotIpsByVif).map(([vifId, ips]) => this.allocIpAddresses(vifId, ips)))
+    await Promise.all(
+      Object.entries(snapshotIpsByVif).map(([vifId, ips]) => this.allocIpAddresses(vifId, ips, null, true))
+    )
     $defer.onFailure(() =>
       Promise.all(Object.entries(snapshotIpsByVif).map(([vifId, ips]) => this.allocIpAddresses(vifId, null, ips)))
     )

@@ -22,10 +22,12 @@ export default class Vifs {
   /**
    * The VIF has already been changed: failing to book its IP addresses must not fail the operation,
    * so the error is logged with what is needed to fix the IP pools manually.
+   *
+   * `force` must only be used for IP addresses that the VIF already had, see `IpPools#allocIpAddresses`
    */
-  async #allocIpAddressesOrLog(vifId, ipAddresses, context) {
+  async #allocIpAddressesOrLog(vifId, ipAddresses, context, force) {
     try {
-      await this.#app.allocIpAddresses(vifId, ipAddresses)
+      await this.#app.allocIpAddresses(vifId, ipAddresses, undefined, force)
     } catch (error) {
       log.error('the IP addresses of the VIF could not be booked in the IP pools', {
         error,
@@ -36,9 +38,10 @@ export default class Vifs {
     }
   }
 
+  /** The IP addresses are those of the previous VIF: they must be booked even if the resource set is over its limits */
   async #allocIpAddressesToNewVif(xapi, vifRef, ipAddresses, previousVifId) {
     const vifId = (await xapi.barrier(vifRef)).uuid
-    await this.#allocIpAddressesOrLog(vifId, ipAddresses, { previousVifId })
+    await this.#allocIpAddressesOrLog(vifId, ipAddresses, { previousVifId }, true)
     return vifId
   }
 
@@ -67,7 +70,7 @@ export default class Vifs {
     try {
       await xapi.callAsync('VIF.move', vif._xapiRef, network._xapiRef)
     } catch (error) {
-      await app.allocIpAddresses(id, oldIpAddresses)
+      await app.allocIpAddresses(id, oldIpAddresses, undefined, true)
       throw error
     }
     // wait for the new network to be known by XO before booking the IP addresses in its IP pools
@@ -136,7 +139,7 @@ export default class Vifs {
     try {
       await xapi.deleteVif(id)
     } catch (error) {
-      await app.allocIpAddresses(id, ipAddresses)
+      await app.allocIpAddresses(id, ipAddresses, undefined, true)
       throw error
     }
 
