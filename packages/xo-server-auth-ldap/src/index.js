@@ -3,7 +3,7 @@
 import ensureArray from 'ensure-array'
 import fromCallback from 'promise-toolbox/fromCallback'
 import pTimeout from 'promise-toolbox/timeout'
-import { Client } from 'ldapts'
+import { Client, NoSuchObjectError } from 'ldapts'
 import { createLogger } from '@xen-orchestra/log'
 import { Filter } from 'ldapts/filters/Filter'
 import { readFile } from 'fs'
@@ -456,6 +456,10 @@ class AuthLdap {
 
   // Synchronize user's groups OR all groups for a domain if no user is passed
   async _synchronizeGroups({ domain = this._primaryDomain, user, memberId } = {}) {
+    if (domain.groupsConfig === undefined) {
+      return
+    }
+
     const client = await this._connectAndBind(domain)
 
     try {
@@ -534,7 +538,13 @@ class AuthLdap {
 
         const { userAttribute } = membersMapping
         const search = isDnField(userAttribute)
-          ? memberId => client.search(memberId, { scope: 'base' })
+          ? memberId =>
+              client.search(memberId, { scope: 'base' }).catch(error => {
+                if (error instanceof NoSuchObjectError) {
+                  return { searchEntries: [] }
+                }
+                throw error
+              })
           : memberId =>
               client.search(domain.searchBase, {
                 scope: 'sub',

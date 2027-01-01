@@ -1,7 +1,7 @@
 import { mock, test, beforeEach, describe } from 'node:test'
 import assert from 'node:assert/strict'
 import createPlugin from './index.js'
-import { Client } from 'ldapts'
+import { Client, NoSuchObjectError } from 'ldapts'
 
 const CONNECT_TIMEOUT_MS = 5000
 
@@ -567,5 +567,95 @@ describe('AuthLdap._synchronizeGroups', () => {
         providerGroupId: 'gid1',
       },
     ])
+  })
+
+  test('skips missing member DN on NoSuchObjectError and continues syncing remaining members and groups', async () => {
+    const dnPlugin = makePlugin({
+      xo: mockXo,
+      url: 'ldap://test',
+      startTls: false,
+      groupsConfig: {
+        base: 'ou=groups,dc=example,dc=com',
+        filter: '(objectClass=groupOfNames)',
+        idAttribute: 'cn',
+        displayNameAttribute: 'cn',
+        membersMapping: { groupAttribute: 'member', userAttribute: 'dn' },
+      },
+    })
+    dnPlugin._primaryDomain.userIdAttribute = 'uid'
+    dnPlugin._primaryDomain.searchBase = 'dc=example,dc=com'
+
+    mockXo.getAllUsers = mock.fn(async () => [
+      { id: 'xo-ann', authProviders: { ldap: { id: 'ann' } } },
+      { id: 'xo-bob', authProviders: { ldap: { id: 'bob' } } },
+    ])
+    mockLdapGroups = [
+      { cn: 'admins', member: ['uid=gone,dc=example,dc=com', 'uid=ann,dc=example,dc=com'] },
+      { cn: 'devs', member: ['uid=bob,dc=example,dc=com'] },
+    ]
+
+    mock.method(Client.prototype, 'search', async function (base) {
+      if (base === 'ou=groups,dc=example,dc=com') {
+        return { searchEntries: mockLdapGroups }
+      }
+      if (base === 'uid=gone,dc=example,dc=com') {
+        throw new NoSuchObjectError('No Such Object')
+      }
+      if (base === 'uid=ann,dc=example,dc=com') {
+        return { searchEntries: [{ dn: base, uid: 'ann' }] }
+      }
+      if (base === 'uid=bob,dc=example,dc=com') {
+        return { searchEntries: [{ dn: base, uid: 'bob' }] }
+      }
+      return { searchEntries: [] }
+    })
+
+    await dnPlugin._synchronizeGroups()
+
+    assert.deepEqual(mockData.xoGroups, [
+      { id: 1, users: ['xo-ann'], name: 'admins', provider: 'ldap', providerGroupId: 'admins' },
+      { id: 2, users: ['xo-bob'], name: 'devs', provider: 'ldap', providerGroupId: 'devs' },
+    ])
+  })
+
+  test('rethrows non-NoSuchObjectError errors during DN member lookup', async () => {
+    const dnPlugin = makePlugin({
+      xo: mockXo,
+      url: 'ldap://test',
+      startTls: false,
+      groupsConfig: {
+        base: 'ou=groups,dc=example,dc=com',
+        filter: '(objectClass=groupOfNames)',
+        idAttribute: 'cn',
+        displayNameAttribute: 'cn',
+        membersMapping: { groupAttribute: 'member', userAttribute: 'dn' },
+      },
+    })
+    dnPlugin._primaryDomain.userIdAttribute = 'uid'
+    dnPlugin._primaryDomain.searchBase = 'dc=example,dc=com'
+
+    mockLdapGroups = [{ cn: 'admins', member: ['uid=ann,dc=example,dc=com'] }]
+
+    mock.method(Client.prototype, 'search', async function (base) {
+      if (base === 'ou=groups,dc=example,dc=com') {
+        return { searchEntries: mockLdapGroups }
+      }
+      throw new Error('connection lost')
+    })
+
+    await assert.rejects(() => dnPlugin._synchronizeGroups(), /connection lost/)
+  })
+
+  test('returns without error when domain has no groupsConfig', async () => {
+    const plugin = makePlugin({
+      xo: mockXo,
+      url: 'ldap://test',
+      startTls: false,
+      groupsConfig: undefined,
+    })
+
+    await plugin._synchronizeGroups()
+
+    assert.equal(mockXo.getAllGroups.mock.callCount(), 0)
   })
 })
