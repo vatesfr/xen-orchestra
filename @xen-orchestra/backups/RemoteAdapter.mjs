@@ -895,9 +895,10 @@ export class RemoteAdapter {
     return reduce(
       backups,
       (prev, backup) => {
+        // the metadata of old backups may not contain any size
         const size = Array.isArray(backup)
           ? this.#computeTotalBackupSizeRecursively(backup).onDisk
-          : (getVmBackupSizeOnDisk(backup) ?? backup.size)
+          : (getVmBackupSizeOnDisk(backup) ?? backup.size ?? 0)
         return {
           onDisk: prev.onDisk + size,
         }
