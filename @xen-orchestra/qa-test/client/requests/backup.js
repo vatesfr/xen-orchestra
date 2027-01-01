@@ -218,6 +218,61 @@ export class BackupRequest extends AbstractRequest {
   }
 
   /**
+   * Starts a run of a VM backup job through one of its schedules, without waiting for its end.
+   *
+   * The run task of the job, named `backup run`, is the one carrying its `properties.jobId`; the backup log does not
+   * carry its ID. It is told apart from the run tasks of the previous runs of the job by its ID, so a run that ends
+   * before it is found is still found.
+   *
+   * @param {string} jobId - Backup job ID
+   * @param {string} scheduleId - Schedule ID to use for this execution
+   * @returns {Promise<{actionTaskId: string, runTaskId: string}>} The task of the "run schedule" action, and the run
+   *   task of the job
+   * @throws {Error & {actionTaskId?: string}} If the job fails to start, or its run task does not show up within a
+   *   minute: the run may still start then, `actionTaskId` is the task to abort to stop it
+   */
+  async startJob(jobId, scheduleId) {
+    this._ensureConnected()
+
+    const restApiClient = this.dispatchClient.restApiClient
+    const filter = encodeURIComponent(`properties:jobId:${jobId}`)
+    const listRunTasks = async () =>
+      (await restApiClient.get(`/rest/v0/tasks?fields=id,status,properties&filter=${filter}`)).filter(
+        task => task.properties?.name === 'backup run'
+      )
+
+    const previousRunTaskIds = new Set((await listRunTasks()).map(task => task.id))
+
+    log.debug('Starting backup job', { jobId, scheduleId })
+    const { taskId: actionTaskId } = await restApiClient.post(`/rest/v0/schedules/${scheduleId}/actions/run`)
+
+    const result = await waitUntil(
+      async () => {
+        const runTask = (await listRunTasks()).find(task => !previousRunTaskIds.has(task.id))
+        if (runTask !== undefined) {
+          return { runTaskId: runTask.id }
+        }
+
+        const actionTask = await restApiClient.get(`/rest/v0/tasks/${actionTaskId}`)
+        return actionTask.status === 'failure' ? { failedTask: actionTask } : false
+      },
+      250,
+      60_000
+    ).catch(error => {
+      error.actionTaskId = actionTaskId
+      throw error
+    })
+
+    if (result.failedTask !== undefined) {
+      const reason = result.failedTask.result?.message ?? JSON.stringify(result.failedTask.result)
+      throw new Error(`Backup job ${jobId} failed to start: ${reason}`)
+    }
+
+    log.debug('Backup job started', { jobId, actionTaskId, runTaskId: result.runTaskId })
+    return { actionTaskId, runTaskId: result.runTaskId }
+  }
+
+  /**
    * Runs a backup job of any type through one of its schedules, and waits for its log.
    *
    * The run is started with `POST /rest/v0/schedules/:id/actions/run`, which returns
@@ -286,10 +341,13 @@ export class BackupRequest extends AbstractRequest {
    * Only available via WebSocket API - REST API doesn't support this operation.
    *
    * @param {Array<string>} remotes - Array of backup repository IDs
-   * @returns {Promise<Object>} Nested structure of backups by remote and VM
+   * @param {Object} [options]
+   * @param {boolean} [options.forceRefresh=false] - List the repositories again: XO answers with the listing of the
+   *   last minute (`backups.listingDebounce`) otherwise
+   * @returns {Promise<Object>} Nested structure of backups by remote and VM, `null` for a remote whose listing failed
    * @throws {Error} If listing backups fails or remotes array is invalid
    */
-  async listVmBackups(remotes) {
+  async listVmBackups(remotes, { forceRefresh = false } = {}) {
     this._ensureConnected()
 
     if (!Array.isArray(remotes) || remotes.length === 0) {
@@ -300,6 +358,7 @@ export class BackupRequest extends AbstractRequest {
     try {
       return await this.dispatchClient.xoClient.call('backupNg.listVmBackups', {
         remotes,
+        _forceRefresh: forceRefresh,
       })
     } catch (error) {
       log.warn('List VM backups failed', { error })

@@ -28,6 +28,8 @@
 - [XO6/VMs] Choose the columns shown in the VMs table from the "Properties" button of its actions column, and keep this choice in the browser (PR [#11123](https://github.com/vatesfr/xen-orchestra/pull/11123))
 - [REST API] New WebSocket endpoints `GET /rest/v0/vms/{id}/console` and `GET /rest/v0/hosts/{id}/console` to open the console of a VM or of a host, with the new RBAC actions `vm: console` and `host: console` (PR [#11114](https://github.com/vatesfr/xen-orchestra/pull/11114))
 - [XO6/Pool] Network creation forms: new titles, VLAN and MTU validation, and a "Create anyway" button when a warning is displayed (PR [#10374](https://github.com/vatesfr/xen-orchestra/pull/10374))
+- [REST API] Restore the metadata of a pool from a backup archive with `POST /rest/v0/backup-archives/{id}/actions/restore_pool_metadata`, on the pool given as `poolId`, which needs the `restore:pool-metadata` privilege on `backup-archive` and the `restore-metadata` privilege on the target pool (PR [#11066](https://github.com/vatesfr/xen-orchestra/pull/11066))
+- [Host/Network] Add the ability to forget a PIF (PR [#10675](https://github.com/vatesfr/xen-orchestra/pull/10675))
 
 ### Bug fixes
 
@@ -52,6 +54,7 @@
 - [Console] A user with RBAC privileges can open the consoles of the VMs and hosts, with the `console` action of the `vm` and `host` resources. Without it, the console tab is shown as restricted (PR [#11115](https://github.com/vatesfr/xen-orchestra/pull/11115))
 - [Query builder] Remove "is empty" and "is not empty" operators from numeric filters, as they considered 0 as empty (PR [#10692](https://github.com/vatesfr/xen-orchestra/pull/10692))
 - [Schedules] Cron patterns with a range ending on Sunday (`6-7`, `fri-sun`, `0-7`) or going past the end of a field (`22-2`), which can be set from the REST API and `xo-cli`, now run at the expected times, and a step of 0 (`*/0`) is rejected instead of looping forever. Some saved schedules will run more often: `0-7` now runs every day instead of only on Sunday, and a range of days ending on Sunday combined with a day of the month (`0 2 1 * 1-7`) now also runs on those days (PR [#11147](https://github.com/vatesfr/xen-orchestra/pull/11147))
+- [Proxy] Reduce the memory used by the main process of the proxy: it no longer tracks every asynchronous operation, which was only needed by the previous implementation of the backup tasks (PR [#11168](https://github.com/vatesfr/xen-orchestra/pull/11168))
 
 ### Packages to release
 
