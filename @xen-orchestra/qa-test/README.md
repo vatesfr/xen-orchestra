@@ -71,8 +71,18 @@ The machine running the suite must reach these repositories as XO does.
 | `AZURE_BACKUP_REPOSITORY_NAME` | Azure backup repository name in XO            | `Test backup QA Azure`                                                            |
 | `AZURE_BACKUP_REPOSITORY_URL`  | `@xen-orchestra/fs` URL of an Azure container | `azure://<account>:<key>@<account>.blob.core.windows.net/<container>/<directory>` |
 
-The following are optional, for load tests (disk churn via SSH). Leave `TEST_VM_SSH_KEY` unset
-to let `ssh` fall back to its own default identity files / `ssh-agent`:
+The following are for the backup abort tests (`qa:backup:abort`), skipped unless `BACKUP_EXECUTION_CONTEXT` is set.
+Their proxy scenarios, and the live mount tests (`qa:backup:live-mount-proxy`), are skipped unless `PROXY_ID` is set:
+
+| Variable                       | Description                                                                                                                                                          | Example                                                |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `BACKUP_EXECUTION_CONTEXT`     | `main-thread` or `worker`, as the `[backups] disableWorkers` setting of the tested XO (`true`: `main-thread`), and of the proxy when `PROXY_ID` is set               | `main-thread`                                          |
+| `PROXY_ID`                     | ID of a registered XO proxy                                                                                                                                          | `5fa26c09-9c69-...`                                    |
+| `PROXY_BACKUP_REPOSITORY_NAME` | Name of the backup repository linked to the proxy, created when missing. It must not contain `BACKUP_REPOSITORY_NAME`, nor the reverse: lookups match on a substring | `QA proxy live mount`                                  |
+| `PROXY_BACKUP_REPOSITORY_URL`  | `@xen-orchestra/fs` URL of that repository, which the proxy reads and writes (a `file://` path is on the proxy's machine)                                            | `file:///tmp/xo-qa-proxy-backups?useVhdDirectory=true` |
+
+The following are optional, for load tests and the merge scenarios of `qa:backup:abort` (disk churn via SSH). Leave
+`TEST_VM_SSH_KEY` unset to let `ssh` fall back to its own default identity files / `ssh-agent`:
 
 | Variable           | Description                                                                                                 | Example         |
 | ------------------ | ----------------------------------------------------------------------------------------------------------- | --------------- |
@@ -105,6 +115,7 @@ Log namespaces follow the pattern `qa:<suite>[:<variant>]`:
 | `qa:backup:nbd`              | `tests/backup.nbd.test.js`                  |
 | `qa:backup:combined`         | `tests/backup-replication-combined.test.js` |
 | `qa:backup:lock`             | `tests/backup.lock.test.js`                 |
+| `qa:backup:abort`            | `tests/backup.abort.test.js`                |
 | `qa:mirror`                  | `tests/backup-mirror.test.js`               |
 | `qa:export`                  | `tests/export.vhd.test.js`                  |
 | `qa:vif-trunks`              | `tests/vif-trunks.test.js`                  |
@@ -129,6 +140,7 @@ yarn workspace @xen-orchestra/qa-test qa:backup            # Full and delta back
 yarn workspace @xen-orchestra/qa-test qa:backup:nbd        # Backup with NBD protocol
 yarn workspace @xen-orchestra/qa-test qa:backup:combined   # Advanced scenarios (replication + backup)
 yarn workspace @xen-orchestra/qa-test qa:backup:lock       # VM backup folder lock (S3 and Azure only)
+yarn workspace @xen-orchestra/qa-test qa:backup:abort      # Abort of backup and replication runs
 yarn workspace @xen-orchestra/qa-test qa:export            # VHD/XVA export and restoration
 yarn workspace @xen-orchestra/qa-test qa:vif-trunks        # VIF VLAN filtering (needs xapi >= 26.1.16)
 ```
@@ -137,6 +149,32 @@ yarn workspace @xen-orchestra/qa-test qa:vif-trunks        # VIF VLAN filtering 
 a backup of the VM fails while the folder is locked, and that XO releases its own lock at the end of a backup. It runs
 once per repository set in `S3_BACKUP_REPOSITORY_URL` and `AZURE_BACKUP_REPOSITORY_URL` (see above), and skips on an
 S3 bucket which XO does not lock (Object Lock).
+
+`qa:backup:abort` aborts VM backup and replication runs through the REST API, at level 1 (`POST
+/rest/v0/tasks/{id}/actions/abort`) and level 2 (the same with `{ "skipCleanup": true }`), in each phase that can be
+reached from outside XO: the snapshot, the transfer to a backup repository, the CR/DR import, the merge, the health
+check, and the cleanup (level 2 right after level 1). It also aborts the "run schedule" action, an ended run and a run
+twice, aborts one of two jobs running at the same time, and waits for a run with `GET /rest/v0/tasks/{id}?wait=true`.
+Each scenario checks the status of the run, what it leaves on the backup repository and the pool, and that the next run
+of its job succeeds with its health check on `SR_ID`. These next runs, whose health checks restore each backup on the
+pool, take most of the run time: about two hours against xo-server, and one hour and a half more with `PROXY_ID` set.
+
+A scenario passes, fails, or is skipped with the phase it could not catch, e.g. `merge ended before the abort`: the
+suite polls the run every 250 ms, and the timestamps of XO tell whether the abort landed in the phase. The merge
+scenarios write data in their test VM through SSH (`TEST_VM_SSH_USER`, `TEST_VM_SSH_KEY`), and are skipped when SSH
+fails. On a repository of VHD directories (`useVhdDirectory=true`, S3 and Azure), the level 2 abort during the merge is
+skipped too: a merge of VHD directories completes. A backup worker killed after a level 2 abort is not covered: it needs
+a worker that stops reporting, which no run does on its own.
+
+The suite tests the instance as it is configured, in the context declared by `BACKUP_EXECUTION_CONTEXT`. Without this
+variable it is skipped, also in `yarn qa` and `yarn report`: set it in `.env` only to add these hours to every full run.
+To cover both contexts, run it twice:
+
+- main thread: set `disableWorkers = true` in the `[backups]` section of the xo-server configuration, restart
+  xo-server, and run with `BACKUP_EXECUTION_CONTEXT=main-thread`;
+- worker: remove that line (workers are the default), restart xo-server, and run with `BACKUP_EXECUTION_CONTEXT=worker`.
+
+With `PROXY_ID` set, the `[backups] disableWorkers` setting of the proxy must match the same context.
 
 ### Live mount through a proxy
 

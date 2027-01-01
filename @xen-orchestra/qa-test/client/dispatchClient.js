@@ -7,6 +7,7 @@ import { BackupLogRequest } from './requests/backupLog.js'
 import { BackupRepositoryRequest } from './requests/misc.js'
 import { SRRequest } from './requests/sr.js'
 import { VDIRequest } from './requests/vdi.js'
+import { TaskRequest } from './requests/task.js'
 import { CleanupClient } from './cleanupClient.js'
 import { getRequiredEnv } from '../utils/index.js'
 
@@ -70,6 +71,12 @@ export class DispatchClient {
   vdi = null
 
   /**
+   * Task request handler
+   * @type {TaskRequest|null}
+   */
+  task = null
+
+  /**
    * Cleanup orchestration client
    * @type {CleanupClient|null}
    */
@@ -108,6 +115,7 @@ export class DispatchClient {
       this.backupRepository = new BackupRepositoryRequest(this)
       this.sr = new SRRequest(this)
       this.vdi = new VDIRequest(this)
+      this.task = new TaskRequest(this)
       this.cleanup = new CleanupClient(this)
 
       log.debug('All connections established successfully')
