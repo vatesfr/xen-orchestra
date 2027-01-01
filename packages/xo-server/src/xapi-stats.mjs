@@ -10,8 +10,11 @@ import uniq from 'lodash/uniq.js'
 import zipWith from 'lodash/zipWith.js'
 import { asyncEach } from '@vates/async-each'
 import { BaseError } from 'make-error'
+import { createLogger } from '@xen-orchestra/log'
 import { incorrectState } from 'xo-common/api-errors.js'
 import { parseDateTime } from '@xen-orchestra/xapi'
+
+const log = createLogger('xo:xapi-stats')
 
 export class FaultyGranularity extends BaseError {}
 
@@ -620,13 +623,23 @@ export default class XapiStats {
     const sr = xapi.getObject(srId)
 
     const hostsStats = {}
+    let firstError
     await Promise.all(
-      map(uniq(map(sr.$PBDs, 'host')), hostId =>
-        this.getHostStats(xapi, hostId, granularity).then(stats => {
+      map(uniq(map(sr.$PBDs, 'host')), async hostId => {
+        try {
+          const stats = await this.getHostStats(xapi, hostId, granularity)
           hostsStats[xapi.getObject(hostId).name_label] = stats
-        })
-      )
+        } catch (error) {
+          // an unreachable host must not hide the stats of the others
+          log.warn('cannot get SR stats from host', { sr: sr.uuid, host: hostId, error })
+          firstError ??= error
+        }
+      })
     )
+
+    if (firstError !== undefined && Object.keys(hostsStats).length === 0) {
+      throw firstError
+    }
 
     const srShortUUID = sr.uuid.slice(0, 8)
     return {
