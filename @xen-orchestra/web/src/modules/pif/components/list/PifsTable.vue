@@ -27,6 +27,7 @@
 <script setup lang="ts">
 import { useXoNetworkCollection } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
 import { getPoolNetworkRoute } from '@/modules/network/utils/xo-network.util.ts'
+import { usePifForget } from '@/modules/pif/composables/use-pif-forget.composable.ts'
 import { usePifManagementReconfigureModal } from '@/modules/pif/composables/use-pif-management-reconfigure-modal.composable.ts'
 import { usePifMoveManagementModal } from '@/modules/pif/composables/use-pif-move-management-modal.composable.ts'
 import { type FrontXoPif, useXoPifCollection } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'
@@ -174,6 +175,9 @@ const { HeadCells, BodyCells } = usePifColumns({
       isRestricted: isMoveManagementRestricted,
     } = usePifMoveManagementModal(() => pif)
 
+    const { forgetPifs, canForgetPifs, isForgettingPifs, forgetPifsErrorMessage, isForgetPifsRestricted } =
+      usePifForget(() => [pif])
+
     return {
       network: r =>
         network.value
@@ -210,6 +214,16 @@ const { HeadCells, BodyCells } = usePifColumns({
               disabled: !canMoveManagement.value,
               restricted: isMoveManagementRestricted.value,
               busy: isMovingManagement.value,
+            },
+            {
+              label: t('action:forget'),
+              icon: 'action:forget',
+              onClick: () => forgetPifs(),
+              busy: isForgettingPifs.value,
+              disabled: !canForgetPifs.value,
+              hint: forgetPifsErrorMessage.value,
+              restricted: isForgetPifsRestricted.value,
+              accent: 'danger',
             },
           ],
         }),
