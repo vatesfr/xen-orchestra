@@ -28,6 +28,8 @@
 - [XO6/VMs] Choose the columns shown in the VMs table from the "Properties" button of its actions column, and keep this choice in the browser (PR [#11123](https://github.com/vatesfr/xen-orchestra/pull/11123))
 - [REST API] New WebSocket endpoints `GET /rest/v0/vms/{id}/console` and `GET /rest/v0/hosts/{id}/console` to open the console of a VM or of a host, with the new RBAC actions `vm: console` and `host: console` (PR [#11114](https://github.com/vatesfr/xen-orchestra/pull/11114))
 - [XO6/Pool] Network creation forms: new titles, VLAN and MTU validation, and a "Create anyway" button when a warning is displayed (PR [#10374](https://github.com/vatesfr/xen-orchestra/pull/10374))
+- [REST API] Restore the metadata of a pool from a backup archive with `POST /rest/v0/backup-archives/{id}/actions/restore_pool_metadata`, on the pool given as `poolId`, which needs the `restore:pool-metadata` privilege on `backup-archive` and the `restore-metadata` privilege on the target pool (PR [#11066](https://github.com/vatesfr/xen-orchestra/pull/11066))
+- [Host/Network] Add the ability to forget a PIF (PR [#10675](https://github.com/vatesfr/xen-orchestra/pull/10675))
 
 ### Bug fixes
 
@@ -51,6 +53,7 @@
 - [Plugins/Load balancer] In density mode, a host running a VM with one of the "Ignored VM tags" is no longer evacuated and shut down, and a host which cannot be emptied no longer prevents the next ones from being emptied (PR [#11148](https://github.com/vatesfr/xen-orchestra/pull/11148))
 - [Console] A user with RBAC privileges can open the consoles of the VMs and hosts, with the `console` action of the `vm` and `host` resources. Without it, the console tab is shown as restricted (PR [#11115](https://github.com/vatesfr/xen-orchestra/pull/11115))
 - [Query builder] Remove "is empty" and "is not empty" operators from numeric filters, as they considered 0 as empty (PR [#10692](https://github.com/vatesfr/xen-orchestra/pull/10692))
+- [Proxy] Reduce the memory used by the main process of the proxy: it no longer tracks every asynchronous operation, which was only needed by the previous implementation of the backup tasks (PR [#11168](https://github.com/vatesfr/xen-orchestra/pull/11168))
 - [Plugins/Perf-alert] Fetch host and VM stats through the backup network of the pool when there is one, instead of logging `Expected string, got 'N'` every minute (Issue [#10114](https://github.com/vatesfr/xen-orchestra/issues/10114), PR [#11146](https://github.com/vatesfr/xen-orchestra/pull/11146))
 
 ### Packages to release

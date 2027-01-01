@@ -1,6 +1,7 @@
 <template>
   <VtsSidePanel :has-selection="!!pif" class="pif-side-panel" @close="emit('close')">
     <template v-if="pif" #actions>
+      <PifForgetButton :pif />
       <PifSetManagementButton :pif />
       <PifMoveManagementButton :pif />
     </template>
@@ -201,6 +202,7 @@
 <script setup lang="ts">
 import { useXoNetworkCollection } from '@/modules/network/remote-resources/use-xo-network-collection.ts'
 import { getPoolNetworkRoute } from '@/modules/network/utils/xo-network.util.ts'
+import PifForgetButton from '@/modules/pif/components/actions/forget/PifForgetButton.vue'
 import PifMoveManagementButton from '@/modules/pif/components/actions/move-management/PifMoveManagementButton.vue'
 import PifSetManagementButton from '@/modules/pif/components/actions/set-management/PifSetManagementButton.vue'
 import { type FrontXoPif, useXoPifCollection } from '@/modules/pif/remote-resources/use-xo-pif-collection.ts'

@@ -1,7 +1,5 @@
 import appConf from 'app-conf'
-import assert from 'assert'
 import blocked from 'blocked-at'
-import Bluebird from 'bluebird'
 import compression from 'compression'
 import createExpress from 'express'
 import forOwn from 'lodash/forOwn.js'
@@ -882,9 +880,6 @@ ${APP_NAME} v${APP_VERSION} (https://github.com/vatesfr/xen-orchestra/commit/${_
 // ===================================================================
 
 export default async function main(args) {
-  // makes sure the global Promise has not been changed by a lib
-  assert(global.Promise === Bluebird)
-
   if (includes(args, '--help') || includes(args, '-h')) {
     return USAGE
   }
